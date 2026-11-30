@@ -219,17 +219,30 @@ const WRAPS = [['{x}','{','}','Wrap the selection as a variable placeholder'],['
 /* Floating insert bar: appears right above the text field you are typing in */
 const SYM_QUICK = ['θ','Δ','μ','°','²','→','±','×','√'];
 function renderSymbar(){ /* kept for boot order; the bar is drawn when a field is focused */ }
-function fieldbarHTML(){
-  const q = curQ(), vars = q ? (q.vars || []).map(v => v.name).filter(Boolean) : [], more = !!S.ui.symMore;
+/* Which tools each kind of field gets. Fields not listed (title, topic, standards, picture links, word lists) get no bar. */
+const FB_TEXT = /^(stem|explanation|modelAnswer|criterion|image\.caption|parts\.\d+\.prompt|options\.\d+\.(text|why)|rubric\.\d+\.text|items\.\d+\.text|pairs\.\d+\.(left|right))$/;
+const FB_UNITS = /^(parts\.\d+\.units|vars\.\d+\.unit|image\.graph\.[xy]Label|labels\.\d+\.term)$/;
+const FB_MATH = /^(parts\.\d+\.expr|items\.\d+\.value|constraint)$/;
+function fieldMode(el){ const k = el && el.dataset.q; if (!k) return null; return FB_TEXT.test(k) ? 'text' : FB_UNITS.test(k) ? 'units' : FB_MATH.test(k) ? 'math' : null; }
+const UNIT_SYMS = ['Ω','μ','°','²','³','·','/','Δ','θ','λ','ω','α','π'];
+const MATH_SYMS = ['sqrt()','sind()','cosd()','tand()','^','*','/','(',')','pi','ans_a'];
+function fieldbarHTML(mode){
+  const q = curQ(), el = S.lastField, vars = q ? (q.vars || []).map(v => v.name).filter(Boolean) : [], more = !!S.ui.symMore;
   const symBtn = x => `<button class="sym${/[a-z]/.test(x) ? ' fn' : ''}" data-act="sym" data-sym="${esc(x)}" title="Insert ${esc(x)}" aria-label="Insert ${esc(x)}">${esc(x)}</button>`;
-  return `<div class="fb-row">${WRAPS.map((w, i) => `<button class="sym wrap" data-act="wrap" data-i="${i}" title="${esc(w[3])}" aria-label="${esc(w[3])}">${esc(w[0])}</button>`).join('')}<span class="fb-sep" aria-hidden="true"></span>${SYM_QUICK.map(symBtn).join('')}<button class="sym" data-act="sym-more" aria-expanded="${more}" title="More symbols and functions">${more ? 'Less' : 'More'} ▾</button></div>`
+  const varRow = brace => vars.length ? `<div class="fb-row"><span class="fb-l">Variables</span>${vars.map(n => { const t = brace ? `{${n}}` : n; return `<button class="sym var" data-act="sym" data-sym="${esc(t)}" title="Insert ${esc(t)}">${esc(t)}</button>`; }).join('')}</div>` : '';
+  if (mode === 'units') return `<div class="fb-row"><span class="fb-l">Symbols</span>${UNIT_SYMS.map(symBtn).join('')}</div>`;
+  if (mode === 'math') return `<div class="fb-row"><span class="fb-l">Math</span>${MATH_SYMS.map(symBtn).join('')}</div>` + varRow(false);
+  // full text tools; fill-in blanks only make sense in the stem of a fill-in-the-blank question
+  const blanks = el && el.dataset.q === 'stem' && q && q.type === 'fill-blank';
+  const wraps = WRAPS.map((w, i) => [w, i]).filter(([w]) => w[0] !== '[[ ]]' || blanks);
+  return `<div class="fb-row">${wraps.map(([w, i]) => `<button class="sym wrap" data-act="wrap" data-i="${i}" title="${esc(w[3])}" aria-label="${esc(w[3])}">${esc(w[0])}</button>`).join('')}<span class="fb-sep" aria-hidden="true"></span>${SYM_QUICK.map(symBtn).join('')}<button class="sym" data-act="sym-more" aria-expanded="${more}" title="More symbols and functions">${more ? 'Less' : 'More'} ▾</button></div>`
     + (more ? `<div class="fb-row">${SYMBOLS.filter(x => !SYM_QUICK.includes(x)).map(symBtn).join('')}</div>` : '')
-    + (vars.length ? `<div class="fb-row"><span class="fb-l">Variables</span>${vars.map(n => `<button class="sym var" data-act="sym" data-sym="{${esc(n)}}" title="Insert the variable {${esc(n)}}">{${esc(n)}}</button>`).join('')}</div>` : '');
+    + varRow(true);
 }
 const FB_SEL = '#editor input[data-q]:not([type=number]):not([type=checkbox]):not([data-varname]), #editor textarea[data-q]';
 function placeFieldbar(){
   const bar = $('#fieldbar'), el = S.lastField;
-  if (!bar || bar.hidden || !el || !document.body.contains(el)){ if (bar) bar.hidden = true; return; }
+  if (!bar || bar.hidden || !el || !document.body.contains(el) || !fieldMode(el)){ if (bar) bar.hidden = true; return; }
   const r = el.getBoundingClientRect(), bh = bar.offsetHeight, bw = bar.offsetWidth;
   if (r.bottom < 60 || r.top > innerHeight - 20){ bar.style.visibility = 'hidden'; return; }
   bar.style.visibility = '';
@@ -238,7 +251,8 @@ function placeFieldbar(){
 }
 function showFieldbar(el){
   const bar = $('#fieldbar'); if (!bar) return;
-  S.lastField = el; bar.innerHTML = fieldbarHTML(); bar.hidden = false; placeFieldbar();
+  S.lastField = el; const mode = fieldMode(el); if (!mode){ bar.hidden = true; return; }
+  bar.innerHTML = fieldbarHTML(mode); bar.hidden = false; placeFieldbar();
 }
 function hideFieldbarSoon(){ setTimeout(() => { const a = document.activeElement, bar = $('#fieldbar'); if (!bar) return; if (a && (a.matches(FB_SEL) || bar.contains(a))) return; bar.hidden = true; }, 120); }
 function renderFilters(){
@@ -835,6 +849,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#field
 document.addEventListener('focusin', e => {
   const t = e.target;
   if (t.matches && t.matches(FB_SEL)) showFieldbar(t);
+  else if (t.matches && t.matches('input, textarea, select') && !t.closest('#fieldbar')){ const fb = $('#fieldbar'); if (fb) fb.hidden = true; }
   if (t.matches && t.matches('[data-varname]')) t.dataset.old = t.value;
 });
 function readVal(el){
