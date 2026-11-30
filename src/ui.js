@@ -139,6 +139,7 @@ const S = {bank:[], config:null, presets:[], ui:{}, gen:[], dirty:true, lastFiel
 
 /* ---------- toast & modal ---------- */
 function toast(msg, kind = ''){
+  if (kind !== 'error' && S.meta && S.meta.quiet && S.meta.quiet.toasts) return;
   const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg;
   $('#toast-root').appendChild(el); setTimeout(() => el.remove(), kind === 'error' ? 6000 : 3200);
   if (kind === 'error'){ const a = $('#sr-alert'); if (a){ a.textContent = ''; setTimeout(() => { a.textContent = msg; }, 50); } }
@@ -1476,6 +1477,7 @@ const CMDS = [
   ['Paste phone scans', 'phone codes scan bubble', () => { setWs('grade'); phonePasteDialog(); }],
   ['Classes and rosters', 'roster students sis', () => ACT.rosters()],
   ['Browser storage', 'space full meter', () => storageDialog()],
+  ['Notifications and reminders', 'notification reminder banner backup message popup toast turn off quiet', () => notifDialog()],
   ['Turn simple mode on or off', 'simple advanced', () => ACT.simple()],
   ['Help for this screen', 'help', () => ACT.help()], ['Take the tour', 'tour guide', () => tourDialog(0)],
   ['Show or hide the sidebar', 'panel collapse expand side hide show', () => { const st = paneState(S.ui.ws); st.hide = !st.hide; applyPanes(); saveSoon(); }],
@@ -2177,15 +2179,27 @@ const HELP = {
     ['Discrimination', 'Above 0.25 is strong, below 0.15 weak, and negative means check the key.'],
     ['Reliability', 'In the Tests view: 0.7 or higher is solid for a unit test. It shows which questions pull it down.'],
     ['Acting on it', 'From a question’s card: fix scoring, retire it, or set its heat level to how students actually performed.']]]};
+function notifDialog(){
+  const q = Object.assign({}, S.meta.quiet);
+  const row = (k, t, d) => `<label class="tog" style="align-items:flex-start"><input type="checkbox" data-nq="${k}"${q[k] ? '' : ' checked'}><span><b>${t}</b><span class="help" style="display:block">${d}</span></span></label>`;
+  return modal({title:'Notifications', body:`<p class="m-0 mb-3 help" style="font-size:14px">Choose which reminders and messages PhysGen shows. Error messages always show.</p><div class="grid gap-3">
+    ${row('backup', 'Backup reminders', 'A bar at the top when you haven’t backed up in two weeks.')}
+    ${row('storage', 'Storage warnings', 'A bar when browser storage passes 75%. If you turn this off, you’ll still be warned at 95%, when saving could start to fail.')}
+    ${row('tour', 'Tour suggestion', 'The “New here?” bar that offers the tour.')}
+    ${row('toasts', 'Confirmation pop-ups', 'Short messages in the corner like “Saved” or “Question added”.')}</div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => { const n = {}; $$('[data-nq]', root).forEach(c => { if (!c.checked) n[c.dataset.nq] = true; }); return n; }}]}).then(r => {
+      if (!r) return; S.meta.quiet = r; if (r.tour){ const nb = $('#tour-nudge'); if (nb) nb.remove(); } else if (!S.meta.toured) tourNudge();
+      saveSoon(); checkBackupBanner(); toast('Notification settings saved', 'success'); });
+}
 function helpDialog(){
   const [title, items] = HELP[S.ui.ws] || HELP.bank;
   return modal({title:`Help: ${title}`, wide:true, body:`<div class="grid gap-3">${items.map(([h, t]) => `<div><b>${esc(h)}</b><p class="m-0 help" style="font-size:14px">${esc(t)}</p></div>`).join('')}</div>
     <div class="boxrow mt-4"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use PhysGen on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>`,
-    actions:[{label:'Start over with the sample bank…', value:'reset'}, {label:'Take the tour', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(0); if (r === 'reset') ACT['reset-bank'](); });
+    actions:[{label:'Start over with the sample bank…', value:'reset'}, {label:'Notifications…', value:'notif'}, {label:'Take the tour', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(0); if (r === 'reset') ACT['reset-bank'](); if (r === 'notif') notifDialog(); });
 }
 function tourNudge(){
-  if (S.meta.toured || $('#tour-nudge')) return;
-  $('#backup-banner').insertAdjacentHTML('afterend', `<div id="tour-nudge" class="tour-nudge" role="status"><b>New here, or want to see what’s new?</b><span>A one-minute tour shows where everything is.</span><button class="btn sm primary" data-act="tour">Take the tour</button><button class="btn sm ghost" data-act="tour-skip">No thanks</button></div>`);
+  if (S.meta.toured || (S.meta.quiet && S.meta.quiet.tour) || $('#tour-nudge')) return;
+  $('#backup-banner').insertAdjacentHTML('afterend', `<div id="tour-nudge" class="tour-nudge" role="status"><b>New here, or want to see what’s new?</b><span>A one-minute tour shows where everything is.</span><button class="btn sm primary" data-act="tour">Take the tour</button><button class="btn sm ghost" data-act="tour-skip">No thanks</button><button class="banner-x" data-act="tour-skip" aria-label="Dismiss" title="Dismiss">✕</button></div>`);
 }
 Object.assign(ACT, {simple:() => { S.ui.simple = !S.ui.simple; saveSoon(); applySimple(); if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q'; setWs(S.ui.ws); toast(S.ui.simple ? 'Simple mode on: advanced options are hidden' : 'Simple mode off: every option is showing'); },
   help:() => helpDialog(), tour:() => tourDialog(0), 'tour-skip':() => { S.meta.toured = true; saveSoon(); const n = $('#tour-nudge'); if (n) n.remove(); }});
@@ -2194,16 +2208,19 @@ function checkBackupBanner(){
   const now = Date.now(), last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : Date.parse(S.meta.firstUse || new Date().toISOString());
   const snooze = S.meta.snooze ? Date.parse(S.meta.snooze) : 0;
   const days = Math.floor((now - last) / 864e5), hasWork = S.history.length > 0 || Object.keys(S.grades).length > 0;
-  const show = hasWork && now > snooze && (!S.meta.lastBackup || days >= 14);
+  const quiet = S.meta.quiet || {};
+  const show = !quiet.backup && hasWork && now > snooze && (!S.meta.lastBackup || days >= 14);
   const u = S.storage || storageUsage();
-  if (u.pct >= 0.75 && !(S.meta.storeSnooze && now < Date.parse(S.meta.storeSnooze) && u.pct < 0.9)){ el.hidden = false; el.className = u.pct >= 0.9 ? 'danger' : ''; el.innerHTML = `<b>Browser storage is ${Math.round(u.pct * 100)}% full.</b><span>${u.pct >= 0.9 ? 'New changes may soon fail to save.' : 'Time to trim before it fills up.'} Back up, then free up room.</span><button class="btn sm" data-act="storage">See what’s using it</button><button class="btn sm" data-act="backup">Back up now</button>${u.pct < 0.9 ? '<button class="btn sm ghost" data-act="store-snooze">Remind me in a week</button>' : ''}`; return; }
+  if (u.pct >= 0.75 && !(quiet.storage && u.pct < 0.95) && !(S.meta.storeSnooze && now < Date.parse(S.meta.storeSnooze) && u.pct < 0.9)){ el.hidden = false; el.className = u.pct >= 0.9 ? 'danger' : ''; el.innerHTML = `<b>Browser storage is ${Math.round(u.pct * 100)}% full.</b><span>${u.pct >= 0.9 ? 'New changes may soon fail to save.' : 'Time to trim before it fills up.'} Back up, then free up room.</span><button class="btn sm" data-act="storage">See what’s using it</button><button class="btn sm" data-act="backup">Back up now</button>${u.pct < 0.9 ? '<button class="btn sm ghost" data-act="store-snooze">Remind me in a week</button>' : ''}<button class="btn sm ghost" data-act="notif-settings">Turn off these warnings…</button><button class="banner-x" data-act="store-snooze" aria-label="Dismiss for a week" title="Dismiss for a week">✕</button>`; return; }
   el.className = '';
   el.hidden = !show;
-  if (show) el.innerHTML = `<b>${S.meta.lastBackup ? `Your last backup was ${days} days ago.` : 'You haven’t made a backup yet.'}</b><span>Your tests, grades and bank are saved only in this browser.</span><button class="btn sm" data-act="backup">Back up now</button><button class="btn sm ghost" data-act="backup-snooze">Remind me in 3 days</button>`;
+  if (show) el.innerHTML = `<b>${S.meta.lastBackup ? `Your last backup was ${days} days ago.` : 'You haven’t made a backup yet.'}</b><span>Your tests, grades and bank are saved only in this browser.</span><button class="btn sm" data-act="backup">Back up now</button><button class="btn sm ghost" data-act="backup-snooze">Remind me in 3 days</button><button class="btn sm ghost" data-act="backup-off">Don’t remind me again</button><button class="banner-x" data-act="backup-snooze" aria-label="Dismiss for 3 days" title="Dismiss for 3 days">✕</button>`;
 }
 Object.assign(ACT, {
   backup:() => backupDialog(),
   'store-snooze':() => { S.meta.storeSnooze = new Date(Date.now() + 7 * 864e5).toISOString(); saveSoon(); },
+  'backup-off':async () => { S.meta.quiet = Object.assign({}, S.meta.quiet, {backup:true}); saveSoon(); checkBackupBanner(); toast('Backup reminders are off. Turn them back on in Help → Notifications.'); },
+  'notif-settings':() => notifDialog(),
   'backup-snooze':() => { S.meta.snooze = new Date(Date.now() + 3 * 864e5).toISOString(); saveSoon(); checkBackupBanner(); },
   'find-dups':() => dupDialog(),
 });
