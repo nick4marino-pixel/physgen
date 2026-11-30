@@ -671,7 +671,7 @@ function renderPreview(){
   const seen = new Set(); const uniq = errs.filter(e => { const k = e.id + e.msg; if (seen.has(k)) return false; seen.add(k); return true; });
   $('#gen-errors').innerHTML = uniq.length ? `<div class="${uniq.every(e => e.warn) ? 'warn-box' : 'err-box'}"><b>${uniq.length} problem${uniq.length === 1 ? '' : 's'} in the selected questions.</b><ul class="m-0 pl-5">${uniq.slice(0, 6).map(e => `<li>${e.id ? `<button class="underline" data-act="go-q" data-id="${esc(e.id)}">${esc(e.title)}</button>` : `<b>${esc(e.title)}</b>`}: ${esc(e.msg)}</li>`).join('')}</ul></div>` : '';
   $('#preview').innerHTML = !v || !v.count ? `<div class="card card-b max-w-xl mx-auto"><p class="m-0"><b>No questions on this exam yet.</b> Select questions in Setup, and check that each section’s types and topics match them.</p></div>` : viewHTML(v, S.ui.view, S.ui.view === 'exam');
-  fitPaper();
+  fitPaper(); decoratePreview();
 }
 function fitPaper(){
   const wrap = $('#preview'), paper = $('.paper', wrap); if (!paper) return;

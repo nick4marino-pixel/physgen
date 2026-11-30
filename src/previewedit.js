@@ -1,0 +1,108 @@
+/* ---------- Edit questions right on the test preview ---------- */
+let pvDraft = null; // {id, q} while a question is open for editing on the preview
+const pvQ = id => S.bank.find(q => q.id === id);
+function pvBarHTML(id){
+  const q = pvQ(id); if (!q) return '';
+  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools"><button class="pv-b" data-act="pv-edit" data-id="${esc(id)}" title="Edit this question here (or double-click it)">✎ Edit</button><button class="pv-b" data-act="pv-swap" data-id="${esc(id)}" title="Replace it with another question of the same type and topic">⇄ Swap</button><button class="pv-b" data-act="pv-remove" data-id="${esc(id)}" title="Take it off this test (it stays in your bank)">✕ Remove</button><button class="pv-b" data-act="pv-open" data-id="${esc(id)}" title="Open in the full question editor">Full editor</button></div>`;
+}
+function pvFormHTML(d){
+  const q = d.q, t = q.type, P = (path, val, attrs = '') => `<input class="inp" data-pv="${path}" value="${esc(val ?? '')}" ${attrs}>`;
+  const TX = (path, val, rows) => `<textarea class="inp" data-pv="${path}" rows="${rows}">${esc(val ?? '')}</textarea>`;
+  const L = (label, inner, cls = '') => `<label class="fld ${cls}"><span class="fld-l">${label}</span>${inner}</label>`;
+  const partPts = t === 'numerical' && (q.parts || []).length && q.parts.every(p => p.points !== '' && p.points != null);
+  let h = `<div class="pv-form" role="group" aria-label="Edit question"><div class="pv-head"><b>Editing: ${esc(q.title)}</b><span class="help">Changes update this question in your bank. Use {name} for a number that changes.</span></div>
+    <div class="grid grid-cols-[1fr_110px] gap-2">${L(t === 'true-false' ? 'Statement' : t === 'fill-blank' ? 'Text (wrap answers in [[double brackets]])' : 'Question', TX('stem', q.stem, Math.min(7, Math.max(2, Math.ceil(String(q.stem).length / 70)))))}${L('Points', partPts ? `<input class="inp" value="${fmtNum(questionPoints(q))}" disabled title="Sum of the parts">` : P('points', q.points, 'type="number" min="0" step="0.5"'))}</div>`;
+  if (t === 'numerical' || (q.vars || []).length){
+    h += `<div class="pv-sub">Numbers that change <button class="btn sm" data-act="pv-add-var">+ Number</button></div>`;
+    h += (q.vars || []).length ? `<div class="grid gap-1">${q.vars.map((v, i) => `<div class="pv-row" style="grid-template-columns:80px 1fr 1fr 1fr 1fr 28px">${P(`vars.${i}.name`, v.name, 'class="inp mono" aria-label="Name"')}${P(`vars.${i}.min`, v.min, 'aria-label="From" placeholder="from"')}${P(`vars.${i}.max`, v.max, 'aria-label="To" placeholder="to"')}${P(`vars.${i}.step`, v.step, 'aria-label="Step" placeholder="step"')}${P(`vars.${i}.unit`, v.unit, 'aria-label="Unit" placeholder="unit"')}<button class="btn sm" data-act="pv-del" data-arr="vars" data-i="${i}" aria-label="Remove ${esc(v.name)}">✕</button></div>`).join('')}<div class="pv-row help" style="grid-template-columns:80px 1fr 1fr 1fr 1fr 28px"><span>name</span><span>from</span><span>to</span><span>step</span><span>unit</span><span></span></div></div>` : '<p class="help m-0">None. The numbers stay the same on every version.</p>';
+  }
+  if (t === 'numerical'){
+    h += `<div class="pv-sub">Parts and answers <button class="btn sm" data-act="pv-add-part">+ Part</button></div>`;
+    h += (q.parts || []).map((p, i) => `<div class="pv-row" style="grid-template-columns:36px minmax(0,2fr) minmax(0,1.3fr) 80px 60px 28px">${P(`parts.${i}.label`, p.label, 'class="inp mono" aria-label="Label"')}${P(`parts.${i}.prompt`, p.prompt, 'aria-label="Prompt" placeholder="What students are asked"')}${P(`parts.${i}.expr`, p.expr, 'class="inp mono" spellcheck="false" aria-label="Answer formula" placeholder="answer formula, e.g. m*a"')}${P(`parts.${i}.units`, p.units, 'aria-label="Units" placeholder="units"')}${P(`parts.${i}.decimals`, p.decimals, 'type="number" min="0" max="8" aria-label="Decimals" title="Decimal places"')}<button class="btn sm" data-act="pv-del" data-arr="parts" data-i="${i}" aria-label="Remove part ${esc(p.label)}">✕</button></div>`).join('');
+  }
+  if (t === 'multiple-choice' || t === 'multi-select'){
+    h += `<div class="pv-sub">Choices (check the correct one${t === 'multi-select' ? 's' : ''}) <button class="btn sm" data-act="pv-add-opt">+ Choice</button></div>`;
+    h += q.options.map((o, i) => `<div class="pv-row" style="grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 28px"><input type="${t === 'multi-select' ? 'checkbox' : 'radio'}" name="pv-correct" data-pv-correct="${i}"${o.correct ? ' checked' : ''} aria-label="Choice ${i + 1} is correct">${P(`options.${i}.text`, o.text, `aria-label="Choice ${i + 1}"`)}${P(`options.${i}.why`, o.why, 'aria-label="Why (for the key)" placeholder="why (shown on the key)"')}<button class="btn sm" data-act="pv-del" data-arr="options" data-i="${i}" aria-label="Remove choice ${i + 1}">✕</button></div>`).join('');
+  }
+  if (t === 'true-false') h += L('Answer', `<select class="inp" data-pv="answer" data-kind="tf"><option value="true"${q.answer ? ' selected' : ''}>True</option><option value="false"${!q.answer ? ' selected' : ''}>False</option></select>`);
+  if (t === 'short-answer') h += `<div class="grid grid-cols-[1fr_110px] gap-2">${L('Model answer (for the key)', TX('modelAnswer', q.modelAnswer, 2))}${L('Answer lines', P('lines', q.lines, 'type="number" min="1" max="30"'))}</div>`;
+  if (['ranking', 'matching', 'label-diagram'].includes(t)) h += `<p class="help m-0">Items, pairs and labels are in the full editor.</p>`;
+  if (t !== 'short-answer') h += L('Explanation for the key (optional)', TX('explanation', q.explanation, 1));
+  if (String(q.hint || '').trim() || S.config.courseLevel) h += L('Hint (Regular level)', P('hint', q.hint || ''));
+  h += `<div id="pv-errs"></div><div class="flex gap-2 flex-wrap"><button class="btn primary sm" data-act="pv-save">Save</button><button class="btn sm" data-act="pv-cancel">Cancel</button><button class="btn sm" data-act="pv-open" data-id="${esc(q.id)}">Full editor…</button><span class="help ml-auto" style="align-self:center">Ctrl+Enter saves · Esc cancels</span></div></div>`;
+  return h;
+}
+function decoratePreview(){
+  const wrap = $('#preview'); if (!wrap || S.ui.view === 'sheet') return;
+  const seen = new Set();
+  $$('.q[data-qid]', wrap).forEach(el => {
+    const id = el.dataset.qid; if (!pvQ(id)) return;
+    el.classList.add('pv-q'); el.tabIndex = 0;
+    if (pvDraft && pvDraft.id === id && !seen.has(id)){ const body = $('.q-body', el); if (body){ body.innerHTML = pvFormHTML(pvDraft); el.classList.add('pv-editing'); } }
+    else el.insertAdjacentHTML('afterbegin', pvBarHTML(id));
+    seen.add(id);
+  });
+  fitPaper();
+}
+function pvOpen(id){
+  const q = pvQ(id); if (!q) return;
+  if (pvDraft && pvDraft.id !== id && pvDirty()){ toast('Save or cancel the question you’re editing first', 'error'); const f = $('#preview .pv-editing [data-pv]'); if (f) f.focus(); return; }
+  pvDraft = {id, q:clone(q), orig:JSON.stringify(q)}; renderPreview();
+  const f = $('#preview .pv-editing [data-pv="stem"]'); if (f){ f.focus(); f.setSelectionRange(f.value.length, f.value.length); f.closest('.q').scrollIntoView({block:'nearest'}); }
+}
+const pvDirty = () => pvDraft && JSON.stringify(pvDraft.q) !== pvDraft.orig;
+function pvRefresh(focusSel){ const keep = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pv : null; renderPreview(); const f = $(focusSel || (keep ? `#preview [data-pv="${CSS.escape(keep)}"]` : '#preview .pv-editing [data-pv="stem"]')); if (f) f.focus(); }
+function pvSave(force){
+  if (!pvDraft) return; const q = pvQ(pvDraft.id); if (!q){ pvDraft = null; renderPreview(); return; }
+  const nq = normalizeQuestion(clone(pvDraft.q));
+  let errs = []; try { const inst = instantiate(nq, mulberry32(3), S.config); errs = inst.errors || []; } catch (e){ errs = [e.message]; }
+  if (errs.length && !force){
+    const box = $('#pv-errs'); if (box){ box.innerHTML = `<div class="err-box" role="alert"><b>Check this first:</b> ${esc(errs.slice(0, 3).join(' · '))} <button class="underline" data-act="pv-save-anyway">Save anyway</button></div>`; } return;
+  }
+  Object.keys(q).forEach(k => delete q[k]); Object.assign(q, nq);
+  const id = pvDraft.id; pvDraft = null; afterBankChange(false); regen(); renderToolbar(); renderPreview();
+  const el = $(`#preview .q[data-qid="${CSS.escape(id)}"]`); if (el) el.focus();
+  toast('Question saved', 'success');
+}
+async function pvCancel(){
+  if (pvDirty() && !await confirmBox('Discard your changes?', 'The question goes back to how it was.', 'Discard', true)) return;
+  const id = pvDraft && pvDraft.id; pvDraft = null; renderPreview(); const el = id && $(`#preview .q[data-qid="${CSS.escape(id)}"]`); if (el) el.focus();
+}
+document.addEventListener('input', e => {
+  const el = e.target; if (!pvDraft || !el.closest || !el.closest('.pv-form')) return;
+  if (el.dataset.pvCorrect != null){ const i = +el.dataset.pvCorrect; pvDraft.q.options.forEach((o, j) => { if (pvDraft.q.type === 'multi-select') { if (j === i) o.correct = el.checked; } else o.correct = j === i; }); return; }
+  const path = el.dataset.pv; if (!path) return;
+  let v = el.value; if (el.dataset.kind === 'tf') v = v === 'true';
+  else if (el.type === 'number' || /\.(min|max|step|decimals)$/.test(path)) v = v === '' ? '' : isFinite(+v) ? +v : v;
+  setPath(pvDraft.q, path, v);
+});
+document.addEventListener('change', e => { const el = e.target; if (pvDraft && el.closest && el.closest('.pv-form') && (el.dataset.pvCorrect != null || el.tagName === 'SELECT')) el.dispatchEvent(new Event('input', {bubbles:true})); });
+document.addEventListener('keydown', e => {
+  if (!pvDraft || !e.target.closest || !e.target.closest('.pv-form')) return;
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); pvSave(false); }
+  else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); pvCancel(); }
+}, true);
+document.addEventListener('dblclick', e => {
+  const q = e.target.closest && e.target.closest('#preview .pv-q'); if (!q || q.classList.contains('pv-editing') || e.target.closest('[contenteditable=true]')) return;
+  pvOpen(q.dataset.qid);
+});
+document.addEventListener('keydown', e => { const q = e.target; if (e.key === 'Enter' && q.classList && q.classList.contains('pv-q') && !q.classList.contains('pv-editing') && e.target === document.activeElement){ e.preventDefault(); pvOpen(q.dataset.qid); } });
+Object.assign(ACT, {
+  'pv-edit':b => pvOpen(b.dataset.id),
+  'pv-save':() => pvSave(false), 'pv-save-anyway':() => pvSave(true), 'pv-cancel':() => pvCancel(),
+  'pv-open':b => { const id = b.dataset.id; pvDraft = null; setWs('bank'); ACT['go-q']({dataset:{id}}); },
+  'pv-add-var':() => { const q = pvDraft.q; q.vars = q.vars || []; const used = new Set(q.vars.map(v => v.name)); let n = 1; while (used.has('x' + n)) n++; q.vars.push({name:'x' + n, min:1, max:10, step:1, decimals:'', unit:''}); pvRefresh(`#preview [data-pv="vars.${q.vars.length - 1}.name"]`); },
+  'pv-add-part':() => { const q = pvDraft.q; q.parts = q.parts || []; q.parts.push({label:String.fromCharCode(97 + q.parts.length), prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''}); pvRefresh(`#preview [data-pv="parts.${q.parts.length - 1}.prompt"]`); },
+  'pv-add-opt':() => { const q = pvDraft.q; q.options.push({text:'', correct:false, why:''}); pvRefresh(`#preview [data-pv="options.${q.options.length - 1}.text"]`); },
+  'pv-del':b => { const arr = pvDraft.q[b.dataset.arr]; if (!arr) return; arr.splice(+b.dataset.i, 1); pvRefresh(); },
+  'pv-remove':b => { const id = b.dataset.id, q = pvQ(id); S.config.selected = (S.config.selected || []).filter(x => x !== id); afterCfgChange(true); toast(`Took “${q ? q.title : 'the question'}” off this test. It’s still in your bank; check it again in Setup to bring it back.`); },
+  'pv-swap':b => {
+    const id = b.dataset.id, q = pvQ(id); if (!q) return; const sel = new Set(S.config.selected || []);
+    const cands = S.bank.filter(x => x.id !== id && !sel.has(x.id) && !x.retired && x.type === q.type);
+    const best = cands.filter(x => x.topic === q.topic && (!q.level || x.level === q.level)); const pool = best.length ? best : cands.filter(x => x.topic === q.topic);
+    if (!pool.length){ toast(`No other ${TYPE_LABEL[q.type].toLowerCase()} questions on ${q.topic} that aren’t already on this test`, 'error'); return; }
+    const n = pool[Math.floor(Math.random() * pool.length)];
+    S.config.selected = (S.config.selected || []).map(x => x === id ? n.id : x); if (S.config.assign && S.config.assign[id]){ S.config.assign[n.id] = S.config.assign[id]; delete S.config.assign[id]; }
+    afterCfgChange(true); toast(`Swapped in “${n.title}”`, 'success');
+  },
+});
