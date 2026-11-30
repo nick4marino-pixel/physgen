@@ -435,6 +435,36 @@ header :focus-visible{outline-color:#fff}
 .split-btn:hover{color:var(--brand);border-color:var(--brand)}
 body.resizing{cursor:col-resize !important;user-select:none}
 body.resizing iframe,body.resizing .paper{pointer-events:none}
+/* Question list */
+.qfilters > summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);padding:2px 0}
+.qfilters > summary::-webkit-details-marker{display:none}
+.qfilters > summary > span:first-child::before{content:'▸';display:inline-block;margin-right:5px;transition:transform .15s}
+.qfilters[open] > summary > span:first-child::before{transform:rotate(90deg)}
+.qf-count{background:var(--brand);color:#fff;border-radius:999px;font-size:11px;padding:0 7px;line-height:18px}
+.qf-count:empty{display:none}
+.qf-sort{margin-left:auto;display:flex;align-items:center;gap:6px;font-weight:500}
+.inp.mini{min-height:28px !important;height:28px;padding:0 24px 0 8px;font-size:12.5px;width:auto}
+.qgroup{position:sticky;top:-8px;z-index:2;display:flex;align-items:center;gap:6px;width:100%;padding:8px 8px 6px;margin-top:2px;background:#fff;border:0;border-bottom:1px solid var(--line);font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#4a5468;cursor:pointer;text-align:left}
+.qgroup:hover{color:var(--brand)}
+.qgroup .qg-n{margin-left:auto;font-weight:600;color:var(--muted);letter-spacing:0;text-transform:none}
+.qgroup .qg-car{display:inline-block;width:10px;transition:transform .15s}
+.qgroup[aria-expanded=false] .qg-car{transform:rotate(-90deg)}
+.qgrp-body{display:flex;flex-direction:column;gap:2px;padding:4px 0 8px}
+.qitem{position:relative;padding:8px 10px 8px 12px !important}
+.qitem[aria-current=true]::before{content:'';position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:3px;background:var(--brand)}
+.qitem .qt{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.qitem .qprev{display:block;font-size:12.5px;color:#5b6475;line-height:1.35;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qitem .qmeta{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.qitem .qmeta .chip{font-size:11px;padding:1px 7px}
+.qitem .qmeta .heat{font-size:12px;letter-spacing:-2px}
+.qitem .qmeta .pts{margin-left:auto;font-variant-numeric:tabular-nums}
+.qitem mark{background:#fff1a8;color:inherit;border-radius:2px;padding:0 1px}
+/* Editor jump bar */
+.ed-jump{position:sticky;top:0;z-index:4;display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin:0;padding:4px 0 8px;background:var(--bg,#f2f4f8);box-shadow:0 6px 8px -6px rgba(0,0,0,.08)}
+.ed-jump button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:3px 11px;font-size:12.5px;cursor:pointer;color:#3c4558}
+.ed-jump button:hover{border-color:var(--brand);color:var(--brand)}
+.ed-jump .ej-nav{margin-left:auto;display:flex;gap:4px}
+.ed-jump .ej-nav button{padding:3px 9px}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 </head>
@@ -470,21 +500,25 @@ body.resizing iframe,body.resizing .paper{pointer-events:none}
 <main id="ws-bank" class="lg:flex lg:h-[calc(100vh-54px)]">
   <aside class="lg:w-[320px] lg:flex-none lg:border-r border-b lg:border-b-0 bg-white flex flex-col" style="border-color:var(--line)">
     <div class="p-3 flex flex-col gap-2 border-b" style="border-color:var(--line)">
+      <div class="flex gap-2"><button class="btn primary sm flex-1" data-act="add-q">+ Add question</button>
+        <details class="menu"><summary class="btn sm" aria-haspopup="menu">More <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu" style="right:0;left:auto">
+          <button role="menuitem" data-act="hub"><b>Share or import questions…</b><span class="help">Send questions to a colleague or load a file</span></button>
+          <button role="menuitem" data-act="draft-dialog"><b>Starter drafts by standard…</b><span class="help">Ready-made questions for PA STEELS standards</span></button>
+          <button role="menuitem" class="adv" data-act="find-dups"><b>Find duplicates</b><span class="help">Questions that look the same</span></button>
+          <button role="menuitem" data-act="q-collapse-all"><b>Collapse or expand all groups</b></button></div></details></div>
       <input id="q-search" class="inp" type="search" placeholder="Search questions" data-u="search" aria-label="Search questions">
-      <div class="grid grid-cols-2 gap-2">
-        <select class="inp" data-u="ftype" id="f-type" aria-label="Filter by type"></select>
-        <select class="inp" data-u="ftopic" id="f-topic" aria-label="Filter by topic"></select>
-        <select class="inp col-span-2" data-u="flevel" id="f-level" aria-label="Filter by level"></select>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <button class="btn primary sm w-full col-span-2" data-act="add-q">+ Add question</button>
-        <button class="btn sm col-span-2" data-act="hub">Share or import questions…</button>
-        <button class="btn sm adv" data-act="find-dups">Find duplicates</button>
-        <button class="btn sm col-span-2" data-act="draft-dialog">Starter drafts by standard…</button>
-      </div>
+      <details class="qfilters" id="q-filters"><summary><span>Filters, grouping and sort</span><span id="q-fcount" class="qf-count"></span></summary>
+        <div class="grid grid-cols-2 gap-2 pt-2">
+          <label class="fld col-span-2" style="flex-direction:row;align-items:center;gap:8px"><span class="fld-l" style="margin:0">Group by</span><select class="inp" data-u="qgroup" id="q-group" style="flex:1"></select></label>
+          <select class="inp" data-u="ftype" id="f-type" aria-label="Filter by type"></select>
+          <select class="inp" data-u="ftopic" id="f-topic" aria-label="Filter by topic"></select>
+          <select class="inp" data-u="flevel" id="f-level" aria-label="Filter by level"></select>
+          <select class="inp" data-u="qsort" id="q-sort" aria-label="Sort questions"></select>
+          <button class="btn sm ghost col-span-2" data-act="q-clear-filters" id="q-clear" hidden>Clear filters</button>
+        </div></details>
     </div>
-    <div class="px-4 pt-2 flex items-center justify-between gap-2"><span id="q-count" class="text-[12.5px]" style="color:var(--muted)"></span><span id="undo-bar" class="flex gap-1"></span></div>
-    <div id="q-list" class="p-2 flex flex-col gap-1 scroll-y max-h-[42vh] lg:max-h-none lg:flex-1"></div>
+    <div class="px-4 pt-2 flex items-center justify-between gap-2"><span id="q-count" class="text-[12.5px]" style="color:var(--muted)" aria-live="polite"></span><span id="undo-bar" class="flex gap-1"></span></div>
+    <div id="q-list" class="p-2 flex flex-col scroll-y max-h-[42vh] lg:max-h-none lg:flex-1" aria-label="Questions"></div>
   </aside>
   <section class="flex-1 flex flex-col min-w-0">
     <div class="flex-1 scroll-y bank-split">

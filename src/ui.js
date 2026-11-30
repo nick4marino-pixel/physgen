@@ -262,18 +262,43 @@ function renderFilters(){
   $('#f-topic').innerHTML = `<option value="">All topics</option>` + topics.map(t => `<option value="${esc(t)}"${S.ui.ftopic === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   $('#f-level').innerHTML = `<option value="">All levels</option>` + LEVELS.map(l => `<option value="${l}"${S.ui.flevel === l ? ' selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('') + `<option value="none"${S.ui.flevel === 'none' ? ' selected' : ''}>No level</option>`;
   $('#q-search').value = S.ui.search || '';
+  $('#q-group').innerHTML = [['topic', 'Topic'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
+  $('#q-sort').innerHTML = [['', 'Sort: bank order'], ['title', 'Sort: title A–Z'], ['pts', 'Sort: most points'], ['level', 'Sort: heat, mild first']].map(([v, l]) => `<option value="${v}"${(S.ui.qsort || '') === v ? ' selected' : ''}>${l}</option>`).join('');
 }
 function filteredBank(){
   const s = (S.ui.search || '').toLowerCase();
   return S.bank.filter(q => (!S.ui.ftype || q.type === S.ui.ftype) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !q.level : q.level === S.ui.flevel)) &&
     (!s || [q.title, q.topic, q.stem, q.standards].join(' ').toLowerCase().includes(s)));
 }
+const plainText = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\[\[([\s\S]*?)\]\]/g, '___').replace(/\s+/g, ' ').trim();
+const markHit = (text, q) => { const e = esc(text); if (!q) return e; const i = text.toLowerCase().indexOf(q); if (i < 0) return e; return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); };
+function qGroupKey(q, g){ if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return q.level ? LEVEL_LABEL[q.level] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } return q.topic || 'No topic'; }
+function qItemHTML(q, g, srch){
+  const pts = questionPoints(q), im = q.image || {}, prev = plainText(q.stem);
+  const flags = (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
+    + (im.mode === 'template' || im.mode === 'graph' ? '<span title="Live diagram" aria-label="Live diagram">📐</span>' : (im.mode === 'upload' || im.mode === 'url') && im.src ? '<span title="Has a picture" aria-label="Has a picture">🖼</span>' : '');
+  return `<button class="qitem" data-act="sel-q" data-id="${esc(q.id)}" aria-current="${q.id === S.ui.selId}" tabindex="${q.id === S.ui.selId ? 0 : -1}">
+    <span class="qt">${markHit(q.title || 'Untitled question', srch)}</span>${prev ? `<span class="qprev">${markHit(prev.length > 140 ? prev.slice(0, 140) + '…' : prev, srch)}</span>` : ''}
+    <span class="qmeta">${g !== 'type' ? `<span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span>` : ''}${g !== 'topic' && q.topic ? `<span>${esc(q.topic)}</span>` : ''}${g !== 'level' && q.level ? `<span class="heat" title="${LEVEL_LABEL[q.level]}" aria-label="${LEVEL_LABEL[q.level]}">${LEVEL_ICON[q.level]}</span>` : ''}${flags}<span class="pts">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</span></span></button>`;
+}
 function renderSidebar(){
-  const list = filteredBank();
+  let list = filteredBank(); const g = S.ui.qgroup || 'topic', srch = (S.ui.search || '').toLowerCase().trim(), sort = S.ui.qsort || '';
+  const nf = ['ftype', 'ftopic', 'flevel'].filter(k => S.ui[k]).length; const fc = $('#q-fcount'); if (fc) fc.textContent = nf ? String(nf) : ''; const cl = $('#q-clear'); if (cl) cl.hidden = !nf;
+  if (sort === 'title') list = list.slice().sort((a, b) => String(a.title).localeCompare(String(b.title)));
+  else if (sort === 'pts') list = list.slice().sort((a, b) => questionPoints(b) - questionPoints(a));
+  else if (sort === 'level') list = list.slice().sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
   $('#q-count').textContent = `${list.length} of ${S.bank.length} questions`;
-  $('#q-list').innerHTML = list.length ? list.map(q => { const pts = questionPoints(q); const im = q.image || {};
-    return `<button class="qitem" data-act="sel-q" data-id="${esc(q.id)}" aria-current="${q.id === S.ui.selId}"><span class="qt">${esc(q.title || 'Untitled question')}</span><span class="flex gap-1 mt-1 flex-wrap items-center"><span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span><span class="chip">${esc(q.topic || 'No topic')}</span>${lvlChip(q.level)}${q.retired ? '<span class="chip" style="background:#eee;color:#666">Retired</span>' : ''}${q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : ''}${im.mode === 'template' || im.mode === 'graph' ? '<span class="chip" title="Live diagram">diagram</span>' : (im.mode === 'upload' || im.mode === 'url') && im.src ? '<span class="chip" title="Has an image">img</span>' : ''}<span class="text-[12px] ml-auto" style="color:var(--muted)">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</span></span></button>`; }).join('')
-    : `<p class="help p-3">No questions match. Clear the search or filters, or add a new question.</p>`;
+  const box = $('#q-list'); S.ui.qcol = isObj(S.ui.qcol) ? S.ui.qcol : {};
+  if (!list.length){ box.innerHTML = `<p class="help p-3">No questions match. Clear the search or filters, or add a new question.</p>`; return; }
+  if (g === 'none'){ box.innerHTML = `<div class="qgrp-body">${list.map(q => qItemHTML(q, g, srch)).join('')}</div>`; }
+  else {
+    const groups = new Map(); list.forEach(q => { const k = qGroupKey(q, g); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
+    let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => /^No /.test(a) - /^No /.test(b) || a.localeCompare(b));
+    box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
+      return `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
+  }
+  if (!$('.qitem[tabindex="0"]', box)){ const f = $('.qgrp-body:not([hidden]) .qitem', box); if (f) f.tabIndex = 0; }
+  const cur = $('.qitem[aria-current=true]', box); if (cur && S.ui.qScrollSel){ S.ui.qScrollSel = false; cur.scrollIntoView({block:'nearest'}); }
 }
 const lvlChip = l => l ? `<span class="lvl lvl-${l}" title="${LEVEL_LABEL[l]}">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>` : '';
 const I = (path, val, attrs = '') => `<input class="inp" data-q="${path}" value="${esc(val ?? '')}" ${attrs}>`;
@@ -450,8 +475,21 @@ function renderEditor(){
   h += `<p class="help m-0">Steps can use <code>{var}</code>, <code>{ans_a}</code> and <code>{=expr}</code>, so they show the numbers for each version.</p>
     ${F('Teacher note or explanation (shown in the rubric)', T('explanation', q.explanation, 2))}</div></div>`;
   ed.innerHTML = h;
+  addEditorJump(ed);
   renderSample();
 }
+/* Jump bar at the top of the editor: one chip per card, plus previous / next question */
+const JUMP_SHORT = {'Edit question':'Basics', 'Image or diagram':'Picture', 'Randomized variables':'Variables', 'Answer parts':'Parts', 'Worked rubric steps':'Rubric', 'Work space':'Work space', 'Items to rank':'Items'};
+function addEditorJump(ed){
+  const cards = $$(':scope > .card', ed); if (cards.length < 2) return;
+  const chips = cards.map((c, i) => { const hd = $('.card-h > span', c); let t = hd ? hd.textContent.trim() : 'Section'; t = JUMP_SHORT[t] || t.replace(/\s*\(.*$/, ''); c.id = c.id || `ed-card-${i}`; return `<button type="button" data-jump="${c.id}">${esc(t)}</button>`; }).join('');
+  ed.insertAdjacentHTML('afterbegin', `<nav class="ed-jump" aria-label="Jump to a part of this question">${chips}<span class="ej-nav"><button type="button" data-act="q-step" data-d="-1" title="Previous question (Alt+↑)" aria-label="Previous question">↑</button><button type="button" data-act="q-step" data-d="1" title="Next question (Alt+↓)" aria-label="Next question">↓</button></span></nav>`);
+  $$('[data-jump]', ed).forEach(b => b.onclick = () => { const c = document.getElementById(b.dataset.jump); if (!c) return; const pane = ed.closest('.pane') && getComputedStyle(ed).overflowY !== 'visible' ? ed : ed.closest('.scroll-y'); const top = c.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - 50; pane.scrollTo({top, behavior:'smooth'}); const f = $('input, textarea, select', c); if (f) setTimeout(() => f.focus({preventScroll:true}), 350); });
+}
+function visibleQs(){ return $$('#q-list .qitem').map(b => b.dataset.id); }
+function stepQ(d){ const ids = visibleQs().length ? visibleQs() : filteredBank().map(q => q.id); if (!ids.length) return; let i = ids.indexOf(S.ui.selId); i = i < 0 ? 0 : Math.max(0, Math.min(ids.length - 1, i + d)); if (ids[i] === S.ui.selId) return; selectQ(ids[i]); }
+function selectQ(id, focusList){ S.ui.selId = id; S.ui.qScrollSel = true; const q = curQ(); if (q){ const g = S.ui.qgroup || 'topic'; if (g !== 'none' && S.ui.qcol) delete S.ui.qcol[g + ':' + qGroupKey(q, g)]; }
+  renderSidebar(); renderEditor(); saveSoon(); if (focusList){ const b = $(`#q-list .qitem[data-id="${CSS.escape(id)}"]`); if (b) b.focus(); } }
 function renderSample(){
   const q = curQ(), box = $('#sample');
   $$('[data-act=sample-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.ui.sampleView || 'student')));
@@ -687,7 +725,11 @@ function readFileText(file){ return new Promise((res, rej) => { const r = new Fi
 
 const ACT = {
   ws:b => setWs(b.dataset.ws),
-  'sel-q':b => { S.ui.selId = b.dataset.id; renderSidebar(); renderEditor(); saveSoon(); },
+  'sel-q':b => { const keep = document.activeElement === b; selectQ(b.dataset.id, keep); },
+  'q-step':b => stepQ(+b.dataset.d),
+  'q-group-toggle':b => { S.ui.qcol = isObj(S.ui.qcol) ? S.ui.qcol : {}; const k = b.dataset.k; if (S.ui.qcol[k]) delete S.ui.qcol[k]; else S.ui.qcol[k] = 1; renderSidebar(); saveSoon(); const nb = $(`#q-list .qgroup[data-k="${CSS.escape(k)}"]`); if (nb) nb.focus(); },
+  'q-collapse-all':() => { const g = S.ui.qgroup || 'topic', ks = $$('#q-list .qgroup').map(b => b.dataset.k); const anyOpen = $$('#q-list .qgroup[aria-expanded=true]').length; S.ui.qcol = {}; if (anyOpen) ks.forEach(k => { S.ui.qcol[k] = 1; }); renderSidebar(); saveSoon(); },
+  'q-clear-filters':() => { S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; renderFilters(); renderSidebar(); saveSoon(); },
   'add-q':() => { const q = newQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); const t = $('#ed-title'); if (t){ t.focus(); t.select(); } toast('Question added'); },
   'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
   'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
@@ -749,7 +791,7 @@ const ACT = {
   'g-rubric':b => rubricDialog(+b.dataset.r, +b.dataset.n),
   'import-json':() => importDialog(),
   'reset-bank':async () => { const n = sampleBank().length; if (!await confirmBox('Reset to the sample bank?', `This replaces your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} with the ${n} sample questions and resets the exam setup. Presets are kept. Back up first (Backup & share) if you want to keep your questions.`, 'Reset', true)) return; S.bank = sampleBank().map(normalizeQuestion); S.config = defaultConfig(S.bank); S.ui.selId = S.bank[0].id; afterBankChange(true); regen(); if (S.ui.ws === 'gen') renderGen(); toast('Sample bank restored', 'success'); },
-  'go-q':b => { S.ui.selId = b.dataset.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; setWs('bank'); },
+  'go-q':b => { S.ui.selId = b.dataset.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; S.ui.qScrollSel = true; const q = curQ(); if (q && S.ui.qcol){ const g = S.ui.qgroup || 'topic'; delete S.ui.qcol[g + ':' + qGroupKey(q, g)]; } setWs('bank'); renderFilters(); },
   'cfg-tab':b => { S.ui.tab = b.dataset.tab; renderCfg(); saveSoon(); },
   'cfg-set':b => { setPath(S.config, b.dataset.path, b.dataset.v); afterCfgChange(true); },
   'set-versions':b => { S.config.versions = +b.dataset.n; afterCfgChange(true); },
@@ -1387,6 +1429,16 @@ document.addEventListener('keydown', e => {
   const el = e.target; if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return; // let fields keep their own undo
   if ($('#modal-root').innerHTML) return;
   e.preventDefault(); (e.key.toLowerCase() === 'y' || e.shiftKey) ? doRedo() : doUndo();
+});
+/* Keyboard navigation for the question list */
+document.addEventListener('keydown', e => {
+  if (S.ui.ws !== 'bank' || $('#modal-root').innerHTML) return;
+  if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')){ e.preventDefault(); stepQ(e.key === 'ArrowDown' ? 1 : -1); return; }
+  const t = e.target; if (!t.closest || !t.closest('#q-list')) return;
+  const items = $$('#q-list .qitem, #q-list .qgroup').filter(x => x.offsetParent !== null), i = items.indexOf(t);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); const n = items[Math.max(0, Math.min(items.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n){ n.focus(); if (n.classList.contains('qitem')) selectQ(n.dataset.id, true); } }
+  else if (e.key === 'Home' || e.key === 'End'){ e.preventDefault(); const n = e.key === 'Home' ? items[0] : items[items.length - 1]; if (n) n.focus(); }
+  else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && t.classList.contains('qgroup')){ const open = t.getAttribute('aria-expanded') === 'true'; if ((e.key === 'ArrowLeft') === open){ e.preventDefault(); t.click(); } }
 });
 /* ---------- Search everything (Ctrl+K) ---------- */
 const CMDS = [
@@ -2078,6 +2130,7 @@ const HELP = {
   bank:['Question bank', [
     ['Symbols and formatting', 'Click into any text box in the editor and a small bar pops up right above it with bold, italic, subscripts, variables like {m}, blanks and physics symbols. More opens the full set.'],
     ['Resize and hide panels', 'Drag the thin divider next to any sidebar to make it wider or narrower, or use the ‹ button on it to hide the sidebar and › to bring it back. In the bank the divider between the editor and Live sample works the same way. Double-click a divider to reset it. Sizes are remembered.'],
+    ['Finding questions', 'The list is grouped by topic; click a group heading to fold it. Use Filters to narrow by type, topic or heat, or to change the grouping and sort order. Arrow keys move through the list, and Alt+↑/↓ moves to the previous or next question from anywhere. The chips above the editor jump to each part of the question.'],
     ['Search everything', 'Press Ctrl+K (⌘K on a Mac), or use Search at the top, to jump to any question, saved test, student, standard or command.'],
     ['Variables', 'Type {m} in the question and add a variable named m with a range. Each version gets its own value. {=m*9.8} shows a calculated value; answer parts use the same math.'],
     ['Question types', 'Numerical, multiple choice, multiple select, true/false, ranking, matching, fill in the blank ([[word]] in the text), short answer and label-a-diagram.'],
