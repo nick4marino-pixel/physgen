@@ -4204,7 +4204,7 @@ function checkBackupBanner(){
   const el = $('#backup-banner'); if (!el) return;
   const now = Date.now(), last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : Date.parse(S.meta.firstUse || new Date().toISOString());
   const snooze = S.meta.snooze ? Date.parse(S.meta.snooze) : 0;
-  const days = Math.floor((now - last) / 864e5), hasWork = S.history.length > 0 || Object.keys(S.grades).length > 0;
+  const days = Math.floor((now - last) / 864e5), hasWork = S.history.length > 0 || Object.values(S.grades).some(g => g && (g.students || []).length);
   const quiet = S.meta.quiet || {};
   const show = !quiet.backup && hasWork && now > snooze && (!S.meta.lastBackup || days >= 14);
   const u = S.storage || storageUsage();
