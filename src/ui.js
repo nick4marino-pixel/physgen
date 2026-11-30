@@ -512,7 +512,7 @@ function renderSample(){
 function renderBank(){ renderFilters(); renderSidebar(); renderEditor(); }
 
 /* ---------- Workspace 2: generator ---------- */
-const CFG_TABS = [['setup','Setup'],['sections','Sections'],['layout','Layout'],['ref','Ref sheet'],['presets','Presets']];
+const CFG_TABS = [['setup','Setup'],['sections','Sections'],['layout','Style'],['ref','Ref sheet'],['presets','Presets']];
 function renderCfg(){
   if (S.ui.simple && S.ui.tab === 'ref') S.ui.tab = 'setup';
   const tab = S.ui.tab || 'setup', c = S.config;
@@ -570,6 +570,7 @@ function renderCfg(){
   if (tab === 'layout'){
     const L = c.layout, Ft = c.footer || {};
     const HD = c.header || {}, fl = HD.fields || [];
+    h += lookHTML();
     h += `<div class="card adv"><div class="card-h py-2"><span>Student header</span><button class="btn sm" data-act="hf-add">+ Field</button></div><div class="card-b grid gap-2">
       <p class="help m-0">Blanks students fill in, left to right. Width is relative. The header style is in the toolbar above the page.</p>
       ${fl.map((f, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 64px 54px auto"><input class="inp" data-c="header.fields.${i}.label" value="${esc(f.label)}" aria-label="Field label"><input class="inp" type="number" step="0.5" min="0.5" data-c="header.fields.${i}.grow" data-kind="num" value="${esc(f.grow)}" aria-label="Width"><label class="tog justify-center"><input type="checkbox" data-c="header.fields.${i}.on" data-kind="bool"${f.on !== false ? ' checked' : ''} aria-label="Show">Show</label><span class="flex">${moveBtns('hf-move', i, fl.length)}${delBtn('hf-del', i, 'Remove field')}</span></div>`).join('')}
@@ -609,58 +610,48 @@ function renderCfg(){
   }
   $('#cfg-panel').innerHTML = h;
 }
-function renderToolbar(){
+const PRINT_SCOPES = [['exams+keys','Exams and answer keys'],['exams','Exams only'],['exams+sheets','Exams and answer sheets'],['exams+rubrics','Exams and worked rubrics'],['keys','Answer keys only'],['rubrics','Worked rubrics only'],['sheets','Answer sheets only'],['sheetkeys','Answer-sheet keys only']];
+function lookHTML(){
   const p = S.config.preview, v = S.config.vis;
-  const sel = (path, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span>${CSEL(path, val, opts, 'style="min-height:34px;padding:4px 8px;font-size:14px"')}</label>`;
-  const open = !S.ui.tbHide, focus = !!S.ui.genFocus;
-  const fmt = `<div class="flex flex-wrap gap-2 items-end tb-fmt">
+  const sel = (path, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span>${CSEL(path, val, opts)}</label>`;
+  return `<div class="card"><div class="card-h py-2"><span>Page look</span><button class="btn sm" data-act="reset-layout">Reset look</button></div><div class="card-b grid grid-cols-2 gap-2">
+    ${sel('preview.font', p.font, Object.keys(FONTS).map(f => [f, f]), 'Font')}
+    <label class="fld"><span class="fld-l">Size <span id="scale-lab">${p.scale}%</span></span><input type="range" min="85" max="150" step="5" data-c="preview.scale" data-kind="num" value="${p.scale}" style="width:100%;accent-color:var(--brand);min-height:38px" aria-label="Text size"></label>
+    ${sel('preview.lineHeight', p.lineHeight, [[1.25,'Tight'],[1.45,'Normal'],[1.65,'Relaxed'],[1.9,'Double-ish']], 'Line spacing')}
+    ${sel('preview.accent', p.accent, Object.keys(ACCENTS).map(a => [a, a[0].toUpperCase() + a.slice(1)]), 'Accent color')}
+    ${sel('preview.header', p.header, [['lines','Name lines'],['boxed','Boxed grid'],['banner','Banner'],['minimal','Minimal'],['none','Title only']], 'Student header')}
+    ${sel('preview.headRule', p.headRule || 'on', [['on','Line under header'],['off','No line']], 'Header line')}
+    ${sel('preview.paper', p.paper, [['letter','Letter'],['a4','A4']], 'Paper')}
+    ${sel('preview.orientation', p.orientation, [['portrait','Portrait'],['landscape','Landscape']], 'Orientation')}
+    <label class="tog col-span-2"><input type="checkbox" data-c="preview.contrast" data-kind="bool"${p.contrast ? ' checked' : ''}>High contrast (all black)</label></div></div>
+  <div class="card"><div class="card-h py-2"><span>Sections and questions</span></div><div class="card-b grid grid-cols-2 gap-2">
     ${sel('preview.secStyle', p.secStyle || 'line', [['line','Underlined'],['none','Plain, no line'],['bar','Shaded bar'],['box','Boxed'],['thick','Thick rule']], 'Section headings')}
     ${sel('preview.secColor', p.secColor || 'accent', [['accent','Accent color'],['black','Black']], 'Heading color')}
     ${sel('preview.secAlign', p.secAlign || 'left', [['left','Left'],['center','Centered']], 'Heading position')}
     ${sel('preview.secInst', p.secInst || 'italic', [['italic','Italic'],['normal','Plain'],['hide','Hidden']], 'Section instructions')}
-    ${sel('preview.headRule', p.headRule || 'on', [['on','Line under header'],['off','No line']], 'Header line')}
     ${sel('preview.qRule', p.qRule || 'none', [['none','None'],['line','Thin line'],['dotted','Dotted line']], 'Between questions')}
-    ${sel('preview.qNum', p.qNum || 'dot', [['dot','1.'],['paren','1)'],['q','Q1'],['circle','① circled'],['bold','1 (large)']], 'Question numbers')}
-  </div>`;
-  $('#toolbar').innerHTML = `
-  <div class="flex flex-wrap gap-2 items-center tb-top">
-    <button class="btn sm" data-act="tb-toggle" aria-expanded="${open}" aria-controls="tb-style">${open ? 'Hide' : 'Show'} style options <span aria-hidden="true">${open ? '▴' : '▾'}</span></button>
-    <button class="btn sm${focus ? ' primary' : ''}" data-act="gen-focus" aria-pressed="${focus}" title="Hide the settings panel and style options so the preview fills the screen">${focus ? 'Exit full preview' : 'Full preview'}</button>
-    <span class="help">${open ? 'Changes apply to every version and print exactly as shown.' : 'Style options are hidden.'}</span>
-  </div>
-  <div id="tb-style" class="flex flex-col gap-2"${open ? '' : ' hidden'}>
-  <div class="flex flex-wrap gap-2 items-end">
-    ${sel('preview.font', p.font, Object.keys(FONTS).map(f => [f, f]), 'Font')}
-    <label class="fld"><span class="fld-l">Size <span id="scale-lab">${p.scale}%</span></span><input type="range" min="85" max="150" step="5" data-c="preview.scale" data-kind="num" value="${p.scale}" style="width:120px;accent-color:var(--brand);min-height:34px"></label>
-    ${sel('preview.lineHeight', p.lineHeight, [[1.25,'Tight'],[1.45,'Normal'],[1.65,'Relaxed'],[1.9,'Double-ish']], 'Line spacing')}
-    ${sel('preview.accent', p.accent, Object.keys(ACCENTS).map(a => [a, a[0].toUpperCase() + a.slice(1)]), 'Accent')}
-    ${sel('preview.header', p.header, [['lines','Name lines'],['boxed','Boxed grid'],['banner','Banner'],['minimal','Minimal'],['none','Title only']], 'Student header')}
-    ${sel('preview.paper', p.paper, [['letter','Letter'],['a4','A4']], 'Paper')}
-    ${sel('preview.orientation', p.orientation, [['portrait','Portrait'],['landscape','Landscape']], 'Orientation')}
-    <label class="tog pb-1"><input type="checkbox" data-c="preview.contrast" data-kind="bool"${p.contrast ? ' checked' : ''}>High contrast</label>
-    <button class="btn sm" data-act="reset-layout">Reset look</button>
-  </div>
-  ${fmt}
-  <div class="flex flex-wrap gap-x-4 gap-y-1 items-center">
-    <span class="fld-l">Students see</span>
-    ${CCHK('vis.qPoints', v.qPoints, 'Show question points')}
-    ${CCHK('vis.totalPoints', v.totalPoints, 'Show total test points')}
-    ${CCHK('vis.version', v.version, 'Show test version')}
-    <span class="fld-l ml-2">Key shows</span>
-    ${CCHK('keyDetails', S.config.keyDetails, 'Given values and formulas')}
-  </div>
-  </div>
-  <div class="flex flex-wrap gap-2 items-center">
-    <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === (curVer() || {}).letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>Version ${g.letter}</button>`).join('')}</div>
-    <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Compact key'],['rubric','Worked rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
-    ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Show key overlay</label>` : ''}
+    ${sel('preview.qNum', p.qNum || 'dot', [['dot','1.'],['paren','1)'],['q','Q1'],['circle','① circled'],['bold','1 (large)']], 'Question numbers')}</div></div>
+  <div class="card"><div class="card-h py-2"><span>What students see</span></div><div class="card-b grid gap-1">
+    ${CCHK('vis.qPoints', v.qPoints, 'Points for each question')}
+    ${CCHK('vis.totalPoints', v.totalPoints, 'Total test points')}
+    ${CCHK('vis.version', v.version, 'Test version letter')}
+    <span class="fld-l mt-2">Answer key shows</span>
+    ${CCHK('keyDetails', S.config.keyDetails, 'Given values and formulas')}</div></div>`;
+}
+function renderToolbar(){
+  const cv = curVer() || {}, hidden = !!paneState('gen').hide;
+  const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
+  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS']]);
+  $('#toolbar').innerHTML = `<div class="flex flex-wrap gap-2 items-center">
+    <button class="btn sm primary" data-act="give-test" title="Save this test, print it, and set up grading in one step">Give this test…</button>
+    <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
+    ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
     <span class="flex gap-2 ml-auto flex-wrap items-center">
-      <button class="btn sm" data-act="export-csv">Export key CSV</button>
-      <button class="btn sm" data-act="print-view">Print this view</button>
-      <select class="inp" id="print-scope" aria-label="What to print for all versions" style="min-height:30px;padding:2px 8px;font-size:13px;width:auto">${[['exams+keys','All exams + keys'],['exams+sheets','All exams + answer sheets'],['exams+rubrics','All exams + rubrics'],['exams','All exams'],['sheets','All answer sheets'],['sheetkeys','All answer-sheet keys'],['keys','All keys'],['rubrics','All rubrics']].map(([k, l]) => `<option value="${k}"${(S.ui.printScope || 'exams+keys') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
-      <button class="btn sm primary" data-act="print-all">Print</button>
-    </span>
-  </div>`;
+      <button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>
+      <button class="btn sm" data-act="gen-focus" aria-pressed="${hidden}" title="${hidden ? 'Show the settings panel' : 'Hide the settings panel so the preview fills the screen'}">${hidden ? 'Show settings' : 'Full preview'}</button>
+      ${menuHTML('Print', printItems, false, {right:true, sm:true})}
+    </span></div>`;
 }
 const viewHTML = (v, view, editable) => view === 'sheet' ? answerSheetHTML(v, S.config, !!S.ui.sheetKey) : view === 'key' ? keyHTML(v, S.config) : view === 'rubric' ? rubricHTML(v, S.config) : examHTML(v, S.config, {editable});
 function renderPreview(){
@@ -832,8 +823,10 @@ const ACT = {
   'preset-load':async b => { const p = S.presets[+b.dataset.i]; if (!await confirmBox('Load preset?', `Replace the current exam setup with “${p.name}”?`, 'Load')) return; S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(p.config)); S.config.selected = p.starter ? S.bank.map(q => q.id) : S.config.selected.filter(id => S.bank.some(q => q.id === id)); afterCfgChange(true); toast(`Loaded “${p.name}”`, 'success'); },
   'preset-del':async b => { const p = S.presets[+b.dataset.i]; if (!await confirmBox('Delete preset?', `“${p.name}” will be deleted.`, 'Delete', true)) return; S.presets.splice(+b.dataset.i, 1); saveSoon(); renderCfg(); },
   'preset-starters':() => { const names = new Set(S.presets.map(p => p.name)); const add = starterPresets(S.bank).filter(p => !names.has(p.name)); S.presets.push(...add); saveSoon(); renderCfg(); toast(add.length ? `Added ${add.length} starter preset${add.length === 1 ? '' : 's'}` : 'Starter presets are already here'); },
-  'tb-toggle':() => { S.ui.tbHide = !S.ui.tbHide; renderToolbar(); saveSoon(); },
-  'gen-focus':() => { S.ui.genFocus = !S.ui.genFocus; const st = paneState('gen'); if (S.ui.genFocus){ S.ui.genFocusPrev = {hide:!!st.hide, tb:!!S.ui.tbHide}; st.hide = true; S.ui.tbHide = true; } else { const pv = S.ui.genFocusPrev || {}; st.hide = !!pv.hide; S.ui.tbHide = !!pv.tb; } applyPanes(); renderToolbar(); saveSoon(); },
+  'gen-focus':() => { const st = paneState('gen'); st.hide = !st.hide; applyPanes(); renderToolbar(); saveSoon(); },
+  'gen-style':() => { const st = paneState('gen'); st.hide = false; S.ui.tab = 'layout'; applyPanes(); renderCfg(); renderToolbar(); saveSoon(); const cp = $('#cfg-panel'); if (cp) cp.scrollTop = 0; const f = $('#cfg-panel select'); if (f) f.focus(); },
+  'print-scope':b => { S.ui.printScope = b.dataset.scope; saveSoon(); ACT['print-all'](); },
+  'give-test':() => giveTestDialog(),
   'reset-layout':() => { S.config.preview = defaultPreview(); S.config.vis = defaultVis(); afterCfgChange(false); toast('Look reset'); },
   ver:b => { S.ui.ver = b.dataset.v; saveSoon(); renderToolbar(); renderPreview(); if (S.ui.tab === 'sections') renderCfg(); },
   view:b => { S.ui.view = b.dataset.v; saveSoon(); renderToolbar(); renderPreview(); },
@@ -965,7 +958,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', e => {
   const el = e.target;
   if (el.dataset.assign !== undefined){ S.config.assign = S.config.assign || {}; if (el.value) S.config.assign[el.dataset.assign] = el.value; else delete S.config.assign[el.dataset.assign]; afterCfgChange(false); return; }
-  if (el.id === 'g-roster'){ S.ui.groster = el.value; saveSoon(); return; }
+  if (el.id === 'g-roster'){ S.ui.groster = el.value; saveSoon(); renderGrade(); return; }
+  if (el.id === 'g-test'){ switchGradeTest(el.value); return; }
   if (el.id === 'lib-print-scope'){ S.ui.libScope = el.value; saveSoon(); return; }
   if (el.id === 'print-scope'){ S.ui.printScope = el.value; saveSoon(); return; }
   if (el.id === 'sheet-key'){ S.ui.sheetKey = el.checked; saveSoon(); renderPreview(); return; }
@@ -1090,16 +1084,20 @@ function renderGrade(){
   const v = gradeVer(), side = $('#grade-side'), main = $('#grade-main');
   if (!v || !v.count){ side.innerHTML = ''; main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No exam to grade yet.</b> Set one up in the Test generator first.</p></div>`; return; }
   const bk = gradeBook(), items = gradeItems(v);
-  side.innerHTML = `<div class="fld"><span class="fld-l">Version</span><div class="flex flex-wrap gap-1">${S.gen.map(g => `<button class="btn sm${g.letter === v.letter ? ' primary' : ''}" data-act="g-ver" data-v="${g.letter}">Version ${g.letter}</button>`).join('')}</div></div>
-    <p class="help m-0">Grading “${esc(S.config.title)}”, seed <b class="mono">${esc(S.config.seed)}</b>. Responses are saved for this seed and version.</p>
+  const saved = S.history.filter(e => e.config), cur = libById(S.ui.libId);
+  side.innerHTML = `<label class="fld"><span class="fld-l">Test</span><select class="inp" id="g-test" aria-label="Test to grade">${cur ? '' : `<option value="" selected>${esc(S.config.title || 'Untitled test')} (in the generator, not saved)</option>`}${saved.map(e => `<option value="${esc(e.id)}"${cur && cur.id === e.id ? ' selected' : ''}>${esc(e.title)}${e.className ? ' · ' + esc(e.className) : ''}${e.given || e.date ? ' · ' + esc(fmtDate(e.given || e.date)) : ''}</option>`).join('')}</select></label>
+    <div class="fld"><span class="fld-l">Version</span><div class="flex flex-wrap gap-1">${S.gen.map(g => `<button class="btn sm${g.letter === v.letter ? ' primary' : ''}" data-act="g-ver" data-v="${g.letter}" aria-pressed="${g.letter === v.letter}">${S.gen.length > 3 ? '' : 'Version '}${g.letter}</button>`).join('')}</div></div>
     <div class="phone-only card card-b"><b>Scanning sheets on this phone?</b><p class="help m-0 my-1">The phone scanner reads bubble sheets here and makes short codes to paste into PhysGen on your computer.</p><button class="btn primary w-full" data-act="phone-scan">Open the phone scanner</button></div>
-    <div class="card card-b grid gap-2"><div class="flex gap-2 items-end"><label class="fld flex-1"><span class="fld-l">Class</span><select class="inp" id="g-roster"><option value="">Choose a class…</option>${S.rosters.map(r => `<option value="${esc(r.id)}"${S.ui.groster === r.id ? ' selected' : ''}>${esc(r.name)} (${r.students.length})</option>`).join('')}</select></label><button class="btn" data-act="g-fill" title="Add every student in the class">Add names</button></div><div class="grid grid-cols-2 gap-2"><button class="btn sm" data-act="rosters">Manage classes…</button><button class="btn sm" data-act="sis-import">Import from SIS…</button></div></div>
+    <div class="card card-b grid gap-2"><label class="fld"><span class="fld-l">Class</span><select class="inp w-full" id="g-roster"><option value="">${S.rosters.length ? 'Choose a class…' : 'No classes yet'}</option>${S.rosters.map(r => `<option value="${esc(r.id)}"${S.ui.groster === r.id ? ' selected' : ''}>${esc(r.name)} (${r.students.length})</option>`).join('')}</select></label>
+      ${S.rosters.length ? `<button class="btn${bk.students.length ? '' : ' primary'}" data-act="g-fill" title="Add a row for every student in the class">Add the class’s names</button>` : `<button class="btn primary" data-act="rosters">Add a class…</button>`}
+      <div class="flex gap-3 text-[13px]"><button class="underline" data-act="rosters">Manage classes</button><button class="underline" data-act="sis-import">Import from SIS</button></div></div>
     <div class="grid gap-2">
       ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']], true)}
       ${menuHTML('Export', [['g-gradebook', 'Export to gradebook…', 'PowerSchool, Infinite Campus, Skyward, Canvas, Google Classroom, or every question']])}
       ${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed']])}
       <button class="btn ghost danger" data-act="g-clear">Clear this version…</button></div>
-    <div class="card card-b grid gap-1"><b>How to enter answers</b><span class="help">Multiple choice: a letter. Multiple select: letters (AC). True/false: T or F. Numbers: the value, with parts separated by “;”. Fill-in and labels: words separated by “;”. Matching and ranking: letters in order. Short answer: points earned.</span><span class="help">Cells turn green (right), yellow (partial) or red (wrong). The ✓ button opens the rubric so you can tick the steps a student earned.</span></div>`;
+    <details class="card card-b g-help"${S.ui.gHelpOpen ? ' open' : ''}><summary><b>How to enter answers</b></summary><div class="grid gap-1 mt-2"><span class="help">Multiple choice: a letter. Multiple select: letters (AC). True/false: T or F. Numbers: the value, with parts separated by “;”. Fill-in and labels: words separated by “;”. Matching and ranking: letters in order. Short answer: points earned.</span><span class="help">Cells turn green (right), yellow (partial) or red (wrong). The ✓ button opens the rubric so you can tick the steps a student earned.</span></div></details>`;
+  const gh = $('.g-help', side); if (gh) gh.addEventListener('toggle', () => { S.ui.gHelpOpen = gh.open; saveSoon(); });
   const stale = bk.sig && bk.sig !== items.map(it => it.id).join(',');
   let h = stale ? `<div class="warn-box">This version’s questions changed after these responses were entered. Scores use the current version.</div>` : '';
   h += quickHTML(v, bk, items);
@@ -1477,6 +1475,7 @@ const CMDS = [
   ['Paste phone scans', 'phone codes scan bubble', () => { setWs('grade'); phonePasteDialog(); }],
   ['Classes and rosters', 'roster students sis', () => ACT.rosters()],
   ['Browser storage', 'space full meter', () => storageDialog()],
+  ['Remove sample questions', 'sample delete clear starter example', () => ACT['remove-samples']()],
   ['Notifications and reminders', 'notification reminder banner backup message popup toast turn off quiet', () => notifDialog()],
   ['Turn simple mode on or off', 'simple advanced', () => ACT.simple()],
   ['Help for this screen', 'help', () => ACT.help()], ['Take the tour', 'tour guide', () => tourDialog(0)],
@@ -1833,7 +1832,7 @@ function applyScans(results){
 }
 ACT['g-scan'] = () => scanDialog();
 /* ---------- Drop-down menus ---------- */
-const menuHTML = (label, items, primary) => `<details class="menu"><summary class="btn${primary ? ' primary' : ''}" aria-haspopup="menu">${esc(label)} <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu">${items.map(([act, l, help]) => `<button role="menuitem" data-act="${act}"><b>${esc(l)}</b>${help ? `<span class="help">${esc(help)}</span>` : ''}</button>`).join('')}</div></details>`;
+const menuHTML = (label, items, primary, opts = {}) => `<details class="menu${opts.right ? ' menu-r' : ''}"><summary class="btn${opts.sm ? ' sm' : ''}${primary ? ' primary' : ''}" aria-haspopup="menu">${esc(label)} <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu">${items.map(([act, l, help, extra]) => act === '-' ? `<div class="menu-h">${esc(l)}</div>` : `<button role="menuitem" data-act="${act}"${extra || ''}><b>${esc(l)}</b>${help ? `<span class="help">${esc(help)}</span>` : ''}</button>`).join('')}</div></details>`;
 document.addEventListener('click', e => { $$('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-pop button')) d.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('details.menu[open]').forEach(d => { d.open = false; const s = $('summary', d); if (s) s.focus(); }); });
 /* ---------- One window for backup, sharing and importing ---------- */
@@ -1864,6 +1863,45 @@ function effectiveCfg(){
   S.bank.forEach(q => { if (q.retired) ex.add(q.id); });
   if (S.config.skipReplace && !effectiveCfg.busy){ effectiveCfg.busy = true; try { S.bank.forEach(q => { if (!ex.has(q.id) && quality(q.id).verdict === 'replace') ex.add(q.id); }); } finally { effectiveCfg.busy = false; } }
   return ex.size ? Object.assign({}, S.config, {exclude:[...ex]}) : S.config;
+}
+async function switchGradeTest(id){
+  const e = libById(id); if (!e){ renderGrade(); return; }
+  if (!libById(S.ui.libId)){
+    const r = await modal({title:'Save the current test first?', body:`<p class="m-0">“${esc(S.config.title || 'Untitled test')}” in the generator isn’t saved in your library. Opening another test replaces it in the generator.</p>`,
+      actions:[{label:'Cancel', value:null}, {label:'Switch without saving', value:'switch'}, {label:'Save, then switch', kind:'primary', value:'save'}]});
+    if (!r){ renderGrade(); return; }
+    if (r === 'save'){ await saveToLibrary(); if (!libById(S.ui.libId)){ renderGrade(); return; } }
+  }
+  openFromLibrary(e, 'grade'); toast(`Grading “${e.title}”`);
+}
+async function giveTestDialog(){
+  if (S.dirty) regen();
+  if (!S.gen.length || !S.gen[0].count){ toast('This test has no questions yet', 'error'); return; }
+  let e = libById(S.ui.libId);
+  const same = e && e.config && JSON.stringify(e.config) === JSON.stringify(clone(effectiveCfg()));
+  if (!same){ await saveToLibrary(); e = libById(S.ui.libId); if (!e) return; }
+  const today = localDay(), ro = S.rosters.find(r => r.name === e.className) || S.rosters.find(r => r.id === S.ui.groster);
+  const r = await modal({title:`Give “${e.title}”`, wide:true,
+    body:`<p class="m-0 mb-3"><span class="stat hi">✓ Saved in your test library</span> <span class="help">so it reprints exactly and its grades stay with it.</span></p>
+      <div class="grid sm:grid-cols-2 gap-3 mb-3">
+        <label class="fld"><span class="fld-l">Class</span><select class="inp" id="gv-class"><option value="">No class / several classes</option>${S.rosters.map(x => `<option value="${esc(x.id)}"${ro && ro.id === x.id ? ' selected' : ''}>${esc(x.name)} (${x.students.length})</option>`).join('')}</select></label>
+        <label class="fld"><span class="fld-l">Date given</span><input class="inp" type="date" id="gv-date" value="${esc((e.given || today).slice(0, 10))}"></label></div>
+      <div class="grid gap-2">
+        <button class="boxrow gv-opt" data-v="print"><b>Print the tests and answer keys</b><span class="help">Every version, each followed by its key.</span></button>
+        <button class="boxrow gv-opt" data-v="print-exams"><b>Print the tests only</b><span class="help">Every version. Print keys later from the Print menu or the library.</span></button>
+        <button class="boxrow gv-opt" data-v="sheets"><b>Print bubble sheets</b><span class="help">With each student’s name and scan code when you choose a class.</span></button>
+        <button class="boxrow gv-opt" data-v="grade"><b>Start grading</b><span class="help">Opens Grading for this test${S.rosters.length ? ' with the class list filled in' : ''}.</span></button></div>`,
+    onOpen:root => { $$('.gv-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="0"]', root).click(); }); },
+    actions:[{label:'Done', value:null, run:root => { const v = root.dataset.pick || 'done'; delete root.dataset.pick; return {v, cls:$('#gv-class', root).value, date:$('#gv-date', root).value}; }}]});
+  if (!r) return;
+  const cls = S.rosters.find(x => x.id === r.cls);
+  if (cls){ e.className = cls.name; S.ui.groster = cls.id; }
+  if (r.date) e.given = r.date;
+  S.statsDirty = true; saveSoon();
+  if (r.v === 'print' || r.v === 'print-exams'){ S.ui.printScope = r.v === 'print' ? 'exams+keys' : 'exams'; ACT['print-all'](); }
+  else if (r.v === 'sheets'){ setWs('grade'); scanDialog(); }
+  else if (r.v === 'grade'){ setWs('grade'); const bk = gradeBook(); if (cls && !bk.students.length) ACT['g-fill'](); }
+  else toast('Ready. Print or grade it any time from the library.', 'success');
 }
 async function saveToLibrary(){
   if (S.dirty) regen();
@@ -2058,8 +2096,9 @@ const fmtKB = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6
 function renderStorageMeter(){
   const el = $('#store-meter'); if (!el) return; const u = storageUsage(); S.storage = u;
   const pct = Math.min(100, Math.round(u.pct * 100)), lvl = u.pct >= 0.9 ? 'hi' : u.pct >= 0.75 ? 'mid' : '';
-  el.className = 'store-meter ' + lvl; el.title = `Browser storage: ${fmtKB(u.used)} of ${limitText()} used. Click for details.`;
-  el.innerHTML = `<span class="sm-bar" aria-hidden="true"><span style="width:${Math.max(2, pct)}%"></span></span><span>${DB.mode === 'idb' && pct < 50 ? fmtKB(u.used) : pct + '%'}</span>`; el.setAttribute('aria-label', `Browser storage: ${fmtKB(u.used)} of ${limitText()} used`);
+  el.className = lvl;
+  el.innerHTML = `<b>Browser storage <span class="sm-bar" aria-hidden="true"><span style="width:${Math.max(2, pct)}%"></span></span></b><span class="help">${fmtKB(u.used)} used of ${limitText()}${pct >= 1 ? ` (${pct}%)` : ''}</span>`;
+  const sb = $('#settings-btn'); if (sb){ sb.classList.toggle('warn', u.pct >= 0.75); sb.classList.toggle('danger', u.pct >= 0.9); sb.title = u.pct >= 0.75 ? `Settings · storage ${pct}% full` : 'Settings'; }
 }
 async function storageDialog(){
   const u = storageUsage(), row = (l, n, help) => `<tr><td>${l}${help ? `<div class="help">${help}</div>` : ''}</td><td class="text-right whitespace-nowrap">${fmtKB(n)}</td><td class="text-right">${Math.round(n / storeLimit() * 100)}%</td></tr>`;
@@ -2131,7 +2170,7 @@ function syncBoxHTML(){
 }
 Object.assign(ACT, {'sync-link':() => syncLink(), 'sync-reconnect':() => syncReconnect(), 'sync-now':() => syncWrite().then(() => toast('Saved to the sync file', 'success')), 'sync-unlink':() => syncUnlink(), storage:() => storageDialog()});
 /* ---------- Simple mode, quick-start tour and help ---------- */
-function applySimple(){ document.body.classList.toggle('simple', !!S.ui.simple); const b = $('#simple-btn'); if (b){ b.setAttribute('aria-pressed', !!S.ui.simple); b.textContent = S.ui.simple ? '✓ Simple' : 'Simple'; } }
+function applySimple(){ document.body.classList.toggle('simple', !!S.ui.simple); const b = $('#simple-btn'); if (b){ b.setAttribute('aria-pressed', !!S.ui.simple); b.innerHTML = `<b>Simple mode: ${S.ui.simple ? 'on' : 'off'}</b><span class="help">${S.ui.simple ? 'Advanced options are hidden. Click to show everything.' : 'Hide advanced options until you need them'}</span>`; } }
 const TOUR = [
   ['Welcome to PhysGen', 'PhysGen builds randomized physics exams, grades them, and tells you which questions work. Everything is saved in this browser, so keep a backup (top right). This tour takes about a minute.', null],
   ['1. Question bank', 'Write questions once. Use {x} for numbers that change between versions and {=expr} for calculated answers. Give each one a topic, a heat level (🌶 mild, 🌶🌶 medium, 🌶🌶🌶 spicy) and standards so you can filter and report later.', 'bank'],
@@ -2179,6 +2218,37 @@ const HELP = {
     ['Discrimination', 'Above 0.25 is strong, below 0.15 weak, and negative means check the key.'],
     ['Reliability', 'In the Tests view: 0.7 or higher is solid for a unit test. It shows which questions pull it down.'],
     ['Acting on it', 'From a question’s card: fix scoring, retire it, or set its heat level to how students actually performed.']]]};
+const SAMPLE_IDS = () => new Set(sampleBank().map(q => q.id));
+function sampleInfo(){ const base = new Map(sampleBank().map(q => [q.id, JSON.stringify(normalizeQuestion(q))])); const inBank = S.bank.filter(q => base.has(q.id)); return {all:inBank, untouched:inBank.filter(q => base.get(q.id) === JSON.stringify(q))}; }
+async function welcomeDialog(){
+  if (window.__noWelcome) return;
+  if ($('#modal-root').innerHTML) return setTimeout(welcomeDialog, 800);
+  const n = S.bank.length;
+  const r = await modal({title:'Welcome to PhysGen', wide:true,
+    body:`<p class="m-0 mb-3">How would you like to start? You can change your mind later.</p><div class="grid gap-2">
+      <button class="boxrow wl-opt" data-v="samples"><b>Start with ${n} sample physics questions</b><span class="help">The best way to explore: make a test right away and see how versions, keys and grading work. Remove them later with Question bank → More → Remove sample questions.</span></button>
+      <button class="boxrow wl-opt" data-v="empty"><b>Start with an empty bank</b><span class="help">For writing your own questions, or loading a file a colleague shared. You can still add ready-made drafts by standard at any time.</span></button></div>`,
+    onOpen:root => { $$('.wl-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="0"]', root).click(); }); },
+    actions:[{label:'Decide later', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
+  if (!r) return;
+  S.meta.startChosen = r;
+  if (r === 'empty') removeSamples(true); else saveSoon();
+}
+function removeSamples(silent){
+  const ids = new Set(sampleInfo().untouched.map(q => q.id)); if (!ids.size){ if (!silent) toast('There are no unedited sample questions left'); return 0; }
+  S.bank = S.bank.filter(q => !ids.has(q.id));
+  if (!S.bank.length) S.bank.push(newQuestion());
+  S.config.selected = (S.config.selected || []).filter(id => !ids.has(id)).concat(S.bank.filter(q => !(S.config.selected || []).includes(q.id)).map(q => q.id));
+  S.ui.selId = S.bank[0].id; afterBankChange(true); regen(); if (S.ui.ws === 'gen') renderGen();
+  if (!silent) toast(`Removed ${ids.size} sample question${ids.size === 1 ? '' : 's'}`, 'success');
+  return ids.size;
+}
+ACT['remove-samples'] = async () => {
+  const {all, untouched} = sampleInfo(); if (!all.length){ toast('There are no sample questions in your bank'); return; }
+  const kept = all.length - untouched.length;
+  if (!await confirmBox('Remove the sample questions?', `This removes ${untouched.length} sample question${untouched.length === 1 ? '' : 's'} you haven’t changed.${kept ? ` ${kept} you edited will stay.` : ''} Saved tests keep their own copies, so nothing you’ve given is affected. Undo works if you change your mind.`, 'Remove', true)) return;
+  removeSamples(false);
+};
 function notifDialog(){
   const q = Object.assign({}, S.meta.quiet);
   const row = (k, t, d) => `<label class="tog" style="align-items:flex-start"><input type="checkbox" data-nq="${k}"${q[k] ? '' : ' checked'}><span><b>${t}</b><span class="help" style="display:block">${d}</span></span></label>`;
@@ -2308,12 +2378,13 @@ function renderDataQuestions(){
   const topics = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].sort();
   const sel = (k, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span><select class="inp" data-d="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
   side.innerHTML = `<p class="help m-0">Results from every graded test: saved tests in the library and the one in the generator. Filters apply to the table.</p>
-    ${sel('dyear', fy, [['', 'All years (lifetime)']].concat(years.map(y => [y, 'School year ' + y])), 'School year')}
-    ${sel('dclass', fc, [['', 'All classes']].concat(classes.map(c => [c, c])), 'Class')}
-    ${sel('dtopic', S.ui.dtopic || '', [['', 'All topics']].concat(topics.map(t => [t, t])), 'Topic')}
-    ${sel('dlevel', S.ui.dlevel || '', [['', 'All levels']].concat(LEVELS.map(l => [l, LEVEL_LABEL[l]])), 'Heat level')}
-    ${sel('dshow', S.ui.dshow || 'graded', [['graded', 'Questions with results'], ['all', 'All questions in the bank']], 'Show')}
-    ${sel('dverdict', S.ui.dverdict || '', [['', 'Any verdict'], ['replace', 'Replace'], ['revise', 'Revise'], ['keep', 'Keep'], ['early', 'Not enough data']], 'Verdict')}
+    ${foldFilters(sel('dyear', fy, [['', 'All years (lifetime)']].concat(years.map(y => [y, 'School year ' + y])), 'School year')
+    + sel('dclass', fc, [['', 'All classes']].concat(classes.map(c => [c, c])), 'Class')
+    + sel('dtopic', S.ui.dtopic || '', [['', 'All topics']].concat(topics.map(t => [t, t])), 'Topic')
+    + sel('dlevel', S.ui.dlevel || '', [['', 'All levels']].concat(LEVELS.map(l => [l, LEVEL_LABEL[l]])), 'Heat level')
+    + sel('dshow', S.ui.dshow || 'graded', [['graded', 'Questions with results'], ['all', 'All questions in the bank']], 'Show')
+    + sel('dverdict', S.ui.dverdict || '', [['', 'Any verdict'], ['replace', 'Replace'], ['revise', 'Revise'], ['keep', 'Keep'], ['early', 'Not enough data']], 'Verdict'),
+      [fy, fc, S.ui.dtopic, S.ui.dlevel, S.ui.dverdict, (S.ui.dshow || 'graded') !== 'graded'].filter(Boolean).length)}
     <button class="btn primary" data-act="health-print">Print question health report</button>
     <div class="card card-b grid gap-1"><b>${recs.length} responses</b><span class="help">${new Set(recs.map(r => r.seed)).size} graded tests · ${classes.length} class${classes.length === 1 ? '' : 'es'} · ${years.length} school year${years.length === 1 ? '' : 's'}</span><span class="help">Students get their class from “Add names” in Grading; otherwise the class set on the saved test is used.</span></div>
     <button class="btn" data-act="data-csv">Export this table (CSV)</button>`;
@@ -2506,11 +2577,14 @@ function healthHTML(){
 /* ---------- Students: profiles and score reports ---------- */
 const MASTERY = x => x >= 0.8 ? ['Mastered', 'hi'] : x >= 0.6 ? ['Developing', 'mid'] : ['Needs support', 'lo'];
 function dataFilter(){ const fy = S.ui.dyear || '', fc = S.ui.dclass || ''; return r => (!fy || r.year === fy) && (!fc || r.cls === fc); }
+const foldFilters = (inner, n) => `<details class="qfilters" data-fold="data"${S.ui.dfOpen ? ' open' : ''}><summary><span>Filters</span><span class="qf-count">${n || ''}</span>${n ? '<button class="underline text-[12.5px] ml-auto" data-act="data-clear-filters" style="font-weight:500">Clear</button>' : ''}</summary><div class="grid gap-2 pt-2">${inner}</div></details>`;
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.matches && d.matches('details[data-fold="data"]')){ S.ui.dfOpen = d.open; saveSoon(); } }, true);
+ACT['data-clear-filters'] = () => { ['dyear', 'dclass', 'dtopic', 'dlevel', 'dverdict'].forEach(k => { S.ui[k] = ''; }); S.ui.dshow = 'graded'; saveSoon(); renderData(); };
 function dataSideFilters(extra){
   const {recs} = collectResponses();
   const years = [...new Set(recs.map(r => r.year))].sort().reverse(), classes = [...new Set(recs.map(r => r.cls))].sort();
   const sel = (k, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span><select class="inp" data-d="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-  return sel('dyear', S.ui.dyear || '', [['', 'All years (lifetime)']].concat(years.map(y => [y, 'School year ' + y])), 'School year') + sel('dclass', S.ui.dclass || '', [['', 'All classes']].concat(classes.map(c => [c, c])), 'Class') + (extra || '');
+  return foldFilters(sel('dyear', S.ui.dyear || '', [['', 'All years (lifetime)']].concat(years.map(y => [y, 'School year ' + y])), 'School year') + sel('dclass', S.ui.dclass || '', [['', 'All classes']].concat(classes.map(c => [c, c])), 'Class') + (extra || ''), [S.ui.dyear, S.ui.dclass].filter(Boolean).length);
 }
 function studentSummaries(){
   const keep = dataFilter(), recs = collectResponses().recs.filter(keep), by = groupBy(recs, 'sid');
@@ -2660,7 +2734,7 @@ function setupPanes(){
   const save = () => { saveSoon(); };
   $$('.splitter').forEach(sp => {
     const isSample = sp.classList.contains('split-sample'), ws = isSample ? 'sample' : sp.parentElement.id.slice(3);
-    $('.split-btn', sp).addEventListener('click', e => { e.stopPropagation(); const st = paneState(ws); st.hide = !st.hide; applyPanes(); save(); });
+    $('.split-btn', sp).addEventListener('click', e => { e.stopPropagation(); const st = paneState(ws); st.hide = !st.hide; applyPanes(); save(); if (ws === 'gen') renderToolbar(); });
     $('.split-btn', sp).addEventListener('pointerdown', e => e.stopPropagation());
     sp.addEventListener('pointerdown', e => {
       const st = paneState(ws); if (st.hide || e.button !== 0) return; e.preventDefault();
@@ -2688,7 +2762,9 @@ Object.assign(ACT, {'panes-reset':() => { S.ui.panes = {}; applyPanes(); saveSoo
 /* ---------- boot ---------- */
 function init(){
   let bank = load(LS.bank, null);
-  if (!Array.isArray(bank) || !bank.length) bank = sampleBank();
+  const firstRun = !Array.isArray(bank);
+  if (!Array.isArray(bank)) bank = sampleBank();
+  if (!bank.length) bank = [newQuestion()];
   S.bank = bank.map(normalizeQuestion);
   S.history = Array.isArray(load(LS.history, [])) ? load(LS.history, []) : [];
   S.grades = isObj(load(LS.grades, {})) ? load(LS.grades, {}) : {};
@@ -2699,6 +2775,7 @@ function init(){
   S.adj = isObj(load(LS.adj, {})) ? load(LS.adj, {}) : {};
   if (!S.meta.device) S.meta.device = uid();
   if (!S.meta.firstUse) S.meta.firstUse = new Date().toISOString();
+  if (firstRun && !S.meta.startChosen) setTimeout(welcomeDialog, 300);
   const raw = migrateCfg(load(LS.config, {}) || {});
   S.config = deepMerge(defaultConfig(S.bank, Object.keys(raw).length > 0), raw);
   S.config.boxes = (S.config.boxes || []).map(normBox);

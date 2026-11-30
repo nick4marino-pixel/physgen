@@ -487,6 +487,24 @@ body.resizing iframe,body.resizing .paper{pointer-events:none}
 #ws-gen.gen-focus #toolbar .tb-top .help{display:none}
 .banner-x{margin-left:auto;border:0;background:transparent;color:inherit;opacity:.7;font-size:15px;line-height:1;padding:6px 8px;border-radius:6px;cursor:pointer}
 .banner-x:hover{opacity:1;background:rgba(0,0,0,.06)}
+.menu-r .menu-pop{right:0;left:auto}
+.menu-h{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 12px 2px}
+button.boxrow{text-align:left;cursor:pointer;width:100%;font:inherit;color:inherit}
+button.boxrow:hover,button.boxrow:focus-visible{border-color:var(--brand);background:#f6f8ff}
+.g-help > summary{cursor:pointer;list-style:none}
+.g-help > summary::-webkit-details-marker{display:none}
+.g-help > summary::after{content:' ▾';color:var(--muted)}
+.g-help[open] > summary::after{content:' ▴'}
+header .menu-pop{color:var(--ink);text-align:left;min-width:280px}
+header .menu > summary{width:auto}
+#settings-btn{position:relative;font-size:15px;min-width:32px;justify-content:center}
+#settings-btn .set-dot{display:none;position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:9px;background:#f5b400;border:2px solid var(--brand)}
+#settings-btn.warn .set-dot{display:block}#settings-btn.danger .set-dot{background:var(--hot)}
+.menu-pop .sm-bar{display:inline-block;width:80px;height:6px;border-radius:4px;background:#e5e9f2;overflow:hidden;vertical-align:middle;margin-left:6px}
+.menu-pop .sm-bar span{display:block;height:100%;background:#2f9e5b}
+.menu-pop .mid .sm-bar span{background:#e0a100}.menu-pop .hi .sm-bar span{background:var(--hot)}
+@media (max-width:1279px){#save-state{display:none}}
+.scroll-y > *,.pane > *{flex-shrink:0}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 </head>
@@ -508,10 +526,16 @@ body.resizing iframe,body.resizing .paper{pointer-events:none}
   <div id="hdr-tools" class="ml-auto flex items-center gap-2">
     <span id="save-state" role="status" class="text-[12.5px]" style="color:#c9d6ff"></span>
     <button id="sync-state" class="sync-state" data-act="sync-reconnect" hidden></button>
-    <button id="simple-btn" class="sync-state" data-act="simple" aria-pressed="false" title="Simple mode hides advanced options until you need them">Simple</button>
     <button class="sync-state" data-act="search" title="Search everything (Ctrl+K)" aria-label="Search everything (Ctrl+K)" aria-keyshortcuts="Control+K"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" style="display:inline;vertical-align:-2px"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> <span class="srch-l">Search</span></button>
     <button class="sync-state" data-act="help" title="Help for this screen" aria-label="Help" style="font-weight:700;min-width:28px">?</button>
-    <button id="store-meter" class="store-meter" data-act="storage" aria-label="Browser storage used"></button>
+    <details class="menu menu-r" id="settings-menu"><summary class="sync-state" id="settings-btn" aria-haspopup="menu" title="Settings" aria-label="Settings"><span aria-hidden="true">⚙</span><span class="set-dot" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+      <button role="menuitem" id="simple-btn" data-act="simple" aria-pressed="false"></button>
+      <button role="menuitem" id="store-meter" data-act="storage"></button>
+      <button role="menuitem" data-act="notif-settings"><b>Notifications…</b><span class="help">Reminders, warnings and pop-ups</span></button>
+      <button role="menuitem" data-act="rosters"><b>Classes and rosters…</b><span class="help">Student names for grading and bubble sheets</span></button>
+      <button role="menuitem" data-act="panes-reset"><b>Reset panel sizes</b><span class="help">Put every sidebar back to its normal width</span></button>
+      <button role="menuitem" data-act="tour"><b>Take the tour</b><span class="help">A one-minute walk through PhysGen</span></button>
+    </div></details>
     <button class="btn sm" data-act="hub" style="background:#fff;color:var(--brand);border-color:#fff" id="backup-btn"><span class="ws-l">Backup &amp; share</span><span class="ws-s" aria-hidden="true">Backup</span></button>
   </div>
 </header>
@@ -527,7 +551,8 @@ body.resizing iframe,body.resizing .paper{pointer-events:none}
           <button role="menuitem" data-act="hub"><b>Share or import questions…</b><span class="help">Send questions to a colleague or load a file</span></button>
           <button role="menuitem" data-act="draft-dialog"><b>Starter drafts by standard…</b><span class="help">Ready-made questions for PA STEELS standards</span></button>
           <button role="menuitem" class="adv" data-act="find-dups"><b>Find duplicates</b><span class="help">Questions that look the same</span></button>
-          <button role="menuitem" data-act="q-collapse-all"><b>Collapse or expand all groups</b></button></div></details></div>
+          <button role="menuitem" data-act="q-collapse-all"><b>Collapse or expand all groups</b></button>
+          <button role="menuitem" data-act="remove-samples"><b>Remove sample questions…</b><span class="help">Keeps any you edited</span></button></div></details></div>
       <input id="q-search" class="inp" type="search" placeholder="Search questions" data-u="search" aria-label="Search questions">
       <details class="qfilters" id="q-filters"><summary><span>Filters, grouping and sort</span><span id="q-fcount" class="qf-count"></span></summary>
         <div class="grid grid-cols-2 gap-2 pt-2">
