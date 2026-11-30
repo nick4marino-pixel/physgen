@@ -3,13 +3,13 @@ set -e
 cd /home/user/physgen
 printf '@tailwind base;\n@tailwind components;\n@tailwind utilities;\n' > /tmp/twb/in.css
 cat > /tmp/twb/tailwind.config.js <<'C'
-module.exports={content:['/home/user/physgen/shell.html','/home/user/physgen/ui.js','/home/user/physgen/core.js','/home/user/physgen/sample.js','/home/user/physgen/steels.js','/home/user/physgen/drafts.js'],theme:{extend:{}},plugins:[]}
+module.exports={content:['/home/user/physgen/shell.html','/home/user/physgen/ui.js','/home/user/physgen/core.js','/home/user/physgen/sample.js','/home/user/physgen/steels.js','/home/user/physgen/drafts.js','/home/user/physgen/importer.js'],theme:{extend:{}},plugins:[]}
 C
 /tmp/twb/node_modules/.bin/tailwindcss -c /tmp/twb/tailwind.config.js -i /tmp/twb/in.css -o /tmp/twb/out.css --minify 2>/dev/null
 python3 - <<'P'
 shell=open('/home/user/physgen/shell.html').read()
 css=open('/tmp/twb/out.css').read()
-core=open('/home/user/physgen/core.js').read(); ui=open('/home/user/physgen/ui.js').read(); sample=open('/home/user/physgen/sample.js').read()+'\n'+open('/home/user/physgen/steels.js').read()+'\n'+open('/home/user/physgen/drafts.js').read()
+core=open('/home/user/physgen/core.js').read(); ui=open('/home/user/physgen/ui.js').read(); k=ui.rfind('storageInit().then(init);'); ui=ui[:k]+open('/home/user/physgen/importer.js').read()+'\n'+ui[k:]; sample=open('/home/user/physgen/sample.js').read()+'\n'+open('/home/user/physgen/steels.js').read()+'\n'+open('/home/user/physgen/drafts.js').read()
 out=shell.replace('/*TAILWIND*/',css)+'<script>\n'+core+'\n'+sample+'</script>\n<script>\n'+ui+'</script>\n</body>\n</html>\n'
 open('/home/user/physgen/physgen.html','w').write(out)
 P

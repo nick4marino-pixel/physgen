@@ -1475,6 +1475,8 @@ const CMDS = [
   ['Paste phone scans', 'phone codes scan bubble', () => { setWs('grade'); phonePasteDialog(); }],
   ['Classes and rosters', 'roster students sis', () => ACT.rosters()],
   ['Browser storage', 'space full meter', () => storageDialog()],
+  ['Import from slides, docs or tests', 'google drive slides docs powerpoint word pdf import problems worksheet', () => docImportDialog()],
+  ['Google Drive setup', 'google drive connect settings', () => driveSetupDialog()],
   ['Remove sample questions', 'sample delete clear starter example', () => ACT['remove-samples']()],
   ['Notifications and reminders', 'notification reminder banner backup message popup toast turn off quiet', () => notifDialog()],
   ['Turn simple mode on or off', 'simple advanced', () => ACT.simple()],
@@ -1843,6 +1845,7 @@ async function hubDialog(){
     body:`<div class="grid gap-3">
       ${card('backup', 'Back up, restore, or sync everything', `Your whole workspace: questions, tests, grades, classes and settings. Includes daily restore points and the sync file. <b>${last}.</b>`, 'Open backup and restore…', true)}
       ${card('share', 'Share questions with a colleague', 'Pick topics, heat levels or standards (or everything) and save them as one file they can import.', 'Share questions…')}
+      ${card('docs', 'Import from slides, problem sets or tests', 'Pull problems out of Google Docs and Slides, Word, PowerPoint or PDF files. You check them before they’re added.', 'Import from documents…')}
       ${card('import', 'Import questions from a file', 'Add questions a colleague shared with you, or reload an exported bank. You can merge or replace.', 'Import questions…')}
       </div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="0"]', root).click(); }); },
@@ -1850,6 +1853,7 @@ async function hubDialog(){
   if (r === 'backup') return backupDialog();
   if (r === 'share') return packDialog();
   if (r === 'import') return importDialog();
+  if (r === 'docs') return docImportDialog();
 }
 ACT.hub = () => hubDialog();
 const rollSeedWord = () => { const w = ['ATOM','QUARK','VECTOR','JOULE','NEWTON','PHOTON','TORQUE','HERTZ','OHM','KELVIN']; return w[Math.floor(Math.random() * w.length)] + '-' + Math.floor(100 + Math.random() * 900); };
