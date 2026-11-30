@@ -403,6 +403,16 @@ header :focus-visible{outline-color:#fff}
 .scroll-y::-webkit-scrollbar-thumb:hover,.pane::-webkit-scrollbar-thumb:hover{background:#94a0b8;background-clip:padding-box;border:2px solid transparent}
 .scroll-y::-webkit-scrollbar-track,.pane::-webkit-scrollbar-track{background:transparent}
 @media (prefers-reduced-motion:reduce){.scroll-y,.pane{scroll-behavior:auto}}
+.fieldbar,#fieldbar{position:fixed;z-index:50;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(16,19,26,.14);padding:4px;display:flex;flex-direction:column;gap:4px;max-width:min(560px,calc(100vw - 16px))}
+#fieldbar[hidden]{display:none}
+#fieldbar .fb-row{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+#fieldbar .sym{min-width:30px;min-height:28px;padding:1px 6px;font-size:14px;border-radius:6px}
+#fieldbar .sym.fn,#fieldbar .sym.wrap{font-size:12px}
+#fieldbar .sym.var{font-family:'JetBrains Mono',monospace;font-size:12px;background:#f2f6ff;border-color:#c9d6ff;color:var(--brand)}
+#fieldbar .fb-sep{width:1px;align-self:stretch;background:var(--line);margin:0 2px}
+#fieldbar .fb-l{font-size:11px;color:var(--muted);font-weight:600;padding:0 4px}
+#fieldbar .sym[aria-expanded=true]{background:var(--soft)}
+@media print{#fieldbar{display:none !important}}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 </head>
@@ -455,10 +465,6 @@ header :focus-visible{outline-color:#fff}
     <div id="q-list" class="p-2 flex flex-col gap-1 scroll-y max-h-[42vh] lg:max-h-none lg:flex-1"></div>
   </aside>
   <section class="flex-1 flex flex-col min-w-0">
-    <div class="px-4 py-2 border-b bg-white flex items-center gap-3 flex-wrap" style="border-color:var(--line)">
-      <span class="text-[12.5px] font-semibold" style="color:var(--muted)">Insert</span>
-      <div class="symbar" id="symbar"></div>
-    </div>
     <div class="flex-1 scroll-y bank-split">
       <div class="grid xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-4 p-4 items-start">
         <div id="editor" class="flex flex-col gap-4 pane" tabindex="-1" role="region" aria-label="Question editor"></div>
@@ -517,6 +523,7 @@ header :focus-visible{outline-color:#fff}
 </main>
 
 <div id="print-root"></div>
+<div id="fieldbar" role="toolbar" aria-label="Insert symbols and formatting" hidden></div>
 <div id="modal-root"></div>
 <div id="toast-root" role="status" aria-live="polite"></div><div id="sr-alert" class="sr-only" role="alert" aria-live="assertive"></div>
 <input type="file" id="img-file" accept="image/*" hidden>

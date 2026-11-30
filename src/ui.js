@@ -206,7 +206,7 @@ function regen(){ S.gen = generateAll(S.bank, effectiveCfg()); S.dirty = false; 
 
 /* ---------- Workspace switching ---------- */
 function setWs(ws){
-  S.ui.ws = ws;
+  S.ui.ws = ws; const fb = $('#fieldbar'); if (fb) fb.hidden = true;
   ['bank','gen','grade','lib','data'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const ms = $('#main-start'); if (ms) ms.dataset.ws = ws;
   if (ws === 'gen'){ if (S.dirty) regen(); renderGen(); } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else renderBank();
@@ -216,10 +216,31 @@ function setWs(ws){
 /* ---------- Workspace 1: bank ---------- */
 const SYMBOLS = ['θ','Δ','μ','Ω','λ','ω','α','²','³','°','→','±','×','÷','√','π','≈','·','sind()','cosd()','tand()','sqrt()','ans_a'];
 const WRAPS = [['{x}','{','}','Wrap the selection as a variable placeholder'],['{=…}','{=','}','Wrap the selection as a calculated value'],['B','<b>','</b>','Bold'],['I','<i>','</i>','Italic'],['x₂','<sub>','</sub>','Subscript'],['x²','<sup>','</sup>','Superscript'],['[[ ]]','[[',']]','Make the selection a fill-in blank']];
-function renderSymbar(){
-  $('#symbar').innerHTML = SYMBOLS.map(s => `<button class="sym${/[a-z]/.test(s) ? ' fn' : ''}" data-act="sym" data-sym="${esc(s)}" title="Insert ${esc(s)}">${esc(s)}</button>`).join('')
-    + `<span class="symsep" aria-hidden="true"></span>` + WRAPS.map((w, i) => `<button class="sym wrap" data-act="wrap" data-i="${i}" title="${esc(w[3])}">${esc(w[0])}</button>`).join('');
+/* Floating insert bar: appears right above the text field you are typing in */
+const SYM_QUICK = ['θ','Δ','μ','°','²','→','±','×','√'];
+function renderSymbar(){ /* kept for boot order; the bar is drawn when a field is focused */ }
+function fieldbarHTML(){
+  const q = curQ(), vars = q ? (q.vars || []).map(v => v.name).filter(Boolean) : [], more = !!S.ui.symMore;
+  const symBtn = x => `<button class="sym${/[a-z]/.test(x) ? ' fn' : ''}" data-act="sym" data-sym="${esc(x)}" title="Insert ${esc(x)}" aria-label="Insert ${esc(x)}">${esc(x)}</button>`;
+  return `<div class="fb-row">${WRAPS.map((w, i) => `<button class="sym wrap" data-act="wrap" data-i="${i}" title="${esc(w[3])}" aria-label="${esc(w[3])}">${esc(w[0])}</button>`).join('')}<span class="fb-sep" aria-hidden="true"></span>${SYM_QUICK.map(symBtn).join('')}<button class="sym" data-act="sym-more" aria-expanded="${more}" title="More symbols and functions">${more ? 'Less' : 'More'} ▾</button></div>`
+    + (more ? `<div class="fb-row">${SYMBOLS.filter(x => !SYM_QUICK.includes(x)).map(symBtn).join('')}</div>` : '')
+    + (vars.length ? `<div class="fb-row"><span class="fb-l">Variables</span>${vars.map(n => `<button class="sym var" data-act="sym" data-sym="{${esc(n)}}" title="Insert the variable {${esc(n)}}">{${esc(n)}}</button>`).join('')}</div>` : '');
 }
+const FB_SEL = '#editor input[data-q]:not([type=number]):not([type=checkbox]):not([data-varname]), #editor textarea[data-q]';
+function placeFieldbar(){
+  const bar = $('#fieldbar'), el = S.lastField;
+  if (!bar || bar.hidden || !el || !document.body.contains(el)){ if (bar) bar.hidden = true; return; }
+  const r = el.getBoundingClientRect(), bh = bar.offsetHeight, bw = bar.offsetWidth;
+  if (r.bottom < 60 || r.top > innerHeight - 20){ bar.style.visibility = 'hidden'; return; }
+  bar.style.visibility = '';
+  let top = r.top - bh - 6; if (top < 64) top = Math.min(r.bottom + 6, innerHeight - bh - 8);
+  bar.style.top = Math.round(top) + 'px'; bar.style.left = Math.round(Math.max(8, Math.min(r.left, innerWidth - bw - 8))) + 'px';
+}
+function showFieldbar(el){
+  const bar = $('#fieldbar'); if (!bar) return;
+  S.lastField = el; bar.innerHTML = fieldbarHTML(); bar.hidden = false; placeFieldbar();
+}
+function hideFieldbarSoon(){ setTimeout(() => { const a = document.activeElement, bar = $('#fieldbar'); if (!bar) return; if (a && (a.matches(FB_SEL) || bar.contains(a))) return; bar.hidden = true; }, 120); }
 function renderFilters(){
   const topics = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].sort();
   $('#f-type').innerHTML = `<option value="">All types</option>` + TYPES.map(t => `<option value="${t}"${S.ui.ftype === t ? ' selected' : ''}>${TYPE_LABEL[t]}</option>`).join('');
@@ -312,7 +333,7 @@ function renderEditor(){
     </div>
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
-    <p class="help m-0">Use <code>{v}</code> for a variable, <code>{=v*2}</code> for a calculated value, <code>{=v/3:2}</code> to round to 2 decimals, and <code>{ans_a}</code> for a part’s answer. <code>&lt;b&gt;</code>, <code>&lt;i&gt;</code>, <code>&lt;sub&gt;</code> and <code>&lt;sup&gt;</code> work too: select text and use the buttons above.${q.type === 'fill-blank' ? ' Wrap each answer in <code>[[double brackets]]</code>; it becomes a numbered blank.' : ''}</p>
+    <p class="help m-0">Use <code>{v}</code> for a variable, <code>{=v*2}</code> for a calculated value, <code>{=v/3:2}</code> to round to 2 decimals, and <code>{ans_a}</code> for a part’s answer. <code>&lt;b&gt;</code>, <code>&lt;i&gt;</code>, <code>&lt;sub&gt;</code> and <code>&lt;sup&gt;</code> work too: select text and use the buttons that pop up above the box.${q.type === 'fill-blank' ? ' Wrap each answer in <code>[[double brackets]]</code>; it becomes a numbered blank.' : ''}</p>
   </div></div>`;
 
   // image or live diagram
@@ -679,6 +700,7 @@ const ACT = {
   'roll-sample':() => { S.ui.roll = (S.ui.roll || 1) + 1; renderSample(); },
   'sample-view':b => { S.ui.sampleView = b.dataset.v; saveSoon(); renderSample(); },
   sym:b => insertSym(b.dataset.sym),
+  'sym-more':() => { S.ui.symMore = !S.ui.symMore; const el = S.lastField; if (el && document.body.contains(el)){ showFieldbar(el); el.focus(); } },
   wrap:b => { const w = WRAPS[+b.dataset.i]; wrapSel(w[1], w[2]); },
   'add-label':() => { const q = curQ(); if (!q) return; q.labels.push({term:'', x:50, y:50}); S.ui.placeIdx = q.labels.length - 1; afterBankChange(true); },
   'del-label':b => listOp('labels', 'del', +b.dataset.i),
@@ -804,10 +826,15 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
   const fn = ACT[b.dataset.act]; if (fn) fn(b, e);
 });
-$('#symbar').addEventListener('mousedown', e => { if (e.target.closest('.sym')) e.preventDefault(); });
+$('#fieldbar').addEventListener('mousedown', e => { e.preventDefault(); });
+document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches(FB_SEL)) hideFieldbarSoon(); });
+document.addEventListener('scroll', () => placeFieldbar(), true);
+window.addEventListener('resize', () => placeFieldbar());
+document.addEventListener('input', e => { if (e.target === S.lastField) placeFieldbar(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#fieldbar').hidden && !$('#modal-root').innerHTML){ $('#fieldbar').hidden = true; } });
 document.addEventListener('focusin', e => {
   const t = e.target;
-  if (t.matches && t.matches('#editor input[data-q]:not([type=number]):not([type=checkbox]), #editor textarea[data-q]')) S.lastField = t;
+  if (t.matches && t.matches(FB_SEL)) showFieldbar(t);
   if (t.matches && t.matches('[data-varname]')) t.dataset.old = t.value;
 });
 function readVal(el){
@@ -2031,6 +2058,7 @@ async function tourDialog(i = 0){
 }
 const HELP = {
   bank:['Question bank', [
+    ['Symbols and formatting', 'Click into any text box in the editor and a small bar pops up right above it with bold, italic, subscripts, variables like {m}, blanks and physics symbols. More opens the full set.'],
     ['Search everything', 'Press Ctrl+K (⌘K on a Mac), or use Search at the top, to jump to any question, saved test, student, standard or command.'],
     ['Variables', 'Type {m} in the question and add a variable named m with a range. Each version gets its own value. {=m*9.8} shows a calculated value; answer parts use the same math.'],
     ['Question types', 'Numerical, multiple choice, multiple select, true/false, ranking, matching, fill in the blank ([[word]] in the text), short answer and label-a-diagram.'],
