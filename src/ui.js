@@ -265,17 +265,17 @@ function renderFilters(){
   $('#f-topic').innerHTML = `<option value="">All topics</option>` + topics.map(t => `<option value="${esc(t)}"${S.ui.ftopic === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   $('#f-level').innerHTML = `<option value="">All levels</option>` + LEVELS.map(l => `<option value="${l}"${S.ui.flevel === l ? ' selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('') + `<option value="none"${S.ui.flevel === 'none' ? ' selected' : ''}>No level</option>`;
   $('#q-search').value = S.ui.search || '';
-  $('#q-group').innerHTML = [['topic', 'Topic'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
+  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-sort').innerHTML = [['', 'Sort: bank order'], ['title', 'Sort: title A–Z'], ['pts', 'Sort: most points'], ['level', 'Sort: heat, mild first']].map(([v, l]) => `<option value="${v}"${(S.ui.qsort || '') === v ? ' selected' : ''}>${l}</option>`).join('');
 }
 function filteredBank(){
   const s = (S.ui.search || '').toLowerCase();
   return S.bank.filter(q => (!S.ui.ftype || q.type === S.ui.ftype) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !q.level : q.level === S.ui.flevel)) &&
-    (!s || [q.title, q.topic, q.stem, q.standards].join(' ').toLowerCase().includes(s)));
+    (!s || [q.title, q.topic, q.stem, q.standards, q.chapters].join(' ').toLowerCase().includes(s)));
 }
 const plainText = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\[\[([\s\S]*?)\]\]/g, '___').replace(/\s+/g, ' ').trim();
 const markHit = (text, q) => { const e = esc(text); if (!q) return e; const i = text.toLowerCase().indexOf(q); if (i < 0) return e; return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); };
-function qGroupKey(q, g){ if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return q.level ? LEVEL_LABEL[q.level] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } return q.topic || 'No topic'; }
+function qGroupKey(q, g){ if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return q.level ? LEVEL_LABEL[q.level] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } return q.topic || 'No topic'; }
 function qItemHTML(q, g, srch){
   const pts = questionPoints(q), im = q.image || {}, prev = plainText(q.stem);
   const flags = (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
@@ -296,7 +296,7 @@ function renderSidebar(){
   if (g === 'none'){ box.innerHTML = `<div class="qgrp-body">${list.map(q => qItemHTML(q, g, srch)).join('')}</div>`; }
   else {
     const groups = new Map(); list.forEach(q => { const k = qGroupKey(q, g); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
-    let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => /^No /.test(a) - /^No /.test(b) || a.localeCompare(b));
+    let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => /^No /.test(a) - /^No /.test(b) || a.localeCompare(b, undefined, {numeric:true}));
     box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
       return `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
   }
@@ -374,6 +374,7 @@ function renderEditor(){
       ${F('Heat level', SEL('level', q.level, [['','Not set'],['mild','🌶 Mild'],['medium','🌶🌶 Medium'],['spicy','🌶🌶🌶 Spicy']]))}
       ${F('PA STEELS standards (comma-separated)', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}
     </div>
+    ${F('Textbook chapter (optional, for finding it later)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
     <details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${(q.courseLevels || []).length ? esc(q.courseLevels.map(k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''}${String(q.hint || '').trim() ? (q.courseLevels || []).length ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
@@ -1502,6 +1503,7 @@ const CMDS = [
   ['Write questions with AI', 'ai claude gemini generate write new questions', () => aiWriteDialog()],
   ['Improve this question with AI', 'ai claude gemini fix answer formula distractors', () => aiFixDialog()],
   ['AI assistant settings', 'ai claude gemini api key', () => aiSetupDialog()],
+  ['Questions by textbook chapter (Holt / Walker)', 'textbook holt walker pearson chapter question set', () => textbookDialog()],
   ['Import from slides, docs or tests', 'google drive slides docs powerpoint word pdf import problems worksheet', () => docImportDialog()],
   ['Google Drive setup', 'google drive connect settings', () => driveSetupDialog()],
   ['Remove sample questions', 'sample delete clear starter example', () => ACT['remove-samples']()],
@@ -1629,7 +1631,25 @@ async function draftDialog(only){
   const all = codes.flatMap(draftsFor), n = addDrafts(all.filter(d => r.includes(d.id)));
   rerender(); toast(`Added ${n} draft question${n === 1 ? '' : 's'} to your bank. Look for the Draft tag.`, 'success');
 }
+async function textbookDialog(){
+  const all = textbookQuestions(), have = new Set(S.bank.map(q => q.id));
+  const rows = TB_TOPICS.map(([key, topic, holt, walker]) => { const qs = all.filter(q => q.tbKey === key), added = qs.filter(q => have.has(q.id)).length;
+    return `<label class="tog items-start boxrow" style="padding:8px 10px;display:flex;flex-direction:row;gap:10px"><input type="checkbox" class="tb-c" style="margin-top:3px" value="${key}"${added === qs.length ? ' disabled checked' : ''}><span><b>${esc(topic)}</b> <span class="help">Holt Ch. ${esc(holt)} · Walker Ch. ${esc(walker)} · ${qs.length} questions${added ? ` · ${added === qs.length ? 'all' : added} already in your bank` : ''}</span><span class="help" style="display:block">${esc(qs.map(q => q.title).join(' · '))}</span></span></label>`; }).join('');
+  const r = await modal({title:'Questions by textbook chapter', wide:true,
+    body:`<p class="help" style="font-size:14px;margin-top:0">${all.length} original PhysGen questions that follow the chapter order of <b>Holt Physics</b> and <b>Walker, Physics</b> (Pearson). They are written for PhysGen, not copied from either book. Numerical ones get new numbers on every version. Each is tagged with its chapters, topic, standard and heat level, and goes into your bank marked <b>Draft</b> so you can check it. Group the bank by <b>Textbook chapter</b> to browse them.</p>
+      <div class="flex gap-2 mb-2"><button class="btn sm" data-tb="all">Select all</button><button class="btn sm" data-tb="none">Select none</button></div>
+      <div style="max-height:52vh;overflow:auto" class="grid gap-2">${rows}</div>`,
+    onOpen:root => { $$('[data-tb]', root).forEach(b => b.onclick = () => $$('.tb-c:not(:disabled)', root).forEach(c => { c.checked = b.dataset.tb === 'all'; })); },
+    actions:[{label:'Cancel', value:null}, {label:'Add to my bank', kind:'primary', run:root => $$('.tb-c', root).filter(c => c.checked && !c.disabled).map(c => c.value)}]});
+  if (!r) return;
+  if (!r.length){ toast('Nothing new selected'); return; }
+  const n = addDrafts(all.filter(q => r.includes(q.tbKey)).map(q => { const c = Object.assign({}, q); c.tbKey = undefined; return c; }));
+  S.ui.qgroup = 'chapter'; S.ui.qcol = {}; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = '';
+  if (S.ui.ws !== 'bank') setWs('bank'); rerender(); renderFilters();
+  toast(`Added ${n} draft question${n === 1 ? '' : 's'}, grouped by textbook chapter`, 'success');
+}
 Object.assign(ACT, {
+  'textbook-dialog':() => textbookDialog(),
   'draft-dialog':b => draftDialog(b && b.dataset.c),
   'draft-ok':b => { const q = S.bank.find(x => x.id === b.dataset.id); if (!q) return; q.draft = false; S.dirty = true; saveSoon(); rerender(); toast('Marked reviewed'); }
 });
