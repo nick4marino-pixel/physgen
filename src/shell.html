@@ -15,6 +15,7 @@
 .imp-opts{margin:0;padding-left:22px;list-style:upper-alpha;font-size:13.5px}.imp-opts li.ok{font-weight:700;color:#166534}
 .imp-thumb{height:44px;max-width:90px;object-fit:contain;border:1px solid var(--line);border-radius:4px;background:#fff}
 .imp-flag{background:#fef3c7;color:#854d0e;border-radius:999px;padding:1px 8px;font-size:12px}
+.ai-off .ai-only{display:none!important}
 </style>
 <style>
 /* VOICE: a calm teacher's workbench; clinical, precise, quiet chrome so the exam paper is the star.
@@ -540,6 +541,7 @@ header .menu > summary{width:auto}
       <button role="menuitem" id="simple-btn" data-act="simple" aria-pressed="false"></button>
       <button role="menuitem" id="store-meter" data-act="storage"></button>
       <button role="menuitem" data-act="notif-settings"><b>Notifications…</b><span class="help">Reminders, warnings and pop-ups</span></button>
+      <button role="menuitem" data-act="ai-setup"><b>AI assistant…</b><span class="help">Claude or Gemini for writing and fixing questions</span></button>
       <button role="menuitem" data-act="drive-setup"><b>Google Drive…</b><span class="help">Connect Drive to import slides and tests</span></button>
       <button role="menuitem" data-act="rosters"><b>Classes and rosters…</b><span class="help">Student names for grading and bubble sheets</span></button>
       <button role="menuitem" data-act="panes-reset"><b>Reset panel sizes</b><span class="help">Put every sidebar back to its normal width</span></button>
@@ -557,6 +559,7 @@ header .menu > summary{width:auto}
     <div class="p-3 flex flex-col gap-2 border-b" style="border-color:var(--line)">
       <div class="flex gap-2"><button class="btn primary sm flex-1" data-act="add-q">+ Add question</button>
         <details class="menu"><summary class="btn sm" aria-haspopup="menu">More <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu" style="right:0;left:auto">
+          <button role="menuitem" class="ai-only" data-act="ai-write"><b>✨ Write questions with AI…</b><span class="help">Describe a topic or pick a standard</span></button>
           <button role="menuitem" data-act="doc-import"><b>Import from slides, docs or tests…</b><span class="help">Google Drive, Word, PowerPoint, PDF or pasted text</span></button>
           <button role="menuitem" data-act="hub"><b>Share or import questions…</b><span class="help">Send questions to a colleague or load a file</span></button>
           <button role="menuitem" data-act="draft-dialog"><b>Starter drafts by standard…</b><span class="help">Ready-made questions for PA STEELS standards</span></button>

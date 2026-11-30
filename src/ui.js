@@ -357,7 +357,7 @@ function renderEditor(){
   if (!q){ ed.innerHTML = `<div class="card card-b"><p class="m-0">No question selected. Pick one from the list or add a new one.</p></div>`; renderSample(); return; }
   const topics = [...new Set(S.bank.map(x => x.topic).filter(Boolean))].sort();
   const partPts = q.type === 'numerical' && q.parts.length && q.parts.every(p => p.points !== '' && p.points != null);
-  let h = `<div class="card"><div class="card-h"><span>Edit question</span><span class="flex gap-2"><button class="btn sm" data-act="q-retire" data-id="${esc(q.id)}" data-on="${q.retired ? 0 : 1}" title="Retired questions stay in the bank and keep their data, but new tests leave them out">${q.retired ? 'Bring back' : 'Retire'}</button><button class="btn sm" data-act="dup-q">Duplicate</button><button class="btn sm danger" data-act="del-q">Delete</button></span></div><div class="card-b grid gap-3">
+  let h = `<div class="card"><div class="card-h"><span>Edit question</span><span class="flex gap-2"><button class="btn sm" data-act="q-retire" data-id="${esc(q.id)}" data-on="${q.retired ? 0 : 1}" title="Retired questions stay in the bank and keep their data, but new tests leave them out">${q.retired ? 'Bring back' : 'Retire'}</button><button class="btn sm ai-only" data-act="ai-fix" title="Fill in answers, add variables, write choices or explanations">✨ AI help</button><button class="btn sm" data-act="dup-q">Duplicate</button><button class="btn sm danger" data-act="del-q">Delete</button></span></div><div class="card-b grid gap-3">
     ${q.draft ? `<div class="warn-box m-0 flex flex-wrap items-center gap-2"><span><b>Starter draft.</b> Check the numbers, wording and answer, then mark it reviewed.</span><button class="btn sm ml-auto" data-act="draft-ok" data-id="${esc(q.id)}">Mark reviewed</button></div>` : ''}
     ${q.retired ? '<div class="warn-box m-0"><b>Retired.</b> This question stays in your bank with all its data, but new tests leave it out.</div>' : ''}
     ${editorInsights(q)}
@@ -1475,6 +1475,9 @@ const CMDS = [
   ['Paste phone scans', 'phone codes scan bubble', () => { setWs('grade'); phonePasteDialog(); }],
   ['Classes and rosters', 'roster students sis', () => ACT.rosters()],
   ['Browser storage', 'space full meter', () => storageDialog()],
+  ['Write questions with AI', 'ai claude gemini generate write new questions', () => aiWriteDialog()],
+  ['Improve this question with AI', 'ai claude gemini fix answer formula distractors', () => aiFixDialog()],
+  ['AI assistant settings', 'ai claude gemini api key', () => aiSetupDialog()],
   ['Import from slides, docs or tests', 'google drive slides docs powerpoint word pdf import problems worksheet', () => docImportDialog()],
   ['Google Drive setup', 'google drive connect settings', () => driveSetupDialog()],
   ['Remove sample questions', 'sample delete clear starter example', () => ACT['remove-samples']()],
@@ -2799,6 +2802,7 @@ function init(){
   $('#save-state').textContent = savedText();
   if (DB.moved) setTimeout(() => toast('PhysGen moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
   setTimeout(() => snapTake(), 2500);
+  applyAiVisibility();
 }
 storageInit().then(init);
 }
