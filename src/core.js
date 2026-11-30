@@ -735,7 +735,7 @@ function questionHTML(inst, cfg, mode, extraCls){
   }
   if (!key && !split) body += boxesHTML(inst.boxes, cfg, '');
   if (!key && inst.fillPage && !inst.boxes.length) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
-  return `<div class="q q-${inst.type}${inst.fillPage && !key ? ' fill' : ''}${extraCls || ''}" data-qid="${esc(inst.id)}"><div class="q-num">${inst.num}.</div><div class="q-body">${body}</div></div>`;
+  return `<div class="q q-${inst.type}${inst.fillPage && !key ? ' fill' : ''}${extraCls || ''}" data-qid="${esc(inst.id)}"><div class="q-num"><span class="qn-v">${inst.num}</span><span class="qn-d">.</span></div><div class="q-body">${body}</div></div>`;
 }
 function paperOpen(cfg, extra, ver){
   const p = cfg.preview || {}, L = cfg.layout || {};
@@ -745,7 +745,8 @@ function paperOpen(cfg, extra, ver){
   const scale = mod && mod.largePrint ? Math.max(+p.scale || 100, 125) : (+p.scale || 100);
   const sf = {compact:0.75, normal:1, spacious:1.35}[L.spacing] || 1;
   const style = `--pw:${land ? h : w};--ph:${land ? w : h};--pm:${MARGINS[L.margins] || MARGINS.normal}in;--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:${scale / 100};--plh:${+p.lineHeight || 1.45};--sf:${sf};--acc:${contrast ? '#000' : (ACCENTS[p.accent] || ACCENTS.cobalt)}`;
-  return `<div class="paper sp-${esc(L.spacing || 'normal')}${contrast ? ' hc' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}"` : ''} style="${style}">`;
+  const fx = ` ss-${esc(p.secStyle || 'line')} sc-${esc(p.secColor || 'accent')} sa-${esc(p.secAlign || 'left')} si-${esc(p.secInst || 'italic')} hr-${esc(p.headRule || 'on')} qr-${esc(p.qRule || 'none')} qn-${esc(p.qNum || 'dot')}`;
+  return `<div class="paper sp-${esc(L.spacing || 'normal')}${fx}${contrast ? ' hc' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}"` : ''} style="${style}">`;
 }
 function footerText(ver, cfg){
   const f = cfg.footer || {};

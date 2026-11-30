@@ -84,7 +84,7 @@ function flushStore(){
     .catch(() => { Object.entries(p).forEach(([k, v]) => { if (!(k in DB.pending)) DB.pending[k] = v; }); storeFail(); return false; });
 }
 
-const defaultPreview = () => ({font:'Crimson Pro', scale:100, lineHeight:1.45, accent:'cobalt', contrast:false, header:'lines', paper:'letter', orientation:'portrait'});
+const defaultPreview = () => ({font:'Crimson Pro', scale:100, lineHeight:1.45, accent:'cobalt', contrast:false, header:'lines', paper:'letter', orientation:'portrait', secStyle:'line', secColor:'accent', secAlign:'left', headRule:'on', qRule:'none', secInst:'italic', qNum:'dot'});
 const defaultVis = () => ({qPoints:true, totalPoints:true, version:true});
 const defaultLayout = () => ({guessBg:'grid', spacing:'normal', pageBreak:'auto', multipart:'combined', margins:'normal'});
 function defaultConfig(bank, bare){
@@ -611,7 +611,23 @@ function renderCfg(){
 function renderToolbar(){
   const p = S.config.preview, v = S.config.vis;
   const sel = (path, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span>${CSEL(path, val, opts, 'style="min-height:34px;padding:4px 8px;font-size:14px"')}</label>`;
+  const open = !S.ui.tbHide, focus = !!S.ui.genFocus;
+  const fmt = `<div class="flex flex-wrap gap-2 items-end tb-fmt">
+    ${sel('preview.secStyle', p.secStyle || 'line', [['line','Underlined'],['none','Plain, no line'],['bar','Shaded bar'],['box','Boxed'],['thick','Thick rule']], 'Section headings')}
+    ${sel('preview.secColor', p.secColor || 'accent', [['accent','Accent color'],['black','Black']], 'Heading color')}
+    ${sel('preview.secAlign', p.secAlign || 'left', [['left','Left'],['center','Centered']], 'Heading position')}
+    ${sel('preview.secInst', p.secInst || 'italic', [['italic','Italic'],['normal','Plain'],['hide','Hidden']], 'Section instructions')}
+    ${sel('preview.headRule', p.headRule || 'on', [['on','Line under header'],['off','No line']], 'Header line')}
+    ${sel('preview.qRule', p.qRule || 'none', [['none','None'],['line','Thin line'],['dotted','Dotted line']], 'Between questions')}
+    ${sel('preview.qNum', p.qNum || 'dot', [['dot','1.'],['paren','1)'],['q','Q1'],['circle','① circled'],['bold','1 (large)']], 'Question numbers')}
+  </div>`;
   $('#toolbar').innerHTML = `
+  <div class="flex flex-wrap gap-2 items-center tb-top">
+    <button class="btn sm" data-act="tb-toggle" aria-expanded="${open}" aria-controls="tb-style">${open ? 'Hide' : 'Show'} style options <span aria-hidden="true">${open ? '▴' : '▾'}</span></button>
+    <button class="btn sm${focus ? ' primary' : ''}" data-act="gen-focus" aria-pressed="${focus}" title="Hide the settings panel and style options so the preview fills the screen">${focus ? 'Exit full preview' : 'Full preview'}</button>
+    <span class="help">${open ? 'Changes apply to every version and print exactly as shown.' : 'Style options are hidden.'}</span>
+  </div>
+  <div id="tb-style" class="flex flex-col gap-2"${open ? '' : ' hidden'}>
   <div class="flex flex-wrap gap-2 items-end">
     ${sel('preview.font', p.font, Object.keys(FONTS).map(f => [f, f]), 'Font')}
     <label class="fld"><span class="fld-l">Size <span id="scale-lab">${p.scale}%</span></span><input type="range" min="85" max="150" step="5" data-c="preview.scale" data-kind="num" value="${p.scale}" style="width:120px;accent-color:var(--brand);min-height:34px"></label>
@@ -623,6 +639,7 @@ function renderToolbar(){
     <label class="tog pb-1"><input type="checkbox" data-c="preview.contrast" data-kind="bool"${p.contrast ? ' checked' : ''}>High contrast</label>
     <button class="btn sm" data-act="reset-layout">Reset look</button>
   </div>
+  ${fmt}
   <div class="flex flex-wrap gap-x-4 gap-y-1 items-center">
     <span class="fld-l">Students see</span>
     ${CCHK('vis.qPoints', v.qPoints, 'Show question points')}
@@ -630,6 +647,7 @@ function renderToolbar(){
     ${CCHK('vis.version', v.version, 'Show test version')}
     <span class="fld-l ml-2">Key shows</span>
     ${CCHK('keyDetails', S.config.keyDetails, 'Given values and formulas')}
+  </div>
   </div>
   <div class="flex flex-wrap gap-2 items-center">
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === (curVer() || {}).letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>Version ${g.letter}</button>`).join('')}</div>
@@ -813,6 +831,8 @@ const ACT = {
   'preset-load':async b => { const p = S.presets[+b.dataset.i]; if (!await confirmBox('Load preset?', `Replace the current exam setup with “${p.name}”?`, 'Load')) return; S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(p.config)); S.config.selected = p.starter ? S.bank.map(q => q.id) : S.config.selected.filter(id => S.bank.some(q => q.id === id)); afterCfgChange(true); toast(`Loaded “${p.name}”`, 'success'); },
   'preset-del':async b => { const p = S.presets[+b.dataset.i]; if (!await confirmBox('Delete preset?', `“${p.name}” will be deleted.`, 'Delete', true)) return; S.presets.splice(+b.dataset.i, 1); saveSoon(); renderCfg(); },
   'preset-starters':() => { const names = new Set(S.presets.map(p => p.name)); const add = starterPresets(S.bank).filter(p => !names.has(p.name)); S.presets.push(...add); saveSoon(); renderCfg(); toast(add.length ? `Added ${add.length} starter preset${add.length === 1 ? '' : 's'}` : 'Starter presets are already here'); },
+  'tb-toggle':() => { S.ui.tbHide = !S.ui.tbHide; renderToolbar(); saveSoon(); },
+  'gen-focus':() => { S.ui.genFocus = !S.ui.genFocus; const st = paneState('gen'); if (S.ui.genFocus){ S.ui.genFocusPrev = {hide:!!st.hide, tb:!!S.ui.tbHide}; st.hide = true; S.ui.tbHide = true; } else { const pv = S.ui.genFocusPrev || {}; st.hide = !!pv.hide; S.ui.tbHide = !!pv.tb; } applyPanes(); renderToolbar(); saveSoon(); },
   'reset-layout':() => { S.config.preview = defaultPreview(); S.config.vis = defaultVis(); afterCfgChange(false); toast('Look reset'); },
   ver:b => { S.ui.ver = b.dataset.v; saveSoon(); renderToolbar(); renderPreview(); if (S.ui.tab === 'sections') renderCfg(); },
   view:b => { S.ui.view = b.dataset.v; saveSoon(); renderToolbar(); renderPreview(); },
