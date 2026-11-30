@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PhysGen v3 Pro: Exam, Randomization &amp; Rubric Studio</title>
+<title>PhysGen: Exam, Randomization &amp; Rubric Studio</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -382,6 +382,27 @@ header :focus-visible{outline-color:#fff}
 .wsbtn:focus-visible{outline:2px solid #fff;outline-offset:1px}
 .wsbtn[aria-current=page]{background:#fff;color:var(--brand)}
 @media (forced-colors:active){.wsbtn[aria-current=page]{outline:2px solid CanvasText}.stat,.chip{border:1px solid CanvasText}}
+/* Desktop: the page itself never scrolls; every panel scrolls on its own */
+@media screen and (min-width:1024px){
+  html,body{height:100%}
+  body{height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+  body > *{flex:none}
+  body > main:not([hidden]){flex:1 1 auto;min-height:0;height:auto !important;display:flex}
+  body > main > aside,body > main > section{min-height:0}
+  body > main > aside{overflow:hidden}
+  body > main > aside > .scroll-y{min-height:0}
+}
+@media screen and (min-width:1280px){
+  .bank-split{overflow:hidden !important;display:flex;flex-direction:column}
+  .bank-split > .grid{flex:1;min-height:0;align-items:stretch !important;padding-bottom:0}
+  .bank-split .pane{position:static !important;min-height:0;overflow-y:auto;padding-bottom:16px;padding-right:4px}
+}
+.scroll-y,.pane{overscroll-behavior:contain;scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:#b8c2d6 transparent;scrollbar-gutter:stable}
+.scroll-y::-webkit-scrollbar,.pane::-webkit-scrollbar{width:10px}
+.scroll-y::-webkit-scrollbar-thumb,.pane::-webkit-scrollbar-thumb{background:#c3cbdb;border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+.scroll-y::-webkit-scrollbar-thumb:hover,.pane::-webkit-scrollbar-thumb:hover{background:#94a0b8;background-clip:padding-box;border:2px solid transparent}
+.scroll-y::-webkit-scrollbar-track,.pane::-webkit-scrollbar-track{background:transparent}
+@media (prefers-reduced-motion:reduce){.scroll-y,.pane{scroll-behavior:auto}}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 </head>
@@ -390,7 +411,7 @@ header :focus-visible{outline-color:#fff}
 <header class="sticky top-0 z-30 flex flex-wrap items-center gap-3 px-4 py-2" style="background:var(--brand);color:#fff">
   <div class="flex items-baseline gap-2 mr-2">
     <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" class="self-center"><circle cx="13" cy="13" r="12" fill="#fff"/><path d="M5 18 Q9 4 13 13 T21 8" stroke="#1f4fd8" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M17.5 6.5 21 8 19.6 11.5" stroke="#e8452c" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span class="font-bold text-[17px] leading-tight">PhysGen v3 Pro</span>
+    <span class="font-bold text-[17px] leading-tight">PhysGen</span>
     <span class="hidden 2xl:inline text-[13px]" style="color:#c9d6ff">Exam, randomization &amp; rubric studio</span>
   </div>
   <nav id="ws-nav" class="flex gap-1 rounded-[10px] p-1" style="background:rgba(255,255,255,.12)" aria-label="Workspaces">
@@ -438,10 +459,10 @@ header :focus-visible{outline-color:#fff}
       <span class="text-[12.5px] font-semibold" style="color:var(--muted)">Insert</span>
       <div class="symbar" id="symbar"></div>
     </div>
-    <div class="flex-1 scroll-y">
+    <div class="flex-1 scroll-y bank-split">
       <div class="grid xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-4 p-4 items-start">
-        <div id="editor" class="flex flex-col gap-4"></div>
-        <div class="xl:sticky xl:top-4 flex flex-col gap-3">
+        <div id="editor" class="flex flex-col gap-4 pane" tabindex="-1" role="region" aria-label="Question editor"></div>
+        <div class="xl:sticky xl:top-4 flex flex-col gap-3 pane" role="region" aria-label="Live sample">
           <div class="card">
             <div class="card-h"><span>Live sample</span><span class="flex gap-2 items-center"><span class="seg" role="group" aria-label="Sample view"><button data-act="sample-view" data-v="student" aria-pressed="true">Student</button><button data-act="sample-view" data-v="rubric" aria-pressed="false">Rubric</button></span><button class="btn sm" data-act="roll-sample">Roll new values</button></span></div>
             <div class="card-b flex flex-col gap-3" id="sample"></div>

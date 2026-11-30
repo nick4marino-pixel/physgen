@@ -1,4 +1,4 @@
-# PhysGen v3 Pro
+# PhysGen
 
 Randomized physics exams with rubrics, grading, bubble-sheet scanning and item analysis for 10th-grade physics.
 
