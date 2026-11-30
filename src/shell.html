@@ -413,6 +413,28 @@ header :focus-visible{outline-color:#fff}
 #fieldbar .fb-l{font-size:11px;color:var(--muted);font-weight:600;padding:0 4px}
 #fieldbar .sym[aria-expanded=true]{background:var(--soft)}
 @media print{#fieldbar{display:none !important}}
+/* Resizable, hideable panels (computer screens) */
+.splitter{display:none}
+@media screen and (min-width:1024px){
+  body > main > aside{width:var(--aside-w) !important;transition:none}
+  body > main.aside-hidden > aside{display:none !important}
+  body > main > .splitter{display:flex;flex:none;width:12px;margin-left:-6px;margin-right:-6px;z-index:5;cursor:col-resize;position:relative;justify-content:center;touch-action:none}
+  body > main.aside-hidden > .splitter{margin-left:0;width:16px;background:#fff;border-right:1px solid var(--line);cursor:default}
+}
+@media screen and (min-width:1280px){
+  .bank-split > .grid{grid-template-columns:minmax(0,var(--ed,1.15fr)) 12px minmax(0,var(--sm,1fr)) !important;column-gap:4px !important}
+  .bank-split > .grid > .split-sample{display:flex;position:relative;justify-content:center;cursor:col-resize;align-self:stretch;touch-action:none}
+  .bank-split.sample-hidden > .grid{grid-template-columns:minmax(0,1fr) 16px !important}
+}
+.bank-split.sample-hidden .sample-pane{display:none !important}
+.splitter::before{content:'';position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:transparent;transition:background .15s}
+.splitter:hover::before,.splitter:focus-within::before,.splitter.dragging::before{background:var(--brand)}
+.split-grip{position:absolute;inset:0}
+.split-grip:focus-visible{outline:2px solid var(--brand);outline-offset:-2px;border-radius:4px}
+.split-btn{position:sticky;top:10px;margin-top:10px;height:44px;width:16px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--muted);font-size:12px;line-height:1;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08);z-index:2}
+.split-btn:hover{color:var(--brand);border-color:var(--brand)}
+body.resizing{cursor:col-resize !important;user-select:none}
+body.resizing iframe,body.resizing .paper{pointer-events:none}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 </head>
@@ -468,7 +490,8 @@ header :focus-visible{outline-color:#fff}
     <div class="flex-1 scroll-y bank-split">
       <div class="grid xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-4 p-4 items-start">
         <div id="editor" class="flex flex-col gap-4 pane" tabindex="-1" role="region" aria-label="Question editor"></div>
-        <div class="xl:sticky xl:top-4 flex flex-col gap-3 pane" role="region" aria-label="Live sample">
+        <div class="splitter split-sample" data-split="sample"></div>
+        <div class="xl:sticky xl:top-4 flex flex-col gap-3 pane sample-pane" role="region" aria-label="Live sample">
           <div class="card">
             <div class="card-h"><span>Live sample</span><span class="flex gap-2 items-center"><span class="seg" role="group" aria-label="Sample view"><button data-act="sample-view" data-v="student" aria-pressed="true">Student</button><button data-act="sample-view" data-v="rubric" aria-pressed="false">Rubric</button></span><button class="btn sm" data-act="roll-sample">Roll new values</button></span></div>
             <div class="card-b flex flex-col gap-3" id="sample"></div>

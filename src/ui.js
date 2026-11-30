@@ -1391,6 +1391,9 @@ const CMDS = [
   ['Browser storage', 'space full meter', () => storageDialog()],
   ['Turn simple mode on or off', 'simple advanced', () => ACT.simple()],
   ['Help for this screen', 'help', () => ACT.help()], ['Take the tour', 'tour guide', () => tourDialog(0)],
+  ['Show or hide the sidebar', 'panel collapse expand side hide show', () => { const st = paneState(S.ui.ws); st.hide = !st.hide; applyPanes(); saveSoon(); }],
+  ['Show or hide the live sample', 'panel collapse expand preview sample', () => { setWs('bank'); const st = paneState('sample'); st.hide = !st.hide; applyPanes(); saveSoon(); }],
+  ['Reset panel sizes', 'panel width resize reset layout', () => ACT['panes-reset']()],
   ['Undo', 'undo ctrl z', () => doUndo()], ['Redo', 'redo ctrl y', () => doRedo()]
 ];
 function searchItems(q){
@@ -2059,6 +2062,7 @@ async function tourDialog(i = 0){
 const HELP = {
   bank:['Question bank', [
     ['Symbols and formatting', 'Click into any text box in the editor and a small bar pops up right above it with bold, italic, subscripts, variables like {m}, blanks and physics symbols. More opens the full set.'],
+    ['Resize and hide panels', 'Drag the thin divider next to any sidebar to make it wider or narrower, or use the ‹ button on it to hide the sidebar and › to bring it back. In the bank the divider between the editor and Live sample works the same way. Double-click a divider to reset it. Sizes are remembered.'],
     ['Search everything', 'Press Ctrl+K (⌘K on a Mac), or use Search at the top, to jump to any question, saved test, student, standard or command.'],
     ['Variables', 'Type {m} in the question and add a variable named m with a range. Each version gets its own value. {=m*9.8} shows a calculated value; answer parts use the same math.'],
     ['Question types', 'Numerical, multiple choice, multiple select, true/false, ranking, matching, fill in the blank ([[word]] in the text), short answer and label-a-diagram.'],
@@ -2523,6 +2527,59 @@ Object.assign(ACT, {
     exportModal('Question data', 'physgen-question-data.csv', rows.join('\r\n'), 'text/csv'); },
 });
 
+/* ---------- Resizable and hideable panels ---------- */
+const PANE_DEF = {bank:320, gen:400, grade:320, lib:340, data:300};
+const PANE_NAME = {bank:'question list', gen:'test setup', grade:'grading tools', lib:'test list', data:'data filters'};
+const paneState = ws => { S.ui.panes = isObj(S.ui.panes) ? S.ui.panes : {}; return S.ui.panes[ws] = isObj(S.ui.panes[ws]) ? S.ui.panes[ws] : {}; };
+const clampW = w => Math.round(Math.max(220, Math.min(w, Math.max(260, innerWidth * 0.55))));
+function applyPanes(){
+  Object.keys(PANE_DEF).forEach(ws => {
+    const m = $('#ws-' + ws); if (!m) return; const st = paneState(ws), w = clampW(st.w || PANE_DEF[ws]);
+    m.style.setProperty('--aside-w', w + 'px'); m.classList.toggle('aside-hidden', !!st.hide);
+    const sp = $(':scope > .splitter', m); if (!sp) return;
+    const gr = $('.split-grip', sp); gr.setAttribute('aria-valuenow', w); gr.setAttribute('aria-valuemin', 220); gr.setAttribute('aria-valuemax', clampW(9999)); gr.tabIndex = st.hide ? -1 : 0;
+    const b = $('.split-btn', sp); b.textContent = st.hide ? '›' : '‹'; b.title = (st.hide ? 'Show the ' : 'Hide the ') + PANE_NAME[ws]; b.setAttribute('aria-label', b.title); b.setAttribute('aria-expanded', !st.hide);
+  });
+  const bs = $('.bank-split'), sm = paneState('sample'), f = Math.max(0.3, Math.min(0.78, sm.f || 0.535));
+  if (bs){ bs.classList.toggle('sample-hidden', !!sm.hide); const g = $(':scope > .grid', bs); g.style.setProperty('--ed', f + 'fr'); g.style.setProperty('--sm', (1 - f) + 'fr');
+    const sp = $('.split-sample', bs), b = sp && $('.split-btn', sp); if (b){ b.textContent = sm.hide ? '‹' : '›'; b.title = sm.hide ? 'Show the live sample' : 'Hide the live sample'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-expanded', !sm.hide); const gr = $('.split-grip', sp); gr.setAttribute('aria-valuenow', Math.round(f * 100)); gr.setAttribute('aria-valuemin', 30); gr.setAttribute('aria-valuemax', 78); gr.tabIndex = sm.hide ? -1 : 0; } }
+  if (typeof placeFieldbar === 'function') placeFieldbar();
+}
+function setupPanes(){
+  Object.keys(PANE_DEF).forEach(ws => {
+    const m = $('#ws-' + ws), aside = m && $(':scope > aside', m); if (!aside || $(':scope > .splitter', m)) return;
+    aside.id = aside.id || `side-${ws}`;
+    aside.insertAdjacentHTML('afterend', `<div class="splitter"><span class="split-grip" role="separator" aria-orientation="vertical" aria-controls="${aside.id}" aria-label="Resize the ${PANE_NAME[ws]} (arrow keys, or drag)" tabindex="0"></span><button class="split-btn" type="button"></button></div>`);
+  });
+  const ss = $('.split-sample'); if (ss) ss.innerHTML = '<span class="split-grip" role="separator" aria-orientation="vertical" aria-label="Resize the editor and live sample (arrow keys, or drag)" tabindex="0"></span><button class="split-btn" type="button"></button>';
+  const save = () => { saveSoon(); };
+  $$('.splitter').forEach(sp => {
+    const isSample = sp.classList.contains('split-sample'), ws = isSample ? 'sample' : sp.parentElement.id.slice(3);
+    $('.split-btn', sp).addEventListener('click', e => { e.stopPropagation(); const st = paneState(ws); st.hide = !st.hide; applyPanes(); save(); });
+    $('.split-btn', sp).addEventListener('pointerdown', e => e.stopPropagation());
+    sp.addEventListener('pointerdown', e => {
+      const st = paneState(ws); if (st.hide || e.button !== 0) return; e.preventDefault();
+      sp.setPointerCapture(e.pointerId); sp.classList.add('dragging'); document.body.classList.add('resizing');
+      const move = ev => {
+        if (isSample){ const g = sp.parentElement.getBoundingClientRect(); st.f = Math.max(0.3, Math.min(0.78, (ev.clientX - g.left) / g.width)); }
+        else { const a = sp.previousElementSibling.getBoundingClientRect(); st.w = clampW(ev.clientX - a.left); }
+        applyPanes(); };
+      const up = () => { sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up); sp.classList.remove('dragging'); document.body.classList.remove('resizing'); save(); };
+      sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
+    });
+    sp.addEventListener('dblclick', e => { if (e.target.closest('.split-btn')) return; const st = paneState(ws); if (isSample) delete st.f; else delete st.w; applyPanes(); save(); toast('Panel size reset'); });
+    $('.split-grip', sp).addEventListener('keydown', e => {
+      const st = paneState(ws); if (st.hide) return; const step = e.shiftKey ? 80 : 20;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home') return; e.preventDefault();
+      if (isSample){ const cur = st.f || 0.535; st.f = e.key === 'Home' ? undefined : Math.max(0.3, Math.min(0.78, cur + (e.key === 'ArrowRight' ? 0.03 : -0.03))); }
+      else { const cur = st.w || PANE_DEF[ws]; st.w = e.key === 'Home' ? undefined : clampW(cur + (e.key === 'ArrowRight' ? step : -step)); }
+      applyPanes(); save();
+    });
+  });
+  window.addEventListener('resize', () => applyPanes());
+  applyPanes();
+}
+Object.assign(ACT, {'panes-reset':() => { S.ui.panes = {}; applyPanes(); saveSoon(); toast('Panels reset to their normal sizes', 'success'); }});
 /* ---------- boot ---------- */
 function init(){
   let bank = load(LS.bank, null);
@@ -2549,6 +2606,7 @@ function init(){
   setWs(['gen','grade','lib','data'].includes(S.ui.ws) ? S.ui.ws : 'bank');
   if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
   UNDO.last = bankState(); renderUndo();
+  setupPanes();
   applySimple(); tourNudge();
   renderStorageMeter(); syncLoadHandle();
   checkBackupBanner();
