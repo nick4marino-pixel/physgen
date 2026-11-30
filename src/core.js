@@ -611,7 +611,10 @@ function pickTarget(pool, target, ptsOf, rng){
   while (s > 0){ const i = from[s]; picked.add(items[i].id); s -= w[i]; }
   return {picked:pool.filter(q => picked.has(q.id)), sum:best / 2};
 }
+// Edits made for one test only live in cfg.overrides and replace the bank's copy for that test.
+function applyOverrides(bank, cfg){ const o = cfg && cfg.overrides; if (!o || typeof o !== 'object' || !Object.keys(o).length) return bank; return bank.map(q => o[q.id] ? normalizeQuestion(Object.assign({}, o[q.id], {id:q.id})) : q); }
 function generateAll(bank, cfg){
+  bank = applyOverrides(bank, cfg);
   const nv = Math.max(1, Math.min(6, Math.floor(+cfg.versions || 1)));
   const used = {}; // rolls already used per question, so versions get different numbers
   const out = Array.from({length:nv}, (_, i) => generateVersion(bank, cfg, LETTERS[i], used, false));

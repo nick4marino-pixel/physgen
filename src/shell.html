@@ -33,6 +33,8 @@
 .pv-sub{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:12.5px;color:#334155;margin-top:2px}
 .pv-row{display:grid;gap:6px;align-items:center}
 @media print{.pv-qbar{display:none!important}}
+.pv-tag{background:#fef3c7;color:#854d0e;border:1px solid #fcd34d;border-radius:999px;padding:2px 9px;font-size:12px;line-height:1.5}
+.pv-q.pv-ov{box-shadow:inset 3px 0 0 #f59e0b}
 </style>
 <style>
 /* VOICE: a calm teacher's workbench; clinical, precise, quiet chrome so the exam paper is the star.
@@ -558,6 +560,7 @@ header .menu > summary{width:auto}
       <button role="menuitem" id="simple-btn" data-act="simple" aria-pressed="false"></button>
       <button role="menuitem" id="store-meter" data-act="storage"></button>
       <button role="menuitem" data-act="notif-settings"><b>Notifications…</b><span class="help">Reminders, warnings and pop-ups</span></button>
+      <button role="menuitem" data-act="pv-save-pref"><b>Edits on the test preview…</b><span class="help">Change just the test, or the master question</span></button>
       <button role="menuitem" data-act="ai-setup"><b>AI assistant…</b><span class="help">Claude or Gemini for writing and fixing questions</span></button>
       <button role="menuitem" data-act="drive-setup"><b>Google Drive…</b><span class="help">Connect Drive to import slides and tests</span></button>
       <button role="menuitem" data-act="rosters"><b>Classes and rosters…</b><span class="help">Student names for grading and bubble sheets</span></button>

@@ -3,14 +3,15 @@ let pvDraft = null; // {id, q} while a question is open for editing on the previ
 const pvQ = id => S.bank.find(q => q.id === id);
 function pvBarHTML(id){
   const q = pvQ(id); if (!q) return '';
-  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools"><button class="pv-b" data-act="pv-edit" data-id="${esc(id)}" title="Edit this question here (or double-click it)">✎ Edit</button><button class="pv-b" data-act="pv-swap" data-id="${esc(id)}" title="Replace it with another question of the same type and topic">⇄ Swap</button><button class="pv-b" data-act="pv-remove" data-id="${esc(id)}" title="Take it off this test (it stays in your bank)">✕ Remove</button><button class="pv-b" data-act="pv-open" data-id="${esc(id)}" title="Open in the full question editor">Full editor</button></div>`;
+  const ov = !!(S.config.overrides || {})[id];
+  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span><button class="pv-b" data-act="pv-master" data-id="${esc(id)}" title="Copy this test's version into the master question in your bank">Update master</button><button class="pv-b" data-act="pv-revert" data-id="${esc(id)}" title="Drop this test's edits and use the master question again">Undo test edits</button>` : ''}<button class="pv-b" data-act="pv-edit" data-id="${esc(id)}" title="Edit this question here (or double-click it)">✎ Edit</button><button class="pv-b" data-act="pv-swap" data-id="${esc(id)}" title="Replace it with another question of the same type and topic">⇄ Swap</button><button class="pv-b" data-act="pv-remove" data-id="${esc(id)}" title="Take it off this test (it stays in your bank)">✕ Remove</button><button class="pv-b" data-act="pv-open" data-id="${esc(id)}" title="Open in the full question editor">Full editor</button></div>`;
 }
 function pvFormHTML(d){
   const q = d.q, t = q.type, P = (path, val, attrs = '') => `<input class="inp" data-pv="${path}" value="${esc(val ?? '')}" ${attrs}>`;
   const TX = (path, val, rows) => `<textarea class="inp" data-pv="${path}" rows="${rows}">${esc(val ?? '')}</textarea>`;
   const L = (label, inner, cls = '') => `<label class="fld ${cls}"><span class="fld-l">${label}</span>${inner}</label>`;
   const partPts = t === 'numerical' && (q.parts || []).length && q.parts.every(p => p.points !== '' && p.points != null);
-  let h = `<div class="pv-form" role="group" aria-label="Edit question"><div class="pv-head"><b>Editing: ${esc(q.title)}</b><span class="help">Changes update this question in your bank. Use {name} for a number that changes.</span></div>
+  let h = `<div class="pv-form" role="group" aria-label="Edit question"><div class="pv-head"><b>Editing: ${esc(q.title)}</b><span class="help">${d.override ? 'This test already has its own edited copy. ' : ''}When you save, you choose whether to change just this test or the master question in your bank. Use {name} for a number that changes.</span></div>
     <div class="grid grid-cols-[1fr_110px] gap-2">${L(t === 'true-false' ? 'Statement' : t === 'fill-blank' ? 'Text (wrap answers in [[double brackets]])' : 'Question', TX('stem', q.stem, Math.min(7, Math.max(2, Math.ceil(String(q.stem).length / 70)))))}${L('Points', partPts ? `<input class="inp" value="${fmtNum(questionPoints(q))}" disabled title="Sum of the parts">` : P('points', q.points, 'type="number" min="0" step="0.5"'))}</div>`;
   if (t === 'numerical' || (q.vars || []).length){
     h += `<div class="pv-sub">Numbers that change <button class="btn sm" data-act="pv-add-var">+ Number</button></div>`;
@@ -37,7 +38,7 @@ function decoratePreview(){
   const seen = new Set();
   $$('.q[data-qid]', wrap).forEach(el => {
     const id = el.dataset.qid; if (!pvQ(id)) return;
-    el.classList.add('pv-q'); el.tabIndex = 0;
+    el.classList.add('pv-q'); el.tabIndex = 0; if ((S.config.overrides || {})[id]) el.classList.add('pv-ov');
     if (pvDraft && pvDraft.id === id && !seen.has(id)){ const body = $('.q-body', el); if (body){ body.innerHTML = pvFormHTML(pvDraft); el.classList.add('pv-editing'); } }
     else el.insertAdjacentHTML('afterbegin', pvBarHTML(id));
     seen.add(id);
@@ -47,22 +48,41 @@ function decoratePreview(){
 function pvOpen(id){
   const q = pvQ(id); if (!q) return;
   if (pvDraft && pvDraft.id !== id && pvDirty()){ toast('Save or cancel the question you’re editing first', 'error'); const f = $('#preview .pv-editing [data-pv]'); if (f) f.focus(); return; }
-  pvDraft = {id, q:clone(q), orig:JSON.stringify(q)}; renderPreview();
+  const ov = (S.config.overrides || {})[id], src = ov ? Object.assign({}, ov, {id}) : q;
+  pvDraft = {id, q:clone(src), orig:JSON.stringify(src), override:!!ov}; renderPreview();
   const f = $('#preview .pv-editing [data-pv="stem"]'); if (f){ f.focus(); f.setSelectionRange(f.value.length, f.value.length); f.closest('.q').scrollIntoView({block:'nearest'}); }
 }
 const pvDirty = () => pvDraft && JSON.stringify(pvDraft.q) !== pvDraft.orig;
 function pvRefresh(focusSel){ const keep = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.pv : null; renderPreview(); const f = $(focusSel || (keep ? `#preview [data-pv="${CSS.escape(keep)}"]` : '#preview .pv-editing [data-pv="stem"]')); if (f) f.focus(); }
-function pvSave(force){
+async function pvSave(force){
   if (!pvDraft) return; const q = pvQ(pvDraft.id); if (!q){ pvDraft = null; renderPreview(); return; }
   const nq = normalizeQuestion(clone(pvDraft.q));
   let errs = []; try { const inst = instantiate(nq, mulberry32(3), S.config); errs = inst.errors || []; } catch (e){ errs = [e.message]; }
   if (errs.length && !force){
     const box = $('#pv-errs'); if (box){ box.innerHTML = `<div class="err-box" role="alert"><b>Check this first:</b> ${esc(errs.slice(0, 3).join(' · '))} <button class="underline" data-act="pv-save-anyway">Save anyway</button></div>`; } return;
   }
-  Object.keys(q).forEach(k => delete q[k]); Object.assign(q, nq);
-  const id = pvDraft.id; pvDraft = null; afterBankChange(false); regen(); renderToolbar(); renderPreview();
+  const where = await pvWhere(q);
+  if (!where) return;
+  const id = pvDraft.id; pvDraft = null;
+  if (where === 'test'){ S.config.overrides = S.config.overrides || {}; const o = clone(nq); delete o.id; S.config.overrides[id] = o; afterCfgChange(false); }
+  else { replaceQ(q, nq); if (S.config.overrides) delete S.config.overrides[id]; afterBankChange(false); regen(); renderToolbar(); renderPreview(); saveSoon(); }
   const el = $(`#preview .q[data-qid="${CSS.escape(id)}"]`); if (el) el.focus();
-  toast('Question saved', 'success');
+  toast(where === 'test' ? 'Saved for this test only. The master question is unchanged.' : 'Master question updated in your bank', 'success');
+}
+function replaceQ(q, nq){ Object.keys(q).forEach(k => { delete q[k]; }); Object.assign(q, nq); }
+// Ask where an edit goes: this test only, or the master question in the bank
+async function pvWhere(q){
+  const remembered = S.meta.pvSaveTo;
+  if (remembered === 'test' || remembered === 'master') return remembered;
+  const others = S.history.filter(e => (e.ids || []).includes(q.id)).length;
+  const r = await modal({title:'Where should this change go?', body:`<div class="grid gap-2">
+      <button class="boxrow gv-opt" data-v="test"><b>Just this test</b><span class="help">Every version and level of “${esc(S.config.title || 'this test')}” uses the edit. The master question in your bank stays the same for future tests.</span></button>
+      <button class="boxrow gv-opt" data-v="master"><b>Update the master question</b><span class="help">Changes “${esc(q.title)}” in your question bank, so tests you make from now on use it too.${others ? ` Tests already in your library (${others}) keep their own copy.` : ''}</span></button></div>
+      <label class="tog mt-3"><input type="checkbox" id="pvw-remember"><span>Remember my choice <span class="help">(change it any time in ⚙ settings)</span></span></label>`,
+    onOpen:root => { $$('.gv-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="1"]', root).click(); }); },
+    actions:[{label:'Back to editing', value:null}, {label:'Just this test', kind:'primary', run:root => { const v = root.dataset.pick || 'test'; root.dataset.pick = ''; if ($('#pvw-remember', root).checked){ S.meta.pvSaveTo = v; saveSoon(); } return v; }}]});
+  if (!r){ const f = $('#preview .pv-editing [data-pv="stem"]'); if (f) f.focus(); }
+  return r;
 }
 async function pvCancel(){
   if (pvDirty() && !await confirmBox('Discard your changes?', 'The question goes back to how it was.', 'Discard', true)) return;
@@ -88,6 +108,9 @@ document.addEventListener('dblclick', e => {
 });
 document.addEventListener('keydown', e => { const q = e.target; if (e.key === 'Enter' && q.classList && q.classList.contains('pv-q') && !q.classList.contains('pv-editing') && e.target === document.activeElement){ e.preventDefault(); pvOpen(q.dataset.qid); } });
 Object.assign(ACT, {
+  'pv-master':b => { const id = b.dataset.id, q = pvQ(id), o = (S.config.overrides || {})[id]; if (!q || !o) return; replaceQ(q, normalizeQuestion(Object.assign({}, o, {id}))); delete S.config.overrides[id]; afterBankChange(false); afterCfgChange(false); toast('Master question updated with this test’s edits', 'success'); },
+  'pv-revert':async b => { const id = b.dataset.id; if (!(S.config.overrides || {})[id]) return; if (!await confirmBox('Undo this test’s edits?', 'The test goes back to using the master question from your bank.', 'Undo edits', true)) return; delete S.config.overrides[id]; afterCfgChange(false); toast('This test uses the master question again'); },
+  'pv-save-pref':async () => { const cur = S.meta.pvSaveTo || 'ask'; const r = await modal({title:'Saving edits made on the test preview', body:`<div class="grid gap-2">${[['ask', 'Ask me each time'], ['test', 'Always just this test'], ['master', 'Always update the master question']].map(([v, l]) => `<label class="tog"><input type="radio" name="pvp" value="${v}"${cur === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`, actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => ($('[name=pvp]:checked', root) || {}).value}]}); if (!r) return; S.meta.pvSaveTo = r === 'ask' ? '' : r; saveSoon(); toast('Saved', 'success'); },
   'pv-edit':b => pvOpen(b.dataset.id),
   'pv-save':() => pvSave(false), 'pv-save-anyway':() => pvSave(true), 'pv-cancel':() => pvCancel(),
   'pv-open':b => { const id = b.dataset.id; pvDraft = null; setWs('bank'); ACT['go-q']({dataset:{id}}); },
