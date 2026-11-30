@@ -1,0 +1,2532 @@
+{
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const LS = {bank:'physgen.v3.bank', config:'physgen.v3.config', presets:'physgen.v3.presets', ui:'physgen.v3.ui', history:'physgen.v3.history', grades:'physgen.v3.grades', headers:'physgen.v3.headers', house:'physgen.v3.house', rosters:'physgen.v3.rosters', meta:'physgen.v3.meta', adj:'physgen.v3.adj'};
+const clone = o => JSON.parse(JSON.stringify(o));
+const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
+function deepMerge(base, over){
+  const out = clone(base);
+  if (!isObj(over)) return out;
+  for (const k of Object.keys(over)){
+    if (k === '__proto__' || k === 'constructor' || k === 'prototype') continue;
+    out[k] = isObj(out[k]) && isObj(over[k]) ? deepMerge(out[k], over[k]) : clone(over[k]);
+  }
+  return out;
+}
+function setPath(obj, path, val){
+  const ks = path.split('.'); let o = obj;
+  if (ks.some(k => k === '__proto__' || k === 'constructor' || k === 'prototype')) return;
+  for (let i = 0; i < ks.length - 1; i++){ if (o[ks[i]] == null) o[ks[i]] = /^\d+$/.test(ks[i+1]) ? [] : {}; o = o[ks[i]]; }
+  o[ks[ks.length - 1]] = val;
+}
+const getPath = (obj, path) => path.split('.').reduce((o, k) => o == null ? o : o[k], obj);
+/* Data lives in IndexedDB (room for hundreds of MB). If the browser blocks it, fall back to localStorage (about 5 MB). */
+const DB = {mode:'local', mem:{}, db:null, quota:0, pending:{}, flushT:0};
+function idbOpenData(){
+  return new Promise((res, rej) => {
+    const rq = indexedDB.open('physgen-data', 1);
+    rq.onupgradeneeded = () => { const d = rq.result; if (!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); if (!d.objectStoreNames.contains('snaps')) d.createObjectStore('snaps'); };
+    rq.onsuccess = () => res(rq.result); rq.onerror = () => rej(rq.error); rq.onblocked = () => rej(new Error('blocked'));
+  });
+}
+function idbAll(name){
+  return new Promise((res, rej) => {
+    const tx = DB.db.transaction(name, 'readonly'), st = tx.objectStore(name), k = st.getAllKeys(), v = st.getAll();
+    tx.oncomplete = () => res(k.result.map((key, i) => [key, v.result[i]])); tx.onerror = tx.onabort = () => rej(tx.error);
+  });
+}
+function idbWrite(name, fn){
+  return new Promise((res, rej) => { const tx = DB.db.transaction(name, 'readwrite'); fn(tx.objectStore(name)); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => rej(tx.error || new Error('aborted')); });
+}
+const lsKeys = () => { const out = []; try { Object.values(LS).forEach(k => { const v = localStorage.getItem(k); if (v != null) out.push([k, v]); }); } catch {} return out; };
+async function storageInit(){
+  try {
+    if (!window.indexedDB) throw new Error('no IndexedDB');
+    DB.db = await Promise.race([idbOpenData(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))]);
+    (await idbAll('kv')).forEach(([k, v]) => { DB.mem[k] = v; });
+    DB.mode = 'idb';
+    const old = lsKeys();
+    if (old.length && DB.mem[LS.bank] == null){
+      // first run after the upgrade: copy everything over, check it, then clear the old copy
+      await idbWrite('kv', st => old.forEach(([k, v]) => st.put(v, k)));
+      const back = new Map(await idbAll('kv'));
+      if (old.every(([k, v]) => back.get(k) === v)){ old.forEach(([k, v]) => { DB.mem[k] = v; }); try { old.forEach(([k]) => localStorage.removeItem(k)); } catch {} DB.moved = old.length; }
+      else throw new Error('copy check failed');
+    } else if (old.length){ try { old.forEach(([k]) => localStorage.removeItem(k)); } catch {} }
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch {}
+    await storageQuota();
+  } catch (e){
+    DB.mode = 'local'; DB.db = null; DB.mem = {};
+    lsKeys().forEach(([k, v]) => { DB.mem[k] = v; });
+  }
+}
+async function storageQuota(){ try { if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); DB.quota = e.quota || 0; } } catch {} }
+function load(k, fb){ try { const s = DB.mem[k]; return s ? JSON.parse(s) : fb; } catch { return fb; } }
+const savedText = () => DB.mode === 'idb' ? 'Saved in this browser' : 'Saved (small store)';
+let storageOk = true;
+function storeFail(){ if (storageOk) toast('Could not save to this browser’s storage. It may be full (large images use the most room) or blocked.', 'error'); storageOk = false; const el = $('#save-state'); if (el) el.textContent = 'Not saved'; }
+function store(k, v){
+  const str = JSON.stringify(v);
+  if (DB.mem[k] === str) return storageOk;
+  if (DB.mode === 'idb'){
+    DB.mem[k] = str; DB.pending[k] = str;
+    if (!DB.flushT) DB.flushT = setTimeout(flushStore, 0);
+    return true;
+  }
+  try { if (str === undefined) localStorage.removeItem(k); else localStorage.setItem(k, str); DB.mem[k] = str; storageOk = true; return true; }
+  catch (e){ storeFail(); return false; }
+}
+function flushStore(){
+  DB.flushT = 0; const p = DB.pending; DB.pending = {};
+  if (!Object.keys(p).length || !DB.db) return Promise.resolve(true);
+  return idbWrite('kv', st => Object.entries(p).forEach(([k, v]) => v === undefined ? st.delete(k) : st.put(v, k)))
+    .then(() => { storageOk = true; return true; })
+    .catch(() => { Object.entries(p).forEach(([k, v]) => { if (!(k in DB.pending)) DB.pending[k] = v; }); storeFail(); return false; });
+}
+
+const defaultPreview = () => ({font:'Crimson Pro', scale:100, lineHeight:1.45, accent:'cobalt', contrast:false, header:'lines', paper:'letter', orientation:'portrait'});
+const defaultVis = () => ({qPoints:true, totalPoints:true, version:true});
+const defaultLayout = () => ({guessBg:'grid', spacing:'normal', pageBreak:'auto', multipart:'combined', margins:'normal'});
+function defaultConfig(bank, bare){
+  const c = {
+    title:'Unit Exam: Motion, Forces & Energy', subtitle:'', course:'Physics 10 · Period 3', date:'',
+    directions:'Show all work for full credit. Include units with every numerical answer. Calculators are allowed.',
+    versions:2, seed:'PHYS-10', mods:[], target:'', avoidUsed:false, samePick:true, shuffleOptions:true, includeUnmatched:true, keyDetails:false,
+    selected:bank.map(q => q.id), assign:{},
+    sections:[
+      newSection({id:'s1', title:'Part I: Multiple choice and true/false', instructions:'Circle the best answer. For “select all that apply,” mark every correct choice.', types:['multiple-choice','multi-select','true-false'], count:6}),
+      newSection({id:'s2', title:'Part II: Ranking, matching, labeling and fill-in', instructions:'Follow the directions for each item.', types:['ranking','matching','fill-blank','label-diagram'], count:3, shuffle:false}),
+      newSection({id:'s3', title:'Part III: Explain and solve', instructions:'Show your work in the boxes. Include units with every answer.', types:['numerical','short-answer'], count:0, levels:{mild:1, medium:2, spicy:1}}),
+    ],
+    header:{fields:DEFAULT_FIELDS(), logo:'', logoSize:'medium'},
+    boxes:BOX_PRESETS.guess.list(),
+    layout:defaultLayout(),
+    footer:{show:true, text:'', pageNumbers:true},
+    ref:{on:true, position:'end', blocks:{constants:true, kinematics:true, forces:true, energy:true, momentum:false, circuits:false, rotation:false}, edits:{}, custom:[], note:''},
+    preview:defaultPreview(), vis:defaultVis(),
+  };
+  return !bare && S.house ? deepMerge(c, S.house) : c;
+}
+const newSection = o => Object.assign({id:'s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title:'New section', instructions:'', types:[], topics:'', standards:'', count:0, levels:{mild:0, medium:0, spicy:0}, pts:'', shuffle:true, newPage:false, spacing:'', cols:1, boxes:''}, o || {});
+const HOUSE_KEYS = ['preview','layout','vis','boxes','footer','header','keyDetails'];
+// Bring settings saved by earlier builds up to date.
+function migrateCfg(raw){
+  raw = raw ? clone(raw) : {};
+  if (raw.layout && !raw.boxes){
+    if (raw.layout.guess === false) raw.boxes = [];
+    else if (raw.layout.guessBoxes) raw.boxes = BOX_PRESETS.guess.list().filter(b => raw.layout.guessBoxes[b.kind] !== false);
+  }
+  if (raw.layout){ delete raw.layout.guess; delete raw.layout.guessBoxes; }
+  if (!Array.isArray(raw.mods) && raw.modifiedM != null) raw.mods = raw.modifiedM ? [defaultMod()] : [];
+  delete raw.modifiedM;
+  if (Array.isArray(raw.sections)) raw.sections = raw.sections.map(x => newSection(x));
+  return raw;
+}
+function starterPresets(bank){
+  const mk = (name, over) => ({name, saved:new Date().toISOString(), starter:true, config:deepMerge(defaultConfig(bank), over)});
+  return [
+    mk('Quick quiz: 1 version, 10 questions', {title:'Physics Quiz', directions:'Answer every question. Show work on problems.', versions:1,
+      sections:[newSection({id:'s1', title:'', count:10})], ref:{on:false}, preview:{header:'minimal'}, boxes:BOX_PRESETS.single.list()}),
+    mk('Unit test: 4 versions + Version M', {versions:4, mods:[defaultMod()], preview:{header:'boxed'}}),
+    mk('Leveled quiz: 2 mild, 2 medium, 1 spicy', {title:'Leveled Quiz', versions:2, sections:[newSection({id:'s1', title:'', types:[], levels:{mild:2, medium:2, spicy:1}})], ref:{on:false}}),
+    mk('Exactly 50 points, 3 versions', {versions:3, target:50, preview:{header:'banner'}}),
+    mk('Problem set: one problem per page', {title:'Problem Set', versions:2, sections:[newSection({id:'s1', title:'Problems', instructions:'Show every step. Box your final answer.', types:['numerical']})],
+      includeUnmatched:false, layout:{pageBreak:'question', spacing:'spacious'}, boxes:BOX_PRESETS['guess-picture'].list()}),
+  ];
+}
+
+const S = {bank:[], config:null, presets:[], ui:{}, gen:[], dirty:true, lastField:null, history:[], grades:{}, headers:[], house:null, rosters:[], meta:{}, adj:{}, statsDirty:true, statsCache:null};
+
+/* ---------- toast & modal ---------- */
+function toast(msg, kind = ''){
+  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg;
+  $('#toast-root').appendChild(el); setTimeout(() => el.remove(), kind === 'error' ? 6000 : 3200);
+  if (kind === 'error'){ const a = $('#sr-alert'); if (a){ a.textContent = ''; setTimeout(() => { a.textContent = msg; }, 50); } }
+}
+function modal({title, body, actions = [{label:'OK', kind:'primary', value:true}], wide = false, onOpen}){
+  return new Promise(res => {
+    const root = $('#modal-root'); const prevFocus = document.activeElement;
+    root.innerHTML = `<div class="mback"><div class="mbox${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="m-title"><h3 id="m-title">${esc(title)}</h3><div class="mbody">${body}</div><div class="mact">${actions.map((a, i) => `<button class="btn ${a.kind || ''}" data-mi="${i}">${esc(a.label)}</button>`).join('')}</div></div></div>`;
+    const bg = ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)); bg.forEach(x => x.setAttribute('inert', ''));
+    const close = v => { root.innerHTML = ''; bg.forEach(x => x.removeAttribute('inert')); document.removeEventListener('keydown', kd, true); if (prevFocus && prevFocus.focus) prevFocus.focus(); res(v); };
+    const kd = e => { if (e.key === 'Escape'){ e.stopPropagation(); close(null); return; }
+      if (e.key === 'Tab'){ const box = $('.mbox', root); if (!box) return; const f = $$('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])', box).filter(x => x.offsetParent !== null || x === document.activeElement);
+        if (!f.length) return; const first = f[0], last = f[f.length - 1];
+        if (!box.contains(document.activeElement)){ e.preventDefault(); first.focus(); }
+        else if (e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); } } };
+    document.addEventListener('keydown', kd, true);
+    $$('[data-mi]', root).forEach(b => b.onclick = async () => {
+      const a = actions[+b.dataset.mi];
+      if (a.run){ const r = await a.run(root); if (r === false) return; close(r === undefined ? a.value : r); }
+      else close(a.value);
+    });
+    $('.mback', root).addEventListener('mousedown', e => { if (e.target.classList.contains('mback')) close(null); });
+    if (onOpen) onOpen(root);
+    const f = $('[autofocus]', root) || $('.btn.primary', root) || $('.btn', root); if (f) f.focus();
+  });
+}
+const confirmBox = (title, msg, ok = 'Confirm', danger = false) => modal({title, body:`<p class="m-0">${esc(msg)}</p>`, actions:[{label:'Cancel', value:false}, {label:ok, kind:danger ? 'danger' : 'primary', value:true}]});
+async function copyText(text){
+  try { await navigator.clipboard.writeText(text); return true; }
+  catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); return ok; }
+}
+function download(name, text, mime){
+  try { const url = URL.createObjectURL(new Blob([text], {type:mime})); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); return true; }
+  catch { return false; }
+}
+const framed = (() => { try { return window.self !== window.top; } catch { return true; } })();
+function exportModal(title, fname, text, mime){
+  return modal({title, wide:true,
+    body:`<p class="help mb-2">Download the file, or copy the text and save it yourself.${framed ? ' If the download does nothing, this preview frame is blocking it: use Copy instead.' : ''}</p><textarea class="inp mono" readonly rows="14" style="min-height:300px">${esc(text)}</textarea>`,
+    actions:[{label:'Close', value:null}, {label:'Copy', run:async () => { toast(await copyText(text) ? 'Copied to clipboard' : 'Copy failed. Select the text and copy it manually.', 'success'); return false; }}, {label:`Download ${fname}`, kind:'primary', run:() => { download(fname, text, mime); return false; }}]});
+}
+
+/* ---------- persistence ---------- */
+let saveT = null;
+function saveSoon(){
+  $('#save-state').textContent = 'Saving…'; S.meta.savedAt = new Date().toISOString();
+  clearTimeout(saveT);
+  saveT = setTimeout(saveNow, 300);
+}
+function saveNow(){
+  clearTimeout(saveT); saveT = 0;
+  {
+    const ok = store(LS.bank, S.bank) & store(LS.config, S.config) & store(LS.presets, S.presets) & store(LS.ui, S.ui) & store(LS.history, S.history) & store(LS.grades, S.grades) & store(LS.headers, S.headers) & store(LS.house, S.house) & store(LS.rosters, S.rosters) & store(LS.meta, S.meta) & store(LS.adj, S.adj);
+    S.statsDirty = true; renderStorageMeter(); checkBackupBanner(); syncSoon(); undoTrack();
+    $('#save-state').textContent = ok ? savedText() : 'Not saved';
+  }
+}
+window.addEventListener('pagehide', () => { if (saveT) saveNow(); if (DB.flushT){ clearTimeout(DB.flushT); flushStore(); } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden'){ if (saveT) saveNow(); if (DB.flushT){ clearTimeout(DB.flushT); flushStore(); } } });
+const curQ = () => S.bank.find(q => q.id === S.ui.selId);
+const curVer = () => S.gen.find(g => g.letter === S.ui.ver) || S.gen[0];
+const usedIds = () => new Set(S.history.filter(h => h.id !== S.ui.libId).flatMap(h => h.ids || []));
+function regen(){ S.gen = generateAll(S.bank, effectiveCfg()); S.dirty = false; if (!S.gen.some(g => g.letter === S.ui.ver)) S.ui.ver = 'A'; }
+
+/* ---------- Workspace switching ---------- */
+function setWs(ws){
+  S.ui.ws = ws;
+  ['bank','gen','grade','lib','data'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  const ms = $('#main-start'); if (ms) ms.dataset.ws = ws;
+  if (ws === 'gen'){ if (S.dirty) regen(); renderGen(); } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else renderBank();
+  saveSoon();
+}
+
+/* ---------- Workspace 1: bank ---------- */
+const SYMBOLS = ['θ','Δ','μ','Ω','λ','ω','α','²','³','°','→','±','×','÷','√','π','≈','·','sind()','cosd()','tand()','sqrt()','ans_a'];
+const WRAPS = [['{x}','{','}','Wrap the selection as a variable placeholder'],['{=…}','{=','}','Wrap the selection as a calculated value'],['B','<b>','</b>','Bold'],['I','<i>','</i>','Italic'],['x₂','<sub>','</sub>','Subscript'],['x²','<sup>','</sup>','Superscript'],['[[ ]]','[[',']]','Make the selection a fill-in blank']];
+function renderSymbar(){
+  $('#symbar').innerHTML = SYMBOLS.map(s => `<button class="sym${/[a-z]/.test(s) ? ' fn' : ''}" data-act="sym" data-sym="${esc(s)}" title="Insert ${esc(s)}">${esc(s)}</button>`).join('')
+    + `<span class="symsep" aria-hidden="true"></span>` + WRAPS.map((w, i) => `<button class="sym wrap" data-act="wrap" data-i="${i}" title="${esc(w[3])}">${esc(w[0])}</button>`).join('');
+}
+function renderFilters(){
+  const topics = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].sort();
+  $('#f-type').innerHTML = `<option value="">All types</option>` + TYPES.map(t => `<option value="${t}"${S.ui.ftype === t ? ' selected' : ''}>${TYPE_LABEL[t]}</option>`).join('');
+  if (S.ui.ftopic && !topics.includes(S.ui.ftopic)) S.ui.ftopic = '';
+  $('#f-topic').innerHTML = `<option value="">All topics</option>` + topics.map(t => `<option value="${esc(t)}"${S.ui.ftopic === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  $('#f-level').innerHTML = `<option value="">All levels</option>` + LEVELS.map(l => `<option value="${l}"${S.ui.flevel === l ? ' selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('') + `<option value="none"${S.ui.flevel === 'none' ? ' selected' : ''}>No level</option>`;
+  $('#q-search').value = S.ui.search || '';
+}
+function filteredBank(){
+  const s = (S.ui.search || '').toLowerCase();
+  return S.bank.filter(q => (!S.ui.ftype || q.type === S.ui.ftype) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !q.level : q.level === S.ui.flevel)) &&
+    (!s || [q.title, q.topic, q.stem, q.standards].join(' ').toLowerCase().includes(s)));
+}
+function renderSidebar(){
+  const list = filteredBank();
+  $('#q-count').textContent = `${list.length} of ${S.bank.length} questions`;
+  $('#q-list').innerHTML = list.length ? list.map(q => { const pts = questionPoints(q); const im = q.image || {};
+    return `<button class="qitem" data-act="sel-q" data-id="${esc(q.id)}" aria-current="${q.id === S.ui.selId}"><span class="qt">${esc(q.title || 'Untitled question')}</span><span class="flex gap-1 mt-1 flex-wrap items-center"><span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span><span class="chip">${esc(q.topic || 'No topic')}</span>${lvlChip(q.level)}${q.retired ? '<span class="chip" style="background:#eee;color:#666">Retired</span>' : ''}${q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : ''}${im.mode === 'template' || im.mode === 'graph' ? '<span class="chip" title="Live diagram">diagram</span>' : (im.mode === 'upload' || im.mode === 'url') && im.src ? '<span class="chip" title="Has an image">img</span>' : ''}<span class="text-[12px] ml-auto" style="color:var(--muted)">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</span></span></button>`; }).join('')
+    : `<p class="help p-3">No questions match. Clear the search or filters, or add a new question.</p>`;
+}
+const lvlChip = l => l ? `<span class="lvl lvl-${l}" title="${LEVEL_LABEL[l]}">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>` : '';
+const I = (path, val, attrs = '') => `<input class="inp" data-q="${path}" value="${esc(val ?? '')}" ${attrs}>`;
+const N = (path, val, attrs = '') => `<input class="inp" type="number" step="any" data-q="${path}" data-kind="num" value="${esc(val ?? '')}" ${attrs}>`;
+const T = (path, val, rows = 3, attrs = '') => `<textarea class="inp" rows="${rows}" data-q="${path}" ${attrs}>${esc(val ?? '')}</textarea>`;
+const SEL = (path, val, opts, attrs = '') => `<select class="inp" data-q="${path}" ${attrs}>${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+const CHK = (path, val, label, attrs = '') => `<label class="tog"><input type="checkbox" data-q="${path}" data-kind="bool"${val ? ' checked' : ''} ${attrs}>${label}</label>`;
+const F = (label, inner, cls = '') => `<label class="fld ${cls}"><span class="fld-l">${label}</span>${inner}</label>`;
+const delBtn = (act, i, label, extra = '') => `<button class="btn icon ghost" data-act="${act}" data-i="${i}" ${extra} aria-label="${label}" title="${label}">✕</button>`;
+const moveBtns = (act, i, n, extra = '') => `<button class="btn icon ghost" data-act="${act}" data-i="${i}" data-d="-1" ${extra} aria-label="Move up" title="Move up"${i === 0 ? ' disabled' : ''}>↑</button><button class="btn icon ghost" data-act="${act}" data-i="${i}" data-d="1" ${extra} aria-label="Move down" title="Move down"${i === n - 1 ? ' disabled' : ''}>↓</button>`;
+
+// Config-bound field helpers (Workspace 2)
+const CI = (path, val, attrs = '') => `<input class="inp" data-c="${path}" value="${esc(val ?? '')}" ${attrs}>`;
+const CN = (path, val, attrs = '') => `<input class="inp" type="number" step="any" data-c="${path}" data-kind="num" value="${esc(val ?? '')}" ${attrs}>`;
+const CT = (path, val, rows = 3, attrs = '') => `<textarea class="inp" rows="${rows}" data-c="${path}" ${attrs}>${esc(val ?? '')}</textarea>`;
+const CSEL = (path, val, opts, attrs = '') => `<select class="inp" data-c="${path}" ${attrs}>${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+const CCHK = (path, val, label, attrs = '') => `<label class="tog"><input type="checkbox" data-c="${path}" data-kind="bool"${val ? ' checked' : ''} ${attrs}>${label}</label>`;
+
+/* ---------- Work-box editor (shared by the question editor and the Layout tab) ---------- */
+const BOX_HEIGHTS = [['compact','Short'],['standard','Medium'],['large','Tall'],['answer','Answer line']];
+const BOX_BGS = [['inherit','Exam default'],['grid','Grid'],['ruled','Ruled'],['blank','Blank']];
+function boxList(scope){ if (scope === 'q'){ const q = curQ(); return q ? q.boxes.list : []; } return S.config.boxes; }
+function boxEditorHTML(scope, list, base){
+  const In = scope === 'q' ? I : CI, Sl = scope === 'q' ? SEL : CSEL;
+  let h = `<div class="flex gap-2 flex-wrap items-end"><label class="fld flex-1"><span class="fld-l">Start from a layout</span><select class="inp" id="box-preset-${scope}">${Object.keys(BOX_PRESETS).map(k => `<option value="${k}">${esc(BOX_PRESETS[k].name)}</option>`).join('')}</select></label><button class="btn" data-act="box-preset" data-scope="${scope}">Use layout</button><button class="btn" data-act="box-add" data-scope="${scope}">+ Box</button></div>`;
+  if (list.length){
+    h += list.map((b, i) => `<div class="boxrow"><div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-2 items-end">${F('Kind', Sl(`${base}.${i}.kind`, b.kind, Object.keys(BOX_KINDS).map(k => [k, BOX_KINDS[k]])))}${F('Label', In(`${base}.${i}.label`, b.label))}<span class="flex pb-1">${moveBtns('box-move', i, list.length, `data-scope="${scope}"`)}${delBtn('box-del', i, 'Remove box', `data-scope="${scope}"`)}</span></div><div class="grid grid-cols-3 gap-2">${F('Width', Sl(`${base}.${i}.width`, b.width, [['full','Full'],['half','Half']]))}${F('Height', Sl(`${base}.${i}.height`, b.height, BOX_HEIGHTS))}${F('Background', Sl(`${base}.${i}.bg`, b.bg, BOX_BGS))}</div></div>`).join('');
+    h += boxPreviewHTML(list);
+  } else h += `<p class="help m-0">No work boxes.</p>`;
+  return h;
+}
+function boxPreviewHTML(list){
+  return `<div class="paper mini boxprev" style="--pf:Inter,system-ui,sans-serif;--ps:.78;--plh:1.3;--gh:.55in;--sf:1">${boxesHTML(list.map(normBox), S.config, '')}</div>`;
+}
+
+/* ---------- Renaming a variable updates every reference in the question ---------- */
+function renameRefs(q, a, b){
+  const idRe = new RegExp(`(?<![A-Za-z0-9_])${a}(?![A-Za-z0-9_])`, 'g');
+  const ex = s => String(s ?? '').replace(idRe, b);
+  const tx = s => String(s ?? '').replace(/\{(=?)([^{}]*)\}/g, (m, eq, body) => eq ? `{=${ex(body)}}` : (body.trim() === a ? `{${b}}` : m));
+  let n = 0; const W = (o, k, f) => { if (o && o[k] != null){ const v = f(o[k]); if (v !== o[k]){ o[k] = v; n++; } } };
+  ['stem','explanation','criterion','distractors','extraWords'].forEach(k => W(q, k, tx));
+  W(q, 'constraint', ex); W(q.image, 'caption', tx);
+  (q.parts || []).forEach(p => { W(p, 'prompt', tx); W(p, 'expr', ex); });
+  (q.options || []).forEach(o => W(o, 'text', tx));
+  (q.items || []).forEach(it => { W(it, 'text', tx); W(it, 'value', ex); });
+  (q.pairs || []).forEach(p => { W(p, 'left', tx); W(p, 'right', tx); });
+  (q.rubric || []).forEach(s => W(s, 'text', tx));
+  return n;
+}
+const missingVars = q => { const have = new Set((q.vars || []).map(v => v.name)); return usedNames(q).filter(n => !have.has(n)); };
+
+function renderEditor(){
+  const q = curQ(), ed = $('#editor');
+  if (!q){ ed.innerHTML = `<div class="card card-b"><p class="m-0">No question selected. Pick one from the list or add a new one.</p></div>`; renderSample(); return; }
+  const topics = [...new Set(S.bank.map(x => x.topic).filter(Boolean))].sort();
+  const partPts = q.type === 'numerical' && q.parts.length && q.parts.every(p => p.points !== '' && p.points != null);
+  let h = `<div class="card"><div class="card-h"><span>Edit question</span><span class="flex gap-2"><button class="btn sm" data-act="q-retire" data-id="${esc(q.id)}" data-on="${q.retired ? 0 : 1}" title="Retired questions stay in the bank and keep their data, but new tests leave them out">${q.retired ? 'Bring back' : 'Retire'}</button><button class="btn sm" data-act="dup-q">Duplicate</button><button class="btn sm danger" data-act="del-q">Delete</button></span></div><div class="card-b grid gap-3">
+    ${q.draft ? `<div class="warn-box m-0 flex flex-wrap items-center gap-2"><span><b>Starter draft.</b> Check the numbers, wording and answer, then mark it reviewed.</span><button class="btn sm ml-auto" data-act="draft-ok" data-id="${esc(q.id)}">Mark reviewed</button></div>` : ''}
+    ${q.retired ? '<div class="warn-box m-0"><b>Retired.</b> This question stays in your bank with all its data, but new tests leave it out.</div>' : ''}
+    ${editorInsights(q)}
+    ${F('Title (for your bank and the key)', I('title', q.title, 'id="ed-title"'))}
+    <div class="grid sm:grid-cols-[1.2fr_1.2fr_.6fr] gap-3">
+      ${F('Type', SEL('type', q.type, TYPES.map(t => [t, TYPE_LABEL[t]]), 'data-rerender'))}
+      ${F('Topic', I('topic', q.topic, 'list="topic-list"'))}
+      ${F(partPts ? 'Points (sum of parts)' : 'Points', partPts ? `<input class="inp" value="${fmtNum(questionPoints(q))}" disabled>` : N('points', q.points, 'min="0"'))}
+    </div>
+    <div class="grid sm:grid-cols-[1fr_1.4fr] gap-3">
+      ${F('Heat level', SEL('level', q.level, [['','Not set'],['mild','🌶 Mild'],['medium','🌶🌶 Medium'],['spicy','🌶🌶🌶 Spicy']]))}
+      ${F('PA STEELS standards (comma-separated)', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}
+    </div>
+    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+    ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
+    <p class="help m-0">Use <code>{v}</code> for a variable, <code>{=v*2}</code> for a calculated value, <code>{=v/3:2}</code> to round to 2 decimals, and <code>{ans_a}</code> for a part’s answer. <code>&lt;b&gt;</code>, <code>&lt;i&gt;</code>, <code>&lt;sub&gt;</code> and <code>&lt;sup&gt;</code> work too: select text and use the buttons above.${q.type === 'fill-blank' ? ' Wrap each answer in <code>[[double brackets]]</code>; it becomes a numbered blank.' : ''}</p>
+  </div></div>`;
+
+  // image or live diagram
+  const img = q.image || {}, mode = img.mode || 'none';
+  h += `<div class="card"><div class="card-h"><span>Image or diagram</span></div><div class="card-b grid gap-3">
+    ${F('Source', SEL('image.mode', mode, [['none','None'],['template','Live diagram (redrawn with each version’s numbers)'],['graph','Generated graph (from your formulas)'],['upload','Uploaded image'],['url','Image from a web address']], 'data-rerender'))}`;
+  if (mode === 'template'){
+    const d = DIAGRAMS[img.template] || DIAGRAMS['inclined-plane'];
+    h += `${F('Diagram', SEL('image.template', img.template, Object.keys(DIAGRAMS).map(k => [k, DIAGRAMS[k].name]), 'data-rerender'))}<p class="help m-0">Labels come from the variables <code>${d.slots.join('</code>, <code>')}</code>${d.slots.includes('mu') ? ' (μ is optional)' : ''}. Missing ones show “?”.</p>`;
+  }
+  if (mode === 'graph'){
+    const g = img.graph || {};
+    h += `<div class="grid grid-cols-2 gap-3">${F('Horizontal axis label', I('image.graph.xLabel', g.xLabel))}${F('Vertical axis label', I('image.graph.yLabel', g.yLabel))}</div>
+      ${F('Points, one “x, y” pair per line (formulas and variables allowed)', T('image.graph.points', g.points, 4, 'class="inp mono" spellcheck="false" placeholder="0, 0&#10;t1, v&#10;t2, v"'))}
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">${F('Axis max x (blank = auto)', N('image.graph.xMax', g.xMax))}${F('Axis max y (blank = auto)', N('image.graph.yMax', g.yMax))}${CHK('image.graph.dots', g.dots !== false, 'Dots on points')}${CHK('image.graph.blank', g.blank, 'Blank grid for students to draw on')}</div>
+      <p class="help m-0">The graph is redrawn with each version’s numbers, on a labeled grid. Students read values off it in the answer parts. The live sample shows it.</p>`;
+  }
+  if (mode === 'upload') h += `<div class="flex gap-2 items-center flex-wrap"><button class="btn" data-act="img-upload">${img.src && img.src.startsWith('data:') ? 'Replace image…' : 'Upload image…'}</button>${img.src && img.src.startsWith('data:') ? `<span class="help">Embedded, ${Math.round(img.src.length * 0.75 / 1024)} KB. Large photos are shrunk automatically.</span>` : '<span class="help">PNG, JPG, GIF or SVG.</span>'}</div>`;
+  if (mode === 'url') h += `${F('Image address', I('image.src', img.src && img.src.startsWith('data:') ? '' : img.src, 'placeholder="https://…" id="img-url"'))}<p class="help m-0">Web images may not appear inside the Claude preview; they will when you open the file in your browser.</p>`;
+  if (mode !== 'none') h += `<div class="grid sm:grid-cols-[1fr_auto] gap-3">${F('Caption (can use {variables})', I('image.caption', img.caption, 'placeholder="Figure 1: …"'))}${F('Display size', SEL('image.size', img.size || 'medium', [['small','Small'],['medium','Medium'],['large','Large']], 'data-rerender'))}</div>`;
+  if ((mode === 'upload' || mode === 'url') && img.src) h += `<div class="paper mini" style="--pf:Georgia;--ps:1;--plh:1.4"><figure class="q-img img-${esc(img.size)}" style="margin:0 auto"><img src="${esc(img.src)}" alt="Preview"><figcaption>${esc(img.caption || '')}</figcaption></figure></div>`;
+  h += `</div></div>`;
+
+  // variables
+  const miss = missingVars(q);
+  h += `<div class="card"><div class="card-h"><span>Randomized variables</span><span class="flex gap-2">${miss.length ? `<button class="btn sm" data-act="add-missing">+ Add ${miss.length} missing</button>` : ''}<button class="btn sm" data-act="add-var">+ Variable</button></span></div><div class="card-b grid gap-2">`;
+  if (miss.length) h += `<div class="warn-box">Used in this question but not defined: <b class="mono">${miss.map(esc).join(', ')}</b></div>`;
+  if (q.vars.length){
+    const cols = 'grid-template-columns:minmax(0,1fr) repeat(4,minmax(0,.8fr)) minmax(0,.8fr) 32px';
+    h += `<div class="rowgrid rowhead" style="${cols}"><span>Name</span><span>Min</span><span>Max</span><span>Step</span><span>Decimals</span><span>Unit</span><span></span></div>`;
+    h += q.vars.map((v, i) => `<div class="rowgrid" style="${cols}">${I(`vars.${i}.name`, v.name, 'class="inp mono" data-varname aria-label="Variable name" spellcheck="false"')}${N(`vars.${i}.min`, v.min, 'aria-label="Min"')}${N(`vars.${i}.max`, v.max, 'aria-label="Max"')}${N(`vars.${i}.step`, v.step, 'aria-label="Step"')}${N(`vars.${i}.decimals`, v.decimals, 'aria-label="Decimals" min="0" max="8"')}${I(`vars.${i}.unit`, v.unit, 'aria-label="Unit"')}${delBtn('del-var', i, 'Remove variable')}</div>`).join('');
+    h += `<p class="help m-0">Each version draws a value from min to max in steps of step, and no two versions get the same set of numbers when the range allows it. Renaming a variable updates it everywhere in this question.</p>`;
+  } else h += `<p class="help m-0">No variables. Add one to give each version different numbers.</p>`;
+  h += `${F('Constraint (optional): rerolls until this is true', I('constraint', q.constraint, 'class="inp mono" spellcheck="false" placeholder="e.g. m2 > m1 and v0*sind(theta) > 5"'))}</div></div>`;
+
+  // type specific
+  if (q.type === 'numerical'){
+    h += `<div class="card"><div class="card-h"><span>Answer parts</span><button class="btn sm" data-act="add-part">+ Part</button></div><div class="card-b grid gap-3">`;
+    h += q.parts.map((p, i) => `<div class="grid gap-2 p-3 rounded-[10px]" style="background:#f7f8fb;border:1px solid var(--line)">
+      <div class="grid grid-cols-[70px_minmax(0,1fr)_auto] gap-2 items-end">${F('Label', I(`parts.${i}.label`, p.label, 'class="inp mono"'))}${F('Prompt', I(`parts.${i}.prompt`, p.prompt))}<span class="flex pb-1">${moveBtns('move-part', i, q.parts.length)}${delBtn('del-part', i, 'Remove part')}</span></div>
+      ${F(`Answer formula (available later as <code>ans_${esc(p.label || String.fromCharCode(97 + i))}</code>)`, I(`parts.${i}.expr`, p.expr, 'class="inp mono" spellcheck="false" placeholder="e.g. v0*cosd(theta)"'))}
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">${F('Tolerance', N(`parts.${i}.tol`, p.tol, 'min="0"'))}${F('Tol. type', SEL(`parts.${i}.tolType`, p.tolType || '%', [['%','Percent'],['abs','Absolute']]))}${F('Units', I(`parts.${i}.units`, p.units))}${F('Round to', SEL(`parts.${i}.roundMode`, p.roundMode || 'dec', [['dec','Decimals'],['sig','Sig figs']], 'data-rerender'))}${F(p.roundMode === 'sig' ? 'Sig figs' : 'Decimals', N(`parts.${i}.decimals`, p.decimals, 'min="0" max="8"'))}${F('Points', N(`parts.${i}.points`, p.points, 'min="0" placeholder="—" data-rerender'))}</div>
+    </div>`).join('');
+    h += `<p class="help m-0">Give every part points to grade them separately; the question total becomes their sum. Formulas support + − × ÷ ^, <code>sind cosd tand</code> (degrees), <code>asind acosd atand</code>, <code>sin cos tan</code> (radians), <code>sqrt abs round(x,n) ln log exp min max</code>, constants <code>pi</code> and <code>e</code>, comparisons with <code>and or not</code>, and earlier answers like <code>ans_a</code>.</p></div></div>`;
+  }
+  if (q.type === 'multiple-choice' || q.type === 'multi-select'){
+    h += `<div class="card"><div class="card-h"><span>Options${q.type === 'multi-select' ? ' (mark every correct one)' : ''}</span><button class="btn sm" data-act="add-opt">+ Option</button></div><div class="card-b grid gap-2">`;
+    h += `<div class="rowgrid rowhead" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px"><span>Option text</span><span>Correct</span><span>Pin</span><span></span></div>`;
+    h += q.options.map((o, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px">${I(`options.${i}.text`, o.text)}<label class="tog justify-center"><input type="checkbox" data-q="options.${i}.correct" data-kind="bool"${o.correct ? ' checked' : ''} aria-label="Correct"></label><label class="tog justify-center"><input type="checkbox" data-q="options.${i}.pin" data-kind="bool"${o.pin ? ' checked' : ''} aria-label="Keep in place"></label>${delBtn('del-opt', i, 'Remove option')}</div><div class="-mt-1 mb-1">${I(`options.${i}.why`, o.why, `placeholder="Why ${o.correct ? 'this is right' : 'a student might pick this, and why it is wrong'} (optional, shows in the rubric)" aria-label="Explanation for option ${i + 1}" style="min-height:30px;padding:3px 9px;font-size:13px"`)}</div>`).join('');
+    h += `<div class="flex flex-wrap gap-x-5 items-end">${CHK('shuffle', q.shuffle !== false, 'Shuffle options in each version')}${F('Layout', SEL('cols', q.cols ?? 'auto', [['auto','Automatic'],['1','One column'],['2','Two columns']]))}${q.type === 'multi-select' ? F('Scoring', SEL('scoring', q.scoring || 'partial', [['partial','Partial credit (right minus wrong)'],['all','All or nothing']])) : ''}</div><p class="help m-0">Pinned options (like “None of the above”) keep their position when shuffling. Options can use <code>{=expr}</code> for calculated distractors. Version M keeps the answer and two distractors.</p></div></div>`;
+  }
+  if (q.type === 'short-answer'){
+    h += `<div class="card"><div class="card-h"><span>Short answer</span></div><div class="card-b grid gap-3">${F('Lines for the answer', N('lines', q.lines, 'min="1" max="30"'))}${F('Model answer (shown in the key and rubric; can use {variables})', T('modelAnswer', q.modelAnswer, 3))}<p class="help m-0">Short answers are graded by hand. In Grading, type the points earned or tick the rubric steps.</p></div></div>`;
+  }
+  if (q.type === 'label-diagram'){
+    const pi = Math.min(S.ui.placeIdx || 0, q.labels.length - 1);
+    const inst = instantiate(q, rngFor('sample', S.ui.roll || 1, q.id), S.config);
+    let fig = inst.image ? imageHTML(Object.assign({}, inst, {labels:q.labels.map((l, i) => ({n:i + 1, x:+l.x || 0, y:+l.y || 0}))})).replace('class="lblwrap"', 'class="lblwrap placing" title="Click to place the selected label"') : '<p class="help m-0">Choose a live diagram, graph or image above first.</p>';
+    h += `<div class="card"><div class="card-h"><span>Labels</span><button class="btn sm" data-act="add-label">+ Label</button></div><div class="card-b grid gap-2">
+      <div class="rowgrid rowhead" style="grid-template-columns:44px minmax(0,1fr) 70px 70px 70px 32px"><span>#</span><span>Correct term</span><span>Across %</span><span>Down %</span><span></span><span></span></div>
+      ${q.labels.map((l, i) => `<div class="rowgrid" style="grid-template-columns:44px minmax(0,1fr) 70px 70px 70px 32px"><span class="chip justify-center">${i + 1}</span>${I(`labels.${i}.term`, l.term, 'aria-label="Term"')}${N(`labels.${i}.x`, l.x, 'aria-label="Across percent" min="0" max="100" data-rerender')}${N(`labels.${i}.y`, l.y, 'aria-label="Down percent" min="0" max="100" data-rerender')}<button class="btn sm${i === pi ? ' primary' : ''}" data-act="place-label" data-i="${i}">${i === pi ? 'Placing' : 'Place'}</button>${delBtn('del-label', i, 'Remove label')}</div>`).join('')}
+      ${CHK('labelBank', q.labelBank, 'Show the labels as a shuffled word bank')}
+      <p class="help m-0">Pick a label, then click the diagram where its number should go.</p>
+      <div class="paper mini" style="--pf:Georgia;--ps:1;--plh:1.4;--acc:${ACCENTS[S.config.preview.accent] || ACCENTS.cobalt}">${fig}</div></div></div>`;
+  }
+  if (q.type === 'true-false'){
+    h += `<div class="card"><div class="card-h"><span>Answer</span></div><div class="card-b grid gap-2">${F('The statement is', SEL('answer', q.answer ? 'true' : 'false', [['true','True'],['false','False']], 'data-kind="tf"'))}${CHK('explainFalse', q.explainFalse, 'Add “If false, explain why” lines')}</div></div>`;
+  }
+  if (q.type === 'ranking'){
+    h += `<div class="card"><div class="card-h"><span>Items to rank</span><button class="btn sm" data-act="add-item">+ Item</button></div><div class="card-b grid gap-2">
+      ${F('Directions', I('criterion', q.criterion, 'placeholder="Rank from greatest to least…"'))}
+      ${F('Correct order comes from', SEL('order', q.order, [['desc','Value formulas, greatest first'],['asc','Value formulas, least first'],['listed','The order listed below']]))}
+      <div class="rowgrid rowhead" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 32px"><span>Item text</span><span>Value formula</span><span></span></div>
+      ${q.items.map((it, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 32px">${I(`items.${i}.text`, it.text)}${I(`items.${i}.value`, it.value, 'class="inp mono" placeholder="m1*v1"')}${delBtn('del-item', i, 'Remove item')}</div>`).join('')}
+      <p class="help m-0">With value formulas, the key is computed for each version and ties are shown with “=”. Items are shuffled and lettered on the exam.</p></div></div>`;
+  }
+  if (q.type === 'matching'){
+    h += `<div class="card"><div class="card-h"><span>Pairs</span><button class="btn sm" data-act="add-pair">+ Pair</button></div><div class="card-b grid gap-2">
+      <div class="grid grid-cols-2 gap-2">${F('Left column heading', I('leftTitle', q.leftTitle))}${F('Right column heading', I('rightTitle', q.rightTitle))}</div>
+      ${q.pairs.map((p, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr) 32px">${I(`pairs.${i}.left`, p.left, 'aria-label="Left"')}${I(`pairs.${i}.right`, p.right, 'aria-label="Right"')}${delBtn('del-pair', i, 'Remove pair')}</div>`).join('')}
+      ${F('Extra choices that match nothing (one per line)', T('distractors', q.distractors, 2))}
+      ${CHK('shuffleLeft', q.shuffleLeft, 'Also shuffle the left column')}</div></div>`;
+  }
+  if (q.type === 'fill-blank'){
+    h += `<div class="card"><div class="card-h"><span>Blanks</span></div><div class="card-b grid gap-2">${CHK('wordBank', q.wordBank, 'Show a shuffled word bank under the question')}${F('Extra word-bank words (comma-separated distractors)', I('extraWords', q.extraWords, 'placeholder="mass, weight, inertia"'))}<p class="help m-0" id="blank-count">Blanks found: ${(String(q.stem).match(/\[\[[\s\S]+?\]\]/g) || []).length}. Version M always shows the word bank.</p></div></div>`;
+  }
+
+  // work boxes
+  const bm = q.boxes.mode || 'default';
+  h += `<div class="card adv"><div class="card-h"><span>Work space</span></div><div class="card-b grid gap-3">
+    ${F('Work boxes for this question', SEL('boxes.mode', bm, [['default', q.type === 'numerical' ? 'Exam default (set in the generator’s Layout tab)' : 'None (default for this type)'],['custom','Custom boxes for this question'],['none','No boxes']], 'data-rerender'))}
+    ${bm === 'custom' ? boxEditorHTML('q', q.boxes.list, 'boxes.list') : ''}
+    ${CHK('fillPage', q.fillPage, 'Give this question the rest of the page (the next question starts on a new page)')}
+  </div></div>`;
+
+  // rubric + explanation
+  h += `<div class="card"><div class="card-h"><span>Worked rubric steps</span><button class="btn sm" data-act="add-step">+ Step</button></div><div class="card-b grid gap-2">`;
+  h += q.rubric.length ? q.rubric.map((s, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 70px 32px">${I(`rubric.${i}.text`, s.text, 'aria-label="Step"')}${N(`rubric.${i}.pts`, s.pts, 'aria-label="Points" min="0"')}${delBtn('del-step', i, 'Remove step')}</div>`).join('')
+    : `<p class="help m-0">No steps yet.${q.type === 'numerical' ? ' The rubric shows the givens, each formula with the numbers substituted, and the rounded and unrounded answers until you add steps.' : ''}</p>`;
+  h += `<p class="help m-0">Steps can use <code>{var}</code>, <code>{ans_a}</code> and <code>{=expr}</code>, so they show the numbers for each version.</p>
+    ${F('Teacher note or explanation (shown in the rubric)', T('explanation', q.explanation, 2))}</div></div>`;
+  ed.innerHTML = h;
+  renderSample();
+}
+function renderSample(){
+  const q = curQ(), box = $('#sample');
+  $$('[data-act=sample-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.ui.sampleView || 'student')));
+  if (!q){ box.innerHTML = ''; return; }
+  const inst = instantiate(q, rngFor('sample', S.ui.roll || 1, q.id), S.config);
+  inst.num = 1;
+  let h = '';
+  if (inst.errors.length) h += `<div class="err-box"><b>Fix before generating:</b><ul class="m-0 pl-5">${inst.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
+  else h += `<div class="ok-box">Formulas and placeholders check out for this roll.</div>`;
+  if (inst.warnings.length) h += `<div class="warn-box"><ul class="m-0 pl-5">${inst.warnings.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
+  if (inst.vars.length) h += `<div class="flex flex-wrap gap-1">${inst.vars.map(v => `<span class="chip mono">${esc(v.name)} = ${fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}</span>`).join('')}</div>`;
+  const cfg = Object.assign({}, S.config, {vis:{qPoints:true, totalPoints:true, version:true}});
+  const style = `--pf:${FONTS[S.config.preview.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[S.config.preview.accent] || ACCENTS.cobalt}`;
+  if ((S.ui.sampleView || 'student') === 'student') h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'exam')}</div>`;
+  else h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'rubric').replace(/<\/div><\/div>$/, rubricBlock(inst) + '</div></div>')}</div>`;
+  h += `<p class="help m-0">Answer key: ${keyAnswer(inst)}</p>`;
+  box.innerHTML = h;
+}
+function renderBank(){ renderFilters(); renderSidebar(); renderEditor(); }
+
+/* ---------- Workspace 2: generator ---------- */
+const CFG_TABS = [['setup','Setup'],['sections','Sections'],['layout','Layout'],['ref','Ref sheet'],['presets','Presets']];
+function renderCfg(){
+  if (S.ui.simple && S.ui.tab === 'ref') S.ui.tab = 'setup';
+  const tab = S.ui.tab || 'setup', c = S.config;
+  $('#cfg-tabs').innerHTML = CFG_TABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" data-act="cfg-tab" data-tab="${k}"${k === 'ref' ? ' class="adv"' : ''}>${l}</button>`).join('');
+  let h = '';
+  if (tab === 'setup'){
+    const sel = new Set(c.selected); const chosen = S.bank.filter(q => sel.has(q.id));
+    const byTopic = {}; S.bank.forEach(q => (byTopic[q.topic || 'No topic'] = byTopic[q.topic || 'No topic'] || []).push(q));
+    const secOpts = `<option value="">Auto</option>` + c.sections.map((s, i) => `<option value="${esc(s.id)}">${esc(s.title || 'Section ' + (i + 1))}</option>`).join('');
+    h += `${F('Exam title', CI('title', c.title))}
+      ${F('Subtitle (optional)', CI('subtitle', c.subtitle, 'placeholder="e.g. Chapters 2–5"'))}
+      <div class="grid grid-cols-2 gap-3">${F('Course or class', CI('course', c.course))}${F('Date (optional)', CI('date', c.date, 'placeholder="e.g. Dec 4"'))}</div>
+      ${F('Directions for students', CT('directions', c.directions, 2))}
+      <p class="help -mt-2 m-0">You can also click the title, subtitle, directions and section headings on the exam preview to edit them there.</p>
+      <div class="fld"><span class="fld-l">Number of versions</span><div class="seg" role="group" aria-label="Number of versions">${[1,2,3,4,5,6].map(n => `<button data-act="set-versions" data-n="${n}" aria-pressed="${+c.versions === n}">${n === 1 ? 'A' : 'A–' + LETTERS[n-1]}</button>`).join('')}</div></div>
+      <div class="card"><div class="card-h py-2"><span>Modified versions (IEP / 504)</span><button class="btn sm" data-act="mod-add">+ Modified version</button></div><div class="card-b grid gap-3">
+        ${(c.mods || []).length ? c.mods.map((m, i) => `<div class="boxrow"><div class="grid grid-cols-[70px_minmax(0,1fr)_auto_auto] gap-2 items-end">${F('Letter', CI(`mods.${i}.code`, m.code, 'class="inp mono" maxlength="4"'))}${F('Name (shown on keys)', CI(`mods.${i}.name`, m.name))}<label class="tog pb-1"><input type="checkbox" data-c="mods.${i}.on" data-kind="bool"${m.on !== false ? ' checked' : ''}>On</label>${delBtn('mod-del', i, 'Delete modified version')}</div>
+          <div class="grid sm:grid-cols-2 gap-x-3">${Object.keys(MOD_FLAGS).map(k => CCHK(`mods.${i}.${k}`, m[k], MOD_FLAGS[k])).join('')}</div></div>`).join('')
+          : '<p class="help m-0">None. Add one to make a version with exactly the accommodations a student needs. Each gets its own numbers, key and rubric.</p>'}
+        ${(c.mods || []).length ? `<p class="help m-0">Letters A–F are taken by the regular versions; use M, M2, L and so on.</p>` : ''}
+      </div></div>
+      <div class="grid grid-cols-[1fr_auto] gap-3 items-end adv">${F('Point-total target (blank = off)', CN('target', c.target, 'min="0" placeholder="e.g. 50"'))}<span class="help pb-2">${+c.target > 0 ? 'Section draw counts are ignored' : ''}</span></div>
+      <p class="help -mt-2 m-0 adv">With a target, each version gets a seeded set of the selected questions that adds to exactly that many points.</p>
+      <div class="fld"><span class="fld-l">Seed (same seed, same exams)</span><div class="flex gap-2">${CI('seed', c.seed, 'class="inp mono" aria-label="Seed"')}<button class="btn" data-act="roll-seed">Roll</button></div></div>
+      ${CCHK('samePick', c.samePick !== false, 'Every version gets the same questions (only numbers and order change)')}
+      ${CCHK('shuffleOptions', c.shuffleOptions !== false, 'Shuffle multiple-choice options')}
+      ${CCHK('skipReplace', !!c.skipReplace, 'Leave out questions the data says to replace')}${S.bank.some(q => q.retired) ? `<p class="help m-0 -mt-1">${S.bank.filter(q => q.retired).length} retired question${S.bank.filter(q => q.retired).length === 1 ? ' is' : 's are'} always left out.</p>` : ''}
+      <div class="card"><div class="card-h py-2"><span>Test library</span><span class="flex gap-1"><button class="btn sm primary" data-act="hist-record">${S.history.some(h => h.id === S.ui.libId) ? 'Update in library' : 'Save to library'}</button><button class="btn sm" data-act="ws" data-ws="lib">Open library</button></span></div><div class="card-b grid gap-2">
+        ${CCHK('avoidUsed', c.avoidUsed, 'Leave out questions used on recorded tests')}
+        ${S.history.length ? S.history.slice(0, 8).map((h, i) => `<div class="flex items-center gap-2"><div class="flex-1 min-w-0"><div class="font-semibold truncate">${esc(h.title)}</div><div class="help">${esc(new Date(h.date).toLocaleDateString())} · ${h.ids.length} questions · ${h.versions} version${h.versions === 1 ? '' : 's'}</div></div><button class="btn sm" data-act="hist-retake" data-i="${i}" title="Select fresh questions on the same topics">Make retake</button>${delBtn('hist-del', i, 'Forget this test')}</div>`).join('') : '<p class="help m-0">Nothing saved yet. Save a test to keep it exactly as printed, with its versions, keys and grades, and the bank will show which questions students have seen.</p>'}
+      </div></div>
+      <div class="fld"><div class="flex items-center justify-between gap-2"><span class="fld-l">Questions to include</span><span class="flex gap-1"><button class="btn sm" data-act="sel-all">All</button><button class="btn sm" data-act="sel-none">None</button></span></div>
+      ${(() => { const sds = [...new Set(S.gen.flatMap(v => v.sections.flatMap(x => x.items.flatMap(it => splitStd(it.standards).map(stdCanon)))))].sort(); return sds.length ? `<p class="help m-0">Standards on this exam: ${sds.map(c => `<span class="mono" title="${esc(stdTip(c))}">${esc(c)}</span>`).join(', ')}</p>` : ''; })()}
+      <p class="help m-0">${chosen.length} of ${S.bank.length} selected · ${fmtNum(chosen.reduce((a, q) => a + questionPoints(q), 0))} pts before section draws. “Auto” places a question by its section’s types and topics; pick a section to place it yourself.</p></div>
+      <div class="grid gap-3">${Object.keys(byTopic).sort().map(t => { const qs = byTopic[t]; const all = qs.every(q => sel.has(q.id));
+        return `<div class="card"><div class="card-h py-2"><label class="tog font-semibold"><input type="checkbox" data-act="sel-topic" data-topic="${esc(t)}"${all ? ' checked' : ''}>${esc(t)}</label><span class="help">${qs.filter(q => sel.has(q.id)).length}/${qs.length}</span></div><div class="px-3 py-1">${qs.map(q => `<div class="flex items-center gap-2 py-1"><label class="tog flex-1 min-w-0"><input type="checkbox" data-act="sel-one" data-id="${esc(q.id)}"${sel.has(q.id) ? ' checked' : ''}><span class="flex-1 truncate" title="${esc(q.title)}">${esc(q.title)}</span></label>${lvlChip(q.level)}${usedCount(q.id) ? `<span class="chip" title="Used on ${usedCount(q.id)} recorded test${usedCount(q.id) === 1 ? '' : 's'}">used ${usedCount(q.id)}×</span>` : ''}<span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span><select class="inp asg" data-assign="${esc(q.id)}" aria-label="Section for ${esc(q.title)}">${secOpts.replace(`value="${esc((c.assign || {})[q.id] || '')}"`, `value="${esc((c.assign || {})[q.id] || '')}" selected`)}</select></div>`).join('')}</div></div>`; }).join('')}</div>`;
+  }
+  if (tab === 'sections'){
+    const v = curVer();
+    const counts = {}; if (v) v.sections.forEach(s => counts[s.sec.id] = s.items.length);
+    h += `<p class="help m-0">Questions go into the first section whose types and topics match, unless you assign them in Setup. Order sections with the arrows.</p>`;
+    h += c.sections.map((s, i) => `<div class="card"><div class="card-h py-2"><span class="flex items-center gap-2">Section ${i + 1}<span class="chip">${counts[s.id] || 0} on exam</span></span><span class="flex gap-1"><button class="btn icon ghost" data-act="sec-up" data-i="${i}" aria-label="Move up"${i === 0 ? ' disabled' : ''}>↑</button><button class="btn icon ghost" data-act="sec-down" data-i="${i}" aria-label="Move down"${i === c.sections.length - 1 ? ' disabled' : ''}>↓</button><button class="btn icon ghost" data-act="sec-del" data-i="${i}" aria-label="Delete section">✕</button></span></div><div class="card-b grid gap-3">
+      ${F('Title', CI(`sections.${i}.title`, s.title))}
+      ${F('Instructions', CI(`sections.${i}.instructions`, s.instructions))}
+      <div class="fld"><span class="fld-l">Question types (none selected = any)</span><div class="flex flex-wrap gap-1">${TYPES.map(t => `<button class="btn sm" data-act="sec-type" data-i="${i}" data-t="${t}" aria-pressed="${(s.types || []).includes(t)}" style="${(s.types || []).includes(t) ? 'background:var(--soft);border-color:#9fb6f5;color:var(--brand)' : ''}">${TYPE_LABEL[t]}</button>`).join('')}</div></div>
+      ${F('Topics (comma-separated, blank = any)', CI(`sections.${i}.topics`, s.topics, 'placeholder="Kinematics, Momentum"'))}
+      <div class="fld"><span class="fld-l">Standards (blank = any)</span><div class="flex gap-2">${CI(`sections.${i}.standards`, s.standards, 'placeholder="3.2.9-12.I" class="inp mono flex-1"')}<button class="btn sm" data-act="std-sec" data-i="${i}">Browse…</button></div></div>
+      <div class="grid grid-cols-2 gap-3">${F('Draw this many (0 = all)', CN(`sections.${i}.count`, s.count, 'min="0"'))}${F('Points each (blank = own)', CN(`sections.${i}.pts`, s.pts, 'min="0"'))}</div>
+      <div class="fld"><span class="fld-l">Or draw by heat level (overrides the count above)</span><div class="grid grid-cols-3 gap-2">${LEVELS.map(l => `<label class="fld"><span class="lvl lvl-${l} self-start">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>${CN(`sections.${i}.levels.${l}`, (s.levels || {})[l] || 0, 'min="0"')}</label>`).join('')}</div></div>
+      <div class="grid grid-cols-3 gap-2">${F('Spacing', CSEL(`sections.${i}.spacing`, s.spacing || '', [['','Exam default'],['compact','Compact'],['normal','Normal'],['spacious','Spacious']]))}${F('Columns', CSEL(`sections.${i}.cols`, s.cols || 1, [[1,'One'],[2,'Two']]))}${F('Work boxes', CSEL(`sections.${i}.boxes`, s.boxes || '', [['','Exam default']].concat(Object.keys(BOX_PRESETS).map(k => [k, BOX_PRESETS[k].name]))))}</div>
+      <div class="flex flex-wrap gap-x-4">${CCHK(`sections.${i}.shuffle`, s.shuffle, 'Shuffle order per version')}${CCHK(`sections.${i}.newPage`, s.newPage, 'Start on a new page')}</div>
+    </div></div>`).join('');
+    h += `<button class="btn" data-act="sec-add">+ Add section</button>${CCHK('includeUnmatched', c.includeUnmatched !== false, 'Put questions that match no section in “Additional questions” at the end')}`;
+  }
+  if (tab === 'layout'){
+    const L = c.layout, Ft = c.footer || {};
+    const HD = c.header || {}, fl = HD.fields || [];
+    h += `<div class="card adv"><div class="card-h py-2"><span>Student header</span><button class="btn sm" data-act="hf-add">+ Field</button></div><div class="card-b grid gap-2">
+      <p class="help m-0">Blanks students fill in, left to right. Width is relative. The header style is in the toolbar above the page.</p>
+      ${fl.map((f, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 64px 54px auto"><input class="inp" data-c="header.fields.${i}.label" value="${esc(f.label)}" aria-label="Field label"><input class="inp" type="number" step="0.5" min="0.5" data-c="header.fields.${i}.grow" data-kind="num" value="${esc(f.grow)}" aria-label="Width"><label class="tog justify-center"><input type="checkbox" data-c="header.fields.${i}.on" data-kind="bool"${f.on !== false ? ' checked' : ''} aria-label="Show">Show</label><span class="flex">${moveBtns('hf-move', i, fl.length)}${delBtn('hf-del', i, 'Remove field')}</span></div>`).join('')}
+      <div class="flex gap-2 items-end flex-wrap"><button class="btn sm" data-act="logo-upload">${HD.logo ? 'Replace logo…' : 'Add school logo…'}</button>${HD.logo ? `<img src="${esc(HD.logo)}" alt="Logo" style="height:32px">${F('Size', CSEL('header.logoSize', HD.logoSize || 'medium', [['small','Small'],['medium','Medium'],['large','Large']]))}<button class="btn sm danger" data-act="logo-remove">Remove</button>` : ''}</div>
+      <div class="fld"><span class="fld-l">Saved header styles</span><div class="flex gap-2"><input class="inp" id="hs-name" placeholder="e.g. Honors with logo"><button class="btn" data-act="hs-save">Save</button></div></div>
+      ${S.headers.map((x, i) => `<div class="flex items-center gap-2"><span class="flex-1 truncate">${esc(x.name)} <span class="help">(${esc(x.style)})</span></span><button class="btn sm" data-act="hs-apply" data-i="${i}">Use</button>${delBtn('hs-del', i, 'Delete header style')}</div>`).join('')}
+    </div></div>`;
+    h += `<div class="fld"><span class="fld-l">Default work boxes under numerical problems</span><span class="help">A question can override these in its editor (Work space).</span></div>
+      ${boxEditorHTML('c', c.boxes, 'boxes')}
+      <div class="fld"><span class="fld-l">Work area background</span><div class="seg">${[['grid','Grid'],['ruled','Ruled'],['blank','Blank']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.guessBg" data-v="${k}" aria-pressed="${L.guessBg === k}">${l}</button>`).join('')}</div></div>
+      ${F('Multi-part problems', CSEL('layout.multipart', L.multipart, [['combined','All parts, then one set of work boxes'],['split','Work boxes after each part']]))}
+      <div class="fld"><span class="fld-l">Spacing</span><div class="seg">${[['compact','Compact'],['normal','Normal'],['spacious','Spacious']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.spacing" data-v="${k}" aria-pressed="${L.spacing === k}">${l}</button>`).join('')}</div><span class="help">Changes the gap between questions and the height of work boxes.</span></div>
+      <div class="fld"><span class="fld-l">Page margins</span><div class="seg">${[['narrow','Narrow'],['normal','Normal'],['wide','Wide']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.margins" data-v="${k}" aria-pressed="${(L.margins || 'normal') === k}">${l}</button>`).join('')}</div></div>
+      ${F('Page breaks', CSEL('layout.pageBreak', L.pageBreak, [['auto','Automatic (never split a question)'],['section','Start each section on a new page'],['question','One question per page']]))}
+      <p class="help m-0">Breaks are marked with a dashed line in the preview and applied when printing.</p>
+      <div class="card px-3 py-2 grid gap-2">${CCHK('footer.show', Ft.show !== false, '<b>Footer on every exam page</b>')}${F('Footer text (after the exam title and version)', CI('footer.text', Ft.text, 'placeholder="e.g. Turn over · Good luck!"'))}${CCHK('footer.pageNumbers', Ft.pageNumbers !== false, 'Page numbers')}<p class="help m-0">The footer and page numbers are printed in the page margin. Numbers run through the whole print job.</p></div>`;
+  }
+  if (tab === 'ref'){
+    const R = c.ref, E = R.edits || {};
+    h += `${CCHK('ref.on', R.on, '<b>Include a reference sheet</b>')}
+      ${F('Position', CSEL('ref.position', R.position, [['end','After the last question'],['start','Before the first question'],['separate','On its own page at the end']]))}
+      <p class="help m-0">Tick the blocks to include. Open one to change its title or formulas (one per line; <code>v_0</code> or <code>v_{max}</code> become subscripts).</p>
+      <div class="grid gap-2">${Object.keys(REF_BLOCKS).map(k => { const e = E[k] || {}, edited = e.title != null || e.text != null;
+        return `<div class="card px-3 py-2"><div class="flex items-center gap-2">${CCHK(`ref.blocks.${k}`, R.blocks[k], `<b>${esc(e.title || REF_BLOCKS[k].title)}</b>`)}${edited ? '<span class="chip">edited</span>' : ''}<button class="btn sm ghost ml-auto" data-act="ref-open" data-k="${k}" aria-expanded="${S.ui.refOpen === k}">${S.ui.refOpen === k ? 'Close' : 'Edit'}</button></div>
+        ${S.ui.refOpen === k ? `<div class="grid gap-2 mt-2">${F('Title', CI(`ref.edits.${k}.title`, e.title ?? REF_BLOCKS[k].title))}${F('Formulas', CT(`ref.edits.${k}.text`, e.text ?? REF_BLOCKS[k].lines.join('\n'), 6, 'class="inp mono"'))}${edited ? `<button class="btn sm justify-self-start" data-act="ref-reset" data-k="${k}">Restore original</button>` : ''}</div>` : `<p class="help m-0">${(e.text != null ? String(e.text).split('\n') : REF_BLOCKS[k].lines).map(esc).join(' · ')}</p>`}</div>`; }).join('')}</div>
+      <div class="fld"><div class="flex items-center justify-between"><span class="fld-l">Your own blocks</span><button class="btn sm" data-act="ref-add">+ Block</button></div></div>
+      ${(R.custom || []).map((b, i) => `<div class="card px-3 py-2 grid gap-2"><div class="flex items-end gap-2">${F('Title', CI(`ref.custom.${i}.title`, b.title), 'flex-1')}<label class="tog pb-1"><input type="checkbox" data-c="ref.custom.${i}.on" data-kind="bool"${b.on !== false ? ' checked' : ''}>Show</label>${delBtn('ref-del', i, 'Delete block')}</div>${F('Lines', CT(`ref.custom.${i}.text`, b.text, 4, 'class="inp mono"'))}</div>`).join('') || '<p class="help m-0">None yet. Add one for unit conversions, trig values or anything else.</p>'}
+      ${F('Note at the bottom of the sheet', CI('ref.note', R.note, 'placeholder="e.g. Use g = 9.8 m/s² unless told otherwise."'))}`;
+  }
+  if (tab === 'presets'){
+    h += `<div class="fld"><span class="fld-l">Save the current setup as a preset</span><div class="flex gap-2"><input class="inp" id="preset-name" placeholder="e.g. Unit 2 quiz, 3 versions"><button class="btn primary" data-act="preset-save">Save</button></div><span class="help">Saves title, versions, seed, question selection, sections, work boxes, layout, footer, reference sheet and page settings.</span></div>`;
+    h += S.presets.length ? `<div class="grid gap-2">${S.presets.map((p, i) => `<div class="card px-3 py-2 flex items-center gap-2"><div class="flex-1"><div class="font-semibold">${esc(p.name)}</div><div class="help">${p.starter ? 'Starter preset' : esc(new Date(p.saved).toLocaleString())} · ${esc(p.config.versions)} version${+p.config.versions === 1 ? '' : 's'}${modsOf(p.config).length ? ' + ' + modsOf(p.config).map(m => m.code).join(', ') : ''}${+p.config.target > 0 ? ' · ' + p.config.target + ' pts' : ''}</div></div><button class="btn sm" data-act="preset-load" data-i="${i}">Load</button><button class="btn sm danger" data-act="preset-del" data-i="${i}">Delete</button></div>`).join('')}</div>`
+      : `<p class="help m-0">No presets yet.</p>`;
+    h += `<button class="btn sm justify-self-start" data-act="preset-starters">Restore starter presets</button>`;
+    h += `<div class="card"><div class="card-h py-2"><span>My house style</span>${S.house ? '<span class="chip">saved</span>' : ''}</div><div class="card-b grid gap-2"><p class="help m-0">Your usual look: fonts, colors, header and logo, work boxes, spacing, margins, footer and what students see. New and reset exams start with it.</p>
+      <div class="flex gap-2 flex-wrap"><button class="btn sm primary" data-act="house-save">Save current look as house style</button>${S.house ? '<button class="btn sm" data-act="house-apply">Apply to this exam</button><button class="btn sm danger" data-act="house-clear">Clear</button>' : ''}</div></div></div>`;
+  }
+  $('#cfg-panel').innerHTML = h;
+}
+function renderToolbar(){
+  const p = S.config.preview, v = S.config.vis;
+  const sel = (path, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span>${CSEL(path, val, opts, 'style="min-height:34px;padding:4px 8px;font-size:14px"')}</label>`;
+  $('#toolbar').innerHTML = `
+  <div class="flex flex-wrap gap-2 items-end">
+    ${sel('preview.font', p.font, Object.keys(FONTS).map(f => [f, f]), 'Font')}
+    <label class="fld"><span class="fld-l">Size <span id="scale-lab">${p.scale}%</span></span><input type="range" min="85" max="150" step="5" data-c="preview.scale" data-kind="num" value="${p.scale}" style="width:120px;accent-color:var(--brand);min-height:34px"></label>
+    ${sel('preview.lineHeight', p.lineHeight, [[1.25,'Tight'],[1.45,'Normal'],[1.65,'Relaxed'],[1.9,'Double-ish']], 'Line spacing')}
+    ${sel('preview.accent', p.accent, Object.keys(ACCENTS).map(a => [a, a[0].toUpperCase() + a.slice(1)]), 'Accent')}
+    ${sel('preview.header', p.header, [['lines','Name lines'],['boxed','Boxed grid'],['banner','Banner'],['minimal','Minimal'],['none','Title only']], 'Student header')}
+    ${sel('preview.paper', p.paper, [['letter','Letter'],['a4','A4']], 'Paper')}
+    ${sel('preview.orientation', p.orientation, [['portrait','Portrait'],['landscape','Landscape']], 'Orientation')}
+    <label class="tog pb-1"><input type="checkbox" data-c="preview.contrast" data-kind="bool"${p.contrast ? ' checked' : ''}>High contrast</label>
+    <button class="btn sm" data-act="reset-layout">Reset look</button>
+  </div>
+  <div class="flex flex-wrap gap-x-4 gap-y-1 items-center">
+    <span class="fld-l">Students see</span>
+    ${CCHK('vis.qPoints', v.qPoints, 'Show question points')}
+    ${CCHK('vis.totalPoints', v.totalPoints, 'Show total test points')}
+    ${CCHK('vis.version', v.version, 'Show test version')}
+    <span class="fld-l ml-2">Key shows</span>
+    ${CCHK('keyDetails', S.config.keyDetails, 'Given values and formulas')}
+  </div>
+  <div class="flex flex-wrap gap-2 items-center">
+    <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === (curVer() || {}).letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>Version ${g.letter}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Compact key'],['rubric','Worked rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
+    ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Show key overlay</label>` : ''}
+    <span class="flex gap-2 ml-auto flex-wrap items-center">
+      <button class="btn sm" data-act="export-csv">Export key CSV</button>
+      <button class="btn sm" data-act="print-view">Print this view</button>
+      <select class="inp" id="print-scope" aria-label="What to print for all versions" style="min-height:30px;padding:2px 8px;font-size:13px;width:auto">${[['exams+keys','All exams + keys'],['exams+sheets','All exams + answer sheets'],['exams+rubrics','All exams + rubrics'],['exams','All exams'],['sheets','All answer sheets'],['sheetkeys','All answer-sheet keys'],['keys','All keys'],['rubrics','All rubrics']].map(([k, l]) => `<option value="${k}"${(S.ui.printScope || 'exams+keys') === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <button class="btn sm primary" data-act="print-all">Print</button>
+    </span>
+  </div>`;
+}
+const viewHTML = (v, view, editable) => view === 'sheet' ? answerSheetHTML(v, S.config, !!S.ui.sheetKey) : view === 'key' ? keyHTML(v, S.config) : view === 'rubric' ? rubricHTML(v, S.config) : examHTML(v, S.config, {editable});
+function renderPreview(){
+  const v = curVer();
+  const errs = S.gen.flatMap(g => g.errors.map(e => Object.assign({ver:g.letter}, e)));
+  const seen = new Set(); const uniq = errs.filter(e => { const k = e.id + e.msg; if (seen.has(k)) return false; seen.add(k); return true; });
+  $('#gen-errors').innerHTML = uniq.length ? `<div class="${uniq.every(e => e.warn) ? 'warn-box' : 'err-box'}"><b>${uniq.length} problem${uniq.length === 1 ? '' : 's'} in the selected questions.</b><ul class="m-0 pl-5">${uniq.slice(0, 6).map(e => `<li>${e.id ? `<button class="underline" data-act="go-q" data-id="${esc(e.id)}">${esc(e.title)}</button>` : `<b>${esc(e.title)}</b>`}: ${esc(e.msg)}</li>`).join('')}</ul></div>` : '';
+  $('#preview').innerHTML = !v || !v.count ? `<div class="card card-b max-w-xl mx-auto"><p class="m-0"><b>No questions on this exam yet.</b> Select questions in Setup, and check that each section’s types and topics match them.</p></div>` : viewHTML(v, S.ui.view, S.ui.view === 'exam');
+  fitPaper();
+}
+function fitPaper(){
+  const wrap = $('#preview'), paper = $('.paper', wrap); if (!paper) return;
+  paper.style.transform = ''; paper.style.marginBottom = ''; paper.style.marginLeft = '';
+  const avail = wrap.clientWidth - 24, w = paper.offsetWidth;
+  if (w > avail && avail > 200){ const s = avail / w; paper.style.transform = `scale(${s})`; paper.style.transformOrigin = 'top left'; paper.style.marginLeft = '0'; paper.style.marginBottom = `${-(1 - s) * paper.offsetHeight + 20}px`; }
+}
+function renderGen(){ if (S.dirty) regen(); renderCfg(); renderToolbar(); renderPreview(); }
+
+/* ---------- printing ---------- */
+const cssStr = s => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/[\r\n]+/g, ' ') + '"';
+function setPageStyle(vers){
+  const p = S.config.preview, m = MARGINS[(S.config.layout || {}).margins] || MARGINS.normal, Ft = S.config.footer || {};
+  let css = `@page{size:${p.paper === 'a4' ? 'A4' : 'letter'} ${p.orientation === 'landscape' ? 'landscape' : 'portrait'};margin:${m}in ${m}in ${(m + 0.15).toFixed(2)}in}`;
+  const pn = Ft.pageNumbers !== false;
+  (vers || []).forEach(v => {
+    const t = footerText(v, S.config);
+    if (!t && !pn) return;
+    const box = 'font-family:Inter,Arial,sans-serif;font-size:8.5pt;color:#555';
+    css += `@page pv-${v.letter}{${t ? `@bottom-left{content:${cssStr(t)};${box}}` : ''}${pn ? `@bottom-right{content:"Page " counter(page);${box}}` : ''}}.paper.exam[data-ver="${v.letter}"]{page:pv-${v.letter}}`;
+  });
+  $('#page-style').textContent = css;
+}
+function doPrint(html, vers){
+  setPageStyle(vers); $('#print-root').innerHTML = html;
+  if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open the HTML file in your browser to print.', '');
+  setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here. Open the HTML file directly in your browser.', 'error'); } }, 60);
+}
+window.addEventListener('afterprint', () => { $('#print-root').innerHTML = ''; });
+window.addEventListener('beforeprint', () => { if (!$('#print-root').innerHTML.trim()){ if (S.dirty) regen(); const v = curVer(); if (!v) return; setPageStyle([v]); $('#print-root').innerHTML = viewHTML(v, S.ui.view, false); } });
+
+/* ---------- images ---------- */
+function readImage(file){
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onerror = () => rej(r.error);
+    r.onload = () => {
+      const url = r.result;
+      if (/svg|gif/.test(file.type) || file.size < 250 * 1024) return res(url);
+      const im = new Image();
+      im.onload = () => {
+        const maxW = 1400, s = Math.min(1, maxW / im.naturalWidth);
+        const cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * s); cv.height = Math.round(im.naturalHeight * s);
+        const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
+        let out = cv.toDataURL('image/jpeg', 0.85);
+        if (file.type === 'image/png'){ const png = cv.toDataURL('image/png'); if (png.length < out.length * 1.3) out = png; }
+        res(out.length < url.length ? out : url);
+      };
+      im.onerror = () => res(url);
+      im.src = url;
+    };
+    r.readAsDataURL(file);
+  });
+}
+
+/* ---------- actions ---------- */
+function newQuestion(type = 'numerical'){
+  const q = normalizeQuestion({type, title:'New question', topic:(curQ() || {}).topic || 'General', points:type === 'numerical' ? 4 : 1, stem:type === 'numerical' ? 'A cart accelerates from rest at {a} m/s² for {t} s.' : '', vars:type === 'numerical' ? [{name:'a',min:1,max:5,step:0.5,decimals:1,unit:'m/s²'},{name:'t',min:2,max:8,step:1,decimals:0,unit:'s'}] : []});
+  if (type === 'numerical') q.parts = [{label:'a', prompt:'What is its final speed?', expr:'a*t', tol:2, tolType:'%', units:'m/s', decimals:1, roundMode:'dec', points:''}];
+  return q;
+}
+function afterBankChange(full){ S.dirty = true; saveSoon(); if (full) renderBank(); else { renderSidebar(); renderSample(); } }
+function afterCfgChange(rerenderCfg){ regen(); saveSoon(); if (rerenderCfg) renderCfg(); renderToolbar(); renderPreview(); }
+function listOp(arrName, op, i, make){
+  const q = curQ(); if (!q) return; q[arrName] = q[arrName] || [];
+  if (op === 'add') q[arrName].push(make(q[arrName].length)); else q[arrName].splice(i, 1);
+  afterBankChange(true);
+}
+function move(arr, i, d){ const j = i + d; if (j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; }
+function afterBox(scope){ if (scope === 'q') afterBankChange(true); else afterCfgChange(true); }
+function readFileText(file){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(file); }); }
+
+const ACT = {
+  ws:b => setWs(b.dataset.ws),
+  'sel-q':b => { S.ui.selId = b.dataset.id; renderSidebar(); renderEditor(); saveSoon(); },
+  'add-q':() => { const q = newQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); const t = $('#ed-title'); if (t){ t.focus(); t.select(); } toast('Question added'); },
+  'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
+  'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
+  'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
+  'add-missing':() => { const q = curQ(); if (!q) return; const miss = missingVars(q); miss.forEach(n => q.vars.push({name:n, min:1, max:10, step:1, decimals:'', unit:''})); afterBankChange(true); toast(`Added ${miss.join(', ')}. Set their ranges.`); },
+  'del-var':b => listOp('vars', 'del', +b.dataset.i),
+  'add-part':() => listOp('parts', 'add', 0, n => ({label:String.fromCharCode(97 + n), prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''})),
+  'del-part':b => listOp('parts', 'del', +b.dataset.i),
+  'move-part':b => { const q = curQ(); if (q && move(q.parts, +b.dataset.i, +b.dataset.d)) afterBankChange(true); },
+  'add-opt':() => listOp('options', 'add', 0, () => ({text:'', correct:false})),
+  'del-opt':b => listOp('options', 'del', +b.dataset.i),
+  'add-item':() => listOp('items', 'add', 0, () => ({text:'', value:''})),
+  'del-item':b => listOp('items', 'del', +b.dataset.i),
+  'add-pair':() => listOp('pairs', 'add', 0, () => ({left:'', right:''})),
+  'del-pair':b => listOp('pairs', 'del', +b.dataset.i),
+  'add-step':() => listOp('rubric', 'add', 0, () => ({text:'', pts:1})),
+  'del-step':b => listOp('rubric', 'del', +b.dataset.i),
+  'box-add':b => { boxList(b.dataset.scope).push(mkBox('work', 'full', 'standard')); afterBox(b.dataset.scope); },
+  'box-del':b => { boxList(b.dataset.scope).splice(+b.dataset.i, 1); afterBox(b.dataset.scope); },
+  'box-move':b => { if (move(boxList(b.dataset.scope), +b.dataset.i, +b.dataset.d)) afterBox(b.dataset.scope); },
+  'box-preset':b => { const sc = b.dataset.scope, k = $(`#box-preset-${sc}`).value, list = BOX_PRESETS[k].list();
+    if (sc === 'q'){ const q = curQ(); if (!q) return; q.boxes.list = list; } else S.config.boxes = list; afterBox(sc); toast(`Using “${BOX_PRESETS[k].name}”`); },
+  'img-upload':() => $('#img-file').click(),
+  'roll-sample':() => { S.ui.roll = (S.ui.roll || 1) + 1; renderSample(); },
+  'sample-view':b => { S.ui.sampleView = b.dataset.v; saveSoon(); renderSample(); },
+  sym:b => insertSym(b.dataset.sym),
+  wrap:b => { const w = WRAPS[+b.dataset.i]; wrapSel(w[1], w[2]); },
+  'add-label':() => { const q = curQ(); if (!q) return; q.labels.push({term:'', x:50, y:50}); S.ui.placeIdx = q.labels.length - 1; afterBankChange(true); },
+  'del-label':b => listOp('labels', 'del', +b.dataset.i),
+  'place-label':b => { S.ui.placeIdx = +b.dataset.i; renderEditor(); },
+  'export-pack':() => packDialog(),
+  'mod-add':() => { const c = S.config; c.mods = c.mods || []; const taken = new Set(modsOf(c).map(m => m.code)); const code = ['M','M2','M3','L','L2','N'].find(x => !taken.has(x)) || 'M' + (c.mods.length + 1); c.mods.push(defaultMod(code, c.mods.length ? 'Accommodations ' + (c.mods.length + 1) : 'IEP / 504')); afterCfgChange(true); },
+  'mod-del':b => { S.config.mods.splice(+b.dataset.i, 1); afterCfgChange(true); },
+  'hist-record':() => saveToLibrary(),
+  'hist-del':async b => { const h = S.history[+b.dataset.i]; if (!await confirmBox('Forget this test?', `“${h.title}” will be removed from the history. Its questions will count as unused.`, 'Forget', true)) return; S.history.splice(+b.dataset.i, 1); if (S.ui.ws === 'lib') { saveSoon(); renderLib(); } else afterCfgChange(true); },
+  'hist-retake':b => { const h = S.history[+b.dataset.i], used = new Set(h.ids), topics = new Set(S.bank.filter(q => used.has(q.id)).map(q => q.topic));
+    const fresh = S.bank.filter(q => topics.has(q.topic) && !used.has(q.id));
+    if (!fresh.length){ toast('There are no unused questions on those topics yet. Add some to the bank first.', 'error'); return; }
+    S.ui.libId = null; S.config.selected = fresh.map(q => q.id); S.config.seed = rollSeedWord(); S.config.title = h.title.replace(/\s*\(Retake\)$/, '') + ' (Retake)'; afterCfgChange(true); if (S.ui.ws !== 'gen') setWs('gen'); toast(`Selected ${fresh.length} fresh question${fresh.length === 1 ? '' : 's'} on the same topics. Check the section counts.`, 'success'); },
+  'hf-add':() => { const H = S.config.header = S.config.header || {fields:DEFAULT_FIELDS()}; H.fields = H.fields || []; H.fields.push({label:'New field', grow:1, on:true}); afterCfgChange(true); },
+  'hf-del':b => { S.config.header.fields.splice(+b.dataset.i, 1); afterCfgChange(true); },
+  'hf-move':b => { if (move(S.config.header.fields, +b.dataset.i, +b.dataset.d)) afterCfgChange(true); },
+  'logo-upload':() => { let f = $('#logo-file'); if (!f){ f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.id = 'logo-file'; f.hidden = true; document.body.appendChild(f); } f.click(); },
+  'logo-remove':() => { S.config.header.logo = ''; afterCfgChange(true); },
+  'hs-save':() => { const name = ($('#hs-name').value || '').trim(); if (!name){ toast('Name the header style first', 'error'); return; } const x = {name, style:S.config.preview.header, header:clone(S.config.header)}; const i = S.headers.findIndex(h => h.name.toLowerCase() === name.toLowerCase()); if (i >= 0) S.headers[i] = x; else S.headers.push(x); saveSoon(); renderCfg(); toast(`Saved header style “${name}”`, 'success'); },
+  'hs-apply':b => { const x = S.headers[+b.dataset.i]; S.config.header = clone(x.header); S.config.preview.header = x.style; afterCfgChange(true); toast(`Using “${x.name}”`); },
+  'hs-del':b => { S.headers.splice(+b.dataset.i, 1); saveSoon(); renderCfg(); },
+  'house-save':() => { const h = {}; HOUSE_KEYS.forEach(k => { if (S.config[k] !== undefined) h[k] = clone(S.config[k]); }); S.house = h; saveSoon(); renderCfg(); toast('House style saved. New and reset exams will start with it.', 'success'); },
+  'house-apply':() => { if (!S.house) return; S.config = deepMerge(S.config, S.house); afterCfgChange(true); toast('House style applied'); },
+  'house-clear':() => { S.house = null; saveSoon(); renderCfg(); toast('House style cleared'); },
+  'g-ver':b => { S.ui.gver = b.dataset.v; saveSoon(); renderGrade(); },
+  'g-add':() => { const bk = gradeBook(); bk.students.push({name:'', resp:{}, over:{}, steps:{}}); saveSoon(); renderGrade(); const n = $$('[data-g=name]'); if (n.length) n[n.length - 1].focus(); },
+  'g-del':async b => { const bk = gradeBook(), st = bk.students[+b.dataset.r]; if (!await confirmBox('Remove student?', `${st.name || 'This student'}’s responses for this version will be deleted.`, 'Remove', true)) return; bk.students.splice(+b.dataset.r, 1); saveSoon(); renderGrade(); },
+  'g-import':() => resultsImportDialog(),
+  'g-gradebook':() => gradebookDialog(),
+  'g-csv':() => { const v = gradeVer(); if (!v) return; exportModal(`Scores, Version ${v.letter}`, `physgen-scores-${v.letter}.csv`, scoresCSV(v), 'text/csv'); },
+  'g-clear':async () => { const v = gradeVer(); if (!v) return; if (!await confirmBox('Clear all responses?', `Every student and response entered for Version ${v.letter} (seed ${S.config.seed}) will be deleted.`, 'Clear', true)) return; delete S.grades[gradeKey(v)]; saveSoon(); renderGrade(); },
+  'g-rubric':b => rubricDialog(+b.dataset.r, +b.dataset.n),
+  'import-json':() => importDialog(),
+  'reset-bank':async () => { const n = sampleBank().length; if (!await confirmBox('Reset to the sample bank?', `This replaces your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} with the ${n} sample questions and resets the exam setup. Presets are kept. Back up first (Backup & share) if you want to keep your questions.`, 'Reset', true)) return; S.bank = sampleBank().map(normalizeQuestion); S.config = defaultConfig(S.bank); S.ui.selId = S.bank[0].id; afterBankChange(true); regen(); if (S.ui.ws === 'gen') renderGen(); toast('Sample bank restored', 'success'); },
+  'go-q':b => { S.ui.selId = b.dataset.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; setWs('bank'); },
+  'cfg-tab':b => { S.ui.tab = b.dataset.tab; renderCfg(); saveSoon(); },
+  'cfg-set':b => { setPath(S.config, b.dataset.path, b.dataset.v); afterCfgChange(true); },
+  'set-versions':b => { S.config.versions = +b.dataset.n; afterCfgChange(true); },
+  'roll-seed':() => { S.config.seed = rollSeedWord(); afterCfgChange(true); toast(`New seed: ${S.config.seed}`); },
+  'sel-all':() => { S.config.selected = S.bank.map(q => q.id); afterCfgChange(true); },
+  'sel-none':() => { S.config.selected = []; afterCfgChange(true); },
+  'sel-topic':b => { const ids = S.bank.filter(q => (q.topic || 'No topic') === b.dataset.topic).map(q => q.id); const set = new Set(S.config.selected); ids.forEach(id => b.checked ? set.add(id) : set.delete(id)); S.config.selected = S.bank.map(q => q.id).filter(id => set.has(id)); afterCfgChange(true); },
+  'sel-one':b => { const set = new Set(S.config.selected); b.checked ? set.add(b.dataset.id) : set.delete(b.dataset.id); S.config.selected = S.bank.map(q => q.id).filter(id => set.has(id)); afterCfgChange(true); },
+  'sec-add':() => { S.config.sections.push(newSection()); afterCfgChange(true); },
+  'sec-del':async b => { const s = S.config.sections[+b.dataset.i]; if (!await confirmBox('Delete section?', `“${s.title || 'Untitled'}” will be removed. Its questions move to the next matching section or to “Additional questions”.`, 'Delete', true)) return; S.config.sections.splice(+b.dataset.i, 1); afterCfgChange(true); },
+  'sec-up':b => { if (move(S.config.sections, +b.dataset.i, -1)) afterCfgChange(true); },
+  'sec-down':b => { if (move(S.config.sections, +b.dataset.i, 1)) afterCfgChange(true); },
+  'sec-type':b => { const s = S.config.sections[+b.dataset.i]; s.types = s.types || []; const t = b.dataset.t; s.types = s.types.includes(t) ? s.types.filter(x => x !== t) : s.types.concat(t); afterCfgChange(true); },
+  'ref-open':b => { S.ui.refOpen = S.ui.refOpen === b.dataset.k ? '' : b.dataset.k; renderCfg(); },
+  'ref-reset':b => { if (S.config.ref.edits) delete S.config.ref.edits[b.dataset.k]; afterCfgChange(true); },
+  'ref-add':() => { S.config.ref.custom = S.config.ref.custom || []; S.config.ref.custom.push({title:'My formulas', text:'', on:true}); afterCfgChange(true); },
+  'ref-del':b => { S.config.ref.custom.splice(+b.dataset.i, 1); afterCfgChange(true); },
+  'preset-save':() => { const name = ($('#preset-name').value || '').trim(); if (!name){ toast('Give the preset a name first', 'error'); $('#preset-name').focus(); return; } const ex = S.presets.findIndex(p => p.name.toLowerCase() === name.toLowerCase()); const p = {name, saved:new Date().toISOString(), config:clone(S.config)}; if (ex >= 0) S.presets[ex] = p; else S.presets.unshift(p); saveSoon(); renderCfg(); toast(ex >= 0 ? `Updated preset “${name}”` : `Saved preset “${name}”`, 'success'); },
+  'preset-load':async b => { const p = S.presets[+b.dataset.i]; if (!await confirmBox('Load preset?', `Replace the current exam setup with “${p.name}”?`, 'Load')) return; S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(p.config)); S.config.selected = p.starter ? S.bank.map(q => q.id) : S.config.selected.filter(id => S.bank.some(q => q.id === id)); afterCfgChange(true); toast(`Loaded “${p.name}”`, 'success'); },
+  'preset-del':async b => { const p = S.presets[+b.dataset.i]; if (!await confirmBox('Delete preset?', `“${p.name}” will be deleted.`, 'Delete', true)) return; S.presets.splice(+b.dataset.i, 1); saveSoon(); renderCfg(); },
+  'preset-starters':() => { const names = new Set(S.presets.map(p => p.name)); const add = starterPresets(S.bank).filter(p => !names.has(p.name)); S.presets.push(...add); saveSoon(); renderCfg(); toast(add.length ? `Added ${add.length} starter preset${add.length === 1 ? '' : 's'}` : 'Starter presets are already here'); },
+  'reset-layout':() => { S.config.preview = defaultPreview(); S.config.vis = defaultVis(); afterCfgChange(false); toast('Look reset'); },
+  ver:b => { S.ui.ver = b.dataset.v; saveSoon(); renderToolbar(); renderPreview(); if (S.ui.tab === 'sections') renderCfg(); },
+  view:b => { S.ui.view = b.dataset.v; saveSoon(); renderToolbar(); renderPreview(); },
+  'export-csv':() => { if (S.dirty) regen(); exportModal('Export answer key (all versions)', 'physgen-answer-key.csv', csvForVersions(S.gen), 'text/csv'); },
+  'print-view':() => { if (S.dirty) regen(); const v = curVer(); if (v) doPrint(viewHTML(v, S.ui.view, false), [v]); },
+  'print-all':() => { if (S.dirty) regen(); const sc = S.ui.printScope || 'exams+keys', G = S.gen, cfg = S.config; let h = '';
+    if (sc.startsWith('exams')) h += G.map(v => examHTML(v, cfg)).join('');
+    if (sc === 'exams+keys' || sc === 'keys') h += G.map(v => keyHTML(v, cfg)).join('');
+    if (sc === 'exams+rubrics' || sc === 'rubrics') h += G.map(v => rubricHTML(v, cfg)).join('');
+    if (sc === 'exams+sheets' || sc === 'sheets') h += G.map(v => answerSheetHTML(v, cfg, false)).join('');
+    if (sc === 'sheetkeys') h += G.map(v => answerSheetHTML(v, cfg, true)).join('');
+    doPrint(h, G); },
+};
+async function importDialog(){
+  const r = await modal({title:'Import question bank', wide:true,
+    body:`<p class="help">Choose a question file shared from PhysGen (a pack or an exported bank), or paste its contents.</p><input type="file" accept=".json,application/json" id="imp-file" class="mb-2 block"><textarea class="inp mono" id="imp-text" rows="10" placeholder="[ { &quot;title&quot;: …, &quot;type&quot;: &quot;numerical&quot;, … } ]"></textarea><p class="help mt-2">Merge adds the imported questions to your bank (matching ids are updated). Replace swaps your whole bank for the file.</p>`,
+    onOpen:root => { $('#imp-file', root).addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('#imp-text', root).value = await readFileText(f); }); },
+    actions:[{label:'Cancel', value:null},
+      {label:'Replace bank', kind:'danger', run:root => parseImp(root, 'replace')},
+      {label:'Merge', kind:'primary', run:root => parseImp(root, 'merge')}]});
+  if (!r) return;
+  const {mode, qs} = r;
+  if (mode === 'replace'){ S.bank = qs; S.config.selected = qs.map(q => q.id); S.config.assign = {}; }
+  else { qs.forEach(q => { const i = S.bank.findIndex(x => x.id === q.id); if (i >= 0) S.bank[i] = q; else { S.bank.push(q); S.config.selected.push(q.id); } }); }
+  S.ui.selId = (qs[0] || S.bank[0] || {}).id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); toast(`Imported ${qs.length} question${qs.length === 1 ? '' : 's'}`, 'success');
+}
+function parseImp(root, mode){
+  const txt = $('#imp-text', root).value.trim();
+  if (!txt){ toast('Choose a file or paste JSON first', 'error'); return false; }
+  try {
+    const d = JSON.parse(txt);
+    if (d && d.kind === 'physgen-backup'){ toast('That is a full backup. Use Backup → Restore in the top bar instead.', 'error'); return false; }
+    const arr = Array.isArray(d) ? d : d && (d.questions || d.bank || d.questionBank || (d.data && d.data.questions));
+    if (!Array.isArray(arr)) throw new Error('Expected a list of questions, or an object with a "questions" list.');
+    const qs = arr.filter(x => x && typeof x === 'object' && (x.stem != null || x.title != null)).map(x => { try { return normalizeQuestion(x); } catch { return null; } }).filter(Boolean);
+    if (!qs.length){ toast('No questions found in that JSON', 'error'); return false; }
+    return {mode, qs};
+  } catch (e){ toast('Could not read that JSON: ' + e.message, 'error'); return false; }
+}
+function activeField(){
+  const el = S.lastField;
+  if (!el || !document.body.contains(el)){ toast('Click into a text field in the editor first'); return null; }
+  return el;
+}
+function insertSym(sym){
+  const el = activeField(); if (!el) return;
+  const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? s;
+  const caret = sym.endsWith('()') ? s + sym.length - 1 : s + sym.length;
+  el.value = el.value.slice(0, s) + sym + el.value.slice(e);
+  el.focus(); try { el.setSelectionRange(caret, caret); } catch {}
+  el.dispatchEvent(new Event('input', {bubbles:true}));
+}
+function wrapSel(open, close){
+  const el = activeField(); if (!el) return;
+  const s = el.selectionStart ?? el.value.length, e = el.selectionEnd ?? s, mid = el.value.slice(s, e);
+  el.value = el.value.slice(0, s) + open + mid + close + el.value.slice(e);
+  el.focus(); try { if (mid) el.setSelectionRange(s, s + open.length + mid.length + close.length); else el.setSelectionRange(s + open.length, s + open.length); } catch {}
+  el.dispatchEvent(new Event('input', {bubbles:true}));
+}
+
+/* ---------- event wiring ---------- */
+document.addEventListener('click', e => {
+  const lw = e.target.closest('#editor .lblwrap.placing');
+  if (lw){ const q = curQ(); if (!q || !q.labels.length) return; const r = lw.getBoundingClientRect(), i = Math.min(S.ui.placeIdx || 0, q.labels.length - 1);
+    q.labels[i].x = Math.round((e.clientX - r.left) / r.width * 1000) / 10; q.labels[i].y = Math.round((e.clientY - r.top) / r.height * 1000) / 10;
+    if (i < q.labels.length - 1) S.ui.placeIdx = i + 1; afterBankChange(true); return; }
+  const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
+  const fn = ACT[b.dataset.act]; if (fn) fn(b, e);
+});
+$('#symbar').addEventListener('mousedown', e => { if (e.target.closest('.sym')) e.preventDefault(); });
+document.addEventListener('focusin', e => {
+  const t = e.target;
+  if (t.matches && t.matches('#editor input[data-q]:not([type=number]):not([type=checkbox]), #editor textarea[data-q]')) S.lastField = t;
+  if (t.matches && t.matches('[data-varname]')) t.dataset.old = t.value;
+});
+function readVal(el){
+  const k = el.dataset.kind;
+  if (k === 'bool') return el.checked;
+  if (k === 'num') return el.value === '' ? '' : +el.value;
+  if (k === 'tf') return el.value === 'true';
+  return el.value;
+}
+function rerenderKeepFocus(el){
+  const path = el.dataset.q, pos = el.selectionStart;
+  renderEditor();
+  const n = path && $(`#editor [data-q="${path}"]`);
+  if (n && n.tagName !== 'SELECT'){ n.focus(); try { n.setSelectionRange(pos, pos); } catch {} }
+}
+document.addEventListener('input', e => {
+  const el = e.target;
+  if (el.dataset && el.dataset.g !== undefined){ gradeInput(el); return; }
+  if (el.dataset && el.dataset.edit !== undefined && el.isContentEditable){
+    setPath(S.config, el.dataset.edit, el.innerText.replace(/\n+$/, '')); S.dirty = true; S.inlineDirty = true; saveSoon(); return;
+  }
+  if (el.dataset.q){
+    const q = curQ(); if (!q) return;
+    setPath(q, el.dataset.q, readVal(el));
+    if (el.dataset.q === 'type') ensureTypeFields(q);
+    if (el.dataset.q === 'image.mode' && q.image.mode === 'template' && !DIAGRAMS[q.image.template]) q.image.template = 'inclined-plane';
+    afterBankChange(false);
+    if (el.hasAttribute('data-rerender') || el.dataset.q === 'image.src') rerenderKeepFocus(el);
+    else if (/^boxes\.list\./.test(el.dataset.q)){ const pv = $('#editor .boxprev'); if (pv) pv.outerHTML = boxPreviewHTML(q.boxes.list); }
+    if (el.dataset.q === 'stem' && q.type === 'fill-blank'){ const hp = $('#blank-count'); if (hp) hp.textContent = `Blanks found: ${(String(q.stem).match(/\[\[[\s\S]+?\]\]/g) || []).length}. Version M always shows the word bank.`; }
+    if (['title','topic','points'].includes(el.dataset.q)) renderFilters();
+    if (['standards','title','topic','stem'].includes(el.dataset.q)) refreshStdChips();
+    return;
+  }
+  if (el.dataset.c){
+    setPath(S.config, el.dataset.c, readVal(el));
+    if (el.dataset.c === 'preview.scale'){ const l = $('#scale-lab'); if (l) l.textContent = el.value + '%'; regen(); saveSoon(); renderPreview(); return; }
+    const structural = el.type === 'checkbox' || el.tagName === 'SELECT';
+    regen(); saveSoon();
+    if (structural && $('#cfg-panel').contains(el)) renderCfg();
+    else if (/^boxes\./.test(el.dataset.c)){ const pv = $('#cfg-panel .boxprev'); if (pv) pv.outerHTML = boxPreviewHTML(S.config.boxes); }
+    if (structural) renderToolbar();
+    renderPreview();
+    return;
+  }
+  if (el.dataset.u){ S.ui[el.dataset.u] = el.value; if (S.ui.ws === 'lib') renderLibSide(); else renderSidebar(); saveSoon(); return; }
+  if (el.dataset.l){ const e = libEntry(); if (!e) return; e[el.dataset.l] = el.value; S.statsDirty = true; saveSoon(); renderLibSide(); return; }
+  if (el.dataset.d){ S.ui[el.dataset.d] = el.value; saveSoon(); renderData(); return; }
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.dataset.assign !== undefined){ S.config.assign = S.config.assign || {}; if (el.value) S.config.assign[el.dataset.assign] = el.value; else delete S.config.assign[el.dataset.assign]; afterCfgChange(false); return; }
+  if (el.id === 'g-roster'){ S.ui.groster = el.value; saveSoon(); return; }
+  if (el.id === 'lib-print-scope'){ S.ui.libScope = el.value; saveSoon(); return; }
+  if (el.id === 'print-scope'){ S.ui.printScope = el.value; saveSoon(); return; }
+  if (el.id === 'sheet-key'){ S.ui.sheetKey = el.checked; saveSoon(); renderPreview(); return; }
+  if (el.id === 'logo-file'){ const f = el.files[0]; el.value = ''; if (!f) return; if (!f.type.startsWith('image/')){ toast('That file is not an image', 'error'); return; }
+    readImage(f).then(url => { S.config.header = S.config.header || {}; S.config.header.logo = url; afterCfgChange(true); toast('Logo added', 'success'); }).catch(() => toast('Could not read that image', 'error')); return; }
+  if (el.matches('[data-varname]')){
+    const q = curQ(), a = el.dataset.old, b = el.value.trim();
+    if (q && a && b && a !== b && VAR_NAME_RE.test(a) && VAR_NAME_RE.test(b)){ const n = renameRefs(q, a, b); el.dataset.old = b; afterBankChange(true); if (n) toast(`Renamed ${a} to ${b} in ${n} place${n === 1 ? '' : 's'}`); }
+  }
+});
+document.addEventListener('keydown', e => {
+  const el = e.target;
+  if (el.isContentEditable && el.dataset.edit !== undefined && e.key === 'Enter' && el.dataset.edit !== 'directions' && !/instructions$/.test(el.dataset.edit)){ e.preventDefault(); el.blur(); }
+});
+document.addEventListener('focusout', e => {
+  const el = e.target;
+  if (el.isContentEditable && el.dataset.edit !== undefined && S.inlineDirty){ S.inlineDirty = false; regen(); renderCfg(); renderPreview(); }
+});
+$('#img-file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; const q = curQ(); if (!f || !q) return;
+  if (!f.type.startsWith('image/')){ toast('That file is not an image', 'error'); return; }
+  try {
+    const url = await readImage(f);
+    if (url.length > (DB.mode === 'idb' ? 8 : 2.5) * 1024 * 1024 && !await confirmBox('Large image', `Even after shrinking, this image is about ${(url.length * 0.75 / 1048576).toFixed(1)} MB. Big pictures fill browser storage quickly${DB.mode === 'local' ? ' (this browser only allows about 5 MB)' : ''} and make backups larger. Use it anyway?`, 'Use image')) return;
+    q.image = Object.assign({caption:'', size:'medium'}, q.image, {mode:'upload', src:url}); afterBankChange(true); toast('Image attached', 'success');
+  } catch { toast('Could not read that image', 'error'); }
+});
+window.addEventListener('resize', () => { if (S.ui.ws === 'gen') fitPaper(); });
+
+/* ---------- bank packs ---------- */
+async function packDialog(){
+  const topics = [...new Set(S.bank.map(q => q.topic || 'No topic'))].sort();
+  const r = await modal({title:'Share a bank pack', wide:true,
+    body:`<p class="help">Pick what goes in the pack. Another teacher can load it with Import JSON (Merge keeps their own questions).</p>
+      <label class="fld mb-3"><span class="fld-l">Pack name</span><input class="inp" id="pk-name" value="${esc(S.config.title.replace(/^Unit Exam:\s*/, '') || 'Physics pack')}"></label>
+      <div class="fld mb-3"><span class="fld-l">Topics</span><div class="grid sm:grid-cols-2 gap-x-4">${topics.map(t => `<label class="tog"><input type="checkbox" class="pk-t" value="${esc(t)}" checked>${esc(t)} <span class="help">(${S.bank.filter(q => (q.topic || 'No topic') === t).length})</span></label>`).join('')}</div></div>
+      <div class="fld mb-3"><span class="fld-l">Heat levels</span><div class="flex gap-4 flex-wrap">${LEVELS.concat('').map(l => `<label class="tog"><input type="checkbox" class="pk-l" value="${l}" checked>${l ? LEVEL_LABEL[l] : 'No level'}</label>`).join('')}</div></div>
+      <label class="fld"><span class="fld-l">Only these standards (comma-separated, blank = all)</span><input class="inp" id="pk-std" placeholder="3.2.9-12.I"></label>`,
+    actions:[{label:'Cancel', value:null}, {label:'Make pack', kind:'primary', run:root => {
+      const ts = new Set($$('.pk-t', root).filter(x => x.checked).map(x => x.value)), ls = new Set($$('.pk-l', root).filter(x => x.checked).map(x => x.value));
+      const std = $('#pk-std', root).value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+      const qs = S.bank.filter(q => ts.has(q.topic || 'No topic') && ls.has(q.level || '') && (!std.length || String(q.standards || '').toLowerCase().split(',').map(x => x.trim()).some(x => std.includes(x))));
+      if (!qs.length){ toast('No questions match those choices', 'error'); return false; }
+      return {name:$('#pk-name', root).value.trim() || 'Physics pack', qs};
+    }}]});
+  if (!r) return;
+  const fname = 'physgen-pack-' + r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json';
+  exportModal(`Bank pack: ${r.name} (${r.qs.length} questions)`, fname, JSON.stringify({app:'PhysGen', pack:r.name, created:new Date().toISOString(), questions:r.qs}, null, 2), 'application/json');
+}
+const usedCount = id => S.history.filter(h => (h.ids || []).includes(id)).length;
+
+/* ---------- Workspace 3: grading ---------- */
+const gradeVer = () => S.gen.find(g => g.letter === S.ui.gver) || S.gen[0];
+const gradeKey = v => `${S.config.seed}|${v.letter}`;
+const gradeItems = v => v.sections.flatMap(x => x.items);
+function gradeBook(){ const v = gradeVer(); const k = gradeKey(v); if (!S.grades[k]) S.grades[k] = {students:[], sig:gradeItems(v).map(it => it.id).join(',')}; return S.grades[k]; }
+/* Scoring adjustments: fix a wrong key, accept another answer, give full credit, or drop a question. Kept per test seed, or '*' for every test. */
+const adjOf = (seed, id) => (S.adj[seed] && S.adj[seed][id]) || (S.adj['*'] && S.adj['*'][id]) || null;
+function adjItem(it, a){
+  if (!a || a.mode !== 'rekey') return it;
+  if (it.type === 'true-false') return Object.assign({}, it, {answer:!!a.tf});
+  if (it.options) return Object.assign({}, it, {options:it.options.map(o => Object.assign({}, o, {correct:(a.key || []).includes(o.ri)}))});
+  return it;
+}
+function scoreAt(seed, it, resp, over){
+  const a = adjOf(seed, it.id); if (!a) return scoreItem(it, resp, over);
+  if (a.mode === 'drop') return {pts:0, max:0, state:'dropped'};
+  if (a.mode === 'full') return {pts:it.points, max:it.points, state:'right', manual:true};
+  let r = scoreItem(adjItem(it, a), resp, over);
+  if (a.mode === 'alt' && r.state !== 'right' && String(resp ?? '').trim() && (over == null || over === '')){
+    const full = {pts:it.points, max:it.points, state:'right'};
+    if (it.type === 'true-false') r = full;
+    else if (it.type === 'multiple-choice'){ const l = lettersIn(String(resp))[0]; if (it.options.some(o => o.letter === l && (a.alt || []).includes(o.ri))) r = full; }
+  }
+  return r;
+}
+const gTotal = (v, seed) => Math.round(gradeItems(v).reduce((a, it) => a + ((adjOf(seed || S.config.seed, it.id) || {}).mode === 'drop' ? 0 : it.points), 0) * 100) / 100;
+const ADJ_LABEL = {rekey:'Key changed', alt:'Two answers accepted', full:'Full credit for all', drop:'Dropped'};
+function studentScore(v, st, seed){
+  const items = gradeItems(v), sd = seed || S.config.seed; let pts = 0, total = 0;
+  const per = items.map(it => { const r = scoreAt(sd, it, st.resp[it.num], st.over[it.num]); pts += r.pts; total += r.max; return r; });
+  return {pts:Math.round(pts * 100) / 100, per, total:Math.round(total * 100) / 100};
+}
+/* ---------- Quick entry: a whole student's answers in one line ---------- */
+function parseQuick(items, text){
+  const toks = String(text || '').trim().split(/[\s,]+/).filter(Boolean), resp = {}; let i = 0;
+  for (const it of items){
+    if (i >= toks.length) break;
+    let t = toks[i];
+    if ((it.type === 'multiple-choice' || it.type === 'true-false') && /^[A-Za-z]{2,}$/.test(t) && !/^(true|false)$/i.test(t)){ resp[it.num] = t[0].toUpperCase(); toks[i] = t.slice(1); continue; }
+    if (it.type === 'true-false') t = /^t/i.test(t) ? 'T' : /^f/i.test(t) ? 'F' : t;
+    else if (['multiple-choice', 'multi-select', 'matching', 'ranking'].includes(it.type)) t = t.toUpperCase();
+    resp[it.num] = t; i++;
+  }
+  return {resp, filled:Object.keys(resp).length, extra:toks.slice(i).filter(Boolean).length};
+}
+function quickHTML(v, bk, items){
+  const nextIdx = Math.max(0, bk.students.findIndex(st => !Object.values(st.resp).some(x => String(x).trim())));
+  const sel = S.ui.gqIdx != null && S.ui.gqIdx <= bk.students.length ? S.ui.gqIdx : (bk.students.length ? nextIdx : bk.students.length);
+  const short = it => ({'multiple-choice':'MC', 'true-false':'T/F', 'multi-select':'MS', numerical:'#', 'fill-blank':'words', 'label-diagram':'labels', matching:'match', ranking:'rank', 'short-answer':'pts'})[it.type];
+  return `<div class="card"><div class="card-h py-2"><span>Quick entry</span><span class="help">Type one student’s answers in order, then press Enter to save and move to the next student.</span></div><div class="card-b grid gap-2">
+    <div class="flex flex-wrap gap-2 items-center"><select class="inp" id="gq-st" aria-label="Student" style="width:auto;min-width:180px">${bk.students.map((st, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(st.name || 'Student ' + (i + 1))}${Object.values(st.resp).some(x => String(x).trim()) ? ' ✓' : ''}</option>`).join('')}<option value="new"${sel >= bk.students.length ? ' selected' : ''}>+ New student…</option></select>
+    <input class="inp" id="gq-name" placeholder="New student’s name" style="width:200px${sel >= bk.students.length ? '' : ';display:none'}">
+    <input class="inp mono flex-1" id="gq-in" style="min-width:260px" placeholder="e.g. BTCA 12.5 ampere;27.5 DEAB" autocomplete="off" spellcheck="false"></div>
+    <div class="help" id="gq-prev">Order: ${items.map(it => `${it.num} ${short(it)}`).join(' · ')}. Separate answers with spaces; letters for multiple choice and true/false can run together (BTCA). Use “;” inside one answer (12;5 or ampere;27.5).</div></div></div>`;
+}
+function wireQuick(v, bk, items){
+  const st = $('#gq-st'), inp = $('#gq-in'), nm = $('#gq-name'), prev = $('#gq-prev'); if (!inp) return;
+  const base = prev.innerHTML;
+  st.onchange = () => { S.ui.gqIdx = st.value === 'new' ? bk.students.length : +st.value; nm.style.display = st.value === 'new' ? '' : 'none'; inp.focus(); };
+  inp.oninput = () => { if (!inp.value.trim()){ prev.innerHTML = base; return; } const r = parseQuick(items, inp.value);
+    prev.innerHTML = `${r.filled} of ${items.length} answers${r.extra ? ` · <b style="color:var(--hot)">${r.extra} extra</b>` : ''}: ` + items.map(it => `<span class="mono">${it.num}:${r.resp[it.num] != null ? esc(r.resp[it.num]) : '<b style="color:var(--hot)">?</b>'}</span>`).join(' '); };
+  inp.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); if (!inp.value.trim()) return;
+    const r = parseQuick(items, inp.value); let i = st.value === 'new' ? -1 : +st.value;
+    if (i < 0){ bk.students.push({name:nm.value.trim() || `Student ${bk.students.length + 1}`, resp:{}, over:{}, steps:{}}); i = bk.students.length - 1; }
+    const s = bk.students[i]; s.resp = r.resp; s.over = {}; s.steps = {};
+    const sc = studentScore(v, s); S.ui.gqIdx = i + 1 < bk.students.length ? i + 1 : bk.students.length;
+    saveSoon(); renderGrade(); toast(`${s.name || 'Student'}: ${fmtNum(sc.pts)} / ${fmtNum(sc.total)}${r.filled < items.length ? ` (${items.length - r.filled} blank)` : ''}`, 'success');
+    const ni = $('#gq-in'); if (ni) ni.focus(); };
+}
+function renderGrade(){
+  const v = gradeVer(), side = $('#grade-side'), main = $('#grade-main');
+  if (!v || !v.count){ side.innerHTML = ''; main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No exam to grade yet.</b> Set one up in the Test generator first.</p></div>`; return; }
+  const bk = gradeBook(), items = gradeItems(v);
+  side.innerHTML = `<div class="fld"><span class="fld-l">Version</span><div class="flex flex-wrap gap-1">${S.gen.map(g => `<button class="btn sm${g.letter === v.letter ? ' primary' : ''}" data-act="g-ver" data-v="${g.letter}">Version ${g.letter}</button>`).join('')}</div></div>
+    <p class="help m-0">Grading “${esc(S.config.title)}”, seed <b class="mono">${esc(S.config.seed)}</b>. Responses are saved for this seed and version.</p>
+    <div class="phone-only card card-b"><b>Scanning sheets on this phone?</b><p class="help m-0 my-1">The phone scanner reads bubble sheets here and makes short codes to paste into PhysGen on your computer.</p><button class="btn primary w-full" data-act="phone-scan">Open the phone scanner</button></div>
+    <div class="card card-b grid gap-2"><div class="flex gap-2 items-end"><label class="fld flex-1"><span class="fld-l">Class</span><select class="inp" id="g-roster"><option value="">Choose a class…</option>${S.rosters.map(r => `<option value="${esc(r.id)}"${S.ui.groster === r.id ? ' selected' : ''}>${esc(r.name)} (${r.students.length})</option>`).join('')}</select></label><button class="btn" data-act="g-fill" title="Add every student in the class">Add names</button></div><div class="grid grid-cols-2 gap-2"><button class="btn sm" data-act="rosters">Manage classes…</button><button class="btn sm" data-act="sis-import">Import from SIS…</button></div></div>
+    <div class="grid gap-2">
+      ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']], true)}
+      ${menuHTML('Export', [['g-gradebook', 'Export to gradebook…', 'PowerSchool, Infinite Campus, Skyward, Canvas, Google Classroom, or every question']])}
+      ${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed']])}
+      <button class="btn ghost danger" data-act="g-clear">Clear this version…</button></div>
+    <div class="card card-b grid gap-1"><b>How to enter answers</b><span class="help">Multiple choice: a letter. Multiple select: letters (AC). True/false: T or F. Numbers: the value, with parts separated by “;”. Fill-in and labels: words separated by “;”. Matching and ranking: letters in order. Short answer: points earned.</span><span class="help">Cells turn green (right), yellow (partial) or red (wrong). The ✓ button opens the rubric so you can tick the steps a student earned.</span></div>`;
+  const stale = bk.sig && bk.sig !== items.map(it => it.id).join(',');
+  let h = stale ? `<div class="warn-box">This version’s questions changed after these responses were entered. Scores use the current version.</div>` : '';
+  h += quickHTML(v, bk, items);
+  h += `<div class="card" style="overflow:auto;max-height:62vh"><table class="gtab"><thead><tr><th class="gname">Student</th>${items.map(it => `<th title="${esc(it.title)}">${it.num}<div class="help" style="font-weight:500">${TYPE_LABEL[it.type]} · ${fmtNum(it.points)}</div>${(a => a ? `<button class="adj-tag" data-act="fix-q" data-id="${esc(it.id)}" data-seed="${esc(S.config.seed)}" title="Scoring was adjusted. Click to change.">${ADJ_LABEL[a.mode]}</button>` : '')(adjOf(S.config.seed, it.id))}</th>`).join('')}<th>Total / ${fmtNum(gTotal(v))}</th><th>%</th><th></th></tr></thead><tbody>`;
+  h += bk.students.length ? bk.students.map((st, ri) => { const sc = studentScore(v, st);
+    return `<tr><td class="gname"><input class="inp" data-g="name" data-r="${ri}" value="${esc(st.name)}" placeholder="Student name" style="min-height:30px;padding:3px 8px;font-size:13.5px"></td>${items.map((it, j) => { const r = sc.per[j], hasRub = ['numerical','short-answer'].includes(it.type) || it.rubric.length;
+      return `<td><div class="gcell s-${r.state}${r.manual ? ' s-manual' : ''}" data-cell="${ri}-${it.num}"><input data-g="resp" data-r="${ri}" data-n="${it.num}" value="${esc(st.resp[it.num] ?? '')}" placeholder="${esc(responseHint(it).split(' (')[0])}" title="${esc(responseHint(it))}">${hasRub ? `<button class="gbtn${st.over[it.num] != null ? ' on' : ''}" data-act="g-rubric" data-r="${ri}" data-n="${it.num}" title="Score with the rubric">✓</button>` : ''}<span class="gpts">${fmtNum(r.pts)}</span></div></td>`; }).join('')}<td class="font-semibold" data-tot="${ri}">${fmtNum(sc.pts)}</td><td data-pct="${ri}">${sc.total ? Math.round(sc.pts / sc.total * 100) : 0}%</td><td>${delBtn('g-del', ri, 'Remove student', `data-r="${ri}"`)}</td></tr>`; }).join('')
+    : `<tr><td class="gname help" colspan="${items.length + 4}">No students yet. Add one, or paste the whole class.</td></tr>`;
+  h += `</tbody></table></div><div id="grade-analysis"></div>`;
+  main.innerHTML = h; wireQuick(v, bk, items);
+  renderAnalysis();
+}
+function gradeInput(el){
+  const v = gradeVer(), bk = gradeBook(), ri = +el.dataset.r, st = bk.students[ri]; if (!st) return;
+  if (el.dataset.g === 'name'){ st.name = el.value; saveSoon(); return; }
+  const n = +el.dataset.n; st.resp[n] = el.value; delete st.over[n]; delete st.steps[n];
+  const sc = studentScore(v, st), items = gradeItems(v), j = items.findIndex(it => it.num === n), r = sc.per[j];
+  const cell = el.closest('.gcell'); cell.className = `gcell s-${r.state}`; $('.gpts', cell).textContent = fmtNum(r.pts); const gb = $('.gbtn', cell); if (gb) gb.classList.remove('on');
+  $(`[data-tot="${ri}"]`).textContent = fmtNum(sc.pts); $(`[data-pct="${ri}"]`).textContent = (sc.total ? Math.round(sc.pts / sc.total * 100) : 0) + '%';
+  saveSoon(); renderAnalysis();
+}
+function renderAnalysis(){
+  const v = gradeVer(), bk = gradeBook(), box = $('#grade-analysis'); if (!box) return;
+  const items = gradeItems(v), sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
+  if (!sts.length){ box.innerHTML = `<p class="help m-0">Item analysis appears once responses are entered.</p>`; return; }
+  const scores = sts.map(st => studentScore(v, st)), tot = scores.map(x => x.pts).sort((a, b) => a - b);
+  const avg = tot.reduce((a, b) => a + b, 0) / tot.length, med = tot.length % 2 ? tot[(tot.length - 1) / 2] : (tot[tot.length / 2 - 1] + tot[tot.length / 2]) / 2;
+  const vt = gTotal(v), pc = x => vt ? Math.round(x / vt * 100) : 0;
+  let h = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${[['Students', sts.length], ['Average', `${fmtNum(Math.round(avg * 10) / 10)} (${pc(avg)}%)`], ['Median', `${fmtNum(med)} (${pc(med)}%)`], ['Range', `${fmtNum(tot[0])} to ${fmtNum(tot[tot.length - 1])}`]].map(([l, x]) => `<div class="card card-b"><div class="help">${l}</div><div class="text-[20px] font-bold">${x}</div></div>`).join('')}</div>`;
+  const rows = items.map((it, j) => {
+    const per = scores.map(sc => sc.per[j]), earned = per.reduce((a, r) => a + r.pts, 0), p = it.points ? earned / (it.points * per.length) : 0;
+    let dist = '';
+    if (['multiple-choice','true-false','multi-select'].includes(it.type)){
+      const cnt = {}; sts.forEach(st => { const k = String(st.resp[it.num] ?? '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, it.type === 'true-false' ? 1 : 8) || '—'; cnt[k] = (cnt[k] || 0) + 1; });
+      const ik = adjItem(it, adjOf(S.config.seed, it.id)), right = ik.type === 'true-false' ? (ik.answer ? 'T' : 'F') : ik.options.filter(o => o.correct).map(o => o.letter).join('');
+      dist = `<div class="dist">${Object.keys(cnt).sort().map(k => `<span class="${k === right ? 'ok' : ''}">${esc(k)}: ${cnt[k]}</span>`).join('')}</div>`;
+    }
+    return {it, p, dist, right:per.filter(r => r.state === 'right').length, n:per.length, dropped:per.length && per[0].state === 'dropped'};
+  }).filter(r => !r.dropped);
+  const sorted = S.ui.gsort === 'hard' ? rows.slice().sort((a, b) => a.p - b.p) : rows;
+  h += `<div class="card"><div class="card-h py-2"><span>Item analysis</span><span class="seg"><button data-act="g-sort" data-v="num" aria-pressed="${S.ui.gsort !== 'hard'}">By number</button><button data-act="g-sort" data-v="hard" aria-pressed="${S.ui.gsort === 'hard'}">Hardest first</button></span></div><div class="card-b grid gap-2">`;
+  h += sorted.map(r => `<div class="grid grid-cols-[2.2em_minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-3 items-center"><b>${r.it.num}.</b><div class="min-w-0"><div class="flex items-center gap-2 min-w-0"><span class="truncate">${esc(r.it.title)}</span><button class="btn sm ghost" style="min-height:24px;padding:0 8px;flex:none" data-act="fix-q" data-id="${esc(r.it.id)}" data-seed="${esc(S.config.seed)}" title="Change the key, accept another answer, give credit or drop it">Fix scoring</button></div><div class="help">${TYPE_LABEL[r.it.type]}${r.it.level ? ' · ' + LEVEL_LABEL[r.it.level] : ''}${r.it.standards ? ' · ' + esc(r.it.standards) : ''}</div>${r.dist}</div><div class="bar${r.p < 0.5 ? ' lo' : ''}"><span style="width:${Math.round(r.p * 100)}%"></span></div><span class="text-[13px] whitespace-nowrap">${Math.round(r.p * 100)}% · ${r.right}/${r.n} full${r.p < 0.5 ? ' · <b style="color:var(--hot)">reteach</b>' : ''}</span></div>`).join('');
+  h += `</div></div>`;
+  const byStd = {}; rows.forEach(r => String(r.it.standards || '').split(',').map(x => x.trim()).filter(Boolean).forEach(sd => { (byStd[sd] = byStd[sd] || []).push(r.p); }));
+  if (Object.keys(byStd).length) h += `<div class="card"><div class="card-h py-2"><span>By standard</span></div><div class="card-b grid gap-2">${Object.keys(byStd).sort().map(sd => { const a = byStd[sd].reduce((x, y) => x + y, 0) / byStd[sd].length; return `<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] gap-3 items-center"><span>${stdLabel(sd, 'block')}</span><div class="bar${a < 0.5 ? ' lo' : ''}"><span style="width:${Math.round(a * 100)}%"></span></div><span class="text-[13px]">${Math.round(a * 100)}%</span></div>`; }).join('')}</div></div>`;
+  box.innerHTML = h;
+}
+ACT['g-sort'] = b => { S.ui.gsort = b.dataset.v; saveSoon(); renderAnalysis(); };
+function scoresCSV(v){
+  const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`, items = gradeItems(v);
+  const rows = [['Student'].concat(items.map(it => `Q${it.num} (${fmtNum(it.points)})`), ['Total', 'Percent']).map(q).join(',')];
+  gradeBook().students.forEach(st => { const sc = studentScore(v, st); rows.push([st.name].concat(sc.per.map(r => r.pts), [sc.pts, sc.total ? Math.round(sc.pts / sc.total * 100) + '%' : '']).map(q).join(',')); });
+  return rows.join('\r\n');
+}
+/* ---------- Import results from Google Forms or an LMS quiz export ---------- */
+function parseCSV(text){
+  const rows = [], t = String(text || '').replace(/^\uFEFF/, ''); let row = [], cell = '', q = false;
+  const delim = (t.split(/\r?\n/)[0].match(/\t/g) || []).length > (t.split(/\r?\n/)[0].match(/,/g) || []).length ? '\t' : ',';
+  for (let i = 0; i < t.length; i++){ const c = t[i];
+    if (q){ if (c === '"'){ if (t[i + 1] === '"'){ cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === delim){ row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r'){ if (c === '\r' && t[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c; }
+  if (cell !== '' || row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(r => r.some(x => String(x).trim()));
+}
+const normTxt = x => String(x || '').toLowerCase().replace(/<[^>]+>/g, '').replace(/[^a-z0-9.]+/g, '');
+function convertAnswer(it, raw){
+  let v = String(raw ?? '').trim(); if (!v) return '';
+  const letterOf = txt => { const t = txt.trim(); const m = t.match(/^([A-Ha-h])[\).:]?$/) || t.match(/^([A-Ha-h])[\).:]\s/); if (m) return m[1].toUpperCase();
+    const n = normTxt(t), o = (it.options || []).find(o => normTxt(o.plain) === n) || (it.options || []).find(o => n && normTxt(o.plain).startsWith(n)); return o ? o.letter : null; };
+  if (it.type === 'true-false') return /^t/i.test(v) ? 'T' : /^f/i.test(v) ? 'F' : v;
+  if (it.type === 'multiple-choice') return letterOf(v) || v;
+  if (it.type === 'multi-select'){ const whole = letterOf(v); if (whole) return whole; const parts = v.split(/;|,(?!\d)/).map(x => letterOf(x)).filter(Boolean); return parts.length ? [...new Set(parts)].sort().join('') : v; }
+  if (it.type === 'numerical') return v.replace(/,(?=\d{3}\b)/g, '').split(/[;|]/).map(x => (x.match(/-?\d*\.?\d+(e-?\d+)?/i) || [x])[0]).join(';');
+  if (it.type === 'matching' || it.type === 'ranking') return v.toUpperCase().replace(/[^A-Z]/g, '');
+  return v;
+}
+const META_COL = /^(timestamp|time|date|submitted|score|points|total|grade|email|e-mail|username|user|id|student id|sis|section|first name|last name|name|full name|student|student name|attempt|state|started on|completed|time taken)/i;
+async function resultsImportDialog(){
+  const v = gradeVer(); if (!v) return; const items = gradeItems(v);
+  const t = await modal({title:`Import results, Version ${v.letter}`, wide:true,
+    body:`<p class="help">Works with a Google Forms responses sheet (File → Download → CSV, or copy the cells), and with most LMS quiz exports (Canvas, Schoology, Microsoft Forms). One row per student, one column per question.</p>
+      <input type="file" id="im-file" accept=".csv,.tsv,.txt" class="mb-2"><textarea class="inp mono" id="im-text" rows="9" placeholder="Paste the sheet here, including the header row"></textarea>`,
+    onOpen:root => { $('#im-file', root).addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('#im-text', root).value = await readFileText(f); }); },
+    actions:[{label:'Cancel', value:null}, {label:'Next: match columns', kind:'primary', run:root => { const rows = parseCSV($('#im-text', root).value); if (rows.length < 2){ toast('Paste or choose a file with a header row and at least one student', 'error'); return false; } return rows; }}]});
+  if (!t) return;
+  const head = t[0].map(x => String(x).trim()), body = t.slice(1);
+  const nameCols = head.map((h, i) => ({h, i})).filter(x => /name|student/i.test(x.h) && !/user/i.test(x.h));
+  const first = head.findIndex(h => /^first/i.test(h)), last = head.findIndex(h => /^last/i.test(h));
+  const emailCol = head.findIndex(h => /e-?mail|username/i.test(h));
+  const qCols = head.map((h, i) => i).filter(i => !META_COL.test(head[i]) || head[i].length > 40);
+  const defName = first >= 0 && last >= 0 ? 'fl' : nameCols.length ? String(nameCols[0].i) : emailCol >= 0 ? String(emailCol) : '0';
+  const colOpts = sel => `<option value="">(leave blank)</option>` + head.map((h, i) => `<option value="${i}"${String(sel) === String(i) ? ' selected' : ''}>${esc(h.slice(0, 70) || 'Column ' + (i + 1))}</option>`).join('');
+  const r = await modal({title:'Match columns to questions', wide:true,
+    body:`<p class="help">I matched columns in order. Check each question, then import. Answers written out in words are turned into letters automatically.</p>
+      <label class="fld mb-2"><span class="fld-l">Student name</span><select class="inp" id="im-name">${first >= 0 && last >= 0 ? `<option value="fl"${defName === 'fl' ? ' selected' : ''}>First name + Last name</option>` : ''}${head.map((h, i) => `<option value="${i}"${defName === String(i) ? ' selected' : ''}>${esc(h.slice(0, 70))}</option>`).join('')}</select></label>
+      <div class="grid gap-1" style="max-height:46vh;overflow:auto">${items.map((it, j) => `<label class="grid grid-cols-[3em_minmax(0,1fr)_minmax(0,1.3fr)] gap-2 items-center"><b>${it.num}.</b><span class="truncate" title="${esc(it.title)}">${esc(it.title)} <span class="help">${TYPE_LABEL[it.type]}</span></span><select class="inp im-col" data-n="${it.num}">${colOpts(qCols[j] ?? '')}</select></label>`).join('')}</div>
+      <label class="tog mt-2"><input type="checkbox" id="im-replace" checked>Update students already in this version (matched by name)</label>`,
+    actions:[{label:'Cancel', value:null}, {label:`Import ${body.length} student${body.length === 1 ? '' : 's'}`, kind:'primary', run:root => ({name:$('#im-name', root).value, map:$$('.im-col', root).map(s => ({n:+s.dataset.n, c:s.value})), replace:$('#im-replace', root).checked})}]});
+  if (!r) return;
+  const bk = gradeBook(); let added = 0, updated = 0, words = 0;
+  body.forEach(row => {
+    const name = (r.name === 'fl' ? `${row[first] || ''} ${row[last] || ''}` : row[+r.name] || '').trim(); if (!name) return;
+    const resp = {}; r.map.forEach(m => { if (m.c === '') return; const it = items.find(x => x.num === m.n), raw = row[+m.c]; const a = convertAnswer(it, raw); if (a !== String(raw ?? '').trim()) words++; resp[m.n] = a; });
+    let st = r.replace ? bk.students.find(x => x.name.trim().toLowerCase() === name.toLowerCase()) : null;
+    if (st){ Object.assign(st.resp, resp); updated++; } else { bk.students.push({name, resp, over:{}, steps:{}, sid:emailCol >= 0 ? String(row[emailCol] || '').trim() : ''}); added++; }
+  });
+  saveSoon(); renderGrade(); toast(`Imported ${added} new and updated ${updated} student${added + updated === 1 ? '' : 's'}${words ? `; ${words} answers converted to letters or numbers` : ''}`, 'success');
+}
+
+/* ---------- Gradebook export ---------- */
+const GB_FORMATS = [['simple', 'Simple: Name, Points, Percent'], ['sis', 'PowerSchool, Infinite Campus, Skyward: Student ID, Last, First, Score'], ['canvas', 'Canvas gradebook import'], ['classroom', 'Google Classroom (by email)'], ['detail', 'Every question (item detail)']];
+function rosterIdFor(st){ if (st.sid) return st.sid; const r = S.rosters.find(x => x.name === st.className); return r && r.ids ? r.ids[st.name.trim().toLowerCase()] || '' : ''; }
+function splitName(n){ n = String(n || '').trim(); if (n.includes(',')){ const [l, f] = n.split(',', 2); return {first:f.trim(), last:l.trim()}; } const p = n.split(/\s+/); return {first:p.slice(0, -1).join(' ') || p[0], last:p.length > 1 ? p[p.length - 1] : ''}; }
+function gradebookCSV(fmt, kind, assign){
+  const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`, rows = [];
+  const all = S.gen.flatMap(v => (S.grades[gradeKey(v)] || {students:[]}).students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length).map(st => ({v, st, sc:studentScore(v, st)})));
+  const val = x => kind === 'pct' ? (x.sc.total ? Math.round(x.sc.pts / x.sc.total * 1000) / 10 : 0) : x.sc.pts;
+  if (fmt === 'detail'){ const v = gradeVer(); return scoresCSV(v); }
+  if (fmt === 'simple'){ rows.push(['Student', 'Class', 'Version', 'Points', 'Out of', 'Percent'].map(q).join(',')); all.forEach(x => rows.push([x.st.name, x.st.className || '', x.v.letter, x.sc.pts, x.sc.total, x.sc.total ? Math.round(x.sc.pts / x.sc.total * 100) + '%' : ''].map(q).join(','))); }
+  if (fmt === 'sis'){ rows.push(['Student ID', 'Last Name', 'First Name', assign].map(q).join(',')); all.forEach(x => { const n = splitName(x.st.name); rows.push([rosterIdFor(x.st), n.last, n.first, val(x)].map(q).join(',')); }); }
+  if (fmt === 'canvas'){ rows.push(['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', assign].map(q).join(',')); rows.push(['Points Possible', '', '', '', '', kind === 'pct' ? 100 : gTotal(S.gen[0])].map(q).join(',')); all.forEach(x => { const n = splitName(x.st.name); rows.push([`${n.last}${n.last ? ', ' : ''}${n.first}`, '', rosterIdFor(x.st), '', x.st.className || '', val(x)].map(q).join(',')); }); }
+  if (fmt === 'classroom'){ rows.push(['Last Name', 'First Name', 'Email Address', assign].map(q).join(',')); all.forEach(x => { const n = splitName(x.st.name); rows.push([n.last, n.first, /@/.test(rosterIdFor(x.st)) ? rosterIdFor(x.st) : '', val(x)].map(q).join(',')); }); }
+  return {text:rows.join('\r\n'), n:all.length, missingIds:all.filter(x => !rosterIdFor(x.st)).length};
+}
+async function gradebookDialog(){
+  if (!S.gen.length) return;
+  const r = await modal({title:'Export to your gradebook', wide:true,
+    body:`<p class="help">Exports every graded version of this test in one file. Scores already include any scoring fixes.</p>
+      <label class="fld mb-2"><span class="fld-l">Format</span><select class="inp" id="gb-fmt">${GB_FORMATS.map(([k, l]) => `<option value="${k}"${S.ui.gbfmt === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <div class="grid sm:grid-cols-2 gap-3"><label class="fld"><span class="fld-l">Score as</span><select class="inp" id="gb-kind"><option value="pts">Points</option><option value="pct"${S.ui.gbkind === 'pct' ? ' selected' : ''}>Percent</option></select></label><label class="fld"><span class="fld-l">Assignment name</span><input class="inp" id="gb-name" value="${esc(S.config.title || 'Exam')}"></label></div>
+      <p class="help mt-2 m-0">Student IDs and emails come from your classes: in Manage classes, add them after the name, like “Ava Chen, 104233” or “Ava Chen, ava.chen@school.org”. Most gradebooks match students by ID, so check a few rows after importing.</p>`,
+    actions:[{label:'Cancel', value:null}, {label:'Make file', kind:'primary', run:root => ({fmt:$('#gb-fmt', root).value, kind:$('#gb-kind', root).value, name:$('#gb-name', root).value.trim() || 'Exam'})}]});
+  if (!r) return;
+  S.ui.gbfmt = r.fmt; S.ui.gbkind = r.kind; saveSoon();
+  const out = gradebookCSV(r.fmt, r.kind, r.name), text = typeof out === 'string' ? out : out.text;
+  if (out.n === 0){ toast('No graded students yet', 'error'); return; }
+  if (out.missingIds && (r.fmt === 'sis' || r.fmt === 'canvas' || r.fmt === 'classroom')) toast(`${out.missingIds} student${out.missingIds === 1 ? ' has' : 's have'} no ID or email. Add them in Manage classes.`, 'error');
+  exportModal(`Gradebook export: ${GB_FORMATS.find(f => f[0] === r.fmt)[1]}`, `${r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${r.fmt}.csv`, text, 'text/csv');
+}
+async function rubricDialog(ri, num){
+  const v = gradeVer(), bk = gradeBook(), st = bk.students[ri], it = gradeItems(v).find(x => x.num === num); if (!st || !it) return;
+  let steps = it.rubric.length ? it.rubric.map(x => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts})) : it.type === 'numerical' ? it.parts.map((p, i) => ({html:`(${esc(p.label)}) ${p.display}${p.units ? ' ' + esc(p.units) : ''}`, pts:Math.round(partShare(it)[i] * 100) / 100})) : [];
+  const sum = steps.reduce((a, x) => a + x.pts, 0); if (sum && Math.abs(sum - it.points) > 1e-9) steps = steps.map(x => Object.assign(x, {pts:Math.round(x.pts * it.points / sum * 100) / 100}));
+  const had = st.steps[num] || [];
+  const r = await modal({title:`${st.name || 'Student'}, question ${num}`,
+    body:`<p class="help">${esc(it.title)} · worth ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}. Tick what the student earned.</p>${steps.length ? `<div class="grid gap-1">${steps.map((x, i) => `<label class="tog items-start"><input type="checkbox" class="rd-c" data-pts="${x.pts}"${had[i] ? ' checked' : ''}><span class="flex-1">${x.html}</span><b>${fmtNum(x.pts)}</b></label>`).join('')}</div>` : ''}<label class="fld mt-3"><span class="fld-l">Or type the points</span><input class="inp" type="number" step="any" min="0" max="${it.points}" id="rd-pts" value="${st.over[num] ?? ''}"></label>`,
+    onOpen:root => { $$('.rd-c', root).forEach(c => c.addEventListener('change', () => { $('#rd-pts', root).value = $$('.rd-c', root).filter(x => x.checked).reduce((a, x) => a + (+x.dataset.pts), 0); })); },
+    actions:[{label:'Cancel', value:null}, {label:'Use typed answer instead', value:'clear'}, {label:'Save score', kind:'primary', run:root => ({pts:$('#rd-pts', root).value, steps:$$('.rd-c', root).map(x => x.checked)})}]});
+  if (!r) return;
+  if (r === 'clear'){ delete st.over[num]; delete st.steps[num]; }
+  else if (r.pts !== ''){ st.over[num] = Math.max(0, Math.min(it.points, +r.pts)); st.steps[num] = r.steps; }
+  saveSoon(); renderGrade();
+}
+
+/* ---------- Fix scoring and regrade ---------- */
+function gradedTestsUsing(id){
+  const out = [], seen = new Set(), has = seed => Object.keys(S.grades).some(k => k.startsWith(seed + '|') && S.grades[k].students.length);
+  S.history.filter(e => e.config && (e.ids || []).includes(id)).forEach(e => { if (seen.has(e.config.seed) || !has(e.config.seed)) return; seen.add(e.config.seed); out.push({seed:e.config.seed, title:e.title, date:e.given || e.date, q:(e.bank || []).find(x => x.id === id)}); });
+  if (!seen.has(S.config.seed) && has(S.config.seed) && S.gen.some(v => gradeItems(v).some(it => it.id === id))) out.push({seed:S.config.seed, title:S.config.title + ' (not saved)', date:new Date().toISOString(), q:S.bank.find(x => x.id === id)});
+  return out;
+}
+const optText = o => String(o.text || '').replace(/<[^>]+>/g, '').trim();
+function clearAdj(scope, id){ if (!S.adj[scope]) return; const keep = {}; Object.keys(S.adj[scope]).forEach(k => { if (k !== id) keep[k] = S.adj[scope][k]; }); if (Object.keys(keep).length) S.adj[scope] = keep; else { const top = {}; Object.keys(S.adj).forEach(k => { if (k !== scope) top[k] = S.adj[k]; }); S.adj = top; } }
+async function fixDialog(id, seed){
+  const tests = gradedTestsUsing(id), bq = S.bank.find(x => x.id === id), q = bq || (tests.find(t => t.q) || {}).q;
+  if (!q){ toast('That question is no longer in your bank or library', 'error'); return; }
+  const nq = normalizeQuestion(q), opts = (nq.options || []).map((o, ri) => ({ri, text:optText(o), correct:!!o.correct})).filter(o => o.text);
+  const canKey = ['multiple-choice', 'multi-select', 'true-false'].includes(nq.type), canAlt = ['multiple-choice', 'true-false'].includes(nq.type);
+  const scope0 = seed && S.adj[seed] && S.adj[seed][id] ? seed : '*', cur = (S.adj[scope0] || {})[id] || null;
+  const mode0 = cur ? cur.mode : canKey ? 'rekey' : 'full';
+  const radio = (v, l, help) => `<label class="tog items-start"><input type="radio" name="fx-mode" value="${v}"${mode0 === v ? ' checked' : ''}><span><b>${l}</b>${help ? `<div class="help">${help}</div>` : ''}</span></label>`;
+  const keyPick = (cls, sel, multi) => nq.type === 'true-false'
+    ? `<div class="flex gap-4">${[['T', 'True'], ['F', 'False']].map(([v, l]) => `<label class="tog"><input type="${multi ? 'checkbox' : 'radio'}" name="${cls}" class="${cls}" value="${v}"${sel.includes(v) ? ' checked' : ''}>${l}</label>`).join('')}</div>`
+    : `<div class="grid gap-1">${opts.map(o => `<label class="tog items-start"><input type="${multi ? 'checkbox' : 'radio'}" name="${cls}" class="${cls}" value="${o.ri}"${sel.includes(String(o.ri)) ? ' checked' : ''}><span>${esc(o.text)}${o.correct ? ' <span class="help">(currently keyed)</span>' : ''}</span></label>`).join('')}</div>`;
+  const keySel = cur && cur.mode === 'rekey' ? (nq.type === 'true-false' ? [cur.tf ? 'T' : 'F'] : (cur.key || []).map(String)) : nq.type === 'true-false' ? [nq.answer ? 'T' : 'F'] : opts.filter(o => o.correct).map(o => String(o.ri));
+  const altSel = cur && cur.mode === 'alt' ? (cur.alt || []).map(String) : [];
+  const nStu = sd => Object.keys(S.grades).filter(k => k.startsWith(sd + '|')).reduce((a, k) => a + S.grades[k].students.length, 0);
+  const r = await modal({title:`Fix scoring: ${nq.title}`, wide:true,
+    body:`<p class="help m-0">Scores update everywhere at once: Grading, the Test library, Data and reports. Students’ answers are never changed, so you can undo this any time.</p>
+      <div class="grid gap-3 mt-3">
+      ${canKey ? radio('rekey', 'The key was wrong: change the correct answer', 'Pick the right answer below.') + `<div class="pl-7" data-fx="rekey">${keyPick('fx-key', keySel, nq.type === 'multi-select')}${bq ? `<label class="tog mt-2"><input type="checkbox" id="fx-bank" checked>Also fix the question in my bank, so future tests use the new key</label>` : ''}</div>` : ''}
+      ${canAlt ? radio('alt', 'Accept another answer too', 'Students who chose any of these also get full credit.') + `<div class="pl-7" data-fx="alt">${nq.type === 'true-false' ? '<p class="help m-0">Both True and False will be accepted.</p>' : keyPick('fx-alt', altSel, true)}</div>` : ''}
+      ${radio('full', 'Give everyone full credit', 'Use when the question was broken or unfair. It still counts toward the total.')}
+      ${radio('drop', 'Drop it', 'It no longer counts: the total goes down and nobody gains or loses points.')}
+      ${cur ? radio('none', 'Score it normally', 'Remove the adjustment.') : ''}
+      <label class="fld"><span class="fld-l">Apply to</span><select class="inp" id="fx-scope"><option value="*"${scope0 === '*' ? ' selected' : ''}>Every graded test that used it (${tests.length} test${tests.length === 1 ? '' : 's'}, ${tests.reduce((a, t) => a + nStu(t.seed), 0)} students)</option>${tests.map(t => `<option value="${esc(t.seed)}"${scope0 === t.seed ? ' selected' : ''}>Only “${esc(t.title)}” (${fmtDate(t.date)}, ${nStu(t.seed)} students)</option>`).join('')}</select></label>
+      </div>`,
+    onOpen:root => { const sync = () => { const m = ($('[name=fx-mode]:checked', root) || {}).value; $$('[data-fx]', root).forEach(d => { d.style.opacity = d.dataset.fx === m ? 1 : 0.45; }); };
+      $$('[name=fx-mode]', root).forEach(x => x.addEventListener('change', sync));
+      $$('[data-fx] input', root).forEach(x => x.addEventListener('change', () => { const rb = $(`[name=fx-mode][value=${x.closest('[data-fx]').dataset.fx}]`, root); if (rb && !rb.checked){ rb.checked = true; sync(); } })); sync(); },
+    actions:[{label:'Cancel', value:null}, {label:'Regrade', kind:'primary', run:root => {
+      const mode = ($('[name=fx-mode]:checked', root) || {}).value, scope = $('#fx-scope', root).value;
+      if (!mode){ toast('Choose what to do', 'error'); return false; }
+      const vals = c => $$('.' + c, root).filter(x => x.checked).map(x => x.value);
+      if (mode === 'rekey' && !vals('fx-key').length){ toast('Pick the correct answer', 'error'); return false; }
+      if (mode === 'alt' && nq.type !== 'true-false' && !vals('fx-alt').length){ toast('Pick at least one answer to accept', 'error'); return false; }
+      return {mode, scope, key:vals('fx-key'), alt:vals('fx-alt'), bank:!!($('#fx-bank', root) || {}).checked};
+    }}]});
+  if (!r) return;
+  clearAdj(r.scope, id); clearAdj(scope0, id);
+  if (r.mode !== 'none'){
+    const a = {mode:r.mode, at:new Date().toISOString()};
+    if (r.mode === 'rekey'){ if (nq.type === 'true-false') a.tf = r.key[0] === 'T'; else a.key = r.key.map(Number); }
+    if (r.mode === 'alt') a.alt = nq.type === 'true-false' ? ['T', 'F'] : r.alt.map(Number);
+    (S.adj[r.scope] = S.adj[r.scope] || {})[id] = a;
+    if (r.mode === 'rekey' && r.bank && bq){
+      if (bq.type === 'true-false') bq.answer = a.tf; else bq.options.forEach((o, i) => { o.correct = a.key.includes(i); });
+      S.dirty = true; regen();
+    }
+  }
+  const n = (r.scope === '*' ? tests : tests.filter(t => t.seed === r.scope)).reduce((x, t) => x + nStu(t.seed), 0);
+  S.statsDirty = true; S.statsCache = null; saveSoon();
+  rerender();
+  toast(r.mode === 'none' ? 'Adjustment removed. Scores are back to normal.' : `Regraded ${n} student${n === 1 ? '' : 's'}${r.mode === 'rekey' && r.bank && bq ? ' and fixed the bank' : ''}`, 'success');
+}
+function rerender(){ const w = S.ui.ws; if (w === 'grade') renderGrade(); else if (w === 'lib') renderLib(); else if (w === 'data') renderData(); else setWs(w); }
+ACT['fix-q'] = b => fixDialog(b.dataset.id, b.dataset.seed);
+ACT['q-level'] = b => { const q = S.bank.find(x => x.id === b.dataset.id); if (!q) return; q.level = b.dataset.l; S.dirty = true; saveSoon(); rerender(); toast(`Heat level set to ${LEVEL_LABEL[q.level]}`, 'success'); };
+ACT['q-retire'] = b => { const q = S.bank.find(x => x.id === b.dataset.id); if (!q) return; q.retired = b.dataset.on === '1'; S.dirty = true; saveSoon(); rerender(); toast(q.retired ? `“${q.title}” is retired. It stays in the bank and keeps its data, but new tests leave it out.` : `“${q.title}” is back in rotation`, 'success'); };
+
+/* ---------- PA STEELS standards ---------- */
+const STD = {}, NGSS2STEELS = {};
+STEELS.forEach(([code, area, strand, text, ngss]) => { STD[code] = {code, area, strand, text, ngss}; if (ngss) NGSS2STEELS[ngss.toUpperCase()] = code; });
+const STD_AREAS = [...new Set(STEELS.map(r => r[1]))];
+function stdCanon(c){ const x = String(c || '').trim().replace(/[–—]/g, '-'); const m = x.match(/^3\.(\d)\.9-12\.?([A-Za-z]{1,2})$/); return m ? `3.${m[1]}.9-12.${m[2].toUpperCase()}` : x; }
+const splitStd = s => String(s || '').split(',').map(x => x.trim()).filter(Boolean);
+const stdInfo = c => STD[stdCanon(c)] || null;
+const stdName = c => { const s = stdInfo(c); return s ? (s.strand || s.area) : ''; };
+const stdTip = c => { const s = stdInfo(c); return s ? `${s.code} (${s.strand || s.area}): ${s.text}${s.ngss ? ` [aligned to NGSS ${s.ngss}]` : ''}` : String(c); };
+const stdLabel = (c, mode) => { const n = stdName(c); return `<span class="mono" title="${esc(stdTip(c))}">${esc(c)}</span>${n ? (mode === 'block' ? `<div class="help">${esc(n)}</div>` : ` <span class="help">${esc(n)}</span>`) : ''}`; };
+function stdKeyHTML(codes, print){ const list = [...new Set(codes)].filter(c => stdInfo(c)).sort(); if (!list.length) return '';
+  return `<div class="${print ? 'std-key' : 'card card-b'}"><b>${print ? 'Standards in this report' : 'What these standards mean'}</b><dl class="std-dl">${list.map(c => { const s = stdInfo(c); return `<dt class="mono">${esc(c)}</dt><dd><b>${esc(s.strand || s.area)}.</b> ${esc(s.text)}</dd>`; }).join('')}</dl></div>`; }
+/* Convert NGSS performance-expectation codes (HS-PS2-1) to their PA STEELS equivalents. */
+function toSteels(str){ let n = 0; const out = splitStd(str).map(c => { const k = c.toUpperCase().replace(/\s+/g, ''); if (NGSS2STEELS[k]){ n++; return NGSS2STEELS[k]; } return stdCanon(c); }); return {s:[...new Set(out)].join(', '), n}; }
+function migrateSteels(){
+  let n = 0; const fix = o => { if (o && o.standards){ const r = toSteels(o.standards); n += r.n; o.standards = r.s; } };
+  S.bank.forEach(fix); S.history.forEach(e => { (e.bank || []).forEach(fix); ((e.config || {}).sections || []).forEach(fix); }); (S.config.sections || []).forEach(fix);
+  S.presets.forEach(p => ((p.config || p.cfg || {}).sections || []).forEach(fix));
+  return n;
+}
+/* Keyword suggestions for physics questions */
+const STD_HINTS = [
+  ['3.2.9-12.I', /\b(net force|newton'?s? (second|2nd)|f\s*=\s*ma|acceleration|accelerat|friction|incline|inclined|atwood|pulley|tension|free[- ]body|normal force|projectile|free fall|velocity|kinematic|displacement|inertia|mass)\b/i],
+  ['3.2.9-12.J', /\b(momentum|collision|collide|impulse|recoil|elastic|inelastic)\b/i],
+  ['3.2.9-12.K', /\b(crumple|air ?bag|seat ?belt|helmet|egg drop|minimi[sz]e the force|cushion)\b/i],
+  ['3.2.9-12.L', /\b(gravitation|universal gravit|coulomb|point charge|electrostatic|g\s*m\s*m|inverse[- ]square)\b/i],
+  ['3.2.9-12.M', /\b(electromagnet|magnetic field|induction|induced current|faraday|generator|solenoid|motor)\b/i],
+  ['3.2.9-12.O', /\b(energy (flow|change|transfer)s?|system'?s energy|computational model)\b/i],
+  ['3.2.9-12.P', /\b(kinetic energy|potential energy|ke\b|pe\b|spring|elastic potential|work[- ]energy|joule|mechanical energy|energy)\b/i],
+  ['3.2.9-12.Q', /\b(convert(s|ing)? (energy|one form)|solar (cell|panel)|wind turbine|rube goldberg|efficien)\b/i],
+  ['3.2.9-12.R', /\b(thermal|heat|temperature|specific heat|calorimet|thermodynamic|equilibrium temperature)\b/i],
+  ['3.2.9-12.S', /\b(electric field|magnetic force|charges? (attract|repel)|circuit|resistor|resistance|voltage|current|ohm|capacitor)\b/i],
+  ['3.2.9-12.T', /\b(wave|wavelength|frequency|period|amplitude|wave speed|sound|hertz|lens|refraction|reflection|doppler)\b/i],
+  ['3.2.9-12.U', /\b(digital|analog|binary|transmission|bit|signal)\b/i],
+  ['3.2.9-12.V', /\b(photon|photoelectric|wave[- ]particle|duality|double[- ]slit)\b/i],
+  ['3.2.9-12.W', /\b(ultraviolet|uv|x-?ray|microwave|infrared|ionizing|radiation)\b/i],
+  ['3.2.9-12.X', /\b(fiber optic|sensor|laser|antenna|radio|cell phone|medical imaging|solar cell)\b/i],
+  ['3.2.9-12.H', /\b(nuclear|fission|fusion|radioactiv|half[- ]life|isotope|alpha|beta|gamma decay)\b/i],
+  ['3.3.9-12.D', /\b(orbit|satellite|kepler|planet)\b/i]];
+function suggestStd(q){
+  const txt = [q.title, q.topic, String(q.stem || '').replace(/<[^>]+>|\{[^{}]*\}/g, ' '), (q.options || []).map(o => o.text).join(' '), (q.parts || []).map(p => p.prompt).join(' ')].join(' ');
+  const have = new Set(splitStd(q.standards).map(stdCanon));
+  return STD_HINTS.map(([c, re], i) => ({c, hits:(txt.match(new RegExp(re.source, 'gi')) || []).length, i})).filter(x => x.hits && !have.has(x.c)).sort((a, b) => b.hits - a.hits || a.i - b.i).slice(0, 3).map(x => x.c);
+}
+function stdChipsHTML(q){
+  const cur = splitStd(q.standards), sug = suggestStd(q);
+  return `${cur.length ? `<div class="flex flex-wrap gap-1">${cur.map(c => { const s = stdInfo(c); return `<span class="std-chip${s ? '' : ' unk'}" title="${esc(stdTip(c))}"><b class="mono">${esc(c)}</b>${s ? ` ${esc(s.strand || s.area)}` : ' (not a STEELS code)'}<button data-act="std-rm" data-c="${esc(c)}" aria-label="Remove ${esc(c)}">✕</button></span>`; }).join('')}</div>` : ''}
+    <div class="flex flex-wrap gap-1 items-center">${sug.length ? `<span class="help">Suggested:</span>${sug.map(c => `<button class="std-sug" data-act="std-add" data-c="${c}" title="${esc(stdTip(c))}">+ <b class="mono">${c}</b> ${esc(stdName(c))}</button>`).join('')}` : ''}<button class="btn sm" data-act="std-browse">Browse PA STEELS…</button></div>`;
+}
+function refreshStdChips(){ const q = curQ(), box = $('#std-chips'); if (q && box) box.innerHTML = stdChipsHTML(q); }
+async function stdBrowse(target){
+  const cur = new Set(splitStd(target.get()).map(stdCanon));
+  const r = await modal({title:'PA STEELS standards (grades 9–12)', wide:true,
+    body:`<div class="flex gap-2 mb-2 flex-wrap"><input class="inp flex-1" id="sb-q" placeholder="Search: momentum, waves, 3.2.9-12.I, PS2-1…" style="min-width:220px"><select class="inp" id="sb-area" style="width:auto">${STD_AREAS.map(a => `<option${a === (S.ui.stdArea || 'Physical Science') ? ' selected' : ''}>${esc(a)}</option>`).join('')}<option value="">All areas</option></select></div>
+      <div id="sb-list" style="max-height:52vh;overflow:auto" class="grid gap-1"></div><p class="help mt-2 m-0" id="sb-count"></p>`,
+    onOpen:root => { const draw = () => { const qv = $('#sb-q', root).value.trim().toLowerCase(), ar = $('#sb-area', root).value; let last = '';
+        const list = STEELS.filter(([c, a, st, t, n]) => (!ar || a === ar) && (!qv || [c, st, t, n, a].join(' ').toLowerCase().includes(qv)));
+        $('#sb-list', root).innerHTML = list.map(([c, a, st, t, n]) => { const g = st || a, head = g !== last ? `<div class="font-semibold mt-2">${esc(g)}</div>` : ''; last = g;
+          return head + `<label class="tog items-start"><input type="checkbox" class="sb-c" value="${c}"${cur.has(c) ? ' checked' : ''}><span><b class="mono">${c}</b>${n ? ` <span class="help">(NGSS ${n})</span>` : ''}<div class="help" style="font-size:13.5px">${esc(t)}</div></span></label>`; }).join('') || '<p class="help">No standards match.</p>';
+        $$('.sb-c', root).forEach(x => x.onchange = () => { x.checked ? cur.add(x.value) : cur.delete(x.value); $('#sb-count', root).textContent = `${cur.size} selected`; });
+        $('#sb-count', root).textContent = `${cur.size} selected`; };
+      $('#sb-q', root).addEventListener('input', draw); $('#sb-area', root).addEventListener('change', () => { S.ui.stdArea = $('#sb-area', root).value; draw(); }); draw(); $('#sb-q', root).focus(); },
+    actions:[{label:'Cancel', value:null}, {label:'Use these standards', kind:'primary', run:() => true}]});
+  if (!r) return;
+  const keepOther = splitStd(target.get()).filter(c => !stdInfo(c));
+  target.set([...STEELS.map(x => x[0]).filter(c => cur.has(c)), ...keepOther].join(', '));
+}
+function setQStd(q, v){ q.standards = v; const inp = $('#editor [data-q="standards"]'); if (inp) inp.value = v; afterBankChange(false); refreshStdChips(); }
+Object.assign(ACT, {
+  'std-add':b => { const q = curQ(); if (!q) return; setQStd(q, [...splitStd(q.standards), b.dataset.c].join(', ')); },
+  'std-rm':b => { const q = curQ(); if (!q) return; setQStd(q, splitStd(q.standards).filter(c => c !== b.dataset.c).join(', ')); },
+  'std-browse':() => { const q = curQ(); if (!q) return; stdBrowse({get:() => q.standards, set:v => setQStd(q, v)}); },
+  'std-sec':b => { const i = +b.dataset.i, sec = S.config.sections[i]; if (!sec) return; stdBrowse({get:() => sec.standards, set:v => { sec.standards = v; afterCfgChange(true); }}); }
+});
+/* Coverage: every Physical Science standard, how many bank questions and graded responses touch it */
+function coverageHTML(){
+  const {recs} = collectResponses(), keep = dataFilter(), rs = recs.filter(keep);
+  const area = S.ui.covArea || 'physics';
+  const list = area === 'physics' ? STEELS.filter(r => r[1] === 'Physical Science' && r[0].split('.').pop() >= 'H') : STEELS.filter(r => r[1] === area);
+  let last = '';
+  const rows = list.map(([c, a, st, t]) => { const qs = S.bank.filter(q => !q.retired && splitStd(q.standards).map(stdCanon).includes(c)), rr = rs.filter(r => r.std.map(stdCanon).includes(c)), o = summarize(rr);
+    const tested = new Set(rr.map(r => r.seed)).size, g = st || a, head = g !== last ? `<tr><td colspan="5" class="font-semibold" style="background:var(--soft)">${esc(g)}</td></tr>` : ''; last = g;
+    const nd = draftsFor(c).filter(d => !S.bank.some(q => q.id === d.id)).length;
+    const status = !qs.length ? `<span class="stat lo">No questions</span>${nd ? ` <button class="btn sm" style="min-height:24px;padding:0 8px" data-act="draft-dialog" data-c="${c}">+ ${nd} draft${nd === 1 ? '' : 's'}</button>` : ''}` : !rr.length ? '<span class="stat">Not tested yet</span>' : `<span class="stat ${MASTERY(o.avg)[1] === 'mid' ? '' : MASTERY(o.avg)[1]}">${MASTERY(o.avg)[0]}</span>`;
+    return head + `<tr><td><span class="mono" title="${esc(t)}">${c}</span><div class="help" style="max-width:520px">${esc(t)}</div></td><td>${qs.length ? `<button class="underline" data-act="cov-filter" data-c="${c}">${qs.length}</button>` : '0'}</td><td>${tested}</td><td>${o.n ? pctTxt(o.avg) + ` <span class="help">(${o.n})</span>` : '—'}</td><td>${status}</td></tr>`; }).join('');
+  const none = list.filter(([c]) => !S.bank.some(q => splitStd(q.standards).map(stdCanon).includes(c))).length;
+  return `<div class="card"><div class="card-h py-2"><span>PA STEELS coverage</span><select class="inp" data-d="covArea" aria-label="Which standards" style="width:auto;min-height:30px;padding:2px 8px;font-size:13px"><option value="physics"${area === 'physics' ? ' selected' : ''}>Physics (3.2.9-12.H–X)</option>${STD_AREAS.map(a => `<option${a === area ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div><div class="card-b grid gap-2"><div class="flex flex-wrap items-center gap-2"><p class="help m-0 flex-1">${list.length - none} of ${list.length} standards have questions in your bank. Click a count to see those questions.</p><button class="btn sm" data-act="draft-dialog">Starter drafts for every standard…</button></div><div style="overflow:auto"><table class="gtab w-full"><thead><tr><th>Standard</th><th>Questions</th><th>Tests</th><th>Average</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div></div></div>`;
+}
+ACT['cov-filter'] = b => { S.ui.search = b.dataset.c; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; setWs('bank'); };
+/* ---------- Undo / redo for the question bank ---------- */
+const UNDO = {stack:[], redo:[], last:null, lastAt:0, lastKey:''};
+const bankState = () => JSON.stringify({bank:S.bank, sel:S.config.selected});
+function undoDescribe(a, b){
+  const A = new Map(a.bank.map(q => [q.id, q])), B = new Map(b.bank.map(q => [q.id, q]));
+  const added = b.bank.filter(q => !A.has(q.id)), removed = a.bank.filter(q => !B.has(q.id)), changed = b.bank.filter(q => A.has(q.id) && JSON.stringify(A.get(q.id)) !== JSON.stringify(q));
+  if (removed.length === 1 && !added.length) return {label:`delete “${removed[0].title}”`, key:'del'};
+  if (added.length === 1 && !removed.length) return {label:`add “${added[0].title}”`, key:'add'};
+  if (removed.length || added.length) return {label:`${added.length ? added.length + ' added' : ''}${added.length && removed.length ? ', ' : ''}${removed.length ? removed.length + ' removed' : ''}`, key:'bulk'};
+  if (changed.length === 1) return {label:`edits to “${changed[0].title}”`, key:'edit:' + changed[0].id};
+  if (changed.length) return {label:`changes to ${changed.length} questions`, key:'multi'};
+  return {label:'question selection', key:'sel'};
+}
+function undoTrack(){ // called after every save; records the previous bank state when the bank changed
+  const now = bankState(); if (UNDO.last === null){ UNDO.last = now; renderUndo(); return; }
+  if (now === UNDO.last) return;
+  const d = undoDescribe(JSON.parse(UNDO.last), JSON.parse(now)), t = Date.now();
+  if (!(d.key.startsWith('edit:') && d.key === UNDO.lastKey && t - UNDO.lastAt < 5000 && UNDO.stack.length)) { UNDO.stack.push({state:UNDO.last, label:d.label}); if (UNDO.stack.length > 40) UNDO.stack.shift(); }
+  UNDO.redo = []; UNDO.last = now; UNDO.lastAt = t; UNDO.lastKey = d.key; renderUndo();
+}
+function undoApply(fromStack, toStack, verb){
+  const e = fromStack.pop(); if (!e) return;
+  toStack.push({state:bankState(), label:e.label});
+  const st = JSON.parse(e.state); S.bank = st.bank.map(normalizeQuestion); S.config.selected = st.sel || S.bank.map(q => q.id);
+  if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
+  UNDO.last = bankState(); UNDO.lastKey = ''; S.dirty = true; saveSoon(); if (S.ui.ws === 'bank') renderBank(); else setWs(S.ui.ws); renderUndo();
+  toast(`${verb} ${e.label}`);
+}
+const doUndo = () => undoApply(UNDO.stack, UNDO.redo, 'Undid');
+const doRedo = () => undoApply(UNDO.redo, UNDO.stack, 'Redid');
+function renderUndo(){ const el = $('#undo-bar'); if (!el) return; const u = UNDO.stack[UNDO.stack.length - 1], r = UNDO.redo[UNDO.redo.length - 1];
+  el.innerHTML = `<button class="btn sm ghost" data-act="undo" ${u ? `title="Undo ${esc(u.label)} (Ctrl+Z)"` : 'disabled title="Nothing to undo"'}>↶ Undo</button><button class="btn sm ghost" data-act="redo" ${r ? `title="Redo ${esc(r.label)} (Ctrl+Shift+Z)"` : 'disabled title="Nothing to redo"'}>↷ Redo</button>`; }
+Object.assign(ACT, {undo:() => doUndo(), redo:() => doRedo()});
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' && e.key.toLowerCase() !== 'y') return;
+  const el = e.target; if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return; // let fields keep their own undo
+  if ($('#modal-root').innerHTML) return;
+  e.preventDefault(); (e.key.toLowerCase() === 'y' || e.shiftKey) ? doRedo() : doUndo();
+});
+/* ---------- Search everything (Ctrl+K) ---------- */
+const CMDS = [
+  ['Go to the question bank', 'ws bank', () => setWs('bank')], ['Go to the test generator', 'ws gen make exam', () => setWs('gen')],
+  ['Go to grading', 'ws grade enter answers', () => setWs('grade')], ['Go to the test library', 'ws lib saved tests', () => setWs('lib')], ['Go to data', 'ws data analysis results', () => setWs('data')],
+  ['Add a question', 'new create', () => { setWs('bank'); ACT['add-q'](); }],
+  ['Starter drafts by standard', 'draft steels', () => ACT['draft-dialog']()],
+  ['Find duplicate questions', 'dups', () => ACT['find-dups']()],
+  ['Backup and restore', 'backup restore point', () => backupDialog()],
+  ['Share or import questions', 'pack export import json hub', () => hubDialog()],
+  ['Scan bubble sheets', 'scan camera phone print', () => { setWs('grade'); ACT['g-scan'](); }],
+  ['Export to gradebook', 'csv powerschool canvas classroom', () => { setWs('grade'); ACT['g-gradebook'](); }],
+  ['Import Google Forms or LMS results', 'csv import', () => { setWs('grade'); ACT['g-import'](); }],
+  ['Phone scanner (use this on your phone)', 'phone camera scan bubble mobile', () => phoneScanner()],
+  ['Paste phone scans', 'phone codes scan bubble', () => { setWs('grade'); phonePasteDialog(); }],
+  ['Classes and rosters', 'roster students sis', () => ACT.rosters()],
+  ['Browser storage', 'space full meter', () => storageDialog()],
+  ['Turn simple mode on or off', 'simple advanced', () => ACT.simple()],
+  ['Help for this screen', 'help', () => ACT.help()], ['Take the tour', 'tour guide', () => tourDialog(0)],
+  ['Undo', 'undo ctrl z', () => doUndo()], ['Redo', 'redo ctrl y', () => doRedo()]
+];
+function searchItems(q){
+  const toks = q.toLowerCase().split(/\s+/).filter(Boolean), hit = (...xs) => { const h = xs.join(' ').toLowerCase(); return toks.every(t => h.includes(t)); };
+  const out = [], take = (kind, list, n) => list.slice(0, n).forEach(x => out.push(Object.assign({kind}, x)));
+  take('Actions', CMDS.filter(c => !toks.length || hit(c[0], c[1])).map(c => ({label:c[0], go:c[2]})), toks.length ? 6 : 12);
+  if (!toks.length) return out;
+  take('Questions', S.bank.filter(x => hit(x.title, x.topic, x.stem, x.standards, x.id)).map(x => ({label:x.title || 'Untitled question', sub:[x.topic, x.standards].filter(Boolean).join(' · '), go:() => ACT['go-q']({dataset:{id:x.id}})})), 8);
+  take('Saved tests', S.history.filter(e => hit(e.title, e.className, e.given, e.date, e.seed)).map(e => ({label:e.title || 'Untitled test', sub:[e.className, e.given || (e.date || '').slice(0, 10)].filter(Boolean).join(' · '), go:() => { setWs('lib'); ACT['lib-sel']({dataset:{id:e.id}}); }})), 6);
+  let studs = []; try { studs = studentSummaries(); } catch {}
+  const seen = new Set(studs.map(x => x.name.toLowerCase()));
+  const rost = S.rosters.flatMap(r => (r.students || []).map(st => ({name:typeof st === 'string' ? st : st.name, cls:r.name}))).filter(x => x.name && !seen.has(x.name.toLowerCase()));
+  take('Students', [...studs.filter(x => hit(x.name, x.cls)).map(x => ({label:x.name, sub:`${x.cls || ''} · ${x.tl.length} test${x.tl.length === 1 ? '' : 's'}`, go:() => { setWs('data'); S.ui.dview = 's'; ACT['stu-open']({dataset:{id:x.sid}}); }})),
+    ...rost.filter(x => hit(x.name, x.cls)).map(x => ({label:x.name, sub:`${x.cls} · no graded tests yet`, go:() => ACT.rosters()}))], 6);
+  take('Standards', STEELS.filter(r => hit(r[0], r[3], r[4] || '')).map(r => ({label:r[0], sub:r[3].length > 90 ? r[3].slice(0, 88) + '…' : r[3], go:() => { S.ui.search = r[0]; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; setWs('bank'); renderSidebar(); toast(`Showing questions tagged ${r[0]}`); }})), 5);
+  return out;
+}
+async function searchDialog(){
+  if ($('#modal-root').innerHTML) return;
+  let items = [], cur = 0;
+  const r = await modal({title:'Search everything', wide:true,
+    body:`<input class="inp w-full" id="cmd-q" autofocus placeholder="Questions, saved tests, students, standards or actions…" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off">
+      <div id="cmd-list" role="listbox" aria-label="Results" class="cmd-list"></div><p class="help m-0 mt-2">↑ ↓ to move, Enter to open, Esc to close. Open this anywhere with Ctrl+K (⌘K on a Mac).</p>`,
+    onOpen:root => {
+      const inp = $('#cmd-q', root), list = $('#cmd-list', root);
+      const pick = i => { root.dataset.pick = i; $('.mbox [data-mi="0"]', root).click(); };
+      const draw = () => { let last = '';
+        list.innerHTML = items.length ? items.map((x, i) => `${x.kind !== last ? `<div class="cmd-h" role="presentation">${esc(last = x.kind)}</div>` : ''}<div class="cmd-i" role="option" id="cmd-${i}" data-i="${i}" aria-selected="${i === cur}"><b>${esc(x.label)}</b>${x.sub ? `<span class="help">${esc(x.sub)}</span>` : ''}</div>`).join('') : '<p class="help m-0 p-2">Nothing matches.</p>';
+        inp.setAttribute('aria-activedescendant', items.length ? 'cmd-' + cur : '');
+        const a = $(`#cmd-${cur}`, list); if (a) a.scrollIntoView({block:'nearest'});
+        $$('.cmd-i', list).forEach(el => { el.onmousedown = e => e.preventDefault(); el.onclick = () => pick(+el.dataset.i); }); };
+      const run = () => { items = searchItems(inp.value.trim()); cur = 0; draw(); };
+      inp.oninput = run;
+      inp.onkeydown = e => {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); if (items.length){ cur = (cur + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length; draw(); } }
+        else if (e.key === 'Enter'){ e.preventDefault(); if (items[cur]) pick(cur); }
+      };
+      run();
+    },
+    actions:[{label:'Close', value:null, run:root => { const v = root.dataset.pick; delete root.dataset.pick; return v == null ? null : items[+v]; }}]});
+  if (r && r.go) r.go();
+}
+ACT.search = () => searchDialog();
+document.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k'){ e.preventDefault(); searchDialog(); }
+});
+/* ---------- Import class rosters from a SIS export ---------- */
+function sisPick(head, re, not){ return head.findIndex(h => re.test(h) && !(not && not.test(h))); }
+async function sisImportDialog(){
+  let rows = [], head = [];
+  const opts = (sel, blank) => (blank ? `<option value="">${blank}</option>` : '') + head.map((h, i) => `<option value="${i}"${String(sel) === String(i) ? ' selected' : ''}>${esc(h || 'Column ' + (i + 1))}</option>`).join('');
+  const read = root => ({n:$('#si-n', root).value, id:$('#si-id', root).value, c:$('#si-c', root).value, c2:$('#si-c2', root).value, flip:$('#si-flip', root).checked, fi:sisPick(head, /first/i), la:sisPick(head, /last/i, /login|updated/i)});
+  const r = await modal({title:'Import classes from your SIS', wide:true,
+    body:`<p class="help">Export a class list (CSV) from PowerSchool, Infinite Campus, Skyward, Schoology, Canvas or Google Classroom, with one row per student and a column for the period or section. Paste it or choose the file.</p>
+      <input type="file" id="si-file" accept=".csv,.tsv,.txt" class="mb-2"><textarea class="inp mono" id="si-text" rows="6" placeholder="Paste the export here, including the header row"></textarea>
+      <div id="si-map" class="mt-3"></div>`,
+    onOpen:root => {
+      const draw = () => { rows = parseCSV($('#si-text', root).value); head = (rows[0] || []).map(x => String(x).trim()); const box = $('#si-map', root);
+        if (rows.length < 2){ box.innerHTML = ''; return; }
+        const first = sisPick(head, /first/i), last = sisPick(head, /last/i, /login|updated/i), full = sisPick(head, /^(student\s*)?(full\s*)?name$|^student$/i);
+        const id = sisPick(head, /student\s*(number|id|#)|^id$|sis|local id|state id/i), email = sisPick(head, /e-?mail/i), cls = sisPick(head, /period|section|class|block|expression|hour/i, /name/i);
+        box.innerHTML = `<div class="grid sm:grid-cols-2 gap-3">
+          <label class="fld"><span class="fld-l">Student name</span><select class="inp" id="si-n">${first >= 0 && last >= 0 ? '<option value="fl" selected>First name + Last name</option>' : ''}${opts(first >= 0 && last >= 0 ? '' : full >= 0 ? full : 0)}</select></label>
+          <label class="fld"><span class="fld-l">Student ID or email (for gradebook exports)</span><select class="inp" id="si-id">${opts(id >= 0 ? id : email >= 0 ? email : '', '(none)')}</select></label>
+          <label class="fld"><span class="fld-l">Class / period column</span><select class="inp" id="si-c">${opts(cls >= 0 ? cls : '', '(one class for everyone)')}</select></label>
+          <label class="fld"><span class="fld-l">Add the course name too (optional)</span><select class="inp" id="si-c2">${opts('', '(no)')}</select></label></div>
+          <label class="tog mt-2"><input type="checkbox" id="si-flip" checked>Turn “Last, First” into “First Last”</label>
+          <div id="si-prev" class="help mt-2"></div>`;
+        const preview = () => { const g = sisGroups(rows, read(root)); $('#si-prev', root).innerHTML = g.length ? `${g.reduce((a, x) => a + x.students.length, 0)} students in ${g.length} class${g.length === 1 ? '' : 'es'}: ${g.map(x => `<b>${esc(x.name)}</b> (${x.students.length})`).join(', ')}` : 'No students found yet.'; };
+        $$('#si-map select, #si-map input', root).forEach(x => x.addEventListener('change', preview)); preview(); };
+      $('#si-text', root).addEventListener('input', draw);
+      $('#si-file', root).addEventListener('change', async e => { const f = e.target.files[0]; if (f){ $('#si-text', root).value = await readFileText(f); draw(); } });
+    },
+    actions:[{label:'Cancel', value:null}, {label:'Import classes', kind:'primary', run:root => { if (rows.length < 2){ toast('Paste or choose an export first', 'error'); return false; } const g = sisGroups(rows, read(root)); if (!g.length){ toast('No student names found in that column', 'error'); return false; } return g; }}]});
+  if (!r) return;
+  let newC = 0, newS = 0;
+  r.forEach(g => { let ro = S.rosters.find(x => x.name.toLowerCase() === g.name.toLowerCase());
+    if (!ro){ ro = {id:uid(), name:g.name, students:[], ids:{}}; S.rosters.push(ro); newC++; }
+    ro.ids = ro.ids || {}; const have = new Set(ro.students.map(n => n.toLowerCase()));
+    g.students.forEach(st => { if (!have.has(st.name.toLowerCase())){ ro.students.push(st.name); have.add(st.name.toLowerCase()); newS++; } if (st.id) ro.ids[st.name.toLowerCase()] = st.id; }); });
+  saveSoon(); if (S.ui.ws === 'grade') renderGrade();
+  toast(`Imported ${newS} student${newS === 1 ? '' : 's'} into ${r.length} class${r.length === 1 ? '' : 'es'}${newC ? ` (${newC} new)` : ''}`, 'success');
+}
+function sisGroups(rows, m){
+  const groups = new Map();
+  rows.slice(1).forEach(row => { let name = m.n === 'fl' ? `${(row[m.fi] || '').trim()} ${(row[m.la] || '').trim()}`.trim() : String(row[+m.n] || '').trim();
+    if (m.flip && /^[^,]+,\s*[^,]+$/.test(name)){ const [l, f] = name.split(','); name = `${f.trim()} ${l.trim()}`; }
+    name = name.replace(/\s+/g, ' '); if (!name) return;
+    let cls = m.c !== '' ? String(row[+m.c] || '').trim() : 'Imported class'; if (/^\d+[A-Za-z]?$/.test(cls)) cls = 'Period ' + cls;
+    if (m.c2 !== '' && row[+m.c2]) cls = `${String(row[+m.c2]).trim()} · ${cls}`;
+    if (!cls) cls = 'Imported class';
+    if (!groups.has(cls)) groups.set(cls, []);
+    groups.get(cls).push({name, id:m.id !== '' ? String(row[+m.id] || '').trim() : ''}); });
+  return [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, {numeric:true})).map(([name, students]) => ({name, students}));
+}
+ACT['sis-import'] = () => sisImportDialog();
+/* ---------- Starter question drafts by standard ---------- */
+let DRAFTS = null;
+const draftsFor = c => { DRAFTS = DRAFTS || draftLibrary(); return (DRAFTS[c] || []).map((q, i) => Object.assign({}, q, {id:`draft-${c}-${i}`, standards:c})); };
+const draftCodes = () => { DRAFTS = DRAFTS || draftLibrary(); return Object.keys(DRAFTS); };
+function addDrafts(list){
+  let n = 0; list.forEach(raw => { if (S.bank.some(q => q.id === raw.id)) return; const q = normalizeQuestion(clone(raw)); q.draft = true; S.bank.push(q); n++; });
+  if (n){ S.dirty = true; saveSoon(); }
+  return n;
+}
+async function draftDialog(only){
+  const codes = (only ? [only] : draftCodes());
+  const r = await modal({title:only ? `Starter drafts for ${only}` : 'Starter question drafts by standard', wide:true,
+    body:`<p class="help">Ready-made questions with randomized numbers, written for the PA STEELS physics standards. They go into your bank marked <b>Draft</b> and are not added to the current exam. Check the numbers and wording, then click “Mark reviewed”.</p>
+      <div style="max-height:56vh;overflow:auto" class="grid gap-2">${codes.map(c => { const ds = draftsFor(c), cov = S.bank.filter(q => splitStd(q.standards).map(stdCanon).includes(c) && !q.draft).length;
+        return `<div class="boxrow"><div><b class="mono">${c}</b> <span class="help">${esc(stdName(c))} · ${cov ? `${cov} question${cov === 1 ? '' : 's'} already in your bank` : '<b style="color:var(--hot)">no questions yet</b>'}</span></div>${ds.map(d => { const have = S.bank.some(q => q.id === d.id);
+          return `<label class="tog items-start"><input type="checkbox" class="dr-c" value="${esc(d.id)}"${have ? ' disabled checked' : !cov ? ' checked' : ''}><span>${esc(d.title)} <span class="help">· ${TYPE_LABEL[d.type]} · ${LEVEL_LABEL[d.level] || ''}${have ? ' · already added' : ''}</span></span></label>`; }).join('')}</div>`; }).join('')}</div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Add to my bank', kind:'primary', run:root => $$('.dr-c', root).filter(x => x.checked && !x.disabled).map(x => x.value)}]});
+  if (!r) return;
+  if (!r.length){ toast('Nothing new selected'); return; }
+  const all = codes.flatMap(draftsFor), n = addDrafts(all.filter(d => r.includes(d.id)));
+  rerender(); toast(`Added ${n} draft question${n === 1 ? '' : 's'} to your bank. Look for the Draft tag.`, 'success');
+}
+Object.assign(ACT, {
+  'draft-dialog':b => draftDialog(b && b.dataset.c),
+  'draft-ok':b => { const q = S.bank.find(x => x.id === b.dataset.id); if (!q) return; q.draft = false; S.dirty = true; saveSoon(); rerender(); toast('Marked reviewed'); }
+});
+/* ---------- Bubble-sheet scanning ----------
+   Scan sheets are drawn as one SVG with four solid corner squares. A photo is lined up on those squares
+   (a perspective transform), then every bubble is measured for how dark it is. Units: 1 = 0.01 in. */
+const SC = {W:770, H:1020, fid:40, fids:[[30, 30], [740, 30], [30, 990], [740, 990]], cols:[60, 300, 540], top:200, rowH:26, rows:29, bx:42, bdx:30, r:10, bits:16, bitX:430, bitY:96, bitS:14, bitDX:20};
+const scanChoices = it => it.type === 'true-false' ? ['T', 'F'] : (it.type === 'multiple-choice' || it.type === 'multi-select') ? it.options.map(o => o.letter) : null;
+function scanLayout(ver){
+  const items = ver.sections.flatMap(s => s.items), cells = [];
+  let i = 0;
+  items.forEach(it => { const col = Math.floor(i / SC.rows), row = i % SC.rows; if (col >= SC.cols.length) return;
+    cells.push({it, x:SC.cols[col], y:SC.top + row * SC.rowH, ch:scanChoices(it)}); i++; });
+  return {cells, overflow:items.length > SC.cols.length * SC.rows};
+}
+function scanCode(verIdx, rosterIdx, stuIdx){ // 4 bits version, 3 bits class, 7 bits student (0 = blank), 2 check bits
+  const v = (verIdx & 15) | ((rosterIdx & 7) << 4) | ((stuIdx & 127) << 7); const ones = v.toString(2).split('1').length - 1;
+  return v | ((ones & 3) << 14);
+}
+function scanDecode(bits){ let v = 0; bits.forEach((b, i) => { if (b) v |= 1 << i; }); const body = v & 0x3fff, ones = body.toString(2).split('1').length - 1;
+  return {ok:((v >> 14) & 3) === (ones & 3), ver:body & 15, roster:(body >> 4) & 7, stu:(body >> 7) & 127}; }
+function scanSheetSVG(ver, cfg, name, code){
+  const L = scanLayout(ver), t = esc(cfg.title || 'Physics Exam');
+  let g = SC.fids.map(([x, y]) => `<rect x="${x - SC.fid / 2}" y="${y - SC.fid / 2}" width="${SC.fid}" height="${SC.fid}" fill="#000"/>`).join('');
+  g += `<text x="70" y="44" font-size="22" font-weight="700">${t}</text><text x="70" y="68" font-size="13" fill="#444">Answer sheet · Version ${esc(ver.letter)} · Fill each bubble completely with a dark pencil or pen.</text>`;
+  g += `<text x="70" y="112" font-size="14">Name</text><line x1="112" y1="114" x2="400" y2="114" stroke="#000" stroke-width="1"/>${name ? `<text x="118" y="110" font-size="16" font-weight="600">${esc(name)}</text>` : ''}`;
+  for (let b = 0; b < SC.bits; b++){ const on = (code >> b) & 1; g += `<rect x="${SC.bitX + b * SC.bitDX}" y="${SC.bitY}" width="${SC.bitS}" height="${SC.bitS}" fill="${on ? '#000' : 'none'}" stroke="${on ? '#000' : '#bbb'}" stroke-width="1"/>`; }
+  g += `<text x="${SC.bitX}" y="${SC.bitY + 32}" font-size="10" fill="#888">Scan code · do not write here</text>`;
+  g += `<text x="70" y="150" font-size="11" fill="#555">Written answers (numbers, words, matching, ranking) go on the test itself; your teacher enters those.</text>`;
+  L.cells.forEach(c => { const y = c.y; g += `<text x="${c.x + 28}" y="${y + 4}" font-size="13" font-weight="700" text-anchor="end">${c.it.num}</text>`;
+    if (c.ch) c.ch.forEach((l, j) => { const cx = c.x + SC.bx + j * SC.bdx; g += `<circle cx="${cx}" cy="${y}" r="${SC.r}" fill="none" stroke="#222" stroke-width="1.3"/><text x="${cx}" y="${y + 3.5}" font-size="9.5" text-anchor="middle" fill="#9aa">${l}</text>`; });
+    else g += `<text x="${c.x + SC.bx - 8}" y="${y + 4}" font-size="10.5" fill="#999">${esc(TYPE_LABEL[c.it.type])}: on the test</text>`; });
+  return `<svg class="scan-svg" viewBox="0 0 ${SC.W} ${SC.H}" xmlns="http://www.w3.org/2000/svg" font-family="Inter, Arial, sans-serif">${g}</svg>`;
+}
+const scanPage = (ver, cfg, name, code) => `<div class="paper scanp">${scanSheetSVG(ver, cfg, name, code)}</div>`;
+
+/* --- image analysis --- */
+function solve8(A, b){ // Gaussian elimination
+  const n = b.length; for (let i = 0; i < n; i++){ let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]]; if (Math.abs(A[i][i]) < 1e-12) return null;
+    for (let r = 0; r < n; r++){ if (r === i) continue; const f = A[r][i] / A[i][i]; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; } }
+  return b.map((v, i) => v / A[i][i]);
+}
+function homography(src, dst){ const A = [], b = [];
+  src.forEach(([x, y], i) => { const [u, v] = dst[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); });
+  const h = solve8(A, b); return h && (([x, y]) => { const w = h[6] * x + h[7] * y + 1; return [(h[0] * x + h[1] * y + h[2]) / w, (h[3] * x + h[4] * y + h[5]) / w]; }); }
+async function loadScanImage(file){
+  const url = URL.createObjectURL(file);
+  try { const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('Could not open that image')); im.src = url; });
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k);
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, w, h);
+    return {data:cx.getImageData(0, 0, w, h), w, h, thumb:cv.toDataURL('image/jpeg', 0.5)}; }
+  finally { URL.revokeObjectURL(url); }
+}
+function scanGeom(img){
+  const {w, h} = img, d = img.data.data, g = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) g[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  // paper brightness map: 90th percentile in tiles, bilinear
+  const T = 12, tw = Math.ceil(w / T), th = Math.ceil(h / T), paper = new Float32Array(T * T);
+  for (let ty = 0; ty < T; ty++) for (let tx = 0; tx < T; tx++){ const vals = []; for (let y = ty * th; y < Math.min(h, (ty + 1) * th); y += 2) for (let x = tx * tw; x < Math.min(w, (tx + 1) * tw); x += 2) vals.push(g[y * w + x]); vals.sort((a, b) => a - b); paper[ty * T + tx] = vals.length ? Math.max(60, vals[Math.floor(vals.length * 0.9)]) : 255; }
+  const paperAt = (x, y) => { const fx = Math.min(T - 1.001, Math.max(0, x / tw - 0.5)), fy = Math.min(T - 1.001, Math.max(0, y / th - 0.5)), x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0, P = (a, b) => paper[Math.min(T - 1, b) * T + Math.min(T - 1, a)];
+    return P(x0, y0) * (1 - ax) * (1 - ay) + P(x0 + 1, y0) * ax * (1 - ay) + P(x0, y0 + 1) * (1 - ax) * ay + P(x0 + 1, y0 + 1) * ax * ay; };
+  const dark = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) dark[y * w + x] = g[y * w + x] < paperAt(x, y) * 0.55 ? 1 : 0;
+  // connected components of dark pixels -> solid squares
+  const lab = new Int32Array(w * h), blobs = [], stack = [];
+  for (let s = 0; s < w * h; s++){ if (!dark[s] || lab[s]) continue; const id = blobs.length + 1; let n = 0, x0 = w, y0 = h, x1 = 0, y1 = 0, sx = 0, sy = 0; stack.push(s); lab[s] = id;
+    while (stack.length){ const p = stack.pop(), px = p % w, py = (p - px) / w; n++; sx += px; sy += py; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py;
+      for (const q of [p - 1, p + 1, p - w, p + w]){ if (q < 0 || q >= w * h || lab[q] || !dark[q]) continue; if ((q === p - 1 && px === 0) || (q === p + 1 && px === w - 1)) continue; lab[q] = id; stack.push(q); } }
+    const bw = x1 - x0 + 1, bh = y1 - y0 + 1; if (n > 30) blobs.push({n, cx:sx / n, cy:sy / n, bw, bh, fill:n / (bw * bh), asp:bw / bh}); }
+  const sq = blobs.filter(b => b.fill > 0.7 && b.asp > 0.6 && b.asp < 1.6 && b.n > w * h * 0.0004 && b.n < w * h * 0.03).sort((a, b) => b.n - a.n).slice(0, 10);
+  if (sq.length < 4) return {error:'Could not find the four black corner squares. Make sure the whole sheet is in the photo, flat and well lit.'};
+  const med = sq.slice(0, 4).map(b => b.n).sort((a, b) => a - b)[1], cand = sq.filter(b => b.n > med * 0.45 && b.n < med * 2.2);
+  const corners = [[0, 0], [w, 0], [0, h], [w, h]].map(([X, Y]) => cand.slice().sort((a, b) => Math.hypot(a.cx - X, a.cy - Y) - Math.hypot(b.cx - X, b.cy - Y))[0]);
+  if (new Set(corners).size < 4) return {error:'Could not tell the corner squares apart. Retake the photo straight on, with the whole page showing.'};
+  const H = homography(SC.fids, corners.map(b => [b.cx, b.cy])); if (!H) return {error:'The sheet is too tilted to read. Retake the photo straight on.'};
+  const fillAt = (x, y, rad) => { const [cx, cy] = H([x, y]), [ex] = H([x + rad, y]), [, ey] = H([x, y + rad]), rx = Math.abs(ex - cx), ry = Math.abs(ey - cy); let n = 0, k = 0;
+    for (let yy = Math.floor(cy - ry); yy <= cy + ry; yy++) for (let xx = Math.floor(cx - rx); xx <= cx + rx; xx++){ if (xx < 0 || yy < 0 || xx >= w || yy >= h) continue; if (((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 > 1) continue; n++; if (g[yy * w + xx] < paperAt(xx, yy) * 0.62) k++; }
+    return n ? k / n : 0; };
+  const bits = []; for (let b = 0; b < SC.bits; b++) bits.push(fillAt(SC.bitX + b * SC.bitDX + SC.bitS / 2, SC.bitY + SC.bitS / 2, SC.bitS * 0.32) > 0.5);
+  return {fillAt, bits};
+}
+function analyzeScan(img, ver){
+  const G = scanGeom(img); if (G.error) return G;
+  return readCells(scanDecode(G.bits), ver, (c, j) => G.fillAt(c.x + SC.bx + j * SC.bdx, c.y, SC.r * 0.62));
+}
+function readCells(code, ver, fill){
+  const L = scanLayout(ver), answers = {}, flags = [];
+  L.cells.forEach(c => { if (!c.ch) return; const f = c.ch.map((l, j) => fill(c, j)); const mx = Math.max(...f);
+    const marked = c.ch.filter((l, j) => f[j] > 0.42 && f[j] > mx * 0.55);
+    if (c.it.type === 'multi-select'){ answers[c.it.num] = marked.join(''); }
+    else if (marked.length === 1) answers[c.it.num] = marked[0];
+    else if (marked.length > 1){ answers[c.it.num] = ''; flags.push(`${c.it.num}: more than one bubble`); }
+    else { answers[c.it.num] = ''; if (mx > 0.25) flags.push(`${c.it.num}: faint mark`); } });
+  return {code, answers, flags};
+}
+/* --- phone handoff: the phone reads every possible bubble and sends a short text line per sheet; the computer matches it to the test --- */
+const PH_MAXOPT = 6, PH_SLOTS = SC.cols.length * SC.rows;
+function phoneRead(img){
+  const G = scanGeom(img); if (G.error) return G;
+  let v = 0; G.bits.forEach((b, i) => { if (b) v |= 1 << i; });
+  let marks = '', n = 0;
+  for (let slot = 0; slot < PH_SLOTS; slot++){ const x = SC.cols[Math.floor(slot / SC.rows)], y = SC.top + (slot % SC.rows) * SC.rowH;
+    for (let j = 0; j < PH_MAXOPT; j++){ const f = G.fillAt(x + SC.bx + j * SC.bdx, y, SC.r * 0.62); if (f < 0.15) continue;
+      marks += (slot * PH_MAXOPT + j).toString(36).padStart(2, '0') + Math.min(9, Math.round(f * 10)); if (f > 0.42) n++; } }
+  return {line:`PG1-${v.toString(16).padStart(4, '0')}-${marks}`, code:scanDecode(G.bits), marks:n};
+}
+function phoneParse(text){
+  return String(text || '').split(/[\s,;]+/).map(t => t.trim()).filter(t => /^PG1-[0-9a-f]{4}-[0-9a-z]*$/i.test(t)).map(t => {
+    const [, hex, m] = t.split('-'), v = parseInt(hex, 16), bits = []; for (let i = 0; i < SC.bits; i++) bits.push(!!(v >> i & 1));
+    const f = {}; for (let i = 0; i + 3 <= m.length; i += 3) f[parseInt(m.slice(i, i + 2), 36)] = +m[i + 2] / 10;
+    return {code:scanDecode(bits), f};
+  });
+}
+function phoneToResults(text){
+  const sheets = phoneParse(text), out = [];
+  sheets.forEach((sh, i) => {
+    const ver = sh.code.ok && S.gen[sh.code.ver] ? S.gen[sh.code.ver] : gradeVer(); if (!ver){ out.push({file:`Sheet ${i + 1}`, error:'Make a test first.'}); return; }
+    const slotOf = c => SC.cols.indexOf(c.x) * SC.rows + Math.round((c.y - SC.top) / SC.rowH);
+    const r = readCells(sh.code, ver, (c, j) => sh.f[slotOf(c) * PH_MAXOPT + j] || 0);
+    r.ver = ver; r.file = `Phone sheet ${i + 1}`; r.thumb = '';
+    if (sh.code.ok && sh.code.stu){ const ro = S.rosters[sh.code.roster]; const n = ro && ro.students[sh.code.stu - 1]; if (n){ r.who = n; r.cls = ro.name; } }
+    out.push(r);
+  });
+  return out;
+}
+async function phoneScanner(){
+  const lines = [];
+  await modal({title:'Phone scanner', wide:true,
+    body:`<p class="m-0 mb-2">Photograph each bubble sheet. This phone reads the bubbles and makes a short code for each sheet. Then send the codes to your computer and paste them into <b>Grading → Enter answers → Paste phone scans</b>. No pictures leave this phone.</p>
+      <div class="flex flex-wrap gap-2 items-center"><label class="btn primary">Take photo of a sheet…<input type="file" id="ph-files" accept="image/*" capture="environment" multiple hidden></label><span class="help" id="ph-status" aria-live="polite"></span></div>
+      <div id="ph-list" class="grid gap-1 mt-2"></div>
+      <div class="boxrow mt-3"><b>Send to your computer</b><span class="help">Share opens your phone’s share menu (email it to yourself, AirDrop, Messages or Google Keep). Copy works if your phone and computer share a clipboard.</span>
+        <textarea class="inp mono" id="ph-out" rows="4" readonly aria-label="Scan codes to send"></textarea>
+        <div class="flex flex-wrap gap-2"><button class="btn primary" id="ph-share" disabled>Share…</button><button class="btn" id="ph-copy" disabled>Copy</button><a class="btn" id="ph-mail" aria-disabled="true">Email to myself</a><button class="btn ghost" id="ph-clear" disabled>Start over</button></div></div>`,
+    onOpen:root => {
+      const out = () => lines.map(x => x.line).join('\n');
+      const draw = () => { $('#ph-list', root).innerHTML = lines.map((x, i) => `<div class="flex gap-2 items-center text-[13px]"><b>Sheet ${i + 1}</b><span class="help">${x.code.ok ? (x.code.stu ? `version ${'ABCDEFGHIJKLMNOP'[x.code.ver]}, class ${x.code.roster + 1}, student ${x.code.stu}` : `version ${'ABCDEFGHIJKLMNOP'[x.code.ver]}, name written in`) : 'scan code unreadable, you can pick the student on the computer'} · ${x.marks} filled bubble${x.marks === 1 ? '' : 's'}</span></div>`).join('');
+        const t = out(); $('#ph-out', root).value = t; ['#ph-share', '#ph-copy', '#ph-clear'].forEach(id => { $(id, root).disabled = !lines.length; });
+        const m = $('#ph-mail', root); m.href = lines.length ? `mailto:?subject=${encodeURIComponent('PhysGen phone scans')}&body=${encodeURIComponent(t)}` : '#'; m.setAttribute('aria-disabled', !lines.length); };
+      $('#ph-files', root).addEventListener('change', async e => { const files = [...e.target.files]; e.target.value = '';
+        for (const f of files){ $('#ph-status', root).textContent = 'Reading the sheet…'; try { const img = await loadScanImage(f), r = phoneRead(img); if (r.error) toast(r.error, 'error'); else { lines.push(r); toast(`Sheet ${lines.length} read`, 'success'); } } catch (err){ toast(err.message || 'Could not read that photo', 'error'); } }
+        $('#ph-status', root).textContent = lines.length ? `${lines.length} sheet${lines.length === 1 ? '' : 's'} read` : ''; draw(); });
+      $('#ph-share', root).onclick = async () => { const t = out(); if (navigator.share){ try { await navigator.share({title:'PhysGen phone scans', text:t}); return; } catch (e){ if (e && e.name === 'AbortError') return; } } const ok = await copyText(t); toast(ok ? 'Sharing is not available here, so the codes were copied instead' : 'Could not share or copy', ok ? 'success' : 'error'); };
+      $('#ph-copy', root).onclick = async () => { const ok = await copyText(out()); toast(ok ? 'Copied' : 'Copy failed', ok ? 'success' : 'error'); };
+      $('#ph-clear', root).onclick = () => { lines.length = 0; draw(); };
+      draw();
+    },
+    actions:[{label:'Close', value:null}]});
+}
+async function phonePasteDialog(){
+  const v0 = gradeVer(); if (!v0) return;
+  let results = [];
+  await modal({title:'Scan with a phone', wide:true,
+    body:`<div class="boxrow mb-3"><b>On your phone</b><span class="help">1. Open this same PhysGen page on your phone. 2. Open search (the Search button at the top) and choose <b>Phone scanner</b>, or tap the button below if you are on the phone now. 3. Photograph each sheet. 4. Tap <b>Share</b> and send the codes to yourself (email works everywhere).</span><div><button class="btn" id="pp-phone">I’m on my phone: open the phone scanner</button></div></div>
+      <div class="boxrow"><b>On this computer</b><span class="help">Paste the codes from your phone. Sheets printed for a class are matched to students automatically.</span>
+        <textarea class="inp mono" id="pp-text" rows="5" placeholder="PG1-…" aria-label="Codes from the phone"></textarea><div><button class="btn primary" id="pp-read">Read codes</button></div>
+        <div id="sc-results" class="grid gap-2"></div></div>`,
+    onOpen:root => {
+      $('#pp-phone', root).onclick = () => { root.dataset.pick = 'phone'; $('.mbox [data-mi="0"]', root).click(); };
+      $('#pp-read', root).onclick = () => { results = phoneToResults($('#pp-text', root).value); if (!results.length){ toast('No phone codes found. They start with PG1-', 'error'); return; } drawResults(root, results); };
+      root.addEventListener('change', e => { const s = e.target.closest('.sc-who'); if (s) results[+s.dataset.i].who = s.value; });
+      root.addEventListener('click', e => { if (e.target.closest('#sc-apply')){ applyScans(results); drawResults(root, results.filter(r => !r.applied)); results = results.filter(r => !r.applied); } });
+    },
+    actions:[{label:'Close', value:null, run:root => { const v = root.dataset.pick; delete root.dataset.pick; return v || null; }}]}).then(v => { if (v === 'phone') phoneScanner(); });
+}
+ACT['g-phone'] = () => phonePasteDialog();
+ACT['phone-scan'] = () => phoneScanner();
+/* --- dialog --- */
+async function scanDialog(){
+  const v0 = gradeVer(); if (!v0) return;
+  const rosterOpts = S.rosters.map((r, i) => `<option value="${i}"${S.ui.groster === r.id ? ' selected' : ''}>${esc(r.name)} (${r.students.length})</option>`).join('');
+  const results = [];
+  await modal({title:'Bubble sheets: print and scan', wide:true,
+    body:`<div class="boxrow mb-3"><b>1. Print scan sheets</b><span class="help">Multiple choice, multiple select and true/false questions get bubbles. Written answers stay on the test. Sheets printed for a class carry each student’s name and a scan code, so they are matched automatically.</span>
+        <div class="flex flex-wrap gap-2 items-end"><label class="fld"><span class="fld-l">Version</span><select class="inp" id="sc-ver" style="width:auto">${S.gen.map(g => `<option${g.letter === v0.letter ? ' selected' : ''}>${g.letter}</option>`).join('')}</select></label>
+        <label class="fld"><span class="fld-l">For</span><select class="inp" id="sc-for" style="width:auto"><option value="blank">Blank sheets (names written in)</option>${rosterOpts}</select></label>
+        <label class="fld" id="sc-nwrap"><span class="fld-l">How many</span><input class="inp" type="number" id="sc-n" min="1" max="200" value="30" style="width:90px"></label>
+        <button class="btn" id="sc-print">Print sheets</button></div></div>
+      <div class="boxrow"><b>2. Scan</b><span class="help">Take a photo of each sheet, straight on, with all four black corner squares showing. On a phone or tablet the button opens the camera; on a computer, choose photos (many at once is fine) or scanner images (JPG or PNG). You can also scan with your phone and use <b>Enter answers → Paste phone scans</b>.</span>
+        <div class="flex flex-wrap gap-2 items-center"><label class="btn primary">Take or choose photos…<input type="file" id="sc-files" accept="image/*" capture="environment" multiple hidden></label><button class="btn" id="sc-cam"${navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? '' : ' hidden'}>Use this device’s camera</button><span class="help" id="sc-status"></span></div>
+        <div id="sc-camwrap" hidden class="grid gap-2"><video id="sc-video" playsinline muted style="max-width:100%;max-height:50vh;background:#000;border-radius:8px"></video><div class="flex gap-2"><button class="btn primary" id="sc-snap">Capture sheet</button><button class="btn ghost" id="sc-stop">Stop camera</button></div></div>
+        <div id="sc-results" class="grid gap-2"></div></div>`,
+    onOpen:root => {
+      $('#sc-for', root).onchange = () => { $('#sc-nwrap', root).hidden = $('#sc-for', root).value !== 'blank'; };
+      $('#sc-print', root).onclick = () => { const ver = S.gen.find(g => g.letter === $('#sc-ver', root).value), vi = S.gen.indexOf(ver), f = $('#sc-for', root).value; let pages = '';
+        if (scanLayout(ver).overflow) toast('This version has more than 87 questions; only the first 87 fit on the sheet.', 'error');
+        if (f === 'blank') for (let i = 0; i < Math.max(1, Math.min(200, +$('#sc-n', root).value || 1)); i++) pages += scanPage(ver, S.config, '', scanCode(vi, 0, 0));
+        else { const ri = +f, ro = S.rosters[ri]; ro.students.forEach((n, si) => { pages += scanPage(ver, S.config, n, scanCode(vi, ri, si + 1)); }); }
+        doPrint(pages, []); };
+      const handle = async files => { for (const f of files){ $('#sc-status', root).textContent = `Reading ${f.name || 'photo'}…`; try { const img = await loadScanImage(f); results.push(Object.assign(scanOne(img), {file:f.name || 'Camera photo', thumb:img.thumb})); } catch (e){ results.push({file:f.name, error:e.message}); } drawResults(root, results); } $('#sc-status', root).textContent = ''; };
+      $('#sc-files', root).addEventListener('change', e => { handle([...e.target.files]); e.target.value = ''; });
+      let stream = null; const stop = () => { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; const cw = $('#sc-camwrap', root); if (cw) cw.hidden = true; };
+      $('#sc-cam', root).onclick = async () => { try { stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment', width:{ideal:1920}}}); const vd = $('#sc-video', root); vd.srcObject = stream; await vd.play(); $('#sc-camwrap', root).hidden = false; } catch { toast('The camera is not available here. Choose photos instead.', 'error'); } };
+      $('#sc-stop', root).onclick = stop;
+      $('#sc-snap', root).onclick = () => { const vd = $('#sc-video', root), cv = document.createElement('canvas'); cv.width = vd.videoWidth; cv.height = vd.videoHeight; cv.getContext('2d').drawImage(vd, 0, 0); cv.toBlob(b => b && handle([b]), 'image/jpeg', 0.92); };
+      root.addEventListener('change', e => { const s = e.target.closest('.sc-who'); if (s) results[+s.dataset.i].who = s.value; });
+      root.addEventListener('click', e => { const b = e.target.closest('#sc-apply'); if (b){ applyScans(results); stop(); } });
+      new MutationObserver(() => { if (!document.body.contains(root.querySelector('#sc-video'))) stop(); }).observe(root, {childList:true});
+    },
+    actions:[{label:'Close', value:null}]});
+}
+function scanOne(img){
+  let ver = gradeVer(), best = analyzeScan(img, ver); if (best.error) return best;
+  if (best.code.ok && S.gen[best.code.ver] && S.gen[best.code.ver] !== ver){ ver = S.gen[best.code.ver]; best = analyzeScan(img, ver); if (best.error) return best; }
+  best.ver = ver;
+  if (best.code.ok && best.code.stu){ const ro = S.rosters[best.code.roster]; const n = ro && ro.students[best.code.stu - 1]; if (n){ best.who = n; best.cls = ro.name; } }
+  return best;
+}
+function drawResults(root, results){
+  const box = $('#sc-results', root);
+  box.innerHTML = results.map((r, i) => r.error ? `<div class="err-box"><b>${esc(r.file)}:</b> ${esc(r.error)}</div>`
+    : `<div class="flex gap-3 items-start boxrow">${r.thumb ? `<img src="${r.thumb}" alt="Photo of the sheet" style="width:70px;border-radius:4px;border:1px solid var(--line)">` : ''}<div class="flex-1 min-w-0 grid gap-1">
+        <div class="flex flex-wrap gap-2 items-center"><b>Version ${esc(r.ver.letter)}</b>${r.code.ok ? '' : '<span class="stat lo">scan code unreadable</span>'}<input class="inp sc-who" data-i="${i}" value="${esc(r.who || '')}" placeholder="Student name" style="width:200px;min-height:30px;padding:2px 8px"></div>
+        <div class="mono text-[12.5px]">${Object.entries(r.answers).map(([n, a]) => `${n}:${a ? esc(a) : '<b style="color:var(--hot)">–</b>'}`).join(' ')}</div>
+        ${r.flags.length ? `<div class="help" style="color:#8a4b00">Check: ${esc(r.flags.join('; '))}</div>` : ''}</div></div>`).join('')
+    + (results.some(r => !r.error) ? `<button class="btn primary justify-self-start" id="sc-apply">Add ${results.filter(r => !r.error).length} sheet${results.filter(r => !r.error).length === 1 ? '' : 's'} to grades</button>` : '');
+}
+function applyScans(results){
+  let n = 0, miss = 0;
+  results.filter(r => !r.error && !r.applied).forEach(r => {
+    const name = String(r.who || '').trim(); if (!name){ miss++; return; }
+    const k = `${S.config.seed}|${r.ver.letter}`, bk = S.grades[k] = S.grades[k] || {students:[], sig:gradeItems(r.ver).map(it => it.id).join(',')};
+    let st = bk.students.find(x => x.name.trim().toLowerCase() === name.toLowerCase());
+    if (!st){ st = {name, className:r.cls || '', resp:{}, over:{}, steps:{}}; bk.students.push(st); }
+    Object.entries(r.answers).forEach(([num, a]) => { st.resp[num] = a; delete st.over[num]; });
+    r.applied = true; n++; });
+  saveSoon(); renderGrade();
+  toast(miss ? `Added ${n} sheet${n === 1 ? '' : 's'}. ${miss} need a student name first.` : `Added ${n} sheet${n === 1 ? '' : 's'} to grades. Written answers still need typing in.`, miss ? 'error' : 'success');
+}
+ACT['g-scan'] = () => scanDialog();
+/* ---------- Drop-down menus ---------- */
+const menuHTML = (label, items, primary) => `<details class="menu"><summary class="btn${primary ? ' primary' : ''}" aria-haspopup="menu">${esc(label)} <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu">${items.map(([act, l, help]) => `<button role="menuitem" data-act="${act}"><b>${esc(l)}</b>${help ? `<span class="help">${esc(help)}</span>` : ''}</button>`).join('')}</div></details>`;
+document.addEventListener('click', e => { $$('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-pop button')) d.open = false; }); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('details.menu[open]').forEach(d => { d.open = false; const s = $('summary', d); if (s) s.focus(); }); });
+/* ---------- One window for backup, sharing and importing ---------- */
+async function hubDialog(){
+  const last = S.meta.lastBackup ? `Last backup ${fmtDate(S.meta.lastBackup)}` : 'No backup yet';
+  const card = (v, t, d, cta, primary) => `<div class="boxrow"><b>${t}</b><span class="help">${d}</span><div><button class="btn${primary ? ' primary' : ''}" data-mi-v="${v}">${cta}</button></div></div>`;
+  const r = await modal({title:'Backup and share', wide:true,
+    body:`<div class="grid gap-3">
+      ${card('backup', 'Back up, restore, or sync everything', `Your whole workspace: questions, tests, grades, classes and settings. Includes daily restore points and the sync file. <b>${last}.</b>`, 'Open backup and restore…', true)}
+      ${card('share', 'Share questions with a colleague', 'Pick topics, heat levels or standards (or everything) and save them as one file they can import.', 'Share questions…')}
+      ${card('import', 'Import questions from a file', 'Add questions a colleague shared with you, or reload an exported bank. You can merge or replace.', 'Import questions…')}
+      </div>`,
+    onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="0"]', root).click(); }); },
+    actions:[{label:'Close', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
+  if (r === 'backup') return backupDialog();
+  if (r === 'share') return packDialog();
+  if (r === 'import') return importDialog();
+}
+ACT.hub = () => hubDialog();
+const rollSeedWord = () => { const w = ['ATOM','QUARK','VECTOR','JOULE','NEWTON','PHOTON','TORQUE','HERTZ','OHM','KELVIN']; return w[Math.floor(Math.random() * w.length)] + '-' + Math.floor(100 + Math.random() * 900); };
+const fmtDate = d => new Date(d).toLocaleDateString(undefined, {year:'numeric', month:'short', day:'numeric'});
+
+/* ---------- Test library ---------- */
+const libEntry = () => S.history.find(h => h.id === S.ui.libSel);
+const libById = id => id ? S.history.find(h => h.id === id) : null;
+function effectiveCfg(){
+  const ex = new Set(S.config.avoidUsed ? usedIds() : []);
+  S.bank.forEach(q => { if (q.retired) ex.add(q.id); });
+  if (S.config.skipReplace && !effectiveCfg.busy){ effectiveCfg.busy = true; try { S.bank.forEach(q => { if (!ex.has(q.id) && quality(q.id).verdict === 'replace') ex.add(q.id); }); } finally { effectiveCfg.busy = false; } }
+  return ex.size ? Object.assign({}, S.config, {exclude:[...ex]}) : S.config;
+}
+async function saveToLibrary(){
+  if (S.dirty) regen();
+  const ids = [...new Set(S.gen.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))];
+  if (!ids.length){ toast('This exam has no questions yet', 'error'); return; }
+  const cfg = clone(effectiveCfg()), sel = new Set(cfg.selected || []);
+  const snap = {date:new Date().toISOString(), title:S.config.title || 'Untitled exam', seed:S.config.seed, versions:S.gen.length, ids, total:S.gen[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))};
+  const cur = libById(S.ui.libId);
+  if (cur && cur.config){
+    if (!await confirmBox('Update the saved test?', `“${cur.title}” in the library will be replaced with the current setup. Its class, notes and grades stay.`, 'Update')) return;
+    Object.assign(cur, snap, {date:cur.date, updated:snap.date}); toast('Library copy updated', 'success');
+  } else {
+    const e = Object.assign({id:uid(), className:'', notes:''}, snap); S.history.unshift(e); S.ui.libId = e.id; S.ui.libSel = e.id; toast(`Saved “${e.title}” to the library`, 'success');
+  }
+  saveSoon(); if (S.ui.ws === 'gen') renderCfg(); else renderLib();
+}
+function libBank(e){ return (e.bank || []).map(q => { const im = q.image || {}; if (im.src !== '@bank') return q; const b = S.bank.find(x => x.id === q.id), src = b && b.image ? b.image.src : ''; return Object.assign({}, q, {image:Object.assign({}, im, {src, mode:src ? im.mode : 'none'})}); }); }
+/* Generated versions are cached by their exact inputs, so past tests are built once, not on every change. */
+const GEN_CACHE = new Map();
+function hashStr(t){ let h = 2166136261; for (let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length.toString(36); }
+function gensCached(bank, cfg){
+  const k = hashStr(JSON.stringify(cfg) + '\u0001' + JSON.stringify(bank));
+  if (GEN_CACHE.has(k)){ const v = GEN_CACHE.get(k); GEN_CACHE.delete(k); GEN_CACHE.set(k, v); return v; }
+  const v = generateAll(bank, cfg); GEN_CACHE.set(k, v); if (GEN_CACHE.size > 120) GEN_CACHE.delete(GEN_CACHE.keys().next().value); return v;
+}
+function libGens(e){ try { return gensCached(libBank(e).map(normalizeQuestion), e.config); } catch { return []; } }
+function libGradeSummary(e){
+  const out = [];
+  libGens(e).forEach(v => { const bk = S.grades[`${e.config.seed}|${v.letter}`]; if (!bk || !bk.students.length) return;
+    const sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length); if (!sts.length) return;
+    const sc = sts.map(st => studentScore(v, st, e.config.seed).pts);
+    out.push({letter:v.letter, n:sc.length, avg:sc.reduce((a, b) => a + b, 0) / sc.length, total:gTotal(v, e.config.seed)}); });
+  return out;
+}
+function openFromLibrary(e, mode){
+  const cfg = migrateCfg(e.config); delete cfg.exclude;
+  let added = 0; libBank(e).forEach(q => { if (!S.bank.some(x => x.id === q.id)){ S.bank.push(normalizeQuestion(clone(q))); added++; } });
+  S.config = deepMerge(defaultConfig(S.bank, true), cfg);
+  if (mode === 'copy'){ S.config.title = e.title + ' (copy)'; S.config.seed = rollSeedWord(); S.ui.libId = null; }
+  else { S.ui.libId = e.id; S.config.avoidUsed = false; }
+  S.dirty = true; regen(); saveSoon();
+  const changed = libBank(e).filter(q => { const b = S.bank.find(x => x.id === q.id); return b && JSON.stringify(normalizeQuestion(clone(q))) !== JSON.stringify(b); }).length;
+  if (added) toast(`Restored ${added} question${added === 1 ? '' : 's'} to the bank from the saved test`);
+  if (changed && mode !== 'copy') toast(`${changed} question${changed === 1 ? ' has' : 's have'} been edited since this test was saved. The generator uses your current versions; the library prints the originals.`, '');
+  setWs(mode === 'grade' ? 'grade' : 'gen');
+}
+function renderLibSide(){
+  const qy = (S.ui.libq || '').toLowerCase(), cls = S.ui.libclass || '';
+  const classes = [...new Set(S.history.map(h => h.className).filter(Boolean))].sort();
+  const list = S.history.filter(h => (!cls || h.className === cls) && (!qy || [h.title, h.className, h.notes].join(' ').toLowerCase().includes(qy)));
+  if (S.ui.libSort === 'title') list.sort((a, b) => a.title.localeCompare(b.title)); else list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  $('#lib-side').innerHTML = `<button class="btn primary" data-act="hist-record">Save the current test</button>
+    <input class="inp" type="search" placeholder="Search tests" data-u="libq" value="${esc(S.ui.libq || '')}" aria-label="Search tests">
+    <div class="grid grid-cols-2 gap-2"><select class="inp" data-u="libclass" aria-label="Filter by class"><option value="">All classes</option>${classes.map(c => `<option${c === cls ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><select class="inp" data-u="libSort" aria-label="Sort"><option value="date">Newest first</option><option value="title"${S.ui.libSort === 'title' ? ' selected' : ''}>By title</option></select></div>
+    <div class="help px-1">${list.length} of ${S.history.length} tests</div>
+    ${list.map(h => `<button class="libitem" data-act="lib-sel" data-id="${esc(h.id)}" aria-current="${h.id === S.ui.libSel}"><span class="font-semibold block leading-tight">${esc(h.title)}</span><span class="flex gap-1 flex-wrap mt-1 items-center"><span class="help">${fmtDate(h.date)}</span>${h.className ? `<span class="chip">${esc(h.className)}</span>` : ''}${h.config ? `<span class="chip">${h.versions} version${h.versions === 1 ? '' : 's'}</span>` : '<span class="chip">question list only</span>'}${h.id === S.ui.libId ? '<span class="chip" style="background:var(--soft);color:var(--brand)">in generator</span>' : ''}</span></button>`).join('') || '<p class="help p-2">No tests yet. Build one in the Test generator, then save it here.</p>'}`;
+}
+function renderLib(){
+  if (!libEntry() && S.history.length) S.ui.libSel = S.history[0].id;
+  renderLibSide();
+  const e = libEntry(), main = $('#lib-main');
+  if (!e){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>Your saved tests will live here.</b> Each one keeps its full setup, so it reprints exactly: same versions, numbers and keys. Its grades and item analysis stay attached.</p></div>`; return; }
+  const classes = [...new Set(S.rosters.map(r => r.name).concat(S.history.map(h => h.className)).filter(Boolean))].sort();
+  let h = `<div class="card"><div class="card-b grid gap-3">
+    <div class="grid sm:grid-cols-[1.6fr_1fr] gap-3">${F('Title', `<input class="inp" data-l="title" value="${esc(e.title)}">`)}${F('Class', `<input class="inp" data-l="className" list="lib-classes" value="${esc(e.className || '')}" placeholder="e.g. Period 3"><datalist id="lib-classes">${classes.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}</div>
+    <div class="grid sm:grid-cols-[180px_1fr] gap-3 items-end">${F('Date given', `<input class="inp" type="date" data-l="given" value="${esc((e.given || e.date || '').slice(0, 10))}">`)}<p class="help m-0 pb-2">Used to sort results into school years (August to July) in Data.</p></div>
+    ${F('Notes', `<textarea class="inp" rows="2" data-l="notes" placeholder="e.g. Given Dec 4. Q7 confused students; reword next year.">${esc(e.notes || '')}</textarea>`)}
+    <div class="flex flex-wrap gap-2 items-center"><span class="chip">Saved ${fmtDate(e.date)}${e.updated ? ', updated ' + fmtDate(e.updated) : ''}</span><span class="chip">${e.ids.length} questions</span>${e.total != null ? `<span class="chip">${fmtNum(e.total)} points</span>` : ''}${e.seed ? `<span class="chip mono">seed ${esc(e.seed)}</span>` : ''}</div>`;
+  if (!e.config){
+    h += `<div class="warn-box">This test was recorded before the library existed, so only its question list was kept. You can still make a retake from it.</div><div class="flex gap-2 flex-wrap"><button class="btn" data-act="hist-retake" data-i="${S.history.indexOf(e)}">Make a retake</button><button class="btn danger" data-act="hist-del" data-i="${S.history.indexOf(e)}">Delete</button></div></div></div>`;
+    main.innerHTML = h; return;
+  }
+  h += `<div class="flex gap-2 flex-wrap items-center"><button class="btn primary" data-act="lib-open">Open in generator</button><button class="btn" data-act="lib-copy">Edit a copy</button><button class="btn" data-act="lib-grade">Grade</button><button class="btn" data-act="hist-retake" data-i="${S.history.indexOf(e)}">Make a retake</button>
+    <span class="flex gap-2 items-center ml-auto"><select class="inp" id="lib-print-scope" style="min-height:34px;padding:3px 8px;font-size:13.5px;width:auto">${[['exams+keys','Exams + keys'],['exams+sheets','Exams + answer sheets'],['exams','Exams'],['keys','Keys'],['rubrics','Rubrics'],['sheets','Answer sheets']].map(([k, l]) => `<option value="${k}"${(S.ui.libScope || 'exams+keys') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn" data-act="lib-print">Print</button><button class="btn danger" data-act="hist-del" data-i="${S.history.indexOf(e)}">Delete</button></span></div></div></div>`;
+  const gs = libGradeSummary(e);
+  h += `<div class="card"><div class="card-h py-2"><span>Grades</span>${gs.length ? '<button class="btn sm" data-act="lib-grade">Open in Grading</button>' : ''}</div><div class="card-b">${gs.length ? `<div class="grid sm:grid-cols-3 gap-2">${gs.map(g => `<div class="boxrow"><b>Version ${g.letter}</b><span>${g.n} student${g.n === 1 ? '' : 's'} · average ${fmtNum(Math.round(g.avg * 10) / 10)} / ${fmtNum(g.total)} (${g.total ? Math.round(g.avg / g.total * 100) : 0}%)</span></div>`).join('')}</div>` : '<p class="help m-0">No grades yet. Use Grade to enter student answers; they stay attached to this test.</p>'}</div></div>`;
+  const gens = libGens(e), pv = gens.find(v => v.letter === S.ui.libVer) || gens[0];
+  if (pv) h += `<div class="card"><div class="card-h py-2"><span>Preview, exactly as saved</span><span class="seg">${gens.map(v => `<button data-act="lib-ver" data-v="${v.letter}" aria-pressed="${v.letter === pv.letter}">${v.letter}</button>`).join('')}</span></div><div class="card-b" style="overflow:auto;background:var(--bg)"><div class="libprev">${examHTML(pv, e.config)}</div></div></div>`;
+  main.innerHTML = h;
+}
+Object.assign(ACT, {
+  'lib-sel':b => { S.ui.libSel = b.dataset.id; S.ui.libVer = 'A'; saveSoon(); renderLib(); },
+  'lib-ver':b => { S.ui.libVer = b.dataset.v; renderLib(); },
+  'lib-open':() => { const e = libEntry(); if (e) openFromLibrary(e, 'open'); },
+  'lib-copy':() => { const e = libEntry(); if (e) openFromLibrary(e, 'copy'); },
+  'lib-grade':() => { const e = libEntry(); if (e) openFromLibrary(e, 'grade'); },
+  'lib-print':() => { const e = libEntry(); if (!e) return; const G = libGens(e), cfg = e.config, sc = S.ui.libScope || 'exams+keys'; let h = '';
+    if (sc.startsWith('exams')) h += G.map(v => examHTML(v, cfg)).join('');
+    if (sc === 'exams+keys' || sc === 'keys') h += G.map(v => keyHTML(v, cfg)).join('');
+    if (sc === 'rubrics') h += G.map(v => rubricHTML(v, cfg)).join('');
+    if (sc === 'exams+sheets' || sc === 'sheets') h += G.map(v => answerSheetHTML(v, cfg, false)).join('');
+    const keep = S.config; S.config = cfg; doPrint(h, G); S.config = keep; },
+});
+
+/* ---------- Class rosters ---------- */
+async function rosterDialog(){
+  const r = await modal({title:'Classes', wide:true,
+    body:`<p class="help">One class per box: the class name, then one student per line. Names can be pasted from a spreadsheet column.</p><div id="ro-list" class="grid gap-3">${(S.rosters.length ? S.rosters : [{id:'', name:'', students:[]}]).map(rosterBox).join('')}</div><button class="btn sm mt-3" id="ro-add">+ Class</button>`,
+    onOpen:root => { $('#ro-add', root).onclick = () => $('#ro-list', root).insertAdjacentHTML('beforeend', rosterBox({id:'', name:'', students:[]})); root.addEventListener('click', ev => { const d = ev.target.closest('.ro-del'); if (d) d.closest('.ro-box').remove(); }); },
+    actions:[{label:'Import from SIS export…', value:'sis'}, {label:'Cancel', value:null}, {label:'Save classes', kind:'primary', run:root => $$('.ro-box', root).map(b => ({id:b.dataset.id || uid(), name:$('.ro-name', b).value.trim(), ...rosterParse($('.ro-st', b).value)})).filter(x => x.name || x.students.length)}]});
+  if (!r) return;
+  if (r === 'sis') return sisImportDialog();
+  S.rosters = r.map(x => Object.assign(x, {name:x.name || 'Untitled class'})); saveSoon(); if (S.ui.ws === 'grade') renderGrade(); toast(`Saved ${S.rosters.length} class${S.rosters.length === 1 ? '' : 'es'}`, 'success');
+}
+function rosterParse(text){ const students = [], ids = {};
+  String(text).split(/\r?\n/).forEach(line => { let l = line.trim(); if (!l) return; let id = '';
+    const tab = l.split('\t'); if (tab.length > 1){ l = tab[0].trim(); id = tab.slice(1).join(' ').trim(); }
+    else { const m = l.match(/^(.*?)[,;]\s*([^,;\s]*(@[^,;\s]+|\d{3,}[^,;\s]*))$/); if (m){ l = m[1].trim(); id = m[2].trim(); } }
+    if (!l) return; students.push(l); if (id) ids[l.toLowerCase()] = id; });
+  return {students, ids}; }
+const rosterBox = r => `<div class="ro-box boxrow" data-id="${esc(r.id)}"><div class="flex gap-2 items-end"><label class="fld flex-1"><span class="fld-l">Class name</span><input class="inp ro-name" value="${esc(r.name)}" placeholder="e.g. Period 3"></label><button class="btn icon ghost ro-del" aria-label="Delete class" title="Delete class">✕</button></div><label class="fld"><span class="fld-l">Students (one per line; add an ID or email after a comma if you like)</span><textarea class="inp ro-st" rows="5" placeholder="Ava Chen, 104233">${esc(r.students.map(n => { const id = (r.ids || {})[n.toLowerCase()]; return id ? `${n}, ${id}` : n; }).join('\n'))}</textarea></label></div>`;
+Object.assign(ACT, {
+  rosters:() => rosterDialog(),
+  'g-fill':() => { const r = S.rosters.find(x => x.id === S.ui.groster); if (!r){ toast('Choose a class first, or add one with Manage classes', 'error'); return; }
+    const bk = gradeBook(), have = new Set(bk.students.map(st => st.name.trim().toLowerCase())); let n = 0;
+    r.students.forEach(name => { if (!have.has(name.toLowerCase())){ bk.students.push({name, className:r.name, sid:(r.ids || {})[name.toLowerCase()] || '', resp:{}, over:{}, steps:{}}); n++; } else { const st = bk.students.find(x => x.name.trim().toLowerCase() === name.toLowerCase()); if (st && !st.className) st.className = r.name; } });
+    const e = libById(S.ui.libId); if (e && !e.className){ e.className = r.name; }
+    saveSoon(); renderGrade(); toast(n ? `Added ${n} student${n === 1 ? '' : 's'} from ${r.name}` : 'Everyone in that class is already listed'); },
+  'g-corr':() => { const v = gradeVer(); if (!v) return; const bk = gradeBook(); const sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
+    if (!sts.length){ toast('Enter some responses first', 'error'); return; }
+    doPrint(sts.map(st => correctionsHTML(v, S.config, st.name, st.resp, studentScore(v, st).per)).join(''), [v]); },
+});
+
+/* ---------- Full backup ---------- */
+function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj}; }
+/* Daily restore points, kept in the browser database (the last 14) */
+const SNAP_KEEP = 14;
+const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+async function snapList(){ if (DB.mode !== 'idb') return []; try { return (await idbAll('snaps')).map(([k, v]) => ({key:k, created:v.created, label:v.label || '', questions:v.questions, tests:v.tests, graded:v.graded, size:v.size})).sort((a, b) => b.created < a.created ? -1 : 1); } catch { return []; } }
+async function snapTake(label){
+  if (DB.mode !== 'idb') return false;
+  const day = localDay(), list = await snapList();
+  if (!label && list.some(x => x.key === day)) return false;
+  const now = new Date(), key = label ? `${day} ${now.toTimeString().slice(0, 8)}.${now.getMilliseconds()}${Math.random().toString(36).slice(2, 5)}` : day, data = backupData(), size = JSON.stringify(data).length;
+  const rec = {created:now.toISOString(), label:label || 'Daily', questions:S.bank.length, tests:S.history.length, graded:Object.values(S.grades).reduce((a, g) => a + ((g && g.students) || []).length, 0), size, data};
+  try {
+    await idbWrite('snaps', st => { st.put(rec, key); list.filter(x => x.key !== key).slice(SNAP_KEEP - 1).forEach(x => st.delete(x.key)); });
+    return true;
+  } catch { return false; }
+}
+async function snapGet(key){ try { const all = await idbAll('snaps'); const f = all.find(([k]) => k === key); return f ? f[1] : null; } catch { return null; } }
+function markBackedUp(){ S.meta.lastBackup = new Date().toISOString(); saveSoon(); }
+async function backupDialog(){
+  const last = S.meta.lastBackup ? `Last backup: ${fmtDate(S.meta.lastBackup)}.` : 'You have not made a backup yet.';
+  const r = await modal({title:'Backup and restore', wide:true,
+    body:`<p class="m-0 mb-2"><b>${last}</b> Everything (question bank, test library, grades, classes, presets, header styles and house style) is stored only in this browser. Clearing browser data, or switching computers, loses it unless you keep a backup file.</p>
+      <div class="boxrow mb-3"><b>Make a backup</b><span class="help">Saves one JSON file with everything. Keep it in Google Drive or email it to yourself.</span><div class="flex gap-2"><button class="btn primary" id="bk-dl">Download backup</button><button class="btn" id="bk-copy">Copy backup text</button></div></div>
+      <div class="boxrow mb-3" id="sync-box">${syncBoxHTML()}</div>
+      <div class="boxrow mb-3"><b>Restore points</b><span class="help">${DB.mode === 'idb' ? `PhysGen saves a copy of everything once a day, the first time you open it, and keeps the last ${SNAP_KEEP}. They live in this browser, so they help with mistakes but are not a replacement for a backup file.` : 'Restore points need the browser database, which this browser has blocked here. Use backup files instead.'}</span><div id="snap-list" class="grid gap-1"></div>${DB.mode === 'idb' ? '<div><button class="btn sm" id="snap-now">Make a restore point now</button></div>' : ''}</div>
+      <div class="boxrow"><b>Restore from a backup</b><span class="help">Replaces everything in this browser with the backup.</span><input type="file" accept=".json,application/json" id="bk-file"><textarea class="inp mono" id="bk-text" rows="4" placeholder="…or paste the backup text"></textarea></div>`,
+    onOpen:root => {
+      const text = () => JSON.stringify(backupData());
+      $('#bk-dl', root).onclick = () => { download(`physgen-backup-${new Date().toISOString().slice(0, 10)}.json`, text(), 'application/json'); markBackedUp(); toast(framed ? 'If nothing downloaded, use Copy backup text instead' : 'Backup downloaded', 'success'); };
+      $('#bk-copy', root).onclick = async () => { const ok = await copyText(text()); if (ok) markBackedUp(); toast(ok ? 'Backup copied. Paste it into a file or a note and keep it safe.' : 'Copy failed', ok ? 'success' : 'error'); };
+      $('#bk-file', root).addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('#bk-text', root).value = await readFileText(f); });
+      const drawSnaps = async () => { const box = $('#snap-list', root); if (!box) return; const list = await snapList();
+        box.innerHTML = list.length ? list.map(x => `<div class="flex items-center gap-2 flex-wrap"><span class="flex-1"><b>${esc(new Date(x.created).toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}</b> <span class="help">${esc(x.label)} · ${x.questions} questions · ${x.tests} saved tests · ${fmtKB(x.size || 0)}</span></span><button class="btn sm" data-snap="${esc(x.key)}">Restore…</button></div>`).join('') : (DB.mode === 'idb' ? '<span class="help">No restore points yet.</span>' : '');
+        $$('[data-snap]', box).forEach(b => b.onclick = () => { root.dataset.snap = b.dataset.snap; $('.mbox [data-mi="0"]', root).click(); }); };
+      drawSnaps();
+      const now = $('#snap-now', root); if (now) now.onclick = async () => { now.disabled = true; const ok = await snapTake('Made by hand'); now.disabled = false; toast(ok ? 'Restore point made' : 'Could not make a restore point', ok ? 'success' : 'error'); drawSnaps(); };
+    },
+    actions:[{label:'Close', value:null, run:root => { const k = root.dataset.snap; delete root.dataset.snap; return k ? {snap:k} : null; }}, {label:'Restore', kind:'danger', run:root => { const t = $('#bk-text', root).value.trim(); if (!t){ toast('Choose a backup file or paste its text first', 'error'); return false; }
+      try { const d = JSON.parse(t); if (!d || d.kind !== 'physgen-backup' || !Array.isArray(d.bank)) throw new Error('This is not a PhysGen backup file.'); return d; } catch (e){ toast(e.message, 'error'); return false; } }}]});
+  if (!r) return;
+  if (r.snap){
+    const rec = await snapGet(r.snap); if (!rec){ toast('That restore point could not be read', 'error'); return; }
+    if (!await confirmBox('Go back to this restore point?', `Everything in this browser will be replaced by the copy from ${new Date(rec.created).toLocaleString()} (${rec.questions} questions, ${rec.tests} saved tests). PhysGen first saves a restore point of what you have now, so you can undo this.`, 'Restore', true)) return;
+    await snapTake('Before going back'); applyBackup(rec.data); toast('Restore point applied', 'success'); return;
+  }
+  if (!await confirmBox('Replace everything?', `${r.savedAt && S.meta.savedAt && Date.parse(r.savedAt) < Date.parse(S.meta.savedAt) ? 'Careful: this backup is OLDER than the work in this browser (last changed ' + new Date(S.meta.savedAt).toLocaleString() + '). ' : ''}This browser’s data will be replaced by the backup from ${fmtDate(r.created)} (${r.bank.length} questions, ${(r.library || []).length} saved tests).`, 'Restore', true)) return;
+  await snapTake('Before restoring a backup'); applyBackup(r); toast('Backup restored', 'success');
+}
+function applyBackup(r){
+  S.bank = r.bank.map(normalizeQuestion);
+  S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(r.config || {}));
+  S.presets = Array.isArray(r.presets) ? r.presets : []; S.history = Array.isArray(r.library) ? r.library : []; S.grades = isObj(r.grades) ? r.grades : {};
+  S.rosters = Array.isArray(r.rosters) ? r.rosters : []; S.headers = Array.isArray(r.headers) ? r.headers : []; S.house = isObj(r.house) ? r.house : null; S.adj = isObj(r.adj) ? r.adj : {};
+  S.ui.selId = S.bank[0] && S.bank[0].id; S.ui.libSel = ''; S.ui.libId = null; S.dirty = true; regen(); markBackedUp(); renderStorageMeter(); setWs(S.ui.ws); 
+}
+/* ---------- Storage meter ---------- */
+const storeLimit = () => DB.mode === 'idb' ? Math.max(5e7, Math.min(DB.quota || 5e8, 2e9)) : 5e6; // localStorage holds about 5 million characters
+const limitText = () => DB.mode === 'idb' ? `about ${fmtKB(storeLimit())}` : 'about 5 MB';
+function storageUsage(){
+  const parts = {}; let used = 0;
+  Object.entries(LS).forEach(([k, key]) => { const n = (DB.mem[key] || '').length + key.length; parts[k] = n; used += n; });
+  let other = 0; if (DB.mode === 'local'){ try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (!Object.values(LS).includes(k)) other += k.length + (localStorage.getItem(k) || '').length; } } catch {} }
+  const imgs = arr => JSON.stringify(arr || []).match(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/g) || [];
+  const imgBank = imgs(S.bank).reduce((a, x) => a + x.length, 0), imgLib = imgs(S.history).reduce((a, x) => a + x.length, 0);
+  return {used:used + other, pct:(used + other) / storeLimit(), parts, imgBank, imgLib, other};
+}
+const fmtKB = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
+function renderStorageMeter(){
+  const el = $('#store-meter'); if (!el) return; const u = storageUsage(); S.storage = u;
+  const pct = Math.min(100, Math.round(u.pct * 100)), lvl = u.pct >= 0.9 ? 'hi' : u.pct >= 0.75 ? 'mid' : '';
+  el.className = 'store-meter ' + lvl; el.title = `Browser storage: ${fmtKB(u.used)} of ${limitText()} used. Click for details.`;
+  el.innerHTML = `<span class="sm-bar" aria-hidden="true"><span style="width:${Math.max(2, pct)}%"></span></span><span>${DB.mode === 'idb' && pct < 50 ? fmtKB(u.used) : pct + '%'}</span>`; el.setAttribute('aria-label', `Browser storage: ${fmtKB(u.used)} of ${limitText()} used`);
+}
+async function storageDialog(){
+  const u = storageUsage(), row = (l, n, help) => `<tr><td>${l}${help ? `<div class="help">${help}</div>` : ''}</td><td class="text-right whitespace-nowrap">${fmtKB(n)}</td><td class="text-right">${Math.round(n / storeLimit() * 100)}%</td></tr>`;
+  const r = await modal({title:'Browser storage', wide:true,
+    body:`<p class="m-0 mb-2"><b>${fmtKB(u.used)} of ${limitText()} used (${Math.round(u.pct * 100)}%).</b> ${DB.mode === 'idb' ? 'PhysGen saves in this browser’s database, which has far more room than the old 5 MB limit. Keep backups anyway: clearing browser data still erases it.' : 'This browser blocked the larger database, so PhysGen is using the small 5 MB store. When it is full, new changes cannot be saved, so keep a backup and trim when you pass 75%.'}</p>
+      <div class="bar${u.pct >= 0.75 ? ' lo' : ''} mb-3" style="height:12px"><span style="width:${Math.min(100, u.pct * 100)}%"></span></div>
+      <table class="gtab w-full"><thead><tr><th>What</th><th class="text-right">Size</th><th class="text-right">Share</th></tr></thead><tbody>
+      ${row('Question bank', u.parts.bank, u.imgBank ? `${fmtKB(u.imgBank)} of this is uploaded pictures` : '')}${row('Test library', u.parts.history, u.imgLib ? `${fmtKB(u.imgLib)} of this is pictures copied into saved tests` : 'Each saved test keeps a copy of its questions')}${row('Grades', u.parts.grades)}${row('Classes, presets, headers and settings', u.used - u.parts.bank - u.parts.history - u.parts.grades)}</tbody></table>
+      <div class="grid gap-2 mt-3"><b>Ways to free up room</b>
+        <div class="boxrow"><span><b>Shrink pictures in saved tests.</b> Saved tests keep their own copy of each uploaded picture. This swaps each copy for the matching picture in your bank, where one exists, and drops the rest. Old tests then reprint without pictures that are no longer in the bank.</span><button class="btn sm" id="st-img"${u.imgLib ? '' : ' disabled'}>Shrink pictures</button></div>
+        <div class="boxrow"><span><b>Use smaller pictures.</b> Screenshots are often 300 KB or more. Crop them, or save them as JPEG, before uploading.</span></div>
+        <div class="boxrow"><span><b>Archive old school years.</b> Back up first, then delete old tests in the Test library. Their data stays in your backup file.</span><button class="btn sm" data-act="backup">Back up now</button></div></div>`,
+    onOpen:root => { $('#st-img', root).onclick = async () => { if (!await confirmBox('Shrink pictures in saved tests?', 'Saved tests will share pictures with your bank where they match, and drop picture copies that are no longer in the bank. Back up first if you might reprint an old test exactly.', 'Shrink', true)) return;
+      const live = new Map(S.bank.map(q => [q.id, q])); let n = 0;
+      S.history.forEach(e => (e.bank || []).forEach(q => { const im = q.image || {}; if (im.mode === 'upload' && /^data:/.test(im.src || '')){ const b = live.get(q.id); if (!(b && b.image && b.image.src === im.src)){ im.src = ''; im.mode = 'none'; n++; } else { im.src = '@bank'; n++; } } }));
+      saveSoon(); setTimeout(renderStorageMeter, 400); toast(`Shrank ${n} picture${n === 1 ? '' : 's'}`, 'success'); root.querySelector('[data-mi="0"]').click(); }; },
+    actions:[{label:'Close', value:null}]});
+  return r;
+}
+/* ---------- Sync file (Google Drive / OneDrive / Dropbox folder) ---------- */
+const canSync = () => 'showSaveFilePicker' in window && !framed;
+const idb = (mode, fn) => new Promise((res, rej) => { const rq = indexedDB.open('physgen', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('kv'); rq.onerror = () => rej(rq.error);
+  rq.onsuccess = () => { const tx = rq.result.transaction('kv', mode), st = tx.objectStore('kv'), r = fn(st); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); }; });
+const SYNC = {handle:null, ok:false, t:null, last:'', err:''};
+async function syncLoadHandle(){ if (!canSync()) return; try { SYNC.handle = await idb('readonly', st => st.get('syncHandle')) || null; if (SYNC.handle) SYNC.ok = (await SYNC.handle.queryPermission({mode:'readwrite'})) === 'granted'; } catch { SYNC.handle = null; } renderSyncState(); }
+function syncPayload(){ return JSON.stringify(Object.assign(backupData(), {kind:'physgen-backup', sync:true, savedAt:S.meta.savedAt || new Date().toISOString(), device:S.meta.device})); }
+async function syncWrite(){
+  if (!SYNC.handle || !SYNC.ok) return;
+  try { const w = await SYNC.handle.createWritable(); await w.write(syncPayload()); await w.close(); SYNC.last = new Date().toISOString(); SYNC.err = ''; }
+  catch (e){ SYNC.err = e.message || 'Could not write the sync file'; SYNC.ok = false; }
+  renderSyncState();
+}
+function syncSoon(){ if (!SYNC.handle || !SYNC.ok) return; clearTimeout(SYNC.t); SYNC.t = setTimeout(syncWrite, 2500); }
+async function syncLink(){
+  try { const h = await window.showSaveFilePicker({suggestedName:'physgen-sync.json', types:[{description:'PhysGen sync file', accept:{'application/json':['.json']}}]});
+    let existing = null; try { const f = await h.getFile(); if (f.size) existing = JSON.parse(await f.text()); } catch {}
+    SYNC.handle = h; SYNC.ok = true; await idb('readwrite', st => st.put(h, 'syncHandle'));
+    if (existing && existing.kind === 'physgen-backup' && existing.savedAt && existing.device !== S.meta.device) await syncOfferNewer(existing);
+    else await syncWrite();
+    toast('Sync file linked. Every change is now saved to it too.', 'success');
+  } catch (e){ if (e.name !== 'AbortError') toast('Could not link the sync file: ' + e.message, 'error'); }
+  renderSyncState();
+}
+async function syncReconnect(){
+  if (!SYNC.handle) return syncLink();
+  try { SYNC.ok = (await SYNC.handle.requestPermission({mode:'readwrite'})) === 'granted'; } catch { SYNC.ok = false; }
+  if (!SYNC.ok){ toast('Permission was not given, so the sync file is paused', 'error'); renderSyncState(); return; }
+  try { const d = JSON.parse(await (await SYNC.handle.getFile()).text()); if (d && d.kind === 'physgen-backup' && d.savedAt && Date.parse(d.savedAt) > Date.parse(S.meta.savedAt || 0) && d.device !== S.meta.device) await syncOfferNewer(d); else await syncWrite(); }
+  catch { await syncWrite(); }
+  renderSyncState();
+}
+async function syncOfferNewer(d){
+  const newer = Date.parse(d.savedAt) > Date.parse(S.meta.savedAt || 0);
+  const r = await modal({title:newer ? 'The sync file has newer work' : 'The sync file has different work',
+    body:`<p class="m-0">The sync file was last saved <b>${new Date(d.savedAt).toLocaleString()}</b> on another computer (${d.bank.length} questions, ${(d.library || []).length} saved tests). This browser last changed <b>${S.meta.savedAt ? new Date(S.meta.savedAt).toLocaleString() : 'never'}</b>.</p><p class="help">Loading replaces what is in this browser. Keeping this browser’s copy overwrites the sync file.</p>`,
+    actions:[{label:'Keep this browser’s copy', value:'mine'}, {label:'Load the sync file', kind:'primary', value:'theirs'}]});
+  if (r === 'theirs'){ applyBackup(d); toast('Loaded your work from the sync file', 'success'); }
+  else if (r === 'mine') await syncWrite();
+}
+async function syncUnlink(){ SYNC.handle = null; SYNC.ok = false; try { await idb('readwrite', st => st.delete('syncHandle')); } catch {} renderSyncState(); toast('Sync file unlinked. Your data stays in this browser.', 'success'); }
+function renderSyncState(){
+  const el = $('#sync-state'); if (el){ el.hidden = !SYNC.handle; el.textContent = SYNC.ok ? '⟳ Synced' : '⟳ Sync paused'; el.title = SYNC.ok ? `Saving to ${SYNC.handle && SYNC.handle.name}${SYNC.last ? ', last at ' + new Date(SYNC.last).toLocaleTimeString() : ''}` : 'Click to reconnect the sync file'; el.className = 'sync-state' + (SYNC.ok ? '' : ' off'); }
+  const box = $('#sync-box'); if (box) box.innerHTML = syncBoxHTML();
+}
+function syncBoxHTML(){
+  if (!canSync()) return `<b>Sync between computers</b><span class="help">${framed ? 'Open PhysGen as its own page (not inside a preview) in Chrome or Edge to link a sync file.' : 'This browser can’t link a sync file (Chrome and Edge can).'} You can still sync by hand: download a backup into your Google Drive or OneDrive folder, then restore it on the other computer. PhysGen warns you if a backup is older than what you have.</span>`;
+  if (!SYNC.handle) return `<b>Sync between computers</b><span class="help">Save a sync file inside your Google Drive, OneDrive or Dropbox folder. PhysGen then saves every change to it, and on your other computer you link the same file to pick up your work.</span><div><button class="btn primary" data-act="sync-link">Link a sync file…</button></div>`;
+  return `<b>Sync file: ${esc(SYNC.handle.name)}</b><span class="help">${SYNC.ok ? `Every change is saved to it${SYNC.last ? ` (last at ${new Date(SYNC.last).toLocaleTimeString()})` : ''}.` : 'Paused. Browsers ask again for permission after a restart.'}${SYNC.err ? ' Last error: ' + esc(SYNC.err) : ''}</span><div class="flex gap-2">${SYNC.ok ? '<button class="btn" data-act="sync-now">Save to it now</button>' : '<button class="btn primary" data-act="sync-reconnect">Reconnect</button>'}<button class="btn ghost" data-act="sync-unlink">Unlink</button></div>`;
+}
+Object.assign(ACT, {'sync-link':() => syncLink(), 'sync-reconnect':() => syncReconnect(), 'sync-now':() => syncWrite().then(() => toast('Saved to the sync file', 'success')), 'sync-unlink':() => syncUnlink(), storage:() => storageDialog()});
+/* ---------- Simple mode, quick-start tour and help ---------- */
+function applySimple(){ document.body.classList.toggle('simple', !!S.ui.simple); const b = $('#simple-btn'); if (b){ b.setAttribute('aria-pressed', !!S.ui.simple); b.textContent = S.ui.simple ? '✓ Simple' : 'Simple'; } }
+const TOUR = [
+  ['Welcome to PhysGen', 'PhysGen builds randomized physics exams, grades them, and tells you which questions work. Everything is saved in this browser, so keep a backup (top right). This tour takes about a minute.', null],
+  ['1. Question bank', 'Write questions once. Use {x} for numbers that change between versions and {=expr} for calculated answers. Give each one a topic, a heat level (🌶 mild, 🌶🌶 medium, 🌶🌶🌶 spicy) and standards so you can filter and report later.', 'bank'],
+  ['2. Test generator', 'Pick questions, set the number of versions and a seed, and print exams, keys, rubrics and answer sheets. Add modified versions for IEP and 504 students. Click “Save to library” when you give the test.', 'gen'],
+  ['3. Grading', 'Add a class, then use Quick entry: type a student’s answers in one line (BTCA 12.5 …) and press Enter. You can also import Google Forms or LMS results, and export straight to your gradebook.', 'grade'],
+  ['4. Test library', 'Every saved test lives here with its grades. Reopen it, make a retake from unused questions, or print it again later.', 'lib'],
+  ['5. Data', 'See how each question performs over time, by class and by year. Each question gets a verdict (Keep, Revise or Replace). If a key was wrong, “Fix scoring” regrades every past test at once.', 'data'],
+  ['You’re set', 'Turn on Simple mode (top right) to hide advanced options until you need them. The ? button opens help for whatever screen you’re on.', null]];
+async function tourDialog(i = 0){
+  const [title, text, ws] = TOUR[i]; if (ws) setWs(ws);
+  const r = await modal({title, body:`<p class="m-0">${esc(text)}</p><div class="flex gap-1 mt-4" aria-hidden="true">${TOUR.map((_, j) => `<span style="width:22px;height:5px;border-radius:3px;background:${j <= i ? 'var(--acc)' : 'var(--line)'}"></span>`).join('')}</div>`,
+    actions:[{label:i ? 'Back' : 'Skip tour', value:i ? 'back' : 'skip'}, {label:i === TOUR.length - 1 ? 'Done' : 'Next', kind:'primary', value:'next'}]});
+  S.meta.toured = true; saveSoon(); $('#tour-nudge') && $('#tour-nudge').remove();
+  if (r === 'next' && i < TOUR.length - 1) return tourDialog(i + 1);
+  if (r === 'back') return tourDialog(i - 1);
+}
+const HELP = {
+  bank:['Question bank', [
+    ['Search everything', 'Press Ctrl+K (⌘K on a Mac), or use Search at the top, to jump to any question, saved test, student, standard or command.'],
+    ['Variables', 'Type {m} in the question and add a variable named m with a range. Each version gets its own value. {=m*9.8} shows a calculated value; answer parts use the same math.'],
+    ['Question types', 'Numerical, multiple choice, multiple select, true/false, ranking, matching, fill in the blank ([[word]] in the text), short answer and label-a-diagram.'],
+    ['Heat levels and standards', 'Mild, medium and spicy let the generator balance difficulty. PA STEELS standards (like 3.2.9-12.I for Newton’s second law) power the mastery and coverage reports. Use the suggestions under the field, or Browse PA STEELS to search all 119 high-school standards.'],
+    ['Retire instead of delete', 'Retire keeps a question and its data but leaves it out of new tests.']]],
+  gen:['Test generator', [
+    ['Versions and seeds', 'The same seed always makes the same exams, so you can reprint them later. Roll a new seed for a new set.'],
+    ['Sections', 'Group questions and draw a set number from each topic or heat level.'],
+    ['Modified versions', 'Add an IEP / 504 version (M) with fewer choices, a word bank, more space, large print or one column.'],
+    ['Leave out weak questions', 'In Setup, “Leave out questions the data says to replace” skips them automatically.']]],
+  grade:['Grading', [
+    ['Quick entry', 'Type all of a student’s answers in one line and press Enter. Letters for multiple choice and true/false can run together (BTCA). Separate other answers with spaces and use “;” inside one answer (12;5).'],
+    ['Scan with a phone', 'Print bubble sheets, then on your phone open this page and choose Grading → Open the phone scanner. Photograph the sheets, tap Share to send the codes to yourself, and paste them here under Enter answers → Paste phone scans.'],
+    ['Import', 'Google Forms: Responses → the green Sheets icon → File → Download → CSV, then import it here. Answers written out in words become letters automatically.'],
+    ['Gradebook export', 'Add student IDs or emails to your classes (“Ava Chen, 104233”) so PowerSchool, Infinite Campus, Canvas or Google Classroom can match students.'],
+    ['Fix scoring', 'In the item analysis, “Fix scoring” changes the key, accepts a second answer, gives full credit or drops a question, for this test or every test that used it.']]],
+  lib:['Test library', [
+    ['Saving', 'Save a test from the generator when you give it. The library keeps the exact questions and settings, so grades always match what students saw.'],
+    ['Retakes', 'Make a retake from questions the class hasn’t seen yet, on the same topics.'],
+    ['Date given', 'Set it so school-year reports land in the right year (school years run August to July).'],
+    ['Restore points', 'Once a day PhysGen saves a copy of everything in this browser and keeps the last 14. To go back, open Backup & share → Back up, restore, or sync.']]],
+  data:['Data', [
+    ['Verdicts', 'Keep, Revise or Replace, based on difficulty, how well the question separates strong and weak students, its wrong answers, and fairness across versions and classes. Under 30 responses it says “early”.'],
+    ['Discrimination', 'Above 0.25 is strong, below 0.15 weak, and negative means check the key.'],
+    ['Reliability', 'In the Tests view: 0.7 or higher is solid for a unit test. It shows which questions pull it down.'],
+    ['Acting on it', 'From a question’s card: fix scoring, retire it, or set its heat level to how students actually performed.']]]};
+function helpDialog(){
+  const [title, items] = HELP[S.ui.ws] || HELP.bank;
+  return modal({title:`Help: ${title}`, wide:true, body:`<div class="grid gap-3">${items.map(([h, t]) => `<div><b>${esc(h)}</b><p class="m-0 help" style="font-size:14px">${esc(t)}</p></div>`).join('')}</div>
+    <div class="boxrow mt-4"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use PhysGen on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>`,
+    actions:[{label:'Start over with the sample bank…', value:'reset'}, {label:'Take the tour', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(0); if (r === 'reset') ACT['reset-bank'](); });
+}
+function tourNudge(){
+  if (S.meta.toured || $('#tour-nudge')) return;
+  $('#backup-banner').insertAdjacentHTML('afterend', `<div id="tour-nudge" class="tour-nudge" role="status"><b>New here, or want to see what’s new?</b><span>A one-minute tour shows where everything is.</span><button class="btn sm primary" data-act="tour">Take the tour</button><button class="btn sm ghost" data-act="tour-skip">No thanks</button></div>`);
+}
+Object.assign(ACT, {simple:() => { S.ui.simple = !S.ui.simple; saveSoon(); applySimple(); if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q'; setWs(S.ui.ws); toast(S.ui.simple ? 'Simple mode on: advanced options are hidden' : 'Simple mode off: every option is showing'); },
+  help:() => helpDialog(), tour:() => tourDialog(0), 'tour-skip':() => { S.meta.toured = true; saveSoon(); const n = $('#tour-nudge'); if (n) n.remove(); }});
+function checkBackupBanner(){
+  const el = $('#backup-banner'); if (!el) return;
+  const now = Date.now(), last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : Date.parse(S.meta.firstUse || new Date().toISOString());
+  const snooze = S.meta.snooze ? Date.parse(S.meta.snooze) : 0;
+  const days = Math.floor((now - last) / 864e5), hasWork = S.history.length > 0 || Object.keys(S.grades).length > 0;
+  const show = hasWork && now > snooze && (!S.meta.lastBackup || days >= 14);
+  const u = S.storage || storageUsage();
+  if (u.pct >= 0.75 && !(S.meta.storeSnooze && now < Date.parse(S.meta.storeSnooze) && u.pct < 0.9)){ el.hidden = false; el.className = u.pct >= 0.9 ? 'danger' : ''; el.innerHTML = `<b>Browser storage is ${Math.round(u.pct * 100)}% full.</b><span>${u.pct >= 0.9 ? 'New changes may soon fail to save.' : 'Time to trim before it fills up.'} Back up, then free up room.</span><button class="btn sm" data-act="storage">See what’s using it</button><button class="btn sm" data-act="backup">Back up now</button>${u.pct < 0.9 ? '<button class="btn sm ghost" data-act="store-snooze">Remind me in a week</button>' : ''}`; return; }
+  el.className = '';
+  el.hidden = !show;
+  if (show) el.innerHTML = `<b>${S.meta.lastBackup ? `Your last backup was ${days} days ago.` : 'You haven’t made a backup yet.'}</b><span>Your tests, grades and bank are saved only in this browser.</span><button class="btn sm" data-act="backup">Back up now</button><button class="btn sm ghost" data-act="backup-snooze">Remind me in 3 days</button>`;
+}
+Object.assign(ACT, {
+  backup:() => backupDialog(),
+  'store-snooze':() => { S.meta.storeSnooze = new Date(Date.now() + 7 * 864e5).toISOString(); saveSoon(); },
+  'backup-snooze':() => { S.meta.snooze = new Date(Date.now() + 3 * 864e5).toISOString(); saveSoon(); checkBackupBanner(); },
+  'find-dups':() => dupDialog(),
+});
+
+/* ---------- Question statistics across graded tests ---------- */
+// Every graded response, tagged with when, which class and which test, so it can be grouped any way.
+const schoolYear = d => { const t = new Date(d); const y = t.getFullYear(), m = t.getMonth(); return m >= 7 ? `${y}–${String(y + 1).slice(2)}` : `${y - 1}–${String(y).slice(2)}`; };
+function collectResponses(){
+  if (!S.statsDirty && S.statsCache) return S.statsCache;
+  const stamp = hashStr(JSON.stringify([S.grades, S.adj, S.history.map(e => [e.id, e.updated, e.given, e.date, e.className, e.title]), S.config, S.bank]));
+  if (S.statsCache && S.statsCache.stamp === stamp){ S.statsDirty = false; return S.statsCache; }
+  const recs = [], sources = [], seen = new Set();
+  S.history.filter(e => e.config).forEach(e => { if (!seen.has(e.config.seed)){ seen.add(e.config.seed); sources.push({bank:libBank(e).map(normalizeQuestion), cfg:e.config, title:e.title, date:e.given || e.date, cls:e.className || '', lib:e.id}); } });
+  if (!seen.has(S.config.seed)) sources.push({bank:S.bank, cfg:effectiveCfg(), title:S.config.title + ' (not saved)', date:new Date().toISOString(), cls:'', lib:''});
+  sources.forEach(src => {
+    if (!Object.keys(S.grades).some(k => k.startsWith(src.cfg.seed + '|') && S.grades[k].students.length)) return;
+    let gens; try { gens = gensCached(src.bank, src.cfg); } catch { return; }
+    gens.forEach(v => { const bk = S.grades[`${src.cfg.seed}|${v.letter}`]; if (!bk) return;
+      bk.students.forEach(st => v.sections.forEach(x => x.items.forEach(it => {
+        const raw = String(st.resp[it.num] ?? '').trim(); if (!raw && st.over[it.num] == null) return;
+        const adj = adjOf(src.cfg.seed, it.id), r = scoreAt(src.cfg.seed, it, raw, st.over[it.num]); if (r.state === 'dropped') return; const ik = adjItem(it, adj);
+        let choice = '';
+        if (it.type === 'true-false') choice = /^t/i.test(raw) ? 'T' : /^f/i.test(raw) ? 'F' : raw ? '?' : '';
+        else if (it.type === 'multiple-choice' || it.type === 'multi-select'){ // store the option text, since letters change between versions
+          const ls = lettersIn(raw); choice = ls.map(l => { const o = it.options.find(o => o.letter === l); return o ? o.plain : '?'; }).sort().join(' + '); }
+        const parts = it.type === 'numerical' && it.parts.length > 1 && st.over[it.num] == null ? (() => { const vals = raw.split(/[;|\n]/); return it.parts.map((p, i) => ({label:p.label, ok:withinTol(p, parseNum(vals[i]))})); })() : null;
+        const sname = String(st.name || '').trim() || 'Unnamed student', scls = st.className || src.cls || 'No class';
+        recs.push({parts, type:it.type, pts:r.pts, max:it.points, std:String(it.standards || '').split(',').map(x => x.trim()).filter(Boolean), topic:it.topic, sid:sname.toLowerCase() + '|' + scls, skey:`${src.cfg.seed}|${v.letter}|${sname.toLowerCase()}`, qid:it.id, frac:it.points ? r.pts / it.points : 0, full:r.state === 'right', choice, correct:ik.type === 'true-false' ? (ik.answer ? 'T' : 'F') : (ik.options || []).filter(o => o.correct).map(o => o.plain).sort().join(' + '), adj:adj ? adj.mode : '',
+          date:src.date, year:schoolYear(src.date), cls:st.className || src.cls || 'No class', test:src.title, seed:src.cfg.seed, lib:src.lib, ver:v.letter, student:st.name});
+      }))); });
+  });
+  const byQ = {}; recs.forEach(r => (byQ[r.qid] = byQ[r.qid] || []).push(r));
+  const tot = {}; recs.forEach(r => { const t = tot[r.skey] = tot[r.skey] || {p:0, m:0}; t.p += r.pts; t.m += r.max; });
+  recs.forEach(r => { const t = tot[r.skey]; r.rest = t.m - r.max > 0 ? (t.p - r.pts) / (t.m - r.max) : null; r.tot = t.m ? t.p / t.m : 0; });
+  S.statsCache = {recs, byQ, quality:{}, stamp}; S.statsDirty = false; return S.statsCache;
+}
+const summarize = rs => { const n = rs.length; if (!n) return {n:0, avg:0, full:0}; return {n, avg:rs.reduce((a, r) => a + r.frac, 0) / n, full:rs.filter(r => r.full).length / n}; };
+const groupBy = (rs, k) => { const g = {}; rs.forEach(r => (g[r[k]] = g[r[k]] || []).push(r)); return g; };
+function trendOf(rs){ // compare the most recent school year with the earlier ones (or later vs earlier tests)
+  const ys = Object.keys(groupBy(rs, 'year')).sort(); let a, b, label;
+  if (ys.length >= 2){ a = rs.filter(r => r.year !== ys[ys.length - 1]); b = rs.filter(r => r.year === ys[ys.length - 1]); label = 'than in earlier years'; }
+  else { const ts = [...new Set(rs.map(r => r.date))].sort(); if (ts.length < 2) return null; a = rs.filter(r => r.date !== ts[ts.length - 1]); b = rs.filter(r => r.date === ts[ts.length - 1]); label = 'than on earlier tests'; }
+  if (a.length < 3 || b.length < 3) return null;
+  const d = summarize(b).avg - summarize(a).avg; if (Math.abs(d) < 0.1) return {d, text:'Steady over time'};
+  return {d, text:`${Math.round(Math.abs(d) * 100)} points ${d > 0 ? 'higher' : 'lower'} recently ${label}`};
+}
+const pctTxt = x => Math.round(x * 100) + '%';
+const statChip = (o, n) => `<span class="stat${o.avg < 0.5 ? ' lo' : o.avg >= 0.85 ? ' hi' : ''}">${pctTxt(o.avg)}${n ? ` · ${o.n}` : ''}</span>`;
+function editorInsights(q){
+  let h = '';
+  const rs = collectResponses().byQ[q.id] || [], o = summarize(rs);
+  if (o.n){ const p = o.avg, pct = Math.round(p * 100), yr = schoolYear(new Date()), ty = summarize(rs.filter(r => r.year === yr)), tests = new Set(rs.map(r => r.seed)).size, tr = trendOf(rs);
+    let tip = '';
+    if (p >= 0.85 && q.level && q.level !== 'mild') tip = ' Most students get this right; it may be Mild.';
+    else if (p < 0.45 && q.level !== 'spicy') tip = ' Students find this hard; it may be Spicy, or worth rewording.';
+    const qv = quality(q.id);
+    h += `<div class="${qv.verdict === 'replace' ? 'err-box' : qv.verdict === 'revise' || p < 0.45 ? 'warn-box' : 'ok-box'} flex flex-wrap items-center gap-x-2"><span>${qv.verdict !== 'early' ? `<b>Verdict: ${VERDICT[qv.verdict][0]}${qv.conf === 'early' ? ' (early)' : ''}.</b> ${qv.issues[0] ? esc(qv.issues[0].text) + ' ' : ''}` : ''}<b>Student results:</b> ${pct}% average lifetime from ${o.n} response${o.n === 1 ? '' : 's'} on ${tests} test${tests === 1 ? '' : 's'}${ty.n && ty.n !== o.n ? `; ${pctTxt(ty.avg)} this school year (${ty.n})` : ''}.${tr ? ' ' + tr.text + '.' : ''}${tip}</span><button class="btn sm ml-auto" data-act="data-open" data-id="${esc(q.id)}">See all data</button></div>`; }
+  const dups = S.bank.filter(x => x.id !== q.id).map(x => ({x, sim:similarity(q, x)})).filter(d => d.sim >= 0.6).sort((a, b) => b.sim - a.sim).slice(0, 3);
+  if (dups.length) h += `<div class="warn-box"><b>Looks similar to:</b> ${dups.map(d => `<button class="underline" data-act="sel-q" data-id="${esc(d.x.id)}">${esc(d.x.title)}</button> (${Math.round(d.sim * 100)}% alike)`).join(', ')}</div>`;
+  return h;
+}
+async function dupDialog(){
+  const pairs = findDuplicates(S.bank, 0.55);
+  const r = await modal({title:'Possible duplicate questions', wide:true,
+    body:pairs.length ? `<p class="help">Pairs whose wording overlaps the most. Numbers and variables are ignored, so two versions of the same problem show up here.</p><div class="grid gap-2">${pairs.slice(0, 40).map(p => `<div class="boxrow"><div class="flex justify-between gap-2"><b>${Math.round(p.sim * 100)}% alike</b></div><div class="flex gap-2 flex-wrap"><button class="btn sm" data-mv="${esc(p.a.id)}">${esc(p.a.title)}</button><button class="btn sm" data-mv="${esc(p.b.id)}">${esc(p.b.title)}</button></div></div>`).join('')}</div>` : '<p class="m-0">No near-duplicates found in your bank.</p>',
+    onOpen:root => root.addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (b){ S.ui.pickDup = b.dataset.mv; $('[data-mi="0"]', root).click(); } }),
+    actions:[{label:'Close', value:null}]});
+  if (S.ui.pickDup){ S.ui.selId = S.ui.pickDup; S.ui.pickDup = ''; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; renderBank(); }
+}
+
+/* ---------- Workspace 5: question data ---------- */
+const DATA_VIEWS = [['q','Questions'],['t','Tests'],['s','Students'],['std','Standards']];
+function renderData(){
+  if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q';
+  const v = S.ui.dview || 'q';
+  if (v === 't') renderDataTests(); else if (v === 's') renderDataStudents(); else if (v === 'std') renderDataStandards(); else renderDataQuestions();
+  $('#data-side').insertAdjacentHTML('afterbegin', `<div class="seg" role="group" aria-label="Data view">${DATA_VIEWS.map(([k, l]) => `<button data-act="data-view" data-v="${k}" aria-pressed="${v === k}"${k === 't' ? ' class="adv"' : ''}>${l}</button>`).join('')}</div>`);
+}
+const rpbChip = x => `<span class="stat ${x < 0.15 ? 'lo' : x >= 0.25 ? 'hi' : ''}" title="How well this question separates students who did well on the rest of the test from those who did not (−1 to 1)">${x < 0 ? 'Check key' : x < 0.15 ? 'Weak' : x < 0.25 ? 'OK' : 'Strong'} ${x.toFixed(2)}</span>`;
+function renderDataQuestions(){
+  const {recs, byQ} = collectResponses(), side = $('#data-side'), main = $('#data-main');
+  const years = [...new Set(recs.map(r => r.year))].sort().reverse(), classes = [...new Set(recs.map(r => r.cls))].sort();
+  const fy = S.ui.dyear || '', fc = S.ui.dclass || '';
+  const keep = r => (!fy || r.year === fy) && (!fc || r.cls === fc);
+  const topics = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].sort();
+  const sel = (k, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span><select class="inp" data-d="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  side.innerHTML = `<p class="help m-0">Results from every graded test: saved tests in the library and the one in the generator. Filters apply to the table.</p>
+    ${sel('dyear', fy, [['', 'All years (lifetime)']].concat(years.map(y => [y, 'School year ' + y])), 'School year')}
+    ${sel('dclass', fc, [['', 'All classes']].concat(classes.map(c => [c, c])), 'Class')}
+    ${sel('dtopic', S.ui.dtopic || '', [['', 'All topics']].concat(topics.map(t => [t, t])), 'Topic')}
+    ${sel('dlevel', S.ui.dlevel || '', [['', 'All levels']].concat(LEVELS.map(l => [l, LEVEL_LABEL[l]])), 'Heat level')}
+    ${sel('dshow', S.ui.dshow || 'graded', [['graded', 'Questions with results'], ['all', 'All questions in the bank']], 'Show')}
+    ${sel('dverdict', S.ui.dverdict || '', [['', 'Any verdict'], ['replace', 'Replace'], ['revise', 'Revise'], ['keep', 'Keep'], ['early', 'Not enough data']], 'Verdict')}
+    <button class="btn primary" data-act="health-print">Print question health report</button>
+    <div class="card card-b grid gap-1"><b>${recs.length} responses</b><span class="help">${new Set(recs.map(r => r.seed)).size} graded tests · ${classes.length} class${classes.length === 1 ? '' : 'es'} · ${years.length} school year${years.length === 1 ? '' : 's'}</span><span class="help">Students get their class from “Add names” in Grading; otherwise the class set on the saved test is used.</span></div>
+    <button class="btn" data-act="data-csv">Export this table (CSV)</button>`;
+  if (!recs.length){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No graded responses yet.</b> Enter student answers in Grading. Results show up here by question, school year, class and test.</p></div>`; return; }
+  const rows = S.bank.filter(q => (!S.ui.dtopic || q.topic === S.ui.dtopic) && (!S.ui.dlevel || q.level === S.ui.dlevel)).map(q => {
+    const all = byQ[q.id] || [], rs = all.filter(keep);
+    const last = all.length ? all.map(r => r.date).sort().pop() : '';
+    return {q, o:summarize(rs), tests:new Set(rs.map(r => r.seed)).size, last, trend:trendOf(all), v:quality(q.id)};
+  }).filter(r => ((S.ui.dshow || 'graded') === 'all' || r.o.n) && (!S.ui.dverdict || r.v.verdict === S.ui.dverdict));
+  const sk = S.ui.dsort || 'avg', dir = S.ui.ddir === 'desc' ? -1 : 1;
+  const val = r => sk === 'title' ? r.q.title.toLowerCase() : sk === 'n' ? r.o.n : sk === 'full' ? r.o.full : sk === 'tests' ? r.tests : sk === 'last' ? r.last : sk === 'trend' ? (r.trend ? r.trend.d : 0) : sk === 'disc' ? (r.v.rpb != null ? r.v.rpb : 9) : sk === 'verdict' ? ['replace','revise','keep','early'].indexOf(r.v.verdict) : (r.o.n ? r.o.avg : 2);
+  rows.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; });
+  const th = (k, l) => `<th><button class="underline-offset-2 hover:underline" data-act="data-sort" data-k="${k}">${l}${sk === k ? (dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`;
+  let h = S.ui.dq ? dataDetail(S.ui.dq) : '';
+  h += `<div class="card" style="overflow:auto"><table class="gtab w-full"><thead><tr>${th('title', 'Question')}${th('verdict', 'Verdict')}<th>Topic</th><th>Level</th>${th('n', 'Responses')}${th('tests', 'Tests')}${th('avg', 'Average')}${th('full', 'Fully right')}${th('trend', 'Trend')}${th('disc', 'Discrimination')}${th('last', 'Last given')}</tr></thead><tbody>
+    ${rows.map(r => `<tr${S.ui.dq === r.q.id ? ' style="background:var(--soft)"' : ''}><td><button class="underline text-left" data-act="data-open" data-id="${esc(r.q.id)}">${esc(r.q.title)}</button><div class="help">${TYPE_LABEL[r.q.type]}${r.q.standards ? ' · ' + esc(r.q.standards) : ''}</div></td><td>${r.v.n ? verdictChip(r.v) : '<span class="help">—</span>'}</td><td>${esc(r.q.topic)}</td><td>${lvlChip(r.q.level)}</td><td>${r.o.n}</td><td>${r.tests}</td><td>${r.o.n ? `<div class="flex items-center gap-2"><div class="bar${r.o.avg < 0.5 ? ' lo' : ''}" style="width:70px"><span style="width:${Math.round(r.o.avg * 100)}%"></span></div>${pctTxt(r.o.avg)}</div>` : '—'}</td><td>${r.o.n ? pctTxt(r.o.full) : '—'}</td><td>${r.trend && Math.abs(r.trend.d) >= 0.1 ? `<span class="stat ${r.trend.d > 0 ? 'hi' : 'lo'}">${r.trend.d > 0 ? '▲' : '▼'} ${Math.round(Math.abs(r.trend.d) * 100)}</span>` : '<span class="help">—</span>'}</td><td>${r.v.rpb != null ? rpbChip(r.v.rpb) : '<span class="help">—</span>'}</td><td>${r.last ? fmtDate(r.last) : '—'}</td></tr>`).join('') || `<tr><td colspan="11" class="help">No questions match these filters.</td></tr>`}
+  </tbody></table></div>`;
+  main.innerHTML = h;
+}
+function dataDetail(id){
+  const q = S.bank.find(x => x.id === id), rs = collectResponses().byQ[id] || [];
+  if (!q) return '';
+  const o = summarize(rs), tr = trendOf(rs);
+  const table = (title, groups, keys) => `<div class="card"><div class="card-h py-2"><span>${title}</span></div><div class="card-b" style="overflow:auto"><table class="gtab w-full"><thead><tr><th>${keys[0]}</th><th>Responses</th><th>Average</th><th>Fully right</th>${keys[1] ? `<th>${keys[1]}</th>` : ''}</tr></thead><tbody>${groups.map(([name, g, extra]) => { const x = summarize(g); return `<tr><td>${esc(name)}</td><td>${x.n}</td><td><div class="flex items-center gap-2"><div class="bar${x.avg < 0.5 ? ' lo' : ''}" style="width:90px"><span style="width:${Math.round(x.avg * 100)}%"></span></div>${pctTxt(x.avg)}</div></td><td>${pctTxt(x.full)}</td>${keys[1] ? `<td>${extra || ''}</td>` : ''}</tr>`; }).join('')}</tbody></table></div></div>`;
+  let h = `<div class="card"><div class="card-h"><span>${esc(q.title)}</span><span class="flex gap-2"><button class="btn sm" data-act="go-q" data-id="${esc(q.id)}">Open in editor</button><button class="btn sm ghost" data-act="data-close">Close</button></span></div><div class="card-b grid gap-3">
+    <div class="flex flex-wrap gap-2 items-center"><span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span><span class="chip">${esc(q.topic)}</span>${lvlChip(q.level)}${q.standards ? `<span class="chip mono">${esc(q.standards)}</span>` : ''}</div>`;
+  if (!o.n){ h += `<p class="help m-0">No graded responses for this question yet.</p></div></div>`; return h; }
+  const qc = qualityCard(id);
+  h += `<div class="grid grid-cols-2 sm:grid-cols-5 gap-3">${[['Lifetime average', pctTxt(o.avg)], ['Fully right', pctTxt(o.full)], ['Responses', o.n], ['Trend', tr ? tr.text : 'Not enough data yet'], ['Discrimination', (qv0 => qv0.rpb != null ? `${qv0.rpb < 0 ? 'Check key' : qv0.rpb < 0.15 ? 'Weak' : qv0.rpb < 0.25 ? 'OK' : 'Strong'} (${qv0.rpb.toFixed(2)})` : 'Needs 8+ responses')(quality(q.id))]].map(([l, x]) => `<div class="boxrow"><span class="help">${l}</span><b class="text-[18px]">${x}</b></div>`).join('')}</div></div></div>`;
+  const yrs = groupBy(rs, 'year'), cls = groupBy(rs, 'cls'), tests = groupBy(rs, 'seed');
+  h += qc;
+  h += `<div class="grid xl:grid-cols-2 gap-4">`;
+  h += table('By school year', Object.keys(yrs).sort().reverse().map(y => [y, yrs[y]]), ['Year']);
+  h += table('By class', Object.keys(cls).sort().map(c => [c, cls[c], [...new Set(cls[c].map(r => r.year))].sort().join(', ')]), ['Class', 'Years']);
+  h += `</div>`;
+  h += table('By test', Object.keys(tests).map(k => [tests[k][0].test, tests[k], `${fmtDate(tests[k][0].date)} · ${[...new Set(tests[k].map(r => r.cls))].join(', ')}`]).sort((a, b) => String(b[1][0].date).localeCompare(String(a[1][0].date))), ['Test', 'Given · classes']);
+  const ch = rs.filter(r => r.choice);
+  if (ch.length){
+    const g = groupBy(ch, 'choice'), right = rs[0].correct;
+    const yrsC = Object.keys(groupBy(ch, 'year')).sort().reverse();
+    h += `<div class="card"><div class="card-h py-2"><span>Answers students chose</span><span class="help">Counted by the answer text, since letters change between versions</span></div><div class="card-b grid gap-2">${Object.keys(g).sort((a, b) => g[b].length - g[a].length).map(k => `<div class="grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-3 items-center"><span>${k === right ? '<b>✓ ' + esc(k) + '</b>' : esc(k)}</span><div class="bar${k === right ? '' : ' lo'}"><span style="width:${Math.round(g[k].length / ch.length * 100)}%"></span></div><span class="text-[13px]">${g[k].length} (${Math.round(g[k].length / ch.length * 100)}%)${yrsC.length > 1 ? ' · ' + yrsC.map(y => `${y}: ${ch.filter(r => r.year === y && r.choice === k).length}`).join(', ') : ''}</span></div>`).join('')}</div></div>`;
+  }
+  return h;
+}
+/* ---------- Question quality: verdicts with reasons ---------- */
+const VERDICT = {keep:['Keep', 'hi'], revise:['Revise', 'mid'], replace:['Replace', 'lo'], early:['Not enough data', '']};
+function quality(id){
+  const C = collectResponses(); if (C.quality[id]) return C.quality[id];
+  const q = S.bank.find(x => x.id === id), rs = C.byQ[id] || [], n = rs.length;
+  const out = {n, issues:[], strengths:[], verdict:'early', conf:n >= 100 ? 'strong' : n >= 30 ? 'solid' : 'early'};
+  C.quality[id] = out;
+  if (!n) return out;
+  const p = summarize(rs).avg; out.p = p;
+  const withRest = rs.filter(r => r.rest != null);
+  out.rpb = withRest.length >= 8 ? pearson(withRest.map(r => r.frac), withRest.map(r => r.rest)) : null;
+  const add = (sev, text) => out.issues.push({sev, text});
+  // difficulty
+  if (p < 0.2) add(2, `Very hard: only ${pctTxt(p)} of the points are earned. Check whether it was taught, or simplify it.`);
+  else if (p > 0.95) add(1, `Very easy: ${pctTxt(p)} earned, so it tells you little about who understands the material.`);
+  else if (p >= 0.3 && p <= 0.85) out.strengths.push(`Good difficulty (${pctTxt(p)} earned)`);
+  // discrimination (corrected point-biserial: this question vs the rest of the test)
+  if (out.rpb != null){
+    if (out.rpb < 0) add(3, `Negative discrimination (${out.rpb.toFixed(2)}): students who did worse on the rest of the test did better here. The key may be wrong or the wording misleading.`);
+    else if (out.rpb < 0.15) add(2, `Weak discrimination (${out.rpb.toFixed(2)}): it barely separates students who know the material from those who don’t.`);
+    else if (out.rpb < 0.25) add(1, `Fair discrimination (${out.rpb.toFixed(2)}).`);
+    else out.strengths.push(`Strong discrimination (${out.rpb.toFixed(2)})`);
+  }
+  // distractors
+  const ch = rs.filter(r => r.choice);
+  if (ch.length >= 10 && q && (q.type === 'multiple-choice' || q.type === 'multi-select')){
+    const right = rs[0].correct, g = groupBy(ch, 'choice');
+    const mr = arr => { const a = arr.filter(r => r.rest != null); return a.length ? a.reduce((x, r) => x + r.rest, 0) / a.length : null; };
+    const rightRest = mr(g[right] || []);
+    out.distractors = Object.keys(g).map(k => ({text:k, n:g[k].length, rate:g[k].length / ch.length, rest:mr(g[k]), correct:k === right})).sort((a, b) => b.n - a.n);
+    const opts = (q.options || []).filter(o => !o.correct && String(o.text || '').trim()).length;
+    const used = out.distractors.filter(d => !d.correct).length;
+    if (q.type === 'multiple-choice' && ch.length >= 20 && used < opts) add(1, `${opts - used} wrong choice${opts - used === 1 ? ' was' : 's were'} never picked. Replace ${opts - used === 1 ? 'it' : 'them'} with a common misconception.`);
+    out.distractors.filter(d => !d.correct && d.rate >= 0.15 && d.rest != null && rightRest != null && d.rest > rightRest).forEach(d => add(3, `“${d.text}” draws ${pctTxt(d.rate)} of students, and they score higher on the rest of the test than students who chose the keyed answer. Check the key and this choice’s wording.`));
+    const working = out.distractors.filter(d => !d.correct && d.rate >= 0.05 && (rightRest == null || d.rest == null || d.rest <= rightRest)).length; if (working >= 2) out.strengths.push(`${working} wrong choices are doing their job`);
+  }
+  // version fairness
+  const vg = {}; rs.forEach(r => { const k = r.seed + '|' + r.ver; (vg[k] = vg[k] || []).push(r); });
+  const vs = Object.keys(vg).filter(k => vg[k].length >= 5).map(k => ({k, ver:k.split('|')[1], o:summarize(vg[k])}));
+  if (vs.length >= 2){ vs.sort((a, b) => a.o.avg - b.o.avg); const d = vs[vs.length - 1].o.avg - vs[0].o.avg; out.versions = vs;
+    if (d >= 0.25) add(2, `Versions aren’t equally hard: Version ${vs[0].ver} averages ${pctTxt(vs[0].o.avg)} but Version ${vs[vs.length - 1].ver} ${pctTxt(vs[vs.length - 1].o.avg)}. Narrow the variable ranges or add a constraint.`);
+    else out.strengths.push('Fair across versions'); }
+  // class fairness
+  const cg = groupBy(rs, 'cls'), cs = Object.keys(cg).filter(k => cg[k].length >= 5).map(k => ({cls:k, o:summarize(cg[k])})).sort((a, b) => a.o.avg - b.o.avg);
+  if (cs.length >= 2 && cs[cs.length - 1].o.avg - cs[0].o.avg >= 0.3) add(0, `Big gap between classes: ${cs[0].cls} ${pctTxt(cs[0].o.avg)} vs ${cs[cs.length - 1].cls} ${pctTxt(cs[cs.length - 1].o.avg)}. Often a teaching difference rather than a question problem.`);
+  out.classes = cs;
+  // part analysis
+  const pr = rs.filter(r => r.parts);
+  if (pr.length >= 5){ const labels = pr[0].parts.map(x => x.label); out.parts = labels.map((l, i) => ({label:l, rate:pr.filter(r => r.parts[i] && r.parts[i].ok).length / pr.length}));
+    const lo = out.parts.slice().sort((a, b) => a.rate - b.rate)[0], hi = Math.max(...out.parts.map(x => x.rate));
+    if (lo.rate < 0.5 && hi - lo.rate >= 0.25) add(1, `Part (${lo.label}) is where points are lost: ${pctTxt(lo.rate)} get it right vs up to ${pctTxt(hi)} on the other parts.`); }
+  // heat level
+  const want = p >= 0.85 ? 'mild' : p >= 0.5 ? 'medium' : 'spicy';
+  if (q && q.level && q.level !== want && n >= 10) add(0, `Labeled ${LEVEL_LABEL[q.level]}, but students perform like it’s ${LEVEL_LABEL[want]} (${pctTxt(p)}).`);
+  out.suggestLevel = want;
+  // verdict
+  const sev = out.issues.reduce((a, x) => a + x.sev, 0), hasSevere = out.issues.some(x => x.sev >= 3);
+  if (n < 10) out.verdict = 'early';
+  else if (hasSevere || (out.rpb != null && out.rpb < 0.1 && (p < 0.25 || p > 0.95)) || sev >= 6) out.verdict = 'replace';
+  else if (out.issues.some(x => x.sev >= 2) || sev >= 3) out.verdict = 'revise';
+  else out.verdict = 'keep';
+  if (out.verdict === 'replace' && hasSevere && out.issues.some(x => /key/.test(x.text))) out.headline = 'Check the answer key and wording first';
+  out.issues.sort((a, b) => b.sev - a.sev);
+  return out;
+}
+const verdictChip = v => `<span class="stat ${VERDICT[v.verdict][1]} vchip" title="${v.conf === 'early' ? 'Early: fewer than 30 responses' : v.conf === 'solid' ? '30+ responses' : '100+ responses'}">${VERDICT[v.verdict][0]}${v.verdict !== 'early' && v.conf === 'early' ? ' (early)' : ''}</span>`;
+function qualityCard(id, compact){
+  const v = quality(id); if (!v.n) return '';
+  const sevIcon = x => x.sev >= 3 ? '⛔' : x.sev === 2 ? '⚠️' : x.sev === 1 ? '•' : 'ℹ️';
+  let h = `<div class="card"><div class="card-h py-2"><span class="flex items-center gap-2">Is this a good question? ${verdictChip(v)}</span><span class="flex items-center gap-3"><span class="help">${v.n} response${v.n === 1 ? '' : 's'} · confidence: ${v.conf}</span><button class="btn sm" data-act="fix-q" data-id="${esc(id)}">Fix scoring…</button></span></div><div class="card-b grid gap-2">`;
+  const adjN = (collectResponses().byQ[id] || []).filter(r => r.adj).length; if (adjN) h += `<p class="m-0 help">Scoring was adjusted on ${adjN} of these responses (${[...new Set((collectResponses().byQ[id] || []).filter(r => r.adj).map(r => ADJ_LABEL[r.adj]))].join(', ').toLowerCase()}). The numbers below use the adjusted scores.</p>`;
+  if (v.verdict === 'early') h += `<p class="help m-0">A verdict needs at least 10 responses (30+ for a confident one). Early numbers are below.</p>`;
+  if (v.headline) h += `<div class="err-box"><b>${esc(v.headline)}.</b></div>`;
+  h += `<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${[['Difficulty', v.p != null ? pctTxt(v.p) + ' earned' : '—'], ['Discrimination', v.rpb != null ? v.rpb.toFixed(2) : 'needs 8+'], ['Acts like', LEVEL_LABEL[v.suggestLevel] || '—'], ['Responses', v.n]].map(([l, x]) => `<div class="boxrow"><span class="help">${l}</span><b>${x}</b></div>`).join('')}</div>`;
+  if (v.issues.length) h += `<ul class="m-0 pl-1 grid gap-1" style="list-style:none">${v.issues.map(x => `<li>${sevIcon(x)} ${esc(x.text)}</li>`).join('')}</ul>`;
+  if (v.strengths.length) h += `<p class="m-0" style="color:#1c6b3a">✓ ${v.strengths.map(esc).join(' · ')}</p>`;
+  const bq = S.bank.find(x => x.id === id);
+  if (bq){ const acts = [];
+    if (v.n >= 10 && v.suggestLevel && bq.level !== v.suggestLevel) acts.push(`<button class="btn sm" data-act="q-level" data-id="${esc(id)}" data-l="${v.suggestLevel}">Make it ${LEVEL_ICON[v.suggestLevel]} ${LEVEL_LABEL[v.suggestLevel]}</button>`);
+    acts.push(bq.retired ? `<button class="btn sm" data-act="q-retire" data-id="${esc(id)}" data-on="0">Bring back into tests</button>` : `<button class="btn sm${v.verdict === 'replace' ? ' primary' : ''}" data-act="q-retire" data-id="${esc(id)}" data-on="1" title="Keep it in the bank and its data, but leave it out of new tests">Retire it</button>`);
+    if (v.verdict === 'revise' || v.verdict === 'replace') acts.push(`<button class="btn sm" data-act="go-q" data-id="${esc(id)}">Edit the question</button>`);
+    h += `<div class="flex flex-wrap gap-2 items-center"><span class="help">Act on this:</span>${acts.join('')}</div>`; }
+  if (!compact){
+    if (v.distractors) h += `<div class="adv"><b class="text-[13px]">Answer choices</b><table class="gtab w-full mt-1"><thead><tr><th>Choice</th><th>Picked</th><th>Their score on the rest of the test</th></tr></thead><tbody>${v.distractors.map(d => `<tr><td>${d.correct ? '<b>✓ ' + esc(d.text) + '</b>' : esc(d.text)}</td><td>${d.n} (${pctTxt(d.rate)})</td><td>${d.rest != null ? pctTxt(d.rest) : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+    if (v.versions) h += `<div><b class="text-[13px]">By version</b> <span class="help">${v.versions.map(x => `${x.ver}: ${pctTxt(x.o.avg)} (${x.o.n})`).join(' · ')}</span></div>`;
+    if (v.parts) h += `<div><b class="text-[13px]">By part</b> <span class="help">${v.parts.map(x => `(${esc(x.label)}) ${pctTxt(x.rate)} right`).join(' · ')}</span></div>`;
+  }
+  return h + `</div></div>`;
+}
+
+/* ---------- Test reliability ---------- */
+function testReliability(){
+  const {recs} = collectResponses(), keep = dataFilter(), bySeed = groupBy(recs.filter(keep), 'seed');
+  return Object.keys(bySeed).map(seed => {
+    const rs = bySeed[seed], st = groupBy(rs, 'skey'), skeys = Object.keys(st);
+    const qids = [...new Set(rs.map(r => r.qid))].filter(id => rs.filter(r => r.qid === id).length >= skeys.length * 0.8);
+    const maxOf = {}; rs.forEach(r => { maxOf[r.qid] = r.max; });
+    const rows = skeys.map(k => qids.map(id => { const r = st[k].find(x => x.qid === id); return r ? r.pts : 0; }));
+    const a = cronbachAlpha(rows), air = a != null ? alphaIfRemoved(rows) : [];
+    const items = qids.map((id, j) => ({id, title:(S.bank.find(q => q.id === id) || {}).title || '(removed question)', air:air[j], delta:air[j] != null && a != null ? air[j] - a : null})).sort((x, y) => (y.delta ?? -9) - (x.delta ?? -9));
+    const tot = rows.map(r => r.reduce((x, y) => x + y, 0)), maxT = qids.reduce((x, id) => x + (maxOf[id] || 0), 0);
+    const sem = a != null ? Math.sqrt(Math.max(0, variance(tot))) * Math.sqrt(Math.max(0, 1 - a)) : null;
+    return {seed, test:rs[0].test, date:rs[0].date, students:skeys.length, k:qids.length, alpha:a, items, sem, maxT};
+  }).sort((x, y) => String(y.date).localeCompare(String(x.date)));
+}
+function renderDataTests(){
+  const side = $('#data-side'), main = $('#data-main'), list = testReliability();
+  side.innerHTML = `<p class="help m-0">Reliability (Cronbach’s alpha, the same as KR-20 for right/wrong questions) says whether a test measures consistently. Classroom tests usually land between 0.6 and 0.8; 0.7+ is solid for a unit test.</p>${dataSideFilters()}`;
+  if (!list.length){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No graded tests yet.</b></p></div>`; return; }
+  const sel = list.find(t => t.seed === S.ui.dtest);
+  let h = '';
+  if (sel){
+    h += `<div class="card"><div class="card-h"><span>${esc(sel.test)}</span><button class="btn sm ghost" data-act="dtest-close">Close</button></div><div class="card-b grid gap-3">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">${[['Reliability', sel.alpha != null ? `${sel.alpha.toFixed(2)} (${alphaLabel(sel.alpha)})` : 'Needs 3+ students'], ['Students', sel.students], ['Questions used', sel.k], ['Score uncertainty', sel.sem != null ? `±${fmtNum(Math.round(sel.sem * 10) / 10)} of ${fmtNum(sel.maxT)} pts` : '—']].map(([l, x]) => `<div class="boxrow"><span class="help">${l}</span><b>${x}</b></div>`).join('')}</div>
+      <p class="help m-0">Score uncertainty is the standard error of measurement: a student’s “true” score is usually within this many points of what they got.</p>
+      ${sel.alpha != null ? `<table class="gtab w-full"><thead><tr><th>Question</th><th>Reliability without it</th><th>Effect</th></tr></thead><tbody>${sel.items.map(it => `<tr><td><button class="underline text-left" data-act="data-open" data-id="${esc(it.id)}">${esc(it.title)}</button></td><td>${it.air != null ? it.air.toFixed(2) : '—'}</td><td>${it.delta == null ? '—' : it.delta > 0.01 ? `<span class="stat lo">Hurts the test (+${it.delta.toFixed(2)} if removed)</span>` : it.delta < -0.01 ? '<span class="stat hi">Helps</span>' : '<span class="stat">Neutral</span>'}</td></tr>`).join('')}</tbody></table>` : ''}
+    </div></div>`;
+  }
+  h += `<div class="card" style="overflow:auto"><table class="gtab w-full"><thead><tr><th>Test</th><th>Given</th><th>Students</th><th>Questions</th><th>Reliability</th><th>Questions hurting it</th></tr></thead><tbody>${list.map(t => `<tr${S.ui.dtest === t.seed ? ' style="background:var(--soft)"' : ''}><td><button class="underline" data-act="dtest-open" data-id="${esc(t.seed)}">${esc(t.test)}</button></td><td>${fmtDate(t.date)}</td><td>${t.students}</td><td>${t.k}</td><td>${t.alpha != null ? `<span class="stat ${t.alpha >= 0.7 ? 'hi' : t.alpha < 0.6 ? 'lo' : ''}">${t.alpha.toFixed(2)} ${alphaLabel(t.alpha)}</span>` : '<span class="help">Needs 3+ students</span>'}</td><td>${t.items.filter(i => i.delta != null && i.delta > 0.01).length}</td></tr>`).join('')}</tbody></table></div>`;
+  main.innerHTML = h;
+}
+
+/* ---------- Question health report ---------- */
+function healthGroups(){
+  const g = {replace:[], revise:[], keep:[], early:[]};
+  S.bank.forEach(q => { const v = quality(q.id); if (v.n) g[v.verdict].push({q, v}); });
+  return g;
+}
+function healthHTML(){
+  const g = healthGroups(), cfg = Object.assign({}, S.config, {vis:defaultVis()});
+  let h = paperOpen(cfg, 'report', null) + `<header class="xh xh-teacher"><div class="xh-row"><div><h1>Question health report</h1><p class="xh-meta">${esc(S.config.course || '')} · ${fmtDate(new Date())} · ${collectResponses().recs.length} graded responses</p></div></div><div class="xh-sub">Replace ${g.replace.length} · Revise ${g.revise.length} · Keep ${g.keep.length} · Not enough data ${g.early.length}</div></header>`;
+  h += `<p class="note">Difficulty is the share of points earned. Discrimination compares each question with the rest of the test (above 0.25 is strong, below 0.15 weak, negative means check the key). Verdicts marked “early” rest on fewer than 30 responses.</p>`;
+  [['replace', 'Replace'], ['revise', 'Revise'], ['keep', 'Keep'], ['early', 'Not enough data yet']].forEach(([k, l]) => {
+    if (!g[k].length) return;
+    h += `<h2 class="sec-title"><span>${l}</span><span class="sec-pts">${g[k].length} question${g[k].length === 1 ? '' : 's'}</span></h2>`;
+    g[k].sort((a, b) => a.v.p - b.v.p).forEach(({q, v}) => {
+      h += `<div class="hq keep"><div class="hq-h"><b>${esc(q.title)}</b><span class="muted"> · ${esc(q.topic)} · ${TYPE_LABEL[q.type]}${q.level ? ' · ' + LEVEL_LABEL[q.level] : ''}</span><span class="hq-s">${v.n} resp · ${v.p != null ? pctTxt(v.p) : '—'} earned · disc ${v.rpb != null ? v.rpb.toFixed(2) : '—'}${v.conf === 'early' ? ' · early' : ''}</span></div>`;
+      if (v.issues.length) h += `<ul>${v.issues.map(x => `<li>${esc(x.text)}</li>`).join('')}</ul>`;
+      else if (v.strengths.length) h += `<p class="muted m-0">${v.strengths.map(esc).join(' · ')}</p>`;
+      h += `</div>`;
+    });
+  });
+  return h + `</div>`;
+}
+
+/* ---------- Students: profiles and score reports ---------- */
+const MASTERY = x => x >= 0.8 ? ['Mastered', 'hi'] : x >= 0.6 ? ['Developing', 'mid'] : ['Needs support', 'lo'];
+function dataFilter(){ const fy = S.ui.dyear || '', fc = S.ui.dclass || ''; return r => (!fy || r.year === fy) && (!fc || r.cls === fc); }
+function dataSideFilters(extra){
+  const {recs} = collectResponses();
+  const years = [...new Set(recs.map(r => r.year))].sort().reverse(), classes = [...new Set(recs.map(r => r.cls))].sort();
+  const sel = (k, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span><select class="inp" data-d="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
+  return sel('dyear', S.ui.dyear || '', [['', 'All years (lifetime)']].concat(years.map(y => [y, 'School year ' + y])), 'School year') + sel('dclass', S.ui.dclass || '', [['', 'All classes']].concat(classes.map(c => [c, c])), 'Class') + (extra || '');
+}
+function studentSummaries(){
+  const keep = dataFilter(), recs = collectResponses().recs.filter(keep), by = groupBy(recs, 'sid');
+  return Object.keys(by).map(sid => {
+    const rs = by[sid], tests = groupBy(rs, 'skey');
+    const tl = Object.keys(tests).map(k => { const t = tests[k], p = t.reduce((a, r) => a + r.pts, 0), m = t.reduce((a, r) => a + r.max, 0); return {test:t[0].test, date:t[0].date, ver:t[0].ver, p, m, f:m ? p / m : 0}; }).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const stds = {}; rs.forEach(r => r.std.forEach(sd => (stds[sd] = stds[sd] || []).push(r)));
+    const stdL = Object.keys(stds).map(sd => ({sd, o:summarize(stds[sd])})).sort((a, b) => a.o.avg - b.o.avg);
+    const topics = groupBy(rs, 'topic');
+    const avg = tl.reduce((a, t) => a + t.f, 0) / (tl.length || 1);
+    const trend = tl.length >= 2 ? tl[tl.length - 1].f - tl[0].f : null;
+    return {sid, name:rs[0].student || 'Unnamed student', cls:rs[0].cls, tl, avg, latest:tl[tl.length - 1], stdL, topics:Object.keys(topics).map(t => ({t, o:summarize(topics[t])})).sort((a, b) => a.o.avg - b.o.avg), trend, n:rs.length};
+  }).sort((a, b) => a.cls.localeCompare(b.cls) || a.name.localeCompare(b.name));
+}
+function renderDataStudents(){
+  const side = $('#data-side'), main = $('#data-main'), list = studentSummaries();
+  side.innerHTML = `<p class="help m-0">Every student who has graded responses. Click a name for their profile.</p>${dataSideFilters()}<button class="btn" data-act="rep-all"${list.length ? '' : ' disabled'}>Print score reports for these ${list.length} students</button><button class="btn" data-act="stu-csv"${list.length ? '' : ' disabled'}>Export students (CSV)</button>`;
+  if (!list.length){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No students yet.</b> Grade a test in Grading; use “Add names” from a class so each student is tagged with their class.</p></div>`; return; }
+  let h = S.ui.dstu ? studentProfile(list.find(x => x.sid === S.ui.dstu)) : '';
+  h += `<div class="card" style="overflow:auto"><table class="gtab w-full"><thead><tr><th>Student</th><th>Class</th><th>Tests</th><th>Average</th><th>Latest test</th><th>Trend</th><th>Weakest standard</th></tr></thead><tbody>${list.map(x => `<tr${S.ui.dstu === x.sid ? ' style="background:var(--soft)"' : ''}><td><button class="underline" data-act="stu-open" data-id="${esc(x.sid)}">${esc(x.name)}</button></td><td>${esc(x.cls)}</td><td>${x.tl.length}</td><td>${statChip({avg:x.avg})}</td><td>${x.latest ? `${pctTxt(x.latest.f)} <span class="help">${esc(x.latest.test)}</span>` : '—'}</td><td>${x.trend == null ? '<span class="help">—</span>' : `<span class="stat ${x.trend >= 0 ? 'hi' : 'lo'}">${x.trend >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(x.trend) * 100)}</span>`}</td><td>${x.stdL[0] ? `<span class="mono">${esc(x.stdL[0].sd)}</span> ${pctTxt(x.stdL[0].o.avg)}` : '—'}</td></tr>`).join('')}</tbody></table></div>`;
+  main.innerHTML = h;
+}
+function studentProfile(x){
+  if (!x) return '';
+  const box = (l, v) => `<div class="boxrow"><span class="help">${l}</span><b class="text-[18px]">${v}</b></div>`;
+  return `<div class="card"><div class="card-h"><span>${esc(x.name)} <span class="help">· ${esc(x.cls)}</span></span><span class="flex gap-2"><button class="btn sm" data-act="rep-one">Print score report</button><button class="btn sm ghost" data-act="stu-close">Close</button></span></div><div class="card-b grid gap-3">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${box('Tests', x.tl.length)}${box('Average', pctTxt(x.avg))}${box('Latest', x.latest ? pctTxt(x.latest.f) : '—')}${box('Since first test', x.trend == null ? '—' : (x.trend >= 0 ? '+' : '−') + Math.round(Math.abs(x.trend) * 100) + ' points')}</div>
+    <div class="grid xl:grid-cols-2 gap-4"><div><b>Tests</b><table class="gtab w-full mt-1"><thead><tr><th>Date</th><th>Test</th><th>Score</th><th>%</th></tr></thead><tbody>${x.tl.map(t => `<tr><td>${fmtDate(t.date)}</td><td>${esc(t.test)} <span class="help">(${esc(t.ver)})</span></td><td>${fmtNum(Math.round(t.p * 10) / 10)} / ${fmtNum(t.m)}</td><td>${statChip({avg:t.f})}</td></tr>`).join('')}</tbody></table></div>
+    <div><b>Standards</b>${x.stdL.length ? `<table class="gtab w-full mt-1"><thead><tr><th>Standard</th><th>Average</th><th>Status</th></tr></thead><tbody>${x.stdL.map(s => `<tr><td>${stdLabel(s.sd, 'block')}</td><td>${pctTxt(s.o.avg)} <span class="help">(${s.o.n})</span></td><td><span class="stat ${MASTERY(s.o.avg)[1] === 'mid' ? '' : MASTERY(s.o.avg)[1]}">${MASTERY(s.o.avg)[0]}</span></td></tr>`).join('')}</tbody></table>` : '<p class="help">No standards tagged on these questions.</p>'}
+    <b class="block mt-3">Topics</b><table class="gtab w-full mt-1"><tbody>${x.topics.map(t => `<tr><td>${esc(t.t)}</td><td>${pctTxt(t.o.avg)} <span class="help">(${t.o.n})</span></td></tr>`).join('')}</tbody></table></div></div></div></div>`;
+}
+function reportHTML(x){
+  const cfg = Object.assign({}, S.config, {vis:defaultVis()});
+  const yr = S.ui.dyear ? `School year ${S.ui.dyear}` : 'All recorded tests';
+  const weak = x.stdL.filter(s => s.o.avg < 0.8).slice(0, 3), strong = x.stdL.filter(s => s.o.avg >= 0.8).slice(-3).reverse();
+  let h = paperOpen(cfg, 'report', null) + `<header class="xh xh-lines"><div class="xh-row"><div class="xh-tb">${(S.config.header || {}).logo ? `<img class="xh-logo lg-small" src="${esc(S.config.header.logo)}" alt="">` : ''}<div><h1>Physics progress report</h1><p class="xh-meta">${esc(S.config.course || '')}${S.config.course ? ' · ' : ''}${esc(yr)} · ${fmtDate(new Date())}</p></div></div><span class="ver-badge">${esc(x.name)}</span></div>
+    <div class="fields"><span class="f"><span class="fl">Class</span><span>${esc(x.cls)}</span></span><span class="f"><span class="fl">Tests</span><span>${x.tl.length}</span></span><span class="f"><span class="fl">Average</span><span>${pctTxt(x.avg)}</span></span>${x.trend != null ? `<span class="f"><span class="fl">Since first test</span><span>${x.trend >= 0 ? '+' : '−'}${Math.round(Math.abs(x.trend) * 100)} points</span></span>` : ''}</div></header>`;
+  h += `<h2 class="sec-title"><span>Test scores</span></h2><table class="ktab"><thead><tr><th>Date</th><th>Test</th><th class="kp">Score</th><th class="kp">%</th></tr></thead><tbody>${x.tl.map(t => `<tr><td>${fmtDate(t.date)}</td><td>${esc(t.test)}</td><td class="kp">${fmtNum(Math.round(t.p * 10) / 10)}/${fmtNum(t.m)}</td><td class="kp">${pctTxt(t.f)}</td></tr>`).join('')}</tbody></table>`;
+  if (x.stdL.length) h += `<h2 class="sec-title"><span>Skills (standards)</span></h2><div class="rep-std">${x.stdL.slice().sort((a, b) => a.sd.localeCompare(b.sd)).map(s => `<div class="rep-row"><span>${stdLabel(s.sd, 'block')}</span><span class="rep-bar m-${MASTERY(s.o.avg)[1]}"><span style="width:${Math.round(s.o.avg * 100)}%"></span></span><span>${pctTxt(s.o.avg)}</span><b>${MASTERY(s.o.avg)[0]}</b></div>`).join('')}</div>`;
+  h += `<h2 class="sec-title"><span>Strengths and next steps</span></h2><p><b>Strengths:</b> ${strong.length ? strong.map(s => esc(s.sd) + (stdName(s.sd) ? ` (${esc(stdName(s.sd))})` : '')).join(', ') : (x.stdL.length && x.stdL[x.stdL.length - 1].o.avg >= 0.6 ? esc(x.stdL[x.stdL.length - 1].sd) + ' (developing)' : 'Building skills across every area so far.')}</p><p><b>Focus next:</b> ${weak.length ? weak.map(s => esc(s.sd) + (stdName(s.sd) ? ` (${esc(stdName(s.sd))})` : '')).join(', ') : 'Keep it up: every skill is at mastery.'}</p>`;
+  h += `<p class="mt-4"><b>Teacher comments:</b></p><div class="explain"><span class="line"></span></div><div class="explain"><span class="line"></span></div><div class="explain"><span class="line"></span></div>`;
+  h += `<div class="fields" style="margin-top:2em"><span class="f" style="flex:2"><span class="fl">Parent/guardian signature</span><span class="line"></span></span><span class="f"><span class="fl">Date</span><span class="line"></span></span></div>`;
+  return h + `</div>`;
+}
+
+/* ---------- Standards mastery report ---------- */
+function masteryData(){
+  const keep = dataFilter(), recs = collectResponses().recs.filter(r => keep(r) && r.std.length);
+  const stds = [...new Set(recs.flatMap(r => r.std))].sort();
+  const mode = S.ui.dmrows || 'class';
+  const rowsBy = mode === 'student' ? groupBy(recs, 'sid') : groupBy(recs, 'cls');
+  const rows = Object.keys(rowsBy).sort().map(k => { const rs = rowsBy[k]; return {label:mode === 'student' ? `${rs[0].student} (${rs[0].cls})` : k, cells:stds.map(sd => summarize(rs.filter(r => r.std.includes(sd))))}; });
+  const overall = stds.map(sd => summarize(recs.filter(r => r.std.includes(sd))));
+  return {stds, rows, overall, mode, n:recs.length};
+}
+function masteryTable(d, print){
+  const cell = o => o.n ? `<td class="mc m-${MASTERY(o.avg)[1]}">${pctTxt(o.avg)}${print ? '' : `<div class="help">${o.n}</div>`}</td>` : '<td class="mc">—</td>';
+  return `<table class="${print ? 'ktab mtab' : 'gtab mtab'} w-full"><thead><tr><th>${d.mode === 'student' ? 'Student' : 'Class'}</th>${d.stds.map(sd => `<th title="${esc(stdTip(sd))}"><span class="mono">${esc(sd)}</span>${stdName(sd) ? `<div class="help" style="font-weight:500;max-width:130px;white-space:normal">${esc(stdName(sd))}</div>` : ''}</th>`).join('')}</tr></thead><tbody>${d.rows.map(r => `<tr><td>${esc(r.label)}</td>${r.cells.map(cell).join('')}</tr>`).join('')}<tr><td><b>All</b></td>${d.overall.map(cell).join('')}</tr></tbody></table>`;
+}
+function renderDataStandards(){
+  const side = $('#data-side'), main = $('#data-main'), d = masteryData();
+  side.innerHTML = `<p class="help m-0">Average score on questions tagged with each standard. 80%+ is mastered, 60–79% developing, below 60% needs support.</p>${dataSideFilters(`<label class="fld"><span class="fld-l">Rows</span><select class="inp" data-d="dmrows"><option value="class">Classes</option><option value="student"${d.mode === 'student' ? ' selected' : ''}>Students</option></select></label>`)}
+    <button class="btn" data-act="mastery-print"${d.n ? '' : ' disabled'}>Print this report</button><button class="btn primary" data-act="reteach"${d.n ? '' : ' disabled'}>Plan a reteach quiz…</button>`;
+  if (!d.n){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No standards results yet.</b> Tag questions with PA STEELS standards in the editor, then grade a test. Coverage of your bank is below.</p></div>` + coverageHTML(); return; }
+  const weak = d.stds.map((sd, i) => ({sd, o:d.overall[i]})).filter(x => x.o.avg < 0.7).sort((a, b) => a.o.avg - b.o.avg);
+  main.innerHTML = `<div class="card"><div class="card-h py-2"><span>Standards mastery</span><span class="flex gap-2 text-[12px]"><span class="mc m-hi px-2">Mastered</span><span class="mc m-mid px-2">Developing</span><span class="mc m-lo px-2">Needs support</span></span></div><div class="card-b" style="overflow:auto">${masteryTable(d)}</div></div>${stdKeyHTML(d.stds)}
+    ${weak.length ? `<div class="warn-box"><b>Weakest standards:</b> ${weak.slice(0, 5).map(x => `<span class="mono" title="${esc(stdTip(x.sd))}">${esc(x.sd)}</span>${stdName(x.sd) ? ` (${esc(stdName(x.sd))})` : ''} ${pctTxt(x.o.avg)}`).join(', ')}. Use “Plan a reteach quiz” to build practice on these.</div>` : '<div class="ok-box">Every standard averages 70% or better.</div>'}` + coverageHTML();
+}
+async function reteachDialog(){
+  const d = masteryData(), cand = d.stds.map((sd, i) => ({sd, o:d.overall[i], qs:S.bank.filter(q => String(q.standards || '').split(',').map(x => x.trim()).includes(sd))})).sort((a, b) => a.o.avg - b.o.avg);
+  const r = await modal({title:'Plan a reteach quiz', wide:true,
+    body:`<p class="help">Picks fresh questions on the standards you choose${S.ui.dclass ? ` (results from ${esc(S.ui.dclass)})` : ''}. Questions students haven’t seen come first, mixing mild and medium.</p>
+      <div class="grid gap-1 mb-3">${cand.map((c, i) => `<label class="tog"><input type="checkbox" class="rt-s" value="${esc(c.sd)}"${c.o.avg < 0.7 && i < 4 ? ' checked' : ''}><span>${stdLabel(c.sd)}</span> <span class="help">· ${pctTxt(c.o.avg)} average · ${c.qs.length} question${c.qs.length === 1 ? '' : 's'} in the bank</span></label>`).join('')}</div>
+      <div class="grid grid-cols-2 gap-3"><label class="fld"><span class="fld-l">Questions per standard</span><input class="inp" type="number" id="rt-n" min="1" max="10" value="2"></label><label class="fld"><span class="fld-l">Versions</span><input class="inp" type="number" id="rt-v" min="1" max="6" value="1"></label></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Build quiz', kind:'primary', run:root => { const sds = $$('.rt-s', root).filter(x => x.checked).map(x => x.value); if (!sds.length){ toast('Pick at least one standard', 'error'); return false; } return {sds, n:Math.max(1, Math.min(10, +$('#rt-n', root).value || 2)), v:Math.max(1, Math.min(6, +$('#rt-v', root).value || 1))}; }}]});
+  if (!r) return;
+  const rank = {mild:0, medium:1, '':1, spicy:2}, picked = new Set();
+  r.sds.forEach(sd => {
+    const qs = S.bank.filter(q => !picked.has(q.id) && String(q.standards || '').split(',').map(x => x.trim()).includes(sd));
+    qs.sort((a, b) => usedCount(a.id) - usedCount(b.id) || rank[a.level || ''] - rank[b.level || ''] || Math.random() - 0.5);
+    qs.slice(0, r.n).forEach(q => picked.add(q.id));
+  });
+  if (!picked.size){ toast('No questions in the bank match those standards yet', 'error'); return; }
+  const cfg = defaultConfig(S.bank);
+  Object.assign(cfg, {title:'Reteach practice: ' + r.sds.join(', '), subtitle:S.ui.dclass || '', directions:'Practice on the skills we are reviewing. Show your work.', versions:r.v, seed:rollSeedWord(), selected:S.bank.filter(q => picked.has(q.id)).map(q => q.id), assign:{}, mods:[], target:'', avoidUsed:false,
+    sections:[newSection({id:'s1', title:'', instructions:'', types:[], count:0})], includeUnmatched:true});
+  cfg.ref.on = false;
+  S.config = cfg; S.ui.libId = null; S.dirty = true; regen(); saveSoon(); setWs('gen'); toast(`Built a ${picked.size}-question reteach quiz. Save it to the library when it’s ready.`, 'success');
+}
+Object.assign(ACT, {
+  'health-print':() => doPrint(healthHTML(), []),
+  'dtest-open':b => { S.ui.dtest = b.dataset.id; saveSoon(); renderData(); },
+  'dtest-close':() => { S.ui.dtest = ''; saveSoon(); renderData(); },
+});
+Object.assign(ACT, {
+  'data-view':b => { S.ui.dview = b.dataset.v; saveSoon(); renderData(); },
+  'stu-open':b => { S.ui.dstu = b.dataset.id; saveSoon(); renderData(); $('#data-main').scrollIntoView({block:'start'}); },
+  'stu-close':() => { S.ui.dstu = ''; saveSoon(); renderData(); },
+  'rep-one':() => { const x = studentSummaries().find(s => s.sid === S.ui.dstu); if (x) doPrint(reportHTML(x), []); },
+  'rep-all':() => { const l = studentSummaries(); if (l.length) doPrint(l.map(reportHTML).join(''), []); },
+  'stu-csv':() => { const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`; const rows = [['Student','Class','Tests','Average %','Latest %','Weakest standard'].map(q).join(',')];
+    studentSummaries().forEach(x => rows.push([x.name, x.cls, x.tl.length, Math.round(x.avg * 100), x.latest ? Math.round(x.latest.f * 100) : '', x.stdL[0] ? x.stdL[0].sd : ''].map(q).join(',')));
+    exportModal('Students', 'physgen-students.csv', rows.join('\r\n'), 'text/csv'); },
+  'mastery-print':() => { const d = masteryData(); const cfg = Object.assign({}, S.config, {preview:Object.assign({}, S.config.preview, {orientation:d.stds.length > 6 ? 'landscape' : S.config.preview.orientation})});
+    const keep = S.config; S.config = cfg;
+    doPrint(paperOpen(cfg, 'report', null) + `<header class="xh xh-teacher"><div class="xh-row"><div><h1>Standards mastery report</h1><p class="xh-meta">${esc(S.config.course || '')} · ${S.ui.dyear ? 'School year ' + esc(S.ui.dyear) : 'All recorded tests'}${S.ui.dclass ? ' · ' + esc(S.ui.dclass) : ''} · ${fmtDate(new Date())}</p></div></div><div class="xh-sub">80%+ mastered · 60–79% developing · below 60% needs support</div></header>${masteryTable(d, true)}${stdKeyHTML(d.stds, true)}</div>`, []);
+    S.config = keep; },
+  reteach:() => reteachDialog(),
+});
+Object.assign(ACT, {
+  'data-open':b => { S.ui.dq = b.dataset.id; saveSoon(); if (S.ui.ws !== 'data') setWs('data'); else { renderData(); $('#data-main').scrollIntoView({block:'start'}); } },
+  'data-close':() => { S.ui.dq = ''; saveSoon(); renderData(); },
+  'data-sort':b => { if (S.ui.dsort === b.dataset.k) S.ui.ddir = S.ui.ddir === 'desc' ? 'asc' : 'desc'; else { S.ui.dsort = b.dataset.k; S.ui.ddir = ['n','tests','last','full'].includes(b.dataset.k) ? 'desc' : 'asc'; } saveSoon(); renderData(); },
+  'data-csv':() => { const {byQ} = collectResponses(), fy = S.ui.dyear || '', fc = S.ui.dclass || '';
+    const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`;
+    const rows = [['Question','Topic','Type','Level','Standards','Responses','Average %','Fully right %','Verdict','Discrimination','School year filter','Class filter'].map(q).join(',')];
+    S.bank.forEach(x => { const rs = (byQ[x.id] || []).filter(r => (!fy || r.year === fy) && (!fc || r.cls === fc)); if (!rs.length) return; const o = summarize(rs);
+      rows.push([x.title, x.topic, TYPE_LABEL[x.type], LEVEL_LABEL[x.level] || '', x.standards, o.n, Math.round(o.avg * 100), Math.round(o.full * 100), (v => VERDICT[v.verdict][0])(quality(x.id)), (v => v.rpb != null ? v.rpb.toFixed(2) : '')(quality(x.id)), fy || 'All', fc || 'All'].map(q).join(',')); });
+    exportModal('Question data', 'physgen-question-data.csv', rows.join('\r\n'), 'text/csv'); },
+});
+
+/* ---------- boot ---------- */
+function init(){
+  let bank = load(LS.bank, null);
+  if (!Array.isArray(bank) || !bank.length) bank = sampleBank();
+  S.bank = bank.map(normalizeQuestion);
+  S.history = Array.isArray(load(LS.history, [])) ? load(LS.history, []) : [];
+  S.grades = isObj(load(LS.grades, {})) ? load(LS.grades, {}) : {};
+  S.headers = Array.isArray(load(LS.headers, [])) ? load(LS.headers, []) : [];
+  S.house = isObj(load(LS.house, null)) ? load(LS.house, null) : null;
+  S.rosters = Array.isArray(load(LS.rosters, [])) ? load(LS.rosters, []) : [];
+  S.meta = isObj(load(LS.meta, {})) ? load(LS.meta, {}) : {};
+  S.adj = isObj(load(LS.adj, {})) ? load(LS.adj, {}) : {};
+  if (!S.meta.device) S.meta.device = uid();
+  if (!S.meta.firstUse) S.meta.firstUse = new Date().toISOString();
+  const raw = migrateCfg(load(LS.config, {}) || {});
+  S.config = deepMerge(defaultConfig(S.bank, Object.keys(raw).length > 0), raw);
+  S.config.boxes = (S.config.boxes || []).map(normBox);
+  const pr = load(LS.presets, null);
+  S.presets = Array.isArray(pr) ? pr : starterPresets(S.bank);
+  S.ui = Object.assign({ws:'bank', selId:S.bank[0] && S.bank[0].id, search:'', ftype:'', ftopic:'', tab:'setup', ver:'A', view:'exam', roll:1, sampleView:'student', printScope:'exams+keys', refOpen:''}, load(LS.ui, {}));
+  if (typeof S.ui.ver === 'number') S.ui.ver = LETTERS[S.ui.ver] || 'A';
+  if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
+  renderSymbar(); regen();
+  setWs(['gen','grade','lib','data'].includes(S.ui.ws) ? S.ui.ws : 'bank');
+  if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
+  UNDO.last = bankState(); renderUndo();
+  applySimple(); tourNudge();
+  renderStorageMeter(); syncLoadHandle();
+  checkBackupBanner();
+  $('#save-state').textContent = savedText();
+  if (DB.moved) setTimeout(() => toast('PhysGen moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
+  setTimeout(() => snapTake(), 2500);
+}
+storageInit().then(init);
+}

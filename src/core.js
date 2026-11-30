@@ -1,0 +1,975 @@
+/*CORE-START*/
+const TYPES = ['numerical','multiple-choice','multi-select','true-false','ranking','matching','fill-blank','short-answer','label-diagram'];
+const TYPE_LABEL = {numerical:'Numerical','multiple-choice':'Multiple choice','multi-select':'Multiple select','true-false':'True / false',ranking:'Ranking',matching:'Matching','fill-blank':'Fill in the blank','short-answer':'Short answer','label-diagram':'Label a diagram'};
+const LEVELS = ['mild','medium','spicy'];
+const LEVEL_LABEL = {mild:'Mild', medium:'Medium', spicy:'Spicy'};
+const LEVEL_ICON = {mild:'🌶', medium:'🌶🌶', spicy:'🌶🌶🌶'};
+const MOD_FLAGS = {largePrint:'Large print (125%+)', contrast:'High contrast', reduce:'Fewer choices (answer + 2 distractors)', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', oneCol:'One-column choices'};
+const defaultMod = (code = 'M', name = 'IEP / 504') => ({code, name, on:true, largePrint:true, contrast:true, reduce:true, wordBank:true, space:true, oneCol:true});
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hasOwn = (o,k) => Object.prototype.hasOwnProperty.call(o,k);
+const RICH_RE = /&lt;(\/?)(b|i|u|sub|sup|strong|em)&gt;/gi;
+const rich = h => h.replace(RICH_RE, '<$1$2>');                 // allow a few safe formatting tags in teacher text
+const stripRich = s => String(s ?? '').replace(/<\/?(b|i|u|sub|sup|strong|em)>/gi, '');
+const richText = s => rich(esc(s)).replace(/\n/g, '<br>');
+
+/* ---------- Safe expression parser (recursive descent, no eval) ---------- */
+const Expr = (() => {
+  const D = Math.PI / 180;
+  const FN = Object.assign(Object.create(null), {
+    sin:Math.sin, cos:Math.cos, tan:Math.tan, asin:Math.asin, acos:Math.acos, atan:Math.atan, atan2:Math.atan2,
+    sind:x=>Math.sin(x*D), cosd:x=>Math.cos(x*D), tand:x=>Math.tan(x*D),
+    asind:x=>Math.asin(x)/D, acosd:x=>Math.acos(x)/D, atand:x=>Math.atan(x)/D, atan2d:(y,x)=>Math.atan2(y,x)/D,
+    sqrt:Math.sqrt, cbrt:Math.cbrt, abs:Math.abs, exp:Math.exp, ln:Math.log, log:Math.log10, log10:Math.log10,
+    floor:Math.floor, ceil:Math.ceil, round:(x,n=0)=>{const f=10**n;return Math.round(x*f)/f;},
+    min:Math.min, max:Math.max, pow:Math.pow, rad:x=>x*D, deg:x=>x/D,
+  });
+  const CONST = Object.assign(Object.create(null), {pi:Math.PI, e:Math.E});
+  const WORD_OPS = {and:'&&', or:'||', not:'!'};
+  const normalize = s => String(s ?? '')
+    .replace(/[×·∙]/g,'*').replace(/÷/g,'/').replace(/[−–]/g,'-').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/≠/g,'!=')
+    .replace(/π/g,' pi ').replace(/²/g,'^2').replace(/³/g,'^3').replace(/√/g,' sqrt ');
+  function tokenize(src){
+    const s = normalize(src), out = []; let i = 0;
+    while (i < s.length){
+      const c = s[i];
+      if (/\s/.test(c)){ i++; continue; }
+      const rest = s.slice(i); let m;
+      if ((m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(rest))){ out.push({t:'num', v:parseFloat(m[0])}); i += m[0].length; continue; }
+      if ((m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest))){ out.push(WORD_OPS[m[0]] ? {t:'op', v:WORD_OPS[m[0]]} : {t:'id', v:m[0]}); i += m[0].length; continue; }
+      if ((m = /^(\*\*|<=|>=|==|!=|&&|\|\|)/.exec(rest))){ out.push({t:'op', v:m[0] === '**' ? '^' : m[0]}); i += 2; continue; }
+      if ('+-*/%^(),<>!'.includes(c)){ out.push({t:'op', v:c}); i++; continue; }
+      throw new Error(`Unexpected character "${c}"`);
+    }
+    return out;
+  }
+  function parse(src){
+    const tk = tokenize(src); let k = 0;
+    if (!tk.length) throw new Error('Empty expression');
+    const isOp = v => tk[k] && tk[k].t === 'op' && tk[k].v === v;
+    const expect = v => { if (!isOp(v)) throw new Error(tk[k] ? `Expected "${v}" but found "${tk[k].v}"` : `Missing "${v}"`); k++; };
+    const bin = (next, ops) => { let n = next(); while (tk[k] && tk[k].t === 'op' && ops.includes(tk[k].v)){ const op = tk[k++].v; n = {t:'bin', op, a:n, b:next()}; } return n; };
+    const expr = () => bin(andE, ['||']);
+    const andE = () => bin(cmpE, ['&&']);
+    const cmpE = () => bin(addE, ['<','>','<=','>=','==','!=']);
+    const addE = () => bin(term, ['+','-']);
+    function term(){
+      let n = unary();
+      for(;;){
+        if (isOp('*') || isOp('/') || isOp('%')){ const op = tk[k++].v; n = {t:'bin', op, a:n, b:unary()}; }
+        else if (tk[k] && (tk[k].t === 'num' || tk[k].t === 'id' || isOp('('))){ n = {t:'bin', op:'*', a:n, b:power()}; } // implicit: 2pi, 3(x+1)
+        else break;
+      }
+      return n;
+    }
+    function unary(){ if (isOp('-')){ k++; return {t:'neg', a:unary()}; } if (isOp('+')){ k++; return unary(); } if (isOp('!')){ k++; return {t:'not', a:unary()}; } return power(); }
+    function power(){ const b = primary(); if (isOp('^')){ k++; return {t:'bin', op:'^', a:b, b:unary()}; } return b; }
+    function primary(){
+      const t = tk[k];
+      if (!t) throw new Error('Expression ends too early');
+      if (t.t === 'num'){ k++; return {t:'num', v:t.v}; }
+      if (t.t === 'id'){
+        k++;
+        if (FN[t.v]){
+          if (isOp('(')){
+            k++; const args = [];
+            if (!isOp(')')){ args.push(expr()); while (isOp(',')){ k++; args.push(expr()); } }
+            expect(')');
+            if (!args.length) throw new Error(`${t.v}() needs an argument`);
+            return {t:'call', n:t.v, args};
+          }
+          return {t:'call', n:t.v, args:[power()]}; // √x
+        }
+        return {t:'var', n:t.v};
+      }
+      if (isOp('(')){ k++; const n = expr(); expect(')'); return n; }
+      throw new Error(`Unexpected "${t.v}"`);
+    }
+    const ast = expr();
+    if (k < tk.length) throw new Error(`Unexpected "${tk[k].v}"`);
+    return ast;
+  }
+  const near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(1, Math.abs(a), Math.abs(b));
+  function ev(n, sc){
+    switch (n.t){
+      case 'num': return n.v;
+      case 'var':
+        if (sc && hasOwn(sc, n.n)) return +sc[n.n];
+        if (n.n in CONST) return CONST[n.n];
+        throw new Error(`Unknown variable "${n.n}"`);
+      case 'neg': return -ev(n.a, sc);
+      case 'not': return ev(n.a, sc) ? 0 : 1;
+      case 'call': return FN[n.n](...n.args.map(x => ev(x, sc)));
+      case 'bin': {
+        if (n.op === '&&') return ev(n.a, sc) && ev(n.b, sc) ? 1 : 0;
+        if (n.op === '||') return ev(n.a, sc) || ev(n.b, sc) ? 1 : 0;
+        const a = ev(n.a, sc), b = ev(n.b, sc);
+        switch (n.op){
+          case '+': return a+b; case '-': return a-b; case '*': return a*b; case '/': return a/b; case '%': return a%b; case '^': return Math.pow(a,b);
+          case '<': return a<b?1:0; case '>': return a>b?1:0; case '<=': return a<=b?1:0; case '>=': return a>=b?1:0;
+          case '==': return near(a,b)?1:0; case '!=': return near(a,b)?0:1;
+        }
+      }
+    }
+    throw new Error('Invalid expression');
+  }
+  const cache = new Map();
+  function compile(src){
+    const key = String(src ?? '');
+    if (!cache.has(key)){
+      if (cache.size > 800) cache.clear();
+      try { cache.set(key, {ast:parse(key)}); } catch (e){ cache.set(key, {err:e.message}); }
+    }
+    const c = cache.get(key);
+    if (c.err) throw new Error(c.err);
+    return c.ast;
+  }
+  function identifiers(src){
+    const out = new Set();
+    const walk = n => { if (!n) return; if (n.t === 'var') out.add(n.n); if (n.a) walk(n.a); if (n.b) walk(n.b); if (n.args) n.args.forEach(walk); };
+    try { walk(compile(src)); } catch {}
+    return [...out].filter(x => !(x in CONST));
+  }
+  // "v0*sind(th)" -> "18·sind(35)" for worked solutions
+  function substitute(src, scope){
+    return normalize(src).replace(/\b([A-Za-z_][A-Za-z0-9_]*)\b(\s*\()?/g, (m, id, call) => {
+      if (call && FN[id]) return m;
+      if (scope && hasOwn(scope, id)){ const v = +scope[id]; const s = isFinite(v) ? String(+v.toPrecision(4)) : '?'; return (v < 0 ? `(${s})` : s) + (call || ''); }
+      return m;
+    }).replace(/\*/g, '·').replace(/\s+/g, ' ').trim();
+  }
+  return { evaluate:(src, scope) => ev(compile(src), scope), compile, identifiers, substitute, FUNCTIONS:Object.keys(FN), isFunction:n => !!FN[n] };
+})();
+
+/* ---------- Seeded randomness ---------- */
+function seedHash(str){
+  let h = 1779033703 ^ str.length;
+  for (let i = 0; i < str.length; i++){ h = Math.imul(h ^ str.charCodeAt(i), 3432918353); h = h << 13 | h >>> 19; }
+  h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+function mulberry32(a){
+  return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const rngFor = (...parts) => mulberry32(seedHash(parts.map(String).join('|')));
+function shuffle(arr, rng){ const a = arr.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function shufflePinned(arr, rng){
+  const free = arr.map((x,i) => x.pin ? -1 : i).filter(i => i >= 0);
+  const mixed = shuffle(free, rng), out = arr.slice();
+  free.forEach((pos, j) => { out[pos] = arr[mixed[j]]; });
+  return out;
+}
+const decimalsOf = n => { const s = String(n); if (/e/i.test(s)) return null; return (s.split('.')[1] || '').length; };
+function rollVar(v, rng){
+  const a = +v.min, b = (v.max === '' || v.max == null) ? a : +v.max;
+  const lo = Math.min(a, b), hi = Math.max(a, b), step = +v.step;
+  let d = (v.decimals === '' || v.decimals == null) ? (step > 0 ? decimalsOf(step) : null) : +v.decimals;
+  let x;
+  if (step > 0){ const n = Math.floor((hi - lo) / step + 1e-9); x = lo + step * Math.floor(rng() * (n + 1)); }
+  else x = lo + rng() * (hi - lo);
+  x = d != null && Math.abs(x) >= 1e-3 ? Math.round(x * 10**d) / 10**d : +x.toPrecision(12);
+  return {value:x, d};
+}
+const VAR_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
+// Rolls every variable, retrying until the constraint holds and (when possible) the roll differs from other versions.
+function rollScope(q, rng, used){
+  const vars = (q.vars || []).filter(v => v && v.name && VAR_NAME_RE.test(v.name) && v.min !== '' && isFinite(+v.min));
+  const cons = String(q.constraint || '').trim();
+  const once = () => { const scope = Object.create(null), dec = Object.create(null); vars.forEach(v => { const r = rollVar(v, rng); scope[v.name] = r.value; dec[v.name] = r.d; }); return {scope, dec}; };
+  if (!vars.length) return Object.assign(once(), {warn:null, err:null});
+  let firstOk = null, last = null, err = null;
+  for (let a = 0; a < 80; a++){
+    const r = once(); last = r;
+    if (cons){ try { if (!Expr.evaluate(cons, r.scope)) continue; } catch (e){ err = e.message; break; } }
+    const sig = vars.map(v => r.scope[v.name]).join('|');
+    if (!used || !used.has(sig)){ if (used) used.add(sig); return Object.assign(r, {warn:null, err:null}); }
+    if (!firstOk) firstOk = r;
+  }
+  if (err) return Object.assign(last, {warn:null, err:`Constraint: ${err}`});
+  if (firstOk) return Object.assign(firstOk, {warn:null, err:null});
+  return Object.assign(last, {warn:`No roll satisfied the constraint "${cons}" after 80 tries. Widen the variable ranges.`, err:null});
+}
+
+/* ---------- Number formatting & templates ---------- */
+function sciStr(x, sig, plain){
+  const [m, e] = x.toExponential(Math.max(0, sig - 1)).split('e');
+  return plain ? `${m} × 10^${+e}` : `${m} × 10<sup>${+e}</sup>`;
+}
+function fmtNum(x, d, plain){
+  if (typeof x !== 'number' || !isFinite(x)) return '—';
+  const ax = Math.abs(x);
+  if (ax !== 0 && (ax >= 1e6 || ax < 1e-3)) return sciStr(x, d != null && d > 0 && d < 6 ? Math.max(d, 2) + 1 : 3, plain);
+  let s = d == null ? String(+x.toPrecision(4)) : x.toFixed(d);
+  if (/^-0(\.0*)?$/.test(s)) s = s.slice(1);
+  return s;
+}
+function fmtSig(x, n, plain){
+  if (typeof x !== 'number' || !isFinite(x)) return '—';
+  n = Math.max(1, Math.min(8, Math.round(+n) || 3));
+  if (x === 0) return n > 1 ? '0.' + '0'.repeat(n - 1) : '0';
+  const ax = Math.abs(x);
+  if (ax >= 1e6 || ax < 1e-3) return sciStr(x, n, plain);
+  const s = x.toPrecision(n);
+  return /e/.test(s) ? String(+s) : s;
+}
+const fmtPart = (p, plain) => p.roundMode === 'sig' ? fmtSig(p.value, p.d == null ? 3 : p.d, plain) : fmtNum(p.value, p.d, plain);
+function tpl(text, ctx, plain){
+  const s = String(text ?? ''); const re = /\{(=?)\s*([^{}]+?)\s*\}/g;
+  let out = '', last = 0, m;
+  while ((m = re.exec(s))){
+    out += plain ? s.slice(last, m.index) : esc(s.slice(last, m.index));
+    let rep = null;
+    try {
+      if (m[1] === '='){
+        let ex = m[2], d = null; const mm = /^([\s\S]*?):\s*(\d+)$/.exec(ex);
+        if (mm){ ex = mm[1]; d = +mm[2]; }
+        rep = fmtNum(Expr.evaluate(ex, ctx.scope), d, plain);
+      } else if (hasOwn(ctx.scope, m[2])) rep = ctx.fmt && ctx.fmt[m[2]] ? ctx.fmt[m[2]](plain) : fmtNum(ctx.scope[m[2]], ctx.dec[m[2]], plain);
+    } catch (e){ ctx.errors && ctx.errors.push(`{${m[1]}${m[2]}}: ${e.message}`); }
+    out += rep == null ? (plain ? m[0] : `<span class="tpl-err">${esc(m[0])}</span>`) : rep;
+    last = re.lastIndex;
+  }
+  out += plain ? s.slice(last) : esc(s.slice(last));
+  return plain ? stripRich(out) : rich(out).replace(/\n/g, '<br>');
+}
+
+/* ---------- Work boxes (GUESS, scaffolds, custom) ---------- */
+const BOX_KINDS = {given:'Given', unknown:'Unknown', equation:'Equation', substitute:'Substitute', solve:'Solve', picture:'Picture / diagram', work:'Show work', answer:'Final answer (with units)'};
+const mkBox = (kind, width, height, bg = 'inherit', label) => ({kind, label:label || BOX_KINDS[kind], width, height, bg});
+const BOX_PRESETS = {
+  guess:{name:'GUESS (5 boxes)', list:() => [mkBox('given','half','compact'), mkBox('unknown','half','compact'), mkBox('equation','full','compact'), mkBox('substitute','half','standard'), mkBox('solve','half','standard')]},
+  'guess-picture':{name:'Givens, picture, work, answer', list:() => [mkBox('given','half','compact','inherit','Givens'), mkBox('unknown','half','compact','inherit','Unknowns'), mkBox('picture','full','compact','grid'), mkBox('work','full','standard','inherit','Show work & equations'), mkBox('answer','full','answer','blank')]},
+  scaffold:{name:'Givens, equation, solve, answer', list:() => [mkBox('given','half','compact','blank','Givens'), mkBox('unknown','half','compact','blank','Unknowns / equation'), mkBox('work','full','standard','grid','Substitute & solve'), mkBox('answer','full','answer','blank')]},
+  single:{name:'One work box', list:() => [mkBox('work','full','standard')]},
+  none:{name:'No boxes', list:() => []},
+};
+function normBox(b){
+  b = b || {};
+  return {kind:BOX_KINDS[b.kind] ? b.kind : 'work', label:b.label ?? BOX_KINDS[b.kind] ?? 'Show work', width:b.width === 'half' ? 'half' : 'full',
+    height:['compact','standard','large','answer'].includes(b.height) ? b.height : 'standard', bg:['inherit','blank','grid','ruled'].includes(b.bg) ? b.bg : 'inherit'};
+}
+
+/* ---------- Parameterized diagrams (redrawn with each version's numbers) ---------- */
+const DIAGRAMS = {
+  'inclined-plane':{name:'Block on an incline', slots:['m','theta','mu'], svg:v => `<svg viewBox="0 0 340 165" xmlns="http://www.w3.org/2000/svg"><defs><marker id="dg-a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#b91c1c"/></marker></defs><line x1="20" y1="142" x2="320" y2="142" stroke="#334155" stroke-width="2"/><polygon points="40,142 295,142 295,40" fill="#f1f5f9" stroke="#1e293b" stroke-width="2"/><path d="M92,142 A52,52 0 0 0 87,123" fill="none" stroke="#1e293b" stroke-width="1.6"/><text x="100" y="135" font-family="Georgia,serif" font-size="14" fill="#111">${v.theta}°</text><g transform="translate(185,84) rotate(-21.8)"><rect x="-30" y="-34" width="60" height="34" rx="3" fill="#dbe4fb" stroke="#1e293b" stroke-width="2"/><text x="0" y="-12" text-anchor="middle" font-family="Georgia,serif" font-size="13" fill="#111">${v.m} kg</text></g>${v.mu != null ? `<text x="196" y="132" font-family="Georgia,serif" font-size="13" fill="#111">μ = ${v.mu}</text>` : ''}<line x1="178" y1="76" x2="178" y2="114" stroke="#b91c1c" stroke-width="1.8" stroke-dasharray="3,2" marker-end="url(#dg-a1)"/><text x="184" y="108" font-family="Georgia,serif" font-size="12" font-style="italic" fill="#b91c1c">F<tspan font-size="9" dy="3">g</tspan></text></svg>`},
+  'dc-circuit':{name:'Series DC circuit', slots:['V','R1','R2'], svg:v => `<svg viewBox="0 0 340 165" xmlns="http://www.w3.org/2000/svg"><polyline points="65,62 65,30 125,30" fill="none" stroke="#1e293b" stroke-width="2.2"/><polyline points="215,30 275,30 275,55" fill="none" stroke="#1e293b" stroke-width="2.2"/><polyline points="275,115 275,140 65,140 65,98" fill="none" stroke="#1e293b" stroke-width="2.2"/><line x1="47" y1="62" x2="83" y2="62" stroke="#1e293b" stroke-width="2.5"/><line x1="56" y1="72" x2="74" y2="72" stroke="#1e293b" stroke-width="3.5"/><line x1="47" y1="84" x2="83" y2="84" stroke="#1e293b" stroke-width="2.5"/><line x1="56" y1="94" x2="74" y2="94" stroke="#1e293b" stroke-width="3.5"/><text x="40" y="83" text-anchor="end" font-family="Georgia,serif" font-size="13" fill="#111">${v.V} V</text><text x="86" y="58" font-family="Georgia,serif" font-size="13" fill="#111">+</text><polyline points="125,30 133,20 145,40 157,20 169,40 181,20 193,40 205,20 215,30" fill="none" stroke="#1e293b" stroke-width="2.2"/><text x="170" y="14" text-anchor="middle" font-family="Georgia,serif" font-size="13" fill="#111">R₁ = ${v.R1} Ω</text><polyline points="275,55 285,61 265,70 285,79 265,88 285,97 265,106 275,115" fill="none" stroke="#1e293b" stroke-width="2.2"/><text x="292" y="88" font-family="Georgia,serif" font-size="13" fill="#111">R₂</text><text x="292" y="104" font-family="Georgia,serif" font-size="13" fill="#111">${v.R2} Ω</text><text x="170" y="132" text-anchor="middle" font-family="Georgia,serif" font-size="12" fill="#444">← I</text></svg>`},
+  projectile:{name:'Projectile from a cliff', slots:['v0','theta','h'], svg:v => `<svg viewBox="0 0 340 165" xmlns="http://www.w3.org/2000/svg"><defs><marker id="dg-a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#1e293b"/></marker></defs><path d="M15,85 L80,85 L80,145 L325,145" fill="none" stroke="#1e293b" stroke-width="2.2"/><rect x="15" y="85" width="65" height="60" fill="#f1f5f9"/><line x1="65" y1="88" x2="65" y2="142" stroke="#64748b" stroke-width="1.5" stroke-dasharray="3,2"/><text x="58" y="120" text-anchor="end" font-family="Georgia,serif" font-size="12" fill="#111">h = ${v.h} m</text><path d="M80,85 Q175,12 285,145" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,4"/><line x1="80" y1="85" x2="138" y2="48" stroke="#1e293b" stroke-width="2.5" marker-end="url(#dg-a2)"/><line x1="80" y1="85" x2="142" y2="85" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="3,2"/><circle cx="80" cy="85" r="4.5" fill="#1e293b"/><text x="135" y="42" font-family="Georgia,serif" font-size="13" fill="#111">v₀ = ${v.v0} m/s</text><text x="114" y="80" font-family="Georgia,serif" font-size="12" fill="#111">${v.theta}°</text></svg>`},
+  atwood:{name:'Atwood machine', slots:['m1','m2'], svg:v => `<svg viewBox="0 0 340 165" xmlns="http://www.w3.org/2000/svg"><line x1="100" y1="14" x2="240" y2="14" stroke="#1e293b" stroke-width="3"/><line x1="170" y1="14" x2="170" y2="42" stroke="#1e293b" stroke-width="2.5"/><circle cx="170" cy="42" r="20" fill="#f1f5f9" stroke="#1e293b" stroke-width="2.2"/><circle cx="170" cy="42" r="3.5" fill="#1e293b"/><line x1="150" y1="42" x2="150" y2="92" stroke="#334155" stroke-width="2"/><line x1="190" y1="42" x2="190" y2="112" stroke="#334155" stroke-width="2"/><rect x="126" y="92" width="48" height="34" rx="3" fill="#dbe4fb" stroke="#1e293b" stroke-width="2"/><text x="150" y="113" text-anchor="middle" font-family="Georgia,serif" font-size="12" fill="#111">${v.m1} kg</text><text x="118" y="113" text-anchor="end" font-family="Georgia,serif" font-size="12" fill="#444">m₁</text><rect x="166" y="112" width="48" height="38" rx="3" fill="#c7d5f7" stroke="#1e293b" stroke-width="2"/><text x="190" y="135" text-anchor="middle" font-family="Georgia,serif" font-size="12" fill="#111">${v.m2} kg</text><text x="222" y="135" font-family="Georgia,serif" font-size="12" fill="#444">m₂</text></svg>`},
+  'fbd-box':{name:'Box pulled on a surface', slots:['m','F','mu'], svg:v => `<svg viewBox="0 0 340 145" xmlns="http://www.w3.org/2000/svg"><defs><marker id="dg-a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1L10 5L0 9z" fill="#1e293b"/></marker></defs><line x1="25" y1="108" x2="315" y2="108" stroke="#1e293b" stroke-width="2.2"/>${v.mu != null ? `<text x="170" y="130" text-anchor="middle" font-family="Georgia,serif" font-size="13" fill="#444">μ = ${v.mu}</text>` : ''}<rect x="108" y="54" width="84" height="54" rx="4" fill="#dbe4fb" stroke="#1e293b" stroke-width="2"/><text x="150" y="86" text-anchor="middle" font-family="Georgia,serif" font-size="14" fill="#111">${v.m} kg</text><line x1="192" y1="81" x2="275" y2="81" stroke="#1e293b" stroke-width="2.8" marker-end="url(#dg-a3)"/><text x="234" y="71" text-anchor="middle" font-family="Georgia,serif" font-size="13" fill="#111">F = ${v.F} N</text></svg>`},
+};
+const DG_T = (x, y, t, a = 'start', sz = 13) => `<text x="${x}" y="${y}" text-anchor="${a}" font-family="Georgia,serif" font-size="${sz}" fill="#111">${t}</text>`;
+Object.assign(DIAGRAMS, {
+  'pulley-table':{name:'Cart on a table with a hanging mass', slots:['m1','m2','mu'], svg:v => `<svg viewBox="0 0 340 170" xmlns="http://www.w3.org/2000/svg"><rect x="20" y="60" width="240" height="12" fill="#f1f5f9" stroke="#1e293b" stroke-width="2"/><line x1="40" y1="72" x2="40" y2="160" stroke="#1e293b" stroke-width="3"/><line x1="240" y1="72" x2="240" y2="160" stroke="#1e293b" stroke-width="3"/><rect x="80" y="26" width="70" height="34" rx="3" fill="#dbe4fb" stroke="#1e293b" stroke-width="2"/>${DG_T(115, 48, v.m1 + ' kg', 'middle', 12)}${DG_T(115, 20, 'm₁', 'middle', 12)}<line x1="150" y1="43" x2="268" y2="43" stroke="#334155" stroke-width="2"/><circle cx="270" cy="60" r="16" fill="#f1f5f9" stroke="#1e293b" stroke-width="2"/><circle cx="270" cy="60" r="3" fill="#1e293b"/><line x1="260" y1="66" x2="260" y2="72" stroke="#1e293b" stroke-width="2"/><line x1="286" y1="60" x2="286" y2="110" stroke="#334155" stroke-width="2"/><rect x="266" y="110" width="40" height="36" rx="3" fill="#c7d5f7" stroke="#1e293b" stroke-width="2"/>${DG_T(286, 132, v.m2 + ' kg', 'middle', 11)}${DG_T(312, 132, 'm₂', 'start', 12)}${v.mu != null ? DG_T(115, 90, 'μ = ' + v.mu, 'middle', 12) : ''}</svg>`},
+  spring:{name:'Mass on a horizontal spring', slots:['k','m','x'], svg:v => `<svg viewBox="0 0 340 140" xmlns="http://www.w3.org/2000/svg"><defs><marker id="dg-a4" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#1e293b"/></marker></defs><rect x="14" y="20" width="12" height="80" fill="#cbd5e1" stroke="#1e293b" stroke-width="2"/><line x1="14" y1="100" x2="326" y2="100" stroke="#1e293b" stroke-width="2"/><polyline points="26,70 46,70 54,55 70,85 86,55 102,85 118,55 134,85 150,55 158,70 178,70" fill="none" stroke="#1e293b" stroke-width="2"/>${DG_T(100, 44, 'k = ' + v.k + ' N/m', 'middle', 12)}<rect x="178" y="46" width="64" height="54" rx="3" fill="#dbe4fb" stroke="#1e293b" stroke-width="2"/>${DG_T(210, 78, v.m + ' kg', 'middle', 13)}<line x1="178" y1="116" x2="${v.x != null ? 268 : 178}" y2="116" stroke="#1e293b" stroke-width="1.5" marker-start="url(#dg-a4)" marker-end="url(#dg-a4)"/>${DG_T(223, 134, 'x = ' + v.x + ' m', 'middle', 12)}<line x1="178" y1="104" x2="178" y2="124" stroke="#64748b" stroke-dasharray="3,2"/></svg>`},
+  lens:{name:'Converging lens with an object', slots:['f','d_o'], svg:v => `<svg viewBox="0 0 340 160" xmlns="http://www.w3.org/2000/svg"><line x1="10" y1="90" x2="330" y2="90" stroke="#64748b" stroke-width="1.2" stroke-dasharray="6,3"/><path d="M200,22 Q216,90 200,158 Q184,90 200,22z" fill="#e0ecff" stroke="#1e293b" stroke-width="2"/><circle cx="140" cy="90" r="3.5" fill="#1e293b"/><circle cx="260" cy="90" r="3.5" fill="#1e293b"/>${DG_T(140, 108, 'F', 'middle', 12)}${DG_T(260, 108, 'F', 'middle', 12)}<line x1="50" y1="90" x2="50" y2="48" stroke="#b91c1c" stroke-width="3"/><path d="M43,56 L50,44 L57,56z" fill="#b91c1c"/>${DG_T(50, 38, 'object', 'middle', 11)}<line x1="50" y1="126" x2="200" y2="126" stroke="#1e293b" stroke-width="1.2"/><line x1="50" y1="120" x2="50" y2="132" stroke="#1e293b"/><line x1="200" y1="120" x2="200" y2="132" stroke="#1e293b"/>${DG_T(125, 146, 'd₀ = ' + v.d_o + ' cm', 'middle', 12)}${DG_T(232, 76, 'f = ' + v.f + ' cm', 'middle', 12)}</svg>`},
+  'parallel-circuit':{name:'Parallel DC circuit', slots:['V','R1','R2'], svg:v => `<svg viewBox="0 0 340 170" xmlns="http://www.w3.org/2000/svg"><polyline points="60,64 60,24 280,24 280,40" fill="none" stroke="#1e293b" stroke-width="2.2"/><polyline points="60,100 60,150 280,150 280,130" fill="none" stroke="#1e293b" stroke-width="2.2"/><line x1="42" y1="64" x2="78" y2="64" stroke="#1e293b" stroke-width="2.5"/><line x1="51" y1="74" x2="69" y2="74" stroke="#1e293b" stroke-width="3.5"/><line x1="42" y1="88" x2="78" y2="88" stroke="#1e293b" stroke-width="2.5"/><line x1="51" y1="98" x2="69" y2="98" stroke="#1e293b" stroke-width="3.5"/>${DG_T(36, 86, v.V + ' V', 'end', 13)}<line x1="160" y1="24" x2="160" y2="45" stroke="#1e293b" stroke-width="2.2"/><polyline points="160,45 170,51 150,60 170,69 150,78 170,87 150,96 170,105 160,111" fill="none" stroke="#1e293b" stroke-width="2.2"/><line x1="160" y1="111" x2="160" y2="150" stroke="#1e293b" stroke-width="2.2"/>${DG_T(176, 74, 'R₁', 'start', 13)}${DG_T(176, 92, v.R1 + ' Ω', 'start', 13)}<polyline points="280,40 290,46 270,55 290,64 270,73 290,82 270,91 290,100 280,106 280,130" fill="none" stroke="#1e293b" stroke-width="2.2"/>${DG_T(296, 70, 'R₂', 'start', 13)}${DG_T(296, 88, v.R2 + ' Ω', 'start', 13)}<circle cx="160" cy="24" r="3" fill="#1e293b"/><circle cx="160" cy="150" r="3" fill="#1e293b"/></svg>`},
+  wave:{name:'Transverse wave', slots:['lambda','A'], svg:v => { let d = 'M20,80'; for (let i = 0; i <= 120; i++){ const x = 20 + i * 2.5, y = 80 - 42 * Math.sin(i / 60 * 2 * Math.PI); d += ` L${x.toFixed(1)},${y.toFixed(1)}`; } return `<svg viewBox="0 0 340 170" xmlns="http://www.w3.org/2000/svg"><defs><marker id="dg-a5" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#1e293b"/></marker></defs><line x1="14" y1="80" x2="326" y2="80" stroke="#94a3b8" stroke-dasharray="4,3"/><path d="${d}" fill="none" stroke="#1f4fd8" stroke-width="2.4"/><line x1="57.5" y1="22" x2="207.5" y2="22" stroke="#1e293b" stroke-width="1.4" marker-start="url(#dg-a5)" marker-end="url(#dg-a5)"/>${v.lambda !== '?' ? DG_T(132, 16, 'λ = ' + v.lambda + ' m', 'middle', 12) : ''}<line x1="57.5" y1="80" x2="57.5" y2="40" stroke="#b91c1c" stroke-width="1.4" marker-start="url(#dg-a5)" marker-end="url(#dg-a5)"/>${v.A !== '?' ? DG_T(52, 64, 'A = ' + v.A + ' m', 'end', 12) : ''}</svg>`; }},
+});
+function niceStep(range, n){ const raw = range / n, mag = Math.pow(10, Math.floor(Math.log10(raw || 1))); for (const m of [1, 2, 2.5, 5, 10]) if (m * mag >= raw - 1e-12) return m * mag; return 10 * mag; }
+// Generated graph: one "x, y" pair of formulas per line; redrawn with each version's numbers.
+function graphSVG(g, ctx){
+  g = g || {};
+  const pts = [];
+  String(g.points || '').split('\n').map(l => l.trim()).filter(Boolean).forEach((l, i) => {
+    const m = l.split(/[,;]/); if (m.length < 2){ ctx.errors && ctx.errors.push(`Graph point ${i + 1}: write it as "x, y"`); return; }
+    try { const x = Expr.evaluate(m[0], ctx.scope), y = Expr.evaluate(m.slice(1).join(','), ctx.scope); if (isFinite(x) && isFinite(y)) pts.push([x, y]); }
+    catch (e){ ctx.errors && ctx.errors.push(`Graph point ${i + 1}: ${e.message}`); }
+  });
+  const blank = !!g.blank || !pts.length;
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  let x0 = Math.min(0, ...xs), x1 = g.xMax !== '' && g.xMax != null && isFinite(+g.xMax) && +g.xMax > 0 ? +g.xMax : Math.max(1, ...xs);
+  let y0 = Math.min(0, ...ys), y1 = g.yMax !== '' && g.yMax != null && isFinite(+g.yMax) && +g.yMax > 0 ? +g.yMax : Math.max(1, ...ys);
+  const sx = niceStep(x1 - x0, 8), sy = niceStep(y1 - y0, 6);
+  x0 = Math.floor(x0 / sx) * sx; x1 = Math.ceil(x1 / sx - 1e-9) * sx; y0 = Math.floor(y0 / sy) * sy; y1 = Math.ceil(y1 / sy - 1e-9) * sy;
+  const W = 360, H = 230, L = 52, B = 40, T = 12, Rr = 14, pw = W - L - Rr, ph = H - T - B;
+  const X = x => L + (x - x0) / (x1 - x0) * pw, Y = y => T + ph - (y - y0) / (y1 - y0) * ph;
+  const lab = n => String(+n.toPrecision(6));
+  let h = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Georgia,serif">`;
+  for (let i = 0; i <= Math.round((x1 - x0) / sx) * 2; i++){ const x = X(x0 + i * sx / 2); h += `<line x1="${x}" y1="${T}" x2="${x}" y2="${T + ph}" stroke="${i % 2 ? '#e5e9f0' : '#c9d1dd'}" stroke-width="1"/>`; if (i % 2 === 0) h += `<text x="${x}" y="${T + ph + 15}" text-anchor="middle" font-size="11" fill="#333">${lab(x0 + i * sx / 2)}</text>`; }
+  for (let i = 0; i <= Math.round((y1 - y0) / sy) * 2; i++){ const y = Y(y0 + i * sy / 2); h += `<line x1="${L}" y1="${y}" x2="${L + pw}" y2="${y}" stroke="${i % 2 ? '#e5e9f0' : '#c9d1dd'}" stroke-width="1"/>`; if (i % 2 === 0) h += `<text x="${L - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="#333">${lab(y0 + i * sy / 2)}</text>`; }
+  h += `<line x1="${X(Math.max(x0, Math.min(0, x1)))}" y1="${T}" x2="${X(Math.max(x0, Math.min(0, x1)))}" y2="${T + ph}" stroke="#1e293b" stroke-width="1.6"/><line x1="${L}" y1="${Y(Math.max(y0, Math.min(0, y1)))}" x2="${L + pw}" y2="${Y(Math.max(y0, Math.min(0, y1)))}" stroke="#1e293b" stroke-width="1.6"/>`;
+  if (!blank){ h += `<polyline points="${pts.map(p => X(p[0]).toFixed(1) + ',' + Y(p[1]).toFixed(1)).join(' ')}" fill="none" stroke="#1f4fd8" stroke-width="2.4" stroke-linejoin="round"/>`;
+    if (g.dots !== false) h += pts.map(p => `<circle cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="3.2" fill="#1f4fd8"/>`).join(''); }
+  h += `<text x="${L + pw / 2}" y="${H - 6}" text-anchor="middle" font-size="12.5" fill="#111">${esc(g.xLabel || 'x')}</text><text x="14" y="${T + ph / 2}" text-anchor="middle" font-size="12.5" fill="#111" transform="rotate(-90 14 ${T + ph / 2})">${esc(g.yLabel || 'y')}</text></svg>`;
+  return h;
+}
+function diagramSVG(id, ctx){
+  const d = DIAGRAMS[id]; if (!d) return '';
+  const vals = {};
+  d.slots.forEach(s => { vals[s] = ctx && hasOwn(ctx.scope, s) ? esc(fmtNum(ctx.scope[s], ctx.dec[s], true)) : (s === 'mu' ? null : '?'); });
+  return d.svg(vals);
+}
+
+/* ---------- Question model ---------- */
+const uid = () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function normalizeQuestion(raw){
+  const q = Object.assign({}, raw || {});
+  q.id = q.id ? String(q.id) : uid();
+  if (!TYPES.includes(q.type)) q.type = 'numerical';
+  q.title = q.title ?? 'Untitled question'; q.topic = q.topic ?? 'General'; q.stem = q.stem ?? '';
+  q.points = q.points === '' || q.points == null ? 1 : q.points;
+  q.vars = Array.isArray(q.vars) ? q.vars : [];
+  q.constraint = q.constraint ?? ''; q.explanation = q.explanation ?? '';
+  q.rubric = Array.isArray(q.rubric) ? q.rubric : [];
+  q.image = Object.assign({mode:'', src:'', caption:'', size:'medium', template:'inclined-plane'}, q.image || {});
+  if (!q.image.mode) q.image.mode = q.image.src ? 'upload' : 'none';
+  q.boxes = Object.assign({mode:'default', list:[]}, q.boxes || {});
+  q.boxes.list = (q.boxes.list || []).map(normBox);
+  q.fillPage = !!q.fillPage;
+  q.level = LEVELS.includes(q.level) ? q.level : '';
+  q.standards = q.standards ?? '';
+  q.image.graph = Object.assign({xLabel:'time (s)', yLabel:'velocity (m/s)', points:'', xMax:'', yMax:'', dots:true, blank:false}, q.image.graph || {});
+  ensureTypeFields(q);
+  return q;
+}
+function ensureTypeFields(q){
+  if (q.type === 'numerical' && !Array.isArray(q.parts)) q.parts = [{label:'a', prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''}];
+  if (q.type === 'multiple-choice'){
+    if (!Array.isArray(q.options)) q.options = [{text:'',correct:true},{text:'',correct:false},{text:'',correct:false},{text:'',correct:false}];
+    if (q.shuffle == null) q.shuffle = true;
+    if (q.cols == null) q.cols = 'auto';
+  }
+  if (q.type === 'multi-select'){
+    if (!Array.isArray(q.options)) q.options = [{text:'',correct:true},{text:'',correct:true},{text:'',correct:false},{text:'',correct:false}];
+    if (q.shuffle == null) q.shuffle = true;
+    if (q.cols == null) q.cols = 'auto';
+    if (q.scoring == null) q.scoring = 'partial';
+  }
+  if (q.type === 'short-answer'){ if (q.lines == null || q.lines === '') q.lines = 4; q.modelAnswer = q.modelAnswer ?? ''; }
+  if (q.type === 'label-diagram'){ if (!Array.isArray(q.labels)) q.labels = [{term:'',x:25,y:30},{term:'',x:60,y:30},{term:'',x:45,y:70}]; if (q.labelBank == null) q.labelBank = true; }
+  if (q.type === 'true-false'){ if (typeof q.answer !== 'boolean') q.answer = q.answer === 'false' ? false : true; if (q.explainFalse == null) q.explainFalse = false; }
+  if (q.type === 'ranking'){ if (!Array.isArray(q.items)) q.items = [{text:'',value:''},{text:'',value:''},{text:'',value:''}]; q.order = q.order || 'desc'; q.criterion = q.criterion ?? ''; }
+  if (q.type === 'matching'){ if (!Array.isArray(q.pairs)) q.pairs = [{left:'',right:''},{left:'',right:''},{left:'',right:''}]; q.distractors = q.distractors ?? ''; q.leftTitle = q.leftTitle ?? 'Term'; q.rightTitle = q.rightTitle ?? 'Match'; }
+  if (q.type === 'fill-blank'){ if (q.wordBank == null) q.wordBank = false; q.extraWords = q.extraWords ?? ''; }
+  return q;
+}
+// Question total: for multi-part numerical questions where every part has points, the sum of the parts.
+function questionPoints(q){
+  if (q.type === 'numerical' && Array.isArray(q.parts) && q.parts.length && q.parts.every(p => p.points !== '' && p.points != null && isFinite(+p.points)))
+    return q.parts.reduce((a, p) => a + (+p.points), 0);
+  return +q.points || 0;
+}
+// Names used anywhere in the question (for auto-detecting variables).
+function usedNames(q){
+  const names = new Set();
+  const scanText = t => { String(t ?? '').replace(/\{(?!=)\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}/g, (_, n) => { names.add(n); return ''; }); String(t ?? '').replace(/\{=\s*([^{}]+?)\s*\}/g, (_, ex) => { Expr.identifiers(ex.replace(/:\s*\d+$/, '')).forEach(n => names.add(n)); return ''; }); };
+  const scanExpr = e => Expr.identifiers(e).forEach(n => names.add(n));
+  scanText(q.modelAnswer); (q.labels || []).forEach(l => scanText(l.term));
+  if (q.image && q.image.mode === 'graph') String((q.image.graph || {}).points || '').split('\n').forEach(l => l.split(/[,;]/).forEach(e => { if (e.trim()) try { scanExpr(e); } catch {} }));
+  scanText(q.stem); scanText(q.explanation); scanText(q.image && q.image.caption); scanText(q.criterion); scanText(q.distractors); scanText(q.extraWords);
+  (q.parts || []).forEach(p => { scanText(p.prompt); scanExpr(p.expr); });
+  (q.options || []).forEach(o => scanText(o.text));
+  (q.items || []).forEach(it => { scanText(it.text); if (String(it.value ?? '').trim()) scanExpr(it.value); });
+  (q.pairs || []).forEach(p => { scanText(p.left); scanText(p.right); });
+  (q.rubric || []).forEach(s => scanText(s.text));
+  if (String(q.constraint || '').trim()) scanExpr(q.constraint);
+  if (q.type !== 'label-diagram' && q.image && q.image.mode === 'template' && DIAGRAMS[q.image.template]) DIAGRAMS[q.image.template].slots.filter(s => s !== 'mu' || (q.vars || []).some(v => v.name === 'mu')).forEach(s => names.add(s));
+  return [...names].filter(n => !/^ans_/.test(n));
+}
+
+function instantiate(q, rng, cfg, opts){
+  cfg = cfg || {}; opts = opts || {};
+  const M = opts.modified ? (opts.modified === true ? defaultMod() : opts.modified) : null;
+  const mod = !!M;
+  const errors = [], warnings = [];
+  for (const v of q.vars || []){
+    if (!v.name) continue;
+    if (!VAR_NAME_RE.test(v.name)) errors.push(`Variable name "${v.name}" is not valid (letters, digits, _ only)`);
+    else if (v.min === '' || !isFinite(+v.min)) errors.push(`Variable ${v.name}: min is not a number`);
+  }
+  const roll = rollScope(q, rng, opts.used);
+  if (roll.err) errors.push(roll.err);
+  if (roll.warn) warnings.push(roll.warn);
+  const scope = roll.scope, dec = roll.dec, fmt = Object.create(null);
+  const ctx = {scope, dec, fmt, errors};
+  const inst = {q, id:q.id, type:q.type, title:q.title, topic:q.topic, level:q.level || '', standards:q.standards || '', points:questionPoints(q), errors, warnings, modified:mod, constraintWarn:!!roll.warn,
+    vars:(q.vars||[]).filter(v => hasOwn(scope, v.name)).map(v => ({name:v.name, value:scope[v.name], d:dec[v.name], unit:v.unit || ''})), fillPage:!!q.fillPage};
+  if (q.type === 'numerical'){
+    inst.parts = (q.parts || []).map((p, i) => {
+      const label = String(p.label || String.fromCharCode(97 + i)).trim();
+      let value = NaN;
+      try { value = Expr.evaluate(p.expr, scope); if (!isFinite(value)) errors.push(`Part ${label}: result is not a finite number (check for division by zero or sqrt of a negative)`); }
+      catch (e){ errors.push(`Part ${label}: ${e.message}`); }
+      const d = p.decimals === '' || p.decimals == null ? null : +p.decimals;
+      const part = {label, value, d, roundMode:p.roundMode === 'sig' ? 'sig' : 'dec', units:p.units || '', tol:p.tol, tolType:p.tolType || '%', points:p.points === '' || p.points == null ? '' : +p.points, raw:p};
+      part.subst = Expr.substitute(p.expr, scope);
+      scope['ans_' + label] = value; dec['ans_' + label] = d; fmt['ans_' + label] = plain => fmtPart(part, plain);
+      return part;
+    });
+    inst.parts.forEach(p => { p.promptHtml = tpl(p.raw.prompt, ctx); p.display = fmtPart(p); p.plain = fmtPart(p, true); });
+    if (!inst.parts.length) errors.push('Add at least one answer part.');
+  }
+  if (q.type === 'fill-blank'){
+    const segs = String(q.stem || '').split(/\[\[([\s\S]+?)\]\]/);
+    let html = '', keyHtml = ''; inst.blanks = [];
+    segs.forEach((sg, i) => {
+      if (i % 2 === 0){ const h = tpl(sg, ctx); html += h; keyHtml += h; }
+      else { const ans = tpl(sg, ctx, true); inst.blanks.push(ans); const n = inst.blanks.length;
+        html += `<span class="blank"></span>`;
+        keyHtml += `<span class="blank filled"><span class="blank-n">${n}</span><span class="ans">${esc(ans)}</span></span>`; }
+    });
+    inst.stemHtml = html; inst.stemKeyHtml = keyHtml;
+    if (!inst.blanks.length) errors.push('No blanks found. Wrap each answer in [[double brackets]].');
+    if (q.wordBank || (M && M.wordBank)){
+      const extra = String(q.extraWords || '').split(',').map(s => tpl(s.trim(), ctx, true)).filter(Boolean);
+      inst.wordBank = shuffle([...new Set(inst.blanks.concat(extra))], rng);
+    }
+  } else {
+    inst.stemHtml = tpl(q.stem, ctx);
+  }
+  if (q.type === 'multiple-choice' || q.type === 'multi-select'){
+    const multi = q.type === 'multi-select';
+    let o2 = (q.options || []).map((o, ri) => ({o, ri})).filter(({o}) => String(o.text ?? '').trim() !== '').map(({o, ri}) => ({ri, html:tpl(o.text, ctx), plain:tpl(o.text, ctx, true), correct:!!o.correct, pin:!!o.pin, why:String(o.why || '').trim() ? tpl(o.why, ctx) : ''}));
+    if (!o2.some(o => o.correct)) errors.push('No option is marked correct.');
+    if (o2.length < 2) errors.push('Add at least two options.');
+    if (new Set(o2.map(o => o.plain.trim())).size < o2.length) warnings.push('Two options look identical for this roll of the variables.');
+    if (M && M.reduce && o2.length > 3){ // modified version: the correct answer(s) plus two distractors
+      const correct = o2.filter(o => o.correct).slice(0, multi ? 99 : 1);
+      const keep = new Set(correct.concat(shuffle(o2.filter(o => !o.correct && !o.pin), rng).slice(0, multi ? 2 : 3 - correct.length)));
+      o2 = o2.filter(o => keep.has(o));
+    }
+    if (q.shuffle !== false && cfg.shuffleOptions !== false) o2 = shufflePinned(o2, rng);
+    inst.options = o2.map((o, i) => Object.assign(o, {letter:LETTERS[i]}));
+    const cols = String(q.cols ?? 'auto');
+    inst.multi = multi; if (multi) inst.scoring = q.scoring || 'partial';
+    inst.twoCol = !(M && M.oneCol) && (cols === '2' || (cols === 'auto' && o2.length >= 4 && o2.every(o => o.plain.length <= 26)));
+  }
+  if (q.type === 'short-answer'){ inst.lines = Math.max(1, Math.min(30, Math.round(+q.lines || 4))) + (M && M.space ? 2 : 0); inst.model = String(q.modelAnswer || '').trim() ? tpl(q.modelAnswer, ctx) : ''; }
+  if (q.type === 'label-diagram'){
+    inst.labels = (q.labels || []).filter(l => String(l.term ?? '').trim()).map((l, i) => ({n:i + 1, term:tpl(l.term, ctx, true), x:Math.max(0, Math.min(100, +l.x || 0)), y:Math.max(0, Math.min(100, +l.y || 0))}));
+    if (!inst.labels.length) errors.push('Add at least one label.');
+    if (!q.image || q.image.mode === 'none' || ((q.image.mode === 'upload' || q.image.mode === 'url') && !q.image.src)) errors.push('Choose an image or diagram to label.');
+    if (q.labelBank || (M && M.wordBank)) inst.labelBank = shuffle(inst.labels.map(l => l.term), rng);
+  }
+  if (q.type === 'true-false'){ inst.answer = q.answer !== false && q.answer !== 'false'; inst.explainFalse = !!q.explainFalse; }
+  if (q.type === 'ranking'){
+    const items = (q.items || []).filter(it => String(it.text ?? '').trim() !== '').map((it, i) => {
+      let value = null;
+      if (it.value != null && String(it.value).trim() !== ''){ try { value = Expr.evaluate(it.value, scope); } catch (e){ errors.push(`Ranking item ${i+1} value: ${e.message}`); } }
+      return {html:tpl(it.text, ctx), plain:tpl(it.text, ctx, true), value, idx:i};
+    });
+    const byValue = q.order !== 'listed' && items.length > 0 && items.every(it => it.value != null && isFinite(it.value));
+    const correct = items.slice();
+    if (byValue) correct.sort((a, b) => q.order === 'asc' ? a.value - b.value : b.value - a.value);
+    const shown = shuffle(items, rng).map((it, i) => Object.assign({}, it, {letter:LETTERS[i]}));
+    const letterOf = new Map(shown.map(s => [s.idx, s.letter]));
+    let key = '';
+    correct.forEach((it, i) => {
+      if (i){ const p = correct[i-1]; const tie = byValue && Math.abs(it.value - p.value) <= 1e-9 * Math.max(1, Math.abs(it.value));
+        key += tie ? ' = ' : byValue ? (q.order === 'asc' ? ' < ' : ' > ') : ', '; }
+      key += letterOf.get(it.idx);
+    });
+    if (byValue && key.includes('=')) warnings.push('Two items tie for this roll; the key shows them with "=".');
+    if (items.length < 2) errors.push('Add at least two items to rank.');
+    inst.items = shown; inst.rankKey = key; inst.criterion = tpl(q.criterion, ctx);
+    inst.rankEnds = q.order === 'asc' ? ['Least','Greatest'] : q.order === 'listed' ? ['First','Last'] : ['Greatest','Least'];
+  }
+  if (q.type === 'matching'){
+    const pairs = (q.pairs || []).filter(p => String(p.left ?? '').trim() !== '' || String(p.right ?? '').trim() !== '').map((p, i) => ({left:tpl(p.left, ctx), right:tpl(p.right, ctx), rightPlain:tpl(p.right, ctx, true), idx:i, hasLeft:String(p.left ?? '').trim() !== ''}));
+    const extras = String(q.distractors || '').split('\n').map(s => s.trim()).filter(Boolean).map(t => ({html:tpl(t, ctx), plain:tpl(t, ctx, true), idx:-1}));
+    const rights = shuffle(pairs.filter(p => String(p.rightPlain).trim()).map(p => ({html:p.right, plain:p.rightPlain, idx:p.hasLeft ? p.idx : -1})).concat(extras), rng).map((r, i) => Object.assign(r, {letter:LETTERS[i]}));
+    const withLeft = pairs.filter(p => p.hasLeft);
+    const lefts = q.shuffleLeft ? shuffle(withLeft, rng) : withLeft;
+    inst.left = lefts.map((p, i) => ({html:p.left, n:i+1, ans:(rights.find(r => r.idx === p.idx) || {}).letter}));
+    inst.right = rights; inst.leftTitle = q.leftTitle || 'Term'; inst.rightTitle = q.rightTitle || 'Match';
+    if (withLeft.length < 2) errors.push('Add at least two pairs.');
+  }
+  inst.rubric = (q.rubric || []).filter(s => String(s.text ?? '').trim() !== '').map(s => ({html:tpl(s.text, ctx), pts:s.pts === '' || s.pts == null ? '' : +s.pts}));
+  inst.explanation = String(q.explanation || '').trim() ? tpl(q.explanation, ctx) : '';
+  const rsum = inst.rubric.reduce((a, s) => a + (+s.pts || 0), 0);
+  if (inst.rubric.length && rsum && Math.abs(rsum - inst.points) > 1e-9) warnings.push(`Rubric steps add to ${rsum} pts but the question is worth ${inst.points}.`);
+  const im = q.image || {};
+  if (im.mode === 'graph') inst.image = {svg:graphSVG(im.graph, ctx), caption:tpl(im.caption, ctx), size:im.size || 'medium'};
+  else if (im.mode === 'template' && DIAGRAMS[im.template]) inst.image = {svg:diagramSVG(im.template, ctx), caption:tpl(im.caption, ctx), size:im.size || 'medium'};
+  else if ((im.mode === 'upload' || im.mode === 'url') && im.src) inst.image = {src:im.src, caption:tpl(im.caption, ctx), size:im.size || 'medium'};
+  else inst.image = null;
+  const bm = q.boxes || {};
+  let list = bm.mode === 'custom' ? bm.list : bm.mode === 'none' ? [] : q.type === 'numerical' ? (cfg.boxes || BOX_PRESETS.guess.list()) : [];
+  list = (list || []).map(normBox);
+  if (M && M.space) list = list.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}));
+  inst.boxes = list;
+  return inst;
+}
+
+function tolText(p, plain){
+  const t = +p.tol; if (!(t > 0)) return '';
+  return p.tolType === 'abs' ? ` (±${t}${p.units ? ' ' + (plain ? p.units : esc(p.units)) : ''})` : ` (±${t}%)`;
+}
+function keyAnswer(inst, plain){
+  const E = plain ? (s => s) : esc;
+  switch (inst.type){
+    case 'numerical': return inst.parts.map(p => `${E(p.label)}) ${plain ? p.plain : '<b>' + p.display + '</b>'}${p.units ? ' ' + E(p.units) : ''}${tolText(p, plain)}`).join(plain ? '; ' : '<br>');
+    case 'multiple-choice': return inst.options.filter(o => o.correct).map(o => plain ? `${o.letter} (${o.plain})` : `<b>${o.letter}</b> <span class="muted">${o.html}</span>`).join(plain ? '; ' : '<br>');
+    case 'multi-select': { const c = inst.options.filter(o => o.correct); return plain ? c.map(o => o.letter).join(', ') : `<b>${c.map(o => o.letter).join(', ')}</b>`; }
+    case 'short-answer': return inst.model ? (plain ? stripRich(inst.model.replace(/<br>/g, ' ').replace(/<[^>]+>/g, '')) : inst.model) : (plain ? 'Teacher graded' : '<span class="muted">Teacher graded</span>');
+    case 'label-diagram': return inst.labels.map(l => `${l.n}–${E(l.term)}`).join(', ');
+    case 'true-false': return plain ? (inst.answer ? 'True' : 'False') : `<b>${inst.answer ? 'True' : 'False'}</b>`;
+    case 'ranking': return plain ? inst.rankKey : `<b>${esc(inst.rankKey)}</b>`;
+    case 'matching': return inst.left.map(l => `${l.n}–${l.ans || '?'}`).join(', ');
+    case 'fill-blank': return inst.blanks.map((b, i) => `(${i+1}) ${E(b)}`).join(', ');
+  }
+  return '';
+}
+
+/* ---------- Exam generation ---------- */
+function sectionMatches(sec, q){
+  const types = sec.types || [];
+  const topics = String(sec.topics || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  const stds = String(sec.standards || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  const qStd = String(q.standards || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+  return (!types.length || types.includes(q.type)) && (!topics.length || topics.includes(String(q.topic || '').toLowerCase())) && (!stds.length || stds.some(s => qStd.includes(s)));
+}
+function generateVersion(bank, cfg, letter, used, modified){
+  const seed = String(cfg.seed ?? '');
+  const sel = new Set(cfg.selected || []);
+  const excl = new Set(cfg.exclude || []);
+  let pool = bank.filter(q => sel.has(q.id) && !excl.has(q.id));
+  const notes = [];
+  const levelSum = sec => LEVELS.reduce((a, l) => a + Math.max(0, Math.floor(+((sec.levels || {})[l]) || 0)), 0);
+  const assign = cfg.assign || {};
+  const usedQ = new Set(), sections = [];
+  const secs = (cfg.sections && cfg.sections.length) ? cfg.sections : [{id:'all', title:'', instructions:'', types:[], topics:'', count:0, shuffle:true}];
+  const secIds = new Set(secs.map(s => s.id));
+  const secOf = q => assign[q.id] && secIds.has(assign[q.id]) ? secs.find(s => s.id === assign[q.id]) : secs.find(s => sectionMatches(s, q));
+  const target = +cfg.target > 0 ? +cfg.target : 0;
+  if (target){
+    const cand = pool.filter(q => secOf(q) || cfg.includeUnmatched !== false);
+    const ptsOf = q => { const s = secOf(q); return s && s.pts !== '' && s.pts != null && +s.pts > 0 ? +s.pts : questionPoints(q); };
+    const r = pickTarget(cand, target, ptsOf, cfg.samePick === false ? rngFor(seed, letter, 'target') : rngFor(seed, 'target'));
+    pool = r.picked;
+    if (r.sum !== target) notes.push(`No set of the selected questions adds to exactly ${fmtNum(target)} points; this version has ${fmtNum(r.sum)}. Select more questions or change point values.`);
+  }
+  const scfgFor = sec => sec.boxes && BOX_PRESETS[sec.boxes] ? Object.assign({}, cfg, {boxes:BOX_PRESETS[sec.boxes].list()}) : cfg;
+  const build = (sec, qs) => qs.map(q => {
+    used[q.id] = used[q.id] || new Set();
+    const inst = instantiate(q, rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified});
+    if (sec.pts !== '' && sec.pts != null && +sec.pts > 0) inst.points = +sec.pts;
+    return inst;
+  });
+  for (const sec of secs){
+    let qs = pool.filter(q => !usedQ.has(q.id) && (assign[q.id] && secIds.has(assign[q.id]) ? assign[q.id] === sec.id : sectionMatches(sec, q)));
+    qs.forEach(q => usedQ.add(q.id));
+    const cnt = Math.floor(+sec.count || 0);
+    const pr0 = () => cfg.samePick === false ? rngFor(seed, letter, 'pick', sec.id) : rngFor(seed, 'pick', sec.id);
+    if (!target && levelSum(sec) > 0){ // draw by heat level: mild / medium / spicy
+      const pr = pr0(), picked = new Set();
+      LEVELS.forEach(l => { const n = Math.max(0, Math.floor(+((sec.levels || {})[l]) || 0)); if (!n) return;
+        const have = qs.filter(q => q.level === l);
+        if (have.length < n) notes.push(`${sec.title || 'A section'} asks for ${n} ${LEVEL_LABEL[l].toLowerCase()} question${n === 1 ? '' : 's'} but only ${have.length} ${have.length === 1 ? 'is' : 'are'} available.`);
+        shuffle(have, pr).slice(0, n).forEach(q => picked.add(q.id)); });
+      qs = qs.filter(q => picked.has(q.id));
+    } else if (!target && cnt > 0 && cnt < qs.length){
+      const pr = cfg.samePick === false ? rngFor(seed, letter, 'pick', sec.id) : rngFor(seed, 'pick', sec.id);
+      const picked = new Set(shuffle(qs, pr).slice(0, cnt).map(q => q.id));
+      qs = qs.filter(q => picked.has(q.id));
+    }
+    if (sec.shuffle) qs = shuffle(qs, rngFor(seed, letter, 'order', sec.id));
+    if (qs.length) sections.push({sec, items:build(sec, qs)});
+  }
+  const left = pool.filter(q => !usedQ.has(q.id));
+  if (left.length && cfg.includeUnmatched !== false){
+    const sec = {id:'_other', title:'Additional questions', instructions:'', newPage:false};
+    sections.push({sec, items:build(sec, left)});
+  }
+  let n = 1, total = 0; const errors = [];
+  sections.forEach(s => s.items.forEach(it => { it.num = n++; total += it.points;
+    it.errors.forEach(e => errors.push({num:it.num, id:it.id, title:it.title, msg:e}));
+    if (it.constraintWarn) it.warnings.forEach(w => errors.push({num:it.num, id:it.id, title:it.title, msg:w, warn:true})); }));
+  notes.forEach(m => errors.push({num:0, id:'', title:'Exam setup', msg:m, warn:true}));
+  const modObj = modified ? (modified === true ? defaultMod() : modified) : null;
+  return {letter, modified:!!modified, mod:modObj, sections, total, count:n-1, errors};
+}
+function modsOf(cfg){
+  const seen = new Set(LETTERS.slice(0, 6).split(''));
+  const list = Array.isArray(cfg.mods) ? cfg.mods : cfg.modifiedM ? [defaultMod()] : [];
+  return list.filter(m => m && String(m.code || '').trim()).map(m => Object.assign({}, m, {code:String(m.code).trim().slice(0, 4).replace(/[^A-Za-z0-9]/g, '') || 'M'})).filter(m => { if (seen.has(m.code)) return false; seen.add(m.code); return true; });
+}
+// Pick questions whose points add to the target exactly (or as close as possible below it), in a seeded random order.
+function pickTarget(pool, target, ptsOf, rng){
+  const items = shuffle(pool, rng), T = Math.round(target * 2), w = items.map(q => Math.round(ptsOf(q) * 2));
+  const from = new Int32Array(T + 1).fill(-2); from[0] = -1;
+  items.forEach((q, i) => { if (w[i] <= 0) return; for (let s = T; s >= w[i]; s--) if (from[s] === -2 && from[s - w[i]] !== -2) from[s] = i; });
+  let best = T; while (best > 0 && from[best] === -2) best--;
+  const picked = new Set(); let s = best;
+  while (s > 0){ const i = from[s]; picked.add(items[i].id); s -= w[i]; }
+  return {picked:pool.filter(q => picked.has(q.id)), sum:best / 2};
+}
+function generateAll(bank, cfg){
+  const nv = Math.max(1, Math.min(6, Math.floor(+cfg.versions || 1)));
+  const used = {}; // rolls already used per question, so versions get different numbers
+  const out = Array.from({length:nv}, (_, i) => generateVersion(bank, cfg, LETTERS[i], used, false));
+  modsOf(cfg).filter(m => m.on !== false).forEach(m => out.push(generateVersion(bank, cfg, m.code, used, m)));
+  return out;
+}
+
+/* ---------- Rendering (HTML strings) ---------- */
+const REF_BLOCKS = {
+  constants:{title:'Constants', lines:['g = 9.8 m/s²','G = 6.67 × 10⁻¹¹ N·m²/kg²','k = 8.99 × 10⁹ N·m²/C²','e = 1.60 × 10⁻¹⁹ C','c = 3.00 × 10⁸ m/s','v_sound ≈ 343 m/s (20 °C)']},
+  kinematics:{title:'Kinematics', lines:['v = v₀ + at','Δx = v₀t + ½at²','v² = v₀² + 2aΔx','Δx = ½(v₀ + v)t','vₓ = v cos θ, v_y = v sin θ','a = Δv / Δt']},
+  forces:{title:'Forces & Dynamics', lines:['ΣF = ma','F_g = mg','f = μF_N','F_s = −kx','F_c = mv² / r','F∥ = mg sin θ, F⊥ = mg cos θ']},
+  energy:{title:'Work & Energy', lines:['W = Fd cos θ','KE = ½mv²','PE_g = mgh','PE_s = ½kx²','P = W / t','KEᵢ + PEᵢ = KE_f + PE_f']},
+  momentum:{title:'Momentum', lines:['p = mv','J = FΔt = Δp','m₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′','Sticking together: m₁v₁ + m₂v₂ = (m₁ + m₂)v′']},
+  circuits:{title:'DC Circuits & Waves', lines:['V = IR','P = IV = I²R','I = Q / t','R_s = R₁ + R₂ + …','1/R_p = 1/R₁ + 1/R₂ + …','v = fλ, T = 1/f']},
+  rotation:{title:'Rotation & Electrostatics', lines:['τ = rF sin θ','K_rot = ½Iω²','v = rω','F_e = k|q₁q₂| / r²','F = Gm₁m₂ / r²']},
+};
+const refLine = s => esc(s).replace(/_\{([^}]+)\}|_([A-Za-z0-9]+)/g, (m, a, b) => `<sub>${a || b}</sub>`);
+function refBlocks(cfg){
+  const r = cfg.ref || {}, edits = r.edits || {};
+  const out = Object.keys(REF_BLOCKS).filter(k => r.blocks && r.blocks[k]).map(k => {
+    const e = edits[k] || {};
+    return {title:e.title != null && String(e.title).trim() ? e.title : REF_BLOCKS[k].title, lines:e.text != null ? String(e.text).split('\n').filter(l => l.trim()) : REF_BLOCKS[k].lines};
+  });
+  (r.custom || []).forEach(c => { if (c && c.on !== false && (String(c.title || '').trim() || String(c.text || '').trim())) out.push({title:c.title || 'Custom', lines:String(c.text || '').split('\n').filter(l => l.trim())}); });
+  return out;
+}
+const FONTS = {'Crimson Pro':"'Crimson Pro', Georgia, serif",'Libre Baskerville':"'Libre Baskerville', Georgia, serif",'Georgia':"Georgia, 'Times New Roman', serif",'Inter':"'Inter', system-ui, sans-serif",'Source Sans 3':"'Source Sans 3', system-ui, sans-serif",'JetBrains Mono':"'JetBrains Mono', ui-monospace, monospace"};
+const ACCENTS = {cobalt:'#1f4fd8', ink:'#1e293b', crimson:'#b4232c', teal:'#0f766e', plum:'#7e22ce', forest:'#166534', copper:'#b45309', graphite:'#374151'};
+const PAPER = {letter:['8.5in','11in'], a4:['210mm','297mm']};
+const MARGINS = {narrow:0.45, normal:0.6, wide:0.85};
+
+function refSheetHTML(cfg, own){
+  const r = cfg.ref || {}; if (!r.on) return '';
+  const blocks = refBlocks(cfg), note = String(r.note || '').trim();
+  if (!blocks.length && !note) return '';
+  return `<div class="refsheet${own ? ' own' : ''}"><h3>Reference sheet</h3>${blocks.length ? `<div class="ref-grid">${blocks.map(b => `<div class="ref-block"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${refLine(l)}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}${note ? `<p class="ref-note">${refLine(note)}</p>` : ''}</div>`;
+}
+const ed = (opts, path) => opts && opts.editable ? ` contenteditable="true" spellcheck="true" data-edit="${path}" class="editable"` : '';
+const edc = (opts, path, cls) => opts && opts.editable ? ` contenteditable="true" spellcheck="true" data-edit="${path}" class="editable ${cls}"` : ` class="${cls}"`;
+const DEFAULT_FIELDS = () => [{label:'Name', grow:3, on:true}, {label:'Date', grow:1.3, on:true}, {label:'Period', grow:1, on:true}, {label:'Teacher', grow:1.6, on:false}, {label:'Student ID', grow:1.4, on:false}];
+function headerHTML(ver, cfg, mode, opts){
+  const vis = cfg.vis || {}, style = (cfg.preview || {}).header || 'lines', H = cfg.header || {};
+  const title = esc(cfg.title || 'Physics Exam'), course = esc(cfg.course || ''), date = esc(cfg.date || ''), sub = esc(cfg.subtitle || '');
+  const student = mode === 'exam' || mode === 'sheet';
+  const showVer = !student || vis.version || mode === 'sheet';
+  const modName = ver.mod && ver.mod.name ? ` (${esc(ver.mod.name)})` : ' (modified)';
+  const badge = showVer ? `<span class="ver-badge">Version ${esc(ver.letter)}${ver.modified && !student ? modName : ''}</span>` : '';
+  const meta = [course, date].filter(Boolean).join(' · ');
+  const logo = H.logo ? `<img class="xh-logo lg-${esc(H.logoSize || 'medium')}" src="${esc(H.logo)}" alt="School logo">` : '';
+  const sheetTitle = mode === 'sheet' ? ' · Answer sheet' + (opts && opts.key ? ' key' : '') : '';
+  const titleBlock = `<div class="xh-tb">${logo}<div><h1${ed(opts, 'title')}>${title}${sheetTitle}</h1>${sub || (opts && opts.editable) ? `<p${edc(opts, 'subtitle', 'xh-subt')}>${sub}</p>` : ''}${meta ? `<p class="xh-meta">${meta}</p>` : ''}</div></div>`;
+  if (!student){
+    const kind = mode === 'key' ? 'Answer key' : 'Worked rubric';
+    return `<header class="xh xh-teacher"><div class="xh-row">${titleBlock}${badge}</div><div class="xh-sub">${kind} · ${ver.count} questions · ${fmtNum(ver.total)} points</div></header>`;
+  }
+  const dirText = mode === 'sheet' ? 'Fill in each bubble completely. Write numerical answers in the boxes, with units.' : cfg.directions;
+  const dirs = dirText ? `<p class="xh-dir"><b>Directions:</b> <span${mode === 'exam' ? ed(opts, 'directions') : ''}>${richText(dirText)}</span></p>` : '';
+  if (style === 'none') return `<header class="xh xh-none"><div class="xh-row">${titleBlock}${badge}</div>${dirs}</header>`;
+  const score = vis.totalPoints ? `<span class="line short"></span><span class="of">/ ${fmtNum(ver.total)}</span>` : null;
+  let fields = (Array.isArray(H.fields) && H.fields.length ? H.fields : DEFAULT_FIELDS()).filter(f => f && f.on !== false && String(f.label || '').trim());
+  if (style === 'boxed'){
+    const sum = fields.reduce((a, f) => a + (+f.grow || 1), 0) || 1, room = score ? 84 : 100;
+    const cells = fields.map(f => `<td style="width:${((+f.grow || 1) / sum * room).toFixed(1)}%"><span class="bx-l">${esc(f.label)}</span></td>`).join('') + (score ? `<td class="bx-score"><span class="bx-l">Score</span><span class="of">/ ${fmtNum(ver.total)}</span></td>` : '');
+    return `<header class="xh xh-boxed"><div class="xh-row">${titleBlock}${badge}</div>${cells ? `<table class="bx"><tr>${cells}</tr></table>` : ''}${dirs}</header>`;
+  }
+  if (style === 'minimal') fields = fields.slice(0, 1);
+  const fieldRow = fields.map(f => `<span class="f" style="flex:${+f.grow || 1}"><span class="fl">${esc(f.label)}</span><span class="line"></span></span>`).join('') + (score ? `<span class="f f-score"><span class="fl">Score</span>${score}</span>` : '');
+  const fr = fieldRow ? `<div class="fields">${fieldRow}</div>` : '';
+  if (style === 'banner') return `<header class="xh xh-banner"><div class="band">${titleBlock}${badge}</div>${fr}${dirs}</header>`;
+  return `<header class="xh xh-${style === 'minimal' ? 'minimal' : 'lines'}"><div class="xh-row">${titleBlock}${badge}</div>${fr}${dirs}</header>`;
+}
+function imageHTML(inst){
+  if (!inst.image) return '';
+  const cap = inst.image.caption ? `<figcaption>${inst.image.caption}</figcaption>` : '';
+  const pins = inst.labels ? inst.labels.map(l => `<span class="lblpin" style="left:${l.x}%;top:${l.y}%">${l.n}</span>`).join('') : '';
+  if (pins){
+    const media = inst.image.svg || `<img src="${esc(inst.image.src)}" alt="Diagram to label">`;
+    return `<figure class="q-img img-${esc(inst.image.size)}"><div class="lblwrap">${media}${pins}</div>${cap}</figure>`;
+  }
+  if (inst.image.svg) return `<figure class="q-img img-${esc(inst.image.size)}"><div class="svgwrap">${inst.image.svg}</div>${cap}</figure>`;
+  return `<figure class="q-img img-${esc(inst.image.size)}"><img src="${esc(inst.image.src)}" alt="${inst.image.caption ? esc(inst.image.caption.replace(/<[^>]+>/g, '')) : 'Question diagram'}">${cap}</figure>`;
+}
+function boxesHTML(list, cfg, prefix){
+  if (!list || !list.length) return '';
+  const bg0 = (cfg.layout || {}).guessBg || 'grid';
+  return `<div class="wbox-grid">${list.map(b => `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"><span class="g-lab">${prefix ? esc(prefix) + ' ' : ''}${esc(b.label)}</span></div>`).join('')}</div>`;
+}
+function questionHTML(inst, cfg, mode, extraCls){
+  const key = mode !== 'exam';
+  const showPts = key || (cfg.vis && cfg.vis.qPoints);
+  const pts = showPts ? `<span class="q-pts">${fmtNum(inst.points)} pt${inst.points === 1 ? '' : 's'}</span>` : '';
+  const split = (cfg.layout || {}).multipart === 'split' && inst.type === 'numerical' && inst.parts.length > 1;
+  let body = '';
+  const stem = inst.type === 'fill-blank' && key ? inst.stemKeyHtml : inst.stemHtml;
+  const warn = key && inst.constraintWarn ? ' <span class="cwarn">constraint not met</span>' : '';
+  body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${imageHTML(inst)}`;
+  switch (inst.type){
+    case 'numerical': {
+      const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span><span class="ansline">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="pu">${esc(p.units)}</span></li>`;
+      if (split && !key) body += inst.parts.map(p => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`)}`).join('');
+      else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
+      break;
+    }
+    case 'multi-select':
+      body += `<p class="crit"><i>Select all that apply.</i></p><ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble sq">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>`;
+      break;
+    case 'short-answer':
+      if (key) body += inst.model ? `<div class="model"><b>Model answer:</b> ${inst.model}</div>` : '';
+      else body += `<div class="salines">${'<div class="saline"></div>'.repeat(inst.lines)}</div>`;
+      break;
+    case 'label-diagram':
+      if (inst.labelBank && !key) body += `<div class="wordbank"><span class="wb-l">Labels</span>${inst.labelBank.map(w => `<span class="wb">${esc(w)}</span>`).join('')}</div>`;
+      body += `<div class="lbl-ans">${inst.labels.map(l => `<div class="mrow"><span class="mn">${l.n}.</span><span class="ansline lbl-line">${key ? `<span class="ans">${esc(l.term)}</span>` : ''}</span></div>`).join('')}</div>`;
+      break;
+    case 'multiple-choice':
+      body += `<ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>`;
+      break;
+    case 'true-false':
+      body += `<div class="tf"><span class="${key && inst.answer ? 'is-correct' : ''}"><span class="bubble">T</span>True</span><span class="${key && !inst.answer ? 'is-correct' : ''}"><span class="bubble">F</span>False</span></div>`;
+      if (inst.explainFalse && !key) body += `<div class="explain"><span>If false, explain why:</span><span class="line"></span></div><div class="explain"><span class="line"></span></div>`;
+      break;
+    case 'ranking': {
+      body += inst.criterion ? `<p class="crit">${inst.criterion}</p>` : '';
+      body += `<ol class="rank-items">${inst.items.map(it => `<li><span class="bubble sq">${it.letter}</span><span>${it.html}</span></li>`).join('')}</ol>`;
+      const order = key ? inst.rankKey.split(/\s*[,<>=]\s*/) : [];
+      body += `<div class="rank-boxes"><span class="re">${inst.rankEnds[0]}</span>${inst.items.map((_, i) => `<span class="rbox">${key ? esc(order[i] || '') : ''}</span>`).join('<span class="rsep">›</span>')}<span class="re">${inst.rankEnds[1]}</span></div>`;
+      if (key && inst.rankKey.includes('=')) body += `<p class="note">Ties: ${esc(inst.rankKey)}</p>`;
+      break;
+    }
+    case 'matching':
+      body += `<div class="match"><div><div class="mh">${esc(inst.leftTitle)}</div>${inst.left.map(l => `<div class="mrow"><span class="mblank">${key ? `<span class="ans">${l.ans}</span>` : ''}</span><span class="mn">${l.n}.</span><span>${l.html}</span></div>`).join('')}</div><div><div class="mh">${esc(inst.rightTitle)}</div>${inst.right.map(r => `<div class="mrow"><span class="mn">${r.letter}.</span><span>${r.html}</span></div>`).join('')}</div></div>`;
+      break;
+    case 'fill-blank':
+      if (inst.wordBank) body += `<div class="wordbank"><span class="wb-l">Word bank</span>${inst.wordBank.map(w => `<span class="wb">${esc(w)}</span>`).join('')}</div>`;
+      break;
+  }
+  if (!key && !split) body += boxesHTML(inst.boxes, cfg, '');
+  if (!key && inst.fillPage && !inst.boxes.length) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
+  return `<div class="q q-${inst.type}${inst.fillPage && !key ? ' fill' : ''}${extraCls || ''}" data-qid="${esc(inst.id)}"><div class="q-num">${inst.num}.</div><div class="q-body">${body}</div></div>`;
+}
+function paperOpen(cfg, extra, ver){
+  const p = cfg.preview || {}, L = cfg.layout || {};
+  const [w, h] = PAPER[p.paper] || PAPER.letter; const land = p.orientation === 'landscape';
+  const mod = ver && ver.modified ? (ver.mod || defaultMod()) : null;
+  const contrast = p.contrast || (mod && mod.contrast);
+  const scale = mod && mod.largePrint ? Math.max(+p.scale || 100, 125) : (+p.scale || 100);
+  const sf = {compact:0.75, normal:1, spacious:1.35}[L.spacing] || 1;
+  const style = `--pw:${land ? h : w};--ph:${land ? w : h};--pm:${MARGINS[L.margins] || MARGINS.normal}in;--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:${scale / 100};--plh:${+p.lineHeight || 1.45};--sf:${sf};--acc:${contrast ? '#000' : (ACCENTS[p.accent] || ACCENTS.cobalt)}`;
+  return `<div class="paper sp-${esc(L.spacing || 'normal')}${contrast ? ' hc' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}"` : ''} style="${style}">`;
+}
+function footerText(ver, cfg){
+  const f = cfg.footer || {};
+  if (f.show === false) return '';
+  let t = cfg.title || 'Physics Exam';
+  if ((cfg.vis || {}).version) t += ` — Version ${ver.letter}`;
+  if (String(f.text || '').trim()) t += ` · ${f.text.trim()}`;
+  return t;
+}
+function footerHTML(ver, cfg){
+  const t = footerText(ver, cfg), pn = (cfg.footer || {}).pageNumbers !== false;
+  if (!t && !pn) return '';
+  return `<footer class="pfoot"><span>${esc(t)}</span>${pn ? '<span class="pfoot-pn">Page numbers are added when printing</span>' : ''}</footer>`;
+}
+function sectionPtsTxt(s){ const t = s.items.reduce((a, it) => a + it.points, 0); return `${s.items.length} question${s.items.length === 1 ? '' : 's'} · ${fmtNum(t)} pts`; }
+function examHTML(ver, cfg, opts){
+  const L = cfg.layout || {}, r = cfg.ref || {};
+  let h = paperOpen(cfg, 'exam', ver) + headerHTML(ver, cfg, 'exam', opts);
+  if (r.position === 'start') h += refSheetHTML(cfg);
+  let first = true;
+  ver.sections.forEach((s, si) => {
+    const pbSec = si > 0 && (L.pageBreak === 'section' || s.sec.newPage) ? ' pb' : '';
+    const look = (s.sec.spacing ? ` sp-${esc(s.sec.spacing)}` : '') + (+s.sec.cols === 2 ? ' cols2' : '');
+    h += `<section class="sec${pbSec}${look}"><div class="keep">`;
+    const realSec = s.sec.id !== '_other' && opts && opts.editable ? (cfg.sections || []).findIndex(x => x.id === s.sec.id) : -1;
+    if (s.sec.title) h += `<h2 class="sec-title"><span${realSec >= 0 ? ed(opts, `sections.${realSec}.title`) : ''}>${esc(s.sec.title)}</span>${cfg.vis && cfg.vis.qPoints ? `<span class="sec-pts">${sectionPtsTxt(s)}</span>` : ''}</h2>`;
+    if (s.sec.instructions) h += `<p${realSec >= 0 ? edc(opts, `sections.${realSec}.instructions`, 'sec-inst') : ' class="sec-inst"'}>${richText(s.sec.instructions)}</p>`;
+    if (+s.sec.cols === 2){ h += `</div><div class="sec-cols">${s.items.map(it => questionHTML(it, cfg, 'exam')).join('')}</div>`; first = false; }
+    else s.items.forEach((it, j) => { const pbq = !first && L.pageBreak === 'question' ? ' pb' : ''; h += questionHTML(it, cfg, 'exam', pbq) + (j === 0 ? '</div>' : ''); first = false; });
+    h += `</section>`;
+  });
+  if (r.position === 'end' || !r.position) h += refSheetHTML(cfg);
+  if (r.position === 'separate'){ const rs = refSheetHTML(cfg, true); if (rs) h += `<div class="pb"></div>${rs}`; }
+  return h + footerHTML(ver, cfg) + `</div>`;
+}
+function keyHTML(ver, cfg){
+  const details = !!cfg.keyDetails;
+  let h = paperOpen(cfg, 'key', null) + headerHTML(ver, cfg, 'key');
+  h += `<table class="ktab"><thead><tr><th class="kn">#</th><th>Question</th><th>Answer</th><th class="kp">Pts</th></tr></thead><tbody>`;
+  ver.sections.forEach(s => {
+    if (s.sec.title) h += `<tr class="ksec"><td colspan="4">${esc(s.sec.title)}</td></tr>`;
+    s.items.forEach(it => {
+      let extra = '';
+      if (details && it.vars.length) extra += `<div class="kdet">Given: ${it.vars.map(v => `${esc(v.name)} = ${fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}`).join(', ')}</div>`;
+      if (details && it.type === 'numerical') extra += it.parts.map(p => `<div class="kdet">${esc(p.label)}) ${esc(p.raw.expr)} → ${esc(p.subst)}</div>`).join('');
+      h += `<tr><td class="kn">${it.num}</td><td><span class="kt">${esc(it.title)}</span><span class="ktype">${TYPE_LABEL[it.type]}${it.level ? ' · ' + LEVEL_LABEL[it.level] : ''}${it.standards ? ' · ' + esc(it.standards) : ''}</span></td><td>${keyAnswer(it)}${extra}</td><td class="kp">${fmtNum(it.points)}</td></tr>`;
+    });
+  });
+  h += `</tbody><tfoot><tr><td></td><td colspan="2">Total</td><td class="kp">${fmtNum(ver.total)}</td></tr></tfoot></table>`;
+  return h + `</div>`;
+}
+function rubricBlock(it){
+  let rub = '';
+  if (!it.rubric.length && it.type === 'numerical'){
+    rub += `<div class="rub"><div class="rub-h">Worked solution <span class="muted">(from formulas)</span></div>`;
+    if (it.vars.length) rub += `<p class="rub-given"><b>Given:</b> ${it.vars.map(v => `${esc(v.name)} = ${fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}`).join(', ')}</p>`;
+    rub += `<ol class="rub-steps">${it.parts.map(p => `<li><span class="rchk"></span><span><b>(${esc(p.label)})</b> ${esc(p.raw.expr)} = ${esc(p.subst)} = <b>${p.display}${p.units ? ' ' + esc(p.units) : ''}</b>${tolText(p)} <span class="unr">unrounded ${isFinite(p.value) ? +p.value.toPrecision(6) : '—'}</span></span>${p.points !== '' ? `<span class="rub-pts">${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}</span>` : ''}</li>`).join('')}</ol>`;
+  } else {
+    rub += `<div class="rub"><div class="rub-h">Worked solution</div>`;
+    if (it.rubric.length) rub += `<ol class="rub-steps">${it.rubric.map(st => `<li><span class="rchk"></span><span>${st.html}</span>${st.pts !== '' ? `<span class="rub-pts">${fmtNum(st.pts)} pt${st.pts === 1 ? '' : 's'}</span>` : ''}</li>`).join('')}</ol>`;
+    else rub += `<p class="rub-ans">Answer: ${keyAnswer(it)}</p>`;
+  }
+  if (it.options && it.options.some(o => o.why)) rub += `<ul class="why">${it.options.filter(o => o.why).map(o => `<li><b>${o.letter}</b>${o.correct ? ' (correct)' : ''}: ${o.why}</li>`).join('')}</ul>`;
+  if (it.explanation) rub += `<p class="rub-note"><b>Note:</b> ${it.explanation}</p>`;
+  return rub + `</div>`;
+}
+function rubricHTML(ver, cfg){
+  let h = paperOpen(cfg, 'rubric', null) + headerHTML(ver, cfg, 'rubric');
+  ver.sections.forEach(s => {
+    if (s.sec.title) h += `<h2 class="sec-title"><span>${esc(s.sec.title)}</span><span class="sec-pts">${sectionPtsTxt(s)}</span></h2>`;
+    s.items.forEach(it => { h += questionHTML(it, cfg, 'rubric').replace(/<\/div><\/div>$/, rubricBlock(it) + '</div></div>'); });
+  });
+  return h + `</div>`;
+}
+/* ---------- Bubble answer sheet (and its key, to use as a grading overlay) ---------- */
+function sheetItemHTML(it, key){
+  const bub = (l, on, sq) => `<span class="sb${sq ? ' sq' : ''}${key && on ? ' on' : ''}">${l}</span>`;
+  let body = '';
+  switch (it.type){
+    case 'multiple-choice': case 'multi-select': body = it.options.map(o => bub(o.letter, o.correct, it.multi)).join(''); break;
+    case 'true-false': body = bub('T', it.answer) + bub('F', !it.answer); break;
+    case 'numerical': body = it.parts.map(p => `<span class="sbox-w">${it.parts.length > 1 ? `<span class="sl">${esc(p.label)})</span>` : ''}<span class="sbox">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="su">${esc(p.units)}</span></span>`).join(''); break;
+    case 'fill-blank': body = it.blanks.map((b, i) => `<span class="sbox-w"><span class="sl">(${i + 1})</span><span class="sbox wide">${key ? `<span class="ans">${esc(b)}</span>` : ''}</span></span>`).join(''); break;
+    case 'matching': body = it.left.map(l => `<span class="sbox-w"><span class="sl">${l.n}.</span><span class="sbox sm">${key ? `<span class="ans">${l.ans || ''}</span>` : ''}</span></span>`).join(''); break;
+    case 'ranking': { const order = it.rankKey.split(/\s*[,<>=]\s*/); body = `<span class="sl">${it.rankEnds[0]}</span>` + it.items.map((_, i) => `<span class="sbox sm">${key ? `<span class="ans">${esc(order[i] || '')}</span>` : ''}</span>`).join('') + `<span class="sl">${it.rankEnds[1]}</span>`; break; }
+    case 'label-diagram': body = it.labels.map(l => `<span class="sbox-w"><span class="sl">${l.n}.</span><span class="sbox wide">${key ? `<span class="ans">${esc(l.term)}</span>` : ''}</span></span>`).join(''); break;
+    default: body = `<span class="muted sl">Answer on the test</span>`;
+  }
+  return `<div class="srow"><span class="sn">${it.num}</span><span class="sbody">${body}</span></div>`;
+}
+function answerSheetHTML(ver, cfg, key){
+  let h = paperOpen(cfg, 'sheet' + (key ? ' sheetkey' : ''), ver) + headerHTML(ver, cfg, 'sheet', {key});
+  ver.sections.forEach(s => {
+    if (s.sec.title) h += `<h2 class="sec-title"><span>${esc(s.sec.title)}</span></h2>`;
+    h += `<div class="sgrid">${s.items.map(it => sheetItemHTML(it, key)).join('')}</div>`;
+  });
+  if (key) h += `<p class="note">Print this key on a transparency (or hold it over a student’s sheet against a window) to grade the bubbles at a glance.</p>`;
+  return h + `</div>`;
+}
+function csvForVersions(vers){
+  const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
+  const rows = [['Version','Number','Part','Section','Question','Topic','Level','Standards','Type','Points','Answer'].join(',')];
+  vers.forEach(v => v.sections.forEach(s => s.items.forEach(it => {
+    if (it.type === 'numerical' && it.parts.length > 1) it.parts.forEach(p => rows.push([v.letter, it.num, p.label, s.sec.title, it.title, it.topic, LEVEL_LABEL[it.level] || '', it.standards, TYPE_LABEL[it.type], p.points, `${p.plain}${p.units ? ' ' + p.units : ''}${tolText(p, true)}`].map(q).join(',')));
+    else rows.push([v.letter, it.num, '', s.sec.title, it.title, it.topic, LEVEL_LABEL[it.level] || '', it.standards, TYPE_LABEL[it.type], it.points, keyAnswer(it, true)].map(q).join(','));
+  })));
+  return rows.join('\r\n');
+}
+
+/* ---------- Scoring typed-in responses ---------- */
+const normWord = s => String(s ?? '').toLowerCase().replace(/<[^>]+>/g, '').replace(/[^a-z0-9.\-+]+/g, ' ').trim();
+const lettersIn = s => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '').split('');
+function partShare(it){
+  const n = it.parts.length, sum = it.parts.reduce((a, p) => a + (p.points === '' ? 0 : +p.points), 0);
+  return it.parts.map(p => it.parts.every(x => x.points !== '') && sum > 0 ? +p.points * it.points / sum : it.points / n);
+}
+function withinTol(p, x){
+  if (!isFinite(x) || !isFinite(p.value)) return false;
+  const t = +p.tol > 0 ? +p.tol : 0;
+  const shown = parseFloat(String(p.plain).replace(/\s*×\s*10\^/, 'e'));
+  if (t === 0) return Math.abs(x - p.value) <= 1e-9 * Math.max(1, Math.abs(p.value)) || (isFinite(shown) && Math.abs(x - shown) <= 1e-9 * Math.max(1, Math.abs(shown)));
+  const lim = p.tolType === 'abs' ? t : Math.abs(p.value) * t / 100;
+  return Math.abs(x - p.value) <= lim + 1e-12;
+}
+const parseNum = s => { const m = String(s ?? '').replace(/,/g, '').replace(/\s*[x×]\s*10\s*\^\s*/i, 'e').match(/[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i); return m ? parseFloat(m[0]) : NaN; };
+function scoreItem(it, resp, over){
+  const max = it.points;
+  if (over != null && over !== '' && isFinite(+over)) { const pts = Math.max(0, Math.min(max, +over)); return {pts, max, state:pts >= max ? 'right' : pts > 0 ? 'partial' : 'wrong', manual:true}; }
+  const r = String(resp ?? '').trim();
+  if (!r) return {pts:0, max, state:'blank'};
+  const frac = f => { const pts = Math.round(max * Math.max(0, Math.min(1, f)) * 100) / 100; return {pts, max, state:f >= 1 - 1e-9 ? 'right' : f > 0 ? 'partial' : 'wrong'}; };
+  switch (it.type){
+    case 'multiple-choice': { const c = it.options.filter(o => o.correct).map(o => o.letter); return frac(c.includes(lettersIn(r)[0]) ? 1 : 0); }
+    case 'multi-select': { const c = new Set(it.options.filter(o => o.correct).map(o => o.letter)), g = new Set(lettersIn(r));
+      let right = 0, wrong = 0; g.forEach(l => c.has(l) ? right++ : wrong++);
+      if (it.scoring === 'all') return frac(right === c.size && !wrong ? 1 : 0);
+      return frac((right - wrong) / (c.size || 1)); }
+    case 'true-false': { const t = /^t/i.test(r) ? true : /^f/i.test(r) ? false : null; return frac(t === it.answer ? 1 : 0); }
+    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partShare(it); let pts = 0;
+      it.parts.forEach((p, i) => { if (withinTol(p, parseNum(vals[i]))) pts += sh[i]; });
+      return frac(pts / (max || 1)); }
+    case 'fill-blank': { const v = r.split(/[;|\n]/); let ok = 0; it.blanks.forEach((b, i) => { if (normWord(v[i]) && normWord(v[i]) === normWord(b)) ok++; }); return frac(ok / (it.blanks.length || 1)); }
+    case 'label-diagram': { const v = r.split(/[;|\n]/); let ok = 0; it.labels.forEach((l, i) => { if (normWord(v[i]) && normWord(v[i]) === normWord(l.term)) ok++; }); return frac(ok / (it.labels.length || 1)); }
+    case 'matching': { const g = lettersIn(r); let ok = 0; it.left.forEach((l, i) => { if (g[i] && g[i] === l.ans) ok++; }); return frac(ok / (it.left.length || 1)); }
+    case 'ranking': { const g = lettersIn(r).join(''); const groups = it.rankKey.split(/\s*[<>,]\s*/).map(x => x.split(/\s*=\s*/));
+      let i = 0, good = g.length === it.items.length;
+      groups.forEach(gr => { const seg = g.slice(i, i + gr.length).split('').sort().join(''); if (seg !== gr.slice().sort().join('')) good = false; i += gr.length; });
+      return frac(good ? 1 : 0); }
+    case 'short-answer': { const n = parseNum(r); return isFinite(n) ? frac(n / (max || 1)) : {pts:0, max, state:'manual'}; }
+  }
+  return {pts:0, max, state:'blank'};
+}
+function responseHint(it){
+  switch (it.type){
+    case 'multiple-choice': return 'Letter, e.g. B';
+    case 'multi-select': return 'Letters, e.g. AC';
+    case 'true-false': return 'T or F';
+    case 'numerical': return it.parts.length > 1 ? `Values separated by ; (${it.parts.map(p => p.label).join('; ')})` : 'Number';
+    case 'fill-blank': return `Words separated by ; (${it.blanks.length})`;
+    case 'label-diagram': return `Labels separated by ; (${it.labels.length})`;
+    case 'matching': return `Letters in order, e.g. ${it.left.map(l => l.ans).join('')}`;
+    case 'ranking': return 'Letters in order';
+    case 'short-answer': return `Points earned (0–${fmtNum(it.points)})`;
+  }
+  return '';
+}
+
+/* ---------- Near-duplicate detection ---------- */
+function qTokens(q){
+  const t = [q.stem, (q.options || []).map(o => o.text).join(' '), (q.parts || []).map(p => p.prompt + ' ' + p.expr).join(' '), (q.pairs || []).map(p => p.left + ' ' + p.right).join(' '), (q.items || []).map(i => i.text).join(' ')].join(' ');
+  return new Set(t.toLowerCase().replace(/\{[^{}]*\}|\[\[|\]\]|<[^>]+>/g, ' ').replace(/[^a-z0-9θμλΔ]+/g, ' ').split(' ').filter(w => w.length > 2));
+}
+function similarity(a, b){
+  const A = qTokens(a), B = qTokens(b); if (!A.size || !B.size) return 0;
+  let n = 0; A.forEach(w => { if (B.has(w)) n++; });
+  return n / (A.size + B.size - n);
+}
+function findDuplicates(bank, min){
+  const out = [], toks = bank.map(q => qTokens(q));
+  for (let i = 0; i < bank.length; i++) for (let j = i + 1; j < bank.length; j++){
+    const A = toks[i], B = toks[j]; if (!A.size || !B.size) continue;
+    let n = 0; A.forEach(w => { if (B.has(w)) n++; }); const sim = n / (A.size + B.size - n);
+    if (sim >= (min || 0.6)) out.push({a:bank[i], b:bank[j], sim});
+  }
+  return out.sort((x, y) => y.sim - x.sim);
+}
+
+/* ---------- Corrections handout ---------- */
+function correctionsHTML(ver, cfg, name, resp, per){
+  const items = ver.sections.flatMap(s => s.items);
+  const missed = items.map((it, j) => ({it, r:per[j]})).filter(x => x.r.pts < x.r.max - 1e-9);
+  const got = per.reduce((a, r) => a + r.pts, 0), outOf = per.reduce((a, r) => a + r.max, 0);
+  let h = paperOpen(cfg, 'exam corr', ver) + `<header class="xh xh-lines"><div class="xh-row"><div><h1>Test corrections</h1><p class="xh-meta">${esc(cfg.title || 'Physics Exam')} · Version ${esc(ver.letter)}</p></div><span class="ver-badge">${esc(name || 'Student')}</span></div>
+    <div class="fields"><span class="f"><span class="fl">Score</span><span>${fmtNum(Math.round(got * 100) / 100)} / ${fmtNum(outOf)}</span></span><span class="f"><span class="fl">Questions to correct</span><span>${missed.length}</span></span></div>
+    <p class="xh-dir"><b>Directions:</b> For each question, rework it in the box and explain what you will do differently next time.</p></header>`;
+  if (!missed.length) h += `<p><b>Every question is correct. Nice work!</b></p>`;
+  missed.forEach(({it, r}) => {
+    const shown = Object.assign({}, it, {boxes:[], fillPage:false});
+    h += questionHTML(shown, Object.assign({}, cfg, {vis:Object.assign({}, cfg.vis, {qPoints:true})}), 'exam').replace(/<\/div><\/div>$/, `<p class="your">Your answer: ${esc(String(resp[it.num] ?? '').trim() || 'blank')} · ${fmtNum(r.pts)} of ${fmtNum(r.max)} pts</p><div class="redo"><span class="redo-l">Rework</span></div><div class="explain"><span>What I will do differently:</span><span class="line"></span></div></div></div>`);
+  });
+  return h + `</div>`;
+}
+
+/* ---------- Item-analysis statistics ---------- */
+function pearson(xs, ys){
+  const n = xs.length; if (n < 3) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++){ const dx = xs[i] - mx, dy = ys[i] - my; sxy += dx * dy; sxx += dx * dx; syy += dy * dy; }
+  if (sxx < 1e-12 || syy < 1e-12) return null;
+  return sxy / Math.sqrt(sxx * syy);
+}
+const variance = a => { const n = a.length; if (n < 2) return 0; const m = a.reduce((x, y) => x + y, 0) / n; return a.reduce((x, y) => x + (y - m) * (y - m), 0) / (n - 1); };
+// Cronbach's alpha (equals KR-20 when every item is right/wrong). rows: students, cols: item scores in points.
+function cronbachAlpha(rows){
+  const k = rows.length ? rows[0].length : 0; if (k < 2 || rows.length < 3) return null;
+  const itemVar = Array.from({length:k}, (_, j) => variance(rows.map(r => r[j]))).reduce((a, b) => a + b, 0);
+  const totVar = variance(rows.map(r => r.reduce((a, b) => a + b, 0)));
+  if (totVar < 1e-12) return null;
+  return k / (k - 1) * (1 - itemVar / totVar);
+}
+function alphaIfRemoved(rows){
+  const k = rows.length ? rows[0].length : 0;
+  return Array.from({length:k}, (_, j) => cronbachAlpha(rows.map(r => r.filter((_, i) => i !== j))));
+}
+const alphaLabel = a => a == null ? 'Not enough data' : a >= 0.8 ? 'Good' : a >= 0.7 ? 'Acceptable' : a >= 0.6 ? 'Questionable' : 'Poor';
+/*CORE-END*/
