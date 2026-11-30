@@ -52,7 +52,8 @@ Types and their extra fields:
 - "multi-select": like multiple-choice but two or more correct.
 - "true-false": "stem" is a statement, "answer": true|false, "explainFalse": false.
 - "short-answer": "modelAnswer" (what a full-credit answer says), "lines" (4–8).
-- "fill-blank": "stem" with each answer wrapped in [[double brackets]], e.g. "The SI unit of force is the [[newton]]."`;
+- "fill-blank": "stem" with each answer wrapped in [[double brackets]], e.g. "The SI unit of force is the [[newton]]."
+Class levels (optional): "hint" is a short nudge shown only to Regular-level classes (name the idea or equation to use, don't give the answer). A numerical part may have "levels": a list from "regular", "honors", "ap" naming the classes that see it (leave it out for all). Use this for a Regular-only first step like "List the known values" or an AP-only extension like deriving a symbolic expression or analyzing a limiting case. "courseLevels" on a question limits the whole question the same way.`;
 function aiExamples(){
   try { const lib = draftLibrary(); const pick = [...(lib['3.2.9-12.I'] || []), ...(lib['3.2.9-12.J'] || []).slice(0, 1)];
     return JSON.stringify(pick.slice(0, 3).map(q => Object.assign({level:'', standards:'', explanation:''}, q))); } catch { return '[]'; }
@@ -142,6 +143,7 @@ const AI_FIX = [
   ['vars', 'Turn the numbers into variables so each version is different', q => q.type === 'numerical'],
   ['distractors', 'Write wrong choices from common mistakes, with explanations', q => /multiple/.test(q.type)],
   ['explain', 'Write a worked explanation for the answer key', () => true],
+  ['levels', 'Add a hint and a guided first step for Regular, and a challenge part for AP', () => true],
   ['wording', 'Tighten the wording for 10th graders', () => true]];
 async function aiFixDialog(){
   const q = curQ(); if (!q) return; const r0 = await aiReady(); if (!r0) return;

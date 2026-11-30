@@ -5,6 +5,12 @@ const LEVELS = ['mild','medium','spicy'];
 const LEVEL_LABEL = {mild:'Mild', medium:'Medium', spicy:'Spicy'};
 const LEVEL_ICON = {mild:'🌶', medium:'🌶🌶', spicy:'🌶🌶🌶'};
 const MOD_FLAGS = {largePrint:'Large print (125%+)', contrast:'High contrast', reduce:'Fewer choices (answer + 2 distractors)', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', oneCol:'One-column choices'};
+const COURSE_LEVELS = [['regular','Regular'],['honors','Honors'],['ap','AP']];
+const LEVEL_FLAGS = {hints:'Show hints written on questions', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
+const LEVEL_SEED = {regular:'REG', honors:'HON', ap:'AP'};
+const defaultLevels = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true}, honors:{name:'Honors', hints:false, scaffold:false, ref:true}, ap:{name:'AP', open:true, ref:true}});
+function levelOf(cfg){ const k = cfg && cfg.courseLevel; if (!k || !LEVEL_SEED[k]) return null; return Object.assign({}, defaultLevels()[k], ((cfg.levelSet || {})[k]) || {}, {key:k}); }
+const levelHas = (arr, L) => !L || !Array.isArray(arr) || !arr.length || arr.includes(L.key);
 const defaultMod = (code = 'M', name = 'IEP / 504') => ({code, name, on:true, largePrint:true, contrast:true, reduce:true, wordBank:true, space:true, oneCol:true});
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -370,8 +376,10 @@ function usedNames(q){
 
 function instantiate(q, rng, cfg, opts){
   cfg = cfg || {}; opts = opts || {};
-  const M = opts.modified ? (opts.modified === true ? defaultMod() : opts.modified) : null;
-  const mod = !!M;
+  const M0 = opts.modified ? (opts.modified === true ? defaultMod() : opts.modified) : null;
+  const L = levelOf(cfg);
+  const M = M0 || L ? Object.assign({}, L ? {reduce:L.reduce, wordBank:L.wordBank, space:L.space} : {}, M0 ? Object.fromEntries(Object.entries(M0).filter(([, v]) => v !== false)) : {}) : null;
+  const mod = !!M0;
   const errors = [], warnings = [];
   for (const v of q.vars || []){
     if (!v.name) continue;
@@ -398,6 +406,9 @@ function instantiate(q, rng, cfg, opts){
       return part;
     });
     inst.parts.forEach(p => { p.promptHtml = tpl(p.raw.prompt, ctx); p.display = fmtPart(p); p.plain = fmtPart(p, true); });
+    if (L){ const all = inst.parts.length; inst.parts = inst.parts.filter(p => levelHas(p.raw.levels, L));
+      if (inst.parts.length < all){ inst.parts.forEach((p, i) => { p.label = String.fromCharCode(97 + i); });
+        if (inst.parts.length && inst.parts.every(p => p.points !== '')) inst.points = inst.parts.reduce((a, p) => a + p.points, 0); } }
     if (!inst.parts.length) errors.push('Add at least one answer part.');
   }
   if (q.type === 'fill-blank'){
@@ -477,6 +488,7 @@ function instantiate(q, rng, cfg, opts){
   }
   inst.rubric = (q.rubric || []).filter(s => String(s.text ?? '').trim() !== '').map(s => ({html:tpl(s.text, ctx), pts:s.pts === '' || s.pts == null ? '' : +s.pts}));
   inst.explanation = String(q.explanation || '').trim() ? tpl(q.explanation, ctx) : '';
+  inst.hint = L && L.hints && String(q.hint || '').trim() ? tpl(q.hint, ctx) : '';
   const rsum = inst.rubric.reduce((a, s) => a + (+s.pts || 0), 0);
   if (inst.rubric.length && rsum && Math.abs(rsum - inst.points) > 1e-9) warnings.push(`Rubric steps add to ${rsum} pts but the question is worth ${inst.points}.`);
   const im = q.image || {};
@@ -486,6 +498,7 @@ function instantiate(q, rng, cfg, opts){
   else inst.image = null;
   const bm = q.boxes || {};
   let list = bm.mode === 'custom' ? bm.list : bm.mode === 'none' ? [] : q.type === 'numerical' ? (cfg.boxes || BOX_PRESETS.guess.list()) : [];
+  if (L && q.type === 'numerical' && (bm.mode || 'default') === 'default'){ if (L.scaffold) list = BOX_PRESETS.scaffold.list(); else if (L.open) list = BOX_PRESETS.single.list(); }
   list = (list || []).map(normBox);
   if (M && M.space) list = list.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}));
   inst.boxes = list;
@@ -524,6 +537,8 @@ function generateVersion(bank, cfg, letter, used, modified){
   const seed = String(cfg.seed ?? '');
   const sel = new Set(cfg.selected || []);
   const excl = new Set(cfg.exclude || []);
+  const LV = levelOf(cfg);
+  const pseed = LV && cfg.seedBase != null ? String(cfg.seedBase) : seed; // every level picks the same questions
   let pool = bank.filter(q => sel.has(q.id) && !excl.has(q.id));
   const notes = [];
   const levelSum = sec => LEVELS.reduce((a, l) => a + Math.max(0, Math.floor(+((sec.levels || {})[l]) || 0)), 0);
@@ -536,7 +551,7 @@ function generateVersion(bank, cfg, letter, used, modified){
   if (target){
     const cand = pool.filter(q => secOf(q) || cfg.includeUnmatched !== false);
     const ptsOf = q => { const s = secOf(q); return s && s.pts !== '' && s.pts != null && +s.pts > 0 ? +s.pts : questionPoints(q); };
-    const r = pickTarget(cand, target, ptsOf, cfg.samePick === false ? rngFor(seed, letter, 'target') : rngFor(seed, 'target'));
+    const r = pickTarget(cand, target, ptsOf, cfg.samePick === false ? rngFor(pseed, letter, 'target') : rngFor(pseed, 'target'));
     pool = r.picked;
     if (r.sum !== target) notes.push(`No set of the selected questions adds to exactly ${fmtNum(target)} points; this version has ${fmtNum(r.sum)}. Select more questions or change point values.`);
   }
@@ -551,7 +566,7 @@ function generateVersion(bank, cfg, letter, used, modified){
     let qs = pool.filter(q => !usedQ.has(q.id) && (assign[q.id] && secIds.has(assign[q.id]) ? assign[q.id] === sec.id : sectionMatches(sec, q)));
     qs.forEach(q => usedQ.add(q.id));
     const cnt = Math.floor(+sec.count || 0);
-    const pr0 = () => cfg.samePick === false ? rngFor(seed, letter, 'pick', sec.id) : rngFor(seed, 'pick', sec.id);
+    const pr0 = () => cfg.samePick === false ? rngFor(pseed, letter, 'pick', sec.id) : rngFor(pseed, 'pick', sec.id);
     if (!target && levelSum(sec) > 0){ // draw by heat level: mild / medium / spicy
       const pr = pr0(), picked = new Set();
       LEVELS.forEach(l => { const n = Math.max(0, Math.floor(+((sec.levels || {})[l]) || 0)); if (!n) return;
@@ -560,14 +575,15 @@ function generateVersion(bank, cfg, letter, used, modified){
         shuffle(have, pr).slice(0, n).forEach(q => picked.add(q.id)); });
       qs = qs.filter(q => picked.has(q.id));
     } else if (!target && cnt > 0 && cnt < qs.length){
-      const pr = cfg.samePick === false ? rngFor(seed, letter, 'pick', sec.id) : rngFor(seed, 'pick', sec.id);
+      const pr = cfg.samePick === false ? rngFor(pseed, letter, 'pick', sec.id) : rngFor(pseed, 'pick', sec.id);
       const picked = new Set(shuffle(qs, pr).slice(0, cnt).map(q => q.id));
       qs = qs.filter(q => picked.has(q.id));
     }
     if (sec.shuffle) qs = shuffle(qs, rngFor(seed, letter, 'order', sec.id));
+    qs = qs.filter(q => levelHas(q.courseLevels, LV)); // a question limited to other levels leaves this level's test
     if (qs.length) sections.push({sec, items:build(sec, qs)});
   }
-  const left = pool.filter(q => !usedQ.has(q.id));
+  const left = pool.filter(q => !usedQ.has(q.id) && levelHas(q.courseLevels, LV));
   if (left.length && cfg.includeUnmatched !== false){
     const sec = {id:'_other', title:'Additional questions', instructions:'', newPage:false};
     sections.push({sec, items:build(sec, left)});
@@ -630,6 +646,7 @@ const MARGINS = {narrow:0.45, normal:0.6, wide:0.85};
 
 function refSheetHTML(cfg, own){
   const r = cfg.ref || {}; if (!r.on) return '';
+  const LVr = levelOf(cfg); if (LVr && LVr.ref === false) return '';
   const blocks = refBlocks(cfg), note = String(r.note || '').trim();
   if (!blocks.length && !note) return '';
   return `<div class="refsheet${own ? ' own' : ''}"><h3>Reference sheet</h3>${blocks.length ? `<div class="ref-grid">${blocks.map(b => `<div class="ref-block"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${refLine(l)}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}${note ? `<p class="ref-note">${refLine(note)}</p>` : ''}</div>`;
@@ -650,7 +667,8 @@ function headerHTML(ver, cfg, mode, opts){
   const titleBlock = `<div class="xh-tb">${logo}<div><h1${ed(opts, 'title')}>${title}${sheetTitle}</h1>${sub || (opts && opts.editable) ? `<p${edc(opts, 'subtitle', 'xh-subt')}>${sub}</p>` : ''}${meta ? `<p class="xh-meta">${meta}</p>` : ''}</div></div>`;
   if (!student){
     const kind = mode === 'key' ? 'Answer key' : 'Worked rubric';
-    return `<header class="xh xh-teacher"><div class="xh-row">${titleBlock}${badge}</div><div class="xh-sub">${kind} · ${ver.count} questions · ${fmtNum(ver.total)} points</div></header>`;
+    const LVh = levelOf(cfg);
+    return `<header class="xh xh-teacher"><div class="xh-row">${titleBlock}${badge}</div><div class="xh-sub">${kind}${LVh ? ' · ' + esc(LVh.name) + ' level' : ''} · ${ver.count} questions · ${fmtNum(ver.total)} points</div></header>`;
   }
   const dirText = mode === 'sheet' ? 'Fill in each bubble completely. Write numerical answers in the boxes, with units.' : cfg.directions;
   const dirs = dirText ? `<p class="xh-dir"><b>Directions:</b> <span${mode === 'exam' ? ed(opts, 'directions') : ''}>${richText(dirText)}</span></p>` : '';
@@ -692,7 +710,7 @@ function questionHTML(inst, cfg, mode, extraCls){
   let body = '';
   const stem = inst.type === 'fill-blank' && key ? inst.stemKeyHtml : inst.stemHtml;
   const warn = key && inst.constraintWarn ? ' <span class="cwarn">constraint not met</span>' : '';
-  body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${imageHTML(inst)}`;
+  body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst)}`;
   switch (inst.type){
     case 'numerical': {
       const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span><span class="ansline">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="pu">${esc(p.units)}</span></li>`;

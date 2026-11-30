@@ -103,7 +103,7 @@ function defaultConfig(bank, bare){
     layout:defaultLayout(),
     footer:{show:true, text:'', pageNumbers:true},
     ref:{on:true, position:'end', blocks:{constants:true, kinematics:true, forces:true, energy:true, momentum:false, circuits:false, rotation:false}, edits:{}, custom:[], note:''},
-    preview:defaultPreview(), vis:defaultVis(),
+    preview:defaultPreview(), vis:defaultVis(), levelSet:defaultLevels(), courseLevel:'',
   };
   return !bare && S.house ? deepMerge(c, S.house) : c;
 }
@@ -120,6 +120,8 @@ function migrateCfg(raw){
   if (!Array.isArray(raw.mods) && raw.modifiedM != null) raw.mods = raw.modifiedM ? [defaultMod()] : [];
   delete raw.modifiedM;
   if (Array.isArray(raw.sections)) raw.sections = raw.sections.map(x => newSection(x));
+  if (!raw.levelSet || typeof raw.levelSet !== 'object') raw.levelSet = defaultLevels();
+  else COURSE_LEVELS.forEach(([k]) => { raw.levelSet[k] = Object.assign({}, defaultLevels()[k], raw.levelSet[k] || {}); });
   return raw;
 }
 function starterPresets(bank){
@@ -373,6 +375,10 @@ function renderEditor(){
     </div>
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
+    <details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${(q.courseLevels || []).length ? esc(q.courseLevels.map(k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''}${String(q.hint || '').trim() ? (q.courseLevels || []).length ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
+      <div class="fld"><span class="fld-l">Use this question for</span><div class="seg" role="group" aria-label="Class levels for this question">${COURSE_LEVELS.map(([k]) => `<button data-act="q-lvl" data-l="${k}" aria-pressed="${levelHas(q.courseLevels, {key:k})}">${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</button>`).join('')}</div><span class="help">All on means every level. “All levels” tests always include it.</span></div>
+      ${F('Hint (shown to levels with hints turned on, like Regular)', T('hint', q.hint || '', 2), '')}
+    </div></details>
     <p class="help m-0">Use <code>{v}</code> for a variable, <code>{=v*2}</code> for a calculated value, <code>{=v/3:2}</code> to round to 2 decimals, and <code>{ans_a}</code> for a part’s answer. <code>&lt;b&gt;</code>, <code>&lt;i&gt;</code>, <code>&lt;sub&gt;</code> and <code>&lt;sup&gt;</code> work too: select text and use the buttons that pop up above the box.${q.type === 'fill-blank' ? ' Wrap each answer in <code>[[double brackets]]</code>; it becomes a numbered blank.' : ''}</p>
   </div></div>`;
 
@@ -413,7 +419,7 @@ function renderEditor(){
   if (q.type === 'numerical'){
     h += `<div class="card"><div class="card-h"><span>Answer parts</span><button class="btn sm" data-act="add-part">+ Part</button></div><div class="card-b grid gap-3">`;
     h += q.parts.map((p, i) => `<div class="grid gap-2 p-3 rounded-[10px]" style="background:#f7f8fb;border:1px solid var(--line)">
-      <div class="grid grid-cols-[70px_minmax(0,1fr)_auto] gap-2 items-end">${F('Label', I(`parts.${i}.label`, p.label, 'class="inp mono"'))}${F('Prompt', I(`parts.${i}.prompt`, p.prompt))}<span class="flex pb-1">${moveBtns('move-part', i, q.parts.length)}${delBtn('del-part', i, 'Remove part')}</span></div>
+      <div class="grid grid-cols-[70px_minmax(0,1fr)_auto] gap-2 items-end">${F('Label', I(`parts.${i}.label`, p.label, 'class="inp mono"'))}${F('Prompt', I(`parts.${i}.prompt`, p.prompt))}<span class="flex pb-1 items-center gap-1"><span class="seg seg-xs" role="group" aria-label="Levels for part ${esc(p.label)}" title="Which class levels see this part">${COURSE_LEVELS.map(([k]) => `<button data-act="part-lvl" data-i="${i}" data-l="${k}" aria-pressed="${levelHas(p.levels, {key:k})}">${esc(((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k).slice(0, 3))}</button>`).join('')}</span>${moveBtns('move-part', i, q.parts.length)}${delBtn('del-part', i, 'Remove part')}</span></div>
       ${F(`Answer formula (available later as <code>ans_${esc(p.label || String.fromCharCode(97 + i))}</code>)`, I(`parts.${i}.expr`, p.expr, 'class="inp mono" spellcheck="false" placeholder="e.g. v0*cosd(theta)"'))}
       <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">${F('Tolerance', N(`parts.${i}.tol`, p.tol, 'min="0"'))}${F('Tol. type', SEL(`parts.${i}.tolType`, p.tolType || '%', [['%','Percent'],['abs','Absolute']]))}${F('Units', I(`parts.${i}.units`, p.units))}${F('Round to', SEL(`parts.${i}.roundMode`, p.roundMode || 'dec', [['dec','Decimals'],['sig','Sig figs']], 'data-rerender'))}${F(p.roundMode === 'sig' ? 'Sig figs' : 'Decimals', N(`parts.${i}.decimals`, p.decimals, 'min="0" max="8"'))}${F('Points', N(`parts.${i}.points`, p.points, 'min="0" placeholder="—" data-rerender'))}</div>
     </div>`).join('');
@@ -534,6 +540,10 @@ function renderCfg(){
           : '<p class="help m-0">None. Add one to make a version with exactly the accommodations a student needs. Each gets its own numbers, key and rubric.</p>'}
         ${(c.mods || []).length ? `<p class="help m-0">Letters A–F are taken by the regular versions; use M, M2, L and so on.</p>` : ''}
       </div></div>
+      <div class="card" id="levels-card"><div class="card-h py-2"><span>Class levels (Regular, Honors, AP)</span></div><div class="card-b grid gap-3">
+        <p class="help m-0">Pick a level with the <b>All levels</b> menu above the preview to make this test for that class. Each level gets its own numbers, key and grades, and is saved to the library separately. Questions and parts can be limited to certain levels in the question editor.</p>
+        <div class="grid sm:grid-cols-3 gap-2">${COURSE_LEVELS.map(([k]) => { const L = Object.assign({}, defaultLevels()[k], (c.levelSet || {})[k] || {}); return `<div class="boxrow${c.courseLevel === k ? ' lvl-on' : ''}">${F('Name', CI(`levelSet.${k}.name`, L.name))}${Object.keys(LEVEL_FLAGS).map(f => CCHK(`levelSet.${k}.${f}`, L[f], LEVEL_FLAGS[f])).join('')}</div>`; }).join('')}</div>
+      </div></div>
       <div class="grid grid-cols-[1fr_auto] gap-3 items-end adv">${F('Point-total target (blank = off)', CN('target', c.target, 'min="0" placeholder="e.g. 50"'))}<span class="help pb-2">${+c.target > 0 ? 'Section draw counts are ignored' : ''}</span></div>
       <p class="help -mt-2 m-0 adv">With a target, each version gets a seeded set of the selected questions that adds to exactly that many points.</p>
       <div class="fld"><span class="fld-l">Seed (same seed, same exams)</span><div class="flex gap-2">${CI('seed', c.seed, 'class="inp mono" aria-label="Seed"')}<button class="btn" data-act="roll-seed">Roll</button></div></div>
@@ -644,6 +654,7 @@ function renderToolbar(){
   const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS']]);
   $('#toolbar').innerHTML = `<div class="flex flex-wrap gap-2 items-center">
     <button class="btn sm primary" data-act="give-test" title="Save this test, print it, and set up grading in one step">Give this test…</button>
+    <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;padding:4px 8px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
@@ -733,8 +744,19 @@ function move(arr, i, d){ const j = i + d; if (j < 0 || j >= arr.length) return 
 function afterBox(scope){ if (scope === 'q') afterBankChange(true); else afterCfgChange(true); }
 function readFileText(file){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(file); }); }
 
+const toggleLvl = (arr, k) => { let a = Array.isArray(arr) && arr.length ? arr.slice() : COURSE_LEVELS.map(x => x[0]); a = a.includes(k) ? a.filter(x => x !== k) : a.concat(k); if (!a.length){ toast('Keep at least one level on'); return null; } return a.length === COURSE_LEVELS.length ? [] : COURSE_LEVELS.map(x => x[0]).filter(x => a.includes(x)); };
+function setCourseLevel(k){
+  const c = S.config; const base = c.seedBase || String(c.seed || '').replace(/-(REG|HON|AP)$/, ''); c.seedBase = base;
+  c.courseLevel = k || ''; c.seed = k ? `${base}-${LEVEL_SEED[k]}` : base;
+  const L = levelOf(c), t = (c.title || 'Untitled exam') + (L ? ` (${L.name})` : '');
+  const match = S.history.find(e => e.config && e.config.seed === c.seed && e.title === t); S.ui.libId = match ? match.id : null;
+  afterCfgChange(true);
+  toast(L ? `${L.name} level: ${[L.hints && 'hints', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space'].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
+}
 const ACT = {
   ws:b => setWs(b.dataset.ws),
+  'q-lvl':b => { const q = curQ(); if (!q) return; const a = toggleLvl(q.courseLevels, b.dataset.l); if (!a) return; q.courseLevels = a; afterBankChange(true); },
+  'part-lvl':b => { const q = curQ(); if (!q || !q.parts) return; const p = q.parts[+b.dataset.i]; const a = toggleLvl(p.levels, b.dataset.l); if (!a) return; p.levels = a; afterBankChange(true); },
   'sel-q':b => { const keep = document.activeElement === b; selectQ(b.dataset.id, keep); },
   'q-step':b => stepQ(+b.dataset.d),
   'q-group-toggle':b => { S.ui.qcol = isObj(S.ui.qcol) ? S.ui.qcol : {}; const k = b.dataset.k; if (S.ui.qcol[k]) delete S.ui.qcol[k]; else S.ui.qcol[k] = 1; renderSidebar(); saveSoon(); const nb = $(`#q-list .qgroup[data-k="${CSS.escape(k)}"]`); if (nb) nb.focus(); },
@@ -962,6 +984,7 @@ document.addEventListener('change', e => {
   if (el.id === 'g-test'){ switchGradeTest(el.value); return; }
   if (el.id === 'lib-print-scope'){ S.ui.libScope = el.value; saveSoon(); return; }
   if (el.id === 'print-scope'){ S.ui.printScope = el.value; saveSoon(); return; }
+  if (el.id === 'tb-level'){ setCourseLevel(el.value); return; }
   if (el.id === 'sheet-key'){ S.ui.sheetKey = el.checked; saveSoon(); renderPreview(); return; }
   if (el.id === 'logo-file'){ const f = el.files[0]; el.value = ''; if (!f) return; if (!f.type.startsWith('image/')){ toast('That file is not an image', 'error'); return; }
     readImage(f).then(url => { S.config.header = S.config.header || {}; S.config.header.logo = url; afterCfgChange(true); toast('Logo added', 'success'); }).catch(() => toast('Could not read that image', 'error')); return; }
@@ -1915,7 +1938,8 @@ async function saveToLibrary(){
   const ids = [...new Set(S.gen.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))];
   if (!ids.length){ toast('This exam has no questions yet', 'error'); return; }
   const cfg = clone(effectiveCfg()), sel = new Set(cfg.selected || []);
-  const snap = {date:new Date().toISOString(), title:S.config.title || 'Untitled exam', seed:S.config.seed, versions:S.gen.length, ids, total:S.gen[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))};
+  const LVs = levelOf(S.config);
+  const snap = {date:new Date().toISOString(), title:(S.config.title || 'Untitled exam') + (LVs ? ` (${LVs.name})` : ''), seed:S.config.seed, versions:S.gen.length, ids, total:S.gen[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))};
   const cur = libById(S.ui.libId);
   if (cur && cur.config){
     if (!await confirmBox('Update the saved test?', `“${cur.title}” in the library will be replaced with the current setup. Its class, notes and grades stay.`, 'Update')) return;
