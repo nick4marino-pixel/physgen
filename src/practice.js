@@ -1,7 +1,7 @@
 /* ---------- Student practice page: self-checking, new versions, worked example, mastery ---------- */
 // Verification code printed on a completion certificate. The teacher's copy of PhysGen recomputes it to check a certificate.
-function pgCertCode(id, key, name, day){
-  const t = `${id}|${key || ''}|${String(name).toLowerCase().replace(/[^a-z0-9]/g, '')}|${day}`;
+function pgCertCode(id, key, name, day, extra){
+  const t = `${id}|${key || ''}|${String(name).toLowerCase().replace(/[^a-z0-9]/g, '')}|${day}` + (extra ? '|' + extra : '');
   let h1 = 2166136261, h2 = 5381; for (let i = 0; i < t.length; i++){ const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 33) ^ c) | 0; }
   const s = ((h1 >>> 0).toString(36) + (h2 >>> 0).toString(36)).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[O0]/g, '8').replace(/[I1L]/g, '7').padEnd(8, 'X');
   return s.slice(0, 4) + '-' + s.slice(4, 8);
@@ -14,10 +14,19 @@ function practiceRun(data, root){
   const items = (data.items || []).map(normalizeQuestion);
   const topics = [...new Set(items.map(q => q.topic || 'General'))];
   let st; try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { st = {}; }
+  // progress is signed so that editing it (in the browser or in a progress code) is caught
+  const sigOf = o => pgCertCode(data.id, (data.assign && data.assign.key) || 'p', JSON.stringify([o.name || '', o.solved || 0, o.first || 0, o.skips || 0, o.flags || 0, o.completedAt || '', o.code || '', Object.keys(o.topics || {}).sort().map(t => [t, !!o.topics[t].done, o.topics[t].streak || 0])]), 0);
+  const MAXK = 'physgen-practice-max-' + data.id;
+  const sticky = () => { try { return JSON.parse(localStorage.getItem(MAXK) || '{}'); } catch { return {}; } };
+  let tampered = false;
+  if (st.sig && st.sig !== sigOf(st)){ tampered = true; const keep = {name:st.name, started:st.started}; st = keep; }
+  { const m = sticky(); st.skips = Math.max(st.skips || 0, m.s || 0); st.flags = Math.max(st.flags || 0, m.f || 0); }
+  if (tampered){ st.sig = sigOf(st); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
   st.topics = st.topics || {}; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; });
   const A = data.assign || null;
   const O = Object.assign({attempts:3, reveal:'auto', revealAfter:3, hints:'button', hintCost:true, example:true, exampleAfter:2, skip:true, order:'random'}, data.opts || {});
   if (O.skips == null) O.skips = O.skip === false ? 0 : -1;
+  if (O.aiGuard == null) O.aiGuard = O.v >= 2 ? 'decoy' : 'off';
   const skipsLeft = () => +O.skips < 0 ? Infinity : Math.max(0, +O.skips - (st.skips || 0));
   if (A && A.noExample) O.example = false; if (A && A.noShow && !data.opts) O.reveal = 'never';
   const limited = () => +O.attempts > 0; st.solved = st.solved || 0; st.first = st.first || 0; st.time = st.time || 0;
@@ -29,14 +38,14 @@ function practiceRun(data, root){
   const mins = () => Math.max(1, Math.round((st.time || 0) / 60000));
   const late = () => A && A.due && st.completedAt && new Date(st.completedAt) > new Date(A.due + 'T23:59:59');
   let lastAct = Date.now(); ['pointerdown', 'keydown'].forEach(ev => root.addEventListener(ev, () => { lastAct = Date.now(); }));
-  setInterval(() => { if (!document.hidden && Date.now() - lastAct < 120000 && !st.completedAt){ st.time = (st.time || 0) + 10000; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} } }, 10000);
+  setInterval(() => { if (!document.hidden && Date.now() - lastAct < 120000 && !st.completedAt){ st.time = (st.time || 0) + 10000; save(); } }, 10000);
   function complete(){
     if (!A || st.completedAt || goalDone() < goalN()) return false;
-    st.completedAt = new Date().toISOString(); st.code = pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt)); save(); view = 'cert'; return true;
+    st.completedAt = new Date().toISOString(); st.certX = O.v >= 2 ? `s${st.skips || 0}f${st.flags || 0}` : ''; st.code = pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt), st.certX); save(); view = 'cert'; return true;
   }
   function certStats(){
     const tp = topics.filter(t => st.topics[t].done).length, pct = st.solved ? Math.round(st.first / st.solved * 100) : 0;
-    return [`${st.solved} problem${st.solved === 1 ? '' : 's'} solved`, `${pct}% right on the first try`, A && A.goal !== 'count' || tp ? `${tp} of ${topics.length} topic${topics.length === 1 ? '' : 's'} mastered` : '', `${mins()} minute${mins() === 1 ? '' : 's'} of practice`].filter(Boolean);
+    return [`${st.solved} problem${st.solved === 1 ? '' : 's'} solved`, `${pct}% right on the first try`, A && A.goal !== 'count' || tp ? `${tp} of ${topics.length} topic${topics.length === 1 ? '' : 's'} mastered` : '', `${mins()} minute${mins() === 1 ? '' : 's'} of practice`, O.v >= 2 ? `${st.skips || 0} skipped` : '', O.v >= 2 && st.flags ? `${st.flags} answer${st.flags === 1 ? '' : 's'} matched copied numbers` : ''].filter(Boolean);
   }
   function certPNG(){
     const W = 1650, H = 1275, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
@@ -68,7 +77,7 @@ function practiceRun(data, root){
       <div class="pr-acts pr-center"><button class="pr-btn pr-go" data-a="dlcert">Save certificate (picture)</button><button class="pr-btn" data-a="printcert">Print or save as PDF</button><button class="pr-btn" data-a="keep">Keep practicing</button></div>
       <ol class="pr-steps"><li>Click <b>Save certificate</b>. It downloads as a picture.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b> › <b>File</b>, and pick the picture.</li><li>Click <b>Turn in</b>.</li></ol></main>`;
   }
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+  const save = () => { try { st.sig = sigOf(st); localStorage.setItem(KEY, JSON.stringify(st)); const m = sticky(); localStorage.setItem(MAXK, JSON.stringify({s:Math.max(m.s || 0, st.skips || 0), f:Math.max(m.f || 0, st.flags || 0)})); } catch {} };
   const cfg = {courseLevel:data.level || '', boxes:[], vis:{}, layout:{}, preview:Object.assign({font:'Crimson Pro', accent:'cobalt'}, data.preview || {}, {scale:100, contrast:false})};
   const seed = () => (Math.random() * 4294967296) >>> 0;
   let cur = null, pick = st.pick || '', lastId = '';
@@ -134,6 +143,7 @@ function practiceRun(data, root){
   function render(){
     if (A && !st.name){ root.innerHTML = header() + `<main class="pr-card"><form class="pr-name" data-f="name"><label for="pr-nm"><b>Your name</b> <span class="pr-sm">as it appears in Google Classroom. It goes on your certificate.</span></label><input class="pr-in" id="pr-nm" autocomplete="name" required maxlength="60" placeholder="First and last name"><button class="pr-btn pr-go" type="submit">Start the assignment</button></form>
       <p class="pr-sm m0">${A.goal === 'count' ? `Finish ${goalN()} problem${goalN() === 1 ? '' : 's'}${A.firstTry ? ' right on the first try' : ''}` : `Master all ${topics.length} topic${topics.length === 1 ? '' : 's'} (${need} right in a row each)`}. Every problem has new numbers, and your answers are checked right away.</p></main>` + foot(); const n = $('#pr-nm'); if (n) n.focus(); return; }
+    if (tampered){ tampered = false; setTimeout(() => { const m = document.createElement('div'); m.className = 'pr-hint'; m.innerHTML = '<b>Your saved progress was changed outside this page, so it was reset.</b>'; root.prepend(m); }, 0); }
     if (view === 'cert' && st.completedAt){ root.innerHTML = header() + certHTML() + foot(); return; }
     if (!cur){ root.innerHTML = header() + `<main class="pr-card"><p>${items.length} practice problem${items.length === 1 ? '' : 's'}. Every time you start one you get new numbers.${A ? ` ${A.goal === 'count' ? `Finish ${goalN()}${A.firstTry ? ' right on the first try' : ''} to complete the assignment.` : 'Master every topic to complete the assignment.'}` : ''}</p><button class="pr-btn pr-go" data-a="next">${st.solved ? 'Keep going' : A ? 'Start the assignment' : 'Start practicing'}</button></main>` + foot(); return; }
     const it = cur.inst, done = cur.solved || cur.shown, hint = O.hints !== 'off' && !done ? hintFor(it) : '';
@@ -170,6 +180,9 @@ function practiceRun(data, root){
     else resp = $$('input[name=pr-o]:checked', f).map(x => x.value).join('');
     if (!resp.replace(/;/g, '').trim()){ cur.feedback = '<span class="pr-warn">Enter an answer first.</span>'; $('.pr-fb').innerHTML = cur.feedback; return; }
     const r = scoreItem(it, resp), T = st.topics[cur.q.topic || 'General'];
+    let decoyHit = false;
+    if (cur.decoy && it.type === 'numerical' && r.state !== 'right') $$('.pr-in', f).forEach((x, i) => { const v = parseNum(x.value), dp = cur.decoy.parts[i]; if (dp && isFinite(v) && !withinTol(it.parts[i], v) && withinTol(dp, v)) decoyHit = true; });
+    if (decoyHit && !cur.flagged){ cur.flagged = true; st.flags = (st.flags || 0) + 1; }
     cur.tries++; T.tried++; const firstTry = cur.tries === 1 && !cur.example && !(cur.hint && O.hintCost);
     const tips = [];
     if (it.type === 'numerical') $$('.pr-in', f).forEach((x, i) => { const v = parseNum(x.value), ok = withinTol(it.parts[i], v); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = x.value.trim() ? (ok ? '✓' : '✗') : ''; x.classList.toggle('ok', ok); x.classList.toggle('bad', !ok && !!x.value.trim());
@@ -187,7 +200,7 @@ function practiceRun(data, root){
         cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right' : 'Not quite'}, and that was your last attempt.</span> Here’s the correct answer and how to get it. Read it, then try a new problem.`;
       } else {
         const lft = limited() ? +O.attempts - cur.tries : null;
-        cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right.' : 'Not yet.'}</span> ${tips.length ? tips.join(' ') : O.hints !== 'off' && hintFor(it) && !cur.hint ? 'Try a hint, or check your work.' : O.example && cur.tries >= (+O.exampleAfter || 2) ? 'Look at a worked example, then try again.' : 'Check your work and try again.'}${lft != null ? ` <b>${lft} attempt${lft === 1 ? '' : 's'} left.</b>` : ''}`;
+        cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right.' : 'Not yet.'}</span> ${decoyHit ? 'That answer was worked out with different numbers than the ones in your problem. Use the numbers shown on this page. ' : ''}${tips.length ? tips.join(' ') : O.hints !== 'off' && hintFor(it) && !cur.hint ? 'Try a hint, or check your work.' : O.example && cur.tries >= (+O.exampleAfter || 2) ? 'Look at a worked example, then try again.' : 'Check your work and try again.'}${lft != null ? ` <b>${lft} attempt${lft === 1 ? '' : 's'} left.</b>` : ''}`;
       }
     }
     if (st.open){ if (cur.solved || cur.shown) st.open = null; else st.open.tries = cur.tries; }
@@ -211,13 +224,38 @@ function practiceRun(data, root){
     else if (a === 'printcert'){ const w = window.open('', '_blank'); if (!w){ alert('Allow pop-ups to print, or use Save certificate instead.'); return; } w.document.write(`<title>Certificate</title><style>@page{size:letter landscape;margin:0}body{margin:0}img{width:100%;display:block}</style><img src="${certPNG().toDataURL('image/png')}" onload="setTimeout(()=>print(),200)">`); w.document.close(); }
     else if (a === 'savecode'){ const code = btoa(unescape(encodeURIComponent(JSON.stringify({id:data.id, st})))); const box = document.createElement('div'); box.className = 'pr-modal'; box.innerHTML = `<div class="pr-card"><b>Your progress code</b><p class="pr-sm m0">Copy it, then open this same link on the other device and choose <b>Load progress</b>.</p><textarea class="pr-in pr-code" readonly rows="4">${code}</textarea><div class="pr-acts"><button class="pr-btn pr-go" data-x="copy">Copy code</button><button class="pr-btn" data-x="close">Close</button></div></div>`; document.body.appendChild(box); const ta = box.querySelector('textarea'); ta.select();
       box.addEventListener('click', async ev => { const x = ev.target.dataset.x; if (x === 'copy'){ try { await navigator.clipboard.writeText(code); ev.target.textContent = 'Copied'; } catch { ta.select(); document.execCommand('copy'); ev.target.textContent = 'Copied'; } } if (x === 'close' || ev.target === box) box.remove(); }); }
-    else if (a === 'loadcode'){ const code = prompt('Paste your progress code:'); if (!code) return; try { const o = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (o.id !== data.id){ alert('That code is for a different assignment.'); return; } st = o.st; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; }); save(); cur = null; view = st.completedAt ? 'cert' : ''; render(); } catch { alert('That code didn’t work. Copy the whole code and try again.'); } }
+    else if (a === 'loadcode'){ const code = prompt('Paste your progress code:'); if (!code) return; try { const o = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (o.id !== data.id){ alert('That code is for a different assignment.'); return; } if (!o.st || (o.st.sig && o.st.sig !== sigOf(o.st)) || (!o.st.sig && O.v >= 2)){ alert('That progress code was changed, so it can’t be loaded.'); return; } const sk = Math.max(st.skips || 0, o.st.skips || 0), fl = Math.max(st.flags || 0, o.st.flags || 0); st = o.st; st.skips = sk; st.flags = fl; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; }); save(); cur = null; view = st.completedAt ? 'cert' : ''; render(); } catch { alert('That code didn’t work. Copy the whole code and try again.'); } }
     else if (a === 'same'){ if (trySkip()) next(true); }
     else if (a === 'example'){ snap(); cur.example = mk(cur.q, seed()); render(); }
     else if (a === 'hint'){ snap(); cur.hint = true; if (st.open){ st.open.hint = true; save(); } render(); const h = $('.pr-hint'); if (h) h.scrollIntoView({block:'nearest'}); }
     else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.feedback = 'Here’s the correct answer and how to get it. Then try a new problem.'; st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; save(); render(); }
-    else if (a === 'reset'){ if (!confirm('Start over? Your progress will be cleared on this device.')) return; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); st.solved = 0; st.first = 0; st.skips = 0; st.open = null; save(); cur = null; render(); }
+    else if (a === 'reset'){ if (!confirm('Start over? Your progress will be cleared on this device.')) return; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); st.solved = 0; st.first = 0; st.open = null; save(); cur = null; render(); }
   });
+  // AI guard: copying the problem either is blocked or gives the same problem with different numbers.
+  // An answer that matches the copied numbers (and not the student's own) is counted on the certificate.
+  function decoyFor(c){
+    for (let k = 0; k < 12; k++){ const d = mk(c.q, seed());
+      if (c.inst.type !== 'numerical' || d.parts.every((p, i) => c.inst.parts[i] && !withinTol(c.inst.parts[i], p.value) && !withinTol(p, c.inst.parts[i].value))) return d; }
+    return mk(c.q, seed());
+  }
+  const plainText = html => { const d = document.createElement('div'); d.innerHTML = html.replace(/<(br|\/p|\/div|\/li|\/h\d)[^>]*>/gi, '$&\n'); d.querySelectorAll('svg, script, style, .sr-only').forEach(x => x.remove()); return d.textContent.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().replace(/^[.\s]+/, ''); };
+  function guardCopy(e){
+    if (O.aiGuard === 'off' || !cur || view === 'cert') return;
+    const t = e.target && e.target.closest ? e.target : document.activeElement;
+    if (t && t.closest && t.closest('input, textarea, .pr-modal')) return;
+    const sel = String(window.getSelection ? window.getSelection() : '');
+    if (!sel.trim() && e.type === 'copy') return;
+    e.preventDefault();
+    if (O.aiGuard === 'block' || e.type === 'contextmenu' && O.aiGuard === 'block'){ const fb = $('.pr-fb'); if (fb) fb.innerHTML = '<span class="pr-warn">Copying problems is turned off for this practice. Work it out on paper.</span>'; return; }
+    if (e.type !== 'copy' && e.type !== 'cut') return;
+    cur.decoy = cur.decoy || decoyFor(cur);
+    const txt = plainText(questionHTML(cur.decoy, cfg, 'exam'));
+    try { e.clipboardData.setData('text/plain', txt); e.clipboardData.setData('text/html', ''); } catch {}
+  }
+  ['copy', 'cut'].forEach(ev => root.addEventListener(ev, guardCopy));
+  root.addEventListener('contextmenu', e => { if (O.aiGuard === 'block' && e.target.closest('.pr-paper, .pr-card')) e.preventDefault(); });
+  root.addEventListener('dragstart', e => { if (O.aiGuard !== 'off' && e.target.closest && e.target.closest('.pr-paper')) e.preventDefault(); });
+  if (O.aiGuard === 'block') root.classList.add('pr-nocopy');
   root._cur = () => cur;
   if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; } }
   render();
@@ -228,6 +266,7 @@ const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter
 .pr-prog{height:10px;background:#e3e8f2;border-radius:99px;overflow:hidden;max-width:420px}.pr-prog span{display:block;height:100%;background:#2f9e5b}
 .pr-sm{font-size:13px;color:#5b6475}
 .pr-noskip{align-self:center;padding:0 4px}
+.pr-nocopy .pr-paper,.pr-nocopy .pr-ex{-webkit-user-select:none;user-select:none}
 .pr-chips{display:flex;flex-wrap:wrap;gap:6px}
 .pr-chip{border:1px solid #cdd5e3;background:#fff;border-radius:99px;padding:6px 12px;font:500 14px Inter,system-ui,sans-serif;cursor:pointer;color:#14161b}
 .pr-chip[aria-pressed=true]{background:#1f4fd8;border-color:#1f4fd8;color:#fff}.pr-chip[aria-pressed=true] .pr-sm{color:#dbe5ff}
@@ -322,6 +361,7 @@ async function practiceDialog(){
         ${F2('Reveal button after', `<select class="inp" id="pp-reva"><option value="1">1 miss</option><option value="2">2 misses</option><option value="3" selected>3 misses</option><option value="5">5 misses</option></select>`)}
         ${F2('Problem order', `<select class="inp" id="pp-ord"><option value="random">Random</option><option value="seq">In order</option></select>`)}
         <label class="tog"><input type="checkbox" id="pp-hc" checked><span>Using a hint gives up first-try credit</span></label>
+        ${F2('Copying a problem', `<select class="inp" id="pp-ai" title="What happens when a student copies a problem, for example to paste it into an AI chatbot"><option value="decoy" selected>Copies get different numbers</option><option value="block">Blocked</option><option value="off">Allowed</option></select>`)}
         ${F2('Skips allowed', `<select class="inp" id="pp-skip" title="How many problems a student can skip without solving them">${[[-1, 'Unlimited'], [0, 'None'], [1, '1 skip'], [2, '2 skips'], [3, '3 skips'], [5, '5 skips'], [10, '10 skips']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
       </div>
       <p class="help m-0" id="pp-exp-note"></p></fieldset>
@@ -338,16 +378,16 @@ async function practiceDialog(){
       if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; }
       const on = $('#pp-on', root).checked;
       const ex = +$('#pp-ex', root).value;
-      const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value};
+      const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value, aiGuard:$('#pp-ai', root).value, v:2};
       opts.skip = opts.skips !== 0;
       if (opts.reveal === 'never' && opts.attempts > 0) opts.reveal = 'auto';
       return {opts, src, ts, title:$('#pp-title', root).value.trim() || 'Practice', mastery:+$('#pp-m', root).value, level:$('#pp-l', root).value,
         assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}],
     onOpen:root => { const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } }; $('#pp-on', root).onchange = sync; $('#pp-goal', root).onchange = sync; sync();
       const note = () => { const at = +$('#pp-att', root).value, rv = $('#pp-rev', root).value; $('#pp-reva', root).disabled = !(rv === 'button' || (at === 0 && rv !== 'never')); const nv = $('#pp-rev', root).querySelector('[value=never]'); nv.disabled = at > 0; if (at > 0 && rv === 'never') $('#pp-rev', root).value = 'auto';
-        const sk = +$('#pp-skip', root).value, skTxt = sk < 0 ? ' They can skip as many problems as they like.' : sk === 0 ? ' They can’t skip a problem.' : ` They can skip ${sk} problem${sk === 1 ? '' : 's'} in the whole set.`;
+        const sk = +$('#pp-skip', root).value, ai = $('#pp-ai', root).value, skTxt = (sk < 0 ? ' They can skip as many problems as they like.' : sk === 0 ? ' They can’t skip a problem.' : ` They can skip ${sk} problem${sk === 1 ? '' : 's'} in the whole set.`) + (ai === 'decoy' ? ' If they copy a problem (say, into an AI chatbot), the copy has different numbers, and an answer worked from it is counted on the certificate.' : ai === 'block' ? ' Copying problem text is blocked.' : '');
         $('#pp-exp-note', root).textContent = (at > 0 ? `Students get ${at} ${at === 1 ? 'try' : 'tries'}. After the last one they see the correct answer with the steps and explanation, then go on to a new problem.` : `Students can keep trying until they get it${$('#pp-rev', root).value === 'never' ? '. The answer is never shown' : `, and can show the answer after ${$('#pp-reva', root).value} miss${$('#pp-reva', root).value === '1' ? '' : 'es'}`}.`) + skTxt; };
-      ['#pp-att', '#pp-rev', '#pp-reva', '#pp-skip'].forEach(s => { $(s, root).addEventListener('change', note); }); note(); }});
+      ['#pp-att', '#pp-rev', '#pp-reva', '#pp-skip', '#pp-ai'].forEach(s => { $(s, root).addEventListener('change', note); }); note(); }});
   if (r === '__cc') return certCheckDialog();
   if (!r) return;
   const qs = r.src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && r.ts.includes(q.topic || 'General'));
@@ -381,8 +421,9 @@ async function certCheckDialog(){
   if (!r || !r.n || !r.c) return;
   const want = r.c.slice(0, 4) + '-' + r.c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1;
   for (const a of list.slice().reverse()){ const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
-    for (let d = from; d <= today; d++) if (pgCertCode(a.id, a.key, r.n, d) === want){ const day = new Date(d * 864e5 + 43200000).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
-      await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b> completed <b>${esc(a.title)}</b> on ${esc(day)}${a.due && new Date(d * 864e5) > new Date(a.due + 'T23:59:59') ? ' (after the due date)' : ''}.</div>`, actions:[{label:'Done', kind:'primary', value:true}]}); return; } }
+    for (let d = from; d <= today; d++){ let ex = null; if (pgCertCode(a.id, a.key, r.n, d) === want) ex = ''; else { find: for (let f = 0; f <= 40; f++) for (let k = 0; k <= 300; k++) if (pgCertCode(a.id, a.key, r.n, d, `s${k}f${f}`) === want){ ex = {k, f}; break find; } }
+      if (ex === null) continue; const day = new Date(d * 864e5 + 43200000).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
+      await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b> completed <b>${esc(a.title)}</b> on ${esc(day)}${a.due && new Date(d * 864e5) > new Date(a.due + 'T23:59:59') ? ' (after the due date)' : ''}.</div>${ex ? `<p class="m-0 mt-2">Skipped <b>${ex.k}</b> problem${ex.k === 1 ? '' : 's'}. ${ex.f ? `<b class="tx-warn">${ex.f} answer${ex.f === 1 ? '' : 's'} matched the numbers from a copied problem</b>, a sign the student pasted it into an AI tool or another site.` : 'No answers matched copied problem numbers.'}</p>` : ''}`, actions:[{label:'Done', kind:'primary', value:true}]}); return; } }
   await modal({title:'Code doesn’t match', body:`<div class="err-box">No assignment matches that name and code. Check the spelling of the name (capitals and spaces don’t matter) and the code. Certificates from practice pages made on another computer can only be checked there.</div>`, actions:[{label:'OK', kind:'primary', value:true}]});
 }
 ACT['cert-check'] = () => certCheckDialog();
