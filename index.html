@@ -9159,7 +9159,7 @@ function practiceRun(data, root){
   setInterval(() => { if (!document.hidden && Date.now() - lastAct < 120000 && !st.completedAt){ st.time = (st.time || 0) + 10000; save(); } }, 10000);
   function complete(){
     if (!A || st.completedAt || goalDone() < goalN()) return false;
-    st.completedAt = new Date().toISOString(); st.certX = O.v >= 2 ? `s${st.skips || 0}f${st.flags || 0}` : ''; st.code = pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt), st.certX); save(); view = 'cert'; return true;
+    st.completedAt = new Date().toISOString(); st.certX = O.v >= 2 ? `s${st.skips || 0}f${st.flags || 0}` : ''; st.code = pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt)) + (st.certX ? '-' + pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt), st.certX).replace('-', '').slice(0, 4) : ''); save(); view = 'cert'; return true;
   }
   function certStats(){
     const tp = topics.filter(t => st.topics[t].done).length, pct = st.solved ? Math.round(st.first / st.solved * 100) : 0;
@@ -9402,22 +9402,24 @@ function practiceRun(data, root){
       if (c.inst.type !== 'numerical' || d.parts.every((p, i) => c.inst.parts[i] && !withinTol(c.inst.parts[i], p.value) && !withinTol(p, c.inst.parts[i].value))) return d; }
     return mk(c.q, seed());
   }
-  const plainText = html => { const d = document.createElement('div'); d.innerHTML = html.replace(/<(br|\/p|\/div|\/li|\/h\d)[^>]*>/gi, '$&\n'); d.querySelectorAll('svg, script, style, .sr-only').forEach(x => x.remove()); return d.textContent.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().replace(/^[.\s]+/, ''); };
+  const plainText = html => { const d = document.createElement('div'); d.innerHTML = html.replace(/<(br|\/p|\/div|\/li|\/h\d|\/figcaption|\/figure|\/tr)[^>]*>/gi, '$&\n').replace(/<(div|p|li|tr|figure|figcaption|h\d)(?=[\s>])/gi, '\n$&').replace(/<\/(td|th|span)>/gi, '$& '); d.querySelectorAll('svg, script, style, .sr-only').forEach(x => x.remove()); return d.textContent.replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().replace(/^[.\s]+/, ''); };
   function guardCopy(e){
     if (O.aiGuard === 'off' || !cur || view === 'cert') return;
     const t = e.target && e.target.closest ? e.target : document.activeElement;
     if (t && t.closest && t.closest('input, textarea, .pr-modal')) return;
-    const sel = String(window.getSelection ? window.getSelection() : '');
+    const sl = window.getSelection ? window.getSelection() : null, sel = String(sl || '');
+    const inQ = n => { const el = n && (n.nodeType === 1 ? n : n.parentElement); return !!(el && el.closest && el.closest('.pr-paper')); };
+    if (e.type === 'copy' || e.type === 'cut'){ if (!sl || !sl.rangeCount || !(inQ(sl.anchorNode) || inQ(sl.focusNode) || inQ(sl.getRangeAt(0).commonAncestorContainer) || (sl.getRangeAt(0).commonAncestorContainer.querySelector && sl.getRangeAt(0).commonAncestorContainer.querySelector('.pr-paper')))) return; }
     if (!sel.trim() && e.type === 'copy') return;
     e.preventDefault();
     if (O.aiGuard === 'block' || e.type === 'contextmenu' && O.aiGuard === 'block'){ const fb = $('.pr-fb'); if (fb) fb.innerHTML = '<span class="pr-warn">Copying problems is turned off for this practice. Work it out on paper.</span>'; return; }
     if (e.type !== 'copy' && e.type !== 'cut') return;
     cur.decoy = cur.decoy || decoyFor(cur);
     const txt = plainText(questionHTML(cur.decoy, cfg, 'exam'));
-    try { e.clipboardData.setData('text/plain', txt); e.clipboardData.setData('text/html', ''); } catch {}
+    try { e.clipboardData.setData('text/plain', txt); e.clipboardData.setData('text/html', esc(txt).replace(/\n/g, '<br>')); } catch {}
   }
   ['copy', 'cut'].forEach(ev => root.addEventListener(ev, guardCopy));
-  root.addEventListener('contextmenu', e => { if (O.aiGuard === 'block' && e.target.closest('.pr-paper, .pr-card')) e.preventDefault(); });
+  root.addEventListener('contextmenu', e => { if (O.aiGuard === 'block' && e.target.closest('.pr-paper')) e.preventDefault(); });
   root.addEventListener('dragstart', e => { if (O.aiGuard !== 'off' && e.target.closest && e.target.closest('.pr-paper')) e.preventDefault(); });
   if (O.aiGuard === 'block') root.classList.add('pr-nocopy');
   root._cur = () => cur;
@@ -9584,14 +9586,15 @@ async function certCheckDialog(){
   const list = S.meta.assignments || [];
   if (!list.length){ toast('No assignments yet. Make a practice page with “Make it an assignment” turned on.', 'error'); return; }
   const r = await modal({title:'Check a completion certificate', body:`<div class="grid gap-3"><p class="help m-0">Type the student’s name exactly as it is on the certificate, and the verification code.</p>
-    ${F('Student name', '<input class="inp" id="cc-n" autocomplete="off">')}${F('Verification code', '<input class="inp mono" id="cc-c" placeholder="ABCD-EFGH" autocomplete="off" style="text-transform:uppercase">')}</div>`,
+    ${F('Student name', '<input class="inp" id="cc-n" autocomplete="off">')}${F('Verification code', '<input class="inp mono" id="cc-c" placeholder="ABCD-EFGH-JKLM" autocomplete="off" style="text-transform:uppercase">')}</div>`,
     actions:[{label:'Cancel', value:null}, {label:'Check', kind:'primary', run:root => ({n:$('#cc-n', root).value.trim(), c:$('#cc-c', root).value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')})}]});
   if (!r || !r.n || !r.c) return;
   const want = r.c.slice(0, 4) + '-' + r.c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1;
   for (const a of list.slice().reverse()){ const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
-    for (let d = from; d <= today; d++){ let ex = null; if (pgCertCode(a.id, a.key, r.n, d) === want) ex = ''; else { find: for (let f = 0; f <= 40; f++) for (let k = 0; k <= 300; k++) if (pgCertCode(a.id, a.key, r.n, d, `s${k}f${f}`) === want){ ex = {k, f}; break find; } }
-      if (ex === null) continue; const day = new Date(d * 864e5 + 43200000).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
-      await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b> completed <b>${esc(a.title)}</b> on ${esc(day)}${a.due && new Date(d * 864e5) > new Date(a.due + 'T23:59:59') ? ' (after the due date)' : ''}.</div>${ex ? `<p class="m-0 mt-2">Skipped <b>${ex.k}</b> problem${ex.k === 1 ? '' : 's'}. ${ex.f ? `<b class="tx-warn">${ex.f} answer${ex.f === 1 ? '' : 's'} matched the numbers from a copied problem</b>, a sign the student pasted it into an AI tool or another site.` : 'No answers matched copied problem numbers.'}</p>` : ''}`, actions:[{label:'Done', kind:'primary', value:true}]}); return; } }
+    for (let d = from; d <= today; d++){ let ex = ''; if (pgCertCode(a.id, a.key, r.n, d) !== want) continue; const tag = r.c.slice(8, 12);
+      if (tag){ ex = false; find: for (let f = 0; f <= 60; f++) for (let k = 0; k <= 500; k++) if (pgCertCode(a.id, a.key, r.n, d, `s${k}f${f}`).replace('-', '').slice(0, 4) === tag){ ex = {k, f}; break find; } }
+      const day = new Date(d * 864e5 + 43200000).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
+      await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b> completed <b>${esc(a.title)}</b> on ${esc(day)}${a.due && new Date(d * 864e5) > new Date(a.due + 'T23:59:59') ? ' (after the due date)' : ''}.</div>${ex === false ? '<p class="m-0 mt-2 tx-warn"><b>The last part of the code doesn’t match.</b> The skip or copy counts on this certificate may have been changed.</p>' : ''}${ex ? `<p class="m-0 mt-2">Skipped <b>${ex.k}</b> problem${ex.k === 1 ? '' : 's'}. ${ex.f ? `<b class="tx-warn">${ex.f} answer${ex.f === 1 ? '' : 's'} matched the numbers from a copied problem</b>, a sign the student pasted it into an AI tool or another site.` : 'No answers matched copied problem numbers.'}</p>` : ''}`, actions:[{label:'Done', kind:'primary', value:true}]}); return; } }
   await modal({title:'Code doesn’t match', body:`<div class="err-box">No assignment matches that name and code. Check the spelling of the name (capitals and spaces don’t matter) and the code. Certificates from practice pages made on another computer can only be checked there.</div>`, actions:[{label:'OK', kind:'primary', value:true}]});
 }
 ACT['cert-check'] = () => certCheckDialog();
