@@ -17,6 +17,8 @@ function practiceRun(data, root){
   st.topics = st.topics || {}; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; });
   const A = data.assign || null;
   const O = Object.assign({attempts:3, reveal:'auto', revealAfter:3, hints:'button', hintCost:true, example:true, exampleAfter:2, skip:true, order:'random'}, data.opts || {});
+  if (O.skips == null) O.skips = O.skip === false ? 0 : -1;
+  const skipsLeft = () => +O.skips < 0 ? Infinity : Math.max(0, +O.skips - (st.skips || 0));
   if (A && A.noExample) O.example = false; if (A && A.noShow && !data.opts) O.reveal = 'never';
   const limited = () => +O.attempts > 0; st.solved = st.solved || 0; st.first = st.first || 0; st.time = st.time || 0;
   let view = A && st.completedAt ? 'cert' : '';
@@ -72,6 +74,13 @@ function practiceRun(data, root){
   let cur = null, pick = st.pick || '', lastId = '';
   const strip = s => String(s).replace(/ \(±[^)]*\)/g, '');
   const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.fillPage = false; return it; };
+  // leaving a problem before it is solved or its answer is shown uses up a skip
+  const isOpen = () => cur && !cur.solved && !cur.shown;
+  function trySkip(){
+    if (!isOpen() || +O.skips < 0) return true;
+    if (skipsLeft() <= 0){ cur.feedback = `<span class="pr-warn">${+O.skips === 0 ? 'Skipping is turned off for this set.' : 'You’ve used all your skips.'} Finish this problem to go on.</span>`; const fb = $('.pr-fb'); if (fb) fb.innerHTML = cur.feedback; return false; }
+    st.skips = (st.skips || 0) + 1; st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; save(); return true;
+  }
   function next(sameQ){
     let q = sameQ && cur ? cur.q : null;
     if (!q){
@@ -81,7 +90,8 @@ function practiceRun(data, root){
       else { if (pool.length > 1) pool = pool.filter(x => x.id !== lastId); q = pool[Math.floor(Math.random() * pool.length)]; }
     }
     if (!q) return;
-    lastId = q.id; cur = {q, inst:mk(q, seed()), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
+    const sd = seed(); lastId = q.id; cur = {q, inst:mk(q, sd), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
+    st.open = {id:q.id, seed:sd, tries:0}; save();
     render(); const f = $('.pr-in'); if (f) f.focus();
   }
   // Hint: the teacher's hint on the question, or for a calculation, the equation to start from
@@ -137,7 +147,7 @@ function practiceRun(data, root){
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
       ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
-      <div class="pr-acts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${done || O.skip ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn${done ? ' pr-go' : ''}" data-a="next">Next problem →</button>` : ''}</div></main>
+      <div class="pr-acts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">Next problem →</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div></main>
       ${foot()}`;
     restore();
   }
@@ -180,6 +190,7 @@ function practiceRun(data, root){
         cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right.' : 'Not yet.'}</span> ${tips.length ? tips.join(' ') : O.hints !== 'off' && hintFor(it) && !cur.hint ? 'Try a hint, or check your work.' : O.example && cur.tries >= (+O.exampleAfter || 2) ? 'Look at a worked example, then try again.' : 'Check your work and try again.'}${lft != null ? ` <b>${lft} attempt${lft === 1 ? '' : 's'} left.</b>` : ''}`;
       }
     }
+    if (st.open){ if (cur.solved || cur.shown) st.open = null; else st.open.tries = cur.tries; }
     save(); snap(); if (complete()){ render(); window.scrollTo(0, 0); return; }
     render();
     if (cur.shown){ const s = $('.pr-sol'); if (s) s.scrollIntoView({behavior:'smooth', block:'start'}); }
@@ -190,9 +201,10 @@ function practiceRun(data, root){
     check(); });
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.pick != null){ pick = b.dataset.pick; st.pick = pick; save(); next(false); return; }
+    if (b.dataset.pick != null){ if (!trySkip()) return; pick = b.dataset.pick; st.pick = pick; save(); next(false); return; }
     const a = b.dataset.a;
-    if (a === 'next') next(false);
+    if (a === 'next'){ if (trySkip()) next(false); }
+    else if (a === 'skip'){ if (trySkip()) next(false); }
     else if (a === 'cert'){ view = 'cert'; render(); window.scrollTo(0, 0); }
     else if (a === 'keep'){ view = ''; next(false); }
     else if (a === 'dlcert'){ certPNG().toBlob(bl => dl(`Certificate - ${(data.title || 'Practice').replace(/[^\w\- ]+/g, '')} - ${(st.name || 'Student').replace(/[^\w\- ]+/g, '')}.png`, bl), 'image/png'); }
@@ -200,13 +212,14 @@ function practiceRun(data, root){
     else if (a === 'savecode'){ const code = btoa(unescape(encodeURIComponent(JSON.stringify({id:data.id, st})))); const box = document.createElement('div'); box.className = 'pr-modal'; box.innerHTML = `<div class="pr-card"><b>Your progress code</b><p class="pr-sm m0">Copy it, then open this same link on the other device and choose <b>Load progress</b>.</p><textarea class="pr-in pr-code" readonly rows="4">${code}</textarea><div class="pr-acts"><button class="pr-btn pr-go" data-x="copy">Copy code</button><button class="pr-btn" data-x="close">Close</button></div></div>`; document.body.appendChild(box); const ta = box.querySelector('textarea'); ta.select();
       box.addEventListener('click', async ev => { const x = ev.target.dataset.x; if (x === 'copy'){ try { await navigator.clipboard.writeText(code); ev.target.textContent = 'Copied'; } catch { ta.select(); document.execCommand('copy'); ev.target.textContent = 'Copied'; } } if (x === 'close' || ev.target === box) box.remove(); }); }
     else if (a === 'loadcode'){ const code = prompt('Paste your progress code:'); if (!code) return; try { const o = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (o.id !== data.id){ alert('That code is for a different assignment.'); return; } st = o.st; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; }); save(); cur = null; view = st.completedAt ? 'cert' : ''; render(); } catch { alert('That code didn’t work. Copy the whole code and try again.'); } }
-    else if (a === 'same') next(true);
+    else if (a === 'same'){ if (trySkip()) next(true); }
     else if (a === 'example'){ snap(); cur.example = mk(cur.q, seed()); render(); }
-    else if (a === 'hint'){ snap(); cur.hint = true; render(); const h = $('.pr-hint'); if (h) h.scrollIntoView({block:'nearest'}); }
-    else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.feedback = 'Here’s the correct answer and how to get it. Then try a new problem.'; st.topics[cur.q.topic || 'General'].streak = 0; save(); render(); }
-    else if (a === 'reset'){ if (!confirm('Start over? Your progress will be cleared on this device.')) return; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); st.solved = 0; st.first = 0; save(); cur = null; render(); }
+    else if (a === 'hint'){ snap(); cur.hint = true; if (st.open){ st.open.hint = true; save(); } render(); const h = $('.pr-hint'); if (h) h.scrollIntoView({block:'nearest'}); }
+    else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.feedback = 'Here’s the correct answer and how to get it. Then try a new problem.'; st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; save(); render(); }
+    else if (a === 'reset'){ if (!confirm('Start over? Your progress will be cleared on this device.')) return; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); st.solved = 0; st.first = 0; st.skips = 0; st.open = null; save(); cur = null; render(); }
   });
   root._cur = () => cur;
+  if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; } }
   render();
 }
 const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter,system-ui,sans-serif;color:#14161b}
@@ -214,6 +227,7 @@ const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter
 .pr-head{display:grid;gap:12px;margin-bottom:14px}.pr-head h1{font-size:22px;margin:0 0 6px}
 .pr-prog{height:10px;background:#e3e8f2;border-radius:99px;overflow:hidden;max-width:420px}.pr-prog span{display:block;height:100%;background:#2f9e5b}
 .pr-sm{font-size:13px;color:#5b6475}
+.pr-noskip{align-self:center;padding:0 4px}
 .pr-chips{display:flex;flex-wrap:wrap;gap:6px}
 .pr-chip{border:1px solid #cdd5e3;background:#fff;border-radius:99px;padding:6px 12px;font:500 14px Inter,system-ui,sans-serif;cursor:pointer;color:#14161b}
 .pr-chip[aria-pressed=true]{background:#1f4fd8;border-color:#1f4fd8;color:#fff}.pr-chip[aria-pressed=true] .pr-sm{color:#dbe5ff}
@@ -308,7 +322,7 @@ async function practiceDialog(){
         ${F2('Reveal button after', `<select class="inp" id="pp-reva"><option value="1">1 miss</option><option value="2">2 misses</option><option value="3" selected>3 misses</option><option value="5">5 misses</option></select>`)}
         ${F2('Problem order', `<select class="inp" id="pp-ord"><option value="random">Random</option><option value="seq">In order</option></select>`)}
         <label class="tog"><input type="checkbox" id="pp-hc" checked><span>Using a hint gives up first-try credit</span></label>
-        <label class="tog"><input type="checkbox" id="pp-skip" checked><span>Students can skip a problem</span></label>
+        ${F2('Skips allowed', `<select class="inp" id="pp-skip" title="How many problems a student can skip without solving them">${[[-1, 'Unlimited'], [0, 'None'], [1, '1 skip'], [2, '2 skips'], [3, '3 skips'], [5, '5 skips'], [10, '10 skips']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
       </div>
       <p class="help m-0" id="pp-exp-note"></p></fieldset>
     <fieldset class="fld pp-asg"><legend class="fld-l">Assignment</legend>
@@ -324,14 +338,16 @@ async function practiceDialog(){
       if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; }
       const on = $('#pp-on', root).checked;
       const ex = +$('#pp-ex', root).value;
-      const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skip:$('#pp-skip', root).checked};
+      const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value};
+      opts.skip = opts.skips !== 0;
       if (opts.reveal === 'never' && opts.attempts > 0) opts.reveal = 'auto';
       return {opts, src, ts, title:$('#pp-title', root).value.trim() || 'Practice', mastery:+$('#pp-m', root).value, level:$('#pp-l', root).value,
         assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}],
     onOpen:root => { const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } }; $('#pp-on', root).onchange = sync; $('#pp-goal', root).onchange = sync; sync();
       const note = () => { const at = +$('#pp-att', root).value, rv = $('#pp-rev', root).value; $('#pp-reva', root).disabled = !(rv === 'button' || (at === 0 && rv !== 'never')); const nv = $('#pp-rev', root).querySelector('[value=never]'); nv.disabled = at > 0; if (at > 0 && rv === 'never') $('#pp-rev', root).value = 'auto';
-        $('#pp-exp-note', root).textContent = at > 0 ? `Students get ${at} ${at === 1 ? 'try' : 'tries'}. After the last one they see the correct answer with the steps and explanation, then go on to a new problem.` : `Students can keep trying until they get it${$('#pp-rev', root).value === 'never' ? '. The answer is never shown' : `, and can show the answer after ${$('#pp-reva', root).value} miss${$('#pp-reva', root).value === '1' ? '' : 'es'}`}.`; };
-      ['#pp-att', '#pp-rev', '#pp-reva'].forEach(s => { $(s, root).addEventListener('change', note); }); note(); }});
+        const sk = +$('#pp-skip', root).value, skTxt = sk < 0 ? ' They can skip as many problems as they like.' : sk === 0 ? ' They can’t skip a problem.' : ` They can skip ${sk} problem${sk === 1 ? '' : 's'} in the whole set.`;
+        $('#pp-exp-note', root).textContent = (at > 0 ? `Students get ${at} ${at === 1 ? 'try' : 'tries'}. After the last one they see the correct answer with the steps and explanation, then go on to a new problem.` : `Students can keep trying until they get it${$('#pp-rev', root).value === 'never' ? '. The answer is never shown' : `, and can show the answer after ${$('#pp-reva', root).value} miss${$('#pp-reva', root).value === '1' ? '' : 'es'}`}.`) + skTxt; };
+      ['#pp-att', '#pp-rev', '#pp-reva', '#pp-skip'].forEach(s => { $(s, root).addEventListener('change', note); }); note(); }});
   if (r === '__cc') return certCheckDialog();
   if (!r) return;
   const qs = r.src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && r.ts.includes(q.topic || 'General'));
