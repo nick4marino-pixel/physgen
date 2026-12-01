@@ -105,7 +105,7 @@ function practiceRun(data, root){
   const seed = () => (Math.random() * 4294967296) >>> 0;
   let cur = null, pick = st.pick || '', lastId = '';
   const strip = s => String(s).replace(/ \(±[^)]*\)/g, '');
-  const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.fillPage = false; return it; };
+  const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; return it; };
   // leaving a problem before it is solved or its answer is shown uses up a skip
   const isOpen = () => cur && !cur.solved && !cur.shown;
   const multiPart = it => it && it.type === 'numerical' && it.parts.length > 1;

@@ -1793,6 +1793,18 @@ html.dk .pk-mix-bar,html.dk .hb-bar{background:#3a3a3c}
 html.dk .pk-pull{background:linear-gradient(180deg,rgba(255,138,92,.07),transparent 80%),var(--panel)}
 html.dk .tx-ok{color:#30d158}
 @media (max-width:520px){.pk-pull-go{margin-top:0;width:100%;justify-content:center}}
+.pk-order{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:2px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--panel);cursor:pointer;font:inherit;color:var(--ink)}
+.pk-order:hover{border-color:#b9c7e6}.pk-order:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.pk-sw{position:relative;flex:none;width:40px;height:24px;border-radius:99px;background:#c3cad6;transition:background .18s}
+.pk-sw span{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.28);transition:transform .18s}
+.pk-order[aria-checked=true] .pk-sw{background:#30a46c}.pk-order[aria-checked=true] .pk-sw span{transform:translateX(16px)}
+.pk-order-t{display:flex;flex-direction:column;min-width:0}.pk-order-t b{font-size:13.5px}
+.pk-addsec{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;text-align:left;padding:8px 10px;border:1px dashed var(--line);border-radius:10px;background:none;color:var(--brand);font:600 13px/1.3 inherit;cursor:pointer}
+.pk-addsec span{font-weight:400;font-size:12px;color:var(--muted)}.pk-addsec:hover{border-color:var(--brand)}
+.ans-box{display:inline-block;border:1.6px solid var(--acc,#1f4fd8);border-radius:4px;padding:.02em .45em;line-height:1.35;white-space:nowrap}
+.ps-row{display:grid;gap:8px}.ps-h{display:flex;gap:6px;align-items:baseline;min-width:0}.ps-l{flex:none}.ps-p{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html.dk .pk-sw{background:#48484a}html.dk .pk-sw span{background:#f2f2f7}
+@media (prefers-reduced-motion:reduce){.pk-sw,.pk-sw span{transition:none}}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',t==='dark'||(t==='auto'&&!!m&&m.matches))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t}})()</script>
@@ -2252,8 +2264,14 @@ const BOX_PRESETS = {
   'guess-picture':{name:'Givens, picture, work, answer', list:() => [mkBox('given','half','compact','inherit','Givens'), mkBox('unknown','half','compact','inherit','Unknowns'), mkBox('picture','full','compact','grid'), mkBox('work','full','standard','inherit','Show work & equations'), mkBox('answer','full','answer','blank')]},
   scaffold:{name:'Givens, equation, solve, answer', list:() => [mkBox('given','half','compact','blank','Givens'), mkBox('unknown','half','compact','blank','Unknowns / equation'), mkBox('work','full','standard','grid','Substitute & solve'), mkBox('answer','full','answer','blank')]},
   single:{name:'One work box', list:() => [mkBox('work','full','standard')]},
+  'work-answer':{name:'Work box and answer line', list:() => [mkBox('work','full','standard'), mkBox('answer','full','answer','blank')]},
+  fbd:{name:'Free-body diagram', list:() => [mkBox('picture','full','standard','blank','Free-body diagram')]},
+  'fbd-work':{name:'Free-body diagram and work', list:() => [mkBox('picture','half','standard','blank','Free-body diagram'), mkBox('work','half','standard','inherit','Equations and work')]},
+  sketch:{name:'Sketch or graph', list:() => [mkBox('picture','full','standard','grid','Sketch')]},
   none:{name:'No boxes', list:() => []},
 };
+// A part's own work space: 'default' (the exam's boxes), a layout name, 'none', or 'custom' boxes
+function partSpace(sp, def){ sp = sp || {}; const m = sp.mode || 'default'; if (m === 'default') return def || []; if (m === 'custom') return (Array.isArray(sp.list) ? sp.list : []).map(normBox); if (m === 'none' || !BOX_PRESETS[m]) return []; return BOX_PRESETS[m].list(); }
 function normBox(b){
   b = b || {};
   return {kind:BOX_KINDS[b.kind] ? b.kind : 'work', label:b.label ?? BOX_KINDS[b.kind] ?? 'Show work', width:b.width === 'half' ? 'half' : 'full',
@@ -2326,6 +2344,7 @@ function normalizeQuestion(raw){
   if (!q.image.mode) q.image.mode = q.image.src ? 'upload' : 'none';
   q.boxes = Object.assign({mode:'default', list:[]}, q.boxes || {});
   q.boxes.list = (q.boxes.list || []).map(normBox);
+  if (Array.isArray(q.parts)) q.parts.forEach(p => { if (p && p.space && typeof p.space === "object" && Array.isArray(p.space.list)) p.space.list = p.space.list.map(normBox); });
   q.fillPage = !!q.fillPage;
   q.level = LEVELS.includes(q.level) ? q.level : '';
   q.standards = q.standards ?? '';
@@ -2510,10 +2529,15 @@ function instantiate(q, rng, cfg, opts){
   else inst.image = null;
   const bm = q.boxes || {};
   let list = bm.mode === 'custom' ? bm.list : bm.mode === 'none' ? [] : q.type === 'numerical' ? (cfg.boxes || BOX_PRESETS.guess.list()) : [];
-  if (L && q.type === 'numerical' && (bm.mode || 'default') === 'default'){ if (L.scaffold) list = BOX_PRESETS.scaffold.list(); else if (L.open) list = BOX_PRESETS.single.list(); }
+  if (L && q.type === 'numerical' && ['default', 'parts'].includes(bm.mode || 'default')){ if (L.scaffold) list = BOX_PRESETS.scaffold.list(); else if (L.open) list = BOX_PRESETS.single.list(); }
   list = (list || []).map(normBox);
   if (M && M.space) list = list.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}));
-  inst.boxes = list;
+  inst.boxes = list; inst.partBoxes = null;
+  if (q.type === 'numerical' && bm.mode === 'parts'){ // each part gets its own work space
+    const grow = l => M && M.space ? l.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height})) : l;
+    inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? list : grow(partSpace(sp)); });
+    inst.boxes = [];
+  }
   return inst;
 }
 
@@ -2593,7 +2617,7 @@ function generateVersion(bank, cfg, letter, used, modified){
       const picked = new Set(shuffle(qs, pr).slice(0, cnt).map(q => q.id));
       qs = qs.filter(q => picked.has(q.id));
     }
-    if (sec.shuffle) qs = shuffle(qs, rngFor(seed, letter, 'order', sec.id));
+    if (sec.shuffle && !cfg.keepOrder) qs = shuffle(qs, rngFor(seed, letter, 'order', sec.id)); // "Keep my order" overrides every section
     qs = qs.filter(q => levelHas(q.courseLevels, LV)); // a question limited to other levels leaves this level's test
     if (qs.length) sections.push({sec, items:build(sec, qs)});
   }
@@ -2734,8 +2758,9 @@ function questionHTML(inst, cfg, mode, extraCls){
   body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst, key)}`;
   switch (inst.type){
     case 'numerical': {
-      const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span><span class="ans-u"><span class="ansline">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="pu">${esc(p.units)}</span></span></li>`;
-      if (split && !key) body += inst.parts.map(p => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`)}`).join('');
+      const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
+      if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, inst.parts.length > 1 ? `(${p.label})` : '')}`).join('');
+      else if (split && !key) body += inst.parts.map(p => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`)}`).join('');
       else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
       break;
     }
@@ -2773,7 +2798,7 @@ function questionHTML(inst, cfg, mode, extraCls){
       break;
   }
   if (!key && !split) body += boxesHTML(inst.boxes, cfg, '');
-  if (!key && inst.fillPage && !inst.boxes.length) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
+  if (!key && inst.fillPage && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length)) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
   const lineAns = inst.type === 'multiple-choice' || inst.type === 'multi-select' ? inst.options.filter(o => o.correct).map(o => o.letter).join('') : inst.type === 'true-false' ? (inst.answer ? 'T' : 'F') : null;
   const qBlank = lineAns != null ? `<span class="q-blank">${key ? `<span class="ans">${lineAns}</span>` : ''}</span>` : '';
   return `<div class="q q-${inst.type}${inst.fillPage && !key ? ' fill' : ''}${extraCls || ''}" data-qid="${esc(inst.id)}"><div class="q-num">${qBlank}<span class="qn-v">${inst.num}</span><span class="qn-d">.</span></div><div class="q-body">${body}</div></div>`;
@@ -3011,7 +3036,7 @@ function correctionsHTML(ver, cfg, name, resp, per){
     <p class="xh-dir"><b>Directions:</b> For each question, rework it in the box and explain what you will do differently next time.</p></header>`;
   if (!missed.length) h += `<p><b>Every question is correct. Nice work!</b></p>`;
   missed.forEach(({it, r}) => {
-    const shown = Object.assign({}, it, {boxes:[], fillPage:false});
+    const shown = Object.assign({}, it, {boxes:[], partBoxes:null, fillPage:false});
     h += questionHTML(shown, Object.assign({}, cfg, {vis:Object.assign({}, cfg.vis, {qPoints:true})}), 'exam').replace(/<\/div><\/div>$/, `<p class="your">Your answer: ${esc(String(resp[it.num] ?? '').trim() || 'blank')} · ${fmtNum(r.pts)} of ${fmtNum(r.max)} pts</p><div class="redo"><span class="redo-l">Rework</span></div><div class="explain"><span>What I will do differently:</span><span class="line"></span></div></div></div>`);
   });
   return h + `</div>`;
@@ -5438,12 +5463,8 @@ function defaultConfig(bank, bare){
     title:'Unit Exam: Motion, Forces & Energy', subtitle:'', course:'Physics 10 · Period 3', date:'',
     directions:'Show all work for full credit. Include units with every numerical answer. Calculators are allowed.',
     versions:2, seed:'PHYS-10', mods:[], target:'', avoidUsed:false, samePick:true, shuffleOptions:true, includeUnmatched:true, keyDetails:false,
-    selected:bank.map(q => q.id), assign:{},
-    sections:[
-      newSection({id:'s1', title:'Part I: Multiple choice and true/false', instructions:'Circle the best answer. For “select all that apply,” mark every correct choice.', types:['multiple-choice','multi-select','true-false'], count:6}),
-      newSection({id:'s2', title:'Part II: Ranking, matching, labeling and fill-in', instructions:'Follow the directions for each item.', types:['ranking','matching','fill-blank','label-diagram'], count:3, shuffle:false}),
-      newSection({id:'s3', title:'Part III: Explain and solve', instructions:'Show your work in the boxes. Include units with every answer.', types:['numerical','short-answer'], count:0, levels:{mild:1, medium:2, spicy:1}}),
-    ],
+    selected:starterPick(bank), assign:{}, manualOrder:true, keepOrder:false,
+    sections:[], // a test is one list of questions until the teacher adds sections
     header:{fields:DEFAULT_FIELDS(), logo:'', logoSize:'medium'},
     boxes:BOX_PRESETS.guess.list(),
     layout:defaultLayout(),
@@ -5452,6 +5473,18 @@ function defaultConfig(bank, bare){
     preview:defaultPreview(), vis:defaultVis(), levelSet:defaultLevels(), courseLevel:'',
   };
   return !bare && S.house ? deepMerge(c, S.house) : c;
+}
+// Sections by kind of question, offered as a one-click way to add sections
+const typeSections = () => [
+  newSection({id:'s1', title:'Part I: Multiple choice and true/false', instructions:'Circle the best answer. For “select all that apply,” mark every correct choice.', types:['multiple-choice','multi-select','true-false']}),
+  newSection({id:'s2', title:'Part II: Ranking, matching, labeling and fill-in', instructions:'Follow the directions for each item.', types:['ranking','matching','fill-blank','label-diagram']}),
+  newSection({id:'s3', title:'Part III: Explain and solve', instructions:'Show your work in the boxes. Include units with every answer.', types:['numerical','short-answer']}),
+];
+// A short starter test: a few quick checks, a few matching or ranking items, then problems to solve
+function starterPick(bank){
+  const T = ['Kinematics', 'Forces & Dynamics', 'Work & Energy'], anyT = bank.some(q => T.includes(q.topic)), ok = q => !q.retired && (!anyT || T.includes(q.topic));
+  const r = rngFor('starter-test'), pick = (types, n) => shuffle(bank.filter(q => ok(q) && types.includes(q.type)), r).slice(0, n).map(q => q.id);
+  return [...pick(['multiple-choice', 'multi-select', 'true-false'], 6), ...pick(['ranking', 'matching', 'fill-blank', 'label-diagram'], 3), ...pick(['numerical', 'short-answer'], 4)];
 }
 const newSection = o => Object.assign({id:'s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title:'New section', instructions:'', types:[], topics:'', standards:'', count:0, levels:{mild:0, medium:0, spicy:0}, pts:'', shuffle:true, newPage:false, spacing:'', cols:1, boxes:''}, o || {});
 const HOUSE_KEYS = ['preview','layout','vis','boxes','footer','header','keyDetails'];
@@ -5675,9 +5708,25 @@ const CTA = (path, val, rows = 3, attrs = '') => `<textarea class="inp" data-c="
 /* ---------- Work-box editor (shared by the question editor and the Layout tab) ---------- */
 const BOX_HEIGHTS = [['compact','Short'],['standard','Medium'],['large','Tall'],['answer','Answer line']];
 const BOX_BGS = [['inherit','Exam default'],['grid','Grid'],['ruled','Ruled'],['blank','Blank']];
-function boxList(scope){ if (scope === 'q'){ const q = curQ(); return q ? q.boxes.list : []; } return S.config.boxes; }
+const isQScope = sc => sc === 'q' || /^p\d+$/.test(sc);
+function boxList(scope){
+  if (scope === 'q'){ const q = curQ(); return q ? q.boxes.list : []; }
+  if (/^p\d+$/.test(scope)){ const q = curQ(), p = q && q.parts && q.parts[+scope.slice(1)]; if (!p) return []; p.space = isObj(p.space) ? p.space : {mode:'custom', list:[]}; if (!Array.isArray(p.space.list)) p.space.list = []; return p.space.list; }
+  return S.config.boxes;
+}
+const PART_SPACE_OPTS = () => [['default', 'Same as the exam (Style tab)']].concat(Object.keys(BOX_PRESETS).filter(k => k !== 'none').map(k => [k, BOX_PRESETS[k].name]), [['none', 'No work space'], ['custom', 'Custom boxes']]);
+// Work space for each part of a calculation problem
+function partSpacesHTML(q){
+  return `<div class="grid gap-2">${q.parts.map((p, i) => {
+    p.space = isObj(p.space) ? p.space : {mode:'default', list:[]}; if (!Array.isArray(p.space.list)) p.space.list = [];
+    const m = p.space.mode || 'default'; if (m === 'custom' && !p.space.list.length) p.space.list = (S.config.boxes && S.config.boxes.length ? S.config.boxes : BOX_PRESETS.guess.list()).map(normBox);
+    const prompt = String(p.prompt || '').replace(/<[^>]+>/g, '').trim();
+    return `<div class="boxrow ps-row"><div class="ps-h"><b class="ps-l">${esc(p.label || String.fromCharCode(97 + i))})</b><span class="ps-p">${esc(prompt || 'Part ' + (p.label || i + 1))}</span></div>
+      ${F('Work space for this part', SEL(`parts.${i}.space.mode`, m, PART_SPACE_OPTS(), 'data-rerender'))}
+      ${m === 'custom' ? boxEditorHTML('p' + i, p.space.list, `parts.${i}.space.list`) : m === 'none' ? '<p class="help m-0">No work boxes for this part.</p>' : boxPreviewHTML(partSpace(p.space, S.config.boxes || []))}</div>`; }).join('')}</div>`;
+}
 function boxEditorHTML(scope, list, base){
-  const In = scope === 'q' ? I : CI, Sl = scope === 'q' ? SEL : CSEL;
+  const In = isQScope(scope) ? I : CI, Sl = isQScope(scope) ? SEL : CSEL;
   let h = `<div class="flex gap-2 flex-wrap items-end"><label class="fld flex-1"><span class="fld-l">Start from a layout</span><select class="inp" id="box-preset-${scope}">${Object.keys(BOX_PRESETS).map(k => `<option value="${k}">${esc(BOX_PRESETS[k].name)}</option>`).join('')}</select></label><button class="btn" data-act="box-preset" data-scope="${scope}">Use layout</button><button class="btn" data-act="box-add" data-scope="${scope}">+ Box</button></div>`;
   if (list.length){
     h += list.map((b, i) => `<div class="boxrow"><div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-2 items-end">${F('Kind', Sl(`${base}.${i}.kind`, b.kind, Object.keys(BOX_KINDS).map(k => [k, BOX_KINDS[k]])))}${F('Label', In(`${base}.${i}.label`, b.label))}<span class="flex pb-1">${moveBtns('box-move', i, list.length, `data-scope="${scope}"`)}${delBtn('box-del', i, 'Remove box', `data-scope="${scope}"`)}</span></div><div class="grid grid-cols-3 gap-2">${F('Width', Sl(`${base}.${i}.width`, b.width, [['full','Full'],['half','Half']]))}${F('Height', Sl(`${base}.${i}.height`, b.height, BOX_HEIGHTS))}${F('Background', Sl(`${base}.${i}.bg`, b.bg, BOX_BGS))}</div></div>`).join('');
@@ -5838,9 +5887,10 @@ function renderEditor(){
 
   // work boxes
   const bm = q.boxes.mode || 'default';
-  h += `<div class="card adv"><div class="card-h"><span>Work space</span></div><div class="card-b grid gap-3">
-    ${F('Work boxes for this question', SEL('boxes.mode', bm, [['default', q.type === 'numerical' ? 'Exam default (set in the generator’s Layout tab)' : 'None (default for this type)'],['custom','Custom boxes for this question'],['none','No boxes']], 'data-rerender'))}
+  h += `<div class="card" id="ws-card"><div class="card-h"><span>Work space</span></div><div class="card-b grid gap-3">
+    ${F('Work boxes for this question', SEL('boxes.mode', bm, [['default', q.type === 'numerical' ? 'Exam default (set in the generator’s Style tab)' : 'None (default for this type)']].concat(q.type === 'numerical' ? [['parts', 'A different work space for each part']] : [], [['custom','Custom boxes for this question'],['none','No boxes']]), 'data-rerender'))}
     ${bm === 'custom' ? boxEditorHTML('q', q.boxes.list, 'boxes.list') : ''}
+    ${bm === 'parts' && q.type === 'numerical' ? partSpacesHTML(q) : ''}
     ${CHK('fillPage', q.fillPage, 'Give this question the rest of the page (the next question starts on a new page)')}
   </div></div>`;
 
@@ -5935,7 +5985,12 @@ function renderCfg(){
   if (tab === 'sections'){
     const v = curVer();
     const counts = {}; if (v) v.sections.forEach(s => counts[s.sec.id] = s.items.length);
-    h += `<p class="help m-0">Questions go into the first section whose types and topics match, unless you assign them in Setup. Order sections with the arrows.</p>`;
+    if (!c.sections.length){
+      h += `<div class="card"><div class="card-b grid gap-3"><div><b>This test is one list of questions</b><p class="help m-0 mt-1">Add sections to split it into parts, each with its own title, instructions, point value and work space. You can drag questions between sections in the Questions tab.</p></div>
+        <div class="flex gap-2 flex-wrap"><button class="btn primary" data-act="sec-by-type">Add sections by kind of question</button><button class="btn" data-act="sec-add">+ Add one section</button></div>
+        <p class="help m-0">“By kind of question” makes three parts: multiple choice and true/false, then matching, ranking and fill-in, then problems to solve.</p></div></div>`;
+    } else {
+    h += `<p class="help m-0">Questions go into the first section whose types and topics match, unless you drag them into another section in the Questions tab. Order sections with the arrows.</p>${c.keepOrder ? '<div class="note-box">“Keep my order” is on in the Questions tab, so no section mixes its order.</div>' : ''}`;
     h += c.sections.map((s, i) => `<div class="card"><div class="card-h py-2"><span class="flex items-center gap-2">Section ${i + 1}<span class="chip">${counts[s.id] || 0} on exam</span></span><span class="flex gap-1"><button class="btn icon ghost" data-act="sec-up" data-i="${i}" aria-label="Move up"${i === 0 ? ' disabled' : ''}>↑</button><button class="btn icon ghost" data-act="sec-down" data-i="${i}" aria-label="Move down"${i === c.sections.length - 1 ? ' disabled' : ''}>↓</button><button class="btn icon ghost" data-act="sec-del" data-i="${i}" aria-label="Delete section">✕</button></span></div><div class="card-b grid gap-3">
       ${F('Title', CI(`sections.${i}.title`, s.title))}
       ${F('Instructions', CI(`sections.${i}.instructions`, s.instructions))}
@@ -5945,9 +6000,10 @@ function renderCfg(){
       <div class="grid grid-cols-2 gap-3">${F('Draw this many (0 = all)', CN(`sections.${i}.count`, s.count, 'min="0"'))}${F('Points each (blank = own)', CN(`sections.${i}.pts`, s.pts, 'min="0"'))}</div>
       <div class="fld"><span class="fld-l">Or draw by heat level (overrides the count above). Student ratings count once enough are in.</span><div class="grid grid-cols-3 gap-2">${LEVELS.map(l => `<label class="fld"><span class="lvl lvl-${l} self-start">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>${CN(`sections.${i}.levels.${l}`, (s.levels || {})[l] || 0, 'min="0"')}</label>`).join('')}</div></div>
       <div class="grid grid-cols-3 gap-2">${F('Spacing', CSEL(`sections.${i}.spacing`, s.spacing || '', [['','Exam default'],['compact','Compact'],['normal','Normal'],['spacious','Spacious']]))}${F('Columns', CSEL(`sections.${i}.cols`, s.cols || 1, [[1,'One'],[2,'Two']]))}${F('Work boxes', CSEL(`sections.${i}.boxes`, s.boxes || '', [['','Exam default']].concat(Object.keys(BOX_PRESETS).map(k => [k, BOX_PRESETS[k].name]))))}</div>
-      <div class="flex flex-wrap gap-x-4">${CCHK(`sections.${i}.shuffle`, s.shuffle, 'Shuffle order per version')}${CCHK(`sections.${i}.newPage`, s.newPage, 'Start on a new page')}</div>
+      <div class="flex flex-wrap gap-x-4">${CCHK(`sections.${i}.shuffle`, s.shuffle && !c.keepOrder, 'Shuffle order per version', c.keepOrder ? 'disabled title="Keep my order is on in the Questions tab"' : '')}${CCHK(`sections.${i}.newPage`, s.newPage, 'Start on a new page')}</div>
     </div></div>`).join('');
-    h += `<button class="btn" data-act="sec-add">+ Add section</button>${CCHK('includeUnmatched', c.includeUnmatched !== false, 'Put questions that match no section in “Additional questions” at the end')}`;
+    h += `<div class="flex gap-2 flex-wrap"><button class="btn" data-act="sec-add">+ Add section</button><button class="btn ghost" data-act="sec-clear">Remove all sections</button></div>${CCHK('includeUnmatched', c.includeUnmatched !== false, 'Put questions that match no section in “Additional questions” at the end')}`;
+    }
   }
   if (tab === 'layout'){
     const L = c.layout, Ft = c.footer || {};
@@ -6028,7 +6084,8 @@ function lookHTML(){
     ${CCHK('vis.qPoints', v.qPoints, 'Points for each question')}
     ${CCHK('vis.totalPoints', v.totalPoints, 'Total test points')}
     ${CCHK('vis.version', v.version, 'Test version letter')}
-    ${CCHK('vis.noUnits', v.noUnits !== false, 'Students write the units (no unit printed after answer blanks)')}
+    ${CCHK('vis.ansLines', v.ansLines, 'Answer line after each part of a calculation')}
+    ${CCHK('vis.noUnits', v.noUnits !== false, 'With answer lines, leave the units off (students write them)')}
     <span class="fld-l mt-2">Answer key shows</span>
     ${CCHK('keyDetails', S.config.keyDetails, 'Given values and formulas')}</div></div>`;
 }
@@ -6151,7 +6208,7 @@ function listOp(arrName, op, i, make){
   afterBankChange(true);
 }
 function move(arr, i, d){ const j = i + d; if (j < 0 || j >= arr.length) return false; [arr[i], arr[j]] = [arr[j], arr[i]]; return true; }
-function afterBox(scope){ if (scope === 'q') afterBankChange(true); else afterCfgChange(true); }
+function afterBox(scope){ if (isQScope(scope)) afterBankChange(true); else afterCfgChange(true); }
 function readFileText(file){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(file); }); }
 
 const toggleLvl = (arr, k) => { let a = Array.isArray(arr) && arr.length ? arr.slice() : COURSE_LEVELS.map(x => x[0]); a = a.includes(k) ? a.filter(x => x !== k) : a.concat(k); if (!a.length){ toast('Keep at least one level on'); return null; } return a.length === COURSE_LEVELS.length ? [] : COURSE_LEVELS.map(x => x[0]).filter(x => a.includes(x)); };
@@ -6196,7 +6253,7 @@ const ACT = {
   'box-del':b => { boxList(b.dataset.scope).splice(+b.dataset.i, 1); afterBox(b.dataset.scope); },
   'box-move':b => { if (move(boxList(b.dataset.scope), +b.dataset.i, +b.dataset.d)) afterBox(b.dataset.scope); },
   'box-preset':b => { const sc = b.dataset.scope, k = $(`#box-preset-${sc}`).value, list = BOX_PRESETS[k].list();
-    if (sc === 'q'){ const q = curQ(); if (!q) return; q.boxes.list = list; } else S.config.boxes = list; afterBox(sc); toast(`Using “${BOX_PRESETS[k].name}”`); },
+    if (sc === 'q'){ const q = curQ(); if (!q) return; q.boxes.list = list; } else if (/^p\d+$/.test(sc)){ boxList(sc).splice(0, Infinity, ...list); } else S.config.boxes = list; afterBox(sc); toast(`Using “${BOX_PRESETS[k].name}”`); },
   'img-upload':() => $('#img-file').click(),
   'roll-sample':() => { S.ui.roll = (S.ui.roll || 1) + 1; renderSample(); },
   'sample-view':b => { S.ui.sampleView = b.dataset.v; saveSoon(); renderSample(); },
@@ -6245,7 +6302,9 @@ const ACT = {
   'sel-none':() => { S.config.selected = []; afterCfgChange(true); },
   'sel-topic':b => { const ids = S.bank.filter(q => (q.topic || 'No topic') === b.dataset.topic).map(q => q.id); const set = new Set(S.config.selected); ids.forEach(id => b.checked ? set.add(id) : set.delete(id)); S.config.selected = S.bank.map(q => q.id).filter(id => set.has(id)); afterCfgChange(true); },
   'sel-one':b => { const set = new Set(S.config.selected); b.checked ? set.add(b.dataset.id) : set.delete(b.dataset.id); S.config.selected = S.bank.map(q => q.id).filter(id => set.has(id)); afterCfgChange(true); },
-  'sec-add':() => { S.config.sections.push(newSection()); afterCfgChange(true); },
+  'sec-add':() => { const c = S.config; c.sections.push(newSection(c.sections.length ? {} : {title:'Part I', shuffle:!c.keepOrder})); afterCfgChange(true); },
+  'sec-by-type':() => { const c = S.config; c.sections = typeSections().map(s => Object.assign(s, {shuffle:!c.keepOrder})); c.assign = {}; afterCfgChange(true); toast('Added three sections by kind of question', 'success'); },
+  'sec-clear':async () => { if (!await confirmBox('Remove all sections?', 'The test becomes one list of questions. No questions are taken off.', 'Remove sections', true)) return; S.config.sections = []; S.config.assign = {}; afterCfgChange(true); toast('Sections removed. The test is one list now.'); },
   'sec-del':async b => { const s = S.config.sections[+b.dataset.i]; if (!await confirmBox('Delete section?', `“${s.title || 'Untitled'}” will be removed. Its questions move to the next matching section or to “Additional questions”.`, 'Delete', true)) return; S.config.sections.splice(+b.dataset.i, 1); afterCfgChange(true); },
   'sec-up':b => { if (move(S.config.sections, +b.dataset.i, -1)) afterCfgChange(true); },
   'sec-down':b => { if (move(S.config.sections, +b.dataset.i, 1)) afterCfgChange(true); },
@@ -9241,6 +9300,7 @@ function pkPlace(id, secId, beforeId){
   PK.flash = id; afterCfgChange(true); pkFlashSoon();
   const sec = pkSecs(c).find(s => s.id === target);
   if (!wasOn) pkSay(`Added “${q.title}”${sec && sec.title ? ` to ${sec.title.replace(/:.*$/, '')}` : ''}.`);
+  else if (!c.keepOrder && pkSecs(c).some(s => s.shuffle)) pkSay('Moved. Turn on “Keep my order” to print the test in this order.');
 }
 function pkRemove(id){
   const c = S.config, q = S.bank.find(x => x.id === id);
@@ -9274,18 +9334,18 @@ function pkTrayHTML(){
       <div class="pk-sub">${draw ? `Each version draws at random from the ${n} below` : nv > 1 ? `${nv} versions, each with its own numbers` : 'Drag to reorder'}</div>${pkMixHTML(v)}</div>
       <button class="btn sm" data-act="pk-blank" title="Start an empty test and pick every question yourself">New blank test</button></div>`;
   if (draw) h += `<div class="pk-note"><span>Sections are set to draw questions at random, so not every question below lands on each version.</span>${n <= 80 ? `<button class="btn sm" data-act="pk-use-all">Use every question below</button>` : ''}</div>`;
-  const shuf = gs.filter(g => !g.other && g.sec.shuffle && g.ids.length > 1);
-  if (c.manualOrder && shuf.length) h += `<div class="pk-note"><span>${shuf.length === 1 ? esc(shortSec(shuf[0].sec, 0)) + ' mixes its' : 'Some sections mix their'} order on each version.</span><button class="btn sm" data-act="pk-keep-order">Keep my order</button></div>`;
+  if (n > 1) h += pkOrderHTML();
   if (!n) h += `<div class="pk-empty" data-pk-zone="empty"><div class="pk-empty-ic">${PK_IC.plus}</div><b>Drag problems here</b><span>or press <b>Add</b> on any problem below.</span></div>`;
   else gs.forEach((g, gi) => {
     if (g.other && !g.ids.length) return;
     const lim = u.open && u.open[g.sec.id] ? Infinity : 8, cnt = Math.floor(+g.sec.count || 0), lv = pkLevelSum(g.sec);
-    const chips = [!g.other && lv > 0 && !(+c.target > 0) ? `<span class="pk-chip">draws ${lv} by heat</span>` : '', !g.other && cnt > 0 && cnt < g.ids.length && !lv && !(+c.target > 0) ? `<span class="pk-chip">draws ${cnt} of ${g.ids.length}</span>` : '', !g.other && g.sec.shuffle && g.ids.length > 1 ? `<span class="pk-chip" title="Order is mixed on each version">shuffled</span>` : ''].join('');
+    const chips = [!g.other && lv > 0 && !(+c.target > 0) ? `<span class="pk-chip">draws ${lv} by heat</span>` : '', !g.other && cnt > 0 && cnt < g.ids.length && !lv && !(+c.target > 0) ? `<span class="pk-chip">draws ${cnt} of ${g.ids.length}</span>` : '', !g.other && g.sec.shuffle && !c.keepOrder && g.ids.length > 1 ? `<span class="pk-chip" title="Order is mixed on each version">shuffled</span>` : ''].join('');
     h += `<div class="pk-grp" data-sec="${esc(g.sec.id)}"><div class="pk-grp-h"><span class="pk-grp-t">${esc(g.other ? g.sec.title : shortSec(g.sec, gi))}</span><span class="pk-grp-n">${g.ids.length}</span>${chips}</div>`;
     if (!g.ids.length) h += `<div class="pk-slot-empty">Drop problems here</div>`;
     else h += `<ol class="pk-list">${g.ids.slice(0, lim).map(id => pkRowHTML(by.get(id))).join('')}</ol>${g.ids.length > lim ? `<button class="pk-more" data-act="pk-grp-all" data-sec="${esc(g.sec.id)}">Show all ${g.ids.length}</button>` : ''}`;
     h += `</div>`;
   });
+  if (n && !(c.sections || []).length) h += `<button class="pk-addsec" data-act="cfg-tab" data-tab="sections">+ Add sections <span>Split the test into parts with their own titles and instructions</span></button>`;
   return h + `</section>`;
 }
 const shortSec = (s, i) => String(s.title || '').trim() || (pkSecs(S.config).length > 1 ? `Section ${i + 1}` : 'Questions');
@@ -9307,6 +9367,12 @@ function pkBrowseHTML(){
     <label class="tog pk-hide"><input type="checkbox" id="pk-hide"${u.hide ? ' checked' : ''}>Hide problems already on the test</label>
     <div class="pk-pull" id="pk-pull">${pkPullHTML()}</div>
     <div id="pk-results">${pkResultsHTML()}</div></section>`;
+}
+// "Keep my order": one switch for the whole test. On, every version prints the list's order. Off, sections mix their order.
+function pkOrderHTML(){
+  const c = S.config, on = !!c.keepOrder, secs = pkSecs(c), some = secs.some(s => s.shuffle), all = secs.every(s => s.shuffle);
+  const d = on ? 'Every version prints the questions in the order below.' : !some ? 'Nothing mixes the order right now. Turn this on to lock it.' : all ? 'Each version mixes the order' + ((c.sections || []).length > 1 ? ' within each section' : '') + ', so neighbors can’t copy.' : 'Some sections mix their order on each version.';
+  return `<button type="button" class="pk-order" role="switch" aria-checked="${on}" aria-label="Keep my order" aria-describedby="pk-order-d" data-act="pk-order"><span class="pk-sw" aria-hidden="true"><span></span></span><span class="pk-order-t"><b>Keep my order</b><span class="pk-sub" id="pk-order-d">${d}</span></span></button>`;
 }
 function pkMixHTML(v){
   const its = v ? v.sections.flatMap(s => s.items) : []; if (!its.length) return '';
@@ -9397,12 +9463,17 @@ Object.assign(ACT, {
   'pk-grp-all':b => { const u = pkUI(); u.open = isObj(u.open) ? u.open : {}; u.open[b.dataset.sec] = 1; renderCfg(); },
   'pk-top':() => { const pn = $('#cfg-panel'); if (pn) pn.scrollTo({top:0, behavior:'smooth'}); },
   'pk-goto':b => { const el = $(`#preview .q[data-qid="${CSS.escape(b.dataset.id)}"]`); if (!el){ toast('It isn’t on this version. Sections may be drawing at random, or it’s on another version.'); return; } el.scrollIntoView({block:'center', behavior:'smooth'}); el.classList.remove('pk-flash'); void el.offsetWidth; el.classList.add('pk-flash'); },
-  'pk-keep-order':() => { pkSecs(S.config).forEach(s => { s.shuffle = false; }); afterCfgChange(true); pkSay('Every version now keeps your order.'); },
+  'pk-keep-order':() => { pkEnsureManual(); S.config.keepOrder = true; afterCfgChange(true); pkSay('Every version now keeps your order.'); },
+  'pk-order':() => {
+    const c = S.config;
+    if (c.keepOrder){ c.keepOrder = false; if (!pkSecs(c).some(s => s.shuffle)) (c.sections || []).forEach(s => { s.shuffle = true; }); pkSay('Each version now mixes the question order.'); }
+    else { pkEnsureManual(); c.keepOrder = true; pkSay('Every version now keeps your order.'); }
+    afterCfgChange(true); requestAnimationFrame(() => { const sw = $('.pk-order'); if (sw) sw.focus({preventScroll:true}); });
+  },
   'pk-use-all':() => { const c = S.config; (c.sections || []).forEach(s => { s.count = 0; s.levels = {mild:0, medium:0, spicy:0}; }); c.target = ''; afterCfgChange(true); pkSay('Every question in the list is now on the test.'); },
   'pk-blank':async () => {
     if (!await keepCurrent()) return;
-    const secs = defaultConfig(S.bank, true).sections.map(s => Object.assign({}, s, {count:0, levels:{mild:0, medium:0, spicy:0}, shuffle:false}));
-    startDoc({title:'Untitled test', subtitle:'', docType:'test', versions:2, seed:rollSeedWord(), selected:[], assign:{}, overrides:{}, mods:[], target:'', courseLevel:'', sections:secs, manualOrder:true});
+    startDoc({title:'Untitled test', subtitle:'', docType:'test', versions:2, seed:rollSeedWord(), selected:[], assign:{}, overrides:{}, mods:[], target:'', courseLevel:'', sections:[], manualOrder:true, keepOrder:true});
     S.ui.tab = 'questions'; renderCfg(); const s = $('#pk-search'); if (s) s.focus();
     toast('Blank test ready. Drag problems onto it, or press Add.', 'success');
   },
@@ -9952,7 +10023,7 @@ function bdPool(){
 function bdCfg(){ const L = bdPrefs().course; return {courseLevel:L, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
 function bdInst(){
   const q = S.bank.find(x => x.id === BD.cur.id); if (!q) return null;
-  const inst = instantiate(q, mulberry32(BD.cur.seed), bdCfg()); inst.num = BD.n; inst.boxes = []; inst.fillPage = false; return inst;
+  const inst = instantiate(q, mulberry32(BD.cur.seed), bdCfg()); inst.num = BD.n; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; return inst;
 }
 const bdSeed = () => (Math.random() * 4294967296) >>> 0;
 function bdNext(){ if (typeof wbNewProblem === 'function') wbNewProblem();
@@ -10231,7 +10302,7 @@ async function bdSlipsDialog(){
   $('#board-root').hidden = false;
   if (!r) return;
   const cfg = bdCfg(), base = bdSeed(), insts = [];
-  for (let i = 0; i < r.n; i++){ const inst = instantiate(q, mulberry32((base + i * 7919) >>> 0), cfg); inst.num = i + 1; inst.boxes = []; inst.fillPage = false; insts.push(inst); }
+  for (let i = 0; i < r.n; i++){ const inst = instantiate(q, mulberry32((base + i * 7919) >>> 0), cfg); inst.num = i + 1; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; insts.push(inst); }
   const slip = inst => `<div class="slip"><div class="slip-h"><b>Exit ticket</b><span>Name ____________________</span><span class="slip-n">#${inst.num}</span></div>${questionHTML(inst, cfg, 'exam')}<div class="slip-work"></div></div>`;
   let h = '';
   for (let i = 0; i < insts.length; i += 4) h += `<div class="slips">${insts.slice(i, i + 4).map(slip).join('')}</div>`;
@@ -10629,7 +10700,7 @@ function practiceRun(data, root){
   const seed = () => (Math.random() * 4294967296) >>> 0;
   let cur = null, pick = st.pick || '', lastId = '';
   const strip = s => String(s).replace(/ \(±[^)]*\)/g, '');
-  const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.fillPage = false; return it; };
+  const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; return it; };
   // leaving a problem before it is solved or its answer is shown uses up a skip
   const isOpen = () => cur && !cur.solved && !cur.shown;
   const multiPart = it => it && it.type === 'numerical' && it.parts.length > 1;

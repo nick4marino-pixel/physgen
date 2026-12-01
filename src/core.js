@@ -314,8 +314,14 @@ const BOX_PRESETS = {
   'guess-picture':{name:'Givens, picture, work, answer', list:() => [mkBox('given','half','compact','inherit','Givens'), mkBox('unknown','half','compact','inherit','Unknowns'), mkBox('picture','full','compact','grid'), mkBox('work','full','standard','inherit','Show work & equations'), mkBox('answer','full','answer','blank')]},
   scaffold:{name:'Givens, equation, solve, answer', list:() => [mkBox('given','half','compact','blank','Givens'), mkBox('unknown','half','compact','blank','Unknowns / equation'), mkBox('work','full','standard','grid','Substitute & solve'), mkBox('answer','full','answer','blank')]},
   single:{name:'One work box', list:() => [mkBox('work','full','standard')]},
+  'work-answer':{name:'Work box and answer line', list:() => [mkBox('work','full','standard'), mkBox('answer','full','answer','blank')]},
+  fbd:{name:'Free-body diagram', list:() => [mkBox('picture','full','standard','blank','Free-body diagram')]},
+  'fbd-work':{name:'Free-body diagram and work', list:() => [mkBox('picture','half','standard','blank','Free-body diagram'), mkBox('work','half','standard','inherit','Equations and work')]},
+  sketch:{name:'Sketch or graph', list:() => [mkBox('picture','full','standard','grid','Sketch')]},
   none:{name:'No boxes', list:() => []},
 };
+// A part's own work space: 'default' (the exam's boxes), a layout name, 'none', or 'custom' boxes
+function partSpace(sp, def){ sp = sp || {}; const m = sp.mode || 'default'; if (m === 'default') return def || []; if (m === 'custom') return (Array.isArray(sp.list) ? sp.list : []).map(normBox); if (m === 'none' || !BOX_PRESETS[m]) return []; return BOX_PRESETS[m].list(); }
 function normBox(b){
   b = b || {};
   return {kind:BOX_KINDS[b.kind] ? b.kind : 'work', label:b.label ?? BOX_KINDS[b.kind] ?? 'Show work', width:b.width === 'half' ? 'half' : 'full',
@@ -388,6 +394,7 @@ function normalizeQuestion(raw){
   if (!q.image.mode) q.image.mode = q.image.src ? 'upload' : 'none';
   q.boxes = Object.assign({mode:'default', list:[]}, q.boxes || {});
   q.boxes.list = (q.boxes.list || []).map(normBox);
+  if (Array.isArray(q.parts)) q.parts.forEach(p => { if (p && p.space && typeof p.space === "object" && Array.isArray(p.space.list)) p.space.list = p.space.list.map(normBox); });
   q.fillPage = !!q.fillPage;
   q.level = LEVELS.includes(q.level) ? q.level : '';
   q.standards = q.standards ?? '';
@@ -572,10 +579,15 @@ function instantiate(q, rng, cfg, opts){
   else inst.image = null;
   const bm = q.boxes || {};
   let list = bm.mode === 'custom' ? bm.list : bm.mode === 'none' ? [] : q.type === 'numerical' ? (cfg.boxes || BOX_PRESETS.guess.list()) : [];
-  if (L && q.type === 'numerical' && (bm.mode || 'default') === 'default'){ if (L.scaffold) list = BOX_PRESETS.scaffold.list(); else if (L.open) list = BOX_PRESETS.single.list(); }
+  if (L && q.type === 'numerical' && ['default', 'parts'].includes(bm.mode || 'default')){ if (L.scaffold) list = BOX_PRESETS.scaffold.list(); else if (L.open) list = BOX_PRESETS.single.list(); }
   list = (list || []).map(normBox);
   if (M && M.space) list = list.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}));
-  inst.boxes = list;
+  inst.boxes = list; inst.partBoxes = null;
+  if (q.type === 'numerical' && bm.mode === 'parts'){ // each part gets its own work space
+    const grow = l => M && M.space ? l.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height})) : l;
+    inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? list : grow(partSpace(sp)); });
+    inst.boxes = [];
+  }
   return inst;
 }
 
@@ -655,7 +667,7 @@ function generateVersion(bank, cfg, letter, used, modified){
       const picked = new Set(shuffle(qs, pr).slice(0, cnt).map(q => q.id));
       qs = qs.filter(q => picked.has(q.id));
     }
-    if (sec.shuffle) qs = shuffle(qs, rngFor(seed, letter, 'order', sec.id));
+    if (sec.shuffle && !cfg.keepOrder) qs = shuffle(qs, rngFor(seed, letter, 'order', sec.id)); // "Keep my order" overrides every section
     qs = qs.filter(q => levelHas(q.courseLevels, LV)); // a question limited to other levels leaves this level's test
     if (qs.length) sections.push({sec, items:build(sec, qs)});
   }
@@ -796,8 +808,9 @@ function questionHTML(inst, cfg, mode, extraCls){
   body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst, key)}`;
   switch (inst.type){
     case 'numerical': {
-      const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span><span class="ans-u"><span class="ansline">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="pu">${esc(p.units)}</span></span></li>`;
-      if (split && !key) body += inst.parts.map(p => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`)}`).join('');
+      const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
+      if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, inst.parts.length > 1 ? `(${p.label})` : '')}`).join('');
+      else if (split && !key) body += inst.parts.map(p => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`)}`).join('');
       else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
       break;
     }
@@ -835,7 +848,7 @@ function questionHTML(inst, cfg, mode, extraCls){
       break;
   }
   if (!key && !split) body += boxesHTML(inst.boxes, cfg, '');
-  if (!key && inst.fillPage && !inst.boxes.length) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
+  if (!key && inst.fillPage && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length)) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
   const lineAns = inst.type === 'multiple-choice' || inst.type === 'multi-select' ? inst.options.filter(o => o.correct).map(o => o.letter).join('') : inst.type === 'true-false' ? (inst.answer ? 'T' : 'F') : null;
   const qBlank = lineAns != null ? `<span class="q-blank">${key ? `<span class="ans">${lineAns}</span>` : ''}</span>` : '';
   return `<div class="q q-${inst.type}${inst.fillPage && !key ? ' fill' : ''}${extraCls || ''}" data-qid="${esc(inst.id)}"><div class="q-num">${qBlank}<span class="qn-v">${inst.num}</span><span class="qn-d">.</span></div><div class="q-body">${body}</div></div>`;
@@ -1073,7 +1086,7 @@ function correctionsHTML(ver, cfg, name, resp, per){
     <p class="xh-dir"><b>Directions:</b> For each question, rework it in the box and explain what you will do differently next time.</p></header>`;
   if (!missed.length) h += `<p><b>Every question is correct. Nice work!</b></p>`;
   missed.forEach(({it, r}) => {
-    const shown = Object.assign({}, it, {boxes:[], fillPage:false});
+    const shown = Object.assign({}, it, {boxes:[], partBoxes:null, fillPage:false});
     h += questionHTML(shown, Object.assign({}, cfg, {vis:Object.assign({}, cfg.vis, {qPoints:true})}), 'exam').replace(/<\/div><\/div>$/, `<p class="your">Your answer: ${esc(String(resp[it.num] ?? '').trim() || 'blank')} · ${fmtNum(r.pts)} of ${fmtNum(r.max)} pts</p><div class="redo"><span class="redo-l">Rework</span></div><div class="explain"><span>What I will do differently:</span><span class="line"></span></div></div></div>`);
   });
   return h + `</div>`;

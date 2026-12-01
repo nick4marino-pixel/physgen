@@ -55,6 +55,7 @@ function pkPlace(id, secId, beforeId){
   PK.flash = id; afterCfgChange(true); pkFlashSoon();
   const sec = pkSecs(c).find(s => s.id === target);
   if (!wasOn) pkSay(`Added “${q.title}”${sec && sec.title ? ` to ${sec.title.replace(/:.*$/, '')}` : ''}.`);
+  else if (!c.keepOrder && pkSecs(c).some(s => s.shuffle)) pkSay('Moved. Turn on “Keep my order” to print the test in this order.');
 }
 function pkRemove(id){
   const c = S.config, q = S.bank.find(x => x.id === id);
@@ -88,18 +89,18 @@ function pkTrayHTML(){
       <div class="pk-sub">${draw ? `Each version draws at random from the ${n} below` : nv > 1 ? `${nv} versions, each with its own numbers` : 'Drag to reorder'}</div>${pkMixHTML(v)}</div>
       <button class="btn sm" data-act="pk-blank" title="Start an empty test and pick every question yourself">New blank test</button></div>`;
   if (draw) h += `<div class="pk-note"><span>Sections are set to draw questions at random, so not every question below lands on each version.</span>${n <= 80 ? `<button class="btn sm" data-act="pk-use-all">Use every question below</button>` : ''}</div>`;
-  const shuf = gs.filter(g => !g.other && g.sec.shuffle && g.ids.length > 1);
-  if (c.manualOrder && shuf.length) h += `<div class="pk-note"><span>${shuf.length === 1 ? esc(shortSec(shuf[0].sec, 0)) + ' mixes its' : 'Some sections mix their'} order on each version.</span><button class="btn sm" data-act="pk-keep-order">Keep my order</button></div>`;
+  if (n > 1) h += pkOrderHTML();
   if (!n) h += `<div class="pk-empty" data-pk-zone="empty"><div class="pk-empty-ic">${PK_IC.plus}</div><b>Drag problems here</b><span>or press <b>Add</b> on any problem below.</span></div>`;
   else gs.forEach((g, gi) => {
     if (g.other && !g.ids.length) return;
     const lim = u.open && u.open[g.sec.id] ? Infinity : 8, cnt = Math.floor(+g.sec.count || 0), lv = pkLevelSum(g.sec);
-    const chips = [!g.other && lv > 0 && !(+c.target > 0) ? `<span class="pk-chip">draws ${lv} by heat</span>` : '', !g.other && cnt > 0 && cnt < g.ids.length && !lv && !(+c.target > 0) ? `<span class="pk-chip">draws ${cnt} of ${g.ids.length}</span>` : '', !g.other && g.sec.shuffle && g.ids.length > 1 ? `<span class="pk-chip" title="Order is mixed on each version">shuffled</span>` : ''].join('');
+    const chips = [!g.other && lv > 0 && !(+c.target > 0) ? `<span class="pk-chip">draws ${lv} by heat</span>` : '', !g.other && cnt > 0 && cnt < g.ids.length && !lv && !(+c.target > 0) ? `<span class="pk-chip">draws ${cnt} of ${g.ids.length}</span>` : '', !g.other && g.sec.shuffle && !c.keepOrder && g.ids.length > 1 ? `<span class="pk-chip" title="Order is mixed on each version">shuffled</span>` : ''].join('');
     h += `<div class="pk-grp" data-sec="${esc(g.sec.id)}"><div class="pk-grp-h"><span class="pk-grp-t">${esc(g.other ? g.sec.title : shortSec(g.sec, gi))}</span><span class="pk-grp-n">${g.ids.length}</span>${chips}</div>`;
     if (!g.ids.length) h += `<div class="pk-slot-empty">Drop problems here</div>`;
     else h += `<ol class="pk-list">${g.ids.slice(0, lim).map(id => pkRowHTML(by.get(id))).join('')}</ol>${g.ids.length > lim ? `<button class="pk-more" data-act="pk-grp-all" data-sec="${esc(g.sec.id)}">Show all ${g.ids.length}</button>` : ''}`;
     h += `</div>`;
   });
+  if (n && !(c.sections || []).length) h += `<button class="pk-addsec" data-act="cfg-tab" data-tab="sections">+ Add sections <span>Split the test into parts with their own titles and instructions</span></button>`;
   return h + `</section>`;
 }
 const shortSec = (s, i) => String(s.title || '').trim() || (pkSecs(S.config).length > 1 ? `Section ${i + 1}` : 'Questions');
@@ -121,6 +122,12 @@ function pkBrowseHTML(){
     <label class="tog pk-hide"><input type="checkbox" id="pk-hide"${u.hide ? ' checked' : ''}>Hide problems already on the test</label>
     <div class="pk-pull" id="pk-pull">${pkPullHTML()}</div>
     <div id="pk-results">${pkResultsHTML()}</div></section>`;
+}
+// "Keep my order": one switch for the whole test. On, every version prints the list's order. Off, sections mix their order.
+function pkOrderHTML(){
+  const c = S.config, on = !!c.keepOrder, secs = pkSecs(c), some = secs.some(s => s.shuffle), all = secs.every(s => s.shuffle);
+  const d = on ? 'Every version prints the questions in the order below.' : !some ? 'Nothing mixes the order right now. Turn this on to lock it.' : all ? 'Each version mixes the order' + ((c.sections || []).length > 1 ? ' within each section' : '') + ', so neighbors can’t copy.' : 'Some sections mix their order on each version.';
+  return `<button type="button" class="pk-order" role="switch" aria-checked="${on}" aria-label="Keep my order" aria-describedby="pk-order-d" data-act="pk-order"><span class="pk-sw" aria-hidden="true"><span></span></span><span class="pk-order-t"><b>Keep my order</b><span class="pk-sub" id="pk-order-d">${d}</span></span></button>`;
 }
 function pkMixHTML(v){
   const its = v ? v.sections.flatMap(s => s.items) : []; if (!its.length) return '';
@@ -211,12 +218,17 @@ Object.assign(ACT, {
   'pk-grp-all':b => { const u = pkUI(); u.open = isObj(u.open) ? u.open : {}; u.open[b.dataset.sec] = 1; renderCfg(); },
   'pk-top':() => { const pn = $('#cfg-panel'); if (pn) pn.scrollTo({top:0, behavior:'smooth'}); },
   'pk-goto':b => { const el = $(`#preview .q[data-qid="${CSS.escape(b.dataset.id)}"]`); if (!el){ toast('It isn’t on this version. Sections may be drawing at random, or it’s on another version.'); return; } el.scrollIntoView({block:'center', behavior:'smooth'}); el.classList.remove('pk-flash'); void el.offsetWidth; el.classList.add('pk-flash'); },
-  'pk-keep-order':() => { pkSecs(S.config).forEach(s => { s.shuffle = false; }); afterCfgChange(true); pkSay('Every version now keeps your order.'); },
+  'pk-keep-order':() => { pkEnsureManual(); S.config.keepOrder = true; afterCfgChange(true); pkSay('Every version now keeps your order.'); },
+  'pk-order':() => {
+    const c = S.config;
+    if (c.keepOrder){ c.keepOrder = false; if (!pkSecs(c).some(s => s.shuffle)) (c.sections || []).forEach(s => { s.shuffle = true; }); pkSay('Each version now mixes the question order.'); }
+    else { pkEnsureManual(); c.keepOrder = true; pkSay('Every version now keeps your order.'); }
+    afterCfgChange(true); requestAnimationFrame(() => { const sw = $('.pk-order'); if (sw) sw.focus({preventScroll:true}); });
+  },
   'pk-use-all':() => { const c = S.config; (c.sections || []).forEach(s => { s.count = 0; s.levels = {mild:0, medium:0, spicy:0}; }); c.target = ''; afterCfgChange(true); pkSay('Every question in the list is now on the test.'); },
   'pk-blank':async () => {
     if (!await keepCurrent()) return;
-    const secs = defaultConfig(S.bank, true).sections.map(s => Object.assign({}, s, {count:0, levels:{mild:0, medium:0, spicy:0}, shuffle:false}));
-    startDoc({title:'Untitled test', subtitle:'', docType:'test', versions:2, seed:rollSeedWord(), selected:[], assign:{}, overrides:{}, mods:[], target:'', courseLevel:'', sections:secs, manualOrder:true});
+    startDoc({title:'Untitled test', subtitle:'', docType:'test', versions:2, seed:rollSeedWord(), selected:[], assign:{}, overrides:{}, mods:[], target:'', courseLevel:'', sections:[], manualOrder:true, keepOrder:true});
     S.ui.tab = 'questions'; renderCfg(); const s = $('#pk-search'); if (s) s.focus();
     toast('Blank test ready. Drag problems onto it, or press Add.', 'success');
   },
