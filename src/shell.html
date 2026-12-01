@@ -984,6 +984,143 @@ header .menu > summary{width:auto}
 .rp-n{white-space:nowrap}.rp-m,.rp-s{color:#475569;font-size:.88em}.rp-bar{display:inline-block;width:110px;height:9px;border-radius:5px;background:#e2e8f0;vertical-align:middle;overflow:hidden}.rp-bar>span{display:block;height:100%}
 .rp-next{margin:4px 0 0 1.2em;padding:0}.rp-sign{display:flex;gap:30px;margin-top:28px}.rp-sign span{flex:1;border-top:1px solid #334155;padding-top:3px;font-size:.85em;color:#475569}
 .paper.rp{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+/* ===================== Apple-style theme layer ===================== */
+:root{--brand:#0071e3;--brand-d:#0058b9;--ink:#1d1d1f;--muted:#6e6e73;--line:#e3e3e8;--bg:#f5f5f7;--panel:#fff;--soft:#eaf3ff;--hot:#d70015;
+  --sf:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Inter","Segoe UI",system-ui,sans-serif;
+  --sh1:0 1px 2px rgba(0,0,0,.04),0 1px 1px rgba(0,0,0,.02);--sh2:0 2px 6px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.06);--sh3:0 12px 40px rgba(0,0,0,.14),0 2px 8px rgba(0,0,0,.06);
+  --ease:cubic-bezier(.25,.1,.25,1);--spring:cubic-bezier(.32,.72,0,1)}
+body{font-family:var(--sf);font-size:15px;letter-spacing:-.006em;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility;background:var(--bg)}
+h1,h2,h3,.home-h,.dgl-head h1{letter-spacing:-.022em}
+::selection{background:rgba(0,113,227,.2)}
+:focus-visible{outline:3px solid rgba(0,113,227,.45);outline-offset:1px;border-radius:6px}
+*{scrollbar-width:thin;scrollbar-color:rgba(0,0,0,.22) transparent}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:rgba(0,0,0,.2);border-radius:10px;border:3px solid transparent;background-clip:content-box}::-webkit-scrollbar-thumb:hover{background-color:rgba(0,0,0,.35)}::-webkit-scrollbar-track{background:transparent}
+
+/* Header: frosted glass toolbar */
+header.sticky{background:rgba(255,255,255,.78)!important;-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);color:var(--ink)!important;border-bottom:1px solid rgba(0,0,0,.08);min-height:54px}
+header.sticky .font-bold{font-weight:650;letter-spacing:-.02em;font-size:18px}
+header :focus-visible{outline-color:rgba(0,113,227,.5)}
+#ws-nav{background:rgba(118,118,128,.12)!important;border-radius:10px!important;padding:2px!important;gap:0!important}
+.wsbtn{color:#1d1d1f;font-weight:500;font-size:13.5px;min-height:30px;padding:4px 13px;border-radius:8px;transition:background .2s var(--ease),box-shadow .2s var(--ease),color .2s}
+.wsbtn:hover{background:rgba(0,0,0,.04)}
+.wsbtn[aria-pressed=true]{background:#fff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+#save-state{color:var(--muted)!important}
+.sync-state{background:transparent;border:0;border-radius:8px;color:#1d1d1f;font-size:13px;padding:5px 9px;min-height:30px;transition:background .15s}
+.sync-state:hover,details[open]>.sync-state{background:rgba(0,0,0,.06)}
+.sync-state.off{color:#b25000}
+#backup-btn{background:var(--brand)!important;color:#fff!important;border-color:transparent!important;border-radius:980px;padding:4px 15px;font-weight:500}
+
+.hdr-logo-c{fill:var(--brand)}
+
+/* Banners */
+.tour-nudge{background:rgba(234,243,255,.85);border-bottom:1px solid rgba(0,113,227,.12);color:#003e7e}
+#backup-banner{background:#fff8e6}
+
+/* Buttons */
+.btn{border-radius:10px;border-color:rgba(0,0,0,.1);background:#fff;font-weight:500;letter-spacing:-.01em;box-shadow:var(--sh1);transition:background .15s var(--ease),border-color .15s,box-shadow .15s,transform .1s var(--ease)}
+.btn:hover{background:#fafafa;border-color:rgba(0,0,0,.16)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--brand);border-color:transparent;color:#fff;box-shadow:0 1px 2px rgba(0,113,227,.25)}
+
+.btn.primary:active{background:#006edb}
+.btn.danger{color:#c40012;border-color:rgba(215,0,21,.22)}
+.btn.danger:hover{background:#fff2f3}
+.btn.ghost{box-shadow:none}.btn.ghost:hover{background:rgba(0,0,0,.05)}
+.btn.sm{border-radius:8px}
+.btn.icon{border-radius:8px}
+
+/* Inputs */
+.inp{border-radius:10px;border-color:#d2d2d7;transition:border-color .15s,box-shadow .15s}
+.inp:hover{border-color:#b8b8bf}
+.inp:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(0,113,227,.16)}
+.inp::placeholder{color:#8e8e93}
+select.inp{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%236e6e73' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+.tog input{accent-color:var(--brand)}
+.fld-l{color:#424245;font-weight:600;letter-spacing:-.005em}
+
+/* Cards and surfaces */
+.card{border:0;border-radius:16px;box-shadow:var(--sh2);background:#fff}
+.card-h{border-bottom:1px solid rgba(0,0,0,.06);padding:14px 18px;font-weight:600;letter-spacing:-.01em}
+.card-b{padding:16px 18px}
+.help{color:var(--muted)}
+.chip{border-radius:6px;font-weight:500}
+
+/* Segmented controls (iOS style) */
+.seg{background:rgba(118,118,128,.12);border:0;border-radius:9px;padding:2px;gap:0;overflow:visible}
+.seg button{border:0!important;border-radius:7px;min-height:30px;font-size:13px;color:#1d1d1f;transition:background .2s var(--ease),box-shadow .2s var(--ease)}
+.seg button:hover:not([aria-pressed=true]){background:rgba(0,0,0,.04)}
+.seg button[aria-pressed=true]{background:#fff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12),0 0 0 .5px rgba(0,0,0,.04)}
+
+/* Tabs */
+.tabs{border-bottom:1px solid rgba(0,0,0,.08);gap:4px}
+.tabs button{font-weight:500;color:var(--muted);border-bottom-width:2px;transition:color .15s}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{color:var(--ink);font-weight:600;border-bottom-color:var(--ink)}
+
+/* Sidebars */
+body>main>aside{background:#fbfbfd!important;border-color:rgba(0,0,0,.08)!important}
+.qitem{border-radius:10px;transition:background .12s}
+.qitem:hover{background:rgba(0,0,0,.04)}
+.qitem[aria-current=true]{background:#fff;border-color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.1),0 0 0 .5px rgba(0,0,0,.05)}
+.splitter{opacity:.7}
+
+/* Menus */
+.menu-pop{border:.5px solid rgba(0,0,0,.12);border-radius:12px;background:rgba(255,255,255,.92);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px);box-shadow:var(--sh3);padding:5px;animation:pop-in .16s var(--spring)}
+.menu-pop>button,.menu-pop [role=menuitem]{border-radius:7px}
+.menu-pop>button:hover,.menu-pop [role=menuitem]:hover{background:rgba(0,0,0,.05)}
+.dgm{border:.5px solid rgba(0,0,0,.12);background:rgba(255,255,255,.92);-webkit-backdrop-filter:saturate(180%) blur(24px);backdrop-filter:saturate(180%) blur(24px)}
+@keyframes pop-in{from{opacity:0;transform:scale(.97) translateY(-3px)}to{opacity:1;transform:none}}
+
+/* Sheets (modals) */
+.mback{background:rgba(0,0,0,.28);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:fade-in .2s var(--ease)}
+.mbox{border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.25),0 0 0 .5px rgba(0,0,0,.06);animation:sheet-in .32s var(--spring)}
+.mbox h3{font-size:19px;font-weight:650;letter-spacing:-.02em;padding:20px 22px 6px}
+.mbody{padding:6px 22px 14px}
+.mact{border-top:0;padding:10px 22px 20px}
+.mact .btn{min-width:88px}
+@keyframes sheet-in{from{opacity:0;transform:translateY(14px) scale(.98)}to{opacity:1;transform:none}}
+@keyframes fade-in{from{opacity:0}to{opacity:1}}
+
+/* Toasts */
+#toast-root{bottom:22px;right:50%;transform:translateX(50%);align-items:center}
+.toast{background:rgba(29,29,31,.88);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-radius:14px;padding:11px 18px;font-weight:500;box-shadow:0 10px 30px rgba(0,0,0,.2);animation:toast-in .35s var(--spring)}
+.toast.error{background:rgba(196,0,18,.92)}.toast.success{background:rgba(29,29,31,.88)}
+.toast.success::before{content:'✓';display:inline-block;margin-right:8px;color:#30d158;font-weight:700}
+@keyframes toast-in{from{opacity:0;transform:translateY(12px) scale(.96)}to{opacity:1;transform:none}}
+
+/* Workspace transitions */
+body>main:not([hidden]){animation:ws-in .28s var(--ease)}
+@keyframes ws-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+/* Paper preview */
+.paper{box-shadow:0 1px 3px rgba(0,0,0,.06),0 10px 40px rgba(0,0,0,.08)!important;border-radius:3px}
+
+/* Home */
+#home-main{max-width:1080px!important;padding-top:40px!important;gap:28px!important}
+.home-h{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1.1;font-family:var(--sf)}
+.home-h+.help{font-size:15px;margin-top:6px!important}
+.home-acts{grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:14px}
+.home-act{grid-template-columns:44px 1fr;grid-template-rows:auto auto;column-gap:14px;row-gap:1px;align-items:center;border:0;border-radius:16px;padding:16px;background:#fff;box-shadow:var(--sh2);transition:transform .25s var(--spring),box-shadow .25s var(--ease)}
+.home-act:hover,.home-act:focus-visible{border-color:transparent;transform:translateY(-2px);box-shadow:0 4px 10px rgba(0,0,0,.05),0 16px 36px rgba(0,0,0,.09)}
+.home-act:active{transform:scale(.98)}
+.home-act b{font-size:15px;font-weight:600;letter-spacing:-.01em;align-self:end}
+.home-act .help{grid-column:2;font-size:13px;line-height:1.35;align-self:start}
+.ha-ic{grid-row:1/3;width:44px;height:44px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#fff;background:linear-gradient(180deg,var(--c1),var(--c2));box-shadow:inset 0 0 0 .5px rgba(0,0,0,.08),0 2px 6px -2px var(--c2)}
+.home-grid{gap:18px}
+.home-li{border-bottom-color:rgba(0,0,0,.06)}
+
+/* Tables */
+.gtab,.sgrid{border-radius:12px}
+.sgrid thead th{background:#fafafc}
+
+/* Empty-state callouts in main areas */
+.err-box,.warn-box,.ok-box{border-radius:12px}
+
+@media (prefers-reduced-motion:reduce){body>main:not([hidden]),.mbox,.mback,.menu-pop,.toast,.home-act{animation:none!important;transition:none!important}}
+@media (max-width:1023px){#toast-root{bottom:14px}.home-h{font-size:28px}#home-main{padding-top:20px!important}}
+body>main>aside .seg{display:flex}body>main>aside .seg button{flex:1 1 auto}
+.btn.primary:hover,#backup-btn:hover{background:#0066cc!important}
+.help code{color:#424245}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 </head>
@@ -991,9 +1128,9 @@ header .menu > summary{width:auto}
 <a href="#main-start" class="skip-link" id="skip-link">Skip to the main content</a>
 <header class="sticky top-0 z-30 flex flex-wrap items-center gap-3 px-4 py-2" style="background:var(--brand);color:#fff">
   <div class="flex items-baseline gap-2 mr-2">
-    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" class="self-center"><circle cx="13" cy="13" r="12" fill="#fff"/><path d="M5 18 Q9 4 13 13 T21 8" stroke="#1f4fd8" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M17.5 6.5 21 8 19.6 11.5" stroke="#e8452c" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" class="self-center"><circle cx="13" cy="13" r="12" class="hdr-logo-c" fill="#0071e3"/><path d="M5 18 Q9 4 13 13 T21 8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M17.5 6.5 21 8 19.6 11.5" stroke="#e8452c" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
     <span class="font-bold text-[17px] leading-tight">PhysGen</span>
-    <span class="hidden 2xl:inline text-[13px]" style="color:#c9d6ff">Exam, randomization &amp; rubric studio</span>
+    <span class="hidden 2xl:inline text-[13px]" style="color:var(--muted)">Exam, randomization &amp; rubric studio</span>
   </div>
   <nav id="ws-nav" class="flex gap-1 rounded-[10px] p-1" style="background:rgba(255,255,255,.12)" aria-label="Workspaces">
     <button class="wsbtn" data-act="ws" data-ws="home" id="ws-btn-home"><span class="ws-l">Home</span><span class="ws-s" aria-hidden="true">Home</span></button>

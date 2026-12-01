@@ -150,6 +150,7 @@ function modal({title, body, actions = [{label:'OK', kind:'primary', value:true}
   return new Promise(res => {
     const root = $('#modal-root'); const prevFocus = document.activeElement;
     root.innerHTML = `<div class="mback"><div class="mbox${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="m-title"><h3 id="m-title">${esc(title)}</h3><div class="mbody">${body}</div><div class="mact">${actions.map((a, i) => `<button class="btn ${a.kind || ''}" data-mi="${i}">${esc(a.label)}</button>`).join('')}</div></div></div>`;
+    { const mb = $(".mbody", root); if (mb && mb.scrollHeight > mb.clientHeight + 2){ mb.tabIndex = 0; mb.setAttribute("aria-label", title); } }
     const bg = ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)); bg.forEach(x => x.setAttribute('inert', ''));
     const close = v => { root.innerHTML = ''; bg.forEach(x => x.removeAttribute('inert')); document.removeEventListener('keydown', kd, true); if (prevFocus && prevFocus.focus) prevFocus.focus(); res(v); };
     const kd = e => { if (e.key === 'Escape'){ e.stopPropagation(); close(null); return; }
