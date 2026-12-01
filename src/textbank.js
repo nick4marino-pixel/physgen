@@ -223,6 +223,7 @@ function textbookLibrary(){
 }
 function textbookQuestions(){
   const lib = textbookLibrary(), out = [];
+  [typeof textbookLibrary2 === 'function' ? textbookLibrary2() : {}, typeof textbookLibrary3 === 'function' ? textbookLibrary3() : {}, typeof textbookLibrary4 === 'function' ? textbookLibrary4() : {}].forEach(more => Object.keys(more).forEach(k => { lib[k] = (lib[k] || []).concat(more[k]); }));
   TB_TOPICS.forEach(([key, topic, holt, walker, std]) => (lib[key] || []).forEach((q, i) => {
     out.push(Object.assign({id:`tb-${key}-${i + 1}`, topic, standards:std, explanation:'', chapters:holt === "—" ? `Walker Ch. ${walker}` : `Holt Ch. ${holt} · Walker Ch. ${walker}`, tbKey:key}, q));
   }));

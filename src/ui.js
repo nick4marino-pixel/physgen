@@ -656,7 +656,7 @@ function lookHTML(){
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
-  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['canvas-export', 'Export to Canvas as a quiz…', 'Formula questions with each student’s own numbers'], ['practice', 'Student practice page…', 'Self-checking link or file']]);
+  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file']]);
   $('#toolbar').innerHTML = `<div class="flex flex-wrap gap-2 items-center">
     <button class="btn sm primary" data-act="give-test" title="Save it, print it, and set up grading in one step">Give this ${esc(docName(S.config).toLowerCase())}…</button>
     <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;padding:4px 8px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
@@ -1125,7 +1125,7 @@ function renderGrade(){
       <div class="flex gap-3 text-[13px]"><button class="underline" data-act="rosters">Manage classes</button><button class="underline" data-act="sis-import">Import from SIS</button></div></div>
     <div class="grid gap-2">
       ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']], true)}
-      ${menuHTML('Export', [['g-gradebook', 'Export to gradebook…', 'PowerSchool, Infinite Campus, Skyward, Canvas, Google Classroom, or every question']])}
+      ${menuHTML('Export', [['g-gradebook', 'Export to gradebook…', 'Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question']])}
       ${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed']])}
       <button class="btn ghost danger" data-act="g-clear">Clear this version…</button></div>
     <details class="card card-b g-help"${S.ui.gHelpOpen ? ' open' : ''}><summary><b>How to enter answers</b></summary><div class="grid gap-1 mt-2"><span class="help">Multiple choice: a letter. Multiple select: letters (AC). True/false: T or F. Numbers: the value, with parts separated by “;”. Fill-in and labels: words separated by “;”. Matching and ranking: letters in order. Short answer: points earned.</span><span class="help">Cells turn green (right), yellow (partial) or red (wrong). The ✓ button opens the rubric so you can tick the steps a student earned.</span></div></details>`;
@@ -1215,10 +1215,10 @@ const META_COL = /^(timestamp|time|date|submitted|score|points|total|grade|email
 async function resultsImportDialog(){
   const v = gradeVer(); if (!v) return; const items = gradeItems(v);
   const t = await modal({title:`Import results, Version ${v.letter}`, wide:true,
-    body:`<p class="help">Works with a Google Forms responses sheet (File → Download → CSV, or copy the cells), and with most LMS quiz exports (Canvas, Schoology, Microsoft Forms). One row per student, one column per question.</p>
+    body:`<p class="help">Works with the responses from a PhysGen Google Classroom quiz or any Google Form (Responses → ⋮ → Download responses), and with most other quiz exports. Parts of the same question (3a, 3b…) are joined automatically. One row per student, one column per question.</p>
       <input type="file" id="im-file" accept=".csv,.tsv,.txt" class="mb-2"><textarea class="inp mono" id="im-text" rows="9" placeholder="Paste the sheet here, including the header row"></textarea>`,
     onOpen:root => { $('#im-file', root).addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('#im-text', root).value = await readFileText(f); }); },
-    actions:[{label:'Cancel', value:null}, {label:'Next: match columns', kind:'primary', run:root => { const rows = parseCSV($('#im-text', root).value); if (rows.length < 2){ toast('Paste or choose a file with a header row and at least one student', 'error'); return false; } return rows; }}]});
+    actions:[{label:'Cancel', value:null}, {label:'Next: match columns', kind:'primary', run:root => { const rows = parseCSV($('#im-text', root).value); if (rows.length < 2){ toast('Paste or choose a file with a header row and at least one student', 'error'); return false; } return joinPartColumns(rows); }}]});
   if (!t) return;
   const head = t[0].map(x => String(x).trim()), body = t.slice(1);
   const nameCols = head.map((h, i) => ({h, i})).filter(x => /name|student/i.test(x.h) && !/user/i.test(x.h));
@@ -1245,7 +1245,7 @@ async function resultsImportDialog(){
 }
 
 /* ---------- Gradebook export ---------- */
-const GB_FORMATS = [['simple', 'Simple: Name, Points, Percent'], ['sis', 'PowerSchool, Infinite Campus, Skyward: Student ID, Last, First, Score'], ['canvas', 'Canvas gradebook import'], ['classroom', 'Google Classroom (by email)'], ['detail', 'Every question (item detail)']];
+const GB_FORMATS = [['simple', 'Simple: Name, Points, Percent'], ['sis', 'PowerSchool, Infinite Campus, Skyward: Student ID, Last, First, Score'], ['classroom', 'Google Classroom (by email)'], ['detail', 'Every question (item detail)']];
 function rosterIdFor(st){ if (st.sid) return st.sid; const r = S.rosters.find(x => x.name === st.className); return r && r.ids ? r.ids[st.name.trim().toLowerCase()] || '' : ''; }
 function splitName(n){ n = String(n || '').trim(); if (n.includes(',')){ const [l, f] = n.split(',', 2); return {first:f.trim(), last:l.trim()}; } const p = n.split(/\s+/); return {first:p.slice(0, -1).join(' ') || p[0], last:p.length > 1 ? p[p.length - 1] : ''}; }
 function gradebookCSV(fmt, kind, assign){
@@ -1498,7 +1498,7 @@ const CMDS = [
   ['Go to the question bank', 'ws bank', () => setWs('bank')], ['Go to the test generator', 'ws gen make exam', () => setWs('gen')],
   ['Go to grading', 'ws grade enter answers', () => setWs('grade')], ['Go to the test library', 'ws lib saved tests', () => setWs('lib')], ['Go to data', 'ws data analysis results', () => setWs('data')],
   ['Add a question', 'new create', () => { setWs('bank'); ACT['add-q'](); }],
-  ['Export the test to Canvas (QTI quiz)', 'canvas lms qti quiz export formula', () => canvasDialog()],
+  ['Give the test in Google Classroom (Forms quiz)', 'google classroom forms quiz online assign lms', () => classroomDialog()],
   ['Student practice page (self-checking, new numbers each try)', 'practice online students link self check mastery', () => practiceDialog()],
   ['Board problem: a random problem to put up for the class', 'board random review warm up project projector bell ringer', () => boardOpen()],
   ['New numbers for the whole test', 'reroll values randomize', () => ACT['rr-all']()],
@@ -1507,7 +1507,7 @@ const CMDS = [
   ['Backup and restore', 'backup restore point', () => backupDialog()],
   ['Share or import questions', 'pack export import json hub', () => hubDialog()],
   ['Scan bubble sheets', 'scan camera phone print', () => { setWs('grade'); ACT['g-scan'](); }],
-  ['Export to gradebook', 'csv powerschool canvas classroom', () => { setWs('grade'); ACT['g-gradebook'](); }],
+  ['Export to gradebook', 'csv powerschool google classroom', () => { setWs('grade'); ACT['g-gradebook'](); }],
   ['Import Google Forms or LMS results', 'csv import', () => { setWs('grade'); ACT['g-import'](); }],
   ['Phone scanner (use this on your phone)', 'phone camera scan bubble mobile', () => phoneScanner()],
   ['Paste phone scans', 'phone codes scan bubble', () => { setWs('grade'); phonePasteDialog(); }],
@@ -1956,6 +1956,7 @@ async function giveTestDialog(){
         <button class="boxrow gv-opt" data-v="print"><b>Print the tests and answer keys</b><span class="help">Every version, each followed by its key.</span></button>
         <button class="boxrow gv-opt" data-v="print-exams"><b>Print the tests only</b><span class="help">Every version. Print keys later from the Print menu or the library.</span></button>
         <button class="boxrow gv-opt" data-v="sheets"><b>Print bubble sheets</b><span class="help">With each student’s name and scan code when you choose a class.</span></button>
+        <button class="boxrow gv-opt" data-v="classroom"><b>Give it online in Google Classroom</b><span class="help">Makes a Google Forms quiz with the same numbers, to attach to a Quiz assignment.</span></button>
         <button class="boxrow gv-opt" data-v="grade"><b>Start grading</b><span class="help">Opens Grading for this test${S.rosters.length ? ' with the class list filled in' : ''}.</span></button></div>`,
     onOpen:root => { $$('.gv-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="0"]', root).click(); }); },
     actions:[{label:'Done', value:null, run:root => { const v = root.dataset.pick || 'done'; delete root.dataset.pick; return {v, cls:$('#gv-class', root).value, date:$('#gv-date', root).value}; }}]});
@@ -1966,6 +1967,7 @@ async function giveTestDialog(){
   S.statsDirty = true; saveSoon();
   if (r.v === 'print' || r.v === 'print-exams'){ S.ui.printScope = r.v === 'print' ? 'exams+keys' : 'exams'; ACT['print-all'](); }
   else if (r.v === 'sheets'){ setWs('grade'); scanDialog(); }
+  else if (r.v === 'classroom') classroomDialog();
   else if (r.v === 'grade'){ setWs('grade'); const bk = gradeBook(); if (cls && !bk.students.length) ACT['g-fill'](); }
   else toast('Ready. Print or grade it any time from the library.', 'success');
 }
@@ -2278,7 +2280,7 @@ const HELP = {
     ['Quick entry', 'Type all of a student’s answers in one line and press Enter. Letters for multiple choice and true/false can run together (BTCA). Separate other answers with spaces and use “;” inside one answer (12;5).'],
     ['Scan with a phone', 'Print bubble sheets, then on your phone open this page and choose Grading → Open the phone scanner. Photograph the sheets, tap Share to send the codes to yourself, and paste them here under Enter answers → Paste phone scans.'],
     ['Import', 'Google Forms: Responses → the green Sheets icon → File → Download → CSV, then import it here. Answers written out in words become letters automatically.'],
-    ['Gradebook export', 'Add student IDs or emails to your classes (“Ava Chen, 104233”) so PowerSchool, Infinite Campus, Canvas or Google Classroom can match students.'],
+    ['Gradebook export', 'Add student IDs or emails to your classes (“Ava Chen, 104233”) so Google Classroom, PowerSchool or Infinite Campus can match students.'],
     ['Fix scoring', 'In the item analysis, “Fix scoring” changes the key, accepts a second answer, gives full credit or drops a question, for this test or every test that used it.']]],
   lib:['Test library', [
     ['Saving', 'Save a test from the generator when you give it. The library keeps the exact questions and settings, so grades always match what students saw.'],
