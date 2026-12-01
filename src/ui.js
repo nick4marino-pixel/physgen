@@ -530,7 +530,8 @@ function renderCfg(){
     const sel = new Set(c.selected); const chosen = S.bank.filter(q => sel.has(q.id));
     const byTopic = {}; S.bank.forEach(q => (byTopic[q.topic || 'No topic'] = byTopic[q.topic || 'No topic'] || []).push(q));
     const secOpts = `<option value="">Auto</option>` + c.sections.map((s, i) => `<option value="${esc(s.id)}">${esc(s.title || 'Section ' + (i + 1))}</option>`).join('');
-    h += `${F('Exam title', CI('title', c.title))}
+    h += `${docSetupHTML(c)}
+      ${F(docName(c) + ' title', CI('title', c.title))}
       ${F('Subtitle (optional)', CI('subtitle', c.subtitle, 'placeholder="e.g. Chapters 2–5"'))}
       <div class="grid grid-cols-2 gap-3">${F('Course or class', CI('course', c.course))}${F('Date (optional)', CI('date', c.date, 'placeholder="e.g. Dec 4"'))}</div>
       ${F('Directions for students', CT('directions', c.directions, 2))}
@@ -655,7 +656,7 @@ function renderToolbar(){
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
   const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS']]);
   $('#toolbar').innerHTML = `<div class="flex flex-wrap gap-2 items-center">
-    <button class="btn sm primary" data-act="give-test" title="Save this test, print it, and set up grading in one step">Give this test…</button>
+    <button class="btn sm primary" data-act="give-test" title="Save it, print it, and set up grading in one step">Give this ${esc(docName(S.config).toLowerCase())}…</button>
     <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;padding:4px 8px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
@@ -1504,6 +1505,8 @@ const CMDS = [
   ['Improve this question with AI', 'ai claude gemini fix answer formula distractors', () => aiFixDialog()],
   ['AI assistant settings', 'ai claude gemini api key', () => aiSetupDialog()],
   ['Questions by textbook chapter (Holt / Walker)', 'textbook holt walker pearson chapter question set', () => textbookDialog()],
+  ['New homework set', 'homework problem set assignment practice', () => docNewDialog('homework')],
+  ['Review sheet for this test', 'review study guide practice test', () => docReviewDialog()],
   ['Import from slides, docs or tests', 'google drive slides docs powerpoint word pdf import problems worksheet', () => docImportDialog()],
   ['Google Drive setup', 'google drive connect settings', () => driveSetupDialog()],
   ['Remove sample questions', 'sample delete clear starter example', () => ACT['remove-samples']()],

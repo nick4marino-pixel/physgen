@@ -5,6 +5,23 @@ const LEVELS = ['mild','medium','spicy'];
 const LEVEL_LABEL = {mild:'Mild', medium:'Medium', spicy:'Spicy'};
 const LEVEL_ICON = {mild:'🌶', medium:'🌶🌶', spicy:'🌶🌶🌶'};
 const MOD_FLAGS = {largePrint:'Large print (125%+)', contrast:'High contrast', reduce:'Fewer choices (answer + 2 distractors)', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', oneCol:'One-column choices'};
+const DOC_TYPES = {test:'Test', homework:'Homework', review:'Review'};
+const docName = cfg => DOC_TYPES[(cfg && cfg.docType) || 'test'] || 'Test';
+// Answers printed at the back of homework and review sheets so students can check themselves
+function answersHTML(ver, cfg){
+  const mode = cfg.answersAtEnd || 'none'; if (mode === 'none' || (cfg.docType || 'test') === 'test') return '';
+  const items = ver.sections.flatMap(s => s.items);
+  const row = it => {
+    let h = `<li><span class="an-n">${it.num}.</span><span class="an-a">${keyAnswer(it).replace(/ \(±[^)]*\)/g, '')}</span>`;
+    if (mode === 'worked'){
+      if (it.type === 'numerical') h += it.parts.map(p => `<div class="an-w">${esc(p.label)}) ${esc(p.raw.expr)} = ${esc(p.subst)}</div>`).join('');
+      if (it.explanation) h += `<div class="an-w">${it.explanation}</div>`;
+      if ((it.type === 'multiple-choice' || it.type === 'multi-select')) { const w = it.options.filter(o => o.correct && o.why).map(o => o.why); if (w.length) h += `<div class="an-w">${esc(w.join(' '))}</div>`; }
+    }
+    return h + '</li>';
+  };
+  return `<section class="sec pb ans-sec"><div class="keep"><h2 class="sec-title"><span>${mode === 'worked' ? 'Answers and solutions' : 'Answers'}</span></h2><p class="sec-inst">Check your work after you try each problem.</p></div><ol class="ans-list">${items.map(row).join('')}</ol></section>`;
+}
 const COURSE_LEVELS = [['regular','Regular'],['honors','Honors'],['ap','AP']];
 const LEVEL_FLAGS = {hints:'Show hints written on questions', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
 const LEVEL_SEED = {regular:'REG', honors:'HON', ap:'AP'};
@@ -669,7 +686,7 @@ function headerHTML(ver, cfg, mode, opts){
   const sheetTitle = mode === 'sheet' ? ' · Answer sheet' + (opts && opts.key ? ' key' : '') : '';
   const titleBlock = `<div class="xh-tb">${logo}<div><h1${ed(opts, 'title')}>${title}${sheetTitle}</h1>${sub || (opts && opts.editable) ? `<p${edc(opts, 'subtitle', 'xh-subt')}>${sub}</p>` : ''}${meta ? `<p class="xh-meta">${meta}</p>` : ''}</div></div>`;
   if (!student){
-    const kind = mode === 'key' ? 'Answer key' : 'Worked rubric';
+    const kind = (cfg.docType && cfg.docType !== 'test' ? docName(cfg) + ' ' : '') + (mode === 'key' ? (cfg.docType && cfg.docType !== 'test' ? 'answer key' : 'Answer key') : (cfg.docType && cfg.docType !== 'test' ? 'worked rubric' : 'Worked rubric'));
     const LVh = levelOf(cfg);
     return `<header class="xh xh-teacher"><div class="xh-row">${titleBlock}${badge}</div><div class="xh-sub">${kind}${LVh ? ' · ' + esc(LVh.name) + ' level' : ''} · ${ver.count} questions · ${fmtNum(ver.total)} points</div></header>`;
   }
@@ -801,6 +818,7 @@ function examHTML(ver, cfg, opts){
   });
   if (r.position === 'end' || !r.position) h += refSheetHTML(cfg);
   if (r.position === 'separate'){ const rs = refSheetHTML(cfg, true); if (rs) h += `<div class="pb"></div>${rs}`; }
+  h += answersHTML(ver, cfg);
   return h + footerHTML(ver, cfg) + `</div>`;
 }
 function keyHTML(ver, cfg){
