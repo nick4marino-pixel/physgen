@@ -85,6 +85,8 @@ function practiceRun(data, root){
   const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.fillPage = false; return it; };
   // leaving a problem before it is solved or its answer is shown uses up a skip
   const isOpen = () => cur && !cur.solved && !cur.shown;
+  const multiPart = it => it && it.type === 'numerical' && it.parts.length > 1;
+  const partState = () => cur.pt || (cur.pt = cur.inst.parts.map(() => ({tries:0, ok:false, out:false, fb:'', v:''})));
   function trySkip(){
     if (!isOpen() || +O.skips < 0) return true;
     if (skipsLeft() <= 0){ cur.feedback = `<span class="pr-warn">${+O.skips === 0 ? 'Skipping is turned off for this set.' : 'You’ve used all your skips.'} Finish this problem to go on.</span>`; const fb = $('.pr-fb'); if (fb) fb.innerHTML = cur.feedback; return false; }
@@ -114,6 +116,7 @@ function practiceRun(data, root){
     return '';
   }
   function inputsHTML(it){
+    if (it.type === 'numerical' && it.parts.length > 1 && cur && it === cur.inst){ const pt = partState(); return it.parts.map((p, i) => { const S1 = pt[i], lock = S1.ok || S1.out || cur.solved || cur.shown; return `<div class="pr-row pr-row-m"><label class="pr-lbl" for="pr-in-${i}">${esc(p.label)})</label><input class="pr-in" id="pr-in-${i}" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer for part ${esc(p.label)}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span>${lock ? '<span></span>' : `<button type="button" class="pr-btn pr-pchk" data-a="checkpart" data-i="${i}">Check ${esc(p.label)}</button>`}<div class="pr-pfb" data-pf="${i}" role="status" aria-live="polite">${S1.fb || ''}</div></div>`; }).join(''); }
     if (it.type === 'numerical') return it.parts.map((p, i) => `<label class="pr-row"><span class="pr-lbl">${it.parts.length > 1 ? esc(p.label) + ')' : 'Answer'}</span><input class="pr-in" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer${it.parts.length > 1 ? ' for part ' + esc(p.label) : ''}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span></label>`).join('');
     if (it.type === 'multiple-choice' || it.type === 'multi-select') return `<div class="pr-opts" role="group" aria-label="Choices">${it.options.map(o => `<label class="pr-opt"><input type="${it.type === 'multi-select' ? 'checkbox' : 'radio'}" name="pr-o" value="${o.letter}"><b>${o.letter}</b></label>`).join('')}</div>`;
     if (it.type === 'true-false') return `<div class="pr-opts" role="group" aria-label="True or false"><label class="pr-opt"><input type="radio" name="pr-o" value="T"><b>True</b></label><label class="pr-opt"><input type="radio" name="pr-o" value="F"><b>False</b></label></div>`;
@@ -151,8 +154,8 @@ function practiceRun(data, root){
     const canEx = O.example && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
     const canReveal = !done && O.reveal !== 'never' && (!limited() ? cur.tries >= (+O.revealAfter || 3) : O.reveal === 'button' && cur.tries >= (+O.revealAfter || 3));
     const left = limited() ? Math.max(0, +O.attempts - cur.tries) : null;
-    root.innerHTML = header() + `<main class="pr-card"><div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${left} attempt${left === 1 ? '' : 's'} left</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
-      <form class="pr-form${done ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done ? '' : `<div class="pr-acts"><button class="pr-btn pr-go" type="submit">Check</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
+    root.innerHTML = header() + `<main class="pr-card"><div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
+      <form class="pr-form${done ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done ? '' : `<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
@@ -168,12 +171,53 @@ function practiceRun(data, root){
     $$('.pr-in', f).forEach((x, i) => { x.value = V.v[i] ?? ''; x.className = V.cls[i] || x.className; x.disabled = lock; });
     $$('input[name=pr-o]', f).forEach((x, i) => { x.checked = !!V.sel[i]; x.disabled = lock; });
     $$('.pr-mark', f).forEach((x, i) => { x.textContent = V.m[i] || ''; });
+    if (cur.pt) $$('.pr-in', f).forEach((x, i) => { const S1 = cur.pt[i]; if (S1 && (S1.ok || S1.out)) x.disabled = true; });
     if (lock && (cur.inst.type === 'multiple-choice' || cur.inst.type === 'multi-select' || cur.inst.type === 'true-false')){
       const right = cur.inst.type === 'true-false' ? [cur.inst.answer ? 'T' : 'F'] : cur.inst.options.filter(o => o.correct).map(o => o.letter);
       $$('.pr-opt', f).forEach(l => { const inp = $('input', l); if (right.includes(inp.value)) l.classList.add('right'); else if (inp.checked) l.classList.add('wrong'); });
     }
   }
+  function checkParts(idxs){
+    const it = cur.inst, f = $('.pr-form'); if (!f) return;
+    const pt = partState(), ins = $$('.pr-in', f), T = st.topics[cur.q.topic || 'General'];
+    idxs = idxs.filter(i => !pt[i].ok && !pt[i].out);
+    const filled = idxs.filter(i => ins[i] && ins[i].value.trim());
+    if (!filled.length){ cur.feedback = `<span class="pr-warn">${idxs.length === 1 ? 'Enter an answer for that part first.' : 'Enter an answer first.'}</span>`; $('.pr-fb').innerHTML = cur.feedback; return; }
+    let decoyHit = false, anyMiss = false; T.tried++;
+    filled.forEach(i => { const x = ins[i], v = parseNum(x.value), p = it.parts[i], P1 = pt[i]; P1.tries++; P1.v = x.value;
+      const ok = withinTol(p, v), mk = $(`[data-m="${i}"]`, f);
+      if (mk) mk.textContent = ok ? '✓' : '✗'; x.classList.toggle('ok', ok); x.classList.toggle('bad', !ok);
+      if (ok){ P1.ok = true; P1.fb = '<span class="pr-ok">✓ Correct</span>'; return; }
+      anyMiss = true;
+      const dp = cur.decoy && cur.decoy.parts[i]; if (dp && isFinite(v) && withinTol(dp, v)) decoyHit = true;
+      let tip = '';
+      if (!isFinite(v)) tip = 'Type a number.';
+      else { const m = mistakeMatch(it, i, v); if (m && m.label) tip = esc(m.label); else if (p.units && isFinite(p.value) && p.value !== 0){ const ratio = v / p.value; if ([1e3, 1e-3, 100, 0.01, 1e6, 1e-6].some(k => Math.abs(ratio / k - 1) < 0.02)) tip = 'Check your unit conversions.'; } }
+      if (dp && isFinite(v) && withinTol(dp, v)) tip = 'That was worked out with different numbers than the ones in your problem.';
+      if (limited() && P1.tries >= +O.attempts){ P1.out = true; P1.fb = `<span class="pr-bad">Out of attempts.</span> The answer is ${texWrap(`<b>${texQty(p.display)}</b>${p.units ? (p.units === '°' ? '<sup class="tx-deg">∘</sup>' : `<span class="tx-u">${texUnit(p.units)}</span>`) : ''}`)}`; }
+      else { const l = limited() ? +O.attempts - P1.tries : null; P1.fb = `<span class="pr-bad">Not yet.</span>${tip ? ' ' + tip : ''}${l != null ? ` ${l} attempt${l === 1 ? '' : 's'} left for this part.` : ''}`; }
+    });
+    if (decoyHit && !cur.flagged){ cur.flagged = true; st.flags = (st.flags || 0) + 1; }
+    cur.tries = Math.max(...pt.map(x => x.tries)); if (anyMiss){ cur.missed = true; T.streak = 0; }
+    const all = pt.every(x => x.ok), fin = pt.every(x => x.ok || x.out), left = pt.filter(x => !x.ok && !x.out).length;
+    if (all){
+      const firstTry = pt.every(x => x.tries === 1) && !cur.example && !(cur.hint && O.hintCost);
+      cur.solved = true; T.right++; st.solved++; if (firstTry) st.first++;
+      if (firstTry){ T.streak++; if (T.streak >= need && !T.done){ T.done = true; cur.feedback = `<span class="pr-ok">✓ Correct! You mastered ${esc(cur.q.topic || 'this topic')}.</span>`; } else cur.feedback = `<span class="pr-ok">✓ Correct!</span> ${T.done ? '' : `${T.streak} of ${need} in a row.`}`; }
+      else { T.streak = Math.max(0, T.streak); cur.feedback = `<span class="pr-ok">✓ Correct!</span> Get the next one right on the first try to build your streak.`; }
+      if (!firstTry && cur.hint && O.hintCost && T.streak === 0) cur.feedback += ' (You used a hint, so this one doesn’t count toward your streak.)';
+    } else if (fin){
+      cur.shown = true; cur.out = true;
+      cur.feedback = `<span class="pr-bad">Partly right, and you’re out of attempts.</span> Here’s the correct answer and how to get it. Read it, then try a new problem.`;
+    } else cur.feedback = anyMiss ? `${decoyHit ? 'Use the numbers shown on this page. ' : ''}Fix the part${filled.length > 1 ? 's' : ''} marked ✗, or go on to the next part.` : `<span class="pr-ok">✓ Nice.</span> ${left} part${left === 1 ? '' : 's'} to go.`;
+    if (st.open){ if (cur.solved || cur.shown) st.open = null; else { st.open.tries = cur.tries; st.open.pt = pt; } }
+    save(); snap(); if (complete()){ render(); window.scrollTo(0, 0); return; }
+    render();
+    if (cur.shown){ const sl = $('.pr-sol'); if (sl) sl.scrollIntoView({behavior:'smooth', block:'start'}); }
+    const nb = cur.solved || cur.shown ? $('[data-a=next]') : ($('.pr-in.bad:not(:disabled)') || $$('.pr-in').find(x => !x.disabled)); if (nb) nb.focus({preventScroll:!!cur.shown});
+  }
   function check(){
+    if (multiPart(cur.inst)) return checkParts(cur.inst.parts.map((_, i) => i));
     const it = cur.inst, f = $('.pr-form'); if (!f) return;
     let resp = '';
     if (it.type === 'numerical' || it.type === 'fill-blank') resp = $$('.pr-in', f).map(x => x.value.trim()).join(';');
@@ -211,6 +255,7 @@ function practiceRun(data, root){
   }
   root.addEventListener('submit', e => { e.preventDefault();
     if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '); if (v.length < 2) return; st.name = v; st.started = st.started || new Date().toISOString(); save(); render(); return; }
+    const ae = document.activeElement; if (cur && multiPart(cur.inst) && ae && ae.classList.contains('pr-in') && ae.dataset.i != null){ checkParts([+ae.dataset.i]); return; }
     check(); });
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -218,6 +263,7 @@ function practiceRun(data, root){
     const a = b.dataset.a;
     if (a === 'next'){ if (trySkip()) next(false); }
     else if (a === 'skip'){ if (trySkip()) next(false); }
+    else if (a === 'checkpart'){ checkParts([+b.dataset.i]); }
     else if (a === 'cert'){ view = 'cert'; render(); window.scrollTo(0, 0); }
     else if (a === 'keep'){ view = ''; next(false); }
     else if (a === 'dlcert'){ certPNG().toBlob(bl => dl(`Certificate - ${(data.title || 'Practice').replace(/[^\w\- ]+/g, '')} - ${(st.name || 'Student').replace(/[^\w\- ]+/g, '')}.png`, bl), 'image/png'); }
@@ -257,7 +303,7 @@ function practiceRun(data, root){
   root.addEventListener('dragstart', e => { if (O.aiGuard !== 'off' && e.target.closest && e.target.closest('.pr-paper')) e.preventDefault(); });
   if (O.aiGuard === 'block') root.classList.add('pr-nocopy');
   root._cur = () => cur;
-  if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; } }
+  if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; if (st.open.pt && multiPart(cur.inst) && st.open.pt.length === cur.inst.parts.length){ cur.pt = st.open.pt; cur.vals = {v:cur.pt.map(x => x.ok || x.out ? x.v : ''), sel:[], m:cur.pt.map(x => x.ok ? '✓' : x.out ? '✗' : ''), cls:cur.pt.map(x => 'pr-in' + (x.ok ? ' ok' : x.out ? ' bad' : ''))}; } } }
   render();
 }
 const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter,system-ui,sans-serif;color:#14161b}
@@ -266,6 +312,10 @@ const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter
 .pr-prog{height:10px;background:#e3e8f2;border-radius:99px;overflow:hidden;max-width:420px}.pr-prog span{display:block;height:100%;background:#2f9e5b}
 .pr-sm{font-size:13px;color:#5b6475}
 .pr-noskip{align-self:center;padding:0 4px}
+.pr-row.pr-row-m{grid-template-columns:3em minmax(0,200px) minmax(3em,max-content) 1.5em max-content 1fr;margin-bottom:4px}
+.pr-row-m .pr-pchk{padding:6px 12px;font-size:14px}
+.pr-pfb{grid-column:2/-1;font-size:14px;min-height:0}.pr-pfb:empty{display:none}
+@media (max-width:560px){.pr-row.pr-row-m{grid-template-columns:2.4em minmax(0,1fr) auto 1.2em}.pr-row-m .pr-pchk{grid-column:2/-1;justify-self:start}}
 .pr-nocopy .pr-paper,.pr-nocopy .pr-ex{-webkit-user-select:none;user-select:none}
 .pr-chips{display:flex;flex-wrap:wrap;gap:6px}
 .pr-chip{border:1px solid #cdd5e3;background:#fff;border-radius:99px;padding:6px 12px;font:500 14px Inter,system-ui,sans-serif;cursor:pointer;color:#14161b}
