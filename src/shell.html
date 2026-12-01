@@ -1811,6 +1811,19 @@ html.dk .pk-sw{background:#48484a}html.dk .pk-sw span{background:#f2f2f7}
 .pv-q:hover .wb-rs,.pv-q:focus-within .wb-rs{opacity:.55}.wbox:hover>.wb-rs,.wb-rs:focus-visible,.wbox.wb-on>.wb-rs{opacity:1}
 .wb-rs:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 @media (hover:none){.pv-q .wb-rs{opacity:.55}}
+.pv-q .wb-empty[hidden]{display:block;border:0;margin:0}
+.wb-add{display:block;margin:.3em 0 0;padding:1px 9px;font:600 11px/1.6 Inter,system-ui,sans-serif;color:var(--brand,#1f4fd8);background:#fff;border:1px dashed var(--brand,#1f4fd8);border-radius:6px;opacity:0;cursor:pointer;transition:opacity .15s}
+.pv-q:hover .wb-add,.pv-q:focus-within .wb-add,.wb-add:focus-visible{opacity:1}.wb-add:hover{background:#eef3ff}
+.wb-tools{position:absolute;top:2px;right:3px;display:flex;gap:3px;opacity:0;transition:opacity .15s;z-index:3}
+.wbox:hover>.wb-tools,.wbox:focus-within>.wb-tools{opacity:1}
+.wb-tb{min-width:22px;height:20px;padding:0 5px;font:700 11px/18px Inter,system-ui,sans-serif;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:5px;cursor:pointer}
+.wb-tb:hover{border-color:var(--brand,#1f4fd8);color:var(--brand,#1f4fd8)}.wb-x:hover{border-color:#b91c1c;color:#b91c1c;background:#fef2f2}
+.wb-tb:focus-visible,.wb-add:focus-visible{outline:2px solid var(--brand,#1f4fd8);outline-offset:1px}
+.g-txt[contenteditable=true]{cursor:text;border-radius:3px;outline:none;min-width:2.5em;display:inline-block}
+.g-txt[contenteditable=true]:hover{box-shadow:0 0 0 1px #94a3b8}.g-txt[contenteditable=true]:focus{box-shadow:0 0 0 2px var(--brand,#1f4fd8);background:#fff}
+.g-txt[contenteditable=true]:empty::before{content:'Untitled';color:#94a3b8;font-weight:500}
+@media (hover:none){.pv-q .wb-add,.pv-q .wb-tools{opacity:1}}
+@media print{.wb-add,.wb-tools,.wb-empty{display:none!important}}
 .wbox.wb-on{outline:2px dashed var(--brand,#1f4fd8);outline-offset:-3px}
 .wb-tip{position:fixed;z-index:80;pointer-events:none;background:#14161b;color:#fff;font:600 12px Inter,system-ui,sans-serif;padding:3px 8px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 body.wb-resizing,body.wb-resizing *{cursor:ns-resize!important;-webkit-user-select:none;user-select:none}

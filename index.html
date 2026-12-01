@@ -1811,6 +1811,19 @@ html.dk .pk-sw{background:#48484a}html.dk .pk-sw span{background:#f2f2f7}
 .pv-q:hover .wb-rs,.pv-q:focus-within .wb-rs{opacity:.55}.wbox:hover>.wb-rs,.wb-rs:focus-visible,.wbox.wb-on>.wb-rs{opacity:1}
 .wb-rs:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 @media (hover:none){.pv-q .wb-rs{opacity:.55}}
+.pv-q .wb-empty[hidden]{display:block;border:0;margin:0}
+.wb-add{display:block;margin:.3em 0 0;padding:1px 9px;font:600 11px/1.6 Inter,system-ui,sans-serif;color:var(--brand,#1f4fd8);background:#fff;border:1px dashed var(--brand,#1f4fd8);border-radius:6px;opacity:0;cursor:pointer;transition:opacity .15s}
+.pv-q:hover .wb-add,.pv-q:focus-within .wb-add,.wb-add:focus-visible{opacity:1}.wb-add:hover{background:#eef3ff}
+.wb-tools{position:absolute;top:2px;right:3px;display:flex;gap:3px;opacity:0;transition:opacity .15s;z-index:3}
+.wbox:hover>.wb-tools,.wbox:focus-within>.wb-tools{opacity:1}
+.wb-tb{min-width:22px;height:20px;padding:0 5px;font:700 11px/18px Inter,system-ui,sans-serif;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:5px;cursor:pointer}
+.wb-tb:hover{border-color:var(--brand,#1f4fd8);color:var(--brand,#1f4fd8)}.wb-x:hover{border-color:#b91c1c;color:#b91c1c;background:#fef2f2}
+.wb-tb:focus-visible,.wb-add:focus-visible{outline:2px solid var(--brand,#1f4fd8);outline-offset:1px}
+.g-txt[contenteditable=true]{cursor:text;border-radius:3px;outline:none;min-width:2.5em;display:inline-block}
+.g-txt[contenteditable=true]:hover{box-shadow:0 0 0 1px #94a3b8}.g-txt[contenteditable=true]:focus{box-shadow:0 0 0 2px var(--brand,#1f4fd8);background:#fff}
+.g-txt[contenteditable=true]:empty::before{content:'Untitled';color:#94a3b8;font-weight:500}
+@media (hover:none){.pv-q .wb-add,.pv-q .wb-tools{opacity:1}}
+@media print{.wb-add,.wb-tools,.wb-empty{display:none!important}}
 .wbox.wb-on{outline:2px dashed var(--brand,#1f4fd8);outline-offset:-3px}
 .wb-tip{position:fixed;z-index:80;pointer-events:none;background:#14161b;color:#fff;font:600 12px Inter,system-ui,sans-serif;padding:3px 8px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 body.wb-resizing,body.wb-resizing *{cursor:ns-resize!important;-webkit-user-select:none;user-select:none}
@@ -2548,6 +2561,15 @@ function instantiate(q, rng, cfg, opts){
     inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? list : grow(partSpace(sp)); });
     inst.boxes = [];
   }
+  const be = cfg.boxEdit && cfg.boxEdit[q.id];
+  if (be && typeof be === 'object'){ // boxes added, removed or renamed on the test preview, for this test only
+    const fit = l => (Array.isArray(l) ? l : []).map(normBox).map(b => M && M.space ? Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}) : b);
+    const multi = q.type === 'numerical' && inst.parts && inst.parts.length;
+    const split = multi && (cfg.layout || {}).multipart === 'split' && inst.parts.length > 1;
+    if (multi && !inst.partBoxes && split && inst.parts.some((p, i) => be['p' + i])){ inst.partBoxes = inst.parts.map(() => inst.boxes); inst.boxes = []; }
+    if (inst.partBoxes) inst.partBoxes = inst.partBoxes.map((l, i) => be['p' + i] ? fit(be['p' + i]) : l);
+    else if (be.q) inst.boxes = fit(be.q);
+  }
   return inst;
 }
 
@@ -2754,10 +2776,10 @@ function imageHTML(inst, key){
 }
 // at = {id, k}: which question and which set of boxes ('q' for the question, 'p0', 'p1'… for a part), so sizes dragged on the preview stick
 function boxesHTML(list, cfg, prefix, at){
-  if (!list || !list.length) return '';
+  if (!list || !list.length) return at ? `<div class="wbox-grid wb-empty" data-bs="${esc(at.k)}" hidden></div>` : ''; // an empty spot the preview can add a box to
   const bg0 = (cfg.layout || {}).guessBg || 'grid', sz = at && cfg.boxSize && cfg.boxSize[at.id] || null;
-  return `<div class="wbox-grid">${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0;
-    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${h ? ` style="min-height:${h}in"` : ''}><span class="g-lab">${prefix ? esc(prefix) + ' ' : ''}${esc(b.label)}</span></div>`; }).join('')}</div>`;
+  return `<div class="wbox-grid"${at ? ` data-bs="${esc(at.k)}"` : ''}>${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0;
+    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${h ? ` style="min-height:${h}in"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span></span></div>`; }).join('')}</div>`;
 }
 function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';
@@ -2809,7 +2831,7 @@ function questionHTML(inst, cfg, mode, extraCls){
       if (inst.wordBank) body += `<div class="wordbank"><span class="wb-l">Word bank</span>${inst.wordBank.map(w => `<span class="wb">${esc(w)}</span>`).join('')}</div>`;
       break;
   }
-  if (!key && !split) body += boxesHTML(inst.boxes, cfg, '', {id:inst.id, k:'q'});
+  if (!key && !split) body += boxesHTML(inst.boxes, cfg, '', inst.partBoxes ? null : {id:inst.id, k:'q'});
   if (!key && inst.fillPage && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length)) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
   const lineAns = inst.type === 'multiple-choice' || inst.type === 'multi-select' ? inst.options.filter(o => o.correct).map(o => o.letter).join('') : inst.type === 'true-false' ? (inst.answer ? 'T' : 'F') : null;
   const qBlank = lineAns != null ? `<span class="q-blank">${key ? `<span class="ans">${lineAns}</span>` : ''}</span>` : '';
@@ -6929,7 +6951,7 @@ function coverageHTML(){
 ACT['cov-filter'] = b => { S.ui.search = b.dataset.c; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; setWs('bank'); };
 /* ---------- Undo / redo for the question bank ---------- */
 const UNDO = {stack:[], redo:[], last:null, lastAt:0, lastKey:''};
-const bankState = () => JSON.stringify({bank:S.bank, sel:S.config.selected});
+const bankState = () => JSON.stringify({bank:S.bank, sel:S.config.selected, be:S.config.boxEdit || null, bs:S.config.boxSize || null}); // work box edits on the preview are undoable too
 function undoDescribe(a, b){
   const A = new Map(a.bank.map(q => [q.id, q])), B = new Map(b.bank.map(q => [q.id, q]));
   const added = b.bank.filter(q => !A.has(q.id)), removed = a.bank.filter(q => !B.has(q.id)), changed = b.bank.filter(q => A.has(q.id) && JSON.stringify(A.get(q.id)) !== JSON.stringify(q));
@@ -6938,6 +6960,7 @@ function undoDescribe(a, b){
   if (removed.length || added.length) return {label:`${added.length ? added.length + ' added' : ''}${added.length && removed.length ? ', ' : ''}${removed.length ? removed.length + ' removed' : ''}`, key:'bulk'};
   if (changed.length === 1) return {label:`edits to “${changed[0].title}”`, key:'edit:' + changed[0].id};
   if (changed.length) return {label:`changes to ${changed.length} questions`, key:'multi'};
+  if (JSON.stringify(a.sel) === JSON.stringify(b.sel) && (JSON.stringify(a.be) !== JSON.stringify(b.be) || JSON.stringify(a.bs) !== JSON.stringify(b.bs))) return {label:'work box changes', key:'box'};
   return {label:'question selection', key:'sel'};
 }
 function undoTrack(){ // called after every save; records the previous bank state when the bank changed
@@ -6951,6 +6974,7 @@ function undoApply(fromStack, toStack, verb){
   const e = fromStack.pop(); if (!e) return;
   toStack.push({state:bankState(), label:e.label});
   const st = JSON.parse(e.state); S.bank = st.bank.map(normalizeQuestion); S.config.selected = st.sel || S.bank.map(q => q.id);
+  if ('be' in st){ if (st.be) S.config.boxEdit = st.be; else delete S.config.boxEdit; if (st.bs) S.config.boxSize = st.bs; else delete S.config.boxSize; }
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
   UNDO.last = bankState(); UNDO.lastKey = ''; S.dirty = true; saveSoon(); if (S.ui.ws === 'bank') renderBank(); else setWs(S.ui.ws); renderUndo();
   toast(`${verb} ${e.label}`);
@@ -9128,7 +9152,7 @@ const pvQ = id => S.bank.find(q => q.id === id);
 function pvBarHTML(id){
   const q = pvQ(id); if (!q) return '';
   const ov = !!(S.config.overrides || {})[id];
-  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span><button class="pv-b" data-act="pv-master" data-id="${esc(id)}" title="Copy this test's version into the master question in your bank">Update master</button><button class="pv-b" data-act="pv-revert" data-id="${esc(id)}" title="Drop this test's edits and use the master question again">Undo test edits</button>` : ''}${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${esc(id)}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b pk-grip pv-drag" data-pk-drag="test" data-id="${esc(id)}" title="Drag to move it on the test" aria-label="Move this question (drag)">⠿ Move</button><button class="pv-b" data-act="pv-edit" data-id="${esc(id)}" title="Edit this question here (or double-click it)">✎ Edit</button><button class="pv-b" data-act="pv-swap" data-id="${esc(id)}" title="Replace it with another question of the same type and topic">⇄ Swap</button><button class="pv-b" data-act="pv-remove" data-id="${esc(id)}" title="Take it off this test (it stays in your bank)">✕ Remove</button>${S.config.boxSize && S.config.boxSize[id] ? `<button class="pv-b" data-act="wb-reset" data-id="${esc(id)}" title="Put this question's work boxes back to their standard sizes">↺ Box sizes</button>` : ''}<button class="pv-b" data-act="pv-open" data-id="${esc(id)}" title="Open in the full question editor">Full editor</button></div>`;
+  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span><button class="pv-b" data-act="pv-master" data-id="${esc(id)}" title="Copy this test's version into the master question in your bank">Update master</button><button class="pv-b" data-act="pv-revert" data-id="${esc(id)}" title="Drop this test's edits and use the master question again">Undo test edits</button>` : ''}${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${esc(id)}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b pk-grip pv-drag" data-pk-drag="test" data-id="${esc(id)}" title="Drag to move it on the test" aria-label="Move this question (drag)">⠿ Move</button><button class="pv-b" data-act="pv-edit" data-id="${esc(id)}" title="Edit this question here (or double-click it)">✎ Edit</button><button class="pv-b" data-act="pv-swap" data-id="${esc(id)}" title="Replace it with another question of the same type and topic">⇄ Swap</button><button class="pv-b" data-act="pv-remove" data-id="${esc(id)}" title="Take it off this test (it stays in your bank)">✕ Remove</button>${(S.config.boxSize && S.config.boxSize[id]) || (S.config.boxEdit && S.config.boxEdit[id]) ? `<button class="pv-b" data-act="wb-reset" data-id="${esc(id)}" title="Put this question's work boxes back to the standard ones">↺ Boxes</button>` : ''}<button class="pv-b" data-act="pv-open" data-id="${esc(id)}" title="Open in the full question editor">Full editor</button></div>`;
 }
 function pvFormHTML(d){
   const q = d.q, t = q.type, P = (path, val, attrs = '') => `<input class="inp" data-pv="${path}" value="${esc(val ?? '')}" ${attrs}>`;
@@ -9176,6 +9200,17 @@ const WBR = {d:null, tip:null};
 const wbIn = box => box.offsetHeight / 96;
 function wbDecorate(wrap){
   if (S.ui.view !== 'exam') return;
+  $$('.pv-q .wbox-grid[data-bs]', wrap).forEach(g => {
+    if (g.nextElementSibling && g.nextElementSibling.classList.contains('wb-add')) return;
+    const pre = (g.closest('.q') && g.previousElementSibling && g.previousElementSibling.matches('ol.parts')) ? ($('.pl', g.previousElementSibling) || {}).textContent || '' : '';
+    g.insertAdjacentHTML('afterend', `<button class="wb-add" data-act="wb-add" data-k="${esc(g.dataset.bs)}" title="Add a work box here">+ Box${pre ? ` <span class="sr-only">for part ${esc(pre.replace(/\)$/, ''))}</span>` : ''}</button>`);
+  });
+  $$('.pv-q .wbox[data-bk]', wrap).forEach(b => {
+    const t = $('.g-txt', b);
+    if (t && !t.isContentEditable){ t.contentEditable = 'true'; t.spellcheck = false; t.setAttribute('role', 'textbox'); t.setAttribute('aria-label', 'Box title'); t.title = 'Click to rename this box'; t.dataset.orig = t.textContent; }
+    if (!b.querySelector(':scope > .wb-tools')){ const half = b.classList.contains('w-half');
+      b.insertAdjacentHTML('beforeend', `<span class="wb-tools"><button class="wb-tb" data-act="wb-width" title="${half ? 'Make it full width' : 'Make it half width'}" aria-label="${half ? 'Full width' : 'Half width'}">${half ? '↔' : '½'}</button><button class="wb-tb wb-x" data-act="wb-del" title="Delete this box" aria-label="Delete this box">✕</button></span>`); }
+  });
   $$('.q[data-qid] .wbox[data-bk]', wrap).forEach(b => {
     if (b.querySelector(':scope > .wb-rs')) return;
     const lab = (b.querySelector('.g-lab') || {}).textContent || 'work', h = wbIn(b);
@@ -9189,6 +9224,43 @@ function wbSet(id, bk, inches){
   saveSoon(); renderPreview();
   const h = $(`#preview .q[data-qid="${CSS.escape(id)}"] .wbox[data-bk="${CSS.escape(bk)}"] > .wb-rs`); return h;
 }
+/* ---------- Add, delete, rename work boxes on the preview (saved in S.config.boxEdit for this test) ---------- */
+function wbInst(id){ const v = typeof curVer === 'function' ? curVer() : null; if (!v) return null; for (const s of v.sections) for (const it of s.items) if (it.id === id) return it; return null; }
+function wbList(id, k){
+  const be = S.config.boxEdit && S.config.boxEdit[id];
+  if (be && Array.isArray(be[k])) return clone(be[k]);
+  const it = wbInst(id); if (!it) return [];
+  const l = k === 'q' ? it.boxes : it.partBoxes ? it.partBoxes[+k.slice(1)] : it.boxes;
+  return clone(l || []).map(normBox);
+}
+function wbStore(id, k, list){
+  const c = S.config; c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[id] = isObj(c.boxEdit[id]) ? c.boxEdit[id] : {};
+  c.boxEdit[id][k] = list.map(normBox); afterCfgChange(false);
+}
+function wbShift(id, k, j){ // after deleting box j, move the saved heights of the boxes below it up one
+  const sz = S.config.boxSize && S.config.boxSize[id]; if (!sz) return;
+  const out = {}; Object.keys(sz).forEach(key => { const m = key.match(/^(.+)\.(\d+)$/); if (!m || m[1] !== k){ out[key] = sz[key]; return; } const n = +m[2]; if (n < j) out[key] = sz[key]; else if (n > j) out[m[1] + '.' + (n - 1)] = sz[key]; });
+  if (Object.keys(out).length) S.config.boxSize[id] = out; else delete S.config.boxSize[id];
+}
+const wbBox = (id, bk) => $(`#preview .q[data-qid="${CSS.escape(id)}"] .wbox[data-bk="${CSS.escape(bk)}"]`);
+function wbFocusLab(id, bk){ const t = $('.g-txt', wbBox(id, bk) || document.createElement('i')); if (!t || !t.isContentEditable) return; t.focus({preventScroll:true}); t.scrollIntoView({block:'nearest'}); const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+const wbWhere = b => { const box = b.closest('.wbox[data-bk]'), q = b.closest('.q[data-qid]'); if (!q) return null; if (box){ const m = box.dataset.bk.match(/^(.+)\.(\d+)$/); return {id:q.dataset.qid, k:m[1], j:+m[2], box}; } return {id:q.dataset.qid, k:b.dataset.k || 'q'}; };
+document.addEventListener('keydown', e => {
+  const t = e.target; if (!t.classList || !t.classList.contains('g-txt') || !t.isContentEditable) return;
+  if (e.key === 'Enter'){ e.preventDefault(); t.blur(); }
+  else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); t.dataset.cancel = '1'; t.blur(); }
+  e.stopPropagation();
+}, true);
+document.addEventListener('focusout', e => {
+  const t = e.target; if (!t.classList || !t.classList.contains('g-txt') || !t.isContentEditable) return;
+  const w = wbWhere(t); if (!w) return;
+  if (t.dataset.cancel){ delete t.dataset.cancel; t.textContent = t.dataset.orig || ''; return; }
+  const v = t.textContent.replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (v === (t.dataset.orig || '').trim()){ t.textContent = t.dataset.orig || ''; return; }
+  const list = wbList(w.id, w.k); if (!list[w.j]) return;
+  list[w.j].label = v; wbStore(w.id, w.k, list); wbSay(v ? `Box renamed ${v}` : 'Box title cleared');
+});
+document.addEventListener('paste', e => { const t = e.target; if (t.classList && t.classList.contains('g-txt') && t.isContentEditable){ e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); } });
 const wbSay = msg => { let r = $('#wb-live'); if (!r){ r = document.createElement('div'); r.id = 'wb-live'; r.className = 'sr-only'; r.setAttribute('aria-live', 'polite'); document.body.appendChild(r); } r.textContent = ''; setTimeout(() => { r.textContent = msg; }, 30); };
 document.addEventListener('pointerdown', e => {
   const hd = e.target.closest && e.target.closest('#preview .wb-rs'); if (!hd || e.button > 0) return;
@@ -9296,7 +9368,12 @@ document.addEventListener('dblclick', e => {
 document.addEventListener('keydown', e => { const q = e.target; if (e.key === 'Enter' && q.classList && q.classList.contains('pv-q') && !q.classList.contains('pv-editing') && e.target === document.activeElement){ e.preventDefault(); pvOpen(q.dataset.qid); } });
 Object.assign(ACT, {
   'pv-master':b => { const id = b.dataset.id, q = pvQ(id), o = (S.config.overrides || {})[id]; if (!q || !o) return; replaceQ(q, normalizeQuestion(Object.assign({}, o, {id}))); delete S.config.overrides[id]; afterBankChange(false); afterCfgChange(false); toast('Master question updated with this test’s edits', 'success'); },
-  'wb-reset':b => { if (S.config.boxSize) delete S.config.boxSize[b.dataset.id]; saveSoon(); renderPreview(); toast('Work boxes back to their standard sizes'); },
+  'wb-reset':b => { if (S.config.boxSize) delete S.config.boxSize[b.dataset.id]; if (S.config.boxEdit) delete S.config.boxEdit[b.dataset.id]; afterCfgChange(false); toast('Work boxes back to the standard ones'); },
+  'wb-add':b => { const w = wbWhere(b); if (!w) return; const list = wbList(w.id, w.k); list.push(mkBox('work', 'full', 'standard', 'inherit', 'Work')); wbStore(w.id, w.k, list); wbFocusLab(w.id, w.k + '.' + (list.length - 1)); wbSay('Box added. Type its title.'); },
+  'wb-del':b => { const w = wbWhere(b); if (!w || w.j == null) return; const list = wbList(w.id, w.k); if (!list[w.j]) return; const gone = list.splice(w.j, 1)[0]; wbShift(w.id, w.k, w.j); wbStore(w.id, w.k, list);
+    const next = wbBox(w.id, w.k + '.' + Math.min(w.j, list.length - 1)), add = $(`#preview .q[data-qid="${CSS.escape(w.id)}"] .wb-add[data-k="${CSS.escape(w.k)}"]`); const f = next ? $('.wb-x', next) : add; if (f) f.focus({preventScroll:true});
+    toast(`Deleted the “${gone.label || 'untitled'}” box. Ctrl+Z undoes it.`); },
+  'wb-width':b => { const w = wbWhere(b); if (!w || w.j == null) return; const list = wbList(w.id, w.k); if (!list[w.j]) return; list[w.j].width = list[w.j].width === 'half' ? 'full' : 'half'; wbStore(w.id, w.k, list); const nb = wbBox(w.id, w.k + '.' + w.j); const f = nb && $('.wb-tb', nb); if (f) f.focus({preventScroll:true}); },
   'pv-revert':async b => { const id = b.dataset.id; if (!(S.config.overrides || {})[id]) return; if (!await confirmBox('Undo this test’s edits?', 'The test goes back to using the master question from your bank.', 'Undo edits', true)) return; delete S.config.overrides[id]; afterCfgChange(false); toast('This test uses the master question again'); },
   'pv-save-pref':async () => { const cur = S.meta.pvSaveTo || 'ask'; const r = await modal({title:'Saving edits made on the test preview', body:`<div class="grid gap-2">${[['ask', 'Ask me each time'], ['test', 'Always just this test'], ['master', 'Always update the master question']].map(([v, l]) => `<label class="tog"><input type="radio" name="pvp" value="${v}"${cur === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`, actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => ($('[name=pvp]:checked', root) || {}).value}]}); if (!r) return; S.meta.pvSaveTo = r === 'ask' ? '' : r; saveSoon(); toast('Saved', 'success'); },
   'pv-edit':b => pvOpen(b.dataset.id),

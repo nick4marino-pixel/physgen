@@ -588,6 +588,15 @@ function instantiate(q, rng, cfg, opts){
     inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? list : grow(partSpace(sp)); });
     inst.boxes = [];
   }
+  const be = cfg.boxEdit && cfg.boxEdit[q.id];
+  if (be && typeof be === 'object'){ // boxes added, removed or renamed on the test preview, for this test only
+    const fit = l => (Array.isArray(l) ? l : []).map(normBox).map(b => M && M.space ? Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}) : b);
+    const multi = q.type === 'numerical' && inst.parts && inst.parts.length;
+    const split = multi && (cfg.layout || {}).multipart === 'split' && inst.parts.length > 1;
+    if (multi && !inst.partBoxes && split && inst.parts.some((p, i) => be['p' + i])){ inst.partBoxes = inst.parts.map(() => inst.boxes); inst.boxes = []; }
+    if (inst.partBoxes) inst.partBoxes = inst.partBoxes.map((l, i) => be['p' + i] ? fit(be['p' + i]) : l);
+    else if (be.q) inst.boxes = fit(be.q);
+  }
   return inst;
 }
 
@@ -794,10 +803,10 @@ function imageHTML(inst, key){
 }
 // at = {id, k}: which question and which set of boxes ('q' for the question, 'p0', 'p1'… for a part), so sizes dragged on the preview stick
 function boxesHTML(list, cfg, prefix, at){
-  if (!list || !list.length) return '';
+  if (!list || !list.length) return at ? `<div class="wbox-grid wb-empty" data-bs="${esc(at.k)}" hidden></div>` : ''; // an empty spot the preview can add a box to
   const bg0 = (cfg.layout || {}).guessBg || 'grid', sz = at && cfg.boxSize && cfg.boxSize[at.id] || null;
-  return `<div class="wbox-grid">${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0;
-    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${h ? ` style="min-height:${h}in"` : ''}><span class="g-lab">${prefix ? esc(prefix) + ' ' : ''}${esc(b.label)}</span></div>`; }).join('')}</div>`;
+  return `<div class="wbox-grid"${at ? ` data-bs="${esc(at.k)}"` : ''}>${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0;
+    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${h ? ` style="min-height:${h}in"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span></span></div>`; }).join('')}</div>`;
 }
 function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';
@@ -849,7 +858,7 @@ function questionHTML(inst, cfg, mode, extraCls){
       if (inst.wordBank) body += `<div class="wordbank"><span class="wb-l">Word bank</span>${inst.wordBank.map(w => `<span class="wb">${esc(w)}</span>`).join('')}</div>`;
       break;
   }
-  if (!key && !split) body += boxesHTML(inst.boxes, cfg, '', {id:inst.id, k:'q'});
+  if (!key && !split) body += boxesHTML(inst.boxes, cfg, '', inst.partBoxes ? null : {id:inst.id, k:'q'});
   if (!key && inst.fillPage && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length)) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
   const lineAns = inst.type === 'multiple-choice' || inst.type === 'multi-select' ? inst.options.filter(o => o.correct).map(o => o.letter).join('') : inst.type === 'true-false' ? (inst.answer ? 'T' : 'F') : null;
   const qBlank = lineAns != null ? `<span class="q-blank">${key ? `<span class="ans">${lineAns}</span>` : ''}</span>` : '';

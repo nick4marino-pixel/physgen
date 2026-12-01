@@ -1546,7 +1546,7 @@ function coverageHTML(){
 ACT['cov-filter'] = b => { S.ui.search = b.dataset.c; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; setWs('bank'); };
 /* ---------- Undo / redo for the question bank ---------- */
 const UNDO = {stack:[], redo:[], last:null, lastAt:0, lastKey:''};
-const bankState = () => JSON.stringify({bank:S.bank, sel:S.config.selected});
+const bankState = () => JSON.stringify({bank:S.bank, sel:S.config.selected, be:S.config.boxEdit || null, bs:S.config.boxSize || null}); // work box edits on the preview are undoable too
 function undoDescribe(a, b){
   const A = new Map(a.bank.map(q => [q.id, q])), B = new Map(b.bank.map(q => [q.id, q]));
   const added = b.bank.filter(q => !A.has(q.id)), removed = a.bank.filter(q => !B.has(q.id)), changed = b.bank.filter(q => A.has(q.id) && JSON.stringify(A.get(q.id)) !== JSON.stringify(q));
@@ -1555,6 +1555,7 @@ function undoDescribe(a, b){
   if (removed.length || added.length) return {label:`${added.length ? added.length + ' added' : ''}${added.length && removed.length ? ', ' : ''}${removed.length ? removed.length + ' removed' : ''}`, key:'bulk'};
   if (changed.length === 1) return {label:`edits to “${changed[0].title}”`, key:'edit:' + changed[0].id};
   if (changed.length) return {label:`changes to ${changed.length} questions`, key:'multi'};
+  if (JSON.stringify(a.sel) === JSON.stringify(b.sel) && (JSON.stringify(a.be) !== JSON.stringify(b.be) || JSON.stringify(a.bs) !== JSON.stringify(b.bs))) return {label:'work box changes', key:'box'};
   return {label:'question selection', key:'sel'};
 }
 function undoTrack(){ // called after every save; records the previous bank state when the bank changed
@@ -1568,6 +1569,7 @@ function undoApply(fromStack, toStack, verb){
   const e = fromStack.pop(); if (!e) return;
   toStack.push({state:bankState(), label:e.label});
   const st = JSON.parse(e.state); S.bank = st.bank.map(normalizeQuestion); S.config.selected = st.sel || S.bank.map(q => q.id);
+  if ('be' in st){ if (st.be) S.config.boxEdit = st.be; else delete S.config.boxEdit; if (st.bs) S.config.boxSize = st.bs; else delete S.config.boxSize; }
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
   UNDO.last = bankState(); UNDO.lastKey = ''; S.dirty = true; saveSoon(); if (S.ui.ws === 'bank') renderBank(); else setWs(S.ui.ws); renderUndo();
   toast(`${verb} ${e.label}`);
