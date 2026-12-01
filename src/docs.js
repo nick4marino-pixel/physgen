@@ -23,7 +23,7 @@ function docSetupHTML(c){
   const t = c.docType || 'test';
   return `<div class="fld"><span class="fld-l">What are you making?</span><div class="seg" role="group" aria-label="Document type">${Object.entries(DOC_TYPES).map(([k, l]) => `<button data-act="doc-type" data-t="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div></div>
     ${t !== 'test' ? F('Answers at the back for students', CSEL('answersAtEnd', c.answersAtEnd || 'answers', [['none', 'No answers'], ['answers', 'Final answers only'], ['worked', 'Answers with worked solutions']])) : ''}
-    <div class="flex gap-2 flex-wrap"><button class="btn sm" data-act="doc-new" data-t="homework">New homework set…</button><button class="btn sm" data-act="doc-review"${t === 'test' && (S.gen[0] || {}).count ? '' : ' title="Open or build a test first"'}>Review sheet for this test…</button><button class="btn sm" data-act="doc-new" data-t="test">New test…</button></div>`;
+    <div class="flex gap-2 flex-wrap items-center"><span class="help">Start new:</span><button class="btn sm" data-act="doc-new" data-t="test">Test…</button><button class="btn sm" data-act="doc-new" data-t="homework">Homework…</button><button class="btn sm" data-act="doc-review"${t === 'test' && (S.gen[0] || {}).count ? ' title="Practice questions that match the test in the generator"' : ' title="Open or build a test first"'}>Review sheet…</button></div>`;
 }
 // Before replacing the setup, offer to keep the current one in the library
 async function keepCurrent(){
@@ -117,3 +117,4 @@ Object.assign(ACT, {
   'doc-new':b => docNewDialog(b.dataset.t || 'homework'),
   'doc-review':() => docReviewDialog(),
 });
+document.addEventListener('toggle', e => { if (e.target && e.target.id === 'levels-card') S.ui.lvlOpen = e.target.open; }, true);

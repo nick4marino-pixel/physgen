@@ -90,7 +90,7 @@ function sampleBank(){
     {id:'s-accel', title:'Average acceleration', topic:'Kinematics', type:'multiple-choice', points:2,
       stem:'An object’s velocity changes from {v1} m/s to {v2} m/s in {t} s. What is its average acceleration?',
       vars:[{name:'v1',min:2,max:8,step:1},{name:'v2',min:14,max:30,step:2},{name:'t',min:2,max:5,step:1}],
-      options:[{text:'{=(v2-v1)/t:2} m/s²',correct:true},{text:'{=(v2+v1)/t:2} m/s²',correct:false},{text:'{=v2/t:2} m/s²',correct:false},{text:'None of the above',correct:false,pin:true}]},
+      options:[{text:'{=(v2-v1)/t:1} m/s²',correct:true},{text:'{=(v2+v1)/t:1} m/s²',correct:false},{text:'{=v2/t:1} m/s²',correct:false},{text:'None of the above',correct:false,pin:true}]},
     {id:'s-tf-free', title:'Free fall gains speed', topic:'Kinematics', type:'true-false', points:1,
       stem:'Ignoring air resistance, an object in free fall near Earth’s surface gains about 9.8 m/s of speed every second.', answer:true},
     {id:'s-tf-ke', title:'Doubling speed and KE', topic:'Work & Energy', type:'true-false', points:1,

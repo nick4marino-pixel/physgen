@@ -543,10 +543,11 @@ function renderCfg(){
           : '<p class="help m-0">None. Add one to make a version with exactly the accommodations a student needs. Each gets its own numbers, key and rubric.</p>'}
         ${(c.mods || []).length ? `<p class="help m-0">Letters A–F are taken by the regular versions; use M, M2, L and so on.</p>` : ''}
       </div></div>
-      <div class="card" id="levels-card"><div class="card-h py-2"><span>Class levels (Regular, Honors, AP)</span></div><div class="card-b grid gap-3">
-        <p class="help m-0">Pick a level with the <b>All levels</b> menu above the preview to make this test for that class. Each level gets its own numbers, key and grades, and is saved to the library separately. Questions and parts can be limited to certain levels in the question editor.</p>
-        <div class="grid sm:grid-cols-3 gap-2">${COURSE_LEVELS.map(([k]) => { const L = Object.assign({}, defaultLevels()[k], (c.levelSet || {})[k] || {}); return `<div class="boxrow${c.courseLevel === k ? ' lvl-on' : ''}">${F('Name', CI(`levelSet.${k}.name`, L.name))}${Object.keys(LEVEL_FLAGS).map(f => CCHK(`levelSet.${k}.${f}`, L[f], LEVEL_FLAGS[f])).join('')}</div>`; }).join('')}</div>
-      </div></div>
+      <details class="card" id="levels-card"${c.courseLevel || S.ui.lvlOpen ? ' open' : ''}><summary class="card-h py-2 lvl-sum"><span>Class levels (Regular, Honors, AP)</span><span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected' : 'What each level gets'}</span></summary><div class="card-b grid gap-3">
+        <p class="help m-0">Choose a level with the <b>All levels</b> menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately.</p>
+        ${(() => { const Ls = COURSE_LEVELS.map(([k]) => [k, Object.assign({}, defaultLevels()[k], (c.levelSet || {})[k] || {})]);
+          return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}</tbody></table>`; })()}
+      </div></details>
       <div class="grid grid-cols-[1fr_auto] gap-3 items-end adv">${F('Point-total target (blank = off)', CN('target', c.target, 'min="0" placeholder="e.g. 50"'))}<span class="help pb-2">${+c.target > 0 ? 'Section draw counts are ignored' : ''}</span></div>
       <p class="help -mt-2 m-0 adv">With a target, each version gets a seeded set of the selected questions that adds to exactly that many points.</p>
       <div class="fld"><span class="fld-l">Seed (same seed, same exams)</span><div class="flex gap-2">${CI('seed', c.seed, 'class="inp mono" aria-label="Seed"')}<button class="btn" data-act="roll-seed">Roll</button></div></div>
@@ -1083,6 +1084,7 @@ function parseQuick(items, text){
   }
   return {resp, filled:Object.keys(resp).length, extra:toks.slice(i).filter(Boolean).length};
 }
+const GT_SHORT = {'multiple-choice':'MC', 'true-false':'T/F', 'multi-select':'Multi', numerical:'Calc', 'fill-blank':'Fill-in', 'label-diagram':'Labels', matching:'Match', ranking:'Rank', 'short-answer':'Short'};
 function quickHTML(v, bk, items){
   const nextIdx = Math.max(0, bk.students.findIndex(st => !Object.values(st.resp).some(x => String(x).trim())));
   const sel = S.ui.gqIdx != null && S.ui.gqIdx <= bk.students.length ? S.ui.gqIdx : (bk.students.length ? nextIdx : bk.students.length);
@@ -1128,7 +1130,7 @@ function renderGrade(){
   const stale = bk.sig && bk.sig !== items.map(it => it.id).join(',');
   let h = stale ? `<div class="warn-box">This version’s questions changed after these responses were entered. Scores use the current version.</div>` : '';
   h += quickHTML(v, bk, items);
-  h += `<div class="card" style="overflow:auto;max-height:62vh"><table class="gtab"><thead><tr><th class="gname">Student</th>${items.map(it => `<th title="${esc(it.title)}">${it.num}<div class="help" style="font-weight:500">${TYPE_LABEL[it.type]} · ${fmtNum(it.points)}</div>${(a => a ? `<button class="adj-tag" data-act="fix-q" data-id="${esc(it.id)}" data-seed="${esc(S.config.seed)}" title="Scoring was adjusted. Click to change.">${ADJ_LABEL[a.mode]}</button>` : '')(adjOf(S.config.seed, it.id))}</th>`).join('')}<th>Total / ${fmtNum(gTotal(v))}</th><th>%</th><th></th></tr></thead><tbody>`;
+  h += `<div class="card" style="overflow:auto;max-height:62vh" tabindex="0" role="region" aria-label="Student answers"><table class="gtab"><thead><tr><th class="gname">Student</th>${items.map(it => `<th title="${esc(it.title)}">${it.num}<div class="help" style="font-weight:500;white-space:nowrap">${GT_SHORT[it.type] || ''} · ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}</div>${(a => a ? `<button class="adj-tag" data-act="fix-q" data-id="${esc(it.id)}" data-seed="${esc(S.config.seed)}" title="Scoring was adjusted. Click to change.">${ADJ_LABEL[a.mode]}</button>` : '')(adjOf(S.config.seed, it.id))}</th>`).join('')}<th>Total / ${fmtNum(gTotal(v))}</th><th>%</th><th></th></tr></thead><tbody>`;
   h += bk.students.length ? bk.students.map((st, ri) => { const sc = studentScore(v, st);
     return `<tr><td class="gname"><input class="inp" data-g="name" data-r="${ri}" value="${esc(st.name)}" placeholder="Student name" style="min-height:30px;padding:3px 8px;font-size:13.5px"></td>${items.map((it, j) => { const r = sc.per[j], hasRub = ['numerical','short-answer'].includes(it.type) || it.rubric.length;
       return `<td><div class="gcell s-${r.state}${r.manual ? ' s-manual' : ''}" data-cell="${ri}-${it.num}"><input data-g="resp" data-r="${ri}" data-n="${it.num}" value="${esc(st.resp[it.num] ?? '')}" placeholder="${esc(responseHint(it).split(' (')[0])}" title="${esc(responseHint(it))}">${hasRub ? `<button class="gbtn${st.over[it.num] != null ? ' on' : ''}" data-act="g-rubric" data-r="${ri}" data-n="${it.num}" title="Score with the rubric">✓</button>` : ''}<span class="gpts">${fmtNum(r.pts)}</span></div></td>`; }).join('')}<td class="font-semibold" data-tot="${ri}">${fmtNum(sc.pts)}</td><td data-pct="${ri}">${sc.total ? Math.round(sc.pts / sc.total * 100) : 0}%</td><td>${delBtn('g-del', ri, 'Remove student', `data-r="${ri}"`)}</td></tr>`; }).join('')
@@ -2021,7 +2023,7 @@ function renderLib(){
   if (!libEntry() && S.history.length) S.ui.libSel = S.history[0].id;
   renderLibSide();
   const e = libEntry(), main = $('#lib-main');
-  if (!e){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>Your saved tests will live here.</b> Each one keeps its full setup, so it reprints exactly: same versions, numbers and keys. Its grades and item analysis stay attached.</p></div>`; return; }
+  if (!e){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>Your saved tests will live here.</b> Each one keeps its full setup, so it reprints exactly: same versions, numbers and keys. Its grades and item analysis stay attached.</p>${S.history.length ? '' : `<div class="flex gap-2 mt-3"><button class="btn primary sm" data-act="hist-record">Save the current test</button><button class="btn sm" data-act="ws" data-ws="gen">Go to the test generator</button></div>`}</div>`; return; }
   const classes = [...new Set(S.rosters.map(r => r.name).concat(S.history.map(h => h.className)).filter(Boolean))].sort();
   let h = `<div class="card"><div class="card-b grid gap-3">
     <div class="grid sm:grid-cols-[1.6fr_1fr] gap-3">${F('Title', `<input class="inp" data-l="title" value="${esc(e.title)}">`)}${F('Class', `<input class="inp" data-l="className" list="lib-classes" value="${esc(e.className || '')}" placeholder="e.g. Period 3"><datalist id="lib-classes">${classes.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}</div>
@@ -2443,10 +2445,10 @@ function renderDataQuestions(){
     + sel('dshow', S.ui.dshow || 'graded', [['graded', 'Questions with results'], ['all', 'All questions in the bank']], 'Show')
     + sel('dverdict', S.ui.dverdict || '', [['', 'Any verdict'], ['replace', 'Replace'], ['revise', 'Revise'], ['keep', 'Keep'], ['early', 'Not enough data']], 'Verdict'),
       [fy, fc, S.ui.dtopic, S.ui.dlevel, S.ui.dverdict, (S.ui.dshow || 'graded') !== 'graded'].filter(Boolean).length)}
-    <button class="btn primary" data-act="health-print">Print question health report</button>
+    ${recs.length ? `<button class="btn primary" data-act="health-print">Print question health report</button>` : ''}
     <div class="card card-b grid gap-1"><b>${recs.length} responses</b><span class="help">${new Set(recs.map(r => r.seed)).size} graded tests · ${classes.length} class${classes.length === 1 ? '' : 'es'} · ${years.length} school year${years.length === 1 ? '' : 's'}</span><span class="help">Students get their class from “Add names” in Grading; otherwise the class set on the saved test is used.</span></div>
-    <button class="btn" data-act="data-csv">Export this table (CSV)</button>`;
-  if (!recs.length){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No graded responses yet.</b> Enter student answers in Grading. Results show up here by question, school year, class and test.</p></div>`; return; }
+    ${recs.length ? `<button class="btn" data-act="data-csv">Export this table (CSV)</button>` : ''}`;
+  if (!recs.length){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No graded responses yet.</b> Enter student answers in Grading. Results show up here by question, school year, class and test.</p><button class="btn primary sm mt-3" data-act="ws" data-ws="grade">Go to grading</button></div>`; return; }
   const rows = S.bank.filter(q => (!S.ui.dtopic || q.topic === S.ui.dtopic) && (!S.ui.dlevel || q.level === S.ui.dlevel)).map(q => {
     const all = byQ[q.id] || [], rs = all.filter(keep);
     const last = all.length ? all.map(r => r.date).sort().pop() : '';
