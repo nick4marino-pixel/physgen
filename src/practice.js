@@ -160,7 +160,7 @@ function practiceFileHTML(data){
 function siteURL(){
   const h = location.href.split('#')[0];
   if (/^https?:/.test(h) && !/claude\.(ai|site)|claudeusercontent|anthropic/.test(location.hostname)) return h;
-  return S.meta.siteUrl || '';
+  return S.meta.siteUrl || 'https://nick4marino-pixel.github.io/physgen/';
 }
 async function practiceDialog(){
   if (S.dirty) regen();

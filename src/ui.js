@@ -1015,7 +1015,10 @@ document.addEventListener('input', e => {
     setPath(q, el.dataset.q, readVal(el));
     if (el.dataset.q === 'type') ensureTypeFields(q);
     if (el.dataset.q === 'image.mode' && q.image.mode === 'template' && !DIAGRAMS[q.image.template]) q.image.template = 'inclined-plane';
-    afterBankChange(false);
+    // typing: save now, but redraw the question list and live sample once typing pauses
+    S.dirty = true; saveSoon(); clearTimeout(S.edT);
+    const listField = /^(title|topic|type|level|points|standards|chapters)$/.test(el.dataset.q);
+    S.edT = setTimeout(() => { if (listField) renderSidebar(); renderSample(); }, el.tagName === 'SELECT' || el.type === 'checkbox' ? 0 : 160);
     if (el.hasAttribute('data-rerender') || el.dataset.q === 'image.src') rerenderKeepFocus(el);
     else if (/^boxes\.list\./.test(el.dataset.q)){ const pv = $('#editor .boxprev'); if (pv) pv.outerHTML = boxPreviewHTML(q.boxes.list); }
     if (el.dataset.q === 'stem' && q.type === 'fill-blank'){ const hp = $('#blank-count'); if (hp) hp.textContent = `Blanks found: ${(String(q.stem).match(/\[\[[\s\S]+?\]\]/g) || []).length}. Version M always shows the word bank.`; }
