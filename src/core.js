@@ -1101,7 +1101,6 @@ function mistakeMatch(inst, partIdx, x){
     if (Math.abs(x - val) <= Math.max(lim, Math.abs(val) * 0.01) + 1e-12) return m; }
   return null;
 }
-/*CORE-END*/
 
 /* ---------- Readable math for worked solutions: "mu*m*9.8*cosd(theta)" -> μ · m · g · cos θ ---------- */
 const GREEK = {alpha:'α', beta:'β', gamma:'γ', delta:'δ', Delta:'Δ', epsilon:'ε', eps:'ε', theta:'θ', th:'θ', lambda:'λ', lam:'λ', mu:'μ', nu:'ν', rho:'ρ', sigma:'σ', tau:'τ', phi:'φ', omega:'ω', Omega:'Ω', pi:'π'};

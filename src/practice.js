@@ -1,4 +1,11 @@
 /* ---------- Student practice page: self-checking, new versions, worked example, mastery ---------- */
+// Verification code printed on a completion certificate. The teacher's copy of PhysGen recomputes it to check a certificate.
+function pgCertCode(id, key, name, day){
+  const t = `${id}|${key || ''}|${String(name).toLowerCase().replace(/[^a-z0-9]/g, '')}|${day}`;
+  let h1 = 2166136261, h2 = 5381; for (let i = 0; i < t.length; i++){ const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 33) ^ c) | 0; }
+  const s = ((h1 >>> 0).toString(36) + (h2 >>> 0).toString(36)).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[O0]/g, '8').replace(/[I1L]/g, '7').padEnd(8, 'X');
+  return s.slice(0, 4) + '-' + s.slice(4, 8);
+}
 // practiceRun only uses the core engine (instantiate, questionHTML, scoreItem…), so the same code runs
 // inside PhysGen (opened from a #practice= link) and in a standalone downloaded file.
 function practiceRun(data, root){
@@ -8,6 +15,54 @@ function practiceRun(data, root){
   const topics = [...new Set(items.map(q => q.topic || 'General'))];
   let st; try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { st = {}; }
   st.topics = st.topics || {}; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; });
+  const A = data.assign || null; st.solved = st.solved || 0; st.first = st.first || 0; st.time = st.time || 0;
+  let view = A && st.completedAt ? 'cert' : '';
+  const goalN = () => A && A.goal === 'count' ? Math.max(1, +A.n || 10) : topics.length;
+  const goalDone = () => A && A.goal === 'count' ? Math.min(goalN(), A.firstTry ? st.first : st.solved) : topics.filter(t => st.topics[t].done).length;
+  const dayNum = iso => Math.floor(new Date(iso).getTime() / 864e5);
+  const fmtWhen = iso => { const d = new Date(iso); return d.toLocaleDateString(undefined, {weekday:'long', year:'numeric', month:'long', day:'numeric'}) + ' at ' + d.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}); };
+  const mins = () => Math.max(1, Math.round((st.time || 0) / 60000));
+  const late = () => A && A.due && st.completedAt && new Date(st.completedAt) > new Date(A.due + 'T23:59:59');
+  let lastAct = Date.now(); ['pointerdown', 'keydown'].forEach(ev => root.addEventListener(ev, () => { lastAct = Date.now(); }));
+  setInterval(() => { if (!document.hidden && Date.now() - lastAct < 120000 && !st.completedAt){ st.time = (st.time || 0) + 10000; try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} } }, 10000);
+  function complete(){
+    if (!A || st.completedAt || goalDone() < goalN()) return false;
+    st.completedAt = new Date().toISOString(); st.code = pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt)); save(); view = 'cert'; return true;
+  }
+  function certStats(){
+    const tp = topics.filter(t => st.topics[t].done).length, pct = st.solved ? Math.round(st.first / st.solved * 100) : 0;
+    return [`${st.solved} problem${st.solved === 1 ? '' : 's'} solved`, `${pct}% right on the first try`, A && A.goal !== 'count' || tp ? `${tp} of ${topics.length} topic${topics.length === 1 ? '' : 's'} mastered` : '', `${mins()} minute${mins() === 1 ? '' : 's'} of practice`].filter(Boolean);
+  }
+  function certPNG(){
+    const W = 1650, H = 1275, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
+    const acc = '#0b57d0', ink = '#1d1d1f', mut = '#5f6368';
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+    const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#eef4ff'); g.addColorStop(1, '#f7f0ff'); c.fillStyle = g; c.fillRect(40, 40, W - 80, H - 80);
+    c.strokeStyle = acc; c.lineWidth = 6; c.strokeRect(70, 70, W - 140, H - 140); c.lineWidth = 1.5; c.strokeRect(90, 90, W - 180, H - 180);
+    c.textAlign = 'center'; const T = (txt, y, font, col) => { c.font = font; c.fillStyle = col; c.fillText(txt, W / 2, y); };
+    const fit = (txt, max, size, fam, weight = '') => { let s = size; do { c.font = `${weight} ${s}px ${fam}`; s -= 2; } while (c.measureText(txt).width > max && s > 20); return c.font; };
+    T('CERTIFICATE OF COMPLETION', 230, '600 40px Helvetica, Arial, sans-serif', acc);
+    T('This certifies that', 330, 'italic 36px Georgia, serif', mut);
+    const nm = st.name || 'Student'; T(nm, 450, fit(nm, W - 360, 104, 'Georgia, serif', 'bold'), ink);
+    c.strokeStyle = '#c7cdd8'; c.lineWidth = 2; c.beginPath(); c.moveTo(W / 2 - 420, 485); c.lineTo(W / 2 + 420, 485); c.stroke();
+    T('completed the assignment', 560, 'italic 36px Georgia, serif', mut);
+    const ti = data.title || 'Practice'; T(ti, 650, fit(ti, W - 360, 60, 'Helvetica, Arial, sans-serif', '600'), ink);
+    if (A && A.course) T(A.course, 710, '32px Helvetica, Arial, sans-serif', mut);
+    T(certStats().join('  ·  '), 800, fit(certStats().join('  ·  '), W - 300, 32, 'Helvetica, Arial, sans-serif'), ink);
+    T('Completed ' + fmtWhen(st.completedAt), 870, '30px Helvetica, Arial, sans-serif', ink);
+    if (A && A.due) T(late() ? `Turned in after the due date (${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {month:'long', day:'numeric'})})` : `On time · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {month:'long', day:'numeric'})}`, 918, '26px Helvetica, Arial, sans-serif', late() ? '#b3261e' : '#137333');
+    c.fillStyle = '#fff'; c.strokeStyle = acc; c.lineWidth = 2; const bx = W / 2 - 260, by = 990; c.beginPath(); c.roundRect ? c.roundRect(bx, by, 520, 110, 18) : c.rect(bx, by, 520, 110); c.fill(); c.stroke();
+    T('VERIFICATION CODE', by + 40, '600 22px Helvetica, Arial, sans-serif', mut); T(st.code || '', by + 88, 'bold 44px Menlo, Consolas, monospace', acc);
+    T('Made with PhysGen', H - 125, '22px Helvetica, Arial, sans-serif', mut);
+    return cv;
+  }
+  function dl(name, blob){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+  function certHTML(){
+    return `<main class="pr-card pr-cert-card"><div class="pr-confetti" aria-hidden="true">🎉</div><h2 class="pr-cert-h">Assignment complete!</h2><p class="pr-cert-p">Nice work, ${esc(st.name || '')}. Save your certificate and turn it in on Google Classroom.</p>
+      <div class="pr-cert-img"><img alt="Certificate of completion for ${esc(st.name || '')}" src="${certPNG().toDataURL('image/png')}"></div>
+      <div class="pr-acts pr-center"><button class="pr-btn pr-go" data-a="dlcert">Save certificate (picture)</button><button class="pr-btn" data-a="printcert">Print or save as PDF</button><button class="pr-btn" data-a="keep">Keep practicing</button></div>
+      <ol class="pr-steps"><li>Click <b>Save certificate</b>. It downloads as a picture.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b> › <b>File</b>, and pick the picture.</li><li>Click <b>Turn in</b>.</li></ol></main>`;
+  }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
   const cfg = {courseLevel:data.level || '', boxes:[], vis:{}, layout:{}, preview:Object.assign({font:'Crimson Pro', accent:'cobalt'}, data.preview || {}, {scale:100, contrast:false})};
   const seed = () => (Math.random() * 4294967296) >>> 0;
@@ -43,20 +98,25 @@ function practiceRun(data, root){
     return h;
   }
   function header(){
-    const done = topics.filter(t => st.topics[t].done).length;
-    return `<header class="pr-head"><div><h1>${esc(data.title || 'Practice')}</h1><div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${topics.length}" aria-valuenow="${done}" aria-label="Topics mastered"><span style="width:${Math.round(done / (topics.length || 1) * 100)}%"></span></div><div class="pr-sm">${done} of ${topics.length} topic${topics.length === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic</div></div>
-      <div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div></header>`;
+    const done = goalDone(), N = goalN();
+    const sub = A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic`;
+    return `<header class="pr-head"><div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${A && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}</div>${A && A.course ? `<div class="pr-sm">${esc(A.course)}</div>` : ''}<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${A ? 'Assignment progress' : 'Topics mastered'}"><span style="width:${Math.round(done / (N || 1) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div></div>
+      ${view === 'cert' || (A && !st.name) ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
+  const foot = () => `<footer class="pr-foot pr-sm">Your progress saves on this device automatically. <button class="pr-link" data-a="savecode">Move my progress to another device</button> · <button class="pr-link" data-a="loadcode">Load progress</button>${st.completedAt ? '' : ' · <button class="pr-link" data-a="reset">Start over</button>'}<div class="pr-made">Made with PhysGen</div></footer>`;
   function render(){
-    if (!cur){ root.innerHTML = header() + `<main class="pr-card"><p>${items.length} practice problem${items.length === 1 ? '' : 's'}. Every time you start one you get new numbers.</p><button class="pr-btn pr-go" data-a="next">Start practicing</button></main>`; return; }
+    if (A && !st.name){ root.innerHTML = header() + `<main class="pr-card"><form class="pr-name" data-f="name"><label for="pr-nm"><b>Your name</b> <span class="pr-sm">as it appears in Google Classroom. It goes on your certificate.</span></label><input class="pr-in" id="pr-nm" autocomplete="name" required maxlength="60" placeholder="First and last name"><button class="pr-btn pr-go" type="submit">Start the assignment</button></form>
+      <p class="pr-sm m0">${A.goal === 'count' ? `Finish ${goalN()} problem${goalN() === 1 ? '' : 's'}${A.firstTry ? ' right on the first try' : ''}` : `Master all ${topics.length} topic${topics.length === 1 ? '' : 's'} (${need} right in a row each)`}. Every problem has new numbers, and your answers are checked right away.</p></main>` + foot(); const n = $('#pr-nm'); if (n) n.focus(); return; }
+    if (view === 'cert' && st.completedAt){ root.innerHTML = header() + certHTML() + foot(); return; }
+    if (!cur){ root.innerHTML = header() + `<main class="pr-card"><p>${items.length} practice problem${items.length === 1 ? '' : 's'}. Every time you start one you get new numbers.${A ? ` ${A.goal === 'count' ? `Finish ${goalN()}${A.firstTry ? ' right on the first try' : ''} to complete the assignment.` : 'Master every topic to complete the assignment.'}` : ''}</p><button class="pr-btn pr-go" data-a="next">${st.solved ? 'Keep going' : A ? 'Start the assignment' : 'Start practicing'}</button></main>` + foot(); return; }
     const it = cur.inst;
     root.innerHTML = header() + `<main class="pr-card"><div class="pr-topic">${esc(cur.q.topic || 'General')}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, cur.shown ? 'key' : 'exam')}</div>
       ${cur.shown ? '' : `<form class="pr-form" autocomplete="off">${inputsHTML(it)}<div class="pr-acts"><button class="pr-btn pr-go" type="submit">Check</button></div></form>`}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${cur.shown ? `<div class="pr-ex"><div class="pr-sub">Solution</div>${worked(it)}</div>` : ''}
       ${cur.example ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
-      <div class="pr-acts">${!cur.solved && cur.tries >= 2 && !cur.example && !cur.shown ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${!cur.solved && cur.tries >= 3 && !cur.shown ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn${cur.solved || cur.shown ? ' pr-go' : ''}" data-a="next">Next problem →</button></div></main>
-      <footer class="pr-foot pr-sm">Made with PhysGen · your progress is saved on this device <button class="pr-link" data-a="reset">Start over</button></footer>`;
+      <div class="pr-acts">${!cur.solved && cur.tries >= 2 && !cur.example && !cur.shown && !(A && A.noExample) ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${!cur.solved && cur.tries >= 3 && !cur.shown && !(A && A.noShow) ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn${cur.solved || cur.shown ? ' pr-go' : ''}" data-a="next">Next problem →</button></div></main>
+      ${foot()}`;
   }
   function check(){
     const it = cur.inst, f = $('.pr-form'); if (!f) return;
@@ -71,7 +131,7 @@ function practiceRun(data, root){
       if (!ok && isFinite(v)){ const m = mistakeMatch(it, i, v); if (m && m.label) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}${esc(m.label)}`); else if (it.parts[i].units && isFinite(it.parts[i].value) && it.parts[i].value !== 0){ const ratio = v / it.parts[i].value; if ([1e3, 1e-3, 100, 0.01, 1e6, 1e-6].some(k => Math.abs(ratio / k - 1) < 0.02)) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check your units: you’re off by a power of ten.`); else if (Math.abs(ratio + 1) < 0.02) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check the sign.`); } } });
     if (it.type === 'fill-blank') $$('.pr-in', f).forEach((x, i) => { const ok = normWord(x.value) === normWord(it.blanks[i]); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = ok ? '✓' : '✗'; });
     if (r.state === 'right'){
-      cur.solved = true; T.right++;
+      cur.solved = true; T.right++; st.solved++; if (cur.tries === 1 && !cur.example) st.first++;
       if (!cur.missed && !cur.example){ T.streak++; if (T.streak >= need && !T.done){ T.done = true; cur.feedback = `<span class="pr-ok">✓ Correct! You mastered ${esc(cur.q.topic || 'this topic')}.</span>`; } else cur.feedback = `<span class="pr-ok">✓ Correct!</span> ${T.done ? '' : `${T.streak} of ${need} in a row.`}`; }
       else { T.streak = Math.max(0, T.streak); cur.feedback = `<span class="pr-ok">✓ Correct!</span> Get the next one right on the first try to build your streak.`; }
       $$('input', f).forEach(x => { x.disabled = true; }); const sb = $('button[type=submit]', f); if (sb) sb.remove();
@@ -79,21 +139,31 @@ function practiceRun(data, root){
       cur.missed = true; T.streak = 0;
       cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right.' : 'Not yet.'}</span> ${tips.length ? tips.join(' ') : cur.tries >= 2 ? 'Look at the worked example, then try again.' : 'Check your work and try again.'}`;
     }
-    save(); const keep = $$('.pr-in', f).map(x => x.value), sel = $$('input[name=pr-o]', f).map(x => x.checked), marks = $$('.pr-mark', f).map(x => x.textContent), cls = $$('.pr-in', f).map(x => x.className);
+    save(); if (complete()){ render(); window.scrollTo(0, 0); return; }
+    const keep = $$('.pr-in', f).map(x => x.value), sel = $$('input[name=pr-o]', f).map(x => x.checked), marks = $$('.pr-mark', f).map(x => x.textContent), cls = $$('.pr-in', f).map(x => x.className);
     render();
     const f2 = $('.pr-form'); if (f2){ $$('.pr-in', f2).forEach((x, i) => { x.value = keep[i] ?? ''; x.className = cls[i] || x.className; if (cur.solved) x.disabled = true; }); $$('input[name=pr-o]', f2).forEach((x, i) => { x.checked = !!sel[i]; if (cur.solved) x.disabled = true; }); $$('.pr-mark', f2).forEach((x, i) => { x.textContent = marks[i] || ''; }); if (cur.solved){ const sb = $('button[type=submit]', f2); if (sb) sb.remove(); } }
     const nb = cur.solved ? $('[data-a=next]') : ($('.pr-in.bad') || $('.pr-in') || $('input[name=pr-o]')); if (nb) nb.focus();
   }
-  root.addEventListener('submit', e => { e.preventDefault(); check(); });
+  root.addEventListener('submit', e => { e.preventDefault();
+    if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '); if (v.length < 2) return; st.name = v; st.started = st.started || new Date().toISOString(); save(); render(); return; }
+    check(); });
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.pick != null){ pick = b.dataset.pick; st.pick = pick; save(); next(false); return; }
     const a = b.dataset.a;
     if (a === 'next') next(false);
+    else if (a === 'cert'){ view = 'cert'; render(); window.scrollTo(0, 0); }
+    else if (a === 'keep'){ view = ''; next(false); }
+    else if (a === 'dlcert'){ certPNG().toBlob(bl => dl(`Certificate - ${(data.title || 'Practice').replace(/[^\w\- ]+/g, '')} - ${(st.name || 'Student').replace(/[^\w\- ]+/g, '')}.png`, bl), 'image/png'); }
+    else if (a === 'printcert'){ const w = window.open('', '_blank'); if (!w){ alert('Allow pop-ups to print, or use Save certificate instead.'); return; } w.document.write(`<title>Certificate</title><style>@page{size:letter landscape;margin:0}body{margin:0}img{width:100%;display:block}</style><img src="${certPNG().toDataURL('image/png')}" onload="setTimeout(()=>print(),200)">`); w.document.close(); }
+    else if (a === 'savecode'){ const code = btoa(unescape(encodeURIComponent(JSON.stringify({id:data.id, st})))); const box = document.createElement('div'); box.className = 'pr-modal'; box.innerHTML = `<div class="pr-card"><b>Your progress code</b><p class="pr-sm m0">Copy it, then open this same link on the other device and choose <b>Load progress</b>.</p><textarea class="pr-in pr-code" readonly rows="4">${code}</textarea><div class="pr-acts"><button class="pr-btn pr-go" data-x="copy">Copy code</button><button class="pr-btn" data-x="close">Close</button></div></div>`; document.body.appendChild(box); const ta = box.querySelector('textarea'); ta.select();
+      box.addEventListener('click', async ev => { const x = ev.target.dataset.x; if (x === 'copy'){ try { await navigator.clipboard.writeText(code); ev.target.textContent = 'Copied'; } catch { ta.select(); document.execCommand('copy'); ev.target.textContent = 'Copied'; } } if (x === 'close' || ev.target === box) box.remove(); }); }
+    else if (a === 'loadcode'){ const code = prompt('Paste your progress code:'); if (!code) return; try { const o = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (o.id !== data.id){ alert('That code is for a different assignment.'); return; } st = o.st; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; }); save(); cur = null; view = st.completedAt ? 'cert' : ''; render(); } catch { alert('That code didn’t work. Copy the whole code and try again.'); } }
     else if (a === 'same') next(true);
     else if (a === 'example'){ cur.example = mk(cur.q, seed()); render(); }
     else if (a === 'show'){ cur.shown = true; cur.feedback = 'Here’s the solution. Try a new one with ↻ New numbers.'; st.topics[cur.q.topic || 'General'].streak = 0; save(); render(); }
-    else if (a === 'reset'){ if (!confirm('Start over? Your mastered topics will be cleared on this device.')) return; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); save(); cur = null; render(); }
+    else if (a === 'reset'){ if (!confirm('Start over? Your progress will be cleared on this device.')) return; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); st.solved = 0; st.first = 0; save(); cur = null; render(); }
   });
   root._cur = () => cur;
   render();
@@ -128,14 +198,20 @@ const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter
 .pr-ex{border:1.5px solid #2f9e5b;border-radius:12px;padding:12px 14px;display:grid;gap:6px;font-size:15px;background:#fbfffc}
 .pr-sub{font:700 12px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475;margin-top:4px}
 .pr-final{font-size:17px}
-.pr-foot{margin:14px 0;text-align:center}.pr-link{background:none;border:0;color:#1f4fd8;text-decoration:underline;cursor:pointer;font:inherit}
+.pr-foot{margin:14px 0;text-align:center;line-height:1.9}.pr-made{opacity:.7}
+.pr-hrow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.pr-who{font:600 14px Inter,system-ui,sans-serif;color:#1d1d1f;background:#e8eefc;border-radius:99px;padding:3px 12px}
+.pr-name{display:grid;gap:10px;max-width:440px}.pr-name label{font-size:16px;line-height:1.5}.m0{margin:0}
+.pr-cert-card{text-align:center;justify-items:center}.pr-confetti{font-size:44px;line-height:1}.pr-cert-h{font-size:26px;margin:0}.pr-cert-p{margin:0;color:#3c4043;font-size:16px}
+.pr-cert-img{width:100%;max-width:720px;border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.12)}.pr-cert-img img{width:100%;display:block}
+.pr-center{justify-content:center}.pr-steps{text-align:left;max-width:560px;margin:0;color:#3c4043;font-size:15px;line-height:1.6}
+.pr-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:grid;place-items:center;padding:16px;z-index:50}.pr-modal .pr-card{max-width:520px;width:100%}.pr-code{font:12px ui-monospace,monospace;width:100%;resize:vertical}.pr-link{background:none;border:0;color:#1f4fd8;text-decoration:underline;cursor:pointer;font:inherit}
 @media (max-width:560px){.pr-row{grid-template-columns:3.5em minmax(0,1fr) auto 1.2em}.paper.pr-paper{font-size:16px}}`;
 
 /* Teacher side: build the practice set, share it as a link or a file */
 const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank'];
 function practiceData(qs, o){
-  const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => { const c = clone(q); delete c.rubric; delete c.boxes; if (o.forLink && c.image && /^data:/.test(c.image.src || '') && c.image.src.length > 40000){ c.image = {mode:'none', src:''}; } return c; });
-  return {v:1, id:o.id, title:o.title, mastery:o.mastery, level:o.level || '', preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items};
+  const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => { const c = clone(q); delete c.rubric; delete c.boxes; if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } if (o.forLink && c.image && /^data:/.test(c.image.src || '') && c.image.src.length > 40000){ c.image = {mode:'none', src:''}; } return c; });
+  return {v:1, id:o.id, title:o.title, mastery:o.mastery, level:o.level || '', assign:o.assign || null, preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items};
 }
 async function packPractice(obj){
   const bytes = new TextEncoder().encode(JSON.stringify(obj));
@@ -155,7 +231,7 @@ function practiceFileHTML(data){
   const fonts = [...document.querySelectorAll('link[href*="fonts.googleapis"]')].map(l => l.outerHTML).join('');
   const css = [...document.querySelectorAll('style')].filter(s => s.id !== 'page-style').map(s => s.textContent).join('\n');
   const safe = t => t.replace(/<\/script/gi, '<\\/script');
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(data.title)}</title>${fonts}<style>${css}\n${PRACTICE_CSS}</style></head><body class="pr-body"><div id="pr-root"></div><script>${safe(core)}\n${safe(practiceRun.toString())}\npracticeRun(${safe(JSON.stringify(data))}, document.getElementById('pr-root'));<\/script></body></html>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(data.title)}</title>${fonts}<style>${css}\n${PRACTICE_CSS}</style></head><body class="pr-body"><div id="pr-root"></div><script>${safe(core)}\n${safe(pgCertCode.toString())}\n${safe(practiceRun.toString())}\npracticeRun(${safe(JSON.stringify(data))}, document.getElementById('pr-root'));<\/script></body></html>`;
 }
 function siteURL(){
   const h = location.href.split('#')[0];
@@ -175,18 +251,34 @@ async function practiceDialog(){
       <label class="tog"><input type="radio" name="pp-src" value="units"${onDoc.length ? '' : ' checked'}><span>Every question in these units:</span></label>
       <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">${topicsAll.map(t => `<label class="tog"><input type="checkbox" class="pp-t" value="${esc(t)}"><span>${esc(t)} <span class="help">(${S.bank.filter(q => !q.retired && (q.topic || 'General') === t && PRACTICE_TYPES.includes(q.type)).length})</span></span></label>`).join('')}</div></div></fieldset>
     <div class="grid sm:grid-cols-2 gap-3">${F2('Mastered after', `<select class="inp" id="pp-m"><option value="2">2 right in a row</option><option value="3">3 right in a row</option><option value="1">1 right</option></select>`)}${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}</div>
+    <fieldset class="fld pp-asg"><legend class="fld-l">Assignment</legend>
+      <label class="tog"><input type="checkbox" id="pp-on" checked><span><b>Make it an assignment with a completion certificate</b> <span class="help">Students type their name, and when they finish they save a certificate to turn in on Google Classroom.</span></span></label>
+      <div class="grid sm:grid-cols-3 gap-3 pp-asg-b">
+        ${F2('Finished when', `<select class="inp" id="pp-goal"><option value="count">They solve a number of problems</option><option value="mastery">They master every topic</option></select>`)}
+        ${F2('Problems to solve', `<input class="inp" type="number" id="pp-n" min="1" max="100" value="10">`)}
+        ${F2('Due date (optional)', `<input class="inp" type="date" id="pp-due">`)}
+        <label class="tog sm:col-span-3"><input type="checkbox" id="pp-first"><span>Only count problems right on the first try</span></label>
+        <label class="tog"><input type="checkbox" id="pp-ex" checked><span>Worked examples after 2 misses</span></label>
+        <label class="tog"><input type="checkbox" id="pp-show" checked><span>“Show the answer” after 3 misses</span></label>
+      </div></fieldset>
     <p class="help m-0">Calculation, multiple-choice, true/false and fill-in questions are included. Matching, ranking, labeling and short answer stay on paper.</p></div>`,
-    actions:[{label:'Cancel', value:null}, {label:'Make practice page', kind:'primary', run:root => { const src = ($('[name=pp-src]:checked', root) || {}).value; const ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
+    actions:[{label:'Check a certificate…', value:'__cc'}, {label:'Cancel', value:null}, {label:'Make practice page', kind:'primary', run:root => { const src = ($('[name=pp-src]:checked', root) || {}).value; const ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
       if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; }
-      return {src, ts, title:$('#pp-title', root).value.trim() || 'Practice', mastery:+$('#pp-m', root).value, level:$('#pp-l', root).value}; }}]});
+      const on = $('#pp-on', root).checked;
+      return {src, ts, title:$('#pp-title', root).value.trim() || 'Practice', mastery:+$('#pp-m', root).value, level:$('#pp-l', root).value,
+        assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', noExample:!$('#pp-ex', root).checked, noShow:!$('#pp-show', root).checked, course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}],
+    onOpen:root => { const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } }; $('#pp-on', root).onchange = sync; $('#pp-goal', root).onchange = sync; sync(); }});
+  if (r === '__cc') return certCheckDialog();
   if (!r) return;
   const qs = r.src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && r.ts.includes(q.topic || 'General'));
-  const o = {id:hashStr(r.title + '|' + qs.map(q => q.id).join(',')), title:r.title, mastery:r.mastery, level:r.level};
+  const o = {id:hashStr(r.title + '|' + qs.map(q => q.id).join(',') + '|' + (r.assign ? r.assign.key : '')), title:r.title, mastery:r.mastery, level:r.level, assign:r.assign};
+  if (r.assign){ S.meta.assignments = (S.meta.assignments || []).concat([{id:o.id, key:r.assign.key, title:r.title, made:new Date().toISOString(), due:r.assign.due}]).slice(-200); S.dirty = true; saveSoon(); }
   const dataFile = practiceData(qs, o), dataLink = practiceData(qs, Object.assign({forLink:true}, o));
   if (!dataFile.items.length){ toast('None of those questions can be practiced online', 'error'); return; }
   const code = await packPractice(dataLink), base = siteURL(), link = base ? `${base}#practice=${code}` : '';
   const fname = r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) + '.html';
   await modal({title:'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
+    ${r.assign ? `<div class="ok-box"><b>Assignment:</b> ${r.assign.goal === 'count' ? `solve ${r.assign.n} problem${r.assign.n === 1 ? '' : 's'}${r.assign.firstTry ? ' right on the first try' : ''}` : 'master every topic'}${r.assign.due ? `, due ${esc(r.assign.due)}` : ''}. Students save a certificate with a verification code; check one any time with <b>Check a certificate</b> on the Student practice page window.</div>` : ''}
     <p class="m-0"><b>${dataFile.items.length} questions</b> in ${new Set(dataFile.items.map(q => q.topic)).size} topic${new Set(dataFile.items.map(q => q.topic)).size === 1 ? '' : 's'}. Share it either way:</p>
     <div class="boxrow"><b>1. A link</b><span class="help">Post it in Google Classroom as Material, or send it by email. It opens PhysGen in practice mode, and students never see your bank or grades.${link ? '' : ' It needs your site’s web address (for example your GitHub Pages address), because this preview can’t be shared.'}</span>
       ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button></div>${link.length > 8000 ? '<span class="help">This link is long. If your LMS cuts it off, share the file instead.</span>' : ''}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://yourname.github.io/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
@@ -200,6 +292,20 @@ async function practiceDialog(){
     actions:[{label:'Done', kind:'primary', value:true}]});
 }
 ACT['practice'] = () => practiceDialog();
+async function certCheckDialog(){
+  const list = S.meta.assignments || [];
+  if (!list.length){ toast('No assignments yet. Make a practice page with “Make it an assignment” turned on.', 'error'); return; }
+  const r = await modal({title:'Check a completion certificate', body:`<div class="grid gap-3"><p class="help m-0">Type the student’s name exactly as it is on the certificate, and the verification code.</p>
+    ${F('Student name', '<input class="inp" id="cc-n" autocomplete="off">')}${F('Verification code', '<input class="inp mono" id="cc-c" placeholder="ABCD-EFGH" autocomplete="off" style="text-transform:uppercase">')}</div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Check', kind:'primary', run:root => ({n:$('#cc-n', root).value.trim(), c:$('#cc-c', root).value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')})}]});
+  if (!r || !r.n || !r.c) return;
+  const want = r.c.slice(0, 4) + '-' + r.c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1;
+  for (const a of list.slice().reverse()){ const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
+    for (let d = from; d <= today; d++) if (pgCertCode(a.id, a.key, r.n, d) === want){ const day = new Date(d * 864e5 + 43200000).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
+      await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b> completed <b>${esc(a.title)}</b> on ${esc(day)}${a.due && new Date(d * 864e5) > new Date(a.due + 'T23:59:59') ? ' (after the due date)' : ''}.</div>`, actions:[{label:'Done', kind:'primary', value:true}]}); return; } }
+  await modal({title:'Code doesn’t match', body:`<div class="err-box">No assignment matches that name and code. Check the spelling of the name (capitals and spaces don’t matter) and the code. Certificates from practice pages made on another computer can only be checked there.</div>`, actions:[{label:'OK', kind:'primary', value:true}]});
+}
+ACT['cert-check'] = () => certCheckDialog();
 // Opened from a #practice= link: show only the practice page
 const PRACTICE_LINK = /^#practice=/.test(location.hash);
 if (PRACTICE_LINK){

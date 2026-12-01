@@ -77,7 +77,7 @@ function bdInst(){
   const inst = instantiate(q, mulberry32(BD.cur.seed), bdCfg()); inst.num = BD.n; inst.boxes = []; inst.fillPage = false; return inst;
 }
 const bdSeed = () => (Math.random() * 4294967296) >>> 0;
-function bdNext(){
+function bdNext(){ if (typeof wbNewProblem === 'function') wbNewProblem();
   if (BD.bell && BD.bell.ids.length){ if (BD.cur) BD.hist.push(BD.cur); BD.cur = {id:BD.bell.ids.shift(), seed:bdSeed()}; BD.bell.i++; BD.n++; BD.show = false; BD.step = 0; BD.tally = {}; bdTimerAuto(); bdRender(); return; }
   BD.bell = null;
   const pool = bdPool(); if (!pool.length){ BD.cur = null; bdRender(); return; }
@@ -177,6 +177,7 @@ function boardOpen(){
       <button class="btn" id="bd-back-btn" data-act="bd-back" title="The problem before this one (←)">← Back</button>
       <button class="btn primary bd-big" id="bd-next-btn" data-act="bd-next" title="A different random problem (N)">${ico('dice', 18)} New problem <kbd>N</kbd></button>
       <button class="btn" id="bd-rr-btn" data-act="bd-rr" title="Same problem with new numbers (R)">↻ New numbers <kbd>R</kbd></button>
+      <button class="btn" id="bd-ws-btn" data-act="wb-toggle" aria-pressed="false" title="Open a whiteboard beside the problem to work it out (W)">${ico('pencil', 16)} Workspace <kbd>W</kbd></button>
       <button class="btn" id="bd-step-btn" data-act="bd-step" title="Reveal the solution one step at a time (S)">Next step <kbd>S</kbd></button>
       <button class="btn" id="bd-ans-btn" data-act="bd-ans" aria-pressed="false"></button>
       ${S.rosters.some(r => r.students.length) ? '<button class="btn" data-act="bd-pick" title="Pick a random student to answer (no repeats until everyone has had a turn)">' + ico('target', 16) + ' Pick a student</button>' : ''}
@@ -188,6 +189,7 @@ function boardOpen(){
   BD.bg = ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)); BD.bg.forEach(x => x.setAttribute('inert', ''));
   document.body.classList.add('board-on');
   if (!BD.cur && bdPool().length) bdNext(); else bdRender();
+  wbPrefsLoad(); wbMount();
   $('#bd-next-btn').focus();
 }
 function boardClose(){
@@ -216,7 +218,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Tab'){ const f = $$('#board-root button:not([disabled]), #board-root summary, #board-root select, #board-root input').filter(x => x.offsetParent); if (f.length && e.shiftKey && t === f[0]){ e.preventDefault(); f[f.length - 1].focus(); } else if (f.length && !e.shiftKey && t === f[f.length - 1]){ e.preventDefault(); f[0].focus(); } return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase(); if (BD.tallyOn && BD.cur && /^[1-9]$/.test(k)){ const keys = bdTallyKeys(bdInst()); const tk = keys.at(+k - 1); if (tk){ e.preventDefault(); bdTallyAdd(tk[0], e.shiftKey ? -1 : 1); } return; }
-  const run = { s:() => ACT['bd-step'](), p:() => bdTimerToggle(), t:() => ACT['bd-tally'](), n:bdNext, r:bdReroll, a:() => ACT['bd-ans'](), arrowleft:bdBack, f:() => ACT['bd-full'](), '+':() => ACT['bd-size']({dataset:{d:1}}), '=':() => ACT['bd-size']({dataset:{d:1}}), '-':() => ACT['bd-size']({dataset:{d:-1}}) }[k];
+  const run = { s:() => ACT['bd-step'](), p:() => bdTimerToggle(), t:() => ACT['bd-tally'](), n:bdNext, r:bdReroll, a:() => ACT['bd-ans'](), arrowleft:bdBack, f:() => ACT['bd-full'](), w:() => ACT['wb-toggle'](), '+':() => ACT['bd-size']({dataset:{d:1}}), '=':() => ACT['bd-size']({dataset:{d:1}}), '-':() => ACT['bd-size']({dataset:{d:-1}}) }[k];
   if (k === ' ' && t.tagName === 'BUTTON') return;
   if (run){ e.preventDefault(); e.stopPropagation(); run(); }
 }, true);
@@ -377,3 +379,110 @@ Object.assign(ACT, {
   'bd-pick-hide':() => { BD.picked = ''; bdRender(); },
   'bd-slips':() => bdSlipsDialog(),
 });
+
+/* ---------- Board workspace: a whiteboard beside the problem (pen, highlighter, eraser) ---------- */
+const WB = {on:false, strokes:[], redo:[], tool:'pen', color:'#1d1d1f', width:4, bg:'grid', keep:false, layout:'side', cur:null, last:null};
+const WB_COLORS = [['#1d1d1f', 'Black'], ['#0a5bd8', 'Blue'], ['#d70015', 'Red'], ['#1a8a3a', 'Green'], ['#8e44ad', 'Purple']];
+function wbPrefsLoad(){ const p = (S.ui && S.ui.wb) || {}; ['color', 'width', 'bg', 'layout', 'keep'].forEach(k => { if (p[k] != null) WB[k] = p[k]; }); }
+function wbPrefsSave(){ S.ui.wb = {color:WB.color, width:WB.width, bg:WB.bg, layout:WB.layout, keep:WB.keep}; saveSoon(); }
+function wbBarHTML(){
+  const tb = (act, ic, label, extra = '', on = false) => `<button class="bdw-b${on ? ' on' : ''}" data-act="${act}" ${extra} aria-label="${esc(label)}" title="${esc(label)}" aria-pressed="${on}">${ic}</button>`;
+  const pen = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg>`;
+  const hl = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 15l-3 3v2h5l2-2"/><path d="M9 15l8.5-8.5a2.1 2.1 0 013 3L12 18z"/></svg>`;
+  const er = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21h12"/><path d="M5.5 14.5l8-8a2 2 0 012.8 0l3.2 3.2a2 2 0 010 2.8L13 19H8.5z"/><path d="M9 11l6 6"/></svg>`;
+  const un = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 010 10h-4"/></svg>`;
+  const re = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 000 10h4"/></svg>`;
+  return `<div class="bdw-bar" role="toolbar" aria-label="Whiteboard tools">
+    <div class="bdw-g">${tb('wb-tool', pen, 'Pen (P)', 'data-t="pen"', WB.tool === 'pen')}${tb('wb-tool', hl, 'Highlighter (H)', 'data-t="hl"', WB.tool === 'hl')}${tb('wb-tool', er, 'Eraser: touch a line to remove it (E)', 'data-t="er"', WB.tool === 'er')}</div>
+    <div class="bdw-g">${WB_COLORS.map(([c, n]) => `<button class="bdw-c${WB.color === c ? ' on' : ''}" data-act="wb-color" data-c="${c}" style="--c:${c}" aria-label="${n} ink" title="${n}" aria-pressed="${WB.color === c}"></button>`).join('')}</div>
+    <div class="bdw-g">${[[2, 'Fine'], [4, 'Medium'], [8, 'Bold']].map(([w, n]) => `<button class="bdw-b${WB.width === w ? ' on' : ''}" data-act="wb-width" data-w="${w}" aria-label="${n} line" title="${n} line" aria-pressed="${WB.width === w}"><span class="bdw-dot" style="width:${w + 3}px;height:${w + 3}px"></span></button>`).join('')}</div>
+    <div class="bdw-g">${tb('wb-undo', un, 'Undo (Ctrl+Z)')}${tb('wb-redo', re, 'Redo (Ctrl+Y)')}<button class="bdw-t" data-act="wb-clear" title="Erase everything (C)">Clear</button></div>
+    <span class="bdw-sp"></span>
+    <div class="bdw-g"><select class="bdw-sel" id="wb-bg" aria-label="Background" title="Background">${[['grid', 'Grid'], ['lines', 'Lines'], ['plain', 'Plain'], ['dark', 'Chalkboard']].map(([k, l]) => `<option value="${k}"${WB.bg === k ? ' selected' : ''}>${l}</option>`).join('')}</select>
+      <button class="bdw-t${WB.keep ? ' on' : ''}" data-act="wb-keep" aria-pressed="${WB.keep}" title="Keep the writing when you go to a new problem">Keep work</button>
+      <button class="bdw-t" data-act="wb-layout" title="Put the workspace beside or below the problem">${WB.layout === 'side' ? 'Below' : 'Beside'}</button>
+      <button class="bdw-t" data-act="wb-toggle" title="Close the workspace (W)">Close</button></div>
+  </div>`;
+}
+function wbMount(){
+  const board = $('#board-root .board'), stage = $('#bd-stage'); if (!board || !stage) return;
+  let main = $('.bd-main', board);
+  if (!main){ main = document.createElement('div'); main.className = 'bd-main'; stage.parentNode.insertBefore(main, stage); main.appendChild(stage); }
+  let ws = $('#bd-ws');
+  if (WB.on && !ws){ ws = document.createElement('section'); ws.id = 'bd-ws'; ws.className = 'bd-ws'; ws.setAttribute('aria-label', 'Whiteboard workspace'); ws.innerHTML = wbBarHTML() + '<div class="bdw-area"><canvas id="wb-cv" aria-label="Whiteboard. Draw with a mouse, pen or finger."></canvas></div>'; main.appendChild(ws); wbBind(ws); }
+  if (!WB.on && ws) ws.remove();
+  main.classList.toggle('ws-on', WB.on); main.dataset.layout = WB.layout;
+  const btn = $('#bd-ws-btn'); if (btn){ btn.setAttribute('aria-pressed', String(WB.on)); }
+  if (WB.on) requestAnimationFrame(wbResize);
+}
+function wbBar(){ const ws = $('#bd-ws'); if (!ws) return; const old = $('.bdw-bar', ws); old.outerHTML = wbBarHTML(); const sel = $('#wb-bg'); if (sel) sel.onchange = () => { WB.bg = sel.value; wbPrefsSave(); wbBar(); wbDraw(); }; }
+function wbResize(){
+  const cv = $('#wb-cv'); if (!cv) return; const area = cv.parentNode, r = area.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr)); cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px'; wbDraw();
+}
+function wbStrokePath(c, s){
+  const p = s.pts; if (!p.length) return;
+  c.strokeStyle = s.c; c.globalAlpha = s.a || 1; c.lineCap = 'round'; c.lineJoin = 'round';
+  if (p.length === 1){ c.fillStyle = s.c; c.beginPath(); c.arc(p[0][0], p[0][1], s.w / 2, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1; return; }
+  if (s.pr){ for (let i = 1; i < p.length; i++){ c.lineWidth = s.w * (0.4 + (p[i][2] || 0.5) * 1.2); c.beginPath(); c.moveTo(p[i - 1][0], p[i - 1][1]); c.lineTo(p[i][0], p[i][1]); c.stroke(); } c.globalAlpha = 1; return; }
+  c.lineWidth = s.w; c.beginPath(); c.moveTo(p[0][0], p[0][1]);
+  for (let i = 1; i < p.length - 1; i++){ const mx = (p[i][0] + p[i + 1][0]) / 2, my = (p[i][1] + p[i + 1][1]) / 2; c.quadraticCurveTo(p[i][0], p[i][1], mx, my); }
+  const l = p[p.length - 1]; c.lineTo(l[0], l[1]); c.stroke(); c.globalAlpha = 1;
+}
+function wbDraw(){
+  const cv = $('#wb-cv'); if (!cv) return; const c = cv.getContext('2d'), dpr = window.devicePixelRatio || 1, W = cv.width / dpr, H = cv.height / dpr;
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); const dark = WB.bg === 'dark';
+  c.fillStyle = dark ? '#22352b' : '#ffffff'; c.fillRect(0, 0, W, H);
+  if (WB.bg === 'grid' || WB.bg === 'lines'){ c.strokeStyle = '#e3e8f0'; c.lineWidth = 1; c.beginPath(); const g = WB.bg === 'grid' ? 28 : 36;
+    for (let y = g; y < H; y += g){ c.moveTo(0, y + .5); c.lineTo(W, y + .5); } if (WB.bg === 'grid') for (let x = g; x < W; x += g){ c.moveTo(x + .5, 0); c.lineTo(x + .5, H); } c.stroke(); }
+  const ink = col => dark ? ({'#1d1d1f':'#f5f5f2', '#0a5bd8':'#8fd3ff', '#d70015':'#ff8a80', '#1a8a3a':'#b9f6ca', '#8e44ad':'#e1bee7'}[col] || col) : col;
+  WB.strokes.concat(WB.cur ? [WB.cur] : []).forEach(s => wbStrokePath(c, Object.assign({}, s, {c:s.hl ? s.c : ink(s.c)})));
+}
+function wbHit(x, y){
+  for (let i = WB.strokes.length - 1; i >= 0; i--){ const s = WB.strokes[i], tol = Math.max(8, s.w);
+    for (let j = 0; j < s.pts.length; j++){ const a = s.pts[j], b = s.pts[j + 1] || a; const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy; let t = L ? ((x - a[0]) * dx + (y - a[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); if (Math.hypot(a[0] + t * dx - x, a[1] + t * dy - y) <= tol) return i; } }
+  return -1;
+}
+function wbBind(ws){
+  const cv = $('#wb-cv', ws), pt = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.pressure || 0.5]; };
+  let erasing = false, erased = [];
+  cv.addEventListener('pointerdown', e => {
+    if (e.button > 0) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); const p = pt(e);
+    if (WB.tool === 'er' || e.button === 5 || (e.buttons & 32)){ erasing = true; erased = []; const i = wbHit(p[0], p[1]); if (i >= 0){ erased.push(WB.strokes.splice(i, 1)[0]); wbDraw(); } return; }
+    const hl = WB.tool === 'hl';
+    WB.cur = {c:hl ? '#ffd60a' : WB.color, w:hl ? 22 : WB.width, a:hl ? 0.38 : 1, hl, pr:e.pointerType === 'pen' && !hl, pts:[p]}; wbDraw();
+  });
+  cv.addEventListener('pointermove', e => {
+    if (erasing){ const p = pt(e), i = wbHit(p[0], p[1]); if (i >= 0){ erased.push(WB.strokes.splice(i, 1)[0]); wbDraw(); } return; }
+    if (!WB.cur) return; const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    evs.forEach(ev => { const p = pt(ev), l = WB.cur.pts[WB.cur.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.8) WB.cur.pts.push(p); }); wbDraw();
+  });
+  const end = () => { if (erasing){ erasing = false; if (erased.length){ WB.redo = []; WB.hist = (WB.hist || []).concat([{erase:erased}]); } return; }
+    if (!WB.cur) return; WB.strokes.push(WB.cur); WB.hist = (WB.hist || []).concat([{add:WB.cur}]); WB.cur = null; WB.redo = []; wbDraw(); };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('lostpointercapture', end);
+  const sel = $('#wb-bg', ws); if (sel) sel.onchange = () => { WB.bg = sel.value; wbPrefsSave(); wbBar(); wbDraw(); };
+}
+function wbUndo(){ const h = (WB.hist || []).pop(); if (!h) return; if (h.add) WB.strokes = WB.strokes.filter(s => s !== h.add); if (h.erase) WB.strokes.push(...h.erase); if (h.clear) WB.strokes = h.clear.slice(); WB.redo.push(h); wbDraw(); }
+function wbRedo(){ const h = WB.redo.pop(); if (!h) return; if (h.add) WB.strokes.push(h.add); if (h.erase) WB.strokes = WB.strokes.filter(s => !h.erase.includes(s)); if (h.clear) WB.strokes = []; WB.hist.push(h); wbDraw(); }
+function wbClear(){ if (!WB.strokes.length) return; WB.hist = (WB.hist || []).concat([{clear:WB.strokes.slice()}]); WB.strokes = []; WB.redo = []; wbDraw(); }
+function wbNewProblem(){ if (!WB.keep && WB.strokes.length){ WB.strokes = []; WB.hist = []; WB.redo = []; wbDraw(); } }
+window.addEventListener('resize', () => { if (WB.on) wbResize(); });
+document.addEventListener('fullscreenchange', () => { if (WB.on) setTimeout(wbResize, 60); });
+Object.assign(ACT, {
+  'wb-toggle':() => { wbPrefsLoad(); WB.on = !WB.on; wbMount(); bdSay(WB.on ? 'Workspace open' : 'Workspace closed'); },
+  'wb-tool':b => { WB.tool = b.dataset.t; wbBar(); },
+  'wb-color':b => { WB.color = b.dataset.c; if (WB.tool === 'er') WB.tool = 'pen'; wbPrefsSave(); wbBar(); },
+  'wb-width':b => { WB.width = +b.dataset.w; if (WB.tool === 'er') WB.tool = 'pen'; wbPrefsSave(); wbBar(); },
+  'wb-undo':() => wbUndo(), 'wb-redo':() => wbRedo(), 'wb-clear':() => wbClear(),
+  'wb-keep':() => { WB.keep = !WB.keep; wbPrefsSave(); wbBar(); },
+  'wb-layout':() => { WB.layout = WB.layout === 'side' ? 'below' : 'side'; wbPrefsSave(); wbMount(); wbBar(); },
+});
+document.addEventListener('keydown', e => {
+  if (!BD.open || !WB.on || $('#modal-root').innerHTML.trim()) return; const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && k === 'z'){ e.preventDefault(); e.stopPropagation(); e.shiftKey ? wbRedo() : wbUndo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'y'){ e.preventDefault(); e.stopPropagation(); wbRedo(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const m = {p:() => { WB.tool = 'pen'; wbBar(); }, h:() => { WB.tool = 'hl'; wbBar(); }, e:() => { WB.tool = 'er'; wbBar(); }, c:wbClear}[k];
+  if (m){ e.preventDefault(); e.stopPropagation(); m(); }
+}, true);

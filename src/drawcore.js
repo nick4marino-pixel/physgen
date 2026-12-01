@@ -210,3 +210,4 @@ function drawingSVG(d, ctx, mode){
   return `<svg viewBox="${X0} ${Y0} ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}"${ctx && ctx.edit ? '' : ` role="img" aria-label="${esc(d.alt || d.name || 'Diagram')}"`}>${d.bg && d.bg !== 'none' ? `<rect x="${X0}" y="${Y0}" width="${W}" height="${H}" fill="${esc(d.bg)}"/>` : ''}${els.map(e => drawElWrap(e, ctx)).join('')}</svg>`;
 }
 function drawingFor(im){ return (im.drawId && DRAW_LIB[im.drawId]) || im.drawing || null; }
+/*CORE-END*/

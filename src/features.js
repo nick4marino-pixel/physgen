@@ -248,3 +248,39 @@ const THEME_L = {auto:'Match my computer', light:'Light', dark:'Dark'};
 function themeLabel(){ const b = $('#theme-btn'); if (b && window.__theme) b.querySelector('b').textContent = 'Appearance: ' + THEME_L[window.__theme()]; }
 ACT['theme-cycle'] = () => { if (!window.__theme) return; const o = ['auto', 'light', 'dark'], n = o[(o.indexOf(window.__theme()) + 1) % 3]; window.__theme(n); themeLabel(); toast('Appearance: ' + THEME_L[n]); };
 setTimeout(themeLabel, 0);
+
+/* ---------- Tooltips: quick, styled hover labels for every button that has a title ---------- */
+(function(){
+  let tipEl = null, timer = 0, curEl = null, lastHide = 0;
+  const textOf = el => el.getAttribute('data-tip') || '';
+  const adopt = el => { // move the native title into data-tip so the slow browser tooltip doesn't double up
+    const t = el.getAttribute('title'); if (!t) return;
+    if (!el.hasAttribute('aria-label') && !(el.textContent || '').trim() && /^(BUTTON|A|SUMMARY|INPUT|SELECT|LABEL|SPAN)$/.test(el.tagName)) el.setAttribute('aria-label', t);
+    el.setAttribute('data-tip', t); el.removeAttribute('title');
+  };
+  const hide = () => { clearTimeout(timer); if (tipEl){ tipEl.remove(); tipEl = null; lastHide = Date.now(); } curEl = null; };
+  const show = el => {
+    const t = textOf(el); if (!t || !document.contains(el)) return;
+    hide(); curEl = el; tipEl = document.createElement('div'); tipEl.className = 'pg-tip'; tipEl.setAttribute('role', 'tooltip'); tipEl.textContent = t; document.body.appendChild(tipEl);
+    const r = el.getBoundingClientRect(), w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    let x = r.left + r.width / 2 - w / 2, y = r.bottom + 8, below = true;
+    if (y + h > innerHeight - 6){ y = r.top - h - 8; below = false; }
+    x = Math.max(6, Math.min(x, innerWidth - w - 6));
+    tipEl.style.left = x + 'px'; tipEl.style.top = y + 'px'; tipEl.dataset.side = below ? 'b' : 't';
+    requestAnimationFrame(() => tipEl && tipEl.classList.add('on'));
+  };
+  const target = e => { const el = e.target && e.target.closest ? e.target.closest('[title],[data-tip]') : null; if (!el || el.closest('.paper, svg, .pr-body, #dg-svg')) return null; if (el.hasAttribute('title')) adopt(el); return textOf(el) ? el : null; };
+  document.addEventListener('pointerover', e => {
+    if (e.pointerType === 'touch') return;
+    const el = target(e); if (el === curEl) return;
+    if (!el){ if (curEl && !curEl.contains(e.target)) hide(); return; }
+    clearTimeout(timer); const quick = Date.now() - lastHide < 600 || tipEl;
+    timer = setTimeout(() => show(el), quick ? 60 : 380);
+  }, true);
+  document.addEventListener('pointerout', e => { if (curEl && (!e.relatedTarget || !curEl.contains(e.relatedTarget))) hide(); else if (!curEl) clearTimeout(timer); }, true);
+  document.addEventListener('pointerdown', hide, true);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' || e.key === 'Tab') hide(); }, true);
+  document.addEventListener('scroll', hide, true);
+  document.addEventListener('focusin', e => { const el = target(e); if (el && el.matches(':focus-visible')) timer = setTimeout(() => show(el), 250); }, true);
+  document.addEventListener('focusout', hide, true);
+})();
