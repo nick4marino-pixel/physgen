@@ -2858,6 +2858,7 @@ function init(){
   S.ui = Object.assign({ws:'home', selId:S.bank[0] && S.bank[0].id, search:'', ftype:'', ftopic:'', tab:'setup', ver:'A', view:'exam', roll:1, sampleView:'student', printScope:'exams+keys', refOpen:''}, load(LS.ui, {}));
   if (typeof S.ui.ver === 'number') S.ui.ver = LETTERS[S.ui.ver] || 'A';
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
+  const tbAdded = syncTextbook();
   renderSymbar(); regen();
   setWs(['home','gen','grade','lib','data'].includes(S.ui.ws) ? S.ui.ws : 'bank');
   if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
@@ -2870,6 +2871,15 @@ function init(){
   if (DB.moved) setTimeout(() => toast('PhysGen moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
   setTimeout(() => snapTake(), 2500);
   applyAiVisibility();
+  if (tbAdded && !firstRun) setTimeout(() => toast(`Added ${tbAdded} checked questions to your bank. Find them by unit in the Question bank.`, 'success'), 1200);
+}
+/* Put every PhysGen library question into the bank once. Ones the teacher deletes are remembered and not added back. */
+function syncTextbook(){
+  if (typeof textbookQuestions !== 'function') return 0;
+  const seen = new Set(S.meta.tbSeen || []), have = new Set(S.bank.map(q => q.id)); let n = 0;
+  textbookQuestions().forEach(raw => { if (seen.has(raw.id)) return; seen.add(raw.id); if (have.has(raw.id)) return; const c = Object.assign({}, raw); delete c.tbKey; const q = normalizeQuestion(clone(c)); q.draft = false; S.bank.push(q); n++; });
+  S.meta.tbSeen = [...seen]; if (n){ S.dirty = true; saveSoon(); }
+  return n;
 }
 storageInit().then(init);
 }
