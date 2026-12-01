@@ -99,16 +99,16 @@ function bdSteps(inst){
     steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-final-list">${inst.parts.map(p => `<div class="bd-fa">${inst.parts.length > 1 ? `<span class="bd-fl">(${esc(p.label)})</span>` : ''}<span class="bd-box">${p.display}${p.units ? ' ' + esc(p.units) : ''}</span></div>`).join('')}</div>`, ans:1, top:1});
     if (inst.explanation) steps.push({t:ico('bulb', 18) + ' The big idea', h:`<div class="bd-idea">${inst.explanation}</div>`});
     const known = inst.vars.filter(v => v.word === undefined);
-    if (known.length) steps.push({t:ico('list', 18) + ' What we know', h:`<div class="bd-given">${known.map(v => `<span class="bd-chip">${symHTML(v.name)} = ${fmtNum(v.value, v.d)}${v.unit ? (v.unit === '°' ? '°' : ' ' + esc(v.unit)) : ''}</span>`).join('')}</div>`});
+    if (known.length) steps.push({t:ico('list', 18) + ' What we know', h:`<div class="bd-given">${known.map(v => `<span class="bd-chip">${texGiven(v)}</span>`).join('')}</div>`});
     const multi = inst.parts.length > 1;
     inst.parts.forEach(p => {
       const lead = multi ? `Part (${esc(p.label)}) · ` : '';
       steps.push({t:`${lead}${ico('pencil', 18)} Pick the equation`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-eq">${exprHTML(p.raw.expr)}</div>`});
       steps.push({t:`${lead}${ico('hash', 18)} Plug in the numbers, with units`, h:`<div class="bd-eq">${exprHTML(p.raw.expr, sc, {units, dec})}</div>`});
       if (m.hideUnits && p.units){
-        steps.push({t:`${lead}${ico('target', 18)} Result`, h:`<div class="bd-box">${p.display}</div>`, ans:1});
-        steps.push({t:`${lead}${ico('ruler', 18)} Units`, h:`<div class="bd-box bd-unit">${esc(p.units)}</div>${UNIT_NAMES[p.units] ? `<div class="bd-uname">${esc(UNIT_NAMES[p.units])}</div>` : ''}`, ans:1});
-      } else steps.push({t:`${lead}${ico('target', 18)} Result`, h:`<div class="bd-box">${p.display}${p.units ? ' ' + esc(p.units) : ''}</div>`, ans:1});
+        steps.push({t:`${lead}${ico('target', 18)} Result`, h:`<div class="bd-box">${texWrap(texQty(p.display))}</div>`, ans:1});
+        steps.push({t:`${lead}${ico('ruler', 18)} Units`, h:`<div class="bd-box bd-unit">${texWrap(texUnit(p.units))}</div>${UNIT_NAMES[p.units] ? `<div class="bd-uname">${esc(UNIT_NAMES[p.units])}</div>` : ''}`, ans:1});
+      } else steps.push({t:`${lead}${ico('target', 18)} Result`, h:`<div class="bd-box">${texWrap(texQty(p.display, p.units))}</div>`, ans:1});
     });
     const ms = (inst.q.mistakes || []).filter(x => String(x.expr || '').trim());
     if (ms.length) steps.push({t:ico('alert', 18) + ' Watch out for', h:ms.map(x => { let val = NaN; try { val = Expr.evaluate(x.expr, sc); } catch {} const pp = inst.parts.find(y => y.label === (x.part || inst.parts[0].label)); return `<div class="bd-step">${esc(x.label || 'A common mistake')}${isFinite(val) ? ` gives ${fmtNum(val, pp ? pp.d : null)}${pp && pp.units ? ' ' + esc(pp.units) : ''}, not the right answer` : ''}</div>`; }).join('')});
