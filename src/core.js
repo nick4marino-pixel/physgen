@@ -803,7 +803,7 @@ function paperOpen(cfg, extra, ver){
   const style = `--pw:${land ? h : w};--ph:${land ? w : h};--pm:${MARGINS[L.margins] || MARGINS.normal}in;--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:${scale / 100};--plh:${+p.lineHeight || 1.45};--sf:${sf};--acc:${contrast ? '#000' : (ACCENTS[p.accent] || ACCENTS.cobalt)}`;
   const fx = ` ss-${esc(p.secStyle || 'line')} sc-${esc(p.secColor || 'accent')} sa-${esc(p.secAlign || 'left')} si-${esc(p.secInst || 'italic')} hr-${esc(p.headRule || 'on')} qr-${esc(p.qRule || 'none')} qn-${esc(p.qNum || 'dot')}`;
   const lk = p.look === 'teacher' || p.look === 'ap' ? ' look-' + p.look : '';
-  return `<div class="paper sp-${esc(L.spacing || 'normal')}${lk}${fx}${contrast ? ' hc' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}"` : ''} style="${style}">`;
+  return `<div class="paper sp-${esc(L.spacing || 'normal')}${lk}${(cfg.vis || {}).noUnits ? ' no-pu' : ''}${fx}${contrast ? ' hc' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}"` : ''} style="${style}">`;
 }
 function footerText(ver, cfg){
   const f = cfg.footer || {};
@@ -1045,3 +1045,65 @@ function mistakeMatch(inst, partIdx, x){
   return null;
 }
 /*CORE-END*/
+
+/* ---------- Readable math for worked solutions: "mu*m*9.8*cosd(theta)" -> μ · m · g · cos θ ---------- */
+const GREEK = {alpha:'α', beta:'β', gamma:'γ', delta:'δ', Delta:'Δ', epsilon:'ε', eps:'ε', theta:'θ', th:'θ', lambda:'λ', lam:'λ', mu:'μ', nu:'ν', rho:'ρ', sigma:'σ', tau:'τ', phi:'φ', omega:'ω', Omega:'Ω', pi:'π'};
+function symHTML(name){
+  name = String(name);
+  if (/^ans_/.test(name)) return `<span class="ansref">answer (${esc(name.slice(4))})</span>`;
+  let base = name, sub = '', m;
+  if ((m = /^([A-Za-z]+)_([A-Za-z0-9]+)$/.exec(name))){ base = m[1]; sub = m[2]; }
+  else if ((m = /^([A-Za-z]+?)(\d+)$/.exec(name))){ base = m[1]; sub = m[2]; }
+  if (GREEK[base]) base = GREEK[base];
+  else if (/^d[a-zA-Z]$/.test(base)) base = 'Δ' + base[1];
+  else if ((m = /^([vxyFRaPEtqKW])([ifoxy0])$/.exec(base)) && !sub){ base = m[1]; sub = m[2]; }
+  if (GREEK[sub]) sub = GREEK[sub];
+  return `<i>${esc(base)}</i>${sub ? `<sub>${esc(sub)}</sub>` : ''}`;
+}
+function exprHTML(src, scope, o = {}){
+  let ast; try { ast = Expr.compile(src); } catch { return esc(src); }
+  const units = o.units || {}, dec = o.dec || {}, N = !!scope;
+  const W = (x, need) => x.p < need ? `(${x.h})` : x.h;
+  const isG = v => v === 9.8 || v === 9.81;
+  const R = n => {
+    switch (n.t){
+      case 'num':
+        if (isG(n.v)) return N ? {h:`${n.v} m/s²`, p:3} : {h:'<i>g</i>', p:9};
+        return {h:fmtNum(n.v), p:n.v < 0 ? 3 : 9};
+      case 'var': {
+        if (!N || !(n.n in scope)){ if (n.n === 'pi') return {h:'π', p:9}; if (n.n === 'e') return {h:'<i>e</i>', p:9}; return {h:symHTML(n.n), p:9}; }
+        const v = +scope[n.n], u = units[n.n] || '', s = fmtNum(v, dec[n.n]).replace(/^-/, '−');
+        if (u === '°') return {h:s + '°', p:v < 0 ? 3 : 9, deg:1};
+        if (u) return {h:`${s} ${esc(u)}`, p:3};
+        return {h:s, p:v < 0 ? 3 : 9};
+      }
+      case 'neg': return {h:'−' + W(R(n.a), 4), p:3};
+      case 'not': return {h:'not ' + W(R(n.a), 9), p:3};
+      case 'call': {
+        const f = n.n, a = n.args.map(R), a0 = a[0];
+        const trig = /^(sin|cos|tan)(d?)$/.exec(f), inv = /^a(sin|cos|tan)(d?)$/.exec(f);
+        if (trig){ const deg = trig[2] && N && !a0.deg && a0.p >= 9 ? '°' : ''; return {h:a0.p >= 9 ? `${trig[1]} ${a0.h}${deg}` : `${trig[1]}(${a0.h})`, p:3}; }
+        if (inv) return {h:`${inv[1]}<sup>−1</sup>(${a0.h})`, p:9};
+        if (f === 'sqrt') return {h:`√<span class="ovl">${a0.h}</span>`, p:9};
+        if (f === 'cbrt') return {h:`∛<span class="ovl">${a0.h}</span>`, p:9};
+        if (f === 'abs') return {h:`|${a0.h}|`, p:9};
+        if (f === 'exp') return {h:`<i>e</i><sup>${a0.h}</sup>`, p:9};
+        if (f === 'pow' && a[1]) return {h:`${W(a0, 9)}<sup>${a[1].h}</sup>`, p:4};
+        return {h:`${f}(${a.map(x => x.h).join(', ')})`, p:9};
+      }
+      case 'bin': {
+        const op = n.op, a = R(n.a), b = R(n.b);
+        if (op === '/') return {h:`<span class="fr"><span>${a.h}</span><span>${b.h}</span></span>`, p:8};
+        if (op === '^') return {h:`${W(a, 9)}<sup>${b.h}</sup>`, p:4};
+        if (op === '*') return {h:`${W(a, 2)}${N ? ' × ' : ' · '}${W(b, 2.5)}`, p:2};
+        if (op === '+') return {h:`${W(a, 1)} + ${W(b, 1)}`, p:1};
+        if (op === '-') return {h:`${W(a, 1)} − ${W(b, 1.5)}`, p:1};
+        const sym = {'%':' mod ', '<':' &lt; ', '>':' &gt; ', '<=':' ≤ ', '>=':' ≥ ', '==':' = ', '!=':' ≠ ', '&&':' and ', '||':' or '}[op] || op;
+        return {h:`${W(a, 1)}${sym}${W(b, 1)}`, p:0.5};
+      }
+    }
+    return {h:'', p:9};
+  };
+  return R(ast).h;
+}
+const UNIT_NAMES = {N:'newtons', J:'joules', W:'watts', 'm':'meters', 's':'seconds', kg:'kilograms', g:'grams', 'm/s':'meters per second', 'm/s²':'meters per second squared', 'm/s^2':'meters per second squared', 'kg·m/s':'kilogram meters per second', 'N·s':'newton seconds', 'N·m':'newton meters', Pa:'pascals', kPa:'kilopascals', Hz:'hertz', V:'volts', A:'amperes', 'Ω':'ohms', C:'coulombs', K:'kelvins', '°C':'degrees Celsius', '°':'degrees', 'rad/s':'radians per second', 'rad':'radians', 'kg/m³':'kilograms per cubic meter', 'm²':'square meters', 'm³':'cubic meters', 'N/m':'newtons per meter', 'cm':'centimeters', 'km':'kilometers', 'km/h':'kilometers per hour', 'mA':'milliamperes', 'kW':'kilowatts', 'kJ':'kilojoules', 'eV':'electron volts', 'nm':'nanometers', 'dB':'decibels', 'min':'minutes', 'h':'hours', 'L':'liters', 'cal':'calories', 'F':'farads', 'T':'teslas'};
