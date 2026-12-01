@@ -1013,4 +1013,16 @@ function alphaIfRemoved(rows){
   return Array.from({length:k}, (_, j) => cronbachAlpha(rows.map(r => r.filter((_, i) => i !== j))));
 }
 const alphaLabel = a => a == null ? 'Not enough data' : a >= 0.8 ? 'Good' : a >= 0.7 ? 'Acceptable' : a >= 0.6 ? 'Questionable' : 'Poor';
+// Common mistakes: wrong-answer formulas a teacher names on a question, matched against a student's number
+function instScope(inst){ const sc = Object.create(null); (inst.vars || []).forEach(v => { sc[v.name] = v.value; }); (inst.parts || []).forEach(p => { sc['ans_' + p.label] = p.value; }); return sc; }
+function mistakeMatch(inst, partIdx, x){
+  const p = (inst.parts || [])[partIdx], list = (inst.q && inst.q.mistakes) || []; if (!p || !isFinite(x) || withinTol(p, x)) return null;
+  const sc = instScope(inst);
+  for (const m of list){ if (!m || !String(m.expr || '').trim() || String(m.part || inst.parts[0].label) !== p.label) continue;
+    let val; try { val = Expr.evaluate(m.expr, sc); } catch { continue; }
+    if (!isFinite(val) || withinTol(p, val)) continue;
+    const t = +p.tol > 0 ? +p.tol : 2, lim = p.tolType === 'abs' ? t : Math.abs(val) * t / 100;
+    if (Math.abs(x - val) <= Math.max(lim, Math.abs(val) * 0.01) + 1e-12) return m; }
+  return null;
+}
 /*CORE-END*/

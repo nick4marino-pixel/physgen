@@ -210,9 +210,9 @@ function regen(){ S.gen = generateAll(S.bank, effectiveCfg()); S.dirty = false; 
 /* ---------- Workspace switching ---------- */
 function setWs(ws){
   S.ui.ws = ws; const fb = $('#fieldbar'); if (fb) fb.hidden = true;
-  ['bank','gen','grade','lib','data'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  ['home','bank','gen','grade','lib','data'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const ms = $('#main-start'); if (ms) ms.dataset.ws = ws;
-  if (ws === 'gen'){ if (S.dirty) regen(); renderGen(); } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else renderBank();
+  if (ws === 'gen'){ if (S.dirty) regen(); renderGen(); } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else renderBank();
   saveSoon();
 }
 
@@ -425,6 +425,7 @@ function renderEditor(){
       ${F(`Answer formula (available later as <code>ans_${esc(p.label || String.fromCharCode(97 + i))}</code>)`, I(`parts.${i}.expr`, p.expr, 'class="inp mono" spellcheck="false" placeholder="e.g. v0*cosd(theta)"'))}
       <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">${F('Tolerance', N(`parts.${i}.tol`, p.tol, 'min="0"'))}${F('Tol. type', SEL(`parts.${i}.tolType`, p.tolType || '%', [['%','Percent'],['abs','Absolute']]))}${F('Units', I(`parts.${i}.units`, p.units))}${F('Round to', SEL(`parts.${i}.roundMode`, p.roundMode || 'dec', [['dec','Decimals'],['sig','Sig figs']], 'data-rerender'))}${F(p.roundMode === 'sig' ? 'Sig figs' : 'Decimals', N(`parts.${i}.decimals`, p.decimals, 'min="0" max="8"'))}${F('Points', N(`parts.${i}.points`, p.points, 'min="0" placeholder="—" data-rerender'))}</div>
     </div>`).join('');
+    h += mistakesEditorHTML(q);
     h += `<p class="help m-0">Give every part points to grade them separately; the question total becomes their sum. Formulas support + − × ÷ ^, <code>sind cosd tand</code> (degrees), <code>asind acosd atand</code>, <code>sin cos tan</code> (radians), <code>sqrt abs round(x,n) ln log exp min max</code>, constants <code>pi</code> and <code>e</code>, comparisons with <code>and or not</code>, and earlier answers like <code>ans_a</code>.</p></div></div>`;
   }
   if (q.type === 'multiple-choice' || q.type === 'multi-select'){
@@ -655,7 +656,7 @@ function lookHTML(){
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
-  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS']]);
+  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['canvas-export', 'Export to Canvas as a quiz…', 'Formula questions with each student’s own numbers'], ['practice', 'Student practice page…', 'Self-checking link or file']]);
   $('#toolbar').innerHTML = `<div class="flex flex-wrap gap-2 items-center">
     <button class="btn sm primary" data-act="give-test" title="Save it, print it, and set up grading in one step">Give this ${esc(docName(S.config).toLowerCase())}…</button>
     <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;padding:4px 8px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
@@ -775,6 +776,8 @@ const ACT = {
   'del-var':b => listOp('vars', 'del', +b.dataset.i),
   'add-part':() => listOp('parts', 'add', 0, n => ({label:String.fromCharCode(97 + n), prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''})),
   'del-part':b => listOp('parts', 'del', +b.dataset.i),
+  'add-mistake':() => listOp('mistakes', 'add', 0, () => ({part:(curQ().parts[0] || {}).label || 'a', expr:'', label:''})),
+  'del-mistake':b => listOp('mistakes', 'del', +b.dataset.i),
   'move-part':b => { const q = curQ(); if (q && move(q.parts, +b.dataset.i, +b.dataset.d)) afterBankChange(true); },
   'add-opt':() => listOp('options', 'add', 0, () => ({text:'', correct:false})),
   'del-opt':b => listOp('options', 'del', +b.dataset.i),
@@ -1164,14 +1167,16 @@ function renderAnalysis(){
       const ik = adjItem(it, adjOf(S.config.seed, it.id)), right = ik.type === 'true-false' ? (ik.answer ? 'T' : 'F') : ik.options.filter(o => o.correct).map(o => o.letter).join('');
       dist = `<div class="dist">${Object.keys(cnt).sort().map(k => `<span class="${k === right ? 'ok' : ''}">${esc(k)}: ${cnt[k]}</span>`).join('')}</div>`;
     }
+    dist += gradeGroupsHTML(v, it, sts, j);
     return {it, p, dist, right:per.filter(r => r.state === 'right').length, n:per.length, dropped:per.length && per[0].state === 'dropped'};
   }).filter(r => !r.dropped);
   const sorted = S.ui.gsort === 'hard' ? rows.slice().sort((a, b) => a.p - b.p) : rows;
-  h += `<div class="card"><div class="card-h py-2"><span>Item analysis</span><span class="seg"><button data-act="g-sort" data-v="num" aria-pressed="${S.ui.gsort !== 'hard'}">By number</button><button data-act="g-sort" data-v="hard" aria-pressed="${S.ui.gsort === 'hard'}">Hardest first</button></span></div><div class="card-b grid gap-2">`;
-  h += sorted.map(r => `<div class="grid grid-cols-[2.2em_minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-3 items-center"><b>${r.it.num}.</b><div class="min-w-0"><div class="flex items-center gap-2 min-w-0"><span class="truncate">${esc(r.it.title)}</span><button class="btn sm ghost" style="min-height:24px;padding:0 8px;flex:none" data-act="fix-q" data-id="${esc(r.it.id)}" data-seed="${esc(S.config.seed)}" title="Change the key, accept another answer, give credit or drop it">Fix scoring</button></div><div class="help">${TYPE_LABEL[r.it.type]}${r.it.level ? ' · ' + LEVEL_LABEL[r.it.level] : ''}${r.it.standards ? ' · ' + esc(r.it.standards) : ''}</div>${r.dist}</div><div class="bar${r.p < 0.5 ? ' lo' : ''}"><span style="width:${Math.round(r.p * 100)}%"></span></div><span class="text-[13px] whitespace-nowrap">${Math.round(r.p * 100)}% · ${r.right}/${r.n} full${r.p < 0.5 ? ' · <b style="color:var(--hot)">reteach</b>' : ''}</span></div>`).join('');
+  h += `<div class="card"><div class="card-h py-2"><span class="flex items-center gap-2">Item analysis <button class="btn sm" data-act="class-view" title="Full-screen results without student names, to show the class">Show the class</button></span><span class="seg"><button data-act="g-sort" data-v="num" aria-pressed="${S.ui.gsort !== 'hard'}">By number</button><button data-act="g-sort" data-v="hard" aria-pressed="${S.ui.gsort === 'hard'}">Hardest first</button></span></div><div class="card-b grid gap-2">`;
+  h += sorted.map(r => `<div class="grid grid-cols-[2.2em_minmax(0,1.4fr)_minmax(0,1fr)_auto] gap-3 items-center"><b>${r.it.num}.</b><div class="min-w-0"><div class="flex items-center gap-2 min-w-0"><span class="truncate">${esc(r.it.title)}</span><button class="btn sm ghost" style="min-height:24px;padding:0 8px;flex:none" data-act="fix-q" data-id="${esc(r.it.id)}" data-seed="${esc(S.config.seed)}" title="Change the key, accept another answer, give credit or drop it">Fix scoring</button></div><div class="help">${TYPE_LABEL[r.it.type]}${r.it.level ? ' · ' + LEVEL_LABEL[r.it.level] : ''}${r.it.standards ? ' · ' + esc(r.it.standards) : ''}</div>${r.dist}</div><div class="bar${r.p < 0.5 ? ' lo' : ''}"><span style="width:${Math.round(r.p * 100)}%"></span></div><span class="text-[13px] whitespace-nowrap">${Math.round(r.p * 100)}% · ${r.right}/${r.n} full${r.p < 0.5 ? ' · <b style="color:#b8321d">reteach</b>' : ''}</span></div>`).join('');
   h += `</div></div>`;
   const byStd = {}; rows.forEach(r => String(r.it.standards || '').split(',').map(x => x.trim()).filter(Boolean).forEach(sd => { (byStd[sd] = byStd[sd] || []).push(r.p); }));
   if (Object.keys(byStd).length) h += `<div class="card"><div class="card-h py-2"><span>By standard</span></div><div class="card-b grid gap-2">${Object.keys(byStd).sort().map(sd => { const a = byStd[sd].reduce((x, y) => x + y, 0) / byStd[sd].length; return `<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] gap-3 items-center"><span>${stdLabel(sd, 'block')}</span><div class="bar${a < 0.5 ? ' lo' : ''}"><span style="width:${Math.round(a * 100)}%"></span></div><span class="text-[13px]">${Math.round(a * 100)}%</span></div>`; }).join('')}</div></div>`;
+  h += stdGridHTML(v, items, sts, scores);
   box.innerHTML = h;
 }
 ACT['g-sort'] = b => { S.ui.gsort = b.dataset.v; saveSoon(); renderAnalysis(); };
@@ -1345,7 +1350,7 @@ async function fixDialog(id, seed){
   rerender();
   toast(r.mode === 'none' ? 'Adjustment removed. Scores are back to normal.' : `Regraded ${n} student${n === 1 ? '' : 's'}${r.mode === 'rekey' && r.bank && bq ? ' and fixed the bank' : ''}`, 'success');
 }
-function rerender(){ const w = S.ui.ws; if (w === 'grade') renderGrade(); else if (w === 'lib') renderLib(); else if (w === 'data') renderData(); else setWs(w); }
+function rerender(){ const w = S.ui.ws; if (w === 'home') renderHome(); else if (w === 'grade') renderGrade(); else if (w === 'lib') renderLib(); else if (w === 'data') renderData(); else setWs(w); }
 ACT['fix-q'] = b => fixDialog(b.dataset.id, b.dataset.seed);
 ACT['q-level'] = b => { const q = S.bank.find(x => x.id === b.dataset.id); if (!q) return; q.level = b.dataset.l; S.dirty = true; saveSoon(); rerender(); toast(`Heat level set to ${LEVEL_LABEL[q.level]}`, 'success'); };
 ACT['q-retire'] = b => { const q = S.bank.find(x => x.id === b.dataset.id); if (!q) return; q.retired = b.dataset.on === '1'; S.dirty = true; saveSoon(); rerender(); toast(q.retired ? `“${q.title}” is retired. It stays in the bank and keeps its data, but new tests leave it out.` : `“${q.title}” is back in rotation`, 'success'); };
@@ -1493,6 +1498,8 @@ const CMDS = [
   ['Go to the question bank', 'ws bank', () => setWs('bank')], ['Go to the test generator', 'ws gen make exam', () => setWs('gen')],
   ['Go to grading', 'ws grade enter answers', () => setWs('grade')], ['Go to the test library', 'ws lib saved tests', () => setWs('lib')], ['Go to data', 'ws data analysis results', () => setWs('data')],
   ['Add a question', 'new create', () => { setWs('bank'); ACT['add-q'](); }],
+  ['Export the test to Canvas (QTI quiz)', 'canvas lms qti quiz export formula', () => canvasDialog()],
+  ['Student practice page (self-checking, new numbers each try)', 'practice online students link self check mastery', () => practiceDialog()],
   ['Board problem: a random problem to put up for the class', 'board random review warm up project projector bell ringer', () => boardOpen()],
   ['New numbers for the whole test', 'reroll values randomize', () => ACT['rr-all']()],
   ['Starter drafts by standard', 'draft steels', () => ACT['draft-dialog']()],
@@ -2248,6 +2255,11 @@ async function tourDialog(i = 0){
   if (r === 'back') return tourDialog(i - 1);
 }
 const HELP = {
+  home:['Home', [
+    ['What’s here', 'Home shows the test you’re working on, saved tests that still need grades, questions your data says to fix, and one-click starts for everything else.'],
+    ['Board problem', 'Click 🎲 Board problem (or press Ctrl+B) to put a random problem with new numbers on the projector, with a timer, a class tally and the answer.'],
+    ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and mastery after enough right in a row.'],
+  ]],
   bank:['Question bank', [
     ['Symbols and formatting', 'Click into any text box in the editor and a small bar pops up right above it with bold, italic, subscripts, variables like {m}, blanks and physics symbols. More opens the full set.'],
     ['Resize and hide panels', 'Drag the thin divider next to any sidebar to make it wider or narrower, or use the ‹ button on it to hide the sidebar and › to bring it back. In the bank the divider between the editor and Live sample works the same way. Double-click a divider to reset it. Sizes are remembered.'],
@@ -2841,11 +2853,11 @@ function init(){
   S.config.boxes = (S.config.boxes || []).map(normBox);
   const pr = load(LS.presets, null);
   S.presets = Array.isArray(pr) ? pr : starterPresets(S.bank);
-  S.ui = Object.assign({ws:'bank', selId:S.bank[0] && S.bank[0].id, search:'', ftype:'', ftopic:'', tab:'setup', ver:'A', view:'exam', roll:1, sampleView:'student', printScope:'exams+keys', refOpen:''}, load(LS.ui, {}));
+  S.ui = Object.assign({ws:'home', selId:S.bank[0] && S.bank[0].id, search:'', ftype:'', ftopic:'', tab:'setup', ver:'A', view:'exam', roll:1, sampleView:'student', printScope:'exams+keys', refOpen:''}, load(LS.ui, {}));
   if (typeof S.ui.ver === 'number') S.ui.ver = LETTERS[S.ui.ver] || 'A';
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
   renderSymbar(); regen();
-  setWs(['gen','grade','lib','data'].includes(S.ui.ws) ? S.ui.ws : 'bank');
+  setWs(['home','gen','grade','lib','data'].includes(S.ui.ws) ? S.ui.ws : 'bank');
   if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
   UNDO.last = bankState(); renderUndo();
   setupPanes();

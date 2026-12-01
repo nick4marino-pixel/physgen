@@ -96,6 +96,7 @@ function bdWorked(inst){
   }
   if (inst.type === 'multiple-choice' || inst.type === 'multi-select'){ const w = inst.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) h += `<div class="bd-sub">Why</div><div class="bd-step">${w.join(' ')}</div>`; }
   if (inst.explanation) h += `<div class="bd-sub">Explanation</div><div class="bd-step">${inst.explanation}</div>`;
+  const ms = (inst.q.mistakes || []).filter(m => String(m.expr || '').trim()); if (ms.length && inst.type === 'numerical'){ const sc = instScope(inst); h += `<div class="bd-sub">Watch for</div>` + ms.map(m => { let val = NaN; try { val = Expr.evaluate(m.expr, sc); } catch {} const p = inst.parts.find(x => x.label === (m.part || inst.parts[0].label)); return `<div class="bd-step">${esc(m.label || 'A common mistake')}${isFinite(val) ? ` → gives ${fmtNum(val, p ? p.d : null)}${p && p.units ? ' ' + esc(p.units) : ''}` : ''}</div>`; }).join(''); }
   return h;
 }
 function bdRender(){

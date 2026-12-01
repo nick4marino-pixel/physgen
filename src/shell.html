@@ -22,6 +22,25 @@
 .gfoot{text-align:center;font-weight:700;font-size:12.5px;background:#f7f8fb;font-variant-numeric:tabular-nums}
 .gfoot.hi{background:#e3f5ea;color:#165c32}.gfoot.mid{background:#fff3d6;color:#7a4a00}.gfoot.lo{background:#ffe4de;color:#9a2410}
 .gfoot-l{font-size:12.5px;text-align:left;background:#f7f8fb}
+.dist.gg{margin-top:4px}.dist .mk{background:#fff3d6;color:#7a4a00;border-radius:6px;padding:1px 7px}
+.dist .grp{background:#eef3ff;color:#1e3a8a;border:1px solid #c7d6fb;border-radius:6px;padding:1px 8px;cursor:pointer;font:inherit}
+.dist .grp:hover{background:var(--brand);color:#fff}
+.sgrid{border-collapse:separate;border-spacing:0;font-size:13px}.sgrid th,.sgrid td{padding:4px 8px;border-bottom:1px solid var(--line)}.sgrid thead th{font-size:12px;text-align:center;background:#f7f8fb}.sgrid .sg-name{text-align:left;font-weight:500;white-space:nowrap;position:sticky;left:0;background:#fff}
+.cv-grid{display:grid;grid-template-columns:minmax(260px,1fr) minmax(0,2.2fr);gap:20px;max-width:1500px;width:100%;margin:0 auto;align-items:start}
+@media (max-width:900px){.cv-grid{grid-template-columns:1fr}}
+.cv-card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:grid;gap:10px}
+.cv-big{font:800 64px Inter,system-ui,sans-serif;line-height:1;color:var(--brand)}
+.cv-bands{display:grid;gap:8px;margin-top:6px}.cv-band{display:grid;grid-template-columns:6.5em 1fr 2em;gap:10px;align-items:center;font-size:16px}
+.cv-bar{height:14px;background:#eef1f6;border-radius:8px;overflow:hidden;display:block}.cv-bar>span{display:block;height:100%;background:#8aa6e8}
+.cv-bar.hi>span{background:#2f9e5b}.cv-bar.mid>span{background:#e0a100}.cv-bar.lo>span{background:#d4462d}
+.cv-q{display:grid;grid-template-columns:2em minmax(0,1.3fr) minmax(0,1fr) 3.5em;gap:10px;align-items:center;font-size:17px;padding:4px 0;border-bottom:1px solid #f0f2f6}
+.cv-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cv-p{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.cv-dist{grid-column:2 / -1;display:flex;gap:10px;font-size:14px;color:var(--muted)}.cv-dist .ok{color:#1c6b3a;font-weight:700}
+.home-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.home-h{font-size:22px;font-weight:700;margin:0}.home-acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.home-act{display:grid;gap:2px;align-content:start;text-align:left;border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px 14px;cursor:pointer;font:inherit;color:inherit}
+.home-act:hover,.home-act:focus-visible{border-color:var(--brand);box-shadow:0 0 0 2px #dbe5ff}.home-act b{font-size:15px}
+.home-li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f0f2f6}.home-li:last-child{border-bottom:0}
 .lvl-tab{width:100%;border-collapse:collapse;font-size:13px}
 .lvl-tab th,.lvl-tab td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:middle}
 .lvl-tab thead th{padding-bottom:6px}.lvl-tab thead .inp{padding:4px 6px;font-size:13px;text-align:center;font-weight:600}
@@ -616,6 +635,7 @@ header .menu > summary{width:auto}
     <span class="hidden 2xl:inline text-[13px]" style="color:#c9d6ff">Exam, randomization &amp; rubric studio</span>
   </div>
   <nav id="ws-nav" class="flex gap-1 rounded-[10px] p-1" style="background:rgba(255,255,255,.12)" aria-label="Workspaces">
+    <button class="wsbtn" data-act="ws" data-ws="home" id="ws-btn-home"><span class="ws-l">Home</span><span class="ws-s" aria-hidden="true">Home</span></button>
     <button class="wsbtn" data-act="ws" data-ws="bank" id="ws-btn-bank"><span class="ws-l">Question bank</span><span class="ws-s" aria-hidden="true">Bank</span></button>
     <button class="wsbtn" data-act="ws" data-ws="gen" id="ws-btn-gen"><span class="ws-l">Test generator</span><span class="ws-s" aria-hidden="true">Make</span></button>
     <button class="wsbtn" data-act="ws" data-ws="grade" id="ws-btn-grade"><span class="ws-l">Grading</span><span class="ws-s" aria-hidden="true">Grade</span></button>
@@ -646,6 +666,7 @@ header .menu > summary{width:auto}
 
 <div id="backup-banner" hidden></div>
 <!-- Workspace 1 -->
+<main id="ws-home" class="scroll-y lg:h-[calc(100vh-54px)]" hidden><div id="home-main" class="p-4 sm:p-6 max-w-6xl mx-auto grid gap-4 content-start"></div></main>
 <main id="ws-bank" class="lg:flex lg:h-[calc(100vh-54px)]">
   <aside class="lg:w-[320px] lg:flex-none lg:border-r border-b lg:border-b-0 bg-white flex flex-col" style="border-color:var(--line)">
     <div class="p-3 flex flex-col gap-2 border-b" style="border-color:var(--line)">
@@ -654,6 +675,7 @@ header .menu > summary{width:auto}
           <button role="menuitem" class="ai-only" data-act="ai-write"><b>✨ Write questions with AI…</b><span class="help">Describe a topic or pick a standard</span></button>
           <button role="menuitem" data-act="doc-import"><b>Import from slides, docs or tests…</b><span class="help">Google Drive, Word, PowerPoint, PDF or pasted text</span></button>
           <button role="menuitem" data-act="hub"><b>Share or import questions…</b><span class="help">Send questions to a colleague or load a file</span></button>
+          <button role="menuitem" data-act="practice"><b>Student practice page…</b><span class="help">A self-checking page with new numbers each try</span></button>
           <button role="menuitem" data-act="textbook-dialog"><b>Questions by textbook chapter…</b><span class="help">Original questions following Holt and Walker</span></button>
           <button role="menuitem" data-act="draft-dialog"><b>Starter drafts by standard…</b><span class="help">Ready-made questions for PA STEELS standards</span></button>
           <button role="menuitem" class="adv" data-act="find-dups"><b>Find duplicates</b><span class="help">Questions that look the same</span></button>
