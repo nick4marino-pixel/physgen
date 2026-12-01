@@ -550,6 +550,7 @@ function instantiate(q, rng, cfg, opts){
   inst.rubric = (q.rubric || []).filter(s => String(s.text ?? '').trim() !== '').map(s => ({html:tpl(s.text, ctx), pts:s.pts === '' || s.pts == null ? '' : +s.pts}));
   inst.explanation = String(q.explanation || '').trim() ? tpl(q.explanation, ctx) : '';
   inst.hint = L && L.hints && String(q.hint || '').trim() ? tpl(q.hint, ctx) : '';
+  inst.hintText = String(q.hint || '').trim() ? tpl(q.hint, ctx) : '';
   const rsum = inst.rubric.reduce((a, s) => a + (+s.pts || 0), 0);
   if (inst.rubric.length && rsum && Math.abs(rsum - inst.points) > 1e-9) warnings.push(`Rubric steps add to ${rsum} pts but the question is worth ${inst.points}.`);
   const im = q.image || {};

@@ -2290,6 +2290,7 @@ function instantiate(q, rng, cfg, opts){
   inst.rubric = (q.rubric || []).filter(s => String(s.text ?? '').trim() !== '').map(s => ({html:tpl(s.text, ctx), pts:s.pts === '' || s.pts == null ? '' : +s.pts}));
   inst.explanation = String(q.explanation || '').trim() ? tpl(q.explanation, ctx) : '';
   inst.hint = L && L.hints && String(q.hint || '').trim() ? tpl(q.hint, ctx) : '';
+  inst.hintText = String(q.hint || '').trim() ? tpl(q.hint, ctx) : '';
   const rsum = inst.rubric.reduce((a, s) => a + (+s.pts || 0), 0);
   if (inst.rubric.length && rsum && Math.abs(rsum - inst.points) > 1e-9) warnings.push(`Rubric steps add to ${rsum} pts but the question is worth ${inst.points}.`);
   const im = q.image || {};
@@ -9000,7 +9001,10 @@ function practiceRun(data, root){
   const topics = [...new Set(items.map(q => q.topic || 'General'))];
   let st; try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { st = {}; }
   st.topics = st.topics || {}; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; });
-  const A = data.assign || null; st.solved = st.solved || 0; st.first = st.first || 0; st.time = st.time || 0;
+  const A = data.assign || null;
+  const O = Object.assign({attempts:3, reveal:'auto', revealAfter:3, hints:'button', hintCost:true, example:true, exampleAfter:2, skip:true, order:'random'}, data.opts || {});
+  if (A && A.noExample) O.example = false; if (A && A.noShow && !data.opts) O.reveal = 'never';
+  const limited = () => +O.attempts > 0; st.solved = st.solved || 0; st.first = st.first || 0; st.time = st.time || 0;
   let view = A && st.completedAt ? 'cert' : '';
   const goalN = () => A && A.goal === 'count' ? Math.max(1, +A.n || 10) : topics.length;
   const goalDone = () => A && A.goal === 'count' ? Math.min(goalN(), A.firstTry ? st.first : st.solved) : topics.filter(t => st.topics[t].done).length;
@@ -9058,12 +9062,23 @@ function practiceRun(data, root){
     let q = sameQ && cur ? cur.q : null;
     if (!q){
       const open = topics.filter(t => !st.topics[t].done), from = pick ? [pick] : (open.length ? open : topics);
-      let pool = items.filter(x => from.includes(x.topic || 'General')); if (pool.length > 1) pool = pool.filter(x => x.id !== lastId);
-      q = pool[Math.floor(Math.random() * pool.length)];
+      let pool = items.filter(x => from.includes(x.topic || 'General'));
+      if (O.order === 'seq'){ st.seq = st.seq || 0; const list = pool.length ? pool : items; q = list[st.seq % list.length]; st.seq++; save(); }
+      else { if (pool.length > 1) pool = pool.filter(x => x.id !== lastId); q = pool[Math.floor(Math.random() * pool.length)]; }
     }
     if (!q) return;
-    lastId = q.id; cur = {q, inst:mk(q, seed()), tries:0, missed:false, solved:false, shown:false, example:null, feedback:''};
+    lastId = q.id; cur = {q, inst:mk(q, seed()), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
     render(); const f = $('.pr-in'); if (f) f.focus();
+  }
+  // Hint: the teacher's hint on the question, or for a calculation, the equation to start from
+  function hintFor(it){
+    if (it.hintText) return it.hintText;
+    if (it.type === 'numerical' && it.parts.length){ const p0 = it.parts.find((p, i) => !cur || !cur.vals || !(cur.vals.cls[i] || '').includes(' ok')) || it.parts[0]; return `Start from this equation${it.parts.length > 1 ? ` for part (${esc(p0.label)})` : ''}: <span class="pr-eq">${exprHTML(p0.raw.expr)}</span>`; }
+    if (it.type === 'multiple-choice'){ const w = it.options.filter(o => !o.correct); if (w.length > 1){ const o = w[(it.seed || 0) % w.length] || w[0]; return `You can rule out choice <b>${esc(o.letter)}</b>. Think about why it doesn't fit, then pick from the rest.`; } }
+    if (it.type === 'multi-select'){ const n = it.options.filter(o => o.correct).length; return `There ${n === 1 ? 'is 1 correct choice' : 'are ' + n + ' correct choices'}. Check each one on its own.`; }
+    if (it.type === 'true-false') return 'Read the statement word by word. A single word like "always", "never" or "only" can make it false.';
+    if (it.type === 'fill-blank' && it.blanks.length) return 'First letter' + (it.blanks.length > 1 ? 's' : '') + ': ' + it.blanks.map((b, i) => `(${i + 1}) <b>${esc(String(b).trim().charAt(0).toUpperCase())}</b>`).join(', ');
+    return '';
   }
   function inputsHTML(it){
     if (it.type === 'numerical') return it.parts.map((p, i) => `<label class="pr-row"><span class="pr-lbl">${it.parts.length > 1 ? esc(p.label) + ')' : 'Answer'}</span><input class="pr-in" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer${it.parts.length > 1 ? ' for part ' + esc(p.label) : ''}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span></label>`).join('');
@@ -9073,13 +9088,16 @@ function practiceRun(data, root){
     return '';
   }
   function worked(it){
-    let h = `<div class="pr-final"><b>Answer:</b> ${strip(keyAnswer(it))}</div>`;
+    let h = `<div class="pr-final"><span class="pr-sub">Correct answer</span><div class="pr-ansbig">${strip(keyAnswer(it))}</div></div>`;
     if (it.type === 'numerical'){
-      if (it.vars.length) h += `<div class="pr-sub">Given</div><div>${it.vars.filter(v => v.word === undefined).map(v => `<i>${esc(v.name)}</i> = ${fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}`).join(', ')}</div>`;
-      h += `<div class="pr-sub">Steps</div>` + it.parts.map(p => `<div><b>${esc(p.label)})</b> <span class="mono">${esc(p.raw.expr)}</span> = ${esc(p.subst)} = <b>${p.display}${p.units ? ' ' + esc(p.units) : ''}</b></div>`).join('');
+      const sc = instScope(it), units = {}, dec = {}; it.vars.forEach(v => { units[v.name] = v.unit; dec[v.name] = v.d; }); it.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
+      const known = it.vars.filter(v => v.word === undefined);
+      if (known.length) h += `<div class="pr-sub">What we know</div><div class="pr-given">${known.map(v => `<span class="pr-gv">${symHTML(v.name)} = ${fmtNum(v.value, v.d)}${v.unit ? (v.unit === '°' ? '°' : ' ' + esc(v.unit)) : ''}</span>`).join('')}</div>`;
+      h += `<div class="pr-sub">How to get it</div><ol class="pr-steps2">` + it.parts.map(p => `<li>${it.parts.length > 1 ? `<b>Part (${esc(p.label)})</b> ` : ''}Use <span class="pr-eq">${exprHTML(p.raw.expr)}</span><br>Plug in: <span class="pr-eq">${exprHTML(p.raw.expr, sc, {units, dec})}</span><br>So the answer is <b>${p.display}${p.units ? ' ' + esc(p.units) : ''}</b></li>`).join('') + `</ol>`;
     }
     if (it.type === 'multiple-choice' || it.type === 'multi-select'){ const w = it.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) h += `<div class="pr-sub">Why</div><div>${w.join(' ')}</div>`; }
     if (it.explanation) h += `<div class="pr-sub">Explanation</div><div>${it.explanation}</div>`;
+    else if (it.type !== 'numerical') h += `<p class="pr-sm m0">Compare the correct answer with yours, and look back at your notes on ${esc(cur && cur.q.topic || 'this topic')}.</p>`;
     return h;
   }
   function header(){
@@ -9094,14 +9112,32 @@ function practiceRun(data, root){
       <p class="pr-sm m0">${A.goal === 'count' ? `Finish ${goalN()} problem${goalN() === 1 ? '' : 's'}${A.firstTry ? ' right on the first try' : ''}` : `Master all ${topics.length} topic${topics.length === 1 ? '' : 's'} (${need} right in a row each)`}. Every problem has new numbers, and your answers are checked right away.</p></main>` + foot(); const n = $('#pr-nm'); if (n) n.focus(); return; }
     if (view === 'cert' && st.completedAt){ root.innerHTML = header() + certHTML() + foot(); return; }
     if (!cur){ root.innerHTML = header() + `<main class="pr-card"><p>${items.length} practice problem${items.length === 1 ? '' : 's'}. Every time you start one you get new numbers.${A ? ` ${A.goal === 'count' ? `Finish ${goalN()}${A.firstTry ? ' right on the first try' : ''} to complete the assignment.` : 'Master every topic to complete the assignment.'}` : ''}</p><button class="pr-btn pr-go" data-a="next">${st.solved ? 'Keep going' : A ? 'Start the assignment' : 'Start practicing'}</button></main>` + foot(); return; }
-    const it = cur.inst;
-    root.innerHTML = header() + `<main class="pr-card"><div class="pr-topic">${esc(cur.q.topic || 'General')}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, cur.shown ? 'key' : 'exam')}</div>
-      ${cur.shown ? '' : `<form class="pr-form" autocomplete="off">${inputsHTML(it)}<div class="pr-acts"><button class="pr-btn pr-go" type="submit">Check</button></div></form>`}
+    const it = cur.inst, done = cur.solved || cur.shown, hint = O.hints !== 'off' && !done ? hintFor(it) : '';
+    const canHint = hint && !cur.hint && (O.hints === 'button' || cur.tries >= 1);
+    const canEx = O.example && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
+    const canReveal = !done && O.reveal !== 'never' && (!limited() ? cur.tries >= (+O.revealAfter || 3) : O.reveal === 'button' && cur.tries >= (+O.revealAfter || 3));
+    const left = limited() ? Math.max(0, +O.attempts - cur.tries) : null;
+    root.innerHTML = header() + `<main class="pr-card"><div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${left} attempt${left === 1 ? '' : 's'} left</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
+      <form class="pr-form${done ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done ? '' : `<div class="pr-acts"><button class="pr-btn pr-go" type="submit">Check</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
+      ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
-      ${cur.shown ? `<div class="pr-ex"><div class="pr-sub">Solution</div>${worked(it)}</div>` : ''}
-      ${cur.example ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
-      <div class="pr-acts">${!cur.solved && cur.tries >= 2 && !cur.example && !cur.shown && !(A && A.noExample) ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${!cur.solved && cur.tries >= 3 && !cur.shown && !(A && A.noShow) ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn${cur.solved || cur.shown ? ' pr-go' : ''}" data-a="next">Next problem →</button></div></main>
+      ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
+      ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
+      <div class="pr-acts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${done || O.skip ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn${done ? ' pr-go' : ''}" data-a="next">Next problem →</button>` : ''}</div></main>
       ${foot()}`;
+    restore();
+  }
+  function snap(){ const f = $('.pr-form'); if (!f) return; cur.vals = {v:$$('.pr-in', f).map(x => x.value), sel:$$('input[name=pr-o]', f).map(x => x.checked), m:$$('.pr-mark', f).map(x => x.textContent), cls:$$('.pr-in', f).map(x => x.className)}; }
+  function restore(){
+    const f = $('.pr-form'); if (!f || !cur || !cur.vals) { if (f && cur && (cur.solved || cur.shown)) $$('input', f).forEach(x => { x.disabled = true; }); return; }
+    const V = cur.vals, lock = cur.solved || cur.shown;
+    $$('.pr-in', f).forEach((x, i) => { x.value = V.v[i] ?? ''; x.className = V.cls[i] || x.className; x.disabled = lock; });
+    $$('input[name=pr-o]', f).forEach((x, i) => { x.checked = !!V.sel[i]; x.disabled = lock; });
+    $$('.pr-mark', f).forEach((x, i) => { x.textContent = V.m[i] || ''; });
+    if (lock && (cur.inst.type === 'multiple-choice' || cur.inst.type === 'multi-select' || cur.inst.type === 'true-false')){
+      const right = cur.inst.type === 'true-false' ? [cur.inst.answer ? 'T' : 'F'] : cur.inst.options.filter(o => o.correct).map(o => o.letter);
+      $$('.pr-opt', f).forEach(l => { const inp = $('input', l); if (right.includes(inp.value)) l.classList.add('right'); else if (inp.checked) l.classList.add('wrong'); });
+    }
   }
   function check(){
     const it = cur.inst, f = $('.pr-form'); if (!f) return;
@@ -9110,25 +9146,30 @@ function practiceRun(data, root){
     else resp = $$('input[name=pr-o]:checked', f).map(x => x.value).join('');
     if (!resp.replace(/;/g, '').trim()){ cur.feedback = '<span class="pr-warn">Enter an answer first.</span>'; $('.pr-fb').innerHTML = cur.feedback; return; }
     const r = scoreItem(it, resp), T = st.topics[cur.q.topic || 'General'];
-    cur.tries++; T.tried++;
+    cur.tries++; T.tried++; const firstTry = cur.tries === 1 && !cur.example && !(cur.hint && O.hintCost);
     const tips = [];
     if (it.type === 'numerical') $$('.pr-in', f).forEach((x, i) => { const v = parseNum(x.value), ok = withinTol(it.parts[i], v); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = x.value.trim() ? (ok ? '✓' : '✗') : ''; x.classList.toggle('ok', ok); x.classList.toggle('bad', !ok && !!x.value.trim());
       if (!ok && isFinite(v)){ const m = mistakeMatch(it, i, v); if (m && m.label) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}${esc(m.label)}`); else if (it.parts[i].units && isFinite(it.parts[i].value) && it.parts[i].value !== 0){ const ratio = v / it.parts[i].value; if ([1e3, 1e-3, 100, 0.01, 1e6, 1e-6].some(k => Math.abs(ratio / k - 1) < 0.02)) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check your units: you’re off by a power of ten.`); else if (Math.abs(ratio + 1) < 0.02) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check the sign.`); } } });
     if (it.type === 'fill-blank') $$('.pr-in', f).forEach((x, i) => { const ok = normWord(x.value) === normWord(it.blanks[i]); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = ok ? '✓' : '✗'; });
     if (r.state === 'right'){
-      cur.solved = true; T.right++; st.solved++; if (cur.tries === 1 && !cur.example) st.first++;
-      if (!cur.missed && !cur.example){ T.streak++; if (T.streak >= need && !T.done){ T.done = true; cur.feedback = `<span class="pr-ok">✓ Correct! You mastered ${esc(cur.q.topic || 'this topic')}.</span>`; } else cur.feedback = `<span class="pr-ok">✓ Correct!</span> ${T.done ? '' : `${T.streak} of ${need} in a row.`}`; }
+      cur.solved = true; T.right++; st.solved++; if (firstTry) st.first++;
+      if (firstTry){ T.streak++; if (T.streak >= need && !T.done){ T.done = true; cur.feedback = `<span class="pr-ok">✓ Correct! You mastered ${esc(cur.q.topic || 'this topic')}.</span>`; } else cur.feedback = `<span class="pr-ok">✓ Correct!</span> ${T.done ? '' : `${T.streak} of ${need} in a row.`}`; }
       else { T.streak = Math.max(0, T.streak); cur.feedback = `<span class="pr-ok">✓ Correct!</span> Get the next one right on the first try to build your streak.`; }
-      $$('input', f).forEach(x => { x.disabled = true; }); const sb = $('button[type=submit]', f); if (sb) sb.remove();
+      if (!firstTry && cur.hint && O.hintCost && T.streak === 0) cur.feedback += ' (You used a hint, so this one doesn’t count toward your streak.)';
     } else {
       cur.missed = true; T.streak = 0;
-      cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right.' : 'Not yet.'}</span> ${tips.length ? tips.join(' ') : cur.tries >= 2 ? 'Look at the worked example, then try again.' : 'Check your work and try again.'}`;
+      if (limited() && cur.tries >= +O.attempts){
+        cur.shown = true; cur.out = true;
+        cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right' : 'Not quite'}, and that was your last attempt.</span> Here’s the correct answer and how to get it. Read it, then try a new problem.`;
+      } else {
+        const lft = limited() ? +O.attempts - cur.tries : null;
+        cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right.' : 'Not yet.'}</span> ${tips.length ? tips.join(' ') : O.hints !== 'off' && hintFor(it) && !cur.hint ? 'Try a hint, or check your work.' : O.example && cur.tries >= (+O.exampleAfter || 2) ? 'Look at a worked example, then try again.' : 'Check your work and try again.'}${lft != null ? ` <b>${lft} attempt${lft === 1 ? '' : 's'} left.</b>` : ''}`;
+      }
     }
-    save(); if (complete()){ render(); window.scrollTo(0, 0); return; }
-    const keep = $$('.pr-in', f).map(x => x.value), sel = $$('input[name=pr-o]', f).map(x => x.checked), marks = $$('.pr-mark', f).map(x => x.textContent), cls = $$('.pr-in', f).map(x => x.className);
+    save(); snap(); if (complete()){ render(); window.scrollTo(0, 0); return; }
     render();
-    const f2 = $('.pr-form'); if (f2){ $$('.pr-in', f2).forEach((x, i) => { x.value = keep[i] ?? ''; x.className = cls[i] || x.className; if (cur.solved) x.disabled = true; }); $$('input[name=pr-o]', f2).forEach((x, i) => { x.checked = !!sel[i]; if (cur.solved) x.disabled = true; }); $$('.pr-mark', f2).forEach((x, i) => { x.textContent = marks[i] || ''; }); if (cur.solved){ const sb = $('button[type=submit]', f2); if (sb) sb.remove(); } }
-    const nb = cur.solved ? $('[data-a=next]') : ($('.pr-in.bad') || $('.pr-in') || $('input[name=pr-o]')); if (nb) nb.focus();
+    if (cur.shown){ const s = $('.pr-sol'); if (s) s.scrollIntoView({behavior:'smooth', block:'start'}); }
+    const nb = cur.solved || cur.shown ? $('[data-a=next]') : ($('.pr-in.bad') || $('.pr-in') || $('input[name=pr-o]')); if (nb) nb.focus({preventScroll:!!cur.shown});
   }
   root.addEventListener('submit', e => { e.preventDefault();
     if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '); if (v.length < 2) return; st.name = v; st.started = st.started || new Date().toISOString(); save(); render(); return; }
@@ -9146,8 +9187,9 @@ function practiceRun(data, root){
       box.addEventListener('click', async ev => { const x = ev.target.dataset.x; if (x === 'copy'){ try { await navigator.clipboard.writeText(code); ev.target.textContent = 'Copied'; } catch { ta.select(); document.execCommand('copy'); ev.target.textContent = 'Copied'; } } if (x === 'close' || ev.target === box) box.remove(); }); }
     else if (a === 'loadcode'){ const code = prompt('Paste your progress code:'); if (!code) return; try { const o = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (o.id !== data.id){ alert('That code is for a different assignment.'); return; } st = o.st; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; }); save(); cur = null; view = st.completedAt ? 'cert' : ''; render(); } catch { alert('That code didn’t work. Copy the whole code and try again.'); } }
     else if (a === 'same') next(true);
-    else if (a === 'example'){ cur.example = mk(cur.q, seed()); render(); }
-    else if (a === 'show'){ cur.shown = true; cur.feedback = 'Here’s the solution. Try a new one with ↻ New numbers.'; st.topics[cur.q.topic || 'General'].streak = 0; save(); render(); }
+    else if (a === 'example'){ snap(); cur.example = mk(cur.q, seed()); render(); }
+    else if (a === 'hint'){ snap(); cur.hint = true; render(); const h = $('.pr-hint'); if (h) h.scrollIntoView({block:'nearest'}); }
+    else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.feedback = 'Here’s the correct answer and how to get it. Then try a new problem.'; st.topics[cur.q.topic || 'General'].streak = 0; save(); render(); }
     else if (a === 'reset'){ if (!confirm('Start over? Your progress will be cleared on this device.')) return; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); st.solved = 0; st.first = 0; save(); cur = null; render(); }
   });
   root._cur = () => cur;
@@ -9183,6 +9225,13 @@ const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter
 .pr-ex{border:1.5px solid #2f9e5b;border-radius:12px;padding:12px 14px;display:grid;gap:6px;font-size:15px;background:#fbfffc}
 .pr-sub{font:700 12px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475;margin-top:4px}
 .pr-final{font-size:17px}
+.pr-att{float:right;text-transform:none;letter-spacing:0;font-weight:600;color:#8a5200;background:#fff4e0;border-radius:99px;padding:1px 10px}
+.pr-hint{border-radius:12px;padding:12px 14px;background:#fffbea;border:1.5px solid #f1d27a;font-size:16px;line-height:1.5}.pr-hint b{display:block;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#8a5200;margin-bottom:2px}
+.pr-eq{display:inline-block;font-size:1.05em;padding:0 2px}
+.pr-sol{border-color:#1f4fd8;background:#f6f9ff}.pr-ansbig{font-size:20px;font-weight:700;margin-top:2px}
+.pr-given{display:flex;flex-wrap:wrap;gap:6px}.pr-gv{background:#fff;border:1px solid #d6deee;border-radius:8px;padding:2px 8px}
+.pr-steps2{margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.7}
+.pr-locked .pr-in{background:#f6f7f9}.pr-opt.right{border-color:#2f9e5b;background:#eefaf2}.pr-opt.wrong{border-color:#d4462d;background:#fff1ee}
 .pr-foot{margin:14px 0;text-align:center;line-height:1.9}.pr-made{opacity:.7}
 .pr-hrow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.pr-who{font:600 14px Inter,system-ui,sans-serif;color:#1d1d1f;background:#e8eefc;border-radius:99px;padding:3px 12px}
 .pr-name{display:grid;gap:10px;max-width:440px}.pr-name label{font-size:16px;line-height:1.5}.m0{margin:0}
@@ -9196,7 +9245,7 @@ const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter
 const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank'];
 function practiceData(qs, o){
   const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => { const c = clone(q); delete c.rubric; delete c.boxes; if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } if (o.forLink && c.image && /^data:/.test(c.image.src || '') && c.image.src.length > 40000){ c.image = {mode:'none', src:''}; } return c; });
-  return {v:1, id:o.id, title:o.title, mastery:o.mastery, level:o.level || '', assign:o.assign || null, preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items};
+  return {v:1, id:o.id, title:o.title, mastery:o.mastery, level:o.level || '', assign:o.assign || null, opts:o.opts || null, preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items};
 }
 async function packPractice(obj){
   const bytes = new TextEncoder().encode(JSON.stringify(obj));
@@ -9229,13 +9278,25 @@ async function practiceDialog(){
   const topicsAll = [...new Set(S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type)).map(q => q.topic || 'General'))].sort();
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
   const r = await modal({title:'Student practice page', wide:true, body:`<div class="grid gap-3">
-    <p class="m-0">Students open it on any device, with no login. Each problem gets new numbers, answers are checked right away, a worked example appears after two misses, and a topic is mastered after enough right in a row. Progress stays on the student’s device.</p>
+    <p class="m-0">Students open it on any device, with no login. Each problem gets new numbers, answers are checked right away, and a topic is mastered after enough right in a row. Progress stays on the student’s device. Set attempts, hints and answer reveal under “On each problem”.</p>
     ${F2('Title', `<input class="inp" id="pp-title" value="${esc('Practice: ' + (S.config.title || 'Physics'))}">`)}
     <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
       <label class="tog"><input type="radio" name="pp-src" value="doc"${onDoc.length ? ' checked' : ' disabled'}><span>The questions on “${esc(S.config.title || 'this test')}” (${onDoc.filter(q => PRACTICE_TYPES.includes(q.type)).length})</span></label>
       <label class="tog"><input type="radio" name="pp-src" value="units"${onDoc.length ? '' : ' checked'}><span>Every question in these units:</span></label>
       <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">${topicsAll.map(t => `<label class="tog"><input type="checkbox" class="pp-t" value="${esc(t)}"><span>${esc(t)} <span class="help">(${S.bank.filter(q => !q.retired && (q.topic || 'General') === t && PRACTICE_TYPES.includes(q.type)).length})</span></span></label>`).join('')}</div></div></fieldset>
     <div class="grid sm:grid-cols-2 gap-3">${F2('Mastered after', `<select class="inp" id="pp-m"><option value="2">2 right in a row</option><option value="3">3 right in a row</option><option value="1">1 right</option></select>`)}${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}</div>
+    <fieldset class="fld pp-exp"><legend class="fld-l">On each problem</legend>
+      <div class="grid sm:grid-cols-3 gap-3">
+        ${F2('Attempts', `<select class="inp" id="pp-att">${[[1, '1 try'], [2, '2 tries'], [3, '3 tries'], [4, '4 tries'], [5, '5 tries'], [0, 'Unlimited']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
+        ${F2('Hints', `<select class="inp" id="pp-hint"><option value="button">A “Show a hint” button</option><option value="after1">Offered after the first miss</option><option value="off">No hints</option></select>`)}
+        ${F2('Worked example', `<select class="inp" id="pp-ex"><option value="1">After 1 miss</option><option value="2" selected>After 2 misses</option><option value="3">After 3 misses</option><option value="0">Never</option></select>`)}
+        ${F2('Show the answer', `<select class="inp" id="pp-rev"><option value="auto">When attempts run out</option><option value="button">Also a button after misses</option><option value="never">Never (unlimited attempts only)</option></select>`)}
+        ${F2('Reveal button after', `<select class="inp" id="pp-reva"><option value="1">1 miss</option><option value="2">2 misses</option><option value="3" selected>3 misses</option><option value="5">5 misses</option></select>`)}
+        ${F2('Problem order', `<select class="inp" id="pp-ord"><option value="random">Random</option><option value="seq">In order</option></select>`)}
+        <label class="tog"><input type="checkbox" id="pp-hc" checked><span>Using a hint gives up first-try credit</span></label>
+        <label class="tog"><input type="checkbox" id="pp-skip" checked><span>Students can skip a problem</span></label>
+      </div>
+      <p class="help m-0" id="pp-exp-note"></p></fieldset>
     <fieldset class="fld pp-asg"><legend class="fld-l">Assignment</legend>
       <label class="tog"><input type="checkbox" id="pp-on" checked><span><b>Make it an assignment with a completion certificate</b> <span class="help">Students type their name, and when they finish they save a certificate to turn in on Google Classroom.</span></span></label>
       <div class="grid sm:grid-cols-3 gap-3 pp-asg-b">
@@ -9243,20 +9304,24 @@ async function practiceDialog(){
         ${F2('Problems to solve', `<input class="inp" type="number" id="pp-n" min="1" max="100" value="10">`)}
         ${F2('Due date (optional)', `<input class="inp" type="date" id="pp-due">`)}
         <label class="tog sm:col-span-3"><input type="checkbox" id="pp-first"><span>Only count problems right on the first try</span></label>
-        <label class="tog"><input type="checkbox" id="pp-ex" checked><span>Worked examples after 2 misses</span></label>
-        <label class="tog"><input type="checkbox" id="pp-show" checked><span>“Show the answer” after 3 misses</span></label>
       </div></fieldset>
     <p class="help m-0">Calculation, multiple-choice, true/false and fill-in questions are included. Matching, ranking, labeling and short answer stay on paper.</p></div>`,
     actions:[{label:'Check a certificate…', value:'__cc'}, {label:'Cancel', value:null}, {label:'Make practice page', kind:'primary', run:root => { const src = ($('[name=pp-src]:checked', root) || {}).value; const ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
       if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; }
       const on = $('#pp-on', root).checked;
-      return {src, ts, title:$('#pp-title', root).value.trim() || 'Practice', mastery:+$('#pp-m', root).value, level:$('#pp-l', root).value,
-        assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', noExample:!$('#pp-ex', root).checked, noShow:!$('#pp-show', root).checked, course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}],
-    onOpen:root => { const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } }; $('#pp-on', root).onchange = sync; $('#pp-goal', root).onchange = sync; sync(); }});
+      const ex = +$('#pp-ex', root).value;
+      const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skip:$('#pp-skip', root).checked};
+      if (opts.reveal === 'never' && opts.attempts > 0) opts.reveal = 'auto';
+      return {opts, src, ts, title:$('#pp-title', root).value.trim() || 'Practice', mastery:+$('#pp-m', root).value, level:$('#pp-l', root).value,
+        assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}],
+    onOpen:root => { const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } }; $('#pp-on', root).onchange = sync; $('#pp-goal', root).onchange = sync; sync();
+      const note = () => { const at = +$('#pp-att', root).value, rv = $('#pp-rev', root).value; $('#pp-reva', root).disabled = !(rv === 'button' || (at === 0 && rv !== 'never')); const nv = $('#pp-rev', root).querySelector('[value=never]'); nv.disabled = at > 0; if (at > 0 && rv === 'never') $('#pp-rev', root).value = 'auto';
+        $('#pp-exp-note', root).textContent = at > 0 ? `Students get ${at} ${at === 1 ? 'try' : 'tries'}. After the last one they see the correct answer with the steps and explanation, then go on to a new problem.` : `Students can keep trying until they get it${$('#pp-rev', root).value === 'never' ? '. The answer is never shown' : `, and can show the answer after ${$('#pp-reva', root).value} miss${$('#pp-reva', root).value === '1' ? '' : 'es'}`}.`; };
+      ['#pp-att', '#pp-rev', '#pp-reva'].forEach(s => { $(s, root).addEventListener('change', note); }); note(); }});
   if (r === '__cc') return certCheckDialog();
   if (!r) return;
   const qs = r.src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && r.ts.includes(q.topic || 'General'));
-  const o = {id:hashStr(r.title + '|' + qs.map(q => q.id).join(',') + '|' + (r.assign ? r.assign.key : '')), title:r.title, mastery:r.mastery, level:r.level, assign:r.assign};
+  const o = {opts:r.opts, id:hashStr(r.title + '|' + qs.map(q => q.id).join(',') + '|' + (r.assign ? r.assign.key : '')), title:r.title, mastery:r.mastery, level:r.level, assign:r.assign};
   if (r.assign){ S.meta.assignments = (S.meta.assignments || []).concat([{id:o.id, key:r.assign.key, title:r.title, made:new Date().toISOString(), due:r.assign.due}]).slice(-200); S.dirty = true; saveSoon(); }
   const dataFile = practiceData(qs, o), dataLink = practiceData(qs, Object.assign({forLink:true}, o));
   if (!dataFile.items.length){ toast('None of those questions can be practiced online', 'error'); return; }
