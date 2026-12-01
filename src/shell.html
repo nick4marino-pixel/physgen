@@ -1805,6 +1805,16 @@ html.dk .tx-ok{color:#30d158}
 .ps-row{display:grid;gap:8px}.ps-h{display:flex;gap:6px;align-items:baseline;min-width:0}.ps-l{flex:none}.ps-p{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html.dk .pk-sw{background:#48484a}html.dk .pk-sw span{background:#f2f2f7}
 @media (prefers-reduced-motion:reduce){.pk-sw,.pk-sw span{transition:none}}
+.wbox[data-bk]{position:relative}
+.wb-rs{position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);width:46px;height:13px;border-radius:7px;background:var(--brand,#1f4fd8);opacity:0;cursor:ns-resize;z-index:4;touch-action:none;transition:opacity .15s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.wb-rs::before,.wb-rs::after{content:'';position:absolute;left:13px;right:13px;height:1.5px;background:#fff;border-radius:1px}.wb-rs::before{top:4px}.wb-rs::after{top:7.5px}
+.pv-q:hover .wb-rs,.pv-q:focus-within .wb-rs{opacity:.55}.wbox:hover>.wb-rs,.wb-rs:focus-visible,.wbox.wb-on>.wb-rs{opacity:1}
+.wb-rs:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (hover:none){.pv-q .wb-rs{opacity:.55}}
+.wbox.wb-on{outline:2px dashed var(--brand,#1f4fd8);outline-offset:-3px}
+.wb-tip{position:fixed;z-index:80;pointer-events:none;background:#14161b;color:#fff;font:600 12px Inter,system-ui,sans-serif;padding:3px 8px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
+body.wb-resizing,body.wb-resizing *{cursor:ns-resize!important;-webkit-user-select:none;user-select:none}
+@media print{.wb-rs{display:none!important}}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',t==='dark'||(t==='auto'&&!!m&&m.matches))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t}})()</script>

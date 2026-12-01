@@ -11,7 +11,7 @@ function paginatePreview(){
   if (late.length && pgRetry < 3){ pgRetry++; let n = late.length; late.forEach(i => i.addEventListener('load', () => { if (--n === 0) renderPreview(); }, {once:true})); }
   else pgRetry = 0;
 }
-if (document.fonts && document.fonts.addEventListener){ let t; document.fonts.addEventListener('loadingdone', () => { clearTimeout(t); t = setTimeout(() => { if ($('#preview .paper.sheet')) renderPreview(); }, 120); }); }
+if (document.fonts && document.fonts.addEventListener){ let t; document.fonts.addEventListener('loadingdone', () => { clearTimeout(t); t = setTimeout(() => { if ($('#preview .paper.sheet') && !document.body.classList.contains('wb-resizing') && !document.body.classList.contains('pk-dragging')) renderPreview(); }, 120); }); }
 function paginatePaper(paper){
   paper.classList.add('sheet', 'measuring');
   const probe = document.createElement('div');

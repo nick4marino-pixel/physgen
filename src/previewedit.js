@@ -4,7 +4,7 @@ const pvQ = id => S.bank.find(q => q.id === id);
 function pvBarHTML(id){
   const q = pvQ(id); if (!q) return '';
   const ov = !!(S.config.overrides || {})[id];
-  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span><button class="pv-b" data-act="pv-master" data-id="${esc(id)}" title="Copy this test's version into the master question in your bank">Update master</button><button class="pv-b" data-act="pv-revert" data-id="${esc(id)}" title="Drop this test's edits and use the master question again">Undo test edits</button>` : ''}${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${esc(id)}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b pk-grip pv-drag" data-pk-drag="test" data-id="${esc(id)}" title="Drag to move it on the test" aria-label="Move this question (drag)">⠿ Move</button><button class="pv-b" data-act="pv-edit" data-id="${esc(id)}" title="Edit this question here (or double-click it)">✎ Edit</button><button class="pv-b" data-act="pv-swap" data-id="${esc(id)}" title="Replace it with another question of the same type and topic">⇄ Swap</button><button class="pv-b" data-act="pv-remove" data-id="${esc(id)}" title="Take it off this test (it stays in your bank)">✕ Remove</button><button class="pv-b" data-act="pv-open" data-id="${esc(id)}" title="Open in the full question editor">Full editor</button></div>`;
+  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span><button class="pv-b" data-act="pv-master" data-id="${esc(id)}" title="Copy this test's version into the master question in your bank">Update master</button><button class="pv-b" data-act="pv-revert" data-id="${esc(id)}" title="Drop this test's edits and use the master question again">Undo test edits</button>` : ''}${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${esc(id)}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b pk-grip pv-drag" data-pk-drag="test" data-id="${esc(id)}" title="Drag to move it on the test" aria-label="Move this question (drag)">⠿ Move</button><button class="pv-b" data-act="pv-edit" data-id="${esc(id)}" title="Edit this question here (or double-click it)">✎ Edit</button><button class="pv-b" data-act="pv-swap" data-id="${esc(id)}" title="Replace it with another question of the same type and topic">⇄ Swap</button><button class="pv-b" data-act="pv-remove" data-id="${esc(id)}" title="Take it off this test (it stays in your bank)">✕ Remove</button>${S.config.boxSize && S.config.boxSize[id] ? `<button class="pv-b" data-act="wb-reset" data-id="${esc(id)}" title="Put this question's work boxes back to their standard sizes">↺ Box sizes</button>` : ''}<button class="pv-b" data-act="pv-open" data-id="${esc(id)}" title="Open in the full question editor">Full editor</button></div>`;
 }
 function pvFormHTML(d){
   const q = d.q, t = q.type, P = (path, val, attrs = '') => `<input class="inp" data-pv="${path}" value="${esc(val ?? '')}" ${attrs}>`;
@@ -44,8 +44,70 @@ function decoratePreview(){
     seen.add(id);
   });
   rrDecorateSections(wrap);
+  wbDecorate(wrap);
   fitPaper();
 }
+/* ---------- Resize work boxes: drag a box's bottom edge on the preview. Sizes are saved for this test, for every version. ---------- */
+const WBR = {d:null, tip:null};
+const wbIn = box => box.offsetHeight / 96;
+function wbDecorate(wrap){
+  if (S.ui.view !== 'exam') return;
+  $$('.q[data-qid] .wbox[data-bk]', wrap).forEach(b => {
+    if (b.querySelector(':scope > .wb-rs')) return;
+    const lab = (b.querySelector('.g-lab') || {}).textContent || 'work', h = wbIn(b);
+    b.insertAdjacentHTML('beforeend', `<span class="wb-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Height of the ${esc(lab.trim())} box" aria-valuemin="0.3" aria-valuemax="9" aria-valuenow="${h.toFixed(1)}" aria-valuetext="${h.toFixed(1)} inches" title="Drag to resize. Double-click to reset."></span>`);
+  });
+}
+function wbSet(id, bk, inches){
+  const c = S.config; c.boxSize = isObj(c.boxSize) ? c.boxSize : {};
+  if (inches == null){ if (c.boxSize[id]){ delete c.boxSize[id][bk]; if (!Object.keys(c.boxSize[id]).length) delete c.boxSize[id]; } }
+  else { c.boxSize[id] = isObj(c.boxSize[id]) ? c.boxSize[id] : {}; c.boxSize[id][bk] = Math.round(Math.min(9, Math.max(0.3, inches)) * 20) / 20; }
+  saveSoon(); renderPreview();
+  const h = $(`#preview .q[data-qid="${CSS.escape(id)}"] .wbox[data-bk="${CSS.escape(bk)}"] > .wb-rs`); return h;
+}
+const wbSay = msg => { let r = $('#wb-live'); if (!r){ r = document.createElement('div'); r.id = 'wb-live'; r.className = 'sr-only'; r.setAttribute('aria-live', 'polite'); document.body.appendChild(r); } r.textContent = ''; setTimeout(() => { r.textContent = msg; }, 30); };
+document.addEventListener('pointerdown', e => {
+  const hd = e.target.closest && e.target.closest('#preview .wb-rs'); if (!hd || e.button > 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const box = hd.parentElement, q = box.closest('.q[data-qid]'); if (!q) return;
+  const r = box.getBoundingClientRect(), scale = box.offsetHeight ? r.height / box.offsetHeight : 1;
+  WBR.d = {id:q.dataset.qid, bk:box.dataset.bk, box, y:e.clientY, h:box.offsetHeight, scale, moved:false, px:box.offsetHeight, orig:box.style.minHeight};
+  try { hd.setPointerCapture(e.pointerId); } catch {}
+  document.body.classList.add('wb-resizing'); box.classList.add('wb-on');
+  WBR.tip = document.createElement('div'); WBR.tip.className = 'wb-tip'; WBR.tip.textContent = wbIn(box).toFixed(1) + ' in'; document.body.appendChild(WBR.tip);
+  WBR.tip.style.left = (e.clientX + 14) + 'px'; WBR.tip.style.top = (e.clientY - 10) + 'px';
+}, true);
+document.addEventListener('pointermove', e => {
+  const d = WBR.d; if (!d) return;
+  if (!d.box.isConnected){ const nb = $(`#preview .q[data-qid="${CSS.escape(d.id)}"] .wbox[data-bk="${CSS.escape(d.bk)}"]`); if (!nb) return; d.box = nb; nb.classList.add('wb-on'); } // the preview was redrawn mid-drag
+  const px = Math.max(0.3 * 96, Math.min(9 * 96, d.h + (e.clientY - d.y) / d.scale)); d.px = px; d.moved = d.moved || Math.abs(e.clientY - d.y) > 2;
+  d.box.style.minHeight = px + 'px';
+  if (WBR.tip){ WBR.tip.textContent = (Math.round(px / 96 * 20) / 20).toFixed(2).replace(/0$/, '') + ' in'; WBR.tip.style.left = (e.clientX + 14) + 'px'; WBR.tip.style.top = (e.clientY - 10) + 'px'; }
+});
+function wbEnd(save){
+  const d = WBR.d; if (!d) return; WBR.d = null;
+  document.body.classList.remove('wb-resizing'); d.box.classList.remove('wb-on'); if (WBR.tip){ WBR.tip.remove(); WBR.tip = null; }
+  if (save && d.moved){ const h = wbSet(d.id, d.bk, d.px / 96); wbSay(`Box height ${(Math.round(d.px / 96 * 20) / 20)} inches`); if (h) h.focus({preventScroll:true}); }
+  else d.box.style.minHeight = d.orig;
+}
+document.addEventListener('pointerup', () => wbEnd(true));
+document.addEventListener('pointercancel', () => wbEnd(false));
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#preview .wb-rs')){ e.preventDefault(); e.stopPropagation(); } }, true);
+document.addEventListener('dblclick', e => {
+  const hd = e.target.closest && e.target.closest('#preview .wb-rs'); if (!hd) return;
+  e.preventDefault(); e.stopPropagation();
+  const box = hd.parentElement, q = box.closest('.q[data-qid]'); if (!q) return;
+  const h = wbSet(q.dataset.qid, box.dataset.bk, null); toast('Box back to its standard size'); if (h) h.focus({preventScroll:true});
+}, true);
+document.addEventListener('keydown', e => {
+  const hd = e.target.closest && e.target.closest('#preview .wb-rs'); if (!hd) return;
+  const step = {ArrowUp:0.1, ArrowRight:0.1, ArrowDown:-0.1, ArrowLeft:-0.1, PageUp:0.5, PageDown:-0.5}[e.key];
+  if (step == null && e.key !== 'Home' && e.key !== 'Delete' && e.key !== 'Backspace') return;
+  e.preventDefault(); e.stopPropagation();
+  const box = hd.parentElement, q = box.closest('.q[data-qid]'); if (!q) return;
+  const h = wbSet(q.dataset.qid, box.dataset.bk, step == null ? null : wbIn(box) + step);
+  if (h){ h.focus({preventScroll:true}); wbSay(`Box height ${h.getAttribute('aria-valuetext')}`); }
+}, true);
 function pvOpen(id){
   const q = pvQ(id); if (!q) return;
   if (pvDraft && pvDraft.id !== id && pvDirty()){ toast('Save or cancel the question you’re editing first', 'error'); const f = $('#preview .pv-editing [data-pv]'); if (f) f.focus(); return; }
@@ -104,12 +166,13 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); pvCancel(); }
 }, true);
 document.addEventListener('dblclick', e => {
-  const q = e.target.closest && e.target.closest('#preview .pv-q'); if (!q || q.classList.contains('pv-editing') || e.target.closest('[contenteditable=true]')) return;
+  const q = e.target.closest && e.target.closest('#preview .pv-q'); if (!q || q.classList.contains('pv-editing') || e.target.closest('[contenteditable=true]') || e.target.closest('.wb-rs')) return;
   pvOpen(q.dataset.qid);
 });
 document.addEventListener('keydown', e => { const q = e.target; if (e.key === 'Enter' && q.classList && q.classList.contains('pv-q') && !q.classList.contains('pv-editing') && e.target === document.activeElement){ e.preventDefault(); pvOpen(q.dataset.qid); } });
 Object.assign(ACT, {
   'pv-master':b => { const id = b.dataset.id, q = pvQ(id), o = (S.config.overrides || {})[id]; if (!q || !o) return; replaceQ(q, normalizeQuestion(Object.assign({}, o, {id}))); delete S.config.overrides[id]; afterBankChange(false); afterCfgChange(false); toast('Master question updated with this test’s edits', 'success'); },
+  'wb-reset':b => { if (S.config.boxSize) delete S.config.boxSize[b.dataset.id]; saveSoon(); renderPreview(); toast('Work boxes back to their standard sizes'); },
   'pv-revert':async b => { const id = b.dataset.id; if (!(S.config.overrides || {})[id]) return; if (!await confirmBox('Undo this test’s edits?', 'The test goes back to using the master question from your bank.', 'Undo edits', true)) return; delete S.config.overrides[id]; afterCfgChange(false); toast('This test uses the master question again'); },
   'pv-save-pref':async () => { const cur = S.meta.pvSaveTo || 'ask'; const r = await modal({title:'Saving edits made on the test preview', body:`<div class="grid gap-2">${[['ask', 'Ask me each time'], ['test', 'Always just this test'], ['master', 'Always update the master question']].map(([v, l]) => `<label class="tog"><input type="radio" name="pvp" value="${v}"${cur === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div>`, actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => ($('[name=pvp]:checked', root) || {}).value}]}); if (!r) return; S.meta.pvSaveTo = r === 'ask' ? '' : r; saveSoon(); toast('Saved', 'success'); },
   'pv-edit':b => pvOpen(b.dataset.id),

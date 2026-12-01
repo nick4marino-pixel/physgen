@@ -792,10 +792,12 @@ function imageHTML(inst, key){
   if (inst.image.svg) return `<figure class="q-img img-${esc(inst.image.size)}"><div class="svgwrap">${inst.image.svg}</div>${cap}</figure>`;
   return `<figure class="q-img img-${esc(inst.image.size)}"><img src="${esc(inst.image.src)}" alt="${inst.image.caption ? esc(inst.image.caption.replace(/<[^>]+>/g, '')) : 'Question diagram'}">${cap}</figure>`;
 }
-function boxesHTML(list, cfg, prefix){
+// at = {id, k}: which question and which set of boxes ('q' for the question, 'p0', 'p1'… for a part), so sizes dragged on the preview stick
+function boxesHTML(list, cfg, prefix, at){
   if (!list || !list.length) return '';
-  const bg0 = (cfg.layout || {}).guessBg || 'grid';
-  return `<div class="wbox-grid">${list.map(b => `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"><span class="g-lab">${prefix ? esc(prefix) + ' ' : ''}${esc(b.label)}</span></div>`).join('')}</div>`;
+  const bg0 = (cfg.layout || {}).guessBg || 'grid', sz = at && cfg.boxSize && cfg.boxSize[at.id] || null;
+  return `<div class="wbox-grid">${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0;
+    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${h ? ` style="min-height:${h}in"` : ''}><span class="g-lab">${prefix ? esc(prefix) + ' ' : ''}${esc(b.label)}</span></div>`; }).join('')}</div>`;
 }
 function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';
@@ -809,8 +811,8 @@ function questionHTML(inst, cfg, mode, extraCls){
   switch (inst.type){
     case 'numerical': {
       const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
-      if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, inst.parts.length > 1 ? `(${p.label})` : '')}`).join('');
-      else if (split && !key) body += inst.parts.map(p => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`)}`).join('');
+      if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, inst.parts.length > 1 ? `(${p.label})` : '', {id:inst.id, k:'p' + i})}`).join('');
+      else if (split && !key) body += inst.parts.map((p, i) => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`, {id:inst.id, k:'p' + i})}`).join('');
       else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
       break;
     }
@@ -847,7 +849,7 @@ function questionHTML(inst, cfg, mode, extraCls){
       if (inst.wordBank) body += `<div class="wordbank"><span class="wb-l">Word bank</span>${inst.wordBank.map(w => `<span class="wb">${esc(w)}</span>`).join('')}</div>`;
       break;
   }
-  if (!key && !split) body += boxesHTML(inst.boxes, cfg, '');
+  if (!key && !split) body += boxesHTML(inst.boxes, cfg, '', {id:inst.id, k:'q'});
   if (!key && inst.fillPage && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length)) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
   const lineAns = inst.type === 'multiple-choice' || inst.type === 'multi-select' ? inst.options.filter(o => o.correct).map(o => o.letter).join('') : inst.type === 'true-false' ? (inst.answer ? 'T' : 'F') : null;
   const qBlank = lineAns != null ? `<span class="q-blank">${key ? `<span class="ans">${lineAns}</span>` : ''}</span>` : '';
