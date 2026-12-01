@@ -92,7 +92,7 @@ function buildStudyGuide(r, pool0){
     if (got.length < want) short.push(LEVEL_LABEL[l].toLowerCase());
     if (!got.length) return;
     const k = Math.min(r.lv[l].k, got.length), id = 'sg-' + l;
-    sections.push(newSection({id, title:`${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}${k && k < got.length ? ` (Choose ${k})` : ''}`, instructions:k && k < got.length ? `Do any ${k} of these ${got.length}.` : '', types:[], count:0, shuffle:false}));
+    sections.push(newSection({id, title:`${LEVEL_LABEL[l]}${k && k < got.length ? ` (Choose ${k})` : ''}`, instructions:k && k < got.length ? `Do any ${k} of these ${got.length}.` : '', types:[], count:0, shuffle:false}));
     got.forEach(q => { picked.push(q.id); assign[q.id] = id; });
   });
   const cfg = {title:r.title, docType:'review', directions:r.req, versions:1, seed:rollSeedWord(), selected:picked, assign, overrides:{}, mods:[], target:'', courseLevel:'', avoidUsed:false,
@@ -120,7 +120,7 @@ async function bellDialog(){
   const pool0 = S.bank.filter(q => !q.retired);
   const given = new Set(); S.history.forEach(e => ((e.config || {}).selected || []).forEach(id => given.add(id)));
   const taught = new Set(pool0.filter(q => given.has(q.id)).map(q => q.topic || 'General'));
-  const r = await modal({title:'🔔 Bell ringer', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Quick review problems with fresh numbers. Questions your classes got wrong, and units where they scored low, come up more often. Units are spread out.</p>
+  const r = await modal({title:'Bell ringer', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Quick review problems with fresh numbers. Questions your classes got wrong, and units where they scored low, come up more often. Units are spread out.</p>
     <div class="grid sm:grid-cols-2 gap-3">${F('How many problems', `<select class="inp" id="bl-n">${[2, 3, 4, 5].map(n => `<option${n === 3 ? ' selected' : ''}>${n}</option>`).join('')}</select>`)}${F('Kinds', `<select class="inp" id="bl-k"><option value="numerical,short-answer,multiple-choice,true-false">Any</option><option value="numerical">Calculations only</option><option value="multiple-choice,true-false">Quick checks (multiple choice, true/false)</option></select>`)}</div>
     ${topicPickHTML(pool0, 'bl-t', taught.size ? taught : new Set(topicList(pool0)))}
     <p class="help m-0">${taught.size ? 'Units you have already tested are ticked.' : 'No saved tests yet, so every unit is ticked.'}</p></div>`,
@@ -242,3 +242,9 @@ function reportHTML(v, cfg, st, seed){
 ACT['g-report'] = () => { const v = gradeVer(); if (!v) return; const bk = gradeBook(), sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
   if (!sts.length){ toast('Enter some responses first', 'error'); return; }
   doPrint(sts.map(st => reportHTML(v, S.config, st)).join(''), [v]); };
+
+/* ---------- Appearance (light / dark / auto) ---------- */
+const THEME_L = {auto:'Match my computer', light:'Light', dark:'Dark'};
+function themeLabel(){ const b = $('#theme-btn'); if (b && window.__theme) b.querySelector('b').textContent = 'Appearance: ' + THEME_L[window.__theme()]; }
+ACT['theme-cycle'] = () => { if (!window.__theme) return; const o = ['auto', 'light', 'dark'], n = o[(o.indexOf(window.__theme()) + 1) % 3]; window.__theme(n); themeLabel(); toast('Appearance: ' + THEME_L[n]); };
+setTimeout(themeLabel, 0);

@@ -3,7 +3,37 @@ const TYPES = ['numerical','multiple-choice','multi-select','true-false','rankin
 const TYPE_LABEL = {numerical:'Numerical','multiple-choice':'Multiple choice','multi-select':'Multiple select','true-false':'True / false',ranking:'Ranking',matching:'Matching','fill-blank':'Fill in the blank','short-answer':'Short answer','label-diagram':'Label a diagram'};
 const LEVELS = ['mild','medium','spicy'];
 const LEVEL_LABEL = {mild:'Mild', medium:'Medium', spicy:'Spicy'};
-const LEVEL_ICON = {mild:'🌶', medium:'🌶🌶', spicy:'🌶🌶🌶'};
+const IC = {
+  dice:'<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
+  help:'<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 015.4.9c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.4" r=".9" fill="currentColor" stroke="none"/>',
+  sparkle:'<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  bell:'<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 004 0"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>',
+  bulb:'<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0012 3z"/>',
+  check:'<circle cx="12" cy="12" r="9.5"/><path d="M7.8 12.3l2.8 2.8 5.6-5.8"/>',
+  list:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>',
+  pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  hash:'<path d="M5 9h14M5 15h14M10 4L8 20M16 4l-2 16"/>',
+  ruler:'<rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4M13.5 8v3M17 8v4"/>',
+  alert:'<path d="M12 3.5L2.5 20h19z"/><path d="M12 10v4.5"/><circle cx="12" cy="17.2" r=".9" fill="currentColor" stroke="none"/>',
+  stop:'<path d="M8.2 3h7.6L21 8.2v7.6L15.8 21H8.2L3 15.8V8.2z"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.2" r=".9" fill="currentColor" stroke="none"/>',
+  info:'<circle cx="12" cy="12" r="9.5"/><path d="M12 11v6"/><circle cx="12" cy="7.8" r=".9" fill="currentColor" stroke="none"/>',
+  printer:'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+  expand:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+  why:'<path d="M4 5h16v11H9l-5 4z"/><path d="M10 9a2 2 0 013.9.6c0 1.2-1.9 1.5-1.9 2.6"/>',
+  image:'<rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 16l-5-5-8 8.5"/>',
+  diagram:'<path d="M4 20L20 4v16z"/><path d="M15 20v-3h3"/>',
+  test:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+  trash:'<path d="M4 7h16M10 11v6M14 11v6M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  archive:'<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4"/>',
+  chart:'<path d="M4 20V4M4 20h16"/><rect x="7" y="12" width="3" height="5" rx=".8"/><rect x="12" y="8" width="3" height="9" rx=".8"/><rect x="17" y="5" width="3" height="12" rx=".8"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.6 3.2-5.5 6.5-5.5s6 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 010 6.4M18 14.8c1.9.7 3.2 2.3 3.5 5.2"/>',
+  pepper:'<path d="M15.5 6.2c.2-1.7 1-2.7 2.7-3"/><path d="M14 6.5c3.4-.6 5.5 1.8 4.6 5.4C17.4 17 11.6 21 5 20.6c-.8 0-1-.9-.3-1.3 4.2-2.3 5.4-5.8 5.9-9 .4-2.2 1.6-3.4 3.4-3.8z" fill="currentColor" fill-opacity=".9"/>',
+};
+const ico = (n, s = 16, cls = '') => `<svg class="ic${cls ? ' ' + cls : ''}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${IC[n] || ''}</svg>`;
+const emptyState = (icon, title, text, btns = '', tint = ['#3a8dff', '#0062d6']) => `<div class="es"><div class="es-art" aria-hidden="true" style="--c1:${tint[0]};--c2:${tint[1]}"><span class="es-ring"></span><span class="es-tile">${ico(icon, 34)}</span></div><h2 class="es-t">${title}</h2><p class="es-p">${text}</p>${btns ? `<div class="es-b">${btns}</div>` : ''}</div>`;
+const LEVEL_ICON = {mild:'<span class="pep">' + ico('pepper', 13) + '</span>', medium:'<span class="pep">' + ico('pepper', 13).repeat(2) + '</span>', spicy:'<span class="pep">' + ico('pepper', 13).repeat(3) + '</span>'};
 const MOD_FLAGS = {largePrint:'Large print (125%+)', contrast:'High contrast', reduce:'Fewer choices (answer + 2 distractors)', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', oneCol:'One-column choices'};
 const DOC_TYPES = {test:'Test', homework:'Homework', review:'Review'};
 const docName = cfg => DOC_TYPES[(cfg && cfg.docType) || 'test'] || 'Test';

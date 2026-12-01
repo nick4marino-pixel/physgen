@@ -79,7 +79,7 @@ async function pvWhere(q){
   const r = await modal({title:'Where should this change go?', body:`<div class="grid gap-2">
       <button class="boxrow gv-opt" data-v="test"><b>Just this test</b><span class="help">Every version and level of “${esc(S.config.title || 'this test')}” uses the edit. The master question in your bank stays the same for future tests.</span></button>
       <button class="boxrow gv-opt" data-v="master"><b>Update the master question</b><span class="help">Changes “${esc(q.title)}” in your question bank, so tests you make from now on use it too.${others ? ` Tests already in your library (${others}) keep their own copy.` : ''}</span></button></div>
-      <label class="tog mt-3"><input type="checkbox" id="pvw-remember"><span>Remember my choice <span class="help">(change it any time in ⚙ settings)</span></span></label>`,
+      <label class="tog mt-3"><input type="checkbox" id="pvw-remember"><span>Remember my choice <span class="help">(change it any time in Settings)</span></span></label>`,
     onOpen:root => { $$('.gv-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="1"]', root).click(); }); },
     actions:[{label:'Back to editing', value:null}, {label:'Just this test', kind:'primary', run:root => { const v = root.dataset.pick || 'test'; root.dataset.pick = ''; if ($('#pvw-remember', root).checked){ S.meta.pvSaveTo = v; saveSoon(); } return v; }}]});
   if (!r){ const f = $('#preview .pv-editing [data-pv="stem"]'); if (f) f.focus(); }

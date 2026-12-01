@@ -96,26 +96,26 @@ function bdSteps(inst){
   if (inst.type === 'numerical'){
     const sc = instScope(inst);
     inst.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
-    steps.push({t:'✅ Answer', h:`<div class="bd-final-list">${inst.parts.map(p => `<div class="bd-fa">${inst.parts.length > 1 ? `<span class="bd-fl">(${esc(p.label)})</span>` : ''}<span class="bd-box">${p.display}${p.units ? ' ' + esc(p.units) : ''}</span></div>`).join('')}</div>`, ans:1, top:1});
-    if (inst.explanation) steps.push({t:'💡 The big idea', h:`<div class="bd-idea">${inst.explanation}</div>`});
+    steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-final-list">${inst.parts.map(p => `<div class="bd-fa">${inst.parts.length > 1 ? `<span class="bd-fl">(${esc(p.label)})</span>` : ''}<span class="bd-box">${p.display}${p.units ? ' ' + esc(p.units) : ''}</span></div>`).join('')}</div>`, ans:1, top:1});
+    if (inst.explanation) steps.push({t:ico('bulb', 18) + ' The big idea', h:`<div class="bd-idea">${inst.explanation}</div>`});
     const known = inst.vars.filter(v => v.word === undefined);
-    if (known.length) steps.push({t:'📋 What we know', h:`<div class="bd-given">${known.map(v => `<span class="bd-chip">${symHTML(v.name)} = ${fmtNum(v.value, v.d)}${v.unit ? (v.unit === '°' ? '°' : ' ' + esc(v.unit)) : ''}</span>`).join('')}</div>`});
+    if (known.length) steps.push({t:ico('list', 18) + ' What we know', h:`<div class="bd-given">${known.map(v => `<span class="bd-chip">${symHTML(v.name)} = ${fmtNum(v.value, v.d)}${v.unit ? (v.unit === '°' ? '°' : ' ' + esc(v.unit)) : ''}</span>`).join('')}</div>`});
     const multi = inst.parts.length > 1;
     inst.parts.forEach(p => {
       const lead = multi ? `Part (${esc(p.label)}) · ` : '';
-      steps.push({t:`${lead}✏️ Pick the equation`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-eq">${exprHTML(p.raw.expr)}</div>`});
-      steps.push({t:`${lead}🔢 Plug in the numbers, with units`, h:`<div class="bd-eq">${exprHTML(p.raw.expr, sc, {units, dec})}</div>`});
+      steps.push({t:`${lead}${ico('pencil', 18)} Pick the equation`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-eq">${exprHTML(p.raw.expr)}</div>`});
+      steps.push({t:`${lead}${ico('hash', 18)} Plug in the numbers, with units`, h:`<div class="bd-eq">${exprHTML(p.raw.expr, sc, {units, dec})}</div>`});
       if (m.hideUnits && p.units){
-        steps.push({t:`${lead}🎯 Result`, h:`<div class="bd-box">${p.display}</div>`, ans:1});
-        steps.push({t:`${lead}📏 Units`, h:`<div class="bd-box bd-unit">${esc(p.units)}</div>${UNIT_NAMES[p.units] ? `<div class="bd-uname">${esc(UNIT_NAMES[p.units])}</div>` : ''}`, ans:1});
-      } else steps.push({t:`${lead}🎯 Result`, h:`<div class="bd-box">${p.display}${p.units ? ' ' + esc(p.units) : ''}</div>`, ans:1});
+        steps.push({t:`${lead}${ico('target', 18)} Result`, h:`<div class="bd-box">${p.display}</div>`, ans:1});
+        steps.push({t:`${lead}${ico('ruler', 18)} Units`, h:`<div class="bd-box bd-unit">${esc(p.units)}</div>${UNIT_NAMES[p.units] ? `<div class="bd-uname">${esc(UNIT_NAMES[p.units])}</div>` : ''}`, ans:1});
+      } else steps.push({t:`${lead}${ico('target', 18)} Result`, h:`<div class="bd-box">${p.display}${p.units ? ' ' + esc(p.units) : ''}</div>`, ans:1});
     });
     const ms = (inst.q.mistakes || []).filter(x => String(x.expr || '').trim());
-    if (ms.length) steps.push({t:'⚠️ Watch out for', h:ms.map(x => { let val = NaN; try { val = Expr.evaluate(x.expr, sc); } catch {} const pp = inst.parts.find(y => y.label === (x.part || inst.parts[0].label)); return `<div class="bd-step">${esc(x.label || 'A common mistake')}${isFinite(val) ? ` gives ${fmtNum(val, pp ? pp.d : null)}${pp && pp.units ? ' ' + esc(pp.units) : ''}, not the right answer` : ''}</div>`; }).join('')});
+    if (ms.length) steps.push({t:ico('alert', 18) + ' Watch out for', h:ms.map(x => { let val = NaN; try { val = Expr.evaluate(x.expr, sc); } catch {} const pp = inst.parts.find(y => y.label === (x.part || inst.parts[0].label)); return `<div class="bd-step">${esc(x.label || 'A common mistake')}${isFinite(val) ? ` gives ${fmtNum(val, pp ? pp.d : null)}${pp && pp.units ? ' ' + esc(pp.units) : ''}, not the right answer` : ''}</div>`; }).join('')});
   } else {
-    steps.push({t:'✅ Answer', h:`<div class="bd-box">${strip(keyAnswer(inst))}</div>`, ans:1, top:1});
-    if (inst.type === 'multiple-choice' || inst.type === 'multi-select'){ const w = inst.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) steps.push({t:'🤔 Why', h:`<div class="bd-idea">${w.join(' ')}</div>`}); }
-    if (inst.explanation) steps.push({t:'💡 Explanation', h:`<div class="bd-idea">${inst.explanation}</div>`});
+    steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-box">${strip(keyAnswer(inst))}</div>`, ans:1, top:1});
+    if (inst.type === 'multiple-choice' || inst.type === 'multi-select'){ const w = inst.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) steps.push({t:ico('why', 18) + ' Why', h:`<div class="bd-idea">${w.join(' ')}</div>`}); }
+    if (inst.explanation) steps.push({t:ico('bulb', 18) + ' Explanation', h:`<div class="bd-idea">${inst.explanation}</div>`});
   }
   return steps;
 }
@@ -137,11 +137,11 @@ function bdRender(){
   const inst = BD.cur && bdInst();
   if (!inst){
     BD.cur = null;
-    stage.innerHTML = `<div class="bd-empty">${pool.length ? `<p><b>${pool.length}</b> question${pool.length === 1 ? '' : 's'} ready.</p><button class="btn primary bd-big" data-act="bd-next">🎲 Show a problem</button><p class="help">Shortcuts: N new problem · R new numbers · S next solution step · A whole solution · P pause timer · ← back · F full screen</p>` : `<p><b>No questions match.</b> Pick a unit and kinds of questions above.</p>`}</div>`;
+    stage.innerHTML = `<div class="bd-empty">${pool.length ? `<p><b>${pool.length}</b> question${pool.length === 1 ? '' : 's'} ready.</p><button class="btn primary bd-big" data-act="bd-next">${ico('dice', 20)} Show a problem</button><p class="help">Shortcuts: N new problem · R new numbers · S next solution step · A whole solution · P pause timer · ← back · F full screen</p>` : `<p><b>No questions match.</b> Pick a unit and kinds of questions above.</p>`}</div>`;
   } else {
     const q = inst.q, cfg = bdCfg();
     const steps = BD.show ? bdSteps(inst) : [], done = BD.show && BD.step >= steps.length;
-    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob">${bdPickHTML()}<div class="bd-meta">${BD.bell ? `🔔 Bell ringer ${BD.bell.i} of ${BD.bell.n} · ` : ''}Problem ${BD.n} · ${esc(q.topic || 'General')}${q.level ? ` · <span class="lvl lvl-${esc(q.level)}">${LEVEL_ICON[q.level]} ${LEVEL_LABEL[q.level]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'bd-paper', null)}${questionHTML(inst, cfg, done ? 'key' : 'exam')}</div>${BD.tallyOn ? bdTallyHTML(inst) : ''}</div>${BD.show ? `<aside class="bd-ans" aria-label="Worked solution">${bdWorked(inst, steps)}</aside>` : ''}</div>`;
+    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob">${bdPickHTML()}<div class="bd-meta">${BD.bell ? `${ico('bell', 14)} Bell ringer ${BD.bell.i} of ${BD.bell.n} · ` : ''}Problem ${BD.n} · ${esc(q.topic || 'General')}${q.level ? ` · <span class="lvl lvl-${esc(q.level)}">${LEVEL_ICON[q.level]} ${LEVEL_LABEL[q.level]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'bd-paper', null)}${questionHTML(inst, cfg, done ? 'key' : 'exam')}</div>${BD.tallyOn ? bdTallyHTML(inst) : ''}</div>${BD.show ? `<aside class="bd-ans" aria-label="Worked solution">${bdWorked(inst, steps)}</aside>` : ''}</div>`;
   }
   const has = !!BD.cur;
   $('#bd-ans-btn').disabled = !has; $('#bd-rr-btn').disabled = !has; $('#bd-back-btn').disabled = !BD.hist.length;
@@ -159,7 +159,7 @@ function boardOpen(){
   const root = $('#board-root');
   root.innerHTML = `<div class="board" role="dialog" aria-modal="true" aria-labelledby="bd-title">
     <div class="bd-top">
-      <h2 id="bd-title" class="bd-t"><span aria-hidden="true">🎲</span> Board problem</h2>
+      <h2 id="bd-title" class="bd-t">${ico('dice', 24)} Board problem</h2>
       <details class="bd-dd"><summary class="btn sm" aria-label="Units"><span id="bd-units-l"></span> ▾</summary><div class="bd-pop"><div class="flex gap-2 mb-1"><button class="btn sm" data-act="bd-all" data-k="topics">All</button><button class="btn sm" data-act="bd-none" data-k="topics">None</button></div><div class="bd-list">${bdChecks('topics', topics.map(([t, n]) => [t, t, n]), m.topics)}</div></div></details>
       <details class="bd-dd"><summary class="btn sm">Kinds and heat ▾</summary><div class="bd-pop"><div class="fld-l">Kinds of questions</div>${bdChecks('kinds', BD_KINDS.map(([k, l]) => [k, l, kindN(k)]).filter(x => x[2]), m.kinds)}<div class="fld-l mt-2">Heat level</div>${bdChecks('heat', LEVELS.map(l => [l, `${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}`]).concat([['', 'No heat level']]), m.heat)}</div></details>
       <label class="flex items-center gap-1 text-[13px]">Class <select class="inp" id="bd-course" style="width:auto;padding:3px 6px;font-size:13px"><option value="">Any (no hints)</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${m.course === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select></label>
@@ -169,20 +169,20 @@ function boardOpen(){
         <div id="bd-tm" class="bd-tm" hidden></div>
         <details class="bd-dd bd-dd-r"><summary class="btn sm" title="Countdown timer">⏱ Timer ▾</summary><div class="bd-pop bd-tpop">${bdTimerMenuHTML()}</div></details>
         <button class="btn sm" data-act="bd-size" data-d="-1" aria-label="Smaller text" title="Smaller text (−)">A−</button><button class="btn sm" data-act="bd-size" data-d="1" aria-label="Larger text" title="Larger text (+)">A+</button>
-        <button class="btn sm" data-act="bd-full" title="Full screen (F)">⛶ Full screen</button>
+        <button class="btn sm" data-act="bd-full" title="Full screen (F)">${ico('expand', 15)} Full screen</button>
         <button class="btn sm" data-act="bd-close" title="Close (Esc)">✕ Close</button></span>
     </div>
     <div id="bd-stage" class="bd-stage" aria-live="polite" tabindex="0" aria-label="Problem"></div>
     <div class="bd-bot">
       <button class="btn" id="bd-back-btn" data-act="bd-back" title="The problem before this one (←)">← Back</button>
-      <button class="btn primary bd-big" id="bd-next-btn" data-act="bd-next" title="A different random problem (N)">🎲 New problem <kbd>N</kbd></button>
+      <button class="btn primary bd-big" id="bd-next-btn" data-act="bd-next" title="A different random problem (N)">${ico('dice', 18)} New problem <kbd>N</kbd></button>
       <button class="btn" id="bd-rr-btn" data-act="bd-rr" title="Same problem with new numbers (R)">↻ New numbers <kbd>R</kbd></button>
       <button class="btn" id="bd-step-btn" data-act="bd-step" title="Reveal the solution one step at a time (S)">Next step <kbd>S</kbd></button>
       <button class="btn" id="bd-ans-btn" data-act="bd-ans" aria-pressed="false"></button>
-      ${S.rosters.some(r => r.students.length) ? '<button class="btn" data-act="bd-pick" title="Pick a random student to answer (no repeats until everyone has had a turn)">🎯 Pick a student</button>' : ''}
+      ${S.rosters.some(r => r.students.length) ? '<button class="btn" data-act="bd-pick" title="Pick a random student to answer (no repeats until everyone has had a turn)">' + ico('target', 16) + ' Pick a student</button>' : ''}
       <button class="btn" id="bd-tally-btn" data-act="bd-tally" aria-pressed="false" title="Count the class’s answers, no names (T)">Class tally <kbd>T</kbd></button>
-      <button class="btn" data-act="bell" title="Three quick review problems, picked from what your classes missed">🔔 Bell ringer…</button>
-      <button class="btn" id="bd-slips-btn" data-act="bd-slips" title="Print this problem as exit-ticket slips, each with its own numbers, plus a key">🖨 Exit tickets…</button>
+      <button class="btn" data-act="bell" title="Three quick review problems, picked from what your classes missed">${ico('bell', 16)} Bell ringer…</button>
+      <button class="btn" id="bd-slips-btn" data-act="bd-slips" title="Print this problem as exit-ticket slips, each with its own numbers, plus a key">${ico('printer', 16)} Exit tickets…</button>
     </div>
     <div id="bd-live" class="sr-only" aria-live="assertive"></div></div>`;
   BD.bg = ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)); BD.bg.forEach(x => x.setAttribute('inert', ''));

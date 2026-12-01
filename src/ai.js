@@ -27,13 +27,13 @@ async function aiAsk(prompt, {signal, onText} = {}){
     const res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', signal, headers:{'content-type':'application/json', 'x-api-key':r.key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'},
       body:JSON.stringify({model:r.model, max_tokens:12000, messages:[{role:'user', content:prompt}]})});
     const d = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(res.status === 401 ? 'Claude rejected the API key. Check it in ⚙ → AI assistant.' : (d.error && d.error.message) || 'Claude API error ' + res.status);
+    if (!res.ok) throw new Error(res.status === 401 ? 'Claude rejected the API key. Check it in Settings → AI assistant.' : (d.error && d.error.message) || 'Claude API error ' + res.status);
     return (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
   }
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(r.model)}:generateContent`, {method:'POST', signal, headers:{'content-type':'application/json', 'x-goog-api-key':r.key},
     body:JSON.stringify({contents:[{role:'user', parts:[{text:prompt}]}], generationConfig:{responseMimeType:'application/json', temperature:0.7}})});
   const d = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(res.status === 400 && /API key/i.test(JSON.stringify(d)) ? 'Gemini rejected the API key. Check it in ⚙ → AI assistant.' : (d.error && d.error.message) || 'Gemini error ' + res.status);
+  if (!res.ok) throw new Error(res.status === 400 && /API key/i.test(JSON.stringify(d)) ? 'Gemini rejected the API key. Check it in Settings → AI assistant.' : (d.error && d.error.message) || 'Gemini error ' + res.status);
   return ((d.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('');
 }
 function aiJSON(text){
