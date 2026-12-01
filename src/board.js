@@ -170,7 +170,7 @@ function boardOpen(){
         <button class="btn sm" data-act="bd-full" title="Full screen (F)">⛶ Full screen</button>
         <button class="btn sm" data-act="bd-close" title="Close (Esc)">✕ Close</button></span>
     </div>
-    <div id="bd-stage" class="bd-stage" aria-live="polite"></div>
+    <div id="bd-stage" class="bd-stage" aria-live="polite" tabindex="0" aria-label="Problem"></div>
     <div class="bd-bot">
       <button class="btn" id="bd-back-btn" data-act="bd-back" title="The problem before this one (←)">← Back</button>
       <button class="btn primary bd-big" id="bd-next-btn" data-act="bd-next" title="A different random problem (N)">🎲 New problem <kbd>N</kbd></button>

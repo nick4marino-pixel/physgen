@@ -706,6 +706,73 @@ header .menu > summary{width:auto}
 .menu-pop .mid .sm-bar span{background:#e0a100}.menu-pop .hi .sm-bar span{background:var(--hot)}
 @media (max-width:1279px){#save-state{display:none}}
 .scroll-y > *,.pane > *{flex-shrink:0}
+/* Diagram studio */
+#ws-draw{overflow:auto}
+.dg-unit-h{font-size:15px;font-weight:700;margin:.25rem 0 .5rem;color:#334155}
+.dg-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.dg-cards.sm{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.dg-card{background:#fff;border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;overflow:hidden}
+.dg-thumb{display:flex;align-items:center;justify-content:center;background:#f8fafc;border:0;border-bottom:1px solid var(--line);padding:8px;aspect-ratio:400/260;cursor:pointer;width:100%}
+.dg-thumb svg{max-width:100%;max-height:100%;background:#fff}
+.dg-thumb.blank{color:#64748b;font-size:13px;border:1px dashed #cbd5e1;border-radius:8px}
+.dg-card-b{padding:8px 10px 2px;min-width:0}
+.dg-card-a{display:flex;gap:6px;padding:8px 10px 10px;align-items:center;flex-wrap:wrap}
+.dg-card-a .menu{margin-left:auto}
+.dg-pick{display:flex;flex-direction:column;gap:4px;cursor:pointer;border:2px solid transparent;border-radius:10px;padding:4px}
+.dg-pick input{position:absolute;opacity:0}
+.dg-pick:has(input:checked){border-color:#2563eb;background:#eff6ff}
+.dg-pick:has(input:focus-visible){outline:2px solid #2563eb}
+.dg-pick .dg-thumb{border:1px solid var(--line);border-radius:8px}
+.dg-ed{display:flex;flex-direction:column;height:calc(100vh - 54px);min-height:560px}
+.dg-top{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid var(--line)}
+.dg-top .inp{min-height:30px;padding:3px 8px;font-size:13px}
+.dg-name{width:160px}.dg-unit{width:150px}.dg-prev{max-width:180px}
+.dg-top{gap:4px}.dg-top .btn.sm{padding:3px 7px}
+.dg-sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+.tog.sm{font-size:13px;gap:4px}
+.dg-body{flex:1;display:grid;grid-template-columns:auto 1fr 300px;min-height:0}
+.dg-rail{background:#fff;border-right:1px solid var(--line);overflow-y:auto;padding:6px;display:flex;flex-direction:column;gap:6px}
+.dg-rg{display:grid;grid-template-columns:repeat(2,36px);gap:3px}
+.dg-rl{grid-column:1/-1;font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:.04em;margin-top:2px}
+.dg-tool{width:36px;height:34px;display:flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:7px;background:none;cursor:pointer}
+.dg-tool:hover{background:#f1f5f9}
+.dg-tool[aria-pressed=true]{background:#dbeafe;border-color:#93c5fd}
+.dg-stage{overflow:auto;background:#e5e7eb;display:flex;padding:30px;outline:none}
+.dg-paper{margin:auto;box-shadow:0 2px 10px rgba(15,23,42,.18);background:#fff;flex:none}
+.dg-stage[data-tool]:not([data-tool=select]) svg{cursor:crosshair}
+#dg-svg{display:block;touch-action:none;user-select:none}
+#dg-svg [data-eid]{cursor:move}
+.dg-h{fill:#fff;stroke:#2563eb;cursor:pointer}
+.dg-h.alt{fill:#fde68a}
+.dg-panel{background:#fff;border-left:1px solid var(--line);overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.dg-ph{font-size:14px}
+.dg-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.btn.xs{min-height:26px;padding:2px 7px;font-size:12px;border-radius:6px}
+.dg-fields{display:grid;grid-template-columns:1fr 1fr;gap:6px 8px}
+.dg-f{display:flex;flex-direction:column;gap:2px;min-width:0}
+.dg-f>span{font-size:11.5px;color:#475569;font-weight:500}
+.dg-f.wide,.dg-fields>.wide,.dg-fields>p,.dg-fields>details,.dg-syms{grid-column:1/-1}
+.inp.sm{min-height:28px;padding:2px 6px;font-size:13px}
+.dg-sw{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.dg-c{width:20px;height:20px;border-radius:5px;border:1px solid #cbd5e1;cursor:pointer;padding:0}
+.dg-c.on{outline:2px solid #2563eb;outline-offset:1px}
+.dg-sw input[type=color]{width:28px;height:22px;border:1px solid #cbd5e1;border-radius:5px;padding:0;background:none}
+.dg-syms{display:flex;flex-wrap:wrap;gap:3px}
+.dg-syms .btn.xs{min-width:24px;padding:2px 4px;font-family:Georgia,serif}
+.dg-more{border:1px solid var(--line);border-radius:8px;padding:4px 8px}
+.dg-more>summary{cursor:pointer;font-weight:600;font-size:12.5px}
+.dg-more[open]>summary{margin-bottom:4px}
+.dg-more .dg-f{margin-top:4px}
+.dg-layers{border-top:1px solid var(--line);padding-top:6px;margin-top:4px}
+.dg-layers>summary{cursor:pointer;font-weight:600}
+.dg-lyr{display:flex;flex-direction:column;gap:1px;margin-top:4px;max-height:34vh;overflow:auto}
+.dg-ly{display:flex;align-items:center;border-radius:6px}
+.dg-ly.on{background:#dbeafe}
+.dg-ly-n{flex:1;text-align:left;background:none;border:0;padding:3px 6px;cursor:pointer;font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dg-ly-b{background:none;border:0;width:24px;height:24px;cursor:pointer;color:#475569}
+.dg-key{font-size:10px;background:#fef3c7;color:#92400e;border-radius:4px;padding:0 4px}
+.dg-status{padding:4px 12px;background:#fff;border-top:1px solid var(--line);min-height:24px}
+@media (max-width:1023px){.dg-body{grid-template-columns:auto 1fr}.dg-panel{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);max-height:45vh}.dg-ed{height:auto}.dg-stage{min-height:55vh}}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 </head>
@@ -723,6 +790,7 @@ header .menu > summary{width:auto}
     <button class="wsbtn" data-act="ws" data-ws="gen" id="ws-btn-gen"><span class="ws-l">Test generator</span><span class="ws-s" aria-hidden="true">Make</span></button>
     <button class="wsbtn" data-act="ws" data-ws="grade" id="ws-btn-grade"><span class="ws-l">Grading</span><span class="ws-s" aria-hidden="true">Grade</span></button>
     <button class="wsbtn" data-act="ws" data-ws="lib" id="ws-btn-lib"><span class="ws-l">Test library</span><span class="ws-s" aria-hidden="true">Library</span></button>
+    <button class="wsbtn" data-act="ws" data-ws="draw" id="ws-btn-draw"><span class="ws-l">Diagrams</span><span class="ws-s" aria-hidden="true">Draw</span></button>
     <button class="wsbtn" data-act="ws" data-ws="data" id="ws-btn-data"><span class="ws-l">Data</span><span class="ws-s" aria-hidden="true">Data</span></button>
   </nav>
   <div id="hdr-tools" class="ml-auto flex items-center gap-2">
@@ -836,6 +904,8 @@ header .menu > summary{width:auto}
     <div class="flex-1 scroll-y"><div id="data-main" class="p-4 flex flex-col gap-4"></div></div>
   </section>
 </main>
+
+<main id="ws-draw" class="lg:h-[calc(100vh-54px)]" hidden><div id="draw-root" class="h-full"></div></main>
 
 <div id="print-root"></div>
 <div id="fieldbar" role="toolbar" aria-label="Insert symbols and formatting" hidden></div>

@@ -388,6 +388,7 @@ function usedNames(q){
   const scanExpr = e => Expr.identifiers(e).forEach(n => names.add(n));
   scanText(q.modelAnswer); (q.labels || []).forEach(l => scanText(l.term));
   if (q.image && q.image.mode === 'graph') String((q.image.graph || {}).points || '').split('\n').forEach(l => l.split(/[,;]/).forEach(e => { if (e.trim()) try { scanExpr(e); } catch {} }));
+  if (q.image && q.image.mode === 'drawing'){ const d = drawingFor(q.image); ((d || {}).els || []).forEach(e => { ['text', 'label', 'cxl', 'cyl', 'xl', 'yl'].forEach(k => e[k] && scanText(e[k])); ['lenExpr', 'angExpr', 'ampExpr', 'fExpr'].forEach(k => { if (String(e[k] || '').trim()) try { scanExpr(String(e[k]).replace(/[{}]/g, '')); } catch {} }); }); }
   scanText(q.stem); scanText(q.explanation); scanText(q.image && q.image.caption); scanText(q.criterion); scanText(q.distractors); scanText(q.extraWords);
   (q.parts || []).forEach(p => { scanText(p.prompt); scanExpr(p.expr); });
   (q.options || []).forEach(o => scanText(o.text));
@@ -524,6 +525,7 @@ function instantiate(q, rng, cfg, opts){
   const im = q.image || {};
   if (im.mode === 'graph') inst.image = {svg:graphSVG(im.graph, ctx), caption:tpl(im.caption, ctx), size:im.size || 'medium'};
   else if (im.mode === 'template' && DIAGRAMS[im.template]) inst.image = {svg:diagramSVG(im.template, ctx), caption:tpl(im.caption, ctx), size:im.size || 'medium'};
+  else if (im.mode === 'drawing' && drawingFor(im)){ const d = drawingFor(im); inst.image = {svg:drawingSVG(d, ctx, 'exam'), svgKey:drawingSVG(d, ctx, 'key'), caption:tpl(im.caption, ctx), size:im.size || 'medium'}; }
   else if ((im.mode === 'upload' || im.mode === 'url') && im.src) inst.image = {src:im.src, caption:tpl(im.caption, ctx), size:im.size || 'medium'};
   else inst.image = null;
   const bm = q.boxes || {};
@@ -722,8 +724,9 @@ function headerHTML(ver, cfg, mode, opts){
   if (style === 'banner') return `<header class="xh xh-banner"><div class="band">${titleBlock}${badge}</div>${fr}${dirs}</header>`;
   return `<header class="xh xh-${style === 'minimal' ? 'minimal' : 'lines'}"><div class="xh-row">${titleBlock}${badge}</div>${fr}${dirs}</header>`;
 }
-function imageHTML(inst){
+function imageHTML(inst, key){
   if (!inst.image) return '';
+  if (key && inst.image.svgKey) inst = Object.assign({}, inst, {image:Object.assign({}, inst.image, {svg:inst.image.svgKey})});
   const cap = inst.image.caption ? `<figcaption>${inst.image.caption}</figcaption>` : '';
   const pins = inst.labels ? inst.labels.map(l => `<span class="lblpin" style="left:${l.x}%;top:${l.y}%">${l.n}</span>`).join('') : '';
   if (pins){
@@ -746,7 +749,7 @@ function questionHTML(inst, cfg, mode, extraCls){
   let body = '';
   const stem = inst.type === 'fill-blank' && key ? inst.stemKeyHtml : inst.stemHtml;
   const warn = key && inst.constraintWarn ? ' <span class="cwarn">constraint not met</span>' : '';
-  body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst)}`;
+  body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst, key)}`;
   switch (inst.type){
     case 'numerical': {
       const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span><span class="ans-u"><span class="ansline">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="pu">${esc(p.units)}</span></span></li>`;

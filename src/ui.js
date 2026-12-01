@@ -1,7 +1,7 @@
 {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const LS = {bank:'physgen.v3.bank', config:'physgen.v3.config', presets:'physgen.v3.presets', ui:'physgen.v3.ui', history:'physgen.v3.history', grades:'physgen.v3.grades', headers:'physgen.v3.headers', house:'physgen.v3.house', rosters:'physgen.v3.rosters', meta:'physgen.v3.meta', adj:'physgen.v3.adj'};
+const LS = {bank:'physgen.v3.bank', config:'physgen.v3.config', presets:'physgen.v3.presets', ui:'physgen.v3.ui', history:'physgen.v3.history', grades:'physgen.v3.grades', headers:'physgen.v3.headers', house:'physgen.v3.house', rosters:'physgen.v3.rosters', meta:'physgen.v3.meta', adj:'physgen.v3.adj', diagrams:'physgen.v3.diagrams'};
 const clone = o => JSON.parse(JSON.stringify(o));
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
 function deepMerge(base, over){
@@ -137,7 +137,7 @@ function starterPresets(bank){
   ];
 }
 
-const S = {bank:[], config:null, presets:[], ui:{}, gen:[], dirty:true, lastField:null, history:[], grades:{}, headers:[], house:null, rosters:[], meta:{}, adj:{}, statsDirty:true, statsCache:null};
+const S = {bank:[], config:null, presets:[], ui:{}, gen:[], dirty:true, lastField:null, history:[], grades:{}, headers:[], house:null, rosters:[], meta:{}, adj:{}, diagrams:[], statsDirty:true, statsCache:null};
 
 /* ---------- toast & modal ---------- */
 function toast(msg, kind = ''){
@@ -195,7 +195,7 @@ function saveSoon(){
 function saveNow(){
   clearTimeout(saveT); saveT = 0;
   {
-    const ok = store(LS.bank, S.bank) & store(LS.config, S.config) & store(LS.presets, S.presets) & store(LS.ui, S.ui) & store(LS.history, S.history) & store(LS.grades, S.grades) & store(LS.headers, S.headers) & store(LS.house, S.house) & store(LS.rosters, S.rosters) & store(LS.meta, S.meta) & store(LS.adj, S.adj);
+    const ok = store(LS.bank, S.bank) & store(LS.config, S.config) & store(LS.presets, S.presets) & store(LS.ui, S.ui) & store(LS.history, S.history) & store(LS.grades, S.grades) & store(LS.headers, S.headers) & store(LS.house, S.house) & store(LS.rosters, S.rosters) & store(LS.meta, S.meta) & store(LS.adj, S.adj) & store(LS.diagrams, S.diagrams);
     S.statsDirty = true; renderStorageMeter(); checkBackupBanner(); syncSoon(); undoTrack();
     $('#save-state').textContent = ok ? savedText() : 'Not saved';
   }
@@ -210,9 +210,9 @@ function regen(){ S.gen = generateAll(S.bank, effectiveCfg()); S.dirty = false; 
 /* ---------- Workspace switching ---------- */
 function setWs(ws){
   S.ui.ws = ws; const fb = $('#fieldbar'); if (fb) fb.hidden = true;
-  ['home','bank','gen','grade','lib','data'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  ['home','bank','gen','grade','lib','data','draw'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const ms = $('#main-start'); if (ms) ms.dataset.ws = ws;
-  if (ws === 'gen'){ if (S.dirty) regen(); renderGen(); } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else renderBank();
+  if (ws === 'gen'){ if (S.dirty) regen(); renderGen(); } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else renderBank();
   saveSoon();
 }
 
@@ -389,7 +389,7 @@ function renderEditor(){
   // image or live diagram
   const img = q.image || {}, mode = img.mode || 'none';
   h += `<div class="card"><div class="card-h"><span>Image or diagram</span></div><div class="card-b grid gap-3">
-    ${F('Source', SEL('image.mode', mode, [['none','None'],['template','Live diagram (redrawn with each version’s numbers)'],['graph','Generated graph (from your formulas)'],['upload','Uploaded image'],['url','Image from a web address']], 'data-rerender'))}`;
+    ${F('Source', SEL('image.mode', mode, [['none','None'],['template','Live diagram (redrawn with each version’s numbers)'],['graph','Generated graph (from your formulas)'],['drawing','Diagram studio drawing (labels can use variables)'],['upload','Uploaded image'],['url','Image from a web address']], 'data-rerender'))}`;
   if (mode === 'template'){
     const d = DIAGRAMS[img.template] || DIAGRAMS['inclined-plane'];
     h += `${F('Diagram', SEL('image.template', img.template, Object.keys(DIAGRAMS).map(k => [k, DIAGRAMS[k].name]), 'data-rerender'))}<p class="help m-0">Labels come from the variables <code>${d.slots.join('</code>, <code>')}</code>${d.slots.includes('mu') ? ' (μ is optional)' : ''}. Missing ones show “?”.</p>`;
@@ -400,6 +400,12 @@ function renderEditor(){
       ${F('Points, one “x, y” pair per line (formulas and variables allowed)', T('image.graph.points', g.points, 4, 'class="inp mono" spellcheck="false" placeholder="0, 0&#10;t1, v&#10;t2, v"'))}
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">${F('Axis max x (blank = auto)', N('image.graph.xMax', g.xMax))}${F('Axis max y (blank = auto)', N('image.graph.yMax', g.yMax))}${CHK('image.graph.dots', g.dots !== false, 'Dots on points')}${CHK('image.graph.blank', g.blank, 'Blank grid for students to draw on')}</div>
       <p class="help m-0">The graph is redrawn with each version’s numbers, on a labeled grid. Students read values off it in the answer parts. The live sample shows it.</p>`;
+  }
+  if (mode === 'drawing'){
+    const ds = S.diagrams || [], cur = DRAW_LIB[img.drawId] || img.drawing, units = [...new Set(ds.map(x => x.unit || 'General'))].sort((a, b) => (a === q.topic ? -1 : b === q.topic ? 1 : 0));
+    h += `<div class="grid sm:grid-cols-[1fr_auto_auto] gap-2 items-end">${F('Drawing', `<select class="inp" data-q="image.drawId" data-rerender><option value="">${img.drawing && !DRAW_LIB[img.drawId] ? 'Built into this question' : 'Choose a diagram…'}</option>${units.map(un => `<optgroup label="${esc(un)}">${ds.filter(x => (x.unit || 'General') === un).map(x => `<option value="${esc(x.id)}"${x.id === img.drawId ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select>`)}${cur ? '<button class="btn" data-act="q-draw-edit">Edit drawing</button>' : ''}<button class="btn" data-act="q-draw-new">New drawing…</button></div>
+      <p class="help m-0">Make and edit drawings in the Diagram studio. Text like <code>{m} kg</code> shows each version’s numbers, arrows can follow variables, and parts marked “answer key only” are left off the test.</p>`;
+    if (!ds.length) dgSeed();
   }
   if (mode === 'upload') h += `<div class="flex gap-2 items-center flex-wrap"><button class="btn" data-act="img-upload">${img.src && img.src.startsWith('data:') ? 'Replace image…' : 'Upload image…'}</button>${img.src && img.src.startsWith('data:') ? `<span class="help">Embedded, ${Math.round(img.src.length * 0.75 / 1024)} KB. Large photos are shrunk automatically.</span>` : '<span class="help">PNG, JPG, GIF or SVG.</span>'}</div>`;
   if (mode === 'url') h += `${F('Image address', I('image.src', img.src && img.src.startsWith('data:') ? '' : img.src, 'placeholder="https://…" id="img-url"'))}<p class="help m-0">Web images may not appear inside the Claude preview; they will when you open the file in your browser.</p>`;
@@ -674,7 +680,7 @@ function lookHTML(){
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
-  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file']]);
+  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file']]);
   $('#toolbar').innerHTML = `<div class="flex flex-wrap gap-2 items-center">
     <button class="btn sm primary" data-act="give-test" title="Save it, print it, and set up grading in one step">Give this ${esc(docName(S.config).toLowerCase())}…</button>
     <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;padding:4px 8px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
@@ -1522,7 +1528,7 @@ Object.assign(ACT, {undo:() => doUndo(), redo:() => doRedo()});
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' && e.key.toLowerCase() !== 'y') return;
   const el = e.target; if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return; // let fields keep their own undo
-  if ($('#modal-root').innerHTML) return;
+  if ($('#modal-root').innerHTML || (S.ui.ws === 'draw' && S.ui.drawId)) return;
   e.preventDefault(); (e.key.toLowerCase() === 'y' || e.shiftKey) ? doRedo() : doUndo();
 });
 /* Keyboard navigation for the question list */
@@ -2137,7 +2143,7 @@ Object.assign(ACT, {
 });
 
 /* ---------- Full backup ---------- */
-function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj}; }
+function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, diagrams:S.diagrams}; }
 /* Daily restore points, kept in the browser database (the last 14) */
 const SNAP_KEEP = 14;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -2189,7 +2195,7 @@ function applyBackup(r){
   S.bank = r.bank.map(normalizeQuestion);
   S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(r.config || {}));
   S.presets = Array.isArray(r.presets) ? r.presets : []; S.history = Array.isArray(r.library) ? r.library : []; S.grades = isObj(r.grades) ? r.grades : {};
-  S.rosters = Array.isArray(r.rosters) ? r.rosters : []; S.headers = Array.isArray(r.headers) ? r.headers : []; S.house = isObj(r.house) ? r.house : null; S.adj = isObj(r.adj) ? r.adj : {};
+  S.rosters = Array.isArray(r.rosters) ? r.rosters : []; S.headers = Array.isArray(r.headers) ? r.headers : []; S.house = isObj(r.house) ? r.house : null; S.adj = isObj(r.adj) ? r.adj : {}; if (Array.isArray(r.diagrams)){ S.diagrams = r.diagrams; S.meta.dgSeeded = 1; } drawSync();
   S.ui.selId = S.bank[0] && S.bank[0].id; S.ui.libSel = ''; S.ui.libId = null; S.dirty = true; regen(); markBackedUp(); renderStorageMeter(); setWs(S.ui.ws); 
 }
 /* ---------- Storage meter ---------- */
@@ -2889,6 +2895,7 @@ function init(){
   S.rosters = Array.isArray(load(LS.rosters, [])) ? load(LS.rosters, []) : [];
   S.meta = isObj(load(LS.meta, {})) ? load(LS.meta, {}) : {};
   S.adj = isObj(load(LS.adj, {})) ? load(LS.adj, {}) : {};
+  S.diagrams = Array.isArray(load(LS.diagrams, [])) ? load(LS.diagrams, []) : []; drawSync();
   if (!S.meta.device) S.meta.device = uid();
   if (!S.meta.firstUse) S.meta.firstUse = new Date().toISOString();
   if (firstRun && !S.meta.startChosen) setTimeout(welcomeDialog, 300);
@@ -2921,6 +2928,10 @@ function syncTextbook(){
   S.bank.forEach(q => { if (q.id === 's-match-units' && q.topic === 'Units') q.topic = 'Measurement & Units'; });
   const seen = new Set(S.meta.tbSeen || []), have = new Set(S.bank.map(q => q.id)); let n = 0;
   textbookQuestions().forEach(raw => { if (seen.has(raw.id)) return; seen.add(raw.id); if (have.has(raw.id)) return; const c = Object.assign({}, raw); delete c.tbKey; const q = normalizeQuestion(clone(c)); q.draft = false; S.bank.push(q); n++; });
+  // pictures added to library questions later: give them to unedited copies once
+  const imgSeen = new Set(S.meta.tbImg || []);
+  textbookQuestions().forEach(raw => { if (!raw.image || imgSeen.has(raw.id)) return; imgSeen.add(raw.id); const q = S.bank.find(x => x.id === raw.id); if (q && (!q.image || q.image.mode === 'none' || !q.image.mode)){ q.image = clone(raw.image); n++; } });
+  S.meta.tbImg = [...imgSeen];
   S.meta.tbSeen = [...seen]; if (n){ S.dirty = true; saveSoon(); }
   return n;
 }
