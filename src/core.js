@@ -663,6 +663,7 @@ const REF_BLOCKS = {
   energy:{title:'Work & Energy', lines:['W = Fd cos θ','KE = ½mv²','PE_g = mgh','PE_s = ½kx²','P = W / t','KEᵢ + PEᵢ = KE_f + PE_f']},
   momentum:{title:'Momentum', lines:['p = mv','J = FΔt = Δp','m₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′','Sticking together: m₁v₁ + m₂v₂ = (m₁ + m₂)v′']},
   circuits:{title:'DC Circuits & Waves', lines:['V = IR','P = IV = I²R','I = Q / t','R_s = R₁ + R₂ + …','1/R_p = 1/R₁ + 1/R₂ + …','v = fλ, T = 1/f']},
+  team:{title:'Team kinematics sheet', lines:['Δx = x_f − x_i','v_avg = Δx / Δt','v_f = v_i + aΔt','v_f² = v_i² + 2aΔx','Δx = v_iΔt + ½a(Δt)²','Δx = ½(v_f + v_i)Δt','g = 9.81 m/s² (free fall: a = −9.81 m/s², up is +)','ΣF = ma, F_g = mg, F_f = μF_N']},
   rotation:{title:'Rotation & Electrostatics', lines:['τ = rF sin θ','K_rot = ½Iω²','v = rω','F_e = k|q₁q₂| / r²','F = Gm₁m₂ / r²']},
 };
 const refLine = s => esc(s).replace(/_\{([^}]+)\}|_([A-Za-z0-9]+)/g, (m, a, b) => `<sub>${a || b}</sub>`);
@@ -934,6 +935,29 @@ function withinTol(p, x){
   return Math.abs(x - p.value) <= lim + 1e-12;
 }
 const parseNum = s => { const m = String(s ?? '').replace(/,/g, '').replace(/\s*[x×]\s*10\s*\^\s*/i, 'e').match(/[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i); return m ? parseFloat(m[0]) : NaN; };
+// Optional checks on typed number answers: units and significant figures (penalties are % of that part's points)
+var GRADE_OPTS = {units:false, unitPen:25, sig:false, sigPen:10, sigTol:1};
+const UNIT_ALIAS = {meters:'m', meter:'m', metres:'m', metre:'m', seconds:'s', second:'s', sec:'s', secs:'s', newtons:'n', newton:'n', kilograms:'kg', kilogram:'kg', joules:'j', joule:'j', watts:'w', watt:'w', mps:'m/s', degrees:'°', degree:'°', deg:'°', volts:'v', volt:'v', amps:'a', amp:'a', ohms:'ω', ohm:'ω'};
+function normUnit(u){
+  const s = String(u ?? '').trim().toLowerCase().replace(/\s+per\s+/g, '/').replace(/[\s·*]+/g, '').replace(/\^2|\*\*2/g, '²').replace(/\^3/g, '³').replace(/s\^?-2$/, '/s²').replace(/s\^?-1$/, '/s').replace(/Ω/gi, 'ω').replace(/\.$/, '');
+  return s.split('/').map(x => UNIT_ALIAS[x] || x).join('/');
+}
+function sigFigsOf(tok){
+  const m = String(tok).replace(/^[-+]/, '').toLowerCase().split('e')[0]; if (!/\d/.test(m)) return 0;
+  if (m.includes('.')){ const d = m.replace('.', '').replace(/^0+/, ''); return d.length || 1; }
+  return m.replace(/^0+/, '').replace(/0+$/, '').length || 1;
+}
+function numCheck(p, seg){
+  const out = {notes:[], pen:0}, s = String(seg ?? '').replace(/,/g, '').trim();
+  const sci = s.replace(/\s*[x×]\s*10\s*\^\s*/i, 'e'), m = sci.match(/[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i); if (!m) return out;
+  if (GRADE_OPTS.units && String(p.units || '').trim()){
+    const after = sci.slice(m.index + m[0].length).trim();
+    if (!after){ out.notes.push(`${p.label}) no units`); out.pen += +GRADE_OPTS.unitPen; }
+    else if (normUnit(after) !== normUnit(p.units)){ out.notes.push(`${p.label}) units “${after}”, key has ${p.units}`); out.pen += +GRADE_OPTS.unitPen; }
+  }
+  if (GRADE_OPTS.sig && p.roundMode === 'sig'){ const want = p.d == null ? 3 : p.d, got = sigFigsOf(m[0]); if (Math.abs(got - want) > (+GRADE_OPTS.sigTol || 0)){ out.notes.push(`${p.label}) ${got} sig figs, key has ${want}`); out.pen += +GRADE_OPTS.sigPen; } }
+  return out;
+}
 function scoreItem(it, resp, over){
   const max = it.points;
   if (over != null && over !== '' && isFinite(+over)) { const pts = Math.max(0, Math.min(max, +over)); return {pts, max, state:pts >= max ? 'right' : pts > 0 ? 'partial' : 'wrong', manual:true}; }
@@ -947,9 +971,9 @@ function scoreItem(it, resp, over){
       if (it.scoring === 'all') return frac(right === c.size && !wrong ? 1 : 0);
       return frac((right - wrong) / (c.size || 1)); }
     case 'true-false': { const t = /^t/i.test(r) ? true : /^f/i.test(r) ? false : null; return frac(t === it.answer ? 1 : 0); }
-    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partShare(it); let pts = 0;
-      it.parts.forEach((p, i) => { if (withinTol(p, parseNum(vals[i]))) pts += sh[i]; });
-      return frac(pts / (max || 1)); }
+    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partShare(it); let pts = 0; const notes = [];
+      it.parts.forEach((p, i) => { if (!withinTol(p, parseNum(vals[i]))) return; const ck = GRADE_OPTS.units || GRADE_OPTS.sig ? numCheck(p, vals[i]) : {pen:0, notes:[]}; pts += sh[i] * Math.max(0, 1 - ck.pen / 100); notes.push(...ck.notes); });
+      const res = frac(pts / (max || 1)); if (notes.length){ res.notes = notes; if (res.state === 'right') res.state = 'partial'; } return res; }
     case 'fill-blank': { const v = r.split(/[;|\n]/); let ok = 0; it.blanks.forEach((b, i) => { if (normWord(v[i]) && normWord(v[i]) === normWord(b)) ok++; }); return frac(ok / (it.blanks.length || 1)); }
     case 'label-diagram': { const v = r.split(/[;|\n]/); let ok = 0; it.labels.forEach((l, i) => { if (normWord(v[i]) && normWord(v[i]) === normWord(l.term)) ok++; }); return frac(ok / (it.labels.length || 1)); }
     case 'matching': { const g = lettersIn(r); let ok = 0; it.left.forEach((l, i) => { if (g[i] && g[i] === l.ans) ok++; }); return frac(ok / (it.left.length || 1)); }

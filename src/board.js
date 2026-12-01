@@ -78,6 +78,8 @@ function bdInst(){
 }
 const bdSeed = () => (Math.random() * 4294967296) >>> 0;
 function bdNext(){
+  if (BD.bell && BD.bell.ids.length){ if (BD.cur) BD.hist.push(BD.cur); BD.cur = {id:BD.bell.ids.shift(), seed:bdSeed()}; BD.bell.i++; BD.n++; BD.show = false; BD.step = 0; BD.tally = {}; bdTimerAuto(); bdRender(); return; }
+  BD.bell = null;
   const pool = bdPool(); if (!pool.length){ BD.cur = null; bdRender(); return; }
   const sig = pool.map(q => q.id).join(',');
   if (BD.deckSig !== sig || !BD.deck.length){ BD.deckSig = sig; BD.deck = shuffle(pool.map(q => q.id), Math.random); if (BD.cur && BD.deck.length > 1 && BD.deck[BD.deck.length - 1] === BD.cur.id) BD.deck.unshift(BD.deck.pop()); }
@@ -139,7 +141,7 @@ function bdRender(){
   } else {
     const q = inst.q, cfg = bdCfg();
     const steps = BD.show ? bdSteps(inst) : [], done = BD.show && BD.step >= steps.length;
-    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob">${bdPickHTML()}<div class="bd-meta">Problem ${BD.n} · ${esc(q.topic || 'General')}${q.level ? ` · <span class="lvl lvl-${esc(q.level)}">${LEVEL_ICON[q.level]} ${LEVEL_LABEL[q.level]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'bd-paper', null)}${questionHTML(inst, cfg, done ? 'key' : 'exam')}</div>${BD.tallyOn ? bdTallyHTML(inst) : ''}</div>${BD.show ? `<aside class="bd-ans" aria-label="Worked solution">${bdWorked(inst, steps)}</aside>` : ''}</div>`;
+    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob">${bdPickHTML()}<div class="bd-meta">${BD.bell ? `🔔 Bell ringer ${BD.bell.i} of ${BD.bell.n} · ` : ''}Problem ${BD.n} · ${esc(q.topic || 'General')}${q.level ? ` · <span class="lvl lvl-${esc(q.level)}">${LEVEL_ICON[q.level]} ${LEVEL_LABEL[q.level]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'bd-paper', null)}${questionHTML(inst, cfg, done ? 'key' : 'exam')}</div>${BD.tallyOn ? bdTallyHTML(inst) : ''}</div>${BD.show ? `<aside class="bd-ans" aria-label="Worked solution">${bdWorked(inst, steps)}</aside>` : ''}</div>`;
   }
   const has = !!BD.cur;
   $('#bd-ans-btn').disabled = !has; $('#bd-rr-btn').disabled = !has; $('#bd-back-btn').disabled = !BD.hist.length;
@@ -179,6 +181,7 @@ function boardOpen(){
       <button class="btn" id="bd-ans-btn" data-act="bd-ans" aria-pressed="false"></button>
       ${S.rosters.some(r => r.students.length) ? '<button class="btn" data-act="bd-pick" title="Pick a random student to answer (no repeats until everyone has had a turn)">🎯 Pick a student</button>' : ''}
       <button class="btn" id="bd-tally-btn" data-act="bd-tally" aria-pressed="false" title="Count the class’s answers, no names (T)">Class tally <kbd>T</kbd></button>
+      <button class="btn" data-act="bell" title="Three quick review problems, picked from what your classes missed">🔔 Bell ringer…</button>
       <button class="btn" id="bd-slips-btn" data-act="bd-slips" title="Print this problem as exit-ticket slips, each with its own numbers, plus a key">🖨 Exit tickets…</button>
     </div>
     <div id="bd-live" class="sr-only" aria-live="assertive"></div></div>`;

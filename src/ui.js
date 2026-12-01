@@ -174,8 +174,12 @@ async function copyText(text){
   try { await navigator.clipboard.writeText(text); return true; }
   catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); return ok; }
 }
+// Inside the Claude artifact viewer, files go through its save prompt; elsewhere a normal download link
+let claudeDl = null;
+if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { claudeDl = d; }).catch(() => {});
 function download(name, text, mime){
-  try { const url = URL.createObjectURL(new Blob([text], {type:mime})); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); return true; }
+  if (claudeDl){ claudeDl.save({filename:name, data:text instanceof Blob ? text : String(text)}).then(() => toast('Saved ' + name, 'success')).catch(e => { if (e && e.code !== 'declined') toast('Could not save the file here (' + ((e && e.code) || 'unavailable') + ')', 'error'); }); return true; }
+  try { const url = URL.createObjectURL(text instanceof Blob ? text : new Blob([text], {type:mime})); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); return true; }
   catch { return false; }
 }
 const framed = (() => { try { return window.self !== window.top; } catch { return true; } })();
@@ -621,6 +625,7 @@ function renderCfg(){
     const R = c.ref, E = R.edits || {};
     h += `${CCHK('ref.on', R.on, '<b>Include a reference sheet</b>')}
       ${F('Position', CSEL('ref.position', R.position, [['end','After the last question'],['start','Before the first question'],['separate','On its own page at the end']]))}
+      <div class="flex gap-2 flex-wrap"><button class="btn sm" data-act="ref-team" title="Only the team's kinematics sheet, with g = 9.81 m/s²">Use the team’s equation sheet</button></div>
       <p class="help m-0">Tick the blocks to include. Open one to change its title or formulas (one per line; <code>v_0</code> or <code>v_{max}</code> become subscripts).</p>
       <div class="grid gap-2">${Object.keys(REF_BLOCKS).map(k => { const e = E[k] || {}, edited = e.title != null || e.text != null;
         return `<div class="card px-3 py-2"><div class="flex items-center gap-2">${CCHK(`ref.blocks.${k}`, R.blocks[k], `<b>${esc(e.title || REF_BLOCKS[k].title)}</b>`)}${edited ? '<span class="chip">edited</span>' : ''}<button class="btn sm ghost ml-auto" data-act="ref-open" data-k="${k}" aria-expanded="${S.ui.refOpen === k}">${S.ui.refOpen === k ? 'Close' : 'Edit'}</button></div>
@@ -680,7 +685,7 @@ function lookHTML(){
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
-  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file']]);
+  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]);
   $('#toolbar').innerHTML = `<div class="flex flex-wrap gap-2 items-center">
     <button class="btn sm primary" data-act="give-test" title="Save it, print it, and set up grading in one step">Give this ${esc(docName(S.config).toLowerCase())}…</button>
     <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;padding:4px 8px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
@@ -1174,9 +1179,13 @@ function renderGrade(){
     <div class="grid gap-2">
       ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']], true)}
       ${menuHTML('Export', [['g-gradebook', 'Export to gradebook…', 'Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question']])}
-      ${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed']])}
+      ${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}
       <button class="btn ghost danger" data-act="g-clear">Clear this version…</button></div>
+    <details class="card card-b g-checks"${GRADE_OPTS.units || GRADE_OPTS.sig ? ' open' : ''}><summary><b>Check units and sig figs</b>${GRADE_OPTS.units || GRADE_OPTS.sig ? ' <span class="chip">on</span>' : ''}</summary><div class="grid gap-2 mt-2"><span class="help">For typed number answers like “12.4 m/s”. A right number with a problem keeps partial credit, and the cell shows why when you point at it.</span>
+      <label class="tog"><input type="checkbox" data-gc="units"${GRADE_OPTS.units ? ' checked' : ''}>Units must match the key</label><label class="fld"><span class="fld-l">Take off for missing or wrong units</span><select class="inp" data-gc="unitPen">${[10, 25, 50, 100].map(n => `<option value="${n}"${+GRADE_OPTS.unitPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label>
+      <label class="tog"><input type="checkbox" data-gc="sig"${GRADE_OPTS.sig ? ' checked' : ''}>Significant figures (answers keyed by sig figs)</label><label class="fld"><span class="fld-l">Allowed difference</span><select class="inp" data-gc="sigTol"><option value="0"${+GRADE_OPTS.sigTol === 0 ? ' selected' : ''}>Must match exactly</option><option value="1"${+GRADE_OPTS.sigTol === 1 ? ' selected' : ''}>Within one sig fig</option></select></label><label class="fld"><span class="fld-l">Take off for sig figs</span><select class="inp" data-gc="sigPen">${[5, 10, 25, 50].map(n => `<option value="${n}"${+GRADE_OPTS.sigPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label></div></details>
     <details class="card card-b g-help"${S.ui.gHelpOpen ? ' open' : ''}><summary><b>How to enter answers</b></summary><div class="grid gap-1 mt-2"><span class="help">Multiple choice: a letter. Multiple select: letters (AC). True/false: T or F. Numbers: the value, with parts separated by “;”. Fill-in and labels: words separated by “;”. Matching and ranking: letters in order. Short answer: points earned.</span><span class="help">Cells turn green (right), yellow (partial) or red (wrong). The ✓ button opens the rubric so you can tick the steps a student earned.</span></div></details>`;
+  $$('[data-gc]', side).forEach(x => x.addEventListener('change', () => { GRADE_OPTS[x.dataset.gc] = x.type === 'checkbox' ? x.checked : +x.value; S.ui.gradeOpts = Object.assign({}, GRADE_OPTS); S.statsDirty = true; saveSoon(); renderGrade(); }));
   const gh = $('.g-help', side); if (gh) gh.addEventListener('toggle', () => { S.ui.gHelpOpen = gh.open; saveSoon(); });
   const stale = bk.sig && bk.sig !== items.map(it => it.id).join(',');
   let h = stale ? `<div class="warn-box">This version’s questions changed after these responses were entered. Scores use the current version.</div>` : '';
@@ -1184,7 +1193,7 @@ function renderGrade(){
   h += `<div class="card" style="overflow:auto;max-height:62vh" tabindex="0" role="region" aria-label="Student answers"><table class="gtab"><thead><tr><th class="gname">Student</th>${items.map(it => `<th title="${esc(it.title)}">${it.num}<div class="help" style="font-weight:500;white-space:nowrap">${GT_SHORT[it.type] || ''} · ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}</div>${(a => a ? `<button class="adj-tag" data-act="fix-q" data-id="${esc(it.id)}" data-seed="${esc(S.config.seed)}" title="Scoring was adjusted. Click to change.">${ADJ_LABEL[a.mode]}</button>` : '')(adjOf(S.config.seed, it.id))}</th>`).join('')}<th>Total / ${fmtNum(gTotal(v))}</th><th>%</th><th></th></tr></thead><tbody>`;
   h += bk.students.length ? bk.students.map((st, ri) => { const sc = studentScore(v, st);
     return `<tr><td class="gname"><input class="inp" data-g="name" data-r="${ri}" value="${esc(st.name)}" placeholder="Student name" style="min-height:30px;padding:3px 8px;font-size:13.5px"></td>${items.map((it, j) => { const r = sc.per[j], hasRub = ['numerical','short-answer'].includes(it.type) || it.rubric.length;
-      return `<td><div class="gcell s-${r.state}${r.manual ? ' s-manual' : ''}" data-cell="${ri}-${it.num}"><input data-g="resp" data-r="${ri}" data-n="${it.num}" value="${esc(st.resp[it.num] ?? '')}" placeholder="${esc(responseHint(it).split(' (')[0])}" title="${esc(responseHint(it))}">${hasRub ? `<button class="gbtn${st.over[it.num] != null ? ' on' : ''}" data-act="g-rubric" data-r="${ri}" data-n="${it.num}" title="Score with the rubric">✓</button>` : ''}<span class="gpts">${fmtNum(r.pts)}</span></div></td>`; }).join('')}<td class="font-semibold" data-tot="${ri}">${fmtNum(sc.pts)}</td><td data-pct="${ri}">${sc.total ? Math.round(sc.pts / sc.total * 100) : 0}%</td><td>${delBtn('g-del', ri, 'Remove student', `data-r="${ri}"`)}</td></tr>`; }).join('')
+      return `<td><div class="gcell s-${r.state}${r.manual ? ' s-manual' : ''}${r.notes ? ' s-note' : ''}" data-cell="${ri}-${it.num}"${r.notes ? ` title="${esc(r.notes.join('; '))}"` : ''}><input data-g="resp" data-r="${ri}" data-n="${it.num}" value="${esc(st.resp[it.num] ?? '')}" placeholder="${esc(responseHint(it).split(' (')[0])}" title="${esc(responseHint(it))}">${hasRub ? `<button class="gbtn${st.over[it.num] != null ? ' on' : ''}" data-act="g-rubric" data-r="${ri}" data-n="${it.num}" title="Score with the rubric">✓</button>` : ''}<span class="gpts">${fmtNum(r.pts)}</span></div></td>`; }).join('')}<td class="font-semibold" data-tot="${ri}">${fmtNum(sc.pts)}</td><td data-pct="${ri}">${sc.total ? Math.round(sc.pts / sc.total * 100) : 0}%</td><td>${delBtn('g-del', ri, 'Remove student', `data-r="${ri}"`)}</td></tr>`; }).join('')
     : `<tr><td class="gname help" colspan="${items.length + 4}">No students yet. Add one, or paste the whole class.</td></tr>`;
   h += `</tbody><tfoot id="g-foot">${gradeFootRows(v, bk, items)}</tfoot></table></div><div id="grade-analysis"></div>`;
   main.innerHTML = h; wireQuick(v, bk, items);
@@ -1195,7 +1204,7 @@ function gradeInput(el){
   if (el.dataset.g === 'name'){ st.name = el.value; saveSoon(); return; }
   const n = +el.dataset.n; st.resp[n] = el.value; delete st.over[n]; delete st.steps[n];
   const sc = studentScore(v, st), items = gradeItems(v), j = items.findIndex(it => it.num === n), r = sc.per[j];
-  const cell = el.closest('.gcell'); cell.className = `gcell s-${r.state}`; $('.gpts', cell).textContent = fmtNum(r.pts); const gb = $('.gbtn', cell); if (gb) gb.classList.remove('on');
+  const cell = el.closest('.gcell'); cell.className = `gcell s-${r.state}${r.notes ? ' s-note' : ''}`; if (r.notes) cell.title = r.notes.join('; '); else cell.removeAttribute('title'); $('.gpts', cell).textContent = fmtNum(r.pts); const gb = $('.gbtn', cell); if (gb) gb.classList.remove('on');
   $(`[data-tot="${ri}"]`).textContent = fmtNum(sc.pts); $(`[data-pct="${ri}"]`).textContent = (sc.total ? Math.round(sc.pts / sc.total * 100) : 0) + '%';
   saveSoon(); renderAnalysis(); gradeFootRefresh();
 }
@@ -2905,6 +2914,7 @@ function init(){
   const pr = load(LS.presets, null);
   S.presets = Array.isArray(pr) ? pr : starterPresets(S.bank);
   S.ui = Object.assign({ws:'home', selId:S.bank[0] && S.bank[0].id, search:'', ftype:'', ftopic:'', tab:'setup', ver:'A', view:'exam', roll:1, sampleView:'student', printScope:'exams+keys', refOpen:''}, load(LS.ui, {}));
+  if (S.ui.gradeOpts) Object.assign(GRADE_OPTS, S.ui.gradeOpts);
   if (typeof S.ui.ver === 'number') S.ui.ver = LETTERS[S.ui.ver] || 'A';
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
   const tbAdded = syncTextbook();

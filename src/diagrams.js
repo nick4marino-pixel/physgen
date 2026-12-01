@@ -147,7 +147,7 @@ function dgDownload(d, f){
   if (f === 'svg') return download(name + '.svg', svg, 'image/svg+xml');
   const im = new Image(), sc = 3;
   im.onload = () => { const cv = document.createElement('canvas'); cv.width = d.w * sc; cv.height = d.h * sc; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
-    const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = name + '.png'; document.body.appendChild(a); a.click(); a.remove(); };
+    cv.toBlob(bl => { if (bl) download(name + '.png', bl, 'image/png'); }, 'image/png'); };
   im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', `<svg width="${d.w}" height="${d.h}" `));
 }
 function dgImport(){

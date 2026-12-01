@@ -773,6 +773,14 @@ header .menu > summary{width:auto}
 .dg-key{font-size:10px;background:#fef3c7;color:#92400e;border-radius:4px;padding:0 4px}
 .dg-status{padding:4px 12px;background:#fff;border-top:1px solid var(--line);min-height:24px}
 @media (max-width:1023px){.dg-body{grid-template-columns:auto 1fr}.dg-panel{grid-column:1/-1;border-left:0;border-top:1px solid var(--line);max-height:45vh}.dg-ed{height:auto}.dg-stage{min-height:55vh}}
+.gcell.s-note{box-shadow:inset 0 0 0 2px #f59e0b}
+.rp-top{display:flex;gap:18px;align-items:center;margin:10px 0 6px}.rp-big{font-size:40px;font-weight:700;line-height:1}
+.rp-t{width:100%;border-collapse:collapse;font-size:.92em;margin:4px 0 8px}.rp-t td,.rp-t th{border-bottom:1px solid #e2e8f0;padding:4px 6px;text-align:left;vertical-align:top}
+.rp-t:not(.rp-q){table-layout:fixed}.rp-t:not(.rp-q) td:nth-child(1){width:44%}.rp-t:not(.rp-q) td:nth-child(2){width:13%}.rp-t:not(.rp-q) td:nth-child(3){width:25%}
+.rp-next li{list-style:disc}
+.rp-n{white-space:nowrap}.rp-m,.rp-s{color:#475569;font-size:.88em}.rp-bar{display:inline-block;width:110px;height:9px;border-radius:5px;background:#e2e8f0;vertical-align:middle;overflow:hidden}.rp-bar>span{display:block;height:100%}
+.rp-next{margin:4px 0 0 1.2em;padding:0}.rp-sign{display:flex;gap:30px;margin-top:28px}.rp-sign span{flex:1;border-top:1px solid #334155;padding-top:3px;font-size:.85em;color:#475569}
+.paper.rp{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 </head>
@@ -1579,6 +1587,7 @@ const REF_BLOCKS = {
   energy:{title:'Work & Energy', lines:['W = Fd cos θ','KE = ½mv²','PE_g = mgh','PE_s = ½kx²','P = W / t','KEᵢ + PEᵢ = KE_f + PE_f']},
   momentum:{title:'Momentum', lines:['p = mv','J = FΔt = Δp','m₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′','Sticking together: m₁v₁ + m₂v₂ = (m₁ + m₂)v′']},
   circuits:{title:'DC Circuits & Waves', lines:['V = IR','P = IV = I²R','I = Q / t','R_s = R₁ + R₂ + …','1/R_p = 1/R₁ + 1/R₂ + …','v = fλ, T = 1/f']},
+  team:{title:'Team kinematics sheet', lines:['Δx = x_f − x_i','v_avg = Δx / Δt','v_f = v_i + aΔt','v_f² = v_i² + 2aΔx','Δx = v_iΔt + ½a(Δt)²','Δx = ½(v_f + v_i)Δt','g = 9.81 m/s² (free fall: a = −9.81 m/s², up is +)','ΣF = ma, F_g = mg, F_f = μF_N']},
   rotation:{title:'Rotation & Electrostatics', lines:['τ = rF sin θ','K_rot = ½Iω²','v = rω','F_e = k|q₁q₂| / r²','F = Gm₁m₂ / r²']},
 };
 const refLine = s => esc(s).replace(/_\{([^}]+)\}|_([A-Za-z0-9]+)/g, (m, a, b) => `<sub>${a || b}</sub>`);
@@ -1850,6 +1859,29 @@ function withinTol(p, x){
   return Math.abs(x - p.value) <= lim + 1e-12;
 }
 const parseNum = s => { const m = String(s ?? '').replace(/,/g, '').replace(/\s*[x×]\s*10\s*\^\s*/i, 'e').match(/[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i); return m ? parseFloat(m[0]) : NaN; };
+// Optional checks on typed number answers: units and significant figures (penalties are % of that part's points)
+var GRADE_OPTS = {units:false, unitPen:25, sig:false, sigPen:10, sigTol:1};
+const UNIT_ALIAS = {meters:'m', meter:'m', metres:'m', metre:'m', seconds:'s', second:'s', sec:'s', secs:'s', newtons:'n', newton:'n', kilograms:'kg', kilogram:'kg', joules:'j', joule:'j', watts:'w', watt:'w', mps:'m/s', degrees:'°', degree:'°', deg:'°', volts:'v', volt:'v', amps:'a', amp:'a', ohms:'ω', ohm:'ω'};
+function normUnit(u){
+  const s = String(u ?? '').trim().toLowerCase().replace(/\s+per\s+/g, '/').replace(/[\s·*]+/g, '').replace(/\^2|\*\*2/g, '²').replace(/\^3/g, '³').replace(/s\^?-2$/, '/s²').replace(/s\^?-1$/, '/s').replace(/Ω/gi, 'ω').replace(/\.$/, '');
+  return s.split('/').map(x => UNIT_ALIAS[x] || x).join('/');
+}
+function sigFigsOf(tok){
+  const m = String(tok).replace(/^[-+]/, '').toLowerCase().split('e')[0]; if (!/\d/.test(m)) return 0;
+  if (m.includes('.')){ const d = m.replace('.', '').replace(/^0+/, ''); return d.length || 1; }
+  return m.replace(/^0+/, '').replace(/0+$/, '').length || 1;
+}
+function numCheck(p, seg){
+  const out = {notes:[], pen:0}, s = String(seg ?? '').replace(/,/g, '').trim();
+  const sci = s.replace(/\s*[x×]\s*10\s*\^\s*/i, 'e'), m = sci.match(/[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i); if (!m) return out;
+  if (GRADE_OPTS.units && String(p.units || '').trim()){
+    const after = sci.slice(m.index + m[0].length).trim();
+    if (!after){ out.notes.push(`${p.label}) no units`); out.pen += +GRADE_OPTS.unitPen; }
+    else if (normUnit(after) !== normUnit(p.units)){ out.notes.push(`${p.label}) units “${after}”, key has ${p.units}`); out.pen += +GRADE_OPTS.unitPen; }
+  }
+  if (GRADE_OPTS.sig && p.roundMode === 'sig'){ const want = p.d == null ? 3 : p.d, got = sigFigsOf(m[0]); if (Math.abs(got - want) > (+GRADE_OPTS.sigTol || 0)){ out.notes.push(`${p.label}) ${got} sig figs, key has ${want}`); out.pen += +GRADE_OPTS.sigPen; } }
+  return out;
+}
 function scoreItem(it, resp, over){
   const max = it.points;
   if (over != null && over !== '' && isFinite(+over)) { const pts = Math.max(0, Math.min(max, +over)); return {pts, max, state:pts >= max ? 'right' : pts > 0 ? 'partial' : 'wrong', manual:true}; }
@@ -1863,9 +1895,9 @@ function scoreItem(it, resp, over){
       if (it.scoring === 'all') return frac(right === c.size && !wrong ? 1 : 0);
       return frac((right - wrong) / (c.size || 1)); }
     case 'true-false': { const t = /^t/i.test(r) ? true : /^f/i.test(r) ? false : null; return frac(t === it.answer ? 1 : 0); }
-    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partShare(it); let pts = 0;
-      it.parts.forEach((p, i) => { if (withinTol(p, parseNum(vals[i]))) pts += sh[i]; });
-      return frac(pts / (max || 1)); }
+    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partShare(it); let pts = 0; const notes = [];
+      it.parts.forEach((p, i) => { if (!withinTol(p, parseNum(vals[i]))) return; const ck = GRADE_OPTS.units || GRADE_OPTS.sig ? numCheck(p, vals[i]) : {pen:0, notes:[]}; pts += sh[i] * Math.max(0, 1 - ck.pen / 100); notes.push(...ck.notes); });
+      const res = frac(pts / (max || 1)); if (notes.length){ res.notes = notes; if (res.state === 'right') res.state = 'partial'; } return res; }
     case 'fill-blank': { const v = r.split(/[;|\n]/); let ok = 0; it.blanks.forEach((b, i) => { if (normWord(v[i]) && normWord(v[i]) === normWord(b)) ok++; }); return frac(ok / (it.blanks.length || 1)); }
     case 'label-diagram': { const v = r.split(/[;|\n]/); let ok = 0; it.labels.forEach((l, i) => { if (normWord(v[i]) && normWord(v[i]) === normWord(l.term)) ok++; }); return frac(ok / (it.labels.length || 1)); }
     case 'matching': { const g = lettersIn(r); let ok = 0; it.left.forEach((l, i) => { if (g[i] && g[i] === l.ans) ok++; }); return frac(ok / (it.left.length || 1)); }
@@ -3674,8 +3706,12 @@ async function copyText(text){
   try { await navigator.clipboard.writeText(text); return true; }
   catch { const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch {} ta.remove(); return ok; }
 }
+// Inside the Claude artifact viewer, files go through its save prompt; elsewhere a normal download link
+let claudeDl = null;
+if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then(d => { claudeDl = d; }).catch(() => {});
 function download(name, text, mime){
-  try { const url = URL.createObjectURL(new Blob([text], {type:mime})); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); return true; }
+  if (claudeDl){ claudeDl.save({filename:name, data:text instanceof Blob ? text : String(text)}).then(() => toast('Saved ' + name, 'success')).catch(e => { if (e && e.code !== 'declined') toast('Could not save the file here (' + ((e && e.code) || 'unavailable') + ')', 'error'); }); return true; }
+  try { const url = URL.createObjectURL(text instanceof Blob ? text : new Blob([text], {type:mime})); const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); return true; }
   catch { return false; }
 }
 const framed = (() => { try { return window.self !== window.top; } catch { return true; } })();
@@ -4121,6 +4157,7 @@ function renderCfg(){
     const R = c.ref, E = R.edits || {};
     h += `${CCHK('ref.on', R.on, '<b>Include a reference sheet</b>')}
       ${F('Position', CSEL('ref.position', R.position, [['end','After the last question'],['start','Before the first question'],['separate','On its own page at the end']]))}
+      <div class="flex gap-2 flex-wrap"><button class="btn sm" data-act="ref-team" title="Only the team's kinematics sheet, with g = 9.81 m/s²">Use the team’s equation sheet</button></div>
       <p class="help m-0">Tick the blocks to include. Open one to change its title or formulas (one per line; <code>v_0</code> or <code>v_{max}</code> become subscripts).</p>
       <div class="grid gap-2">${Object.keys(REF_BLOCKS).map(k => { const e = E[k] || {}, edited = e.title != null || e.text != null;
         return `<div class="card px-3 py-2"><div class="flex items-center gap-2">${CCHK(`ref.blocks.${k}`, R.blocks[k], `<b>${esc(e.title || REF_BLOCKS[k].title)}</b>`)}${edited ? '<span class="chip">edited</span>' : ''}<button class="btn sm ghost ml-auto" data-act="ref-open" data-k="${k}" aria-expanded="${S.ui.refOpen === k}">${S.ui.refOpen === k ? 'Close' : 'Edit'}</button></div>
@@ -4180,7 +4217,7 @@ function lookHTML(){
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
-  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file']]);
+  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]);
   $('#toolbar').innerHTML = `<div class="flex flex-wrap gap-2 items-center">
     <button class="btn sm primary" data-act="give-test" title="Save it, print it, and set up grading in one step">Give this ${esc(docName(S.config).toLowerCase())}…</button>
     <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;padding:4px 8px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
@@ -4674,9 +4711,13 @@ function renderGrade(){
     <div class="grid gap-2">
       ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']], true)}
       ${menuHTML('Export', [['g-gradebook', 'Export to gradebook…', 'Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question']])}
-      ${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed']])}
+      ${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}
       <button class="btn ghost danger" data-act="g-clear">Clear this version…</button></div>
+    <details class="card card-b g-checks"${GRADE_OPTS.units || GRADE_OPTS.sig ? ' open' : ''}><summary><b>Check units and sig figs</b>${GRADE_OPTS.units || GRADE_OPTS.sig ? ' <span class="chip">on</span>' : ''}</summary><div class="grid gap-2 mt-2"><span class="help">For typed number answers like “12.4 m/s”. A right number with a problem keeps partial credit, and the cell shows why when you point at it.</span>
+      <label class="tog"><input type="checkbox" data-gc="units"${GRADE_OPTS.units ? ' checked' : ''}>Units must match the key</label><label class="fld"><span class="fld-l">Take off for missing or wrong units</span><select class="inp" data-gc="unitPen">${[10, 25, 50, 100].map(n => `<option value="${n}"${+GRADE_OPTS.unitPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label>
+      <label class="tog"><input type="checkbox" data-gc="sig"${GRADE_OPTS.sig ? ' checked' : ''}>Significant figures (answers keyed by sig figs)</label><label class="fld"><span class="fld-l">Allowed difference</span><select class="inp" data-gc="sigTol"><option value="0"${+GRADE_OPTS.sigTol === 0 ? ' selected' : ''}>Must match exactly</option><option value="1"${+GRADE_OPTS.sigTol === 1 ? ' selected' : ''}>Within one sig fig</option></select></label><label class="fld"><span class="fld-l">Take off for sig figs</span><select class="inp" data-gc="sigPen">${[5, 10, 25, 50].map(n => `<option value="${n}"${+GRADE_OPTS.sigPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label></div></details>
     <details class="card card-b g-help"${S.ui.gHelpOpen ? ' open' : ''}><summary><b>How to enter answers</b></summary><div class="grid gap-1 mt-2"><span class="help">Multiple choice: a letter. Multiple select: letters (AC). True/false: T or F. Numbers: the value, with parts separated by “;”. Fill-in and labels: words separated by “;”. Matching and ranking: letters in order. Short answer: points earned.</span><span class="help">Cells turn green (right), yellow (partial) or red (wrong). The ✓ button opens the rubric so you can tick the steps a student earned.</span></div></details>`;
+  $$('[data-gc]', side).forEach(x => x.addEventListener('change', () => { GRADE_OPTS[x.dataset.gc] = x.type === 'checkbox' ? x.checked : +x.value; S.ui.gradeOpts = Object.assign({}, GRADE_OPTS); S.statsDirty = true; saveSoon(); renderGrade(); }));
   const gh = $('.g-help', side); if (gh) gh.addEventListener('toggle', () => { S.ui.gHelpOpen = gh.open; saveSoon(); });
   const stale = bk.sig && bk.sig !== items.map(it => it.id).join(',');
   let h = stale ? `<div class="warn-box">This version’s questions changed after these responses were entered. Scores use the current version.</div>` : '';
@@ -4684,7 +4725,7 @@ function renderGrade(){
   h += `<div class="card" style="overflow:auto;max-height:62vh" tabindex="0" role="region" aria-label="Student answers"><table class="gtab"><thead><tr><th class="gname">Student</th>${items.map(it => `<th title="${esc(it.title)}">${it.num}<div class="help" style="font-weight:500;white-space:nowrap">${GT_SHORT[it.type] || ''} · ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}</div>${(a => a ? `<button class="adj-tag" data-act="fix-q" data-id="${esc(it.id)}" data-seed="${esc(S.config.seed)}" title="Scoring was adjusted. Click to change.">${ADJ_LABEL[a.mode]}</button>` : '')(adjOf(S.config.seed, it.id))}</th>`).join('')}<th>Total / ${fmtNum(gTotal(v))}</th><th>%</th><th></th></tr></thead><tbody>`;
   h += bk.students.length ? bk.students.map((st, ri) => { const sc = studentScore(v, st);
     return `<tr><td class="gname"><input class="inp" data-g="name" data-r="${ri}" value="${esc(st.name)}" placeholder="Student name" style="min-height:30px;padding:3px 8px;font-size:13.5px"></td>${items.map((it, j) => { const r = sc.per[j], hasRub = ['numerical','short-answer'].includes(it.type) || it.rubric.length;
-      return `<td><div class="gcell s-${r.state}${r.manual ? ' s-manual' : ''}" data-cell="${ri}-${it.num}"><input data-g="resp" data-r="${ri}" data-n="${it.num}" value="${esc(st.resp[it.num] ?? '')}" placeholder="${esc(responseHint(it).split(' (')[0])}" title="${esc(responseHint(it))}">${hasRub ? `<button class="gbtn${st.over[it.num] != null ? ' on' : ''}" data-act="g-rubric" data-r="${ri}" data-n="${it.num}" title="Score with the rubric">✓</button>` : ''}<span class="gpts">${fmtNum(r.pts)}</span></div></td>`; }).join('')}<td class="font-semibold" data-tot="${ri}">${fmtNum(sc.pts)}</td><td data-pct="${ri}">${sc.total ? Math.round(sc.pts / sc.total * 100) : 0}%</td><td>${delBtn('g-del', ri, 'Remove student', `data-r="${ri}"`)}</td></tr>`; }).join('')
+      return `<td><div class="gcell s-${r.state}${r.manual ? ' s-manual' : ''}${r.notes ? ' s-note' : ''}" data-cell="${ri}-${it.num}"${r.notes ? ` title="${esc(r.notes.join('; '))}"` : ''}><input data-g="resp" data-r="${ri}" data-n="${it.num}" value="${esc(st.resp[it.num] ?? '')}" placeholder="${esc(responseHint(it).split(' (')[0])}" title="${esc(responseHint(it))}">${hasRub ? `<button class="gbtn${st.over[it.num] != null ? ' on' : ''}" data-act="g-rubric" data-r="${ri}" data-n="${it.num}" title="Score with the rubric">✓</button>` : ''}<span class="gpts">${fmtNum(r.pts)}</span></div></td>`; }).join('')}<td class="font-semibold" data-tot="${ri}">${fmtNum(sc.pts)}</td><td data-pct="${ri}">${sc.total ? Math.round(sc.pts / sc.total * 100) : 0}%</td><td>${delBtn('g-del', ri, 'Remove student', `data-r="${ri}"`)}</td></tr>`; }).join('')
     : `<tr><td class="gname help" colspan="${items.length + 4}">No students yet. Add one, or paste the whole class.</td></tr>`;
   h += `</tbody><tfoot id="g-foot">${gradeFootRows(v, bk, items)}</tfoot></table></div><div id="grade-analysis"></div>`;
   main.innerHTML = h; wireQuick(v, bk, items);
@@ -4695,7 +4736,7 @@ function gradeInput(el){
   if (el.dataset.g === 'name'){ st.name = el.value; saveSoon(); return; }
   const n = +el.dataset.n; st.resp[n] = el.value; delete st.over[n]; delete st.steps[n];
   const sc = studentScore(v, st), items = gradeItems(v), j = items.findIndex(it => it.num === n), r = sc.per[j];
-  const cell = el.closest('.gcell'); cell.className = `gcell s-${r.state}`; $('.gpts', cell).textContent = fmtNum(r.pts); const gb = $('.gbtn', cell); if (gb) gb.classList.remove('on');
+  const cell = el.closest('.gcell'); cell.className = `gcell s-${r.state}${r.notes ? ' s-note' : ''}`; if (r.notes) cell.title = r.notes.join('; '); else cell.removeAttribute('title'); $('.gpts', cell).textContent = fmtNum(r.pts); const gb = $('.gbtn', cell); if (gb) gb.classList.remove('on');
   $(`[data-tot="${ri}"]`).textContent = fmtNum(sc.pts); $(`[data-pct="${ri}"]`).textContent = (sc.total ? Math.round(sc.pts / sc.total * 100) : 0) + '%';
   saveSoon(); renderAnalysis(); gradeFootRefresh();
 }
@@ -6405,6 +6446,7 @@ function init(){
   const pr = load(LS.presets, null);
   S.presets = Array.isArray(pr) ? pr : starterPresets(S.bank);
   S.ui = Object.assign({ws:'home', selId:S.bank[0] && S.bank[0].id, search:'', ftype:'', ftopic:'', tab:'setup', ver:'A', view:'exam', roll:1, sampleView:'student', printScope:'exams+keys', refOpen:''}, load(LS.ui, {}));
+  if (S.ui.gradeOpts) Object.assign(GRADE_OPTS, S.ui.gradeOpts);
   if (typeof S.ui.ver === 'number') S.ui.ver = LETTERS[S.ui.ver] || 'A';
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
   const tbAdded = syncTextbook();
@@ -7523,6 +7565,8 @@ function bdInst(){
 }
 const bdSeed = () => (Math.random() * 4294967296) >>> 0;
 function bdNext(){
+  if (BD.bell && BD.bell.ids.length){ if (BD.cur) BD.hist.push(BD.cur); BD.cur = {id:BD.bell.ids.shift(), seed:bdSeed()}; BD.bell.i++; BD.n++; BD.show = false; BD.step = 0; BD.tally = {}; bdTimerAuto(); bdRender(); return; }
+  BD.bell = null;
   const pool = bdPool(); if (!pool.length){ BD.cur = null; bdRender(); return; }
   const sig = pool.map(q => q.id).join(',');
   if (BD.deckSig !== sig || !BD.deck.length){ BD.deckSig = sig; BD.deck = shuffle(pool.map(q => q.id), Math.random); if (BD.cur && BD.deck.length > 1 && BD.deck[BD.deck.length - 1] === BD.cur.id) BD.deck.unshift(BD.deck.pop()); }
@@ -7584,7 +7628,7 @@ function bdRender(){
   } else {
     const q = inst.q, cfg = bdCfg();
     const steps = BD.show ? bdSteps(inst) : [], done = BD.show && BD.step >= steps.length;
-    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob">${bdPickHTML()}<div class="bd-meta">Problem ${BD.n} · ${esc(q.topic || 'General')}${q.level ? ` · <span class="lvl lvl-${esc(q.level)}">${LEVEL_ICON[q.level]} ${LEVEL_LABEL[q.level]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'bd-paper', null)}${questionHTML(inst, cfg, done ? 'key' : 'exam')}</div>${BD.tallyOn ? bdTallyHTML(inst) : ''}</div>${BD.show ? `<aside class="bd-ans" aria-label="Worked solution">${bdWorked(inst, steps)}</aside>` : ''}</div>`;
+    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob">${bdPickHTML()}<div class="bd-meta">${BD.bell ? `🔔 Bell ringer ${BD.bell.i} of ${BD.bell.n} · ` : ''}Problem ${BD.n} · ${esc(q.topic || 'General')}${q.level ? ` · <span class="lvl lvl-${esc(q.level)}">${LEVEL_ICON[q.level]} ${LEVEL_LABEL[q.level]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'bd-paper', null)}${questionHTML(inst, cfg, done ? 'key' : 'exam')}</div>${BD.tallyOn ? bdTallyHTML(inst) : ''}</div>${BD.show ? `<aside class="bd-ans" aria-label="Worked solution">${bdWorked(inst, steps)}</aside>` : ''}</div>`;
   }
   const has = !!BD.cur;
   $('#bd-ans-btn').disabled = !has; $('#bd-rr-btn').disabled = !has; $('#bd-back-btn').disabled = !BD.hist.length;
@@ -7624,6 +7668,7 @@ function boardOpen(){
       <button class="btn" id="bd-ans-btn" data-act="bd-ans" aria-pressed="false"></button>
       ${S.rosters.some(r => r.students.length) ? '<button class="btn" data-act="bd-pick" title="Pick a random student to answer (no repeats until everyone has had a turn)">🎯 Pick a student</button>' : ''}
       <button class="btn" id="bd-tally-btn" data-act="bd-tally" aria-pressed="false" title="Count the class’s answers, no names (T)">Class tally <kbd>T</kbd></button>
+      <button class="btn" data-act="bell" title="Three quick review problems, picked from what your classes missed">🔔 Bell ringer…</button>
       <button class="btn" id="bd-slips-btn" data-act="bd-slips" title="Print this problem as exit-ticket slips, each with its own numbers, plus a key">🖨 Exit tickets…</button>
     </div>
     <div id="bd-live" class="sr-only" aria-live="assertive"></div></div>`;
@@ -7960,8 +8005,8 @@ function renderHome(){
   let fix = []; try { fix = S.bank.filter(q => !q.retired).map(q => ({q, r:quality(q.id)})).filter(x => x.r.verdict === 'replace' || x.r.verdict === 'revise').sort((a, b) => (a.r.verdict === 'replace' ? 0 : 1) - (b.r.verdict === 'replace' ? 0 : 1)).slice(0, 5); } catch {}
   const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
   const act = (a, t, d, extra = '') => `<button class="home-act" data-act="${a}"${extra}><b>${t}</b><span class="help">${d}</span></button>`;
-  box.innerHTML = `<div><h1 class="home-h">${hello}</h1><p class="help m-0">${S.bank.filter(q => !q.retired).length} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'}${S.meta.lastBackup ? ` · last backup ${fmtDate(S.meta.lastBackup)}` : ' · no backup yet'}</p></div>
-    <div class="home-acts">${act('doc-new', 'New test', 'Pick topics and kinds of questions', ' data-t="test"')}${act('doc-new', 'Homework set', 'Answers at the back if you like', ' data-t="homework"')}${act('study-guide', 'Study guide', 'Mild, medium, spicy; students choose')}${act('board', '🎲 Board problem', 'Random problem, new numbers, timer')}${act('practice', 'Student practice page', 'Self-checking link or file')}${act('doc-import', 'Import questions', 'From slides, docs, tests or Drive')}${act('ws', 'Grade a test', 'Type, scan or import answers', ' data-ws="grade"')}</div>
+  box.innerHTML = `<div><h1 class="home-h">${hello}</h1><p class="help m-0">${S.bank.filter(q => !q.retired).length} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'}${S.meta.lastBackup ? ` · last backup ${fmtDate(S.meta.lastBackup)}` : ' · no backup yet'} · <button class="underline" data-act="share-open">Open a link a colleague shared</button></p></div>
+    <div class="home-acts">${act('doc-new', 'New test', 'Pick topics and kinds of questions', ' data-t="test"')}${act('doc-new', 'Homework set', 'Answers at the back if you like', ' data-t="homework"')}${act('study-guide', 'Study guide', 'Mild, medium, spicy; students choose')}${act('bell', '🔔 Bell ringer', '3 review problems from what classes missed')}${act('board', '🎲 Board problem', 'Random problem, new numbers, timer')}${act('practice', 'Student practice page', 'Self-checking link or file')}${act('doc-import', 'Import questions', 'From slides, docs, tests or Drive')}${act('share', 'Share with a colleague', 'Questions or a whole test, by link')}${act('ws', 'Grade a test', 'Type, scan or import answers', ' data-ws="grade"')}</div>
     <div class="home-grid">
       <div class="card"><div class="card-h py-2"><span>Working on</span></div><div class="card-b grid gap-2">${g.count ? `<div><b>${esc(S.config.title || 'Untitled')}</b><div class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'} · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved in your library' : 'not saved yet'}</div></div><div class="flex gap-2 flex-wrap"><button class="btn primary sm" data-act="ws" data-ws="gen">Open in the generator</button><button class="btn sm" data-act="give-test">Give it…</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="doc-review">Review sheet…</button>' : ''}</div>` : `<p class="help m-0">Nothing in the generator yet.</p><div><button class="btn primary sm" data-act="doc-new" data-t="test">Start a test</button></div>`}</div></div>
       <div class="card"><div class="card-h py-2"><span>Waiting to be graded</span><span class="help">${waiting.length || ''}</span></div><div class="card-b">${waiting.length ? waiting.map(e => `<div class="home-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">${e.className ? esc(e.className) + ' · ' : ''}given ${esc(fmtDate(e.given || e.date))}</span></span><button class="btn sm" data-act="home-grade" data-id="${esc(e.id)}">Grade</button></div>`).join('') : '<p class="help m-0">Nothing waiting. Tests you give show up here until their answers are in.</p>'}</div></div>
@@ -8584,10 +8629,149 @@ function buildStudyGuide(r, pool0){
     sections, answersAtEnd:r.ans, includeUnmatched:false, vis:Object.assign(defaultVis(), {totalPoints:false, version:false}), header:Object.assign({}, clone(S.config.header || {}), {fields:docFields('review')})};
   return {cfg, picked, short};
 }
+/* Bell ringer: a few review problems, weighted toward what classes have missed */
+function bellWeights(pool){
+  const byT = {}; pool.forEach(q => { let p; try { p = quality(q.id).p; } catch {} if (p != null){ const t = q.topic || 'General'; (byT[t] = byT[t] || []).push(p); } });
+  const tAvg = {}; Object.keys(byT).forEach(t => { tAvg[t] = byT[t].reduce((a, x) => a + x, 0) / byT[t].length; });
+  return pool.map(q => { let p; try { p = quality(q.id).p; } catch {} const t = q.topic || 'General';
+    const w = p != null ? 0.15 + (1 - p) : tAvg[t] != null ? 0.15 + (1 - tAvg[t]) * 0.7 : 0.15; return {q, w, p, tp:tAvg[t]}; });
+}
+function bellPick(pool, n){
+  const ws = bellWeights(pool), out = [], usedT = {};
+  while (out.length < n && ws.length){
+    // spread across units: lower the weight of a unit each time it is picked
+    const adj = ws.map(x => x.w / (1 + 2 * (usedT[x.q.topic || 'General'] || 0))), tot = adj.reduce((a, x) => a + x, 0);
+    let r = Math.random() * tot, i = 0; while (i < adj.length - 1 && r > adj[i]){ r -= adj[i]; i++; }
+    const x = ws.splice(i, 1)[0]; out.push(x); usedT[x.q.topic || 'General'] = (usedT[x.q.topic || 'General'] || 0) + 1;
+  }
+  return out;
+}
+async function bellDialog(){
+  const pool0 = S.bank.filter(q => !q.retired);
+  const given = new Set(); S.history.forEach(e => ((e.config || {}).selected || []).forEach(id => given.add(id)));
+  const taught = new Set(pool0.filter(q => given.has(q.id)).map(q => q.topic || 'General'));
+  const r = await modal({title:'🔔 Bell ringer', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Quick review problems with fresh numbers. Questions your classes got wrong, and units where they scored low, come up more often. Units are spread out.</p>
+    <div class="grid sm:grid-cols-2 gap-3">${F('How many problems', `<select class="inp" id="bl-n">${[2, 3, 4, 5].map(n => `<option${n === 3 ? ' selected' : ''}>${n}</option>`).join('')}</select>`)}${F('Kinds', `<select class="inp" id="bl-k"><option value="numerical,short-answer,multiple-choice,true-false">Any</option><option value="numerical">Calculations only</option><option value="multiple-choice,true-false">Quick checks (multiple choice, true/false)</option></select>`)}</div>
+    ${topicPickHTML(pool0, 'bl-t', taught.size ? taught : new Set(topicList(pool0)))}
+    <p class="help m-0">${taught.size ? 'Units you have already tested are ticked.' : 'No saved tests yet, so every unit is ticked.'}</p></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Print a copy', value:'print', run:root => bellRead(root, 'print')}, {label:'Put on the board', kind:'primary', run:root => bellRead(root, 'board')}]});
+  if (!r) return;
+  const kinds = r.k.split(','), pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && kinds.includes(q.type));
+  if (!pool.length){ toast('No questions match', 'error'); return; }
+  const picked = bellPick(pool, r.n);
+  if (r.how === 'board'){
+    BD.bell = {ids:picked.map(x => x.q.id), i:0, n:picked.length};
+    if (!BD.open){ BD.cur = null; boardOpen(); if (BD.bell && BD.bell.i === 0) bdNext(); } else bdNext();
+    return;
+  }
+  const base = clone(effectiveCfg());
+  const cfg = Object.assign(clone(base), {title:'Bell ringer', subtitle:'', docType:'review', versions:1, mods:[], rerolls:{}, target:'', assign:{}, selected:picked.map(x => x.q.id), seed:rollSeedWord(), seedBase:null, directions:'Work each problem. Show your setup and include units.', answersAtEnd:'none',
+    brainDump:Object.assign({}, base.brainDump || {}, {on:false}), sections:[newSection({id:'bl', title:'', instructions:'', types:[], count:0, shuffle:false})], vis:Object.assign({}, base.vis, {totalPoints:false, version:false}), ref:Object.assign({}, base.ref || {}, {on:false}),
+    header:Object.assign({}, base.header || {}, {fields:[{label:'Name', grow:3, on:true}, {label:'Date', grow:1.4, on:true}]})});
+  const ver = generateAll(S.bank, cfg)[0];
+  doPrint(examHTML(ver, cfg) + keyHTML(ver, cfg), [ver]);
+}
+function bellRead(root, how){
+  const topics = $$('.bl-t', root).filter(c => c.checked).map(c => c.value);
+  if (!topics.length){ toast('Pick at least one unit', 'error'); return false; }
+  return {how, n:+$('#bl-n', root).value || 3, k:$('#bl-k', root).value, topics};
+}
 Object.assign(ACT, {
+  bell:() => bellDialog(),
+  'ref-team':() => { const R = S.config.ref = S.config.ref || {}; R.on = true; R.blocks = {team:true}; R.position = R.position || 'end'; afterCfgChange(true); toast('Reference sheet set to the team’s equation sheet', 'success'); },
   retake:() => retakeDialog(),
   'study-guide':() => studyGuideDialog(),
 });
+
+/* ---------- Share questions (and a test) with a colleague by link ---------- */
+const SHARE_SITE = 'https://nick4marino-pixel.github.io/physgen/';
+const shareBase = () => siteURL() || SHARE_SITE;
+function shareClean(q){ const c = clone(q); ['retired', 'draft', 'stats', 'usedIn', 'favorite'].forEach(k => delete c[k]); return c; }
+async function shareDialog(){
+  if (S.dirty) regen();
+  const onDoc = [...new Set(S.gen[0] ? S.gen[0].sections.flatMap(s => s.items.map(it => it.id)) : [])].map(id => S.bank.find(q => q.id === id)).filter(Boolean);
+  const pool0 = S.bank.filter(q => !q.retired);
+  const r = await modal({title:'Share with a colleague', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Makes a link that opens PhysGen with your questions ready to add to their bank. Nothing is uploaded: the questions are packed into the link itself. Grades and rosters are never included.</p>
+    <fieldset class="fld"><legend class="fld-l">What to share</legend><div class="grid gap-2">
+      <label class="tog"><input type="radio" name="sh-src" value="test"${onDoc.length ? ' checked' : ' disabled'}><span>“${esc(S.config.title || 'This test')}”: its ${onDoc.length} questions and its setup, so they can open the same test</span></label>
+      <label class="tog"><input type="radio" name="sh-src" value="units"${onDoc.length ? '' : ' checked'}><span>Every question in these units</span></label></div></fieldset>
+    ${topicPickHTML(pool0, 'sh-t')}
+    <label class="tog"><input type="checkbox" id="sh-dr" checked>Include the Diagram studio drawings those questions use</label></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Make link', kind:'primary', run:root => { const src = ($('[name=sh-src]:checked', root) || {}).value, ts = $$('.sh-t', root).filter(c => c.checked).map(c => c.value);
+      if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; } return {src, ts, dr:$('#sh-dr', root).checked}; }}]});
+  if (!r) return;
+  const qs = r.src === 'test' ? onDoc : pool0.filter(q => r.ts.includes(q.topic || 'General'));
+  const dIds = new Set(qs.map(q => q.image && q.image.mode === 'drawing' && q.image.drawId).filter(Boolean));
+  const pay = {kind:'physgen-share', v:1, title:r.src === 'test' ? (S.config.title || 'Shared test') : r.ts.join(', '), questions:qs.map(shareClean), drawings:r.dr ? (S.diagrams || []).filter(d => dIds.has(d.id)) : []};
+  if (r.src === 'test'){ const c = clone(effectiveCfg()); delete c.overrides; pay.config = c; }
+  const code = await packPractice(pay), link = `${shareBase()}#share=${code}`;
+  await modal({title:'Your link is ready', wide:true, body:`<div class="grid gap-3"><p class="m-0"><b>${qs.length} question${qs.length === 1 ? '' : 's'}</b>${pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus the test setup' : ''}. Send this link by email or chat. When your colleague opens it, PhysGen asks before adding anything.</p>
+    <textarea class="inp mono" id="sh-link" readonly rows="4" style="font-size:12px">${esc(link)}</textarea>
+    <p class="help m-0">${link.length > 8000 ? 'This link is long. Some email programs cut long links, so if it doesn’t open, send the code as a file instead. ' : ''}They can also paste the link into Home ▸ Import questions ▸ “Open a shared link”.</p></div>`,
+    onOpen:root => { const f = $('#sh-link', root); f.onfocus = () => f.select(); },
+    actions:[{label:'Download as a file', value:'file'}, {label:'Copy link', kind:'primary', value:'copy'}]}).then(async v => {
+      if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
+      if (v === 'file') download((pay.title || 'shared').replace(/[^\w\- ]+/g, '').slice(0, 40) + '.physgen-share.json', JSON.stringify(pay), 'application/json'); });
+}
+async function shareReceive(code){
+  let pay; try { pay = typeof code === 'string' ? await unpackPractice(code) : code; } catch { pay = null; }
+  if (!pay || pay.kind !== 'physgen-share' || !Array.isArray(pay.questions)){ toast('That share link is incomplete. Ask for it again.', 'error'); return; }
+  const have = new Map(S.bank.map(q => [q.id, q])), same = pay.questions.filter(q => have.has(q.id) && JSON.stringify(shareClean(have.get(q.id))) === JSON.stringify(shareClean(normalizeQuestion(clone(q))))).length;
+  const r = await modal({title:`Shared with you: ${esc(pay.title || 'questions')}`, wide:true, body:`<div class="grid gap-2"><p class="m-0"><b>${pay.questions.length} question${pay.questions.length === 1 ? '' : 's'}</b>${pay.drawings && pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus a test setup' : ''}.${same ? ` ${same} ${same === 1 ? 'is' : 'are'} already in your bank.` : ''}</p>
+    <div style="max-height:36vh;overflow:auto" class="grid gap-1">${pay.questions.map(q => `<div class="help">• ${esc(q.title || 'Untitled')} <span>(${esc(q.topic || 'General')})</span></div>`).join('')}</div>
+    ${pay.config ? '<label class="tog"><input type="checkbox" id="sr-open" checked>Open their test in the generator</label>' : ''}
+    <p class="help m-0">New questions are added to your bank. A question with the same name tag as one of yours but different content is added as a copy, so nothing of yours is replaced.</p></div>`,
+    actions:[{label:'Not now', value:null}, {label:'Add to my bank', kind:'primary', run:root => ({open:!!($('#sr-open', root) || {}).checked})}]});
+  if (history.replaceState) history.replaceState(null, '', location.href.split('#')[0]);
+  if (!r) return;
+  const dMap = {};
+  (pay.drawings || []).forEach(d => { const ex = (S.diagrams || []).find(x => x.id === d.id); if (ex && JSON.stringify(ex.els) === JSON.stringify(d.els)){ dMap[d.id] = d.id; return; } const n = Object.assign(clone(d), {id:ex ? dgId() : d.id}); S.diagrams.push(n); dMap[d.id] = n.id; });
+  drawSync();
+  const idMap = {}; let added = 0;
+  pay.questions.forEach(raw => { const q = normalizeQuestion(clone(raw)); if (q.image && q.image.drawId && dMap[q.image.drawId]) q.image.drawId = dMap[q.image.drawId];
+    const ex = have.get(q.id);
+    if (ex && JSON.stringify(shareClean(ex)) === JSON.stringify(shareClean(q))){ idMap[raw.id] = ex.id; return; }
+    if (ex) q.id = uid();
+    S.bank.push(q); idMap[raw.id] = q.id; added++; });
+  S.dirty = true; saveSoon();
+  if (r.open && pay.config){ if (!await keepCurrent()) return; const c = clone(pay.config); c.selected = (c.selected || []).map(id => idMap[id] || id); const as = {}; Object.keys(c.assign || {}).forEach(k => { as[idMap[k] || k] = c.assign[k]; }); c.assign = as; startDoc(c); }
+  else if (S.ui.ws === 'bank') renderBank();
+  toast(`Added ${added} question${added === 1 ? '' : 's'}${pay.drawings && pay.drawings.length ? ' and their drawings' : ''}`, 'success');
+}
+async function shareOpenDialog(){
+  const r = await modal({title:'Open a shared link', body:`<div class="grid gap-2"><p class="help m-0">Paste the link a colleague sent you.</p><textarea class="inp mono" id="so-l" rows="4" style="font-size:12px"></textarea></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Open', kind:'primary', run:root => $('#so-l', root).value.trim() || null}]});
+  if (!r) return;
+  if (/^\s*\{/.test(r)){ try { return shareReceive(JSON.parse(r)); } catch {} }
+  const m = /#share=([A-Za-z0-9_-]+)/.exec(r) || /^([A-Za-z0-9_-]{20,})$/.exec(r); if (!m){ toast('That doesn’t look like a PhysGen share link', 'error'); return; }
+  shareReceive(m[1]);
+}
+if (/^#share=/.test(location.hash)){ const code = location.hash.slice(7); const wait = () => S.config && S.ui && S.ui.ws ? shareReceive(code) : setTimeout(wait, 250); setTimeout(wait, 600); }
+Object.assign(ACT, {share:() => shareDialog(), 'share-open':() => shareOpenDialog()});
+
+/* ---------- One-page student report: score by standard and unit, what to practice ---------- */
+function reportHTML(v, cfg, st, seed){
+  const items = gradeItems(v), sc = studentScore(v, st, seed), pct = sc.total ? sc.pts / sc.total : 0;
+  const groups = (key) => { const g = {}; items.forEach((it, j) => { const r = sc.per[j]; if (r.state === 'dropped') return; key(it).forEach(k => { const x = g[k] = g[k] || {pts:0, max:0, n:0, miss:[]}; x.pts += r.pts; x.max += r.max; x.n++; if (r.pts < r.max - 1e-9) x.miss.push(it.num); }); }); return Object.entries(g).sort((a, b) => a[1].pts / (a[1].max || 1) - b[1].pts / (b[1].max || 1)); };
+  const stds = groups(it => String(it.standards || '').split(',').map(s => s.trim()).filter(Boolean));
+  const units = groups(it => [it.topic || 'General']);
+  const bar = (p) => `<span class="rp-bar"><span style="width:${Math.round(p * 100)}%;background:${p >= 0.8 ? '#16a34a' : p >= 0.6 ? '#d97706' : '#dc2626'}"></span></span>`;
+  const row = ([k, x], label) => { const p = x.max ? x.pts / x.max : 0; return `<tr><td>${label}</td><td class="rp-n">${fmtNum(Math.round(x.pts * 10) / 10)} / ${fmtNum(x.max)}</td><td>${bar(p)} <b>${Math.round(p * 100)}%</b></td><td class="rp-m">${x.miss.length ? 'Missed #' + x.miss.join(', #') : 'All correct'}</td></tr>`; };
+  const weak = units.filter(([, x]) => x.max && x.pts / x.max < 0.8).slice(0, 3).map(([k]) => k);
+  const missed = items.map((it, j) => ({it, r:sc.per[j]})).filter(x => x.r.state !== 'dropped' && x.r.pts < x.r.max - 1e-9);
+  const verdict = pct >= 0.9 ? 'Excellent work.' : pct >= 0.8 ? 'Solid understanding, with a few things to tighten up.' : pct >= 0.6 ? 'Getting there. Focus on the areas in red and orange below.' : 'Let’s work on this together. Start with the first area listed below.';
+  let h = paperOpen(cfg, 'exam rp', v) + `<header class="xh xh-lines"><div class="xh-row"><div><h1>Progress report</h1><p class="xh-meta">${esc(cfg.title || 'Test')}${S.gen.length > 1 ? ' · Version ' + esc(v.letter) : ''}${cfg.course ? ' · ' + esc(cfg.course) : ''}</p></div><span class="ver-badge">${esc(st.name || 'Student')}</span></div></header>
+    <div class="rp-top"><div class="rp-big">${Math.round(pct * 100)}%</div><div><div><b>${fmtNum(sc.pts)} of ${fmtNum(sc.total)} points</b></div><div>${verdict}</div></div></div>`;
+  if (stds.length) h += `<h2 class="sec-title"><span>By standard</span></h2><table class="rp-t"><tbody>${stds.map(e => { const info = typeof stdInfo === 'function' ? stdInfo(e[0]) : null; return row(e, `<b>${esc(e[0])}</b>${info && info.text ? `<div class="rp-s">${esc(String(info.text).slice(0, 110))}${String(info.text).length > 110 ? '…' : ''}</div>` : ''}`); }).join('')}</tbody></table>`;
+  h += `<h2 class="sec-title"><span>By unit</span></h2><table class="rp-t"><tbody>${units.map(e => row(e, `<b>${esc(e[0])}</b>`)).join('')}</tbody></table>`;
+  if (missed.length) h += `<h2 class="sec-title"><span>Questions to review</span></h2><table class="rp-t rp-q"><thead><tr><th>#</th><th>Question</th><th>Your answer</th><th>Correct answer</th></tr></thead><tbody>${missed.slice(0, 14).map(({it, r}) => `<tr><td>${it.num}</td><td>${esc(it.title)}${r.notes ? `<div class="rp-s">${esc(r.notes.join('; '))}</div>` : ''}</td><td>${esc(String(st.resp[it.num] ?? '').trim() || '(blank)')}</td><td>${keyAnswer(it)}</td></tr>`).join('')}</tbody></table>${missed.length > 14 ? `<p class="help">…and ${missed.length - 14} more.</p>` : ''}`;
+  h += `<h2 class="sec-title"><span>Next steps</span></h2><ul class="rp-next">${weak.length ? weak.map(u => `<li>Practice <b>${esc(u)}</b>: redo the missed questions, then try new ones on the practice page.</li>`).join('') : '<li>Keep it up. Try the spicy problems on the next study guide for a challenge.</li>'}<li>Bring questions to help sessions. Corrections can earn back credit when your teacher allows it.</li></ul>
+    <div class="rp-sign"><span>Student signature</span><span>Parent or guardian signature</span></div>`;
+  return h + `</div>`;
+}
+ACT['g-report'] = () => { const v = gradeVer(); if (!v) return; const bk = gradeBook(), sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
+  if (!sts.length){ toast('Enter some responses first', 'error'); return; }
+  doPrint(sts.map(st => reportHTML(v, S.config, st)).join(''), [v]); };
 
 /* ---------- Diagram studio: a library of reference images and free body diagrams, by unit ---------- */
 const DG = {zoom:1, tool:'select', sel:[], hist:[], fut:[], base:'', drag:null, clip:null, prevQ:'', prevRoll:0, poly:null, keep:false};
@@ -8738,7 +8922,7 @@ function dgDownload(d, f){
   if (f === 'svg') return download(name + '.svg', svg, 'image/svg+xml');
   const im = new Image(), sc = 3;
   im.onload = () => { const cv = document.createElement('canvas'); cv.width = d.w * sc; cv.height = d.h * sc; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
-    const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = name + '.png'; document.body.appendChild(a); a.click(); a.remove(); };
+    cv.toBlob(bl => { if (bl) download(name + '.png', bl, 'image/png'); }, 'image/png'); };
   im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', `<svg width="${d.w}" height="${d.h}" `));
 }
 function dgImport(){

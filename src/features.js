@@ -99,7 +99,146 @@ function buildStudyGuide(r, pool0){
     sections, answersAtEnd:r.ans, includeUnmatched:false, vis:Object.assign(defaultVis(), {totalPoints:false, version:false}), header:Object.assign({}, clone(S.config.header || {}), {fields:docFields('review')})};
   return {cfg, picked, short};
 }
+/* Bell ringer: a few review problems, weighted toward what classes have missed */
+function bellWeights(pool){
+  const byT = {}; pool.forEach(q => { let p; try { p = quality(q.id).p; } catch {} if (p != null){ const t = q.topic || 'General'; (byT[t] = byT[t] || []).push(p); } });
+  const tAvg = {}; Object.keys(byT).forEach(t => { tAvg[t] = byT[t].reduce((a, x) => a + x, 0) / byT[t].length; });
+  return pool.map(q => { let p; try { p = quality(q.id).p; } catch {} const t = q.topic || 'General';
+    const w = p != null ? 0.15 + (1 - p) : tAvg[t] != null ? 0.15 + (1 - tAvg[t]) * 0.7 : 0.15; return {q, w, p, tp:tAvg[t]}; });
+}
+function bellPick(pool, n){
+  const ws = bellWeights(pool), out = [], usedT = {};
+  while (out.length < n && ws.length){
+    // spread across units: lower the weight of a unit each time it is picked
+    const adj = ws.map(x => x.w / (1 + 2 * (usedT[x.q.topic || 'General'] || 0))), tot = adj.reduce((a, x) => a + x, 0);
+    let r = Math.random() * tot, i = 0; while (i < adj.length - 1 && r > adj[i]){ r -= adj[i]; i++; }
+    const x = ws.splice(i, 1)[0]; out.push(x); usedT[x.q.topic || 'General'] = (usedT[x.q.topic || 'General'] || 0) + 1;
+  }
+  return out;
+}
+async function bellDialog(){
+  const pool0 = S.bank.filter(q => !q.retired);
+  const given = new Set(); S.history.forEach(e => ((e.config || {}).selected || []).forEach(id => given.add(id)));
+  const taught = new Set(pool0.filter(q => given.has(q.id)).map(q => q.topic || 'General'));
+  const r = await modal({title:'🔔 Bell ringer', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Quick review problems with fresh numbers. Questions your classes got wrong, and units where they scored low, come up more often. Units are spread out.</p>
+    <div class="grid sm:grid-cols-2 gap-3">${F('How many problems', `<select class="inp" id="bl-n">${[2, 3, 4, 5].map(n => `<option${n === 3 ? ' selected' : ''}>${n}</option>`).join('')}</select>`)}${F('Kinds', `<select class="inp" id="bl-k"><option value="numerical,short-answer,multiple-choice,true-false">Any</option><option value="numerical">Calculations only</option><option value="multiple-choice,true-false">Quick checks (multiple choice, true/false)</option></select>`)}</div>
+    ${topicPickHTML(pool0, 'bl-t', taught.size ? taught : new Set(topicList(pool0)))}
+    <p class="help m-0">${taught.size ? 'Units you have already tested are ticked.' : 'No saved tests yet, so every unit is ticked.'}</p></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Print a copy', value:'print', run:root => bellRead(root, 'print')}, {label:'Put on the board', kind:'primary', run:root => bellRead(root, 'board')}]});
+  if (!r) return;
+  const kinds = r.k.split(','), pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && kinds.includes(q.type));
+  if (!pool.length){ toast('No questions match', 'error'); return; }
+  const picked = bellPick(pool, r.n);
+  if (r.how === 'board'){
+    BD.bell = {ids:picked.map(x => x.q.id), i:0, n:picked.length};
+    if (!BD.open){ BD.cur = null; boardOpen(); if (BD.bell && BD.bell.i === 0) bdNext(); } else bdNext();
+    return;
+  }
+  const base = clone(effectiveCfg());
+  const cfg = Object.assign(clone(base), {title:'Bell ringer', subtitle:'', docType:'review', versions:1, mods:[], rerolls:{}, target:'', assign:{}, selected:picked.map(x => x.q.id), seed:rollSeedWord(), seedBase:null, directions:'Work each problem. Show your setup and include units.', answersAtEnd:'none',
+    brainDump:Object.assign({}, base.brainDump || {}, {on:false}), sections:[newSection({id:'bl', title:'', instructions:'', types:[], count:0, shuffle:false})], vis:Object.assign({}, base.vis, {totalPoints:false, version:false}), ref:Object.assign({}, base.ref || {}, {on:false}),
+    header:Object.assign({}, base.header || {}, {fields:[{label:'Name', grow:3, on:true}, {label:'Date', grow:1.4, on:true}]})});
+  const ver = generateAll(S.bank, cfg)[0];
+  doPrint(examHTML(ver, cfg) + keyHTML(ver, cfg), [ver]);
+}
+function bellRead(root, how){
+  const topics = $$('.bl-t', root).filter(c => c.checked).map(c => c.value);
+  if (!topics.length){ toast('Pick at least one unit', 'error'); return false; }
+  return {how, n:+$('#bl-n', root).value || 3, k:$('#bl-k', root).value, topics};
+}
 Object.assign(ACT, {
+  bell:() => bellDialog(),
+  'ref-team':() => { const R = S.config.ref = S.config.ref || {}; R.on = true; R.blocks = {team:true}; R.position = R.position || 'end'; afterCfgChange(true); toast('Reference sheet set to the team’s equation sheet', 'success'); },
   retake:() => retakeDialog(),
   'study-guide':() => studyGuideDialog(),
 });
+
+/* ---------- Share questions (and a test) with a colleague by link ---------- */
+const SHARE_SITE = 'https://nick4marino-pixel.github.io/physgen/';
+const shareBase = () => siteURL() || SHARE_SITE;
+function shareClean(q){ const c = clone(q); ['retired', 'draft', 'stats', 'usedIn', 'favorite'].forEach(k => delete c[k]); return c; }
+async function shareDialog(){
+  if (S.dirty) regen();
+  const onDoc = [...new Set(S.gen[0] ? S.gen[0].sections.flatMap(s => s.items.map(it => it.id)) : [])].map(id => S.bank.find(q => q.id === id)).filter(Boolean);
+  const pool0 = S.bank.filter(q => !q.retired);
+  const r = await modal({title:'Share with a colleague', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Makes a link that opens PhysGen with your questions ready to add to their bank. Nothing is uploaded: the questions are packed into the link itself. Grades and rosters are never included.</p>
+    <fieldset class="fld"><legend class="fld-l">What to share</legend><div class="grid gap-2">
+      <label class="tog"><input type="radio" name="sh-src" value="test"${onDoc.length ? ' checked' : ' disabled'}><span>“${esc(S.config.title || 'This test')}”: its ${onDoc.length} questions and its setup, so they can open the same test</span></label>
+      <label class="tog"><input type="radio" name="sh-src" value="units"${onDoc.length ? '' : ' checked'}><span>Every question in these units</span></label></div></fieldset>
+    ${topicPickHTML(pool0, 'sh-t')}
+    <label class="tog"><input type="checkbox" id="sh-dr" checked>Include the Diagram studio drawings those questions use</label></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Make link', kind:'primary', run:root => { const src = ($('[name=sh-src]:checked', root) || {}).value, ts = $$('.sh-t', root).filter(c => c.checked).map(c => c.value);
+      if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; } return {src, ts, dr:$('#sh-dr', root).checked}; }}]});
+  if (!r) return;
+  const qs = r.src === 'test' ? onDoc : pool0.filter(q => r.ts.includes(q.topic || 'General'));
+  const dIds = new Set(qs.map(q => q.image && q.image.mode === 'drawing' && q.image.drawId).filter(Boolean));
+  const pay = {kind:'physgen-share', v:1, title:r.src === 'test' ? (S.config.title || 'Shared test') : r.ts.join(', '), questions:qs.map(shareClean), drawings:r.dr ? (S.diagrams || []).filter(d => dIds.has(d.id)) : []};
+  if (r.src === 'test'){ const c = clone(effectiveCfg()); delete c.overrides; pay.config = c; }
+  const code = await packPractice(pay), link = `${shareBase()}#share=${code}`;
+  await modal({title:'Your link is ready', wide:true, body:`<div class="grid gap-3"><p class="m-0"><b>${qs.length} question${qs.length === 1 ? '' : 's'}</b>${pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus the test setup' : ''}. Send this link by email or chat. When your colleague opens it, PhysGen asks before adding anything.</p>
+    <textarea class="inp mono" id="sh-link" readonly rows="4" style="font-size:12px">${esc(link)}</textarea>
+    <p class="help m-0">${link.length > 8000 ? 'This link is long. Some email programs cut long links, so if it doesn’t open, send the code as a file instead. ' : ''}They can also paste the link into Home ▸ Import questions ▸ “Open a shared link”.</p></div>`,
+    onOpen:root => { const f = $('#sh-link', root); f.onfocus = () => f.select(); },
+    actions:[{label:'Download as a file', value:'file'}, {label:'Copy link', kind:'primary', value:'copy'}]}).then(async v => {
+      if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
+      if (v === 'file') download((pay.title || 'shared').replace(/[^\w\- ]+/g, '').slice(0, 40) + '.physgen-share.json', JSON.stringify(pay), 'application/json'); });
+}
+async function shareReceive(code){
+  let pay; try { pay = typeof code === 'string' ? await unpackPractice(code) : code; } catch { pay = null; }
+  if (!pay || pay.kind !== 'physgen-share' || !Array.isArray(pay.questions)){ toast('That share link is incomplete. Ask for it again.', 'error'); return; }
+  const have = new Map(S.bank.map(q => [q.id, q])), same = pay.questions.filter(q => have.has(q.id) && JSON.stringify(shareClean(have.get(q.id))) === JSON.stringify(shareClean(normalizeQuestion(clone(q))))).length;
+  const r = await modal({title:`Shared with you: ${esc(pay.title || 'questions')}`, wide:true, body:`<div class="grid gap-2"><p class="m-0"><b>${pay.questions.length} question${pay.questions.length === 1 ? '' : 's'}</b>${pay.drawings && pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus a test setup' : ''}.${same ? ` ${same} ${same === 1 ? 'is' : 'are'} already in your bank.` : ''}</p>
+    <div style="max-height:36vh;overflow:auto" class="grid gap-1">${pay.questions.map(q => `<div class="help">• ${esc(q.title || 'Untitled')} <span>(${esc(q.topic || 'General')})</span></div>`).join('')}</div>
+    ${pay.config ? '<label class="tog"><input type="checkbox" id="sr-open" checked>Open their test in the generator</label>' : ''}
+    <p class="help m-0">New questions are added to your bank. A question with the same name tag as one of yours but different content is added as a copy, so nothing of yours is replaced.</p></div>`,
+    actions:[{label:'Not now', value:null}, {label:'Add to my bank', kind:'primary', run:root => ({open:!!($('#sr-open', root) || {}).checked})}]});
+  if (history.replaceState) history.replaceState(null, '', location.href.split('#')[0]);
+  if (!r) return;
+  const dMap = {};
+  (pay.drawings || []).forEach(d => { const ex = (S.diagrams || []).find(x => x.id === d.id); if (ex && JSON.stringify(ex.els) === JSON.stringify(d.els)){ dMap[d.id] = d.id; return; } const n = Object.assign(clone(d), {id:ex ? dgId() : d.id}); S.diagrams.push(n); dMap[d.id] = n.id; });
+  drawSync();
+  const idMap = {}; let added = 0;
+  pay.questions.forEach(raw => { const q = normalizeQuestion(clone(raw)); if (q.image && q.image.drawId && dMap[q.image.drawId]) q.image.drawId = dMap[q.image.drawId];
+    const ex = have.get(q.id);
+    if (ex && JSON.stringify(shareClean(ex)) === JSON.stringify(shareClean(q))){ idMap[raw.id] = ex.id; return; }
+    if (ex) q.id = uid();
+    S.bank.push(q); idMap[raw.id] = q.id; added++; });
+  S.dirty = true; saveSoon();
+  if (r.open && pay.config){ if (!await keepCurrent()) return; const c = clone(pay.config); c.selected = (c.selected || []).map(id => idMap[id] || id); const as = {}; Object.keys(c.assign || {}).forEach(k => { as[idMap[k] || k] = c.assign[k]; }); c.assign = as; startDoc(c); }
+  else if (S.ui.ws === 'bank') renderBank();
+  toast(`Added ${added} question${added === 1 ? '' : 's'}${pay.drawings && pay.drawings.length ? ' and their drawings' : ''}`, 'success');
+}
+async function shareOpenDialog(){
+  const r = await modal({title:'Open a shared link', body:`<div class="grid gap-2"><p class="help m-0">Paste the link a colleague sent you.</p><textarea class="inp mono" id="so-l" rows="4" style="font-size:12px"></textarea></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Open', kind:'primary', run:root => $('#so-l', root).value.trim() || null}]});
+  if (!r) return;
+  if (/^\s*\{/.test(r)){ try { return shareReceive(JSON.parse(r)); } catch {} }
+  const m = /#share=([A-Za-z0-9_-]+)/.exec(r) || /^([A-Za-z0-9_-]{20,})$/.exec(r); if (!m){ toast('That doesn’t look like a PhysGen share link', 'error'); return; }
+  shareReceive(m[1]);
+}
+if (/^#share=/.test(location.hash)){ const code = location.hash.slice(7); const wait = () => S.config && S.ui && S.ui.ws ? shareReceive(code) : setTimeout(wait, 250); setTimeout(wait, 600); }
+Object.assign(ACT, {share:() => shareDialog(), 'share-open':() => shareOpenDialog()});
+
+/* ---------- One-page student report: score by standard and unit, what to practice ---------- */
+function reportHTML(v, cfg, st, seed){
+  const items = gradeItems(v), sc = studentScore(v, st, seed), pct = sc.total ? sc.pts / sc.total : 0;
+  const groups = (key) => { const g = {}; items.forEach((it, j) => { const r = sc.per[j]; if (r.state === 'dropped') return; key(it).forEach(k => { const x = g[k] = g[k] || {pts:0, max:0, n:0, miss:[]}; x.pts += r.pts; x.max += r.max; x.n++; if (r.pts < r.max - 1e-9) x.miss.push(it.num); }); }); return Object.entries(g).sort((a, b) => a[1].pts / (a[1].max || 1) - b[1].pts / (b[1].max || 1)); };
+  const stds = groups(it => String(it.standards || '').split(',').map(s => s.trim()).filter(Boolean));
+  const units = groups(it => [it.topic || 'General']);
+  const bar = (p) => `<span class="rp-bar"><span style="width:${Math.round(p * 100)}%;background:${p >= 0.8 ? '#16a34a' : p >= 0.6 ? '#d97706' : '#dc2626'}"></span></span>`;
+  const row = ([k, x], label) => { const p = x.max ? x.pts / x.max : 0; return `<tr><td>${label}</td><td class="rp-n">${fmtNum(Math.round(x.pts * 10) / 10)} / ${fmtNum(x.max)}</td><td>${bar(p)} <b>${Math.round(p * 100)}%</b></td><td class="rp-m">${x.miss.length ? 'Missed #' + x.miss.join(', #') : 'All correct'}</td></tr>`; };
+  const weak = units.filter(([, x]) => x.max && x.pts / x.max < 0.8).slice(0, 3).map(([k]) => k);
+  const missed = items.map((it, j) => ({it, r:sc.per[j]})).filter(x => x.r.state !== 'dropped' && x.r.pts < x.r.max - 1e-9);
+  const verdict = pct >= 0.9 ? 'Excellent work.' : pct >= 0.8 ? 'Solid understanding, with a few things to tighten up.' : pct >= 0.6 ? 'Getting there. Focus on the areas in red and orange below.' : 'Let’s work on this together. Start with the first area listed below.';
+  let h = paperOpen(cfg, 'exam rp', v) + `<header class="xh xh-lines"><div class="xh-row"><div><h1>Progress report</h1><p class="xh-meta">${esc(cfg.title || 'Test')}${S.gen.length > 1 ? ' · Version ' + esc(v.letter) : ''}${cfg.course ? ' · ' + esc(cfg.course) : ''}</p></div><span class="ver-badge">${esc(st.name || 'Student')}</span></div></header>
+    <div class="rp-top"><div class="rp-big">${Math.round(pct * 100)}%</div><div><div><b>${fmtNum(sc.pts)} of ${fmtNum(sc.total)} points</b></div><div>${verdict}</div></div></div>`;
+  if (stds.length) h += `<h2 class="sec-title"><span>By standard</span></h2><table class="rp-t"><tbody>${stds.map(e => { const info = typeof stdInfo === 'function' ? stdInfo(e[0]) : null; return row(e, `<b>${esc(e[0])}</b>${info && info.text ? `<div class="rp-s">${esc(String(info.text).slice(0, 110))}${String(info.text).length > 110 ? '…' : ''}</div>` : ''}`); }).join('')}</tbody></table>`;
+  h += `<h2 class="sec-title"><span>By unit</span></h2><table class="rp-t"><tbody>${units.map(e => row(e, `<b>${esc(e[0])}</b>`)).join('')}</tbody></table>`;
+  if (missed.length) h += `<h2 class="sec-title"><span>Questions to review</span></h2><table class="rp-t rp-q"><thead><tr><th>#</th><th>Question</th><th>Your answer</th><th>Correct answer</th></tr></thead><tbody>${missed.slice(0, 14).map(({it, r}) => `<tr><td>${it.num}</td><td>${esc(it.title)}${r.notes ? `<div class="rp-s">${esc(r.notes.join('; '))}</div>` : ''}</td><td>${esc(String(st.resp[it.num] ?? '').trim() || '(blank)')}</td><td>${keyAnswer(it)}</td></tr>`).join('')}</tbody></table>${missed.length > 14 ? `<p class="help">…and ${missed.length - 14} more.</p>` : ''}`;
+  h += `<h2 class="sec-title"><span>Next steps</span></h2><ul class="rp-next">${weak.length ? weak.map(u => `<li>Practice <b>${esc(u)}</b>: redo the missed questions, then try new ones on the practice page.</li>`).join('') : '<li>Keep it up. Try the spicy problems on the next study guide for a challenge.</li>'}<li>Bring questions to help sessions. Corrections can earn back credit when your teacher allows it.</li></ul>
+    <div class="rp-sign"><span>Student signature</span><span>Parent or guardian signature</span></div>`;
+  return h + `</div>`;
+}
+ACT['g-report'] = () => { const v = gradeVer(); if (!v) return; const bk = gradeBook(), sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
+  if (!sts.length){ toast('Enter some responses first', 'error'); return; }
+  doPrint(sts.map(st => reportHTML(v, S.config, st)).join(''), [v]); };
