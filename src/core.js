@@ -575,7 +575,8 @@ function generateVersion(bank, cfg, letter, used, modified){
   const scfgFor = sec => sec.boxes && BOX_PRESETS[sec.boxes] ? Object.assign({}, cfg, {boxes:BOX_PRESETS[sec.boxes].list()}) : cfg;
   const build = (sec, qs) => qs.map(q => {
     used[q.id] = used[q.id] || new Set();
-    const inst = instantiate(q, rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified});
+    const rQ = +((cfg.rerolls || {})[letter + ':' + q.id]) || 0; // "new numbers" asked for on the preview
+    const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', q.id, 'r', rQ) : rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified});
     if (sec.pts !== '' && sec.pts != null && +sec.pts > 0) inst.points = +sec.pts;
     return inst;
   });
@@ -808,7 +809,7 @@ function examHTML(ver, cfg, opts){
   ver.sections.forEach((s, si) => {
     const pbSec = si > 0 && (L.pageBreak === 'section' || s.sec.newPage) ? ' pb' : '';
     const look = (s.sec.spacing ? ` sp-${esc(s.sec.spacing)}` : '') + (+s.sec.cols === 2 ? ' cols2' : '');
-    h += `<section class="sec${pbSec}${look}"><div class="keep">`;
+    h += `<section class="sec${pbSec}${look}" data-sec="${esc(s.sec.id)}"><div class="keep">`;
     const realSec = s.sec.id !== '_other' && opts && opts.editable ? (cfg.sections || []).findIndex(x => x.id === s.sec.id) : -1;
     if (s.sec.title) h += `<h2 class="sec-title"><span${realSec >= 0 ? ed(opts, `sections.${realSec}.title`) : ''}>${esc(s.sec.title)}</span>${cfg.vis && cfg.vis.qPoints ? `<span class="sec-pts">${sectionPtsTxt(s)}</span>` : ''}</h2>`;
     if (s.sec.instructions) h += `<p${realSec >= 0 ? edc(opts, `sections.${realSec}.instructions`, 'sec-inst') : ' class="sec-inst"'}>${richText(s.sec.instructions)}</p>`;

@@ -33,6 +33,40 @@
 .pv-sub{display:flex;align-items:center;justify-content:space-between;font-weight:600;font-size:12.5px;color:#334155;margin-top:2px}
 .pv-row{display:grid;gap:6px;align-items:center}
 @media print{.pv-qbar{display:none!important}}
+.pv-sb{opacity:0;margin-left:10px;font-weight:500;vertical-align:middle;transition:opacity .1s}
+.sec-title:hover .pv-sb,.pv-sb:focus-visible{opacity:1}
+@media print{.pv-sb{display:none!important}}
+.board{position:fixed;inset:0;z-index:55;background:#f4f6fb;display:flex;flex-direction:column;color:var(--ink)}
+.board:fullscreen{background:#f4f6fb}
+.bd-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line)}
+.bd-t{font-size:16px;font-weight:700;margin:0 6px 0 0}
+.bd-dd{position:relative}.bd-dd>summary{list-style:none}.bd-dd>summary::-webkit-details-marker{display:none}
+.bd-pop{position:absolute;left:0;top:calc(100% + 4px);z-index:5;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.14);padding:10px;min-width:260px;display:grid;gap:4px}
+.bd-list{display:grid;gap:4px;max-height:50vh;overflow:auto}
+.bd-stage{flex:1;overflow:auto;padding:22px 28px;display:flex;flex-direction:column}
+.bd-grid{display:grid;gap:22px;align-items:start;width:100%;max-width:1500px;margin:0 auto}
+.bd-grid.with-ans{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
+@media (max-width:900px){.bd-grid.with-ans{grid-template-columns:1fr}}
+.bd-meta{font:600 calc(15px * var(--bds,1)) Inter,system-ui,sans-serif;color:var(--muted);margin-bottom:8px}
+.paper.board{width:auto;min-height:0;margin:0;padding:1.1em 1.4em;font-size:calc(26px * var(--bds,1));border-radius:14px;line-height:1.45}
+.paper.board .q-num,.paper.board .q-pts,.paper.board .salines,.paper.board .explain{display:none}
+.paper.board .q{margin:0}
+.bd-ans{background:#fff;border:2px solid #2f9e5b;border-radius:14px;padding:1em 1.2em;font-size:calc(21px * var(--bds,1));line-height:1.45;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.bd-ans-h{font:700 .8em Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#1c6b3a}
+.bd-final{font-size:1.2em;font-weight:700;margin:.2em 0 .5em}
+.bd-sub{font:700 .7em Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:.7em}
+.bd-given{display:flex;flex-wrap:wrap;gap:.3em 1.2em}
+.bd-step{margin:.25em 0}.bd-step .mono{font-size:.9em}
+.bd-empty{margin:auto;text-align:center;font-size:20px;display:grid;gap:12px;justify-items:center}
+.bd-bot{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:12px;background:#fff;border-top:1px solid var(--line)}
+.bd-bot .btn{font-size:16px;padding:9px 16px}
+.bd-big{font-size:18px!important;padding:10px 22px!important}
+.board kbd{font:600 11px Inter,system-ui,sans-serif;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:6px;opacity:.7}
+body.board-on{overflow:hidden}
+@media (max-width:600px){.paper.board{font-size:calc(19px * var(--bds,1))}.bd-stage{padding:14px}}
+body.board-on #toast-root{bottom:84px}
+@media print{.board{display:none!important}}
+
 .pv-tag{background:#fef3c7;color:#854d0e;border:1px solid #fcd34d;border-radius:999px;padding:2px 9px;font-size:12px;line-height:1.5}
 .pv-q.pv-ov{box-shadow:inset 3px 0 0 #f59e0b}
 .ans-list{list-style:none;margin:0;padding:0;columns:2;column-gap:28px;font-size:.95em}
@@ -559,6 +593,7 @@ header .menu > summary{width:auto}
     <span id="save-state" role="status" class="text-[12.5px]" style="color:#c9d6ff"></span>
     <button id="sync-state" class="sync-state" data-act="sync-reconnect" hidden></button>
     <button class="sync-state" data-act="search" title="Search everything (Ctrl+K)" aria-label="Search everything (Ctrl+K)" aria-keyshortcuts="Control+K"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" style="display:inline;vertical-align:-2px"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> <span class="srch-l">Search</span></button>
+    <button class="sync-state" data-act="board" title="Put a random problem with new numbers on the board (Ctrl+B)" aria-keyshortcuts="Control+B"><span aria-hidden="true">🎲</span> <span class="srch-l">Board problem</span></button>
     <button class="sync-state" data-act="help" title="Help for this screen" aria-label="Help" style="font-weight:700;min-width:28px">?</button>
     <details class="menu menu-r" id="settings-menu"><summary class="sync-state" id="settings-btn" aria-haspopup="menu" title="Settings" aria-label="Settings"><span aria-hidden="true">⚙</span><span class="set-dot" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
       <button role="menuitem" id="simple-btn" data-act="simple" aria-pressed="false"></button>
@@ -666,6 +701,7 @@ header .menu > summary{width:auto}
 
 <div id="print-root"></div>
 <div id="fieldbar" role="toolbar" aria-label="Insert symbols and formatting" hidden></div>
+<div id="board-root"></div>
 <div id="modal-root"></div>
 <div id="toast-root" role="status" aria-live="polite"></div><div id="sr-alert" class="sr-only" role="alert" aria-live="assertive"></div>
 <input type="file" id="img-file" accept="image/*" hidden>
@@ -1247,7 +1283,8 @@ function generateVersion(bank, cfg, letter, used, modified){
   const scfgFor = sec => sec.boxes && BOX_PRESETS[sec.boxes] ? Object.assign({}, cfg, {boxes:BOX_PRESETS[sec.boxes].list()}) : cfg;
   const build = (sec, qs) => qs.map(q => {
     used[q.id] = used[q.id] || new Set();
-    const inst = instantiate(q, rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified});
+    const rQ = +((cfg.rerolls || {})[letter + ':' + q.id]) || 0; // "new numbers" asked for on the preview
+    const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', q.id, 'r', rQ) : rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified});
     if (sec.pts !== '' && sec.pts != null && +sec.pts > 0) inst.points = +sec.pts;
     return inst;
   });
@@ -1480,7 +1517,7 @@ function examHTML(ver, cfg, opts){
   ver.sections.forEach((s, si) => {
     const pbSec = si > 0 && (L.pageBreak === 'section' || s.sec.newPage) ? ' pb' : '';
     const look = (s.sec.spacing ? ` sp-${esc(s.sec.spacing)}` : '') + (+s.sec.cols === 2 ? ' cols2' : '');
-    h += `<section class="sec${pbSec}${look}"><div class="keep">`;
+    h += `<section class="sec${pbSec}${look}" data-sec="${esc(s.sec.id)}"><div class="keep">`;
     const realSec = s.sec.id !== '_other' && opts && opts.editable ? (cfg.sections || []).findIndex(x => x.id === s.sec.id) : -1;
     if (s.sec.title) h += `<h2 class="sec-title"><span${realSec >= 0 ? ed(opts, `sections.${realSec}.title`) : ''}>${esc(s.sec.title)}</span>${cfg.vis && cfg.vis.qPoints ? `<span class="sec-pts">${sectionPtsTxt(s)}</span>` : ''}</h2>`;
     if (s.sec.instructions) h += `<p${realSec >= 0 ? edc(opts, `sections.${realSec}.instructions`, 'sec-inst') : ' class="sec-inst"'}>${richText(s.sec.instructions)}</p>`;
@@ -2992,6 +3029,7 @@ function renderToolbar(){
     <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
     <span class="flex gap-2 ml-auto flex-wrap items-center">
+      ${rrMenuHTML(cv)}
       <button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>
       <button class="btn sm" data-act="gen-focus" aria-pressed="${hidden}" title="${hidden ? 'Show the settings panel' : 'Hide the settings panel so the preview fills the screen'}">${hidden ? 'Show settings' : 'Full preview'}</button>
       ${menuHTML('Print', printItems, false, {right:true, sm:true})}
@@ -3820,6 +3858,8 @@ const CMDS = [
   ['Go to the question bank', 'ws bank', () => setWs('bank')], ['Go to the test generator', 'ws gen make exam', () => setWs('gen')],
   ['Go to grading', 'ws grade enter answers', () => setWs('grade')], ['Go to the test library', 'ws lib saved tests', () => setWs('lib')], ['Go to data', 'ws data analysis results', () => setWs('data')],
   ['Add a question', 'new create', () => { setWs('bank'); ACT['add-q'](); }],
+  ['Board problem: a random problem to put up for the class', 'board random review warm up project projector bell ringer', () => boardOpen()],
+  ['New numbers for the whole test', 'reroll values randomize', () => ACT['rr-all']()],
   ['Starter drafts by standard', 'draft steels', () => ACT['draft-dialog']()],
   ['Find duplicate questions', 'dups', () => ACT['find-dups']()],
   ['Backup and restore', 'backup restore point', () => backupDialog()],
@@ -5938,7 +5978,7 @@ const pvQ = id => S.bank.find(q => q.id === id);
 function pvBarHTML(id){
   const q = pvQ(id); if (!q) return '';
   const ov = !!(S.config.overrides || {})[id];
-  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span><button class="pv-b" data-act="pv-master" data-id="${esc(id)}" title="Copy this test's version into the master question in your bank">Update master</button><button class="pv-b" data-act="pv-revert" data-id="${esc(id)}" title="Drop this test's edits and use the master question again">Undo test edits</button>` : ''}<button class="pv-b" data-act="pv-edit" data-id="${esc(id)}" title="Edit this question here (or double-click it)">✎ Edit</button><button class="pv-b" data-act="pv-swap" data-id="${esc(id)}" title="Replace it with another question of the same type and topic">⇄ Swap</button><button class="pv-b" data-act="pv-remove" data-id="${esc(id)}" title="Take it off this test (it stays in your bank)">✕ Remove</button><button class="pv-b" data-act="pv-open" data-id="${esc(id)}" title="Open in the full question editor">Full editor</button></div>`;
+  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span><button class="pv-b" data-act="pv-master" data-id="${esc(id)}" title="Copy this test's version into the master question in your bank">Update master</button><button class="pv-b" data-act="pv-revert" data-id="${esc(id)}" title="Drop this test's edits and use the master question again">Undo test edits</button>` : ''}${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${esc(id)}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b" data-act="pv-edit" data-id="${esc(id)}" title="Edit this question here (or double-click it)">✎ Edit</button><button class="pv-b" data-act="pv-swap" data-id="${esc(id)}" title="Replace it with another question of the same type and topic">⇄ Swap</button><button class="pv-b" data-act="pv-remove" data-id="${esc(id)}" title="Take it off this test (it stays in your bank)">✕ Remove</button><button class="pv-b" data-act="pv-open" data-id="${esc(id)}" title="Open in the full question editor">Full editor</button></div>`;
 }
 function pvFormHTML(d){
   const q = d.q, t = q.type, P = (path, val, attrs = '') => `<input class="inp" data-pv="${path}" value="${esc(val ?? '')}" ${attrs}>`;
@@ -5977,6 +6017,7 @@ function decoratePreview(){
     else el.insertAdjacentHTML('afterbegin', pvBarHTML(id));
     seen.add(id);
   });
+  rrDecorateSections(wrap);
   fitPaper();
 }
 function pvOpen(id){
@@ -6182,6 +6223,196 @@ Object.assign(ACT, {
   'doc-type':b => setDocType(b.dataset.t),
   'doc-new':b => docNewDialog(b.dataset.t || 'homework'),
   'doc-review':() => docReviewDialog(),
+});
+
+/* ---------- New numbers (reroll) from the test preview ---------- */
+const rrUndo = [];
+const rrCan = q => !!q && (q.vars || []).some(v => v && v.name);
+const rrCanId = id => rrCan(applyOverrides([pvQ(id)].filter(Boolean), S.config)[0]);
+const rrItems = v => v ? v.sections.flatMap(s => s.items) : [];
+function rrSig(letter, id){ const it = rrItems(S.gen.find(g => g.letter === letter)).find(x => x.id === id); return it ? JSON.stringify(it.vars.map(x => x.value)) : ''; }
+function rrHasGrades(){ const sd = S.config.seed; return Object.keys(S.grades).some(k => k.startsWith(sd + '|') && ((S.grades[k] || {}).students || []).length); }
+async function rrGuard(){
+  if (pvDraft){ toast('Save or cancel the question you’re editing first', 'error'); return false; }
+  if (!rrHasGrades()) return true;
+  return confirmBox('Students already have answers entered', 'New numbers change the answer key for this test, so the scores you entered would be checked against the new key. Usually you make new numbers before you give the test.', 'Make new numbers anyway', true);
+}
+// pairs: [[letter, id], ...]. Rolls again where the values came out the same (small ranges).
+function rrBump(pairs){
+  pairs = pairs.filter(([, id]) => rrCanId(id));
+  if (!pairs.length) return 0;
+  rrUndo.push(clone(S.config.rerolls || {})); if (rrUndo.length > 40) rrUndo.shift();
+  const rr = S.config.rerolls = S.config.rerolls || {}, key = ([l, id]) => l + ':' + id;
+  const before = pairs.map(p => rrSig(p[0], p[1]));
+  pairs.forEach(p => { rr[key(p)] = (+rr[key(p)] || 0) + 1; }); regen();
+  for (let t = 0; t < 8; t++){ const same = pairs.filter((p, i) => rrSig(p[0], p[1]) === before[i]); if (!same.length) break; same.forEach(p => { rr[key(p)]++; }); regen(); }
+  rrDone(); return pairs.length;
+}
+function rrDone(){ saveSoon(); renderToolbar(); renderPreview(); if (S.ui.tab === 'setup' || S.ui.tab === 'sections') renderCfg(); }
+const rrHas = () => Object.keys(S.config.rerolls || {}).length > 0;
+function rrMenuHTML(cv){
+  const items = [['rr-ver', `Version ${cv.letter || 'A'} only`, 'New values on every calculation in the version you’re looking at'], ['rr-all', 'Every version', 'New values on every calculation in every version']];
+  if (rrUndo.length || rrHas()) items.push(['-', 'Undo']);
+  if (rrUndo.length) items.push(['rr-undo', 'Undo the last new numbers', '']);
+  if (rrHas()) items.push(['rr-reset', 'Back to the original numbers', 'Every question uses the numbers it started with']);
+  return menuHTML('↻ New numbers', items, false, {right:true, sm:true});
+}
+function rrDecorateSections(wrap){
+  if (S.ui.view !== 'exam') return; const v = curVer(); if (!v) return;
+  $$('section.sec[data-sec]', wrap).forEach(el => {
+    const s = v.sections.find(x => x.sec.id === el.dataset.sec), h = $('.sec-title', el);
+    if (!s || !h || !s.items.some(it => rrCanId(it.id))) return;
+    h.insertAdjacentHTML('beforeend', `<button class="pv-b pv-sb" data-act="rr-sec" data-sec="${esc(s.sec.id)}" title="Roll new values for every calculation in this section on Version ${esc(v.letter)}">↻ New numbers for this section</button>`);
+  });
+}
+Object.assign(ACT, {
+  'rr-q':async b => { const v = curVer(), id = b.dataset.id; if (!v || !await rrGuard()) return; const it = rrItems(v).find(x => x.id === id);
+    if (rrBump([[v.letter, id]])){ toast(`New numbers for question ${it ? it.num : ''} on Version ${v.letter}`, 'success'); const el = $(`#preview .q[data-qid="${CSS.escape(id)}"]`); if (el) el.focus(); } },
+  'rr-sec':async b => { const v = curVer(); if (!v || !await rrGuard()) return; const s = v.sections.find(x => x.sec.id === b.dataset.sec); if (!s) return;
+    const n = rrBump(s.items.map(it => [v.letter, it.id])); toast(n ? `New numbers for ${n} question${n === 1 ? '' : 's'} in “${s.sec.title || 'this section'}” on Version ${v.letter}` : 'Nothing in this section has numbers that change', n ? 'success' : ''); },
+  'rr-ver':async () => { if (S.dirty) regen(); const v = curVer(); if (!v || !await rrGuard()) return;
+    const n = rrBump(rrItems(v).map(it => [v.letter, it.id])); toast(n ? `New numbers for ${n} question${n === 1 ? '' : 's'} on Version ${v.letter}` : 'None of these questions have numbers that change', n ? 'success' : ''); },
+  'rr-all':async () => { if (S.dirty) regen(); if (!S.gen.length || !await rrGuard()) return;
+    const n = rrBump(S.gen.flatMap(v => rrItems(v).map(it => [v.letter, it.id]))); toast(n ? `New numbers on every version (${S.gen.length} version${S.gen.length === 1 ? '' : 's'})` : 'None of these questions have numbers that change', n ? 'success' : ''); },
+  'rr-undo':() => { if (!rrUndo.length) return; S.config.rerolls = rrUndo.pop(); regen(); rrDone(); toast('Put the previous numbers back'); },
+  'rr-reset':async () => { if (!rrHas() || !await rrGuard()) return; rrUndo.push(clone(S.config.rerolls)); S.config.rerolls = {}; regen(); rrDone(); toast('Back to the original numbers'); },
+});
+
+/* ---------- Board problem: a random problem with new numbers, for the whole class ---------- */
+const BD = {open:false, cur:null, hist:[], deck:[], deckSig:'', show:false, n:0, prevFocus:null, bg:[]};
+const BD_KINDS = [['numerical', 'Calculations'], ['multiple-choice', 'Multiple choice'], ['true-false', 'True / false'], ['short-answer', 'Short answer'], ['other', 'Other kinds']];
+const bdKind = t => BD_KINDS.some(k => k[0] === t) ? t : 'other';
+function bdPrefs(){
+  const m = S.meta.board = S.meta.board || {};
+  const all = bdTopics().map(t => t[0]);
+  if (!Array.isArray(m.topics)){ const onTest = new Set(S.bank.filter(q => (S.config.selected || []).includes(q.id)).map(q => q.topic || 'General')); m.topics = onTest.size ? all.filter(t => onTest.has(t)) : all.slice(); }
+  if (!Array.isArray(m.kinds)) m.kinds = ['numerical'];
+  if (!Array.isArray(m.heat)) m.heat = ['mild', 'medium', 'spicy', ''];
+  if (m.course == null) m.course = '';
+  if (!(+m.scale > 0)) m.scale = 1;
+  return m;
+}
+function bdTopics(){ const c = {}; S.bank.forEach(q => { if (q.retired) return; const t = q.topic || 'General'; c[t] = (c[t] || 0) + 1; }); return Object.entries(c).sort((a, b) => a[0].localeCompare(b[0])); }
+const bdLevel = () => levelOf({courseLevel:bdPrefs().course, levelSet:S.config.levelSet});
+function bdPool(){
+  const m = bdPrefs(), T = new Set(m.topics), K = new Set(m.kinds), H = new Set(m.heat), L = bdLevel();
+  return S.bank.filter(q => !q.retired && T.has(q.topic || 'General') && K.has(bdKind(q.type)) && H.has(q.level || '') && levelHas(q.courseLevels, L));
+}
+function bdCfg(){ const L = bdPrefs().course; return {courseLevel:L, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
+function bdInst(){
+  const q = S.bank.find(x => x.id === BD.cur.id); if (!q) return null;
+  const inst = instantiate(q, mulberry32(BD.cur.seed), bdCfg()); inst.num = BD.n; inst.boxes = []; inst.fillPage = false; return inst;
+}
+const bdSeed = () => (Math.random() * 4294967296) >>> 0;
+function bdNext(){
+  const pool = bdPool(); if (!pool.length){ BD.cur = null; bdRender(); return; }
+  const sig = pool.map(q => q.id).join(',');
+  if (BD.deckSig !== sig || !BD.deck.length){ BD.deckSig = sig; BD.deck = shuffle(pool.map(q => q.id), Math.random); if (BD.cur && BD.deck.length > 1 && BD.deck[BD.deck.length - 1] === BD.cur.id) BD.deck.unshift(BD.deck.pop()); }
+  if (BD.cur) BD.hist.push(BD.cur); if (BD.hist.length > 50) BD.hist.shift();
+  BD.cur = {id:BD.deck.pop(), seed:bdSeed()}; BD.n++; BD.show = false; bdRender();
+}
+function bdReroll(){ if (!BD.cur) return; const q = S.bank.find(x => x.id === BD.cur.id); BD.cur = {id:BD.cur.id, seed:bdSeed()}; BD.show = false; bdRender(); if (q && !rrCan(q)) bdSay('This question has no numbers that change, so only the choice order is new'); }
+function bdBack(){ if (!BD.hist.length) return; BD.cur = BD.hist.pop(); BD.n = Math.max(1, BD.n - 1); BD.show = false; bdRender(); }
+function bdSay(msg){ const el = $('#bd-live'); if (el){ el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 30); } }
+function bdWorked(inst){
+  const strip = s => String(s).replace(/ \(±[^)]*\)/g, '');
+  let h = `<div class="bd-ans-h">Answer</div><div class="bd-final">${strip(keyAnswer(inst))}</div>`;
+  if (inst.type === 'numerical'){
+    if (inst.vars.length) h += `<div class="bd-sub">Given</div><div class="bd-given">${inst.vars.map(v => `<span><i>${esc(v.name)}</i> = ${fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}</span>`).join('')}</div>`;
+    h += `<div class="bd-sub">Solution</div>` + inst.parts.map(p => `<div class="bd-step"><b>${esc(p.label)})</b> <span class="mono">${esc(p.raw.expr)}</span> = ${esc(p.subst)} = <b>${p.display}${p.units ? ' ' + esc(p.units) : ''}</b></div>`).join('');
+  }
+  if (inst.type === 'multiple-choice' || inst.type === 'multi-select'){ const w = inst.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) h += `<div class="bd-sub">Why</div><div class="bd-step">${w.join(' ')}</div>`; }
+  if (inst.explanation) h += `<div class="bd-sub">Explanation</div><div class="bd-step">${inst.explanation}</div>`;
+  return h;
+}
+function bdRender(){
+  if (!BD.open) return;
+  const m = bdPrefs(), pool = bdPool(), stage = $('#bd-stage'), root = $('#board-root');
+  root.style.setProperty('--bds', m.scale);
+  $('#bd-count').textContent = `${pool.length} question${pool.length === 1 ? '' : 's'} match`;
+  $('#bd-units-l').textContent = m.topics.length === bdTopics().length ? 'All units' : m.topics.length === 1 ? m.topics[0] : m.topics.length ? `${m.topics.length} units` : 'Pick a unit';
+  const inst = BD.cur && bdInst();
+  if (!inst){
+    BD.cur = null;
+    stage.innerHTML = `<div class="bd-empty">${pool.length ? `<p><b>${pool.length}</b> question${pool.length === 1 ? '' : 's'} ready.</p><button class="btn primary bd-big" data-act="bd-next">🎲 Show a problem</button><p class="help">Shortcuts: N new problem · R new numbers · A answer · ← back · F full screen</p>` : `<p><b>No questions match.</b> Pick a unit and kinds of questions above.</p>`}</div>`;
+  } else {
+    const q = inst.q, cfg = bdCfg();
+    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob"><div class="bd-meta">Problem ${BD.n} · ${esc(q.topic || 'General')}${q.level ? ` · <span class="lvl lvl-${esc(q.level)}">${LEVEL_ICON[q.level]} ${LEVEL_LABEL[q.level]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'board', null)}${questionHTML(inst, cfg, BD.show ? 'key' : 'exam')}</div></div>${BD.show ? `<aside class="bd-ans" aria-label="Answer key">${bdWorked(inst)}</aside>` : ''}</div>`;
+  }
+  const has = !!BD.cur;
+  $('#bd-ans-btn').disabled = !has; $('#bd-rr-btn').disabled = !has; $('#bd-back-btn').disabled = !BD.hist.length;
+  $('#bd-ans-btn').setAttribute('aria-pressed', String(BD.show)); $('#bd-ans-btn').innerHTML = BD.show ? 'Hide answer <kbd>A</kbd>' : 'Show answer <kbd>A</kbd>';
+  $('#bd-next-btn').disabled = !pool.length;
+}
+function bdChecks(name, list, on){ return list.map(([v, l, n]) => `<label class="tog"><input type="checkbox" data-bd="${name}" value="${esc(v)}"${on.includes(v) ? ' checked' : ''}><span>${esc(l)}${n != null ? ` <span class="help">(${n})</span>` : ''}</span></label>`).join(''); }
+function boardOpen(){
+  if (BD.open) return;
+  const m = bdPrefs(), topics = bdTopics();
+  const kindN = k => S.bank.filter(q => !q.retired && bdKind(q.type) === k).length;
+  BD.open = true; BD.prevFocus = document.activeElement; BD.show = false;
+  const root = $('#board-root');
+  root.innerHTML = `<div class="board" role="dialog" aria-modal="true" aria-labelledby="bd-title">
+    <div class="bd-top">
+      <h2 id="bd-title" class="bd-t"><span aria-hidden="true">🎲</span> Board problem</h2>
+      <details class="bd-dd"><summary class="btn sm" aria-label="Units"><span id="bd-units-l"></span> ▾</summary><div class="bd-pop"><div class="flex gap-2 mb-1"><button class="btn sm" data-act="bd-all" data-k="topics">All</button><button class="btn sm" data-act="bd-none" data-k="topics">None</button></div><div class="bd-list">${bdChecks('topics', topics.map(([t, n]) => [t, t, n]), m.topics)}</div></div></details>
+      <details class="bd-dd"><summary class="btn sm">Kinds and heat ▾</summary><div class="bd-pop"><div class="fld-l">Kinds of questions</div>${bdChecks('kinds', BD_KINDS.map(([k, l]) => [k, l, kindN(k)]).filter(x => x[2]), m.kinds)}<div class="fld-l mt-2">Heat level</div>${bdChecks('heat', LEVELS.map(l => [l, `${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}`]).concat([['', 'No heat level']]), m.heat)}</div></details>
+      <label class="flex items-center gap-1 text-[13px]">Class <select class="inp" id="bd-course" style="width:auto;padding:3px 6px;font-size:13px"><option value="">Any (no hints)</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${m.course === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select></label>
+      <span id="bd-count" class="help"></span>
+      <span class="ml-auto flex gap-1 items-center">
+        <button class="btn sm" data-act="bd-size" data-d="-1" aria-label="Smaller text" title="Smaller text (−)">A−</button><button class="btn sm" data-act="bd-size" data-d="1" aria-label="Larger text" title="Larger text (+)">A+</button>
+        <button class="btn sm" data-act="bd-full" title="Full screen (F)">⛶ Full screen</button>
+        <button class="btn sm" data-act="bd-close" title="Close (Esc)">✕ Close</button></span>
+    </div>
+    <div id="bd-stage" class="bd-stage" aria-live="polite"></div>
+    <div class="bd-bot">
+      <button class="btn" id="bd-back-btn" data-act="bd-back" title="The problem before this one (←)">← Back</button>
+      <button class="btn primary bd-big" id="bd-next-btn" data-act="bd-next" title="A different random problem (N)">🎲 New problem <kbd>N</kbd></button>
+      <button class="btn" id="bd-rr-btn" data-act="bd-rr" title="Same problem with new numbers (R)">↻ New numbers <kbd>R</kbd></button>
+      <button class="btn" id="bd-ans-btn" data-act="bd-ans" aria-pressed="false"></button>
+    </div>
+    <div id="bd-live" class="sr-only" aria-live="assertive"></div></div>`;
+  BD.bg = ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)); BD.bg.forEach(x => x.setAttribute('inert', ''));
+  document.body.classList.add('board-on');
+  if (!BD.cur && bdPool().length) bdNext(); else bdRender();
+  $('#bd-next-btn').focus();
+}
+function boardClose(){
+  if (!BD.open) return; BD.open = false;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  $('#board-root').innerHTML = ''; BD.bg.forEach(x => x.removeAttribute('inert')); document.body.classList.remove('board-on');
+  if (BD.prevFocus && BD.prevFocus.focus) BD.prevFocus.focus();
+}
+document.addEventListener('change', e => {
+  const el = e.target; if (!BD.open || !el.closest || !el.closest('#board-root')) return;
+  const m = bdPrefs();
+  if (el.dataset.bd){ const k = el.dataset.bd; m[k] = $$(`#board-root [data-bd="${k}"]`).filter(c => c.checked).map(c => c.value); }
+  else if (el.id === 'bd-course') m.course = el.value;
+  else return;
+  saveSoon(); BD.deck = []; if (BD.cur && !bdPool().some(q => q.id === BD.cur.id)){ BD.cur = null; } bdRender();
+});
+document.addEventListener('click', e => { if (!BD.open) return; $$('#board-root details.bd-dd[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+document.addEventListener('keydown', e => {
+  if (!BD.open){ const tg = e.target; if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName))) return; if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b' && !$('#modal-root').innerHTML.trim()){ e.preventDefault(); boardOpen(); } return; }
+  if ($('#modal-root').innerHTML.trim()) return;
+  const t = e.target, typing = t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
+  if (e.key === 'Escape'){ const d = $('#board-root details.bd-dd[open]'); e.preventDefault(); e.stopPropagation(); if (d){ d.open = false; $('summary', d).focus(); } else if (!document.fullscreenElement) boardClose(); return; }
+  if (e.key === 'Tab'){ const f = $$('#board-root button:not([disabled]), #board-root summary, #board-root select, #board-root input').filter(x => x.offsetParent); if (f.length && e.shiftKey && t === f[0]){ e.preventDefault(); f[f.length - 1].focus(); } else if (f.length && !e.shiftKey && t === f[f.length - 1]){ e.preventDefault(); f[0].focus(); } return; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase(), run = { n:bdNext, r:bdReroll, a:() => ACT['bd-ans'](), arrowleft:bdBack, f:() => ACT['bd-full'](), '+':() => ACT['bd-size']({dataset:{d:1}}), '=':() => ACT['bd-size']({dataset:{d:1}}), '-':() => ACT['bd-size']({dataset:{d:-1}}) }[k];
+  if (k === ' ' && t.tagName === 'BUTTON') return;
+  if (run){ e.preventDefault(); e.stopPropagation(); run(); }
+}, true);
+Object.assign(ACT, {
+  board:() => boardOpen(),
+  'bd-close':() => boardClose(),
+  'bd-next':() => bdNext(),
+  'bd-rr':() => bdReroll(),
+  'bd-back':() => bdBack(),
+  'bd-ans':() => { if (!BD.cur) return; BD.show = !BD.show; bdRender(); bdSay(BD.show ? 'Answer shown' : 'Answer hidden'); },
+  'bd-size':b => { const m = bdPrefs(); m.scale = Math.round(Math.max(0.6, Math.min(2.2, m.scale + 0.15 * +b.dataset.d)) * 100) / 100; saveSoon(); bdRender(); },
+  'bd-full':() => { const el = $('#board-root .board'); if (document.fullscreenElement){ document.exitFullscreen().catch(() => {}); return; } if (!el || !el.requestFullscreen){ toast('Full screen isn’t available here. Use your browser’s full-screen key (F11).', 'error'); return; } el.requestFullscreen().catch(() => toast('Full screen is blocked in this preview. Use your browser’s full-screen key (F11), or open the site directly.', 'error')); },
+  'bd-all':b => { const m = bdPrefs(); m[b.dataset.k] = bdTopics().map(t => t[0]); $$('#board-root [data-bd="topics"]').forEach(c => { c.checked = true; }); saveSoon(); BD.deck = []; bdRender(); },
+  'bd-none':b => { const m = bdPrefs(); m[b.dataset.k] = []; $$('#board-root [data-bd="topics"]').forEach(c => { c.checked = false; }); saveSoon(); BD.deck = []; BD.cur = null; bdRender(); },
 });
 
 storageInit().then(init);

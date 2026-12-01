@@ -662,6 +662,7 @@ function renderToolbar(){
     <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
     <span class="flex gap-2 ml-auto flex-wrap items-center">
+      ${rrMenuHTML(cv)}
       <button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>
       <button class="btn sm" data-act="gen-focus" aria-pressed="${hidden}" title="${hidden ? 'Show the settings panel' : 'Hide the settings panel so the preview fills the screen'}">${hidden ? 'Show settings' : 'Full preview'}</button>
       ${menuHTML('Print', printItems, false, {right:true, sm:true})}
@@ -1490,6 +1491,8 @@ const CMDS = [
   ['Go to the question bank', 'ws bank', () => setWs('bank')], ['Go to the test generator', 'ws gen make exam', () => setWs('gen')],
   ['Go to grading', 'ws grade enter answers', () => setWs('grade')], ['Go to the test library', 'ws lib saved tests', () => setWs('lib')], ['Go to data', 'ws data analysis results', () => setWs('data')],
   ['Add a question', 'new create', () => { setWs('bank'); ACT['add-q'](); }],
+  ['Board problem: a random problem to put up for the class', 'board random review warm up project projector bell ringer', () => boardOpen()],
+  ['New numbers for the whole test', 'reroll values randomize', () => ACT['rr-all']()],
   ['Starter drafts by standard', 'draft steels', () => ACT['draft-dialog']()],
   ['Find duplicate questions', 'dups', () => ACT['find-dups']()],
   ['Backup and restore', 'backup restore point', () => backupDialog()],
