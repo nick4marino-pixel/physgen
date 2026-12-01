@@ -19,7 +19,7 @@ function varEnds(v){
   return lo === top ? [fix(lo)] : [fix(lo), fix(top)];
 }
 function rangeTest(q){
-  const vars = (q.vars || []).filter(v => v && v.name && VAR_NAME_RE.test(v.name) && v.min !== '' && isFinite(+v.min));
+  const vars = (q.vars || []).filter(v => v && v.name && VAR_NAME_RE.test(v.name) && !isWordVar(v) && v.min !== '' && isFinite(+v.min));
   if (!vars.length) return null;
   let combos = [[]], capped = false;
   vars.forEach(v => { combos = combos.flatMap(c => varEnds(v).map(x => c.concat(x))); if (combos.length > 4096){ capped = true; combos = combos.filter((_, i) => i % 2 === 0); } });

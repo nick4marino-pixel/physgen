@@ -35,7 +35,7 @@ function practiceRun(data, root){
   function worked(it){
     let h = `<div class="pr-final"><b>Answer:</b> ${strip(keyAnswer(it))}</div>`;
     if (it.type === 'numerical'){
-      if (it.vars.length) h += `<div class="pr-sub">Given</div><div>${it.vars.map(v => `<i>${esc(v.name)}</i> = ${fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}`).join(', ')}</div>`;
+      if (it.vars.length) h += `<div class="pr-sub">Given</div><div>${it.vars.filter(v => v.word === undefined).map(v => `<i>${esc(v.name)}</i> = ${fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}`).join(', ')}</div>`;
       h += `<div class="pr-sub">Steps</div>` + it.parts.map(p => `<div><b>${esc(p.label)})</b> <span class="mono">${esc(p.raw.expr)}</span> = ${esc(p.subst)} = <b>${p.display}${p.units ? ' ' + esc(p.units) : ''}</b></div>`).join('');
     }
     if (it.type === 'multiple-choice' || it.type === 'multi-select'){ const w = it.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) h += `<div class="pr-sub">Why</div><div>${w.join(' ')}</div>`; }

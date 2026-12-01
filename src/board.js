@@ -91,7 +91,7 @@ function bdWorked(inst){
   const strip = s => String(s).replace(/ \(±[^)]*\)/g, '');
   let h = `<div class="bd-ans-h">Answer</div><div class="bd-final">${strip(keyAnswer(inst))}</div>`;
   if (inst.type === 'numerical'){
-    if (inst.vars.length) h += `<div class="bd-sub">Given</div><div class="bd-given">${inst.vars.map(v => `<span><i>${esc(v.name)}</i> = ${fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}</span>`).join('')}</div>`;
+    if (inst.vars.length) h += `<div class="bd-sub">Given</div><div class="bd-given">${inst.vars.filter(v => v.word === undefined).map(v => `<span><i>${esc(v.name)}</i> = ${fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}</span>`).join('')}</div>`;
     h += `<div class="bd-sub">Solution</div>` + inst.parts.map(p => `<div class="bd-step"><b>${esc(p.label)})</b> <span class="mono">${esc(p.raw.expr)}</span> = ${esc(p.subst)} = <b>${p.display}${p.units ? ' ' + esc(p.units) : ''}</b></div>`).join('');
   }
   if (inst.type === 'multiple-choice' || inst.type === 'multi-select'){ const w = inst.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) h += `<div class="bd-sub">Why</div><div class="bd-step">${w.join(' ')}</div>`; }

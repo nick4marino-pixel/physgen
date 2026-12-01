@@ -125,6 +125,41 @@ body.board-on #toast-root{bottom:84px}
 .ans-list li{break-inside:avoid;margin:0 0 .45em}
 .ans-list .an-n{font-weight:700;margin-right:.35em}
 .ans-list .an-w{font-size:.88em;color:#334155;margin-left:1.4em}
+
+/* ---- Page looks: Teacher-made (plain, like a typed Word test) and AP-style ---- */
+.q-blank{display:none}
+.xh-classic .fields{margin:0 0 1em}.xh-classic .xh-ctr{text-align:center}.xh-classic .xh-ctr .xh-tb{justify-content:center}.xh-classic .xh-ctr .ver-badge{display:inline-block;margin-top:.3em}
+.xh-classic h1{font-size:1.3em}.xh-classic .xh-dir{margin-top:.8em}
+.look-pick{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:.55rem .7rem;border:1px solid var(--line,#d6dbe4);border-radius:10px;background:#fff;cursor:pointer;width:100%}.look-pick:hover{border-color:var(--brand)}.look-pick[aria-pressed=true]{border-color:var(--brand);box-shadow:0 0 0 2px #dbe5ff;background:#f6f8ff}.look-pick .help{margin:0}
+.look-teacher{color:#000}
+.look-teacher .q-num{display:flex;align-items:baseline;gap:0;min-width:1.4em;font-weight:700}
+.look-teacher .q-multiple-choice .q-blank,.look-teacher .q-true-false .q-blank,.look-teacher .q-multi-select .q-blank{display:inline-block;width:3.2em;border-bottom:1px solid #000;height:1.05em;text-align:center;margin-right:.35em}
+.look-teacher .q-multiple-choice .q-stem,.look-teacher .q-true-false .q-stem,.look-teacher .q-multi-select .q-stem{font-weight:700}
+.look-teacher .opts{gap:.15em 1.2em;margin-left:1.2em}
+.look-teacher .opts .bubble,.look-ap .opts .bubble{border:0;border-radius:0;width:auto;height:auto;font:inherit;font-weight:400;transform:none;background:none!important;color:inherit!important;display:inline-block;white-space:nowrap;flex:none;min-width:1.6em;text-align:left}
+.look-teacher .opts .bubble::after{content:"."}
+.look-ap .opts .bubble::before{content:"("}.look-ap .opts .bubble::after{content:")"}
+.look-teacher .is-correct .bubble,.look-ap .is-correct .bubble{text-decoration:underline}
+.look-teacher .q-true-false .tf{display:none}
+.look-teacher .q-true-false .explain{margin-left:0}
+.look-teacher .sec-title{color:#000;border:0;font-size:1.05em;margin:1.4em 0 .15em}
+.look-teacher .sec-inst{font-style:italic;color:#000}
+.look-teacher .wbox-grid{border:0}.look-teacher .wbox{border:0;background:none!important}.look-teacher .g-lab{display:none}
+.look-teacher .wbox.h-large{min-height:calc(var(--gh) * 1.6 * var(--sf,1))}
+.look-teacher .q-pts{color:#000}
+.look-teacher .ver-badge{border:0;padding:0;color:#000;font-weight:400}
+.brain{margin-top:1.6em}.brain-space{min-height:2.2in;border:1px solid #000;margin-top:.4em}
+.look-ap{color:#000}
+.look-ap .sec-title{color:#000;justify-content:center;text-transform:uppercase;letter-spacing:.04em}
+.look-ap .sec-inst{font-style:normal;border:1.2px solid #000;padding:.5em .7em;color:#000}
+.look-ap .opts{grid-template-columns:1fr!important;margin-left:.6em}
+.look-ap .q-numerical .q-stem,.look-ap .q-short-answer .q-stem{margin-bottom:.4em}
+.look-ap .q-numerical+.q-numerical,.look-ap .q-short-answer+.q-numerical,.look-ap .q-numerical+.q-short-answer{break-before:page;page-break-before:always}
+.look-ap .wbox-grid{border:0}.look-ap .wbox{border:0}.look-ap .g-lab{display:none}
+.look-ap .wbox.h-large{min-height:calc(var(--gh) * 1.6 * var(--sf,1))}
+.look-ap .parts .pl::before{content:"("}.look-ap .parts .pl{font-weight:700}
+.look-ap .q-img figcaption::after{content:" (Figure not drawn to scale.)";font-style:italic}
+.look-ap .ver-badge{border-color:#000;color:#000}
 </style>
 <style>
 /* VOICE: a calm teacher's workbench; clinical, precise, quiet chrome so the exam paper is the star.
@@ -250,6 +285,7 @@ select.inp{padding-right:28px}
 .ansline{display:inline-block;min-width:6.5em;border-bottom:1px solid #222;text-align:center;min-height:1.2em}
 .ans{color:var(--acc);font-weight:700}
 .pu{min-width:2.5em}
+.ans-u{display:inline-flex;gap:.4em;align-items:baseline;white-space:nowrap;margin-left:auto}
 .guess{display:grid;grid-template-columns:repeat(var(--gcols),minmax(0,1fr));gap:0;margin-top:.5em;border:1.2px solid #333}
 .guess.g5{grid-template-columns:repeat(6,minmax(0,1fr))}
 .guess.g5 .g-given,.guess.g5 .g-unknown,.guess.g5 .g-equation{grid-column:span 2}

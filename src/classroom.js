@@ -153,3 +153,66 @@ function joinPartColumns(rows){
 }
 ACT['classroom-quiz'] = () => classroomDialog();
 ACT['classroom-share'] = b => { const u = b.dataset.url; window.open('https://classroom.google.com/share?url=' + encodeURIComponent(u), '_blank', 'noopener'); };
+
+/* True/false answer controls (word variables) */
+Object.assign(ACT, {
+  'tf-force':b => { const q = curQ(); if (!q) return; const v = b.dataset.v;
+    if (String(q.answerRule || '').trim()) q.answerForce = v === 'either' ? '' : v; else { q.answer = v === 'true'; q.answerForce = ''; }
+    afterBankChange(true); },
+  'tf-rule':b => { const q = curQ(); if (!q) return; q.answerRule = b.dataset.r; if (q.answerForce == null) q.answerForce = ''; afterBankChange(true); },
+});
+
+// One-click overall looks, modeled on teacher-typed tests and AP-style exams.
+const LOOK_SEC = {
+  teacher:{mc:['Multiple Choice', 'Write the letter of the best answer in the blank (T or F for true/false). For “select all that apply,” write every correct letter.'],
+    mid:['Fill-in-the-Blank and Matching', 'Read each item carefully and follow its directions.'],
+    open:['Open-Ended', 'Requirements for Full Credit: write the equation you used, show your substitution with units, and box your final answer with the correct units and significant figures.']},
+  ap:{mc:['Multiple Choice', 'Directions: Each of the questions or incomplete statements below is followed by suggested answers. Select the one that is best in each case.'],
+    mid:['Short Response', 'Directions: Answer each part completely. Justify your answers.'],
+    open:['Free Response', 'Directions: Show your work for each part in the space provided. Clearly label any equations you use and include units. Partial credit is possible.']},
+  '':{mc:['Multiple choice and true/false', 'Circle the best answer. For “select all that apply,” mark every correct choice.'],
+    mid:['Ranking, matching, labeling and fill-in', 'Follow the directions for each item.'],
+    open:['Explain and solve', 'Show your work in the boxes. Include units with every answer.']},
+};
+
+const LOOK_ROMAN = ['I','II','III','IV','V','VI'];
+function lookSections(look){
+  const set = LOOK_SEC[look] || LOOK_SEC[''];
+  let n = 0;
+  (S.config.sections || []).forEach(s => {
+    if (!/^(Part|Section) [IVX]+\b|^New section$/.test(String(s.title || '').trim())) return;
+    const t = s.types || [];
+    const kind = t.some(x => ['multiple-choice','multi-select','true-false'].includes(x)) ? 'mc' : t.some(x => ['numerical','short-answer'].includes(x)) ? 'open' : 'mid';
+    const [name, inst] = set[kind];
+    s.title = `${look ? 'Section' : 'Part'} ${LOOK_ROMAN[n++] || n}: ${name}`;
+    s.instructions = inst;
+    if (look === 'ap' && kind === 'open') s.newPage = true;
+    else if (look !== 'ap' && kind === 'open') s.newPage = false;
+  });
+}
+ACT['apply-look'] = b => {
+  const look = b.dataset.v || '', c = S.config;
+  c.layout = c.layout || defaultLayout();
+  if (look === 'teacher'){
+    Object.assign(c.preview, {font:'Times New Roman', accent:'ink', header:'classic', headRule:'off', secStyle:'none', secColor:'black', secAlign:'left', secInst:'italic', qNum:'dot', qRule:'none', look:'teacher'});
+    c.vis.qPoints = false;
+    c.boxes = [mkBox('work', 'full', 'large', 'blank', '')];
+    c.layout.guessBg = 'blank';
+  } else if (look === 'ap'){
+    Object.assign(c.preview, {font:'Times New Roman', accent:'ink', header:'lines', headRule:'on', secStyle:'thick', secColor:'black', secAlign:'center', secInst:'normal', qNum:'dot', qRule:'none', look:'ap'});
+    c.vis.qPoints = true;
+    c.boxes = [mkBox('work', 'full', 'large', 'blank', '')];
+    c.layout.guessBg = 'blank';
+    if (c.ref) c.ref.position = 'separate';
+  } else {
+    c.preview = Object.assign(defaultPreview(), {scale:c.preview.scale, paper:c.preview.paper, orientation:c.preview.orientation});
+    c.vis.qPoints = true;
+    c.boxes = BOX_PRESETS.guess.list();
+    c.layout.guessBg = 'grid';
+    if (c.ref && c.ref.position === 'separate') c.ref.position = 'end';
+  }
+  lookSections(look);
+  if (look === 'teacher' && !c.brainDump) c.brainDump = {on:false, title:'Brain Dump', text:BRAIN_DEFAULT};
+  afterCfgChange(true);
+  toast(look === 'teacher' ? 'Teacher-made look applied' : look === 'ap' ? 'AP-style look applied' : 'Polished look applied');
+};

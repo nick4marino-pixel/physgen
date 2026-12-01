@@ -101,7 +101,7 @@ function sampleBank(){
       stem:'Four carts roll along a straight track.', criterion:'Rank the carts by the size of their momentum, from greatest to least. Use “=” for ties.',
       vars:[{name:'m1',min:1,max:5,step:1},{name:'v1',min:1,max:6,step:1},{name:'m2',min:1,max:5,step:1},{name:'v2',min:1,max:6,step:1},{name:'m3',min:1,max:5,step:1},{name:'v3',min:1,max:6,step:1},{name:'m4',min:1,max:5,step:1},{name:'v4',min:1,max:6,step:1}],
       items:[{text:'{m1} kg cart at {v1} m/s',value:'m1*v1'},{text:'{m2} kg cart at {v2} m/s',value:'m2*v2'},{text:'{m3} kg cart at {v3} m/s',value:'m3*v3'},{text:'{m4} kg cart at {v4} m/s',value:'m4*v4'}], order:'desc'},
-    {id:'s-match-units', title:'Quantities and SI units', topic:'Units', type:'matching', points:5,
+    {id:'s-match-units', title:'Quantities and SI units', topic:'Measurement & Units', type:'matching', points:5,
       stem:'Match each quantity with its SI unit. One unit is not used.', leftTitle:'Quantity', rightTitle:'SI unit',
       pairs:[{left:'Force',right:'newton (N)'},{left:'Work and energy',right:'joule (J)'},{left:'Electric power',right:'watt (W)'},{left:'Momentum',right:'kg·m/s'},{left:'Electrical resistance',right:'ohm (Ω)'}],
       distractors:'pascal (Pa)'},

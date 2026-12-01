@@ -184,7 +184,10 @@ function shufflePinned(arr, rng){
   return out;
 }
 const decimalsOf = n => { const s = String(n); if (/e/i.test(s)) return null; return (s.split('.')[1] || '').length; };
+const wordList = v => String(v.words ?? '').split(/\s*[|,\n]\s*/).map(w => w.trim()).filter(Boolean);
+const isWordVar = v => v && v.kind === 'word';
 function rollVar(v, rng){
+  if (isWordVar(v)){ const ws = wordList(v); const i = ws.length ? Math.floor(rng() * ws.length) : 0; return {value:i + 1, d:0, word:ws[i] ?? ''}; }
   const a = +v.min, b = (v.max === '' || v.max == null) ? a : +v.max;
   const lo = Math.min(a, b), hi = Math.max(a, b), step = +v.step;
   let d = (v.decimals === '' || v.decimals == null) ? (step > 0 ? decimalsOf(step) : null) : +v.decimals;
@@ -197,21 +200,26 @@ function rollVar(v, rng){
 const VAR_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 // Rolls every variable, retrying until the constraint holds and (when possible) the roll differs from other versions.
 function rollScope(q, rng, used){
-  const vars = (q.vars || []).filter(v => v && v.name && VAR_NAME_RE.test(v.name) && v.min !== '' && isFinite(+v.min));
+  const vars = (q.vars || []).filter(v => v && v.name && VAR_NAME_RE.test(v.name) && (isWordVar(v) ? wordList(v).length : v.min !== '' && isFinite(+v.min)));
   const cons = String(q.constraint || '').trim();
-  const once = () => { const scope = Object.create(null), dec = Object.create(null); vars.forEach(v => { const r = rollVar(v, rng); scope[v.name] = r.value; dec[v.name] = r.d; }); return {scope, dec}; };
+  const rule = String(q.answerRule || '').trim(), force = q.type === 'true-false' && rule && (q.answerForce === 'true' || q.answerForce === 'false') ? q.answerForce === 'true' : null;
+  const once = () => { const scope = Object.create(null), dec = Object.create(null), words = Object.create(null);
+    vars.forEach(v => { const r = rollVar(v, rng); scope[v.name] = r.value; dec[v.name] = r.d; if (isWordVar(v)) words[v.name] = r.word; });
+    vars.forEach(v => { if (!isWordVar(v) || !v.follows || !hasOwn(scope, v.follows) || v.follows === v.name) return; const ws = wordList(v), i = Math.min(ws.length, Math.max(1, scope[v.follows])); scope[v.name] = i; words[v.name] = ws[i - 1] ?? ''; });
+    return {scope, dec, words}; };
+  const fits = r => { if (cons && !Expr.evaluate(cons, r.scope)) return false; if (force !== null && !!Expr.evaluate(rule, r.scope) !== force) return false; return true; };
   if (!vars.length) return Object.assign(once(), {warn:null, err:null});
   let firstOk = null, last = null, err = null;
   for (let a = 0; a < 80; a++){
     const r = once(); last = r;
-    if (cons){ try { if (!Expr.evaluate(cons, r.scope)) continue; } catch (e){ err = e.message; break; } }
+    if (cons || force !== null){ try { if (!fits(r)) continue; } catch (e){ err = e.message; break; } }
     const sig = vars.map(v => r.scope[v.name]).join('|');
     if (!used || !used.has(sig)){ if (used) used.add(sig); return Object.assign(r, {warn:null, err:null}); }
     if (!firstOk) firstOk = r;
   }
   if (err) return Object.assign(last, {warn:null, err:`Constraint: ${err}`});
   if (firstOk) return Object.assign(firstOk, {warn:null, err:null});
-  return Object.assign(last, {warn:`No roll satisfied the constraint "${cons}" after 80 tries. Widen the variable ranges.`, err:null});
+  return Object.assign(last, {warn:force !== null && !cons ? `No choice of words makes the answer ${force ? 'True' : 'False'}. Check the answer rule.` : `No roll satisfied the constraint "${cons}" after 80 tries. Widen the variable ranges.`, err:null});
 }
 
 /* ---------- Number formatting & templates ---------- */
@@ -387,6 +395,8 @@ function usedNames(q){
   (q.pairs || []).forEach(p => { scanText(p.left); scanText(p.right); });
   (q.rubric || []).forEach(s => scanText(s.text));
   if (String(q.constraint || '').trim()) scanExpr(q.constraint);
+  if (String(q.answerRule || '').trim()) try { scanExpr(q.answerRule); } catch {}
+  (q.options || []).forEach(o => { if (String(o.correctIf || '').trim()) try { scanExpr(o.correctIf); } catch {} });
   if (q.type !== 'label-diagram' && q.image && q.image.mode === 'template' && DIAGRAMS[q.image.template]) DIAGRAMS[q.image.template].slots.filter(s => s !== 'mu' || (q.vars || []).some(v => v.name === 'mu')).forEach(s => names.add(s));
   return [...names].filter(n => !/^ans_/.test(n));
 }
@@ -401,15 +411,17 @@ function instantiate(q, rng, cfg, opts){
   for (const v of q.vars || []){
     if (!v.name) continue;
     if (!VAR_NAME_RE.test(v.name)) errors.push(`Variable name "${v.name}" is not valid (letters, digits, _ only)`);
+    else if (isWordVar(v)){ if (!wordList(v).length) errors.push(`Variable ${v.name}: add at least one word`); }
     else if (v.min === '' || !isFinite(+v.min)) errors.push(`Variable ${v.name}: min is not a number`);
   }
   const roll = rollScope(q, rng, opts.used);
   if (roll.err) errors.push(roll.err);
   if (roll.warn) warnings.push(roll.warn);
   const scope = roll.scope, dec = roll.dec, fmt = Object.create(null);
+  Object.keys(roll.words || {}).forEach(n => { const w = roll.words[n]; fmt[n] = () => w; });
   const ctx = {scope, dec, fmt, errors};
   const inst = {q, id:q.id, type:q.type, title:q.title, topic:q.topic, level:q.level || '', standards:q.standards || '', points:questionPoints(q), errors, warnings, modified:mod, constraintWarn:!!roll.warn,
-    vars:(q.vars||[]).filter(v => hasOwn(scope, v.name)).map(v => ({name:v.name, value:scope[v.name], d:dec[v.name], unit:v.unit || ''})), fillPage:!!q.fillPage};
+    vars:(q.vars||[]).filter(v => hasOwn(scope, v.name)).map(v => ({name:v.name, value:scope[v.name], d:dec[v.name], unit:isWordVar(v) ? '' : v.unit || '', word:roll.words && hasOwn(roll.words, v.name) ? roll.words[v.name] : undefined})), fillPage:!!q.fillPage};
   if (q.type === 'numerical'){
     inst.parts = (q.parts || []).map((p, i) => {
       const label = String(p.label || String.fromCharCode(97 + i)).trim();
@@ -448,7 +460,7 @@ function instantiate(q, rng, cfg, opts){
   }
   if (q.type === 'multiple-choice' || q.type === 'multi-select'){
     const multi = q.type === 'multi-select';
-    let o2 = (q.options || []).map((o, ri) => ({o, ri})).filter(({o}) => String(o.text ?? '').trim() !== '').map(({o, ri}) => ({ri, html:tpl(o.text, ctx), plain:tpl(o.text, ctx, true), correct:!!o.correct, pin:!!o.pin, why:String(o.why || '').trim() ? tpl(o.why, ctx) : ''}));
+    let o2 = (q.options || []).map((o, ri) => ({o, ri})).filter(({o}) => String(o.text ?? '').trim() !== '').map(({o, ri}) => ({ri, html:tpl(o.text, ctx), plain:tpl(o.text, ctx, true), correct:String(o.correctIf || '').trim() ? (() => { try { return !!Expr.evaluate(o.correctIf, scope); } catch (e){ errors.push(`Option “${String(o.text).slice(0, 20)}” rule: ${e.message}`); return false; } })() : !!o.correct, pin:!!o.pin, why:String(o.why || '').trim() ? tpl(o.why, ctx) : ''}));
     if (!o2.some(o => o.correct)) errors.push('No option is marked correct.');
     if (o2.length < 2) errors.push('Add at least two options.');
     if (new Set(o2.map(o => o.plain.trim())).size < o2.length) warnings.push('Two options look identical for this roll of the variables.');
@@ -470,7 +482,8 @@ function instantiate(q, rng, cfg, opts){
     if (!q.image || q.image.mode === 'none' || ((q.image.mode === 'upload' || q.image.mode === 'url') && !q.image.src)) errors.push('Choose an image or diagram to label.');
     if (q.labelBank || (M && M.wordBank)) inst.labelBank = shuffle(inst.labels.map(l => l.term), rng);
   }
-  if (q.type === 'true-false'){ inst.answer = q.answer !== false && q.answer !== 'false'; inst.explainFalse = !!q.explainFalse; }
+  if (q.type === 'true-false'){ inst.answer = q.answer !== false && q.answer !== 'false'; inst.explainFalse = !!q.explainFalse;
+    if (String(q.answerRule || '').trim()){ try { inst.answer = !!Expr.evaluate(q.answerRule, scope); } catch (e){ errors.push(`Answer rule: ${e.message}`); } } }
   if (q.type === 'ranking'){
     const items = (q.items || []).filter(it => String(it.text ?? '').trim() !== '').map((it, i) => {
       let value = null;
@@ -660,7 +673,8 @@ function refBlocks(cfg){
   (r.custom || []).forEach(c => { if (c && c.on !== false && (String(c.title || '').trim() || String(c.text || '').trim())) out.push({title:c.title || 'Custom', lines:String(c.text || '').split('\n').filter(l => l.trim())}); });
   return out;
 }
-const FONTS = {'Crimson Pro':"'Crimson Pro', Georgia, serif",'Libre Baskerville':"'Libre Baskerville', Georgia, serif",'Georgia':"Georgia, 'Times New Roman', serif",'Inter':"'Inter', system-ui, sans-serif",'Source Sans 3':"'Source Sans 3', system-ui, sans-serif",'JetBrains Mono':"'JetBrains Mono', ui-monospace, monospace"};
+const FONTS = {'Crimson Pro':"'Crimson Pro', Georgia, serif",'Times New Roman':"'Times New Roman', Times, 'Liberation Serif', 'Tinos', serif",'Libre Baskerville':"'Libre Baskerville', Georgia, serif",'Georgia':"Georgia, 'Times New Roman', serif",'Inter':"'Inter', system-ui, sans-serif",'Source Sans 3':"'Source Sans 3', system-ui, sans-serif",'JetBrains Mono':"'JetBrains Mono', ui-monospace, monospace"};
+const BRAIN_DEFAULT = 'Write down anything you remember about this unit that was not asked on the test: equations, definitions, examples. Every 2 correct new facts earn back 1 lost point (your score cannot go above 100%).';
 const ACCENTS = {cobalt:'#1f4fd8', ink:'#1e293b', crimson:'#b4232c', teal:'#0f766e', plum:'#7e22ce', forest:'#166534', copper:'#b45309', graphite:'#374151'};
 const PAPER = {letter:['8.5in','11in'], a4:['210mm','297mm']};
 const MARGINS = {narrow:0.45, normal:0.6, wide:0.85};
@@ -704,6 +718,7 @@ function headerHTML(ver, cfg, mode, opts){
   if (style === 'minimal') fields = fields.slice(0, 1);
   const fieldRow = fields.map(f => `<span class="f" style="flex:${+f.grow || 1}"><span class="fl">${esc(f.label)}</span><span class="line"></span></span>`).join('') + (score ? `<span class="f f-score"><span class="fl">Score</span>${score}</span>` : '');
   const fr = fieldRow ? `<div class="fields">${fieldRow}</div>` : '';
+  if (style === 'classic') return `<header class="xh xh-classic">${fr}<div class="xh-ctr">${titleBlock}${badge}</div>${dirs}</header>`;
   if (style === 'banner') return `<header class="xh xh-banner"><div class="band">${titleBlock}${badge}</div>${fr}${dirs}</header>`;
   return `<header class="xh xh-${style === 'minimal' ? 'minimal' : 'lines'}"><div class="xh-row">${titleBlock}${badge}</div>${fr}${dirs}</header>`;
 }
@@ -734,7 +749,7 @@ function questionHTML(inst, cfg, mode, extraCls){
   body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst)}`;
   switch (inst.type){
     case 'numerical': {
-      const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span><span class="ansline">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="pu">${esc(p.units)}</span></li>`;
+      const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span><span class="ans-u"><span class="ansline">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="pu">${esc(p.units)}</span></span></li>`;
       if (split && !key) body += inst.parts.map(p => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`)}`).join('');
       else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
       break;
@@ -774,7 +789,9 @@ function questionHTML(inst, cfg, mode, extraCls){
   }
   if (!key && !split) body += boxesHTML(inst.boxes, cfg, '');
   if (!key && inst.fillPage && !inst.boxes.length) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
-  return `<div class="q q-${inst.type}${inst.fillPage && !key ? ' fill' : ''}${extraCls || ''}" data-qid="${esc(inst.id)}"><div class="q-num"><span class="qn-v">${inst.num}</span><span class="qn-d">.</span></div><div class="q-body">${body}</div></div>`;
+  const lineAns = inst.type === 'multiple-choice' || inst.type === 'multi-select' ? inst.options.filter(o => o.correct).map(o => o.letter).join('') : inst.type === 'true-false' ? (inst.answer ? 'T' : 'F') : null;
+  const qBlank = lineAns != null ? `<span class="q-blank">${key ? `<span class="ans">${lineAns}</span>` : ''}</span>` : '';
+  return `<div class="q q-${inst.type}${inst.fillPage && !key ? ' fill' : ''}${extraCls || ''}" data-qid="${esc(inst.id)}"><div class="q-num">${qBlank}<span class="qn-v">${inst.num}</span><span class="qn-d">.</span></div><div class="q-body">${body}</div></div>`;
 }
 function paperOpen(cfg, extra, ver){
   const p = cfg.preview || {}, L = cfg.layout || {};
@@ -785,7 +802,8 @@ function paperOpen(cfg, extra, ver){
   const sf = {compact:0.75, normal:1, spacious:1.35}[L.spacing] || 1;
   const style = `--pw:${land ? h : w};--ph:${land ? w : h};--pm:${MARGINS[L.margins] || MARGINS.normal}in;--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:${scale / 100};--plh:${+p.lineHeight || 1.45};--sf:${sf};--acc:${contrast ? '#000' : (ACCENTS[p.accent] || ACCENTS.cobalt)}`;
   const fx = ` ss-${esc(p.secStyle || 'line')} sc-${esc(p.secColor || 'accent')} sa-${esc(p.secAlign || 'left')} si-${esc(p.secInst || 'italic')} hr-${esc(p.headRule || 'on')} qr-${esc(p.qRule || 'none')} qn-${esc(p.qNum || 'dot')}`;
-  return `<div class="paper sp-${esc(L.spacing || 'normal')}${fx}${contrast ? ' hc' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}"` : ''} style="${style}">`;
+  const lk = p.look === 'teacher' || p.look === 'ap' ? ' look-' + p.look : '';
+  return `<div class="paper sp-${esc(L.spacing || 'normal')}${lk}${fx}${contrast ? ' hc' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}"` : ''} style="${style}">`;
 }
 function footerText(ver, cfg){
   const f = cfg.footer || {};
@@ -817,6 +835,7 @@ function examHTML(ver, cfg, opts){
     else s.items.forEach((it, j) => { const pbq = !first && L.pageBreak === 'question' ? ' pb' : ''; h += questionHTML(it, cfg, 'exam', pbq) + (j === 0 ? '</div>' : ''); first = false; });
     h += `</section>`;
   });
+  if (cfg.brainDump && cfg.brainDump.on) h += `<section class="sec brain"><h2 class="sec-title"><span>${esc(cfg.brainDump.title || 'Brain Dump')}</span></h2><p class="sec-inst">${richText(cfg.brainDump.text || BRAIN_DEFAULT)}</p><div class="brain-space"></div></section>`;
   if (r.position === 'end' || !r.position) h += refSheetHTML(cfg);
   if (r.position === 'separate'){ const rs = refSheetHTML(cfg, true); if (rs) h += `<div class="pb"></div>${rs}`; }
   h += answersHTML(ver, cfg);
@@ -830,7 +849,7 @@ function keyHTML(ver, cfg){
     if (s.sec.title) h += `<tr class="ksec"><td colspan="4">${esc(s.sec.title)}</td></tr>`;
     s.items.forEach(it => {
       let extra = '';
-      if (details && it.vars.length) extra += `<div class="kdet">Given: ${it.vars.map(v => `${esc(v.name)} = ${fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}`).join(', ')}</div>`;
+      if (details && it.vars.length) extra += `<div class="kdet">Given: ${it.vars.map(v => `${esc(v.name)} = ${v.word !== undefined ? esc(v.word) : fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}`).join(', ')}</div>`;
       if (details && it.type === 'numerical') extra += it.parts.map(p => `<div class="kdet">${esc(p.label)}) ${esc(p.raw.expr)} → ${esc(p.subst)}</div>`).join('');
       h += `<tr><td class="kn">${it.num}</td><td><span class="kt">${esc(it.title)}</span><span class="ktype">${TYPE_LABEL[it.type]}${it.level ? ' · ' + LEVEL_LABEL[it.level] : ''}${it.standards ? ' · ' + esc(it.standards) : ''}</span></td><td>${keyAnswer(it)}${extra}</td><td class="kp">${fmtNum(it.points)}</td></tr>`;
     });

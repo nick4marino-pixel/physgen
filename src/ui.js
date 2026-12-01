@@ -319,6 +319,7 @@ const CN = (path, val, attrs = '') => `<input class="inp" type="number" step="an
 const CT = (path, val, rows = 3, attrs = '') => `<textarea class="inp" rows="${rows}" data-c="${path}" ${attrs}>${esc(val ?? '')}</textarea>`;
 const CSEL = (path, val, opts, attrs = '') => `<select class="inp" data-c="${path}" ${attrs}>${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const CCHK = (path, val, label, attrs = '') => `<label class="tog"><input type="checkbox" data-c="${path}" data-kind="bool"${val ? ' checked' : ''} ${attrs}>${label}</label>`;
+const CTA = (path, val, rows = 3, attrs = '') => `<textarea class="inp" data-c="${path}" rows="${rows}" ${attrs}>${esc(val)}</textarea>`;
 
 /* ---------- Work-box editor (shared by the question editor and the Layout tab) ---------- */
 const BOX_HEIGHTS = [['compact','Short'],['standard','Medium'],['large','Tall'],['answer','Answer line']];
@@ -345,6 +346,7 @@ function renameRefs(q, a, b){
   let n = 0; const W = (o, k, f) => { if (o && o[k] != null){ const v = f(o[k]); if (v !== o[k]){ o[k] = v; n++; } } };
   ['stem','explanation','criterion','distractors','extraWords'].forEach(k => W(q, k, tx));
   W(q, 'constraint', ex); W(q.image, 'caption', tx);
+  W(q, 'answerRule', ex); (q.options || []).forEach(o => W(o, 'correctIf', ex)); (q.vars || []).forEach(v => { if (v.follows === a){ v.follows = b; n++; } });
   (q.parts || []).forEach(p => { W(p, 'prompt', tx); W(p, 'expr', ex); });
   (q.options || []).forEach(o => W(o, 'text', tx));
   (q.items || []).forEach(it => { W(it, 'text', tx); W(it, 'value', ex); });
@@ -407,13 +409,19 @@ function renderEditor(){
 
   // variables
   const miss = missingVars(q);
-  h += `<div class="card"><div class="card-h"><span>Randomized variables</span><span class="flex gap-2">${miss.length ? `<button class="btn sm" data-act="add-missing">+ Add ${miss.length} missing</button>` : ''}<button class="btn sm" data-act="add-var">+ Variable</button></span></div><div class="card-b grid gap-2">`;
+  h += `<div class="card"><div class="card-h"><span>Randomized variables</span><span class="flex gap-2">${miss.length ? `<button class="btn sm" data-act="add-missing">+ Add ${miss.length} missing</button>` : ''}<button class="btn sm" data-act="add-var">+ Number</button><button class="btn sm" data-act="add-wordvar" title="A variable that picks a word, like larger or smaller">+ Words</button></span></div><div class="card-b grid gap-2">`;
   if (miss.length) h += `<div class="warn-box">Used in this question but not defined: <b class="mono">${miss.map(esc).join(', ')}</b></div>`;
   if (q.vars.length){
     const cols = 'grid-template-columns:minmax(0,1fr) repeat(4,minmax(0,.8fr)) minmax(0,.8fr) 32px';
-    h += `<div class="rowgrid rowhead" style="${cols}"><span>Name</span><span>Min</span><span>Max</span><span>Step</span><span>Decimals</span><span>Unit</span><span></span></div>`;
-    h += q.vars.map((v, i) => `<div class="rowgrid" style="${cols}">${I(`vars.${i}.name`, v.name, 'class="inp mono" data-varname aria-label="Variable name" spellcheck="false"')}${N(`vars.${i}.min`, v.min, 'aria-label="Min"')}${N(`vars.${i}.max`, v.max, 'aria-label="Max"')}${N(`vars.${i}.step`, v.step, 'aria-label="Step"')}${N(`vars.${i}.decimals`, v.decimals, 'aria-label="Decimals" min="0" max="8"')}${I(`vars.${i}.unit`, v.unit, 'aria-label="Unit"')}${delBtn('del-var', i, 'Remove variable')}</div>`).join('');
-    h += `<p class="help m-0">Each version draws a value from min to max in steps of step, and no two versions get the same set of numbers when the range allows it. Renaming a variable updates it everywhere in this question.</p>`;
+    const numVars = q.vars.filter(v => v.kind !== 'word');
+    if (numVars.length) h += `<div class="rowgrid rowhead" style="${cols}"><span>Name</span><span>Min</span><span>Max</span><span>Step</span><span>Decimals</span><span>Unit</span><span></span></div>`;
+    const wordVars = q.vars.filter(v => v.kind === 'word' && v.name);
+    if (wordVars.length) h += ''; 
+    h += q.vars.map((v, i) => v.kind === 'word'
+      ? `<div class="rowgrid wordrow" style="grid-template-columns:minmax(0,1fr) minmax(0,3.2fr) minmax(0,1.3fr) 32px">${I(`vars.${i}.name`, v.name, 'class="inp mono" data-varname aria-label="Variable name" spellcheck="false"')}${I(`vars.${i}.words`, v.words, 'aria-label="Words to choose from, separated by |" placeholder="larger | smaller" data-rerender')}${SEL(`vars.${i}.follows`, v.follows || '', [['', 'Random word']].concat(wordVars.filter(w => w !== v).map(w => [w.name, `Match ${w.name}`])), 'aria-label="How the word is picked" data-rerender')}${delBtn('del-var', i, 'Remove variable')}</div>`
+      : `<div class="rowgrid" style="${cols}">${I(`vars.${i}.name`, v.name, 'class="inp mono" data-varname aria-label="Variable name" spellcheck="false"')}${N(`vars.${i}.min`, v.min, 'aria-label="Min"')}${N(`vars.${i}.max`, v.max, 'aria-label="Max"')}${N(`vars.${i}.step`, v.step, 'aria-label="Step"')}${N(`vars.${i}.decimals`, v.decimals, 'aria-label="Decimals" min="0" max="8"')}${I(`vars.${i}.unit`, v.unit, 'aria-label="Unit"')}${delBtn('del-var', i, 'Remove variable')}</div>`).join('');
+    if (wordVars.length) h += `<p class="help m-0"><b>Word variables</b> pick one word from the list (separate words with |) for each version, like <code>{change}</code> → “larger” or “smaller”. “Match” keeps two lists in step (larger ↔ stiffer). In formulas and answer rules, a word variable counts as its position: 1 for the first word, 2 for the second.</p>`;
+    if (numVars.length) h += `<p class="help m-0">Each version draws a value from min to max in steps of step, and no two versions get the same set of numbers when the range allows it. Renaming a variable updates it everywhere in this question.</p>`;
   } else h += `<p class="help m-0">No variables. Add one to give each version different numbers.</p>`;
   h += `${F('Constraint (optional): rerolls until this is true', I('constraint', q.constraint, 'class="inp mono" spellcheck="false" placeholder="e.g. m2 > m1 and v0*sind(theta) > 5"'))}</div></div>`;
 
@@ -431,7 +439,7 @@ function renderEditor(){
   if (q.type === 'multiple-choice' || q.type === 'multi-select'){
     h += `<div class="card"><div class="card-h"><span>Options${q.type === 'multi-select' ? ' (mark every correct one)' : ''}</span><button class="btn sm" data-act="add-opt">+ Option</button></div><div class="card-b grid gap-2">`;
     h += `<div class="rowgrid rowhead" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px"><span>Option text</span><span>Correct</span><span>Pin</span><span></span></div>`;
-    h += q.options.map((o, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px">${I(`options.${i}.text`, o.text)}<label class="tog justify-center"><input type="checkbox" data-q="options.${i}.correct" data-kind="bool"${o.correct ? ' checked' : ''} aria-label="Correct"></label><label class="tog justify-center"><input type="checkbox" data-q="options.${i}.pin" data-kind="bool"${o.pin ? ' checked' : ''} aria-label="Keep in place"></label>${delBtn('del-opt', i, 'Remove option')}</div><div class="-mt-1 mb-1">${I(`options.${i}.why`, o.why, `placeholder="Why ${o.correct ? 'this is right' : 'a student might pick this, and why it is wrong'} (optional, shows in the rubric)" aria-label="Explanation for option ${i + 1}" style="min-height:30px;padding:3px 9px;font-size:13px"`)}</div>`).join('');
+    h += q.options.map((o, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px">${I(`options.${i}.text`, o.text)}<label class="tog justify-center"><input type="checkbox" data-q="options.${i}.correct" data-kind="bool"${o.correct ? ' checked' : ''} aria-label="Correct"></label><label class="tog justify-center"><input type="checkbox" data-q="options.${i}.pin" data-kind="bool"${o.pin ? ' checked' : ''} aria-label="Keep in place"></label>${delBtn('del-opt', i, 'Remove option')}</div><div class="-mt-1 mb-1">${(q.vars || []).some(v => v.kind === 'word') ? I(`options.${i}.correctIf`, o.correctIf, 'class="inp mono" spellcheck="false" placeholder="Correct when… (optional rule using word variables, e.g. change == 1)" style="margin-bottom:4px"') : ''}${I(`options.${i}.why`, o.why, `placeholder="Why ${o.correct ? 'this is right' : 'a student might pick this, and why it is wrong'} (optional, shows in the rubric)" aria-label="Explanation for option ${i + 1}" style="min-height:30px;padding:3px 9px;font-size:13px"`)}</div>`).join('');
     h += `<div class="flex flex-wrap gap-x-5 items-end">${CHK('shuffle', q.shuffle !== false, 'Shuffle options in each version')}${F('Layout', SEL('cols', q.cols ?? 'auto', [['auto','Automatic'],['1','One column'],['2','Two columns']]))}${q.type === 'multi-select' ? F('Scoring', SEL('scoring', q.scoring || 'partial', [['partial','Partial credit (right minus wrong)'],['all','All or nothing']])) : ''}</div><p class="help m-0">Pinned options (like “None of the above”) keep their position when shuffling. Options can use <code>{=expr}</code> for calculated distractors. Version M keeps the answer and two distractors.</p></div></div>`;
   }
   if (q.type === 'short-answer'){
@@ -449,7 +457,7 @@ function renderEditor(){
       <div class="paper mini" style="--pf:Georgia;--ps:1;--plh:1.4;--acc:${ACCENTS[S.config.preview.accent] || ACCENTS.cobalt}">${fig}</div></div></div>`;
   }
   if (q.type === 'true-false'){
-    h += `<div class="card"><div class="card-h"><span>Answer</span></div><div class="card-b grid gap-2">${F('The statement is', SEL('answer', q.answer ? 'true' : 'false', [['true','True'],['false','False']], 'data-kind="tf"'))}${CHK('explainFalse', q.explainFalse, 'Add “If false, explain why” lines')}</div></div>`;
+    h += tfAnswerCardHTML(q);
   }
   if (q.type === 'ranking'){
     h += `<div class="card"><div class="card-h"><span>Items to rank</span><button class="btn sm" data-act="add-item">+ Item</button></div><div class="card-b grid gap-2">
@@ -510,7 +518,7 @@ function renderSample(){
   if (inst.errors.length) h += `<div class="err-box"><b>Fix before generating:</b><ul class="m-0 pl-5">${inst.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
   else h += `<div class="ok-box flex items-center gap-2 flex-wrap"><span>Formulas and placeholders check out for this roll.</span>${(q.vars || []).some(v => v && v.name) ? `<button class="btn sm ml-auto" data-act="range-test" title="Try every variable at its smallest and largest value">Test the ranges</button>` : ''}</div>`;
   if (inst.warnings.length) h += `<div class="warn-box"><ul class="m-0 pl-5">${inst.warnings.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
-  if (inst.vars.length) h += `<div class="flex flex-wrap gap-1">${inst.vars.map(v => `<span class="chip mono">${esc(v.name)} = ${fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}</span>`).join('')}</div>`;
+  if (inst.vars.length) h += `<div class="flex flex-wrap gap-1">${inst.vars.map(v => `<span class="chip mono">${esc(v.name)} = ${v.word !== undefined ? `“${esc(v.word)}”` : fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}</span>`).join('')}</div>`;
   const cfg = Object.assign({}, S.config, {vis:{qPoints:true, totalPoints:true, version:true}});
   const style = `--pf:${FONTS[S.config.preview.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[S.config.preview.accent] || ACCENTS.cobalt}`;
   if ((S.ui.sampleView || 'student') === 'student') h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'exam')}</div>`;
@@ -626,15 +634,24 @@ function renderCfg(){
   $('#cfg-panel').innerHTML = h;
 }
 const PRINT_SCOPES = [['exams+keys','Exams and answer keys'],['exams','Exams only'],['exams+sheets','Exams and answer sheets'],['exams+rubrics','Exams and worked rubrics'],['keys','Answer keys only'],['rubrics','Worked rubrics only'],['sheets','Answer sheets only'],['sheetkeys','Answer-sheet keys only']];
+const LOOKS = [['', 'Polished', 'Clean modern layout with answer bubbles and labeled work boxes.'], ['teacher', 'Teacher-made', 'Like a test typed in Word: Times font, “_____ 1.” answer blanks, plain space for work.'], ['ap', 'AP-style', '(A)–(D) choices, boxed directions, each free-response question on its own page.']];
 function lookHTML(){
   const p = S.config.preview, v = S.config.vis;
   const sel = (path, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span>${CSEL(path, val, opts)}</label>`;
-  return `<div class="card"><div class="card-h py-2"><span>Page look</span><button class="btn sm" data-act="reset-layout">Reset look</button></div><div class="card-b grid grid-cols-2 gap-2">
+  const lk = p.look || '', bdmp = S.config.brainDump || {};
+  const looks = LOOKS;
+  return `<div class="card"><div class="card-h py-2"><span>Overall look</span></div><div class="card-b grid gap-2">
+    <div class="grid gap-2">${looks.map(([k, n, d]) => `<button class="look-pick" data-act="apply-look" data-v="${k}" aria-pressed="${lk === k}"><b>${n}${lk === k ? ' ✓' : ''}</b><span class="help">${d}</span></button>`).join('')}</div>
+    <p class="help m-0">Picking a look sets the font, header, section headings, answer blanks and work space together. You can still change any single setting below.</p>
+    <label class="tog"><input type="checkbox" data-c="brainDump.on" data-kind="bool"${bdmp.on ? ' checked' : ''}>Add a “Brain Dump” box at the end</label>
+    ${bdmp.on ? `<label class="fld"><span class="fld-l">Brain Dump directions</span>${CTA('brainDump.text', bdmp.text || BRAIN_DEFAULT, 3)}</label>` : ''}
+  </div></div>
+  <div class="card"><div class="card-h py-2"><span>Page look</span><button class="btn sm" data-act="reset-layout">Reset look</button></div><div class="card-b grid grid-cols-2 gap-2">
     ${sel('preview.font', p.font, Object.keys(FONTS).map(f => [f, f]), 'Font')}
     <label class="fld"><span class="fld-l">Size <span id="scale-lab">${p.scale}%</span></span><input type="range" min="85" max="150" step="5" data-c="preview.scale" data-kind="num" value="${p.scale}" style="width:100%;accent-color:var(--brand);min-height:38px" aria-label="Text size"></label>
     ${sel('preview.lineHeight', p.lineHeight, [[1.25,'Tight'],[1.45,'Normal'],[1.65,'Relaxed'],[1.9,'Double-ish']], 'Line spacing')}
     ${sel('preview.accent', p.accent, Object.keys(ACCENTS).map(a => [a, a[0].toUpperCase() + a.slice(1)]), 'Accent color')}
-    ${sel('preview.header', p.header, [['lines','Name lines'],['boxed','Boxed grid'],['banner','Banner'],['minimal','Minimal'],['none','Title only']], 'Student header')}
+    ${sel('preview.header', p.header, [['lines','Name lines'],['classic','Name line on top, centered title'],['boxed','Boxed grid'],['banner','Banner'],['minimal','Minimal'],['none','Title only']], 'Student header')}
     ${sel('preview.headRule', p.headRule || 'on', [['on','Line under header'],['off','No line']], 'Header line')}
     ${sel('preview.paper', p.paper, [['letter','Letter'],['a4','A4']], 'Paper')}
     ${sel('preview.orientation', p.orientation, [['portrait','Portrait'],['landscape','Landscape']], 'Orientation')}
@@ -741,6 +758,27 @@ function newQuestion(type = 'numerical'){
 }
 function afterBankChange(full){ S.dirty = true; saveSoon(); if (full) renderBank(); else { renderSidebar(); renderSample(); } }
 function afterCfgChange(rerenderCfg){ regen(); saveSoon(); if (rerenderCfg) renderCfg(); renderToolbar(); renderPreview(); }
+/* True/false answer: fixed, or decided by the word variables through a rule */
+function tfAnswerCardHTML(q){
+  const wv = (q.vars || []).filter(v => v.kind === 'word' && v.name && wordList(v).length);
+  const rule = String(q.answerRule || '').trim(), force = q.answerForce || '';
+  let h = `<div class="card"><div class="card-h"><span>Answer</span></div><div class="card-b grid gap-3">`;
+  if (!wv.length){
+    h += F('The statement is', SEL('answer', q.answer ? 'true' : 'false', [['true','True'],['false','False']], 'data-kind="tf"'));
+    h += `<p class="help m-0">Want the answer to flip between versions? Add a <b>+ Words</b> variable above, like <code>change</code> = larger | smaller, and write <code>{change}</code> in the statement.</p>`;
+  } else {
+    const cur = rule ? (force === 'true' ? 'true' : force === 'false' ? 'false' : 'either') : (q.answer ? 'true' : 'false');
+    h += `<div><div class="fld-l mb-1">The statement is</div><div class="seg" role="group" aria-label="Answer">${[['true','True'],['false','False'],['either','Either one, version by version']].map(([k, l]) => `<button data-act="tf-force" data-v="${k}" aria-pressed="${cur === k}"${k === 'either' && !rule ? ' disabled title="Choose a rule below first"' : ''}>${l}</button>`).join('')}</div></div>`;
+    h += F('Rule: the statement is true when…', I('answerRule', q.answerRule, 'class="inp mono" spellcheck="false" placeholder="e.g. change == stiff" data-rerender'));
+    const sugg = [];
+    wv.forEach((a, i) => wv.slice(i + 1).forEach(b => { if (wordList(a).length === wordList(b).length && a.follows !== b.name && b.follows !== a.name) sugg.push([`${a.name} == ${b.name}`, `${a.name} and ${b.name} line up (${wordList(a)[0]} ↔ ${wordList(b)[0]})`]); }));
+    wv.forEach(a => wordList(a).forEach((w, k) => sugg.push([`${a.name} == ${k + 1}`, `${a.name} is “${w}”`])));
+    h += `<div class="flex flex-wrap gap-1 items-center"><span class="help">Quick rules:</span>${sugg.slice(0, 8).map(([r, l]) => `<button class="btn sm" data-act="tf-rule" data-r="${esc(r)}"${rule === r ? ' aria-pressed="true"' : ''}>${esc(l)}</button>`).join('')}</div>`;
+    h += `<p class="help m-0">${rule ? (cur === 'either' ? 'Each version picks words at random, and the answer follows the rule. ' : `Every version picks words that make the statement ${cur === 'true' ? 'true' : 'false'}. `) + 'Change the words or the answer and the other one follows. The live sample shows one version; click <b>Roll new values</b> to see another.' : 'With no rule, the answer stays as chosen and the words do not affect it. Pick a quick rule to link them.'} In rules, a word variable counts as its position in the list (1, 2, …), and you can use <code>==</code>, <code>!=</code>, <code>and</code>, <code>or</code>.</p>`;
+  }
+  h += CHK('explainFalse', q.explainFalse, 'Add “If false, explain why” lines');
+  return h + `</div></div>`;
+}
 function listOp(arrName, op, i, make){
   const q = curQ(); if (!q) return; q[arrName] = q[arrName] || [];
   if (op === 'add') q[arrName].push(make(q[arrName].length)); else q[arrName].splice(i, 1);
@@ -772,6 +810,7 @@ const ACT = {
   'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
   'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
   'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
+  'add-wordvar':() => listOp('vars', 'add', 0, n => ({name:'w' + (n + 1), kind:'word', words:'larger | smaller', follows:'', min:'', max:'', step:'', decimals:'', unit:''})),
   'add-missing':() => { const q = curQ(); if (!q) return; const miss = missingVars(q); miss.forEach(n => q.vars.push({name:n, min:1, max:10, step:1, decimals:'', unit:''})); afterBankChange(true); toast(`Added ${miss.join(', ')}. Set their ranges.`); },
   'del-var':b => listOp('vars', 'del', +b.dataset.i),
   'add-part':() => listOp('parts', 'add', 0, n => ({label:String.fromCharCode(97 + n), prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''})),
@@ -2876,6 +2915,7 @@ function init(){
 /* Put every PhysGen library question into the bank once. Ones the teacher deletes are remembered and not added back. */
 function syncTextbook(){
   if (typeof textbookQuestions !== 'function') return 0;
+  S.bank.forEach(q => { if (q.id === 's-match-units' && q.topic === 'Units') q.topic = 'Measurement & Units'; });
   const seen = new Set(S.meta.tbSeen || []), have = new Set(S.bank.map(q => q.id)); let n = 0;
   textbookQuestions().forEach(raw => { if (seen.has(raw.id)) return; seen.add(raw.id); if (have.has(raw.id)) return; const c = Object.assign({}, raw); delete c.tbKey; const q = normalizeQuestion(clone(c)); q.draft = false; S.bank.push(q); n++; });
   S.meta.tbSeen = [...seen]; if (n){ S.dirty = true; saveSoon(); }

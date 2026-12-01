@@ -22,6 +22,7 @@ function setDocType(t){
 function docSetupHTML(c){
   const t = c.docType || 'test';
   return `<div class="fld"><span class="fld-l">What are you making?</span><div class="seg" role="group" aria-label="Document type">${Object.entries(DOC_TYPES).map(([k, l]) => `<button data-act="doc-type" data-t="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div></div>
+    <div class="fld"><span class="fld-l">Look</span><div class="seg" role="group" aria-label="Overall look">${LOOKS.map(([k, l, d]) => `<button data-act="apply-look" data-v="${k}" aria-pressed="${(c.preview.look || '') === k}" title="${esc(d)}">${l}</button>`).join('')}</div></div>
     ${t !== 'test' ? F('Answers at the back for students', CSEL('answersAtEnd', c.answersAtEnd || 'answers', [['none', 'No answers'], ['answers', 'Final answers only'], ['worked', 'Answers with worked solutions']])) : ''}
     <div class="flex gap-2 flex-wrap items-center"><span class="help">Start new:</span><button class="btn sm" data-act="doc-new" data-t="test">Test…</button><button class="btn sm" data-act="doc-new" data-t="homework">Homework…</button><button class="btn sm" data-act="doc-review"${t === 'test' && (S.gen[0] || {}).count ? ' title="Practice questions that match the test in the generator"' : ' title="Open or build a test first"'}>Review sheet…</button></div>
     <div class="flex gap-2 flex-wrap items-center"><span class="help">For students:</span><button class="btn sm" data-act="practice" title="A self-checking web page: new numbers each try, worked examples, mastery">Practice page…</button></div>`;
@@ -54,15 +55,16 @@ async function docNewDialog(type){
   const r = await modal({title:isHw ? 'New homework set' : 'New test', wide:true,
     body:`<div class="grid gap-3">
       <div class="grid sm:grid-cols-[1fr_120px] gap-2">${F('Title', `<input class="inp" id="dn-title" value="${isHw ? 'Homework: ' : 'Unit test: '}">`)}${F('Problems', `<input class="inp" type="number" id="dn-n" min="1" max="60" value="${isHw ? 10 : 20}">`)}</div>
-      <fieldset class="fld"><legend class="fld-l">Topics</legend><div class="grid sm:grid-cols-2 gap-x-3 gap-y-1" style="max-height:34vh;overflow:auto">${topics.map(t => `<label class="tog"><input type="checkbox" class="dn-t" value="${esc(t)}"><span>${esc(t)} <span class="help">${cnt(t)}${chap(t) ? ' · ' + esc(chap(t)) : ''}</span></span></label>`).join('')}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Topics <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.dn-t'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid sm:grid-cols-2 gap-x-3 gap-y-1" style="max-height:34vh;overflow:auto">${topics.map(t => `<label class="tog"><input type="checkbox" class="dn-t" value="${esc(t)}"><span>${esc(t)} <span class="help">${cnt(t)}${chap(t) ? ' · ' + esc(chap(t)) : ''}</span></span></label>`).join('')}</div></fieldset>
       <div class="grid sm:grid-cols-2 gap-3">
         <fieldset class="fld"><legend class="fld-l">Kinds of questions</legend><div class="flex flex-wrap gap-x-3">${[['numerical', 'Calculations', 1], ['multiple-choice', 'Multiple choice', 1], ['multi-select', 'Multiple select', 0], ['true-false', 'True / false', !isHw], ['short-answer', 'Short answer', 1], ['fill-blank', 'Fill in the blank', 0], ['ranking', 'Ranking', 0], ['matching', 'Matching', 0], ['label-diagram', 'Label a diagram', 0]].map(([v, l, on]) => `<label class="tog"><input type="checkbox" class="dn-ty" value="${v}"${on ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
         <fieldset class="fld"><legend class="fld-l">Heat levels</legend><div class="flex flex-wrap gap-x-3">${LEVELS.map(l => `<label class="tog"><input type="checkbox" class="dn-lv" value="${l}" checked><span>${LEVEL_LABEL[l]}</span></label>`).join('')}<label class="tog"><input type="checkbox" class="dn-lv" value="" checked><span>Not set</span></label></div></fieldset>
       </div>
+      ${F('Look', `<select class="inp" id="dn-look">${LOOKS.map(([k, l, d]) => `<option value="${k}"${(S.config.preview.look || '') === k ? ' selected' : ''}>${l}: ${esc(d)}</option>`).join('')}</select>`)}
       ${isHw ? F('Answers at the back for students', `<select class="inp" id="dn-ans"><option value="answers">Final answers only</option><option value="worked">Answers with worked solutions</option><option value="none">No answers</option></select>`) : ''}
       <p class="help m-0">Questions are picked at random from what matches. You can swap or edit any of them on the preview afterward.</p></div>`,
     actions:[{label:'Cancel', value:null}, {label:isHw ? 'Make homework' : 'Make test', kind:'primary', run:root => {
-      const o = {title:$('#dn-title', root).value.trim(), n:Math.max(1, Math.min(60, +$('#dn-n', root).value || 10)), topics:$$('.dn-t', root).filter(c => c.checked).map(c => c.value), types:$$('.dn-ty', root).filter(c => c.checked).map(c => c.value), levels:$$('.dn-lv', root).filter(c => c.checked).map(c => c.value), ans:isHw ? $('#dn-ans', root).value : 'none'};
+      const o = {title:$('#dn-title', root).value.trim(), n:Math.max(1, Math.min(60, +$('#dn-n', root).value || 10)), topics:$$('.dn-t', root).filter(c => c.checked).map(c => c.value), types:$$('.dn-ty', root).filter(c => c.checked).map(c => c.value), levels:$$('.dn-lv', root).filter(c => c.checked).map(c => c.value), ans:isHw ? $('#dn-ans', root).value : 'none', look:$('#dn-look', root).value};
       if (!o.topics.length){ toast('Pick at least one topic', 'error'); return false; }
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
       return o; }}]});
@@ -77,6 +79,7 @@ async function docNewDialog(type){
   startDoc({title, docType:type, directions:isHw ? DOC_DIRECTIONS.homework : defaultConfig(S.bank, true).directions, versions:isHw ? 1 : 2, seed:rollSeedWord(), selected:picked.map(q => q.id), assign:{}, overrides:{}, mods:[], target:'', courseLevel:'',
     sections:isHw ? [newSection({id:'s1', title:'', instructions:'', types:[], count:0})] : defaultConfig(S.bank, true).sections.map(s => Object.assign({}, s, {count:0, levels:{mild:0, medium:0, spicy:0}})),
     answersAtEnd:r.ans, vis:Object.assign(defaultVis(), isHw ? {totalPoints:false, version:false} : {}), header:Object.assign({}, clone(S.config.header || {}), {fields:docFields(type)})});
+  if (r.look || S.config.preview.look) ACT['apply-look']({dataset:{v:r.look}});
   toast(`${isHw ? 'Homework' : 'Test'} ready with ${picked.length} question${picked.length === 1 ? '' : 's'}${picked.length < r.n ? ` (only ${picked.length} matched)` : ''}`, 'success');
 }
 async function docReviewDialog(){
