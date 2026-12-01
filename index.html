@@ -38,7 +38,7 @@
 @media print{.pv-sb{display:none!important}}
 .board{position:fixed;inset:0;z-index:55;background:#f4f6fb;display:flex;flex-direction:column;color:var(--ink)}
 .board:fullscreen{background:#f4f6fb}
-.bd-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line)}
+.bd-top{position:relative;z-index:10;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 14px;background:#fff;border-bottom:1px solid var(--line)}
 .bd-t{font-size:16px;font-weight:700;margin:0 6px 0 0}
 .bd-dd{position:relative}.bd-dd>summary{list-style:none}.bd-dd>summary::-webkit-details-marker{display:none}
 .bd-pop{position:absolute;left:0;top:calc(100% + 4px);z-index:5;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.14);padding:10px;min-width:260px;display:grid;gap:4px}
@@ -48,9 +48,9 @@
 .bd-grid.with-ans{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}
 @media (max-width:900px){.bd-grid.with-ans{grid-template-columns:1fr}}
 .bd-meta{font:600 calc(15px * var(--bds,1)) Inter,system-ui,sans-serif;color:var(--muted);margin-bottom:8px}
-.paper.board{width:auto;min-height:0;margin:0;padding:1.1em 1.4em;font-size:calc(26px * var(--bds,1));border-radius:14px;line-height:1.45}
-.paper.board .q-num,.paper.board .q-pts,.paper.board .salines,.paper.board .explain{display:none}
-.paper.board .q{margin:0}
+.paper.bd-paper{width:auto;min-height:0;margin:0;padding:1.1em 1.4em;font-size:calc(26px * var(--bds,1));border-radius:14px;line-height:1.45}
+.paper.bd-paper .q-num,.paper.bd-paper .q-pts,.paper.bd-paper .salines,.paper.bd-paper .explain{display:none}
+.paper.bd-paper .q{margin:0}
 .bd-ans{background:#fff;border:2px solid #2f9e5b;border-radius:14px;padding:1em 1.2em;font-size:calc(21px * var(--bds,1));line-height:1.45;box-shadow:0 1px 3px rgba(0,0,0,.08)}
 .bd-ans-h{font:700 .8em Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#1c6b3a}
 .bd-final{font-size:1.2em;font-weight:700;margin:.2em 0 .5em}
@@ -63,7 +63,7 @@
 .bd-big{font-size:18px!important;padding:10px 22px!important}
 .board kbd{font:600 11px Inter,system-ui,sans-serif;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:6px;opacity:.7}
 body.board-on{overflow:hidden}
-@media (max-width:600px){.paper.board{font-size:calc(19px * var(--bds,1))}.bd-stage{padding:14px}}
+@media (max-width:600px){.paper.bd-paper{font-size:calc(19px * var(--bds,1))}.bd-stage{padding:14px}}
 body.board-on #toast-root{bottom:84px}
 @media print{.board{display:none!important}}
 
@@ -6337,7 +6337,7 @@ function bdRender(){
     stage.innerHTML = `<div class="bd-empty">${pool.length ? `<p><b>${pool.length}</b> question${pool.length === 1 ? '' : 's'} ready.</p><button class="btn primary bd-big" data-act="bd-next">🎲 Show a problem</button><p class="help">Shortcuts: N new problem · R new numbers · A answer · ← back · F full screen</p>` : `<p><b>No questions match.</b> Pick a unit and kinds of questions above.</p>`}</div>`;
   } else {
     const q = inst.q, cfg = bdCfg();
-    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob"><div class="bd-meta">Problem ${BD.n} · ${esc(q.topic || 'General')}${q.level ? ` · <span class="lvl lvl-${esc(q.level)}">${LEVEL_ICON[q.level]} ${LEVEL_LABEL[q.level]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'board', null)}${questionHTML(inst, cfg, BD.show ? 'key' : 'exam')}</div></div>${BD.show ? `<aside class="bd-ans" aria-label="Answer key">${bdWorked(inst)}</aside>` : ''}</div>`;
+    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob"><div class="bd-meta">Problem ${BD.n} · ${esc(q.topic || 'General')}${q.level ? ` · <span class="lvl lvl-${esc(q.level)}">${LEVEL_ICON[q.level]} ${LEVEL_LABEL[q.level]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'bd-paper', null)}${questionHTML(inst, cfg, BD.show ? 'key' : 'exam')}</div></div>${BD.show ? `<aside class="bd-ans" aria-label="Answer key">${bdWorked(inst)}</aside>` : ''}</div>`;
   }
   const has = !!BD.cur;
   $('#bd-ans-btn').disabled = !has; $('#bd-rr-btn').disabled = !has; $('#bd-back-btn').disabled = !BD.hist.length;
