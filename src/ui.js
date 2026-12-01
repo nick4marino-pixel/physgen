@@ -540,12 +540,14 @@ function renderSample(){
 function renderBank(){ renderFilters(); renderSidebar(); renderEditor(); }
 
 /* ---------- Workspace 2: generator ---------- */
-const CFG_TABS = [['setup','Setup'],['sections','Sections'],['layout','Style'],['ref','Ref sheet'],['presets','Presets']];
+const CFG_TABS = [['questions','Questions'],['setup','Setup'],['sections','Sections'],['layout','Style'],['ref','Ref sheet'],['presets','Presets']];
 function renderCfg(){
   if (S.ui.simple && S.ui.tab === 'ref') S.ui.tab = 'setup';
-  const tab = S.ui.tab || 'setup', c = S.config;
+  if (!S.meta.pkTab){ S.meta.pkTab = 1; S.ui.tab = 'questions'; }
+  const tab = S.ui.tab || 'questions', c = S.config;
   $('#cfg-tabs').innerHTML = CFG_TABS.map(([k, l]) => `<button role="tab" aria-selected="${k === tab}" data-act="cfg-tab" data-tab="${k}"${k === 'ref' ? ' class="adv"' : ''}>${l}</button>`).join('');
   let h = '';
+  if (tab === 'questions') h = pickerHTML();
   if (tab === 'setup'){
     const sel = new Set(c.selected); const chosen = S.bank.filter(q => sel.has(q.id));
     const byTopic = {}; S.bank.forEach(q => (byTopic[q.topic || 'No topic'] = byTopic[q.topic || 'No topic'] || []).push(q));
@@ -578,11 +580,10 @@ function renderCfg(){
         ${CCHK('avoidUsed', c.avoidUsed, 'Leave out questions used on recorded tests')}
         ${S.history.length ? S.history.slice(0, 8).map((h, i) => `<div class="flex items-center gap-2"><div class="flex-1 min-w-0"><div class="font-semibold truncate">${esc(h.title)}</div><div class="help">${esc(new Date(h.date).toLocaleDateString())} · ${h.ids.length} questions · ${h.versions} version${h.versions === 1 ? '' : 's'}</div></div><button class="btn sm" data-act="hist-retake" data-i="${i}" title="Select fresh questions on the same topics">Make retake</button>${delBtn('hist-del', i, 'Forget this test')}</div>`).join('') : '<p class="help m-0">Nothing saved yet. Save a test to keep it exactly as printed, with its versions, keys and grades, and the bank will show which questions students have seen.</p>'}
       </div></div>
-      <div class="fld"><div class="flex items-center justify-between gap-2"><span class="fld-l">Questions to include</span><span class="flex gap-1"><button class="btn sm" data-act="sel-all">All</button><button class="btn sm" data-act="sel-none">None</button></span></div>
+      <div class="card"><div class="card-h py-2"><span>Questions</span><button class="btn sm primary" data-act="cfg-tab" data-tab="questions">Choose questions</button></div><div class="card-b grid gap-1">
+      <p class="help m-0">${chosen.length} of ${S.bank.length} problems picked · ${fmtNum(chosen.reduce((a, q) => a + questionPoints(q), 0))} pts before section draws. Open <b>Questions</b> to preview problems, drag them onto the test and put them in order.</p>
       ${(() => { const sds = [...new Set(S.gen.flatMap(v => v.sections.flatMap(x => x.items.flatMap(it => splitStd(it.standards).map(stdCanon)))))].sort(); return sds.length ? `<p class="help m-0">Standards on this exam: ${sds.map(c => `<span class="mono" title="${esc(stdTip(c))}">${esc(c)}</span>`).join(', ')}</p>` : ''; })()}
-      <p class="help m-0">${chosen.length} of ${S.bank.length} selected · ${fmtNum(chosen.reduce((a, q) => a + questionPoints(q), 0))} pts before section draws. “Auto” places a question by its section’s types and topics; pick a section to place it yourself.</p></div>
-      <div class="grid gap-3">${Object.keys(byTopic).sort().map(t => { const qs = byTopic[t]; const all = qs.every(q => sel.has(q.id));
-        return `<div class="card"><div class="card-h py-2"><label class="tog font-semibold"><input type="checkbox" data-act="sel-topic" data-topic="${esc(t)}"${all ? ' checked' : ''}>${esc(t)}</label><span class="help">${qs.filter(q => sel.has(q.id)).length}/${qs.length}</span></div><div class="px-3 py-1">${qs.map(q => `<div class="flex items-center gap-2 py-1"><label class="tog flex-1 min-w-0"><input type="checkbox" data-act="sel-one" data-id="${esc(q.id)}"${sel.has(q.id) ? ' checked' : ''}><span class="flex-1 truncate" title="${esc(q.title)}">${esc(q.title)}</span></label>${lvlChip(q.level)}${usedCount(q.id) ? `<span class="chip" title="Used on ${usedCount(q.id)} recorded test${usedCount(q.id) === 1 ? '' : 's'}">used ${usedCount(q.id)}×</span>` : ''}<span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span><select class="inp asg" data-assign="${esc(q.id)}" aria-label="Section for ${esc(q.title)}">${secOpts.replace(`value="${esc((c.assign || {})[q.id] || '')}"`, `value="${esc((c.assign || {})[q.id] || '')}" selected`)}</select></div>`).join('')}</div></div>`; }).join('')}</div>`;
+      </div></div>`;
   }
   if (tab === 'sections'){
     const v = curVer();
@@ -644,6 +645,7 @@ function renderCfg(){
       <div class="flex gap-2 flex-wrap"><button class="btn sm primary" data-act="house-save">Save current look as house style</button>${S.house ? '<button class="btn sm" data-act="house-apply">Apply to this exam</button><button class="btn sm danger" data-act="house-clear">Clear</button>' : ''}</div></div></div>`;
   }
   $('#cfg-panel').innerHTML = h;
+  if (tab === 'questions') pkDockWatch();
 }
 const PRINT_SCOPES = [['exams+keys','Exams and answer keys'],['exams','Exams only'],['exams+sheets','Exams and answer sheets'],['exams+rubrics','Exams and worked rubrics'],['keys','Answer keys only'],['rubrics','Worked rubrics only'],['sheets','Answer sheets only'],['sheetkeys','Answer-sheet keys only']];
 const LOOKS = [['', 'Polished', 'Clean modern layout with answer bubbles and labeled work boxes.'], ['teacher', 'Teacher-made', 'Like a test typed in Word: Times font, “_____ 1.” answer blanks, plain space for work.'], ['ap', 'AP-style', '(A)–(D) choices, boxed directions, each free-response question on its own page.']];
@@ -679,7 +681,7 @@ function lookHTML(){
     ${CCHK('vis.qPoints', v.qPoints, 'Points for each question')}
     ${CCHK('vis.totalPoints', v.totalPoints, 'Total test points')}
     ${CCHK('vis.version', v.version, 'Test version letter')}
-    ${CCHK('vis.noUnits', v.noUnits, 'Hide units after answer blanks (students supply them)')}
+    ${CCHK('vis.noUnits', v.noUnits !== false, 'Students write the units (no unit printed after answer blanks)')}
     <span class="fld-l mt-2">Answer key shows</span>
     ${CCHK('keyDetails', S.config.keyDetails, 'Given values and formulas')}</div></div>`;
 }
@@ -2844,7 +2846,7 @@ Object.assign(ACT, {
 });
 
 /* ---------- Resizable and hideable panels ---------- */
-const PANE_DEF = {bank:320, gen:400, grade:320, lib:340, data:300};
+const PANE_DEF = {bank:320, gen:460, grade:320, lib:340, data:300};
 const PANE_NAME = {bank:'question list', gen:'test setup', grade:'grading tools', lib:'test list', data:'data filters'};
 const paneState = ws => { S.ui.panes = isObj(S.ui.panes) ? S.ui.panes : {}; return S.ui.panes[ws] = isObj(S.ui.panes[ws]) ? S.ui.panes[ws] : {}; };
 const clampW = w => Math.round(Math.max(220, Math.min(w, Math.max(260, innerWidth * 0.55))));

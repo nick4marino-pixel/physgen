@@ -1,0 +1,316 @@
+/* ---------- Test builder: browse the bank, preview a problem, drag it onto the test ---------- */
+const PK = {open:new Set(), ans:new Set(), roll:{}, limit:40, flash:null, flashScroll:false, noClick:0};
+const PKD = {p:null, d:null};
+const pkUI = () => (S.ui.pk = isObj(S.ui.pk) ? S.ui.pk : {q:'', topic:'', type:'', level:'', hide:false, open:{}});
+const PK_IC = {
+  grip:'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="4.5" cy="3" r="1.3"/><circle cx="9.5" cy="3" r="1.3"/><circle cx="4.5" cy="7" r="1.3"/><circle cx="9.5" cy="7" r="1.3"/><circle cx="4.5" cy="11" r="1.3"/><circle cx="9.5" cy="11" r="1.3"/></g></svg>',
+  search:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+  plus:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>',
+  check:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+  x:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  chev:'<svg class="pk-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg>',
+};
+const PK_TYPE_SHORT = {'multiple-choice':'MC', 'multi-select':'Select', 'true-false':'T/F', numerical:'Calc', 'short-answer':'Written', 'fill-blank':'Fill-in', matching:'Match', ranking:'Rank', 'label-diagram':'Label'};
+
+// The test's question list, grouped the way the generator places them into sections
+const pkSecs = c => (c.sections && c.sections.length) ? c.sections : [{id:'all', title:'', types:[], topics:'', count:0, shuffle:true}];
+function pkNatural(q, c){ const s = pkSecs(c).find(s => sectionMatches(s, q)); return s ? s.id : '_other'; }
+const pkLevelSum = s => LEVELS.reduce((a, l) => a + Math.max(0, Math.floor(+((s.levels || {})[l]) || 0)), 0);
+const pkDrawMode = () => +S.config.target > 0 || pkSecs(S.config).some(s => Math.floor(+s.count || 0) > 0 || pkLevelSum(s) > 0);
+function pkGroups(){
+  const c = S.config, by = new Map(S.bank.map(q => [q.id, q])), secs = pkSecs(c);
+  let ids = (c.selected || []).filter(id => by.has(id));
+  if (!c.manualOrder){ const ix = new Map(S.bank.map((q, i) => [q.id, i])); ids = ids.slice().sort((a, b) => ix.get(a) - ix.get(b)); }
+  const secIds = new Set(secs.map(s => s.id)), asg = c.assign || {};
+  const gs = secs.map(sec => ({sec, ids:[]}));
+  const other = {sec:{id:'_other', title:c.includeUnmatched === false ? 'Left off: no section takes these' : 'Additional questions'}, ids:[], other:true};
+  ids.forEach(id => { const q = by.get(id), a = asg[id]; const g = (a && secIds.has(a) ? gs.find(x => x.sec.id === a) : gs.find(x => sectionMatches(x.sec, q))) || other; g.ids.push(id); });
+  if (other.ids.length) gs.push(other);
+  return gs;
+}
+function pkEnsureManual(){
+  const c = S.config; if (c.manualOrder) return;
+  const ix = new Map(S.bank.map((q, i) => [q.id, i])), big = 1e9;
+  c.selected = (c.selected || []).slice().sort((a, b) => (ix.has(a) ? ix.get(a) : big) - (ix.has(b) ? ix.get(b) : big));
+  c.manualOrder = true;
+}
+// Put a question on the test (or move it): into a section, before another question or at the section's end
+function pkPlace(id, secId, beforeId){
+  const c = S.config, q = S.bank.find(x => x.id === id); if (!q) return;
+  const wasOn = (c.selected || []).includes(id);
+  pkEnsureManual();
+  const gs = pkGroups(); gs.forEach(g => { g.ids = g.ids.filter(x => x !== id); });
+  const secIds = new Set(pkSecs(c).map(s => s.id)), nat = pkNatural(q, c);
+  let target = secId && secIds.has(secId) ? secId : nat;
+  c.assign = c.assign || {};
+  if (target === nat) delete c.assign[id]; else c.assign[id] = target;
+  let g = gs.find(x => x.sec.id === target); if (!g){ g = {sec:{id:target}, ids:[]}; gs.push(g); }
+  const i = beforeId ? g.ids.indexOf(beforeId) : -1; if (i >= 0) g.ids.splice(i, 0, id); else g.ids.push(id);
+  const flat = gs.flatMap(x => x.ids), known = new Set(S.bank.map(x => x.id)), fs = new Set(flat);
+  c.selected = flat.concat((c.selected || []).filter(x => !known.has(x) && !fs.has(x)));
+  PK.flash = id; afterCfgChange(true); pkFlashSoon();
+  const sec = pkSecs(c).find(s => s.id === target);
+  if (!wasOn) pkSay(`Added “${q.title}”${sec && sec.title ? ` to ${sec.title.replace(/:.*$/, '')}` : ''}.`);
+}
+function pkRemove(id){
+  const c = S.config, q = S.bank.find(x => x.id === id);
+  c.selected = (c.selected || []).filter(x => x !== id); if (c.assign) delete c.assign[id];
+  afterCfgChange(true);
+  pkSay(`Took “${q ? q.title : 'the question'}” off the test.`);
+}
+function pkSay(msg){ const r = $('#pk-live'); if (r) r.textContent = msg; toast(msg, 'success'); }
+function pkFlashSoon(){
+  requestAnimationFrame(() => {
+    const id = PK.flash; PK.flash = null; if (!id) return;
+    const row = $(`#pk-tray .pk-row[data-id="${CSS.escape(id)}"]`); if (row){ row.classList.add('pk-flash'); row.scrollIntoView({block:'nearest'}); }
+    const qe = $(`#preview .q[data-qid="${CSS.escape(id)}"]`);
+    if (qe){ qe.classList.add('pk-flash'); if (PK.flashScroll) qe.scrollIntoView({block:'center', behavior:'smooth'}); }
+    PK.flashScroll = false;
+  });
+}
+
+/* ---------- The panel ---------- */
+function pickerHTML(){
+  const v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], n = v ? v.count : 0, pts = v ? v.total : 0;
+  return `<div class="pk"><div class="pk-dock" id="pk-dock" aria-hidden="true"><span class="pk-dock-t"><b>Your test</b> · ${n} question${n === 1 ? '' : 's'} · ${fmtNum(pts)} pts</span><span class="pk-dock-drop">Drop here to add it</span><button class="btn sm" data-act="pk-top" tabindex="-1">Show list</button></div>${pkTrayHTML()}${pkBrowseHTML()}<div class="sr-only" aria-live="polite" id="pk-live"></div></div>`;
+}
+function pkTrayHTML(){
+  const c = S.config, gs = pkGroups(), v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], n = gs.reduce((a, g) => a + g.ids.length, 0);
+  const draw = pkDrawMode(), u = pkUI(), by = new Map(S.bank.map(q => [q.id, q]));
+  const onTest = v ? v.count : 0, pts = v ? v.total : 0, nv = Math.max(1, Math.floor(+c.versions || 1));
+  let h = `<section class="pk-tray" id="pk-tray" aria-label="Questions on this test">
+    <div class="pk-tray-h"><div class="min-w-0"><div class="pk-kicker">Your ${esc(docName(c).toLowerCase())}</div>
+      <div class="pk-big">${onTest} question${onTest === 1 ? '' : 's'}<span class="pk-dot">·</span>${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</div>
+      <div class="pk-sub">${draw ? `Each version draws at random from the ${n} below` : nv > 1 ? `${nv} versions, each with its own numbers` : 'Drag to reorder'}</div></div>
+      <button class="btn sm" data-act="pk-blank" title="Start an empty test and pick every question yourself">New blank test</button></div>`;
+  if (draw) h += `<div class="pk-note"><span>Sections are set to draw questions at random, so not every question below lands on each version.</span>${n <= 80 ? `<button class="btn sm" data-act="pk-use-all">Use every question below</button>` : ''}</div>`;
+  const shuf = gs.filter(g => !g.other && g.sec.shuffle && g.ids.length > 1);
+  if (c.manualOrder && shuf.length) h += `<div class="pk-note"><span>${shuf.length === 1 ? esc(shortSec(shuf[0].sec, 0)) + ' mixes its' : 'Some sections mix their'} order on each version.</span><button class="btn sm" data-act="pk-keep-order">Keep my order</button></div>`;
+  if (!n) h += `<div class="pk-empty" data-pk-zone="empty"><div class="pk-empty-ic">${PK_IC.plus}</div><b>Drag problems here</b><span>or press <b>Add</b> on any problem below.</span></div>`;
+  else gs.forEach((g, gi) => {
+    if (g.other && !g.ids.length) return;
+    const lim = u.open && u.open[g.sec.id] ? Infinity : 8, cnt = Math.floor(+g.sec.count || 0), lv = pkLevelSum(g.sec);
+    const chips = [!g.other && lv > 0 && !(+c.target > 0) ? `<span class="pk-chip">draws ${lv} by heat</span>` : '', !g.other && cnt > 0 && cnt < g.ids.length && !lv && !(+c.target > 0) ? `<span class="pk-chip">draws ${cnt} of ${g.ids.length}</span>` : '', !g.other && g.sec.shuffle && g.ids.length > 1 ? `<span class="pk-chip" title="Order is mixed on each version">shuffled</span>` : ''].join('');
+    h += `<div class="pk-grp" data-sec="${esc(g.sec.id)}"><div class="pk-grp-h"><span class="pk-grp-t">${esc(g.other ? g.sec.title : shortSec(g.sec, gi))}</span><span class="pk-grp-n">${g.ids.length}</span>${chips}</div>`;
+    if (!g.ids.length) h += `<div class="pk-slot-empty">Drop problems here</div>`;
+    else h += `<ol class="pk-list">${g.ids.slice(0, lim).map(id => pkRowHTML(by.get(id))).join('')}</ol>${g.ids.length > lim ? `<button class="pk-more" data-act="pk-grp-all" data-sec="${esc(g.sec.id)}">Show all ${g.ids.length}</button>` : ''}`;
+    h += `</div>`;
+  });
+  return h + `</section>`;
+}
+const shortSec = (s, i) => String(s.title || '').trim() || (pkSecs(S.config).length > 1 ? `Section ${i + 1}` : 'Questions');
+function pkRowHTML(q){
+  const pts = questionPoints(q), retired = q.retired;
+  return `<li class="pk-row${retired ? ' off' : ''}" data-pk-drag="test" data-id="${esc(q.id)}">
+    <button class="pk-grip" data-pk-key="${esc(q.id)}" aria-label="Move “${esc(q.title)}”. Use the up and down arrow keys." title="Drag to move">${PK_IC.grip}</button>
+    <button class="pk-row-t" data-act="pk-goto" data-id="${esc(q.id)}" title="Show it on the preview">${esc(q.title || 'Untitled question')}</button>
+    ${retired ? '<span class="pk-chip">retired</span>' : ''}<span class="pk-type t-${esc(q.type)}">${PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
+    <button class="pk-x" data-act="pk-remove" data-id="${esc(q.id)}" aria-label="Take “${esc(q.title)}” off the test" title="Take off the test">${PK_IC.x}</button></li>`;
+}
+function pkBrowseHTML(){
+  const u = pkUI(), topics = [...new Set(S.bank.map(q => q.topic || 'No topic'))];
+  const sel = (id, val, opts, label) => `<select class="inp pk-sel" id="${id}" aria-label="${label}">${opts.map(([k, l]) => `<option value="${esc(k)}"${val === k ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  return `<section class="pk-browse" aria-label="Problem bank">
+    <div class="pk-browse-h"><div class="pk-kicker">Problem bank</div><span class="pk-sub">Click a problem to preview it. Drag it onto your test, or press Add.</span></div>
+    <div class="pk-search">${PK_IC.search}<input id="pk-search" type="search" class="inp" placeholder="Search ${S.bank.length} problems" value="${esc(u.q || '')}" aria-label="Search problems" autocomplete="off"></div>
+    <div class="pk-filters">${sel('pk-topic', u.topic || '', [['', 'All units']].concat(topics.map(t => [t, t])), 'Unit')}${sel('pk-type', u.type || '', [['', 'All kinds']].concat(TYPES.map(t => [t, TYPE_LABEL[t]])), 'Kind of question')}${sel('pk-level', u.level || '', [['', 'Any heat']].concat(LEVELS.map(l => [l, LEVEL_LABEL[l]])), 'Heat level')}</div>
+    <label class="tog pk-hide"><input type="checkbox" id="pk-hide"${u.hide ? ' checked' : ''}>Hide problems already on the test</label>
+    <div id="pk-results">${pkResultsHTML()}</div></section>`;
+}
+function pkMatches(){
+  const u = pkUI(), sel = new Set(S.config.selected || []);
+  const words = String(u.q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  return S.bank.filter(q => {
+    if (q.retired && !sel.has(q.id)) return false;
+    if (u.topic && (q.topic || 'No topic') !== u.topic) return false;
+    if (u.type && q.type !== u.type) return false;
+    if (u.level && q.level !== u.level) return false;
+    if (u.hide && sel.has(q.id)) return false;
+    if (!words.length) return true;
+    const hay = [q.title, q.stem, q.topic, q.chapters, q.standards, TYPE_LABEL[q.type]].join(' ').toLowerCase();
+    return words.every(w => hay.includes(w));
+  });
+}
+function pkResultsHTML(){
+  const list = pkMatches(), shown = list.slice(0, PK.limit), sel = new Set(S.config.selected || []);
+  if (!list.length) return `<div class="pk-none"><b>No problems match.</b><span>Try fewer words or clear a filter.</span>${pkUI().q || pkUI().topic || pkUI().type || pkUI().level || pkUI().hide ? `<button class="btn sm" data-act="pk-clear">Clear search and filters</button>` : ''}</div>`;
+  return `<div class="pk-count">${list.length} problem${list.length === 1 ? '' : 's'}</div><div class="pk-cards">${shown.map(q => pkCardHTML(q, sel.has(q.id))).join('')}</div>${list.length > shown.length ? `<button class="btn sm pk-more-btn" data-act="pk-more">Show ${Math.min(40, list.length - shown.length)} more</button>` : ''}`;
+}
+function pkCardHTML(q, on){
+  const open = PK.open.has(q.id), pts = questionPoints(q), used = typeof usedCount === 'function' ? usedCount(q.id) : 0;
+  return `<article class="pk-card t-${esc(q.type)}${open ? ' open' : ''}${on ? ' on' : ''}" data-pk-drag="bank" data-id="${esc(q.id)}">
+    <div class="pk-card-h"><span class="pk-grip" aria-hidden="true">${PK_IC.grip}</span>
+      <button class="pk-card-t" data-act="pk-toggle" data-id="${esc(q.id)}" aria-expanded="${open}">${PK_IC.chev}<span class="pk-card-tt">${esc(q.title || 'Untitled question')}</span><span class="pk-card-m">${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${used ? ` · used ${used}×` : ''}</span></button>
+      ${lvlChip(q.level)}
+      <button class="pk-add${on ? ' on' : ''}" data-act="${on ? 'pk-remove' : 'pk-add'}" data-id="${esc(q.id)}" aria-label="${on ? `Take “${esc(q.title)}” off the test` : `Add “${esc(q.title)}” to the test`}">${on ? PK_IC.check + 'On test' : PK_IC.plus + 'Add'}</button></div>
+    ${open ? `<div class="pk-card-b">${pkPreviewHTML(q)}</div>` : ''}</article>`;
+}
+function pkPreviewHTML(q){
+  let inst; try { inst = instantiate(q, rngFor('pk', q.id, PK.roll[q.id] || 0), S.config); } catch (e){ return `<div class="err-box">${esc(e.message)}</div>`; }
+  inst.num = 1;
+  const ans = PK.ans.has(q.id), cfg = Object.assign({}, S.config, {vis:Object.assign({}, S.config.vis, {qPoints:true})});
+  const p = S.config.preview || {}, style = `--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[p.accent] || ACCENTS.cobalt}`;
+  const body = ans ? questionHTML(inst, cfg, 'rubric').replace(/<\/div><\/div>$/, rubricBlock(inst) + '</div></div>') : questionHTML(inst, cfg, 'exam');
+  const canRoll = (q.vars || []).some(v => v && v.name);
+  return `${inst.errors.length ? `<div class="err-box">${inst.errors.map(esc).join('<br>')}</div>` : ''}<div class="paper mini pk-paper${(S.config.vis || {}).noUnits !== false ? ' no-pu' : ''}" style="${style}">${body}</div>
+    <div class="pk-card-a"><button class="btn sm" data-act="pk-ans" data-id="${esc(q.id)}" aria-pressed="${ans}">${ans ? 'Hide answer' : 'Show answer'}</button>${canRoll ? `<button class="btn sm" data-act="pk-roll" data-id="${esc(q.id)}" title="See it with other numbers">↻ New numbers</button>` : ''}<button class="btn sm ghost" data-act="go-q" data-id="${esc(q.id)}">Edit in bank</button></div>`;
+}
+function pkRenderResults(){ const r = $('#pk-results'); if (r) r.innerHTML = pkResultsHTML(); }
+function pkCard(id){ const el = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"]`); if (!el) return; const q = S.bank.find(x => x.id === id); if (!q) return; el.outerHTML = pkCardHTML(q, (S.config.selected || []).includes(id)); }
+
+Object.assign(ACT, {
+  'pk-add':b => { PK.flashScroll = true; pkPlace(b.dataset.id, null, null); },
+  'pk-remove':b => pkRemove(b.dataset.id),
+  'pk-toggle':b => { const id = b.dataset.id; if (PK.open.has(id)) PK.open.delete(id); else PK.open.add(id); pkCard(id); const t = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"] .pk-card-t`); if (t) t.focus({preventScroll:true}); },
+  'pk-ans':b => { const id = b.dataset.id; if (PK.ans.has(id)) PK.ans.delete(id); else PK.ans.add(id); pkCard(id); const x = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"] [data-act=pk-ans]`); if (x) x.focus({preventScroll:true}); },
+  'pk-roll':b => { const id = b.dataset.id; PK.roll[id] = (PK.roll[id] || 0) + 1; pkCard(id); const x = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"] [data-act=pk-roll]`); if (x) x.focus({preventScroll:true}); },
+  'pk-more':() => { PK.limit += 40; pkRenderResults(); },
+  'pk-clear':() => { Object.assign(pkUI(), {q:'', topic:'', type:'', level:'', hide:false}); PK.limit = 40; renderCfg(); saveSoon(); },
+  'pk-grp-all':b => { const u = pkUI(); u.open = isObj(u.open) ? u.open : {}; u.open[b.dataset.sec] = 1; renderCfg(); },
+  'pk-top':() => { const pn = $('#cfg-panel'); if (pn) pn.scrollTo({top:0, behavior:'smooth'}); },
+  'pk-goto':b => { const el = $(`#preview .q[data-qid="${CSS.escape(b.dataset.id)}"]`); if (!el){ toast('It isn’t on this version. Sections may be drawing at random, or it’s on another version.'); return; } el.scrollIntoView({block:'center', behavior:'smooth'}); el.classList.remove('pk-flash'); void el.offsetWidth; el.classList.add('pk-flash'); },
+  'pk-keep-order':() => { pkSecs(S.config).forEach(s => { s.shuffle = false; }); afterCfgChange(true); pkSay('Every version now keeps your order.'); },
+  'pk-use-all':() => { const c = S.config; (c.sections || []).forEach(s => { s.count = 0; s.levels = {mild:0, medium:0, spicy:0}; }); c.target = ''; afterCfgChange(true); pkSay('Every question in the list is now on the test.'); },
+  'pk-blank':async () => {
+    if (!await keepCurrent()) return;
+    const secs = defaultConfig(S.bank, true).sections.map(s => Object.assign({}, s, {count:0, levels:{mild:0, medium:0, spicy:0}, shuffle:false}));
+    startDoc({title:'Untitled test', subtitle:'', docType:'test', versions:2, seed:rollSeedWord(), selected:[], assign:{}, overrides:{}, mods:[], target:'', courseLevel:'', sections:secs, manualOrder:true});
+    S.ui.tab = 'questions'; renderCfg(); const s = $('#pk-search'); if (s) s.focus();
+    toast('Blank test ready. Drag problems onto it, or press Add.', 'success');
+  },
+});
+
+/* ---------- Search and filters ---------- */
+document.addEventListener('input', e => {
+  if (e.target.id !== 'pk-search') return;
+  pkUI().q = e.target.value; PK.limit = 40; clearTimeout(PK.t); PK.t = setTimeout(() => { pkRenderResults(); saveSoon(); }, 120);
+});
+document.addEventListener('change', e => {
+  const id = e.target.id, u = pkUI();
+  if (id === 'pk-topic') u.topic = e.target.value; else if (id === 'pk-type') u.type = e.target.value; else if (id === 'pk-level') u.level = e.target.value; else if (id === 'pk-hide') u.hide = e.target.checked; else return;
+  PK.limit = 40; pkRenderResults(); saveSoon();
+});
+// Keyboard: arrow keys move a test question; Enter or Space on a card title opens it (it's a button already)
+document.addEventListener('keydown', e => {
+  const g = e.target.closest && e.target.closest('.pk-grip[data-pk-key]');
+  if (g && (e.key === 'ArrowUp' || e.key === 'ArrowDown')){
+    e.preventDefault(); const id = g.dataset.pkKey, gs = pkGroups();
+    const slots = []; gs.forEach(gr => { gr.ids.forEach(x => slots.push({sec:gr.sec.id, id:x})); slots.push({sec:gr.sec.id, id:null}); });
+    const flat = slots.filter(s => s.id !== id), cur = slots.findIndex(s => s.id === id);
+    let k = slots.slice(0, cur).filter(s => s.id !== id).length + (e.key === 'ArrowUp' ? -1 : 1);
+    if (k < 0 || k >= flat.length) return;
+    const t = flat[k]; pkPlace(id, t.sec, t.id);
+    requestAnimationFrame(() => { const ng = $(`#pk-tray .pk-grip[data-pk-key="${CSS.escape(id)}"]`); if (ng) ng.focus(); });
+    const ix = pkGroups().flatMap(x => x.ids).indexOf(id); const r = $('#pk-live'); if (r) r.textContent = `Moved to position ${ix + 1}.`;
+  }
+  if (e.key === 'Escape' && PKD.d) pkDragEnd();
+});
+
+/* ---------- Drag and drop (mouse, touch and pen) ---------- */
+document.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const src = e.target.closest && e.target.closest('[data-pk-drag]'); if (!src) return;
+  const grip = !!e.target.closest('.pk-grip');
+  if (e.pointerType !== 'mouse' && !grip) return; // on touch, only the grip drags; elsewhere the list scrolls
+  if (!grip && e.target.closest('.pk-add, .pk-x, .pk-card-b, input, select, textarea')) return;
+  if (!grip && src.classList.contains('pk-card') && !e.target.closest('.pk-card-h')) return;
+  PKD.p = {x:e.clientX, y:e.clientY, kind:src.dataset.pkDrag, id:src.dataset.id, pid:e.pointerId};
+  if (grip && e.pointerType !== 'mouse') e.preventDefault();
+}, true);
+document.addEventListener('pointermove', e => {
+  const p = PKD.p; if (!p || e.pointerId !== p.pid) return;
+  if (!PKD.d){ if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 6) return; pkDragStart(); }
+  e.preventDefault(); PKD.d.x = e.clientX; PKD.d.y = e.clientY; pkDragMove();
+}, {passive:false});
+document.addEventListener('pointerup', e => { if (!PKD.p || e.pointerId !== PKD.p.pid) return; if (PKD.d){ const t = PKD.d.t, d = PKD.d; pkDragEnd(); PK.noClick = Date.now(); if (t) pkDrop(d.kind, d.id, t); } PKD.p = null; });
+document.addEventListener('pointercancel', () => { if (PKD.d) pkDragEnd(); PKD.p = null; });
+document.addEventListener('click', e => { if (Date.now() - PK.noClick < 350){ e.preventDefault(); e.stopPropagation(); PK.noClick = 0; } }, true);
+document.addEventListener('dragstart', e => { if (e.target.closest && e.target.closest('[data-pk-drag]')) e.preventDefault(); });
+document.addEventListener('selectstart', e => { if (PKD.d) e.preventDefault(); });
+
+function pkDragStart(){
+  const p = PKD.p, q = S.bank.find(x => x.id === p.id); if (!q){ PKD.p = null; return; }
+  const gh = document.createElement('div'); gh.className = 'pk-ghost' + (p.kind === 'bank' && !(S.config.selected || []).includes(p.id) ? ' add' : '');
+  gh.innerHTML = `${p.kind === 'bank' && !(S.config.selected || []).includes(p.id) ? `<span class="pk-ghost-b">${PK_IC.plus}</span>` : `<span class="pk-ghost-b mv">${PK_IC.grip}</span>`}<span class="pk-ghost-t">${esc(q.title || 'Untitled question')}</span><span class="pk-ghost-m">${esc(TYPE_LABEL[q.type] || '')} · ${fmtNum(questionPoints(q))} pts</span>`;
+  document.body.appendChild(gh);
+  const ind = document.createElement('div'); ind.className = 'pk-ind'; ind.hidden = true; document.body.appendChild(ind);
+  PKD.d = {kind:p.kind, id:p.id, gh, ind, x:p.x, y:p.y, t:null, raf:0};
+  document.body.classList.add('pk-dragging');
+  $$(`[data-pk-drag][data-id="${CSS.escape(p.id)}"]`).forEach(el => el.classList.add('pk-src'));
+  const loop = () => { if (!PKD.d) return; pkAutoScroll(); PKD.d.raf = requestAnimationFrame(loop); }; PKD.d.raf = requestAnimationFrame(loop);
+}
+function pkDragEnd(){
+  const d = PKD.d; if (!d) return;
+  cancelAnimationFrame(d.raf); d.gh.remove(); d.ind.remove(); PKD.d = null;
+  document.body.classList.remove('pk-dragging');
+  $$('.pk-src').forEach(el => el.classList.remove('pk-src')); $$('.pk-over').forEach(el => el.classList.remove('pk-over'));
+}
+function pkDragMove(){
+  const d = PKD.d; if (!d) return;
+  d.gh.style.transform = `translate(${Math.round(d.x + 14)}px, ${Math.round(d.y + 12)}px)`;
+  d.t = pkTarget(d.x, d.y, d.id);
+  $$('.pk-over').forEach(el => el.classList.remove('pk-over'));
+  d.gh.classList.toggle('nodrop', !d.t);
+  if (!d.t){ d.ind.hidden = true; return; }
+  if (d.t.zoneEl) d.t.zoneEl.classList.add('pk-over');
+  if (d.t.line){ const L = d.t.line; Object.assign(d.ind.style, {left:L.x + 'px', top:(L.y - 1.5) + 'px', width:L.w + 'px'}); d.ind.hidden = false; } else d.ind.hidden = true;
+}
+function pkTarget(x, y, id){
+  const el = document.elementFromPoint(x, y); if (!el) return null;
+  const dock = el.closest('#pk-dock.show');
+  if (dock) return {zone:'dock', zoneEl:dock};
+  const tray = el.closest('#pk-tray');
+  if (tray){
+    const tr = tray.getBoundingClientRect(), slots = [];
+    $$('.pk-grp', tray).forEach(g => {
+      const sec = g.dataset.sec, rows = $$('.pk-row', g);
+      rows.forEach(r => { const b = r.getBoundingClientRect(); slots.push({sec, before:r.dataset.id, y:b.top - 2}); });
+      const last = rows[rows.length - 1], es = $('.pk-slot-empty', g);
+      if (last){ const b = last.getBoundingClientRect(); slots.push({sec, before:null, y:b.bottom + 2}); }
+      else if (es){ const b = es.getBoundingClientRect(); slots.push({sec, before:null, y:b.top + b.height / 2, box:es}); }
+    });
+    if (!slots.length) return {zone:'tray', sec:null, before:null, zoneEl:$('.pk-empty', tray) || tray};
+    let best = slots[0]; slots.forEach(s => { if (Math.abs(s.y - y) < Math.abs(best.y - y)) best = s; });
+    return {zone:'tray', sec:best.sec, before:best.before, zoneEl:best.box || null, line:best.box ? null : {x:tr.left + 14, y:best.y, w:tr.width - 28}};
+  }
+  const pvWrap = el.closest('#preview') || (el.closest('[aria-label="Exam preview"]') && $('#preview'));
+  if (pvWrap){
+    const qs = $$('#preview .q[data-qid]').filter(q => q.offsetParent);
+    const paper = $('#preview .paper');
+    if (!qs.length) return {zone:'paper', ref:null, zoneEl:paper || pvWrap};
+    let best = null, bd = Infinity;
+    qs.forEach(q => { const b = q.getBoundingClientRect(); const dd = y < b.top ? b.top - y : y > b.bottom ? y - b.bottom : 0; if (dd < bd){ bd = dd; best = {q, b}; } });
+    const after = y > best.b.top + best.b.height / 2, pr = (paper || best.q).getBoundingClientRect();
+    return {zone:'paper', ref:best.q.dataset.qid, after, zoneEl:paper, line:{x:pr.left + 24, y:after ? best.b.bottom + 4 : best.b.top - 4, w:pr.width - 48}};
+  }
+  return null;
+}
+function pkDrop(kind, id, t){
+  PK.flashScroll = t.zone === 'tray' || t.zone === 'dock';
+  if (t.zone === 'dock'){ pkPlace(id, null, null); return; }
+  if (t.zone === 'tray'){ pkPlace(id, t.sec, t.before); return; }
+  if (!t.ref){ pkPlace(id, null, null); return; }
+  if (t.ref === id) return;
+  const g = pkGroups().find(x => x.ids.includes(t.ref));
+  if (!g){ pkPlace(id, null, null); return; }
+  const rest = g.ids.filter(x => x !== id), i = rest.indexOf(t.ref);
+  pkPlace(id, g.other ? null : g.sec.id, t.after ? (rest[i + 1] || null) : t.ref);
+}
+function pkAutoScroll(){
+  const d = PKD.d; if (!d) return;
+  const areas = [$('#cfg-panel'), $('#preview') && $('#preview').parentElement].filter(Boolean);
+  let moved = false;
+  areas.forEach(a => { const r = a.getBoundingClientRect(); if (d.x < r.left || d.x > r.right || a.scrollHeight <= a.clientHeight) return;
+    const edge = 56; let v = 0; if (d.y < r.top + edge && d.y >= r.top - 20) v = -Math.ceil((r.top + edge - d.y) / 4); else if (d.y > r.bottom - edge && d.y <= r.bottom + 20) v = Math.ceil((d.y - (r.bottom - edge)) / 4);
+    if (v){ a.scrollTop += v; moved = true; } });
+  const se = document.scrollingElement; if (se && se.scrollHeight > innerHeight + 4){ if (d.y < 40) { se.scrollTop -= 12; moved = true; } else if (d.y > innerHeight - 40){ se.scrollTop += 12; moved = true; } }
+  if (moved) pkDragMove();
+}
+
+// A slim summary docks at the top of the panel once the test list scrolls away; it is also a drop target
+function pkDockWatch(){
+  const pn = $('#cfg-panel'), tray = $('#pk-tray'), dock = $('#pk-dock'); if (!pn || !tray || !dock) return;
+  const upd = () => { const t = tray.getBoundingClientRect(), r = pn.getBoundingClientRect(); dock.classList.toggle('show', t.bottom < r.top + 40 || (innerWidth < 1024 && t.bottom < 60)); };
+  if (!pkDockWatch.on){ pkDockWatch.on = 1; pn.addEventListener('scroll', () => pkDockWatch.f && pkDockWatch.f(), {passive:true}); addEventListener('scroll', () => pkDockWatch.f && pkDockWatch.f(), {passive:true}); }
+  pkDockWatch.f = upd; upd();
+}
