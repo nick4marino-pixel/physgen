@@ -69,7 +69,7 @@ async function docNewDialog(type){
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
       return o; }}]});
   if (!r) return;
-  const pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && r.levels.includes(q.level || ''));
+  const pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && r.levels.includes(heatOf(q)));
   if (!pool.length){ toast('No questions match those choices', 'error'); return; }
   if (!await keepCurrent()) return;
   // Spread picks across the chosen topics, then fill up at random

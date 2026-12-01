@@ -10,6 +10,10 @@ const PK_IC = {
   x:'<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6 6 18"/></svg>',
   chev:'<svg class="pk-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg>',
 };
+// Heat as tests use it: the teacher's label, or the students' average once enough of them have rated it
+function pkHeatTitle(q){ const l = heatOf(q), i = heatInfo(q); if (!l) return 'No heat level yet';
+  return heatByStudents(q) ? `${LEVEL_LABEL[l]}, from ${i.n} student rating${i.n === 1 ? '' : 's'}${q.level && q.level !== l ? ` (your label: ${LEVEL_LABEL[q.level]})` : ''}` : `${LEVEL_LABEL[l]}${i.n ? ` · ${i.n} student rating${i.n === 1 ? '' : 's'} so far` : ''}`; }
+const pkHeatTag = q => { const l = heatOf(q); return l ? `<span class="pk-ht pk-ht-${l}" title="${esc(pkHeatTitle(q))}">${LEVEL_ICON[l]}${LEVEL_LABEL[l]}${heatByStudents(q) ? `<span class="pk-ht-s">· ${heatInfo(q).n} student rating${heatInfo(q).n === 1 ? '' : 's'}</span>` : ''}</span>` : '<span class="pk-ht pk-ht-none">No heat</span>'; };
 const PK_TYPE_SHORT = {'multiple-choice':'MC', 'multi-select':'Select', 'true-false':'T/F', numerical:'Calc', 'short-answer':'Written', 'fill-blank':'Fill-in', matching:'Match', ranking:'Rank', 'label-diagram':'Label'};
 
 // The test's question list, grouped the way the generator places them into sections
@@ -81,7 +85,7 @@ function pkTrayHTML(){
   let h = `<section class="pk-tray" id="pk-tray" aria-label="Questions on this test">
     <div class="pk-tray-h"><div class="min-w-0"><div class="pk-kicker">Your ${esc(docName(c).toLowerCase())}</div>
       <div class="pk-big">${onTest} question${onTest === 1 ? '' : 's'}<span class="pk-dot">·</span>${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</div>
-      <div class="pk-sub">${draw ? `Each version draws at random from the ${n} below` : nv > 1 ? `${nv} versions, each with its own numbers` : 'Drag to reorder'}</div></div>
+      <div class="pk-sub">${draw ? `Each version draws at random from the ${n} below` : nv > 1 ? `${nv} versions, each with its own numbers` : 'Drag to reorder'}</div>${pkMixHTML(v)}</div>
       <button class="btn sm" data-act="pk-blank" title="Start an empty test and pick every question yourself">New blank test</button></div>`;
   if (draw) h += `<div class="pk-note"><span>Sections are set to draw questions at random, so not every question below lands on each version.</span>${n <= 80 ? `<button class="btn sm" data-act="pk-use-all">Use every question below</button>` : ''}</div>`;
   const shuf = gs.filter(g => !g.other && g.sec.shuffle && g.ids.length > 1);
@@ -104,7 +108,7 @@ function pkRowHTML(q){
   return `<li class="pk-row${retired ? ' off' : ''}" data-pk-drag="test" data-id="${esc(q.id)}">
     <button class="pk-grip" data-pk-key="${esc(q.id)}" aria-label="Move “${esc(q.title)}”. Use the up and down arrow keys." title="Drag to move">${PK_IC.grip}</button>
     <button class="pk-row-t" data-act="pk-goto" data-id="${esc(q.id)}" title="Show it on the preview">${esc(q.title || 'Untitled question')}</button>
-    ${retired ? '<span class="pk-chip">retired</span>' : ''}<span class="pk-type t-${esc(q.type)}">${PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
+    ${retired ? '<span class="pk-chip">retired</span>' : ''}${heatOf(q) ? `<span class="pk-rh pk-ht-${heatOf(q)}" title="${esc(pkHeatTitle(q))}" aria-label="${esc(pkHeatTitle(q))}">${LEVEL_ICON[heatOf(q)]}</span>` : ''}<span class="pk-type t-${esc(q.type)}">${PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
     <button class="pk-x" data-act="pk-remove" data-id="${esc(q.id)}" aria-label="Take “${esc(q.title)}” off the test" title="Take off the test">${PK_IC.x}</button></li>`;
 }
 function pkBrowseHTML(){
@@ -115,7 +119,36 @@ function pkBrowseHTML(){
     <div class="pk-search">${PK_IC.search}<input id="pk-search" type="search" class="inp" placeholder="Search ${S.bank.length} problems" value="${esc(u.q || '')}" aria-label="Search problems" autocomplete="off"></div>
     <div class="pk-filters">${sel('pk-topic', u.topic || '', [['', 'All units']].concat(topics.map(t => [t, t])), 'Unit')}${sel('pk-type', u.type || '', [['', 'All kinds']].concat(TYPES.map(t => [t, TYPE_LABEL[t]])), 'Kind of question')}${sel('pk-level', u.level || '', [['', 'Any heat']].concat(LEVELS.map(l => [l, LEVEL_LABEL[l]])), 'Heat level')}</div>
     <label class="tog pk-hide"><input type="checkbox" id="pk-hide"${u.hide ? ' checked' : ''}>Hide problems already on the test</label>
+    <div class="pk-pull" id="pk-pull">${pkPullHTML()}</div>
     <div id="pk-results">${pkResultsHTML()}</div></section>`;
+}
+function pkMixHTML(v){
+  const its = v ? v.sections.flatMap(s => s.items) : []; if (!its.length) return '';
+  const k = {mild:0, medium:0, spicy:0, '':0}; its.forEach(it => { k[LEVELS.includes(it.level) ? it.level : '']++; });
+  const seg = l => k[l] ? `<span class="pk-mix-${l || 'none'}" style="flex:${k[l]}"></span>` : '';
+  return `<div class="pk-mix" title="Heat mix on version ${esc(v.letter)}"><div class="pk-mix-bar" aria-hidden="true">${LEVELS.concat('').map(seg).join('')}</div><div class="pk-mix-t">${LEVELS.map(l => `<span class="pk-ht pk-ht-${l}">${LEVEL_ICON[l]}${k[l]} ${l}</span>`).join('')}${k[''] ? `<span class="pk-ht pk-ht-none">${k['']} unrated</span>` : ''}</div></div>`;
+}
+// Pull a set number of mild, medium and spicy problems at random from the ones matching the filters
+function pkPullHTML(){
+  const u = pkUI(), want = isObj(u.pull) ? u.pull : (u.pull = {mild:2, medium:2, spicy:1}), sel = new Set(S.config.selected || []);
+  const cand = pkMatches().filter(q => !sel.has(q.id) && !q.retired), have = {mild:0, medium:0, spicy:0};
+  cand.forEach(q => { const l = heatOf(q); if (have[l] != null) have[l]++; });
+  const tot = LEVELS.reduce((a, l) => a + Math.min(have[l], Math.max(0, Math.floor(+want[l] || 0))), 0);
+  const scope = [pkUI().topic, pkUI().type && TYPE_LABEL[pkUI().type], pkUI().q && `“${pkUI().q}”`].filter(Boolean).join(' · ');
+  return `<div class="pk-pull-h"><b>Pull by heat</b><span class="pk-sub">At random from ${scope ? esc(scope) : 'every unit'}, skipping problems already on the test</span></div>
+    <div class="pk-pull-r">${LEVELS.map(l => `<label class="pk-step"><span class="pk-ht pk-ht-${l}">${LEVEL_ICON[l]}${LEVEL_LABEL[l]}</span><input type="number" class="inp" id="pk-pull-${l}" data-l="${l}" min="0" max="99" value="${Math.max(0, Math.floor(+want[l] || 0))}" aria-label="How many ${LEVEL_LABEL[l].toLowerCase()} problems"><span class="pk-of">of ${have[l]}</span></label>`).join('')}
+    <button class="btn primary sm pk-pull-go" data-act="pk-pull"${tot ? '' : ' disabled'}>${PK_IC.plus}Add ${tot}</button></div>`;
+}
+function pkAddMany(ids){
+  const c = S.config, by = new Map(S.bank.map(q => [q.id, q])), have = new Set(c.selected || []);
+  const add = ids.filter(id => by.has(id) && !have.has(id)); if (!add.length) return 0;
+  pkEnsureManual();
+  const gs = pkGroups();
+  add.forEach(id => { const nat = pkNatural(by.get(id), c); let g = gs.find(x => x.sec.id === nat); if (!g){ g = {sec:{id:nat}, ids:[]}; gs.push(g); } g.ids.push(id); });
+  const flat = gs.flatMap(x => x.ids), known = new Set(S.bank.map(x => x.id)), fs = new Set(flat);
+  c.selected = flat.concat((c.selected || []).filter(x => !known.has(x) && !fs.has(x)));
+  PK.flash = add[0]; afterCfgChange(true); pkFlashSoon();
+  return add.length;
 }
 function pkMatches(){
   const u = pkUI(), sel = new Set(S.config.selected || []);
@@ -124,7 +157,7 @@ function pkMatches(){
     if (q.retired && !sel.has(q.id)) return false;
     if (u.topic && (q.topic || 'No topic') !== u.topic) return false;
     if (u.type && q.type !== u.type) return false;
-    if (u.level && q.level !== u.level) return false;
+    if (u.level && heatOf(q) !== u.level) return false;
     if (u.hide && sel.has(q.id)) return false;
     if (!words.length) return true;
     const hay = [q.title, q.stem, q.topic, q.chapters, q.standards, TYPE_LABEL[q.type]].join(' ').toLowerCase();
@@ -140,8 +173,7 @@ function pkCardHTML(q, on){
   const open = PK.open.has(q.id), pts = questionPoints(q), used = typeof usedCount === 'function' ? usedCount(q.id) : 0;
   return `<article class="pk-card t-${esc(q.type)}${open ? ' open' : ''}${on ? ' on' : ''}" data-pk-drag="bank" data-id="${esc(q.id)}">
     <div class="pk-card-h"><span class="pk-grip" aria-hidden="true">${PK_IC.grip}</span>
-      <button class="pk-card-t" data-act="pk-toggle" data-id="${esc(q.id)}" aria-expanded="${open}">${PK_IC.chev}<span class="pk-card-tt">${esc(q.title || 'Untitled question')}</span><span class="pk-card-m">${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${used ? ` · used ${used}×` : ''}</span></button>
-      ${lvlChip(q.level)}
+      <button class="pk-card-t" data-act="pk-toggle" data-id="${esc(q.id)}" aria-expanded="${open}">${PK_IC.chev}<span class="pk-card-tt">${esc(q.title || 'Untitled question')}</span><span class="pk-card-m">${pkHeatTag(q)}<span class="pk-card-mt">${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${used ? ` · used ${used}×` : ''}</span></span></button>
       <button class="pk-add${on ? ' on' : ''}" data-act="${on ? 'pk-remove' : 'pk-add'}" data-id="${esc(q.id)}" aria-label="${on ? `Take “${esc(q.title)}” off the test` : `Add “${esc(q.title)}” to the test`}">${on ? PK_IC.check + 'On test' : PK_IC.plus + 'Add'}</button></div>
     ${open ? `<div class="pk-card-b">${pkPreviewHTML(q)}</div>` : ''}</article>`;
 }
@@ -155,7 +187,7 @@ function pkPreviewHTML(q){
   return `${inst.errors.length ? `<div class="err-box">${inst.errors.map(esc).join('<br>')}</div>` : ''}<div class="paper mini pk-paper${(S.config.vis || {}).noUnits !== false ? ' no-pu' : ''}" style="${style}">${body}</div>
     <div class="pk-card-a"><button class="btn sm" data-act="pk-ans" data-id="${esc(q.id)}" aria-pressed="${ans}">${ans ? 'Hide answer' : 'Show answer'}</button>${canRoll ? `<button class="btn sm" data-act="pk-roll" data-id="${esc(q.id)}" title="See it with other numbers">↻ New numbers</button>` : ''}<button class="btn sm ghost" data-act="go-q" data-id="${esc(q.id)}">Edit in bank</button></div>`;
 }
-function pkRenderResults(){ const r = $('#pk-results'); if (r) r.innerHTML = pkResultsHTML(); }
+function pkRenderResults(){ const r = $('#pk-results'); if (r) r.innerHTML = pkResultsHTML(); const pl = $('#pk-pull'); if (pl) pl.innerHTML = pkPullHTML(); }
 function pkCard(id){ const el = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"]`); if (!el) return; const q = S.bank.find(x => x.id === id); if (!q) return; el.outerHTML = pkCardHTML(q, (S.config.selected || []).includes(id)); }
 
 Object.assign(ACT, {
@@ -165,6 +197,16 @@ Object.assign(ACT, {
   'pk-ans':b => { const id = b.dataset.id; if (PK.ans.has(id)) PK.ans.delete(id); else PK.ans.add(id); pkCard(id); const x = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"] [data-act=pk-ans]`); if (x) x.focus({preventScroll:true}); },
   'pk-roll':b => { const id = b.dataset.id; PK.roll[id] = (PK.roll[id] || 0) + 1; pkCard(id); const x = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"] [data-act=pk-roll]`); if (x) x.focus({preventScroll:true}); },
   'pk-more':() => { PK.limit += 40; pkRenderResults(); },
+  'pk-pull':() => {
+    const u = pkUI(), want = isObj(u.pull) ? u.pull : {}, sel = new Set(S.config.selected || []);
+    const cand = pkMatches().filter(q => !sel.has(q.id) && !q.retired), picked = [], got = [], short = [];
+    LEVELS.forEach(l => { const n = Math.max(0, Math.floor(+want[l] || 0)); if (!n) return;
+      const pool = shuffle(cand.filter(q => heatOf(q) === l), Math.random).slice(0, n); picked.push(...pool.map(q => q.id));
+      if (pool.length) got.push(`${pool.length} ${l}`); if (pool.length < n) short.push(`${l} (${pool.length} of ${n})`); });
+    if (!picked.length){ toast('No problems match those filters at that heat. Try another unit or clear a filter.', 'error'); return; }
+    PK.flashScroll = true; const n = pkAddMany(picked);
+    pkSay(`Added ${n} problem${n === 1 ? '' : 's'}: ${got.join(', ').replace(/, ([^,]*)$/, ' and $1')}.${short.length ? ` Not enough ${short.join(', ')} matched.` : ''}`);
+  },
   'pk-clear':() => { Object.assign(pkUI(), {q:'', topic:'', type:'', level:'', hide:false}); PK.limit = 40; renderCfg(); saveSoon(); },
   'pk-grp-all':b => { const u = pkUI(); u.open = isObj(u.open) ? u.open : {}; u.open[b.dataset.sec] = 1; renderCfg(); },
   'pk-top':() => { const pn = $('#cfg-panel'); if (pn) pn.scrollTo({top:0, behavior:'smooth'}); },
@@ -184,6 +226,13 @@ Object.assign(ACT, {
 document.addEventListener('input', e => {
   if (e.target.id !== 'pk-search') return;
   pkUI().q = e.target.value; PK.limit = 40; clearTimeout(PK.t); PK.t = setTimeout(() => { pkRenderResults(); saveSoon(); }, 120);
+});
+document.addEventListener('input', e => {
+  const l = e.target.dataset && e.target.dataset.l; if (!l || !/^pk-pull-/.test(e.target.id)) return;
+  const u = pkUI(); u.pull = isObj(u.pull) ? u.pull : {}; u.pull[l] = Math.max(0, Math.min(99, Math.floor(+e.target.value || 0)));
+  const sel = new Set(S.config.selected || []), cand = pkMatches().filter(q => !sel.has(q.id) && !q.retired);
+  const tot = LEVELS.reduce((a, k) => a + Math.min(cand.filter(q => heatOf(q) === k).length, Math.max(0, Math.floor(+u.pull[k] || 0))), 0);
+  const b = $('.pk-pull-go'); if (b){ b.disabled = !tot; b.innerHTML = PK_IC.plus + 'Add ' + tot; } saveSoon();
 });
 document.addEventListener('change', e => {
   const id = e.target.id, u = pkUI();

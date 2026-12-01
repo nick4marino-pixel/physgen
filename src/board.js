@@ -69,7 +69,7 @@ function bdTopics(){ const c = {}; S.bank.forEach(q => { if (q.retired) return; 
 const bdLevel = () => levelOf({courseLevel:bdPrefs().course, levelSet:S.config.levelSet});
 function bdPool(){
   const m = bdPrefs(), T = new Set(m.topics), K = new Set(m.kinds), H = new Set(m.heat), L = bdLevel();
-  return S.bank.filter(q => !q.retired && T.has(q.topic || 'General') && K.has(bdKind(q.type)) && H.has(q.level || '') && levelHas(q.courseLevels, L));
+  return S.bank.filter(q => !q.retired && T.has(q.topic || 'General') && K.has(bdKind(q.type)) && H.has(heatOf(q)) && levelHas(q.courseLevels, L));
 }
 function bdCfg(){ const L = bdPrefs().course; return {courseLevel:L, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
 function bdInst(){

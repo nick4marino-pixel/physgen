@@ -85,7 +85,7 @@ function buildStudyGuide(r, pool0){
   const picked = [], assign = {}, sections = [], short = [];
   LEVELS.forEach(l => {
     const want = r.lv[l].n; if (!want) return;
-    const have = shuffle(pool.filter(q => (q.level || 'medium') === l), Math.random);
+    const have = shuffle(pool.filter(q => (heatOf(q) || 'medium') === l), Math.random);
     // spread across topics
     const byT = r.topics.map(t => have.filter(q => (q.topic || 'General') === t)), got = [];
     while (got.length < want && byT.some(a => a.length)) byT.forEach(a => { if (got.length < want && a.length) got.push(a.shift()); });

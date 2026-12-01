@@ -210,7 +210,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const curQ = () => S.bank.find(q => q.id === S.ui.selId);
 const curVer = () => S.gen.find(g => g.letter === S.ui.ver) || S.gen[0];
 const usedIds = () => new Set(S.history.filter(h => h.id !== S.ui.libId).flatMap(h => h.ids || []));
-function regen(){ S.gen = generateAll(S.bank, effectiveCfg()); S.dirty = false; if (!S.gen.some(g => g.letter === S.ui.ver)) S.ui.ver = 'A'; }
+function regen(){ heatApply(); S.gen = generateAll(S.bank, effectiveCfg()); S.dirty = false; if (!S.gen.some(g => g.letter === S.ui.ver)) S.ui.ver = 'A'; }
 
 /* ---------- Workspace switching ---------- */
 function setWs(ws){
@@ -275,26 +275,26 @@ function renderFilters(){
 }
 function filteredBank(){
   const s = (S.ui.search || '').toLowerCase();
-  return S.bank.filter(q => (!S.ui.ftype || q.type === S.ui.ftype) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !q.level : q.level === S.ui.flevel)) &&
+  return S.bank.filter(q => (!S.ui.ftype || q.type === S.ui.ftype) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !heatOf(q) : heatOf(q) === S.ui.flevel)) &&
     (!s || [q.title, q.topic, q.stem, q.standards, q.chapters].join(' ').toLowerCase().includes(s)));
 }
 const plainText = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\[\[([\s\S]*?)\]\]/g, '___').replace(/\s+/g, ' ').trim();
 const markHit = (text, q) => { const e = esc(text); if (!q) return e; const i = text.toLowerCase().indexOf(q); if (i < 0) return e; return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); };
-function qGroupKey(q, g){ if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return q.level ? LEVEL_LABEL[q.level] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } return q.topic || 'No topic'; }
+function qGroupKey(q, g){ if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } return q.topic || 'No topic'; }
 function qItemHTML(q, g, srch){
   const pts = questionPoints(q), im = q.image || {}, prev = plainText(q.stem);
   const flags = (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
     + (im.mode === 'template' || im.mode === 'graph' ? '<span class="qic" title="Live diagram" aria-label="Live diagram">' + ico('diagram', 13) + '</span>' : (im.mode === 'upload' || im.mode === 'url') && im.src ? '<span title="Has a picture" aria-label="Has a picture" class="qic">' + ico('image', 13) + '</span>' : '');
   return `<button class="qitem" data-act="sel-q" data-id="${esc(q.id)}" aria-current="${q.id === S.ui.selId}" tabindex="${q.id === S.ui.selId ? 0 : -1}">
     <span class="qt">${markHit(q.title || 'Untitled question', srch)}</span>${prev ? `<span class="qprev">${markHit(prev.length > 140 ? prev.slice(0, 140) + '…' : prev, srch)}</span>` : ''}
-    <span class="qmeta">${g !== 'type' ? `<span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span>` : ''}${g !== 'topic' && q.topic ? `<span>${esc(q.topic)}</span>` : ''}${g !== 'level' && q.level ? `<span class="heat" title="${LEVEL_LABEL[q.level]}" aria-label="${LEVEL_LABEL[q.level]}">${LEVEL_ICON[q.level]}</span>` : ''}${flags}<span class="pts">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</span></span></button>`;
+    <span class="qmeta">${g !== 'type' ? `<span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span>` : ''}${g !== 'topic' && q.topic ? `<span>${esc(q.topic)}</span>` : ''}${g !== 'level' && heatOf(q) ? `<span class="heat" title="${LEVEL_LABEL[heatOf(q)]}${heatByStudents(q) ? ' (from student ratings)' : ''}" aria-label="${LEVEL_LABEL[heatOf(q)]}">${LEVEL_ICON[heatOf(q)]}</span>` : ''}${flags}<span class="pts">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</span></span></button>`;
 }
 function renderSidebar(){
   let list = filteredBank(); const g = S.ui.qgroup || 'topic', srch = (S.ui.search || '').toLowerCase().trim(), sort = S.ui.qsort || '';
   const nf = ['ftype', 'ftopic', 'flevel'].filter(k => S.ui[k]).length; const fc = $('#q-fcount'); if (fc) fc.textContent = nf ? String(nf) : ''; const cl = $('#q-clear'); if (cl) cl.hidden = !nf;
   if (sort === 'title') list = list.slice().sort((a, b) => String(a.title).localeCompare(String(b.title)));
   else if (sort === 'pts') list = list.slice().sort((a, b) => questionPoints(b) - questionPoints(a));
-  else if (sort === 'level') list = list.slice().sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level));
+  else if (sort === 'level') list = list.slice().sort((a, b) => LEVELS.indexOf(heatOf(a)) - LEVELS.indexOf(heatOf(b)));
   $('#q-count').textContent = `${list.length} of ${S.bank.length} questions`;
   const box = $('#q-list'); S.ui.qcol = isObj(S.ui.qcol) ? S.ui.qcol : {};
   if (!list.length){ box.innerHTML = `<p class="help p-3">No questions match. Clear the search or filters, or add a new question.</p>`; return; }
@@ -381,6 +381,7 @@ function renderEditor(){
       ${F('Heat level', SEL('level', q.level, [['','Not set'],['mild','Mild'],['medium','Medium'],['spicy','Spicy']]))}
       ${F('PA STEELS standards (comma-separated)', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}
     </div>
+    ${heatNoteHTML(q)}
     ${F('Textbook chapter (optional, for finding it later)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
@@ -596,7 +597,7 @@ function renderCfg(){
       ${F('Topics (comma-separated, blank = any)', CI(`sections.${i}.topics`, s.topics, 'placeholder="Kinematics, Momentum"'))}
       <div class="fld"><span class="fld-l">Standards (blank = any)</span><div class="flex gap-2">${CI(`sections.${i}.standards`, s.standards, 'placeholder="3.2.9-12.I" class="inp mono flex-1"')}<button class="btn sm" data-act="std-sec" data-i="${i}">Browse…</button></div></div>
       <div class="grid grid-cols-2 gap-3">${F('Draw this many (0 = all)', CN(`sections.${i}.count`, s.count, 'min="0"'))}${F('Points each (blank = own)', CN(`sections.${i}.pts`, s.pts, 'min="0"'))}</div>
-      <div class="fld"><span class="fld-l">Or draw by heat level (overrides the count above)</span><div class="grid grid-cols-3 gap-2">${LEVELS.map(l => `<label class="fld"><span class="lvl lvl-${l} self-start">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>${CN(`sections.${i}.levels.${l}`, (s.levels || {})[l] || 0, 'min="0"')}</label>`).join('')}</div></div>
+      <div class="fld"><span class="fld-l">Or draw by heat level (overrides the count above). Student ratings count once enough are in.</span><div class="grid grid-cols-3 gap-2">${LEVELS.map(l => `<label class="fld"><span class="lvl lvl-${l} self-start">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>${CN(`sections.${i}.levels.${l}`, (s.levels || {})[l] || 0, 'min="0"')}</label>`).join('')}</div></div>
       <div class="grid grid-cols-3 gap-2">${F('Spacing', CSEL(`sections.${i}.spacing`, s.spacing || '', [['','Exam default'],['compact','Compact'],['normal','Normal'],['spacious','Spacious']]))}${F('Columns', CSEL(`sections.${i}.cols`, s.cols || 1, [[1,'One'],[2,'Two']]))}${F('Work boxes', CSEL(`sections.${i}.boxes`, s.boxes || '', [['','Exam default']].concat(Object.keys(BOX_PRESETS).map(k => [k, BOX_PRESETS[k].name]))))}</div>
       <div class="flex flex-wrap gap-x-4">${CCHK(`sections.${i}.shuffle`, s.shuffle, 'Shuffle order per version')}${CCHK(`sections.${i}.newPage`, s.newPage, 'Start on a new page')}</div>
     </div></div>`).join('');
@@ -2501,11 +2502,11 @@ async function dupDialog(){
 }
 
 /* ---------- Workspace 5: question data ---------- */
-const DATA_VIEWS = [['q','Questions'],['t','Tests'],['s','Students'],['std','Standards']];
+const DATA_VIEWS = [['q','Questions'],['r','Ratings'],['t','Tests'],['s','Students'],['std','Standards']];
 function renderData(){
   if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q';
   const v = S.ui.dview || 'q';
-  if (v === 't') renderDataTests(); else if (v === 's') renderDataStudents(); else if (v === 'std') renderDataStandards(); else renderDataQuestions();
+  if (v === 't') renderDataTests(); else if (v === 'r') renderDataRatings(); else if (v === 's') renderDataStudents(); else if (v === 'std') renderDataStandards(); else renderDataQuestions();
   $('#data-side').insertAdjacentHTML('afterbegin', `<div class="seg" role="group" aria-label="Data view">${DATA_VIEWS.map(([k, l]) => `<button data-act="data-view" data-v="${k}" aria-pressed="${v === k}"${k === 't' ? ' class="adv"' : ''}>${l}</button>`).join('')}</div>`);
 }
 const rpbChip = x => `<span class="stat ${x < 0.15 ? 'lo' : x >= 0.25 ? 'hi' : ''}" title="How well this question separates students who did well on the rest of the test from those who did not (−1 to 1)">${x < 0 ? 'Check key' : x < 0.15 ? 'Weak' : x < 0.25 ? 'OK' : 'Strong'} ${x.toFixed(2)}</span>`;
@@ -2913,6 +2914,7 @@ function init(){
   S.meta = isObj(load(LS.meta, {})) ? load(LS.meta, {}) : {};
   S.adj = isObj(load(LS.adj, {})) ? load(LS.adj, {}) : {};
   S.diagrams = Array.isArray(load(LS.diagrams, [])) ? load(LS.diagrams, []) : []; drawSync();
+  heatApply(); heatAutoSync();
   if (!S.meta.device) S.meta.device = uid();
   if (!S.meta.firstUse) S.meta.firstUse = new Date().toISOString();
   if (firstRun && !S.meta.startChosen) setTimeout(welcomeDialog, 300);

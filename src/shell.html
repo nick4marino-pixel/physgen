@@ -1751,6 +1751,48 @@ body.pk-dragging .pk-dock.show{border:2px dashed var(--brand);border-radius:12px
 body.pk-dragging .pk-dock.show .pk-dock-t,body.pk-dragging .pk-dock.show .btn{display:none}
 body.pk-dragging .pk-dock.show .pk-dock-drop{display:block;text-align:center}
 .pk-dock.pk-over{background:var(--brand)!important;}.pk-dock.pk-over .pk-dock-drop{color:#fff}
+/* heat tags, mix, pull-by-heat, ratings */
+.pk-card-m{display:flex;align-items:center;gap:6px;min-width:0}
+.pk-card-mt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pk-ht{display:inline-flex;align-items:center;gap:3px;flex:none;font-size:11.5px;font-weight:650;white-space:nowrap}
+.pk-ht .pep .ic{width:11px;height:11px}
+.pk-ht-mild{color:#1c6b3a}.pk-ht-medium{color:#8a5200}.pk-ht-spicy{color:#a3260f}.pk-ht-none{color:var(--muted);font-weight:500}
+.pk-ht-s{font-weight:500;color:var(--muted);margin-left:3px}
+.pk-card-mt::before{content:'· ';color:var(--muted)}
+.pk-rh{flex:none;display:inline-flex}.pk-rh .pep .ic{width:10px;height:10px}
+.pk-mix{margin-top:8px;display:grid;gap:5px;max-width:300px}
+.pk-mix-bar{display:flex;height:6px;border-radius:99px;overflow:hidden;background:#e6eaf2;gap:2px}
+.pk-mix-bar span{display:block;height:100%}
+.pk-mix-mild{background:#3fb37a}.pk-mix-medium{background:#f0b23e}.pk-mix-spicy{background:#e8603f}.pk-mix-none{background:#c9d0dc}
+.pk-mix-t{display:flex;flex-wrap:wrap;gap:4px 10px}
+.pk-pull{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:linear-gradient(180deg,rgba(232,96,63,.05),transparent 80%),var(--panel);display:grid;gap:8px}
+.pk-pull-h{display:flex;flex-direction:column;gap:1px}
+.pk-pull-h b{font-size:13.5px}
+.pk-pull-r{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+.pk-step{display:grid;grid-template-columns:auto;gap:3px;flex:1 1 70px;min-width:70px}
+.pk-step .inp{min-height:34px;padding:4px 8px;font-size:14px;font-weight:600;width:100%}
+.pk-of{font-size:11px;color:var(--muted)}
+.pk-pull-go{flex:none;align-self:flex-start;margin-top:19px;min-height:34px;display:inline-flex;align-items:center;gap:4px}
+.pk-pull-go svg{width:14px;height:14px}
+.heat-steps{margin:0;padding-left:1.4em;display:grid;gap:10px;list-style:decimal}.heat-steps li::marker{font-weight:700;color:var(--brand)}.heat-steps a{color:var(--brand);text-decoration:underline;font-weight:600}
+#data-side .seg{flex-wrap:wrap}#data-side .seg button{flex:1 0 30%;border-bottom:1px solid var(--line)}
+.heat-steps li{padding-left:2px}
+.heat-code{display:flex;gap:8px;align-items:flex-start;margin-top:6px}
+.heat-code textarea{font-size:11.5px;flex:1;min-height:110px}
+.heat-note{display:grid;gap:6px;padding:8px 10px;border:1px dashed var(--line);border-radius:10px;background:var(--soft)}
+.hb{display:inline-flex;align-items:center;gap:6px}
+.hb-bar{display:flex;width:90px;height:8px;border-radius:99px;overflow:hidden;background:#e6eaf2;gap:1px}
+.hb-bar span{display:block;height:100%}
+.hb-mild{background:#3fb37a}.hb-medium{background:#f0b23e}.hb-spicy{background:#e8603f}
+.hb-t{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.heat-dot{width:9px;height:9px;border-radius:50%;background:#30a46c;flex:none}.heat-dot.bad{background:#e5484d}
+.heat-tab td{vertical-align:middle}
+.tx-ok{color:#1c7a45;font-weight:600}
+html.dk .pk-ht-mild{color:#8fd3a9}html.dk .pk-ht-medium{color:#f0c27a}html.dk .pk-ht-spicy{color:#ff9b85}
+html.dk .pk-mix-bar,html.dk .hb-bar{background:#3a3a3c}
+html.dk .pk-pull{background:linear-gradient(180deg,rgba(255,138,92,.07),transparent 80%),var(--panel)}
+html.dk .tx-ok{color:#30d158}
+@media (max-width:520px){.pk-pull-go{margin-top:0;width:100%;justify-content:center}}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',t==='dark'||(t==='auto'&&!!m&&m.matches))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t}})()</script>

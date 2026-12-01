@@ -3,6 +3,17 @@ const TYPES = ['numerical','multiple-choice','multi-select','true-false','rankin
 const TYPE_LABEL = {numerical:'Numerical','multiple-choice':'Multiple choice','multi-select':'Multiple select','true-false':'True / false',ranking:'Ranking',matching:'Matching','fill-blank':'Fill in the blank','short-answer':'Short answer','label-diagram':'Label a diagram'};
 const LEVELS = ['mild','medium','spicy'];
 const LEVEL_LABEL = {mild:'Mild', medium:'Medium', spicy:'Spicy'};
+// Student heat ratings. HEAT.counts[id] = [mild, medium, spicy] from the teacher's ratings sheet.
+// Once a question has HEAT.min ratings, the students' average sets the heat level tests draw by (unless the teacher locks it).
+const HEAT = {counts:{}, use:true, min:5};
+function heatInfo(q){
+  const c = q && HEAT.counts[q.id], n = c ? (+c[0] || 0) + (+c[1] || 0) + (+c[2] || 0) : 0;
+  if (!n) return {n:0, c:[0, 0, 0], avg:0, lvl:''};
+  const avg = ((+c[0] || 0) + 2 * (+c[1] || 0) + 3 * (+c[2] || 0)) / n;
+  return {n, c:[+c[0] || 0, +c[1] || 0, +c[2] || 0], avg, lvl:avg < 5 / 3 ? 'mild' : avg < 7 / 3 ? 'medium' : 'spicy'};
+}
+const heatByStudents = q => !!(q && HEAT.use && !q.heatLock && heatInfo(q).n >= HEAT.min);
+function heatOf(q){ if (!q) return ''; return heatByStudents(q) ? heatInfo(q).lvl : (q.level || ''); }
 const IC = {
   dice:'<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
@@ -451,7 +462,7 @@ function instantiate(q, rng, cfg, opts){
   const scope = roll.scope, dec = roll.dec, fmt = Object.create(null);
   Object.keys(roll.words || {}).forEach(n => { const w = roll.words[n]; fmt[n] = () => w; });
   const ctx = {scope, dec, fmt, errors};
-  const inst = {q, id:q.id, type:q.type, title:q.title, topic:q.topic, level:q.level || '', standards:q.standards || '', points:questionPoints(q), errors, warnings, modified:mod, constraintWarn:!!roll.warn,
+  const inst = {q, id:q.id, type:q.type, title:q.title, topic:q.topic, level:heatOf(q), standards:q.standards || '', points:questionPoints(q), errors, warnings, modified:mod, constraintWarn:!!roll.warn,
     vars:(q.vars||[]).filter(v => hasOwn(scope, v.name)).map(v => ({name:v.name, value:scope[v.name], d:dec[v.name], unit:isWordVar(v) ? '' : v.unit || '', word:roll.words && hasOwn(roll.words, v.name) ? roll.words[v.name] : undefined})), fillPage:!!q.fillPage};
   if (q.type === 'numerical'){
     inst.parts = (q.parts || []).map((p, i) => {
@@ -635,7 +646,7 @@ function generateVersion(bank, cfg, letter, used, modified){
     if (!target && levelSum(sec) > 0){ // draw by heat level: mild / medium / spicy
       const pr = pr0(), picked = new Set();
       LEVELS.forEach(l => { const n = Math.max(0, Math.floor(+((sec.levels || {})[l]) || 0)); if (!n) return;
-        const have = qs.filter(q => q.level === l);
+        const have = qs.filter(q => heatOf(q) === l);
         if (have.length < n) notes.push(`${sec.title || 'A section'} asks for ${n} ${LEVEL_LABEL[l].toLowerCase()} question${n === 1 ? '' : 's'} but only ${have.length} ${have.length === 1 ? 'is' : 'are'} available.`);
         shuffle(have, pr).slice(0, n).forEach(q => picked.add(q.id)); });
       qs = qs.filter(q => picked.has(q.id));
