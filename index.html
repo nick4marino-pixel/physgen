@@ -9533,7 +9533,7 @@ const HELP = {
     ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and a count of how many they’ve done and got right on the first try. Make it an assignment with a certificate, or a practice set with no certificate that goes through every problem once. Students can also study with a group: everyone who types the same group code gets the same problems with the same numbers.'],
     ['Choosing the problems', 'Under “Problems in the set”, uncheck any problem to take it out, or search to add one from anywhere in your bank. Every page you make is saved under “Your practice pages” at the top of the window. Pick one to add or remove problems or change its settings, then update it and post the new link. Students who open the new link keep their progress, and the old link keeps working with the old problems.'],
     ['What students see', 'Students can tap “All problems” to scroll or search every problem in the set and jump to the one they want, with a mark for each one they’ve done. Leaving a problem they haven’t finished counts as a skip, so the skip limit you set still holds.'],
-    ['Posting the link in Google Classroom', 'Google Classroom takes links up to 2,024 characters. Problems that come with PhysGen travel in the link as a short code, so even the biggest unit fits, and so do two units together. Your own problems and ones you edited travel in full, about 250 characters each, so a set with many of them can run over. PhysGen tells you when a link is too long for Classroom. Then take some problems out, split the set into two pages, or share the file instead. Links you made before this change are long; open the page under Your practice pages and update it to get a short link, and students keep their progress.'],
+    ['Posting the link in Google Classroom', 'Google Classroom takes links up to 2,024 characters. Problems that come with PhysGen travel in the link as a short code, so even the biggest unit fits, and so do two units together. When you edit one of those, only your changes travel, so a small fix to the wording or a diagram adds just a little. Your own problems travel in full, about 250 characters each and more with a diagram, so a set with many of them can run over. PhysGen tells you when a link is too long for Classroom. Then take some problems out, split the set into two pages, or share the file instead. Links you made before this change are long; open the page under Your practice pages and update it to get a short link, and students keep their progress.'],
     ['Sharing with colleagues', 'Share with a colleague sends questions or a whole test as a link or a file. When a colleague’s copy comes in, PhysGen shows what’s new, what’s updated and what changed on both sides, and you keep yours, theirs or both. Nothing of yours is replaced without asking, and Undo puts everything back.'],
   ]],
   bank:['Question bank', [
@@ -14510,13 +14510,14 @@ const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-fa
 const GC_MAX = 2024; // Google Classroom refuses a link longer than this (its limit for a link attachment)
 // What to tell the teacher when a link is over that limit
 const gcFitNote = len => `<span class="pp-fit">${ico('check', 15)} ${len.toLocaleString()} characters. Fits in Google Classroom, which takes links up to 2,024.</span>`;
-const gcLongNote = (len, own) => `<div class="warn-box pp-long"><b>Too long for Google Classroom.</b> This link is ${len.toLocaleString()} characters, and Classroom only takes links up to 2,024, so it shows an error when you attach it. ${own.length ? `${own.length} of the problems ${own.length === 1 ? 'is your own or one you edited, and it goes' : 'are your own or ones you edited, and those go'} inside the link in full, about 250 characters each. ` : ''}Take some problems out or split them into two pages, or share the file below instead. The link still works by email or on a website.${own.length ? `<details class="pp-long-list"><summary>Which problems go in full</summary><ul>${own.slice(0, 40).map(q => `<li>${esc(q.title || 'Untitled question')}</li>`).join('')}${own.length > 40 ? `<li>and ${own.length - 40} more</li>` : ''}</ul></details>` : ''}</div>`;
+const gcLongNote = (len, own) => { const mine = own.filter(x => !x.edited).length, ed = own.length - mine, list = own.slice().sort((a, b) => b.n - a.n);
+  return `<div class="warn-box pp-long"><b>Too long for Google Classroom.</b> This link is ${len.toLocaleString()} characters, and Classroom only takes links up to 2,024, so it shows an error when you attach it. ${own.length ? `Problems that come with PhysGen take almost no room. ${[mine ? `${mine} of your own problem${mine === 1 ? '' : 's'}` : '', ed ? `${ed} you edited` : ''].filter(Boolean).join(' and ')} take the most room, diagrams especially. ` : ''}Take some problems out or split them into two pages, or share the file below instead. The link still works by email or on a website.${own.length ? `<details class="pp-long-list"><summary>Which problems take the most room</summary><ul>${list.slice(0, 40).map(q => `<li>${esc(q.title || 'Untitled question')} <span class="help">${q.edited ? 'edited' : 'your own'}</span></li>`).join('')}${list.length > 40 ? `<li>and ${list.length - 40} more</li>` : ''}</ul></details>` : ''}</div>`; };
 const PP_KINDS = [['numerical', 'Calculations'], ['choice', 'Multiple choice'], ['true-false', 'True or false'], ['fill-blank', 'Fill in the blank']];
 const ppKind = q => q.type === 'multiple-choice' || q.type === 'multi-select' ? 'choice' : q.type;
 // What a problem needs on the practice page, with any drawing copied in. Left out: what students never see there (rubric, work boxes and spaces,
 // points, print layout, standards, heat and class levels) and bookkeeping. So changing any of those doesn't make a built-in problem count as edited.
 const PRAC_SKIP = ['rubric', 'boxes', 'from', 'importedFrom', 'family', 'retired', 'draft', 'stats', 'usedIn', 'favorite', 'heatLock', 'points', 'fillPage', 'cols', 'standards', 'chapters', 'level', 'courseLevels', 'aiMade'];
-function practiceClean(q){ const c = clone(q); PRAC_SKIP.forEach(k => delete c[k]); if (Array.isArray(c.parts)) c.parts.forEach(p => { if (p && typeof p === 'object'){ delete p.points; delete p.space; } }); if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } return c; }
+function practiceClean(q){ const c = clone(q); PRAC_SKIP.forEach(k => delete c[k]); if (Array.isArray(c.parts)) c.parts.forEach(p => { if (p && typeof p === 'object'){ delete p.points; delete p.space; } }); if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } if (c.image && c.image.drawing && typeof c.image.drawing === 'object') ['id', 'name', 'unit', 'created', 'updated'].forEach(k => delete c.image.drawing[k]); return c; }
 // Short links: a problem that comes with PhysGen and hasn't been changed travels by its name only, because every copy of the site already has it.
 // The teacher's own problems and edited ones still travel in full. canonJSON (features.js) sorts keys, so field order never matters.
 // pracCatalog: every problem that comes with PhysGen, by id, as it lands in a teacher's bank (sample, library and draft problems)
@@ -14547,14 +14548,95 @@ function pracCodes(){
 }
 // On the student's side: turn codes and names back into the full problems. A problem this copy of PhysGen doesn't have is left out.
 function practiceResolve(d){
-  const items = d.items || [], r = String(d.r || ''); if (!items.some(x => typeof x === 'string' || x === 0)) return items;
+  const items = d.items || [], r = String(d.r || ''); if (!items.some(x => typeof x === 'string' || x === 0 || (pracObj(x) && pracObj(x['~'])))) return items;
   const m = pracCatalog(), get = id => id != null && m.has(id) ? practiceClean(normalizeQuestion(clone(m.get(id)))) : null; let k = 0;
-  return items.map(x => x === 0 ? get(pracCodes().get(r.slice(6 * k, 6 * ++k))) : typeof x === 'string' ? get(x) : x).filter(Boolean);
+  const next = () => pracCodes().get(r.slice(6 * k, 6 * ++k));
+  return items.map(x => { if (x === 0) return get(next()); if (typeof x === 'string') return get(x);
+    if (pracObj(x) && pracObj(x['~'])){ const b = get(x.b != null ? String(x.b) : next()); return b ? clone(pracPatch(b, x['~'])) : null; }
+    return x; }).filter(Boolean);
 }
+// An edited built-in problem travels as just its changes from the built-in one. pracDiff(a, b) is the patch that turns a into b and
+// pracPatch(a, p) applies it. A patch is a plain value to put in place, [] to remove the field, [v] to put an object or list v in place,
+// [at, cut, text, check] to change part of a long text (check is a hash of the old text, so a built-in text that changed later is left
+// alone), or an object that changes field by field (a list of the same length by position). A list whose pieces all have an id (a
+// diagram's shapes and arrows) is patched by id: {'-':[ids taken out]} or {$:[ids in their new order, or a new piece in full]}, plus id:patch.
+const pracObj = v => v !== null && typeof v === 'object';
+const pracById = a => Array.isArray(a) && a.length > 0 && a.every(x => pracObj(x) && typeof x.id === 'string') && new Set(a.map(x => x.id)).size === a.length;
+const pracH = t => pracCode(String(t)).slice(0, 4);
+function pracSplice(a, b){
+  const m = Math.min(a.length, b.length); let p = 0, s = 0;
+  while (p < m && a[p] === b[p]) p++;
+  if (p > 0 && /[\ud800-\udbff]/.test(a[p - 1])) p--;
+  while (s < m - p && a[a.length - 1 - s] === b[b.length - 1 - s]) s++;
+  if (s > 0 && /[\udc00-\udfff]/.test(a[a.length - s])) s--;
+  return [p, a.length - p - s, b.slice(p, b.length - s), pracH(a)];
+}
+function pracDiff(a, b){
+  if (canonJSON(a) === canonJSON(b)) return undefined;
+  if (!pracObj(b)){
+    if (typeof a === 'string' && typeof b === 'string' && a.length > 24){ const sp = pracSplice(a, b); if (JSON.stringify(sp).length < JSON.stringify(b).length) return sp; }
+    return b;
+  }
+  if (pracById(a) && pracById(b)){
+    const A = new Map(a.map(x => [x.id, x])), ids = b.map(x => x.id), p = {};
+    if (ids.every(x => A.has(x)) && a.map(x => x.id).filter(x => ids.includes(x)).join('\u0001') === ids.join('\u0001')) p['-'] = a.map(x => x.id).filter(x => !ids.includes(x));
+    else p.$ = b.map(x => A.has(x.id) ? x.id : x);
+    b.forEach(x => { if (A.has(x.id)){ const d = pracDiff(A.get(x.id), x); if (d !== undefined) p[x.id] = d; } });
+    return JSON.stringify(p).length < JSON.stringify(b).length + 2 ? p : [b];
+  }
+  if (pracObj(a) && Array.isArray(a) === Array.isArray(b) && (!Array.isArray(a) || a.length === b.length)){
+    const p = {}; new Set([...Object.keys(a), ...Object.keys(b)]).forEach(k => { if (b[k] === undefined){ if (a[k] !== undefined) p[k] = []; return; } const d = pracDiff(a[k], b[k]); if (d !== undefined) p[k] = d; });
+    return p;
+  }
+  return [b];
+}
+function pracPatch(a, p){
+  if (!pracObj(p)) return p;
+  if (Array.isArray(p)){
+    if (!p.length) return undefined;
+    if (p.length === 4 && typeof p[0] === 'number' && typeof p[1] === 'number' && typeof p[2] === 'string') return typeof a === 'string' && pracH(a) === p[3] ? a.slice(0, p[0]) + p[2] + a.slice(p[0] + p[1]) : a;
+    return clone(p[0]);
+  }
+  if (Array.isArray(a) && (Array.isArray(p.$) || Array.isArray(p['-']))){
+    const A = new Map(a.filter(pracObj).map(x => [x.id, x])), order = Array.isArray(p.$) ? p.$ : a.filter(x => pracObj(x) && !p['-'].includes(x.id)).map(x => x.id);
+    return order.map(x => typeof x === 'string' ? (A.has(x) ? (p[x] !== undefined ? pracPatch(A.get(x), p[x]) : A.get(x)) : undefined) : clone(x)).filter(x => x !== undefined);
+  }
+  const out = Array.isArray(a) ? a.slice() : Object.assign({}, pracObj(a) ? a : {});
+  Object.keys(p).forEach(k => { const v = pracPatch(pracObj(a) ? a[k] : undefined, p[k]); if (v === undefined) delete out[k]; else out[k] = v; });
+  return out;
+}
+const PRAC_BASE = new Map(), pracBase = id => { if (!PRAC_BASE.has(id)) PRAC_BASE.set(id, practiceClean(normalizeQuestion(clone(pracCatalog().get(id))))); return PRAC_BASE.get(id); };
+// Settings the practice page already assumes are left out of a link (it fills them back in)
+const PRAC_OPT_DEF = {attempts:3, reveal:'auto', revealAfter:3, hints:'button', hintCost:true, example:true, exampleAfter:2, skip:true, order:'random'};
+function pracSlim(d){
+  const o = Object.assign({}, d);
+  ['mastery', 'mode', 'level', 'rt', 'assign'].forEach(k => { if (!o[k]) delete o[k]; });
+  if (o.group !== false) delete o.group;
+  if (pracObj(o.opts)){ const x = {}; Object.keys(o.opts).forEach(k => { if (PRAC_OPT_DEF[k] !== o.opts[k]) x[k] = o.opts[k]; }); o.opts = x; }
+  if (pracObj(o.preview)){ const x = {}; if (o.preview.font && o.preview.font !== 'Crimson Pro') x.font = o.preview.font; if (o.preview.accent && o.preview.accent !== 'cobalt') x.accent = o.preview.accent; if (Object.keys(x).length) o.preview = x; else delete o.preview; }
+  if (pracObj(o.assign)){ const a = Object.assign({}, o.assign); ['firstTry', 'due', 'course'].forEach(k => { if (!a[k]) delete a[k]; }); o.assign = a; }
+  const m = typeof o.rt === 'string' && o.rt.match(/^https:\/\/script\.google\.com\/macros\/s\/([\w-]+)\/exec$/); if (m) o.rt = '~' + m[1]; // the ratings sheet's address, without the parts every one has
+  return o;
+}
+// The practice page's data. For a link (o.forLink): unchanged built-in problems go as codes, edited ones as their changes, and o.big
+// lists the problems that take real room (the teacher's own and edited ones) for the too-long note.
 function practiceData(qs, o){
-  let refs = '';
-  const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => { if (o.forLink && pracUnchanged(q)){ const id = String(q.id), c = pracCode(id); if (pracCodes().get(c) === id){ refs += c; return 0; } return id; } const c = practiceClean(q); if (o.forLink && c.image && /^data:/.test(c.image.src || '') && c.image.src.length > 40000){ c.image = {mode:'none', src:''}; } return c; });
-  return {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {})};
+  let refs = ''; const big = [];
+  const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => {
+    const id = String(q.id), code = pracCode(id), coded = pracCodes().get(code) === id;
+    if (o.forLink && pracUnchanged(q)){ if (coded){ refs += code; return 0; } return id; }
+    const c = practiceClean(q), bigImg = x => { if (o.forLink && x.image && /^data:/.test(x.image.src || '') && x.image.src.length > 40000) x.image = {mode:'none', src:''}; return x; };
+    bigImg(c);
+    if (o.forLink && pracCatalog().has(id)){
+      try { const a = pracBase(id), b = bigImg(practiceClean(normalizeQuestion(clone(q)))), d = pracDiff(a, b), n = d === undefined ? 0 : JSON.stringify(d).length;
+        if (d !== undefined && n < JSON.stringify(c).length && canonJSON(pracPatch(a, d)) === canonJSON(b)){ big.push({title:q.title, edited:true, n}); if (coded){ refs += code; return {'~':d}; } return {'~':d, b:id}; } } catch {}
+    }
+    if (o.forLink) big.push({title:q.title, edited:pracCatalog().has(id), n:JSON.stringify(c).length});
+    return c;
+  });
+  if (o.forLink) o.big = big;
+  const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {})};
+  return o.forLink ? pracSlim(d) : d;
 }
 async function packPractice(obj){
   const bytes = new TextEncoder().encode(JSON.stringify(obj));
@@ -14704,9 +14786,9 @@ async function practiceDialog(units, edit){
     S.dirty = true; }
   const rec = {sid:upd ? edit.sid : uid(), title:r.title, made:upd ? edit.made : now, updated:now, ids:qs.map(q => q.id), kinds:r.kinds, opts:r.opts, mode:r.mode || '', level:r.level || '', group:r.group !== false, rt:!!r.rt, assign:r.assign ? {goal:r.assign.goal, n:r.assign.n, firstTry:r.assign.firstTry, due:r.assign.due} : null, key:r.assign ? r.assign.key : '', linkId:o.id};
   S.meta.practiceSets = [rec].concat((S.meta.practiceSets || []).filter(x => x.sid !== rec.sid)).slice(0, 40); saveSoon();
-  const dataFile = practiceData(qs, o), dataLink = practiceData(qs, Object.assign({forLink:true}, o));
+  const lo = Object.assign({forLink:true}, o), dataFile = practiceData(qs, o), dataLink = practiceData(qs, lo);
   if (!dataFile.items.length){ toast('None of those questions can be practiced online', 'error'); return; }
-  const code = await packPractice(dataLink), base = siteURL(), link = base ? `${base}#practice=${code}` : '', own = dataLink.items.filter(x => x && typeof x === 'object');
+  const code = await packPractice(dataLink), base = siteURL(), link = base ? `${base}#practice=${code}` : '', own = lo.big || [];
   const fname = r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) + '.html';
   await modal({title:upd ? 'Your practice page is updated' : 'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
     ${upd ? `<div class="ok-box"><b>Post this new link in place of the old one.</b> ${keep ? 'Students who already started keep their progress when they open it.' : 'You switched between an assignment and a practice set, so students start fresh on the new link.'} The old link still works, with the old problems. You can edit this page again any time from <b>Your practice pages</b>.</div>` : ''}
@@ -14757,7 +14839,7 @@ if (PRACTICE_LINK){
     document.body.classList.add('pr-body'); [...document.body.children].forEach(el => { if (el.tagName !== 'SCRIPT') el.hidden = true; });
     const st = document.createElement('style'); st.textContent = PRACTICE_CSS; document.head.appendChild(st);
     const rootEl = document.createElement('div'); rootEl.id = 'pr-root'; document.body.appendChild(rootEl);
-    unpackPractice(location.hash.slice(10)).then(d => { document.title = d.title || 'Practice'; const n0 = (d.items || []).length; d.items = practiceResolve(d); delete d.r;
+    unpackPractice(location.hash.slice(10)).then(d => { document.title = d.title || 'Practice'; const n0 = (d.items || []).length; d.items = practiceResolve(d); delete d.r; if (typeof d.rt === 'string' && /^~[\w-]+$/.test(d.rt)) d.rt = 'https://script.google.com/macros/s/' + d.rt.slice(1) + '/exec';
       if (n0 && !d.items.length){ rootEl.innerHTML = '<main class="pr-card"><b>The problems in this link aren’t in this version of PhysGen.</b><p>Ask your teacher for a new link.</p></main>'; return; }
       practiceRun(d, rootEl); })
       .catch(() => { rootEl.innerHTML = '<main class="pr-card"><b>This practice link is incomplete.</b><p>Ask your teacher for the link again. If it came through email, the link may have been cut off.</p></main>'; });
