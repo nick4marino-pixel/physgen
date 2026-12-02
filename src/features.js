@@ -53,13 +53,14 @@ function buildRetakes(r){
 }
 
 /* Study guides: mild / medium / spicy, students choose some of each */
-async function studyGuideDialog(){
+async function studyGuideDialog(units){
   const pool0 = S.bank.filter(q => !q.retired);
-  const cur = new Set(S.gen[0] && S.gen[0].count ? S.gen[0].sections.flatMap(s => s.items.map(it => it.topic || 'General')) : []);
+  let cur = units && units.length ? new Set(units) : new Set(S.gen[0] && S.gen[0].count ? S.gen[0].sections.flatMap(s => s.items.map(it => it.topic || 'General')) : []);
+  if (!cur.size && teachUnit()) cur = new Set([teachUnit()]);
   const lv = (l, n, k) => `<div class="grid grid-cols-[90px_1fr_1fr] gap-2 items-end"><b class="pb-2">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</b>${F('Problems', `<input class="inp" type="number" min="0" max="30" id="sg-n-${l}" value="${n}">`)}${F('Students choose', `<input class="inp" type="number" min="0" max="30" id="sg-k-${l}" value="${k}">`)}</div>`;
   const r = await modal({title:'New study guide', wide:true,
     body:`<div class="grid gap-3">
-      ${F('Title', `<input class="inp" id="sg-title" value="Study guide: ">`)}
+      ${F('Title', `<input class="inp" id="sg-title" value="Study guide: ${cur.size && cur.size <= 2 ? esc([...cur].sort(unitSort).join(' and ')) : ''}">`)}
       ${topicPickHTML(pool0, 'sg-t', cur)}
       <fieldset class="fld"><legend class="fld-l">Heat levels</legend><div class="grid gap-1">${lv('mild', 5, 3)}${lv('medium', 6, 4)}${lv('spicy', 2, 1)}</div><p class="help m-0">“Students choose” goes in each section title, like “Mild (Choose 3)”. Leave it at 0 to have them do every problem.</p></fieldset>
       <fieldset class="fld"><legend class="fld-l">Kinds of questions</legend><div class="flex flex-wrap gap-x-3">${[['numerical', 'Calculations', 1], ['short-answer', 'Short answer', 1], ['multiple-choice', 'Multiple choice', 0], ['ranking', 'Ranking', 0]].map(([v, l, on]) => `<label class="tog"><input type="checkbox" class="sg-ty" value="${v}"${on ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
@@ -116,14 +117,14 @@ function bellPick(pool, n){
   }
   return out;
 }
-async function bellDialog(){
-  const pool0 = S.bank.filter(q => !q.retired);
+async function bellDialog(units){
+  const pool0 = S.bank.filter(q => !q.retired), spiral = units && units.length ? units[0] : (teachUnit() || '');
   const given = new Set(); S.history.forEach(e => ((e.config || {}).selected || []).forEach(id => given.add(id)));
   const taught = new Set(pool0.filter(q => given.has(q.id)).map(q => q.topic || 'General'));
   const r = await modal({title:'Bell ringer', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Quick review problems with fresh numbers. Questions your classes got wrong, and units where they scored low, come up more often. Units are spread out.</p>
     <div class="grid sm:grid-cols-2 gap-3">${F('How many problems', `<select class="inp" id="bl-n">${[2, 3, 4, 5].map(n => `<option${n === 3 ? ' selected' : ''}>${n}</option>`).join('')}</select>`)}${F('Kinds', `<select class="inp" id="bl-k"><option value="numerical,short-answer,multiple-choice,true-false">Any</option><option value="numerical">Calculations only</option><option value="multiple-choice,true-false">Quick checks (multiple choice, true/false)</option></select>`)}</div>
-    ${topicPickHTML(pool0, 'bl-t', taught.size ? taught : new Set(topicList(pool0)))}
-    <p class="help m-0">${taught.size ? 'Units you have already tested are ticked.' : 'No saved tests yet, so every unit is ticked.'}</p></div>`,
+    ${topicPickHTML(pool0, 'bl-t', spiral ? new Set(unitsUpTo(spiral)) : taught.size ? taught : new Set(topicList(pool0)))}
+    <p class="help m-0">${spiral ? `${esc(spiral)} and the units before it are ticked.` : taught.size ? 'Units you have already tested are ticked.' : 'No saved tests yet, so every unit is ticked.'}</p></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Print a copy', value:'print', run:root => bellRead(root, 'print')}, {label:'Put on the board', kind:'primary', run:root => bellRead(root, 'board')}]});
   if (!r) return;
   const kinds = r.k.split(','), pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && kinds.includes(q.type));
@@ -147,10 +148,10 @@ function bellRead(root, how){
   return {how, n:+$('#bl-n', root).value || 3, k:$('#bl-k', root).value, topics};
 }
 Object.assign(ACT, {
-  bell:() => bellDialog(),
+  bell:b => bellDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null),
   'ref-team':() => { const R = S.config.ref = S.config.ref || {}; R.on = true; R.blocks = {team:true}; R.position = R.position || 'end'; afterCfgChange(true); toast('Reference sheet set to the team’s equation sheet', 'success'); },
   retake:() => retakeDialog(),
-  'study-guide':() => studyGuideDialog(),
+  'study-guide':b => studyGuideDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null),
 });
 
 /* ---------- Share questions (and a test) with a colleague by link ---------- */
@@ -177,7 +178,7 @@ async function shareDialog(){
   const code = await packPractice(pay), link = `${shareBase()}#share=${code}`;
   await modal({title:'Your link is ready', wide:true, body:`<div class="grid gap-3"><p class="m-0"><b>${qs.length} question${qs.length === 1 ? '' : 's'}</b>${pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus the test setup' : ''}. Send this link by email or chat. When your colleague opens it, PhysGen asks before adding anything.</p>
     <textarea class="inp mono" id="sh-link" readonly rows="4" style="font-size:12px">${esc(link)}</textarea>
-    <p class="help m-0">${link.length > 8000 ? 'This link is long. Some email programs cut long links, so if it doesn’t open, send the code as a file instead. ' : ''}They can also paste the link into Home ▸ Import questions ▸ “Open a shared link”.</p></div>`,
+    <p class="help m-0">${link.length > 8000 ? 'This link is long. Some email programs cut long links, so if it doesn’t open, send the code as a file instead. ' : ''}They can also paste the link into Home ▸ “Open a link a colleague shared”.</p></div>`,
     onOpen:root => { const f = $('#sh-link', root); f.onfocus = () => f.select(); },
     actions:[{label:'Download as a file', value:'file'}, {label:'Copy link', kind:'primary', value:'copy'}]}).then(async v => {
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');

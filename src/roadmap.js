@@ -128,29 +128,82 @@ function classViewOpen(){
 }
 ACT['class-view'] = () => classViewOpen();
 
-/* ---------- Home: what's in progress and what needs attention ---------- */
+/* ---------- Home: the unit you're teaching and your week ---------- */
+const HOME_IC = {
+  bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>',
+  board:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  hw:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  practice:'<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.3 12.3l1.9 1.9 3.6-3.8"/>',
+  game:'<path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8 20h8M10 17h4"/>',
+  guide:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5M9 7h6"/>',
+  grade:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/>',
+  reteach:'<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4h4"/>',
+  test:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'};
+const homeIc = k => `<svg class="hm-ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HOME_IC[k] || ''}</svg>`;
+// The unit you're teaching: the default for every unit picker (new test, homework, study guide, practice page, review game, board)
+const homeUnits = () => unitsOf(S.bank.filter(q => !q.retired));
+const teachUnit = () => { const u = S.meta.unit; return u && S.bank.some(q => !q.retired && (q.topic || 'General') === u) ? u : ''; };
+const unitsUpTo = u => { const all = homeUnits(), r = unitRank(u); return r >= 999 ? [u] : all.filter(t => unitRank(t) <= r); };
+function homeUnitInfo(u){
+  const t = typeof TB_TOPICS !== 'undefined' ? TB_TOPICS.find(x => x[1] === u) : null;
+  const n = S.bank.filter(q => !q.retired && (q.topic || 'General') === u).length;
+  return [t && t[2] && t[2] !== '—' ? 'Holt ch. ' + t[2] : '', t && t[3] ? 'Walker ch. ' + t[3] : '', `${n} question${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+}
+function homeBackup(){
+  if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? `<span class="hm-ok">Saving every change to ${esc(SYNC.handle.name)}</span>` : `<span class="hm-warn">Sync file paused</span> <button class="linkbtn" data-act="sync-reconnect">Turn it back on</button>`;
+  const last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : 0, days = last ? Math.floor((Date.now() - last) / 864e5) : 0;
+  const hasWork = S.history.length > 0 || (S.games || []).length > 0 || Object.values(S.grades).some(x => x && (x.students || []).length);
+  if (last && days < 14) return `<span class="hm-ok">Last backup ${days === 0 ? 'today' : days === 1 ? 'yesterday' : esc(fmtDate(S.meta.lastBackup))}</span> <button class="linkbtn" data-act="backup">Back up</button>`;
+  if (last) return `<span class="hm-warn">Last backup ${days} days ago</span> <button class="linkbtn" data-act="backup">Back up now</button>`;
+  return hasWork ? `<span class="hm-warn">No backup yet</span> <button class="linkbtn" data-act="backup">Back up now</button>` : `<button class="linkbtn" data-act="backup">Back up</button>`;
+}
 function renderHome(){
   const box = $('#home-main'); if (!box) return;
+  box.classList.add('hm');
   if (S.dirty) regen();
-  const g = S.gen[0] || {count:0}, lib = libById(S.ui.libId);
+  const g = S.gen[0] || {count:0}, lib = libById(S.ui.libId), u = teachUnit(), units = homeUnits(), du = u ? ` data-unit="${esc(u)}"` : '';
   const graded = seed => Object.keys(S.grades).some(k => k.startsWith(seed + '|') && ((S.grades[k] || {}).students || []).length);
-  const waiting = S.history.filter(e => e.config && (e.given || e.date) && !graded(e.config.seed)).sort((a, b) => String(b.given || b.date).localeCompare(String(a.given || a.date))).slice(0, 5);
-  let fix = []; try { fix = S.bank.filter(q => !q.retired).map(q => ({q, r:quality(q.id)})).filter(x => x.r.verdict === 'replace' || x.r.verdict === 'revise').sort((a, b) => (a.r.verdict === 'replace' ? 0 : 1) - (b.r.verdict === 'replace' ? 0 : 1)).slice(0, 5); } catch {}
+  // tests (not homework or study guides) given or saved in the last 30 days that have no grades yet
+  const waiting = S.history.filter(e => e.config && ((e.config.docType || 'test') === 'test') && (e.given || e.date) && (Date.now() - Date.parse(e.given || e.date)) / 864e5 <= 30 && !graded(e.config.seed)).sort((a, b) => String(b.given || b.date).localeCompare(String(a.given || a.date)));
+  let fix = []; try { fix = S.bank.filter(q => !q.retired).map(q => ({q, r:quality(q.id)})).filter(x => x.r.verdict === 'replace' || x.r.verdict === 'revise').sort((a, b) => (a.r.verdict === 'replace' ? 0 : 1) - (b.r.verdict === 'replace' ? 0 : 1)); } catch {}
+  let hasRes = false; try { hasRes = Object.values(S.grades).some(x => x && (x.students || []).length) && masteryData().n > 0; } catch {}
   const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-  const HA_IC = {test:['#3a8dff','#0062d6','<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'], hw:['#ff9f0a','#f27b00','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'], guide:['#30d158','#1ea446','<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5M9 7h6"/>'],
-      bell:['#ffcc00','#f2a900','<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>'], game:['#ff6b3d','#e8431b','<path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8 20h8M10 17h4"/>'], board:['#bf5af2','#9a3fd1','<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'], practice:['#64d2ff','#1aa5e0','<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>'],
-      import:['#5e5ce6','#4240c4','<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>'], share:['#ff375f','#e0204a','<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v8h14v-8"/>'], grade:['#34c759','#24a148','<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/>']};
-  const act = (a, t, d, extra = '', ic = '') => { const c = HA_IC[ic]; return `<button class="home-act" data-act="${a}"${extra}>${c ? `<span class="ha-ic" aria-hidden="true" style="--c1:${c[0]};--c2:${c[1]}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${c[2]}</svg></span>` : ''}<b>${t}</b><span class="help">${d}</span></button>`; };
-  box.innerHTML = `<div><h1 class="home-h">${hello}</h1><p class="help m-0">${S.bank.filter(q => !q.retired).length} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'}${S.meta.lastBackup ? ` · last backup ${fmtDate(S.meta.lastBackup)}` : ' · no backup yet'} · <button class="underline" data-act="share-open">Open a link a colleague shared</button></p></div>
-    <div class="home-acts">${act('doc-new', 'New test', 'Pick topics and kinds of questions', ' data-t="test"', 'test')}${act('doc-new', 'Homework set', 'Answers at the back if you like', ' data-t="homework"', 'hw')}${act('study-guide', 'Study guide', 'Mild, medium, spicy; students choose', '', 'guide')}${act('bell', 'Bell ringer', '3 review problems from what classes missed', '', 'bell')}${act('board', 'Board problem', 'Random problem, new numbers, timer', '', 'board')}${act('ws', 'Review game', 'Board, speed quiz or team race for the projector', ' data-ws="games"', 'game')}${act('practice', 'Student practice page', 'Self-checking link or file', '', 'practice')}${act('doc-import', 'Import questions', 'From slides, docs, tests or Drive', '', 'import')}${act('share', 'Share with a colleague', 'Questions or a whole test, by link', '', 'share')}${act('ws', 'Grade a test', 'Type, scan or import answers', ' data-ws="grade"', 'grade')}</div>
-    <div class="home-grid">
-      <div class="card"><div class="card-h py-2"><span>Working on</span></div><div class="card-b grid gap-2">${g.count ? `<div><b>${esc(S.config.title || 'Untitled')}</b><div class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'} · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved in your library' : 'not saved yet'}</div></div><div class="flex gap-2 flex-wrap"><button class="btn primary sm" data-act="ws" data-ws="gen">Open in the generator</button><button class="btn sm" data-act="give-test">Give it…</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="doc-review">Review sheet…</button>' : ''}</div>` : `<p class="help m-0">Nothing in the generator yet.</p><div><button class="btn primary sm" data-act="doc-new" data-t="test">Start a test</button></div>`}</div></div>
-      <div class="card"><div class="card-h py-2"><span>Waiting to be graded</span><span class="help">${waiting.length || ''}</span></div><div class="card-b">${waiting.length ? waiting.map(e => `<div class="home-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">${e.className ? esc(e.className) + ' · ' : ''}given ${esc(fmtDate(e.given || e.date))}</span></span><button class="btn sm" data-act="home-grade" data-id="${esc(e.id)}">Grade</button></div>`).join('') : '<p class="help m-0">Nothing waiting. Tests you give show up here until their answers are in.</p>'}</div></div>
-      <div class="card"><div class="card-h py-2"><span>Questions to look at</span><span class="help">from your results</span></div><div class="card-b">${fix.length ? fix.map(({q, r}) => `<div class="home-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 60)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') : '<p class="help m-0">No problem questions yet. Once you grade a few tests, questions that confuse students or don’t separate strong from weak show up here.</p>'}</div></div>
-    </div>`;
+  const nQ = S.bank.filter(q => !q.retired).length;
+  const A = (act, ic, label, sub, extra = '') => `<button class="hm-a" data-act="${act}"${extra}>${homeIc(ic)}<span><b>${label}</b><small>${sub}</small></span></button>`;
+  const step = (n, name, body, cls = '') => `<div class="hm-step${cls}"><h3 class="hm-sh"><span class="hm-n" aria-hidden="true">${n}</span>${name}</h3>${body}</div>`;
+  const recent = S.history.filter(e => e.config && e.id !== S.ui.libId).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 2 : 3);
+  const more = (n, ws) => n > 0 ? `<button class="linkbtn hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
+  box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} · ${homeBackup()}</p></div></header>
+    <section class="hm-week" aria-labelledby="hm-wk">
+      <div class="hm-wh"><h2 id="hm-wk">Teaching</h2><select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${units.map(t => `<option value="${esc(t)}"${t === u ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span></div>
+      <div class="hm-steps">
+        ${step(1, 'Warm up', A('bell', 'bell', 'Bell ringer', 'Review, new numbers', du) + A('board', 'board', 'Board problem', 'Projector and timer'))}
+        ${step(2, 'Practice', A('doc-new', 'hw', 'Homework set', 'Answers at the back', ' data-t="homework"' + du) + A('practice', 'practice', 'Practice page', 'Self-checking link', du))}
+        ${step(3, 'Review', A('gm-new', 'game', 'Review game', 'For the projector', du) + A('study-guide', 'guide', 'Study guide', 'Mild, medium, spicy', du))}
+        ${step(4, 'Test', `<button class="btn primary hm-new" data-act="doc-new" data-t="test"${du}>${homeIc('test')}New test</button><small class="hm-note">Versions, class level and question mix in one step</small>`, ' hm-test')}
+        ${step(5, 'Grade and reteach', A('ws', 'grade', 'Grade a test', 'Type, scan or import', ' data-ws="grade"') + (hasRes ? A('reteach', 'reteach', 'Reteach quiz', 'On the weakest standards') : ''))}
+      </div>
+    </section>
+    <section aria-labelledby="hm-pk"><h2 class="hm-h2" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">
+      <div class="hm-card"><h3 class="hm-ch">Working on</h3>${g.count ? `<div class="hm-li hm-cur"><span class="min-w-0"><b class="block">${esc(S.config.title || 'Untitled')}</b><span class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'}${(S.config.docType || 'test') === 'test' ? ` · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}` : ''}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved' : 'not saved yet'}</span></span><span class="hm-btns"><button class="btn sm primary" data-act="ws" data-ws="gen">Open</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="give-test">Give it</button>' : ''}</span></div>` : ''}${recent.map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">saved ${esc(fmtDate(e.updated || e.date))}</span></span><button class="btn sm" data-act="home-open" data-id="${esc(e.id)}">Open</button></div>`).join('')}${!g.count && !recent.length ? '<p class="hm-empty">Nothing yet. Your current test and recent saved tests show up here.</p>' : ''}${more(S.history.filter(e => e.config && e.id !== S.ui.libId).length - recent.length, 'lib')}</div>
+      <div class="hm-card"><h3 class="hm-ch">Waiting to be graded</h3>${waiting.length ? waiting.slice(0, 3).map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">${e.className ? esc(e.className) + ' · ' : ''}${e.given ? 'given ' + esc(fmtDate(e.given)) : 'saved ' + esc(fmtDate(e.date))}</span></span><button class="btn sm" data-act="home-grade" data-id="${esc(e.id)}">Grade</button></div>`).join('') + more(waiting.length - 3, 'grade') : '<p class="hm-empty">Nothing waiting. Tests you give show up here until their answers are in.</p>'}</div>
+      <div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${fix.length ? fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data') : '<p class="hm-empty">After you grade a test, questions that confused students show up here.</p>'}</div>
+    </div></section>
+    <nav class="hm-more" aria-label="More"><button class="linkbtn" data-act="doc-import">Import questions</button><button class="linkbtn" data-act="share">Share with a colleague</button><button class="linkbtn" data-act="share-open">Open a link a colleague shared</button><button class="linkbtn" data-act="backup">Backup and restore</button></nav>`;
+  const sel = $('#hm-unit', box);
+  if (sel) sel.onchange = () => { setTeachUnit(sel.value); renderHome(); const s = $('#hm-unit'); if (s) s.focus(); };
 }
+function setTeachUnit(u){
+  S.meta.unit = u || '';
+  // the board follows the unit you're teaching
+  if (u && typeof bdPrefs === 'function'){ const m = bdPrefs(); m.topics = [u]; if (typeof BD !== 'undefined'){ BD.deck = []; BD.cur = null; } }
+  saveSoon();
+}
+// Open a saved test without losing unsaved work in the generator
+async function openLibSafe(e, mode){ if (!e) return false; if (!await keepCurrent()) return false; openFromLibrary(e, mode); return true; }
 Object.assign(ACT, {
-  'home-grade':b => { const e = libById(b.dataset.id); if (e) openFromLibrary(e, 'grade'); },
+  'home-grade':b => openLibSafe(libById(b.dataset.id), 'grade'),
+  'home-open':b => openLibSafe(libById(b.dataset.id), 'open'),
   'home-q':b => { setWs('bank'); ACT['go-q']({dataset:{id:b.dataset.id}}); },
 });
 

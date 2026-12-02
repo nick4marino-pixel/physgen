@@ -1941,6 +1941,8 @@ body.wb-resizing,body.wb-resizing *{cursor:ns-resize!important;-webkit-user-sele
 .gm-cathead{display:grid;gap:6px;align-content:end;padding-bottom:4px}
 .gm-catname.inp{font-weight:650;text-align:center;font-size:14.5px}
 .gm-cattopic.inp{font-size:12.5px;min-height:30px;padding:3px 26px 3px 8px;flex:1;min-width:0}
+.gm-catkind.inp{font-size:12.5px;min-height:30px;padding:3px 26px 3px 8px;flex:1 1 96px;min-width:0}
+.gm-cathead>.flex{flex-wrap:wrap}.gm-cathead>.flex>.gm-cattopic{flex:1 1 120px}
 .gm-tile{display:grid;grid-template-rows:auto 1fr auto;gap:4px;min-height:112px;padding:11px 12px;border-radius:14px;text-align:left;border:1px solid var(--line);background:var(--panel);box-shadow:var(--sh1);cursor:pointer;color:var(--ink);transition:transform .25s var(--spring),box-shadow .25s var(--ease),border-color .2s}
 .gm-tile:hover{transform:translateY(-2px);border-color:rgba(0,113,227,.35);box-shadow:var(--sh2)}
 .gm-tile:active{transform:scale(.98)}
@@ -2149,8 +2151,8 @@ body.gp-on #toast-root{top:12px;bottom:auto}
 .setup-top{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 @media (min-width:1500px){.setup-top{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
 .setup-top .seg button{min-width:44px}
-.linkbtn{background:none;border:0;padding:0 1px;color:var(--brand);text-decoration:underline;text-underline-offset:2px;font:inherit;cursor:pointer;min-height:24px;display:inline-flex;align-items:center}
-.linkbtn:hover{color:var(--brand-d)}
+.linkbtn{background:none;border:0;padding:0 1px;color:#0066cc;text-decoration:underline;text-underline-offset:2px;font:inherit;cursor:pointer;min-height:24px;display:inline-flex;align-items:center}
+.linkbtn:hover{color:#004f9e}
 html.dk .linkbtn{color:#64a8ff}
 .setup-also{line-height:1.9}
 @media print{html,body,html.dk,html.dk body{background:#fff!important}}
@@ -2166,6 +2168,89 @@ html.dk .linkbtn{color:#64a8ff}
 .tb-pages{font-size:12.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .tb-pages:empty{display:none}
 .tb-over{color:#b45309;font-weight:700}
+/* ---------- Home: your unit and your week ---------- */
+#home-main.hm{max-width:1040px!important;padding-top:26px!important;gap:18px!important}
+.hm .home-h{font-size:28px}
+.hm-stat{margin:4px 0 0;font-size:14px;color:var(--muted);line-height:1.6}
+.hm-stat .linkbtn{font-size:14px;margin-left:2px}
+.hm-ok,.hm-warn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.hm-ok::before,.hm-warn::before{content:"";width:8px;height:8px;border-radius:50%;background:#30b350;flex:none}
+.hm-warn::before{background:#f29900}
+.hm-warn{color:var(--ink)}
+.hm-week{background:var(--panel);border-radius:18px;box-shadow:var(--sh2);overflow:hidden}
+.hm-wh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.hm-wh h2{font-size:15px;font-weight:600;margin:0}
+select.inp.hm-unit{width:auto;max-width:100%;font-size:15px;font-weight:600;min-height:38px;padding-top:6px;padding-bottom:6px}
+.hm-uinfo{font-size:13px;color:var(--muted)}
+.hm-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
+.hm-step{display:flex;flex-direction:column;gap:2px;padding:12px 10px 14px;border-left:1px solid var(--line)}
+.hm-step:first-child{border-left:0}
+.hm-sh{display:flex;align-items:center;gap:8px;margin:0 0 4px 6px;font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.hm-n{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--bg);color:var(--ink);font-size:11.5px;font-weight:700;letter-spacing:0}
+.hm-a{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:start;width:100%;min-height:48px;padding:7px 8px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background-color .15s var(--ease)}
+.hm-a:hover{background:var(--bg)}
+.hm-a:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.hm-a .hm-ic{color:var(--brand);margin-top:1px}
+.hm-a b{display:block;font-size:14.5px;font-weight:600;line-height:1.3}
+.hm-a small{display:block;font-size:12.5px;color:var(--muted);line-height:1.35}
+.hm-test{background:color-mix(in srgb,var(--brand) 6%,transparent)}
+.btn.hm-new{width:100%;justify-content:center;gap:8px;min-height:46px;font-size:15px;margin-top:2px}
+.hm-new .hm-ic{color:#fff}
+.hm-note{font-size:12.5px;color:var(--muted);line-height:1.35;padding:6px 4px 0}
+.hm-h2{font-size:15px;font-weight:600;margin:0 0 8px 2px}
+.hm-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.hm-card{background:var(--panel);border-radius:14px;box-shadow:var(--sh1);padding:12px 16px 10px;align-self:start}
+.hm-ch{margin:0 0 2px;font-size:13px;font-weight:600;color:var(--muted)}
+.hm-li{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}
+.hm-ch+.hm-li{border-top:0}
+.hm-li b{font-size:14px;font-weight:600}
+.hm-li .help{font-size:12.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hm-btns{display:flex;gap:6px;flex:none}
+.hm-cur{display:block}
+.hm-cur .help{white-space:normal}
+.hm-cur .hm-btns{margin-top:8px}
+.hm-empty{font-size:13px;color:var(--muted);margin:4px 0 4px;line-height:1.45}
+.hm-all{font-size:13px;margin-top:2px}
+.hm-more{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:13.5px;padding:0 2px 18px}
+html.dk .hm-week,html.dk .hm-card{background:#1c1c1e}
+html.dk .hm-a:hover{background:#2c2c2e}
+html.dk .hm-n{background:#2c2c2e}
+html.dk .hm-test{background:rgba(10,132,255,.08)}
+@media (max-width:1023px){
+  .hm-steps{grid-template-columns:1fr}
+  .hm-step{display:grid;grid-template-columns:150px repeat(2,minmax(0,1fr));align-items:center;gap:2px 8px;padding:8px 12px;border-left:0;border-top:1px solid var(--line)}
+  .hm-step:first-child{border-top:0}
+  .hm-sh{margin:0}
+  .hm-note{padding:0 4px}
+  .hm-cols{grid-template-columns:1fr}
+}
+@media (max-width:640px){
+  #home-main.hm{padding-top:16px!important;gap:14px!important}
+  .hm .home-h{font-size:24px}
+  .hm-step{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 8px}
+  .hm-sh{grid-column:1/-1;margin:0 0 2px 6px}
+  .hm-test .hm-new{grid-column:1/-1}
+  .hm-test .hm-note{grid-column:1/-1}
+  .hm-a{grid-template-columns:18px minmax(0,1fr);gap:8px;padding:7px 6px}
+  .hm-a small{display:none}
+  .hm-wh{padding:10px 12px}
+  select.inp.hm-unit{flex:1 1 100%}
+}
+@media print{#ws-home{display:none!important}}
+/* header backup button: quiet, with a status dot */
+#backup-btn{background:transparent!important;color:var(--ink)!important;border:1px solid var(--line)!important;display:inline-flex;align-items:center;gap:7px}
+#backup-btn:hover{background:rgba(0,0,0,.05)!important}
+#backup-btn[data-bk]::before{content:"";width:8px;height:8px;border-radius:50%;background:#30b350;flex:none}
+#backup-btn[data-bk="warn"]::before{background:#f29900}
+html.dk #backup-btn{background:transparent!important;color:#f5f5f7!important;border-color:#48484a!important}
+html.dk #backup-btn:hover{background:rgba(255,255,255,.08)!important}
+/* games home once you have games */
+.gm-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px}
+.gm-top h2{margin:0 0 4px;font-size:28px;font-weight:700;letter-spacing:-.03em}
+.gm-card-art{overflow:hidden}
+.gm-mini{height:76%;width:min(74%,calc(var(--cols) * 90px));grid-auto-rows:minmax(0,1fr)}
+.gm-mini span{aspect-ratio:auto}
+
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',t==='dark'||(t==='auto'&&!!m&&m.matches))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t}})()</script>
@@ -7068,7 +7153,7 @@ function renderToolbar(){
     <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
     <span class="flex gap-2 ml-auto flex-wrap items-center">
       ${rrMenuHTML(cv)}
-      <button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>
+      ${hidden ? '<button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>' : ''}
       <button class="btn sm" data-act="gen-focus" aria-pressed="${hidden}" title="${hidden ? 'Show the settings panel' : 'Hide the settings panel so the preview fills the screen'}">${hidden ? 'Show settings' : 'Full preview'}</button>
       <span class="tb-pages" id="tb-pages" aria-live="polite"></span>
       ${menuHTML('Print', printItems, false, {right:true, sm:true})}
@@ -7534,15 +7619,35 @@ function parseQuick(items, text){
   return {resp, filled:Object.keys(resp).length, extra:toks.slice(i).filter(Boolean).length};
 }
 const GT_SHORT = {'multiple-choice':'MC', 'true-false':'T/F', 'multi-select':'Multi', numerical:'Calc', 'fill-blank':'Fill-in', 'label-diagram':'Labels', matching:'Match', ranking:'Rank', 'short-answer':'Short'};
+// A made-up line of answers in this test's own order, to show the format
+function quickExample(items){
+  const out = []; let run = '', k = 0; const flush = () => { if (run){ out.push(run); run = ''; } };
+  items.forEach(it => { k++; const len = a => Math.max(1, (a || []).length);
+    if (it.type === 'multiple-choice'){ run += 'BDAC'[k % 4]; return; }
+    if (it.type === 'true-false'){ run += 'TF'[k % 2]; return; }
+    flush();
+    if (it.type === 'numerical') out.push(['12.5', '3.2', '0.48', '27', '9.1'].slice(0, len(it.parts)).join(';'));
+    else if (it.type === 'fill-blank') out.push(['ampere', 'volt', 'ohm', 'watt', 'joule'].slice(0, len(it.blanks)).join(';'));
+    else if (it.type === 'matching') out.push('CADBFEHG'.slice(0, Math.max(2, Math.min(8, len(it.left)))));
+    else if (it.type === 'ranking') out.push('BADCFEHG'.slice(0, Math.max(2, Math.min(8, len(it.items)))));
+    else if (it.type === 'multi-select') out.push('AC');
+    else if (it.type === 'short-answer') out.push(String(Math.max(1, Math.round((+it.points || 2) * 2 / 3))));
+    else if (it.type === 'label-diagram') out.push(['weight', 'normal', 'friction', 'tension', 'applied'].slice(0, len(it.labels)).join(';'));
+    else out.push('A');
+  });
+  flush(); return out.join(' ');
+}
 function quickHTML(v, bk, items){
   const nextIdx = Math.max(0, bk.students.findIndex(st => !Object.values(st.resp).some(x => String(x).trim())));
   const sel = S.ui.gqIdx != null && S.ui.gqIdx <= bk.students.length ? S.ui.gqIdx : (bk.students.length ? nextIdx : bk.students.length);
-  const short = it => ({'multiple-choice':'MC', 'true-false':'T/F', 'multi-select':'MS', numerical:'#', 'fill-blank':'words', 'label-diagram':'labels', matching:'match', ranking:'rank', 'short-answer':'pts'})[it.type];
+  const n = (a, one, many) => { const k = (a || []).length; return k > 1 ? `${k} ${many}` : one; };
+  const short = it => it.type === 'numerical' ? n(it.parts, 'number', 'numbers') : it.type === 'fill-blank' ? n(it.blanks, 'word', 'words') : it.type === 'matching' ? n(it.left, 'letters', 'letters') : it.type === 'ranking' ? n(it.items, 'letters', 'letters') : it.type === 'label-diagram' ? n(it.labels, 'word', 'words')
+    : ({'multiple-choice':'letter', 'true-false':'T/F', 'multi-select':'letters', 'label-diagram':'labels', 'short-answer':'points earned'})[it.type] || '';
   return `<div class="card"><div class="card-h py-2"><span>Quick entry</span><span class="help">Type one student’s answers in order, then press Enter to save and move to the next student.</span></div><div class="card-b grid gap-2">
     <div class="flex flex-wrap gap-2 items-center"><select class="inp" id="gq-st" aria-label="Student" style="width:auto;min-width:180px">${bk.students.map((st, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(st.name || 'Student ' + (i + 1))}${Object.values(st.resp).some(x => String(x).trim()) ? ' ✓' : ''}</option>`).join('')}<option value="new"${sel >= bk.students.length ? ' selected' : ''}>+ New student…</option></select>
     <input class="inp" id="gq-name" placeholder="New student’s name" style="width:200px${sel >= bk.students.length ? '' : ';display:none'}">
-    <input class="inp mono flex-1" id="gq-in" style="min-width:260px" placeholder="e.g. BTCA 12.5 ampere;27.5 DEAB" autocomplete="off" spellcheck="false"></div>
-    <div class="help" id="gq-prev">Order: ${items.map(it => `${it.num} ${short(it)}`).join(' · ')}. Separate answers with spaces; letters for multiple choice and true/false can run together (BTCA). Use “;” inside one answer (12;5 or ampere;27.5).</div></div></div>`;
+    <input class="inp mono flex-1" id="gq-in" style="min-width:260px" placeholder="e.g. ${esc(quickExample(items))}" autocomplete="off" spellcheck="false"></div>
+    <div class="help" id="gq-prev">Order: ${items.map(it => `${it.num}: ${short(it)}`).join(' · ')}. Separate answers with spaces; letters for multiple choice and true/false can run together (BTCA). Use “;” inside one answer (12;5 or ampere;27.5).</div></div></div>`;
 }
 function wireQuick(v, bk, items){
   const st = $('#gq-st'), inp = $('#gq-in'), nm = $('#gq-name'), prev = $('#gq-prev'); if (!inp) return;
@@ -7570,10 +7675,9 @@ function renderGrade(){
       ${S.rosters.length ? `<button class="btn${bk.students.length ? '' : ' primary'}" data-act="g-fill" title="Add a row for every student in the class">Add the class’s names</button>` : `<button class="btn" data-act="rosters">Add a class…</button>`}
       <div class="flex gap-3 text-[13px]"><button class="underline" data-act="rosters">Manage classes</button><button class="underline" data-act="sis-import">Import from SIS</button></div></div>
     <div class="grid gap-2">
-      ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']], true)}
+      ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']].concat(bk.students.length ? [['-', 'Start over'], ['g-clear', 'Clear this version…', 'Remove every student’s answers for this version']] : []), true)}
       ${menuHTML('Export', [['g-gradebook', 'Export to gradebook…', 'Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question']])}
-      ${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}
-      <button class="btn ghost danger" data-act="g-clear">Clear this version…</button></div>
+      ${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}</div>
     <details class="card card-b g-checks"${GRADE_OPTS.units || GRADE_OPTS.sig ? ' open' : ''}><summary><b>Check units and sig figs</b>${GRADE_OPTS.units || GRADE_OPTS.sig ? ' <span class="chip">on</span>' : ''}</summary><div class="grid gap-2 mt-2"><span class="help">For typed number answers like “12.4 m/s”. A right number with a problem keeps partial credit, and the cell shows why when you point at it.</span>
       <label class="tog"><input type="checkbox" data-gc="units"${GRADE_OPTS.units ? ' checked' : ''}>Units must match the key</label><label class="fld"><span class="fld-l">Take off for missing or wrong units</span><select class="inp" data-gc="unitPen">${[10, 25, 50, 100].map(n => `<option value="${n}"${+GRADE_OPTS.unitPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label>
       <label class="tog"><input type="checkbox" data-gc="sig"${GRADE_OPTS.sig ? ' checked' : ''}>Significant figures (answers keyed by sig figs)</label><label class="fld"><span class="fld-l">Allowed difference</span><select class="inp" data-gc="sigTol"><option value="0"${+GRADE_OPTS.sigTol === 0 ? ' selected' : ''}>Must match exactly</option><option value="1"${+GRADE_OPTS.sigTol === 1 ? ' selected' : ''}>Within one sig fig</option></select></label><label class="fld"><span class="fld-l">Take off for sig figs</span><select class="inp" data-gc="sigPen">${[5, 10, 25, 50].map(n => `<option value="${n}"${+GRADE_OPTS.sigPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label></div></details>
@@ -8508,9 +8612,9 @@ function renderLib(){
 Object.assign(ACT, {
   'lib-sel':b => { S.ui.libSel = b.dataset.id; S.ui.libVer = 'A'; saveSoon(); renderLib(); },
   'lib-ver':b => { S.ui.libVer = b.dataset.v; renderLib(); },
-  'lib-open':() => { const e = libEntry(); if (e) openFromLibrary(e, 'open'); },
-  'lib-copy':() => { const e = libEntry(); if (e) openFromLibrary(e, 'copy'); },
-  'lib-grade':() => { const e = libEntry(); if (e) openFromLibrary(e, 'grade'); },
+  'lib-open':() => openLibSafe(libEntry(), 'open'),
+  'lib-copy':() => openLibSafe(libEntry(), 'copy'),
+  'lib-grade':() => openLibSafe(libEntry(), 'grade'),
   'lib-print':() => { const e = libEntry(); if (!e) return; const G = libGens(e), cfg = e.config, sc = S.ui.libScope || 'exams+keys'; let h = '';
     if (sc.startsWith('exams')) h += G.map(v => examHTML(v, cfg)).join('');
     if (sc === 'exams+keys' || sc === 'keys') h += G.map(v => keyHTML(v, cfg)).join('');
@@ -8712,7 +8816,9 @@ async function tourDialog(i = 0){
 }
 const HELP = {
   home:['Home', [
-    ['What’s here', 'Home shows the test you’re working on, saved tests that still need grades, questions your data says to fix, and one-click starts for everything else.'],
+    ['What’s here', 'Home is built around the unit you’re teaching. Pick it next to “Teaching” and every button starts with that unit: bell ringer, board problem, homework, practice page, review game, study guide and new test. Below that is the test you’re working on, tests waiting for grades, and questions your results say to fix.'],
+    ['Review game for one unit', 'Pick a single unit and the game’s categories become kinds of questions (calculations, concepts, true or false) instead of units.'],
+    ['Backup status', 'The line under the greeting and the dot on the Backup button show when you last backed up. Green means a backup in the last two weeks or a linked sync file. Orange means it’s time.'],
     ['Board problem', 'Click Board problem (or press Ctrl+B) to put a random problem with new numbers on the projector, with a timer, a class tally and the answer.'],
     ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and mastery after enough right in a row.'],
   ]],
@@ -8807,7 +8913,13 @@ function tourNudge(){
 }
 Object.assign(ACT, {simple:() => { S.ui.simple = !S.ui.simple; saveSoon(); applySimple(); if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q'; setWs(S.ui.ws); toast(S.ui.simple ? 'Simple mode on: advanced options are hidden' : 'Simple mode off: every option is showing'); },
   help:() => helpDialog(), tour:() => tourDialog(0), 'tour-skip':() => { S.meta.toured = true; saveSoon(); const n = $('#tour-nudge'); if (n) n.remove(); }});
+function backupState(){
+  if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? 'ok' : 'warn';
+  const last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : 0, hasWork = S.history.length > 0 || (S.games || []).length > 0 || Object.values(S.grades).some(x => x && (x.students || []).length);
+  return last && Date.now() - last < 14 * 864e5 ? 'ok' : hasWork ? 'warn' : '';
+}
 function checkBackupBanner(){
+  const bb = $('#backup-btn'); if (bb){ const st = backupState(); if (st) bb.dataset.bk = st; else delete bb.dataset.bk; bb.title = st === 'ok' ? 'Backed up recently. Back up, restore, sync or share' : st === 'warn' ? 'Time to back up. Your work is saved only in this browser' : 'Back up, restore, sync or share'; }
   const el = $('#backup-banner'); if (!el) return;
   const now = Date.now(), last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : Date.parse(S.meta.firstUse || new Date().toISOString());
   const snooze = S.meta.snooze ? Date.parse(S.meta.snooze) : 0;
@@ -11003,6 +11115,9 @@ const GM_MODE_IC = {
   race:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20V4M4 5h12l-2.5 3.5L16 12H4"/><path d="M19 20h-9"/></svg>'};
 const GM_HEAT_ROWS = {3:['mild', 'medium', 'spicy'], 4:['mild', 'medium', 'medium', 'spicy'], 5:['mild', 'mild', 'medium', 'spicy', 'spicy'], 6:['mild', 'mild', 'medium', 'medium', 'spicy', 'spicy']};
 const GM_TYPES = ['multiple-choice', 'true-false', 'multi-select', 'numerical', 'fill-blank', 'short-answer'];
+// A one-unit game splits the unit into categories by kind of question
+const GM_KINDS = [['calc', 'Calculations', q => q.type === 'numerical'], ['concept', 'Concepts', q => q.type === 'multiple-choice' || q.type === 'multi-select'], ['tf', 'True or false', q => q.type === 'true-false'], ['fill', 'Fill in the blank', q => q.type === 'fill-blank'], ['short', 'Explain it', q => q.type === 'short-answer']];
+const gmKindOk = (q, k) => { const K = k && GM_KINDS.find(x => x[0] === k); return !K || K[2](q); };
 const GM = {play:null, bg:[], prevFocus:null, tick:null, escAt:0};
 const gmList = () => (S.games = Array.isArray(S.games) ? S.games : []);
 const gmCur = () => gmList().find(g => g.id === S.ui.gameId) || null;
@@ -11014,7 +11129,7 @@ function gmNorm(g){
   g.rows = Math.max(3, Math.min(6, Math.round(+g.rows) || 5));
   g.mode = ['board', 'quiz', 'race'].includes(g.mode) ? g.mode : 'board';
   g.teams = Array.isArray(g.teams) && g.teams.length ? g.teams.slice(0, 6) : GM_TEAMS.slice(0, 3).map(([name, color]) => ({name, color}));
-  g.cats = (Array.isArray(g.cats) ? g.cats : []).slice(0, 6).map(c => ({name:c.name || 'Category', topic:c.topic || '', tiles:Array.from({length:g.rows}, (_, r) => (c.tiles || [])[r] || null)}));
+  g.cats = (Array.isArray(g.cats) ? g.cats : []).slice(0, 6).map(c => ({name:c.name || 'Category', topic:c.topic || '', kind:c.kind || '', tiles:Array.from({length:g.rows}, (_, r) => (c.tiles || [])[r] || null)}));
   return g;
 }
 function gmFits(q, quick){
@@ -11024,8 +11139,8 @@ function gmFits(q, quick){
   return String(q.stem || '').replace(/<[^>]+>/g, '').length <= 300;
 }
 function gmTopics(quick){ const c = {}; S.bank.forEach(q => { if (gmFits(q, quick)){ const t = q.topic || 'General'; c[t] = (c[t] || 0) + 1; } }); return Object.entries(c).sort((a, b) => unitSort(a[0], b[0])); }
-function gmPickTiles(topic, rows, quick, used, rng){
-  const heats = GM_HEAT_ROWS[rows] || GM_HEAT_ROWS[5], pool = S.bank.filter(q => (q.topic || 'General') === topic && gmFits(q, quick));
+function gmPickTiles(topic, rows, quick, used, rng, kind){
+  const heats = GM_HEAT_ROWS[rows] || GM_HEAT_ROWS[5], pool = S.bank.filter(q => (q.topic || 'General') === topic && gmFits(q, quick) && gmKindOk(q, kind));
   const rank = {mild:0, medium:1, spicy:2};
   const picks = heats.map(h => {
     let c = pool.filter(q => !used.has(q.id) && heatOf(q) === h);
@@ -11043,7 +11158,7 @@ function gmFill(g, topics, keep){
   if (topics) g.cats = topics.map(t => ({name:t, topic:t, tiles:Array(g.rows).fill(null)}));
   g.cats.forEach(c => {
     if (!c.topic) return;
-    const fresh = gmPickTiles(c.topic, g.rows, g.opts.quick, used, rng);
+    const fresh = gmPickTiles(c.topic, g.rows, g.opts.quick, used, rng, c.kind);
     c.tiles = c.tiles.map((t, r) => keep && t ? t : fresh[r] || (keep ? t : null));
   });
 }
@@ -11052,15 +11167,23 @@ function gmMake(name, topics, rows){
   if (topics && topics.length) gmFill(g, topics.slice(0, 6));
   gmList().unshift(g); return g;
 }
+function gmUnitKinds(topic, quick){ const pool = S.bank.filter(q => (q.topic || 'General') === topic && gmFits(q, quick)); return GM_KINDS.filter(k => pool.filter(k[2]).length >= 2); }
+function gmFillUnit(g, topic){
+  const kinds = gmUnitKinds(topic, g.opts.quick).slice(0, 6);
+  if (kinds.length < 2){ gmFill(g, [topic]); return; }
+  g.cats = kinds.map(k => ({name:k[1], topic, kind:k[0], tiles:Array(g.rows).fill(null)})); gmFill(g, null);
+}
 function gmFromTest(){
   if (S.dirty) regen();
   const items = (S.gen[0] ? S.gen[0].sections.flatMap(s => s.items) : []).filter(it => GM_TYPES.includes(it.type) && !(it.q && it.q.data && it.q.data.on));
   if (!items.length){ toast('The current test has no questions that work in a game', 'error'); return null; }
   const by = {}; items.forEach(it => { const t = it.topic || 'General'; (by[t] = by[t] || []).push(it.id); });
-  const topics = Object.keys(by).sort((a, b) => by[b].length - by[a].length).slice(0, 6);
-  const rank = {mild:0, medium:1, spicy:2}, rows = Math.max(3, Math.min(6, Math.max(...topics.map(t => by[t].length))));
+  let groups = Object.keys(by).sort((a, b) => by[b].length - by[a].length).slice(0, 6).map(t => ({name:t, topic:t, kind:'', ids:by[t]}));
+  // a one-unit test: categories are kinds of questions instead
+  if (groups.length === 1){ const t = groups[0].topic, ks = GM_KINDS.map(k => ({name:k[1], topic:t, kind:k[0], ids:items.filter(it => k[2](it)).map(it => it.id)})).filter(x => x.ids.length); if (ks.length >= 2) groups = ks.slice(0, 6); }
+  const rank = {mild:0, medium:1, spicy:2}, rows = Math.max(3, Math.min(6, Math.max(...groups.map(x => x.ids.length))));
   const g = gmMake((S.config.title || 'Test') + ' review', null, rows);
-  g.cats = topics.map(t => ({name:t, topic:t, tiles:Array.from({length:rows}, (_, r) => { const ids = by[t].slice().sort((a, b) => (rank[heatOf(S.bank.find(q => q.id === a))] ?? 1) - (rank[heatOf(S.bank.find(q => q.id === b))] ?? 1)); return ids[r] ? {q:ids[r]} : null; })}));
+  g.cats = groups.map(x => ({name:x.name, topic:x.topic, kind:x.kind, tiles:Array.from({length:rows}, (_, r) => { const ids = x.ids.slice().sort((a, b) => (rank[heatOf(S.bank.find(q => q.id === a))] ?? 1) - (rank[heatOf(S.bank.find(q => q.id === b))] ?? 1)); return ids[r] ? {q:ids[r]} : null; })}));
   return gmNorm(g);
 }
 const gmCount = g => g.cats.reduce((a, c) => a + c.tiles.filter(Boolean).length, 0);
@@ -11078,19 +11201,23 @@ function gmMini(g){
 }
 function gmHomeHTML(){
   const gs = gmList();
+  if (gs.length) return `<div class="gm-wrap">
+    <section class="gm-top"><div><h2>Review games</h2><p class="help m-0">Play on the projector with fresh numbers every time, or export to Kahoot, Blooket or Gimkit.</p></div>
+      <div class="flex gap-2 flex-wrap"><button class="btn primary" data-act="gm-new">+ New game</button><button class="btn" data-act="gm-from-test" title="Categories from the units on the test you’re building">From the current test</button></div></section>
+    <section class="gm-sec"><h3>Your games <span class="gm-n">${gs.length}</span></h3>${gmCardsHTML(gs)}</section></div>`;
   return `<div class="gm-wrap">
     <section class="gm-hero">
       <div class="gm-hero-tx"><p class="gm-eyebrow">Review games</p><h2>Turn your question bank into a game day.</h2><p class="gm-lede">Build a board once, then play it three ways on the projector with fresh numbers every time. Or send it to Kahoot, Blooket or Gimkit.</p>
         <div class="gm-hero-btns"><button class="btn primary" data-act="gm-new">+ New game</button><button class="btn" data-act="gm-from-test" title="Categories from the units on the test you’re building">Make one from the current test</button></div></div>
       <div class="gm-modes">${GM_MODES.map(([k, n, d]) => `<div class="gm-mode"><span class="gm-mode-ic gm-ic-${k}">${GM_MODE_IC[k]}</span><b>${n}</b><span>${d}</span></div>`).join('')}</div>
     </section>
-    <section class="gm-sec"><h3>Your games${gs.length ? ` <span class="gm-n">${gs.length}</span>` : ''}</h3>
-      ${gs.length ? `<div class="gm-cards">${gs.map(g => { gmNorm(g); const n = gmCount(g); return `<article class="gm-card">
+  </div>`;
+}
+function gmCardsHTML(gs){
+  return `<div class="gm-cards">${gs.map(g => { gmNorm(g); const n = gmCount(g); return `<article class="gm-card">
         <button class="gm-card-art" data-act="gm-open" data-id="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">${gmMini(g)}</button>
         <div class="gm-card-b"><h4>${esc(g.name)}</h4><p>${n} question${n === 1 ? '' : 's'} · ${g.cats.length} categor${g.cats.length === 1 ? 'y' : 'ies'} · ${esc((GM_MODES.find(m => m[0] === g.mode) || GM_MODES[0])[1])}</p>
-        <div class="gm-card-btns"><button class="btn sm primary" data-act="gm-play" data-id="${esc(g.id)}">▶ Play</button><button class="btn sm" data-act="gm-open" data-id="${esc(g.id)}">Edit</button><button class="btn sm ghost" data-act="gm-dup" data-id="${esc(g.id)}">Duplicate</button><button class="btn sm ghost danger" data-act="gm-del" data-id="${esc(g.id)}" aria-label="Delete ${esc(g.name)}" title="Delete">${ico('trash', 15)}</button></div></div></article>`; }).join('')}</div>`
-      : `<div class="gm-empty">${emptyState('dice', 'No games yet', 'Start with “New game”: pick a few units and PhysGen fills a board, easy to hard.', '<button class="btn primary" data-act="gm-new">+ New game</button>')}</div>`}
-    </section></div>`;
+        <div class="gm-card-btns"><button class="btn sm primary" data-act="gm-play" data-id="${esc(g.id)}">▶ Play</button><button class="btn sm" data-act="gm-open" data-id="${esc(g.id)}">Edit</button><button class="btn sm ghost" data-act="gm-dup" data-id="${esc(g.id)}">Duplicate</button><button class="btn sm ghost danger" data-act="gm-del" data-id="${esc(g.id)}" aria-label="Delete ${esc(g.name)}" title="Delete">${ico('trash', 15)}</button></div></div></article>`; }).join('')}</div>`;
 }
 function gmTileHTML(g, c, r){
   const t = g.cats[c].tiles[r], q = gmQ(t), pts = gmPts(g, r);
@@ -11135,28 +11262,30 @@ function gmEditorHTML(g){
       ${g.cats.length < 6 ? '<button class="btn sm" data-act="gm-cat-add">+ Category</button>' : ''}</span></div>
       <div class="card-b">
       ${g.cats.length ? `<div class="gm-edboard" style="--cols:${g.cats.length}">
-        ${g.cats.map((c, i) => `<div class="gm-cathead"><input class="inp gm-catname" data-gm-cat="${i}" value="${esc(c.name)}" aria-label="Category ${i + 1} name" maxlength="40"><div class="flex gap-1"><select class="inp gm-cattopic" data-gm-topic="${i}" aria-label="Unit for category ${i + 1}" title="Where “Fill empty tiles” and random picks come from"><option value="">Any unit</option>${topics.map(t => `<option value="${esc(t)}"${c.topic === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><button class="btn icon ghost" data-act="gm-cat-del" data-i="${i}" aria-label="Remove category ${esc(c.name)}" title="Remove category">✕</button></div></div>`).join('')}
+        ${g.cats.map((c, i) => `<div class="gm-cathead"><input class="inp gm-catname" data-gm-cat="${i}" value="${esc(c.name)}" aria-label="Category ${i + 1} name" maxlength="40"><div class="flex gap-1"><select class="inp gm-cattopic" data-gm-topic="${i}" aria-label="Unit for category ${i + 1}" title="Where “Fill empty tiles” and random picks come from"><option value="">Any unit</option>${topics.map(t => `<option value="${esc(t)}"${c.topic === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${c.kind ? `<select class="inp gm-catkind" data-gm-kind="${i}" aria-label="Kind of question for category ${i + 1}"><option value="">Any kind</option>${GM_KINDS.map(k => `<option value="${k[0]}"${c.kind === k[0] ? ' selected' : ''}>${k[1]}</option>`).join('')}</select>` : ''}<button class="btn icon ghost" data-act="gm-cat-del" data-i="${i}" aria-label="Remove category ${esc(c.name)}" title="Remove category">✕</button></div></div>`).join('')}
         ${Array.from({length:g.rows}, (_, r) => g.cats.map((_, c) => gmTileHTML(g, c, r)).join('')).join('')}
       </div>
       <p class="help mt-3 mb-0">Click a tile to choose its question or write your own clue. Speed quiz and Team race play the tiles row by row, easiest first. Every game gets fresh numbers.</p>`
       : `<div class="gm-empty">${emptyState('list', 'An empty board', 'Fill it from a few units, or add categories one at a time.', '<button class="btn primary" data-act="gm-fill">Fill the board…</button> <button class="btn" data-act="gm-cat-add">+ Category</button>')}</div>`}
     </div></section></div>`;
 }
-async function gmNewDialog(){
-  const topics = gmTopics(true);
+async function gmNewDialog(units){
+  const topics = gmTopics(true), pre = units && units.length ? new Set(units) : null;
   if (!topics.length){ toast('Your bank has no questions that work in a game yet', 'error'); return; }
   const r = await modal({title:'New review game', wide:true,
-    body:`<label class="fld mb-3"><span class="fld-l">Name</span><input class="inp" id="gn-name" value="Review game" maxlength="80"></label>
-      <div class="fld-l mb-1">Pick up to six units. Each becomes a category, filled easy to hard by heat level.</div>
-      <div class="gm-unitpick" id="gn-units">${topics.map(([t, c], i) => `<label class="tog"><input type="checkbox" value="${esc(t)}"${i < 5 ? ' checked' : ''}><span>${esc(t)} <span class="help">${c}</span></span></label>`).join('')}</div>
+    body:`<label class="fld mb-3"><span class="fld-l">Name</span><input class="inp" id="gn-name" value="${esc(pre && pre.size === 1 ? [...pre][0] + ' review' : 'Review game')}" maxlength="80"></label>
+      <div class="fld-l mb-1">Pick up to six units. Each becomes a category, filled easy to hard by heat level. With one unit, the categories are kinds of questions instead (calculations, concepts, true or false).</div>
+      <div class="gm-unitpick" id="gn-units">${topics.map(([t, c], i) => `<label class="tog"><input type="checkbox" value="${esc(t)}"${(pre ? pre.has(t) : i < 5) ? ' checked' : ''}><span>${esc(t)} <span class="help">${c}</span></span></label>`).join('')}</div>
       <div class="grid grid-cols-2 gap-3 mt-3"><label class="fld"><span class="fld-l">Rows</span><select class="inp" id="gn-rows">${[3, 4, 5, 6].map(v => `<option${v === 5 ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="fld"><span class="fld-l">Start as</span><select class="inp" id="gn-mode">${GM_MODES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label></div>`,
     onOpen:root => { const boxes = () => $$('#gn-units input', root); const lim = () => { const on = boxes().filter(b => b.checked).length; boxes().forEach(b => { b.disabled = !b.checked && on >= 6; }); }; boxes().forEach(b => b.addEventListener('change', lim)); lim(); },
     actions:[{label:'Cancel', value:null}, {label:'Make the game', kind:'primary', run:root => ({name:$('#gn-name', root).value.trim() || 'Review game', topics:$$('#gn-units input:checked', root).map(b => b.value), rows:+$('#gn-rows', root).value, mode:$('#gn-mode', root).value})}]});
-  if (!r) return;
-  if (!r.topics.length){ toast('Pick at least one unit', 'error'); return; }
-  const g = gmMake(r.name, r.topics, r.rows); g.mode = r.mode; S.ui.gameId = g.id; gmSave(g); renderGames();
+  if (!r) return false;
+  if (!r.topics.length){ toast('Pick at least one unit', 'error'); return false; }
+  const g = gmMake(r.name, r.topics.length === 1 ? null : r.topics, r.rows); if (r.topics.length === 1) gmFillUnit(g, r.topics[0]);
+  g.mode = r.mode; S.ui.gameId = g.id; gmSave(g); renderGames();
   toast(`“${g.name}” is ready with ${gmCount(g)} questions`, 'success');
+  return true;
 }
 async function gmFillDialog(g){
   const topics = gmTopics(g.opts.quick), cur = new Set(g.cats.map(c => c.topic).filter(Boolean));
@@ -11165,7 +11294,7 @@ async function gmFillDialog(g){
     onOpen:root => { const boxes = () => $$('#gf-units input', root); const lim = () => { const on = boxes().filter(b => b.checked).length; boxes().forEach(b => { b.disabled = !b.checked && on >= 6; }); }; boxes().forEach(b => b.addEventListener('change', lim)); lim(); },
     actions:[{label:'Cancel', value:null}, {label:'Fill the board', kind:'primary', run:root => $$('#gf-units input:checked', root).map(b => b.value)}]});
   if (!r || !r.length) return;
-  gmFill(g, r.slice(0, 6)); gmSave(g); renderGames(); toast(`Board filled with ${gmCount(g)} questions`, 'success');
+  if (r.length === 1) gmFillUnit(g, r[0]); else gmFill(g, r.slice(0, 6)); gmSave(g); renderGames(); toast(`Board filled with ${gmCount(g)} questions`, 'success');
 }
 async function gmTileDialog(g, c, r){
   const cat = g.cats[c], t = cat.tiles[r], pts = gmPts(g, r), topics = gmTopics(false).map(([x]) => x);
@@ -11201,7 +11330,7 @@ async function gmTileDialog(g, c, r){
   const b = $(`#games-root .gm-tile[data-c="${c}"][data-r="${r}"]`); if (b) b.focus();
 }
 Object.assign(ACT, {
-  'gm-new':() => gmNewDialog(),
+  'gm-new':async b => { const ok = await gmNewDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null); if (ok && S.ui.ws !== 'games') setWs('games'); },
   'gm-from-test':() => { const g = gmFromTest(); if (!g) return; S.ui.gameId = g.id; gmSave(g); if (S.ui.ws !== 'games') setWs('games'); else renderGames(); toast(`Made “${g.name}” from your test`, 'success'); },
   'gm-open':b => { S.ui.gameId = b.dataset.id; saveSoon(); renderGames(); const n = $('#games-root .gm-name'); if (n) n.focus(); },
   'gm-home':() => { S.ui.gameId = ''; saveSoon(); renderGames(); },
@@ -11229,6 +11358,7 @@ document.addEventListener('change', e => {
   const k = el.dataset.gmOpt;
   if (k === 'rows'){ g.rows = +el.value; gmNorm(g); gmSave(g); renderGames(); return; }
   if (k){ g.opts[k] = el.type === 'checkbox' ? el.checked : +el.value; gmSave(g); if (k === 'step') renderGames(); return; }
+  if (el.dataset.gmKind != null){ const c = g.cats[+el.dataset.gmKind]; if (c){ const old = (GM_KINDS.find(k => k[0] === c.kind) || [])[1]; c.kind = el.value; const nw = (GM_KINDS.find(k => k[0] === c.kind) || [])[1]; if (nw && c.name === old) c.name = nw; gmSave(g); renderGames(); } return; }
   if (el.dataset.gmTopic != null){ const c = g.cats[+el.dataset.gmTopic]; if (c){ const old = c.topic; c.topic = el.value; if (!old || c.name === old || /^Category \d+$/.test(c.name)) c.name = el.value || c.name; gmSave(g); renderGames(); } }
 });
 
@@ -11684,12 +11814,13 @@ function docPick(pool, topics, n, mix){
   } else out = take(pool, n, picked);
   return out;
 }
-async function docNewDialog(type){
+async function docNewDialog(type, units){
   const pool0 = S.bank.filter(q => !q.retired);
   const topics = unitsOf(pool0);
   const cnt = t => pool0.filter(q => (q.topic || 'General') === t).length;
   const chap = t => { const q = pool0.find(x => (x.topic || 'General') === t && x.chapters); return q ? String(q.chapters).replace(/\s*·\s*Team:.*$/, '') : ''; };
   const isHw = type === 'homework', M = isObj(S.meta.newDoc) ? S.meta.newDoc : {};
+  const pre = new Set(units && units.length ? units : teachUnit() ? [teachUnit()] : []);
   const defV = isHw ? 1 : Math.max(1, Math.min(6, +M.versions || 2)), defMix = M.mix || 'balanced', defLv = M.level || '';
   const prefix = isHw ? 'Homework: ' : 'Unit test: ';
   const r = await modal({title:isHw ? 'New homework set' : 'New test', wide:true,
@@ -11697,7 +11828,7 @@ async function docNewDialog(type){
       <div class="grid sm:grid-cols-[1fr_110px] gap-2">${F('Title', `<input class="inp" id="dn-title" value="${prefix}" autocomplete="off">`)}${F('Problems', `<input class="inp" type="number" id="dn-n" min="1" max="60" value="${isHw ? 10 : (+M.n || 20)}">`)}</div>
       ${isHw ? '' : `<div class="grid sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end"><div class="fld"><span class="fld-l" id="dn-vl">Versions</span><div class="seg" role="group" aria-labelledby="dn-vl" id="dn-v">${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === defV}" title="${n === 1 ? 'One version' : n + ' versions, each with its own numbers and question order'}">${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]}</button>`).join('')}</div></div>
         ${F('Class level', `<select class="inp" id="dn-lv" style="min-width:150px">${[['', 'All levels']].concat(COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k])).map(([k, l]) => `<option value="${k}"${k === defLv ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>`}
-      <fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.dn-t'),on=[...b].some(c=>!c.checked);b.forEach(c=>{c.checked=on;c.dispatchEvent(new Event('change',{bubbles:true}))})">All / none</button></legend><div class="dn-units">${topics.map(t => `<label class="tog dn-u" title="${esc(chap(t))}"><input type="checkbox" class="dn-t" value="${esc(t)}"><span><span class="dn-un">${esc(t)}</span> <span class="help">${cnt(t)}</span>${chap(t) ? `<span class="dn-ch">${esc(chap(t))}</span>` : ''}</span></label>`).join('')}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.dn-t'),on=[...b].some(c=>!c.checked);b.forEach(c=>{c.checked=on;c.dispatchEvent(new Event('change',{bubbles:true}))})">All / none</button></legend><div class="dn-units">${topics.map(t => `<label class="tog dn-u" title="${esc(chap(t))}"><input type="checkbox" class="dn-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span><span class="dn-un">${esc(t)}</span> <span class="help">${cnt(t)}</span>${chap(t) ? `<span class="dn-ch">${esc(chap(t))}</span>` : ''}</span></label>`).join('')}</div></fieldset>
       <div class="fld"><span class="fld-l" id="dn-ml">Kinds of questions</span><div class="seg dn-mix" role="group" aria-labelledby="dn-ml" id="dn-mix">${DOC_MIXES.map(([k, l, , d]) => `<button type="button" data-mix="${k}" aria-pressed="${k === defMix}" title="${esc(d)}">${l}</button>`).join('')}</div>
         <p class="help m-0 mt-1" id="dn-mixd">${esc((DOC_MIXES.find(m => m[0] === defMix) || DOC_MIXES[0])[3])}</p>
         <div class="flex flex-wrap gap-x-3 mt-1" id="dn-kinds"${defMix === 'custom' ? '' : ' hidden'}>${DOC_TYPES_ALL.map(([v, l, on]) => `<label class="tog"><input type="checkbox" class="dn-ty" value="${v}"${(isHw && v === 'true-false') ? '' : on ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
@@ -11712,6 +11843,7 @@ async function docNewDialog(type){
       const autoTitle = () => { if (typed) return; const ts = $$('.dn-t', root).filter(c => c.checked).map(c => c.value);
         title.value = prefix + (ts.length === 0 ? '' : ts.length <= 2 ? ts.join(' and ') : ts.length === topics.length ? 'All units' : `${ts.slice(0, 2).join(', ')} and ${ts.length - 2} more`); };
       root.addEventListener('change', e => { if (e.target.classList.contains('dn-t')) autoTitle(); });
+      autoTitle();
       const segPick = (box, attr, after) => box && box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('button', box).forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (after) after(b.dataset[attr]); });
       segPick($('#dn-v', root), 'n');
       segPick($('#dn-mix', root), 'mix', k => { $('#dn-kinds', root).hidden = k !== 'custom'; $('#dn-mixd', root).textContent = (DOC_MIXES.find(m => m[0] === k) || DOC_MIXES[0])[3]; });
@@ -11775,7 +11907,7 @@ async function docReviewDialog(){
 }
 Object.assign(ACT, {
   'doc-type':b => setDocType(b.dataset.t),
-  'doc-new':b => docNewDialog(b.dataset.t || 'homework'),
+  'doc-new':b => docNewDialog(b.dataset.t || 'homework', b.dataset.unit ? [b.dataset.unit] : null),
   'doc-review':() => docReviewDialog(),
 });
 document.addEventListener('toggle', e => { if (e.target && e.target.id === 'levels-card') S.ui.lvlOpen = e.target.open; }, true);
@@ -12399,29 +12531,82 @@ function classViewOpen(){
 }
 ACT['class-view'] = () => classViewOpen();
 
-/* ---------- Home: what's in progress and what needs attention ---------- */
+/* ---------- Home: the unit you're teaching and your week ---------- */
+const HOME_IC = {
+  bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>',
+  board:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  hw:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  practice:'<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.3 12.3l1.9 1.9 3.6-3.8"/>',
+  game:'<path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8 20h8M10 17h4"/>',
+  guide:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5M9 7h6"/>',
+  grade:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/>',
+  reteach:'<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4h4"/>',
+  test:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'};
+const homeIc = k => `<svg class="hm-ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HOME_IC[k] || ''}</svg>`;
+// The unit you're teaching: the default for every unit picker (new test, homework, study guide, practice page, review game, board)
+const homeUnits = () => unitsOf(S.bank.filter(q => !q.retired));
+const teachUnit = () => { const u = S.meta.unit; return u && S.bank.some(q => !q.retired && (q.topic || 'General') === u) ? u : ''; };
+const unitsUpTo = u => { const all = homeUnits(), r = unitRank(u); return r >= 999 ? [u] : all.filter(t => unitRank(t) <= r); };
+function homeUnitInfo(u){
+  const t = typeof TB_TOPICS !== 'undefined' ? TB_TOPICS.find(x => x[1] === u) : null;
+  const n = S.bank.filter(q => !q.retired && (q.topic || 'General') === u).length;
+  return [t && t[2] && t[2] !== '—' ? 'Holt ch. ' + t[2] : '', t && t[3] ? 'Walker ch. ' + t[3] : '', `${n} question${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+}
+function homeBackup(){
+  if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? `<span class="hm-ok">Saving every change to ${esc(SYNC.handle.name)}</span>` : `<span class="hm-warn">Sync file paused</span> <button class="linkbtn" data-act="sync-reconnect">Turn it back on</button>`;
+  const last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : 0, days = last ? Math.floor((Date.now() - last) / 864e5) : 0;
+  const hasWork = S.history.length > 0 || (S.games || []).length > 0 || Object.values(S.grades).some(x => x && (x.students || []).length);
+  if (last && days < 14) return `<span class="hm-ok">Last backup ${days === 0 ? 'today' : days === 1 ? 'yesterday' : esc(fmtDate(S.meta.lastBackup))}</span> <button class="linkbtn" data-act="backup">Back up</button>`;
+  if (last) return `<span class="hm-warn">Last backup ${days} days ago</span> <button class="linkbtn" data-act="backup">Back up now</button>`;
+  return hasWork ? `<span class="hm-warn">No backup yet</span> <button class="linkbtn" data-act="backup">Back up now</button>` : `<button class="linkbtn" data-act="backup">Back up</button>`;
+}
 function renderHome(){
   const box = $('#home-main'); if (!box) return;
+  box.classList.add('hm');
   if (S.dirty) regen();
-  const g = S.gen[0] || {count:0}, lib = libById(S.ui.libId);
+  const g = S.gen[0] || {count:0}, lib = libById(S.ui.libId), u = teachUnit(), units = homeUnits(), du = u ? ` data-unit="${esc(u)}"` : '';
   const graded = seed => Object.keys(S.grades).some(k => k.startsWith(seed + '|') && ((S.grades[k] || {}).students || []).length);
-  const waiting = S.history.filter(e => e.config && (e.given || e.date) && !graded(e.config.seed)).sort((a, b) => String(b.given || b.date).localeCompare(String(a.given || a.date))).slice(0, 5);
-  let fix = []; try { fix = S.bank.filter(q => !q.retired).map(q => ({q, r:quality(q.id)})).filter(x => x.r.verdict === 'replace' || x.r.verdict === 'revise').sort((a, b) => (a.r.verdict === 'replace' ? 0 : 1) - (b.r.verdict === 'replace' ? 0 : 1)).slice(0, 5); } catch {}
+  // tests (not homework or study guides) given or saved in the last 30 days that have no grades yet
+  const waiting = S.history.filter(e => e.config && ((e.config.docType || 'test') === 'test') && (e.given || e.date) && (Date.now() - Date.parse(e.given || e.date)) / 864e5 <= 30 && !graded(e.config.seed)).sort((a, b) => String(b.given || b.date).localeCompare(String(a.given || a.date)));
+  let fix = []; try { fix = S.bank.filter(q => !q.retired).map(q => ({q, r:quality(q.id)})).filter(x => x.r.verdict === 'replace' || x.r.verdict === 'revise').sort((a, b) => (a.r.verdict === 'replace' ? 0 : 1) - (b.r.verdict === 'replace' ? 0 : 1)); } catch {}
+  let hasRes = false; try { hasRes = Object.values(S.grades).some(x => x && (x.students || []).length) && masteryData().n > 0; } catch {}
   const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-  const HA_IC = {test:['#3a8dff','#0062d6','<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'], hw:['#ff9f0a','#f27b00','<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'], guide:['#30d158','#1ea446','<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5M9 7h6"/>'],
-      bell:['#ffcc00','#f2a900','<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>'], game:['#ff6b3d','#e8431b','<path d="M8 4h8v5a4 4 0 01-8 0z"/><path d="M8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8 20h8M10 17h4"/>'], board:['#bf5af2','#9a3fd1','<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'], practice:['#64d2ff','#1aa5e0','<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>'],
-      import:['#5e5ce6','#4240c4','<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/>'], share:['#ff375f','#e0204a','<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v8h14v-8"/>'], grade:['#34c759','#24a148','<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/>']};
-  const act = (a, t, d, extra = '', ic = '') => { const c = HA_IC[ic]; return `<button class="home-act" data-act="${a}"${extra}>${c ? `<span class="ha-ic" aria-hidden="true" style="--c1:${c[0]};--c2:${c[1]}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${c[2]}</svg></span>` : ''}<b>${t}</b><span class="help">${d}</span></button>`; };
-  box.innerHTML = `<div><h1 class="home-h">${hello}</h1><p class="help m-0">${S.bank.filter(q => !q.retired).length} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'}${S.meta.lastBackup ? ` · last backup ${fmtDate(S.meta.lastBackup)}` : ' · no backup yet'} · <button class="underline" data-act="share-open">Open a link a colleague shared</button></p></div>
-    <div class="home-acts">${act('doc-new', 'New test', 'Pick topics and kinds of questions', ' data-t="test"', 'test')}${act('doc-new', 'Homework set', 'Answers at the back if you like', ' data-t="homework"', 'hw')}${act('study-guide', 'Study guide', 'Mild, medium, spicy; students choose', '', 'guide')}${act('bell', 'Bell ringer', '3 review problems from what classes missed', '', 'bell')}${act('board', 'Board problem', 'Random problem, new numbers, timer', '', 'board')}${act('ws', 'Review game', 'Board, speed quiz or team race for the projector', ' data-ws="games"', 'game')}${act('practice', 'Student practice page', 'Self-checking link or file', '', 'practice')}${act('doc-import', 'Import questions', 'From slides, docs, tests or Drive', '', 'import')}${act('share', 'Share with a colleague', 'Questions or a whole test, by link', '', 'share')}${act('ws', 'Grade a test', 'Type, scan or import answers', ' data-ws="grade"', 'grade')}</div>
-    <div class="home-grid">
-      <div class="card"><div class="card-h py-2"><span>Working on</span></div><div class="card-b grid gap-2">${g.count ? `<div><b>${esc(S.config.title || 'Untitled')}</b><div class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'} · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved in your library' : 'not saved yet'}</div></div><div class="flex gap-2 flex-wrap"><button class="btn primary sm" data-act="ws" data-ws="gen">Open in the generator</button><button class="btn sm" data-act="give-test">Give it…</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="doc-review">Review sheet…</button>' : ''}</div>` : `<p class="help m-0">Nothing in the generator yet.</p><div><button class="btn primary sm" data-act="doc-new" data-t="test">Start a test</button></div>`}</div></div>
-      <div class="card"><div class="card-h py-2"><span>Waiting to be graded</span><span class="help">${waiting.length || ''}</span></div><div class="card-b">${waiting.length ? waiting.map(e => `<div class="home-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">${e.className ? esc(e.className) + ' · ' : ''}given ${esc(fmtDate(e.given || e.date))}</span></span><button class="btn sm" data-act="home-grade" data-id="${esc(e.id)}">Grade</button></div>`).join('') : '<p class="help m-0">Nothing waiting. Tests you give show up here until their answers are in.</p>'}</div></div>
-      <div class="card"><div class="card-h py-2"><span>Questions to look at</span><span class="help">from your results</span></div><div class="card-b">${fix.length ? fix.map(({q, r}) => `<div class="home-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 60)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') : '<p class="help m-0">No problem questions yet. Once you grade a few tests, questions that confuse students or don’t separate strong from weak show up here.</p>'}</div></div>
-    </div>`;
+  const nQ = S.bank.filter(q => !q.retired).length;
+  const A = (act, ic, label, sub, extra = '') => `<button class="hm-a" data-act="${act}"${extra}>${homeIc(ic)}<span><b>${label}</b><small>${sub}</small></span></button>`;
+  const step = (n, name, body, cls = '') => `<div class="hm-step${cls}"><h3 class="hm-sh"><span class="hm-n" aria-hidden="true">${n}</span>${name}</h3>${body}</div>`;
+  const recent = S.history.filter(e => e.config && e.id !== S.ui.libId).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 2 : 3);
+  const more = (n, ws) => n > 0 ? `<button class="linkbtn hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
+  box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} · ${homeBackup()}</p></div></header>
+    <section class="hm-week" aria-labelledby="hm-wk">
+      <div class="hm-wh"><h2 id="hm-wk">Teaching</h2><select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${units.map(t => `<option value="${esc(t)}"${t === u ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span></div>
+      <div class="hm-steps">
+        ${step(1, 'Warm up', A('bell', 'bell', 'Bell ringer', 'Review, new numbers', du) + A('board', 'board', 'Board problem', 'Projector and timer'))}
+        ${step(2, 'Practice', A('doc-new', 'hw', 'Homework set', 'Answers at the back', ' data-t="homework"' + du) + A('practice', 'practice', 'Practice page', 'Self-checking link', du))}
+        ${step(3, 'Review', A('gm-new', 'game', 'Review game', 'For the projector', du) + A('study-guide', 'guide', 'Study guide', 'Mild, medium, spicy', du))}
+        ${step(4, 'Test', `<button class="btn primary hm-new" data-act="doc-new" data-t="test"${du}>${homeIc('test')}New test</button><small class="hm-note">Versions, class level and question mix in one step</small>`, ' hm-test')}
+        ${step(5, 'Grade and reteach', A('ws', 'grade', 'Grade a test', 'Type, scan or import', ' data-ws="grade"') + (hasRes ? A('reteach', 'reteach', 'Reteach quiz', 'On the weakest standards') : ''))}
+      </div>
+    </section>
+    <section aria-labelledby="hm-pk"><h2 class="hm-h2" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">
+      <div class="hm-card"><h3 class="hm-ch">Working on</h3>${g.count ? `<div class="hm-li hm-cur"><span class="min-w-0"><b class="block">${esc(S.config.title || 'Untitled')}</b><span class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'}${(S.config.docType || 'test') === 'test' ? ` · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}` : ''}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved' : 'not saved yet'}</span></span><span class="hm-btns"><button class="btn sm primary" data-act="ws" data-ws="gen">Open</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="give-test">Give it</button>' : ''}</span></div>` : ''}${recent.map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">saved ${esc(fmtDate(e.updated || e.date))}</span></span><button class="btn sm" data-act="home-open" data-id="${esc(e.id)}">Open</button></div>`).join('')}${!g.count && !recent.length ? '<p class="hm-empty">Nothing yet. Your current test and recent saved tests show up here.</p>' : ''}${more(S.history.filter(e => e.config && e.id !== S.ui.libId).length - recent.length, 'lib')}</div>
+      <div class="hm-card"><h3 class="hm-ch">Waiting to be graded</h3>${waiting.length ? waiting.slice(0, 3).map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">${e.className ? esc(e.className) + ' · ' : ''}${e.given ? 'given ' + esc(fmtDate(e.given)) : 'saved ' + esc(fmtDate(e.date))}</span></span><button class="btn sm" data-act="home-grade" data-id="${esc(e.id)}">Grade</button></div>`).join('') + more(waiting.length - 3, 'grade') : '<p class="hm-empty">Nothing waiting. Tests you give show up here until their answers are in.</p>'}</div>
+      <div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${fix.length ? fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data') : '<p class="hm-empty">After you grade a test, questions that confused students show up here.</p>'}</div>
+    </div></section>
+    <nav class="hm-more" aria-label="More"><button class="linkbtn" data-act="doc-import">Import questions</button><button class="linkbtn" data-act="share">Share with a colleague</button><button class="linkbtn" data-act="share-open">Open a link a colleague shared</button><button class="linkbtn" data-act="backup">Backup and restore</button></nav>`;
+  const sel = $('#hm-unit', box);
+  if (sel) sel.onchange = () => { setTeachUnit(sel.value); renderHome(); const s = $('#hm-unit'); if (s) s.focus(); };
 }
+function setTeachUnit(u){
+  S.meta.unit = u || '';
+  // the board follows the unit you're teaching
+  if (u && typeof bdPrefs === 'function'){ const m = bdPrefs(); m.topics = [u]; if (typeof BD !== 'undefined'){ BD.deck = []; BD.cur = null; } }
+  saveSoon();
+}
+// Open a saved test without losing unsaved work in the generator
+async function openLibSafe(e, mode){ if (!e) return false; if (!await keepCurrent()) return false; openFromLibrary(e, mode); return true; }
 Object.assign(ACT, {
-  'home-grade':b => { const e = libById(b.dataset.id); if (e) openFromLibrary(e, 'grade'); },
+  'home-grade':b => openLibSafe(libById(b.dataset.id), 'grade'),
+  'home-open':b => openLibSafe(libById(b.dataset.id), 'open'),
   'home-q':b => { setWs('bank'); ACT['go-q']({dataset:{id:b.dataset.id}}); },
 });
 
@@ -12848,18 +13033,19 @@ function siteURL(){
   if (/^https?:/.test(h) && !/claude\.(ai|site)|claudeusercontent|anthropic/.test(location.hostname)) return h;
   return S.meta.siteUrl || 'https://nick4marino-pixel.github.io/physgen/';
 }
-async function practiceDialog(){
+async function practiceDialog(units){
   if (S.dirty) regen();
   const onDoc = [...new Set((S.gen[0] ? S.gen[0].sections.flatMap(s => s.items.map(it => it.id)) : []))].map(id => S.bank.find(q => q.id === id)).filter(Boolean);
+  const pre = new Set(units && units.length ? units : []), useDoc = onDoc.length > 0 && (!pre.size || onDoc.every(q => pre.has(q.topic || 'General')));
   const topicsAll = unitsOf(S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type)));
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
   const r = await modal({title:'Student practice page', wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Students open it on any device, with no login. Each problem gets new numbers, answers are checked right away, and a topic is mastered after enough right in a row. Progress stays on the student’s device. Set attempts, hints and answer reveal under “On each problem”.</p>
-    ${F2('Title', `<input class="inp" id="pp-title" value="${esc('Practice: ' + (S.config.title || 'Physics'))}">`)}
+    ${F2('Title', `<input class="inp" id="pp-title" value="${esc('Practice: ' + (useDoc || !pre.size ? (S.config.title || 'Physics') : [...pre].join(' and ')))}">`)}
     <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
-      <label class="tog"><input type="radio" name="pp-src" value="doc"${onDoc.length ? ' checked' : ' disabled'}><span>The questions on “${esc(S.config.title || 'this test')}” (${onDoc.filter(q => PRACTICE_TYPES.includes(q.type)).length})</span></label>
-      <label class="tog"><input type="radio" name="pp-src" value="units"${onDoc.length ? '' : ' checked'}><span>Every question in these units:</span></label>
-      <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">${topicsAll.map(t => `<label class="tog"><input type="checkbox" class="pp-t" value="${esc(t)}"><span>${esc(t)} <span class="help">(${S.bank.filter(q => !q.retired && (q.topic || 'General') === t && PRACTICE_TYPES.includes(q.type)).length})</span></span></label>`).join('')}</div></div></fieldset>
+      <label class="tog"><input type="radio" name="pp-src" value="doc"${useDoc ? ' checked' : onDoc.length ? '' : ' disabled'}><span>The questions on “${esc(S.config.title || 'this test')}” (${onDoc.filter(q => PRACTICE_TYPES.includes(q.type)).length})</span></label>
+      <label class="tog"><input type="radio" name="pp-src" value="units"${useDoc ? '' : ' checked'}><span>Every question in these units:</span></label>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">${topicsAll.map(t => `<label class="tog"><input type="checkbox" class="pp-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">(${S.bank.filter(q => !q.retired && (q.topic || 'General') === t && PRACTICE_TYPES.includes(q.type)).length})</span></span></label>`).join('')}</div></div></fieldset>
     <div class="grid sm:grid-cols-2 gap-3">${F2('Mastered after', `<select class="inp" id="pp-m"><option value="2">2 right in a row</option><option value="3">3 right in a row</option><option value="1">1 right</option></select>`)}${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}</div>
     <fieldset class="fld pp-exp"><legend class="fld-l">On each problem</legend>
       <div class="grid sm:grid-cols-3 gap-3">
@@ -12923,7 +13109,7 @@ async function practiceDialog(){
       if (v === 'site'){ const u = $('#pp-site', root).value.trim(); if (!/^https?:\/\//.test(u)){ toast('Enter a web address that starts with https://', 'error'); return; } S.meta.siteUrl = u.split('#')[0]; saveSoon(); toast('Saved. Make the practice page again to get the link.', 'success'); } }); },
     actions:[{label:'Done', kind:'primary', value:true}]});
 }
-ACT['practice'] = () => practiceDialog();
+ACT['practice'] = b => practiceDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null);
 async function certCheckDialog(){
   const list = S.meta.assignments || [];
   if (!list.length){ toast('No assignments yet. Make a practice page with “Make it an assignment” turned on.', 'error'); return; }
@@ -13302,13 +13488,14 @@ function buildRetakes(r){
 }
 
 /* Study guides: mild / medium / spicy, students choose some of each */
-async function studyGuideDialog(){
+async function studyGuideDialog(units){
   const pool0 = S.bank.filter(q => !q.retired);
-  const cur = new Set(S.gen[0] && S.gen[0].count ? S.gen[0].sections.flatMap(s => s.items.map(it => it.topic || 'General')) : []);
+  let cur = units && units.length ? new Set(units) : new Set(S.gen[0] && S.gen[0].count ? S.gen[0].sections.flatMap(s => s.items.map(it => it.topic || 'General')) : []);
+  if (!cur.size && teachUnit()) cur = new Set([teachUnit()]);
   const lv = (l, n, k) => `<div class="grid grid-cols-[90px_1fr_1fr] gap-2 items-end"><b class="pb-2">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</b>${F('Problems', `<input class="inp" type="number" min="0" max="30" id="sg-n-${l}" value="${n}">`)}${F('Students choose', `<input class="inp" type="number" min="0" max="30" id="sg-k-${l}" value="${k}">`)}</div>`;
   const r = await modal({title:'New study guide', wide:true,
     body:`<div class="grid gap-3">
-      ${F('Title', `<input class="inp" id="sg-title" value="Study guide: ">`)}
+      ${F('Title', `<input class="inp" id="sg-title" value="Study guide: ${cur.size && cur.size <= 2 ? esc([...cur].sort(unitSort).join(' and ')) : ''}">`)}
       ${topicPickHTML(pool0, 'sg-t', cur)}
       <fieldset class="fld"><legend class="fld-l">Heat levels</legend><div class="grid gap-1">${lv('mild', 5, 3)}${lv('medium', 6, 4)}${lv('spicy', 2, 1)}</div><p class="help m-0">“Students choose” goes in each section title, like “Mild (Choose 3)”. Leave it at 0 to have them do every problem.</p></fieldset>
       <fieldset class="fld"><legend class="fld-l">Kinds of questions</legend><div class="flex flex-wrap gap-x-3">${[['numerical', 'Calculations', 1], ['short-answer', 'Short answer', 1], ['multiple-choice', 'Multiple choice', 0], ['ranking', 'Ranking', 0]].map(([v, l, on]) => `<label class="tog"><input type="checkbox" class="sg-ty" value="${v}"${on ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
@@ -13365,14 +13552,14 @@ function bellPick(pool, n){
   }
   return out;
 }
-async function bellDialog(){
-  const pool0 = S.bank.filter(q => !q.retired);
+async function bellDialog(units){
+  const pool0 = S.bank.filter(q => !q.retired), spiral = units && units.length ? units[0] : (teachUnit() || '');
   const given = new Set(); S.history.forEach(e => ((e.config || {}).selected || []).forEach(id => given.add(id)));
   const taught = new Set(pool0.filter(q => given.has(q.id)).map(q => q.topic || 'General'));
   const r = await modal({title:'Bell ringer', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Quick review problems with fresh numbers. Questions your classes got wrong, and units where they scored low, come up more often. Units are spread out.</p>
     <div class="grid sm:grid-cols-2 gap-3">${F('How many problems', `<select class="inp" id="bl-n">${[2, 3, 4, 5].map(n => `<option${n === 3 ? ' selected' : ''}>${n}</option>`).join('')}</select>`)}${F('Kinds', `<select class="inp" id="bl-k"><option value="numerical,short-answer,multiple-choice,true-false">Any</option><option value="numerical">Calculations only</option><option value="multiple-choice,true-false">Quick checks (multiple choice, true/false)</option></select>`)}</div>
-    ${topicPickHTML(pool0, 'bl-t', taught.size ? taught : new Set(topicList(pool0)))}
-    <p class="help m-0">${taught.size ? 'Units you have already tested are ticked.' : 'No saved tests yet, so every unit is ticked.'}</p></div>`,
+    ${topicPickHTML(pool0, 'bl-t', spiral ? new Set(unitsUpTo(spiral)) : taught.size ? taught : new Set(topicList(pool0)))}
+    <p class="help m-0">${spiral ? `${esc(spiral)} and the units before it are ticked.` : taught.size ? 'Units you have already tested are ticked.' : 'No saved tests yet, so every unit is ticked.'}</p></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Print a copy', value:'print', run:root => bellRead(root, 'print')}, {label:'Put on the board', kind:'primary', run:root => bellRead(root, 'board')}]});
   if (!r) return;
   const kinds = r.k.split(','), pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && kinds.includes(q.type));
@@ -13396,10 +13583,10 @@ function bellRead(root, how){
   return {how, n:+$('#bl-n', root).value || 3, k:$('#bl-k', root).value, topics};
 }
 Object.assign(ACT, {
-  bell:() => bellDialog(),
+  bell:b => bellDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null),
   'ref-team':() => { const R = S.config.ref = S.config.ref || {}; R.on = true; R.blocks = {team:true}; R.position = R.position || 'end'; afterCfgChange(true); toast('Reference sheet set to the team’s equation sheet', 'success'); },
   retake:() => retakeDialog(),
-  'study-guide':() => studyGuideDialog(),
+  'study-guide':b => studyGuideDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null),
 });
 
 /* ---------- Share questions (and a test) with a colleague by link ---------- */
@@ -13426,7 +13613,7 @@ async function shareDialog(){
   const code = await packPractice(pay), link = `${shareBase()}#share=${code}`;
   await modal({title:'Your link is ready', wide:true, body:`<div class="grid gap-3"><p class="m-0"><b>${qs.length} question${qs.length === 1 ? '' : 's'}</b>${pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus the test setup' : ''}. Send this link by email or chat. When your colleague opens it, PhysGen asks before adding anything.</p>
     <textarea class="inp mono" id="sh-link" readonly rows="4" style="font-size:12px">${esc(link)}</textarea>
-    <p class="help m-0">${link.length > 8000 ? 'This link is long. Some email programs cut long links, so if it doesn’t open, send the code as a file instead. ' : ''}They can also paste the link into Home ▸ Import questions ▸ “Open a shared link”.</p></div>`,
+    <p class="help m-0">${link.length > 8000 ? 'This link is long. Some email programs cut long links, so if it doesn’t open, send the code as a file instead. ' : ''}They can also paste the link into Home ▸ “Open a link a colleague shared”.</p></div>`,
     onOpen:root => { const f = $('#sh-link', root); f.onfocus = () => f.select(); },
     actions:[{label:'Download as a file', value:'file'}, {label:'Copy link', kind:'primary', value:'copy'}]}).then(async v => {
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');

@@ -742,7 +742,7 @@ function renderToolbar(){
     <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
     <span class="flex gap-2 ml-auto flex-wrap items-center">
       ${rrMenuHTML(cv)}
-      <button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>
+      ${hidden ? '<button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>' : ''}
       <button class="btn sm" data-act="gen-focus" aria-pressed="${hidden}" title="${hidden ? 'Show the settings panel' : 'Hide the settings panel so the preview fills the screen'}">${hidden ? 'Show settings' : 'Full preview'}</button>
       <span class="tb-pages" id="tb-pages" aria-live="polite"></span>
       ${menuHTML('Print', printItems, false, {right:true, sm:true})}
@@ -1208,15 +1208,35 @@ function parseQuick(items, text){
   return {resp, filled:Object.keys(resp).length, extra:toks.slice(i).filter(Boolean).length};
 }
 const GT_SHORT = {'multiple-choice':'MC', 'true-false':'T/F', 'multi-select':'Multi', numerical:'Calc', 'fill-blank':'Fill-in', 'label-diagram':'Labels', matching:'Match', ranking:'Rank', 'short-answer':'Short'};
+// A made-up line of answers in this test's own order, to show the format
+function quickExample(items){
+  const out = []; let run = '', k = 0; const flush = () => { if (run){ out.push(run); run = ''; } };
+  items.forEach(it => { k++; const len = a => Math.max(1, (a || []).length);
+    if (it.type === 'multiple-choice'){ run += 'BDAC'[k % 4]; return; }
+    if (it.type === 'true-false'){ run += 'TF'[k % 2]; return; }
+    flush();
+    if (it.type === 'numerical') out.push(['12.5', '3.2', '0.48', '27', '9.1'].slice(0, len(it.parts)).join(';'));
+    else if (it.type === 'fill-blank') out.push(['ampere', 'volt', 'ohm', 'watt', 'joule'].slice(0, len(it.blanks)).join(';'));
+    else if (it.type === 'matching') out.push('CADBFEHG'.slice(0, Math.max(2, Math.min(8, len(it.left)))));
+    else if (it.type === 'ranking') out.push('BADCFEHG'.slice(0, Math.max(2, Math.min(8, len(it.items)))));
+    else if (it.type === 'multi-select') out.push('AC');
+    else if (it.type === 'short-answer') out.push(String(Math.max(1, Math.round((+it.points || 2) * 2 / 3))));
+    else if (it.type === 'label-diagram') out.push(['weight', 'normal', 'friction', 'tension', 'applied'].slice(0, len(it.labels)).join(';'));
+    else out.push('A');
+  });
+  flush(); return out.join(' ');
+}
 function quickHTML(v, bk, items){
   const nextIdx = Math.max(0, bk.students.findIndex(st => !Object.values(st.resp).some(x => String(x).trim())));
   const sel = S.ui.gqIdx != null && S.ui.gqIdx <= bk.students.length ? S.ui.gqIdx : (bk.students.length ? nextIdx : bk.students.length);
-  const short = it => ({'multiple-choice':'MC', 'true-false':'T/F', 'multi-select':'MS', numerical:'#', 'fill-blank':'words', 'label-diagram':'labels', matching:'match', ranking:'rank', 'short-answer':'pts'})[it.type];
+  const n = (a, one, many) => { const k = (a || []).length; return k > 1 ? `${k} ${many}` : one; };
+  const short = it => it.type === 'numerical' ? n(it.parts, 'number', 'numbers') : it.type === 'fill-blank' ? n(it.blanks, 'word', 'words') : it.type === 'matching' ? n(it.left, 'letters', 'letters') : it.type === 'ranking' ? n(it.items, 'letters', 'letters') : it.type === 'label-diagram' ? n(it.labels, 'word', 'words')
+    : ({'multiple-choice':'letter', 'true-false':'T/F', 'multi-select':'letters', 'label-diagram':'labels', 'short-answer':'points earned'})[it.type] || '';
   return `<div class="card"><div class="card-h py-2"><span>Quick entry</span><span class="help">Type one student’s answers in order, then press Enter to save and move to the next student.</span></div><div class="card-b grid gap-2">
     <div class="flex flex-wrap gap-2 items-center"><select class="inp" id="gq-st" aria-label="Student" style="width:auto;min-width:180px">${bk.students.map((st, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(st.name || 'Student ' + (i + 1))}${Object.values(st.resp).some(x => String(x).trim()) ? ' ✓' : ''}</option>`).join('')}<option value="new"${sel >= bk.students.length ? ' selected' : ''}>+ New student…</option></select>
     <input class="inp" id="gq-name" placeholder="New student’s name" style="width:200px${sel >= bk.students.length ? '' : ';display:none'}">
-    <input class="inp mono flex-1" id="gq-in" style="min-width:260px" placeholder="e.g. BTCA 12.5 ampere;27.5 DEAB" autocomplete="off" spellcheck="false"></div>
-    <div class="help" id="gq-prev">Order: ${items.map(it => `${it.num} ${short(it)}`).join(' · ')}. Separate answers with spaces; letters for multiple choice and true/false can run together (BTCA). Use “;” inside one answer (12;5 or ampere;27.5).</div></div></div>`;
+    <input class="inp mono flex-1" id="gq-in" style="min-width:260px" placeholder="e.g. ${esc(quickExample(items))}" autocomplete="off" spellcheck="false"></div>
+    <div class="help" id="gq-prev">Order: ${items.map(it => `${it.num}: ${short(it)}`).join(' · ')}. Separate answers with spaces; letters for multiple choice and true/false can run together (BTCA). Use “;” inside one answer (12;5 or ampere;27.5).</div></div></div>`;
 }
 function wireQuick(v, bk, items){
   const st = $('#gq-st'), inp = $('#gq-in'), nm = $('#gq-name'), prev = $('#gq-prev'); if (!inp) return;
@@ -1244,10 +1264,9 @@ function renderGrade(){
       ${S.rosters.length ? `<button class="btn${bk.students.length ? '' : ' primary'}" data-act="g-fill" title="Add a row for every student in the class">Add the class’s names</button>` : `<button class="btn" data-act="rosters">Add a class…</button>`}
       <div class="flex gap-3 text-[13px]"><button class="underline" data-act="rosters">Manage classes</button><button class="underline" data-act="sis-import">Import from SIS</button></div></div>
     <div class="grid gap-2">
-      ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']], true)}
+      ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']].concat(bk.students.length ? [['-', 'Start over'], ['g-clear', 'Clear this version…', 'Remove every student’s answers for this version']] : []), true)}
       ${menuHTML('Export', [['g-gradebook', 'Export to gradebook…', 'Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question']])}
-      ${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}
-      <button class="btn ghost danger" data-act="g-clear">Clear this version…</button></div>
+      ${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}</div>
     <details class="card card-b g-checks"${GRADE_OPTS.units || GRADE_OPTS.sig ? ' open' : ''}><summary><b>Check units and sig figs</b>${GRADE_OPTS.units || GRADE_OPTS.sig ? ' <span class="chip">on</span>' : ''}</summary><div class="grid gap-2 mt-2"><span class="help">For typed number answers like “12.4 m/s”. A right number with a problem keeps partial credit, and the cell shows why when you point at it.</span>
       <label class="tog"><input type="checkbox" data-gc="units"${GRADE_OPTS.units ? ' checked' : ''}>Units must match the key</label><label class="fld"><span class="fld-l">Take off for missing or wrong units</span><select class="inp" data-gc="unitPen">${[10, 25, 50, 100].map(n => `<option value="${n}"${+GRADE_OPTS.unitPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label>
       <label class="tog"><input type="checkbox" data-gc="sig"${GRADE_OPTS.sig ? ' checked' : ''}>Significant figures (answers keyed by sig figs)</label><label class="fld"><span class="fld-l">Allowed difference</span><select class="inp" data-gc="sigTol"><option value="0"${+GRADE_OPTS.sigTol === 0 ? ' selected' : ''}>Must match exactly</option><option value="1"${+GRADE_OPTS.sigTol === 1 ? ' selected' : ''}>Within one sig fig</option></select></label><label class="fld"><span class="fld-l">Take off for sig figs</span><select class="inp" data-gc="sigPen">${[5, 10, 25, 50].map(n => `<option value="${n}"${+GRADE_OPTS.sigPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label></div></details>
@@ -2182,9 +2201,9 @@ function renderLib(){
 Object.assign(ACT, {
   'lib-sel':b => { S.ui.libSel = b.dataset.id; S.ui.libVer = 'A'; saveSoon(); renderLib(); },
   'lib-ver':b => { S.ui.libVer = b.dataset.v; renderLib(); },
-  'lib-open':() => { const e = libEntry(); if (e) openFromLibrary(e, 'open'); },
-  'lib-copy':() => { const e = libEntry(); if (e) openFromLibrary(e, 'copy'); },
-  'lib-grade':() => { const e = libEntry(); if (e) openFromLibrary(e, 'grade'); },
+  'lib-open':() => openLibSafe(libEntry(), 'open'),
+  'lib-copy':() => openLibSafe(libEntry(), 'copy'),
+  'lib-grade':() => openLibSafe(libEntry(), 'grade'),
   'lib-print':() => { const e = libEntry(); if (!e) return; const G = libGens(e), cfg = e.config, sc = S.ui.libScope || 'exams+keys'; let h = '';
     if (sc.startsWith('exams')) h += G.map(v => examHTML(v, cfg)).join('');
     if (sc === 'exams+keys' || sc === 'keys') h += G.map(v => keyHTML(v, cfg)).join('');
@@ -2386,7 +2405,9 @@ async function tourDialog(i = 0){
 }
 const HELP = {
   home:['Home', [
-    ['What’s here', 'Home shows the test you’re working on, saved tests that still need grades, questions your data says to fix, and one-click starts for everything else.'],
+    ['What’s here', 'Home is built around the unit you’re teaching. Pick it next to “Teaching” and every button starts with that unit: bell ringer, board problem, homework, practice page, review game, study guide and new test. Below that is the test you’re working on, tests waiting for grades, and questions your results say to fix.'],
+    ['Review game for one unit', 'Pick a single unit and the game’s categories become kinds of questions (calculations, concepts, true or false) instead of units.'],
+    ['Backup status', 'The line under the greeting and the dot on the Backup button show when you last backed up. Green means a backup in the last two weeks or a linked sync file. Orange means it’s time.'],
     ['Board problem', 'Click Board problem (or press Ctrl+B) to put a random problem with new numbers on the projector, with a timer, a class tally and the answer.'],
     ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and mastery after enough right in a row.'],
   ]],
@@ -2481,7 +2502,13 @@ function tourNudge(){
 }
 Object.assign(ACT, {simple:() => { S.ui.simple = !S.ui.simple; saveSoon(); applySimple(); if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q'; setWs(S.ui.ws); toast(S.ui.simple ? 'Simple mode on: advanced options are hidden' : 'Simple mode off: every option is showing'); },
   help:() => helpDialog(), tour:() => tourDialog(0), 'tour-skip':() => { S.meta.toured = true; saveSoon(); const n = $('#tour-nudge'); if (n) n.remove(); }});
+function backupState(){
+  if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? 'ok' : 'warn';
+  const last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : 0, hasWork = S.history.length > 0 || (S.games || []).length > 0 || Object.values(S.grades).some(x => x && (x.students || []).length);
+  return last && Date.now() - last < 14 * 864e5 ? 'ok' : hasWork ? 'warn' : '';
+}
 function checkBackupBanner(){
+  const bb = $('#backup-btn'); if (bb){ const st = backupState(); if (st) bb.dataset.bk = st; else delete bb.dataset.bk; bb.title = st === 'ok' ? 'Backed up recently. Back up, restore, sync or share' : st === 'warn' ? 'Time to back up. Your work is saved only in this browser' : 'Back up, restore, sync or share'; }
   const el = $('#backup-banner'); if (!el) return;
   const now = Date.now(), last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : Date.parse(S.meta.firstUse || new Date().toISOString());
   const snooze = S.meta.snooze ? Date.parse(S.meta.snooze) : 0;

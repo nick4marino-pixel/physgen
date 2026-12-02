@@ -420,18 +420,19 @@ function siteURL(){
   if (/^https?:/.test(h) && !/claude\.(ai|site)|claudeusercontent|anthropic/.test(location.hostname)) return h;
   return S.meta.siteUrl || 'https://nick4marino-pixel.github.io/physgen/';
 }
-async function practiceDialog(){
+async function practiceDialog(units){
   if (S.dirty) regen();
   const onDoc = [...new Set((S.gen[0] ? S.gen[0].sections.flatMap(s => s.items.map(it => it.id)) : []))].map(id => S.bank.find(q => q.id === id)).filter(Boolean);
+  const pre = new Set(units && units.length ? units : []), useDoc = onDoc.length > 0 && (!pre.size || onDoc.every(q => pre.has(q.topic || 'General')));
   const topicsAll = unitsOf(S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type)));
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
   const r = await modal({title:'Student practice page', wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Students open it on any device, with no login. Each problem gets new numbers, answers are checked right away, and a topic is mastered after enough right in a row. Progress stays on the student’s device. Set attempts, hints and answer reveal under “On each problem”.</p>
-    ${F2('Title', `<input class="inp" id="pp-title" value="${esc('Practice: ' + (S.config.title || 'Physics'))}">`)}
+    ${F2('Title', `<input class="inp" id="pp-title" value="${esc('Practice: ' + (useDoc || !pre.size ? (S.config.title || 'Physics') : [...pre].join(' and ')))}">`)}
     <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
-      <label class="tog"><input type="radio" name="pp-src" value="doc"${onDoc.length ? ' checked' : ' disabled'}><span>The questions on “${esc(S.config.title || 'this test')}” (${onDoc.filter(q => PRACTICE_TYPES.includes(q.type)).length})</span></label>
-      <label class="tog"><input type="radio" name="pp-src" value="units"${onDoc.length ? '' : ' checked'}><span>Every question in these units:</span></label>
-      <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">${topicsAll.map(t => `<label class="tog"><input type="checkbox" class="pp-t" value="${esc(t)}"><span>${esc(t)} <span class="help">(${S.bank.filter(q => !q.retired && (q.topic || 'General') === t && PRACTICE_TYPES.includes(q.type)).length})</span></span></label>`).join('')}</div></div></fieldset>
+      <label class="tog"><input type="radio" name="pp-src" value="doc"${useDoc ? ' checked' : onDoc.length ? '' : ' disabled'}><span>The questions on “${esc(S.config.title || 'this test')}” (${onDoc.filter(q => PRACTICE_TYPES.includes(q.type)).length})</span></label>
+      <label class="tog"><input type="radio" name="pp-src" value="units"${useDoc ? '' : ' checked'}><span>Every question in these units:</span></label>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">${topicsAll.map(t => `<label class="tog"><input type="checkbox" class="pp-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">(${S.bank.filter(q => !q.retired && (q.topic || 'General') === t && PRACTICE_TYPES.includes(q.type)).length})</span></span></label>`).join('')}</div></div></fieldset>
     <div class="grid sm:grid-cols-2 gap-3">${F2('Mastered after', `<select class="inp" id="pp-m"><option value="2">2 right in a row</option><option value="3">3 right in a row</option><option value="1">1 right</option></select>`)}${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}</div>
     <fieldset class="fld pp-exp"><legend class="fld-l">On each problem</legend>
       <div class="grid sm:grid-cols-3 gap-3">
@@ -495,7 +496,7 @@ async function practiceDialog(){
       if (v === 'site'){ const u = $('#pp-site', root).value.trim(); if (!/^https?:\/\//.test(u)){ toast('Enter a web address that starts with https://', 'error'); return; } S.meta.siteUrl = u.split('#')[0]; saveSoon(); toast('Saved. Make the practice page again to get the link.', 'success'); } }); },
     actions:[{label:'Done', kind:'primary', value:true}]});
 }
-ACT['practice'] = () => practiceDialog();
+ACT['practice'] = b => practiceDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null);
 async function certCheckDialog(){
   const list = S.meta.assignments || [];
   if (!list.length){ toast('No assignments yet. Make a practice page with “Make it an assignment” turned on.', 'error'); return; }

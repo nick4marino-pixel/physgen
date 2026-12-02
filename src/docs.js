@@ -74,12 +74,13 @@ function docPick(pool, topics, n, mix){
   } else out = take(pool, n, picked);
   return out;
 }
-async function docNewDialog(type){
+async function docNewDialog(type, units){
   const pool0 = S.bank.filter(q => !q.retired);
   const topics = unitsOf(pool0);
   const cnt = t => pool0.filter(q => (q.topic || 'General') === t).length;
   const chap = t => { const q = pool0.find(x => (x.topic || 'General') === t && x.chapters); return q ? String(q.chapters).replace(/\s*·\s*Team:.*$/, '') : ''; };
   const isHw = type === 'homework', M = isObj(S.meta.newDoc) ? S.meta.newDoc : {};
+  const pre = new Set(units && units.length ? units : teachUnit() ? [teachUnit()] : []);
   const defV = isHw ? 1 : Math.max(1, Math.min(6, +M.versions || 2)), defMix = M.mix || 'balanced', defLv = M.level || '';
   const prefix = isHw ? 'Homework: ' : 'Unit test: ';
   const r = await modal({title:isHw ? 'New homework set' : 'New test', wide:true,
@@ -87,7 +88,7 @@ async function docNewDialog(type){
       <div class="grid sm:grid-cols-[1fr_110px] gap-2">${F('Title', `<input class="inp" id="dn-title" value="${prefix}" autocomplete="off">`)}${F('Problems', `<input class="inp" type="number" id="dn-n" min="1" max="60" value="${isHw ? 10 : (+M.n || 20)}">`)}</div>
       ${isHw ? '' : `<div class="grid sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end"><div class="fld"><span class="fld-l" id="dn-vl">Versions</span><div class="seg" role="group" aria-labelledby="dn-vl" id="dn-v">${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === defV}" title="${n === 1 ? 'One version' : n + ' versions, each with its own numbers and question order'}">${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]}</button>`).join('')}</div></div>
         ${F('Class level', `<select class="inp" id="dn-lv" style="min-width:150px">${[['', 'All levels']].concat(COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k])).map(([k, l]) => `<option value="${k}"${k === defLv ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>`}
-      <fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.dn-t'),on=[...b].some(c=>!c.checked);b.forEach(c=>{c.checked=on;c.dispatchEvent(new Event('change',{bubbles:true}))})">All / none</button></legend><div class="dn-units">${topics.map(t => `<label class="tog dn-u" title="${esc(chap(t))}"><input type="checkbox" class="dn-t" value="${esc(t)}"><span><span class="dn-un">${esc(t)}</span> <span class="help">${cnt(t)}</span>${chap(t) ? `<span class="dn-ch">${esc(chap(t))}</span>` : ''}</span></label>`).join('')}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.dn-t'),on=[...b].some(c=>!c.checked);b.forEach(c=>{c.checked=on;c.dispatchEvent(new Event('change',{bubbles:true}))})">All / none</button></legend><div class="dn-units">${topics.map(t => `<label class="tog dn-u" title="${esc(chap(t))}"><input type="checkbox" class="dn-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span><span class="dn-un">${esc(t)}</span> <span class="help">${cnt(t)}</span>${chap(t) ? `<span class="dn-ch">${esc(chap(t))}</span>` : ''}</span></label>`).join('')}</div></fieldset>
       <div class="fld"><span class="fld-l" id="dn-ml">Kinds of questions</span><div class="seg dn-mix" role="group" aria-labelledby="dn-ml" id="dn-mix">${DOC_MIXES.map(([k, l, , d]) => `<button type="button" data-mix="${k}" aria-pressed="${k === defMix}" title="${esc(d)}">${l}</button>`).join('')}</div>
         <p class="help m-0 mt-1" id="dn-mixd">${esc((DOC_MIXES.find(m => m[0] === defMix) || DOC_MIXES[0])[3])}</p>
         <div class="flex flex-wrap gap-x-3 mt-1" id="dn-kinds"${defMix === 'custom' ? '' : ' hidden'}>${DOC_TYPES_ALL.map(([v, l, on]) => `<label class="tog"><input type="checkbox" class="dn-ty" value="${v}"${(isHw && v === 'true-false') ? '' : on ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
@@ -102,6 +103,7 @@ async function docNewDialog(type){
       const autoTitle = () => { if (typed) return; const ts = $$('.dn-t', root).filter(c => c.checked).map(c => c.value);
         title.value = prefix + (ts.length === 0 ? '' : ts.length <= 2 ? ts.join(' and ') : ts.length === topics.length ? 'All units' : `${ts.slice(0, 2).join(', ')} and ${ts.length - 2} more`); };
       root.addEventListener('change', e => { if (e.target.classList.contains('dn-t')) autoTitle(); });
+      autoTitle();
       const segPick = (box, attr, after) => box && box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('button', box).forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (after) after(b.dataset[attr]); });
       segPick($('#dn-v', root), 'n');
       segPick($('#dn-mix', root), 'mix', k => { $('#dn-kinds', root).hidden = k !== 'custom'; $('#dn-mixd', root).textContent = (DOC_MIXES.find(m => m[0] === k) || DOC_MIXES[0])[3]; });
@@ -165,7 +167,7 @@ async function docReviewDialog(){
 }
 Object.assign(ACT, {
   'doc-type':b => setDocType(b.dataset.t),
-  'doc-new':b => docNewDialog(b.dataset.t || 'homework'),
+  'doc-new':b => docNewDialog(b.dataset.t || 'homework', b.dataset.unit ? [b.dataset.unit] : null),
   'doc-review':() => docReviewDialog(),
 });
 document.addEventListener('toggle', e => { if (e.target && e.target.id === 'levels-card') S.ui.lvlOpen = e.target.open; }, true);

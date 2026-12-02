@@ -14,6 +14,9 @@ const GM_MODE_IC = {
   race:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20V4M4 5h12l-2.5 3.5L16 12H4"/><path d="M19 20h-9"/></svg>'};
 const GM_HEAT_ROWS = {3:['mild', 'medium', 'spicy'], 4:['mild', 'medium', 'medium', 'spicy'], 5:['mild', 'mild', 'medium', 'spicy', 'spicy'], 6:['mild', 'mild', 'medium', 'medium', 'spicy', 'spicy']};
 const GM_TYPES = ['multiple-choice', 'true-false', 'multi-select', 'numerical', 'fill-blank', 'short-answer'];
+// A one-unit game splits the unit into categories by kind of question
+const GM_KINDS = [['calc', 'Calculations', q => q.type === 'numerical'], ['concept', 'Concepts', q => q.type === 'multiple-choice' || q.type === 'multi-select'], ['tf', 'True or false', q => q.type === 'true-false'], ['fill', 'Fill in the blank', q => q.type === 'fill-blank'], ['short', 'Explain it', q => q.type === 'short-answer']];
+const gmKindOk = (q, k) => { const K = k && GM_KINDS.find(x => x[0] === k); return !K || K[2](q); };
 const GM = {play:null, bg:[], prevFocus:null, tick:null, escAt:0};
 const gmList = () => (S.games = Array.isArray(S.games) ? S.games : []);
 const gmCur = () => gmList().find(g => g.id === S.ui.gameId) || null;
@@ -25,7 +28,7 @@ function gmNorm(g){
   g.rows = Math.max(3, Math.min(6, Math.round(+g.rows) || 5));
   g.mode = ['board', 'quiz', 'race'].includes(g.mode) ? g.mode : 'board';
   g.teams = Array.isArray(g.teams) && g.teams.length ? g.teams.slice(0, 6) : GM_TEAMS.slice(0, 3).map(([name, color]) => ({name, color}));
-  g.cats = (Array.isArray(g.cats) ? g.cats : []).slice(0, 6).map(c => ({name:c.name || 'Category', topic:c.topic || '', tiles:Array.from({length:g.rows}, (_, r) => (c.tiles || [])[r] || null)}));
+  g.cats = (Array.isArray(g.cats) ? g.cats : []).slice(0, 6).map(c => ({name:c.name || 'Category', topic:c.topic || '', kind:c.kind || '', tiles:Array.from({length:g.rows}, (_, r) => (c.tiles || [])[r] || null)}));
   return g;
 }
 function gmFits(q, quick){
@@ -35,8 +38,8 @@ function gmFits(q, quick){
   return String(q.stem || '').replace(/<[^>]+>/g, '').length <= 300;
 }
 function gmTopics(quick){ const c = {}; S.bank.forEach(q => { if (gmFits(q, quick)){ const t = q.topic || 'General'; c[t] = (c[t] || 0) + 1; } }); return Object.entries(c).sort((a, b) => unitSort(a[0], b[0])); }
-function gmPickTiles(topic, rows, quick, used, rng){
-  const heats = GM_HEAT_ROWS[rows] || GM_HEAT_ROWS[5], pool = S.bank.filter(q => (q.topic || 'General') === topic && gmFits(q, quick));
+function gmPickTiles(topic, rows, quick, used, rng, kind){
+  const heats = GM_HEAT_ROWS[rows] || GM_HEAT_ROWS[5], pool = S.bank.filter(q => (q.topic || 'General') === topic && gmFits(q, quick) && gmKindOk(q, kind));
   const rank = {mild:0, medium:1, spicy:2};
   const picks = heats.map(h => {
     let c = pool.filter(q => !used.has(q.id) && heatOf(q) === h);
@@ -54,7 +57,7 @@ function gmFill(g, topics, keep){
   if (topics) g.cats = topics.map(t => ({name:t, topic:t, tiles:Array(g.rows).fill(null)}));
   g.cats.forEach(c => {
     if (!c.topic) return;
-    const fresh = gmPickTiles(c.topic, g.rows, g.opts.quick, used, rng);
+    const fresh = gmPickTiles(c.topic, g.rows, g.opts.quick, used, rng, c.kind);
     c.tiles = c.tiles.map((t, r) => keep && t ? t : fresh[r] || (keep ? t : null));
   });
 }
@@ -63,15 +66,23 @@ function gmMake(name, topics, rows){
   if (topics && topics.length) gmFill(g, topics.slice(0, 6));
   gmList().unshift(g); return g;
 }
+function gmUnitKinds(topic, quick){ const pool = S.bank.filter(q => (q.topic || 'General') === topic && gmFits(q, quick)); return GM_KINDS.filter(k => pool.filter(k[2]).length >= 2); }
+function gmFillUnit(g, topic){
+  const kinds = gmUnitKinds(topic, g.opts.quick).slice(0, 6);
+  if (kinds.length < 2){ gmFill(g, [topic]); return; }
+  g.cats = kinds.map(k => ({name:k[1], topic, kind:k[0], tiles:Array(g.rows).fill(null)})); gmFill(g, null);
+}
 function gmFromTest(){
   if (S.dirty) regen();
   const items = (S.gen[0] ? S.gen[0].sections.flatMap(s => s.items) : []).filter(it => GM_TYPES.includes(it.type) && !(it.q && it.q.data && it.q.data.on));
   if (!items.length){ toast('The current test has no questions that work in a game', 'error'); return null; }
   const by = {}; items.forEach(it => { const t = it.topic || 'General'; (by[t] = by[t] || []).push(it.id); });
-  const topics = Object.keys(by).sort((a, b) => by[b].length - by[a].length).slice(0, 6);
-  const rank = {mild:0, medium:1, spicy:2}, rows = Math.max(3, Math.min(6, Math.max(...topics.map(t => by[t].length))));
+  let groups = Object.keys(by).sort((a, b) => by[b].length - by[a].length).slice(0, 6).map(t => ({name:t, topic:t, kind:'', ids:by[t]}));
+  // a one-unit test: categories are kinds of questions instead
+  if (groups.length === 1){ const t = groups[0].topic, ks = GM_KINDS.map(k => ({name:k[1], topic:t, kind:k[0], ids:items.filter(it => k[2](it)).map(it => it.id)})).filter(x => x.ids.length); if (ks.length >= 2) groups = ks.slice(0, 6); }
+  const rank = {mild:0, medium:1, spicy:2}, rows = Math.max(3, Math.min(6, Math.max(...groups.map(x => x.ids.length))));
   const g = gmMake((S.config.title || 'Test') + ' review', null, rows);
-  g.cats = topics.map(t => ({name:t, topic:t, tiles:Array.from({length:rows}, (_, r) => { const ids = by[t].slice().sort((a, b) => (rank[heatOf(S.bank.find(q => q.id === a))] ?? 1) - (rank[heatOf(S.bank.find(q => q.id === b))] ?? 1)); return ids[r] ? {q:ids[r]} : null; })}));
+  g.cats = groups.map(x => ({name:x.name, topic:x.topic, kind:x.kind, tiles:Array.from({length:rows}, (_, r) => { const ids = x.ids.slice().sort((a, b) => (rank[heatOf(S.bank.find(q => q.id === a))] ?? 1) - (rank[heatOf(S.bank.find(q => q.id === b))] ?? 1)); return ids[r] ? {q:ids[r]} : null; })}));
   return gmNorm(g);
 }
 const gmCount = g => g.cats.reduce((a, c) => a + c.tiles.filter(Boolean).length, 0);
@@ -89,19 +100,23 @@ function gmMini(g){
 }
 function gmHomeHTML(){
   const gs = gmList();
+  if (gs.length) return `<div class="gm-wrap">
+    <section class="gm-top"><div><h2>Review games</h2><p class="help m-0">Play on the projector with fresh numbers every time, or export to Kahoot, Blooket or Gimkit.</p></div>
+      <div class="flex gap-2 flex-wrap"><button class="btn primary" data-act="gm-new">+ New game</button><button class="btn" data-act="gm-from-test" title="Categories from the units on the test you’re building">From the current test</button></div></section>
+    <section class="gm-sec"><h3>Your games <span class="gm-n">${gs.length}</span></h3>${gmCardsHTML(gs)}</section></div>`;
   return `<div class="gm-wrap">
     <section class="gm-hero">
       <div class="gm-hero-tx"><p class="gm-eyebrow">Review games</p><h2>Turn your question bank into a game day.</h2><p class="gm-lede">Build a board once, then play it three ways on the projector with fresh numbers every time. Or send it to Kahoot, Blooket or Gimkit.</p>
         <div class="gm-hero-btns"><button class="btn primary" data-act="gm-new">+ New game</button><button class="btn" data-act="gm-from-test" title="Categories from the units on the test you’re building">Make one from the current test</button></div></div>
       <div class="gm-modes">${GM_MODES.map(([k, n, d]) => `<div class="gm-mode"><span class="gm-mode-ic gm-ic-${k}">${GM_MODE_IC[k]}</span><b>${n}</b><span>${d}</span></div>`).join('')}</div>
     </section>
-    <section class="gm-sec"><h3>Your games${gs.length ? ` <span class="gm-n">${gs.length}</span>` : ''}</h3>
-      ${gs.length ? `<div class="gm-cards">${gs.map(g => { gmNorm(g); const n = gmCount(g); return `<article class="gm-card">
+  </div>`;
+}
+function gmCardsHTML(gs){
+  return `<div class="gm-cards">${gs.map(g => { gmNorm(g); const n = gmCount(g); return `<article class="gm-card">
         <button class="gm-card-art" data-act="gm-open" data-id="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">${gmMini(g)}</button>
         <div class="gm-card-b"><h4>${esc(g.name)}</h4><p>${n} question${n === 1 ? '' : 's'} · ${g.cats.length} categor${g.cats.length === 1 ? 'y' : 'ies'} · ${esc((GM_MODES.find(m => m[0] === g.mode) || GM_MODES[0])[1])}</p>
-        <div class="gm-card-btns"><button class="btn sm primary" data-act="gm-play" data-id="${esc(g.id)}">▶ Play</button><button class="btn sm" data-act="gm-open" data-id="${esc(g.id)}">Edit</button><button class="btn sm ghost" data-act="gm-dup" data-id="${esc(g.id)}">Duplicate</button><button class="btn sm ghost danger" data-act="gm-del" data-id="${esc(g.id)}" aria-label="Delete ${esc(g.name)}" title="Delete">${ico('trash', 15)}</button></div></div></article>`; }).join('')}</div>`
-      : `<div class="gm-empty">${emptyState('dice', 'No games yet', 'Start with “New game”: pick a few units and PhysGen fills a board, easy to hard.', '<button class="btn primary" data-act="gm-new">+ New game</button>')}</div>`}
-    </section></div>`;
+        <div class="gm-card-btns"><button class="btn sm primary" data-act="gm-play" data-id="${esc(g.id)}">▶ Play</button><button class="btn sm" data-act="gm-open" data-id="${esc(g.id)}">Edit</button><button class="btn sm ghost" data-act="gm-dup" data-id="${esc(g.id)}">Duplicate</button><button class="btn sm ghost danger" data-act="gm-del" data-id="${esc(g.id)}" aria-label="Delete ${esc(g.name)}" title="Delete">${ico('trash', 15)}</button></div></div></article>`; }).join('')}</div>`;
 }
 function gmTileHTML(g, c, r){
   const t = g.cats[c].tiles[r], q = gmQ(t), pts = gmPts(g, r);
@@ -146,28 +161,30 @@ function gmEditorHTML(g){
       ${g.cats.length < 6 ? '<button class="btn sm" data-act="gm-cat-add">+ Category</button>' : ''}</span></div>
       <div class="card-b">
       ${g.cats.length ? `<div class="gm-edboard" style="--cols:${g.cats.length}">
-        ${g.cats.map((c, i) => `<div class="gm-cathead"><input class="inp gm-catname" data-gm-cat="${i}" value="${esc(c.name)}" aria-label="Category ${i + 1} name" maxlength="40"><div class="flex gap-1"><select class="inp gm-cattopic" data-gm-topic="${i}" aria-label="Unit for category ${i + 1}" title="Where “Fill empty tiles” and random picks come from"><option value="">Any unit</option>${topics.map(t => `<option value="${esc(t)}"${c.topic === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><button class="btn icon ghost" data-act="gm-cat-del" data-i="${i}" aria-label="Remove category ${esc(c.name)}" title="Remove category">✕</button></div></div>`).join('')}
+        ${g.cats.map((c, i) => `<div class="gm-cathead"><input class="inp gm-catname" data-gm-cat="${i}" value="${esc(c.name)}" aria-label="Category ${i + 1} name" maxlength="40"><div class="flex gap-1"><select class="inp gm-cattopic" data-gm-topic="${i}" aria-label="Unit for category ${i + 1}" title="Where “Fill empty tiles” and random picks come from"><option value="">Any unit</option>${topics.map(t => `<option value="${esc(t)}"${c.topic === t ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>${c.kind ? `<select class="inp gm-catkind" data-gm-kind="${i}" aria-label="Kind of question for category ${i + 1}"><option value="">Any kind</option>${GM_KINDS.map(k => `<option value="${k[0]}"${c.kind === k[0] ? ' selected' : ''}>${k[1]}</option>`).join('')}</select>` : ''}<button class="btn icon ghost" data-act="gm-cat-del" data-i="${i}" aria-label="Remove category ${esc(c.name)}" title="Remove category">✕</button></div></div>`).join('')}
         ${Array.from({length:g.rows}, (_, r) => g.cats.map((_, c) => gmTileHTML(g, c, r)).join('')).join('')}
       </div>
       <p class="help mt-3 mb-0">Click a tile to choose its question or write your own clue. Speed quiz and Team race play the tiles row by row, easiest first. Every game gets fresh numbers.</p>`
       : `<div class="gm-empty">${emptyState('list', 'An empty board', 'Fill it from a few units, or add categories one at a time.', '<button class="btn primary" data-act="gm-fill">Fill the board…</button> <button class="btn" data-act="gm-cat-add">+ Category</button>')}</div>`}
     </div></section></div>`;
 }
-async function gmNewDialog(){
-  const topics = gmTopics(true);
+async function gmNewDialog(units){
+  const topics = gmTopics(true), pre = units && units.length ? new Set(units) : null;
   if (!topics.length){ toast('Your bank has no questions that work in a game yet', 'error'); return; }
   const r = await modal({title:'New review game', wide:true,
-    body:`<label class="fld mb-3"><span class="fld-l">Name</span><input class="inp" id="gn-name" value="Review game" maxlength="80"></label>
-      <div class="fld-l mb-1">Pick up to six units. Each becomes a category, filled easy to hard by heat level.</div>
-      <div class="gm-unitpick" id="gn-units">${topics.map(([t, c], i) => `<label class="tog"><input type="checkbox" value="${esc(t)}"${i < 5 ? ' checked' : ''}><span>${esc(t)} <span class="help">${c}</span></span></label>`).join('')}</div>
+    body:`<label class="fld mb-3"><span class="fld-l">Name</span><input class="inp" id="gn-name" value="${esc(pre && pre.size === 1 ? [...pre][0] + ' review' : 'Review game')}" maxlength="80"></label>
+      <div class="fld-l mb-1">Pick up to six units. Each becomes a category, filled easy to hard by heat level. With one unit, the categories are kinds of questions instead (calculations, concepts, true or false).</div>
+      <div class="gm-unitpick" id="gn-units">${topics.map(([t, c], i) => `<label class="tog"><input type="checkbox" value="${esc(t)}"${(pre ? pre.has(t) : i < 5) ? ' checked' : ''}><span>${esc(t)} <span class="help">${c}</span></span></label>`).join('')}</div>
       <div class="grid grid-cols-2 gap-3 mt-3"><label class="fld"><span class="fld-l">Rows</span><select class="inp" id="gn-rows">${[3, 4, 5, 6].map(v => `<option${v === 5 ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="fld"><span class="fld-l">Start as</span><select class="inp" id="gn-mode">${GM_MODES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label></div>`,
     onOpen:root => { const boxes = () => $$('#gn-units input', root); const lim = () => { const on = boxes().filter(b => b.checked).length; boxes().forEach(b => { b.disabled = !b.checked && on >= 6; }); }; boxes().forEach(b => b.addEventListener('change', lim)); lim(); },
     actions:[{label:'Cancel', value:null}, {label:'Make the game', kind:'primary', run:root => ({name:$('#gn-name', root).value.trim() || 'Review game', topics:$$('#gn-units input:checked', root).map(b => b.value), rows:+$('#gn-rows', root).value, mode:$('#gn-mode', root).value})}]});
-  if (!r) return;
-  if (!r.topics.length){ toast('Pick at least one unit', 'error'); return; }
-  const g = gmMake(r.name, r.topics, r.rows); g.mode = r.mode; S.ui.gameId = g.id; gmSave(g); renderGames();
+  if (!r) return false;
+  if (!r.topics.length){ toast('Pick at least one unit', 'error'); return false; }
+  const g = gmMake(r.name, r.topics.length === 1 ? null : r.topics, r.rows); if (r.topics.length === 1) gmFillUnit(g, r.topics[0]);
+  g.mode = r.mode; S.ui.gameId = g.id; gmSave(g); renderGames();
   toast(`“${g.name}” is ready with ${gmCount(g)} questions`, 'success');
+  return true;
 }
 async function gmFillDialog(g){
   const topics = gmTopics(g.opts.quick), cur = new Set(g.cats.map(c => c.topic).filter(Boolean));
@@ -176,7 +193,7 @@ async function gmFillDialog(g){
     onOpen:root => { const boxes = () => $$('#gf-units input', root); const lim = () => { const on = boxes().filter(b => b.checked).length; boxes().forEach(b => { b.disabled = !b.checked && on >= 6; }); }; boxes().forEach(b => b.addEventListener('change', lim)); lim(); },
     actions:[{label:'Cancel', value:null}, {label:'Fill the board', kind:'primary', run:root => $$('#gf-units input:checked', root).map(b => b.value)}]});
   if (!r || !r.length) return;
-  gmFill(g, r.slice(0, 6)); gmSave(g); renderGames(); toast(`Board filled with ${gmCount(g)} questions`, 'success');
+  if (r.length === 1) gmFillUnit(g, r[0]); else gmFill(g, r.slice(0, 6)); gmSave(g); renderGames(); toast(`Board filled with ${gmCount(g)} questions`, 'success');
 }
 async function gmTileDialog(g, c, r){
   const cat = g.cats[c], t = cat.tiles[r], pts = gmPts(g, r), topics = gmTopics(false).map(([x]) => x);
@@ -212,7 +229,7 @@ async function gmTileDialog(g, c, r){
   const b = $(`#games-root .gm-tile[data-c="${c}"][data-r="${r}"]`); if (b) b.focus();
 }
 Object.assign(ACT, {
-  'gm-new':() => gmNewDialog(),
+  'gm-new':async b => { const ok = await gmNewDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null); if (ok && S.ui.ws !== 'games') setWs('games'); },
   'gm-from-test':() => { const g = gmFromTest(); if (!g) return; S.ui.gameId = g.id; gmSave(g); if (S.ui.ws !== 'games') setWs('games'); else renderGames(); toast(`Made “${g.name}” from your test`, 'success'); },
   'gm-open':b => { S.ui.gameId = b.dataset.id; saveSoon(); renderGames(); const n = $('#games-root .gm-name'); if (n) n.focus(); },
   'gm-home':() => { S.ui.gameId = ''; saveSoon(); renderGames(); },
@@ -240,6 +257,7 @@ document.addEventListener('change', e => {
   const k = el.dataset.gmOpt;
   if (k === 'rows'){ g.rows = +el.value; gmNorm(g); gmSave(g); renderGames(); return; }
   if (k){ g.opts[k] = el.type === 'checkbox' ? el.checked : +el.value; gmSave(g); if (k === 'step') renderGames(); return; }
+  if (el.dataset.gmKind != null){ const c = g.cats[+el.dataset.gmKind]; if (c){ const old = (GM_KINDS.find(k => k[0] === c.kind) || [])[1]; c.kind = el.value; const nw = (GM_KINDS.find(k => k[0] === c.kind) || [])[1]; if (nw && c.name === old) c.name = nw; gmSave(g); renderGames(); } return; }
   if (el.dataset.gmTopic != null){ const c = g.cats[+el.dataset.gmTopic]; if (c){ const old = c.topic; c.topic = el.value; if (!old || c.name === old || /^Category \d+$/.test(c.name)) c.name = el.value || c.name; gmSave(g); renderGames(); } }
 });
 
