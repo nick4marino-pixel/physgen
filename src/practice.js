@@ -15,7 +15,7 @@ function practiceRun(data, root){
   const topics = [...new Set(items.map(q => q.topic || 'General'))];
   let st; try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { st = {}; }
   // progress is signed so that editing it (in the browser or in a progress code) is caught
-  const sigOf = o => pgCertCode(data.id, (data.assign && data.assign.key) || 'p', JSON.stringify([o.name || '', o.solved || 0, o.first || 0, o.skips || 0, o.flags || 0, o.completedAt || '', o.code || '', Object.keys(o.topics || {}).sort().map(t => [t, !!o.topics[t].done, o.topics[t].streak || 0])]), 0);
+  const sigOf = o => pgCertCode(data.id, (data.assign && data.assign.key) || 'p', JSON.stringify([o.name || '', o.solved || 0, o.first || 0, o.skips || 0, o.flags || 0, o.completedAt || '', o.code || '', Object.keys(o.topics || {}).sort().map(t => [t, !!o.topics[t].done, o.topics[t].streak || 0])]) + (o.ps && Object.keys(o.ps).length ? '|' + JSON.stringify(Object.keys(o.ps).sort().map(k => [k, o.ps[k]])) : ''), 0);
   const MAXK = 'physgen-practice-max-' + data.id;
   const sticky = () => { try { return JSON.parse(localStorage.getItem(MAXK) || '{}'); } catch { return {}; } };
   let tampered = false;
@@ -24,15 +24,24 @@ function practiceRun(data, root){
   if (tampered){ st.sig = sigOf(st); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
   st.topics = st.topics || {}; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; });
   const A = data.assign || null;
+  // How the set runs. Old links keep "right in a row" mastery; new ones show progress instead.
+  // SET: no certificate, each problem once, then a summary. ALL: an assignment that ends when every problem is solved.
+  const MAST = +data.mastery > 0, SET = data.mode === 'set' && !A, ALL = !!A && A.goal === 'all', DECK = SET || ALL;
+  const qTopic = q => q.topic || 'General', byId = id => items.find(q => q.id === id);
+  const PS = () => st.ps || (st.ps = {}); // each problem's result: f right on the first try, r right later, s answer shown, k skipped
+  const isSolved = id => /^[fr]$/.test(PS()[id] || ''), isWorked = id => !!PS()[id];
+  const solvedN = () => items.filter(q => isSolved(q.id)).length, workedN = () => items.filter(q => isWorked(q.id)).length, firstN = () => items.filter(q => PS()[q.id] === 'f').length;
+  const tProg = t => { const qs = items.filter(q => qTopic(q) === t); return {n:qs.length, ok:qs.filter(q => isSolved(q.id)).length, w:qs.filter(q => isWorked(q.id)).length}; };
+  function result(q, v){ const P = PS(), was = P[q.id] || ''; if (v === 'f' || v === 'r'){ if (was !== 'f') P[q.id] = v === 'f' && st.re && st.re[q.id] ? 'r' : v; } else if (!/^[fr]$/.test(was)) P[q.id] = v; }
   const O = Object.assign({attempts:3, reveal:'auto', revealAfter:3, hints:'button', hintCost:true, example:true, exampleAfter:2, skip:true, order:'random'}, data.opts || {});
   if (O.skips == null) O.skips = O.skip === false ? 0 : -1;
   if (O.aiGuard == null) O.aiGuard = O.v >= 2 ? 'decoy' : 'off';
   const skipsLeft = () => +O.skips < 0 ? Infinity : Math.max(0, +O.skips - (st.skips || 0));
   if (A && A.noExample) O.example = false; if (A && A.noShow && !data.opts) O.reveal = 'never';
   const limited = () => +O.attempts > 0; st.solved = st.solved || 0; st.first = st.first || 0; st.time = st.time || 0;
-  let view = A && st.completedAt ? 'cert' : '';
-  const goalN = () => A && A.goal === 'count' ? Math.max(1, +A.n || 10) : topics.length;
-  const goalDone = () => A && A.goal === 'count' ? Math.min(goalN(), A.firstTry ? st.first : st.solved) : topics.filter(t => st.topics[t].done).length;
+  let view = A && st.completedAt ? 'cert' : SET && items.length && items.every(q => isWorked(q.id)) ? 'done' : '';
+  const goalN = () => A && A.goal === 'count' ? Math.max(1, +A.n || 10) : ALL ? items.length : topics.length;
+  const goalDone = () => A && A.goal === 'count' ? Math.min(goalN(), A.firstTry ? st.first : st.solved) : ALL ? solvedN() : topics.filter(t => st.topics[t].done).length;
   const dayNum = iso => Math.floor(new Date(iso).getTime() / 864e5);
   const fmtWhen = iso => { const d = new Date(iso); return d.toLocaleDateString(undefined, {weekday:'long', year:'numeric', month:'long', day:'numeric'}) + ' at ' + d.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}); };
   const mins = () => Math.max(1, Math.round((st.time || 0) / 60000));
@@ -68,7 +77,7 @@ function practiceRun(data, root){
   }
   function certStats(){
     const tp = topics.filter(t => st.topics[t].done).length, pct = st.solved ? Math.round(st.first / st.solved * 100) : 0;
-    return [`${st.solved} problem${st.solved === 1 ? '' : 's'} solved`, `${pct}% right on the first try`, A && A.goal !== 'count' || tp ? `${tp} of ${topics.length} topic${topics.length === 1 ? '' : 's'} mastered` : '', `${mins()} minute${mins() === 1 ? '' : 's'} of practice`, O.v >= 2 ? `${st.skips || 0} skipped` : '', O.v >= 2 && st.flags ? `${st.flags} answer${st.flags === 1 ? '' : 's'} matched copied numbers` : ''].filter(Boolean);
+    return [`${st.solved} problem${st.solved === 1 ? '' : 's'} solved`, `${pct}% right on the first try`, ALL ? `all ${items.length} problems solved` : MAST && (A && A.goal !== 'count' || tp) ? `${tp} of ${topics.length} topic${topics.length === 1 ? '' : 's'} mastered` : '', `${mins()} minute${mins() === 1 ? '' : 's'} of practice`, O.v >= 2 ? `${st.skips || 0} skipped` : '', O.v >= 2 && st.flags ? `${st.flags} answer${st.flags === 1 ? '' : 's'} matched copied numbers` : ''].filter(Boolean);
   }
   function certPNG(){
     const W = 1650, H = 1275, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
@@ -143,16 +152,26 @@ function practiceRun(data, root){
   const multiPart = it => it && it.type === 'numerical' && it.parts.length > 1;
   const partState = () => cur.pt || (cur.pt = cur.inst.parts.map(() => ({tries:0, ok:false, out:false, fb:'', v:''})));
   function trySkip(){
-    if (G() || !isOpen() || +O.skips < 0) return true;
+    if (G() || !isOpen()) return true;
+    if (+O.skips < 0){ if (SET){ result(cur.q, 'k'); st.open = null; save(); } return true; }
     if (skipsLeft() <= 0){ cur.feedback = `<span class="pr-warn">${+O.skips === 0 ? 'Skipping is turned off for this set.' : 'You’ve used all your skips.'} Finish this problem to go on.</span>`; const fb = $('.pr-fb'); if (fb) fb.innerHTML = cur.feedback; return false; }
-    st.skips = (st.skips || 0) + 1; st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; save(); return true;
+    st.skips = (st.skips || 0) + 1; st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; if (SET) result(cur.q, 'k'); save(); return true;
   }
   function next(sameQ){
     if (G()) return gOpen(cur && cur.gk != null ? cur.gk + 1 : gRec().k);
     let q = sameQ && cur ? cur.q : null;
+    if (!q && DECK && !(ALL && st.completedAt)){
+      const d = deck(), want = id => byId(id) && (SET ? !isWorked(id) : !isSolved(id)), inPick = id => !pick || qTopic(byId(id)) === pick;
+      const i0 = d.indexOf(st.atId), order = d.slice(i0 + 1).concat(d.slice(0, i0 + 1)), now = cur && cur.q.id;
+      let id = order.find(x => want(x) && inPick(x) && x !== now) || order.find(x => want(x) && inPick(x));
+      if (!id && pick){ pick = ''; st.pick = ''; id = order.find(x => want(x) && x !== now) || order.find(want); }
+      if (!id){ cur = null; st.open = null; save(); if (SET){ view = 'done'; render(); window.scrollTo(0, 0); } else render(); return; }
+      q = byId(id); st.atId = id;
+    }
     if (!q){
       const open = topics.filter(t => !st.topics[t].done), from = pick ? [pick] : (open.length ? open : topics);
       let pool = items.filter(x => from.includes(x.topic || 'General'));
+      if (!MAST){ const fresh = pool.filter(x => !isSolved(x.id)); if (fresh.length) pool = fresh; }
       if (O.order === 'seq'){ st.seq = st.seq || 0; const list = pool.length ? pool : items; q = list[st.seq % list.length]; st.seq++; save(); }
       else { if (pool.length > 1) pool = pool.filter(x => x.id !== lastId); q = pool[Math.floor(Math.random() * pool.length)]; }
     }
@@ -160,6 +179,32 @@ function practiceRun(data, root){
     const sd = seed(); lastId = q.id; cur = {q, inst:mk(q, sd), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
     st.open = {id:q.id, seed:sd, tries:0}; save();
     render(); const f = $('.pr-in'); if (f) f.focus();
+  }
+  function deck(){
+    const ids = items.map(q => q.id);
+    if (!Array.isArray(st.deck) || st.deck.length !== ids.length || ids.some(x => !st.deck.includes(x))){ const d = ids.slice(); if (O.order !== 'seq') for (let i = d.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } st.deck = d; st.atId = ''; save(); }
+    return st.deck;
+  }
+  // Feedback for a right answer: a streak toward mastery on old links, plain progress on new ones
+  function rightFeedback(T, firstTry){
+    if (MAST){
+      if (firstTry){ T.streak++; if (T.streak >= need && !T.done){ T.done = true; cur.feedback = `<span class="pr-ok">✓ Correct! You mastered ${esc(cur.q.topic || 'this topic')}.</span>`; } else cur.feedback = `<span class="pr-ok">✓ Correct!</span> ${T.done ? '' : `${T.streak} of ${need} in a row.`}`; }
+      else { T.streak = Math.max(0, T.streak); cur.feedback = `<span class="pr-ok">✓ Correct!</span> Get the next one right on the first try to build your streak.`; }
+      if (!firstTry && cur.hint && O.hintCost && T.streak === 0) cur.feedback += ' (You used a hint, so this one doesn’t count toward your streak.)';
+      return;
+    }
+    cur.feedback = `<span class="pr-ok">✓ Correct!</span>${firstTry ? (cur.tries === 1 ? ' Right on the first try.' : '') : cur.hint && O.hintCost && cur.tries === 1 ? ' You used a hint, so it doesn’t count as right on the first try.' : ''}`;
+  }
+  // The end of a practice set: how it went, and what to do next
+  function sumHTML(){
+    const n = items.length, cnt = v => items.filter(q => PS()[q.id] === v).length, w = workedN(), f = cnt('f'), r = cnt('r'), sh = cnt('s'), k = cnt('k'), miss = sh + k, all = w >= n;
+    const box = (v, l) => `<div class="pr-stat"><b>${v}</b> <span>${l}</span></div>`;
+    return `<main class="pr-card pr-sum"><h2 class="pr-cert-h">${all ? `You finished all ${n} problem${n === 1 ? '' : 's'}!` : 'Here’s how you’re doing'}</h2>
+      <p class="pr-cert-p">${all ? (miss ? `Nice work. Redo the ${miss} you ${k && sh ? 'missed or skipped' : k ? 'skipped' : 'missed'} to lock ${miss === 1 ? 'it' : 'them'} in.` : 'Every one done. Nice work!') : `You’ve done ${w} of ${n}. Your place is saved on this device, so you can come back any time.`}</p>
+      <div class="pr-stats">${box(f, 'right on the first try')}${box(r, 'right after another try')}${box(sh, 'answer shown')}${box(k, 'skipped')}</div>
+      ${topics.length > 1 ? `<table class="pr-tt"><thead><tr><th scope="col">Topic</th><th scope="col">Right</th><th scope="col">Done</th></tr></thead><tbody>${topics.map(t => { const P = tProg(t); return `<tr><th scope="row">${esc(t)}</th><td>${P.ok} of ${P.n}</td><td>${P.w} of ${P.n}</td></tr>`; }).join('')}</tbody></table>` : ''}
+      <p class="pr-sm m0">${mins()} minute${mins() === 1 ? '' : 's'} of practice.</p>
+      <div class="pr-acts pr-center">${all ? '' : '<button class="pr-btn pr-go" data-a="resume">Keep going</button>'}${miss ? `<button class="pr-btn${all ? ' pr-go' : ''}" data-a="redo">Redo the ${miss} I ${k && sh ? 'missed or skipped' : k ? 'skipped' : 'missed'}</button>` : ''}<button class="pr-btn" data-a="again">Start over with new numbers</button></div></main>`;
   }
   // Hint: the teacher's hint on the question, or for a calculation, the equation to start from
   function hintFor(it){
@@ -193,20 +238,21 @@ function practiceRun(data, root){
     return h;
   }
   function header(){
-    const done = goalDone(), N = goalN(), grp = G(), gs = grp ? Object.values(gRec().marks).filter(x => x === 'ok').length : 0;
-    const sub = A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic`;
-    return `<header class="pr-head"><div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${A && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}</div>${A && A.course ? `<div class="pr-sm">${esc(A.course)}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${A ? 'Assignment progress' : 'Topics mastered'}"><span style="width:${Math.round(done / (N || 1) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
+    const done = SET ? workedN() : goalDone(), N = SET ? items.length : goalN(), grp = G(), gs = grp ? Object.values(gRec().marks).filter(x => x === 'ok').length : 0;
+    const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${firstN()} right on the first try${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
+    return `<header class="pr-head"><div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${A && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}</div>${A && A.course ? `<div class="pr-sm">${esc(A.course)}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
       ${GROUP_OK && view !== 'cert' && !(A && !st.name) ? `<div class="pr-mode" role="group" aria-label="How are you studying?"><button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
-      ${view === 'cert' || (A && !st.name) || st.mode === 'group' && GROUP_OK ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
+      ${view === 'cert' || view === 'done' || (A && !st.name) || st.mode === 'group' && GROUP_OK ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
   const foot = () => `<footer class="pr-foot pr-sm">Your progress saves on this device automatically. <button class="pr-link" data-a="savecode">Move my progress to another device</button> · <button class="pr-link" data-a="loadcode">Load progress</button>${st.completedAt ? '' : ' · <button class="pr-link" data-a="reset">Start over</button>'}<div class="pr-made">Made with PhysGen</div></footer>`;
   function render(){
     if (A && !st.name){ root.innerHTML = header() + `<main class="pr-card"><form class="pr-name" data-f="name"><label for="pr-nm"><b>Your name</b> <span class="pr-sm">as it appears in Google Classroom. It goes on your certificate.</span></label><input class="pr-in" id="pr-nm" autocomplete="name" required maxlength="60" placeholder="First and last name"><button class="pr-btn pr-go" type="submit">Start the assignment</button></form>
-      <p class="pr-sm m0">${A.goal === 'count' ? `Finish ${goalN()} problem${goalN() === 1 ? '' : 's'}${A.firstTry ? ' right on the first try' : ''}` : `Master all ${topics.length} topic${topics.length === 1 ? '' : 's'} (${need} right in a row each)`}. Every problem has new numbers, and your answers are checked right away.</p></main>` + foot(); const n = $('#pr-nm'); if (n) n.focus(); return; }
+      <p class="pr-sm m0">${A.goal === 'count' ? `Finish ${goalN()} problem${goalN() === 1 ? '' : 's'}${A.firstTry ? ' right on the first try' : ''}` : ALL ? `Solve all ${items.length} problem${items.length === 1 ? '' : 's'}. One you miss comes back later with new numbers` : `Master all ${topics.length} topic${topics.length === 1 ? '' : 's'} (${need} right in a row each)`}. Every problem has new numbers, and your answers are checked right away.</p></main>` + foot(); const n = $('#pr-nm'); if (n) n.focus(); return; }
     if (tampered){ tampered = false; setTimeout(() => { const m = document.createElement('div'); m.className = 'pr-hint'; m.innerHTML = '<b>Your saved progress was changed outside this page, so it was reset.</b>'; root.prepend(m); }, 0); }
     if (view === 'cert' && st.completedAt){ root.innerHTML = header() + certHTML() + foot(); return; }
+    if (view === 'done' && SET){ root.innerHTML = header() + sumHTML() + foot(); return; }
     if (GROUP_OK && st.mode === 'group' && !st.gcode){ root.innerHTML = header() + gJoinHTML() + foot(); return; }
-    if (!cur){ root.innerHTML = header() + `<main class="pr-card"><p>${items.length} practice problem${items.length === 1 ? '' : 's'}. Every time you start one you get new numbers.${A ? ` ${A.goal === 'count' ? `Finish ${goalN()}${A.firstTry ? ' right on the first try' : ''} to complete the assignment.` : 'Master every topic to complete the assignment.'}` : ''}</p><button class="pr-btn pr-go" data-a="next">${st.solved ? 'Keep going' : A ? 'Start the assignment' : 'Start practicing'}</button></main>` + foot(); return; }
+    if (!cur){ root.innerHTML = header() + `<main class="pr-card"><p>${SET ? `${items.length} problem${items.length === 1 ? '' : 's'}. You’ll go through each one once, with your own numbers, and see how you did at the end. Stop any time: your place is saved on this device.` : `${items.length} practice problem${items.length === 1 ? '' : 's'}. Every time you start one you get new numbers.${A ? ` ${A.goal === 'count' ? `Finish ${goalN()}${A.firstTry ? ' right on the first try' : ''} to complete the assignment.` : ALL ? 'Solve every problem to complete the assignment. One you miss comes back later with new numbers.' : 'Master every topic to complete the assignment.'}` : ''}`}</p><button class="pr-btn pr-go" data-a="next">${st.solved || (SET && workedN()) ? 'Keep going' : A ? 'Start the assignment' : SET ? 'Start' : 'Start practicing'}</button></main>` + foot(); return; }
     const it = cur.inst, done = cur.solved || cur.shown, hint = O.hints !== 'off' && !done ? hintFor(it) : '';
     const canHint = hint && !cur.hint && (O.hints === 'button' || cur.tries >= 1);
     const canEx = O.example && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
@@ -219,7 +265,7 @@ function practiceRun(data, root){
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
       ${done ? rateHTML() : ''}
       ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
-      <div class="pr-acts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">Next problem →</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div></main>
+      <div class="pr-acts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div></main>
       ${foot()}`;
     restore();
   }
@@ -261,12 +307,10 @@ function practiceRun(data, root){
     const all = pt.every(x => x.ok), fin = pt.every(x => x.ok || x.out), left = pt.filter(x => !x.ok && !x.out).length;
     if (all){
       const firstTry = pt.every(x => x.tries === 1) && !cur.example && !(cur.hint && O.hintCost);
-      cur.solved = true; T.right++; if (!G()){ st.solved++; if (firstTry) st.first++; }
-      if (firstTry){ T.streak++; if (T.streak >= need && !T.done){ T.done = true; cur.feedback = `<span class="pr-ok">✓ Correct! You mastered ${esc(cur.q.topic || 'this topic')}.</span>`; } else cur.feedback = `<span class="pr-ok">✓ Correct!</span> ${T.done ? '' : `${T.streak} of ${need} in a row.`}`; }
-      else { T.streak = Math.max(0, T.streak); cur.feedback = `<span class="pr-ok">✓ Correct!</span> Get the next one right on the first try to build your streak.`; }
-      if (!firstTry && cur.hint && O.hintCost && T.streak === 0) cur.feedback += ' (You used a hint, so this one doesn’t count toward your streak.)';
+      cur.solved = true; T.right++; if (!G()){ st.solved++; if (firstTry) st.first++; result(cur.q, firstTry ? 'f' : 'r'); }
+      rightFeedback(T, firstTry);
     } else if (fin){
-      cur.shown = true; cur.out = true;
+      cur.shown = true; cur.out = true; if (!G()) result(cur.q, 's');
       cur.feedback = `<span class="pr-bad">Partly right, and you’re out of attempts.</span> Here’s the correct answer and how to get it. Read it, then try a new problem.`;
     } else cur.feedback = anyMiss ? `${decoyHit ? 'Use the numbers shown on this page. ' : ''}Fix the part${filled.length > 1 ? 's' : ''} marked ✗, or go on to the next part.` : `<span class="pr-ok">✓ Nice.</span> ${left} part${left === 1 ? '' : 's'} to go.`;
     if (G()) gAfter(); else if (st.open){ if (cur.solved || cur.shown) st.open = null; else { st.open.tries = cur.tries; st.open.pt = pt; } }
@@ -292,14 +336,12 @@ function practiceRun(data, root){
       if (!ok && isFinite(v)){ const m = mistakeMatch(it, i, v); if (m && m.label) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}${esc(m.label)}`); else if (it.parts[i].units && isFinite(it.parts[i].value) && it.parts[i].value !== 0){ const ratio = v / it.parts[i].value; if ([1e3, 1e-3, 100, 0.01, 1e6, 1e-6].some(k => Math.abs(ratio / k - 1) < 0.02)) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check your units: you’re off by a power of ten.`); else if (Math.abs(ratio + 1) < 0.02) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check the sign.`); } } });
     if (it.type === 'fill-blank') $$('.pr-in', f).forEach((x, i) => { const ok = normWord(x.value) === normWord(it.blanks[i]); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = ok ? '✓' : '✗'; });
     if (r.state === 'right'){
-      cur.solved = true; T.right++; if (!G()){ st.solved++; if (firstTry) st.first++; }
-      if (firstTry){ T.streak++; if (T.streak >= need && !T.done){ T.done = true; cur.feedback = `<span class="pr-ok">✓ Correct! You mastered ${esc(cur.q.topic || 'this topic')}.</span>`; } else cur.feedback = `<span class="pr-ok">✓ Correct!</span> ${T.done ? '' : `${T.streak} of ${need} in a row.`}`; }
-      else { T.streak = Math.max(0, T.streak); cur.feedback = `<span class="pr-ok">✓ Correct!</span> Get the next one right on the first try to build your streak.`; }
-      if (!firstTry && cur.hint && O.hintCost && T.streak === 0) cur.feedback += ' (You used a hint, so this one doesn’t count toward your streak.)';
+      cur.solved = true; T.right++; if (!G()){ st.solved++; if (firstTry) st.first++; result(cur.q, firstTry ? 'f' : 'r'); }
+      rightFeedback(T, firstTry);
     } else {
       cur.missed = true; T.streak = 0;
       if (limited() && cur.tries >= +O.attempts){
-        cur.shown = true; cur.out = true;
+        cur.shown = true; cur.out = true; if (!G()) result(cur.q, 's');
         cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right' : 'Not quite'}, and that was your last attempt.</span> Here’s the correct answer and how to get it. Read it, then try a new problem.`;
       } else {
         const lft = limited() ? +O.attempts - cur.tries : null;
@@ -334,6 +376,10 @@ function practiceRun(data, root){
     else if (a === 'savecode'){ const code = btoa(unescape(encodeURIComponent(JSON.stringify({id:data.id, st})))); const box = document.createElement('div'); box.className = 'pr-modal'; box.innerHTML = `<div class="pr-card"><b>Your progress code</b><p class="pr-sm m0">Copy it, then open this same link on the other device and choose <b>Load progress</b>.</p><textarea class="pr-in pr-code" readonly rows="4">${code}</textarea><div class="pr-acts"><button class="pr-btn pr-go" data-x="copy">Copy code</button><button class="pr-btn" data-x="close">Close</button></div></div>`; document.body.appendChild(box); const ta = box.querySelector('textarea'); ta.select();
       box.addEventListener('click', async ev => { const x = ev.target.dataset.x; if (x === 'copy'){ try { await navigator.clipboard.writeText(code); ev.target.textContent = 'Copied'; } catch { ta.select(); document.execCommand('copy'); ev.target.textContent = 'Copied'; } } if (x === 'close' || ev.target === box) box.remove(); }); }
     else if (a === 'loadcode'){ const code = prompt('Paste your progress code:'); if (!code) return; try { const o = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (o.id !== data.id){ alert('That code is for a different assignment.'); return; } if (!o.st || (o.st.sig && o.st.sig !== sigOf(o.st)) || (!o.st.sig && O.v >= 2)){ alert('That progress code was changed, so it can’t be loaded.'); return; } const sk = Math.max(st.skips || 0, o.st.skips || 0), fl = Math.max(st.flags || 0, o.st.flags || 0); st = o.st; st.skips = sk; st.flags = fl; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; }); save(); cur = null; view = st.completedAt ? 'cert' : ''; render(); } catch { alert('That code didn’t work. Copy the whole code and try again.'); } }
+    else if (a === 'stop'){ snap(); view = 'done'; render(); window.scrollTo(0, 0); }
+    else if (a === 'resume'){ view = ''; if (cur && !cur.solved && !cur.shown) render(); else next(false); }
+    else if (a === 'redo'){ const P = PS(); st.re = st.re || {}; items.forEach(q => { if (/^[sk]$/.test(P[q.id] || '')){ delete P[q.id]; st.re[q.id] = 1; } }); view = ''; pick = ''; st.pick = ''; st.atId = ''; cur = null; save(); next(false); }
+    else if (a === 'again'){ if (!confirm('Start over with new numbers? Your results for this set on this device will be cleared.')) return; st.ps = {}; st.re = {}; st.deck = null; st.atId = ''; st.solved = 0; st.first = 0; st.open = null; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); view = ''; pick = ''; st.pick = ''; cur = null; save(); next(false); }
     else if (a === 'gprev'){ if (cur && cur.gk) gOpen(cur.gk - 1); }
     else if (a === 'gnext'){ if (cur && cur.gk != null) gOpen(cur.gk + 1); }
     else if (a === 'gleave'){ st.gcode = ''; save(); cur = null; render(); const i = $('#pr-gc'); if (i){ i.focus(); i.select(); } }
@@ -341,8 +387,8 @@ function practiceRun(data, root){
     else if (a === 'same'){ if (trySkip()) next(true); }
     else if (a === 'example'){ snap(); cur.example = mk(cur.q, G() ? gSeed(cur.gk, 'ex') : seed()); render(); }
     else if (a === 'hint'){ snap(); cur.hint = true; if (st.open && !G()){ st.open.hint = true; save(); } render(); const h = $('.pr-hint'); if (h) h.scrollIntoView({block:'nearest'}); }
-    else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.feedback = G() ? 'Here’s the correct answer and how to get it. Talk it through with your group, then go on.' : 'Here’s the correct answer and how to get it. Then try a new problem.'; if (G()) gMark('shown'); else { st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; } save(); render(); }
-    else if (a === 'reset'){ if (!confirm('Start over? Your progress will be cleared on this device.')) return; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); st.solved = 0; st.first = 0; st.open = null; st.groups = {}; save(); cur = null; if (G()) gOpen(0, true); else render(); }
+    else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.feedback = G() ? 'Here’s the correct answer and how to get it. Talk it through with your group, then go on.' : 'Here’s the correct answer and how to get it. Then try a new problem.'; if (G()) gMark('shown'); else { st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; result(cur.q, 's'); } save(); render(); }
+    else if (a === 'reset'){ if (!confirm('Start over? Your progress will be cleared on this device.')) return; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); st.solved = 0; st.first = 0; st.open = null; st.groups = {}; st.ps = {}; st.re = {}; st.deck = null; st.atId = ''; view = ''; save(); cur = null; if (G()) gOpen(0, true); else render(); }
   });
   // AI guard: copying the problem either is blocked or gives the same problem with different numbers.
   // An answer that matches the copied numbers (and not the student's own) is counted on the certificate.
@@ -441,13 +487,20 @@ const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter
 .pr-gin{font:700 18px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;max-width:260px}.pr-gin::placeholder{font:400 16px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none}
 .pr-gtip{color:#3b4252;font-weight:400}#pr-gerr:empty{display:none}
 @media (max-width:560px){.pr-row{grid-template-columns:3.5em minmax(0,1fr) auto 1.2em}.paper.pr-paper{font-size:16px}.pr-gbar{margin-left:0}.pr-gnav .pr-btn{padding:8px 10px}}
-@media (max-width:420px){.pr-gw{display:none}}`;
+@media (max-width:420px){.pr-gw{display:none}}
+.pr-sum{justify-items:center;text-align:center}
+.pr-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%;max-width:640px}
+.pr-stat{border:1px solid #dfe5ef;border-radius:12px;padding:10px 8px;display:grid;gap:2px;background:#fbfcfe}.pr-stat b{font-size:26px;line-height:1.1}.pr-stat span{font-size:13px;color:#5b6475}
+.pr-tt{border-collapse:collapse;width:100%;max-width:640px;font-size:15px;text-align:left}.pr-tt th,.pr-tt td{padding:6px 10px;border-bottom:1px solid #e6eaf2}.pr-tt thead th{font:600 12px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475}.pr-tt tbody th{font-weight:600}
+@media (max-width:560px){.pr-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}`;
 
 /* Teacher side: build the practice set, share it as a link or a file */
 const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank'];
+const PP_KINDS = [['numerical', 'Calculations'], ['choice', 'Multiple choice'], ['true-false', 'True or false'], ['fill-blank', 'Fill in the blank']];
+const ppKind = q => q.type === 'multiple-choice' || q.type === 'multi-select' ? 'choice' : q.type;
 function practiceData(qs, o){
   const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => { const c = clone(q); delete c.rubric; delete c.boxes; if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } if (o.forLink && c.image && /^data:/.test(c.image.src || '') && c.image.src.length > 40000){ c.image = {mode:'none', src:''}; } return c; });
-  return {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items};
+  return {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items};
 }
 async function packPractice(obj){
   const bytes = new TextEncoder().encode(JSON.stringify(obj));
@@ -481,13 +534,14 @@ async function practiceDialog(units){
   const topicsAll = unitsOf(S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type)));
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
   const r = await modal({title:'Student practice page', wide:true, body:`<div class="grid gap-3">
-    <p class="m-0">Students open it on any device, with no login, and study on their own or with a group. Each problem gets new numbers, answers are checked right away, and a topic is mastered after enough right in a row. Progress stays on the student’s device. Set attempts, hints and answer reveal under “On each problem”.</p>
+    <p class="m-0">Students open it on any device, with no login, and study on their own or with a group. Each problem gets new numbers, answers are checked right away, and they see how many they’ve done and how many were right on the first try. Progress stays on the student’s device. Set attempts, hints and answer reveal under “On each problem”.</p>
     ${F2('Title', `<input class="inp" id="pp-title" value="${esc('Practice: ' + (useDoc || !pre.size ? (S.config.title || 'Physics') : [...pre].join(' and ')))}">`)}
     <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
       <label class="tog"><input type="radio" name="pp-src" value="doc"${useDoc ? ' checked' : onDoc.length ? '' : ' disabled'}><span>The questions on “${esc(S.config.title || 'this test')}” (${onDoc.filter(q => PRACTICE_TYPES.includes(q.type)).length})</span></label>
       <label class="tog"><input type="radio" name="pp-src" value="units"${useDoc ? '' : ' checked'}><span>Every question in these units:</span></label>
-      <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">${topicsAll.map(t => `<label class="tog"><input type="checkbox" class="pp-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">(${S.bank.filter(q => !q.retired && (q.topic || 'General') === t && PRACTICE_TYPES.includes(q.type)).length})</span></span></label>`).join('')}</div></div></fieldset>
-    <div class="grid sm:grid-cols-2 gap-3">${F2('Mastered after', `<select class="inp" id="pp-m"><option value="2">2 right in a row</option><option value="3">3 right in a row</option><option value="1">1 right</option></select>`)}${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}</div>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">${topicsAll.map(t => `<label class="tog"><input type="checkbox" class="pp-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">(${S.bank.filter(q => !q.retired && (q.topic || 'General') === t && PRACTICE_TYPES.includes(q.type)).length})</span></span></label>`).join('')}</div></div>
+      <div class="pp-kinds"><span class="fld-l">Kinds of questions</span><div class="flex flex-wrap gap-x-4 gap-y-1">${PP_KINDS.map(([k, l]) => `<label class="tog"><input type="checkbox" class="pp-k" value="${k}" checked><span>${l} <span class="help" data-kc="${k}"></span></span></label>`).join('')}</div><p class="help m-0" id="pp-kn"></p></div></fieldset>
+    <div class="grid sm:grid-cols-2 gap-3">${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}</div>
     <fieldset class="fld pp-exp"><legend class="fld-l">On each problem</legend>
       <div class="grid sm:grid-cols-3 gap-3">
         ${F2('Attempts', `<select class="inp" id="pp-att">${[[1, '1 try'], [2, '2 tries'], [3, '3 tries'], [4, '4 tries'], [5, '5 tries'], [0, 'Unlimited']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
@@ -501,28 +555,36 @@ async function practiceDialog(units){
         ${F2('Skips allowed', `<select class="inp" id="pp-skip" title="How many problems a student can skip without solving them">${[[-1, 'Unlimited'], [0, 'None'], [1, '1 skip'], [2, '2 skips'], [3, '3 skips'], [5, '5 skips'], [10, '10 skips']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
       </div>
       <p class="help m-0" id="pp-exp-note"></p></fieldset>
-    <fieldset class="fld pp-asg"><legend class="fld-l">Assignment</legend>
-      <label class="tog"><input type="checkbox" id="pp-on" checked><span><b>Make it an assignment with a completion certificate</b> <span class="help">Students type their name, and when they finish they save a certificate to turn in on Google Classroom.</span></span></label>
-      <div class="grid sm:grid-cols-3 gap-3 pp-asg-b">
-        ${F2('Finished when', `<select class="inp" id="pp-goal"><option value="count">They solve a number of problems</option><option value="mastery">They master every topic</option></select>`)}
+    <fieldset class="fld pp-asg"><legend class="fld-l">How students finish</legend>
+      <label class="tog"><input type="radio" name="pp-kind" value="cert" id="pp-on" checked><span><b>Assignment with a certificate</b> <span class="help">Students type their name, and when they finish they save a certificate to turn in on Google Classroom.</span></span></label>
+      <div class="grid sm:grid-cols-3 gap-3 pp-asg-b pl-6">
+        ${F2('Finished when', `<select class="inp" id="pp-goal"><option value="count">A number of problems are solved</option><option value="all">Every problem is solved</option></select>`)}
         ${F2('Problems to solve', `<input class="inp" type="number" id="pp-n" min="1" max="100" value="10">`)}
         ${F2('Due date (optional)', `<input class="inp" type="date" id="pp-due">`)}
         <label class="tog sm:col-span-3"><input type="checkbox" id="pp-first"><span>Only count problems right on the first try</span></label>
-      </div></fieldset>
-    <fieldset class="fld"><legend class="fld-l">Study groups</legend><label class="tog"><input type="checkbox" id="pp-grp" checked><span><b>Let students study in a group, too</b> <span class="help">Students pick “On my own” or “With a group”. Everyone who types the same group code gets the same problems with the same numbers, so they can work them out together and compare. Group problems don’t count toward mastery or the certificate.</span></span></label></fieldset>
+      </div>
+      <label class="tog"><input type="radio" name="pp-kind" value="set" id="pp-set"><span><b>Practice set, no certificate</b> <span class="help">No name needed. The page goes through every problem once and keeps going until the student runs out of problems or stops. At the end they see how they did and can redo the ones they missed.</span></span></label></fieldset>
+    <fieldset class="fld"><legend class="fld-l">Study groups</legend><label class="tog"><input type="checkbox" id="pp-grp" checked><span><b>Let students study in a group, too</b> <span class="help">Students pick “On my own” or “With a group”. Everyone who types the same group code gets the same problems with the same numbers, so they can work them out together and compare. Group problems don’t count toward a student’s own progress or the certificate.</span></span></label></fieldset>
     <fieldset class="fld"><legend class="fld-l">Heat ratings</legend>${heatURL() ? `<label class="tog"><input type="checkbox" id="pp-rt" checked><span><b>Ask students how spicy each problem felt</b> <span class="help">After each problem they can tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names attached, and you see them in Data → Ratings.</span></span></label>` : `<div class="flex items-center gap-3 flex-wrap"><span class="help flex-1">Students can rate each problem mild, medium or spicy once you connect a ratings sheet. It’s a one-time, 3-minute setup.</span><button class="btn sm" type="button" id="pp-heat">Set up ratings…</button></div>`}</fieldset>
     <p class="help m-0">Calculation, multiple-choice, true/false and fill-in questions are included. Matching, ranking, labeling and short answer stay on paper.</p></div>`,
     actions:[{label:'Check a certificate…', value:'__cc'}, {label:'Cancel', value:null}, {label:'Make practice page', kind:'primary', run:root => { const src = ($('[name=pp-src]:checked', root) || {}).value; const ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
       if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; }
+      const kinds = $$('.pp-k', root).filter(c => c.checked).map(c => c.value);
+      if (!kinds.length){ toast('Pick at least one kind of question', 'error'); return false; }
       const on = $('#pp-on', root).checked;
       const ex = +$('#pp-ex', root).value;
       const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value, aiGuard:$('#pp-ai', root).value, v:2};
       opts.skip = opts.skips !== 0;
       if (opts.reveal === 'never' && opts.attempts > 0) opts.reveal = 'auto';
-      return {opts, src, ts, rt:$('#pp-rt', root) && $('#pp-rt', root).checked ? heatURL() : '', title:$('#pp-title', root).value.trim() || 'Practice', group:$('#pp-grp', root).checked, mastery:+$('#pp-m', root).value, level:$('#pp-l', root).value,
+      return {opts, src, ts, rt:$('#pp-rt', root) && $('#pp-rt', root).checked ? heatURL() : '', title:$('#pp-title', root).value.trim() || 'Practice', group:$('#pp-grp', root).checked, mastery:0, kinds, mode:on ? '' : 'set', level:$('#pp-l', root).value,
         assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}, {label:'Set up ratings', kind:'hidden', value:'__heat'}],
     onOpen:root => { const hb = $('#pp-heat', root); if (hb) hb.onclick = () => { const x = $('.mact .btn.hidden', root); if (x) x.click(); };
-      const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } }; $('#pp-on', root).onchange = sync; $('#pp-goal', root).onchange = sync; sync();
+      const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } }; $('#pp-on', root).onchange = sync; $('#pp-set', root).onchange = sync; $('#pp-goal', root).onchange = sync; sync();
+      const kc = () => { const src = ($('[name=pp-src]:checked', root) || {}).value, ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
+        const base = src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && ts.includes(q.topic || 'General')), on = new Set($$('.pp-k', root).filter(c => c.checked).map(c => c.value));
+        PP_KINDS.forEach(([k]) => { const el = $(`[data-kc="${k}"]`, root); if (el) el.textContent = `(${base.filter(q => ppKind(q) === k).length})`; });
+        const n = base.filter(q => on.has(ppKind(q))).length; $('#pp-kn', root).textContent = src === 'units' && !ts.length ? 'Pick at least one unit above.' : `${n} question${n === 1 ? '' : 's'} in the set.`; };
+      $$('[name=pp-src], .pp-t, .pp-k', root).forEach(x => x.addEventListener('change', kc)); kc();
       const note = () => { const at = +$('#pp-att', root).value, rv = $('#pp-rev', root).value; $('#pp-reva', root).disabled = !(rv === 'button' || (at === 0 && rv !== 'never')); const nv = $('#pp-rev', root).querySelector('[value=never]'); nv.disabled = at > 0; if (at > 0 && rv === 'never') $('#pp-rev', root).value = 'auto';
         const sk = +$('#pp-skip', root).value, ai = $('#pp-ai', root).value, skTxt = (sk < 0 ? ' They can skip as many problems as they like.' : sk === 0 ? ' They can’t skip a problem.' : ` They can skip ${sk} problem${sk === 1 ? '' : 's'} in the whole set.`) + (ai === 'decoy' ? ' If they copy a problem (say, into an AI chatbot), the copy has different numbers, and an answer worked from it is counted on the certificate.' : ai === 'block' ? ' Copying problem text is blocked.' : '');
         $('#pp-exp-note', root).textContent = (at > 0 ? `Students get ${at} ${at === 1 ? 'try' : 'tries'}. After the last one they see the correct answer with the steps and explanation, then go on to a new problem.` : `Students can keep trying until they get it${$('#pp-rev', root).value === 'never' ? '. The answer is never shown' : `, and can show the answer after ${$('#pp-reva', root).value} miss${$('#pp-reva', root).value === '1' ? '' : 'es'}`}.`) + skTxt; };
@@ -530,25 +592,34 @@ async function practiceDialog(units){
   if (r === '__cc') return certCheckDialog();
   if (r === '__heat'){ if (await heatSetupDialog()) return practiceDialog(); return; }
   if (!r) return;
-  const qs = r.src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && r.ts.includes(q.topic || 'General'));
-  const o = {rt:r.rt || '', opts:r.opts, id:hashStr(r.title + '|' + qs.map(q => q.id).join(',') + '|' + (r.assign ? r.assign.key : '')), title:r.title, mastery:r.mastery, level:r.level, assign:r.assign, group:r.group};
+  const kinds = new Set(r.kinds || PP_KINDS.map(k => k[0]));
+  const qs = (r.src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && r.ts.includes(q.topic || 'General'))).filter(q => kinds.has(ppKind(q)));
+  const o = {rt:r.rt || '', opts:r.opts, id:hashStr(r.title + '|' + qs.map(q => q.id).join(',') + '|' + (r.assign ? r.assign.key : r.mode || '')), title:r.title, mastery:r.mastery, mode:r.mode, level:r.level, assign:r.assign, group:r.group};
   if (r.assign){ S.meta.assignments = (S.meta.assignments || []).concat([{id:o.id, key:r.assign.key, title:r.title, made:new Date().toISOString(), due:r.assign.due}]).slice(-200); S.dirty = true; saveSoon(); }
   const dataFile = practiceData(qs, o), dataLink = practiceData(qs, Object.assign({forLink:true}, o));
   if (!dataFile.items.length){ toast('None of those questions can be practiced online', 'error'); return; }
   const code = await packPractice(dataLink), base = siteURL(), link = base ? `${base}#practice=${code}` : '';
   const fname = r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) + '.html';
   await modal({title:'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
-    ${r.assign ? `<div class="ok-box"><b>Assignment:</b> ${r.assign.goal === 'count' ? `solve ${r.assign.n} problem${r.assign.n === 1 ? '' : 's'}${r.assign.firstTry ? ' right on the first try' : ''}` : 'master every topic'}${r.assign.due ? `, due ${esc(r.assign.due)}` : ''}. Students save a certificate with a verification code; check one any time with <b>Check a certificate</b> on the Student practice page window.</div>` : ''}
+    ${r.mode === 'set' ? `<div class="ok-box"><b>Practice set, no certificate:</b> students go through all ${dataFile.items.length} problems once, can stop any time, and see how they did at the end, with a button to redo the ones they missed.</div>` : ''}
+    ${r.assign ? `<div class="ok-box"><b>Assignment:</b> ${r.assign.goal === 'count' ? `solve ${r.assign.n} problem${r.assign.n === 1 ? '' : 's'}${r.assign.firstTry ? ' right on the first try' : ''}` : r.assign.goal === 'all' ? `solve all ${dataFile.items.length} problems (one they miss comes back later with new numbers)` : 'master every topic'}${r.assign.due ? `, due ${esc(r.assign.due)}` : ''}. Students save a certificate with a verification code; check one any time with <b>Check a certificate</b> on the Student practice page window.</div>` : ''}
     ${r.group ? '<p class="m-0">Students choose <b>On my own</b> or <b>With a group</b>. A group types one shared code (the page can make one), and everyone in it gets the same problems with the same numbers.</p>' : ''}
     <p class="m-0"><b>${dataFile.items.length} questions</b> in ${new Set(dataFile.items.map(q => q.topic)).size} topic${new Set(dataFile.items.map(q => q.topic)).size === 1 ? '' : 's'}. Share it either way:</p>
     <div class="boxrow"><b>1. A link</b><span class="help">Post it in Google Classroom as Material, or send it by email. It opens PhysGen in practice mode, and students never see your bank or grades.${link ? '' : ' It needs your site’s web address (for example your GitHub Pages address), because this preview can’t be shared.'}</span>
       ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button></div>${link.length > 8000 ? '<span class="help">This link is long. If your LMS cuts it off, share the file instead.</span>' : ''}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://yourname.github.io/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
+    ${r.assign && link ? `<div class="boxrow" id="pp-set-row"><b>Also: the same set with no certificate</b><span class="help">Same problems and settings, but no name or certificate. It goes through every problem once, then shows how the student did. Good for review before a test.</span><div><button class="btn sm" data-mi-v="mkset">Make the no-certificate version</button></div></div>` : ''}
     <div class="boxrow"><b>2. A file</b><span class="help">One HTML file that works offline. Upload it to Google Drive or your LMS as an attachment students download and open in a browser.${framed ? ' Downloads are blocked in this preview; use the site itself to download.' : ''}</span><div><button class="btn sm" data-mi-v="file">Download ${esc(fname)}</button></div></div></div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = async () => { const v = b.dataset.miV;
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
       if (v === 'try') window.open(link, '_blank');
       if (v === 'gc'){ if (link.length > 6000){ await copyText(link); toast('Link copied. It’s long, so paste it into a Classroom post: Classwork → Create → Material → Link.', 'success'); } else window.open('https://classroom.google.com/share?url=' + encodeURIComponent(link), '_blank', 'noopener'); }
       if (v === 'file'){ if (!download(fname, practiceFileHTML(dataFile), 'text/html')) toast('Download blocked here', 'error'); }
+      if (v === 'mkset'){ const o2 = Object.assign({}, o, {assign:null, mode:'set', id:hashStr(o.id + '|set')}), link2 = `${base}#practice=${await packPractice(practiceData(qs, Object.assign({forLink:true}, o2)))}`, row = $('#pp-set-row', root);
+        if (row){ row.innerHTML = `<b>Also: the same set with no certificate</b><span class="help">Post this one as Material for review. No name or certificate; it goes through every problem once.</span><textarea class="inp mono" id="pp-link2" readonly rows="3" style="font-size:12px">${esc(link2)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-x="c2">Copy link</button><button class="btn sm" data-x="t2">Try it</button><button class="btn sm" data-x="f2">Download as a file</button></div>`;
+          row.querySelector('[data-x=c2]').onclick = async () => toast(await copyText(link2) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
+          row.querySelector('[data-x=t2]').onclick = () => window.open(link2, '_blank');
+          row.querySelector('[data-x=f2]').onclick = () => { if (!download(fname.replace(/\.html$/, '-review.html'), practiceFileHTML(practiceData(qs, o2)), 'text/html')) toast('Download blocked here', 'error'); };
+          const t = $('#pp-link2', root); if (t){ t.focus(); t.select(); } } }
       if (v === 'site'){ const u = $('#pp-site', root).value.trim(); if (!/^https?:\/\//.test(u)){ toast('Enter a web address that starts with https://', 'error'); return; } S.meta.siteUrl = u.split('#')[0]; saveSoon(); toast('Saved. Make the practice page again to get the link.', 'success'); } }); },
     actions:[{label:'Done', kind:'primary', value:true}]});
 }
