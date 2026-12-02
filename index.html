@@ -1208,6 +1208,7 @@ html.dk .btn.ghost.danger:hover{background:rgba(255,69,58,.14)}
 .tbar .btn.sm,.tbar .seg button{min-height:32px}
 .tbar .seg+.seg{margin-left:2px}
 #toolbar{background:rgba(255,255,255,.8);-webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);border-bottom:1px solid rgba(0,0,0,.07)!important}
+#toolbar{position:relative;z-index:20}
 html.dk #toolbar{background:rgba(28,28,30,.8)!important;border-bottom-color:rgba(255,255,255,.08)!important}
 #grade-side .seg{display:flex}#grade-side .seg button{flex:1}
 #grade-side .menu>summary.btn:not(.primary){background:#fff}
@@ -2293,6 +2294,10 @@ html.dk #backup-btn:hover{background:rgba(255,255,255,.08)!important}
 .toast-act{background:none;border:0;color:#9ecbff;font:inherit;font-weight:700;cursor:pointer;padding:6px 10px;margin:-6px -8px -6px 0;border-radius:8px;min-height:36px;white-space:nowrap}
 .toast-act:hover{background:rgba(255,255,255,.12)}
 .toast-act:focus-visible{outline:2px solid #9ecbff;outline-offset:1px}
+
+/* Drop-down menus never run off the screen: they open upward, or scroll, when there is no room below */
+.menu-pop{max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.menu-pop.menu-up{top:auto;bottom:calc(100% + 4px)}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',t==='dark'||(t==='auto'&&!!m&&m.matches))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t}})()</script>
@@ -8672,6 +8677,24 @@ ACT['g-scan'] = () => scanDialog();
 const menuHTML = (label, items, primary, opts = {}) => `<details class="menu${opts.right ? ' menu-r' : ''}"><summary class="btn${opts.sm ? ' sm' : ''}${primary ? ' primary' : ''}" aria-haspopup="menu">${esc(label)} <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu">${items.map(([act, l, help, extra]) => act === '-' ? `<div class="menu-h">${esc(l)}</div>` : `<button role="menuitem" data-act="${act}"${extra || ''}><b>${esc(l)}</b>${help ? `<span class="help">${esc(help)}</span>` : ''}</button>`).join('')}</div></details>`;
 document.addEventListener('click', e => { $$('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-pop button')) d.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('details.menu[open]').forEach(d => { d.open = false; const s = $('summary', d); if (s) s.focus(); }); });
+// Fit an opened menu on screen: open it upward when there is more room above, and let it scroll when it is taller than the room it has
+document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.matches || !d.matches('details.menu') || !d.open) return; const pop = $('.menu-pop', d), sm = $('summary', d); if (!pop || !sm) return;
+  pop.classList.remove('menu-up'); pop.style.maxHeight = pop.style.left = pop.style.right = '';
+  /* The room a menu really has: the screen, minus the sticky header, minus any scrolling panel that would clip it */
+  let L = 0, T = 0, R = document.documentElement.clientWidth, B = innerHeight;
+  for (let el = d.parentElement; el && el !== document.body; el = el.parentElement){ const cs = getComputedStyle(el), cr = el.getBoundingClientRect();
+    if (cs.overflowY !== 'visible'){ T = Math.max(T, cr.top); B = Math.min(B, cr.bottom); }
+    if (cs.overflowX !== 'visible'){ L = Math.max(L, cr.left); R = Math.min(R, cr.right); } }
+  const hd = d.closest('header, #modal-root') ? null : $('body > header'); if (hd) T = Math.max(T, hd.getBoundingClientRect().bottom);
+  /* Sideways: on a phone the button can sit at the left edge while its menu opens to the left */
+  const pr = pop.getBoundingClientRect();
+  if (pr.left < L + 8 || pr.right > R - 8){ const base = (pop.offsetParent || d).getBoundingClientRect(), x = Math.max(L + 8, Math.min(pr.left, R - 8 - pr.width)); pop.style.left = Math.round(x - base.left) + 'px'; pop.style.right = 'auto'; }
+  /* Up or down: open downward when it fits, otherwise toward the side with more room, scrolling inside if needed */
+  const r = sm.getBoundingClientRect(), below = B - r.bottom - 12, above = r.top - T - 12, need = pop.scrollHeight + 4;
+  if (need <= below) return;
+  if (above > below && above >= 160){ pop.classList.add('menu-up'); if (need > above) pop.style.maxHeight = Math.floor(above) + 'px'; }
+  else pop.style.maxHeight = Math.floor(Math.max(140, below)) + 'px';
+}, true);
 /* ---------- One window for backup, sharing and importing ---------- */
 async function hubDialog(){
   const last = S.meta.lastBackup ? `Last backup ${fmtDate(S.meta.lastBackup)}` : 'No backup yet';

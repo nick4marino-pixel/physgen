@@ -2213,6 +2213,24 @@ ACT['g-scan'] = () => scanDialog();
 const menuHTML = (label, items, primary, opts = {}) => `<details class="menu${opts.right ? ' menu-r' : ''}"><summary class="btn${opts.sm ? ' sm' : ''}${primary ? ' primary' : ''}" aria-haspopup="menu">${esc(label)} <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu">${items.map(([act, l, help, extra]) => act === '-' ? `<div class="menu-h">${esc(l)}</div>` : `<button role="menuitem" data-act="${act}"${extra || ''}><b>${esc(l)}</b>${help ? `<span class="help">${esc(help)}</span>` : ''}</button>`).join('')}</div></details>`;
 document.addEventListener('click', e => { $$('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-pop button')) d.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('details.menu[open]').forEach(d => { d.open = false; const s = $('summary', d); if (s) s.focus(); }); });
+// Fit an opened menu on screen: open it upward when there is more room above, and let it scroll when it is taller than the room it has
+document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.matches || !d.matches('details.menu') || !d.open) return; const pop = $('.menu-pop', d), sm = $('summary', d); if (!pop || !sm) return;
+  pop.classList.remove('menu-up'); pop.style.maxHeight = pop.style.left = pop.style.right = '';
+  /* The room a menu really has: the screen, minus the sticky header, minus any scrolling panel that would clip it */
+  let L = 0, T = 0, R = document.documentElement.clientWidth, B = innerHeight;
+  for (let el = d.parentElement; el && el !== document.body; el = el.parentElement){ const cs = getComputedStyle(el), cr = el.getBoundingClientRect();
+    if (cs.overflowY !== 'visible'){ T = Math.max(T, cr.top); B = Math.min(B, cr.bottom); }
+    if (cs.overflowX !== 'visible'){ L = Math.max(L, cr.left); R = Math.min(R, cr.right); } }
+  const hd = d.closest('header, #modal-root') ? null : $('body > header'); if (hd) T = Math.max(T, hd.getBoundingClientRect().bottom);
+  /* Sideways: on a phone the button can sit at the left edge while its menu opens to the left */
+  const pr = pop.getBoundingClientRect();
+  if (pr.left < L + 8 || pr.right > R - 8){ const base = (pop.offsetParent || d).getBoundingClientRect(), x = Math.max(L + 8, Math.min(pr.left, R - 8 - pr.width)); pop.style.left = Math.round(x - base.left) + 'px'; pop.style.right = 'auto'; }
+  /* Up or down: open downward when it fits, otherwise toward the side with more room, scrolling inside if needed */
+  const r = sm.getBoundingClientRect(), below = B - r.bottom - 12, above = r.top - T - 12, need = pop.scrollHeight + 4;
+  if (need <= below) return;
+  if (above > below && above >= 160){ pop.classList.add('menu-up'); if (need > above) pop.style.maxHeight = Math.floor(above) + 'px'; }
+  else pop.style.maxHeight = Math.floor(Math.max(140, below)) + 'px';
+}, true);
 /* ---------- One window for backup, sharing and importing ---------- */
 async function hubDialog(){
   const last = S.meta.lastBackup ? `Last backup ${fmtDate(S.meta.lastBackup)}` : 'No backup yet';
