@@ -10,6 +10,7 @@ const dgUses = id => S.bank.filter(q => q.image && q.image.mode === 'drawing' &&
 /* Parts: [type, name, group, default element] */
 const DG_PARTS = [
   ['select', 'Select and move (V)', 'Basic'],
+  ['sketch', 'Sketch by hand: PhysGen turns it into clean parts (S)', 'Basic', {sw:2}],
   ['rect', 'Rectangle or block (R)', 'Basic', {w:80, h:50, fill:'#ffffff'}],
   ['ellipse', 'Circle or ellipse (E)', 'Basic', {w:60, h:60, fill:'#ffffff'}],
   ['line', 'Line (L)', 'Basic', {}],
@@ -50,11 +51,11 @@ const DG_PARTS = [
   ['bfield', 'Magnetic field: into or out of the page', 'Fields & waves', {w:200, h:140, dir:'in', gap:32, frame:true}],
   ['wire', 'Current in a wire, into or out of the page', 'Fields & waves', {r:13, dir:'out', rings:2}],
 ];
-const DG_KEYS = {v:'select', r:'rect', e:'ellipse', l:'line', a:'arrow', f:'vector', t:'text', p:'poly', d:'pen'};
+const DG_KEYS = {v:'select', s:'sketch', r:'rect', e:'ellipse', l:'line', a:'arrow', f:'vector', t:'text', p:'poly', d:'pen'};
 const DG_TWO_TOOLS = ['line', 'arrow', 'rope', 'spring', 'resistor', 'battery', 'capacitor', 'switch', 'dim', 'ac', 'diode', 'mirror'];
 const DG_BOX_TOOLS = ['rect', 'ellipse', 'cart', 'axes', 'image', 'magnet', 'bfield', 'field', 'graph'];
 const DG_NAMES = Object.fromEntries(DG_PARTS.map(p => [p[0], p[1].replace(/ \(.\)$/, '').replace(/:.*/, '')]));
-DG_NAMES.line = 'Line'; DG_NAMES.poly = 'Polygon';
+DG_NAMES.line = 'Line'; DG_NAMES.poly = 'Polygon'; DG_NAMES.sketch = 'Sketch';
 Object.assign(DG_NAMES, {optics:'Ray diagram', field:'Field lines', traj:'Projectile path', graph:'Graph', bfield:'Magnetic field', wire:'Wire with current'});
 const DG_ALIAS = {arrow:'line', graph:'axes'};
 const dgKind = el => el.t === 'line' && el.a1 ? 'arrow' : el.t === 'axes' && el.nums ? 'graph' : el.t;
@@ -129,7 +130,7 @@ async function dgNewDialog(){
   S.diagrams.push(d); drawSync(); saveSoon();
   return d;
 }
-function dgOpen(id, back){ S.ui.drawId = id; S.ui.drawBack = back || ''; DG.sel = []; DG.hist = []; DG.fut = []; DG.tool = 'select'; DG.prevQ = (back || '').replace(/^pv:/, '') || (dgUses(id)[0] || {}).id || ''; const d = dgCur(); DG.base = d ? dgJ(d) : ''; DG.fit = true; if (S.ui.ws !== 'draw') setWs('draw'); else renderDraw(); }
+function dgOpen(id, back){ dgSketchFlush(); S.ui.drawId = id; (((S.diagrams || []).find(x => x.id === id) || {}).els || []).forEach(e => { if (e.sk){ delete e.sk; delete e.stroke; delete e.op; } }); S.ui.drawBack = back || ''; DG.sel = []; DG.hist = []; DG.fut = []; DG.tool = 'select'; DG.prevQ = (back || '').replace(/^pv:/, '') || (dgUses(id)[0] || {}).id || ''; const d = dgCur(); DG.base = d ? dgJ(d) : ''; DG.fit = true; if (S.ui.ws !== 'draw') setWs('draw'); else renderDraw(); }
 async function dgUseDialog(id){
   const d = DRAW_LIB[id]; if (!d) return;
   const r = await modal({title:`Use “${esc(d.name)}” on a question`, wide:true, body:`<div class="grid gap-2"><input class="inp" id="du-q" type="search" placeholder="Search your questions by title or topic" aria-label="Search questions"><div id="du-list" class="grid gap-1" style="max-height:46vh;overflow:auto"></div><p class="help m-0">The question’s picture becomes this diagram. Later edits here show up on that question automatically.</p></div>`,
@@ -224,7 +225,7 @@ function dgTopChange(e){
 const dgJ = d => JSON.stringify(Object.assign({}, d, {updated:0}));
 function dgCommit(){ const d = dgCur(); if (!d) return; const j = dgJ(d); if (j === DG.base) return; DG.hist.push(DG.base); if (DG.hist.length > 150) DG.hist.shift(); DG.fut = []; DG.base = j; dgSave(); }
 function dgRestore(j){ const d = dgCur(), o = JSON.parse(j); Object.keys(d).forEach(k => delete d[k]); Object.assign(d, o); DG.base = j; DG.sel = DG.sel.filter(id => d.els.some(e => e.id === id)); dgSave(); dgCanvas(); dgPanel(); }
-function dgUndo(){ dgCommit(); if (!DG.hist.length) return toast('Nothing to undo'); DG.fut.push(DG.base); dgRestore(DG.hist.pop()); }
+function dgUndo(){ if (dgSketchDropLast()) return; dgCommit(); if (!DG.hist.length) return toast('Nothing to undo'); DG.fut.push(DG.base); dgRestore(DG.hist.pop()); }
 function dgRedo(){ if (!DG.fut.length) return toast('Nothing to redo'); DG.hist.push(DG.base); dgRestore(DG.fut.pop()); }
 const dgEl = id => (dgCur().els || []).find(e => e.id === id);
 const dgSelEls = () => DG.sel.map(dgEl).filter(Boolean);
@@ -345,6 +346,12 @@ function dgDown(e){
     else { const f = DG.poly.el.pts[0]; if (DG.poly.el.pts.length > 2 && Math.hypot(p[0] - f[0], p[1] - f[1]) < 8 / DG.zoom) return dgPolyEnd(true); DG.poly.el.pts.push(p); }
     dgCanvas(); return;
   }
+  if (tool === 'sketch'){
+    e.preventDefault(); clearTimeout(DG.skT); DG.skT = 0;
+    const el = {id:elId(), t:'pen', sk:1, stroke:SK_INK, sw:2, pts:[[DR(raw[0]), DR(raw[1])]]}; d.els.push(el); DG.sel = [];
+    DG.drag = {kind:'create', el, p0:raw, tool, moved:false};
+    $('#dg-stage').setPointerCapture(e.pointerId); dgCanvas(); return;
+  }
   if (tool !== 'select'){
     e.preventDefault();
     if (tool === 'image'){ dgPickImage(p); return; }
@@ -417,7 +424,7 @@ document.addEventListener('pointermove', e => {
     else if (DG_TWO_TOOLS.includes(t)){ const a = near && !e.shiftKey ? dgSnapAnchor(raw, new Set([el.id])) : null; el.x2 = a ? a[0] : p[0]; el.y2 = a ? a[1] : p[1]; if (!a && e.shiftKey){ if (Math.abs(p[0] - dr.p0[0]) > Math.abs(p[1] - dr.p0[1])) el.y2 = dr.p0[1]; else el.x2 = dr.p0[0]; } }
     else if (t === 'vector' && near && !e.shiftKey && dgSnapAnchor(raw, new Set([el.id]))){ const a = DG.anchor; el.ang = DR(((Math.atan2(-(a[1] - dr.p0[1]), a[0] - dr.p0[0]) * 180 / Math.PI % 360) + 360) % 360, 2); el.len = Math.max(1, DR(Math.hypot(a[0] - dr.p0[0], a[1] - dr.p0[1]), 2)); }
     else if (t === 'vector'){ let a = Math.atan2(-(raw[1] - dr.p0[1]), raw[0] - dr.p0[0]) * 180 / Math.PI; a = dgSnapOn() || e.shiftKey ? Math.round(a / (e.shiftKey ? 45 : 5)) * (e.shiftKey ? 45 : 5) : DR(a); el.ang = ((a % 360) + 360) % 360; el.len = Math.max(1, dgSnapOn() ? Math.round(Math.hypot(raw[0] - dr.p0[0], raw[1] - dr.p0[1]) / 5) * 5 : DR(Math.hypot(raw[0] - dr.p0[0], raw[1] - dr.p0[1]))); }
-    else if (t === 'pen'){ const l = el.pts[el.pts.length - 1]; if (Math.hypot(raw[0] - l[0], raw[1] - l[1]) > 3) el.pts.push([DR(raw[0]), DR(raw[1])]); }
+    else if (t === 'pen' || t === 'sketch'){ const gap = t === 'sketch' ? 1.5 : 3, evs = e.getCoalescedEvents ? e.getCoalescedEvents() : []; (evs.length ? evs.map(dgPt) : [raw]).forEach(q => { const l = el.pts[el.pts.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > gap) el.pts.push([DR(q[0]), DR(q[1])]); }); }
     else { el.x = p[0]; el.y = p[1]; }
     dgCanvasRAF(); return;
   }
@@ -440,6 +447,7 @@ document.addEventListener('pointerup', () => {
   if (DG.guides && DG.guides.length){ DG.guides = []; if (dr.kind !== 'move') dgCanvas(); }
   if (dr.kind === 'move' && dr.dup && !dr.moved){ const ids = new Set(DG.sel); dgCur().els = dgCur().els.filter(x => !ids.has(x.id)); DG.sel = dr.prevSel; }
   if (dr.kind === 'pan') return;
+  if (dr.kind === 'create' && dr.tool === 'sketch'){ DG.sel = []; dgSketchSchedule(); dgCanvas(); return; } // read together when the teacher pauses
   if (dr.kind === 'create'){
     const el = dr.el, t = dr.tool, P = DG_PARTS.find(x => x[0] === t) || [], o = P[3] || {};
     if (!dr.moved){ // a click: use a standard size
@@ -568,16 +576,17 @@ document.addEventListener('keydown', e => {
   if (mod && k === 'a'){ e.preventDefault(); DG.sel = dgCur().els.filter(x => !x.hidden).map(x => x.id); dgCanvas(); dgPanel(); return; }
   if (e.key === '[' || e.key === ']'){ e.preventDefault(); dgOrder(e.key === ']' ? (mod ? 'front' : 'up') : (mod ? 'back' : 'down')); return; }
   if (e.key === 'Delete' || e.key === 'Backspace'){ e.preventDefault(); dgDelete(); return; }
+  if ((e.key === 'Enter' || e.key === 'Escape') && skPending().length){ e.preventDefault(); dgSketchFlush(); if (e.key === 'Escape'){ DG.tool = 'select'; dgToolbar(); dgCanvas(); } return; }
   if (e.key === 'Escape'){ if ($('#dg-menu')){ dgMenuClose(); return; } if (DG.tool !== 'select'){ DG.tool = 'select'; dgToolbar(); } else DG.sel = []; dgCanvas(); dgPanel(); return; }
   if (/^Arrow/.test(e.key) && DG.sel.length){ e.preventDefault(); const st = e.shiftKey ? 10 : 1, dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0; dgSelEls().filter(x => !x.lock).forEach(el => dgMoveEl(el, clone(el), dx, dy)); dgCanvas(); clearTimeout(DG.nudgeT); DG.nudgeT = setTimeout(() => { dgCommit(); dgPanel(); }, 400); return; }
-  if (!mod && !e.altKey && DG_KEYS[k]){ DG.tool = DG_KEYS[k]; dgToolbar(); dgCanvas(); return; }
+  if (!mod && !e.altKey && DG_KEYS[k]){ if (DG_KEYS[k] !== 'sketch') dgSketchFlush(); DG.tool = DG_KEYS[k]; dgToolbar(); dgCanvas(); return; }
   if (!mod && k === 'g'){ const d = dgCur(); d.snap = d.snap === false; dgCommit(); renderDraw(); toast(d.snap ? 'Snap to grid on' : 'Snap to grid off'); }
 });
 Object.assign(ACT, {
   'dg-new':async () => { const d = await dgNewDialog(); if (d) dgOpen(d.id); },
   'dg-open':b => dgOpen(b.dataset.id),
   'dg-unit':b => { S.ui.dgUnit = b.dataset.u; saveSoon(); renderDraw(); },
-  'dg-close':() => { dgCommit(); const back = S.ui.drawBack; S.ui.drawId = ''; S.ui.drawBack = ''; DG.sel = []; saveSoon(); if (/^pv:/.test(back || '')){ setWs('gen'); return; } if (back && S.bank.some(q => q.id === back)){ setWs('bank'); selectQ(back); renderBank(); } else renderDraw(); },
+  'dg-close':() => { dgSketchFlush(); dgCommit(); const back = S.ui.drawBack; S.ui.drawId = ''; S.ui.drawBack = ''; DG.sel = []; saveSoon(); if (/^pv:/.test(back || '')){ setWs('gen'); return; } if (back && S.bank.some(q => q.id === back)){ setWs('bank'); selectQ(back); renderBank(); } else renderDraw(); },
   'dg-use':b => dgUseDialog(b.dataset.id),
   'dg-dup':b => { if (b.dataset.id){ const o = DRAW_LIB[b.dataset.id]; if (!o) return; const now = new Date().toISOString(); S.diagrams.push(Object.assign(clone(o), {id:dgId(), name:o.name + ' (copy)', created:now, updated:now, starter:false})); drawSync(); saveSoon(); renderDraw(); toast('Duplicated', 'success'); } else dgPaste(dgSelEls(), 10); },
   'dg-rename':async b => { const d = DRAW_LIB[b.dataset.id]; if (!d) return;
@@ -586,8 +595,9 @@ Object.assign(ACT, {
   'dg-del':b => dgDeleteDiagram(b.dataset.id),
   'dg-export':b => { const d = DRAW_LIB[b.dataset.id]; if (d) dgDownload(d, b.dataset.f); },
   'dg-import':() => dgImport(),
-  'dg-tool':b => { if (DG.poly) dgPolyEnd(true); DG.tool = b.dataset.t; dgToolbar(); dgCanvas(); },
+  'dg-tool':b => { if (DG.poly) dgPolyEnd(true); if (b.dataset.t !== 'sketch') dgSketchFlush(); DG.tool = b.dataset.t; dgToolbar(); dgCanvas(); },
   'dg-undo':() => dgUndo(), 'dg-redo':() => dgRedo(),
+  'dg-sk-sel':() => { const ids = dgSelEls().filter(e => e.t === 'pen' && !e.lock).map(e => e.id); if (!ids.length) return; const R = dgSketchConvert(ids); if (R && !R.add.length && !R.changed.length) toast('Those strokes look like handwriting, so they stay as drawn.'); },
   'dg-zoom':b => { const z = +b.dataset.z; if (!z){ DG.fit = true; renderDraw(); return; } DG.zoom = Math.max(0.25, Math.min(4, Math.round((DG.zoom + z * (DG.zoom >= 1 ? 0.25 : 0.1)) * 100) / 100)); $('#dg-zl').textContent = Math.round(DG.zoom * 100) + '%'; dgCanvas(); },
   'dg-reroll':() => { DG.prevRoll++; dgCanvas(); },
   'dg-forces':() => dgForces(),
@@ -772,13 +782,13 @@ function dgCanvas(){
   if (d.showGrid !== false){ const G2 = g * 5; body = `<defs><pattern id="dg-grid" width="${g}" height="${g}" patternUnits="userSpaceOnUse"><path d="M${g} 0 L0 0 0 ${g}" fill="none" stroke="#eef2f7" stroke-width="${0.8 / z}"/></pattern><pattern id="dg-grid5" width="${G2}" height="${G2}" patternUnits="userSpaceOnUse"><rect width="${G2}" height="${G2}" fill="url(#dg-grid)"/><path d="M${G2} 0 L0 0 0 ${G2}" fill="none" stroke="#dde3ec" stroke-width="${1 / z}"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#dg-grid5)" pointer-events="none"/>` + body; }
   const bg = `<rect width="${W}" height="${H}" fill="${esc(d.bg && d.bg !== 'none' ? d.bg : '#ffffff')}" data-bg="1"/>`;
   const guides = (DG.guides || []).map(gd => gd.x != null ? `<line x1="${gd.x}" y1="0" x2="${gd.x}" y2="${H}" class="dg-guide" stroke-width="${1 / z}"/>` : `<line x1="0" y1="${gd.y}" x2="${W}" y2="${gd.y}" class="dg-guide" stroke-width="${1 / z}"/>`).join('');
-  const empty = !els.length && !(d.els || []).length ? `<div class="dg-emptyhint">${dgI('sparkle', 22)}<b>Start drawing</b><span>Pick a tool on the left, then click or drag here.<br>Try <kbd>F</kbd> for a force arrow, <kbd>R</kbd> for a block, <kbd>T</kbd> for text, or <button class="linkish" data-act="dg-forces">add a set of forces</button>.</span></div>` : '';
+  const empty = !els.length && !(d.els || []).length ? `<div class="dg-emptyhint">${dgI('sparkle', 22)}<b>Start drawing</b><span>Pick a tool on the left, then click or drag here.<br>Or press <kbd>S</kbd> and sketch it by hand: PhysGen turns your drawing into clean parts.<br>Try <kbd>F</kbd> for a force arrow, <kbd>R</kbd> for a block, <kbd>T</kbd> for text, or <button class="linkish" data-act="dg-forces">add a set of forces</button>.</span></div>` : '';
   const keep = [stage.scrollLeft, stage.scrollTop];
   stage.dataset.tool = DG.space ? 'pan' : DG.tool;
   stage.innerHTML = `<div class="dg-paper" style="width:${W * z}px;height:${H * z}px"><svg id="dg-svg" width="${W * z}" height="${H * z}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}">${bg}${body}<g id="dg-ov">${dgOverlay(ctx)}${guides}</g></svg>${dgFloatHTML(d)}${empty}<span class="dg-size">${W} × ${H}</span></div>`;
   stage.scrollLeft = keep[0]; stage.scrollTop = keep[1];
   const s = dgSelEls(), hint = $('#dg-hint'), cnt = $('#dg-count');
-  if (hint) hint.textContent = DG.tool === 'poly' ? 'Click to add corners. Double-click or Enter to finish, Esc to stop.' : DG.tool === 'field' ? 'Click to fill the canvas with field lines, or drag a box. Lines come from the + and − charges.' : DG.tool !== 'select' ? `Click or drag to add: ${DG_NAMES[DG.tool]}. Ends snap to corners and centers (hold Ctrl to stop that). Shift for straight lines. Esc to stop.` : s.length === 1 ? `${DG_NAMES[dgKind(s[0])] || s[0].t} · ${DG_HINTS[s[0].t] || 'drag to move, handles to reshape, Alt+drag to copy, right-click for more'}` : s.length ? `${s.length} selected · align them in the panel` : 'Click to select · drag on empty space to select an area · Space+drag or scroll to pan · Ctrl+scroll to zoom';
+  if (hint) hint.textContent = DG.tool === 'sketch' ? 'Draw it by hand: blocks, circles, a ramp, arrows from a block for forces, a zigzag spring, hatching for the ground. Pause and PhysGen cleans it up. Ctrl+Z goes back to your sketch.' : DG.tool === 'poly' ? 'Click to add corners. Double-click or Enter to finish, Esc to stop.' : DG.tool === 'field' ? 'Click to fill the canvas with field lines, or drag a box. Lines come from the + and − charges.' : DG.tool !== 'select' ? `Click or drag to add: ${DG_NAMES[DG.tool]}. Ends snap to corners and centers (hold Ctrl to stop that). Shift for straight lines. Esc to stop.` : s.length === 1 ? `${DG_NAMES[dgKind(s[0])] || s[0].t} · ${DG_HINTS[s[0].t] || 'drag to move, handles to reshape, Alt+drag to copy, right-click for more'}` : s.length ? `${s.length} selected · align them in the panel` : 'Click to select · drag on empty space to select an area · Space+drag or scroll to pan · Ctrl+scroll to zoom';
   if (cnt) cnt.textContent = `${(d.els || []).length} item${(d.els || []).length === 1 ? '' : 's'}`;
 }
 // Quick style bar that floats above the selection
@@ -843,7 +853,7 @@ function dgInlineEdit(el){
 }
 function dgShortcuts(){
   const row = (k, t) => `<tr><td><kbd>${k.split(' + ').join('</kbd> + <kbd>')}</kbd></td><td>${t}</td></tr>`;
-  modal({title:'Keyboard shortcuts', wide:true, body:`<div class="grid sm:grid-cols-2 gap-4 dg-keys"><table><tbody>${[['V', 'Select'], ['R', 'Rectangle or block'], ['E', 'Circle'], ['L', 'Line'], ['A', 'Arrow'], ['F', 'Force or vector'], ['T', 'Text'], ['P', 'Polygon'], ['D', 'Freehand pen'], ['G', 'Snap on or off'], ['Space + drag', 'Pan'], ['Ctrl + scroll', 'Zoom'], ['Shift + 1', 'Fit to window']].map(([a, b]) => row(a, b)).join('')}</tbody></table>
+  modal({title:'Keyboard shortcuts', wide:true, body:`<div class="grid sm:grid-cols-2 gap-4 dg-keys"><table><tbody>${[['V', 'Select'], ['S', 'Sketch by hand, cleaned up when you pause'], ['R', 'Rectangle or block'], ['E', 'Circle'], ['L', 'Line'], ['A', 'Arrow'], ['F', 'Force or vector'], ['T', 'Text'], ['P', 'Polygon'], ['D', 'Freehand pen'], ['G', 'Snap on or off'], ['Space + drag', 'Pan'], ['Ctrl + scroll', 'Zoom'], ['Shift + 1', 'Fit to window']].map(([a, b]) => row(a, b)).join('')}</tbody></table>
     <table><tbody>${[['Enter', 'Edit the selected text or label'], ['Ctrl + Z', 'Undo'], ['Ctrl + Y', 'Redo'], ['Ctrl + D', 'Duplicate'], ['Ctrl + C', 'Copy'], ['Ctrl + V', 'Paste'], ['Ctrl + A', 'Select all'], ['Delete', 'Delete'], ['Arrows', 'Nudge (Shift: 10)'], [']  /  [', 'Forward / backward'], ['Ctrl + ]', 'Bring to front'], ['Shift + drag', 'Straight lines, squares, 45°'], ['Alt + drag', 'Copy while you move it'], ['Hold Ctrl while dragging', 'No snapping'], ['Ctrl + Shift + C', 'Copy the diagram as a picture'], ['Esc', 'Stop the tool, then deselect']].map(([a, b]) => row(a, b)).join('')}</tbody></table></div>`, actions:[{label:'Got it', kind:'primary', value:true}]});
 }
 
@@ -874,7 +884,7 @@ function dgPanel(){
       `<details class="dg-more"${el.lenExpr || el.angExpr ? ' open' : ''}><summary>Follow the question’s numbers</summary><p class="help m-0">A variable or formula, like <code>F</code> or <code>v0*cosd(th)</code>. The arrow is redrawn for each version.</p>${F2(dgField('lenExpr', 'Length from', 'text', el.lenExpr, ' placeholder="e.g. F"'), dgField('scale', 'Pixels per unit', 'num', el.scale ?? 1), dgField('angExpr', 'Angle from', 'text', el.angExpr, ' placeholder="e.g. theta"'))}</details>`),
     text:el => F2(dgField('text', 'Text (Shift+Enter for a new line)', 'area', el.text), syms, dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), dgField('fs', 'Size', 'num', el.fs ?? 16), dgField('anchor', 'Align', 'sel', el.anchor || 'start', [['start', 'Left'], ['middle', 'Center'], ['end', 'Right']]), dgField('font', 'Font', 'sel', el.font || '', [['', 'Same as diagram'], ['Georgia,serif', 'Serif'], ['Arial,Helvetica,sans-serif', 'Sans'], ['"Courier New",monospace', 'Typewriter'], ['"Comic Sans MS","Chalkboard SE",cursive', 'Handwritten']]), dgField('bold', 'Bold', 'bool', el.bold), dgField('italic', 'Italic', 'bool', el.italic)),
     poly:el => F2(dgField('closed', 'Closed shape', 'bool', el.closed !== false), el.closed === false ? dgField('a1', 'Arrowhead at end', 'bool', el.a1) : '', `<p class="help m-0 wide">Drag the round handles to move corners. ${(el.pts || []).length} corners.</p>`),
-    pen:() => `<p class="help m-0 wide">Freehand line. Drag to move it.</p>`,
+    pen:() => `<p class="help m-0 wide">Freehand line. Drag to move it.</p><button class="btn sm wide" data-act="dg-sk-sel">${dgI('sparkle', 14)} Clean up into parts</button>`,
     incline:el => F2(dgField('x', 'Corner X', 'num', el.x), dgField('y', 'Base Y', 'num', el.y), dgField('w', 'Base length', 'num', el.w), dgField('ang', 'Angle (°)', 'num', el.ang), dgField('flip', 'Slopes down to the right', 'bool', el.flip), dgField('arc', 'Angle mark', 'bool', el.arc !== false), dgField('ar', 'Mark size', 'num', el.ar ?? 34), dgField('square', 'Right-angle box', 'bool', el.square), labelF(el, 'Angle label')),
     ground:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), dgField('w', 'Length', 'num', el.w), dgField('hatch', 'Hatch depth', 'num', el.hatch ?? 10), dgField('gap', 'Hatch spacing', 'num', el.gap ?? 10)),
     spring:el => F2(two(el), dgField('coils', 'Coils', 'num', el.coils ?? 8), dgField('amp', 'Coil width', 'num', el.amp ?? 10), labelF(el)),
@@ -934,7 +944,7 @@ function dgPanel(){
     h = `<div class="dgp-head"><span class="dgp-ico">${dgI('layers', 20)}</span><div class="dgp-ht"><b>${s.length} selected</b><span>Shift-click to add or remove</span></div></div><div class="dgp-acts">${acts}</div>
       ${sec('Align', `<div class="dgp-row wide">${[['l', 'alignL', 'Left edges'], ['c', 'alignC', 'Centers across'], ['r', 'alignR', 'Right edges'], ['t', 'alignT', 'Top edges'], ['m', 'alignM', 'Middles'], ['b', 'alignB', 'Bottom edges']].map(([k, i, l]) => ib('dg-align', i, 'Align ' + l, ` data-a="${k}"`)).join('')}${s.length > 2 ? ib('dg-align', 'distH', 'Space evenly across', ' data-a="dh"') + ib('dg-align', 'distV', 'Space evenly down', ' data-a="dv"') : ''}</div>`)}
       ${sec('Appearance', F2(dgField('stroke', 'Line color', 'color', s[0].stroke || DRAW_INK), dgField('fill', 'Fill', 'fill', s[0].fill || 'none'), dgField('sw', 'Line width', 'num', s[0].sw ?? 2, ' step="0.5"'), dgField('dash', 'Line style', 'sel', s[0].dash || '', [['', 'Solid'], ['7 5', 'Dashed'], ['2 4', 'Dotted'], ['10 4 2 4', 'Dash-dot']]), dgField('lfs', 'Label size', 'num', s[0].lfs ?? 16)))}
-      ${sec('Printing', showSel(s[0]))}`;
+      ${sec('Printing', showSel(s[0]))}${s.every(e => e.t === 'pen') ? `<button class="btn sm wide dgp-skb" data-act="dg-sk-sel">${dgI('sparkle', 14)} Clean up into parts</button>` : ''}`;
   } else {
     h = `<div class="dgp-head"><span class="dgp-ico">${dgI('grid', 20)}</span><div class="dgp-ht"><b>Canvas</b><span>Select something to edit it</span></div></div>
       ${sec('Size', `<label class="dg-f"><span>Width</span><input class="inp sm" type="number" data-dd2="w" value="${d.w}" min="60" max="1600"></label><label class="dg-f"><span>Height</span><input class="inp sm" type="number" data-dd2="h" value="${d.h}" min="40" max="1600"></label>
