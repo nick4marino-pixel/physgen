@@ -272,6 +272,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.danger{background:#fff;border-color:#f2c1b8;color:#b42a14}.btn.danger:hover{background:#fff3f0}
 .btn.ghost{border-color:transparent;background:transparent}.btn.ghost:hover{background:#eef1f6}
 .btn.sm{min-height:30px;padding:3px 9px;font-size:13px}
+.ub{gap:5px}.ub .ic{flex:none}
+@media (max-width:1180px){#toolbar .ub{padding:3px 8px}#toolbar .ub span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 .btn.icon{width:32px;min-height:32px;padding:0}
 .inp{width:100%;min-height:38px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:15px}
 .inp:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px rgba(31,79,216,.15)}
@@ -373,6 +375,8 @@ select.inp{padding-right:28px}
 .q-img figcaption{font-size:.85em;font-style:italic;color:#555;margin-top:.2em}
 .parts{list-style:none;padding:0;margin:.45em 0 .2em}
 .parts li{display:flex;gap:.4em;align-items:baseline;margin:.4em 0;flex-wrap:wrap}
+.parts li>.part-x{flex:1 0 100%;box-sizing:border-box;margin:.1em 0 .15em;padding-left:1.4em}
+.parts li>.part-x.opts{margin-top:.25em}.parts li>.part-x.opts>li{margin:0;flex-wrap:nowrap}.parts li>.part-x.model{font-size:.95em}
 .pl{font-weight:600}.pp{flex:1 1 12em}
 .ansline{display:inline-block;min-width:6.5em;border-bottom:1px solid #222;text-align:center;min-height:1.2em}
 .ans{color:var(--acc);font-weight:700}
@@ -2494,7 +2498,7 @@ html.dk #preview .pv-q:not(.pv-editing) .q-pts:hover{background:transparent;box-
           <button class="btn sm ghost col-span-2" data-act="q-clear-filters" id="q-clear" hidden>Clear filters</button>
         </div></details>
     </div>
-    <div class="px-4 pt-2 flex items-center justify-between gap-2"><span id="q-count" class="text-[12.5px]" style="color:var(--muted)" aria-live="polite"></span><span id="undo-bar" class="flex gap-1"></span></div>
+    <div class="px-4 pt-2 flex items-center justify-between gap-2"><span id="q-count" class="text-[12.5px]" style="color:var(--muted)" aria-live="polite"></span><span id="undo-bar" class="undo-bar flex gap-1" role="group" aria-label="Undo and redo"></span></div>
     <div id="q-list" class="p-2 flex flex-col scroll-y max-h-[42vh] lg:max-h-none lg:flex-1" aria-label="Questions"></div>
   </aside>
   <section class="flex-1 flex flex-col min-w-0">

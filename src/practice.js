@@ -126,7 +126,7 @@ function practiceRun(data, root){
   function gOpen(k, quiet){
     const R = gRec(); k = Math.max(0, Math.floor(+k || 0)); R.k = k; save();
     const q = gQ(k); cur = {q, inst:mk(q, gSeed(k)), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null, gk:k};
-    render(); if (quiet) return; window.scrollTo(0, 0); const f = $('.pr-in') || $('input[name=pr-o]'); if (f) f.focus({preventScroll:true});
+    render(); if (quiet) return; window.scrollTo(0, 0); const f = firstField(); if (f) f.focus({preventScroll:true});
   }
   function gMark(v){ const R = gRec(); if (cur && cur.gk != null && R.marks[cur.gk] !== 'ok') R.marks[cur.gk] = v; save(); }
   function gAfter(){
@@ -149,7 +149,8 @@ function practiceRun(data, root){
   const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; return it; };
   // leaving a problem before it is solved or its answer is shown uses up a skip
   const isOpen = () => cur && !cur.solved && !cur.shown;
-  const multiPart = it => it && it.type === 'numerical' && it.parts.length > 1;
+  const multiPart = it => it && it.type === 'numerical' && (it.parts.length > 1 || it.parts.some(p => p.kind && p.kind !== 'calc'));
+  const firstField = () => $$('.pr-form .pr-in, .pr-form input[type=radio]').find(x => !x.disabled);
   const partState = () => cur.pt || (cur.pt = cur.inst.parts.map(() => ({tries:0, ok:false, out:false, fb:'', v:''})));
   function trySkip(){
     if (G() || !isOpen()) return true;
@@ -178,7 +179,7 @@ function practiceRun(data, root){
     if (!q) return;
     const sd = seed(); lastId = q.id; cur = {q, inst:mk(q, sd), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
     st.open = {id:q.id, seed:sd, tries:0}; save();
-    render(); const f = $('.pr-in'); if (f) f.focus();
+    render(); const f = firstField(); if (f) f.focus();
   }
   function deck(){
     const ids = items.map(q => q.id);
@@ -209,7 +210,13 @@ function practiceRun(data, root){
   // Hint: the teacher's hint on the question, or for a calculation, the equation to start from
   function hintFor(it){
     if (it.hintText) return it.hintText;
-    if (it.type === 'numerical' && it.parts.length){ const p0 = it.parts.find((p, i) => !cur || !cur.vals || !(cur.vals.cls[i] || '').includes(' ok')) || it.parts[0]; return `Start from this equation${it.parts.length > 1 ? ` for part (${esc(p0.label)})` : ''}: <span class="pr-eq">${exprHTML(p0.raw.expr)}</span>`; }
+    if (it.type === 'numerical' && it.parts.length){ const done = i => cur && cur.pt ? !!(cur.pt[i] && (cur.pt[i].ok || cur.pt[i].out)) : !!(cur && cur.vals && (cur.vals.cls[i] || '').includes(' ok'));
+      const p0 = it.parts.find((p, i) => p.kind === 'calc' && !done(i)) || (it.parts.every((p, i) => p.kind !== 'calc' || done(i)) ? null : it.parts.find(p => p.kind === 'calc'));
+      if (p0) return `Start from this equation${it.parts.length > 1 ? ` for part (${esc(p0.label)})` : ''}: <span class="pr-eq">${exprHTML(p0.raw.expr)}</span>`;
+      const c0 = it.parts.find((p, i) => p.kind === 'choice' && !done(i)), w = c0 ? c0.options.filter(o => !o.correct) : [];
+      if (c0 && w.length > 1) return `For part (${esc(c0.label)}), you can rule out choice <b>${esc(w[(it.seed || 0) % w.length].letter)}</b>.`;
+      if (it.parts.some((p, i) => p.kind === 'short' && !done(i))) return 'For a written answer, use the physics words from the question and give the reason, not just the result.';
+      return ''; }
     if (it.type === 'multiple-choice'){ const w = it.options.filter(o => !o.correct); if (w.length > 1){ const o = w[(it.seed || 0) % w.length] || w[0]; return `You can rule out choice <b>${esc(o.letter)}</b>. Think about why it doesn't fit, then pick from the rest.`; } }
     if (it.type === 'multi-select'){ const n = it.options.filter(o => o.correct).length; return `There ${n === 1 ? 'is 1 correct choice' : 'are ' + n + ' correct choices'}. Check each one on its own.`; }
     if (it.type === 'true-false') return 'Read the statement word by word. A single word like "always", "never" or "only" can make it false.';
@@ -217,7 +224,11 @@ function practiceRun(data, root){
     return '';
   }
   function inputsHTML(it){
-    if (it.type === 'numerical' && it.parts.length > 1 && cur && it === cur.inst){ const pt = partState(); return it.parts.map((p, i) => { const S1 = pt[i], lock = S1.ok || S1.out || cur.solved || cur.shown; return `<div class="pr-row pr-row-m"><label class="pr-lbl" for="pr-in-${i}">${esc(p.label)})</label><input class="pr-in" id="pr-in-${i}" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer for part ${esc(p.label)}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span>${lock ? '<span></span>' : `<button type="button" class="pr-btn pr-pchk" data-a="checkpart" data-i="${i}">Check ${esc(p.label)}</button>`}<div class="pr-pfb" data-pf="${i}" role="status" aria-live="polite">${S1.fb || ''}</div></div>`; }).join(''); }
+    if (multiPart(it) && cur && it === cur.inst){ const pt = partState(), many = it.parts.length > 1; return it.parts.map((p, i) => { const S1 = pt[i], lock = S1.ok || S1.out || cur.solved || cur.shown, pl = esc(p.label);
+      const btn = lock || !many ? '<span></span>' : `<button type="button" class="pr-btn pr-pchk" data-a="checkpart" data-i="${i}">${p.kind === 'short' ? `Done with ${pl}` : `Check ${pl}`}</button>`, fb = `<div class="pr-pfb" data-pf="${i}" role="status" aria-live="polite">${S1.fb || ''}</div>`;
+      if (p.kind === 'choice') return `<div class="pr-row pr-row-m pr-row-c"><span class="pr-lbl" id="pr-l-${i}">${pl})</span><div class="pr-opts pr-popts" role="radiogroup" aria-labelledby="pr-l-${i}">${p.options.map(o => `<label class="pr-opt"><input type="radio" name="pr-o-${i}" value="${o.letter}" data-i="${i}" aria-label="Part ${pl}, choice ${o.letter}"><b>${o.letter}</b></label>`).join('')}</div><span class="pr-mark" data-m="${i}"></span>${btn}${fb}</div>`;
+      if (p.kind === 'short') return `<div class="pr-row pr-row-m pr-row-s"><label class="pr-lbl" for="pr-in-${i}">${pl})</label><textarea class="pr-in pr-ta" id="pr-in-${i}" rows="3" maxlength="2000" data-i="${i}" aria-label="Your answer for part ${pl}" placeholder="Write your answer"></textarea><span class="pr-mark" data-m="${i}"></span>${btn}${fb}</div>`;
+      return `<div class="pr-row pr-row-m"><label class="pr-lbl" for="pr-in-${i}">${esc(p.label)})</label><input class="pr-in" id="pr-in-${i}" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer for part ${esc(p.label)}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span>${btn}<div class="pr-pfb" data-pf="${i}" role="status" aria-live="polite">${S1.fb || ''}</div></div>`; }).join(''); }
     if (it.type === 'numerical') return it.parts.map((p, i) => `<label class="pr-row"><span class="pr-lbl">${it.parts.length > 1 ? esc(p.label) + ')' : 'Answer'}</span><input class="pr-in" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer${it.parts.length > 1 ? ' for part ' + esc(p.label) : ''}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span></label>`).join('');
     if (it.type === 'multiple-choice' || it.type === 'multi-select') return `<div class="pr-opts" role="group" aria-label="Choices">${it.options.map(o => `<label class="pr-opt"><input type="${it.type === 'multi-select' ? 'checkbox' : 'radio'}" name="pr-o" value="${o.letter}"><b>${o.letter}</b></label>`).join('')}</div>`;
     if (it.type === 'true-false') return `<div class="pr-opts" role="group" aria-label="True or false"><label class="pr-opt"><input type="radio" name="pr-o" value="T"><b>True</b></label><label class="pr-opt"><input type="radio" name="pr-o" value="F"><b>False</b></label></div>`;
@@ -230,7 +241,7 @@ function practiceRun(data, root){
       const sc = instScope(it), units = {}, dec = {}; it.vars.forEach(v => { units[v.name] = v.unit; dec[v.name] = v.d; }); it.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
       const known = it.vars.filter(v => v.word === undefined);
       if (known.length) h += `<div class="pr-sub">What we know</div><div class="pr-given">${known.map(v => `<span class="pr-gv">${texGiven(v)}</span>`).join('')}</div>`;
-      h += `<div class="pr-sub">How to get it</div><ol class="pr-steps2">` + it.parts.map(p => `<li>${it.parts.length > 1 ? `<b>Part (${esc(p.label)})</b> ` : ''}Start from the equation, plug in the numbers with units, then solve:${texChain(p, it)}</li>`).join('') + `</ol>`;
+      h += `<div class="pr-sub">How to get it</div><ol class="pr-steps2">` + it.parts.map(p => `<li>${it.parts.length > 1 ? `<b>Part (${esc(p.label)})</b> ` : ''}${p.kind && p.kind !== 'calc' ? '' : 'Start from the equation, plug in the numbers with units, then solve:'}${texChain(p, it)}</li>`).join('') + `</ol>`;
     }
     if (it.type === 'multiple-choice' || it.type === 'multi-select'){ const w = it.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) h += `<div class="pr-sub">Why</div><div>${w.join(' ')}</div>`; }
     if (it.explanation) h += `<div class="pr-sub">Explanation</div><div>${it.explanation}</div>`;
@@ -258,8 +269,8 @@ function practiceRun(data, root){
     const canEx = O.example && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
     const canReveal = !done && O.reveal !== 'never' && (!limited() ? cur.tries >= (+O.revealAfter || 3) : O.reveal === 'button' && cur.tries >= (+O.revealAfter || 3));
     const left = limited() ? Math.max(0, +O.attempts - cur.tries) : null;
-    root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}<div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
-      <form class="pr-form${done ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done ? '' : `<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
+    root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}<div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
+      <form class="pr-form${done ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done ? '' : `<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) && it.parts.length > 1 ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
@@ -269,14 +280,16 @@ function practiceRun(data, root){
       ${foot()}`;
     restore();
   }
-  function snap(){ const f = $('.pr-form'); if (!f) return; cur.vals = {v:$$('.pr-in', f).map(x => x.value), sel:$$('input[name=pr-o]', f).map(x => x.checked), m:$$('.pr-mark', f).map(x => x.textContent), cls:$$('.pr-in', f).map(x => x.className)}; }
+  function snap(){ const f = $('.pr-form'); if (!f) return; cur.vals = {v:$$('.pr-in', f).map(x => x.value), sel:$$('input[name=pr-o]', f).map(x => x.checked), m:$$('.pr-mark', f).map(x => x.textContent), cls:$$('.pr-in', f).map(x => x.className), ps:$$('input[name^="pr-o-"]', f).map(x => x.checked)}; }
   function restore(){
     const f = $('.pr-form'); if (!f || !cur || !cur.vals) { if (f && cur && (cur.solved || cur.shown)) $$('input', f).forEach(x => { x.disabled = true; }); return; }
     const V = cur.vals, lock = cur.solved || cur.shown;
     $$('.pr-in', f).forEach((x, i) => { x.value = V.v[i] ?? ''; x.className = V.cls[i] || x.className; x.disabled = lock; });
     $$('input[name=pr-o]', f).forEach((x, i) => { x.checked = !!V.sel[i]; x.disabled = lock; });
     $$('.pr-mark', f).forEach((x, i) => { x.textContent = V.m[i] || ''; });
-    if (cur.pt) $$('.pr-in', f).forEach((x, i) => { const S1 = cur.pt[i]; if (S1 && (S1.ok || S1.out)) x.disabled = true; });
+    $$('input[name^="pr-o-"]', f).forEach((x, i) => { x.checked = !!(V.ps || [])[i]; x.disabled = lock; });
+    if (cur.pt) $$('.pr-in, input[name^="pr-o-"]', f).forEach(x => { const S1 = cur.pt[+x.dataset.i]; if (S1 && (S1.ok || S1.out)) x.disabled = true; if (S1 && x.classList.contains('pr-in') && !V.cls.length) x.classList.toggle('ok', !!S1.ok), x.classList.toggle('bad', !S1.ok && !!S1.out); });
+    if (cur.pt) cur.inst.parts.forEach((p, i) => { const S1 = cur.pt[i]; if (p.kind !== 'choice' || !S1 || !(S1.ok || S1.out || lock)) return; $$(`input[name="pr-o-${i}"]`, f).forEach(x => { const l = x.closest('.pr-opt'), right = p.options.some(o => o.correct && o.letter === x.value); if (right) l.classList.add('right'); else if (x.checked) l.classList.add('wrong'); }); });
     if (lock && (cur.inst.type === 'multiple-choice' || cur.inst.type === 'multi-select' || cur.inst.type === 'true-false')){
       const right = cur.inst.type === 'true-false' ? [cur.inst.answer ? 'T' : 'F'] : cur.inst.options.filter(o => o.correct).map(o => o.letter);
       $$('.pr-opt', f).forEach(l => { const inp = $('input', l); if (right.includes(inp.value)) l.classList.add('right'); else if (inp.checked) l.classList.add('wrong'); });
@@ -284,13 +297,22 @@ function practiceRun(data, root){
   }
   function checkParts(idxs){
     const it = cur.inst, f = $('.pr-form'); if (!f) return;
-    const pt = partState(), ins = $$('.pr-in', f), T = tStat(cur.q);
+    const pt = partState(), T = tStat(cur.q), field = i => $(`.pr-in[data-i="${i}"]`, f), picked = i => { const r = $(`input[name="pr-o-${i}"]:checked`, f); return r ? r.value : ''; };
+    const valOf = i => it.parts[i].kind === 'choice' ? picked(i) : ((field(i) || {}).value || '').trim();
     idxs = idxs.filter(i => !pt[i].ok && !pt[i].out);
-    const filled = idxs.filter(i => ins[i] && ins[i].value.trim());
-    if (!filled.length){ cur.feedback = `<span class="pr-warn">${idxs.length === 1 ? 'Enter an answer for that part first.' : 'Enter an answer first.'}</span>`; $('.pr-fb').innerHTML = cur.feedback; return; }
+    const filled = idxs.filter(i => valOf(i));
+    if (!filled.length){ const p1 = idxs.length === 1 ? it.parts[idxs[0]] : null; cur.feedback = `<span class="pr-warn">${p1 && p1.kind === 'choice' ? 'Pick a choice for that part first.' : p1 && p1.kind === 'short' ? 'Write your answer for that part first.' : idxs.length === 1 ? 'Enter an answer for that part first.' : 'Enter an answer first.'}</span>`; $('.pr-fb').innerHTML = cur.feedback; return; }
     let decoyHit = false, anyMiss = false; T.tried++;
-    filled.forEach(i => { const x = ins[i], v = parseNum(x.value), p = it.parts[i], P1 = pt[i]; P1.tries++; P1.v = x.value;
-      const ok = withinTol(p, v), mk = $(`[data-m="${i}"]`, f);
+    filled.forEach(i => { const p = it.parts[i], P1 = pt[i], raw = valOf(i), x = field(i), mk = $(`[data-m="${i}"]`, f); P1.tries++; P1.v = raw.slice(0, 2000);
+      if (p.kind === 'short'){ P1.ok = true; P1.fb = `<span class="pr-ok">✓ Done.</span> ${p.model ? `Check yours against the model answer: <span class="pr-model">${p.model}</span>` : 'There’s no model answer for this part, so compare yours with your notes.'}`; return; }
+      if (p.kind === 'choice'){ const ok = p.options.some(o => o.correct && o.letter === raw); if (mk) mk.textContent = ok ? '✓' : '✗';
+        if (ok){ P1.ok = true; P1.fb = '<span class="pr-ok">✓ Correct</span>'; return; }
+        anyMiss = true;
+        if (limited() && P1.tries >= +O.attempts){ P1.out = true; P1.fb = `<span class="pr-bad">Out of attempts.</span> The answer is <b>${esc(p.plain)}</b>.`; }
+        else { const l = limited() ? +O.attempts - P1.tries : null; P1.fb = `<span class="pr-bad">Not yet.</span> Read each choice again.${l != null ? ` ${l} attempt${l === 1 ? '' : 's'} left for this part.` : ''}`; }
+        return; }
+      const v = parseNum(raw);
+      const ok = withinTol(p, v);
       if (mk) mk.textContent = ok ? '✓' : '✗'; x.classList.toggle('ok', ok); x.classList.toggle('bad', !ok);
       if (ok){ P1.ok = true; P1.fb = '<span class="pr-ok">✓ Correct</span>'; return; }
       anyMiss = true;
@@ -317,7 +339,7 @@ function practiceRun(data, root){
     save(); snap(); if (complete()){ render(); window.scrollTo(0, 0); return; }
     render();
     if (cur.shown){ const sl = $('.pr-sol'); if (sl) sl.scrollIntoView({behavior:'smooth', block:'start'}); }
-    const nb = cur.solved || cur.shown ? $('[data-a=next]') : ($('.pr-in.bad:not(:disabled)') || $$('.pr-in').find(x => !x.disabled)); if (nb) nb.focus({preventScroll:!!cur.shown});
+    const nb = cur.solved || cur.shown ? $('[data-a=next]') : ($('.pr-in.bad:not(:disabled)') || firstField()); if (nb) nb.focus({preventScroll:!!cur.shown});
   }
   function check(){
     if (multiPart(cur.inst)) return checkParts(cur.inst.parts.map((_, i) => i));
@@ -357,7 +379,7 @@ function practiceRun(data, root){
   root.addEventListener('submit', e => { e.preventDefault();
     if (e.target.dataset.f === 'group'){ const raw = $('#pr-gc').value.trim().toUpperCase().replace(/\s+/g, ' '), c = gNorm(raw); if (c.length < 3){ $('#pr-gerr').textContent = 'Use at least 3 letters or numbers, the same ones everyone in your group types.'; $('#pr-gc').focus(); return; } st.gcode = c; st.gshow = raw.slice(0, 24); st.mode = 'group'; save(); gOpen(gRec().k); return; }
     if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '); if (v.length < 2) return; st.name = v; st.started = st.started || new Date().toISOString(); save(); render(); return; }
-    const ae = document.activeElement; if (cur && multiPart(cur.inst) && ae && ae.classList.contains('pr-in') && ae.dataset.i != null){ checkParts([+ae.dataset.i]); return; }
+    const ae = document.activeElement; if (cur && multiPart(cur.inst) && cur.inst.parts.length > 1 && ae && (ae.classList.contains('pr-in') || ae.type === 'radio') && ae.dataset.i != null){ checkParts([+ae.dataset.i]); return; }
     check(); });
   root.addEventListener('change', e => { const t = e.target; if (t && t.matches && t.matches('[data-gk]') && G()) gOpen(+t.value); });
   root.addEventListener('click', e => {
@@ -420,7 +442,7 @@ function practiceRun(data, root){
   root._cur = () => cur;
   setTimeout(rateFlush, 1500);
   function openSolo(){ cur = null;
-    if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; if (st.open.pt && multiPart(cur.inst) && st.open.pt.length === cur.inst.parts.length){ cur.pt = st.open.pt; cur.vals = {v:cur.pt.map(x => x.ok || x.out ? x.v : ''), sel:[], m:cur.pt.map(x => x.ok ? '✓' : x.out ? '✗' : ''), cls:cur.pt.map(x => 'pr-in' + (x.ok ? ' ok' : x.out ? ' bad' : ''))}; } } }
+    if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; if (st.open.pt && multiPart(cur.inst) && st.open.pt.length === cur.inst.parts.length){ cur.pt = st.open.pt; const P = cur.inst.parts; cur.vals = {v:cur.pt.filter((x, i) => P[i].kind !== 'choice').map(x => x.ok || x.out ? x.v : ''), sel:[], m:cur.pt.map((x, i) => P[i].kind === 'short' ? '' : x.ok ? '✓' : x.out ? '✗' : ''), cls:[], ps:[].concat(...P.map((p, i) => p.kind === 'choice' ? p.options.map(o => !!(cur.pt[i].ok || cur.pt[i].out) && cur.pt[i].v === o.letter) : []))}; } } }
   }
   if (G()) gOpen(gRec().k, true); else { openSolo(); render(); }
 }
@@ -439,6 +461,10 @@ body.pr-body{display:block!important;height:auto!important;min-height:100vh;min-
 .pr-row.pr-row-m{grid-template-columns:3em minmax(0,200px) minmax(3em,max-content) 1.5em max-content 1fr;margin-bottom:4px}
 .pr-row-m .pr-pchk{padding:6px 12px;font-size:14px}
 .pr-pfb{grid-column:2/-1;font-size:14px;min-height:0}.pr-pfb:empty{display:none}
+.pr-row-m .pr-popts{grid-column:2/4}.pr-row-m .pr-popts .pr-opt{padding:6px 12px}
+.pr-row.pr-row-s{align-items:start}.pr-row-s .pr-lbl{padding-top:9px}.pr-row-s .pr-ta{grid-column:2/-1;width:100%;box-sizing:border-box;min-height:5.2em;resize:vertical;font:16px/1.45 Inter,system-ui,sans-serif}.pr-row-s .pr-mark{display:none}.pr-row-s .pr-pchk{grid-column:2/-1;justify-self:start}
+.pr-model{display:block;margin-top:4px;padding:8px 10px;border-left:3px solid #2f9e5b;background:#f3fbf6;border-radius:0 8px 8px 0;color:#14161b}
+.pr-paper .part-x.salines{display:none}
 @media (max-width:560px){.pr-row.pr-row-m{grid-template-columns:2.4em minmax(0,1fr) auto 1.2em}.pr-row-m .pr-pchk{grid-column:2/-1;justify-self:start}}
 .pr-nocopy .pr-paper,.pr-nocopy .pr-ex{-webkit-user-select:none;user-select:none}
 .pr-chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -566,7 +592,7 @@ async function practiceDialog(units){
         ${F2('Due date (optional)', `<input class="inp" type="date" id="pp-due">`)}
         <label class="tog sm:col-span-3"><input type="checkbox" id="pp-first"><span>Only count problems right on the first try</span></label>
       </div>
-      <label class="tog"><input type="radio" name="pp-kind" value="set" id="pp-set"><span><b>Practice set, no certificate</b> <span class="help">No name needed. The page goes through every problem once and keeps going until the student runs out of problems or stops. At the end they see how they did and can redo the ones they missed.</span></span></label></fieldset>
+      <label class="tog"><input type="radio" name="pp-kind" value="set" id="pp-set"><span><b>Practice set, no certificate</b> <span class="help">No name needed. The page goes through every problem once and keeps going until the student runs out of problems or stops. At the end they see how they did and can redo the ones they missed. Students can skip as many problems as they like, unless you pick a limit under Skips allowed.</span></span></label></fieldset>
     <fieldset class="fld"><legend class="fld-l">Study groups</legend><label class="tog"><input type="checkbox" id="pp-grp" checked><span><b>Let students study in a group, too</b> <span class="help">Students pick “On my own” or “With a group”. Everyone who types the same group code gets the same problems with the same numbers, so they can work them out together and compare. Group problems don’t count toward a student’s own progress or the certificate.</span></span></label></fieldset>
     <fieldset class="fld"><legend class="fld-l">Heat ratings</legend>${heatURL() ? `<label class="tog"><input type="checkbox" id="pp-rt" checked><span><b>Ask students how spicy each problem felt</b> <span class="help">After each problem they can tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names attached, and you see them in Data → Ratings.</span></span></label>` : `<div class="flex items-center gap-3 flex-wrap"><span class="help flex-1">Students can rate each problem mild, medium or spicy once you connect a ratings sheet. It’s a one-time, 3-minute setup.</span><button class="btn sm" type="button" id="pp-heat">Set up ratings…</button></div>`}</fieldset>
     <p class="help m-0">Calculation, multiple-choice, true/false and fill-in questions are included. Matching, ranking, labeling and short answer stay on paper.</p></div>`,
@@ -591,7 +617,10 @@ async function practiceDialog(units){
       const note = () => { const at = +$('#pp-att', root).value, rv = $('#pp-rev', root).value; $('#pp-reva', root).disabled = !(rv === 'button' || (at === 0 && rv !== 'never')); const nv = $('#pp-rev', root).querySelector('[value=never]'); nv.disabled = at > 0; if (at > 0 && rv === 'never') $('#pp-rev', root).value = 'auto';
         const sk = +$('#pp-skip', root).value, ai = $('#pp-ai', root).value, skTxt = (sk < 0 ? ' They can skip as many problems as they like.' : sk === 0 ? ' They can’t skip a problem.' : ` They can skip ${sk} problem${sk === 1 ? '' : 's'} in the whole set.`) + (ai === 'decoy' ? ' If they copy a problem (say, into an AI chatbot), the copy has different numbers, and an answer worked from it is counted on the certificate.' : ai === 'block' ? ' Copying problem text is blocked.' : '');
         $('#pp-exp-note', root).textContent = (at > 0 ? `Students get ${at} ${at === 1 ? 'try' : 'tries'}. After the last one they see the correct answer with the steps and explanation, then go on to a new problem.` : `Students can keep trying until they get it${$('#pp-rev', root).value === 'never' ? '. The answer is never shown' : `, and can show the answer after ${$('#pp-reva', root).value} miss${$('#pp-reva', root).value === '1' ? '' : 'es'}`}.`) + skTxt; };
-      ['#pp-att', '#pp-rev', '#pp-reva', '#pp-skip', '#pp-ai'].forEach(s => { $(s, root).addEventListener('change', note); }); note(); }});
+      ['#pp-att', '#pp-rev', '#pp-reva', '#pp-skip', '#pp-ai'].forEach(s => { $(s, root).addEventListener('change', note); }); note();
+      const skSel = $('#pp-skip', root); skSel.addEventListener('change', () => { skSel.dataset.touched = '1'; });
+      const skDef = () => { if (skSel.dataset.touched) return; skSel.value = $('#pp-set', root).checked ? '-1' : '3'; note(); };
+      $('#pp-on', root).addEventListener('change', skDef); $('#pp-set', root).addEventListener('change', skDef); }});
   if (r === '__cc') return certCheckDialog();
   if (r === '__heat'){ if (await heatSetupDialog()) return practiceDialog(); return; }
   if (!r) return;
@@ -604,21 +633,21 @@ async function practiceDialog(units){
   const code = await packPractice(dataLink), base = siteURL(), link = base ? `${base}#practice=${code}` : '';
   const fname = r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) + '.html';
   await modal({title:'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
-    ${r.mode === 'set' ? `<div class="ok-box"><b>Practice set, no certificate:</b> students go through all ${dataFile.items.length} problems once, can stop any time, and see how they did at the end, with a button to redo the ones they missed.</div>` : ''}
+    ${r.mode === 'set' ? `<div class="ok-box"><b>Practice set, no certificate:</b> students go through all ${dataFile.items.length} problems once, can stop any time, ${+r.opts.skips < 0 ? 'can skip as many as they like' : +r.opts.skips === 0 ? 'can’t skip a problem' : `can skip ${+r.opts.skips} problem${+r.opts.skips === 1 ? '' : 's'}`}, and see how they did at the end, with a button to redo the ones they missed.</div>` : ''}
     ${r.assign ? `<div class="ok-box"><b>Assignment:</b> ${r.assign.goal === 'count' ? `solve ${r.assign.n} problem${r.assign.n === 1 ? '' : 's'}${r.assign.firstTry ? ' right on the first try' : ''}` : r.assign.goal === 'all' ? `solve all ${dataFile.items.length} problems (one they miss comes back later with new numbers)` : 'master every topic'}${r.assign.due ? `, due ${esc(r.assign.due)}` : ''}. Students save a certificate with a verification code; check one any time with <b>Check a certificate</b> on the Student practice page window.</div>` : ''}
     ${r.group ? '<p class="m-0">Students choose <b>On my own</b> or <b>With a group</b>. A group types one shared code (the page can make one), and everyone in it gets the same problems with the same numbers.</p>' : ''}
     <p class="m-0"><b>${dataFile.items.length} questions</b> in ${new Set(dataFile.items.map(q => q.topic)).size} topic${new Set(dataFile.items.map(q => q.topic)).size === 1 ? '' : 's'}. Share it either way:</p>
     <div class="boxrow"><b>1. A link</b><span class="help">Post it in Google Classroom as Material, or send it by email. It opens PhysGen in practice mode, and students never see your bank or grades.${link ? '' : ' It needs your site’s web address (for example your GitHub Pages address), because this preview can’t be shared.'}</span>
       ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button></div>${link.length > 8000 ? '<span class="help">This link is long. If your LMS cuts it off, share the file instead.</span>' : ''}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://yourname.github.io/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
-    ${r.assign && link ? `<div class="boxrow" id="pp-set-row"><b>Also: the same set with no certificate</b><span class="help">Same problems and settings, but no name or certificate. It goes through every problem once, then shows how the student did. Good for review before a test.</span><div><button class="btn sm" data-mi-v="mkset">Make the no-certificate version</button></div></div>` : ''}
+    ${r.assign && link ? `<div class="boxrow" id="pp-set-row"><b>Also: the same set with no certificate</b><span class="help">Same problems and settings, but no name or certificate. It goes through every problem once, then shows how the student did. Good for review before a test.</span><div class="flex flex-wrap items-center gap-2">${+r.opts.skips >= 0 ? `<label class="tog"><span>Skips</span><select class="inp" id="pp-set-skip" style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px"><option value="-1" selected>Unlimited</option><option value="same">Same as the assignment (${+r.opts.skips === 0 ? 'none' : +r.opts.skips})</option></select></label>` : ''}<button class="btn sm" data-mi-v="mkset">Make the no-certificate version</button></div></div>` : ''}
     <div class="boxrow"><b>2. A file</b><span class="help">One HTML file that works offline. Upload it to Google Drive or your LMS as an attachment students download and open in a browser.${framed ? ' Downloads are blocked in this preview; use the site itself to download.' : ''}</span><div><button class="btn sm" data-mi-v="file">Download ${esc(fname)}</button></div></div></div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = async () => { const v = b.dataset.miV;
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
       if (v === 'try') window.open(link, '_blank');
       if (v === 'gc'){ if (link.length > 6000){ await copyText(link); toast('Link copied. It’s long, so paste it into a Classroom post: Classwork → Create → Material → Link.', 'success'); } else window.open('https://classroom.google.com/share?url=' + encodeURIComponent(link), '_blank', 'noopener'); }
       if (v === 'file'){ if (!download(fname, practiceFileHTML(dataFile), 'text/html')) toast('Download blocked here', 'error'); }
-      if (v === 'mkset'){ const o2 = Object.assign({}, o, {assign:null, mode:'set', id:hashStr(o.id + '|set')}), link2 = `${base}#practice=${await packPractice(practiceData(qs, Object.assign({forLink:true}, o2)))}`, row = $('#pp-set-row', root);
-        if (row){ row.innerHTML = `<b>Also: the same set with no certificate</b><span class="help">Post this one as Material for review. No name or certificate; it goes through every problem once.</span><textarea class="inp mono" id="pp-link2" readonly rows="3" style="font-size:12px">${esc(link2)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-x="c2">Copy link</button><button class="btn sm" data-x="t2">Try it</button><button class="btn sm" data-x="f2">Download as a file</button></div>`;
+      if (v === 'mkset'){ const skS = $('#pp-set-skip', root), unl = !skS || skS.value === '-1', o2 = Object.assign({}, o, {assign:null, mode:'set', id:hashStr(o.id + '|set' + (unl ? '' : '|same')), opts:Object.assign({}, o.opts, unl ? {skips:-1, skip:true} : {})}), link2 = `${base}#practice=${await packPractice(practiceData(qs, Object.assign({forLink:true}, o2)))}`, row = $('#pp-set-row', root);
+        if (row){ row.innerHTML = `<b>Also: the same set with no certificate</b><span class="help">Post this one as Material for review. No name or certificate; it goes through every problem once${unl ? ', and students can skip as many as they like' : ''}.</span><textarea class="inp mono" id="pp-link2" readonly rows="3" style="font-size:12px">${esc(link2)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-x="c2">Copy link</button><button class="btn sm" data-x="t2">Try it</button><button class="btn sm" data-x="f2">Download as a file</button></div>`;
           row.querySelector('[data-x=c2]').onclick = async () => toast(await copyText(link2) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
           row.querySelector('[data-x=t2]').onclick = () => window.open(link2, '_blank');
           row.querySelector('[data-x=f2]').onclick = () => { if (!download(fname.replace(/\.html$/, '-review.html'), practiceFileHTML(practiceData(qs, o2)), 'text/html')) toast('Download blocked here', 'error'); };

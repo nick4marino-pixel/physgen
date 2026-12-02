@@ -96,13 +96,14 @@ function bdSteps(inst){
   if (inst.type === 'numerical'){
     const sc = instScope(inst);
     inst.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
-    steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-final-list">${inst.parts.map(p => `<div class="bd-fa">${inst.parts.length > 1 ? `<span class="bd-fl">(${esc(p.label)})</span>` : ''}<span class="bd-box">${p.display}${p.units ? ' ' + esc(p.units) : ''}</span></div>`).join('')}</div>`, ans:1, top:1});
+    steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-final-list">${inst.parts.map(p => `<div class="bd-fa">${inst.parts.length > 1 ? `<span class="bd-fl">(${esc(p.label)})</span>` : ''}<span class="bd-box">${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')}</span></div>`).join('')}</div>`, ans:1, top:1});
     if (inst.explanation) steps.push({t:ico('bulb', 18) + ' The big idea', h:`<div class="bd-idea">${inst.explanation}</div>`});
     const known = inst.vars.filter(v => v.word === undefined);
     if (known.length) steps.push({t:ico('list', 18) + ' What we know', h:`<div class="bd-given">${known.map(v => `<span class="bd-chip">${texGiven(v)}</span>`).join('')}</div>`});
     const multi = inst.parts.length > 1;
     inst.parts.forEach(p => {
       const lead = multi ? `Part (${esc(p.label)}) · ` : '';
+      if (p.kind === 'short' || p.kind === 'choice'){ steps.push({t:`${lead}${ico('target', 18)} ${p.kind === 'short' ? 'Model answer' : 'Answer'}`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-box">${partAnsHTML(p)}</div>`, ans:1}); return; }
       steps.push({t:`${lead}${ico('pencil', 18)} Pick the equation`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-eq">${exprHTML(p.raw.expr)}</div>`});
       steps.push({t:`${lead}${ico('hash', 18)} Plug in the numbers, with units`, h:`<div class="bd-eq">${exprHTML(p.raw.expr, sc, {units, dec})}</div>`});
       if (m.hideUnits && p.units){

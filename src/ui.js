@@ -343,6 +343,12 @@ const T = (path, val, rows = 3, attrs = '') => `<textarea class="inp" rows="${ro
 const SEL = (path, val, opts, attrs = '') => `<select class="inp" data-q="${path}" ${attrs}>${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const CHK = (path, val, label, attrs = '') => `<label class="tog"><input type="checkbox" data-q="${path}" data-kind="bool"${val ? ' checked' : ''} ${attrs}>${label}</label>`;
 const F = (label, inner, cls = '') => `<label class="fld ${cls}"><span class="fld-l">${label}</span>${inner}</label>`;
+const PART_KINDS = [['calc', 'Calculation (a number)'], ['short', 'Written answer'], ['choice', 'Multiple choice']];
+function partChoicesHTML(p, i, pl){ // the choices of a multiple-choice part, with a Correct box for each
+  const os = Array.isArray(p.options) ? p.options : [], cols = 'grid-template-columns:30px minmax(0,1fr) 72px 32px';
+  return `<div class="grid gap-1"><div class="rowgrid rowhead" style="${cols}"><span></span><span>Choice</span><span>Correct</span><span></span></div>${os.map((o, j) => { const L = String.fromCharCode(65 + j);
+    return `<div class="rowgrid" style="${cols}"><span class="chip justify-center" aria-hidden="true">${L}</span>${I(`parts.${i}.options.${j}.text`, o.text, `aria-label="Choice ${L} for part ${pl}" placeholder="Choice ${L}"`)}<label class="tog justify-center"><input type="checkbox" data-q="parts.${i}.options.${j}.correct" data-kind="bool"${o.correct ? ' checked' : ''} aria-label="Choice ${L} is correct" data-rerender></label>${delBtn('del-popt', i, `Remove choice ${L}`, `data-j="${j}"${os.length <= 2 ? ' disabled' : ''}`)}</div>`; }).join('')}<div class="flex items-center gap-3"><button class="btn sm" data-act="add-popt" data-i="${i}">+ Choice</button>${os.some(o => o.correct) ? '' : '<span class="help" style="color:var(--bad,#b42318)">Tick the right choice.</span>'}</div></div>`;
+}
 const delBtn = (act, i, label, extra = '') => `<button class="btn icon ghost" data-act="${act}" data-i="${i}" ${extra} aria-label="${label}" title="${label}">✕</button>`;
 const moveBtns = (act, i, n, extra = '') => `<button class="btn icon ghost" data-act="${act}" data-i="${i}" data-d="-1" ${extra} aria-label="Move up" title="Move up"${i === 0 ? ' disabled' : ''}>↑</button><button class="btn icon ghost" data-act="${act}" data-i="${i}" data-d="1" ${extra} aria-label="Move down" title="Move down"${i === n - 1 ? ' disabled' : ''}>↓</button>`;
 
@@ -496,13 +502,17 @@ function editorCardsHTML(q, inline){
   if (q.type === 'numerical') h += labDataCardHTML(q);
   if (q.type === 'numerical'){
     h += `<div class="card"><div class="card-h"><span>Answer parts</span><button class="btn sm" data-act="add-part">+ Part</button></div><div class="card-b grid gap-3">`;
-    h += q.parts.map((p, i) => `<div class="grid gap-2 p-3 rounded-[10px]" style="background:#f7f8fb;border:1px solid var(--line)">
+    h += q.parts.map((p, i) => { const kd = p.kind === 'short' || p.kind === 'choice' ? p.kind : 'calc', pl = esc(p.label || String.fromCharCode(97 + i));
+      return `<div class="grid gap-2 p-3 rounded-[10px] part-ed" style="background:#f7f8fb;border:1px solid var(--line)">
       <div class="grid grid-cols-[70px_minmax(0,1fr)_auto] gap-2 items-end">${F('Label', I(`parts.${i}.label`, p.label, 'class="inp mono"'))}${F('Prompt', I(`parts.${i}.prompt`, p.prompt))}<span class="flex pb-1 items-center gap-1"><span class="seg seg-xs" role="group" aria-label="Levels for part ${esc(p.label)}" title="Which class levels see this part">${COURSE_LEVELS.map(([k]) => `<button data-act="part-lvl" data-i="${i}" data-l="${k}" aria-pressed="${levelHas(p.levels, {key:k})}">${esc(((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k).slice(0, 3))}</button>`).join('')}</span>${moveBtns('move-part', i, q.parts.length)}${delBtn('del-part', i, 'Remove part')}</span></div>
-      ${F(`Answer formula (available later as <code>ans_${esc(p.label || String.fromCharCode(97 + i))}</code>)`, I(`parts.${i}.expr`, p.expr, 'class="inp mono" spellcheck="false" placeholder="e.g. v0*cosd(theta)"'))}
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">${F('Tolerance', N(`parts.${i}.tol`, p.tol, 'min="0"'))}${F('Tol. type', SEL(`parts.${i}.tolType`, p.tolType || '%', [['%','Percent'],['abs','Absolute']]))}${F('Units', I(`parts.${i}.units`, p.units))}${F('Round to', SEL(`parts.${i}.roundMode`, p.roundMode || 'dec', [['dec','Decimals'],['sig','Sig figs']], 'data-rerender'))}${F(p.roundMode === 'sig' ? 'Sig figs' : 'Decimals', N(`parts.${i}.decimals`, p.decimals, 'min="0" max="8"'))}${F('Points', N(`parts.${i}.points`, p.points, 'min="0" placeholder="—" data-rerender'))}</div>
-    </div>`).join('');
+      <div class="flex flex-wrap gap-2 items-end">${F('Kind of answer', SEL(`parts.${i}.kind`, kd, PART_KINDS, `data-rerender aria-label="Kind of answer for part ${pl}"`))}${kd === 'short' ? F('Lines to write on', N(`parts.${i}.lines`, p.lines ?? 3, 'min="1" max="20" style="width:7em"')) : ''}${kd !== 'calc' ? F('Points', N(`parts.${i}.points`, p.points, 'min="0" placeholder="—" data-rerender style="width:7em"')) : ''}</div>
+      ${kd === 'calc' ? `${F(`Answer formula (available later as <code>ans_${esc(p.label || String.fromCharCode(97 + i))}</code>)`, I(`parts.${i}.expr`, p.expr, 'class="inp mono" spellcheck="false" placeholder="e.g. v0*cosd(theta)"'))}
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">${F('Tolerance', N(`parts.${i}.tol`, p.tol, 'min="0"'))}${F('Tol. type', SEL(`parts.${i}.tolType`, p.tolType || '%', [['%','Percent'],['abs','Absolute']]))}${F('Units', I(`parts.${i}.units`, p.units))}${F('Round to', SEL(`parts.${i}.roundMode`, p.roundMode || 'dec', [['dec','Decimals'],['sig','Sig figs']], 'data-rerender'))}${F(p.roundMode === 'sig' ? 'Sig figs' : 'Decimals', N(`parts.${i}.decimals`, p.decimals, 'min="0" max="8"'))}${F('Points', N(`parts.${i}.points`, p.points, 'min="0" placeholder="—" data-rerender'))}</div>` : ''}
+      ${kd === 'short' ? F('Model answer (shown in the key and rubric; can use {variables} and {=formulas})', T(`parts.${i}.model`, p.model, 2, `aria-label="Model answer for part ${pl}"`)) : ''}
+      ${kd === 'choice' ? partChoicesHTML(p, i, pl) : ''}
+    </div>`; }).join('');
     h += mistakesEditorHTML(q);
-    h += `<p class="help m-0">Give every part points to grade them separately; the question total becomes their sum. Formulas support + − × ÷ ^, <code>sind cosd tand</code> (degrees), <code>asind acosd atand</code>, <code>sin cos tan</code> (radians), <code>sqrt abs round(x,n) ln log exp min max</code>, constants <code>pi</code> and <code>e</code>, comparisons with <code>and or not</code>, and earlier answers like <code>ans_a</code>.</p></div></div>`;
+    h += `<p class="help m-0">Each part can be a calculation, a written answer (lines to write on, graded by hand) or a multiple choice. Give every part points to grade them separately; the question total becomes their sum. Formulas support + − × ÷ ^, <code>sind cosd tand</code> (degrees), <code>asind acosd atand</code>, <code>sin cos tan</code> (radians), <code>sqrt abs round(x,n) ln log exp min max</code>, constants <code>pi</code> and <code>e</code>, comparisons with <code>and or not</code>, and earlier answers like <code>ans_a</code>.</p></div></div>`;
   }
   if (q.type === 'multiple-choice' || q.type === 'multi-select'){
     h += `<div class="card"><div class="card-h"><span>Options${q.type === 'multi-select' ? ' (mark every correct one)' : ''}</span><button class="btn sm" data-act="add-opt">+ Option</button></div><div class="card-b grid gap-2">`;
@@ -713,7 +723,7 @@ function renderCfg(){
     h += `<div class="fld"><span class="fld-l">Default work boxes under numerical problems</span><span class="help">A question can override these in its editor (Work space).</span></div>
       ${boxEditorHTML('c', c.boxes, 'boxes')}
       <div class="fld"><span class="fld-l">Work area background</span><div class="seg">${[['grid','Grid'],['ruled','Ruled'],['blank','Blank']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.guessBg" data-v="${k}" aria-pressed="${L.guessBg === k}">${l}</button>`).join('')}</div></div>
-      ${F('Multi-part problems', CSEL('layout.multipart', L.multipart, [['combined','All parts, then one set of work boxes'],['split','Work boxes after each part']]))}
+      ${F('Multi-part problems', CSEL('layout.multipart', L.multipart, [['combined','All parts, then one set of work boxes'],['split','Work boxes after each part']]))}<p class="help m-0 -mt-1">A problem that mixes calculations with written or multiple-choice parts always puts the work boxes right after each calculation.</p>
       <div class="fld"><span class="fld-l">Spacing</span><div class="seg">${[['compact','Compact'],['normal','Normal'],['spacious','Spacious']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.spacing" data-v="${k}" aria-pressed="${L.spacing === k}">${l}</button>`).join('')}</div><span class="help">Changes the gap between questions and the height of work boxes.</span></div>
       <div class="fld"><span class="fld-l">Page margins</span><div class="seg">${[['narrow','Narrow'],['normal','Normal'],['wide','Wide']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.margins" data-v="${k}" aria-pressed="${(L.margins || 'normal') === k}">${l}</button>`).join('')}</div></div>
       ${F('Page breaks', CSEL('layout.pageBreak', L.pageBreak, [['auto','Automatic (never split a question)'],['section','Start each section on a new page'],['question','One question per page']]))}
@@ -789,6 +799,7 @@ function renderToolbar(){
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
   const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]);
   $('#toolbar').innerHTML = `<div class="flex flex-wrap gap-2 items-center tbar">
+    <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
@@ -960,6 +971,8 @@ const ACT = {
   'del-var':b => listOp('vars', 'del', +b.dataset.i),
   'add-part':() => listOp('parts', 'add', 0, n => ({label:String.fromCharCode(97 + n), prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''})),
   'del-part':b => listOp('parts', 'del', +b.dataset.i),
+  'add-popt':b => { const q = curQ(), p = q && q.parts && q.parts[+b.dataset.i]; if (!p) return; p.options = Array.isArray(p.options) ? p.options : []; p.options.push({text:'', correct:false}); afterBankChange(true); },
+  'del-popt':b => { const q = curQ(), p = q && q.parts && q.parts[+b.dataset.i]; if (!p || !Array.isArray(p.options) || p.options.length <= 2) return; p.options.splice(+b.dataset.j, 1); afterBankChange(true); },
   'add-mistake':() => listOp('mistakes', 'add', 0, () => ({part:(curQ().parts[0] || {}).label || 'a', expr:'', label:''})),
   'del-mistake':b => listOp('mistakes', 'del', +b.dataset.i),
   'move-part':b => { const q = curQ(); if (q && move(q.parts, +b.dataset.i, +b.dataset.d)) afterBankChange(true); },
@@ -1153,7 +1166,7 @@ document.addEventListener('input', e => {
     const q = curQ(); if (!q) return;
     boxKindSync(q, el.dataset.q, el.value);
     setPath(q, el.dataset.q, readVal(el));
-    if (el.dataset.q === 'type') ensureTypeFields(q);
+    if (el.dataset.q === 'type' || /^parts\.\d+\.kind$/.test(el.dataset.q)) ensureTypeFields(q);
     if (el.dataset.q === 'image.mode' && q.image.mode === 'template' && !DIAGRAMS[q.image.template]) q.image.template = 'inclined-plane';
     if (el.dataset.q === 'image.size' && q.image) delete q.image.w; // picking a size here replaces a size dragged on the preview
     // typing: save now, but redraw the question list and live sample once typing pauses
@@ -1294,7 +1307,7 @@ function quickExample(items){
     if (it.type === 'multiple-choice'){ run += 'BDAC'[k % 4]; return; }
     if (it.type === 'true-false'){ run += 'TF'[k % 2]; return; }
     flush();
-    if (it.type === 'numerical') out.push(['12.5', '3.2', '0.48', '27', '9.1'].slice(0, len(it.parts)).join(';'));
+    if (it.type === 'numerical') out.push((it.parts || []).slice(0, 5).map((p, j) => p.kind === 'choice' ? 'B' : p.kind === 'short' ? '2' : ['12.5', '3.2', '0.48', '27', '9.1'][j]).join(';') || '12.5');
     else if (it.type === 'fill-blank') out.push(['ampere', 'volt', 'ohm', 'watt', 'joule'].slice(0, len(it.blanks)).join(';'));
     else if (it.type === 'matching') out.push('CADBFEHG'.slice(0, Math.max(2, Math.min(8, len(it.left)))));
     else if (it.type === 'ranking') out.push('BADCFEHG'.slice(0, Math.max(2, Math.min(8, len(it.items)))));
@@ -1309,7 +1322,7 @@ function quickHTML(v, bk, items){
   const nextIdx = Math.max(0, bk.students.findIndex(st => !Object.values(st.resp).some(x => String(x).trim())));
   const sel = S.ui.gqIdx != null && S.ui.gqIdx <= bk.students.length ? S.ui.gqIdx : (bk.students.length ? nextIdx : bk.students.length);
   const n = (a, one, many) => { const k = (a || []).length; return k > 1 ? `${k} ${many}` : one; };
-  const short = it => it.type === 'numerical' ? n(it.parts, 'number', 'numbers') : it.type === 'fill-blank' ? n(it.blanks, 'word', 'words') : it.type === 'matching' ? n(it.left, 'letters', 'letters') : it.type === 'ranking' ? n(it.items, 'letters', 'letters') : it.type === 'label-diagram' ? n(it.labels, 'word', 'words')
+  const short = it => it.type === 'numerical' ? (it.parts.some(p => p.kind && p.kind !== 'calc') ? it.parts.map(p => p.kind === 'choice' ? 'letter' : p.kind === 'short' ? 'points' : 'number').join('; ') : n(it.parts, 'number', 'numbers')) : it.type === 'fill-blank' ? n(it.blanks, 'word', 'words') : it.type === 'matching' ? n(it.left, 'letters', 'letters') : it.type === 'ranking' ? n(it.items, 'letters', 'letters') : it.type === 'label-diagram' ? n(it.labels, 'word', 'words')
     : ({'multiple-choice':'letter', 'true-false':'T/F', 'multi-select':'letters', 'label-diagram':'labels', 'short-answer':'points earned'})[it.type] || '';
   return `<div class="card"><div class="card-h py-2"><span>Quick entry</span><span class="help">Type one student’s answers in order, then press Enter to save and move to the next student.</span></div><div class="card-b grid gap-2">
     <div class="flex flex-wrap gap-2 items-center"><select class="inp" id="gq-st" aria-label="Student" style="width:auto;min-width:180px">${bk.students.map((st, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(st.name || 'Student ' + (i + 1))}${Object.values(st.resp).some(x => String(x).trim()) ? ' ✓' : ''}</option>`).join('')}<option value="new"${sel >= bk.students.length ? ' selected' : ''}>+ New student…</option></select>
@@ -1424,11 +1437,14 @@ function parseCSV(text){
 const normTxt = x => String(x || '').toLowerCase().replace(/<[^>]+>/g, '').replace(/[^a-z0-9.]+/g, '');
 function convertAnswer(it, raw){
   let v = String(raw ?? '').trim(); if (!v) return '';
-  const letterOf = txt => { const t = txt.trim(); const m = t.match(/^([A-Ha-h])[\).:]?$/) || t.match(/^([A-Ha-h])[\).:]\s/); if (m) return m[1].toUpperCase();
-    const n = normTxt(t), o = (it.options || []).find(o => normTxt(o.plain) === n) || (it.options || []).find(o => n && normTxt(o.plain).startsWith(n)); return o ? o.letter : null; };
+  const letterIn = (txt, os) => { const t = txt.trim(); const m = t.match(/^([A-Ha-h])[\).:]?$/) || t.match(/^([A-Ha-h])[\).:]\s/); if (m) return m[1].toUpperCase();
+    const n = normTxt(t), o = (os || []).find(o => normTxt(o.plain) === n) || (os || []).find(o => n && normTxt(o.plain).startsWith(n)); return o ? o.letter : null; }, letterOf = txt => letterIn(txt, it.options);
   if (it.type === 'true-false') return /^t/i.test(v) ? 'T' : /^f/i.test(v) ? 'F' : v;
   if (it.type === 'multiple-choice') return letterOf(v) || v;
   if (it.type === 'multi-select'){ const whole = letterOf(v); if (whole) return whole; const parts = v.split(/;|,(?!\d)/).map(x => letterOf(x)).filter(Boolean); return parts.length ? [...new Set(parts)].sort().join('') : v; }
+  const numIn = x => (x.replace(/,(?=\d{3}\b)/g, '').match(/-?\d*\.?\d+(e-?\d+)?/i) || [x])[0];
+  if (it.type === 'numerical' && (it.parts || []).some(p => p.kind && p.kind !== 'calc')){ // each part on its own: a number, a choice letter, or a written answer (kept for grading by hand)
+    const cells = v.split(/[;|]/); return it.parts.map((p, i) => { const x = String(cells[i] ?? '').trim(); if (!x) return ''; return p.kind === 'choice' ? letterIn(x, p.options) || x : p.kind === 'short' ? x : numIn(x); }).join(';'); }
   if (it.type === 'numerical') return v.replace(/,(?=\d{3}\b)/g, '').split(/[;|]/).map(x => (x.match(/-?\d*\.?\d+(e-?\d+)?/i) || [x])[0]).join(';');
   if (it.type === 'matching' || it.type === 'ranking') return v.toUpperCase().replace(/[^A-Z]/g, '');
   return v;
@@ -1498,7 +1514,7 @@ async function gradebookDialog(){
 }
 async function rubricDialog(ri, num){
   const v = gradeVer(), bk = gradeBook(), st = bk.students[ri], it = gradeItems(v).find(x => x.num === num); if (!st || !it) return;
-  let steps = it.boxRubric ? it.boxRubric.steps.map(x => ({html:x.html, pts:x.pts})) : it.rubric.length ? it.rubric.map(x => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts})) : it.type === 'numerical' ? it.parts.map((p, i) => ({html:`(${esc(p.label)}) ${p.display}${p.units ? ' ' + esc(p.units) : ''}`, pts:Math.round(partShare(it)[i] * 100) / 100})) : [];
+  let steps = it.boxRubric ? it.boxRubric.steps.map(x => ({html:x.html, pts:x.pts})) : it.rubric.length ? it.rubric.map(x => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts})) : it.type === 'numerical' ? it.parts.map((p, i) => ({html:`(${esc(p.label)}) ${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')}`, pts:Math.round(partShare(it)[i] * 100) / 100})) : [];
   const sum = steps.reduce((a, x) => a + x.pts, 0); if (sum && Math.abs(sum - it.points) > 1e-9) steps = steps.map(x => Object.assign(x, {pts:Math.round(x.pts * it.points / sum * 100) / 100}));
   const had = st.steps[num] || [];
   const r = await modal({title:`${st.name || 'Student'}, question ${num}`,
@@ -1666,40 +1682,70 @@ function coverageHTML(){
   return `<div class="card"><div class="card-h py-2"><span>PA STEELS coverage</span><select class="inp" data-d="covArea" aria-label="Which standards" style="width:auto;min-height:30px;padding:2px 8px;font-size:13px"><option value="physics"${area === 'physics' ? ' selected' : ''}>Physics (3.2.9-12.H–X)</option>${STD_AREAS.map(a => `<option${a === area ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div><div class="card-b grid gap-2"><div class="flex flex-wrap items-center gap-2"><p class="help m-0 flex-1">${list.length - none} of ${list.length} standards have questions in your bank. Click a count to see those questions.</p><button class="btn sm" data-act="draft-dialog">Starter drafts for every standard…</button></div><div style="overflow:auto"><table class="gtab w-full"><thead><tr><th>Standard</th><th>Questions</th><th>Tests</th><th>Average</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div></div></div>`;
 }
 ACT['cov-filter'] = b => { S.ui.search = b.dataset.c; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; setWs('bank'); };
-/* ---------- Undo / redo for the question bank ---------- */
+/* ---------- Undo / redo: the question bank and the test being built ----------
+   Every save records what changed, so Undo can bring back a question edit, a style change, new numbers or anything else on the test. */
 const UNDO = {stack:[], redo:[], last:null, lastAt:0, lastKey:''};
-const bankState = () => JSON.stringify({bank:S.bank, sel:S.config.selected, be:S.config.boxEdit || null, bs:S.config.boxSize || null}); // work box edits on the preview are undoable too
+// a snapshot of the bank and the whole test setup; a part that did not change keeps the same saved text, so many steps cost little memory
+function undoSnap(){ const b = JSON.stringify(S.bank), c = JSON.stringify(S.config), L = UNDO.last; return {b:L && L.b === b ? L.b : b, c:L && L.c === c ? L.c : c}; }
+const undoSame = (x, y) => !!x && !!y && x.b === y.b && x.c === y.c;
+const UNDO_CFG = [ // what changed on the test, in the words Undo uses (the first match wins)
+  [['courseLevel', 'levelSet'], 'class level change', 'level'],
+  [['overrides'], 'question edits on this test', 'over'],
+  [['imgEdit'], 'diagram changes', 'img'],
+  [['ptsQ'], 'point changes', 'pts'],
+  [['boxEdit', 'boxSize', 'boxWidth', 'boxes'], 'work box changes', 'box'],
+  [['selected', 'assign', 'manualOrder', 'keepOrder', 'order', 'target', 'avoidUsed', 'samePick', 'includeUnmatched', 'skipReplace'], 'question choices', 'sel'],
+  [['sections'], 'section changes', 'sec'],
+  [['seed', 'seedBase', 'g', 'rerolls'], 'new numbers', 'seed'],
+  [['versions', 'mods', 'shuffleOptions'], 'version settings', 'ver'],
+  [['ref'], 'reference sheet changes', 'ref'],
+  [['title', 'subtitle', 'course', 'date', 'directions', 'header', 'footer', 'saveName', 'docType', 'brainDump'], 'title and header changes', 'title'],
+  [['preview', 'layout', 'vis', 'keyDetails'], 'style changes', 'style'],
+];
 function undoDescribe(a, b){
-  const A = new Map(a.bank.map(q => [q.id, q])), B = new Map(b.bank.map(q => [q.id, q]));
-  const added = b.bank.filter(q => !A.has(q.id)), removed = a.bank.filter(q => !B.has(q.id)), changed = b.bank.filter(q => A.has(q.id) && JSON.stringify(A.get(q.id)) !== JSON.stringify(q));
-  if (removed.length === 1 && !added.length) return {label:`delete “${removed[0].title}”`, key:'del'};
-  if (added.length === 1 && !removed.length) return {label:`add “${added[0].title}”`, key:'add'};
-  if (removed.length || added.length) return {label:`${added.length ? added.length + ' added' : ''}${added.length && removed.length ? ', ' : ''}${removed.length ? removed.length + ' removed' : ''}`, key:'bulk'};
-  if (changed.length === 1) return {label:`edits to “${changed[0].title}”`, key:'edit:' + changed[0].id};
-  if (changed.length) return {label:`changes to ${changed.length} questions`, key:'multi'};
-  if (JSON.stringify(a.sel) === JSON.stringify(b.sel) && (JSON.stringify(a.be) !== JSON.stringify(b.be) || JSON.stringify(a.bs) !== JSON.stringify(b.bs))) return {label:'work box changes', key:'box'};
-  return {label:'question selection', key:'sel'};
+  if (a.b !== b.b){
+    const ab = JSON.parse(a.b), bb = JSON.parse(b.b), A = new Map(ab.map(q => [q.id, q])), B = new Map(bb.map(q => [q.id, q]));
+    const added = bb.filter(q => !A.has(q.id)), removed = ab.filter(q => !B.has(q.id)), changed = bb.filter(q => A.has(q.id) && JSON.stringify(A.get(q.id)) !== JSON.stringify(q));
+    if (removed.length === 1 && !added.length) return {label:`delete “${removed[0].title}”`, key:'del'};
+    if (added.length === 1 && !removed.length) return {label:`add “${added[0].title}”`, key:'add'};
+    if (removed.length || added.length) return {label:`${added.length ? added.length + ' added' : ''}${added.length && removed.length ? ', ' : ''}${removed.length ? removed.length + ' removed' : ''}`, key:'bulk'};
+    if (changed.length === 1) return {label:`edits to “${changed[0].title}”`, key:'edit:' + changed[0].id};
+    if (changed.length) return {label:`changes to ${changed.length} questions`, key:'multi'};
+  }
+  const ca = JSON.parse(a.c), cb = JSON.parse(b.c), ch = Object.keys(Object.assign({}, ca, cb)).filter(k => JSON.stringify(ca[k]) !== JSON.stringify(cb[k]));
+  const g = UNDO_CFG.find(([ks]) => ks.some(k => ch.includes(k)));
+  return g ? {label:g[1], key:'cfg:' + g[2]} : {label:'test setup changes', key:'cfg:other'};
 }
-function undoTrack(){ // called after every save; records the previous bank state when the bank changed
-  const now = bankState(); if (UNDO.last === null){ UNDO.last = now; renderUndo(); return; }
-  if (now === UNDO.last) return;
-  const d = undoDescribe(JSON.parse(UNDO.last), JSON.parse(now)), t = Date.now();
-  if (!(d.key.startsWith('edit:') && d.key === UNDO.lastKey && t - UNDO.lastAt < 5000 && UNDO.stack.length)) { UNDO.stack.push({state:UNDO.last, label:d.label}); if (UNDO.stack.length > 40) UNDO.stack.shift(); }
+// typing in a field makes one undo step, not one per letter
+const undoTyping = () => { const a = document.activeElement; return !!a && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|range|file|color|image)$/i.test(a.type))); };
+function undoTrack(){ // called after every save; records the state before the change
+  const now = undoSnap(); if (UNDO.last === null){ UNDO.last = now; renderUndo(); return; }
+  if (undoSame(now, UNDO.last)) return;
+  const d = undoDescribe(UNDO.last, now), t = Date.now();
+  const merge = UNDO.stack.length && d.key === UNDO.lastKey && t - UNDO.lastAt < 5000 && (d.key.startsWith('edit:') || (d.key.startsWith('cfg:') && undoTyping()));
+  if (!merge){ UNDO.stack.push({state:UNDO.last, label:d.label}); if (UNDO.stack.length > 50) UNDO.stack.shift(); }
   UNDO.redo = []; UNDO.last = now; UNDO.lastAt = t; UNDO.lastKey = d.key; renderUndo();
 }
 function undoApply(fromStack, toStack, verb){
+  if (typeof pvDraft !== 'undefined' && pvDraft){ toast('Save or cancel the question you’re editing first, then Undo.'); return; }
+  if (saveT) saveNow(); // anything typed in the last moment is recorded first
   const e = fromStack.pop(); if (!e) return;
-  toStack.push({state:bankState(), label:e.label});
-  const st = JSON.parse(e.state); S.bank = st.bank.map(normalizeQuestion); S.config.selected = st.sel || S.bank.map(q => q.id);
-  if ('be' in st){ if (st.be) S.config.boxEdit = st.be; else delete S.config.boxEdit; if (st.bs) S.config.boxSize = st.bs; else delete S.config.boxSize; }
+  const fa = document.activeElement, fBar = fa && fa.closest ? fa.closest('.undo-bar') : null, fIn = fBar ? (fBar.closest('#toolbar') ? '#toolbar .undo-bar' : '#undo-bar') : '', fAct = fBar ? fa.dataset.act : '';
+  toStack.push({state:undoSnap(), label:e.label});
+  S.bank = JSON.parse(e.state.b).map(normalizeQuestion);
+  const cfg = JSON.parse(e.state.c); S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(isObj(cfg) ? cfg : {})); S.config.boxes = (S.config.boxes || []).map(normBox);
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
-  UNDO.last = bankState(); UNDO.lastKey = ''; S.dirty = true; saveSoon(); if (S.ui.ws === 'bank') renderBank(); else setWs(S.ui.ws); renderUndo();
+  regen(); UNDO.last = undoSnap(); UNDO.lastKey = ''; saveSoon();
+  if (S.ui.ws === 'bank') renderBank(); else setWs(S.ui.ws); renderUndo();
+  if (fIn){ const bar = $(fIn); const nb = bar && (bar.querySelector(`[data-act="${fAct}"]:not([disabled])`) || bar.querySelector('button:not([disabled])')); if (nb) nb.focus(); }
   toast(`${verb} ${e.label}`);
 }
 const doUndo = () => undoApply(UNDO.stack, UNDO.redo, 'Undid');
 const doRedo = () => undoApply(UNDO.redo, UNDO.stack, 'Redid');
-function renderUndo(){ const el = $('#undo-bar'); if (!el) return; const u = UNDO.stack[UNDO.stack.length - 1], r = UNDO.redo[UNDO.redo.length - 1];
-  el.innerHTML = `<button class="btn sm ghost" data-act="undo" ${u ? `title="Undo ${esc(u.label)} (Ctrl+Z)"` : 'disabled title="Nothing to undo"'}>↶ Undo</button><button class="btn sm ghost" data-act="redo" ${r ? `title="Redo ${esc(r.label)} (Ctrl+Shift+Z)"` : 'disabled title="Nothing to redo"'}>↷ Redo</button>`; }
+function undoBtnsHTML(cls = 'btn sm ghost'){ const u = UNDO.stack[UNDO.stack.length - 1], r = UNDO.redo[UNDO.redo.length - 1];
+  return `<button type="button" class="${cls} ub" data-act="undo" ${u ? `title="Undo ${esc(u.label)} (Ctrl+Z)" aria-label="Undo ${esc(u.label)}"` : 'disabled title="Nothing to undo" aria-label="Undo"'}>${ico('undo', 15)}<span>Undo</span></button><button type="button" class="${cls} ub" data-act="redo" ${r ? `title="Redo ${esc(r.label)} (Ctrl+Y)" aria-label="Redo ${esc(r.label)}"` : 'disabled title="Nothing to redo" aria-label="Redo"'}>${ico('redo', 15)}<span>Redo</span></button>`; }
+function renderUndo(){ $$('.undo-bar').forEach(el => { const f = document.activeElement, act = f && el.contains(f) ? f.dataset.act : ''; el.innerHTML = undoBtnsHTML(el.dataset.cls || undefined);
+  if (act){ const nb = el.querySelector(`[data-act="${act}"]:not([disabled])`) || el.querySelector('button:not([disabled])'); if (nb) nb.focus(); } }); }
 Object.assign(ACT, {undo:() => doUndo(), redo:() => doRedo()});
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' && e.key.toLowerCase() !== 'y') return;
@@ -1805,7 +1851,7 @@ async function bigUndo(){
   if (L.changed.some(k => now[k] !== L.after[k]) && !await confirmBox(`Undo ${L.label}?`, 'You changed more after that. Undo puts those parts back the way they were before, so the newer changes in them would be lost.', 'Undo', true)) return;
   L.changed.forEach(k => BIG_SET[k](bigParse(L.before[k])));
   Object.assign(S.ui, L.ui); if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
-  if (L.changed.includes('bank') || L.changed.includes('config')){ const st = bankState(), top = UNDO.stack[UNDO.stack.length - 1]; if (top && top.state === st) UNDO.stack.pop(); UNDO.last = st; UNDO.redo = []; UNDO.lastKey = ''; renderUndo(); }
+  if (L.changed.includes('bank') || L.changed.includes('config')){ const st = undoSnap(), top = UNDO.stack[UNDO.stack.length - 1]; if (top && undoSame(top.state, st)) UNDO.stack.pop(); UNDO.last = st; UNDO.redo = []; UNDO.lastKey = ''; renderUndo(); }
   S.dirty = true; S.statsDirty = true; saveNow(); setWs(S.ui.ws);
   toast(L.back, 'success');
 }
@@ -1844,7 +1890,7 @@ function tabsPull(force){
   if (!got.length) return false;
   TABS.n++;
   if (BIG.last && got.some(k => BIG.last.changed.includes(k))){ BIG.last = null; if (BIG.el){ BIG.el.remove(); BIG.el = null; } }
-  if (got.includes('bank') || got.includes('config')){ UNDO.stack = []; UNDO.redo = []; UNDO.last = bankState(); UNDO.lastKey = ''; }
+  if (got.includes('bank') || got.includes('config')){ UNDO.stack = []; UNDO.redo = []; UNDO.last = undoSnap(); UNDO.lastKey = ''; }
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
   S.dirty = true; S.statsDirty = true; TABS.redraw = 1;
   if (!force) tabsRedraw(); else setTimeout(tabsRedraw, 0);
@@ -2807,7 +2853,7 @@ function collectResponses(){
         if (it.type === 'true-false') choice = /^t/i.test(raw) ? 'T' : /^f/i.test(raw) ? 'F' : raw ? '?' : '';
         else if (it.type === 'multiple-choice' || it.type === 'multi-select'){ // store the option text, since letters change between versions
           const ls = lettersIn(raw); choice = ls.map(l => { const o = it.options.find(o => o.letter === l); return o ? o.plain : '?'; }).sort().join(' + '); }
-        const parts = it.type === 'numerical' && it.parts.length > 1 && st.over[it.num] == null ? (() => { const vals = raw.split(/[;|\n]/); return it.parts.map((p, i) => ({label:p.label, ok:withinTol(p, parseNum(vals[i]))})); })() : null;
+        const parts = it.type === 'numerical' && it.parts.length > 1 && st.over[it.num] == null ? (() => { const vals = raw.split(/[;|\n]/), sh = partShare(it); return it.parts.map((p, i) => ({label:p.label, ok:p.kind === 'choice' ? p.options.some(o => o.correct && o.letter === lettersIn(vals[i] || '')[0]) : p.kind === 'short' ? parseNum(vals[i]) >= sh[i] - 1e-9 : withinTol(p, parseNum(vals[i]))})); })() : null;
         const sname = String(st.name || '').trim() || 'Unnamed student', scls = st.className || src.cls || 'No class';
         recs.push({parts, type:it.type, pts:r.pts, max:it.points, std:String(it.standards || '').split(',').map(x => x.trim()).filter(Boolean), topic:it.topic, sid:sname.toLowerCase() + '|' + scls, skey:`${src.cfg.seed}|${v.letter}|${sname.toLowerCase()}`, qid:it.id, frac:it.points ? r.pts / it.points : 0, full:r.state === 'right', choice, correct:ik.type === 'true-false' ? (ik.answer ? 'T' : 'F') : (ik.options || []).filter(o => o.correct).map(o => o.plain).sort().join(' + '), adj:adj ? adj.mode : '',
           date:src.date, year:schoolYear(src.date), cls:st.className || src.cls || 'No class', test:src.title, seed:src.cfg.seed, lib:src.lib, ver:v.letter, student:st.name});
@@ -3288,7 +3334,7 @@ function init(){
   renderSymbar(); regen();
   setWs(['home','gen','games','grade','lib','data'].includes(S.ui.ws) ? S.ui.ws : 'bank');
   if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
-  UNDO.last = bankState(); renderUndo();
+  UNDO.last = undoSnap(); renderUndo();
   setupPanes();
   applySimple(); tourNudge();
   renderStorageMeter(); syncLoadHandle();

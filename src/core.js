@@ -40,6 +40,8 @@ const IC = {
   archive:'<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4"/>',
   chart:'<path d="M4 20V4M4 20h16"/><rect x="7" y="12" width="3" height="5" rx=".8"/><rect x="12" y="8" width="3" height="9" rx=".8"/><rect x="17" y="5" width="3" height="12" rx=".8"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.6 3.2-5.5 6.5-5.5s6 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 010 6.4M18 14.8c1.9.7 3.2 2.3 3.5 5.2"/>',
+  undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>',
+  redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/>',
   pepper:'<path d="M15.5 6.2c.2-1.7 1-2.7 2.7-3"/><path d="M14 6.5c3.4-.6 5.5 1.8 4.6 5.4C17.4 17 11.6 21 5 20.6c-.8 0-1-.9-.3-1.3 4.2-2.3 5.4-5.8 5.9-9 .4-2.2 1.6-3.4 3.4-3.8z" fill="currentColor" fill-opacity=".9"/>',
 };
 const ico = (n, s = 16, cls = '') => `<svg class="ic${cls ? ' ' + cls : ''}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${IC[n] || ''}</svg>`;
@@ -431,6 +433,10 @@ function normalizeQuestion(raw){
 }
 function ensureTypeFields(q){
   if (q.type === 'numerical' && !Array.isArray(q.parts)) q.parts = [{label:'a', prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''}];
+  if (q.type === 'numerical') q.parts.forEach(p => { if (!p || typeof p !== 'object') return; // part kinds: a calculation (no kind), a written answer, or a multiple choice
+    if (p.kind === 'short'){ p.lines = Math.max(1, Math.min(20, Math.floor(+p.lines || 3))); if (p.model == null) p.model = ''; }
+    else if (p.kind === 'choice'){ if (!Array.isArray(p.options) || !p.options.length) p.options = [{text:'', correct:true}, {text:'', correct:false}]; p.options = p.options.map(o => ({text:String((o && o.text) ?? ''), correct:!!(o && o.correct)})); }
+    else delete p.kind; });
   if (q.type === 'multiple-choice'){
     if (!Array.isArray(q.options)) q.options = [{text:'',correct:true},{text:'',correct:false},{text:'',correct:false},{text:'',correct:false}];
     if (q.shuffle == null) q.shuffle = true;
@@ -465,7 +471,7 @@ function usedNames(q){
   if (q.image && q.image.mode === 'graph') String((q.image.graph || {}).points || '').split('\n').forEach(l => l.split(/[,;]/).forEach(e => { if (e.trim()) try { scanExpr(e); } catch {} }));
   if (q.image && q.image.mode === 'drawing'){ const d = drawingFor(q.image); ((d || {}).els || []).forEach(e => { ['text', 'label', 'cxl', 'cyl', 'xl', 'yl'].forEach(k => e[k] && scanText(e[k])); ['lenExpr', 'angExpr', 'ampExpr', 'fExpr'].forEach(k => { if (String(e[k] || '').trim()) try { scanExpr(String(e[k]).replace(/[{}]/g, '')); } catch {} }); }); }
   scanText(q.stem); scanText(q.explanation); scanText(q.image && q.image.caption); scanText(q.criterion); scanText(q.distractors); scanText(q.extraWords);
-  (q.parts || []).forEach(p => { scanText(p.prompt); scanExpr(p.expr); });
+  (q.parts || []).forEach(p => { scanText(p.prompt); if (p.kind === 'short') scanText(p.model); else if (p.kind === 'choice') (p.options || []).forEach(o => scanText(o.text)); else scanExpr(p.expr); });
   (q.options || []).forEach(o => scanText(o.text));
   (q.items || []).forEach(it => { scanText(it.text); if (String(it.value ?? '').trim()) scanExpr(it.value); });
   (q.pairs || []).forEach(p => { scanText(p.left); scanText(p.right); });
@@ -506,16 +512,25 @@ function instantiate(q, rng, cfg, opts){
   if (q.type === 'numerical'){
     inst.parts = (q.parts || []).map((p, i) => {
       const label = String(p.label || String.fromCharCode(97 + i)).trim();
+      if (p.kind === 'short' || p.kind === 'choice') return {label, kind:p.kind, value:NaN, d:null, roundMode:'dec', units:'', tol:0, tolType:'%', points:p.points === '' || p.points == null ? '' : +p.points, raw:p, subst:''};
       let value = NaN;
       try { value = Expr.evaluate(p.expr, scope); if (!isFinite(value)) errors.push(`Part ${label}: result is not a finite number (check for division by zero or sqrt of a negative)`); }
       catch (e){ errors.push(`Part ${label}: ${e.message}`); }
       const d = p.decimals === '' || p.decimals == null ? null : +p.decimals;
-      const part = {label, value, d, roundMode:p.roundMode === 'sig' ? 'sig' : 'dec', units:p.units || '', tol:p.tol, tolType:p.tolType || '%', points:p.points === '' || p.points == null ? '' : +p.points, raw:p};
+      const part = {label, kind:'calc', value, d, roundMode:p.roundMode === 'sig' ? 'sig' : 'dec', units:p.units || '', tol:p.tol, tolType:p.tolType || '%', points:p.points === '' || p.points == null ? '' : +p.points, raw:p};
       part.subst = Expr.substitute(p.expr, scope);
       scope['ans_' + label] = value; dec['ans_' + label] = d; fmt['ans_' + label] = plain => fmtPart(part, plain);
       return part;
     });
-    inst.parts.forEach(p => { p.promptHtml = tpl(p.raw.prompt, ctx); p.display = fmtPart(p); p.plain = fmtPart(p, true); });
+    inst.parts.forEach(p => { p.promptHtml = tpl(p.raw.prompt, ctx);
+      if (p.kind === 'short'){ p.model = String(p.raw.model || '').trim() ? tpl(p.raw.model, ctx) : ''; p.lines = Math.max(1, Math.min(20, Math.floor(+p.raw.lines || 3))); p.display = p.model; p.plain = p.model.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); }
+      else if (p.kind === 'choice'){
+        p.options = (p.raw.options || []).filter(o => String(o.text ?? '').trim() !== '').map((o, j) => ({letter:String.fromCharCode(65 + j), html:tpl(o.text, ctx), correct:!!o.correct}));
+        p.options.forEach(o => { o.plain = o.html.replace(/<[^>]+>/g, '').trim(); });
+        p.display = p.plain = p.options.filter(o => o.correct).map(o => o.letter).join('');
+        if (p.options.length < 2) errors.push(`Part ${p.label}: add at least two choices`); else if (!p.display) errors.push(`Part ${p.label}: mark the right choice`);
+      }
+      else { p.display = fmtPart(p); p.plain = fmtPart(p, true); } });
     if (L){ const all = inst.parts.length; inst.parts = inst.parts.filter(p => levelHas(p.raw.levels, L));
       if (inst.parts.length < all){ inst.parts.forEach((p, i) => { p.label = String.fromCharCode(97 + i); });
         if (inst.parts.length && inst.parts.every(p => p.points !== '')) inst.points = inst.parts.reduce((a, p) => a + p.points, 0); } }
@@ -618,28 +633,30 @@ function instantiate(q, rng, cfg, opts){
   inst.boxes = list; inst.partBoxes = null;
   if (q.type === 'numerical' && bm.mode === 'parts'){ // each part gets its own work space
     const grow = l => M && M.space ? l.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height})) : l;
-    inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? list : grow(partSpace(sp)); });
+    inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? (p.kind === 'calc' ? list : []) : grow(partSpace(sp)); });
     inst.boxes = [];
   }
   const be = cfg.boxEdit && cfg.boxEdit[q.id];
   if (be && typeof be === 'object'){ // boxes added, removed or renamed on the test preview, for this test only
     const fit = l => (Array.isArray(l) ? l : []).map(normBox).map(b => M && M.space ? Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}) : b);
     const multi = q.type === 'numerical' && inst.parts && inst.parts.length;
-    const split = multi && (cfg.layout || {}).multipart === 'split' && inst.parts.length > 1;
-    if (multi && !inst.partBoxes && split && inst.parts.some((p, i) => be['p' + i])){ inst.partBoxes = inst.parts.map(() => inst.boxes); inst.boxes = []; }
+    const split = multi && splitParts(inst, cfg);
+    if (multi && !inst.partBoxes && split && inst.parts.some((p, i) => be['p' + i])){ inst.partBoxes = inst.parts.map(p => p.kind === 'calc' ? inst.boxes : []); inst.boxes = []; }
     if (inst.partBoxes) inst.partBoxes = inst.partBoxes.map((l, i) => be['p' + i] ? fit(be['p' + i]) : l);
     else if (be.q) inst.boxes = fit(be.q);
   }
   inst.boxRubric = boxRubricOf(inst, cfg);
   return inst;
 }
+// Work boxes go under each part when the Style says so, or when a question mixes calculations with written or choice parts
+function splitParts(inst, cfg){ return inst.type === 'numerical' && Array.isArray(inst.parts) && inst.parts.length > 1 && (((cfg || {}).layout || {}).multipart === 'split' || inst.parts.some(p => p.kind && p.kind !== 'calc')); }
 // Work boxes with points: the question is worth their total, and they are its rubric (one step per box, in the order they print)
 function boxRowsOf(inst, cfg){ // every work box as it prints: k = which set and which box ('q.0', 'p1.2'), pi = its part (or -1)
   const rows = [], parts = inst.type === 'numerical' && inst.parts ? inst.parts : [];
-  const split = ((cfg || {}).layout || {}).multipart === 'split' && parts.length > 1;
+  const split = splitParts(inst, cfg);
   const add = (list, k, pre, pi) => (list || []).forEach((b, j) => rows.push({k:k + '.' + j, pi, html:(pre ? esc(pre) + ' ' : '') + esc(b.label || BOX_KINDS[b.kind] || 'Box'), text:(pre ? pre + ' ' : '') + (b.label || BOX_KINDS[b.kind] || 'Box'), pts:b.pts}));
   if (inst.partBoxes) inst.partBoxes.forEach((l, i) => add(l, 'p' + i, parts.length > 1 ? `(${parts[i].label})` : '', i));
-  else if (split) parts.forEach((p, i) => add(inst.boxes, 'p' + i, `(${p.label})`, i));
+  else if (split) parts.forEach((p, i) => add(p.kind === 'calc' ? inst.boxes : [], 'p' + i, `(${p.label})`, i));
   else add(inst.boxes, 'q', '', -1);
   return rows;
 }
@@ -669,7 +686,7 @@ function tolText(p, plain){
 function keyAnswer(inst, plain){
   const E = plain ? (s => s) : esc;
   switch (inst.type){
-    case 'numerical': return inst.parts.map(p => plain ? `${p.label}) ${p.plain}${p.units ? ' ' + p.units : ''}${tolText(p, true)}` : `${esc(p.label)}) ${texWrap(`<b>${texQty(p.display)}</b>${p.units ? (p.units === '°' ? '<sup class="tx-deg">∘</sup>' : `<span class="tx-u">${texUnit(p.units)}</span>`) : ''}`)}${tolText(p)}`).join('<br>');
+    case 'numerical': return inst.parts.map(p => p.kind === 'short' ? (plain ? `${p.label}) ${p.plain || '(graded by hand)'}` : `${esc(p.label)}) ${p.model || '<i>graded by hand</i>'}`) : p.kind === 'choice' ? (plain ? `${p.label}) ${p.plain}` : `${esc(p.label)}) <b>${p.plain}</b>`) : plain ? `${p.label}) ${p.plain}${p.units ? ' ' + p.units : ''}${tolText(p, true)}` : `${esc(p.label)}) ${texWrap(`<b>${texQty(p.display)}</b>${p.units ? (p.units === '°' ? '<sup class="tx-deg">∘</sup>' : `<span class="tx-u">${texUnit(p.units)}</span>`) : ''}`)}${tolText(p)}`).join('<br>');
     case 'multiple-choice': return inst.options.filter(o => o.correct).map(o => plain ? `${o.letter} (${o.plain})` : `<b>${o.letter}</b> <span class="muted">${o.html}</span>`).join(plain ? '; ' : '<br>');
     case 'multi-select': { const c = inst.options.filter(o => o.correct); return plain ? c.map(o => o.letter).join(', ') : `<b>${c.map(o => o.letter).join(', ')}</b>`; }
     case 'short-answer': return inst.model ? (plain ? stripRich(inst.model.replace(/<br>/g, ' ').replace(/<[^>]+>/g, '')) : inst.model) : (plain ? 'Teacher graded' : '<span class="muted">Teacher graded</span>');
@@ -933,16 +950,18 @@ function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';
   const showPts = key || (cfg.vis && cfg.vis.qPoints);
   const pts = showPts ? `<span class="q-pts">${fmtNum(inst.points)} pt${inst.points === 1 ? '' : 's'}</span>` : '';
-  const split = (cfg.layout || {}).multipart === 'split' && inst.type === 'numerical' && inst.parts.length > 1;
+  const split = splitParts(inst, cfg);
   let body = '';
   const stem = inst.type === 'fill-blank' && key ? inst.stemKeyHtml : inst.stemHtml;
   const warn = key && inst.constraintWarn ? ' <span class="cwarn">constraint not met</span>' : '';
   body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst, key, cfg)}${inst.data ? dataHTML(inst, key) : ''}`;
   switch (inst.type){
     case 'numerical': {
-      const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
+      const partX = p => p.kind === 'short' ? (key ? `<div class="part-x model"><b>Model answer:</b> ${p.model || '<i>Graded by hand.</i>'}</div>` : `<div class="part-x salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>`)
+        : p.kind === 'choice' ? `<ol class="part-x opts">${p.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>` : '';
+      const partLi = p => p.kind !== 'calc' ? `<li class="part-${p.kind}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${partX(p)}</li>` : `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
       if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, inst.parts.length > 1 ? `(${p.label})` : '', {id:inst.id, k:'p' + i})}</div>`).join('');
-      else if (split && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`, {id:inst.id, k:'p' + i})}</div>`).join('');
+      else if (split && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(p.kind === 'calc' ? inst.boxes : [], cfg, `(${p.label})`, {id:inst.id, k:'p' + i})}</div>`).join('');
       else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
       break;
     }
@@ -1081,7 +1100,7 @@ function sheetItemHTML(it, key){
   switch (it.type){
     case 'multiple-choice': case 'multi-select': body = it.options.map(o => bub(o.letter, o.correct, it.multi)).join(''); break;
     case 'true-false': body = bub('T', it.answer) + bub('F', !it.answer); break;
-    case 'numerical': body = it.parts.map(p => `<span class="sbox-w">${it.parts.length > 1 ? `<span class="sl">${esc(p.label)})</span>` : ''}<span class="sbox">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="su">${esc(p.units)}</span></span>`).join(''); break;
+    case 'numerical': body = it.parts.map(p => p.kind === 'choice' ? `<span class="sbox-w">${it.parts.length > 1 ? `<span class="sl">${esc(p.label)})</span>` : ''}${p.options.map(o => bub(o.letter, o.correct)).join('')}</span>` : p.kind === 'short' ? `<span class="sbox-w">${it.parts.length > 1 ? `<span class="sl">${esc(p.label)})</span>` : ''}<span class="muted sl">on the test</span></span>` : `<span class="sbox-w">${it.parts.length > 1 ? `<span class="sl">${esc(p.label)})</span>` : ''}<span class="sbox">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="su">${esc(p.units)}</span></span>`).join(''); break;
     case 'fill-blank': body = it.blanks.map((b, i) => `<span class="sbox-w"><span class="sl">(${i + 1})</span><span class="sbox wide">${key ? `<span class="ans">${esc(b)}</span>` : ''}</span></span>`).join(''); break;
     case 'matching': body = it.left.map(l => `<span class="sbox-w"><span class="sl">${l.n}.</span><span class="sbox sm">${key ? `<span class="ans">${l.ans || ''}</span>` : ''}</span></span>`).join(''); break;
     case 'ranking': { const order = it.rankKey.split(/\s*[,<>=]\s*/); body = `<span class="sl">${it.rankEnds[0]}</span>` + it.items.map((_, i) => `<span class="sbox sm">${key ? `<span class="ans">${esc(order[i] || '')}</span>` : ''}</span>`).join('') + `<span class="sl">${it.rankEnds[1]}</span>`; break; }
@@ -1161,9 +1180,13 @@ function scoreItem(it, resp, over){
       if (it.scoring === 'all') return frac(right === c.size && !wrong ? 1 : 0);
       return frac((right - wrong) / (c.size || 1)); }
     case 'true-false': { const t = /^t/i.test(r) ? true : /^f/i.test(r) ? false : null; return frac(t === it.answer ? 1 : 0); }
-    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partShare(it); let pts = 0; const notes = [];
-      it.parts.forEach((p, i) => { if (!withinTol(p, parseNum(vals[i]))) return; const ck = GRADE_OPTS.units || GRADE_OPTS.sig ? numCheck(p, vals[i]) : {pen:0, notes:[]}; pts += sh[i] * Math.max(0, 1 - ck.pen / 100); notes.push(...ck.notes); });
-      const res = frac(pts / (max || 1)); if (notes.length){ res.notes = notes; if (res.state === 'right') res.state = 'partial'; } return res; }
+    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partShare(it); let pts = 0, hand = false; const notes = [];
+      it.parts.forEach((p, i) => { const v = String(vals[i] ?? '').trim();
+        if (p.kind === 'choice'){ if (p.options.some(o => o.correct && o.letter === lettersIn(v)[0])) pts += sh[i]; return; }
+        if (p.kind === 'short'){ const n = /^[\d.]+$/.test(v) ? +v : NaN; if (isFinite(n)) pts += Math.max(0, Math.min(sh[i], n)); else if (v) hand = true; return; }
+        if (!withinTol(p, parseNum(vals[i]))) return; const ck = GRADE_OPTS.units || GRADE_OPTS.sig ? numCheck(p, vals[i]) : {pen:0, notes:[]}; pts += sh[i] * Math.max(0, 1 - ck.pen / 100); notes.push(...ck.notes); });
+      const res = frac(pts / (max || 1)); if (notes.length){ res.notes = notes; if (res.state === 'right') res.state = 'partial'; }
+      if (hand){ res.state = 'manual'; res.notes = (res.notes || []).concat('A written part needs your points: type them in its place, or tick the rubric'); } return res; }
     case 'fill-blank': { const v = r.split(/[;|\n]/); let ok = 0; it.blanks.forEach((b, i) => { if (normWord(v[i]) && normWord(v[i]) === normWord(b)) ok++; }); return frac(ok / (it.blanks.length || 1)); }
     case 'label-diagram': { const v = r.split(/[;|\n]/); let ok = 0; it.labels.forEach((l, i) => { if (normWord(v[i]) && normWord(v[i]) === normWord(l.term)) ok++; }); return frac(ok / (it.labels.length || 1)); }
     case 'matching': { const g = lettersIn(r); let ok = 0; it.left.forEach((l, i) => { if (g[i] && g[i] === l.ans) ok++; }); return frac(ok / (it.left.length || 1)); }
@@ -1180,7 +1203,7 @@ function responseHint(it){
     case 'multiple-choice': return 'Letter, e.g. B';
     case 'multi-select': return 'Letters, e.g. AC';
     case 'true-false': return 'T or F';
-    case 'numerical': return it.parts.length > 1 ? `Values separated by ; (${it.parts.map(p => p.label).join('; ')})` : 'Number';
+    case 'numerical': return it.parts.some(p => p.kind !== 'calc') ? `Answers separated by ; (${it.parts.map(p => p.kind === 'choice' ? p.label + ': letter' : p.kind === 'short' ? p.label + ': points earned' : p.label).join('; ')})` : it.parts.length > 1 ? `Values separated by ; (${it.parts.map(p => p.label).join('; ')})` : 'Number';
     case 'fill-blank': return `Words separated by ; (${it.blanks.length})`;
     case 'label-diagram': return `Labels separated by ; (${it.labels.length})`;
     case 'matching': return `Letters in order, e.g. ${it.left.map(l => l.ans).join('')}`;
@@ -1193,7 +1216,7 @@ function responseHint(it){
 /* ---------- Near-duplicate detection ---------- */
 const QTOK_CACHE = new WeakMap(); // the word set only changes when the question's text does
 function qTokens(q){
-  const t = [q.stem, (q.options || []).map(o => o.text).join(' '), (q.parts || []).map(p => p.prompt + ' ' + p.expr).join(' '), (q.pairs || []).map(p => p.left + ' ' + p.right).join(' '), (q.items || []).map(i => i.text).join(' ')].join(' ');
+  const t = [q.stem, (q.options || []).map(o => o.text).join(' '), (q.parts || []).map(p => p.prompt + ' ' + (p.expr || '') + ' ' + (p.model || '') + ' ' + (p.options || []).map(o => o.text).join(' ')).join(' '), (q.pairs || []).map(p => p.left + ' ' + p.right).join(' '), (q.items || []).map(i => i.text).join(' ')].join(' ');
   const c = QTOK_CACHE.get(q); if (c && c.t === t) return c.s;
   const set = new Set(t.toLowerCase().replace(/\{[^{}]*\}|\[\[|\]\]|<[^>]+>/g, ' ').replace(/[^a-z0-9θμλΔ]+/g, ' ').split(' ').filter(w => w.length > 2));
   if (q && typeof q === 'object') QTOK_CACHE.set(q, {t, s:set}); return set;
@@ -1255,7 +1278,7 @@ const alphaLabel = a => a == null ? 'Not enough data' : a >= 0.8 ? 'Good' : a >=
 // Common mistakes: wrong-answer formulas a teacher names on a question, matched against a student's number
 function instScope(inst){ const sc = Object.create(null); if (inst && 'g' in inst) Object.defineProperty(sc, '__g', {value:inst.g, enumerable:false, writable:true, configurable:true}); if (inst.data){ const D = inst.data; sc.slope = D.fit.m; sc.intercept = D.fit.b; sc.r2 = D.fit.r2; D.xs.forEach((v, i) => { sc['x' + (i + 1)] = v; }); D.ys.forEach((v, i) => { sc['y' + (i + 1)] = v; }); } (inst.vars || []).forEach(v => { sc[v.name] = v.value; }); (inst.parts || []).forEach(p => { sc['ans_' + p.label] = p.value; }); return sc; }
 function mistakeMatch(inst, partIdx, x){
-  const p = (inst.parts || [])[partIdx], list = (inst.q && inst.q.mistakes) || []; if (!p || !isFinite(x) || withinTol(p, x)) return null;
+  const p = (inst.parts || [])[partIdx], list = (inst.q && inst.q.mistakes) || []; if (!p || p.kind !== 'calc' || !isFinite(x) || withinTol(p, x)) return null;
   const sc = instScope(inst);
   for (const m of list){ if (!m || !String(m.expr || '').trim() || String(m.part || inst.parts[0].label) !== p.label) continue;
     let val; try { val = Expr.evaluate(m.expr, sc); } catch { continue; }
@@ -1400,8 +1423,17 @@ function texText(html){
   }
   return `<span class="tx tx-t">${out}</span>`;
 }
+// The answer to a written or multiple-choice part, for answer reveals
+function partAnsHTML(p){
+  if (!p) return '';
+  if (p.kind === 'short') return p.model || '<i>Written answer, graded by hand.</i>';
+  if (p.kind === 'choice'){ const c = (p.options || []).filter(x => x.correct); return `<b>${esc(p.plain)}</b>${c.length ? ' ' + c.map(x => x.html).join('; ') : ''}`; }
+  return '';
+}
 // A worked numerical part as aligned TeX lines:  formula  = numbers with units  = answer
 function texChain(p, inst, o = {}){
+  if (p && p.kind === 'short') return `${o.label ? o.label + ' ' : ''}${p.model ? `<b>Model answer:</b> ${p.model}` : '<i>Written answer, graded by hand.</i>'}`;
+  if (p && p.kind === 'choice'){ const c = (p.options || []).filter(x => x.correct); return `${o.label ? o.label + ' ' : ''}<b>Answer: ${p.plain}</b>${c.length ? ` (${c.map(x => x.html).join('; ')})` : ''}`; }
   const sc = instScope(inst), units = {}, dec = {};
   if (inst.data){ units.slope = dataSlopeUnit(inst); units.intercept = inst.data.intUnit; dec.slope = null; dec.intercept = null; }
   (inst.vars || []).forEach(v => { if (v.unit) units[v.name] = v.unit; dec[v.name] = v.d; });

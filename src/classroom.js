@@ -49,11 +49,15 @@ async function formsData(v, opts){
         items.push(Object.assign(base, {k:it.type === 'multi-select' ? 'ms' : 'mc', t:`${num}. ${stem}${imgNote}`, pts, ch, fb:why}));
       } else if (it.type === 'numerical'){
         const multi = it.parts.length > 1;
-        if (multi) items.push(Object.assign(base, {k:'sec', t:`${num}. ${stem}${imgNote}`, h:'Answer each part with a number. Leave out the units.'}));
+        const mixed = it.parts.some(p => p.kind && p.kind !== 'calc');
+        if (multi) items.push(Object.assign(base, {k:'sec', t:`${num}. ${stem}${imgNote}`, h:mixed ? 'Answer each part. For a number, leave out the units.' : 'Answer each part with a number. Leave out the units.'}));
         it.parts.forEach((p, i) => {
           const pp = p.points !== '' && p.points != null ? +p.points : Math.round(pts / it.parts.length * 100) / 100;
           const prompt = htmlPlain(p.promptHtml) + (p.units ? ` (${p.units})` : '');
-          items.push(Object.assign(multi ? {} : base, {k:'num', t:multi ? `${num}${p.label}. ${prompt}` : `${num}. ${stem}${stem && prompt ? '\n' : ''}${prompt}${imgNote}`, pts:pp || 1, h:'Numbers only, no units. Use e for powers of ten, like 3.2e5.'}));
+          const t = multi ? `${num}${p.label}. ${prompt}` : `${num}. ${stem}${stem && prompt ? '\n' : ''}${prompt}${imgNote}`;
+          if (p.kind === 'short') items.push(Object.assign(multi ? {} : base, {k:'para', t, pts:pp || 1}));
+          else if (p.kind === 'choice') items.push(Object.assign(multi ? {} : base, {k:'mc', t, pts:pp || 1, ch:p.options.map(o => [htmlPlain(o.plain || o.html) || o.letter, !!o.correct]), fb:''}));
+          else items.push(Object.assign(multi ? {} : base, {k:'num', t, pts:pp || 1, h:'Numbers only, no units. Use e for powers of ten, like 3.2e5.'}));
         });
       } else if (it.type === 'fill-blank'){
         items.push(Object.assign(base, {k:'sec', t:`${num}. ${stem}${imgNote}`, h:'Fill in each numbered blank.'}));
@@ -149,7 +153,7 @@ function joinPartColumns(rows){
   if (!multi.length) return rows;
   const drop = new Set(), first = {};
   multi.forEach(([n, ix]) => { first[ix[0]] = {n, ix}; ix.slice(1).forEach(i => drop.add(i)); });
-  return rows.map((row, ri) => row.map((c, i) => first[i] ? (ri === 0 ? `${first[i].n}. (parts ${head[first[i].ix[0]].match(/^\d+([a-z])/)[1]}–${head[first[i].ix[first[i].ix.length - 1]].match(/^\d+([a-z])/)[1]})` : first[i].ix.map(j => String(row[j] ?? '').trim()).join(';')) : c).filter((c, i) => !drop.has(i)));
+  return rows.map((row, ri) => row.map((c, i) => first[i] ? (ri === 0 ? `${first[i].n}. (parts ${head[first[i].ix[0]].match(/^\d+([a-z])/)[1]}–${head[first[i].ix[first[i].ix.length - 1]].match(/^\d+([a-z])/)[1]})` : first[i].ix.map(j => String(row[j] ?? '').trim().replace(/[;|]/g, ',')).join(';')) : c).filter((c, i) => !drop.has(i)));
 }
 ACT['classroom-quiz'] = () => classroomDialog();
 ACT['classroom-share'] = b => { const u = b.dataset.url; window.open('https://classroom.google.com/share?url=' + encodeURIComponent(u), '_blank', 'noopener'); };

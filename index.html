@@ -272,6 +272,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn.danger{background:#fff;border-color:#f2c1b8;color:#b42a14}.btn.danger:hover{background:#fff3f0}
 .btn.ghost{border-color:transparent;background:transparent}.btn.ghost:hover{background:#eef1f6}
 .btn.sm{min-height:30px;padding:3px 9px;font-size:13px}
+.ub{gap:5px}.ub .ic{flex:none}
+@media (max-width:1180px){#toolbar .ub{padding:3px 8px}#toolbar .ub span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
 .btn.icon{width:32px;min-height:32px;padding:0}
 .inp{width:100%;min-height:38px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:15px}
 .inp:focus{border-color:var(--brand);outline:none;box-shadow:0 0 0 3px rgba(31,79,216,.15)}
@@ -373,6 +375,8 @@ select.inp{padding-right:28px}
 .q-img figcaption{font-size:.85em;font-style:italic;color:#555;margin-top:.2em}
 .parts{list-style:none;padding:0;margin:.45em 0 .2em}
 .parts li{display:flex;gap:.4em;align-items:baseline;margin:.4em 0;flex-wrap:wrap}
+.parts li>.part-x{flex:1 0 100%;box-sizing:border-box;margin:.1em 0 .15em;padding-left:1.4em}
+.parts li>.part-x.opts{margin-top:.25em}.parts li>.part-x.opts>li{margin:0;flex-wrap:nowrap}.parts li>.part-x.model{font-size:.95em}
 .pl{font-weight:600}.pp{flex:1 1 12em}
 .ansline{display:inline-block;min-width:6.5em;border-bottom:1px solid #222;text-align:center;min-height:1.2em}
 .ans{color:var(--acc);font-weight:700}
@@ -2494,7 +2498,7 @@ html.dk #preview .pv-q:not(.pv-editing) .q-pts:hover{background:transparent;box-
           <button class="btn sm ghost col-span-2" data-act="q-clear-filters" id="q-clear" hidden>Clear filters</button>
         </div></details>
     </div>
-    <div class="px-4 pt-2 flex items-center justify-between gap-2"><span id="q-count" class="text-[12.5px]" style="color:var(--muted)" aria-live="polite"></span><span id="undo-bar" class="flex gap-1"></span></div>
+    <div class="px-4 pt-2 flex items-center justify-between gap-2"><span id="q-count" class="text-[12.5px]" style="color:var(--muted)" aria-live="polite"></span><span id="undo-bar" class="undo-bar flex gap-1" role="group" aria-label="Undo and redo"></span></div>
     <div id="q-list" class="p-2 flex flex-col scroll-y max-h-[42vh] lg:max-h-none lg:flex-1" aria-label="Questions"></div>
   </aside>
   <section class="flex-1 flex flex-col min-w-0">
@@ -2609,6 +2613,8 @@ const IC = {
   archive:'<rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4"/>',
   chart:'<path d="M4 20V4M4 20h16"/><rect x="7" y="12" width="3" height="5" rx=".8"/><rect x="12" y="8" width="3" height="9" rx=".8"/><rect x="17" y="5" width="3" height="12" rx=".8"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-3.6 3.2-5.5 6.5-5.5s6 1.9 6.5 5.5"/><path d="M16 4.8a3.3 3.3 0 010 6.4M18 14.8c1.9.7 3.2 2.3 3.5 5.2"/>',
+  undo:'<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 010 11H11"/>',
+  redo:'<path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 000 11H13"/>',
   pepper:'<path d="M15.5 6.2c.2-1.7 1-2.7 2.7-3"/><path d="M14 6.5c3.4-.6 5.5 1.8 4.6 5.4C17.4 17 11.6 21 5 20.6c-.8 0-1-.9-.3-1.3 4.2-2.3 5.4-5.8 5.9-9 .4-2.2 1.6-3.4 3.4-3.8z" fill="currentColor" fill-opacity=".9"/>',
 };
 const ico = (n, s = 16, cls = '') => `<svg class="ic${cls ? ' ' + cls : ''}" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${IC[n] || ''}</svg>`;
@@ -3000,6 +3006,10 @@ function normalizeQuestion(raw){
 }
 function ensureTypeFields(q){
   if (q.type === 'numerical' && !Array.isArray(q.parts)) q.parts = [{label:'a', prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''}];
+  if (q.type === 'numerical') q.parts.forEach(p => { if (!p || typeof p !== 'object') return; // part kinds: a calculation (no kind), a written answer, or a multiple choice
+    if (p.kind === 'short'){ p.lines = Math.max(1, Math.min(20, Math.floor(+p.lines || 3))); if (p.model == null) p.model = ''; }
+    else if (p.kind === 'choice'){ if (!Array.isArray(p.options) || !p.options.length) p.options = [{text:'', correct:true}, {text:'', correct:false}]; p.options = p.options.map(o => ({text:String((o && o.text) ?? ''), correct:!!(o && o.correct)})); }
+    else delete p.kind; });
   if (q.type === 'multiple-choice'){
     if (!Array.isArray(q.options)) q.options = [{text:'',correct:true},{text:'',correct:false},{text:'',correct:false},{text:'',correct:false}];
     if (q.shuffle == null) q.shuffle = true;
@@ -3034,7 +3044,7 @@ function usedNames(q){
   if (q.image && q.image.mode === 'graph') String((q.image.graph || {}).points || '').split('\n').forEach(l => l.split(/[,;]/).forEach(e => { if (e.trim()) try { scanExpr(e); } catch {} }));
   if (q.image && q.image.mode === 'drawing'){ const d = drawingFor(q.image); ((d || {}).els || []).forEach(e => { ['text', 'label', 'cxl', 'cyl', 'xl', 'yl'].forEach(k => e[k] && scanText(e[k])); ['lenExpr', 'angExpr', 'ampExpr', 'fExpr'].forEach(k => { if (String(e[k] || '').trim()) try { scanExpr(String(e[k]).replace(/[{}]/g, '')); } catch {} }); }); }
   scanText(q.stem); scanText(q.explanation); scanText(q.image && q.image.caption); scanText(q.criterion); scanText(q.distractors); scanText(q.extraWords);
-  (q.parts || []).forEach(p => { scanText(p.prompt); scanExpr(p.expr); });
+  (q.parts || []).forEach(p => { scanText(p.prompt); if (p.kind === 'short') scanText(p.model); else if (p.kind === 'choice') (p.options || []).forEach(o => scanText(o.text)); else scanExpr(p.expr); });
   (q.options || []).forEach(o => scanText(o.text));
   (q.items || []).forEach(it => { scanText(it.text); if (String(it.value ?? '').trim()) scanExpr(it.value); });
   (q.pairs || []).forEach(p => { scanText(p.left); scanText(p.right); });
@@ -3075,16 +3085,25 @@ function instantiate(q, rng, cfg, opts){
   if (q.type === 'numerical'){
     inst.parts = (q.parts || []).map((p, i) => {
       const label = String(p.label || String.fromCharCode(97 + i)).trim();
+      if (p.kind === 'short' || p.kind === 'choice') return {label, kind:p.kind, value:NaN, d:null, roundMode:'dec', units:'', tol:0, tolType:'%', points:p.points === '' || p.points == null ? '' : +p.points, raw:p, subst:''};
       let value = NaN;
       try { value = Expr.evaluate(p.expr, scope); if (!isFinite(value)) errors.push(`Part ${label}: result is not a finite number (check for division by zero or sqrt of a negative)`); }
       catch (e){ errors.push(`Part ${label}: ${e.message}`); }
       const d = p.decimals === '' || p.decimals == null ? null : +p.decimals;
-      const part = {label, value, d, roundMode:p.roundMode === 'sig' ? 'sig' : 'dec', units:p.units || '', tol:p.tol, tolType:p.tolType || '%', points:p.points === '' || p.points == null ? '' : +p.points, raw:p};
+      const part = {label, kind:'calc', value, d, roundMode:p.roundMode === 'sig' ? 'sig' : 'dec', units:p.units || '', tol:p.tol, tolType:p.tolType || '%', points:p.points === '' || p.points == null ? '' : +p.points, raw:p};
       part.subst = Expr.substitute(p.expr, scope);
       scope['ans_' + label] = value; dec['ans_' + label] = d; fmt['ans_' + label] = plain => fmtPart(part, plain);
       return part;
     });
-    inst.parts.forEach(p => { p.promptHtml = tpl(p.raw.prompt, ctx); p.display = fmtPart(p); p.plain = fmtPart(p, true); });
+    inst.parts.forEach(p => { p.promptHtml = tpl(p.raw.prompt, ctx);
+      if (p.kind === 'short'){ p.model = String(p.raw.model || '').trim() ? tpl(p.raw.model, ctx) : ''; p.lines = Math.max(1, Math.min(20, Math.floor(+p.raw.lines || 3))); p.display = p.model; p.plain = p.model.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); }
+      else if (p.kind === 'choice'){
+        p.options = (p.raw.options || []).filter(o => String(o.text ?? '').trim() !== '').map((o, j) => ({letter:String.fromCharCode(65 + j), html:tpl(o.text, ctx), correct:!!o.correct}));
+        p.options.forEach(o => { o.plain = o.html.replace(/<[^>]+>/g, '').trim(); });
+        p.display = p.plain = p.options.filter(o => o.correct).map(o => o.letter).join('');
+        if (p.options.length < 2) errors.push(`Part ${p.label}: add at least two choices`); else if (!p.display) errors.push(`Part ${p.label}: mark the right choice`);
+      }
+      else { p.display = fmtPart(p); p.plain = fmtPart(p, true); } });
     if (L){ const all = inst.parts.length; inst.parts = inst.parts.filter(p => levelHas(p.raw.levels, L));
       if (inst.parts.length < all){ inst.parts.forEach((p, i) => { p.label = String.fromCharCode(97 + i); });
         if (inst.parts.length && inst.parts.every(p => p.points !== '')) inst.points = inst.parts.reduce((a, p) => a + p.points, 0); } }
@@ -3187,28 +3206,30 @@ function instantiate(q, rng, cfg, opts){
   inst.boxes = list; inst.partBoxes = null;
   if (q.type === 'numerical' && bm.mode === 'parts'){ // each part gets its own work space
     const grow = l => M && M.space ? l.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height})) : l;
-    inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? list : grow(partSpace(sp)); });
+    inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? (p.kind === 'calc' ? list : []) : grow(partSpace(sp)); });
     inst.boxes = [];
   }
   const be = cfg.boxEdit && cfg.boxEdit[q.id];
   if (be && typeof be === 'object'){ // boxes added, removed or renamed on the test preview, for this test only
     const fit = l => (Array.isArray(l) ? l : []).map(normBox).map(b => M && M.space ? Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}) : b);
     const multi = q.type === 'numerical' && inst.parts && inst.parts.length;
-    const split = multi && (cfg.layout || {}).multipart === 'split' && inst.parts.length > 1;
-    if (multi && !inst.partBoxes && split && inst.parts.some((p, i) => be['p' + i])){ inst.partBoxes = inst.parts.map(() => inst.boxes); inst.boxes = []; }
+    const split = multi && splitParts(inst, cfg);
+    if (multi && !inst.partBoxes && split && inst.parts.some((p, i) => be['p' + i])){ inst.partBoxes = inst.parts.map(p => p.kind === 'calc' ? inst.boxes : []); inst.boxes = []; }
     if (inst.partBoxes) inst.partBoxes = inst.partBoxes.map((l, i) => be['p' + i] ? fit(be['p' + i]) : l);
     else if (be.q) inst.boxes = fit(be.q);
   }
   inst.boxRubric = boxRubricOf(inst, cfg);
   return inst;
 }
+// Work boxes go under each part when the Style says so, or when a question mixes calculations with written or choice parts
+function splitParts(inst, cfg){ return inst.type === 'numerical' && Array.isArray(inst.parts) && inst.parts.length > 1 && (((cfg || {}).layout || {}).multipart === 'split' || inst.parts.some(p => p.kind && p.kind !== 'calc')); }
 // Work boxes with points: the question is worth their total, and they are its rubric (one step per box, in the order they print)
 function boxRowsOf(inst, cfg){ // every work box as it prints: k = which set and which box ('q.0', 'p1.2'), pi = its part (or -1)
   const rows = [], parts = inst.type === 'numerical' && inst.parts ? inst.parts : [];
-  const split = ((cfg || {}).layout || {}).multipart === 'split' && parts.length > 1;
+  const split = splitParts(inst, cfg);
   const add = (list, k, pre, pi) => (list || []).forEach((b, j) => rows.push({k:k + '.' + j, pi, html:(pre ? esc(pre) + ' ' : '') + esc(b.label || BOX_KINDS[b.kind] || 'Box'), text:(pre ? pre + ' ' : '') + (b.label || BOX_KINDS[b.kind] || 'Box'), pts:b.pts}));
   if (inst.partBoxes) inst.partBoxes.forEach((l, i) => add(l, 'p' + i, parts.length > 1 ? `(${parts[i].label})` : '', i));
-  else if (split) parts.forEach((p, i) => add(inst.boxes, 'p' + i, `(${p.label})`, i));
+  else if (split) parts.forEach((p, i) => add(p.kind === 'calc' ? inst.boxes : [], 'p' + i, `(${p.label})`, i));
   else add(inst.boxes, 'q', '', -1);
   return rows;
 }
@@ -3238,7 +3259,7 @@ function tolText(p, plain){
 function keyAnswer(inst, plain){
   const E = plain ? (s => s) : esc;
   switch (inst.type){
-    case 'numerical': return inst.parts.map(p => plain ? `${p.label}) ${p.plain}${p.units ? ' ' + p.units : ''}${tolText(p, true)}` : `${esc(p.label)}) ${texWrap(`<b>${texQty(p.display)}</b>${p.units ? (p.units === '°' ? '<sup class="tx-deg">∘</sup>' : `<span class="tx-u">${texUnit(p.units)}</span>`) : ''}`)}${tolText(p)}`).join('<br>');
+    case 'numerical': return inst.parts.map(p => p.kind === 'short' ? (plain ? `${p.label}) ${p.plain || '(graded by hand)'}` : `${esc(p.label)}) ${p.model || '<i>graded by hand</i>'}`) : p.kind === 'choice' ? (plain ? `${p.label}) ${p.plain}` : `${esc(p.label)}) <b>${p.plain}</b>`) : plain ? `${p.label}) ${p.plain}${p.units ? ' ' + p.units : ''}${tolText(p, true)}` : `${esc(p.label)}) ${texWrap(`<b>${texQty(p.display)}</b>${p.units ? (p.units === '°' ? '<sup class="tx-deg">∘</sup>' : `<span class="tx-u">${texUnit(p.units)}</span>`) : ''}`)}${tolText(p)}`).join('<br>');
     case 'multiple-choice': return inst.options.filter(o => o.correct).map(o => plain ? `${o.letter} (${o.plain})` : `<b>${o.letter}</b> <span class="muted">${o.html}</span>`).join(plain ? '; ' : '<br>');
     case 'multi-select': { const c = inst.options.filter(o => o.correct); return plain ? c.map(o => o.letter).join(', ') : `<b>${c.map(o => o.letter).join(', ')}</b>`; }
     case 'short-answer': return inst.model ? (plain ? stripRich(inst.model.replace(/<br>/g, ' ').replace(/<[^>]+>/g, '')) : inst.model) : (plain ? 'Teacher graded' : '<span class="muted">Teacher graded</span>');
@@ -3502,16 +3523,18 @@ function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';
   const showPts = key || (cfg.vis && cfg.vis.qPoints);
   const pts = showPts ? `<span class="q-pts">${fmtNum(inst.points)} pt${inst.points === 1 ? '' : 's'}</span>` : '';
-  const split = (cfg.layout || {}).multipart === 'split' && inst.type === 'numerical' && inst.parts.length > 1;
+  const split = splitParts(inst, cfg);
   let body = '';
   const stem = inst.type === 'fill-blank' && key ? inst.stemKeyHtml : inst.stemHtml;
   const warn = key && inst.constraintWarn ? ' <span class="cwarn">constraint not met</span>' : '';
   body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst, key, cfg)}${inst.data ? dataHTML(inst, key) : ''}`;
   switch (inst.type){
     case 'numerical': {
-      const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
+      const partX = p => p.kind === 'short' ? (key ? `<div class="part-x model"><b>Model answer:</b> ${p.model || '<i>Graded by hand.</i>'}</div>` : `<div class="part-x salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>`)
+        : p.kind === 'choice' ? `<ol class="part-x opts">${p.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>` : '';
+      const partLi = p => p.kind !== 'calc' ? `<li class="part-${p.kind}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${partX(p)}</li>` : `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
       if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, inst.parts.length > 1 ? `(${p.label})` : '', {id:inst.id, k:'p' + i})}</div>`).join('');
-      else if (split && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`, {id:inst.id, k:'p' + i})}</div>`).join('');
+      else if (split && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(p.kind === 'calc' ? inst.boxes : [], cfg, `(${p.label})`, {id:inst.id, k:'p' + i})}</div>`).join('');
       else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
       break;
     }
@@ -3650,7 +3673,7 @@ function sheetItemHTML(it, key){
   switch (it.type){
     case 'multiple-choice': case 'multi-select': body = it.options.map(o => bub(o.letter, o.correct, it.multi)).join(''); break;
     case 'true-false': body = bub('T', it.answer) + bub('F', !it.answer); break;
-    case 'numerical': body = it.parts.map(p => `<span class="sbox-w">${it.parts.length > 1 ? `<span class="sl">${esc(p.label)})</span>` : ''}<span class="sbox">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="su">${esc(p.units)}</span></span>`).join(''); break;
+    case 'numerical': body = it.parts.map(p => p.kind === 'choice' ? `<span class="sbox-w">${it.parts.length > 1 ? `<span class="sl">${esc(p.label)})</span>` : ''}${p.options.map(o => bub(o.letter, o.correct)).join('')}</span>` : p.kind === 'short' ? `<span class="sbox-w">${it.parts.length > 1 ? `<span class="sl">${esc(p.label)})</span>` : ''}<span class="muted sl">on the test</span></span>` : `<span class="sbox-w">${it.parts.length > 1 ? `<span class="sl">${esc(p.label)})</span>` : ''}<span class="sbox">${key ? `<span class="ans">${p.display}</span>` : ''}</span><span class="su">${esc(p.units)}</span></span>`).join(''); break;
     case 'fill-blank': body = it.blanks.map((b, i) => `<span class="sbox-w"><span class="sl">(${i + 1})</span><span class="sbox wide">${key ? `<span class="ans">${esc(b)}</span>` : ''}</span></span>`).join(''); break;
     case 'matching': body = it.left.map(l => `<span class="sbox-w"><span class="sl">${l.n}.</span><span class="sbox sm">${key ? `<span class="ans">${l.ans || ''}</span>` : ''}</span></span>`).join(''); break;
     case 'ranking': { const order = it.rankKey.split(/\s*[,<>=]\s*/); body = `<span class="sl">${it.rankEnds[0]}</span>` + it.items.map((_, i) => `<span class="sbox sm">${key ? `<span class="ans">${esc(order[i] || '')}</span>` : ''}</span>`).join('') + `<span class="sl">${it.rankEnds[1]}</span>`; break; }
@@ -3730,9 +3753,13 @@ function scoreItem(it, resp, over){
       if (it.scoring === 'all') return frac(right === c.size && !wrong ? 1 : 0);
       return frac((right - wrong) / (c.size || 1)); }
     case 'true-false': { const t = /^t/i.test(r) ? true : /^f/i.test(r) ? false : null; return frac(t === it.answer ? 1 : 0); }
-    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partShare(it); let pts = 0; const notes = [];
-      it.parts.forEach((p, i) => { if (!withinTol(p, parseNum(vals[i]))) return; const ck = GRADE_OPTS.units || GRADE_OPTS.sig ? numCheck(p, vals[i]) : {pen:0, notes:[]}; pts += sh[i] * Math.max(0, 1 - ck.pen / 100); notes.push(...ck.notes); });
-      const res = frac(pts / (max || 1)); if (notes.length){ res.notes = notes; if (res.state === 'right') res.state = 'partial'; } return res; }
+    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partShare(it); let pts = 0, hand = false; const notes = [];
+      it.parts.forEach((p, i) => { const v = String(vals[i] ?? '').trim();
+        if (p.kind === 'choice'){ if (p.options.some(o => o.correct && o.letter === lettersIn(v)[0])) pts += sh[i]; return; }
+        if (p.kind === 'short'){ const n = /^[\d.]+$/.test(v) ? +v : NaN; if (isFinite(n)) pts += Math.max(0, Math.min(sh[i], n)); else if (v) hand = true; return; }
+        if (!withinTol(p, parseNum(vals[i]))) return; const ck = GRADE_OPTS.units || GRADE_OPTS.sig ? numCheck(p, vals[i]) : {pen:0, notes:[]}; pts += sh[i] * Math.max(0, 1 - ck.pen / 100); notes.push(...ck.notes); });
+      const res = frac(pts / (max || 1)); if (notes.length){ res.notes = notes; if (res.state === 'right') res.state = 'partial'; }
+      if (hand){ res.state = 'manual'; res.notes = (res.notes || []).concat('A written part needs your points: type them in its place, or tick the rubric'); } return res; }
     case 'fill-blank': { const v = r.split(/[;|\n]/); let ok = 0; it.blanks.forEach((b, i) => { if (normWord(v[i]) && normWord(v[i]) === normWord(b)) ok++; }); return frac(ok / (it.blanks.length || 1)); }
     case 'label-diagram': { const v = r.split(/[;|\n]/); let ok = 0; it.labels.forEach((l, i) => { if (normWord(v[i]) && normWord(v[i]) === normWord(l.term)) ok++; }); return frac(ok / (it.labels.length || 1)); }
     case 'matching': { const g = lettersIn(r); let ok = 0; it.left.forEach((l, i) => { if (g[i] && g[i] === l.ans) ok++; }); return frac(ok / (it.left.length || 1)); }
@@ -3749,7 +3776,7 @@ function responseHint(it){
     case 'multiple-choice': return 'Letter, e.g. B';
     case 'multi-select': return 'Letters, e.g. AC';
     case 'true-false': return 'T or F';
-    case 'numerical': return it.parts.length > 1 ? `Values separated by ; (${it.parts.map(p => p.label).join('; ')})` : 'Number';
+    case 'numerical': return it.parts.some(p => p.kind !== 'calc') ? `Answers separated by ; (${it.parts.map(p => p.kind === 'choice' ? p.label + ': letter' : p.kind === 'short' ? p.label + ': points earned' : p.label).join('; ')})` : it.parts.length > 1 ? `Values separated by ; (${it.parts.map(p => p.label).join('; ')})` : 'Number';
     case 'fill-blank': return `Words separated by ; (${it.blanks.length})`;
     case 'label-diagram': return `Labels separated by ; (${it.labels.length})`;
     case 'matching': return `Letters in order, e.g. ${it.left.map(l => l.ans).join('')}`;
@@ -3762,7 +3789,7 @@ function responseHint(it){
 /* ---------- Near-duplicate detection ---------- */
 const QTOK_CACHE = new WeakMap(); // the word set only changes when the question's text does
 function qTokens(q){
-  const t = [q.stem, (q.options || []).map(o => o.text).join(' '), (q.parts || []).map(p => p.prompt + ' ' + p.expr).join(' '), (q.pairs || []).map(p => p.left + ' ' + p.right).join(' '), (q.items || []).map(i => i.text).join(' ')].join(' ');
+  const t = [q.stem, (q.options || []).map(o => o.text).join(' '), (q.parts || []).map(p => p.prompt + ' ' + (p.expr || '') + ' ' + (p.model || '') + ' ' + (p.options || []).map(o => o.text).join(' ')).join(' '), (q.pairs || []).map(p => p.left + ' ' + p.right).join(' '), (q.items || []).map(i => i.text).join(' ')].join(' ');
   const c = QTOK_CACHE.get(q); if (c && c.t === t) return c.s;
   const set = new Set(t.toLowerCase().replace(/\{[^{}]*\}|\[\[|\]\]|<[^>]+>/g, ' ').replace(/[^a-z0-9θμλΔ]+/g, ' ').split(' ').filter(w => w.length > 2));
   if (q && typeof q === 'object') QTOK_CACHE.set(q, {t, s:set}); return set;
@@ -3824,7 +3851,7 @@ const alphaLabel = a => a == null ? 'Not enough data' : a >= 0.8 ? 'Good' : a >=
 // Common mistakes: wrong-answer formulas a teacher names on a question, matched against a student's number
 function instScope(inst){ const sc = Object.create(null); if (inst && 'g' in inst) Object.defineProperty(sc, '__g', {value:inst.g, enumerable:false, writable:true, configurable:true}); if (inst.data){ const D = inst.data; sc.slope = D.fit.m; sc.intercept = D.fit.b; sc.r2 = D.fit.r2; D.xs.forEach((v, i) => { sc['x' + (i + 1)] = v; }); D.ys.forEach((v, i) => { sc['y' + (i + 1)] = v; }); } (inst.vars || []).forEach(v => { sc[v.name] = v.value; }); (inst.parts || []).forEach(p => { sc['ans_' + p.label] = p.value; }); return sc; }
 function mistakeMatch(inst, partIdx, x){
-  const p = (inst.parts || [])[partIdx], list = (inst.q && inst.q.mistakes) || []; if (!p || !isFinite(x) || withinTol(p, x)) return null;
+  const p = (inst.parts || [])[partIdx], list = (inst.q && inst.q.mistakes) || []; if (!p || p.kind !== 'calc' || !isFinite(x) || withinTol(p, x)) return null;
   const sc = instScope(inst);
   for (const m of list){ if (!m || !String(m.expr || '').trim() || String(m.part || inst.parts[0].label) !== p.label) continue;
     let val; try { val = Expr.evaluate(m.expr, sc); } catch { continue; }
@@ -3969,8 +3996,17 @@ function texText(html){
   }
   return `<span class="tx tx-t">${out}</span>`;
 }
+// The answer to a written or multiple-choice part, for answer reveals
+function partAnsHTML(p){
+  if (!p) return '';
+  if (p.kind === 'short') return p.model || '<i>Written answer, graded by hand.</i>';
+  if (p.kind === 'choice'){ const c = (p.options || []).filter(x => x.correct); return `<b>${esc(p.plain)}</b>${c.length ? ' ' + c.map(x => x.html).join('; ') : ''}`; }
+  return '';
+}
 // A worked numerical part as aligned TeX lines:  formula  = numbers with units  = answer
 function texChain(p, inst, o = {}){
+  if (p && p.kind === 'short') return `${o.label ? o.label + ' ' : ''}${p.model ? `<b>Model answer:</b> ${p.model}` : '<i>Written answer, graded by hand.</i>'}`;
+  if (p && p.kind === 'choice'){ const c = (p.options || []).filter(x => x.correct); return `${o.label ? o.label + ' ' : ''}<b>Answer: ${p.plain}</b>${c.length ? ` (${c.map(x => x.html).join('; ')})` : ''}`; }
   const sc = instScope(inst), units = {}, dec = {};
   if (inst.data){ units.slope = dataSlopeUnit(inst); units.intercept = inst.data.intUnit; dec.slope = null; dec.intercept = null; }
   (inst.vars || []).forEach(v => { if (v.unit) units[v.name] = v.unit; dec[v.name] = v.d; });
@@ -7022,6 +7058,12 @@ const T = (path, val, rows = 3, attrs = '') => `<textarea class="inp" rows="${ro
 const SEL = (path, val, opts, attrs = '') => `<select class="inp" data-q="${path}" ${attrs}>${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const CHK = (path, val, label, attrs = '') => `<label class="tog"><input type="checkbox" data-q="${path}" data-kind="bool"${val ? ' checked' : ''} ${attrs}>${label}</label>`;
 const F = (label, inner, cls = '') => `<label class="fld ${cls}"><span class="fld-l">${label}</span>${inner}</label>`;
+const PART_KINDS = [['calc', 'Calculation (a number)'], ['short', 'Written answer'], ['choice', 'Multiple choice']];
+function partChoicesHTML(p, i, pl){ // the choices of a multiple-choice part, with a Correct box for each
+  const os = Array.isArray(p.options) ? p.options : [], cols = 'grid-template-columns:30px minmax(0,1fr) 72px 32px';
+  return `<div class="grid gap-1"><div class="rowgrid rowhead" style="${cols}"><span></span><span>Choice</span><span>Correct</span><span></span></div>${os.map((o, j) => { const L = String.fromCharCode(65 + j);
+    return `<div class="rowgrid" style="${cols}"><span class="chip justify-center" aria-hidden="true">${L}</span>${I(`parts.${i}.options.${j}.text`, o.text, `aria-label="Choice ${L} for part ${pl}" placeholder="Choice ${L}"`)}<label class="tog justify-center"><input type="checkbox" data-q="parts.${i}.options.${j}.correct" data-kind="bool"${o.correct ? ' checked' : ''} aria-label="Choice ${L} is correct" data-rerender></label>${delBtn('del-popt', i, `Remove choice ${L}`, `data-j="${j}"${os.length <= 2 ? ' disabled' : ''}`)}</div>`; }).join('')}<div class="flex items-center gap-3"><button class="btn sm" data-act="add-popt" data-i="${i}">+ Choice</button>${os.some(o => o.correct) ? '' : '<span class="help" style="color:var(--bad,#b42318)">Tick the right choice.</span>'}</div></div>`;
+}
 const delBtn = (act, i, label, extra = '') => `<button class="btn icon ghost" data-act="${act}" data-i="${i}" ${extra} aria-label="${label}" title="${label}">✕</button>`;
 const moveBtns = (act, i, n, extra = '') => `<button class="btn icon ghost" data-act="${act}" data-i="${i}" data-d="-1" ${extra} aria-label="Move up" title="Move up"${i === 0 ? ' disabled' : ''}>↑</button><button class="btn icon ghost" data-act="${act}" data-i="${i}" data-d="1" ${extra} aria-label="Move down" title="Move down"${i === n - 1 ? ' disabled' : ''}>↓</button>`;
 
@@ -7175,13 +7217,17 @@ function editorCardsHTML(q, inline){
   if (q.type === 'numerical') h += labDataCardHTML(q);
   if (q.type === 'numerical'){
     h += `<div class="card"><div class="card-h"><span>Answer parts</span><button class="btn sm" data-act="add-part">+ Part</button></div><div class="card-b grid gap-3">`;
-    h += q.parts.map((p, i) => `<div class="grid gap-2 p-3 rounded-[10px]" style="background:#f7f8fb;border:1px solid var(--line)">
+    h += q.parts.map((p, i) => { const kd = p.kind === 'short' || p.kind === 'choice' ? p.kind : 'calc', pl = esc(p.label || String.fromCharCode(97 + i));
+      return `<div class="grid gap-2 p-3 rounded-[10px] part-ed" style="background:#f7f8fb;border:1px solid var(--line)">
       <div class="grid grid-cols-[70px_minmax(0,1fr)_auto] gap-2 items-end">${F('Label', I(`parts.${i}.label`, p.label, 'class="inp mono"'))}${F('Prompt', I(`parts.${i}.prompt`, p.prompt))}<span class="flex pb-1 items-center gap-1"><span class="seg seg-xs" role="group" aria-label="Levels for part ${esc(p.label)}" title="Which class levels see this part">${COURSE_LEVELS.map(([k]) => `<button data-act="part-lvl" data-i="${i}" data-l="${k}" aria-pressed="${levelHas(p.levels, {key:k})}">${esc(((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k).slice(0, 3))}</button>`).join('')}</span>${moveBtns('move-part', i, q.parts.length)}${delBtn('del-part', i, 'Remove part')}</span></div>
-      ${F(`Answer formula (available later as <code>ans_${esc(p.label || String.fromCharCode(97 + i))}</code>)`, I(`parts.${i}.expr`, p.expr, 'class="inp mono" spellcheck="false" placeholder="e.g. v0*cosd(theta)"'))}
-      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">${F('Tolerance', N(`parts.${i}.tol`, p.tol, 'min="0"'))}${F('Tol. type', SEL(`parts.${i}.tolType`, p.tolType || '%', [['%','Percent'],['abs','Absolute']]))}${F('Units', I(`parts.${i}.units`, p.units))}${F('Round to', SEL(`parts.${i}.roundMode`, p.roundMode || 'dec', [['dec','Decimals'],['sig','Sig figs']], 'data-rerender'))}${F(p.roundMode === 'sig' ? 'Sig figs' : 'Decimals', N(`parts.${i}.decimals`, p.decimals, 'min="0" max="8"'))}${F('Points', N(`parts.${i}.points`, p.points, 'min="0" placeholder="—" data-rerender'))}</div>
-    </div>`).join('');
+      <div class="flex flex-wrap gap-2 items-end">${F('Kind of answer', SEL(`parts.${i}.kind`, kd, PART_KINDS, `data-rerender aria-label="Kind of answer for part ${pl}"`))}${kd === 'short' ? F('Lines to write on', N(`parts.${i}.lines`, p.lines ?? 3, 'min="1" max="20" style="width:7em"')) : ''}${kd !== 'calc' ? F('Points', N(`parts.${i}.points`, p.points, 'min="0" placeholder="—" data-rerender style="width:7em"')) : ''}</div>
+      ${kd === 'calc' ? `${F(`Answer formula (available later as <code>ans_${esc(p.label || String.fromCharCode(97 + i))}</code>)`, I(`parts.${i}.expr`, p.expr, 'class="inp mono" spellcheck="false" placeholder="e.g. v0*cosd(theta)"'))}
+      <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">${F('Tolerance', N(`parts.${i}.tol`, p.tol, 'min="0"'))}${F('Tol. type', SEL(`parts.${i}.tolType`, p.tolType || '%', [['%','Percent'],['abs','Absolute']]))}${F('Units', I(`parts.${i}.units`, p.units))}${F('Round to', SEL(`parts.${i}.roundMode`, p.roundMode || 'dec', [['dec','Decimals'],['sig','Sig figs']], 'data-rerender'))}${F(p.roundMode === 'sig' ? 'Sig figs' : 'Decimals', N(`parts.${i}.decimals`, p.decimals, 'min="0" max="8"'))}${F('Points', N(`parts.${i}.points`, p.points, 'min="0" placeholder="—" data-rerender'))}</div>` : ''}
+      ${kd === 'short' ? F('Model answer (shown in the key and rubric; can use {variables} and {=formulas})', T(`parts.${i}.model`, p.model, 2, `aria-label="Model answer for part ${pl}"`)) : ''}
+      ${kd === 'choice' ? partChoicesHTML(p, i, pl) : ''}
+    </div>`; }).join('');
     h += mistakesEditorHTML(q);
-    h += `<p class="help m-0">Give every part points to grade them separately; the question total becomes their sum. Formulas support + − × ÷ ^, <code>sind cosd tand</code> (degrees), <code>asind acosd atand</code>, <code>sin cos tan</code> (radians), <code>sqrt abs round(x,n) ln log exp min max</code>, constants <code>pi</code> and <code>e</code>, comparisons with <code>and or not</code>, and earlier answers like <code>ans_a</code>.</p></div></div>`;
+    h += `<p class="help m-0">Each part can be a calculation, a written answer (lines to write on, graded by hand) or a multiple choice. Give every part points to grade them separately; the question total becomes their sum. Formulas support + − × ÷ ^, <code>sind cosd tand</code> (degrees), <code>asind acosd atand</code>, <code>sin cos tan</code> (radians), <code>sqrt abs round(x,n) ln log exp min max</code>, constants <code>pi</code> and <code>e</code>, comparisons with <code>and or not</code>, and earlier answers like <code>ans_a</code>.</p></div></div>`;
   }
   if (q.type === 'multiple-choice' || q.type === 'multi-select'){
     h += `<div class="card"><div class="card-h"><span>Options${q.type === 'multi-select' ? ' (mark every correct one)' : ''}</span><button class="btn sm" data-act="add-opt">+ Option</button></div><div class="card-b grid gap-2">`;
@@ -7392,7 +7438,7 @@ function renderCfg(){
     h += `<div class="fld"><span class="fld-l">Default work boxes under numerical problems</span><span class="help">A question can override these in its editor (Work space).</span></div>
       ${boxEditorHTML('c', c.boxes, 'boxes')}
       <div class="fld"><span class="fld-l">Work area background</span><div class="seg">${[['grid','Grid'],['ruled','Ruled'],['blank','Blank']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.guessBg" data-v="${k}" aria-pressed="${L.guessBg === k}">${l}</button>`).join('')}</div></div>
-      ${F('Multi-part problems', CSEL('layout.multipart', L.multipart, [['combined','All parts, then one set of work boxes'],['split','Work boxes after each part']]))}
+      ${F('Multi-part problems', CSEL('layout.multipart', L.multipart, [['combined','All parts, then one set of work boxes'],['split','Work boxes after each part']]))}<p class="help m-0 -mt-1">A problem that mixes calculations with written or multiple-choice parts always puts the work boxes right after each calculation.</p>
       <div class="fld"><span class="fld-l">Spacing</span><div class="seg">${[['compact','Compact'],['normal','Normal'],['spacious','Spacious']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.spacing" data-v="${k}" aria-pressed="${L.spacing === k}">${l}</button>`).join('')}</div><span class="help">Changes the gap between questions and the height of work boxes.</span></div>
       <div class="fld"><span class="fld-l">Page margins</span><div class="seg">${[['narrow','Narrow'],['normal','Normal'],['wide','Wide']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.margins" data-v="${k}" aria-pressed="${(L.margins || 'normal') === k}">${l}</button>`).join('')}</div></div>
       ${F('Page breaks', CSEL('layout.pageBreak', L.pageBreak, [['auto','Automatic (never split a question)'],['section','Start each section on a new page'],['question','One question per page']]))}
@@ -7468,6 +7514,7 @@ function renderToolbar(){
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
   const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]);
   $('#toolbar').innerHTML = `<div class="flex flex-wrap gap-2 items-center tbar">
+    <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
@@ -7639,6 +7686,8 @@ const ACT = {
   'del-var':b => listOp('vars', 'del', +b.dataset.i),
   'add-part':() => listOp('parts', 'add', 0, n => ({label:String.fromCharCode(97 + n), prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''})),
   'del-part':b => listOp('parts', 'del', +b.dataset.i),
+  'add-popt':b => { const q = curQ(), p = q && q.parts && q.parts[+b.dataset.i]; if (!p) return; p.options = Array.isArray(p.options) ? p.options : []; p.options.push({text:'', correct:false}); afterBankChange(true); },
+  'del-popt':b => { const q = curQ(), p = q && q.parts && q.parts[+b.dataset.i]; if (!p || !Array.isArray(p.options) || p.options.length <= 2) return; p.options.splice(+b.dataset.j, 1); afterBankChange(true); },
   'add-mistake':() => listOp('mistakes', 'add', 0, () => ({part:(curQ().parts[0] || {}).label || 'a', expr:'', label:''})),
   'del-mistake':b => listOp('mistakes', 'del', +b.dataset.i),
   'move-part':b => { const q = curQ(); if (q && move(q.parts, +b.dataset.i, +b.dataset.d)) afterBankChange(true); },
@@ -7832,7 +7881,7 @@ document.addEventListener('input', e => {
     const q = curQ(); if (!q) return;
     boxKindSync(q, el.dataset.q, el.value);
     setPath(q, el.dataset.q, readVal(el));
-    if (el.dataset.q === 'type') ensureTypeFields(q);
+    if (el.dataset.q === 'type' || /^parts\.\d+\.kind$/.test(el.dataset.q)) ensureTypeFields(q);
     if (el.dataset.q === 'image.mode' && q.image.mode === 'template' && !DIAGRAMS[q.image.template]) q.image.template = 'inclined-plane';
     if (el.dataset.q === 'image.size' && q.image) delete q.image.w; // picking a size here replaces a size dragged on the preview
     // typing: save now, but redraw the question list and live sample once typing pauses
@@ -7973,7 +8022,7 @@ function quickExample(items){
     if (it.type === 'multiple-choice'){ run += 'BDAC'[k % 4]; return; }
     if (it.type === 'true-false'){ run += 'TF'[k % 2]; return; }
     flush();
-    if (it.type === 'numerical') out.push(['12.5', '3.2', '0.48', '27', '9.1'].slice(0, len(it.parts)).join(';'));
+    if (it.type === 'numerical') out.push((it.parts || []).slice(0, 5).map((p, j) => p.kind === 'choice' ? 'B' : p.kind === 'short' ? '2' : ['12.5', '3.2', '0.48', '27', '9.1'][j]).join(';') || '12.5');
     else if (it.type === 'fill-blank') out.push(['ampere', 'volt', 'ohm', 'watt', 'joule'].slice(0, len(it.blanks)).join(';'));
     else if (it.type === 'matching') out.push('CADBFEHG'.slice(0, Math.max(2, Math.min(8, len(it.left)))));
     else if (it.type === 'ranking') out.push('BADCFEHG'.slice(0, Math.max(2, Math.min(8, len(it.items)))));
@@ -7988,7 +8037,7 @@ function quickHTML(v, bk, items){
   const nextIdx = Math.max(0, bk.students.findIndex(st => !Object.values(st.resp).some(x => String(x).trim())));
   const sel = S.ui.gqIdx != null && S.ui.gqIdx <= bk.students.length ? S.ui.gqIdx : (bk.students.length ? nextIdx : bk.students.length);
   const n = (a, one, many) => { const k = (a || []).length; return k > 1 ? `${k} ${many}` : one; };
-  const short = it => it.type === 'numerical' ? n(it.parts, 'number', 'numbers') : it.type === 'fill-blank' ? n(it.blanks, 'word', 'words') : it.type === 'matching' ? n(it.left, 'letters', 'letters') : it.type === 'ranking' ? n(it.items, 'letters', 'letters') : it.type === 'label-diagram' ? n(it.labels, 'word', 'words')
+  const short = it => it.type === 'numerical' ? (it.parts.some(p => p.kind && p.kind !== 'calc') ? it.parts.map(p => p.kind === 'choice' ? 'letter' : p.kind === 'short' ? 'points' : 'number').join('; ') : n(it.parts, 'number', 'numbers')) : it.type === 'fill-blank' ? n(it.blanks, 'word', 'words') : it.type === 'matching' ? n(it.left, 'letters', 'letters') : it.type === 'ranking' ? n(it.items, 'letters', 'letters') : it.type === 'label-diagram' ? n(it.labels, 'word', 'words')
     : ({'multiple-choice':'letter', 'true-false':'T/F', 'multi-select':'letters', 'label-diagram':'labels', 'short-answer':'points earned'})[it.type] || '';
   return `<div class="card"><div class="card-h py-2"><span>Quick entry</span><span class="help">Type one student’s answers in order, then press Enter to save and move to the next student.</span></div><div class="card-b grid gap-2">
     <div class="flex flex-wrap gap-2 items-center"><select class="inp" id="gq-st" aria-label="Student" style="width:auto;min-width:180px">${bk.students.map((st, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(st.name || 'Student ' + (i + 1))}${Object.values(st.resp).some(x => String(x).trim()) ? ' ✓' : ''}</option>`).join('')}<option value="new"${sel >= bk.students.length ? ' selected' : ''}>+ New student…</option></select>
@@ -8103,11 +8152,14 @@ function parseCSV(text){
 const normTxt = x => String(x || '').toLowerCase().replace(/<[^>]+>/g, '').replace(/[^a-z0-9.]+/g, '');
 function convertAnswer(it, raw){
   let v = String(raw ?? '').trim(); if (!v) return '';
-  const letterOf = txt => { const t = txt.trim(); const m = t.match(/^([A-Ha-h])[\).:]?$/) || t.match(/^([A-Ha-h])[\).:]\s/); if (m) return m[1].toUpperCase();
-    const n = normTxt(t), o = (it.options || []).find(o => normTxt(o.plain) === n) || (it.options || []).find(o => n && normTxt(o.plain).startsWith(n)); return o ? o.letter : null; };
+  const letterIn = (txt, os) => { const t = txt.trim(); const m = t.match(/^([A-Ha-h])[\).:]?$/) || t.match(/^([A-Ha-h])[\).:]\s/); if (m) return m[1].toUpperCase();
+    const n = normTxt(t), o = (os || []).find(o => normTxt(o.plain) === n) || (os || []).find(o => n && normTxt(o.plain).startsWith(n)); return o ? o.letter : null; }, letterOf = txt => letterIn(txt, it.options);
   if (it.type === 'true-false') return /^t/i.test(v) ? 'T' : /^f/i.test(v) ? 'F' : v;
   if (it.type === 'multiple-choice') return letterOf(v) || v;
   if (it.type === 'multi-select'){ const whole = letterOf(v); if (whole) return whole; const parts = v.split(/;|,(?!\d)/).map(x => letterOf(x)).filter(Boolean); return parts.length ? [...new Set(parts)].sort().join('') : v; }
+  const numIn = x => (x.replace(/,(?=\d{3}\b)/g, '').match(/-?\d*\.?\d+(e-?\d+)?/i) || [x])[0];
+  if (it.type === 'numerical' && (it.parts || []).some(p => p.kind && p.kind !== 'calc')){ // each part on its own: a number, a choice letter, or a written answer (kept for grading by hand)
+    const cells = v.split(/[;|]/); return it.parts.map((p, i) => { const x = String(cells[i] ?? '').trim(); if (!x) return ''; return p.kind === 'choice' ? letterIn(x, p.options) || x : p.kind === 'short' ? x : numIn(x); }).join(';'); }
   if (it.type === 'numerical') return v.replace(/,(?=\d{3}\b)/g, '').split(/[;|]/).map(x => (x.match(/-?\d*\.?\d+(e-?\d+)?/i) || [x])[0]).join(';');
   if (it.type === 'matching' || it.type === 'ranking') return v.toUpperCase().replace(/[^A-Z]/g, '');
   return v;
@@ -8177,7 +8229,7 @@ async function gradebookDialog(){
 }
 async function rubricDialog(ri, num){
   const v = gradeVer(), bk = gradeBook(), st = bk.students[ri], it = gradeItems(v).find(x => x.num === num); if (!st || !it) return;
-  let steps = it.boxRubric ? it.boxRubric.steps.map(x => ({html:x.html, pts:x.pts})) : it.rubric.length ? it.rubric.map(x => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts})) : it.type === 'numerical' ? it.parts.map((p, i) => ({html:`(${esc(p.label)}) ${p.display}${p.units ? ' ' + esc(p.units) : ''}`, pts:Math.round(partShare(it)[i] * 100) / 100})) : [];
+  let steps = it.boxRubric ? it.boxRubric.steps.map(x => ({html:x.html, pts:x.pts})) : it.rubric.length ? it.rubric.map(x => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts})) : it.type === 'numerical' ? it.parts.map((p, i) => ({html:`(${esc(p.label)}) ${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')}`, pts:Math.round(partShare(it)[i] * 100) / 100})) : [];
   const sum = steps.reduce((a, x) => a + x.pts, 0); if (sum && Math.abs(sum - it.points) > 1e-9) steps = steps.map(x => Object.assign(x, {pts:Math.round(x.pts * it.points / sum * 100) / 100}));
   const had = st.steps[num] || [];
   const r = await modal({title:`${st.name || 'Student'}, question ${num}`,
@@ -8345,40 +8397,70 @@ function coverageHTML(){
   return `<div class="card"><div class="card-h py-2"><span>PA STEELS coverage</span><select class="inp" data-d="covArea" aria-label="Which standards" style="width:auto;min-height:30px;padding:2px 8px;font-size:13px"><option value="physics"${area === 'physics' ? ' selected' : ''}>Physics (3.2.9-12.H–X)</option>${STD_AREAS.map(a => `<option${a === area ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div><div class="card-b grid gap-2"><div class="flex flex-wrap items-center gap-2"><p class="help m-0 flex-1">${list.length - none} of ${list.length} standards have questions in your bank. Click a count to see those questions.</p><button class="btn sm" data-act="draft-dialog">Starter drafts for every standard…</button></div><div style="overflow:auto"><table class="gtab w-full"><thead><tr><th>Standard</th><th>Questions</th><th>Tests</th><th>Average</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div></div></div>`;
 }
 ACT['cov-filter'] = b => { S.ui.search = b.dataset.c; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; setWs('bank'); };
-/* ---------- Undo / redo for the question bank ---------- */
+/* ---------- Undo / redo: the question bank and the test being built ----------
+   Every save records what changed, so Undo can bring back a question edit, a style change, new numbers or anything else on the test. */
 const UNDO = {stack:[], redo:[], last:null, lastAt:0, lastKey:''};
-const bankState = () => JSON.stringify({bank:S.bank, sel:S.config.selected, be:S.config.boxEdit || null, bs:S.config.boxSize || null}); // work box edits on the preview are undoable too
+// a snapshot of the bank and the whole test setup; a part that did not change keeps the same saved text, so many steps cost little memory
+function undoSnap(){ const b = JSON.stringify(S.bank), c = JSON.stringify(S.config), L = UNDO.last; return {b:L && L.b === b ? L.b : b, c:L && L.c === c ? L.c : c}; }
+const undoSame = (x, y) => !!x && !!y && x.b === y.b && x.c === y.c;
+const UNDO_CFG = [ // what changed on the test, in the words Undo uses (the first match wins)
+  [['courseLevel', 'levelSet'], 'class level change', 'level'],
+  [['overrides'], 'question edits on this test', 'over'],
+  [['imgEdit'], 'diagram changes', 'img'],
+  [['ptsQ'], 'point changes', 'pts'],
+  [['boxEdit', 'boxSize', 'boxWidth', 'boxes'], 'work box changes', 'box'],
+  [['selected', 'assign', 'manualOrder', 'keepOrder', 'order', 'target', 'avoidUsed', 'samePick', 'includeUnmatched', 'skipReplace'], 'question choices', 'sel'],
+  [['sections'], 'section changes', 'sec'],
+  [['seed', 'seedBase', 'g', 'rerolls'], 'new numbers', 'seed'],
+  [['versions', 'mods', 'shuffleOptions'], 'version settings', 'ver'],
+  [['ref'], 'reference sheet changes', 'ref'],
+  [['title', 'subtitle', 'course', 'date', 'directions', 'header', 'footer', 'saveName', 'docType', 'brainDump'], 'title and header changes', 'title'],
+  [['preview', 'layout', 'vis', 'keyDetails'], 'style changes', 'style'],
+];
 function undoDescribe(a, b){
-  const A = new Map(a.bank.map(q => [q.id, q])), B = new Map(b.bank.map(q => [q.id, q]));
-  const added = b.bank.filter(q => !A.has(q.id)), removed = a.bank.filter(q => !B.has(q.id)), changed = b.bank.filter(q => A.has(q.id) && JSON.stringify(A.get(q.id)) !== JSON.stringify(q));
-  if (removed.length === 1 && !added.length) return {label:`delete “${removed[0].title}”`, key:'del'};
-  if (added.length === 1 && !removed.length) return {label:`add “${added[0].title}”`, key:'add'};
-  if (removed.length || added.length) return {label:`${added.length ? added.length + ' added' : ''}${added.length && removed.length ? ', ' : ''}${removed.length ? removed.length + ' removed' : ''}`, key:'bulk'};
-  if (changed.length === 1) return {label:`edits to “${changed[0].title}”`, key:'edit:' + changed[0].id};
-  if (changed.length) return {label:`changes to ${changed.length} questions`, key:'multi'};
-  if (JSON.stringify(a.sel) === JSON.stringify(b.sel) && (JSON.stringify(a.be) !== JSON.stringify(b.be) || JSON.stringify(a.bs) !== JSON.stringify(b.bs))) return {label:'work box changes', key:'box'};
-  return {label:'question selection', key:'sel'};
+  if (a.b !== b.b){
+    const ab = JSON.parse(a.b), bb = JSON.parse(b.b), A = new Map(ab.map(q => [q.id, q])), B = new Map(bb.map(q => [q.id, q]));
+    const added = bb.filter(q => !A.has(q.id)), removed = ab.filter(q => !B.has(q.id)), changed = bb.filter(q => A.has(q.id) && JSON.stringify(A.get(q.id)) !== JSON.stringify(q));
+    if (removed.length === 1 && !added.length) return {label:`delete “${removed[0].title}”`, key:'del'};
+    if (added.length === 1 && !removed.length) return {label:`add “${added[0].title}”`, key:'add'};
+    if (removed.length || added.length) return {label:`${added.length ? added.length + ' added' : ''}${added.length && removed.length ? ', ' : ''}${removed.length ? removed.length + ' removed' : ''}`, key:'bulk'};
+    if (changed.length === 1) return {label:`edits to “${changed[0].title}”`, key:'edit:' + changed[0].id};
+    if (changed.length) return {label:`changes to ${changed.length} questions`, key:'multi'};
+  }
+  const ca = JSON.parse(a.c), cb = JSON.parse(b.c), ch = Object.keys(Object.assign({}, ca, cb)).filter(k => JSON.stringify(ca[k]) !== JSON.stringify(cb[k]));
+  const g = UNDO_CFG.find(([ks]) => ks.some(k => ch.includes(k)));
+  return g ? {label:g[1], key:'cfg:' + g[2]} : {label:'test setup changes', key:'cfg:other'};
 }
-function undoTrack(){ // called after every save; records the previous bank state when the bank changed
-  const now = bankState(); if (UNDO.last === null){ UNDO.last = now; renderUndo(); return; }
-  if (now === UNDO.last) return;
-  const d = undoDescribe(JSON.parse(UNDO.last), JSON.parse(now)), t = Date.now();
-  if (!(d.key.startsWith('edit:') && d.key === UNDO.lastKey && t - UNDO.lastAt < 5000 && UNDO.stack.length)) { UNDO.stack.push({state:UNDO.last, label:d.label}); if (UNDO.stack.length > 40) UNDO.stack.shift(); }
+// typing in a field makes one undo step, not one per letter
+const undoTyping = () => { const a = document.activeElement; return !!a && (a.isContentEditable || a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|reset|range|file|color|image)$/i.test(a.type))); };
+function undoTrack(){ // called after every save; records the state before the change
+  const now = undoSnap(); if (UNDO.last === null){ UNDO.last = now; renderUndo(); return; }
+  if (undoSame(now, UNDO.last)) return;
+  const d = undoDescribe(UNDO.last, now), t = Date.now();
+  const merge = UNDO.stack.length && d.key === UNDO.lastKey && t - UNDO.lastAt < 5000 && (d.key.startsWith('edit:') || (d.key.startsWith('cfg:') && undoTyping()));
+  if (!merge){ UNDO.stack.push({state:UNDO.last, label:d.label}); if (UNDO.stack.length > 50) UNDO.stack.shift(); }
   UNDO.redo = []; UNDO.last = now; UNDO.lastAt = t; UNDO.lastKey = d.key; renderUndo();
 }
 function undoApply(fromStack, toStack, verb){
+  if (typeof pvDraft !== 'undefined' && pvDraft){ toast('Save or cancel the question you’re editing first, then Undo.'); return; }
+  if (saveT) saveNow(); // anything typed in the last moment is recorded first
   const e = fromStack.pop(); if (!e) return;
-  toStack.push({state:bankState(), label:e.label});
-  const st = JSON.parse(e.state); S.bank = st.bank.map(normalizeQuestion); S.config.selected = st.sel || S.bank.map(q => q.id);
-  if ('be' in st){ if (st.be) S.config.boxEdit = st.be; else delete S.config.boxEdit; if (st.bs) S.config.boxSize = st.bs; else delete S.config.boxSize; }
+  const fa = document.activeElement, fBar = fa && fa.closest ? fa.closest('.undo-bar') : null, fIn = fBar ? (fBar.closest('#toolbar') ? '#toolbar .undo-bar' : '#undo-bar') : '', fAct = fBar ? fa.dataset.act : '';
+  toStack.push({state:undoSnap(), label:e.label});
+  S.bank = JSON.parse(e.state.b).map(normalizeQuestion);
+  const cfg = JSON.parse(e.state.c); S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(isObj(cfg) ? cfg : {})); S.config.boxes = (S.config.boxes || []).map(normBox);
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
-  UNDO.last = bankState(); UNDO.lastKey = ''; S.dirty = true; saveSoon(); if (S.ui.ws === 'bank') renderBank(); else setWs(S.ui.ws); renderUndo();
+  regen(); UNDO.last = undoSnap(); UNDO.lastKey = ''; saveSoon();
+  if (S.ui.ws === 'bank') renderBank(); else setWs(S.ui.ws); renderUndo();
+  if (fIn){ const bar = $(fIn); const nb = bar && (bar.querySelector(`[data-act="${fAct}"]:not([disabled])`) || bar.querySelector('button:not([disabled])')); if (nb) nb.focus(); }
   toast(`${verb} ${e.label}`);
 }
 const doUndo = () => undoApply(UNDO.stack, UNDO.redo, 'Undid');
 const doRedo = () => undoApply(UNDO.redo, UNDO.stack, 'Redid');
-function renderUndo(){ const el = $('#undo-bar'); if (!el) return; const u = UNDO.stack[UNDO.stack.length - 1], r = UNDO.redo[UNDO.redo.length - 1];
-  el.innerHTML = `<button class="btn sm ghost" data-act="undo" ${u ? `title="Undo ${esc(u.label)} (Ctrl+Z)"` : 'disabled title="Nothing to undo"'}>↶ Undo</button><button class="btn sm ghost" data-act="redo" ${r ? `title="Redo ${esc(r.label)} (Ctrl+Shift+Z)"` : 'disabled title="Nothing to redo"'}>↷ Redo</button>`; }
+function undoBtnsHTML(cls = 'btn sm ghost'){ const u = UNDO.stack[UNDO.stack.length - 1], r = UNDO.redo[UNDO.redo.length - 1];
+  return `<button type="button" class="${cls} ub" data-act="undo" ${u ? `title="Undo ${esc(u.label)} (Ctrl+Z)" aria-label="Undo ${esc(u.label)}"` : 'disabled title="Nothing to undo" aria-label="Undo"'}>${ico('undo', 15)}<span>Undo</span></button><button type="button" class="${cls} ub" data-act="redo" ${r ? `title="Redo ${esc(r.label)} (Ctrl+Y)" aria-label="Redo ${esc(r.label)}"` : 'disabled title="Nothing to redo" aria-label="Redo"'}>${ico('redo', 15)}<span>Redo</span></button>`; }
+function renderUndo(){ $$('.undo-bar').forEach(el => { const f = document.activeElement, act = f && el.contains(f) ? f.dataset.act : ''; el.innerHTML = undoBtnsHTML(el.dataset.cls || undefined);
+  if (act){ const nb = el.querySelector(`[data-act="${act}"]:not([disabled])`) || el.querySelector('button:not([disabled])'); if (nb) nb.focus(); } }); }
 Object.assign(ACT, {undo:() => doUndo(), redo:() => doRedo()});
 document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' && e.key.toLowerCase() !== 'y') return;
@@ -8484,7 +8566,7 @@ async function bigUndo(){
   if (L.changed.some(k => now[k] !== L.after[k]) && !await confirmBox(`Undo ${L.label}?`, 'You changed more after that. Undo puts those parts back the way they were before, so the newer changes in them would be lost.', 'Undo', true)) return;
   L.changed.forEach(k => BIG_SET[k](bigParse(L.before[k])));
   Object.assign(S.ui, L.ui); if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
-  if (L.changed.includes('bank') || L.changed.includes('config')){ const st = bankState(), top = UNDO.stack[UNDO.stack.length - 1]; if (top && top.state === st) UNDO.stack.pop(); UNDO.last = st; UNDO.redo = []; UNDO.lastKey = ''; renderUndo(); }
+  if (L.changed.includes('bank') || L.changed.includes('config')){ const st = undoSnap(), top = UNDO.stack[UNDO.stack.length - 1]; if (top && undoSame(top.state, st)) UNDO.stack.pop(); UNDO.last = st; UNDO.redo = []; UNDO.lastKey = ''; renderUndo(); }
   S.dirty = true; S.statsDirty = true; saveNow(); setWs(S.ui.ws);
   toast(L.back, 'success');
 }
@@ -8523,7 +8605,7 @@ function tabsPull(force){
   if (!got.length) return false;
   TABS.n++;
   if (BIG.last && got.some(k => BIG.last.changed.includes(k))){ BIG.last = null; if (BIG.el){ BIG.el.remove(); BIG.el = null; } }
-  if (got.includes('bank') || got.includes('config')){ UNDO.stack = []; UNDO.redo = []; UNDO.last = bankState(); UNDO.lastKey = ''; }
+  if (got.includes('bank') || got.includes('config')){ UNDO.stack = []; UNDO.redo = []; UNDO.last = undoSnap(); UNDO.lastKey = ''; }
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
   S.dirty = true; S.statsDirty = true; TABS.redraw = 1;
   if (!force) tabsRedraw(); else setTimeout(tabsRedraw, 0);
@@ -9486,7 +9568,7 @@ function collectResponses(){
         if (it.type === 'true-false') choice = /^t/i.test(raw) ? 'T' : /^f/i.test(raw) ? 'F' : raw ? '?' : '';
         else if (it.type === 'multiple-choice' || it.type === 'multi-select'){ // store the option text, since letters change between versions
           const ls = lettersIn(raw); choice = ls.map(l => { const o = it.options.find(o => o.letter === l); return o ? o.plain : '?'; }).sort().join(' + '); }
-        const parts = it.type === 'numerical' && it.parts.length > 1 && st.over[it.num] == null ? (() => { const vals = raw.split(/[;|\n]/); return it.parts.map((p, i) => ({label:p.label, ok:withinTol(p, parseNum(vals[i]))})); })() : null;
+        const parts = it.type === 'numerical' && it.parts.length > 1 && st.over[it.num] == null ? (() => { const vals = raw.split(/[;|\n]/), sh = partShare(it); return it.parts.map((p, i) => ({label:p.label, ok:p.kind === 'choice' ? p.options.some(o => o.correct && o.letter === lettersIn(vals[i] || '')[0]) : p.kind === 'short' ? parseNum(vals[i]) >= sh[i] - 1e-9 : withinTol(p, parseNum(vals[i]))})); })() : null;
         const sname = String(st.name || '').trim() || 'Unnamed student', scls = st.className || src.cls || 'No class';
         recs.push({parts, type:it.type, pts:r.pts, max:it.points, std:String(it.standards || '').split(',').map(x => x.trim()).filter(Boolean), topic:it.topic, sid:sname.toLowerCase() + '|' + scls, skey:`${src.cfg.seed}|${v.letter}|${sname.toLowerCase()}`, qid:it.id, frac:it.points ? r.pts / it.points : 0, full:r.state === 'right', choice, correct:ik.type === 'true-false' ? (ik.answer ? 'T' : 'F') : (ik.options || []).filter(o => o.correct).map(o => o.plain).sort().join(' + '), adj:adj ? adj.mode : '',
           date:src.date, year:schoolYear(src.date), cls:st.className || src.cls || 'No class', test:src.title, seed:src.cfg.seed, lib:src.lib, ver:v.letter, student:st.name});
@@ -9967,7 +10049,7 @@ function init(){
   renderSymbar(); regen();
   setWs(['home','gen','games','grade','lib','data'].includes(S.ui.ws) ? S.ui.ws : 'bank');
   if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
-  UNDO.last = bankState(); renderUndo();
+  UNDO.last = undoSnap(); renderUndo();
   setupPanes();
   applySimple(); tourNudge();
   renderStorageMeter(); syncLoadHandle();
@@ -10834,7 +10916,7 @@ function pvRun(fn, b){
   if (ED.hit){ ED.hit = 0; pvRefresh(null, before, b); }
   return r;
 }
-function pvSameBtn(b){ let sel = `#preview .pv-form [data-act="${CSS.escape(b.dataset.act)}"]`; ['i', 'd', 'scope', 'l', 'v', 't', 'r'].forEach(k => { if (b.dataset[k] != null) sel += `[data-${k}="${CSS.escape(b.dataset[k])}"]`; }); return $(sel); }
+function pvSameBtn(b){ let sel = `#preview .pv-form [data-act="${CSS.escape(b.dataset.act)}"]`; ['i', 'j', 'd', 'scope', 'l', 'v', 't', 'r'].forEach(k => { if (b.dataset[k] != null) sel += `[data-${k}="${CSS.escape(b.dataset[k])}"]`; }); return $(sel); }
 // Keep the cursor in the editor on the preview when the page redraws for another reason, such as a picture or font finishing loading
 function pvFocusKeep(){
   const a = document.activeElement; if (!pvDraft || !a || !a.closest || !a.closest('#preview .pv-form')) return null;
@@ -10872,7 +10954,7 @@ function pvField(el){
   const d = pvDraft, q = d.q, path = el.dataset.q;
   boxKindSync(q, path, el.value);
   setPath(q, path, readVal(el));
-  if (path === 'type') ensureTypeFields(q);
+  if (path === 'type' || /^parts\.\d+\.kind$/.test(path)) ensureTypeFields(q);
   if (path === 'image.mode' && q.image.mode === 'template' && !DIAGRAMS[q.image.template]) q.image.template = 'inclined-plane';
   if (/^(boxes\.|fillPage$|parts\.\d+\.space\.)/.test(path)) d.boxes = 1;
   if (el.hasAttribute('data-rerender') || path === 'type' || path === 'image.src'){ pvRefresh(el); return; }
@@ -12597,7 +12679,7 @@ function gpAnswerHTML(inst){
     inst.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
     let sc = null; try { sc = instScope(inst); } catch {}
     const multi = inst.parts.length > 1;
-    return `<div class="gp-cans"><span class="gp-al">Answer</span><div class="gp-alist">${inst.parts.map(p => { let how = ''; try { if (sc && p.raw && p.raw.expr && !/^\s*[A-Za-z_]\w*\s*$/.test(p.raw.expr)) how = exprHTML(p.raw.expr, sc, {units, dec}); } catch {} return `<div class="gp-arow">${multi ? `<span class="gp-apl">(${esc(p.label)})</span>` : ''}<span class="gp-aval">${texWrap(texQty(p.display, p.units))}</span>${how ? `<span class="gp-how"><span class="gp-eq" aria-hidden="true">=</span>${how}</span>` : ''}</div>`; }).join('')}</div></div>`;
+    return `<div class="gp-cans"><span class="gp-al">Answer</span><div class="gp-alist">${inst.parts.map(p => { let how = ''; try { if (sc && p.raw && p.raw.expr && !/^\s*[A-Za-z_]\w*\s*$/.test(p.raw.expr)) how = exprHTML(p.raw.expr, sc, {units, dec}); } catch {} return `<div class="gp-arow">${multi ? `<span class="gp-apl">(${esc(p.label)})</span>` : ''}<span class="gp-aval">${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : texWrap(texQty(p.display, p.units))}</span>${how ? `<span class="gp-how"><span class="gp-eq" aria-hidden="true">=</span>${how}</span>` : ''}</div>`; }).join('')}</div></div>`;
   }
   return `<div class="gp-cans"><span class="gp-al">Answer</span><div class="gp-alist"><div class="gp-arow"><span class="gp-aval">${keyAnswer(inst)}</span></div></div></div>`;
 }
@@ -13029,13 +13111,14 @@ function bdSteps(inst){
   if (inst.type === 'numerical'){
     const sc = instScope(inst);
     inst.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
-    steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-final-list">${inst.parts.map(p => `<div class="bd-fa">${inst.parts.length > 1 ? `<span class="bd-fl">(${esc(p.label)})</span>` : ''}<span class="bd-box">${p.display}${p.units ? ' ' + esc(p.units) : ''}</span></div>`).join('')}</div>`, ans:1, top:1});
+    steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-final-list">${inst.parts.map(p => `<div class="bd-fa">${inst.parts.length > 1 ? `<span class="bd-fl">(${esc(p.label)})</span>` : ''}<span class="bd-box">${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')}</span></div>`).join('')}</div>`, ans:1, top:1});
     if (inst.explanation) steps.push({t:ico('bulb', 18) + ' The big idea', h:`<div class="bd-idea">${inst.explanation}</div>`});
     const known = inst.vars.filter(v => v.word === undefined);
     if (known.length) steps.push({t:ico('list', 18) + ' What we know', h:`<div class="bd-given">${known.map(v => `<span class="bd-chip">${texGiven(v)}</span>`).join('')}</div>`});
     const multi = inst.parts.length > 1;
     inst.parts.forEach(p => {
       const lead = multi ? `Part (${esc(p.label)}) · ` : '';
+      if (p.kind === 'short' || p.kind === 'choice'){ steps.push({t:`${lead}${ico('target', 18)} ${p.kind === 'short' ? 'Model answer' : 'Answer'}`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-box">${partAnsHTML(p)}</div>`, ans:1}); return; }
       steps.push({t:`${lead}${ico('pencil', 18)} Pick the equation`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-eq">${exprHTML(p.raw.expr)}</div>`});
       steps.push({t:`${lead}${ico('hash', 18)} Plug in the numbers, with units`, h:`<div class="bd-eq">${exprHTML(p.raw.expr, sc, {units, dec})}</div>`});
       if (m.hideUnits && p.units){
@@ -13773,7 +13856,7 @@ function practiceRun(data, root){
   function gOpen(k, quiet){
     const R = gRec(); k = Math.max(0, Math.floor(+k || 0)); R.k = k; save();
     const q = gQ(k); cur = {q, inst:mk(q, gSeed(k)), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null, gk:k};
-    render(); if (quiet) return; window.scrollTo(0, 0); const f = $('.pr-in') || $('input[name=pr-o]'); if (f) f.focus({preventScroll:true});
+    render(); if (quiet) return; window.scrollTo(0, 0); const f = firstField(); if (f) f.focus({preventScroll:true});
   }
   function gMark(v){ const R = gRec(); if (cur && cur.gk != null && R.marks[cur.gk] !== 'ok') R.marks[cur.gk] = v; save(); }
   function gAfter(){
@@ -13796,7 +13879,8 @@ function practiceRun(data, root){
   const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; return it; };
   // leaving a problem before it is solved or its answer is shown uses up a skip
   const isOpen = () => cur && !cur.solved && !cur.shown;
-  const multiPart = it => it && it.type === 'numerical' && it.parts.length > 1;
+  const multiPart = it => it && it.type === 'numerical' && (it.parts.length > 1 || it.parts.some(p => p.kind && p.kind !== 'calc'));
+  const firstField = () => $$('.pr-form .pr-in, .pr-form input[type=radio]').find(x => !x.disabled);
   const partState = () => cur.pt || (cur.pt = cur.inst.parts.map(() => ({tries:0, ok:false, out:false, fb:'', v:''})));
   function trySkip(){
     if (G() || !isOpen()) return true;
@@ -13825,7 +13909,7 @@ function practiceRun(data, root){
     if (!q) return;
     const sd = seed(); lastId = q.id; cur = {q, inst:mk(q, sd), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
     st.open = {id:q.id, seed:sd, tries:0}; save();
-    render(); const f = $('.pr-in'); if (f) f.focus();
+    render(); const f = firstField(); if (f) f.focus();
   }
   function deck(){
     const ids = items.map(q => q.id);
@@ -13856,7 +13940,13 @@ function practiceRun(data, root){
   // Hint: the teacher's hint on the question, or for a calculation, the equation to start from
   function hintFor(it){
     if (it.hintText) return it.hintText;
-    if (it.type === 'numerical' && it.parts.length){ const p0 = it.parts.find((p, i) => !cur || !cur.vals || !(cur.vals.cls[i] || '').includes(' ok')) || it.parts[0]; return `Start from this equation${it.parts.length > 1 ? ` for part (${esc(p0.label)})` : ''}: <span class="pr-eq">${exprHTML(p0.raw.expr)}</span>`; }
+    if (it.type === 'numerical' && it.parts.length){ const done = i => cur && cur.pt ? !!(cur.pt[i] && (cur.pt[i].ok || cur.pt[i].out)) : !!(cur && cur.vals && (cur.vals.cls[i] || '').includes(' ok'));
+      const p0 = it.parts.find((p, i) => p.kind === 'calc' && !done(i)) || (it.parts.every((p, i) => p.kind !== 'calc' || done(i)) ? null : it.parts.find(p => p.kind === 'calc'));
+      if (p0) return `Start from this equation${it.parts.length > 1 ? ` for part (${esc(p0.label)})` : ''}: <span class="pr-eq">${exprHTML(p0.raw.expr)}</span>`;
+      const c0 = it.parts.find((p, i) => p.kind === 'choice' && !done(i)), w = c0 ? c0.options.filter(o => !o.correct) : [];
+      if (c0 && w.length > 1) return `For part (${esc(c0.label)}), you can rule out choice <b>${esc(w[(it.seed || 0) % w.length].letter)}</b>.`;
+      if (it.parts.some((p, i) => p.kind === 'short' && !done(i))) return 'For a written answer, use the physics words from the question and give the reason, not just the result.';
+      return ''; }
     if (it.type === 'multiple-choice'){ const w = it.options.filter(o => !o.correct); if (w.length > 1){ const o = w[(it.seed || 0) % w.length] || w[0]; return `You can rule out choice <b>${esc(o.letter)}</b>. Think about why it doesn't fit, then pick from the rest.`; } }
     if (it.type === 'multi-select'){ const n = it.options.filter(o => o.correct).length; return `There ${n === 1 ? 'is 1 correct choice' : 'are ' + n + ' correct choices'}. Check each one on its own.`; }
     if (it.type === 'true-false') return 'Read the statement word by word. A single word like "always", "never" or "only" can make it false.';
@@ -13864,7 +13954,11 @@ function practiceRun(data, root){
     return '';
   }
   function inputsHTML(it){
-    if (it.type === 'numerical' && it.parts.length > 1 && cur && it === cur.inst){ const pt = partState(); return it.parts.map((p, i) => { const S1 = pt[i], lock = S1.ok || S1.out || cur.solved || cur.shown; return `<div class="pr-row pr-row-m"><label class="pr-lbl" for="pr-in-${i}">${esc(p.label)})</label><input class="pr-in" id="pr-in-${i}" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer for part ${esc(p.label)}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span>${lock ? '<span></span>' : `<button type="button" class="pr-btn pr-pchk" data-a="checkpart" data-i="${i}">Check ${esc(p.label)}</button>`}<div class="pr-pfb" data-pf="${i}" role="status" aria-live="polite">${S1.fb || ''}</div></div>`; }).join(''); }
+    if (multiPart(it) && cur && it === cur.inst){ const pt = partState(), many = it.parts.length > 1; return it.parts.map((p, i) => { const S1 = pt[i], lock = S1.ok || S1.out || cur.solved || cur.shown, pl = esc(p.label);
+      const btn = lock || !many ? '<span></span>' : `<button type="button" class="pr-btn pr-pchk" data-a="checkpart" data-i="${i}">${p.kind === 'short' ? `Done with ${pl}` : `Check ${pl}`}</button>`, fb = `<div class="pr-pfb" data-pf="${i}" role="status" aria-live="polite">${S1.fb || ''}</div>`;
+      if (p.kind === 'choice') return `<div class="pr-row pr-row-m pr-row-c"><span class="pr-lbl" id="pr-l-${i}">${pl})</span><div class="pr-opts pr-popts" role="radiogroup" aria-labelledby="pr-l-${i}">${p.options.map(o => `<label class="pr-opt"><input type="radio" name="pr-o-${i}" value="${o.letter}" data-i="${i}" aria-label="Part ${pl}, choice ${o.letter}"><b>${o.letter}</b></label>`).join('')}</div><span class="pr-mark" data-m="${i}"></span>${btn}${fb}</div>`;
+      if (p.kind === 'short') return `<div class="pr-row pr-row-m pr-row-s"><label class="pr-lbl" for="pr-in-${i}">${pl})</label><textarea class="pr-in pr-ta" id="pr-in-${i}" rows="3" maxlength="2000" data-i="${i}" aria-label="Your answer for part ${pl}" placeholder="Write your answer"></textarea><span class="pr-mark" data-m="${i}"></span>${btn}${fb}</div>`;
+      return `<div class="pr-row pr-row-m"><label class="pr-lbl" for="pr-in-${i}">${esc(p.label)})</label><input class="pr-in" id="pr-in-${i}" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer for part ${esc(p.label)}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span>${btn}<div class="pr-pfb" data-pf="${i}" role="status" aria-live="polite">${S1.fb || ''}</div></div>`; }).join(''); }
     if (it.type === 'numerical') return it.parts.map((p, i) => `<label class="pr-row"><span class="pr-lbl">${it.parts.length > 1 ? esc(p.label) + ')' : 'Answer'}</span><input class="pr-in" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer${it.parts.length > 1 ? ' for part ' + esc(p.label) : ''}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span></label>`).join('');
     if (it.type === 'multiple-choice' || it.type === 'multi-select') return `<div class="pr-opts" role="group" aria-label="Choices">${it.options.map(o => `<label class="pr-opt"><input type="${it.type === 'multi-select' ? 'checkbox' : 'radio'}" name="pr-o" value="${o.letter}"><b>${o.letter}</b></label>`).join('')}</div>`;
     if (it.type === 'true-false') return `<div class="pr-opts" role="group" aria-label="True or false"><label class="pr-opt"><input type="radio" name="pr-o" value="T"><b>True</b></label><label class="pr-opt"><input type="radio" name="pr-o" value="F"><b>False</b></label></div>`;
@@ -13877,7 +13971,7 @@ function practiceRun(data, root){
       const sc = instScope(it), units = {}, dec = {}; it.vars.forEach(v => { units[v.name] = v.unit; dec[v.name] = v.d; }); it.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
       const known = it.vars.filter(v => v.word === undefined);
       if (known.length) h += `<div class="pr-sub">What we know</div><div class="pr-given">${known.map(v => `<span class="pr-gv">${texGiven(v)}</span>`).join('')}</div>`;
-      h += `<div class="pr-sub">How to get it</div><ol class="pr-steps2">` + it.parts.map(p => `<li>${it.parts.length > 1 ? `<b>Part (${esc(p.label)})</b> ` : ''}Start from the equation, plug in the numbers with units, then solve:${texChain(p, it)}</li>`).join('') + `</ol>`;
+      h += `<div class="pr-sub">How to get it</div><ol class="pr-steps2">` + it.parts.map(p => `<li>${it.parts.length > 1 ? `<b>Part (${esc(p.label)})</b> ` : ''}${p.kind && p.kind !== 'calc' ? '' : 'Start from the equation, plug in the numbers with units, then solve:'}${texChain(p, it)}</li>`).join('') + `</ol>`;
     }
     if (it.type === 'multiple-choice' || it.type === 'multi-select'){ const w = it.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) h += `<div class="pr-sub">Why</div><div>${w.join(' ')}</div>`; }
     if (it.explanation) h += `<div class="pr-sub">Explanation</div><div>${it.explanation}</div>`;
@@ -13905,8 +13999,8 @@ function practiceRun(data, root){
     const canEx = O.example && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
     const canReveal = !done && O.reveal !== 'never' && (!limited() ? cur.tries >= (+O.revealAfter || 3) : O.reveal === 'button' && cur.tries >= (+O.revealAfter || 3));
     const left = limited() ? Math.max(0, +O.attempts - cur.tries) : null;
-    root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}<div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
-      <form class="pr-form${done ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done ? '' : `<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
+    root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}<div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
+      <form class="pr-form${done ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done ? '' : `<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) && it.parts.length > 1 ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
@@ -13916,14 +14010,16 @@ function practiceRun(data, root){
       ${foot()}`;
     restore();
   }
-  function snap(){ const f = $('.pr-form'); if (!f) return; cur.vals = {v:$$('.pr-in', f).map(x => x.value), sel:$$('input[name=pr-o]', f).map(x => x.checked), m:$$('.pr-mark', f).map(x => x.textContent), cls:$$('.pr-in', f).map(x => x.className)}; }
+  function snap(){ const f = $('.pr-form'); if (!f) return; cur.vals = {v:$$('.pr-in', f).map(x => x.value), sel:$$('input[name=pr-o]', f).map(x => x.checked), m:$$('.pr-mark', f).map(x => x.textContent), cls:$$('.pr-in', f).map(x => x.className), ps:$$('input[name^="pr-o-"]', f).map(x => x.checked)}; }
   function restore(){
     const f = $('.pr-form'); if (!f || !cur || !cur.vals) { if (f && cur && (cur.solved || cur.shown)) $$('input', f).forEach(x => { x.disabled = true; }); return; }
     const V = cur.vals, lock = cur.solved || cur.shown;
     $$('.pr-in', f).forEach((x, i) => { x.value = V.v[i] ?? ''; x.className = V.cls[i] || x.className; x.disabled = lock; });
     $$('input[name=pr-o]', f).forEach((x, i) => { x.checked = !!V.sel[i]; x.disabled = lock; });
     $$('.pr-mark', f).forEach((x, i) => { x.textContent = V.m[i] || ''; });
-    if (cur.pt) $$('.pr-in', f).forEach((x, i) => { const S1 = cur.pt[i]; if (S1 && (S1.ok || S1.out)) x.disabled = true; });
+    $$('input[name^="pr-o-"]', f).forEach((x, i) => { x.checked = !!(V.ps || [])[i]; x.disabled = lock; });
+    if (cur.pt) $$('.pr-in, input[name^="pr-o-"]', f).forEach(x => { const S1 = cur.pt[+x.dataset.i]; if (S1 && (S1.ok || S1.out)) x.disabled = true; if (S1 && x.classList.contains('pr-in') && !V.cls.length) x.classList.toggle('ok', !!S1.ok), x.classList.toggle('bad', !S1.ok && !!S1.out); });
+    if (cur.pt) cur.inst.parts.forEach((p, i) => { const S1 = cur.pt[i]; if (p.kind !== 'choice' || !S1 || !(S1.ok || S1.out || lock)) return; $$(`input[name="pr-o-${i}"]`, f).forEach(x => { const l = x.closest('.pr-opt'), right = p.options.some(o => o.correct && o.letter === x.value); if (right) l.classList.add('right'); else if (x.checked) l.classList.add('wrong'); }); });
     if (lock && (cur.inst.type === 'multiple-choice' || cur.inst.type === 'multi-select' || cur.inst.type === 'true-false')){
       const right = cur.inst.type === 'true-false' ? [cur.inst.answer ? 'T' : 'F'] : cur.inst.options.filter(o => o.correct).map(o => o.letter);
       $$('.pr-opt', f).forEach(l => { const inp = $('input', l); if (right.includes(inp.value)) l.classList.add('right'); else if (inp.checked) l.classList.add('wrong'); });
@@ -13931,13 +14027,22 @@ function practiceRun(data, root){
   }
   function checkParts(idxs){
     const it = cur.inst, f = $('.pr-form'); if (!f) return;
-    const pt = partState(), ins = $$('.pr-in', f), T = tStat(cur.q);
+    const pt = partState(), T = tStat(cur.q), field = i => $(`.pr-in[data-i="${i}"]`, f), picked = i => { const r = $(`input[name="pr-o-${i}"]:checked`, f); return r ? r.value : ''; };
+    const valOf = i => it.parts[i].kind === 'choice' ? picked(i) : ((field(i) || {}).value || '').trim();
     idxs = idxs.filter(i => !pt[i].ok && !pt[i].out);
-    const filled = idxs.filter(i => ins[i] && ins[i].value.trim());
-    if (!filled.length){ cur.feedback = `<span class="pr-warn">${idxs.length === 1 ? 'Enter an answer for that part first.' : 'Enter an answer first.'}</span>`; $('.pr-fb').innerHTML = cur.feedback; return; }
+    const filled = idxs.filter(i => valOf(i));
+    if (!filled.length){ const p1 = idxs.length === 1 ? it.parts[idxs[0]] : null; cur.feedback = `<span class="pr-warn">${p1 && p1.kind === 'choice' ? 'Pick a choice for that part first.' : p1 && p1.kind === 'short' ? 'Write your answer for that part first.' : idxs.length === 1 ? 'Enter an answer for that part first.' : 'Enter an answer first.'}</span>`; $('.pr-fb').innerHTML = cur.feedback; return; }
     let decoyHit = false, anyMiss = false; T.tried++;
-    filled.forEach(i => { const x = ins[i], v = parseNum(x.value), p = it.parts[i], P1 = pt[i]; P1.tries++; P1.v = x.value;
-      const ok = withinTol(p, v), mk = $(`[data-m="${i}"]`, f);
+    filled.forEach(i => { const p = it.parts[i], P1 = pt[i], raw = valOf(i), x = field(i), mk = $(`[data-m="${i}"]`, f); P1.tries++; P1.v = raw.slice(0, 2000);
+      if (p.kind === 'short'){ P1.ok = true; P1.fb = `<span class="pr-ok">✓ Done.</span> ${p.model ? `Check yours against the model answer: <span class="pr-model">${p.model}</span>` : 'There’s no model answer for this part, so compare yours with your notes.'}`; return; }
+      if (p.kind === 'choice'){ const ok = p.options.some(o => o.correct && o.letter === raw); if (mk) mk.textContent = ok ? '✓' : '✗';
+        if (ok){ P1.ok = true; P1.fb = '<span class="pr-ok">✓ Correct</span>'; return; }
+        anyMiss = true;
+        if (limited() && P1.tries >= +O.attempts){ P1.out = true; P1.fb = `<span class="pr-bad">Out of attempts.</span> The answer is <b>${esc(p.plain)}</b>.`; }
+        else { const l = limited() ? +O.attempts - P1.tries : null; P1.fb = `<span class="pr-bad">Not yet.</span> Read each choice again.${l != null ? ` ${l} attempt${l === 1 ? '' : 's'} left for this part.` : ''}`; }
+        return; }
+      const v = parseNum(raw);
+      const ok = withinTol(p, v);
       if (mk) mk.textContent = ok ? '✓' : '✗'; x.classList.toggle('ok', ok); x.classList.toggle('bad', !ok);
       if (ok){ P1.ok = true; P1.fb = '<span class="pr-ok">✓ Correct</span>'; return; }
       anyMiss = true;
@@ -13964,7 +14069,7 @@ function practiceRun(data, root){
     save(); snap(); if (complete()){ render(); window.scrollTo(0, 0); return; }
     render();
     if (cur.shown){ const sl = $('.pr-sol'); if (sl) sl.scrollIntoView({behavior:'smooth', block:'start'}); }
-    const nb = cur.solved || cur.shown ? $('[data-a=next]') : ($('.pr-in.bad:not(:disabled)') || $$('.pr-in').find(x => !x.disabled)); if (nb) nb.focus({preventScroll:!!cur.shown});
+    const nb = cur.solved || cur.shown ? $('[data-a=next]') : ($('.pr-in.bad:not(:disabled)') || firstField()); if (nb) nb.focus({preventScroll:!!cur.shown});
   }
   function check(){
     if (multiPart(cur.inst)) return checkParts(cur.inst.parts.map((_, i) => i));
@@ -14004,7 +14109,7 @@ function practiceRun(data, root){
   root.addEventListener('submit', e => { e.preventDefault();
     if (e.target.dataset.f === 'group'){ const raw = $('#pr-gc').value.trim().toUpperCase().replace(/\s+/g, ' '), c = gNorm(raw); if (c.length < 3){ $('#pr-gerr').textContent = 'Use at least 3 letters or numbers, the same ones everyone in your group types.'; $('#pr-gc').focus(); return; } st.gcode = c; st.gshow = raw.slice(0, 24); st.mode = 'group'; save(); gOpen(gRec().k); return; }
     if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '); if (v.length < 2) return; st.name = v; st.started = st.started || new Date().toISOString(); save(); render(); return; }
-    const ae = document.activeElement; if (cur && multiPart(cur.inst) && ae && ae.classList.contains('pr-in') && ae.dataset.i != null){ checkParts([+ae.dataset.i]); return; }
+    const ae = document.activeElement; if (cur && multiPart(cur.inst) && cur.inst.parts.length > 1 && ae && (ae.classList.contains('pr-in') || ae.type === 'radio') && ae.dataset.i != null){ checkParts([+ae.dataset.i]); return; }
     check(); });
   root.addEventListener('change', e => { const t = e.target; if (t && t.matches && t.matches('[data-gk]') && G()) gOpen(+t.value); });
   root.addEventListener('click', e => {
@@ -14067,7 +14172,7 @@ function practiceRun(data, root){
   root._cur = () => cur;
   setTimeout(rateFlush, 1500);
   function openSolo(){ cur = null;
-    if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; if (st.open.pt && multiPart(cur.inst) && st.open.pt.length === cur.inst.parts.length){ cur.pt = st.open.pt; cur.vals = {v:cur.pt.map(x => x.ok || x.out ? x.v : ''), sel:[], m:cur.pt.map(x => x.ok ? '✓' : x.out ? '✗' : ''), cls:cur.pt.map(x => 'pr-in' + (x.ok ? ' ok' : x.out ? ' bad' : ''))}; } } }
+    if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; if (st.open.pt && multiPart(cur.inst) && st.open.pt.length === cur.inst.parts.length){ cur.pt = st.open.pt; const P = cur.inst.parts; cur.vals = {v:cur.pt.filter((x, i) => P[i].kind !== 'choice').map(x => x.ok || x.out ? x.v : ''), sel:[], m:cur.pt.map((x, i) => P[i].kind === 'short' ? '' : x.ok ? '✓' : x.out ? '✗' : ''), cls:[], ps:[].concat(...P.map((p, i) => p.kind === 'choice' ? p.options.map(o => !!(cur.pt[i].ok || cur.pt[i].out) && cur.pt[i].v === o.letter) : []))}; } } }
   }
   if (G()) gOpen(gRec().k, true); else { openSolo(); render(); }
 }
@@ -14086,6 +14191,10 @@ body.pr-body{display:block!important;height:auto!important;min-height:100vh;min-
 .pr-row.pr-row-m{grid-template-columns:3em minmax(0,200px) minmax(3em,max-content) 1.5em max-content 1fr;margin-bottom:4px}
 .pr-row-m .pr-pchk{padding:6px 12px;font-size:14px}
 .pr-pfb{grid-column:2/-1;font-size:14px;min-height:0}.pr-pfb:empty{display:none}
+.pr-row-m .pr-popts{grid-column:2/4}.pr-row-m .pr-popts .pr-opt{padding:6px 12px}
+.pr-row.pr-row-s{align-items:start}.pr-row-s .pr-lbl{padding-top:9px}.pr-row-s .pr-ta{grid-column:2/-1;width:100%;box-sizing:border-box;min-height:5.2em;resize:vertical;font:16px/1.45 Inter,system-ui,sans-serif}.pr-row-s .pr-mark{display:none}.pr-row-s .pr-pchk{grid-column:2/-1;justify-self:start}
+.pr-model{display:block;margin-top:4px;padding:8px 10px;border-left:3px solid #2f9e5b;background:#f3fbf6;border-radius:0 8px 8px 0;color:#14161b}
+.pr-paper .part-x.salines{display:none}
 @media (max-width:560px){.pr-row.pr-row-m{grid-template-columns:2.4em minmax(0,1fr) auto 1.2em}.pr-row-m .pr-pchk{grid-column:2/-1;justify-self:start}}
 .pr-nocopy .pr-paper,.pr-nocopy .pr-ex{-webkit-user-select:none;user-select:none}
 .pr-chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -14213,7 +14322,7 @@ async function practiceDialog(units){
         ${F2('Due date (optional)', `<input class="inp" type="date" id="pp-due">`)}
         <label class="tog sm:col-span-3"><input type="checkbox" id="pp-first"><span>Only count problems right on the first try</span></label>
       </div>
-      <label class="tog"><input type="radio" name="pp-kind" value="set" id="pp-set"><span><b>Practice set, no certificate</b> <span class="help">No name needed. The page goes through every problem once and keeps going until the student runs out of problems or stops. At the end they see how they did and can redo the ones they missed.</span></span></label></fieldset>
+      <label class="tog"><input type="radio" name="pp-kind" value="set" id="pp-set"><span><b>Practice set, no certificate</b> <span class="help">No name needed. The page goes through every problem once and keeps going until the student runs out of problems or stops. At the end they see how they did and can redo the ones they missed. Students can skip as many problems as they like, unless you pick a limit under Skips allowed.</span></span></label></fieldset>
     <fieldset class="fld"><legend class="fld-l">Study groups</legend><label class="tog"><input type="checkbox" id="pp-grp" checked><span><b>Let students study in a group, too</b> <span class="help">Students pick “On my own” or “With a group”. Everyone who types the same group code gets the same problems with the same numbers, so they can work them out together and compare. Group problems don’t count toward a student’s own progress or the certificate.</span></span></label></fieldset>
     <fieldset class="fld"><legend class="fld-l">Heat ratings</legend>${heatURL() ? `<label class="tog"><input type="checkbox" id="pp-rt" checked><span><b>Ask students how spicy each problem felt</b> <span class="help">After each problem they can tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names attached, and you see them in Data → Ratings.</span></span></label>` : `<div class="flex items-center gap-3 flex-wrap"><span class="help flex-1">Students can rate each problem mild, medium or spicy once you connect a ratings sheet. It’s a one-time, 3-minute setup.</span><button class="btn sm" type="button" id="pp-heat">Set up ratings…</button></div>`}</fieldset>
     <p class="help m-0">Calculation, multiple-choice, true/false and fill-in questions are included. Matching, ranking, labeling and short answer stay on paper.</p></div>`,
@@ -14238,7 +14347,10 @@ async function practiceDialog(units){
       const note = () => { const at = +$('#pp-att', root).value, rv = $('#pp-rev', root).value; $('#pp-reva', root).disabled = !(rv === 'button' || (at === 0 && rv !== 'never')); const nv = $('#pp-rev', root).querySelector('[value=never]'); nv.disabled = at > 0; if (at > 0 && rv === 'never') $('#pp-rev', root).value = 'auto';
         const sk = +$('#pp-skip', root).value, ai = $('#pp-ai', root).value, skTxt = (sk < 0 ? ' They can skip as many problems as they like.' : sk === 0 ? ' They can’t skip a problem.' : ` They can skip ${sk} problem${sk === 1 ? '' : 's'} in the whole set.`) + (ai === 'decoy' ? ' If they copy a problem (say, into an AI chatbot), the copy has different numbers, and an answer worked from it is counted on the certificate.' : ai === 'block' ? ' Copying problem text is blocked.' : '');
         $('#pp-exp-note', root).textContent = (at > 0 ? `Students get ${at} ${at === 1 ? 'try' : 'tries'}. After the last one they see the correct answer with the steps and explanation, then go on to a new problem.` : `Students can keep trying until they get it${$('#pp-rev', root).value === 'never' ? '. The answer is never shown' : `, and can show the answer after ${$('#pp-reva', root).value} miss${$('#pp-reva', root).value === '1' ? '' : 'es'}`}.`) + skTxt; };
-      ['#pp-att', '#pp-rev', '#pp-reva', '#pp-skip', '#pp-ai'].forEach(s => { $(s, root).addEventListener('change', note); }); note(); }});
+      ['#pp-att', '#pp-rev', '#pp-reva', '#pp-skip', '#pp-ai'].forEach(s => { $(s, root).addEventListener('change', note); }); note();
+      const skSel = $('#pp-skip', root); skSel.addEventListener('change', () => { skSel.dataset.touched = '1'; });
+      const skDef = () => { if (skSel.dataset.touched) return; skSel.value = $('#pp-set', root).checked ? '-1' : '3'; note(); };
+      $('#pp-on', root).addEventListener('change', skDef); $('#pp-set', root).addEventListener('change', skDef); }});
   if (r === '__cc') return certCheckDialog();
   if (r === '__heat'){ if (await heatSetupDialog()) return practiceDialog(); return; }
   if (!r) return;
@@ -14251,21 +14363,21 @@ async function practiceDialog(units){
   const code = await packPractice(dataLink), base = siteURL(), link = base ? `${base}#practice=${code}` : '';
   const fname = r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) + '.html';
   await modal({title:'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
-    ${r.mode === 'set' ? `<div class="ok-box"><b>Practice set, no certificate:</b> students go through all ${dataFile.items.length} problems once, can stop any time, and see how they did at the end, with a button to redo the ones they missed.</div>` : ''}
+    ${r.mode === 'set' ? `<div class="ok-box"><b>Practice set, no certificate:</b> students go through all ${dataFile.items.length} problems once, can stop any time, ${+r.opts.skips < 0 ? 'can skip as many as they like' : +r.opts.skips === 0 ? 'can’t skip a problem' : `can skip ${+r.opts.skips} problem${+r.opts.skips === 1 ? '' : 's'}`}, and see how they did at the end, with a button to redo the ones they missed.</div>` : ''}
     ${r.assign ? `<div class="ok-box"><b>Assignment:</b> ${r.assign.goal === 'count' ? `solve ${r.assign.n} problem${r.assign.n === 1 ? '' : 's'}${r.assign.firstTry ? ' right on the first try' : ''}` : r.assign.goal === 'all' ? `solve all ${dataFile.items.length} problems (one they miss comes back later with new numbers)` : 'master every topic'}${r.assign.due ? `, due ${esc(r.assign.due)}` : ''}. Students save a certificate with a verification code; check one any time with <b>Check a certificate</b> on the Student practice page window.</div>` : ''}
     ${r.group ? '<p class="m-0">Students choose <b>On my own</b> or <b>With a group</b>. A group types one shared code (the page can make one), and everyone in it gets the same problems with the same numbers.</p>' : ''}
     <p class="m-0"><b>${dataFile.items.length} questions</b> in ${new Set(dataFile.items.map(q => q.topic)).size} topic${new Set(dataFile.items.map(q => q.topic)).size === 1 ? '' : 's'}. Share it either way:</p>
     <div class="boxrow"><b>1. A link</b><span class="help">Post it in Google Classroom as Material, or send it by email. It opens PhysGen in practice mode, and students never see your bank or grades.${link ? '' : ' It needs your site’s web address (for example your GitHub Pages address), because this preview can’t be shared.'}</span>
       ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button></div>${link.length > 8000 ? '<span class="help">This link is long. If your LMS cuts it off, share the file instead.</span>' : ''}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://yourname.github.io/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
-    ${r.assign && link ? `<div class="boxrow" id="pp-set-row"><b>Also: the same set with no certificate</b><span class="help">Same problems and settings, but no name or certificate. It goes through every problem once, then shows how the student did. Good for review before a test.</span><div><button class="btn sm" data-mi-v="mkset">Make the no-certificate version</button></div></div>` : ''}
+    ${r.assign && link ? `<div class="boxrow" id="pp-set-row"><b>Also: the same set with no certificate</b><span class="help">Same problems and settings, but no name or certificate. It goes through every problem once, then shows how the student did. Good for review before a test.</span><div class="flex flex-wrap items-center gap-2">${+r.opts.skips >= 0 ? `<label class="tog"><span>Skips</span><select class="inp" id="pp-set-skip" style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px"><option value="-1" selected>Unlimited</option><option value="same">Same as the assignment (${+r.opts.skips === 0 ? 'none' : +r.opts.skips})</option></select></label>` : ''}<button class="btn sm" data-mi-v="mkset">Make the no-certificate version</button></div></div>` : ''}
     <div class="boxrow"><b>2. A file</b><span class="help">One HTML file that works offline. Upload it to Google Drive or your LMS as an attachment students download and open in a browser.${framed ? ' Downloads are blocked in this preview; use the site itself to download.' : ''}</span><div><button class="btn sm" data-mi-v="file">Download ${esc(fname)}</button></div></div></div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = async () => { const v = b.dataset.miV;
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
       if (v === 'try') window.open(link, '_blank');
       if (v === 'gc'){ if (link.length > 6000){ await copyText(link); toast('Link copied. It’s long, so paste it into a Classroom post: Classwork → Create → Material → Link.', 'success'); } else window.open('https://classroom.google.com/share?url=' + encodeURIComponent(link), '_blank', 'noopener'); }
       if (v === 'file'){ if (!download(fname, practiceFileHTML(dataFile), 'text/html')) toast('Download blocked here', 'error'); }
-      if (v === 'mkset'){ const o2 = Object.assign({}, o, {assign:null, mode:'set', id:hashStr(o.id + '|set')}), link2 = `${base}#practice=${await packPractice(practiceData(qs, Object.assign({forLink:true}, o2)))}`, row = $('#pp-set-row', root);
-        if (row){ row.innerHTML = `<b>Also: the same set with no certificate</b><span class="help">Post this one as Material for review. No name or certificate; it goes through every problem once.</span><textarea class="inp mono" id="pp-link2" readonly rows="3" style="font-size:12px">${esc(link2)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-x="c2">Copy link</button><button class="btn sm" data-x="t2">Try it</button><button class="btn sm" data-x="f2">Download as a file</button></div>`;
+      if (v === 'mkset'){ const skS = $('#pp-set-skip', root), unl = !skS || skS.value === '-1', o2 = Object.assign({}, o, {assign:null, mode:'set', id:hashStr(o.id + '|set' + (unl ? '' : '|same')), opts:Object.assign({}, o.opts, unl ? {skips:-1, skip:true} : {})}), link2 = `${base}#practice=${await packPractice(practiceData(qs, Object.assign({forLink:true}, o2)))}`, row = $('#pp-set-row', root);
+        if (row){ row.innerHTML = `<b>Also: the same set with no certificate</b><span class="help">Post this one as Material for review. No name or certificate; it goes through every problem once${unl ? ', and students can skip as many as they like' : ''}.</span><textarea class="inp mono" id="pp-link2" readonly rows="3" style="font-size:12px">${esc(link2)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-x="c2">Copy link</button><button class="btn sm" data-x="t2">Try it</button><button class="btn sm" data-x="f2">Download as a file</button></div>`;
           row.querySelector('[data-x=c2]').onclick = async () => toast(await copyText(link2) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
           row.querySelector('[data-x=t2]').onclick = () => window.open(link2, '_blank');
           row.querySelector('[data-x=f2]').onclick = () => { if (!download(fname.replace(/\.html$/, '-review.html'), practiceFileHTML(practiceData(qs, o2)), 'text/html')) toast('Download blocked here', 'error'); };
@@ -14355,11 +14467,15 @@ async function formsData(v, opts){
         items.push(Object.assign(base, {k:it.type === 'multi-select' ? 'ms' : 'mc', t:`${num}. ${stem}${imgNote}`, pts, ch, fb:why}));
       } else if (it.type === 'numerical'){
         const multi = it.parts.length > 1;
-        if (multi) items.push(Object.assign(base, {k:'sec', t:`${num}. ${stem}${imgNote}`, h:'Answer each part with a number. Leave out the units.'}));
+        const mixed = it.parts.some(p => p.kind && p.kind !== 'calc');
+        if (multi) items.push(Object.assign(base, {k:'sec', t:`${num}. ${stem}${imgNote}`, h:mixed ? 'Answer each part. For a number, leave out the units.' : 'Answer each part with a number. Leave out the units.'}));
         it.parts.forEach((p, i) => {
           const pp = p.points !== '' && p.points != null ? +p.points : Math.round(pts / it.parts.length * 100) / 100;
           const prompt = htmlPlain(p.promptHtml) + (p.units ? ` (${p.units})` : '');
-          items.push(Object.assign(multi ? {} : base, {k:'num', t:multi ? `${num}${p.label}. ${prompt}` : `${num}. ${stem}${stem && prompt ? '\n' : ''}${prompt}${imgNote}`, pts:pp || 1, h:'Numbers only, no units. Use e for powers of ten, like 3.2e5.'}));
+          const t = multi ? `${num}${p.label}. ${prompt}` : `${num}. ${stem}${stem && prompt ? '\n' : ''}${prompt}${imgNote}`;
+          if (p.kind === 'short') items.push(Object.assign(multi ? {} : base, {k:'para', t, pts:pp || 1}));
+          else if (p.kind === 'choice') items.push(Object.assign(multi ? {} : base, {k:'mc', t, pts:pp || 1, ch:p.options.map(o => [htmlPlain(o.plain || o.html) || o.letter, !!o.correct]), fb:''}));
+          else items.push(Object.assign(multi ? {} : base, {k:'num', t, pts:pp || 1, h:'Numbers only, no units. Use e for powers of ten, like 3.2e5.'}));
         });
       } else if (it.type === 'fill-blank'){
         items.push(Object.assign(base, {k:'sec', t:`${num}. ${stem}${imgNote}`, h:'Fill in each numbered blank.'}));
@@ -14455,7 +14571,7 @@ function joinPartColumns(rows){
   if (!multi.length) return rows;
   const drop = new Set(), first = {};
   multi.forEach(([n, ix]) => { first[ix[0]] = {n, ix}; ix.slice(1).forEach(i => drop.add(i)); });
-  return rows.map((row, ri) => row.map((c, i) => first[i] ? (ri === 0 ? `${first[i].n}. (parts ${head[first[i].ix[0]].match(/^\d+([a-z])/)[1]}–${head[first[i].ix[first[i].ix.length - 1]].match(/^\d+([a-z])/)[1]})` : first[i].ix.map(j => String(row[j] ?? '').trim()).join(';')) : c).filter((c, i) => !drop.has(i)));
+  return rows.map((row, ri) => row.map((c, i) => first[i] ? (ri === 0 ? `${first[i].n}. (parts ${head[first[i].ix[0]].match(/^\d+([a-z])/)[1]}–${head[first[i].ix[first[i].ix.length - 1]].match(/^\d+([a-z])/)[1]})` : first[i].ix.map(j => String(row[j] ?? '').trim().replace(/[;|]/g, ',')).join(';')) : c).filter((c, i) => !drop.has(i)));
 }
 ACT['classroom-quiz'] = () => classroomDialog();
 ACT['classroom-share'] = b => { const u = b.dataset.url; window.open('https://classroom.google.com/share?url=' + encodeURIComponent(u), '_blank', 'noopener'); };

@@ -490,7 +490,7 @@ function gpAnswerHTML(inst){
     inst.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
     let sc = null; try { sc = instScope(inst); } catch {}
     const multi = inst.parts.length > 1;
-    return `<div class="gp-cans"><span class="gp-al">Answer</span><div class="gp-alist">${inst.parts.map(p => { let how = ''; try { if (sc && p.raw && p.raw.expr && !/^\s*[A-Za-z_]\w*\s*$/.test(p.raw.expr)) how = exprHTML(p.raw.expr, sc, {units, dec}); } catch {} return `<div class="gp-arow">${multi ? `<span class="gp-apl">(${esc(p.label)})</span>` : ''}<span class="gp-aval">${texWrap(texQty(p.display, p.units))}</span>${how ? `<span class="gp-how"><span class="gp-eq" aria-hidden="true">=</span>${how}</span>` : ''}</div>`; }).join('')}</div></div>`;
+    return `<div class="gp-cans"><span class="gp-al">Answer</span><div class="gp-alist">${inst.parts.map(p => { let how = ''; try { if (sc && p.raw && p.raw.expr && !/^\s*[A-Za-z_]\w*\s*$/.test(p.raw.expr)) how = exprHTML(p.raw.expr, sc, {units, dec}); } catch {} return `<div class="gp-arow">${multi ? `<span class="gp-apl">(${esc(p.label)})</span>` : ''}<span class="gp-aval">${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : texWrap(texQty(p.display, p.units))}</span>${how ? `<span class="gp-how"><span class="gp-eq" aria-hidden="true">=</span>${how}</span>` : ''}</div>`; }).join('')}</div></div>`;
   }
   return `<div class="gp-cans"><span class="gp-al">Answer</span><div class="gp-alist"><div class="gp-arow"><span class="gp-aval">${keyAnswer(inst)}</span></div></div></div>`;
 }

@@ -91,7 +91,7 @@ function pvRun(fn, b){
   if (ED.hit){ ED.hit = 0; pvRefresh(null, before, b); }
   return r;
 }
-function pvSameBtn(b){ let sel = `#preview .pv-form [data-act="${CSS.escape(b.dataset.act)}"]`; ['i', 'd', 'scope', 'l', 'v', 't', 'r'].forEach(k => { if (b.dataset[k] != null) sel += `[data-${k}="${CSS.escape(b.dataset[k])}"]`; }); return $(sel); }
+function pvSameBtn(b){ let sel = `#preview .pv-form [data-act="${CSS.escape(b.dataset.act)}"]`; ['i', 'j', 'd', 'scope', 'l', 'v', 't', 'r'].forEach(k => { if (b.dataset[k] != null) sel += `[data-${k}="${CSS.escape(b.dataset[k])}"]`; }); return $(sel); }
 // Keep the cursor in the editor on the preview when the page redraws for another reason, such as a picture or font finishing loading
 function pvFocusKeep(){
   const a = document.activeElement; if (!pvDraft || !a || !a.closest || !a.closest('#preview .pv-form')) return null;
@@ -129,7 +129,7 @@ function pvField(el){
   const d = pvDraft, q = d.q, path = el.dataset.q;
   boxKindSync(q, path, el.value);
   setPath(q, path, readVal(el));
-  if (path === 'type') ensureTypeFields(q);
+  if (path === 'type' || /^parts\.\d+\.kind$/.test(path)) ensureTypeFields(q);
   if (path === 'image.mode' && q.image.mode === 'template' && !DIAGRAMS[q.image.template]) q.image.template = 'inclined-plane';
   if (/^(boxes\.|fillPage$|parts\.\d+\.space\.)/.test(path)) d.boxes = 1;
   if (el.hasAttribute('data-rerender') || path === 'type' || path === 'image.src'){ pvRefresh(el); return; }
