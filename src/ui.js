@@ -787,6 +787,8 @@ function lookHTML(){
     ${(S.gen[0] || {sections:[]}).sections.some(x => x.sec && x.sec.title) ? '' : `<p class="help m-0 col-span-2">Section headings, heading color and section instructions show once the test has sections, like “Part I: Multiple choice”. <button class="underline" data-act="cfg-tab" data-tab="sections">Add sections</button></p>`}</div></div>
   <div class="card"><div class="card-h py-2"><span>What students see</span></div><div class="card-b grid gap-1">
     ${CCHK('vis.qPoints', v.qPoints, 'Points for each question')}
+    ${CCHK('vis.boxPoints', v.boxPoints ?? v.qPoints, 'Points for each work box')}
+    <p class="help m-0 pl-6">Box points you hide still show in gray on the preview, so you can see them while you edit.</p>
     ${CCHK('vis.totalPoints', v.totalPoints, 'Total test points')}
     ${CCHK('vis.version', v.version, 'Test version letter')}
     ${CCHK('vis.ansLines', v.ansLines, 'Answer line after each part of a calculation')}

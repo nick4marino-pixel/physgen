@@ -943,7 +943,7 @@ function boxesHTML(list, cfg, prefix, at){
   const bg0 = (cfg.layout || {}).guessBg || 'grid', sz = at && cfg.boxSize && cfg.boxSize[at.id] || null, wd = at && cfg.boxWidth && cfg.boxWidth[at.id] || null;
   return `<div class="wbox-grid"${at ? ` data-bs="${esc(at.k)}"` : ''}>${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0, w = wd && +wd[k] > 0 ? Math.min(100, Math.max(10, +wd[k])) : 0;
     const st = [h ? `min-height:${h}in` : '', w ? `flex:0 0 ${w}%;max-width:${w}%` : ''].filter(Boolean).join(';');
-    const pt = b.pts > 0 ? ` <span class="g-pts${cfg.vis && cfg.vis.qPoints ? '' : ' g-pts-hid'}">(${fmtNum(b.pts)} pt${b.pts === 1 ? '' : 's'})</span>` : '';
+    const showBp = !!(cfg.vis && (cfg.vis.boxPoints ?? cfg.vis.qPoints)), pt = b.pts > 0 ? ` <span class="g-pts${showBp ? '' : ' g-pts-hid'}"${showBp ? '' : ' title="Only you see this. It does not print."'}>(${fmtNum(b.pts)} pt${b.pts === 1 ? '' : 's'})</span>` : '';
     return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span></div>`; }).join('')}</div>`;
 }
 function questionHTML(inst, cfg, mode, extraCls){

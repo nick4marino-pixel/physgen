@@ -272,6 +272,7 @@ function wbpHTML(){
       ${sz ? `<p class="help m-0 wbp-note">Dragged to ${fmtNum(sz)} in. Pick a height to go back to a standard one.</p>` : ''}
       <div class="wbp-row"><span>Width</span>${seg('width', b.width, [['full', 'Full'], ['half', 'Half']])}</div>
       <label class="wbp-row"><span>Points</span><span class="ptp-in"><input class="inp ptp-n" type="number" min="0" step="any" inputmode="decimal" data-wbp="pts" value="${b.pts != null ? b.pts : ''}" placeholder="none" aria-label="Points for this box"><span class="help">${it && it.boxRubric ? `Question: ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}, the total of its boxes` : 'Give boxes points and the question is worth their total'}</span></span></label>
+      <label class="wbp-row wbp-bpv"><span></span><span class="tog"><input type="checkbox" data-wbp="bpvis"${(S.config.vis || {}).boxPoints ?? (S.config.vis || {}).qPoints ? ' checked' : ''}>Students see box points on the test</span></label>
       <div class="wbp-acts"><button type="button" class="btn sm" data-act="wbp-move" data-d="-1"${j === 0 ? ' disabled' : ''}>↑ Earlier</button><button type="button" class="btn sm" data-act="wbp-move" data-d="1"${j === list.length - 1 ? ' disabled' : ''}>↓ Later</button><button type="button" class="btn sm" data-act="wbp-dup">Copy</button><button type="button" class="btn sm danger" data-act="wbp-del">Delete</button></div>
       <div class="wbp-sep">All the boxes here</div>`;
   }
@@ -403,6 +404,12 @@ document.addEventListener('click', e => { // the points printed beside a questio
   const q = t.closest('.q[data-qid]'); if (!q) return; e.preventDefault(); e.stopPropagation();
   if (PTP.id === q.dataset.qid){ ptpClose(); return; } wbpClose(); PTP.id = q.dataset.qid; ptpDraw();
 }, true);
+// show or hide every box's points on the printed test (the preview always shows them, in gray when hidden)
+document.addEventListener('change', e => {
+  const s = e.target; if (!WBP.el || !WBP.el.contains(s) || s.dataset.wbp !== 'bpvis' || !WBP.at) return;
+  S.config.vis = Object.assign({}, S.config.vis, {boxPoints:s.checked}); afterCfgChange(true); wbpDraw('[data-wbp="bpvis"]');
+  toast(s.checked ? 'Students will see box points on the test' : 'Box points are hidden from students. You still see them in gray while you edit.');
+});
 // a box's points from its own settings
 document.addEventListener('change', e => {
   const s = e.target; if (!WBP.el || !WBP.el.contains(s) || s.dataset.wbp !== 'pts' || !WBP.at) return;

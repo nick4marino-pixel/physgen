@@ -2345,6 +2345,7 @@ html.dk .pv-panel>.card{background:transparent}
 .wbp-x:hover{background:#f1f5f9;color:#0f172a}
 .wbp-row{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;align-items:center}
 .wbp-row>span{font-weight:600;font-size:12px;color:#64748b}
+.wbp-row.wbp-bpv>span.tog{display:flex;align-items:flex-start;gap:7px;font-weight:500;font-size:13px;color:#1e293b;cursor:pointer;margin:-2px 0 2px}.wbp-row.wbp-bpv input{margin-top:2px;flex:none}
 .wbp-lay{grid-template-columns:minmax(0,1fr) auto}
 .wbp-acts{display:flex;flex-wrap:wrap;gap:6px}
 .wbp-sep{font-weight:600;font-size:12px;color:#64748b;border-top:1px solid var(--line);padding-top:8px}
@@ -3516,7 +3517,7 @@ function boxesHTML(list, cfg, prefix, at){
   const bg0 = (cfg.layout || {}).guessBg || 'grid', sz = at && cfg.boxSize && cfg.boxSize[at.id] || null, wd = at && cfg.boxWidth && cfg.boxWidth[at.id] || null;
   return `<div class="wbox-grid"${at ? ` data-bs="${esc(at.k)}"` : ''}>${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0, w = wd && +wd[k] > 0 ? Math.min(100, Math.max(10, +wd[k])) : 0;
     const st = [h ? `min-height:${h}in` : '', w ? `flex:0 0 ${w}%;max-width:${w}%` : ''].filter(Boolean).join(';');
-    const pt = b.pts > 0 ? ` <span class="g-pts${cfg.vis && cfg.vis.qPoints ? '' : ' g-pts-hid'}">(${fmtNum(b.pts)} pt${b.pts === 1 ? '' : 's'})</span>` : '';
+    const showBp = !!(cfg.vis && (cfg.vis.boxPoints ?? cfg.vis.qPoints)), pt = b.pts > 0 ? ` <span class="g-pts${showBp ? '' : ' g-pts-hid'}"${showBp ? '' : ' title="Only you see this. It does not print."'}>(${fmtNum(b.pts)} pt${b.pts === 1 ? '' : 's'})</span>` : '';
     return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span></div>`; }).join('')}</div>`;
 }
 function questionHTML(inst, cfg, mode, extraCls){
@@ -7502,6 +7503,8 @@ function lookHTML(){
     ${(S.gen[0] || {sections:[]}).sections.some(x => x.sec && x.sec.title) ? '' : `<p class="help m-0 col-span-2">Section headings, heading color and section instructions show once the test has sections, like “Part I: Multiple choice”. <button class="underline" data-act="cfg-tab" data-tab="sections">Add sections</button></p>`}</div></div>
   <div class="card"><div class="card-h py-2"><span>What students see</span></div><div class="card-b grid gap-1">
     ${CCHK('vis.qPoints', v.qPoints, 'Points for each question')}
+    ${CCHK('vis.boxPoints', v.boxPoints ?? v.qPoints, 'Points for each work box')}
+    <p class="help m-0 pl-6">Box points you hide still show in gray on the preview, so you can see them while you edit.</p>
     ${CCHK('vis.totalPoints', v.totalPoints, 'Total test points')}
     ${CCHK('vis.version', v.version, 'Test version letter')}
     ${CCHK('vis.ansLines', v.ansLines, 'Answer line after each part of a calculation')}
@@ -11097,6 +11100,7 @@ function wbpHTML(){
       ${sz ? `<p class="help m-0 wbp-note">Dragged to ${fmtNum(sz)} in. Pick a height to go back to a standard one.</p>` : ''}
       <div class="wbp-row"><span>Width</span>${seg('width', b.width, [['full', 'Full'], ['half', 'Half']])}</div>
       <label class="wbp-row"><span>Points</span><span class="ptp-in"><input class="inp ptp-n" type="number" min="0" step="any" inputmode="decimal" data-wbp="pts" value="${b.pts != null ? b.pts : ''}" placeholder="none" aria-label="Points for this box"><span class="help">${it && it.boxRubric ? `Question: ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}, the total of its boxes` : 'Give boxes points and the question is worth their total'}</span></span></label>
+      <label class="wbp-row wbp-bpv"><span></span><span class="tog"><input type="checkbox" data-wbp="bpvis"${(S.config.vis || {}).boxPoints ?? (S.config.vis || {}).qPoints ? ' checked' : ''}>Students see box points on the test</span></label>
       <div class="wbp-acts"><button type="button" class="btn sm" data-act="wbp-move" data-d="-1"${j === 0 ? ' disabled' : ''}>↑ Earlier</button><button type="button" class="btn sm" data-act="wbp-move" data-d="1"${j === list.length - 1 ? ' disabled' : ''}>↓ Later</button><button type="button" class="btn sm" data-act="wbp-dup">Copy</button><button type="button" class="btn sm danger" data-act="wbp-del">Delete</button></div>
       <div class="wbp-sep">All the boxes here</div>`;
   }
@@ -11228,6 +11232,12 @@ document.addEventListener('click', e => { // the points printed beside a questio
   const q = t.closest('.q[data-qid]'); if (!q) return; e.preventDefault(); e.stopPropagation();
   if (PTP.id === q.dataset.qid){ ptpClose(); return; } wbpClose(); PTP.id = q.dataset.qid; ptpDraw();
 }, true);
+// show or hide every box's points on the printed test (the preview always shows them, in gray when hidden)
+document.addEventListener('change', e => {
+  const s = e.target; if (!WBP.el || !WBP.el.contains(s) || s.dataset.wbp !== 'bpvis' || !WBP.at) return;
+  S.config.vis = Object.assign({}, S.config.vis, {boxPoints:s.checked}); afterCfgChange(true); wbpDraw('[data-wbp="bpvis"]');
+  toast(s.checked ? 'Students will see box points on the test' : 'Box points are hidden from students. You still see them in gray while you edit.');
+});
 // a box's points from its own settings
 document.addEventListener('change', e => {
   const s = e.target; if (!WBP.el || !WBP.el.contains(s) || s.dataset.wbp !== 'pts' || !WBP.at) return;
