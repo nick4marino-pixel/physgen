@@ -129,7 +129,7 @@ async function dgNewDialog(){
   S.diagrams.push(d); drawSync(); saveSoon();
   return d;
 }
-function dgOpen(id, back){ S.ui.drawId = id; S.ui.drawBack = back || ''; DG.sel = []; DG.hist = []; DG.fut = []; DG.tool = 'select'; DG.prevQ = back || (dgUses(id)[0] || {}).id || ''; const d = dgCur(); DG.base = d ? dgJ(d) : ''; DG.fit = true; if (S.ui.ws !== 'draw') setWs('draw'); else renderDraw(); }
+function dgOpen(id, back){ S.ui.drawId = id; S.ui.drawBack = back || ''; DG.sel = []; DG.hist = []; DG.fut = []; DG.tool = 'select'; DG.prevQ = (back || '').replace(/^pv:/, '') || (dgUses(id)[0] || {}).id || ''; const d = dgCur(); DG.base = d ? dgJ(d) : ''; DG.fit = true; if (S.ui.ws !== 'draw') setWs('draw'); else renderDraw(); }
 async function dgUseDialog(id){
   const d = DRAW_LIB[id]; if (!d) return;
   const r = await modal({title:`Use “${esc(d.name)}” on a question`, wide:true, body:`<div class="grid gap-2"><input class="inp" id="du-q" type="search" placeholder="Search your questions by title or topic" aria-label="Search questions"><div id="du-list" class="grid gap-1" style="max-height:46vh;overflow:auto"></div><p class="help m-0">The question’s picture becomes this diagram. Later edits here show up on that question automatically.</p></div>`,
@@ -577,7 +577,7 @@ Object.assign(ACT, {
   'dg-new':async () => { const d = await dgNewDialog(); if (d) dgOpen(d.id); },
   'dg-open':b => dgOpen(b.dataset.id),
   'dg-unit':b => { S.ui.dgUnit = b.dataset.u; saveSoon(); renderDraw(); },
-  'dg-close':() => { dgCommit(); const back = S.ui.drawBack; S.ui.drawId = ''; S.ui.drawBack = ''; DG.sel = []; saveSoon(); if (back && S.bank.some(q => q.id === back)){ setWs('bank'); selectQ(back); renderBank(); } else renderDraw(); },
+  'dg-close':() => { dgCommit(); const back = S.ui.drawBack; S.ui.drawId = ''; S.ui.drawBack = ''; DG.sel = []; saveSoon(); if (/^pv:/.test(back || '')){ setWs('gen'); return; } if (back && S.bank.some(q => q.id === back)){ setWs('bank'); selectQ(back); renderBank(); } else renderDraw(); },
   'dg-use':b => dgUseDialog(b.dataset.id),
   'dg-dup':b => { if (b.dataset.id){ const o = DRAW_LIB[b.dataset.id]; if (!o) return; const now = new Date().toISOString(); S.diagrams.push(Object.assign(clone(o), {id:dgId(), name:o.name + ' (copy)', created:now, updated:now, starter:false})); drawSync(); saveSoon(); renderDraw(); toast('Duplicated', 'success'); } else dgPaste(dgSelEls(), 10); },
   'dg-rename':async b => { const d = DRAW_LIB[b.dataset.id]; if (!d) return;
@@ -604,10 +604,10 @@ Object.assign(ACT, {
   'dg-crop':() => dgCrop(),
   'dg-sym':b => { const f = DG.lastField && document.contains(DG.lastField) ? DG.lastField : $('#dg-panel [data-dp=label], #dg-panel [data-dp=text]'); if (!f) return; const a = f.selectionStart ?? f.value.length, z = f.selectionEnd ?? a, s = b.dataset.s; f.value = f.value.slice(0, a) + s + f.value.slice(z); f.focus(); f.setSelectionRange(a + s.length, a + s.length); f.dispatchEvent(new Event('input', {bubbles:true})); f.dispatchEvent(new Event('change', {bubbles:true})); },
   'dg-img-replace':() => { const el = dgSelEls()[0]; if (!el) return; const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = async () => { const f = inp.files[0]; if (!f) return; el.src = await readImage(f); dgCommit(); dgCanvas(); }; inp.click(); },
-  'q-draw-new':async () => { const q = curQ(); if (!q) return; const units = DG_UNITS(); S.ui.dgUnit = units.includes(q.topic) ? q.topic : S.ui.dgUnit; const d = await dgNewDialog(); if (!d) return; q.image = Object.assign({}, q.image, {mode:'drawing', drawId:d.id}); S.dirty = true; saveSoon(); dgOpen(d.id, q.id); },
+  'q-draw-new':async () => { const q = curQ(); if (!q) return; const pv = !!ED.q; const units = DG_UNITS(); S.ui.dgUnit = units.includes(q.topic) ? q.topic : S.ui.dgUnit; const d = await dgNewDialog(); if (!d) return; q.image = Object.assign({}, q.image, {mode:'drawing', drawId:d.id}); if (pv){ dgOpen(d.id, 'pv:' + q.id); return; } S.dirty = true; saveSoon(); dgOpen(d.id, q.id); },
   'q-draw-edit':() => { const q = curQ(); if (!q || !q.image) return;
     if (!DRAW_LIB[q.image.drawId] && q.image.drawing){ const now = new Date().toISOString(), units = DG_UNITS(); const d = Object.assign(clone(q.image.drawing), {id:dgId(), name:q.title, unit:units.includes(q.topic) ? q.topic : 'General', created:now, updated:now}); S.diagrams.push(d); drawSync(); q.image = Object.assign({}, q.image, {drawId:d.id}); S.dirty = true; saveSoon(); }
-    if (DRAW_LIB[q.image.drawId]) dgOpen(q.image.drawId, q.id); },
+    if (DRAW_LIB[q.image.drawId]) dgOpen(q.image.drawId, (ED.q ? 'pv:' : '') + q.id); },
 });
 
 /* ===== Studio redesign ===== */
@@ -709,14 +709,14 @@ async function dgDeleteDiagram(id){
 
 /* ---------- Editor shell ---------- */
 function dgEditor(root){
-  const d = dgCur(), back = S.ui.drawBack && S.bank.find(q => q.id === S.ui.drawBack);
+  const d = dgCur(), back = S.ui.drawBack && S.bank.find(q => q.id === S.ui.drawBack.replace(/^pv:/, ''));
   if (!DG.base) DG.base = dgJ(d);
   const groups = [...new Set(DG_PARTS.map(p => p[2]))];
   const uses = dgUses(d.id), prevQs = uses.concat(S.bank.filter(q => !uses.includes(q) && (q.vars || []).length && (q.topic || '') === d.unit).slice(0, 40));
   const tb = (act, icon, label, extra = '') => `<button class="dge-ib" data-act="${act}" title="${esc(label)}" aria-label="${esc(label)}"${extra}>${dgI(icon)}</button>`;
   root.innerHTML = `<div class="dg-ed">
     <div class="dge-top">
-      ${tb('dg-close', 'back', back ? 'Back to the question' : 'All diagrams')}
+      ${tb('dg-close', 'back', back ? (/^pv:/.test(S.ui.drawBack) ? 'Back to the test' : 'Back to the question') : 'All diagrams')}
       <div class="dge-title"><input class="dge-name" aria-label="Diagram name" data-dd="name" value="${esc(d.name)}" spellcheck="false"><div class="dge-meta"><select class="dge-unit" aria-label="Unit" data-dd="unit">${DG_UNITS().map(u => `<option${u === d.unit ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select><span class="dge-saved" id="dg-saved" role="status">${dgI('sparkle', 12)} Saved</span></div></div>
       <div class="dge-grp">${tb('dg-undo', 'undo', 'Undo (Ctrl+Z)')}${tb('dg-redo', 'redo', 'Redo (Ctrl+Y)')}</div>
       <div class="dge-grp">${tb('dg-zoom', 'minus', 'Zoom out (Ctrl+−)', ' data-z="-1"')}<button class="dge-zl" data-act="dg-zoom" data-z="0" id="dg-zl" title="Fit to window (Shift+1)">${Math.round(DG.zoom * 100)}%</button>${tb('dg-zoom', 'plus', 'Zoom in (Ctrl+=)', ' data-z="1"')}</div>

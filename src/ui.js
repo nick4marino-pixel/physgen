@@ -234,7 +234,8 @@ function saveNow(){
 }
 window.addEventListener('pagehide', () => { if (saveT) saveNow(); if (DB.flushT){ clearTimeout(DB.flushT); flushStore(); } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden'){ if (saveT) saveNow(); if (DB.flushT){ clearTimeout(DB.flushT); flushStore(); } } });
-const curQ = () => S.bank.find(q => q.id === S.ui.selId);
+const ED = {q:null, hit:0}; // while q is set, the question editor's fields and buttons work on this draft (the editor on the test preview)
+const curQ = () => ED.q || S.bank.find(q => q.id === S.ui.selId);
 const curVer = () => S.gen.find(g => g.letter === S.ui.ver) || S.gen[0];
 const usedIds = () => new Set(S.history.filter(h => h.id !== S.ui.libId).flatMap(h => h.ids || []));
 function regen(){ heatApply(); S.gen = generateAll(S.bank, effectiveCfg()); S.dirty = false; if (!S.gen.some(g => g.letter === S.ui.ver)) S.ui.ver = 'A'; }
@@ -262,7 +263,7 @@ function fieldMode(el){ const k = el && el.dataset.q; if (!k) return null; retur
 const UNIT_SYMS = ['Ω','μ','°','²','³','·','/','Δ','θ','λ','ω','α','π'];
 const MATH_SYMS = ['sqrt()','sind()','cosd()','tand()','^','*','/','(',')','pi','ans_a'];
 function fieldbarHTML(mode){
-  const q = curQ(), el = S.lastField, vars = q ? (q.vars || []).map(v => v.name).filter(Boolean) : [], more = !!S.ui.symMore;
+  const el = S.lastField, q = pvDraft && el && el.closest && el.closest('.pv-form') ? pvDraft.q : curQ(), vars = q ? (q.vars || []).map(v => v.name).filter(Boolean) : [], more = !!S.ui.symMore;
   const symBtn = x => `<button class="sym${/[a-z]/.test(x) ? ' fn' : ''}" data-act="sym" data-sym="${esc(x)}" title="Insert ${esc(x)}" aria-label="Insert ${esc(x)}">${esc(x)}</button>`;
   const varRow = brace => vars.length ? `<div class="fb-row"><span class="fb-l">Variables</span>${vars.map(n => { const t = brace ? `{${n}}` : n; return `<button class="sym var" data-act="sym" data-sym="${esc(t)}" title="Insert ${esc(t)}">${esc(t)}</button>`; }).join('')}</div>` : '';
   if (mode === 'units') return `<div class="fb-row"><span class="fb-l">Symbols</span>${UNIT_SYMS.map(symBtn).join('')}</div>`;
@@ -274,7 +275,7 @@ function fieldbarHTML(mode){
     + (more ? `<div class="fb-row">${SYMBOLS.filter(x => !SYM_QUICK.includes(x)).map(symBtn).join('')}</div>` : '')
     + varRow(true);
 }
-const FB_SEL = '#editor input[data-q]:not([type=number]):not([type=checkbox]):not([data-varname]), #editor textarea[data-q]';
+const FB_SEL = ':is(#editor, .pv-form) input[data-q]:not([type=number]):not([type=checkbox]):not([data-varname]), :is(#editor, .pv-form) textarea[data-q]';
 function placeFieldbar(){
   const bar = $('#fieldbar'), el = S.lastField;
   if (!bar || bar.hidden || !el || !document.body.contains(el) || !fieldMode(el)){ if (bar) bar.hidden = true; return; }
@@ -373,11 +374,13 @@ function partSpacesHTML(q){
       ${F('Work space for this part', SEL(`parts.${i}.space.mode`, m, PART_SPACE_OPTS(), 'data-rerender'))}
       ${m === 'custom' ? boxEditorHTML('p' + i, p.space.list, `parts.${i}.space.list`) : m === 'none' ? '<p class="help m-0">No work boxes for this part.</p>' : boxPreviewHTML(partSpace(p.space, S.config.boxes || []))}</div>`; }).join('')}</div>`;
 }
+// A box still named after its kind follows a new kind's name (Given → Unknown); a box the teacher renamed keeps its name
+function boxKindSync(root, path, v){ if (!/\.kind$/.test(path) || !BOX_KINDS[v]) return; const b = getPath(root, path.replace(/\.kind$/, '')); if (!b || typeof b !== 'object') return; if (!String(b.label || '').trim() || b.label === BOX_KINDS[b.kind]) b.label = BOX_KINDS[v]; }
 function boxEditorHTML(scope, list, base){
   const In = isQScope(scope) ? I : CI, Sl = isQScope(scope) ? SEL : CSEL;
   let h = `<div class="flex gap-2 flex-wrap items-end"><label class="fld flex-1"><span class="fld-l">Start from a layout</span><select class="inp" id="box-preset-${scope}">${Object.keys(BOX_PRESETS).map(k => `<option value="${k}">${esc(BOX_PRESETS[k].name)}</option>`).join('')}</select></label><button class="btn" data-act="box-preset" data-scope="${scope}">Use layout</button><button class="btn" data-act="box-add" data-scope="${scope}">+ Box</button></div>`;
   if (list.length){
-    h += list.map((b, i) => `<div class="boxrow"><div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-2 items-end">${F('Kind', Sl(`${base}.${i}.kind`, b.kind, Object.keys(BOX_KINDS).map(k => [k, BOX_KINDS[k]])))}${F('Label', In(`${base}.${i}.label`, b.label))}<span class="flex pb-1">${moveBtns('box-move', i, list.length, `data-scope="${scope}"`)}${delBtn('box-del', i, 'Remove box', `data-scope="${scope}"`)}</span></div><div class="grid grid-cols-3 gap-2">${F('Width', Sl(`${base}.${i}.width`, b.width, [['full','Full'],['half','Half']]))}${F('Height', Sl(`${base}.${i}.height`, b.height, BOX_HEIGHTS))}${F('Background', Sl(`${base}.${i}.bg`, b.bg, BOX_BGS))}</div></div>`).join('');
+    h += list.map((b, i) => `<div class="boxrow"><div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-2 items-end">${F('Kind', Sl(`${base}.${i}.kind`, b.kind, Object.keys(BOX_KINDS).map(k => [k, BOX_KINDS[k]]), 'data-rerender'))}${F('Label', In(`${base}.${i}.label`, b.label))}<span class="flex pb-1">${moveBtns('box-move', i, list.length, `data-scope="${scope}"`)}${delBtn('box-del', i, 'Remove box', `data-scope="${scope}"`)}</span></div><div class="grid grid-cols-3 gap-2">${F('Width', Sl(`${base}.${i}.width`, b.width, [['full','Full'],['half','Half']]))}${F('Height', Sl(`${base}.${i}.height`, b.height, BOX_HEIGHTS))}${F('Background', Sl(`${base}.${i}.bg`, b.bg, BOX_BGS))}</div></div>`).join('');
     h += boxPreviewHTML(list);
   } else h += `<p class="help m-0">No work boxes.</p>`;
   return h;
@@ -405,11 +408,18 @@ function renameRefs(q, a, b){
 const missingVars = q => { const have = new Set((q.vars || []).map(v => v.name)); return usedNames(q).filter(n => !have.has(n) && n !== 'g'); };
 
 function renderEditor(){
+  if (ED.q){ ED.hit = 1; return; }
   const q = curQ(), ed = $('#editor');
   if (!q){ ed.innerHTML = `<div class="card card-b"><p class="m-0">No question selected. Pick one from the list or add a new one.</p></div>`; renderSample(); return; }
+  ed.innerHTML = editorCardsHTML(q, false);
+  addEditorJump(ed);
+  renderSample();
+}
+// Every card of the question editor. inline = the editor that opens right on the test preview (no bank-only buttons, the question text first)
+function editorCardsHTML(q, inline){
   const topics = [...new Set(S.bank.map(x => x.topic).filter(Boolean))].sort(unitSort);
   const partPts = q.type === 'numerical' && q.parts.length && q.parts.every(p => p.points !== '' && p.points != null);
-  let h = `<div class="card"><div class="card-h"><span>Edit question</span><span class="flex gap-2"><button class="btn sm" data-act="q-retire" data-id="${esc(q.id)}" data-on="${q.retired ? 0 : 1}" title="Retired questions stay in the bank and keep their data, but new tests leave them out">${q.retired ? 'Bring back' : 'Retire'}</button><button class="btn sm ai-only" data-act="ai-fix" title="Fill in answers, add variables, write choices or explanations">${ico('sparkle', 15)} AI help</button><button class="btn sm" data-act="dup-q">Duplicate</button><button class="btn sm ghost danger" data-act="del-q" title="Delete this question" aria-label="Delete this question">${ico('trash', 16)}</button></span></div><div class="card-b grid gap-3">
+  let h = inline ? basicsInlineHTML(q, topics, partPts) : `<div class="card"><div class="card-h"><span>Edit question</span><span class="flex gap-2"><button class="btn sm" data-act="q-retire" data-id="${esc(q.id)}" data-on="${q.retired ? 0 : 1}" title="Retired questions stay in the bank and keep their data, but new tests leave them out">${q.retired ? 'Bring back' : 'Retire'}</button><button class="btn sm ai-only" data-act="ai-fix" title="Fill in answers, add variables, write choices or explanations">${ico('sparkle', 15)} AI help</button><button class="btn sm" data-act="dup-q">Duplicate</button><button class="btn sm ghost danger" data-act="del-q" title="Delete this question" aria-label="Delete this question">${ico('trash', 16)}</button></span></div><div class="card-b grid gap-3">
     ${q.draft ? `<div class="warn-box m-0 flex flex-wrap items-center gap-2"><span><b>Starter draft.</b> Check the numbers, wording and answer, then mark it reviewed.</span><button class="btn sm ml-auto" data-act="draft-ok" data-id="${esc(q.id)}">Mark reviewed</button></div>` : ''}
     ${(S.config.overrides || {})[q.id] ? '<div class="warn-box m-0"><b>The test you’re building uses its own edited copy of this question.</b> Changes here update the master question, not that test. Use “Update master” or “Undo test edits” on the test preview to sync them.</div>' : ''}
     ${q.retired ? '<div class="warn-box m-0"><b>Retired.</b> This question stays in your bank with all its data, but new tests leave it out.</div>' : ''}
@@ -428,11 +438,8 @@ function renderEditor(){
     ${F('Textbook chapter (optional, for finding it later)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
-    <details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${(q.courseLevels || []).length ? esc(q.courseLevels.map(k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''}${String(q.hint || '').trim() ? (q.courseLevels || []).length ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
-      <div class="fld"><span class="fld-l">Use this question for</span><div class="seg" role="group" aria-label="Class levels for this question">${COURSE_LEVELS.map(([k]) => `<button data-act="q-lvl" data-l="${k}" aria-pressed="${levelHas(q.courseLevels, {key:k})}">${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</button>`).join('')}</div><span class="help">All on means every level. “All levels” tests always include it.</span></div>
-      ${F('Hint (shown to levels with hints turned on, like Regular)', T('hint', q.hint || '', 2), '')}
-    </div></details>
-    <p class="help m-0">Use <code>{v}</code> for a variable, <code>{=v*2}</code> for a calculated value, <code>{=v/3:2}</code> to round to 2 decimals, and <code>{ans_a}</code> for a part’s answer. <code>&lt;b&gt;</code>, <code>&lt;i&gt;</code>, <code>&lt;sub&gt;</code> and <code>&lt;sup&gt;</code> work too: select text and use the buttons that pop up above the box.${q.type === 'fill-blank' ? ' Wrap each answer in <code>[[double brackets]]</code>; it becomes a numbered blank.' : ''}</p>
+    ${lvlHintHTML(q)}
+    ${stemHelpHTML(q)}
   </div></div>`;
 
   // image or live diagram
@@ -549,9 +556,34 @@ function renderEditor(){
     : `<p class="help m-0">No steps yet.${q.type === 'numerical' ? ' The rubric shows the givens, each formula with the numbers substituted, and the rounded and unrounded answers until you add steps.' : ''}</p>`;
   h += `<p class="help m-0">Steps can use <code>{var}</code>, <code>{ans_a}</code> and <code>{=expr}</code>, so they show the numbers for each version.</p>
     ${F('Teacher note or explanation (shown in the rubric)', T('explanation', q.explanation, 2))}</div></div>`;
-  ed.innerHTML = h;
-  addEditorJump(ed);
-  renderSample();
+  return h;
+}
+function lvlHintHTML(q){
+  return `<details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${(q.courseLevels || []).length ? esc(q.courseLevels.map(k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''}${String(q.hint || '').trim() ? (q.courseLevels || []).length ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
+      <div class="fld"><span class="fld-l">Use this question for</span><div class="seg" role="group" aria-label="Class levels for this question">${COURSE_LEVELS.map(([k]) => `<button data-act="q-lvl" data-l="${k}" aria-pressed="${levelHas(q.courseLevels, {key:k})}">${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</button>`).join('')}</div><span class="help">All on means every level. “All levels” tests always include it.</span></div>
+      ${F('Hint (shown to levels with hints turned on, like Regular)', T('hint', q.hint || '', 2), '')}
+    </div></details>`;
+}
+function stemHelpHTML(q){
+  return `<p class="help m-0">Use <code>{v}</code> for a variable, <code>{=v*2}</code> for a calculated value, <code>{=v/3:2}</code> to round to 2 decimals, and <code>{ans_a}</code> for a part’s answer. <code>&lt;b&gt;</code>, <code>&lt;i&gt;</code>, <code>&lt;sub&gt;</code> and <code>&lt;sup&gt;</code> work too: select text and use the buttons that pop up above the box.${q.type === 'fill-blank' ? ' Wrap each answer in <code>[[double brackets]]</code>; it becomes a numbered blank.' : ''}</p>`;
+}
+// The first card of the editor on the test preview: the question text first, then points, type and the rest
+function basicsInlineHTML(q, topics, partPts){
+  const rows = Math.min(8, Math.max(3, Math.ceil(String(q.stem || '').length / 75)));
+  return `<div class="card"><div class="card-h"><span>Edit question</span></div><div class="card-b grid gap-3">
+    ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question', T('stem', q.stem, rows))}
+    <div class="grid grid-cols-3 gap-2">
+      ${F(partPts ? 'Points (sum of parts)' : 'Points', partPts ? `<input class="inp" value="${fmtNum(questionPoints(q))}" disabled>` : N('points', q.points, 'min="0"'))}
+      ${F('Type', SEL('type', q.type, TYPES.map(t => [t, TYPE_LABEL[t]]), 'data-rerender'))}
+      ${F('Heat level', SEL('level', q.level, [['','Not set'],['mild','Mild'],['medium','Medium'],['spicy','Spicy']]))}
+    </div>
+    <div class="grid grid-cols-2 gap-2">${F('Title (for your bank and the key)', I('title', q.title))}${F('Topic', I('topic', q.topic, 'list="topic-list"'))}</div>
+    <div class="grid grid-cols-[1.4fr_1fr] gap-2">${F('PA STEELS standards', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}${F('Textbook chapter', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6"'))}</div>
+    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+    ${heatNoteHTML(q)}
+    ${lvlHintHTML(q)}
+    ${stemHelpHTML(q)}
+  </div></div>`;
 }
 /* Jump bar at the top of the editor: one chip per card, plus previous / next question */
 const JUMP_SHORT = {'Edit question':'Basics', 'Image or diagram':'Picture', 'Randomized variables':'Variables', 'Answer parts':'Parts', 'Worked rubric steps':'Rubric', 'Work space':'Work space', 'Items to rank':'Items', 'Lab data and graph':'Lab data'};
@@ -583,7 +615,7 @@ function renderSample(){
   h += `<p class="help m-0">Answer key: ${keyAnswer(inst)}</p>`;
   box.innerHTML = h;
 }
-function renderBank(){ renderFilters(); renderSidebar(); renderEditor(); }
+function renderBank(){ if (ED.q){ ED.hit = 1; return; } renderFilters(); renderSidebar(); renderEditor(); }
 
 /* ---------- Workspace 2: generator ---------- */
 const CFG_TABS = [['questions','Questions'],['setup','Setup'],['sections','Sections'],['layout','Style'],['ref','Ref sheet'],['presets','Presets']];
@@ -607,7 +639,8 @@ function renderCfg(){
     const secOpts = `<option value="">Auto</option>` + c.sections.map((s, i) => `<option value="${esc(s.id)}">${esc(s.title || 'Section ' + (i + 1))}</option>`).join('');
     h += `${setupTopHTML(c)}
       ${docSetupHTML(c)}
-      ${F(docName(c) + ' title', CI('title', c.title))}
+      ${F(docName(c) + ' title (printed on the test)', CI('title', c.title))}
+      ${F('Name in your library (never printed)', CI('saveName', c.saveName || '', `placeholder="${esc(libAutoName(c))}" title="Only you see this name, in your library and grade book. Handy for keeping the Honors and Regular versions of the same test apart."`))}
       ${F('Subtitle (optional)', CI('subtitle', c.subtitle, 'placeholder="e.g. Chapters 2–5"'))}
       <div class="grid grid-cols-2 gap-3">${F('Course or class', CI('course', c.course))}${F('Date (optional)', CI('date', c.date, 'placeholder="e.g. Dec 4"'))}</div>
       ${F('Directions for students', CT('directions', c.directions, 2))}
@@ -732,10 +765,11 @@ function lookHTML(){
   <div class="card"><div class="card-h py-2"><span>Sections and questions</span></div><div class="card-b grid grid-cols-2 gap-2">
     ${sel('preview.secStyle', p.secStyle || 'line', [['line','Underlined'],['none','Plain, no line'],['bar','Shaded bar'],['box','Boxed'],['thick','Thick rule']], 'Section headings')}
     ${sel('preview.secColor', p.secColor || 'accent', [['accent','Accent color'],['black','Black']], 'Heading color')}
-    ${sel('preview.secAlign', p.secAlign || 'left', [['left','Left'],['center','Centered']], 'Heading position')}
+    ${sel('preview.secAlign', p.secAlign || 'left', [['left','Left'],['center','Centered']], 'Title and heading position')}
     ${sel('preview.secInst', p.secInst || 'italic', [['italic','Italic'],['normal','Plain'],['hide','Hidden']], 'Section instructions')}
     ${sel('preview.qRule', p.qRule || 'none', [['none','None'],['line','Thin line'],['dotted','Dotted line']], 'Between questions')}
-    ${sel('preview.qNum', p.qNum || 'dot', [['dot','1.'],['paren','1)'],['q','Q1'],['circle','① circled'],['bold','1 (large)']], 'Question numbers')}</div></div>
+    ${sel('preview.qNum', p.qNum || 'dot', [['dot','1.'],['paren','1)'],['q','Q1'],['circle','① circled'],['bold','1 (large)']], 'Question numbers')}
+    ${(S.gen[0] || {sections:[]}).sections.some(x => x.sec && x.sec.title) ? '' : `<p class="help m-0 col-span-2">Section headings, heading color and section instructions show once the test has sections, like “Part I: Multiple choice”. <button class="underline" data-act="cfg-tab" data-tab="sections">Add sections</button></p>`}</div></div>
   <div class="card"><div class="card-h py-2"><span>What students see</span></div><div class="card-b grid gap-1">
     ${CCHK('vis.qPoints', v.qPoints, 'Points for each question')}
     ${CCHK('vis.totalPoints', v.totalPoints, 'Total test points')}
@@ -765,12 +799,12 @@ function renderToolbar(){
 }
 const viewHTML = (v, view, editable) => view === 'sheet' ? answerSheetHTML(v, S.config, !!S.ui.sheetKey) : view === 'key' ? keyHTML(v, S.config) : view === 'rubric' ? rubricHTML(v, S.config) : examHTML(v, S.config, {editable});
 function renderPreview(){
-  const v = curVer();
+  const v = curVer(), keep = pvFocusKeep();
   const errs = S.gen.flatMap(g => g.errors.map(e => Object.assign({ver:g.letter}, e)));
   const seen = new Set(); const uniq = errs.filter(e => { const k = e.id + e.msg; if (seen.has(k)) return false; seen.add(k); return true; });
   $('#gen-errors').innerHTML = uniq.length ? `<div class="${uniq.every(e => e.warn) ? 'warn-box' : 'err-box'}"><b>${uniq.length} problem${uniq.length === 1 ? '' : 's'} in the selected questions.</b><ul class="m-0 pl-5">${uniq.slice(0, 6).map(e => `<li>${e.id ? `<button class="underline" data-act="go-q" data-id="${esc(e.id)}">${esc(e.title)}</button>` : `<b>${esc(e.title)}</b>`}: ${esc(e.msg)}</li>`).join('')}</ul></div>` : '';
   $('#preview').innerHTML = !v || !v.count ? emptyState('test', 'No questions on this test yet', 'Pick questions in Setup, and check that each section’s kinds of questions and topics match them.', '', ['#3a8dff', '#0062d6']) : viewHTML(v, S.ui.view, S.ui.view === 'exam');
-  paginatePreview(); fitPaper(); decoratePreview(); pageCountUI();
+  paginatePreview(); fitPaper(); decoratePreview(); pageCountUI(); pvFocusBack(keep);
 }
 // How many sheets this view prints on, and whether anything is too tall to fit on a page
 function pageCountUI(){
@@ -807,13 +841,29 @@ function setPageStyle(vers){
   });
   $('#page-style').textContent = css;
 }
+// While printing, the page title is the test's library name, so Save as PDF suggests that as the file name
+const PRINT_T0 = document.title;
+const printTitle = () => { const n = String(libName(S.config) || '').replace(/[\\/:*?"<>|]+/g, ' ').trim(); if (n) document.title = n; };
+// A problem taller than a page may break between its parts when printed; everything else stays whole
+function markTallForPrint(){
+  const root = $('#print-root'); if (!root || !root.innerHTML.trim()) return;
+  const st = root.getAttribute('style'); root.style.cssText = 'display:block;position:absolute;left:-20000px;top:0;visibility:hidden';
+  try { $$('.paper', root).forEach(paper => {
+      const had = paper.classList.contains('sheet'); paper.classList.add('sheet', 'measuring');
+      const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;top:0;left:0;height:calc(var(--ph) - var(--pm) * 2 - .15in)';
+      paper.appendChild(probe); const H = probe.offsetHeight; paper.removeChild(probe);
+      if (H > 150) $$('.q', paper).forEach(q => { if (!q.closest('.sec-cols') && q.getBoundingClientRect().height > H + 1) q.classList.add('q-tall'); });
+      paper.classList.remove('measuring'); if (!had) paper.classList.remove('sheet'); });
+  } catch {}
+  if (st == null) root.removeAttribute('style'); else root.setAttribute('style', st);
+}
 function doPrint(html, vers){
-  setPageStyle(vers); $('#print-root').innerHTML = html;
+  setPageStyle(vers); $('#print-root').innerHTML = html; markTallForPrint(); printTitle();
   if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open the HTML file in your browser to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here. Open the HTML file directly in your browser.', 'error'); } }, 60);
 }
-window.addEventListener('afterprint', () => { $('#print-root').innerHTML = ''; });
-window.addEventListener('beforeprint', () => { if (!$('#print-root').innerHTML.trim()){ if (S.dirty) regen(); const v = curVer(); if (!v) return; setPageStyle([v]); $('#print-root').innerHTML = viewHTML(v, S.ui.view, false); } });
+window.addEventListener('afterprint', () => { $('#print-root').innerHTML = ''; document.title = PRINT_T0; });
+window.addEventListener('beforeprint', () => { printTitle(); if (!$('#print-root').innerHTML.trim()){ if (S.dirty) regen(); const v = curVer(); if (!v) return; setPageStyle([v]); $('#print-root').innerHTML = viewHTML(v, S.ui.view, false); markTallForPrint(); } });
 
 /* ---------- images ---------- */
 function readImage(file){
@@ -845,7 +895,7 @@ function newQuestion(type = 'numerical'){
   if (type === 'numerical') q.parts = [{label:'a', prompt:'What is its final speed?', expr:'a*t', tol:2, tolType:'%', units:'m/s', decimals:1, roundMode:'dec', points:''}];
   return q;
 }
-function afterBankChange(full){ S.dirty = true; saveSoon(); if (full) renderBank(); else { renderSidebar(); renderSample(); } }
+function afterBankChange(full){ if (ED.q){ ED.hit = 1; return; } S.dirty = true; saveSoon(); if (full) renderBank(); else { renderSidebar(); renderSample(); } }
 function afterCfgChange(rerenderCfg){ regen(); saveSoon(); if (rerenderCfg) renderCfg(); renderToolbar(); renderPreview(); }
 /* True/false answer: fixed, or decided by the word variables through a rule */
 function tfAnswerCardHTML(q){
@@ -881,8 +931,9 @@ const toggleLvl = (arr, k) => { let a = Array.isArray(arr) && arr.length ? arr.s
 function setCourseLevel(k){
   const c = S.config; const base = c.seedBase || String(c.seed || '').replace(/-(REG|HON|AP)$/, ''); c.seedBase = base;
   c.courseLevel = k || ''; c.seed = k ? `${base}-${LEVEL_SEED[k]}` : base;
-  const L = levelOf(c), t = (c.title || 'Untitled exam') + (L ? ` (${L.name})` : '');
-  const match = S.history.find(e => e.config && e.config.seed === c.seed && e.title === t); S.ui.libId = match ? match.id : null;
+  const L = levelOf(c), t = libAutoName(c);
+  const match = S.history.find(e => e.config && e.config.seed === c.seed && (e.title === t || e.config.title === c.title)); S.ui.libId = match ? match.id : null;
+  c.saveName = match && match.title !== t ? match.title : '';
   afterCfgChange(true);
   toast(L ? `${L.name} level: ${[L.hints && 'hints', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space'].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
 }
@@ -918,9 +969,9 @@ const ACT = {
   'box-add':b => { boxList(b.dataset.scope).push(mkBox('work', 'full', 'standard')); afterBox(b.dataset.scope); },
   'box-del':b => { boxList(b.dataset.scope).splice(+b.dataset.i, 1); afterBox(b.dataset.scope); },
   'box-move':b => { if (move(boxList(b.dataset.scope), +b.dataset.i, +b.dataset.d)) afterBox(b.dataset.scope); },
-  'box-preset':b => { const sc = b.dataset.scope, k = $(`#box-preset-${sc}`).value, list = BOX_PRESETS[k].list();
+  'box-preset':b => { const sc = b.dataset.scope, k = (b.parentElement.querySelector('select') || $(`#box-preset-${sc}`)).value, list = BOX_PRESETS[k].list();
     if (sc === 'q'){ const q = curQ(); if (!q) return; q.boxes.list = list; } else if (/^p\d+$/.test(sc)){ boxList(sc).splice(0, Infinity, ...list); } else S.config.boxes = list; afterBox(sc); toast(`Using “${BOX_PRESETS[k].name}”`); },
-  'img-upload':() => $('#img-file').click(),
+  'img-upload':() => { S.imgTo = ED.q; $('#img-file').click(); },
   'roll-sample':() => { S.ui.roll = (S.ui.roll || 1) + 1; renderSample(); },
   'sample-view':b => { S.ui.sampleView = b.dataset.v; saveSoon(); renderSample(); },
   sym:b => insertSym(b.dataset.sym),
@@ -937,7 +988,7 @@ const ACT = {
   'hist-retake':b => { const h = S.history[+b.dataset.i], used = new Set(h.ids), topics = new Set(S.bank.filter(q => used.has(q.id)).map(q => q.topic));
     const fresh = S.bank.filter(q => topics.has(q.topic) && !used.has(q.id));
     if (!fresh.length){ toast('There are no unused questions on those topics yet. Add some to the bank first.', 'error'); return; }
-    S.ui.libId = null; S.config.selected = fresh.map(q => q.id); S.config.seed = rollSeedWord(); S.config.title = h.title.replace(/\s*\(Retake\)$/, '') + ' (Retake)'; afterCfgChange(true); if (S.ui.ws !== 'gen') setWs('gen'); toast(`Selected ${fresh.length} fresh question${fresh.length === 1 ? '' : 's'} on the same topics. Check the section counts.`, 'success'); },
+    S.ui.libId = null; S.config.selected = fresh.map(q => q.id); S.config.seed = rollSeedWord(); S.config.title = String((h.config && h.config.title) || h.title).replace(/\s*\(Retake\)$/, '') + ' (Retake)'; S.config.saveName = h.title.replace(/\s*\(Retake\)$/, '') + ' (Retake)'; afterCfgChange(true); if (S.ui.ws !== 'gen') setWs('gen'); toast(`Selected ${fresh.length} fresh question${fresh.length === 1 ? '' : 's'} on the same topics. Check the section counts.`, 'success'); },
   'hf-add':() => { const H = S.config.header = S.config.header || {fields:DEFAULT_FIELDS()}; H.fields = H.fields || []; H.fields.push({label:'New field', grow:1, on:true}); afterCfgChange(true); },
   'hf-del':b => { S.config.header.fields.splice(+b.dataset.i, 1); afterCfgChange(true); },
   'hf-move':b => { if (move(S.config.header.fields, +b.dataset.i, +b.dataset.d)) afterCfgChange(true); },
@@ -1050,12 +1101,15 @@ function wrapSel(open, close){
 
 /* ---------- event wiring ---------- */
 document.addEventListener('click', e => {
-  const lw = e.target.closest('#editor .lblwrap.placing');
-  if (lw){ const q = curQ(); if (!q || !q.labels.length) return; const r = lw.getBoundingClientRect(), i = Math.min(S.ui.placeIdx || 0, q.labels.length - 1);
+  const lw = e.target.closest('#editor .lblwrap.placing, .pv-form .lblwrap.placing');
+  if (lw){ const place = () => { const q = curQ(); if (!q || !q.labels.length) return; const r = lw.getBoundingClientRect(), i = Math.min(S.ui.placeIdx || 0, q.labels.length - 1);
     q.labels[i].x = Math.round((e.clientX - r.left) / r.width * 1000) / 10; q.labels[i].y = Math.round((e.clientY - r.top) / r.height * 1000) / 10;
-    if (i < q.labels.length - 1) S.ui.placeIdx = i + 1; afterBankChange(true); return; }
+    if (i < q.labels.length - 1) S.ui.placeIdx = i + 1; afterBankChange(true); };
+    if (pvDraft && lw.closest('.pv-form')) pvRun(place); else place(); return; }
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
-  const fn = ACT[b.dataset.act]; if (fn) fn(b, e);
+  const fn = ACT[b.dataset.act]; if (!fn) return;
+  if (pvDraft && b.closest('.pv-form') && !/^pv-/.test(b.dataset.act)){ pvRun(() => fn(b, e), b); return; }
+  fn(b, e);
 });
 $('#fieldbar').addEventListener('mousedown', e => { e.preventDefault(); });
 document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches(FB_SEL)) hideFieldbarSoon(); });
@@ -1089,7 +1143,9 @@ document.addEventListener('input', e => {
     setPath(S.config, el.dataset.edit, el.innerText.replace(/\n+$/, '')); S.dirty = true; S.inlineDirty = true; saveSoon(); return;
   }
   if (el.dataset.q){
+    if (pvDraft && el.closest('.pv-form')){ pvField(el); return; }
     const q = curQ(); if (!q) return;
+    boxKindSync(q, el.dataset.q, el.value);
     setPath(q, el.dataset.q, readVal(el));
     if (el.dataset.q === 'type') ensureTypeFields(q);
     if (el.dataset.q === 'image.mode' && q.image.mode === 'template' && !DIAGRAMS[q.image.template]) q.image.template = 'inclined-plane';
@@ -1105,6 +1161,7 @@ document.addEventListener('input', e => {
     return;
   }
   if (el.dataset.c){
+    boxKindSync(S.config, el.dataset.c, el.value);
     setPath(S.config, el.dataset.c, readVal(el));
     if (el.dataset.c === 'preview.scale'){ const l = $('#scale-lab'); if (l) l.textContent = el.value + '%'; regen(); saveSoon(); renderPreview(); return; }
     const structural = el.type === 'checkbox' || el.tagName === 'SELECT';
@@ -1116,7 +1173,8 @@ document.addEventListener('input', e => {
     return;
   }
   if (el.dataset.u){ S.ui[el.dataset.u] = el.value; if (S.ui.ws === 'lib') renderLibSide(); else renderSidebar(); saveSoon(); return; }
-  if (el.dataset.l){ const e = libEntry(); if (!e) return; e[el.dataset.l] = el.value; S.statsDirty = true; saveSoon(); renderLibSide(); return; }
+  if (el.dataset.l){ const e = libEntry(); if (!e) return; e[el.dataset.l] = el.value;
+    if (el.dataset.l === 'title'){ if (e.config) e.config.saveName = el.value; if (S.ui.libId === e.id) S.config.saveName = el.value; } S.statsDirty = true; saveSoon(); renderLibSide(); return; }
   if (el.dataset.d){ S.ui[el.dataset.d] = el.value; saveSoon(); renderData(); return; }
 });
 document.addEventListener('change', e => {
@@ -1131,8 +1189,8 @@ document.addEventListener('change', e => {
   if (el.id === 'logo-file'){ const f = el.files[0]; el.value = ''; if (!f) return; if (!f.type.startsWith('image/')){ toast('That file is not an image', 'error'); return; }
     readImage(f).then(url => { S.config.header = S.config.header || {}; S.config.header.logo = url; afterCfgChange(true); toast('Logo added', 'success'); }).catch(() => toast('Could not read that image', 'error')); return; }
   if (el.matches('[data-varname]')){
-    const q = curQ(), a = el.dataset.old, b = el.value.trim();
-    if (q && a && b && a !== b && VAR_NAME_RE.test(a) && VAR_NAME_RE.test(b)){ const n = renameRefs(q, a, b); el.dataset.old = b; afterBankChange(true); if (n) toast(`Renamed ${a} to ${b} in ${n} place${n === 1 ? '' : 's'}`); }
+    const inPv = pvDraft && el.closest('.pv-form'), q = inPv ? pvDraft.q : curQ(), a = el.dataset.old, b = el.value.trim();
+    if (q && a && b && a !== b && VAR_NAME_RE.test(a) && VAR_NAME_RE.test(b)){ const n = renameRefs(q, a, b); el.dataset.old = b; if (inPv) pvRefresh(el); else afterBankChange(true); if (n) toast(`Renamed ${a} to ${b} in ${n} place${n === 1 ? '' : 's'}`); }
   }
 });
 document.addEventListener('keydown', e => {
@@ -1144,12 +1202,12 @@ document.addEventListener('focusout', e => {
   if (el.isContentEditable && el.dataset.edit !== undefined && S.inlineDirty){ S.inlineDirty = false; regen(); renderCfg(); renderPreview(); }
 });
 $('#img-file').addEventListener('change', async e => {
-  const f = e.target.files[0]; e.target.value = ''; const q = curQ(); if (!f || !q) return;
+  const f = e.target.files[0]; e.target.value = ''; const toPv = !!(S.imgTo && pvDraft && S.imgTo === pvDraft.q), q = toPv ? pvDraft.q : curQ(); S.imgTo = null; if (!f || !q) return;
   if (!f.type.startsWith('image/')){ toast('That file is not an image', 'error'); return; }
   try {
     const url = await readImage(f);
     if (url.length > (DB.mode === 'idb' ? 8 : 2.5) * 1024 * 1024 && !await confirmBox('Large image', `Even after shrinking, this image is about ${(url.length * 0.75 / 1048576).toFixed(1)} MB. Big pictures fill browser storage quickly${DB.mode === 'local' ? ' (this browser only allows about 5 MB)' : ''} and make backups larger. Use it anyway?`, 'Use image')) return;
-    q.image = Object.assign({caption:'', size:'medium'}, q.image, {mode:'upload', src:url}); afterBankChange(true); toast('Image attached', 'success');
+    q.image = Object.assign({caption:'', size:'medium'}, q.image, {mode:'upload', src:url}); if (toPv) pvRefresh(); else afterBankChange(true); toast(toPv ? 'Image attached. Save to keep it.' : 'Image attached', 'success');
   } catch { toast('Could not read that image', 'error'); }
 });
 window.addEventListener('resize', () => { if (S.ui.ws === 'gen') fitPaper(); });
@@ -1579,7 +1637,7 @@ async function stdBrowse(target){
   const keepOther = splitStd(target.get()).filter(c => !stdInfo(c));
   target.set([...STEELS.map(x => x[0]).filter(c => cur.has(c)), ...keepOther].join(', '));
 }
-function setQStd(q, v){ q.standards = v; const inp = $('#editor [data-q="standards"]'); if (inp) inp.value = v; afterBankChange(false); refreshStdChips(); }
+function setQStd(q, v){ q.standards = v; if (pvDraft && q === pvDraft.q){ pvRefresh(); return; } const inp = $('#editor [data-q="standards"]'); if (inp) inp.value = v; afterBankChange(false); refreshStdChips(); }
 Object.assign(ACT, {
   'std-add':b => { const q = curQ(); if (!q) return; setQStd(q, [...splitStd(q.standards), b.dataset.c].join(', ')); },
   'std-rm':b => { const q = curQ(); if (!q) return; setQStd(q, splitStd(q.standards).filter(c => c !== b.dataset.c).join(', ')); },
@@ -2305,13 +2363,15 @@ async function giveTestDialog(){
   else if (r.v === 'grade'){ setWs('grade'); const bk = gradeBook(); if (cls && !bk.students.length) ACT['g-fill'](); }
   else toast('Ready. Print or grade it any time from the library.', 'success');
 }
+// The name a test gets in your library: the teacher's own name for it, or the printed title plus the class level
+const libAutoName = c => (c.title || 'Untitled exam') + (levelOf(c) ? ` (${levelOf(c).name})` : '');
+const libName = c => String(c.saveName || '').trim() || libAutoName(c);
 async function saveToLibrary(){
   if (S.dirty) regen();
   const ids = [...new Set(S.gen.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))];
   if (!ids.length){ toast('This exam has no questions yet', 'error'); return; }
   const cfg = clone(effectiveCfg()), sel = new Set(cfg.selected || []);
-  const LVs = levelOf(S.config);
-  const snap = {date:new Date().toISOString(), title:(S.config.title || 'Untitled exam') + (LVs ? ` (${LVs.name})` : ''), seed:S.config.seed, versions:S.gen.length, ids, total:S.gen[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))};
+  const snap = {date:new Date().toISOString(), title:libName(S.config), seed:S.config.seed, versions:S.gen.length, ids, total:S.gen[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))};
   const cur = libById(S.ui.libId);
   if (cur && cur.config){
     if (!await confirmBox('Update the saved test?', `“${cur.title}” in the library will be replaced with the current setup. Its class, notes and grades stay.`, 'Update')) return;
@@ -2343,7 +2403,8 @@ function openFromLibrary(e, mode){
   const cfg = migrateCfg(e.config); delete cfg.exclude;
   let added = 0; libBank(e).forEach(q => { if (!S.bank.some(x => x.id === q.id)){ S.bank.push(normalizeQuestion(clone(q))); added++; } });
   S.config = deepMerge(defaultConfig(S.bank, true), cfg);
-  if (mode === 'copy'){ S.config.title = e.title + ' (copy)'; S.config.seed = rollSeedWord(); S.ui.libId = null; }
+  if (!String(S.config.saveName || '').trim() && e.title && e.title !== libAutoName(S.config)) S.config.saveName = e.title;
+  if (mode === 'copy'){ S.config.saveName = (e.title || libAutoName(S.config)) + ' (copy)'; S.config.seed = rollSeedWord(); S.ui.libId = null; }
   else { S.ui.libId = e.id; S.config.avoidUsed = false; }
   S.dirty = true; regen(); saveSoon();
   const changed = libBank(e).filter(q => { const b = S.bank.find(x => x.id === q.id); return b && JSON.stringify(normalizeQuestion(clone(q))) !== JSON.stringify(b); }).length;

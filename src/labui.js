@@ -48,7 +48,7 @@ Object.assign(ACT, {
 });
 document.addEventListener('change', e => {
   const s = e.target; if (!s.classList || !s.classList.contains('lab-preset') || !s.value) return;
-  const q = curQ(); if (!q) return; const k = s.value;
-  labApply(q, k, labStarter(q)); afterBankChange(true);
+  const inPv = pvDraft && s.closest('.pv-form'), q = inPv ? pvDraft.q : curQ(); if (!q) return; const k = s.value;
+  labApply(q, k, labStarter(q)); if (inPv) pvRefresh(); else afterBankChange(true);
   toast(`Set up as “${DATA_LABS[k].name}”. Check the variables and parts.`, 'success');
 });

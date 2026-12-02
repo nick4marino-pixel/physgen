@@ -834,9 +834,10 @@ function imageHTML(inst, key){
 // at = {id, k}: which question and which set of boxes ('q' for the question, 'p0', 'p1'… for a part), so sizes dragged on the preview stick
 function boxesHTML(list, cfg, prefix, at){
   if (!list || !list.length) return at ? `<div class="wbox-grid wb-empty" data-bs="${esc(at.k)}" hidden></div>` : ''; // an empty spot the preview can add a box to
-  const bg0 = (cfg.layout || {}).guessBg || 'grid', sz = at && cfg.boxSize && cfg.boxSize[at.id] || null;
-  return `<div class="wbox-grid"${at ? ` data-bs="${esc(at.k)}"` : ''}>${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0;
-    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${h ? ` style="min-height:${h}in"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span></span></div>`; }).join('')}</div>`;
+  const bg0 = (cfg.layout || {}).guessBg || 'grid', sz = at && cfg.boxSize && cfg.boxSize[at.id] || null, wd = at && cfg.boxWidth && cfg.boxWidth[at.id] || null;
+  return `<div class="wbox-grid"${at ? ` data-bs="${esc(at.k)}"` : ''}>${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0, w = wd && +wd[k] > 0 ? Math.min(100, Math.max(10, +wd[k])) : 0;
+    const st = [h ? `min-height:${h}in` : '', w ? `flex:0 0 ${w}%;max-width:${w}%` : ''].filter(Boolean).join(';');
+    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span></span></div>`; }).join('')}</div>`;
 }
 function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';
@@ -850,8 +851,8 @@ function questionHTML(inst, cfg, mode, extraCls){
   switch (inst.type){
     case 'numerical': {
       const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
-      if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, inst.parts.length > 1 ? `(${p.label})` : '', {id:inst.id, k:'p' + i})}`).join('');
-      else if (split && !key) body += inst.parts.map((p, i) => `<ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`, {id:inst.id, k:'p' + i})}`).join('');
+      if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, inst.parts.length > 1 ? `(${p.label})` : '', {id:inst.id, k:'p' + i})}</div>`).join('');
+      else if (split && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.boxes, cfg, `(${p.label})`, {id:inst.id, k:'p' + i})}</div>`).join('');
       else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
       break;
     }

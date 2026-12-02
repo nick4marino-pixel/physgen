@@ -724,12 +724,14 @@ body.resizing iframe,body.resizing .paper{pointer-events:none}
 .paper.sc-black.ss-line .sec-title,.paper.sc-black.ss-thick .sec-title,.paper.sc-black.ss-box .sec-title{border-color:#111}
 .paper.sc-black.ss-bar .sec-title{background:#ececec}
 .paper.sa-center .sec-title{justify-content:center;text-align:center;gap:.6em}
+.paper.sa-center .xh-row,.paper.sa-center .xh-banner .band{flex-direction:column;align-items:center;text-align:center;gap:.3em}
+.paper.sa-center .xh-tb{justify-content:center}
 .paper.sa-center .sec-inst{text-align:center}
 .paper.si-normal .sec-inst{font-style:normal}
 .paper.si-hide .sec-inst{display:none}
 .paper.hr-off .xh-lines,.paper.hr-off .xh-none{border-bottom:0;padding-bottom:0}
-.paper.qr-line .q + .q,.paper.qr-dotted .q + .q{border-top:1px solid #c9ced8;padding-top:var(--qgap);margin-top:0}
-.paper.qr-dotted .q + .q{border-top-style:dotted;border-top-color:#9aa1ad}
+.paper.qr-line .q + .q,.paper.qr-dotted .q + .q,.paper.qr-line .keep:has(> .q) + .q,.paper.qr-dotted .keep:has(> .q) + .q{border-top:1px solid #c9ced8;padding-top:var(--qgap);margin-top:0}
+.paper.qr-dotted .q + .q,.paper.qr-dotted .keep:has(> .q) + .q{border-top-style:dotted;border-top-color:#9aa1ad}
 .paper.qn-paren .qn-d{display:none}.paper.qn-paren .qn-v::after{content:')'}
 .paper.qn-q .qn-d{display:none}.paper.qn-q .qn-v::before{content:'Q'}
 .paper.qn-circle .qn-d{display:none}.paper.qn-circle .qn-v{display:inline-flex;align-items:center;justify-content:center;min-width:1.45em;height:1.45em;border:1.5px solid currentColor;border-radius:999px;font-size:.85em;line-height:1}
@@ -2298,6 +2300,90 @@ html.dk #backup-btn:hover{background:rgba(255,255,255,.08)!important}
 /* Drop-down menus never run off the screen: they open upward, or scroll, when there is no room below */
 .menu-pop{max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain}
 .menu-pop.menu-up{top:auto;bottom:calc(100% + 4px)}
+
+/* Editor on the test preview: tabs with every field of the full editor, above the question as it will print */
+.pv-cap{font:600 11px/1.4 Inter,system-ui,sans-serif;color:#64748b;letter-spacing:.02em;margin:0 0 4px}
+.pv-live{pointer-events:none;padding:0 0 4px}
+.pv-chk{font:500 12.5px/1.45 Inter,system-ui,sans-serif;color:#166534;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:5px 9px;margin-top:6px}
+.pv-chk.err{color:#991b1b;background:#fef2f2;border-color:#fecaca}
+.pv-chk .pv-warn{color:#92400e;margin-left:6px}
+.pv-form{border-top:1px dashed #c7d6fb;margin-top:8px;padding-top:10px}
+.pv-tabs{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--line)}
+.pv-tabs [role=tab]{border:0;background:transparent;padding:7px 11px;font:600 13px/1.2 Inter,system-ui,sans-serif;color:#475467;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer;border-radius:6px 6px 0 0;min-height:34px}
+.pv-tabs [role=tab]:hover{background:#f1f5f9;color:#0f172a}
+.pv-tabs [role=tab][aria-selected=true]{color:var(--brand);border-bottom-color:var(--brand)}
+.pv-tabs [role=tab]:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.pv-panel{display:grid;gap:8px}
+.pv-panel[hidden]{display:none}
+.pv-panel>.card{border:0;box-shadow:none;border-radius:0;background:transparent}
+.pv-panel>.card+.card{border-top:1px solid var(--line);margin-top:4px}
+.pv-panel .card-h{padding:8px 0 4px;border-bottom:0;font-size:13.5px}
+.pv-panel .card-h:not(:has(button,select)){display:none}
+.pv-panel .card-b{padding:4px 0 6px}
+.pv-panel .paper.mini{max-width:100%}
+.pv-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid var(--line);padding-top:8px}
+.pv-foot .pv-keys{margin-left:auto}
+html.dk .pv-form{background:#1c1c1e;color:#f5f5f7;border-radius:12px;padding:10px 12px;border-top:0}
+html.dk .pv-tabs,html.dk .pv-foot,html.dk .pv-panel>.card+.card{border-color:#3a3a3c}
+html.dk .pv-tabs [role=tab]{color:#c7c7cc}
+html.dk .pv-tabs [role=tab]:hover{background:#2c2c2e;color:#fff}
+html.dk .pv-tabs [role=tab][aria-selected=true]{color:#64a8ff;border-bottom-color:#64a8ff}
+html.dk .pv-panel>.card{background:transparent}
+@media print{.pv-cap,.pv-form{display:none!important}.pv-live{pointer-events:auto}}
+/* Box tools on the paper: + Box, Layouts, and a settings panel for each box */
+.wb-adds{display:flex;flex-wrap:wrap;gap:6px;margin:.3em 0 0}
+.wb-adds .wb-add{display:inline-block;margin:0}
+.wbox.wb-sel{outline:2px solid var(--brand,#1f4fd8);outline-offset:1px}
+.wbp{position:fixed;z-index:45;width:310px;max-width:calc(100vw - 16px);background:#fff;color:#0f172a;border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px rgba(15,23,42,.22);padding:10px 12px;display:grid;gap:8px;font:13px/1.4 Inter,system-ui,sans-serif}
+.wbp-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.wbp-x{border:0;background:transparent;font-size:14px;cursor:pointer;color:#64748b;min-width:32px;min-height:32px;border-radius:6px}
+.wbp-x:hover{background:#f1f5f9;color:#0f172a}
+.wbp-row{display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;align-items:center}
+.wbp-row>span{font-weight:600;font-size:12px;color:#64748b}
+.wbp-lay{grid-template-columns:minmax(0,1fr) auto}
+.wbp-acts{display:flex;flex-wrap:wrap;gap:6px}
+.wbp-sep{font-weight:600;font-size:12px;color:#64748b;border-top:1px solid var(--line);padding-top:8px}
+.wbp .seg{flex-wrap:wrap}
+.wbp .seg button{padding:5px 8px;font-size:12px;min-height:30px}
+.wbp .inp{font-size:13px;padding:5px 8px}
+.wbp-reset{justify-self:start}
+html.dk .wbp{background:#1c1c1e;color:#f5f5f7;border-color:#3a3a3c;box-shadow:0 18px 40px rgba(0,0,0,.6)}
+html.dk .wbp-row>span,html.dk .wbp-sep{color:#a1a1a6}
+html.dk .wbp-sep{border-color:#3a3a3c}
+html.dk .wbp-x:hover{background:#2c2c2e;color:#fff}
+@media print{.wb-adds,.wbp{display:none!important}}
+
+/* Width handle on the right edge of each box */
+.wb-rw{position:absolute;top:50%;right:-7px;transform:translateY(-50%);width:13px;height:40px;max-height:calc(100% - 6px);border-radius:7px;background:var(--brand,#1f4fd8);opacity:0;cursor:ew-resize;z-index:4;touch-action:none;transition:opacity .15s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.wb-rw::before,.wb-rw::after{content:'';position:absolute;top:12px;bottom:12px;width:1.5px;background:#fff;border-radius:1px}
+.wb-rw::before{left:4px}.wb-rw::after{left:7.5px}
+.pv-q:hover .wb-rw,.pv-q:focus-within .wb-rw{opacity:.55}
+.wbox:hover>.wb-rw,.wb-rw:focus-visible,.wbox.wb-on>.wb-rw{opacity:1}
+.wb-rw:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (hover:none){.pv-q .wb-rw{opacity:.55}}
+body.wb-resizing-w,body.wb-resizing-w *{cursor:ew-resize!important;-webkit-user-select:none;user-select:none}
+@media print{.wb-rw{display:none!important}}
+
+/* A problem split across pages: each part keeps its work boxes; the next page says it continues */
+.qpart{break-inside:avoid;page-break-inside:avoid}
+.q-stem{break-after:avoid;page-break-after:avoid}
+.q.cont::before{content:'';flex:none;min-width:1.7em}
+.q.cont>.q-body::before{content:'(continued)';display:block;font-size:.85em;font-style:italic;color:#555;margin-bottom:.2em}
+.paper.sheet.over::after{content:'Something on this page is taller than a whole page and will be cut when printed. Make a work box or picture smaller.'}
+/* Question tools on the preview: one line, extras under More */
+.pv-b,.pv-tag{white-space:nowrap}
+.pv-qbar{align-items:center}
+.pv-q>.pv-qbar:has(details[open]){display:flex}
+.pv-qbar .pv-more{margin-left:0}
+.pv-qbar .pv-more>summary{width:auto;list-style:none}
+.pv-qbar .menu-pop{min-width:250px;font-size:13px;line-height:1.35;z-index:40}
+.pv-qbar .menu-pop button{padding:9px 12px;font-size:13px}
+.pv-qbar .menu-pop .help{font-size:12px;color:var(--muted,#64748b);font-weight:400}
+/* Printing a problem taller than a page: it may break between parts, never inside one, and its question, picture and data stay with part (a) */
+.q.q-tall,.keep:has(> .q.q-tall){break-inside:auto;page-break-inside:auto}
+.q-tall .q-img,.q-tall .q-hint,.q-tall .dt-wrap,.q-tall .crit,.q-tall .q-body>ol.parts:has(+ .qpart){break-after:avoid;page-break-after:avoid}
+/* Dark mode: the light panels behind answer parts in the question editor */
+html.dk [style*="background:#f7f8fb"]{background:#2c2c2e!important;border-color:#3a3a3c!important}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',t==='dark'||(t==='auto'&&!!m&&m.matches))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t}})()</script>

@@ -21,17 +21,24 @@ function paginatePaper(paper){
   const foot = paper.querySelector(':scope > .pfoot'); if (foot) foot.remove();
   const blocks = [], theads = new Map();
   const isBox = el => ['SECTION', 'TABLE', 'TBODY'].includes(el.tagName) || el.classList.contains('ans-list');
-  const walk = (el, chain, forced) => {
+  // A problem taller than a page may break between its parts: the number and question stay with part (a), each part stays with its own work boxes
+  const tallQ = c => c.classList.contains('q') && !c.closest('.sec-cols') && c.getBoundingClientRect().height > H + 1 && (c.querySelector(':scope > .q-body') || {children:[]}).children.length > 1;
+  const walk = (el, chain, forced, inQ) => {
     [...el.children].forEach((c, i) => {
       const cs = getComputedStyle(c);
       const f = (i === 0 && forced) || c.classList.contains('pb') || /page|always/.test(cs.breakBefore);
-      if (isBox(c) && c.children.length && cs.breakInside !== 'avoid'){
+      if ((isBox(c) && c.children.length && cs.breakInside !== 'avoid') || (inQ && c.classList.contains('q-body'))){
         if (c.tagName === 'TABLE'){ const th = c.querySelector(':scope > thead'); if (th) theads.set(c, th.cloneNode(true)); }
-        walk(c, chain.concat(c), f); return;
+        walk(c, chain.concat(c), f, inQ); return;
       }
+      if (c.classList.contains('keep') && !inQ && c.getBoundingClientRect().height > H + 1 && c.querySelector(':scope > .q')){ walk(c, chain.concat(c), f, false); return; } // a section heading kept with a first problem that is taller than a page
+      if (tallQ(c)){ const n0 = blocks.length; walk(c, chain.concat(c), f, true); if (c.matches('.q.fill') && blocks.length > n0) blocks[blocks.length - 1].after = true; return; }
       const r = c.getBoundingClientRect();
-      blocks.push({el:c, chain, forced:f, after:c.matches('.q.fill'), head:c.matches('h2,h3,.sec-title,.sec-inst,thead'),
-        h:cs.display === 'none' ? 0 : r.height, top:r.top, bot:r.bottom});
+      let bot = r.bottom;
+      if (inQ && c.matches('.q-num')){ const rg = document.createRange(); rg.selectNodeContents(c); const rr = rg.getBoundingClientRect(); if (rr.height) bot = Math.min(bot, rr.bottom); } // the number stretches beside the whole problem; only its own line counts
+      const keepNext = inQ && (c.matches('.q-num,.q-stem,.q-hint,.q-img,.dt-wrap,.crit,.pv-qbar') || (c.matches('ol.parts') && c.nextElementSibling && c.nextElementSibling.matches('.qpart')));
+      blocks.push({el:c, chain, forced:f, after:c.matches('.q.fill'), head:keepNext || c.matches('h2,h3,.sec-title,.sec-inst,thead'),
+        h:cs.display === 'none' || cs.position === 'absolute' ? 0 : bot - r.top, top:r.top, bot});
     });
   };
   walk(paper, [], false);
