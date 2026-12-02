@@ -13,48 +13,117 @@ function heatClean(o){
   return out;
 }
 function heatNormURL(u){ u = String(u || '').trim().replace(/[?#].*$/, ''); return u; }
-function heatScript(){ return `// PhysGen student heat ratings
+function heatScript(){ return `// PhysGen: student heat ratings, mistake reports and live progress, version 2
+// A new sheet:
 // 1. Paste this into Extensions > Apps Script in a new Google Sheet (replace what is there) and save.
 // 2. Deploy > New deployment > Select type: Web app. Execute as: Me. Who has access: Anyone. Deploy and authorize.
 // 3. Copy the Web app URL (it ends in /exec) into PhysGen.
+// Updating a sheet you already use: paste this in place of the old code and save. Then Deploy > Manage deployments >
+// Edit (the pencil) > Version: New version > Deploy. The web address stays the same.
 // Ratings arrive with no names: only a random code for each device, the question and the rating.
+// Mistake reports carry what the student wrote, their numbers and their answer, and a name only if they typed one.
+// Live progress keeps one row for each student on each practice page that has it turned on, with the name they typed.
+const VERSION = 2;
 const SHEET = 'Ratings';
+const REPORTS = 'Mistake reports';
+const PROGRESS = 'Progress';
 const LEVELS = ['mild', 'medium', 'spicy'];
+const WHERE = ['problem', 'solution'];
+const RHEAD = ['Time', 'Device', 'Practice set', 'Question id', 'Question', 'Rating'];
+const FHEAD = ['Time', 'Device', 'Practice page', 'Question id', 'Question', 'Mistake in', 'What the student says', 'Their numbers', 'Their answer', 'How it went', 'Name', 'Version'];
+const PHEAD = ['Updated', 'Device', 'Page id', 'Practice page', 'Name', 'Done', 'Problems', 'Right on first try', 'Right later', 'Answer shown', 'Skipped', 'Minutes', 'Finished', 'Copied numbers', 'Now on', 'Detail'];
 
-function sheet_(){
+function sheet_(name, head){
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let s = ss.getSheetByName(SHEET);
-  if (!s){ s = ss.insertSheet(SHEET); s.appendRow(['Time', 'Device', 'Practice set', 'Question id', 'Question', 'Rating']); s.setFrozenRows(1); }
+  let s = ss.getSheetByName(name);
+  if (!s){ s = ss.insertSheet(name); s.appendRow(head); s.setFrozenRows(1); }
   return s;
 }
 // Text that starts like a formula is stored as plain text
 const clean_ = (v, n) => { v = String(v == null ? '' : v).slice(0, n); return /^[=+\\-@]/.test(v) ? "'" + v : v; };
+// What a student typed is always stored as plain text, so an answer like 1/2 doesn't turn into a date
+const text_ = (v, n) => { v = String(v == null ? '' : v).slice(0, n); return v ? "'" + v : ''; };
+const ID_ = /^[\\w.:-]{1,120}$/;
+const num_ = v => Math.max(0, Math.min(100000, Math.floor(+v) || 0));
+const plain_ = v => String(v == null ? '' : v).replace(/^'/, '');
+
+function put_(s, rows){
+  const at = s.getLastRow() + 1;
+  if (s.getMaxRows() < at + rows.length) s.insertRowsAfter(s.getMaxRows(), rows.length + 500);
+  s.getRange(at, 1, rows.length, rows[0].length).setValues(rows);
+}
 
 function doPost(e){
   try {
     const d = JSON.parse(e.postData.contents);
     if (!d || d.app !== 'physgen') return out_({ok:false});
-    const rows = (d.r || []).slice(0, 50)
-      .filter(x => x && LEVELS.indexOf(x.l) >= 0 && /^[\\w.:-]{1,120}$/.test(String(x.q)))
-      .map(x => [new Date(), clean_(d.dev, 40), clean_(d.set, 80), clean_(x.q, 120), clean_(x.t, 120), x.l]);
-    if (!rows.length) return out_({ok:false});
+    const now = new Date(), dev = clean_(d.dev, 40);
+    const rows = (Array.isArray(d.r) ? d.r : []).slice(0, 50)
+      .filter(x => x && LEVELS.indexOf(x.l) >= 0 && ID_.test(String(x.q)))
+      .map(x => [now, dev, clean_(d.set, 80), clean_(x.q, 120), clean_(x.t, 120), x.l]);
+    const reps = (Array.isArray(d.f) ? d.f : []).slice(0, 20)
+      .filter(x => x && WHERE.indexOf(x.w) >= 0 && ID_.test(String(x.q)))
+      .map(x => [now, dev, text_(x.ti || d.title || d.set, 120), text_(x.q, 120), text_(x.t, 120), x.w, text_(x.n, 600), text_(x.x, 400), text_(x.a, 300), text_(x.o, 60), text_(x.nm, 60), text_(x.v, 80)]);
+    const p = d.p && typeof d.p === 'object' && !Array.isArray(d.p) ? d.p : null;
+    const prow = p && ID_.test(String(d.set)) && String(p.nm || '').trim() ? progressRow_(now, d, p) : null;
+    if (!rows.length && !reps.length && !prow) return out_({ok:false});
     const lock = LockService.getScriptLock(); lock.waitLock(20000);
     try {
-      const s = sheet_(), at = s.getLastRow() + 1;
-      if (s.getMaxRows() < at + rows.length) s.insertRowsAfter(s.getMaxRows(), rows.length + 500);
-      s.getRange(at, 1, rows.length, 6).setValues(rows);
+      if (rows.length) put_(sheet_(SHEET, RHEAD), rows);
+      if (reps.length) put_(sheet_(REPORTS, FHEAD), reps);
+      if (prow) putProgress_(prow);
     } finally { lock.releaseLock(); }
-    return out_({ok:true, n:rows.length});
+    return out_({ok:true, n:rows.length, f:reps.length, p:prow ? 1 : 0});
   } catch (err){ return out_({ok:false}); }
 }
 
-// PhysGen reads the totals: each device's latest rating of each question counts once
+// One student's progress on one practice page: the row is replaced each time their page sends an update
+function progressRow_(now, d, p){
+  const ps = {};
+  if (p.ps && typeof p.ps === 'object') Object.keys(p.ps).slice(0, 600).forEach(k => { if (ID_.test(k) && /^[frsk]$/.test(String(p.ps[k]))) ps[k] = String(p.ps[k]); });
+  const detail = JSON.stringify({ps:ps, g:num_(p.g), gn:num_(p.gn), sk:num_(p.sk), mode:String(p.md || '').slice(0, 10)});
+  return [now, text_(d.dev, 40), text_(d.set, 80), text_(d.title, 120), text_(String(p.nm).trim().replace(/\\s+/g, ' '), 60), num_(p.w), num_(p.n), num_(p.f), num_(p.r), num_(p.s), num_(p.k), num_(p.m), text_(p.c, 40), num_(p.cp), text_(p.on, 120), text_(detail, 45000)];
+}
+function putProgress_(row){
+  const s = sheet_(PROGRESS, PHEAD), n = s.getLastRow(), key = plain_(row[2]) + '|' + plain_(row[1]) + '|' + plain_(row[4]).toLowerCase();
+  if (n > 1){
+    const ks = s.getRange(2, 2, n - 1, 4).getValues();
+    for (let i = ks.length - 1; i >= 0; i--) if (String(ks[i][1]) + '|' + String(ks[i][0]) + '|' + String(ks[i][3]).toLowerCase() === key){ s.getRange(i + 2, 1, 1, row.length).setValues([row]); return; }
+  }
+  put_(s, [row]);
+}
+
+// PhysGen reads the totals (each device's latest rating of each question counts once) and the latest mistake reports.
+// ?a=p lists the practice pages with live progress, and with &set= the progress of everyone on that page.
 function doGet(e){
-  const s = sheet_(), n = s.getLastRow(), latest = {};
+  const p = (e && e.parameter) || {};
+  if (p.a === 'v') return out_({ok:true, app:'physgen-ratings', v:VERSION}, p.callback);
+  if (p.a === 'p') return out_(progress_(String(p.set || '')), p.callback);
+  const s = sheet_(SHEET, RHEAD), n = s.getLastRow(), latest = {};
   if (n > 1) s.getRange(2, 1, n - 1, 6).getValues().forEach(r => { latest[r[1] + '|' + r[3]] = [String(r[3]), String(r[5])]; });
   const counts = {}; let total = 0;
   Object.keys(latest).forEach(k => { const q = latest[k][0], i = LEVELS.indexOf(latest[k][1]); if (i < 0) return; (counts[q] = counts[q] || [0, 0, 0])[i]++; total++; });
-  return out_({ok:true, app:'physgen-ratings', v:1, total:total, counts:counts}, e && e.parameter && e.parameter.callback);
+  const reports = [], f = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REPORTS), m = f ? f.getLastRow() : 0;
+  if (m > 1){ const k = Math.min(m - 1, 400); f.getRange(m - k + 1, 1, k, FHEAD.length).getValues().forEach(r => reports.push(r.map((x, i) => i === 0 && x instanceof Date ? x.toISOString() : String(x)))); }
+  return out_({ok:true, app:'physgen-ratings', v:VERSION, total:total, counts:counts, reports:reports}, p.callback);
+}
+
+function progress_(want){
+  const s = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PROGRESS), n = s ? s.getLastRow() : 0, pages = {}, rows = [], hit = [];
+  if (n > 1){
+    s.getRange(2, 1, n - 1, 4).getValues().forEach((r, i) => {
+      const id = String(r[2]), at = r[0] instanceof Date ? r[0].getTime() : 0, g = pages[id] || (pages[id] = {t:String(r[3]), n:0, at:0});
+      g.n++; if (at > g.at){ g.at = at; g.t = String(r[3]); }
+      if (want && id === want) hit.push(i);
+    });
+    // read that page's rows, a run of neighboring rows at a time
+    for (let a = 0; a < hit.length;){
+      let b = a; while (b + 1 < hit.length && hit[b + 1] === hit[b] + 1) b++;
+      s.getRange(hit[a] + 2, 1, hit[b] - hit[a] + 1, PHEAD.length).getValues().forEach(r => rows.push(r.map((x, i) => i === 0 && x instanceof Date ? x.toISOString() : typeof x === 'number' ? x : String(x))));
+      a = b + 1;
+    }
+  }
+  return {ok:true, app:'physgen-ratings', v:VERSION, now:new Date().toISOString(), pages:Object.keys(pages).map(k => [k, pages[k].t, pages[k].n, pages[k].at ? new Date(pages[k].at).toISOString() : '']), progress:rows};
 }
 
 function out_(o, cb){
@@ -73,36 +142,41 @@ function heatTally(rows){
   Object.values(latest).forEach(([q, l]) => { (counts[q] = counts[q] || [0, 0, 0])[LEVELS.indexOf(l)]++; total++; });
   return {counts, total};
 }
-function heatJsonp(url){
+const heatQuery = (url, q) => url + '?' + Object.entries(Object.assign({}, q || {a:'counts'}, {t:Date.now()})).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+function heatJsonp(url, q){
   return new Promise((res, rej) => {
     const cb = '__pgHeat' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sc = document.createElement('script');
     const done = () => { clearTimeout(t); try { delete window[cb]; } catch {} sc.remove(); };
     const t = setTimeout(() => { done(); rej(new Error('timeout')); }, 15000);
     window[cb] = j => { done(); if (j && j.app === 'physgen-ratings') res(j); else rej(new Error('bad')); };
     sc.onerror = () => { done(); rej(new Error('blocked')); };
-    sc.src = url + '?a=counts&callback=' + cb + '&t=' + Date.now(); document.head.appendChild(sc);
+    sc.src = heatQuery(url, Object.assign({}, q || {a:'counts'}, {callback:cb})); document.head.appendChild(sc);
   });
 }
-async function heatFetch(url){
-  try { const r = await fetch(url + '?a=counts&t=' + Date.now(), {cache:'no-store', redirect:'follow'}); const j = await r.json(); if (j && j.app === 'physgen-ratings') return j; throw new Error('bad'); }
-  catch (e){ return heatJsonp(url); }
+async function heatFetch(url, q){
+  try { const r = await fetch(heatQuery(url, q), {cache:'no-store', redirect:'follow'}); const j = await r.json(); if (j && j.app === 'physgen-ratings') return j; throw new Error('bad'); }
+  catch (e){ return heatJsonp(url, q); }
 }
 function heatAfter(){ heatApply(); S.dirty = true; saveSoon(); if (S.ui.ws === 'data') renderData(); else if (S.ui.ws === 'gen'){ regen(); renderGen(); } else if (S.ui.ws === 'bank') renderBank(); }
 async function heatSync(quiet){
   const url = heatURL(); if (!url){ if (!quiet) heatSetupDialog(); return false; }
   if (HEAT_SYNC.busy) return false; HEAT_SYNC.busy = true;
   const h = heatCfg(), b = $('[data-act="heat-sync"]'); if (b){ b.disabled = true; b.textContent = 'Syncing…'; }
-  let ok = false;
-  try { const j = await heatFetch(url); h.counts = heatClean(j.counts); h.total = +j.total || 0; h.at = new Date().toISOString(); h.err = ''; ok = true; }
+  let ok = false, fresh = 0;
+  try { const j = await heatFetch(url); h.counts = heatClean(j.counts); h.total = +j.total || 0; h.v = Math.max(1, Math.floor(+j.v) || 1);
+    if (Array.isArray(j.reports)){ const seen = new Set(flagList().map(r => r.k)), fx = flagFixed(); h.reports = flagClean(j.reports); fresh = h.reports.filter(r => !seen.has(r.k) && !fx[r.k]).length;
+      const keys = new Set(h.reports.map(r => r.k)); Object.keys(fx).forEach(k => { if (!keys.has(k)) delete fx[k]; }); }
+    h.at = new Date().toISOString(); h.err = ''; ok = true; }
   catch (e){ h.err = 'Couldn’t reach your ratings sheet' + (/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview. Open PhysGen on your GitHub site to sync, or import the sheet as a file.' : '. Check the web app address and that access is set to Anyone.'); }
-  HEAT_SYNC.busy = false; heatAfter();
-  if (!quiet) toast(ok ? `Synced ${h.total} student rating${h.total === 1 ? '' : 's'} on ${Object.keys(h.counts).length} question${Object.keys(h.counts).length === 1 ? '' : 's'}` : h.err, ok ? 'success' : 'error');
+  HEAT_SYNC.busy = false; heatAfter(); flagBadge();
+  if (!quiet) toast(ok ? `Synced ${h.total} student rating${h.total === 1 ? '' : 's'} on ${Object.keys(h.counts).length} question${Object.keys(h.counts).length === 1 ? '' : 's'}${h.v >= 2 ? ` and ${flagOpen().length} open mistake report${flagOpen().length === 1 ? '' : 's'}` : ''}` : h.err, ok ? 'success' : 'error');
+  if (fresh) toast(`${fresh} new mistake report${fresh === 1 ? '' : 's'} from students`, '', {label:'See them', run:() => flagGo('')});
   return ok;
 }
 async function heatSetupDialog(){
   const h = heatCfg(), code = heatScript();
   const r = await modal({title:'Set up student heat ratings', wide:true, body:`<div class="grid gap-3">
-    <p class="m-0">Students rate each practice problem <b>mild</b>, <b>medium</b> or <b>spicy</b> after they finish it. Ratings go to a Google Sheet that you own, with no names attached. This takes about 3 minutes, once.</p>
+    <p class="m-0">Students rate each practice problem <b>mild</b>, <b>medium</b> or <b>spicy</b> after they finish it, and can report a mistake in a problem. Ratings and reports go to a Google Sheet that you own. Ratings have no names attached. This takes about 3 minutes, once.</p>
     <ol class="heat-steps">
       <li><b>Make a new Google Sheet.</b> <a href="https://sheets.new" target="_blank" rel="noopener">Open sheets.new</a> and name it something like “PhysGen ratings”.</li>
       <li><b>Add the script.</b> In the sheet choose <b>Extensions → Apps Script</b>. Delete what’s there, paste this code and press <b>Save</b>.
@@ -197,4 +271,225 @@ document.addEventListener('change', e => {
   const h = heatCfg(); if (id === 'heat-use') h.use = e.target.checked; else h.min = +e.target.value; heatAfter();
 });
 // Check for new ratings when PhysGen opens (at most every 20 minutes)
-function heatAutoSync(){ setTimeout(() => { try { const h = S.meta.heat; if (heatURL() && (!h.at || Date.now() - new Date(h.at).getTime() > 20 * 60000)) heatSync(true); } catch {} }, 2500); }
+function heatAutoSync(){ setTimeout(() => { try { const h = S.meta.heat; if (heatURL() && (!h.at || !h.v || Date.now() - new Date(h.at).getTime() > 20 * 60000)) heatSync(true); } catch {} try { flagBadge(); } catch {} }, 2500); }
+
+/* ---------- Mistake reports ----------
+   On a practice page a student can report a mistake in a problem, or in its answer or solution. Reports go to the same sheet as
+   heat ratings (version 2 of its script adds a "Mistake reports" tab), and PhysGen reads them back each time it syncs.
+   Each report keeps the student's numbers, their answer and the seed of their version, so you can see exactly what they saw. */
+const FLAG_WHERE = {problem:'the problem', solution:'the answer or solution'};
+function flagClean(rows){
+  if (!Array.isArray(rows)) return [];
+  const t = (v, n) => String(v == null ? '' : v).replace(/^'/, '').trim().slice(0, n);
+  return rows.slice(-400).filter(Array.isArray).map(r => { const o = {at:t(r[0], 40), dev:t(r[1], 40), page:t(r[2], 120), q:t(r[3], 120), t:t(r[4], 120), w:t(r[5], 20) === 'solution' ? 'solution' : 'problem', n:t(r[6], 600), x:t(r[7], 400), a:t(r[8], 300), o:t(r[9], 60), nm:t(r[10], 60), v:t(r[11], 80)};
+    o.k = hashStr([o.at, o.dev, o.q, o.w, o.n].join('|')); return o; }).filter(o => o.q);
+}
+const flagList = () => S.meta && isObj(S.meta.heat) && Array.isArray(S.meta.heat.reports) ? S.meta.heat.reports : [];
+function flagFixed(){ const h = heatCfg(); if (!isObj(h.fixed)) h.fixed = {}; return h.fixed; }
+const flagIsFixed = r => !!(S.meta && isObj(S.meta.heat) && isObj(S.meta.heat.fixed) && S.meta.heat.fixed[r.k]);
+const flagOpen = () => flagList().filter(r => !flagIsFixed(r));
+const flagOpenFor = id => flagOpen().filter(r => r.q === id);
+// open reports per question, for the bank list (worked out again only when the reports or the fixed ones change)
+let FLAG_N = {list:null, fixed:-1, map:new Map()};
+function flagCount(id){
+  const list = flagList(), fx = S.meta && isObj(S.meta.heat) && isObj(S.meta.heat.fixed) ? Object.keys(S.meta.heat.fixed).length : 0;
+  if (FLAG_N.list !== list || FLAG_N.fixed !== fx){ const m = new Map(); flagOpen().forEach(r => m.set(r.q, (m.get(r.q) || 0) + 1)); FLAG_N = {list, fixed:fx, map:m}; }
+  return FLAG_N.map.get(id) || 0;
+}
+const flagWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${fmtDate(d)}, ${d.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'})}`; };
+// The count of open reports on the Data button at the top
+function flagBadge(){
+  const b = $('#ws-btn-data'); if (!b) return; const n = flagOpen().length; let s = b.querySelector('.ws-badge');
+  if (!n){ if (s) s.remove(); b.setAttribute('aria-label', 'Data'); b.removeAttribute('title'); return; }
+  if (!s){ s = document.createElement('span'); s.className = 'ws-badge'; s.setAttribute('aria-hidden', 'true'); b.appendChild(s); }
+  s.textContent = n > 99 ? '99+' : String(n); b.setAttribute('aria-label', `Data, ${n} open mistake report${n === 1 ? '' : 's'}`); b.title = `${n} open mistake report${n === 1 ? '' : 's'} from students`;
+}
+function flagGo(id){ S.ui.dview = 'f'; S.ui.fq = id || ''; S.ui.fshow = 'open'; setWs('data'); const m = $('#data-main'); if (m && m.parentElement) m.parentElement.scrollTop = 0; }
+function flagChanged(){ saveSoon(); flagBadge(); if (S.ui.ws === 'data') renderData(); else if (S.ui.ws === 'bank') renderBank(); else if (typeof rerender === 'function') rerender(); }
+// Under "Let students report a mistake" on the practice page window
+function flagPracticeNote(){
+  const url = heatURL(), v = +(S.meta.heat || {}).v || 0;
+  if (url && v >= 2) return 'Each problem gets a Report a mistake link. Students say whether the mistake is in the problem or in its answer or solution, and you see their reports in Data → Reports.';
+  if (url && v === 1) return 'Each problem gets a Report a mistake link. Your ratings sheet needs a one-time update before reports come straight to you (Data → Reports shows how). Until then, students copy their report and send it to you.';
+  if (url) return 'Each problem gets a Report a mistake link. Reports come straight to you in Data → Reports if your ratings sheet has the latest script; Data → Reports checks it. If not, students copy their report and send it to you.';
+  return 'Each problem gets a Report a mistake link. Students copy their report and send it to you, for example as a private comment in Google Classroom. With a ratings sheet, reports come straight to you in Data → Reports.';
+}
+function flagStatusHTML(){
+  const h = heatCfg(), url = heatURL(), v = +h.v || 0;
+  if (!url) return `<b>Get reports here with a ratings sheet</b><span class="help">Until you set one up, a student who reports a mistake gets the report to copy and send you, for example as a private comment in Google Classroom.</span><button class="btn primary sm" data-act="heat-setup">Set up the ratings sheet…</button>`;
+  if (v >= 2) return `<div class="flex items-center gap-2"><span class="heat-dot${h.err ? ' bad' : ''}"></span><b>Reports come to your ratings sheet</b></div><span class="help">${h.at ? 'Last synced ' + esc(flagWhen(h.at)) : 'Not synced yet'}</span>${h.err ? `<span class="help tx-bad">${esc(h.err)}</span>` : ''}<div class="flex gap-2 flex-wrap"><button class="btn primary sm" data-act="heat-sync">Sync now</button></div>`;
+  if (v === 1) return `<b>Your ratings sheet needs a one-time update</b><span class="help">Its script is from before mistake reports. Updating takes about 2 minutes, and the sheet’s web address stays the same, so links you already shared send their reports too. Until then, a student who reports a mistake copies the report and sends it to you.</span><button class="btn primary sm" data-act="flag-update">Update the sheet…</button>`;
+  return `<b>Check your ratings sheet</b><span class="help">${h.err ? esc(h.err) : 'Sync to see whether your sheet takes mistake reports.'}</span><div class="flex gap-2 flex-wrap"><button class="btn primary sm" data-act="heat-sync">Sync now</button><button class="btn sm" data-act="flag-update">Update the sheet…</button></div>`;
+}
+async function flagUpdateDialog(){
+  const url = heatURL(), code = heatScript();
+  if (!url) return heatSetupDialog();
+  await modal({title:'Update your ratings sheet', wide:true, body:`<div class="grid gap-3">
+    <p class="m-0">Your ratings sheet runs a short script. Its new version also takes mistake reports and live progress from students. Updating takes about 2 minutes, once. The sheet’s web address stays the same, so practice links you already shared keep working and send their reports too.</p>
+    <ol class="heat-steps">
+      <li><b>Open your ratings sheet</b> in Google Sheets (the one you made for PhysGen ratings), then choose <b>Extensions → Apps Script</b>.</li>
+      <li><b>Replace the code.</b> Click in the code, press <b>Ctrl+A</b> to select all of it, and delete it. Paste this code in its place and press <b>Save</b>.
+        <div class="heat-code"><textarea class="inp mono" readonly rows="6" id="fu-code" aria-label="Apps Script code">${esc(code)}</textarea><button class="btn sm" type="button" id="fu-copy">Copy code</button></div></li>
+      <li><b>Publish the new version.</b> Choose <b>Deploy → Manage deployments</b>. Click the pencil (<b>Edit</b>), open <b>Version</b> and pick <b>New version</b>, then press <b>Deploy</b>. Don’t use New deployment, because that makes a new web address.</li>
+      <li><b>Check it.</b> <span class="flex gap-2 items-center flex-wrap mt-1"><button class="btn sm" type="button" id="fu-test">Check my sheet</button><span class="help" id="fu-msg" role="status"></span></span></li>
+    </ol></div>`,
+    actions:[{label:'Close', kind:'primary', value:true}],
+    onOpen:root => {
+      $('#fu-copy', root).onclick = async () => { toast(await copyText(code) ? 'Code copied' : 'Copy failed. Select the code and copy it.', 'success'); };
+      $('#fu-test', root).onclick = async () => { const m = $('#fu-msg', root); m.textContent = 'Checking…';
+        try { const j = await heatFetch(url), v = Math.max(1, Math.floor(+j.v) || 1); heatCfg().v = v; saveSoon();
+          m.innerHTML = v >= 2 ? '<span class="tx-ok">✓ Updated. Mistake reports will show up in Data → Reports.</span>' : '<span class="tx-bad">It’s still the old version. In Deploy → Manage deployments, edit the deployment, pick New version under Version, and press Deploy.</span>'; }
+        catch (e){ m.innerHTML = `<span class="tx-bad">Couldn’t reach it${/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview window, which blocks outside connections. Check it from PhysGen on your GitHub site' : '. Check that access is still set to Anyone'}.</span>`; } };
+    }});
+  if (+heatCfg().v >= 2){ PROG.err = ''; PROG.tried = 0; heatSync(true); } else heatAfter();
+}
+// The problem as this student saw it: the same question, seed, g and class level as their practice page
+function flagVersionHTML(r){
+  const q = S.bank.find(x => x.id === r.q); if (!q) return '';
+  const [sd, g, lv] = String(r.v || '').split('|');
+  if (!/^\d+$/.test(sd || '')) return '<p class="help m-0">This report doesn’t say which numbers the student had.</p>';
+  const pv = Object.assign({font:'Crimson Pro', accent:'cobalt'}, S.config.preview || {}, {scale:100, contrast:false});
+  const cfg = {g:g || '', courseLevel:lv || '', boxes:[], vis:{}, layout:{}, preview:pv};
+  let it; try { it = instantiate(q, mulberry32(+sd >>> 0), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; } catch { it = null; }
+  if (!it || (it.errors && it.errors.length)) return '<p class="help m-0">This version couldn’t be rebuilt. The problem may have changed since.</p>';
+  const same = !r.x || pgFlagNums(it) === r.x;
+  const style = `--pf:${FONTS[pv.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[pv.accent] || ACCENTS.cobalt}`;
+  return `${same ? '' : '<div class="warn-box m-0">This problem changed after the student saw it, so these numbers may not match theirs (theirs are listed above).</div>'}<div class="paper mini flag-paper" style="${style}">${questionHTML(it, cfg, 'exam')}</div><p class="m-0 flag-key"><b>Answer key for these numbers:</b> ${keyAnswer(it)}</p>`;
+}
+function flagItemHTML(r){
+  const fx = flagIsFixed(r), canSee = /^\d+\|/.test(r.v || '') && S.bank.some(x => x.id === r.q);
+  return `<div class="flag-item${fx ? ' is-fixed' : ''}">
+    <div class="flag-top"><span class="chip flag-w flag-w-${r.w}">${r.w === 'solution' ? 'In the answer or solution' : 'In the problem'}</span><span class="help">${esc(flagWhen(r.at))}${r.page ? ` · ${esc(r.page)}` : ''}${r.nm ? ` · from <b>${esc(r.nm)}</b>` : ''}</span>${fx ? `<span class="chip flag-done">${ico('check', 11)} Fixed</span>` : ''}</div>
+    ${r.n ? `<blockquote class="flag-quote">${esc(r.n)}</blockquote>` : '<p class="help m-0">No note: the student only said where the mistake is.</p>'}
+    <dl class="flag-dl">${r.x ? `<dt>Their numbers</dt><dd>${esc(r.x)}</dd>` : ''}<dt>Their answer</dt><dd>${r.a ? esc(r.a) : '<span class="help">None entered</span>'}${r.o ? ` <span class="help">· ${esc(r.o)}</span>` : ''}</dd></dl>
+    <div class="flex gap-2 flex-wrap">${canSee ? `<button class="btn sm" data-act="flag-see" data-k="${esc(r.k)}" aria-expanded="false">See their version</button>` : ''}<button class="btn sm" data-act="flag-fix" data-k="${esc(r.k)}">${fx ? 'Reopen' : 'Mark fixed'}</button></div>
+    <div class="flag-ver grid gap-2" hidden></div></div>`;
+}
+function renderDataReports(){
+  const side = $('#data-side'), main = $('#data-main'), h = heatCfg(), all = flagList(), open = flagOpen(), fixedN = all.length - open.length;
+  let show = S.ui.fshow || 'open'; if (!['open', 'fixed', 'all'].includes(show) || (show === 'fixed' && !fixedN)) show = 'open';
+  const only = S.ui.fq && all.some(r => r.q === S.ui.fq) ? S.ui.fq : '', onlyQ = only ? S.bank.find(x => x.id === only) : null;
+  side.innerHTML = `<p class="help m-0">On a practice page, students can tap <b>Report a mistake</b> on any problem and say whether it’s in the problem or in its answer or solution. Each report comes with the numbers the student had and the answer they gave.</p>
+    <div class="card card-b grid gap-2">${flagStatusHTML()}</div>
+    ${all.length ? `<div class="seg" role="group" aria-label="Show">${[['open', `Open ${open.length}`], ['fixed', `Fixed ${fixedN}`], ['all', `All ${all.length}`]].map(([k, l]) => `<button data-act="flag-show" data-v="${k}" aria-pressed="${show === k}">${l}</button>`).join('')}</div>` : ''}
+    ${only ? `<div class="card card-b grid gap-2"><span class="help">Showing the reports on “${esc(onlyQ ? onlyQ.title : all.find(r => r.q === only).t || 'one problem')}”.</span><button class="btn sm" data-act="flag-only" data-id="">Show every problem</button></div>` : ''}`;
+  const list = (show === 'fixed' ? all.filter(flagIsFixed) : show === 'all' ? all : open).filter(r => !only || r.q === only);
+  const v2 = !!heatURL() && +h.v >= 2;
+  if (!list.length){ main.innerHTML = emptyState('flag', all.length ? (show === 'fixed' ? 'Nothing marked fixed yet' : 'No open reports') : 'No mistake reports yet', all.length ? (show === 'fixed' ? 'Reports you mark fixed show up here.' : 'You’ve marked every report fixed. Choose Fixed or All on the left to see them again.') : v2 ? 'When a student reports a mistake on a practice page, it shows up here the next time PhysGen syncs with your ratings sheet.' : 'Students can already report a mistake on any practice page. To get their reports here, use a ratings sheet with the latest script (see the left).', v2 && !all.length ? '<button class="btn primary" data-act="heat-sync">Sync now</button>' : '', ['#fb923c', '#dc2626']); return; }
+  // one card per problem, the most recently reported first
+  const order = [], by = new Map();
+  list.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).forEach(r => { if (!by.has(r.q)){ by.set(r.q, []); order.push(r.q); } by.get(r.q).push(r); });
+  main.innerHTML = order.map(id => { const rs = by.get(id), q = S.bank.find(x => x.id === id), openN = rs.filter(r => !flagIsFixed(r)).length;
+    return `<div class="card flag-card"><div class="card-h flag-h"><span class="flag-ttl">${q ? `<button class="underline text-left" data-act="go-q" data-id="${esc(q.id)}" title="Open it in the question bank">${esc(q.title || 'Untitled question')}</button>` : `<span>${esc(rs[0].t || 'A problem')}</span>`}<span class="help">${q ? `${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || '')}` : 'No longer in your bank'} · ${rs.length} report${rs.length === 1 ? '' : 's'}</span></span>${openN > 1 ? `<button class="btn sm" data-act="flag-fix-q" data-id="${esc(id)}">Mark all ${openN} fixed</button>` : ''}</div>
+      <div class="card-b grid gap-3">${rs.map(flagItemHTML).join('')}</div></div>`; }).join('');
+}
+// The note at the top of the question editor
+function flagNoteHTML(q){
+  const rs = flagOpenFor(q.id); if (!rs.length) return '';
+  const last = rs.slice().sort((a, b) => String(b.at).localeCompare(String(a.at)))[0], note = last.n.length > 160 ? last.n.slice(0, 157) + '…' : last.n;
+  return `<div class="warn-box m-0 flag-ed"><div class="flex items-start gap-2"><span class="flag-ed-i">${ico('flag', 16)}</span><div class="grid gap-1 min-w-0"><b>${rs.length === 1 ? 'A student reported a mistake in this problem' : `${rs.length} reports of a mistake in this problem`}</b><span>${rs.length === 1 ? 'In' : 'Latest: in'} ${FLAG_WHERE[last.w]}${note ? `: “${esc(note)}”` : '.'}</span></div></div><div class="flex gap-2 flex-wrap mt-2"><button class="btn sm" data-act="flag-go" data-id="${esc(q.id)}">See the report${rs.length === 1 ? '' : 's'}</button><button class="btn sm" data-act="flag-fix-q" data-id="${esc(q.id)}">Mark fixed</button></div></div>`;
+}
+Object.assign(ACT, {
+  'flag-update':() => flagUpdateDialog(),
+  'flag-show':b => { S.ui.fshow = b.dataset.v; renderData(); },
+  'flag-only':b => { S.ui.fq = b.dataset.id || ''; renderData(); },
+  'flag-go':b => flagGo(b.dataset.id || ''),
+  'flag-fix':b => { const fx = flagFixed(), k = b.dataset.k; if (!k) return; const was = !!fx[k]; if (was) delete fx[k]; else fx[k] = new Date().toISOString(); flagChanged(); toast(was ? 'Report reopened' : 'Marked fixed', 'success'); },
+  'flag-fix-q':b => { const fx = flagFixed(), now = new Date().toISOString(), rs = flagOpenFor(b.dataset.id); rs.forEach(r => { fx[r.k] = now; }); flagChanged(); toast(rs.length === 1 ? 'Marked fixed' : `Marked ${rs.length} reports fixed`, 'success'); },
+  'flag-see':b => { const r = flagList().find(x => x.k === b.dataset.k), it = b.closest('.flag-item'), box = it && it.querySelector('.flag-ver'); if (!r || !box) return;
+    const show = box.hidden; if (show && !box.innerHTML) box.innerHTML = flagVersionHTML(r); box.hidden = !show; b.setAttribute('aria-expanded', String(show)); b.textContent = show ? 'Hide their version' : 'See their version'; },
+});
+
+/* ---------- Live progress ----------
+   A practice page with live progress turned on asks each student for their name, and sends their progress to the ratings
+   sheet as they work (one row per student, replaced on each update). Data → Progress reads it every 20 seconds while it's open. */
+const PROG = {set:'', want:'', rows:[], pages:[], at:'', now:'', err:'', busy:false, timer:0, tried:0};
+const progTitle = id => { const r = (S.meta.practiceSets || []).find(x => x.linkId === id); return r ? r.title : 'Your new practice page'; };
+const progPages = list => (Array.isArray(list) ? list : []).filter(Array.isArray).map(r => ({id:String(r[0] || '').replace(/^'/, ''), t:String(r[1] || '').replace(/^'/, '') || 'Practice page', n:Math.max(0, Math.floor(+r[2]) || 0), at:String(r[3] || '')})).filter(x => x.id).sort((a, b) => b.at.localeCompare(a.at));
+function progClean(rows){
+  if (!Array.isArray(rows)) return [];
+  const t = (v, n) => String(v == null ? '' : v).replace(/^'/, '').trim().slice(0, n), n = v => Math.max(0, Math.floor(+v) || 0);
+  return rows.filter(Array.isArray).map(r => { let d = {}; try { d = JSON.parse(t(r[15], 50000)) || {}; } catch {}
+    return {at:t(r[0], 40), dev:t(r[1], 40), nm:t(r[4], 60), w:n(r[5]), n:n(r[6]), f:n(r[7]), r:n(r[8]), s:n(r[9]), k:n(r[10]), m:n(r[11]), c:t(r[12], 40), cp:n(r[13]), on:t(r[14], 120), ps:isObj(d.ps) ? d.ps : {}, g:n(d.g), gn:n(d.gn), sk:n(d.sk), md:t(d.mode, 10)}; }).filter(x => x.nm);
+}
+async function progFetch(){
+  const url = heatURL(); if (!url || PROG.busy) return false; PROG.busy = true; PROG.tried = Date.now();
+  try {
+    let j = await heatFetch(url, Object.assign({a:'p'}, PROG.set ? {set:PROG.set} : {}));
+    const v = Math.max(1, Math.floor(+j.v) || 1), h = heatCfg(); if (h.v !== v){ h.v = v; saveSoon(); }
+    if (v < 2 || !Array.isArray(j.pages)) PROG.err = 'old';
+    else {
+      PROG.pages = progPages(j.pages);
+      // a page you just made has no students yet: keep it picked
+      if (PROG.set && PROG.set === PROG.want && !PROG.pages.some(x => x.id === PROG.set)) PROG.pages.unshift({id:PROG.set, t:progTitle(PROG.set), n:0, at:''});
+      if (PROG.pages.length && !PROG.pages.some(x => x.id === PROG.set)){ PROG.set = PROG.pages[0].id; j = await heatFetch(url, {a:'p', set:PROG.set}); }
+      PROG.rows = progClean(j.progress); PROG.now = j.now || new Date().toISOString(); PROG.at = new Date().toISOString(); PROG.err = '';
+    }
+  } catch (e){ PROG.err = /claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? 'This preview window can’t reach your ratings sheet. Open PhysGen on your GitHub site to see live progress.' : 'Couldn’t reach your ratings sheet just now. PhysGen tries again in 20 seconds.'; }
+  PROG.busy = false; return true;
+}
+// how long ago, by the sheet's clock (so a computer whose clock is off still reads right)
+const progAge = iso => { const t = Date.parse(iso), base = (Date.parse(PROG.now) || Date.now()) + (Date.now() - (Date.parse(PROG.at) || Date.now())); return t ? Math.max(0, base - t) / 1000 : Infinity; };
+const progAgo = iso => { const s = progAge(iso); return s < 60 ? 'Just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} hr ago` : isFinite(s) ? fmtDate(iso) : ''; };
+const progActive = r => progAge(r.at) < 150;
+const progOf = r => r.md === 'assign' && r.gn ? {a:Math.min(r.g, r.gn), b:r.gn} : {a:r.w, b:r.n};
+function progStatusHTML(){
+  if (!heatURL()) return '<b>No ratings sheet yet</b><span class="help">Live progress goes through your ratings sheet, the same one that collects heat ratings.</span><button class="btn primary sm" data-act="heat-setup">Set up the ratings sheet…</button>';
+  if (PROG.err === 'old' || +heatCfg().v === 1) return '<b>Your ratings sheet needs a one-time update</b><span class="help">Live progress needs the new version of the sheet’s script. It takes about 2 minutes, and the web address stays the same.</span><button class="btn primary sm" data-act="flag-update">Update the sheet…</button>';
+  if (PROG.err) return `<b>Not live right now</b><span class="help tx-bad">${esc(PROG.err)}</span><div><button class="btn sm" data-act="prog-refresh">Try again</button></div>`;
+  return `<div class="flex items-center gap-2"><span class="pg-live${PROG.at ? '' : ' wait'}" aria-hidden="true"></span><b>Live</b><span class="help">${PROG.at ? 'updated ' + new Date(PROG.at).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit', second:'2-digit'}) : 'loading…'}</span></div><span class="help">Refreshes every 20 seconds while this screen is open.</span><div><button class="btn sm" data-act="prog-refresh">Refresh now</button></div>`;
+}
+function progSideHTML(){
+  const pages = PROG.pages;
+  return `<p class="help m-0">See how students are doing on a practice page while they work. On a page with live progress turned on, students type their name when they start, and their page sends their progress to your ratings sheet.</p>
+    <div class="card card-b grid gap-2" id="prog-status">${progStatusHTML()}</div>
+    ${pages.length ? `<label class="fld"><span class="fld-l">Practice page</span><select class="inp" id="prog-set">${pages.map(x => `<option value="${esc(x.id)}"${x.id === PROG.set ? ' selected' : ''}>${esc(x.t)} · ${x.n} student${x.n === 1 ? '' : 's'}</option>`).join('')}</select></label>` : ''}
+    ${PROG.rows.length > 1 ? `<div class="grid gap-1"><span class="fld-l">Sort students by</span><div class="seg" role="group" aria-label="Sort students by">${[['name', 'Name'], ['prog', 'Progress'], ['active', 'Last active']].map(([k, l]) => `<button data-act="prog-sort" data-v="${k}" aria-pressed="${(S.ui.psort || 'name') === k}">${l}</button>`).join('')}</div></div>` : ''}`;
+}
+const progStack = c => { const n = c.f + c.r + c.s + c.k; return n ? `<div class="pg-stack" role="img" aria-label="${c.f} right on the first try, ${c.r} right later, ${c.s} answer shown, ${c.k} skipped">${[['f', c.f], ['r', c.r], ['s', c.s], ['k', c.k]].map(([k, v]) => v ? `<span class="pg-s-${k}" style="flex:${v}"></span>` : '').join('')}</div>` : ''; };
+function progMainHTML(){
+  const url = heatURL(), tint = ['#34d399', '#059669'];
+  if (!url) return emptyState('users', 'See students’ progress live', 'Set up a ratings sheet first. Then turn on “Show me each student’s progress live” when you make a practice page, and students show up here as they work.', '<button class="btn primary" data-act="heat-setup">Set up the ratings sheet…</button>', tint);
+  if (PROG.err === 'old' || +heatCfg().v === 1) return emptyState('users', 'One quick update first', 'Live progress needs the new version of your ratings sheet’s script. Updating takes about 2 minutes, and the sheet’s web address stays the same, so links you already shared keep working.', '<button class="btn primary" data-act="flag-update">Update the sheet…</button>', tint);
+  if (!PROG.at) return PROG.err ? emptyState('users', 'Not live right now', esc(PROG.err), '<button class="btn primary" data-act="prog-refresh">Try again</button>', tint) : '<p class="help m-0">Loading live progress…</p>';
+  if (!PROG.pages.length) return emptyState('users', 'No live progress yet', 'Make a practice page with “Show me each student’s progress live” turned on, and share its link. Students show up here as soon as they type their name and start.', '<button class="btn primary" data-act="practice">Make a practice page…</button>', tint);
+  const pg = PROG.pages.find(x => x.id === PROG.set) || PROG.pages[0], rows = PROG.rows.slice(), sort = S.ui.psort || 'name';
+  const frac = r => { const o = progOf(r); return o.b ? o.a / o.b : 0; };
+  rows.sort(sort === 'prog' ? (a, b) => frac(b) - frac(a) || a.nm.localeCompare(b.nm) : sort === 'active' ? (a, b) => String(b.at).localeCompare(String(a.at)) : (a, b) => a.nm.localeCompare(b.nm, undefined, {sensitivity:'base'}));
+  if (!rows.length) return `<h2 class="pg-h">${esc(pg.t)}</h2>` + emptyState('users', 'No one has started yet', 'Students show up here as soon as they open the page, type their name and start.', '', tint);
+  const act = rows.filter(progActive).length, fin = rows.filter(r => r.c || (r.n && r.w >= r.n && r.md !== 'assign')).length, done = rows.reduce((a, r) => a + r.w, 0), first = rows.reduce((a, r) => a + r.f, 0);
+  const avg = rows.length ? Math.round(rows.reduce((a, r) => a + progOf(r).a, 0) / rows.length * 10) / 10 : 0, of = progOf(rows[0]).b;
+  const row = r => { const o = progOf(r), pct = o.b ? Math.round(o.a / o.b * 100) : 0, on = progActive(r);
+    return `<tr${on ? ' class="pg-now"' : ''}><th scope="row"><span class="pg-nm">${esc(r.nm)}</span>${r.cp ? `<span class="chip pg-cp" title="${r.cp} answer${r.cp === 1 ? '' : 's'} matched the numbers from a copied problem, a sign of pasting it into an AI tool">${r.cp} copied</span>` : ''}</th>
+      <td><div class="pg-bar" role="img" aria-label="${o.a} of ${o.b}"><span style="width:${pct}%"></span></div><span class="help">${o.a} of ${o.b}${r.md === 'assign' ? ' for the assignment' : ''}${r.c ? ' · <b class="tx-ok">Finished</b>' : ''}</span></td>
+      <td>${r.f}${r.w ? ` <span class="help">(${Math.round(r.f / r.w * 100)}%)</span>` : ''}</td><td>${r.r}</td><td>${r.s}</td><td>${r.md === 'assign' ? r.sk : r.k}</td><td>${r.m} min</td>
+      <td><span class="pg-act${on ? ' on' : ''}">${on ? 'Working now' : esc(progAgo(r.at))}</span></td><td class="pg-on">${r.on ? esc(r.on) : '<span class="help">—</span>'}</td></tr>`; };
+  // the problems the class is missing: right only after more tries, answer shown, or skipped
+  const m = new Map(); rows.forEach(r => Object.entries(r.ps || {}).forEach(([id, v]) => { const c = m.get(id) || {f:0, r:0, s:0, k:0}; if (c[v] != null) c[v]++; m.set(id, c); }));
+  const miss = [...m.entries()].map(([id, c]) => ({id, c, n:c.f + c.r + c.s + c.k, x:c.r + c.s + c.k})).filter(x => x.x > 0).sort((a, b) => b.x / b.n - a.x / a.n || b.x - a.x).slice(0, 12);
+  return `<div class="flex items-baseline gap-3 flex-wrap"><h2 class="pg-h">${esc(pg.t)}</h2><span class="help">${rows.length} student${rows.length === 1 ? '' : 's'}</span></div>
+    <div class="pg-sum">${[[act, 'working now'], [fin, 'finished'], [`${avg} of ${of}`, 'done on average'], [done ? Math.round(first / done * 100) + '%' : '—', 'right on the first try']].map(([v, l]) => `<div class="pg-stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
+    <div class="card" style="overflow:auto"><table class="gtab w-full pg-tab"><thead><tr><th scope="col">Student</th><th scope="col">Progress</th><th scope="col">Right on first try</th><th scope="col">Right later</th><th scope="col">Answer shown</th><th scope="col">Skipped</th><th scope="col">Time</th><th scope="col">Last active</th><th scope="col">Now on</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>
+    ${miss.length ? `<div class="card" style="overflow:auto"><div class="card-h"><span>Problems students are missing</span><span class="help">Right only after more tries, answer shown, or skipped</span></div><table class="gtab w-full pg-tab"><thead><tr><th scope="col">Problem</th><th scope="col">Right on first try</th><th scope="col">Right later</th><th scope="col">Answer shown</th><th scope="col">Skipped</th><th scope="col"><span class="sr-only">Chart</span></th></tr></thead><tbody>${miss.map(x => { const q = S.bank.find(b => b.id === x.id); return `<tr><th scope="row">${q ? `<button class="underline text-left" data-act="go-q" data-id="${esc(q.id)}">${esc(q.title || 'Untitled question')}</button>` : '<span class="help">A problem no longer in your bank</span>'}</th><td>${x.c.f}</td><td>${x.c.r}</td><td>${x.c.s}</td><td>${x.c.k}</td><td>${progStack(x.c)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
+}
+function renderDataProgress(){
+  $('#data-side').innerHTML = progSideHTML(); $('#data-main').innerHTML = progMainHTML();
+  if (heatURL() && !PROG.busy && Date.now() - (PROG.tried || 0) > 15000) progFetch().then(progPaint);
+  progSchedule();
+}
+// redraw after new data, but leave the page picker alone while it's being used
+function progPaint(){
+  if (S.ui.ws !== 'data' || (S.ui.dview || 'q') !== 'p') return;
+  if (document.activeElement && document.activeElement.id === 'prog-set'){ $('#data-main').innerHTML = progMainHTML(); const st = $('#prog-status'); if (st) st.innerHTML = progStatusHTML(); return; }
+  renderData();
+}
+function progSchedule(){ clearTimeout(PROG.timer); PROG.timer = setTimeout(progTick, 20000); }
+async function progTick(){ if (S.ui.ws !== 'data' || (S.ui.dview || 'q') !== 'p') return; if (!document.hidden && heatURL()){ await progFetch(); progPaint(); } progSchedule(); }
+function progGo(id){ S.ui.dview = 'p'; if (id) PROG.want = id; if (id && id !== PROG.set){ PROG.set = id; PROG.rows = []; PROG.at = ''; PROG.tried = 0; } setWs('data'); const m = $('#data-main'); if (m && m.parentElement) m.parentElement.scrollTop = 0; }
+document.addEventListener('visibilitychange', () => { try { if (!document.hidden && S.ui.ws === 'data' && S.ui.dview === 'p' && Date.now() - (PROG.tried || 0) > 15000) progTick(); } catch {} });
+document.addEventListener('change', e => { if (e.target.id !== 'prog-set') return; PROG.set = PROG.want = e.target.value; PROG.rows = []; PROG.at = ''; PROG.tried = 0; const p = progFetch(); progPaint(); p.then(progPaint); });
+Object.assign(ACT, {
+  'prog-refresh':async () => { await progFetch(); progPaint(); },
+  'prog-sort':b => { S.ui.psort = b.dataset.v; saveSoon(); progPaint(); },
+  'prog-go':b => progGo(b.dataset.id || ''),
+});

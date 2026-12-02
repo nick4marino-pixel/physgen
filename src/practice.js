@@ -6,6 +6,8 @@ function pgCertCode(id, key, name, day, extra){
   const s = ((h1 >>> 0).toString(36) + (h2 >>> 0).toString(36)).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[O0]/g, '8').replace(/[I1L]/g, '7').padEnd(8, 'X');
   return s.slice(0, 4) + '-' + s.slice(4, 8);
 }
+// The numbers (and words) in one version of a problem, as plain text. A mistake report carries them, so the teacher sees what the student saw.
+function pgFlagNums(it){ return ((it && it.vars) || []).map(v => `${v.name} = ${v.word !== undefined ? v.word : fmtNum(v.value, v.d, true) + (v.unit ? (v.unit === '°' ? '' : ' ') + v.unit : '')}`).join(', '); }
 // practiceRun only uses the core engine (instantiate, questionHTML, scoreItem…), so the same code runs
 // inside PhysGen (opened from a #practice= link) and in a standalone downloaded file.
 function practiceRun(data, root){
@@ -49,7 +51,10 @@ function practiceRun(data, root){
   let lastAct = Date.now(); ['pointerdown', 'keydown'].forEach(ev => root.addEventListener(ev, () => { lastAct = Date.now(); }));
   // Heat ratings: after a problem the student can say how spicy it felt. Ratings go, with no name, to the teacher's own ratings sheet.
   const RT = typeof data.rt === 'string' && /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(data.rt) ? data.rt : '';
-  const RK = 'physgen-rates', RQ = 'physgen-rate-q', DK = 'physgen-dev';
+  const RK = 'physgen-rates', RQ = 'physgen-rate-q', DK = 'physgen-dev', RATE_OK = !!RT && data.rate !== false;
+  // Live progress: the teacher sees each student's progress as they work, so the page asks for a name first
+  const LIVE = !!RT && !!data.live, NONAME = () => (!!A || LIVE) && !st.name;
+  let liveAt = 0, liveSig = '', liveT = 0, sheetOK = 0;
   const rget = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? d : v; } catch { return d; } };
   const devId = () => { let d = ''; try { d = localStorage.getItem(DK) || ''; if (!d){ d = Math.random().toString(36).slice(2, 12) + Date.now().toString(36).slice(-4); localStorage.setItem(DK, d); } } catch { d = 'x' + Math.random().toString(36).slice(2, 12); } return d; };
   let rSending = false;
@@ -62,14 +67,128 @@ function practiceRun(data, root){
     catch { let ok = false; try { ok = navigator.sendBeacon(RT, new Blob([body], {type:'text/plain'})); } catch {} done(ok); }
   }
   function rate(l){
-    if (!cur || !RT || !['mild', 'medium', 'spicy'].includes(l)) return;
+    if (!cur || !RATE_OK || !['mild', 'medium', 'spicy'].includes(l)) return;
     const all = rget(RK, {}); if (all[cur.q.id] === l) return; all[cur.q.id] = l;
     try { localStorage.setItem(RK, JSON.stringify(all)); const q = rget(RQ, []); q.push({q:cur.q.id, l, t:String(cur.q.title || '').slice(0, 100)}); localStorage.setItem(RQ, JSON.stringify(q.slice(-300))); } catch {}
     rateFlush();
   }
-  const rateHTML = () => { if (!RT || !cur) return ''; const mine = rget(RK, {})[cur.q.id] || '';
+  const rateHTML = () => { if (!RATE_OK || !cur) return ''; const mine = rget(RK, {})[cur.q.id] || '';
     return `<div class="pr-rate" role="group" aria-label="How spicy was this problem?"><span class="pr-rate-l">${mine ? '<b>Thanks!</b> You can change it.' : 'How spicy was this problem?'}</span><span class="pr-rate-b">${[['mild', 'Mild'], ['medium', 'Medium'], ['spicy', 'Spicy']].map(([k, l]) => `<button type="button" class="pr-heat pr-heat-${k}" data-rate="${k}" aria-pressed="${mine === k}">${LEVEL_ICON[k]}${l}</button>`).join('')}</span></div>`; };
-  window.addEventListener('online', () => rateFlush());
+  window.addEventListener('online', () => { rateFlush(); flagFlush(); });
+  // Mistake reports: on any problem a student can tell the teacher that something looks wrong, in the problem or in its answer or solution.
+  // A report goes to the teacher's ratings sheet when the sheet's script takes reports (version 2 on). Otherwise the student copies it and sends it.
+  const FLAG_OK = data.flag !== false, FK = 'physgen-flagged', FQ = 'physgen-flag-q', FV = 'physgen-sheet-v';
+  const flagKey = q => String(data.id || '') + '|' + (q ? q.id : '');
+  let sheetP = null, sheetOld = 0;
+  function sheetVersion(){
+    if (!RT) return Promise.resolve(0);
+    const c = rget(FV, null); if (c && c.u === RT && c.v >= 2) return Promise.resolve(c.v);
+    if (sheetP && !(sheetOld && Date.now() - sheetOld > 180000)) return sheetP; // an old script: look again every 3 minutes, in case the teacher updates it
+    const ok = j => { if (!j || j.app !== 'physgen-ratings') throw new Error('bad'); return Math.max(1, Math.floor(+j.v) || 1); };
+    const viaFetch = () => { const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => { if (ac) ac.abort(); }, 9000);
+      return fetch(RT + '?a=v&t=' + Date.now(), {cache:'no-store', signal:ac ? ac.signal : undefined}).then(r => r.json()).then(j => { clearTimeout(t); return ok(j); }, e => { clearTimeout(t); throw e; }); };
+    const viaScript = () => new Promise((res, rej) => { const cb = '__pgV' + Math.random().toString(36).slice(2, 10), sc = document.createElement('script');
+      const end = () => { clearTimeout(t); try { delete window[cb]; } catch {} sc.remove(); }, t = setTimeout(() => { end(); rej(new Error('timeout')); }, 9000);
+      window[cb] = j => { end(); try { res(ok(j)); } catch (e){ rej(e); } }; sc.onerror = () => { end(); rej(new Error('blocked')); };
+      sc.src = RT + '?a=v&callback=' + cb + '&t=' + Date.now(); document.head.appendChild(sc); });
+    const p = viaFetch().catch(viaScript).then(v => { try { localStorage.setItem(FV, JSON.stringify({u:RT, v})); } catch {} sheetOld = v < 2 ? Date.now() : 0; return v; }, () => 0);
+    sheetP = p; p.then(v => { if (!v && sheetP === p) sheetP = null; }); // couldn't reach it: ask again next time
+    return p;
+  }
+  let fSending = false;
+  function flagFlush(){
+    if (!RT || fSending) return; const all = rget(FQ, []), mine = Array.isArray(all) ? all.filter(x => x && x.u === RT) : []; if (!mine.length) return;
+    fSending = true;
+    sheetVersion().then(v => {
+      if (v < 2){ fSending = false; return; }
+      const batch = mine.slice(0, 10), body = JSON.stringify({app:'physgen', v:2, set:String(data.id || ''), title:String(data.title || '').slice(0, 120), dev:devId(), r:[], f:batch.map(x => { const o = Object.assign({}, x); delete o.u; delete o.id; return o; })});
+      const done = sent => { fSending = false; if (!sent) return; const ids = new Set(batch.map(x => x.id)), now = rget(FQ, []), left = Array.isArray(now) ? now.filter(x => x && !ids.has(x.id)) : []; try { localStorage.setItem(FQ, JSON.stringify(left)); } catch {} if (left.some(x => x.u === RT)) setTimeout(flagFlush, 800); };
+      try { fetch(RT, {method:'POST', mode:'no-cors', keepalive:true, headers:{'Content-Type':'text/plain;charset=utf-8'}, body}).then(() => done(true), () => done(false)); }
+      catch { let sent = false; try { sent = navigator.sendBeacon(RT, new Blob([body], {type:'text/plain'})); } catch {} done(sent); }
+    });
+  }
+  // what the student has entered on the problem, as plain text
+  function flagAnswer(){
+    const f = $('.pr-form'), it = cur && cur.inst; if (!f || !it) return '';
+    const val = x => String(x == null ? '' : x).trim().replace(/\s+/g, ' ');
+    if (it.type === 'numerical') return (it.parts || []).map((p, i) => { const el = p.kind === 'choice' ? $(`input[name="pr-o-${i}"]:checked`, f) : $(`.pr-in[data-i="${i}"]`, f), v = val(el && el.value); return v ? (it.parts.length > 1 ? `(${p.label}) ` : '') + v + (p.kind !== 'short' && p.kind !== 'choice' && p.units ? ' ' + p.units : '') : ''; }).filter(Boolean).join('; ');
+    if (it.type === 'fill-blank') return $$('.pr-in', f).map((x, i) => val(x.value) ? `(${i + 1}) ${val(x.value)}` : '').filter(Boolean).join('; ');
+    const c = $$('input[name=pr-o]:checked', f).map(x => x.value);
+    return it.type === 'true-false' ? (c[0] === 'T' ? 'True' : c[0] === 'F' ? 'False' : '') : c.join(', ');
+  }
+  const tryN = n => `${n} ${n === 1 ? 'try' : 'tries'}`;
+  const flagHow = c => c.solved ? (c.tries <= 1 ? 'right on the first try' : `right after ${tryN(c.tries)}`) : c.shown ? (c.tries ? `answer shown after ${tryN(c.tries)}` : 'answer shown') : c.tries ? `${tryN(c.tries)} so far, not right yet` : 'not tried yet';
+  const flagRowHTML = () => !cur ? '' : rget(FK, {})[flagKey(cur.q)] ? `<div class="pr-flagrow"><span class="pr-sm pr-flagged" tabindex="-1">${ico('flag', 14)}You reported a mistake in this problem. Thanks!</span></div>` : `<div class="pr-flagrow"><button type="button" class="pr-link pr-flagbtn" data-a="flag" aria-haspopup="dialog">${ico('flag', 14)}Report a mistake</button></div>`;
+  function flagText(r){
+    return [`Mistake report: ${data.title || 'Practice'}`, `Problem: ${r.t || 'Untitled'}`, `The mistake is in: ${r.w === 'solution' ? 'the answer or the solution' : 'the problem'}`, r.n ? `What looks wrong: ${r.n}` : '', r.x ? `My numbers: ${r.x}` : '', `My answer: ${r.a || 'none yet'} (${r.o})`, r.nm ? `From: ${r.nm}` : '', `Problem code: ${r.q} · ${r.v}`].filter(Boolean).join('\n');
+  }
+  // Live progress for the teacher: a snapshot of this student's progress, sent when it changes (at most every 8 seconds)
+  // and once a minute while they're working. Each snapshot replaces the last one in the teacher's sheet.
+  function liveSnap(){
+    const P = PS(), cnt = v => items.filter(q => P[q.id] === v).length, grp = G(), tn = n => `${n} ${n === 1 ? 'try' : 'tries'}`;
+    const on = !grp && cur && !cur.solved && !cur.shown && view === '' ? String(cur.q.title || 'A problem').slice(0, 90) + (cur.tries ? ` · ${tn(cur.tries)}` : '') : '';
+    return {nm:String(st.name || '').slice(0, 60), n:items.length, w:workedN(), f:cnt('f'), r:cnt('r'), s:cnt('s'), k:cnt('k'), g:A || MAST ? goalDone() : 0, gn:A || MAST ? goalN() : 0, c:st.completedAt || '', m:Math.round((st.time || 0) / 60000), cp:st.flags || 0, sk:st.skips || 0, md:grp ? 'group' : A ? 'assign' : SET ? 'set' : 'practice', on:grp ? 'Studying with a group' : on, ps:Object.fromEntries(items.filter(q => P[q.id]).map(q => [q.id, P[q.id]]))};
+  }
+  function livePost(body, beacon){
+    if (beacon && navigator.sendBeacon){ try { if (navigator.sendBeacon(RT, new Blob([body], {type:'text/plain'}))) return; } catch {} }
+    try { fetch(RT, {method:'POST', mode:'no-cors', keepalive:true, headers:{'Content-Type':'text/plain;charset=utf-8'}, body}).catch(() => {}); } catch {}
+  }
+  function liveSend(now){
+    if (!LIVE || !st.name) return;
+    const snap = liveSnap(), sig = JSON.stringify(Object.assign({}, snap, {m:0})), t = Date.now(), changed = sig !== liveSig;
+    if (!now){
+      if (changed && t - liveAt < 8000){ if (!liveT) liveT = setTimeout(() => { liveT = 0; liveSend(); }, 8000 - (t - liveAt)); return; }
+      if (!changed && !(t - liveAt >= 60000 && t - lastAct < 120000)) return;
+    }
+    clearTimeout(liveT); liveT = 0; liveSig = sig; liveAt = t;
+    const body = JSON.stringify({app:'physgen', v:2, set:String(data.id || ''), title:String(data.title || '').slice(0, 120), dev:devId(), p:snap});
+    if (sheetOK >= 2) return livePost(body, now);
+    sheetVersion().then(v => { sheetOK = v; if (v >= 2) livePost(body, false); });
+  }
+  if (LIVE) document.addEventListener('visibilitychange', () => { if (document.hidden) liveSend(true); });
+  let FL = null;
+  function closeFlag(){ if (!FL) return; FL.remove(); FL = null; root.inert = false; document.documentElement.classList.remove('pr-lock'); const b = $('.pr-flagrow [data-a=flag]') || $('.pr-flagged'); if (b) b.focus({preventScroll:true}); }
+  function openFlag(){
+    if (FL || !cur) return;
+    const c = cur, ans = flagAnswer(), how = flagHow(c), ver = `${c.sd == null ? '' : c.sd >>> 0}|${data.g || ''}|${data.level || ''}`;
+    const mark = () => { const m = rget(FK, {}); m[flagKey(c.q)] = Date.now(); try { localStorage.setItem(FK, JSON.stringify(m)); } catch {} const row = $('.pr-flagrow'); if (row && cur === c) row.outerHTML = flagRowHTML(); };
+    FL = document.createElement('div'); FL.className = 'pr-modal pr-fmodal';
+    FL.innerHTML = `<form class="pr-card pr-fcard" role="dialog" aria-modal="true" aria-labelledby="pr-fttl" novalidate><div class="pr-bhead"><h2 id="pr-fttl" tabindex="-1">Report a mistake</h2><button type="button" class="pr-bclose" data-fx="close" aria-label="Close" title="Close">✕</button></div>
+      <p class="m0">Does something in this problem look wrong? Tell your teacher so it can be fixed.</p>
+      <fieldset class="pr-fset"><legend>Where is the mistake?</legend>
+        <label class="pr-fopt"><input type="radio" name="pr-fw" value="problem"><span><b>In the problem</b><span class="pr-sm">The wording, the numbers or the diagram</span></span></label>
+        <label class="pr-fopt"><input type="radio" name="pr-fw" value="solution"><span><b>In the answer or the solution</b><span class="pr-sm">The answer it checks against, the steps or the explanation</span></span></label></fieldset>
+      <label class="pr-fl" for="pr-fnote"><span><b>What looks wrong?</b> <span class="pr-sm">(optional)</span></span><textarea class="pr-in pr-ta pr-fnote" id="pr-fnote" rows="3" maxlength="500" placeholder="For example: it says the box slides up the ramp, but the picture shows it sliding down"></textarea></label>
+      <label class="pr-fl" for="pr-fname"><span><b>Your name</b> <span class="pr-sm">(optional)</span></span><input class="pr-in pr-fname" id="pr-fname" maxlength="60" autocomplete="name" value="${esc(st.name || '')}"></label>
+      <p class="pr-sm m0">Your teacher also sees the numbers you got and the answer you entered.</p>
+      <p class="pr-warn m0 pr-ferr" role="alert"></p>
+      <div class="pr-acts"><button class="pr-btn pr-go" type="submit">${RT ? 'Send to my teacher' : 'Next'}</button><button class="pr-btn" type="button" data-fx="close">Cancel</button></div></form>`;
+    document.body.appendChild(FL); root.inert = true; document.documentElement.classList.add('pr-lock');
+    if (RT) sheetVersion(); // start checking the sheet now, so sending is quick
+    const box = () => FL && FL.firstElementChild;
+    const thanks = () => { box().outerHTML = `<div class="pr-card pr-fcard" role="dialog" aria-modal="true" aria-labelledby="pr-fttl"><h2 id="pr-fttl" class="pr-fh" tabindex="-1">${ico('check', 22)}Thanks! Your teacher will get your report.</h2><p class="m0">${navigator.onLine === false ? 'It sends as soon as this device is back online. ' : ''}Go back to the problem whenever you’re ready.</p><div class="pr-acts"><button class="pr-btn pr-go" type="button" data-fx="close">Back to the problem</button></div></div>`; const b = FL.querySelector('[data-fx=close]'); if (b) b.focus(); };
+    const copyView = (r, offline) => { const txt = flagText(r);
+      box().outerHTML = `<div class="pr-card pr-fcard" role="dialog" aria-modal="true" aria-labelledby="pr-fttl"><h2 id="pr-fttl" tabindex="-1">Send this report to your teacher</h2><p class="m0">${offline ? 'This device couldn’t reach your teacher’s sheet just now, so send the report yourself. ' : ''}Copy it, then send it to your teacher, for example as a private comment on the assignment in Google Classroom.</p><textarea class="pr-in pr-ftext" readonly rows="8" aria-label="Your report">${esc(txt)}</textarea><div class="pr-acts"><button class="pr-btn pr-go" type="button" data-fx="copy">Copy the report</button><button class="pr-btn" type="button" data-fx="close">Done</button></div></div>`;
+      const b = FL.querySelector('[data-fx=copy]'); b.focus();
+      b.onclick = async () => { let ok = false; try { await navigator.clipboard.writeText(txt); ok = true; } catch { const ta = FL.querySelector('.pr-ftext'); ta.select(); try { ok = document.execCommand('copy'); } catch {} } b.textContent = ok ? 'Copied ✓' : 'Select the text and copy it'; if (ok) mark(); }; };
+    FL.addEventListener('click', e => { if (e.target === FL || e.target.closest('[data-fx=close]')) closeFlag(); });
+    FL.addEventListener('keydown', e => {
+      if (e.key === 'Escape'){ e.preventDefault(); closeFlag(); return; }
+      if (e.key === 'Tab'){ const fs = [...FL.querySelectorAll('button, input, textarea')].filter(x => !x.disabled && x.offsetParent); if (!fs.length) return; const a0 = fs[0], z = fs[fs.length - 1];
+        if (e.shiftKey && document.activeElement === a0){ e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z){ e.preventDefault(); a0.focus(); } } });
+    let busy = false;
+    FL.querySelector('form').addEventListener('submit', async e => { e.preventDefault(); if (busy) return;
+      const fm = e.target, w = (fm.querySelector('[name=pr-fw]:checked') || {}).value, err = fm.querySelector('.pr-ferr');
+      if (!w){ err.textContent = 'Pick where the mistake is: in the problem, or in the answer or solution.'; fm.querySelector('[name=pr-fw]').focus(); return; }
+      const r = {id:Math.random().toString(36).slice(2, 10), u:RT, ti:String(data.title || '').slice(0, 120), q:String(c.q.id), t:String(c.q.title || '').slice(0, 120), w, n:fm.querySelector('.pr-fnote').value.trim().slice(0, 500), x:pgFlagNums(c.inst).slice(0, 400), a:ans.slice(0, 300), o:how, nm:fm.querySelector('.pr-fname').value.trim().replace(/\s+/g, ' ').slice(0, 60), v:ver};
+      busy = true; const sb = fm.querySelector('[type=submit]'); sb.disabled = true; if (RT) sb.textContent = 'Sending…';
+      const v = RT ? await sheetVersion() : 0;
+      if (!FL) return;
+      if (v >= 2){ const q = rget(FQ, []); (Array.isArray(q) ? q : []).push(r); try { localStorage.setItem(FQ, JSON.stringify((Array.isArray(q) ? q : [r]).slice(-50))); } catch {} mark(); flagFlush(); thanks(); }
+      else copyView(r, !!RT && !v);
+    });
+    const first = FL.querySelector('[name=pr-fw]'); if (first) first.focus();
+  }
   setInterval(() => { if (!document.hidden && Date.now() - lastAct < 120000 && !st.completedAt){ st.time = (st.time || 0) + 10000; save(); } }, 10000);
   function complete(){
     if (!A || st.completedAt || goalDone() < goalN()) return false;
@@ -109,7 +228,7 @@ function practiceRun(data, root){
       <div class="pr-acts pr-center"><button class="pr-btn pr-go" data-a="dlcert">Save certificate (picture)</button><button class="pr-btn" data-a="printcert">Print or save as PDF</button><button class="pr-btn" data-a="keep">Keep practicing</button></div>
       <ol class="pr-steps"><li>Click <b>Save certificate</b>. It downloads as a picture.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b> › <b>File</b>, and pick the picture.</li><li>Click <b>Turn in</b>.</li></ol></main>`;
   }
-  const save = () => { try { st.sig = sigOf(st); localStorage.setItem(KEY, JSON.stringify(st)); const m = sticky(); localStorage.setItem(MAXK, JSON.stringify({s:Math.max(m.s || 0, st.skips || 0), f:Math.max(m.f || 0, st.flags || 0)})); } catch {} };
+  const save = () => { try { st.sig = sigOf(st); localStorage.setItem(KEY, JSON.stringify(st)); const m = sticky(); localStorage.setItem(MAXK, JSON.stringify({s:Math.max(m.s || 0, st.skips || 0), f:Math.max(m.f || 0, st.flags || 0)})); } catch {} if (LIVE) try { liveSend(); } catch {} };
   const cfg = {g:data.g, courseLevel:data.level || '', boxes:[], vis:{}, layout:{}, preview:Object.assign({font:'Crimson Pro', accent:'cobalt'}, data.preview || {}, {scale:100, contrast:false})};
   const seed = () => (Math.random() * 4294967296) >>> 0;
   let cur = null, pick = st.pick || '', lastId = '';
@@ -125,7 +244,7 @@ function practiceRun(data, root){
   const tStat = q => G() ? (cur.gT || (cur.gT = {streak:0, done:true, right:0, tried:0})) : st.topics[q.topic || 'General'];
   function gOpen(k, quiet){
     const R = gRec(); k = Math.max(0, Math.floor(+k || 0)); R.k = k; save();
-    const q = gQ(k); cur = {q, inst:mk(q, gSeed(k)), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null, gk:k};
+    const q = gQ(k); cur = {q, sd:gSeed(k), inst:mk(q, gSeed(k)), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null, gk:k};
     render(); if (quiet) return; window.scrollTo(0, 0); const f = firstField(); if (f) f.focus({preventScroll:true});
   }
   function gMark(v){ const R = gRec(); if (cur && cur.gk != null && R.marks[cur.gk] !== 'ok') R.marks[cur.gk] = v; save(); }
@@ -177,7 +296,7 @@ function practiceRun(data, root){
       else { if (pool.length > 1) pool = pool.filter(x => x.id !== lastId); q = pool[Math.floor(Math.random() * pool.length)]; }
     }
     if (!q) return;
-    const sd = seed(); lastId = q.id; cur = {q, inst:mk(q, sd), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
+    const sd = seed(); lastId = q.id; cur = {q, sd, inst:mk(q, sd), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
     st.open = {id:q.id, seed:sd, tries:0}; save();
     render(); const f = firstField(); if (f) f.focus();
   }
@@ -203,7 +322,7 @@ function practiceRun(data, root){
   }
   // a short preview of each problem, with sample numbers (the real ones are new each time it opens)
   const snipOf = q => { if (!SNIP.has(q.id)){ let t = ''; try { const it = mk(q, seedHash('list|' + q.id) >>> 0); t = snipText(it.stemHtml, 190) || snipText(((it.parts || [])[0] || {}).promptHtml, 190); } catch {} SNIP.set(q.id, t); } return SNIP.get(q.id); };
-  const canBrowse = () => items.length > 1 && view !== 'cert' && !(A && !st.name) && !(GROUP_OK && st.mode === 'group' && !st.gcode);
+  const canBrowse = () => items.length > 1 && view !== 'cert' && !NONAME() && !(GROUP_OK && st.mode === 'group' && !st.gcode);
   const lockOut = () => !G() && isOpen() && +O.skips >= 0 && skipsLeft() <= 0;
   const BADGE = {f:['ok', '✓ Right on the first try'], r:['ok', '✓ Right'], g:['ok', '✓ Solved together'], s:['sh', 'Answer shown'], k:['sk', 'Skipped']};
   let BR = null, brFilter = 'all', brQuery = '';
@@ -253,7 +372,7 @@ function practiceRun(data, root){
   function openQ(q){
     if (/^[sk]$/.test(PS()[q.id] || '')){ st.re = st.re || {}; st.re[q.id] = 1; }
     const sd = seed(); lastId = q.id; if (DECK) st.atId = q.id;
-    cur = {q, inst:mk(q, sd), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
+    cur = {q, sd, inst:mk(q, sd), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
     st.open = {id:q.id, seed:sd, tries:0}; save(); render(); window.scrollTo(0, 0); const f = firstField(); if (f) f.focus({preventScroll:true});
   }
   function openBrowse(){
@@ -350,14 +469,14 @@ function practiceRun(data, root){
   function header(){
     const done = SET ? workedN() : goalDone(), N = SET ? items.length : goalN(), grp = G(), gs = grp ? Object.values(gRec().marks).filter(x => x === 'ok').length : 0;
     const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${firstN()} right on the first try${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
-    return `<header class="pr-head"><div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${A && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && A.course ? `<div class="pr-sm">${esc(A.course)}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
-      ${GROUP_OK && view !== 'cert' && !(A && !st.name) ? `<div class="pr-mode" role="group" aria-label="How are you studying?"><button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
-      ${view === 'cert' || view === 'done' || (A && !st.name) || st.mode === 'group' && GROUP_OK ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
+    return `<header class="pr-head"><div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && A.course ? `<div class="pr-sm">${esc(A.course)}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
+      ${GROUP_OK && view !== 'cert' && !NONAME() ? `<div class="pr-mode" role="group" aria-label="How are you studying?"><button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
+      ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
-  const foot = () => `<footer class="pr-foot pr-sm">Your progress saves on this device automatically. <button class="pr-link" data-a="savecode">Move my progress to another device</button> · <button class="pr-link" data-a="loadcode">Load progress</button>${st.completedAt ? '' : ' · <button class="pr-link" data-a="reset">Start over</button>'}<div class="pr-made">Made with PhysGen</div></footer>`;
+  const foot = () => `<footer class="pr-foot pr-sm">Your progress saves on this device automatically. <button class="pr-link" data-a="savecode">Move my progress to another device</button> · <button class="pr-link" data-a="loadcode">Load progress</button>${st.completedAt ? '' : ' · <button class="pr-link" data-a="reset">Start over</button>'}${LIVE ? `<div>Your teacher can see your progress on this page.${!A && st.name ? ' <button class="pr-link" data-a="rename">Not you? Change the name</button>' : ''}</div>` : ''}<div class="pr-made">Made with PhysGen</div></footer>`;
   function render(){
-    if (A && !st.name){ root.innerHTML = header() + `<main class="pr-card"><form class="pr-name" data-f="name"><label for="pr-nm"><b>Your name</b> <span class="pr-sm">as it appears in Google Classroom. It goes on your certificate.</span></label><input class="pr-in" id="pr-nm" autocomplete="name" required maxlength="60" placeholder="First and last name"><button class="pr-btn pr-go" type="submit">Start the assignment</button></form>
-      <p class="pr-sm m0">${A.goal === 'count' ? `Finish ${goalN()} problem${goalN() === 1 ? '' : 's'}${A.firstTry ? ' right on the first try' : ''}` : ALL ? `Solve all ${items.length} problem${items.length === 1 ? '' : 's'}. One you miss comes back later with new numbers` : `Master all ${topics.length} topic${topics.length === 1 ? '' : 's'} (${need} right in a row each)`}. Every problem has new numbers, and your answers are checked right away.</p></main>` + foot(); const n = $('#pr-nm'); if (n) n.focus(); return; }
+    if (NONAME()){ root.innerHTML = header() + `<main class="pr-card"><form class="pr-name" data-f="name"><label for="pr-nm"><b>Your name</b> <span class="pr-sm">as it appears in Google Classroom. ${A && LIVE ? 'It goes on your certificate, and your teacher sees your progress on this page as you work.' : A ? 'It goes on your certificate.' : 'Your teacher sees your progress on this page as you work.'}</span></label><input class="pr-in" id="pr-nm" autocomplete="name" required maxlength="60" placeholder="First and last name"><button class="pr-btn pr-go" type="submit">${A ? 'Start the assignment' : 'Start'}</button></form>
+      <p class="pr-sm m0">${A ? `${A.goal === 'count' ? `Finish ${goalN()} problem${goalN() === 1 ? '' : 's'}${A.firstTry ? ' right on the first try' : ''}` : ALL ? `Solve all ${items.length} problem${items.length === 1 ? '' : 's'}. One you miss comes back later with new numbers` : `Master all ${topics.length} topic${topics.length === 1 ? '' : 's'} (${need} right in a row each)`}. Every problem has new numbers, and your answers are checked right away.` : SET ? `${items.length} problem${items.length === 1 ? '' : 's'}. You’ll go through each one once, with your own numbers, and see how you did at the end.` : `${items.length} practice problem${items.length === 1 ? '' : 's'}. Every time you start one you get new numbers, and your answers are checked right away.`}</p></main>` + foot(); const n = $('#pr-nm'); if (n) n.focus(); return; }
     if (tampered){ tampered = false; setTimeout(() => { const m = document.createElement('div'); m.className = 'pr-hint'; m.innerHTML = '<b>Your saved progress was changed outside this page, so it was reset.</b>'; root.prepend(m); }, 0); }
     if (view === 'cert' && st.completedAt){ root.innerHTML = header() + certHTML() + foot(); return; }
     if (view === 'done' && SET){ root.innerHTML = header() + sumHTML() + foot(); return; }
@@ -375,7 +494,7 @@ function practiceRun(data, root){
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
       ${done ? rateHTML() : ''}
       ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
-      <div class="pr-acts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div></main>
+      <div class="pr-acts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</main>
       ${foot()}`;
     restore();
   }
@@ -483,6 +602,7 @@ function practiceRun(data, root){
   root.addEventListener('change', e => { const t = e.target; if (t && t.matches && t.matches('[data-gk]') && G()) gOpen(+t.value); });
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.a === 'flag'){ openFlag(); return; }
     if (b.dataset.rate){ rate(b.dataset.rate); const box = b.closest('.pr-rate'); if (box){ box.outerHTML = rateHTML(); const nb = $(`.pr-rate [data-rate="${b.dataset.rate}"]`); if (nb) nb.focus(); } return; }
     if (b.dataset.mode){ gMode(b.dataset.mode); return; }
     if (b.dataset.pick != null){ if (!trySkip()) return; pick = b.dataset.pick; st.pick = pick; save(); next(false); return; }
@@ -498,6 +618,7 @@ function practiceRun(data, root){
     else if (a === 'savecode'){ const code = btoa(unescape(encodeURIComponent(JSON.stringify({id:data.id, st})))); const box = document.createElement('div'); box.className = 'pr-modal'; box.innerHTML = `<div class="pr-card"><b>Your progress code</b><p class="pr-sm m0">Copy it, then open this same link on the other device and choose <b>Load progress</b>.</p><textarea class="pr-in pr-code" readonly rows="4">${code}</textarea><div class="pr-acts"><button class="pr-btn pr-go" data-x="copy">Copy code</button><button class="pr-btn" data-x="close">Close</button></div></div>`; document.body.appendChild(box); const ta = box.querySelector('textarea'); ta.select();
       box.addEventListener('click', async ev => { const x = ev.target.dataset.x; if (x === 'copy'){ try { await navigator.clipboard.writeText(code); ev.target.textContent = 'Copied'; } catch { ta.select(); document.execCommand('copy'); ev.target.textContent = 'Copied'; } } if (x === 'close' || ev.target === box) box.remove(); }); }
     else if (a === 'loadcode'){ const code = prompt('Paste your progress code:'); if (!code) return; try { const o = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (o.id !== data.id){ alert('That code is for a different assignment.'); return; } if (!o.st || (o.st.sig && o.st.sig !== sigOf(o.st)) || (!o.st.sig && O.v >= 2)){ alert('That progress code was changed, so it can’t be loaded.'); return; } const sk = Math.max(st.skips || 0, o.st.skips || 0), fl = Math.max(st.flags || 0, o.st.flags || 0); st = o.st; st.skips = sk; st.flags = fl; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; }); save(); cur = null; view = st.completedAt ? 'cert' : ''; render(); } catch { alert('That code didn’t work. Copy the whole code and try again.'); } }
+    else if (a === 'rename'){ if (A) return; const v = prompt('Your name, as it appears in Google Classroom:', st.name || ''); if (v == null) return; const nm = v.trim().replace(/\s+/g, ' ').slice(0, 60); if (nm.length < 2) return; st.name = nm; save(); render(); }
     else if (a === 'stop'){ snap(); view = 'done'; render(); window.scrollTo(0, 0); }
     else if (a === 'resume'){ view = ''; if (cur && !cur.solved && !cur.shown) render(); else next(false); }
     else if (a === 'redo'){ const P = PS(); st.re = st.re || {}; items.forEach(q => { if (/^[sk]$/.test(P[q.id] || '')){ delete P[q.id]; st.re[q.id] = 1; } }); view = ''; pick = ''; st.pick = ''; st.atId = ''; cur = null; save(); next(false); }
@@ -540,9 +661,9 @@ function practiceRun(data, root){
   root.addEventListener('dragstart', e => { if (O.aiGuard !== 'off' && e.target.closest && e.target.closest('.pr-paper')) e.preventDefault(); });
   if (O.aiGuard === 'block') root.classList.add('pr-nocopy');
   root._cur = () => cur;
-  setTimeout(rateFlush, 1500);
+  setTimeout(() => { rateFlush(); flagFlush(); if (LIVE) liveSend(); }, 1500);
   function openSolo(){ cur = null;
-    if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; if (st.open.pt && multiPart(cur.inst) && st.open.pt.length === cur.inst.parts.length){ cur.pt = st.open.pt; const P = cur.inst.parts; cur.vals = {v:cur.pt.filter((x, i) => P[i].kind !== 'choice').map(x => x.ok || x.out ? x.v : ''), sel:[], m:cur.pt.map((x, i) => P[i].kind === 'short' ? '' : x.ok ? '✓' : x.out ? '✗' : ''), cls:[], ps:[].concat(...P.map((p, i) => p.kind === 'choice' ? p.options.map(o => !!(cur.pt[i].ok || cur.pt[i].out) && cur.pt[i].v === o.letter) : []))}; } } }
+    if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, sd:st.open.seed, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; if (st.open.pt && multiPart(cur.inst) && st.open.pt.length === cur.inst.parts.length){ cur.pt = st.open.pt; const P = cur.inst.parts; cur.vals = {v:cur.pt.filter((x, i) => P[i].kind !== 'choice').map(x => x.ok || x.out ? x.v : ''), sel:[], m:cur.pt.map((x, i) => P[i].kind === 'short' ? '' : x.ok ? '✓' : x.out ? '✗' : ''), cls:[], ps:[].concat(...P.map((p, i) => p.kind === 'choice' ? p.options.map(o => !!(cur.pt[i].ok || cur.pt[i].out) && cur.pt[i].v === o.letter) : []))}; } } }
   }
   if (G()) gOpen(gRec().k, true); else { openSolo(); render(); }
 }
@@ -558,6 +679,15 @@ body.pr-body{display:block!important;height:auto!important;min-height:100vh;min-
 .pr-rate{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:12px 0 2px;padding:10px 12px;border:1px dashed #d5dbe7;border-radius:12px;background:#fbfcfe}.pr-rate-l{font-size:14px;color:#3b4252}.pr-rate-b{display:flex;flex-wrap:wrap;gap:6px}
 .pr-heat{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:4px 12px;border-radius:99px;border:1px solid #d5dbe7;background:#fff;font:600 14px Inter,system-ui,sans-serif;color:#14161b;cursor:pointer}.pr-heat .pep{display:inline-flex;gap:0;color:#d9480f}.pr-heat .pep svg{width:13px;height:13px}.pr-heat:hover{border-color:#e8603f}.pr-heat:focus-visible{outline:2px solid #1f4fd8;outline-offset:2px}
 .pr-heat[aria-pressed=true]{background:#fff1eb;border-color:#e8603f;color:#9a2c0b}
+.pr-flagrow{display:flex;justify-content:flex-end;margin-top:-6px}
+.pr-flagbtn{display:inline-flex;align-items:center;gap:6px;padding:6px 4px;font-size:13.5px;color:#5b6475;text-decoration:none;border-radius:8px}.pr-flagbtn:hover{color:#b4232c;text-decoration:underline}.pr-flagbtn:focus-visible{outline:3px solid #b9cbff;outline-offset:2px}
+.pr-flagged{display:inline-flex;align-items:center;gap:6px;padding:6px 4px}.pr-flagged:focus{outline:none}
+.pr-fcard{gap:12px}.pr-fcard h2{font-size:20px;font-weight:650;margin:0}.pr-fcard h2:focus{outline:none}.pr-fh{display:flex;align-items:center;gap:8px;color:#1c6b3a}
+.pr-fset{border:0;margin:0;padding:0;display:grid;gap:8px;min-width:0}.pr-fset legend{font-weight:600;font-size:15px;padding:0;margin-bottom:6px}
+.pr-fopt{display:flex;gap:10px;align-items:flex-start;border:1.5px solid #cdd5e3;border-radius:12px;padding:10px 12px;cursor:pointer;font-size:15px;line-height:1.35}.pr-fopt>span{display:grid;gap:2px}.pr-fopt input{width:18px;height:18px;margin:1px 0 0;flex:none}.pr-fopt:has(input:checked){border-color:#1f4fd8;background:#f3f6ff}.pr-fopt:has(input:focus-visible){outline:3px solid #b9cbff;outline-offset:1px}
+.pr-fl{display:grid;gap:6px;font-size:15px}.pr-fl .pr-ta{min-height:4.6em;resize:vertical;font:15px/1.45 Inter,system-ui,sans-serif}
+.pr-ferr:empty{display:none}
+.pr-ftext{width:100%;box-sizing:border-box;font:14px/1.5 Inter,system-ui,sans-serif;resize:vertical;background:#f8fafc}
 .pr-row.pr-row-m{grid-template-columns:3em minmax(0,200px) minmax(3em,max-content) 1.5em max-content 1fr;margin-bottom:4px}
 .pr-row-m .pr-pchk{padding:6px 12px;font-size:14px}
 .pr-pfb{grid-column:2/-1;font-size:14px;min-height:0}.pr-pfb:empty{display:none}
@@ -780,7 +910,7 @@ function practiceData(qs, o){
     return c;
   });
   if (o.forLink) o.big = big;
-  const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {})};
+  const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', ...(o.rt && o.rate === false ? {rate:false} : {}), ...(o.flag === false ? {flag:false} : {}), ...(o.rt && o.live ? {live:true} : {}), preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {})};
   return o.forLink ? pracSlim(d) : d;
 }
 async function packPractice(obj){
@@ -801,7 +931,7 @@ function practiceFileHTML(data){
   const fonts = [...document.querySelectorAll('link[href*="fonts.googleapis"]')].map(l => l.outerHTML).join('');
   const css = [...document.querySelectorAll('style')].filter(s => s.id !== 'page-style').map(s => s.textContent).join('\n');
   const safe = t => t.replace(/<\/script/gi, '<\\/script');
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(data.title)}</title>${fonts}<style>${css}\n${PRACTICE_CSS}</style></head><body class="pr-body"><div id="pr-root"></div><script>${safe(core)}\n${safe(pgCertCode.toString())}\n${safe(practiceRun.toString())}\npracticeRun(${safe(JSON.stringify(data))}, document.getElementById('pr-root'));<\/script></body></html>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(data.title)}</title>${fonts}<style>${css}\n${PRACTICE_CSS}</style></head><body class="pr-body"><div id="pr-root"></div><script>${safe(core)}\n${safe(pgCertCode.toString())}\n${safe(pgFlagNums.toString())}\n${safe(practiceRun.toString())}\npracticeRun(${safe(JSON.stringify(data))}, document.getElementById('pr-root'));<\/script></body></html>`;
 }
 function siteURL(){
   const h = location.href.split('#')[0];
@@ -855,11 +985,12 @@ async function practiceDialog(units, edit){
         ${F2('Due date (optional)', `<input class="inp" type="date" id="pp-due">`)}
         <label class="tog sm:col-span-3"><input type="checkbox" id="pp-first"><span>Only count problems right on the first try</span></label>
       </div>
-      <label class="tog"><input type="radio" name="pp-kind" value="set" id="pp-set"><span><b>Practice set, no certificate</b> <span class="help">No name needed. The page goes through every problem once and keeps going until the student runs out of problems or stops. At the end they see how they did and can redo the ones they missed. Students can skip as many problems as they like, unless you pick a limit under Skips allowed.</span></span></label></fieldset>
+      <label class="tog"><input type="radio" name="pp-kind" value="set" id="pp-set"><span><b>Practice set, no certificate</b> <span class="help"><span class="pp-nn">No name needed.</span> The page goes through every problem once and keeps going until the student runs out of problems or stops. At the end they see how they did and can redo the ones they missed. Students can skip as many problems as they like, unless you pick a limit under Skips allowed.</span></span></label></fieldset>
     <fieldset class="fld"><legend class="fld-l">Study groups</legend><label class="tog"><input type="checkbox" id="pp-grp" checked><span><b>Let students study in a group, too</b> <span class="help">Students pick “On my own” or “With a group”. Everyone who types the same group code gets the same problems with the same numbers, so they can work them out together and compare. Group problems don’t count toward a student’s own progress or the certificate.</span></span></label></fieldset>
-    <fieldset class="fld"><legend class="fld-l">Heat ratings</legend>${heatURL() ? `<label class="tog"><input type="checkbox" id="pp-rt" checked><span><b>Ask students how spicy each problem felt</b> <span class="help">After each problem they can tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names attached, and you see them in Data → Ratings.</span></span></label>` : `<div class="flex items-center gap-3 flex-wrap"><span class="help flex-1">Students can rate each problem mild, medium or spicy once you connect a ratings sheet. It’s a one-time, 3-minute setup.</span><button class="btn sm" type="button" id="pp-heat">Set up ratings…</button></div>`}</fieldset>
+    <fieldset class="fld"><legend class="fld-l">Live progress, ratings and mistake reports</legend><div class="grid gap-2">${heatURL() ? `<label class="tog"><input type="checkbox" id="pp-live" checked><span><b>Show me each student’s progress live</b> <span class="help">Students type their name when they start. While they work, you see how many each one has done, how many were right on the first try, and which problems the class is missing, in Data → Progress.${+(S.meta.heat || {}).v === 1 ? ' Your ratings sheet needs a one-time update first; Data → Progress shows how.' : ''}</span></span></label>` : ''}${heatURL() ? `<label class="tog"><input type="checkbox" id="pp-rt" checked><span><b>Ask students how spicy each problem felt</b> <span class="help">After each problem they can tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names attached, and you see them in Data → Ratings.</span></span></label>` : `<div class="flex items-center gap-3 flex-wrap"><span class="help flex-1">Connect a ratings sheet to watch students’ progress live and to let them rate each problem mild, medium or spicy. It’s a one-time, 3-minute setup.</span><button class="btn sm" type="button" id="pp-heat">Set up the sheet…</button></div>`}
+      <label class="tog"><input type="checkbox" id="pp-fl" checked><span><b>Let students report a mistake</b> <span class="help">${flagPracticeNote()}</span></span></label></div></fieldset>
     <p class="help m-0">Calculation, multiple-choice, true/false and fill-in questions are included. Matching, ranking, labeling and short answer stay on paper.</p></div>`,
-    actions:[{label:'Check a certificate…', value:'__cc'}, {label:'Cancel', value:null}].concat(edit ? [{label:'Save as a new page', run:root => { const x = mainRun(root); return x && Object.assign(x, {asNew:true}); }}] : []).concat([{label:edit ? 'Update practice page' : 'Make practice page', kind:'primary', run:mainRun = root => { const src = ($('[name=pp-src]:checked', root) || {}).value; const ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
+    actions:[{label:'Check a certificate…', value:'__cc'}].concat(heatURL() ? [{label:'Live progress…', value:'__live'}] : []).concat([{label:'Cancel', value:null}]).concat(edit ? [{label:'Save as a new page', run:root => { const x = mainRun(root); return x && Object.assign(x, {asNew:true}); }}] : []).concat([{label:edit ? 'Update practice page' : 'Make practice page', kind:'primary', run:mainRun = root => { const src = ($('[name=pp-src]:checked', root) || {}).value; const ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
       const kinds = $$('.pp-k', root).filter(c => c.checked).map(c => c.value);
       if (!PP.final.length){ toast(src === 'units' && !ts.length && !PP.added.length ? 'Pick at least one unit, or search to add problems' : !kinds.length && !PP.added.length ? 'Pick at least one kind of question' : 'The set has no problems. Include at least one.', 'error'); return false; }
       const on = $('#pp-on', root).checked;
@@ -867,7 +998,8 @@ async function practiceDialog(units, edit){
       const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value, aiGuard:$('#pp-ai', root).value, v:2};
       opts.skip = opts.skips !== 0;
       if (opts.reveal === 'never' && opts.attempts > 0) opts.reveal = 'auto';
-      return {opts, src, ts, ids:PP.final.map(q => q.id), rt:$('#pp-rt', root) && $('#pp-rt', root).checked ? heatURL() : '', title:$('#pp-title', root).value.trim() || 'Practice', group:$('#pp-grp', root).checked, mastery:0, kinds, mode:on ? '' : 'set', level:$('#pp-l', root).value,
+      const rate = !!($('#pp-rt', root) && $('#pp-rt', root).checked), flag = $('#pp-fl', root).checked, live = !!($('#pp-live', root) && $('#pp-live', root).checked);
+      return {opts, src, ts, ids:PP.final.map(q => q.id), rt:rate || flag || live ? heatURL() : '', rate, flag, live, title:$('#pp-title', root).value.trim() || 'Practice', group:$('#pp-grp', root).checked, mastery:0, kinds, mode:on ? '' : 'set', level:$('#pp-l', root).value,
         assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}, {label:'Set up ratings', kind:'hidden', value:'__heat'}, {label:'Edit', kind:'hidden', run:() => ({__edit:PP.pick})}]),
     onOpen:root => { const hb = $('#pp-heat', root); if (hb) hb.onclick = () => { const x = $('.mact .btn.hidden', root); if (x) x.click(); };
       const fromSel = $('#pp-from', root); if (fromSel) fromSel.onchange = () => { PP.pick = fromSel.value; const hs = $$('.mact .btn.hidden', root); hs[hs.length - 1].click(); };
@@ -876,9 +1008,9 @@ async function practiceDialog(units, edit){
         $('#pp-skip', root).dataset.touched = '1'; $('#pp-hc', root).checked = o.hintCost !== false;
         (edit.mode === 'set' ? $('#pp-set', root) : $('#pp-on', root)).checked = true;
         if (edit.assign){ v('#pp-goal', edit.assign.goal); $('#pp-n', root).value = edit.assign.n || 10; $('#pp-first', root).checked = !!edit.assign.firstTry; $('#pp-due', root).value = edit.assign.due || ''; }
-        $('#pp-grp', root).checked = edit.group !== false; if ($('#pp-rt', root)) $('#pp-rt', root).checked = !!edit.rt;
+        $('#pp-grp', root).checked = edit.group !== false; if ($('#pp-rt', root)) $('#pp-rt', root).checked = !!edit.rt; $('#pp-fl', root).checked = edit.flag !== false; if ($('#pp-live', root)) $('#pp-live', root).checked = edit.live !== false;
         if (Array.isArray(edit.kinds) && edit.kinds.length) $$('.pp-k', root).forEach(c => { c.checked = edit.kinds.includes(c.value); }); }
-      const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } }; $('#pp-on', root).onchange = sync; $('#pp-set', root).onchange = sync; $('#pp-goal', root).onchange = sync; sync();
+      const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } const lv = $('#pp-live', root), nn = $('.pp-nn', root); if (nn) nn.textContent = lv && lv.checked ? 'Students type their name, because live progress is on (below).' : 'No name needed.'; }; $('#pp-on', root).onchange = sync; $('#pp-set', root).onchange = sync; $('#pp-goal', root).onchange = sync; if ($('#pp-live', root)) $('#pp-live', root).addEventListener('change', sync); sync();
       const KIND1 = {numerical:'Calculation', choice:'Multiple choice', 'true-false':'True or false', 'fill-blank':'Fill in the blank'};
       const TXT = new Map(), txt = q => { if (!TXT.has(q.id)) TXT.set(q.id, `${q.title || ''} ${q.topic || ''} ${String(q.stem || '').replace(/<[^>]+>/g, ' ')} ${q.chapters || ''} ${q.standards || ''}`.toLowerCase()); return TXT.get(q.id); };
       const meta = q => `${esc(q.topic || 'General')} · ${KIND1[ppKind(q)] || ''}`;
@@ -916,6 +1048,7 @@ async function practiceDialog(units, edit){
       const skDef = () => { if (skSel.dataset.touched) return; skSel.value = $('#pp-set', root).checked ? '-1' : '3'; note(); };
       $('#pp-on', root).addEventListener('change', skDef); $('#pp-set', root).addEventListener('change', skDef); }});
   if (r === '__cc') return certCheckDialog();
+  if (r === '__live') return progGo('');
   if (r === '__heat'){ if (await heatSetupDialog()) return practiceDialog(units, edit); return; }
   if (!r) return;
   if (r.__edit !== undefined) return practiceDialog(units, sets.find(x => x.sid === r.__edit) || null);
@@ -923,13 +1056,13 @@ async function practiceDialog(units, edit){
   // updating a page keeps its link id (and assignment key), so students keep their progress on the new link
   const upd = !!edit && !r.asNew, keep = upd && !!edit.linkId && !!edit.assign === !!r.assign;
   if (r.assign && keep && edit.key) r.assign.key = edit.key;
-  const o = {rt:r.rt || '', opts:r.opts, id:keep ? edit.linkId : hashStr(r.title + '|' + qs.map(q => q.id).join(',') + '|' + (r.assign ? r.assign.key : r.mode || '')), title:r.title, mastery:r.mastery, mode:r.mode, level:r.level, assign:r.assign, group:r.group};
+  const o = {rt:r.rt || '', rate:r.rate, flag:r.flag, live:r.live, opts:r.opts, id:keep ? edit.linkId : hashStr(r.title + '|' + qs.map(q => q.id).join(',') + '|' + (r.assign ? r.assign.key : r.mode || '')), title:r.title, mastery:r.mastery, mode:r.mode, level:r.level, assign:r.assign, group:r.group};
   const now = new Date().toISOString();
   if (r.assign){ const had = keep ? (S.meta.assignments || []).find(x => x.id === o.id) : null;
     if (had) Object.assign(had, {title:r.title, due:r.assign.due});
     else S.meta.assignments = (S.meta.assignments || []).concat([{id:o.id, key:r.assign.key, title:r.title, made:now, due:r.assign.due}]).slice(-200);
     S.dirty = true; }
-  const rec = {sid:upd ? edit.sid : uid(), title:r.title, made:upd ? edit.made : now, updated:now, ids:qs.map(q => q.id), kinds:r.kinds, opts:r.opts, mode:r.mode || '', level:r.level || '', group:r.group !== false, rt:!!r.rt, assign:r.assign ? {goal:r.assign.goal, n:r.assign.n, firstTry:r.assign.firstTry, due:r.assign.due} : null, key:r.assign ? r.assign.key : '', linkId:o.id};
+  const rec = {sid:upd ? edit.sid : uid(), title:r.title, made:upd ? edit.made : now, updated:now, ids:qs.map(q => q.id), kinds:r.kinds, opts:r.opts, mode:r.mode || '', level:r.level || '', group:r.group !== false, rt:!!(r.rt && r.rate), flag:r.flag !== false, live:!!(r.rt && r.live), assign:r.assign ? {goal:r.assign.goal, n:r.assign.n, firstTry:r.assign.firstTry, due:r.assign.due} : null, key:r.assign ? r.assign.key : '', linkId:o.id};
   S.meta.practiceSets = [rec].concat((S.meta.practiceSets || []).filter(x => x.sid !== rec.sid)).slice(0, 40); saveSoon();
   const lo = Object.assign({forLink:true}, o), dataFile = practiceData(qs, o), dataLink = practiceData(qs, lo);
   if (!dataFile.items.length){ toast('None of those questions can be practiced online', 'error'); return; }
@@ -939,6 +1072,7 @@ async function practiceDialog(units, edit){
     ${upd ? `<div class="ok-box"><b>Post this new link in place of the old one.</b> ${keep ? 'Students who already started keep their progress when they open it.' : 'You switched between an assignment and a practice set, so students start fresh on the new link.'} The old link still works, with the old problems. You can edit this page again any time from <b>Your practice pages</b>.</div>` : ''}
     ${r.mode === 'set' ? `<div class="ok-box"><b>Practice set, no certificate:</b> students go through all ${dataFile.items.length} problems once, can stop any time, ${+r.opts.skips < 0 ? 'can skip as many as they like' : +r.opts.skips === 0 ? 'can’t skip a problem' : `can skip ${+r.opts.skips} problem${+r.opts.skips === 1 ? '' : 's'}`}, and see how they did at the end, with a button to redo the ones they missed.</div>` : ''}
     ${r.assign ? `<div class="ok-box"><b>Assignment:</b> ${r.assign.goal === 'count' ? `solve ${r.assign.n} problem${r.assign.n === 1 ? '' : 's'}${r.assign.firstTry ? ' right on the first try' : ''}` : r.assign.goal === 'all' ? `solve all ${dataFile.items.length} problems (one they miss comes back later with new numbers)` : 'master every topic'}${r.assign.due ? `, due ${esc(r.assign.due)}` : ''}. Students save a certificate with a verification code; check one any time with <b>Check a certificate</b> on the Student practice page window.</div>` : ''}
+    ${r.live && r.rt ? `<div class="ok-box flex flex-wrap items-center gap-2"><span class="flex-1"><b>Live progress is on.</b> Students type their name when they open the page, and you see how each one is doing in Data → Progress.${+(S.meta.heat || {}).v === 1 ? ' Update your ratings sheet once first; Data → Progress shows how.' : ''}</span><button class="btn sm" data-mi-v="live">Watch it live</button></div>` : ''}
     ${r.group ? '<p class="m-0">Students choose <b>On my own</b> or <b>With a group</b>. A group types one shared code (the page can make one), and everyone in it gets the same problems with the same numbers.</p>' : ''}
     <p class="m-0"><b>${dataFile.items.length} questions</b> in ${new Set(dataFile.items.map(q => q.topic)).size} topic${new Set(dataFile.items.map(q => q.topic)).size === 1 ? '' : 's'}. Share it either way:</p>
     <div class="boxrow"><b>1. A link</b><span class="help">Post it in Google Classroom as Material, or send it by email. It opens PhysGen in practice mode, and students never see your bank or grades.${link ? '' : ' It needs your site’s web address (for example your GitHub Pages address), because this preview can’t be shared.'}</span>
@@ -948,6 +1082,7 @@ async function practiceDialog(units, edit){
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = async () => { const v = b.dataset.miV;
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
       if (v === 'try') window.open(link, '_blank');
+      if (v === 'live'){ const d = $('[data-mi="0"]', root); if (d) d.click(); setTimeout(() => progGo(o.id), 60); }
       if (v === 'gc'){ if (link.length > GC_MAX){ const w = $('.pp-long', root); if (w) w.scrollIntoView({block:'center', behavior:'smooth'}); toast('This link is too long for Google Classroom. The note under it says what to do.', 'error'); } else window.open('https://classroom.google.com/share?url=' + encodeURIComponent(link), '_blank', 'noopener'); }
       if (v === 'file'){ if (!download(fname, practiceFileHTML(dataFile), 'text/html')) toast('Download blocked here', 'error'); }
       if (v === 'mkset'){ const skS = $('#pp-set-skip', root), unl = !skS || skS.value === '-1', o2 = Object.assign({}, o, {assign:null, mode:'set', id:hashStr(o.id + '|set' + (unl ? '' : '|same')), opts:Object.assign({}, o.opts, unl ? {skips:-1, skip:true} : {})}), link2 = `${base}#practice=${await packPractice(practiceData(qs, Object.assign({forLink:true}, o2)))}`, row = $('#pp-set-row', root);
