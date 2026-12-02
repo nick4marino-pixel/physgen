@@ -298,20 +298,20 @@ function renderFilters(){
   $('#f-topic').innerHTML = `<option value="">All topics</option>` + topics.map(t => `<option value="${esc(t)}"${S.ui.ftopic === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   $('#f-level').innerHTML = `<option value="">All levels</option>` + LEVELS.map(l => `<option value="${l}"${S.ui.flevel === l ? ' selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('') + `<option value="none"${S.ui.flevel === 'none' ? ' selected' : ''}>No level</option>`;
   $('#q-search').value = S.ui.search || '';
-  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
+  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-sort').innerHTML = [['', 'Sort: bank order'], ['title', 'Sort: title A–Z'], ['pts', 'Sort: most points'], ['level', 'Sort: heat, mild first']].map(([v, l]) => `<option value="${v}"${(S.ui.qsort || '') === v ? ' selected' : ''}>${l}</option>`).join('');
 }
 function filteredBank(){
   const s = (S.ui.search || '').toLowerCase();
   return S.bank.filter(q => (!S.ui.ftype || (S.ui.ftype === 'graph' ? !!(q.data && q.data.on) : q.type === S.ui.ftype)) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !heatOf(q) : heatOf(q) === S.ui.flevel)) &&
-    (!s || [q.title, q.topic, q.stem, q.standards, q.chapters].join(' ').toLowerCase().includes(s)));
+    (!s || [q.title, q.topic, q.stem, q.standards, q.chapters, q.from && q.from.by].join(' ').toLowerCase().includes(s)));
 }
 const plainText = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\[\[([\s\S]*?)\]\]/g, '___').replace(/\s+/g, ' ').trim();
 const markHit = (text, q) => { const e = esc(text); if (!q) return e; const i = text.toLowerCase().indexOf(q); if (i < 0) return e; return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); };
-function qGroupKey(q, g){ if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } return q.topic || 'No topic'; }
+function qGroupKey(q, g){ if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
 function qItemHTML(q, g, srch){
   const pts = questionPoints(q), im = q.image || {}, prev = plainText(q.stem);
-  const flags = (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
+  const fam = famSize(q), flags = (fam > 1 ? `<span class="chip chip-fam" title="${fam} versions of this problem: mild, medium or spicy">${ico('pepper', 11)}${fam}</span>` : '') + (q.from ? `<span class="chip chip-from" title="Shared by ${esc(fromName(q.from))}${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}">${ico('users', 11)}${esc(fromName(q.from).length > 18 ? fromName(q.from).slice(0, 17) + '…' : fromName(q.from))}</span>` : '') + (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
     + (im.mode === 'template' || im.mode === 'graph' ? '<span class="qic" title="Live diagram" aria-label="Live diagram">' + ico('diagram', 13) + '</span>' : (im.mode === 'upload' || im.mode === 'url') && im.src ? '<span title="Has a picture" aria-label="Has a picture" class="qic">' + ico('image', 13) + '</span>' : '');
   return `<button class="qitem" data-act="sel-q" data-id="${esc(q.id)}" aria-current="${q.id === S.ui.selId}" tabindex="${q.id === S.ui.selId ? 0 : -1}">
     <span class="qt">${markHit(q.title || 'Untitled question', srch)}</span>${prev ? `<span class="qprev">${markHit(prev.length > 140 ? prev.slice(0, 140) + '…' : prev, srch)}</span>` : ''}
@@ -329,7 +329,7 @@ function renderSidebar(){
   if (g === 'none'){ box.innerHTML = `<div class="qgrp-body">${list.map(q => qItemHTML(q, g, srch)).join('')}</div>`; }
   else {
     const groups = new Map(); list.forEach(q => { const k = qGroupKey(q, g); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
-    let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
+    let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => (g === 'src' ? (b === 'Your questions') - (a === 'Your questions') : 0) || /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
     box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
       return `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
   }
@@ -429,6 +429,7 @@ function editorCardsHTML(q, inline){
     ${q.draft ? `<div class="warn-box m-0 flex flex-wrap items-center gap-2"><span><b>Starter draft.</b> Check the numbers, wording and answer, then mark it reviewed.</span><button class="btn sm ml-auto" data-act="draft-ok" data-id="${esc(q.id)}">Mark reviewed</button></div>` : ''}
     ${(S.config.overrides || {})[q.id] ? '<div class="warn-box m-0"><b>The test you’re building uses its own edited copy of this question.</b> Changes here update the master question, not that test. Use “Update master” or “Undo test edits” on the test preview to sync them.</div>' : ''}
     ${q.retired ? '<div class="warn-box m-0"><b>Retired.</b> This question stays in your bank with all its data, but new tests leave it out.</div>' : ''}
+    ${q.from ? `<p class="help m-0 ed-from">${ico('users', 14)}<span>Shared by <b>${esc(fromName(q.from))}</b>${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}. This is your own copy, so your changes stay yours.</span></p>` : ''}
     ${editorInsights(q)}
     ${F('Title (for your bank and the key)', I('title', q.title, 'id="ed-title"'))}
     <div class="grid sm:grid-cols-[1.2fr_1.2fr_.6fr] gap-3">
@@ -441,6 +442,7 @@ function editorCardsHTML(q, inline){
       ${F('PA STEELS standards (comma-separated)', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}
     </div>
     ${heatNoteHTML(q)}
+    ${heatVerHTML(q)}
     ${F('Textbook chapter (optional, for finding it later)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
@@ -518,7 +520,7 @@ function editorCardsHTML(q, inline){
     h += `<div class="card"><div class="card-h"><span>Options${q.type === 'multi-select' ? ' (mark every correct one)' : ''}</span><button class="btn sm" data-act="add-opt">+ Option</button></div><div class="card-b grid gap-2">`;
     h += `<div class="rowgrid rowhead" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px"><span>Option text</span><span>Correct</span><span>Pin</span><span></span></div>`;
     h += q.options.map((o, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px">${I(`options.${i}.text`, o.text)}<label class="tog justify-center"><input type="checkbox" data-q="options.${i}.correct" data-kind="bool"${o.correct ? ' checked' : ''} aria-label="Correct"></label><label class="tog justify-center"><input type="checkbox" data-q="options.${i}.pin" data-kind="bool"${o.pin ? ' checked' : ''} aria-label="Keep in place"></label>${delBtn('del-opt', i, 'Remove option')}</div><div class="-mt-1 mb-1">${(q.vars || []).some(v => v.kind === 'word') ? I(`options.${i}.correctIf`, o.correctIf, 'class="inp mono" spellcheck="false" placeholder="Correct when… (optional rule using word variables, e.g. change == 1)" style="margin-bottom:4px"') : ''}${I(`options.${i}.why`, o.why, `placeholder="Why ${o.correct ? 'this is right' : 'a student might pick this, and why it is wrong'} (optional, shows in the rubric)" aria-label="Explanation for option ${i + 1}" style="min-height:30px;padding:3px 9px;font-size:13px"`)}</div>`).join('');
-    h += `<div class="flex flex-wrap gap-x-5 items-end">${CHK('shuffle', q.shuffle !== false, 'Shuffle options in each version')}${F('Layout', SEL('cols', q.cols ?? 'auto', [['auto','Automatic'],['1','One column'],['2','Two columns']]))}${q.type === 'multi-select' ? F('Scoring', SEL('scoring', q.scoring || 'partial', [['partial','Partial credit (right minus wrong)'],['all','All or nothing']])) : ''}</div><p class="help m-0">Pinned options (like “None of the above”) keep their position when shuffling. Options can use <code>{=expr}</code> for calculated distractors. Version M keeps the answer and two distractors.</p></div></div>`;
+    h += `<div class="flex flex-wrap gap-x-5 items-end">${CHK('shuffle', q.shuffle !== false, 'Shuffle options in each version')}${CHK('explainChoice', q.explainChoice, q.type === 'multi-select' ? 'Add “Explain your choices” lines' : 'Add “Explain your choice” lines')}${F('Layout', SEL('cols', q.cols ?? 'auto', [['auto','Automatic'],['1','One column'],['2','Two columns']]))}${q.type === 'multi-select' ? F('Scoring', SEL('scoring', q.scoring || 'partial', [['partial','Partial credit (right minus wrong)'],['all','All or nothing']])) : ''}</div><p class="help m-0">Pinned options (like “None of the above”) keep their position when shuffling. Options can use <code>{=expr}</code> for calculated distractors. Version M keeps the answer and two distractors.</p></div></div>`;
   }
   if (q.type === 'short-answer'){
     h += `<div class="card"><div class="card-h"><span>Short answer</span></div><div class="card-b grid gap-3">${F('Lines for the answer', N('lines', q.lines, 'min="1" max="30"'))}${F('Model answer (shown in the key and rubric; can use {variables})', T('modelAnswer', q.modelAnswer, 3))}<p class="help m-0">Short answers are graded by hand. In Grading, type the points earned or tick the rubric steps.</p></div></div>`;
@@ -669,7 +671,7 @@ function renderCfg(){
       <details class="card" id="levels-card"${c.courseLevel || S.ui.lvlOpen ? ' open' : ''}><summary class="card-h py-2 lvl-sum"><span>Class levels (Regular, Honors, AP)</span><span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected' : 'What each level gets'}</span></summary><div class="card-b grid gap-3">
         <p class="help m-0">Choose a level with the <b>All levels</b> menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately.</p>
         ${(() => { const Ls = COURSE_LEVELS.map(([k]) => [k, Object.assign({}, defaultLevels()[k], (c.levelSet || {})[k] || {})]);
-          return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}</tbody></table>`; })()}
+          return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}<tr class="lvl-heat"><th scope="row">Version of each problem</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}>${CSEL(`levelSet.${k}.heat`, L.heat || '', [['', 'As chosen'], ['mild', 'Mild'], ['medium', 'Medium'], ['spicy', 'Spicy']], `aria-label="${esc(L.name)}: version of each problem"`)}</td>`).join('')}</tr></tbody></table><p class="help m-0">When a problem has mild, medium and spicy versions, each level prints the one closest to its choice here, so every class gets the same problems. Make versions in the question editor, or from a question’s ⋯ More menu on the preview.</p>`; })()}
       </div></details>
       <div class="grid grid-cols-[1fr_auto] gap-3 items-end adv">${F('Point-total target (blank = off)', CN('target', c.target, 'min="0" placeholder="e.g. 50"'))}<span class="help pb-2">${+c.target > 0 ? 'Section draw counts are ignored' : ''}</span></div>
       <p class="help -mt-2 m-0 adv">With a target, each version gets a seeded set of the selected questions that adds to exactly that many points.</p>
@@ -953,7 +955,7 @@ function setCourseLevel(k){
   const match = S.history.find(e => e.config && e.config.seed === c.seed && (e.title === t || e.config.title === c.title)); S.ui.libId = match ? match.id : null;
   c.saveName = match && match.title !== t ? match.title : '';
   afterCfgChange(true);
-  toast(L ? `${L.name} level: ${[L.hints && 'hints', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space'].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
+  toast(L ? `${L.name} level: ${[L.hints && 'hints', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space', L.heat && (c.selected || []).some(id => { const q = S.bank.find(x => x.id === id); return q && famSize(q) > 1; }) && `${L.heat} versions`].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
 }
 const ACT = {
   ws:b => setWs(b.dataset.ws),
@@ -965,7 +967,7 @@ const ACT = {
   'q-collapse-all':() => { const g = S.ui.qgroup || 'topic', ks = $$('#q-list .qgroup').map(b => b.dataset.k); const anyOpen = $$('#q-list .qgroup[aria-expanded=true]').length; S.ui.qcol = {}; if (anyOpen) ks.forEach(k => { S.ui.qcol[k] = 1; }); renderSidebar(); saveSoon(); },
   'q-clear-filters':() => { S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; renderFilters(); renderSidebar(); saveSoon(); },
   'add-q':() => { const q = newQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); const t = $('#ed-title'); if (t){ t.focus(); t.select(); } toast('Question added'); },
-  'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
+  'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); delete c.from; delete c.family; c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
   'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
   'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
   'add-wordvar':() => listOp('vars', 'add', 0, n => ({name:'w' + (n + 1), kind:'word', words:'larger | smaller', follows:'', min:'', max:'', step:'', decimals:'', unit:''})),
@@ -1001,7 +1003,7 @@ const ACT = {
   'add-label':() => { const q = curQ(); if (!q) return; q.labels.push({term:'', x:50, y:50}); S.ui.placeIdx = q.labels.length - 1; afterBankChange(true); },
   'del-label':b => listOp('labels', 'del', +b.dataset.i),
   'place-label':b => { S.ui.placeIdx = +b.dataset.i; renderEditor(); },
-  'export-pack':() => packDialog(),
+  'export-pack':() => shareDialog(),
   'mod-add':() => { const c = S.config; c.mods = c.mods || []; const taken = new Set(modsOf(c).map(m => m.code)); const code = ['M','M2','M3','L','L2','N'].find(x => !taken.has(x)) || 'M' + (c.mods.length + 1); c.mods.push(defaultMod(code, c.mods.length ? 'Accommodations ' + (c.mods.length + 1) : 'IEP / 504')); afterCfgChange(true); },
   'mod-del':b => { S.config.mods.splice(+b.dataset.i, 1); afterCfgChange(true); },
   'hist-record':() => saveToLibrary(),
@@ -1074,30 +1076,34 @@ const ACT = {
     doPrint(h, G); },
 };
 async function importDialog(){
-  const r = await modal({title:'Import question bank', wide:true,
-    body:`<p class="help">Choose a question file shared from PhysGen (a pack or an exported bank), or paste its contents.</p><input type="file" accept=".json,application/json" id="imp-file" class="mb-2 block"><textarea class="inp mono" id="imp-text" rows="10" placeholder="[ { &quot;title&quot;: …, &quot;type&quot;: &quot;numerical&quot;, … } ]"></textarea><p class="help mt-2">Merge adds the imported questions to your bank (matching ids are updated). Replace swaps your whole bank for the file.</p>`,
+  const r = await modal({title:'Import questions', wide:true,
+    body:`<p class="help">Choose a PhysGen question file: one a colleague shared, a bank pack, or a bank you exported. You can also paste what’s in it.</p><input type="file" accept=".json,application/json" id="imp-file" class="mb-2 block"><textarea class="inp mono" id="imp-text" rows="8" placeholder="[ { &quot;title&quot;: …, &quot;type&quot;: &quot;numerical&quot;, … } ]"></textarea><p class="help mt-2"><b>Add to my bank</b> shows you what’s new first and never replaces a question of yours without asking. <b>Replace my whole bank</b> swaps all your questions for the file’s.</p>`,
     onOpen:root => { $('#imp-file', root).addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('#imp-text', root).value = await readFileText(f); }); },
     actions:[{label:'Cancel', value:null},
-      {label:'Replace bank', kind:'danger', run:root => parseImp(root, 'replace')},
-      {label:'Merge', kind:'primary', run:root => parseImp(root, 'merge')}]});
+      {label:'Replace my whole bank', kind:'danger', run:root => parseImp(root, 'replace')},
+      {label:'Add to my bank', kind:'primary', run:root => parseImp(root, 'merge')}]});
   if (!r) return;
-  const {mode, qs} = r;
-  if (mode === 'replace'){ S.bank = qs; S.config.selected = qs.map(q => q.id); S.config.assign = {}; }
-  else { qs.forEach(q => { const i = S.bank.findIndex(x => x.id === q.id); if (i >= 0) S.bank[i] = q; else { S.bank.push(q); S.config.selected.push(q.id); } }); }
-  S.ui.selId = (qs[0] || S.bank[0] || {}).id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); toast(`Imported ${qs.length} question${qs.length === 1 ? '' : 's'}`, 'success');
+  if (r.mode === 'merge') return mergeReview(r.pay, {source:'file'});
+  if (!await confirmBox('Replace your whole bank?', `Your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} will be replaced by the ${r.qs.length} in the file. You can undo this right after, and PhysGen saves a restore point first.`, 'Replace my bank', true)) return;
+  S.bank = r.qs; S.config.selected = r.qs.map(q => q.id); S.config.assign = {};
+  (r.pay.drawings || []).forEach(d => { if (d && d.id && !(S.diagrams || []).some(x => x.id === d.id)) S.diagrams.push(clone(d)); }); drawSync();
+  S.ui.selId = (r.qs[0] || S.bank[0] || {}).id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); toast(`Your bank now has the ${r.qs.length} question${r.qs.length === 1 ? '' : 's'} from the file`, 'success');
 }
 function parseImp(root, mode){
   const txt = $('#imp-text', root).value.trim();
-  if (!txt){ toast('Choose a file or paste JSON first', 'error'); return false; }
+  if (!txt){ toast('Choose a file or paste what’s in it first', 'error'); return false; }
   try {
     const d = JSON.parse(txt);
-    if (d && d.kind === 'physgen-backup'){ toast('That is a full backup. Use Backup → Restore in the top bar instead.', 'error'); return false; }
+    if (d && d.kind === 'physgen-backup'){ toast('That is a full backup. Use Backup and restore instead.', 'error'); return false; }
     const arr = Array.isArray(d) ? d : d && (d.questions || d.bank || d.questionBank || (d.data && d.data.questions));
     if (!Array.isArray(arr)) throw new Error('Expected a list of questions, or an object with a "questions" list.');
-    const qs = arr.filter(x => x && typeof x === 'object' && (x.stem != null || x.title != null)).map(x => { try { return normalizeQuestion(x); } catch { return null; } }).filter(Boolean);
-    if (!qs.length){ toast('No questions found in that JSON', 'error'); return false; }
-    return {mode, qs};
-  } catch (e){ toast('Could not read that JSON: ' + e.message, 'error'); return false; }
+    const raws = arr.filter(x => x && typeof x === 'object' && (x.stem != null || x.title != null));
+    const qs = raws.map(x => { try { return normalizeQuestion(clone(x)); } catch { return null; } }).filter(Boolean);
+    if (!qs.length){ toast('No questions found in that file', 'error'); return false; }
+    const m = Array.isArray(d) ? {} : d;
+    const pay = {kind:'physgen-share', title:String(m.title || m.pack || ''), by:String(m.by || ''), tid:String(m.tid || ''), questions:raws, drawings:Array.isArray(m.drawings) ? m.drawings : [], config:m.kind === 'physgen-share' && isObj(m.config) ? m.config : null};
+    return {mode, qs, pay};
+  } catch (e){ toast('Could not read that file: ' + e.message, 'error'); return false; }
 }
 function activeField(){
   const el = S.lastField;
@@ -1235,25 +1241,6 @@ $('#img-file').addEventListener('change', async e => {
 window.addEventListener('resize', () => { if (S.ui.ws === 'gen') fitPaper(); });
 
 /* ---------- bank packs ---------- */
-async function packDialog(){
-  const topics = [...new Set(S.bank.map(q => q.topic || 'No topic'))].sort(unitSort);
-  const r = await modal({title:'Share a bank pack', wide:true,
-    body:`<p class="help">Pick what goes in the pack. Another teacher can load it with Import JSON (Merge keeps their own questions).</p>
-      <label class="fld mb-3"><span class="fld-l">Pack name</span><input class="inp" id="pk-name" value="${esc(S.config.title.replace(/^Unit Exam:\s*/, '') || 'Physics pack')}"></label>
-      <div class="fld mb-3"><span class="fld-l">Topics</span><div class="grid sm:grid-cols-2 gap-x-4">${topics.map(t => `<label class="tog"><input type="checkbox" class="pk-t" value="${esc(t)}" checked>${esc(t)} <span class="help">(${S.bank.filter(q => (q.topic || 'No topic') === t).length})</span></label>`).join('')}</div></div>
-      <div class="fld mb-3"><span class="fld-l">Heat levels</span><div class="flex gap-4 flex-wrap">${LEVELS.concat('').map(l => `<label class="tog"><input type="checkbox" class="pk-l" value="${l}" checked>${l ? LEVEL_LABEL[l] : 'No level'}</label>`).join('')}</div></div>
-      <label class="fld"><span class="fld-l">Only these standards (comma-separated, blank = all)</span><input class="inp" id="pk-std" placeholder="3.2.9-12.I"></label>`,
-    actions:[{label:'Cancel', value:null}, {label:'Make pack', kind:'primary', run:root => {
-      const ts = new Set($$('.pk-t', root).filter(x => x.checked).map(x => x.value)), ls = new Set($$('.pk-l', root).filter(x => x.checked).map(x => x.value));
-      const std = $('#pk-std', root).value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
-      const qs = S.bank.filter(q => ts.has(q.topic || 'No topic') && ls.has(q.level || '') && (!std.length || String(q.standards || '').toLowerCase().split(',').map(x => x.trim()).some(x => std.includes(x))));
-      if (!qs.length){ toast('No questions match those choices', 'error'); return false; }
-      return {name:$('#pk-name', root).value.trim() || 'Physics pack', qs};
-    }}]});
-  if (!r) return;
-  const fname = 'physgen-pack-' + r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json';
-  exportModal(`Bank pack: ${r.name} (${r.qs.length} questions)`, fname, JSON.stringify({app:'PhysGen', pack:r.name, created:new Date().toISOString(), questions:r.qs}, null, 2), 'application/json');
-}
 const usedCount = id => S.history.filter(h => (h.ids || []).includes(id)).length;
 
 /* ---------- Workspace 3: grading ---------- */
@@ -2351,14 +2338,14 @@ async function hubDialog(){
   const r = await modal({title:'Backup and share', wide:true,
     body:`<div class="grid gap-3">
       ${card('backup', 'Back up, restore, or sync everything', `Your whole workspace: questions, tests, grades, classes and settings. Includes daily restore points and the sync file. <b>${last}.</b>`, 'Open backup and restore…', true)}
-      ${card('share', 'Share questions with a colleague', 'Pick topics, heat levels or standards (or everything) and save them as one file they can import.', 'Share questions…')}
+      ${card('share', 'Share questions with a colleague', 'A link or a file with a test, or the units you pick. They get their own copy, and later updates reach them without replacing their own edits.', 'Share questions…')}
       ${card('docs', 'Import from slides, problem sets or tests', 'Pull problems out of Google Docs and Slides, Word, PowerPoint or PDF files. You check them before they’re added.', 'Import from documents…')}
-      ${card('import', 'Import questions from a file', 'Add questions a colleague shared with you, or reload an exported bank. You can merge or replace.', 'Import questions…')}
+      ${card('import', 'Import questions from a file', 'Add a file a colleague shared, or a bank you exported. You see what’s new first, and nothing of yours is replaced without asking.', 'Import questions…')}
       </div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="0"]', root).click(); }); },
     actions:[{label:'Close', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
   if (r === 'backup') return backupDialog();
-  if (r === 'share') return packDialog();
+  if (r === 'share') return shareDialog();
   if (r === 'import') return importDialog();
   if (r === 'docs') return docImportDialog();
 }
@@ -2545,7 +2532,7 @@ Object.assign(ACT, {
 });
 
 /* ---------- Full backup ---------- */
-function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, diagrams:S.diagrams, games:S.games}; }
+function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}}; }
 /* Restore points, kept in the browser database: one a day (the last 14), plus one just before each big change (the last 10, see bigPoint) */
 const SNAP_KEEP = 14;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -2599,6 +2586,7 @@ function applyBackup(r){
   S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(r.config || {}));
   S.presets = Array.isArray(r.presets) ? r.presets : []; S.history = Array.isArray(r.library) ? r.library : []; S.grades = isObj(r.grades) ? r.grades : {};
   S.rosters = Array.isArray(r.rosters) ? r.rosters : []; S.headers = Array.isArray(r.headers) ? r.headers : []; S.house = isObj(r.house) ? r.house : null; S.adj = isObj(r.adj) ? r.adj : {}; if (Array.isArray(r.diagrams)){ S.diagrams = r.diagrams; S.meta.dgSeeded = 1; } drawSync(); if (Array.isArray(r.games)) S.games = r.games;
+  if (isObj(r.me)){ if (r.me.tid) S.meta.tid = String(r.me.tid); if (r.me.name) S.meta.me = String(r.me.name); }
   S.ui.selId = S.bank[0] && S.bank[0].id; S.ui.libSel = ''; S.ui.libId = null; S.dirty = true; regen(); markBackedUp(); renderStorageMeter(); setWs(S.ui.ws); 
 }
 /* ---------- Storage meter ---------- */

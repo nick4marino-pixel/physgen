@@ -66,9 +66,10 @@ function answersHTML(ver, cfg){
   return `<section class="sec pb ans-sec"><div class="keep"><h2 class="sec-title"><span>${mode === 'worked' ? 'Answers and solutions' : 'Answers'}</span></h2><p class="sec-inst">Check your work after you try each problem.</p></div><ol class="ans-list">${items.map(row).join('')}</ol></section>`;
 }
 const COURSE_LEVELS = [['regular','Regular'],['honors','Honors'],['ap','AP']];
+const explainLines = (lbl, n) => `<div class="explain"><span>${lbl}</span><span class="line"></span></div>` + '<div class="explain"><span class="line"></span></div>'.repeat(Math.max(0, n - 1));
 const LEVEL_FLAGS = {hints:'Show hints written on questions', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
 const LEVEL_SEED = {regular:'REG', honors:'HON', ap:'AP'};
-const defaultLevels = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true}, honors:{name:'Honors', hints:false, scaffold:false, ref:true}, ap:{name:'AP', open:true, ref:true}});
+const defaultLevels = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', open:true, ref:true, heat:'spicy'}});
 function levelOf(cfg){ const k = cfg && cfg.courseLevel; if (!k || !LEVEL_SEED[k]) return null; return Object.assign({}, defaultLevels()[k], ((cfg.levelSet || {})[k]) || {}, {key:k}); }
 const levelHas = (arr, L) => !L || !Array.isArray(arr) || !arr.length || arr.includes(L.key);
 const defaultMod = (code = 'M', name = 'IEP / 504') => ({code, name, on:true, largePrint:true, contrast:true, reduce:true, wordBank:true, space:true, oneCol:true});
@@ -568,7 +569,7 @@ function instantiate(q, rng, cfg, opts){
     if (q.shuffle !== false && cfg.shuffleOptions !== false) o2 = shufflePinned(o2, rng);
     inst.options = o2.map((o, i) => Object.assign(o, {letter:LETTERS[i]}));
     const cols = String(q.cols ?? 'auto');
-    inst.multi = multi; if (multi) inst.scoring = q.scoring || 'partial';
+    inst.multi = multi; if (multi) inst.scoring = q.scoring || 'partial'; inst.explainChoice = !!q.explainChoice;
     inst.twoCol = !(M && M.oneCol) && (cols === '2' || (cols === 'auto' && o2.length >= 4 && o2.every(o => o.plain.length <= 26)));
   }
   if (q.type === 'short-answer'){ inst.lines = Math.max(1, Math.min(30, Math.round(+q.lines || 4))) + (M && M.space ? 2 : 0); inst.model = String(q.modelAnswer || '').trim() ? tpl(q.modelAnswer, ctx) : ''; }
@@ -670,7 +671,7 @@ function boxRubricOf(inst, cfg){
 // A question's points set for this test: box points win, then points typed on the preview, then the section's points. Its parts show their share.
 function ptsSet(inst, cfg, sec){
   if (sec && sec.pts !== '' && sec.pts != null && +sec.pts > 0) inst.points = +sec.pts;
-  const pq = cfg && cfg.ptsQ && cfg.ptsQ[inst.id]; if (pq !== '' && pq != null && isFinite(+pq) && +pq >= 0) inst.points = Math.round(+pq * 100) / 100;
+  const pq = cfg && cfg.ptsQ && (cfg.ptsQ[inst.id] ?? (inst.srcId ? cfg.ptsQ[inst.srcId] : undefined)); if (pq !== '' && pq != null && isFinite(+pq) && +pq >= 0) inst.points = Math.round(+pq * 100) / 100;
   if (inst.boxRubric) inst.points = inst.boxRubric.total;
   if (inst.type !== 'numerical' || !inst.parts || !inst.parts.length) return inst;
   if (inst.boxRubric && inst.boxRubric.byPart){ inst.parts.forEach((p, i) => { p.points = inst.boxRubric.byPart[i]; }); return inst; }
@@ -707,12 +708,28 @@ function sectionMatches(sec, q){
   const qStd = String(q.standards || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
   return (!types.length || types.includes(q.type)) && (!topics.length || topics.includes(String(q.topic || '').toLowerCase())) && (!stds.length || stds.some(s => qStd.includes(s)));
 }
+// A class level uses the version of each problem closest to its heat (mild, medium and spicy versions share q.family),
+// or the version the teacher chose for that level on the preview. Questions are picked first, so every level gets the same problems.
+function heatPickFor(q, LV, cfg, fams, excl){
+  if (!LV || !q.family) return q;
+  const fam = fams.get(q.family) || [], ok = x => x && !x.retired && !excl.has(x.id) && levelHas(x.courseLevels, LV);
+  const pin = ((cfg.heatPin || {})[LV.key] || {})[q.id];
+  if (pin){ const x = pin === q.id ? q : fam.find(y => y.id === pin); if (x === q || ok(x)) return x; }
+  const t = LEVELS.indexOf(LV.heat); if (t < 0) return q;
+  const rk = x => LEVELS.indexOf(x.level || 'medium');
+  let best = q, bd = Math.abs(rk(q) - t);
+  fam.forEach(x => { if (x === q || !ok(x)) return; const d = Math.abs(rk(x) - t); if (d < bd){ best = x; bd = d; } });
+  return best;
+}
 function generateVersion(bank, cfg, letter, used, modified){
   const seed = String(cfg.seed ?? '');
   const sel = new Set(cfg.selected || []);
   const excl = new Set(cfg.exclude || []);
   const LV = levelOf(cfg);
   const pseed = LV && cfg.seedBase != null ? String(cfg.seedBase) : seed; // every level picks the same questions
+  const fams = new Map(); if (LV) bank.forEach(q => { if (q.family){ if (!fams.has(q.family)) fams.set(q.family, []); fams.get(q.family).push(q); } });
+  const srcOf = new Map(), seenV = new Set(); // the version a level prints, and the question on the test it stands for
+  const verOf = qs => !LV ? qs : qs.map(q => { const v = heatPickFor(q, LV, cfg, fams, excl); if (v !== q) srcOf.set(v.id, q.id); return v; }).filter(q => !seenV.has(q.id) && !!seenV.add(q.id));
   let pool = bank.filter(q => sel.has(q.id) && !excl.has(q.id));
   if (cfg.manualOrder){ const ix = new Map((cfg.selected || []).map((id, i) => [id, i])); pool = pool.slice().sort((a, b) => ix.get(a.id) - ix.get(b.id)); } // the teacher's own order
   const notes = [];
@@ -735,6 +752,7 @@ function generateVersion(bank, cfg, letter, used, modified){
     used[q.id] = used[q.id] || new Set();
     const rQ = +((cfg.rerolls || {})[letter + ':' + q.id]) || 0; // "new numbers" asked for on the preview
     const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', q.id, 'r', rQ) : rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified});
+    if (srcOf.has(q.id)) inst.srcId = srcOf.get(q.id);
     return ptsSet(inst, cfg, sec);
   });
   for (const sec of secs){
@@ -755,13 +773,13 @@ function generateVersion(bank, cfg, letter, used, modified){
       qs = qs.filter(q => picked.has(q.id));
     }
     if (sec.shuffle && !cfg.keepOrder) qs = shuffle(qs, rngFor(seed, letter, 'order', sec.id)); // "Keep my order" overrides every section
-    qs = qs.filter(q => levelHas(q.courseLevels, LV)); // a question limited to other levels leaves this level's test
+    qs = verOf(qs.filter(q => levelHas(q.courseLevels, LV))); // a question limited to other levels leaves this level's test; a level may print another version
     if (qs.length) sections.push({sec, items:build(sec, qs)});
   }
   const left = pool.filter(q => !usedQ.has(q.id) && levelHas(q.courseLevels, LV));
   if (left.length && cfg.includeUnmatched !== false){
     const sec = {id:'_other', title:'Additional questions', instructions:'', newPage:false};
-    sections.push({sec, items:build(sec, left)});
+    sections.push({sec, items:build(sec, verOf(left))});
   }
   let n = 1, total = 0; const errors = [];
   sections.forEach(s => s.items.forEach(it => { it.num = n++; total += it.points;
@@ -967,6 +985,7 @@ function questionHTML(inst, cfg, mode, extraCls){
     }
     case 'multi-select':
       body += `<p class="crit"><i>Select all that apply.</i></p><ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble sq">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>`;
+      if (inst.explainChoice && !key) body += explainLines('Explain your choices:', 3);
       break;
     case 'short-answer':
       if (key) body += inst.model ? `<div class="model"><b>Model answer:</b> ${inst.model}</div>` : '';
@@ -978,6 +997,7 @@ function questionHTML(inst, cfg, mode, extraCls){
       break;
     case 'multiple-choice':
       body += `<ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>`;
+      if (inst.explainChoice && !key) body += explainLines('Explain your choice:', 3);
       break;
     case 'true-false':
       body += `<div class="tf"><span class="${key && inst.answer ? 'is-correct' : ''}"><span class="bubble">T</span>True</span><span class="${key && !inst.answer ? 'is-correct' : ''}"><span class="bubble">F</span>False</span></div>`;

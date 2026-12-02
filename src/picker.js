@@ -68,7 +68,7 @@ function pkFlashSoon(){
   requestAnimationFrame(() => {
     const id = PK.flash; PK.flash = null; if (!id) return;
     const row = $(`#pk-tray .pk-row[data-id="${CSS.escape(id)}"]`); if (row){ row.classList.add('pk-flash'); row.scrollIntoView({block:'nearest'}); }
-    const qe = $(`#preview .q[data-qid="${CSS.escape(id)}"]`);
+    const qe = $(`#preview .q[data-qid="${CSS.escape(pvIdOf(id))}"]`);
     if (qe){ qe.classList.add('pk-flash'); if (PK.flashScroll) qe.scrollIntoView({block:'center', behavior:'smooth'}); }
     PK.flashScroll = false;
   });
@@ -105,12 +105,13 @@ function pkTrayHTML(){
 }
 const shortSec = (s, i) => String(s.title || '').trim() || (pkSecs(S.config).length > 1 ? `Section ${i + 1}` : 'Questions');
 function pkRowHTML(q){
-  const v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], it = v && v.sections.flatMap(x => x.items).find(x => x.id === q.id);
+  const v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], it = v && v.sections.flatMap(x => x.items).find(x => x.id === q.id || x.srcId === q.id);
+  const alt = it && it.id !== q.id ? S.bank.find(x => x.id === it.id) : null, LV = alt && levelOf(S.config), hq = alt || q; // the version this level prints
   const pts = it ? it.points : questionPoints(q), retired = q.retired; // what it is worth on this test
   return `<li class="pk-row${retired ? ' off' : ''}" data-pk-drag="test" data-id="${esc(q.id)}">
     <button class="pk-grip" data-pk-key="${esc(q.id)}" aria-label="Move “${esc(q.title)}”. Use the up and down arrow keys." title="Drag to move">${PK_IC.grip}</button>
     <button class="pk-row-t" data-act="pk-goto" data-id="${esc(q.id)}" title="Show it on the preview">${esc(q.title || 'Untitled question')}</button>
-    ${retired ? '<span class="pk-chip">retired</span>' : ''}${heatOf(q) ? `<span class="pk-rh pk-ht-${heatOf(q)}" role="img" title="${esc(pkHeatTitle(q))}" aria-label="${esc(pkHeatTitle(q))}">${LEVEL_ICON[heatOf(q)]}</span>` : ''}<span class="pk-type t-${esc(q.data && q.data.on ? 'graph' : q.type)}">${q.data && q.data.on ? 'Graph' : PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
+    ${retired ? '<span class="pk-chip">retired</span>' : ''}${alt ? `<span class="pk-rh pk-alt pk-ht-${heatLv(alt)}" role="img" title="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}" aria-label="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}">${LEVEL_ICON[heatLv(alt)]}</span>` : heatOf(hq) ? `<span class="pk-rh pk-ht-${heatOf(hq)}" role="img" title="${esc(pkHeatTitle(hq))}" aria-label="${esc(pkHeatTitle(hq))}">${LEVEL_ICON[heatOf(hq)]}</span>` : ''}<span class="pk-type t-${esc(q.data && q.data.on ? 'graph' : q.type)}">${q.data && q.data.on ? 'Graph' : PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
     <button class="pk-x" data-act="pk-remove" data-id="${esc(q.id)}" aria-label="Take “${esc(q.title)}” off the test" title="Take off the test">${PK_IC.x}</button></li>`;
 }
 function pkBrowseHTML(){
@@ -138,8 +139,8 @@ function pkMixHTML(v){
 }
 // Pull a set number of mild, medium and spicy problems at random from the ones matching the filters
 function pkPullHTML(){
-  const u = pkUI(), want = isObj(u.pull) ? u.pull : (u.pull = {mild:2, medium:2, spicy:1}), sel = new Set(S.config.selected || []);
-  const cand = pkMatches().filter(q => !sel.has(q.id) && !q.retired), have = {mild:0, medium:0, spicy:0};
+  const u = pkUI(), want = isObj(u.pull) ? u.pull : (u.pull = {mild:2, medium:2, spicy:1}), sel = new Set(S.config.selected || []), famOn = pkFamOn();
+  const cand = pkMatches().filter(q => !pkOnTest(q, sel, famOn) && !q.retired), have = {mild:0, medium:0, spicy:0};
   cand.forEach(q => { const l = heatOf(q); if (have[l] != null) have[l]++; });
   const tot = LEVELS.reduce((a, l) => a + Math.min(have[l], Math.max(0, Math.floor(+want[l] || 0))), 0);
   const scope = [pkUI().topic, pkUI().type && TYPE_LABEL[pkUI().type], pkUI().q && `“${pkUI().q}”`].filter(Boolean).join(' · ');
@@ -158,15 +159,17 @@ function pkAddMany(ids){
   PK.flash = add[0]; afterCfgChange(true); pkFlashSoon();
   return add.length;
 }
+const pkFamOn = () => { const sel = new Set(S.config.selected || []); return new Set(S.bank.filter(q => q.family && sel.has(q.id)).map(q => q.family)); };
+const pkOnTest = (q, sel, fam) => sel.has(q.id) || !!(q.family && fam.has(q.family)); // this problem, or another version of it
 function pkMatches(){
-  const u = pkUI(), sel = new Set(S.config.selected || []);
+  const u = pkUI(), sel = new Set(S.config.selected || []), famOn = u.hide ? pkFamOn() : null;
   const words = String(u.q || '').toLowerCase().split(/\s+/).filter(Boolean);
   return S.bank.filter(q => {
     if (q.retired && !sel.has(q.id)) return false;
     if (u.topic && (q.topic || 'No topic') !== u.topic) return false;
     if (u.type === 'graph' ? !(q.data && q.data.on) : u.type && q.type !== u.type) return false;
     if (u.level && heatOf(q) !== u.level) return false;
-    if (u.hide && sel.has(q.id)) return false;
+    if (u.hide && pkOnTest(q, sel, famOn)) return false;
     if (!words.length) return true;
     const hay = [q.title, q.stem, q.topic, q.chapters, q.standards, TYPE_LABEL[q.type]].join(' ').toLowerCase();
     return words.every(w => hay.includes(w));
@@ -181,7 +184,7 @@ function pkCardHTML(q, on){
   const open = PK.open.has(q.id), pts = questionPoints(q), used = typeof usedCount === 'function' ? usedCount(q.id) : 0;
   return `<article class="pk-card t-${esc(q.type)}${open ? ' open' : ''}${on ? ' on' : ''}" data-pk-drag="bank" data-id="${esc(q.id)}">
     <div class="pk-card-h"><span class="pk-grip" aria-hidden="true">${PK_IC.grip}</span>
-      <button class="pk-card-t" data-act="pk-toggle" data-id="${esc(q.id)}" aria-expanded="${open}">${PK_IC.chev}<span class="pk-card-tt">${esc(q.title || 'Untitled question')}</span><span class="pk-card-m">${pkHeatTag(q)}<span class="pk-card-mt">${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${used ? ` · used ${used}×` : ''}</span></span></button>
+      <button class="pk-card-t" data-act="pk-toggle" data-id="${esc(q.id)}" aria-expanded="${open}">${PK_IC.chev}<span class="pk-card-tt">${esc(q.title || 'Untitled question')}</span><span class="pk-card-m">${pkHeatTag(q)}<span class="pk-card-mt">${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${used ? ` · used ${used}×` : ''}${!on && q.family && pkFamOn().has(q.family) ? ' · another version is on the test' : famSize(q) > 1 ? ` · ${famSize(q)} versions` : ''}</span></span></button>
       <button class="pk-add${on ? ' on' : ''}" data-act="${on ? 'pk-remove' : 'pk-add'}" data-id="${esc(q.id)}" aria-label="${on ? `Take “${esc(q.title)}” off the test` : `Add “${esc(q.title)}” to the test`}">${on ? PK_IC.check + 'On test' : PK_IC.plus + 'Add'}</button></div>
     ${open ? `<div class="pk-card-b">${pkPreviewHTML(q)}</div>` : ''}</article>`;
 }
@@ -207,10 +210,12 @@ Object.assign(ACT, {
   'pk-roll':b => { const id = b.dataset.id; PK.roll[id] = (PK.roll[id] || 0) + 1; pkCard(id); const x = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"] [data-act=pk-roll]`); if (x) x.focus({preventScroll:true}); },
   'pk-more':() => { PK.limit += 40; pkRenderResults(); },
   'pk-pull':() => {
-    const u = pkUI(), want = isObj(u.pull) ? u.pull : {}, sel = new Set(S.config.selected || []);
-    const cand = pkMatches().filter(q => !sel.has(q.id) && !q.retired), picked = [], got = [], short = [];
+    const u = pkUI(), want = isObj(u.pull) ? u.pull : {}, sel = new Set(S.config.selected || []), famOn = pkFamOn();
+    const cand = pkMatches().filter(q => !pkOnTest(q, sel, famOn) && !q.retired), picked = [], got = [], short = [];
     LEVELS.forEach(l => { const n = Math.max(0, Math.floor(+want[l] || 0)); if (!n) return;
-      const pool = shuffle(cand.filter(q => heatOf(q) === l), Math.random).slice(0, n); picked.push(...pool.map(q => q.id));
+      const pool = []; // one version of a problem at most
+      shuffle(cand.filter(q => heatOf(q) === l), Math.random).forEach(q => { if (pool.length >= n || (q.family && famOn.has(q.family))) return; pool.push(q); if (q.family) famOn.add(q.family); });
+      picked.push(...pool.map(q => q.id));
       if (pool.length) got.push(`${pool.length} ${l}`); if (pool.length < n) short.push(`${l} (${pool.length} of ${n})`); });
     if (!picked.length){ toast('No problems match those filters at that heat. Try another unit or clear a filter.', 'error'); return; }
     PK.flashScroll = true; const n = pkAddMany(picked);
@@ -219,7 +224,7 @@ Object.assign(ACT, {
   'pk-clear':() => { Object.assign(pkUI(), {q:'', topic:'', type:'', level:'', hide:false}); PK.limit = 40; renderCfg(); saveSoon(); },
   'pk-grp-all':b => { const u = pkUI(); u.open = isObj(u.open) ? u.open : {}; u.open[b.dataset.sec] = 1; renderCfg(); },
   'pk-top':() => { const pn = $('#cfg-panel'); if (pn) pn.scrollTo({top:0, behavior:'smooth'}); },
-  'pk-goto':b => { const el = $(`#preview .q[data-qid="${CSS.escape(b.dataset.id)}"]`); if (!el){ toast('It isn’t on this version. Sections may be drawing at random, or it’s on another version.'); return; } el.scrollIntoView({block:'center', behavior:'smooth'}); el.classList.remove('pk-flash'); void el.offsetWidth; el.classList.add('pk-flash'); },
+  'pk-goto':b => { const el = $(`#preview .q[data-qid="${CSS.escape(pvIdOf(b.dataset.id))}"]`); if (!el){ toast('It isn’t on this version. Sections may be drawing at random, or it’s on another version.'); return; } el.scrollIntoView({block:'center', behavior:'smooth'}); el.classList.remove('pk-flash'); void el.offsetWidth; el.classList.add('pk-flash'); },
   'pk-keep-order':() => { pkEnsureManual(); S.config.keepOrder = true; afterCfgChange(true); pkSay('Every version now keeps your order.'); },
   'pk-order':() => {
     const c = S.config;
@@ -244,7 +249,7 @@ document.addEventListener('input', e => {
 document.addEventListener('input', e => {
   const l = e.target.dataset && e.target.dataset.l; if (!l || !/^pk-pull-/.test(e.target.id)) return;
   const u = pkUI(); u.pull = isObj(u.pull) ? u.pull : {}; u.pull[l] = Math.max(0, Math.min(99, Math.floor(+e.target.value || 0)));
-  const sel = new Set(S.config.selected || []), cand = pkMatches().filter(q => !sel.has(q.id) && !q.retired);
+  const sel = new Set(S.config.selected || []), famOn = pkFamOn(), cand = pkMatches().filter(q => !pkOnTest(q, sel, famOn) && !q.retired);
   const tot = LEVELS.reduce((a, k) => a + Math.min(cand.filter(q => heatOf(q) === k).length, Math.max(0, Math.floor(+u.pull[k] || 0))), 0);
   const b = $('.pk-pull-go'); if (b){ b.disabled = !tot; b.innerHTML = PK_IC.plus + 'Add ' + tot; } saveSoon();
 });
@@ -349,6 +354,7 @@ function pkTarget(x, y, id){
   return null;
 }
 function pkDrop(kind, id, t){
+  if (kind === 'test') id = selIdOf(id); if (t && t.ref) t.ref = selIdOf(t.ref); // a level may print another version of a question
   PK.flashScroll = t.zone === 'tray' || t.zone === 'dock';
   if (t.zone === 'dock'){ pkPlace(id, null, null); return; }
   if (t.zone === 'tray'){ pkPlace(id, t.sec, t.before); return; }

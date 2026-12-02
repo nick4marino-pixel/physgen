@@ -528,7 +528,7 @@ const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-fa
 const PP_KINDS = [['numerical', 'Calculations'], ['choice', 'Multiple choice'], ['true-false', 'True or false'], ['fill-blank', 'Fill in the blank']];
 const ppKind = q => q.type === 'multiple-choice' || q.type === 'multi-select' ? 'choice' : q.type;
 function practiceData(qs, o){
-  const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => { const c = clone(q); delete c.rubric; delete c.boxes; if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } if (o.forLink && c.image && /^data:/.test(c.image.src || '') && c.image.src.length > 40000){ c.image = {mode:'none', src:''}; } return c; });
+  const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => { const c = clone(q); delete c.rubric; delete c.boxes; delete c.from; delete c.importedFrom; if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } if (o.forLink && c.image && /^data:/.test(c.image.src || '') && c.image.src.length > 40000){ c.image = {mode:'none', src:''}; } return c; });
   return {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items};
 }
 async function packPractice(obj){

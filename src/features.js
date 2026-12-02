@@ -154,68 +154,197 @@ Object.assign(ACT, {
   'study-guide':b => studyGuideDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null),
 });
 
-/* ---------- Share questions (and a test) with a colleague by link ---------- */
+/* ---------- Department sharing: questions (and a test) with a colleague, by link or file ----------
+   Each teacher keeps their own copy. A question you get remembers who shared it and what it said then (q.from),
+   so when they share again PhysGen can tell whose side changed. Nothing of yours is replaced without asking. */
 const SHARE_SITE = 'https://nick4marino-pixel.github.io/physgen/';
 const shareBase = () => siteURL() || SHARE_SITE;
-function shareClean(q){ const c = clone(q); ['retired', 'draft', 'stats', 'usedIn', 'favorite'].forEach(k => delete c[k]); return c; }
+const SHARE_SKIP = ['retired', 'draft', 'stats', 'usedIn', 'favorite', 'heatLock', 'importedFrom', 'from'];
+function shareClean(q){ const c = clone(q); SHARE_SKIP.forEach(k => delete c[k]); return c; }
+// what goes out: the question, plus where it came from if a colleague shared it with you first
+const shareOut = q => Object.assign(shareClean(q), q.from ? {from:clone(q.from)} : {});
+const canonJSON = v => Array.isArray(v) ? '[' + v.map(x => x === undefined ? 'null' : canonJSON(x)).join(',') + ']'
+  : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined && typeof v[k] !== 'function').sort().map(k => JSON.stringify(k) + ':' + canonJSON(v[k])).join(',') + '}'
+  : (JSON.stringify(v) ?? 'null');
+// what a question says, leaving out where it lives (its id, its drawing's id) and your own marks on it
+function qCmp(q){ const c = shareClean(q); delete c.id; if (c.image && c.image.drawId) c.image = Object.assign({}, c.image, {drawId:''}); return c; }
+function qHash(q){ const s = canonJSON(qCmp(q)); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + '.' + s.length.toString(36); }
+// this teacher's own mark, so a question that comes back from a colleague is known as yours
+const myTid = () => { if (!S.meta.tid){ S.meta.tid = 't' + uid().slice(1); saveSoon(); } return S.meta.tid; };
+const fromName = f => (f && String(f.by || '').trim()) || 'a colleague';
+
 async function shareDialog(){
   if (S.dirty) regen();
   const onDoc = [...new Set(S.gen[0] ? S.gen[0].sections.flatMap(s => s.items.map(it => it.id)) : [])].map(id => S.bank.find(q => q.id === id)).filter(Boolean);
-  const pool0 = S.bank.filter(q => !q.retired);
-  const r = await modal({title:'Share with a colleague', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Makes a link that opens PhysGen with your questions ready to add to their bank. Nothing is uploaded: the questions are packed into the link itself. Grades and rosters are never included.</p>
+  const pool0 = S.bank.filter(q => !q.retired), lvN = l => pool0.filter(q => (q.level || '') === l).length;
+  const r = await modal({title:'Share with a colleague', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Makes a link, or a file, with your questions. Your colleague gets their own copy: what they change never changes yours, and PhysGen asks them before anything of theirs is replaced. Grades and rosters are never included.</p>
     <fieldset class="fld"><legend class="fld-l">What to share</legend><div class="grid gap-2">
       <label class="tog"><input type="radio" name="sh-src" value="test"${onDoc.length ? ' checked' : ' disabled'}><span>“${esc(S.config.title || 'This test')}”: its ${onDoc.length} questions and its setup, so they can open the same test</span></label>
-      <label class="tog"><input type="radio" name="sh-src" value="units"${onDoc.length ? '' : ' checked'}><span>Every question in these units</span></label></div></fieldset>
-    ${topicPickHTML(pool0, 'sh-t')}
-    <label class="tog"><input type="checkbox" id="sh-dr" checked>Include the Diagram studio drawings those questions use</label></div>`,
+      <label class="tog"><input type="radio" name="sh-src" value="units"${onDoc.length ? '' : ' checked'}><span>Questions from your bank, by unit</span></label></div></fieldset>
+    <div id="sh-units" class="grid gap-3"${onDoc.length ? ' hidden' : ''}>${topicPickHTML(pool0, 'sh-t')}
+      <details class="sh-more"><summary>Only some heat levels or standards</summary><div class="grid gap-3 mt-2">
+        <div class="flex gap-x-4 gap-y-1 flex-wrap">${LEVELS.concat('').map(l => `<label class="tog"><input type="checkbox" class="sh-l" value="${l}" checked>${l ? LEVEL_LABEL[l] : 'No heat level'} <span class="help">(${lvN(l)})</span></label>`).join('')}</div>
+        <label class="fld"><span class="fld-l">Only these standards (leave blank for all)</span><input class="inp" id="sh-std" placeholder="3.2.9-12.I, 3.2.9-12.J"></label></div></details></div>
+    <label class="tog"><input type="checkbox" id="sh-dr" checked>Include the Diagram studio drawings those questions use</label>
+    <label class="fld"><span class="fld-l">Your name, so they know who it’s from</span><input class="inp" id="sh-by" value="${esc(S.meta.me || '')}" autocomplete="name" placeholder="The name colleagues know you by"></label></div>`,
+    onOpen:root => { const sync = () => { const u = $('#sh-units', root); if (u) u.hidden = (($('[name=sh-src]:checked', root) || {}).value) !== 'units'; }; $$('[name=sh-src]', root).forEach(x => x.addEventListener('change', sync)); sync(); },
     actions:[{label:'Cancel', value:null}, {label:'Make link', kind:'primary', run:root => { const src = ($('[name=sh-src]:checked', root) || {}).value, ts = $$('.sh-t', root).filter(c => c.checked).map(c => c.value);
-      if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; } return {src, ts, dr:$('#sh-dr', root).checked}; }}]});
+      if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; }
+      const lv = new Set($$('.sh-l', root).filter(c => c.checked).map(c => c.value)), std = $('#sh-std', root).value.split(/[,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+      return {src, ts, lv, std, dr:$('#sh-dr', root).checked, by:$('#sh-by', root).value.trim().slice(0, 60)}; }}]});
   if (!r) return;
-  const qs = r.src === 'test' ? onDoc : pool0.filter(q => r.ts.includes(q.topic || 'General'));
+  if (r.by !== (S.meta.me || '')){ S.meta.me = r.by; saveSoon(); }
+  const stdOK = q => !r.std.length || String(q.standards || '').toLowerCase().split(/[,;]+/).map(x => x.trim()).some(x => r.std.includes(x));
+  const qs = r.src === 'test' ? onDoc : pool0.filter(q => r.ts.includes(q.topic || 'General') && r.lv.has(q.level || '') && stdOK(q));
+  if (!qs.length){ toast('No questions match those choices', 'error'); return; }
   const dIds = new Set(qs.map(q => q.image && q.image.mode === 'drawing' && q.image.drawId).filter(Boolean));
-  const pay = {kind:'physgen-share', v:1, title:r.src === 'test' ? (S.config.title || 'Shared test') : r.ts.join(', '), questions:qs.map(shareClean), drawings:r.dr ? (S.diagrams || []).filter(d => dIds.has(d.id)) : []};
+  const pay = {kind:'physgen-share', v:2, title:r.src === 'test' ? (S.config.title || 'Shared test') : r.ts.join(', '), by:r.by, tid:myTid(), at:new Date().toISOString(), questions:qs.map(shareOut), drawings:r.dr ? (S.diagrams || []).filter(d => dIds.has(d.id)) : []};
   if (r.src === 'test'){ const c = clone(effectiveCfg()); delete c.overrides; pay.config = c; }
   const code = await packPractice(pay), link = `${shareBase()}#share=${code}`;
-  await modal({title:'Your link is ready', wide:true, body:`<div class="grid gap-3"><p class="m-0"><b>${qs.length} question${qs.length === 1 ? '' : 's'}</b>${pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus the test setup' : ''}. Send this link by email or chat. When your colleague opens it, PhysGen asks before adding anything.</p>
+  await modal({title:'Your link is ready', wide:true, body:`<div class="grid gap-3"><p class="m-0"><b>${qs.length} question${qs.length === 1 ? '' : 's'}</b>${pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus the test setup' : ''}. Send this link by email or chat. When your colleague opens it, PhysGen shows them what’s new before adding anything.</p>
     <textarea class="inp mono" id="sh-link" readonly rows="4" style="font-size:12px">${esc(link)}</textarea>
-    <p class="help m-0">${link.length > 8000 ? 'This link is long. Some email programs cut long links, so if it doesn’t open, send the code as a file instead. ' : ''}They can also paste the link into Home ▸ “Open a link a colleague shared”.</p></div>`,
+    <p class="help m-0">${link.length > 8000 ? 'This link is long, and some email programs cut long links. If it doesn’t open, send the file instead. ' : ''}They can open the file with Backup and share ▸ Import questions, or paste the link into Home ▸ “Open a link a colleague shared”. If you share again after changing questions, their copies update, except ones they changed themselves: PhysGen asks them about those.</p></div>`,
     onOpen:root => { const f = $('#sh-link', root); f.onfocus = () => f.select(); },
     actions:[{label:'Download as a file', value:'file'}, {label:'Copy link', kind:'primary', value:'copy'}]}).then(async v => {
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
-      if (v === 'file') download((pay.title || 'shared').replace(/[^\w\- ]+/g, '').slice(0, 40) + '.physgen-share.json', JSON.stringify(pay), 'application/json'); });
+      if (v === 'file') download((pay.title || 'shared').replace(/[^\w\- ]+/g, '').slice(0, 40).trim() + '.physgen-share.json', JSON.stringify(pay), 'application/json'); });
+}
+
+/* ---------- Adding what a colleague shared: new, already here, updated, or changed on both sides ---------- */
+const MG_AREAS = [['Question type', ['type']], ['Title', ['title']], ['Question text', ['stem', 'hint']],
+  ['Answer', ['parts', 'options', 'answer', 'answerRule', 'answerForce', 'modelAnswer', 'items', 'pairs', 'labels', 'labelBank', 'wordBank', 'extraWords', 'distractors', 'order', 'leftTitle', 'rightTitle', 'criterion', 'explainFalse', 'explainChoice', 'scoring', 'shuffle', 'cols']],
+  ['Numbers', ['vars', 'constraint']], ['Points', ['points']], ['Picture', ['image', 'data']], ['Work space', ['boxes', 'fillPage', 'lines']],
+  ['Explanation and rubric', ['explanation', 'rubric']], ['Unit, heat and standards', ['topic', 'level', 'family', 'standards', 'chapters', 'courseLevels']]];
+function qDiffAreas(a, b){
+  const A = qCmp(a), B = qCmp(b), seen = new Set(), out = [];
+  MG_AREAS.forEach(([name, ks]) => { ks.forEach(k => seen.add(k)); if (ks.some(k => canonJSON(A[k]) !== canonJSON(B[k]))) out.push(name); });
+  if (Object.keys(A).concat(Object.keys(B)).some(k => !seen.has(k) && canonJSON(A[k]) !== canonJSON(B[k]))) out.push('Other settings');
+  return out;
+}
+/* For each shared question: find your copy of it, then sort it.
+   new: you don't have it. same: yours says the same. kept: they didn't change it since, you did, so yours stays.
+   update: they changed it and you didn't, so it can update. both: the two differ and PhysGen can't tell whose is newer, so you choose. */
+function mergePlan(pay){
+  const me = myTid(), tid = String(pay.tid || ''), used = new Set(), rows = [], have = new Map();
+  S.bank.forEach(q => { const h = qHash(q); if (!have.has(h)) have.set(h, q); });
+  (pay.questions || []).forEach(raw => {
+    if (!raw || typeof raw !== 'object' || (raw.stem == null && raw.title == null)) return;
+    let inc; try { inc = normalizeQuestion(clone(raw)); } catch { return; }
+    const f = isObj(raw.from) ? raw.from : null, incH = qHash(inc), free = q => !used.has(q.id);
+    let mine = null, base = null, how = 'id';
+    if (f && f.tid === me){ mine = S.bank.find(q => q.id === f.id) || null; if (mine){ base = f.h || null; how = 'yours'; } }
+    if (!mine && tid){ mine = S.bank.find(q => q.from && q.from.tid === tid && q.from.id === inc.id && free(q)) || null; if (mine){ base = mine.from.h || null; how = 'theirs'; } }
+    if (!mine){ mine = S.bank.find(q => q.id === inc.id && free(q)) || null; base = null; how = 'id'; }
+    if (mine) used.add(mine.id);
+    const row = {inc, incH, mine, how, kind:'new'}, twin = have.get(incH);
+    if (twin){ row.kind = 'same'; if (!mine || qHash(mine) !== incH) row.mine = twin; }   // you already have this exact version somewhere
+    else if (mine){ const myH = qHash(mine);
+      row.kind = myH === incH ? 'same' : base && incH === base ? 'kept' : base && myH === base && how === 'theirs' ? 'update' : 'both';
+      // you already kept yours over this exact version of theirs: don't ask again until they change it
+      if ((row.kind === 'both' || row.kind === 'update') && (S.meta.mgNo || {})[tid + '|' + inc.id] === incH) row.kind = 'kept';
+      if (row.kind === 'both'){ row.areas = qDiffAreas(mine, inc); row.pick = 'both'; row.edited = how === 'yours' && base && myH === base; } }
+    rows.push(row);
+  });
+  return {rows, by:String(pay.by || '').trim(), tid};
+}
+function mergeApply(plan, pay, o){
+  const now = new Date().toISOString(), dMap = {};
+  const dAdd = id => { if (id in dMap) return dMap[id]; const d = (pay.drawings || []).find(x => x && x.id === id); if (!d) return (dMap[id] = id);
+    const ex = (S.diagrams || []).find(x => x.id === d.id); if (ex && JSON.stringify(ex.els) === JSON.stringify(d.els)) return (dMap[id] = d.id);
+    const n = Object.assign(clone(d), {id:ex ? dgId() : d.id}); S.diagrams.push(n); return (dMap[id] = n.id); };
+  const prep = (r, id) => { const q = clone(r.inc); SHARE_SKIP.forEach(k => delete q[k]); q.id = id; q.from = {by:plan.by, tid:plan.tid, id:r.inc.id, h:r.incH, at:now}; if (q.image && q.image.mode === 'drawing' && q.image.drawId) q.image.drawId = dAdd(q.image.drawId); return q; };
+  const idMap = {}, n = {added:0, updated:0, both:0, kept:0, same:0}, done = new Set();
+  plan.rows.forEach(r => {
+    if (r.kind === 'new'){ const q = prep(r, S.bank.some(x => x.id === r.inc.id) ? uid() : r.inc.id); S.bank.push(q); idMap[r.inc.id] = q.id; n.added++; return; }
+    if (r.kind === 'same' || r.kind === 'kept'){ idMap[r.inc.id] = r.mine.id; n.same++; return; }
+    let pick = r.kind === 'update' ? (o.updates === false ? 'mine' : 'theirs') : r.pick;
+    if (pick === 'theirs' && done.has(r.mine.id)) pick = 'both';
+    if (pick === 'theirs'){ done.add(r.mine.id); const q = prep(r, r.mine.id); ['retired', 'favorite', 'stats', 'usedIn', 'heatLock'].forEach(k => { if (r.mine[k] !== undefined) q[k] = r.mine[k]; }); S.bank[S.bank.indexOf(r.mine)] = q; idMap[r.inc.id] = q.id; n.updated++; return; }
+    if (pick === 'both'){ const q = prep(r, uid()); S.bank.splice(S.bank.indexOf(r.mine) + 1, 0, q); idMap[r.inc.id] = q.id; n.both++; return; }
+    idMap[r.inc.id] = r.mine.id; n.kept++;
+    S.meta.mgNo = Object.assign({}, S.meta.mgNo, {[plan.tid + '|' + r.inc.id]:r.incH});
+  });
+  if (Object.keys(dMap).length) drawSync();
+  return {idMap, n};
+}
+// marks the words that differ: struck out in yours, highlighted in theirs
+function wordDiff(a, b){
+  const A = String(a).split(/(\s+)/).filter(x => x !== ''), B = String(b).split(/(\s+)/).filter(x => x !== ''), n = A.length, m = B.length;
+  if (n * m > 250000) return [esc(a), esc(b)];
+  const L = Array.from({length:n + 1}, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const sp = t => /^\s+$/.test(t), del = t => sp(t) ? esc(t) : `<del class="mg-del">${esc(t)}</del>`, ins = t => sp(t) ? esc(t) : `<ins class="mg-ins">${esc(t)}</ins>`;
+  let i = 0, j = 0, oa = '', ob = '';
+  while (i < n && j < m){ if (A[i] === B[j]){ oa += esc(A[i]); ob += esc(B[j]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) oa += del(A[i++]); else ob += ins(B[j++]); }
+  while (i < n) oa += del(A[i++]); while (j < m) ob += ins(B[j++]);
+  return [oa.replace(/<\/del>(\s+)<del class="mg-del">/g, '$1'), ob.replace(/<\/ins>(\s+)<ins class="mg-ins">/g, '$1')];
+}
+function qAnswerLine(q){
+  const t = s => plainText(s).slice(0, 90);
+  if (q.type === 'numerical') return (q.parts || []).map((p, i) => `(${String.fromCharCode(97 + i)}) ${p.kind === 'short' ? 'written answer' : p.kind === 'choice' ? t(((p.options || []).find(x => x.correct) || {}).text) : (p.expr || '?') + (p.units ? ' ' + p.units : '')}`).join('   ');
+  if (q.type === 'true-false') return q.answer ? 'True' : 'False';
+  if (Array.isArray(q.options)) return q.options.filter(x => x.correct).map(x => t(x.text)).join(', ');
+  return t(q.modelAnswer || q.answer || '');
+}
+async function mergeReview(pay, o = {}){
+  const plan = mergePlan(pay), R = plan.rows;
+  if (!R.length){ toast('No questions found in what was shared', 'error'); return null; }
+  const of = k => R.filter(r => r.kind === k), nNew = of('new'), nSame = of('same').length + of('kept').length, nUpd = of('update'), both = of('both');
+  const who = plan.by || 'A colleague', whoQ = plan.by ? esc(plan.by) : 'they', nd = (pay.drawings || []).length;
+  const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const byUnit = rows => { const m = new Map(); rows.forEach(r => { const u = r.inc.topic || 'General'; m.set(u, (m.get(u) || 0) + 1); }); return [...m].map(([u, k]) => `${esc(u)} <span class="help">(${k})</span>`).join(' · '); };
+  const meta = q => `${fmtNum(questionPoints(q))} pt${questionPoints(q) === 1 ? '' : 's'}${q.level ? ' · ' + LEVEL_LABEL[q.level] : ''}${q.topic ? ' · ' + q.topic : ''}`;
+  const cmpCols = (r, lb) => { const a = r.mine, b = r.inc, tt = wordDiff(a.title || '', b.title || ''), st = wordDiff(plainText(a.stem).slice(0, 700) || '(no question text)', plainText(b.stem).slice(0, 700) || '(no question text)'), an = wordDiff(qAnswerLine(a), qAnswerLine(b)), mt = wordDiff(meta(a), meta(b));
+    const col = (lbl, k) => `<div><b>${lbl}</b>${(a.title || '') !== (b.title || '') ? `<p class="m-0 help">Title: ${tt[k]}</p>` : ''}<p class="m-0">${st[k]}</p>${qAnswerLine(a) || qAnswerLine(b) ? `<p class="help m-0 mt-1">Answer: ${an[k]}</p>` : ''}<p class="help m-0 mt-1">${mt[k]}</p></div>`;
+    return col('Yours', 0) + col(lb, 1); };
+  const conflict = (r, i) => `<div class="mg-c" data-i="${i}"><div class="mg-ct"><b>${esc(r.mine.title || 'Untitled')}</b><span class="help">${esc(r.inc.topic || 'General')}${r.areas.length ? ' · Different: ' + esc(r.areas.join(', ').toLowerCase().replace(/^./, c => c.toUpperCase())) : ''}${r.edited ? ` · ${whoQ} edited your question` : ''}</span></div>
+      <div class="seg mg-seg" role="group" aria-label="What to keep for ${esc(r.mine.title || 'this question')}">${[['mine', 'Keep mine'], ['theirs', 'Use theirs'], ['both', 'Keep both']].map(([v, l]) => `<button type="button" data-mg="${v}" aria-pressed="${r.pick === v}">${l}</button>`).join('')}</div>
+      <details class="mg-cmp"><summary>Compare</summary><div class="mg-cols">${cmpCols(r, plan.by ? esc(plan.by) + '’s' : 'Theirs')}</div></details></div>`;
+  const res = await modal({title:`${who} shared ${pay.title ? '“' + String(pay.title).slice(0, 60) + '”' : 'questions'} with you`, wide:true, body:`<div class="grid gap-3 mg">
+    <p class="m-0">${pl(R.length, 'question')}${nd ? ` and ${pl(nd, 'drawing')}` : ''}${pay.config ? ', plus a test setup' : ''}.</p>
+    <div class="mg-sum">
+      ${nNew.length ? `<div class="mg-row"><span class="mg-ic new" aria-hidden="true">+</span><div><b>${pl(nNew.length, 'new question')}</b> will be added to your bank.<div class="help mt-1">${byUnit(nNew)}</div></div></div>` : ''}
+      ${nUpd.length ? `<label class="mg-row"><span class="mg-ic upd" aria-hidden="true">↻</span><span><input type="checkbox" id="mg-upd" checked> <b>Update ${pl(nUpd.length, 'question')}</b> ${whoQ} changed since sharing ${nUpd.length === 1 ? 'it' : 'them'} with you. You hadn’t edited ${nUpd.length === 1 ? 'it' : 'them'}.</span></label>` : ''}
+      ${nSame ? `<div class="mg-row"><span class="mg-ic same" aria-hidden="true">=</span><span><b>${pl(nSame, 'question')}</b> you already have. ${nSame === 1 ? 'It stays' : 'They stay'} as ${nSame === 1 ? 'it is' : 'they are'}.</span></div>` : ''}
+      ${both.length ? `<div class="mg-row"><span class="mg-ic both" aria-hidden="true">!</span><span><b>${pl(both.length, 'question')}</b> ${both.length === 1 ? 'differs' : 'differ'} from your version. Choose what to keep below.</span></div>` : ''}
+    </div>
+    ${both.length ? `<fieldset class="fld mg-both"><legend class="fld-l">${both.length === 1 ? 'This question differs' : 'These differ'} from yours</legend>
+      ${both.length > 1 ? `<div class="help mb-2">For all of them: <button type="button" class="linkbtn" data-mg-all="mine">Keep mine</button> · <button type="button" class="linkbtn" data-mg-all="theirs">Use theirs</button> · <button type="button" class="linkbtn" data-mg-all="both">Keep both</button></div>` : ''}
+      <div class="mg-list">${both.map(conflict).join('')}</div>
+      <p class="help m-0 mt-2">Keep both adds theirs next to yours, marked with ${whoQ === 'they' ? 'who shared it' : 'their name'}.</p></fieldset>` : ''}
+    ${pay.config ? '<label class="tog"><input type="checkbox" id="mg-open" checked>Open their test in the generator</label>' : ''}
+    <p class="help m-0">These become your own copies: edit them freely. Anything added here can be undone right after.</p></div>`,
+    onOpen:root => {
+      const set = (c, v) => { both[+c.dataset.i].pick = v; $$('[data-mg]', c).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mg === v))); };
+      $$('.mg-c', root).forEach(c => $$('[data-mg]', c).forEach(b => b.onclick = () => set(c, b.dataset.mg)));
+      $$('[data-mg-all]', root).forEach(b => b.onclick = () => $$('.mg-c', root).forEach(c => set(c, b.dataset.mgAll)));
+    },
+    actions:[{label:'Not now', value:null}, {label:nNew.length || nUpd.length || both.length ? 'Add to my bank' : 'OK', kind:'primary', run:root => ({updates:!$('#mg-upd', root) || $('#mg-upd', root).checked, open:!!($('#mg-open', root) || {}).checked})}]});
+  if (!res) return null;
+  return bigRun(['Shared questions added', 'adding shared questions', 'Your question bank is back the way it was'], async () => {
+    const {idMap, n} = mergeApply(plan, pay, res);
+    S.dirty = true; S.statsDirty = true; saveSoon();
+    const parts = [n.added && `added ${pl(n.added, 'question')}`, n.updated && `updated ${pl(n.updated, 'question')}`, n.both && `kept both versions of ${pl(n.both, 'question')}`].filter(Boolean);
+    const msg = parts.length ? parts.join(', ').replace(/^./, c => c.toUpperCase()) : 'Nothing new: you already had all of these';
+    if (res.open && pay.config){ if (await keepCurrent()){ const c = clone(pay.config); c.selected = (c.selected || []).map(id => idMap[id] || id); const as = {}; Object.keys(c.assign || {}).forEach(k => { as[idMap[k] || k] = c.assign[k]; }); c.assign = as; startDoc(c); } }
+    else afterBankChange(true);
+    toast(msg, parts.length ? 'success' : '');
+    return n;
+  });
 }
 async function shareReceive(code){
   let pay; try { pay = typeof code === 'string' ? await unpackPractice(code) : code; } catch { pay = null; }
+  if (history.replaceState && /^#share=/.test(location.hash)) history.replaceState(null, '', location.href.split('#')[0]);
   if (!pay || pay.kind !== 'physgen-share' || !Array.isArray(pay.questions)){ toast('That share link is incomplete. Ask for it again.', 'error'); return; }
-  const have = new Map(S.bank.map(q => [q.id, q])), same = pay.questions.filter(q => have.has(q.id) && JSON.stringify(shareClean(have.get(q.id))) === JSON.stringify(shareClean(normalizeQuestion(clone(q))))).length;
-  const r = await modal({title:`Shared with you: ${esc(pay.title || 'questions')}`, wide:true, body:`<div class="grid gap-2"><p class="m-0"><b>${pay.questions.length} question${pay.questions.length === 1 ? '' : 's'}</b>${pay.drawings && pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus a test setup' : ''}.${same ? ` ${same} ${same === 1 ? 'is' : 'are'} already in your bank.` : ''}</p>
-    <div style="max-height:36vh;overflow:auto" class="grid gap-1">${pay.questions.map(q => `<div class="help">• ${esc(q.title || 'Untitled')} <span>(${esc(q.topic || 'General')})</span></div>`).join('')}</div>
-    ${pay.config ? '<label class="tog"><input type="checkbox" id="sr-open" checked>Open their test in the generator</label>' : ''}
-    <p class="help m-0">New questions are added to your bank. A question with the same name tag as one of yours but different content is added as a copy, so nothing of yours is replaced.</p></div>`,
-    actions:[{label:'Not now', value:null}, {label:'Add to my bank', kind:'primary', run:root => ({open:!!($('#sr-open', root) || {}).checked})}]});
-  if (history.replaceState) history.replaceState(null, '', location.href.split('#')[0]);
-  if (!r) return;
-  const dMap = {};
-  (pay.drawings || []).forEach(d => { const ex = (S.diagrams || []).find(x => x.id === d.id); if (ex && JSON.stringify(ex.els) === JSON.stringify(d.els)){ dMap[d.id] = d.id; return; } const n = Object.assign(clone(d), {id:ex ? dgId() : d.id}); S.diagrams.push(n); dMap[d.id] = n.id; });
-  drawSync();
-  const idMap = {}; let added = 0;
-  pay.questions.forEach(raw => { const q = normalizeQuestion(clone(raw)); if (q.image && q.image.drawId && dMap[q.image.drawId]) q.image.drawId = dMap[q.image.drawId];
-    const ex = have.get(q.id);
-    if (ex && JSON.stringify(shareClean(ex)) === JSON.stringify(shareClean(q))){ idMap[raw.id] = ex.id; return; }
-    if (ex) q.id = uid();
-    S.bank.push(q); idMap[raw.id] = q.id; added++; });
-  S.dirty = true; saveSoon();
-  if (r.open && pay.config){ if (!await keepCurrent()) return; const c = clone(pay.config); c.selected = (c.selected || []).map(id => idMap[id] || id); const as = {}; Object.keys(c.assign || {}).forEach(k => { as[idMap[k] || k] = c.assign[k]; }); c.assign = as; startDoc(c); }
-  else if (S.ui.ws === 'bank') renderBank();
-  toast(`Added ${added} question${added === 1 ? '' : 's'}${pay.drawings && pay.drawings.length ? ' and their drawings' : ''}`, 'success');
+  return mergeReview(pay, {source:'link'});
 }
 async function shareOpenDialog(){
-  const r = await modal({title:'Open a shared link', body:`<div class="grid gap-2"><p class="help m-0">Paste the link a colleague sent you.</p><textarea class="inp mono" id="so-l" rows="4" style="font-size:12px"></textarea></div>`,
+  const r = await modal({title:'Open a shared link', body:`<div class="grid gap-2"><p class="help m-0">Paste the link a colleague sent you. PhysGen shows you what’s new before it adds anything.</p><textarea class="inp mono" id="so-l" rows="4" style="font-size:12px"></textarea></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Open', kind:'primary', run:root => $('#so-l', root).value.trim() || null}]});
   if (!r) return;
   if (/^\s*\{/.test(r)){ try { return shareReceive(JSON.parse(r)); } catch {} }
   const m = /#share=([A-Za-z0-9_-]+)/.exec(r) || /^([A-Za-z0-9_-]{20,})$/.exec(r); if (!m){ toast('That doesn’t look like a PhysGen share link', 'error'); return; }
-  shareReceive(m[1]);
+  return shareReceive(m[1]);
 }
 if (/^#share=/.test(location.hash)){ const code = location.hash.slice(7); const wait = () => S.config && S.ui && S.ui.ws ? shareReceive(code) : setTimeout(wait, 250); setTimeout(wait, 600); }
 Object.assign(ACT, {share:() => shareDialog(), 'share-open':() => shareOpenDialog()});

@@ -2426,6 +2426,45 @@ body.fig-resizing,body.fig-resizing *{cursor:nwse-resize!important;user-select:n
 .rub-boxes .rub-h .muted{font-weight:500}
 html.dk .pv-b.pv-pts.on{background:#1c2a4a;border-color:#3a5fc0;color:#c7d6ff}
 html.dk #preview .pv-q:not(.pv-editing) .q-pts:hover{background:transparent;box-shadow:0 0 0 2px #3a5fc0}
+
+/* Department sharing: the review of what a colleague shared */
+.mg-sum{display:grid;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft,#f8fafc)}
+.mg-row{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.45;margin:0}
+label.mg-row{cursor:pointer}
+.mg-row input[type=checkbox]{vertical-align:-2px;margin-right:2px}
+.mg-ic{flex:none;width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;font-weight:700;font-size:13px;line-height:1;margin-top:-1px}
+.mg-ic.new{background:#dcfce7;color:#166534}.mg-ic.upd{background:#e0f2fe;color:#075985}.mg-ic.same{background:#e2e8f0;color:#475569}.mg-ic.both{background:#fef3c7;color:#92400e}
+.mg-list{display:grid;gap:8px;max-height:min(42vh,420px);overflow:auto;padding:2px}
+.mg-c{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:8px;background:var(--panel,#fff)}
+.mg-ct{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;font-size:14px}
+.mg-seg{max-width:360px}
+.mg-cmp>summary{cursor:pointer;font-size:13px;color:var(--brand);width:max-content}
+.mg-cols{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.mg-cols>div{background:var(--soft,#f8fafc);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.45;min-width:0;overflow-wrap:anywhere}
+@media (max-width:640px){.mg-cols{grid-template-columns:1fr}.mg-seg{max-width:none}}
+.chip.chip-from{background:#eef2ff;color:#3730a3;display:inline-flex;align-items:center;gap:3px;max-width:150px;white-space:nowrap;overflow:hidden}
+.ed-from{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;background:#eef2ff;color:#3730a3}
+.ed-from .ic{flex:none}
+html.dk .mg-ic.new{background:#14532d;color:#bbf7d0}html.dk .mg-ic.upd{background:#0c4a6e;color:#bae6fd}html.dk .mg-ic.same{background:#334155;color:#e2e8f0}html.dk .mg-ic.both{background:#78350f;color:#fde68a}
+html.dk .chip.chip-from,html.dk .ed-from{background:#1e1b4b;color:#c7d2fe}
+.sh-more>summary{cursor:pointer;font-size:13px;color:var(--brand);width:max-content}
+.mg-del{background:#fee2e2;color:#991b1b;border-radius:3px;padding:0 1px}.mg-ins{background:#dcfce7;color:#166534;text-decoration:none;border-radius:3px;padding:0 1px}
+html.dk .mg-del{background:#7f1d1d;color:#fecaca}html.dk .mg-ins{background:#14532d;color:#bbf7d0}
+.hv-box{display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.hv-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hv-list{display:grid;gap:4px}
+.hv-m{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font:inherit;font-size:13px;color:inherit;cursor:pointer;min-height:36px}
+.hv-m:hover:not(:disabled),.hv-m:focus-visible{border-color:var(--brand)}
+.hv-m.on{border-color:var(--brand);box-shadow:inset 3px 0 0 var(--brand);cursor:default;opacity:1}
+.hv-m .hv-n{font-weight:600}
+.hv-m .help{margin-left:auto;text-align:right}
+.hv-m .pep{flex:none;min-width:40px}
+.chip.chip-fam{background:#fff1e6;color:#9a3412;display:inline-flex;align-items:center;gap:2px}
+html.dk .chip.chip-fam{background:#431407;color:#fed7aa}
+.mi-ic{display:inline-flex;margin-right:6px;vertical-align:-2px}
+.mi-ic .pep .ic{width:11px;height:11px}
+.pk-rh.pk-alt{outline:1.5px solid currentColor;outline-offset:1px;border-radius:4px;padding:0 1px}
+.lvl-tab .lvl-heat select{padding:3px 22px 3px 6px;font-size:12.5px;min-height:28px;width:100%;max-width:120px}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',t==='dark'||(t==='auto'&&!!m&&m.matches))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t}})()</script>
@@ -2640,9 +2679,10 @@ function answersHTML(ver, cfg){
   return `<section class="sec pb ans-sec"><div class="keep"><h2 class="sec-title"><span>${mode === 'worked' ? 'Answers and solutions' : 'Answers'}</span></h2><p class="sec-inst">Check your work after you try each problem.</p></div><ol class="ans-list">${items.map(row).join('')}</ol></section>`;
 }
 const COURSE_LEVELS = [['regular','Regular'],['honors','Honors'],['ap','AP']];
+const explainLines = (lbl, n) => `<div class="explain"><span>${lbl}</span><span class="line"></span></div>` + '<div class="explain"><span class="line"></span></div>'.repeat(Math.max(0, n - 1));
 const LEVEL_FLAGS = {hints:'Show hints written on questions', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
 const LEVEL_SEED = {regular:'REG', honors:'HON', ap:'AP'};
-const defaultLevels = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true}, honors:{name:'Honors', hints:false, scaffold:false, ref:true}, ap:{name:'AP', open:true, ref:true}});
+const defaultLevels = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', open:true, ref:true, heat:'spicy'}});
 function levelOf(cfg){ const k = cfg && cfg.courseLevel; if (!k || !LEVEL_SEED[k]) return null; return Object.assign({}, defaultLevels()[k], ((cfg.levelSet || {})[k]) || {}, {key:k}); }
 const levelHas = (arr, L) => !L || !Array.isArray(arr) || !arr.length || arr.includes(L.key);
 const defaultMod = (code = 'M', name = 'IEP / 504') => ({code, name, on:true, largePrint:true, contrast:true, reduce:true, wordBank:true, space:true, oneCol:true});
@@ -3142,7 +3182,7 @@ function instantiate(q, rng, cfg, opts){
     if (q.shuffle !== false && cfg.shuffleOptions !== false) o2 = shufflePinned(o2, rng);
     inst.options = o2.map((o, i) => Object.assign(o, {letter:LETTERS[i]}));
     const cols = String(q.cols ?? 'auto');
-    inst.multi = multi; if (multi) inst.scoring = q.scoring || 'partial';
+    inst.multi = multi; if (multi) inst.scoring = q.scoring || 'partial'; inst.explainChoice = !!q.explainChoice;
     inst.twoCol = !(M && M.oneCol) && (cols === '2' || (cols === 'auto' && o2.length >= 4 && o2.every(o => o.plain.length <= 26)));
   }
   if (q.type === 'short-answer'){ inst.lines = Math.max(1, Math.min(30, Math.round(+q.lines || 4))) + (M && M.space ? 2 : 0); inst.model = String(q.modelAnswer || '').trim() ? tpl(q.modelAnswer, ctx) : ''; }
@@ -3244,7 +3284,7 @@ function boxRubricOf(inst, cfg){
 // A question's points set for this test: box points win, then points typed on the preview, then the section's points. Its parts show their share.
 function ptsSet(inst, cfg, sec){
   if (sec && sec.pts !== '' && sec.pts != null && +sec.pts > 0) inst.points = +sec.pts;
-  const pq = cfg && cfg.ptsQ && cfg.ptsQ[inst.id]; if (pq !== '' && pq != null && isFinite(+pq) && +pq >= 0) inst.points = Math.round(+pq * 100) / 100;
+  const pq = cfg && cfg.ptsQ && (cfg.ptsQ[inst.id] ?? (inst.srcId ? cfg.ptsQ[inst.srcId] : undefined)); if (pq !== '' && pq != null && isFinite(+pq) && +pq >= 0) inst.points = Math.round(+pq * 100) / 100;
   if (inst.boxRubric) inst.points = inst.boxRubric.total;
   if (inst.type !== 'numerical' || !inst.parts || !inst.parts.length) return inst;
   if (inst.boxRubric && inst.boxRubric.byPart){ inst.parts.forEach((p, i) => { p.points = inst.boxRubric.byPart[i]; }); return inst; }
@@ -3281,12 +3321,28 @@ function sectionMatches(sec, q){
   const qStd = String(q.standards || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
   return (!types.length || types.includes(q.type)) && (!topics.length || topics.includes(String(q.topic || '').toLowerCase())) && (!stds.length || stds.some(s => qStd.includes(s)));
 }
+// A class level uses the version of each problem closest to its heat (mild, medium and spicy versions share q.family),
+// or the version the teacher chose for that level on the preview. Questions are picked first, so every level gets the same problems.
+function heatPickFor(q, LV, cfg, fams, excl){
+  if (!LV || !q.family) return q;
+  const fam = fams.get(q.family) || [], ok = x => x && !x.retired && !excl.has(x.id) && levelHas(x.courseLevels, LV);
+  const pin = ((cfg.heatPin || {})[LV.key] || {})[q.id];
+  if (pin){ const x = pin === q.id ? q : fam.find(y => y.id === pin); if (x === q || ok(x)) return x; }
+  const t = LEVELS.indexOf(LV.heat); if (t < 0) return q;
+  const rk = x => LEVELS.indexOf(x.level || 'medium');
+  let best = q, bd = Math.abs(rk(q) - t);
+  fam.forEach(x => { if (x === q || !ok(x)) return; const d = Math.abs(rk(x) - t); if (d < bd){ best = x; bd = d; } });
+  return best;
+}
 function generateVersion(bank, cfg, letter, used, modified){
   const seed = String(cfg.seed ?? '');
   const sel = new Set(cfg.selected || []);
   const excl = new Set(cfg.exclude || []);
   const LV = levelOf(cfg);
   const pseed = LV && cfg.seedBase != null ? String(cfg.seedBase) : seed; // every level picks the same questions
+  const fams = new Map(); if (LV) bank.forEach(q => { if (q.family){ if (!fams.has(q.family)) fams.set(q.family, []); fams.get(q.family).push(q); } });
+  const srcOf = new Map(), seenV = new Set(); // the version a level prints, and the question on the test it stands for
+  const verOf = qs => !LV ? qs : qs.map(q => { const v = heatPickFor(q, LV, cfg, fams, excl); if (v !== q) srcOf.set(v.id, q.id); return v; }).filter(q => !seenV.has(q.id) && !!seenV.add(q.id));
   let pool = bank.filter(q => sel.has(q.id) && !excl.has(q.id));
   if (cfg.manualOrder){ const ix = new Map((cfg.selected || []).map((id, i) => [id, i])); pool = pool.slice().sort((a, b) => ix.get(a.id) - ix.get(b.id)); } // the teacher's own order
   const notes = [];
@@ -3309,6 +3365,7 @@ function generateVersion(bank, cfg, letter, used, modified){
     used[q.id] = used[q.id] || new Set();
     const rQ = +((cfg.rerolls || {})[letter + ':' + q.id]) || 0; // "new numbers" asked for on the preview
     const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', q.id, 'r', rQ) : rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified});
+    if (srcOf.has(q.id)) inst.srcId = srcOf.get(q.id);
     return ptsSet(inst, cfg, sec);
   });
   for (const sec of secs){
@@ -3329,13 +3386,13 @@ function generateVersion(bank, cfg, letter, used, modified){
       qs = qs.filter(q => picked.has(q.id));
     }
     if (sec.shuffle && !cfg.keepOrder) qs = shuffle(qs, rngFor(seed, letter, 'order', sec.id)); // "Keep my order" overrides every section
-    qs = qs.filter(q => levelHas(q.courseLevels, LV)); // a question limited to other levels leaves this level's test
+    qs = verOf(qs.filter(q => levelHas(q.courseLevels, LV))); // a question limited to other levels leaves this level's test; a level may print another version
     if (qs.length) sections.push({sec, items:build(sec, qs)});
   }
   const left = pool.filter(q => !usedQ.has(q.id) && levelHas(q.courseLevels, LV));
   if (left.length && cfg.includeUnmatched !== false){
     const sec = {id:'_other', title:'Additional questions', instructions:'', newPage:false};
-    sections.push({sec, items:build(sec, left)});
+    sections.push({sec, items:build(sec, verOf(left))});
   }
   let n = 1, total = 0; const errors = [];
   sections.forEach(s => s.items.forEach(it => { it.num = n++; total += it.points;
@@ -3541,6 +3598,7 @@ function questionHTML(inst, cfg, mode, extraCls){
     }
     case 'multi-select':
       body += `<p class="crit"><i>Select all that apply.</i></p><ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble sq">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>`;
+      if (inst.explainChoice && !key) body += explainLines('Explain your choices:', 3);
       break;
     case 'short-answer':
       if (key) body += inst.model ? `<div class="model"><b>Model answer:</b> ${inst.model}</div>` : '';
@@ -3552,6 +3610,7 @@ function questionHTML(inst, cfg, mode, extraCls){
       break;
     case 'multiple-choice':
       body += `<ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>`;
+      if (inst.explainChoice && !key) body += explainLines('Explain your choice:', 3);
       break;
     case 'true-false':
       body += `<div class="tf"><span class="${key && inst.answer ? 'is-correct' : ''}"><span class="bubble">T</span>True</span><span class="${key && !inst.answer ? 'is-correct' : ''}"><span class="bubble">F</span>False</span></div>`;
@@ -7014,20 +7073,20 @@ function renderFilters(){
   $('#f-topic').innerHTML = `<option value="">All topics</option>` + topics.map(t => `<option value="${esc(t)}"${S.ui.ftopic === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   $('#f-level').innerHTML = `<option value="">All levels</option>` + LEVELS.map(l => `<option value="${l}"${S.ui.flevel === l ? ' selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('') + `<option value="none"${S.ui.flevel === 'none' ? ' selected' : ''}>No level</option>`;
   $('#q-search').value = S.ui.search || '';
-  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
+  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-sort').innerHTML = [['', 'Sort: bank order'], ['title', 'Sort: title A–Z'], ['pts', 'Sort: most points'], ['level', 'Sort: heat, mild first']].map(([v, l]) => `<option value="${v}"${(S.ui.qsort || '') === v ? ' selected' : ''}>${l}</option>`).join('');
 }
 function filteredBank(){
   const s = (S.ui.search || '').toLowerCase();
   return S.bank.filter(q => (!S.ui.ftype || (S.ui.ftype === 'graph' ? !!(q.data && q.data.on) : q.type === S.ui.ftype)) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !heatOf(q) : heatOf(q) === S.ui.flevel)) &&
-    (!s || [q.title, q.topic, q.stem, q.standards, q.chapters].join(' ').toLowerCase().includes(s)));
+    (!s || [q.title, q.topic, q.stem, q.standards, q.chapters, q.from && q.from.by].join(' ').toLowerCase().includes(s)));
 }
 const plainText = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\[\[([\s\S]*?)\]\]/g, '___').replace(/\s+/g, ' ').trim();
 const markHit = (text, q) => { const e = esc(text); if (!q) return e; const i = text.toLowerCase().indexOf(q); if (i < 0) return e; return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); };
-function qGroupKey(q, g){ if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } return q.topic || 'No topic'; }
+function qGroupKey(q, g){ if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
 function qItemHTML(q, g, srch){
   const pts = questionPoints(q), im = q.image || {}, prev = plainText(q.stem);
-  const flags = (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
+  const fam = famSize(q), flags = (fam > 1 ? `<span class="chip chip-fam" title="${fam} versions of this problem: mild, medium or spicy">${ico('pepper', 11)}${fam}</span>` : '') + (q.from ? `<span class="chip chip-from" title="Shared by ${esc(fromName(q.from))}${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}">${ico('users', 11)}${esc(fromName(q.from).length > 18 ? fromName(q.from).slice(0, 17) + '…' : fromName(q.from))}</span>` : '') + (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
     + (im.mode === 'template' || im.mode === 'graph' ? '<span class="qic" title="Live diagram" aria-label="Live diagram">' + ico('diagram', 13) + '</span>' : (im.mode === 'upload' || im.mode === 'url') && im.src ? '<span title="Has a picture" aria-label="Has a picture" class="qic">' + ico('image', 13) + '</span>' : '');
   return `<button class="qitem" data-act="sel-q" data-id="${esc(q.id)}" aria-current="${q.id === S.ui.selId}" tabindex="${q.id === S.ui.selId ? 0 : -1}">
     <span class="qt">${markHit(q.title || 'Untitled question', srch)}</span>${prev ? `<span class="qprev">${markHit(prev.length > 140 ? prev.slice(0, 140) + '…' : prev, srch)}</span>` : ''}
@@ -7045,7 +7104,7 @@ function renderSidebar(){
   if (g === 'none'){ box.innerHTML = `<div class="qgrp-body">${list.map(q => qItemHTML(q, g, srch)).join('')}</div>`; }
   else {
     const groups = new Map(); list.forEach(q => { const k = qGroupKey(q, g); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
-    let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
+    let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => (g === 'src' ? (b === 'Your questions') - (a === 'Your questions') : 0) || /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
     box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
       return `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
   }
@@ -7145,6 +7204,7 @@ function editorCardsHTML(q, inline){
     ${q.draft ? `<div class="warn-box m-0 flex flex-wrap items-center gap-2"><span><b>Starter draft.</b> Check the numbers, wording and answer, then mark it reviewed.</span><button class="btn sm ml-auto" data-act="draft-ok" data-id="${esc(q.id)}">Mark reviewed</button></div>` : ''}
     ${(S.config.overrides || {})[q.id] ? '<div class="warn-box m-0"><b>The test you’re building uses its own edited copy of this question.</b> Changes here update the master question, not that test. Use “Update master” or “Undo test edits” on the test preview to sync them.</div>' : ''}
     ${q.retired ? '<div class="warn-box m-0"><b>Retired.</b> This question stays in your bank with all its data, but new tests leave it out.</div>' : ''}
+    ${q.from ? `<p class="help m-0 ed-from">${ico('users', 14)}<span>Shared by <b>${esc(fromName(q.from))}</b>${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}. This is your own copy, so your changes stay yours.</span></p>` : ''}
     ${editorInsights(q)}
     ${F('Title (for your bank and the key)', I('title', q.title, 'id="ed-title"'))}
     <div class="grid sm:grid-cols-[1.2fr_1.2fr_.6fr] gap-3">
@@ -7157,6 +7217,7 @@ function editorCardsHTML(q, inline){
       ${F('PA STEELS standards (comma-separated)', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}
     </div>
     ${heatNoteHTML(q)}
+    ${heatVerHTML(q)}
     ${F('Textbook chapter (optional, for finding it later)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
@@ -7234,7 +7295,7 @@ function editorCardsHTML(q, inline){
     h += `<div class="card"><div class="card-h"><span>Options${q.type === 'multi-select' ? ' (mark every correct one)' : ''}</span><button class="btn sm" data-act="add-opt">+ Option</button></div><div class="card-b grid gap-2">`;
     h += `<div class="rowgrid rowhead" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px"><span>Option text</span><span>Correct</span><span>Pin</span><span></span></div>`;
     h += q.options.map((o, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px">${I(`options.${i}.text`, o.text)}<label class="tog justify-center"><input type="checkbox" data-q="options.${i}.correct" data-kind="bool"${o.correct ? ' checked' : ''} aria-label="Correct"></label><label class="tog justify-center"><input type="checkbox" data-q="options.${i}.pin" data-kind="bool"${o.pin ? ' checked' : ''} aria-label="Keep in place"></label>${delBtn('del-opt', i, 'Remove option')}</div><div class="-mt-1 mb-1">${(q.vars || []).some(v => v.kind === 'word') ? I(`options.${i}.correctIf`, o.correctIf, 'class="inp mono" spellcheck="false" placeholder="Correct when… (optional rule using word variables, e.g. change == 1)" style="margin-bottom:4px"') : ''}${I(`options.${i}.why`, o.why, `placeholder="Why ${o.correct ? 'this is right' : 'a student might pick this, and why it is wrong'} (optional, shows in the rubric)" aria-label="Explanation for option ${i + 1}" style="min-height:30px;padding:3px 9px;font-size:13px"`)}</div>`).join('');
-    h += `<div class="flex flex-wrap gap-x-5 items-end">${CHK('shuffle', q.shuffle !== false, 'Shuffle options in each version')}${F('Layout', SEL('cols', q.cols ?? 'auto', [['auto','Automatic'],['1','One column'],['2','Two columns']]))}${q.type === 'multi-select' ? F('Scoring', SEL('scoring', q.scoring || 'partial', [['partial','Partial credit (right minus wrong)'],['all','All or nothing']])) : ''}</div><p class="help m-0">Pinned options (like “None of the above”) keep their position when shuffling. Options can use <code>{=expr}</code> for calculated distractors. Version M keeps the answer and two distractors.</p></div></div>`;
+    h += `<div class="flex flex-wrap gap-x-5 items-end">${CHK('shuffle', q.shuffle !== false, 'Shuffle options in each version')}${CHK('explainChoice', q.explainChoice, q.type === 'multi-select' ? 'Add “Explain your choices” lines' : 'Add “Explain your choice” lines')}${F('Layout', SEL('cols', q.cols ?? 'auto', [['auto','Automatic'],['1','One column'],['2','Two columns']]))}${q.type === 'multi-select' ? F('Scoring', SEL('scoring', q.scoring || 'partial', [['partial','Partial credit (right minus wrong)'],['all','All or nothing']])) : ''}</div><p class="help m-0">Pinned options (like “None of the above”) keep their position when shuffling. Options can use <code>{=expr}</code> for calculated distractors. Version M keeps the answer and two distractors.</p></div></div>`;
   }
   if (q.type === 'short-answer'){
     h += `<div class="card"><div class="card-h"><span>Short answer</span></div><div class="card-b grid gap-3">${F('Lines for the answer', N('lines', q.lines, 'min="1" max="30"'))}${F('Model answer (shown in the key and rubric; can use {variables})', T('modelAnswer', q.modelAnswer, 3))}<p class="help m-0">Short answers are graded by hand. In Grading, type the points earned or tick the rubric steps.</p></div></div>`;
@@ -7385,7 +7446,7 @@ function renderCfg(){
       <details class="card" id="levels-card"${c.courseLevel || S.ui.lvlOpen ? ' open' : ''}><summary class="card-h py-2 lvl-sum"><span>Class levels (Regular, Honors, AP)</span><span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected' : 'What each level gets'}</span></summary><div class="card-b grid gap-3">
         <p class="help m-0">Choose a level with the <b>All levels</b> menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately.</p>
         ${(() => { const Ls = COURSE_LEVELS.map(([k]) => [k, Object.assign({}, defaultLevels()[k], (c.levelSet || {})[k] || {})]);
-          return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}</tbody></table>`; })()}
+          return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}<tr class="lvl-heat"><th scope="row">Version of each problem</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}>${CSEL(`levelSet.${k}.heat`, L.heat || '', [['', 'As chosen'], ['mild', 'Mild'], ['medium', 'Medium'], ['spicy', 'Spicy']], `aria-label="${esc(L.name)}: version of each problem"`)}</td>`).join('')}</tr></tbody></table><p class="help m-0">When a problem has mild, medium and spicy versions, each level prints the one closest to its choice here, so every class gets the same problems. Make versions in the question editor, or from a question’s ⋯ More menu on the preview.</p>`; })()}
       </div></details>
       <div class="grid grid-cols-[1fr_auto] gap-3 items-end adv">${F('Point-total target (blank = off)', CN('target', c.target, 'min="0" placeholder="e.g. 50"'))}<span class="help pb-2">${+c.target > 0 ? 'Section draw counts are ignored' : ''}</span></div>
       <p class="help -mt-2 m-0 adv">With a target, each version gets a seeded set of the selected questions that adds to exactly that many points.</p>
@@ -7669,7 +7730,7 @@ function setCourseLevel(k){
   const match = S.history.find(e => e.config && e.config.seed === c.seed && (e.title === t || e.config.title === c.title)); S.ui.libId = match ? match.id : null;
   c.saveName = match && match.title !== t ? match.title : '';
   afterCfgChange(true);
-  toast(L ? `${L.name} level: ${[L.hints && 'hints', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space'].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
+  toast(L ? `${L.name} level: ${[L.hints && 'hints', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space', L.heat && (c.selected || []).some(id => { const q = S.bank.find(x => x.id === id); return q && famSize(q) > 1; }) && `${L.heat} versions`].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
 }
 const ACT = {
   ws:b => setWs(b.dataset.ws),
@@ -7681,7 +7742,7 @@ const ACT = {
   'q-collapse-all':() => { const g = S.ui.qgroup || 'topic', ks = $$('#q-list .qgroup').map(b => b.dataset.k); const anyOpen = $$('#q-list .qgroup[aria-expanded=true]').length; S.ui.qcol = {}; if (anyOpen) ks.forEach(k => { S.ui.qcol[k] = 1; }); renderSidebar(); saveSoon(); },
   'q-clear-filters':() => { S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; renderFilters(); renderSidebar(); saveSoon(); },
   'add-q':() => { const q = newQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); const t = $('#ed-title'); if (t){ t.focus(); t.select(); } toast('Question added'); },
-  'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
+  'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); delete c.from; delete c.family; c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
   'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
   'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
   'add-wordvar':() => listOp('vars', 'add', 0, n => ({name:'w' + (n + 1), kind:'word', words:'larger | smaller', follows:'', min:'', max:'', step:'', decimals:'', unit:''})),
@@ -7717,7 +7778,7 @@ const ACT = {
   'add-label':() => { const q = curQ(); if (!q) return; q.labels.push({term:'', x:50, y:50}); S.ui.placeIdx = q.labels.length - 1; afterBankChange(true); },
   'del-label':b => listOp('labels', 'del', +b.dataset.i),
   'place-label':b => { S.ui.placeIdx = +b.dataset.i; renderEditor(); },
-  'export-pack':() => packDialog(),
+  'export-pack':() => shareDialog(),
   'mod-add':() => { const c = S.config; c.mods = c.mods || []; const taken = new Set(modsOf(c).map(m => m.code)); const code = ['M','M2','M3','L','L2','N'].find(x => !taken.has(x)) || 'M' + (c.mods.length + 1); c.mods.push(defaultMod(code, c.mods.length ? 'Accommodations ' + (c.mods.length + 1) : 'IEP / 504')); afterCfgChange(true); },
   'mod-del':b => { S.config.mods.splice(+b.dataset.i, 1); afterCfgChange(true); },
   'hist-record':() => saveToLibrary(),
@@ -7790,30 +7851,34 @@ const ACT = {
     doPrint(h, G); },
 };
 async function importDialog(){
-  const r = await modal({title:'Import question bank', wide:true,
-    body:`<p class="help">Choose a question file shared from PhysGen (a pack or an exported bank), or paste its contents.</p><input type="file" accept=".json,application/json" id="imp-file" class="mb-2 block"><textarea class="inp mono" id="imp-text" rows="10" placeholder="[ { &quot;title&quot;: …, &quot;type&quot;: &quot;numerical&quot;, … } ]"></textarea><p class="help mt-2">Merge adds the imported questions to your bank (matching ids are updated). Replace swaps your whole bank for the file.</p>`,
+  const r = await modal({title:'Import questions', wide:true,
+    body:`<p class="help">Choose a PhysGen question file: one a colleague shared, a bank pack, or a bank you exported. You can also paste what’s in it.</p><input type="file" accept=".json,application/json" id="imp-file" class="mb-2 block"><textarea class="inp mono" id="imp-text" rows="8" placeholder="[ { &quot;title&quot;: …, &quot;type&quot;: &quot;numerical&quot;, … } ]"></textarea><p class="help mt-2"><b>Add to my bank</b> shows you what’s new first and never replaces a question of yours without asking. <b>Replace my whole bank</b> swaps all your questions for the file’s.</p>`,
     onOpen:root => { $('#imp-file', root).addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('#imp-text', root).value = await readFileText(f); }); },
     actions:[{label:'Cancel', value:null},
-      {label:'Replace bank', kind:'danger', run:root => parseImp(root, 'replace')},
-      {label:'Merge', kind:'primary', run:root => parseImp(root, 'merge')}]});
+      {label:'Replace my whole bank', kind:'danger', run:root => parseImp(root, 'replace')},
+      {label:'Add to my bank', kind:'primary', run:root => parseImp(root, 'merge')}]});
   if (!r) return;
-  const {mode, qs} = r;
-  if (mode === 'replace'){ S.bank = qs; S.config.selected = qs.map(q => q.id); S.config.assign = {}; }
-  else { qs.forEach(q => { const i = S.bank.findIndex(x => x.id === q.id); if (i >= 0) S.bank[i] = q; else { S.bank.push(q); S.config.selected.push(q.id); } }); }
-  S.ui.selId = (qs[0] || S.bank[0] || {}).id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); toast(`Imported ${qs.length} question${qs.length === 1 ? '' : 's'}`, 'success');
+  if (r.mode === 'merge') return mergeReview(r.pay, {source:'file'});
+  if (!await confirmBox('Replace your whole bank?', `Your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} will be replaced by the ${r.qs.length} in the file. You can undo this right after, and PhysGen saves a restore point first.`, 'Replace my bank', true)) return;
+  S.bank = r.qs; S.config.selected = r.qs.map(q => q.id); S.config.assign = {};
+  (r.pay.drawings || []).forEach(d => { if (d && d.id && !(S.diagrams || []).some(x => x.id === d.id)) S.diagrams.push(clone(d)); }); drawSync();
+  S.ui.selId = (r.qs[0] || S.bank[0] || {}).id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); toast(`Your bank now has the ${r.qs.length} question${r.qs.length === 1 ? '' : 's'} from the file`, 'success');
 }
 function parseImp(root, mode){
   const txt = $('#imp-text', root).value.trim();
-  if (!txt){ toast('Choose a file or paste JSON first', 'error'); return false; }
+  if (!txt){ toast('Choose a file or paste what’s in it first', 'error'); return false; }
   try {
     const d = JSON.parse(txt);
-    if (d && d.kind === 'physgen-backup'){ toast('That is a full backup. Use Backup → Restore in the top bar instead.', 'error'); return false; }
+    if (d && d.kind === 'physgen-backup'){ toast('That is a full backup. Use Backup and restore instead.', 'error'); return false; }
     const arr = Array.isArray(d) ? d : d && (d.questions || d.bank || d.questionBank || (d.data && d.data.questions));
     if (!Array.isArray(arr)) throw new Error('Expected a list of questions, or an object with a "questions" list.');
-    const qs = arr.filter(x => x && typeof x === 'object' && (x.stem != null || x.title != null)).map(x => { try { return normalizeQuestion(x); } catch { return null; } }).filter(Boolean);
-    if (!qs.length){ toast('No questions found in that JSON', 'error'); return false; }
-    return {mode, qs};
-  } catch (e){ toast('Could not read that JSON: ' + e.message, 'error'); return false; }
+    const raws = arr.filter(x => x && typeof x === 'object' && (x.stem != null || x.title != null));
+    const qs = raws.map(x => { try { return normalizeQuestion(clone(x)); } catch { return null; } }).filter(Boolean);
+    if (!qs.length){ toast('No questions found in that file', 'error'); return false; }
+    const m = Array.isArray(d) ? {} : d;
+    const pay = {kind:'physgen-share', title:String(m.title || m.pack || ''), by:String(m.by || ''), tid:String(m.tid || ''), questions:raws, drawings:Array.isArray(m.drawings) ? m.drawings : [], config:m.kind === 'physgen-share' && isObj(m.config) ? m.config : null};
+    return {mode, qs, pay};
+  } catch (e){ toast('Could not read that file: ' + e.message, 'error'); return false; }
 }
 function activeField(){
   const el = S.lastField;
@@ -7951,25 +8016,6 @@ $('#img-file').addEventListener('change', async e => {
 window.addEventListener('resize', () => { if (S.ui.ws === 'gen') fitPaper(); });
 
 /* ---------- bank packs ---------- */
-async function packDialog(){
-  const topics = [...new Set(S.bank.map(q => q.topic || 'No topic'))].sort(unitSort);
-  const r = await modal({title:'Share a bank pack', wide:true,
-    body:`<p class="help">Pick what goes in the pack. Another teacher can load it with Import JSON (Merge keeps their own questions).</p>
-      <label class="fld mb-3"><span class="fld-l">Pack name</span><input class="inp" id="pk-name" value="${esc(S.config.title.replace(/^Unit Exam:\s*/, '') || 'Physics pack')}"></label>
-      <div class="fld mb-3"><span class="fld-l">Topics</span><div class="grid sm:grid-cols-2 gap-x-4">${topics.map(t => `<label class="tog"><input type="checkbox" class="pk-t" value="${esc(t)}" checked>${esc(t)} <span class="help">(${S.bank.filter(q => (q.topic || 'No topic') === t).length})</span></label>`).join('')}</div></div>
-      <div class="fld mb-3"><span class="fld-l">Heat levels</span><div class="flex gap-4 flex-wrap">${LEVELS.concat('').map(l => `<label class="tog"><input type="checkbox" class="pk-l" value="${l}" checked>${l ? LEVEL_LABEL[l] : 'No level'}</label>`).join('')}</div></div>
-      <label class="fld"><span class="fld-l">Only these standards (comma-separated, blank = all)</span><input class="inp" id="pk-std" placeholder="3.2.9-12.I"></label>`,
-    actions:[{label:'Cancel', value:null}, {label:'Make pack', kind:'primary', run:root => {
-      const ts = new Set($$('.pk-t', root).filter(x => x.checked).map(x => x.value)), ls = new Set($$('.pk-l', root).filter(x => x.checked).map(x => x.value));
-      const std = $('#pk-std', root).value.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
-      const qs = S.bank.filter(q => ts.has(q.topic || 'No topic') && ls.has(q.level || '') && (!std.length || String(q.standards || '').toLowerCase().split(',').map(x => x.trim()).some(x => std.includes(x))));
-      if (!qs.length){ toast('No questions match those choices', 'error'); return false; }
-      return {name:$('#pk-name', root).value.trim() || 'Physics pack', qs};
-    }}]});
-  if (!r) return;
-  const fname = 'physgen-pack-' + r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.json';
-  exportModal(`Bank pack: ${r.name} (${r.qs.length} questions)`, fname, JSON.stringify({app:'PhysGen', pack:r.name, created:new Date().toISOString(), questions:r.qs}, null, 2), 'application/json');
-}
 const usedCount = id => S.history.filter(h => (h.ids || []).includes(id)).length;
 
 /* ---------- Workspace 3: grading ---------- */
@@ -9067,14 +9113,14 @@ async function hubDialog(){
   const r = await modal({title:'Backup and share', wide:true,
     body:`<div class="grid gap-3">
       ${card('backup', 'Back up, restore, or sync everything', `Your whole workspace: questions, tests, grades, classes and settings. Includes daily restore points and the sync file. <b>${last}.</b>`, 'Open backup and restore…', true)}
-      ${card('share', 'Share questions with a colleague', 'Pick topics, heat levels or standards (or everything) and save them as one file they can import.', 'Share questions…')}
+      ${card('share', 'Share questions with a colleague', 'A link or a file with a test, or the units you pick. They get their own copy, and later updates reach them without replacing their own edits.', 'Share questions…')}
       ${card('docs', 'Import from slides, problem sets or tests', 'Pull problems out of Google Docs and Slides, Word, PowerPoint or PDF files. You check them before they’re added.', 'Import from documents…')}
-      ${card('import', 'Import questions from a file', 'Add questions a colleague shared with you, or reload an exported bank. You can merge or replace.', 'Import questions…')}
+      ${card('import', 'Import questions from a file', 'Add a file a colleague shared, or a bank you exported. You see what’s new first, and nothing of yours is replaced without asking.', 'Import questions…')}
       </div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="0"]', root).click(); }); },
     actions:[{label:'Close', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
   if (r === 'backup') return backupDialog();
-  if (r === 'share') return packDialog();
+  if (r === 'share') return shareDialog();
   if (r === 'import') return importDialog();
   if (r === 'docs') return docImportDialog();
 }
@@ -9261,7 +9307,7 @@ Object.assign(ACT, {
 });
 
 /* ---------- Full backup ---------- */
-function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, diagrams:S.diagrams, games:S.games}; }
+function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}}; }
 /* Restore points, kept in the browser database: one a day (the last 14), plus one just before each big change (the last 10, see bigPoint) */
 const SNAP_KEEP = 14;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -9315,6 +9361,7 @@ function applyBackup(r){
   S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(r.config || {}));
   S.presets = Array.isArray(r.presets) ? r.presets : []; S.history = Array.isArray(r.library) ? r.library : []; S.grades = isObj(r.grades) ? r.grades : {};
   S.rosters = Array.isArray(r.rosters) ? r.rosters : []; S.headers = Array.isArray(r.headers) ? r.headers : []; S.house = isObj(r.house) ? r.house : null; S.adj = isObj(r.adj) ? r.adj : {}; if (Array.isArray(r.diagrams)){ S.diagrams = r.diagrams; S.meta.dgSeeded = 1; } drawSync(); if (Array.isArray(r.games)) S.games = r.games;
+  if (isObj(r.me)){ if (r.me.tid) S.meta.tid = String(r.me.tid); if (r.me.name) S.meta.me = String(r.me.name); }
   S.ui.selId = S.bank[0] && S.bank[0].id; S.ui.libSel = ''; S.ui.libId = null; S.dirty = true; regen(); markBackedUp(); renderStorageMeter(); setWs(S.ui.ws); 
 }
 /* ---------- Storage meter ---------- */
@@ -10835,6 +10882,7 @@ function pvBarHTML(id){
   const more = [
     ['pv-swap', '⇄ Swap', 'Use another question of the same type and topic'],
     ['pv-remove', '✕ Remove from this test', 'It stays in your bank'],
+    ...heatMenuItems(id),
     ov && ['pv-master', 'Update the master question', 'Copy this test’s edits into the question in your bank'],
     ov && ['pv-revert', 'Undo this test’s edits', 'Use the master question again'],
     boxes && ['wb-reset', '↺ Standard work boxes', 'Put this question’s work boxes back the way they were'],
@@ -10842,7 +10890,7 @@ function pvBarHTML(id){
     fig && ['fig-reset', '↺ Diagram back to standard', 'Undo the size, label and caption changes on this test']
   ].filter(Boolean);
   const it = wbInst(id), pts = it ? it.points : 0, ptsMine = it && (it.boxRubric || (S.config.ptsQ || {})[id] != null);
-  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span>` : ''}${it ? `<button class="pv-b pv-pts${ptsMine ? ' on' : ''}" data-act="pts-open" data-id="${e}" aria-haspopup="dialog" title="Points for this question on this test, and points for each work box">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${it.boxRubric ? ' · by box' : ''}</button>` : ''}<button class="pv-b" data-act="pv-edit" data-id="${e}" title="Edit everything about this question right here (or double-click it)">✎ Edit</button>${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${e}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b pk-grip pv-drag" data-pk-drag="test" data-id="${e}" title="Drag to move it on the test" aria-label="Move this question (drag)">⠿ Move</button><details class="menu menu-r pv-more"><summary class="pv-b" aria-haspopup="menu" aria-label="More for this question" title="Swap, remove${ov ? ', update the master' : ''} and more">⋯ More</summary><div class="menu-pop" role="menu">${more.map(([a, l, h]) => `<button role="menuitem" data-act="${a}" data-id="${e}"><b>${esc(l)}</b><span class="help">${esc(h)}</span></button>`).join('')}</div></details></div>`;
+  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span>` : ''}${it ? `<button class="pv-b pv-pts${ptsMine ? ' on' : ''}" data-act="pts-open" data-id="${e}" aria-haspopup="dialog" title="Points for this question on this test, and points for each work box">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${it.boxRubric ? ' · by box' : ''}</button>` : ''}<button class="pv-b" data-act="pv-edit" data-id="${e}" title="Edit everything about this question right here (or double-click it)">✎ Edit</button>${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${e}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b pk-grip pv-drag" data-pk-drag="test" data-id="${e}" title="Drag to move it on the test" aria-label="Move this question (drag)">⠿ Move</button><details class="menu menu-r pv-more"><summary class="pv-b" aria-haspopup="menu" aria-label="More for this question" title="Swap, remove${ov ? ', update the master' : ''} and more">⋯ More</summary><div class="menu-pop" role="menu">${more.map(([a, l, h, x, ic]) => `<button role="menuitem" data-act="${a}" data-id="${e}"${x || ''}><b>${ic ? `<span class="mi-ic">${ic}</span>` : ''}${esc(l)}</b><span class="help">${esc(h)}</span></button>`).join('')}</div></details></div>`;
 }
 /* The editor on the preview is the full question editor, card for card, shown as tabs above a live copy of the question */
 const PV_TABS = [['basics', 'Question', /^Edit question/], ['answer', 'Answer', /^(Answer parts|Options|Short answer|Labels|Answer$|Items to rank|Pairs|Blanks)/], ['vars', 'Numbers', /^Randomized variables/], ['picture', 'Picture', /^Image or diagram/], ['lab', 'Lab data', /^Lab data/], ['space', 'Work space', /^Work space/], ['rubric', 'Key and rubric', /^Worked rubric/]];
@@ -11549,10 +11597,10 @@ Object.assign(ACT, {
   'pv-tab':b => { if (!pvDraft) return; pvDraft.tab = b.dataset.t; S.ui.pvTab = b.dataset.t; saveSoon(); const f = b.closest('.pv-form'); $$('[role=tab]', f).forEach(t => { const on = t === b; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; }); $$('.pv-panel', f).forEach(p => { p.hidden = p.id !== 'pvp-' + b.dataset.t; }); },
   'pv-save':() => pvSave(false), 'pv-save-anyway':() => pvSave(true), 'pv-cancel':() => pvCancel(),
   'pv-open':async b => { const id = b.dataset.id; if (pvDirty() && !await confirmBox('Leave without saving?', 'Your changes to this question on the test are not saved yet.', 'Leave', true)) return; pvDraft = null; setWs('bank'); ACT['go-q']({dataset:{id}}); },
-  'pv-remove':b => { const id = b.dataset.id, q = pvQ(id); S.config.selected = (S.config.selected || []).filter(x => x !== id); afterCfgChange(true); toast(`Took “${q ? q.title : 'the question'}” off this test. It’s still in your bank; add it again from the Questions tab.`); },
+  'pv-remove':b => { const id = selIdOf(b.dataset.id), q = pvQ(id); S.config.selected = (S.config.selected || []).filter(x => x !== id); afterCfgChange(true); toast(`Took “${q ? q.title : 'the question'}” off this test. It’s still in your bank; add it again from the Questions tab.`); },
   'pv-swap':b => {
-    const id = b.dataset.id, q = pvQ(id); if (!q) return; const sel = new Set(S.config.selected || []);
-    const cands = S.bank.filter(x => x.id !== id && !sel.has(x.id) && !x.retired && x.type === q.type);
+    const id = selIdOf(b.dataset.id), q = pvQ(id); if (!q) return; const sel = new Set(S.config.selected || []);
+    const cands = S.bank.filter(x => x.id !== id && !sel.has(x.id) && !x.retired && x.type === q.type && !(q.family && x.family === q.family)); // another problem, not another version of this one
     const best = cands.filter(x => x.topic === q.topic && (!q.level || x.level === q.level)); const pool = best.length ? best : cands.filter(x => x.topic === q.topic);
     if (!pool.length){ toast(`No other ${TYPE_LABEL[q.type].toLowerCase()} questions on ${q.topic} that aren’t already on this test`, 'error'); return; }
     const n = pool[Math.floor(Math.random() * pool.length)];
@@ -11631,7 +11679,7 @@ function pkFlashSoon(){
   requestAnimationFrame(() => {
     const id = PK.flash; PK.flash = null; if (!id) return;
     const row = $(`#pk-tray .pk-row[data-id="${CSS.escape(id)}"]`); if (row){ row.classList.add('pk-flash'); row.scrollIntoView({block:'nearest'}); }
-    const qe = $(`#preview .q[data-qid="${CSS.escape(id)}"]`);
+    const qe = $(`#preview .q[data-qid="${CSS.escape(pvIdOf(id))}"]`);
     if (qe){ qe.classList.add('pk-flash'); if (PK.flashScroll) qe.scrollIntoView({block:'center', behavior:'smooth'}); }
     PK.flashScroll = false;
   });
@@ -11668,12 +11716,13 @@ function pkTrayHTML(){
 }
 const shortSec = (s, i) => String(s.title || '').trim() || (pkSecs(S.config).length > 1 ? `Section ${i + 1}` : 'Questions');
 function pkRowHTML(q){
-  const v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], it = v && v.sections.flatMap(x => x.items).find(x => x.id === q.id);
+  const v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], it = v && v.sections.flatMap(x => x.items).find(x => x.id === q.id || x.srcId === q.id);
+  const alt = it && it.id !== q.id ? S.bank.find(x => x.id === it.id) : null, LV = alt && levelOf(S.config), hq = alt || q; // the version this level prints
   const pts = it ? it.points : questionPoints(q), retired = q.retired; // what it is worth on this test
   return `<li class="pk-row${retired ? ' off' : ''}" data-pk-drag="test" data-id="${esc(q.id)}">
     <button class="pk-grip" data-pk-key="${esc(q.id)}" aria-label="Move “${esc(q.title)}”. Use the up and down arrow keys." title="Drag to move">${PK_IC.grip}</button>
     <button class="pk-row-t" data-act="pk-goto" data-id="${esc(q.id)}" title="Show it on the preview">${esc(q.title || 'Untitled question')}</button>
-    ${retired ? '<span class="pk-chip">retired</span>' : ''}${heatOf(q) ? `<span class="pk-rh pk-ht-${heatOf(q)}" role="img" title="${esc(pkHeatTitle(q))}" aria-label="${esc(pkHeatTitle(q))}">${LEVEL_ICON[heatOf(q)]}</span>` : ''}<span class="pk-type t-${esc(q.data && q.data.on ? 'graph' : q.type)}">${q.data && q.data.on ? 'Graph' : PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
+    ${retired ? '<span class="pk-chip">retired</span>' : ''}${alt ? `<span class="pk-rh pk-alt pk-ht-${heatLv(alt)}" role="img" title="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}" aria-label="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}">${LEVEL_ICON[heatLv(alt)]}</span>` : heatOf(hq) ? `<span class="pk-rh pk-ht-${heatOf(hq)}" role="img" title="${esc(pkHeatTitle(hq))}" aria-label="${esc(pkHeatTitle(hq))}">${LEVEL_ICON[heatOf(hq)]}</span>` : ''}<span class="pk-type t-${esc(q.data && q.data.on ? 'graph' : q.type)}">${q.data && q.data.on ? 'Graph' : PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
     <button class="pk-x" data-act="pk-remove" data-id="${esc(q.id)}" aria-label="Take “${esc(q.title)}” off the test" title="Take off the test">${PK_IC.x}</button></li>`;
 }
 function pkBrowseHTML(){
@@ -11701,8 +11750,8 @@ function pkMixHTML(v){
 }
 // Pull a set number of mild, medium and spicy problems at random from the ones matching the filters
 function pkPullHTML(){
-  const u = pkUI(), want = isObj(u.pull) ? u.pull : (u.pull = {mild:2, medium:2, spicy:1}), sel = new Set(S.config.selected || []);
-  const cand = pkMatches().filter(q => !sel.has(q.id) && !q.retired), have = {mild:0, medium:0, spicy:0};
+  const u = pkUI(), want = isObj(u.pull) ? u.pull : (u.pull = {mild:2, medium:2, spicy:1}), sel = new Set(S.config.selected || []), famOn = pkFamOn();
+  const cand = pkMatches().filter(q => !pkOnTest(q, sel, famOn) && !q.retired), have = {mild:0, medium:0, spicy:0};
   cand.forEach(q => { const l = heatOf(q); if (have[l] != null) have[l]++; });
   const tot = LEVELS.reduce((a, l) => a + Math.min(have[l], Math.max(0, Math.floor(+want[l] || 0))), 0);
   const scope = [pkUI().topic, pkUI().type && TYPE_LABEL[pkUI().type], pkUI().q && `“${pkUI().q}”`].filter(Boolean).join(' · ');
@@ -11721,15 +11770,17 @@ function pkAddMany(ids){
   PK.flash = add[0]; afterCfgChange(true); pkFlashSoon();
   return add.length;
 }
+const pkFamOn = () => { const sel = new Set(S.config.selected || []); return new Set(S.bank.filter(q => q.family && sel.has(q.id)).map(q => q.family)); };
+const pkOnTest = (q, sel, fam) => sel.has(q.id) || !!(q.family && fam.has(q.family)); // this problem, or another version of it
 function pkMatches(){
-  const u = pkUI(), sel = new Set(S.config.selected || []);
+  const u = pkUI(), sel = new Set(S.config.selected || []), famOn = u.hide ? pkFamOn() : null;
   const words = String(u.q || '').toLowerCase().split(/\s+/).filter(Boolean);
   return S.bank.filter(q => {
     if (q.retired && !sel.has(q.id)) return false;
     if (u.topic && (q.topic || 'No topic') !== u.topic) return false;
     if (u.type === 'graph' ? !(q.data && q.data.on) : u.type && q.type !== u.type) return false;
     if (u.level && heatOf(q) !== u.level) return false;
-    if (u.hide && sel.has(q.id)) return false;
+    if (u.hide && pkOnTest(q, sel, famOn)) return false;
     if (!words.length) return true;
     const hay = [q.title, q.stem, q.topic, q.chapters, q.standards, TYPE_LABEL[q.type]].join(' ').toLowerCase();
     return words.every(w => hay.includes(w));
@@ -11744,7 +11795,7 @@ function pkCardHTML(q, on){
   const open = PK.open.has(q.id), pts = questionPoints(q), used = typeof usedCount === 'function' ? usedCount(q.id) : 0;
   return `<article class="pk-card t-${esc(q.type)}${open ? ' open' : ''}${on ? ' on' : ''}" data-pk-drag="bank" data-id="${esc(q.id)}">
     <div class="pk-card-h"><span class="pk-grip" aria-hidden="true">${PK_IC.grip}</span>
-      <button class="pk-card-t" data-act="pk-toggle" data-id="${esc(q.id)}" aria-expanded="${open}">${PK_IC.chev}<span class="pk-card-tt">${esc(q.title || 'Untitled question')}</span><span class="pk-card-m">${pkHeatTag(q)}<span class="pk-card-mt">${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${used ? ` · used ${used}×` : ''}</span></span></button>
+      <button class="pk-card-t" data-act="pk-toggle" data-id="${esc(q.id)}" aria-expanded="${open}">${PK_IC.chev}<span class="pk-card-tt">${esc(q.title || 'Untitled question')}</span><span class="pk-card-m">${pkHeatTag(q)}<span class="pk-card-mt">${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${used ? ` · used ${used}×` : ''}${!on && q.family && pkFamOn().has(q.family) ? ' · another version is on the test' : famSize(q) > 1 ? ` · ${famSize(q)} versions` : ''}</span></span></button>
       <button class="pk-add${on ? ' on' : ''}" data-act="${on ? 'pk-remove' : 'pk-add'}" data-id="${esc(q.id)}" aria-label="${on ? `Take “${esc(q.title)}” off the test` : `Add “${esc(q.title)}” to the test`}">${on ? PK_IC.check + 'On test' : PK_IC.plus + 'Add'}</button></div>
     ${open ? `<div class="pk-card-b">${pkPreviewHTML(q)}</div>` : ''}</article>`;
 }
@@ -11770,10 +11821,12 @@ Object.assign(ACT, {
   'pk-roll':b => { const id = b.dataset.id; PK.roll[id] = (PK.roll[id] || 0) + 1; pkCard(id); const x = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"] [data-act=pk-roll]`); if (x) x.focus({preventScroll:true}); },
   'pk-more':() => { PK.limit += 40; pkRenderResults(); },
   'pk-pull':() => {
-    const u = pkUI(), want = isObj(u.pull) ? u.pull : {}, sel = new Set(S.config.selected || []);
-    const cand = pkMatches().filter(q => !sel.has(q.id) && !q.retired), picked = [], got = [], short = [];
+    const u = pkUI(), want = isObj(u.pull) ? u.pull : {}, sel = new Set(S.config.selected || []), famOn = pkFamOn();
+    const cand = pkMatches().filter(q => !pkOnTest(q, sel, famOn) && !q.retired), picked = [], got = [], short = [];
     LEVELS.forEach(l => { const n = Math.max(0, Math.floor(+want[l] || 0)); if (!n) return;
-      const pool = shuffle(cand.filter(q => heatOf(q) === l), Math.random).slice(0, n); picked.push(...pool.map(q => q.id));
+      const pool = []; // one version of a problem at most
+      shuffle(cand.filter(q => heatOf(q) === l), Math.random).forEach(q => { if (pool.length >= n || (q.family && famOn.has(q.family))) return; pool.push(q); if (q.family) famOn.add(q.family); });
+      picked.push(...pool.map(q => q.id));
       if (pool.length) got.push(`${pool.length} ${l}`); if (pool.length < n) short.push(`${l} (${pool.length} of ${n})`); });
     if (!picked.length){ toast('No problems match those filters at that heat. Try another unit or clear a filter.', 'error'); return; }
     PK.flashScroll = true; const n = pkAddMany(picked);
@@ -11782,7 +11835,7 @@ Object.assign(ACT, {
   'pk-clear':() => { Object.assign(pkUI(), {q:'', topic:'', type:'', level:'', hide:false}); PK.limit = 40; renderCfg(); saveSoon(); },
   'pk-grp-all':b => { const u = pkUI(); u.open = isObj(u.open) ? u.open : {}; u.open[b.dataset.sec] = 1; renderCfg(); },
   'pk-top':() => { const pn = $('#cfg-panel'); if (pn) pn.scrollTo({top:0, behavior:'smooth'}); },
-  'pk-goto':b => { const el = $(`#preview .q[data-qid="${CSS.escape(b.dataset.id)}"]`); if (!el){ toast('It isn’t on this version. Sections may be drawing at random, or it’s on another version.'); return; } el.scrollIntoView({block:'center', behavior:'smooth'}); el.classList.remove('pk-flash'); void el.offsetWidth; el.classList.add('pk-flash'); },
+  'pk-goto':b => { const el = $(`#preview .q[data-qid="${CSS.escape(pvIdOf(b.dataset.id))}"]`); if (!el){ toast('It isn’t on this version. Sections may be drawing at random, or it’s on another version.'); return; } el.scrollIntoView({block:'center', behavior:'smooth'}); el.classList.remove('pk-flash'); void el.offsetWidth; el.classList.add('pk-flash'); },
   'pk-keep-order':() => { pkEnsureManual(); S.config.keepOrder = true; afterCfgChange(true); pkSay('Every version now keeps your order.'); },
   'pk-order':() => {
     const c = S.config;
@@ -11807,7 +11860,7 @@ document.addEventListener('input', e => {
 document.addEventListener('input', e => {
   const l = e.target.dataset && e.target.dataset.l; if (!l || !/^pk-pull-/.test(e.target.id)) return;
   const u = pkUI(); u.pull = isObj(u.pull) ? u.pull : {}; u.pull[l] = Math.max(0, Math.min(99, Math.floor(+e.target.value || 0)));
-  const sel = new Set(S.config.selected || []), cand = pkMatches().filter(q => !sel.has(q.id) && !q.retired);
+  const sel = new Set(S.config.selected || []), famOn = pkFamOn(), cand = pkMatches().filter(q => !pkOnTest(q, sel, famOn) && !q.retired);
   const tot = LEVELS.reduce((a, k) => a + Math.min(cand.filter(q => heatOf(q) === k).length, Math.max(0, Math.floor(+u.pull[k] || 0))), 0);
   const b = $('.pk-pull-go'); if (b){ b.disabled = !tot; b.innerHTML = PK_IC.plus + 'Add ' + tot; } saveSoon();
 });
@@ -11912,6 +11965,7 @@ function pkTarget(x, y, id){
   return null;
 }
 function pkDrop(kind, id, t){
+  if (kind === 'test') id = selIdOf(id); if (t && t.ref) t.ref = selIdOf(t.ref); // a level may print another version of a question
   PK.flashScroll = t.zone === 'tray' || t.zone === 'dock';
   if (t.zone === 'dock'){ pkPlace(id, null, null); return; }
   if (t.zone === 'tray'){ pkPlace(id, t.sec, t.before); return; }
@@ -14268,7 +14322,7 @@ const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-fa
 const PP_KINDS = [['numerical', 'Calculations'], ['choice', 'Multiple choice'], ['true-false', 'True or false'], ['fill-blank', 'Fill in the blank']];
 const ppKind = q => q.type === 'multiple-choice' || q.type === 'multi-select' ? 'choice' : q.type;
 function practiceData(qs, o){
-  const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => { const c = clone(q); delete c.rubric; delete c.boxes; if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } if (o.forLink && c.image && /^data:/.test(c.image.src || '') && c.image.src.length > 40000){ c.image = {mode:'none', src:''}; } return c; });
+  const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => { const c = clone(q); delete c.rubric; delete c.boxes; delete c.from; delete c.importedFrom; if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } if (o.forLink && c.image && /^data:/.test(c.image.src || '') && c.image.src.length > 40000){ c.image = {mode:'none', src:''}; } return c; });
   return {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items};
 }
 async function packPractice(obj){
@@ -14886,68 +14940,197 @@ Object.assign(ACT, {
   'study-guide':b => studyGuideDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null),
 });
 
-/* ---------- Share questions (and a test) with a colleague by link ---------- */
+/* ---------- Department sharing: questions (and a test) with a colleague, by link or file ----------
+   Each teacher keeps their own copy. A question you get remembers who shared it and what it said then (q.from),
+   so when they share again PhysGen can tell whose side changed. Nothing of yours is replaced without asking. */
 const SHARE_SITE = 'https://nick4marino-pixel.github.io/physgen/';
 const shareBase = () => siteURL() || SHARE_SITE;
-function shareClean(q){ const c = clone(q); ['retired', 'draft', 'stats', 'usedIn', 'favorite'].forEach(k => delete c[k]); return c; }
+const SHARE_SKIP = ['retired', 'draft', 'stats', 'usedIn', 'favorite', 'heatLock', 'importedFrom', 'from'];
+function shareClean(q){ const c = clone(q); SHARE_SKIP.forEach(k => delete c[k]); return c; }
+// what goes out: the question, plus where it came from if a colleague shared it with you first
+const shareOut = q => Object.assign(shareClean(q), q.from ? {from:clone(q.from)} : {});
+const canonJSON = v => Array.isArray(v) ? '[' + v.map(x => x === undefined ? 'null' : canonJSON(x)).join(',') + ']'
+  : v && typeof v === 'object' ? '{' + Object.keys(v).filter(k => v[k] !== undefined && typeof v[k] !== 'function').sort().map(k => JSON.stringify(k) + ':' + canonJSON(v[k])).join(',') + '}'
+  : (JSON.stringify(v) ?? 'null');
+// what a question says, leaving out where it lives (its id, its drawing's id) and your own marks on it
+function qCmp(q){ const c = shareClean(q); delete c.id; if (c.image && c.image.drawId) c.image = Object.assign({}, c.image, {drawId:''}); return c; }
+function qHash(q){ const s = canonJSON(qCmp(q)); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + '.' + s.length.toString(36); }
+// this teacher's own mark, so a question that comes back from a colleague is known as yours
+const myTid = () => { if (!S.meta.tid){ S.meta.tid = 't' + uid().slice(1); saveSoon(); } return S.meta.tid; };
+const fromName = f => (f && String(f.by || '').trim()) || 'a colleague';
+
 async function shareDialog(){
   if (S.dirty) regen();
   const onDoc = [...new Set(S.gen[0] ? S.gen[0].sections.flatMap(s => s.items.map(it => it.id)) : [])].map(id => S.bank.find(q => q.id === id)).filter(Boolean);
-  const pool0 = S.bank.filter(q => !q.retired);
-  const r = await modal({title:'Share with a colleague', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Makes a link that opens PhysGen with your questions ready to add to their bank. Nothing is uploaded: the questions are packed into the link itself. Grades and rosters are never included.</p>
+  const pool0 = S.bank.filter(q => !q.retired), lvN = l => pool0.filter(q => (q.level || '') === l).length;
+  const r = await modal({title:'Share with a colleague', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Makes a link, or a file, with your questions. Your colleague gets their own copy: what they change never changes yours, and PhysGen asks them before anything of theirs is replaced. Grades and rosters are never included.</p>
     <fieldset class="fld"><legend class="fld-l">What to share</legend><div class="grid gap-2">
       <label class="tog"><input type="radio" name="sh-src" value="test"${onDoc.length ? ' checked' : ' disabled'}><span>“${esc(S.config.title || 'This test')}”: its ${onDoc.length} questions and its setup, so they can open the same test</span></label>
-      <label class="tog"><input type="radio" name="sh-src" value="units"${onDoc.length ? '' : ' checked'}><span>Every question in these units</span></label></div></fieldset>
-    ${topicPickHTML(pool0, 'sh-t')}
-    <label class="tog"><input type="checkbox" id="sh-dr" checked>Include the Diagram studio drawings those questions use</label></div>`,
+      <label class="tog"><input type="radio" name="sh-src" value="units"${onDoc.length ? '' : ' checked'}><span>Questions from your bank, by unit</span></label></div></fieldset>
+    <div id="sh-units" class="grid gap-3"${onDoc.length ? ' hidden' : ''}>${topicPickHTML(pool0, 'sh-t')}
+      <details class="sh-more"><summary>Only some heat levels or standards</summary><div class="grid gap-3 mt-2">
+        <div class="flex gap-x-4 gap-y-1 flex-wrap">${LEVELS.concat('').map(l => `<label class="tog"><input type="checkbox" class="sh-l" value="${l}" checked>${l ? LEVEL_LABEL[l] : 'No heat level'} <span class="help">(${lvN(l)})</span></label>`).join('')}</div>
+        <label class="fld"><span class="fld-l">Only these standards (leave blank for all)</span><input class="inp" id="sh-std" placeholder="3.2.9-12.I, 3.2.9-12.J"></label></div></details></div>
+    <label class="tog"><input type="checkbox" id="sh-dr" checked>Include the Diagram studio drawings those questions use</label>
+    <label class="fld"><span class="fld-l">Your name, so they know who it’s from</span><input class="inp" id="sh-by" value="${esc(S.meta.me || '')}" autocomplete="name" placeholder="The name colleagues know you by"></label></div>`,
+    onOpen:root => { const sync = () => { const u = $('#sh-units', root); if (u) u.hidden = (($('[name=sh-src]:checked', root) || {}).value) !== 'units'; }; $$('[name=sh-src]', root).forEach(x => x.addEventListener('change', sync)); sync(); },
     actions:[{label:'Cancel', value:null}, {label:'Make link', kind:'primary', run:root => { const src = ($('[name=sh-src]:checked', root) || {}).value, ts = $$('.sh-t', root).filter(c => c.checked).map(c => c.value);
-      if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; } return {src, ts, dr:$('#sh-dr', root).checked}; }}]});
+      if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; }
+      const lv = new Set($$('.sh-l', root).filter(c => c.checked).map(c => c.value)), std = $('#sh-std', root).value.split(/[,;]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+      return {src, ts, lv, std, dr:$('#sh-dr', root).checked, by:$('#sh-by', root).value.trim().slice(0, 60)}; }}]});
   if (!r) return;
-  const qs = r.src === 'test' ? onDoc : pool0.filter(q => r.ts.includes(q.topic || 'General'));
+  if (r.by !== (S.meta.me || '')){ S.meta.me = r.by; saveSoon(); }
+  const stdOK = q => !r.std.length || String(q.standards || '').toLowerCase().split(/[,;]+/).map(x => x.trim()).some(x => r.std.includes(x));
+  const qs = r.src === 'test' ? onDoc : pool0.filter(q => r.ts.includes(q.topic || 'General') && r.lv.has(q.level || '') && stdOK(q));
+  if (!qs.length){ toast('No questions match those choices', 'error'); return; }
   const dIds = new Set(qs.map(q => q.image && q.image.mode === 'drawing' && q.image.drawId).filter(Boolean));
-  const pay = {kind:'physgen-share', v:1, title:r.src === 'test' ? (S.config.title || 'Shared test') : r.ts.join(', '), questions:qs.map(shareClean), drawings:r.dr ? (S.diagrams || []).filter(d => dIds.has(d.id)) : []};
+  const pay = {kind:'physgen-share', v:2, title:r.src === 'test' ? (S.config.title || 'Shared test') : r.ts.join(', '), by:r.by, tid:myTid(), at:new Date().toISOString(), questions:qs.map(shareOut), drawings:r.dr ? (S.diagrams || []).filter(d => dIds.has(d.id)) : []};
   if (r.src === 'test'){ const c = clone(effectiveCfg()); delete c.overrides; pay.config = c; }
   const code = await packPractice(pay), link = `${shareBase()}#share=${code}`;
-  await modal({title:'Your link is ready', wide:true, body:`<div class="grid gap-3"><p class="m-0"><b>${qs.length} question${qs.length === 1 ? '' : 's'}</b>${pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus the test setup' : ''}. Send this link by email or chat. When your colleague opens it, PhysGen asks before adding anything.</p>
+  await modal({title:'Your link is ready', wide:true, body:`<div class="grid gap-3"><p class="m-0"><b>${qs.length} question${qs.length === 1 ? '' : 's'}</b>${pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus the test setup' : ''}. Send this link by email or chat. When your colleague opens it, PhysGen shows them what’s new before adding anything.</p>
     <textarea class="inp mono" id="sh-link" readonly rows="4" style="font-size:12px">${esc(link)}</textarea>
-    <p class="help m-0">${link.length > 8000 ? 'This link is long. Some email programs cut long links, so if it doesn’t open, send the code as a file instead. ' : ''}They can also paste the link into Home ▸ “Open a link a colleague shared”.</p></div>`,
+    <p class="help m-0">${link.length > 8000 ? 'This link is long, and some email programs cut long links. If it doesn’t open, send the file instead. ' : ''}They can open the file with Backup and share ▸ Import questions, or paste the link into Home ▸ “Open a link a colleague shared”. If you share again after changing questions, their copies update, except ones they changed themselves: PhysGen asks them about those.</p></div>`,
     onOpen:root => { const f = $('#sh-link', root); f.onfocus = () => f.select(); },
     actions:[{label:'Download as a file', value:'file'}, {label:'Copy link', kind:'primary', value:'copy'}]}).then(async v => {
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
-      if (v === 'file') download((pay.title || 'shared').replace(/[^\w\- ]+/g, '').slice(0, 40) + '.physgen-share.json', JSON.stringify(pay), 'application/json'); });
+      if (v === 'file') download((pay.title || 'shared').replace(/[^\w\- ]+/g, '').slice(0, 40).trim() + '.physgen-share.json', JSON.stringify(pay), 'application/json'); });
+}
+
+/* ---------- Adding what a colleague shared: new, already here, updated, or changed on both sides ---------- */
+const MG_AREAS = [['Question type', ['type']], ['Title', ['title']], ['Question text', ['stem', 'hint']],
+  ['Answer', ['parts', 'options', 'answer', 'answerRule', 'answerForce', 'modelAnswer', 'items', 'pairs', 'labels', 'labelBank', 'wordBank', 'extraWords', 'distractors', 'order', 'leftTitle', 'rightTitle', 'criterion', 'explainFalse', 'explainChoice', 'scoring', 'shuffle', 'cols']],
+  ['Numbers', ['vars', 'constraint']], ['Points', ['points']], ['Picture', ['image', 'data']], ['Work space', ['boxes', 'fillPage', 'lines']],
+  ['Explanation and rubric', ['explanation', 'rubric']], ['Unit, heat and standards', ['topic', 'level', 'family', 'standards', 'chapters', 'courseLevels']]];
+function qDiffAreas(a, b){
+  const A = qCmp(a), B = qCmp(b), seen = new Set(), out = [];
+  MG_AREAS.forEach(([name, ks]) => { ks.forEach(k => seen.add(k)); if (ks.some(k => canonJSON(A[k]) !== canonJSON(B[k]))) out.push(name); });
+  if (Object.keys(A).concat(Object.keys(B)).some(k => !seen.has(k) && canonJSON(A[k]) !== canonJSON(B[k]))) out.push('Other settings');
+  return out;
+}
+/* For each shared question: find your copy of it, then sort it.
+   new: you don't have it. same: yours says the same. kept: they didn't change it since, you did, so yours stays.
+   update: they changed it and you didn't, so it can update. both: the two differ and PhysGen can't tell whose is newer, so you choose. */
+function mergePlan(pay){
+  const me = myTid(), tid = String(pay.tid || ''), used = new Set(), rows = [], have = new Map();
+  S.bank.forEach(q => { const h = qHash(q); if (!have.has(h)) have.set(h, q); });
+  (pay.questions || []).forEach(raw => {
+    if (!raw || typeof raw !== 'object' || (raw.stem == null && raw.title == null)) return;
+    let inc; try { inc = normalizeQuestion(clone(raw)); } catch { return; }
+    const f = isObj(raw.from) ? raw.from : null, incH = qHash(inc), free = q => !used.has(q.id);
+    let mine = null, base = null, how = 'id';
+    if (f && f.tid === me){ mine = S.bank.find(q => q.id === f.id) || null; if (mine){ base = f.h || null; how = 'yours'; } }
+    if (!mine && tid){ mine = S.bank.find(q => q.from && q.from.tid === tid && q.from.id === inc.id && free(q)) || null; if (mine){ base = mine.from.h || null; how = 'theirs'; } }
+    if (!mine){ mine = S.bank.find(q => q.id === inc.id && free(q)) || null; base = null; how = 'id'; }
+    if (mine) used.add(mine.id);
+    const row = {inc, incH, mine, how, kind:'new'}, twin = have.get(incH);
+    if (twin){ row.kind = 'same'; if (!mine || qHash(mine) !== incH) row.mine = twin; }   // you already have this exact version somewhere
+    else if (mine){ const myH = qHash(mine);
+      row.kind = myH === incH ? 'same' : base && incH === base ? 'kept' : base && myH === base && how === 'theirs' ? 'update' : 'both';
+      // you already kept yours over this exact version of theirs: don't ask again until they change it
+      if ((row.kind === 'both' || row.kind === 'update') && (S.meta.mgNo || {})[tid + '|' + inc.id] === incH) row.kind = 'kept';
+      if (row.kind === 'both'){ row.areas = qDiffAreas(mine, inc); row.pick = 'both'; row.edited = how === 'yours' && base && myH === base; } }
+    rows.push(row);
+  });
+  return {rows, by:String(pay.by || '').trim(), tid};
+}
+function mergeApply(plan, pay, o){
+  const now = new Date().toISOString(), dMap = {};
+  const dAdd = id => { if (id in dMap) return dMap[id]; const d = (pay.drawings || []).find(x => x && x.id === id); if (!d) return (dMap[id] = id);
+    const ex = (S.diagrams || []).find(x => x.id === d.id); if (ex && JSON.stringify(ex.els) === JSON.stringify(d.els)) return (dMap[id] = d.id);
+    const n = Object.assign(clone(d), {id:ex ? dgId() : d.id}); S.diagrams.push(n); return (dMap[id] = n.id); };
+  const prep = (r, id) => { const q = clone(r.inc); SHARE_SKIP.forEach(k => delete q[k]); q.id = id; q.from = {by:plan.by, tid:plan.tid, id:r.inc.id, h:r.incH, at:now}; if (q.image && q.image.mode === 'drawing' && q.image.drawId) q.image.drawId = dAdd(q.image.drawId); return q; };
+  const idMap = {}, n = {added:0, updated:0, both:0, kept:0, same:0}, done = new Set();
+  plan.rows.forEach(r => {
+    if (r.kind === 'new'){ const q = prep(r, S.bank.some(x => x.id === r.inc.id) ? uid() : r.inc.id); S.bank.push(q); idMap[r.inc.id] = q.id; n.added++; return; }
+    if (r.kind === 'same' || r.kind === 'kept'){ idMap[r.inc.id] = r.mine.id; n.same++; return; }
+    let pick = r.kind === 'update' ? (o.updates === false ? 'mine' : 'theirs') : r.pick;
+    if (pick === 'theirs' && done.has(r.mine.id)) pick = 'both';
+    if (pick === 'theirs'){ done.add(r.mine.id); const q = prep(r, r.mine.id); ['retired', 'favorite', 'stats', 'usedIn', 'heatLock'].forEach(k => { if (r.mine[k] !== undefined) q[k] = r.mine[k]; }); S.bank[S.bank.indexOf(r.mine)] = q; idMap[r.inc.id] = q.id; n.updated++; return; }
+    if (pick === 'both'){ const q = prep(r, uid()); S.bank.splice(S.bank.indexOf(r.mine) + 1, 0, q); idMap[r.inc.id] = q.id; n.both++; return; }
+    idMap[r.inc.id] = r.mine.id; n.kept++;
+    S.meta.mgNo = Object.assign({}, S.meta.mgNo, {[plan.tid + '|' + r.inc.id]:r.incH});
+  });
+  if (Object.keys(dMap).length) drawSync();
+  return {idMap, n};
+}
+// marks the words that differ: struck out in yours, highlighted in theirs
+function wordDiff(a, b){
+  const A = String(a).split(/(\s+)/).filter(x => x !== ''), B = String(b).split(/(\s+)/).filter(x => x !== ''), n = A.length, m = B.length;
+  if (n * m > 250000) return [esc(a), esc(b)];
+  const L = Array.from({length:n + 1}, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const sp = t => /^\s+$/.test(t), del = t => sp(t) ? esc(t) : `<del class="mg-del">${esc(t)}</del>`, ins = t => sp(t) ? esc(t) : `<ins class="mg-ins">${esc(t)}</ins>`;
+  let i = 0, j = 0, oa = '', ob = '';
+  while (i < n && j < m){ if (A[i] === B[j]){ oa += esc(A[i]); ob += esc(B[j]); i++; j++; } else if (L[i + 1][j] >= L[i][j + 1]) oa += del(A[i++]); else ob += ins(B[j++]); }
+  while (i < n) oa += del(A[i++]); while (j < m) ob += ins(B[j++]);
+  return [oa.replace(/<\/del>(\s+)<del class="mg-del">/g, '$1'), ob.replace(/<\/ins>(\s+)<ins class="mg-ins">/g, '$1')];
+}
+function qAnswerLine(q){
+  const t = s => plainText(s).slice(0, 90);
+  if (q.type === 'numerical') return (q.parts || []).map((p, i) => `(${String.fromCharCode(97 + i)}) ${p.kind === 'short' ? 'written answer' : p.kind === 'choice' ? t(((p.options || []).find(x => x.correct) || {}).text) : (p.expr || '?') + (p.units ? ' ' + p.units : '')}`).join('   ');
+  if (q.type === 'true-false') return q.answer ? 'True' : 'False';
+  if (Array.isArray(q.options)) return q.options.filter(x => x.correct).map(x => t(x.text)).join(', ');
+  return t(q.modelAnswer || q.answer || '');
+}
+async function mergeReview(pay, o = {}){
+  const plan = mergePlan(pay), R = plan.rows;
+  if (!R.length){ toast('No questions found in what was shared', 'error'); return null; }
+  const of = k => R.filter(r => r.kind === k), nNew = of('new'), nSame = of('same').length + of('kept').length, nUpd = of('update'), both = of('both');
+  const who = plan.by || 'A colleague', whoQ = plan.by ? esc(plan.by) : 'they', nd = (pay.drawings || []).length;
+  const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const byUnit = rows => { const m = new Map(); rows.forEach(r => { const u = r.inc.topic || 'General'; m.set(u, (m.get(u) || 0) + 1); }); return [...m].map(([u, k]) => `${esc(u)} <span class="help">(${k})</span>`).join(' · '); };
+  const meta = q => `${fmtNum(questionPoints(q))} pt${questionPoints(q) === 1 ? '' : 's'}${q.level ? ' · ' + LEVEL_LABEL[q.level] : ''}${q.topic ? ' · ' + q.topic : ''}`;
+  const cmpCols = (r, lb) => { const a = r.mine, b = r.inc, tt = wordDiff(a.title || '', b.title || ''), st = wordDiff(plainText(a.stem).slice(0, 700) || '(no question text)', plainText(b.stem).slice(0, 700) || '(no question text)'), an = wordDiff(qAnswerLine(a), qAnswerLine(b)), mt = wordDiff(meta(a), meta(b));
+    const col = (lbl, k) => `<div><b>${lbl}</b>${(a.title || '') !== (b.title || '') ? `<p class="m-0 help">Title: ${tt[k]}</p>` : ''}<p class="m-0">${st[k]}</p>${qAnswerLine(a) || qAnswerLine(b) ? `<p class="help m-0 mt-1">Answer: ${an[k]}</p>` : ''}<p class="help m-0 mt-1">${mt[k]}</p></div>`;
+    return col('Yours', 0) + col(lb, 1); };
+  const conflict = (r, i) => `<div class="mg-c" data-i="${i}"><div class="mg-ct"><b>${esc(r.mine.title || 'Untitled')}</b><span class="help">${esc(r.inc.topic || 'General')}${r.areas.length ? ' · Different: ' + esc(r.areas.join(', ').toLowerCase().replace(/^./, c => c.toUpperCase())) : ''}${r.edited ? ` · ${whoQ} edited your question` : ''}</span></div>
+      <div class="seg mg-seg" role="group" aria-label="What to keep for ${esc(r.mine.title || 'this question')}">${[['mine', 'Keep mine'], ['theirs', 'Use theirs'], ['both', 'Keep both']].map(([v, l]) => `<button type="button" data-mg="${v}" aria-pressed="${r.pick === v}">${l}</button>`).join('')}</div>
+      <details class="mg-cmp"><summary>Compare</summary><div class="mg-cols">${cmpCols(r, plan.by ? esc(plan.by) + '’s' : 'Theirs')}</div></details></div>`;
+  const res = await modal({title:`${who} shared ${pay.title ? '“' + String(pay.title).slice(0, 60) + '”' : 'questions'} with you`, wide:true, body:`<div class="grid gap-3 mg">
+    <p class="m-0">${pl(R.length, 'question')}${nd ? ` and ${pl(nd, 'drawing')}` : ''}${pay.config ? ', plus a test setup' : ''}.</p>
+    <div class="mg-sum">
+      ${nNew.length ? `<div class="mg-row"><span class="mg-ic new" aria-hidden="true">+</span><div><b>${pl(nNew.length, 'new question')}</b> will be added to your bank.<div class="help mt-1">${byUnit(nNew)}</div></div></div>` : ''}
+      ${nUpd.length ? `<label class="mg-row"><span class="mg-ic upd" aria-hidden="true">↻</span><span><input type="checkbox" id="mg-upd" checked> <b>Update ${pl(nUpd.length, 'question')}</b> ${whoQ} changed since sharing ${nUpd.length === 1 ? 'it' : 'them'} with you. You hadn’t edited ${nUpd.length === 1 ? 'it' : 'them'}.</span></label>` : ''}
+      ${nSame ? `<div class="mg-row"><span class="mg-ic same" aria-hidden="true">=</span><span><b>${pl(nSame, 'question')}</b> you already have. ${nSame === 1 ? 'It stays' : 'They stay'} as ${nSame === 1 ? 'it is' : 'they are'}.</span></div>` : ''}
+      ${both.length ? `<div class="mg-row"><span class="mg-ic both" aria-hidden="true">!</span><span><b>${pl(both.length, 'question')}</b> ${both.length === 1 ? 'differs' : 'differ'} from your version. Choose what to keep below.</span></div>` : ''}
+    </div>
+    ${both.length ? `<fieldset class="fld mg-both"><legend class="fld-l">${both.length === 1 ? 'This question differs' : 'These differ'} from yours</legend>
+      ${both.length > 1 ? `<div class="help mb-2">For all of them: <button type="button" class="linkbtn" data-mg-all="mine">Keep mine</button> · <button type="button" class="linkbtn" data-mg-all="theirs">Use theirs</button> · <button type="button" class="linkbtn" data-mg-all="both">Keep both</button></div>` : ''}
+      <div class="mg-list">${both.map(conflict).join('')}</div>
+      <p class="help m-0 mt-2">Keep both adds theirs next to yours, marked with ${whoQ === 'they' ? 'who shared it' : 'their name'}.</p></fieldset>` : ''}
+    ${pay.config ? '<label class="tog"><input type="checkbox" id="mg-open" checked>Open their test in the generator</label>' : ''}
+    <p class="help m-0">These become your own copies: edit them freely. Anything added here can be undone right after.</p></div>`,
+    onOpen:root => {
+      const set = (c, v) => { both[+c.dataset.i].pick = v; $$('[data-mg]', c).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mg === v))); };
+      $$('.mg-c', root).forEach(c => $$('[data-mg]', c).forEach(b => b.onclick = () => set(c, b.dataset.mg)));
+      $$('[data-mg-all]', root).forEach(b => b.onclick = () => $$('.mg-c', root).forEach(c => set(c, b.dataset.mgAll)));
+    },
+    actions:[{label:'Not now', value:null}, {label:nNew.length || nUpd.length || both.length ? 'Add to my bank' : 'OK', kind:'primary', run:root => ({updates:!$('#mg-upd', root) || $('#mg-upd', root).checked, open:!!($('#mg-open', root) || {}).checked})}]});
+  if (!res) return null;
+  return bigRun(['Shared questions added', 'adding shared questions', 'Your question bank is back the way it was'], async () => {
+    const {idMap, n} = mergeApply(plan, pay, res);
+    S.dirty = true; S.statsDirty = true; saveSoon();
+    const parts = [n.added && `added ${pl(n.added, 'question')}`, n.updated && `updated ${pl(n.updated, 'question')}`, n.both && `kept both versions of ${pl(n.both, 'question')}`].filter(Boolean);
+    const msg = parts.length ? parts.join(', ').replace(/^./, c => c.toUpperCase()) : 'Nothing new: you already had all of these';
+    if (res.open && pay.config){ if (await keepCurrent()){ const c = clone(pay.config); c.selected = (c.selected || []).map(id => idMap[id] || id); const as = {}; Object.keys(c.assign || {}).forEach(k => { as[idMap[k] || k] = c.assign[k]; }); c.assign = as; startDoc(c); } }
+    else afterBankChange(true);
+    toast(msg, parts.length ? 'success' : '');
+    return n;
+  });
 }
 async function shareReceive(code){
   let pay; try { pay = typeof code === 'string' ? await unpackPractice(code) : code; } catch { pay = null; }
+  if (history.replaceState && /^#share=/.test(location.hash)) history.replaceState(null, '', location.href.split('#')[0]);
   if (!pay || pay.kind !== 'physgen-share' || !Array.isArray(pay.questions)){ toast('That share link is incomplete. Ask for it again.', 'error'); return; }
-  const have = new Map(S.bank.map(q => [q.id, q])), same = pay.questions.filter(q => have.has(q.id) && JSON.stringify(shareClean(have.get(q.id))) === JSON.stringify(shareClean(normalizeQuestion(clone(q))))).length;
-  const r = await modal({title:`Shared with you: ${esc(pay.title || 'questions')}`, wide:true, body:`<div class="grid gap-2"><p class="m-0"><b>${pay.questions.length} question${pay.questions.length === 1 ? '' : 's'}</b>${pay.drawings && pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus a test setup' : ''}.${same ? ` ${same} ${same === 1 ? 'is' : 'are'} already in your bank.` : ''}</p>
-    <div style="max-height:36vh;overflow:auto" class="grid gap-1">${pay.questions.map(q => `<div class="help">• ${esc(q.title || 'Untitled')} <span>(${esc(q.topic || 'General')})</span></div>`).join('')}</div>
-    ${pay.config ? '<label class="tog"><input type="checkbox" id="sr-open" checked>Open their test in the generator</label>' : ''}
-    <p class="help m-0">New questions are added to your bank. A question with the same name tag as one of yours but different content is added as a copy, so nothing of yours is replaced.</p></div>`,
-    actions:[{label:'Not now', value:null}, {label:'Add to my bank', kind:'primary', run:root => ({open:!!($('#sr-open', root) || {}).checked})}]});
-  if (history.replaceState) history.replaceState(null, '', location.href.split('#')[0]);
-  if (!r) return;
-  const dMap = {};
-  (pay.drawings || []).forEach(d => { const ex = (S.diagrams || []).find(x => x.id === d.id); if (ex && JSON.stringify(ex.els) === JSON.stringify(d.els)){ dMap[d.id] = d.id; return; } const n = Object.assign(clone(d), {id:ex ? dgId() : d.id}); S.diagrams.push(n); dMap[d.id] = n.id; });
-  drawSync();
-  const idMap = {}; let added = 0;
-  pay.questions.forEach(raw => { const q = normalizeQuestion(clone(raw)); if (q.image && q.image.drawId && dMap[q.image.drawId]) q.image.drawId = dMap[q.image.drawId];
-    const ex = have.get(q.id);
-    if (ex && JSON.stringify(shareClean(ex)) === JSON.stringify(shareClean(q))){ idMap[raw.id] = ex.id; return; }
-    if (ex) q.id = uid();
-    S.bank.push(q); idMap[raw.id] = q.id; added++; });
-  S.dirty = true; saveSoon();
-  if (r.open && pay.config){ if (!await keepCurrent()) return; const c = clone(pay.config); c.selected = (c.selected || []).map(id => idMap[id] || id); const as = {}; Object.keys(c.assign || {}).forEach(k => { as[idMap[k] || k] = c.assign[k]; }); c.assign = as; startDoc(c); }
-  else if (S.ui.ws === 'bank') renderBank();
-  toast(`Added ${added} question${added === 1 ? '' : 's'}${pay.drawings && pay.drawings.length ? ' and their drawings' : ''}`, 'success');
+  return mergeReview(pay, {source:'link'});
 }
 async function shareOpenDialog(){
-  const r = await modal({title:'Open a shared link', body:`<div class="grid gap-2"><p class="help m-0">Paste the link a colleague sent you.</p><textarea class="inp mono" id="so-l" rows="4" style="font-size:12px"></textarea></div>`,
+  const r = await modal({title:'Open a shared link', body:`<div class="grid gap-2"><p class="help m-0">Paste the link a colleague sent you. PhysGen shows you what’s new before it adds anything.</p><textarea class="inp mono" id="so-l" rows="4" style="font-size:12px"></textarea></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Open', kind:'primary', run:root => $('#so-l', root).value.trim() || null}]});
   if (!r) return;
   if (/^\s*\{/.test(r)){ try { return shareReceive(JSON.parse(r)); } catch {} }
   const m = /#share=([A-Za-z0-9_-]+)/.exec(r) || /^([A-Za-z0-9_-]{20,})$/.exec(r); if (!m){ toast('That doesn’t look like a PhysGen share link', 'error'); return; }
-  shareReceive(m[1]);
+  return shareReceive(m[1]);
 }
 if (/^#share=/.test(location.hash)){ const code = location.hash.slice(7); const wait = () => S.config && S.ui && S.ui.ws ? shareReceive(code) : setTimeout(wait, 250); setTimeout(wait, 600); }
 Object.assign(ACT, {share:() => shareDialog(), 'share-open':() => shareOpenDialog()});
@@ -15017,6 +15200,237 @@ setTimeout(themeLabel, 0);
   document.addEventListener('focusin', e => { const el = target(e); if (el && el.matches(':focus-visible')) timer = setTimeout(() => show(el), 250); }, true);
   document.addEventListener('focusout', hide, true);
 })();
+
+/* ---------- Mild, medium and spicy versions of the same question ----------
+   Versions share a family (q.family). Each class level uses the version closest to its heat (Class levels in the
+   generator: Regular takes the mild one, AP the spicy one), so every class still gets the same problems.
+   A version never changes the question type, so it stays in the same section of the test. */
+const HEAT_ORDER = ['mild', 'medium', 'spicy'];
+const heatLv = q => (q && q.level) || 'medium';                       // no heat level reads as medium
+const heatRank = q => HEAT_ORDER.indexOf(heatLv(q));
+const famOf = q => !q ? [] : q.family ? S.bank.filter(x => x.family === q.family) : [q];
+const famSize = q => q && q.family ? S.bank.reduce((n, x) => n + (x.family === q.family && !x.retired ? 1 : 0), 0) : 1;
+const heatStep = (q, dir) => HEAT_ORDER[Math.max(0, Math.min(2, heatRank(q) + dir))];
+const famAt = (q, lvl) => famOf(q).find(x => x !== q && heatLv(x) === lvl && !x.retired);
+
+// A formula as it reads in a stem: ½mv², mg sin θ, v/(2a). Only the tags a stem allows (i, sub, sup).
+function exprPlain(src, max = 60){
+  let ast; try { ast = Expr.compile(String(src || '')); } catch { return ''; }
+  const wrap = (x, need) => x.p < need ? `(${x.h})` : x.h;
+  const R = n => {
+    switch (n.t){
+      case 'g': return {h:'<i>g</i>', p:9};
+      case 'num': { if (n.v === 9.8 || n.v === 9.81) return {h:'<i>g</i>', p:9}; if (n.v === 0.5) return {h:'½', p:9, k:'n'}; const h = fmtNum(n.v); return {h, p:/×/.test(h) ? 2.5 : n.v < 0 ? 3 : 9, k:'n'}; }
+      case 'var': { if (n.n === 'pi') return {h:'π', p:9}; if (/^ans_/.test(n.n)) return {h:`(your answer to (${esc(n.n.slice(4))}))`, p:9};
+        const h = symHTML(n.n), base = (/<i>([^<]*)<\/i>/.exec(h) || [, n.n])[1]; return {h, p:9, k:[...base].length > 1 ? 'w' : 's'}; }
+      case 'neg': { const a = R(n.a); return {h:'−' + wrap(a, 4), p:3}; }
+      case 'call': { const a = n.args.map(R), a0 = a[0] || {h:'', p:9}, f = n.n, tr = /^(a?)(sin|cos|tan)d?$/.exec(f);
+        if (tr) return tr[1] ? {h:`${tr[2]}<sup>−1</sup>(${a0.h})`, p:9} : {h:`${tr[2]} ${wrap(a0, 9)}`, p:3, k:'f'};
+        if (f === 'sqrt') return {h:`√${a0.p >= 9 ? a0.h : '(' + a0.h + ')'}`, p:9};
+        if (f === 'abs') return {h:`|${a0.h}|`, p:9};
+        if (f === 'pow' && a[1]) return {h:`${wrap(a0, 9)}<sup>${a[1].h}</sup>`, p:4};
+        return {h:`${esc(f)}(${a.map(x => x.h).join(', ')})`, p:9}; }
+      case 'bin': {
+        if (n.op === '*'){ const fs = []; const flat = x => x.t === 'bin' && x.op === '*' ? (flat(x.a), flat(x.b)) : fs.push(R(x)); flat(n);
+          // numbers first (½mv², not m½v²), then the symbols side by side
+          fs.sort((x, y) => (y.k === 'n') - (x.k === 'n'));
+          let h = ''; fs.forEach((x, i) => { const pv = fs[i - 1];
+            if (pv){ if ((x.k === 'n' && pv.k === 'n') || x.k === 'w' || pv.k === 'w') h += '·'; else if (x.k === 'f' || pv.k === 'f') h += ' '; }
+            h += x.p < 2 || x.p === 2.5 ? `(${x.h})` : x.h; });
+          return {h, p:2}; }
+        const a = R(n.a), b = R(n.b);
+        if (n.op === '/') return {h:`${wrap(a, 2)}/${wrap(b, 4)}`, p:2.5};
+        if (n.op === '^') return {h:`${wrap(a, 9)}<sup>${b.h}</sup>`, p:4};
+        if (n.op === '+') return {h:`${a.h} + ${b.h}`, p:1};
+        if (n.op === '-') return {h:`${a.h} − ${wrap(b, 2)}`, p:1};
+        return {h:'', p:9, bad:1};
+      }
+    }
+    return {h:'', p:9, bad:1};
+  };
+  const out = R(ast);
+  return out.bad || !out.h || out.h.replace(/\(your answer to \([^)]*\)\)/g, 'A').replace(/<[^>]+>/g, '').length > max ? '' : out.h;
+}
+// What a quantity is called, from its unit
+const QTY_BY_UNIT = {kg:'mass', g:'mass', 'm/s':'speed', 'km/h':'speed', 'm/s²':'acceleration', 'm/s^2':'acceleration', m:'distance', cm:'distance', km:'distance', s:'time', N:'force', 'N/m':'spring constant', J:'energy', W:'power', V:'voltage', 'Ω':'resistance', A:'current', Hz:'frequency', C:'charge', Pa:'pressure', 'kg·m/s':'momentum', 'N·s':'impulse'};
+function varUnit(q, v){
+  if (v.unit) return String(v.unit).trim();
+  const m = new RegExp('\\{\\s*' + v.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\}\\s*([A-Za-zΩ°/·²³^0-9]+)').exec(q.stem || '');
+  return m ? m[1].replace(/[.,;:]$/, '') : '';
+}
+// "If m were doubled, what happens to (a)?" with the right answer worked out from the formula itself
+const FACTORS = [[0.125, 'It becomes ⅛ as large'], [0.25, 'It becomes ¼ as large'], [0.5, 'It is cut in half'], [Math.SQRT1_2, 'It becomes about 0.71 times as large (1/√2)'], [1, 'It stays the same'], [Math.SQRT2, 'It becomes about 1.41 times as large (√2)'], [2, 'It doubles'], [4, 'It becomes 4 times as large'], [8, 'It becomes 8 times as large']];
+function heatWhatIf(q){
+  if (/unit|measur|conver/i.test(q.topic || '')) return null; // "if the length doubles, the converted length doubles" teaches nothing
+  const pi = (q.parts || []).findIndex(p => !p.kind && String(p.expr || '').trim()); if (pi < 0) return null;
+  const p = q.parts[pi], sc = Object.create(null), vars = (q.vars || []).filter(v => v && v.name && !isWordVar(v) && v.min !== '' && isFinite(+v.min));
+  vars.forEach(v => { const a = +v.min, b = v.max === '' || v.max == null || !isFinite(+v.max) ? a : +v.max; sc[v.name] = (a + b) / 2 || a || 1; });
+  let base; try { base = Expr.evaluate(p.expr, sc); } catch { return null; }
+  if (!isFinite(base) || !base) return null;
+  const used = new Set((String(p.expr).match(/[A-Za-z_][A-Za-z0-9_]*/g) || [])), nIds = Expr.identifiers(p.expr).length;
+  let best = null;
+  vars.filter(v => used.has(v.name) && !/^(theta|th|phi|alpha|beta|angle|ang)\d*$/i.test(v.name)).forEach(v => {
+    const u = varUnit(q, v); if (u === '°' || /deg/i.test(u)) return;
+    let r; try { r = Expr.evaluate(p.expr, Object.assign(Object.create(null), sc, {[v.name]:sc[v.name] * 2})) / base; } catch { return; }
+    const f = FACTORS.find(x => Math.abs(r - x[0]) < 1e-6 * Math.max(1, x[0])); if (!f || (nIds < 2 && f[0] === 2)) return; // one input that just doubles the answer teaches nothing
+    const score = (f[0] !== 1 ? 4 : 0) + (f[0] !== 1 && f[0] !== 2 && f[0] !== 0.5 ? 2 : 0) + (QTY_BY_UNIT[u] ? 1 : 0); // a square or an inverse beats a straight proportion
+    if (!best || score > best.score) best = {v, u, f, score};
+  });
+  if (!best) return null;
+  // wrong choices: the inverse (half for double), "stays the same", then the nearest factor
+  const i = FACTORS.indexOf(best.f), lg = j => Math.log2(FACTORS[j][0]);
+  const dis = [1, 2, 4, 6, 7].filter(j => j !== i).sort((a, b) => (b === 8 - i) - (a === 8 - i) || (b === 4) - (a === 4) || Math.abs(lg(a) - lg(i)) - Math.abs(lg(b) - lg(i)) || b - a);
+  const pickOpts = [i, ...dis.slice(0, 3)].sort((a, b) => a - b);
+  const qty = QTY_BY_UNIT[best.u], clash = best.v.name === String(p.label || 'a'); // "the acceleration (a)" next to "your answer to (a)" would confuse
+  const what = qty ? (clash ? `the ${qty}` : `the ${qty} (${symHTML(best.v.name)})`) : symHTML(best.v.name);
+  const labels = new Set(q.parts.map(x => String(x.label || ''))); let lb = q.parts.length; while (labels.has(String.fromCharCode(97 + lb))) lb++;
+  return {label:String.fromCharCode(97 + lb), kind:'choice', prompt:`If ${what} were doubled and nothing else changed, what would happen to your answer to (${esc(p.label || 'a')})?`,
+    options:pickOpts.map(j => ({text:FACTORS[j][1], correct:j === i})), points:''};
+}
+const heatTitle = (t, lvl) => String(t || 'Untitled question').replace(/\s*\((mild|medium|spicy)\)$/i, '') + ` (${LEVEL_LABEL[lvl]})`;
+// A new version one step milder (dir -1) or spicier (dir +1). Returns {q, did:[what changed], none:true if nothing could be changed automatically}
+function heatVersion(q0, dir){
+  const lvl = heatStep(q0, dir), q = clone(q0), did = [];
+  ['from', 'stats', 'usedIn', 'favorite', 'heatLock', 'importedFrom', 'retired'].forEach(k => delete q[k]);
+  q.id = uid(); q.level = lvl; q.family = q0.family || q0.id; q.draft = true; q.title = heatTitle(q0.title, lvl);
+  const addStem = s => { q.stem = String(q.stem || '').replace(/\s+$/, '') + '\n' + s; };
+  const own = String(q.hint || '').trim();
+  if (dir < 0 && own){ addStem(`<b>Hint:</b> ${own}`); q.hint = ''; did.push('your hint prints with the question'); }
+  if (dir > 0 && own){ q.hint = ''; did.push('no hint'); }
+  if (q.type === 'numerical'){
+    const calc = (q.parts || []).filter(p => !p.kind && String(p.expr || '').trim());
+    if (dir < 0){
+      if (!own){ const eqs = calc.slice(0, 2).filter(p => Expr.identifiers(p.expr).length).map(p => [p, exprPlain(p.expr, 30)]).filter(x => x[1]);
+        if (eqs.length){ addStem(`<b>Hint:</b> ${eqs.map(([p, h]) => `use ${h}${q.parts.length > 1 ? ` for (${esc(p.label)})` : ''}`).join('; ')}.`); did.push('the equation to use is given'); } }
+      // friendlier numbers: whole numbers where the range allows it
+      const before = clone(q.vars || []); let whole = 0;
+      (q.vars || []).forEach(v => { if (!v || isWordVar(v) || v.min === '' || v.max === '' || v.max == null) return; const a = +v.min, b = +v.max; if (!isFinite(a) || !isFinite(b) || b - a < 3 || a < 1) return;
+        if ((+v.decimals || 0) > 0 || (+v.step > 0 && +v.step < 1)){ v.min = Math.ceil(a); v.max = Math.floor(b); v.step = 1; v.decimals = 0; whole++; } });
+      if (whole){ let bad = false; try { const i = instantiate(normalizeQuestion(clone(q)), mulberry32(3)); bad = (i.errors || []).length > 0; } catch { bad = true; }
+        if (bad) q.vars = before; else did.push('whole-number values'); }
+    } else {
+      let w = heatWhatIf(q), what = 'a new part: what happens if one quantity doubles';
+      if (!w && calc[0] && !/unit|measur|conver/i.test(q.topic || '')){ // or: the answer to (a) as an expression, before any numbers
+        const p = calc[0], ids = Expr.identifiers(p.expr).filter(n => !/^ans_/.test(n)), model = exprPlain(p.expr);
+        if (ids.length >= 2 && model){ const syms = ids.map(symHTML), g = /\bg\b|9\.81?\b/.test(p.expr) ? ['<i>g</i>'] : [], all = syms.concat(g);
+          const labels = new Set(q.parts.map(x => String(x.label || ''))); let lb = q.parts.length; while (labels.has(String.fromCharCode(97 + lb))) lb++;
+          w = {label:String.fromCharCode(97 + lb), kind:'short', prompt:`Write your answer to (${esc(p.label || 'a')}) as an expression using only ${all.length > 1 ? all.slice(0, -1).join(', ') + ' and ' + all[all.length - 1] : all[0]}, with no numbers.`, model, lines:2, points:''};
+          what = 'a new part: the answer as an expression, before the numbers'; }
+      }
+      if (w){
+        // the total stays the same: when every part has points, the new part takes one from the biggest part
+        const pp = q.parts.filter(p => p.points !== '' && p.points != null && isFinite(+p.points));
+        if (pp.length === q.parts.length){ const big = pp.reduce((a, b) => +b.points > +a.points ? b : a); w.points = 1; if (+big.points >= 2) big.points = +big.points - 1; else what += ' (worth 1 more point)'; }
+        q.parts.push(w); did.push(what);
+      }
+    }
+  } else if (q.type === 'multiple-choice' || q.type === 'multi-select'){
+    const right = (q.options || []).filter(o => o.correct), wrong = (q.options || []).filter(o => !o.correct);
+    if (dir < 0){
+      if (q.type === 'multiple-choice' && wrong.length > 2){ const keep = new Set([...wrong].sort((a, b) => !!b.why - !!a.why).slice(0, 2)); q.options = q.options.filter(o => o.correct || keep.has(o)); did.push('three choices instead of ' + (right.length + wrong.length)); }
+      if (q.type === 'multi-select' && !/\(choose \d+\)/i.test(q.stem)){ addStem(`(Choose ${right.length}.)`); did.push('it says how many to choose'); }
+      if (q.explainChoice){ q.explainChoice = false; did.push('no explanation lines'); }
+    } else {
+      if (q.type === 'multi-select' && /\s*\(choose \d+\.?\)/i.test(q.stem)){ q.stem = q.stem.replace(/\s*\(choose \d+\.?\)/i, ''); did.push('it no longer says how many to choose'); }
+      if (!q.explainChoice){ q.explainChoice = true; did.push(q.type === 'multi-select' ? 'students explain their choices' : 'students explain their choice'); }
+    }
+  } else if (q.type === 'true-false'){
+    if (dir > 0 && !q.explainFalse){ q.explainFalse = true; did.push('if false, students explain why'); }
+    if (dir < 0 && q.explainFalse){ q.explainFalse = false; did.push('no explanation lines'); }
+  } else if (q.type === 'fill-blank'){
+    if (dir < 0 && !q.wordBank){ q.wordBank = true; did.push('a word bank'); }
+    if (dir > 0 && q.wordBank){ q.wordBank = false; q.extraWords = ''; did.push('no word bank'); }
+  } else if (q.type === 'label-diagram'){
+    if (dir < 0 && !q.labelBank){ q.labelBank = true; did.push('the labels are listed to choose from'); }
+    if (dir > 0 && q.labelBank){ q.labelBank = false; did.push('no list of labels'); }
+  } else if (q.type === 'short-answer'){
+    if (dir > 0){ addStem('Support your answer with an equation or a calculation.'); q.lines = Math.max(+q.lines || 4, 6); did.push('students back it up with an equation or numbers'); }
+  }
+  return {q:normalizeQuestion(q), did, none:!did.length};
+}
+// Make the version and put it right after the question in the bank. On a test, o.swap uses it there.
+function heatMake(id, dir, o = {}){
+  const q0 = S.bank.find(q => q.id === id); if (!q0) return null;
+  const lvl = heatStep(q0, dir); if (lvl === heatLv(q0)){ toast(dir < 0 ? 'This is already the mildest version' : 'This is already the spiciest version'); return null; }
+  const ex = famAt(q0, lvl); if (ex){ toast(`There’s already a ${LEVEL_LABEL[lvl].toLowerCase()} version: “${ex.title}”`); return ex; }
+  const r = heatVersion(q0, dir);
+  if (!q0.family) q0.family = q0.id;
+  S.bank.splice(S.bank.indexOf(q0) + 1, 0, r.q);
+  return r;
+}
+// The test uses another version of a problem in place of the one it has (points set on the test go with it)
+function heatSwapOnTest(fromId, toId){
+  const c = S.config; c.selected = (c.selected || []).map(x => x === fromId ? toId : x);
+  [c.assign, c.ptsQ].forEach(m => { if (m && m[fromId] != null){ m[toId] = m[fromId]; delete m[fromId]; } });
+  Object.values(c.heatPin || {}).forEach(m => { if (m && m[fromId] != null){ m[toId] = m[fromId]; delete m[fromId]; } });
+}
+// One class level uses another version of a problem (the test's own choice stays for the other levels)
+function heatPinSet(k, src, ver){ const c = S.config; c.heatPin = c.heatPin || {}; const m = c.heatPin[k] = c.heatPin[k] || {}; m[src] = ver; }
+// The question on the test that a printed question stands for (a level may print another version of it)
+function selIdOf(id){
+  const sel = S.config.selected || []; if (!id || sel.includes(id)) return id;
+  for (const v of S.gen || []) for (const s of v.sections) for (const it of s.items) if (it.id === id && it.srcId) return it.srcId;
+  return id;
+}
+// The printed question for a question on the test, on the version showing
+function pvIdOf(id){
+  const v = typeof curVer === 'function' ? curVer() : null; if (!v) return id;
+  for (const s of v.sections) for (const it of s.items) if (it.id === id || it.srcId === id) return it.id;
+  return id;
+}
+const heatDidText = r => r.none ? 'PhysGen couldn’t change this kind of question by itself, so edit the new version to change how hard it is.' : `New version: ${r.did.join(', ')}. Check it, then mark it reviewed.`;
+const lvlNames = () => { const L = S.config.levelSet || {}; return COURSE_LEVELS.map(([k]) => [k, levelOf({courseLevel:k, levelSet:L}) || {}]); };
+// In the question editor: the family, and buttons to make the missing versions
+function heatVerHTML(q){
+  const fam = famOf(q).filter(x => !x.retired || x === q).sort((a, b) => heatRank(a) - heatRank(b)), lv = lvlNames();
+  const useBy = h => lv.filter(([, L]) => L.heat === h).map(([, L]) => L.name);
+  const row = x => `<button type="button" class="hv-m${x === q ? ' on' : ''}" ${x === q ? 'aria-current="true" disabled' : `data-act="go-q" data-id="${esc(x.id)}"`} title="${x === q ? 'This version' : 'Open this version'}">${LEVEL_ICON[heatLv(x)]}<span class="hv-n">${LEVEL_LABEL[heatLv(x)]}${x === q ? ' · this one' : ''}${x.draft ? ' · draft' : ''}</span>${useBy(heatLv(x)).length ? `<span class="help">${esc(useBy(heatLv(x)).join(' and '))} tests</span>` : ''}</button>`;
+  const can = d => { const l = heatStep(q, d); return l !== heatLv(q) && !famAt(q, l); };
+  const b = (can(-1) ? `<button class="btn sm" data-act="hv-make" data-id="${esc(q.id)}" data-dir="-1">${LEVEL_ICON[heatStep(q, -1)]} Make a milder version</button>` : '')
+    + (can(1) ? `<button class="btn sm" data-act="hv-make" data-id="${esc(q.id)}" data-dir="1">${LEVEL_ICON[heatStep(q, 1)]} Make a spicier version</button>` : '')
+    + (fam.length > 1 && q.draft && q.family ? `<button class="btn sm ghost" data-act="hv-ai" data-id="${esc(q.id)}" title="Ask the AI assistant to rewrite this version for its heat level">${ico('sparkle', 14)} Rewrite with AI</button>` : '');
+  return `<div class="hv-box"><div class="hv-h"><span class="fld-l m-0">Mild, medium and spicy versions</span>${fam.length > 1 ? `<span class="help">${fam.length} versions of this problem</span>` : ''}</div>
+    ${fam.length > 1 ? `<div class="hv-list">${fam.map(row).join('')}</div>` : `<p class="help m-0">Make an easier or harder version of this same problem. ${(() => { const r = lv.filter(([, L]) => L.heat).map(([, L]) => `${esc(L.name)} tests use the ${LEVEL_LABEL[L.heat].toLowerCase()} one`); return r.length ? r.join(' and ') + ', so every class gets the same problems.' : 'Choose which version each class level uses under Class levels.'; })()}</p>`}
+    ${b ? `<div class="flex gap-2 flex-wrap">${b}</div>` : ''}</div>`;
+}
+Object.assign(ACT, {
+  'hv-make':b => { const r = heatMake(b.dataset.id, +b.dataset.dir); if (!r) return; if (!r.q){ S.ui.selId = r.id; S.ui.qScrollSel = true; renderBank(); return; }
+    S.ui.selId = r.q.id; S.ui.qScrollSel = true; S.ui.search = ''; afterBankChange(true); toast(heatDidText(r), r.none ? '' : 'success'); },
+  'hv-ai':async b => { const q = S.bank.find(x => x.id === b.dataset.id); if (!q) return;
+    const r0 = await aiReady(); if (!r0) return;
+    const src = famOf(q).find(x => x !== q && !x.draft) || famOf(q).find(x => x !== q) || q, lvl = heatLv(q);
+    const prompt = `You are helping a high school physics teacher make a ${lvl} version of one of their test questions. Heat levels: mild means more support (the equation or a hint is given, guided steps, friendlier numbers); medium is a standard problem; spicy means more rigor (more steps, reasoning about how quantities depend on each other, explaining or justifying, fewer cues).
+Write a ${lvl} version of the question below. Keep the same physics situation, topic and standards, and keep the same question type ("type": "${q.type}"). Keep randomized numbers as {name} variables with sensible ranges. Return exactly one question as a JSON object, with "level": "${lvl}".
+${AI_FORMAT}
+The question (JSON):
+${JSON.stringify(Object.assign(shareClean(src), {id:undefined, family:undefined, draft:undefined}))}`;
+    let out; try { out = await aiBusy(`Writing a ${lvl} version`, (signal, onText) => aiAsk(prompt, {signal, onText})); } catch (e){ toast(e.message, 'error'); return; }
+    if (!out) return;
+    let n; try { const j = aiJSON(out); n = normalizeQuestion(Array.isArray(j) ? j[0] : j.question || j); } catch (e){ toast(e.message, 'error'); return; }
+    if (!n || !String(n.stem || '').trim()){ toast('The AI didn’t return a question. Try again.', 'error'); return; }
+    if (n.type !== q.type){ toast(`The AI changed the question type to ${(TYPE_LABEL[n.type] || n.type).toLowerCase()}, so nothing was changed. Try again.`, 'error'); return; }
+    const keep = {id:q.id, family:q.family, level:lvl, draft:true, title:heatTitle(n.title || q.title, lvl), topic:q.topic, standards:n.standards || q.standards, chapters:q.chapters};
+    const i = S.bank.indexOf(q); if (i < 0) return;
+    S.bank[i] = normalizeQuestion(Object.assign(n, keep)); const flags = aiCheck(S.bank[i]);
+    afterBankChange(true); toast(flags.length ? `Rewritten. Check it: ${flags[0]}` : 'Rewritten by AI. Check it, then mark it reviewed.', flags.length ? 'error' : 'success'); },
+  'pv-heat':b => { const shown = b.dataset.id, to = b.dataset.to, src = selIdOf(shown), LV = levelOf(S.config); if (!to || to === shown) return;
+    const n = S.bank.find(x => x.id === to), nm = n ? LEVEL_LABEL[heatLv(n)].toLowerCase() : 'other';
+    if (LV){ heatPinSet(LV.key, src, to); afterCfgChange(true); toast(`${LV.name} tests now use the ${nm} version of this problem`, 'success'); return; }
+    heatSwapOnTest(src, to); afterCfgChange(true); toast(`This test now uses the ${nm} version`, 'success'); },
+  'pv-heat-make':b => { const shown = b.dataset.id, src = selIdOf(shown), LV = levelOf(S.config), r = heatMake(shown, +b.dataset.dir); if (!r) return;
+    const nq = r.q || r; if (LV) heatPinSet(LV.key, src, nq.id); else heatSwapOnTest(src, nq.id);
+    if (r.q){ S.dirty = true; saveSoon(); }
+    afterCfgChange(true); if (r.q) toast(`${heatDidText(r)} ${LV ? `${LV.name} tests use it now.` : 'It’s on this test now.'}`, r.none ? '' : 'success'); },
+});
+// The preview's ⋯ menu: the other versions, and making a milder or spicier one. Items: [act, label, hint, extra attributes, icon]
+function heatMenuItems(id){
+  const q = S.bank.find(x => x.id === id); if (!q) return [];
+  const LV = levelOf(S.config), where = LV ? `On ${LV.name} tests` : 'On this test';
+  const fam = famOf(q).filter(x => x !== q && !x.retired).sort((a, b) => heatRank(a) - heatRank(b)), out = [];
+  fam.forEach(x => out.push(['pv-heat', `Use the ${LEVEL_LABEL[heatLv(x)].toLowerCase()} version`, `${where}: “${x.title}”`, ` data-to="${esc(x.id)}"`, LEVEL_ICON[heatLv(x)]]));
+  [-1, 1].forEach(d => { const l = heatStep(q, d); if (l !== heatLv(q) && !famAt(q, l)) out.push(['pv-heat-make', `Make a ${d < 0 ? 'milder' : 'spicier'} version`, `A ${LEVEL_LABEL[l].toLowerCase()} copy of this problem, used ${LV ? `on ${LV.name} tests` : 'on this test'}`, ` data-dir="${d}"`, LEVEL_ICON[l]]); });
+  return out;
+}
 
 /* ---------- Diagram studio: a library of reference images and free body diagrams, by unit ---------- */
 const DG = {zoom:1, tool:'select', sel:[], hist:[], fut:[], base:'', drag:null, clip:null, prevQ:'', prevRoll:0, poly:null, keep:false};
