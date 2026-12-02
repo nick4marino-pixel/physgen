@@ -46,7 +46,7 @@ function sampleBank(){
       items:[{text:'{m} kg cart moving at {v} m/s',value:'0.5*m*v^2'},{text:'{=2*m} kg cart moving at {v} m/s',value:'0.5*(2*m)*v^2'},{text:'{m} kg cart moving at {=2*v} m/s',value:'0.5*m*(2*v)^2'},{text:'{=4*m} kg cart moving at {v} m/s',value:'0.5*(4*m)*v^2'}]},
     {id:'q_forces_match', title:'Newton’s laws and forces', topic:'Forces & Dynamics', type:'matching', points:4,
       stem:'Match each description with the best physics concept. Each choice is used at most once.', leftTitle:'Description', rightTitle:'Concept',
-      explanation:'Centripetal acceleration is the unused choice.',
+      explanation:'Inertia is resistance to any change in velocity. The normal force is the support force perpendicular to a surface. Kinetic friction opposes sliding. Weight is the gravitational pull, mg. Centripetal acceleration (the extra choice) is the center-pointing acceleration of an object moving in a circle, so it matches none of these.',
       pairs:[{left:'Resistance of an object to any change in its velocity',right:'Inertia'},{left:'Support force perpendicular to a contact surface',right:'Normal force'},{left:'Force opposing sliding between two surfaces',right:'Kinetic friction'},{left:'Gravitational pull equal to mass times g',right:'Weight'}],
       distractors:'Centripetal acceleration'},
     {id:'q_waves_fib', title:'Mechanical waves vocabulary', topic:'Waves', type:'fill-blank', points:4,
@@ -86,8 +86,8 @@ function sampleBank(){
       parts:[P('a','Total momentum before the collision','m1*v1','kg·m/s',1,2,{tol:1}), P('b','Speed of the carts after they stick together','ans_a/(m1+m2)','m/s',2,2)]},
     {id:'s-wave', title:'Wave speed', topic:'Waves', type:'multiple-choice', points:2,
       stem:'A wave on a string has a frequency of {f} Hz and a wavelength of {lam} m. What is its speed?',
-      vars:[{name:'f',min:3,max:20,step:1},{name:'lam',min:0.5,max:4,step:0.5}],
-      options:[{text:'{=f*lam:1} m/s',correct:true},{text:'{=f/lam:2} m/s',correct:false},{text:'{=lam/f:3} m/s',correct:false},{text:'{=2*f*lam:1} m/s',correct:false}],
+      vars:[{name:'f',min:3,max:20,step:1},{name:'lam',min:0.5,max:4,step:0.5}], constraint:'lam != 1 && f != lam',
+      options:[{text:'{=f*lam:1} m/s',correct:true,why:'Wave speed = frequency × wavelength: v = fλ. Each second, f waves pass, each one λ long.'},{text:'{=f/lam:2} m/s',correct:false,why:'That divides f by λ. Multiply them: v = fλ.'},{text:'{=lam/f:3} m/s',correct:false,why:'λ ÷ f has units of m·s, not m/s. Multiply instead: v = fλ.'},{text:'{=2*f*lam:1} m/s',correct:false,why:'There is no factor of 2: v = fλ.'}],
       rubric:[{text:'v = fλ = ({f})({lam}) = {=f*lam:1} m/s',pts:2}]},
     {id:'s-accel', title:'Average acceleration', topic:'Kinematics', type:'multiple-choice', points:2,
       stem:'An object’s velocity changes from {v1} m/s to {v2} m/s in {t} s. What is its average acceleration?',
@@ -152,6 +152,6 @@ function sampleBank(){
   ];
   const LV = {"q_incline": ["spicy", "3.2.9-12.I"], "q_circuit": ["medium", "3.2.9-12.S"], "q_projectile": ["spicy", "3.2.9-12.I"], "q_atwood_mc": ["medium", "3.2.9-12.I"], "q_fbd_tf": ["mild", "3.2.9-12.I"], "q_energy_rank": ["medium", "3.2.9-12.O"], "q_forces_match": ["mild", "3.2.9-12.I"], "q_waves_fib": ["mild", "3.2.9-12.T"], "q-highway-2": ["medium", "3.2.9-12.I"], "q-mc-newton3": ["mild", "3.2.9-12.I"], "q-tf-projectile": ["medium", "3.2.9-12.I"], "q-blank-momentum": ["mild", "3.2.9-12.J"], "s-brake": ["medium", "3.2.9-12.I"], "s-coaster": ["medium", "3.2.9-12.O"], "s-carts": ["spicy", "3.2.9-12.J"], "s-wave": ["mild", "3.2.9-12.T"], "s-accel": ["mild", "3.2.9-12.I"], "s-tf-free": ["mild", "3.2.9-12.I"], "s-tf-ke": ["medium", "3.2.9-12.O"], "s-rank-p": ["medium", "3.2.9-12.J"], "s-match-units": ["mild", ""], "s-fill-ohm": ["mild", "3.2.9-12.S"], "s-fill-newton": ["mild", "3.2.9-12.I"]};
   B.forEach(q => { if (!q.level && LV[q.id]){ q.level = LV[q.id][0]; q.standards = LV[q.id][1]; } });
-  return B.map(q => normalizeQuestion(Object.assign({decimalsFix:true}, q))).map(q => { delete q.decimalsFix; q.vars.forEach(v => { if (v.decimals == null) v.decimals = ''; if (v.unit == null) v.unit = ''; }); return q; });
+  return B.map(q => normalizeQuestion(Object.assign({decimalsFix:true}, q))).map(q => { delete q.decimalsFix; q.vars.forEach(v => { if (v.decimals == null) v.decimals = ''; if (v.unit == null) v.unit = ''; }); return typeof solApply === 'function' ? solApply(q) : q; });
 }
 /*SAMPLE-END*/

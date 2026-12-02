@@ -58,7 +58,7 @@ function answersHTML(ver, cfg){
   const row = it => {
     let h = `<li><span class="an-n">${it.num}.</span><span class="an-a">${keyAnswer(it).replace(/ \(±[^)]*\)/g, '')}</span>`;
     if (mode === 'worked'){
-      if (it.type === 'numerical') h += it.parts.map(p => `<div class="an-w">${texChain(p, it, {label:esc(p.label) + ')'})}</div>`).join('');
+      if (it.type === 'numerical') h += it.parts.map((p, i) => { const st = solPartHTML(it, i); return `<div class="an-w">${st ? `<div class="tx-al"><span class="tx-lab">${esc(p.label)})</span><div class="sol-col">${st}</div></div>` : texChain(p, it, {label:esc(p.label) + ')'})}</div>`; }).join('');
       if (it.explanation) h += `<div class="an-w">${it.explanation}</div>`;
       if ((it.type === 'multiple-choice' || it.type === 'multi-select')) { const w = it.options.filter(o => o.correct && o.why).map(o => o.why); if (w.length) h += `<div class="an-w">${esc(w.join(' '))}</div>`; }
     }
@@ -81,6 +81,8 @@ const RICH_RE = /&lt;(\/?)(b|i|u|sub|sup|strong|em)&gt;/gi;
 const rich = h => h.replace(RICH_RE, '<$1$2>');                 // allow a few safe formatting tags in teacher text
 const stripRich = s => String(s ?? '').replace(/<\/?(b|i|u|sub|sup|strong|em)>/gi, '');
 const richText = s => rich(esc(s)).replace(/\n/g, '<br>');
+const SUB_RE = /([A-Za-z\u0391-\u03A9\u03B1-\u03C9])_([A-Za-z0-9\u2225\u22A5]+(?:,[A-Za-z0-9\u2225\u22A5]+)*)/g;
+const subs = h => h.replace(SUB_RE, '$1<sub>$2</sub>');   // v_f → v<sub>f</sub> in teacher text
 
 /* ---------- Safe expression parser (recursive descent, no eval) ---------- */
 const Expr = (() => {
@@ -141,7 +143,7 @@ const Expr = (() => {
     function primary(){
       const t = tk[k];
       if (!t) throw new Error('Expression ends too early');
-      if (t.t === 'num'){ k++; return G_LIT.test(t.raw || '') ? {t:'g', lit:t.v} : {t:'num', v:t.v}; }
+      if (t.t === 'num'){ k++; return G_LIT.test(t.raw || '') ? {t:'g', lit:t.v} : {t:'num', v:t.v, raw:t.raw}; }
       if (t.t === 'id'){
         k++;
         if (FN[t.v]){
@@ -317,7 +319,7 @@ function tpl(text, ctx, plain){
   const G = ctx && ctx.scope ? Expr.gNow(ctx.scope) : Expr.getG(), lit = t => gText(t, G);
   let out = '', last = 0, m;
   while ((m = re.exec(s))){
-    out += plain ? lit(s.slice(last, m.index)) : esc(lit(s.slice(last, m.index)));
+    out += plain ? lit(s.slice(last, m.index)) : subs(esc(lit(s.slice(last, m.index))));
     let rep = null;
     try {
       if (m[1] === '='){
@@ -330,7 +332,7 @@ function tpl(text, ctx, plain){
     out += rep == null ? (plain ? m[0] : `<span class="tpl-err">${esc(m[0])}</span>`) : rep;
     last = re.lastIndex;
   }
-  out += plain ? lit(s.slice(last)) : esc(lit(s.slice(last)));
+  out += plain ? lit(s.slice(last)) : subs(esc(lit(s.slice(last))));
   return plain ? stripRich(out) : rich(out).replace(/\n/g, '<br>');
 }
 
@@ -509,17 +511,17 @@ function instantiate(q, rng, cfg, opts){
   Object.keys(roll.words || {}).forEach(n => { const w = roll.words[n]; fmt[n] = () => w; });
   const ctx = {scope, dec, fmt, errors};
   const inst = {g:G, q, id:q.id, type:q.type, title:q.title, topic:q.topic, level:heatOf(q), standards:q.standards || '', points:questionPoints(q), errors, warnings, modified:mod, constraintWarn:!!roll.warn,
-    vars:(q.vars||[]).filter(v => hasOwn(scope, v.name)).map(v => ({name:v.name, value:scope[v.name], d:dec[v.name], unit:isWordVar(v) ? '' : v.unit || '', word:roll.words && hasOwn(roll.words, v.name) ? roll.words[v.name] : undefined})), fillPage:!!q.fillPage};
+    vars:(q.vars||[]).filter(v => hasOwn(scope, v.name)).map(v => ({name:v.name, value:scope[v.name], d:dec[v.name], unit:isWordVar(v) ? '' : v.unit || '', word:roll.words && hasOwn(roll.words, v.name) ? roll.words[v.name] : undefined, sym:typeof v.sym === 'string' && v.sym ? v.sym : undefined})), fillPage:!!q.fillPage};
   if (q.type === 'numerical' && q.data && q.data.on) inst.data = dataGen(q, rng, scope, dec, errors); // lab data: a fresh table for this version
   if (q.type === 'numerical'){
     inst.parts = (q.parts || []).map((p, i) => {
       const label = String(p.label || String.fromCharCode(97 + i)).trim();
-      if (p.kind === 'short' || p.kind === 'choice') return {label, kind:p.kind, value:NaN, d:null, roundMode:'dec', units:'', tol:0, tolType:'%', points:p.points === '' || p.points == null ? '' : +p.points, raw:p, subst:''};
+      if (p.kind === 'short' || p.kind === 'choice') return {label, label0:label, kind:p.kind, value:NaN, d:null, roundMode:'dec', units:'', tol:0, tolType:'%', points:p.points === '' || p.points == null ? '' : +p.points, raw:p, subst:''};
       let value = NaN;
       try { value = Expr.evaluate(p.expr, scope); if (!isFinite(value)) errors.push(`Part ${label}: result is not a finite number (check for division by zero or sqrt of a negative)`); }
       catch (e){ errors.push(`Part ${label}: ${e.message}`); }
       const d = p.decimals === '' || p.decimals == null ? null : +p.decimals;
-      const part = {label, kind:'calc', value, d, roundMode:p.roundMode === 'sig' ? 'sig' : 'dec', units:p.units || '', tol:p.tol, tolType:p.tolType || '%', points:p.points === '' || p.points == null ? '' : +p.points, raw:p};
+      const part = {label, label0:label, kind:'calc', value, d, roundMode:p.roundMode === 'sig' ? 'sig' : 'dec', units:p.units || '', tol:p.tol, tolType:p.tolType || '%', points:p.points === '' || p.points == null ? '' : +p.points, raw:p};
       part.subst = Expr.substitute(p.expr, scope);
       scope['ans_' + label] = value; dec['ans_' + label] = d; fmt['ans_' + label] = plain => fmtPart(part, plain);
       return part;
@@ -533,7 +535,7 @@ function instantiate(q, rng, cfg, opts){
         if (p.options.length < 2) errors.push(`Part ${p.label}: add at least two choices`); else if (!p.display) errors.push(`Part ${p.label}: mark the right choice`);
       }
       else { p.display = fmtPart(p); p.plain = fmtPart(p, true); } });
-    if (L){ const all = inst.parts.length; inst.parts = inst.parts.filter(p => levelHas(p.raw.levels, L));
+    if (L){ const all = inst.parts.length; inst.allParts = inst.parts; inst.parts = inst.parts.filter(p => levelHas(p.raw.levels, L));
       if (inst.parts.length < all){ inst.parts.forEach((p, i) => { p.label = String.fromCharCode(97 + i); });
         if (inst.parts.length && inst.parts.every(p => p.points !== '')) inst.points = inst.parts.reduce((a, p) => a + p.points, 0); } }
     if (!inst.parts.length) errors.push('Add at least one answer part.');
@@ -1082,7 +1084,7 @@ function keyHTML(ver, cfg){
     s.items.forEach(it => {
       let extra = '';
       if (details && it.vars.length) extra += `<div class="kdet">Given: ${it.vars.map(texGiven).join(', ')}</div>`;
-      if (details && it.type === 'numerical') extra += it.parts.map(p => `<div class="kdet">${texChain(p, it, {label:esc(p.label) + ')'})}</div>`).join('');
+      if (details && it.type === 'numerical') extra += it.parts.map((p, i) => { const st = solPartHTML(it, i, {idea:false, compact:true}); return `<div class="kdet">${st ? `<div class="tx-al"><span class="tx-lab">${esc(p.label)})</span><div class="sol-col">${st}</div></div>` : texChain(p, it, {label:esc(p.label) + ')'})}</div>`; }).join('');
       if (it.data) extra += dataKeyFig(it, 'dt-kmini', false);
       h += `<tr><td class="kn">${it.num}</td><td><span class="kt">${esc(it.title)}</span><span class="ktype">${TYPE_LABEL[it.type]}${it.level ? ' · ' + LEVEL_LABEL[it.level] : ''}${it.standards ? ' · ' + esc(it.standards) : ''}</span></td><td>${keyAnswer(it)}${extra}</td><td class="kp">${fmtNum(it.points)}</td></tr>`;
     });
@@ -1094,9 +1096,9 @@ function rubricBlock(it){
   let rub = '';
   if (it.boxRubric) rub += `<div class="rub rub-boxes"><div class="rub-h">Points by work box <span class="muted">(${fmtNum(it.boxRubric.total)} pt${it.boxRubric.total === 1 ? '' : 's'})</span></div><ol class="rub-steps">${it.boxRubric.steps.map(st => `<li><span class="rchk"></span><span>${st.html}</span><span class="rub-pts">${fmtNum(st.pts)} pt${st.pts === 1 ? '' : 's'}</span></li>`).join('')}</ol></div>`;
   if (!it.rubric.length && it.type === 'numerical'){
-    rub += `<div class="rub"><div class="rub-h">Worked solution <span class="muted">(from formulas)</span></div>`;
+    rub += `<div class="rub"><div class="rub-h">Worked solution${solOf(it) ? '' : ' <span class="muted">(from formulas)</span>'}</div>`;
     if (it.vars.length) rub += `<p class="rub-given"><b>Given:</b> ${it.vars.map(texGiven).join(', ')}</p>`;
-    rub += `<ol class="rub-steps">${it.parts.map(p => `<li><span class="rchk"></span><span class="rub-tx">${texChain(p, it, {label:'(' + esc(p.label) + ')'})}<span class="rub-meta">${tolText(p)} <span class="unr">unrounded ${isFinite(p.value) ? +p.value.toPrecision(6) : '—'}</span></span></span>${p.points !== '' ? `<span class="rub-pts">${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}</span>` : ''}</li>`).join('')}</ol>`;
+    rub += `<ol class="rub-steps">${it.parts.map((p, i) => { const st = solPartHTML(it, i); return `<li><span class="rchk"></span><span class="rub-tx">${st ? `<div class="tx-al"><span class="tx-lab">(${esc(p.label)})</span><div class="sol-col">${p.kind && p.kind !== 'calc' ? `<div class="sol-eq sol-fin"><span class="sol-ans">${partAnsHTML(p)}</span></div>` : ''}${st}</div></div>` : texChain(p, it, {label:'(' + esc(p.label) + ')'})}<span class="rub-meta">${tolText(p)} <span class="unr">unrounded ${isFinite(p.value) ? +p.value.toPrecision(6) : '—'}</span></span></span>${p.points !== '' ? `<span class="rub-pts">${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}</span>` : ''}</li>`; }).join('')}</ol>`;
   } else {
     rub += `<div class="rub"><div class="rub-h">Worked solution</div>`;
     if (it.rubric.length) rub += `<ol class="rub-steps">${it.rubric.map(st => `<li><span class="rchk"></span><span>${texText(st.html)}</span>${st.pts !== '' ? `<span class="rub-pts">${fmtNum(st.pts)} pt${st.pts === 1 ? '' : 's'}</span>` : ''}</li>`).join('')}</ol>`;
@@ -1297,11 +1299,12 @@ function alphaIfRemoved(rows){
 }
 const alphaLabel = a => a == null ? 'Not enough data' : a >= 0.8 ? 'Good' : a >= 0.7 ? 'Acceptable' : a >= 0.6 ? 'Questionable' : 'Poor';
 // Common mistakes: wrong-answer formulas a teacher names on a question, matched against a student's number
-function instScope(inst){ const sc = Object.create(null); if (inst && 'g' in inst) Object.defineProperty(sc, '__g', {value:inst.g, enumerable:false, writable:true, configurable:true}); if (inst.data){ const D = inst.data; sc.slope = D.fit.m; sc.intercept = D.fit.b; sc.r2 = D.fit.r2; D.xs.forEach((v, i) => { sc['x' + (i + 1)] = v; }); D.ys.forEach((v, i) => { sc['y' + (i + 1)] = v; }); } (inst.vars || []).forEach(v => { sc[v.name] = v.value; }); (inst.parts || []).forEach(p => { sc['ans_' + p.label] = p.value; }); return sc; }
+function instScope(inst){ const sc = Object.create(null); if (inst && 'g' in inst) Object.defineProperty(sc, '__g', {value:inst.g, enumerable:false, writable:true, configurable:true}); if (inst.data){ const D = inst.data; sc.slope = D.fit.m; sc.intercept = D.fit.b; sc.r2 = D.fit.r2; D.xs.forEach((v, i) => { sc['x' + (i + 1)] = v; }); D.ys.forEach((v, i) => { sc['y' + (i + 1)] = v; }); } (inst.vars || []).forEach(v => { sc[v.name] = v.value; }); (inst.allParts || inst.parts || []).forEach(p => { sc['ans_' + (p.label0 || p.label)] = p.value; }); return sc; }   // ans_a is always the question's own part (a), even when some parts are hidden
 function mistakeMatch(inst, partIdx, x){
   const p = (inst.parts || [])[partIdx], list = (inst.q && inst.q.mistakes) || []; if (!p || p.kind !== 'calc' || !isFinite(x) || withinTol(p, x)) return null;
   const sc = instScope(inst);
-  for (const m of list){ if (!m || !String(m.expr || '').trim() || String(m.part || inst.parts[0].label) !== p.label) continue;
+  const first = (inst.allParts || inst.parts)[0] || {};
+  for (const m of list){ if (!m || !String(m.expr || '').trim() || String(m.part || first.label0 || first.label) !== (p.label0 || p.label)) continue;
     let val; try { val = Expr.evaluate(m.expr, sc); } catch { continue; }
     if (!isFinite(val) || withinTol(p, val)) continue;
     const t = +p.tol > 0 ? +p.tol : 2, lim = p.tolType === 'abs' ? t : Math.abs(val) * t / 100;
@@ -1310,17 +1313,25 @@ function mistakeMatch(inst, partIdx, x){
 }
 
 /* ---------- Readable math for worked solutions: "mu*m*9.8*cosd(theta)" -> μ · m · g · cos θ ---------- */
-const GREEK = {alpha:'α', beta:'β', gamma:'γ', delta:'δ', Delta:'Δ', epsilon:'ε', eps:'ε', theta:'θ', th:'θ', lambda:'λ', lam:'λ', mu:'μ', nu:'ν', rho:'ρ', sigma:'σ', tau:'τ', phi:'φ', omega:'ω', Omega:'Ω', pi:'π'};
+const GREEK = {al:'α', alpha:'α', beta:'β', gamma:'γ', delta:'δ', Delta:'Δ', epsilon:'ε', eps:'ε', eta:'η', theta:'θ', th:'θ', lambda:'λ', lam:'λ', mu:'μ', nu:'ν', rho:'ρ', sigma:'σ', tau:'τ', phi:'φ', omega:'ω', Omega:'Ω', Phi:'Φ', pi:'π'};
+const SYM_WORDS = new Set(['up', 'down', 'dir', 'who', 'rpm', 'kV', 'max', 'min', 'avg', 'net', 'tot', 'sum', 'out', 'in', 'eff', 'KE', 'PE', 'ME', 'GPE', 'EPE', 'emf', 'hc']);   // hc is h times c, not h with a subscript
 function symHTML(name){
   name = String(name);
   if (/^ans_/.test(name)) return `<span class="ansref">answer (${esc(name.slice(4))})</span>`;
+  if (name[0] === '"') return `<span class="tx-up">${esc(name.replace(/^"|"$/g, ''))}</span>`;   // a label in words, like "% error"
   let base = name, sub = '', m;
   if ((m = /^([A-Za-z]+)_([A-Za-z0-9]+)$/.exec(name))){ base = m[1]; sub = m[2]; }
   else if ((m = /^([A-Za-z]+?)(\d+)$/.exec(name))){ base = m[1]; sub = m[2]; }
   if (GREEK[base]) base = GREEK[base];
-  else if (/^d[a-zA-Z]$/.test(base)) base = 'Δ' + base[1];
+  else if (/^d[a-zA-Z]$/.test(base)) return `<span class="tx-up">Δ</span><i>${esc(base[1])}</i>${GREEK[sub] || sub ? `<sub>${esc(GREEK[sub] || sub)}</sub>` : ''}`;
+  else if (/^d(KE|PE|ME)$/.test(base)) return `<span class="tx-up">Δ</span><i>${base.slice(1)}</i>${sub ? `<sub>${esc(sub)}</sub>` : ''}`;   // ΔKE, ΔPE_g
+  else if (/^d(phi|theta|Phi)$/.test(base)) return `<span class="tx-up">Δ</span><i>${GREEK[base.slice(1)] || 'Φ'}</i>${sub ? `<sub>${esc(sub)}</sub>` : ''}`;
   else if ((m = /^([vxyFRaPEtqKW])([ifoxy0])$/.exec(base)) && !sub){ base = m[1]; sub = m[2]; }
+  else if (!sub && (m = /^(alpha|beta|gamma|delta|theta|lambda|mu|rho|sigma|tau|phi|omega)([A-Za-z]{1,3})$/.exec(base))){ base = GREEK[m[1]]; sub = m[2]; }
+  else if (!sub && !SYM_WORDS.has(base) && (m = /^([A-Za-z])([A-Za-z]{1,3})$/.exec(base)) && !/^[A-Z]+$/.test(base)){ base = m[1]; sub = m[2]; }  // mA → m_A, Th → T_h, Ein → E_in
+  else if (base.length > 4 || SYM_WORDS.has(base) && base.length > 2 && !/^[A-Z]+$/.test(base)) return `<span class="tx-up">${esc(base)}</span>${sub ? `<sub>${esc(GREEK[sub] || sub)}</sub>` : ''}`;  // words stay upright
   if (GREEK[sub]) sub = GREEK[sub];
+  if (sub === 'half') sub = '½';   // T_half → T½
   return `<i>${esc(base)}</i>${sub ? `<sub>${esc(sub)}</sub>` : ''}`;
 }
 /* TeX-style math: variables in math italic, numbers, units and functions upright, stacked fractions, TeX spacing.
@@ -1342,7 +1353,7 @@ function texQty(numStr, unit){
 const texWrap = h => `<span class="tx">${h}</span>`;
 function texGiven(v){
   if (v.word !== undefined) return `${esc(v.name)} = ${esc(v.word)}`;
-  return texWrap(`${symHTML(v.name)}${TX_REL('=')}${texQty(fmtNum(v.value, v.d), v.unit)}`);
+  return texWrap(`${symHTML(v.sym || v.name)}${TX_REL('=')}${texQty(fmtNum(v.value, v.d), v.unit)}`);
 }
 function exprHTML(src, scope, o = {}){
   let ast; try { ast = Expr.compile(src); } catch { return esc(src); }
@@ -1362,51 +1373,56 @@ function exprHTML(src, scope, o = {}){
       }
       case 'num':
         if (isG(n.v)) return N ? {h:texQty(String(n.v), 'm/s²'), p:3, q:1} : {h:'<i>g</i>', p:9};
-        { const s = fmtNum(n.v); const sci = /×/.test(s); return {h:texQty(s), p:n.v < 0 || sci ? 2.5 : 9, k:'n'}; }
+        { const s = n.raw && !/e/i.test(n.raw) && n.raw.length <= 9 ? n.raw.replace(/^\./, '0.') : fmtNum(n.v); const sci = /×/.test(s); return {h:texQty(s), p:n.v < 0 || sci ? 2.5 : 9, k:'n', neg:n.v < 0}; }   // a number as it was written: 273.15
       case 'var': {
+        if (o.html && hasOwn(o.html, n.n)) return o.html[n.n];
+        if (!N && o.alias && hasOwn(o.alias, n.n)) return {h:symHTML(o.alias[n.n]), p:/^".*[\/\s+−-].*"$/.test(o.alias[n.n]) ? 2 : 9};   // a label like "N₀/N" gets brackets: log(N₀/N)
         if (N && n.n === 'g' && !(n.n in scope)){ const G = Expr.gNow(scope); return {h:texQty(gStr(G == null ? G_DEFAULT : G), 'm/s²'), p:3, q:1}; }
         if (!N || !(n.n in scope)){ if (n.n === 'pi') return {h:'<i>π</i>', p:9}; if (n.n === 'e') return {h:'e', p:9}; return {h:symHTML(n.n), p:9}; }
         const v = +scope[n.n], u = units[n.n] || '', s = fmtNum(v, dec[n.n]), neg = v < 0;
-        if (u === '°') return {h:texQty(s, '°'), p:neg ? 3 : 9, deg:1, k:'n'};
-        if (u) return {h:texQty(s, u), p:3, q:1};
-        return {h:texQty(s), p:neg || /×/.test(s) ? 2.5 : 9, k:'n'};
+        if (u === '°') return {h:texQty(s, '°'), p:neg ? 3 : 9, deg:1, k:'n', neg};
+        if (u) return {h:texQty(s, u), p:3, q:1, neg};
+        return {h:texQty(s), p:neg || /×/.test(s) ? 2.5 : 9, k:'n', v:1, neg};
       }
-      case 'neg': { const a = W(R(n.a), 4); return {h:'−' + a.h, p:3, t:a.t}; }
+      case 'neg': {
+        if (N && n.a.t === 'var' && n.a.n in scope && !(o.html && hasOwn(o.html, n.a.n))){ const u = units[n.a.n] || ''; if (u && u !== '°'){ const v = -scope[n.a.n]; return {h:texQty(fmtNum(v, dec[n.a.n]), u), p:3, q:1, neg:v < 0}; } }   // −(2 m/s) reads −2 m/s
+        const a0 = R(n.a), a = N && a0.tb && !a0.neg ? a0 : W(a0, 4); return {h:'−' + a.h, p:3, t:a.t, nq:N && (a0.q || a0.nq || a0.tb) ? 1 : 0, neg:N, un:1}; }
       case 'not': { const a = W(R(n.a), 9); return {h:'¬' + a.h, p:3, t:a.t}; }
       case 'call': {
         const f = n.n, a = n.args.map(R), a0 = a[0] || {h:''};
         const trig = /^(sin|cos|tan)(d?)$/.exec(f), inv = /^a(sin|cos|tan)(d?)$/.exec(f);
         const fn = s => `<span class="tx-f">${s}</span>`;
-        if (trig){ const deg = trig[2] && N && !a0.deg && a0.p >= 9 ? '<sup class="tx-deg">∘</sup>' : ''; return a0.p >= 9 && !a0.t ? {h:`${fn(trig[1])}${a0.h}${deg}`, p:3} : {h:`${fn(trig[1])}${paren(a0)}`, p:3, t:a0.t}; }
-        if (inv) return {h:`${fn(inv[1])}<sup>−1</sup>${paren(a0)}`, p:9, t:a0.t};
-        if (f === 'sqrt' || f === 'cbrt') return {h:`<span class="tx-sqrt${a0.t ? ' tall' : ''}">${f === 'cbrt' ? '<sup class="tx-idx">3</sup>' : ''}<span class="tx-rad">√</span><span class="tx-rc">${a0.h}</span></span>`, p:9, t:a0.t};
+        if (trig){ const deg = trig[2] && N && !a0.deg && a0.p >= 9 ? '<sup class="tx-deg">∘</sup>' : ''; return a0.p >= 9 && !a0.t ? {h:`${fn(trig[1])}${a0.h}${deg}`, p:3, fn:1} : {h:`${fn(trig[1])}${paren(a0)}`, p:3, t:a0.t, fn:1}; }
+        if (inv) return {h:`${fn(inv[1])}<sup>−1</sup>${paren(a0)}`, p:9, t:a0.t, fn:1};
+        if (f === 'sqrt' || f === 'cbrt') return {h:`<span class="tx-sqrt${a0.t ? ' tall' : ''}">${f === 'cbrt' ? '<sup class="tx-idx">3</sup>' : ''}<span class="tx-rad">√</span><span class="tx-rc">${a0.h}</span></span>`, p:9, t:a0.t, fn:1};
         if (f === 'abs') return {h:`<span class="tx-dl${a0.t ? ' tall' : ''}">|</span>${a0.h}<span class="tx-dl${a0.t ? ' tall' : ''}">|</span>`, p:9, t:a0.t};
         if (f === 'exp') return {h:`e<sup>${a0.h}</sup>`, p:9};
         if (f === 'pow' && a[1]) { const b = W(a0, 9); return {h:`${b.h}<sup>${a[1].h}</sup>`, p:4, t:b.t}; }
-        if (/^(ln|log)$/.test(f)) return {h:`${fn(f)}${a0.p >= 9 && !a0.t ? a0.h : paren(a0)}`, p:3, t:a0.t};
+        if (/^(ln|log|log10)$/.test(f)) return {h:`${fn(f === 'ln' ? 'ln' : 'log')}${a0.p >= 9 && !a0.t ? a0.h : paren(a0)}`, p:3, t:a0.t, fn:1};
         return {h:`${fn(esc(f))}(${a.map(x => x.h).join(', ')})`, p:9, t:a.some(x => x.t)};
       }
       case 'bin': {
         const op = n.op;
         if (op === '/'){ const a = R(n.a), b = R(n.b); return {h:`<span class="fr"><span>${a.h}</span><span>${b.h}</span></span>`, p:8, t:1}; }
-        if (op === '^'){ const a = W(R(n.a), 9), b = R(n.b); return {h:`${a.h}<sup>${b.h}</sup>`, p:4, t:a.t}; }
+        if (op === '^'){ const a0 = R(n.a), a = W(a0, 9), b = R(n.b); return {h:`${a.h}<sup>${b.h}</sup>`, p:4, t:a.t, q:N && a0.q ? 1 : 0, pw:1}; }   // (0.0100 m)² counts as a quantity: π(0.0100 m)²
         if (op === '*'){
           const fs = factors(n).map(R);
           const t = fs.some(x => x.t);
-          if (N && fs.some(x => x.q)){
-            // textbook style: (0.30)(2.0 kg)(9.8 m/s²) cos 30°
-            const h = fs.map((x, i) => x.q || (isNumLike(x) && i > 0) || x.p < 2.5 ? paren(x) : x.h).join('');
-            return {h, p:2, t};
+          if (N && fs.some(x => x.q || x.nq)){
+            // textbook style: (0.30)(2.0 kg)(9.8 m/s²) cos 30°, and −(72 m) sin 49°
+            const h = fs.map((x, i) => x.pw || x.nq && !i ? x.h : x.q || x.nq || (isNumLike(x) && (i > 0 || x.v)) || x.p < 2.5 ? paren(x) : x.h).join('');
+            return {h, p:2, t, nq:fs[0].nq, neg:fs[0].neg, tb:1, q:1};
           }
-          if (N) return {h:fs.map(x => W(x, 2.5).h).join(TX_OP('×')), p:2, t};
+          if (N) return {h:fs.map((x, i) => (i && !x.fn && !(x.p >= 9 && !x.t && !isNumLike(x) && /^<i>/.test(x.h)) ? TX_OP('×') : '') + W(x, 2.5).h).join(''), p:2, t};   // 2π√…, 4 × 9.81
           // symbolic: juxtapose with a thin space; use a centered dot between two numbers
           let h = '';
-          fs.forEach((x, i) => { if (i) h += isNumLike(x) ? TX_OP('⋅') : ''; h += W(x, 2.5).h; });
+          fs.forEach((x, i) => { const w = W(x, 2.5).h; if (i) h += isNumLike(fs[i - 1]) && /^10<sup>/.test(w) ? TX_OP('×') : isNumLike(x) || /^\d/.test(w) ? TX_OP('⋅') : ''; h += w; });   // 1.60 × 10⁻¹⁹, 2⋅3²
           return {h, p:2, t};
         }
         const a = R(n.a), b = R(n.b), t = a.t || b.t;
-        if (op === '+') return {h:`${W(a, 1).h}${TX_OP('+')}${W(b, 1).h}`, p:1, t};
-        if (op === '-') return {h:`${W(a, 1).h}${TX_OP('−')}${W(b, 1.5).h}`, p:1, t};
+        const Wn = (x, need) => (N && x.neg) || x.un ? {h:paren(x), t:x.t} : W(x, need);   // a − (−b), 16.3 m + (−54.3 m)
+        if (op === '+') return {h:`${W(a, 1).h}${TX_OP('+')}${Wn(b, 1).h}`, p:1, t, q:a.q || b.q};
+        if (op === '-') return {h:`${W(a, 1).h}${TX_OP('−')}${Wn(b, 1.5).h}`, p:1, t, q:a.q || b.q};
         const sym = {'%':' mod ', '<':'&lt;', '>':'&gt;', '<=':'≤', '>=':'≥', '==':'=', '!=':'≠', '&&':' and ', '||':' or '}[op] || esc(op);
         return {h:`${W(a, 1).h}${/^[<>=≤≥≠&]/.test(sym) || sym.length === 1 ? TX_REL(sym) : sym}${W(b, 1).h}`, p:0.5, t};
       }
@@ -1458,7 +1474,7 @@ function texChain(p, inst, o = {}){
   const sc = instScope(inst), units = {}, dec = {};
   if (inst.data){ units.slope = dataSlopeUnit(inst); units.intercept = inst.data.intUnit; dec.slope = null; dec.intercept = null; }
   (inst.vars || []).forEach(v => { if (v.unit) units[v.name] = v.unit; dec[v.name] = v.d; });
-  (inst.parts || []).forEach(q => { units['ans_' + q.label] = q.units; dec['ans_' + q.label] = q.d; });
+  (inst.allParts || inst.parts || []).forEach(q => { units['ans_' + (q.label0 || q.label)] = q.units; dec['ans_' + (q.label0 || q.label)] = q.d; });
   const sym = exprHTML(p.raw.expr), num = exprHTML(p.raw.expr, sc, {units, dec});
   const ans = texWrap(`<b>${String(p.display).replace(/^-/, '−').replace(/ × 10/, '<span class="tx-b">×</span>10')}</b>${p.units ? (p.units === '°' ? '<sup class="tx-deg">∘</sup>' : `<span class="tx-u"><b>${texUnit(p.units)}</b></span>`) : ''}`);
   const eq = texWrap(TX_REL('='));
@@ -1467,5 +1483,149 @@ function texChain(p, inst, o = {}){
   rows.push(ans);
   if (o.inline) return `<span class="tx-inl">${rows.join(eq)}</span>`;
   return `<div class="tx-al">${o.label ? `<span class="tx-lab">${o.label}</span>` : ''}<span class="tx-col">${rows.map((r, i) => `<span class="tx-row">${i ? eq : ''}${r}</span>`).join('')}</span></div>`;
+}
+/* ---------- Step-by-step worked solutions ----------
+   A calculation part can carry p.sol, one string. Its first line is the idea in words. Each line after it is one of:
+     F_N = m*g*cosd(theta) [N]     a step: a new quantity, shown as  F_N = formula = numbers with units = result
+     > 1/f = 1/d_o + 1/d_i         a law or relation, in symbols only
+     any other line                a sentence between steps
+   In sentences, $…$ is math (written like a formula). In formulas, {343 m/s} is a number with units and {1 mi/1.609 km}
+   a conversion factor. A step can use the question's variables, earlier steps (in any part), and the constants in SOL_K.
+   The last step of a part has to give that part's answer. If it doesn't (say the teacher changed the formula), PhysGen
+   shows the plain formula chain instead, so a solution never disagrees with the key. */
+const SOL_K = {G:[6.67e-11, 'N·m²/kg²'], k_C:[8.99e9, 'N·m²/C²', 'k'], c:[3.00e8, 'm/s', '', '3.00 × 10<sup>8</sup>'], q_e:[1.60e-19, 'C', 'e', '1.60 × 10<sup>−19</sup>'],
+  h_P:[6.63e-34, 'J·s', 'h'], m_e:[9.11e-31, 'kg'], m_p:[1.67e-27, 'kg'], N_A:[6.02e23, 'mol⁻¹'], R_u:[8.31, 'J/(mol·K)', 'R'], k_B:[1.38e-23, 'J/K'],
+  M_E:[5.97e24, 'kg'], R_E:[6.37e6, 'm'], mu_0:[4e-7 * Math.PI, 'T·m/A', '', '4π × 10<sup>−7</sup>']};
+const SOL_STEP = /^([A-Za-z_][A-Za-z0-9_]*)(?:~([A-Za-z_][A-Za-z0-9_]*|"[^"]+"))?\s*=\s*(.+?)\s*(?:\[([^\]]*)\])?$/;
+const solLit = s => { const m = /^([-+]?[\d.]+)e([-+]?\d+)$/i.exec(String(s).trim()); if (!m) return String(s).trim(); const e = `10<sup>${+m[2] < 0 ? '−' + Math.abs(+m[2]) : +m[2]}</sup>`; return m[1] === '1' ? e : `${m[1]} × ${e}`; };
+// The variables a student is given: the ones the question's text shows (a variable used only to make lab data or a hidden choice isn't given)
+// Show only some parts of a problem (a relay's part switches). The hidden parts still count: later parts use their
+// answers, and a shown part's worked solution starts with the hidden steps it needs.
+function instKeepParts(inst, keep){
+  const all = inst.allParts || inst.parts || [], vis = all.filter(keep);
+  if (!vis.length || vis.length === all.length) return inst;
+  inst.allParts = all; inst.parts = vis; vis.forEach((p, i) => { p.label = String.fromCharCode(97 + i); });
+  if (vis.every(p => p.points !== '')) inst.points = vis.reduce((a, p) => a + p.points, 0);
+  delete inst.__sol; return inst;
+}
+function solKnown(inst){
+  const q = inst && inst.q || {}, shownParts = Array.isArray(inst.parts) ? inst.parts.map(p => p && p.raw) : q.parts || [];   // only the parts on the page
+  const txt = [q.stem, ...shownParts.map(p => p && p.prompt), ...(q.options || []).map(o => o && o.text), q.image ? JSON.stringify(q.image).slice(0, 20000) : ''].join(' ');
+  // {v} and {=v:1} show v itself; a variable seen only inside a calculation ({=n*h} days) isn't given: the student sees the result
+  const shown = new Set(); String(txt).replace(/\{(=?)([^{}]+)\}/g, (m, eq, x) => { const ex = String(x).replace(/:\s*\d+\s*$/, '').trim(); if (!eq || /^[A-Za-z_][A-Za-z0-9_]*$/.test(ex)) ex.replace(/[A-Za-z_][A-Za-z0-9_]*/g, id => { shown.add(id); return id; }); return m; });
+  return (inst.vars || []).filter(v => v.word === undefined && (shown.has(v.name) || !q.stem));
+}
+const solPlain = h => String(h || '').replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, '').replace(/[\s  ]+/g, '');
+// Math written like a formula, for sentences: "F_N = m*g*cosd(theta)" in TeX style; anything that isn't a formula is set as text
+function solMath(src){
+  const sides = String(src).replace(/([<>!=])=/g, '$1\u0001').split('=').map(x => x.replace(/\u0001/g, '='));
+  try { return texWrap(sides.map(x => { const t = x.trim(); if (!t) return ''; Expr.compile(t); return exprHTML(t).replace(/^<span class="tx">|<\/span>$/g, ''); }).join(TX_REL('='))); }
+  catch { return texText(esc(src)); }
+}
+// Numbers inside worked steps: 3 significant figures when that is exact, otherwise a 4th (guard) digit, so the
+// arithmetic shown checks out when a student redoes it. A step can ask for its own count: [m/s|2].
+const solVal = t => +String(t).replace(/\s*×\s*10\^/, 'e').replace(/[−–]/g, '-');
+const solSigs = t => { const m = String(t).split('×')[0], d = m.replace(/[^0-9]/g, '').replace(/^0+/, ''); return (m.includes('.') ? d : d.replace(/0+$/, '')).length || 1; };   // trailing zeros of a whole number aren't significant
+function solNum(x, n){ if (n) return fmtSig(x, n); const v3 = solVal(fmtSig(x, 3, true)); return Math.abs(v3 - x) <= 1e-9 * Math.abs(x) ? fmtSig(x, 3) : fmtSig(x, 4); }
+function solInline(t){ return String(t).split(/\$([^$]+)\$/).map((x, i) => i % 2 ? solMath(x) : subs(esc(x))).join(''); }
+// Work out every step of every part of one version of a question. Cached on the version.
+function solOf(inst){
+  if (!inst || inst.type !== 'numerical' || !Array.isArray(inst.parts)) return null;
+  if (inst.__sol !== undefined) return inst.__sol;
+  if (!inst.parts.some(p => p.raw && typeof p.raw.sol === 'string' && p.raw.sol.trim())) return inst.__sol = null;
+  const sc = instScope(inst), units = {}, dec = {}, symH = {}, numH = {}, alias = {}, own = new Set(Object.keys(sc));
+  const all = inst.allParts || inst.parts, vis = new Set(inst.parts), byPart = new Map(), owner = {}; let ord = 0;   // hidden parts (a level, a relay's part switches) still feed the later parts
+  (inst.vars || []).forEach(v => { if (v.unit) units[v.name] = v.unit; dec[v.name] = v.d; if (v.sym) alias[v.name] = v.sym; });
+  all.forEach(q => { units['ans_' + (q.label0 || q.label)] = q.units; dec['ans_' + (q.label0 || q.label)] = q.d; });
+  if (inst.data){ units.slope = dataSlopeUnit(inst); units.intercept = inst.data.intUnit; dec.slope = null; dec.intercept = null; }
+  Object.keys(SOL_K).forEach(k => { if (own.has(k)) return; const [v, u, s, vs] = SOL_K[k]; sc[k] = v; numH[k] = {h:texQty(vs || fmtNum(v), u), p:3, q:1}; if (s) alias[k] = s; });
+  const made = new Set(); let qn = 0;
+  const brace = src => src.replace(/\{([^{}]+)\}/g, (m, body) => {
+    const qs = body.split(/\/\s*(?=[-+]?[\d.])/).map(t => /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?)\s*(.*?)\s*$/i.exec(t));
+    if (qs.length > 2 || !qs.every(Boolean)) throw new Error('Not a quantity: ' + m);
+    const id = '__q' + (qn++), one = x => texQty(solLit(x[1]), x[2]);
+    sc[id] = qs.length === 2 ? +qs[0][1] / +qs[1][1] : +qs[0][1];
+    symH[id] = numH[id] = qs.length === 2 ? {h:`<span class="fr"><span>${one(qs[0])}</span><span>${one(qs[1])}</span></span>`, p:8, t:1} : {h:one(qs[0]), p:qs[0][2] ? 3 : 9, q:qs[0][2] ? 1 : 0};
+    return id; });
+  const S = {sc, units, dec, symH, numH, alias, parts:[], bad:[]};
+  all.forEach(p => {
+    const raw = p.raw && typeof p.raw.sol === 'string' ? p.raw.sol.trim() : '';
+    if (!raw){ byPart.set(p, null); return; }
+    const lines = raw.split('\n'), P = {idea:lines[0].trim(), rows:[], ok:true};
+    lines.slice(1).forEach(line => {
+      const t = line.trim(); if (!t) return;
+      if (t[0] === '>'){ P.rows.push({k:'law', src:t.slice(1).trim()}); return; }
+      const m = SOL_STEP.exec(t);
+      if (!m || /\s/.test(m[1])){ P.rows.push({k:'text', src:t}); return; }
+      try {
+        const [, sym, shown, f, u0] = m, src = brace(f), uu = String(u0 || '').split('|'), val = Expr.evaluate(src, sc);
+        if (own.has(sym) || made.has(sym)) throw new Error(`${sym} is already used`);
+        if (!isFinite(val)) throw new Error(`${sym} is not a number`);
+        sc[sym] = val; made.add(sym); units[sym] = uu[0].trim(); if (shown) alias[sym] = shown;
+        const r = {k:'step', sym, src, val, unit:uu[0].trim(), dig:+uu[1] || 0, given:/^\s*given\s*$/i.test(uu[1] || ''), ord:ord++,   // a conversion, or a step that rewrites a quantity under its own symbol (r = (35)(10⁶ m)), skips the row in symbols
+          conv:/\{[^{}]*\/\s*[-+]?[\d.][^{}]*\}/.test(f) || (src.match(/[A-Za-z_][A-Za-z0-9_]*/g) || []).some(id => solPlain(symHTML(alias[id] || id)) === solPlain(symHTML(shown || sym)))};
+        owner[sym] = {p, r, P};
+        const gd = /^\s*[A-Za-z_]\w*\s*$/.test(src) && dec[src.trim()] != null ? dec[src.trim()] : null; r.gd = gd;
+        const nf = r.given ? fmtNum(val, gd) : solNum(val, r.dig);   // a value the question states as a number ({=n*h} days) is written the way the question writes it
+        numH[sym] = r.unit ? {h:texQty(nf, r.unit), p:3, q:1, neg:val < 0} : {h:texQty(nf), p:val < 0 ? 2.5 : 9, k:'n', v:1, neg:val < 0};
+        if (/^\s*__q\d+\s*$/.test(src)) numH[sym] = numH[src.trim()];   // a given constant keeps the form it was written in: 1.01 × 10⁵ Pa   // a plain number gets brackets in a product: (0.750)(5.30 × 10⁶ W)
+        P.rows.push(r);
+      } catch (e){ P.ok = false; S.bad.push(`Part ${p.label}: ${e.message}`); }
+    });
+    const steps = P.rows.filter(r => r.k === 'step'), last = steps[steps.length - 1];
+    if (p.kind === 'calc'){
+      if (!last){ P.ok = false; S.bad.push(`Part ${p.label}: no steps`); }
+      else { last.final = true; const rel = Math.abs(last.val - p.value) / Math.max(1e-300, Math.abs(p.value));
+        if (!(rel < 1e-6 || Math.abs(last.val - p.value) < 1e-12)){ P.ok = false; S.bad.push(`Part ${p.label}: the steps give ${+last.val.toPrecision(6)}, the key ${+p.value.toPrecision(6)}`); }
+        else if (vis.has(p)){ const u = last.unit || p.units, shown = solVal(p.plain), keep = Math.abs(shown - p.value) <= 1e-9 * Math.abs(p.value);   // a later part uses this answer: unrounded, with a guard digit, if rounding changed it
+          const h = texQty(keep ? p.display : fmtSig(p.value, Math.max(4, solSigs(p.plain) + 1)), u);
+          numH[last.sym] = u ? {h, p:3, q:1, neg:p.value < 0} : {h, p:p.value < 0 ? 2.5 : 9, k:'n', v:1, neg:p.value < 0}; } }
+    }
+    byPart.set(p, P);
+  });
+  // A shown part that uses a hidden part's results starts with those steps (and that part's idea), so it still starts from the givens
+  const done = new Set();
+  inst.parts.forEach(p => { const P = byPart.get(p); if (!P || !P.ok) return; const want = new Set();
+    const visit = r => (r.src.match(/[A-Za-z_][A-Za-z0-9_]*/g) || []).forEach(id => { const o = owner[id]; if (o && !vis.has(o.p) && o.P.ok && !want.has(o.r) && !done.has(o.r)){ want.add(o.r); visit(o.r); } });
+    P.rows.forEach(r => { if (r.k === 'step') visit(r); });
+    const rows = [...want].sort((a, b) => a.ord - b.ord); rows.forEach(r => done.add(r));
+    P.pre = []; rows.forEach(r => { const o = owner[r.sym], last = P.pre[P.pre.length - 1]; if (last && last.P === o.P) last.rows.push(r); else P.pre.push({P:o.P, idea:o.P.idea, rows:[r]}); }); });
+  S.parts = inst.parts.map(p => byPart.get(p) || null);
+  return inst.__sol = S;
+}
+// One step as  symbol = formula = numbers with units = result, wrapping before an "=" when the line is full
+function solStepHTML(S, r, p, o = {}){
+  const sym = exprHTML(r.src, null, {html:S.symH, alias:S.alias}), num = exprHTML(r.src, S.sc, {units:S.units, dec:S.dec, html:S.numH});
+  const fin = r.final && !o.pre, val = fin ? `<span class="sol-ans">${texWrap(`<b>${texQty(p.display, o.noUnits ? '' : p.units)}</b>`)}</span>` : texWrap(texQty(solNum(r.val, r.dig), r.unit));
+  const lhs = texWrap(symHTML(S.alias[r.sym] || r.sym)), chunks = [];
+  if (!fin && /^\s*__q\d+\s*$/.test(r.src)) return `<div class="sol-eq"><span class="sol-c">${lhs}</span><span class="sol-c">${texWrap(TX_REL('='))}${sym}</span></div>`;   // a given constant: ρ = 1000 kg/m³
+  if (!fin && r.given) return `<div class="sol-eq"><span class="sol-c">${lhs}</span><span class="sol-c">${texWrap(TX_REL('='))}${texWrap(texQty(fmtNum(r.val, r.gd), r.unit))}</span></div>`;   // a value the question gives: t = 15 days, v/c = 0.80
+  if (solPlain(sym) !== solPlain(lhs) && !r.conv) chunks.push(sym);
+  if (solPlain(num) !== solPlain(sym) && solPlain(num) !== solPlain(val) && !/^\s*[A-Za-z_]\w*\s*$/.test(r.src)) chunks.push(num);
+  chunks.push(val);
+  return `<div class="sol-eq${fin ? ' sol-fin' : ''}"><span class="sol-c">${lhs}</span>${chunks.map(c => `<span class="sol-c">${texWrap(TX_REL('='))}${c}</span>`).join('')}</div>`;
+}
+// The worked solution of one part: the idea, then each step. o.idea:false leaves the idea out; o.compact leaves sentences out too.
+// Returns '' when the part has no steps (or they don't match the key), so callers can fall back to texChain.
+function solPartHTML(inst, i, o = {}){
+  const S = solOf(inst), P = S && S.parts[i], p = inst.parts[i];
+  if (!P || !P.ok) return '';
+  let h = (P.pre || []).map(G => (o.idea === false || !G.idea ? '' : `<p class="sol-idea">${solInline(G.idea)}</p>`) + G.rows.map(r => solStepHTML(S, r, null, {pre:1})).join('')).join('');
+  h += o.idea === false || !P.idea ? '' : `<p class="sol-idea">${solInline(P.idea)}</p>`;
+  P.rows.forEach(r => {
+    if (r.k === 'text'){ if (!o.compact) h += `<p class="sol-txt">${solInline(r.src)}</p>`; }
+    else if (r.k === 'law') h += `<div class="sol-eq sol-law"><span class="sol-c">${solMath(r.src)}</span></div>`;
+    else h += solStepHTML(S, r, p);
+  });
+  return `<div class="sol-part">${h}</div>`;
+}
+// Each step of a part on its own, for the board's one-step-at-a-time reveal: [{t:'idea'|'text'|'law'|'step', h, final}]
+function solPartSteps(inst, i, o = {}){
+  const S = solOf(inst), P = S && S.parts[i], p = inst.parts[i];
+  if (!P || !P.ok) return null;
+  const out = []; (P.pre || []).forEach(G => { if (G.idea) out.push({t:'idea', h:solInline(G.idea)}); G.rows.forEach(r => out.push({t:'step', h:solStepHTML(S, r, null, {pre:1})})); });
+  if (P.idea) out.push({t:'idea', h:solInline(P.idea)});
+  P.rows.forEach(r => out.push(r.k === 'text' ? {t:'text', h:solInline(r.src)} : r.k === 'law' ? {t:'law', h:`<div class="sol-eq sol-law"><span class="sol-c">${solMath(r.src)}</span></div>`} : {t:'step', h:solStepHTML(S, r, p, r.final ? o : {}), final:!!r.final}));
+  return out;
 }
 const UNIT_NAMES = {N:'newtons', J:'joules', W:'watts', 'm':'meters', 's':'seconds', kg:'kilograms', g:'grams', 'm/s':'meters per second', 'm/s²':'meters per second squared', 'm/s^2':'meters per second squared', 'kg·m/s':'kilogram meters per second', 'N·s':'newton seconds', 'N·m':'newton meters', Pa:'pascals', kPa:'kilopascals', Hz:'hertz', V:'volts', A:'amperes', 'Ω':'ohms', C:'coulombs', K:'kelvins', '°C':'degrees Celsius', '°':'degrees', 'rad/s':'radians per second', 'rad':'radians', 'kg/m³':'kilograms per cubic meter', 'm²':'square meters', 'm³':'cubic meters', 'N/m':'newtons per meter', 'cm':'centimeters', 'km':'kilometers', 'km/h':'kilometers per hour', 'mA':'milliamperes', 'kW':'kilowatts', 'kJ':'kilojoules', 'eV':'electron volts', 'nm':'nanometers', 'dB':'decibels', 'min':'minutes', 'h':'hours', 'L':'liters', 'cal':'calories', 'F':'farads', 'T':'teslas'};

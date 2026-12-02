@@ -460,15 +460,19 @@ function practiceRun(data, root){
   }
   function worked(it){
     let h = `<div class="pr-final"><span class="pr-sub">Correct answer</span><div class="pr-ansbig">${strip(keyAnswer(it))}</div></div>`;
+    const S = it.type === 'numerical' ? solOf(it) : null;
+    if (S && it.explanation) h += `<div class="pr-sub">The big idea</div><div class="sol-big">${it.explanation}</div>`;
     if (it.type === 'numerical'){
-      const sc = instScope(it), units = {}, dec = {}; it.vars.forEach(v => { units[v.name] = v.unit; dec[v.name] = v.d; }); it.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
-      const known = it.vars.filter(v => v.word === undefined);
+      const known = solKnown(it), many = it.parts.length > 1;
       if (known.length) h += `<div class="pr-sub">What we know</div><div class="pr-given">${known.map(v => `<span class="pr-gv">${texGiven(v)}</span>`).join('')}</div>`;
-      h += `<div class="pr-sub">How to get it</div><ol class="pr-steps2">` + it.parts.map(p => `<li>${it.parts.length > 1 ? `<b>Part (${esc(p.label)})</b> ` : ''}${p.kind && p.kind !== 'calc' ? '' : 'Start from the equation, plug in the numbers with units, then solve:'}${texChain(p, it)}</li>`).join('') + `</ol>`;
+      h += `<div class="pr-sub">How to get it</div><ol class="pr-steps2${S ? ' sol-list' : ''}">` + it.parts.map((p, i) => {
+        const steps = solPartHTML(it, i), head = many ? `<b>Part (${esc(p.label)})</b> ` : '';
+        if (steps) return `<li>${many || p.promptHtml ? `<div class="sol-ph">${head}${p.promptHtml ? `<span class="sol-q">${p.promptHtml}</span>` : ''}</div>` : ''}${p.kind && p.kind !== 'calc' ? `<div class="sol-eq sol-fin"><span class="sol-ans">${partAnsHTML(p)}</span></div>` : ''}${steps}</li>`;
+        return `<li>${head}${p.kind && p.kind !== 'calc' ? '' : 'Start from the equation, plug in the numbers with units, then solve:'}${texChain(p, it)}</li>`; }).join('') + `</ol>`;
     }
     if (it.type === 'multiple-choice' || it.type === 'multi-select'){ const w = it.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) h += `<div class="pr-sub">Why</div><div>${w.join(' ')}</div>`; }
-    if (it.explanation) h += `<div class="pr-sub">Explanation</div><div>${it.explanation}</div>`;
-    else if (it.type !== 'numerical') h += `<p class="pr-sm m0">Compare the correct answer with yours, and look back at your notes on ${esc(cur && cur.q.topic || 'this topic')}.</p>`;
+    if (it.explanation && !S) h += `<div class="pr-sub">Explanation</div><div>${it.explanation}</div>`;
+    else if (!it.explanation && it.type !== 'numerical') h += `<p class="pr-sm m0">Compare the correct answer with yours, and look back at your notes on ${esc(cur && cur.q.topic || 'this topic')}.</p>`;
     return h;
   }
   function header(){

@@ -105,7 +105,7 @@ PG_LIBS.push(function(){
         [V('m', 30, 70, 0.5, 'kg', 1), V('th', 15, 40, 1, '°', 1), V('muk', 0.2, 0.45, 0.01, '', 2)],
         [P('a', 'Draw a complete, labeled free body diagram for the dresser and write ΣFₓ = 0 and ΣF_y = 0. Solve them for the size of the push.', 'muk*m*9.81/(cosd(th) - muk*sind(th))', 'N', 3, 4),
           P('b', 'Calculate the normal force on the dresser.', 'm*9.81 + ans_a*sind(th)', 'N', 3, 1),
-          P('c', 'How much less force would the mover need if the push were horizontal?', 'ans_a - muk*m*9.81', 'N', 3, 2)],
+          P('c', 'How much less force would the mover need if the push were horizontal?', 'ans_a - muk*m*9.81', 'N', 3, 2, {tol:1, tolType:'abs'})],
         {hint:'Constant velocity means zero net force in both directions. The normal force depends on the push, so solve the two equations together.', explanation:'ΣF_y = 0: F_N = mg + F sin θ. ΣFₓ = 0: F cos θ = μₖF_N = μₖ(mg + F sin θ). Solve for F: F = μₖmg / (cos θ − μₖ sin θ). Pushing downward adds to the normal force and so to the friction, which wastes effort.',
           image:IMG(floor('{m} kg').concat(pushDown('F_A'), weightNormal(85), [fricL('F_fk')]))}),
       H('Finding μₖ from a steady angled pull', 'A student drags a {m} kg duffel bag across a gym floor at constant velocity by pulling its strap with {F} N at {th}° above the horizontal.',

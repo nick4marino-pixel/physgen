@@ -210,6 +210,7 @@ function csApply(M, L){
   Object.keys(map).forEach(s => { if (M[s] === undefined || csJ(M[s]) === csJ(L[s])) return; BIG_SET[map[s]](clone(M[s])); got.push(map[s]); });
   if (isObj(M.me)){ if (M.me.tid) S.meta.tid = String(M.me.tid); if (M.me.name) S.meta.me = String(M.me.name); }
   const hadUrl = heatURL(); csPutMeta(S.meta, M.meta); heatApply();
+  if (got.includes('bank') && typeof libRefresh === 'function') libRefresh(true);   // copies another computer still had from an earlier PhysGen get the worked solutions too
   if (got.includes('bank') || got.includes('config')){ UNDO.stack = []; UNDO.redo = []; UNDO.last = undoSnap(); UNDO.lastKey = ''; }
   if (BIG.last && got.some(k => BIG.last.changed.includes(k))){ BIG.last = null; if (BIG.el){ BIG.el.remove(); BIG.el = null; } }
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;

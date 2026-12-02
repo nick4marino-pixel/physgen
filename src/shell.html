@@ -55,6 +55,22 @@
 .an-w .tx-al{margin:.1em 0}
 .tx.tx-t{display:inline;white-space:normal;font-size:1.08em;vertical-align:baseline;line-height:1.45}
 .tx .ansref{color:inherit;margin:0 .2em}
+.sol-part{display:block}
+.tx .tx-up{font-family:PG_TeX_Main,"Latin Modern Roman","CMU Serif","Times New Roman",serif;font-style:normal}
+.sol-col{min-width:0;flex:1}
+.sol-col>.sol-eq:first-child,.sol-col>.sol-part:first-child>.sol-eq:first-child{margin-top:0}
+.sol-ph{margin:0 0 .2em;line-height:1.45}
+.sol-q{opacity:.78}
+.sol-idea{margin:.15em 0 .35em;line-height:1.5}
+.sol-txt{margin:.3em 0 .1em;line-height:1.5;opacity:.85}
+.sol-eq{padding-left:1.7em;text-indent:-1.7em;margin:.2em 0;line-height:2}
+.sol-c{display:inline-block;text-indent:0;max-width:100%;vertical-align:middle}
+.sol-c>.tx{white-space:normal}
+.sol-law{opacity:.85}
+.sol-ans{display:inline-block;border:1.5px solid currentColor;border-radius:.35em;padding:0 .3em;line-height:1.6}
+.sol-big{line-height:1.5}
+.sol-list{gap:12px}
+.sol-list>li::marker{font-weight:700}
 </style>
 <style id="tw">/*TAILWIND*/.imp-list{display:grid;gap:10px;max-height:60vh;overflow:auto;padding-right:4px}
 .imp-card{display:flex;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff}
@@ -2197,6 +2213,11 @@ button.rl-ttl{cursor:pointer}button.rl-ttl:hover{text-decoration:underline}
 .rl-meta{font-size:12.5px;color:var(--muted);display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .rl-meta svg{width:11px;height:11px}
 .rl-rb{display:flex;align-items:center;gap:4px}
+.rl-parts{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}.rl-parts-l{font-size:12px;color:var(--muted);margin-right:2px}
+.rl-pt{min-width:28px;height:26px;padding:0 8px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--muted);font:600 13px/1 inherit;cursor:pointer;text-decoration:line-through}
+.rl-pt.on{background:var(--brand);border-color:var(--brand);color:#fff;text-decoration:none}.rl-pt:hover{border-color:var(--brand)}.rl-pt:focus-visible,.rl-pall:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.rl-pall{border:0;background:none;color:var(--brand);font-size:12.5px;cursor:pointer;padding:2px 4px}.rl-pall:hover{text-decoration:underline}
+.rl-pnote{display:block;font-size:12px;color:#b45309;margin-top:3px}html.dk .rl-pnote{color:#fbbf24}
 .rl-rule{font-size:14px;line-height:1.45}
 .rl-rolerow{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:8px;align-items:start}
 .rl-pn{display:grid;place-items:center;width:26px;height:26px;margin-top:6px;border-radius:50%;background:var(--brand);color:#fff;font-weight:700;font-size:12.5px}

@@ -2056,7 +2056,7 @@ function sisGroups(rows, m){
 ACT['sis-import'] = () => sisImportDialog();
 /* ---------- Starter question drafts by standard ---------- */
 let DRAFTS = null;
-const draftsFor = c => { DRAFTS = DRAFTS || draftLibrary(); return (DRAFTS[c] || []).map((q, i) => Object.assign({}, q, {id:`draft-${c}-${i}`, standards:c})); };
+const draftsFor = c => { DRAFTS = DRAFTS || draftLibrary(); return (DRAFTS[c] || []).map((q, i) => { const o = Object.assign({}, q, {id:`draft-${c}-${i}`, standards:c}); return typeof solApply === 'function' ? solApply(o) : o; }); };
 const draftCodes = () => { DRAFTS = DRAFTS || draftLibrary(); return Object.keys(DRAFTS); };
 function addDrafts(list){
   let n = 0; list.forEach(raw => { if (S.bank.some(q => q.id === raw.id)) return; const q = normalizeQuestion(clone(raw)); q.draft = true; S.bank.push(q); n++; });
@@ -3355,7 +3355,7 @@ function init(){
   if (S.ui.gradeOpts) Object.assign(GRADE_OPTS, S.ui.gradeOpts);
   if (typeof S.ui.ver === 'number') S.ui.ver = LETTERS[S.ui.ver] || 'A';
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
-  const tbAdded = syncTextbook();
+  const tbAdded = syncTextbook(), libUp = firstRun ? 0 : libRefresh();
   renderSymbar(); regen();
   setWs(['home','gen','games','grade','lib','data'].includes(S.ui.ws) ? S.ui.ws : 'bank');
   if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
@@ -3368,7 +3368,9 @@ function init(){
   if (DB.moved) setTimeout(() => toast('PhysGen moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
   setTimeout(() => snapTake(), 2500);
   applyAiVisibility();
-  if (tbAdded && !firstRun) setTimeout(() => toast(`Added ${tbAdded} checked questions to your bank. Find them by unit in the Question bank.`, 'success'), 1200);
+  const upMsg = libUp ? `${libUp} PhysGen question${libUp === 1 ? '' : 's'} in your bank with worked solutions and fixes. Questions you edited keep your changes.` : '';
+  if (tbAdded && !firstRun) setTimeout(() => toast(`Added ${tbAdded} checked questions to your bank. Find them by unit in the Question bank.${upMsg ? ' Also updated ' + upMsg : ''}`, 'success'), 1200);
+  else if (libUp) setTimeout(() => toast('Updated ' + upMsg, 'success'), 1200);
 }
 /* Put every PhysGen library question into the bank once. Ones the teacher deletes are remembered and not added back. */
 function syncTextbook(){
@@ -3382,6 +3384,34 @@ function syncTextbook(){
   S.meta.tbImg = [...imgSeen];
   S.meta.tbSeen = [...seen]; if (n){ S.dirty = true; saveSoon(); }
   return n;
+}
+/* Bring PhysGen's own questions in the bank up to date (worked solutions, fixed keys and explanations). A copy that is exactly
+   what an earlier PhysGen shipped (LIB_PREV holds those versions, by id) becomes the current one, keeping the teacher's own
+   settings (points, levels, standards, favorites, use counts). A copy the teacher edited keeps every edit and only gains the
+   worked steps, which show only on versions where they reproduce that copy's own answer key. Runs once per library update. */
+const libHash = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909); h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36); };
+function libRefresh(force){
+  if (typeof LIB_PREV === 'undefined' || typeof pracCatalog !== 'function' || (!force && S.meta.libVer === LIB_VER)) return 0;
+  const cat = pracCatalog(); let n = 0, m = 0;
+  S.bank.forEach((q, i) => {
+    const raw = q && cat.get(String(q.id)); if (!raw) return;
+    let sig; try { sig = pracSig(q); if (sig === pracSig(raw)) return; } catch { return; }
+    if (String(LIB_PREV[q.id] || '').split(' ').includes(libHash(sig))){
+      const fresh = normalizeQuestion(clone(raw)); delete fresh.tbKey;
+      PRAC_SKIP.forEach(k => { if (hasOwn(q, k)) fresh[k] = clone(q[k]); else delete fresh[k]; });
+      if (Array.isArray(fresh.parts) && Array.isArray(q.parts) && fresh.parts.length === q.parts.length) fresh.parts.forEach((p, j) => ['points', 'space'].forEach(k => { if (q.parts[j] && hasOwn(q.parts[j], k)) p[k] = q.parts[j][k]; }));
+      S.bank[i] = fresh; n++; return;
+    }
+    let got = 0;
+    if (Array.isArray(q.parts) && Array.isArray(raw.parts)) raw.parts.forEach(rp => { const p = rp && rp.sol && q.parts.find(x => x && x.label === rp.label); if (p && !p.sol){ p.sol = rp.sol; got = 1; } });
+    if (got && Array.isArray(q.vars) && Array.isArray(raw.vars)) raw.vars.forEach(rv => { const v = rv && rv.sym && q.vars.find(x => x && x.name === rv.name); if (v && !v.sym) v.sym = rv.sym; });
+    m += got;
+  });
+  const was = S.meta.libVer; S.meta.libVer = LIB_VER;
+  if (n + m){ S.dirty = true; saveSoon(); } else if (was !== LIB_VER) saveSoon();
+  return n + m;
 }
 storageInit().then(init);
 }

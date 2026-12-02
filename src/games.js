@@ -270,7 +270,8 @@ function gmDistractors(inst, p, rng){
   const right = fmtPart(p, true), sci = x => /×\s*10/.test(x), want = sci(right), out = [], seen = new Set([right]);
   const add = x => { if (!isFinite(x) || withinTol(p, x)) return; const t = fmtPart(Object.assign({}, p, {value:x}), true); if (seen.has(t) || sci(t) !== want) return; seen.add(t); out.push(t); };
   const sc = instScope(inst);
-  ((inst.q && inst.q.mistakes) || []).forEach(m => { if (m && String(m.part || inst.parts[0].label) === p.label && String(m.expr || '').trim()){ try { add(Expr.evaluate(m.expr, sc)); } catch {} } });
+  const first = (inst.allParts || inst.parts)[0] || {};
+  ((inst.q && inst.q.mistakes) || []).forEach(m => { if (m && String(m.part || first.label0 || first.label) === (p.label0 || p.label) && String(m.expr || '').trim()){ try { add(Expr.evaluate(m.expr, sc)); } catch {} } });
   if (p.value < 0) add(-p.value);
   shuffle([2, 0.5, 10, 0.1, 1.5, 3, 0.25, 0.75, 1.25, 0.8, 4], rng).forEach(f => { if (out.length < 5) add(p.value * f); });
   return out.slice(0, 3);
@@ -491,7 +492,7 @@ function gpBoardHTML(){
 function gpAnswerHTML(inst){
   if (inst.type === 'numerical'){
     const units = {}, dec = {}; (inst.vars || []).forEach(v => { units[v.name] = v.unit; dec[v.name] = v.d; });
-    inst.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
+    (inst.allParts || inst.parts).forEach(p => { units['ans_' + (p.label0 || p.label)] = p.units; dec['ans_' + (p.label0 || p.label)] = p.d; });
     let sc = null; try { sc = instScope(inst); } catch {}
     const multi = inst.parts.length > 1;
     return `<div class="gp-cans"><span class="gp-al">Answer</span><div class="gp-alist">${inst.parts.map(p => { let how = ''; try { if (sc && p.raw && p.raw.expr && !/^\s*[A-Za-z_]\w*\s*$/.test(p.raw.expr)) how = exprHTML(p.raw.expr, sc, {units, dec}); } catch {} return `<div class="gp-arow">${multi ? `<span class="gp-apl">(${esc(p.label)})</span>` : ''}<span class="gp-aval">${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : texWrap(texQty(p.display, p.units))}</span>${how ? `<span class="gp-how"><span class="gp-eq" aria-hidden="true">=</span>${how}</span>` : ''}</div>`; }).join('')}</div></div>`;

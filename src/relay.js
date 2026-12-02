@@ -80,6 +80,7 @@ const rlCount = g => g.relay.items.filter((x, i) => rlQ(g, i)).length;
 function rlNorm(g){
   const r = g.relay = Object.assign({items:[], rotate:true, scale:1, help:2, set:1}, g.relay || {});
   r.items = (Array.isArray(r.items) ? r.items : []).filter(x => x && typeof x.q === 'string').slice(0, RL_MAX_ITEMS);
+  r.items.forEach(x => { if (Array.isArray(x.off)) x.off = x.off.filter(l => typeof l === 'string').slice(0, 26); else delete x.off; if (x.off && !x.off.length) delete x.off; });
   r.roles = (Array.isArray(r.roles) && r.roles.length ? r.roles : RL_ROLES).slice(0, 6).map(x => ({n:String((x && x.n) || 'Role').slice(0, 40), d:String((x && x.d) || '').slice(0, 140)}));
   r.rotate = r.rotate !== false; r.scale = +r.scale === 100 ? 100 : 1;
   r.help = Math.max(0, Math.min(5000, Math.round(+r.help) || 0)); r.set = Math.max(1, Math.floor(+r.set) || 1);
@@ -118,7 +119,21 @@ function rlInst(g, i, seed){
   const occ = g.relay.items.slice(0, i).filter(y => y.q === x.q).length;
   let inst; try { inst = instantiate(q, mulberry32(seedHash((seed || g.relay.seed) + '|' + q.id + '|' + occ)), gmCfg()); } catch { return null; }
   if (!inst || !Array.isArray(inst.parts) || !inst.parts.length) return null;
+  const off = new Set(x.off || []); if (off.size) instKeepParts(inst, p => !off.has(p.label0 || p.label));
   inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; return inst;
+}
+// Parts of a relay problem: label (as the bank has it), the prompt, and whether it is on
+const rlPartLabel = (p, j) => String((p && p.label) || String.fromCharCode(97 + j)).trim();
+function rlPartsOf(x, q){ const off = new Set(x.off || []); return (q.parts || []).map((p, j) => ({l:rlPartLabel(p, j), on:!off.has(rlPartLabel(p, j)), prompt:gmPlain((p && p.prompt) || '')})); }
+// A note when switching parts off leaves a shown part asking about a hidden one, or hides a number given only in a hidden part
+function rlPartsNote(q, ps){
+  if (!ps.some(p => !p.on)) return '';
+  const raw = q.parts || [], onTxt = [q.stem, ...raw.filter((p, j) => ps[j].on).map(p => p && p.prompt)].join(' '), notes = [];
+  ps.forEach((p, j) => { if (!p.on) return; const m = String((raw[j] && raw[j].prompt) || '').match(/\bparts? \(?([a-z])\)?/gi) || [];
+    m.forEach(t => { const l = t.replace(/.*\(?([a-z])\)?$/i, '$1').toLowerCase(), k = ps.findIndex(z => z.l === l); if (k >= 0 && !ps[k].on) notes.push(`(${p.l}) mentions part (${l}), which is off`); }); });
+  ps.forEach((p, j) => { if (p.on) return; const ids = (String((raw[j] && raw[j].prompt) || '').match(/\{=?([^{}]+)\}/g) || []).map(t => t.replace(/[{}=]/g, '').trim()).filter(id => /^[A-Za-z_]\w*$/.test(id) && !onTxt.includes('{' + id + '}'));
+    if (ids.length) notes.push(`(${p.l}) is the only part that gives ${ids.length === 1 ? 'a number' : 'numbers'} the solution may need`); });
+  return notes.length ? `<span class="rl-pnote">Check the preview: ${esc(notes.join('; '))}.</span>` : '';
 }
 const rlIsForces = inst => !!inst && /forces?\b|dynamics|newton|friction|tension|incline|free.body/i.test(((inst.q && inst.q.topic) || '') + ' ' + ((inst.q && inst.q.title) || ''));
 // Who does what this round: role j goes to person ((j + round) mod n) + 1, so each role moves one seat clockwise per problem
@@ -132,14 +147,16 @@ function rlSolHTML(inst, long){
   if (!inst) return '';
   if (inst.type !== 'numerical') return `<div class="rl-sp"><span class="bd-box">${keyAnswer(inst)}</span></div>`;
   const units = {}, dec = {}; (inst.vars || []).forEach(v => { units[v.name] = v.unit; dec[v.name] = v.d; });
-  inst.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
+  (inst.allParts || inst.parts).forEach(p => { units['ans_' + (p.label0 || p.label)] = p.units; dec['ans_' + (p.label0 || p.label)] = p.d; });
   let sc = null; try { sc = instScope(inst); } catch {}
-  const known = (inst.vars || []).filter(v => v.word === undefined), multi = inst.parts.length > 1;
+  const known = solKnown(inst), multi = inst.parts.length > 1;
   const given = known.length ? `<div class="rl-sg"><span class="rl-sl">Givens</span><div class="bd-given">${known.map(v => `<span class="bd-chip">${texGiven(v)}</span>`).join('')}</div></div>` : '';
   const plainLen = h => String(h || '').replace(/<[^>]+>/g, '').replace(/\s+/g, '').length;
-  const parts = inst.parts.map(p => {
+  const parts = inst.parts.map((p, i) => {
     const lab = multi ? `<span class="rl-pl">(${esc(p.label)})</span>` : '<span></span>', ask = p.promptHtml ? `<div class="rl-pq">${p.promptHtml}</div>` : '';
-    if (p.kind && p.kind !== 'calc') return `<div class="rl-sp">${lab}<div>${ask}<div class="rl-sw"><span class="bd-box">${partAnsHTML(p)}</span></div></div></div>`;
+    const st = solPartHTML(inst, i, {idea:!!long});
+    if (p.kind && p.kind !== 'calc') return `<div class="rl-sp">${lab}<div>${ask}<div class="rl-sw"><span class="bd-box">${partAnsHTML(p)}</span></div>${st}</div></div>`;
+    if (st) return `<div class="rl-sp">${lab}<div>${ask}<div class="rl-steps">${st}</div></div></div>`;
     const expr = (p.raw && p.raw.expr) || '', bare = /^\s*[A-Za-z_]\w*\s*$/.test(expr);
     let eq = '', sub = '';
     if (!bare){ try { eq = exprHTML(expr); } catch {} try { if (sc) sub = exprHTML(expr, sc, {units, dec}); } catch {} }
@@ -224,9 +241,10 @@ function rlStartsCardHTML(g){
 }
 function rlEditorHTML(g){
   gmNorm(g); const r = g.relay, n = rlCount(g), G = g.teams.length, first = G * r.scale, live = rlLive(g);
-  const rows = r.items.map((x, i) => { const q = rlQ(g, i), h = q ? heatOf(q) : '', np = q ? (q.parts || []).length : 0;
+  const rows = r.items.map((x, i) => { const q = rlQ(g, i), h = q ? heatOf(q) : '', np = q ? (q.parts || []).length : 0, ps = q ? rlPartsOf(x, q) : [], non = ps.filter(p => p.on).length;
+    const sw = np > 1 ? `<span class="rl-parts" role="group" aria-label="Parts of problem ${i + 1} to use"><span class="rl-parts-l">Parts</span>${ps.map(p => `<button class="rl-pt${p.on ? ' on' : ''}" data-act="rl-part" data-i="${i}" data-p="${esc(p.l)}" aria-pressed="${p.on}" title="${esc(`(${p.l}) ${p.prompt}`.slice(0, 160))}${p.on && non === 1 ? ' · the last part that’s on' : ''}">${esc(p.l)}</button>`).join('')}${non < np ? `<button class="rl-pall" data-act="rl-part-all" data-i="${i}">All on</button>` : ''}</span>${rlPartsNote(q, ps)}` : '';
     return `<li class="rl-row${q ? '' : ' missing'}"><span class="rl-n">${i + 1}</span>
-      <span class="rl-rt">${q ? `<button class="rl-ttl" data-act="rl-prev" data-i="${i}" title="See it with the game’s numbers">${esc(q.title || 'Untitled')}</button><span class="rl-meta">${esc(q.topic || 'General')} · ${np} part${np === 1 ? '' : 's'}${rlHasPic(q) ? ' · picture' : ''}${h ? ` · <span class="pep-${h}">${LEVEL_ICON[h]}</span> ${LEVEL_LABEL[h]}` : ''}</span>` : '<span class="rl-ttl">This problem was deleted from your bank</span><span class="rl-meta">Swap it or remove it</span>'}</span>
+      <span class="rl-rt">${q ? `<button class="rl-ttl" data-act="rl-prev" data-i="${i}" title="See it with the game’s numbers">${esc(q.title || 'Untitled')}</button><span class="rl-meta">${esc(q.topic || 'General')} · ${non < np ? `${non} of ${np} parts` : `${np} part${np === 1 ? '' : 's'}`}${rlHasPic(q) ? ' · picture' : ''}${h ? ` · <span class="pep-${h}">${LEVEL_ICON[h]}</span> ${LEVEL_LABEL[h]}` : ''}</span>${sw}` : '<span class="rl-ttl">This problem was deleted from your bank</span><span class="rl-meta">Swap it or remove it</span>'}</span>
       <span class="rl-rb"><button class="btn icon ghost sm" data-act="rl-move" data-i="${i}" data-d="-1" aria-label="Move problem ${i + 1} up" title="Move up"${i ? '' : ' disabled'}>↑</button><button class="btn icon ghost sm" data-act="rl-move" data-i="${i}" data-d="1" aria-label="Move problem ${i + 1} down" title="Move down"${i < r.items.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm" data-act="rl-swap" data-i="${i}" title="Swap for another problem from the same unit">Swap</button><button class="btn icon ghost sm danger" data-act="rl-del" data-i="${i}" aria-label="Remove problem ${i + 1}" title="Remove">${ico('trash', 15)}</button></span></li>`; }).join('');
   return `<div class="gm-wrap gm-ed rl-ed">
     <div class="gm-edbar">
@@ -290,6 +308,12 @@ Object.assign(ACT, {
     if (!pick){ toast(`No other problems from ${unit || 'that unit'} are left to swap in`, 'error'); return; }
     g.relay.items[i] = {q:pick.id}; gmSave(g); renderGames(); toast(`Swapped in “${pick.title}”`); const f = $(`#games-root [data-act="rl-swap"][data-i="${i}"]`); if (f) f.focus(); },
   'rl-del':b => { const g = gmCur(); if (!g) return; const i = +b.dataset.i; g.relay.items.splice(i, 1); gmSave(g); renderGames(); const f = $(`#games-root [data-act="rl-del"][data-i="${Math.min(i, g.relay.items.length - 1)}"]`); if (f) f.focus(); },
+  'rl-part':b => { const g = gmCur(); if (!g) return; const i = +b.dataset.i, x = g.relay.items[i], q = rlQ(g, i), l = b.dataset.p; if (!x || !q) return;
+    const off = new Set(x.off || []), labels = (q.parts || []).map(rlPartLabel);
+    if (off.has(l)) off.delete(l); else { if (labels.filter(z => !off.has(z)).length <= 1){ toast('Leave at least one part on', 'error'); return; } off.add(l); }
+    x.off = labels.filter(z => off.has(z)); if (!x.off.length) delete x.off; gmSave(g); renderGames();
+    const f = $(`#games-root [data-act="rl-part"][data-i="${i}"][data-p="${CSS.escape(l)}"]`); if (f) f.focus(); },
+  'rl-part-all':b => { const g = gmCur(); if (!g) return; const i = +b.dataset.i, x = g.relay.items[i]; if (!x) return; delete x.off; gmSave(g); renderGames(); const f = $(`#games-root [data-act="rl-part"][data-i="${i}"]`); if (f) f.focus(); },
   'rl-renum':() => { const g = gmCur(); if (!g) return; g.relay.seed = rlSeed(); g.relay.set++; gmSave(g); renderGames(); toast(`New numbers (set ${g.relay.set}). If you printed a key, print it again.`, 'success'); },
   'rl-key':() => { const g = gmCur(); if (g) rlPrintKey(g); },
   'rl-role-add':() => { const g = gmCur(); if (!g || g.relay.roles.length >= 6) return; g.relay.roles.splice(g.relay.roles.length - 1, 0, {n:'Helper', d:'Check the units and the signs'}); gmSave(g); renderGames(); const f = $(`#games-root [data-rl-role="${g.relay.roles.length - 2}"][data-k="n"]`); if (f){ f.focus(); f.select(); } },

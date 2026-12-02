@@ -95,15 +95,26 @@ function bdSteps(inst){
   const units = {}, dec = {}; inst.vars.forEach(v => { units[v.name] = v.unit; dec[v.name] = v.d; });
   if (inst.type === 'numerical'){
     const sc = instScope(inst);
-    inst.parts.forEach(p => { units['ans_' + p.label] = p.units; dec['ans_' + p.label] = p.d; });
+    (inst.allParts || inst.parts).forEach(p => { units['ans_' + (p.label0 || p.label)] = p.units; dec['ans_' + (p.label0 || p.label)] = p.d; });
     steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-final-list">${inst.parts.map(p => `<div class="bd-fa">${inst.parts.length > 1 ? `<span class="bd-fl">(${esc(p.label)})</span>` : ''}<span class="bd-box">${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')}</span></div>`).join('')}</div>`, ans:1, top:1});
     if (inst.explanation) steps.push({t:ico('bulb', 18) + ' The big idea', h:`<div class="bd-idea">${inst.explanation}</div>`});
-    const known = inst.vars.filter(v => v.word === undefined);
+    const known = solKnown(inst);
     if (known.length) steps.push({t:ico('list', 18) + ' What we know', h:`<div class="bd-given">${known.map(v => `<span class="bd-chip">${texGiven(v)}</span>`).join('')}</div>`});
     const multi = inst.parts.length > 1;
     inst.parts.forEach(p => {
       const lead = multi ? `Part (${esc(p.label)}) · ` : '';
-      if (p.kind === 'short' || p.kind === 'choice'){ steps.push({t:`${lead}${ico('target', 18)} ${p.kind === 'short' ? 'Model answer' : 'Answer'}`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-box">${partAnsHTML(p)}</div>`, ans:1}); return; }
+      const ss = solPartSteps(inst, inst.parts.indexOf(p), {noUnits:m.hideUnits});
+      if (p.kind === 'short' || p.kind === 'choice'){ steps.push({t:`${lead}${ico('target', 18)} ${p.kind === 'short' ? 'Model answer' : 'Answer'}`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-box">${partAnsHTML(p)}</div>`, ans:1});
+        if (ss) ss.forEach(x => steps.push({t:`${lead}${ico('bulb', 18)} Why`, h:`<div class="bd-idea">${x.h}</div>`})); return; }
+      if (ss){
+        ss.forEach((x, j) => {
+          const t = x.t === 'idea' ? `${ico('bulb', 18)} The idea` : x.t === 'law' ? `${ico('pencil', 18)} The physics` : x.t === 'text' ? `${ico('pencil', 18)} Next` : x.final ? `${ico('target', 18)} Result` : `${ico('hash', 18)} Work it out`;
+          const ask = j === 0 && p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : '';
+          steps.push({t:lead + t, h:ask + (x.t === 'idea' || x.t === 'text' ? `<div class="bd-idea">${x.h}</div>` : `<div class="bd-eq">${x.h}</div>`), ans:x.final ? 1 : undefined});
+          if (x.final && m.hideUnits && p.units) steps.push({t:`${lead}${ico('ruler', 18)} Units`, h:`<div class="bd-box bd-unit">${texWrap(texUnit(p.units))}</div>${UNIT_NAMES[p.units] ? `<div class="bd-uname">${esc(UNIT_NAMES[p.units])}</div>` : ''}`, ans:1});
+        });
+        return;
+      }
       steps.push({t:`${lead}${ico('pencil', 18)} Pick the equation`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-eq">${exprHTML(p.raw.expr)}</div>`});
       steps.push({t:`${lead}${ico('hash', 18)} Plug in the numbers, with units`, h:`<div class="bd-eq">${exprHTML(p.raw.expr, sc, {units, dec})}</div>`});
       if (m.hideUnits && p.units){

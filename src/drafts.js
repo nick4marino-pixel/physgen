@@ -110,7 +110,7 @@ function draftLibrary(){
         parts:[P('a','Find the energy of one photon.','6.63e-34*f*1e14','J',3,3,{roundMode:'sig'})]},
       {title:'Wave or particle?', topic:'Modern Physics', type:'multiple-choice', points:2, level:'medium',
         stem:'Which experiment is best explained by treating light as particles (photons)?',
-        options:[O('The photoelectric effect',1,'Electron emission depends on frequency, not brightness.'), O('Two-slit interference',0,'Interference is a wave behavior.'), O('Diffraction around an edge',0,'Diffraction is a wave behavior.'), O('Refraction in a prism',0)]}],
+        options:[O('The photoelectric effect',1,'Electron emission depends on frequency, not brightness.'), O('Two-slit interference',0,'Interference is a wave behavior.'), O('Diffraction around an edge',0,'Diffraction is a wave behavior.'), O('Refraction in a prism',0,'Refraction comes from light changing speed in glass, which the wave model explains.')]}],
     '3.2.9-12.W':[
       {title:'Which radiation can ionize?', topic:'Electromagnetic Spectrum', type:'multiple-choice', points:2, level:'mild',
         stem:'Which type of electromagnetic radiation has enough energy per photon to ionize atoms and damage DNA?',
