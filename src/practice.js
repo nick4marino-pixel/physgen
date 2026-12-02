@@ -186,6 +186,105 @@ function practiceRun(data, root){
     if (!Array.isArray(st.deck) || st.deck.length !== ids.length || ids.some(x => !st.deck.includes(x))){ const d = ids.slice(); if (O.order !== 'seq') for (let i = d.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [d[i], d[j]] = [d[j], d[i]]; } st.deck = d; st.atId = ''; save(); }
     return st.deck;
   }
+  // Browse: every problem in the set, to scroll or search for a specific one to practice
+  const TYPE_STU = {numerical:'Calculation', 'multiple-choice':'Multiple choice', 'multi-select':'Choose all that apply', 'true-false':'True or false', 'fill-blank':'Fill in the blank'};
+  const SUPM = {0:'⁰', 1:'¹', 2:'²', 3:'³', 4:'⁴', 5:'⁵', 6:'⁶', 7:'⁷', 8:'⁸', 9:'⁹', '-':'⁻', '−':'⁻', '+':'⁺', '∘':'°', '°':'°'}, SUBM = {0:'₀', 1:'₁', 2:'₂', 3:'₃', 4:'₄', 5:'₅', 6:'₆', 7:'₇', 8:'₈', 9:'₉'};
+  const SNIP = new Map();
+  function snipText(html, max){
+    const d = document.createElement('div'); d.innerHTML = html || '';
+    d.querySelectorAll('svg, script, style, img, figure, table, .sr-only').forEach(x => x.remove());
+    d.querySelectorAll('.blank').forEach(x => { x.textContent = ' ___ '; });
+    d.querySelectorAll('sup').forEach(x => { const t = x.textContent.trim(); x.textContent = t && [...t].every(c => SUPM[c]) ? [...t].map(c => SUPM[c]).join('') : '^' + t; });
+    d.querySelectorAll('sub').forEach(x => { const t = x.textContent.trim(); if (t && [...t].every(c => SUBM[c])) x.textContent = [...t].map(c => SUBM[c]).join(''); });
+    d.querySelectorAll('br, p, div, li').forEach(x => x.before(' '));
+    let t = d.textContent.replace(/\s+/g, ' ').trim();
+    if (t.length > max) t = t.slice(0, max).replace(/\s+\S*$/, '') + '…';
+    return t;
+  }
+  // a short preview of each problem, with sample numbers (the real ones are new each time it opens)
+  const snipOf = q => { if (!SNIP.has(q.id)){ let t = ''; try { const it = mk(q, seedHash('list|' + q.id) >>> 0); t = snipText(it.stemHtml, 190) || snipText(((it.parts || [])[0] || {}).promptHtml, 190); } catch {} SNIP.set(q.id, t); } return SNIP.get(q.id); };
+  const canBrowse = () => items.length > 1 && view !== 'cert' && !(A && !st.name) && !(GROUP_OK && st.mode === 'group' && !st.gcode);
+  const lockOut = () => !G() && isOpen() && +O.skips >= 0 && skipsLeft() <= 0;
+  const BADGE = {f:['ok', '✓ Right on the first try'], r:['ok', '✓ Right'], g:['ok', '✓ Solved together'], s:['sh', 'Answer shown'], k:['sk', 'Skipped']};
+  let BR = null, brFilter = 'all', brQuery = '';
+  function brRows(){
+    const n = items.length;
+    if (G()){ gQ(0); const round = cur && cur.gk != null ? Math.floor(cur.gk / n) : 0, R = gRec();
+      return gOrd.map((ix, i) => { const k = round * n + i, m = R.marks[k]; return {q:items[ix], num:i + 1, k, st:m === 'ok' ? 'g' : m === 'shown' ? 's' : '', on:!!cur && cur.gk === k}; }); }
+    return topics.flatMap(t => items.filter(q => qTopic(q) === t)).map((q, i) => ({q, num:i + 1, st:PS()[q.id] || '', on:!!cur && cur.q.id === q.id}));
+  }
+  function brNote(){
+    const out = [];
+    if (G()) out.push('Pick the same problem as everyone in your group.');
+    else if (isOpen()){
+      if (+O.skips < 0){ if (SET) out.push('If you leave the problem you’re on before you finish it, it’s marked skipped. You can come back to it later.'); }
+      else if (skipsLeft() > 0) out.push(`Opening a different problem before you finish the one you’re on uses a skip. You have ${skipsLeft()} left.`);
+      else out.push(`<b>Finish the problem you’re on before you open another one.</b> ${+O.skips === 0 ? 'Skipping is turned off for this set.' : 'You’ve used all your skips.'}`);
+    }
+    out.push('Each problem gets new numbers when you open it.');
+    return out.join(' ');
+  }
+  function brChipsHTML(){
+    if (G()) return '';
+    const todo = items.filter(q => !PS()[q.id]).length, redo = items.filter(q => /^[sk]$/.test(PS()[q.id] || '')).length;
+    if (brFilter === 'redo' && !redo || brFilter === 'todo' && !todo) brFilter = 'all';
+    if (todo === items.length) return '';
+    const c = (k, l, n) => `<button type="button" class="pr-chip" data-bf="${k}" aria-pressed="${brFilter === k}">${l} <span class="pr-sm">${n}</span></button>`;
+    return `<div class="pr-chips pr-bf" role="group" aria-label="Show">${c('all', 'All', items.length)}${todo ? c('todo', 'Not done yet', todo) : ''}${redo ? c('redo', 'Missed or skipped', redo) : ''}</div>`;
+  }
+  const fold = t => String(t).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  function brListHTML(){
+    const rows = brRows(), words = fold(brQuery).split(/\s+/).filter(Boolean), lock = lockOut();
+    const hit = r => { if (!G()){ if (brFilter === 'todo' && r.st) return false; if (brFilter === 'redo' && !/^[sk]$/.test(r.st)) return false; }
+      if (!words.length) return true; const hay = fold(`${snipOf(r.q)} ${qTopic(r.q)} ${TYPE_STU[r.q.type] || ''} ${r.num}`); return words.every(w => hay.includes(w)); };
+    const row = r => { const b = BADGE[r.st], dis = lock && !r.on, sn = snipOf(r.q);
+      return `<li><button type="button" class="pr-bi${r.on ? ' on' : ''}" data-bq="${esc(r.q.id)}"${r.k != null ? ` data-bk="${r.k}"` : ''}${dis ? ' aria-disabled="true"' : ''}${r.on ? ' aria-current="true"' : ''}><span class="pr-bn">${r.num}</span><span class="pr-bt"><span class="pr-bx">${esc(sn || TYPE_STU[r.q.type] || 'Problem')}</span><span class="pr-bm">${esc(TYPE_STU[r.q.type] || '')}${G() && topics.length > 1 ? ' · ' + esc(qTopic(r.q)) : ''}</span></span><span class="pr-bb">${r.on ? '<span class="pr-bs on">You’re on this one</span>' : ''}${b ? `<span class="pr-bs ${b[0]}">${b[1]}</span>` : ''}</span></button></li>`; };
+    const shown = rows.filter(hit);
+    if (!shown.length) return `<p class="pr-bempty">${words.length ? `No problems match “${esc(brQuery.trim())}”.` : brFilter === 'todo' ? 'You’ve done every problem.' : 'Nothing to redo. Nice work!'}</p>`;
+    if (G() || topics.length < 2) return `<ul class="pr-bl">${shown.map(row).join('')}</ul>`;
+    return topics.map(t => { const rs = shown.filter(r => qTopic(r.q) === t); if (!rs.length) return ''; const P = tProg(t);
+      return `<section class="pr-bsec" aria-label="${esc(t)}"><h3 class="pr-bh3"><span>${esc(t)}</span><span class="pr-sm">${SET ? P.w : P.ok} of ${P.n} ${SET ? 'done' : 'solved'}</span></h3><ul class="pr-bl">${rs.map(row).join('')}</ul></section>`; }).join('');
+  }
+  function closeBrowse(picked){
+    if (!BR) return; BR.remove(); BR = null; root.inert = false; document.documentElement.classList.remove('pr-lock');
+    if (!picked){ const b = $('.pr-browse') || $('[data-a=browse]'); if (b) b.focus(); }
+  }
+  // open one problem chosen from the list, with new numbers
+  function openQ(q){
+    if (/^[sk]$/.test(PS()[q.id] || '')){ st.re = st.re || {}; st.re[q.id] = 1; }
+    const sd = seed(); lastId = q.id; if (DECK) st.atId = q.id;
+    cur = {q, inst:mk(q, sd), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
+    st.open = {id:q.id, seed:sd, tries:0}; save(); render(); window.scrollTo(0, 0); const f = firstField(); if (f) f.focus({preventScroll:true});
+  }
+  function openBrowse(){
+    if (BR || !canBrowse()) return;
+    BR = document.createElement('div'); BR.className = 'pr-modal pr-bmodal';
+    BR.innerHTML = `<div class="pr-card pr-bcard" role="dialog" aria-modal="true" aria-labelledby="pr-bttl"><div class="pr-bhead"><h2 id="pr-bttl" tabindex="-1">All problems <span class="pr-bcount">${items.length}</span></h2><button type="button" class="pr-bclose" data-bx="close" aria-label="Close the list" title="Close">✕</button></div>
+      <input class="pr-in pr-bq" type="search" placeholder="Search the problems" aria-label="Search the problems" autocomplete="off" spellcheck="false" value="${esc(brQuery)}">
+      ${brChipsHTML()}<p class="pr-sm m0 pr-bnote" role="note">${brNote()}</p>
+      <div class="pr-bscroll">${brListHTML()}</div></div>`;
+    document.body.appendChild(BR); root.inert = true; document.documentElement.classList.add('pr-lock');
+    const box = BR.firstElementChild, list = () => BR.querySelector('.pr-bscroll');
+    const refresh = () => { const bf = BR.querySelector('.pr-bf'), nc = brChipsHTML(); if (bf) bf.outerHTML = nc || ''; list().innerHTML = brListHTML(); };
+    BR.addEventListener('click', e => {
+      if (e.target === BR || e.target.closest('[data-bx=close]')){ closeBrowse(); return; }
+      const f = e.target.closest('[data-bf]'); if (f){ brFilter = f.dataset.bf; refresh(); const nf = BR.querySelector(`[data-bf="${brFilter}"]`); if (nf) nf.focus(); return; }
+      const b = e.target.closest('[data-bq]'); if (!b) return;
+      const q = byId(b.dataset.bq); if (!q) return;
+      if (G()){ closeBrowse(true); gOpen(+b.dataset.bk); return; }
+      if (cur && cur.q.id === q.id && isOpen()){ closeBrowse(true); if (view){ view = ''; render(); } const f1 = firstField(); if (f1) f1.focus(); return; }
+      if (b.getAttribute('aria-disabled') === 'true'){ const nt = BR.querySelector('.pr-bnote'); if (nt){ nt.classList.remove('pr-flash'); void nt.offsetWidth; nt.classList.add('pr-flash'); } return; }
+      if (!trySkip()) return;
+      closeBrowse(true); view = ''; openQ(q);
+    });
+    BR.querySelector('.pr-bq').addEventListener('input', e => { brQuery = e.target.value; list().innerHTML = brListHTML(); list().scrollTop = 0; });
+    BR.addEventListener('keydown', e => {
+      if (e.key === 'Escape'){ e.preventDefault(); if (e.target.classList.contains('pr-bq') && e.target.value){ e.target.value = ''; brQuery = ''; list().innerHTML = brListHTML(); return; } closeBrowse(); return; }
+      if (e.key === 'Tab'){ const fs = [...box.querySelectorAll('button, input')].filter(x => !x.disabled && x.offsetParent); if (!fs.length) return; const a0 = fs[0], z = fs[fs.length - 1];
+        if (e.shiftKey && document.activeElement === a0){ e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z){ e.preventDefault(); a0.focus(); } } });
+    const on = BR.querySelector('.pr-bi.on');
+    if (on){ on.scrollIntoView({block:'center'}); on.focus({preventScroll:true}); } else BR.querySelector('#pr-bttl').focus();
+  }
   // Feedback for a right answer: a streak toward mastery on old links, plain progress on new ones
   function rightFeedback(T, firstTry){
     if (MAST){
@@ -205,7 +304,7 @@ function practiceRun(data, root){
       <div class="pr-stats">${box(f, 'right on the first try')}${box(r, 'right after another try')}${box(sh, 'answer shown')}${box(k, 'skipped')}</div>
       ${topics.length > 1 ? `<table class="pr-tt"><thead><tr><th scope="col">Topic</th><th scope="col">Right</th><th scope="col">Done</th></tr></thead><tbody>${topics.map(t => { const P = tProg(t); return `<tr><th scope="row">${esc(t)}</th><td>${P.ok} of ${P.n}</td><td>${P.w} of ${P.n}</td></tr>`; }).join('')}</tbody></table>` : ''}
       <p class="pr-sm m0">${mins()} minute${mins() === 1 ? '' : 's'} of practice.</p>
-      <div class="pr-acts pr-center">${all ? '' : '<button class="pr-btn pr-go" data-a="resume">Keep going</button>'}${miss ? `<button class="pr-btn${all ? ' pr-go' : ''}" data-a="redo">Redo the ${miss} I ${k && sh ? 'missed or skipped' : k ? 'skipped' : 'missed'}</button>` : ''}<button class="pr-btn" data-a="again">Start over with new numbers</button></div></main>`;
+      <div class="pr-acts pr-center">${all ? '' : '<button class="pr-btn pr-go" data-a="resume">Keep going</button>'}${miss ? `<button class="pr-btn${all ? ' pr-go' : ''}" data-a="redo">Redo the ${miss} I ${k && sh ? 'missed or skipped' : k ? 'skipped' : 'missed'}</button>` : ''}${items.length > 1 ? '<button class="pr-btn" data-a="browse" aria-haspopup="dialog">Pick a problem to practice</button>' : ''}<button class="pr-btn" data-a="again">Start over with new numbers</button></div></main>`;
   }
   // Hint: the teacher's hint on the question, or for a calculation, the equation to start from
   function hintFor(it){
@@ -251,7 +350,7 @@ function practiceRun(data, root){
   function header(){
     const done = SET ? workedN() : goalDone(), N = SET ? items.length : goalN(), grp = G(), gs = grp ? Object.values(gRec().marks).filter(x => x === 'ok').length : 0;
     const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${firstN()} right on the first try${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
-    return `<header class="pr-head"><div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${A && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}</div>${A && A.course ? `<div class="pr-sm">${esc(A.course)}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
+    return `<header class="pr-head"><div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${A && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && A.course ? `<div class="pr-sm">${esc(A.course)}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
       ${GROUP_OK && view !== 'cert' && !(A && !st.name) ? `<div class="pr-mode" role="group" aria-label="How are you studying?"><button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
       ${view === 'cert' || view === 'done' || (A && !st.name) || st.mode === 'group' && GROUP_OK ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
@@ -263,7 +362,7 @@ function practiceRun(data, root){
     if (view === 'cert' && st.completedAt){ root.innerHTML = header() + certHTML() + foot(); return; }
     if (view === 'done' && SET){ root.innerHTML = header() + sumHTML() + foot(); return; }
     if (GROUP_OK && st.mode === 'group' && !st.gcode){ root.innerHTML = header() + gJoinHTML() + foot(); return; }
-    if (!cur){ root.innerHTML = header() + `<main class="pr-card"><p>${SET ? `${items.length} problem${items.length === 1 ? '' : 's'}. You’ll go through each one once, with your own numbers, and see how you did at the end. Stop any time: your place is saved on this device.` : `${items.length} practice problem${items.length === 1 ? '' : 's'}. Every time you start one you get new numbers.${A ? ` ${A.goal === 'count' ? `Finish ${goalN()}${A.firstTry ? ' right on the first try' : ''} to complete the assignment.` : ALL ? 'Solve every problem to complete the assignment. One you miss comes back later with new numbers.' : 'Master every topic to complete the assignment.'}` : ''}`}</p><button class="pr-btn pr-go" data-a="next">${st.solved || (SET && workedN()) ? 'Keep going' : A ? 'Start the assignment' : SET ? 'Start' : 'Start practicing'}</button></main>` + foot(); return; }
+    if (!cur){ root.innerHTML = header() + `<main class="pr-card"><p>${SET ? `${items.length} problem${items.length === 1 ? '' : 's'}. You’ll go through each one once, with your own numbers, and see how you did at the end. Stop any time: your place is saved on this device.` : `${items.length} practice problem${items.length === 1 ? '' : 's'}. Every time you start one you get new numbers.${A ? ` ${A.goal === 'count' ? `Finish ${goalN()}${A.firstTry ? ' right on the first try' : ''} to complete the assignment.` : ALL ? 'Solve every problem to complete the assignment. One you miss comes back later with new numbers.' : 'Master every topic to complete the assignment.'}` : ''}`}</p><div class="pr-acts"><button class="pr-btn pr-go" data-a="next">${st.solved || (SET && workedN()) ? 'Keep going' : A ? 'Start the assignment' : SET ? 'Start' : 'Start practicing'}</button>${canBrowse() ? '<button class="pr-btn" data-a="browse" aria-haspopup="dialog">Pick a problem from the list</button>' : ''}</div></main>` + foot(); return; }
     const it = cur.inst, done = cur.solved || cur.shown, hint = O.hints !== 'off' && !done ? hintFor(it) : '';
     const canHint = hint && !cur.hint && (O.hints === 'button' || cur.tries >= 1);
     const canEx = O.example && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
@@ -390,6 +489,7 @@ function practiceRun(data, root){
     const a = b.dataset.a;
     if (a === 'next'){ if (trySkip()) next(false); }
     else if (a === 'skip'){ if (trySkip()) next(false); }
+    else if (a === 'browse'){ openBrowse(); }
     else if (a === 'checkpart'){ checkParts([+b.dataset.i]); }
     else if (a === 'cert'){ view = 'cert'; render(); window.scrollTo(0, 0); }
     else if (a === 'keep'){ view = ''; next(false); }
@@ -521,7 +621,34 @@ body.pr-body{display:block!important;height:auto!important;min-height:100vh;min-
 .pr-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:100%;max-width:640px}
 .pr-stat{border:1px solid #dfe5ef;border-radius:12px;padding:10px 8px;display:grid;gap:2px;background:#fbfcfe}.pr-stat b{font-size:26px;line-height:1.1}.pr-stat span{font-size:13px;color:#5b6475}
 .pr-tt{border-collapse:collapse;width:100%;max-width:640px;font-size:15px;text-align:left}.pr-tt th,.pr-tt td{padding:6px 10px;border-bottom:1px solid #e6eaf2}.pr-tt thead th{font:600 12px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475}.pr-tt tbody th{font-weight:600}
-@media (max-width:560px){.pr-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}`;
+@media (max-width:560px){.pr-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pr-browse{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:8px;padding:8px 14px;font-size:14px}.pr-browse .ic{flex:none}
+html.pr-lock:has(> body.pr-body){overflow:hidden!important}
+.pr-modal.pr-bmodal{align-items:center;padding:16px}
+.pr-bmodal .pr-card.pr-bcard{max-width:720px;width:100%;max-height:calc(100vh - 32px);max-height:calc(100dvh - 32px);display:flex;flex-direction:column;gap:10px;padding:16px 16px 0;overflow:hidden;box-shadow:0 24px 60px -20px rgba(15,23,42,.45)}
+.pr-bhead{display:flex;align-items:center;gap:10px}.pr-bhead h2{font-size:20px;font-weight:650;margin:0;flex:1;display:flex;align-items:center;gap:8px}.pr-bhead h2:focus{outline:none}
+.pr-bcount{font:600 13px Inter,system-ui,sans-serif;color:#3a4355;background:#eef1f6;border-radius:99px;padding:2px 9px}
+.pr-bclose{flex:none;border:0;background:transparent;font-size:18px;line-height:1;width:40px;height:40px;border-radius:10px;cursor:pointer;color:#3b4252}.pr-bclose:hover{background:#eef1f6}.pr-bclose:focus-visible{outline:3px solid #b9cbff}
+.pr-bq{width:100%;box-sizing:border-box}
+.pr-bf .pr-chip{padding:5px 12px;font-size:13.5px}
+.pr-bnote{line-height:1.45}.pr-bnote b{color:#8a5200}
+.pr-flash{animation:prFlash .9s ease}@keyframes prFlash{0%,100%{background:transparent}30%{background:#fff1d6}}
+.pr-bscroll{flex:1;min-height:120px;overflow-y:auto;overscroll-behavior:contain;margin:0 -16px;padding:4px 16px 16px;border-top:1px solid #e6eaf2}
+.pr-bsec+.pr-bsec{margin-top:4px}
+.pr-bh3{position:sticky;top:-4px;z-index:1;background:#fff;margin:0;padding:10px 0 6px;font:700 12.5px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475;display:flex;justify-content:space-between;align-items:baseline;gap:8px}.pr-bh3 .pr-sm{text-transform:none;letter-spacing:0;font-weight:500;font-size:12.5px}
+.pr-bl{list-style:none;margin:0;padding:0;display:grid;gap:6px}.pr-bscroll>.pr-bl{padding-top:8px}
+.pr-bi{width:100%;display:grid;grid-template-columns:2.4em minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;border:1px solid #dfe5ef;border-radius:12px;background:#fff;padding:10px 12px;cursor:pointer;font:inherit;color:inherit;transition:border-color .15s,background-color .15s}
+.pr-bi:hover{border-color:#9db4f5;background:#f7f9ff}.pr-bi:focus-visible{outline:3px solid #b9cbff;outline-offset:1px}
+.pr-bi.on{border-color:#1f4fd8;box-shadow:inset 0 0 0 1px #1f4fd8;background:#f5f8ff}
+.pr-bi[aria-disabled=true]{opacity:.5;cursor:not-allowed}.pr-bi[aria-disabled=true]:hover{border-color:#dfe5ef;background:#fff}
+.pr-bn{font:700 14px Inter,system-ui,sans-serif;color:#3a4355;text-align:center;background:#f1f4f9;border-radius:8px;padding:5px 0}
+.pr-bi.on .pr-bn{background:#1f4fd8;color:#fff}
+.pr-bt{display:grid;gap:3px;min-width:0}.pr-bx{font-size:15px;line-height:1.4;color:#14161b;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.pr-bm{font-size:12.5px;color:#5b6475}
+.pr-bb{display:flex;flex-direction:column;align-items:flex-end;gap:4px}.pr-bb:empty{display:none}
+.pr-bs{font:600 12px Inter,system-ui,sans-serif;border-radius:99px;padding:2px 9px;white-space:nowrap}
+.pr-bs.ok{background:#e8f6ec;color:#1c6b3a}.pr-bs.sh{background:#fff1d6;color:#8a5200}.pr-bs.sk{background:#eef1f6;color:#3a4355}.pr-bs.on{background:#e8eefc;color:#1f3fb0}
+.pr-bempty{margin:20px 0;color:#5b6475;text-align:center}
+@media (max-width:560px){.pr-modal.pr-bmodal{padding:0}.pr-bmodal .pr-card.pr-bcard{max-height:100vh;max-height:100dvh;height:100vh;height:100dvh;border-radius:0;border:0}.pr-bi{grid-template-columns:2.2em minmax(0,1fr);gap:10px}.pr-bb{grid-column:2;flex-direction:row;flex-wrap:wrap;align-items:center}.pr-browse{padding:7px 12px}}`;
 
 /* Teacher side: build the practice set, share it as a link or a file */
 const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank'];
@@ -556,20 +683,31 @@ function siteURL(){
   if (/^https?:/.test(h) && !/claude\.(ai|site)|claudeusercontent|anthropic/.test(location.hostname)) return h;
   return S.meta.siteUrl || 'https://nick4marino-pixel.github.io/physgen/';
 }
-async function practiceDialog(units){
+async function practiceDialog(units, edit){
   if (S.dirty) regen();
+  edit = edit || null;
+  const sets = S.meta.practiceSets || [], savedQs = edit ? (edit.ids || []).map(id => S.bank.find(q => q.id === id)).filter(Boolean) : [], lostN = edit ? (edit.ids || []).length - savedQs.length : 0;
+  const dayOf = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
   const onDoc = [...new Set((S.gen[0] ? S.gen[0].sections.flatMap(s => s.items.map(it => it.id)) : []))].map(id => S.bank.find(q => q.id === id)).filter(Boolean);
   const pre = new Set(units && units.length ? units : []), useDoc = onDoc.length > 0 && (!pre.size || onDoc.every(q => pre.has(q.topic || 'General')));
   const topicsAll = unitsOf(S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type)));
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
-  const r = await modal({title:'Student practice page', wide:true, body:`<div class="grid gap-3">
+  // the problems in the set: what the source and kinds give, minus the ones taken out, plus the ones added from anywhere in the bank
+  const PP = {base:[], removed:new Set(), added:[], final:[], noUnits:false, pick:''};
+  let mainRun = null;
+  const r = await modal({title:edit ? 'Edit practice page' : 'Student practice page', wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Students open it on any device, with no login, and study on their own or with a group. Each problem gets new numbers, answers are checked right away, and they see how many they’ve done and how many were right on the first try. Progress stays on the student’s device. Set attempts, hints and answer reveal under “On each problem”.</p>
-    ${F2('Title', `<input class="inp" id="pp-title" value="${esc('Practice: ' + (useDoc || !pre.size ? (S.config.title || 'Physics') : [...pre].join(' and ')))}">`)}
+    ${sets.length ? `<div class="pp-from">${F2('Your practice pages', `<select class="inp" id="pp-from"><option value="">Make a new one</option>${sets.map(x => `<option value="${esc(x.sid)}"${edit && edit.sid === x.sid ? ' selected' : ''}>${esc(x.title)} · ${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'} · ${esc(dayOf(x.updated || x.made))}</option>`).join('')}</select>`)}<p class="help m-0">${edit ? `You’re editing “${esc(edit.title)}”. Add or remove problems or change settings, then update it to get a new link. Students who open the new link keep their progress.${lostN ? ` ${lostN} of its problem${lostN === 1 ? ' is' : 's are'} no longer in your bank.` : ''}` : 'Pick one you made before to add or remove problems, or change its settings.'}</p></div>` : ''}
+    ${F2('Title', `<input class="inp" id="pp-title" value="${esc(edit ? edit.title : 'Practice: ' + (useDoc || !pre.size ? (S.config.title || 'Physics') : [...pre].join(' and ')))}">`)}
     <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
-      <label class="tog"><input type="radio" name="pp-src" value="doc"${useDoc ? ' checked' : onDoc.length ? '' : ' disabled'}><span>The questions on “${esc(S.config.title || 'this test')}” (${onDoc.filter(q => PRACTICE_TYPES.includes(q.type)).length})</span></label>
-      <label class="tog"><input type="radio" name="pp-src" value="units"${useDoc ? '' : ' checked'}><span>Every question in these units:</span></label>
+      ${edit ? `<label class="tog"><input type="radio" name="pp-src" value="saved" checked><span>The problems already on “${esc(edit.title)}” (${savedQs.length})</span></label>` : ''}
+      <label class="tog"><input type="radio" name="pp-src" value="doc"${!edit && useDoc ? ' checked' : ''}${onDoc.length ? '' : ' disabled'}><span>The questions on “${esc(S.config.title || 'this test')}” (${onDoc.filter(q => PRACTICE_TYPES.includes(q.type)).length})</span></label>
+      <label class="tog"><input type="radio" name="pp-src" value="units"${!edit && !useDoc ? ' checked' : ''}><span>Every question in these units:</span></label>
       <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">${topicsAll.map(t => `<label class="tog"><input type="checkbox" class="pp-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">(${S.bank.filter(q => !q.retired && (q.topic || 'General') === t && PRACTICE_TYPES.includes(q.type)).length})</span></span></label>`).join('')}</div></div>
-      <div class="pp-kinds"><span class="fld-l">Kinds of questions</span><div class="flex flex-wrap gap-x-4 gap-y-1">${PP_KINDS.map(([k, l]) => `<label class="tog"><input type="checkbox" class="pp-k" value="${k}" checked><span>${l} <span class="help" data-kc="${k}"></span></span></label>`).join('')}</div><p class="help m-0" id="pp-kn"></p></div></fieldset>
+      <div class="pp-kinds"><span class="fld-l">Kinds of questions</span><div class="flex flex-wrap gap-x-4 gap-y-1">${PP_KINDS.map(([k, l]) => `<label class="tog"><input type="checkbox" class="pp-k" value="${k}" checked><span>${l} <span class="help" data-kc="${k}"></span></span></label>`).join('')}</div></div>
+      <div class="pp-pick"><div class="pp-pick-h"><span class="fld-l">Problems in the set</span><span class="help" id="pp-kn" role="status"></span><span class="pp-pick-a"><button type="button" class="linkbtn" id="pp-all">Include all</button><button type="button" class="linkbtn" id="pp-none">Remove all</button></span></div>
+      <input class="inp" type="search" id="pp-find" autocomplete="off" spellcheck="false" placeholder="Search to find or add a problem" aria-label="Find a problem in the set, or search your whole bank to add one">
+      <div class="pp-list" id="pp-list" aria-label="Problems in the set"></div></div></fieldset>
     <div class="grid sm:grid-cols-2 gap-3">${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}</div>
     <fieldset class="fld pp-exp"><legend class="fld-l">On each problem</legend>
       <div class="grid sm:grid-cols-3 gap-3">
@@ -596,24 +734,55 @@ async function practiceDialog(units){
     <fieldset class="fld"><legend class="fld-l">Study groups</legend><label class="tog"><input type="checkbox" id="pp-grp" checked><span><b>Let students study in a group, too</b> <span class="help">Students pick “On my own” or “With a group”. Everyone who types the same group code gets the same problems with the same numbers, so they can work them out together and compare. Group problems don’t count toward a student’s own progress or the certificate.</span></span></label></fieldset>
     <fieldset class="fld"><legend class="fld-l">Heat ratings</legend>${heatURL() ? `<label class="tog"><input type="checkbox" id="pp-rt" checked><span><b>Ask students how spicy each problem felt</b> <span class="help">After each problem they can tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names attached, and you see them in Data → Ratings.</span></span></label>` : `<div class="flex items-center gap-3 flex-wrap"><span class="help flex-1">Students can rate each problem mild, medium or spicy once you connect a ratings sheet. It’s a one-time, 3-minute setup.</span><button class="btn sm" type="button" id="pp-heat">Set up ratings…</button></div>`}</fieldset>
     <p class="help m-0">Calculation, multiple-choice, true/false and fill-in questions are included. Matching, ranking, labeling and short answer stay on paper.</p></div>`,
-    actions:[{label:'Check a certificate…', value:'__cc'}, {label:'Cancel', value:null}, {label:'Make practice page', kind:'primary', run:root => { const src = ($('[name=pp-src]:checked', root) || {}).value; const ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
-      if (src === 'units' && !ts.length){ toast('Pick at least one unit', 'error'); return false; }
+    actions:[{label:'Check a certificate…', value:'__cc'}, {label:'Cancel', value:null}].concat(edit ? [{label:'Save as a new page', run:root => { const x = mainRun(root); return x && Object.assign(x, {asNew:true}); }}] : []).concat([{label:edit ? 'Update practice page' : 'Make practice page', kind:'primary', run:mainRun = root => { const src = ($('[name=pp-src]:checked', root) || {}).value; const ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
       const kinds = $$('.pp-k', root).filter(c => c.checked).map(c => c.value);
-      if (!kinds.length){ toast('Pick at least one kind of question', 'error'); return false; }
+      if (!PP.final.length){ toast(src === 'units' && !ts.length && !PP.added.length ? 'Pick at least one unit, or search to add problems' : !kinds.length && !PP.added.length ? 'Pick at least one kind of question' : 'The set has no problems. Include at least one.', 'error'); return false; }
       const on = $('#pp-on', root).checked;
       const ex = +$('#pp-ex', root).value;
       const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value, aiGuard:$('#pp-ai', root).value, v:2};
       opts.skip = opts.skips !== 0;
       if (opts.reveal === 'never' && opts.attempts > 0) opts.reveal = 'auto';
-      return {opts, src, ts, rt:$('#pp-rt', root) && $('#pp-rt', root).checked ? heatURL() : '', title:$('#pp-title', root).value.trim() || 'Practice', group:$('#pp-grp', root).checked, mastery:0, kinds, mode:on ? '' : 'set', level:$('#pp-l', root).value,
-        assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}, {label:'Set up ratings', kind:'hidden', value:'__heat'}],
+      return {opts, src, ts, ids:PP.final.map(q => q.id), rt:$('#pp-rt', root) && $('#pp-rt', root).checked ? heatURL() : '', title:$('#pp-title', root).value.trim() || 'Practice', group:$('#pp-grp', root).checked, mastery:0, kinds, mode:on ? '' : 'set', level:$('#pp-l', root).value,
+        assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}, {label:'Set up ratings', kind:'hidden', value:'__heat'}, {label:'Edit', kind:'hidden', run:() => ({__edit:PP.pick})}]),
     onOpen:root => { const hb = $('#pp-heat', root); if (hb) hb.onclick = () => { const x = $('.mact .btn.hidden', root); if (x) x.click(); };
+      const fromSel = $('#pp-from', root); if (fromSel) fromSel.onchange = () => { PP.pick = fromSel.value; const hs = $$('.mact .btn.hidden', root); hs[hs.length - 1].click(); };
+      if (edit){ const o = edit.opts || {}, v = (sel, val) => { const el = $(sel, root); if (el && val != null && [...el.options].some(x => x.value === String(val))) el.value = String(val); };
+        v('#pp-l', edit.level || ''); v('#pp-att', o.attempts); v('#pp-hint', o.hints); v('#pp-ex', o.example === false ? 0 : o.exampleAfter); v('#pp-rev', o.reveal); v('#pp-reva', o.revealAfter); v('#pp-ord', o.order); v('#pp-ai', o.aiGuard); v('#pp-skip', o.skips);
+        $('#pp-skip', root).dataset.touched = '1'; $('#pp-hc', root).checked = o.hintCost !== false;
+        (edit.mode === 'set' ? $('#pp-set', root) : $('#pp-on', root)).checked = true;
+        if (edit.assign){ v('#pp-goal', edit.assign.goal); $('#pp-n', root).value = edit.assign.n || 10; $('#pp-first', root).checked = !!edit.assign.firstTry; $('#pp-due', root).value = edit.assign.due || ''; }
+        $('#pp-grp', root).checked = edit.group !== false; if ($('#pp-rt', root)) $('#pp-rt', root).checked = !!edit.rt;
+        if (Array.isArray(edit.kinds) && edit.kinds.length) $$('.pp-k', root).forEach(c => { c.checked = edit.kinds.includes(c.value); }); }
       const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } }; $('#pp-on', root).onchange = sync; $('#pp-set', root).onchange = sync; $('#pp-goal', root).onchange = sync; sync();
+      const KIND1 = {numerical:'Calculation', choice:'Multiple choice', 'true-false':'True or false', 'fill-blank':'Fill in the blank'};
+      const TXT = new Map(), txt = q => { if (!TXT.has(q.id)) TXT.set(q.id, `${q.title || ''} ${q.topic || ''} ${String(q.stem || '').replace(/<[^>]+>/g, ' ')} ${q.chapters || ''} ${q.standards || ''}`.toLowerCase()); return TXT.get(q.id); };
+      const meta = q => `${esc(q.topic || 'General')} · ${KIND1[ppKind(q)] || ''}`;
+      const ppList = () => { const ids = new Set(PP.base.map(q => q.id)); return PP.base.concat(PP.added.map(id => S.bank.find(q => q.id === id)).filter(q => q && !ids.has(q.id))); };
+      const ppCount = () => { const list = ppList(), baseIds = new Set(PP.base.map(q => q.id)); PP.final = list.filter(q => !PP.removed.has(q.id));
+        const n = PP.final.length, rm = list.length - n, ad = PP.final.filter(q => !baseIds.has(q.id)).length;
+        $('#pp-kn', root).textContent = PP.noUnits && !list.length ? 'Pick at least one unit above, or search to add problems.' : `${n} problem${n === 1 ? '' : 's'}${rm ? ` · ${rm} taken out` : ''}${ad ? ` · ${ad} added` : ''}`; };
+      const ppRender = () => {
+        const list = ppList(), words = ($('#pp-find', root).value || '').toLowerCase().split(/\s+/).filter(Boolean), hit = q => words.every(w => txt(q).includes(w));
+        const shown = words.length ? list.filter(hit) : list, inIds = new Set(list.map(q => q.id)), baseIds = new Set(PP.base.map(q => q.id));
+        const others = words.length ? S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type) && !inIds.has(q.id) && hit(q)).slice(0, 12) : [];
+        const row = q => { const on = !PP.removed.has(q.id); return `<label class="pp-row${on ? '' : ' off'}"><input type="checkbox" class="pp-c" value="${esc(q.id)}"${on ? ' checked' : ''}><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${baseIds.has(q.id) ? '' : '<span class="chip pp-tag">Added</span>'}${lvlChip(heatOf(q))}</span></label>`; };
+        const addRow = q => `<div class="pp-row pp-addrow"><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${lvlChip(heatOf(q))}</span><button type="button" class="btn sm" data-add="${esc(q.id)}" aria-label="Add “${esc(q.title || 'this problem')}” to the set">Add</button></div>`;
+        $('#pp-list', root).innerHTML = (shown.length ? shown.map(row).join('') : words.length ? (others.length ? '' : `<p class="help pp-none">No problems in your bank match “${esc(words.join(' '))}”.</p>`) : `<p class="help pp-none">${PP.noUnits ? 'Pick a unit above, or search to add problems from anywhere in your bank.' : 'No problems here match the kinds of questions you picked.'}</p>`)
+          + (others.length ? `<div class="pp-else"><span class="fld-l">Elsewhere in your bank</span>${others.map(addRow).join('')}</div>` : '');
+        ppCount();
+      };
       const kc = () => { const src = ($('[name=pp-src]:checked', root) || {}).value, ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
-        const base = src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && ts.includes(q.topic || 'General')), on = new Set($$('.pp-k', root).filter(c => c.checked).map(c => c.value));
+        const base = src === 'saved' ? savedQs : src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && ts.includes(q.topic || 'General')), on = new Set($$('.pp-k', root).filter(c => c.checked).map(c => c.value));
         PP_KINDS.forEach(([k]) => { const el = $(`[data-kc="${k}"]`, root); if (el) el.textContent = `(${base.filter(q => ppKind(q) === k).length})`; });
-        const n = base.filter(q => on.has(ppKind(q))).length; $('#pp-kn', root).textContent = src === 'units' && !ts.length ? 'Pick at least one unit above.' : `${n} question${n === 1 ? '' : 's'} in the set.`; };
+        PP.base = base.filter(q => PRACTICE_TYPES.includes(q.type) && on.has(ppKind(q))); PP.noUnits = src === 'units' && !ts.length; ppRender(); };
       $$('[name=pp-src], .pp-t, .pp-k', root).forEach(x => x.addEventListener('change', kc)); kc();
+      const LS = $('#pp-list', root);
+      LS.addEventListener('change', e => { const c = e.target.closest('.pp-c'); if (!c) return; if (c.checked) PP.removed.delete(c.value); else PP.removed.add(c.value); c.closest('.pp-row').classList.toggle('off', !c.checked); ppCount(); });
+      LS.addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (!b) return; const id = b.dataset.add; if (!PP.added.includes(id)) PP.added.push(id); PP.removed.delete(id); ppRender();
+        const c = [...LS.querySelectorAll('.pp-c')].find(x => x.value === id); if (c){ const rw = c.closest('.pp-row'); rw.classList.add('pp-new'); rw.scrollIntoView({block:'nearest'}); c.focus(); } });
+      $('#pp-find', root).addEventListener('input', ppRender);
+      $('#pp-all', root).onclick = () => { PP.removed.clear(); ppRender(); };
+      $('#pp-none', root).onclick = () => { ppList().forEach(q => PP.removed.add(q.id)); ppRender(); };
       const note = () => { const at = +$('#pp-att', root).value, rv = $('#pp-rev', root).value; $('#pp-reva', root).disabled = !(rv === 'button' || (at === 0 && rv !== 'never')); const nv = $('#pp-rev', root).querySelector('[value=never]'); nv.disabled = at > 0; if (at > 0 && rv === 'never') $('#pp-rev', root).value = 'auto';
         const sk = +$('#pp-skip', root).value, ai = $('#pp-ai', root).value, skTxt = (sk < 0 ? ' They can skip as many problems as they like.' : sk === 0 ? ' They can’t skip a problem.' : ` They can skip ${sk} problem${sk === 1 ? '' : 's'} in the whole set.`) + (ai === 'decoy' ? ' If they copy a problem (say, into an AI chatbot), the copy has different numbers, and an answer worked from it is counted on the certificate.' : ai === 'block' ? ' Copying problem text is blocked.' : '');
         $('#pp-exp-note', root).textContent = (at > 0 ? `Students get ${at} ${at === 1 ? 'try' : 'tries'}. After the last one they see the correct answer with the steps and explanation, then go on to a new problem.` : `Students can keep trying until they get it${$('#pp-rev', root).value === 'never' ? '. The answer is never shown' : `, and can show the answer after ${$('#pp-reva', root).value} miss${$('#pp-reva', root).value === '1' ? '' : 'es'}`}.`) + skTxt; };
@@ -622,17 +791,27 @@ async function practiceDialog(units){
       const skDef = () => { if (skSel.dataset.touched) return; skSel.value = $('#pp-set', root).checked ? '-1' : '3'; note(); };
       $('#pp-on', root).addEventListener('change', skDef); $('#pp-set', root).addEventListener('change', skDef); }});
   if (r === '__cc') return certCheckDialog();
-  if (r === '__heat'){ if (await heatSetupDialog()) return practiceDialog(); return; }
+  if (r === '__heat'){ if (await heatSetupDialog()) return practiceDialog(units, edit); return; }
   if (!r) return;
-  const kinds = new Set(r.kinds || PP_KINDS.map(k => k[0]));
-  const qs = (r.src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && r.ts.includes(q.topic || 'General'))).filter(q => kinds.has(ppKind(q)));
-  const o = {rt:r.rt || '', opts:r.opts, id:hashStr(r.title + '|' + qs.map(q => q.id).join(',') + '|' + (r.assign ? r.assign.key : r.mode || '')), title:r.title, mastery:r.mastery, mode:r.mode, level:r.level, assign:r.assign, group:r.group};
-  if (r.assign){ S.meta.assignments = (S.meta.assignments || []).concat([{id:o.id, key:r.assign.key, title:r.title, made:new Date().toISOString(), due:r.assign.due}]).slice(-200); S.dirty = true; saveSoon(); }
+  if (r.__edit !== undefined) return practiceDialog(units, sets.find(x => x.sid === r.__edit) || null);
+  const qs = (r.ids || []).map(id => S.bank.find(q => q.id === id)).filter(Boolean);
+  // updating a page keeps its link id (and assignment key), so students keep their progress on the new link
+  const upd = !!edit && !r.asNew, keep = upd && !!edit.linkId && !!edit.assign === !!r.assign;
+  if (r.assign && keep && edit.key) r.assign.key = edit.key;
+  const o = {rt:r.rt || '', opts:r.opts, id:keep ? edit.linkId : hashStr(r.title + '|' + qs.map(q => q.id).join(',') + '|' + (r.assign ? r.assign.key : r.mode || '')), title:r.title, mastery:r.mastery, mode:r.mode, level:r.level, assign:r.assign, group:r.group};
+  const now = new Date().toISOString();
+  if (r.assign){ const had = keep ? (S.meta.assignments || []).find(x => x.id === o.id) : null;
+    if (had) Object.assign(had, {title:r.title, due:r.assign.due});
+    else S.meta.assignments = (S.meta.assignments || []).concat([{id:o.id, key:r.assign.key, title:r.title, made:now, due:r.assign.due}]).slice(-200);
+    S.dirty = true; }
+  const rec = {sid:upd ? edit.sid : uid(), title:r.title, made:upd ? edit.made : now, updated:now, ids:qs.map(q => q.id), kinds:r.kinds, opts:r.opts, mode:r.mode || '', level:r.level || '', group:r.group !== false, rt:!!r.rt, assign:r.assign ? {goal:r.assign.goal, n:r.assign.n, firstTry:r.assign.firstTry, due:r.assign.due} : null, key:r.assign ? r.assign.key : '', linkId:o.id};
+  S.meta.practiceSets = [rec].concat((S.meta.practiceSets || []).filter(x => x.sid !== rec.sid)).slice(0, 40); saveSoon();
   const dataFile = practiceData(qs, o), dataLink = practiceData(qs, Object.assign({forLink:true}, o));
   if (!dataFile.items.length){ toast('None of those questions can be practiced online', 'error'); return; }
   const code = await packPractice(dataLink), base = siteURL(), link = base ? `${base}#practice=${code}` : '';
   const fname = r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) + '.html';
-  await modal({title:'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
+  await modal({title:upd ? 'Your practice page is updated' : 'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
+    ${upd ? `<div class="ok-box"><b>Post this new link in place of the old one.</b> ${keep ? 'Students who already started keep their progress when they open it.' : 'You switched between an assignment and a practice set, so students start fresh on the new link.'} The old link still works, with the old problems. You can edit this page again any time from <b>Your practice pages</b>.</div>` : ''}
     ${r.mode === 'set' ? `<div class="ok-box"><b>Practice set, no certificate:</b> students go through all ${dataFile.items.length} problems once, can stop any time, ${+r.opts.skips < 0 ? 'can skip as many as they like' : +r.opts.skips === 0 ? 'can’t skip a problem' : `can skip ${+r.opts.skips} problem${+r.opts.skips === 1 ? '' : 's'}`}, and see how they did at the end, with a button to redo the ones they missed.</div>` : ''}
     ${r.assign ? `<div class="ok-box"><b>Assignment:</b> ${r.assign.goal === 'count' ? `solve ${r.assign.n} problem${r.assign.n === 1 ? '' : 's'}${r.assign.firstTry ? ' right on the first try' : ''}` : r.assign.goal === 'all' ? `solve all ${dataFile.items.length} problems (one they miss comes back later with new numbers)` : 'master every topic'}${r.assign.due ? `, due ${esc(r.assign.due)}` : ''}. Students save a certificate with a verification code; check one any time with <b>Check a certificate</b> on the Student practice page window.</div>` : ''}
     ${r.group ? '<p class="m-0">Students choose <b>On my own</b> or <b>With a group</b>. A group types one shared code (the page can make one), and everyone in it gets the same problems with the same numbers.</p>' : ''}
