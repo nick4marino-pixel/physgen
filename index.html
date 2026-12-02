@@ -2471,6 +2471,7 @@ html.dk .chip.chip-fam{background:#431407;color:#fed7aa}
 /* A dialog action the code clicks for itself (never shown) */
 .btn.hidden{display:none!important}
 /* Practice page dialog: your saved pages, and the problems in the set */
+.pp-long-list{margin-top:6px}.pp-long-list summary{cursor:pointer;font-weight:600}.pp-long-list ul{margin:6px 0 0 20px;max-height:180px;overflow:auto}
 .pp-from{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}
 .pp-pick{display:grid;gap:8px;margin-top:6px}
 .pp-pick-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}
@@ -14507,11 +14508,13 @@ html.pr-lock:has(> body.pr-body){overflow:hidden!important}
 const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank'];
 const GC_MAX = 2024; // Google Classroom refuses a link longer than this (its limit for a link attachment)
 // What to tell the teacher when a link is over that limit
-const gcLongNote = (len, own) => `<div class="warn-box pp-long"><b>Too long for Google Classroom.</b> This link is ${len.toLocaleString()} characters, and Classroom only takes links up to 2,024, so it shows an error when you attach it. ${own ? `${own} of the problems ${own === 1 ? 'is your own or one you edited, and it goes' : 'are your own or ones you edited, and those go'} inside the link in full. ` : ''}Take some problems out or split them into two pages, or share the file below instead. The link still works by email or on a website.</div>`;
+const gcLongNote = (len, own) => `<div class="warn-box pp-long"><b>Too long for Google Classroom.</b> This link is ${len.toLocaleString()} characters, and Classroom only takes links up to 2,024, so it shows an error when you attach it. ${own.length ? `${own.length} of the problems ${own.length === 1 ? 'is your own or one you edited, and it goes' : 'are your own or ones you edited, and those go'} inside the link in full, about 250 characters each. ` : ''}Take some problems out or split them into two pages, or share the file below instead. The link still works by email or on a website.${own.length ? `<details class="pp-long-list"><summary>Which problems go in full</summary><ul>${own.slice(0, 40).map(q => `<li>${esc(q.title || 'Untitled question')}</li>`).join('')}${own.length > 40 ? `<li>and ${own.length - 40} more</li>` : ''}</ul></details>` : ''}</div>`;
 const PP_KINDS = [['numerical', 'Calculations'], ['choice', 'Multiple choice'], ['true-false', 'True or false'], ['fill-blank', 'Fill in the blank']];
 const ppKind = q => q.type === 'multiple-choice' || q.type === 'multi-select' ? 'choice' : q.type;
-// What a problem needs on the practice page (no rubric, answer boxes or bookkeeping), with any drawing copied in
-function practiceClean(q){ const c = clone(q); ['rubric', 'boxes', 'from', 'importedFrom', 'family', 'retired', 'draft', 'stats', 'usedIn', 'favorite', 'heatLock'].forEach(k => delete c[k]); if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } return c; }
+// What a problem needs on the practice page, with any drawing copied in. Left out: what students never see there (rubric, work boxes and spaces,
+// points, print layout, standards, heat and class levels) and bookkeeping. So changing any of those doesn't make a built-in problem count as edited.
+const PRAC_SKIP = ['rubric', 'boxes', 'from', 'importedFrom', 'family', 'retired', 'draft', 'stats', 'usedIn', 'favorite', 'heatLock', 'points', 'fillPage', 'cols', 'standards', 'chapters', 'level', 'courseLevels', 'aiMade'];
+function practiceClean(q){ const c = clone(q); PRAC_SKIP.forEach(k => delete c[k]); if (Array.isArray(c.parts)) c.parts.forEach(p => { if (p && typeof p === 'object'){ delete p.points; delete p.space; } }); if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } return c; }
 // Short links: a problem that comes with PhysGen and hasn't been changed travels by its name only, because every copy of the site already has it.
 // The teacher's own problems and edited ones still travel in full. canonJSON (features.js) sorts keys, so field order never matters.
 // pracCatalog: every problem that comes with PhysGen, by id, as it lands in a teacher's bank (sample, library and draft problems)
@@ -14701,7 +14704,7 @@ async function practiceDialog(units, edit){
   S.meta.practiceSets = [rec].concat((S.meta.practiceSets || []).filter(x => x.sid !== rec.sid)).slice(0, 40); saveSoon();
   const dataFile = practiceData(qs, o), dataLink = practiceData(qs, Object.assign({forLink:true}, o));
   if (!dataFile.items.length){ toast('None of those questions can be practiced online', 'error'); return; }
-  const code = await packPractice(dataLink), base = siteURL(), link = base ? `${base}#practice=${code}` : '', own = dataLink.items.filter(x => x && typeof x === 'object').length;
+  const code = await packPractice(dataLink), base = siteURL(), link = base ? `${base}#practice=${code}` : '', own = dataLink.items.filter(x => x && typeof x === 'object');
   const fname = r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) + '.html';
   await modal({title:upd ? 'Your practice page is updated' : 'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
     ${upd ? `<div class="ok-box"><b>Post this new link in place of the old one.</b> ${keep ? 'Students who already started keep their progress when they open it.' : 'You switched between an assignment and a practice set, so students start fresh on the new link.'} The old link still works, with the old problems. You can edit this page again any time from <b>Your practice pages</b>.</div>` : ''}
