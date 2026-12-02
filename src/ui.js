@@ -157,7 +157,10 @@ function toast(msg, kind = '', act){
   const el = document.createElement('div'); el.className = 'toast ' + kind + (act ? ' has-act' : '');
   if (act) el.innerHTML = `<span>${esc(msg)}</span><button type="button" class="toast-act"${act.title ? ` title="${esc(act.title)}"` : ''}>${esc(act.label || 'Undo')}</button>`;
   else el.textContent = msg;
-  $('#toast-root').appendChild(el);
+  const tr = $('#toast-root');
+  if (!act) [...tr.children].forEach(o => { if (!o.classList.contains('has-act') && o.textContent === msg) o.remove(); }); // the same note again replaces the old one
+  tr.appendChild(el);
+  const plain = [...tr.children].filter(o => !o.classList.contains('has-act')); while (plain.length > 3) plain.shift().remove(); // at most three notes at once
   let t = 0; const bye = () => { el.remove(); if (act && act.gone) act.gone(); }, arm = ms => { clearTimeout(t); t = setTimeout(bye, ms); };
   arm(act ? 12000 : kind === 'error' ? 6000 : 3200);
   if (act){ $('button', el).onclick = () => { clearTimeout(t); el.remove(); act.run(); };
@@ -241,10 +244,17 @@ const usedIds = () => new Set(S.history.filter(h => h.id !== S.ui.libId).flatMap
 function regen(){ heatApply(); S.gen = generateAll(S.bank, effectiveCfg()); S.dirty = false; if (!S.gen.some(g => g.letter === S.ui.ver)) S.ui.ver = 'A'; }
 
 /* ---------- Workspace switching ---------- */
+// On a narrow screen the workspace tabs scroll sideways: fade the edge that has more tabs, and keep the open one in view
+function navFade(){ const n = $('#ws-nav'); if (!n) return; const over = n.scrollWidth > n.clientWidth + 2; n.classList.toggle('fade-r', over && n.scrollLeft + n.clientWidth < n.scrollWidth - 2); n.classList.toggle('fade-l', over && n.scrollLeft > 2); }
+function navShow(ws){ const n = $('#ws-nav'), b = $('#ws-btn-' + ws); if (!n || !b) return;
+  if (!n.dataset.fade){ n.dataset.fade = 1; n.addEventListener('scroll', navFade, {passive:true}); addEventListener('resize', navFade); }
+  if (n.scrollWidth > n.clientWidth + 2){ const nr = n.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < nr.left + 24) n.scrollLeft -= nr.left + 24 - br.left; else if (br.right > nr.right - 24) n.scrollLeft += br.right - (nr.right - 24); }
+  navFade(); }
 function setWs(ws){
   S.ui.ws = ws; const fb = $('#fieldbar'); if (fb) fb.hidden = true;
   ['home','bank','gen','games','grade','lib','data','draw'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const ms = $('#main-start'); if (ms) ms.dataset.ws = ws;
+  navShow(ws);
   if (ws === 'gen'){ if (S.dirty && $('#preview')){ $('#preview').innerHTML = skPaper(); requestAnimationFrame(() => setTimeout(() => { if (S.ui.ws === 'gen'){ if (S.dirty) regen(); renderGen(); } }, 0)); } else { if (S.dirty) regen(); renderGen(); } } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else if (ws === 'games') renderGames(); else renderBank();
   saveSoon();
 }
@@ -337,10 +347,12 @@ function renderSidebar(){
   const cur = $('.qitem[aria-current=true]', box); if (cur && S.ui.qScrollSel){ S.ui.qScrollSel = false; cur.scrollIntoView({block:'nearest'}); }
 }
 const lvlChip = l => l ? `<span class="lvl lvl-${l}" title="${LEVEL_LABEL[l]}">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>` : '';
-const I = (path, val, attrs = '') => `<input class="inp" data-q="${path}" value="${esc(val ?? '')}" ${attrs}>`;
-const N = (path, val, attrs = '') => `<input class="inp" type="number" step="any" data-q="${path}" data-kind="num" value="${esc(val ?? '')}" ${attrs}>`;
-const T = (path, val, rows = 3, attrs = '') => `<textarea class="inp" rows="${rows}" data-q="${path}" ${attrs}>${esc(val ?? '')}</textarea>`;
-const SEL = (path, val, opts, attrs = '') => `<select class="inp" data-q="${path}" ${attrs}>${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+// A class="…" passed in attrs is added to the field's own class (a second class attribute would be ignored by the browser)
+const xcls = (attrs, base = 'inp') => { const m = /(^|\s)class="([^"]*)"/.exec(attrs); return m ? `class="${[base].concat(m[2].split(/\s+/).filter(c => c && c !== base)).join(' ')}" ${attrs.replace(m[0], ' ')}` : `class="${base}" ${attrs}`; };
+const I = (path, val, attrs = '') => `<input ${xcls(attrs)} data-q="${path}" value="${esc(val ?? '')}">`;
+const N = (path, val, attrs = '') => `<input ${xcls(attrs)} type="number" step="any" data-q="${path}" data-kind="num" value="${esc(val ?? '')}">`;
+const T = (path, val, rows = 3, attrs = '') => `<textarea ${xcls(attrs)} rows="${rows}" data-q="${path}">${esc(val ?? '')}</textarea>`;
+const SEL = (path, val, opts, attrs = '') => `<select ${xcls(attrs)} data-q="${path}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const CHK = (path, val, label, attrs = '') => `<label class="tog"><input type="checkbox" data-q="${path}" data-kind="bool"${val ? ' checked' : ''} ${attrs}>${label}</label>`;
 const F = (label, inner, cls = '') => `<label class="fld ${cls}"><span class="fld-l">${label}</span>${inner}</label>`;
 const PART_KINDS = [['calc', 'Calculation (a number)'], ['short', 'Written answer'], ['choice', 'Multiple choice']];
@@ -353,12 +365,12 @@ const delBtn = (act, i, label, extra = '') => `<button class="btn icon ghost" da
 const moveBtns = (act, i, n, extra = '') => `<button class="btn icon ghost" data-act="${act}" data-i="${i}" data-d="-1" ${extra} aria-label="Move up" title="Move up"${i === 0 ? ' disabled' : ''}>↑</button><button class="btn icon ghost" data-act="${act}" data-i="${i}" data-d="1" ${extra} aria-label="Move down" title="Move down"${i === n - 1 ? ' disabled' : ''}>↓</button>`;
 
 // Config-bound field helpers (Workspace 2)
-const CI = (path, val, attrs = '') => `<input class="inp" data-c="${path}" value="${esc(val ?? '')}" ${attrs}>`;
-const CN = (path, val, attrs = '') => `<input class="inp" type="number" step="any" data-c="${path}" data-kind="num" value="${esc(val ?? '')}" ${attrs}>`;
-const CT = (path, val, rows = 3, attrs = '') => `<textarea class="inp" rows="${rows}" data-c="${path}" ${attrs}>${esc(val ?? '')}</textarea>`;
-const CSEL = (path, val, opts, attrs = '') => `<select class="inp" data-c="${path}" ${attrs}>${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+const CI = (path, val, attrs = '') => `<input ${xcls(attrs)} data-c="${path}" value="${esc(val ?? '')}">`;
+const CN = (path, val, attrs = '') => `<input ${xcls(attrs)} type="number" step="any" data-c="${path}" data-kind="num" value="${esc(val ?? '')}">`;
+const CT = (path, val, rows = 3, attrs = '') => `<textarea ${xcls(attrs)} rows="${rows}" data-c="${path}">${esc(val ?? '')}</textarea>`;
+const CSEL = (path, val, opts, attrs = '') => `<select ${xcls(attrs)} data-c="${path}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 const CCHK = (path, val, label, attrs = '') => `<label class="tog"><input type="checkbox" data-c="${path}" data-kind="bool"${val ? ' checked' : ''} ${attrs}>${label}</label>`;
-const CTA = (path, val, rows = 3, attrs = '') => `<textarea class="inp" data-c="${path}" rows="${rows}" ${attrs}>${esc(val)}</textarea>`;
+const CTA = (path, val, rows = 3, attrs = '') => `<textarea ${xcls(attrs)} data-c="${path}" rows="${rows}">${esc(val)}</textarea>`;
 
 /* ---------- Work-box editor (shared by the question editor and the Layout tab) ---------- */
 const BOX_HEIGHTS = [['compact','Short'],['standard','Medium'],['large','Tall'],['answer','Answer line']];
@@ -519,7 +531,7 @@ function editorCardsHTML(q, inline){
   if (q.type === 'multiple-choice' || q.type === 'multi-select'){
     h += `<div class="card"><div class="card-h"><span>Options${q.type === 'multi-select' ? ' (mark every correct one)' : ''}</span><button class="btn sm" data-act="add-opt">+ Option</button></div><div class="card-b grid gap-2">`;
     h += `<div class="rowgrid rowhead" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px"><span>Option text</span><span>Correct</span><span>Pin</span><span></span></div>`;
-    h += q.options.map((o, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px">${I(`options.${i}.text`, o.text)}<label class="tog justify-center"><input type="checkbox" data-q="options.${i}.correct" data-kind="bool"${o.correct ? ' checked' : ''} aria-label="Correct"></label><label class="tog justify-center"><input type="checkbox" data-q="options.${i}.pin" data-kind="bool"${o.pin ? ' checked' : ''} aria-label="Keep in place"></label>${delBtn('del-opt', i, 'Remove option')}</div><div class="-mt-1 mb-1">${(q.vars || []).some(v => v.kind === 'word') ? I(`options.${i}.correctIf`, o.correctIf, 'class="inp mono" spellcheck="false" placeholder="Correct when… (optional rule using word variables, e.g. change == 1)" style="margin-bottom:4px"') : ''}${I(`options.${i}.why`, o.why, `placeholder="Why ${o.correct ? 'this is right' : 'a student might pick this, and why it is wrong'} (optional, shows in the rubric)" aria-label="Explanation for option ${i + 1}" style="min-height:30px;padding:3px 9px;font-size:13px"`)}</div>`).join('');
+    h += q.options.map((o, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px">${I(`options.${i}.text`, o.text, `aria-label="Choice ${i + 1} text"`)}<label class="tog justify-center"><input type="checkbox" data-q="options.${i}.correct" data-kind="bool"${o.correct ? ' checked' : ''} aria-label="Correct"></label><label class="tog justify-center"><input type="checkbox" data-q="options.${i}.pin" data-kind="bool"${o.pin ? ' checked' : ''} aria-label="Keep in place"></label>${delBtn('del-opt', i, 'Remove option')}</div><div class="-mt-1 mb-1">${(q.vars || []).some(v => v.kind === 'word') ? I(`options.${i}.correctIf`, o.correctIf, 'class="inp mono" spellcheck="false" placeholder="Correct when… (optional rule using word variables, e.g. change == 1)" style="margin-bottom:4px"') : ''}${I(`options.${i}.why`, o.why, `placeholder="Why ${o.correct ? 'this is right' : 'a student might pick this, and why it is wrong'} (optional, shows in the rubric)" aria-label="Explanation for option ${i + 1}" style="min-height:30px;padding:3px 9px;font-size:13px"`)}</div>`).join('');
     h += `<div class="flex flex-wrap gap-x-5 items-end">${CHK('shuffle', q.shuffle !== false, 'Shuffle options in each version')}${CHK('explainChoice', q.explainChoice, q.type === 'multi-select' ? 'Add “Explain your choices” lines' : 'Add “Explain your choice” lines')}${F('Layout', SEL('cols', q.cols ?? 'auto', [['auto','Automatic'],['1','One column'],['2','Two columns']]))}${q.type === 'multi-select' ? F('Scoring', SEL('scoring', q.scoring || 'partial', [['partial','Partial credit (right minus wrong)'],['all','All or nothing']])) : ''}</div><p class="help m-0">Pinned options (like “None of the above”) keep their position when shuffling. Options can use <code>{=expr}</code> for calculated distractors. Version M keeps the answer and two distractors.</p></div></div>`;
   }
   if (q.type === 'short-answer'){
@@ -544,7 +556,7 @@ function editorCardsHTML(q, inline){
       ${F('Directions', I('criterion', q.criterion, 'placeholder="Rank from greatest to least…"'))}
       ${F('Correct order comes from', SEL('order', q.order, [['desc','Value formulas, greatest first'],['asc','Value formulas, least first'],['listed','The order listed below']]))}
       <div class="rowgrid rowhead" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 32px"><span>Item text</span><span>Value formula</span><span></span></div>
-      ${q.items.map((it, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 32px">${I(`items.${i}.text`, it.text)}${I(`items.${i}.value`, it.value, 'class="inp mono" placeholder="m1*v1"')}${delBtn('del-item', i, 'Remove item')}</div>`).join('')}
+      ${q.items.map((it, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) 32px">${I(`items.${i}.text`, it.text, `aria-label="Item ${i + 1} text"`)}${I(`items.${i}.value`, it.value, `class="inp mono" placeholder="m1*v1" aria-label="Item ${i + 1} value"`)}${delBtn('del-item', i, 'Remove item')}</div>`).join('')}
       <p class="help m-0">With value formulas, the key is computed for each version and ties are shown with “=”. Items are shuffled and lettered on the exam.</p></div></div>`;
   }
   if (q.type === 'matching'){
@@ -719,7 +731,7 @@ function renderCfg(){
       <p class="help m-0">Blanks students fill in, left to right. Width is relative. The header style is in the toolbar above the page.</p>
       ${fl.map((f, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 64px 54px auto"><input class="inp" data-c="header.fields.${i}.label" value="${esc(f.label)}" aria-label="Field label"><input class="inp" type="number" step="0.5" min="0.5" data-c="header.fields.${i}.grow" data-kind="num" value="${esc(f.grow)}" aria-label="Width"><label class="tog justify-center"><input type="checkbox" data-c="header.fields.${i}.on" data-kind="bool"${f.on !== false ? ' checked' : ''} aria-label="Show">Show</label><span class="flex">${moveBtns('hf-move', i, fl.length)}${delBtn('hf-del', i, 'Remove field')}</span></div>`).join('')}
       <div class="flex gap-2 items-end flex-wrap"><button class="btn sm" data-act="logo-upload">${HD.logo ? 'Replace logo…' : 'Add school logo…'}</button>${HD.logo ? `<img src="${esc(HD.logo)}" alt="Logo" style="height:32px">${F('Size', CSEL('header.logoSize', HD.logoSize || 'medium', [['small','Small'],['medium','Medium'],['large','Large']]))}<button class="btn sm danger" data-act="logo-remove">Remove</button>` : ''}</div>
-      <div class="fld"><span class="fld-l">Saved header styles</span><div class="flex gap-2"><input class="inp" id="hs-name" placeholder="e.g. Honors with logo"><button class="btn" data-act="hs-save">Save</button></div></div>
+      <div class="fld"><span class="fld-l">Saved header styles</span><div class="flex gap-2"><input class="inp" id="hs-name" placeholder="e.g. Honors with logo" aria-label="Name for this header style"><button class="btn" data-act="hs-save">Save</button></div></div>
       ${S.headers.map((x, i) => `<div class="flex items-center gap-2"><span class="flex-1 truncate">${esc(x.name)} <span class="help">(${esc(x.style)})</span></span><button class="btn sm" data-act="hs-apply" data-i="${i}">Use</button>${delBtn('hs-del', i, 'Delete header style')}</div>`).join('')}
     </div></div>`;
     h += `<div class="fld"><span class="fld-l">Default work boxes under numerical problems</span><span class="help">A question can override these in its editor (Work space).</span></div>
@@ -746,7 +758,7 @@ function renderCfg(){
       ${F('Note at the bottom of the sheet', CI('ref.note', R.note, 'placeholder="e.g. Use g = 9.8 m/s² unless told otherwise."'))}`;
   }
   if (tab === 'presets'){
-    h += `<div class="fld"><span class="fld-l">Save the current setup as a preset</span><div class="flex gap-2"><input class="inp" id="preset-name" placeholder="e.g. Unit 2 quiz, 3 versions"><button class="btn primary" data-act="preset-save">Save</button></div><span class="help">Saves title, versions, seed, question selection, sections, work boxes, layout, footer, reference sheet and page settings.</span></div>`;
+    h += `<div class="fld"><span class="fld-l">Save the current setup as a preset</span><div class="flex gap-2"><input class="inp" id="preset-name" placeholder="e.g. Unit 2 quiz, 3 versions" aria-label="Preset name"><button class="btn primary" data-act="preset-save">Save</button></div><span class="help">Saves title, versions, seed, question selection, sections, work boxes, layout, footer, reference sheet and page settings.</span></div>`;
     h += S.presets.length ? `<div class="grid gap-2">${S.presets.map((p, i) => `<div class="card px-3 py-2 flex items-center gap-2"><div class="flex-1"><div class="font-semibold">${esc(p.name)}</div><div class="help">${p.starter ? 'Starter preset' : esc(new Date(p.saved).toLocaleString())} · ${esc(p.config.versions)} version${+p.config.versions === 1 ? '' : 's'}${modsOf(p.config).length ? ' + ' + modsOf(p.config).map(m => m.code).join(', ') : ''}${+p.config.target > 0 ? ' · ' + p.config.target + ' pts' : ''}</div></div><button class="btn sm" data-act="preset-load" data-i="${i}">Load</button><button class="btn sm danger" data-act="preset-del" data-i="${i}">Delete</button></div>`).join('')}</div>`
       : `<p class="help m-0">No presets yet.</p>`;
     h += `<button class="btn sm justify-self-start" data-act="preset-starters">Restore starter presets</button>`;
@@ -1315,8 +1327,8 @@ function quickHTML(v, bk, items){
     : ({'multiple-choice':'letter', 'true-false':'T/F', 'multi-select':'letters', 'label-diagram':'labels', 'short-answer':'points earned'})[it.type] || '';
   return `<div class="card"><div class="card-h py-2"><span>Quick entry</span><span class="help">Type one student’s answers in order, then press Enter to save and move to the next student.</span></div><div class="card-b grid gap-2">
     <div class="flex flex-wrap gap-2 items-center"><select class="inp" id="gq-st" aria-label="Student" style="width:auto;min-width:180px">${bk.students.map((st, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${esc(st.name || 'Student ' + (i + 1))}${Object.values(st.resp).some(x => String(x).trim()) ? ' ✓' : ''}</option>`).join('')}<option value="new"${sel >= bk.students.length ? ' selected' : ''}>+ New student…</option></select>
-    <input class="inp" id="gq-name" placeholder="New student’s name" style="width:200px${sel >= bk.students.length ? '' : ';display:none'}">
-    <input class="inp mono flex-1" id="gq-in" style="min-width:260px" placeholder="e.g. ${esc(quickExample(items))}" autocomplete="off" spellcheck="false"></div>
+    <input class="inp" id="gq-name" placeholder="New student’s name" aria-label="New student’s name" style="width:200px${sel >= bk.students.length ? '' : ';display:none'}">
+    <input class="inp mono flex-1" id="gq-in" style="min-width:260px" aria-label="Answers, typed in a row" placeholder="e.g. ${esc(quickExample(items))}" autocomplete="off" spellcheck="false"></div>
     <div class="help" id="gq-prev">Order: ${items.map(it => `${it.num}: ${short(it)}`).join(' · ')}. Separate answers with spaces; letters for multiple choice and true/false can run together (BTCA). Use “;” inside one answer (12;5 or ampere;27.5).</div></div></div>`;
 }
 function wireQuick(v, bk, items){
@@ -1963,7 +1975,7 @@ async function searchDialog(){
   if ($('#modal-root').innerHTML) return;
   let items = [], cur = 0;
   const r = await modal({title:'Search everything', wide:true,
-    body:`<input class="inp w-full" id="cmd-q" autofocus placeholder="Questions, saved tests, students, standards or actions…" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off">
+    body:`<input class="inp w-full" id="cmd-q" autofocus aria-label="Search PhysGen" placeholder="Questions, saved tests, students, standards or actions…" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off">
       <div id="cmd-list" role="listbox" aria-label="Results" class="cmd-list"></div><p class="help m-0 mt-2">↑ ↓ to move, Enter to open, Esc to close. Open this anywhere with Ctrl+K (⌘K on a Mac).</p>`,
     onOpen:root => {
       const inp = $('#cmd-q', root), list = $('#cmd-list', root);
@@ -2558,7 +2570,7 @@ async function backupDialog(){
       <div class="boxrow mb-3"><b>Make a backup</b><span class="help">Saves one JSON file with everything. Keep it in Google Drive or email it to yourself.</span><div class="flex gap-2"><button class="btn primary" id="bk-dl">Download backup</button><button class="btn" id="bk-copy">Copy backup text</button></div></div>
       <div class="boxrow mb-3" id="sync-box">${syncBoxHTML()}</div>
       <div class="boxrow mb-3"><b>Restore points</b><span class="help">${DB.mode === 'idb' ? `PhysGen saves a copy of everything once a day, the first time you open it (the last ${SNAP_KEEP}), and another just before you delete, clear or replace something (the last ${SNAP_AUTO}). They live in this browser, so they help with mistakes but are not a replacement for a backup file.` : 'Restore points need the browser database, which this browser has blocked here. Use backup files instead.'}</span><div id="snap-list" class="grid gap-1"></div>${DB.mode === 'idb' ? '<div><button class="btn sm" id="snap-now">Make a restore point now</button></div>' : ''}</div>
-      <div class="boxrow"><b>Restore from a backup</b><span class="help">Replaces everything in this browser with the backup.</span><input type="file" accept=".json,application/json" id="bk-file"><textarea class="inp mono" id="bk-text" rows="4" placeholder="…or paste the backup text"></textarea></div>`,
+      <div class="boxrow"><b>Restore from a backup</b><span class="help">Replaces everything in this browser with the backup.</span><input type="file" accept=".json,application/json" id="bk-file" aria-label="Backup file"><textarea class="inp mono" id="bk-text" rows="4" placeholder="…or paste the backup text" aria-label="Backup text"></textarea></div>`,
     onOpen:root => {
       const text = () => JSON.stringify(backupData());
       $('#bk-dl', root).onclick = () => { download(`physgen-backup-${new Date().toISOString().slice(0, 10)}.json`, text(), 'application/json'); markBackedUp(); toast(framed ? 'If nothing downloaded, use Copy backup text instead' : 'Backup downloaded', 'success'); };
@@ -2681,12 +2693,13 @@ Object.assign(ACT, {'sync-link':() => syncLink(), 'sync-reconnect':() => syncRec
 function applySimple(){ document.body.classList.toggle('simple', !!S.ui.simple); const b = $('#simple-btn'); if (b){ b.setAttribute('aria-pressed', !!S.ui.simple); b.innerHTML = `<b>Simple mode: ${S.ui.simple ? 'on' : 'off'}</b><span class="help">${S.ui.simple ? 'Advanced options are hidden. Click to show everything.' : 'Hide advanced options until you need them'}</span>`; } }
 const TOUR = [
   ['Welcome to PhysGen', 'PhysGen builds randomized physics exams, grades them, and tells you which questions work. Everything is saved in this browser, so keep a backup (top right). This tour takes about a minute.', null],
-  ['1. Question bank', 'Write questions once. Use {x} for numbers that change between versions and {=expr} for calculated answers. Give each one a topic, a heat level (mild, medium or spicy) and standards so you can filter and report later.', 'bank'],
-  ['2. Test generator', 'Pick questions, set the number of versions and a seed, and print exams, keys, rubrics and answer sheets. Add modified versions for IEP and 504 students. Click “Save to library” when you give the test.', 'gen'],
+  ['1. Question bank', 'Write questions once. Use {x} for numbers that change between versions and {=expr} for calculated answers. Give each one a topic, a heat level (mild, medium or spicy) and standards so you can filter and report later. One click makes a milder or spicier version of a problem.', 'bank'],
+  ['2. Test generator', 'Pick questions, set the number of versions and a seed, and print exams, keys, rubrics and answer sheets. Choose Regular, Honors or AP above the preview, and each level prints the version of each problem that fits it. Add modified versions for IEP and 504 students. Click “Save to library” when you give the test.', 'gen'],
   ['3. Grading', 'Add a class, then use Quick entry: type a student’s answers in one line (BTCA 12.5 …) and press Enter. You can also import Google Forms or LMS results, and export straight to your gradebook.', 'grade'],
   ['4. Test library', 'Every saved test lives here with its grades. Reopen it, make a retake from unused questions, or print it again later.', 'lib'],
   ['5. Data', 'See how each question performs over time, by class and by year. Each question gets a verdict (Keep, Revise or Replace). If a key was wrong, “Fix scoring” regrades every past test at once.', 'data'],
-  ['You’re set', 'Turn on Simple mode (top right) to hide advanced options until you need them. The ? button opens help for whatever screen you’re on.', null]];
+  ['6. Diagrams', 'Build the pictures for your questions from ready-made parts, or sketch one by hand and PhysGen turns it into a clean diagram.', 'draw'],
+  ['You’re set', 'Share questions or a whole test with a colleague from Home: they see what’s new or changed before anything is added. Turn on Simple mode (top right) to hide advanced options until you need them. The ? button opens help for whatever screen you’re on.', null]];
 async function tourDialog(i = 0){
   const [title, text, ws] = TOUR[i]; if (ws) setWs(ws);
   const r = await modal({title, body:`<p class="m-0">${esc(text)}</p><div class="flex gap-1 mt-4" aria-hidden="true">${TOUR.map((_, j) => `<span style="width:22px;height:5px;border-radius:3px;background:${j <= i ? 'var(--acc)' : 'var(--line)'}"></span>`).join('')}</div>`,
@@ -2702,6 +2715,7 @@ const HELP = {
     ['Backup status', 'The line under the greeting and the dot on the Backup button show when you last backed up. Green means a backup in the last two weeks or a linked sync file. Orange means it’s time.'],
     ['Board problem', 'Click Board problem (or press Ctrl+B) to put a random problem with new numbers on the projector, with a timer, a class tally and the answer.'],
     ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and a count of how many they’ve done and got right on the first try. Make it an assignment with a certificate, or a practice set with no certificate that goes through every problem once. Students can also study with a group: everyone who types the same group code gets the same problems with the same numbers.'],
+    ['Sharing with colleagues', 'Share with a colleague sends questions or a whole test as a link or a file. When a colleague’s copy comes in, PhysGen shows what’s new, what’s updated and what changed on both sides, and you keep yours, theirs or both. Nothing of yours is replaced without asking, and Undo puts everything back.'],
   ]],
   bank:['Question bank', [
     ['Symbols and formatting', 'Click into any text box in the editor and a small bar pops up right above it with bold, italic, subscripts, variables like {m}, blanks and physics symbols. More opens the full set.'],
@@ -2711,11 +2725,14 @@ const HELP = {
     ['Variables', 'Type {m} in the question and add a variable named m with a range. Each version gets its own value. {=m*9.8} shows a calculated value; answer parts use the same math.'],
     ['Question types', 'Numerical, multiple choice, multiple select, true/false, ranking, matching, fill in the blank ([[word]] in the text), short answer and label-a-diagram.'],
     ['Heat levels and standards', 'Mild, medium and spicy let the generator balance difficulty. PA STEELS standards (like 3.2.9-12.I for Newton’s second law) power the mastery and coverage reports. Use the suggestions under the field, or Browse PA STEELS to search all 119 high-school standards.'],
+    ['Mild, medium and spicy versions', 'Open a question and click Make a milder version or Make a spicier version. PhysGen copies the problem and changes how much help it gives: the equation or your hint printed with it, whole numbers and fewer choices when milder; no hint, a what-if part and explanation lines when spicier. Each new version starts as a draft for you to check, and Rewrite with AI can rewrite a draft for its level. The versions stay linked, and each class level prints the one that fits it.'],
     ['Retire instead of delete', 'Retire keeps a question and its data but leaves it out of new tests.']]],
   gen:['Test generator', [
     ['Versions and seeds', 'The same seed always makes the same exams, so you can reprint them later. Roll a new seed for a new set.'],
     ['Sections', 'Group questions and draw a set number from each topic or heat level.'],
     ['Modified versions', 'Add an IEP / 504 version (M) with fewer choices, a word bank, more space, large print or one column.'],
+    ['Class levels', 'Choose Regular, Honors or AP in the menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately. What each level gets (hints, step-by-step boxes, word banks) is set under Setup, Class levels.'],
+    ['Versions for each level', 'When a problem has mild, medium and spicy versions, each level prints the one closest to its choice under Setup, Class levels (Regular mild, AP spicy to start), so every class gets the same problems. To use another version for one level, open that question’s ⋯ More menu on the preview.'],
     ['Leave out weak questions', 'In Setup, “Leave out questions the data says to replace” skips them automatically.']]],
   grade:['Grading', [
     ['Quick entry', 'Type all of a student’s answers in one line and press Enter. Letters for multiple choice and true/false can run together (BTCA). Separate other answers with spaces and use “;” inside one answer (12;5).'],
@@ -2811,7 +2828,7 @@ function checkBackupBanner(){
   if (u.pct >= 0.75 && !(quiet.storage && u.pct < 0.95) && !(S.meta.storeSnooze && now < Date.parse(S.meta.storeSnooze) && u.pct < 0.9)){ el.hidden = false; el.className = u.pct >= 0.9 ? 'danger' : ''; el.innerHTML = `<b>Browser storage is ${Math.round(u.pct * 100)}% full.</b><span>${u.pct >= 0.9 ? 'New changes may soon fail to save.' : 'Time to trim before it fills up.'} Back up, then free up room.</span><button class="btn sm" data-act="storage">See what’s using it</button><button class="btn sm" data-act="backup">Back up now</button>${u.pct < 0.9 ? '<button class="btn sm ghost" data-act="store-snooze">Remind me in a week</button>' : ''}<button class="btn sm ghost" data-act="notif-settings">Turn off these warnings…</button><button class="banner-x" data-act="store-snooze" aria-label="Dismiss for a week" title="Dismiss for a week">✕</button>`; return; }
   el.className = '';
   el.hidden = !show;
-  if (show) el.innerHTML = `<b>${S.meta.lastBackup ? `Your last backup was ${days} days ago.` : 'You haven’t made a backup yet.'}</b><span>Your tests, grades and bank are saved only in this browser.</span><button class="btn sm" data-act="backup">Back up now</button><button class="btn sm ghost" data-act="backup-snooze">Remind me in 3 days</button><button class="btn sm ghost" data-act="backup-off">Don’t remind me again</button><button class="banner-x" data-act="backup-snooze" aria-label="Dismiss for 3 days" title="Dismiss for 3 days">✕</button>`;
+  if (show) el.innerHTML = `<b>${S.meta.lastBackup ? `Your last backup was ${days} days ago.` : 'You haven’t made a backup yet.'}</b><span class="bb-why">Your tests, grades and bank are saved only in this browser.</span><button class="btn sm" data-act="backup">Back up now</button><button class="btn sm ghost bb-snz" data-act="backup-snooze">Remind me in 3 days</button><button class="btn sm ghost" data-act="backup-off">Don’t remind me again</button><button class="banner-x" data-act="backup-snooze" aria-label="Dismiss for 3 days" title="Dismiss for 3 days">✕</button>`;
 }
 Object.assign(ACT, {
   backup:() => backupDialog(),
