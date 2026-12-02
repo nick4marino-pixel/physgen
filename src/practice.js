@@ -425,6 +425,9 @@ function practiceRun(data, root){
   if (G()) gOpen(gRec().k, true); else { openSolo(); render(); }
 }
 const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter,system-ui,sans-serif;color:#14161b}
+/* The app's own desktop layout keeps its page from scrolling (each panel scrolls instead). A practice page is one long page, so it always scrolls, on every screen. */
+html:has(> body.pr-body){height:auto!important;overflow-y:auto!important}
+body.pr-body{display:block!important;height:auto!important;min-height:100vh;min-height:100dvh;overflow:visible!important}
 #pr-root{max-width:860px;margin:0 auto;padding:16px}
 .pr-head{display:grid;gap:12px;margin-bottom:14px}.pr-head h1{font-size:22px;margin:0 0 6px}
 .pr-prog{height:10px;background:#e3e8f2;border-radius:99px;overflow:hidden;max-width:420px}.pr-prog span{display:block;height:100%;background:#2f9e5b}
@@ -476,7 +479,7 @@ const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter
 .pr-cert-card{text-align:center;justify-items:center}.pr-confetti{font-size:44px;line-height:1}.pr-cert-h{font-size:26px;margin:0}.pr-cert-p{margin:0;color:#3c4043;font-size:16px}
 .pr-cert-img{width:100%;max-width:720px;border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.12)}.pr-cert-img img{width:100%;display:block}
 .pr-center{justify-content:center}.pr-steps{text-align:left;max-width:560px;margin:0;color:#3c4043;font-size:15px;line-height:1.6}
-.pr-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:grid;place-items:center;padding:16px;z-index:50}.pr-modal .pr-card{max-width:520px;width:100%}.pr-code{font:12px ui-monospace,monospace;width:100%;resize:vertical}.pr-link{background:none;border:0;color:#1f4fd8;text-decoration:underline;cursor:pointer;font:inherit}
+.pr-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:grid;align-items:start;justify-items:center;padding:16px;z-index:50;overflow-y:auto;overscroll-behavior:contain}.pr-modal>*{margin-block:auto}.pr-modal .pr-card{max-width:520px;width:100%}.pr-code{font:12px ui-monospace,monospace;width:100%;resize:vertical}.pr-link{background:none;border:0;color:#1f4fd8;text-decoration:underline;cursor:pointer;font:inherit}
 .pr-mode{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
 .pr-gbar{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-left:6px;font-size:14px;color:#3b4252}
 .pr-gcode{font:700 15px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.06em;background:#eef2ff;color:#1f3fb0;border-radius:8px;padding:2px 10px}

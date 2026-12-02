@@ -152,7 +152,7 @@ function bdRender(){
   } else {
     const q = inst.q, cfg = bdCfg();
     const steps = BD.show ? bdSteps(inst) : [], done = BD.show && BD.step >= steps.length;
-    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob">${bdPickHTML()}<div class="bd-meta">${BD.bell ? `${ico('bell', 14)} Bell ringer ${BD.bell.i} of ${BD.bell.n} · ` : ''}Problem ${BD.n} · ${esc(q.topic || 'General')}${q.level ? ` · <span class="lvl lvl-${esc(q.level)}">${LEVEL_ICON[q.level]} ${LEVEL_LABEL[q.level]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'bd-paper', null)}${questionHTML(inst, cfg, done ? 'key' : 'exam')}</div>${BD.tallyOn ? bdTallyHTML(inst) : ''}</div>${BD.show ? `<aside class="bd-ans" aria-label="Worked solution">${bdWorked(inst, steps)}</aside>` : ''}</div>`;
+    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob">${bdPickHTML()}<div class="bd-meta">${BD.bell ? `${ico('bell', 14)} Bell ringer ${BD.bell.i} of ${BD.bell.n} · ` : ''}Problem ${BD.n} · ${esc(q.topic || 'General')}${LEVEL_ICON[heatOf(q)] ? ` · <span class="lvl lvl-${heatOf(q)}">${LEVEL_ICON[heatOf(q)]} ${LEVEL_LABEL[heatOf(q)]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'bd-paper', null)}${questionHTML(inst, cfg, done ? 'key' : 'exam')}</div>${BD.tallyOn ? bdTallyHTML(inst) : ''}</div>${BD.show ? `<aside class="bd-ans" aria-label="Worked solution">${bdWorked(inst, steps)}</aside>` : ''}</div>`;
   }
   const has = !!BD.cur;
   $('#bd-ans-btn').disabled = !has; $('#bd-rr-btn').disabled = !has; $('#bd-back-btn').disabled = !BD.hist.length;
@@ -162,18 +162,18 @@ function bdRender(){
   $('#bd-next-btn').disabled = !pool.length; $('#bd-tally-btn').setAttribute('aria-pressed', String(BD.tallyOn)); $('#bd-tally-btn').disabled = !has; $('#bd-slips-btn').disabled = !has;
   bdFit();
 }
-function bdChecks(name, list, on){ return list.map(([v, l, n]) => `<label class="tog"><input type="checkbox" data-bd="${name}" value="${esc(v)}"${on.includes(v) ? ' checked' : ''}><span>${esc(l)}${n != null ? ` <span class="help">(${n})</span>` : ''}</span></label>`).join(''); }
+function bdChecks(name, list, on){ return list.map(([v, l, n, h]) => `<label class="tog"><input type="checkbox" data-bd="${name}" value="${esc(v)}"${on.includes(v) ? ' checked' : ''}><span>${h || esc(l)}${n != null ? ` <span class="help">(${n})</span>` : ''}</span></label>`).join(''); }
 function boardOpen(){
   if (BD.open) return;
   const m = bdPrefs(), topics = bdTopics();
-  const kindN = k => S.bank.filter(q => !q.retired && bdKind(q.type) === k).length;
+  const kindN = k => S.bank.filter(q => !q.retired && bdKind(q.type) === k).length, heatN = l => S.bank.filter(q => !q.retired && heatOf(q) === l).length;
   BD.open = true; BD.prevFocus = document.activeElement; BD.show = false;
   const root = $('#board-root');
   root.innerHTML = `<div class="board" role="dialog" aria-modal="true" aria-labelledby="bd-title">
     <div class="bd-top">
       <h2 id="bd-title" class="bd-t">${ico('dice', 24)} Board problem</h2>
       <details class="bd-dd"><summary class="btn sm" aria-label="Units"><span id="bd-units-l"></span> ▾</summary><div class="bd-pop"><div class="flex gap-2 mb-1"><button class="btn sm" data-act="bd-all" data-k="topics">All</button><button class="btn sm" data-act="bd-none" data-k="topics">None</button></div><div class="bd-list">${bdChecks('topics', topics.map(([t, n]) => [t, t, n]), m.topics)}</div></div></details>
-      <details class="bd-dd"><summary class="btn sm">Kinds, heat, units ▾</summary><div class="bd-pop"><div class="fld-l">Kinds of questions</div>${bdChecks('kinds', BD_KINDS.map(([k, l]) => [k, l, kindN(k)]).filter(x => x[2]), m.kinds)}<div class="fld-l mt-2">Heat level</div>${bdChecks('heat', LEVELS.map(l => [l, `${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}`]).concat([['', 'No heat level']]), m.heat)}<div class="fld-l mt-2">Answers</div><label class="tog" title="Hide the units after the answer blanks so students have to supply them"><input type="checkbox" id="bd-nounits"${m.hideUnits ? ' checked' : ''}><span>Students supply the units</span></label></div></details>
+      <details class="bd-dd"><summary class="btn sm">Kinds, heat, units ▾</summary><div class="bd-pop"><div class="fld-l">Kinds of questions</div>${bdChecks('kinds', BD_KINDS.map(([k, l]) => [k, l, kindN(k)]).filter(x => x[2]), m.kinds)}<div class="fld-l mt-2">Heat level</div>${bdChecks('heat', LEVELS.map(l => [l, LEVEL_LABEL[l], heatN(l), `<span class="lvl lvl-${l}">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>`]).concat([['', 'No heat level', heatN('')]]), m.heat)}<div class="fld-l mt-2">Answers</div><label class="tog" title="Hide the units after the answer blanks so students have to supply them"><input type="checkbox" id="bd-nounits"${m.hideUnits ? ' checked' : ''}><span>Students supply the units</span></label></div></details>
       <label class="flex items-center gap-1 text-[13px]">Class <select class="inp" id="bd-course" style="width:auto;padding:3px 6px;font-size:13px"><option value="">Any (no hints)</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${m.course === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select></label>
       <span id="bd-count" class="help"></span>
       <span class="ml-auto flex gap-1 items-center">
