@@ -399,6 +399,7 @@ function normalizeQuestion(raw){
   q.level = LEVELS.includes(q.level) ? q.level : '';
   q.standards = q.standards ?? '';
   q.image.graph = Object.assign({xLabel:'time (s)', yLabel:'velocity (m/s)', points:'', xMax:'', yMax:'', dots:true, blank:false}, q.image.graph || {});
+  if (q.data && typeof q.data === 'object') q.data = dataDefaults(q.data); else delete q.data;
   ensureTypeFields(q);
   return q;
 }
@@ -447,7 +448,9 @@ function usedNames(q){
   if (String(q.answerRule || '').trim()) try { scanExpr(q.answerRule); } catch {}
   (q.options || []).forEach(o => { if (String(o.correctIf || '').trim()) try { scanExpr(o.correctIf); } catch {} });
   if (q.type !== 'label-diagram' && q.image && q.image.mode === 'template' && DIAGRAMS[q.image.template]) DIAGRAMS[q.image.template].slots.filter(s => s !== 'mu' || (q.vars || []).some(v => v.name === 'mu')).forEach(s => names.add(s));
-  return [...names].filter(n => !/^ans_/.test(n));
+  const dn = q.type === 'numerical' && q.data && q.data.on ? dataNames(q) : null;
+  if (dn) try { Expr.identifiers(q.data.y || '').forEach(n => names.add(n)); ['xStart', 'xStep'].forEach(k => { if (typeof q.data[k] === 'string' && q.data[k].trim() && !isFinite(+q.data[k])) Expr.identifiers(q.data[k]).forEach(n => names.add(n)); }); } catch {}
+  return [...names].filter(n => !/^ans_/.test(n) && !(dn && dn.has(n)));
 }
 
 function instantiate(q, rng, cfg, opts){
@@ -471,6 +474,7 @@ function instantiate(q, rng, cfg, opts){
   const ctx = {scope, dec, fmt, errors};
   const inst = {q, id:q.id, type:q.type, title:q.title, topic:q.topic, level:heatOf(q), standards:q.standards || '', points:questionPoints(q), errors, warnings, modified:mod, constraintWarn:!!roll.warn,
     vars:(q.vars||[]).filter(v => hasOwn(scope, v.name)).map(v => ({name:v.name, value:scope[v.name], d:dec[v.name], unit:isWordVar(v) ? '' : v.unit || '', word:roll.words && hasOwn(roll.words, v.name) ? roll.words[v.name] : undefined})), fillPage:!!q.fillPage};
+  if (q.type === 'numerical' && q.data && q.data.on) inst.data = dataGen(q, rng, scope, dec, errors); // lab data: a fresh table for this version
   if (q.type === 'numerical'){
     inst.parts = (q.parts || []).map((p, i) => {
       const label = String(p.label || String.fromCharCode(97 + i)).trim();
@@ -816,7 +820,7 @@ function questionHTML(inst, cfg, mode, extraCls){
   let body = '';
   const stem = inst.type === 'fill-blank' && key ? inst.stemKeyHtml : inst.stemHtml;
   const warn = key && inst.constraintWarn ? ' <span class="cwarn">constraint not met</span>' : '';
-  body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst, key)}`;
+  body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst, key)}${inst.data ? dataHTML(inst, key) : ''}`;
   switch (inst.type){
     case 'numerical': {
       const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
@@ -922,6 +926,7 @@ function keyHTML(ver, cfg){
       let extra = '';
       if (details && it.vars.length) extra += `<div class="kdet">Given: ${it.vars.map(texGiven).join(', ')}</div>`;
       if (details && it.type === 'numerical') extra += it.parts.map(p => `<div class="kdet">${texChain(p, it, {label:esc(p.label) + ')'})}</div>`).join('');
+      if (it.data) extra += dataKeyFig(it, 'dt-kmini', false);
       h += `<tr><td class="kn">${it.num}</td><td><span class="kt">${esc(it.title)}</span><span class="ktype">${TYPE_LABEL[it.type]}${it.level ? ' · ' + LEVEL_LABEL[it.level] : ''}${it.standards ? ' · ' + esc(it.standards) : ''}</span></td><td>${keyAnswer(it)}${extra}</td><td class="kp">${fmtNum(it.points)}</td></tr>`;
     });
   });
@@ -1068,9 +1073,12 @@ function responseHint(it){
 }
 
 /* ---------- Near-duplicate detection ---------- */
+const QTOK_CACHE = new WeakMap(); // the word set only changes when the question's text does
 function qTokens(q){
   const t = [q.stem, (q.options || []).map(o => o.text).join(' '), (q.parts || []).map(p => p.prompt + ' ' + p.expr).join(' '), (q.pairs || []).map(p => p.left + ' ' + p.right).join(' '), (q.items || []).map(i => i.text).join(' ')].join(' ');
-  return new Set(t.toLowerCase().replace(/\{[^{}]*\}|\[\[|\]\]|<[^>]+>/g, ' ').replace(/[^a-z0-9θμλΔ]+/g, ' ').split(' ').filter(w => w.length > 2));
+  const c = QTOK_CACHE.get(q); if (c && c.t === t) return c.s;
+  const set = new Set(t.toLowerCase().replace(/\{[^{}]*\}|\[\[|\]\]|<[^>]+>/g, ' ').replace(/[^a-z0-9θμλΔ]+/g, ' ').split(' ').filter(w => w.length > 2));
+  if (q && typeof q === 'object') QTOK_CACHE.set(q, {t, s:set}); return set;
 }
 function similarity(a, b){
   const A = qTokens(a), B = qTokens(b); if (!A.size || !B.size) return 0;
@@ -1127,7 +1135,7 @@ function alphaIfRemoved(rows){
 }
 const alphaLabel = a => a == null ? 'Not enough data' : a >= 0.8 ? 'Good' : a >= 0.7 ? 'Acceptable' : a >= 0.6 ? 'Questionable' : 'Poor';
 // Common mistakes: wrong-answer formulas a teacher names on a question, matched against a student's number
-function instScope(inst){ const sc = Object.create(null); (inst.vars || []).forEach(v => { sc[v.name] = v.value; }); (inst.parts || []).forEach(p => { sc['ans_' + p.label] = p.value; }); return sc; }
+function instScope(inst){ const sc = Object.create(null); if (inst.data){ const D = inst.data; sc.slope = D.fit.m; sc.intercept = D.fit.b; sc.r2 = D.fit.r2; D.xs.forEach((v, i) => { sc['x' + (i + 1)] = v; }); D.ys.forEach((v, i) => { sc['y' + (i + 1)] = v; }); } (inst.vars || []).forEach(v => { sc[v.name] = v.value; }); (inst.parts || []).forEach(p => { sc['ans_' + p.label] = p.value; }); return sc; }
 function mistakeMatch(inst, partIdx, x){
   const p = (inst.parts || [])[partIdx], list = (inst.q && inst.q.mistakes) || []; if (!p || !isFinite(x) || withinTol(p, x)) return null;
   const sc = instScope(inst);
@@ -1271,6 +1279,7 @@ function texText(html){
 // A worked numerical part as aligned TeX lines:  formula  = numbers with units  = answer
 function texChain(p, inst, o = {}){
   const sc = instScope(inst), units = {}, dec = {};
+  if (inst.data){ units.slope = dataSlopeUnit(inst); units.intercept = inst.data.intUnit; dec.slope = null; dec.intercept = null; }
   (inst.vars || []).forEach(v => { if (v.unit) units[v.name] = v.unit; dec[v.name] = v.d; });
   (inst.parts || []).forEach(q => { units['ans_' + q.label] = q.units; dec['ans_' + q.label] = q.d; });
   const sym = exprHTML(p.raw.expr), num = exprHTML(p.raw.expr, sc, {units, dec});

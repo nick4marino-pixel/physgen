@@ -1,7 +1,7 @@
 {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const LS = {bank:'physgen.v3.bank', config:'physgen.v3.config', presets:'physgen.v3.presets', ui:'physgen.v3.ui', history:'physgen.v3.history', grades:'physgen.v3.grades', headers:'physgen.v3.headers', house:'physgen.v3.house', rosters:'physgen.v3.rosters', meta:'physgen.v3.meta', adj:'physgen.v3.adj', diagrams:'physgen.v3.diagrams'};
+const LS = {bank:'physgen.v3.bank', config:'physgen.v3.config', presets:'physgen.v3.presets', ui:'physgen.v3.ui', history:'physgen.v3.history', grades:'physgen.v3.grades', headers:'physgen.v3.headers', house:'physgen.v3.house', rosters:'physgen.v3.rosters', meta:'physgen.v3.meta', adj:'physgen.v3.adj', diagrams:'physgen.v3.diagrams', games:'physgen.v3.games'};
 const clone = o => JSON.parse(JSON.stringify(o));
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
 function deepMerge(base, over){
@@ -62,7 +62,7 @@ async function storageInit(){
 }
 async function storageQuota(){ try { if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); DB.quota = e.quota || 0; } } catch {} }
 function load(k, fb){ try { const s = DB.mem[k]; return s ? JSON.parse(s) : fb; } catch { return fb; } }
-const savedText = () => DB.mode === 'idb' ? 'Saved in this browser' : 'Saved (small store)';
+const savedText = () => DB.mode === 'idb' ? 'Saved' : 'Saved (small store)';
 let storageOk = true;
 function storeFail(){ if (storageOk) toast('Could not save to this browser’s storage. It may be full (large images use the most room) or blocked.', 'error'); storageOk = false; const el = $('#save-state'); if (el) el.textContent = 'Not saved'; }
 function store(k, v){
@@ -145,7 +145,7 @@ function starterPresets(bank){
   ];
 }
 
-const S = {bank:[], config:null, presets:[], ui:{}, gen:[], dirty:true, lastField:null, history:[], grades:{}, headers:[], house:null, rosters:[], meta:{}, adj:{}, diagrams:[], statsDirty:true, statsCache:null};
+const S = {bank:[], config:null, presets:[], ui:{}, gen:[], dirty:true, lastField:null, history:[], grades:{}, headers:[], house:null, rosters:[], meta:{}, adj:{}, diagrams:[], games:[], statsDirty:true, statsCache:null};
 
 /* ---------- toast & modal ---------- */
 function toast(msg, kind = ''){
@@ -208,7 +208,7 @@ function saveSoon(){
 function saveNow(){
   clearTimeout(saveT); saveT = 0;
   {
-    const ok = store(LS.bank, S.bank) & store(LS.config, S.config) & store(LS.presets, S.presets) & store(LS.ui, S.ui) & store(LS.history, S.history) & store(LS.grades, S.grades) & store(LS.headers, S.headers) & store(LS.house, S.house) & store(LS.rosters, S.rosters) & store(LS.meta, S.meta) & store(LS.adj, S.adj) & store(LS.diagrams, S.diagrams);
+    const ok = store(LS.bank, S.bank) & store(LS.config, S.config) & store(LS.presets, S.presets) & store(LS.ui, S.ui) & store(LS.history, S.history) & store(LS.grades, S.grades) & store(LS.headers, S.headers) & store(LS.house, S.house) & store(LS.rosters, S.rosters) & store(LS.meta, S.meta) & store(LS.adj, S.adj) & store(LS.diagrams, S.diagrams) & store(LS.games, S.games);
     S.statsDirty = true; renderStorageMeter(); checkBackupBanner(); syncSoon(); undoTrack();
     $('#save-state').textContent = ok ? savedText() : 'Not saved';
   }
@@ -223,9 +223,9 @@ function regen(){ heatApply(); S.gen = generateAll(S.bank, effectiveCfg()); S.di
 /* ---------- Workspace switching ---------- */
 function setWs(ws){
   S.ui.ws = ws; const fb = $('#fieldbar'); if (fb) fb.hidden = true;
-  ['home','bank','gen','grade','lib','data','draw'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  ['home','bank','gen','games','grade','lib','data','draw'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const ms = $('#main-start'); if (ms) ms.dataset.ws = ws;
-  if (ws === 'gen'){ if (S.dirty && $('#preview')){ $('#preview').innerHTML = skPaper(); requestAnimationFrame(() => setTimeout(() => { if (S.ui.ws === 'gen'){ if (S.dirty) regen(); renderGen(); } }, 0)); } else { if (S.dirty) regen(); renderGen(); } } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else renderBank();
+  if (ws === 'gen'){ if (S.dirty && $('#preview')){ $('#preview').innerHTML = skPaper(); requestAnimationFrame(() => setTimeout(() => { if (S.ui.ws === 'gen'){ if (S.dirty) regen(); renderGen(); } }, 0)); } else { if (S.dirty) regen(); renderGen(); } } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else if (ws === 'games') renderGames(); else renderBank();
   saveSoon();
 }
 
@@ -273,7 +273,7 @@ function showFieldbar(el){
 function hideFieldbarSoon(){ setTimeout(() => { const a = document.activeElement, bar = $('#fieldbar'); if (!bar) return; if (a && (a.matches(FB_SEL) || bar.contains(a))) return; bar.hidden = true; }, 120); }
 function renderFilters(){
   const topics = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].sort();
-  $('#f-type').innerHTML = `<option value="">All types</option>` + TYPES.map(t => `<option value="${t}"${S.ui.ftype === t ? ' selected' : ''}>${TYPE_LABEL[t]}</option>`).join('');
+  $('#f-type').innerHTML = `<option value="">All types</option>` + TYPES.map(t => `<option value="${t}"${S.ui.ftype === t ? ' selected' : ''}>${TYPE_LABEL[t]}</option>`).join('') + `<option value="graph"${S.ui.ftype === 'graph' ? ' selected' : ''}>Graphing (lab data)</option>`;
   if (S.ui.ftopic && !topics.includes(S.ui.ftopic)) S.ui.ftopic = '';
   $('#f-topic').innerHTML = `<option value="">All topics</option>` + topics.map(t => `<option value="${esc(t)}"${S.ui.ftopic === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   $('#f-level').innerHTML = `<option value="">All levels</option>` + LEVELS.map(l => `<option value="${l}"${S.ui.flevel === l ? ' selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('') + `<option value="none"${S.ui.flevel === 'none' ? ' selected' : ''}>No level</option>`;
@@ -283,7 +283,7 @@ function renderFilters(){
 }
 function filteredBank(){
   const s = (S.ui.search || '').toLowerCase();
-  return S.bank.filter(q => (!S.ui.ftype || q.type === S.ui.ftype) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !heatOf(q) : heatOf(q) === S.ui.flevel)) &&
+  return S.bank.filter(q => (!S.ui.ftype || (S.ui.ftype === 'graph' ? !!(q.data && q.data.on) : q.type === S.ui.ftype)) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !heatOf(q) : heatOf(q) === S.ui.flevel)) &&
     (!s || [q.title, q.topic, q.stem, q.standards, q.chapters].join(' ').toLowerCase().includes(s)));
 }
 const plainText = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\[\[([\s\S]*?)\]\]/g, '___').replace(/\s+/g, ' ').trim();
@@ -462,6 +462,7 @@ function renderEditor(){
   h += `${F('Constraint (optional): rerolls until this is true', I('constraint', q.constraint, 'class="inp mono" spellcheck="false" placeholder="e.g. m2 > m1 and v0*sind(theta) > 5"'))}</div></div>`;
 
   // type specific
+  if (q.type === 'numerical') h += labDataCardHTML(q);
   if (q.type === 'numerical'){
     h += `<div class="card"><div class="card-h"><span>Answer parts</span><button class="btn sm" data-act="add-part">+ Part</button></div><div class="card-b grid gap-3">`;
     h += q.parts.map((p, i) => `<div class="grid gap-2 p-3 rounded-[10px]" style="background:#f7f8fb;border:1px solid var(--line)">
@@ -534,7 +535,7 @@ function renderEditor(){
   renderSample();
 }
 /* Jump bar at the top of the editor: one chip per card, plus previous / next question */
-const JUMP_SHORT = {'Edit question':'Basics', 'Image or diagram':'Picture', 'Randomized variables':'Variables', 'Answer parts':'Parts', 'Worked rubric steps':'Rubric', 'Work space':'Work space', 'Items to rank':'Items'};
+const JUMP_SHORT = {'Edit question':'Basics', 'Image or diagram':'Picture', 'Randomized variables':'Variables', 'Answer parts':'Parts', 'Worked rubric steps':'Rubric', 'Work space':'Work space', 'Items to rank':'Items', 'Lab data and graph':'Lab data'};
 function addEditorJump(ed){
   const cards = $$(':scope > .card', ed); if (cards.length < 2) return;
   const chips = cards.map((c, i) => { const hd = $('.card-h > span', c); let t = hd ? hd.textContent.trim() : 'Section'; t = JUMP_SHORT[t] || t.replace(/\s*\(.*$/, ''); c.id = c.id || `ed-card-${i}`; return `<button type="button" data-jump="${c.id}">${esc(t)}</button>`; }).join('');
@@ -1598,7 +1599,7 @@ document.addEventListener('keydown', e => {
 /* ---------- Search everything (Ctrl+K) ---------- */
 const CMDS = [
   ['Go to the question bank', 'ws bank', () => setWs('bank')], ['Go to the test generator', 'ws gen make exam', () => setWs('gen')],
-  ['Go to grading', 'ws grade enter answers', () => setWs('grade')], ['Go to the test library', 'ws lib saved tests', () => setWs('lib')], ['Go to data', 'ws data analysis results', () => setWs('data')],
+  ['Go to grading', 'ws grade enter answers', () => setWs('grade')], ['Go to the test library', 'ws lib saved tests', () => setWs('lib')], ['Go to data', 'ws data analysis results', () => setWs('data')], ['Go to review games', 'ws games review game play quiz race board kahoot blooket gimkit', () => setWs('games')], ['New review game', 'game make create board quiz race', () => { setWs('games'); gmNewDialog(); }],
   ['Add a question', 'new create', () => { setWs('bank'); ACT['add-q'](); }],
   ['Give the test in Google Classroom (Forms quiz)', 'google classroom forms quiz online assign lms', () => classroomDialog()],
   ['Student practice page (self-checking, new numbers each try)', 'practice online students link self check mastery', () => practiceDialog()],
@@ -2059,6 +2060,7 @@ async function giveTestDialog(){
         <button class="boxrow gv-opt" data-v="print-exams"><b>Print the tests only</b><span class="help">Every version. Print keys later from the Print menu or the library.</span></button>
         <button class="boxrow gv-opt" data-v="sheets"><b>Print bubble sheets</b><span class="help">With each student’s name and scan code when you choose a class.</span></button>
         <button class="boxrow gv-opt" data-v="classroom"><b>Give it online in Google Classroom</b><span class="help">Makes a Google Forms quiz with the same numbers, to attach to a Quiz assignment.</span></button>
+        <button class="boxrow gv-opt" data-v="game"><b>Make a review game from it</b><span class="help">The same units for review day, played on the projector with fresh numbers.</span></button>
         <button class="boxrow gv-opt" data-v="grade"><b>Start grading</b><span class="help">Opens Grading for this test${S.rosters.length ? ' with the class list filled in' : ''}.</span></button></div>`,
     onOpen:root => { $$('.gv-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="0"]', root).click(); }); },
     actions:[{label:'Done', value:null, run:root => { const v = root.dataset.pick || 'done'; delete root.dataset.pick; return {v, cls:$('#gv-class', root).value, date:$('#gv-date', root).value}; }}]});
@@ -2070,6 +2072,7 @@ async function giveTestDialog(){
   if (r.v === 'print' || r.v === 'print-exams'){ S.ui.printScope = r.v === 'print' ? 'exams+keys' : 'exams'; ACT['print-all'](); }
   else if (r.v === 'sheets'){ setWs('grade'); scanDialog(); }
   else if (r.v === 'classroom') classroomDialog();
+  else if (r.v === 'game') ACT['gm-from-test']();
   else if (r.v === 'grade'){ setWs('grade'); const bk = gradeBook(); if (cls && !bk.students.length) ACT['g-fill'](); }
   else toast('Ready. Print or grade it any time from the library.', 'success');
 }
@@ -2197,7 +2200,7 @@ Object.assign(ACT, {
 });
 
 /* ---------- Full backup ---------- */
-function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, diagrams:S.diagrams}; }
+function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, diagrams:S.diagrams, games:S.games}; }
 /* Daily restore points, kept in the browser database (the last 14) */
 const SNAP_KEEP = 14;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -2249,7 +2252,7 @@ function applyBackup(r){
   S.bank = r.bank.map(normalizeQuestion);
   S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(r.config || {}));
   S.presets = Array.isArray(r.presets) ? r.presets : []; S.history = Array.isArray(r.library) ? r.library : []; S.grades = isObj(r.grades) ? r.grades : {};
-  S.rosters = Array.isArray(r.rosters) ? r.rosters : []; S.headers = Array.isArray(r.headers) ? r.headers : []; S.house = isObj(r.house) ? r.house : null; S.adj = isObj(r.adj) ? r.adj : {}; if (Array.isArray(r.diagrams)){ S.diagrams = r.diagrams; S.meta.dgSeeded = 1; } drawSync();
+  S.rosters = Array.isArray(r.rosters) ? r.rosters : []; S.headers = Array.isArray(r.headers) ? r.headers : []; S.house = isObj(r.house) ? r.house : null; S.adj = isObj(r.adj) ? r.adj : {}; if (Array.isArray(r.diagrams)){ S.diagrams = r.diagrams; S.meta.dgSeeded = 1; } drawSync(); if (Array.isArray(r.games)) S.games = r.games;
   S.ui.selId = S.bank[0] && S.bank[0].id; S.ui.libSel = ''; S.ui.libId = null; S.dirty = true; regen(); markBackedUp(); renderStorageMeter(); setWs(S.ui.ws); 
 }
 /* ---------- Storage meter ---------- */
@@ -2393,7 +2396,13 @@ const HELP = {
     ['Verdicts', 'Keep, Revise or Replace, based on difficulty, how well the question separates strong and weak students, its wrong answers, and fairness across versions and classes. Under 30 responses it says “early”.'],
     ['Discrimination', 'Above 0.25 is strong, below 0.15 weak, and negative means check the key.'],
     ['Reliability', 'In the Tests view: 0.7 or higher is solid for a unit test. It shows which questions pull it down.'],
-    ['Acting on it', 'From a question’s card: fix scoring, retire it, or set its heat level to how students actually performed.']]]};
+    ['Acting on it', 'From a question’s card: fix scoring, retire it, or set its heat level to how students actually performed.']]],
+  games:['Review games', [
+    ['Making a game', 'New game picks questions from the units you choose and lays them out easy to hard by heat level. Or make one from the test you’re building. Click any tile to swap its question or write your own clue.'],
+    ['Three ways to play', 'Category board: teams pick a category and a value, harder questions are worth more. Speed quiz: every team answers each question. Team race: right answers move a team toward the finish line.'],
+    ['Running it', 'Play opens a full-screen stage for the projector. Press a team’s number to give it points (Shift takes them away), Space shows the answer, T starts the timer, F goes full screen, and Esc steps back.'],
+    ['Fresh numbers', 'Calculation questions get new numbers every time you play, so the same game works for every class period.'],
+    ['Kahoot, Blooket and Gimkit', 'Export makes a spreadsheet each site can import. Calculation questions become multiple choice, with wrong answers built from common slips.']]]};
 const SAMPLE_IDS = () => new Set(sampleBank().map(q => q.id));
 function sampleInfo(){ const base = new Map(sampleBank().map(q => [q.id, JSON.stringify(normalizeQuestion(q))])); const inBank = S.bank.filter(q => base.has(q.id)); return {all:inBank, untouched:inBank.filter(q => base.get(q.id) === JSON.stringify(q))}; }
 async function welcomeDialog(){
@@ -2950,6 +2959,7 @@ function init(){
   S.meta = isObj(load(LS.meta, {})) ? load(LS.meta, {}) : {};
   S.adj = isObj(load(LS.adj, {})) ? load(LS.adj, {}) : {};
   S.diagrams = Array.isArray(load(LS.diagrams, [])) ? load(LS.diagrams, []) : []; drawSync();
+  S.games = Array.isArray(load(LS.games, [])) ? load(LS.games, []) : [];
   heatApply(); heatAutoSync();
   if (!S.meta.device) S.meta.device = uid();
   if (!S.meta.firstUse) S.meta.firstUse = new Date().toISOString();
@@ -2965,7 +2975,7 @@ function init(){
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
   const tbAdded = syncTextbook();
   renderSymbar(); regen();
-  setWs(['home','gen','grade','lib','data'].includes(S.ui.ws) ? S.ui.ws : 'bank');
+  setWs(['home','gen','games','grade','lib','data'].includes(S.ui.ws) ? S.ui.ws : 'bank');
   if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
   UNDO.last = bankState(); renderUndo();
   setupPanes();

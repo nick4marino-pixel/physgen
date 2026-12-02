@@ -20,6 +20,10 @@ const DG_PARTS = [
   ['pen', 'Freehand pen (D)', 'Basic', {sw:2}],
   ['dot', 'Dot or point object', 'Basic', {r:5}],
   ['image', 'Picture to trace or place', 'Basic', {w:160, h:120}],
+  ['optics', 'Ray diagram: lens or mirror. It finds the image for you', 'Smart physics', {kind:'lens', f:60, od:150, oh:40, h:150, w:180, rays:'123', info:true}],
+  ['field', 'Field lines: they follow the charges you place', 'Smart physics', {w:300, h:200, n:8, stroke:'#64748b', sw:1.4}],
+  ['traj', 'Projectile path: from launch speed and angle', 'Smart physics', {v:14, ang:50, scale:12, vs:3, label:'v_0', stroke:'#64748b', sw:1.8}],
+  ['graph', 'Graph: numbered axes, plot a formula or data', 'Smart physics', {w:260, h:180, nums:true, xmin:0, xmax:10, ymin:0, ymax:10, ticks:5, yticks:5, grid:true, xl:'t (s)', yl:'v (m/s)', sw:1.6}],
   ['ground', 'Ground, wall or ceiling (rotate it)', 'Mechanics', {w:200}],
   ['incline', 'Inclined plane', 'Mechanics', {w:240, ang:30}],
   ['cart', 'Cart', 'Mechanics', {w:100, h:50, fill:'#e0e7ff'}],
@@ -35,15 +39,26 @@ const DG_PARTS = [
   ['switch', 'Switch', 'Circuits', {}],
   ['bulb', 'Light bulb', 'Circuits', {r:16}],
   ['meter', 'Meter (V, A, G)', 'Circuits', {r:15, letter:'V'}],
-  ['charge', 'Charge (+ or −)', 'Fields & waves', {r:16, sign:'+'}],
+  ['ac', 'AC source', 'Circuits', {}],
+  ['diode', 'Diode', 'Circuits', {}],
+  ['gnd', 'Ground symbol', 'Circuits', {r:12}],
+  ['charge', 'Charge (+ or −)', 'Fields & waves', {r:16, sign:'+', q:1}],
   ['wave', 'Wave', 'Fields & waves', {w:240, amp:30, wl:120}],
   ['lens', 'Lens', 'Fields & waves', {h:140, f:70}],
+  ['mirror', 'Plane mirror', 'Fields & waves', {}],
+  ['magnet', 'Bar magnet', 'Fields & waves', {w:120, h:40}],
+  ['bfield', 'Magnetic field: into or out of the page', 'Fields & waves', {w:200, h:140, dir:'in', gap:32, frame:true}],
+  ['wire', 'Current in a wire, into or out of the page', 'Fields & waves', {r:13, dir:'out', rings:2}],
 ];
 const DG_KEYS = {v:'select', r:'rect', e:'ellipse', l:'line', a:'arrow', f:'vector', t:'text', p:'poly', d:'pen'};
-const DG_TWO_TOOLS = ['line', 'arrow', 'rope', 'spring', 'resistor', 'battery', 'capacitor', 'switch', 'dim'];
-const DG_BOX_TOOLS = ['rect', 'ellipse', 'cart', 'axes', 'image'];
+const DG_TWO_TOOLS = ['line', 'arrow', 'rope', 'spring', 'resistor', 'battery', 'capacitor', 'switch', 'dim', 'ac', 'diode', 'mirror'];
+const DG_BOX_TOOLS = ['rect', 'ellipse', 'cart', 'axes', 'image', 'magnet', 'bfield', 'field', 'graph'];
 const DG_NAMES = Object.fromEntries(DG_PARTS.map(p => [p[0], p[1].replace(/ \(.\)$/, '').replace(/:.*/, '')]));
 DG_NAMES.line = 'Line'; DG_NAMES.poly = 'Polygon';
+Object.assign(DG_NAMES, {optics:'Ray diagram', field:'Field lines', traj:'Projectile path', graph:'Graph', bfield:'Magnetic field', wire:'Wire with current'});
+const DG_ALIAS = {arrow:'line', graph:'axes'};
+const dgKind = el => el.t === 'line' && el.a1 ? 'arrow' : el.t === 'axes' && el.nums ? 'graph' : el.t;
+const DG_HINTS = {optics:'drag the tip of the red object arrow to move it, or the round F handle to change the focal length', traj:'drag the tip of the launch arrow to change the speed and angle', field:'move the charges and the lines follow'};
 
 /* ---------- Starter diagrams by unit ---------- */
 function dgStarters(){
@@ -55,6 +70,8 @@ function dgStarters(){
   const P = (t, o) => Object.assign({t}, o);
   const par = []; for (let x = 90; x <= 360; x += 15){ const dx = x - 90; par.push([x, DR(104 - Math.tan(35 * Math.PI / 180) * dx + 0.004321 * dx * dx)]); }
   const d = (unit, name, els, o) => Object.assign({name, unit, w:400, h:260, bg:'#ffffff', els}, o || {});
+  const d2 = (...a) => Object.defineProperty(d(...a), 'v', {value:2}); // added in the smart-physics update
+  const Q = (x, y, sign, o) => Object.assign({t:'charge', x, y, r:15, sign, q:1}, o || {});
   return [
     d('Kinematics', 'Car on a road', [G(20, 200, 360), P('cart', {x:60, y:150, w:110, h:50, fill:'#e0e7ff'}), V(115, 130, 90, 0, 'v_i'), P('dim', {x1:60, y1:232, x2:330, y2:232, label:'Δx', sw:1.5})]),
     d('Kinematics', 'Motion diagram: speeding up', [40, 62, 96, 142, 200, 270].map((x, i) => P('dot', {x, y:150, r:5})).concat([40, 62, 96, 142, 200].map((x, i) => V(x, 120, 12 + i * 12, 0, '', {sw:2, hs:8}))).concat([T(40, 190, 'Equal time between dots', {fs:14, fill:'#475569'})])),
@@ -73,18 +90,27 @@ function dgStarters(){
     d('Momentum', 'Collision: two carts', [G(20, 200, 360), P('cart', {x:40, y:140, w:100, h:60, label:'m_1', fill:'#e0e7ff'}), P('cart', {x:250, y:140, w:100, h:60, label:'m_2', fill:'#fee2e2'}), V(90, 118, 70, 0, 'v_1'), V(300, 118, 50, 180, 'v_2', {stroke:'#dc2626'})]),
     d('Circular Motion & Gravitation', 'Uniform circular motion', [P('ellipse', {x:100, y:30, w:200, h:200, fill:'none', sw:1.5}), P('dot', {x:200, y:130, r:3}), L(200, 130, 300, 130, {dash:'5 4', sw:1.5, label:'r', ly:-2}), P('dot', {x:300, y:130, r:8, fill:'#dc2626', stroke:'#dc2626'}), V(300, 130, 80, 90, 'v'), V(300, 130, 60, 180, 'a_c', {stroke:'#dc2626', lpos:'mid'})]),
     d('Waves', 'Transverse wave', [P('wave', {x:30, y:140, w:340, amp:50, wl:160}), P('dim', {x1:70, y1:66, x2:230, y2:66, label:'λ', sw:1.5}), P('dim', {x1:70, y1:140, x2:70, y2:90, label:'A', sw:1.5, off:-14})]),
-    d('Refraction & Lenses', 'Converging lens with an object', [P('lens', {x:220, y:140, h:160, f:80}), V(100, 140, 55, 90, 'object', {stroke:'#dc2626', lpos:'head'})]),
     d('Electrostatics', 'Two point charges', [P('charge', {x:100, y:120, r:18, sign:'+', label:'q_1'}), P('charge', {x:300, y:120, r:18, sign:'-', label:'q_2'}), V(118, 120, 55, 0, 'F'), V(282, 120, 55, 180, 'F'), P('dim', {x1:100, y1:200, x2:300, y2:200, label:'r', sw:1.5})]),
     d('DC Circuits', 'Series circuit', [P('battery', {x1:60, y1:170, x2:60, y2:90, label:'V'}), L(60, 90, 60, 50), L(60, 50, 150, 50), P('resistor', {x1:150, y1:50, x2:250, y2:50, label:'R_1'}), L(250, 50, 340, 50), L(340, 50, 340, 90), P('resistor', {x1:340, y1:90, x2:340, y2:170, label:'R_2'}), L(340, 170, 340, 210), L(340, 210, 60, 210), L(60, 210, 60, 170)]),
     d('DC Circuits', 'Parallel circuit', [P('battery', {x1:60, y1:170, x2:60, y2:90, label:'V'}), L(60, 90, 60, 50), L(60, 50, 330, 50), L(60, 170, 60, 210), L(60, 210, 330, 210), L(200, 50, 200, 90), P('resistor', {x1:200, y1:90, x2:200, y2:170, label:'R_1'}), L(200, 170, 200, 210), L(330, 50, 330, 90), P('resistor', {x1:330, y1:90, x2:330, y2:170, label:'R_2'}), L(330, 170, 330, 210)]),
+    d2('Refraction & Lenses', 'Ray diagram: converging lens', [P('optics', {kind:'lens', x:260, y:140, f:10, od:25, oh:6, scale:7, h:170, w:220, unit:'cm', info:true})], {w:520}),
+    d2('Refraction & Lenses', 'Ray diagram: diverging lens', [P('optics', {kind:'dlens', x:300, y:135, f:10, od:20, oh:6, scale:7, h:170, w:240, unit:'cm', info:true})], {w:520}),
+    d2('Light & Mirrors', 'Ray diagram: concave mirror', [P('optics', {kind:'cmirror', x:470, y:135, f:10, od:30, oh:6, scale:7, h:170, w:430, unit:'cm', info:true})], {w:520}),
+    d2('Electrostatics', 'Field lines: + and − charges', [P('field', {x:0, y:0, w:400, h:260, n:10, stroke:'#64748b', sw:1.4}), Q(130, 130, '+'), Q(270, 130, '-')]),
+    d2('Electrostatics', 'Uniform field between plates', [P('field', {kind:'uniform', x:110, y:40, w:180, h:180, gap:30, dir:'right', stroke:'#64748b', sw:1.4}), Q(200, 130, '+', {r:10}), V(210, 130, 55, 0, 'F_e', {stroke:'#dc2626'}), T(200, 26, 'Uniform field E', {fs:14, anchor:'middle', fill:'#475569'})]),
+    d2('Vectors & Projectiles', 'Projectile path with velocity parts', [G(20, 220, 360), P('traj', {x:40, y:220, v:15, ang:55, scale:11, vs:2.6, dots:6, vel:true, comps:true, peak:true, range:true, label:'v_0', stroke:'#64748b', sw:1.8})]),
+    d2('Kinematics', 'Velocity–time graph with numbers', [P('axes', {x:50, y:14, w:320, h:200, nums:true, xmin:0, xmax:10, ymin:0, ymax:30, ticks:5, yticks:6, grid:true, xl:'t (s)', yl:'v (m/s)', fn:'4 + 2*t', sw:1.6})]),
+    d2('Kinematics', 'Position–time data and curve', [P('axes', {x:50, y:14, w:320, h:200, nums:true, xmin:0, xmax:5, ymin:0, ymax:25, ticks:5, yticks:5, grid:true, xl:'t (s)', yl:'x (m)', pts:'0,0; 1,1.1; 2,3.9; 3,9.2; 4,15.8; 5,25', fn:'t^2', pcolor:'#0071e3', psw:1.8, sw:1.6})]),
+    d2('Magnetism', 'Magnetic force on a moving charge', [P('bfield', {x:30, y:20, w:340, h:220, dir:'in', gap:40, stroke:'#94a3b8'}), Q(120, 150, '+', {r:13}), V(133, 150, 80, 0, 'v'), V(120, 137, 70, 90, 'F_B', {stroke:'#dc2626'}), T(366, 252, 'B into the page', {fs:13, anchor:'end', fill:'#475569'})]),
+    d2('Magnetism', 'Magnetic field around a wire', [P('wire', {x:200, y:122, r:13, dir:'out', rings:3, rgap:26, label:'I out of the page', lfs:14})]),
   ].map(x => { x.els = x.els.map(e => Object.assign({id:elId()}, e)); return x; });
 }
 function dgSeed(){
   if (!Array.isArray(S.diagrams)) S.diagrams = [];
-  if (S.meta.dgSeeded) return;
-  const now = new Date().toISOString();
-  dgStarters().forEach(d => S.diagrams.push(Object.assign(d, {id:dgId(), created:now, updated:now, starter:true})));
-  S.meta.dgSeeded = 1; drawSync(); saveSoon();
+  const was = +S.meta.dgSeeded || 0; if (was >= 2) return;
+  const now = new Date().toISOString(); // a first visit gets every starter; an earlier one gets only the new smart-physics ones
+  dgStarters().filter(d => !was || d.v === 2).forEach(d => S.diagrams.push(Object.assign(d, {id:dgId(), created:now, updated:now, starter:true})));
+  S.meta.dgSeeded = 2; drawSync(); saveSoon();
 }
 
 /* ---------- Library view ---------- */
@@ -120,12 +146,23 @@ async function dgUseDialog(id){
 function dgDownload(d, f){
   const name = (d.name || 'diagram').replace(/[^\w\- ]+/g, '').trim() || 'diagram';
   if (f === 'json') return download(name + '.physgen-diagram.json', JSON.stringify({kind:'physgen-diagram', diagram:d}, null, 1), 'application/json');
-  const svg = drawingSVG(d, null, 'key');
-  if (f === 'svg') return download(name + '.svg', svg, 'image/svg+xml');
-  const im = new Image(), sc = 3;
-  im.onload = () => { const cv = document.createElement('canvas'); cv.width = d.w * sc; cv.height = d.h * sc; const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height);
-    cv.toBlob(bl => { if (bl) download(name + '.png', bl, 'image/png'); }, 'image/png'); };
-  im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', `<svg width="${d.w}" height="${d.h}" `));
+  if (f === 'svg') return download(name + '.svg', drawingSVG(d, null, 'key'), 'image/svg+xml');
+  dgPngBlob(d).then(bl => download(name + '.png', bl, 'image/png')).catch(() => toast('Could not make the picture', 'error'));
+}
+// A sharp PNG (3x) of the answer-key version of a diagram
+function dgPngBlob(d, sc = 3){
+  return new Promise((res, rej) => {
+    const svg = drawingSVG(d, null, 'key'), vb = (/viewBox="([^"]+)"/.exec(svg) || [])[1], [, , W, H] = vb ? vb.split(/\s+/).map(Number) : [0, 0, d.w, d.h], im = new Image();
+    im.onload = () => { const cv = document.createElement('canvas'); cv.width = Math.round(W * sc); cv.height = Math.round(H * sc); const cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(im, 0, 0, cv.width, cv.height); cv.toBlob(b => b ? res(b) : rej(new Error('png')), 'image/png'); };
+    im.onerror = () => rej(new Error('svg'));
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg.replace('<svg ', `<svg width="${W}" height="${H}" `));
+  });
+}
+async function dgCopyPic(d){
+  d = d || dgCur(); if (!d) return;
+  const name = (d.name || 'diagram').replace(/[^\w\- ]+/g, '').trim() || 'diagram', blob = dgPngBlob(d);
+  try { if (!navigator.clipboard || !window.ClipboardItem) throw new Error('no clipboard'); await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]); toast('Copied as a picture. Paste it into slides, a doc or an email.', 'success'); }
+  catch { try { download(name + '.png', await blob, 'image/png'); toast('This browser would not copy a picture here, so the PNG downloaded instead.'); } catch { toast('Could not make the picture', 'error'); } }
 }
 function dgImport(){
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json,image/*';
@@ -145,7 +182,21 @@ function dgPreviewCtx(d){
   const q = DG.prevQ && S.bank.find(x => x.id === DG.prevQ); if (!q) return null;
   try { const r = rollScope(q, rngFor('dg-prev', q.id, DG.prevRoll), new Set()); const fmt = Object.create(null); Object.keys(r.words || {}).forEach(n => { fmt[n] = () => r.words[n]; }); return {scope:r.scope, dec:r.dec, fmt, errors:[]}; } catch { return null; }
 }
+const DG_ICONS = {
+  optics:'<line x1="2" y1="25" x2="38" y2="25" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3 2"/><path d="M22 5Q29 20 22 37Q15 20 22 5Z" fill="#dbeafe" stroke="#1e293b" stroke-width="1.8"/><path d="M8 25V13" stroke="#dc2626" stroke-width="2.4"/><path d="M4.5 14L8 8L11.5 14Z" fill="#dc2626"/><path d="M8 11H22L37 33" fill="none" stroke="#e11d48" stroke-width="1.8"/>',
+  field:'<circle cx="8" cy="20" r="5" fill="#fee2e2" stroke="#1e293b" stroke-width="1.6"/><circle cx="32" cy="20" r="5" fill="#dbeafe" stroke="#1e293b" stroke-width="1.6"/><path d="M13 20H27M11 15Q20 3 29 15M11 25Q20 37 29 25" fill="none" stroke="#64748b" stroke-width="1.7"/><path d="M17 16.5L22 20L17 23.5Z" fill="#64748b"/>',
+  traj:'<path d="M3 34H37" stroke="#1e293b" stroke-width="1.6"/><path d="M6 33Q20 -4 35 33" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="3 2.5"/><circle cx="6" cy="33" r="3.2" fill="#f97316" stroke="#1e293b" stroke-width="1"/><path d="M6 33L13 21" stroke="#1d4ed8" stroke-width="2.2"/><path d="M10 19.5L16 16L15.5 23Z" fill="#1d4ed8"/>',
+  graph:'<path d="M7 26H36M7 18H36M7 10H36M15 4V34M23 4V34M31 4V34" stroke="#cbd5e1" stroke-width="1"/><path d="M7 4V34H37" fill="none" stroke="#1e293b" stroke-width="2"/><path d="M7 31L35 8" stroke="#dc2626" stroke-width="2.4" stroke-linecap="round"/>',
+  ac:'<path d="M2 20H9M31 20H38" stroke="#1e293b" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="#fff" stroke="#1e293b" stroke-width="2"/><path d="M13 20Q16.5 12 20 20T27 20" fill="none" stroke="#1e293b" stroke-width="1.8"/>',
+  diode:'<path d="M2 20H38" stroke="#1e293b" stroke-width="2"/><path d="M13 11V29L27 20Z" fill="#1e293b"/><path d="M27 11V29" stroke="#1e293b" stroke-width="2.4"/>',
+  gnd:'<path d="M20 4V17M8 17H32M12.5 23.5H27.5M17 30H23" stroke="#1e293b" stroke-width="2.2" stroke-linecap="round"/>',
+  magnet:'<rect x="3" y="12" width="17" height="16" fill="#ef4444"/><rect x="20" y="12" width="17" height="16" fill="#3b82f6"/><rect x="3" y="12" width="34" height="16" rx="2" fill="none" stroke="#1e293b" stroke-width="1.6"/><text x="11.5" y="24.5" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="Arial,sans-serif">N</text><text x="28.5" y="24.5" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="Arial,sans-serif">S</text>',
+  bfield:'<path d="M7 7L13 13M13 7L7 13M27 7L33 13M33 7L27 13M7 27L13 33M13 27L7 33M27 27L33 33M33 27L27 33M17 17L23 23M23 17L17 23" stroke="#475569" stroke-width="2" stroke-linecap="round"/>',
+  wire:'<circle cx="20" cy="20" r="15" fill="none" stroke="#64748b" stroke-width="1.4"/><path d="M16.5 5L22 2.2V7.8Z" fill="#64748b"/><circle cx="20" cy="20" r="7" fill="#fff" stroke="#1e293b" stroke-width="2"/><circle cx="20" cy="20" r="2.2" fill="#1e293b"/>',
+  mirror:'<path d="M14 4V36" stroke="#1e293b" stroke-width="3.2" stroke-linecap="round"/><path d="M16 9L22 4M16 15L22 10M16 21L22 16M16 27L22 22M16 33L22 28" stroke="#1e293b" stroke-width="1.2"/>',
+};
 function dgIcon(t){
+  if (DG_ICONS[t]) return `<svg viewBox="0 0 40 40" width="22" height="22" aria-hidden="true">${DG_ICONS[t]}</svg>`;
   if (t === 'select') return `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 3 L6 19 L10 15 L13 21 L15.5 20 L12.5 14 L18 14 Z" fill="#1e293b"/></svg>`;
   const P = DG_PARTS.find(p => p[0] === t), o = Object.assign({}, P[3] || {});
   const el = Object.assign({id:'i', t:t === 'arrow' ? 'line' : t}, o);
@@ -180,7 +231,7 @@ const dgSelEls = () => DG.sel.map(dgEl).filter(Boolean);
 function dgSnapOn(){ const d = dgCur(); return d && d.snap !== false; }
 function dgSn(v, force){ const d = dgCur(), g = +d.grid || 10; return (force ?? dgSnapOn()) ? Math.round(v / g) * g : DR(v); }
 function dgCenter(el){ const b = drawBox(el); return [b.x + b.w / 2, b.y + b.h / 2]; }
-function dgRotatable(el){ return !DRAW_TWO.includes(el.t) && el.t !== 'vector' && el.t !== 'poly' && el.t !== 'pen'; }
+function dgRotatable(el){ return !DRAW_TWO.includes(el.t) && !['vector', 'poly', 'pen', 'optics', 'field', 'traj'].includes(el.t); }
 
 function dgOverlay(ctx){
   const z = DG.zoom, s = dgSelEls(), hs = 9 / z, sw = 1.2 / z;
@@ -197,7 +248,9 @@ function dgOverlay(ctx){
       if (DRAW_TWO.includes(el.t)){ o += C(el.x1, el.y1, 'p1', id) + C(el.x2, el.y2, 'p2', id); if (el.t === 'dim'){ const L = Math.hypot(el.x2 - el.x1, el.y2 - el.y1) || 1, off = +el.off || 0; o += H((el.x1 + el.x2) / 2 - (el.y2 - el.y1) / L * off, (el.y1 + el.y2) / 2 + (el.x2 - el.x1) / L * off, 'off', id, ' alt'); } }
       if (el.t === 'vector' && !el.to){ const [x2, y2] = drawVecHead(el, ctx); o += C(x2, y2, 'head', id); }
       if (el.t === 'poly') (el.pts || []).forEach((p, i) => { o += C(p[0], p[1], 'v' + i, id); });
-      if (['dot', 'pulley', 'meter', 'bulb', 'charge', 'arc'].includes(el.t)) o += H(+el.x + (+el.r || 10), +el.y, 'r', id);
+      if (DRAW_R.includes(el.t)) o += H(+el.x + (+el.r || (el.t === 'gnd' ? 12 : el.t === 'wire' ? 13 : 10)), +el.y, 'r', id);
+      if (el.t === 'optics'){ const G = drawOptics(el, ctx); if (!el.odExpr && !el.ohExpr) o += C(G.ox, G.oy, 'ob', id); if (!el.fExpr) o += C(G.mirror && G.diverge ? G.x0 + G.fAbs : G.x0 - G.fAbs, G.y0, 'fo', id); o += H(G.x0, G.y0 - G.H / 2, 'h', id, ' alt'); }
+      if (el.t === 'traj' && !el.vExpr && !el.angExpr){ const G = drawTraj(el, ctx); o += C(G.tip[0], G.tip[1], 'tv', id); }
       if (el.t === 'arc'){ const r = +el.r || 30; [['a0', +el.a0 || 0], ['a1', +el.a1 || 0]].forEach(([h, a]) => { o += C(el.x + r * Math.cos(a * Math.PI / 180), el.y - r * Math.sin(a * Math.PI / 180), h, id); }); }
       if (el.t === 'incline'){ const w = +el.w || 200, hh = w * Math.tan((+el.ang || 30) * Math.PI / 180); o += H(el.x + w, el.y, 'w', id) + C(el.flip ? el.x : el.x + w, el.y - hh, 'ang', id); }
       if (el.t === 'ground') o += H(el.x + (+el.w || 200), el.y, 'w', id);
@@ -208,6 +261,7 @@ function dgOverlay(ctx){
     }
     o += `</g>`;
   });
+  if (DG.anchor){ const [ax, ay] = DG.anchor; o += `<circle cx="${ax}" cy="${ay}" r="${DR(7 / z, 2)}" fill="none" stroke="#f97316" stroke-width="${DR(2 / z, 2)}" pointer-events="none"/><circle cx="${ax}" cy="${ay}" r="${DR(2 / z, 2)}" fill="#f97316" pointer-events="none"/>`; }
   if (DG.marq){ const m = DG.marq; o += `<rect x="${Math.min(m.x0, m.x1)}" y="${Math.min(m.y0, m.y1)}" width="${Math.abs(m.x1 - m.x0)}" height="${Math.abs(m.y1 - m.y0)}" fill="rgba(37,99,235,.08)" stroke="#2563eb" stroke-width="${sw}" pointer-events="none"/>`; }
   if (DG.poly && DG.poly.hover){ const p = DG.poly.el.pts, l = p[p.length - 1]; o += `<line x1="${l[0]}" y1="${l[1]}" x2="${DG.poly.hover[0]}" y2="${DG.poly.hover[1]}" stroke="#2563eb" stroke-width="${sw}" stroke-dasharray="${4 / z}" pointer-events="none"/>`; }
   return o;
@@ -216,7 +270,7 @@ function dgPt(e){ const svg = $('#dg-svg'); const p = svg.createSVGPoint(); p.x 
 function dgLocal(el, p, c){ const rot = dgRotatable(el) ? (+el.rot || 0) * Math.PI / 180 : 0; if (!rot) return p; const [cx, cy] = c, dx = p[0] - cx, dy = p[1] - cy; // undo rotate(-rot)
   return [cx + dx * Math.cos(rot) - dy * Math.sin(rot), cy + dx * Math.sin(rot) + dy * Math.cos(rot)]; }
 function dgNewEl(t, p){
-  const P = DG_PARTS.find(x => x[0] === t) || [], o = clone(P[3] || {}), el = Object.assign({id:elId(), t:t === 'arrow' ? 'line' : t}, o);
+  const P = DG_PARTS.find(x => x[0] === t) || [], o = clone(P[3] || {}), el = Object.assign({id:elId(), t:DG_ALIAS[t] || t}, o);
   const [x, y] = p;
   if (DG_TWO_TOOLS.includes(t)) Object.assign(el, {x1:x, y1:y, x2:x, y2:y});
   else if (t === 'poly' || t === 'pen') el.pts = [[x, y]];
@@ -224,6 +278,60 @@ function dgNewEl(t, p){
   if (t === 'poly') el.closed = true;
   return el;
 }
+/* Smart snapping: line ends, vector tails and tips find corners, centers, ends and tips of other parts */
+function dgAnchors(skip){
+  const d = dgCur(), ctx = DRAW_CTX, out = [], n = drawNum, add = (x, y) => { if (isFinite(x) && isFinite(y)) out.push([x, y]); };
+  (d.els || []).forEach(el => { if (el.hidden || skip.has(el.id)) return; const t = el.t;
+    if (DRAW_TWO.includes(t)){ const x1 = n(el.x1, 0), y1 = n(el.y1, 0), x2 = n(el.x2, 0), y2 = n(el.y2, 0); add(x1, y1); add(x2, y2); add((x1 + x2) / 2, (y1 + y2) / 2); return; }
+    if (t === 'vector'){ const v = drawVecHead(el, ctx); add(v[4], v[5]); add(v[0], v[1]); return; }
+    if (t === 'poly'){ (el.pts || []).forEach(q => add(q[0], q[1])); return; }
+    if (t === 'pen' || t === 'text' || t === 'field' || t === 'image') return;
+    if (t === 'optics'){ const G = drawOptics(el, ctx); add(G.x0, G.y0); add(G.ox, G.oy); add(G.ox, G.y0); add(G.x0, G.y0 - G.H / 2); add(G.x0, G.y0 + G.H / 2); if (isFinite(G.ix) && isFinite(G.iy)){ add(G.ix, G.iy); add(G.ix, G.y0); } return; }
+    if (t === 'traj'){ const G = drawTraj(el, ctx); add(G.x0, G.y0); add(G.top[0], G.top[1]); add(G.land[0], G.land[1]); add(G.tip[0], G.tip[1]); return; }
+    if (t === 'gnd'){ add(n(el.x, 0), n(el.y, 0)); return; }
+    if (t === 'incline'){ const x = n(el.x, 0), y = n(el.y, 0), w = n(el.w, 200), hh = w * Math.tan(n(el.ang, 30) * Math.PI / 180), top = el.flip ? [x, y - hh] : [x + w, y - hh], low = el.flip ? [x + w, y] : [x, y]; add(x, y); add(x + w, y); add(top[0], top[1]); add((top[0] + low[0]) / 2, (top[1] + low[1]) / 2); return; }
+    if (DRAW_R.includes(t)){ const x = n(el.x, 0), y = n(el.y, 0), r = n(el.r, 10); add(x, y); if (t !== 'dot' && t !== 'arc') [[r, 0], [-r, 0], [0, r], [0, -r]].forEach(([a, b]) => add(x + a, y + b)); return; }
+    const b = drawBox(el), cx = b.x + b.w / 2, cy = b.y + b.h / 2, rot = dgRotatable(el) ? -(+el.rot || 0) * Math.PI / 180 : 0, c = Math.cos(rot), sn = Math.sin(rot);
+    [[b.x, b.y], [cx, b.y], [b.x + b.w, b.y], [b.x, cy], [cx, cy], [b.x + b.w, cy], [b.x, b.y + b.h], [cx, b.y + b.h], [b.x + b.w, b.y + b.h]].forEach(([x, y]) => add(cx + (x - cx) * c - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * c));
+  });
+  return out;
+}
+function dgSnapAnchor(raw, skip){
+  let best = null, bd = 9 / DG.zoom;
+  dgAnchors(skip).forEach(q => { const dd = Math.hypot(q[0] - raw[0], q[1] - raw[1]); if (dd <= bd){ bd = dd; best = q; } });
+  DG.anchor = best ? [DR(best[0], 2), DR(best[1], 2)] : null;
+  return DG.anchor;
+}
+// Moving one part: let its ends (or tail, or center) land on an anchor
+function dgMoveAnchor(orig, dx, dy){
+  if (orig.length !== 1) return null;
+  const o = orig[0], t = o.t, pts = DRAW_TWO.includes(t) ? [[+o.x1, +o.y1], [+o.x2, +o.y2]] : t === 'vector' && !o.from ? [[+o.x, +o.y]] : DRAW_R.includes(t) && t !== 'arc' ? [[+o.x, +o.y]] : null;
+  if (!pts) return null;
+  const all = dgAnchors(new Set([o.id])), tol = 9 / DG.zoom; let best = null;
+  pts.forEach(q => { const x = q[0] + dx, y = q[1] + dy; all.forEach(a => { const dd = Math.hypot(a[0] - x, a[1] - y); if (dd <= tol && (!best || dd < best.dd)) best = {dd, dx:a[0] - q[0], dy:a[1] - q[1], a}; }); });
+  if (!best) return null;
+  DG.anchor = [DR(best.a[0], 2), DR(best.a[1], 2)]; return [DR(best.dx, 2), DR(best.dy, 2)];
+}
+// Copies keep head-to-tail links among themselves
+function dgCloneSet(list){
+  const ids = {}; const out = list.map(e => { const c = clone(e); c.id = elId(); ids[e.id] = c.id; return c; });
+  out.forEach(c => { if (c.from && ids[c.from]) c.from = ids[c.from]; if (c.to && ids[c.to]) c.to = ids[c.to]; });
+  return out;
+}
+function dgCanvasRAF(){ if (DG.raf) return; DG.raf = requestAnimationFrame(() => { DG.raf = 0; dgCanvas(); }); }
+const dgNice = v => { const q = 10 ** Math.floor(Math.log10(v)), m = v / q; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * q; };
+const dgRound = (v, u) => +(Math.round(v / u) * u).toFixed(6);
+function dgReadHTML(el){
+  const ctx = DRAW_CTX && DRAW_CTX.edit ? DRAW_CTX : dgCtx(dgCur());
+  if (el.t === 'optics'){ const G = drawOptics(el, ctx), u = el.unit ? ' ' + esc(el.unit) : '';
+    if (G.inf) return '<b>No image forms</b><span>The object is at the focal point, so the rays leave parallel.</span>';
+    return `<b>${G.real ? 'Real' : 'Virtual'}, ${G.m < 0 ? 'inverted' : 'upright'}, ${Math.abs(G.m) > 1.005 ? 'larger' : Math.abs(G.m) < 0.995 ? 'smaller' : 'same size'}</b><span>Image distance ${drawFmt(G.dI / G.sc)}${u} · magnification ${drawFmt(G.m)}</span>`; }
+  if (el.t === 'traj'){ const G = drawTraj(el, ctx); return `<b>In the air for ${drawFmt(G.T)} s</b><span>Range ${drawFmt(G.vx * G.T)} m · highest point ${drawFmt(Math.max(0, G.vy) ** 2 / (2 * G.g) + Math.max(0, G.hm))} m above the ground</span>`; }
+  if (el.t === 'field' && el.kind !== 'uniform'){ const k = Object.values(ctx.els || {}).filter(c => c.t === 'charge' && !c.hidden).length;
+    return k ? `<b>Drawn from ${k} charge${k === 1 ? '' : 's'}</b><span>Lines start on + and end on −. Drag a charge and they follow.</span>` : '<b>No charges yet</b><span>Add + and − charges with the Charge tool.</span>'; }
+  return '';
+}
+function dgReadSync(){ const r = $('#dg-panel .dgp-read'), s = dgSelEls(); if (r && s.length === 1) r.innerHTML = dgReadHTML(s[0]); }
 function dgDown(e){
   if (DG.space || e.button === 1){ e.preventDefault(); const st = $('#dg-stage'); DG.drag = {kind:'pan', cx:e.clientX, cy:e.clientY, sl:st.scrollLeft, st:st.scrollTop}; return; }
   if (e.button > 0) return;
@@ -240,8 +348,9 @@ function dgDown(e){
   if (tool !== 'select'){
     e.preventDefault();
     if (tool === 'image'){ dgPickImage(p); return; }
-    const el = dgNewEl(tool, tool === 'pen' ? raw.map(v => DR(v)) : p); d.els.push(el); DG.sel = [el.id];
-    DG.drag = {kind:'create', el, p0:p, tool, moved:false};
+    const a0 = (DG_TWO_TOOLS.includes(tool) || tool === 'vector') && dgSnapOn() ? dgSnapAnchor(raw, new Set()) : null, p0 = a0 || p;
+    const el = dgNewEl(tool, tool === 'pen' ? raw.map(v => DR(v)) : p0); if (tool === 'field') d.els.unshift(el); else d.els.push(el); DG.sel = [el.id];
+    DG.drag = {kind:'create', el, p0, tool, moved:false};
     $('#dg-stage').setPointerCapture(e.pointerId); dgCanvas(); return;
   }
   const hEl = e.target.closest('[data-h]'), gEl = e.target.closest('[data-eid]');
@@ -252,7 +361,9 @@ function dgDown(e){
     if (!DG.sel.includes(id)){ DG.sel = [id]; dgPanel(); }
     if (el && el.lock){ dgCanvas(); return; }
     e.preventDefault();
-    DG.drag = {kind:'move', p0:raw, orig:dgSelEls().filter(x => !x.lock).map(x => clone(x)), moved:false};
+    const prevSel = DG.sel.slice(); let dup = false;
+    if (e.altKey){ const cp = dgCloneSet(dgSelEls().filter(x => !x.lock)); if (cp.length){ d.els.push(...cp); DG.sel = cp.map(c => c.id); dup = true; } }
+    DG.drag = {kind:'move', p0:raw, orig:dgSelEls().filter(x => !x.lock).map(x => clone(x)), moved:false, dup, prevSel};
     $('#dg-stage').setPointerCapture(e.pointerId); dgCanvas(); return;
   }
   if (!e.shiftKey){ DG.sel = []; dgPanel(); }
@@ -264,8 +375,8 @@ function dgMoveEl(el, o, dx, dy){
   ['y', 'y1', 'y2'].forEach(k => { if (o[k] != null && o[k] !== '') el[k] = DR(+o[k] + dy); });
   if (o.pts) el.pts = o.pts.map(p => [DR(p[0] + dx), DR(p[1] + dy)]);
 }
-function dgHandle(dr, raw, shift){
-  const el = dr.el, o = dr.orig, h = dr.h, snap = dgSnapOn() && !shift;
+function dgHandle(dr, raw, shift, free){
+  const el = dr.el, o = dr.orig, h = dr.h, snap = dgSnapOn() && !shift && !free, near = dgSnapOn() && !free;
   const lp = dgLocal(o, raw, dr.c), sn = v => snap ? dgSn(v, true) : DR(v), [px, py] = [sn(lp[0]), sn(lp[1])];
   const ang = (x, y, cx, cy) => Math.atan2(-(y - cy), x - cx) * 180 / Math.PI;
   if (DG_BOX_TOOLS.includes(el.t) && /^(n|s|e|w|ne|nw|se|sw)$/.test(h)){
@@ -273,7 +384,8 @@ function dgHandle(dr, raw, shift){
     if (h.includes('w')) x0 = px; if (h.includes('e')) x1 = px; if (h.includes('n')) y0 = py; if (h.includes('s')) y1 = py;
     if (shift && h.length === 2 && el.t !== 'axes'){ const ar = (+o.w || 1) / (+o.h || 1), w = Math.abs(x1 - x0); const nh = w / ar; if (h.includes('n')) y0 = y1 - nh; else y1 = y0 + nh; }
     Object.assign(el, {x:Math.min(x0, x1), y:Math.min(y0, y1), w:Math.max(2, Math.abs(x1 - x0)), h:Math.max(2, Math.abs(y1 - y0))});
-  } else if (h === 'p1' || h === 'p2'){ el['x' + h[1]] = sn(raw[0]); el['y' + h[1]] = sn(raw[1]); if (shift){ const k = h === 'p1' ? '2' : '1'; const dx = raw[0] - o['x' + k], dy = raw[1] - o['y' + k]; if (Math.abs(dx) > Math.abs(dy)) el['y' + h[1]] = o['y' + k]; else el['x' + h[1]] = o['x' + k]; } }
+  } else if (h === 'p1' || h === 'p2'){ const a = near ? dgSnapAnchor(raw, new Set([el.id])) : null; if (a){ el['x' + h[1]] = a[0]; el['y' + h[1]] = a[1]; return; } el['x' + h[1]] = sn(raw[0]); el['y' + h[1]] = sn(raw[1]); if (shift){ const k = h === 'p1' ? '2' : '1'; const dx = raw[0] - o['x' + k], dy = raw[1] - o['y' + k]; if (Math.abs(dx) > Math.abs(dy)) el['y' + h[1]] = o['y' + k]; else el['x' + h[1]] = o['x' + k]; } }
+  else if (h === 'head' && near && dgSnapAnchor(raw, new Set([el.id]))){ const [tx, ty] = drawVecTail(o, dgCtx(dgCur())), a = DG.anchor; el.ang = DR(((ang(a[0], a[1], tx, ty) % 360) + 360) % 360, 2); el.len = Math.max(1, DR(Math.hypot(a[0] - tx, a[1] - ty), 2)); }
   else if (h === 'head'){ const [tx, ty] = drawVecTail(o, dgCtx(dgCur())); let a = ang(raw[0], raw[1], tx, ty); a = snap ? Math.round(a / 5) * 5 : DR(a); el.ang = DR(((a % 360) + 360) % 360); el.len = Math.max(1, snap ? Math.round(Math.hypot(raw[0] - tx, raw[1] - ty) / 5) * 5 : DR(Math.hypot(raw[0] - tx, raw[1] - ty))); }
   else if (h[0] === 'v' && el.pts){ el.pts[+h.slice(1)] = [sn(raw[0]), sn(raw[1])]; }
   else if (h === 'r') el.r = Math.max(2, DR(Math.hypot(raw[0] - o.x, raw[1] - o.y)));
@@ -285,6 +397,10 @@ function dgHandle(dr, raw, shift){
   else if (h === 'h') el.h = Math.max(10, DR(2 * (o.y - py)));
   else if (h === 'fs'){ const b = drawBox(o); el.fs = Math.max(6, Math.round((+o.fs || 16) * (lp[1] - b.y) / (b.h || 1))); }
   else if (h === 'off'){ const L = Math.hypot(o.x2 - o.x1, o.y2 - o.y1) || 1, nx = -(o.y2 - o.y1) / L, ny = (o.x2 - o.x1) / L; el.off = DR((raw[0] - (o.x1 + o.x2) / 2) * nx + (raw[1] - (o.y1 + o.y2) / 2) * ny); }
+  else if (h === 'ob' || h === 'fo'){ const sc = Math.abs(+o.scale || 1) || 1, u = dgNice((+dgCur().grid || 10) / sc), x0 = +o.x || 0, y0 = +o.y || 0;
+    if (h === 'ob'){ const od = (x0 - raw[0]) / sc, oh = (y0 - raw[1]) / sc; el.od = snap ? Math.max(u, dgRound(od, u)) : Math.max(0.01, DR(od, 2)); el.oh = (snap ? dgRound(oh, u) : DR(oh, 2)) || (oh < 0 ? -u : u); }
+    else { const f = Math.abs(raw[0] - x0) / sc; el.f = snap ? Math.max(u, dgRound(f, u)) : Math.max(0.01, DR(f, 2)); } }
+  else if (h === 'tv'){ const vs = Math.abs(+o.vs || 3) || 3, dx = raw[0] - (+o.x || 0), dy = (+o.y || 0) - raw[1]; let a = Math.atan2(dy, dx) * 180 / Math.PI, v = Math.hypot(dx, dy) / vs; if (snap){ a = Math.round(a / 5) * 5; v = Math.round(v * 2) / 2; } el.ang = DR(a, 2); el.v = Math.max(0, DR(v, 2)); }
   else if (h === 'rot'){ let a = Math.atan2(raw[1] - dr.c[1], raw[0] - dr.c[0]) * 180 / Math.PI + 90; a = -a; if (snap) a = Math.round(a / 15) * 15; a = ((a + 540) % 360) - 180; el.rot = DR(a); }
 }
 document.addEventListener('pointermove', e => {
@@ -293,39 +409,48 @@ document.addEventListener('pointermove', e => {
   if (dr && dr.kind === 'pan'){ const st = $('#dg-stage'); st.scrollLeft = dr.sl - (e.clientX - dr.cx); st.scrollTop = dr.st - (e.clientY - dr.cy); return; }
   const raw = dgPt(e);
   if (!dr){ DG.poly.hover = [dgSn(raw[0]), dgSn(raw[1])]; const ov = $('#dg-ov'); if (ov) ov.innerHTML = dgOverlay(dgCtx(dgCur())); return; }
-  const p = [dgSn(raw[0]), dgSn(raw[1])];
+  const p = [dgSn(raw[0]), dgSn(raw[1])], free = e.ctrlKey || e.metaKey, near = dgSnapOn() && !free;
+  DG.anchor = null;
   if (dr.kind === 'create'){
     const el = dr.el, t = dr.tool; dr.moved = dr.moved || Math.hypot(raw[0] - dr.p0[0], raw[1] - dr.p0[1]) > 3;
     if (DG_BOX_TOOLS.includes(t)){ let w = p[0] - dr.p0[0], h = p[1] - dr.p0[1]; if (e.shiftKey){ const m = Math.max(Math.abs(w), Math.abs(h)); w = Math.sign(w || 1) * m; h = Math.sign(h || 1) * m; } Object.assign(el, {x:Math.min(dr.p0[0], dr.p0[0] + w), y:Math.min(dr.p0[1], dr.p0[1] + h), w:Math.abs(w), h:Math.abs(h)}); }
-    else if (DG_TWO_TOOLS.includes(t)){ el.x2 = p[0]; el.y2 = p[1]; if (e.shiftKey){ if (Math.abs(p[0] - dr.p0[0]) > Math.abs(p[1] - dr.p0[1])) el.y2 = dr.p0[1]; else el.x2 = dr.p0[0]; } }
+    else if (DG_TWO_TOOLS.includes(t)){ const a = near && !e.shiftKey ? dgSnapAnchor(raw, new Set([el.id])) : null; el.x2 = a ? a[0] : p[0]; el.y2 = a ? a[1] : p[1]; if (!a && e.shiftKey){ if (Math.abs(p[0] - dr.p0[0]) > Math.abs(p[1] - dr.p0[1])) el.y2 = dr.p0[1]; else el.x2 = dr.p0[0]; } }
+    else if (t === 'vector' && near && !e.shiftKey && dgSnapAnchor(raw, new Set([el.id]))){ const a = DG.anchor; el.ang = DR(((Math.atan2(-(a[1] - dr.p0[1]), a[0] - dr.p0[0]) * 180 / Math.PI % 360) + 360) % 360, 2); el.len = Math.max(1, DR(Math.hypot(a[0] - dr.p0[0], a[1] - dr.p0[1]), 2)); }
     else if (t === 'vector'){ let a = Math.atan2(-(raw[1] - dr.p0[1]), raw[0] - dr.p0[0]) * 180 / Math.PI; a = dgSnapOn() || e.shiftKey ? Math.round(a / (e.shiftKey ? 45 : 5)) * (e.shiftKey ? 45 : 5) : DR(a); el.ang = ((a % 360) + 360) % 360; el.len = Math.max(1, dgSnapOn() ? Math.round(Math.hypot(raw[0] - dr.p0[0], raw[1] - dr.p0[1]) / 5) * 5 : DR(Math.hypot(raw[0] - dr.p0[0], raw[1] - dr.p0[1]))); }
     else if (t === 'pen'){ const l = el.pts[el.pts.length - 1]; if (Math.hypot(raw[0] - l[0], raw[1] - l[1]) > 3) el.pts.push([DR(raw[0]), DR(raw[1])]); }
     else { el.x = p[0]; el.y = p[1]; }
-    dgCanvas(); return;
+    dgCanvasRAF(); return;
   }
   if (dr.kind === 'move'){
     let dx = raw[0] - dr.p0[0], dy = raw[1] - dr.p0[1]; if (e.shiftKey){ if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }
-    if (dgSnapOn()){ const g = +dgCur().grid || 10; dx = Math.round(dx / g) * g; dy = Math.round(dy / g) * g; }
-    if (dgSnapOn() && !e.altKey) [dx, dy] = dgGuideSnap(dr.orig, dx, dy); else DG.guides = [];
+    const an = near && !e.shiftKey ? dgMoveAnchor(dr.orig, dx, dy) : null;
+    if (an){ [dx, dy] = an; DG.guides = []; }
+    else { if (near){ const g = +dgCur().grid || 10; dx = Math.round(dx / g) * g; dy = Math.round(dy / g) * g; }
+      if (near) [dx, dy] = dgGuideSnap(dr.orig, dx, dy); else DG.guides = []; }
     dr.moved = dr.moved || Math.abs(dx) + Math.abs(dy) > 0;
     dr.orig.forEach(o => { const el = dgEl(o.id); if (el) dgMoveEl(el, o, dx, dy); });
-    dgCanvas(); return;
+    dgCanvasRAF(); return;
   }
-  if (dr.kind === 'handle'){ dgHandle(dr, raw, e.shiftKey); dgCanvas(); return; }
+  if (dr.kind === 'handle'){ dgHandle(dr, raw, e.shiftKey, free); dgReadSync(); dgCanvasRAF(); return; }
   if (dr.kind === 'marq'){ DG.marq.x1 = raw[0]; DG.marq.y1 = raw[1]; const m = DG.marq, x0 = Math.min(m.x0, m.x1), x1 = Math.max(m.x0, m.x1), y0 = Math.min(m.y0, m.y1), y1 = Math.max(m.y0, m.y1);
-    DG.sel = dr.add.concat(dgCur().els.filter(el => !el.hidden && !dr.add.includes(el.id)).filter(el => { const b = drawBox(el); return b.x < x1 && b.x + b.w > x0 && b.y < y1 && b.y + b.h > y0; }).map(el => el.id)); dgCanvas(); }
+    DG.sel = dr.add.concat(dgCur().els.filter(el => !el.hidden && !dr.add.includes(el.id)).filter(el => { const b = drawBox(el); return el.t === 'field' ? b.x >= x0 && b.x + b.w <= x1 && b.y >= y0 && b.y + b.h <= y1 : b.x < x1 && b.x + b.w > x0 && b.y < y1 && b.y + b.h > y0; }).map(el => el.id)); dgCanvasRAF(); }
 });
 document.addEventListener('pointerup', () => {
-  const dr = DG.drag; if (!dr) return; DG.drag = null;
+  const dr = DG.drag; if (!dr) return; DG.drag = null; DG.anchor = null;
   if (DG.guides && DG.guides.length){ DG.guides = []; if (dr.kind !== 'move') dgCanvas(); }
+  if (dr.kind === 'move' && dr.dup && !dr.moved){ const ids = new Set(DG.sel); dgCur().els = dgCur().els.filter(x => !ids.has(x.id)); DG.sel = dr.prevSel; }
   if (dr.kind === 'pan') return;
   if (dr.kind === 'create'){
     const el = dr.el, t = dr.tool, P = DG_PARTS.find(x => x[0] === t) || [], o = P[3] || {};
     if (!dr.moved){ // a click: use a standard size
-      if (DG_BOX_TOOLS.includes(t)){ el.w = o.w || 80; el.h = o.h || 50; }
+      if (t === 'field'){ const dd = dgCur(); Object.assign(el, {x:0, y:0, w:dd.w, h:dd.h}); }
+      else if (DG_BOX_TOOLS.includes(t)){ el.w = o.w || 80; el.h = o.h || 50; }
       else if (DG_TWO_TOOLS.includes(t)){ el.x2 = el.x1 + (t === 'dim' ? 120 : 100); el.y2 = el.y1; }
       else if (t === 'pen'){ dgCur().els = dgCur().els.filter(x => x !== el); DG.sel = []; }
     }
+    if (t === 'field' && el.kind !== 'uniform' && !dgCur().els.some(x => x.t === 'charge' && !x.hidden)){ // field lines need charges: start with a pair
+      const cy = dgSn(el.y + el.h / 2), pair = [{id:elId(), t:'charge', x:dgSn(el.x + el.w / 3), y:cy, r:15, sign:'+', q:1}, {id:elId(), t:'charge', x:dgSn(el.x + el.w * 2 / 3), y:cy, r:15, sign:'-', q:1}];
+      dgCur().els.push(...pair); toast('Added a + and a − charge. Drag them and the field lines follow.'); }
     if (t === 'text'){ DG.tool = 'select'; dgCommit(); dgCanvas(); dgPanel(); dgToolbar(); dgInlineEdit(el); return; }
     if (!DG.keep && t !== 'pen'){ DG.tool = 'select'; dgToolbar(); }
   }
@@ -370,7 +495,7 @@ function dgPanelInput(e, commit){
   const v = t.dataset.bool ? t.checked : t.dataset.num ? (t.value === '' ? '' : +t.value) : t.value;
   dgSelEls().forEach(el => { if (k === 'closed' && el.t === 'poly' && !v) el.fill = 'none'; el[k] = v; });
   if (commit){ dgCommit(); if (t.dataset.bool || t.tagName === 'SELECT' || t.type === 'color') dgPanel(); }
-  dgCanvas();
+  dgCanvas(); dgReadSync();
 }
 document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#dg-panel')) dgPanelInput(e, false); });
 document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#dg-panel')) dgPanelInput(e, true); });
@@ -392,7 +517,7 @@ function dgOrder(o){
 }
 function dgPaste(list, off){
   const d = dgCur(); if (!d || !list || !list.length) return;
-  const n = list.map(e => { const c = clone(e); c.id = elId(); dgMoveEl(c, clone(e), off, off); return c; });
+  const n = dgCloneSet(list); n.forEach((c, i) => dgMoveEl(c, clone(list[i]), off, off));
   d.els.push(...n); DG.sel = n.map(e => e.id); dgCommit(); dgCanvas(); dgPanel();
 }
 function dgDelete(){ const d = dgCur(); if (!DG.sel.length) return; d.els = d.els.filter(e => !DG.sel.includes(e.id) || e.lock); DG.sel = DG.sel.filter(id => d.els.some(e => e.id === id)); dgCommit(); dgCanvas(); dgPanel(); }
@@ -436,6 +561,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Enter' && DG.sel.length === 1 && !DG.poly){ const el = dgSelEls()[0]; if (el && !el.lock){ e.preventDefault(); dgInlineEdit(el); return; } }
   if (DG.poly && (e.key === 'Enter' || e.key === 'Escape')){ e.preventDefault(); dgPolyEnd(e.key === 'Enter'); return; }
   if (mod && k === 'd'){ e.preventDefault(); dgPaste(dgSelEls(), 10); return; }
+  if (mod && e.shiftKey && k === 'c'){ e.preventDefault(); dgCopyPic(); return; }
   if (mod && k === 'c'){ DG.clip = clone(dgSelEls()); return; }
   if (mod && k === 'x'){ DG.clip = clone(dgSelEls()); dgDelete(); return; }
   if (mod && k === 'v'){ e.preventDefault(); dgPaste(DG.clip, 20); return; }
@@ -547,7 +673,7 @@ function renderDraw(){
   if (sel === '__recent') list = list.slice(0, 12);
   if (sort === 'name') list = list.slice().sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const card = d => { const n = dgUses(d.id).length;
-    return `<article class="dgc" data-dgid="${esc(d.id)}"><button class="dgc-thumb" data-act="dg-open" data-id="${esc(d.id)}" aria-label="Open ${esc(d.name)}">${drawingSVG(d, null, 'key')}<span class="dgc-open">${dgI('edit', 14)} Open</span></button>
+    return `<article class="dgc" data-dgid="${esc(d.id)}"><div class="dgc-thumb">${drawingSVG(d, null, 'key').replace(/^<svg /, '<svg aria-hidden="true" focusable="false" ').replace(/ role="img" aria-label="[^"]*"/, '')}<button class="dgc-hit" data-act="dg-open" data-id="${esc(d.id)}" aria-label="Open ${esc(d.name)}"><span class="dgc-open">${dgI('edit', 14)} Open</span></button></div>
       <div class="dgc-foot"><div class="dgc-txt"><div class="dgc-name" title="${esc(d.name)}">${esc(d.name)}</div><div class="dgc-sub">${n ? `<span class="dgc-badge">${dgI('link', 11)} ${n} question${n === 1 ? '' : 's'}</span>` : ''}${!sel || sel === '__recent' || sort !== 'unit' ? `<span>${esc(d.unit || 'General')}</span>` : ''}<span>${d.starter && d.created === d.updated ? 'Starter' : 'Edited ' + dgAgo(d.updated)}</span></div></div>
       <button class="dgc-more" data-act="dg-more" data-id="${esc(d.id)}" aria-label="More actions for ${esc(d.name)}" aria-haspopup="menu" title="More actions">${dgI('more')}</button></div></article>`; };
   const grid = ds => `<div class="dgc-grid">${ds.map(card).join('')}</div>`;
@@ -574,7 +700,7 @@ function renderDraw(){
 function dgCardMenu(id, at, back){
   const d = DRAW_LIB[id]; if (!d) return;
   dgMenu(at, [{label:'Open', icon:'edit', run:() => dgOpen(id)}, {label:'Use on a question…', icon:'link', run:() => dgUseDialog(id)}, {label:'Duplicate', icon:'copy', run:() => ACT['dg-dup']({dataset:{id}})}, {label:'Rename or move to a unit…', icon:'layers', run:() => ACT['dg-rename']({dataset:{id}})}, '-',
-    {label:'Download PNG picture', icon:'download', run:() => dgDownload(d, 'png')}, {label:'Download SVG', icon:'download', hint:'Scales to any size', run:() => dgDownload(d, 'svg')}, {label:'Download a share file', icon:'download', hint:'A colleague can import it', run:() => dgDownload(d, 'json')}, '-',
+    {label:'Copy as picture', icon:'copy', hint:'Paste into slides or a doc', run:() => dgCopyPic(d)}, {label:'Download PNG picture', icon:'download', run:() => dgDownload(d, 'png')}, {label:'Download SVG', icon:'download', hint:'Scales to any size', run:() => dgDownload(d, 'svg')}, {label:'Download a share file', icon:'download', hint:'A colleague can import it', run:() => dgDownload(d, 'json')}, '-',
     {label:'Delete', icon:'trash', danger:true, run:() => dgDeleteDiagram(id)}], back);
 }
 async function dgDeleteDiagram(id){
@@ -632,11 +758,17 @@ function dgSave(full){
 /* ---------- Canvas ---------- */
 function dgCanvas(){
   const d = dgCur(), stage = $('#dg-stage'); if (!d || !stage) return;
+  if (DG.raf){ cancelAnimationFrame(DG.raf); DG.raf = 0; }
   const z = DG.zoom, W = d.w, H = d.h, g = +d.grid || 10, ctx = dgCtx(d);
+  const pl = (pts, w) => `<polyline points="${pts.map(q => DR(q[0]) + ',' + DR(q[1])).join(' ')}" fill="none" stroke="transparent" stroke-width="${DR(w / z, 2)}"/>`;
   const els = (d.els || []).filter(e => !e.hidden);
   const hit = el => {
     if (DRAW_TWO.includes(el.t)) return `<line x1="${el.x1}" y1="${el.y1}" x2="${el.x2}" y2="${el.y2}" stroke="transparent" stroke-width="${14 / z}"/>`;
     if (el.t === 'vector'){ const [x2, y2, , , x, y] = drawVecHead(el, ctx); return `<line x1="${DR(x)}" y1="${DR(y)}" x2="${DR(x2)}" y2="${DR(y2)}" stroke="transparent" stroke-width="${14 / z}"/>`; }
+    if (el.t === 'field'){ const F = drawFieldLines(el, ctx), b = drawBox(el); return F.uniform ? `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="transparent"/>` : F.lines.length ? F.lines.map(L => pl(L, 10)).join('') : `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" fill="none" stroke="transparent" stroke-width="${DR(12 / z, 2)}"/>`; }
+    if (el.t === 'optics'){ const G = drawOptics(el, ctx), w = G.H * 0.12 + 4 / z, top = G.y0 - G.H / 2;
+      return `<rect x="${DR(G.x0 - w)}" y="${DR(top)}" width="${DR(2 * w)}" height="${DR(G.H)}" fill="transparent"/>` + pl([[G.box.x, G.y0], [G.box.x + G.box.w, G.y0]], 10) + pl([[G.ox, G.y0], [G.ox, G.oy]], 14) + (isFinite(G.ix) && isFinite(G.iy) ? pl([[G.ix, G.y0], [G.ix, G.iy]], 14) : '') + G.rays.map(r => pl([r.inc[0], r.inc[1], r.out[1]], 8)).join(''); }
+    if (el.t === 'traj'){ const G = drawTraj(el, ctx); return pl(G.path, 12) + pl([[G.x0, G.y0], G.tip], 12) + `<circle cx="${G.x0}" cy="${G.y0}" r="${DR(9 / z, 2)}" fill="transparent"/>`; }
     if (el.t === 'pen' || (el.t === 'poly' && el.closed === false)) return `<polyline points="${(el.pts || []).map(p => p.join(',')).join(' ')}" fill="none" stroke="transparent" stroke-width="${12 / z}"/>`;
     const b = drawBox(el), p = 4 / z; return `<rect x="${DR(b.x - p)}" y="${DR(b.y - p)}" width="${DR(b.w + 2 * p)}" height="${DR(b.h + 2 * p)}" fill="transparent"/>`;
   };
@@ -650,7 +782,7 @@ function dgCanvas(){
   stage.innerHTML = `<div class="dg-paper" style="width:${W * z}px;height:${H * z}px"><svg id="dg-svg" width="${W * z}" height="${H * z}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}">${bg}${body}<g id="dg-ov">${dgOverlay(ctx)}${guides}</g></svg>${dgFloatHTML(d)}${empty}<span class="dg-size">${W} × ${H}</span></div>`;
   stage.scrollLeft = keep[0]; stage.scrollTop = keep[1];
   const s = dgSelEls(), hint = $('#dg-hint'), cnt = $('#dg-count');
-  if (hint) hint.textContent = DG.tool === 'poly' ? 'Click to add corners. Double-click or Enter to finish, Esc to stop.' : DG.tool !== 'select' ? `Click or drag to add: ${DG_NAMES[DG.tool]}. Hold Shift for straight lines and squares. Esc to stop.` : s.length === 1 ? `${DG_NAMES[s[0].t === 'line' && s[0].a1 ? 'arrow' : s[0].t] || s[0].t} · drag to move, handles to reshape, double-click to edit text, right-click for more` : s.length ? `${s.length} selected · align them in the panel` : 'Click to select · drag on empty space to select an area · Space+drag or scroll to pan · Ctrl+scroll to zoom';
+  if (hint) hint.textContent = DG.tool === 'poly' ? 'Click to add corners. Double-click or Enter to finish, Esc to stop.' : DG.tool === 'field' ? 'Click to fill the canvas with field lines, or drag a box. Lines come from the + and − charges.' : DG.tool !== 'select' ? `Click or drag to add: ${DG_NAMES[DG.tool]}. Ends snap to corners and centers (hold Ctrl to stop that). Shift for straight lines. Esc to stop.` : s.length === 1 ? `${DG_NAMES[dgKind(s[0])] || s[0].t} · ${DG_HINTS[s[0].t] || 'drag to move, handles to reshape, Alt+drag to copy, right-click for more'}` : s.length ? `${s.length} selected · align them in the panel` : 'Click to select · drag on empty space to select an area · Space+drag or scroll to pan · Ctrl+scroll to zoom';
   if (cnt) cnt.textContent = `${(d.els || []).length} item${(d.els || []).length === 1 ? '' : 's'}`;
 }
 // Quick style bar that floats above the selection
@@ -669,8 +801,9 @@ function dgFloatHTML(d){
 // Smart guides: line the moving selection up with other parts and the canvas middle
 function dgGuideSnap(orig, dx, dy){
   const d = dgCur(), z = DG.zoom, tol = 6 / z, ids = new Set(orig.map(o => o.id));
-  const bs = orig.map(drawBox), x0 = Math.min(...bs.map(b => b.x)) + dx, x1 = Math.max(...bs.map(b => b.x + b.w)) + dx, y0 = Math.min(...bs.map(b => b.y)) + dy, y1 = Math.max(...bs.map(b => b.y + b.h)) + dy;
-  const others = (d.els || []).filter(e => !e.hidden && !ids.has(e.id)).map(drawBox);
+  const box = e => e.t === 'optics' || e.t === 'traj' ? {x:+e.x || 0, y:+e.y || 0, w:0, h:0} : drawBox(e);
+  const bs = orig.map(box), x0 = Math.min(...bs.map(b => b.x)) + dx, x1 = Math.max(...bs.map(b => b.x + b.w)) + dx, y0 = Math.min(...bs.map(b => b.y)) + dy, y1 = Math.max(...bs.map(b => b.y + b.h)) + dy;
+  const others = (d.els || []).filter(e => !e.hidden && !ids.has(e.id) && e.t !== 'field').map(box);
   const xs = [0, d.w / 2, d.w].concat(...others.map(b => [b.x, b.x + b.w / 2, b.x + b.w])), ys = [0, d.h / 2, d.h].concat(...others.map(b => [b.y, b.y + b.h / 2, b.y + b.h]));
   const best = (mine, cands) => { let m = null; mine.forEach(v => cands.forEach(c => { const df = c - v; if (Math.abs(df) <= tol && (!m || Math.abs(df) < Math.abs(m.df))) m = {df, at:c}; })); return m; };
   const bx = best([x0, (x0 + x1) / 2, x1], xs), by = best([y0, (y0 + y1) / 2, y1], ys), g = [];
@@ -690,7 +823,7 @@ function dgContext(e){
   const g = e.target.closest('[data-eid]'), id = g && g.dataset.eid;
   if (id && !DG.sel.includes(id)){ DG.sel = [id]; dgCanvas(); dgPanel(); }
   const s = dgSelEls(), one = s[0], at = [e.clientX, e.clientY];
-  if (!s.length) return dgMenu(at, [{label:'Paste', icon:'paste', kbd:'Ctrl+V', off:!(DG.clip && DG.clip.length), run:() => dgPaste(DG.clip, 20)}, {label:'Select all', icon:'layers', kbd:'Ctrl+A', run:() => { DG.sel = dgCur().els.filter(x => !x.hidden).map(x => x.id); dgCanvas(); dgPanel(); }}, '-', {label:'Add forces…', icon:'forces', run:() => dgForces()}, {label:'Trim canvas to the drawing', icon:'crop', run:() => dgCrop()}]);
+  if (!s.length) return dgMenu(at, [{label:'Paste', icon:'paste', kbd:'Ctrl+V', off:!(DG.clip && DG.clip.length), run:() => dgPaste(DG.clip, 20)}, {label:'Select all', icon:'layers', kbd:'Ctrl+A', run:() => { DG.sel = dgCur().els.filter(x => !x.hidden).map(x => x.id); dgCanvas(); dgPanel(); }}, '-', {label:'Add forces…', icon:'forces', run:() => dgForces()}, {label:'Trim canvas to the drawing', icon:'crop', run:() => dgCrop()}, '-', {label:'Copy as picture', icon:'copy', kbd:'Ctrl+Shift+C', hint:'Paste into slides or a doc', run:() => dgCopyPic()}]);
   const key = s.every(x => x.show === 'key'), lk = s.every(x => x.lock);
   dgMenu(at, [one && s.length === 1 && (one.t === 'text' || 'label' in one || ['rect', 'vector', 'line', 'dim'].includes(one.t)) ? {label:one.t === 'text' ? 'Edit text' : 'Edit label', icon:'edit', kbd:'Enter', run:() => dgInlineEdit(one)} : null,
     {label:'Cut', icon:'cut', kbd:'Ctrl+X', run:() => { DG.clip = clone(dgSelEls()); dgDelete(); }}, {label:'Copy', icon:'copy', kbd:'Ctrl+C', run:() => { DG.clip = clone(dgSelEls()); }}, {label:'Duplicate', icon:'copy', kbd:'Ctrl+D', run:() => dgPaste(dgSelEls(), 10)}, '-',
@@ -715,7 +848,7 @@ function dgInlineEdit(el){
 function dgShortcuts(){
   const row = (k, t) => `<tr><td><kbd>${k.split(' + ').join('</kbd> + <kbd>')}</kbd></td><td>${t}</td></tr>`;
   modal({title:'Keyboard shortcuts', wide:true, body:`<div class="grid sm:grid-cols-2 gap-4 dg-keys"><table><tbody>${[['V', 'Select'], ['R', 'Rectangle or block'], ['E', 'Circle'], ['L', 'Line'], ['A', 'Arrow'], ['F', 'Force or vector'], ['T', 'Text'], ['P', 'Polygon'], ['D', 'Freehand pen'], ['G', 'Snap on or off'], ['Space + drag', 'Pan'], ['Ctrl + scroll', 'Zoom'], ['Shift + 1', 'Fit to window']].map(([a, b]) => row(a, b)).join('')}</tbody></table>
-    <table><tbody>${[['Enter', 'Edit the selected text or label'], ['Ctrl + Z', 'Undo'], ['Ctrl + Y', 'Redo'], ['Ctrl + D', 'Duplicate'], ['Ctrl + C', 'Copy'], ['Ctrl + V', 'Paste'], ['Ctrl + A', 'Select all'], ['Delete', 'Delete'], ['Arrows', 'Nudge (Shift: 10)'], [']  /  [', 'Forward / backward'], ['Ctrl + ]', 'Bring to front'], ['Shift + drag', 'Straight lines, squares, 45°'], ['Esc', 'Stop the tool, then deselect']].map(([a, b]) => row(a, b)).join('')}</tbody></table></div>`, actions:[{label:'Got it', kind:'primary', value:true}]});
+    <table><tbody>${[['Enter', 'Edit the selected text or label'], ['Ctrl + Z', 'Undo'], ['Ctrl + Y', 'Redo'], ['Ctrl + D', 'Duplicate'], ['Ctrl + C', 'Copy'], ['Ctrl + V', 'Paste'], ['Ctrl + A', 'Select all'], ['Delete', 'Delete'], ['Arrows', 'Nudge (Shift: 10)'], [']  /  [', 'Forward / backward'], ['Ctrl + ]', 'Bring to front'], ['Shift + drag', 'Straight lines, squares, 45°'], ['Alt + drag', 'Copy while you move it'], ['Hold Ctrl while dragging', 'No snapping'], ['Ctrl + Shift + C', 'Copy the diagram as a picture'], ['Esc', 'Stop the tool, then deselect']].map(([a, b]) => row(a, b)).join('')}</tbody></table></div>`, actions:[{label:'Got it', kind:'primary', value:true}]});
 }
 
 /* ---------- Properties panel ---------- */
@@ -728,7 +861,7 @@ function dgPanel(){
   const labelF = (el, nm = 'Label') => { labelName = nm; return ''; };
   const labelSec = el => labelName ? F2(dgField('label', labelName, 'text', el.label ?? (el.t === 'incline' ? 'θ' : ''), ' placeholder="e.g. F_g or {m} kg"'), syms, dgField('lfs', 'Size', 'num', el.lfs ?? 16), dgField('lcolor', 'Color', 'color', el.lcolor || el.stroke || DRAW_INK), dgField('bold', 'Bold', 'bool', el.bold), dgField('italic', 'Italic', 'bool', el.italic)) : '';
   const style = el => {
-    const t = el.t, fillable = ['rect', 'ellipse', 'cart', 'poly', 'pen', 'incline', 'pulley', 'meter', 'bulb', 'charge', 'lens', 'dot'].includes(t);
+    const t = el.t, fillable = ['rect', 'ellipse', 'cart', 'poly', 'pen', 'incline', 'pulley', 'meter', 'bulb', 'charge', 'lens', 'dot', 'wire', 'ac', 'diode', 'traj'].includes(t);
     return F2(t !== 'text' && t !== 'image' ? dgField('stroke', 'Line color', 'color', el.stroke || DRAW_INK) : '', t === 'text' ? dgField('fill', 'Text color', 'color', el.fill || DRAW_INK) : fillable ? dgField('fill', 'Fill', 'fill', el.fill || 'none') : '',
       t !== 'text' && t !== 'image' ? dgField('sw', 'Line width', 'num', el.sw ?? 2, ' min="0.5" max="12" step="0.5"') + dgField('dash', 'Line style', 'sel', el.dash || '', [['', 'Solid'], ['7 5', 'Dashed'], ['2 4', 'Dotted'], ['10 4 2 4', 'Dash-dot']]) : '',
       dgField('op', 'Opacity', 'num', el.op ?? 1, ' min="0.1" max="1" step="0.1"'), dgRotatable(el) ? dgField('rot', 'Rotate (°)', 'num', el.rot || 0) : '');
@@ -756,9 +889,38 @@ function dgPanel(){
     dot:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), dgField('r', 'Radius', 'num', el.r), labelF(el)),
     pulley:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), dgField('r', 'Radius', 'num', el.r), dgField('mount', 'Mount length', 'num', el.mount || 0), labelF(el)),
     meter:el => F2(dgField('letter', 'Letter', 'text', el.letter || 'V'), dgField('r', 'Radius', 'num', el.r), labelF(el)), bulb:el => F2(dgField('r', 'Radius', 'num', el.r), labelF(el)),
-    charge:el => F2(dgField('sign', 'Sign', 'sel', el.sign || '+', [['+', 'Positive (+)'], ['-', 'Negative (−)']]), dgField('r', 'Radius', 'num', el.r), labelF(el)),
+    charge:el => F2(dgField('sign', 'Sign', 'sel', el.sign || '+', [['+', 'Positive (+)'], ['-', 'Negative (−)']]), dgField('r', 'Radius', 'num', el.r), dgField('q', 'Size (for field lines)', 'num', el.q ?? 1, ' min="0" step="0.5"'), dgField('qExpr', 'Size from', 'text', el.qExpr, ' placeholder="optional, e.g. q1"'), labelF(el)),
     arc:el => F2(dgField('x', 'Center X', 'num', el.x), dgField('y', 'Center Y', 'num', el.y), dgField('r', 'Radius', 'num', el.r), dgField('a0', 'From (°)', 'num', el.a0), dgField('a1', 'To (°)', 'num', el.a1), dgField('a1h', 'Arrowhead', 'bool', el.a1h), dgField('lgap', 'Label distance', 'num', el.lgap ?? 12), labelF(el)),
-    axes:el => F2(xywh(el), dgField('xl', 'Across label', 'text', el.xl), dgField('yl', 'Up label', 'text', el.yl), dgField('ticks', 'Tick marks', 'num', el.ticks ?? 6), dgField('grid', 'Grid lines', 'bool', el.grid), dgField('ox', 'Origin across (0–1)', 'num', el.ox ?? 0, ' step="0.1" min="0" max="1"'), dgField('oy', 'Origin up (0–1)', 'num', el.oy ?? 0, ' step="0.1" min="0" max="1"'), dgField('lfs', 'Label size', 'num', el.lfs ?? 14)),
+    axes:el => F2(xywh(el), dgField('xl', 'Across label', 'text', el.xl), dgField('yl', 'Up label', 'text', el.yl), dgField('nums', 'Numbers on the axes (a real graph)', 'bool', el.nums),
+      el.nums ? F2(dgField('xmin', 'Across from', 'num', el.xmin ?? 0), dgField('xmax', 'Across to', 'num', el.xmax ?? 10), dgField('ymin', 'Up from', 'num', el.ymin ?? 0), dgField('ymax', 'Up to', 'num', el.ymax ?? 10), dgField('ticks', 'Steps across', 'num', el.ticks ?? 5, ' min="1" max="40"'), dgField('yticks', 'Steps up', 'num', el.yticks ?? el.ticks ?? 5, ' min="1" max="40"'), dgField('grid', 'Grid lines', 'bool', el.grid),
+        `<p class="help m-0 wide">Plot a formula in <code>t</code> (or <code>x</code>). The question’s numbers work too, like <code>v0 + a*t</code>.</p>`, dgField('fn', 'Plot', 'text', el.fn, ' placeholder="e.g. 4 + 2*t"'), dgField('pcolor', 'Plot color', 'color', el.pcolor || '#dc2626'), dgField('fn2', 'Second plot', 'text', el.fn2, ' placeholder="optional"'), dgField('pcolor2', 'Second plot color', 'color', el.pcolor2 || '#0071e3'),
+        dgField('pts', 'Data points (t, y; t, y; …)', 'area', el.pts), dgField('pline', 'Connect the points', 'bool', el.pline), dgField('psw', 'Plot line width', 'num', el.psw ?? 2.4, ' min="0.5" max="8" step="0.5"'))
+      : F2(dgField('ticks', 'Tick marks', 'num', el.ticks ?? 6), dgField('grid', 'Grid lines', 'bool', el.grid), dgField('ox', 'Origin across (0–1)', 'num', el.ox ?? 0, ' step="0.1" min="0" max="1"'), dgField('oy', 'Origin up (0–1)', 'num', el.oy ?? 0, ' step="0.1" min="0" max="1"')),
+      dgField('lfs', 'Label size', 'num', el.lfs ?? 14)),
+    optics:el => { const mir = el.kind === 'cmirror' || el.kind === 'vmirror', rd = dgReadHTML(el); return F2(dgField('kind', 'Type', 'sel', el.kind || 'lens', [['lens', 'Converging lens'], ['dlens', 'Diverging lens'], ['cmirror', 'Concave mirror'], ['vmirror', 'Convex mirror']]),
+      dgField('f', 'Focal length', 'num', el.f ?? 50, ' min="0"'), dgField('od', 'Object distance', 'num', el.od ?? 120, ' min="0"'), dgField('oh', 'Object height', 'num', el.oh ?? 40), dgField('unit', 'Unit', 'text', el.unit || '', ' placeholder="e.g. cm"'),
+      rd ? `<div class="dgp-read wide" aria-live="polite">${rd}</div>` : '', dgField('scale', 'Pixels per unit', 'num', el.scale ?? 1, ' min="0.01" step="any"'),
+      dgField('rays', 'Rays', 'sel', el.rays ?? '123', [['123', 'All three'], ['12', 'Rays 1 and 2'], ['1', 'Ray 1 only'], ['', 'None']]), dgField('keyRays', 'Students draw the rays (rays and image print on the key only)', 'bool', el.keyRays),
+      dgField('marks', mir ? 'F and C marks' : 'F and 2F marks', 'bool', el.marks !== false), dgField('image', 'Draw the image', 'bool', el.image !== false), dgField('info', 'Describe the image under the diagram', 'bool', el.info),
+      dgField('olabel', 'Object label', 'text', el.olabel ?? 'Object'), dgField('ilabel', 'Image label', 'text', el.ilabel ?? 'Image'),
+      dgField('x', mir ? 'Mirror X' : 'Lens X', 'num', el.x), dgField('y', 'Axis Y', 'num', el.y), dgField('h', mir ? 'Mirror height' : 'Lens height', 'num', el.h ?? 140), dgField('w', 'Room in front', 'num', el.w ?? 190),
+      `<details class="dg-more"${el.fExpr || el.odExpr || el.ohExpr ? ' open' : ''}><summary>Follow the question’s numbers</summary><p class="help m-0">A variable or formula from the question. Every version gets its own accurate ray diagram.</p>${F2(dgField('fExpr', 'Focal length from', 'text', el.fExpr, ' placeholder="e.g. f"'), dgField('odExpr', 'Object distance from', 'text', el.odExpr, ' placeholder="e.g. d_o"'), dgField('ohExpr', 'Object height from', 'text', el.ohExpr, ' placeholder="optional"'))}</details>`, labelF(el, mir ? 'Label above the mirror' : 'Label above the lens')); },
+    field:el => { const rd = dgReadHTML(el); return F2(dgField('kind', 'Type', 'sel', el.kind || '', [['', 'From charges'], ['uniform', 'Uniform']]),
+      el.kind === 'uniform' ? F2(dgField('dir', 'Points', 'sel', el.dir || 'right', [['right', 'Right'], ['left', 'Left'], ['up', 'Up'], ['down', 'Down']]), dgField('gap', 'Line spacing', 'num', el.gap ?? 30, ' min="10"'), dgField('plates', 'Charged plates', 'bool', el.plates !== false))
+        : F2(rd ? `<div class="dgp-read wide" aria-live="polite">${rd}</div>` : '', dgField('n', 'Lines per unit charge', 'num', el.n ?? 8, ' min="2" max="24"')),
+      dgField('arrows', 'Arrowheads', 'bool', el.arrows !== false), xywh(el), labelF(el)); },
+    traj:el => { const rd = dgReadHTML(el); return F2(dgField('v', 'Launch speed (m/s)', 'num', el.v ?? 14, ' min="0"'), dgField('ang', 'Launch angle (°)', 'num', el.ang ?? 50), dgField('hgt', 'Launch height (m)', 'num', el.hgt ?? 0), dgField('g', 'g (m/s²)', 'num', el.g ?? 9.8, ' min="0.1"'),
+      rd ? `<div class="dgp-read wide" aria-live="polite">${rd}</div>` : '',
+      dgField('dots', 'Motion-map dots', 'num', el.dots ?? 0, ' min="0" max="16"'), dgField('vel', 'Velocity arrows at the dots', 'bool', el.vel), dgField('comps', 'Show them as x and y parts', 'bool', el.comps),
+      dgField('peak', 'Mark the highest point', 'bool', el.peak), dgField('range', 'Mark the range', 'bool', el.range), dgField('v0', 'Launch arrow', 'bool', el.v0 !== false), dgField('arc', 'Angle mark', 'bool', el.arc !== false), dgField('ball', 'Ball at the start', 'bool', el.ball !== false),
+      dgField('alabel', 'Angle label', 'text', el.alabel ?? 'θ'), dgField('scale', 'Pixels per meter', 'num', el.scale ?? 12, ' min="0.1" step="any"'), dgField('vs', 'Arrow pixels per m/s', 'num', el.vs ?? 3, ' min="0.1" step="any"'), dgField('x', 'Launch X', 'num', el.x), dgField('y', 'Launch Y', 'num', el.y),
+      `<details class="dg-more"${el.vExpr || el.angExpr || el.hExpr || el.gExpr ? ' open' : ''}><summary>Follow the question’s numbers</summary><p class="help m-0">Every version of the test gets its own accurate path.</p>${F2(dgField('vExpr', 'Speed from', 'text', el.vExpr, ' placeholder="e.g. v0"'), dgField('angExpr', 'Angle from', 'text', el.angExpr, ' placeholder="e.g. theta"'), dgField('hExpr', 'Height from', 'text', el.hExpr, ' placeholder="optional"'), dgField('gExpr', 'g from', 'text', el.gExpr, ' placeholder="optional"'))}</details>`, labelF(el, 'Launch arrow label')); },
+    magnet:el => F2(xywh(el), dgField('flip', 'S on the left', 'bool', el.flip), labelF(el)),
+    bfield:el => F2(dgField('dir', 'Field', 'sel', el.dir || 'in', [['in', 'Into the page (×)'], ['out', 'Out of the page (•)'], ['right', 'Right'], ['left', 'Left'], ['up', 'Up'], ['down', 'Down']]), dgField('gap', 'Spacing', 'num', el.gap ?? 32, ' min="12"'), dgField('sz', 'Symbol size', 'num', el.sz ?? 6, ' min="2"'), dgField('frame', 'Dashed border', 'bool', el.frame), xywh(el), labelF(el)),
+    wire:el => F2(dgField('dir', 'Current', 'sel', el.dir || 'out', [['out', 'Out of the page (•)'], ['in', 'Into the page (×)']]), dgField('rings', 'Field circles', 'num', el.rings ?? 0, ' min="0" max="6"'), dgField('rgap', 'Circle spacing', 'num', el.rgap ?? 22, ' min="6"'), dgField('r', 'Radius', 'num', el.r ?? 13), dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), labelF(el)),
+    gnd:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), dgField('r', 'Size', 'num', el.r ?? 12)),
+    ac:el => F2(two(el), labelF(el)), diode:el => F2(two(el), labelF(el)),
+    mirror:el => F2(two(el), dgField('flip', 'Shade the other side', 'bool', el.flip), labelF(el)),
     wave:el => F2(dgField('x', 'Start X', 'num', el.x), dgField('y', 'Center Y', 'num', el.y), dgField('w', 'Length', 'num', el.w), dgField('amp', 'Amplitude', 'num', el.amp), dgField('wl', 'Wavelength', 'num', el.wl), dgField('phase', 'Phase (°)', 'num', el.phase || 0), dgField('kind', 'Shape', 'sel', el.kind || '', [['', 'Sine'], ['square', 'Square'], ['triangle', 'Triangle']]), dgField('axis', 'Center line', 'bool', el.axis !== false), dgField('ampExpr', 'Amplitude from a variable', 'text', el.ampExpr, ' placeholder="optional"')),
     lens:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Axis Y', 'num', el.y), dgField('h', 'Height', 'num', el.h), dgField('kind', 'Type', 'sel', el.kind || '', [['', 'Converging'], ['diverging', 'Diverging']]), dgField('f', 'Focal length (px)', 'num', el.f || 0), dgField('fExpr', 'Focal length from', 'text', el.fExpr, ' placeholder="optional, e.g. f"'), dgField('scale', 'Pixels per unit', 'num', el.scale ?? 1), dgField('axis', 'Principal axis', 'bool', el.axis !== false), dgField('axisLen', 'Axis half-length', 'num', el.axisLen ?? 150), labelF(el)),
     image:el => F2(xywh(el), dgField('fit', 'Fit', 'sel', el.fit || '', [['', 'Keep shape'], ['stretch', 'Stretch']]), `<button class="btn sm wide" data-act="dg-img-replace">Replace picture…</button>`),
@@ -768,7 +930,7 @@ function dgPanel(){
   const showSel = el => `<div class="dgp-seg wide" role="group" aria-label="Show on">${[['', 'Test and key'], ['key', 'Key only'], ['exam', 'Test only']].map(([v, l]) => `<button data-act="dg-show" data-v="${v}" aria-pressed="${(el.show || '') === v}">${l}</button>`).join('')}</div><p class="help m-0 wide">${(el.show || '') === 'key' ? 'Hidden on the test. Students draw it, and the key shows it.' : (el.show || '') === 'exam' ? 'Printed on the test, left off the key.' : 'Printed on both.'}</p>`;
   let h = '';
   if (s.length === 1){
-    const el = s[0], tk = el.t === 'line' && el.a1 ? 'arrow' : el.t, nm = DG_NAMES[tk] || el.t;
+    const el = s[0], tk = dgKind(el), nm = DG_NAMES[tk] || el.t;
     const g = (geo[el.t] || (() => ''))(el);
     h = `<div class="dgp-head"><span class="dgp-ico">${dgIcon(tk)}</span><div class="dgp-ht"><b>${esc(nm)}</b><span>${el.lock ? 'Locked · ' : ''}${el.show === 'key' ? 'Answer key only' : el.show === 'exam' ? 'Test only' : 'On the test and key'}</span></div></div><div class="dgp-acts">${acts}</div>
       ${sec(el.t === 'text' ? 'Text' : 'Shape', g)}${labelName ? sec('Label', labelSec(el)) : ''}${sec('Appearance', style(el))}${sec('Printing', showSel(el))}`;
@@ -790,7 +952,7 @@ function dgPanel(){
       <div class="dgp-tips"><b>Tips</b><ul><li>Labels: <code>F_g</code> subscript, <code>m/s^2</code> superscript, <code>{m}</code> a question’s number.</li><li>Double-click text to type on the canvas.</li><li>Right-click anything for more.</li><li>Press <kbd>?</kbd> for every shortcut.</li></ul></div>`;
   }
   const layers = (d.els || []).slice().reverse();
-  h += `<details class="dgp-sec dg-layers" data-sec="Layers"${(secOpen.Layers ?? true) ? ' open' : ''}><summary>Layers <span class="dgp-n">${layers.length}</span></summary><div class="dg-lyr">${layers.map(el => { const tk = el.t === 'line' && el.a1 ? 'arrow' : el.t, nm = DG_NAMES[tk] || el.t, tx = String(el.text || el.label || '').slice(0, 22);
+  h += `<details class="dgp-sec dg-layers" data-sec="Layers"${(secOpen.Layers ?? true) ? ' open' : ''}><summary>Layers <span class="dgp-n">${layers.length}</span></summary><div class="dg-lyr">${layers.map(el => { const tk = dgKind(el), nm = DG_NAMES[tk] || el.t, tx = String(el.text || el.label || '').slice(0, 22);
     return `<div class="dg-ly${DG.sel.includes(el.id) ? ' on' : ''}${el.hidden ? ' off' : ''}"><button class="dg-ly-n" data-act="dg-sel" data-id="${el.id}"><span class="dg-ly-i">${dgIcon(tk)}</span><span class="dg-ly-t">${esc(tx || nm)}${tx ? `<small>${esc(nm)}</small>` : ''}</span>${el.show === 'key' ? '<span class="dg-key">key</span>' : ''}</button><button class="dg-ly-b${el.hidden ? ' act' : ''}" data-act="dg-vis" data-id="${el.id}" aria-label="${el.hidden ? 'Show' : 'Hide'} ${esc(nm)}" title="${el.hidden ? 'Show' : 'Hide'}">${dgI(el.hidden ? 'eyeoff' : 'eye', 15)}</button><button class="dg-ly-b${el.lock ? ' act' : ''}" data-act="dg-lk" data-id="${el.id}" aria-label="${el.lock ? 'Unlock' : 'Lock'} ${esc(nm)}" title="${el.lock ? 'Unlock' : 'Lock'}">${dgI(el.lock ? 'lock' : 'unlock', 15)}</button></div>`; }).join('') || '<p class="help m-0">Nothing drawn yet.</p>'}</div></details>`;
   box.innerHTML = h;
   $$('.dgp-sec', box).forEach(x => x.addEventListener('toggle', () => { S.ui.dgSec = Object.assign({}, S.ui.dgSec, {[x.dataset.sec]:x.open}); saveSoon(); }));
@@ -800,7 +962,7 @@ Object.assign(ACT, {
   'dg-clearsearch':() => { S.ui.dgSearch = ''; renderDraw(); },
   'dg-new':async b => { if (b && b.dataset && b.dataset.u) S.ui.dgNewUnit = b.dataset.u; const d = await dgNewDialog(); S.ui.dgNewUnit = ''; if (d) dgOpen(d.id); },
   'dg-toggle':b => { const d = dgCur(), k = b.dataset.k; d[k] = d[k] === false; dgCommit(); b.setAttribute('aria-pressed', String(d[k] !== false)); dgCanvas(); },
-  'dg-dlmenu':b => { const d = dgCur(); dgMenu(b, [{label:'PNG picture', icon:'download', hint:'For slides and documents', run:() => dgDownload(d, 'png')}, {label:'SVG', icon:'download', hint:'Sharp at any size', run:() => dgDownload(d, 'svg')}, {label:'Share file (.json)', icon:'download', hint:'A colleague can import and edit it', run:() => dgDownload(d, 'json')}], b); },
+  'dg-dlmenu':b => { const d = dgCur(); dgMenu(b, [{label:'Copy as picture', icon:'copy', hint:'Paste into slides, Docs or Word', kbd:'Ctrl+Shift+C', run:() => dgCopyPic(d)}, '-', {label:'PNG picture', icon:'download', hint:'For slides and documents', run:() => dgDownload(d, 'png')}, {label:'SVG', icon:'download', hint:'Sharp at any size', run:() => dgDownload(d, 'svg')}, {label:'Share file (.json)', icon:'download', hint:'A colleague can import and edit it', run:() => dgDownload(d, 'json')}], b); },
   'dg-help':() => dgShortcuts(),
   'dg-sw':b => { dgSelEls().forEach(el => { el.sw = +b.dataset.w; }); dgCommit(); dgCanvas(); dgPanel(); },
   'dg-dashq':() => { const s = dgSelEls(), on = !s.every(e => e.dash); s.forEach(el => { el.dash = on ? '7 5' : ''; }); dgCommit(); dgCanvas(); dgPanel(); },

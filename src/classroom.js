@@ -41,7 +41,7 @@ async function formsData(v, opts){
       const it = typeof adjItem === 'function' && typeof adjOf === 'function' ? adjItem(it0, adjOf(S.config.seed, it0.id)) : it0;
       const num = it.num, pts = +it.points || 1, img = opts.images ? await figPng(it) : '';
       const imgNote = it.image && !img ? ' (See the diagram on your printed copy.)' : '';
-      const stem = htmlPlain(it.type === 'fill-blank' ? it.stemHtml : it.stemHtml);
+      const stem = htmlPlain(it.type === 'fill-blank' ? it.stemHtml : it.stemHtml) + (it.data ? '\n\n' + dataPlain(it.data) + (it.data.d.paper !== 'none' ? '\n(Graph it on the paper copy or your own graph paper.)' : '') : '');
       const base = {img, cap:it.image && it.image.caption ? htmlPlain(it.image.caption) : ''};
       if (it.type === 'multiple-choice' || it.type === 'true-false' || it.type === 'multi-select'){
         const ch = it.type === 'true-false' ? [['True', it.answer === true], ['False', it.answer === false]] : it.options.map(o => [htmlPlain(o.plain || o.html) || o.letter, !!o.correct]);

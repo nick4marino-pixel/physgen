@@ -109,7 +109,7 @@ function pkRowHTML(q){
   return `<li class="pk-row${retired ? ' off' : ''}" data-pk-drag="test" data-id="${esc(q.id)}">
     <button class="pk-grip" data-pk-key="${esc(q.id)}" aria-label="Move “${esc(q.title)}”. Use the up and down arrow keys." title="Drag to move">${PK_IC.grip}</button>
     <button class="pk-row-t" data-act="pk-goto" data-id="${esc(q.id)}" title="Show it on the preview">${esc(q.title || 'Untitled question')}</button>
-    ${retired ? '<span class="pk-chip">retired</span>' : ''}${heatOf(q) ? `<span class="pk-rh pk-ht-${heatOf(q)}" title="${esc(pkHeatTitle(q))}" aria-label="${esc(pkHeatTitle(q))}">${LEVEL_ICON[heatOf(q)]}</span>` : ''}<span class="pk-type t-${esc(q.type)}">${PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
+    ${retired ? '<span class="pk-chip">retired</span>' : ''}${heatOf(q) ? `<span class="pk-rh pk-ht-${heatOf(q)}" role="img" title="${esc(pkHeatTitle(q))}" aria-label="${esc(pkHeatTitle(q))}">${LEVEL_ICON[heatOf(q)]}</span>` : ''}<span class="pk-type t-${esc(q.data && q.data.on ? 'graph' : q.type)}">${q.data && q.data.on ? 'Graph' : PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
     <button class="pk-x" data-act="pk-remove" data-id="${esc(q.id)}" aria-label="Take “${esc(q.title)}” off the test" title="Take off the test">${PK_IC.x}</button></li>`;
 }
 function pkBrowseHTML(){
@@ -118,7 +118,7 @@ function pkBrowseHTML(){
   return `<section class="pk-browse" aria-label="Problem bank">
     <div class="pk-browse-h"><div class="pk-kicker">Problem bank</div><span class="pk-sub">Click a problem to preview it. Drag it onto your test, or press Add.</span></div>
     <div class="pk-search">${PK_IC.search}<input id="pk-search" type="search" class="inp" placeholder="Search ${S.bank.length} problems" value="${esc(u.q || '')}" aria-label="Search problems" autocomplete="off"></div>
-    <div class="pk-filters">${sel('pk-topic', u.topic || '', [['', 'All units']].concat(topics.map(t => [t, t])), 'Unit')}${sel('pk-type', u.type || '', [['', 'All kinds']].concat(TYPES.map(t => [t, TYPE_LABEL[t]])), 'Kind of question')}${sel('pk-level', u.level || '', [['', 'Any heat']].concat(LEVELS.map(l => [l, LEVEL_LABEL[l]])), 'Heat level')}</div>
+    <div class="pk-filters">${sel('pk-topic', u.topic || '', [['', 'All units']].concat(topics.map(t => [t, t])), 'Unit')}${sel('pk-type', u.type || '', [['', 'All kinds']].concat(TYPES.map(t => [t, TYPE_LABEL[t]]), [['graph', 'Graphing (lab data)']]), 'Kind of question')}${sel('pk-level', u.level || '', [['', 'Any heat']].concat(LEVELS.map(l => [l, LEVEL_LABEL[l]])), 'Heat level')}</div>
     <label class="tog pk-hide"><input type="checkbox" id="pk-hide"${u.hide ? ' checked' : ''}>Hide problems already on the test</label>
     <div class="pk-pull" id="pk-pull">${pkPullHTML()}</div>
     <div id="pk-results">${pkResultsHTML()}</div></section>`;
@@ -163,7 +163,7 @@ function pkMatches(){
   return S.bank.filter(q => {
     if (q.retired && !sel.has(q.id)) return false;
     if (u.topic && (q.topic || 'No topic') !== u.topic) return false;
-    if (u.type && q.type !== u.type) return false;
+    if (u.type === 'graph' ? !(q.data && q.data.on) : u.type && q.type !== u.type) return false;
     if (u.level && heatOf(q) !== u.level) return false;
     if (u.hide && sel.has(q.id)) return false;
     if (!words.length) return true;
