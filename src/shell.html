@@ -2385,6 +2385,42 @@ body.wb-resizing-w,body.wb-resizing-w *{cursor:ew-resize!important;-webkit-user-
 .q-tall .q-img,.q-tall .q-hint,.q-tall .dt-wrap,.q-tall .crit,.q-tall .q-body>ol.parts:has(+ .qpart){break-after:avoid;page-break-after:avoid}
 /* Dark mode: the light panels behind answer parts in the question editor */
 html.dk [style*="background:#f7f8fb"]{background:#2c2c2e!important;border-color:#3a3a3c!important}
+/* Diagrams: a size dragged on the preview (all versions and printing), and the preview's diagram tools */
+.q-img.img-w .svgwrap svg,.q-img.img-w>img,.q-img.img-w .lblwrap{width:var(--imgw)!important;max-width:100%}
+.pv-q figure.fig-ed{position:relative}
+.fig-rs{position:absolute;left:0;top:0;width:16px;height:16px;border-radius:5px;background:var(--brand,#1f4fd8);border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.3);cursor:nwse-resize;opacity:0;transition:opacity .15s;z-index:5;touch-action:none}
+.fig-rs::after{content:'';position:absolute;right:2px;bottom:2px;width:6px;height:6px;border-right:1.5px solid #fff;border-bottom:1.5px solid #fff}
+.pv-q:hover .fig-rs,.pv-q:focus-within .fig-rs{opacity:.6}figure.fig-ed:hover .fig-rs,.fig-rs:focus-visible,figure.fig-on .fig-rs{opacity:1}
+.fig-rs:focus-visible{outline:2px solid var(--brand,#1f4fd8);outline-offset:2px}
+figure.fig-on .svgwrap>svg,figure.fig-on>img,figure.fig-on .lblwrap{outline:1.5px dashed var(--brand,#1f4fd8);outline-offset:3px}
+figure.fig-ed svg text{cursor:text}
+figure.fig-ed svg text:hover,figure.fig-ed svg text:focus{fill:var(--brand,#1f4fd8);outline:none;text-decoration:underline}
+.fig-lin{position:absolute;z-index:8;font:15px Inter,system-ui,sans-serif;padding:4px 7px;border:1.5px solid var(--brand,#1f4fd8);border-radius:6px;background:#fff!important;color:#111!important;box-shadow:0 3px 10px rgba(0,0,0,.2);min-width:70px}
+figure.fig-ed figcaption[contenteditable]{cursor:text;border-radius:4px;outline:none;padding:0 3px}
+figure.fig-ed figcaption[contenteditable]:hover{background:rgba(31,79,216,.07)}
+figure.fig-ed figcaption[contenteditable]:focus{background:#fff;box-shadow:0 0 0 1.5px var(--brand,#1f4fd8)}
+figure.fig-ed figcaption[contenteditable]:empty::before{content:'Type a caption, then press Enter';color:#98a2b3}
+.fig-addcap{display:block;margin:.3em auto 0;font:600 12px Inter,system-ui,sans-serif;color:var(--brand,#1f4fd8);background:#fff;border:1px dashed currentColor;border-radius:6px;padding:3px 9px;cursor:pointer;opacity:0;transition:opacity .15s}
+.pv-q:hover .fig-addcap,.fig-addcap:focus-visible{opacity:1}
+@media (hover:none){.pv-q .fig-rs{opacity:.6}.pv-q .fig-addcap{opacity:.8}}
+body.fig-resizing,body.fig-resizing *{cursor:nwse-resize!important;user-select:none!important}
+@media print{.fig-rs,.fig-addcap,.fig-lin{display:none!important}figure.fig-ed figcaption{box-shadow:none!important;background:none!important}}
+/* Points on the preview: the worth chip in the question tools, the points panel, and points on work boxes */
+.pv-b.pv-pts{font-variant-numeric:tabular-nums}.pv-b.pv-pts.on{background:#eef3ff;border-color:#9db4f5;color:#1f3fa8}
+.pv-q.ptp-on>.pv-qbar{display:flex}
+#preview .pv-q:not(.pv-editing) .q-pts{cursor:pointer;border-radius:4px}#preview .pv-q:not(.pv-editing) .q-pts:hover{background:#eef3ff;box-shadow:0 0 0 2px #eef3ff}
+.g-pts{font-weight:600;white-space:nowrap}
+.g-pts-hid{display:none}#preview .g-pts-hid{display:inline;color:#64748b;font-weight:500}
+@media print{.g-pts-hid,#preview .g-pts-hid{display:none!important}}
+.ptp{width:330px}.ptp .wbp-row{grid-template-columns:minmax(0,1fr) 92px}.ptp>.wbp-row:first-of-type{grid-template-columns:56px minmax(0,1fr)}
+.ptp-in{display:flex;align-items:center;gap:8px}.ptp-in .help{font-size:12px;line-height:1.3}
+.ptp-n{width:84px;font-variant-numeric:tabular-nums}
+.ptp-rows{display:grid;gap:5px;max-height:min(46vh,300px);overflow:auto;padding:1px 2px}
+.ptp-bl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptp-own{justify-self:start}
+.rub-boxes .rub-h .muted{font-weight:500}
+html.dk .pv-b.pv-pts.on{background:#1c2a4a;border-color:#3a5fc0;color:#c7d6ff}
+html.dk #preview .pv-q:not(.pv-editing) .q-pts:hover{background:transparent;box-shadow:0 0 0 2px #3a5fc0}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',t==='dark'||(t==='auto'&&!!m&&m.matches))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t}})()</script>

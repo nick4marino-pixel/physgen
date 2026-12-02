@@ -3,15 +3,18 @@ let pvDraft = null; // {id, q, orig, override, tab, boxes} while a question is o
 const pvQ = id => S.bank.find(q => q.id === id);
 function pvBarHTML(id){
   const q = pvQ(id); if (!q) return '';
-  const ov = !!(S.config.overrides || {})[id], boxes = ['boxEdit'].concat(WB_MAPS).some(mk => (S.config[mk] || {})[id]), e = esc(id);
+  const ov = !!(S.config.overrides || {})[id], boxes = ['boxEdit'].concat(WB_MAPS).some(mk => (S.config[mk] || {})[id]), fig = !!(S.config.imgEdit || {})[id], e = esc(id);
   const more = [
     ['pv-swap', '⇄ Swap', 'Use another question of the same type and topic'],
     ['pv-remove', '✕ Remove from this test', 'It stays in your bank'],
     ov && ['pv-master', 'Update the master question', 'Copy this test’s edits into the question in your bank'],
     ov && ['pv-revert', 'Undo this test’s edits', 'Use the master question again'],
-    boxes && ['wb-reset', '↺ Standard work boxes', 'Put this question’s work boxes back the way they were']
+    boxes && ['wb-reset', '↺ Standard work boxes', 'Put this question’s work boxes back the way they were'],
+    fig && ['fig-master', 'Keep these diagram changes in the bank', 'The question in your bank gets this size, these labels and this caption'],
+    fig && ['fig-reset', '↺ Diagram back to standard', 'Undo the size, label and caption changes on this test']
   ].filter(Boolean);
-  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span>` : ''}<button class="pv-b" data-act="pv-edit" data-id="${e}" title="Edit everything about this question right here (or double-click it)">✎ Edit</button>${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${e}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b pk-grip pv-drag" data-pk-drag="test" data-id="${e}" title="Drag to move it on the test" aria-label="Move this question (drag)">⠿ Move</button><details class="menu menu-r pv-more"><summary class="pv-b" aria-haspopup="menu" aria-label="More for this question" title="Swap, remove${ov ? ', update the master' : ''} and more">⋯ More</summary><div class="menu-pop" role="menu">${more.map(([a, l, h]) => `<button role="menuitem" data-act="${a}" data-id="${e}"><b>${esc(l)}</b><span class="help">${esc(h)}</span></button>`).join('')}</div></details></div>`;
+  const it = wbInst(id), pts = it ? it.points : 0, ptsMine = it && (it.boxRubric || (S.config.ptsQ || {})[id] != null);
+  return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span>` : ''}${it ? `<button class="pv-b pv-pts${ptsMine ? ' on' : ''}" data-act="pts-open" data-id="${e}" aria-haspopup="dialog" title="Points for this question on this test, and points for each work box">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${it.boxRubric ? ' · by box' : ''}</button>` : ''}<button class="pv-b" data-act="pv-edit" data-id="${e}" title="Edit everything about this question right here (or double-click it)">✎ Edit</button>${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${e}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b pk-grip pv-drag" data-pk-drag="test" data-id="${e}" title="Drag to move it on the test" aria-label="Move this question (drag)">⠿ Move</button><details class="menu menu-r pv-more"><summary class="pv-b" aria-haspopup="menu" aria-label="More for this question" title="Swap, remove${ov ? ', update the master' : ''} and more">⋯ More</summary><div class="menu-pop" role="menu">${more.map(([a, l, h]) => `<button role="menuitem" data-act="${a}" data-id="${e}"><b>${esc(l)}</b><span class="help">${esc(h)}</span></button>`).join('')}</div></details></div>`;
 }
 /* The editor on the preview is the full question editor, card for card, shown as tabs above a live copy of the question */
 const PV_TABS = [['basics', 'Question', /^Edit question/], ['answer', 'Answer', /^(Answer parts|Options|Short answer|Labels|Answer$|Items to rank|Pairs|Blanks)/], ['vars', 'Numbers', /^Randomized variables/], ['picture', 'Picture', /^Image or diagram/], ['lab', 'Lab data', /^Lab data/], ['space', 'Work space', /^Work space/], ['rubric', 'Key and rubric', /^Worked rubric/]];
@@ -34,7 +37,7 @@ function pvLiveInst(){
   const rQ = +((S.config.rerolls || {})[letter + ':' + d.id]) || 0, seed = String(S.config.seed ?? '');
   const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', d.id, 'r', rQ) : rngFor(seed, letter, 'q', d.id), cfg, {modified:v && v.modified ? v.mod : false});
   inst.num = it ? it.num : 1;
-  if (sec && sec.pts !== '' && sec.pts != null && +sec.pts > 0) inst.points = +sec.pts;
+  ptsSet(inst, cfg, sec);
   return {inst, cfg};
 }
 function pvLiveHTML(){
@@ -76,6 +79,7 @@ function decoratePreview(){
   });
   rrDecorateSections(wrap);
   wbDecorate(wrap);
+  figDecorate(wrap);
   fitPaper();
 }
 // Editor buttons (add a part, move a box, pick a layout…) run against the draft, then the editor redraws with focus kept in place
@@ -267,6 +271,7 @@ function wbpHTML(){
       <div class="wbp-row"><span>Height</span>${seg('height', sz ? '' : b.height, [['compact', 'Short'], ['standard', 'Medium'], ['large', 'Tall'], ['answer', 'Answer line']])}</div>
       ${sz ? `<p class="help m-0 wbp-note">Dragged to ${fmtNum(sz)} in. Pick a height to go back to a standard one.</p>` : ''}
       <div class="wbp-row"><span>Width</span>${seg('width', b.width, [['full', 'Full'], ['half', 'Half']])}</div>
+      <label class="wbp-row"><span>Points</span><span class="ptp-in"><input class="inp ptp-n" type="number" min="0" step="any" inputmode="decimal" data-wbp="pts" value="${b.pts != null ? b.pts : ''}" placeholder="none" aria-label="Points for this box"><span class="help">${it && it.boxRubric ? `Question: ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}, the total of its boxes` : 'Give boxes points and the question is worth their total'}</span></span></label>
       <div class="wbp-acts"><button type="button" class="btn sm" data-act="wbp-move" data-d="-1"${j === 0 ? ' disabled' : ''}>↑ Earlier</button><button type="button" class="btn sm" data-act="wbp-move" data-d="1"${j === list.length - 1 ? ' disabled' : ''}>↓ Later</button><button type="button" class="btn sm" data-act="wbp-dup">Copy</button><button type="button" class="btn sm danger" data-act="wbp-del">Delete</button></div>
       <div class="wbp-sep">All the boxes here</div>`;
   }
@@ -307,6 +312,112 @@ document.addEventListener('change', e => {
 document.addEventListener('pointerdown', e => { if (WBP.el && !WBP.el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="wbp-open"]'))) wbpClose(); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && WBP.el && WBP.el.contains(e.target)){ e.preventDefault(); e.stopPropagation(); wbpClose(true); } }, true);
 document.addEventListener('scroll', e => { if (WBP.el && !WBP.el.contains(e.target)) wbpPlace(); }, true);
+/* ---------- Points on the preview: what a question is worth on this test, and its points by work box ---------- */
+const PTP = {id:null, el:null};
+function ptsBase(id){ // what the question is worth without changes made on the preview
+  const v = curVer(), hit = v && v.sections.find(x => x.items.some(it => it.id === id)), sec = hit && hit.sec;
+  if (sec && sec.pts !== '' && sec.pts != null && +sec.pts > 0) return +sec.pts;
+  const ov = (S.config.overrides || {})[id], q = ov ? normalizeQuestion(Object.assign({}, ov, {id})) : pvQ(id);
+  return q ? questionPoints(q) : 0;
+}
+const ptsRows = id => { const it = wbInst(id); return it ? boxRowsOf(it, S.config) : []; };
+const ptsUnit = t => Number.isInteger(t) ? 1 : Number.isInteger(Math.round(t * 2 * 1e6) / 1e6) ? 0.5 : 0.01;
+function ptsSplit(total, n){ // even shares: whole points, or half points, with the extra on the last boxes; fewer points than boxes share evenly (2 across 5 is 0.4 each)
+  const u = [1, 0.5].find(x => Math.abs(total / x - Math.round(total / x)) < 1e-9 && Math.round(total / x) >= n) || 0.01;
+  const units = Math.round(total / u), base = Math.floor(units / n), extra = units - base * n;
+  return Array.from({length:n}, (_, i) => Math.round((base + (i >= n - extra ? 1 : 0)) * u * 100) / 100);
+}
+function ptsScale(vals, total){ // keep each box's share of the points, in whole points when the total is whole
+  const sum = vals.reduce((a, v) => a + v, 0); if (!(sum > 0)) return ptsSplit(total, vals.length);
+  const u = ptsUnit(total), raw = vals.map(v => v * total / sum / u), fl = raw.map(Math.floor); let left = Math.round(total / u) - fl.reduce((a, x) => a + x, 0);
+  raw.map((r, i) => [r - fl[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0){ fl[i]++; left--; } });
+  return fl.map(x => Math.round(x * u * 100) / 100);
+}
+function ptsBoxesPut(id, vals){ // vals[i]: points for box row i, or '' for none; one redraw at the end
+  const lists = {};
+  ptsRows(id).forEach((r, i) => { const d = r.k.lastIndexOf('.'), k = r.k.slice(0, d), j = +r.k.slice(d + 1), l = lists[k] = lists[k] || wbList(id, k); if (!l[j]) return; if (vals[i] === '' || vals[i] == null) delete l[j].pts; else l[j].pts = vals[i]; });
+  const c = S.config; c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[id] = isObj(c.boxEdit[id]) ? c.boxEdit[id] : {};
+  Object.keys(lists).forEach(k => { c.boxEdit[id][k] = lists[k].map(normBox); });
+  afterCfgChange(false); pkTrayRefresh();
+}
+function ptsTotalSet(id, v){
+  const base = ptsBase(id), c = S.config;
+  if (v === base){ if (c.ptsQ){ delete c.ptsQ[id]; if (!Object.keys(c.ptsQ).length) delete c.ptsQ; } }
+  else { c.ptsQ = isObj(c.ptsQ) ? c.ptsQ : {}; c.ptsQ[id] = v; }
+}
+function ptpHTML(){
+  const id = PTP.id, it = wbInst(id); if (!it) return '';
+  const base = ptsBase(id), pq = (S.config.ptsQ || {})[id], br = it.boxRubric, rows = ptsRows(id), n = x => `${fmtNum(x)} pt${x === 1 ? '' : 's'}`;
+  let h = `<div class="wbp-h"><b>Points for question ${it.num}</b><button type="button" class="wbp-x" data-act="ptp-close" aria-label="Close points">✕</button></div>
+    <label class="wbp-row"><span>Worth</span><span class="ptp-in"><input class="inp ptp-n" type="number" min="0" step="any" inputmode="decimal" data-ptp="total" value="${it.points}" aria-label="Points for question ${it.num}"><span class="help">${br ? 'the total of its boxes' : 'points'}</span></span></label>`;
+  if (!br && pq != null) h += `<button type="button" class="btn sm ghost ptp-own" data-act="ptp-own">↺ Back to ${n(base)} (the question’s own)</button>`;
+  if (rows.length){
+    h += `<div class="wbp-sep">Points by work box</div><div class="ptp-rows">${rows.map((r, i) => `<label class="wbp-row ptp-row"><span class="ptp-bl" title="${esc(r.text)}">${r.html}</span><input class="inp ptp-n" type="number" min="0" step="any" inputmode="decimal" data-ptp="box" data-i="${i}" value="${r.pts != null ? r.pts : ''}" placeholder="–" aria-label="Points for the box ${esc(r.text)}"></label>`).join('')}</div>
+      <div class="wbp-acts"><button type="button" class="btn sm" data-act="ptp-split">Split ${n(it.points)} across the boxes</button>${br ? '<button type="button" class="btn sm ghost" data-act="ptp-clear">Clear box points</button>' : ''}</div>
+      <p class="help m-0">${br ? 'The question is worth the total of its boxes, and they are its rubric when you grade and in the Rubric view.' : 'Give the boxes points and the question is worth their total. They also become its rubric for grading.'}</p>`;
+  } else h += `<p class="help m-0">To give points by box, add work boxes with “+ Box” under the question.</p>`;
+  return h + `<p class="help m-0">For this test, on every version.</p>`;
+}
+const ptpAnchor = () => PTP.id && ($(`#preview .pv-qbar [data-act="pts-open"][data-id="${CSS.escape(PTP.id)}"]`) || $(`#preview .q[data-qid="${CSS.escape(PTP.id)}"] .q-pts`));
+function ptpPlace(){
+  const el = PTP.el, an = ptpAnchor(); if (!el) return; if (!an){ ptpClose(); return; }
+  const q = an.closest('.pv-q'); $$('#preview .pv-q.ptp-on').forEach(x => { if (x !== q) x.classList.remove('ptp-on'); }); if (q) q.classList.add('ptp-on');
+  const r = an.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight, vw = document.documentElement.clientWidth;
+  let top = r.bottom + 6; if (top + hh > innerHeight - 8) top = Math.max(8, r.top - hh - 6);
+  el.style.top = Math.round(top) + 'px'; el.style.left = Math.round(Math.max(8, Math.min(r.left, vw - w - 8))) + 'px';
+}
+function ptpDraw(focusSel){
+  if (!PTP.el){ PTP.el = document.createElement('div'); PTP.el.className = 'wbp ptp'; PTP.el.setAttribute('role', 'dialog'); PTP.el.setAttribute('aria-label', 'Points'); document.body.appendChild(PTP.el); }
+  PTP.el.innerHTML = ptpHTML(); ptpPlace();
+  const f = focusSel && $(focusSel, PTP.el) || $('[data-ptp="total"]', PTP.el); if (f){ f.focus({preventScroll:true}); if (f.select) f.select(); }
+}
+function ptpClose(back){
+  const an = back && ptpAnchor(); if (PTP.el){ PTP.el.remove(); PTP.el = null; } PTP.id = null;
+  if (an) an.focus({preventScroll:true}); // while its tool bar is still showing
+  $$('#preview .pv-q.ptp-on').forEach(x => x.classList.remove('ptp-on'));
+}
+function ptpRead(inp){ const t = String(inp.value).trim(); if (t === '') return ''; const v = Math.round(+t * 100) / 100; return isFinite(v) && v >= 0 ? v : null; }
+document.addEventListener('change', e => {
+  const inp = e.target; if (!PTP.el || !PTP.el.contains(inp) || !inp.dataset.ptp || !PTP.id) return;
+  const id = PTP.id, it = wbInst(id), v = ptpRead(inp); if (!it || v === null){ toast('Type a number of points, 0 or more', 'error'); ptpDraw(`[data-ptp="${inp.dataset.ptp}"]${inp.dataset.i ? `[data-i="${inp.dataset.i}"]` : ''}`); return; }
+  if (inp.dataset.ptp === 'total'){
+    if (v === '') { ptpDraw('[data-ptp="total"]'); return; }
+    if (it.boxRubric){ ptsTotalSet(id, v); const vals = ptsScale(ptsRows(id).map(r => r.pts != null ? r.pts : 0), v); ptsBoxesPut(id, vals); wbSay(`Question worth ${fmtNum(v)} points, shared across its boxes`); }
+    else { ptsTotalSet(id, v); afterCfgChange(false); pkTrayRefresh(); wbSay(`Question worth ${fmtNum(v)} points`); }
+    ptpDraw('[data-ptp="total"]'); return;
+  }
+  const i = +inp.dataset.i, vals = ptsRows(id).map(r => r.pts != null ? r.pts : ''); vals[i] = v;
+  ptsBoxesPut(id, vals); // boxes left empty count 0 and show no points
+  wbSay(v === '' ? 'Box points cleared' : `Box worth ${fmtNum(v)} points`);
+  ptpDraw(`[data-ptp="box"][data-i="${i}"]`);
+});
+document.addEventListener('keydown', e => {
+  if (!PTP.el) return;
+  if (e.key === 'Escape' && PTP.el.contains(e.target)){ e.preventDefault(); e.stopPropagation(); ptpClose(true); return; }
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.ptp){ e.preventDefault(); e.target.dispatchEvent(new Event('change', {bubbles:true})); }
+}, true);
+document.addEventListener('pointerdown', e => { if (PTP.el && !PTP.el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="pts-open"], #preview .q-pts'))) ptpClose(); }, true);
+document.addEventListener('scroll', e => { if (PTP.el && !PTP.el.contains(e.target)) ptpPlace(); }, true);
+document.addEventListener('click', e => { // the points printed beside a question open the same tools
+  const t = e.target.closest && e.target.closest('#preview .pv-q:not(.pv-editing) .q-pts'); if (!t) return;
+  const q = t.closest('.q[data-qid]'); if (!q) return; e.preventDefault(); e.stopPropagation();
+  if (PTP.id === q.dataset.qid){ ptpClose(); return; } wbpClose(); PTP.id = q.dataset.qid; ptpDraw();
+}, true);
+// a box's points from its own settings
+document.addEventListener('change', e => {
+  const s = e.target; if (!WBP.el || !WBP.el.contains(s) || s.dataset.wbp !== 'pts' || !WBP.at) return;
+  const {id, k, j} = WBP.at, list = wbList(id, k), b = list[j]; if (!b) return; const v = ptpRead(s);
+  if (v === null){ toast('Type a number of points, 0 or more', 'error'); wbpDraw('[data-wbp="pts"]'); return; }
+  if (v === '') delete b.pts; else b.pts = v;
+  wbpApply(list, '[data-wbp="pts"]'); pkTrayRefresh(); wbSay(v === '' ? 'Box points cleared' : `Box worth ${fmtNum(v)} points`);
+});
+Object.assign(ACT, {
+  'pts-open':b => { const id = b.dataset.id; if (PTP.id === id){ ptpClose(true); return; } wbpClose(); PTP.id = id; ptpDraw(); },
+  'ptp-close':() => ptpClose(true),
+  'ptp-own':() => { const id = PTP.id; if (!id) return; if (S.config.ptsQ){ delete S.config.ptsQ[id]; if (!Object.keys(S.config.ptsQ).length) delete S.config.ptsQ; } afterCfgChange(false); pkTrayRefresh(); ptpDraw(); wbSay('Back to the question’s own points'); },
+  'ptp-split':() => { const id = PTP.id, it = wbInst(id), rows = ptsRows(id); if (!it || !rows.length) return; ptsBoxesPut(id, ptsSplit(it.points, rows.length)); ptpDraw('[data-act="ptp-split"]'); toast(`${fmtNum(it.points)} points split across ${rows.length} box${rows.length === 1 ? '' : 'es'}`, 'success'); },
+  'ptp-clear':() => { const id = PTP.id, rows = ptsRows(id); if (!rows.length) return; ptsBoxesPut(id, rows.map(() => '')); ptpDraw('[data-act="ptp-split"]'); wbSay('Box points cleared'); }
+});
 Object.assign(ACT, {
   'wbp-open':b => { const w = wbWhere(b); if (!w) return; const same = WBP.at && WBP.at.id === w.id && WBP.at.k === w.k && WBP.at.j === w.j; if (same){ wbpClose(true); return; } WBP.at = {id:w.id, k:w.k, j:w.j == null ? null : w.j}; wbpDraw(); },
   'wbp-close':() => wbpClose(true),
@@ -381,6 +492,149 @@ document.addEventListener('keydown', e => {
     wbWidthSave(id, [[bk, a]].concat(nb ? [[nb.dataset.bk, pair - a]] : [])); }
   const h = $('.wb-rw', wbBox(id, bk) || document.createElement('i')); if (h){ h.focus({preventScroll:true}); wbSay(`Width ${h.getAttribute('aria-valuetext')}`); }
 }, true);
+/* Diagrams on the preview: drag the corner to resize, click a label or the caption to change it. Changes are for this test, on every version. */
+const FIG_MEDIA = '.svgwrap > svg, .lblwrap, :scope > img';
+const figMap = id => { const c = S.config; c.imgEdit = isObj(c.imgEdit) ? c.imgEdit : {}; return c.imgEdit[id] = isObj(c.imgEdit[id]) ? c.imgEdit[id] : {}; };
+function figClean(id){ const m = S.config.imgEdit, e = (m || {})[id]; if (!e) return; ['t', 'cap'].forEach(k => { if (k in e && !(isObj(e[k]) && Object.keys(e[k]).length)) delete e[k]; }); if (!(+e.w > 0)) delete e.w; if (!Object.keys(e).length) delete m[id]; if (!Object.keys(m).length) delete S.config.imgEdit; }
+// the question as drawn on a version (its diagram before any change), and which versions show the same label or caption
+const figInst = (id, v) => { v = v || curVer(); return v ? v.sections.flatMap(s => s.items).find(it => it.id === id && it.image) : null; };
+function figReach(id, has){ const vs = S.gen.filter(g => figInst(id, g)), hit = vs.filter(g => has(figInst(id, g))); return {all:vs.length, hit:hit.map(g => g.letter)}; }
+// tell the teacher when a change did not reach every version
+function figTell(what, fixed, r){
+  if (fixed){ if (S.gen.length > 1) toast(`${what} changed on Version ${(curVer() || {}).letter || ''} only, because it has a number you typed. The other versions keep their own numbers.`); return; }
+  if (r && r.all > 1 && r.hit.length < r.all) toast(`${what} changed on Version${r.hit.length === 1 ? '' : 's'} ${r.hit.join(', ')}. It reads differently on the other versions, so change it on their preview too.`);
+}
+const figSrcOf = inner => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); g.innerHTML = `<text>${inner}</text>`; const t = g.querySelector('text'); return t ? svgTextSrc(t) : ''; };
+const figTextOf = html => { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.replace(/\s+/g, ' ').trim(); };
+function figSave(id, f){ f(figMap(id)); figClean(id); saveSoon(); renderPreview(); }
+function figPlace(f){
+  const h = $('.fig-rs', f), m = f.querySelector(FIG_MEDIA); if (!h || !m) return;
+  const fr = f.getBoundingClientRect(), mr = m.getBoundingClientRect(), sc = f.offsetWidth ? fr.width / f.offsetWidth : 1;
+  h.style.left = ((mr.right - fr.left) / sc - 8) + 'px'; h.style.top = ((mr.bottom - fr.top) / sc - 8) + 'px';
+}
+function figDecorate(wrap){
+  if (S.ui.view !== 'exam') return;
+  $$('.pv-q:not(.pv-editing) figure.q-img', wrap).forEach(f => {
+    if ($('.fig-rs', f) || !f.closest('.q[data-qid]')) return;
+    const m = f.querySelector(FIG_MEDIA); if (!m) return;
+    f.classList.add('fig-ed');
+    const pct = Math.round(m.getBoundingClientRect().width / (f.getBoundingClientRect().width || 1) * 100);
+    f.insertAdjacentHTML('beforeend', `<span class="fig-rs" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Diagram size" aria-valuemin="15" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${pct} percent of the width" title="Drag to resize the diagram. Double-click to go back to its standard size."></span>`);
+    const cap = $('figcaption', f);
+    if (cap){ cap.contentEditable = 'true'; cap.spellcheck = true; cap.dataset.orig = cap.textContent; cap.title = 'Click to change the caption on this test'; cap.setAttribute('role', 'textbox'); cap.setAttribute('aria-label', 'Diagram caption'); }
+    else f.insertAdjacentHTML('beforeend', '<button type="button" class="fig-addcap" data-act="fig-cap" title="Add a caption under the diagram">+ Caption</button>');
+    // every label can be clicked; the Tab key stops on word labels only, so a graph's tick numbers don't add dozens of stops
+    $$('svg text', f).forEach(t => { const tx = t.textContent.trim(); t.setAttribute('role', 'button'); t.setAttribute('aria-label', `Label ${tx}. Press Enter to change it.`); t.setAttribute('tabindex', /^[-−+]?[\d.,]+$/.test(tx) ? '-1' : '0'); });
+    figPlace(f);
+    if (m.tagName === 'IMG' && !m.complete) m.addEventListener('load', () => figPlace(f), {once:true});
+  });
+}
+const FIG = {d:null, tip:null};
+const figSnap = v => { for (const t of [25, 100 / 3, 50, 200 / 3, 75, 100]) if (Math.abs(v - t) < 1.6) return Math.round(t); return Math.round(v); };
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest && e.target.closest('#preview .fig-rs'); if (!h || e.button > 0) return;
+  e.preventDefault(); e.stopPropagation();
+  const f = h.closest('figure'), q = f && f.closest('.q[data-qid]'), m = f && f.querySelector(FIG_MEDIA); if (!q || !m) return;
+  const fr = f.getBoundingClientRect(), sc = f.offsetWidth ? fr.width / f.offsetWidth : 1;
+  FIG.d = {id:q.dataset.qid, f, x:e.clientX, w0:m.getBoundingClientRect().width / sc, fw:f.clientWidth || 1, sc, pct:0, moved:false, st0:f.getAttribute('style'), w:f.classList.contains('img-w')};
+  try { h.setPointerCapture(e.pointerId); } catch {}
+  document.body.classList.add('fig-resizing'); f.classList.add('fig-on');
+  FIG.tip = document.createElement('div'); FIG.tip.className = 'wb-tip'; FIG.tip.textContent = Math.round(FIG.d.w0 / FIG.d.fw * 100) + '%'; document.body.appendChild(FIG.tip);
+  FIG.tip.style.left = (e.clientX + 14) + 'px'; FIG.tip.style.top = (e.clientY - 10) + 'px';
+}, true);
+document.addEventListener('pointermove', e => {
+  const d = FIG.d; if (!d) return;
+  const dx = (e.clientX - d.x) / d.sc; d.moved = d.moved || Math.abs(e.clientX - d.x) > 2;
+  d.pct = Math.max(15, Math.min(100, figSnap((d.w0 + dx * 2) / d.fw * 100))); // the diagram is centered, so its edge moves half as far as its width grows
+  d.f.classList.add('img-w'); d.f.style.setProperty('--imgw', d.pct + '%'); figPlace(d.f);
+  if (FIG.tip){ FIG.tip.textContent = d.pct + '% of the width'; FIG.tip.style.left = (e.clientX + 14) + 'px'; FIG.tip.style.top = (e.clientY - 10) + 'px'; }
+});
+function figEnd(save){
+  const d = FIG.d; if (!d) return; FIG.d = null;
+  document.body.classList.remove('fig-resizing'); d.f.classList.remove('fig-on'); if (FIG.tip){ FIG.tip.remove(); FIG.tip = null; }
+  if (save && d.moved){ figSave(d.id, e => { e.w = d.pct; }); wbSay(`Diagram size ${d.pct} percent`); const h = $(`#preview .q[data-qid="${CSS.escape(d.id)}"] .fig-rs`); if (h) h.focus({preventScroll:true}); return; }
+  if (d.st0 == null) d.f.removeAttribute('style'); else d.f.setAttribute('style', d.st0); d.f.classList.toggle('img-w', d.w); figPlace(d.f);
+}
+document.addEventListener('pointerup', () => figEnd(true));
+document.addEventListener('pointercancel', () => figEnd(false));
+document.addEventListener('dblclick', e => {
+  const h = e.target.closest && e.target.closest('#preview .fig-rs'); if (!h) return;
+  e.preventDefault(); e.stopPropagation(); const q = h.closest('.q[data-qid]'); if (!q) return;
+  figSave(q.dataset.qid, x => { delete x.w; }); toast('Diagram back to its standard size');
+}, true);
+document.addEventListener('keydown', e => {
+  const h = e.target.closest && e.target.closest('#preview .fig-rs'); if (!h) return;
+  const step = {ArrowRight:5, ArrowUp:5, ArrowLeft:-5, ArrowDown:-5}[e.key]; if (step == null && e.key !== 'Home') return;
+  e.preventDefault(); e.stopPropagation(); const q = h.closest('.q[data-qid]'); if (!q) return; const id = q.dataset.qid;
+  const cur = +h.getAttribute('aria-valuenow') || 60;
+  figSave(id, x => { if (step == null) delete x.w; else x.w = Math.max(15, Math.min(100, Math.round((cur + step) / 5) * 5)); });
+  const nh = $(`#preview .q[data-qid="${CSS.escape(id)}"] .fig-rs`); if (nh){ nh.focus({preventScroll:true}); wbSay(`Diagram size ${nh.getAttribute('aria-valuenow')} percent`); }
+}, true);
+// A label's text as you would type it: subscripts come back as F_g
+function svgTextSrc(t){
+  let s = '';
+  t.childNodes.forEach(n => { if (n.nodeType === 3){ s += n.nodeValue; return; } const tx = n.textContent || ''; if (String(n.nodeName).toLowerCase() !== 'tspan'){ s += tx; return; }
+    const bs = n.getAttribute('baseline-shift') || '', dy = parseFloat(n.getAttribute('dy') || '0'), w = tx.length > 1 ? `{${tx}}` : tx;
+    s += /sub/.test(bs) || dy > 0 ? '_' + w : /super/.test(bs) || dy < 0 ? '^' + w : tx; });
+  return s.replace(/\s+/g, ' ').trim();
+}
+function figLabelEdit(t){
+  const f = t.closest('figure'), q = f && f.closest('.q[data-qid]'), svg = t.ownerSVGElement; if (!q || !svg) return;
+  const id = q.dataset.qid, i = [...svg.querySelectorAll('text')].indexOf(t), inst = figInst(id), K = inst && svgTextKeys(inst.image.svg)[i]; if (!K) return;
+  const cur = svgTextSrc(t), base = figSrcOf(K.inner);
+  $$('.fig-lin').forEach(x => x.remove());
+  const r = t.getBoundingClientRect(), fr = f.getBoundingClientRect(), sc = f.offsetWidth ? fr.width / f.offsetWidth : 1;
+  const inp = document.createElement('input'); inp.className = 'fig-lin'; inp.value = cur; inp.maxLength = 60;
+  inp.setAttribute('aria-label', 'Diagram label. Use an underscore for a subscript, like F_g.'); inp.title = 'Enter saves, Esc cancels. Type F_g for a subscript and m/s^2 for a power. Leave it empty to go back to the original.';
+  inp.style.left = Math.max(0, (r.left - fr.left) / sc - 6) + 'px'; inp.style.top = Math.max(0, (r.top - fr.top) / sc - 6) + 'px'; inp.style.width = Math.max(70, r.width / sc + 40) + 'px';
+  f.appendChild(inp); inp.focus(); inp.select();
+  let done = false;
+  const finish = keep => { if (done) return; done = true; const v = inp.value.replace(/\s+/g, ' ').trim(); inp.remove();
+    if (!keep || v === cur) return;
+    const back = !v || v === base, sl = back ? null : figSlots(v, K.nums);
+    figSave(id, x => { x.t = isObj(x.t) ? x.t : {}; delete x.t[K.x]; if (back) delete x.t[K.k]; else if (sl.fixed) x.t[K.x] = v; else x.t[K.k] = sl.out; });
+    wbSay(back ? 'Label back to the original' : `Label changed to ${v}`);
+    if (!back) figTell('This label', sl.fixed, figReach(id, it => svgTextKeys(it.image.svg).some(k => k.k === K.k)));
+    const nt = $$(`#preview .q[data-qid="${CSS.escape(id)}"] figure svg text`)[i]; if (nt) nt.focus({preventScroll:true}); };
+  inp.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); finish(true); } else if (ev.key === 'Escape'){ ev.preventDefault(); finish(false); } ev.stopPropagation(); });
+  inp.addEventListener('blur', () => finish(true));
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest && e.target.closest('#preview .pv-q:not(.pv-editing) figure.fig-ed svg text'); if (!t || S.ui.view !== 'exam') return;
+  e.preventDefault(); e.stopPropagation(); figLabelEdit(t);
+}, true);
+document.addEventListener('keydown', e => {
+  const t = e.target; if ((e.key !== 'Enter' && e.key !== ' ') || !t || !t.closest || !t.closest('#preview figure.fig-ed svg text')) return;
+  e.preventDefault(); e.stopPropagation(); figLabelEdit(t.closest('text'));
+}, true);
+// the caption: type right on it
+document.addEventListener('keydown', e => {
+  const t = e.target; if (!t || !t.matches || !t.matches('#preview figure.fig-ed figcaption[contenteditable=true]')) return;
+  if (e.key === 'Enter'){ e.preventDefault(); t.blur(); } else if (e.key === 'Escape'){ e.preventDefault(); t.dataset.cancel = '1'; t.blur(); }
+  e.stopPropagation();
+}, true);
+document.addEventListener('focusout', e => {
+  const t = e.target; if (!t || !t.matches || !t.matches('#preview figure.fig-ed figcaption[contenteditable=true]')) return;
+  const q = t.closest('.q[data-qid]'); if (!q) return;
+  if (t.dataset.cancel){ delete t.dataset.cancel; if (t.dataset.fresh){ t.remove(); return; } t.textContent = t.dataset.orig || ''; return; }
+  const v = t.textContent.replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (v === (t.dataset.orig || '').replace(/\s+/g, ' ').trim()){ if (t.dataset.fresh) t.remove(); return; }
+  const id = q.dataset.qid, inst = figInst(id); if (!inst) return; const c0 = inst.image.caption || '', F = figShape(c0), back = v === figTextOf(c0), sl = back ? null : figSlots(v, F.nums);
+  figSave(id, x => { x.cap = isObj(x.cap) ? x.cap : {}; delete x.cap['=' + c0]; if (back) delete x.cap['~' + F.shape]; else if (sl.fixed) x.cap['=' + c0] = v; else x.cap['~' + F.shape] = sl.out; });
+  wbSay(back ? 'Caption back to the original' : v ? 'Caption changed' : 'Caption removed');
+  if (!back) figTell(v ? 'The caption' : 'The caption was removed and', sl.fixed, figReach(id, it => figShape(it.image.caption || '').shape === F.shape));
+});
+document.addEventListener('paste', e => { const t = e.target; if (t && t.matches && t.matches('#preview figure.fig-ed figcaption[contenteditable=true]')){ e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); } });
+Object.assign(ACT, {
+  'fig-cap':b => { const f = b.closest('figure'); if (!f) return; b.remove(); f.insertAdjacentHTML('beforeend', '<figcaption contenteditable="true" data-orig="" data-fresh="1" role="textbox" aria-label="Diagram caption"></figcaption>'); const c = f.lastElementChild; c.focus(); },
+  'fig-reset':b => { const id = b.dataset.id; if (S.config.imgEdit) delete S.config.imgEdit[id]; saveSoon(); renderPreview(); toast('Diagram back to standard'); },
+  'fig-master':b => { const id = b.dataset.id, e = (S.config.imgEdit || {})[id], q = pvQ(id); if (!e || !q) return;
+    const put = x => { x.image = Object.assign({}, x.image || {}); const im = x.image; if (+e.w > 0) im.w = +e.w; if (isObj(e.t)) im.text = Object.assign({}, isObj(im.text) ? im.text : {}, e.t);
+      // a caption without {variables} reads the same on every version, so the change simply becomes its caption
+      if (isObj(e.cap)) Object.entries(e.cap).forEach(([k, n]) => { if (!/[{}]/.test(im.caption || '')){ const c0 = ((figInst(id) || {}).image || {}).caption || ''; im.caption = k[0] === '~' ? figFill(n, figShape(c0).nums) : n; } else { im.capx = isObj(im.capx) ? im.capx : {}; im.capx[k] = n; } }); };
+    const nq = clone(q); put(nq); replaceQ(q, normalizeQuestion(nq)); const o = (S.config.overrides || {})[id]; if (o && o.image) put(o);
+    delete S.config.imgEdit[id]; afterBankChange(false); afterCfgChange(false); toast('The bank question now has this diagram size, these labels and this caption', 'success'); }
+});
 function pvOpen(id, tab){
   const q = pvQ(id); if (!q) return;
   if (pvDraft && pvDraft.id !== id && pvDirty()){ toast('Save or cancel the question you’re editing first', 'error'); const f = $('#preview .pv-editing .pv-panel:not([hidden]) [data-q]'); if (f) f.focus(); return; }
@@ -441,7 +695,7 @@ document.addEventListener('keydown', e => {
 });
 // Double-click opens the editor on the part that was clicked: the work boxes, the picture, the answers, or the question
 document.addEventListener('dblclick', e => {
-  const q = e.target.closest && e.target.closest('#preview .pv-q'); if (!q || q.classList.contains('pv-editing') || e.target.closest('[contenteditable=true]') || e.target.closest('.wb-rs, .wb-rw, .wb-tools, .wb-adds, .pv-qbar')) return;
+  const q = e.target.closest && e.target.closest('#preview .pv-q'); if (!q || q.classList.contains('pv-editing') || e.target.closest('[contenteditable=true]') || e.target.closest('.wb-rs, .wb-rw, .wb-tools, .wb-adds, .pv-qbar, .fig-rs, .fig-lin, .fig-addcap, figure.fig-ed svg text, .q-pts, .g-pts')) return;
   const t = e.target, tab = t.closest('.wbox, .wbox-grid, .workspace, .salines') ? 'space' : t.closest('figure, .q-img') ? 'picture' : t.closest('ol.parts, ol.opts, .tf, .rank-items, .rank-boxes, .match, .wordbank, .lbl-ans') ? 'answer' : t.closest('.q-stem') ? 'basics' : '';
   pvOpen(q.dataset.qid, tab);
 });

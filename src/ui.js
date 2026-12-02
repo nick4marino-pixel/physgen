@@ -466,6 +466,11 @@ function editorCardsHTML(q, inline){
   if (mode === 'upload') h += `<div class="flex gap-2 items-center flex-wrap"><button class="btn" data-act="img-upload">${img.src && img.src.startsWith('data:') ? 'Replace image…' : 'Upload image…'}</button>${img.src && img.src.startsWith('data:') ? `<span class="help">Embedded, ${Math.round(img.src.length * 0.75 / 1024)} KB. Large photos are shrunk automatically.</span>` : '<span class="help">PNG, JPG, GIF or SVG.</span>'}</div>`;
   if (mode === 'url') h += `${F('Image address', I('image.src', img.src && img.src.startsWith('data:') ? '' : img.src, 'placeholder="https://…" id="img-url"'))}<p class="help m-0">Web images may not appear inside the Claude preview; they will when you open the file in your browser.</p>`;
   if (mode !== 'none') h += `<div class="grid sm:grid-cols-[1fr_auto] gap-3">${F('Caption (can use {variables})', I('image.caption', img.caption, 'placeholder="Figure 1: …"'))}${F('Display size', SEL('image.size', img.size || 'medium', [['small','Small'],['medium','Medium'],['large','Large']], 'data-rerender'))}</div>`;
+  if (mode !== 'none'){ // changes kept from the preview: a dragged size, changed labels, a changed caption
+    const nT = isObj(img.text) ? Object.keys(img.text).length : 0, nC = isObj(img.capx) ? Object.keys(img.capx).length : 0, bits = [];
+    if (+img.w > 0) bits.push(`${Math.round(+img.w)}% of the page width, instead of the size above`); if (nT) bits.push(`${nT} label${nT === 1 ? '' : 's'} changed`); if (nC) bits.push(`the caption changed on ${nC === 1 ? 'a version' : nC + ' versions'}`);
+    if (bits.length) h += `<div class="flex flex-wrap items-center gap-2"><p class="help m-0">Changed on the preview: ${bits.join('; ')}.</p><button class="btn sm" data-act="img-pv-clear" title="Go back to the size above and the diagram’s own labels">Undo these</button></div>`;
+  }
   if ((mode === 'upload' || mode === 'url') && img.src) h += `<div class="paper mini" style="--pf:Georgia;--ps:1;--plh:1.4"><figure class="q-img img-${esc(img.size)}" style="margin:0 auto"><img src="${esc(img.src)}" alt="Preview"><figcaption>${esc(img.caption || '')}</figcaption></figure></div>`;
   h += `</div></div>`;
 
@@ -972,6 +977,7 @@ const ACT = {
   'box-preset':b => { const sc = b.dataset.scope, k = (b.parentElement.querySelector('select') || $(`#box-preset-${sc}`)).value, list = BOX_PRESETS[k].list();
     if (sc === 'q'){ const q = curQ(); if (!q) return; q.boxes.list = list; } else if (/^p\d+$/.test(sc)){ boxList(sc).splice(0, Infinity, ...list); } else S.config.boxes = list; afterBox(sc); toast(`Using “${BOX_PRESETS[k].name}”`); },
   'img-upload':() => { S.imgTo = ED.q; $('#img-file').click(); },
+  'img-pv-clear':() => { const q = curQ(); if (!q || !q.image) return; delete q.image.w; delete q.image.text; delete q.image.capx; afterBankChange(true); },
   'roll-sample':() => { S.ui.roll = (S.ui.roll || 1) + 1; renderSample(); },
   'sample-view':b => { S.ui.sampleView = b.dataset.v; saveSoon(); renderSample(); },
   sym:b => insertSym(b.dataset.sym),
@@ -1149,6 +1155,7 @@ document.addEventListener('input', e => {
     setPath(q, el.dataset.q, readVal(el));
     if (el.dataset.q === 'type') ensureTypeFields(q);
     if (el.dataset.q === 'image.mode' && q.image.mode === 'template' && !DIAGRAMS[q.image.template]) q.image.template = 'inclined-plane';
+    if (el.dataset.q === 'image.size' && q.image) delete q.image.w; // picking a size here replaces a size dragged on the preview
     // typing: save now, but redraw the question list and live sample once typing pauses
     S.dirty = true; saveSoon(); clearTimeout(S.edT);
     const listField = /^(title|topic|type|level|points|standards|chapters)$/.test(el.dataset.q);
@@ -1491,7 +1498,7 @@ async function gradebookDialog(){
 }
 async function rubricDialog(ri, num){
   const v = gradeVer(), bk = gradeBook(), st = bk.students[ri], it = gradeItems(v).find(x => x.num === num); if (!st || !it) return;
-  let steps = it.rubric.length ? it.rubric.map(x => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts})) : it.type === 'numerical' ? it.parts.map((p, i) => ({html:`(${esc(p.label)}) ${p.display}${p.units ? ' ' + esc(p.units) : ''}`, pts:Math.round(partShare(it)[i] * 100) / 100})) : [];
+  let steps = it.boxRubric ? it.boxRubric.steps.map(x => ({html:x.html, pts:x.pts})) : it.rubric.length ? it.rubric.map(x => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts})) : it.type === 'numerical' ? it.parts.map((p, i) => ({html:`(${esc(p.label)}) ${p.display}${p.units ? ' ' + esc(p.units) : ''}`, pts:Math.round(partShare(it)[i] * 100) / 100})) : [];
   const sum = steps.reduce((a, x) => a + x.pts, 0); if (sum && Math.abs(sum - it.points) > 1e-9) steps = steps.map(x => Object.assign(x, {pts:Math.round(x.pts * it.points / sum * 100) / 100}));
   const had = st.steps[num] || [];
   const r = await modal({title:`${st.name || 'Student'}, question ${num}`,

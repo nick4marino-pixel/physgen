@@ -105,7 +105,8 @@ function pkTrayHTML(){
 }
 const shortSec = (s, i) => String(s.title || '').trim() || (pkSecs(S.config).length > 1 ? `Section ${i + 1}` : 'Questions');
 function pkRowHTML(q){
-  const pts = questionPoints(q), retired = q.retired;
+  const v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], it = v && v.sections.flatMap(x => x.items).find(x => x.id === q.id);
+  const pts = it ? it.points : questionPoints(q), retired = q.retired; // what it is worth on this test
   return `<li class="pk-row${retired ? ' off' : ''}" data-pk-drag="test" data-id="${esc(q.id)}">
     <button class="pk-grip" data-pk-key="${esc(q.id)}" aria-label="Move “${esc(q.title)}”. Use the up and down arrow keys." title="Drag to move">${PK_IC.grip}</button>
     <button class="pk-row-t" data-act="pk-goto" data-id="${esc(q.id)}" title="Show it on the preview">${esc(q.title || 'Untitled question')}</button>
@@ -194,6 +195,7 @@ function pkPreviewHTML(q){
   return `${inst.errors.length ? `<div class="err-box">${inst.errors.map(esc).join('<br>')}</div>` : ''}<div class="paper mini pk-paper${(S.config.vis || {}).noUnits !== false ? ' no-pu' : ''}" style="${style}">${body}</div>
     <div class="pk-card-a"><button class="btn sm" data-act="pk-ans" data-id="${esc(q.id)}" aria-pressed="${ans}">${ans ? 'Hide answer' : 'Show answer'}</button>${canRoll ? `<button class="btn sm" data-act="pk-roll" data-id="${esc(q.id)}" title="See it with other numbers">↻ New numbers</button>` : ''}<button class="btn sm ghost" data-act="go-q" data-id="${esc(q.id)}">Edit in bank</button></div>`;
 }
+function pkTrayRefresh(){ const t = $('#pk-tray'); if (t) t.outerHTML = pkTrayHTML(); const d = $('#pk-dock .pk-dock-t'); if (d){ const v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], n = v ? v.count : 0; d.innerHTML = `<b>Your test</b> · ${n} question${n === 1 ? '' : 's'} · ${fmtNum(v ? v.total : 0)} pts`; } }
 function pkRenderResults(){ const r = $('#pk-results'); if (r) r.innerHTML = pkResultsHTML(); const pl = $('#pk-pull'); if (pl) pl.innerHTML = pkPullHTML(); }
 function pkCard(id){ const el = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"]`); if (!el) return; const q = S.bank.find(x => x.id === id); if (!q) return; el.outerHTML = pkCardHTML(q, (S.config.selected || []).includes(id)); }
 

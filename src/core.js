@@ -348,8 +348,10 @@ const BOX_PRESETS = {
 function partSpace(sp, def){ sp = sp || {}; const m = sp.mode || 'default'; if (m === 'default') return def || []; if (m === 'custom') return (Array.isArray(sp.list) ? sp.list : []).map(normBox); if (m === 'none' || !BOX_PRESETS[m]) return []; return BOX_PRESETS[m].list(); }
 function normBox(b){
   b = b || {};
-  return {kind:BOX_KINDS[b.kind] ? b.kind : 'work', label:b.label ?? BOX_KINDS[b.kind] ?? 'Show work', width:b.width === 'half' ? 'half' : 'full',
+  const o = {kind:BOX_KINDS[b.kind] ? b.kind : 'work', label:b.label ?? BOX_KINDS[b.kind] ?? 'Show work', width:b.width === 'half' ? 'half' : 'full',
     height:['compact','standard','large','answer'].includes(b.height) ? b.height : 'standard', bg:['inherit','blank','grid','ruled'].includes(b.bg) ? b.bg : 'inherit'};
+  if (b.pts !== '' && b.pts != null && isFinite(+b.pts) && +b.pts >= 0) o.pts = Math.round(+b.pts * 100) / 100; // points for this box (its share of the question)
+  return o;
 }
 
 /* ---------- Parameterized diagrams (redrawn with each version's numbers) ---------- */
@@ -607,6 +609,7 @@ function instantiate(q, rng, cfg, opts){
   else if (im.mode === 'drawing' && drawingFor(im)){ const d = drawingFor(im); inst.image = {svg:drawingSVG(d, ctx, 'exam'), svgKey:drawingSVG(d, ctx, 'key'), caption:tpl(im.caption, ctx), size:im.size || 'medium'}; }
   else if ((im.mode === 'upload' || im.mode === 'url') && im.src) inst.image = {src:im.src, caption:tpl(im.caption, ctx), size:im.size || 'medium'};
   else inst.image = null;
+  if (inst.image){ inst.image.w = Math.max(0, Math.min(100, +im.w || 0)); inst.image.text = figObj(im.text) ? im.text : null; inst.image.capx = figObj(im.capx) ? im.capx : null; }
   const bm = q.boxes || {};
   let list = bm.mode === 'custom' ? bm.list : bm.mode === 'none' ? [] : q.type === 'numerical' ? (cfg.boxes || BOX_PRESETS.guess.list()) : [];
   if (L && q.type === 'numerical' && ['default', 'parts'].includes(bm.mode || 'default')){ if (L.scaffold) list = BOX_PRESETS.scaffold.list(); else if (L.open) list = BOX_PRESETS.single.list(); }
@@ -627,6 +630,35 @@ function instantiate(q, rng, cfg, opts){
     if (inst.partBoxes) inst.partBoxes = inst.partBoxes.map((l, i) => be['p' + i] ? fit(be['p' + i]) : l);
     else if (be.q) inst.boxes = fit(be.q);
   }
+  inst.boxRubric = boxRubricOf(inst, cfg);
+  return inst;
+}
+// Work boxes with points: the question is worth their total, and they are its rubric (one step per box, in the order they print)
+function boxRowsOf(inst, cfg){ // every work box as it prints: k = which set and which box ('q.0', 'p1.2'), pi = its part (or -1)
+  const rows = [], parts = inst.type === 'numerical' && inst.parts ? inst.parts : [];
+  const split = ((cfg || {}).layout || {}).multipart === 'split' && parts.length > 1;
+  const add = (list, k, pre, pi) => (list || []).forEach((b, j) => rows.push({k:k + '.' + j, pi, html:(pre ? esc(pre) + ' ' : '') + esc(b.label || BOX_KINDS[b.kind] || 'Box'), text:(pre ? pre + ' ' : '') + (b.label || BOX_KINDS[b.kind] || 'Box'), pts:b.pts}));
+  if (inst.partBoxes) inst.partBoxes.forEach((l, i) => add(l, 'p' + i, parts.length > 1 ? `(${parts[i].label})` : '', i));
+  else if (split) parts.forEach((p, i) => add(inst.boxes, 'p' + i, `(${p.label})`, i));
+  else add(inst.boxes, 'q', '', -1);
+  return rows;
+}
+function boxRubricOf(inst, cfg){
+  const rows = boxRowsOf(inst, cfg), parts = inst.type === 'numerical' && inst.parts ? inst.parts : [];
+  if (!rows.some(r => r.pts != null)) return null;
+  const steps = rows.map(r => ({k:r.k, pi:r.pi, html:r.html, pts:r.pts != null ? r.pts : 0}));
+  const total = Math.round(steps.reduce((a, r) => a + r.pts, 0) * 100) / 100;
+  return {steps, total, byPart:rows.some(r => r.pi >= 0) ? parts.map((p, i) => Math.round(steps.filter(r => r.pi === i).reduce((a, r) => a + r.pts, 0) * 100) / 100) : null};
+}
+// A question's points set for this test: box points win, then points typed on the preview, then the section's points. Its parts show their share.
+function ptsSet(inst, cfg, sec){
+  if (sec && sec.pts !== '' && sec.pts != null && +sec.pts > 0) inst.points = +sec.pts;
+  const pq = cfg && cfg.ptsQ && cfg.ptsQ[inst.id]; if (pq !== '' && pq != null && isFinite(+pq) && +pq >= 0) inst.points = Math.round(+pq * 100) / 100;
+  if (inst.boxRubric) inst.points = inst.boxRubric.total;
+  if (inst.type !== 'numerical' || !inst.parts || !inst.parts.length) return inst;
+  if (inst.boxRubric && inst.boxRubric.byPart){ inst.parts.forEach((p, i) => { p.points = inst.boxRubric.byPart[i]; }); return inst; }
+  const sum = inst.parts.reduce((a, p) => a + (p.points === '' ? 0 : +p.points), 0);
+  if (inst.parts.every(p => p.points !== '') && sum > 0 && Math.abs(sum - inst.points) > 1e-9) inst.parts.forEach(p => { p.points = Math.round(p.points * inst.points / sum * 100) / 100; });
   return inst;
 }
 
@@ -686,8 +718,7 @@ function generateVersion(bank, cfg, letter, used, modified){
     used[q.id] = used[q.id] || new Set();
     const rQ = +((cfg.rerolls || {})[letter + ':' + q.id]) || 0; // "new numbers" asked for on the preview
     const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', q.id, 'r', rQ) : rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified});
-    if (sec.pts !== '' && sec.pts != null && +sec.pts > 0) inst.points = +sec.pts;
-    return inst;
+    return ptsSet(inst, cfg, sec);
   });
   for (const sec of secs){
     let qs = pool.filter(q => !usedQ.has(q.id) && (assign[q.id] && secIds.has(assign[q.id]) ? assign[q.id] === sec.id : sectionMatches(sec, q)));
@@ -819,17 +850,75 @@ function headerHTML(ver, cfg, mode, opts){
   if (style === 'banner') return `<header class="xh xh-banner"><div class="band">${titleBlock}${badge}</div>${fr}${dirs}</header>`;
   return `<header class="xh xh-${style === 'minimal' ? 'minimal' : 'lines'}"><div class="xh-row">${titleBlock}${badge}</div>${fr}${dirs}</header>`;
 }
-function imageHTML(inst, key){
+// A diagram's size, labels and caption can be changed for one test on the preview (cfg.imgEdit) or kept with the question (image.w, image.text, image.capx).
+// Every version draws the same labels with its own numbers. A change is saved against the label's shape, its text with the numbers taken out
+// ("0|F = # N": the first label shaped like that), with each number the teacher kept saved as a slot. So "F_app = 50 N" typed on version A
+// shows "F_app = 80 N" on version B. A change with a number the teacher typed (a fixed value) is saved against that exact label ("=0|F = 50 N"),
+// so it only reaches versions that show that exact label. Captions work the same way ("~shape" or "=caption").
+const figObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+const figHas = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+function figEdit(inst, cfg){
+  const e = cfg && figObj(cfg.imgEdit) && figObj(cfg.imgEdit[inst.id]) ? cfg.imgEdit[inst.id] : null, im = inst.image || {};
+  return {w:e && +e.w > 0 ? Math.min(100, +e.w) : +im.w || 0,
+    t:Object.assign({}, figObj(im.text) ? im.text : {}, e && figObj(e.t) ? e.t : {}),
+    cap:Object.assign({}, figObj(im.capx) ? im.capx : {}, e && figObj(e.cap) ? e.cap : {})};
+}
+// Label text: F_g, F_net and F_{net} make subscripts, m/s^2 a power (the same rules as drawings)
+const figLabel = s => esc(String(s)).replace(/([_^])(?:\{([^}]*)\}|([A-Za-z0-9θΔμαβωλπφ°+\-−′]+))/g, (m, k, a, b) => `<tspan baseline-shift="${k === '_' ? 'sub' : 'super'}" font-size="75%">${a != null ? a : b}</tspan>`);
+// A label or caption (as drawn) with its numbers taken out. Digits in a subscript or a power (F_1, m/s^2) belong to the symbol and stay.
+function figShape(html){
+  const nums = [], st = [];
+  const shape = String(html || '').replace(/(<(\/?)(tspan|sub|sup)\b([^>]*)>)|(<[^>]*>|&#?\w+;)|([^<&]+|&)/g, (m, tg, close, name, attrs, other, txt) => {
+    if (tg){ if (close) st.pop(); else if (!/\/\s*$/.test(attrs)) st.push(name !== 'tspan' || /font-size|baseline-shift/.test(attrs)); return m; }
+    if (other) return m;
+    return st.some(Boolean) ? txt : txt.replace(/\d+(?:[.,]\d+)*/g, n => { nums.push(n); return '#'; });
+  });
+  return {shape, nums};
+}
+// What the teacher typed, with each number that was in the label turned into a slot. A number that was not there makes it a fixed value.
+function figSlots(v, nums){
+  const used = new Set(); let fixed = false;
+  const out = String(v).replace(/([_^](?:\{[^}]*\}|[A-Za-z0-9θΔμαβωλπφ°+\-−′]+))|(\d+(?:[.,]\d+)*)/g, (m, sym, n) => {
+    if (sym) return sym;
+    const i = nums.findIndex((x, j) => x === n && !used.has(j)); if (i < 0){ fixed = true; return n; }
+    used.add(i); return `${i}`;
+  });
+  return {out, fixed};
+}
+const figFill = (v, nums) => String(v).replace(/(\d+)/g, (m, i) => nums[+i] != null ? nums[+i] : '');
+const SVG_TEXT_RE = /<text\b([^>]*)>([\s\S]*?)<\/text>/g;
+// every label in a drawing: its shape key (k), its exact key (x), its numbers and its markup
+function svgTextKeys(svg){
+  const seenS = new Map(), seenI = new Map(), out = [];
+  String(svg || '').replace(SVG_TEXT_RE, (m, a, inner) => { const f = figShape(inner), ks = seenS.get(f.shape) || 0, ki = seenI.get(inner) || 0; seenS.set(f.shape, ks + 1); seenI.set(inner, ki + 1);
+    out.push({k:ks + '|' + f.shape, x:'=' + ki + '|' + inner, nums:f.nums, inner}); return m; });
+  return out;
+}
+function svgRetext(svg, t){
+  if (!svg || !t || !Object.keys(t).length) return svg;
+  let i = -1; const keys = svgTextKeys(svg);
+  return svg.replace(SVG_TEXT_RE, (m, a) => { const k = keys[++i], v = figHas(t, k.x) ? t[k.x] : figHas(t, k.k) ? figFill(t[k.k], k.nums) : null;
+    return v != null && String(v).trim() !== '' ? `<text${a}>${figLabel(v)}</text>` : m; });
+}
+// the caption as it prints: changed (or removed) by the teacher, or as the question draws it
+function figCaption(c0, cap){
+  c0 = c0 || ''; if (!cap || !Object.keys(cap).length) return c0;
+  if (figHas(cap, '=' + c0)) return esc(String(cap['=' + c0]));
+  const f = figShape(c0); return figHas(cap, '~' + f.shape) ? esc(figFill(cap['~' + f.shape], f.nums)) : c0;
+}
+function imageHTML(inst, key, cfg){
   if (!inst.image) return '';
   if (key && inst.image.svgKey) inst = Object.assign({}, inst, {image:Object.assign({}, inst.image, {svg:inst.image.svgKey})});
-  const cap = inst.image.caption ? `<figcaption>${inst.image.caption}</figcaption>` : '';
+  const fe = figEdit(inst, cfg), capH = figCaption(inst.image.caption, fe.cap);
+  const cap = capH ? `<figcaption>${capH}</figcaption>` : '';
+  const svg = svgRetext(inst.image.svg, fe.t), cls = `q-img img-${esc(inst.image.size)}${fe.w ? ' img-w' : ''}"${fe.w ? ` style="--imgw:${fe.w}%"` : ''}`; // cls closes the class attribute itself
   const pins = inst.labels ? inst.labels.map(l => `<span class="lblpin" style="left:${l.x}%;top:${l.y}%">${l.n}</span>`).join('') : '';
   if (pins){
-    const media = inst.image.svg || `<img src="${esc(inst.image.src)}" alt="Diagram to label">`;
-    return `<figure class="q-img img-${esc(inst.image.size)}"><div class="lblwrap">${media}${pins}</div>${cap}</figure>`;
+    const media = svg || `<img src="${esc(inst.image.src)}" alt="Diagram to label">`;
+    return `<figure class="${cls}><div class="lblwrap">${media}${pins}</div>${cap}</figure>`;
   }
-  if (inst.image.svg) return `<figure class="q-img img-${esc(inst.image.size)}"><div class="svgwrap">${inst.image.svg}</div>${cap}</figure>`;
-  return `<figure class="q-img img-${esc(inst.image.size)}"><img src="${esc(inst.image.src)}" alt="${inst.image.caption ? esc(inst.image.caption.replace(/<[^>]+>/g, '')) : 'Question diagram'}">${cap}</figure>`;
+  if (svg) return `<figure class="${cls}><div class="svgwrap">${svg}</div>${cap}</figure>`;
+  return `<figure class="${cls}><img src="${esc(inst.image.src)}" alt="${capH ? esc(String(capH).replace(/<[^>]+>/g, '')) : 'Question diagram'}">${cap}</figure>`;
 }
 // at = {id, k}: which question and which set of boxes ('q' for the question, 'p0', 'p1'… for a part), so sizes dragged on the preview stick
 function boxesHTML(list, cfg, prefix, at){
@@ -837,7 +926,8 @@ function boxesHTML(list, cfg, prefix, at){
   const bg0 = (cfg.layout || {}).guessBg || 'grid', sz = at && cfg.boxSize && cfg.boxSize[at.id] || null, wd = at && cfg.boxWidth && cfg.boxWidth[at.id] || null;
   return `<div class="wbox-grid"${at ? ` data-bs="${esc(at.k)}"` : ''}>${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0, w = wd && +wd[k] > 0 ? Math.min(100, Math.max(10, +wd[k])) : 0;
     const st = [h ? `min-height:${h}in` : '', w ? `flex:0 0 ${w}%;max-width:${w}%` : ''].filter(Boolean).join(';');
-    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span></span></div>`; }).join('')}</div>`;
+    const pt = b.pts > 0 ? ` <span class="g-pts${cfg.vis && cfg.vis.qPoints ? '' : ' g-pts-hid'}">(${fmtNum(b.pts)} pt${b.pts === 1 ? '' : 's'})</span>` : '';
+    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span></div>`; }).join('')}</div>`;
 }
 function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';
@@ -847,7 +937,7 @@ function questionHTML(inst, cfg, mode, extraCls){
   let body = '';
   const stem = inst.type === 'fill-blank' && key ? inst.stemKeyHtml : inst.stemHtml;
   const warn = key && inst.constraintWarn ? ' <span class="cwarn">constraint not met</span>' : '';
-  body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst, key)}${inst.data ? dataHTML(inst, key) : ''}`;
+  body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst, key, cfg)}${inst.data ? dataHTML(inst, key) : ''}`;
   switch (inst.type){
     case 'numerical': {
       const partLi = p => `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
@@ -962,6 +1052,7 @@ function keyHTML(ver, cfg){
 }
 function rubricBlock(it){
   let rub = '';
+  if (it.boxRubric) rub += `<div class="rub rub-boxes"><div class="rub-h">Points by work box <span class="muted">(${fmtNum(it.boxRubric.total)} pt${it.boxRubric.total === 1 ? '' : 's'})</span></div><ol class="rub-steps">${it.boxRubric.steps.map(st => `<li><span class="rchk"></span><span>${st.html}</span><span class="rub-pts">${fmtNum(st.pts)} pt${st.pts === 1 ? '' : 's'}</span></li>`).join('')}</ol></div>`;
   if (!it.rubric.length && it.type === 'numerical'){
     rub += `<div class="rub"><div class="rub-h">Worked solution <span class="muted">(from formulas)</span></div>`;
     if (it.vars.length) rub += `<p class="rub-given"><b>Given:</b> ${it.vars.map(texGiven).join(', ')}</p>`;
