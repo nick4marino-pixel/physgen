@@ -1,7 +1,7 @@
 /* ---------- Newton's Relay ----------
    A whiteboard relay for groups. Each problem goes around the group on one whiteboard: the reference image, then the
    givens and the equation, then the math, then the Rewriter/Checker copies the full solution onto the big board and
-   sits back down. Roles move one seat clockwise every problem. The first group to sit back down gets the most points
+   sits back down. Each problem, a fun rule picks who starts in every group (or roles move one seat clockwise). The first group to sit back down gets the most points
    (8 with eight groups), the next group one less, and a group that helps another group gets a bonus.
    A relay is a game in S.games with mode 'relay'. Its numbers stay the same until the teacher asks for new ones, so a
    printed key stays right, and the game in progress is saved in g.relay.live, so a reload or a closed tab can pick it up. */
@@ -10,6 +10,61 @@ const RL_ROLES = [
   {n:'Givens & equation writer', d:'List the givens and the unknown, then write the equation'},
   {n:'Solver', d:'Plug in the numbers and find the answer, with units'},
   {n:'Rewriter/Checker', d:'Check the work, then rewrite the full solution on the big board'}];
+// Who starts: a fun rule on the screen picks the starter in every group, a new rule each problem. The id's letter is its group.
+const RL_START_GROUPS = [['b', 'Birthdays'], ['n', 'Names'], ['s', 'Where you sit'], ['t', 'Today'], ['f', 'Favorites, A to Z'], ['g', 'Quick games'], ['c', 'Clothes'], ['o', 'Your own']];
+const RL_STARTS = [
+  ['b1', '🎂', 'Birthday closest to today', 'The person whose birthday is closest to today'],
+  ['b2', '🎈', 'Next birthday coming up', 'The person whose birthday comes up next'],
+  ['b3', '🎁', 'Most recent birthday', 'The person who had the most recent birthday'],
+  ['b4', '❄️', 'Born earliest in the year', 'The person born earliest in the year (closest to January 1)'],
+  ['b5', '🎆', 'Born latest in the year', 'The person born latest in the year (closest to December 31)'],
+  ['b6', '📅', 'Smallest birthday date', 'The person whose birthday has the smallest date (the 2nd beats the 20th)'],
+  ['n1', '🔤', 'First name, first A to Z', 'The person whose first name comes first in ABC order'],
+  ['n2', '🔡', 'First name, last A to Z', 'The person whose first name comes last in ABC order'],
+  ['n3', '📛', 'Last name, first A to Z', 'The person whose last name comes first in ABC order'],
+  ['n4', '🏷️', 'Last name, last A to Z', 'The person whose last name comes last in ABC order'],
+  ['n5', '✏️', 'Longest first name', 'The person with the longest first name'],
+  ['n6', '✂️', 'Shortest first name', 'The person with the shortest first name'],
+  ['n7', '📏', 'Longest last name', 'The person with the longest last name'],
+  ['n8', '🅰️', 'Most vowels in first name', 'The person with the most vowels in their first name'],
+  ['n9', '🍎', 'Most letters shared with NEWTON', 'The person whose first name shares the most letters with N-E-W-T-O-N'],
+  ['s1', '↪️', 'Left of the last starter', 'The person to the left of last problem’s starter'],
+  ['s2', '🚪', 'Closest to the door', 'The person sitting closest to the door'],
+  ['s3', '🪟', 'Closest to a window', 'The person sitting closest to a window'],
+  ['s4', '🧑‍🏫', 'Closest to the front', 'The person sitting closest to the front of the room'],
+  ['s5', '🔙', 'Farthest from the front', 'The person sitting farthest from the front of the room'],
+  ['s6', '🗑️', 'Closest to the trash can', 'The person sitting closest to the trash can'],
+  ['t1', '⏰', 'Woke up earliest today', 'The person who woke up earliest today'],
+  ['t2', '🏫', 'Got to school first today', 'The person who got to school earliest today'],
+  ['t3', '💧', 'Most recent sip of water', 'The person who most recently drank some water'],
+  ['t4', '👋', 'Said hi to the teacher first', 'The person who said hi to the teacher first today'],
+  ['t5', '🐾', 'Most recently pet a dog or cat', 'The person who most recently pet a dog or cat'],
+  ['t6', '🎵', 'Most recently listened to music', 'The person who most recently listened to music'],
+  ['t7', '📖', 'Most recently finished a book', 'The person who most recently finished reading a book'],
+  ['t8', '🏀', 'Most recently played a sport', 'The person who most recently played a sport'],
+  ['f1', '🎨', 'Favorite color', 'The person whose favorite color comes first in ABC order'],
+  ['f2', '🍕', 'Favorite food', 'The person whose favorite food comes first in ABC order'],
+  ['f3', '🍓', 'Favorite fruit (last A to Z)', 'The person whose favorite fruit comes last in ABC order'],
+  ['f4', '🐼', 'Favorite animal', 'The person whose favorite animal comes first in ABC order'],
+  ['f5', '🎤', 'Favorite singer or band', 'The person whose favorite singer or band comes first in ABC order'],
+  ['f6', '🪐', 'Favorite planet', 'The person whose favorite planet comes first in ABC order'],
+  ['g1', '✊', 'Rock, paper, scissors', 'The winner of a quick rock, paper, scissors'],
+  ['g2', '🖐️', 'Most fingers on 3, 2, 1', 'On “3, 2, 1” everyone holds up 0 to 5 fingers: the most fingers starts'],
+  ['g3', '🙋', 'First hand up', 'The first person to raise a hand, right now'],
+  ['g4', '🤝', 'Someone who hasn’t started yet', 'Someone who hasn’t started yet (the group picks)'],
+  ['c1', '🔵', 'Wearing the most blue', 'The person wearing the most blue'],
+  ['c2', '🌈', 'Wearing the most colors', 'The person wearing the most different colors']].map(([id, e, s, t]) => ({id, e, s, t}));
+// the rules this relay uses: the ones left on, plus the teacher's own (all of them if every one is off)
+function rlStartList(g){
+  const st = g.relay.starts, off = new Set(st.off), on = RL_STARTS.filter(x => !off.has(x.id)).concat(st.own.map((t, i) => ({id:'o' + i, e:'⭐', s:t, t:t.charAt(0).toUpperCase() + t.slice(1)})));
+  return on.length ? on : RL_STARTS;
+}
+// this problem's rule: the game shuffles the list once, then walks through it, so no rule repeats until all have come up
+function rlStartRule(P, round){
+  const list = rlStartList(P.g), order = shuffle(list.map((x, i) => i), mulberry32(seedHash((P.rseed || P.seed) + '|starts|' + list.length)));
+  let k = (round + (P.rOff || 0)) % order.length; if (round === 0 && list[order[k]].id === 's1' && list.length > 1) k = (k + 1) % order.length;
+  return list[order[k]];
+}
 const RL_COLORS = ['#2563eb', '#e11d48', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#65a30d'];
 const RL_TIMES = [[0, 'No limit (the clock counts up)'], [180, '3 minutes'], [240, '4 minutes'], [300, '5 minutes'], [360, '6 minutes'], [480, '8 minutes'], [600, '10 minutes']];
 const RL_IC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="4.6" r="2.1"/><circle cx="19.4" cy="12" r="2.1"/><circle cx="12" cy="19.4" r="2.1"/><circle cx="4.6" cy="12" r="2.1"/><path d="M15.2 5.5a7.6 7.6 0 0 1 3.3 3.3M18.5 15.2a7.6 7.6 0 0 1-3.3 3.3M8.8 18.5a7.6 7.6 0 0 1-3.3-3.3M5.5 8.8a7.6 7.6 0 0 1 3.3-3.3"/><path d="M17.3 6.9l1.2 1.9-2.2.1"/></svg>';
@@ -29,6 +84,9 @@ function rlNorm(g){
   r.rotate = r.rotate !== false; r.scale = +r.scale === 100 ? 100 : 1;
   r.help = Math.max(0, Math.min(5000, Math.round(+r.help) || 0)); r.set = Math.max(1, Math.floor(+r.set) || 1);
   if (typeof r.seed !== 'string' || !r.seed) r.seed = rlSeed();
+  const st = r.starts = Object.assign({mode:'rule', off:[], own:[]}, isObj(r.starts) ? r.starts : {});
+  st.mode = st.mode === 'seat' ? 'seat' : 'rule'; st.off = (Array.isArray(st.off) ? st.off : []).filter(x => typeof x === 'string').slice(0, 100);
+  st.own = (Array.isArray(st.own) ? st.own : []).map(x => String(x == null ? '' : x).trim().slice(0, 100)).filter(Boolean).slice(0, 40);
   return g;
 }
 function rlTopics(){ const c = {}; S.bank.forEach(q => { if (rlFits(q)){ const t = q.topic || 'General'; c[t] = (c[t] || 0) + 1; } }); return Object.entries(c).sort((a, b) => unitSort(a[0], b[0])); }
@@ -146,6 +204,24 @@ function rlPrintKey(g){
 }
 
 /* ---------- Editor ---------- */
+// The Who starts card: a fun rule each problem (pick the rules, add your own), or seats that rotate
+function rlStartsCardHTML(g){
+  const r = g.relay, st = r.starts, rule = st.mode === 'rule', off = new Set(st.off), on = RL_STARTS.filter(x => !off.has(x.id)).length + st.own.length;
+  const box = x => `<label class="tog rl-stc"><input type="checkbox" data-rl-st="${x.id}"${off.has(x.id) ? '' : ' checked'}><span><span aria-hidden="true">${x.e}</span> ${esc(x.s)}</span></label>`;
+  const groups = RL_START_GROUPS.filter(([k]) => k !== 'o').map(([k, l]) => `<p class="rl-stg">${l}</p>${RL_STARTS.filter(x => x.id[0] === k).map(box).join('')}`).join('');
+  const own = `<p class="rl-stg">Your own</p>${st.own.map((t, i) => `<div class="rl-sto"><span><span aria-hidden="true">⭐</span> ${esc(t)}</span><button class="btn icon ghost sm" data-act="rl-own-del" data-i="${i}" aria-label="Remove your rule: ${esc(t)}" title="Remove">✕</button></div>`).join('')}
+    <div class="rl-stadd"><input class="inp" id="rl-own" maxlength="100" placeholder="The person who…" aria-label="Your own who-starts rule"><button class="btn sm" data-act="rl-own-add">Add</button></div>`;
+  return `<section class="card gm-panel"><div class="card-h"><span>Who starts</span></div><div class="card-b grid gap-3">
+    <label class="fld"><span class="fld-l">Who starts each problem</span><select class="inp" data-rl-opt="starts"><option value="rule"${rule ? ' selected' : ''}>A fun rule, new every problem</option><option value="seat"${rule ? '' : ' selected'}>Seats rotate: Person 1, 2, 3 …</option></select></label>
+    ${rule ? `<p class="help m-0">The screen shows a rule like “the person whose birthday is closest to today”. In every group, that person starts with the first job, then the board goes to the left. Ties go to rock, paper, scissors. During the game, press R or click Another rule for a different one.</p>
+    <details class="rl-stx"${GM.rlStOpen ? ' open' : ''}><summary>Choose the rules <span class="help rl-ston">${on} on</span></summary>
+      <div class="rl-stl">${groups}${own}</div>
+      <div class="flex gap-2 flex-wrap"><button class="btn sm ghost" data-act="rl-st-all" data-v="1">Turn all on</button><button class="btn sm ghost" data-act="rl-st-all" data-v="0">Turn all off</button></div>
+      ${on ? '' : '<p class="help m-0 tx-bad">Every rule is off, so the game uses all of them.</p>'}
+    </details>` : `<label class="tog"><input type="checkbox" data-rl-opt="rotate"${r.rotate ? ' checked' : ''}>Roles move one seat clockwise every problem</label>
+    <p class="help m-0">Each person in a group takes a number, 1 to ${r.roles.length}. The screen shows which number does which job.</p>`}
+  </div></section>`;
+}
 function rlEditorHTML(g){
   gmNorm(g); const r = g.relay, n = rlCount(g), G = g.teams.length, first = G * r.scale, live = rlLive(g);
   const rows = r.items.map((x, i) => { const q = rlQ(g, i), h = q ? heatOf(q) : '', np = q ? (q.parts || []).length : 0;
@@ -177,9 +253,9 @@ function rlEditorHTML(g){
           ${g.teams.map((t, i) => `<div class="gm-teamrow"><span class="gm-dot" style="background:${esc(t.color)}"></span><input class="inp" data-gm-team="${i}" value="${esc(t.name)}" aria-label="Group ${i + 1} name" maxlength="24"><kbd title="Press ${i + 1} during the game when this group sits down">${i + 1}</kbd>${G > 2 ? `<button class="btn icon ghost" data-act="gm-team-del" data-i="${i}" aria-label="Remove ${esc(t.name)}" title="Remove group">✕</button>` : ''}</div>`).join('')}
           <p class="help m-0">During the game, tap a group (or press its number) when its Rewriter/Checker sits back down. Tap again to undo. Shift plus the number gives the help bonus.</p>
         </div></section>
+        ${rlStartsCardHTML(g)}
         <section class="card gm-panel"><div class="card-h"><span>Roles</span>${r.roles.length < 6 ? '<button class="btn sm" data-act="rl-role-add">+ Role</button>' : ''}</div><div class="card-b grid gap-2">
           ${r.roles.map((x, j) => `<div class="rl-rolerow"><span class="rl-pn">${j + 1}</span><div class="grid gap-1 min-w-0"><input class="inp" data-rl-role="${j}" data-k="n" value="${esc(x.n)}" aria-label="Role ${j + 1} name" maxlength="40"><input class="inp rl-rolejob" data-rl-role="${j}" data-k="d" value="${esc(x.d)}" aria-label="What role ${j + 1} does" maxlength="140"></div>${r.roles.length > 2 ? `<button class="btn icon ghost" data-act="rl-role-del" data-i="${j}" aria-label="Remove ${esc(x.n)}" title="Remove role">✕</button>` : ''}</div>`).join('')}
-          <label class="tog"><input type="checkbox" data-rl-opt="rotate"${r.rotate ? ' checked' : ''}>Roles move one seat clockwise every problem</label>
           <p class="help m-0">One role per person, in the order the whiteboard goes around the group. The screen shows who does what for each problem.${r.roles[0].d === RL_ROLES[0].d ? ' On forces problems the first job reads “Draw the free-body diagram”.' : ''}</p>
           ${JSON.stringify(r.roles) !== JSON.stringify(RL_ROLES) ? '<button class="btn sm justify-self-start" data-act="rl-role-reset">Back to the four standard roles</button>' : ''}
         </div></section>
@@ -192,13 +268,18 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target; if (!el.closest || !el.closest('#games-root .rl-ed')) return; const g = gmCur(); if (!g || g.mode !== 'relay') return;
+  if (el.dataset.rlSt){ const off = new Set(g.relay.starts.off); if (el.checked) off.delete(el.dataset.rlSt); else off.add(el.dataset.rlSt); g.relay.starts.off = [...off]; gmSave(g); rlStartsCount(g); return; }
   const k = el.dataset.rlOpt; if (!k) return;
   if (k === 'timer') g.opts.timer = +el.value;
+  else if (k === 'starts') g.relay.starts.mode = el.value === 'seat' ? 'seat' : 'rule';
   else if (k === 'rotate') g.relay.rotate = el.checked;
   else if (k === 'scale'){ const was = g.relay.scale; g.relay.scale = +el.value === 100 ? 100 : 1; if (was !== g.relay.scale && g.relay.help === 2 * was) g.relay.help = 2 * g.relay.scale; }
   else if (k === 'help') g.relay.help = Math.max(0, Math.min(5000, Math.round(+el.value) || 0));
-  gmSave(g); if (k === 'scale' || k === 'help' || k === 'rotate') renderGames();
+  gmSave(g); if (k === 'scale' || k === 'help' || k === 'rotate' || k === 'starts') renderGames();
 });
+function rlStartsCount(g){ const off = new Set(g.relay.starts.off), on = RL_STARTS.filter(x => !off.has(x.id)).length + g.relay.starts.own.length, c = $('#games-root .rl-ston'); if (c) c.textContent = on + ' on'; }
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('rl-stx')) GM.rlStOpen = e.target.open; }, true);
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'rl-own'){ e.preventDefault(); ACT['rl-own-add'](); } });
 Object.assign(ACT, {
   'rl-new':async b => { const ok = await rlNewDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null); if (ok && S.ui.ws !== 'games') setWs('games'); },
   'rl-add':() => { const g = gmCur(); if (g && g.mode === 'relay') return rlAddDialog(g); },
@@ -213,6 +294,11 @@ Object.assign(ACT, {
   'rl-key':() => { const g = gmCur(); if (g) rlPrintKey(g); },
   'rl-role-add':() => { const g = gmCur(); if (!g || g.relay.roles.length >= 6) return; g.relay.roles.splice(g.relay.roles.length - 1, 0, {n:'Helper', d:'Check the units and the signs'}); gmSave(g); renderGames(); const f = $(`#games-root [data-rl-role="${g.relay.roles.length - 2}"][data-k="n"]`); if (f){ f.focus(); f.select(); } },
   'rl-role-del':b => { const g = gmCur(); if (!g || g.relay.roles.length <= 2) return; g.relay.roles.splice(+b.dataset.i, 1); gmSave(g); renderGames(); },
+  'rl-own-add':() => { const g = gmCur(), i = $('#rl-own'); if (!g || !i) return; const t = i.value.trim().replace(/\s+/g, ' ').slice(0, 100); if (!t){ i.focus(); return; }
+    if (g.relay.starts.own.length >= 40){ toast('That’s the most rules you can add (40)', 'error'); return; }
+    g.relay.starts.own.push(t); GM.rlStOpen = true; gmSave(g); renderGames(); const f = $('#rl-own'); if (f) f.focus(); },
+  'rl-own-del':b => { const g = gmCur(); if (!g) return; g.relay.starts.own.splice(+b.dataset.i, 1); GM.rlStOpen = true; gmSave(g); renderGames(); const f = $('#rl-own'); if (f) f.focus(); },
+  'rl-st-all':b => { const g = gmCur(); if (!g) return; g.relay.starts.off = b.dataset.v === '1' ? [] : RL_STARTS.map(x => x.id); GM.rlStOpen = true; gmSave(g); renderGames(); },
   'rl-role-reset':() => { const g = gmCur(); if (!g) return; g.relay.roles = clone(RL_ROLES); gmSave(g); renderGames(); },
 });
 
@@ -227,7 +313,7 @@ function rlLive(g){
 }
 function rlSave(){
   const P = GM.play; if (!P || P.mode !== 'relay') return;
-  P.g.relay.live = {seed:P.seed, started:P.started, updated:new Date().toISOString(), done:P.done, rounds:P.rounds.map(rd => Object.assign({i:rd.i, fin:rd.fin.slice(), help:rd.help.slice()}, rd.skipped ? {skipped:true} : {})), cur:P.cur ? {i:P.cur.i, fin:P.cur.fin.slice(), help:P.cur.help.slice(), revealed:!!P.cur.revealed} : null};
+  P.g.relay.live = {seed:P.seed, rseed:P.rseed, rOff:P.rOff || 0, started:P.started, updated:new Date().toISOString(), done:P.done, rounds:P.rounds.map(rd => Object.assign({i:rd.i, fin:rd.fin.slice(), help:rd.help.slice()}, rd.skipped ? {skipped:true} : {})), cur:P.cur ? {i:P.cur.i, fin:P.cur.fin.slice(), help:P.cur.help.slice(), revealed:!!P.cur.revealed} : null};
   saveSoon();
 }
 async function rlOpen(g){
@@ -241,7 +327,7 @@ async function rlOpen(g){
   }
   if (GM.play) gpClose();
   const seed = L && L.seed ? L.seed : g.relay.seed;
-  GM.play = {g, mode:'relay', seed, started:L ? L.started : new Date().toISOString(), rounds:L ? L.rounds.filter(rd => rd && g.relay.items[rd.i]).map(rd => Object.assign({i:rd.i, fin:(rd.fin || []).filter(t => t < g.teams.length), help:(rd.help || []).filter(t => t < g.teams.length)}, rd.skipped ? {skipped:true} : {})) : [], cur:null, intro:!L, done:false, timer:null, panel:false, endFrom:null};
+  GM.play = {g, mode:'relay', seed, rseed:L && L.rseed ? String(L.rseed) : rlSeed(), rOff:L ? Math.max(0, Math.floor(+L.rOff) || 0) : 0, started:L ? L.started : new Date().toISOString(), rounds:L ? L.rounds.filter(rd => rd && g.relay.items[rd.i]).map(rd => Object.assign({i:rd.i, fin:(rd.fin || []).filter(t => t < g.teams.length), help:(rd.help || []).filter(t => t < g.teams.length)}, rd.skipped ? {skipped:true} : {})) : [], cur:null, intro:!L, done:false, timer:null, panel:false, endFrom:null};
   GM.prevFocus = document.activeElement;
   $('#game-root').innerHTML = `<div class="gp gp-m-relay" role="dialog" aria-modal="true" aria-labelledby="gp-title"><div class="gp-bg" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="gp-top"><h2 id="gp-title" class="gp-t"><span class="gm-mode-ic gm-ic-relay">${RL_IC}</span><span class="gp-tname">${esc(g.name)}</span></h2><span id="gp-prog" class="gp-prog"></span>
@@ -347,8 +433,9 @@ function rlClock(){
   el.setAttribute('aria-label', T.up ? `${txt} on this problem` : T.left ? `${txt} left${T.running ? '' : ', paused'}` : 'Time is up');
 }
 function rlRolesHTML(g, round, inst){
-  const rs = rlRoles(g, round, inst);
-  return `<ol class="rl-roles n${rs.length}" aria-label="Who does what on this problem">${rs.map((r, j) => `<li class="rl-role" style="--rc:${['#64d2ff', '#ffd60a', '#30d158', '#ff9f0a', '#bf5af2', '#ff6b9a'][j % 6]}"><span class="rl-who">Person ${r.who}</span><b class="rl-rn">${esc(r.n)}</b><span class="rl-job">${esc(r.d)}</span></li>`).join('')}</ol>`;
+  const rule = g.relay.starts.mode === 'rule', rs = rlRoles(g, rule ? 0 : round, inst), st = rule && GM.play ? rlStartRule(GM.play, round) : null;
+  const start = st ? `<div class="rl-start${GM.play.stPop ? ' pop' : ''}"><span class="rl-st-e" aria-hidden="true">${st.e}</span><span class="rl-st-x"><span class="rl-st-l">Who starts?</span> <b class="rl-st-t">${esc(st.t)}</b></span><span class="rl-st-n">Then pass the board to the left.<br>Tie? Rock, paper, scissors.</span><button class="gp-b rl-st-b" data-act="rl-reroll" title="Pick a different rule (R)">↻<span class="gp-bl">Another rule</span></button></div>` : '';
+  return start + `<ol class="rl-roles n${rs.length}" aria-label="Who does what on this problem">${rs.map((r, j) => `<li class="rl-role" style="--rc:${['#64d2ff', '#ffd60a', '#30d158', '#ff9f0a', '#bf5af2', '#ff6b9a'][j % 6]}"><span class="rl-who">${rule ? (j ? rlOrd(j + 1) : 'Starter') : `Person ${r.who}`}</span><b class="rl-rn">${esc(r.n)}</b><span class="rl-job">${esc(r.d)}</span></li>`).join('')}</ol>`;
 }
 function rlIntroHTML(){
   const P = GM.play, g = P.g, r = g.relay, R = r.roles, G = g.teams.length, first = G * r.scale, n = rlCount(g);
@@ -357,14 +444,15 @@ function rlIntroHTML(){
     <p class="gp-eyebrow">Newton’s Relay · how each round works</p>
     <h3 class="rl-ih">${esc(g.name)}</h3>
     <ol class="rl-rules">
-      <li><span>Each group works the problem together on its whiteboard. The <b>${esc(starter)}</b> starts with the board and marker. When you finish your job, pass them clockwise.</span></li>
-      <li><span>${r.rotate ? 'Roles move one seat clockwise every problem. ' : ''}The top of the screen shows who does what.</span></li>
+      ${r.starts.mode === 'rule' ? `<li><span>Each group works the problem together on its whiteboard. Before each problem, the screen shows <b>who starts</b>, like “the person whose birthday is closest to today”. Tie? Rock, paper, scissors.</span></li>
+      <li><span>The starter does the first job (${esc(starter)}), then passes the board and marker to the left. Everyone does the next job as the board comes around.</span></li>` : `<li><span>Each group works the problem together on its whiteboard. The <b>${esc(starter)}</b> starts with the board and marker. When you finish your job, pass them clockwise.</span></li>
+      <li><span>${r.rotate ? 'Roles move one seat clockwise every problem. ' : ''}The top of the screen shows who does what.</span></li>`}
       <li><span>When your group is done, the <b>${esc(last)}</b> writes your group’s full solution on the big board, then sits back down.</span></li>
       <li><span>The first group to sit back down gets <b>${first} points</b>, the next gets ${first - r.scale}, then ${Math.max(r.scale, first - 2 * r.scale)}, and so on.</span></li>
       ${r.help ? `<li><span>Help another group and your group gets <b>${r.help} more points</b>.</span></li>` : ''}
     </ol>
     <div class="gp-actions"><button class="btn primary gp-big" data-act="rl-start">Start problem 1 <kbd>Enter</kbd></button><button class="btn gp-big" data-act="rl-panel" aria-controls="rl-panel">Start with a different problem <kbd>P</kbd></button></div>
-    <p class="gp-hint"><span>${n} problems · ${G} groups</span><span><kbd>1</kbd>–<kbd>${G}</kbd> a group sat down</span>${r.help ? `<span><kbd>Shift</kbd>+<kbd>1</kbd> help bonus</span>` : ''}<span><kbd>Space</kbd> solution</span><span><kbd>N</kbd> next problem</span><span><kbd>F</kbd> full screen</span></p>
+    <p class="gp-hint"><span>${n} problems · ${G} groups</span><span><kbd>1</kbd>–<kbd>${G}</kbd> a group sat down</span>${r.help ? `<span><kbd>Shift</kbd>+<kbd>1</kbd> help bonus</span>` : ''}<span><kbd>Space</kbd> solution</span><span><kbd>N</kbd> next problem</span>${r.starts.mode === 'rule' ? '<span><kbd>R</kbd> another who-starts rule</span>' : ''}<span><kbd>F</kbd> full screen</span></p>
   </div>`;
 }
 function rlStageHTML(){
@@ -445,10 +533,10 @@ function rlFit(){
   const P = GM.play, st = $('#gp-stage'); if (!st) return;
   if (!P || !P.cur || P.done || P.intro){ st.style.removeProperty('--gps'); return; }
   const fits = s => { st.style.setProperty('--gps', s); return st.scrollHeight <= st.clientHeight + 1 && st.scrollWidth <= st.clientWidth + 1; };
-  let lo = 0.6, hi = 1.7;
-  if (fits(hi)) lo = hi; else if (fits(lo)) for (let i = 0; i < 7; i++){ const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  let lo = 0.5, hi = 1.7;
+  if (fits(hi)) lo = hi; else if (fits(lo)) for (let i = 0; i < 8; i++){ const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
   lo = Math.floor(lo * 1000) / 1000; // never round up past the size that fit
-  while (lo > 0.6 && !fits(lo.toFixed(3))) lo = Math.max(0.6, lo - 0.015);
+  while (lo > 0.5 && !fits(lo.toFixed(3))) lo = Math.max(0.5, lo - 0.015);
   st.style.setProperty('--gps', lo.toFixed(3));
 }
 function rlKey(e){
@@ -457,6 +545,7 @@ function rlKey(e){
   if (dig && dig <= P.g.teams.length && P.cur && !P.done){ e.preventDefault(); if (e.shiftKey) rlHelp(dig - 1, true); else rlFin(dig - 1, true); return; }
   if (k === 'f' || k === 'F'){ e.preventDefault(); ACT['gp-full'](); return; }
   if (k === 'p' || k === 'P'){ if (!P.done){ e.preventDefault(); rlPanel(); } return; }
+  if ((k === 'r' || k === 'R') && P.cur && !P.cur.revealed && !P.done && !P.intro && !P.panel && P.g.relay.starts.mode === 'rule'){ e.preventDefault(); ACT['rl-reroll'](); return; }
   if ((k === 't' || k === 'T') && P.cur && P.timer){ e.preventDefault(); rlTimerPause(); return; }
   if (P.done || P.panel) return;
   if (P.intro){ if ((k === 'Enter' && !onBtn) || k === ' ' && !onBtn){ e.preventDefault(); ACT['rl-start'](); } return; }
@@ -467,6 +556,7 @@ function rlKey(e){
 Object.assign(ACT, {
   'rl-start':() => { const P = GM.play; if (!P) return; const i = rlNextIdx(0); if (i < 0) rlFinish(); else rlStart(i); },
   'rl-reveal':() => rlReveal(),
+  'rl-reroll':() => { const P = GM.play; if (!P || !P.cur || P.cur.revealed || P.done) return; P.rOff = (P.rOff || 0) + 1; rlSave(); P.stPop = true; rlRender(); P.stPop = false; const st = rlStartRule(P, P.rounds.filter(rd => !rd.skipped).length); gpSay('Who starts: ' + st.t); gpFocus('#gp-stage [data-act="rl-reroll"]'); },
   'rl-next':() => rlNext(),
   'rl-skip':() => rlSkip(),
   'rl-fin':b => rlFin(+b.dataset.t),
