@@ -1219,10 +1219,16 @@ function exprHTML(src, scope, o = {}){
   const factors = n => n.t === 'bin' && n.op === '*' ? [...factors(n.a), ...factors(n.b)] : [n];
   const R = n => {
     switch (n.t){
+      case 'g': {
+        if (!N) return {h:'<i>g</i>', p:9};
+        const G = Expr.gNow(scope);
+        return {h:texQty(gStr(G == null ? n.lit : G), 'm/s²'), p:3, q:1};
+      }
       case 'num':
         if (isG(n.v)) return N ? {h:texQty(String(n.v), 'm/s²'), p:3, q:1} : {h:'<i>g</i>', p:9};
         { const s = fmtNum(n.v); const sci = /×/.test(s); return {h:texQty(s), p:n.v < 0 || sci ? 2.5 : 9, k:'n'}; }
       case 'var': {
+        if (N && n.n === 'g' && !(n.n in scope)){ const G = Expr.gNow(scope); return {h:texQty(gStr(G == null ? G_DEFAULT : G), 'm/s²'), p:3, q:1}; }
         if (!N || !(n.n in scope)){ if (n.n === 'pi') return {h:'<i>π</i>', p:9}; if (n.n === 'e') return {h:'e', p:9}; return {h:symHTML(n.n), p:9}; }
         const v = +scope[n.n], u = units[n.n] || '', s = fmtNum(v, dec[n.n]), neg = v < 0;
         if (u === '°') return {h:texQty(s, '°'), p:neg ? 3 : 9, deg:1, k:'n'};

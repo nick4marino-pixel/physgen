@@ -411,12 +411,13 @@ function gpOpen(g){
     <div id="gp-live" class="sr-only" aria-live="polite"></div></div>`;
   GM.bg = ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)); GM.bg.forEach(x => x.setAttribute('inert', ''));
   document.body.classList.add('gp-on');
+  if (GP_RO){ GM.roKey = ''; GP_RO.observe($('#gp-stage')); }
   if (g.mode !== 'board') gpNext(); else gpRender();
   g.played = (g.played || 0) + 1; g.lastPlayed = new Date().toISOString(); saveSoon();
   const f = $('#gp-stage .gp-tile:not([disabled])') || $('#gp-stage .btn'); if (f) f.focus({preventScroll:true});
 }
 function gpClose(){
-  if (!GM.play) return; gpTimerStop(); GM.play = null;
+  if (!GM.play) return; gpTimerStop(); GM.play = null; if (GP_RO) GP_RO.disconnect();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   $('#game-root').innerHTML = ''; GM.bg.forEach(x => x.removeAttribute('inert')); document.body.classList.remove('gp-on');
   if (S.ui.ws === 'games') renderGames();
@@ -460,7 +461,19 @@ function gpRender(){
   $('#gp-teams').innerHTML = gpTeamsHTML();
   st.classList.toggle('gp-has-q', !!P.cur && !P.done);
   st.scrollTop = 0; P.enter = false;
+  gpFit();
 }
+// On the projector the question and its choices grow to fill the screen without scrolling
+function gpFit(){
+  const P = GM.play, st = $('#gp-stage'); if (!st) return;
+  if (!P || !P.cur || P.done){ st.style.removeProperty('--gps'); return; }
+  const fits = s => { st.style.setProperty('--gps', s); return st.scrollHeight <= st.clientHeight + 1; };
+  let lo = 0.75, hi = 1.9;
+  if (fits(hi)) lo = hi; else if (fits(lo)) for (let i = 0; i < 7; i++){ const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  st.style.setProperty('--gps', lo.toFixed(3));
+}
+// refit when the stage changes size: window, full screen, or the clock appearing in the top bar
+const GP_RO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(es => { const r = es[0] && es[0].contentRect, k = r ? Math.round(r.width) + 'x' + Math.round(r.height) : ''; if (k === GM.roKey) return; GM.roKey = k; cancelAnimationFrame(GM.fitR); GM.fitR = requestAnimationFrame(gpFit); }) : null;
 function gpBoardHTML(){
   const P = GM.play, g = P.g;
   return `<div class="gp-board${P.enter ? ' gp-enter' : ''}" style="--cols:${g.cats.length};--rows:${g.rows}">

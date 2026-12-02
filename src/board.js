@@ -128,6 +128,17 @@ function bdWorked(inst, steps){
   if (!all) h += `<div class="bd-more"><button class="btn primary" data-act="bd-step">Next step <kbd>S</kbd></button><button class="btn" data-act="bd-allsteps">Show all</button></div>`;
   return h;
 }
+// The problem's text grows or shrinks to fill the space without scrolling; A- and A+ nudge it from there
+function bdFit(){
+  const root = $('#board-root'), stage = $('#bd-stage'); if (!BD.open || !root || !stage) return;
+  const m = bdPrefs(), user = +m.scale || 1, fb = $('#bd-fit-btn'); if (fb) fb.hidden = Math.abs(user - 1) < 0.01;
+  if (!BD.cur){ root.style.setProperty('--bds', user); return; }
+  const prob = stage.querySelector('.bd-prob'), cs = getComputedStyle(stage), padV = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+  const fits = s => { root.style.setProperty('--bds', s); if (BD.show && prob) return prob.offsetHeight <= stage.clientHeight - padV + 1 && stage.scrollWidth <= stage.clientWidth + 1; return stage.scrollHeight <= stage.clientHeight + 1 && stage.scrollWidth <= stage.clientWidth + 1; };
+  let lo = 0.85, hi = 2.1;
+  if (fits(hi)) lo = hi; else if (fits(lo)) for (let i = 0; i < 7; i++){ const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  root.style.setProperty('--bds', (lo * user).toFixed(3));
+}
 function bdRender(){
   if (!BD.open) return;
   const m = bdPrefs(), pool = bdPool(), stage = $('#bd-stage'), root = $('#board-root');
@@ -149,6 +160,7 @@ function bdRender(){
   $('#bd-step-btn').disabled = !has || (BD.show && inst && BD.step >= bdSteps(inst).length); $('#board-root .board').classList.toggle('bd-nounits', !!m.hideUnits);
   const nu = $('#bd-nounits'); if (nu) nu.checked = !!m.hideUnits;
   $('#bd-next-btn').disabled = !pool.length; $('#bd-tally-btn').setAttribute('aria-pressed', String(BD.tallyOn)); $('#bd-tally-btn').disabled = !has; $('#bd-slips-btn').disabled = !has;
+  bdFit();
 }
 function bdChecks(name, list, on){ return list.map(([v, l, n]) => `<label class="tog"><input type="checkbox" data-bd="${name}" value="${esc(v)}"${on.includes(v) ? ' checked' : ''}><span>${esc(l)}${n != null ? ` <span class="help">(${n})</span>` : ''}</span></label>`).join(''); }
 function boardOpen(){
@@ -161,14 +173,13 @@ function boardOpen(){
     <div class="bd-top">
       <h2 id="bd-title" class="bd-t">${ico('dice', 24)} Board problem</h2>
       <details class="bd-dd"><summary class="btn sm" aria-label="Units"><span id="bd-units-l"></span> ▾</summary><div class="bd-pop"><div class="flex gap-2 mb-1"><button class="btn sm" data-act="bd-all" data-k="topics">All</button><button class="btn sm" data-act="bd-none" data-k="topics">None</button></div><div class="bd-list">${bdChecks('topics', topics.map(([t, n]) => [t, t, n]), m.topics)}</div></div></details>
-      <details class="bd-dd"><summary class="btn sm">Kinds and heat ▾</summary><div class="bd-pop"><div class="fld-l">Kinds of questions</div>${bdChecks('kinds', BD_KINDS.map(([k, l]) => [k, l, kindN(k)]).filter(x => x[2]), m.kinds)}<div class="fld-l mt-2">Heat level</div>${bdChecks('heat', LEVELS.map(l => [l, `${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}`]).concat([['', 'No heat level']]), m.heat)}</div></details>
+      <details class="bd-dd"><summary class="btn sm">Kinds, heat, units ▾</summary><div class="bd-pop"><div class="fld-l">Kinds of questions</div>${bdChecks('kinds', BD_KINDS.map(([k, l]) => [k, l, kindN(k)]).filter(x => x[2]), m.kinds)}<div class="fld-l mt-2">Heat level</div>${bdChecks('heat', LEVELS.map(l => [l, `${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}`]).concat([['', 'No heat level']]), m.heat)}<div class="fld-l mt-2">Answers</div><label class="tog" title="Hide the units after the answer blanks so students have to supply them"><input type="checkbox" id="bd-nounits"${m.hideUnits ? ' checked' : ''}><span>Students supply the units</span></label></div></details>
       <label class="flex items-center gap-1 text-[13px]">Class <select class="inp" id="bd-course" style="width:auto;padding:3px 6px;font-size:13px"><option value="">Any (no hints)</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${m.course === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select></label>
       <span id="bd-count" class="help"></span>
       <span class="ml-auto flex gap-1 items-center">
-        <label class="tog text-[13px]" title="Hide the units after the answer blanks so students have to supply them"><input type="checkbox" id="bd-nounits"${m.hideUnits ? ' checked' : ''}>Hide answer units</label>
         <div id="bd-tm" class="bd-tm" hidden></div>
         <details class="bd-dd bd-dd-r"><summary class="btn sm" title="Countdown timer">⏱ Timer ▾</summary><div class="bd-pop bd-tpop">${bdTimerMenuHTML()}</div></details>
-        <button class="btn sm" data-act="bd-size" data-d="-1" aria-label="Smaller text" title="Smaller text (−)">A−</button><button class="btn sm" data-act="bd-size" data-d="1" aria-label="Larger text" title="Larger text (+)">A+</button>
+        <button class="btn sm" data-act="bd-size" data-d="-1" aria-label="Smaller text" title="Smaller text (−). Text fits the screen on its own; this nudges it.">A−</button><button class="btn sm" data-act="bd-size" data-d="1" aria-label="Larger text" title="Larger text (+)">A+</button><button class="btn sm" id="bd-fit-btn" data-act="bd-size" data-d="0" title="Back to the size that fits the screen" hidden>Fit</button>
         <button class="btn sm" data-act="bd-full" title="Full screen (F)">${ico('expand', 15)} Full screen</button>
         <button class="btn sm" data-act="bd-close" title="Close (Esc)">✕ Close</button></span>
     </div>
@@ -182,18 +193,20 @@ function boardOpen(){
       <button class="btn" id="bd-ans-btn" data-act="bd-ans" aria-pressed="false"></button>
       ${S.rosters.some(r => r.students.length) ? '<button class="btn" data-act="bd-pick" title="Pick a random student to answer (no repeats until everyone has had a turn)">' + ico('target', 16) + ' Pick a student</button>' : ''}
       <button class="btn" id="bd-tally-btn" data-act="bd-tally" aria-pressed="false" title="Count the class’s answers, no names (T)">Class tally <kbd>T</kbd></button>
-      <button class="btn" data-act="bell" title="Three quick review problems, picked from what your classes missed">${ico('bell', 16)} Bell ringer…</button>
-      <button class="btn" id="bd-slips-btn" data-act="bd-slips" title="Print this problem as exit-ticket slips, each with its own numbers, plus a key">${ico('printer', 16)} Exit tickets…</button>
+      <details class="bd-dd bd-dd-up"><summary class="btn">More ▾</summary><div class="bd-pop">
+        <button class="btn" data-act="bell" title="Three quick review problems, picked from what your classes missed">${ico('bell', 16)} Bell ringer…</button>
+        <button class="btn" id="bd-slips-btn" data-act="bd-slips" title="Print this problem as exit-ticket slips, each with its own numbers, plus a key">${ico('printer', 16)} Exit tickets…</button></div></details>
     </div>
     <div id="bd-live" class="sr-only" aria-live="assertive"></div></div>`;
   BD.bg = ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)); BD.bg.forEach(x => x.setAttribute('inert', ''));
   document.body.classList.add('board-on');
   if (!BD.cur && bdPool().length) bdNext(); else bdRender();
   wbPrefsLoad(); wbMount();
+  if (typeof ResizeObserver !== 'undefined'){ BD.ro = new ResizeObserver(es => { const r = es[0] && es[0].contentRect, k = r ? Math.round(r.width) + 'x' + Math.round(r.height) : ''; if (k === BD.roKey) return; BD.roKey = k; cancelAnimationFrame(BD.fitR); BD.fitR = requestAnimationFrame(bdFit); }); BD.ro.observe($('#bd-stage')); }
   $('#bd-next-btn').focus();
 }
 function boardClose(){
-  if (!BD.open) return; BD.open = false; bdTimerStop(true);
+  if (!BD.open) return; BD.open = false; bdTimerStop(true); if (BD.ro){ BD.ro.disconnect(); BD.ro = null; BD.roKey = ''; }
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   $('#board-root').innerHTML = ''; BD.bg.forEach(x => x.removeAttribute('inert')); document.body.classList.remove('board-on');
   if (BD.prevFocus && BD.prevFocus.focus) BD.prevFocus.focus();
@@ -209,7 +222,8 @@ document.addEventListener('change', e => {
   else return;
   saveSoon(); BD.deck = []; if (BD.cur && !bdPool().some(q => q.id === BD.cur.id)){ BD.cur = null; } bdRender();
 });
-document.addEventListener('click', e => { if (!BD.open) return; $$('#board-root details.bd-dd[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
+document.addEventListener('click', e => { if (!BD.open) return; $$('#board-root details.bd-dd[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; });
+  const mi = e.target.closest && e.target.closest('#board-root .bd-dd-up .bd-pop button'); if (mi) mi.closest('details').open = false; });
 document.addEventListener('keydown', e => {
   if (!BD.open){ const tg = e.target; if (tg && (tg.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName))) return; if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b' && !$('#modal-root').innerHTML.trim()){ e.preventDefault(); boardOpen(); } return; }
   if ($('#modal-root').innerHTML.trim()) return;
@@ -231,7 +245,7 @@ Object.assign(ACT, {
   'bd-ans':() => { if (!BD.cur) return; BD.show = !BD.show; BD.step = BD.show ? 99 : 0; bdRender(); bdSay(BD.show ? 'Solution shown' : 'Solution hidden'); },
   'bd-step':() => { if (!BD.cur) return; if (!BD.show){ BD.show = true; BD.step = 1; } else BD.step++; bdRender(); const n = $('#board-root .bd-st.now, #board-root .bd-st:last-child'); if (n) n.scrollIntoView({block:'nearest'}); bdSay('Next step shown'); },
   'bd-allsteps':() => { BD.step = 99; bdRender(); },
-  'bd-size':b => { const m = bdPrefs(); m.scale = Math.round(Math.max(0.6, Math.min(2.2, m.scale + 0.15 * +b.dataset.d)) * 100) / 100; saveSoon(); bdRender(); },
+  'bd-size':b => { const m = bdPrefs(); m.scale = +b.dataset.d === 0 ? 1 : Math.round(Math.max(0.6, Math.min(2.2, m.scale + 0.15 * +b.dataset.d)) * 100) / 100; saveSoon(); bdRender(); },
   'bd-full':() => { const el = $('#board-root .board'); if (document.fullscreenElement){ document.exitFullscreen().catch(() => {}); return; } if (!el || !el.requestFullscreen){ toast('Full screen isn’t available here. Use your browser’s full-screen key (F11).', 'error'); return; } el.requestFullscreen().catch(() => toast('Full screen is blocked in this preview. Use your browser’s full-screen key (F11), or open the site directly.', 'error')); },
   'bd-all':b => { const m = bdPrefs(); m[b.dataset.k] = bdTopics().map(t => t[0]); $$('#board-root [data-bd="topics"]').forEach(c => { c.checked = true; }); saveSoon(); BD.deck = []; bdRender(); },
   'bd-none':b => { const m = bdPrefs(); m[b.dataset.k] = []; $$('#board-root [data-bd="topics"]').forEach(c => { c.checked = false; }); saveSoon(); BD.deck = []; BD.cur = null; bdRender(); },
@@ -281,11 +295,12 @@ const bdFmt = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60
 function bdTimerElapsed(){ const T = BD.timer; return T ? T.acc + (T.running ? (Date.now() - T.since) / 1000 : 0) : 0; }
 function bdTimerUI(){
   const box = $('#bd-tm'), T = BD.timer; if (!box) return;
-  if (!T){ box.hidden = true; box.innerHTML = ''; box.classList.remove('big', 'done'); return; }
+  if (!T){ box.hidden = true; box.innerHTML = ''; box.classList.remove('big', 'done', 'dock'); const bw = $('#board-root .board'); if (bw) bw.classList.remove('tm-dock'); return; }
   const el = bdTimerElapsed(), up = !T.total, left = T.total - el, over = !up && left <= 0;
   const txt = up ? bdFmt(el) : over ? 'Time!' : bdFmt(Math.ceil(left - 1e-6));
   const sub = over ? `+${bdFmt(-left)}` : T.running ? '' : 'Paused';
   box.hidden = false; box.classList.toggle('done', over); box.classList.toggle('paused', !T.running && !over); box.classList.toggle('big', !!BD.timerBig);
+  const dock = !!BD.timerBig && !BD.timerPos; box.classList.toggle('dock', dock); const bw = $('#board-root .board'); if (bw && bw.classList.contains('tm-dock') !== dock) bw.classList.toggle('tm-dock', dock);
   const pct = up ? 0 : Math.max(0, Math.min(1, left / T.total));
   if (!box.firstChild || box.dataset.big !== String(!!BD.timerBig)){
     box.dataset.big = String(!!BD.timerBig);

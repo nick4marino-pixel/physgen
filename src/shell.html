@@ -2244,6 +2244,42 @@ html.dk .hm-test{background:rgba(10,132,255,.08)}
 #backup-btn[data-bk="warn"]::before{background:#f29900}
 html.dk #backup-btn{background:transparent!important;color:#f5f5f7!important;border-color:#48484a!important}
 html.dk #backup-btn:hover{background:rgba(255,255,255,.08)!important}
+/* ---------- projector: text fills the screen, teams readable from the back of the room ---------- */
+@media (min-width:641px){
+  .gp-q{max-width:min(1640px,94vw)}
+  .gp-stage.gp-has-q{justify-content:safe center}
+  .paper.gp-paper{font-size:calc(clamp(19px,2vw,32px) * var(--gps,1))}
+  .gp-opt{font-size:calc(clamp(17px,1.75vw,27px) * var(--gps,1));min-height:calc(74px * var(--gps,1))}
+  .gp-ol{width:calc(46px * var(--gps,1));height:calc(46px * var(--gps,1));font-size:calc(21px * var(--gps,1))}
+  .gp-custom .gp-clue{font-size:calc(clamp(24px,3vw,46px) * var(--gps,1))}
+  .gp-aval{font-size:calc(clamp(22px,2.4vw,38px) * var(--gps,1))}
+  .gp-chip{font-size:clamp(15px,1.5vw,24px)}
+  .gp-cat{font-size:clamp(16px,1.9vw,32px)}
+  .gp-tn{font-size:clamp(15px,1.5vw,24px);max-width:min(280px,22vw);color:rgba(255,255,255,.9)}
+  .gp-ts{font-size:clamp(26px,3.2vw,54px)}
+  .gp-team.mark .gp-ts{font-size:clamp(17px,1.8vw,28px)}
+  .gp-team{min-height:clamp(64px,9vh,100px)}
+  .gp-clock{font-size:clamp(20px,2.4vw,40px)}
+  .gp-clock svg{width:1.6em;height:1.6em}
+}
+/* board problem: the big timer docks on the right instead of covering the problem */
+.board.tm-dock .bd-stage{padding-right:calc(clamp(220px,24vw,380px) + 44px)}
+.bd-tm.big.dock{width:clamp(220px,24vw,380px);min-width:0}
+.bd-ans{font-size:calc(21px * min(var(--bds,1), 1.45))}
+.bd-meta{font-size:calc(15px * min(var(--bds,1), 1.2))}
+/* on a wide screen a question's diagram sits beside its text instead of below it */
+@media (min-width:900px) and (min-aspect-ratio:5/4){
+  .paper.gp-paper .q-body:has(> .q-img),.bd-grid:not(.with-ans) .paper.bd-paper .q-body:has(> .q-img){display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:1.4em;align-items:center}
+  .paper.gp-paper .q-body:has(> .q-img)>*,.bd-grid:not(.with-ans) .paper.bd-paper .q-body:has(> .q-img)>*{grid-column:1}
+  .paper.gp-paper .q-body:has(> .q-img)>.q-img,.bd-grid:not(.with-ans) .paper.bd-paper .q-body:has(> .q-img)>.q-img{grid-column:2;grid-row:1 / span 9;margin:0;align-self:center}
+  .paper.gp-paper .q-body:has(> .q-img) .svgwrap svg,.bd-grid:not(.with-ans) .paper.bd-paper .q-body:has(> .q-img) .svgwrap svg{width:100%!important;max-height:52vh}
+  .paper.gp-paper .q-body:has(> .q-img) img{max-height:52vh}
+}
+.bd-tm.big.dock .bd-tm-d{font-size:clamp(56px,7vw,130px)}
+.bd-dd-up .bd-pop{top:auto;bottom:calc(100% + 6px);left:auto;right:0;min-width:220px}
+.bd-dd-up .bd-pop .btn{justify-content:flex-start;width:100%}
+.bd-bot .bd-dd-up>summary{font-size:inherit}
+
 /* games home once you have games */
 .gm-top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px 24px}
 .gm-top h2{margin:0 0 4px;font-size:28px;font-weight:700;letter-spacing:-.03em}
