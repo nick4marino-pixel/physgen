@@ -2287,6 +2287,12 @@ html.dk #backup-btn:hover{background:rgba(255,255,255,.08)!important}
 .gm-mini{height:76%;width:min(74%,calc(var(--cols) * 90px));grid-auto-rows:minmax(0,1fr)}
 .gm-mini span{aspect-ratio:auto}
 
+
+/* Toast with an Undo button */
+.toast.has-act{display:flex;align-items:center;gap:12px;pointer-events:auto}
+.toast-act{background:none;border:0;color:#9ecbff;font:inherit;font-weight:700;cursor:pointer;padding:6px 10px;margin:-6px -8px -6px 0;border-radius:8px;min-height:36px;white-space:nowrap}
+.toast-act:hover{background:rgba(255,255,255,.12)}
+.toast-act:focus-visible{outline:2px solid #9ecbff;outline-offset:1px}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',t==='dark'||(t==='auto'&&!!m&&m.matches))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t}})()</script>

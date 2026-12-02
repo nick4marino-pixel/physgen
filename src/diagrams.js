@@ -649,11 +649,7 @@ function dgMenu(at, items, back){
     else if (e.key === 'Escape' || e.key === 'Tab'){ e.preventDefault(); e.stopPropagation(); dgMenuClose(); } });
   setTimeout(() => document.addEventListener('pointerdown', dgMenuOutside, true), 0);
 }
-function dgUndoToast(msg, undo){
-  const el = document.createElement('div'); el.className = 'toast dg-toast'; el.innerHTML = `<span>${esc(msg)}</span><button>Undo</button>`;
-  $('#toast-root').appendChild(el); const t = setTimeout(() => el.remove(), 8000);
-  $('button', el).onclick = () => { clearTimeout(t); el.remove(); undo(); };
-}
+function dgUndoToast(msg, undo){ return toast(msg, '', {label:'Undo', run:undo}); }
 function dgAgo(iso){
   const s = (Date.now() - new Date(iso || 0)) / 1000; if (!iso || !isFinite(s)) return '';
   if (s < 60) return 'just now'; if (s < 3600) return `${Math.floor(s / 60)} min ago`; if (s < 86400) return `${Math.floor(s / 3600)} h ago`; if (s < 86400 * 7) return `${Math.floor(s / 86400)} d ago`;

@@ -38,6 +38,8 @@ function idbAll(name){
 function idbWrite(name, fn){
   return new Promise((res, rej) => { const tx = DB.db.transaction(name, 'readwrite'); fn(tx.objectStore(name)); tx.oncomplete = () => res(true); tx.onerror = tx.onabort = () => rej(tx.error || new Error('aborted')); });
 }
+function idbKeys(name){ return new Promise((res, rej) => { const tx = DB.db.transaction(name, 'readonly'), k = tx.objectStore(name).getAllKeys(); tx.oncomplete = () => res(k.result); tx.onerror = tx.onabort = () => rej(tx.error); }); }
+function idbGet(name, key){ return new Promise((res, rej) => { const tx = DB.db.transaction(name, 'readonly'), g = tx.objectStore(name).get(key); tx.oncomplete = () => res(g.result); tx.onerror = tx.onabort = () => rej(tx.error); }); }
 const lsKeys = () => { const out = []; try { Object.values(LS).forEach(k => { const v = localStorage.getItem(k); if (v != null) out.push([k, v]); }); } catch {} return out; };
 async function storageInit(){
   try {
@@ -69,11 +71,11 @@ function store(k, v){
   const str = JSON.stringify(v);
   if (DB.mem[k] === str) return storageOk;
   if (DB.mode === 'idb'){
-    DB.mem[k] = str; DB.pending[k] = str;
+    DB.mem[k] = str; DB.pending[k] = str; tabsOut(k, str);
     if (!DB.flushT) DB.flushT = setTimeout(flushStore, 0);
     return true;
   }
-  try { if (str === undefined) localStorage.removeItem(k); else localStorage.setItem(k, str); DB.mem[k] = str; storageOk = true; return true; }
+  try { if (str === undefined) localStorage.removeItem(k); else localStorage.setItem(k, str); DB.mem[k] = str; tabsOut(k, str); storageOk = true; return true; }
   catch (e){ storeFail(); return false; }
 }
 function flushStore(){
@@ -148,11 +150,22 @@ function starterPresets(bank){
 const S = {bank:[], config:null, presets:[], ui:{}, gen:[], dirty:true, lastField:null, history:[], grades:{}, headers:[], house:null, rosters:[], meta:{}, adj:{}, diagrams:[], games:[], statsDirty:true, statsCache:null};
 
 /* ---------- toast & modal ---------- */
-function toast(msg, kind = ''){
-  if (kind !== 'error' && S.meta && S.meta.quiet && S.meta.quiet.toasts) return;
-  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = msg;
-  $('#toast-root').appendChild(el); setTimeout(() => el.remove(), kind === 'error' ? 6000 : 3200);
+const BIG = {cap:null, last:null, el:null, busy:0, pointAt:0}; // undo for big changes (see bigRun)
+function toast(msg, kind = '', act){
+  if (BIG.cap && !act && kind !== 'error'){ BIG.cap.push([msg, kind]); return null; } // shown with the Undo button instead
+  if (!act && kind !== 'error' && S.meta && S.meta.quiet && S.meta.quiet.toasts) return null;
+  const el = document.createElement('div'); el.className = 'toast ' + kind + (act ? ' has-act' : '');
+  if (act) el.innerHTML = `<span>${esc(msg)}</span><button type="button" class="toast-act"${act.title ? ` title="${esc(act.title)}"` : ''}>${esc(act.label || 'Undo')}</button>`;
+  else el.textContent = msg;
+  $('#toast-root').appendChild(el);
+  let t = 0; const bye = () => { el.remove(); if (act && act.gone) act.gone(); }, arm = ms => { clearTimeout(t); t = setTimeout(bye, ms); };
+  arm(act ? 12000 : kind === 'error' ? 6000 : 3200);
+  if (act){ $('button', el).onclick = () => { clearTimeout(t); el.remove(); act.run(); };
+    // stays while the pointer or keyboard focus is on it
+    el.addEventListener('mouseenter', () => clearTimeout(t)); el.addEventListener('mouseleave', () => arm(5000));
+    el.addEventListener('focusin', () => clearTimeout(t)); el.addEventListener('focusout', () => arm(5000)); }
   if (kind === 'error'){ const a = $('#sr-alert'); if (a){ a.textContent = ''; setTimeout(() => { a.textContent = msg; }, 50); } }
+  return el;
 }
 function modal({title, body, actions = [{label:'OK', kind:'primary', value:true}], wide = false, onOpen}){
   return new Promise(res => {
@@ -160,7 +173,7 @@ function modal({title, body, actions = [{label:'OK', kind:'primary', value:true}
     root.innerHTML = `<div class="mback"><div class="mbox${wide ? ' wide' : ''}" role="dialog" aria-modal="true" aria-labelledby="m-title"><h3 id="m-title">${esc(title)}</h3><div class="mbody">${body}</div><div class="mact">${actions.map((a, i) => `<button class="btn ${a.kind || ''}" data-mi="${i}">${esc(a.label)}</button>`).join('')}</div></div></div>`;
     { const mb = $(".mbody", root); if (mb && mb.scrollHeight > mb.clientHeight + 2){ mb.tabIndex = 0; mb.setAttribute("aria-label", title); } }
     const bg = ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)); bg.forEach(x => x.setAttribute('inert', ''));
-    const close = v => { root.innerHTML = ''; bg.forEach(x => x.removeAttribute('inert')); document.removeEventListener('keydown', kd, true); if (prevFocus && prevFocus.focus) prevFocus.focus(); res(v); };
+    const close = v => { root.innerHTML = ''; bg.forEach(x => x.removeAttribute('inert')); document.removeEventListener('keydown', kd, true); if (prevFocus && prevFocus.focus) prevFocus.focus(); res(v); if (TABS.redraw || Object.keys(TABS.inbox).length) setTimeout(() => tabsPull(false), 0); };
     const kd = e => { if (e.key === 'Escape'){ e.stopPropagation(); close(null); return; }
       if (e.key === 'Tab'){ const box = $('.mbox', root); if (!box) return; const f = $$('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])', box).filter(x => x.offsetParent !== null || x === document.activeElement);
         if (!f.length) return; const first = f[0], last = f[f.length - 1];
@@ -212,9 +225,10 @@ function saveSoon(){
 }
 function saveNow(){
   clearTimeout(saveT); saveT = 0;
+  if (Object.keys(TABS.inbox).length) tabsPull(true);
   {
     const ok = store(LS.bank, S.bank) & store(LS.config, S.config) & store(LS.presets, S.presets) & store(LS.ui, S.ui) & store(LS.history, S.history) & store(LS.grades, S.grades) & store(LS.headers, S.headers) & store(LS.house, S.house) & store(LS.rosters, S.rosters) & store(LS.meta, S.meta) & store(LS.adj, S.adj) & store(LS.diagrams, S.diagrams) & store(LS.games, S.games);
-    S.statsDirty = true; renderStorageMeter(); checkBackupBanner(); syncSoon(); undoTrack();
+    S.statsDirty = true; renderStorageMeter(); checkBackupBanner(); syncSoon(); undoTrack(); tabsSend();
     $('#save-state').textContent = ok ? savedText() : 'Not saved';
   }
 }
@@ -944,7 +958,7 @@ const ACT = {
   'g-clear':async () => { const v = gradeVer(); if (!v) return; if (!await confirmBox('Clear all responses?', `Every student and response entered for Version ${v.letter} (seed ${S.config.seed}) will be deleted.`, 'Clear', true)) return; delete S.grades[gradeKey(v)]; saveSoon(); renderGrade(); },
   'g-rubric':b => rubricDialog(+b.dataset.r, +b.dataset.n),
   'import-json':() => importDialog(),
-  'reset-bank':async () => { const n = sampleBank().length; if (!await confirmBox('Reset to the sample bank?', `This replaces your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} with the ${n} sample questions and resets the exam setup. Presets are kept. Back up first (Backup & share) if you want to keep your questions.`, 'Reset', true)) return; S.bank = sampleBank().map(normalizeQuestion); S.config = defaultConfig(S.bank); S.ui.selId = S.bank[0].id; afterBankChange(true); regen(); if (S.ui.ws === 'gen') renderGen(); toast('Sample bank restored', 'success'); },
+  'reset-bank':async () => { const n = sampleBank().length; if (!await confirmBox('Reset to the sample bank?', `This replaces your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} with the ${n} sample questions and resets the exam setup. Presets are kept. You can undo this right after, and PhysGen saves a restore point first.`, 'Reset', true)) return; S.bank = sampleBank().map(normalizeQuestion); S.config = defaultConfig(S.bank); S.ui.selId = S.bank[0].id; afterBankChange(true); regen(); if (S.ui.ws === 'gen') renderGen(); toast('Sample bank restored', 'success'); },
   'go-q':b => { S.ui.selId = b.dataset.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; S.ui.qScrollSel = true; const q = curQ(); if (q && S.ui.qcol){ const g = S.ui.qgroup || 'topic'; delete S.ui.qcol[g + ':' + qGroupKey(q, g)]; } setWs('bank'); renderFilters(); },
   'cfg-tab':b => { S.ui.tab = b.dataset.tab; renderCfg(); saveSoon(); },
   'cfg-set':b => { setPath(S.config, b.dataset.path, b.dataset.v); afterCfgChange(true); },
@@ -1626,7 +1640,8 @@ document.addEventListener('keydown', e => {
   if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' && e.key.toLowerCase() !== 'y') return;
   const el = e.target; if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return; // let fields keep their own undo
   if ($('#modal-root').innerHTML || (S.ui.ws === 'draw' && S.ui.drawId)) return;
-  e.preventDefault(); (e.key.toLowerCase() === 'y' || e.shiftKey) ? doRedo() : doUndo();
+  e.preventDefault(); if (e.key.toLowerCase() === 'z' && !e.shiftKey && BIG.last && BIG.el && BIG.el.isConnected){ bigUndo(); return; }
+  (e.key.toLowerCase() === 'y' || e.shiftKey) ? doRedo() : doUndo();
 });
 /* Keyboard navigation for the question list */
 document.addEventListener('keydown', e => {
@@ -1638,6 +1653,160 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Home' || e.key === 'End'){ e.preventDefault(); const n = e.key === 'Home' ? items[0] : items[items.length - 1]; if (n) n.focus(); }
   else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && t.classList.contains('qgroup')){ const open = t.getAttribute('aria-expanded') === 'true'; if ((e.key === 'ArrowLeft') === open){ e.preventDefault(); t.click(); } }
 });
+/* ---------- Undo for big changes ----------
+   Deleting, clearing, replacing or loading over something shows an Undo button for 12 seconds (Ctrl+Z works too),
+   and PhysGen saves a restore point just before, so it can still be brought back later from Backup and restore. */
+const BIG_KEYS = ['bank', 'config', 'presets', 'history', 'grades', 'rosters', 'headers', 'house', 'adj', 'diagrams', 'games'];
+const BIG_FILE = {history:'library'};
+const SNAP_AUTO = 10;
+// action: [what the toast says, what it is “Before …” in the restore point list, what Undo says, 0 = no restore point]
+const BIG_ACTS = {
+  'hist-del':['Saved test deleted', 'deleting a saved test', 'The saved test is back'],
+  'hist-record':['Saved to the library', 'saving to the library', 'The library is back the way it was'],
+  'g-del':['Student removed', 'removing a student', 'The student is back'],
+  'g-clear':['Responses cleared', 'clearing responses', 'The responses are back'],
+  'reset-bank':['Sample bank restored', 'resetting the question bank', 'Your question bank is back'],
+  'remove-samples':['Sample questions removed', 'removing the sample questions', 'The sample questions are back'],
+  'import-json':['Questions imported', 'importing questions', 'Your question bank is back the way it was'],
+  'del-q':['Question deleted', 'deleting a question', 'The question is back', 0],
+  'sec-clear':['Sections removed', 'removing sections', 'The sections are back'],
+  'sec-del':['Section deleted', 'deleting a section', 'The section is back'],
+  'preset-load':['Preset loaded', 'loading a preset', 'Your test setup is back'],
+  'preset-del':['Preset deleted', 'deleting a preset', 'The preset is back'],
+  'pv-revert':['This test’s edits were undone', 'dropping this test’s edits', 'This test’s edits are back'],
+  'hs-del':['Header style deleted', 'deleting a header style', 'The header style is back', 0],
+  'house-clear':['House style cleared', 'clearing the house style', 'The house style is back', 0],
+  'logo-remove':['Logo removed', 'removing the logo', 'The logo is back', 0],
+  'reset-layout':['Look reset', 'resetting the look', 'The look is back', 0],
+  'wb-reset':['Work boxes reset', 'resetting work boxes', 'The work boxes are back', 0],
+  rosters:['Classes saved', 'changing classes', 'Your classes are back the way they were'],
+  'gm-del':['Game deleted', 'deleting a game', 'The game is back'],
+  'gm-cat-del':['Category removed', 'removing a category', 'The category is back'],
+  'gm-fill':['Board filled', 'refilling a game board', 'The board is back the way it was'],
+};
+// how each saved part is put back (the same checks PhysGen uses when it starts)
+const BIG_SET = {
+  bank:v => { S.bank = (Array.isArray(v) && v.length ? v : [newQuestion()]).map(normalizeQuestion); },
+  config:v => { S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(isObj(v) ? v : {})); S.config.boxes = (S.config.boxes || []).map(normBox); },
+  presets:v => { S.presets = Array.isArray(v) ? v : []; },
+  history:v => { S.history = Array.isArray(v) ? v : []; },
+  grades:v => { S.grades = isObj(v) ? v : {}; },
+  rosters:v => { S.rosters = Array.isArray(v) ? v : []; },
+  headers:v => { S.headers = Array.isArray(v) ? v : []; },
+  house:v => { S.house = isObj(v) ? v : null; },
+  adj:v => { S.adj = isObj(v) ? v : {}; },
+  diagrams:v => { S.diagrams = Array.isArray(v) ? v : []; drawSync(); },
+  games:v => { S.games = Array.isArray(v) ? v : []; },
+};
+const bigParse = s => { try { return s == null ? null : JSON.parse(s); } catch { return null; } };
+// The saved text of each part. Saving first means it matches what is on screen; it costs nothing extra because the save was due anyway.
+function bigState(){ if (saveT || BIG_KEYS.some(k => DB.mem[LS[k]] == null)) saveNow(); const o = {}; BIG_KEYS.forEach(k => { o[k] = DB.mem[LS[k]]; }); return o; }
+const bigUi = () => ({ws:S.ui.ws, selId:S.ui.selId, libId:S.ui.libId, libSel:S.ui.libSel, gameId:S.ui.gameId, ver:S.ui.ver});
+const bigCounts = () => ({questions:S.bank.length, tests:S.history.length, graded:Object.values(S.grades).reduce((a, g) => a + ((g && g.students) || []).length, 0)});
+async function bigRun(meta, fn){
+  if (BIG.busy) return fn();
+  BIG.busy = 1; const before = bigState(), ui = bigUi(), counts = bigCounts(), pulls = TABS.n; BIG.cap = [];
+  try { return await fn(); }
+  finally {
+    BIG.busy = 0; const cap = BIG.cap; BIG.cap = null; let done = false;
+    try { const after = bigState(), changed = BIG_KEYS.filter(k => before[k] !== after[k]);
+      // if another tab's changes arrived meanwhile, the “before” copy is out of date, so offer no Undo
+      if (changed.length && TABS.n === pulls){ bigCommit(meta, before, after, changed, ui, counts, cap); done = true; } } catch (e){ console.error(e); }
+    if (!done) cap.forEach(([m, k]) => toast(m, k));
+  }
+}
+function bigCommit(meta, before, after, changed, ui, counts, cap){
+  cap.slice(0, -1).forEach(([m, k]) => toast(m, k));
+  const last = cap[cap.length - 1], rec = {before, after, changed, ui, label:meta[1], back:meta[2]};
+  if (BIG.el) BIG.el.remove();
+  BIG.last = rec;
+  BIG.el = toast(last ? last[0] : meta[0], last ? last[1] : '', {label:'Undo', title:'Undo (Ctrl+Z)', run:bigUndo, gone:() => { if (BIG.last === rec){ BIG.last = null; BIG.el = null; } }});
+  if (meta[3] !== 0) bigPoint('Before ' + meta[1], before, counts);
+}
+// A restore point of everything as it was just before. Several big changes in a row share one (taken before the first).
+async function bigPoint(label, st, counts){
+  if (DB.mode !== 'idb' || !DB.db || Date.now() - BIG.pointAt < 30000) return false;
+  BIG.pointAt = Date.now();
+  const now = new Date(), key = 'auto ' + now.toISOString();
+  const json = '{"app":"PhysGen","kind":"physgen-backup","version":5,"created":' + JSON.stringify(now.toISOString()) + ',"savedAt":' + JSON.stringify(S.meta.savedAt || now.toISOString()) + BIG_KEYS.map(k => `,"${BIG_FILE[k] || k}":${st[k] == null ? 'null' : st[k]}`).join('') + '}';
+  const rec = Object.assign({created:now.toISOString(), label, auto:1, size:json.length, json}, counts);
+  try { const keys = (await idbKeys('snaps')).map(String);
+    await idbWrite('snaps', s => { s.put(rec, key); keys.filter(k => k.startsWith('auto ')).sort().reverse().slice(SNAP_AUTO - 1).forEach(k => s.delete(k)); });
+    return true; } catch { return false; }
+}
+async function bigUndo(){
+  const L = BIG.last; if (!L) return; BIG.last = null; if (BIG.el){ BIG.el.remove(); BIG.el = null; }
+  const now = bigState();
+  if (L.changed.some(k => now[k] !== L.after[k]) && !await confirmBox(`Undo ${L.label}?`, 'You changed more after that. Undo puts those parts back the way they were before, so the newer changes in them would be lost.', 'Undo', true)) return;
+  L.changed.forEach(k => BIG_SET[k](bigParse(L.before[k])));
+  Object.assign(S.ui, L.ui); if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
+  if (L.changed.includes('bank') || L.changed.includes('config')){ const st = bankState(), top = UNDO.stack[UNDO.stack.length - 1]; if (top && top.state === st) UNDO.stack.pop(); UNDO.last = st; UNDO.redo = []; UNDO.lastKey = ''; renderUndo(); }
+  S.dirty = true; S.statsDirty = true; saveNow(); setWs(S.ui.ws);
+  toast(L.back, 'success');
+}
+function bigWrap(){
+  Object.entries(BIG_ACTS).forEach(([a, meta]) => { const f = ACT[a]; if (typeof f !== 'function' || f.big) return; const w = (...args) => bigRun(meta, () => f(...args)); w.big = 1; ACT[a] = w; });
+}
+
+/* ---------- PhysGen open in two tabs or windows ----------
+   Each save tells the other open copies what changed. They take it in before they save anything themselves,
+   so one copy never quietly writes over work done in the other. */
+const STAMP = 'physgen.v3.stamp';
+const TABS = {id:Math.random().toString(36).slice(2), ch:null, inbox:{}, out:{}, n:0, seen:0, redraw:0, t:0};
+const TAB_KEYS = {}; BIG_KEYS.forEach(k => { TAB_KEYS[LS[k]] = k; }); TAB_KEYS[LS.meta] = 'meta';
+function tabsOut(k, str){ if (TAB_KEYS[k]) TABS.out[k] = str; }
+function tabsSend(){
+  const out = TABS.out; TABS.out = {};
+  if (!Object.keys(out).some(k => TAB_KEYS[k] !== 'meta')) return;
+  const at = Date.now(); store(STAMP, {id:TABS.id, at});
+  if (TABS.ch) try { TABS.ch.postMessage({t:'saved', id:TABS.id, at, data:out}); } catch {}
+}
+function tabsInit(){
+  try { if (typeof BroadcastChannel !== 'undefined'){ TABS.ch = new BroadcastChannel('physgen-data'); TABS.ch.onmessage = e => {
+    const m = e.data || {}; if (m.id === TABS.id || m.t !== 'saved' || !m.data) return;
+    Object.assign(TABS.inbox, m.data); TABS.seen = m.at;
+    if (document.visibilityState === 'visible'){ clearTimeout(TABS.t); TABS.t = setTimeout(() => tabsPull(false), 500); } }; } } catch { TABS.ch = null; }
+  document.addEventListener('visibilitychange', tabsFocus); window.addEventListener('focus', tabsFocus);
+}
+// Take in what another tab saved. force: before this tab saves, even with a dialog open.
+function tabsPull(force){
+  const ks = Object.keys(TABS.inbox).filter(k => TAB_KEYS[k]);
+  if (!ks.length){ if (TABS.redraw && !force) tabsRedraw(); return false; }
+  if (!force && $('#modal-root').innerHTML) return false; // a dialog is open; wait until it closes
+  const inbox = TABS.inbox; TABS.inbox = {}; const got = [];
+  ks.forEach(lk => { const k = TAB_KEYS[lk], str = inbox[lk]; if (str == null || str === DB.mem[lk]) return; DB.mem[lk] = str; delete DB.pending[lk];
+    const v = bigParse(str); if (k === 'meta'){ if (isObj(v)) S.meta = v; return; } BIG_SET[k](v); got.push(k); });
+  if (!got.length) return false;
+  TABS.n++;
+  if (BIG.last && got.some(k => BIG.last.changed.includes(k))){ BIG.last = null; if (BIG.el){ BIG.el.remove(); BIG.el = null; } }
+  if (got.includes('bank') || got.includes('config')){ UNDO.stack = []; UNDO.redo = []; UNDO.last = bankState(); UNDO.lastKey = ''; }
+  if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
+  S.dirty = true; S.statsDirty = true; TABS.redraw = 1;
+  if (!force) tabsRedraw(); else setTimeout(tabsRedraw, 0);
+  return true;
+}
+function tabsRedraw(){
+  if (!TABS.redraw) return; if ($('#modal-root').innerHTML) return; // redrawn when the dialog closes
+  TABS.redraw = 0;
+  if (S.ui.ws === 'draw' && S.ui.drawId && !dgCur()) S.ui.drawId = '';
+  setWs(S.ui.ws); renderUndo();
+}
+// Coming back to this tab: take in anything another tab saved, even if its message was missed (for example while this tab was asleep).
+async function tabsFocus(){
+  if (document.visibilityState !== 'visible') return;
+  if (tabsPull(false) || TABS.redraw) return;
+  let st = null;
+  try { st = DB.mode === 'idb' ? (DB.db ? await idbGet('kv', STAMP) : null) : localStorage.getItem(STAMP); st = typeof st === 'string' ? JSON.parse(st) : st; } catch { return; }
+  if (!st || st.id === TABS.id || st.at === TABS.seen) return;
+  if (saveT || DB.flushT || Object.keys(DB.pending).length || !storageOk) return; // this tab is still saving its own changes
+  const fresh = {};
+  try { if (DB.mode === 'idb') (await idbAll('kv')).forEach(([k, v]) => { fresh[k] = v; }); else Object.keys(TAB_KEYS).forEach(k => { const v = localStorage.getItem(k); if (v != null) fresh[k] = v; }); } catch { return; }
+  if (saveT || DB.flushT || Object.keys(DB.pending).length) return;
+  TABS.seen = st.at;
+  Object.keys(TAB_KEYS).forEach(k => { if (fresh[k] != null && fresh[k] !== DB.mem[k] && !(k in TABS.inbox)) TABS.inbox[k] = fresh[k]; });
+  tabsPull(false);
+}
+
 /* ---------- Search everything (Ctrl+K) ---------- */
 const CMDS = [
   ['Go to the question bank', 'ws bank', () => setWs('bank')], ['Go to the test generator', 'ws gen make exam', () => setWs('gen')],
@@ -2243,22 +2412,23 @@ Object.assign(ACT, {
 
 /* ---------- Full backup ---------- */
 function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, diagrams:S.diagrams, games:S.games}; }
-/* Daily restore points, kept in the browser database (the last 14) */
+/* Restore points, kept in the browser database: one a day (the last 14), plus one just before each big change (the last 10, see bigPoint) */
 const SNAP_KEEP = 14;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-async function snapList(){ if (DB.mode !== 'idb') return []; try { return (await idbAll('snaps')).map(([k, v]) => ({key:k, created:v.created, label:v.label || '', questions:v.questions, tests:v.tests, graded:v.graded, size:v.size})).sort((a, b) => b.created < a.created ? -1 : 1); } catch { return []; } }
+async function snapList(){ if (DB.mode !== 'idb') return []; try { return (await idbAll('snaps')).map(([k, v]) => ({key:k, created:v.created, label:v.label || '', questions:v.questions, tests:v.tests, graded:v.graded, size:v.size, auto:!!v.auto})).sort((a, b) => b.created < a.created ? -1 : 1); } catch { return []; } }
 async function snapTake(label){
   if (DB.mode !== 'idb') return false;
-  const day = localDay(), list = await snapList();
-  if (!label && list.some(x => x.key === day)) return false;
+  const day = localDay(); let keys;
+  try { keys = (await idbKeys('snaps')).map(String); } catch { return false; }
+  if (!label && keys.includes(day)) return false;
   const now = new Date(), key = label ? `${day} ${now.toTimeString().slice(0, 8)}.${now.getMilliseconds()}${Math.random().toString(36).slice(2, 5)}` : day, data = backupData(), size = JSON.stringify(data).length;
   const rec = {created:now.toISOString(), label:label || 'Daily', questions:S.bank.length, tests:S.history.length, graded:Object.values(S.grades).reduce((a, g) => a + ((g && g.students) || []).length, 0), size, data};
   try {
-    await idbWrite('snaps', st => { st.put(rec, key); list.filter(x => x.key !== key).slice(SNAP_KEEP - 1).forEach(x => st.delete(x.key)); });
+    await idbWrite('snaps', st => { st.put(rec, key); keys.filter(k => k !== key && !k.startsWith('auto ')).sort().reverse().slice(SNAP_KEEP - 1).forEach(k => st.delete(k)); });
     return true;
   } catch { return false; }
 }
-async function snapGet(key){ try { const all = await idbAll('snaps'); const f = all.find(([k]) => k === key); return f ? f[1] : null; } catch { return null; } }
+async function snapGet(key){ try { const rec = await idbGet('snaps', key); if (rec && !rec.data && rec.json) rec.data = JSON.parse(rec.json); return rec || null; } catch { return null; } }
 function markBackedUp(){ S.meta.lastBackup = new Date().toISOString(); saveSoon(); }
 async function backupDialog(){
   const last = S.meta.lastBackup ? `Last backup: ${fmtDate(S.meta.lastBackup)}.` : 'You have not made a backup yet.';
@@ -2266,7 +2436,7 @@ async function backupDialog(){
     body:`<p class="m-0 mb-2"><b>${last}</b> Everything (question bank, test library, grades, classes, presets, header styles and house style) is stored only in this browser. Clearing browser data, or switching computers, loses it unless you keep a backup file.</p>
       <div class="boxrow mb-3"><b>Make a backup</b><span class="help">Saves one JSON file with everything. Keep it in Google Drive or email it to yourself.</span><div class="flex gap-2"><button class="btn primary" id="bk-dl">Download backup</button><button class="btn" id="bk-copy">Copy backup text</button></div></div>
       <div class="boxrow mb-3" id="sync-box">${syncBoxHTML()}</div>
-      <div class="boxrow mb-3"><b>Restore points</b><span class="help">${DB.mode === 'idb' ? `PhysGen saves a copy of everything once a day, the first time you open it, and keeps the last ${SNAP_KEEP}. They live in this browser, so they help with mistakes but are not a replacement for a backup file.` : 'Restore points need the browser database, which this browser has blocked here. Use backup files instead.'}</span><div id="snap-list" class="grid gap-1"></div>${DB.mode === 'idb' ? '<div><button class="btn sm" id="snap-now">Make a restore point now</button></div>' : ''}</div>
+      <div class="boxrow mb-3"><b>Restore points</b><span class="help">${DB.mode === 'idb' ? `PhysGen saves a copy of everything once a day, the first time you open it (the last ${SNAP_KEEP}), and another just before you delete, clear or replace something (the last ${SNAP_AUTO}). They live in this browser, so they help with mistakes but are not a replacement for a backup file.` : 'Restore points need the browser database, which this browser has blocked here. Use backup files instead.'}</span><div id="snap-list" class="grid gap-1"></div>${DB.mode === 'idb' ? '<div><button class="btn sm" id="snap-now">Make a restore point now</button></div>' : ''}</div>
       <div class="boxrow"><b>Restore from a backup</b><span class="help">Replaces everything in this browser with the backup.</span><input type="file" accept=".json,application/json" id="bk-file"><textarea class="inp mono" id="bk-text" rows="4" placeholder="…or paste the backup text"></textarea></div>`,
     onOpen:root => {
       const text = () => JSON.stringify(backupData());
@@ -2327,10 +2497,10 @@ async function storageDialog(){
         <div class="boxrow"><span><b>Shrink pictures in saved tests.</b> Saved tests keep their own copy of each uploaded picture. This swaps each copy for the matching picture in your bank, where one exists, and drops the rest. Old tests then reprint without pictures that are no longer in the bank.</span><button class="btn sm" id="st-img"${u.imgLib ? '' : ' disabled'}>Shrink pictures</button></div>
         <div class="boxrow"><span><b>Use smaller pictures.</b> Screenshots are often 300 KB or more. Crop them, or save them as JPEG, before uploading.</span></div>
         <div class="boxrow"><span><b>Archive old school years.</b> Back up first, then delete old tests in the Test library. Their data stays in your backup file.</span><button class="btn sm" data-act="backup">Back up now</button></div></div>`,
-    onOpen:root => { $('#st-img', root).onclick = async () => { if (!await confirmBox('Shrink pictures in saved tests?', 'Saved tests will share pictures with your bank where they match, and drop picture copies that are no longer in the bank. Back up first if you might reprint an old test exactly.', 'Shrink', true)) return;
+    onOpen:root => { $('#st-img', root).onclick = () => bigRun(['Pictures shrunk', 'shrinking pictures', 'The pictures are back'], async () => { if (!await confirmBox('Shrink pictures in saved tests?', 'Saved tests will share pictures with your bank where they match, and drop picture copies that are no longer in the bank. You can undo this right after, and PhysGen saves a restore point first.', 'Shrink', true)) return;
       const live = new Map(S.bank.map(q => [q.id, q])); let n = 0;
       S.history.forEach(e => (e.bank || []).forEach(q => { const im = q.image || {}; if (im.mode === 'upload' && /^data:/.test(im.src || '')){ const b = live.get(q.id); if (!(b && b.image && b.image.src === im.src)){ im.src = ''; im.mode = 'none'; n++; } else { im.src = '@bank'; n++; } } }));
-      saveSoon(); setTimeout(renderStorageMeter, 400); toast(`Shrank ${n} picture${n === 1 ? '' : 's'}`, 'success'); root.querySelector('[data-mi="0"]').click(); }; },
+      saveSoon(); setTimeout(renderStorageMeter, 400); toast(`Shrank ${n} picture${n === 1 ? '' : 's'}`, 'success'); root.querySelector('[data-mi="0"]').click(); }); },
     actions:[{label:'Close', value:null}]});
   return r;
 }
@@ -2435,7 +2605,7 @@ const HELP = {
     ['Saving', 'Save a test from the generator when you give it. The library keeps the exact questions and settings, so grades always match what students saw.'],
     ['Retakes', 'Make a retake from questions the class hasn’t seen yet, on the same topics.'],
     ['Date given', 'Set it so school-year reports land in the right year (school years run August to July).'],
-    ['Restore points', 'Once a day PhysGen saves a copy of everything in this browser and keeps the last 14. To go back, open Backup & share → Back up, restore, or sync.']]],
+    ['Undo and restore points', 'After you delete, clear or replace something, an Undo button shows for a few seconds (Ctrl+Z works too). PhysGen also saves a copy of everything once a day and just before each delete or replace. To go back further, open Backup and restore and pick a restore point.']]],
   data:['Data', [
     ['Verdicts', 'Keep, Revise or Replace, based on difficulty, how well the question separates strong and weak students, its wrong answers, and fairness across versions and classes. Under 30 responses it says “early”.'],
     ['Discrimination', 'Above 0.25 is strong, below 0.15 weak, and negative means check the key.'],
@@ -2996,6 +3166,7 @@ function setupPanes(){
 Object.assign(ACT, {'panes-reset':() => { S.ui.panes = {}; applyPanes(); saveSoon(); toast('Panels reset to their normal sizes', 'success'); }});
 /* ---------- boot ---------- */
 function init(){
+  bigWrap(); tabsInit();
   let bank = load(LS.bank, null);
   const firstRun = !Array.isArray(bank);
   if (!Array.isArray(bank)) bank = sampleBank();

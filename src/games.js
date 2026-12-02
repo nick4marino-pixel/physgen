@@ -241,7 +241,7 @@ Object.assign(ACT, {
   'gm-cat-add':() => { const g = gmCur(); if (!g || g.cats.length >= 6) return; g.cats.push({name:'Category ' + (g.cats.length + 1), topic:'', tiles:Array(g.rows).fill(null)}); gmSave(g); renderGames(); const f = $(`#games-root [data-gm-cat="${g.cats.length - 1}"]`); if (f){ f.focus(); f.select(); } },
   'gm-cat-del':async b => { const g = gmCur(); if (!g) return; const c = g.cats[+b.dataset.i]; if (c.tiles.some(Boolean) && !await confirmBox('Remove this category?', `“${c.name}” and its ${c.tiles.filter(Boolean).length} questions come off the board.`, 'Remove', true)) return; g.cats.splice(+b.dataset.i, 1); gmSave(g); renderGames(); },
   'gm-tile':b => { const g = gmCur(); if (g) gmTileDialog(g, +b.dataset.c, +b.dataset.r); },
-  'gm-fill':() => { const g = gmCur(); if (g) gmFillDialog(g); },
+  'gm-fill':() => { const g = gmCur(); if (g) return gmFillDialog(g); },
   'gm-fill-empty':() => { const g = gmCur(); if (!g) return; if (!g.cats.some(c => c.topic)){ toast('Choose a unit for each category first (under its name)', 'error'); return; } const before = gmCount(g); gmFill(g, null, true); gmSave(g); renderGames(); const added = gmCount(g) - before; toast(added ? `Filled ${added} tile${added === 1 ? '' : 's'}` : 'No empty tiles could be filled from those units'); },
   'gm-play':b => { const g = gmById(b.dataset.id) || gmCur(); if (g) gpOpen(g); },
   'gm-export':b => { const g = gmCur(); if (g) gmExportDialog(g, b.dataset.to); },
