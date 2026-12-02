@@ -2,7 +2,8 @@
    Build a game once from the question bank (or the current test), then play it on the projector as a
    category board, a speed quiz or a team race, or export it for Kahoot, Blooket or Gimkit.
    Games live in S.games; scores during play live in GM.play and are never saved. */
-const GM_TEAMS = [['Protons', '#2563eb'], ['Neutrons', '#e11d48'], ['Electrons', '#059669'], ['Photons', '#d97706'], ['Quarks', '#7c3aed'], ['Muons', '#0891b2']];
+const GM_TEAMS = [['Protons', '#2563eb'], ['Neutrons', '#e11d48'], ['Electrons', '#059669'], ['Photons', '#d97706'], ['Quarks', '#7c3aed'], ['Muons', '#0891b2'], ['Gluons', '#db2777'], ['Bosons', '#65a30d']];
+const GM_MAX_TEAMS = 8;
 const GM_MODES = [
   ['board', 'Category board', 'Teams pick a category and a point value. Harder questions are worth more.'],
   ['quiz', 'Speed quiz', 'Every team answers each question before the clock runs out.'],
@@ -26,9 +27,10 @@ const gmQ = t => t && t.q ? S.bank.find(q => q.id === t.q) || null : null;
 function gmNorm(g){
   g.opts = Object.assign({timer:30, step:100, doubles:1, lose:false, quick:true, finish:12, sound:true}, g.opts || {});
   g.rows = Math.max(3, Math.min(6, Math.round(+g.rows) || 5));
-  g.mode = ['board', 'quiz', 'race'].includes(g.mode) ? g.mode : 'board';
-  g.teams = Array.isArray(g.teams) && g.teams.length ? g.teams.slice(0, 6) : GM_TEAMS.slice(0, 3).map(([name, color]) => ({name, color}));
+  g.mode = ['board', 'quiz', 'race', 'relay'].includes(g.mode) ? g.mode : 'board';
+  g.teams = Array.isArray(g.teams) && g.teams.length ? g.teams.slice(0, GM_MAX_TEAMS) : g.mode === 'relay' ? rlTeams(8) : GM_TEAMS.slice(0, 3).map(([name, color]) => ({name, color}));
   g.cats = (Array.isArray(g.cats) ? g.cats : []).slice(0, 6).map(c => ({name:c.name || 'Category', topic:c.topic || '', kind:c.kind || '', tiles:Array.from({length:g.rows}, (_, r) => (c.tiles || [])[r] || null)}));
+  if (g.mode === 'relay') rlNorm(g);
   return g;
 }
 function gmFits(q, quick){
@@ -85,14 +87,14 @@ function gmFromTest(){
   g.cats = groups.map(x => ({name:x.name, topic:x.topic, kind:x.kind, tiles:Array.from({length:rows}, (_, r) => { const ids = x.ids.slice().sort((a, b) => (rank[heatOf(S.bank.find(q => q.id === a))] ?? 1) - (rank[heatOf(S.bank.find(q => q.id === b))] ?? 1)); return ids[r] ? {q:ids[r]} : null; })}));
   return gmNorm(g);
 }
-const gmCount = g => g.cats.reduce((a, c) => a + c.tiles.filter(Boolean).length, 0);
+const gmCount = g => g.mode === 'relay' ? rlCount(gmNorm(g)) : g.cats.reduce((a, c) => a + c.tiles.filter(Boolean).length, 0);
 const gmSave = g => { if (g) g.updated = new Date().toISOString(); saveSoon(); };
 
 /* ---------- Workspace ---------- */
 function renderGames(){
   const root = $('#games-root'); if (!root) return;
   const g = gmCur(); if (g) gmNorm(g);
-  root.innerHTML = g ? gmEditorHTML(g) : gmHomeHTML();
+  root.innerHTML = g ? (g.mode === 'relay' ? rlEditorHTML(g) : gmEditorHTML(g)) : gmHomeHTML();
 }
 function gmMini(g){
   const cols = Math.max(1, g.cats.length);
@@ -102,20 +104,20 @@ function gmHomeHTML(){
   const gs = gmList();
   if (gs.length) return `<div class="gm-wrap">
     <section class="gm-top"><div><h2>Review games</h2><p class="help m-0">Play on the projector with fresh numbers every time, or export to Kahoot, Blooket or Gimkit.</p></div>
-      <div class="flex gap-2 flex-wrap"><button class="btn primary" data-act="gm-new">+ New game</button><button class="btn" data-act="gm-from-test" title="Categories from the units on the test you’re building">From the current test</button></div></section>
+      <div class="flex gap-2 flex-wrap"><button class="btn primary" data-act="gm-new">+ New game</button><button class="btn" data-act="rl-new" title="Groups solve problems on whiteboards, passing the board around the group">+ Newton’s Relay</button><button class="btn" data-act="gm-from-test" title="Categories from the units on the test you’re building">From the current test</button></div></section>
     <section class="gm-sec"><h3>Your games <span class="gm-n">${gs.length}</span></h3>${gmCardsHTML(gs)}</section></div>`;
   return `<div class="gm-wrap">
     <section class="gm-hero">
-      <div class="gm-hero-tx"><p class="gm-eyebrow">Review games</p><h2>Turn your question bank into a game day.</h2><p class="gm-lede">Build a board once, then play it three ways on the projector with fresh numbers every time. Or send it to Kahoot, Blooket or Gimkit.</p>
-        <div class="gm-hero-btns"><button class="btn primary" data-act="gm-new">+ New game</button><button class="btn" data-act="gm-from-test" title="Categories from the units on the test you’re building">Make one from the current test</button></div></div>
-      <div class="gm-modes">${GM_MODES.map(([k, n, d]) => `<div class="gm-mode"><span class="gm-mode-ic gm-ic-${k}">${GM_MODE_IC[k]}</span><b>${n}</b><span>${d}</span></div>`).join('')}</div>
+      <div class="gm-hero-tx"><p class="gm-eyebrow">Review games</p><h2>Turn your question bank into a game day.</h2><p class="gm-lede">Build a board once and play it three ways on the projector with fresh numbers every time, run a Newton’s Relay for groups at whiteboards, or send a game to Kahoot, Blooket or Gimkit.</p>
+        <div class="gm-hero-btns"><button class="btn primary" data-act="gm-new">+ New game</button><button class="btn" data-act="rl-new">+ Newton’s Relay</button><button class="btn" data-act="gm-from-test" title="Categories from the units on the test you’re building">Make one from the current test</button></div></div>
+      <div class="gm-modes">${GM_MODES.map(([k, n, d]) => `<div class="gm-mode"><span class="gm-mode-ic gm-ic-${k}">${GM_MODE_IC[k]}</span><b>${n}</b><span>${d}</span></div>`).join('')}<div class="gm-mode"><span class="gm-mode-ic gm-ic-relay">${RL_IC}</span><b>Newton’s Relay</b><span>Groups pass one whiteboard around, one job each. Points go by the order they finish.</span></div></div>
     </section>
   </div>`;
 }
 function gmCardsHTML(gs){
-  return `<div class="gm-cards">${gs.map(g => { gmNorm(g); const n = gmCount(g); return `<article class="gm-card">
-        <button class="gm-card-art" data-act="gm-open" data-id="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">${gmMini(g)}</button>
-        <div class="gm-card-b"><h4>${esc(g.name)}</h4><p>${n} question${n === 1 ? '' : 's'} · ${g.cats.length} categor${g.cats.length === 1 ? 'y' : 'ies'} · ${esc((GM_MODES.find(m => m[0] === g.mode) || GM_MODES[0])[1])}</p>
+  return `<div class="gm-cards">${gs.map(g => { gmNorm(g); const n = gmCount(g), rl = g.mode === 'relay'; return `<article class="gm-card">
+        <button class="gm-card-art${rl ? ' rl-art' : ''}" data-act="gm-open" data-id="${esc(g.id)}" aria-label="Edit ${esc(g.name)}">${rl ? rlMini(g) : gmMini(g)}</button>
+        <div class="gm-card-b"><h4>${esc(g.name)}</h4><p>${rl ? `${n} problem${n === 1 ? '' : 's'} · ${g.teams.length} groups · Newton’s Relay` : `${n} question${n === 1 ? '' : 's'} · ${g.cats.length} categor${g.cats.length === 1 ? 'y' : 'ies'} · ${esc((GM_MODES.find(m => m[0] === g.mode) || GM_MODES[0])[1])}`}</p>
         <div class="gm-card-btns"><button class="btn sm primary" data-act="gm-play" data-id="${esc(g.id)}">▶ Play</button><button class="btn sm" data-act="gm-open" data-id="${esc(g.id)}">Edit</button><button class="btn sm ghost" data-act="gm-dup" data-id="${esc(g.id)}">Duplicate</button><button class="btn sm ghost danger" data-act="gm-del" data-id="${esc(g.id)}" aria-label="Delete ${esc(g.name)}" title="Delete">${ico('trash', 15)}</button></div></div></article>`; }).join('')}</div>`;
 }
 function gmTileHTML(g, c, r){
@@ -150,7 +152,7 @@ function gmEditorHTML(g){
           <label class="tog"><input type="checkbox" data-gm-opt="quick"${o.quick ? ' checked' : ''}>Quick questions only when filling</label>
           <label class="tog"><input type="checkbox" data-gm-opt="sound"${o.sound ? ' checked' : ''}>Sounds</label>
         </div></div></section>
-      <section class="card gm-panel"><div class="card-h"><span>Teams</span>${g.teams.length < 6 ? '<button class="btn sm" data-act="gm-team-add">+ Team</button>' : ''}</div><div class="card-b grid gap-2">
+      <section class="card gm-panel"><div class="card-h"><span>Teams</span>${g.teams.length < GM_MAX_TEAMS ? '<button class="btn sm" data-act="gm-team-add">+ Team</button>' : ''}</div><div class="card-b grid gap-2">
         ${g.teams.map((t, i) => `<div class="gm-teamrow"><span class="gm-dot" style="background:${esc(t.color)}"></span><input class="inp" data-gm-team="${i}" value="${esc(t.name)}" aria-label="Team ${i + 1} name" maxlength="24"><kbd title="Press ${i + 1} during the game to give this team points">${i + 1}</kbd>${g.teams.length > 2 ? `<button class="btn icon ghost" data-act="gm-team-del" data-i="${i}" aria-label="Remove ${esc(t.name)}" title="Remove team">✕</button>` : ''}</div>`).join('')}
         <p class="help m-0">During the game, press a team’s number to give it points. Hold Shift to take points away.</p>
       </div></section>
@@ -233,10 +235,10 @@ Object.assign(ACT, {
   'gm-from-test':() => { const g = gmFromTest(); if (!g) return; S.ui.gameId = g.id; gmSave(g); if (S.ui.ws !== 'games') setWs('games'); else renderGames(); toast(`Made “${g.name}” from your test`, 'success'); },
   'gm-open':b => { S.ui.gameId = b.dataset.id; saveSoon(); renderGames(); const n = $('#games-root .gm-name'); if (n) n.focus(); },
   'gm-home':() => { S.ui.gameId = ''; saveSoon(); renderGames(); },
-  'gm-dup':b => { const g = gmById(b.dataset.id); if (!g) return; const c = clone(g); c.id = 'gm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); c.name = g.name + ' (copy)'; c.created = new Date().toISOString(); gmList().unshift(c); gmSave(c); renderGames(); toast('Game copied'); },
+  'gm-dup':b => { const g = gmById(b.dataset.id); if (!g) return; const c = clone(g); c.id = 'gm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); c.name = g.name + ' (copy)'; c.created = new Date().toISOString(); if (c.relay) c.relay.live = null; gmList().unshift(c); gmSave(c); renderGames(); toast('Game copied'); },
   'gm-del':async b => { const g = gmById(b.dataset.id); if (!g || !await confirmBox('Delete this game?', `“${g.name}” will be removed. The questions stay in your bank.`, 'Delete', true)) return; S.games = gmList().filter(x => x !== g); if (S.ui.gameId === g.id) S.ui.gameId = ''; gmSave(); renderGames(); toast('Game deleted'); },
   'gm-mode':b => { const g = gmCur(); if (!g) return; g.mode = b.dataset.m; gmSave(g); renderGames(); const x = $(`#games-root .gm-mp[data-m="${b.dataset.m}"]`); if (x) x.focus(); },
-  'gm-team-add':() => { const g = gmCur(); if (!g || g.teams.length >= 6) return; const used = new Set(g.teams.map(t => t.color)); const [name, color] = GM_TEAMS.find(([, c]) => !used.has(c)) || GM_TEAMS[g.teams.length]; g.teams.push({name, color}); gmSave(g); renderGames(); const f = $(`#games-root [data-gm-team="${g.teams.length - 1}"]`); if (f){ f.focus(); f.select(); } },
+  'gm-team-add':() => { const g = gmCur(); if (!g || g.teams.length >= GM_MAX_TEAMS) return; const used = new Set(g.teams.map(t => t.color)); const [name, color] = GM_TEAMS.find(([, c]) => !used.has(c)) || GM_TEAMS[g.teams.length % GM_TEAMS.length]; g.teams.push(g.mode === 'relay' ? {name:'Group ' + (g.teams.length + 1), color} : {name, color}); gmSave(g); renderGames(); const f = $(`#games-root [data-gm-team="${g.teams.length - 1}"]`); if (f){ f.focus(); f.select(); } },
   'gm-team-del':b => { const g = gmCur(); if (!g || g.teams.length <= 2) return; g.teams.splice(+b.dataset.i, 1); gmSave(g); renderGames(); },
   'gm-cat-add':() => { const g = gmCur(); if (!g || g.cats.length >= 6) return; g.cats.push({name:'Category ' + (g.cats.length + 1), topic:'', tiles:Array(g.rows).fill(null)}); gmSave(g); renderGames(); const f = $(`#games-root [data-gm-cat="${g.cats.length - 1}"]`); if (f){ f.focus(); f.select(); } },
   'gm-cat-del':async b => { const g = gmCur(); if (!g) return; const c = g.cats[+b.dataset.i]; if (c.tiles.some(Boolean) && !await confirmBox('Remove this category?', `“${c.name}” and its ${c.tiles.filter(Boolean).length} questions come off the board.`, 'Remove', true)) return; g.cats.splice(+b.dataset.i, 1); gmSave(g); renderGames(); },
@@ -393,6 +395,7 @@ function gpInst(t, key){
 }
 const gpTileKey = cur => cur.c + ',' + cur.r;
 function gpOpen(g){
+  if (g && g.mode === 'relay') return rlOpen(g);
   gmNorm(g); if (!gmCount(g)){ toast('Add some questions to the board first', 'error'); return; }
   if (GM.play) gpClose();
   const order = gpOrder(g), doubles = new Set();
@@ -465,6 +468,7 @@ function gpRender(){
 }
 // On the projector the question and its choices grow to fill the screen without scrolling
 function gpFit(){
+  if (GM.play && GM.play.mode === 'relay') return rlFit();
   const P = GM.play, st = $('#gp-stage'); if (!st) return;
   if (!P || !P.cur || P.done){ st.style.removeProperty('--gps'); return; }
   const fits = s => { st.style.setProperty('--gps', s); return st.scrollHeight <= st.clientHeight + 1; };
@@ -627,11 +631,13 @@ document.addEventListener('keydown', e => {
   const k = e.key;
   if ((e.ctrlKey || e.metaKey) && /^[bkzy]$/i.test(k)){ e.preventDefault(); e.stopPropagation(); return; } // keep the app's shortcuts from acting behind the game
   const tag = e.target.tagName; if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-  const dig = /^Digit[1-6]$/.test(e.code) ? +e.code.slice(5) : /^[1-6]$/.test(k) ? +k : 0;
+  const dig = /^Digit[1-8]$/.test(e.code) ? +e.code.slice(5) : /^[1-8]$/.test(k) ? +k : 0;
   if (k === 'Escape'){ e.preventDefault(); e.stopPropagation();
+    if (P.mode === 'relay' && P.panel){ rlPanel(false); gpFocus('#rl-acts .btn.primary') || gpFocus('#gp-stage .btn.primary') || gpFocus('#gp-stage .btn'); return; }
     if (P.cur && P.mode === 'board'){ ACT['gp-back'](); return; }
     if (Date.now() - GM.escAt < 2500 || P.done){ gpClose(); return; } GM.escAt = Date.now(); toast('Press Esc again to leave the game'); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (P.mode === 'relay'){ rlKey(e); return; }
   if (dig && dig <= P.g.teams.length){ e.preventDefault(); if (P.mode === 'board') gpAward(dig - 1, e.shiftKey ? -1 : 1); else gpMark(dig - 1); return; }
   if (k === 'f' || k === 'F'){ e.preventDefault(); ACT['gp-full'](); return; }
   if ((k === 't' || k === 'T') && P.cur && +P.g.opts.timer > 0 && P.cur.winner == null){ e.preventDefault(); ACT['gp-timer'](); return; }

@@ -409,8 +409,25 @@ const progPages = list => (Array.isArray(list) ? list : []).filter(Array.isArray
 function progClean(rows){
   if (!Array.isArray(rows)) return [];
   const t = (v, n) => String(v == null ? '' : v).replace(/^'/, '').trim().slice(0, n), n = v => Math.max(0, Math.floor(+v) || 0);
-  return rows.filter(Array.isArray).map(r => { let d = {}; try { d = JSON.parse(t(r[15], 50000)) || {}; } catch {}
-    return {at:t(r[0], 40), dev:t(r[1], 40), nm:t(r[4], 60), w:n(r[5]), n:n(r[6]), f:n(r[7]), r:n(r[8]), s:n(r[9]), k:n(r[10]), m:n(r[11]), c:t(r[12], 40), cp:n(r[13]), on:t(r[14], 120), ps:isObj(d.ps) ? d.ps : {}, g:n(d.g), gn:n(d.gn), sk:n(d.sk), md:t(d.mode, 10)}; }).filter(x => x.nm);
+  const list = rows.filter(Array.isArray).map(r => { let d = {}; try { d = JSON.parse(t(r[15], 50000)) || {}; } catch {}
+    const nm = t(r[4], 60), pm = /^(.*?\S)\s*\[([^\[\]]{1,40})\]$/.exec(nm);
+    return {at:t(r[0], 40), dev:t(r[1], 40), nm:pm ? pm[1] : nm, per:pm ? pm[2].trim() : '', w:n(r[5]), n:n(r[6]), f:n(r[7]), r:n(r[8]), s:n(r[9]), k:n(r[10]), m:n(r[11]), c:t(r[12], 40), cp:n(r[13]), on:t(r[14], 120), ps:isObj(d.ps) ? d.ps : {}, g:n(d.g), gn:n(d.gn), sk:n(d.sk), md:t(d.mode, 10)}; }).filter(x => x.nm);
+  const best = new Map(); list.forEach(r => { const k = r.dev + '|' + r.nm.toLowerCase(), b = best.get(k); if (!b || (Date.parse(r.at) || 0) > (Date.parse(b.at) || 0)) best.set(k, r); });
+  return [...best.values()];
+}
+// Class periods: on a page that lists them, each student picks one. The menu keeps every period on your list, even before anyone starts.
+const progPerLabel = x => /^\d{1,2}[A-Za-z]?$/.test(x) ? 'Period ' + x : x;
+function progPers(){
+  const c = new Map(); ppPers(S.meta.periods).forEach(x => c.set(progPerLabel(x), 0));
+  let none = 0; PROG.rows.forEach(r => { if (r.per) c.set(r.per, (c.get(r.per) || 0) + 1); else none++; });
+  const list = [...c.entries()].map(([v, n]) => ({v, n})).sort((a, b) => a.v.localeCompare(b.v, undefined, {numeric:true, sensitivity:'base'}));
+  const want = S.ui.pper || '', sel = want === '-' ? (none && list.length ? '-' : '') : list.some(x => x.v === want) ? want : '';
+  return {list, none, sel, rows:sel === '-' ? PROG.rows.filter(r => !r.per) : sel ? PROG.rows.filter(r => r.per === sel) : PROG.rows};
+}
+function progPerHTML(){
+  const P = progPers(), n = PROG.rows.length, st = k => `${k} student${k === 1 ? '' : 's'}`;
+  if (!P.list.length) return n ? '<p class="help m-0">To see one class period at a time, list your class periods under Live progress when you make a practice page. Students pick theirs when they start.</p>' : '';
+  return `<label class="fld"><span class="fld-l">Class period</span><select class="inp" id="prog-per"><option value=""${P.sel ? '' : ' selected'}>All periods · ${st(n)}</option>${P.list.map(x => `<option value="${esc(x.v)}"${P.sel === x.v ? ' selected' : ''}>${esc(x.v)} · ${st(x.n)}</option>`).join('')}${P.none ? `<option value="-"${P.sel === '-' ? ' selected' : ''}>No period given · ${st(P.none)}</option>` : ''}</select></label>`;
 }
 async function progFetch(){
   const url = heatURL(); if (!url || PROG.busy) return false; PROG.busy = true; PROG.tried = Date.now();
@@ -444,7 +461,8 @@ function progSideHTML(){
   return `<p class="help m-0">See how students are doing on a practice page while they work. On a page with live progress turned on, students type their name when they start, and their page sends their progress to your ratings sheet.</p>
     <div class="card card-b grid gap-2" id="prog-status">${progStatusHTML()}</div>
     ${pages.length ? `<label class="fld"><span class="fld-l">Practice page</span><select class="inp" id="prog-set">${pages.map(x => `<option value="${esc(x.id)}"${x.id === PROG.set ? ' selected' : ''}>${esc(x.t)} · ${x.n} student${x.n === 1 ? '' : 's'}</option>`).join('')}</select></label>` : ''}
-    ${PROG.rows.length > 1 ? `<div class="grid gap-1"><span class="fld-l">Sort students by</span><div class="seg" role="group" aria-label="Sort students by">${[['name', 'Name'], ['prog', 'Progress'], ['active', 'Last active']].map(([k, l]) => `<button data-act="prog-sort" data-v="${k}" aria-pressed="${(S.ui.psort || 'name') === k}">${l}</button>`).join('')}</div></div>` : ''}`;
+    <div id="prog-per-w" class="grid gap-2">${progPerHTML()}</div>
+    ${PROG.rows.length > 1 ? `<div class="grid gap-1"><span class="fld-l">Sort students by</span><div class="seg${PROG.rows.some(r => r.per) ? ' seg-4' : ''}" role="group" aria-label="Sort students by">${[['name', 'Name'], ['prog', 'Progress'], ['active', 'Last active']].concat(PROG.rows.some(r => r.per) ? [['per', 'Period']] : []).map(([k, l]) => `<button data-act="prog-sort" data-v="${k}" aria-pressed="${(S.ui.psort || 'name') === k}">${l}</button>`).join('')}</div></div>` : ''}`;
 }
 const progStack = c => { const n = c.f + c.r + c.s + c.k; return n ? `<div class="pg-stack" role="img" aria-label="${c.f} right on the first try, ${c.r} right later, ${c.s} answer shown, ${c.k} skipped">${[['f', c.f], ['r', c.r], ['s', c.s], ['k', c.k]].map(([k, v]) => v ? `<span class="pg-s-${k}" style="flex:${v}"></span>` : '').join('')}</div>` : ''; };
 function progMainHTML(){
@@ -453,21 +471,23 @@ function progMainHTML(){
   if (PROG.err === 'old' || +heatCfg().v === 1) return emptyState('users', 'One quick update first', 'Live progress needs the new version of your ratings sheet’s script. Updating takes about 2 minutes, and the sheet’s web address stays the same, so links you already shared keep working.', '<button class="btn primary" data-act="flag-update">Update the sheet…</button>', tint);
   if (!PROG.at) return PROG.err ? emptyState('users', 'Not live right now', esc(PROG.err), '<button class="btn primary" data-act="prog-refresh">Try again</button>', tint) : '<p class="help m-0">Loading live progress…</p>';
   if (!PROG.pages.length) return emptyState('users', 'No live progress yet', 'Make a practice page with “Show me each student’s progress live” turned on, and share its link. Students show up here as soon as they type their name and start.', '<button class="btn primary" data-act="practice">Make a practice page…</button>', tint);
-  const pg = PROG.pages.find(x => x.id === PROG.set) || PROG.pages[0], rows = PROG.rows.slice(), sort = S.ui.psort || 'name';
-  const frac = r => { const o = progOf(r); return o.b ? o.a / o.b : 0; };
-  rows.sort(sort === 'prog' ? (a, b) => frac(b) - frac(a) || a.nm.localeCompare(b.nm) : sort === 'active' ? (a, b) => String(b.at).localeCompare(String(a.at)) : (a, b) => a.nm.localeCompare(b.nm, undefined, {sensitivity:'base'}));
-  if (!rows.length) return `<h2 class="pg-h">${esc(pg.t)}</h2>` + emptyState('users', 'No one has started yet', 'Students show up here as soon as they open the page, type their name and start.', '', tint);
+  const pg = PROG.pages.find(x => x.id === PROG.set) || PROG.pages[0], PP = progPers(), sel = PP.sel, rows = PP.rows.slice(), sort = S.ui.psort || 'name';
+  const frac = r => { const o = progOf(r); return o.b ? o.a / o.b : 0; }, byName = (a, b) => a.nm.localeCompare(b.nm, undefined, {sensitivity:'base'});
+  rows.sort(sort === 'prog' ? (a, b) => frac(b) - frac(a) || a.nm.localeCompare(b.nm) : sort === 'active' ? (a, b) => String(b.at).localeCompare(String(a.at)) : sort === 'per' ? (a, b) => (a.per || '\uffff').localeCompare(b.per || '\uffff', undefined, {numeric:true, sensitivity:'base'}) || byName(a, b) : byName);
+  if (!PROG.rows.length) return `<h2 class="pg-h">${esc(pg.t)}</h2>` + emptyState('users', 'No one has started yet', 'Students show up here as soon as they open the page, type their name and start.', '', tint);
+  const selName = sel === '-' ? 'No period given' : sel;
+  if (!rows.length) return `<h2 class="pg-h">${esc(pg.t)}</h2>` + emptyState('users', `No one from ${esc(selName)} has started yet`, `Students show up here as soon as they open the page, type their name and pick ${esc(selName)}. ${PROG.rows.length} other student${PROG.rows.length === 1 ? ' has' : 's have'} started.`, '<button class="btn" data-act="prog-per" data-v="">Show all periods</button>', tint);
   const act = rows.filter(progActive).length, fin = rows.filter(r => r.c || (r.n && r.w >= r.n && r.md !== 'assign')).length, done = rows.reduce((a, r) => a + r.w, 0), first = rows.reduce((a, r) => a + r.f, 0);
   const avg = rows.length ? Math.round(rows.reduce((a, r) => a + progOf(r).a, 0) / rows.length * 10) / 10 : 0, of = progOf(rows[0]).b;
   const row = r => { const o = progOf(r), pct = o.b ? Math.round(o.a / o.b * 100) : 0, on = progActive(r);
-    return `<tr${on ? ' class="pg-now"' : ''}><th scope="row"><span class="pg-nm">${esc(r.nm)}</span>${r.cp ? `<span class="chip pg-cp" title="${r.cp} answer${r.cp === 1 ? '' : 's'} matched the numbers from a copied problem, a sign of pasting it into an AI tool">${r.cp} copied</span>` : ''}</th>
+    return `<tr${on ? ' class="pg-now"' : ''}><th scope="row"><span class="pg-nm">${esc(r.nm)}</span>${!sel && r.per ? `<span class="chip pg-per">${esc(r.per)}</span>` : ''}${r.cp ? `<span class="chip pg-cp" title="${r.cp} answer${r.cp === 1 ? '' : 's'} matched the numbers from a copied problem, a sign of pasting it into an AI tool">${r.cp} copied</span>` : ''}</th>
       <td><div class="pg-bar" role="img" aria-label="${o.a} of ${o.b}"><span style="width:${pct}%"></span></div><span class="help">${o.a} of ${o.b}${r.md === 'assign' ? ' for the assignment' : ''}${r.c ? ' · <b class="tx-ok">Finished</b>' : ''}</span></td>
       <td>${r.f}${r.w ? ` <span class="help">(${Math.round(r.f / r.w * 100)}%)</span>` : ''}</td><td>${r.r}</td><td>${r.s}</td><td>${r.md === 'assign' ? r.sk : r.k}</td><td>${r.m} min</td>
       <td><span class="pg-act${on ? ' on' : ''}">${on ? 'Working now' : esc(progAgo(r.at))}</span></td><td class="pg-on">${r.on ? esc(r.on) : '<span class="help">—</span>'}</td></tr>`; };
   // the problems the class is missing: right only after more tries, answer shown, or skipped
   const m = new Map(); rows.forEach(r => Object.entries(r.ps || {}).forEach(([id, v]) => { const c = m.get(id) || {f:0, r:0, s:0, k:0}; if (c[v] != null) c[v]++; m.set(id, c); }));
   const miss = [...m.entries()].map(([id, c]) => ({id, c, n:c.f + c.r + c.s + c.k, x:c.r + c.s + c.k})).filter(x => x.x > 0).sort((a, b) => b.x / b.n - a.x / a.n || b.x - a.x).slice(0, 12);
-  return `<div class="flex items-baseline gap-3 flex-wrap"><h2 class="pg-h">${esc(pg.t)}</h2><span class="help">${rows.length} student${rows.length === 1 ? '' : 's'}</span></div>
+  return `<div class="flex items-baseline gap-3 flex-wrap"><h2 class="pg-h">${esc(pg.t)}</h2><span class="help">${sel ? `<b>${esc(selName)}</b> · ` : ''}${rows.length} student${rows.length === 1 ? '' : 's'}${sel ? ` <button class="underline ml-1" data-act="prog-per" data-v="">Show all periods</button>` : ''}</span></div>
     <div class="pg-sum">${[[act, 'working now'], [fin, 'finished'], [`${avg} of ${of}`, 'done on average'], [done ? Math.round(first / done * 100) + '%' : '—', 'right on the first try']].map(([v, l]) => `<div class="pg-stat"><b>${v}</b><span>${l}</span></div>`).join('')}</div>
     <div class="card" style="overflow:auto"><table class="gtab w-full pg-tab"><thead><tr><th scope="col">Student</th><th scope="col">Progress</th><th scope="col">Right on first try</th><th scope="col">Right later</th><th scope="col">Answer shown</th><th scope="col">Skipped</th><th scope="col">Time</th><th scope="col">Last active</th><th scope="col">Now on</th></tr></thead><tbody>${rows.map(row).join('')}</tbody></table></div>
     ${miss.length ? `<div class="card" style="overflow:auto"><div class="card-h"><span>Problems students are missing</span><span class="help">Right only after more tries, answer shown, or skipped</span></div><table class="gtab w-full pg-tab"><thead><tr><th scope="col">Problem</th><th scope="col">Right on first try</th><th scope="col">Right later</th><th scope="col">Answer shown</th><th scope="col">Skipped</th><th scope="col"><span class="sr-only">Chart</span></th></tr></thead><tbody>${miss.map(x => { const q = S.bank.find(b => b.id === x.id); return `<tr><th scope="row">${q ? `<button class="underline text-left" data-act="go-q" data-id="${esc(q.id)}">${esc(q.title || 'Untitled question')}</button>` : '<span class="help">A problem no longer in your bank</span>'}</th><td>${x.c.f}</td><td>${x.c.r}</td><td>${x.c.s}</td><td>${x.c.k}</td><td>${progStack(x.c)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}`;
@@ -480,16 +500,19 @@ function renderDataProgress(){
 // redraw after new data, but leave the page picker alone while it's being used
 function progPaint(){
   if (S.ui.ws !== 'data' || (S.ui.dview || 'q') !== 'p') return;
-  if (document.activeElement && document.activeElement.id === 'prog-set'){ $('#data-main').innerHTML = progMainHTML(); const st = $('#prog-status'); if (st) st.innerHTML = progStatusHTML(); return; }
+  const fa = document.activeElement && document.activeElement.id;
+  if (fa === 'prog-set' || fa === 'prog-per'){ $('#data-main').innerHTML = progMainHTML(); const st = $('#prog-status'); if (st) st.innerHTML = progStatusHTML(); const pw = $('#prog-per-w'); if (pw && fa !== 'prog-per') pw.innerHTML = progPerHTML(); return; }
   renderData();
 }
 function progSchedule(){ clearTimeout(PROG.timer); PROG.timer = setTimeout(progTick, 20000); }
 async function progTick(){ if (S.ui.ws !== 'data' || (S.ui.dview || 'q') !== 'p') return; if (!document.hidden && heatURL()){ await progFetch(); progPaint(); } progSchedule(); }
 function progGo(id){ S.ui.dview = 'p'; if (id) PROG.want = id; if (id && id !== PROG.set){ PROG.set = id; PROG.rows = []; PROG.at = ''; PROG.tried = 0; } setWs('data'); const m = $('#data-main'); if (m && m.parentElement) m.parentElement.scrollTop = 0; }
 document.addEventListener('visibilitychange', () => { try { if (!document.hidden && S.ui.ws === 'data' && S.ui.dview === 'p' && Date.now() - (PROG.tried || 0) > 15000) progTick(); } catch {} });
+document.addEventListener('change', e => { if (e.target.id !== 'prog-per') return; S.ui.pper = e.target.value; saveSoon(); progPaint(); });
 document.addEventListener('change', e => { if (e.target.id !== 'prog-set') return; PROG.set = PROG.want = e.target.value; PROG.rows = []; PROG.at = ''; PROG.tried = 0; const p = progFetch(); progPaint(); p.then(progPaint); });
 Object.assign(ACT, {
   'prog-refresh':async () => { await progFetch(); progPaint(); },
   'prog-sort':b => { S.ui.psort = b.dataset.v; saveSoon(); progPaint(); },
+  'prog-per':b => { S.ui.pper = b.dataset.v || ''; saveSoon(); renderData(); const f = $('#prog-per'); if (f) f.focus(); },
   'prog-go':b => progGo(b.dataset.id || ''),
 });
