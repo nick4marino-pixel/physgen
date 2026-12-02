@@ -1813,7 +1813,7 @@ const CMDS = [
   ['Go to grading', 'ws grade enter answers', () => setWs('grade')], ['Go to the test library', 'ws lib saved tests', () => setWs('lib')], ['Go to data', 'ws data analysis results', () => setWs('data')], ['Go to review games', 'ws games review game play quiz race board kahoot blooket gimkit', () => setWs('games')], ['New review game', 'game make create board quiz race', () => { setWs('games'); gmNewDialog(); }],
   ['Add a question', 'new create', () => { setWs('bank'); ACT['add-q'](); }],
   ['Give the test in Google Classroom (Forms quiz)', 'google classroom forms quiz online assign lms', () => classroomDialog()],
-  ['Student practice page (self-checking, new numbers each try)', 'practice online students link self check mastery', () => practiceDialog()],
+  ['Student practice page (self-checking, solo or in groups)', 'practice online students link self check mastery study group', () => practiceDialog()],
   ['Board problem: a random problem to put up for the class', 'board random review warm up project projector bell ringer', () => boardOpen()],
   ['New numbers for the whole test', 'reroll values randomize', () => ACT['rr-all']()],
   ['Starter drafts by standard', 'draft steels', () => ACT['draft-dialog']()],
@@ -2579,7 +2579,7 @@ const HELP = {
     ['Review game for one unit', 'Pick a single unit and the game’s categories become kinds of questions (calculations, concepts, true or false) instead of units.'],
     ['Backup status', 'The line under the greeting and the dot on the Backup button show when you last backed up. Green means a backup in the last two weeks or a linked sync file. Orange means it’s time.'],
     ['Board problem', 'Click Board problem (or press Ctrl+B) to put a random problem with new numbers on the projector, with a timer, a class tally and the answer.'],
-    ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and mastery after enough right in a row.'],
+    ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and mastery after enough right in a row. They can also study with a group: everyone who types the same group code gets the same problems with the same numbers.'],
   ]],
   bank:['Question bank', [
     ['Symbols and formatting', 'Click into any text box in the editor and a small bar pops up right above it with bold, italic, subscripts, variables like {m}, blanks and physics symbols. More opens the full set.'],

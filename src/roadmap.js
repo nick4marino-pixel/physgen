@@ -178,7 +178,7 @@ function renderHome(){
       <div class="hm-wh"><h2 id="hm-wk">Teaching</h2><select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${units.map(t => `<option value="${esc(t)}"${t === u ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span></div>
       <div class="hm-steps">
         ${step(1, 'Warm up', A('bell', 'bell', 'Bell ringer', 'Review, new numbers', du) + A('board', 'board', 'Board problem', 'Projector and timer'))}
-        ${step(2, 'Practice', A('doc-new', 'hw', 'Homework set', 'Answers at the back', ' data-t="homework"' + du) + A('practice', 'practice', 'Practice page', 'Self-checking link', du))}
+        ${step(2, 'Practice', A('doc-new', 'hw', 'Homework set', 'Answers at the back', ' data-t="homework"' + du) + A('practice', 'practice', 'Practice page', 'Solo or in groups', du))}
         ${step(3, 'Review', A('gm-new', 'game', 'Review game', 'For the projector', du) + A('study-guide', 'guide', 'Study guide', 'Mild, medium, spicy', du))}
         ${step(4, 'Test', `<button class="btn primary hm-new" data-act="doc-new" data-t="test"${du}>${homeIc('test')}New test</button><small class="hm-note">Versions, class level and question mix in one step</small>`, ' hm-test')}
         ${step(5, 'Grade and reteach', A('ws', 'grade', 'Grade a test', 'Type, scan or import', ' data-ws="grade"') + (hasRes ? A('reteach', 'reteach', 'Reteach quiz', 'On the weakest standards') : ''))}
