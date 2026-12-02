@@ -13,7 +13,7 @@ function heatClean(o){
   return out;
 }
 function heatNormURL(u){ u = String(u || '').trim().replace(/[?#].*$/, ''); return u; }
-function heatScript(){ return `// PhysGen: student heat ratings, mistake reports and live progress, version 2
+function heatScript(setup){ const SK = /^[a-f0-9]{32,64}$/.test(String(setup || '')) ? String(setup) : ''; return `// PhysGen: student heat ratings, mistake reports, live progress and teacher sign-in, version 3
 // A new sheet:
 // 1. Paste this into Extensions > Apps Script in a new Google Sheet (replace what is there) and save.
 // 2. Deploy > New deployment > Select type: Web app. Execute as: Me. Who has access: Anyone. Deploy and authorize.
@@ -23,7 +23,9 @@ function heatScript(){ return `// PhysGen: student heat ratings, mistake reports
 // Ratings arrive with no names: only a random code for each device, the question and the rating.
 // Mistake reports carry what the student wrote, their numbers and their answer, and a name only if they typed one.
 // Live progress keeps one row for each student on each practice page that has it turned on, with the name they typed.
-const VERSION = 2;
+// Teacher sign-in: the hidden Sync tab keeps each teacher's PhysGen work, locked (encrypted) with that teacher's sign-in
+// code on their own computer before it is sent. The sheet never sees a code, so the work can't be read without one.
+const VERSION = 3;
 const SHEET = 'Ratings';
 const REPORTS = 'Mistake reports';
 const PROGRESS = 'Progress';
@@ -31,6 +33,12 @@ const LEVELS = ['mild', 'medium', 'spicy'];
 const WHERE = ['problem', 'solution'];
 const RHEAD = ['Time', 'Device', 'Practice set', 'Question id', 'Question', 'Rating'];
 const FHEAD = ['Time', 'Device', 'Practice page', 'Question id', 'Question', 'Mistake in', 'What the student says', 'Their numbers', 'Their answer', 'How it went', 'Name', 'Version'];
+const SYNC = 'Sync';
+const SHEAD = ['Code key', 'Saved', 'Device', 'Revision', 'Part', 'Parts', 'Check', 'Data'];
+// Only the person who pasted this script into the sheet can make the first sign-in code
+const SETUP = '${SK}';
+const KEY_ = /^[a-f0-9]{64}$/, REV_ = /^[\\w-]{6,40}$/, B64_ = /^[A-Za-z0-9+\\/=.]*$/;
+const CHUNK = 45000, MAXD = 12000000, MAXROWS = 20000;
 const PHEAD = ['Updated', 'Device', 'Page id', 'Practice page', 'Name', 'Done', 'Problems', 'Right on first try', 'Right later', 'Answer shown', 'Skipped', 'Minutes', 'Finished', 'Copied numbers', 'Now on', 'Detail'];
 
 function sheet_(name, head){
@@ -57,6 +65,8 @@ function doPost(e){
   try {
     const d = JSON.parse(e.postData.contents);
     if (!d || d.app !== 'physgen') return out_({ok:false});
+    if (d.a === 'sync') return out_(syncPut_(d));
+    if (d.a === 'drop') return out_(syncDrop_(d));
     const now = new Date(), dev = clean_(d.dev, 40);
     const rows = (Array.isArray(d.r) ? d.r : []).slice(0, 50)
       .filter(x => x && LEVELS.indexOf(x.l) >= 0 && ID_.test(String(x.q)))
@@ -97,7 +107,8 @@ function putProgress_(row){
 // ?a=p lists the practice pages with live progress, and with &set= the progress of everyone on that page.
 function doGet(e){
   const p = (e && e.parameter) || {};
-  if (p.a === 'v') return out_({ok:true, app:'physgen-ratings', v:VERSION}, p.callback);
+  if (p.a === 'v'){ const y = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SYNC); return out_({ok:true, app:'physgen-ratings', v:VERSION, sync:true, acct:!!(y && y.getLastRow() > 1)}, p.callback); }
+  if (p.a === 's'){ try { return out_(syncGet_(p), p.callback); } catch (err){ return out_({ok:false, app:'physgen-ratings', v:VERSION, why:'busy'}, p.callback); } }
   if (p.a === 'p') return out_(progress_(String(p.set || '')), p.callback);
   const s = sheet_(SHEET, RHEAD), n = s.getLastRow(), latest = {};
   if (n > 1) s.getRange(2, 1, n - 1, 6).getValues().forEach(r => { latest[r[1] + '|' + r[3]] = [String(r[3]), String(r[5])]; });
@@ -124,6 +135,95 @@ function progress_(want){
     }
   }
   return {ok:true, app:'physgen-ratings', v:VERSION, now:new Date().toISOString(), pages:Object.keys(pages).map(k => [k, pages[k].t, pages[k].n, pages[k].at ? new Date(pages[k].at).toISOString() : '']), progress:rows};
+}
+
+// ---------- Teacher sign-in: each teacher's work, in one or more rows of the hidden Sync tab ----------
+function syncSheet_(){
+  const ss = SpreadsheetApp.getActiveSpreadsheet(); let s = ss.getSheetByName(SYNC);
+  if (!s){
+    s = ss.insertSheet(SYNC); s.appendRow(SHEAD); s.setFrozenRows(1);
+    try { if (s.getMaxColumns() > SHEAD.length) s.deleteColumns(SHEAD.length + 1, s.getMaxColumns() - SHEAD.length); } catch (e) {}
+    try { s.hideSheet(); } catch (e) {}
+  }
+  return s;
+}
+// The rows that hold one teacher's work, top to bottom
+function syncRows_(s, k){
+  const n = s.getLastRow(), out = []; if (n < 2) return out;
+  const ks = s.getRange(2, 1, n - 1, 1).getValues();
+  for (let i = 0; i < ks.length; i++) if (String(ks[i][0]) === k) out.push(i + 2);
+  return out;
+}
+// Neighboring rows as runs of [first row, how many]
+function syncRuns_(rows){
+  const runs = [];
+  rows.forEach(r => { const last = runs[runs.length - 1]; if (last && last[0] + last[1] === r) last[1]++; else runs.push([r, 1]); });
+  return runs;
+}
+function syncHead_(s, rows){
+  const r = s.getRange(rows[0], 1, 1, SHEAD.length - 1).getValues()[0];
+  return {rev:String(r[3]), saved:r[1] instanceof Date ? r[1].toISOString() : String(r[1]), dev:String(r[2]), parts:Math.max(0, Math.floor(+r[5]) || 0), check:String(r[6])};
+}
+function hex_(v){ return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(v), Utilities.Charset.UTF_8).map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join(''); }
+// A teacher proves it's them by typing their own code again, and can then add or remove a colleague's code
+function syncCan_(s, by, auth){
+  if (!KEY_.test(by) || !auth) return false;
+  const rows = syncRows_(s, by); if (!rows.length) return false;
+  const c = syncHead_(s, rows).check; return KEY_.test(c) && c === hex_(auth);
+}
+function syncPut_(d){
+  const k = String(d.k || ''), rev = String(d.rev || ''), base = String(d.base || ''), data = typeof d.d === 'string' ? d.d : null, check = String(d.check || '');
+  if (!KEY_.test(k) || !REV_.test(rev) || data === null || data.length > MAXD || !B64_.test(data)) return {ok:false, app:'physgen-ratings', why:'bad'};
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const s = syncSheet_(), rows = syncRows_(s, k), head = rows.length ? syncHead_(s, rows) : null;
+    if (!head){
+      if (base) return {ok:false, app:'physgen-ratings', why:'gone'};
+      const first = s.getLastRow() < 2;
+      if (!((SETUP && first && String(d.setup || '') === SETUP) || syncCan_(s, String(d.by || ''), String(d.byAuth || '')))) return {ok:false, app:'physgen-ratings', why:'denied'};
+      if (!KEY_.test(check)) return {ok:false, app:'physgen-ratings', why:'bad'};
+    } else if (head.rev !== base) return {ok:false, app:'physgen-ratings', why:'conflict', rev:head.rev, saved:head.saved};
+    const parts = []; for (let i = 0; i < data.length; i += CHUNK) parts.push(data.slice(i, i + CHUNK));
+    if (s.getLastRow() + Math.max(parts.length, 1) > MAXROWS) return {ok:false, app:'physgen-ratings', why:'full'};
+    const now = new Date(), dev = text_(d.dev, 40), ck = head ? head.check : check;
+    const vals = (parts.length ? parts : ['']).map((p, i) => ["'" + k, now, dev, "'" + rev, i + 1, parts.length, "'" + ck, p ? "'" + p : '']);
+    const runs = syncRuns_(rows);
+    if (runs.length === 1 && runs[0][1] === vals.length) s.getRange(runs[0][0], 1, vals.length, SHEAD.length).setValues(vals);
+    else { put_(s, vals); runs.reverse().forEach(r => s.deleteRows(r[0], r[1])); }
+    return {ok:true, app:'physgen-ratings', v:VERSION, rev:rev, parts:parts.length};
+  } finally { lock.releaseLock(); }
+}
+function syncDrop_(d){
+  const k = String(d.k || ''), by = String(d.by || '');
+  if (!KEY_.test(k)) return {ok:false, app:'physgen-ratings', why:'bad'};
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const s = syncSheet_();
+    if (by === k || !syncCan_(s, by, String(d.byAuth || ''))) return {ok:false, app:'physgen-ratings', why:'denied'};
+    const rows = syncRows_(s, k);
+    syncRuns_(rows).reverse().forEach(r => s.deleteRows(r[0], r[1]));
+    return {ok:true, app:'physgen-ratings', v:VERSION, n:rows.length};
+  } finally { lock.releaseLock(); }
+}
+// ?a=s&k= gives one teacher's (locked) work; with &m=1, only when and where it was last saved
+function syncGet_(p){
+  const k = String(p.k || ''), o = {ok:true, app:'physgen-ratings', v:VERSION, has:false};
+  if (!KEY_.test(k)) return {ok:false, app:'physgen-ratings', v:VERSION, why:'bad'};
+  const s = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SYNC); if (!s) return o;
+  const lock = LockService.getScriptLock(); lock.waitLock(25000);
+  try {
+    const rows = syncRows_(s, k); if (!rows.length) return o;
+    const h = syncHead_(s, rows);
+    o.has = true; o.rev = h.rev; o.saved = h.saved; o.dev = h.dev; o.parts = h.parts;
+    if (p.m !== '1'){
+      const got = [];
+      syncRuns_(rows).forEach(r => s.getRange(r[0], 1, r[1], SHEAD.length).getValues().forEach(x => { if (String(x[0]) === k) got.push([+x[4] || 0, String(x[7])]); }));
+      got.sort((a, b) => a[0] - b[0]);
+      o.d = h.parts ? got.map(x => x[1]).join('') : '';
+      if (got.length < h.parts) o.partial = true;
+    }
+    return o;
+  } finally { lock.releaseLock(); }
 }
 
 function out_(o, cb){
@@ -174,7 +274,7 @@ async function heatSync(quiet){
   return ok;
 }
 async function heatSetupDialog(){
-  const h = heatCfg(), code = heatScript();
+  const h = heatCfg(), code = heatScript(csSetupKey());
   const r = await modal({title:'Set up student heat ratings', wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Students rate each practice problem <b>mild</b>, <b>medium</b> or <b>spicy</b> after they finish it, and can report a mistake in a problem. Ratings and reports go to a Google Sheet that you own. Ratings have no names attached. This takes about 3 minutes, once.</p>
     <ol class="heat-steps">
@@ -322,10 +422,10 @@ function flagStatusHTML(){
   return `<b>Check your ratings sheet</b><span class="help">${h.err ? esc(h.err) : 'Sync to see whether your sheet takes mistake reports.'}</span><div class="flex gap-2 flex-wrap"><button class="btn primary sm" data-act="heat-sync">Sync now</button><button class="btn sm" data-act="flag-update">Update the sheet…</button></div>`;
 }
 async function flagUpdateDialog(){
-  const url = heatURL(), code = heatScript();
+  const url = heatURL(), code = heatScript(csSetupKey());
   if (!url) return heatSetupDialog();
   await modal({title:'Update your ratings sheet', wide:true, body:`<div class="grid gap-3">
-    <p class="m-0">Your ratings sheet runs a short script. Its new version also takes mistake reports and live progress from students. Updating takes about 2 minutes, once. The sheet’s web address stays the same, so practice links you already shared keep working and send their reports too.</p>
+    <p class="m-0">Your ratings sheet runs a short script. Its new version also takes mistake reports and live progress from students, and keeps your work for teacher sign-in. Updating takes about 2 minutes, once. The sheet’s web address stays the same, so practice links you already shared keep working and send their reports too.</p>
     <ol class="heat-steps">
       <li><b>Open your ratings sheet</b> in Google Sheets (the one you made for PhysGen ratings), then choose <b>Extensions → Apps Script</b>.</li>
       <li><b>Replace the code.</b> Click in the code, press <b>Ctrl+A</b> to select all of it, and delete it. Paste this code in its place and press <b>Save</b>.

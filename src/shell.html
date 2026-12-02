@@ -2653,10 +2653,44 @@ html.dk .tx-bad{color:#ff8a80}html.dk .tx-warn{color:#f5c26b}html.dk .tx-good{co
 .pk-rh.pk-alt{outline:1.5px solid currentColor;outline-offset:1px;border-radius:4px;padding:0 1px}
 .lvl-tab .lvl-heat select{padding:3px 22px 3px 6px;font-size:12.5px;min-height:28px;width:100%;max-width:120px}
 </style>
+<style>
+/* teacher sign-in */
+#gate-root{display:none}
+html.gate-on body>*:not(#gate-root):not(#modal-root):not(#toast-root):not(#sr-alert):not(script):not(style){display:none!important}
+html.gate-on,html.gate-on body{background:#eef2fb}
+html.gate-on #gate-root{display:flex;min-height:100vh;min-height:100dvh;align-items:center;justify-content:center;padding:28px 16px;background:radial-gradient(1200px 600px at 20% -10%,#dbe6ff,transparent 60%),radial-gradient(900px 500px at 110% 110%,#ffe1d6,transparent 55%),#eef2fb}
+.gate-card{width:100%;max-width:430px;background:#fff;color:#1d1d1f;border-radius:20px;padding:28px 26px 22px;box-shadow:0 18px 50px rgba(20,40,90,.16),0 2px 6px rgba(20,40,90,.06);display:grid;gap:14px}
+.gate-logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:21px;letter-spacing:-.01em}
+.gate-card h1{margin:0;font-size:24px;line-height:1.2;letter-spacing:-.015em}
+.gate-code{display:flex;gap:8px;align-items:stretch}
+.gate-code .inp{flex:1;min-width:0;font-size:18px;letter-spacing:.02em}
+.gate-msg{min-height:1.4em;margin:0}
+.gate-note{margin:0;padding:10px 12px;border-radius:10px;background:#fff7e6;color:#7a4b00;font-size:14px}
+.gate-stu{margin:0}
+.gate-keep-h{margin-top:-8px}
+.gate-foot{display:grid;gap:8px;justify-items:start;border-top:1px solid #e5e5ea;padding-top:14px}
+.gate-link{background:none;border:0;padding:0;color:#0a58ca;text-decoration:underline;text-underline-offset:2px;cursor:pointer;font:inherit;font-size:14px;text-align:left}
+.gate-link:hover{color:#063f91}
+.gate-wait{width:46px;height:46px;border-radius:50%;border:4px solid #c9d6f5;border-top-color:#1f4fd8;animation:gate-spin .9s linear infinite}
+@keyframes gate-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.gate-wait{animation:none}}
+html.dk.gate-on,html.dk.gate-on body,html.dk.gate-on #gate-root{background:#111317}
+html.dk .gate-card{background:#1c1c1e;color:#f5f5f7;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+html.dk .gate-foot{border-color:#3a3a3c}
+html.dk .gate-link{color:#7fb0ff}
+html.dk .gate-note{background:#3a2a0a;color:#ffd48a}
+.cs-code{display:block;font:600 24px/1.35 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.01em;padding:14px 16px;border-radius:12px;background:#f2f6ff;border:1.5px dashed #9bb5f0;color:#10131a;text-align:center;overflow-wrap:anywhere;user-select:all}
+.cs-code.sm{display:inline-block;font-size:16px;padding:6px 10px}
+.cs-code[hidden]{display:none}
+html.dk .cs-code{background:#1f2a44;border-color:#4b6cb7;color:#f5f5f7}
+.cloud-btn[hidden]{display:none}
+@media (min-width:1600px) and (min-height:860px){.gate-card{zoom:1.25}}
+</style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
-<script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',!/^#practice=/.test(location.hash)&&(t==='dark'||(t==='auto'&&!!m&&m.matches)))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t}})()</script>
+<script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',!/^#practice=/.test(location.hash)&&(t==='dark'||(t==='auto'&&!!m&&m.matches)))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t};if(!window.__noGate&&!/^#practice=/.test(location.hash)&&!/(^|\.)(claude\.ai|claude\.site|claudeusercontent\.com)$/.test(location.hostname))document.documentElement.classList.add('gate-on')})()</script>
 </head>
 <body>
+<div id="gate-root"><div class="gate-wait" aria-hidden="true"></div></div>
 <a href="#main-start" class="skip-link" id="skip-link">Skip to the main content</a>
 <header class="sticky top-0 z-30 flex flex-wrap items-center gap-3 px-4 py-2" style="background:var(--brand);color:#fff">
   <div class="flex items-baseline gap-2 mr-2">
@@ -2674,6 +2708,7 @@ html.dk .tx-bad{color:#ff8a80}html.dk .tx-warn{color:#f5c26b}html.dk .tx-good{co
     <button class="wsbtn" data-act="ws" data-ws="data" id="ws-btn-data" aria-label="Data"><span class="ws-l" aria-hidden="true">Data</span><span class="ws-m" aria-hidden="true">Data</span><span class="ws-s" aria-hidden="true">Data</span></button>
   </nav>
   <div id="hdr-tools" class="ml-auto flex items-center gap-2">
+    <button id="cloud-btn" class="sync-state cloud-btn" data-act="cloud" hidden></button>
     <span id="save-state" role="status" class="text-[12.5px]" style="color:#c9d6ff" title="Everything is saved in this browser. Use Backup to keep a copy somewhere safe."></span>
     <button id="sync-state" class="sync-state" data-act="sync-reconnect" hidden></button>
     <button class="sync-state" data-act="search" title="Search everything (Ctrl+K)" aria-label="Search everything (Ctrl+K)" aria-keyshortcuts="Control+K"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" style="display:inline;vertical-align:-2px"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> <span class="srch-l">Search</span></button>

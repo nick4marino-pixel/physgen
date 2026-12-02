@@ -80,6 +80,7 @@ function store(k, v){
 }
 function flushStore(){
   DB.flushT = 0; const p = DB.pending; DB.pending = {};
+  if (window.__pgOut) return Promise.resolve(false);
   if (!Object.keys(p).length || !DB.db) return Promise.resolve(true);
   return idbWrite('kv', st => Object.entries(p).forEach(([k, v]) => v === undefined ? st.delete(k) : st.put(v, k)))
     .then(() => { storageOk = true; return true; })
@@ -222,16 +223,18 @@ const unitsOf = pool => [...new Set(pool.map(q => q.topic || 'General'))].sort(u
 /* ---------- persistence ---------- */
 let saveT = null;
 function saveSoon(){
+  if (window.__pgOut) return;
   $('#save-state').textContent = 'Saving…'; S.meta.savedAt = new Date().toISOString();
   clearTimeout(saveT);
   saveT = setTimeout(saveNow, 300);
 }
 function saveNow(){
   clearTimeout(saveT); saveT = 0;
+  if (window.__pgOut) return; // signing out: nothing more is saved on this computer
   if (Object.keys(TABS.inbox).length) tabsPull(true);
   {
     const ok = store(LS.bank, S.bank) & store(LS.config, S.config) & store(LS.presets, S.presets) & store(LS.ui, S.ui) & store(LS.history, S.history) & store(LS.grades, S.grades) & store(LS.headers, S.headers) & store(LS.house, S.house) & store(LS.rosters, S.rosters) & store(LS.meta, S.meta) & store(LS.adj, S.adj) & store(LS.diagrams, S.diagrams) & store(LS.games, S.games);
-    S.statsDirty = true; renderStorageMeter(); checkBackupBanner(); syncSoon(); undoTrack(); tabsSend();
+    S.statsDirty = true; renderStorageMeter(); checkBackupBanner(); syncSoon(); csSoon(); undoTrack(); tabsSend();
     $('#save-state').textContent = ok ? savedText() : 'Not saved';
   }
 }
@@ -2350,6 +2353,7 @@ async function hubDialog(){
   const card = (v, t, d, cta, primary) => `<div class="boxrow"><b>${t}</b><span class="help">${d}</span><div><button class="btn${primary ? ' primary' : ''}" data-mi-v="${v}">${cta}</button></div></div>`;
   const r = await modal({title:'Backup and share', wide:true,
     body:`<div class="grid gap-3">
+      ${CS.on || CS.grace ? card('cloud', CS.on ? 'Sign-in and sync' : 'Set up teacher sign-in', CS.on ? 'Your work is kept in your ratings sheet, locked with your sign-in code, so it’s on every computer you sign in to. Make codes for colleagues, or sign out of this computer.' : 'Until you set it up, anyone who opens PhysGen on this computer can use it. After, only teachers with a code can, and your work follows you to the smartboard.', CS.on ? 'Open sign-in and sync…' : 'Set up sign-in…', !CS.on) : ''}
       ${card('backup', 'Back up, restore, or sync everything', `Your whole workspace: questions, tests, grades, classes and settings. Includes daily restore points and the sync file. <b>${last}.</b>`, 'Open backup and restore…', true)}
       ${card('share', 'Share questions with a colleague', 'A link or a file with a test, or the units you pick. They get their own copy, and later updates reach them without replacing their own edits.', 'Share questions…')}
       ${card('docs', 'Import from slides, problem sets or tests', 'Pull problems out of Google Docs and Slides, Word, PowerPoint or PDF files. You check them before they’re added.', 'Import from documents…')}
@@ -2358,6 +2362,7 @@ async function hubDialog(){
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="0"]', root).click(); }); },
     actions:[{label:'Close', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
   if (r === 'backup') return backupDialog();
+  if (r === 'cloud') return csAccountDialog();
   if (r === 'share') return shareDialog();
   if (r === 'import') return importDialog();
   if (r === 'docs') return docImportDialog();
@@ -2713,7 +2718,9 @@ const HELP = {
   home:['Home', [
     ['What’s here', 'Home is built around the unit you’re teaching. Pick it next to “Teaching” and every button starts with that unit: bell ringer, board problem, homework, practice page, review game, study guide and new test. Below that is the test you’re working on, tests waiting for grades, and questions your results say to fix.'],
     ['Review game for one unit', 'Pick a single unit and the game’s categories become kinds of questions (calculations, concepts, true or false) instead of units.'],
-    ['Backup status', 'The line under the greeting and the dot on the Backup button show when you last backed up. Green means a backup in the last two weeks or a linked sync file. Orange means it’s time.'],
+    ['Backup status', 'The line under the greeting and the dot on the Backup button show when you last backed up. Green means a backup in the last two weeks, a linked sync file, or sign-in sync that’s working. Orange means it’s time.'],
+    ['Signing in', 'PhysGen opens only for teachers with a sign-in code. Students can open only the practice links you give them. Your work is kept in your ratings sheet, locked with your code, so when you sign in on the smartboard or another computer, everything is there, and changes on one reach the other in about a minute. The cloud button at the top shows whether you’re synced. Click it to sync now, see your code (on the computer that remembers it), make a code for a colleague, or sign out. Sign out on a shared computer when you’re done: it takes your work off that computer, and it stays safe in your sheet.'],
+    ['Two computers at once', 'If you change different things on two computers, both changes are kept. If you change the same question, test or game on both before they sync, PhysGen keeps the newer one and saves a restore point of the other first (Backup → Restore points).'],
     ['Board problem', 'Click Board problem (or press Ctrl+B) to put a random problem with new numbers on the projector, with a timer, a class tally and the answer.'],
     ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and a count of how many they’ve done and got right on the first try. Make it an assignment with a certificate, or a practice set with no certificate that goes through every problem once. Students can also study with a group: everyone who types the same group code gets the same problems with the same numbers.'],
     ['Choosing the problems', 'Under “Problems in the set”, uncheck any problem to take it out, or search to add one from anywhere in your bank. Every page you make is saved under “Your practice pages” at the top of the window. Pick one to add or remove problems or change its settings, then update it and post the new link. Students who open the new link keep their progress, and the old link keeps working with the old problems.'],
@@ -2822,6 +2829,7 @@ function tourNudge(){
 Object.assign(ACT, {simple:() => { S.ui.simple = !S.ui.simple; saveSoon(); applySimple(); if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q'; setWs(S.ui.ws); toast(S.ui.simple ? 'Simple mode on: advanced options are hidden' : 'Simple mode off: every option is showing'); },
   help:() => helpDialog(), tour:() => tourDialog(0), 'tour-skip':() => { S.meta.toured = true; saveSoon(); const n = $('#tour-nudge'); if (n) n.remove(); }});
 function backupState(){
+  if (csOn()) return 'ok'; // synced to the teacher's sheet
   if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? 'ok' : 'warn';
   const last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : 0, hasWork = S.history.length > 0 || (S.games || []).length > 0 || Object.values(S.grades).some(x => x && (x.students || []).length);
   return last && Date.now() - last < 14 * 864e5 ? 'ok' : hasWork ? 'warn' : '';
@@ -2833,7 +2841,7 @@ function checkBackupBanner(){
   const snooze = S.meta.snooze ? Date.parse(S.meta.snooze) : 0;
   const days = Math.floor((now - last) / 864e5), hasWork = S.history.length > 0 || Object.values(S.grades).some(g => g && (g.students || []).length);
   const quiet = S.meta.quiet || {};
-  const show = !quiet.backup && hasWork && now > snooze && (!S.meta.lastBackup || days >= 14);
+  const show = !quiet.backup && hasWork && now > snooze && (!S.meta.lastBackup || days >= 14) && !csOn();
   const u = S.storage || storageUsage();
   if (u.pct >= 0.75 && !(quiet.storage && u.pct < 0.95) && !(S.meta.storeSnooze && now < Date.parse(S.meta.storeSnooze) && u.pct < 0.9)){ el.hidden = false; el.className = u.pct >= 0.9 ? 'danger' : ''; el.innerHTML = `<b>Browser storage is ${Math.round(u.pct * 100)}% full.</b><span>${u.pct >= 0.9 ? 'New changes may soon fail to save.' : 'Time to trim before it fills up.'} Back up, then free up room.</span><button class="btn sm" data-act="storage">See what’s using it</button><button class="btn sm" data-act="backup">Back up now</button>${u.pct < 0.9 ? '<button class="btn sm ghost" data-act="store-snooze">Remind me in a week</button>' : ''}<button class="btn sm ghost" data-act="notif-settings">Turn off these warnings…</button><button class="banner-x" data-act="store-snooze" aria-label="Dismiss for a week" title="Dismiss for a week">✕</button>`; return; }
   el.className = '';

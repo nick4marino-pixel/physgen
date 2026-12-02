@@ -150,6 +150,7 @@ function homeUnitInfo(u){
   return [t && t[2] && t[2] !== '—' ? 'Holt ch. ' + t[2] : '', t && t[3] ? 'Walker ch. ' + t[3] : '', `${n} question${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
 }
 function homeBackup(){
+  if (CS.on) return CS.err ? `<span class="hm-warn">Not synced right now</span> <button class="linkbtn" data-act="cloud">See why</button>` : `<span class="hm-ok">Synced to your sheet</span> <button class="linkbtn" data-act="cloud">Sign-in and sync</button>`;
   if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? `<span class="hm-ok">Saving every change to ${esc(SYNC.handle.name)}</span>` : `<span class="hm-warn">Sync file paused</span> <button class="linkbtn" data-act="sync-reconnect">Turn it back on</button>`;
   const last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : 0, days = last ? Math.floor((Date.now() - last) / 864e5) : 0;
   const hasWork = S.history.length > 0 || (S.games || []).length > 0 || Object.values(S.grades).some(x => x && (x.students || []).length);
