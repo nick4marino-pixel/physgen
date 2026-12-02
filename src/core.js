@@ -90,6 +90,11 @@ const Expr = (() => {
     min:Math.min, max:Math.max, pow:Math.pow, rad:x=>x*D, deg:x=>x/D,
   });
   const CONST = Object.assign(Object.create(null), {pi:Math.PI, e:Math.E});
+  // g: every 9.8, 9.80 or 9.81 written in a formula follows the test's value of g, so one test never mixes two values.
+  // null means "as written" (tests given before g was a setting keep their exact numbers).
+  const G_LIT = /^9\.8[01]?$/;
+  let G_NOW = 9.81;
+  const gNow = sc => sc && Object.prototype.hasOwnProperty.call(sc, '__g') ? sc.__g : G_NOW;
   const WORD_OPS = {and:'&&', or:'||', not:'!'};
   const normalize = s => String(s ?? '')
     .replace(/[×·∙]/g,'*').replace(/÷/g,'/').replace(/[−–]/g,'-').replace(/≤/g,'<=').replace(/≥/g,'>=').replace(/≠/g,'!=')
@@ -100,7 +105,7 @@ const Expr = (() => {
       const c = s[i];
       if (/\s/.test(c)){ i++; continue; }
       const rest = s.slice(i); let m;
-      if ((m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(rest))){ out.push({t:'num', v:parseFloat(m[0])}); i += m[0].length; continue; }
+      if ((m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(rest))){ out.push({t:'num', v:parseFloat(m[0]), raw:m[0]}); i += m[0].length; continue; }
       if ((m = /^[A-Za-z_][A-Za-z0-9_]*/.exec(rest))){ out.push(WORD_OPS[m[0]] ? {t:'op', v:WORD_OPS[m[0]]} : {t:'id', v:m[0]}); i += m[0].length; continue; }
       if ((m = /^(\*\*|<=|>=|==|!=|&&|\|\|)/.exec(rest))){ out.push({t:'op', v:m[0] === '**' ? '^' : m[0]}); i += 2; continue; }
       if ('+-*/%^(),<>!'.includes(c)){ out.push({t:'op', v:c}); i++; continue; }
@@ -132,7 +137,7 @@ const Expr = (() => {
     function primary(){
       const t = tk[k];
       if (!t) throw new Error('Expression ends too early');
-      if (t.t === 'num'){ k++; return {t:'num', v:t.v}; }
+      if (t.t === 'num'){ k++; return G_LIT.test(t.raw || '') ? {t:'g', lit:t.v} : {t:'num', v:t.v}; }
       if (t.t === 'id'){
         k++;
         if (FN[t.v]){
@@ -158,9 +163,11 @@ const Expr = (() => {
   function ev(n, sc){
     switch (n.t){
       case 'num': return n.v;
+      case 'g': { const G = gNow(sc); return G == null ? n.lit : G; }
       case 'var':
         if (sc && hasOwn(sc, n.n)) return +sc[n.n];
         if (n.n in CONST) return CONST[n.n];
+        if (n.n === 'g'){ const G = gNow(sc); return G == null ? 9.81 : G; }
         throw new Error(`Unknown variable "${n.n}"`);
       case 'neg': return -ev(n.a, sc);
       case 'not': return ev(n.a, sc) ? 0 : 1;
@@ -193,17 +200,19 @@ const Expr = (() => {
     const out = new Set();
     const walk = n => { if (!n) return; if (n.t === 'var') out.add(n.n); if (n.a) walk(n.a); if (n.b) walk(n.b); if (n.args) n.args.forEach(walk); };
     try { walk(compile(src)); } catch {}
-    return [...out].filter(x => !(x in CONST));
+    return [...out].filter(x => !(x in CONST) && x !== 'g');
   }
   // "v0*sind(th)" -> "18·sind(35)" for worked solutions
   function substitute(src, scope){
-    return normalize(src).replace(/\b([A-Za-z_][A-Za-z0-9_]*)\b(\s*\()?/g, (m, id, call) => {
+    const G = gNow(scope);
+    return normalize(src).replace(/(^|[^\d.A-Za-z_])(9\.8[01]?)(?![\d.])/g, (m, a, lit) => a + (G == null ? lit : String(G))).replace(/\b([A-Za-z_][A-Za-z0-9_]*)\b(\s*\()?/g, (m, id, call) => {
       if (call && FN[id]) return m;
       if (scope && hasOwn(scope, id)){ const v = +scope[id]; const s = isFinite(v) ? String(+v.toPrecision(4)) : '?'; return (v < 0 ? `(${s})` : s) + (call || ''); }
+      if (id === 'g' && !call){ const v = G == null ? 9.81 : G; return String(v); }
       return m;
     }).replace(/\*/g, '·').replace(/\s+/g, ' ').trim();
   }
-  return { evaluate:(src, scope) => ev(compile(src), scope), compile, identifiers, substitute, FUNCTIONS:Object.keys(FN), isFunction:n => !!FN[n] };
+  return { evaluate:(src, scope) => ev(compile(src), scope), compile, identifiers, substitute, FUNCTIONS:Object.keys(FN), isFunction:n => !!FN[n], setG:v => { G_NOW = v; }, getG:() => G_NOW, gNow };
 })();
 
 /* ---------- Seeded randomness ---------- */
@@ -286,11 +295,25 @@ function fmtSig(x, n, plain){
   return /e/.test(s) ? String(+s) : s;
 }
 const fmtPart = (p, plain) => p.roundMode === 'sig' ? fmtSig(p.value, p.d == null ? 3 : p.d, plain) : fmtNum(p.value, p.d, plain);
+/* ---------- One value of g per test ---------- */
+const G_DEFAULT = 9.81;
+const G_CHOICES = [['9.81', '9.81', 'Holt and Walker'], ['9.8', '9.8', 'AP Physics 1 equation sheet'], ['10', '10', 'quick estimates']];
+// cfg.g: a number, or 'asis' for tests given before g was a setting (each question keeps the g it was written with)
+function gOf(cfg){ const v = cfg && cfg.g; if (v === 'asis') return null; return v !== '' && v != null && isFinite(+v) && +v > 0 ? +v : G_DEFAULT; }
+const gStr = G => G == null ? '' : String(+(+G).toPrecision(4));
+// "g = 9.8 m/s²", "a = −9.81 m/s²", "9.8 N/kg" in text show the test's g
+function gText(s, G){
+  if (G == null || !/9\.8/.test(s)) return s;
+  const v = gStr(G);
+  return String(s).replace(/(^|[^\d.])9\.8[01]?(?=\s*(?:m\/s²|m\/s\^2|m\/s<sup>2<\/sup>|m\/s\/s|N\/kg))/g, (m, a) => a + v)
+    .replace(/(\bg\s*(?:=|≈)\s*[−-]?\s*)9\.8[01]?(?![\d.])/g, (m, a) => a + v);
+}
 function tpl(text, ctx, plain){
   const s = String(text ?? ''); const re = /\{(=?)\s*([^{}]+?)\s*\}/g;
+  const G = ctx && ctx.scope ? Expr.gNow(ctx.scope) : Expr.getG(), lit = t => gText(t, G);
   let out = '', last = 0, m;
   while ((m = re.exec(s))){
-    out += plain ? s.slice(last, m.index) : esc(s.slice(last, m.index));
+    out += plain ? lit(s.slice(last, m.index)) : esc(lit(s.slice(last, m.index)));
     let rep = null;
     try {
       if (m[1] === '='){
@@ -298,11 +321,12 @@ function tpl(text, ctx, plain){
         if (mm){ ex = mm[1]; d = +mm[2]; }
         rep = fmtNum(Expr.evaluate(ex, ctx.scope), d, plain);
       } else if (hasOwn(ctx.scope, m[2])) rep = ctx.fmt && ctx.fmt[m[2]] ? ctx.fmt[m[2]](plain) : fmtNum(ctx.scope[m[2]], ctx.dec[m[2]], plain);
+      else if (m[2] === 'g') rep = gStr(G == null ? G_DEFAULT : G);
     } catch (e){ ctx.errors && ctx.errors.push(`{${m[1]}${m[2]}}: ${e.message}`); }
     out += rep == null ? (plain ? m[0] : `<span class="tpl-err">${esc(m[0])}</span>`) : rep;
     last = re.lastIndex;
   }
-  out += plain ? s.slice(last) : esc(s.slice(last));
+  out += plain ? lit(s.slice(last)) : esc(lit(s.slice(last)));
   return plain ? stripRich(out) : rich(out).replace(/\n/g, '<br>');
 }
 
@@ -455,6 +479,7 @@ function usedNames(q){
 
 function instantiate(q, rng, cfg, opts){
   cfg = cfg || {}; opts = opts || {};
+  const G = gOf(cfg); Expr.setG(G);
   const M0 = opts.modified ? (opts.modified === true ? defaultMod() : opts.modified) : null;
   const L = levelOf(cfg);
   const M = M0 || L ? Object.assign({}, L ? {reduce:L.reduce, wordBank:L.wordBank, space:L.space} : {}, M0 ? Object.fromEntries(Object.entries(M0).filter(([, v]) => v !== false)) : {}) : null;
@@ -470,9 +495,10 @@ function instantiate(q, rng, cfg, opts){
   if (roll.err) errors.push(roll.err);
   if (roll.warn) warnings.push(roll.warn);
   const scope = roll.scope, dec = roll.dec, fmt = Object.create(null);
+  Object.defineProperty(scope, '__g', {value:G, enumerable:false, writable:true, configurable:true});
   Object.keys(roll.words || {}).forEach(n => { const w = roll.words[n]; fmt[n] = () => w; });
   const ctx = {scope, dec, fmt, errors};
-  const inst = {q, id:q.id, type:q.type, title:q.title, topic:q.topic, level:heatOf(q), standards:q.standards || '', points:questionPoints(q), errors, warnings, modified:mod, constraintWarn:!!roll.warn,
+  const inst = {g:G, q, id:q.id, type:q.type, title:q.title, topic:q.topic, level:heatOf(q), standards:q.standards || '', points:questionPoints(q), errors, warnings, modified:mod, constraintWarn:!!roll.warn,
     vars:(q.vars||[]).filter(v => hasOwn(scope, v.name)).map(v => ({name:v.name, value:scope[v.name], d:dec[v.name], unit:isWordVar(v) ? '' : v.unit || '', word:roll.words && hasOwn(roll.words, v.name) ? roll.words[v.name] : undefined})), fillPage:!!q.fillPage};
   if (q.type === 'numerical' && q.data && q.data.on) inst.data = dataGen(q, rng, scope, dec, errors); // lab data: a fresh table for this version
   if (q.type === 'numerical'){
@@ -755,7 +781,7 @@ function refSheetHTML(cfg, own){
   const LVr = levelOf(cfg); if (LVr && LVr.ref === false) return '';
   const blocks = refBlocks(cfg), note = String(r.note || '').trim();
   if (!blocks.length && !note) return '';
-  return `<div class="refsheet${own ? ' own' : ''}"><h3>Reference sheet</h3>${blocks.length ? `<div class="ref-grid">${blocks.map(b => `<div class="ref-block"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${refLine(l)}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}${note ? `<p class="ref-note">${refLine(note)}</p>` : ''}</div>`;
+  return `<div class="refsheet${own ? ' own' : ''}"><h3>Reference sheet</h3>${blocks.length ? `<div class="ref-grid">${blocks.map(b => `<div class="ref-block"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${refLine(gText(l, gOf(cfg)))}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}${note ? `<p class="ref-note">${refLine(note)}</p>` : ''}</div>`;
 }
 const ed = (opts, path) => opts && opts.editable ? ` contenteditable="true" spellcheck="true" data-edit="${path}" class="editable"` : '';
 const edc = (opts, path, cls) => opts && opts.editable ? ` contenteditable="true" spellcheck="true" data-edit="${path}" class="editable ${cls}"` : ` class="${cls}"`;
@@ -1135,7 +1161,7 @@ function alphaIfRemoved(rows){
 }
 const alphaLabel = a => a == null ? 'Not enough data' : a >= 0.8 ? 'Good' : a >= 0.7 ? 'Acceptable' : a >= 0.6 ? 'Questionable' : 'Poor';
 // Common mistakes: wrong-answer formulas a teacher names on a question, matched against a student's number
-function instScope(inst){ const sc = Object.create(null); if (inst.data){ const D = inst.data; sc.slope = D.fit.m; sc.intercept = D.fit.b; sc.r2 = D.fit.r2; D.xs.forEach((v, i) => { sc['x' + (i + 1)] = v; }); D.ys.forEach((v, i) => { sc['y' + (i + 1)] = v; }); } (inst.vars || []).forEach(v => { sc[v.name] = v.value; }); (inst.parts || []).forEach(p => { sc['ans_' + p.label] = p.value; }); return sc; }
+function instScope(inst){ const sc = Object.create(null); if (inst && 'g' in inst) Object.defineProperty(sc, '__g', {value:inst.g, enumerable:false, writable:true, configurable:true}); if (inst.data){ const D = inst.data; sc.slope = D.fit.m; sc.intercept = D.fit.b; sc.r2 = D.fit.r2; D.xs.forEach((v, i) => { sc['x' + (i + 1)] = v; }); D.ys.forEach((v, i) => { sc['y' + (i + 1)] = v; }); } (inst.vars || []).forEach(v => { sc[v.name] = v.value; }); (inst.parts || []).forEach(p => { sc['ans_' + p.label] = p.value; }); return sc; }
 function mistakeMatch(inst, partIdx, x){
   const p = (inst.parts || [])[partIdx], list = (inst.q && inst.q.mistakes) || []; if (!p || !isFinite(x) || withinTol(p, x)) return null;
   const sc = instScope(inst);

@@ -160,7 +160,7 @@ function renderDataRatings(){
   heatApply();
   const side = $('#data-side'), main = $('#data-main'), h = heatCfg(), url = heatURL();
   const rated = S.bank.filter(q => heatInfo(q).n), total = rated.reduce((a, q) => a + heatInfo(q).n, 0);
-  const topics = [...new Set(rated.map(q => q.topic || 'No topic'))].sort();
+  const topics = [...new Set(rated.map(q => q.topic || 'No topic'))].sort(unitSort);
   const sel = (k, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span><select class="inp" data-d="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
   side.innerHTML = `<p class="help m-0">Students rate each practice problem mild, medium or spicy after they finish it. Ratings are anonymous and go to a Google Sheet you own.</p>
     <div class="card card-b grid gap-2">${url ? `<div class="flex items-center gap-2"><span class="heat-dot${h.err ? ' bad' : ''}"></span><b>Ratings sheet connected</b></div>

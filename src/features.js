@@ -9,7 +9,7 @@ const STUDY_REQ = `Requirements for full credit on every problem:
 function topicList(pool){
   const topics = [...new Set(pool.map(q => q.topic || 'General'))];
   const chapOf = t => (pool.find(q => (q.topic || 'General') === t && q.chapters) || {}).chapters || '~';
-  return topics.sort((a, b) => chapOf(a).localeCompare(chapOf(b), undefined, {numeric:true}) || a.localeCompare(b));
+  return topics.sort((a, b) => unitRank(a) - unitRank(b) || chapOf(a).localeCompare(chapOf(b), undefined, {numeric:true}) || a.localeCompare(b));
 }
 function topicPickHTML(pool, cls, checked){
   const cnt = t => pool.filter(q => (q.topic || 'General') === t).length;

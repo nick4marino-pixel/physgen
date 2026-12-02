@@ -101,7 +101,7 @@ function practiceRun(data, root){
       <ol class="pr-steps"><li>Click <b>Save certificate</b>. It downloads as a picture.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b> › <b>File</b>, and pick the picture.</li><li>Click <b>Turn in</b>.</li></ol></main>`;
   }
   const save = () => { try { st.sig = sigOf(st); localStorage.setItem(KEY, JSON.stringify(st)); const m = sticky(); localStorage.setItem(MAXK, JSON.stringify({s:Math.max(m.s || 0, st.skips || 0), f:Math.max(m.f || 0, st.flags || 0)})); } catch {} };
-  const cfg = {courseLevel:data.level || '', boxes:[], vis:{}, layout:{}, preview:Object.assign({font:'Crimson Pro', accent:'cobalt'}, data.preview || {}, {scale:100, contrast:false})};
+  const cfg = {g:data.g, courseLevel:data.level || '', boxes:[], vis:{}, layout:{}, preview:Object.assign({font:'Crimson Pro', accent:'cobalt'}, data.preview || {}, {scale:100, contrast:false})};
   const seed = () => (Math.random() * 4294967296) >>> 0;
   let cur = null, pick = st.pick || '', lastId = '';
   const strip = s => String(s).replace(/ \(±[^)]*\)/g, '');
@@ -393,7 +393,7 @@ const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter
 const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank'];
 function practiceData(qs, o){
   const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => { const c = clone(q); delete c.rubric; delete c.boxes; if (c.image && c.image.mode === 'drawing' && c.image.drawId && typeof DRAW_LIB !== 'undefined' && DRAW_LIB[c.image.drawId]){ c.image.drawing = clone(DRAW_LIB[c.image.drawId]); delete c.image.drawId; } if (o.forLink && c.image && /^data:/.test(c.image.src || '') && c.image.src.length > 40000){ c.image = {mode:'none', src:''}; } return c; });
-  return {v:1, id:o.id, title:o.title, mastery:o.mastery, level:o.level || '', assign:o.assign || null, opts:o.opts || null, rt:o.rt || '', preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items};
+  return {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, level:o.level || '', assign:o.assign || null, opts:o.opts || null, rt:o.rt || '', preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items};
 }
 async function packPractice(obj){
   const bytes = new TextEncoder().encode(JSON.stringify(obj));
@@ -423,7 +423,7 @@ function siteURL(){
 async function practiceDialog(){
   if (S.dirty) regen();
   const onDoc = [...new Set((S.gen[0] ? S.gen[0].sections.flatMap(s => s.items.map(it => it.id)) : []))].map(id => S.bank.find(q => q.id === id)).filter(Boolean);
-  const topicsAll = [...new Set(S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type)).map(q => q.topic || 'General'))].sort();
+  const topicsAll = unitsOf(S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type)));
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
   const r = await modal({title:'Student practice page', wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Students open it on any device, with no login. Each problem gets new numbers, answers are checked right away, and a topic is mastered after enough right in a row. Progress stays on the student’s device. Set attempts, hints and answer reveal under “On each problem”.</p>

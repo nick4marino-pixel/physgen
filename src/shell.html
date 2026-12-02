@@ -2145,6 +2145,27 @@ body.gp-on #toast-root{top:12px;bottom:auto}
 @media (prefers-reduced-motion:reduce){.gm-hero::before,.gp-bg i,.gp-board.gp-enter .gp-tile,.gp-q.gp-enter,.gp-cans,.gp-won,.gp-end,.gp-pb,.gp-chip.gp-dbl,.gp-ts.bump,.gp-clock.out{animation:none!important}.gp-trail,.gp-runner,.gp-tile,.gm-card,.gm-tile{transition:none!important}}
 @media print{.gp{display:none!important}}
 @media (forced-colors:active){.gp-tile,.gp-team,.gp-opt,.gm-tile{border:1px solid CanvasText}.gp-opt.right{outline:3px solid Highlight}}
+/* ---------- weekly flow: setup, links, print ---------- */
+.setup-top{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+@media (min-width:1500px){.setup-top{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+.setup-top .seg button{min-width:44px}
+.linkbtn{background:none;border:0;padding:0 1px;color:var(--brand);text-decoration:underline;text-underline-offset:2px;font:inherit;cursor:pointer;min-height:24px;display:inline-flex;align-items:center}
+.linkbtn:hover{color:var(--brand-d)}
+html.dk .linkbtn{color:#64a8ff}
+.setup-also{line-height:1.9}
+@media print{html,body,html.dk,html.dk body{background:#fff!important}}
+.dn-units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+@media (min-width:900px){.dn-units{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.dn-u{align-items:flex-start;min-height:30px;padding:3px 0;font-size:13.5px;line-height:1.3}
+.dn-u input{margin-top:2px;flex:none}
+.dn-un{font-weight:500}
+.dn-ch{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dn-mix button{white-space:nowrap}
+.dn-more>summary{cursor:pointer;font-size:13.5px;color:var(--muted);min-height:28px;display:flex;align-items:center}
+.dn-more[open]>summary{color:var(--ink)}
+.tb-pages{font-size:12.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.tb-pages:empty{display:none}
+.tb-over{color:#b45309;font-weight:700}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',t==='dark'||(t==='auto'&&!!m&&m.matches))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t}})()</script>

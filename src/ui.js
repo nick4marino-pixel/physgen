@@ -91,7 +91,7 @@ function defaultConfig(bank, bare){
   const c = {
     title:'Unit Exam: Motion, Forces & Energy', subtitle:'', course:'Physics 10 · Period 3', date:'',
     directions:'Show all work for full credit. Include units with every numerical answer. Calculators are allowed.',
-    versions:2, seed:'PHYS-10', mods:[], target:'', avoidUsed:false, samePick:true, shuffleOptions:true, includeUnmatched:true, keyDetails:false,
+    versions:2, g:String(G_DEFAULT), seed:'PHYS-10', mods:[], target:'', avoidUsed:false, samePick:true, shuffleOptions:true, includeUnmatched:true, keyDetails:false,
     selected:starterPick(bank), assign:{}, manualOrder:true, keepOrder:false,
     sections:[], // a test is one list of questions until the teacher adds sections
     header:{fields:DEFAULT_FIELDS(), logo:'', logoSize:'medium'},
@@ -198,6 +198,11 @@ function exportModal(title, fname, text, mime){
     actions:[{label:'Close', value:null}, {label:'Copy', run:async () => { toast(await copyText(text) ? 'Copied to clipboard' : 'Copy failed. Select the text and copy it manually.', 'success'); return false; }}, {label:`Download ${fname}`, kind:'primary', run:() => { download(fname, text, mime); return false; }}]});
 }
 
+/* ---------- Units in course order (Holt and Walker chapter order); other topics follow A–Z ---------- */
+const UNIT_ORDER = typeof TB_TOPICS !== 'undefined' ? TB_TOPICS.map(t => t[1]) : [];
+const unitRank = t => { const i = UNIT_ORDER.indexOf(t); return i < 0 ? 999 : i; };
+const unitSort = (a, b) => unitRank(a) - unitRank(b) || String(a).localeCompare(String(b));
+const unitsOf = pool => [...new Set(pool.map(q => q.topic || 'General'))].sort(unitSort);
 /* ---------- persistence ---------- */
 let saveT = null;
 function saveSoon(){
@@ -272,7 +277,7 @@ function showFieldbar(el){
 }
 function hideFieldbarSoon(){ setTimeout(() => { const a = document.activeElement, bar = $('#fieldbar'); if (!bar) return; if (a && (a.matches(FB_SEL) || bar.contains(a))) return; bar.hidden = true; }, 120); }
 function renderFilters(){
-  const topics = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].sort();
+  const topics = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].sort(unitSort);
   $('#f-type').innerHTML = `<option value="">All types</option>` + TYPES.map(t => `<option value="${t}"${S.ui.ftype === t ? ' selected' : ''}>${TYPE_LABEL[t]}</option>`).join('') + `<option value="graph"${S.ui.ftype === 'graph' ? ' selected' : ''}>Graphing (lab data)</option>`;
   if (S.ui.ftopic && !topics.includes(S.ui.ftopic)) S.ui.ftopic = '';
   $('#f-topic').innerHTML = `<option value="">All topics</option>` + topics.map(t => `<option value="${esc(t)}"${S.ui.ftopic === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
@@ -309,7 +314,7 @@ function renderSidebar(){
   if (g === 'none'){ box.innerHTML = `<div class="qgrp-body">${list.map(q => qItemHTML(q, g, srch)).join('')}</div>`; }
   else {
     const groups = new Map(); list.forEach(q => { const k = qGroupKey(q, g); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
-    let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => /^No /.test(a) - /^No /.test(b) || a.localeCompare(b, undefined, {numeric:true}));
+    let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
     box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
       return `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
   }
@@ -383,12 +388,12 @@ function renameRefs(q, a, b){
   (q.rubric || []).forEach(s => W(s, 'text', tx));
   return n;
 }
-const missingVars = q => { const have = new Set((q.vars || []).map(v => v.name)); return usedNames(q).filter(n => !have.has(n)); };
+const missingVars = q => { const have = new Set((q.vars || []).map(v => v.name)); return usedNames(q).filter(n => !have.has(n) && n !== 'g'); };
 
 function renderEditor(){
   const q = curQ(), ed = $('#editor');
   if (!q){ ed.innerHTML = `<div class="card card-b"><p class="m-0">No question selected. Pick one from the list or add a new one.</p></div>`; renderSample(); return; }
-  const topics = [...new Set(S.bank.map(x => x.topic).filter(Boolean))].sort();
+  const topics = [...new Set(S.bank.map(x => x.topic).filter(Boolean))].sort(unitSort);
   const partPts = q.type === 'numerical' && q.parts.length && q.parts.every(p => p.points !== '' && p.points != null);
   let h = `<div class="card"><div class="card-h"><span>Edit question</span><span class="flex gap-2"><button class="btn sm" data-act="q-retire" data-id="${esc(q.id)}" data-on="${q.retired ? 0 : 1}" title="Retired questions stay in the bank and keep their data, but new tests leave them out">${q.retired ? 'Bring back' : 'Retire'}</button><button class="btn sm ai-only" data-act="ai-fix" title="Fill in answers, add variables, write choices or explanations">${ico('sparkle', 15)} AI help</button><button class="btn sm" data-act="dup-q">Duplicate</button><button class="btn sm ghost danger" data-act="del-q" title="Delete this question" aria-label="Delete this question">${ico('trash', 16)}</button></span></div><div class="card-b grid gap-3">
     ${q.draft ? `<div class="warn-box m-0 flex flex-wrap items-center gap-2"><span><b>Starter draft.</b> Check the numbers, wording and answer, then mark it reviewed.</span><button class="btn sm ml-auto" data-act="draft-ok" data-id="${esc(q.id)}">Mark reviewed</button></div>` : ''}
@@ -568,6 +573,13 @@ function renderBank(){ renderFilters(); renderSidebar(); renderEditor(); }
 
 /* ---------- Workspace 2: generator ---------- */
 const CFG_TABS = [['questions','Questions'],['setup','Setup'],['sections','Sections'],['layout','Style'],['ref','Ref sheet'],['presets','Presets']];
+// The two choices that change every page: how many versions, and the value of g on keys and the reference sheet
+function setupTopHTML(c){
+  const gv = c.g === 'asis' ? 'asis' : String(gOf(c));
+  return `<div class="setup-top"><div class="fld"><span class="fld-l">Versions</span><div class="seg" role="group" aria-label="Number of versions">${[1,2,3,4,5,6].map(n => `<button data-act="set-versions" data-n="${n}" aria-pressed="${+c.versions === n}" title="${n === 1 ? 'One version' : n + ' versions, each with its own numbers and order'}">${n === 1 ? 'A' : 'A–' + LETTERS[n-1]}</button>`).join('')}</div></div>
+    <div class="fld"><span class="fld-l">g on keys and the reference sheet</span><div class="seg" role="group" aria-label="Value of g">${G_CHOICES.map(([v, l, d]) => `<button data-act="set-g" data-v="${v}" aria-pressed="${gv === v}" title="${esc(d)}">${l}</button>`).join('')}${c.g === 'asis' ? '<button data-act="set-g" data-v="asis" aria-pressed="true" title="This test was given before g was a setting, so each question keeps the g it was written with. Pick a value to make them all match.">As given</button>' : ''}</div></div></div>
+    <p class="help m-0 -mt-1">${c.g === 'asis' ? 'Saved before g was a setting, so it reprints exactly as given. Pick a value to make every answer use the same g.' : `Every answer, worked solution and the reference sheet use g = ${gStr(gOf(c))} m/s². Holt and Walker use 9.81; the AP Physics 1 sheet uses 9.8.`}</p>`;
+}
 function renderCfg(){
   if (S.ui.simple && S.ui.tab === 'ref') S.ui.tab = 'setup';
   if (!S.meta.pkTab){ S.meta.pkTab = 1; S.ui.tab = 'questions'; }
@@ -579,13 +591,13 @@ function renderCfg(){
     const sel = new Set(c.selected); const chosen = S.bank.filter(q => sel.has(q.id));
     const byTopic = {}; S.bank.forEach(q => (byTopic[q.topic || 'No topic'] = byTopic[q.topic || 'No topic'] || []).push(q));
     const secOpts = `<option value="">Auto</option>` + c.sections.map((s, i) => `<option value="${esc(s.id)}">${esc(s.title || 'Section ' + (i + 1))}</option>`).join('');
-    h += `${docSetupHTML(c)}
+    h += `${setupTopHTML(c)}
+      ${docSetupHTML(c)}
       ${F(docName(c) + ' title', CI('title', c.title))}
       ${F('Subtitle (optional)', CI('subtitle', c.subtitle, 'placeholder="e.g. Chapters 2–5"'))}
       <div class="grid grid-cols-2 gap-3">${F('Course or class', CI('course', c.course))}${F('Date (optional)', CI('date', c.date, 'placeholder="e.g. Dec 4"'))}</div>
       ${F('Directions for students', CT('directions', c.directions, 2))}
       <p class="help -mt-2 m-0">You can also click the title, subtitle, directions and section headings on the exam preview to edit them there.</p>
-      <div class="fld"><span class="fld-l">Number of versions</span><div class="seg" role="group" aria-label="Number of versions">${[1,2,3,4,5,6].map(n => `<button data-act="set-versions" data-n="${n}" aria-pressed="${+c.versions === n}">${n === 1 ? 'A' : 'A–' + LETTERS[n-1]}</button>`).join('')}</div></div>
       <div class="card"><div class="card-h py-2"><span>Modified versions (IEP / 504)</span><button class="btn sm" data-act="mod-add">+ Modified version</button></div><div class="card-b grid gap-3">
         ${(c.mods || []).length ? c.mods.map((m, i) => `<div class="boxrow"><div class="grid grid-cols-[70px_minmax(0,1fr)_auto_auto] gap-2 items-end">${F('Letter', CI(`mods.${i}.code`, m.code, 'class="inp mono" maxlength="4"'))}${F('Name (shown on keys)', CI(`mods.${i}.name`, m.name))}<label class="tog pb-1"><input type="checkbox" data-c="mods.${i}.on" data-kind="bool"${m.on !== false ? ' checked' : ''}>On</label>${delBtn('mod-del', i, 'Delete modified version')}</div>
           <div class="grid sm:grid-cols-2 gap-x-3">${Object.keys(MOD_FLAGS).map(k => CCHK(`mods.${i}.${k}`, m[k], MOD_FLAGS[k])).join('')}</div></div>`).join('')
@@ -732,6 +744,7 @@ function renderToolbar(){
       ${rrMenuHTML(cv)}
       <button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>
       <button class="btn sm" data-act="gen-focus" aria-pressed="${hidden}" title="${hidden ? 'Show the settings panel' : 'Hide the settings panel so the preview fills the screen'}">${hidden ? 'Show settings' : 'Full preview'}</button>
+      <span class="tb-pages" id="tb-pages" aria-live="polite"></span>
       ${menuHTML('Print', printItems, false, {right:true, sm:true})}
       <button class="btn sm primary" data-act="give-test" title="Save it, print it, and set up grading in one step">Give this ${esc(docName(S.config).toLowerCase())}…</button>
     </span></div>`;
@@ -743,7 +756,16 @@ function renderPreview(){
   const seen = new Set(); const uniq = errs.filter(e => { const k = e.id + e.msg; if (seen.has(k)) return false; seen.add(k); return true; });
   $('#gen-errors').innerHTML = uniq.length ? `<div class="${uniq.every(e => e.warn) ? 'warn-box' : 'err-box'}"><b>${uniq.length} problem${uniq.length === 1 ? '' : 's'} in the selected questions.</b><ul class="m-0 pl-5">${uniq.slice(0, 6).map(e => `<li>${e.id ? `<button class="underline" data-act="go-q" data-id="${esc(e.id)}">${esc(e.title)}</button>` : `<b>${esc(e.title)}</b>`}: ${esc(e.msg)}</li>`).join('')}</ul></div>` : '';
   $('#preview').innerHTML = !v || !v.count ? emptyState('test', 'No questions on this test yet', 'Pick questions in Setup, and check that each section’s kinds of questions and topics match them.', '', ['#3a8dff', '#0062d6']) : viewHTML(v, S.ui.view, S.ui.view === 'exam');
-  paginatePreview(); fitPaper(); decoratePreview();
+  paginatePreview(); fitPaper(); decoratePreview(); pageCountUI();
+}
+// How many sheets this view prints on, and whether anything is too tall to fit on a page
+function pageCountUI(){
+  const el = $('#tb-pages'); if (!el) return;
+  const n = $$('#preview .paper.sheet').length, over = $$('#preview .paper.sheet.over').length;
+  if (!n){ el.textContent = ''; el.removeAttribute('title'); return; }
+  const what = {exam:S.gen.length > 1 ? 'pages per student' : 'pages', sheet:'page answer sheet', key:'page key', rubric:'page rubric'}[S.ui.view] || 'pages';
+  el.innerHTML = `${over ? '<span class="tb-over" title="Something on a page is taller than the page and would be cut off. Shrink a picture or work box, or split the question.">⚠ </span>' : ''}${n} ${n === 1 ? what.replace('pages', 'page') : what}`;
+  el.title = S.ui.view === 'exam' && S.gen.length > 1 ? `Each version prints on ${n} page${n === 1 ? '' : 's'}. ${S.gen.length} versions.` : '';
 }
 function skPaper(){ const ln = (w, h = 12) => `<span class="sk" style="width:${w}%;height:${h}px"></span>`;
   return `<div class="sk-paper" aria-busy="true" aria-label="Building the test">${ln(55, 24)}${ln(30)}<span style="height:10px"></span>${ln(100, 1)}${[0, 1, 2].map(() => ln(92) + ln(78) + ln(40) + '<span style="height:12px"></span>').join('')}${ln(60, 90)}${ln(85)}${ln(70)}</div>`; }
@@ -927,6 +949,7 @@ const ACT = {
   'cfg-tab':b => { S.ui.tab = b.dataset.tab; renderCfg(); saveSoon(); },
   'cfg-set':b => { setPath(S.config, b.dataset.path, b.dataset.v); afterCfgChange(true); },
   'set-versions':b => { S.config.versions = +b.dataset.n; afterCfgChange(true); },
+  'set-g':b => { S.config.g = b.dataset.v; afterCfgChange(true); toast(b.dataset.v === 'asis' ? 'Each question keeps the g it was written with' : `Answers and the reference sheet now use g = ${b.dataset.v} m/s²`, 'success'); },
   'roll-seed':() => { S.config.seed = rollSeedWord(); afterCfgChange(true); toast(`New seed: ${S.config.seed}`); },
   'sel-all':() => { S.config.selected = S.bank.map(q => q.id); afterCfgChange(true); },
   'sel-none':() => { S.config.selected = []; afterCfgChange(true); },
@@ -1119,7 +1142,7 @@ window.addEventListener('resize', () => { if (S.ui.ws === 'gen') fitPaper(); });
 
 /* ---------- bank packs ---------- */
 async function packDialog(){
-  const topics = [...new Set(S.bank.map(q => q.topic || 'No topic'))].sort();
+  const topics = [...new Set(S.bank.map(q => q.topic || 'No topic'))].sort(unitSort);
   const r = await modal({title:'Share a bank pack', wide:true,
     body:`<p class="help">Pick what goes in the pack. Another teacher can load it with Import JSON (Merge keeps their own questions).</p>
       <label class="fld mb-3"><span class="fld-l">Pack name</span><input class="inp" id="pk-name" value="${esc(S.config.title.replace(/^Unit Exam:\s*/, '') || 'Physics pack')}"></label>
@@ -2560,7 +2583,7 @@ function renderDataQuestions(){
   const years = [...new Set(recs.map(r => r.year))].sort().reverse(), classes = [...new Set(recs.map(r => r.cls))].sort();
   const fy = S.ui.dyear || '', fc = S.ui.dclass || '';
   const keep = r => (!fy || r.year === fy) && (!fc || r.cls === fc);
-  const topics = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].sort();
+  const topics = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].sort(unitSort);
   const sel = (k, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span><select class="inp" data-d="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
   side.innerHTML = `<p class="help m-0">Results from every graded test: saved tests in the library and the one in the generator. Filters apply to the table.</p>
     ${foldFilters(sel('dyear', fy, [['', 'All years (lifetime)']].concat(years.map(y => [y, 'School year ' + y])), 'School year')
@@ -2965,6 +2988,10 @@ function init(){
   if (!S.meta.firstUse) S.meta.firstUse = new Date().toISOString();
   if (firstRun && !S.meta.startChosen) setTimeout(welcomeDialog, 300);
   const raw = migrateCfg(load(LS.config, {}) || {});
+  // Tests saved before g was a setting keep the g each question was written with, so they reprint and grade exactly as given
+  if (!S.meta.gAsis){ S.history.forEach(e => { if (e && e.config && e.config.g == null) e.config.g = 'asis'; });
+    if (raw.g == null && Object.keys(raw).length){ const ui0 = load(LS.ui, {}) || {}; if (ui0.libId && S.history.some(e => e.id === ui0.libId)) raw.g = 'asis'; }
+    S.meta.gAsis = 1; if (S.history.length || raw.g) saveSoon(); }
   S.config = deepMerge(defaultConfig(S.bank, Object.keys(raw).length > 0), raw);
   S.config.boxes = (S.config.boxes || []).map(normBox);
   const pr = load(LS.presets, null);

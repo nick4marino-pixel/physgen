@@ -34,7 +34,7 @@ function gmFits(q, quick){
   if (q.type === 'short-answer' || (q.type === 'numerical' && (q.parts || []).length > 2) || (q.type === 'fill-blank' && (String(q.stem || '').match(/\[\[/g) || []).length > 2)) return false;
   return String(q.stem || '').replace(/<[^>]+>/g, '').length <= 300;
 }
-function gmTopics(quick){ const c = {}; S.bank.forEach(q => { if (gmFits(q, quick)){ const t = q.topic || 'General'; c[t] = (c[t] || 0) + 1; } }); return Object.entries(c).sort((a, b) => b[1] - a[1]); }
+function gmTopics(quick){ const c = {}; S.bank.forEach(q => { if (gmFits(q, quick)){ const t = q.topic || 'General'; c[t] = (c[t] || 0) + 1; } }); return Object.entries(c).sort((a, b) => unitSort(a[0], b[0])); }
 function gmPickTiles(topic, rows, quick, used, rng){
   const heats = GM_HEAT_ROWS[rows] || GM_HEAT_ROWS[5], pool = S.bank.filter(q => (q.topic || 'General') === topic && gmFits(q, quick));
   const rank = {mild:0, medium:1, spicy:2};
@@ -367,7 +367,7 @@ async function gmExportDialog(g, to){
 }
 
 /* ---------- Play on the projector ---------- */
-function gmCfg(){ return {courseLevel:S.config.courseLevel || '', levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
+function gmCfg(){ return {g:S.config.g, courseLevel:S.config.courseLevel || '', levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
 function gpOrder(g){ const out = []; for (let r = 0; r < g.rows; r++) g.cats.forEach((cat, c) => { const t = cat.tiles[r]; if (t && (t.c || gmQ(t))) out.push({t, c, r}); }); return out; }
 function gpInst(t, key){
   if (t.c) return null; const q = gmQ(t); if (!q) return null;
