@@ -61,14 +61,17 @@ function rlStartList(g){
 }
 // this problem's rule: the game shuffles the list once, then walks through it, so no rule repeats until all have come up
 function rlStartRule(P, round){
-  const list = rlStartList(P.g), order = shuffle(list.map((x, i) => i), mulberry32(seedHash((P.rseed || P.seed) + '|starts|' + list.length)));
-  let k = (round + (P.rOff || 0)) % order.length; if (round === 0 && list[order[k]].id === 's1' && list.length > 1) k = (k + 1) % order.length;
-  return list[order[k]];
+  const list = rlStartList(P.g); let order = shuffle(list.map((x, i) => i), mulberry32(seedHash((P.rseed || P.seed) + '|starts|' + list.length)));
+  // the first problem has no last starter, so leave that rule out (left out, not skipped, so New rule always gives a different one)
+  if (round === 0 && list.length > 1) order = order.filter(i => list[i].id !== 's1');
+  return list[order[(round + (P.rOff || 0)) % order.length]];
 }
 const RL_COLORS = ['#2563eb', '#e11d48', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#65a30d'];
 const RL_TIMES = [[0, 'No limit (the clock counts up)'], [180, '3 minutes'], [240, '4 minutes'], [300, '5 minutes'], [360, '6 minutes'], [480, '8 minutes'], [600, '10 minutes']];
 const RL_IC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="4.6" r="2.1"/><circle cx="19.4" cy="12" r="2.1"/><circle cx="12" cy="19.4" r="2.1"/><circle cx="4.6" cy="12" r="2.1"/><path d="M15.2 5.5a7.6 7.6 0 0 1 3.3 3.3M18.5 15.2a7.6 7.6 0 0 1-3.3 3.3M8.8 18.5a7.6 7.6 0 0 1-3.3-3.3M5.5 8.8a7.6 7.6 0 0 1 3.3-3.3"/><path d="M17.3 6.9l1.2 1.9-2.2.1"/></svg>';
 const RL_MAX_ITEMS = 30;
+const RL_X = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+const RL_SND = ['<path d="M15.5 8.6a4.6 4.6 0 0 1 0 6.8M18.2 6a8.4 8.4 0 0 1 0 12"/>', '<path d="M16 9.5l5 5M21 9.5l-5 5"/>'].map((w, i) => `<svg class="${i ? 'rl-snd-off' : 'rl-snd-on'}" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3.4L12 5.8v12.4l-4.6-3.7H4z"/>${w}</svg>`).join('');
 const rlMini = g => `<div class="rl-mini" aria-hidden="true">${RL_IC.replace('width="22" height="22"', 'width="58" height="58"')}<span class="rl-mini-g">${g.teams.slice(0, 8).map(t => `<i style="background:${esc(t.color)}"></i>`).join('')}</span></div>`;
 const rlSeed = () => Math.random().toString(36).slice(2, 8);
 const rlTeams = n => Array.from({length:Math.max(2, Math.min(8, n))}, (_, i) => ({name:'Group ' + (i + 1), color:RL_COLORS[i % RL_COLORS.length]}));
@@ -353,22 +356,27 @@ async function rlOpen(g){
   const seed = L && L.seed ? L.seed : g.relay.seed;
   GM.play = {g, mode:'relay', seed, rseed:L && L.rseed ? String(L.rseed) : rlSeed(), rOff:L ? Math.max(0, Math.floor(+L.rOff) || 0) : 0, started:L ? L.started : new Date().toISOString(), rounds:L ? L.rounds.filter(rd => rd && g.relay.items[rd.i]).map(rd => Object.assign({i:rd.i, fin:(rd.fin || []).filter(t => t < g.teams.length), help:(rd.help || []).filter(t => t < g.teams.length)}, rd.skipped ? {skipped:true} : {})) : [], cur:null, intro:!L, done:false, timer:null, panel:false, endFrom:null};
   GM.prevFocus = document.activeElement;
-  $('#game-root').innerHTML = `<div class="gp gp-m-relay" role="dialog" aria-modal="true" aria-labelledby="gp-title"><div class="gp-bg" aria-hidden="true"><i></i><i></i><i></i></div>
-    <div class="gp-top"><h2 id="gp-title" class="gp-t"><span class="gm-mode-ic gm-ic-relay">${RL_IC}</span><span class="gp-tname">${esc(g.name)}</span></h2><span id="gp-prog" class="gp-prog"></span>
-      <span class="gp-top-r"><span id="gp-clock" class="gp-clock rl-clock" role="timer" hidden></span>
-        <button class="gp-b" data-act="rl-panel" aria-expanded="false" aria-controls="rl-panel" title="Jump to any problem (P)">${ico('list', 15)}<span class="gp-bl">Problems</span></button>
-        <button class="gp-b" data-act="rl-end" title="Final standings">${ico('flag', 15)}<span class="gp-bl">End game</span></button>
-        <button class="gp-b" data-act="gp-sound" aria-pressed="${!!g.opts.sound}" title="Sounds on or off"><span class="gp-snd">${g.opts.sound ? '🔊' : '🔈'}</span><span class="sr-only">Sounds</span></button>
-        <button class="gp-b" data-act="gp-full" title="Full screen (F)">${ico('expand', 15)}<span class="gp-bl">Full screen</span></button>
-        <button class="gp-b" data-act="gp-close" title="Leave the game (Esc twice). The scores are saved.">✕<span class="gp-bl">Leave</span></button></span></div>
+  $('#game-root').innerHTML = `<div class="gp gp-m-relay" role="dialog" aria-modal="true" aria-labelledby="gp-title">
+    <div class="gp-top rl-top"><h2 id="gp-title" class="gp-t rl-t"><span class="rl-mark" aria-hidden="true">${RL_IC}</span><span class="gp-tname">${esc(g.name)}</span></h2><span id="gp-prog" class="gp-prog rl-prog"></span>
+      <span id="gp-clock" class="gp-clock rl-clock" role="timer" hidden></span>
+      <span class="gp-top-r">
+        <span class="rl-size" role="group" aria-label="Text size of the problem" hidden><button class="rl-szb" data-act="rl-size" data-d="-1" title="Smaller text (− key)" aria-label="Smaller text">A<span aria-hidden="true">−</span></button><button class="rl-szv" data-act="rl-size" data-d="0">Fit</button><button class="rl-szb rl-szb-up" data-act="rl-size" data-d="1" title="Bigger text (+ key)" aria-label="Bigger text">A<span aria-hidden="true">+</span></button></span>
+        <span id="rl-acts" class="rl-acts" hidden></span>
+        <button class="gp-b rl-ib" data-act="rl-panel" aria-expanded="false" aria-controls="rl-panel" title="Jump to any problem (P)">${ico('list', 18)}<span class="gp-bl">Problems</span></button>
+        <button class="gp-b rl-ib" data-act="rl-end" title="End the game and show the final standings">${ico('flag', 18)}<span class="gp-bl">End game</span></button>
+        <button class="gp-b rl-ib rl-snd" data-act="gp-sound" aria-pressed="${!!g.opts.sound}" title="Sounds on or off">${RL_SND}<span class="sr-only">Sounds</span></button>
+        <button class="gp-b rl-ib" data-act="gp-full" title="Full screen (F)">${ico('expand', 18)}<span class="sr-only">Full screen</span></button>
+        <button class="gp-b rl-ib" data-act="gp-close" title="Leave the game (Esc twice). The scores are saved.">${RL_X}<span class="sr-only">Leave</span></button></span></div>
     <div id="gp-stage" class="gp-stage" tabindex="-1"></div>
-    <div id="rl-acts" class="gp-actions rl-actions" hidden></div>
     <div id="gp-teams" class="gp-teams rl-teams" role="group" aria-label="Group scores"></div>
     <aside id="rl-panel" class="rl-panel" aria-label="Problems" hidden></aside>
     <div id="gp-live" class="sr-only" aria-live="polite"></div></div>`;
   GM.bg = ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)); GM.bg.forEach(x => x.setAttribute('inert', ''));
   document.body.classList.add('gp-on');
+  // A click on a top-bar button leaves the keyboard where it was, so Space still shows the solution (not a second click on A+)
+  $('#game-root .rl-top').addEventListener('mousedown', e => { if (e.button === 0 && e.target.closest('button')) e.preventDefault(); });
   if (GP_RO){ GM.roKey = ''; GP_RO.observe($('#gp-stage')); }
+  if (document.fonts && document.fonts.load) Promise.all(['400 1em "Lexend"', '700 1em "Lexend"', '800 1em "Big Shoulders Display"'].map(f => document.fonts.load(f).catch(() => null))).then(() => { if (GM.play && GM.play.g === g) rlFit(); });
   if (L){ const c = L.cur && g.relay.items[L.cur.i] ? L.cur : null; const i = c ? c.i : rlNextIdx(); if (i < 0) rlFinish(); else rlStart(i, c); }
   else rlRender();
   g.played = (g.played || 0) + 1; g.lastPlayed = new Date().toISOString(); saveSoon();
@@ -452,21 +460,22 @@ function rlClock(){
   if (!T || P.done || P.intro || !P.cur){ el.hidden = true; return; }
   el.hidden = false; const s = T.up ? (T.el || 0) : T.left, txt = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
   el.className = 'gp-clock rl-clock' + (T.up ? ' up' : '') + (!T.up && T.left <= 30 ? ' low' : '') + (!T.up && T.left === 0 ? ' out' : '') + (T.running ? '' : ' paused');
-  if (T.up) el.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.8h5M12 2.8V5"/></svg><span>${txt}</span>`;
-  else { const f = T.total ? T.left / T.total : 0, r = 15, C = 2 * Math.PI * r; el.innerHTML = `<svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true"><circle cx="18" cy="18" r="${r}" fill="none" stroke="rgba(255,255,255,.16)" stroke-width="3.5"/><circle class="gp-arc" cx="18" cy="18" r="${r}" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - f)).toFixed(2)}" transform="rotate(-90 18 18)"/></svg><span>${txt}</span>`; }
+  if (T.up) el.innerHTML = `<svg class="rl-ck-i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 10v3.6l2.4 1.8M9.5 3h5M12 3v3"/></svg><span class="rl-ck-t">${txt}</span>`;
+  else { const f = T.total ? T.left / T.total : 0, r = 15, C = 2 * Math.PI * r; el.innerHTML = `<svg class="rl-ck-i" viewBox="0 0 36 36" aria-hidden="true"><circle class="rl-ck-bg" cx="18" cy="18" r="${r}" fill="none" stroke-width="4.5"/><circle class="gp-arc" cx="18" cy="18" r="${r}" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C * (1 - f)).toFixed(2)}" transform="rotate(-90 18 18)"/></svg><span class="rl-ck-t">${txt}</span>`; }
   el.setAttribute('aria-label', T.up ? `${txt} on this problem` : T.left ? `${txt} left${T.running ? '' : ', paused'}` : 'Time is up');
 }
+// Who starts (a fun rule, new each problem), then the jobs in the order the board goes around
 function rlRolesHTML(g, round, inst){
   const rule = g.relay.starts.mode === 'rule', rs = rlRoles(g, rule ? 0 : round, inst), st = rule && GM.play ? rlStartRule(GM.play, round) : null;
-  const start = st ? `<div class="rl-start${GM.play.stPop ? ' pop' : ''}"><span class="rl-st-e" aria-hidden="true">${st.e}</span><span class="rl-st-x"><span class="rl-st-l">Who starts?</span> <b class="rl-st-t">${esc(st.t)}</b></span><span class="rl-st-n">Then pass the board to the left.<br>Tie? Rock, paper, scissors.</span><button class="gp-b rl-st-b" data-act="rl-reroll" title="Pick a different rule (R)">↻<span class="gp-bl">Another rule</span></button></div>` : '';
-  return start + `<ol class="rl-roles n${rs.length}" aria-label="Who does what on this problem">${rs.map((r, j) => `<li class="rl-role" style="--rc:${['#64d2ff', '#ffd60a', '#30d158', '#ff9f0a', '#bf5af2', '#ff6b9a'][j % 6]}"><span class="rl-who">${rule ? (j ? rlOrd(j + 1) : 'Starter') : `Person ${r.who}`}</span><b class="rl-rn">${esc(r.n)}</b><span class="rl-job">${esc(r.d)}</span></li>`).join('')}</ol>`;
+  const start = st ? `<div class="rl-start${GM.play.stPop ? ' pop' : ''}"><span class="rl-st-e" aria-hidden="true">${st.e}</span><p class="rl-st-x"><span class="rl-st-l">Who starts?</span> <b class="rl-st-t">${esc(st.t).replace(/\b(?:[A-Z]-){2,}[A-Z]\b/g, '<span class="rl-nw">$&</span>')}</b></p><span class="rl-st-n">Then pass the board to the left. Tie? Rock, paper, scissors.</span><button class="rl-st-b" data-act="rl-reroll" title="Pick a different rule (R)">New rule</button></div>` : '';
+  return start + `<ol class="rl-roles n${rs.length}" aria-label="Who does what on this problem">${rs.map((r, j) => `<li class="rl-role"><span class="rl-who">${rule ? (j ? rlOrd(j + 1) : 'Starter') : `Person ${r.who}`}</span><b class="rl-rn">${esc(r.n)}</b><span class="rl-job">${esc(r.d)}</span></li>`).join('')}</ol>`;
 }
 function rlIntroHTML(){
   const P = GM.play, g = P.g, r = g.relay, R = r.roles, G = g.teams.length, first = G * r.scale, n = rlCount(g);
   const last = R[R.length - 1].n, starter = R[0].n;
   return `<div class="rl-intro">
-    <p class="gp-eyebrow">Newton’s Relay · how each round works</p>
     <h3 class="rl-ih">${esc(g.name)}</h3>
+    <p class="rl-isub">${n} problem${n === 1 ? '' : 's'} and ${G} groups. Here’s how a round works.</p>
     <ol class="rl-rules">
       ${r.starts.mode === 'rule' ? `<li><span>Each group works the problem together on its whiteboard. Before each problem, the screen shows <b>who starts</b>, like “the person whose birthday is closest to today”. Tie? Rock, paper, scissors.</span></li>
       <li><span>The starter does the first job (${esc(starter)}), then passes the board and marker to the left. Everyone does the next job as the board comes around.</span></li>` : `<li><span>Each group works the problem together on its whiteboard. The <b>${esc(starter)}</b> starts with the board and marker. When you finish your job, pass them clockwise.</span></li>
@@ -475,35 +484,33 @@ function rlIntroHTML(){
       <li><span>The first group to sit back down gets <b>${first} points</b>, the next gets ${first - r.scale}, then ${Math.max(r.scale, first - 2 * r.scale)}, and so on.</span></li>
       ${r.help ? `<li><span>Help another group and your group gets <b>${r.help} more points</b>.</span></li>` : ''}
     </ol>
-    <div class="gp-actions"><button class="btn primary gp-big" data-act="rl-start">Start problem 1 <kbd>Enter</kbd></button><button class="btn gp-big" data-act="rl-panel" aria-controls="rl-panel">Start with a different problem <kbd>P</kbd></button></div>
-    <p class="gp-hint"><span>${n} problems · ${G} groups</span><span><kbd>1</kbd>–<kbd>${G}</kbd> a group sat down</span>${r.help ? `<span><kbd>Shift</kbd>+<kbd>1</kbd> help bonus</span>` : ''}<span><kbd>Space</kbd> solution</span><span><kbd>N</kbd> next problem</span>${r.starts.mode === 'rule' ? '<span><kbd>R</kbd> another who-starts rule</span>' : ''}<span><kbd>F</kbd> full screen</span></p>
+    <div class="rl-iacts"><button class="btn primary rl-btn rl-btn-lg" data-act="rl-start">Start problem 1<kbd>Enter</kbd></button><button class="btn rl-btn rl-btn-lg" data-act="rl-panel" aria-controls="rl-panel">Start with a different problem<kbd>P</kbd></button></div>
+    <p class="gp-hint rl-keys"><span><kbd>1</kbd>–<kbd>${G}</kbd> a group sat down</span>${r.help ? `<span><kbd>Shift</kbd>+<kbd>1</kbd> help bonus</span>` : ''}<span><kbd>Space</kbd> solution</span><span><kbd>N</kbd> next problem</span><span><kbd>+</kbd> <kbd>−</kbd> text size</span>${r.starts.mode === 'rule' ? '<span><kbd>R</kbd> new who-starts rule</span>' : ''}<span><kbd>F</kbd> full screen</span></p>
   </div>`;
 }
 function rlStageHTML(){
   const P = GM.play, g = P.g, cur = P.cur, inst = cur.inst, cfg = gmCfg(), round = P.rounds.filter(rd => !rd.skipped).length;
   const allIn = cur.fin.length === g.teams.length, left = rlNextIdx() >= 0;
-  const btns = cur.revealed
-    ? `<button class="btn gp-big gp-ghost" data-act="rl-reveal">Hide solution</button><button class="btn primary gp-big" data-act="rl-next">${left ? 'Next problem' : 'See final standings'} <kbd>N</kbd></button>`
-    : `${left ? `<button class="btn gp-big gp-ghost" data-act="rl-skip" title="${rlDone(cur) ? 'Count this problem and go on' : 'Go on to another problem without playing this one'}">${rlDone(cur) ? 'Next problem' : 'Skip this problem'}</button>` : ''}<button class="btn primary gp-big${allIn ? ' rl-pulse' : ''}" data-act="rl-reveal">Show the solution <kbd>Space</kbd></button>`;
-  P.acts = btns;
-  return `<div class="rl-wrap${cur.enter ? ' gp-enter' : ''}">
-    ${cur.revealed ? `<div class="gp-card rl-sol" style="${rlPaperVars()}"><div class="rl-sol-h"><span>Solution</span><span class="rl-sol-t">${esc(inst.title || '')}</span></div><div class="rl-sol-b">${rlSolHTML(inst)}</div></div>`
-      : `${rlRolesHTML(g, round, inst)}<div class="gp-card rl-card">${paperOpen(cfg, 'gp-paper rl-paper', null)}${questionHTML(inst, cfg, 'exam')}</div></div>`}
-    </div>`;
+  P.acts = cur.revealed
+    ? `<button class="btn rl-btn" data-act="rl-reveal">Hide solution</button><button class="btn primary rl-btn" data-act="rl-next">${left ? 'Next problem' : 'Final standings'}<kbd>N</kbd></button>`
+    : `${left ? `<button class="btn rl-btn" data-act="rl-skip" title="${rlDone(cur) ? 'Count this problem and go on' : 'Go on to another problem without playing this one'}">${rlDone(cur) ? 'Next problem' : 'Skip'}</button>` : ''}<button class="btn primary rl-btn${allIn ? ' rl-pulse' : ''}" data-act="rl-reveal">Show solution<kbd>Space</kbd></button>`;
+  return `<div class="rl-wrap${cur.enter ? ' rl-enter' : ''}">${cur.revealed
+    ? `<section class="rl-sol" aria-label="Solution"><header class="rl-sol-h"><b>Solution</b>${inst.title ? `<span class="rl-sol-t">${esc(inst.title)}</span>` : ''}</header><div class="rl-sol-b rl-fitme" style="${rlPaperVars()}" tabindex="0">${rlSolHTML(inst)}</div></section>`
+    : `${rlRolesHTML(g, round, inst)}<div class="rl-card rl-fitme" role="region" aria-label="Problem" tabindex="0">${paperOpen(cfg, 'gp-paper rl-paper', null)}${questionHTML(inst, cfg, 'exam')}</div></div>`}</div>`;
 }
+// The scoreboard: each group runs in its own lane (its number is its key), with its race bib showing the score
 function rlTeamsHTML(){
   const P = GM.play, g = P.g, cur = P.cur, tot = rlTotals(P), H = g.relay.help;
   const nextK = cur ? cur.fin.length : 0, nextPts = cur && nextK < g.teams.length ? rlPlacePts(P, nextK) : 0;
-  const head = `<div class="rl-gh"><span>Tap a group when its ${esc(g.relay.roles[g.relay.roles.length - 1].n)} sits back down</span>${cur ? (nextPts ? `<span class="rl-nextp">Next group to sit down: <b>+${nextPts}</b></span>` : '<span class="rl-nextp">Every group is in</span>') : ''}</div>`;
+  const head = `<div class="rl-gh"><span>Click a group’s bib when its ${esc(g.relay.roles[g.relay.roles.length - 1].n)} sits back down</span>${cur ? (nextPts ? `<span class="rl-nextp">Next group to sit down gets <b>+${nextPts}</b></span>` : '<span class="rl-nextp">Every group is in</span>') : ''}</div>`;
   return head + `<div class="rl-gs n${g.teams.length}">${g.teams.map((t, i) => {
     const k = cur ? cur.fin.indexOf(i) : -1, hp = cur ? cur.help.includes(i) : false, pts = k >= 0 ? rlPlacePts(P, k) : 0;
-    return `<div class="rl-g${k >= 0 ? ' fin' : ''}${hp ? ' helped' : ''}${k === 0 ? ' first' : ''}" style="--tc:${esc(t.color)}" data-g="${i}">
-      <button class="rl-gb" data-act="rl-fin" data-t="${i}" aria-pressed="${k >= 0}" aria-label="${esc(t.name)}, ${tot[i]} points. ${k >= 0 ? `${rlOrd(k + 1)} on this problem, ${pts} points. Tap to take it off.` : 'Tap when its checker sits back down.'}"${cur ? '' : ' disabled'}>
-        <span class="rl-gt"><span class="gp-tdot" aria-hidden="true"></span><span class="rl-gn">${esc(t.name)}</span><kbd aria-hidden="true">${i + 1}</kbd></span>
-        <span class="rl-gsc" id="gp-s${i}">${tot[i]}</span>
-        <span class="rl-gst">${k >= 0 ? `<b>${rlOrd(k + 1)}</b> +${pts}` : cur ? (cur.revealed ? 'Not in' : 'Working…') : ''}</span>
-      </button>
-      ${H && cur ? `<button class="rl-hb" data-act="rl-help" data-t="${i}" aria-pressed="${hp}" aria-label="${esc(t.name)} helped another group: ${hp ? 'take off' : 'give'} ${H} points" title="Helped another group (Shift+${i + 1})">${hp ? '✓ ' : ''}+${H} <span>helped</span></button>` : ''}
+    return `<div class="rl-g${k >= 0 ? ' fin' : ''}${k >= 0 && k < 3 ? ' p' + (k + 1) : ''}${hp ? ' helped' : ''}${k === 0 ? ' first' : ''}" style="--tc:${esc(t.color)}" data-g="${i}">
+      <span class="rl-lane" aria-hidden="true">${i + 1}</span>
+      <div class="rl-bib"><button class="rl-gb" data-act="rl-fin" data-t="${i}" aria-pressed="${k >= 0}" aria-label="${esc(t.name)}, ${tot[i]} points. ${k >= 0 ? `${rlOrd(k + 1)} on this problem, ${pts} points. Click to take it off.` : 'Click when it sits back down.'}"${cur ? '' : ' disabled'}>
+        <span class="rl-gn">${esc(t.name)}</span><span class="rl-gsc" id="gp-s${i}">${tot[i]}</span>
+        <span class="rl-gst">${k >= 0 ? `<b class="rl-medal">${rlOrd(k + 1)}</b>+${pts}` : cur && cur.revealed ? 'Not in' : ''}</span>
+      </button></div>${H && cur ? `<button class="rl-hb" data-act="rl-help" data-t="${i}" aria-pressed="${hp}" aria-label="${esc(t.name)} helped another group: ${hp ? 'take off' : 'give'} ${H} points" title="Helped another group (Shift+${i + 1})">${hp ? '✓ ' : ''}+${H} for helping</button>` : ''}
     </div>`; }).join('')}</div>`;
 }
 function rlTeamsPaint(bump, help, key){
@@ -511,16 +518,18 @@ function rlTeamsPaint(bump, help, key){
   const had = el.contains(document.activeElement); el.innerHTML = rlTeamsHTML();
   if (bump != null){ const s = $('#gp-s' + bump); if (s){ s.classList.remove('bump'); void s.offsetWidth; s.classList.add('bump'); } if (!key) gpFocus(`#gp-teams [data-act="${help ? 'rl-help' : 'rl-fin'}"][data-t="${bump}"]`); else if (had) gpFocus('#gp-stage'); }
   const b = $('#rl-acts [data-act="rl-reveal"]'); if (b && P.cur) b.classList.toggle('rl-pulse', P.cur.fin.length === P.g.teams.length);
-  const sk = $('#rl-acts [data-act="rl-skip"]'); if (sk && P.cur){ sk.textContent = rlDone(P.cur) ? 'Next problem' : 'Skip this problem'; }
+  const sk = $('#rl-acts [data-act="rl-skip"]'); if (sk && P.cur){ sk.textContent = rlDone(P.cur) ? 'Next problem' : 'Skip'; }
 }
 function rlEndHTML(){
   const P = GM.play, g = P.g, tot = rlTotals(P), rank = g.teams.map((t, i) => ({t, i, v:tot[i]})).sort((a, b) => b.v - a.v), top = rank[0], tie = rank[1] && rank[1].v === top.v;
   const place = x => 1 + rank.filter(y => y.v > x.v).length, podium = [rank[1], rank[0], rank[2]].filter(Boolean), played = P.rounds.filter(rd => !rd.skipped).length;
-  return `<div class="gp-end rl-end"><p class="gp-eyebrow">${played ? (tie ? 'It’s a tie' : 'The winner is') : 'No problems played yet'}</p><h3 class="gp-win" style="--tc:${esc(top.t.color)}">${tie ? rank.filter(x => x.v === top.v).map(x => esc(x.t.name)).join(' & ') : esc(top.t.name)}</h3>
-    <div class="gp-podium">${podium.map(x => `<div class="gp-step p${rank.indexOf(x) + 1}" style="--tc:${esc(x.t.color)}"><span class="gp-pn">${esc(x.t.name)}</span><span class="gp-pv">${x.v}</span><span class="gp-pb"><b>${place(x)}</b></span></div>`).join('')}</div>
+  const tied = rank.filter(x => x.v === top.v).map(x => esc(x.t.name)).join(' &amp; ');
+  return `<div class="gp-end rl-end">
+    <h3 class="gp-win rl-win" style="--tc:${esc(top.t.color)}">${!played ? 'No problems played yet' : tie ? `It’s a tie: ${tied}` : `${esc(top.t.name)} wins`}</h3>
+    <p class="rl-endn">Final standings after ${played} problem${played === 1 ? '' : 's'}</p>
+    <div class="rl-podium">${podium.map(x => `<div class="rl-step h${rank.indexOf(x) + 1}" style="--tc:${esc(x.t.color)}"><span class="rl-spn">${esc(x.t.name)}</span><span class="rl-spv">${x.v}<small> points</small></span><span class="rl-spb"><b>${place(x)}</b></span></div>`).join('')}</div>
     ${rank.length > 3 ? `<ol class="rl-rest">${rank.slice(3).map(x => `<li style="--tc:${esc(x.t.color)}"><span class="rl-rp">${rlOrd(place(x))}</span><span class="rl-rn2">${esc(x.t.name)}</span><b>${x.v}</b></li>`).join('')}</ol>` : ''}
-    <p class="rl-endn">${played} problem${played === 1 ? '' : 's'} played</p>
-    <div class="gp-actions"><button class="btn gp-big gp-ghost" data-act="rl-back">Back to the game</button><button class="btn gp-big" data-act="rl-copy" title="Scores by problem, ready to paste into a spreadsheet">Copy scores</button><button class="btn gp-big" data-act="rl-again">Play again</button><button class="btn primary gp-big" data-act="gp-close">Done</button></div></div>`;
+    <div class="rl-eacts"><button class="btn rl-btn" data-act="rl-back">Back to the game</button><button class="btn rl-btn" data-act="rl-copy" title="Scores by problem, ready to paste into a spreadsheet">Copy scores</button><button class="btn rl-btn" data-act="rl-again">Play again</button><button class="btn primary rl-btn" data-act="gp-close">Done</button></div></div>`;
 }
 function rlScoresTSV(){
   const P = GM.play, g = P.g, rds = P.rounds.filter(rd => !rd.skipped), tot = rlTotals(P);
@@ -530,10 +539,10 @@ function rlScoresTSV(){
 }
 function rlPanelHTML(){
   const P = GM.play, g = P.g, played = new Map(); P.rounds.forEach(rd => { if (!rd.skipped) played.set(rd.i, (played.get(rd.i) || 0) + 1); });
-  return `<div class="rl-ph"><b>Problems</b><button class="gp-b" data-act="rl-panel" aria-label="Close the problem list">✕</button></div>
+  return `<div class="rl-ph"><b>Problems</b><button class="gp-b rl-ib" data-act="rl-panel" aria-label="Close the problem list">${RL_X}</button></div>
     <p class="rl-pnote">${P.cur && rlDone(P.cur) ? 'The points for the problem on screen count when you jump.' : 'Pick any problem to play next.'}</p>
     <ol class="rl-plist">${g.relay.items.map((x, i) => { const q = rlQ(g, i); if (!q) return ''; const on = P.cur && P.cur.i === i, done = played.get(i);
-      return `<li><button class="rl-pi${on ? ' on' : ''}${done ? ' done' : ''}" data-act="rl-go" data-i="${i}"${on ? ' aria-current="true"' : ''}><span class="rl-pin">${i + 1}</span><span class="rl-pit"><span>${esc(q.title || 'Untitled')}</span><small>${esc(q.topic || 'General')}${heatOf(q) ? ' · ' + LEVEL_LABEL[heatOf(q)] : ''}</small></span><span class="rl-pis">${on ? 'On screen' : done ? '✓ Done' : ''}</span></button></li>`; }).join('')}</ol>`;
+      return `<li><button class="rl-pi${on ? ' on' : ''}${done ? ' done' : ''}" data-act="rl-go" data-i="${i}"${on ? ' aria-current="true"' : ''}><span class="rl-pin">${i + 1}</span><span class="rl-pit"><span>${esc(q.title || 'Untitled')}</span><small>${esc(q.topic || 'General')}${heatOf(q) ? ', ' + LEVEL_LABEL[heatOf(q)].toLowerCase() : ''}</small></span><span class="rl-pis">${on ? 'On screen' : done ? '✓ Done' : ''}</span></button></li>`; }).join('')}</ol>`;
 }
 function rlPanel(open){
   const P = GM.play, el = $('#rl-panel'); if (!P || !el) return;
@@ -544,24 +553,54 @@ function rlPanel(open){
 }
 function rlRender(){
   const P = GM.play; if (!P) return; const g = P.g, st = $('#gp-stage'), n = rlCount(g), played = P.rounds.filter(rd => !rd.skipped).length;
-  $('#gp-prog').textContent = P.done ? 'Final standings' : P.intro ? `${n} problems · ${g.teams.length} groups` : `Problem ${played + 1} of ${Math.max(n, played + 1)} · Numbers set ${g.relay.set}`;
+  const root = $('#game-root .gp'); if (root) root.dataset.view = P.done ? 'end' : P.intro ? 'intro' : P.cur && P.cur.revealed ? 'sol' : 'q';
+  $('#gp-prog').innerHTML = P.done || P.intro ? '' : `<span class="rl-pn1">Problem ${played + 1} of ${Math.max(n, played + 1)}</span><span class="rl-set"> Numbers set ${g.relay.set}</span>`;
   P.acts = ''; st.innerHTML = P.done ? rlEndHTML() : P.intro ? rlIntroHTML() : rlStageHTML();
   const ac = $('#rl-acts'); ac.hidden = !P.acts; ac.innerHTML = P.acts;
   st.classList.toggle('gp-has-q', !!P.cur && !P.done);
   const tm = $('#gp-teams'); tm.hidden = P.done || P.intro; tm.innerHTML = P.done || P.intro ? '' : rlTeamsHTML();
   const pb = $('#game-root .gp-top [data-act="rl-panel"]'), eb = $('#game-root .gp-top [data-act="rl-end"]'); if (pb) pb.hidden = P.done; if (eb) eb.hidden = P.done || P.intro;
   rlPanel(P.panel); rlClock(); st.scrollTop = 0; rlFit();
+  const box = $('.rl-fitme', st); if (box) box.addEventListener('scroll', () => rlMore(box), {passive:true});
 }
-// The problem and its solution grow to fill the stage without scrolling
+// The problem (or its solution) gets all the room between the jobs and the scoreboard. Fit, the default, makes its text as big as
+// fits there. A− and A+ (or the − and + keys) pick a size instead, kept on this computer for every relay; a problem bigger than
+// the room then scrolls (arrow keys or the mouse wheel), with a cue at the bottom. 100% is the size the screen starts from.
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { if (GM.play && GM.play.mode === 'relay'){ cancelAnimationFrame(GM.fitR); GM.fitR = requestAnimationFrame(rlFit); } });
+const RL_SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2, 2.25, 2.5, 2.75, 3];
 function rlFit(){
   const P = GM.play, st = $('#gp-stage'); if (!st) return;
-  if (!P || !P.cur || P.done || P.intro){ st.style.removeProperty('--gps'); return; }
-  const fits = s => { st.style.setProperty('--gps', s); return st.scrollHeight <= st.clientHeight + 1 && st.scrollWidth <= st.clientWidth + 1; };
-  let lo = 0.5, hi = 1.7;
-  if (fits(hi)) lo = hi; else if (fits(lo)) for (let i = 0; i < 8; i++){ const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+  if (!P || !P.cur || P.done || P.intro){ st.style.removeProperty('--gps'); rlSizePaint(); return; }
+  const box = $('.rl-fitme', st); if (box) box.classList.remove('rl-more', 'rl-scroll'); // measure without the scroll cue
+  const fits = s => { st.style.setProperty('--gps', s); return st.scrollHeight <= st.clientHeight + 1 && (!box || (box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1)); };
+  let lo = 0.4, hi = 1.8;
+  if (fits(hi)) lo = hi; else if (fits(lo)) for (let i = 0; i < 9; i++){ const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
   lo = Math.floor(lo * 1000) / 1000; // never round up past the size that fit
-  while (lo > 0.5 && !fits(lo.toFixed(3))) lo = Math.max(0.5, lo - 0.015);
-  st.style.setProperty('--gps', lo.toFixed(3));
+  while (lo > 0.4 && !fits(lo.toFixed(3))) lo = Math.max(0.4, lo - 0.015);
+  P.fit = lo; const man = +S.ui.rlText || 0;
+  st.style.setProperty('--gps', (man || lo).toFixed(3));
+  rlMore(box); rlSizePaint();
+}
+function rlMore(box){
+  if (!box) return; const over = box.scrollHeight > box.clientHeight + 1;
+  box.classList.toggle('rl-scroll', over); box.classList.toggle('rl-more', over && box.scrollHeight - box.clientHeight - box.scrollTop > 2);
+}
+function rlSize(d){
+  const P = GM.play; if (!P || !P.cur || P.done || P.intro) return;
+  if (!d) S.ui.rlText = null;
+  else { const cur = +S.ui.rlText || P.fit || 1, up = RL_SIZES.find(s => s > cur + 0.004), down = RL_SIZES.slice().reverse().find(s => s < cur - 0.004);
+    S.ui.rlText = d > 0 ? (up || RL_SIZES[RL_SIZES.length - 1]) : (down || RL_SIZES[0]); }
+  saveSoon(); rlFit();
+  gpSay(S.ui.rlText ? `Text size ${Math.round(S.ui.rlText * 100)} percent` : 'Text fits the screen');
+}
+function rlSizePaint(){
+  const P = GM.play, box = $('#game-root .rl-size'), v = $('#game-root .rl-szv'); if (!P || !box || !v) return;
+  const on = !!(P.cur && !P.done && !P.intro); box.hidden = !on; if (!on) return;
+  const man = +S.ui.rlText || 0, s = man || P.fit || 1, pct = Math.round(s * 100) + '%';
+  v.textContent = man ? pct : 'Fit'; v.setAttribute('aria-pressed', String(!man));
+  v.title = man ? `Text size ${pct}. Click to fit the problem to the screen again (0).` : `The problem is as big as fits (${pct}). A− and A+ choose a size.`;
+  v.setAttribute('aria-label', man ? `Text size ${pct}. Fit to the screen` : `Text fits the screen, ${pct}`);
+  $$('#game-root .rl-szb').forEach(b => { b.disabled = b.dataset.d === '1' ? s >= RL_SIZES[RL_SIZES.length - 1] - 0.004 : s <= RL_SIZES[0] + 0.004; });
 }
 function rlKey(e){
   const P = GM.play, k = e.key, onBtn = e.target.closest && e.target.closest('button');
@@ -574,12 +613,15 @@ function rlKey(e){
   if (P.done || P.panel) return;
   if (P.intro){ if ((k === 'Enter' && !onBtn) || k === ' ' && !onBtn){ e.preventDefault(); ACT['rl-start'](); } return; }
   if (!P.cur) return;
+  if (/^[+=\-_−0]$/.test(k)){ e.preventDefault(); rlSize(k === '0' ? 0 : k === '+' || k === '=' ? 1 : -1); return; }
+  if (/^(ArrowDown|ArrowUp|PageDown|PageUp)$/.test(k)){ const b = $('#gp-stage .rl-fitme'); if (b && b.scrollHeight > b.clientHeight + 1){ e.preventDefault(); b.scrollBy({top:(/Down$/.test(k) ? 1 : -1) * b.clientHeight * (/^Page/.test(k) ? 0.85 : 0.35), behavior:'smooth'}); } return; }
   if (k === ' ' && (!onBtn || onBtn.closest('#gp-teams'))){ e.preventDefault(); rlReveal(); return; }
   if ((k === 'n' || k === 'N' || k === 'ArrowRight' || (k === 'Enter' && !onBtn)) && P.cur.revealed){ e.preventDefault(); rlNext(); }
 }
 Object.assign(ACT, {
   'rl-start':() => { const P = GM.play; if (!P) return; const i = rlNextIdx(0); if (i < 0) rlFinish(); else rlStart(i); },
   'rl-reveal':() => rlReveal(),
+  'rl-size':b => rlSize(+b.dataset.d),
   'rl-reroll':() => { const P = GM.play; if (!P || !P.cur || P.cur.revealed || P.done) return; P.rOff = (P.rOff || 0) + 1; rlSave(); P.stPop = true; rlRender(); P.stPop = false; const st = rlStartRule(P, P.rounds.filter(rd => !rd.skipped).length); gpSay('Who starts: ' + st.t); gpFocus('#gp-stage [data-act="rl-reroll"]'); },
   'rl-next':() => rlNext(),
   'rl-skip':() => rlSkip(),
