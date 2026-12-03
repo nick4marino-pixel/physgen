@@ -5,7 +5,7 @@ function pvBarHTML(id){
   const q = pvQ(id); if (!q) return '';
   const ov = !!(S.config.overrides || {})[id], boxes = ['boxEdit'].concat(WB_MAPS).some(mk => (S.config[mk] || {})[id]), fig = !!(S.config.imgEdit || {})[id], e = esc(id);
   const more = [
-    ['pv-swap', '⇄ Swap', 'Use another question of the same type and topic'],
+    ['pv-swap', '⇄ Swap…', 'Choose another question to put in its place'],
     ['pv-remove', '✕ Remove from this test', 'It stays in your bank'],
     ...heatMenuItems(id),
     ov && ['pv-master', 'Update the master question', 'Copy this test’s edits into the question in your bank'],
@@ -761,13 +761,48 @@ Object.assign(ACT, {
   'pv-save':() => pvSave(false), 'pv-save-anyway':() => pvSave(true), 'pv-cancel':() => pvCancel(),
   'pv-open':async b => { const id = b.dataset.id; if (pvDirty() && !await confirmBox('Leave without saving?', 'Your changes to this question on the test are not saved yet.', 'Leave', true)) return; pvDraft = null; setWs('bank'); ACT['go-q']({dataset:{id}}); },
   'pv-remove':b => { const id = selIdOf(b.dataset.id), q = pvQ(id); S.config.selected = (S.config.selected || []).filter(x => x !== id); afterCfgChange(true); toast(`Took “${q ? q.title : 'the question'}” off this test. It’s still in your bank; add it again from the Questions tab.`); },
-  'pv-swap':b => {
-    const id = selIdOf(b.dataset.id), q = pvQ(id); if (!q) return; const sel = new Set(S.config.selected || []);
-    const cands = S.bank.filter(x => x.id !== id && !sel.has(x.id) && !x.retired && x.type === q.type && !(q.family && x.family === q.family)); // another problem, not another version of this one
-    const best = cands.filter(x => x.topic === q.topic && (!q.level || x.level === q.level)); const pool = best.length ? best : cands.filter(x => x.topic === q.topic);
-    if (!pool.length){ toast(`No other ${TYPE_LABEL[q.type].toLowerCase()} questions on ${q.topic} that aren’t already on this test`, 'error'); return; }
-    const n = pool[Math.floor(Math.random() * pool.length)];
-    S.config.selected = (S.config.selected || []).map(x => x === id ? n.id : x); if (S.config.assign && S.config.assign[id]){ S.config.assign[n.id] = S.config.assign[id]; delete S.config.assign[id]; }
-    afterCfgChange(true); toast(`Swapped in “${n.title}”`, 'success');
-  },
+  'pv-swap':b => swapDialog(selIdOf(b.dataset.id)),
 });
+
+/* ---------- Swap: the teacher picks the question that takes this one's place ---------- */
+const SWAP = {q:'', all:false, kind:'same', heat:''};
+function swapCands(q){
+  const sel = new Set(S.config.selected || []), t = String(SWAP.q || '').toLowerCase().trim();
+  return S.bank.filter(x => x.id !== q.id && !sel.has(x.id) && !x.retired && !(q.family && x.family === q.family)
+      && (SWAP.all || (x.topic || 'General') === (q.topic || 'General'))
+      && (SWAP.kind !== 'same' || x.type === q.type)
+      && (!SWAP.heat || (x.level || 'medium') === SWAP.heat)
+      && (!t || [x.title, x.stem, x.topic, x.standards].join(' ').toLowerCase().includes(t)))
+    .map(x => ({x, fit:typeof perFit === 'function' ? perFit(q, x) : {ok:true, diffs:[]}}))
+    .sort((a, b) => a.fit.diffs.length - b.fit.diffs.length || String(a.x.title).localeCompare(String(b.x.title))).slice(0, 150);
+}
+function swapListHTML(q){
+  const L = swapCands(q);
+  if (!L.length) return `<p class="help m-0">No questions match. Try another unit, any kind, or a different search.</p>`;
+  const snip = x => esc(stripRich(String(x.stem || '')).replace(/\{=?[^}]*\}/g, '…').replace(/\s+/g, ' ').slice(0, 150));
+  return L.map(({x, fit}) => `<label class="per-opt"><input type="radio" name="sw-q" value="${esc(x.id)}"><span><b>${esc(x.title || 'Untitled')}</b><span class="help block">${esc(x.topic || 'General')} · ${esc((TYPE_LABEL[x.type] || x.type))} · ${questionPoints(x)} pts · ${LEVEL_LABEL[x.level || 'medium'] || ''}</span><span class="sw-snip">${snip(x)}</span>${fit.ok ? '<span class="per-ok">Matches: same points, parts and heat</span>' : `<span class="per-warn">${esc(fit.diffs.join(', '))}</span>`}</span></label>`).join('');
+}
+async function swapDialog(id){
+  const q = pvQ(id); if (!q) return;
+  SWAP.q = ''; SWAP.all = false; SWAP.kind = 'same'; SWAP.heat = '';
+  const r = await modal({title:`Swap “${q.title}”`, wide:true, body:`<div class="grid gap-2">
+      <p class="help m-0">Pick the question that takes its place. The best matches (same points, parts and heat) are first.</p>
+      <div class="flex gap-2 flex-wrap items-center"><input class="inp" id="sw-s" type="search" placeholder="Search questions" aria-label="Search questions" style="max-width:260px">
+        <select class="inp" id="sw-u" style="width:auto" aria-label="Unit"><option value="">${esc(q.topic || 'General')} only</option><option value="all">Every unit</option></select>
+        <select class="inp" id="sw-k" style="width:auto" aria-label="Kind"><option value="same">${esc(TYPE_LABEL[q.type] || q.type)} only</option><option value="any">Any kind</option></select>
+        <select class="inp" id="sw-h" style="width:auto" aria-label="Heat"><option value="">Any heat</option>${['mild', 'medium', 'spicy'].map(h => `<option value="${h}">${LEVEL_LABEL[h]}</option>`).join('')}</select></div>
+      <div class="per-list" id="sw-list">${swapListHTML(q)}</div></div>`,
+    onOpen:root => { const re = () => { $('#sw-list', root).innerHTML = swapListHTML(q); };
+      $('#sw-s', root).addEventListener('input', e => { SWAP.q = e.target.value; re(); });
+      $('#sw-u', root).addEventListener('change', e => { SWAP.all = e.target.value === 'all'; re(); });
+      $('#sw-k', root).addEventListener('change', e => { SWAP.kind = e.target.value; re(); });
+      $('#sw-h', root).addEventListener('change', e => { SWAP.heat = e.target.value; re(); }); },
+    actions:[{label:'Cancel', value:null}, {label:'Surprise me', value:'random'}, {label:'Swap it in', kind:'primary', run:root => { const c = $('input[name="sw-q"]:checked', root); if (!c){ toast('Pick a question first', 'error'); return false; } return c.value; }}]});
+  if (!r) return;
+  let nid = r;
+  if (r === 'random'){ const L = swapCands(q); const top = L.filter(o => o.fit.ok); const pool = (top.length ? top : L); if (!pool.length){ toast('No questions match to pick from', 'error'); return; } nid = pool[Math.floor(Math.random() * pool.length)].x.id; }
+  const n = S.bank.find(x => x.id === nid); if (!n) return;
+  S.config.selected = (S.config.selected || []).map(x => x === id ? n.id : x);
+  [S.config.assign, S.config.ptsQ].forEach(m => { if (m && m[id] != null){ m[n.id] = m[id]; delete m[id]; } });
+  afterCfgChange(true); toast(`Swapped in “${n.title}”`, 'success');
+}
