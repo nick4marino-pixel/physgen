@@ -867,7 +867,7 @@ function tbLevelHTML(){
   const it = (k, l, h) => `<button role="menuitemradio" aria-checked="${cur === k}" data-act="tb-lvl" data-k="${k}"><b>${cur === k ? '✓ ' : ''}${esc(l)}</b>${h ? `<span class="help">${esc(h)}</span>` : ''}</button>`;
   return `<details class="menu tb-lvl"><summary class="btn sm" aria-haspopup="menu" title="Which class level this ${dn} prints for, and the level tools">${esc(cur ? nm(cur) + ' level' : 'All levels')} <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
     <div class="menu-h">Print this ${dn} for</div>${it('', 'All levels', 'Every part, no level hints')}${COURSE_LEVELS.map(([k]) => it(k, nm(k), 'Its own numbers, key and grades')).join('')}
-    <div class="menu-h">Level tools</div><button role="menuitem" data-act="lvc-doc"><b>Compare levels…</b><span class="help">Every level side by side; change parts and questions</span></button>${typeof perList === 'function' && perList().length ? '<button role="menuitem" data-act="per-grid"><b>Compare periods…</b><span class="help">Each period’s questions and versions side by side</span></button>' : ''}<button role="menuitem" data-act="every-course"><b>Every course…</b><span class="help">Save a copy for each course you teach</span></button><button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, units and periods</span></button></div></details>`;
+    <div class="menu-h">Level tools</div><button role="menuitem" data-act="bp-open"><b>Test blueprint…</b><span class="help">Standards, points and heat once; filled for each course</span></button><button role="menuitem" data-act="lvc-doc"><b>Compare levels…</b><span class="help">Every level side by side; change parts and questions</span></button>${typeof perList === 'function' && perList().length ? '<button role="menuitem" data-act="per-grid"><b>Compare periods…</b><span class="help">Each period’s questions and versions side by side</span></button>' : ''}<button role="menuitem" data-act="every-course"><b>Every course…</b><span class="help">Save a copy for each course you teach</span></button><button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, units and periods</span></button></div></details>`;
 }
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
@@ -1784,7 +1784,7 @@ const UNDO_CFG = [ // what changed on the test, in the words Undo uses (the firs
   [['imgEdit'], 'diagram changes', 'img'],
   [['ptsQ'], 'point changes', 'pts'],
   [['boxEdit', 'boxSize', 'boxWidth', 'boxes'], 'work box changes', 'box'],
-  [['selected', 'assign', 'manualOrder', 'keepOrder', 'order', 'target', 'avoidUsed', 'samePick', 'includeUnmatched', 'skipReplace'], 'question choices', 'sel'],
+  [['selected', 'assign', 'manualOrder', 'keepOrder', 'order', 'target', 'avoidUsed', 'samePick', 'includeUnmatched', 'skipReplace', 'blueprint', 'lvOnly'], 'question choices', 'sel'],
   [['sections'], 'section changes', 'sec'],
   [['seed', 'seedBase', 'g', 'rerolls'], 'new numbers', 'seed'],
   [['versions', 'perVer', 'perMode', 'mods', 'shuffleOptions'], 'version settings', 'ver'],
@@ -2013,6 +2013,7 @@ const CMDS = [
   ['Make a new test', 'new test exam create start blank make', () => ACT['mt-new']()],
   ['My tests: open, copy or reuse a past test', 'my tests reuse copy duplicate template past old last year saved drafts', () => ACT['my-tests']()],
   ['Build for all my periods', 'periods build all versions print bundle cover sheet bell order unit test', () => ACT['per-build']()],
+  ['Test blueprint', 'blueprint standards coverage plan honors regular same points heat fill', () => ACT['bp-open']()],
   ['Compare periods', 'periods period versions class compare fairness leak', () => ACT['per-grid']()],
   ['Courses I teach and class periods', 'courses periods honors regular ap units classes teach', () => ACT.courses()],
   ['Bell ringer', 'warm up bell ringer starter do now', () => ACT.bell({dataset:{}})],

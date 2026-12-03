@@ -593,12 +593,13 @@ function perGridHTML(){
       <select class="inp per-sel" data-sid="${esc(sid)}" data-p="${esc(P.p)}" aria-label="Question ${esc(P.p)} gets in this spot"><option value="">${pin ? 'Back to the test’s question' : 'The test’s question'}</option>${opts.map(({q:x, fit}) => `<option value="${esc(x.id)}"${x.id === pin ? ' selected' : ''}>${fit.ok ? '' : '≠ '}${esc(x.title || 'Untitled')}</option>`).join('')}</select></td>`;
   };
   const rows = B.ids.map(sid => { const q0 = S.bank.find(x => x.id === sid); return `<tr><th scope="row"><b>${esc(q0 ? q0.title : sid)}</b><span class="help block">${q0 ? `${questionPoints(q0)} pts · ${LEVEL_LABEL[heatLv(q0)]}` : ''}</span></th>${Ps.map(P => cell(sid, P)).join('')}</tr>`; }).join('');
+  const exp = `<tr class="per-tot"><th scope="row">Expected average<span class="help block">From past results, or heat when new</span></th>${Ps.map(P => { const e = perExpect([...B.cols[P.p].values()]); return `<td>${Math.round(e.pct)}%<span class="help block">${e.known ? `${e.known} of ${e.n} from results` : 'estimate'}</span></td>`; }).join('')}</tr>`;
   const tot = `<tr class="per-tot"><th scope="row">Total points</th>${Ps.map(P => `<td>${[...B.cols[P.p].values()].reduce((a, it) => a + (+it.points || 0), 0)}</td>`).join('')}</tr>`;
   const mode = S.config.perMode || '';
   const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
   void leakHTML;
   return `<div class="grid gap-2 mb-3">${bar}${perCheckHTML(perCheck(B))}<p class="help m-0">Every period gets its own numbers. Pick a question in a cell to give that period something different; ≠ marks a choice whose points, parts, heat or standard don’t match.</p></div>
-    <div class="per-wrap"><table class="per-grid"><thead>${head}</thead><tbody>${rows}${tot}</tbody></table></div>`;
+    <div class="per-wrap"><table class="per-grid"><thead>${head}</thead><tbody>${rows}${tot}${exp}</tbody></table></div>`;
 }
 async function perGridOpen(){
   if (S.dirty) regen();
@@ -691,6 +692,8 @@ function perCheck(B){
     const stdOf = P => new Set(items(P).flatMap(it => splitStd(qOf(it.id).standards).map(stdCanon)));
     const all = new Set(Ps.flatMap(P => [...stdOf(P)])), miss = Ps.map(P => { const s = stdOf(P); return [P, [...all].filter(x => !s.has(x))]; }).filter(([, m]) => m.length);
     out.push(miss.length ? {ok:false, t:`${name}: ${miss.map(([P, m]) => `${P.tab} is missing ${m.join(', ')}`).join('; ')}`} : {ok:true, t:`${name}: every period covers the same ${all.size} standard${all.size === 1 ? '' : 's'}`});
+    if (Ps.length > 1){ const ex = Ps.map(P => perExpect(items(P)).pct), lo = Math.min(...ex), hi = Math.max(...ex);
+      out.push(hi - lo <= 5 ? {ok:true, t:`${name}: expected averages are within ${Math.max(1, Math.round(hi - lo))} point${Math.max(1, Math.round(hi - lo)) === 1 ? '' : 's'} of each other`} : {ok:false, warn:true, t:`${name}: ${Ps[ex.indexOf(lo)].p} looks about ${Math.round(hi - lo)} points harder than ${Ps[ex.indexOf(hi)].p}. Swap a spicy question for a matching one.`}); }
     const errs = Ps.reduce((a, P) => a + items(P).filter(it => (it.errors || []).length).length, 0);
     if (errs) out.push({ok:false, t:`${name}: ${errs} question${errs === 1 ? ' has' : 's have'} a problem making numbers. Open the period to see which.`});
     if (Ps.length < 2) return;
@@ -735,7 +738,7 @@ async function perBuildDialog(){
       <label class="pb-nv"><span class="help">Versions</span><select class="inp pb-v" data-p="${esc(P.p)}" aria-label="Versions for ${esc(P.p)}">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}"${nv(P) === n ? ' selected' : ''}>${n} (${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]})</option>`).join('')}</select></label></div>`; }).join('');
   const r = await modal({title:`Build “${c.title || 'this test'}” for all my periods`, wide:true,
     body:`<div class="grid gap-4 pb">
-      <p class="m-0">Uses the questions on this test. Every period gets its own numbers, and every version inside a period differs too.</p>
+      <p class="m-0">Uses the questions on this test. Every period gets its own numbers, and every version inside a period differs too. ${c.blueprint ? 'Built from your blueprint.' : ''} <button type="button" class="linkbtn" data-act="bp-open">${c.blueprint ? 'Change the blueprint' : 'Fill it from a blueprint'}</button></p>
       <div class="grid sm:grid-cols-2 gap-4">
         <fieldset class="fld"><legend class="fld-l">Periods and versions</legend><div class="pb-list">${rows}</div><span class="help">Set all to <button type="button" class="linkbtn" data-all="5">5</button>, <button type="button" class="linkbtn" data-all="2">2</button> or <button type="button" class="linkbtn" data-all="1">1</button></span></fieldset>
         <div class="grid gap-4 content-start">
@@ -773,6 +776,93 @@ ACT['g-code'] = () => { const i = $('#g-code'); if (!i) return; const m = String
   const P = m && perList().find(x => perSlug(x.p) === m[1]);
   if (!P){ toast('Type the code from the bottom of the page, like P6-B', 'error'); return; }
   setPeriod(P.p); if (S.gen.some(g => g.letter === m[2])) ACT['g-ver']({dataset:{v:m[2]}}); else toast(`${P.p} has no Version ${m[2]}`, 'error'); };
+
+
+/* ----- Test blueprint: standards, questions, points and heat, set once and filled for each course from its own level ----- */
+const BP_HEATS = ['mild', 'medium', 'spicy'];
+const bpStds = q => splitStd(q && q.standards).map(stdCanon);
+function bpFromTest(k){
+  const c = S.config, L = k ? {key:k} : null, rows = new Map();
+  (c.selected || []).map(id => S.bank.find(q => q.id === id)).filter(q => q && (!L || (levelHas(q.courseLevels, L) && levelHas((c.lvOnly || {})[q.id], L)))).forEach(q => {
+    const std = bpStds(q)[0] || '', r = rows.get(std) || {std, n:0, pts:0, heat:{mild:0, medium:0, spicy:0}};
+    r.n++; r.pts += questionPoints(q); r.heat[heatLv(q)] = (r.heat[heatLv(q)] || 0) + 1; rows.set(std, r); });
+  return [...rows.values()];
+}
+// Pick questions for one course: each row's standard, on the course's level, the heat mix first, then points closest to the target
+function bpPick(rows, k, unit, rng, avoid){
+  const L = {key:k}, used = new Set(avoid || []), out = [], short = [];
+  rows.forEach(r => { const per = r.n ? r.pts / r.n : 0;
+    const pool = S.bank.filter(q => !q.retired && !q.draft && levelHas(q.courseLevels, L) && bpStds(q).includes(stdCanon(r.std)) && (!unit || (q.topic || 'General') === unit));
+    const row = [], slots = []; BP_HEATS.forEach(h => { for (let i = 0; i < (+r.heat[h] || 0); i++) slots.push(h); }); while (slots.length < r.n) slots.push('');
+    slots.slice(0, r.n).forEach(h => { const free = shuffle(pool.filter(q => !used.has(q.id) && (!q.family || !out.some(x => x.family === q.family))), rng);
+      const best = list => list.sort((a, b) => Math.abs(questionPoints(a) - per) - Math.abs(questionPoints(b) - per))[0];
+      const q = best(free.filter(q => !h || heatLv(q) === h)) || best(free);
+      if (q){ used.add(q.id); out.push(q); row.push(q); } else short.push(r.std); });
+    // then swap within the same heat to land on the row's points
+    for (let it = 0; it < 40; it++){ const tot = row.reduce((a, q) => a + questionPoints(q), 0), gap = r.pts - tot; if (!gap) break; let best = null;
+      row.forEach((q, i) => pool.forEach(x => { if (used.has(x.id) || heatLv(x) !== heatLv(q) || (x.family && out.some(y => y !== q && y.family === x.family))) return;
+        const d = Math.abs(gap - (questionPoints(x) - questionPoints(q))); if (d < Math.abs(gap) && (!best || d < best.d)) best = {i, x, d}; }));
+      if (!best) break; const old = row[best.i]; used.delete(old.id); used.add(best.x.id); row[best.i] = best.x; out[out.indexOf(old)] = best.x; } });
+  return {qs:out, short};
+}
+function bpApply(bp, salt){
+  const c = S.config, rng = mulberry32(seedHash((c.seed || 'bp') + '|bp|' + (salt || 0))), res = {};
+  const ids = [], lv = {};
+  bp.courses.forEach(k => { const {qs, short} = bpPick(bp.rows, k, bp.unit, rng); res[k] = {n:qs.length, short, pts:qs.reduce((a, q) => a + questionPoints(q), 0)};
+    qs.forEach(q => { if (!ids.includes(q.id)) ids.push(q.id); (lv[q.id] = lv[q.id] || []).push(k); }); });
+  c.selected = ids; c.lvOnly = Object.assign({}, c.lvOnly || {});
+  ids.forEach(id => { c.lvOnly[id] = lv[id]; });
+  Object.keys(c.lvOnly).forEach(id => { if (!ids.includes(id)) delete c.lvOnly[id]; });
+  c.blueprint = clone(bp); c.perPin = {}; if (c.perMode === 'scen') perAuto('scen', S.ui.perSalt || 0, !!S.ui.perLoose);
+  return res;
+}
+async function bpDialog(){
+  const c = S.config, mine = myCourses().filter(k => LEVEL_SEED[k]);
+  const units = [...new Set(S.bank.filter(q => !q.retired).map(q => q.topic || 'General'))].sort(unitSort);
+  let bp = clone(c.blueprint || {rows:[], courses:mine.slice(), unit:''});
+  if (!bp.rows.length){ bp.rows = bpFromTest(mine[0] || ''); bp.unit = bp.unit || ((S.bank.find(q => q.id === (c.selected || [])[0]) || {}).topic || ''); }
+  if (!bp.courses || !bp.courses.length) bp.courses = mine.slice();
+  const stds = () => [...new Set(S.bank.filter(q => !q.retired && (!bp.unit || (q.topic || 'General') === bp.unit)).flatMap(bpStds))].sort();
+  const have = (std, k) => S.bank.filter(q => !q.retired && !q.draft && levelHas(q.courseLevels, {key:k}) && bpStds(q).includes(std) && (!bp.unit || (q.topic || 'General') === bp.unit)).length;
+  const rowHTML = (r, i) => `<tr data-i="${i}"><td><select class="inp bp-std" aria-label="Standard">${stds().concat(r.std && !stds().includes(r.std) ? [r.std] : []).map(x => `<option value="${esc(x)}"${x === r.std ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select><span class="help block">${bp.courses.map(k => `${esc(COURSES[k].short)}: ${have(r.std, k)} in bank`).join(' · ')}</span></td>
+    <td><input class="inp bp-n" type="number" min="1" max="12" value="${r.n}" aria-label="Questions"></td><td><input class="inp bp-p" type="number" min="1" max="200" value="${r.pts}" aria-label="Points"></td>
+    ${BP_HEATS.map(h => `<td><input class="inp bp-h" data-h="${h}" type="number" min="0" max="12" value="${+r.heat[h] || 0}" aria-label="${LEVEL_LABEL[h]} questions"></td>`).join('')}<td><button type="button" class="btn sm ghost" data-bp-del="${i}" aria-label="Remove this row">✕</button></td></tr>`;
+  const sum = () => `${bp.rows.reduce((a, r) => a + (+r.n || 0), 0)} questions · ${bp.rows.reduce((a, r) => a + (+r.pts || 0), 0)} points`;
+  const bodyHTML = () => `<div class="grid gap-3">
+    <p class="m-0">Set what the test covers once. PhysGen fills it for each course from that course’s own questions, so Honors and Regular cover the same standards with the same points.</p>
+    <div class="flex flex-wrap gap-3 items-end"><label class="fld m-0"><span class="fld-l">Unit</span><select class="inp" id="bp-unit" style="width:auto"><option value="">Any unit</option>${units.map(u => `<option value="${esc(u)}"${u === bp.unit ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
+      <fieldset class="fld m-0"><legend class="fld-l">Courses</legend><div class="flex gap-3">${mine.map(k => `<label class="tog"><input type="checkbox" class="bp-k" value="${k}"${bp.courses.includes(k) ? ' checked' : ''}><span>${esc(COURSES[k].name)}</span></label>`).join('') || '<span class="help">Set your courses in Courses I teach</span>'}</div></fieldset>
+      ${mine.length ? `<label class="fld m-0"><span class="fld-l">Start from this test</span><select class="inp" id="bp-from" style="width:auto"><option value="">Choose…</option>${mine.map(k => `<option value="${k}">Its ${esc(COURSES[k].short)} questions</option>`).join('')}</select></label>` : ''}</div>
+    <div class="per-wrap"><table class="bp-tab"><thead><tr><th>Standard</th><th>Questions</th><th>Points</th>${BP_HEATS.map(h => `<th>${LEVEL_LABEL[h]}</th>`).join('')}<th></th></tr></thead><tbody>${bp.rows.map(rowHTML).join('')}</tbody></table></div>
+    <div class="flex justify-between items-center"><button type="button" class="btn sm" id="bp-add">+ Add a standard</button><b id="bp-sum">${sum()}</b></div></div>`;
+  const r = await modal({title:'Test blueprint', wide:true, body:`<div id="bp-root">${bodyHTML()}</div>`,
+    onOpen:root => { const box = $('#bp-root', root);
+      const read = () => { bp.unit = ($('#bp-unit', box) || {}).value || ''; bp.courses = $$('.bp-k', box).filter(x => x.checked).map(x => x.value);
+        $$('tbody tr', box).forEach(tr => { const r0 = bp.rows[+tr.dataset.i]; if (!r0) return; r0.std = $('.bp-std', tr).value; r0.n = Math.max(1, +$('.bp-n', tr).value || 1); r0.pts = Math.max(1, +$('.bp-p', tr).value || 1); $$('.bp-h', tr).forEach(x => { r0.heat[x.dataset.h] = Math.max(0, +x.value || 0); }); }); };
+      const draw = () => { box.innerHTML = bodyHTML(); };
+      box.addEventListener('change', e => { read(); if (e.target.id === 'bp-from' && e.target.value){ bp.rows = bpFromTest(e.target.value); } draw(); });
+      box.addEventListener('input', e => { if (e.target.matches('.bp-n, .bp-p')){ read(); const s0 = $('#bp-sum', box); if (s0) s0.textContent = sum(); } });
+      box.addEventListener('click', e => { const d = e.target.closest('[data-bp-del]'); if (d){ read(); bp.rows.splice(+d.dataset.bpDel, 1); draw(); return; }
+        if (e.target.id === 'bp-add'){ read(); bp.rows.push({std:stds()[0] || '', n:1, pts:10, heat:{mild:0, medium:1, spicy:0}}); draw(); } });
+      root.__bpRead = read; },
+    actions:[{label:'Cancel', value:null}, {label:'Save the blueprint', value:'save', run:root => { root.__bpRead(); return 'save'; }}, {label:'Fill the test', kind:'primary', run:root => { root.__bpRead(); if (!bp.rows.length || !bp.courses.length){ toast('Add a standard and pick a course first', 'error'); return false; } return 'fill'; }}]});
+  if (!r) return;
+  if (r === 'save'){ c.blueprint = clone(bp); saveSoon(); toast('Blueprint saved with this test', 'success'); return; }
+  S.ui.bpSalt = (S.ui.bpSalt || 0) + 1;
+  const res = bpApply(bp, S.ui.bpSalt); afterCfgChange(true);
+  const msg = bp.courses.map(k => `${COURSES[k].short}: ${res[k].n} questions, ${fmtNum(res[k].pts)} pts${res[k].short.length ? ` (short ${res[k].short.length}: ${[...new Set(res[k].short)].join(', ')})` : ''}`).join(' · ');
+  toast(msg, bp.courses.some(k => res[k].short.length) ? '' : 'success');
+}
+// Expected average for a period, from how often students got each question right (or its heat when there are no results yet)
+const BP_GUESS = {mild:0.82, medium:0.68, spicy:0.52};
+function perExpect(items){
+  let tot = 0, got = 0, known = 0;
+  items.forEach(it => { const q = S.bank.find(x => x.id === it.id) || {}, pts = +it.points || 0; let p = null;
+    try { const r = quality(it.id); if (r && r.n >= 5 && isFinite(r.p)) { p = r.p > 1 ? r.p / 100 : r.p; known++; } } catch {}
+    if (p == null) p = BP_GUESS[heatLv(q)] || 0.68; tot += pts; got += pts * p; });
+  return {pct:tot ? got / tot * 100 : 0, known, n:items.length};
+}
+ACT['bp-open'] = () => { const x = $('#modal-root [data-mi="0"]'); if (x){ x.click(); setTimeout(bpDialog, 60); } else bpDialog(); };
 
 /* ----- A makeup copy for an absent student: in each spot, a question another period of the same course got, new numbers ----- */
 function perMakeupCfg(P, n){
