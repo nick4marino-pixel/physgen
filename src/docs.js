@@ -22,7 +22,6 @@ function setDocType(t){
 function docSetupHTML(c){
   const t = c.docType || 'test';
   return `<div class="fld"><span class="fld-l">What are you making?</span><div class="seg" role="group" aria-label="Document type">${Object.entries(DOC_TYPES).map(([k, l]) => `<button data-act="doc-type" data-t="${k}" aria-pressed="${t === k}">${l}</button>`).join('')}</div></div>
-    <div class="fld"><span class="fld-l">Look</span><div class="seg" role="group" aria-label="Overall look">${LOOKS.map(([k, l, d]) => `<button data-act="apply-look" data-v="${k}" aria-pressed="${(c.preview.look || '') === k}" title="${esc(d)}">${l}</button>`).join('')}</div></div>
     ${t !== 'test' ? F('Answers at the back for students', CSEL('answersAtEnd', c.answersAtEnd || 'answers', [['none', 'No answers'], ['answers', 'Final answers only'], ['worked', 'Answers with worked solutions']])) : ''}
     ${t === 'test' ? `<p class="help m-0 setup-also">From this test: <button class="linkbtn" data-act="doc-review" title="Practice questions that match this test, with answers at the back">review sheet</button> · <button class="linkbtn" data-act="practice" title="A self-checking web page: new numbers each try, worked examples, mastery">student practice page</button> · <button class="linkbtn" data-act="gm-from-test" title="The same units for review day, on the projector">review game</button></p>` : ''}`;
 }

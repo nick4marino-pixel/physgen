@@ -2883,6 +2883,17 @@ html.dk .lvc-ownv{color:#c4b5fd}
 .lvc-off{display:grid;place-items:center;gap:8px;min-height:120px;border:1.5px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px;text-align:center;padding:12px}
 @media (max-width:900px){.lvc-row{grid-template-columns:1fr}.lvc-hrow{display:none}.lvc-cell::before{content:attr(data-l);font-weight:700}}
 #lvc-root .lvc-head{z-index:4}
+.tbar .undo-bar .ub span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.tbar .undo-bar .ub{padding-left:8px;padding-right:8px}
+.tb-lvl .menu-pop{min-width:280px}
+.tb-lvl [role=menuitemradio][aria-checked=true] b{color:var(--brand)}
+.setup-more summary{font-size:13px;list-style:none;cursor:pointer}.setup-more summary::-webkit-details-marker{display:none}
+.hv-mini{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.std-browse{font-size:12.5px}
+.dv-more{margin-top:-4px}.dv-more summary{font-size:12.5px;list-style:none;cursor:pointer;padding:2px 4px}.dv-more summary::-webkit-details-marker{display:none}.dv-more .dv-seg{margin-top:6px}
+.btn.del-ico{color:var(--muted);border-color:transparent;background:transparent;box-shadow:none}
+.btn.del-ico:hover,.btn.del-ico:focus-visible{color:#c40012;background:rgba(215,0,21,.08)}
+html.dk .btn.del-ico:hover,html.dk .btn.del-ico:focus-visible{color:#ff6961;background:rgba(255,105,97,.12)}
 .lvp-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:10px}
 .lvp-quick .menu-pop{min-width:320px}
 .lvp-main{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
@@ -3122,16 +3133,20 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
     <button class="sync-state" data-act="board" title="Put a random problem with new numbers on the board (Ctrl+B)" aria-label="Board problem" aria-keyshortcuts="Control+B"><span class="hic" aria-hidden="true"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg></span> <span class="srch-l">Board problem</span></button>
     <button class="sync-state" data-act="help" title="Help for this screen" aria-label="Help"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 015.4.9c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.4" r=".9" fill="currentColor" stroke="none"/></svg></button>
     <details class="menu menu-r" id="settings-menu"><summary class="sync-state" id="settings-btn" aria-haspopup="menu" title="Settings" aria-label="Settings"><span class="hic" aria-hidden="true"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></span><span class="set-dot" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
-      <button role="menuitem" id="simple-btn" data-act="simple" aria-pressed="false"></button>
       <button role="menuitem" id="store-meter" data-act="storage"></button>
+      <div class="menu-h">Your classes</div>
       <button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, their units and your class periods</span></button>
-      <button role="menuitem" data-act="notif-settings"><b>Notifications…</b><span class="help">Reminders, warnings and pop-ups</span></button>
-      <button role="menuitem" data-act="pv-save-pref"><b>Edits on the test preview…</b><span class="help">Change just the test, or the master question</span></button>
+      <button role="menuitem" data-act="rosters"><b>Classes and rosters…</b><span class="help">Student names for grading and bubble sheets</span></button>
+      <div class="menu-h">Connections</div>
       <button role="menuitem" data-act="ai-setup"><b>AI assistant…</b><span class="help">Claude or Gemini for writing and fixing questions</span></button>
       <button role="menuitem" data-act="drive-setup"><b>Google Drive…</b><span class="help">Connect Drive to import slides and tests</span></button>
-      <button role="menuitem" data-act="rosters"><b>Classes and rosters…</b><span class="help">Student names for grading and bubble sheets</span></button>
+      <div class="menu-h">Preferences</div>
+      <button role="menuitem" id="simple-btn" data-act="simple" aria-pressed="false"></button>
       <button role="menuitem" data-act="theme-cycle" id="theme-btn"><b>Appearance: Match my computer</b><span class="help">Light, dark, or follow your computer’s setting</span></button>
+      <button role="menuitem" data-act="notif-settings"><b>Notifications…</b><span class="help">Reminders, warnings and pop-ups</span></button>
+      <button role="menuitem" data-act="pv-save-pref"><b>Edits on the test preview…</b><span class="help">Change just the test, or the master question</span></button>
       <button role="menuitem" data-act="panes-reset"><b>Reset panel sizes</b><span class="help">Put every sidebar back to its normal width</span></button>
+      <div class="menu-h">Help</div>
       <button role="menuitem" data-act="tour"><b>Take the tour</b><span class="help">A one-minute walk through PhysGen</span></button>
     </div></details>
     <button class="btn sm" data-act="hub" style="background:#fff;color:var(--brand);border-color:#fff" id="backup-btn" aria-label="Backup &amp; share"><span class="ws-l">Backup &amp; share</span><span class="ws-s" aria-hidden="true">Backup</span></button>
