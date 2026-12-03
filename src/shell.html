@@ -2315,7 +2315,10 @@ button.rl-ttl{cursor:pointer}button.rl-ttl:hover{text-decoration:underline}
 .rl-st-b:hover{background:var(--rl-fill2)}
 .gp-m-relay .rl-card{flex:1 1 auto;min-height:0;overflow:auto;position:relative;background:var(--rl-card);border:0;border-radius:calc(var(--u)*2.6);box-shadow:var(--rl-sh)}
 .gp-m-relay .paper.gp-paper.rl-paper{padding:.6em .9em .55em;background:none;box-shadow:none!important;font-family:var(--rl-read);font-size:calc(var(--u)*4.4*var(--gps,1));line-height:1.36;letter-spacing:-.008em;color:var(--rl-ink)}
-.paper.gp-paper.rl-paper .q-body:has(> .q-img) .svgwrap svg,.paper.gp-paper.rl-paper .q-body:has(> .q-img) img,.paper.gp-paper.rl-paper .q-img svg,.paper.gp-paper.rl-paper .q-img img{max-height:calc(36vh * var(--gps,1))}
+/* a diagram is its own thing: it takes its column (or the width below the text) and grows to fill it, up to the card's height */
+.gp-m-relay .rl-card{container-type:size}
+.gp-m-relay .paper.gp-paper.rl-paper .q-img :is(svg,img){display:block;width:100%!important;height:auto!important;max-width:none;max-height:calc(100cqh - 3.4em);margin:0 auto}
+.gp-m-relay .paper.gp-paper.rl-paper .q-body:not(:has(> .q-img)) .q-img :is(svg,img){max-height:calc(55cqh - 2em)}
 .gp-m-relay .rl-paper :is(.q,.q-body,.parts)>:last-child{margin-bottom:0}
 .rl-fitme.rl-more::after{content:'More below';position:sticky;bottom:0;display:flex;align-items:flex-end;justify-content:flex-end;height:calc(var(--u)*7);margin-top:calc(var(--u)*-7);padding:0 calc(var(--u)*2.4) calc(var(--u)*1.3);background:linear-gradient(rgba(255,255,255,0),#fff 72%);font:600 calc(var(--u)*1.8) var(--rl-read);color:var(--rl-blue);pointer-events:none}
 /* the solution, set like a LaTeX page */
@@ -2401,8 +2404,8 @@ html.dk .gp-m-relay .bd-chip{background-color:#f2f2f6}html.dk .gp-m-relay .bd-bo
 .gp-m-relay .rl-rest b{font:700 calc(var(--u)*2.3)/1 var(--rl-read);font-variant-numeric:tabular-nums}
 .rl-eacts{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*1.2);margin-top:calc(var(--u)*3)}
 @media (max-width:1399px){.gp-m-relay .rl-t .gp-tname{display:none}}
-/* a diagram beside the problem gets a little less of the width than elsewhere, so the words can be bigger */
-@media (min-width:900px) and (min-aspect-ratio:5/4){.gp-m-relay .paper.gp-paper.rl-paper .q-body:has(> .q-img){grid-template-columns:minmax(0,1.65fr) minmax(0,1fr)}}
+/* a diagram beside the problem: the words get a bit more of the width, the diagram fills the rest */
+@media (min-width:900px) and (min-aspect-ratio:5/4){.gp-m-relay .paper.gp-paper.rl-paper .q-body:has(> .q-img){grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}}
 @media (max-width:760px){.gp.gp-m-relay{--u:min(1vh,1.15vw)}.gp-m-relay .rl-gs{grid-template-columns:repeat(4,minmax(0,1fr))}.gp-m-relay .rl-t .gp-tname,.rl-st-n{display:none}}
 @media (prefers-reduced-motion:reduce){.rl-wrap.rl-enter :is(.rl-card,.rl-sol),.rl-start.pop,.rl-spb,.gp-m-relay .rl-gsc.bump{animation:none!important}.gp-m-relay .rl-g{transition:none}}
 @media (forced-colors:active){.gp-m-relay .rl-g,.rl-card,.rl-sol,.rl-start{border:1px solid CanvasText}}

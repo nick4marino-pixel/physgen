@@ -80,12 +80,23 @@ const rlTeams = n => Array.from({length:Math.max(2, Math.min(8, n))}, (_, i) => 
 const rlOrd = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const rlHasPic = q => !!(q && q.image && q.image.mode && q.image.mode !== 'none');
 const rlFits = q => !!q && !q.retired && q.type === 'numerical' && !(q.data && q.data.on) && (q.parts || []).length > 0;
-const rlQ = (g, i) => { const x = g.relay.items[i], q = x && S.bank.find(b => b.id === x.q); return rlFits(q) ? q : null; };
+const rlQ = (g, i) => { const x = g.relay.items[i], q = x && S.bank.find(b => b.id === x.q); return rlFits(q) ? rlWithEd(q, x.ed) : null; };
+// The relay's own wording for a problem, laid over the bank question (same id, so the same numbers)
+function rlWithEd(q, ed){
+  if (!ed || typeof ed !== 'object') return q;
+  const c = clone(q);
+  if (typeof ed.title === 'string' && ed.title.trim()) c.title = ed.title;
+  if (typeof ed.stem === 'string') c.stem = ed.stem;
+  if (ed.parts && Array.isArray(c.parts)) c.parts.forEach((p, j) => { const t = ed.parts[rlPartLabel(p, j)]; if (typeof t === 'string') p.prompt = t; });
+  return c;
+}
 const rlCount = g => g.relay.items.filter((x, i) => rlQ(g, i)).length;
 function rlNorm(g){
   const r = g.relay = Object.assign({items:[], rotate:true, scale:1, help:2, set:1}, g.relay || {});
   r.items = (Array.isArray(r.items) ? r.items : []).filter(x => x && typeof x.q === 'string').slice(0, RL_MAX_ITEMS);
-  r.items.forEach(x => { if (Array.isArray(x.off)) x.off = x.off.filter(l => typeof l === 'string').slice(0, 26); else delete x.off; if (x.off && !x.off.length) delete x.off; });
+  r.items.forEach(x => { if (Array.isArray(x.off)) x.off = x.off.filter(l => typeof l === 'string').slice(0, 26); else delete x.off; if (x.off && !x.off.length) delete x.off;
+    if (x.ed && (typeof x.ed !== 'object' || Array.isArray(x.ed))) delete x.ed;
+    if (x.ed){ const e = x.ed, o = {}; if (typeof e.title === 'string') o.title = e.title.slice(0, 120); if (typeof e.stem === 'string') o.stem = e.stem.slice(0, 6000); if (isObj(e.parts)){ o.parts = {}; Object.keys(e.parts).slice(0, 26).forEach(k => { if (typeof e.parts[k] === 'string') o.parts[String(k).slice(0, 8)] = e.parts[k].slice(0, 2000); }); } x.ed = o; } });
   r.roles = (Array.isArray(r.roles) && r.roles.length ? r.roles : RL_ROLES).slice(0, 6).map(x => ({n:String((x && x.n) || 'Role').slice(0, 40), d:String((x && x.d) || '').slice(0, 140)}));
   r.rotate = r.rotate !== false; r.scale = +r.scale === 100 ? 100 : 1;
   r.help = Math.max(0, Math.min(5000, Math.round(+r.help) || 0)); r.set = Math.max(1, Math.floor(+r.set) || 1);
@@ -215,7 +226,41 @@ async function rlPreview(g, i){
   const inst = rlInst(g, i); if (!inst) return;
   await modal({title:`Problem ${i + 1}: ${inst.title || 'Untitled'}`, wide:true,
     body:`<div class="rl-prev"><div class="paper mini rl-prev-paper" style="${rlPaperVars()}">${questionHTML(inst, gmCfg(), 'exam')}</div><div class="rl-prev-sol" style="${rlPaperVars()}"><div class="rl-sl">Solution with these numbers</div>${rlSolHTML(inst, true)}</div></div>`,
-    actions:[{label:'Close', kind:'primary', value:true}]});
+    actions:[{label:'Edit…', value:'edit'}, {label:'Close', kind:'primary', value:true}]}).then(v => v === 'edit' ? rlEditDialog(g, i) : null);
+}
+// Edit a problem's wording from the relay: just for this relay (kept with the relay) or in the bank (every test and game gets it)
+async function rlEditDialog(g, i){
+  const x = g.relay.items[i], base = x && S.bank.find(b => b.id === x.q); if (!base) return;
+  const q = rlWithEd(base, x.ed), parts = (q.parts || []).map((p, j) => ({l:rlPartLabel(p, j), t:String(p.prompt || '')}));
+  const ta = (id, v, rows) => `<textarea class="inp" id="${id}" rows="${rows}" style="font-size:15px;line-height:1.5">${esc(v)}</textarea>`;
+  const r = await modal({title:`Edit problem ${i + 1}`, wide:true, body:`<div class="grid gap-3">
+    <p class="help m-0">Change the wording here. Numbers in {braces} are filled in by PhysGen, so keep them as they are. To change the numbers, answers or diagram, use <button class="underline" type="button" data-mi-v="bank">the full editor in your bank</button>.</p>
+    <label class="fld"><span class="fld-l">Title (for your list)</span><input class="inp" id="re-title" maxlength="120" value="${esc(q.title || '')}"></label>
+    <label class="fld"><span class="fld-l">Problem</span>${ta('re-stem', q.stem || '', 4)}</label>
+    ${parts.map((p, j) => `<label class="fld"><span class="fld-l">Part (${esc(p.l)})</span>${ta('re-p' + j, p.t, 2)}</label>`).join('')}
+    <fieldset class="grid gap-2 m-0 p-0" style="border:0"><legend class="fld-l mb-1">Save the change</legend>
+      <label class="tog"><input type="radio" name="re-where" value="relay" checked><span>Just for this relay <span class="help">Your bank question stays the same.</span></span></label>
+      <label class="tog"><input type="radio" name="re-where" value="bank"><span>In my bank (the master question) <span class="help">Every test, practice set and game that uses it gets the change.</span></span></label></fieldset>
+    ${x.ed ? '<div><button class="btn sm ghost" type="button" data-mi-v="undo">Undo this relay’s edits</button></div>' : ''}</div>`,
+    onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="1"]', root).click(); }); },
+    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => {
+      if (root.dataset.pick){ const v = root.dataset.pick; delete root.dataset.pick; return v; }
+      const ed = {title:$('#re-title', root).value.trim(), stem:$('#re-stem', root).value, parts:{}};
+      parts.forEach((p, j) => { ed.parts[p.l] = $('#re-p' + j, root).value; });
+      if (!ed.stem.trim()){ toast('The problem needs some text', 'error'); return false; }
+      return {where:$('input[name="re-where"]:checked', root).value, ed}; }}]});
+  if (!r) return;
+  if (r === 'bank'){ S.ui.selId = base.id; setWs('bank'); renderBank(); toast('This is the master question in your bank. Changes here show up in the relay too.'); return; }
+  if (r === 'undo'){ delete x.ed; gmSave(g); renderGames(); toast('Back to the master question', 'success'); return; }
+  if (r.where === 'bank'){
+    const nq = clone(base); if (r.ed.title) nq.title = r.ed.title; nq.stem = r.ed.stem; (nq.parts || []).forEach((p, j) => { const t = r.ed.parts[rlPartLabel(p, j)]; if (typeof t === 'string') p.prompt = t; });
+    replaceQ(base, normalizeQuestion(nq)); delete x.ed; afterBankChange(false); saveSoon(); gmSave(g); renderGames(); toast('Master question updated in your bank', 'success'); return;
+  }
+  const same = (a, b) => String(a || '') === String(b || '');
+  const ed = {}; if (r.ed.title && !same(r.ed.title, base.title)) ed.title = r.ed.title; if (!same(r.ed.stem, base.stem)) ed.stem = r.ed.stem;
+  const pe = {}; (base.parts || []).forEach((p, j) => { const l = rlPartLabel(p, j); if (l in r.ed.parts && !same(r.ed.parts[l], p.prompt)) pe[l] = r.ed.parts[l]; }); if (Object.keys(pe).length) ed.parts = pe;
+  if (Object.keys(ed).length) x.ed = ed; else delete x.ed;
+  gmSave(g); renderGames(); toast(x.ed ? 'Saved for this relay. Your bank question is unchanged.' : 'No changes from the master question', 'success');
 }
 // The teacher's key: every problem with the numbers the game will use, and its worked solution
 function rlPrintKey(g){
@@ -249,8 +294,8 @@ function rlEditorHTML(g){
   const rows = r.items.map((x, i) => { const q = rlQ(g, i), h = q ? heatOf(q) : '', np = q ? (q.parts || []).length : 0, ps = q ? rlPartsOf(x, q) : [], non = ps.filter(p => p.on).length;
     const sw = np > 1 ? `<span class="rl-parts" role="group" aria-label="Parts of problem ${i + 1} to use"><span class="rl-parts-l">Parts</span>${ps.map(p => `<button class="rl-pt${p.on ? ' on' : ''}" data-act="rl-part" data-i="${i}" data-p="${esc(p.l)}" aria-pressed="${p.on}" title="${esc(`(${p.l}) ${p.prompt}`.slice(0, 160))}${p.on && non === 1 ? ' · the last part that’s on' : ''}">${esc(p.l)}</button>`).join('')}${non < np ? `<button class="rl-pall" data-act="rl-part-all" data-i="${i}">All on</button>` : ''}</span>${rlPartsNote(q, ps)}` : '';
     return `<li class="rl-row${q ? '' : ' missing'}"><span class="rl-n">${i + 1}</span>
-      <span class="rl-rt">${q ? `<button class="rl-ttl" data-act="rl-prev" data-i="${i}" title="See it with the game’s numbers">${esc(q.title || 'Untitled')}</button><span class="rl-meta">${esc(q.topic || 'General')} · ${non < np ? `${non} of ${np} parts` : `${np} part${np === 1 ? '' : 's'}`}${rlHasPic(q) ? ' · picture' : ''}${h ? ` · <span class="pep-${h}">${LEVEL_ICON[h]}</span> ${LEVEL_LABEL[h]}` : ''}</span>${sw}` : '<span class="rl-ttl">This problem was deleted from your bank</span><span class="rl-meta">Swap it or remove it</span>'}</span>
-      <span class="rl-rb"><button class="btn icon ghost sm" data-act="rl-move" data-i="${i}" data-d="-1" aria-label="Move problem ${i + 1} up" title="Move up"${i ? '' : ' disabled'}>↑</button><button class="btn icon ghost sm" data-act="rl-move" data-i="${i}" data-d="1" aria-label="Move problem ${i + 1} down" title="Move down"${i < r.items.length - 1 ? '' : ' disabled'}>↓</button><button class="btn sm" data-act="rl-swap" data-i="${i}" title="Swap for another problem from the same unit">Swap</button><button class="btn icon ghost sm danger" data-act="rl-del" data-i="${i}" aria-label="Remove problem ${i + 1}" title="Remove">${ico('trash', 15)}</button></span></li>`; }).join('');
+      <span class="rl-rt">${q ? `<button class="rl-ttl" data-act="rl-prev" data-i="${i}" title="See it with the game’s numbers">${esc(q.title || 'Untitled')}</button><span class="rl-meta">${esc(q.topic || 'General')} · ${non < np ? `${non} of ${np} parts` : `${np} part${np === 1 ? '' : 's'}`}${rlHasPic(q) ? ' · picture' : ''}${x.ed ? ' · <b>edited for this relay</b>' : ''}${h ? ` · <span class="pep-${h}">${LEVEL_ICON[h]}</span> ${LEVEL_LABEL[h]}` : ''}</span>${sw}` : '<span class="rl-ttl">This problem was deleted from your bank</span><span class="rl-meta">Swap it or remove it</span>'}</span>
+      <span class="rl-rb"><button class="btn icon ghost sm" data-act="rl-move" data-i="${i}" data-d="-1" aria-label="Move problem ${i + 1} up" title="Move up"${i ? '' : ' disabled'}>↑</button><button class="btn icon ghost sm" data-act="rl-move" data-i="${i}" data-d="1" aria-label="Move problem ${i + 1} down" title="Move down"${i < r.items.length - 1 ? '' : ' disabled'}>↓</button>${q ? `<button class="btn sm" data-act="rl-edit" data-i="${i}" title="Change the wording, for this relay or in your bank">Edit</button>` : ''}<button class="btn sm" data-act="rl-swap" data-i="${i}" title="Swap for another problem from the same unit">Swap</button><button class="btn icon ghost sm danger" data-act="rl-del" data-i="${i}" aria-label="Remove problem ${i + 1}" title="Remove">${ico('trash', 15)}</button></span></li>`; }).join('');
   return `<div class="gm-wrap gm-ed rl-ed">
     <div class="gm-edbar">
       <button class="btn sm ghost" data-act="gm-home" aria-label="Back to all games">← Games</button>
@@ -307,6 +352,7 @@ Object.assign(ACT, {
   'rl-new':async b => { const ok = await rlNewDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null); if (ok && S.ui.ws !== 'games') setWs('games'); },
   'rl-add':() => { const g = gmCur(); if (g && g.mode === 'relay') return rlAddDialog(g); },
   'rl-prev':b => { const g = gmCur(); if (g) return rlPreview(g, +b.dataset.i); },
+  'rl-edit':b => { const g = gmCur(); if (g) return rlEditDialog(g, +b.dataset.i); },
   'rl-move':b => { const g = gmCur(); if (!g) return; const i = +b.dataset.i, j = i + +b.dataset.d, it = g.relay.items; if (j < 0 || j >= it.length) return; [it[i], it[j]] = [it[j], it[i]]; gmSave(g); renderGames(); const f = $(`#games-root [data-act="rl-move"][data-i="${j}"][data-d="${b.dataset.d}"]`) || $(`#games-root [data-act="rl-move"][data-i="${j}"]:not([disabled])`); if (f) f.focus(); },
   'rl-swap':b => { const g = gmCur(); if (!g) return; const i = +b.dataset.i, old = g.relay.items[i], q = old && S.bank.find(x => x.id === old.q), unit = q ? q.topic || 'General' : (g.relay.topics || [])[0];
     const pick = unit ? rlPick([unit], 1, new Set(g.relay.items.map(x => x.q)), q ? heatOf(q) : '')[0] : null;
@@ -562,7 +608,7 @@ function rlRender(){
   st.classList.toggle('gp-has-q', !!P.cur && !P.done);
   const tm = $('#gp-teams'); tm.hidden = P.done || P.intro; tm.innerHTML = P.done || P.intro ? '' : rlTeamsHTML();
   const pb = $('#game-root .gp-top [data-act="rl-panel"]'), eb = $('#game-root .gp-top [data-act="rl-end"]'); if (pb) pb.hidden = P.done; if (eb) eb.hidden = P.done || P.intro;
-  rlPanel(P.panel); rlClock(); st.scrollTop = 0; rlFit();
+  rlTrimFigs(st); rlPanel(P.panel); rlClock(); st.scrollTop = 0; rlFit();
   const box = $('.rl-fitme', st); if (box) box.addEventListener('scroll', () => rlMore(box), {passive:true});
 }
 // The problem (or its solution) gets all the room between the jobs and the scoreboard. Fit, the default, makes its text as big as
@@ -582,6 +628,28 @@ function rlFit(){
   P.fit = lo; const man = +S.ui.rlText || 0;
   st.style.setProperty('--gps', (man || lo).toFixed(3));
   rlMore(box); rlSizePaint();
+}
+// A diagram's drawing often sits in a wide margin of empty space. On the projector, crop that away so the drawing itself
+// (and its labels) fills the diagram's area. Drawings with labels laid over them as text keep their frame.
+// The drawn part of a figure, in its own units: skips a plain background rectangle and anything invisible
+function rlInkBox(s){
+  const M = s.getScreenCTM(); if (!M) return null; const I = M.inverse(); let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  const blank = c => { const t = c.tagName.toLowerCase(); if (['defs', 'style', 'title', 'desc', 'marker', 'clippath', 'mask', 'pattern', 'lineargradient', 'radialgradient', 'symbol', 'metadata'].includes(t)) return true;
+    const cs = getComputedStyle(c); if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return true;
+    if (t === 'rect'){ const f = cs.fill, k = cs.stroke; const plainFill = f === 'none' || /^rgba?\(255, 255, 255(, 1)?\)$/.test(f) || /, 0\)$/.test(f); if (plainFill && (k === 'none' || /, 0\)$/.test(k))) return true; }
+    return false; };
+  [...s.children].forEach(c => { if (blank(c) || !c.getBoundingClientRect) return; const r = c.getBoundingClientRect(); if (!(r.width || r.height)) return;
+    [[r.left, r.top], [r.right, r.bottom]].forEach(([X, Y]) => { const P = new DOMPoint(X, Y).matrixTransform(I); x0 = Math.min(x0, P.x); y0 = Math.min(y0, P.y); x1 = Math.max(x1, P.x); y1 = Math.max(y1, P.y); }); });
+  return x1 > x0 ? {x:x0, y:y0, width:x1 - x0, height:y1 - y0} : null;
+}
+function rlTrimFigs(root){
+  $$('.rl-card .q-img svg', root).forEach(s => {
+    if (s.closest('.lblwrap') || s.parentNode.closest('svg')) return;
+    try { const v = s.viewBox && s.viewBox.baseVal, B = rlInkBox(s); if (!B || !(B.width > 4 && B.height > 4)) return;
+      const x0 = v && v.width ? Math.max(B.x, v.x) : B.x, y0 = v && v.height ? Math.max(B.y, v.y) : B.y, x1 = v && v.width ? Math.min(B.x + B.width, v.x + v.width) : B.x + B.width, y1 = v && v.height ? Math.min(B.y + B.height, v.y + v.height) : B.y + B.height;   // only ever crop
+      const w = x1 - x0, h = y1 - y0; if (!(w > 4 && h > 4)) return; const p = Math.max(w, h) * 0.035;
+      s.setAttribute('viewBox', `${x0 - p} ${y0 - p} ${w + 2 * p} ${h + 2 * p}`); ['width', 'height'].forEach(a => s.removeAttribute(a)); s.setAttribute('preserveAspectRatio', 'xMidYMid meet'); } catch {}
+  });
 }
 function rlMore(box){
   if (!box) return; const over = box.scrollHeight > box.clientHeight + 1;
