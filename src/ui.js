@@ -1430,7 +1430,7 @@ function renderGrade(){
       <div class="flex gap-3 text-[13px]"><button class="underline" data-act="rosters">Manage classes</button><button class="underline" data-act="sis-import">Import from SIS</button></div></div>
     <div class="grid gap-2">
       ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']].concat(bk.students.length ? [['-', 'Start over'], ['g-clear', 'Clear this version…', 'Remove every student’s answers for this version']] : []), true)}
-      ${menuHTML('Export or print', [['-', 'Export'], ['g-gradebook', 'Export to gradebook…', 'Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question'], ['-', 'Print'], ['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}</div>
+      ${menuHTML('Export or print', [['-', 'Export'], ['g-gradebook', 'Export to gradebook…', 'Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question'], ['-', 'Print'], ['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['g-mpl', 'Practice links for missed questions…', 'One link per student, with new numbers, for Google Classroom'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}</div>
     <details class="card card-b g-checks"${GRADE_OPTS.units || GRADE_OPTS.sig ? ' open' : ''}><summary><b>Check units and sig figs</b>${GRADE_OPTS.units || GRADE_OPTS.sig ? ' <span class="chip">on</span>' : ''}</summary><div class="grid gap-2 mt-2"><span class="help">For typed number answers like “12.4 m/s”. A right number with a problem keeps partial credit, and the cell shows why when you point at it.</span>
       <label class="tog"><input type="checkbox" data-gc="units"${GRADE_OPTS.units ? ' checked' : ''}>Units must match the key</label><label class="fld"><span class="fld-l">Take off for missing or wrong units</span><select class="inp" data-gc="unitPen">${[10, 25, 50, 100].map(n => `<option value="${n}"${+GRADE_OPTS.unitPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label>
       <label class="tog"><input type="checkbox" data-gc="sig"${GRADE_OPTS.sig ? ' checked' : ''}>Significant figures (answers keyed by sig figs)</label><label class="fld"><span class="fld-l">Allowed difference</span><select class="inp" data-gc="sigTol"><option value="0"${+GRADE_OPTS.sigTol === 0 ? ' selected' : ''}>Must match exactly</option><option value="1"${+GRADE_OPTS.sigTol === 1 ? ' selected' : ''}>Within one sig fig</option></select></label><label class="fld"><span class="fld-l">Take off for sig figs</span><select class="inp" data-gc="sigPen">${[5, 10, 25, 50].map(n => `<option value="${n}"${+GRADE_OPTS.sigPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label></div></details>
@@ -1557,6 +1557,12 @@ async function resultsImportDialog(){
 const GB_FORMATS = [['simple', 'Simple: Name, Points, Percent'], ['sis', 'PowerSchool, Infinite Campus, Skyward: Student ID, Last, First, Score'], ['classroom', 'Google Classroom (by email)'], ['detail', 'Every question (item detail)']];
 function rosterIdFor(st){ if (st.sid) return st.sid; const r = S.rosters.find(x => x.name === st.className); return r && r.ids ? r.ids[st.name.trim().toLowerCase()] || '' : ''; }
 function splitName(n){ n = String(n || '').trim(); if (n.includes(',')){ const [l, f] = n.split(',', 2); return {first:f.trim(), last:l.trim()}; } const p = n.split(/\s+/); return {first:p.slice(0, -1).join(' ') || p[0], last:p.length > 1 ? p[p.length - 1] : ''}; }
+// Scores to read off while typing them into Google Classroom: one line per student, sorted the way Classroom sorts (last name)
+function gradebookCopyText(kind){
+  const all = S.gen.flatMap(v => (S.grades[gradeKey(v)] || {students:[]}).students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length).map(st => ({st, sc:studentScore(v, st)})));
+  if (!all.length) return '';
+  return all.map(x => { const n = splitName(x.st.name); return {k:(n.last + ' ' + n.first).toLowerCase(), t:`${n.last}${n.last ? ', ' : ''}${n.first}\t${kind === 'pct' ? (x.sc.total ? Math.round(x.sc.pts / x.sc.total * 1000) / 10 : 0) : x.sc.pts}`}; }).sort((a, b) => a.k.localeCompare(b.k)).map(x => x.t).join('\n');
+}
 function gradebookCSV(fmt, kind, assign){
   const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`, rows = [];
   const all = S.gen.flatMap(v => (S.grades[gradeKey(v)] || {students:[]}).students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length).map(st => ({v, st, sc:studentScore(v, st)})));
@@ -1575,7 +1581,7 @@ async function gradebookDialog(){
       <label class="fld mb-2"><span class="fld-l">Format</span><select class="inp" id="gb-fmt">${GB_FORMATS.map(([k, l]) => `<option value="${k}"${S.ui.gbfmt === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="grid sm:grid-cols-2 gap-3"><label class="fld"><span class="fld-l">Score as</span><select class="inp" id="gb-kind"><option value="pts">Points</option><option value="pct"${S.ui.gbkind === 'pct' ? ' selected' : ''}>Percent</option></select></label><label class="fld"><span class="fld-l">Assignment name</span><input class="inp" id="gb-name" value="${esc(S.config.title || 'Exam')}"></label></div>
       <p class="help mt-2 m-0">Student IDs and emails come from your classes: in Manage classes, add them after the name, like “Ava Chen, 104233” or “Ava Chen, ava.chen@school.org”. Most gradebooks match students by ID, so check a few rows after importing.</p>`,
-    actions:[{label:'Cancel', value:null}, {label:'Make file', kind:'primary', run:root => ({fmt:$('#gb-fmt', root).value, kind:$('#gb-kind', root).value, name:$('#gb-name', root).value.trim() || 'Exam'})}]});
+    actions:[{label:'Cancel', value:null}, {label:'Copy scores by last name', run:async root => { const t = gradebookCopyText($('#gb-kind', root).value); if (!t){ toast('No graded students yet', 'error'); return false; } toast(await copyText(t) ? 'Copied: one line per student, sorted by last name like Google Classroom. Type each score into Classroom’s Grades tab from top to bottom' : 'Copy failed', 'success'); return false; }}, {label:'Make file', kind:'primary', run:root => ({fmt:$('#gb-fmt', root).value, kind:$('#gb-kind', root).value, name:$('#gb-name', root).value.trim() || 'Exam'})}]});
   if (!r) return;
   S.ui.gbfmt = r.fmt; S.ui.gbkind = r.kind; saveSoon();
   const out = gradebookCSV(r.fmt, r.kind, r.name), text = typeof out === 'string' ? out : out.text;
@@ -1996,7 +2002,9 @@ const CMDS = [
   ['Add a question', 'new create', () => { setWs('bank'); ACT['add-q'](); }],
   ['Give the test in Google Classroom (Forms quiz)', 'google classroom forms quiz online assign lms', () => classroomDialog()],
   ['Student practice page (self-checking, solo or in groups)', 'practice online students link self check mastery study group', () => practiceDialog()],
+  ['Keyboard shortcuts', 'keys hotkeys keyboard shortcut help', () => shortcutsDialog()],
   ['Board problem: a random problem to put up for the class', 'board random review warm up project projector bell ringer', () => boardOpen()],
+  ['Video lab: measure motion in a video, frame by frame', 'video lab motion tracking analysis frame kinematics graph', () => vlOpen()],
   ['New numbers for the whole test', 'reroll values randomize', () => ACT['rr-all']()],
   ['Starter drafts by standard', 'draft steels', () => ACT['draft-dialog']()],
   ['Find duplicate questions', 'dups', () => ACT['find-dups']()],
@@ -2069,6 +2077,24 @@ async function searchDialog(){
 ACT.search = () => searchDialog();
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k'){ e.preventDefault(); searchDialog(); }
+});
+/* ---------- Keyboard shortcuts sheet (press ?) ---------- */
+function shortcutsDialog(){
+  const K = k => k.split(/\+(?=\S)/).map(x => `<kbd>${esc(x)}</kbd>`).join('<span class="kplus">+</span>'), mod = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl';
+  const groups = [['Anywhere', [[mod + '+K', 'Search questions, tests and commands'], [mod + '+B', 'Put a board problem on the projector'], [mod + '+Z', 'Undo'], [mod + '+Y', 'Redo'], ['?', 'This list'], ['Esc', 'Close a dialog or menu']]],
+    ['Question bank', [['Alt+↓', 'Next question'], ['Alt+↑', 'Previous question'], ['↑ ↓', 'Move through the list'], ['Home', 'First question'], ['End', 'Last question']]],
+    ['Panels', [['Click a divider', 'Hide that panel'], ['Enter', 'Hide the panel (on a divider)'], ['← →', 'Resize (on a divider)'], ['Home', 'Reset the size (on a divider)']]],
+    ['Board problem', [['A', 'Show the answer'], ['S', 'Next solution step'], ['N', 'Next problem'], ['R', 'New numbers'], ['P', 'Start or pause the timer'], ['T', 'Class tally'], ['F', 'Full screen'], ['+ −', 'Text size']]],
+    ['Video lab', [['→', 'Next frame'], ['←', 'Previous frame'], [mod + '+Z', 'Undo the last mark']]],
+    ['Diagrams', [['?', 'The diagram editor has its own list: press ? while editing']]]];
+  modal({title:'Keyboard shortcuts', wide:true, body:`<div class="kb-grid">${groups.map(([h, rows]) => `<section><h4>${esc(h)}</h4><table class="kb-tab"><tbody>${rows.map(([k, d]) => `<tr><td>${k.includes('divider') || k.includes(' ') && !k.includes('+') && k.length > 3 ? esc(k) : K(k)}</td><td>${esc(d)}</td></tr>`).join('')}</tbody></table></section>`).join('')}</div>`});
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target;
+  if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+  if ($('#modal-root').innerHTML.trim() || (S.ui.ws === 'draw' && S.ui.drawId) || document.getElementById('vl') || document.getElementById('pg-proj')) return;
+  if (typeof BD !== 'undefined' && BD.open) return;
+  e.preventDefault(); shortcutsDialog();
 });
 /* ---------- Import class rosters from a SIS export ---------- */
 function sisPick(head, re, not){ return head.findIndex(h => re.test(h) && !(not && not.test(h))); }
@@ -2615,6 +2641,8 @@ Object.assign(ACT, {
     r.students.forEach(name => { if (!have.has(name.toLowerCase())){ bk.students.push({name, className:r.name, sid:(r.ids || {})[name.toLowerCase()] || '', resp:{}, over:{}, steps:{}}); n++; } else { const st = bk.students.find(x => x.name.trim().toLowerCase() === name.toLowerCase()); if (st && !st.className) st.className = r.name; } });
     const e = libById(S.ui.libId); if (e && !e.className){ e.className = r.name; }
     saveSoon(); renderGrade(); toast(n ? `Added ${n} student${n === 1 ? '' : 's'} from ${r.name}` : 'Everyone in that class is already listed'); },
+  'g-mpl':() => { const v = gradeVer(); if (!v) return; const bk = gradeBook(); const sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
+    if (!sts.length){ toast('Enter some responses first', 'error'); return; } missedPracticeDialog(v, sts); },
   'g-corr':() => { const v = gradeVer(); if (!v) return; const bk = gradeBook(); const sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
     if (!sts.length){ toast('Enter some responses first', 'error'); return; }
     doPrint(sts.map(st => correctionsHTML(v, S.config, st.name, st.resp, studentScore(v, st).per)).join(''), [v]); },

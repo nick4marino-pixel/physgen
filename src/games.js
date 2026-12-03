@@ -112,14 +112,14 @@ function gmHomeHTML(){
   const gs = gmList();
   if (gs.length) return `<div class="gm-wrap">
     <section class="gm-top"><div><h2>Review games</h2><p class="help m-0">Play on the projector with fresh numbers every time, or export to Kahoot, Blooket or Gimkit.</p></div>
-      <button class="btn" data-act="gm-from-test" title="A category board with a category for each unit on the test you’re building">Make one from the current test</button></section>
+      <button class="btn" data-act="gm-from-test" title="A category board with a category for each unit on the test you’re building">Make one from the current test</button><button class="btn" data-act="video-lab" title="Open a video and click the object frame by frame to get position, velocity and acceleration">Video lab</button></section>
     <section class="gm-newrow" aria-labelledby="gm-new-h"><h3 id="gm-new-h" class="sr-only">Start a new game</h3>${gmKinds().map(m => `<button class="gm-mp gm-nk" data-act="${m.act}"${m.mode ? ` data-mode="${m.mode}"` : ''} title="${esc(m.d)}">${m.ic}<span><b>+ ${esc(m.n)}</b><span>${esc(m.s)}</span></span></button>`).join('')}</section>
     <section class="gm-sec"><h3>Your games <span class="gm-n">${gs.length}</span></h3>${gmCardsHTML(gs)}</section></div>`;
   return `<div class="gm-wrap">
     <section class="gm-hero">
       <div class="gm-hero-tx"><h2>Turn your question bank into a game day.</h2><p class="gm-lede">Build a board once and play it three ways on the projector with fresh numbers every time, run a Newton’s Relay for groups at whiteboards, race buses with students on their computers, or send a game to Kahoot, Blooket or Gimkit.</p>
         <p class="gm-hero-pick">Pick a kind of game to start.</p>
-        <div class="gm-hero-btns"><button class="btn" data-act="gm-from-test" title="A category board with a category for each unit on the test you’re building">Make one from the current test</button></div></div>
+        <div class="gm-hero-btns"><button class="btn" data-act="gm-from-test" title="A category board with a category for each unit on the test you’re building">Make one from the current test</button><button class="btn" data-act="video-lab" title="Open a video and click the object frame by frame to get position, velocity and acceleration">Video lab</button></div></div>
       <div class="gm-modes">${gmKinds().map(m => `<button class="gm-mode" data-act="${m.act}"${m.mode ? ` data-mode="${m.mode}"` : ''}>${m.ic}<b>${esc(m.n)}</b><span>${esc(m.d)}</span></button>`).join('')}</div>
     </section>
   </div>`;
@@ -150,7 +150,7 @@ function gmTileHTML(g, c, r){
 }
 function gmEditorHTML(g){
   const topics = gmTopics(false).map(([t]) => t), o = g.opts, n = gmCount(g);
-  const exportItems = [['gm-export', 'Kahoot spreadsheet (.xlsx)', 'Multiple choice and true/false; numbers become choices', ' data-to="kahoot"'], ['gm-export', 'Blooket spreadsheet (.csv)', 'Up to four choices per question', ' data-to="blooket"'], ['gm-export', 'Gimkit spreadsheet (.csv)', 'One right answer and up to three wrong ones', ' data-to="gimkit"']];
+  const exportItems = [['gm-export', 'Kahoot spreadsheet (.xlsx)', 'Multiple choice and true/false; numbers become choices', ' data-to="kahoot"'], ['gm-export', 'Blooket spreadsheet (.csv)', 'Up to four choices per question', ' data-to="blooket"'], ['gm-export', 'Gimkit spreadsheet (.csv)', 'One right answer and up to three wrong ones', ' data-to="gimkit"'], ['-', 'Homework'], ['gm-hw', 'Homework link…', 'Students play it alone on their own device, for points', '']];
   return `<div class="gm-wrap gm-ed">
     <div class="gm-edbar">
       <button class="btn sm ghost" data-act="gm-home" aria-label="Back to all games">← Games</button>
@@ -268,6 +268,7 @@ Object.assign(ACT, {
   'gm-fill-empty':() => { const g = gmCur(); if (!g) return; if (!g.cats.some(c => c.topic)){ toast('Choose a unit for each category first (under its name)', 'error'); return; } const before = gmCount(g); gmFill(g, null, true); gmSave(g); renderGames(); const added = gmCount(g) - before; toast(added ? `Filled ${added} tile${added === 1 ? '' : 's'}` : 'No empty tiles could be filled from those units'); },
   'gm-play':b => { const g = gmById(b.dataset.id) || gmCur(); if (g) gpOpen(g); },
   'gm-export':b => { const g = gmCur(); if (g) gmExportDialog(g, b.dataset.to); },
+  'gm-hw':() => { const g = gmCur(); if (g) gameHomeworkDialog(g); },
 });
 document.addEventListener('input', e => {
   const el = e.target; if (!el.closest || !el.closest('#games-root')) return; const g = gmCur(); if (!g) return;

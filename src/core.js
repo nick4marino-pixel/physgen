@@ -14,7 +14,7 @@ function heatInfo(q){
 }
 const heatByStudents = q => !!(q && HEAT.use && !q.heatLock && heatInfo(q).n >= HEAT.min);
 function heatOf(q){ if (!q) return ''; return heatByStudents(q) ? heatInfo(q).lvl : (q.level || ''); }
-const IC = {
+const IC = {up:'<path d="M6 15l6-6 6 6"/>', down:'<path d="M6 9l6 6 6-6"/>', 
   dice:'<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
   help:'<circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 015.4.9c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.4" r=".9" fill="currentColor" stroke="none"/>',
@@ -1386,6 +1386,55 @@ function mistakeMatch(inst, partIdx, x){
     const t = +p.tol > 0 ? +p.tol : 2, lim = p.tolType === 'abs' ? t : Math.abs(val) * t / 100;
     if (Math.abs(x - val) <= Math.max(lim, Math.abs(val) * 0.01) + 1e-12) return m; }
   return null;
+}
+
+// A student's equation in the problem's symbols ("v0 t + ½ a t²", "m g sin θ") -> its value with this problem's numbers
+const SUB_D = '₀₁₂₃₄₅₆₇₈₉';
+function eqSymbols(inst){
+  const out = [], seen = new Set(), add = (d, n) => { if (d && !seen.has(d)){ seen.add(d); out.push({d, n}); } };
+  (inst.vars || []).filter(v => v && v.name && isFinite(v.value) && v.word === undefined).forEach(v => { const m = /^([A-Za-z]+?)_?(\d+|[A-Za-z]+)?$/.exec(v.name) || [v.name, v.name, ''];
+    let base = GREEK[m[1]] || m[1], sub = m[2] || ''; if (GREEK[v.name]){ base = GREEK[v.name]; sub = ''; }
+    const d = base + (/^\d+$/.test(sub) ? [...sub].map(c => SUB_D[+c]).join('') : sub ? '_' + sub : '');
+    add(d, v.name); add(v.name, v.name); if (sub) add(m[1] + sub, v.name); });
+  if (!out.some(x => x.d === 'g')) add('g', '__gv');
+  return out;
+}
+function eqStudent(str, inst, G){
+  const syms = eqSymbols(inst).sort((a, b) => b.d.length - a.d.length), FNS = ['asind', 'acosd', 'atand', 'sind', 'cosd', 'tand', 'sqrt', 'abs', 'ln', 'log10', 'log', 'exp'];
+  let s = String(str || '').trim().replace(/^[A-Za-zα-ωΑ-Ω_₀-₉0-9 ]{1,12}=/, '').replace(/[×·]/g, '*').replace(/[−–]/g, '-').replace(/÷/g, '/').replace(/²/g, '^2').replace(/³/g, '^3').replace(/½/g, '(1/2)').replace(/√/g, 'sqrt').replace(/π/g, ' pi ')
+    .replace(/\b(a?)(sin|cos|tan)\s*\(/g, '$1$2d(').replace(/\b(a?)(sin|cos|tan)\s+([A-Za-zα-ωθ]\S*)/g, '$1$2d($3)');
+  if (!s) return {err:'Type an equation first.'};
+  const parts = []; let i = 0;
+  while (i < s.length){ const c = s[i];
+    if (/\s/.test(c)){ i++; continue; }
+    if (/[\d.]/.test(c)){ const m = /^\d*\.?\d+(e[-+]?\d+)?/i.exec(s.slice(i)); parts.push({t:'n', v:m[0]}); i += m[0].length; continue; }
+    if ('+-*/^(),'.includes(c)){ parts.push({t:c === '(' ? '(' : c === ')' ? ')' : 'o', v:c}); i++; continue; }
+    const fn = FNS.find(f => s.startsWith(f, i) && /^\s*\(/.test(s.slice(i + f.length))); if (fn){ parts.push({t:'f', v:fn}); i += fn.length; continue; }
+    if (s.startsWith('pi', i) && !syms.some(x => s.startsWith(x.d, i) && x.d.length > 2)){ parts.push({t:'v', v:'pi'}); i += 2; continue; }
+    const sy = syms.find(x => s.startsWith(x.d, i)); if (sy){ parts.push({t:'v', v:sy.n}); i += sy.d.length; continue; }
+    const bad = /^[^\s\d.+\-*/^(),]+/.exec(s.slice(i)); return {err:`I don’t know the symbol “${bad ? bad[0] : c}”. Use the symbols from the problem.`}; }
+  let e = ''; parts.forEach((p, k) => { const q = parts[k - 1]; if (q && (q.t === 'n' || q.t === 'v' || q.t === ')') && (p.t === 'n' || p.t === 'v' || p.t === '(' || p.t === 'f')) e += '*'; e += p.v; });
+  const sc = instScope(inst); sc.__gv = G == null ? 9.81 : G;
+  try { const v = Expr.evaluate(e, sc); return isFinite(v) ? {v, e} : {err:'That equation doesn’t give a number.'}; } catch (x){ return {err:'I couldn’t read that equation. Check the brackets and operators.'}; }
+}
+// Common slips any calculation can have, found without the teacher naming them: calculator in radians,
+// sine for cosine, a flipped fraction, a missing square or root, a missing factor of 2
+function autoSlip(inst, partIdx, x){
+  const p = (inst.parts || [])[partIdx]; if (!p || (p.kind && p.kind !== 'calc') || !isFinite(x) || !isFinite(p.value) || p.value === 0 || withinTol(p, x)) return '';
+  const t = +p.tol > 0 ? +p.tol : 2, near = val => isFinite(val) && !withinTol(p, val) && Math.abs(x - val) <= Math.max(p.tolType === 'abs' ? t : Math.abs(val) * t / 100, Math.abs(val) * 0.01) + 1e-12;
+  const ex = String((p.raw && p.raw.expr) || ''), sc = instScope(inst);
+  const ev = e => { try { return Expr.evaluate(e, sc); } catch { return NaN; } };
+  if (/\b(sind|cosd|tand)\s*\(/.test(ex) && near(ev(ex.replace(/\b(sin|cos|tan)d\s*\(/g, '$1(')))) return 'Your calculator looks like it’s in radians mode. Switch it to degrees and try again.';
+  if (/\b(asind|acosd|atand)\s*\(/.test(ex) && near(ev(ex.replace(/\ba(sin|cos|tan)d\s*\(/g, 'a$1(')))) return 'Your calculator looks like it’s in radians mode. Switch it to degrees and try again.';
+  if (/\b(sind|cosd)\s*\(/.test(ex) && near(ev(ex.replace(/\b(sin|cos)d\s*\(/g, m => m[0] === 's' ? 'cosd(' : 'sind(')))) return 'Check whether this needs sine or cosine. Look at which side of the triangle you want.';
+  const v = p.value, a = Math.abs(v);
+  if (a > 1.05 || a < 0.95){
+    if (near(1 / v)) return 'Your answer is upside down. Check which quantity goes on top of the fraction.';
+    if (near(v * v) || near(-v * v)) return 'Your answer is the square of the right one. Did you forget a square root, or square something you shouldn’t have?';
+    if (near(Math.sqrt(a)) || near(-Math.sqrt(a))) return 'Your answer is the square root of the right one. Did you forget to square something?'; }
+  if (near(v * 2)) return 'You’re off by a factor of 2. Check for a ½ or a 2 in the equation.';
+  if (near(v / 2)) return 'You’re off by a factor of 2. Check for a ½ or a 2 in the equation.';
+  return '';
 }
 
 /* ---------- Readable math for worked solutions: "mu*m*9.8*cosd(theta)" -> μ · m · g · cos θ ---------- */

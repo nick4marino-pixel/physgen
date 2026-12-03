@@ -568,6 +568,8 @@ function progSideHTML(){
     <div class="card card-b grid gap-2" id="prog-status">${progStatusHTML()}</div>
     ${pages.length ? `<label class="fld"><span class="fld-l">Practice page</span><select class="inp" id="prog-set">${pages.map(x => `<option value="${esc(x.id)}"${x.id === PROG.set ? ' selected' : ''}>${esc(x.t)} · ${x.n} student${x.n === 1 ? '' : 's'}</option>`).join('')}</select></label>` : ''}
     <div id="prog-per-w" class="grid gap-2">${progPerHTML()}</div>
+    ${PROG.rows.length ? `<div class="grid gap-2"><span class="fld-l">Show the class</span><div class="flex flex-wrap gap-2"><button class="btn sm" data-act="prog-proj">${ico('expand', 15)}Projector view</button><button class="btn sm" data-act="prog-snap">Save a snapshot</button></div><span class="help">The projector view has no names.</span></div>` : ''}
+    ${progSnapsHTML()}
     ${PROG.rows.length > 1 ? `<div class="grid gap-1"><span class="fld-l">Sort students by</span><div class="seg${PROG.rows.some(r => r.per) ? ' seg-4' : ''}" role="group" aria-label="Sort students by">${[['name', 'Name'], ['prog', 'Progress'], ['active', 'Last active']].concat(PROG.rows.some(r => r.per) ? [['per', 'Period']] : []).map(([k, l]) => `<button data-act="prog-sort" data-v="${k}" aria-pressed="${(S.ui.psort || 'name') === k}">${l}</button>`).join('')}</div></div>` : ''}`;
 }
 const progStack = c => { const n = c.f + c.r + c.s + c.k; return n ? `<div class="pg-stack" role="img" aria-label="${c.f} right on the first try, ${c.r} right later, ${c.s} answer shown, ${c.k} skipped">${[['f', c.f], ['r', c.r], ['s', c.s], ['k', c.k]].map(([k, v]) => v ? `<span class="pg-s-${k}" style="flex:${v}"></span>` : '').join('')}</div>` : ''; };
@@ -605,6 +607,7 @@ function renderDataProgress(){
 }
 // redraw after new data, but leave the page picker alone while it's being used
 function progPaint(){
+  if (document.getElementById('pg-proj') && !PROJ.snap) progProjDraw();
   if (S.ui.ws !== 'data' || (S.ui.dview || 'q') !== 'p') return;
   const fa = document.activeElement && document.activeElement.id;
   if (fa === 'prog-set' || fa === 'prog-per'){ $('#data-main').innerHTML = progMainHTML(); const st = $('#prog-status'); if (st) st.innerHTML = progStatusHTML(); const pw = $('#prog-per-w'); if (pw && fa !== 'prog-per') pw.innerHTML = progPerHTML(); return; }
@@ -616,6 +619,43 @@ function progGo(id){ S.ui.dview = 'p'; if (id) PROG.want = id; if (id && id !== 
 document.addEventListener('visibilitychange', () => { try { if (!document.hidden && S.ui.ws === 'data' && S.ui.dview === 'p' && Date.now() - (PROG.tried || 0) > 15000) progTick(); } catch {} });
 document.addEventListener('change', e => { if (e.target.id !== 'prog-per') return; S.ui.pper = e.target.value; saveSoon(); progPaint(); });
 document.addEventListener('change', e => { if (e.target.id !== 'prog-set') return; PROG.set = PROG.want = e.target.value; PROG.rows = []; PROG.at = ''; PROG.tried = 0; const p = progFetch(); progPaint(); p.then(progPaint); });
+/* Projector view of live progress, with no names, and snapshots of it to look back at */
+const PROJ = {snap:null};
+function progClassData(){
+  const PP = progPers(), rows = PP.rows, pg = PROG.pages.find(x => x.id === PROG.set) || PROG.pages[0] || {t:'Practice'};
+  const m = new Map(); rows.forEach(r => Object.entries(r.ps || {}).forEach(([id, v]) => { const c = m.get(id) || {f:0, r:0, s:0, k:0}; if (c[v] != null) c[v]++; m.set(id, c); }));
+  const miss = [...m.entries()].map(([id, c]) => { const q = S.bank.find(b => b.id === id); return {t:q ? q.title || 'Untitled question' : 'A problem', c, n:c.f + c.r + c.s + c.k, x:c.r + c.s + c.k}; }).filter(x => x.x > 0).sort((a, b) => b.x / b.n - a.x / a.n || b.x - a.x).slice(0, 6);
+  const done = rows.reduce((a, r) => a + r.w, 0), first = rows.reduce((a, r) => a + r.f, 0);
+  return {title:pg.t, per:PP.sel || '', at:new Date().toISOString(), n:rows.length, act:rows.filter(progActive).length, fin:rows.filter(r => r.c || (r.n && r.w >= r.n && r.md !== 'assign')).length, first:done ? Math.round(first / done * 100) : null,
+    bars:rows.map(r => { const o = progOf(r); return o.b ? Math.round(o.a / o.b * 100) : 0; }).sort((a, b) => b - a), miss};
+}
+function progProjHTML(D){
+  const stat = (v, l) => `<div class="pj-stat"><b>${v}</b><span>${l}</span></div>`;
+  return `<div class="pj-top"><div><div class="pj-k">${PROJ.snap ? 'Snapshot · ' + esc(new Date(D.at).toLocaleString(undefined, {weekday:'short', hour:'numeric', minute:'2-digit'})) : 'Live'}${D.per ? ' · ' + esc(D.per === '-' ? 'No period' : D.per) : ''}</div><h1>${esc(D.title)}</h1></div><div class="pj-btns"><button class="pj-b" data-pj="smaller" aria-label="Smaller text">A−</button><button class="pj-b" data-pj="bigger" aria-label="Bigger text">A+</button><button class="pj-b" data-pj="close" aria-label="Close the projector view">✕</button></div></div>
+    <div class="pj-stats">${stat(D.n, 'students')}${stat(D.act, 'working now')}${stat(D.fin, 'finished')}${stat(D.first == null ? '—' : D.first + '%', 'right on the first try')}</div>
+    <div class="pj-strip" role="img" aria-label="Each student’s progress, without names">${D.bars.map(p => `<span class="pj-col"><span style="height:${Math.max(4, p)}%"></span></span>`).join('')}</div>
+    ${D.miss.length ? `<h2>Problems to talk about</h2><ol class="pj-miss">${D.miss.map(x => `<li><span class="pj-mt">${esc(x.t)}</span><span class="pj-mbar">${[['f', x.c.f], ['r', x.c.r], ['s', x.c.s], ['k', x.c.k]].map(([k, v]) => v ? `<span class="pg-s-${k}" style="flex:${v}"></span>` : '').join('')}</span><span class="pj-mn">${Math.round(x.x / x.n * 100)}% needed help</span></li>`).join('')}</ol><div class="pj-key"><span><i class="pg-s-f"></i>Right first try</span><span><i class="pg-s-r"></i>Right later</span><span><i class="pg-s-s"></i>Answer shown</span><span><i class="pg-s-k"></i>Skipped</span></div>` : '<p class="pj-none">No problem is giving the class trouble yet.</p>'}`;
+}
+function progProjDraw(){ const el = document.getElementById('pg-proj'); if (!el) return; el.querySelector('.pj-in').innerHTML = progProjHTML(PROJ.snap || progClassData()); }
+function progProjOpen(snap){
+  PROJ.snap = snap || null; let el = document.getElementById('pg-proj'); if (el) el.remove();
+  el = document.createElement('div'); el.id = 'pg-proj'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', 'Class progress on the projector');
+  el.style.setProperty('--pjz', String(S.ui.pjz || 1)); el.innerHTML = '<div class="pj-in"></div>'; document.body.appendChild(el); progProjDraw();
+  const prev = document.activeElement, close = () => { el.remove(); document.removeEventListener('keydown', kd, true); PROJ.snap = null; if (prev && prev.focus) prev.focus(); };
+  const kd = e => { if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === '+' || e.key === '='){ zoom(0.1); } else if (e.key === '-'){ zoom(-0.1); } };
+  const zoom = d => { S.ui.pjz = Math.max(0.7, Math.min(1.8, Math.round(((+S.ui.pjz || 1) + d) * 10) / 10)); el.style.setProperty('--pjz', String(S.ui.pjz)); saveSoon(); };
+  document.addEventListener('keydown', kd, true);
+  el.addEventListener('click', e => { const b = e.target.closest('[data-pj]'); if (!b) return; const a = b.dataset.pj; if (a === 'close') close(); else zoom(a === 'bigger' ? 0.1 : -0.1); });
+  const c = el.querySelector('[data-pj=close]'); if (c) c.focus();
+}
+function progSnapsHTML(){ const L = (S.meta.progSnaps || []).filter(x => !PROG.set || x.set === PROG.set); if (!L.length) return '';
+  return `<div class="grid gap-1"><span class="fld-l">Snapshots</span>${L.slice(0, 8).map(x => `<div class="flex items-center gap-2"><button class="underline text-left" data-act="prog-snapview" data-id="${esc(x.id)}">${esc(new Date(x.d.at).toLocaleString(undefined, {month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}${x.d.per ? ' · ' + esc(x.d.per) : ''}</button><span class="help">${x.d.n} students</span><button class="btn icon ghost del-ico ml-auto" data-act="prog-snapdel" data-id="${esc(x.id)}" aria-label="Delete this snapshot">${ico('trash', 14)}</button></div>`).join('')}</div>`; }
+Object.assign(ACT, {
+  'prog-proj':() => progProjOpen(null),
+  'prog-snap':() => { if (!PROG.rows.length) return; const d = progClassData(); S.meta.progSnaps = [{id:uid(), set:PROG.set, d}].concat(S.meta.progSnaps || []).slice(0, 40); saveSoon(); toast('Snapshot saved. Find it under Snapshots at the left', 'success'); renderData(); },
+  'prog-snapview':b => { const x = (S.meta.progSnaps || []).find(s => s.id === b.dataset.id); if (x) progProjOpen(x.d); },
+  'prog-snapdel':b => { S.meta.progSnaps = (S.meta.progSnaps || []).filter(s => s.id !== b.dataset.id); saveSoon(); renderData(); },
+});
 Object.assign(ACT, {
   'prog-refresh':async () => { await progFetch(); progPaint(); },
   'prog-sort':b => { S.ui.psort = b.dataset.v; saveSoon(); progPaint(); },

@@ -117,7 +117,10 @@ function practiceRun(data, root){
     const f = $('.pr-form'), it = cur && cur.inst; if (!f || !it) return '';
     const val = x => String(x == null ? '' : x).trim().replace(/\s+/g, ' ');
     if (it.type === 'numerical') return (it.parts || []).map((p, i) => { const el = p.kind === 'choice' ? $(`input[name="pr-o-${i}"]:checked`, f) : $(`.pr-in[data-i="${i}"]`, f), v = val(el && el.value); return v ? (it.parts.length > 1 ? `(${p.label}) ` : '') + v + (p.kind !== 'short' && p.kind !== 'choice' && p.units ? ' ' + p.units : '') : ''; }).filter(Boolean).join('; ');
-    if (it.type === 'fill-blank') return $$('.pr-in', f).map((x, i) => val(x.value) ? `(${i + 1}) ${val(x.value)}` : '').filter(Boolean).join('; ');
+    if (it.type === 'fill-blank' || it.type === 'label-diagram') return $$('.pr-in', f).map((x, i) => val(x.value) ? `(${i + 1}) ${val(x.value)}` : '').filter(Boolean).join('; ');
+    if (it.type === 'matching') return $$('.pr-in', f).map((x, i) => x.value ? `${i + 1}–${x.value}` : '').filter(Boolean).join(', ');
+    if (it.type === 'ranking') return rankOrder(it).join(' then ');
+    if (it.type === 'short-answer') return val(($('.pr-in', f) || {}).value).slice(0, 500);
     const c = $$('input[name=pr-o]:checked', f).map(x => x.value);
     return it.type === 'true-false' ? (c[0] === 'T' ? 'True' : c[0] === 'F' ? 'False' : '') : c.join(', ');
   }
@@ -284,7 +287,10 @@ function practiceRun(data, root){
   }
   function next(sameQ){
     if (G()) return gOpen(cur && cur.gk != null ? cur.gk + 1 : gRec().k);
+    if (cur && (cur.shown || cur.missed) && !cur.solved) owe('miss');
+    if (speaking && TTS){ speechSynthesis.cancel(); speaking = false; }
     let q = sameQ && cur ? cur.q : null;
+    if (!q && O.redo && !SET && st.owe){ const ow = Object.keys(st.owe).filter(id => st.owe[id] > 0 && byId(id) && id !== (cur && cur.q.id)); st.oweTick = (st.oweTick || 0) + 1; if (ow.length && st.oweTick % 2 === 0) q = byId(ow[0]); }
     if (!q && DECK && !(ALL && st.completedAt)){
       const d = deck(), want = id => byId(id) && (SET ? !isWorked(id) : !isSolved(id)), inPick = id => !pick || qTopic(byId(id)) === pick;
       const i0 = d.indexOf(st.atId), order = d.slice(i0 + 1).concat(d.slice(0, i0 + 1)), now = cur && cur.q.id;
@@ -311,7 +317,7 @@ function practiceRun(data, root){
     return st.deck;
   }
   // Browse: every problem in the set, to scroll or search for a specific one to practice
-  const TYPE_STU = {numerical:'Calculation', 'multiple-choice':'Multiple choice', 'multi-select':'Choose all that apply', 'true-false':'True or false', 'fill-blank':'Fill in the blank'};
+  const TYPE_STU = {numerical:'Calculation', 'multiple-choice':'Multiple choice', 'multi-select':'Choose all that apply', 'true-false':'True or false', 'fill-blank':'Fill in the blank', ranking:'Ranking', matching:'Matching', 'label-diagram':'Label a diagram', 'short-answer':'Short answer'};
   const SUPM = {0:'⁰', 1:'¹', 2:'²', 3:'³', 4:'⁴', 5:'⁵', 6:'⁶', 7:'⁷', 8:'⁸', 9:'⁹', '-':'⁻', '−':'⁻', '+':'⁺', '∘':'°', '°':'°'}, SUBM = {0:'₀', 1:'₁', 2:'₂', 3:'₃', 4:'₄', 5:'₅', 6:'₆', 7:'₇', 8:'₈', 9:'₉'};
   const SNIP = new Map();
   function snipText(html, max){
@@ -409,8 +415,52 @@ function practiceRun(data, root){
     const on = BR.querySelector('.pr-bi.on');
     if (on){ on.scrollIntoView({block:'center'}); on.focus({preventScroll:true}); } else BR.querySelector('#pr-bttl').focus();
   }
+  // Reading tools: read the problem aloud, change the text size, open the equation sheet
+  const TTS = typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined', EQK = Array.isArray(data.rk) ? data.rk.filter(k => typeof REF_BLOCKS !== 'undefined' && REF_BLOCKS[k]) : [];
+  let speaking = false, eqOpen = false;
+  const zoomOf = () => { try { return Math.max(0.85, Math.min(1.6, +localStorage.getItem('physgen-pr-z') || 1)); } catch { return 1; } };
+  const zoomSet = z => { try { localStorage.setItem('physgen-pr-z', String(z)); } catch {} root.style.setProperty('--prz', String(z)); };
+  root.style.setProperty('--prz', String(zoomOf()));
+  function toolsHTML(){
+    return `<div class="pr-tools" role="toolbar" aria-label="Reading tools">${TTS ? `<button type="button" class="pr-tool" data-a="speak" aria-pressed="${speaking}">${speaking ? 'Stop reading' : 'Read aloud'}</button>` : ''}<span class="pr-tgrp" role="group" aria-label="Text size"><button type="button" class="pr-tool" data-a="zout" aria-label="Smaller text">A−</button><button type="button" class="pr-tool" data-a="zin" aria-label="Bigger text">A+</button></span>${cur ? `<button type="button" class="pr-tool" data-a="sketch" aria-expanded="${!!(cur && cur.skOpen)}">Sketch pad</button>` : ''}${EQK.length ? `<button type="button" class="pr-tool" data-a="eqs" aria-expanded="${eqOpen}" aria-controls="pr-eqs">Equation sheet</button>` : ''}</div>${EQK.length && eqOpen ? `<div class="pr-eqs" id="pr-eqs">${EQK.map(k => `<div class="pr-eqb"><h4>${esc(REF_BLOCKS[k].title)}</h4><ul>${REF_BLOCKS[k].lines.map(l => `<li>${typeof refLineHTML === 'function' ? refLineHTML(gText(l, gOf(cfg))) : refLine(gText(l, gOf(cfg)))}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}`;
+  }
+  function speak(){
+    if (!TTS) return; if (speaking){ speechSynthesis.cancel(); speaking = false; render(); return; }
+    const p = $('.pr-paper'); if (!p) return; const c = p.cloneNode(true); c.querySelectorAll('svg, .rank-boxes, .lbl-ans, .salines').forEach(x => x.remove());
+    let t = (c.innerText || c.textContent || '').replace(/\s+/g, ' ').replace(/Δ/g, 'change in ').replace(/²/g, ' squared').replace(/³/g, ' cubed').replace(/√/g, 'square root of ').replace(/θ/g, 'theta').replace(/μ/g, 'mu').replace(/m\/s/g, 'meters per second').replace(/ kg\b/g, ' kilograms').replace(/ N\b/g, ' newtons').replace(/ J\b/g, ' joules').trim();
+    if (cur && cur.inst.type === 'ranking' && cur.inst.items) t += '. ' + cur.inst.items.map(x => `${x.letter}: ${x.plain}`).join('. ');
+    const u = new SpeechSynthesisUtterance(t); u.rate = 0.95; u.onend = u.onerror = () => { speaking = false; const b = $('[data-a=speak]'); if (b){ b.textContent = 'Read aloud'; b.setAttribute('aria-pressed', 'false'); } };
+    speechSynthesis.cancel(); speechSynthesis.speak(u); speaking = true; const b = $('[data-a=speak]'); if (b){ b.textContent = 'Stop reading'; b.setAttribute('aria-pressed', 'true'); }
+  }
+  // Homework mode for a game: each problem is worth points (full on the first try, half after)
+  const PTS = data.pts && typeof data.pts === 'object' ? data.pts : null;
+  const score = () => PTS ? items.reduce((a, q) => { const v = PS()[q.id]; return a + (v === 'f' ? +PTS[q.id] || 0 : v === 'r' ? Math.round((+PTS[q.id] || 0) / 2) : 0); }, 0) : 0;
+  const scoreMax = () => PTS ? items.reduce((a, q) => a + (+PTS[q.id] || 0), 0) : 0;
+  // Sketch pad: draw a free body diagram or a graph by hand, then compare it with the key's diagram
+  function sketchHTML(){
+    if (!cur || !cur.skOpen) return '';
+    const im = cur.inst.image, key = (cur.solved || cur.shown) && im && im.svgKey && im.svgKey !== im.svg;
+    return `<div class="pr-sk"><div class="pr-sktools" role="toolbar" aria-label="Sketch tools"><button type="button" class="pr-tool" data-a="skmode" data-m="pen" aria-pressed="${(cur.skMode || 'pen') === 'pen'}">Pen</button><button type="button" class="pr-tool" data-a="skmode" data-m="arrow" aria-pressed="${cur.skMode === 'arrow'}">Arrow</button><button type="button" class="pr-tool" data-a="skmode" data-m="dot" aria-pressed="${cur.skMode === 'dot'}">Dot</button><span class="pr-skgap"></span><button type="button" class="pr-tool" data-a="skundo">Undo</button><button type="button" class="pr-tool" data-a="skclear">Clear</button></div><canvas class="pr-skc" width="1200" height="600" role="img" aria-label="Your sketch. Draw with a mouse, finger or pen."></canvas>${key ? `<div class="pr-skkey"><div class="pr-sub">Compare with the key</div>${im.svgKey}</div>` : `<p class="pr-sm m0">Draw with a mouse, finger or pen. ${im && im.svgKey && im.svgKey !== im.svg ? 'When you finish the problem, the key’s diagram shows here to compare.' : 'Your sketch stays with this problem until you go on.'}</p>`}</div>`;
+  }
+  function skDraw(){
+    const c = $('.pr-skc'); if (!c) return; const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.lineCap = 'round'; x.lineJoin = 'round'; x.strokeStyle = x.fillStyle = '#14161b';
+    (cur.sk || []).forEach(s => { x.lineWidth = 5;
+      if (s.m === 'dot'){ x.beginPath(); x.arc(s.p[0][0], s.p[0][1], 9, 0, Math.PI * 2); x.fill(); return; }
+      x.beginPath(); s.p.forEach((p, i) => i ? x.lineTo(p[0], p[1]) : x.moveTo(p[0], p[1])); x.stroke();
+      if (s.m === 'arrow' && s.p.length > 1){ const [a, b] = [s.p[0], s.p[s.p.length - 1]], ang = Math.atan2(b[1] - a[1], b[0] - a[0]); x.beginPath(); x.moveTo(b[0], b[1]); x.lineTo(b[0] - 22 * Math.cos(ang - 0.42), b[1] - 22 * Math.sin(ang - 0.42)); x.lineTo(b[0] - 22 * Math.cos(ang + 0.42), b[1] - 22 * Math.sin(ang + 0.42)); x.closePath(); x.fill(); } });
+  }
+  root.addEventListener('pointerdown', e => { const c = e.target.closest && e.target.closest('.pr-skc'); if (!c || !cur) return; e.preventDefault(); c.setPointerCapture(e.pointerId);
+    const r = c.getBoundingClientRect(), at = ev => [(ev.clientX - r.left) * c.width / r.width, (ev.clientY - r.top) * c.height / r.height], m = cur.skMode || 'pen', s = {m, p:[at(e)]}; cur.sk = (cur.sk || []).concat([s]); skDraw();
+    if (m === 'dot') return;
+    const mv = ev => { if (m === 'arrow') s.p[1] = at(ev); else s.p.push(at(ev)); skDraw(); }, up = () => { c.removeEventListener('pointermove', mv); c.removeEventListener('pointerup', up); c.removeEventListener('pointercancel', up); if (m === 'arrow' && s.p.length < 2) cur.sk.pop(); skDraw(); };
+    c.addEventListener('pointermove', mv); c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); });
+  // Two right after a miss: a missed problem comes back (every other problem) until it's right on the first try twice
+  function owe(kind){ if (!O.redo || G() || !cur || cur.oweDone) return; cur.oweDone = true; st.owe = st.owe || {}; const id = cur.q.id;
+    if (kind === 'miss') st.owe[id] = 2; else if (st.owe[id] > 0){ st.owe[id]--; if (!st.owe[id]) delete st.owe[id]; } }
   // Feedback for a right answer: a streak toward mastery on old links, plain progress on new ones
   function rightFeedback(T, firstTry){
+    owe(cur.missed || !firstTry ? 'miss' : 'ok');
+    if (PTS && !G()){ const v = +PTS[cur.q.id] || 0, got = firstTry ? v : Math.round(v / 2); setTimeout(() => { const fb = $('.pr-fb'); if (fb && got) fb.insertAdjacentHTML('beforeend', ` <b class="pr-pts">+${got} points</b>`); }, 0); }
     if (MAST){
       if (firstTry){ T.streak++; if (T.streak >= need && !T.done){ T.done = true; cur.feedback = `<span class="pr-ok">✓ Correct! You mastered ${esc(cur.q.topic || 'this topic')}.</span>`; } else cur.feedback = `<span class="pr-ok">✓ Correct!</span> ${T.done ? '' : `${T.streak} of ${need} in a row.`}`; }
       else { T.streak = Math.max(0, T.streak); cur.feedback = `<span class="pr-ok">✓ Correct!</span> Get the next one right on the first try to build your streak.`; }
@@ -425,7 +475,7 @@ function practiceRun(data, root){
     const box = (v, l) => `<div class="pr-stat"><b>${v}</b> <span>${l}</span></div>`;
     return `<main class="pr-card pr-sum"><h2 class="pr-cert-h">${all ? `You finished all ${n} problem${n === 1 ? '' : 's'}!` : 'Here’s how you’re doing'}</h2>
       <p class="pr-cert-p">${all ? (miss ? `Nice work. Redo the ${miss} you ${k && sh ? 'missed or skipped' : k ? 'skipped' : 'missed'} to lock ${miss === 1 ? 'it' : 'them'} in.` : 'Every one done. Nice work!') : `You’ve done ${w} of ${n}. Your place is saved on this device, so you can come back any time.`}</p>
-      <div class="pr-stats">${box(f, 'right on the first try')}${box(r, 'right after another try')}${box(sh, 'answer shown')}${box(k, 'skipped')}</div>
+      ${PTS ? `<div class="pr-score"><b>${score()}</b> of ${scoreMax()} points</div>` : ''}<div class="pr-stats">${box(f, 'right on the first try')}${box(r, 'right after another try')}${box(sh, 'answer shown')}${box(k, 'skipped')}</div>
       ${topics.length > 1 ? `<table class="pr-tt"><thead><tr><th scope="col">Topic</th><th scope="col">Right</th><th scope="col">Done</th></tr></thead><tbody>${topics.map(t => { const P = tProg(t); return `<tr><th scope="row">${esc(t)}</th><td>${P.ok} of ${P.n}</td><td>${P.w} of ${P.n}</td></tr>`; }).join('')}</tbody></table>` : ''}
       <p class="pr-sm m0">${mins()} minute${mins() === 1 ? '' : 's'} of practice.</p>
       <div class="pr-acts pr-center">${all ? '' : '<button class="pr-btn pr-go" data-a="resume">Keep going</button>'}${miss ? `<button class="pr-btn${all ? ' pr-go' : ''}" data-a="redo">Redo the ${miss} I ${k && sh ? 'missed or skipped' : k ? 'skipped' : 'missed'}</button>` : ''}${items.length > 1 ? '<button class="pr-btn" data-a="browse" aria-haspopup="dialog">Pick a problem to practice</button>' : ''}<button class="pr-btn" data-a="again">Start over with new numbers</button></div></main>`;
@@ -443,8 +493,34 @@ function practiceRun(data, root){
     if (it.type === 'multiple-choice'){ const w = it.options.filter(o => !o.correct); if (w.length > 1){ const o = w[(it.seed || 0) % w.length] || w[0]; return `You can rule out choice <b>${esc(o.letter)}</b>. Think about why it doesn't fit, then pick from the rest.`; } }
     if (it.type === 'multi-select'){ const n = it.options.filter(o => o.correct).length; return `There ${n === 1 ? 'is 1 correct choice' : 'are ' + n + ' correct choices'}. Check each one on its own.`; }
     if (it.type === 'true-false') return 'Read the statement word by word. A single word like "always", "never" or "only" can make it false.';
+    if (it.type === 'ranking') return `Find the ${esc(it.rankEnds[0].toLowerCase())} one and the ${esc(it.rankEnds[1].toLowerCase())} one first, then place the rest between them.`;
+    if (it.type === 'matching') return `Start with the match you’re surest of${it.right.length > it.left.length ? '. Not every choice gets used' : ', and cross it off'}.`;
+    if (it.type === 'label-diagram' && it.labels.length) return 'First letter' + (it.labels.length > 1 ? 's' : '') + ': ' + it.labels.map(l => `(${l.n}) <b>${esc(String(l.term).trim().charAt(0).toUpperCase())}</b>`).join(', ');
+    if (it.type === 'short-answer') return 'Use the physics words from the question, and give the reason, not just the result.';
     if (it.type === 'fill-blank' && it.blanks.length) return 'First letter' + (it.blanks.length > 1 ? 's' : '') + ': ' + it.blanks.map((b, i) => `(${i + 1}) <b>${esc(String(b).trim().charAt(0).toUpperCase())}</b>`).join(', ');
     return '';
+  }
+  // Ranking: the student's current order (letters), starting shuffled and never already right
+  function rankOrder(it){
+    if (cur && cur.inst === it && Array.isArray(cur.rk) && cur.rk.length === it.items.length) return cur.rk;
+    let o = it.items.map(x => x.letter);
+    if (o.length > 1 && scoreItem(it, o.join('')).state === 'right') o = o.slice(1).concat(o[0]);
+    if (o.length > 2 && scoreItem(it, o.join('')).state === 'right') o = o.reverse();
+    if (cur && cur.inst === it) cur.rk = o;
+    return o;
+  }
+  function rankMove(L, d){ const o = cur.rk || rankOrder(cur.inst), i = o.indexOf(L), j = i + d; if (i < 0 || j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; cur.rk = o; snap(); render(); const b = $(`[data-a="${d < 0 ? 'rkup' : 'rkdn'}"][data-l="${L}"]`); (b && !b.disabled ? b : $(`.pr-rk[data-l="${L}"] .pr-rkbtn:not(:disabled)`) || firstField())?.focus(); }
+  // Step check: the student writes the equation they'll use, in the problem's symbols, before the number
+  function eqStepHTML(it){
+    if (O.eqStep === false || !cur || cur.inst !== it || it.data || it.parts.length !== 1 || (it.parts[0].kind && it.parts[0].kind !== 'calc') || cur.solved || cur.shown) return '';
+    const sy = eqSymbols(it).filter(x => x.n !== '__gv' || true).filter((x, k, a) => a.findIndex(y => y.n === x.n) === k);
+    return `<details class="pr-eqstep"${cur.eqOpen ? ' open' : ''}><summary>Check my equation first</summary><p class="pr-sm m0">Write the equation you’ll use, with the problem’s symbols. I’ll check it before you plug in numbers.</p><div class="pr-eqrow"><input class="pr-eqin" aria-label="Your equation" autocomplete="off" spellcheck="false" placeholder="for example ${esc(sy.slice(0, 2).map(x => x.d).join(' · ') || 'v₀ + a t')}" value="${esc(cur.eqv || '')}"><button type="button" class="pr-btn" data-a="eqchk">Check equation</button></div><div class="pr-eqsy" aria-label="Insert a symbol">${sy.map(x => `<button type="button" class="pr-tool" data-a="eqins" data-s="${esc(x.d)}">${esc(x.d)}</button>`).join('')}${['²', '√', '½', 'sin', 'cos'].map(t => `<button type="button" class="pr-tool" data-a="eqins" data-s="${t === 'sin' || t === 'cos' ? t + ' ' : t}">${t}</button>`).join('')}</div><div class="pr-eqfb" role="status" aria-live="polite">${cur.eqfb || ''}</div></details>`;
+  }
+  function eqCheck(){
+    const inp = $('.pr-eqin'); if (!inp) return; cur.eqv = inp.value; cur.eqOpen = true; const p = cur.inst.parts[0], r = eqStudent(inp.value, cur.inst, gOf(cfg));
+    cur.eqfb = r.err ? `<span class="pr-warn">${esc(r.err)}</span>` : withinTol(p, r.v) ? '<span class="pr-ok">✓ That equation works.</span> Now plug in the numbers and solve.' : `<span class="pr-bad">That equation gives ${esc(fmtNum(r.v, 3, true))}${p.units ? ' ' + esc(p.units) : ''}, which isn’t the answer.</span> ${esc(autoSlip(cur.inst, 0, r.v) || 'Check which equation fits what the problem asks for.')}`;
+    if (!r.err) cur.eqTries = (cur.eqTries || 0) + 1;
+    const fb = $('.pr-eqfb'); if (fb) fb.innerHTML = cur.eqfb;
   }
   function inputsHTML(it){
     if (multiPart(it) && cur && it === cur.inst){ const pt = partState(), many = it.parts.length > 1; return it.parts.map((p, i) => { const S1 = pt[i], lock = S1.ok || S1.out || cur.solved || cur.shown, pl = esc(p.label);
@@ -452,10 +528,17 @@ function practiceRun(data, root){
       if (p.kind === 'choice') return `<div class="pr-row pr-row-m pr-row-c"><span class="pr-lbl" id="pr-l-${i}">${pl})</span><div class="pr-opts pr-popts" role="radiogroup" aria-labelledby="pr-l-${i}">${p.options.map(o => `<label class="pr-opt"><input type="radio" name="pr-o-${i}" value="${o.letter}" data-i="${i}" aria-label="Part ${pl}, choice ${o.letter}"><b>${o.letter}</b></label>`).join('')}</div><span class="pr-mark" data-m="${i}"></span>${btn}${fb}</div>`;
       if (p.kind === 'short') return `<div class="pr-row pr-row-m pr-row-s"><label class="pr-lbl" for="pr-in-${i}">${pl})</label><textarea class="pr-in pr-ta" id="pr-in-${i}" rows="3" maxlength="2000" data-i="${i}" aria-label="Your answer for part ${pl}" placeholder="Write your answer"></textarea><span class="pr-mark" data-m="${i}"></span>${btn}${fb}</div>`;
       return `<div class="pr-row pr-row-m"><label class="pr-lbl" for="pr-in-${i}">${esc(p.label)})</label><input class="pr-in" id="pr-in-${i}" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer for part ${esc(p.label)}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span>${btn}<div class="pr-pfb" data-pf="${i}" role="status" aria-live="polite">${S1.fb || ''}</div></div>`; }).join(''); }
-    if (it.type === 'numerical') return it.parts.map((p, i) => `<label class="pr-row"><span class="pr-lbl">${it.parts.length > 1 ? esc(p.label) + ')' : 'Answer'}</span><input class="pr-in" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer${it.parts.length > 1 ? ' for part ' + esc(p.label) : ''}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span></label>`).join('');
+    if (it.type === 'numerical') return eqStepHTML(it) + it.parts.map((p, i) => `<label class="pr-row"><span class="pr-lbl">${it.parts.length > 1 ? esc(p.label) + ')' : 'Answer'}</span><input class="pr-in" inputmode="decimal" autocomplete="off" data-i="${i}" aria-label="Answer${it.parts.length > 1 ? ' for part ' + esc(p.label) : ''}"><span class="pr-unit">${esc(p.units)}</span><span class="pr-mark" data-m="${i}"></span></label>`).join('');
     if (it.type === 'multiple-choice' || it.type === 'multi-select') return `<div class="pr-opts" role="group" aria-label="Choices">${it.options.map(o => `<label class="pr-opt"><input type="${it.type === 'multi-select' ? 'checkbox' : 'radio'}" name="pr-o" value="${o.letter}"><b>${o.letter}</b></label>`).join('')}</div>`;
     if (it.type === 'true-false') return `<div class="pr-opts" role="group" aria-label="True or false"><label class="pr-opt"><input type="radio" name="pr-o" value="T"><b>True</b></label><label class="pr-opt"><input type="radio" name="pr-o" value="F"><b>False</b></label></div>`;
     if (it.type === 'fill-blank') return it.blanks.map((b, i) => `<label class="pr-row"><span class="pr-lbl">(${i + 1})</span><input class="pr-in" autocomplete="off" data-i="${i}" aria-label="Blank ${i + 1}"><span></span><span class="pr-mark" data-m="${i}"></span></label>`).join('');
+    const cut = (t, n) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+    if (it.type === 'ranking'){ const ord = rankOrder(it), e0 = esc(it.rankEnds[0].toLowerCase()), n = ord.length;
+      return `<p class="pr-sm pr-rkhelp">Put them in order, ${e0} first. Drag a row, or use its arrows.</p><ol class="pr-rank" aria-label="Your order, ${e0} first">${ord.map((L, k) => { const o = it.items.find(x => x.letter === L) || {html:''}; return `<li class="pr-rk" data-l="${L}" draggable="true"><span class="pr-rkn">${k + 1}</span><b class="pr-rkl">${L}</b><span class="pr-rkt">${o.html}</span><span class="pr-rkb"><button type="button" class="pr-rkbtn" data-a="rkup" data-l="${L}" aria-label="Move ${L} up"${k ? '' : ' disabled'}>${ico('up', 16)}</button><button type="button" class="pr-rkbtn" data-a="rkdn" data-l="${L}" aria-label="Move ${L} down"${k < n - 1 ? '' : ' disabled'}>${ico('down', 16)}</button></span></li>`; }).join('')}</ol><div class="pr-rkend"><span class="pr-sm">${esc(it.rankEnds[1])} last</span><span class="pr-mark" data-m="0"></span></div>`; }
+    if (it.type === 'matching') return `<div class="pr-match">${it.left.map((l, i) => `<label class="pr-row pr-mrow"><span class="pr-lbl">${l.n}.</span><span class="pr-mt">${l.html}</span><select class="pr-in pr-sel" data-i="${i}" aria-label="Match for ${l.n}"><option value="">Pick a match</option>${it.right.map(r => `<option value="${r.letter}">${r.letter}. ${esc(cut(r.plain, 48))}</option>`).join('')}</select><span class="pr-mark" data-m="${i}"></span></label>`).join('')}</div>`;
+    if (it.type === 'label-diagram'){ const bank = it.labelBank ? [...new Set(it.labelBank)] : null;
+      return it.labels.map((l, i) => `<label class="pr-row"><span class="pr-lbl">${l.n}.</span>${bank ? `<select class="pr-in pr-sel" data-i="${i}" aria-label="Label ${l.n}"><option value="">Pick a label</option>${bank.map(w => `<option value="${esc(w)}">${esc(w)}</option>`).join('')}</select>` : `<input class="pr-in" autocomplete="off" data-i="${i}" aria-label="Label ${l.n}">`}<span></span><span class="pr-mark" data-m="${i}"></span></label>`).join(''); }
+    if (it.type === 'short-answer') return `<div class="pr-row pr-row-s"><label class="pr-lbl" for="pr-sa">Answer</label><textarea class="pr-in pr-ta" id="pr-sa" rows="4" maxlength="2000" data-i="0" placeholder="Write your answer"></textarea></div>`;
     return '';
   }
   function worked(it){
@@ -477,7 +560,7 @@ function practiceRun(data, root){
   }
   function header(){
     const done = SET ? workedN() : goalDone(), N = SET ? items.length : goalN(), grp = G(), gs = grp ? Object.values(gRec().marks).filter(x => x === 'ok').length : 0;
-    const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${firstN()} right on the first try${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
+    const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${PTS ? `<b>${score()} points</b>` : `${firstN()} right on the first try`}${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
     return `<header class="pr-head"><div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && A.course ? `<div class="pr-sm">${esc(A.course)}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
       ${GROUP_OK && view !== 'cert' && !NONAME() ? `<div class="pr-mode" role="group" aria-label="How are you studying?"><button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
       ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
@@ -496,8 +579,9 @@ function practiceRun(data, root){
     const canEx = O.example && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
     const canReveal = !done && O.reveal !== 'never' && (!limited() ? cur.tries >= (+O.revealAfter || 3) : O.reveal === 'button' && cur.tries >= (+O.revealAfter || 3));
     const left = limited() ? Math.max(0, +O.attempts - cur.tries) : null;
-    root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}<div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
-      <form class="pr-form${done ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done ? '' : `<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) && it.parts.length > 1 ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
+    root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}${toolsHTML()}<div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
+      <form class="pr-form${done || cur.sa ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done || cur.sa ? '' : `<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) && it.parts.length > 1 ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
+      ${sketchHTML()}
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
@@ -505,12 +589,13 @@ function practiceRun(data, root){
       ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
       <div class="pr-acts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</main>
       ${foot()}`;
-    restore();
+    restore(); skDraw();
   }
   function snap(){ const f = $('.pr-form'); if (!f) return; cur.vals = {v:$$('.pr-in', f).map(x => x.value), sel:$$('input[name=pr-o]', f).map(x => x.checked), m:$$('.pr-mark', f).map(x => x.textContent), cls:$$('.pr-in', f).map(x => x.className), ps:$$('input[name^="pr-o-"]', f).map(x => x.checked)}; }
   function restore(){
-    const f = $('.pr-form'); if (!f || !cur || !cur.vals) { if (f && cur && (cur.solved || cur.shown)) $$('input', f).forEach(x => { x.disabled = true; }); return; }
-    const V = cur.vals, lock = cur.solved || cur.shown;
+    const f = $('.pr-form'), LK = 'input, select, textarea, .pr-rkbtn'; if (f && cur && cur.sa) $$(LK, f).forEach(x => { x.disabled = true; }); if (f && cur && cur.inst.type === 'ranking' && (cur.solved || cur.shown || cur.sa)) $$('.pr-rk', f).forEach(x => { x.draggable = false; });
+    if (!f || !cur || !cur.vals) { if (f && cur && (cur.solved || cur.shown)) $$(LK, f).forEach(x => { x.disabled = true; }); return; }
+    const V = cur.vals, lock = cur.solved || cur.shown || !!cur.sa; if (lock) $$('.pr-rkbtn', f).forEach(x => { x.disabled = true; });
     $$('.pr-in', f).forEach((x, i) => { x.value = V.v[i] ?? ''; x.className = V.cls[i] || x.className; x.disabled = lock; });
     $$('input[name=pr-o]', f).forEach((x, i) => { x.checked = !!V.sel[i]; x.disabled = lock; });
     $$('.pr-mark', f).forEach((x, i) => { x.textContent = V.m[i] || ''; });
@@ -521,6 +606,13 @@ function practiceRun(data, root){
       const right = cur.inst.type === 'true-false' ? [cur.inst.answer ? 'T' : 'F'] : cur.inst.options.filter(o => o.correct).map(o => o.letter);
       $$('.pr-opt', f).forEach(l => { const inp = $('input', l); if (right.includes(inp.value)) l.classList.add('right'); else if (inp.checked) l.classList.add('wrong'); });
     }
+  }
+  // Sig figs: a right value with a very different number of significant figures gets a note (no penalty)
+  function sigNote(p, raw){
+    if (!p || p.roundMode !== 'sig' || !String(raw || '').trim()) return '';
+    const m = String(raw).replace(/,/g, '').replace(/\s*[x×]\s*10\s*\^\s*/i, 'e').match(/[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?/i); if (!m) return '';
+    const want = p.d == null ? 3 : +p.d, got = sigFigsOf(m[0]); if (Math.abs(got - want) <= 1) return '';
+    return `Right value. Check your sig figs: you wrote ${got}, and the numbers in the problem support ${want}${p.plain ? ` (${esc(p.plain)})` : ''}.`;
   }
   function checkParts(idxs){
     const it = cur.inst, f = $('.pr-form'); if (!f) return;
@@ -541,12 +633,12 @@ function practiceRun(data, root){
       const v = parseNum(raw);
       const ok = withinTol(p, v);
       if (mk) mk.textContent = ok ? '✓' : '✗'; x.classList.toggle('ok', ok); x.classList.toggle('bad', !ok);
-      if (ok){ P1.ok = true; P1.fb = '<span class="pr-ok">✓ Correct</span>'; return; }
+      if (ok){ P1.ok = true; const sn = sigNote(p, raw); P1.fb = '<span class="pr-ok">✓ Correct</span>' + (sn ? ` <span class="pr-sig">${sn}</span>` : ''); return; }
       anyMiss = true;
       const dp = cur.decoy && cur.decoy.parts[i]; if (dp && isFinite(v) && withinTol(dp, v)) decoyHit = true;
       let tip = '';
       if (!isFinite(v)) tip = 'Type a number.';
-      else { const m = mistakeMatch(it, i, v); if (m && m.label) tip = esc(m.label); else if (p.units && isFinite(p.value) && p.value !== 0){ const ratio = v / p.value; if ([1e3, 1e-3, 100, 0.01, 1e6, 1e-6].some(k => Math.abs(ratio / k - 1) < 0.02)) tip = 'Check your unit conversions.'; } }
+      else { const m = mistakeMatch(it, i, v), sl = m && m.label ? '' : autoSlip(it, i, v); if (m && m.label) tip = esc(m.label); else if (sl) tip = esc(sl); else if (p.units && isFinite(p.value) && p.value !== 0){ const ratio = v / p.value; if ([1e3, 1e-3, 100, 0.01, 1e6, 1e-6].some(k => Math.abs(ratio / k - 1) < 0.02)) tip = 'Check your unit conversions.'; } }
       if (dp && isFinite(v) && withinTol(dp, v)) tip = 'That was worked out with different numbers than the ones in your problem.';
       if (limited() && P1.tries >= +O.attempts){ P1.out = true; P1.fb = `<span class="pr-bad">Out of attempts.</span> The answer is ${texWrap(`<b>${texQty(p.display)}</b>${p.units ? (p.units === '°' ? '<sup class="tx-deg">∘</sup>' : `<span class="tx-u">${texUnit(p.units)}</span>`) : ''}`)}`; }
       else { const l = limited() ? +O.attempts - P1.tries : null; P1.fb = `<span class="pr-bad">Not yet.</span>${tip ? ' ' + tip : ''}${l != null ? ` ${l} attempt${l === 1 ? '' : 's'} left for this part.` : ''}`; }
@@ -572,7 +664,10 @@ function practiceRun(data, root){
     if (multiPart(cur.inst)) return checkParts(cur.inst.parts.map((_, i) => i));
     const it = cur.inst, f = $('.pr-form'); if (!f) return;
     let resp = '';
-    if (it.type === 'numerical' || it.type === 'fill-blank') resp = $$('.pr-in', f).map(x => x.value.trim()).join(';');
+    if (it.type === 'short-answer') return checkShort();
+    if (it.type === 'numerical' || it.type === 'fill-blank' || it.type === 'label-diagram') resp = $$('.pr-in', f).map(x => x.value.trim()).join(';');
+    else if (it.type === 'ranking') resp = rankOrder(it).join('');
+    else if (it.type === 'matching'){ const sel = $$('.pr-in', f); if (sel.some(x => !x.value)){ cur.feedback = '<span class="pr-warn">Pick a match for each one first.</span>'; $('.pr-fb').innerHTML = cur.feedback; const e1 = sel.find(x => !x.value); if (e1) e1.focus(); return; } resp = sel.map(x => x.value).join(''); }
     else resp = $$('input[name=pr-o]:checked', f).map(x => x.value).join('');
     if (!resp.replace(/;/g, '').trim()){ cur.feedback = '<span class="pr-warn">Enter an answer first.</span>'; $('.pr-fb').innerHTML = cur.feedback; return; }
     const r = scoreItem(it, resp), T = tStat(cur.q);
@@ -582,11 +677,15 @@ function practiceRun(data, root){
     cur.tries++; T.tried++; const firstTry = cur.tries === 1 && !cur.example && !(cur.hint && O.hintCost);
     const tips = [];
     if (it.type === 'numerical') $$('.pr-in', f).forEach((x, i) => { const v = parseNum(x.value), ok = withinTol(it.parts[i], v); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = x.value.trim() ? (ok ? '✓' : '✗') : ''; x.classList.toggle('ok', ok); x.classList.toggle('bad', !ok && !!x.value.trim());
-      if (!ok && isFinite(v)){ const m = mistakeMatch(it, i, v); if (m && m.label) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}${esc(m.label)}`); else if (it.parts[i].units && isFinite(it.parts[i].value) && it.parts[i].value !== 0){ const ratio = v / it.parts[i].value; if ([1e3, 1e-3, 100, 0.01, 1e6, 1e-6].some(k => Math.abs(ratio / k - 1) < 0.02)) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check your units: you’re off by a power of ten.`); else if (Math.abs(ratio + 1) < 0.02) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check the sign.`); } } });
+      if (!ok && isFinite(v)){ const m = mistakeMatch(it, i, v), sl = m && m.label ? '' : autoSlip(it, i, v); if (m && m.label) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}${esc(m.label)}`); else if (sl) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}${esc(sl)}`); else if (it.parts[i].units && isFinite(it.parts[i].value) && it.parts[i].value !== 0){ const ratio = v / it.parts[i].value; if ([1e3, 1e-3, 100, 0.01, 1e6, 1e-6].some(k => Math.abs(ratio / k - 1) < 0.02)) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check your units: you’re off by a power of ten.`); else if (Math.abs(ratio + 1) < 0.02) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check the sign.`); } } });
     if (it.type === 'fill-blank') $$('.pr-in', f).forEach((x, i) => { const ok = normWord(x.value) === normWord(it.blanks[i]); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = ok ? '✓' : '✗'; });
+    if (it.type === 'label-diagram') $$('.pr-in', f).forEach((x, i) => { const ok = !!normWord(x.value) && normWord(x.value) === normWord(it.labels[i].term); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = x.value.trim() ? (ok ? '✓' : '✗') : ''; });
+    if (it.type === 'matching') $$('.pr-in', f).forEach((x, i) => { const ok = x.value === it.left[i].ans; const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = ok ? '✓' : '✗'; });
+    if (it.type === 'ranking'){ const mk = $('[data-m="0"]', f); if (mk) mk.textContent = r.state === 'right' ? '✓' : '✗'; if (r.state !== 'right'){ const key = it.rankKey.split(/\s*[,<>=]\s*/), o = rankOrder(it), at = o.filter((L, i) => L === key[i]).length; tips.push(at ? `${at} of ${o.length} are in the right place.` : 'None are in the right place yet.'); } }
     if (r.state === 'right'){
       cur.solved = true; T.right++; if (!G()){ st.solved++; if (firstTry) st.first++; result(cur.q, firstTry ? 'f' : 'r'); }
       rightFeedback(T, firstTry);
+      if (it.type === 'numerical'){ const sn = $$('.pr-in', f).map((x, i) => sigNote(it.parts[i], x.value)).filter(Boolean); if (sn.length) cur.feedback += ` <span class="pr-sig">${sn[0]}</span>`; }
     } else {
       cur.missed = true; T.streak = 0;
       if (limited() && cur.tries >= +O.attempts){
@@ -594,7 +693,7 @@ function practiceRun(data, root){
         cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right' : 'Not quite'}, and that was your last attempt.</span> Here’s the correct answer and how to get it. Read it, then try a new problem.`;
       } else {
         const lft = limited() ? +O.attempts - cur.tries : null;
-        cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right.' : 'Not yet.'}</span> ${decoyHit ? 'That answer was worked out with different numbers than the ones in your problem. Use the numbers shown on this page. ' : ''}${tips.length ? tips.join(' ') : O.hints !== 'off' && hintFor(it) && !cur.hint ? 'Try a hint, or check your work.' : O.example && cur.tries >= (+O.exampleAfter || 2) ? 'Look at a worked example, then try again.' : 'Check your work and try again.'}${lft != null ? ` <b>${lft} attempt${lft === 1 ? '' : 's'} left.</b>` : ''}`;
+        cur.feedback = `${O.redo && !G() && cur.tries === 1 ? '<span class="pr-sm pr-back">This one will come back later, so you can get it right twice.</span> ' : ''}<span class="pr-bad">${r.state === 'partial' ? 'Partly right.' : 'Not yet.'}</span> ${decoyHit ? 'That answer was worked out with different numbers than the ones in your problem. Use the numbers shown on this page. ' : ''}${tips.length ? tips.join(' ') : O.hints !== 'off' && hintFor(it) && !cur.hint ? 'Try a hint, or check your work.' : O.example && cur.tries >= (+O.exampleAfter || 2) ? 'Look at a worked example, then try again.' : 'Check your work and try again.'}${lft != null ? ` <b>${lft} attempt${lft === 1 ? '' : 's'} left.</b>` : ''}`;
       }
     }
     if (G()) gAfter(); else if (st.open){ if (cur.solved || cur.shown) st.open = null; else st.open.tries = cur.tries; }
@@ -603,10 +702,40 @@ function practiceRun(data, root){
     if (cur.shown){ const s = $('.pr-sol'); if (s) s.scrollIntoView({behavior:'smooth', block:'start'}); }
     const nb = cur.solved || cur.shown ? $('[data-a=next]') : ($('.pr-in.bad') || $('.pr-in') || $('input[name=pr-o]')); if (nb) nb.focus({preventScroll:!!cur.shown});
   }
+  // Short answer: the student compares with the model answer and says how it went
+  function checkShort(){
+    const it = cur.inst, f = $('.pr-form'), x = f && $('.pr-in', f), v = x ? x.value.trim() : '';
+    if (v.length < 2){ cur.feedback = '<span class="pr-warn">Write your answer first.</span>'; $('.pr-fb').innerHTML = cur.feedback; if (x) x.focus(); return; }
+    cur.tries++; tStat(cur.q).tried++; snap();
+    if (!it.model){ shortDone(true); return; }
+    cur.sa = 1;
+    cur.feedback = `<div class="pr-sub">Compare yours with the model answer</div><div class="pr-model">${it.model}</div><div class="pr-acts"><button class="pr-btn pr-go" type="button" data-a="saok">Mine has the same ideas</button><button class="pr-btn" type="button" data-a="sano">Mine is missing something</button></div>`;
+    save(); render(); const b = $('[data-a=saok]'); if (b) b.focus();
+  }
+  function shortDone(ok){
+    const it = cur.inst, T = tStat(cur.q); cur.sa = 0;
+    if (ok){ const firstTry = cur.tries === 1 && !cur.example && !(cur.hint && O.hintCost);
+      cur.solved = true; T.right++; if (!G()){ st.solved++; if (firstTry) st.first++; result(cur.q, firstTry ? 'f' : 'r'); }
+      rightFeedback(T, firstTry); if (!it.model) cur.feedback = '<span class="pr-ok">✓ Done.</span> There’s no model answer for this one, so check yours against your notes.';
+      else cur.feedback = cur.feedback.replace('✓ Correct!', '✓ Nice.') + `<div class="pr-model">${it.model}</div>`; }
+    else { cur.missed = true; T.streak = 0;
+      if (limited() && cur.tries >= +O.attempts){ cur.shown = true; cur.out = true; if (!G()) result(cur.q, 's'); cur.feedback = 'That was your last try. Read the model answer, then try a new problem.'; }
+      else cur.feedback = `<span class="pr-bad">Add what’s missing,</span> then check again.${limited() ? ` <b>${+O.attempts - cur.tries} attempt${+O.attempts - cur.tries === 1 ? '' : 's'} left.</b>` : ''}<div class="pr-model">${it.model}</div>`; }
+    if (G()) gAfter(); else if (st.open){ if (cur.solved || cur.shown) st.open = null; else st.open.tries = cur.tries; }
+    save(); if (complete()){ render(); window.scrollTo(0, 0); return; }
+    render(); const nb = cur.solved || cur.shown ? $('[data-a=next]') : $('.pr-in'); if (nb) nb.focus();
+  }
+  // Ranking: drag a row onto another to move it there
+  let rkDrag = '';
+  root.addEventListener('dragstart', e => { const li = e.target.closest && e.target.closest('.pr-rk'); if (!li || !li.draggable) return; rkDrag = li.dataset.l; e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', rkDrag); } catch {} li.classList.add('pr-rkdrag'); });
+  root.addEventListener('dragover', e => { const li = e.target.closest && e.target.closest('.pr-rk'); if (!li || !rkDrag) return; e.preventDefault(); $$('.pr-rk.pr-rkover').forEach(x => x.classList.remove('pr-rkover')); if (li.dataset.l !== rkDrag) li.classList.add('pr-rkover'); });
+  root.addEventListener('dragend', () => { rkDrag = ''; $$('.pr-rkdrag, .pr-rkover').forEach(x => x.classList.remove('pr-rkdrag', 'pr-rkover')); });
+  root.addEventListener('drop', e => { const li = e.target.closest && e.target.closest('.pr-rk'); if (!li || !rkDrag || !cur) return; e.preventDefault(); const o = (cur.rk || rankOrder(cur.inst)).slice(), from = o.indexOf(rkDrag), to = o.indexOf(li.dataset.l); rkDrag = ''; if (from < 0 || to < 0 || from === to) return render(); o.splice(to, 0, o.splice(from, 1)[0]); cur.rk = o; snap(); render(); });
   root.addEventListener('submit', e => { e.preventDefault();
     if (e.target.dataset.f === 'group'){ const raw = $('#pr-gc').value.trim().toUpperCase().replace(/\s+/g, ' '), c = gNorm(raw); if (c.length < 3){ $('#pr-gerr').textContent = 'Use at least 3 letters or numbers, the same ones everyone in your group types.'; $('#pr-gc').focus(); return; } st.gcode = c; st.gshow = raw.slice(0, 24); st.mode = 'group'; save(); gOpen(gRec().k); return; }
     if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '), pe = $('#pr-per'); if (v.length < 2) return; if (pe && !PERS.includes(pe.value)){ pe.focus(); return; } st.name = v; if (pe) st.per = pe.value; st.started = st.started || new Date().toISOString(); save(); render(); return; }
     const ae = document.activeElement; if (cur && multiPart(cur.inst) && cur.inst.parts.length > 1 && ae && (ae.classList.contains('pr-in') || ae.type === 'radio') && ae.dataset.i != null){ checkParts([+ae.dataset.i]); return; }
+    if (document.activeElement && document.activeElement.classList.contains('pr-eqin')){ eqCheck(); return; }
     check(); });
   root.addEventListener('change', e => { const t = e.target; if (t && t.matches && t.matches('[data-gk]') && G()) gOpen(+t.value); if (t && t.classList && t.classList.contains('pr-persel') && PERS.includes(t.value)){ st.per = t.value; save(); } });
   root.addEventListener('click', e => {
@@ -620,6 +749,17 @@ function practiceRun(data, root){
     else if (a === 'skip'){ if (trySkip()) next(false); }
     else if (a === 'browse'){ openBrowse(); }
     else if (a === 'checkpart'){ checkParts([+b.dataset.i]); }
+    else if (a === 'speak'){ speak(); }
+    else if (a === 'sketch'){ snap(); cur.skOpen = !cur.skOpen; render(); const s2 = $('[data-a=sketch]'); if (s2) s2.focus(); }
+    else if (a === 'skmode'){ cur.skMode = b.dataset.m; $$('[data-a=skmode]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === cur.skMode))); }
+    else if (a === 'skundo'){ (cur.sk || []).pop(); skDraw(); }
+    else if (a === 'skclear'){ cur.sk = []; skDraw(); }
+    else if (a === 'eqchk'){ eqCheck(); }
+    else if (a === 'eqins'){ const inp = $('.pr-eqin'); if (inp){ const s0 = inp.selectionStart ?? inp.value.length, s1 = inp.selectionEnd ?? s0, t = b.dataset.s; inp.value = inp.value.slice(0, s0) + t + inp.value.slice(s1); inp.focus(); inp.setSelectionRange(s0 + t.length, s0 + t.length); cur.eqv = inp.value; } }
+    else if (a === 'zin' || a === 'zout'){ zoomSet(Math.max(0.85, Math.min(1.6, Math.round((zoomOf() + (a === 'zin' ? 0.1 : -0.1)) * 100) / 100))); }
+    else if (a === 'eqs'){ eqOpen = !eqOpen; snap(); render(); const e2 = $('[data-a=eqs]'); if (e2) e2.focus(); }
+    else if (a === 'rkup' || a === 'rkdn'){ rankMove(b.dataset.l, a === 'rkup' ? -1 : 1); }
+    else if (a === 'saok' || a === 'sano'){ shortDone(a === 'saok'); }
     else if (a === 'cert'){ view = 'cert'; render(); window.scrollTo(0, 0); }
     else if (a === 'keep'){ view = ''; next(false); }
     else if (a === 'dlcert'){ certPNG().toBlob(bl => dl(`Certificate - ${(data.title || 'Practice').replace(/[^\w\- ]+/g, '')} - ${(st.name || 'Student').replace(/[^\w\- ]+/g, '')}.png`, bl), 'image/png'); }
@@ -787,10 +927,35 @@ html.pr-lock:has(> body.pr-body){overflow:hidden!important}
 .pr-bs{font:600 12px Inter,system-ui,sans-serif;border-radius:99px;padding:2px 9px;white-space:nowrap}
 .pr-bs.ok{background:#e8f6ec;color:#1c6b3a}.pr-bs.sh{background:#fff1d6;color:#8a5200}.pr-bs.sk{background:#eef1f6;color:#3a4355}.pr-bs.on{background:#e8eefc;color:#1f3fb0}
 .pr-bempty{margin:20px 0;color:#5b6475;text-align:center}
-@media (max-width:560px){.pr-modal.pr-bmodal{padding:0}.pr-bmodal .pr-card.pr-bcard{max-height:100vh;max-height:100dvh;height:100vh;height:100dvh;border-radius:0;border:0}.pr-bi{grid-template-columns:2.2em minmax(0,1fr);gap:10px}.pr-bb{grid-column:2;flex-direction:row;flex-wrap:wrap;align-items:center}.pr-browse{padding:7px 12px}}`;
+@media (max-width:560px){.pr-modal.pr-bmodal{padding:0}.pr-bmodal .pr-card.pr-bcard{max-height:100vh;max-height:100dvh;height:100vh;height:100dvh;border-radius:0;border:0}.pr-bi{grid-template-columns:2.2em minmax(0,1fr);gap:10px}.pr-bb{grid-column:2;flex-direction:row;flex-wrap:wrap;align-items:center}.pr-browse{padding:7px 12px}}
+.pr-paper .rank-items,.pr-paper .rank-boxes,.pr-paper .lbl-ans,.pr-paper .salines,.pr-paper .match>div:first-child{display:none}.pr-paper .match{display:block}
+.pr-row.pr-mrow{grid-template-columns:2em minmax(0,1fr) minmax(0,250px) 1.5em;margin-bottom:6px}.pr-mt{line-height:1.4}.pr-sel{background:#fff;cursor:pointer}
+.pr-rkhelp{margin:0 0 8px}.pr-rank{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.pr-rk{display:grid;grid-template-columns:1.6em 1.6em minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 8px 8px 12px;border:1.5px solid #cdd5e3;border-radius:10px;background:#fff;cursor:grab;transition:border-color .15s,box-shadow .15s,transform .15s}
+.pr-rk:hover{border-color:#9fb4e6}.pr-rk.pr-rkdrag{opacity:.45}.pr-rk.pr-rkover{border-color:#1f4fd8;box-shadow:0 -3px 0 #1f4fd8}
+.pr-locked .pr-rk{cursor:default}.pr-rkn{font-size:13px;color:#6b7385;font-variant-numeric:tabular-nums}.pr-rkl{color:#1f4fd8}.pr-rkt{line-height:1.4}
+.pr-rkb{display:flex;gap:4px}.pr-rkbtn{display:grid;place-items:center;width:34px;height:34px;border:1.5px solid #cdd5e3;border-radius:8px;background:#fff;color:#14161b;cursor:pointer}
+.pr-rkbtn:hover:not(:disabled){border-color:#1f4fd8;color:#1f4fd8}.pr-rkbtn:focus-visible{outline:3px solid #b9cbff}.pr-rkbtn:disabled{opacity:.3;cursor:default}
+.pr-rkend{display:flex;gap:10px;align-items:center;margin-top:6px}
+@media (max-width:560px){.pr-row.pr-mrow{grid-template-columns:2em minmax(0,1fr) 1.5em}.pr-mrow .pr-sel{grid-column:2/3}}
+
+.pr-sig{display:block;margin-top:6px;padding:6px 10px;border-radius:8px;background:#fff8e6;color:#6b4a00;font-size:14.5px}
+
+.pr-card{zoom:var(--prz,1)}.pr-tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin:-4px 0 6px}.pr-tgrp{display:inline-flex}.pr-tgrp .pr-tool:first-child{border-radius:8px 0 0 8px}.pr-tgrp .pr-tool:last-child{border-radius:0 8px 8px 0;margin-left:-1.5px}
+.pr-tool{font:600 13px Inter,system-ui,sans-serif;padding:5px 10px;border:1.5px solid #dde3ee;border-radius:8px;background:#fff;color:#3b4456;cursor:pointer}.pr-tool:hover{border-color:#9fb4e6;color:#1f4fd8}.pr-tool:focus-visible{outline:3px solid #b9cbff}.pr-tool[aria-pressed=true],.pr-tool[aria-expanded=true]{background:#eef3ff;border-color:#1f4fd8;color:#1f4fd8}
+.pr-eqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 18px;margin:0 0 12px;padding:12px 14px;border:1.5px solid #dde3ee;border-radius:12px;background:#fbfcfe}.pr-eqb h4{margin:0 0 4px;font:600 13px Inter,system-ui,sans-serif;color:#1f4fd8}.pr-eqb ul{list-style:none;margin:0;padding:0;font:15px/1.6 'Latin Modern Roman','CMU Serif','Crimson Pro',Georgia,serif}
+.pr-back{display:block;margin-bottom:4px;color:#5b6475}
+
+.pr-pts{color:#1f4fd8}.pr-score{font:700 15px Inter,system-ui,sans-serif;color:#3b4456;margin:4px 0 12px}.pr-score b{font-size:34px;color:#1f4fd8;margin-right:4px;font-variant-numeric:tabular-nums}
+
+.pr-eqstep{margin:0 0 12px;border:1.5px dashed #cdd5e3;border-radius:10px;padding:8px 12px}.pr-eqstep summary{cursor:pointer;font:600 14px Inter,system-ui,sans-serif;color:#1f4fd8}.pr-eqstep[open]{border-style:solid;background:#fbfcfe}.pr-eqrow{display:flex;gap:8px;margin:8px 0 6px}.pr-eqin{flex:1;min-width:0;font:17px 'Latin Modern Roman','CMU Serif','Crimson Pro',Georgia,serif;padding:8px 10px;border:1.5px solid #cdd5e3;border-radius:10px}.pr-eqin:focus{outline:3px solid #b9cbff;border-color:#1f4fd8}.pr-eqsy{display:flex;flex-wrap:wrap;gap:4px}.pr-eqsy .pr-tool{font-family:'Latin Modern Roman','CMU Serif','Crimson Pro',Georgia,serif;font-size:15px;font-weight:400;min-width:34px}.pr-eqfb{margin-top:6px;font-size:15px}
+
+.pr-sk{margin:0 0 12px;border:1.5px solid #dde3ee;border-radius:12px;padding:10px;background:#fbfcfe}.pr-sktools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.pr-skgap{flex:1}.pr-skc{display:block;width:100%;aspect-ratio:2/1;background:#fff;border:1px solid #e3e7ef;border-radius:8px;touch-action:none;cursor:crosshair}.pr-skkey{margin-top:10px}.pr-skkey svg{max-width:100%;height:auto;max-height:320px}
+
+`;
 
 /* Teacher side: build the practice set, share it as a link or a file */
-const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank'];
+const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank', 'ranking', 'matching', 'label-diagram', 'short-answer'];
 const GC_MAX = 2024; // Google Classroom refuses a link longer than this (its limit for a link attachment)
 /* ---------- Short practice links ----------
    A practice page too big for a link (lots of the teacher's own problems, pictures) is kept in the teacher's own Google Sheet,
@@ -847,7 +1012,7 @@ const plNote = (len) => `<span class="pp-fit">${ico('check', 15)} Short link: th
 const gcFitNote = len => `<span class="pp-fit">${ico('check', 15)} ${len.toLocaleString()} characters. Fits in Google Classroom, which takes links up to 2,024.</span>`;
 const gcLongNote = (len, own) => { const mine = own.filter(x => !x.edited).length, ed = own.length - mine, list = own.slice().sort((a, b) => b.n - a.n);
   return `<div class="warn-box pp-long"><b>Too long for Google Classroom.</b> This link is ${len.toLocaleString()} characters, and Classroom only takes links up to 2,024, so it shows an error when you attach it. ${own.length ? `Problems that come with PhysGen take almost no room. ${[mine ? `${mine} of your own problem${mine === 1 ? '' : 's'}` : '', ed ? `${ed} you edited` : ''].filter(Boolean).join(' and ')} take the most room, diagrams especially. ` : ''}Take some problems out or split them into two pages, or share the file below instead. The link still works by email or on a website.${own.length ? `<details class="pp-long-list"><summary>Which problems take the most room</summary><ul>${list.slice(0, 40).map(q => `<li>${esc(q.title || 'Untitled question')} <span class="help">${q.edited ? 'edited' : 'your own'}</span></li>`).join('')}${list.length > 40 ? `<li>and ${list.length - 40} more</li>` : ''}</ul></details>` : ''}</div>`; };
-const PP_KINDS = [['numerical', 'Calculations'], ['choice', 'Multiple choice'], ['true-false', 'True or false'], ['fill-blank', 'Fill in the blank']];
+const PP_KINDS = [['numerical', 'Calculations'], ['choice', 'Multiple choice'], ['true-false', 'True or false'], ['fill-blank', 'Fill in the blank'], ['ranking', 'Ranking'], ['matching', 'Matching'], ['label-diagram', 'Label a diagram'], ['short-answer', 'Short answer']];
 const ppKind = q => q.type === 'multiple-choice' || q.type === 'multi-select' ? 'choice' : q.type;
 // What a problem needs on the practice page, with any drawing copied in. Left out: what students never see there (rubric, work boxes and spaces,
 // points, print layout, standards, heat and class levels) and bookkeeping. So changing any of those doesn't make a built-in problem count as edited.
@@ -957,6 +1122,13 @@ function pracSlim(d){
 }
 // The practice page's data. For a link (o.forLink): unchanged built-in problems go as codes, edited ones as their changes, and o.big
 // lists the problems that take real room (the teacher's own and edited ones) for the too-long note.
+// The equation sheet blocks a practice page offers, picked from its questions' topics (AP courses get their own sheet)
+function pracRefKeys(qs){
+  const LV = levelOf(S.config), ap = LV && LV.sheet === 'ap' && COURSES[LV.key] && COURSES[LV.key].sheet; if (ap) return ap.slice();
+  const t = qs.map(q => `${q.topic || ''} ${q.unit || ''}`).join(' ').toLowerCase(), k = ['constants'];
+  [[/kinemat|motion|projectile|free fall|velocity|accelerat/, 'kinematics'], [/force|dynamic|newton|friction|incline/, 'forces'], [/energy|work|power/, 'energy'], [/momentum|impulse|collision/, 'momentum'], [/circuit|current|ohm|resist|wave|sound/, 'circuits'], [/rotat|torque|electro|charge|coulomb|gravit|orbit|circular/, 'rotation']].forEach(([re, key]) => { if (re.test(t)) k.push(key); });
+  return k.length > 1 ? k : k.concat(['kinematics', 'forces', 'energy']);
+}
 function practiceData(qs, o){
   let refs = ''; const big = [];
   const items = qs.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type)).map(q => {
@@ -972,7 +1144,7 @@ function practiceData(qs, o){
     return c;
   });
   if (o.forLink) o.big = big;
-  const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', ...(o.rt && o.rate === false ? {rate:false} : {}), ...(o.flag === false ? {flag:false} : {}), ...(o.rt && o.live ? {live:true} : {}), ...(o.rt && o.live && Array.isArray(o.per) && o.per.length ? {per:o.per} : {}), preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {})};
+  const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', ...(o.rt && o.rate === false ? {rate:false} : {}), ...(o.flag === false ? {flag:false} : {}), ...(o.rt && o.live ? {live:true} : {}), ...(o.rt && o.live && Array.isArray(o.per) && o.per.length ? {per:o.per} : {}), preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {}), ...(o.pts ? {pts:o.pts} : {}), ...((o.opts || {}).eqs === false ? {} : {rk:pracRefKeys(qs)})};
   return o.forLink ? pracSlim(d) : d;
 }
 async function packPractice(obj){
@@ -1035,6 +1207,9 @@ async function practiceDialog(units, edit){
         ${F2('Reveal button after', `<select class="inp" id="pp-reva"><option value="1">1 miss</option><option value="2">2 misses</option><option value="3" selected>3 misses</option><option value="5">5 misses</option></select>`)}
         ${F2('Problem order', `<select class="inp" id="pp-ord"><option value="random">Random</option><option value="seq">In order</option></select>`)}
         <label class="tog"><input type="checkbox" id="pp-hc" checked><span>Using a hint gives up first-try credit</span></label>
+        <label class="tog"><input type="checkbox" id="pp-eqst" checked><span>Students can check their equation before the number</span></label>
+        <label class="tog"><input type="checkbox" id="pp-redo"><span>A missed problem comes back until it’s right twice</span></label>
+        <label class="tog"><input type="checkbox" id="pp-eqs" checked><span>Students can open an equation sheet</span></label>
         ${F2('Copying a problem', `<select class="inp" id="pp-ai" title="What happens when a student copies a problem, for example to paste it into an AI chatbot"><option value="decoy" selected>Copies get different numbers</option><option value="block">Blocked</option><option value="off">Allowed</option></select>`)}
         ${F2('Skips allowed', `<select class="inp" id="pp-skip" title="How many problems a student can skip without solving them">${[[-1, 'Unlimited'], [0, 'None'], [1, '1 skip'], [2, '2 skips'], [3, '3 skips'], [5, '5 skips'], [10, '10 skips']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
       </div>
@@ -1057,7 +1232,7 @@ async function practiceDialog(units, edit){
       if (!PP.final.length){ toast(src === 'units' && !ts.length && !PP.added.length ? 'Pick at least one unit, or search to add problems' : !kinds.length && !PP.added.length ? 'Pick at least one kind of question' : 'The set has no problems. Include at least one.', 'error'); return false; }
       const on = $('#pp-on', root).checked;
       const ex = +$('#pp-ex', root).value;
-      const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value, aiGuard:$('#pp-ai', root).value, v:2};
+      const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value, aiGuard:$('#pp-ai', root).value, redo:$('#pp-redo', root).checked, eqStep:$('#pp-eqst', root).checked, eqs:$('#pp-eqs', root).checked, v:2};
       opts.skip = opts.skips !== 0;
       if (opts.reveal === 'never' && opts.attempts > 0) opts.reveal = 'auto';
       const rate = !!($('#pp-rt', root) && $('#pp-rt', root).checked), flag = $('#pp-fl', root).checked, live = !!($('#pp-live', root) && $('#pp-live', root).checked);
@@ -1069,13 +1244,13 @@ async function practiceDialog(units, edit){
       const delB = $('#pp-del', root); if (delB && edit) delB.onclick = () => { PP.pick = '__del:' + edit.sid; const hs = $$('.mact .btn.hidden', root); hs[hs.length - 1].click(); };
       if (edit){ const o = edit.opts || {}, v = (sel, val) => { const el = $(sel, root); if (el && val != null && [...el.options].some(x => x.value === String(val))) el.value = String(val); };
         v('#pp-l', edit.level || ''); v('#pp-att', o.attempts); v('#pp-hint', o.hints); v('#pp-ex', o.example === false ? 0 : o.exampleAfter); v('#pp-rev', o.reveal); v('#pp-reva', o.revealAfter); v('#pp-ord', o.order); v('#pp-ai', o.aiGuard); v('#pp-skip', o.skips);
-        $('#pp-skip', root).dataset.touched = '1'; $('#pp-hc', root).checked = o.hintCost !== false;
+        $('#pp-skip', root).dataset.touched = '1'; $('#pp-hc', root).checked = o.hintCost !== false; $('#pp-redo', root).checked = !!o.redo; $('#pp-eqst', root).checked = o.eqStep !== false; $('#pp-eqs', root).checked = o.eqs !== false;
         (edit.mode === 'set' ? $('#pp-set', root) : $('#pp-on', root)).checked = true;
         if (edit.assign){ v('#pp-goal', edit.assign.goal); $('#pp-n', root).value = edit.assign.n || 10; $('#pp-first', root).checked = !!edit.assign.firstTry; $('#pp-due', root).value = edit.assign.due || ''; }
         $('#pp-grp', root).checked = edit.group !== false; if ($('#pp-rt', root)) $('#pp-rt', root).checked = !!edit.rt; $('#pp-fl', root).checked = edit.flag !== false; if ($('#pp-live', root)) $('#pp-live', root).checked = edit.live !== false; if ($('#pp-per', root) && Array.isArray(edit.per) && edit.per.length) $('#pp-per', root).value = edit.per.join(', ');
         if (Array.isArray(edit.kinds) && edit.kinds.length) $$('.pp-k', root).forEach(c => { c.checked = edit.kinds.includes(c.value); }); }
       const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } const lv = $('#pp-live', root), nn = $('.pp-nn', root), pi = $('#pp-per', root), lon = !!(lv && lv.checked), hasPer = lon && !!pi && ppPers(pi.value).length > 0; if (pi){ pi.disabled = !lon; pi.closest('.pp-per-b').classList.toggle('off', !lon); } if (nn) nn.textContent = lon ? (hasPer ? 'Students type their name and pick their class period, because live progress is on (below).' : 'Students type their name, because live progress is on (below).') : 'No name needed.'; }; $('#pp-on', root).onchange = sync; $('#pp-set', root).onchange = sync; $('#pp-goal', root).onchange = sync; if ($('#pp-live', root)) $('#pp-live', root).addEventListener('change', sync); if ($('#pp-per', root)) $('#pp-per', root).addEventListener('input', sync); sync();
-      const KIND1 = {numerical:'Calculation', choice:'Multiple choice', 'true-false':'True or false', 'fill-blank':'Fill in the blank'};
+      const KIND1 = {numerical:'Calculation', choice:'Multiple choice', 'true-false':'True or false', 'fill-blank':'Fill in the blank', ranking:'Ranking', matching:'Matching', 'label-diagram':'Label a diagram', 'short-answer':'Short answer'};
       const TXT = new Map(), txt = q => { if (!TXT.has(q.id)) TXT.set(q.id, `${q.title || ''} ${q.topic || ''} ${String(q.stem || '').replace(/<[^>]+>/g, ' ')} ${q.chapters || ''} ${q.standards || ''}`.toLowerCase()); return TXT.get(q.id); };
       const meta = q => `${esc(q.topic || 'General')} · ${KIND1[ppKind(q)] || ''}`;
       const ppList = () => { const ids = new Set(PP.base.map(q => q.id)); return PP.base.concat(PP.added.map(id => S.bank.find(q => q.id === id)).filter(q => q && !ids.has(q.id))); };
@@ -1173,6 +1348,51 @@ async function practiceDialog(units, edit){
     actions:[{label:'Done', kind:'primary', value:true}]});
 }
 ACT['practice'] = b => practiceDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null);
+// A practice link for these questions: a plain link when it fits Google Classroom, else a short link through the sheet
+async function pracLinkFor(qs, o){
+  const base = siteURL(); if (!base) return {link:'', fail:{need:'site'}};
+  const lo = Object.assign({forLink:true}, o); let link = `${base}#practice=${await packPractice(practiceData(qs, lo))}`, fail = null;
+  if (link.length > GC_MAX || lo.dropped){ const s = await plShort(await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o))), o.title); if (s.link) link = s.link; else { fail = s; if (link.length > GC_MAX) link = ''; } }
+  return {link, fail};
+}
+/* Homework mode for a review game: students play the board alone, for points */
+async function gameHomeworkDialog(g){
+  const tiles = [], ok = q => q && qPrac(q) && PRACTICE_TYPES.includes(q.type);
+  if (g.mode === 'relay' || g.mode === 'bus') gmQIds(g).forEach(id => { const q = S.bank.find(x => x.id === id); if (ok(q)) tiles.push({q, pts:100}); });
+  else g.cats.forEach(c => c.tiles.forEach((t, r) => { const q = t && gmQ(t); if (ok(q)) tiles.push({q, pts:gmPts(g, r)}); }));
+  if (!tiles.length){ toast('None of this game’s questions can be played online', 'error'); return; }
+  const pts = {}; tiles.forEach(x => { pts[x.q.id] = Math.max(pts[x.q.id] || 0, x.pts); });
+  const qs = [...new Map(tiles.map(x => [x.q.id, x.q])).values()].sort((a, b) => pts[a.id] - pts[b.id]);
+  toast('Making the homework link…');
+  const r = await pracLinkFor(qs, {id:hashStr('game|' + g.id + '|' + qs.map(q => q.id).join(',')), title:`${g.name || 'Review game'}`, mode:'set', opts:{attempts:2, reveal:'auto', revealAfter:2, skips:-1, skip:true, eqs:true, order:'seq', v:2}, pts});
+  if (!r.link){ toast(r.fail && r.fail.need === 'site' ? 'Set your site address in Settings first' : 'The link is too long. Set up your Google Sheet for short links', 'error'); return; }
+  const skipped = g.mode !== 'relay' && g.mode !== 'bus' && tiles.length < g.cats.reduce((a, c) => a + c.tiles.filter(Boolean).length, 0);
+  await modal({title:'Homework link', body:`<p class="m-0">Students play “${esc(g.name || 'the game')}” on their own device. Each problem is worth its tile’s points: full points right on the first try, half after another try. They see their score at the end.</p>${skipped ? '<p class="help m-0">Tiles with your own written clues are left out, since they can’t be checked automatically.</p>' : ''}<div class="flex gap-2 items-center mt-3"><input class="inp flex-1" readonly value="${esc(r.link)}" aria-label="Homework link" id="hw-link"><button class="btn primary" id="hw-copy">Copy link</button></div>`,
+    actions:[{label:'Done', value:true}], onOpen:root => { $('#hw-copy', root).onclick = async () => { if (await copyText(r.link)) $('#hw-copy', root).textContent = 'Copied'; }; }});
+}
+/* Follow-up practice: each student gets a link to just the problems they missed on a graded test, with new numbers */
+async function missedPracticeDialog(v, sts){
+  const items = gradeItems(v), base = siteURL(), title = `Redo: ${S.config.title || v.title || 'test'}`.slice(0, 80);
+  if (!base){ toast('Set your site address in Settings first, so links point to it', 'error'); return; }
+  const rows = sts.map(st => { const per = studentScore(v, st).per, qs = [];
+    items.forEach((it, j) => { const r = per[j]; if (!r || r.state === 'right' || r.state === 'dropped') return; const q = S.bank.find(x => x.id === it.id) || it.q; if (q && qPrac(q) && PRACTICE_TYPES.includes(q.type) && !qs.includes(q)) qs.push(q); });
+    return {name:st.name || 'Student', qs, nums:items.filter((it, j) => per[j] && per[j].state !== 'right' && per[j].state !== 'dropped').map(it => it.num)}; });
+  const need = rows.filter(r => r.qs.length);
+  if (!need.length){ toast('Nobody missed a question that can be practiced online', 'success'); return; }
+  toast(`Making ${need.length} link${need.length === 1 ? '' : 's'}…`);
+  const cache = new Map(); let shortFail = null;
+  for (const r of need){ const key = r.qs.map(q => q.id).sort().join(',');
+    if (!cache.has(key)){ const x = await pracLinkFor(r.qs, {id:hashStr('redo|' + v.id + '|' + key), title, opts:{reveal:'auto', v:2}, mode:''}); if (x.fail) shortFail = x.fail; cache.set(key, x.link); }
+    r.link = cache.get(key); }
+  const skipped = rows.filter(r => !r.qs.length), bad = need.filter(r => !r.link);
+  const tsv = need.filter(r => r.link).map(r => `${r.name}\t${r.link}`).join('\n');
+  await modal({title:'Practice links for missed questions', wide:true, body:`<p class="m-0 help">Each link has only the questions that student missed, with new numbers each time. Paste a student’s link into a private comment on their Google Classroom work. Students with the same misses share a link.</p>
+    <div class="mpl-wrap"><table class="mpl"><thead><tr><th scope="col">Student</th><th scope="col">Missed</th><th scope="col">Link</th></tr></thead><tbody>${need.map((r, i) => `<tr><th scope="row">${esc(r.name)}</th><td>${r.nums.length} <span class="help">(${esc(r.nums.slice(0, 8).join(', '))}${r.nums.length > 8 ? '…' : ''})</span></td><td>${r.link ? `<button class="btn sm" data-mpl="${i}">Copy link</button>` : '<span class="help">Too long. Set up your Google Sheet for short links.</span>'}</td></tr>`).join('')}</tbody></table></div>
+    ${skipped.length ? `<p class="help m-0">${skipped.length} student${skipped.length === 1 ? '' : 's'} missed nothing that can be practiced online: ${esc(skipped.map(r => r.name).slice(0, 12).join(', '))}${skipped.length > 12 ? '…' : ''}.</p>` : ''}
+    ${bad.length && shortFail ? `<p class="help m-0">${bad.length} link${bad.length === 1 ? ' was' : 's were'} too long for Google Classroom. ${shortFail.need === 'update' ? 'Update your Google Sheet script to make short links.' : 'Set up your Google Sheet to make short links.'}</p>` : ''}`,
+    actions:[{label:'Copy all (name and link)', run:async () => { toast(await copyText(tsv) ? 'Copied. Paste into a spreadsheet for two columns' : 'Copy failed', 'success'); return false; }}, {label:'Done', kind:'primary', value:true}],
+    onOpen:root => root.addEventListener('click', async e => { const b = e.target.closest('[data-mpl]'); if (!b) return; const r = need[+b.dataset.mpl]; if (await copyText(r.link)){ b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1400); } })});
+}
 async function certCheckDialog(){
   const list = S.meta.assignments || [];
   if (!list.length){ toast('No assignments yet. Make a practice page with “Make it an assignment” turned on.', 'error'); return; }
