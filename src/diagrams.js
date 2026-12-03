@@ -131,7 +131,7 @@ async function dgNewDialog(){
   S.diagrams.push(d); drawSync(); saveSoon();
   return d;
 }
-function dgOpen(id, back){ dgSketchFlush(); S.ui.drawId = id; (((S.diagrams || []).find(x => x.id === id) || {}).els || []).forEach(e => { if (e.sk){ delete e.sk; delete e.stroke; delete e.op; } }); S.ui.drawBack = back || ''; DG.sel = []; DG.hist = []; DG.fut = []; DG.tool = 'select'; DG.prevQ = (back || '').replace(/^pv:/, '') || (dgUses(id)[0] || {}).id || ''; const d = dgCur(); DG.base = d ? dgJ(d) : ''; DG.fit = true; if (S.ui.ws !== 'draw') setWs('draw'); else renderDraw(); }
+function dgOpen(id, back){ dgSketchFlush(); S.ui.drawId = id; (((S.diagrams || []).find(x => x.id === id) || {}).els || []).forEach(e => { if (e.sk){ delete e.sk; delete e.stroke; delete e.op; } }); S.ui.drawBack = back || ''; DG.sel = []; DG.hist = []; DG.fut = []; DG.tool = 'select'; DG.prevQ = (back || '').replace(/^pv:/, '') || (dgUses(id)[0] || {}).id || ''; const d = dgCur(); DG.base = d ? dgJ(d) : ''; DG.fit = true; if (S.ui.ws !== 'draw') setWs('draw'); else { renderDraw(); navSync(); } }
 async function dgUseDialog(id){
   const d = DRAW_LIB[id]; if (!d) return;
   const r = await modal({title:`Use “${esc(d.name)}” on a question`, wide:true, body:`<div class="grid gap-2"><input class="inp" id="du-q" type="search" placeholder="Search your questions by title or topic" aria-label="Search questions"><div id="du-list" class="grid gap-1" style="max-height:46vh;overflow:auto"></div><p class="help m-0">The question’s picture becomes this diagram. Later edits here show up on that question automatically.</p></div>`,
@@ -592,7 +592,7 @@ Object.assign(ACT, {
   'dg-new':async () => { const d = await dgNewDialog(); if (d) dgOpen(d.id); },
   'dg-open':b => dgOpen(b.dataset.id),
   'dg-unit':b => { S.ui.dgUnit = b.dataset.u; saveSoon(); renderDraw(); },
-  'dg-close':() => { dgSketchFlush(); dgCommit(); const back = S.ui.drawBack; S.ui.drawId = ''; S.ui.drawBack = ''; DG.sel = []; saveSoon(); if (/^pv:/.test(back || '')){ setWs('gen'); return; } if (back && S.bank.some(q => q.id === back)){ setWs('bank'); selectQ(back); renderBank(); } else renderDraw(); },
+  'dg-close':() => { dgSketchFlush(); dgCommit(); const back = S.ui.drawBack; S.ui.drawId = ''; S.ui.drawBack = ''; if (S.ui.ws === 'draw' && !/^pv:/.test(back || '') && !(back && S.bank.some(q => q.id === back))) setTimeout(navSync, 0); DG.sel = []; saveSoon(); if (/^pv:/.test(back || '')){ setWs('gen'); return; } if (back && S.bank.some(q => q.id === back)){ setWs('bank'); selectQ(back); renderBank(); } else renderDraw(); },
   'dg-use':b => dgUseDialog(b.dataset.id),
   'dg-dup':b => { if (b.dataset.id){ const o = DRAW_LIB[b.dataset.id]; if (!o) return; const now = new Date().toISOString(); S.diagrams.push(Object.assign(clone(o), {id:dgId(), name:o.name + ' (copy)', created:now, updated:now, starter:false})); drawSync(); saveSoon(); renderDraw(); toast('Duplicated', 'success'); } else dgPaste(dgSelEls(), 10); },
   'dg-rename':async b => { const d = DRAW_LIB[b.dataset.id]; if (!d) return;
