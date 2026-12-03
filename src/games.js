@@ -108,9 +108,9 @@ function gmHomeHTML(){
     <section class="gm-sec"><h3>Your games <span class="gm-n">${gs.length}</span></h3>${gmCardsHTML(gs)}</section></div>`;
   return `<div class="gm-wrap">
     <section class="gm-hero">
-      <div class="gm-hero-tx"><p class="gm-eyebrow">Review games</p><h2>Turn your question bank into a game day.</h2><p class="gm-lede">Build a board once and play it three ways on the projector with fresh numbers every time, run a Newton’s Relay for groups at whiteboards, or send a game to Kahoot, Blooket or Gimkit.</p>
+      <div class="gm-hero-tx"><h2>Turn your question bank into a game day.</h2><p class="gm-lede">Build a board once and play it three ways on the projector with fresh numbers every time, run a Newton’s Relay for groups at whiteboards, or send a game to Kahoot, Blooket or Gimkit.</p>
         <div class="gm-hero-btns"><button class="btn primary" data-act="gm-new">+ New game</button><button class="btn" data-act="rl-new">+ Newton’s Relay</button><button class="btn" data-act="gm-from-test" title="Categories from the units on the test you’re building">Make one from the current test</button></div></div>
-      <div class="gm-modes">${GM_MODES.map(([k, n, d]) => `<div class="gm-mode"><span class="gm-mode-ic gm-ic-${k}">${GM_MODE_IC[k]}</span><b>${n}</b><span>${d}</span></div>`).join('')}<div class="gm-mode"><span class="gm-mode-ic gm-ic-relay">${RL_IC}</span><b>Newton’s Relay</b><span>Groups pass one whiteboard around, one job each. Points go by the order they finish.</span></div></div>
+      <div class="gm-modes">${GM_MODES.map(([k, n, d]) => `<button class="gm-mode" data-act="gm-new" data-mode="${k}"><span class="gm-mode-ic gm-ic-${k}">${GM_MODE_IC[k]}</span><b>${n}</b><span>${d}</span></button>`).join('')}<button class="gm-mode" data-act="rl-new"><span class="gm-mode-ic gm-ic-relay">${RL_IC}</span><b>Newton’s Relay</b><span>Groups pass one whiteboard around, one job each. Points go by the order they finish.</span></button></div>
     </section>
   </div>`;
 }
@@ -170,7 +170,7 @@ function gmEditorHTML(g){
       : `<div class="gm-empty">${emptyState('list', 'An empty board', 'Fill it from a few units, or add categories one at a time.', '<button class="btn primary" data-act="gm-fill">Fill the board…</button> <button class="btn" data-act="gm-cat-add">+ Category</button>')}</div>`}
     </div></section></div>`;
 }
-async function gmNewDialog(units){
+async function gmNewDialog(units, mode){
   const topics = gmTopics(true), pre = units && units.length ? new Set(units) : null;
   if (!topics.length){ toast('Your bank has no questions that work in a game yet', 'error'); return; }
   const r = await modal({title:'New review game', wide:true,
@@ -178,7 +178,7 @@ async function gmNewDialog(units){
       <div class="fld-l mb-1">Pick up to six units. Each becomes a category, filled easy to hard by heat level. With one unit, the categories are kinds of questions instead (calculations, concepts, true or false).</div>
       <div class="gm-unitpick" id="gn-units">${topics.map(([t, c], i) => `<label class="tog"><input type="checkbox" value="${esc(t)}"${(pre ? pre.has(t) : i < 5) ? ' checked' : ''}><span>${esc(t)} <span class="help">${c}</span></span></label>`).join('')}</div>
       <div class="grid grid-cols-2 gap-3 mt-3"><label class="fld"><span class="fld-l">Rows</span><select class="inp" id="gn-rows">${[3, 4, 5, 6].map(v => `<option${v === 5 ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label class="fld"><span class="fld-l">Start as</span><select class="inp" id="gn-mode">${GM_MODES.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></label></div>`,
+      <label class="fld"><span class="fld-l">Start as</span><select class="inp" id="gn-mode">${GM_MODES.map(([k, n]) => `<option value="${k}"${k === mode ? ' selected' : ''}>${n}</option>`).join('')}</select></label></div>`,
     onOpen:root => { const boxes = () => $$('#gn-units input', root); const lim = () => { const on = boxes().filter(b => b.checked).length; boxes().forEach(b => { b.disabled = !b.checked && on >= 6; }); }; boxes().forEach(b => b.addEventListener('change', lim)); lim(); },
     actions:[{label:'Cancel', value:null}, {label:'Make the game', kind:'primary', run:root => ({name:$('#gn-name', root).value.trim() || 'Review game', topics:$$('#gn-units input:checked', root).map(b => b.value), rows:+$('#gn-rows', root).value, mode:$('#gn-mode', root).value})}]});
   if (!r) return false;
@@ -231,7 +231,7 @@ async function gmTileDialog(g, c, r){
   const b = $(`#games-root .gm-tile[data-c="${c}"][data-r="${r}"]`); if (b) b.focus();
 }
 Object.assign(ACT, {
-  'gm-new':async b => { const ok = await gmNewDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null); if (ok && S.ui.ws !== 'games') setWs('games'); },
+  'gm-new':async b => { const ok = await gmNewDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null, b && b.dataset && b.dataset.mode); if (ok && S.ui.ws !== 'games') setWs('games'); },
   'gm-from-test':() => { const g = gmFromTest(); if (!g) return; S.ui.gameId = g.id; gmSave(g); if (S.ui.ws !== 'games') setWs('games'); else renderGames(); toast(`Made “${g.name}” from your test`, 'success'); },
   'gm-open':b => { S.ui.gameId = b.dataset.id; saveSoon(); renderGames(); const n = $('#games-root .gm-name'); if (n) n.focus(); },
   'gm-home':() => { S.ui.gameId = ''; saveSoon(); renderGames(); },

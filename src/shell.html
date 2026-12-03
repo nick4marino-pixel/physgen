@@ -2829,6 +2829,39 @@ html.dk .cs-code{background:#1f2a44;border-color:#4b6cb7;color:#f5f5f7}
 .cloud-btn[hidden]{display:none}
 @media (min-width:1600px) and (min-height:860px){.gate-card{zoom:1.25}}
 </style>
+<style id="polish">
+/* Sentence-case labels everywhere a colleague reads them */
+.hm-sh{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:600}
+.pk-kicker{text-transform:none;letter-spacing:-.005em;font-size:13.5px}
+.qgroup{text-transform:none;letter-spacing:0;font-size:13px;font-weight:650}
+.dgl-cap,.menu-h,.cmd-h{text-transform:none;letter-spacing:0;font-size:12px;font-weight:600}
+.dgp-sec>summary{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:600}
+/* Question editor: one tidy row of section chips, previous/next pinned at the end */
+.ed-jump{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.ed-jump::-webkit-scrollbar{display:none}
+.ed-jump>button{flex:none}
+.ed-jump .ej-nav{flex:none;position:sticky;right:0;padding-left:10px;background:linear-gradient(90deg,transparent,var(--bg,#f2f4f8) 10px)}
+html.dk .ed-jump .ej-nav{background:linear-gradient(90deg,transparent,var(--bg,#363638) 10px)}
+/* Generator tabs fit beside the collapse handle */
+#cfg-tabs{padding-right:24px;gap:0}
+#cfg-tabs button{padding:10px 9px}
+/* Grading rail: the two fold-out cards match the menus above them */
+#grade-side .g-checks,#grade-side .g-help{padding:0;border-radius:12px}
+#grade-side .g-checks>summary,#grade-side .g-help>summary{display:flex;align-items:center;gap:8px;padding:11px 14px;font-size:14.5px}
+#grade-side .g-checks>summary b,#grade-side .g-help>summary b{font-weight:600}
+#grade-side .g-checks>summary::after,#grade-side .g-help>summary::after{margin-left:auto}
+#grade-side .g-checks>div,#grade-side .g-help>div{padding:0 14px 14px;margin-top:0}
+/* Data: the views read as a list, like a sidebar */
+#data-side .dv-seg{display:grid;grid-template-columns:1fr;gap:1px;padding:4px;border-radius:12px}
+#data-side .dv-seg button{flex:none;display:flex;align-items:center;justify-content:flex-start;text-align:left;padding:6px 12px;min-height:34px;font-size:14px;border-radius:8px;border-right:0}
+#data-side .dv-seg .seg-n{position:static;margin-left:auto;box-shadow:none}
+/* Games: each mode card starts that kind of game */
+button.gm-mode{font:inherit;text-align:left;cursor:pointer;color:inherit;transition:background-color .18s,border-color .18s,transform .18s}
+button.gm-mode:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.28)}
+button.gm-mode:active{transform:scale(.99)}
+button.gm-mode:focus-visible{outline:2px solid #64d2ff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){button.gm-mode{transition:none}}
+</style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',!/^#practice=/.test(location.hash)&&(t==='dark'||(t==='auto'&&!!m&&m.matches)))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t};if(!window.__noGate&&!/^#practice=/.test(location.hash)&&!/(^|\.)(claude\.ai|claude\.site|claudeusercontent\.com)$/.test(location.hostname))document.documentElement.classList.add('gate-on')})()</script>
 </head>
@@ -2937,7 +2970,7 @@ html.dk .cs-code{background:#1f2a44;border-color:#4b6cb7;color:#f5f5f7}
 
 <!-- Workspace 3 -->
 <main id="ws-grade" class="lg:flex lg:h-[calc(100vh-54px)]" hidden>
-  <aside class="lg:w-[320px] lg:flex-none bg-white lg:border-r border-b lg:border-b-0 flex flex-col" style="border-color:var(--line)">
+  <aside class="lg:w-[344px] lg:flex-none bg-white lg:border-r border-b lg:border-b-0 flex flex-col" style="border-color:var(--line)">
     <div id="grade-side" class="p-4 flex flex-col gap-4 scroll-y lg:flex-1"></div>
   </aside>
   <section class="flex-1 flex flex-col min-w-0">

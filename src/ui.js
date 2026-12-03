@@ -451,16 +451,17 @@ function editorCardsHTML(q, inline){
     <div class="grid sm:grid-cols-[1.2fr_1.2fr_.6fr] gap-3">
       ${F('Type', SEL('type', q.type, TYPES.map(t => [t, TYPE_LABEL[t]]), 'data-rerender'))}
       ${F('Topic', I('topic', q.topic, 'list="topic-list"'))}
-      ${F(partPts ? 'Points (sum of parts)' : 'Points', partPts ? `<input class="inp" value="${fmtNum(questionPoints(q))}" disabled>` : N('points', q.points, 'min="0"'))}
+      ${F('Points', partPts ? `<input class="inp" value="${fmtNum(questionPoints(q))}" disabled title="The total of the parts. Change points on each part.">` : N('points', q.points, 'min="0"'))}
     </div>
     <div class="grid sm:grid-cols-[1fr_1.4fr] gap-3">
       ${F('Heat level', SEL('level', q.level, [['','Not set'],['mild','Mild'],['medium','Medium'],['spicy','Spicy']]))}
-      ${F('PA STEELS standards (comma-separated)', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}
+      ${F('PA STEELS standards', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}
     </div>
+    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>
     ${heatNoteHTML(q)}
     ${heatVerHTML(q)}
-    ${F('Textbook chapter (optional, for finding it later)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
-    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+    ${F('Textbook chapter (optional)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
+    <datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
     ${lvlHintHTML(q)}
     ${stemHelpHTML(q)}
@@ -606,7 +607,7 @@ function basicsInlineHTML(q, topics, partPts){
   return `<div class="card"><div class="card-h"><span>Edit question</span></div><div class="card-b grid gap-3">
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question', T('stem', q.stem, rows))}
     <div class="grid grid-cols-3 gap-2">
-      ${F(partPts ? 'Points (sum of parts)' : 'Points', partPts ? `<input class="inp" value="${fmtNum(questionPoints(q))}" disabled>` : N('points', q.points, 'min="0"'))}
+      ${F('Points', partPts ? `<input class="inp" value="${fmtNum(questionPoints(q))}" disabled title="The total of the parts. Change points on each part.">` : N('points', q.points, 'min="0"'))}
       ${F('Type', SEL('type', q.type, TYPES.map(t => [t, TYPE_LABEL[t]]), 'data-rerender'))}
       ${F('Heat level', SEL('level', q.level, [['','Not set'],['mild','Mild'],['medium','Medium'],['spicy','Spicy']]))}
     </div>
@@ -1354,7 +1355,7 @@ function renderGrade(){
   if (!v || !v.count){ side.innerHTML = ''; main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No exam to grade yet.</b> Set one up in the Test generator first.</p></div>`; return; }
   const bk = gradeBook(), items = gradeItems(v);
   const saved = S.history.filter(e => e.config), cur = libById(S.ui.libId);
-  side.innerHTML = `<label class="fld"><span class="fld-l">Test</span><select class="inp" id="g-test" aria-label="Test to grade">${cur ? '' : `<option value="" selected>${esc(S.config.title || 'Untitled test')} (in the generator, not saved)</option>`}${saved.map(e => `<option value="${esc(e.id)}"${cur && cur.id === e.id ? ' selected' : ''}>${esc(e.title)}${e.className ? ' · ' + esc(e.className) : ''}${e.given || e.date ? ' · ' + esc(fmtDate(e.given || e.date)) : ''}</option>`).join('')}</select></label>
+  side.innerHTML = `<label class="fld"><span class="fld-l">Test</span><select class="inp" id="g-test" aria-label="Test to grade" title="${esc(cur ? cur.title : (S.config.title || 'Untitled test'))}">${cur ? '' : `<option value="" selected>${esc(S.config.title || 'Untitled test')} (in the generator, not saved)</option>`}${saved.map(e => `<option value="${esc(e.id)}"${cur && cur.id === e.id ? ' selected' : ''}>${esc(e.title)}${e.className ? ' · ' + esc(e.className) : ''}${e.given || e.date ? ' · ' + esc(fmtDate(e.given || e.date)) : ''}</option>`).join('')}</select></label>
     <div class="fld"><span class="fld-l">Version</span><div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="g-ver" data-v="${g.letter}" aria-pressed="${g.letter === v.letter}">${S.gen.length > 3 ? '' : 'Version '}${g.letter}</button>`).join('')}</div></div>
     <div class="phone-only card card-b"><b>Scanning sheets on this phone?</b><p class="help m-0 my-1">The phone scanner reads bubble sheets here and makes short codes to paste into PhysGen on your computer.</p><button class="btn primary w-full" data-act="phone-scan">Open the phone scanner</button></div>
     <div class="card card-b grid gap-2"><label class="fld"><span class="fld-l">Class</span><select class="inp w-full" id="g-roster"><option value="">${S.rosters.length ? 'Choose a class…' : 'No classes yet'}</option>${S.rosters.map(r => `<option value="${esc(r.id)}"${S.ui.groster === r.id ? ' selected' : ''}>${esc(r.name)} (${r.students.length})</option>`).join('')}</select></label>
@@ -3269,7 +3270,7 @@ Object.assign(ACT, {
 });
 
 /* ---------- Resizable and hideable panels ---------- */
-const PANE_DEF = {bank:320, gen:460, grade:320, lib:340, data:300};
+const PANE_DEF = {bank:320, gen:460, grade:344, lib:340, data:300};
 const PANE_NAME = {bank:'question list', gen:'test setup', grade:'grading tools', lib:'test list', data:'data filters'};
 const paneState = ws => { S.ui.panes = isObj(S.ui.panes) ? S.ui.panes : {}; return S.ui.panes[ws] = isObj(S.ui.panes[ws]) ? S.ui.panes[ws] : {}; };
 const clampW = w => Math.round(Math.max(220, Math.min(w, Math.max(260, innerWidth * 0.55))));
