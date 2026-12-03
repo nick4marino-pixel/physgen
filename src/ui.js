@@ -2009,6 +2009,13 @@ async function tabsFocus(){
 
 /* ---------- Search everything (Ctrl+K) ---------- */
 const CMDS = [
+  ['Make a new test', 'new test exam create start blank make', () => ACT['mt-new']()],
+  ['My tests: open, copy or reuse a past test', 'my tests reuse copy duplicate template past old last year saved drafts', () => ACT['my-tests']()],
+  ['Compare periods', 'periods period versions class compare fairness leak', () => ACT['per-grid']()],
+  ['Courses I teach and class periods', 'courses periods honors regular ap units classes teach', () => ACT.courses()],
+  ['Bell ringer', 'warm up bell ringer starter do now', () => ACT.bell({dataset:{}})],
+  ['Study guide', 'study guide review sheet mild medium spicy', () => ACT['study-guide']({dataset:{}})],
+  ['Retake pages', 'retake redo missed makeup', () => ACT.retake()],
   ['Go to the question bank', 'ws bank', () => setWs('bank')], ['Go to the test generator', 'ws gen make exam', () => setWs('gen')],
   ['Go to grading', 'ws grade enter answers', () => setWs('grade')], ['Go to the test library', 'ws lib saved tests', () => setWs('lib')], ['Go to data', 'ws data analysis results', () => setWs('data')], ['Go to review games', 'ws games review game play quiz race board kahoot blooket gimkit', () => setWs('games')], ['New review game', 'game make create board quiz race', () => { setWs('games'); gmNewDialog(); }],
   ['Add a question', 'new create', () => { setWs('bank'); ACT['add-q'](); }],
@@ -2050,10 +2057,17 @@ const CMDS = [
 function searchItems(q){
   const toks = q.toLowerCase().split(/\s+/).filter(Boolean), hit = (...xs) => { const h = xs.join(' ').toLowerCase(); return toks.every(t => h.includes(t)); };
   const out = [], take = (kind, list, n) => list.slice(0, n).forEach(x => out.push(Object.assign({kind}, x)));
-  take('Actions', CMDS.filter(c => !toks.length || hit(c[0], c[1])).map(c => ({label:c[0], go:c[2]})), toks.length ? 6 : 12);
+  const rank = c => toks.length && c[0].toLowerCase().split(/\W+/).some(w => w.startsWith(toks[0])) ? 0 : 1;
+  take('Actions', CMDS.filter(c => !toks.length || hit(c[0], c[1])).sort((a, b) => rank(a) - rank(b)).map(c => ({label:c[0], go:c[2]})), toks.length ? 6 : 12);
   if (!toks.length) return out;
   take('Questions', S.bank.filter(x => hit(x.title, x.topic, x.stem, x.standards, x.id)).map(x => ({label:x.title || 'Untitled question', sub:[x.topic, x.standards].filter(Boolean).join(' · '), go:() => ACT['go-q']({dataset:{id:x.id}})})), 8);
-  take('Saved tests', S.history.filter(e => hit(e.title, e.className, e.given, e.date, e.seed)).map(e => ({label:e.title || 'Untitled test', sub:[e.className, e.given || (e.date || '').slice(0, 10)].filter(Boolean).join(' · '), go:() => { setWs('lib'); ACT['lib-sel']({dataset:{id:e.id}}); }})), 6);
+  // "copy unit 3" offers a copy of each matching test; any other words just find the test
+  const CW = /^(copy|copies|duplicate|reuse|template|next|year|again)$/, wantCopy = toks.some(t => CW.test(t)), rest = toks.filter(t => !CW.test(t) && t !== 'of' && t !== 'a' && t !== 'for');
+  const hitR = (...xs) => { const h = xs.join(' ').toLowerCase(); return rest.every(t => h.includes(t)); };
+  const saved = S.history.filter(e => e.config && (wantCopy ? hitR : hit)(e.title, e.className, e.given, e.date, e.seed));
+  const ips = (S.meta.drafts || []).filter(d => d.config && !wantCopy && hit(draftTitle(d.config), 'in progress draft'));
+  if (wantCopy) take('Reuse a test', saved.flatMap(e => [{label:`Make a copy of “${e.title || 'Untitled test'}”`, sub:'Same questions, new numbers', go:() => ACT['mt-copy']({dataset:{id:e.id}})}, {label:`Copy “${e.title || 'Untitled test'}” for next year`, sub:'Swaps out questions flagged to replace', go:() => ACT['mt-fresh']({dataset:{id:e.id}})}]), 6);
+  take('Tests', ips.map(d => ({label:draftTitle(d.config), sub:'In progress · My tests', go:() => ACT['ds-open']({dataset:{id:d.id}})})).concat(saved.map(e => ({label:e.title || 'Untitled test', sub:[e.className, e.given || (e.date || '').slice(0, 10)].filter(Boolean).join(' · '), go:() => { setWs('lib'); ACT['lib-sel']({dataset:{id:e.id}}); }}))), 6);
   let studs = []; try { studs = studentSummaries(); } catch {}
   const seen = new Set(studs.map(x => x.name.toLowerCase()));
   const rost = S.rosters.flatMap(r => (r.students || []).map(st => ({name:typeof st === 'string' ? st : st.name, cls:r.name}))).filter(x => x.name && !seen.has(x.name.toLowerCase()));

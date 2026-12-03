@@ -2626,6 +2626,23 @@ html.dk .crf-prev{background:#fff;color:#000}
 .hm-new .hm-ic{color:#fff}
 .hm-note{font-size:12.5px;color:var(--muted);line-height:1.35;padding:6px 4px 0}
 .hm-h2{font-size:15px;font-weight:600;margin:0 0 8px 2px}
+.hm-top{display:grid;gap:12px}
+.hm-find{display:flex;align-items:center;gap:10px;width:100%;max-width:640px;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--muted);font:inherit;font-size:15px;text-align:left;cursor:text;box-shadow:var(--sh1,0 1px 2px rgba(0,0,0,.05))}
+.hm-find:hover{border-color:var(--brand)}.hm-find:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.hm-find span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hm-find kbd{font:12px/1 var(--sf,inherit);padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--muted)}
+.hm-ask{font-size:17px;font-weight:650;margin:0;padding:16px 18px 4px}
+.hm-tasks{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;padding:10px 18px 14px}
+.hm-t{display:grid;align-content:start;gap:4px;min-height:118px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s var(--ease),background-color .15s var(--ease)}
+.hm-t:hover{border-color:var(--brand);background:var(--soft)}.hm-t:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.hm-t b{font-size:16px;font-weight:650;line-height:1.25}.hm-t small{font-size:13px;color:var(--muted);line-height:1.35}
+.hm-t-ic{display:inline-flex;width:34px;height:34px;align-items:center;justify-content:center;border-radius:10px;background:var(--soft);color:var(--brand);margin-bottom:4px}
+.hm-t.main{background:var(--brand);border-color:var(--brand);color:#fff}.hm-t.main small{color:rgba(255,255,255,.86)}.hm-t.main .hm-t-ic{background:rgba(255,255,255,.18);color:#fff}.hm-t.main:hover{filter:brightness(1.06);background:var(--brand)}
+.hm-also{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 18px 14px;border-top:1px solid var(--line)}
+.hm-also-h{font-size:13px;color:var(--muted);margin-right:2px}
+.hm-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:inherit;font:inherit;font-size:13.5px;cursor:pointer}
+.hm-chip:hover{border-color:var(--brand);color:var(--brand)}.hm-chip .hm-ic{color:var(--brand)}
+@media (max-width:1023px){.hm-tasks{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.hm-tasks{grid-template-columns:1fr 1fr;padding:8px 12px 12px}.hm-t{min-height:0}.hm-t.main{grid-column:1/-1}.hm-ask{padding:14px 12px 2px}.hm-also{padding:10px 12px 12px}.hm-find kbd{display:none}}
 .hm-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
 .hm-card{background:var(--panel);border-radius:14px;box-shadow:var(--sh1);padding:12px 16px 10px;align-self:start}
 .hm-ch{margin:0 0 2px;font-size:13px;font-weight:600;color:var(--muted)}
@@ -12757,6 +12774,13 @@ async function tabsFocus(){
 
 /* ---------- Search everything (Ctrl+K) ---------- */
 const CMDS = [
+  ['Make a new test', 'new test exam create start blank make', () => ACT['mt-new']()],
+  ['My tests: open, copy or reuse a past test', 'my tests reuse copy duplicate template past old last year saved drafts', () => ACT['my-tests']()],
+  ['Compare periods', 'periods period versions class compare fairness leak', () => ACT['per-grid']()],
+  ['Courses I teach and class periods', 'courses periods honors regular ap units classes teach', () => ACT.courses()],
+  ['Bell ringer', 'warm up bell ringer starter do now', () => ACT.bell({dataset:{}})],
+  ['Study guide', 'study guide review sheet mild medium spicy', () => ACT['study-guide']({dataset:{}})],
+  ['Retake pages', 'retake redo missed makeup', () => ACT.retake()],
   ['Go to the question bank', 'ws bank', () => setWs('bank')], ['Go to the test generator', 'ws gen make exam', () => setWs('gen')],
   ['Go to grading', 'ws grade enter answers', () => setWs('grade')], ['Go to the test library', 'ws lib saved tests', () => setWs('lib')], ['Go to data', 'ws data analysis results', () => setWs('data')], ['Go to review games', 'ws games review game play quiz race board kahoot blooket gimkit', () => setWs('games')], ['New review game', 'game make create board quiz race', () => { setWs('games'); gmNewDialog(); }],
   ['Add a question', 'new create', () => { setWs('bank'); ACT['add-q'](); }],
@@ -12798,10 +12822,17 @@ const CMDS = [
 function searchItems(q){
   const toks = q.toLowerCase().split(/\s+/).filter(Boolean), hit = (...xs) => { const h = xs.join(' ').toLowerCase(); return toks.every(t => h.includes(t)); };
   const out = [], take = (kind, list, n) => list.slice(0, n).forEach(x => out.push(Object.assign({kind}, x)));
-  take('Actions', CMDS.filter(c => !toks.length || hit(c[0], c[1])).map(c => ({label:c[0], go:c[2]})), toks.length ? 6 : 12);
+  const rank = c => toks.length && c[0].toLowerCase().split(/\W+/).some(w => w.startsWith(toks[0])) ? 0 : 1;
+  take('Actions', CMDS.filter(c => !toks.length || hit(c[0], c[1])).sort((a, b) => rank(a) - rank(b)).map(c => ({label:c[0], go:c[2]})), toks.length ? 6 : 12);
   if (!toks.length) return out;
   take('Questions', S.bank.filter(x => hit(x.title, x.topic, x.stem, x.standards, x.id)).map(x => ({label:x.title || 'Untitled question', sub:[x.topic, x.standards].filter(Boolean).join(' · '), go:() => ACT['go-q']({dataset:{id:x.id}})})), 8);
-  take('Saved tests', S.history.filter(e => hit(e.title, e.className, e.given, e.date, e.seed)).map(e => ({label:e.title || 'Untitled test', sub:[e.className, e.given || (e.date || '').slice(0, 10)].filter(Boolean).join(' · '), go:() => { setWs('lib'); ACT['lib-sel']({dataset:{id:e.id}}); }})), 6);
+  // "copy unit 3" offers a copy of each matching test; any other words just find the test
+  const CW = /^(copy|copies|duplicate|reuse|template|next|year|again)$/, wantCopy = toks.some(t => CW.test(t)), rest = toks.filter(t => !CW.test(t) && t !== 'of' && t !== 'a' && t !== 'for');
+  const hitR = (...xs) => { const h = xs.join(' ').toLowerCase(); return rest.every(t => h.includes(t)); };
+  const saved = S.history.filter(e => e.config && (wantCopy ? hitR : hit)(e.title, e.className, e.given, e.date, e.seed));
+  const ips = (S.meta.drafts || []).filter(d => d.config && !wantCopy && hit(draftTitle(d.config), 'in progress draft'));
+  if (wantCopy) take('Reuse a test', saved.flatMap(e => [{label:`Make a copy of “${e.title || 'Untitled test'}”`, sub:'Same questions, new numbers', go:() => ACT['mt-copy']({dataset:{id:e.id}})}, {label:`Copy “${e.title || 'Untitled test'}” for next year`, sub:'Swaps out questions flagged to replace', go:() => ACT['mt-fresh']({dataset:{id:e.id}})}]), 6);
+  take('Tests', ips.map(d => ({label:draftTitle(d.config), sub:'In progress · My tests', go:() => ACT['ds-open']({dataset:{id:d.id}})})).concat(saved.map(e => ({label:e.title || 'Untitled test', sub:[e.className, e.given || (e.date || '').slice(0, 10)].filter(Boolean).join(' · '), go:() => { setWs('lib'); ACT['lib-sel']({dataset:{id:e.id}}); }}))), 6);
   let studs = []; try { studs = studentSummaries(); } catch {}
   const seen = new Set(studs.map(x => x.name.toLowerCase()));
   const rost = S.rosters.flatMap(r => (r.students || []).map(st => ({name:typeof st === 'string' ? st : st.name, cls:r.name}))).filter(x => x.name && !seen.has(x.name.toLowerCase()));
@@ -20267,19 +20298,23 @@ function renderHome(){
   const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
   const nQ = S.bank.filter(q => !q.retired).length;
   const A = (act, ic, label, sub, extra = '') => `<button class="hm-a" data-act="${act}"${extra}>${homeIc(ic)}<span><b>${label}</b><small>${sub}</small></span></button>`;
+  const nMine = S.history.filter(e => e.config && !e.archived).length + ((S.meta.drafts || []).length);
+  const T = (act, ic, label, sub, extra = '', main = false) => `<button class="hm-t${main ? ' main' : ''}" data-act="${act}"${extra}><span class="hm-t-ic">${homeIc(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
   const step = (n, name, body, cls = '') => `<div class="hm-step${cls}"><h3 class="hm-sh"><span class="hm-n" aria-hidden="true">${n}</span>${name}</h3>${body}</div>`;
   const recent = S.history.filter(e => e.config && e.id !== S.ui.libId).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 2 : 3);
   const more = (n, ws) => n > 0 ? `<button class="linkbtn hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
-  box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} · ${homeBackup()}</p></div></header>
+  box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} · ${homeBackup()}</p></div><button class="hm-find" data-act="search" aria-keyshortcuts="Control+K"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Find anything: a test, a question, a student, a setting</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl'} K</kbd></button></header>
     <section class="hm-week" aria-labelledby="hm-wk">
       <div class="hm-wh"><h2 id="hm-wk">Teaching</h2>${homeCoursesHTML()}<select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${homeUnitOpts(units, u)}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span>${myCourses().length ? '' : '<button class="linkbtn hm-setc" data-act="courses">Set up your courses</button>'}</div>
-      <div class="hm-steps">
-        ${step(1, 'Warm up', A('bell', 'bell', 'Bell ringer', 'Review, new numbers', du) + A('board', 'board', 'Board problem', 'Projector and timer'))}
-        ${step(2, 'Practice', A('doc-new', 'hw', 'Homework set', 'Answers at the back', ' data-t="homework"' + du) + A('practice', 'practice', 'Practice page', 'Solo or in groups', du))}
-        ${step(3, 'Review', A('gm-new', 'game', 'Review game', 'For the projector', du) + A('study-guide', 'guide', 'Study guide', 'Mild, medium, spicy', du))}
-        ${step(4, 'Test', `<button class="btn primary hm-new" data-act="doc-new" data-t="test"${du}>${homeIc('test')}New test</button><small class="hm-note">Versions, class level and question mix in one step</small>`, ' hm-test')}
-        ${step(5, 'Grade and reteach', A('ws', 'grade', 'Grade a test', 'Type, scan or import', ' data-ws="grade"') + (hasRes ? A('reteach', 'reteach', 'Reteach quiz', 'On the weakest standards') : ''))}
+      <h3 class="hm-ask">What do you want to do?</h3>
+      <div class="hm-tasks">
+        ${T('mt-new', 'test', 'Make a test', 'Blank, from a past test, or a ready-made one', du, true)}
+        ${T('my-tests', 'guide', 'Reuse a past test', nMine ? `${nMine} test${nMine === 1 ? '' : 's'}: copy with new numbers or for next year` : 'Copy one with new numbers or for next year')}
+        ${T('practice', 'practice', 'Practice for tonight', 'A page students open on any device', du)}
+        ${T('gm-new', 'game', 'Run a review game', 'Board, relay or race on the projector', du)}
+        ${T('ws', 'grade', 'Grade a stack', waiting.length ? `${waiting.length} test${waiting.length === 1 ? '' : 's'} waiting: type, scan or import` : 'Type, scan or import scores', ' data-ws="grade"')}
       </div>
+      <div class="hm-also"><span class="hm-also-h">Also for ${u ? esc(u) : 'your unit'}:</span>${[['bell', 'bell', 'Bell ringer', du], ['board', 'board', 'Board problem', ''], ['doc-new', 'hw', 'Homework set', ' data-t="homework"' + du], ['study-guide', 'guide', 'Study guide', du]].concat(hasRes ? [['reteach', 'reteach', 'Reteach quiz', '']] : []).map(([act, ic, l, ex]) => `<button class="hm-chip" data-act="${act}"${ex}>${homeIc(ic)}${l}</button>`).join('')}</div>
     </section>
     <section aria-labelledby="hm-pk"><h2 class="hm-h2" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">
       <div class="hm-card"><h3 class="hm-ch">Working on</h3>${g.count ? `<div class="hm-li hm-cur"><span class="min-w-0"><b class="block">${esc(S.config.title || 'Untitled')}</b><span class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'}${(S.config.docType || 'test') === 'test' ? ` · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}` : ''}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved' : 'not saved yet'}</span></span><span class="hm-btns"><button class="btn sm primary" data-act="ws" data-ws="gen">Open</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="give-test">Give it</button>' : ''}</span></div>` : ''}${recent.map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">saved ${esc(fmtDate(e.updated || e.date))}</span></span><button class="btn sm" data-act="home-open" data-id="${esc(e.id)}">Open</button></div>`).join('')}${!g.count && !recent.length ? '<p class="hm-empty">Nothing yet. Your current test and recent saved tests show up here.</p>' : ''}${more(S.history.filter(e => e.config && e.id !== S.ui.libId).length - recent.length, 'lib')}</div>
