@@ -45,7 +45,7 @@ function drawBox(el){
   if (DRAW_R.includes(t)){ const r = n(el.r, 10); return {x:n(el.x, 0) - r, y:n(el.y, 0) - r, w:2 * r, h:2 * r}; }
   if (t === 'vector'){ const [x2, y2, , , x, y] = drawVecHead(el, DRAW_CTX); return {x:Math.min(x, x2), y:Math.min(y, y2), w:Math.abs(x2 - x), h:Math.abs(y2 - y)}; }
   if (t === 'poly' || t === 'pen'){ const p = el.pts || [[0, 0]]; const xs = p.map(q => q[0]), ys = p.map(q => q[1]); const x = Math.min(...xs), y = Math.min(...ys); return {x, y, w:Math.max(...xs) - x, h:Math.max(...ys) - y}; }
-  if (t === 'incline'){ const w = n(el.w, 200), hgt = w * Math.tan(n(el.ang, 30) * Math.PI / 180); return {x:n(el.x, 0), y:n(el.y, 0) - hgt, w, h:hgt}; }
+  if (t === 'incline'){ const w = n(el.w, 200), hgt = w * Math.tan(drawV(el, 'ang', DRAW_CTX, 30) * Math.PI / 180); return {x:n(el.x, 0), y:n(el.y, 0) - hgt, w, h:hgt}; }
   if (t === 'ground') return {x:n(el.x, 0), y:n(el.y, 0), w:n(el.w, 200), h:n(el.hatch, 10)};
   if (t === 'wave') return {x:n(el.x, 0), y:n(el.y, 0) - n(el.amp, 30), w:n(el.w, 240), h:2 * n(el.amp, 30)};
   if (t === 'lens'){ const h = n(el.h, 120); return {x:n(el.x, 0) - h * 0.1, y:n(el.y, 0) - h / 2, w:h * 0.2, h}; }
@@ -126,7 +126,7 @@ function drawElSVG(el, ctx){
     if (p.length > 1) d += ` L${DR(p[p.length - 1][0])},${DR(p[p.length - 1][1])}`;
     h += `<path d="${d}" fill="${esc(fill)}" ${S}/>`;
   } else if (t === 'incline'){
-    const x = n(el.x, 0), y = n(el.y, 0), w = n(el.w, 200), A = n(el.ang, 30), hh = w * Math.tan(A * Math.PI / 180), fl = !!el.flip;
+    const x = n(el.x, 0), y = n(el.y, 0), w = n(el.w, 200), A = Math.max(1, Math.min(85, drawV(el, 'ang', ctx, 30))), hh = w * Math.tan(A * Math.PI / 180), fl = !!el.flip;
     const top = fl ? [x, y - hh] : [x + w, y - hh], corner = fl ? [x, y] : [x + w, y];
     h += `<polygon points="${x},${y} ${x + w},${y} ${DR(top[0])},${DR(top[1])}" fill="${esc(el.fill || '#f1f5f9')}" ${S}/>`;
     if (el.arc !== false){ const r = n(el.ar, 34), ax = fl ? x + w : x, s = fl ? -1 : 1, ex = ax + s * r * Math.cos(A * Math.PI / 180), ey = y - r * Math.sin(A * Math.PI / 180);
@@ -167,7 +167,7 @@ function drawElSVG(el, ctx){
     else { const tx = t === 'charge' ? (el.sign === '-' ? '−' : '+') : (el.letter || 'V'); h += `<circle cx="${x}" cy="${y}" r="${r}" fill="${esc(el.fill || (t === 'charge' ? (el.sign === '-' ? '#dbeafe' : '#fee2e2') : '#fff'))}" ${S}/><text x="${x}" y="${DR(y + r * 0.38)}" text-anchor="middle" font-size="${DR(r * (t === 'charge' ? 1.3 : 1.05))}" font-weight="700" fill="${esc(st)}">${esc(tx)}</text>`; }
     h += drawLabel(el, x, y + r + n(el.lfs, 16) + 2, ctx);
   } else if (t === 'arc'){
-    const x = n(el.x, 0), y = n(el.y, 0), r = n(el.r, 30), a0 = n(el.a0, 0) * Math.PI / 180, a1 = n(el.a1, 45) * Math.PI / 180;
+    const x = n(el.x, 0), y = n(el.y, 0), r = n(el.r, 30), a0 = drawV(el, 'a0', ctx, 0) * Math.PI / 180, a1 = drawV(el, 'a1', ctx, 45) * Math.PI / 180;
     const big = Math.abs(a1 - a0) > Math.PI ? 1 : 0, sweep = a1 > a0 ? 0 : 1;
     h += `<path d="M${DR(x + r * Math.cos(a0))},${DR(y - r * Math.sin(a0))} A${r},${r} 0 ${big} ${sweep} ${DR(x + r * Math.cos(a1))},${DR(y - r * Math.sin(a1))}" fill="none" ${S}/>`;
     if (el.a1h) h += drawHead(x + r * Math.cos(a1 - 0.2 * Math.sign(a1 - a0)), y - r * Math.sin(a1 - 0.2 * Math.sign(a1 - a0)), x + r * Math.cos(a1), y - r * Math.sin(a1), hs, st);
@@ -180,7 +180,7 @@ function drawElSVG(el, ctx){
     if (el.xl) h += drawLabel({label:el.xl, lfs:el.lfs || 14, lcolor:el.lcolor || st}, x + w - 2, oy + 20, ctx, 'end');
     if (el.yl) h += drawLabel({label:el.yl, lfs:el.lfs || 14, lcolor:el.lcolor || st}, ox + 8, y + 12, ctx, 'start');
   } else if (t === 'wave'){
-    const x = n(el.x, 0), y = n(el.y, 0), w = n(el.w, 240), amp = drawExpr(el.ampExpr, ctx, null) ?? n(el.amp, 30), wl = Math.max(4, n(el.wl, 120)), ph = n(el.phase, 0) * Math.PI / 180;
+    const x = n(el.x, 0), y = n(el.y, 0), w = n(el.w, 240), amp = drawExpr(el.ampExpr, ctx, null) ?? n(el.amp, 30), wl = Math.max(4, drawV(el, 'wl', ctx, 120) * (el.wlExpr ? n(el.wscale, 1) : 1)), ph = n(el.phase, 0) * Math.PI / 180;
     let d = ''; const N = Math.max(24, Math.round(w / 3));
     for (let i = 0; i <= N; i++){ const xx = x + w * i / N, yy = el.kind === 'square' ? y - amp * Math.sign(Math.sin(2 * Math.PI * (xx - x) / wl + ph) || 1) : el.kind === 'triangle' ? y - amp * 2 / Math.PI * Math.asin(Math.sin(2 * Math.PI * (xx - x) / wl + ph)) : y - amp * Math.sin(2 * Math.PI * (xx - x) / wl + ph); d += (i ? ' L' : 'M') + DR(xx) + ',' + DR(yy); }
     if (el.axis !== false) h += `<line x1="${x}" y1="${y}" x2="${x + w}" y2="${y}" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4 4"/>`;
@@ -206,18 +206,54 @@ function drawElWrap(el, ctx){
   if (rot && !DRAW_TWO.includes(el.t) && el.t !== 'vector'){ const b = drawBox(el); tr = ` transform="rotate(${-rot} ${DR(b.x + b.w / 2)} ${DR(b.y + b.h / 2)})"`; }
   return `<g${ctx && ctx.edit ? ` data-eid="${esc(el.id)}"` : ''}${tr}${op < 1 ? ` opacity="${op}"` : ''}>${inner}</g>`;
 }
+
+// A number that may follow the question: el[k + 'Expr'] wins when it evaluates
+function drawV(el, k, ctx, fb){ const v = drawExpr(el[k + 'Expr'], ctx, null); return v != null ? v : drawNum(el[k], fb); }
+// Parts can be limited to some class levels (el.levels), e.g. numbers for Regular and symbols for AP
+function drawLvlOk(e, ctx){ return !(ctx && ctx.level && Array.isArray(e.levels) && e.levels.length && typeof levelHas === 'function' && !levelHas(e.levels, ctx.level)); }
+// A plain-language description for screen readers, built from the parts
+const DRAW_SAY = {rect:'block', ellipse:'circle', cart:'cart', line:'line', vector:'arrow', text:'text', poly:'shape', pen:'freehand line', dot:'dot', image:'picture', optics:'ray diagram', field:'field lines', traj:'projectile path', axes:'axes', ground:'surface', incline:'ramp', pulley:'pulley', rope:'rope', spring:'spring', arc:'angle mark', dim:'length marker', battery:'battery', resistor:'resistor', capacitor:'capacitor', switch:'switch', bulb:'light bulb', meter:'meter', ac:'AC source', diode:'diode', gnd:'ground symbol', charge:'charge', wave:'wave', lens:'lens', mirror:'mirror', magnet:'bar magnet', bfield:'magnetic field', wire:'wire with current'};
+function drawPlain(src, ctx){
+  return String(src ?? '').replace(/\{=?([^}:]+)(?::\d+)?\}/g, (m, k) => { const v = drawExpr(k, ctx, null); return v != null ? String(+v.toPrecision(3)) : k.trim(); })
+    .replace(/_\{([^}]*)\}|_(\w)/g, (m, a, b) => ' sub ' + (a || b)).replace(/\^\{([^}]*)\}|\^(\w)/g, (m, a, b) => ' to the ' + (a || b)).replace(/\s+/g, ' ').trim();
+}
+function drawDir(deg){ const a = ((deg % 360) + 360) % 360, k = Math.round(a / 45) % 8; return ['right', 'up and to the right', 'up', 'up and to the left', 'left', 'down and to the left', 'down', 'down and to the right'][k]; }
+function drawDescribe(d, ctx, mode){
+  if (!d) return ''; ctx = ctx || {};
+  const els = (d.els || []).filter(e => !e.hidden && !(mode === 'exam' && e.show === 'key') && !(mode === 'key' && e.show === 'exam') && drawLvlOk(e, ctx));
+  if (!els.length) return '';
+  const bits = [], count = {}, vec = [], words = [];
+  els.forEach(e => {
+    const t = e.t === 'line' && e.a1 ? 'arrow' : e.t === 'axes' && e.nums ? 'graph' : e.t;
+    if (t === 'vector'){ const h = drawVecHead(e, Object.assign({}, ctx, {els:Object.fromEntries((d.els || []).map(x => [x.id, x]))})); const lab = drawPlain(e.label, ctx); vec.push(`${lab ? lab + ' ' : 'an arrow '}pointing ${drawDir(h[3] * 180 / Math.PI)}`); return; }
+    if (t === 'text'){ const tx = drawPlain(e.text, ctx); if (tx) words.push(tx); return; }
+    if (t === 'incline'){ bits.push(`a ramp at ${drawPlain(e.label ?? 'θ', ctx) === 'θ' ? DR(drawV(e, 'ang', ctx, 30)) + ' degrees' : drawPlain(e.label, ctx)}`); return; }
+    if (t === 'traj'){ const v = drawV(e, 'v', ctx, 14), a = drawV(e, 'ang', ctx, 50); bits.push(`a projectile launched at ${DR(v)} m/s and ${DR(a)} degrees`); return; }
+    if (t === 'optics'){ bits.push(`a ray diagram for a ${({lens:'converging lens', dlens:'diverging lens', cmirror:'concave mirror', vmirror:'convex mirror'})[e.kind || 'lens']}`); return; }
+    if (t === 'graph'){ bits.push(`a graph of ${drawPlain(e.yl, ctx) || 'y'} against ${drawPlain(e.xl, ctx) || 'x'}`); return; }
+    if (t === 'charge'){ const k = e.sign === '-' ? 'negative charge' : 'positive charge'; count[k] = (count[k] || 0) + 1; return; }
+    const nm = DRAW_SAY[t] || t, lab = drawPlain(e.label, ctx);
+    if (lab && !['incline', 'arc'].includes(t)) words.push(`${nm} labeled ${lab}`);
+    else count[nm] = (count[nm] || 0) + 1;
+  });
+  Object.entries(count).forEach(([k, n]) => { if (k === 'line' && els.length > 3) return; bits.push(n === 1 ? (/^[aeiou]/.test(k) ? 'an ' : 'a ') + k : `${n} ${k === 'switch' ? 'switches' : k + 's'}`); });
+  words.forEach(w => bits.push(/labeled/.test(w) ? (/^[aeiou]/.test(w) ? 'an ' : 'a ') + w : `the text “${w}”`));
+  let out = `${d.name || 'Diagram'}: ` + (bits.length ? bits.slice(0, 10).join(', ') : 'a diagram');
+  if (vec.length) out += `. ${vec.length === 1 ? 'One force' : vec.length + ' arrows'}: ${vec.join('; ')}`;
+  return out + '.';
+}
 // Whole drawing; mode 'exam' leaves out elements marked for the key only, and the reverse
 var DRAW_CTX = null; // context for bounds of chained vectors
 function drawingSVG(d, ctx, mode){
   if (!d) return '';
   const map = {}; (d.els || []).forEach(e => { map[e.id] = e; }); ctx = Object.assign({}, ctx || {}, {els:map, mode:mode || (ctx && ctx.mode) || ''}); DRAW_CTX = ctx;
   let W = drawNum(d.w, 400), H = drawNum(d.h, 260), X0 = 0, Y0 = 0;
-  const els = (d.els || []).filter(e => !e.hidden && !(mode === 'exam' && e.show === 'key') && !(mode === 'key' && e.show === 'exam'));
+  const els = (d.els || []).filter(e => !e.hidden && !(mode === 'exam' && e.show === 'key') && !(mode === 'key' && e.show === 'exam') && drawLvlOk(e, ctx));
   if (d.fit && els.length){ // shrink-wrap around what is drawn, so numbers that change the size still fit
     const bs = (d.els || []).filter(e => !e.hidden).map(drawBox), pad = drawNum(d.pad, 46);
     X0 = Math.floor(Math.min(...bs.map(b => b.x)) - pad); Y0 = Math.floor(Math.min(...bs.map(b => b.y)) - pad);
     W = Math.ceil(Math.max(...bs.map(b => b.x + b.w)) + pad) - X0; H = Math.ceil(Math.max(...bs.map(b => b.y + b.h)) + pad) - Y0; }
-  return `<svg viewBox="${X0} ${Y0} ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}"${ctx && ctx.edit ? '' : ` role="img" aria-label="${esc(d.alt || d.name || 'Diagram')}"`}>${d.bg && d.bg !== 'none' ? `<rect x="${X0}" y="${Y0}" width="${W}" height="${H}" fill="${esc(d.bg)}"/>` : ''}${els.map(e => drawElWrap(e, ctx)).join('')}</svg>`;
+  return `<svg viewBox="${X0} ${Y0} ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}"${ctx && ctx.edit ? '' : ` role="img" aria-label="${esc(d.alt || drawDescribe(d, ctx, mode) || d.name || 'Diagram')}"`}>${d.bg && d.bg !== 'none' ? `<rect x="${X0}" y="${Y0}" width="${W}" height="${H}" fill="${esc(d.bg)}"/>` : ''}${els.map(e => drawElWrap(e, ctx)).join('')}</svg>`;
 }
 /* ---------- Physics generators: ray diagrams, field lines, projectile paths, magnetism and more ----------
    Each one computes real physics from its settings (or a question's numbers), so every test version gets an accurate picture. */
@@ -406,7 +442,7 @@ function drawTrajSVG(el, ctx){
 /* Graph helpers for numbered axes */
 function drawAxesMap(el){
   const n = drawNum, {x, y, w, h} = drawBox(el), hs = n(el.hs, 6 + n(el.sw, 2) * 2.5), pad = hs + 6;
-  const x0 = n(el.xmin, 0), x1 = n(el.xmax, 10), y0 = n(el.ymin, 0), y1 = n(el.ymax, 10);
+  const x0 = drawV(el, 'xmin', DRAW_CTX, 0), x1 = drawV(el, 'xmax', DRAW_CTX, 10), y0 = drawV(el, 'ymin', DRAW_CTX, 0), y1 = drawV(el, 'ymax', DRAW_CTX, 10);
   const X = v => x + (v - x0) / ((x1 - x0) || 1) * (w - pad), Y = v => y + h - (v - y0) / ((y1 - y0) || 1) * (h - pad);
   return {X, Y, x0, x1, y0, y1, pad, x, y, w, h, hs};
 }

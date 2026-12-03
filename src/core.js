@@ -686,7 +686,7 @@ function instantiate(q, rng, cfg, opts){
   const im = q.image || {};
   if (im.mode === 'graph') inst.image = {svg:graphSVG(im.graph, ctx), caption:tpl(im.caption, ctx), size:im.size || 'medium'};
   else if (im.mode === 'template' && DIAGRAMS[im.template]) inst.image = {svg:diagramSVG(im.template, ctx), caption:tpl(im.caption, ctx), size:im.size || 'medium'};
-  else if (im.mode === 'drawing' && drawingFor(im)){ const d = drawingFor(im); inst.image = {svg:drawingSVG(d, ctx, 'exam'), svgKey:drawingSVG(d, ctx, 'key'), caption:tpl(im.caption, ctx), size:im.size || 'medium'}; }
+  else if (im.mode === 'drawing' && drawingFor(im)){ const d = drawingFor(im); const dctx = Object.assign({}, ctx, {level:L}); inst.image = {svg:drawingSVG(d, dctx, 'exam'), svgKey:drawingSVG(d, dctx, 'key'), caption:tpl(im.caption, ctx), size:im.size || 'medium'}; }
   else if ((im.mode === 'upload' || im.mode === 'url') && im.src) inst.image = {src:im.src, caption:tpl(im.caption, ctx), size:im.size || 'medium'};
   else inst.image = null;
   if (inst.image){ inst.image.w = Math.max(0, Math.min(100, +im.w || 0)); inst.image.text = figObj(im.text) ? im.text : null; inst.image.capx = figObj(im.capx) ? im.capx : null; }

@@ -2,7 +2,8 @@
 const DG = {zoom:1, tool:'select', sel:[], hist:[], fut:[], base:'', drag:null, clip:null, prevQ:'', prevRoll:0, poly:null, keep:false};
 const dgId = () => 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const elId = () => 'e' + Math.random().toString(36).slice(2, 9);
-const DG_UNITS = () => TB_TOPICS.map(t => t[1]).concat(['General']);
+const dgMine = u => typeof MY_UNITS === 'undefined' || !MY_UNITS.size || MY_UNITS.has(u);
+const DG_UNITS = () => TB_TOPICS.map(t => t[1]).concat(['General']).map((u, i) => [u, i]).sort((a, b) => (dgMine(b[0]) - dgMine(a[0])) || a[1] - b[1]).map(x => x[0]);
 function drawSync(){ DRAW_LIB = {}; (S.diagrams || []).forEach(d => { DRAW_LIB[d.id] = d; }); }
 const dgCur = () => (S.diagrams || []).find(d => d.id === S.ui.drawId) || null;
 const dgUses = id => S.bank.filter(q => q.image && q.image.mode === 'drawing' && q.image.drawId === id);
@@ -223,7 +224,7 @@ function dgTopChange(e){
   d[k] = t.type === 'checkbox' ? t.checked : t.value; dgCommit(); dgCanvas();
 }
 const dgJ = d => JSON.stringify(Object.assign({}, d, {updated:0}));
-function dgCommit(){ const d = dgCur(); if (!d) return; const j = dgJ(d); if (j === DG.base) return; DG.hist.push(DG.base); if (DG.hist.length > 150) DG.hist.shift(); DG.fut = []; DG.base = j; dgSave(); }
+function dgCommit(){ const d = dgCur(); if (!d) return; const j = dgJ(d); if (j === DG.base) return; dgUsedWarn(d, DG.base); DG.hist.push(DG.base); if (DG.hist.length > 150) DG.hist.shift(); DG.fut = []; DG.base = j; dgSave(); }
 function dgRestore(j){ const d = dgCur(), o = JSON.parse(j); Object.keys(d).forEach(k => delete d[k]); Object.assign(d, o); DG.base = j; DG.sel = DG.sel.filter(id => d.els.some(e => e.id === id)); dgSave(); dgCanvas(); dgPanel(); }
 function dgUndo(){ if (dgSketchDropLast()) return; dgCommit(); if (!DG.hist.length) return toast('Nothing to undo'); DG.fut.push(DG.base); dgRestore(DG.hist.pop()); }
 function dgRedo(){ if (!DG.fut.length) return toast('Nothing to redo'); DG.hist.push(DG.base); dgRestore(DG.fut.pop()); }
@@ -370,7 +371,7 @@ function dgDown(e){
     e.preventDefault();
     const prevSel = DG.sel.slice(); let dup = false;
     if (e.altKey){ const cp = dgCloneSet(dgSelEls().filter(x => !x.lock)); if (cp.length){ d.els.push(...cp); DG.sel = cp.map(c => c.id); dup = true; } }
-    DG.drag = {kind:'move', p0:raw, orig:dgSelEls().filter(x => !x.lock).map(x => clone(x)), moved:false, dup, prevSel};
+    DG.drag = {kind:'move', p0:raw, orig:dgSelEls().filter(x => !x.lock).map(x => clone(x)), moved:false, dup, prevSel}; DG.drag.ties = dup ? [] : dgTies(DG.drag.orig);
     $('#dg-stage').setPointerCapture(e.pointerId); dgCanvas(); return;
   }
   if (!e.shiftKey){ DG.sel = []; dgPanel(); }
@@ -435,7 +436,7 @@ document.addEventListener('pointermove', e => {
     else { if (near){ const g = +dgCur().grid || 10; dx = Math.round(dx / g) * g; dy = Math.round(dy / g) * g; }
       if (near) [dx, dy] = dgGuideSnap(dr.orig, dx, dy); else DG.guides = []; }
     dr.moved = dr.moved || Math.abs(dx) + Math.abs(dy) > 0;
-    dr.orig.forEach(o => { const el = dgEl(o.id); if (el) dgMoveEl(el, o, dx, dy); });
+    dr.orig.forEach(o => { const el = dgEl(o.id); if (el) dgMoveEl(el, o, dx, dy); }); dgTieMove(dr.ties, dx, dy);
     dgCanvasRAF(); return;
   }
   if (dr.kind === 'handle'){ dgHandle(dr, raw, e.shiftKey, free); dgReadSync(); dgCanvasRAF(); return; }
@@ -537,19 +538,24 @@ function dgCrop(){
 }
 async function dgForces(){
   const d = dgCur(), s = dgSelEls()[0], c = s ? dgCenter(s) : [d.w / 2, d.h / 2];
-  const slope0 = s && s.rot ? +s.rot : 0;
+  const slope0 = s && s.rot ? +s.rot : 0, ap = typeof homeCourse === 'function' && isApKey(homeCourse());
   const rows = [['g', 'Gravity (weight)', 'F_g', 270, 1], ['n', 'Normal force', 'F_N', 90, 1], ['a', 'Applied force', 'F_a', 0, 1], ['f', 'Friction', 'F_f', 180, 1], ['t', 'Tension', 'T', 90, 0], ['air', 'Air resistance', 'F_air', 90, 0], ['s', 'Spring force', 'F_s', 180, 0], ['e', 'Electric force', 'F_e', 0, 0]];
   const r = await modal({title:'Add forces', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Arrows start at the center of ${s ? 'the selected object' : 'the canvas'}. Angles are measured from the right (+x), counterclockwise. Change any of them later by dragging the arrow tip.</p>
     <div class="grid grid-cols-2 gap-3">${F('Surface tilt (° , 0 = flat)', `<input class="inp" type="number" id="fz-slope" value="${slope0}">`)}${F('Arrow length', `<input class="inp" type="number" id="fz-len" value="70">`)}</div>
     <table class="w-full text-sm"><thead><tr><th></th><th class="text-left">Force</th><th class="text-left">Label</th><th class="text-left">Angle</th></tr></thead><tbody>${rows.map(([k, n, l, a, on]) => `<tr><td><input type="checkbox" class="fz-on" data-k="${k}"${on ? ' checked' : ''} aria-label="${n}"></td><td>${n}</td><td><input class="inp sm" data-l="${k}" value="${l}" aria-label="${n} label"></td><td><input class="inp sm" type="number" data-a="${k}" value="${a}" style="width:80px" aria-label="${n} angle"></td></tr>`).join('')}</tbody></table>
+    <label class="tog"><input type="checkbox" id="fz-q">Make a draw-the-forces question: students get the object and a dot, the key gets the arrows, 1 point per force</label>
     <label class="tog"><input type="checkbox" id="fz-key">Show these arrows on the answer key only (students draw them)</label>
-    <label class="tog"><input type="checkbox" id="fz-dot"${s ? '' : ' checked'}>Add a dot for the object</label></div>`,
-    onOpen:root => { const sl = $('#fz-slope', root); sl.oninput = () => { const th = +sl.value || 0; const set = (k, a) => { $(`[data-a=${k}]`, root).value = a; }; set('n', 90 + th); set('f', 180 + th); set('a', th); }; if (slope0) sl.oninput(); },
-    actions:[{label:'Cancel', value:null}, {label:'Add forces', kind:'primary', run:root => ({len:+$('#fz-len', root).value || 70, key:$('#fz-key', root).checked, dot:$('#fz-dot', root).checked, list:$$('.fz-on', root).filter(x => x.checked).map(x => ({label:$(`[data-l=${x.dataset.k}]`, root).value, ang:+$(`[data-a=${x.dataset.k}]`, root).value || 0}))})}]});
+    <label class="tog"><input type="checkbox" id="fz-dot"${!s || ap ? ' checked' : ''}>Add a dot for the object${ap ? ' (AP style: forces drawn on a dot)' : ''}</label>
+    <label class="tog"><input type="checkbox" id="fz-col"${S.meta.dgFcol ? ' checked' : ''}>Color by type: gravity red, normal blue, friction orange, tension green</label></div>`,
+    onOpen:root => { const qz = $('#fz-q', root); qz.onchange = () => { if (qz.checked){ $('#fz-key', root).checked = true; $('#fz-dot', root).checked = true; } }; const sl = $('#fz-slope', root); sl.oninput = () => { const th = +sl.value || 0; const set = (k, a) => { $(`[data-a=${k}]`, root).value = a; }; set('n', 90 + th); set('f', 180 + th); set('a', th); }; if (slope0) sl.oninput(); },
+    actions:[{label:'Cancel', value:null}, {label:'Add forces', kind:'primary', run:root => ({len:+$('#fz-len', root).value || 70, q:$('#fz-q', root).checked, col:$('#fz-col', root).checked, key:$('#fz-key', root).checked || $('#fz-q', root).checked, dot:$('#fz-dot', root).checked, list:$$('.fz-on', root).filter(x => x.checked).map(x => ({label:$(`[data-l=${x.dataset.k}]`, root).value, ang:+$(`[data-a=${x.dataset.k}]`, root).value || 0}))})}]});
   if (!r) return;
   const add = r.list.map(f => ({id:elId(), t:'vector', x:DR(c[0]), y:DR(c[1]), len:f.label === 'F_g' ? r.len : r.len, ang:((f.ang % 360) + 360) % 360, label:f.label, stroke:'#1d4ed8', sw:2.5, show:r.key ? 'key' : ''}));
-  if (r.dot) add.unshift({id:elId(), t:'dot', x:DR(c[0]), y:DR(c[1]), r:5});
+  if (r.col !== !!S.meta.dgFcol){ S.meta.dgFcol = r.col; saveSoon(); }
+  if (r.col) add.forEach(v => { v.stroke = dgForceColor(v.label) || v.stroke; });
+  if (r.dot || r.q) add.unshift({id:elId(), t:'dot', x:DR(c[0]), y:DR(c[1]), r:5});
   d.els.push(...add); DG.sel = add.map(e => e.id); dgCommit(); dgCanvas(); dgPanel();
+  if (r.q && r.list.length) dgForcesQuestion(d, r.list.map(f => ({label:f.label, ang:f.ang})));
 }
 document.addEventListener('keyup', e => { if (e.key === ' ' && DG.space){ DG.space = false; const st = $('#dg-stage'); if (st) st.dataset.tool = DG.tool; } });
 window.addEventListener('blur', () => { DG.space = false; });
@@ -691,7 +697,7 @@ function renderDraw(){
   root.innerHTML = `<div class="dgl">
     <aside class="dgl-side" aria-label="Units"><div class="dgl-brand">${dgI('layers', 18)} Diagram studio</div>
       <nav class="dgl-nav"><button class="dgl-u${!sel ? ' on' : ''}" data-act="dg-unit" data-u="">All diagrams<span>${all.length}</span></button><button class="dgl-u${sel === '__recent' ? ' on' : ''}" data-act="dg-unit" data-u="__recent">Recently edited</button>
-      <div class="dgl-cap">Units</div>${used.map(u => `<button class="dgl-u${sel === u ? ' on' : ''}" data-act="dg-unit" data-u="${esc(u)}">${esc(u)}<span>${cnt(u)}</span></button>`).join('')}</nav>
+      <div class="dgl-cap">${MY_UNITS.size ? 'Your courses' : 'Units'}</div>${used.map((u, i) => `${MY_UNITS.size && !dgMine(u) && (i === 0 || dgMine(used[i - 1])) ? '<div class="dgl-cap">Other units</div>' : ''}<button class="dgl-u${sel === u ? ' on' : ''}" data-act="dg-unit" data-u="${esc(u)}">${esc(u)}<span>${cnt(u)}</span></button>`).join('')}</nav>
       <div class="dgl-tip"><b>Tip</b> Labels like <code>{m} kg</code> show each version’s numbers. Arrows set to “answer key only” print on the key but not the test.</div></aside>
     <section class="dgl-main">
       <header class="dgl-head"><div><h1>${esc(title)}</h1><p>${list.length} diagram${list.length === 1 ? '' : 's'}${sel && sel !== '__recent' ? '' : ' · reference images and free body diagrams, sorted by unit'}</p></div>
@@ -705,7 +711,7 @@ function renderDraw(){
 }
 function dgCardMenu(id, at, back){
   const d = DRAW_LIB[id]; if (!d) return;
-  dgMenu(at, [{label:'Open', icon:'edit', run:() => dgOpen(id)}, {label:'Use on a question…', icon:'link', run:() => dgUseDialog(id)}, {label:'Duplicate', icon:'copy', run:() => ACT['dg-dup']({dataset:{id}})}, {label:'Rename or move to a unit…', icon:'layers', run:() => ACT['dg-rename']({dataset:{id}})}, '-',
+  dgMenu(at, [{label:'Open', icon:'edit', run:() => dgOpen(id)}, {label:'Use on a question…', icon:'link', run:() => dgUseDialog(id)}, ...(dgUses(id).length ? [{label:`Questions using it (${dgUses(id).length})…`, icon:'layers', run:() => dgUsesDialog(id)}] : []), {label:'Duplicate', icon:'copy', run:() => ACT['dg-dup']({dataset:{id}})}, {label:'Rename or move to a unit…', icon:'layers', run:() => ACT['dg-rename']({dataset:{id}})}, {label:'Play on the projector', icon:'play', run:() => dgPlay(d)}, '-',
     {label:'Copy as picture', icon:'copy', hint:'Paste into slides or a doc', run:() => dgCopyPic(d)}, {label:'Download PNG picture', icon:'download', run:() => dgDownload(d, 'png')}, {label:'Download SVG', icon:'download', hint:'Scales to any size', run:() => dgDownload(d, 'svg')}, {label:'Download a share file', icon:'download', hint:'A colleague can import it', run:() => dgDownload(d, 'json')}, '-',
     {label:'Delete', icon:'trash', danger:true, run:() => dgDeleteDiagram(id)}], back);
 }
@@ -727,14 +733,17 @@ function dgEditor(root){
   root.innerHTML = `<div class="dg-ed">
     <div class="dge-top">
       ${tb('dg-close', 'back', back ? (/^pv:/.test(S.ui.drawBack) ? 'Back to the test' : 'Back to the question') : 'All diagrams')}
-      <div class="dge-title"><input class="dge-name" aria-label="Diagram name" data-dd="name" value="${esc(d.name)}" spellcheck="false"><div class="dge-meta"><select class="dge-unit" aria-label="Unit" data-dd="unit">${DG_UNITS().map(u => `<option${u === d.unit ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select><span class="dge-saved" id="dg-saved" role="status">${dgI('sparkle', 12)} Saved</span></div></div>
+      <div class="dge-title"><input class="dge-name" aria-label="Diagram name" data-dd="name" value="${esc(d.name)}" spellcheck="false"><div class="dge-meta"><select class="dge-unit" aria-label="Unit" data-dd="unit">${DG_UNITS().map(u => `<option${u === d.unit ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select><span class="dge-saved" id="dg-saved" role="status">${dgI('sparkle', 12)} Saved</span>${uses.length ? `<button class="dge-uses" data-act="dg-uses" data-id="${esc(d.id)}" title="Edits here change the picture on these questions">${dgI('link', 12)} On ${uses.length} question${uses.length === 1 ? '' : 's'}</button>` : ''}</div></div>
       <div class="dge-grp">${tb('dg-undo', 'undo', 'Undo (Ctrl+Z)')}${tb('dg-redo', 'redo', 'Redo (Ctrl+Y)')}</div>
       <div class="dge-grp">${tb('dg-zoom', 'minus', 'Zoom out (Ctrl+−)', ' data-z="-1"')}<button class="dge-zl" data-act="dg-zoom" data-z="0" id="dg-zl" title="Fit to window (Shift+1)">${Math.round(DG.zoom * 100)}%</button>${tb('dg-zoom', 'plus', 'Zoom in (Ctrl+=)', ' data-z="1"')}</div>
       <div class="dge-grp">${tb('dg-toggle', 'grid', 'Show grid', ` data-k="showGrid" aria-pressed="${d.showGrid !== false}"`)}${tb('dg-toggle', 'magnet', 'Snap to grid and guides (G)', ` data-k="snap" aria-pressed="${d.snap !== false}"`)}</div>
       <span class="dge-flex"></span>
-      <div class="dge-prevw" title="See the labels and arrows with numbers from a question">${dgI('sparkle', 14)}<select class="dge-prev" aria-label="Show with numbers from a question" data-act-change="dg-prevq"><option value="">Labels as typed</option>${prevQs.map(q => `<option value="${esc(q.id)}"${q.id === DG.prevQ ? ' selected' : ''}>Numbers from: ${esc(q.title.slice(0, 44))}</option>`).join('')}</select>${DG.prevQ ? `<button class="dge-ib sm" data-act="dg-reroll" title="New numbers" aria-label="New numbers">${ico('dice', 16)}</button>` : ''}</div>
-      <button class="dge-btn" data-act="dg-forces" title="Add a set of forces in one step">${dgI('forces', 16)} Forces</button>
-      <button class="dge-btn" data-act="dg-use" data-id="${esc(d.id)}">${dgI('link', 16)} Use on a question</button>
+      <div class="dge-prevw" title="See the labels and arrows with numbers from a question">${dgI('sparkle', 14)}<select class="dge-prev" aria-label="Show with numbers from a question" data-act-change="dg-prevq"><option value="">Labels as typed</option>${prevQs.map(q => `<option value="${esc(q.id)}"${q.id === DG.prevQ ? ' selected' : ''}>Numbers from: ${esc(q.title.slice(0, 44))}</option>`).join('')}</select>${DG.prevQ ? `<button class="dge-ib sm" data-act="dg-reroll" title="New numbers" aria-label="New numbers">${ico('dice', 16)}</button><button class="dge-ib sm" data-act="dg-strip" title="See 5 versions side by side" aria-label="See 5 versions side by side" aria-pressed="${!!DG.strip}">${dgI('layers', 16)}</button>` : ''}</div>
+      ${dgLvlSelectHTML()}
+      <button class="dge-btn" data-act="dg-forces" title="Add a set of forces in one step">${dgI('forces', 16)}<span class="dge-lab2"> Forces</span></button>
+      <button class="dge-btn" data-act="dg-tools" aria-haspopup="menu" title="Tidy, check forces, solve a circuit, AI drawing and more">${dgI('sparkle', 16)}<span class="dge-lab2"> Tools</span></button>
+      ${tb('dg-play', 'play', 'Play on the projector: the ball flies, waves move')}
+      <button class="dge-btn" data-act="dg-use" data-id="${esc(d.id)}" title="Use on a question" aria-label="Use on a question">${dgI('link', 16)}<span class="dge-lab"> Use on a question</span></button>
       ${tb('dg-dlmenu', 'download', 'Download')}${tb('dg-help', 'help', 'Keyboard shortcuts (?)')}
       <button class="btn primary sm dge-done" data-act="dg-close">Done</button>
     </div>
@@ -743,6 +752,7 @@ function dgEditor(root){
       <div class="dg-stage" id="dg-stage" tabindex="0" role="application" aria-label="Drawing canvas. Arrow keys move the selection." data-tool="${DG.tool}"></div>
       <aside class="dg-panel" id="dg-panel" aria-label="Properties"></aside>
     </div>
+    <div class="dg-strip" id="dg-strip"${DG.strip && DG.prevQ ? '' : ' hidden'}></div>
     <div class="dg-status" id="dg-status"><span id="dg-hint"></span><span class="dge-flex"></span><span id="dg-xy"></span><span id="dg-count"></span></div></div>`;
   const stage = $('#dg-stage');
   if (DG.fit){ DG.fit = false; const r = stage.getBoundingClientRect(); DG.zoom = Math.max(0.4, Math.min(2.5, Math.floor(Math.min((r.width - 80) / d.w, (r.height - 80) / d.h) * 10) / 10 || 1)); $('#dg-zl').textContent = Math.round(DG.zoom * 100) + '%'; }
@@ -767,7 +777,7 @@ function dgCanvas(){
   if (DG.raf){ cancelAnimationFrame(DG.raf); DG.raf = 0; }
   const z = DG.zoom, W = d.w, H = d.h, g = +d.grid || 10, ctx = dgCtx(d);
   const pl = (pts, w) => `<polyline points="${pts.map(q => DR(q[0]) + ',' + DR(q[1])).join(' ')}" fill="none" stroke="transparent" stroke-width="${DR(w / z, 2)}"/>`;
-  const els = (d.els || []).filter(e => !e.hidden);
+  const els = (d.els || []).filter(e => !e.hidden && drawLvlOk(e, DG.lvl ? {level:{key:DG.lvl}} : null));
   const hit = el => {
     if (DRAW_TWO.includes(el.t)) return `<line x1="${el.x1}" y1="${el.y1}" x2="${el.x2}" y2="${el.y2}" stroke="transparent" stroke-width="${14 / z}"/>`;
     if (el.t === 'vector'){ const [x2, y2, , , x, y] = drawVecHead(el, ctx); return `<line x1="${DR(x)}" y1="${DR(y)}" x2="${DR(x2)}" y2="${DR(y2)}" stroke="transparent" stroke-width="${14 / z}"/>`; }
@@ -790,6 +800,7 @@ function dgCanvas(){
   const s = dgSelEls(), hint = $('#dg-hint'), cnt = $('#dg-count');
   if (hint) hint.textContent = DG.tool === 'sketch' ? 'Draw it by hand: blocks, circles, a ramp, arrows from a block for forces, a zigzag spring, hatching for the ground. Pause and PhysGen cleans it up. Ctrl+Z goes back to your sketch.' : DG.tool === 'poly' ? 'Click to add corners. Double-click or Enter to finish, Esc to stop.' : DG.tool === 'field' ? 'Click to fill the canvas with field lines, or drag a box. Lines come from the + and − charges.' : DG.tool !== 'select' ? `Click or drag to add: ${DG_NAMES[DG.tool]}. Ends snap to corners and centers (hold Ctrl to stop that). Shift for straight lines. Esc to stop.` : s.length === 1 ? `${DG_NAMES[dgKind(s[0])] || s[0].t} · ${DG_HINTS[s[0].t] || 'drag to move, handles to reshape, Alt+drag to copy, right-click for more'}` : s.length ? `${s.length} selected · align them in the panel` : 'Click to select · drag on empty space to select an area · Space+drag or scroll to pan · Ctrl+scroll to zoom';
   if (cnt) cnt.textContent = `${(d.els || []).length} item${(d.els || []).length === 1 ? '' : 's'}`;
+  if (!DG.drag) dgStrip();
 }
 // Quick style bar that floats above the selection
 function dgFloatHTML(d){
@@ -885,22 +896,22 @@ function dgPanel(){
     text:el => F2(dgField('text', 'Text (Shift+Enter for a new line)', 'area', el.text), syms, dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), dgField('fs', 'Size', 'num', el.fs ?? 16), dgField('anchor', 'Align', 'sel', el.anchor || 'start', [['start', 'Left'], ['middle', 'Center'], ['end', 'Right']]), dgField('font', 'Font', 'sel', el.font || '', [['', 'Same as diagram'], ['Georgia,serif', 'Serif'], ['Arial,Helvetica,sans-serif', 'Sans'], ['"Courier New",monospace', 'Typewriter'], ['"Comic Sans MS","Chalkboard SE",cursive', 'Handwritten']]), dgField('bold', 'Bold', 'bool', el.bold), dgField('italic', 'Italic', 'bool', el.italic)),
     poly:el => F2(dgField('closed', 'Closed shape', 'bool', el.closed !== false), el.closed === false ? dgField('a1', 'Arrowhead at end', 'bool', el.a1) : '', `<p class="help m-0 wide">Drag the round handles to move corners. ${(el.pts || []).length} corners.</p>`),
     pen:() => `<p class="help m-0 wide">Freehand line. Drag to move it.</p><button class="btn sm wide" data-act="dg-sk-sel">${dgI('sparkle', 14)} Clean up into parts</button>`,
-    incline:el => F2(dgField('x', 'Corner X', 'num', el.x), dgField('y', 'Base Y', 'num', el.y), dgField('w', 'Base length', 'num', el.w), dgField('ang', 'Angle (°)', 'num', el.ang), dgField('flip', 'Slopes down to the right', 'bool', el.flip), dgField('arc', 'Angle mark', 'bool', el.arc !== false), dgField('ar', 'Mark size', 'num', el.ar ?? 34), dgField('square', 'Right-angle box', 'bool', el.square), labelF(el, 'Angle label')),
+    incline:el => F2(dgField('x', 'Corner X', 'num', el.x), dgField('y', 'Base Y', 'num', el.y), dgField('w', 'Base length', 'num', el.w), dgField('ang', 'Angle (°)', 'num', el.ang), dgField('flip', 'Slopes down to the right', 'bool', el.flip), dgField('arc', 'Angle mark', 'bool', el.arc !== false), dgField('ar', 'Mark size', 'num', el.ar ?? 34), dgField('square', 'Right-angle box', 'bool', el.square), labelF(el, 'Angle label'), `<details class="dg-more"${el.angExpr} ? ' open' : ''}><summary>Follow the question’s numbers</summary><p class="help m-0">A variable or formula, like <code>theta</code>. Each version of the test is drawn with its own numbers.</p>${F2(dgField('angExpr', 'Angle from', 'text', el.angExpr, ' placeholder="e.g. theta"'))}</details>`),
     ground:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), dgField('w', 'Length', 'num', el.w), dgField('hatch', 'Hatch depth', 'num', el.hatch ?? 10), dgField('gap', 'Hatch spacing', 'num', el.gap ?? 10)),
     spring:el => F2(two(el), dgField('coils', 'Coils', 'num', el.coils ?? 8), dgField('amp', 'Coil width', 'num', el.amp ?? 10), labelF(el)),
-    resistor:el => F2(two(el), dgField('coils', 'Zigzags', 'num', el.coils ?? 3), dgField('amp', 'Zigzag height', 'num', el.amp ?? 8), labelF(el)),
-    battery:el => F2(two(el), dgField('cells', 'Cells', 'num', el.cells ?? 1, ' min="1" max="6"'), dgField('signs', 'Show + and −', 'bool', el.signs !== false), labelF(el)),
+    resistor:el => F2(two(el), dgField('ohms', 'Resistance (Ω)', 'num', el.ohms ?? '', ' min="0" placeholder="from the label"'), dgField('coils', 'Zigzags', 'num', el.coils ?? 3), dgField('amp', 'Zigzag height', 'num', el.amp ?? 8), labelF(el)),
+    battery:el => F2(two(el), dgField('volts', 'Voltage (V)', 'num', el.volts ?? '', ' min="0" placeholder="from the label"'), dgField('cells', 'Cells', 'num', el.cells ?? 1, ' min="1" max="6"'), dgField('signs', 'Show + and −', 'bool', el.signs !== false), labelF(el)),
     capacitor:el => F2(two(el), labelF(el)), switch:el => F2(two(el), dgField('closed', 'Closed', 'bool', el.closed), labelF(el)), rope:el => F2(two(el), labelF(el)),
     dim:el => F2(two(el), dgField('off', 'Offset', 'num', el.off || 0), dgField('hs', 'Arrowhead size', 'num', el.hs ?? ''), dgField('lbg', 'Label background', 'fill', el.lbg || '#ffffff'), labelF(el, 'Label (e.g. {d} m)')),
     dot:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), dgField('r', 'Radius', 'num', el.r), labelF(el)),
     pulley:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), dgField('r', 'Radius', 'num', el.r), dgField('mount', 'Mount length', 'num', el.mount || 0), labelF(el)),
-    meter:el => F2(dgField('letter', 'Letter', 'text', el.letter || 'V'), dgField('r', 'Radius', 'num', el.r), labelF(el)), bulb:el => F2(dgField('r', 'Radius', 'num', el.r), labelF(el)),
+    meter:el => F2(dgField('letter', 'Letter', 'text', el.letter || 'V'), dgField('r', 'Radius', 'num', el.r), labelF(el)), bulb:el => F2(dgField('ohms', 'Resistance (Ω)', 'num', el.ohms ?? '', ' min="0" placeholder="10"'), dgField('r', 'Radius', 'num', el.r), labelF(el)),
     charge:el => F2(dgField('sign', 'Sign', 'sel', el.sign || '+', [['+', 'Positive (+)'], ['-', 'Negative (−)']]), dgField('r', 'Radius', 'num', el.r), dgField('q', 'Size (for field lines)', 'num', el.q ?? 1, ' min="0" step="0.5"'), dgField('qExpr', 'Size from', 'text', el.qExpr, ' placeholder="optional, e.g. q1"'), labelF(el)),
-    arc:el => F2(dgField('x', 'Center X', 'num', el.x), dgField('y', 'Center Y', 'num', el.y), dgField('r', 'Radius', 'num', el.r), dgField('a0', 'From (°)', 'num', el.a0), dgField('a1', 'To (°)', 'num', el.a1), dgField('a1h', 'Arrowhead', 'bool', el.a1h), dgField('lgap', 'Label distance', 'num', el.lgap ?? 12), labelF(el)),
+    arc:el => F2(dgField('x', 'Center X', 'num', el.x), dgField('y', 'Center Y', 'num', el.y), dgField('r', 'Radius', 'num', el.r), dgField('a0', 'From (°)', 'num', el.a0), dgField('a1', 'To (°)', 'num', el.a1), dgField('a1h', 'Arrowhead', 'bool', el.a1h), dgField('lgap', 'Label distance', 'num', el.lgap ?? 12), labelF(el), `<details class="dg-more"${el.a0Expr || el.a1Expr} ? ' open' : ''}><summary>Follow the question’s numbers</summary><p class="help m-0">A variable or formula, like <code>theta</code>. Each version of the test is drawn with its own numbers.</p>${F2(dgField('a0Expr', 'From (°) from', 'text', el.a0Expr, ' placeholder="optional"'), dgField('a1Expr', 'To (°) from', 'text', el.a1Expr, ' placeholder="e.g. theta"'))}</details>`),
     axes:el => F2(xywh(el), dgField('xl', 'Across label', 'text', el.xl), dgField('yl', 'Up label', 'text', el.yl), dgField('nums', 'Numbers on the axes (a real graph)', 'bool', el.nums),
       el.nums ? F2(dgField('xmin', 'Across from', 'num', el.xmin ?? 0), dgField('xmax', 'Across to', 'num', el.xmax ?? 10), dgField('ymin', 'Up from', 'num', el.ymin ?? 0), dgField('ymax', 'Up to', 'num', el.ymax ?? 10), dgField('ticks', 'Steps across', 'num', el.ticks ?? 5, ' min="1" max="40"'), dgField('yticks', 'Steps up', 'num', el.yticks ?? el.ticks ?? 5, ' min="1" max="40"'), dgField('grid', 'Grid lines', 'bool', el.grid),
         `<p class="help m-0 wide">Plot a formula in <code>t</code> (or <code>x</code>). The question’s numbers work too, like <code>v0 + a*t</code>.</p>`, dgField('fn', 'Plot', 'text', el.fn, ' placeholder="e.g. 4 + 2*t"'), dgField('pcolor', 'Plot color', 'color', el.pcolor || '#dc2626'), dgField('fn2', 'Second plot', 'text', el.fn2, ' placeholder="optional"'), dgField('pcolor2', 'Second plot color', 'color', el.pcolor2 || '#0071e3'),
-        dgField('pts', 'Data points (t, y; t, y; …)', 'area', el.pts), dgField('pline', 'Connect the points', 'bool', el.pline), dgField('psw', 'Plot line width', 'num', el.psw ?? 2.4, ' min="0.5" max="8" step="0.5"'))
+        dgField('pts', 'Data points (t, y; t, y; …)', 'area', el.pts), dgField('pline', 'Connect the points', 'bool', el.pline), dgField('psw', 'Plot line width', 'num', el.psw ?? 2.4, ' min="0.5" max="8" step="0.5"'), `<details class="dg-more"${el.xmaxExpr || el.ymaxExpr} ? ' open' : ''}><summary>Follow the question’s numbers</summary><p class="help m-0">A variable or formula, like <code>theta</code>. Each version of the test is drawn with its own numbers.</p>${F2(dgField('xmaxExpr', 'Across to', 'text', el.xmaxExpr, ' placeholder="e.g. t*1.2"'), dgField('ymaxExpr', 'Up to', 'text', el.ymaxExpr, ' placeholder="e.g. v0*1.5"'))}</details>`)
       : F2(dgField('ticks', 'Tick marks', 'num', el.ticks ?? 6), dgField('grid', 'Grid lines', 'bool', el.grid), dgField('ox', 'Origin across (0–1)', 'num', el.ox ?? 0, ' step="0.1" min="0" max="1"'), dgField('oy', 'Origin up (0–1)', 'num', el.oy ?? 0, ' step="0.1" min="0" max="1"')),
       dgField('lfs', 'Label size', 'num', el.lfs ?? 14)),
     optics:el => { const mir = el.kind === 'cmirror' || el.kind === 'vmirror', rd = dgReadHTML(el); return F2(dgField('kind', 'Type', 'sel', el.kind || 'lens', [['lens', 'Converging lens'], ['dlens', 'Diverging lens'], ['cmirror', 'Concave mirror'], ['vmirror', 'Convex mirror']]),
@@ -927,9 +938,9 @@ function dgPanel(){
     gnd:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), dgField('r', 'Size', 'num', el.r ?? 12)),
     ac:el => F2(two(el), labelF(el)), diode:el => F2(two(el), labelF(el)),
     mirror:el => F2(two(el), dgField('flip', 'Shade the other side', 'bool', el.flip), labelF(el)),
-    wave:el => F2(dgField('x', 'Start X', 'num', el.x), dgField('y', 'Center Y', 'num', el.y), dgField('w', 'Length', 'num', el.w), dgField('amp', 'Amplitude', 'num', el.amp), dgField('wl', 'Wavelength', 'num', el.wl), dgField('phase', 'Phase (°)', 'num', el.phase || 0), dgField('kind', 'Shape', 'sel', el.kind || '', [['', 'Sine'], ['square', 'Square'], ['triangle', 'Triangle']]), dgField('axis', 'Center line', 'bool', el.axis !== false), dgField('ampExpr', 'Amplitude from a variable', 'text', el.ampExpr, ' placeholder="optional"')),
+    wave:el => F2(dgField('x', 'Start X', 'num', el.x), dgField('y', 'Center Y', 'num', el.y), dgField('w', 'Length', 'num', el.w), dgField('amp', 'Amplitude', 'num', el.amp), dgField('wl', 'Wavelength', 'num', el.wl), dgField('phase', 'Phase (°)', 'num', el.phase || 0), dgField('kind', 'Shape', 'sel', el.kind || '', [['', 'Sine'], ['square', 'Square'], ['triangle', 'Triangle']]), dgField('axis', 'Center line', 'bool', el.axis !== false), dgField('ampExpr', 'Amplitude from a variable', 'text', el.ampExpr, ' placeholder="optional"'), dgField('wlExpr', 'Wavelength from a variable', 'text', el.wlExpr, ' placeholder="optional, e.g. lambda"'), el.wlExpr ? dgField('wscale', 'Pixels per unit', 'num', el.wscale ?? 1) : ''),
     lens:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Axis Y', 'num', el.y), dgField('h', 'Height', 'num', el.h), dgField('kind', 'Type', 'sel', el.kind || '', [['', 'Converging'], ['diverging', 'Diverging']]), dgField('f', 'Focal length (px)', 'num', el.f || 0), dgField('fExpr', 'Focal length from', 'text', el.fExpr, ' placeholder="optional, e.g. f"'), dgField('scale', 'Pixels per unit', 'num', el.scale ?? 1), dgField('axis', 'Principal axis', 'bool', el.axis !== false), dgField('axisLen', 'Axis half-length', 'num', el.axisLen ?? 150), labelF(el)),
-    image:el => F2(xywh(el), dgField('fit', 'Fit', 'sel', el.fit || '', [['', 'Keep shape'], ['stretch', 'Stretch']]), `<button class="btn sm wide" data-act="dg-img-replace">Replace picture…</button>`),
+    image:el => F2(xywh(el), dgField('fit', 'Fit', 'sel', el.fit || '', [['', 'Keep shape'], ['stretch', 'Stretch']]), `<button class="btn sm wide" data-act="dg-img-replace">Replace picture…</button>`, dgTraceHTML(el)),
   };
   const ib = (act, icon, label, extra = '') => `<button class="dgp-ib" data-act="${act}" title="${esc(label)}" aria-label="${esc(label)}"${extra}>${dgI(icon, 16)}</button>`;
   const acts = F2(ib('dg-dup', 'copy', 'Duplicate (Ctrl+D)'), ib('dg-order', 'front', 'Bring to front', ' data-o="front"'), ib('dg-order', 'backward', 'Send to back', ' data-o="back"'), ib('dg-lock', s.every(e => e.lock) ? 'unlock' : 'lock', s.every(e => e.lock) ? 'Unlock' : 'Lock in place'), ib('dg-delel', 'trash', 'Delete (Del)', ' data-danger="1"'));
@@ -939,7 +950,7 @@ function dgPanel(){
     const el = s[0], tk = dgKind(el), nm = DG_NAMES[tk] || el.t;
     const g = (geo[el.t] || (() => ''))(el);
     h = `<div class="dgp-head"><span class="dgp-ico">${dgIcon(tk)}</span><div class="dgp-ht"><b>${esc(nm)}</b><span>${el.lock ? 'Locked · ' : ''}${el.show === 'key' ? 'Answer key only' : el.show === 'exam' ? 'Test only' : 'On the test and key'}</span></div></div><div class="dgp-acts">${acts}</div>
-      ${sec(el.t === 'text' ? 'Text' : 'Shape', g)}${labelName ? sec('Label', labelSec(el)) : ''}${sec('Appearance', style(el))}${sec('Printing', showSel(el))}`;
+      ${sec(el.t === 'text' ? 'Text' : 'Shape', g)}${labelName ? sec('Label', labelSec(el)) : ''}${sec('Appearance', style(el))}${sec('Printing', showSel(el) + dgLvlChips(el))}`;
   } else if (s.length > 1){
     h = `<div class="dgp-head"><span class="dgp-ico">${dgI('layers', 20)}</span><div class="dgp-ht"><b>${s.length} selected</b><span>Shift-click to add or remove</span></div></div><div class="dgp-acts">${acts}</div>
       ${sec('Align', `<div class="dgp-row wide">${[['l', 'alignL', 'Left edges'], ['c', 'alignC', 'Centers across'], ['r', 'alignR', 'Right edges'], ['t', 'alignT', 'Top edges'], ['m', 'alignM', 'Middles'], ['b', 'alignB', 'Bottom edges']].map(([k, i, l]) => ib('dg-align', i, 'Align ' + l, ` data-a="${k}"`)).join('')}${s.length > 2 ? ib('dg-align', 'distH', 'Space evenly across', ' data-a="dh"') + ib('dg-align', 'distV', 'Space evenly down', ' data-a="dv"') : ''}</div>`)}
@@ -954,9 +965,10 @@ function dgPanel(){
       ${sec('Look', `<label class="dg-f"><span>Grid size</span><input class="inp sm" type="number" data-dd2="grid" value="${d.grid || 10}" min="2" max="100"></label>
         <label class="dg-f"><span>Font</span><select class="inp sm" data-dd2="font">${[['', 'Serif (matches tests)'], ['Arial,Helvetica,sans-serif', 'Sans'], ['"Comic Sans MS","Chalkboard SE",cursive', 'Handwritten']].map(([a, b]) => `<option value="${esc(a)}"${(d.font || '') === a ? ' selected' : ''}>${b}</option>`).join('')}</select></label>
         <div class="dg-f wide"><span>Background</span><div class="dg-sw">${['#ffffff', 'none', '#f8fafc', '#fffbeb'].map(c => `<button class="dg-c${(d.bg || '#ffffff') === c ? ' on' : ''}" data-act="dg-bg" data-c="${c}" style="background:${c === 'none' ? 'repeating-linear-gradient(45deg,#fff 0 4px,#e2e8f0 4px 8px)' : c}" aria-label="${c === 'none' ? 'Transparent' : c}"></button>`).join('')}</div></div>
-        <label class="dg-f wide"><span>Description for screen readers</span><input class="inp sm" data-dd2="alt" value="${esc(d.alt || '')}" placeholder="${esc(d.name)}"></label>`)}
+        <label class="dg-f wide"><span>Description for screen readers</span><textarea class="inp sm" rows="3" data-dd2="alt" placeholder="${esc(drawDescribe(d, null, 'key') || d.name)}">${esc(d.alt || '')}</textarea></label><p class="help m-0 wide">${d.alt ? 'Your own words are used.' : 'Left blank, PhysGen writes it from the parts, with each version’s numbers.'}</p>${d.alt ? '<button class="btn sm wide" data-act="dg-alt-auto">Go back to the automatic description</button>' : '<button class="btn sm wide" data-act="dg-alt-edit">Start from the automatic description</button>'}`)}
       <div class="dgp-tips"><b>Tips</b><ul><li>Labels: <code>F_g</code> subscript, <code>m/s^2</code> superscript, <code>{m}</code> a question’s number.</li><li>Double-click text to type on the canvas.</li><li>Right-click anything for more.</li><li>Press <kbd>?</kbd> for every shortcut.</li></ul></div>`;
   }
+  h += dgPanelExtra(d, s, sec);
   const layers = (d.els || []).slice().reverse();
   h += `<details class="dgp-sec dg-layers" data-sec="Layers"${(secOpen.Layers ?? true) ? ' open' : ''}><summary>Layers <span class="dgp-n">${layers.length}</span></summary><div class="dg-lyr">${layers.map(el => { const tk = dgKind(el), nm = DG_NAMES[tk] || el.t, tx = String(el.text || el.label || '').slice(0, 22);
     return `<div class="dg-ly${DG.sel.includes(el.id) ? ' on' : ''}${el.hidden ? ' off' : ''}"><button class="dg-ly-n" data-act="dg-sel" data-id="${el.id}"><span class="dg-ly-i">${dgIcon(tk)}</span><span class="dg-ly-t">${esc(tx || nm)}${tx ? `<small>${esc(nm)}</small>` : ''}</span>${el.show === 'key' ? '<span class="dg-key">key</span>' : ''}</button><button class="dg-ly-b${el.hidden ? ' act' : ''}" data-act="dg-vis" data-id="${el.id}" aria-label="${el.hidden ? 'Show' : 'Hide'} ${esc(nm)}" title="${el.hidden ? 'Show' : 'Hide'}">${dgI(el.hidden ? 'eyeoff' : 'eye', 15)}</button><button class="dg-ly-b${el.lock ? ' act' : ''}" data-act="dg-lk" data-id="${el.id}" aria-label="${el.lock ? 'Unlock' : 'Lock'} ${esc(nm)}" title="${el.lock ? 'Unlock' : 'Lock'}">${dgI(el.lock ? 'lock' : 'unlock', 15)}</button></div>`; }).join('') || '<p class="help m-0">Nothing drawn yet.</p>'}</div></details>`;
