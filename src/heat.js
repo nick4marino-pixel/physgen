@@ -13,7 +13,7 @@ function heatClean(o){
   return out;
 }
 function heatNormURL(u){ u = String(u || '').trim().replace(/[?#].*$/, ''); return u; }
-function heatScript(setup){ const SK = /^[a-f0-9]{32,64}$/.test(String(setup || '')) ? String(setup) : ''; return `// PhysGen: student heat ratings, mistake reports, live progress and teacher sign-in, version 3
+function heatScript(setup){ const SK = /^[a-f0-9]{32,64}$/.test(String(setup || '')) ? String(setup) : ''; return `// PhysGen: student heat ratings, mistake reports, live progress, teacher sign-in and bus races, version 4
 // A new sheet:
 // 1. Paste this into Extensions > Apps Script in a new Google Sheet (replace what is there) and save.
 // 2. Deploy > New deployment > Select type: Web app. Execute as: Me. Who has access: Anyone. Deploy and authorize.
@@ -25,7 +25,7 @@ function heatScript(setup){ const SK = /^[a-f0-9]{32,64}$/.test(String(setup || 
 // Live progress keeps one row for each student on each practice page that has it turned on, with the name they typed.
 // Teacher sign-in: the hidden Sync tab keeps each teacher's PhysGen work, locked (encrypted) with that teacher's sign-in
 // code on their own computer before it is sent. The sheet never sees a code, so the work can't be read without one.
-const VERSION = 3;
+const VERSION = 4;
 const SHEET = 'Ratings';
 const REPORTS = 'Mistake reports';
 const PROGRESS = 'Progress';
@@ -67,6 +67,7 @@ function doPost(e){
     if (!d || d.app !== 'physgen') return out_({ok:false});
     if (d.a === 'sync') return out_(syncPut_(d));
     if (d.a === 'drop') return out_(syncDrop_(d));
+    if (d.a === 'race') return out_(raceNew_(d));
     const now = new Date(), dev = clean_(d.dev, 40);
     const rows = (Array.isArray(d.r) ? d.r : []).slice(0, 50)
       .filter(x => x && LEVELS.indexOf(x.l) >= 0 && ID_.test(String(x.q)))
@@ -110,6 +111,7 @@ function doGet(e){
   if (p.a === 'v'){ const y = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SYNC); return out_({ok:true, app:'physgen-ratings', v:VERSION, sync:true, acct:!!(y && y.getLastRow() > 1)}, p.callback); }
   if (p.a === 's'){ try { return out_(syncGet_(p), p.callback); } catch (err){ return out_({ok:false, app:'physgen-ratings', v:VERSION, why:'busy'}, p.callback); } }
   if (p.a === 'p') return out_(progress_(String(p.set || '')), p.callback);
+  if (p.a === 'r'){ try { return out_(race_(p), p.callback); } catch (err){ return out_({ok:false, app:'physgen-ratings', v:VERSION, why:'busy'}, p.callback); } }
   const s = sheet_(SHEET, RHEAD), n = s.getLastRow(), latest = {};
   if (n > 1) s.getRange(2, 1, n - 1, 6).getValues().forEach(r => { latest[r[1] + '|' + r[3]] = [String(r[3]), String(r[5])]; });
   const counts = {}; let total = 0;
@@ -226,6 +228,7 @@ function syncGet_(p){
   } finally { lock.releaseLock(); }
 }
 
+${BUS_GS}
 function out_(o, cb){
   const body = JSON.stringify(o);
   if (cb && /^[\\w.$]{1,60}$/.test(cb)) return ContentService.createTextOutput(cb + '(' + body + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);

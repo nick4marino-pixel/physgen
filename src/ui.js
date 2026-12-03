@@ -2925,11 +2925,11 @@ async function dupDialog(){
 }
 
 /* ---------- Workspace 5: question data ---------- */
-const DATA_VIEWS = [['q','Questions'],['p','Progress'],['r','Ratings'],['f','Reports'],['t','Tests'],['s','Students'],['std','Standards']];
+const DATA_VIEWS = [['q','Questions'],['p','Progress'],['r','Ratings'],['f','Reports'],['t','Tests'],['s','Students'],['std','Standards'],['b','Races']];
 function renderData(){
   if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q';
   const v = S.ui.dview || 'q';
-  if (v === 't') renderDataTests(); else if (v === 'r') renderDataRatings(); else if (v === 'f') renderDataReports(); else if (v === 'p') renderDataProgress(); else if (v === 's') renderDataStudents(); else if (v === 'std') renderDataStandards(); else renderDataQuestions();
+  if (v === 't') renderDataTests(); else if (v === 'r') renderDataRatings(); else if (v === 'f') renderDataReports(); else if (v === 'p') renderDataProgress(); else if (v === 's') renderDataStudents(); else if (v === 'std') renderDataStandards(); else if (v === 'b') renderDataRaces(); else renderDataQuestions();
   $('#data-side').insertAdjacentHTML('afterbegin', `<div class="seg dv-seg" role="group" aria-label="Data view">${DATA_VIEWS.map(([k, l]) => { const n = k === 'f' ? flagOpen().length : 0; return `<button data-act="data-view" data-v="${k}" aria-pressed="${v === k}"${k === 't' ? ' class="adv"' : ''}${n ? ` aria-label="${l}, ${n} open"` : ''}>${l}${n ? `<span class="seg-n" aria-hidden="true">${n}</span>` : ''}</button>`; }).join('')}</div>`);
 }
 const rpbChip = x => `<span class="stat ${x < 0.15 ? 'lo' : x >= 0.25 ? 'hi' : ''}" title="How well this question separates students who did well on the rest of the test from those who did not (−1 to 1)">${x < 0 ? 'Check key' : x < 0.15 ? 'Weak' : x < 0.25 ? 'OK' : 'Strong'} ${x.toFixed(2)}</span>`;

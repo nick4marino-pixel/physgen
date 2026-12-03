@@ -662,4 +662,4 @@ async function csWipe(){
 function csOn(){ return CS.on && !CS.err; }
 Object.assign(ACT, {cloud:() => csAccountDialog(), invite:() => CS.on ? csAddColleague() : (toast('Set up sign-in first. Then you can invite colleagues.'), csAccountDialog())});
 // The teacher app waits for sign-in. Practice links (handled above) never come here.
-if (!PRACTICE_LINK){ const csInitApp = init; init = function(){ csGate(csInitApp); }; }
+if (!PRACTICE_LINK && !/^#race=/.test(location.hash)){ const csInitApp = init; init = function(){ csGate(csInitApp); }; }
