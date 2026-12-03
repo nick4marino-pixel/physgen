@@ -62,9 +62,11 @@ function rlStartList(g){
 // this problem's rule: the game shuffles the list once, then walks through it, so no rule repeats until all have come up
 function rlStartRule(P, round){
   const list = rlStartList(P.g); let order = shuffle(list.map((x, i) => i), mulberry32(seedHash((P.rseed || P.seed) + '|starts|' + list.length)));
-  // the first problem has no last starter, so leave that rule out (left out, not skipped, so New rule always gives a different one)
-  if (round === 0 && list.length > 1) order = order.filter(i => list[i].id !== 's1');
-  return list[order[(round + (P.rOff || 0)) % order.length]];
+  // "left of last problem's starter" goes to the end of the line: the first problem has no last starter, and one order for every
+  // problem means New rule and the next problem always bring a rule not just shown
+  order = order.filter(i => list[i].id !== 's1').concat(order.filter(i => list[i].id === 's1'));
+  let k = (round + (P.rOff || 0)) % order.length; if (round === 0 && list[order[k]].id === 's1' && order.length > 1) k = 0;
+  return list[order[k]];
 }
 const RL_COLORS = ['#2563eb', '#e11d48', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777', '#65a30d'];
 const RL_TIMES = [[0, 'No limit (the clock counts up)'], [180, '3 minutes'], [240, '4 minutes'], [300, '5 minutes'], [360, '6 minutes'], [480, '8 minutes'], [600, '10 minutes']];
