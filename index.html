@@ -17074,8 +17074,8 @@ async function rlPreview(g, i){
     actions:[{label:'Edit…', value:'edit'}, {label:'Close', kind:'primary', value:true}]}).then(v => v === 'edit' ? rlEditDialog(g, i) : null);
 }
 // Edit a problem's wording from the relay: just for this relay (kept with the relay) or in the bank (every test and game gets it)
-async function rlEditDialog(g, i){
-  const x = g.relay.items[i], base = x && S.bank.find(b => b.id === x.q); if (!base) return;
+async function rlEditDialog(g, i, x = g.relay.items[i], word = 'relay'){
+  const base = x && S.bank.find(b => b.id === x.q); if (!base) return;
   const q = rlWithEd(base, x.ed), parts = (q.parts || []).map((p, j) => ({l:rlPartLabel(p, j), t:String(p.prompt || '')}));
   const ta = (id, v, rows) => `<textarea class="inp" id="${id}" rows="${rows}" style="font-size:15px;line-height:1.5">${esc(v)}</textarea>`;
   const r = await modal({title:`Edit problem ${i + 1}`, wide:true, body:`<div class="grid gap-3">
@@ -17084,9 +17084,9 @@ async function rlEditDialog(g, i){
     <label class="fld"><span class="fld-l">Problem</span>${ta('re-stem', q.stem || '', 4)}</label>
     ${parts.map((p, j) => `<label class="fld"><span class="fld-l">Part (${esc(p.l)})</span>${ta('re-p' + j, p.t, 2)}</label>`).join('')}
     <fieldset class="grid gap-2 m-0 p-0" style="border:0"><legend class="fld-l mb-1">Save the change</legend>
-      <label class="tog"><input type="radio" name="re-where" value="relay" checked><span>Just for this relay <span class="help">Your bank question stays the same.</span></span></label>
+      <label class="tog"><input type="radio" name="re-where" value="relay" checked><span>Just for this ${word} <span class="help">Your bank question stays the same.</span></span></label>
       <label class="tog"><input type="radio" name="re-where" value="bank"><span>In my bank (the master question) <span class="help">Every test, practice set and game that uses it gets the change.</span></span></label></fieldset>
-    ${x.ed ? '<div><button class="btn sm ghost" type="button" data-mi-v="undo">Undo this relay’s edits</button></div>' : ''}</div>`,
+    ${x.ed ? `<div><button class="btn sm ghost" type="button" data-mi-v="undo">Undo this ${word}’s edits</button></div>` : ''}</div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="1"]', root).click(); }); },
     actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => {
       if (root.dataset.pick){ const v = root.dataset.pick; delete root.dataset.pick; return v; }
@@ -17095,7 +17095,7 @@ async function rlEditDialog(g, i){
       if (!ed.stem.trim()){ toast('The problem needs some text', 'error'); return false; }
       return {where:$('input[name="re-where"]:checked', root).value, ed}; }}]});
   if (!r) return;
-  if (r === 'bank'){ S.ui.selId = base.id; setWs('bank'); renderBank(); toast('This is the master question in your bank. Changes here show up in the relay too.'); return; }
+  if (r === 'bank'){ S.ui.selId = base.id; setWs('bank'); renderBank(); toast(`This is the master question in your bank. Changes here show up in the ${word} too.`); return; }
   if (r === 'undo'){ delete x.ed; gmSave(g); renderGames(); toast('Back to the master question', 'success'); return; }
   if (r.where === 'bank'){
     const nq = clone(base); if (r.ed.title) nq.title = r.ed.title; nq.stem = r.ed.stem; (nq.parts || []).forEach((p, j) => { const t = r.ed.parts[rlPartLabel(p, j)]; if (typeof t === 'string') p.prompt = t; });
@@ -17105,7 +17105,7 @@ async function rlEditDialog(g, i){
   const ed = {}; if (r.ed.title && !same(r.ed.title, base.title)) ed.title = r.ed.title; if (!same(r.ed.stem, base.stem)) ed.stem = r.ed.stem;
   const pe = {}; (base.parts || []).forEach((p, j) => { const l = rlPartLabel(p, j); if (l in r.ed.parts && !same(r.ed.parts[l], p.prompt)) pe[l] = r.ed.parts[l]; }); if (Object.keys(pe).length) ed.parts = pe;
   if (Object.keys(ed).length) x.ed = ed; else delete x.ed;
-  gmSave(g); renderGames(); toast(x.ed ? 'Saved for this relay. Your bank question is unchanged.' : 'No changes from the master question', 'success');
+  gmSave(g); renderGames(); toast(x.ed ? `Saved for this ${word}. Your bank question is unchanged.` : 'No changes from the master question', 'success');
 }
 // The teacher's key: every problem with the numbers the game will use, and its worked solution
 function rlPrintKey(g){
@@ -17791,9 +17791,9 @@ const busDeck = (id, g, n) => shuffle(Array.from({length:n}, (_, i) => i), mulbe
 const busFmtStops = v => (Math.round(v * 2) / 2).toString().replace(/\.5$/, '½').replace(/^0½$/, '½');
 // Questions a student page can check: everything but written answers (and the written parts of calculations)
 function busFits(q){ if (!q || q.retired || q.type === 'short-answer' || (q.data && q.data.on)) return false; if (q.type === 'numerical') return (q.parts || []).some(p => p && p.kind !== 'short'); return TYPES.includes(q.type); }
-function busClean(q){
+function busClean(q, off){
   const c = practiceClean(normalizeQuestion(clone(q)));
-  if (c.type === 'numerical' && Array.isArray(c.parts)) c.parts = c.parts.filter(p => p && p.kind !== 'short');
+  if (c.type === 'numerical' && Array.isArray(c.parts)){ const o = new Set(off || []), out = c.parts.map((p, j) => p && (p.kind === 'short' || o.has(rlPartLabel(p, j))) ? rlPartLabel(p, j) : null).filter(Boolean); if (out.length) c.off = out; }
   c.lv = ['mild', 'medium', 'spicy'].includes(heatOf(q)) ? heatOf(q) : 'medium';
   if (c.image && /^data:/.test(c.image.src || '') && c.image.src.length > 120000) c.image = {mode:'none', src:''};
   return c;
@@ -17854,6 +17854,7 @@ function busStudent(link, root){
   function inst(k){
     const n = R.items.length, deck = busDeck(link.id, R.me.g, n), q = R.items[deck[k % n]];
     const it = instantiate(q, mulberry32(seedHash(link.id + '|' + R.me.g + '|' + k) >>> 0), cfg()); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false;
+    const off = new Set(q.off || []); if (off.size && Array.isArray(it.parts)) instKeepParts(it, p => !off.has(p.label0 || p.label));
     return {k, q, it, np:it.type === 'numerical' ? it.parts.length : 1, fb:{}, tips:''};
   }
   const driver = g => R.st.drv && g.mem.length > 1 ? g.mem[g.k % g.mem.length] : '';
@@ -18015,7 +18016,7 @@ function busStudent(link, root){
         d = await unpackPractice(parts.join('')); } catch { await new Promise(r => setTimeout(r, 1500)); }
     }
     if (!d){ root.innerHTML = '<main class="pr-card"><b>Couldn’t reach the race.</b><p>Check your internet connection, then reload this page.</p></main>'; return; }
-    R.data = d; R.items = (d.items || []).map(normalizeQuestion).map((q, i) => Object.assign(q, {lv:d.items[i].lv}));
+    R.data = d; R.items = (d.items || []).map(normalizeQuestion).map((q, i) => Object.assign(q, {lv:d.items[i].lv, off:Array.isArray(d.items[i].off) ? d.items[i].off : []}));
     document.title = d.title || 'Bus race';
     const s = await call({op:'st'});
     if (s && s.ok && mem.g != null && mem.nm && s.gs[mem.g]) await call({op:'join', g:mem.g, dev:mem.dev, nm:mem.nm});
@@ -18041,7 +18042,11 @@ const BUS_MAX = 40;
 const busTeams = n => Array.from({length:Math.max(2, Math.min(8, n))}, (_, i) => ({name:'Route ' + BUS_ROUTES[i], color:BUS_COLORS[i]}));
 function busNorm(g){
   const b = g.bus = Object.assign({items:[], stops:20, drv:false}, isObj(g.bus) ? g.bus : {});
-  b.items = (Array.isArray(b.items) ? b.items : []).filter(x => typeof x === 'string').slice(0, BUS_MAX);
+  const seen = new Set();
+  b.items = (Array.isArray(b.items) ? b.items : []).map(x => typeof x === 'string' ? {q:x} : x).filter(x => x && typeof x.q === 'string' && !seen.has(x.q) && seen.add(x.q)).slice(0, BUS_MAX);
+  b.items.forEach(x => { if (Array.isArray(x.off)) x.off = x.off.filter(l => typeof l === 'string').slice(0, 26); else delete x.off; if (x.off && !x.off.length) delete x.off;
+    if (x.ed && (typeof x.ed !== 'object' || Array.isArray(x.ed))) delete x.ed;
+    if (x.ed){ const e = x.ed, o = {}; if (typeof e.title === 'string') o.title = e.title.slice(0, 120); if (typeof e.stem === 'string') o.stem = e.stem.slice(0, 6000); if (isObj(e.parts)){ o.parts = {}; Object.keys(e.parts).slice(0, 26).forEach(k => { if (typeof e.parts[k] === 'string') o.parts[String(k).slice(0, 8)] = e.parts[k].slice(0, 2000); }); } x.ed = o; } });
   b.stops = Math.max(6, Math.min(60, Math.round(+b.stops) || 20)); b.drv = !!b.drv;
   if (!Array.isArray(g.races)) g.races = [];
   g.teams = g.teams.slice(0, 8).map((t, i) => ({name:String(t.name || 'Route ' + BUS_ROUTES[i]).slice(0, 30), color:BUS_COLORS.includes(t.color) ? t.color : BUS_COLORS[i % 8]}));
@@ -18049,9 +18054,15 @@ function busNorm(g){
   return g;
 }
 const busQ = id => S.bank.find(q => q.id === id) || null;
-const busQs = g => g.bus.items.map(busQ).filter(q => q && busFits(q));
+// A race question as the race uses it: the bank question with this race's wording laid over it
+const busItemQ = x => { const q = x && busQ(x.q); return q && busFits(q) ? rlWithEd(q, x.ed) : null; };
+const busQs = g => g.bus.items.map(busItemQ).filter(Boolean);
+const busPairs = g => g.bus.items.map(x => ({x, q:busItemQ(x)})).filter(p => p.q);
+// Parts of a calculation: every part (so the warning note can check them), with written ones marked w and never on
+function busPartsOf(x, q){ const off = new Set(x.off || []); return (q.parts || []).map((p, j) => { const l = rlPartLabel(p, j), w = !!p && p.kind === 'short'; return {l, w, on:!w && !off.has(l), prompt:gmPlain((p && p.prompt) || '')}; }); }
+const busOnParts = (x, q) => q.type === 'numerical' ? busPartsOf(x, q).filter(p => p.on).length : 1;
 // Stops: a group that gets every problem right on the first try travels about this far, so the finish line asks for real work
-const busSuggest = qs => { const per = {mild:1, medium:1.5, spicy:2}; const t = qs.reduce((a, q) => a + (per[heatOf(q)] || 1.5) * (q.type === 'numerical' ? Math.max(1, (q.parts || []).filter(p => p.kind !== 'short').length) : 1), 0); return Math.max(8, Math.min(60, Math.round(t * 0.8))); };
+const busSuggest = ps => { const per = {mild:1, medium:1.5, spicy:2}; const t = ps.reduce((a, p) => a + (per[heatOf(p.q)] || 1.5) * Math.max(1, busOnParts(p.x, p.q)), 0); return Math.max(8, Math.min(60, Math.round(t * 0.8))); };
 function busPickerHTML(pre){
   const topics = [...new Set(S.bank.filter(busFits).map(q => q.topic || 'General'))].sort(unitSort);
   return `<div class="grid sm:grid-cols-[1.6fr_1fr_.8fr] gap-2 mb-2"><input class="inp" type="search" id="bp-q" placeholder="Search titles and wording" aria-label="Search questions"><select class="inp" id="bp-topic" aria-label="Unit"><option value="">All units</option>${topics.map(x => `<option value="${esc(x)}"${x === pre ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select><select class="inp" id="bp-heat" aria-label="Heat level"><option value="">Any heat</option><option value="mild">Mild</option><option value="medium">Medium</option><option value="spicy">Spicy</option></select></div>
@@ -18085,24 +18096,41 @@ async function busNewDialog(units){
     actions:[{label:'Cancel', value:null}, {label:'Make the race', kind:'primary', run:root => { if (!want.size){ toast('Pick at least one question', 'error'); return false; } return {name:$('#bn-name', root).value.trim() || 'Bus race', groups:+$('#bn-g', root).value, ids:[...want]}; }}]});
   if (!r) return false;
   S.meta.busGroups = r.groups;
-  const g = {id:'gm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name:r.name, created:new Date().toISOString(), mode:'bus', rows:5, cats:[], teams:busTeams(r.groups), opts:{sound:true}, bus:{items:r.ids, stops:busSuggest(r.ids.map(busQ).filter(Boolean)), drv:false}, races:[]};
+  const g = {id:'gm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name:r.name, created:new Date().toISOString(), mode:'bus', rows:5, cats:[], teams:busTeams(r.groups), opts:{sound:true}, bus:{items:r.ids.map(id => ({q:id})), stops:busSuggest(r.ids.map(id => ({x:{q:id}, q:busQ(id)})).filter(p => p.q)), drv:false}, races:[]};
   gmNorm(g); gmList().unshift(g); S.ui.gameId = g.id; gmSave(g); if (S.ui.ws !== 'games') setWs('games'); renderGames();
   toast(`“${g.name}” is ready with ${r.ids.length} question${r.ids.length === 1 ? '' : 's'}`, 'success');
   return true;
 }
+function busSample(x){
+  const q = busItemQ(x); if (!q) return null;
+  const c = busClean(q, x.off); let it; try { it = instantiate(c, mulberry32((Math.random() * 4294967296) >>> 0), gmCfg()); } catch { return null; }
+  const off = new Set(c.off || []); if (off.size && Array.isArray(it.parts)) instKeepParts(it, p => !off.has(p.label0 || p.label));
+  it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; return it;
+}
+async function busPreview(g, i){
+  const x = g.bus.items[i], show = () => { const it = busSample(x); return it ? `<div class="rl-prev"><div class="paper mini rl-prev-paper" style="${rlPaperVars()}">${questionHTML(it, gmCfg(), 'exam')}</div><div class="rl-prev-sol" style="${rlPaperVars()}"><div class="rl-sl">Solution with these numbers</div>${rlSolHTML(it, true)}</div></div>` : '<p class="m-0">This question can’t be shown.</p>'; };
+  const q = busItemQ(x); if (!q) return;
+  const v = await modal({title:`Question ${i + 1}: ${q.title || 'Untitled'}`, wide:true,
+    body:`<p class="help mt-0">Each group gets its own numbers, so these are just a sample.</p>${show()}`,
+    actions:[{label:'Edit…', value:'edit'}, {label:'Close', kind:'primary', value:true}]});
+  if (v === 'edit') return rlEditDialog(g, i, x, 'race');
+}
 async function busAddDialog(g){
-  const want = new Set(g.bus.items), room = BUS_MAX;
+  const want = new Set(g.bus.items.map(x => x.q)), room = BUS_MAX;
   const r = await modal({title:'Questions in this race', wide:true, body:busPickerHTML(''), onOpen:root => busPickerWire(root, want, room),
     actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:() => [...want]}]});
   if (!r) return;
-  const keep = g.bus.items.filter(id => r.includes(id)); r.forEach(id => { if (!keep.includes(id)) keep.push(id); });
+  const keep = g.bus.items.filter(x => r.includes(x.q)); r.forEach(id => { if (!keep.some(x => x.q === id)) keep.push({q:id}); });
   g.bus.items = keep; gmSave(g); renderGames();
 }
 function busEditorHTML(g){
-  busNorm(g); const qs = g.bus.items.map(busQ), n = busQs(g).length, G = g.teams.length, sug = busSuggest(busQs(g));
-  const rows = g.bus.items.map((id, i) => { const q = qs[i], h = q ? heatOf(q) : '', np = q && q.type === 'numerical' ? (q.parts || []).filter(p => p.kind !== 'short').length : 1;
-    return `<li class="rl-row${q && busFits(q) ? '' : ' missing'}"><span class="rl-n">${i + 1}</span><span class="rl-rt">${q ? `<span class="rl-ttl bus-ttl">${esc(q.title || 'Untitled')}</span><span class="rl-meta">${esc(q.topic || 'General')} · ${esc(TYPE_LABEL[q.type] || q.type)}${np > 1 ? ` · ${np} parts` : ''}${LEVEL_ICON[h] ? ` · <span class="lvl lvl-${h}">${LEVEL_ICON[h]} ${LEVEL_LABEL[h]}</span>` : ''}</span>` : '<span class="rl-meta">This question is no longer in your bank.</span>'}</span>
-      <span class="rl-rb"><button class="btn icon ghost sm danger" data-act="bus-rm" data-i="${i}" aria-label="Remove question ${i + 1}" title="Remove">${ico('trash', 15)}</button></span></li>`; }).join('');
+  busNorm(g); const n = busQs(g).length, G = g.teams.length, sug = busSuggest(busPairs(g)), L = g.bus.items.length;
+  const rows = g.bus.items.map((x, i) => { const base = busQ(x.q), q = busItemQ(x), h = q ? heatOf(q) : '', ps = q && q.type === 'numerical' ? busPartsOf(x, q) : [], vis = ps.filter(p => !p.w), np = vis.length, non = vis.filter(p => p.on).length, nw = ps.length - np;
+    const sw = np > 1 ? `<span class="rl-parts" role="group" aria-label="Parts of question ${i + 1} to use"><span class="rl-parts-l">Parts</span>${vis.map(p => `<button class="rl-pt${p.on ? ' on' : ''}" data-act="bus-part" data-i="${i}" data-p="${esc(p.l)}" aria-pressed="${p.on}" title="${esc(`(${p.l}) ${p.prompt}`.slice(0, 160))}${p.on && non === 1 ? ' · the last part that’s on' : ''}">${esc(p.l)}</button>`).join('')}${non < np ? `<button class="rl-pall" data-act="bus-part-all" data-i="${i}">All on</button>` : ''}</span>${rlPartsNote(q, ps)}` : (q && ps.length > 1 ? rlPartsNote(q, ps) : '');
+    const why = !base ? 'This question was deleted from your bank' : !q ? 'A computer can’t check this kind of question' : '';
+    return `<li class="rl-row${q ? '' : ' missing'}"><span class="rl-n">${i + 1}</span>
+      <span class="rl-rt">${q ? `<button class="rl-ttl" data-act="bus-prev" data-i="${i}" title="See it with sample numbers">${esc(q.title || 'Untitled')}</button><span class="rl-meta">${esc(q.topic || 'General')} · ${esc(TYPE_LABEL[q.type] || q.type)}${np > 1 ? (non < np ? ` · ${non} of ${np} parts` : ` · ${np} parts`) : ''}${nw ? ` · ${nw} written part${nw === 1 ? '' : 's'} left out` : ''}${x.ed ? ' · <b>edited for this race</b>' : ''}${LEVEL_ICON[h] ? ` · <span class="lvl lvl-${h}">${LEVEL_ICON[h]} ${LEVEL_LABEL[h]}</span>` : ''}</span>${sw}` : `<span class="rl-ttl">${esc(base ? base.title || 'Untitled' : why)}</span><span class="rl-meta">${base ? esc(why) + '. ' : ''}Swap it or remove it</span>`}</span>
+      <span class="rl-rb"><button class="btn icon ghost sm" data-act="bus-move" data-i="${i}" data-d="-1" aria-label="Move question ${i + 1} up" title="Move up"${i ? '' : ' disabled'}>↑</button><button class="btn icon ghost sm" data-act="bus-move" data-i="${i}" data-d="1" aria-label="Move question ${i + 1} down" title="Move down"${i < L - 1 ? '' : ' disabled'}>↓</button>${q ? `<button class="btn sm" data-act="bus-edit" data-i="${i}" title="Change the wording, for this race or in your bank">Edit</button>` : ''}<button class="btn sm" data-act="bus-swap" data-i="${i}" title="Swap for another question from the same unit">Swap</button><button class="btn icon ghost sm danger" data-act="bus-rm" data-i="${i}" aria-label="Remove question ${i + 1}" title="Remove">${ico('trash', 15)}</button></span></li>`; }).join('');
   const past = g.races.slice(0, 6);
   return `<div class="gm-wrap gm-ed rl-ed bus-ed">
     <div class="gm-edbar">
@@ -18113,7 +18141,7 @@ function busEditorHTML(g){
     <div class="gm-grid2">
       <section class="card gm-panel"><div class="card-h"><span>Questions <span class="help">${n}</span></span><button class="btn sm" data-act="bus-add">Choose questions…</button></div>
         <div class="card-b grid gap-3">${g.bus.items.length ? `<ol class="rl-list">${rows}</ol>` : emptyState('list', 'No questions yet', 'Choose questions from your bank. Any kind works except written answers, which a computer can’t check.', '<button class="btn primary" data-act="bus-add">Choose questions…</button>')}
-        <p class="help m-0">Each group gets these in its own order, with its own numbers. A group that finishes them all starts over with new numbers.</p></div></section>
+        <p class="help m-0">Each group gets these in its own order, with its own numbers. A group that finishes them all starts over with new numbers. The order here is only for your list. Press a title to see the question with sample numbers.</p></div></section>
       <div class="grid gap-4 content-start">
         <section class="card gm-panel"><div class="card-h"><span>The route</span></div><div class="card-b grid gap-3">
           <label class="fld"><span class="fld-l">Stops to the finish line</span><input class="inp" type="number" min="6" max="60" data-bus-opt="stops" value="${g.bus.stops}" aria-describedby="bus-stops-h"></label>
@@ -18140,7 +18168,21 @@ document.addEventListener('change', e => {
 Object.assign(ACT, {
   'bus-new':b => busNewDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null),
   'bus-add':() => { const g = gmCur(); if (g) busAddDialog(g); },
-  'bus-rm':b => { const g = gmCur(); if (!g) return; g.bus.items.splice(+b.dataset.i, 1); gmSave(g); renderGames(); },
+  'bus-rm':b => { const g = gmCur(); if (!g) return; const i = +b.dataset.i; g.bus.items.splice(i, 1); gmSave(g); renderGames(); const f = $(`#games-root [data-act="bus-rm"][data-i="${Math.min(i, g.bus.items.length - 1)}"]`); if (f) f.focus(); },
+  'bus-prev':b => { const g = gmCur(); if (g) return busPreview(g, +b.dataset.i); },
+  'bus-edit':b => { const g = gmCur(); if (g) return rlEditDialog(g, +b.dataset.i, g.bus.items[+b.dataset.i], 'race'); },
+  'bus-move':b => { const g = gmCur(); if (!g) return; const i = +b.dataset.i, j = i + +b.dataset.d, it = g.bus.items; if (j < 0 || j >= it.length) return; [it[i], it[j]] = [it[j], it[i]]; gmSave(g); renderGames(); const f = $(`#games-root [data-act="bus-move"][data-i="${j}"][data-d="${b.dataset.d}"]`) || $(`#games-root [data-act="bus-move"][data-i="${j}"]:not([disabled])`); if (f) f.focus(); },
+  'bus-swap':b => { const g = gmCur(); if (!g) return; const i = +b.dataset.i, old = g.bus.items[i], q = old && busQ(old.q), unit = q ? q.topic || 'General' : '';
+    const used = new Set(g.bus.items.map(x => x.q)), pool = S.bank.filter(c => busFits(c) && !used.has(c.id) && (!unit || (c.topic || 'General') === unit)), h = q ? heatOf(q) : '', same = pool.filter(c => heatOf(c) === h && (!q || c.type === q.type));
+    const from = same.length ? same : pool.filter(c => heatOf(c) === h).length ? pool.filter(c => heatOf(c) === h) : pool, pick = from[Math.floor(Math.random() * from.length)];
+    if (!pick){ toast(`No other questions from ${unit || 'your bank'} are left to swap in`, 'error'); return; }
+    g.bus.items[i] = {q:pick.id}; gmSave(g); renderGames(); toast(`Swapped in “${pick.title}”`); const f = $(`#games-root [data-act="bus-swap"][data-i="${i}"]`); if (f) f.focus(); },
+  'bus-part':b => { const g = gmCur(); if (!g) return; const i = +b.dataset.i, x = g.bus.items[i], q = busItemQ(x), l = b.dataset.p; if (!x || !q) return;
+    const ps = busPartsOf(x, q).filter(p => !p.w), off = new Set(x.off || []);
+    if (off.has(l)) off.delete(l); else { if (ps.filter(p => !off.has(p.l)).length <= 1){ toast('Leave at least one part on', 'error'); return; } off.add(l); }
+    x.off = ps.map(p => p.l).filter(z => off.has(z)); if (!x.off.length) delete x.off; gmSave(g); renderGames();
+    const f = $(`#games-root [data-act="bus-part"][data-i="${i}"][data-p="${CSS.escape(l)}"]`); if (f) f.focus(); },
+  'bus-part-all':b => { const g = gmCur(); if (!g) return; const i = +b.dataset.i, x = g.bus.items[i]; if (!x) return; delete x.off; gmSave(g); renderGames(); const f = $(`#games-root [data-act="bus-part"][data-i="${i}"]`); if (f) f.focus(); },
   'bus-sug':b => { const g = gmCur(); if (!g) return; g.bus.stops = +b.dataset.v; gmSave(g); renderGames(); },
   'bus-team':b => { const g = gmCur(); if (!g) return; if (+b.dataset.d > 0 && g.teams.length < 8){ const i = g.teams.length; g.teams.push({name:'Route ' + BUS_ROUTES[i], color:BUS_COLORS[i]}); } else if (+b.dataset.d < 0 && g.teams.length > 2) g.teams.pop(); gmSave(g); renderGames(); },
   'bus-res':b => { const g = gmCur(); if (g && g.races[+b.dataset.i]) busResultsDialog(g, g.races[+b.dataset.i]); },
@@ -18167,7 +18209,7 @@ async function busUpdateDialog(url, v){
 }
 const busHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
 async function busOpen(g){
-  busNorm(g); const qs = busQs(g); if (!qs.length){ toast('Choose some questions for the race first', 'error'); return; }
+  busNorm(g); const ps = busPairs(g), qs = ps.map(p => p.q); if (!qs.length){ toast('Choose some questions for the race first', 'error'); return; }
   const url = busSheet();
   if (!url){ await modal({title:'Bus races need your ratings sheet', body:'<p class="m-0">Races run live through a Google Sheet you own. Set up the ratings sheet first (Data → Ratings → Set up), then start the race.</p>', actions:[{label:'OK', kind:'primary', value:true}]}); return; }
   // pick up a race that is still running
@@ -18180,7 +18222,7 @@ async function busOpen(g){
   if (v < 4){ await busUpdateDialog(url, v); if (await busVersion(url) < 4) return; }
   toast('Setting up the race…');
   const id = busHex(5).replace(/[^a-z0-9]/g, '').slice(0, 10), key = busHex(16);
-  const data = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, title:g.name, items:qs.map(busClean)};
+  const data = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, title:g.name, items:ps.map(p => busClean(p.q, p.x.off))};
   const packed = await packPractice(data);
   try { await busPost(url, {app:'physgen', a:'race', id, key, d:packed, r:{stops:g.bus.stops, drv:g.bus.drv, n:qs.length, title:g.name, g:g.teams.map(t => ({nm:t.name, c:t.color}))}}); } catch {}
   let s = null; for (let i = 0; i < 8 && !(s && s.ok); i++){ await new Promise(r => setTimeout(r, i ? 1200 : 600)); try { s = await busGet(url, {op:'st', id, key}); } catch {} }
@@ -18191,7 +18233,7 @@ async function busOpen(g){
 function busBoard(g, url, live, s){
   if (GM.play) gpClose();
   const link = busLink(live.id, url);
-  GM.play = {g, mode:'bus', url, live, link, s, at:Date.now(), seq:s.seq || 0, tv:false, join:s.st === 'lobby', fx:{}, poll:0, saved:false, qs:(live.qs || g.bus.items).map(busQ)};
+  GM.play = {g, mode:'bus', url, live, link, s, at:Date.now(), seq:s.seq || 0, tv:false, join:s.st === 'lobby', fx:{}, poll:0, saved:false, qs:(live.qs || g.bus.items.map(x => x.q)).map(id => busItemQ(g.bus.items.find(x => x.q === id)) || busQ(id))};
   GM.prevFocus = document.activeElement;
   $('#game-root').innerHTML = `<div class="gp bus-gp" role="dialog" aria-modal="true" aria-labelledby="gp-title">
     <div class="gp-top bus-top"><h2 id="gp-title" class="gp-t bus-t"><span class="bus-logo" aria-hidden="true">${busSVG('#ffb020', 'PG')}</span><span class="gp-tname">${esc(g.name)}</span></h2>
@@ -18307,7 +18349,7 @@ async function busCtl(d, on){
 function busSaveResults(){
   const P = GM.play, s = P.s, g = P.g; if (!s || s.st !== 'end' || !s.gs[0] || !Array.isArray(s.gs[0].log)) return;
   P.saved = true; if (g.races.some(r => r.id === P.live.id)) return;
-  g.races.unshift({id:P.live.id, at:new Date().toISOString(), title:g.name, stops:s.stops, run:s.run, qs:P.live.qs || g.bus.items.slice(), groups:s.gs.map(x => ({nm:x.nm, c:x.c, pos:x.pos, pl:x.pl, fin:x.fin, x:x.x, mem:x.mem.slice(0, 12), log:x.log.slice(0, 400)}))});
+  g.races.unshift({id:P.live.id, at:new Date().toISOString(), title:g.name, stops:s.stops, run:s.run, qs:P.live.qs || g.bus.items.map(x => x.q), groups:s.gs.map(x => ({nm:x.nm, c:x.c, pos:x.pos, pl:x.pl, fin:x.fin, x:x.x, mem:x.mem.slice(0, 12), log:x.log.slice(0, 400)}))});
   g.races = g.races.slice(0, 20); delete g.live; gmSave(g); saveSoon();
 }
 // One row per question: how the groups did on it

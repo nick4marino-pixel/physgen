@@ -229,8 +229,8 @@ async function rlPreview(g, i){
     actions:[{label:'Edit…', value:'edit'}, {label:'Close', kind:'primary', value:true}]}).then(v => v === 'edit' ? rlEditDialog(g, i) : null);
 }
 // Edit a problem's wording from the relay: just for this relay (kept with the relay) or in the bank (every test and game gets it)
-async function rlEditDialog(g, i){
-  const x = g.relay.items[i], base = x && S.bank.find(b => b.id === x.q); if (!base) return;
+async function rlEditDialog(g, i, x = g.relay.items[i], word = 'relay'){
+  const base = x && S.bank.find(b => b.id === x.q); if (!base) return;
   const q = rlWithEd(base, x.ed), parts = (q.parts || []).map((p, j) => ({l:rlPartLabel(p, j), t:String(p.prompt || '')}));
   const ta = (id, v, rows) => `<textarea class="inp" id="${id}" rows="${rows}" style="font-size:15px;line-height:1.5">${esc(v)}</textarea>`;
   const r = await modal({title:`Edit problem ${i + 1}`, wide:true, body:`<div class="grid gap-3">
@@ -239,9 +239,9 @@ async function rlEditDialog(g, i){
     <label class="fld"><span class="fld-l">Problem</span>${ta('re-stem', q.stem || '', 4)}</label>
     ${parts.map((p, j) => `<label class="fld"><span class="fld-l">Part (${esc(p.l)})</span>${ta('re-p' + j, p.t, 2)}</label>`).join('')}
     <fieldset class="grid gap-2 m-0 p-0" style="border:0"><legend class="fld-l mb-1">Save the change</legend>
-      <label class="tog"><input type="radio" name="re-where" value="relay" checked><span>Just for this relay <span class="help">Your bank question stays the same.</span></span></label>
+      <label class="tog"><input type="radio" name="re-where" value="relay" checked><span>Just for this ${word} <span class="help">Your bank question stays the same.</span></span></label>
       <label class="tog"><input type="radio" name="re-where" value="bank"><span>In my bank (the master question) <span class="help">Every test, practice set and game that uses it gets the change.</span></span></label></fieldset>
-    ${x.ed ? '<div><button class="btn sm ghost" type="button" data-mi-v="undo">Undo this relay’s edits</button></div>' : ''}</div>`,
+    ${x.ed ? `<div><button class="btn sm ghost" type="button" data-mi-v="undo">Undo this ${word}’s edits</button></div>` : ''}</div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="1"]', root).click(); }); },
     actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => {
       if (root.dataset.pick){ const v = root.dataset.pick; delete root.dataset.pick; return v; }
@@ -250,7 +250,7 @@ async function rlEditDialog(g, i){
       if (!ed.stem.trim()){ toast('The problem needs some text', 'error'); return false; }
       return {where:$('input[name="re-where"]:checked', root).value, ed}; }}]});
   if (!r) return;
-  if (r === 'bank'){ S.ui.selId = base.id; setWs('bank'); renderBank(); toast('This is the master question in your bank. Changes here show up in the relay too.'); return; }
+  if (r === 'bank'){ S.ui.selId = base.id; setWs('bank'); renderBank(); toast(`This is the master question in your bank. Changes here show up in the ${word} too.`); return; }
   if (r === 'undo'){ delete x.ed; gmSave(g); renderGames(); toast('Back to the master question', 'success'); return; }
   if (r.where === 'bank'){
     const nq = clone(base); if (r.ed.title) nq.title = r.ed.title; nq.stem = r.ed.stem; (nq.parts || []).forEach((p, j) => { const t = r.ed.parts[rlPartLabel(p, j)]; if (typeof t === 'string') p.prompt = t; });
@@ -260,7 +260,7 @@ async function rlEditDialog(g, i){
   const ed = {}; if (r.ed.title && !same(r.ed.title, base.title)) ed.title = r.ed.title; if (!same(r.ed.stem, base.stem)) ed.stem = r.ed.stem;
   const pe = {}; (base.parts || []).forEach((p, j) => { const l = rlPartLabel(p, j); if (l in r.ed.parts && !same(r.ed.parts[l], p.prompt)) pe[l] = r.ed.parts[l]; }); if (Object.keys(pe).length) ed.parts = pe;
   if (Object.keys(ed).length) x.ed = ed; else delete x.ed;
-  gmSave(g); renderGames(); toast(x.ed ? 'Saved for this relay. Your bank question is unchanged.' : 'No changes from the master question', 'success');
+  gmSave(g); renderGames(); toast(x.ed ? `Saved for this ${word}. Your bank question is unchanged.` : 'No changes from the master question', 'success');
 }
 // The teacher's key: every problem with the numbers the game will use, and its worked solution
 function rlPrintKey(g){
