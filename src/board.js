@@ -97,7 +97,7 @@ function bdSteps(inst){
     const sc = instScope(inst);
     (inst.allParts || inst.parts).forEach(p => { units['ans_' + (p.label0 || p.label)] = p.units; dec['ans_' + (p.label0 || p.label)] = p.d; });
     steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-final-list">${inst.parts.map(p => `<div class="bd-fa">${inst.parts.length > 1 ? `<span class="bd-fl">(${esc(p.label)})</span>` : ''}<span class="bd-box">${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')}</span></div>`).join('')}</div>`, ans:1, top:1});
-    if (inst.explanation) steps.push({t:ico('bulb', 18) + ' The big idea', h:`<div class="bd-idea">${inst.explanation}</div>`});
+    if (inst.explanation) steps.push({t:ico('bulb', 18) + ' The big idea', h:`<div class="bd-idea">${texIdea(inst.explanation)}</div>`});
     const known = solKnown(inst);
     if (known.length) steps.push({t:ico('list', 18) + ' What we know', h:`<div class="bd-given">${known.map(v => `<span class="bd-chip">${texGiven(v)}</span>`).join('')}</div>`});
     const multi = inst.parts.length > 1;
@@ -127,7 +127,7 @@ function bdSteps(inst){
   } else {
     steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-box">${strip(keyAnswer(inst))}</div>`, ans:1, top:1});
     if (inst.type === 'multiple-choice' || inst.type === 'multi-select'){ const w = inst.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) steps.push({t:ico('why', 18) + ' Why', h:`<div class="bd-idea">${w.join(' ')}</div>`}); }
-    if (inst.explanation) steps.push({t:ico('bulb', 18) + ' Explanation', h:`<div class="bd-idea">${inst.explanation}</div>`});
+    if (inst.explanation) steps.push({t:ico('bulb', 18) + ' Explanation', h:`<div class="bd-idea">${texIdea(inst.explanation)}</div>`});
   }
   return steps;
 }

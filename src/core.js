@@ -59,7 +59,7 @@ function answersHTML(ver, cfg){
     let h = `<li><span class="an-n">${it.num}.</span><span class="an-a">${keyAnswer(it).replace(/ \(±[^)]*\)/g, '')}</span>`;
     if (mode === 'worked'){
       if (it.type === 'numerical') h += it.parts.map((p, i) => { const st = solPartHTML(it, i); return `<div class="an-w">${st ? `<div class="tx-al"><span class="tx-lab">${esc(p.label)})</span><div class="sol-col">${st}</div></div>` : texChain(p, it, {label:esc(p.label) + ')'})}</div>`; }).join('');
-      if (it.explanation) h += `<div class="an-w">${it.explanation}</div>`;
+      if (it.explanation) h += `<div class="an-w">${texIdea(it.explanation)}</div>`;
       if ((it.type === 'multiple-choice' || it.type === 'multi-select')) { const w = it.options.filter(o => o.correct && o.why).map(o => o.why); if (w.length) h += `<div class="an-w">${esc(w.join(' '))}</div>`; }
     }
     return h + '</li>';
@@ -1527,7 +1527,97 @@ function solMath(src){
 const solVal = t => +String(t).replace(/\s*×\s*10\^/, 'e').replace(/[−–]/g, '-');
 const solSigs = t => { const m = String(t).split('×')[0], d = m.replace(/[^0-9]/g, '').replace(/^0+/, ''); return (m.includes('.') ? d : d.replace(/0+$/, '')).length || 1; };   // trailing zeros of a whole number aren't significant
 function solNum(x, n){ if (n) return fmtSig(x, n); const v3 = solVal(fmtSig(x, 3, true)); return Math.abs(v3 - x) <= 1e-9 * Math.abs(x) ? fmtSig(x, 3) : fmtSig(x, 4); }
-function solInline(t){ return String(t).split(/\$([^$]+)\$/).map((x, i) => i % 2 ? solMath(x) : subs(esc(x))).join(''); }
+function solInline(t){ return String(t).split(/\$([^$]+)\$/).map((x, i) => i % 2 ? solMath(x) : texProse(subs(esc(x)))).join(''); }
+// Math written straight into a sentence ("KE = ½mv²", "F<sub>N</sub> = mg cos θ", "9.8 m/s²") set the way TeX would set it:
+// variables in math italic; numbers, units and sin/cos upright; TeX spacing around = and +. Words, and anything that is not
+// clearly math, are left alone. Works on HTML: tags other than <sub>/<sup> are kept as they are and end a piece of math.
+const TP_SUB = {'₀':'0','₁':'1','₂':'2','₃':'3','₄':'4','₅':'5','₆':'6','₇':'7','₈':'8','₉':'9','ₐ':'a','ₑ':'e','ₒ':'o','ₓ':'x','ₕ':'h','ₖ':'k','ₗ':'l','ₘ':'m','ₙ':'n','ₚ':'p','ₛ':'s','ₜ':'t','ᵢ':'i','ᵣ':'r','ᵥ':'v','ᵧ':'y','ⱼ':'j'};
+const TP_SUP = {'⁰':'0','¹':'1','²':'2','³':'3','⁴':'4','⁵':'5','⁶':'6','⁷':'7','⁸':'8','⁹':'9','⁺':'+','⁻':'−','ⁿ':'n'};
+const TP_FN = new Set(['sin', 'cos', 'tan', 'sqrt', 'ln', 'log', 'exp', 'max', 'min']);
+const TP_UP = new Set(['KE', 'PE', 'ME', 'GPE', 'EPE', 'TE', 'emf']);
+const TP_UNIT = /^(?:kg|g|mg|m|cm|mm|km|nm|s|ms|min|h|hr|N|kN|J|kJ|W|kW|Hz|kHz|Pa|kPa|atm|V|mV|kV|A|mA|Ω|kΩ|C|μC|K|eV|rad|L|mL|rev|cal|kWh)$/;
+const TP_STOP = new Set('a an am as at be by do go he if in is it me my no of on or so to up us we and are but can did for has her him his how its let may not now off one our out own per put run say see set she the too try two use was way who why yes you all any few get got had new old saw six ten top yet far big low end add own day ago due fit hit key lab lot met odd pay pen red sum tie war car'.split(' '));
+function texIdea(h){ return texProse(subs(String(h || ''))); }   // a question's explanation ("the big idea")
+function texProse(h){
+  const src = String(h || ''); if (!src || !/[A-Za-zα-ω]/.test(src)) return src;
+  const T = [], re = /(<su([bp])>(.*?)<\/su\2>)|(<[^>]+>)|(&lt;|&gt;)|(&[#a-z0-9]+;)|(\d+(?:\.\d+)?|[½¼¾])|([ΓΔΘΛΞΠΣΦΨΩ√]|[A-Za-zα-ωμ]+)|([=≈≠≤≥+−×÷·/^∝])|(-)|([()])|( +)|([₀-₉ₐₑₒₓₕₖₗₘₙₚₛₜᵢᵣᵥᵧⱼ]+)|([⁰-⁹²³¹⁺⁻ⁿ]+)|(°)|([\s\S])/gy;
+  let m; while ((m = re.exec(src))){
+    if (m[1]) T.push({t:'att', h:m[1]});
+    else if (m[4] || m[6]) T.push({t:'brk', h:m[0]});
+    else if (m[5]) T.push({t:'op', h:m[0], o:m[0] === '&lt;' ? '<' : '>'});
+    else if (m[7]) T.push({t:'num', h:m[7]});
+    else if (m[8]) T.push({t:'w', h:m[8]});
+    else if (m[9]) T.push({t:'op', h:m[9], o:m[9]});
+    else if (m[10]){ const a = src[m.index - 1], b = src[m.index + 1]; T.push(a === ' ' || b === ' ' || /\d/.test(b || '') && !/[A-Za-z]/.test(a || '') ? {t:'op', h:'-', o:'−'} : {t:'brk', h:'-'}); }
+    else if (m[11]) T.push({t:m[11] === '(' ? 'lp' : 'rp', h:m[11]});
+    else if (m[12]) T.push({t:'sp', h:m[12]});
+    else if (m[13]) T.push({t:'att', h:'<sub>' + [...m[13]].map(c => TP_SUB[c]).join('') + '</sub>'});
+    else if (m[14]) T.push({t:'att', h:'<sup>' + [...m[14]].map(c => TP_SUP[c]).join('') + '</sup>'});
+    else if (m[15]) T.push({t:'att', h:'<sup class="tx-deg">∘</sup>'});
+    else T.push({t:'brk', h:m[0]});
+  }
+  // what each word is: a function, an upright symbol, a unit after a number, a variable (or a product like mg), or a word
+  let lastNum = false;
+  T.forEach((x, i) => {
+    if (x.t === 'num'){ lastNum = true; return; }
+    if (x.t === 'sp' || x.t === 'att') return;
+    if (x.t === 'w'){
+      const w = x.h, pv = T[i - 1], nx = T[i + 1];
+      const unitCtx = lastNum && pv && pv.t === 'sp' || (pv && pv.t === 'op' && pv.o === '/' && T[i - 2] && T[i - 2].k === 'u') || (nx && nx.t === 'op' && nx.o === '/' && T[i + 2] && T[i + 2].t === 'w' && TP_UNIT.test(T[i + 2].h) && TP_UNIT.test(w) && w.length > 1);
+      const pn = T.slice(0, i).reverse().find(y => y.t !== 'sp'), nn = T.slice(i + 1).find(y => y.t !== 'sp');
+      const glued = pv && (pv.t === 'num' || pv.t === 'op' || pv.t === 'att') || nx && nx.t === 'att' || pn && pn.t === 'op' && /[=≈+−×÷·]/.test(pn.o) && (!nn || nn.t !== 'w' || nn.k === 'u');
+      if (unitCtx && TP_UNIT.test(w)) x.k = 'u';
+      else if (w === '√') x.k = 'fn';
+      else if (TP_FN.has(w)) x.k = 'fn';
+      else if (TP_UP.has(w)) x.k = 'up';
+      else if (/^[Α-Ω]$/.test(w)) x.k = 'up';   // capital Greek (Δ, Σ) upright, as in TeX
+      else if (w.length === 1) x.k = 'v';
+      else if (w.length <= 3 && (!TP_STOP.has(w.toLowerCase()) || glued) && /^[a-zA-Zα-ωμ]+$/.test(w) && !/^[A-Z][a-z]+$/.test(w)) x.k = 'vv';   // mg, ma, mgh; at in ½at²
+      else x.t = 'brk';
+    }
+    lastNum = x.t === 'w' && x.k === 'u' ? lastNum : false;
+  });
+  // pieces of math: runs of math tokens, kept only when clearly math
+  const out = []; let i = 0;
+  const isM = x => x && (x.t === 'num' || x.t === 'w' || x.t === 'op' || x.t === 'lp' || x.t === 'rp' || x.t === 'sp' || x.t === 'att');
+  while (i < T.length){
+    if (!isM(T[i]) || T[i].t === 'sp' || T[i].t === 'att' && !(T[i - 1] && T[i - 1].t === 'rp')){ out.push(T[i].h); i++; continue; }
+    let j = i; while (j < T.length && isM(T[j])) j++;
+    let a = i, b = j; while (b > a && (T[b - 1].t === 'sp' || T[b - 1].t === 'op' && !/[)\w]/.test(T[b - 1].h))) b--;
+    while (a < b && (T[a].t === 'op' && T[a].o !== '−' || T[a].t === 'sp')) a++;
+    const run = T.slice(a, b), bal = run.filter(x => x.t === 'lp').length - run.filter(x => x.t === 'rp').length;
+    if (bal > 0 && run[0] && run[0].t === 'lp'){ out.push(...T.slice(i, a + 1).map(x => x.h)); i = a + 1; continue; }   // "(mg sin θ)": the bracket is the sentence's
+    let rb = b; if (bal < 0 && run.length && run[run.length - 1].t === 'rp') rb = b - 1;
+    const piece = T.slice(a, rb), vars = piece.filter(x => x.t === 'w' && (x.k === 'v' || x.k === 'vv')), ops = piece.filter(x => x.t === 'op');
+    const strong = ops.length || piece.some(x => x.t === 'w' && (x.k === 'fn' || x.k === 'u' || /[α-ωμΑ-Ω]/.test(x.h))) || piece.some((x, k) => x.t === 'att' && k > 0 && piece[k - 1].t === 'w');
+    const lone = vars.length === 1 && piece.length <= 2 && /^[aAI]$/.test(vars[0].h);
+    const pw = T.slice(0, a).reverse().find(y => y.t !== 'sp'), nxc = src[(T.slice(0, rb).reduce((n, y) => n + y.h.length, 0))] || '';
+    const sym1 = piece.length === 1 && piece[0].t === 'w' && piece[0].k === 'v' && (!/^[aAI]$/.test(piece[0].h) || /^(for|find|and)$/i.test(pw && pw.h || '') && /^[.,;:)]?$/.test(nxc)) && !/['’\-]/.test(nxc) && !(pw && /^(part|parts|group|problem|letter|choice|option|point|points|vitamin|grade|type|plan|section|step)$/i.test(pw.h));
+    if (sym1){ out.push(...T.slice(i, a).map(x => x.h), texWrap(`<i>${piece[0].h}</i>`), ...T.slice(rb, j).map(x => x.h)); i = j; continue; }
+    if (!piece.length || !strong || lone || (!ops.length && piece.every(x => x.t !== 'w' || x.k === 'vv'))){ out.push(...T.slice(i, j).map(x => x.h)); i = j; continue; }
+    out.push(...T.slice(i, a).map(x => x.h));
+    let h = '', sup = null;
+    piece.forEach((x, k) => {
+      const prev = piece[k - 1], next = piece[k + 1];
+      if (sup){   // inside x^…: the sign, a bracket, or one number or letter
+        if (x.t === 'op' && x.o === '−' && !sup.on){ h += '−'; return; }
+        if (x.t === 'lp'){ sup.d++; sup.on = 1; h += '('; return; }
+        if (x.t === 'rp'){ sup.d--; h += ')'; if (sup.d <= 0){ h += '</sup>'; sup = null; } return; }
+        if (sup.d > 0 || x.t === 'num' || x.t === 'w'){ h += x.t === 'w' && (x.k === 'v' || x.k === 'vv') ? `<i>${x.h}</i>` : x.t === 'op' ? x.o : x.h; sup.on = 1; if (sup.d <= 0){ h += '</sup>'; sup = null; } return; }
+        h += '</sup>'; sup = null;
+      }
+      if (x.t === 'sp'){ if (prev && next && prev.t !== 'op' && next.t !== 'op') h += prev.t === 'num' && next.k === 'u' ? '' : ' '; return; }
+      if (x.t === 'w') h += x.k === 'v' || x.k === 'vv' ? (/^[Α-Ω]$/.test(x.h) ? x.h : `<i>${x.h}</i>`) : x.k === 'u' ? (prev && prev.t === 'op' && prev.o === '/' || prev && prev.t !== 'num' && prev.t !== 'sp' ? x.h : `<span class="tx-u">${x.h}</span>`) : x.h;
+      else if (x.t === 'op' && x.o === '^'){ h += '<sup>'; sup = {d:0, on:0}; }
+      else if (x.t === 'op' && x.o === '−' && (!prev || prev.t === 'lp' || prev.t === 'op' || prev.t === 'sp' && (!piece[k - 2] || piece[k - 2].t === 'op'))) h += '−';   // a minus sign, not a subtraction
+      else if (x.t === 'op') h += /[=≈≠≤≥<>∝]/.test(x.o) ? TX_REL(x.o === '<' ? '&lt;' : x.o === '>' ? '&gt;' : x.o) : /[+−×÷·]/.test(x.o) ? TX_OP(x.o) : x.o;
+      else h += x.h;
+    });
+    if (sup) h += '</sup>';
+    out.push(texWrap(h)); out.push(...T.slice(rb, j).map(x => x.h)); i = j;
+  }
+  return out.join('');
+}
 // Work out every step of every part of one version of a question. Cached on the version.
 function solOf(inst){
   if (!inst || inst.type !== 'numerical' || !Array.isArray(inst.parts)) return null;
