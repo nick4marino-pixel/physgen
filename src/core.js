@@ -736,11 +736,13 @@ function sectionMatches(sec, q){
 }
 // A class level uses the version of each problem closest to its heat (mild, medium and spicy versions share q.family),
 // or the version the teacher chose for that level on the preview. Questions are picked first, so every level gets the same problems.
-function heatPickFor(q, LV, cfg, fams, excl){
-  if (!LV || !q.family) return q;
-  const fam = fams.get(q.family) || [], ok = x => x && !x.retired && !excl.has(x.id) && levelHas(x.courseLevels, LV);
+// A pin can also name a different question altogether: that level of this test gets its own question in this spot.
+function heatPickFor(q, LV, cfg, fams, excl, byId){
+  if (!LV) return q;
+  const fam = q.family ? fams.get(q.family) || [] : [], ok = x => x && !x.retired && !excl.has(x.id) && levelHas(x.courseLevels, LV);
   const pin = ((cfg.heatPin || {})[LV.key] || {})[q.id];
-  if (pin){ const x = pin === q.id ? q : fam.find(y => y.id === pin); if (x === q || ok(x)) return x; }
+  if (pin){ const x = pin === q.id ? q : fam.find(y => y.id === pin) || (byId && byId.get(pin)); if (x === q || ok(x)) return x; }
+  if (!q.family) return q;
   const t = LEVELS.indexOf(LV.heat); if (t < 0) return q;
   const rk = x => LEVELS.indexOf(x.level || 'medium');
   let best = q, bd = Math.abs(rk(q) - t);
@@ -753,9 +755,10 @@ function generateVersion(bank, cfg, letter, used, modified){
   const excl = new Set(cfg.exclude || []);
   const LV = levelOf(cfg);
   const pseed = LV && cfg.seedBase != null ? String(cfg.seedBase) : seed; // every level picks the same questions
-  const fams = new Map(); if (LV) bank.forEach(q => { if (q.family){ if (!fams.has(q.family)) fams.set(q.family, []); fams.get(q.family).push(q); } });
+  const fams = new Map(), byId = new Map(); if (LV) bank.forEach(q => { byId.set(q.id, q); if (q.family){ if (!fams.has(q.family)) fams.set(q.family, []); fams.get(q.family).push(q); } });
+  const onLv = q => levelHas(q.courseLevels, LV) && levelHas((cfg.lvOnly || {})[q.id], LV); // the question's own levels, and this test's choice
   const srcOf = new Map(), seenV = new Set(); // the version a level prints, and the question on the test it stands for
-  const verOf = qs => !LV ? qs : qs.map(q => { const v = heatPickFor(q, LV, cfg, fams, excl); if (v !== q) srcOf.set(v.id, q.id); return v; }).filter(q => !seenV.has(q.id) && !!seenV.add(q.id));
+  const verOf = qs => !LV ? qs : qs.map(q => { const v = heatPickFor(q, LV, cfg, fams, excl, byId); if (v !== q) srcOf.set(v.id, q.id); return v; }).filter(q => !seenV.has(q.id) && !!seenV.add(q.id));
   let pool = bank.filter(q => sel.has(q.id) && !excl.has(q.id));
   if (cfg.manualOrder){ const ix = new Map((cfg.selected || []).map((id, i) => [id, i])); pool = pool.slice().sort((a, b) => ix.get(a.id) - ix.get(b.id)); } // the teacher's own order
   const notes = [];
@@ -799,10 +802,10 @@ function generateVersion(bank, cfg, letter, used, modified){
       qs = qs.filter(q => picked.has(q.id));
     }
     if (sec.shuffle && !cfg.keepOrder) qs = shuffle(qs, rngFor(seed, letter, 'order', sec.id)); // "Keep my order" overrides every section
-    qs = verOf(qs.filter(q => levelHas(q.courseLevels, LV))); // a question limited to other levels leaves this level's test; a level may print another version
+    qs = verOf(qs.filter(onLv)); // a question limited to other levels leaves this level's test; a level may print another version
     if (qs.length) sections.push({sec, items:build(sec, qs)});
   }
-  const left = pool.filter(q => !usedQ.has(q.id) && levelHas(q.courseLevels, LV));
+  const left = pool.filter(q => !usedQ.has(q.id) && onLv(q));
   if (left.length && cfg.includeUnmatched !== false){
     const sec = {id:'_other', title:'Additional questions', instructions:'', newPage:false};
     sections.push({sec, items:build(sec, verOf(left))});

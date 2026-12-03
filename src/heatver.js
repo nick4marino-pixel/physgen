@@ -283,45 +283,81 @@ function lvcBuild(){
     cols[L.key] = m; });
   return {ids, cols, Ls};
 }
+// This test's own choices for a level: leave a question off it, or give that level its own question in this spot
+const lvcOnLvTest = (id, k) => levelHas((S.config.lvOnly || {})[id], {key:k});
+const lvcPin = (k, sid) => ((S.config.heatPin || {})[k] || {})[sid] || '';
+function lvcSwapHTML(sid, L){
+  const q = S.bank.find(x => x.id === sid); if (!q) return '';
+  const sel = new Set(S.config.selected || []), pin = lvcPin(L.key, sid), t = q.topic || 'General';
+  const opts = S.bank.filter(x => x.id !== sid && !x.retired && (x.topic || 'General') === t && (!sel.has(x.id) || x.id === pin) && levelHas(x.courseLevels, L))
+    .sort((a, b) => LEVELS.indexOf(heatOf(a)) - LEVELS.indexOf(heatOf(b)) || String(a.title).localeCompare(String(b.title))).slice(0, 80);
+  if (pin && !opts.some(x => x.id === pin)){ const x = S.bank.find(y => y.id === pin); if (x) opts.unshift(x); }
+  return `<select class="inp lvc-swap" data-lvc-swap="${esc(sid)}" data-k="${L.key}" aria-label="Question ${esc(L.name)} gets in this spot"><option value="">${pin ? 'Back to the test’s question' : `Give ${esc(L.name)} a different question…`}</option>${opts.map(x => `<option value="${esc(x.id)}"${x.id === pin ? ' selected' : ''}>${esc(x.title || 'Untitled')}${heatOf(x) ? ' · ' + LEVEL_LABEL[heatOf(x)] : ''}${x.family && x.family === q.family ? ' (version)' : ''}</option>`).join('')}</select>`;
+}
 function lvcCellHTML(sid, L, it){
   const q = S.bank.find(x => x.id === sid); if (!q) return '<div class="lvc-cell"></div>';
-  if (!it) return `<div class="lvc-cell lvc-off" data-l="${esc(L.name)}"><p class="m-0">${levelHas(q.courseLevels, L) ? `Not on ${esc(L.name)} ${esc(LVC.src.noun)}` : `Left off ${esc(L.name)}`}</p>${levelHas(q.courseLevels, L) ? '' : `<button class="btn sm" data-lvc="q" data-id="${esc(sid)}" data-k="${L.key}">Put it on ${esc(L.name)}</button>`}</div>`;
+  const doc = !!LVC.src.doc;
+  if (!it){
+    const own = !levelHas(q.courseLevels, L), mine = doc && !lvcOnLvTest(sid, L.key);
+    return `<div class="lvc-cell lvc-off" data-l="${esc(L.name)}"><p class="m-0">${own ? `Set for other levels in the question’s settings` : mine ? `Not on ${esc(L.name)}’s test` : `Not on ${esc(L.name)} ${esc(LVC.src.noun)}`}</p>${own ? `<button class="btn sm" data-lvc="q" data-id="${esc(sid)}" data-k="${L.key}">Use it for ${esc(L.name)} too</button>` : mine ? `<button class="btn sm" data-lvc="t" data-id="${esc(sid)}" data-k="${L.key}">Put it back</button>` : ''}</div>`;
+  }
   const hq = S.bank.find(x => x.id === it.id) || q, cfg = {g:S.config.g, courseLevel:L.key, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})};
   const raw = hq.type === 'numerical' ? hq.parts || [] : [], lab = (p, j) => String((p && p.label) || String.fromCharCode(97 + j));
   const parts = raw.length > 1 ? `<span class="lvc-parts" role="group" aria-label="Parts ${esc(L.name)} sees"><span class="lvc-pl">Parts</span>${raw.map((p, j) => { const on = levelHas(p.levels, L); return `<button class="rl-pt${on ? ' on' : ''}" data-lvc="p" data-id="${esc(hq.id)}" data-j="${j}" data-k="${L.key}" aria-pressed="${on}" title="${esc(`(${lab(p, j)}) ${String(p.prompt || '').replace(/<[^>]+>/g, '')}`.slice(0, 160))}">${esc(lab(p, j))}</button>`; }).join('')}</span>` : '';
   let body = ''; try { body = questionHTML(Object.assign({}, it, {num:'', boxes:[], partBoxes:null, fillPage:false}), cfg, 'exam'); } catch (e){ body = `<p class="help">${esc(e.message)}</p>`; }
-  return `<div class="lvc-cell" data-l="${esc(L.name)}"><div class="lvc-bar">${parts}<button class="linkbtn lvc-drop" data-lvc="q" data-id="${esc(sid)}" data-k="${L.key}" title="Leave this question off ${esc(L.name)} ${esc(LVC.src.noun)}">Leave off</button></div>
-    ${hq.id !== sid ? `<p class="lvc-ver">${esc(L.name)} prints the ${esc(LEVEL_LABEL[heatOf(hq)] ? LEVEL_LABEL[heatOf(hq)].toLowerCase() : 'other')} version</p>` : ''}
-    <div class="paper mini lvc-paper" style="${typeof rlPaperVars === 'function' ? rlPaperVars() : ''}">${body}</div></div>`;
+  const own = hq.id !== sid && !(q.family && hq.family === q.family);
+  return `<div class="lvc-cell${own ? ' lvc-own' : ''}" data-l="${esc(L.name)}"><div class="lvc-bar">${parts}<button class="linkbtn lvc-drop" data-lvc="${doc ? 't' : 'q'}" data-id="${esc(sid)}" data-k="${L.key}" title="${doc ? `Leave this question off ${esc(L.name)}’s test` : `Leave this question off ${esc(L.name)} ${esc(LVC.src.noun)}`}">Leave off</button></div>
+    ${own ? `<p class="lvc-ver lvc-ownv">${esc(L.name)} gets its own question here: <b>${esc(hq.title || 'Untitled')}</b></p>` : hq.id !== sid ? `<p class="lvc-ver">${esc(L.name)} prints the ${esc(LEVEL_LABEL[heatOf(hq)] ? LEVEL_LABEL[heatOf(hq)].toLowerCase() : 'other')} version</p>` : ''}
+    <div class="paper mini lvc-paper" style="${typeof rlPaperVars === 'function' ? rlPaperVars() : ''}">${body}</div>
+    ${doc ? lvcSwapHTML(sid, L) : ''}</div>`;
+}
+// Add a question to just one level (or two) of this test
+function lvcAddHTML(Ls){
+  const A = LVC.add = Object.assign({k:Ls[Ls.length - 1].key, t:'', id:''}, LVC.add || {}), sel = new Set(S.config.selected || []);
+  const units = unitsOf(S.bank.filter(q => !q.retired)); if (!A.t || !units.includes(A.t)) A.t = (S.gen[0] && S.gen[0].sections.flatMap(x => x.items)[0] || {}).topic || units[0] || '';
+  const qs = S.bank.filter(q => !q.retired && !sel.has(q.id) && (q.topic || 'General') === A.t && levelHas(q.courseLevels, {key:A.k})).sort((a, b) => LEVELS.indexOf(heatOf(a)) - LEVELS.indexOf(heatOf(b)));
+  return `<div class="lvc-add"><b>Add a question for one level</b><span class="help">It goes on this test for that level only.</span>
+    <div class="lvc-add-f"><select class="inp" data-lvc-add="k" aria-label="Level">${Ls.map(L => `<option value="${L.key}"${A.k === L.key ? ' selected' : ''}>${esc(L.name)} only</option>`).join('')}</select>
+    <select class="inp" data-lvc-add="t" aria-label="Unit">${units.map(u => `<option${u === A.t ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select>
+    <select class="inp" data-lvc-add="id" aria-label="Question"><option value="">Choose a question…</option>${qs.map(q => `<option value="${esc(q.id)}">${esc(q.title || 'Untitled')}${heatOf(q) ? ' · ' + LEVEL_LABEL[heatOf(q)] : ''}${qTest(q) ? ' · tests only' : ''}</option>`).join('')}</select>
+    <button class="btn sm primary" data-lvc="add">Add</button></div></div>`;
 }
 function lvcHTML(){
   const {ids, cols, Ls} = lvcBuild();
   const hintL = Ls.filter(L => L.hints).map(L => L.name);
   const rows = ids.map((sid, i) => { const q = S.bank.find(x => x.id === sid); if (!q) return '';
-    return `<div class="lvc-row"><div class="lvc-q"><span class="lvc-n">${i + 1}</span><div class="min-w-0"><b>${esc(q.title || 'Untitled')}</b><span class="help">${esc(q.topic || 'General')}${heatOf(q) ? ' · ' + LEVEL_LABEL[heatOf(q)] : ''}</span>
+    return `<div class="lvc-row"><div class="lvc-q"><span class="lvc-n">${i + 1}</span><div class="min-w-0"><b>${esc(q.title || 'Untitled')}</b><span class="help">${esc(q.topic || 'General')}${heatOf(q) ? ' · ' + LEVEL_LABEL[heatOf(q)] : ''}${LVC.src.doc && ((S.config.lvOnly || {})[sid] || []).length ? ` · <b>${esc(S.config.lvOnly[sid].map(k => (Ls.find(L => L.key === k) || {}).name || k).join(' and '))} only</b>` : ''}</span>
       ${hintL.length ? `<label class="lvc-hint"><span>Hint for ${esc(hintL.join(' and '))}</span><textarea class="inp" rows="2" data-lvc-hint="${esc(sid)}" placeholder="A nudge, like the equation to start from">${esc(q.hint || '')}</textarea></label>` : ''}</div></div>
       ${Ls.map(L => lvcCellHTML(sid, L, cols[L.key].get(sid))).join('')}</div>`; }).join('');
-  return `<div class="lvc-head"><div><h2 id="lvc-t">Compare class levels</h2><p class="help m-0">${esc(LVC.src.title)}. Turn parts on or off for each level, leave a question off a level, or write a hint. Changes are saved with each question, so everything you make for that level (tests, study guides, practice pages and games) uses them. The numbers here are the same in every column so you can compare.</p></div><button class="btn" data-lvc="close">Done</button></div>
+  return `<div class="lvc-head"><div><h2 id="lvc-t">Compare class levels</h2><p class="help m-0">${esc(LVC.src.title)}. ${LVC.src.doc ? 'Give a level its own question in any spot, leave a question off one level’s test, or add a question for just one level. Those choices belong to this test. Parts and hints are saved with each question, so everything you make for that level uses them.' : 'Turn parts on or off for each level, leave a question off a level, or write a hint. Changes are saved with each question, so everything you make for that level (tests, study guides, practice pages and games) uses them.'} The numbers here are the same in every column so you can compare.</p></div><button class="btn" data-lvc="close">Done</button></div>
     <div class="lvc-grid" style="--n:${Ls.length}"><div class="lvc-row lvc-hrow"><div></div>${Ls.map(L => `<div class="lvc-h">${esc(L.name)}<span class="help">${[L.hints ? 'hints' : '', L.heat ? LEVEL_LABEL[L.heat].toLowerCase() + ' versions' : ''].filter(Boolean).join(', ') || 'standard'}</span></div>`).join('')}</div>
-    ${rows || '<p class="help p-4">No questions to compare yet.</p>'}</div>`;
+    ${rows || '<p class="help p-4">No questions to compare yet.</p>'}${LVC.src.doc ? lvcAddHTML(Ls) : ''}</div>`;
 }
-function lvcRender(){ const el = $('#lvc-root .lvc-box'); if (!el) return; const y = el.scrollTop; el.innerHTML = lvcHTML(); el.scrollTop = y; }
+function lvcRender(){ const el = $('#lvc-root .lvc-box'); if (!el) return; const y = el.scrollTop; el.innerHTML = lvcHTML(); const h = $('.lvc-head', el); if (h) el.style.setProperty('--lvc-top', h.offsetHeight + 'px'); el.scrollTop = y; }
 function lvcOpen(src){
   if (!src || (!src.doc && !(src.ids || []).length)){ toast('Add some questions first', 'error'); return; }
-  LVC.src = Object.assign({noun:'tests', title:''}, src); LVC.changed = false; LVC.prevFocus = document.activeElement;
+  LVC.src = Object.assign({noun:'tests', title:''}, src); LVC.changed = false; LVC.cfg = false; LVC.prevFocus = document.activeElement;
   let root = $('#lvc-root'); if (!root){ root = document.createElement('div'); root.id = 'lvc-root'; document.body.appendChild(root); }
   root.innerHTML = `<div class="lvc-back"><div class="lvc-box" role="dialog" aria-modal="true" aria-labelledby="lvc-t" tabindex="-1"></div></div>`;
   LVC.open = true; lvcRender(); const b = $('#lvc-root [data-lvc="close"]'); if (b) b.focus();
 }
 function lvcClose(){
   const root = $('#lvc-root'); if (root) root.innerHTML = ''; LVC.open = false;
-  if (LVC.changed){ S.dirty = true; saveSoon(); if (S.ui.ws === 'bank') renderBank(); else if (S.ui.ws === 'gen'){ try { regen(); renderPreview(); } catch {} } }
+  if (LVC.changed){ S.dirty = true; saveSoon(); if (S.ui.ws === 'bank') renderBank(); else if (S.ui.ws === 'gen'){ try { if (LVC.cfg && typeof afterCfgChange === 'function') afterCfgChange(true); else { regen(); renderPreview(); } } catch {} } }
   if (LVC.prevFocus && LVC.prevFocus.focus && document.contains(LVC.prevFocus)) LVC.prevFocus.focus();
 }
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#lvc-root [data-lvc]'); if (!b) { if (e.target.classList && e.target.classList.contains('lvc-back')) lvcClose(); return; }
   e.preventDefault(); e.stopPropagation();
   const a = b.dataset.lvc; if (a === 'close') return lvcClose();
+  if (a === 'add'){ const A = LVC.add || {}, id = ($('#lvc-root [data-lvc-add="id"]') || {}).value; if (!id){ toast('Choose a question to add', 'error'); return; }
+    const c = S.config; c.selected = (c.selected || []).concat(id); c.lvOnly = Object.assign({}, c.lvOnly, {[id]:[A.k]}); A.id = ''; LVC.changed = true; LVC.cfg = true; saveSoon(); lvcRender();
+    toast('Added for ' + ((lvcLevels().find(L => L.key === A.k) || {}).name || A.k) + ' only', 'success'); return; }
+  if (a === 't'){ const c = S.config, id = b.dataset.id, k = b.dataset.k, cur = Array.isArray((c.lvOnly || {})[id]) && c.lvOnly[id].length ? c.lvOnly[id].slice() : COURSE_LEVELS.map(x => x[0]);
+    const nx = cur.includes(k) ? cur.filter(x => x !== k) : cur.concat(k);
+    if (!nx.length){ toast('Keep it on at least one level, or take it off the test', 'error'); return; }
+    c.lvOnly = Object.assign({}, c.lvOnly); if (nx.length === COURSE_LEVELS.length) delete c.lvOnly[id]; else c.lvOnly[id] = COURSE_LEVELS.map(x => x[0]).filter(x => nx.includes(x));
+    LVC.changed = true; LVC.cfg = true; saveSoon(); lvcRender(); const f = $(`#lvc-root [data-lvc="t"][data-id="${CSS.escape(id)}"][data-k="${k}"]`) || $('#lvc-root [data-lvc="close"]'); if (f) f.focus(); return; }
   const q = S.bank.find(x => x.id === b.dataset.id); if (!q) return;
   if (a === 'q'){ const v = toggleLvl(q.courseLevels, b.dataset.k); if (!v) return; q.courseLevels = v; }
   if (a === 'p'){ const p = (q.parts || [])[+b.dataset.j]; if (!p) return; const L = {key:b.dataset.k};
@@ -330,7 +366,11 @@ document.addEventListener('click', e => {
   LVC.changed = true; S.dirty = true; saveSoon(); lvcRender();
   const f = $(`#lvc-root [data-lvc="${a}"][data-id="${CSS.escape(b.dataset.id)}"][data-k="${b.dataset.k}"]${a === 'p' ? `[data-j="${b.dataset.j}"]` : ''}`) || $('#lvc-root [data-lvc="close"]'); if (f) f.focus();
 }, true);
-document.addEventListener('change', e => { const t = e.target; if (!t.dataset || t.dataset.lvcHint == null) return; const q = S.bank.find(x => x.id === t.dataset.lvcHint); if (!q) return; q.hint = t.value; if (!q.hint.trim()) delete q.hint; LVC.changed = true; S.dirty = true; saveSoon(); }, true);
+document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.closest || !t.closest('#lvc-root')) return;
+  if (t.dataset.lvcSwap != null){ const sid = t.dataset.lvcSwap, k = t.dataset.k; if (t.value) heatPinSet(k, sid, t.value); else { const m = (S.config.heatPin || {})[k]; if (m) delete m[sid]; }
+    LVC.changed = true; LVC.cfg = true; saveSoon(); lvcRender(); const f = $(`#lvc-root [data-lvc-swap="${CSS.escape(sid)}"][data-k="${k}"]`); if (f) f.focus(); return; }
+  if (t.dataset.lvcAdd){ LVC.add = Object.assign(LVC.add || {}, {[t.dataset.lvcAdd]:t.value}); if (t.dataset.lvcAdd !== 'id'){ lvcRender(); const f = $(`#lvc-root [data-lvc-add="${t.dataset.lvcAdd}"]`); if (f) f.focus(); } return; }
+  if (t.dataset.lvcHint == null) return; const q = S.bank.find(x => x.id === t.dataset.lvcHint); if (!q) return; q.hint = t.value; if (!q.hint.trim()) delete q.hint; LVC.changed = true; S.dirty = true; saveSoon(); }, true);
 // above any open dialog: Esc and Tab stay inside the comparison
 window.addEventListener('keydown', e => {
   if (!LVC.open) return;
