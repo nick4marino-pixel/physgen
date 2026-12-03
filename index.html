@@ -569,7 +569,6 @@ select.inp{padding-right:28px}
 .fchart td .fc-ed:empty{display:inline-block;min-width:1px}
 #preview .fchart .fc-ed[contenteditable]{display:inline-block;min-width:2em;min-height:1.1em;outline:0;border-radius:3px;cursor:text}
 #preview .fchart td>.fc-ed[contenteditable]{display:block;width:100%}
-#preview .fchart .fc-sum td>.fc-ed[contenteditable]{display:inline-block;width:auto;min-width:3em}
 #preview .fchart .fc-ed[contenteditable]:hover{background:rgba(0,113,227,.08)}
 #preview .fchart .fc-ed[contenteditable]:focus{background:#fff;box-shadow:0 0 0 2px var(--brand)}
 .fchart{flex:1 1 auto;width:100%;margin-top:4px;border-collapse:collapse;table-layout:fixed;font-family:Inter,system-ui,sans-serif;font-size:.74em;background:#fff;color:#111}
@@ -2504,6 +2503,10 @@ html.dk .gp-m-relay .bd-chip{background-color:#f2f2f6}html.dk .gp-m-relay .bd-bo
 .setup-top .seg button{min-width:44px}
 .linkbtn{background:none;border:0;padding:0 1px;color:#0066cc;text-decoration:underline;text-underline-offset:2px;font:inherit;cursor:pointer;min-height:24px;display:inline-flex;align-items:center}
 .linkbtn:hover{color:#004f9e}
+.linkbtn{text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-decoration-thickness:1px;transition:text-decoration-color .15s,color .15s}
+.linkbtn:hover{text-decoration-color:currentColor}
+.ws-in{animation:wsIn .16s ease-out}
+@keyframes wsIn{from{opacity:.55}to{opacity:1}}
 html.dk .linkbtn{color:#64a8ff}
 .setup-also{line-height:1.9}
 @media print{html,body,html.dk,html.dk body{background:#fff!important}}
@@ -2662,6 +2665,10 @@ html.dk #backup-btn:hover{background:rgba(255,255,255,.08)!important}
 
 /* Drop-down menus never run off the screen: they open upward, or scroll, when there is no room below */
 .menu-pop{max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.menu-pop{background:rgba(255,255,255,.985)}
+.caret{display:inline-block;width:6px;height:6px;margin:0 2px 3px 4px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);opacity:.7;vertical-align:middle}
+details[open]>summary .caret{transform:rotate(-135deg);margin-bottom:-1px}
+html.dk .menu-pop,html.dk .dgm{background:#28282a}
 .menu-pop.menu-up{top:auto;bottom:calc(100% + 4px)}
 
 /* Editor on the test preview: tabs with every field of the full editor, above the question as it will print */
@@ -3034,6 +3041,8 @@ html.dk .gm-live{color:#4ade80}
 .ed-jump{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 .ed-jump::-webkit-scrollbar{display:none}
 .ed-jump>button{flex:none}
+.ed-jump{gap:3px}
+.ed-jump>button{padding:3px 9px;font-size:12px}
 .ed-jump .ej-nav{flex:none;position:sticky;right:0;padding-left:10px;background:linear-gradient(90deg,transparent,var(--bg,#f2f4f8) 10px)}
 html.dk .ed-jump .ej-nav{background:linear-gradient(90deg,transparent,var(--bg,#363638) 10px)}
 /* Generator tabs fit beside the collapse handle */
@@ -3697,15 +3706,15 @@ function fcNorm(f){ f = f && typeof f === 'object' ? f : {}; const on = (v, d) =
   return {rows:Math.max(2, Math.min(10, Math.round(+f.rows) || 4)), axes:FC_AXES[f.axes] ? f.axes : 'xy', name:on(f.name, true), mag:on(f.mag, false), sum:on(f.sum, true), h:txt(f.h, 50), cells:txt(f.cells, 60)}; }
 /* Every heading and cell can hold the teacher's own text: f.h holds headings (name, mag, x, y, net), f.cells holds "row.col" text */
 function fcHTML(f){
-  f = fcNorm(f); const tilt = f.axes === 'tilt', ax = tilt ? ['∥', '⊥'] : ['x', 'y'];
-  const sub = a => `<i>F</i><sub>${a === '∥' || a === '⊥' ? a : `<i>${a}</i>`}</sub>`, ed = (k, t) => `<span class="fc-ed" data-fk="${k}">${esc(t)}</span>`;
+  f = fcNorm(f); const tilt = f.axes === 'tilt';
+  const ed = (k, t) => `<span class="fc-ed" data-fk="${k}">${esc(t)}</span>`;
   const H = (k, d) => f.h[k] != null ? f.h[k] : d;
   const defs = tilt ? ['Along the slope', 'Across the slope'] : ['x-component', 'y-component'];
-  const head = ['x', 'y'].map((k, i) => `<th scope="col">${ed('h.' + k, H(k, defs[i]))}${f.h[k] != null ? '' : ` <span class="fc-hs">(${sub(ax[i])})</span>`}</th>`);
+  const head = ['x', 'y'].map((k, i) => `<th scope="col">${ed('h.' + k, H(k, defs[i]))}</th>`);
   const cols = (f.name ? 1 : 0) + (f.mag ? 1 : 0) + 2, keys = [f.name ? 'n' : '', f.mag ? 'm' : '', 'x', 'y'].filter(Boolean);
   const cell = (r, c) => ed(`c.${r}.${c}`, f.cells[`${r}.${c}`] || '');
   const row = r => `<tr>${keys.map(c => `<td${c === 'n' ? ' class="fc-n"' : c === 'm' ? ' class="fc-m"' : ''}>${cell(r, c)}</td>`).join('')}</tr>`;
-  const sum = f.sum ? `<tr class="fc-sum">${f.name ? `<th scope="row" class="fc-n">${ed('h.net', H('net', 'Net force'))}</th>` : ''}${f.mag ? `<td class="fc-m">${cell('s', 'm')}</td>` : ''}${ax.map((a, i) => `<td><span class="fc-pre">Σ${sub(a)} =</span> ${cell('s', ['x', 'y'][i])}</td>`).join('')}</tr>` : '';
+  const sum = f.sum ? `<tr class="fc-sum">${f.name ? `<th scope="row" class="fc-n">${ed('h.net', H('net', 'Net force'))}</th>` : ''}${f.mag ? `<td class="fc-m">${cell('s', 'm')}</td>` : ''}${['x', 'y'].map(c => `<td>${cell('s', c)}</td>`).join('')}</tr>` : '';
   return `<table class="fchart fc-c${cols}"><thead><tr>${f.name ? `<th scope="col" class="fc-n">${ed('h.name', H('name', 'Force'))}</th>` : ''}${f.mag ? `<th scope="col" class="fc-m">${ed('h.mag', H('mag', 'Size'))}</th>` : ''}${head.join('')}</tr></thead><tbody>${Array.from({length:f.rows}, (_, r) => row(r)).join('')}${sum}</tbody></table>`;
 }
 const BOX_PRESETS = {
@@ -10776,12 +10785,19 @@ window.addEventListener('popstate', () => {
   } finally { NAV.pop = false; }
   saveSoon();
 });
+// The bank keeps its list and editor when nothing it shows has changed, so coming back to it is instant
+let BANK_SIG = '';
+// Section tabs switch as the mouse goes down, not when it comes back up: it feels instant
+document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-act="ws"]'); if (!b || e.button !== 0 || e.pointerType === 'touch' || b.disabled) return; b._pd = Date.now(); setWs(b.dataset.ws); });
+function bankSig(){ try { const d = S.diagrams || []; return seedHash(JSON.stringify(S.bank)) + '|' + JSON.stringify([S.ui.selId, S.ui.search, S.ui.ftype, S.ui.ftopic, S.ui.flevel, S.ui.fuse, S.ui.qgroup, S.ui.qsort, S.ui.qcol, S.config.selected, S.config.levelSet, S.config.courseLevel, (S.history || []).length, S.meta.courses, S.meta.homeCourse, S.meta.courseUnits, S.meta.perCourse, (S.meta.ai || {}).provider, d.length, d.reduce((a, x) => String(x.updated || '') > a ? String(x.updated) : a, ''), S.ui.simple, COURSE_LEVELS.length]); } catch { return String(Math.random()); } }
 function setWs(ws){
+  const prevWs = S.ui.ws; if (prevWs === 'bank' && ws !== 'bank' && !ED.q) BANK_SIG = bankSig();
+  if (prevWs !== ws){ const el = $('#ws-' + ws); if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches){ el.classList.remove('ws-in'); void el.offsetWidth; el.classList.add('ws-in'); } }
   S.ui.ws = ws; const fb = $('#fieldbar'); if (fb) fb.hidden = true;
   ['home','bank','gen','games','grade','lib','data','draw'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const ms = $('#main-start'); if (ms) ms.dataset.ws = ws;
   navShow(ws); navSync();
-  if (ws === 'gen'){ if (S.dirty && $('#preview')){ $('#preview').innerHTML = skPaper(); requestAnimationFrame(() => setTimeout(() => { if (S.ui.ws === 'gen'){ if (S.dirty) regen(); renderGen(); } }, 0)); } else { if (S.dirty) regen(); renderGen(); } } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else if (ws === 'games') renderGames(); else renderBank();
+  if (ws === 'gen'){ if (S.dirty && $('#preview')){ $('#preview').innerHTML = skPaper(); requestAnimationFrame(() => setTimeout(() => { if (S.ui.ws === 'gen'){ if (S.dirty) regen(); renderGen(); } }, 0)); } else { if (S.dirty) regen(); renderGen(); } } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else if (ws === 'games') renderGames(); else { if (!(prevWs !== 'bank' && BANK_SIG && $('#q-list') && $('#q-list').children.length && bankSig() === BANK_SIG)) renderBank(); BANK_SIG = ''; }
   saveSoon();
 }
 
@@ -11358,7 +11374,7 @@ function lookHTML(){
 function tbLevelHTML(){
   const cur = S.config.courseLevel || '', nm = k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k, dn = esc(docName(S.config).toLowerCase());
   const it = (k, l, h) => `<button role="menuitemradio" aria-checked="${cur === k}" data-act="tb-lvl" data-k="${k}"><b>${cur === k ? '✓ ' : ''}${esc(l)}</b>${h ? `<span class="help">${esc(h)}</span>` : ''}</button>`;
-  return `<details class="menu tb-lvl"><summary class="btn sm" aria-haspopup="menu" title="Which class level this ${dn} prints for, and the level tools">${esc(cur ? nm(cur) + ' level' : 'All levels')} <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu">
+  return `<details class="menu tb-lvl"><summary class="btn sm" aria-haspopup="menu" title="Which class level this ${dn} prints for, and the level tools">${esc(cur ? nm(cur) + ' level' : 'All levels')} <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
     <div class="menu-h">Print this ${dn} for</div>${it('', 'All levels', 'Every part, no level hints')}${COURSE_LEVELS.map(([k]) => it(k, nm(k), 'Its own numbers, key and grades')).join('')}
     <div class="menu-h">Level tools</div><button role="menuitem" data-act="lvc-doc"><b>Compare levels…</b><span class="help">Every level side by side; change parts and questions</span></button><button role="menuitem" data-act="every-course"><b>Every course…</b><span class="help">Save a copy for each course you teach</span></button><button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, units and periods</span></button></div></details>`;
 }
@@ -11531,7 +11547,7 @@ function setCourseLevel(k){
   toast(L ? `${L.name} level: ${[L.hints && 'hints', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space', L.heat && (c.selected || []).some(id => { const q = S.bank.find(x => x.id === id); return q && famSize(q) > 1; }) && `${L.heat} versions`].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
 }
 const ACT = {
-  ws:b => setWs(b.dataset.ws),
+  ws:b => { if (b._pd && Date.now() - b._pd < 1500){ b._pd = 0; return; } setWs(b.dataset.ws); },
   'q-use':b => { const q = curQ(); if (!q) return; if (b.dataset.v === 'test') q.use = 'test'; else delete q.use; afterBankChange(true); toast(q.use ? 'Tests only. Practice, homework, study guides and games will leave it out.' : 'Practice and tests', 'success'); },
   'q-twin':b => twinDialog(b.dataset.id),
   'lvc-doc':() => { if (S.dirty) regen(); lvcOpen({doc:true, noun:(S.config.docType || 'test') === 'test' ? 'tests' : (S.config.docType === 'homework' ? 'homework sets' : 'review sheets'), title:S.config.title || docName(S.config)}); },
@@ -12887,7 +12903,7 @@ function applyScans(results){
 }
 ACT['g-scan'] = () => scanDialog();
 /* ---------- Drop-down menus ---------- */
-const menuHTML = (label, items, primary, opts = {}) => `<details class="menu${opts.right ? ' menu-r' : ''}"><summary class="btn${opts.sm ? ' sm' : ''}${primary ? ' primary' : ''}" aria-haspopup="menu">${esc(label)} <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu">${items.map(([act, l, help, extra]) => act === '-' ? `<div class="menu-h">${esc(l)}</div>` : `<button role="menuitem" data-act="${act}"${extra || ''}><b>${esc(l)}</b>${help ? `<span class="help">${esc(help)}</span>` : ''}</button>`).join('')}</div></details>`;
+const menuHTML = (label, items, primary, opts = {}) => `<details class="menu${opts.right ? ' menu-r' : ''}"><summary class="btn${opts.sm ? ' sm' : ''}${primary ? ' primary' : ''}" aria-haspopup="menu">${esc(label)} <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">${items.map(([act, l, help, extra]) => act === '-' ? `<div class="menu-h">${esc(l)}</div>` : `<button role="menuitem" data-act="${act}"${extra || ''}><b>${esc(l)}</b>${help ? `<span class="help">${esc(help)}</span>` : ''}</button>`).join('')}</div></details>`;
 document.addEventListener('click', e => { $$('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-pop button')) d.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('details.menu[open]').forEach(d => { d.open = false; const s = $('summary', d); if (s) s.focus(); }); });
 // Fit an opened menu on screen: open it upward when there is more room above, and let it scroll when it is taller than the room it has
@@ -13040,7 +13056,7 @@ function renderLibSide(){
   const classes = [...new Set(S.history.map(h => h.className).filter(Boolean))].sort();
   const list = S.history.filter(h => (!cls || h.className === cls) && (!qy || [h.title, h.className, h.notes].join(' ').toLowerCase().includes(qy)));
   if (S.ui.libSort === 'title') list.sort((a, b) => a.title.localeCompare(b.title)); else list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  $('#lib-side').innerHTML = `<button class="btn primary" data-act="hist-record">Save the current test</button>
+  $('#lib-side').innerHTML = `<button class="btn primary" data-act="hist-record"${S.history.length ? '' : ' hidden'}>Save the current test</button>
     <input class="inp" type="search" placeholder="Search tests" data-u="libq" value="${esc(S.ui.libq || '')}" aria-label="Search tests">
     <div class="grid grid-cols-2 gap-2"><select class="inp" data-u="libclass" aria-label="Filter by class"><option value="">All classes</option>${classes.map(c => `<option${c === cls ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><select class="inp" data-u="libSort" aria-label="Sort"><option value="date">Newest first</option><option value="title"${S.ui.libSort === 'title' ? ' selected' : ''}>By title</option></select></div>
     <div class="help px-1">${list.length} of ${S.history.length} tests</div>
@@ -15923,7 +15939,7 @@ function heatClean(o){
   return out;
 }
 function heatNormURL(u){ u = String(u || '').trim().replace(/[?#].*$/, ''); return u; }
-function heatScript(setup){ const SK = /^[a-f0-9]{32,64}$/.test(String(setup || '')) ? String(setup) : ''; return `// PhysGen: student heat ratings, mistake reports, live progress, teacher sign-in and bus races, version 4
+function heatScript(setup){ const SK = /^[a-f0-9]{32,64}$/.test(String(setup || '')) ? String(setup) : ''; return `// PhysGen: student heat ratings, mistake reports, live progress, teacher sign-in, bus races and short practice links, version 5
 // A new sheet:
 // 1. Paste this into Extensions > Apps Script in a new Google Sheet (replace what is there) and save.
 // 2. Deploy > New deployment > Select type: Web app. Execute as: Me. Who has access: Anyone. Deploy and authorize.
@@ -15935,7 +15951,7 @@ function heatScript(setup){ const SK = /^[a-f0-9]{32,64}$/.test(String(setup || 
 // Live progress keeps one row for each student on each practice page that has it turned on, with the name they typed.
 // Teacher sign-in: the hidden Sync tab keeps each teacher's PhysGen work, locked (encrypted) with that teacher's sign-in
 // code on their own computer before it is sent. The sheet never sees a code, so the work can't be read without one.
-const VERSION = 4;
+const VERSION = 5;
 const SHEET = 'Ratings';
 const REPORTS = 'Mistake reports';
 const PROGRESS = 'Progress';
@@ -15978,6 +15994,7 @@ function doPost(e){
     if (d.a === 'sync') return out_(syncPut_(d));
     if (d.a === 'drop') return out_(syncDrop_(d));
     if (d.a === 'race') return out_(raceNew_(d));
+    if (d.a === 'plink') return out_(plinkPut_(d));
     const now = new Date(), dev = clean_(d.dev, 40);
     const rows = (Array.isArray(d.r) ? d.r : []).slice(0, 50)
       .filter(x => x && LEVELS.indexOf(x.l) >= 0 && ID_.test(String(x.q)))
@@ -16021,6 +16038,7 @@ function doGet(e){
   if (p.a === 'v'){ const y = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SYNC); return out_({ok:true, app:'physgen-ratings', v:VERSION, sync:true, acct:!!(y && y.getLastRow() > 1)}, p.callback); }
   if (p.a === 's'){ try { return out_(syncGet_(p), p.callback); } catch (err){ return out_({ok:false, app:'physgen-ratings', v:VERSION, why:'busy'}, p.callback); } }
   if (p.a === 'p') return out_(progress_(String(p.set || '')), p.callback);
+  if (p.a === 'pl'){ try { return out_(plink_(p), p.callback); } catch (err){ return out_({ok:false, app:'physgen-ratings', v:VERSION, why:'busy'}, p.callback); } }
   if (p.a === 'r'){ try { return out_(race_(p), p.callback); } catch (err){ return out_({ok:false, app:'physgen-ratings', v:VERSION, why:'busy'}, p.callback); } }
   const s = sheet_(SHEET, RHEAD), n = s.getLastRow(), latest = {};
   if (n > 1) s.getRange(2, 1, n - 1, 6).getValues().forEach(r => { latest[r[1] + '|' + r[3]] = [String(r[3]), String(r[5])]; });
@@ -16139,6 +16157,7 @@ function syncGet_(p){
 }
 
 ${BUS_GS}
+${PL_GS}
 function out_(o, cb){
   const body = JSON.stringify(o);
   if (cb && /^[\\w.$]{1,60}$/.test(cb)) return ContentService.createTextOutput(cb + '(' + body + ');').setMimeType(ContentService.MimeType.JAVASCRIPT);
@@ -18622,10 +18641,10 @@ Object.assign(ACT, {
 });
 
 /* ---------- the smartboard ---------- */
-async function busUpdateDialog(url, v){
+async function busUpdateDialog(url, v, need = 4, what = 'bus races'){
   const code = heatScript(typeof csSetupKey === 'function' ? csSetupKey() : '');
-  await modal({title:'One-time update for bus races', wide:true, body:`<div class="grid gap-3">
-    <p class="m-0">Races run through the Google Sheet PhysGen already uses for ratings and sign-in. Its script needs version 4 ${v ? `(it has version ${v})` : ''}. This takes about 2 minutes, once. The sheet’s web address stays the same, so sign-in, practice links and ratings keep working.</p>
+  await modal({title:`One-time update for ${what}`, wide:true, body:`<div class="grid gap-3">
+    <p class="m-0">${what === 'bus races' ? 'Races run' : 'Short practice links work'} through the Google Sheet PhysGen already uses for ratings and sign-in. Its script needs version ${need} ${v ? `(it has version ${v})` : ''}. This takes about 2 minutes, once. The sheet’s web address stays the same, so sign-in, practice links and ratings keep working.</p>
     <ol class="heat-steps">
       <li><b>Open the sheet</b> in Google Sheets, then choose <b>Extensions → Apps Script</b>.</li>
       <li><b>Replace the code.</b> Click in the code, press <b>Ctrl+A</b>, delete it, paste this code in its place and press <b>Save</b>.
@@ -18637,7 +18656,7 @@ async function busUpdateDialog(url, v){
     onOpen:root => {
       $('#bu-copy', root).onclick = async () => { toast(await copyText(code) ? 'Code copied' : 'Copy failed. Select the code and copy it.', 'success'); };
       $('#bu-test', root).onclick = async () => { const m = $('#bu-msg', root); m.textContent = 'Checking…'; const nv = await busVersion(url);
-        m.innerHTML = nv >= 4 ? '<span class="tx-ok">✓ Ready for bus races. Close this and start the race.</span>' : nv ? `<span class="tx-bad">It still has version ${nv}. In Deploy → Manage deployments, edit the deployment, pick New version, and press Deploy.</span>` : '<span class="tx-bad">Couldn’t reach the sheet. Check that its access is set to Anyone.</span>'; };
+        m.innerHTML = nv >= need ? `<span class="tx-ok">✓ Ready for ${what}. Close this to go on.</span>` : nv ? `<span class="tx-bad">It still has version ${nv}. In Deploy → Manage deployments, edit the deployment, pick New version, and press Deploy.</span>` : '<span class="tx-bad">Couldn’t reach the sheet. Check that its access is set to Anyone.</span>'; };
     }});
 }
 const busHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -19188,13 +19207,13 @@ function boardOpen(){
   root.innerHTML = `<div class="board" role="dialog" aria-modal="true" aria-labelledby="bd-title">
     <div class="bd-top">
       <h2 id="bd-title" class="bd-t">${ico('dice', 24)} Board problem</h2>
-      <details class="bd-dd"><summary class="btn sm" aria-label="Units"><span id="bd-units-l"></span> ▾</summary><div class="bd-pop"><div class="flex gap-2 mb-1"><button class="btn sm" data-act="bd-all" data-k="topics">All</button><button class="btn sm" data-act="bd-none" data-k="topics">None</button></div><div class="bd-list">${bdChecks('topics', topics.map(([t, n]) => [t, t, n]), m.topics)}</div></div></details>
-      <details class="bd-dd"><summary class="btn sm">Kinds, heat, units ▾</summary><div class="bd-pop"><div class="fld-l">Kinds of questions</div>${bdChecks('kinds', BD_KINDS.map(([k, l]) => [k, l, kindN(k)]).filter(x => x[2]), m.kinds)}<div class="fld-l mt-2">Heat level</div>${bdChecks('heat', LEVELS.map(l => [l, LEVEL_LABEL[l], heatN(l), `<span class="lvl lvl-${l}">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>`]).concat([['', 'No heat level', heatN('')]]), m.heat)}<div class="fld-l mt-2">Answers</div><label class="tog" title="Hide the units after the answer blanks so students have to supply them"><input type="checkbox" id="bd-nounits"${m.hideUnits ? ' checked' : ''}><span>Students supply the units</span></label></div></details>
+      <details class="bd-dd"><summary class="btn sm" aria-label="Units"><span id="bd-units-l"></span> <span class="caret" aria-hidden="true"></span></summary><div class="bd-pop"><div class="flex gap-2 mb-1"><button class="btn sm" data-act="bd-all" data-k="topics">All</button><button class="btn sm" data-act="bd-none" data-k="topics">None</button></div><div class="bd-list">${bdChecks('topics', topics.map(([t, n]) => [t, t, n]), m.topics)}</div></div></details>
+      <details class="bd-dd"><summary class="btn sm">Kinds, heat, units <span class="caret" aria-hidden="true"></span></summary><div class="bd-pop"><div class="fld-l">Kinds of questions</div>${bdChecks('kinds', BD_KINDS.map(([k, l]) => [k, l, kindN(k)]).filter(x => x[2]), m.kinds)}<div class="fld-l mt-2">Heat level</div>${bdChecks('heat', LEVELS.map(l => [l, LEVEL_LABEL[l], heatN(l), `<span class="lvl lvl-${l}">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>`]).concat([['', 'No heat level', heatN('')]]), m.heat)}<div class="fld-l mt-2">Answers</div><label class="tog" title="Hide the units after the answer blanks so students have to supply them"><input type="checkbox" id="bd-nounits"${m.hideUnits ? ' checked' : ''}><span>Students supply the units</span></label></div></details>
       <label class="flex items-center gap-1 text-[13px]">Class <select class="inp" id="bd-course" style="width:auto;padding:3px 6px;font-size:13px"><option value="">Any (no hints)</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${m.course === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select></label>
       <span id="bd-count" class="help"></span>
       <span class="ml-auto flex gap-1 items-center">
         <div id="bd-tm" class="bd-tm" hidden></div>
-        <details class="bd-dd bd-dd-r"><summary class="btn sm" title="Countdown timer">⏱ Timer ▾</summary><div class="bd-pop bd-tpop">${bdTimerMenuHTML()}</div></details>
+        <details class="bd-dd bd-dd-r"><summary class="btn sm" title="Countdown timer">⏱ Timer <span class="caret" aria-hidden="true"></span></summary><div class="bd-pop bd-tpop">${bdTimerMenuHTML()}</div></details>
         <button class="btn sm" data-act="bd-size" data-d="-1" aria-label="Smaller text" title="Smaller text (−). Text fits the screen on its own; this nudges it.">A−</button><button class="btn sm" data-act="bd-size" data-d="1" aria-label="Larger text" title="Larger text (+)">A+</button><button class="btn sm" id="bd-fit-btn" data-act="bd-size" data-d="0" title="Back to the size that fits the screen" hidden>Fit</button>
         <button class="btn sm" data-act="bd-full" title="Full screen (F)">${ico('expand', 15)} Full screen</button>
         <button class="btn sm" data-act="bd-close" title="Close (Esc)">✕ Close</button></span>
@@ -19209,7 +19228,7 @@ function boardOpen(){
       <button class="btn" id="bd-ans-btn" data-act="bd-ans" aria-pressed="false"></button>
       ${S.rosters.some(r => r.students.length) ? '<button class="btn" data-act="bd-pick" title="Pick a random student to answer (no repeats until everyone has had a turn)">' + ico('target', 16) + ' Pick a student</button>' : ''}
       <button class="btn" id="bd-tally-btn" data-act="bd-tally" aria-pressed="false" title="Count the class’s answers, no names (T)">Class tally <kbd>T</kbd></button>
-      <details class="bd-dd bd-dd-up"><summary class="btn">More ▾</summary><div class="bd-pop">
+      <details class="bd-dd bd-dd-up"><summary class="btn">More <span class="caret" aria-hidden="true"></span></summary><div class="bd-pop">
         <button class="btn" data-act="bell" title="Three quick review problems, picked from what your classes missed">${ico('bell', 16)} Bell ringer…</button>
         <button class="btn" id="bd-slips-btn" data-act="bd-slips" title="Print this problem as exit-ticket slips, each with its own numbers, plus a key">${ico('printer', 16)} Exit tickets…</button></div></details>
     </div>
@@ -20675,6 +20694,57 @@ html.pr-lock:has(> body.pr-body){overflow:hidden!important}
 /* Teacher side: build the practice set, share it as a link or a file */
 const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank'];
 const GC_MAX = 2024; // Google Classroom refuses a link longer than this (its limit for a link attachment)
+/* ---------- Short practice links ----------
+   A practice page too big for a link (lots of the teacher's own problems, pictures) is kept in the teacher's own Google Sheet,
+   and the link only names it: #practice=@id~script[~domain]. Any mix of problems then fits in Google Classroom. */
+const PL_GS = String.raw`
+// ---------- Short practice links: a practice page too big for a link is kept here, and the link only names it ----------
+const PLINK = 'Practice links';
+const PLHEAD = ['Saved', 'Link id', 'Practice page', 'Part', 'Parts', 'Data'];
+const PL_ID_ = /^[a-z0-9]{8,24}$/, PL_D_ = /^[\w-]+$/;
+function plinkPut_(d){
+  const id = String(d.id || ''), data = String(d.d || '');
+  if (!PL_ID_.test(id) || !data || data.length > 4000000 || !PL_D_.test(data)) return {ok:false, why:'bad'};
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const s = sheet_(PLINK, PLHEAD), n = s.getLastRow();
+    if (n > 1){ const ids = s.getRange(2, 2, n - 1, 1).getValues(); for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === id) s.deleteRow(i + 2); }
+    const parts = []; for (let i = 0; i < data.length; i += CHUNK) parts.push(data.slice(i, i + CHUNK));
+    const now = new Date(); put_(s, parts.map((p, i) => [now, id, clean_(d.title, 120), i, parts.length, "'" + p]));
+    return {ok:true, id:id, n:parts.length};
+  } finally { lock.releaseLock(); }
+}
+function plink_(p){
+  const id = String(p.id || ''); if (!PL_ID_.test(id)) return {ok:false, app:'physgen-ratings', v:VERSION, why:'bad'};
+  const s = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PLINK), n = s ? s.getLastRow() : 0;
+  if (n < 2) return {ok:false, app:'physgen-ratings', v:VERSION, why:'gone'};
+  const rows = s.getRange(2, 2, n - 1, 5).getValues().filter(r => String(r[0]) === id).sort((a, b) => a[2] - b[2]);
+  if (!rows.length) return {ok:false, app:'physgen-ratings', v:VERSION, why:'gone'};
+  return {ok:true, app:'physgen-ratings', v:VERSION, d:rows.map(r => plain_(r[4])).join('')};
+}
+`;
+const PL_NEED = 5;
+const plId = code => (pracCode(code) + pracCode(code.slice(code.length >> 1)) + pracCode(String(code.length))).slice(0, 16);
+function plLink(id, url){ const m = String(url).match(/^https:\/\/script\.google\.com\/(?:a\/macros\/([\w.-]+)|macros)\/s\/([\w-]+)\/exec$/), base = siteURL(); if (!m || !base) return ''; return base + '#practice=@' + id + '~' + m[2] + (m[1] ? '~' + m[1] : ''); }
+// Keep the page in the sheet and give back the short link, or {need:'setup'|'update', v} when the sheet isn't ready
+async function plShort(code, title){
+  const url = heatURL(); if (!url) return {need:'setup'};
+  const v = await busVersion(url); if (v < PL_NEED) return {need:'update', v, url};
+  const id = plId(code);
+  try { await busPost(url, {app:'physgen', a:'plink', id, d:code, title:String(title || '').slice(0, 120)}); } catch {}
+  for (let i = 0; i < 8; i++){ await new Promise(r => setTimeout(r, i ? 1500 : 700)); try { const j = await busGet(url, {a:'pl', id}); if (j && j.ok && j.d === code) return {link:plLink(id, url)}; } catch {} }
+  return {err:'The sheet didn’t save it. Check your internet connection and try again.'};
+}
+// The student's side: a short link fetches the page from the teacher's sheet; a full link already holds it
+async function plOpen(h, rootEl){
+  const m = String(h).match(/^@([a-z0-9]{8,24})~([\w-]+)(?:~([\w.-]+))?$/); if (!m) return h;
+  if (rootEl) rootEl.innerHTML = '<main class="pr-card"><p class="m0">Loading your practice page…</p></main>';
+  const url = 'https://script.google.com/' + (m[3] ? 'a/macros/' + m[3] : 'macros') + '/s/' + m[2] + '/exec';
+  for (let i = 0; i < 3; i++){ try { const j = await busGet(url, {a:'pl', id:m[1]}); if (j && j.ok && j.d) return j.d; if (j && j.why === 'gone') break; } catch {} await new Promise(r => setTimeout(r, 1200)); }
+  throw new Error('gone');
+}
+const plFixHTML = w => !w ? '' : `<div class="ok-box pp-fix flex flex-wrap items-center gap-2"><span class="flex-1"><b>Or get a short link that fits.</b> ${w.need === 'setup' ? 'PhysGen keeps the problems in a Google Sheet you own, and the link only names them. Setting up the sheet takes about 5 minutes, once, and it also gives you ratings, mistake reports and live progress.' : w.need === 'update' ? 'Your Google Sheet can keep the problems so the link only names them. Its script needs a 2-minute update first.' : esc(w.err || 'The sheet didn’t answer.')}</span><button class="btn primary sm" data-mi-v="short">${w.need === 'setup' ? 'Set up the sheet' : w.need === 'update' ? 'Update the sheet' : 'Try again'}</button></div>`;
+const plNote = (len) => `<span class="pp-fit">${ico('check', 15)} Short link: the problems are kept in your Google Sheet, so it fits in Google Classroom however many you pick (${len.toLocaleString()} characters).</span>`;
 // What to tell the teacher when a link is over that limit
 const gcFitNote = len => `<span class="pp-fit">${ico('check', 15)} ${len.toLocaleString()} characters. Fits in Google Classroom, which takes links up to 2,024.</span>`;
 const gcLongNote = (len, own) => { const mine = own.filter(x => !x.edited).length, ed = own.length - mine, list = own.slice().sort((a, b) => b.n - a.n);
@@ -20794,7 +20864,7 @@ function practiceData(qs, o){
   const items = qs.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type)).map(q => {
     const id = String(q.id), code = pracCode(id), coded = pracCodes().get(code) === id;
     if (o.forLink && pracUnchanged(q)){ if (coded){ refs += code; return 0; } return id; }
-    const c = practiceClean(q), bigImg = x => { if (o.forLink && x.image && /^data:/.test(x.image.src || '') && x.image.src.length > 40000) x.image = {mode:'none', src:''}; return x; };
+    const c = practiceClean(q), bigImg = x => { if (o.forLink && !o.keepImg && x.image && /^data:/.test(x.image.src || '') && x.image.src.length > 40000){ x.image = {mode:'none', src:''}; o.dropped = (o.dropped || 0) + 1; } return x; };
     bigImg(c);
     if (o.forLink && pracCatalog().has(id)){
       try { const a = pracBase(id), b = bigImg(practiceClean(normalizeQuestion(clone(q)))), d = pracDiff(a, b), n = d === undefined ? 0 : JSON.stringify(d).length;
@@ -20970,7 +21040,8 @@ async function practiceDialog(units, edit){
   S.meta.practiceSets = [rec].concat((S.meta.practiceSets || []).filter(x => x.sid !== rec.sid)).slice(0, 40); saveSoon();
   const lo = Object.assign({forLink:true}, o), dataFile = practiceData(qs, o), dataLink = practiceData(qs, lo);
   if (!dataFile.items.length){ toast('None of those questions can be practiced online', 'error'); return; }
-  const code = await packPractice(dataLink), base = siteURL(), link = base ? `${base}#practice=${code}` : '', own = lo.big || [];
+  const code = await packPractice(dataLink), base = siteURL(), own = lo.big || []; let link = base ? `${base}#practice=${code}` : '', short = false, shortWhy = null;
+  if (link.length > GC_MAX || lo.dropped){ toast('Making a short link through your Google Sheet…'); const big = await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o))), s = await plShort(big, r.title); if (s.link){ link = s.link; short = true; } else shortWhy = s; }
   const fname = r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) + '.html';
   await modal({title:upd ? 'Your practice page is updated' : 'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
     ${upd ? `<div class="ok-box"><b>Post this new link in place of the old one.</b> ${keep ? 'Students who already started keep their progress when they open it.' : 'You switched between an assignment and a practice set, so students start fresh on the new link.'} The old link still works, with the old problems. You can edit this page again any time from <b>Your practice pages</b>.</div>` : ''}
@@ -20980,17 +21051,22 @@ async function practiceDialog(units, edit){
     ${r.group ? '<p class="m-0">Students choose <b>On my own</b> or <b>With a group</b>. A group types one shared code (the page can make one), and everyone in it gets the same problems with the same numbers.</p>' : ''}
     <p class="m-0"><b>${dataFile.items.length} questions</b> in ${new Set(dataFile.items.map(q => q.topic)).size} topic${new Set(dataFile.items.map(q => q.topic)).size === 1 ? '' : 's'}. Share it either way:</p>
     <div class="boxrow"><b>1. A link</b><span class="help">Post it in Google Classroom as Material, or send it by email. It opens PhysGen in practice mode, and students never see your bank or grades.${link ? '' : ' It needs your site’s web address (for example your GitHub Pages address), because this preview can’t be shared.'}</span>
-      ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button></div>${link.length > GC_MAX ? gcLongNote(link.length, own) : gcFitNote(link.length)}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://yourname.github.io/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
+      ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button></div>${short ? plNote(link.length) : link.length > GC_MAX ? gcLongNote(link.length, own) + plFixHTML(shortWhy) : gcFitNote(link.length) + (lo.dropped ? `<div class="warn-box pp-long"><b>${lo.dropped === 1 ? 'One picture is' : lo.dropped + ' pictures are'} too big for a link, so students won’t see ${lo.dropped === 1 ? 'it' : 'them'}.</b> A short link through your Google Sheet keeps every picture.</div>` + plFixHTML(shortWhy) : '')}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://yourname.github.io/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
     ${r.assign && link ? `<div class="boxrow" id="pp-set-row"><b>Also: the same set with no certificate</b><span class="help">Same problems and settings, but no name or certificate. It goes through every problem once, then shows how the student did. Good for review before a test.</span><div class="flex flex-wrap items-center gap-2">${+r.opts.skips >= 0 ? `<label class="tog"><span>Skips</span><select class="inp" id="pp-set-skip" style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px"><option value="-1" selected>Unlimited</option><option value="same">Same as the assignment (${+r.opts.skips === 0 ? 'none' : +r.opts.skips})</option></select></label>` : ''}<button class="btn sm" data-mi-v="mkset">Make the no-certificate version</button></div></div>` : ''}
     <div class="boxrow"><b>2. A file</b><span class="help">One HTML file that works offline. Upload it to Google Drive or your LMS as an attachment students download and open in a browser.${framed ? ' Downloads are blocked in this preview; use the site itself to download.' : ''}</span><div><button class="btn sm" data-mi-v="file">Download ${esc(fname)}</button></div></div></div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = async () => { const v = b.dataset.miV;
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
       if (v === 'try') window.open(link, '_blank');
+      if (v === 'short'){ const w = shortWhy || {}; if (w.need === 'setup'){ if (!await heatSetupDialog()) return; } else if (w.need === 'update'){ await busUpdateDialog(w.url, w.v, PL_NEED, 'short practice links'); }
+        b.disabled = true; b.textContent = 'Making the short link…'; const big = await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o))), s = await plShort(big, r.title); b.disabled = false; b.textContent = 'Make a short link';
+        if (s.link){ link = s.link; short = true; const t = $('#pp-link', root); if (t) t.value = link; $$('#pp-link ~ .pp-fit', root).forEach(x => x.remove()); const ln = $('.pp-long', root), fx = $('.pp-fix', root); if (ln) ln.outerHTML = plNote(link.length); if (fx) fx.remove(); toast('Short link ready. It fits in Google Classroom.', 'success'); }
+        else { shortWhy = s; toast(s.err || (s.need === 'update' ? 'The sheet still needs the update. Follow the steps, then try again.' : 'Set up your Google Sheet first'), 'error'); } }
       if (v === 'live'){ const d = $('[data-mi="0"]', root); if (d) d.click(); setTimeout(() => progGo(o.id), 60); }
       if (v === 'gc'){ if (link.length > GC_MAX){ const w = $('.pp-long', root); if (w) w.scrollIntoView({block:'center', behavior:'smooth'}); toast('This link is too long for Google Classroom. The note under it says what to do.', 'error'); } else window.open('https://classroom.google.com/share?url=' + encodeURIComponent(link), '_blank', 'noopener'); }
       if (v === 'file'){ if (!download(fname, practiceFileHTML(dataFile), 'text/html')) toast('Download blocked here', 'error'); }
-      if (v === 'mkset'){ const skS = $('#pp-set-skip', root), unl = !skS || skS.value === '-1', o2 = Object.assign({}, o, {assign:null, mode:'set', id:hashStr(o.id + '|set' + (unl ? '' : '|same')), opts:Object.assign({}, o.opts, unl ? {skips:-1, skip:true} : {})}), link2 = `${base}#practice=${await packPractice(practiceData(qs, Object.assign({forLink:true}, o2)))}`, row = $('#pp-set-row', root);
-        if (row){ row.innerHTML = `<b>Also: the same set with no certificate</b><span class="help">Post this one as Material for review. No name or certificate; it goes through every problem once${unl ? ', and students can skip as many as they like' : ''}.</span><textarea class="inp mono" id="pp-link2" readonly rows="3" style="font-size:12px">${esc(link2)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-x="c2">Copy link</button><button class="btn sm" data-x="t2">Try it</button><button class="btn sm" data-x="f2">Download as a file</button></div>${link2.length > GC_MAX ? gcLongNote(link2.length, own) : gcFitNote(link2.length)}`;
+      if (v === 'mkset'){ const skS = $('#pp-set-skip', root), unl = !skS || skS.value === '-1', o2 = Object.assign({}, o, {assign:null, mode:'set', id:hashStr(o.id + '|set' + (unl ? '' : '|same')), opts:Object.assign({}, o.opts, unl ? {skips:-1, skip:true} : {})}); let link2 = `${base}#practice=${await packPractice(practiceData(qs, Object.assign({forLink:true}, o2)))}`, row = $('#pp-set-row', root);
+        let short2 = false; if (link2.length > GC_MAX){ const s2 = await plShort(await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o2))), r.title + ' (review)'); if (s2.link){ link2 = s2.link; short2 = true; } }
+        if (row){ row.innerHTML = `<b>Also: the same set with no certificate</b><span class="help">Post this one as Material for review. No name or certificate; it goes through every problem once${unl ? ', and students can skip as many as they like' : ''}.</span><textarea class="inp mono" id="pp-link2" readonly rows="3" style="font-size:12px">${esc(link2)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-x="c2">Copy link</button><button class="btn sm" data-x="t2">Try it</button><button class="btn sm" data-x="f2">Download as a file</button></div>${short2 ? plNote(link2.length) : link2.length > GC_MAX ? gcLongNote(link2.length, own) : gcFitNote(link2.length)}`;
           row.querySelector('[data-x=c2]').onclick = async () => toast(await copyText(link2) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
           row.querySelector('[data-x=t2]').onclick = () => window.open(link2, '_blank');
           row.querySelector('[data-x=f2]').onclick = () => { if (!download(fname.replace(/\.html$/, '-review.html'), practiceFileHTML(practiceData(qs, o2)), 'text/html')) toast('Download blocked here', 'error'); };
@@ -21023,7 +21099,7 @@ if (PRACTICE_LINK){
     document.body.classList.add('pr-body'); [...document.body.children].forEach(el => { if (el.tagName !== 'SCRIPT') el.hidden = true; });
     const st = document.createElement('style'); st.textContent = PRACTICE_CSS; document.head.appendChild(st);
     const rootEl = document.createElement('div'); rootEl.id = 'pr-root'; document.body.appendChild(rootEl);
-    unpackPractice(location.hash.slice(10)).then(d => { document.title = d.title || 'Practice'; const n0 = (d.items || []).length; d.items = practiceResolve(d); delete d.r; if (typeof d.rt === 'string' && /^~[\w-]+$/.test(d.rt)) d.rt = 'https://script.google.com/macros/s/' + d.rt.slice(1) + '/exec';
+    plOpen(location.hash.slice(10), rootEl).then(code => unpackPractice(code)).then(d => { document.title = d.title || 'Practice'; const n0 = (d.items || []).length; d.items = practiceResolve(d); delete d.r; if (typeof d.rt === 'string' && /^~[\w-]+$/.test(d.rt)) d.rt = 'https://script.google.com/macros/s/' + d.rt.slice(1) + '/exec';
       if (n0 && !d.items.length){ rootEl.innerHTML = '<main class="pr-card"><b>The problems in this link aren’t in this version of PhysGen.</b><p>Ask your teacher for a new link.</p></main>'; return; }
       practiceRun(d, rootEl); })
       .catch(() => { rootEl.innerHTML = '<main class="pr-card"><b>This practice link is incomplete.</b><p>Ask your teacher for the link again. If it came through email, the link may have been cut off.</p></main>'; });

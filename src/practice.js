@@ -792,6 +792,57 @@ html.pr-lock:has(> body.pr-body){overflow:hidden!important}
 /* Teacher side: build the practice set, share it as a link or a file */
 const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank'];
 const GC_MAX = 2024; // Google Classroom refuses a link longer than this (its limit for a link attachment)
+/* ---------- Short practice links ----------
+   A practice page too big for a link (lots of the teacher's own problems, pictures) is kept in the teacher's own Google Sheet,
+   and the link only names it: #practice=@id~script[~domain]. Any mix of problems then fits in Google Classroom. */
+const PL_GS = String.raw`
+// ---------- Short practice links: a practice page too big for a link is kept here, and the link only names it ----------
+const PLINK = 'Practice links';
+const PLHEAD = ['Saved', 'Link id', 'Practice page', 'Part', 'Parts', 'Data'];
+const PL_ID_ = /^[a-z0-9]{8,24}$/, PL_D_ = /^[\w-]+$/;
+function plinkPut_(d){
+  const id = String(d.id || ''), data = String(d.d || '');
+  if (!PL_ID_.test(id) || !data || data.length > 4000000 || !PL_D_.test(data)) return {ok:false, why:'bad'};
+  const lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    const s = sheet_(PLINK, PLHEAD), n = s.getLastRow();
+    if (n > 1){ const ids = s.getRange(2, 2, n - 1, 1).getValues(); for (let i = ids.length - 1; i >= 0; i--) if (String(ids[i][0]) === id) s.deleteRow(i + 2); }
+    const parts = []; for (let i = 0; i < data.length; i += CHUNK) parts.push(data.slice(i, i + CHUNK));
+    const now = new Date(); put_(s, parts.map((p, i) => [now, id, clean_(d.title, 120), i, parts.length, "'" + p]));
+    return {ok:true, id:id, n:parts.length};
+  } finally { lock.releaseLock(); }
+}
+function plink_(p){
+  const id = String(p.id || ''); if (!PL_ID_.test(id)) return {ok:false, app:'physgen-ratings', v:VERSION, why:'bad'};
+  const s = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(PLINK), n = s ? s.getLastRow() : 0;
+  if (n < 2) return {ok:false, app:'physgen-ratings', v:VERSION, why:'gone'};
+  const rows = s.getRange(2, 2, n - 1, 5).getValues().filter(r => String(r[0]) === id).sort((a, b) => a[2] - b[2]);
+  if (!rows.length) return {ok:false, app:'physgen-ratings', v:VERSION, why:'gone'};
+  return {ok:true, app:'physgen-ratings', v:VERSION, d:rows.map(r => plain_(r[4])).join('')};
+}
+`;
+const PL_NEED = 5;
+const plId = code => (pracCode(code) + pracCode(code.slice(code.length >> 1)) + pracCode(String(code.length))).slice(0, 16);
+function plLink(id, url){ const m = String(url).match(/^https:\/\/script\.google\.com\/(?:a\/macros\/([\w.-]+)|macros)\/s\/([\w-]+)\/exec$/), base = siteURL(); if (!m || !base) return ''; return base + '#practice=@' + id + '~' + m[2] + (m[1] ? '~' + m[1] : ''); }
+// Keep the page in the sheet and give back the short link, or {need:'setup'|'update', v} when the sheet isn't ready
+async function plShort(code, title){
+  const url = heatURL(); if (!url) return {need:'setup'};
+  const v = await busVersion(url); if (v < PL_NEED) return {need:'update', v, url};
+  const id = plId(code);
+  try { await busPost(url, {app:'physgen', a:'plink', id, d:code, title:String(title || '').slice(0, 120)}); } catch {}
+  for (let i = 0; i < 8; i++){ await new Promise(r => setTimeout(r, i ? 1500 : 700)); try { const j = await busGet(url, {a:'pl', id}); if (j && j.ok && j.d === code) return {link:plLink(id, url)}; } catch {} }
+  return {err:'The sheet didn’t save it. Check your internet connection and try again.'};
+}
+// The student's side: a short link fetches the page from the teacher's sheet; a full link already holds it
+async function plOpen(h, rootEl){
+  const m = String(h).match(/^@([a-z0-9]{8,24})~([\w-]+)(?:~([\w.-]+))?$/); if (!m) return h;
+  if (rootEl) rootEl.innerHTML = '<main class="pr-card"><p class="m0">Loading your practice page…</p></main>';
+  const url = 'https://script.google.com/' + (m[3] ? 'a/macros/' + m[3] : 'macros') + '/s/' + m[2] + '/exec';
+  for (let i = 0; i < 3; i++){ try { const j = await busGet(url, {a:'pl', id:m[1]}); if (j && j.ok && j.d) return j.d; if (j && j.why === 'gone') break; } catch {} await new Promise(r => setTimeout(r, 1200)); }
+  throw new Error('gone');
+}
+const plFixHTML = w => !w ? '' : `<div class="ok-box pp-fix flex flex-wrap items-center gap-2"><span class="flex-1"><b>Or get a short link that fits.</b> ${w.need === 'setup' ? 'PhysGen keeps the problems in a Google Sheet you own, and the link only names them. Setting up the sheet takes about 5 minutes, once, and it also gives you ratings, mistake reports and live progress.' : w.need === 'update' ? 'Your Google Sheet can keep the problems so the link only names them. Its script needs a 2-minute update first.' : esc(w.err || 'The sheet didn’t answer.')}</span><button class="btn primary sm" data-mi-v="short">${w.need === 'setup' ? 'Set up the sheet' : w.need === 'update' ? 'Update the sheet' : 'Try again'}</button></div>`;
+const plNote = (len) => `<span class="pp-fit">${ico('check', 15)} Short link: the problems are kept in your Google Sheet, so it fits in Google Classroom however many you pick (${len.toLocaleString()} characters).</span>`;
 // What to tell the teacher when a link is over that limit
 const gcFitNote = len => `<span class="pp-fit">${ico('check', 15)} ${len.toLocaleString()} characters. Fits in Google Classroom, which takes links up to 2,024.</span>`;
 const gcLongNote = (len, own) => { const mine = own.filter(x => !x.edited).length, ed = own.length - mine, list = own.slice().sort((a, b) => b.n - a.n);
@@ -911,7 +962,7 @@ function practiceData(qs, o){
   const items = qs.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type)).map(q => {
     const id = String(q.id), code = pracCode(id), coded = pracCodes().get(code) === id;
     if (o.forLink && pracUnchanged(q)){ if (coded){ refs += code; return 0; } return id; }
-    const c = practiceClean(q), bigImg = x => { if (o.forLink && x.image && /^data:/.test(x.image.src || '') && x.image.src.length > 40000) x.image = {mode:'none', src:''}; return x; };
+    const c = practiceClean(q), bigImg = x => { if (o.forLink && !o.keepImg && x.image && /^data:/.test(x.image.src || '') && x.image.src.length > 40000){ x.image = {mode:'none', src:''}; o.dropped = (o.dropped || 0) + 1; } return x; };
     bigImg(c);
     if (o.forLink && pracCatalog().has(id)){
       try { const a = pracBase(id), b = bigImg(practiceClean(normalizeQuestion(clone(q)))), d = pracDiff(a, b), n = d === undefined ? 0 : JSON.stringify(d).length;
@@ -1087,7 +1138,8 @@ async function practiceDialog(units, edit){
   S.meta.practiceSets = [rec].concat((S.meta.practiceSets || []).filter(x => x.sid !== rec.sid)).slice(0, 40); saveSoon();
   const lo = Object.assign({forLink:true}, o), dataFile = practiceData(qs, o), dataLink = practiceData(qs, lo);
   if (!dataFile.items.length){ toast('None of those questions can be practiced online', 'error'); return; }
-  const code = await packPractice(dataLink), base = siteURL(), link = base ? `${base}#practice=${code}` : '', own = lo.big || [];
+  const code = await packPractice(dataLink), base = siteURL(), own = lo.big || []; let link = base ? `${base}#practice=${code}` : '', short = false, shortWhy = null;
+  if (link.length > GC_MAX || lo.dropped){ toast('Making a short link through your Google Sheet…'); const big = await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o))), s = await plShort(big, r.title); if (s.link){ link = s.link; short = true; } else shortWhy = s; }
   const fname = r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) + '.html';
   await modal({title:upd ? 'Your practice page is updated' : 'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
     ${upd ? `<div class="ok-box"><b>Post this new link in place of the old one.</b> ${keep ? 'Students who already started keep their progress when they open it.' : 'You switched between an assignment and a practice set, so students start fresh on the new link.'} The old link still works, with the old problems. You can edit this page again any time from <b>Your practice pages</b>.</div>` : ''}
@@ -1097,17 +1149,22 @@ async function practiceDialog(units, edit){
     ${r.group ? '<p class="m-0">Students choose <b>On my own</b> or <b>With a group</b>. A group types one shared code (the page can make one), and everyone in it gets the same problems with the same numbers.</p>' : ''}
     <p class="m-0"><b>${dataFile.items.length} questions</b> in ${new Set(dataFile.items.map(q => q.topic)).size} topic${new Set(dataFile.items.map(q => q.topic)).size === 1 ? '' : 's'}. Share it either way:</p>
     <div class="boxrow"><b>1. A link</b><span class="help">Post it in Google Classroom as Material, or send it by email. It opens PhysGen in practice mode, and students never see your bank or grades.${link ? '' : ' It needs your site’s web address (for example your GitHub Pages address), because this preview can’t be shared.'}</span>
-      ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button></div>${link.length > GC_MAX ? gcLongNote(link.length, own) : gcFitNote(link.length)}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://yourname.github.io/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
+      ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button></div>${short ? plNote(link.length) : link.length > GC_MAX ? gcLongNote(link.length, own) + plFixHTML(shortWhy) : gcFitNote(link.length) + (lo.dropped ? `<div class="warn-box pp-long"><b>${lo.dropped === 1 ? 'One picture is' : lo.dropped + ' pictures are'} too big for a link, so students won’t see ${lo.dropped === 1 ? 'it' : 'them'}.</b> A short link through your Google Sheet keeps every picture.</div>` + plFixHTML(shortWhy) : '')}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://yourname.github.io/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
     ${r.assign && link ? `<div class="boxrow" id="pp-set-row"><b>Also: the same set with no certificate</b><span class="help">Same problems and settings, but no name or certificate. It goes through every problem once, then shows how the student did. Good for review before a test.</span><div class="flex flex-wrap items-center gap-2">${+r.opts.skips >= 0 ? `<label class="tog"><span>Skips</span><select class="inp" id="pp-set-skip" style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px"><option value="-1" selected>Unlimited</option><option value="same">Same as the assignment (${+r.opts.skips === 0 ? 'none' : +r.opts.skips})</option></select></label>` : ''}<button class="btn sm" data-mi-v="mkset">Make the no-certificate version</button></div></div>` : ''}
     <div class="boxrow"><b>2. A file</b><span class="help">One HTML file that works offline. Upload it to Google Drive or your LMS as an attachment students download and open in a browser.${framed ? ' Downloads are blocked in this preview; use the site itself to download.' : ''}</span><div><button class="btn sm" data-mi-v="file">Download ${esc(fname)}</button></div></div></div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = async () => { const v = b.dataset.miV;
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
       if (v === 'try') window.open(link, '_blank');
+      if (v === 'short'){ const w = shortWhy || {}; if (w.need === 'setup'){ if (!await heatSetupDialog()) return; } else if (w.need === 'update'){ await busUpdateDialog(w.url, w.v, PL_NEED, 'short practice links'); }
+        b.disabled = true; b.textContent = 'Making the short link…'; const big = await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o))), s = await plShort(big, r.title); b.disabled = false; b.textContent = 'Make a short link';
+        if (s.link){ link = s.link; short = true; const t = $('#pp-link', root); if (t) t.value = link; $$('#pp-link ~ .pp-fit', root).forEach(x => x.remove()); const ln = $('.pp-long', root), fx = $('.pp-fix', root); if (ln) ln.outerHTML = plNote(link.length); if (fx) fx.remove(); toast('Short link ready. It fits in Google Classroom.', 'success'); }
+        else { shortWhy = s; toast(s.err || (s.need === 'update' ? 'The sheet still needs the update. Follow the steps, then try again.' : 'Set up your Google Sheet first'), 'error'); } }
       if (v === 'live'){ const d = $('[data-mi="0"]', root); if (d) d.click(); setTimeout(() => progGo(o.id), 60); }
       if (v === 'gc'){ if (link.length > GC_MAX){ const w = $('.pp-long', root); if (w) w.scrollIntoView({block:'center', behavior:'smooth'}); toast('This link is too long for Google Classroom. The note under it says what to do.', 'error'); } else window.open('https://classroom.google.com/share?url=' + encodeURIComponent(link), '_blank', 'noopener'); }
       if (v === 'file'){ if (!download(fname, practiceFileHTML(dataFile), 'text/html')) toast('Download blocked here', 'error'); }
-      if (v === 'mkset'){ const skS = $('#pp-set-skip', root), unl = !skS || skS.value === '-1', o2 = Object.assign({}, o, {assign:null, mode:'set', id:hashStr(o.id + '|set' + (unl ? '' : '|same')), opts:Object.assign({}, o.opts, unl ? {skips:-1, skip:true} : {})}), link2 = `${base}#practice=${await packPractice(practiceData(qs, Object.assign({forLink:true}, o2)))}`, row = $('#pp-set-row', root);
-        if (row){ row.innerHTML = `<b>Also: the same set with no certificate</b><span class="help">Post this one as Material for review. No name or certificate; it goes through every problem once${unl ? ', and students can skip as many as they like' : ''}.</span><textarea class="inp mono" id="pp-link2" readonly rows="3" style="font-size:12px">${esc(link2)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-x="c2">Copy link</button><button class="btn sm" data-x="t2">Try it</button><button class="btn sm" data-x="f2">Download as a file</button></div>${link2.length > GC_MAX ? gcLongNote(link2.length, own) : gcFitNote(link2.length)}`;
+      if (v === 'mkset'){ const skS = $('#pp-set-skip', root), unl = !skS || skS.value === '-1', o2 = Object.assign({}, o, {assign:null, mode:'set', id:hashStr(o.id + '|set' + (unl ? '' : '|same')), opts:Object.assign({}, o.opts, unl ? {skips:-1, skip:true} : {})}); let link2 = `${base}#practice=${await packPractice(practiceData(qs, Object.assign({forLink:true}, o2)))}`, row = $('#pp-set-row', root);
+        let short2 = false; if (link2.length > GC_MAX){ const s2 = await plShort(await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o2))), r.title + ' (review)'); if (s2.link){ link2 = s2.link; short2 = true; } }
+        if (row){ row.innerHTML = `<b>Also: the same set with no certificate</b><span class="help">Post this one as Material for review. No name or certificate; it goes through every problem once${unl ? ', and students can skip as many as they like' : ''}.</span><textarea class="inp mono" id="pp-link2" readonly rows="3" style="font-size:12px">${esc(link2)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-x="c2">Copy link</button><button class="btn sm" data-x="t2">Try it</button><button class="btn sm" data-x="f2">Download as a file</button></div>${short2 ? plNote(link2.length) : link2.length > GC_MAX ? gcLongNote(link2.length, own) : gcFitNote(link2.length)}`;
           row.querySelector('[data-x=c2]').onclick = async () => toast(await copyText(link2) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
           row.querySelector('[data-x=t2]').onclick = () => window.open(link2, '_blank');
           row.querySelector('[data-x=f2]').onclick = () => { if (!download(fname.replace(/\.html$/, '-review.html'), practiceFileHTML(practiceData(qs, o2)), 'text/html')) toast('Download blocked here', 'error'); };
@@ -1140,7 +1197,7 @@ if (PRACTICE_LINK){
     document.body.classList.add('pr-body'); [...document.body.children].forEach(el => { if (el.tagName !== 'SCRIPT') el.hidden = true; });
     const st = document.createElement('style'); st.textContent = PRACTICE_CSS; document.head.appendChild(st);
     const rootEl = document.createElement('div'); rootEl.id = 'pr-root'; document.body.appendChild(rootEl);
-    unpackPractice(location.hash.slice(10)).then(d => { document.title = d.title || 'Practice'; const n0 = (d.items || []).length; d.items = practiceResolve(d); delete d.r; if (typeof d.rt === 'string' && /^~[\w-]+$/.test(d.rt)) d.rt = 'https://script.google.com/macros/s/' + d.rt.slice(1) + '/exec';
+    plOpen(location.hash.slice(10), rootEl).then(code => unpackPractice(code)).then(d => { document.title = d.title || 'Practice'; const n0 = (d.items || []).length; d.items = practiceResolve(d); delete d.r; if (typeof d.rt === 'string' && /^~[\w-]+$/.test(d.rt)) d.rt = 'https://script.google.com/macros/s/' + d.rt.slice(1) + '/exec';
       if (n0 && !d.items.length){ rootEl.innerHTML = '<main class="pr-card"><b>The problems in this link aren’t in this version of PhysGen.</b><p>Ask your teacher for a new link.</p></main>'; return; }
       practiceRun(d, rootEl); })
       .catch(() => { rootEl.innerHTML = '<main class="pr-card"><b>This practice link is incomplete.</b><p>Ask your teacher for the link again. If it came through email, the link may have been cut off.</p></main>'; });

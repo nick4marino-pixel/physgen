@@ -275,12 +275,19 @@ window.addEventListener('popstate', () => {
   } finally { NAV.pop = false; }
   saveSoon();
 });
+// The bank keeps its list and editor when nothing it shows has changed, so coming back to it is instant
+let BANK_SIG = '';
+// Section tabs switch as the mouse goes down, not when it comes back up: it feels instant
+document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-act="ws"]'); if (!b || e.button !== 0 || e.pointerType === 'touch' || b.disabled) return; b._pd = Date.now(); setWs(b.dataset.ws); });
+function bankSig(){ try { const d = S.diagrams || []; return seedHash(JSON.stringify(S.bank)) + '|' + JSON.stringify([S.ui.selId, S.ui.search, S.ui.ftype, S.ui.ftopic, S.ui.flevel, S.ui.fuse, S.ui.qgroup, S.ui.qsort, S.ui.qcol, S.config.selected, S.config.levelSet, S.config.courseLevel, (S.history || []).length, S.meta.courses, S.meta.homeCourse, S.meta.courseUnits, S.meta.perCourse, (S.meta.ai || {}).provider, d.length, d.reduce((a, x) => String(x.updated || '') > a ? String(x.updated) : a, ''), S.ui.simple, COURSE_LEVELS.length]); } catch { return String(Math.random()); } }
 function setWs(ws){
+  const prevWs = S.ui.ws; if (prevWs === 'bank' && ws !== 'bank' && !ED.q) BANK_SIG = bankSig();
+  if (prevWs !== ws){ const el = $('#ws-' + ws); if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches){ el.classList.remove('ws-in'); void el.offsetWidth; el.classList.add('ws-in'); } }
   S.ui.ws = ws; const fb = $('#fieldbar'); if (fb) fb.hidden = true;
   ['home','bank','gen','games','grade','lib','data','draw'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const ms = $('#main-start'); if (ms) ms.dataset.ws = ws;
   navShow(ws); navSync();
-  if (ws === 'gen'){ if (S.dirty && $('#preview')){ $('#preview').innerHTML = skPaper(); requestAnimationFrame(() => setTimeout(() => { if (S.ui.ws === 'gen'){ if (S.dirty) regen(); renderGen(); } }, 0)); } else { if (S.dirty) regen(); renderGen(); } } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else if (ws === 'games') renderGames(); else renderBank();
+  if (ws === 'gen'){ if (S.dirty && $('#preview')){ $('#preview').innerHTML = skPaper(); requestAnimationFrame(() => setTimeout(() => { if (S.ui.ws === 'gen'){ if (S.dirty) regen(); renderGen(); } }, 0)); } else { if (S.dirty) regen(); renderGen(); } } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else if (ws === 'games') renderGames(); else { if (!(prevWs !== 'bank' && BANK_SIG && $('#q-list') && $('#q-list').children.length && bankSig() === BANK_SIG)) renderBank(); BANK_SIG = ''; }
   saveSoon();
 }
 
@@ -857,7 +864,7 @@ function lookHTML(){
 function tbLevelHTML(){
   const cur = S.config.courseLevel || '', nm = k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k, dn = esc(docName(S.config).toLowerCase());
   const it = (k, l, h) => `<button role="menuitemradio" aria-checked="${cur === k}" data-act="tb-lvl" data-k="${k}"><b>${cur === k ? '✓ ' : ''}${esc(l)}</b>${h ? `<span class="help">${esc(h)}</span>` : ''}</button>`;
-  return `<details class="menu tb-lvl"><summary class="btn sm" aria-haspopup="menu" title="Which class level this ${dn} prints for, and the level tools">${esc(cur ? nm(cur) + ' level' : 'All levels')} <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu">
+  return `<details class="menu tb-lvl"><summary class="btn sm" aria-haspopup="menu" title="Which class level this ${dn} prints for, and the level tools">${esc(cur ? nm(cur) + ' level' : 'All levels')} <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
     <div class="menu-h">Print this ${dn} for</div>${it('', 'All levels', 'Every part, no level hints')}${COURSE_LEVELS.map(([k]) => it(k, nm(k), 'Its own numbers, key and grades')).join('')}
     <div class="menu-h">Level tools</div><button role="menuitem" data-act="lvc-doc"><b>Compare levels…</b><span class="help">Every level side by side; change parts and questions</span></button><button role="menuitem" data-act="every-course"><b>Every course…</b><span class="help">Save a copy for each course you teach</span></button><button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, units and periods</span></button></div></details>`;
 }
@@ -1030,7 +1037,7 @@ function setCourseLevel(k){
   toast(L ? `${L.name} level: ${[L.hints && 'hints', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space', L.heat && (c.selected || []).some(id => { const q = S.bank.find(x => x.id === id); return q && famSize(q) > 1; }) && `${L.heat} versions`].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
 }
 const ACT = {
-  ws:b => setWs(b.dataset.ws),
+  ws:b => { if (b._pd && Date.now() - b._pd < 1500){ b._pd = 0; return; } setWs(b.dataset.ws); },
   'q-use':b => { const q = curQ(); if (!q) return; if (b.dataset.v === 'test') q.use = 'test'; else delete q.use; afterBankChange(true); toast(q.use ? 'Tests only. Practice, homework, study guides and games will leave it out.' : 'Practice and tests', 'success'); },
   'q-twin':b => twinDialog(b.dataset.id),
   'lvc-doc':() => { if (S.dirty) regen(); lvcOpen({doc:true, noun:(S.config.docType || 'test') === 'test' ? 'tests' : (S.config.docType === 'homework' ? 'homework sets' : 'review sheets'), title:S.config.title || docName(S.config)}); },
@@ -2386,7 +2393,7 @@ function applyScans(results){
 }
 ACT['g-scan'] = () => scanDialog();
 /* ---------- Drop-down menus ---------- */
-const menuHTML = (label, items, primary, opts = {}) => `<details class="menu${opts.right ? ' menu-r' : ''}"><summary class="btn${opts.sm ? ' sm' : ''}${primary ? ' primary' : ''}" aria-haspopup="menu">${esc(label)} <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu">${items.map(([act, l, help, extra]) => act === '-' ? `<div class="menu-h">${esc(l)}</div>` : `<button role="menuitem" data-act="${act}"${extra || ''}><b>${esc(l)}</b>${help ? `<span class="help">${esc(help)}</span>` : ''}</button>`).join('')}</div></details>`;
+const menuHTML = (label, items, primary, opts = {}) => `<details class="menu${opts.right ? ' menu-r' : ''}"><summary class="btn${opts.sm ? ' sm' : ''}${primary ? ' primary' : ''}" aria-haspopup="menu">${esc(label)} <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">${items.map(([act, l, help, extra]) => act === '-' ? `<div class="menu-h">${esc(l)}</div>` : `<button role="menuitem" data-act="${act}"${extra || ''}><b>${esc(l)}</b>${help ? `<span class="help">${esc(help)}</span>` : ''}</button>`).join('')}</div></details>`;
 document.addEventListener('click', e => { $$('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-pop button')) d.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('details.menu[open]').forEach(d => { d.open = false; const s = $('summary', d); if (s) s.focus(); }); });
 // Fit an opened menu on screen: open it upward when there is more room above, and let it scroll when it is taller than the room it has
@@ -2539,7 +2546,7 @@ function renderLibSide(){
   const classes = [...new Set(S.history.map(h => h.className).filter(Boolean))].sort();
   const list = S.history.filter(h => (!cls || h.className === cls) && (!qy || [h.title, h.className, h.notes].join(' ').toLowerCase().includes(qy)));
   if (S.ui.libSort === 'title') list.sort((a, b) => a.title.localeCompare(b.title)); else list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  $('#lib-side').innerHTML = `<button class="btn primary" data-act="hist-record">Save the current test</button>
+  $('#lib-side').innerHTML = `<button class="btn primary" data-act="hist-record"${S.history.length ? '' : ' hidden'}>Save the current test</button>
     <input class="inp" type="search" placeholder="Search tests" data-u="libq" value="${esc(S.ui.libq || '')}" aria-label="Search tests">
     <div class="grid grid-cols-2 gap-2"><select class="inp" data-u="libclass" aria-label="Filter by class"><option value="">All classes</option>${classes.map(c => `<option${c === cls ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><select class="inp" data-u="libSort" aria-label="Sort"><option value="date">Newest first</option><option value="title"${S.ui.libSort === 'title' ? ' selected' : ''}>By title</option></select></div>
     <div class="help px-1">${list.length} of ${S.history.length} tests</div>

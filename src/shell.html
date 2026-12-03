@@ -569,7 +569,6 @@ select.inp{padding-right:28px}
 .fchart td .fc-ed:empty{display:inline-block;min-width:1px}
 #preview .fchart .fc-ed[contenteditable]{display:inline-block;min-width:2em;min-height:1.1em;outline:0;border-radius:3px;cursor:text}
 #preview .fchart td>.fc-ed[contenteditable]{display:block;width:100%}
-#preview .fchart .fc-sum td>.fc-ed[contenteditable]{display:inline-block;width:auto;min-width:3em}
 #preview .fchart .fc-ed[contenteditable]:hover{background:rgba(0,113,227,.08)}
 #preview .fchart .fc-ed[contenteditable]:focus{background:#fff;box-shadow:0 0 0 2px var(--brand)}
 .fchart{flex:1 1 auto;width:100%;margin-top:4px;border-collapse:collapse;table-layout:fixed;font-family:Inter,system-ui,sans-serif;font-size:.74em;background:#fff;color:#111}
@@ -2504,6 +2503,10 @@ html.dk .gp-m-relay .bd-chip{background-color:#f2f2f6}html.dk .gp-m-relay .bd-bo
 .setup-top .seg button{min-width:44px}
 .linkbtn{background:none;border:0;padding:0 1px;color:#0066cc;text-decoration:underline;text-underline-offset:2px;font:inherit;cursor:pointer;min-height:24px;display:inline-flex;align-items:center}
 .linkbtn:hover{color:#004f9e}
+.linkbtn{text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-decoration-thickness:1px;transition:text-decoration-color .15s,color .15s}
+.linkbtn:hover{text-decoration-color:currentColor}
+.ws-in{animation:wsIn .16s ease-out}
+@keyframes wsIn{from{opacity:.55}to{opacity:1}}
 html.dk .linkbtn{color:#64a8ff}
 .setup-also{line-height:1.9}
 @media print{html,body,html.dk,html.dk body{background:#fff!important}}
@@ -2662,6 +2665,10 @@ html.dk #backup-btn:hover{background:rgba(255,255,255,.08)!important}
 
 /* Drop-down menus never run off the screen: they open upward, or scroll, when there is no room below */
 .menu-pop{max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.menu-pop{background:rgba(255,255,255,.985)}
+.caret{display:inline-block;width:6px;height:6px;margin:0 2px 3px 4px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);opacity:.7;vertical-align:middle}
+details[open]>summary .caret{transform:rotate(-135deg);margin-bottom:-1px}
+html.dk .menu-pop,html.dk .dgm{background:#28282a}
 .menu-pop.menu-up{top:auto;bottom:calc(100% + 4px)}
 
 /* Editor on the test preview: tabs with every field of the full editor, above the question as it will print */
@@ -3034,6 +3041,8 @@ html.dk .gm-live{color:#4ade80}
 .ed-jump{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 .ed-jump::-webkit-scrollbar{display:none}
 .ed-jump>button{flex:none}
+.ed-jump{gap:3px}
+.ed-jump>button{padding:3px 9px;font-size:12px}
 .ed-jump .ej-nav{flex:none;position:sticky;right:0;padding-left:10px;background:linear-gradient(90deg,transparent,var(--bg,#f2f4f8) 10px)}
 html.dk .ed-jump .ej-nav{background:linear-gradient(90deg,transparent,var(--bg,#363638) 10px)}
 /* Generator tabs fit beside the collapse handle */

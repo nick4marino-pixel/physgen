@@ -626,10 +626,10 @@ Object.assign(ACT, {
 });
 
 /* ---------- the smartboard ---------- */
-async function busUpdateDialog(url, v){
+async function busUpdateDialog(url, v, need = 4, what = 'bus races'){
   const code = heatScript(typeof csSetupKey === 'function' ? csSetupKey() : '');
-  await modal({title:'One-time update for bus races', wide:true, body:`<div class="grid gap-3">
-    <p class="m-0">Races run through the Google Sheet PhysGen already uses for ratings and sign-in. Its script needs version 4 ${v ? `(it has version ${v})` : ''}. This takes about 2 minutes, once. The sheet’s web address stays the same, so sign-in, practice links and ratings keep working.</p>
+  await modal({title:`One-time update for ${what}`, wide:true, body:`<div class="grid gap-3">
+    <p class="m-0">${what === 'bus races' ? 'Races run' : 'Short practice links work'} through the Google Sheet PhysGen already uses for ratings and sign-in. Its script needs version ${need} ${v ? `(it has version ${v})` : ''}. This takes about 2 minutes, once. The sheet’s web address stays the same, so sign-in, practice links and ratings keep working.</p>
     <ol class="heat-steps">
       <li><b>Open the sheet</b> in Google Sheets, then choose <b>Extensions → Apps Script</b>.</li>
       <li><b>Replace the code.</b> Click in the code, press <b>Ctrl+A</b>, delete it, paste this code in its place and press <b>Save</b>.
@@ -641,7 +641,7 @@ async function busUpdateDialog(url, v){
     onOpen:root => {
       $('#bu-copy', root).onclick = async () => { toast(await copyText(code) ? 'Code copied' : 'Copy failed. Select the code and copy it.', 'success'); };
       $('#bu-test', root).onclick = async () => { const m = $('#bu-msg', root); m.textContent = 'Checking…'; const nv = await busVersion(url);
-        m.innerHTML = nv >= 4 ? '<span class="tx-ok">✓ Ready for bus races. Close this and start the race.</span>' : nv ? `<span class="tx-bad">It still has version ${nv}. In Deploy → Manage deployments, edit the deployment, pick New version, and press Deploy.</span>` : '<span class="tx-bad">Couldn’t reach the sheet. Check that its access is set to Anyone.</span>'; };
+        m.innerHTML = nv >= need ? `<span class="tx-ok">✓ Ready for ${what}. Close this to go on.</span>` : nv ? `<span class="tx-bad">It still has version ${nv}. In Deploy → Manage deployments, edit the deployment, pick New version, and press Deploy.</span>` : '<span class="tx-bad">Couldn’t reach the sheet. Check that its access is set to Anyone.</span>'; };
     }});
 }
 const busHex = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');

@@ -383,15 +383,15 @@ function fcNorm(f){ f = f && typeof f === 'object' ? f : {}; const on = (v, d) =
   return {rows:Math.max(2, Math.min(10, Math.round(+f.rows) || 4)), axes:FC_AXES[f.axes] ? f.axes : 'xy', name:on(f.name, true), mag:on(f.mag, false), sum:on(f.sum, true), h:txt(f.h, 50), cells:txt(f.cells, 60)}; }
 /* Every heading and cell can hold the teacher's own text: f.h holds headings (name, mag, x, y, net), f.cells holds "row.col" text */
 function fcHTML(f){
-  f = fcNorm(f); const tilt = f.axes === 'tilt', ax = tilt ? ['∥', '⊥'] : ['x', 'y'];
-  const sub = a => `<i>F</i><sub>${a === '∥' || a === '⊥' ? a : `<i>${a}</i>`}</sub>`, ed = (k, t) => `<span class="fc-ed" data-fk="${k}">${esc(t)}</span>`;
+  f = fcNorm(f); const tilt = f.axes === 'tilt';
+  const ed = (k, t) => `<span class="fc-ed" data-fk="${k}">${esc(t)}</span>`;
   const H = (k, d) => f.h[k] != null ? f.h[k] : d;
   const defs = tilt ? ['Along the slope', 'Across the slope'] : ['x-component', 'y-component'];
-  const head = ['x', 'y'].map((k, i) => `<th scope="col">${ed('h.' + k, H(k, defs[i]))}${f.h[k] != null ? '' : ` <span class="fc-hs">(${sub(ax[i])})</span>`}</th>`);
+  const head = ['x', 'y'].map((k, i) => `<th scope="col">${ed('h.' + k, H(k, defs[i]))}</th>`);
   const cols = (f.name ? 1 : 0) + (f.mag ? 1 : 0) + 2, keys = [f.name ? 'n' : '', f.mag ? 'm' : '', 'x', 'y'].filter(Boolean);
   const cell = (r, c) => ed(`c.${r}.${c}`, f.cells[`${r}.${c}`] || '');
   const row = r => `<tr>${keys.map(c => `<td${c === 'n' ? ' class="fc-n"' : c === 'm' ? ' class="fc-m"' : ''}>${cell(r, c)}</td>`).join('')}</tr>`;
-  const sum = f.sum ? `<tr class="fc-sum">${f.name ? `<th scope="row" class="fc-n">${ed('h.net', H('net', 'Net force'))}</th>` : ''}${f.mag ? `<td class="fc-m">${cell('s', 'm')}</td>` : ''}${ax.map((a, i) => `<td><span class="fc-pre">Σ${sub(a)} =</span> ${cell('s', ['x', 'y'][i])}</td>`).join('')}</tr>` : '';
+  const sum = f.sum ? `<tr class="fc-sum">${f.name ? `<th scope="row" class="fc-n">${ed('h.net', H('net', 'Net force'))}</th>` : ''}${f.mag ? `<td class="fc-m">${cell('s', 'm')}</td>` : ''}${['x', 'y'].map(c => `<td>${cell('s', c)}</td>`).join('')}</tr>` : '';
   return `<table class="fchart fc-c${cols}"><thead><tr>${f.name ? `<th scope="col" class="fc-n">${ed('h.name', H('name', 'Force'))}</th>` : ''}${f.mag ? `<th scope="col" class="fc-m">${ed('h.mag', H('mag', 'Size'))}</th>` : ''}${head.join('')}</tr></thead><tbody>${Array.from({length:f.rows}, (_, r) => row(r)).join('')}${sum}</tbody></table>`;
 }
 const BOX_PRESETS = {
