@@ -813,10 +813,12 @@ function generateVersion(bank, cfg, letter, used, modified){
   const excl = new Set(cfg.exclude || []);
   const LV = levelOf(cfg);
   const pseed = LV && cfg.seedBase != null ? String(cfg.seedBase) : seed; // every level picks the same questions
-  const fams = new Map(), byId = new Map(); if (LV) bank.forEach(q => { byId.set(q.id, q); if (q.family){ if (!fams.has(q.family)) fams.set(q.family, []); fams.get(q.family).push(q); } });
+  const PP = cfg.period ? (cfg.perPin || {})[cfg.period] || null : null; // the questions this class period gets in place of the test's own
+  const fams = new Map(), byId = new Map(); if (LV || PP) bank.forEach(q => { byId.set(q.id, q); if (q.family){ if (!fams.has(q.family)) fams.set(q.family, []); fams.get(q.family).push(q); } });
   const onLv = q => levelHas(q.courseLevels, LV) && levelHas((cfg.lvOnly || {})[q.id], LV); // the question's own levels, and this test's choice
   const srcOf = new Map(), seenV = new Set(); // the version a level prints, and the question on the test it stands for
-  const verOf = qs => !LV ? qs : qs.map(q => { const v = heatPickFor(q, LV, cfg, fams, excl, byId); if (v !== q) srcOf.set(v.id, q.id); return v; }).filter(q => !seenV.has(q.id) && !!seenV.add(q.id));
+  const perPick = q => { const id = PP && PP[q.id], x = id && byId.get(id); return x && !x.retired && !excl.has(x.id) ? x : null; };
+  const verOf = qs => !LV && !PP ? qs : qs.map(q => { const v = perPick(q) || (LV ? heatPickFor(q, LV, cfg, fams, excl, byId) : q); if (v !== q) srcOf.set(v.id, q.id); return v; }).filter(q => !seenV.has(q.id) && !!seenV.add(q.id));
   let pool = bank.filter(q => sel.has(q.id) && !excl.has(q.id));
   if (cfg.manualOrder){ const ix = new Map((cfg.selected || []).map((id, i) => [id, i])); pool = pool.slice().sort((a, b) => ix.get(a.id) - ix.get(b.id)); } // the teacher's own order
   const notes = [];
@@ -893,10 +895,12 @@ function pickTarget(pool, target, ptsOf, rng){
 }
 // Edits made for one test only live in cfg.overrides and replace the bank's copy for that test.
 function applyOverrides(bank, cfg){ const o = cfg && cfg.overrides; if (!o || typeof o !== 'object' || !Object.keys(o).length) return bank; return bank.map(q => o[q.id] ? normalizeQuestion(Object.assign({}, o[q.id], {id:q.id})) : q); }
+// How many versions print: a class period may have its own count (cfg.perVer), up to 6
+function verCount(cfg){ const p = cfg && cfg.period, own = p && cfg.perVer ? +cfg.perVer[p] : 0; return Math.max(1, Math.min(6, Math.floor(own || +(cfg && cfg.versions) || 1))); }
 function generateAll(bank, cfg){
   if ((cfg.docType || 'test') !== 'test') bank = bank.filter(qPrac); // homework and review sheets are practice
   bank = applyOverrides(bank, cfg);
-  const nv = Math.max(1, Math.min(6, Math.floor(+cfg.versions || 1)));
+  const nv = verCount(cfg);
   const used = {}; // rolls already used per question, so versions get different numbers
   const out = Array.from({length:nv}, (_, i) => generateVersion(bank, cfg, LETTERS[i], used, false));
   modsOf(cfg).filter(m => m.on !== false).forEach(m => out.push(generateVersion(bank, cfg, m.code, used, m)));

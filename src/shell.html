@@ -92,6 +92,17 @@
 .txl-pr{font-family:PG_TeX_Main,"Latin Modern Roman",serif;font-style:normal;font-size:.8em;vertical-align:.45em;line-height:0;margin-left:.04em}
 </style>
 <style id="tw">/*TAILWIND*/.imp-list{display:grid;gap:10px;max-height:60vh;overflow:auto;padding-right:4px}
+/* class period tabs and Compare periods */
+.per-tabs button{position:relative}.per-tabs .per-gap{margin-left:10px}.per-tabs .per-gap::before{content:'';position:absolute;left:-7px;top:22%;bottom:22%;width:1px;background:var(--line)}
+.per-dot{position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--brand)}
+.per-list{display:grid;gap:6px;max-height:55vh;overflow:auto}
+.per-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;cursor:pointer}.per-opt:has(input:checked){border-color:var(--brand);background:var(--soft)}
+.per-ok{color:#1c6b3a;font-size:13px;font-weight:600}.per-warn{color:#9a3412;font-size:13px;font-weight:600}.per-warn-i{color:#9a3412}
+.per-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px}
+.per-grid{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}.per-grid th,.per-grid td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+.per-grid thead th{position:sticky;top:0;background:#f7f8fb;z-index:1}.per-grid tbody th{min-width:170px;background:#fff;position:sticky;left:0}
+.per-c{min-width:170px}.per-c.per-own{background:var(--soft)}.per-t{font-weight:600;margin-bottom:2px}.per-sel{min-height:30px;font-size:13px;padding:3px 6px;margin-top:4px}
+.per-tot th,.per-tot td{font-weight:700;background:#f7f8fb}
 .imp-card{display:flex;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff}
 .imp-card.off{background:#f1f5f9;border-style:dashed}.imp-card.off .inp{background:#f8fafc}
 .imp-chk{padding-top:8px}.imp-chk input{width:18px;height:18px}

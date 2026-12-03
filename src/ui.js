@@ -699,7 +699,8 @@ const CFG_TABS = [['questions','Questions'],['setup','Setup'],['sections','Secti
 // The two choices that change every page: how many versions, and the value of g on keys and the reference sheet
 function setupTopHTML(c){
   const gv = c.g === 'asis' ? 'asis' : String(gOf(c));
-  return `<div class="setup-top"><div class="fld"><span class="fld-l">Versions</span><div class="seg" role="group" aria-label="Number of versions">${[1,2,3,4,5,6].map(n => `<button data-act="set-versions" data-n="${n}" aria-pressed="${+c.versions === n}" title="${n === 1 ? 'One version' : n + ' versions, each with its own numbers and order'}">${n === 1 ? 'A' : 'A–' + LETTERS[n-1]}</button>`).join('')}</div></div>
+  const nvc = verCount(c), perOwn = c.period && (c.perVer || {})[c.period];
+  return `<div class="setup-top"><div class="fld"><span class="fld-l">${c.period ? `Versions for ${esc(c.period)}${perOwn ? '' : ' (same as the test)'}` : 'Versions'}</span><div class="seg" role="group" aria-label="Number of versions">${[1,2,3,4,5,6].map(n => `<button data-act="set-versions" data-n="${n}" aria-pressed="${nvc === n}" title="${n === 1 ? 'One version' : n + ' versions, each with its own numbers and order'}">${n === 1 ? 'A' : 'A–' + LETTERS[n-1]}</button>`).join('')}</div></div>
     <div class="fld"><span class="fld-l">g on keys and the reference sheet</span><div class="seg" role="group" aria-label="Value of g">${G_CHOICES.map(([v, l, d]) => `<button data-act="set-g" data-v="${v}" aria-pressed="${gv === v}" title="${esc(d)}">${l}</button>`).join('')}${c.g === 'asis' ? '<button data-act="set-g" data-v="asis" aria-pressed="true" title="This test was given before g was a setting, so each question keeps the g it was written with. Pick a value to make them all match.">As given</button>' : ''}</div></div></div>
     <p class="help m-0 -mt-1">${c.g === 'asis' ? 'Saved before g was a setting, so it reprints exactly as given. Pick a value to make every answer use the same g.' : `Every answer and the reference sheet use g = ${gStr(gOf(c))} m/s².`}</p>`;
 }
@@ -866,18 +867,18 @@ function tbLevelHTML(){
   const it = (k, l, h) => `<button role="menuitemradio" aria-checked="${cur === k}" data-act="tb-lvl" data-k="${k}"><b>${cur === k ? '✓ ' : ''}${esc(l)}</b>${h ? `<span class="help">${esc(h)}</span>` : ''}</button>`;
   return `<details class="menu tb-lvl"><summary class="btn sm" aria-haspopup="menu" title="Which class level this ${dn} prints for, and the level tools">${esc(cur ? nm(cur) + ' level' : 'All levels')} <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
     <div class="menu-h">Print this ${dn} for</div>${it('', 'All levels', 'Every part, no level hints')}${COURSE_LEVELS.map(([k]) => it(k, nm(k), 'Its own numbers, key and grades')).join('')}
-    <div class="menu-h">Level tools</div><button role="menuitem" data-act="lvc-doc"><b>Compare levels…</b><span class="help">Every level side by side; change parts and questions</span></button><button role="menuitem" data-act="every-course"><b>Every course…</b><span class="help">Save a copy for each course you teach</span></button><button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, units and periods</span></button></div></details>`;
+    <div class="menu-h">Level tools</div><button role="menuitem" data-act="lvc-doc"><b>Compare levels…</b><span class="help">Every level side by side; change parts and questions</span></button>${typeof perList === 'function' && perList().length ? '<button role="menuitem" data-act="per-grid"><b>Compare periods…</b><span class="help">Each period’s questions and versions side by side</span></button>' : ''}<button role="menuitem" data-act="every-course"><b>Every course…</b><span class="help">Save a copy for each course you teach</span></button><button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, units and periods</span></button></div></details>`;
 }
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
-  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]);
+  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]);
   $('#toolbar').innerHTML = `<div class="flex flex-wrap gap-2 items-center tbar">
     <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}"${k === 'sheet' ? ' title="Answer sheet" aria-label="Answer sheet"' : ''}>${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
-    ${tbLevelHTML()}
+    ${tbLevelHTML()}${typeof perTabsHTML === 'function' ? perTabsHTML() : ''}
     <span class="flex gap-2 ml-auto flex-wrap items-center">
       ${rrMenuHTML(cv)}
       ${hidden ? '<button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>' : ''}
@@ -1028,7 +1029,7 @@ const toggleLvl = (arr, k) => { const cur = COURSE_LEVELS.map(x => x[0]); let a 
 function courseLine(k){ if (!k || !COURSES[k] || !myCourses().includes(k)) return ''; const p = coursePeriods(k).map(x => x.replace(/^Period\s+/i, '')); return COURSES[k].name + (p.length ? `, Period${p.length > 1 ? 's' : ''} ${p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p[p.length - 1] : p[0]}` : ''); }
 function setCourseLevel(k){
   const c = S.config; const base = c.seedBase || String(c.seed || '').replace(/-(REG|HON|AP[12C]?)$/, ''); c.seedBase = base;
-  c.courseLevel = k || ''; c.seed = k ? `${base}-${LEVEL_SEED[k]}` : base;
+  c.courseLevel = k || ''; c.seed = k ? `${base}-${LEVEL_SEED[k]}` : base; c.period = '';
   const cl = courseLine(k); if (cl && (!String(c.course || '').trim() || c.course === c.courseAuto)){ c.course = cl; c.courseAuto = cl; }
   const L = levelOf(c), t = libAutoName(c);
   const match = S.history.find(e => e.config && e.config.seed === c.seed && (e.title === t || e.config.title === c.title)); S.ui.libId = match ? match.id : null;
@@ -1120,7 +1121,7 @@ const ACT = {
   'go-q':b => { S.ui.selId = b.dataset.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; S.ui.qScrollSel = true; const q = curQ(); if (q && S.ui.qcol){ const g = S.ui.qgroup || 'topic'; delete S.ui.qcol[g + ':' + qGroupKey(q, g)]; } setWs('bank'); renderFilters(); },
   'cfg-tab':b => { S.ui.tab = b.dataset.tab; renderCfg(); saveSoon(); },
   'cfg-set':b => { setPath(S.config, b.dataset.path, b.dataset.v); afterCfgChange(true); },
-  'set-versions':b => { S.config.versions = +b.dataset.n; afterCfgChange(true); },
+  'set-versions':b => { const c = S.config, n = +b.dataset.n; if (c.period){ c.perVer = c.perVer || {}; if (n === +c.versions) delete c.perVer[c.period]; else c.perVer[c.period] = n; } else c.versions = n; afterCfgChange(true); },
   'set-g':b => { S.config.g = b.dataset.v; afterCfgChange(true); toast(b.dataset.v === 'asis' ? 'Each question keeps the g it was written with' : `Answers and the reference sheet now use g = ${b.dataset.v} m/s²`, 'success'); },
   'roll-seed':() => { S.config.seed = rollSeedWord(); afterCfgChange(true); toast(`New seed: ${S.config.seed}`); },
   'sel-all':() => { S.config.selected = S.bank.map(q => q.id); afterCfgChange(true); },
@@ -1776,7 +1777,8 @@ const UNDO = {stack:[], redo:[], last:null, lastAt:0, lastKey:''};
 function undoSnap(){ const b = JSON.stringify(S.bank), c = JSON.stringify(S.config), L = UNDO.last; return {b:L && L.b === b ? L.b : b, c:L && L.c === c ? L.c : c}; }
 const undoSame = (x, y) => !!x && !!y && x.b === y.b && x.c === y.c;
 const UNDO_CFG = [ // what changed on the test, in the words Undo uses (the first match wins)
-  [['courseLevel', 'levelSet'], 'class level change', 'level'],
+  [['courseLevel', 'levelSet', 'period'], 'class level change', 'level'],
+  [['perPin'], 'period question change', 'level'],
   [['overrides'], 'question edits on this test', 'over'],
   [['imgEdit'], 'diagram changes', 'img'],
   [['ptsQ'], 'point changes', 'pts'],
@@ -1784,7 +1786,7 @@ const UNDO_CFG = [ // what changed on the test, in the words Undo uses (the firs
   [['selected', 'assign', 'manualOrder', 'keepOrder', 'order', 'target', 'avoidUsed', 'samePick', 'includeUnmatched', 'skipReplace'], 'question choices', 'sel'],
   [['sections'], 'section changes', 'sec'],
   [['seed', 'seedBase', 'g', 'rerolls'], 'new numbers', 'seed'],
-  [['versions', 'mods', 'shuffleOptions'], 'version settings', 'ver'],
+  [['versions', 'perVer', 'mods', 'shuffleOptions'], 'version settings', 'ver'],
   [['ref'], 'reference sheet changes', 'ref'],
   [['title', 'subtitle', 'course', 'date', 'directions', 'header', 'footer', 'saveName', 'docType', 'brainDump'], 'title and header changes', 'title'],
   [['preview', 'layout', 'vis', 'keyDetails'], 'style changes', 'style'],
@@ -2530,7 +2532,7 @@ async function giveTestDialog(){
   else toast('Ready. Print or grade it any time from the library.', 'success');
 }
 // The name a test gets in your library: the teacher's own name for it, or the printed title plus the class level
-const libAutoName = c => (c.title || 'Untitled exam') + (levelOf(c) ? ` (${levelOf(c).name})` : '');
+const libAutoName = c => (c.title || 'Untitled exam') + (c.period ? ` (${c.period})` : levelOf(c) ? ` (${levelOf(c).name})` : '');
 const libName = c => String(c.saveName || '').trim() || libAutoName(c);
 async function saveToLibrary(){
   if (S.dirty) regen();
