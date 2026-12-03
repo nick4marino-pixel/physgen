@@ -18167,7 +18167,7 @@ function renderHome(){
       <div class="hm-card"><h3 class="hm-ch">Waiting to be graded</h3>${waiting.length ? waiting.slice(0, 3).map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">${e.className ? esc(e.className) + ' · ' : ''}${e.given ? 'given ' + esc(fmtDate(e.given)) : 'saved ' + esc(fmtDate(e.date))}</span></span><button class="btn sm" data-act="home-grade" data-id="${esc(e.id)}">Grade</button></div>`).join('') + more(waiting.length - 3, 'grade') : '<p class="hm-empty">Nothing waiting. Tests you give show up here until their answers are in.</p>'}</div>
       <div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${fix.length ? fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data') : '<p class="hm-empty">After you grade a test, questions that confused students show up here.</p>'}</div>
     </div></section>
-    <nav class="hm-more" aria-label="More"><button class="linkbtn" data-act="doc-import">Import questions</button><button class="linkbtn" data-act="share">Share with a colleague</button><button class="linkbtn" data-act="share-open">Open a link a colleague shared</button><button class="linkbtn" data-act="backup">Backup and restore</button></nav>`;
+    <nav class="hm-more" aria-label="More"><button class="linkbtn" data-act="doc-import">Import questions</button><button class="linkbtn" data-act="invite">Invite a colleague</button><button class="linkbtn" data-act="share">Share with a colleague</button><button class="linkbtn" data-act="share-open">Open a link a colleague shared</button><button class="linkbtn" data-act="backup">Backup and restore</button></nav>`;
   const sel = $('#hm-unit', box);
   if (sel) sel.onchange = () => { setTeachUnit(sel.value); renderHome(); const s = $('#hm-unit'); if (s) s.focus(); };
 }
@@ -22549,9 +22549,9 @@ async function csAccountDialog(){
   const r = await modal({title:'Sign-in and sync', wide:true, body:`<div class="grid gap-3">
     <div class="boxrow"><b>Your work follows you</b><span class="help">PhysGen keeps your work in your ratings sheet, locked with your sign-in code, and brings in changes from your other computers about once a minute. <span id="ac-st">${status()}</span></span><div class="flex gap-2 flex-wrap"><button class="btn primary" type="button" id="ac-sync">Sync now</button>${CS.err === 'old' ? '<button class="btn" type="button" data-mi-v="update">Update the sheet…</button>' : ''}</div></div>
     <div class="boxrow"><b>Your code</b>${ses.code ? `<span class="help">Your code is remembered on this computer.</span><div class="flex gap-2 flex-wrap items-center"><button class="btn sm" type="button" id="ac-show">Show my code</button><span class="cs-code sm" id="ac-code" hidden></span></div>` : '<span class="help">Your code isn’t saved on this computer. If you lose it, the teacher who set up PhysGen can make you a new one, and your work on this computer joins it when you sign in.</span>'}</div>
-    <div class="boxrow"><b>Codes for colleagues</b><span class="help">Give another teacher their own sign-in. They get their own PhysGen work, separate from yours.</span>
+    <div class="boxrow"><b>Invite colleagues</b><span class="help">Invite another teacher with their own sign-in. They get their own PhysGen work, separate from yours.</span>
       ${team.length ? `<div class="grid gap-1">${team.map((t, i) => `<div class="flex items-center gap-2 flex-wrap"><span class="flex-1"><b>${esc(t.name || 'A colleague')}</b> <span class="help">since ${esc(fmtDate(t.made || Date.now()))}</span></span><button class="btn sm ghost" type="button" data-ac-del="${i}">Remove their sign-in…</button></div>`).join('')}</div>` : ''}
-      <div><button class="btn" type="button" data-mi-v="add">Make a code for a colleague…</button></div></div>
+      <div><button class="btn" type="button" data-mi-v="add">Invite a colleague…</button></div></div>
     <div class="boxrow"><b>Sign out</b><span class="help">Signs you out and takes your work off this computer. It stays safe in your sheet, and comes back when you sign in again. Do this on a shared computer when you’re done.</span><div><button class="btn danger" type="button" data-mi-v="out">Sign out</button></div></div></div>`,
     onOpen:root => {
       $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="0"]', root).click(); });
@@ -22573,23 +22573,51 @@ async function csConfirmMine(v, m){
 }
 async function csAddColleague(){
   let made = null;
-  const r = await modal({title:'Make a code for a colleague', body:`<div class="grid gap-3">
-    <p class="m-0">They type this code to sign in and get their own PhysGen, separate from yours. You can remove it later.</p>
-    <label class="fld"><span class="fld-l">Their name (for your list)</span><input class="inp" id="co-name" maxlength="60" autocomplete="off" placeholder="e.g. Ms. Rivera"></label>
+  const r = await modal({title:'Invite a colleague', body:`<div class="grid gap-3">
+    <p class="m-0">PhysGen makes them a sign-in code and an invitation to send. They get their own PhysGen, separate from yours, and you can remove their sign-in later.</p>
+    <label class="fld"><span class="fld-l">Their name</span><input class="inp" id="co-name" maxlength="60" autocomplete="off" placeholder="e.g. Ms. Rivera"></label>
+    <label class="fld"><span class="fld-l">Their school email (optional, to address the invitation)</span><input class="inp" id="co-mail" type="email" maxlength="120" autocomplete="off" placeholder="name@school.org"></label>
     ${csConfirmField('co-mine')}<p class="help m-0" id="co-msg" role="status"></p></div>`,
-    actions:[{label:'Cancel', value:null}, {label:'Make their code', kind:'primary', run:async root => {
-      const m = $('#co-msg', root), name = $('#co-name', root).value.trim().slice(0, 60);
+    actions:[{label:'Cancel', value:null}, {label:'Make the invitation', kind:'primary', run:async root => {
+      const m = $('#co-msg', root), name = $('#co-name', root).value.trim().slice(0, 60), mail = $('#co-mail', root).value.trim().slice(0, 120);
+      if (mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){ m.innerHTML = '<span class="tx-bad">That email doesn’t look right. Fix it or leave it empty.</span>'; return false; }
       if (!name){ m.innerHTML = '<span class="tx-bad">Type their name first.</span>'; return false; }
       m.textContent = 'Checking…'; const K = await csConfirmMine($('#co-mine', root).value, m); if (!K) return false;
       m.textContent = 'Making their code…';
       const code = csNewCode(), T = await csDerive(code);
       const w = await csWrite(CS.url, {app:'physgen', a:'sync', k:T.kid, rev:csRev(), base:'', dev:S.meta.device || '', d:'', check:T.check, by:K.kid, byAuth:K.auth});
       if (!w.ok){ m.innerHTML = `<span class="tx-bad">${w.why === 'denied' ? 'Your sheet didn’t accept it. Try again.' : 'PhysGen couldn’t reach your sheet. Check the internet connection and try again.'}</span>`; return false; }
-      made = {name, code}; S.meta.team = (Array.isArray(S.meta.team) ? S.meta.team : []).concat([{name, kid:T.kid, made:new Date().toISOString()}]).slice(-60); saveSoon();
+      made = {name, code, mail}; S.meta.team = (Array.isArray(S.meta.team) ? S.meta.team : []).concat([{name, kid:T.kid, made:new Date().toISOString()}]).slice(-60); saveSoon();
       return 'ok'; }}]});
   if (r !== 'ok' || !made) return;
-  await modal({title:`${made.name}’s sign-in code`, body:`<div class="grid gap-3"><p class="m-0">Give this code to ${esc(made.name)} privately. They open PhysGen and type it to sign in. PhysGen doesn’t keep it, so copy it now.</p><div class="cs-code">${esc(made.code)}</div><div><button class="btn sm" type="button" id="cc-copy">Copy</button></div></div>`,
-    actions:[{label:'Done', kind:'primary', value:true}], onOpen:root => { $('#cc-copy', root).onclick = async () => { toast(await copyText(made.code) ? 'Code copied' : 'Copy failed', 'success'); }; }});
+  await csInviteSend(made);
+}
+// The invitation: where PhysGen is and their code, to send by email or paste into a message. PhysGen doesn't keep the code.
+function csInviteText(made){
+  const me = String(S.meta.me || '').trim();
+  return `Hi ${made.name},
+
+${me ? me + ' is inviting' : 'I’m inviting'} you to PhysGen, the physics test and practice maker I use. You get your own copy, with the whole question bank, and your work stays separate from mine.
+
+1. Open PhysGen: ${SHARE_SITE}
+2. Type this sign-in code: ${made.code}
+
+The code is your sign-in, so keep it private and don’t share it with students. Use it on any computer to get your work back.${me ? `
+
+${me}` : ''}`;
+}
+async function csInviteSend(made){
+  const txt = csInviteText(made), subj = 'Your invitation to PhysGen';
+  await modal({title:`Invitation for ${made.name}`, wide:true, body:`<div class="grid gap-3">
+    <p class="m-0">Send this to ${esc(made.name)} by email or a private message. PhysGen doesn’t keep the code, so send or copy it before you close this.</p>
+    <textarea class="inp" id="iv-text" rows="11" readonly style="font-size:14px;line-height:1.5">${esc(txt)}</textarea>
+    <div class="flex gap-2 flex-wrap"><button class="btn primary" type="button" id="iv-mail">Email the invitation</button><button class="btn" type="button" id="iv-copy">Copy the invitation</button><button class="btn ghost" type="button" id="iv-code">Copy just the code</button></div>
+    <p class="help m-0">Email opens your email program with the invitation filled in${made.mail ? ` and addressed to ${esc(made.mail)}` : ''}. Nothing is sent until you press Send there.</p></div>`,
+    actions:[{label:'Done', kind:'primary', value:true}], onOpen:root => {
+      $('#iv-mail', root).onclick = () => { const a = document.createElement('a'); a.href = `mailto:${encodeURIComponent(made.mail || '')}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(txt)}`; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); };
+      $('#iv-copy', root).onclick = async () => { toast(await copyText(txt) ? 'Invitation copied' : 'Copy failed', 'success'); };
+      $('#iv-code', root).onclick = async () => { toast(await copyText(made.code) ? 'Code copied' : 'Copy failed', 'success'); };
+    }});
 }
 async function csRemoveColleague(i){
   const team = Array.isArray(S.meta.team) ? S.meta.team : [], t = team[i]; if (!t) return;
@@ -22620,7 +22648,7 @@ async function csWipe(){
   DB.mem = {}; DB.pending = {};
 }
 function csOn(){ return CS.on && !CS.err; }
-Object.assign(ACT, {cloud:() => csAccountDialog()});
+Object.assign(ACT, {cloud:() => csAccountDialog(), invite:() => CS.on ? csAddColleague() : (toast('Set up sign-in first. Then you can invite colleagues.'), csAccountDialog())});
 // The teacher app waits for sign-in. Practice links (handled above) never come here.
 if (!PRACTICE_LINK){ const csInitApp = init; init = function(){ csGate(csInitApp); }; }
 
