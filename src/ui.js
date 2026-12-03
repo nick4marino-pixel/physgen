@@ -872,7 +872,7 @@ function tbLevelHTML(){
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
-  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]);
+  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]);
   $('#toolbar').innerHTML = `${typeof draftStripHTML === 'function' ? draftStripHTML() : ''}<div class="flex flex-wrap gap-2 items-center tbar">
     <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
@@ -925,10 +925,10 @@ function setPageStyle(vers){
   let css = `@page{size:${p.paper === 'a4' ? 'A4' : 'letter'} ${p.orientation === 'landscape' ? 'landscape' : 'portrait'};margin:${m}in ${m}in ${(m + 0.15).toFixed(2)}in}`;
   const pn = Ft.pageNumbers !== false;
   (vers || []).forEach(v => {
-    const t = footerText(v, S.config);
+    const t = v.foot != null ? v.foot : footerText(v, S.config), pg = String(v.code || v.letter).replace(/[^A-Za-z0-9]/g, '');
     if (!t && !pn) return;
     const box = 'font-family:Inter,Arial,sans-serif;font-size:8.5pt;color:#555';
-    css += `@page pv-${v.letter}{${t ? `@bottom-left{content:${cssStr(t)};${box}}` : ''}${pn ? `@bottom-right{content:"Page " counter(page);${box}}` : ''}}.paper.exam[data-ver="${v.letter}"]{page:pv-${v.letter}}`;
+    css += `@page pv-${pg}{${t ? `@bottom-left{content:${cssStr(t)};${box}}` : ''}${pn ? `@bottom-right{content:"Page " counter(page);${box}}` : ''}}.paper.exam[data-pg="${pg}"]{page:pv-${pg}}`;
   });
   $('#page-style').textContent = css;
 }
@@ -1434,6 +1434,7 @@ function renderGrade(){
   const bk = gradeBook(), items = gradeItems(v);
   const saved = S.history.filter(e => e.config), cur = libById(S.ui.libId);
   side.innerHTML = `<label class="fld"><span class="fld-l">Test</span><select class="inp" id="g-test" aria-label="Test to grade" title="${esc(cur ? cur.title : (S.config.title || 'Untitled test'))}">${cur ? '' : `<option value="" selected>${esc(S.config.title || 'Untitled test')} (in the generator, not saved)</option>`}${saved.map(e => `<option value="${esc(e.id)}"${cur && cur.id === e.id ? ' selected' : ''}>${esc(e.title)}${e.className ? ' · ' + esc(e.className) : ''}${e.given || e.date ? ' · ' + esc(fmtDate(e.given || e.date)) : ''}</option>`).join('')}</select></label>
+    ${typeof perList === 'function' && perList().length > 1 ? `<div class="fld"><label class="fld-l" for="g-code">Code on the paper</label><div class="flex gap-2"><input class="inp" id="g-code" placeholder="For example ${esc(perSlug(perList()[0].p))}-B" autocomplete="off" style="text-transform:uppercase" value="${S.config.period ? esc(perSlug(S.config.period) + '-' + v.letter) : ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();ACT['g-code']();}"><button class="btn" data-act="g-code">Open</button></div></div>` : ''}
     <div class="fld"><span class="fld-l">Version</span><div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="g-ver" data-v="${g.letter}" aria-pressed="${g.letter === v.letter}">${S.gen.length > 3 ? '' : 'Version '}${g.letter}</button>`).join('')}</div></div>
     <div class="phone-only card card-b"><b>Scanning sheets on this phone?</b><p class="help m-0 my-1">The phone scanner reads bubble sheets here and makes short codes to paste into PhysGen on your computer.</p><button class="btn primary w-full" data-act="phone-scan">Open the phone scanner</button></div>
     <div class="card card-b grid gap-2"><label class="fld"><span class="fld-l">Class</span><select class="inp w-full" id="g-roster"><option value="">${S.rosters.length ? 'Choose a class…' : 'No classes yet'}</option>${S.rosters.map(r => `<option value="${esc(r.id)}"${S.ui.groster === r.id ? ' selected' : ''}>${esc(r.name)} (${r.students.length})</option>`).join('')}</select></label>
@@ -2011,6 +2012,7 @@ async function tabsFocus(){
 const CMDS = [
   ['Make a new test', 'new test exam create start blank make', () => ACT['mt-new']()],
   ['My tests: open, copy or reuse a past test', 'my tests reuse copy duplicate template past old last year saved drafts', () => ACT['my-tests']()],
+  ['Build for all my periods', 'periods build all versions print bundle cover sheet bell order unit test', () => ACT['per-build']()],
   ['Compare periods', 'periods period versions class compare fairness leak', () => ACT['per-grid']()],
   ['Courses I teach and class periods', 'courses periods honors regular ap units classes teach', () => ACT.courses()],
   ['Bell ringer', 'warm up bell ringer starter do now', () => ACT.bell({dataset:{}})],

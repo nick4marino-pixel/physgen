@@ -102,6 +102,10 @@
 .mt-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:4px;align-content:start}.mt-card.cur{border-color:var(--brand);background:var(--soft)}
 .mt-t{font-weight:700;line-height:1.25}.mt-u{font-size:12.5px;color:var(--muted)}.mt-b{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .qpv-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;align-items:start}.qpv-cols>:first-child{max-height:min(56vh,540px);overflow:auto}.qpv-pane{position:sticky;top:0;max-height:min(56vh,540px);overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft);display:grid;gap:8px;align-content:start}.qpv-h{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.qpv-paper{background:#fff}.qpv-paper .q-num{display:none}.qpv-on{outline:2px solid var(--brand);outline-offset:-2px;border-radius:8px}.mbox.wide.qpv-wide{width:min(1120px,100%)}@media (max-width:760px){.qpv-cols{grid-template-columns:1fr}.qpv-pane{order:-1;position:sticky;top:0;z-index:3;max-height:40vh;background:#f4f7fc;box-shadow:0 6px 12px -8px rgba(20,30,60,.35)}.qpv-cols>:first-child{max-height:none}}
+.pb-list{display:grid;gap:4px}.pb-k{font-weight:650;font-size:13px;color:var(--muted);margin-top:6px}.pb-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.pb-nv{display:flex;align-items:center;gap:6px}.pb-nv .inp{width:auto;min-height:34px}
+.per-cover .per-cv{min-height:calc(var(--ph) * 1in - var(--pm) * 2.2);display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:10px;font-family:Inter,system-ui,sans-serif}
+.per-cv-p{font-size:64px;font-weight:800;letter-spacing:-.02em;line-height:1}.per-cv-c{font-size:22px;font-weight:600}.per-cv-t{font-size:20px}.per-cv-v{font-size:15px;color:#444}
+.per-cv-codes{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.per-cv-codes span{border:1.5px solid #222;border-radius:6px;padding:4px 10px;font-weight:700;font-size:16px}.per-cv-h{max-width:30em;font-size:13px;color:#555;margin:8px 0 0}
 .per-auto{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--soft)}.per-auto b{margin-right:4px}
 .per-chk{list-style:none;margin:0;padding:0;display:grid;gap:4px}.per-chk li{display:flex;gap:8px;align-items:baseline;font-size:14px}.per-chk li>span{font-weight:700;width:1em}.per-chk .ok>span{color:#1a7f37}.per-chk .bad{color:#b42318}.per-chk .warn{color:#9a6700}
 .sw-snip{display:block;font-size:12.5px;color:var(--ink);opacity:.8;margin:2px 0}
@@ -4644,7 +4648,7 @@ function paperOpen(cfg, extra, ver){
   const style = `--pw:${land ? h : w};--ph:${land ? w : h};--pm:${MARGINS[L.margins] || MARGINS.normal}in;--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:${scale / 100};--plh:${+p.lineHeight || 1.45};--sf:${sf};--acc:${contrast ? '#000' : (ACCENTS[p.accent] || ACCENTS.cobalt)}`;
   const fx = ` ss-${esc(p.secStyle || 'line')} sc-${esc(p.secColor || 'accent')} sa-${esc(p.secAlign || 'left')} si-${esc(p.secInst || 'italic')} hr-${esc(p.headRule || 'on')} qr-${esc(p.qRule || 'none')} qn-${esc(p.qNum || 'dot')}`;
   const lk = p.look === 'teacher' || p.look === 'ap' ? ' look-' + p.look : '';
-  return `<div class="paper sp-${esc(L.spacing || 'normal')}${lk}${(cfg.vis || {}).noUnits !== false ? ' no-pu' : ''}${fx}${contrast ? ' hc' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}"` : ''} style="${style}">`;
+  return `<div class="paper sp-${esc(L.spacing || 'normal')}${lk}${(cfg.vis || {}).noUnits !== false ? ' no-pu' : ''}${fx}${contrast ? ' hc' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}" data-pg="${esc(String(ver.code || ver.letter).replace(/[^A-Za-z0-9]/g, ''))}"` : ''} style="${style}">`;
 }
 function footerText(ver, cfg){
   const f = cfg.footer || {};
@@ -11639,7 +11643,7 @@ function tbLevelHTML(){
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
-  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]);
+  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]);
   $('#toolbar').innerHTML = `${typeof draftStripHTML === 'function' ? draftStripHTML() : ''}<div class="flex flex-wrap gap-2 items-center tbar">
     <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
@@ -11692,10 +11696,10 @@ function setPageStyle(vers){
   let css = `@page{size:${p.paper === 'a4' ? 'A4' : 'letter'} ${p.orientation === 'landscape' ? 'landscape' : 'portrait'};margin:${m}in ${m}in ${(m + 0.15).toFixed(2)}in}`;
   const pn = Ft.pageNumbers !== false;
   (vers || []).forEach(v => {
-    const t = footerText(v, S.config);
+    const t = v.foot != null ? v.foot : footerText(v, S.config), pg = String(v.code || v.letter).replace(/[^A-Za-z0-9]/g, '');
     if (!t && !pn) return;
     const box = 'font-family:Inter,Arial,sans-serif;font-size:8.5pt;color:#555';
-    css += `@page pv-${v.letter}{${t ? `@bottom-left{content:${cssStr(t)};${box}}` : ''}${pn ? `@bottom-right{content:"Page " counter(page);${box}}` : ''}}.paper.exam[data-ver="${v.letter}"]{page:pv-${v.letter}}`;
+    css += `@page pv-${pg}{${t ? `@bottom-left{content:${cssStr(t)};${box}}` : ''}${pn ? `@bottom-right{content:"Page " counter(page);${box}}` : ''}}.paper.exam[data-pg="${pg}"]{page:pv-${pg}}`;
   });
   $('#page-style').textContent = css;
 }
@@ -12201,6 +12205,7 @@ function renderGrade(){
   const bk = gradeBook(), items = gradeItems(v);
   const saved = S.history.filter(e => e.config), cur = libById(S.ui.libId);
   side.innerHTML = `<label class="fld"><span class="fld-l">Test</span><select class="inp" id="g-test" aria-label="Test to grade" title="${esc(cur ? cur.title : (S.config.title || 'Untitled test'))}">${cur ? '' : `<option value="" selected>${esc(S.config.title || 'Untitled test')} (in the generator, not saved)</option>`}${saved.map(e => `<option value="${esc(e.id)}"${cur && cur.id === e.id ? ' selected' : ''}>${esc(e.title)}${e.className ? ' · ' + esc(e.className) : ''}${e.given || e.date ? ' · ' + esc(fmtDate(e.given || e.date)) : ''}</option>`).join('')}</select></label>
+    ${typeof perList === 'function' && perList().length > 1 ? `<div class="fld"><label class="fld-l" for="g-code">Code on the paper</label><div class="flex gap-2"><input class="inp" id="g-code" placeholder="For example ${esc(perSlug(perList()[0].p))}-B" autocomplete="off" style="text-transform:uppercase" value="${S.config.period ? esc(perSlug(S.config.period) + '-' + v.letter) : ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();ACT['g-code']();}"><button class="btn" data-act="g-code">Open</button></div></div>` : ''}
     <div class="fld"><span class="fld-l">Version</span><div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="g-ver" data-v="${g.letter}" aria-pressed="${g.letter === v.letter}">${S.gen.length > 3 ? '' : 'Version '}${g.letter}</button>`).join('')}</div></div>
     <div class="phone-only card card-b"><b>Scanning sheets on this phone?</b><p class="help m-0 my-1">The phone scanner reads bubble sheets here and makes short codes to paste into PhysGen on your computer.</p><button class="btn primary w-full" data-act="phone-scan">Open the phone scanner</button></div>
     <div class="card card-b grid gap-2"><label class="fld"><span class="fld-l">Class</span><select class="inp w-full" id="g-roster"><option value="">${S.rosters.length ? 'Choose a class…' : 'No classes yet'}</option>${S.rosters.map(r => `<option value="${esc(r.id)}"${S.ui.groster === r.id ? ' selected' : ''}>${esc(r.name)} (${r.students.length})</option>`).join('')}</select></label>
@@ -12778,6 +12783,7 @@ async function tabsFocus(){
 const CMDS = [
   ['Make a new test', 'new test exam create start blank make', () => ACT['mt-new']()],
   ['My tests: open, copy or reuse a past test', 'my tests reuse copy duplicate template past old last year saved drafts', () => ACT['my-tests']()],
+  ['Build for all my periods', 'periods build all versions print bundle cover sheet bell order unit test', () => ACT['per-build']()],
   ['Compare periods', 'periods period versions class compare fairness leak', () => ACT['per-grid']()],
   ['Courses I teach and class periods', 'courses periods honors regular ap units classes teach', () => ACT.courses()],
   ['Bell ringer', 'warm up bell ringer starter do now', () => ACT.bell({dataset:{}})],
@@ -20316,7 +20322,7 @@ function renderHome(){
         ${T('gm-new', 'game', 'Run a review game', 'Board, relay or race on the projector', du)}
         ${T('ws', 'grade', 'Grade a stack', waiting.length ? `${waiting.length} test${waiting.length === 1 ? '' : 's'} waiting: type, scan or import` : 'Type, scan or import scores', ' data-ws="grade"')}
       </div>
-      <div class="hm-also"><span class="hm-also-h">Also for ${u ? esc(u) : 'your unit'}:</span>${[['bell', 'bell', 'Bell ringer', du], ['board', 'board', 'Board problem', ''], ['doc-new', 'hw', 'Homework set', ' data-t="homework"' + du], ['study-guide', 'guide', 'Study guide', du]].concat(hasRes ? [['reteach', 'reteach', 'Reteach quiz', '']] : []).map(([act, ic, l, ex]) => `<button class="hm-chip" data-act="${act}"${ex}>${homeIc(ic)}${l}</button>`).join('')}</div>
+      <div class="hm-also"><span class="hm-also-h">Also for ${u ? esc(u) : 'your unit'}:</span>${[['bell', 'bell', 'Bell ringer', du], ['board', 'board', 'Board problem', ''], ['doc-new', 'hw', 'Homework set', ' data-t="homework"' + du], ['study-guide', 'guide', 'Study guide', du]].concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'test', 'Unit test for all my periods', '']] : []).concat(hasRes ? [['reteach', 'reteach', 'Reteach quiz', '']] : []).map(([act, ic, l, ex]) => `<button class="hm-chip" data-act="${act}"${ex}>${homeIc(ic)}${l}</button>`).join('')}</div>
     </section>
     <section aria-labelledby="hm-pk"><h2 class="hm-h2" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">
       <div class="hm-card"><h3 class="hm-ch">Working on</h3>${g.count ? `<div class="hm-li hm-cur"><span class="min-w-0"><b class="block">${esc(S.config.title || 'Untitled')}</b><span class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'}${(S.config.docType || 'test') === 'test' ? ` · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}` : ''}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved' : 'not saved yet'}</span></span><span class="hm-btns"><button class="btn sm primary" data-act="ws" data-ws="gen">Open</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="give-test">Give it</button>' : ''}</span></div>` : ''}${recent.map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">saved ${esc(fmtDate(e.updated || e.date))}</span></span><button class="btn sm" data-act="home-open" data-id="${esc(e.id)}">Open</button></div>`).join('')}${!g.count && !recent.length ? '<p class="hm-empty">Nothing yet. Your current test and recent saved tests show up here.</p>' : ''}${more(S.history.filter(e => e.config && e.id !== S.ui.libId).length - recent.length, 'lib')}</div>
@@ -23236,7 +23242,7 @@ function perTabsHTML(){
   let last = '';
   const tabs = L.map(P => { const gap = last && last !== P.k; last = P.k; const n = perPinCount(S.config, P.p);
     return `<button data-act="per-set" data-p="${esc(P.p)}" aria-pressed="${cur === P.p}" class="${gap ? 'per-gap' : ''}" title="${esc(COURSES[P.k].name)}, ${esc(P.p)}: its own numbers${n ? `, ${n} question${n === 1 ? '' : 's'} of its own` : ''}">${esc(P.tab)}${n ? '<span class="per-dot" aria-hidden="true"></span>' : ''}</button>`; }).join('');
-  return `<div class="seg per-tabs" role="group" aria-label="Class period"><button data-act="per-set" data-p="" aria-pressed="${!cur}" title="No period: the test for a class level, or for every level">All</button>${tabs}</div><button class="btn sm" data-act="per-grid" title="Every period side by side: which question each one gets, and checks that they match">Compare periods</button>`;
+  return `<div class="seg per-tabs" role="group" aria-label="Class period"><button data-act="per-set" data-p="" aria-pressed="${!cur}" title="No period: the test for a class level, or for every level">All</button>${tabs}</div><button class="btn sm" data-act="per-grid" title="Every period side by side: which question each one gets, and checks that they match">Compare periods</button><button class="btn sm primary" data-act="per-build" title="Versions, scenarios and printing for every period in one step">Build for all periods</button>`;
 }
 
 /* ----- How closely a question matches the one it stands in for ----- */
@@ -23347,17 +23353,38 @@ async function perGridOpen(){
     actions:[{label:'Done', kind:'primary', value:true}]});
   afterCfgChange(true);
 }
-// Print every period's versions, one period after another, each headed with its course and period
-function perPrintAll(){
+// Print every period's versions in bell order: a cover sheet for each period, its versions with a code on every page (P6-B), then the keys, then makeup copies
+const perCode = (P, v) => `${perSlug(P.p)}-${v.letter}`;
+const perPrintOpts = () => Object.assign({cover:true, keys:true, sheets:false, makeups:0}, S.config.perPrint || {});
+function perCoverHTML(P, g, cfg){
+  const pts = g[0] ? fmtNum(g[0].total) : '', n = g.length;
+  return `${paperOpen(cfg, 'exam per-cover', null)}<div class="per-cv"><div class="per-cv-p">${esc(P.p)}</div><div class="per-cv-c">${esc(COURSES[P.k].name)}</div><div class="per-cv-t">${esc(cfg.title || 'Unit test')}</div>
+    <div class="per-cv-v">${n === 1 ? 'Version A' : `Versions A–${LETTERS[n - 1]}`} · ${g[0] ? g[0].count : 0} questions · ${pts} points</div><div class="per-cv-codes">${g.map(v => `<span>${esc(perCode(P, v))}</span>`).join('')}</div>
+    <p class="per-cv-h">Hand out the versions in order down each row. The code on the bottom of every page tells you which key to use.</p></div></div>`;
+}
+function perPrintAll(opts){
   if (S.dirty) regen();
-  const Ps = perList(); if (!Ps.length){ toast('Set your periods and their courses first, in Courses I teach.', 'error'); return; }
-  const sc = S.ui.printScope || 'exams+keys', base = clone(effectiveCfg()); let h = '', G = [];
-  Ps.forEach(P => { const cfg = perApply(clone(base), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`; const g = generateAll(S.bank, cfg); G = G.concat(g);
-    if (sc.startsWith('exams')) h += g.map(v => examHTML(v, cfg)).join('');
-    if (sc === 'exams+keys' || sc === 'keys') h += g.map(v => keyHTML(v, cfg)).join('');
-    if (sc === 'exams+rubrics' || sc === 'rubrics') h += g.map(v => rubricHTML(v, cfg)).join('');
-    if (sc === 'exams+sheets' || sc === 'sheets') h += g.map(v => answerSheetHTML(v, cfg, false)).join('');
-    if (sc === 'sheetkeys') h += g.map(v => answerSheetHTML(v, cfg, true)).join(''); });
+  const o = Object.assign(perPrintOpts(), opts || {}), skip = new Set(S.config.perSkip || []);
+  const Ps = perList().filter(P => !skip.has(P.p)); if (!Ps.length){ toast('Set your periods and their courses first, in Courses I teach.', 'error'); return; }
+  const legacy = !opts && !S.config.perPrint, sc = S.ui.printScope || 'exams+keys', base = clone(effectiveCfg()); let h = '', keys = '', G = [];
+  Ps.forEach(P => { const cfg = perApply(clone(base), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`; const g = generateAll(S.bank, cfg);
+    g.forEach(v => { v.code = perCode(P, v); const t = footerText(v, cfg); v.foot = (t ? t + ' · ' : '') + v.code; }); G = G.concat(g);
+    if (legacy){ // the Print menu's own choice of what to print
+      if (sc.startsWith('exams')) h += g.map(v => examHTML(v, cfg)).join('');
+      if (sc === 'exams+keys' || sc === 'keys') h += g.map(v => keyHTML(v, cfg)).join('');
+      if (sc === 'exams+rubrics' || sc === 'rubrics') h += g.map(v => rubricHTML(v, cfg)).join('');
+      if (sc === 'exams+sheets' || sc === 'sheets') h += g.map(v => answerSheetHTML(v, cfg, false)).join('');
+      if (sc === 'sheetkeys') h += g.map(v => answerSheetHTML(v, cfg, true)).join('');
+      return; }
+    if (o.cover) h += perCoverHTML(P, g, cfg);
+    h += g.map(v => examHTML(v, cfg)).join('');
+    if (o.sheets) h += g.map(v => answerSheetHTML(v, cfg, false)).join('');
+    if (o.keys) keys += g.map(v => keyHTML(v, Object.assign({}, cfg, {title:`${cfg.title || 'Test'} · ${v.code}`}))).join(''); });
+  h += keys;
+  if (!legacy && +o.makeups > 0) myCourses().forEach(k => { const P = Ps.find(x => x.k === k); if (!P) return;
+    for (let i = 1; i <= +o.makeups; i++){ const {cfg} = perMakeupCfg(P, 100 + i); cfg.course = `${COURSES[k].name} makeup ${i}`; const g = generateAll(S.bank, cfg);
+      g.forEach(v => { v.code = `${LEVEL_SEED[k]}-MU${i}`; const t = footerText(v, cfg); v.foot = (t ? t + ' · ' : '') + v.code; }); G = G.concat(g);
+      h += g.map(v => examHTML(v, cfg) + keyHTML(v, Object.assign({}, cfg, {title:`${cfg.title || 'Test'} · ${v.code}`}))).join(''); } });
   doPrint(h, G);
 }
 Object.assign(ACT, {
@@ -23390,7 +23417,7 @@ function perAuto(mode, salt, loose){
 }
 // Checks before printing: points, standards, scenarios and numbers, course by course
 function perCheck(B){
-  B = B || perBuild(); const out = [], mode = S.config.perMode || '';
+  B = B || perBuild(); const skip = new Set(S.config.perSkip || []); B = Object.assign({}, B, {Ps:B.Ps.filter(P => !skip.has(P.p))}); const out = [], mode = S.config.perMode || '';
   const qOf = id => S.bank.find(q => q.id === id) || {};
   myCourses().forEach(k => { const Ps = B.Ps.filter(P => P.k === k); if (!Ps.length) return; const name = COURSES[k].name;
     const items = P => [...B.cols[P.p].values()];
@@ -23427,6 +23454,60 @@ Object.assign(ACT, {
     toast(m === 'nums' ? 'Every period has the test’s questions, each with its own numbers' : r.done ? `${r.done} question${r.done === 1 ? '' : 's'} swapped so each period has its own scenarios${r.short ? `. ${r.short} spot${r.short === 1 ? '' : 's'} had no matching question left` : ''}` : 'No matching questions to swap in. Write twins in the bank, or allow close matches.', r.short && m !== 'nums' ? '' : 'success'); },
   'per-clear-p':b => { const c = S.config; if (c.perPin) delete c.perPin[b.dataset.p]; afterCfgChange(true); },
 });
+
+
+/* ----- Build for all my periods: one screen for periods, versions, scenarios and what to print ----- */
+async function perBuildDialog(){
+  if (S.dirty) regen();
+  const Ps = perList();
+  if (Ps.length < 2){ const go = await modal({title:'Build for all my periods', body:'<p class="m-0">First tell PhysGen which periods take which course. It takes a minute, and every test after that is one step.</p>', actions:[{label:'Cancel', value:null}, {label:'Set up my periods', kind:'primary', value:true}]}); if (go) ACT.courses(); return; }
+  if (!(S.config.selected || []).length){ toast('Pick the questions for the test first. Then build it for every period.', 'error'); return; }
+  const c = S.config, skip = new Set(c.perSkip || []), o = perPrintOpts(), mode = c.perMode || 'scen';
+  const nv = P => verCount(Object.assign({}, c, {period:P.p}));
+  let last = '';
+  const rows = Ps.map(P => { const head = P.k !== last ? `<div class="pb-k">${esc(COURSES[P.k].name)}</div>` : ''; last = P.k;
+    return `${head}<div class="pb-row"><label class="tog"><input type="checkbox" class="pb-on" data-p="${esc(P.p)}"${skip.has(P.p) ? '' : ' checked'}><span>${esc(P.p)}</span></label>
+      <label class="pb-nv"><span class="help">Versions</span><select class="inp pb-v" data-p="${esc(P.p)}" aria-label="Versions for ${esc(P.p)}">${[1, 2, 3, 4, 5, 6].map(n => `<option value="${n}"${nv(P) === n ? ' selected' : ''}>${n} (${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]})</option>`).join('')}</select></label></div>`; }).join('');
+  const r = await modal({title:`Build “${c.title || 'this test'}” for all my periods`, wide:true,
+    body:`<div class="grid gap-4 pb">
+      <p class="m-0">Uses the questions on this test. Every period gets its own numbers, and every version inside a period differs too.</p>
+      <div class="grid sm:grid-cols-2 gap-4">
+        <fieldset class="fld"><legend class="fld-l">Periods and versions</legend><div class="pb-list">${rows}</div><span class="help">Set all to <button type="button" class="linkbtn" data-all="5">5</button>, <button type="button" class="linkbtn" data-all="2">2</button> or <button type="button" class="linkbtn" data-all="1">1</button></span></fieldset>
+        <div class="grid gap-4 content-start">
+          <fieldset class="fld"><legend class="fld-l">Each period gets</legend>
+            <label class="tog"><input type="radio" name="pb-m" value="scen"${mode !== 'nums' ? ' checked' : ''}><span><b>Different scenarios</b> <span class="help">Matching questions, so students can’t pass on what’s coming</span></span></label>
+            <label class="tog"><input type="radio" name="pb-m" value="nums"${mode === 'nums' ? ' checked' : ''}><span><b>Same questions, new numbers</b></span></label>
+            <label class="tog help"><input type="checkbox" id="pb-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches when the bank runs out</label>
+            ${Object.keys(c.perPin || {}).length ? '<label class="tog help"><input type="checkbox" id="pb-keep" checked> Keep the questions I already picked for periods</label>' : ''}</fieldset>
+          <fieldset class="fld"><legend class="fld-l">Print, in bell order</legend>
+            <label class="tog"><input type="checkbox" id="pb-cover"${o.cover ? ' checked' : ''}><span>A cover sheet for each period</span></label>
+            <label class="tog"><input type="checkbox" id="pb-keys"${o.keys ? ' checked' : ''}><span>Answer keys, after all the tests</span></label>
+            <label class="tog"><input type="checkbox" id="pb-sheets"${o.sheets ? ' checked' : ''}><span>Bubble answer sheets</span></label>
+            <label class="fld m-0"><span class="help">Makeup copies for each course</span><select class="inp" id="pb-mu" style="width:auto">${[0, 1, 2, 3].map(n => `<option value="${n}"${+o.makeups === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+            <span class="help">Every page carries a code like ${esc(perSlug(Ps[0].p))}-B, so you always know which key to use.</span></fieldset>
+        </div></div></div>`,
+    onOpen:root => { root.addEventListener('click', e => { const b = e.target.closest('[data-all]'); if (b) $$('.pb-v', root).forEach(x => { x.value = b.dataset.all; }); }); },
+    actions:[{label:'Cancel', value:null}, {label:'Build and check', value:'check'}, {label:'Build and print', kind:'primary', value:'print'}].map(a => a.value ? Object.assign(a, {run:root => ({go:a.value,
+      on:$$('.pb-on', root).map(x => [x.dataset.p, x.checked]), v:$$('.pb-v', root).map(x => [x.dataset.p, +x.value]), mode:($('input[name="pb-m"]:checked', root) || {}).value || 'scen',
+      loose:$('#pb-loose', root).checked, keep:!!($('#pb-keep', root) || {}).checked, o:{cover:$('#pb-cover', root).checked, keys:$('#pb-keys', root).checked, sheets:$('#pb-sheets', root).checked, makeups:+$('#pb-mu', root).value}})}) : a)});
+  if (!r) return;
+  if (!r.on.some(([, on]) => on)){ toast('Pick at least one period', 'error'); return; }
+  c.perSkip = r.on.filter(([, on]) => !on).map(([p]) => p); if (!c.perSkip.length) delete c.perSkip;
+  c.perVer = Object.fromEntries(r.v.filter(([, n]) => n !== +c.versions)); c.perPrint = r.o; S.ui.perLoose = r.loose;
+  let res = {done:0, short:0};
+  if (r.mode === 'nums') res = perAuto('nums');
+  else if (!r.keep) res = perAuto('scen', S.ui.perSalt || 0, r.loose);
+  else c.perMode = 'scen';
+  afterCfgChange(true);
+  if (r.mode === 'scen' && res.short) toast(`${res.short} spot${res.short === 1 ? '' : 's'} had no matching question left, so those periods share a scenario with new numbers`, '');
+  if (r.go === 'check') perGridOpen(); else perPrintCheck();
+}
+ACT['per-build'] = () => perBuildDialog();
+// Grading: type the code from a paper (P6-B) to open that period and version
+ACT['g-code'] = () => { const i = $('#g-code'); if (!i) return; const m = String(i.value || '').trim().toUpperCase().match(/^([A-Z0-9]+)\s*-?\s*([A-F])$/);
+  const P = m && perList().find(x => perSlug(x.p) === m[1]);
+  if (!P){ toast('Type the code from the bottom of the page, like P6-B', 'error'); return; }
+  setPeriod(P.p); if (S.gen.some(g => g.letter === m[2])) ACT['g-ver']({dataset:{v:m[2]}}); else toast(`${P.p} has no Version ${m[2]}`, 'error'); };
 
 /* ----- A makeup copy for an absent student: in each spot, a question another period of the same course got, new numbers ----- */
 function perMakeupCfg(P, n){
