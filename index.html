@@ -2882,6 +2882,57 @@ html.dk .lvc-ownv{color:#c4b5fd}
 @media (max-width:900px){.lvc-add-f{grid-template-columns:1fr}}
 .lvc-off{display:grid;place-items:center;gap:8px;min-height:120px;border:1.5px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px;text-align:center;padding:12px}
 @media (max-width:900px){.lvc-row{grid-template-columns:1fr}.lvc-hrow{display:none}.lvc-cell::before{content:attr(data-l);font-weight:700}}
+#lvc-root .lvc-head{z-index:4}
+.lvp-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-top:10px}
+.lvp-quick .menu-pop{min-width:320px}
+.lvp-main{display:grid;grid-template-columns:minmax(0,1fr);align-items:start}
+.lvp-main.with-dr{grid-template-columns:minmax(0,1fr) minmax(340px,440px)}
+.lvp-grid{display:grid;padding:0 14px 20px}
+.lvp-row{display:grid;grid-template-columns:minmax(180px,260px) repeat(var(--n),minmax(0,1fr));gap:8px;padding:6px 8px;border-bottom:1px solid var(--line);align-items:stretch}
+.lvp-hrow{position:sticky;top:var(--lvc-top,86px);z-index:3;background:var(--bg,#f5f5f7);padding-top:10px;padding-bottom:10px;align-items:start}
+html.dk .lvp-hrow{background:#111113}
+.lvp-corner{font-size:12px;color:var(--muted);align-self:center}
+.lvp-h{position:relative}
+.lvp-hn{font-size:15px;font-weight:700}
+.lvp-set summary{font-size:12px;font-weight:400;list-style:none;cursor:pointer;text-align:left}
+.lvp-set summary::-webkit-details-marker{display:none}
+.lvp-pop{position:absolute;z-index:5;top:100%;left:0;width:300px;display:grid;gap:6px;padding:12px;margin-top:6px;background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18);font-weight:400;font-size:13px}
+html.dk .lvp-pop{background:#1c1c1e}
+.lvp-q{display:flex;gap:10px;align-items:flex-start;text-align:left;background:none;border:0;padding:6px 4px;border-radius:10px;cursor:pointer;color:inherit;font:inherit}
+.lvp-q:hover{background:rgba(118,118,128,.08)}
+.lvp-q b{display:block;font-size:13.5px;line-height:1.3}.lvp-q .help{display:block;font-size:12px}
+.lvp-cell{position:relative;display:flex;flex-direction:column;gap:6px;justify-content:center;padding:8px 30px 8px 10px;border-radius:12px;background:var(--card,#fff);border:1px solid var(--line);min-height:58px;min-width:0}
+html.dk .lvp-cell{background:#1c1c1e}
+.lvp-cell.sel{box-shadow:0 0 0 2px var(--brand);border-color:var(--brand)}
+.lvp-cell.own{border-color:#a78bfa;background:#f5f3ff}
+html.dk .lvp-cell.own{background:#221a3a}
+.lvp-off{background:transparent;border-style:dashed;padding-right:10px}
+.lvp-open{display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:none;border:0;padding:0;text-align:left;color:inherit;font:inherit;cursor:pointer;min-width:0;width:100%}
+.lvp-open::after{content:'';position:absolute;inset:0;border-radius:12px}
+.lvp-open:focus-visible{outline:none}.lvp-open:focus-visible::after{box-shadow:0 0 0 3px var(--brand)}
+.lvp-t{font-size:12.5px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lvp-off .lvp-t{color:var(--muted);font-weight:500}
+.lvp-ownt{color:#6d28d9}html.dk .lvp-ownt{color:#c4b5fd}
+.lvp-vert{color:#9a3412}html.dk .lvp-vert{color:#fdba74}
+.lvp-pts{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.lvp-hint{font-size:11px;font-weight:600;padding:0 6px;border-radius:6px;background:rgba(52,199,89,.15);color:#15803d}
+.lvp-parts{position:relative;z-index:1;flex-wrap:wrap}
+.lvp-parts .rl-pt{min-width:26px;height:26px;font-size:12.5px;padding:0 6px}
+.lvp-x{position:absolute;z-index:1;top:4px;right:4px;width:24px;height:24px;border-radius:8px;border:0;background:none;color:var(--muted);font-size:16px;line-height:1;cursor:pointer}
+.lvp-x:hover,.lvp-x:focus-visible{background:rgba(255,59,48,.12);color:#c0392b}
+.lvp-back{position:relative;z-index:1;align-self:flex-start;font-size:12px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card,#fff);cursor:pointer;color:inherit}
+.lvp-trow{border-bottom:0;padding-top:12px}
+.lvp-tot{display:grid;gap:4px;align-content:start;font-size:13px}
+.lvp-tot .linkbtn{justify-self:start;font-size:12.5px}
+.lvp-dr{position:sticky;top:var(--lvc-top,86px);max-height:calc(95vh - var(--lvc-top,86px) - 10px);overflow:auto;display:grid;gap:10px;align-content:start;margin:10px 14px 14px 0;padding:14px;background:var(--card,#fff);border:1px solid var(--line);border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.1);outline:none}
+html.dk .lvp-dr{background:#1c1c1e}
+.lvp-dh{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.lvp-lv{flex-wrap:wrap}
+.lvp-nav{display:flex;gap:6px;justify-content:space-between}
+.lvp-dr .lvc-paper{max-height:none}
+.lvp-dr .lvc-add{margin:0}.lvp-dr .lvc-add-f{grid-template-columns:1fr}
+@media (max-width:1000px){.lvp-main.with-dr{grid-template-columns:1fr}.lvp-dr{position:static;max-height:none;margin:10px 14px}}
+@media (max-width:760px){.lvp-row{grid-template-columns:1fr}.lvp-hrow{display:none}}
 
 /* tests-only questions */
 .chip.chip-test,.use-test{display:inline-flex;align-items:center;gap:3px;background:#fef2f2;color:#991b1b;border-radius:999px;font-weight:600}
@@ -21834,21 +21885,87 @@ function lvcAddHTML(Ls){
     <select class="inp" data-lvc-add="id" aria-label="Question"><option value="">Choose a question…</option>${qs.map(q => `<option value="${esc(q.id)}">${esc(q.title || 'Untitled')}${heatOf(q) ? ' · ' + LEVEL_LABEL[heatOf(q)] : ''}${qTest(q) ? ' · tests only' : ''}</option>`).join('')}</select>
     <button class="btn sm primary" data-lvc="add">Add</button></div></div>`;
 }
-function lvcHTML(){
-  const {ids, cols, Ls} = lvcBuild();
-  const hintL = Ls.filter(L => L.hints).map(L => L.name);
-  const rows = ids.map((sid, i) => { const q = S.bank.find(x => x.id === sid); if (!q) return '';
-    return `<div class="lvc-row"><div class="lvc-q"><span class="lvc-n">${i + 1}</span><div class="min-w-0"><b>${esc(q.title || 'Untitled')}</b><span class="help">${esc(q.topic || 'General')}${heatOf(q) ? ' · ' + LEVEL_LABEL[heatOf(q)] : ''}${LVC.src.doc && ((S.config.lvOnly || {})[sid] || []).length ? ` · <b>${esc(S.config.lvOnly[sid].map(k => (Ls.find(L => L.key === k) || {}).name || k).join(' and '))} only</b>` : ''}</span>
-      ${hintL.length ? `<label class="lvc-hint"><span>Hint for ${esc(hintL.join(' and '))}</span><textarea class="inp" rows="2" data-lvc-hint="${esc(sid)}" placeholder="A nudge, like the equation to start from">${esc(q.hint || '')}</textarea></label>` : ''}</div></div>
-      ${Ls.map(L => lvcCellHTML(sid, L, cols[L.key].get(sid))).join('')}</div>`; }).join('');
-  return `<div class="lvc-head"><div><h2 id="lvc-t">Compare class levels</h2><p class="help m-0">${esc(LVC.src.title)}. ${LVC.src.doc ? 'Give a level its own question in any spot, leave a question off one level’s test, or add a question for just one level. Those choices belong to this test. Parts and hints are saved with each question, so everything you make for that level uses them.' : 'Turn parts on or off for each level, leave a question off a level, or write a hint. Changes are saved with each question, so everything you make for that level (tests, study guides, practice pages and games) uses them.'} The numbers here are the same in every column so you can compare.</p></div><button class="btn" data-lvc="close">Done</button></div>
-    <div class="lvc-grid" style="--n:${Ls.length}"><div class="lvc-row lvc-hrow"><div></div>${Ls.map(L => `<div class="lvc-h">${esc(L.name)}<span class="help">${[L.hints ? 'hints' : '', L.heat ? LEVEL_LABEL[L.heat].toLowerCase() + ' versions' : ''].filter(Boolean).join(', ') || 'standard'}</span></div>`).join('')}</div>
-    ${rows || '<p class="help p-4">No questions to compare yet.</p>'}${LVC.src.doc ? lvcAddHTML(Ls) : ''}</div>`;
+// ---- Grid view: every question and level on one screen; click a cell to edit it in the side panel ----
+const lvcSig = it => it ? it.id + '|' + (it.parts || []).map(p => p.label).join(',') : '-';
+function lvcPartsHTML(hq, L, small){
+  const raw = hq.type === 'numerical' ? hq.parts || [] : [], lab = (p, j) => String((p && p.label) || String.fromCharCode(97 + j));
+  if (raw.length < 2) return '';
+  return `<span class="lvc-parts${small ? ' lvp-parts' : ''}" role="group" aria-label="Parts ${esc(L.name)} sees">${small ? '' : '<span class="lvc-pl">Parts</span>'}${raw.map((p, j) => { const on = levelHas(p.levels, L); return `<button class="rl-pt${on ? ' on' : ''}" data-lvc="p" data-id="${esc(hq.id)}" data-j="${j}" data-k="${L.key}" aria-pressed="${on}" title="${esc(`${on ? 'Hide' : 'Show'} part (${lab(p, j)}) for ${L.name}: ${String(p.prompt || '').replace(/<[^>]+>/g, '')}`.slice(0, 160))}">${esc(lab(p, j))}</button>`; }).join('')}</span>`;
 }
-function lvcRender(){ const el = $('#lvc-root .lvc-box'); if (!el) return; const y = el.scrollTop; el.innerHTML = lvcHTML(); const h = $('.lvc-head', el); if (h) el.style.setProperty('--lvc-top', h.offsetHeight + 'px'); el.scrollTop = y; }
+function lvcGridCell(sid, L, it, n){
+  const q = S.bank.find(x => x.id === sid), doc = !!LVC.src.doc, sel = LVC.sel && LVC.sel.sid === sid && LVC.sel.k === L.key ? ' sel' : '';
+  const open = (label, inner) => `<button class="lvp-open" data-lvc="open" data-id="${esc(sid)}" data-k="${L.key}" aria-label="${esc(`Question ${n}, ${L.name}: ${label}. Open to edit.`)}">${inner}</button>`;
+  if (!it){ const own = !levelHas(q.courseLevels, L);
+    return `<div class="lvp-cell lvp-off${sel}">${open(own ? 'other levels only' : 'left off', `<span class="lvp-t">${own ? 'Other levels only' : 'Left off'}</span>`)}<button class="lvp-back" data-lvc="${own || !doc ? 'q' : 't'}" data-id="${esc(sid)}" data-k="${L.key}" title="Put it back on ${esc(L.name)}">Put back</button></div>`; }
+  const hq = S.bank.find(x => x.id === it.id) || q, ownQ = hq.id !== sid && !(q.family && hq.family === q.family), ver = hq.id !== sid && !ownQ;
+  const tag = ownQ ? `<span class="lvp-t lvp-ownt">Own: ${esc(hq.title || 'Untitled')}</span>` : ver ? `<span class="lvp-t lvp-vert">${esc(LEVEL_LABEL[heatOf(hq)] || 'Other')} version</span>` : '';
+  const hint = L.hints && String(hq.hint || '').trim() ? '<span class="lvp-hint">Hint</span>' : '';
+  return `<div class="lvp-cell${ownQ ? ' own' : ''}${sel}">${open(ownQ ? 'its own question, ' + (hq.title || '') : ver ? 'a different version' : 'on', `${tag}<span class="lvp-pts">${fmtNum(+it.points || 0)} pts${hint}</span>`)}${lvcPartsHTML(hq, L, true)}<button class="lvp-x" data-lvc="${doc ? 't' : 'q'}" data-id="${esc(sid)}" data-k="${L.key}" title="Leave this question off ${esc(L.name)}" aria-label="Leave question ${n} off ${esc(L.name)}">×</button></div>`;
+}
+function lvcLevelHead(L){
+  const Ls = Object.assign({}, defaultLevels()[L.key], (S.config.levelSet || {})[L.key] || {}), open = LVC.setOpen === L.key ? ' open' : '';
+  const sum = [L.hints ? 'hints' : '', L.scaffold ? 'work boxes' : L.open ? 'open work box' : '', L.four ? 'A to D' : '', L.heat ? LEVEL_LABEL[L.heat].toLowerCase() + ' versions' : ''].filter(Boolean).join(', ') || 'standard';
+  return `<div class="lvc-h lvp-h"><span class="lvp-hn">${esc(L.name)}</span><details class="lvp-set" data-k="${L.key}"${open}><summary class="linkbtn">${esc(sum)}</summary><div class="lvp-pop">
+    <label class="fld m-0"><span class="fld-l">Versions</span><select class="inp" data-lvc-heat="${L.key}"><option value="">The test’s own</option>${LEVELS.map(h => `<option value="${h}"${Ls.heat === h ? ' selected' : ''}>${LEVEL_LABEL[h]} versions</option>`).join('')}</select></label>
+    ${Object.keys(LEVEL_FLAGS).map(f => `<label class="tog"><input type="checkbox" data-lvc-flag="${L.key}" data-f="${f}"${Ls[f] ? ' checked' : ''}><span>${esc(LEVEL_FLAGS[f])}</span></label>`).join('')}</div></details></div>`;
+}
+function lvcDrawerHTML(ids, cols, Ls){
+  const S0 = LVC.sel; if (!S0) return '';
+  if (S0.add){ LVC.add = Object.assign(LVC.add || {}, {k:S0.add}); return `<aside class="lvp-dr" tabindex="-1" aria-label="Add a question for one level"><div class="lvp-dh"><b>Add a question</b><button class="btn sm" data-lvc="dclose">Close</button></div>${lvcAddHTML(Ls)}</aside>`; }
+  const n = ids.indexOf(S0.sid), L = Ls.find(x => x.key === S0.k), q = S.bank.find(x => x.id === S0.sid); if (n < 0 || !L || !q) return '';
+  const hintL = Ls.filter(x => x.hints).map(x => x.name);
+  return `<aside class="lvp-dr" tabindex="-1" aria-label="Question ${n + 1} for ${esc(L.name)}"><div class="lvp-dh"><div class="min-w-0"><b class="block truncate">${n + 1}. ${esc(q.title || 'Untitled')}</b><span class="help">${esc(q.topic || 'General')}</span></div><button class="btn sm" data-lvc="dclose">Close</button></div>
+    <div class="seg lvp-lv" role="group" aria-label="Level">${Ls.map(x => `<button data-lvc="open" data-id="${esc(S0.sid)}" data-k="${x.key}" aria-pressed="${x.key === L.key}">${esc(x.name)}</button>`).join('')}</div>
+    <div class="lvp-nav"><button class="btn sm" data-lvc="open" data-id="${esc(ids[n - 1] || '')}" data-k="${L.key}"${n > 0 ? '' : ' disabled'}>Previous question</button><button class="btn sm" data-lvc="open" data-id="${esc(ids[n + 1] || '')}" data-k="${L.key}"${n < ids.length - 1 ? '' : ' disabled'}>Next question</button></div>
+    ${lvcCellHTML(S0.sid, L, cols[L.key].get(S0.sid))}
+    <label class="lvc-hint"><span>Hint${hintL.length ? ` (shows for ${esc(hintL.join(' and '))})` : ' (no level shows hints right now)'}</span><textarea class="inp" rows="2" data-lvc-hint="${esc(S0.sid)}" placeholder="A nudge, like the equation to start from">${esc(q.hint || '')}</textarea></label></aside>`;
+}
+function lvcHTML(){
+  const {ids: all, cols, Ls} = lvcBuild(), doc = !!LVC.src.doc, view = LVC.view || 'grid';
+  const differs = sid => new Set(Ls.map(L => lvcSig(cols[L.key].get(sid)))).size > 1;
+  const ids = LVC.diff ? all.filter(differs) : all, num = sid => all.indexOf(sid) + 1;
+  const tools = `<div class="lvp-tools"><div class="seg" role="group" aria-label="View"><button data-lvc="view" data-v="grid" aria-pressed="${view === 'grid'}">Grid</button><button data-lvc="view" data-v="paper" aria-pressed="${view === 'paper'}">Papers</button></div>
+    <label class="tog m-0"><input type="checkbox" data-lvc-diff${LVC.diff ? ' checked' : ''}><span>Only questions that differ <span class="help">(${all.filter(differs).length} of ${all.length})</span></span></label>
+    <details class="menu lvp-quick"><summary class="btn sm">Quick setup</summary><div class="menu-pop" role="menu">
+      <button role="menuitem" data-lvc="ladder"><b>Step the parts up by level</b><span class="help">On multi-part questions, ${esc(Ls[0].name)} gets the first part and ${esc(Ls[Ls.length - 1].name)} gets them all</span></button>
+      <button role="menuitem" data-lvc="allparts"><b>Every level sees every part</b><span class="help">Undo all part choices on these questions</span></button></div></details>
+    ${LVC.undo ? '<button class="btn sm" data-lvc="undo">Undo</button>' : ''}</div>`;
+  const totals = Ls.map(L => { const its = [...cols[L.key].values()]; return {n:its.length, pts:its.reduce((a, it) => a + (+it.points || 0), 0)}; });
+  let body;
+  if (view === 'grid'){
+    const rows = ids.map(sid => { const q = S.bank.find(x => x.id === sid); if (!q) return ''; const n = num(sid), only = doc && ((S.config.lvOnly || {})[sid] || []).length ? S.config.lvOnly[sid].map(k => (Ls.find(L => L.key === k) || {}).name || k).join(' and ') + ' only' : '';
+      return `<div class="lvp-row"><button class="lvp-q" data-lvc="open" data-id="${esc(sid)}" data-k="${(LVC.sel && LVC.sel.k) || Ls[0].key}"><span class="lvc-n">${n}</span><span class="min-w-0"><b>${esc(q.title || 'Untitled')}</b><span class="help">${esc(q.topic || 'General')}${heatOf(q) ? ' · ' + LEVEL_LABEL[heatOf(q)] : ''}${only ? ` · <b>${esc(only)}</b>` : ''}</span></span></button>${Ls.map(L => lvcGridCell(sid, L, cols[L.key].get(sid), n)).join('')}</div>`; }).join('');
+    body = `<div class="lvp-grid" style="--n:${Ls.length}"><div class="lvp-row lvp-hrow"><div class="lvp-corner">${all.length} question${all.length === 1 ? '' : 's'}</div>${Ls.map(lvcLevelHead).join('')}</div>
+      ${rows || `<p class="help p-4">${LVC.diff ? 'Every level gets the same questions and parts.' : 'No questions to compare yet.'}</p>`}
+      <div class="lvp-row lvp-trow"><div class="lvp-corner">Total</div>${Ls.map((L, i) => `<div class="lvp-tot"><b>${totals[i].n} question${totals[i].n === 1 ? '' : 's'}, ${fmtNum(totals[i].pts)} pts</b>${doc ? `<button class="linkbtn" data-lvc="addfor" data-k="${L.key}">+ Add one for ${esc(L.name)} only</button>` : ''}</div>`).join('')}</div></div>`;
+  } else {
+    const hintL = Ls.filter(L => L.hints).map(L => L.name);
+    const rows = ids.map(sid => { const q = S.bank.find(x => x.id === sid); if (!q) return '';
+      return `<div class="lvc-row"><div class="lvc-q"><span class="lvc-n">${num(sid)}</span><div class="min-w-0"><b>${esc(q.title || 'Untitled')}</b><span class="help">${esc(q.topic || 'General')}${heatOf(q) ? ' · ' + LEVEL_LABEL[heatOf(q)] : ''}</span>
+        ${hintL.length ? `<label class="lvc-hint"><span>Hint for ${esc(hintL.join(' and '))}</span><textarea class="inp" rows="2" data-lvc-hint="${esc(sid)}" placeholder="A nudge, like the equation to start from">${esc(q.hint || '')}</textarea></label>` : ''}</div></div>
+        ${Ls.map(L => lvcCellHTML(sid, L, cols[L.key].get(sid))).join('')}</div>`; }).join('');
+    body = `<div class="lvc-grid" style="--n:${Ls.length}"><div class="lvc-row lvc-hrow"><div></div>${Ls.map(lvcLevelHead).join('')}</div>${rows || '<p class="help p-4">No questions to compare yet.</p>'}${doc ? lvcAddHTML(Ls) : ''}</div>`;
+  }
+  return `<div class="lvc-head"><div class="min-w-0"><h2 id="lvc-t">Compare class levels</h2><p class="help m-0">${esc(LVC.src.title)}. Click any square to see that level’s question and change it. Same numbers in every column.</p>${tools}</div><button class="btn" data-lvc="close">Done</button></div>
+    <div class="lvp-main${view === 'grid' && LVC.sel ? ' with-dr' : ''}">${body}${view === 'grid' ? lvcDrawerHTML(all, cols, Ls) : ''}</div>`;
+}
+// Parts step up by level: with 4 parts and 3 levels, 1, 3 and 4 parts
+function lvcLadder(reset){
+  const {ids, cols, Ls} = lvcBuild(), qs = new Set(ids);
+  Ls.forEach(L => cols[L.key].forEach(it => qs.add(it.id)));
+  const undo = [], m = Ls.length; let n = 0;
+  qs.forEach(id => { const q = S.bank.find(x => x.id === id); if (!q || q.type !== 'numerical' || (q.parts || []).length < 2) return;
+    undo.push({id, lv:q.parts.map(p => p.levels ? p.levels.slice() : p.levels)}); const N = q.parts.length;
+    const cnt = Ls.map((L, i) => i === m - 1 ? N : Math.max(1, Math.round(N * (i + 1) / m)));
+    q.parts.forEach((p, j) => { const on = reset ? Ls.map(L => L.key) : Ls.filter((L, i) => j < cnt[i]).map(L => L.key); p.levels = on.length === COURSE_LEVELS.length ? [] : on; }); n++; });
+  if (!n){ toast('None of these questions has more than one part'); return; }
+  LVC.undo = undo; LVC.changed = true; S.dirty = true; saveSoon(); lvcRender();
+  toast(reset ? `Every level sees every part on ${n} question${n === 1 ? '' : 's'}` : `Stepped the parts on ${n} question${n === 1 ? '' : 's'}`, 'success');
+}
+function lvcRender(){ const el = $('#lvc-root .lvc-box'); if (!el) return; const y = el.scrollTop, od = $('.lvp-set[open]', el), dr = $('.lvp-dr', el), dy = dr ? dr.scrollTop : 0; LVC.setOpen = od ? od.dataset.k : ''; el.innerHTML = lvcHTML(); const d2 = $('.lvp-dr', el); if (d2) d2.scrollTop = dy; const h = $('.lvc-head', el); if (h) el.style.setProperty('--lvc-top', h.offsetHeight + 'px'); el.scrollTop = y; }
 function lvcOpen(src){
   if (!src || (!src.doc && !(src.ids || []).length)){ toast('Add some questions first', 'error'); return; }
-  LVC.src = Object.assign({noun:'tests', title:''}, src); LVC.changed = false; LVC.cfg = false; LVC.prevFocus = document.activeElement;
+  LVC.src = Object.assign({noun:'tests', title:''}, src); LVC.sel = null; LVC.undo = null; LVC.add = null; LVC.changed = false; LVC.cfg = false; LVC.prevFocus = document.activeElement;
   let root = $('#lvc-root'); if (!root){ root = document.createElement('div'); root.id = 'lvc-root'; document.body.appendChild(root); }
   root.innerHTML = `<div class="lvc-back"><div class="lvc-box" role="dialog" aria-modal="true" aria-labelledby="lvc-t" tabindex="-1"></div></div>`;
   LVC.open = true; lvcRender(); const b = $('#lvc-root [data-lvc="close"]'); if (b) b.focus();
@@ -21862,6 +21979,15 @@ document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('#lvc-root [data-lvc]'); if (!b) { if (e.target.classList && e.target.classList.contains('lvc-back')) lvcClose(); return; }
   e.preventDefault(); e.stopPropagation();
   const a = b.dataset.lvc; if (a === 'close') return lvcClose();
+  const F = sel => { const f = $(sel) || $('#lvc-root [data-lvc="close"]'); if (f) f.focus(); };
+  if (a === 'open'){ if (!b.dataset.id) return; const nav = b.closest('.lvp-nav') ? b.textContent : '', seg = !!b.closest('.lvp-lv'); LVC.view = 'grid'; LVC.sel = {sid:b.dataset.id, k:b.dataset.k}; lvcRender();
+    if (nav){ const x = $$('#lvc-root .lvp-nav button').find(y => y.textContent === nav && !y.disabled); if (x){ x.focus(); return; } }
+    if (seg) return F(`#lvc-root .lvp-lv [data-k="${b.dataset.k}"]`); return F('#lvc-root .lvp-dr'); }
+  if (a === 'addfor'){ LVC.sel = {add:b.dataset.k}; lvcRender(); return F('#lvc-root .lvp-dr'); }
+  if (a === 'dclose'){ const p = LVC.sel || {}; LVC.sel = null; lvcRender(); return F(p.sid ? `#lvc-root .lvp-open[data-id="${CSS.escape(p.sid)}"][data-k="${p.k}"]` : '#lvc-root [data-lvc="addfor"]'); }
+  if (a === 'view'){ LVC.view = b.dataset.v; lvcRender(); return F(`#lvc-root [data-lvc="view"][data-v="${b.dataset.v}"]`); }
+  if (a === 'ladder' || a === 'allparts'){ const m = b.closest('details'); if (m) m.open = false; lvcLadder(a === 'allparts'); return F('#lvc-root [data-lvc="undo"]'); }
+  if (a === 'undo'){ (LVC.undo || []).forEach(u => { const q = S.bank.find(x => x.id === u.id); if (q) q.parts.forEach((p, j) => { if (u.lv[j] === undefined) delete p.levels; else p.levels = u.lv[j]; }); }); LVC.undo = null; LVC.changed = true; S.dirty = true; saveSoon(); lvcRender(); toast('Parts are back the way they were'); return F('#lvc-root [data-lvc="view"]'); }
   if (a === 'add'){ const A = LVC.add || {}, id = ($('#lvc-root [data-lvc-add="id"]') || {}).value; if (!id){ toast('Choose a question to add', 'error'); return; }
     const c = S.config; c.selected = (c.selected || []).concat(id); c.lvOnly = Object.assign({}, c.lvOnly, {[id]:[A.k]}); A.id = ''; LVC.changed = true; LVC.cfg = true; saveSoon(); lvcRender();
     toast('Added for ' + ((lvcLevels().find(L => L.key === A.k) || {}).name || A.k) + ' only', 'success'); return; }
@@ -21879,6 +22005,10 @@ document.addEventListener('click', e => {
   const f = $(`#lvc-root [data-lvc="${a}"][data-id="${CSS.escape(b.dataset.id)}"][data-k="${b.dataset.k}"]${a === 'p' ? `[data-j="${b.dataset.j}"]` : ''}`) || $('#lvc-root [data-lvc="close"]'); if (f) f.focus();
 }, true);
 document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.closest || !t.closest('#lvc-root')) return;
+  if (t.dataset.lvcDiff != null){ LVC.diff = t.checked; lvcRender(); const f = $('#lvc-root [data-lvc-diff]'); if (f) f.focus(); return; }
+  if (t.dataset.lvcFlag || t.dataset.lvcHeat){ const k = t.dataset.lvcFlag || t.dataset.lvcHeat, c = S.config; c.levelSet = Object.assign({}, c.levelSet); c.levelSet[k] = Object.assign({}, defaultLevels()[k], c.levelSet[k] || {});
+    if (t.dataset.lvcHeat) c.levelSet[k].heat = t.value; else c.levelSet[k][t.dataset.f] = t.checked;
+    LVC.changed = true; LVC.cfg = true; saveSoon(); lvcRender(); const f = $(t.dataset.lvcHeat ? `#lvc-root [data-lvc-heat="${k}"]` : `#lvc-root [data-lvc-flag="${k}"][data-f="${t.dataset.f}"]`); if (f) f.focus(); return; }
   if (t.dataset.lvcSwap != null){ const sid = t.dataset.lvcSwap, k = t.dataset.k; if (t.value) heatPinSet(k, sid, t.value); else { const m = (S.config.heatPin || {})[k]; if (m) delete m[sid]; }
     LVC.changed = true; LVC.cfg = true; saveSoon(); lvcRender(); const f = $(`#lvc-root [data-lvc-swap="${CSS.escape(sid)}"][data-k="${k}"]`); if (f) f.focus(); return; }
   if (t.dataset.lvcAdd){ LVC.add = Object.assign(LVC.add || {}, {[t.dataset.lvcAdd]:t.value}); if (t.dataset.lvcAdd !== 'id'){ lvcRender(); const f = $(`#lvc-root [data-lvc-add="${t.dataset.lvcAdd}"]`); if (f) f.focus(); } return; }
@@ -21886,7 +22016,8 @@ document.addEventListener('change', e => { const t = e.target; if (!t.dataset ||
 // above any open dialog: Esc and Tab stay inside the comparison
 window.addEventListener('keydown', e => {
   if (!LVC.open) return;
-  if (e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); lvcClose(); return; }
+  if (e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); const od = $('#lvc-root details[open]'); if (od){ od.open = false; const sm = $('summary', od); if (sm) sm.focus(); return; }
+    if (LVC.sel){ const p = LVC.sel; LVC.sel = null; lvcRender(); const f = p.sid && $(`#lvc-root .lvp-open[data-id="${CSS.escape(p.sid)}"][data-k="${p.k}"]`); if (f) f.focus(); return; } lvcClose(); return; }
   if (e.key === 'Tab'){ const box = $('#lvc-root .lvc-box'); if (!box) return; e.stopImmediatePropagation();
     const f = $$('button:not([disabled]),textarea,input,select', box); if (!f.length) return; const first = f[0], last = f[f.length - 1];
     if (!box.contains(document.activeElement)){ e.preventDefault(); first.focus(); } else if (e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); } }
