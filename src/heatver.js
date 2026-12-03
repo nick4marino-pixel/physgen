@@ -583,7 +583,7 @@ function perGridHTML(){
     ? `<div class="per-ok">✓ Every ${esc(COURSES[k].name)} period has its own questions.</div>`
     : `<div class="per-warn">${esc(COURSES[k].name)}: ${shared.map(s => `${esc(s.a)} and ${esc(s.b)} share ${s.n} of ${s.tot} question${s.tot === 1 ? '' : 's'}`).join('; ')}. Their numbers differ, but students could still tell each other what’s coming. Give a period a different question below.</div>`).join('');
   const nvOf = P => verCount(Object.assign({}, S.config, {period:P.p}));
-  const head = `<tr><th scope="col">Question on the test</th>${Ps.map(P => `<th scope="col">${esc(P.p)}<span class="help block">${esc(COURSES[P.k].short)}</span><label class="help block">Versions <select class="inp per-nv" data-p="${esc(P.p)}" aria-label="Versions for ${esc(P.p)}">${[1,2,3,4,5,6].map(n => `<option value="${n}"${nvOf(P) === n ? ' selected' : ''}>${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]}</option>`).join('')}</select></label></th>`).join('')}</tr>`;
+  const head = `<tr><th scope="col">Question on the test</th>${Ps.map(P => `<th scope="col">${esc(P.p)}<span class="help block">${esc(COURSES[P.k].short)}</span>${Object.keys(perPins(S.config, P.p)).length ? `<button type="button" class="linkbtn help block" data-pclear="${esc(P.p)}">Use the test’s questions</button>` : ''}<label class="help block">Versions <select class="inp per-nv" data-p="${esc(P.p)}" aria-label="Versions for ${esc(P.p)}">${[1,2,3,4,5,6].map(n => `<option value="${n}"${nvOf(P) === n ? ' selected' : ''}>${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]}</option>`).join('')}</select></label></th>`).join('')}</tr>`;
   const cell = (sid, P) => {
     const it = B.cols[P.p].get(sid), q0 = S.bank.find(x => x.id === sid);
     if (!it) return '<td class="per-c"><span class="help">Not on this level</span></td>';
@@ -594,14 +594,24 @@ function perGridHTML(){
   };
   const rows = B.ids.map(sid => { const q0 = S.bank.find(x => x.id === sid); return `<tr><th scope="row"><b>${esc(q0 ? q0.title : sid)}</b><span class="help block">${q0 ? `${questionPoints(q0)} pts · ${LEVEL_LABEL[heatLv(q0)]}` : ''}</span></th>${Ps.map(P => cell(sid, P)).join('')}</tr>`; }).join('');
   const tot = `<tr class="per-tot"><th scope="row">Total points</th>${Ps.map(P => `<td>${[...B.cols[P.p].values()].reduce((a, it) => a + (+it.points || 0), 0)}</td>`).join('')}</tr>`;
-  return `<div class="grid gap-2 mb-3">${leakHTML}<p class="help m-0">Every period gets its own numbers. Pick a question in a cell to give that period something different; ≠ marks a choice whose points, parts, heat or standard don’t match.</p></div>
+  const mode = S.config.perMode || '';
+  const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
+  void leakHTML;
+  return `<div class="grid gap-2 mb-3">${bar}${perCheckHTML(perCheck(B))}<p class="help m-0">Every period gets its own numbers. Pick a question in a cell to give that period something different; ≠ marks a choice whose points, parts, heat or standard don’t match.</p></div>
     <div class="per-wrap"><table class="per-grid"><thead>${head}</thead><tbody>${rows}${tot}</tbody></table></div>`;
 }
 async function perGridOpen(){
   if (S.dirty) regen();
   if (!perList().length){ toast('Set your periods and their courses first, in Courses I teach.', 'error'); return; }
   await modal({title:'Compare periods', wide:true, body:`<div id="per-g">${perGridHTML()}</div>`,
-    onOpen:root => { root.addEventListener('change', e => { const t = e.target; if (!t.classList) return;
+    onOpen:root => { const redraw = () => { const g = $('#per-g', root); if (g) g.innerHTML = perGridHTML(); };
+      root.addEventListener('click', e => { const b = e.target.closest('[data-pa], [data-pclear]'); if (!b) return;
+        if (b.dataset.pclear){ const c = S.config; if (c.perPin) delete c.perPin[b.dataset.pclear]; S.dirty = true; saveSoon(); redraw(); return; }
+        const m = b.dataset.pa === 'shuffle' ? 'scen' : b.dataset.pa; if (b.dataset.pa === 'shuffle') S.ui.perSalt = (S.ui.perSalt || 0) + 1;
+        const r = perAuto(m, S.ui.perSalt || 0, !!S.ui.perLoose); S.dirty = true; saveSoon(); redraw();
+        if (m === 'scen') toast(r.done ? `${r.done} question${r.done === 1 ? '' : 's'} swapped${r.short ? `. ${r.short} spot${r.short === 1 ? '' : 's'} had no matching question left${S.ui.perLoose ? '' : '. Try Allow close matches'}` : ''}` : 'No matching questions left to swap in', r.short ? '' : 'success'); });
+      root.addEventListener('change', e => { const t = e.target; if (!t.classList && t.id !== 'per-loose') return;
+      if (t.id === 'per-loose'){ S.ui.perLoose = t.checked; return; }
       if (t.classList.contains('per-nv')){ const c = S.config, n = +t.value; c.perVer = c.perVer || {}; if (n === +c.versions) delete c.perVer[t.dataset.p]; else c.perVer[t.dataset.p] = n; S.dirty = true; saveSoon(); return; }
       if (!t.classList.contains('per-sel')) return;
       perPinSet(t.dataset.p, t.dataset.sid, t.value); S.dirty = true; saveSoon(); const g = $('#per-g', root); if (g) g.innerHTML = perGridHTML(); }); },
@@ -626,7 +636,67 @@ Object.assign(ACT, {
   'per-grid':() => perGridOpen(),
   'per-swap':b => perSwapDialog(b.dataset.id),
   'per-unpin':b => { const p = S.config.period, src = selIdOf(b.dataset.id); if (!p) return; perPinSet(p, src, ''); afterCfgChange(true); toast(`${p} is back to the test’s question`, 'success'); },
-  'print-periods':() => perPrintAll(),
+  'print-periods':() => perPrintCheck(),
+});
+
+
+/* ----- Make each period different in one click, and check every period before printing ----- */
+// mode 'scen': in every spot each period of a course gets its own matching question (the first period keeps the test's own).
+// mode 'nums': every period keeps the test's questions and just gets its own numbers.
+function perAuto(mode, salt, loose){
+  const c = S.config, Ps = perList(); c.perMode = mode;
+  Ps.forEach(P => { if (c.perPin) delete c.perPin[P.p]; }); if (c.perPin && !Object.keys(c.perPin).length) delete c.perPin;
+  if (mode !== 'scen') return {done:0, short:0, close:0};
+  const B = perBuild(), sel = new Set(c.selected || []), rng = mulberry32(seedHash(perBase(c) + '|auto|' + (salt || 0)));
+  let done = 0, short = 0, close = 0;
+  myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k); if (Pk.length < 2) return;
+    const taken = new Set();
+    B.ids.filter(sid => B.cols[Pk[0].p].has(sid)).forEach(sid => {
+      const cands = perCands(sid, Pk[0]).filter(o => !sel.has(o.q.id) && !taken.has(o.q.id));
+      const ok = shuffle(cands.filter(o => o.fit.ok), rng), near = loose ? cands.filter(o => !o.fit.ok && o.q.type === (S.bank.find(x => x.id === sid) || {}).type) : [];
+      const pool = ok.concat(near);
+      Pk.slice(1).forEach(P => { const o = pool.shift(); if (!o){ short++; return; } taken.add(o.q.id); perPinSet(P.p, sid, o.q.id); done++; if (!o.fit.ok) close++; });
+    }); });
+  return {done, short, close};
+}
+// Checks before printing: points, standards, scenarios and numbers, course by course
+function perCheck(B){
+  B = B || perBuild(); const out = [], mode = S.config.perMode || '';
+  const qOf = id => S.bank.find(q => q.id === id) || {};
+  myCourses().forEach(k => { const Ps = B.Ps.filter(P => P.k === k); if (!Ps.length) return; const name = COURSES[k].name;
+    const items = P => [...B.cols[P.p].values()];
+    const pts = Ps.map(P => items(P).reduce((a, it) => a + (+it.points || 0), 0));
+    out.push(pts.every(x => x === pts[0]) ? {ok:true, t:`${name}: every period is worth ${fmtNum(pts[0])} points`} : {ok:false, t:`${name}: the totals differ (${Ps.map((P, i) => `${P.tab} ${fmtNum(pts[i])}`).join(', ')})`});
+    const stdOf = P => new Set(items(P).flatMap(it => splitStd(qOf(it.id).standards).map(stdCanon)));
+    const all = new Set(Ps.flatMap(P => [...stdOf(P)])), miss = Ps.map(P => { const s = stdOf(P); return [P, [...all].filter(x => !s.has(x))]; }).filter(([, m]) => m.length);
+    out.push(miss.length ? {ok:false, t:`${name}: ${miss.map(([P, m]) => `${P.tab} is missing ${m.join(', ')}`).join('; ')}`} : {ok:true, t:`${name}: every period covers the same ${all.size} standard${all.size === 1 ? '' : 's'}`});
+    const errs = Ps.reduce((a, P) => a + items(P).filter(it => (it.errors || []).length).length, 0);
+    if (errs) out.push({ok:false, t:`${name}: ${errs} question${errs === 1 ? ' has' : 's have'} a problem making numbers. Open the period to see which.`});
+    if (Ps.length < 2) return;
+    let shared = 0, sameNums = 0; const pairs = [];
+    for (let i = 0; i < Ps.length; i++) for (let j = i + 1; j < Ps.length; j++){ let n = 0, tot = 0; B.ids.forEach(sid => { const x = B.cols[Ps[i].p].get(sid), y = B.cols[Ps[j].p].get(sid); if (x || y) tot++;
+      if (x && y && x.id === y.id){ shared++; n++; if ((x.stemHtml || '') === (y.stemHtml || '') && JSON.stringify((x.parts || []).map(p => p.plain)) === JSON.stringify((y.parts || []).map(p => p.plain))) sameNums++; } }); if (n) pairs.push(`${Ps[i].p} and ${Ps[j].p} share ${n} of ${tot} question${tot === 1 ? '' : 's'}`); }
+    if (sameNums) out.push({ok:false, t:`${name}: ${sameNums} question${sameNums === 1 ? ' has' : 's have'} the same numbers in two periods. Pick Other picks or change the test’s seed.`});
+    else if (!shared) out.push({ok:true, t:`${name}: every period has its own scenarios and numbers`});
+    else if (mode === 'nums') out.push({ok:true, t:`${name}: same questions in every period, each with its own numbers (your choice)`});
+    else out.push({ok:false, warn:true, t:`${name}: ${pairs.join('; ')}. Numbers differ, but students could tell each other what’s coming. Choose Different scenarios, or pick questions below.`});
+  });
+  return out;
+}
+const perCheckHTML = L => `<ul class="per-chk">${L.map(x => `<li class="${x.ok ? 'ok' : x.warn ? 'warn' : 'bad'}"><span aria-hidden="true">${x.ok ? '✓' : '!'}</span>${esc(x.t)}</li>`).join('')}</ul>`;
+async function perPrintCheck(){
+  if (S.dirty) regen();
+  if (!perList().length){ toast('Set your periods and their courses first, in Courses I teach.', 'error'); return; }
+  const L = perCheck(), bad = L.filter(x => !x.ok);
+  if (!bad.length){ perPrintAll(); return; }
+  const r = await modal({title:'Check before printing', body:`<p class="m-0 mb-2">${bad.length} thing${bad.length === 1 ? '' : 's'} to look at before you print every period:</p>${perCheckHTML(L)}`,
+    actions:[{label:'Fix in Compare periods', value:'fix'}, {label:'Print anyway', kind:'primary', value:'print'}]});
+  if (r === 'print') perPrintAll(); else if (r === 'fix') perGridOpen();
+}
+Object.assign(ACT, {
+  'per-auto':b => { const m = b.dataset.m || 'scen', r = perAuto(m, (S.ui.perSalt = (S.ui.perSalt || 0) + (b.dataset.shuffle ? 1 : 0)), !!S.ui.perLoose); afterCfgChange(true);
+    toast(m === 'nums' ? 'Every period has the test’s questions, each with its own numbers' : r.done ? `${r.done} question${r.done === 1 ? '' : 's'} swapped so each period has its own scenarios${r.short ? `. ${r.short} spot${r.short === 1 ? '' : 's'} had no matching question left` : ''}` : 'No matching questions to swap in. Write twins in the bank, or allow close matches.', r.short && m !== 'nums' ? '' : 'success'); },
+  'per-clear-p':b => { const c = S.config; if (c.perPin) delete c.perPin[b.dataset.p]; afterCfgChange(true); },
 });
 
 /* ----- A makeup copy for an absent student: in each spot, a question another period of the same course got, new numbers ----- */

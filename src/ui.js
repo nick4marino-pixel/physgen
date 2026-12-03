@@ -1786,7 +1786,7 @@ const UNDO_CFG = [ // what changed on the test, in the words Undo uses (the firs
   [['selected', 'assign', 'manualOrder', 'keepOrder', 'order', 'target', 'avoidUsed', 'samePick', 'includeUnmatched', 'skipReplace'], 'question choices', 'sel'],
   [['sections'], 'section changes', 'sec'],
   [['seed', 'seedBase', 'g', 'rerolls'], 'new numbers', 'seed'],
-  [['versions', 'perVer', 'mods', 'shuffleOptions'], 'version settings', 'ver'],
+  [['versions', 'perVer', 'perMode', 'mods', 'shuffleOptions'], 'version settings', 'ver'],
   [['ref'], 'reference sheet changes', 'ref'],
   [['title', 'subtitle', 'course', 'date', 'directions', 'header', 'footer', 'saveName', 'docType', 'brainDump'], 'title and header changes', 'title'],
   [['preview', 'layout', 'vis', 'keyDetails'], 'style changes', 'style'],
