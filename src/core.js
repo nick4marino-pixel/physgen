@@ -91,8 +91,19 @@ const COURSES = {
 Object.values(COURSES).forEach(c => { if (c.ap_units && !c.units) c.units = [...new Set(c.ap_units.flatMap(u => u[2]))]; });
 const isApKey = k => /^ap/.test(k || '');
 // The level menus become the teacher's own courses. Questions tagged with the old "AP" level count for every AP course.
+// The standard course names are the defaults. meta.courseNames holds a teacher's own name for a course,
+// used everywhere the course shows: level menus, Home, periods, games, data and reference sheets.
+const COURSE_STD = {}; Object.keys(COURSES).forEach(k => { COURSE_STD[k] = {name:COURSES[k].name, short:COURSES[k].short}; });
+let COURSE_OWN = {};
+function courseNamesApply(meta){
+  const own = {}, src = meta && meta.courseNames && typeof meta.courseNames === 'object' ? meta.courseNames : {};
+  Object.keys(COURSES).forEach(k => { const v = String(src[k] || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (v && v !== COURSE_STD[k].name && v !== COURSE_STD[k].short) own[k] = v;
+    COURSES[k].name = own[k] || COURSE_STD[k].name; COURSES[k].short = own[k] || COURSE_STD[k].short; });
+  COURSE_OWN = own;
+}
 function coursesApply(meta){
-  const keys = ((meta && meta.courses) || []).filter(k => COURSES[k]), list = keys.length ? keys.map(k => [k, COURSES[k].short]) : [['regular', 'Regular'], ['honors', 'Honors'], ['ap', 'AP']];
+  courseNamesApply(meta);
+  const keys = ((meta && meta.courses) || []).filter(k => COURSES[k]), list = keys.length ? keys.map(k => [k, COURSES[k].short]) : [['regular', COURSES.regular.short], ['honors', COURSES.honors.short], ['ap', 'AP']];
   COURSE_LEVELS.splice(0, COURSE_LEVELS.length, ...list);
   MY_UNITS = new Set(keys.flatMap(k => courseUnits(k, meta)));
 }
@@ -105,7 +116,9 @@ const apUnitsOf = (topic, keys) => (keys || []).filter(k => COURSES[k] && COURSE
 const explainLines = (lbl, n) => `<div class="explain"><span>${lbl}</span><span class="line"></span></div>` + '<div class="explain"><span class="line"></span></div>'.repeat(Math.max(0, n - 1));
 const LEVEL_FLAGS = {hints:'Show hints written on questions', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', four:'Four choices (A to D), like the AP exam', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
 const LEVEL_SEED = {regular:'REG', honors:'HON', ap:'AP', ap1:'AP1', ap2:'AP2', apc:'APC'};
-const defaultLevels = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', open:true, ref:true, heat:'spicy'}, ap1:{name:'AP Physics 1', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, ap2:{name:'AP Physics 2', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, apc:{name:'AP Physics C', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}});
+const defaultLevels0 = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', open:true, ref:true, heat:'spicy'}, ap1:{name:'AP Physics 1', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, ap2:{name:'AP Physics 2', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, apc:{name:'AP Physics C', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}});
+// a course the teacher renamed shows their name on its level too
+const defaultLevels = () => { const d = defaultLevels0(); Object.keys(COURSE_OWN).forEach(k => { if (d[k]) d[k].name = COURSE_OWN[k]; }); return d; };
 function levelOf(cfg){ const k = cfg && cfg.courseLevel; if (!k || !LEVEL_SEED[k]) return null; return Object.assign({}, defaultLevels()[k], ((cfg.levelSet || {})[k]) || {}, {key:k}); }
 const levelHas = (arr, L) => !L || !Array.isArray(arr) || !arr.length || arr.includes(L.key) || (isApKey(L.key) && L.key !== 'ap' && arr.includes('ap')) || (L.key === 'ap' && arr.some(k => isApKey(k)));
 const defaultMod = (code = 'M', name = 'IEP / 504') => ({code, name, on:true, largePrint:true, contrast:true, reduce:true, wordBank:true, space:true, oneCol:true});

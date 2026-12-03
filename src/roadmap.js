@@ -232,9 +232,10 @@ function courseGuess(name, keys){ const s = String(name || '').toLowerCase(), ha
   if (/hon|\bh\b/.test(s)) return has('honors'); if (/reg|cp|college prep|acad/.test(s)) return has('regular'); return keys.length === 1 ? keys[0] : ''; }
 async function coursesDialog(first){
   const all = [...new Set(UNIT_ORDER.concat(unitsOf(S.bank)))];
-  const st = {courses:myCourses().slice(), units:clone((S.meta.courseUnits) || {}), periods:ppPers(S.meta.periods), per:Object.assign({}, S.meta.perCourse || {})};
+  const st = {courses:myCourses().slice(), units:clone((S.meta.courseUnits) || {}), periods:ppPers(S.meta.periods), per:Object.assign({}, S.meta.perCourse || {}), names:Object.assign({}, COURSE_OWN)};
+  const namesHTML = () => st.courses.length ? `<div class="cr-nl">${st.courses.map(k => `<label class="cr-nm"><span>${esc(COURSE_STD[k].name)}</span><input class="inp cr-nk" data-k="${k}" maxlength="40" autocomplete="off" placeholder="${esc(COURSE_STD[k].short)}" value="${esc(st.names[k] || '')}" aria-label="Your name for ${esc(COURSE_STD[k].name)}"></label>`).join('')}</div><span class="help">Leave a box empty to keep the standard name. Your names show in level menus, on Home, on games and on reference sheets.</span>` : '<p class="help m-0">Pick a course above to name it.</p>';
   const unitsFor = k => Array.isArray(st.units[k]) ? st.units[k] : COURSES[k].units;
-  const card = k => { const c = COURSES[k], on = st.courses.includes(k); return `<label class="cr-c${on ? ' on' : ''}"><input type="checkbox" class="cr-k" value="${k}"${on ? ' checked' : ''}><span><b>${esc(c.name)}</b><small>${c.ap ? `${c.ap_units.length} AP units, AP equation sheet` : `${c.units.length} units, PA STEELS`}</small></span></label>`; };
+  const card = k => { const c = COURSES[k], on = st.courses.includes(k); return `<label class="cr-c${on ? ' on' : ''}"><input type="checkbox" class="cr-k" value="${k}"${on ? ' checked' : ''}><span><b>${esc(COURSE_STD[k].name)}</b><small>${c.ap ? `${c.ap_units.length} AP units, AP equation sheet` : `${c.units.length} units, PA STEELS`}</small></span></label>`; };
   const unitsHTML = () => st.courses.map(k => { const u = unitsFor(k), c = COURSES[k];
     return `<details class="cr-u"><summary><b>Units in ${esc(c.name)}</b> <span class="help">${u.length} of ${all.length}${Array.isArray(st.units[k]) ? ', changed' : ''}</span></summary>
       ${c.ap ? `<p class="help m-0 cr-ap">${c.ap_units.map(a => `Unit ${a[0]}: ${esc(a[1])}`).join('; ')}</p>` : ''}
@@ -243,18 +244,20 @@ async function coursesDialog(first){
   const classes = () => [...new Set(st.periods.map(p => 'Period ' + p).concat(S.rosters.map(r => r.name).filter(Boolean)))];
   const perHTML = () => { const L = classes(); if (!st.courses.length) return ''; if (!L.length) return '<p class="help m-0">Type your periods above, or add classes in Settings, Classes and rosters.</p>';
     return `<div class="cr-pl">${L.map(p => { const v = st.courses.includes(st.per[p]) ? st.per[p] : (st.per[p] === undefined ? courseGuess(p, st.courses) : '');
-      return `<label class="cr-pr"><span>${esc(p)}</span><select class="inp cr-pk" data-p="${esc(p)}"><option value="">No course</option>${st.courses.map(k => `<option value="${k}"${v === k ? ' selected' : ''}>${esc(COURSES[k].name)}</option>`).join('')}</select></label>`; }).join('')}</div>`; };
+      return `<label class="cr-pr"><span>${esc(p)}</span><select class="inp cr-pk" data-p="${esc(p)}"><option value="">No course</option>${st.courses.map(k => `<option value="${k}"${v === k ? ' selected' : ''}>${esc(st.names[k] || COURSE_STD[k].name)}</option>`).join('')}</select></label>`; }).join('')}</div>`; };
   const r = await modal({title:first ? 'What do you teach?' : 'Courses I teach', wide:true,
     body:`<div class="grid gap-4 cr">
       <p class="help m-0">Pick every course you teach. Level menus, unit lists, games, practice pages and the reference sheet then follow your courses. Units outside your courses still work. They just move to the bottom of every list.</p>
       <fieldset class="fld"><legend class="fld-l">My courses</legend><div class="cr-grid">${Object.keys(COURSES).map(card).join('')}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">What you call each course <span class="help">(optional)</span></legend><div id="cr-names">${namesHTML()}</div></fieldset>
       <fieldset class="fld"><legend class="fld-l">Units each course covers <span class="help">(open one to change it)</span></legend><div id="cr-units" class="grid gap-2">${unitsHTML()}</div></fieldset>
       <fieldset class="fld"><legend class="fld-l">Class periods</legend>
         <label class="fld m-0"><span class="help">Your periods, separated by commas</span><input class="inp" id="cr-per" autocomplete="off" maxlength="300" placeholder="For example: 1, 2, 4, 6, 7" value="${esc(st.periods.join(', '))}"></label>
         <div id="cr-pers">${perHTML()}</div><span class="help">Home shows each course’s unit with its periods, and live practice progress can be read one period at a time.</span></fieldset></div>`,
     onOpen:root => {
-      const keep = () => $$('.cr-pk', root).forEach(s => { st.per[s.dataset.p] = s.value; });
-      const redraw = () => { keep(); $('#cr-units', root).innerHTML = unitsHTML(); $('#cr-pers', root).innerHTML = perHTML(); };
+      const keepN = () => $$('.cr-nk', root).forEach(i => { st.names[i.dataset.k] = i.value.trim(); });
+      const keep = () => { keepN(); $$('.cr-pk', root).forEach(s => { st.per[s.dataset.p] = s.value; }); };
+      const redraw = () => { keep(); $('#cr-units', root).innerHTML = unitsHTML(); $('#cr-pers', root).innerHTML = perHTML(); $('#cr-names', root).innerHTML = namesHTML(); };
       root.addEventListener('change', ev => { const t = ev.target;
         if (t.classList.contains('cr-k')){ st.courses = Object.keys(COURSES).filter(k => $(`.cr-k[value="${k}"]`, root).checked); t.closest('.cr-c').classList.toggle('on', t.checked); redraw(); }
         else if (t.classList.contains('cr-uk')){ const k = t.dataset.k; st.units[k] = $$(`.cr-uk[data-k="${k}"]`, root).filter(c => c.checked).map(c => c.value);
@@ -262,13 +265,15 @@ async function coursesDialog(first){
           const s = t.closest('details').querySelector('summary .help'); if (s) s.textContent = `${unitsFor(k).length} of ${all.length}${Array.isArray(st.units[k]) ? ', changed' : ''}`; }
         else if (t.classList.contains('cr-pk')) st.per[t.dataset.p] = t.value; });
       root.addEventListener('click', ev => { const b = ev.target.closest('.cr-reset'); if (b){ delete st.units[b.dataset.k]; redraw(); } });
+      root.addEventListener('input', ev => { if (ev.target.classList.contains('cr-nk')){ keep(); $('#cr-pers', root).innerHTML = perHTML(); } });
       $('#cr-per', root).addEventListener('input', ev => { keep(); st.periods = ppPers(ev.target.value); $('#cr-pers', root).innerHTML = perHTML(); });
     },
-    actions:[{label:first ? 'Skip for now' : 'Cancel', value:null}, {label:'Save courses', kind:'primary', run:root => { $$('.cr-pk', root).forEach(s => { st.per[s.dataset.p] = s.value; }); return true; }}]});
+    actions:[{label:first ? 'Skip for now' : 'Cancel', value:null}, {label:'Save courses', kind:'primary', run:root => { $$('.cr-pk', root).forEach(s => { st.per[s.dataset.p] = s.value; }); $$('.cr-nk', root).forEach(i => { st.names[i.dataset.k] = i.value.trim(); }); return true; }}]});
   if (!r) return;
   S.meta.courses = st.courses;
   const cu = {}; st.courses.forEach(k => { if (Array.isArray(st.units[k])) cu[k] = st.units[k].filter(t => all.includes(t)); }); S.meta.courseUnits = cu;
   S.meta.periods = st.periods;
+  const nm = {}; Object.keys(st.names).forEach(k => { const v = String(st.names[k] || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (COURSES[k] && v && v !== COURSE_STD[k].name && v !== COURSE_STD[k].short) nm[k] = v; }); S.meta.courseNames = nm;
   const pc = {}, live = new Set(classes()); Object.entries(st.per).forEach(([p, k]) => { if (live.has(p) && st.courses.includes(k)) pc[p] = k; }); S.meta.perCourse = pc;
   if (!st.courses.includes(S.meta.homeCourse)) S.meta.homeCourse = st.courses[0] || '';
   coursesApply(S.meta);
