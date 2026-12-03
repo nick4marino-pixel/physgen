@@ -2677,6 +2677,8 @@ body.wb-resizing-w,body.wb-resizing-w *{cursor:ew-resize!important;-webkit-user-
 /* Printing a problem taller than a page: it may break between parts, never inside one, and its question, picture and data stay with part (a) */
 .q.q-tall,.keep:has(> .q.q-tall){break-inside:auto;page-break-inside:auto}
 .q-tall .q-img,.q-tall .q-hint,.q-tall .dt-wrap,.q-tall .crit,.q-tall .q-body>ol.parts:has(+ .qpart){break-after:avoid;page-break-after:avoid}
+.q-tall .q-stem{break-inside:avoid;page-break-inside:avoid;break-after:avoid;page-break-after:avoid}
+.q-tall .q-body>.qpart:first-of-type{break-before:avoid;page-break-before:avoid}
 /* Dark mode: the light panels behind answer parts in the question editor */
 html.dk [style*="background:#f7f8fb"]{background:#2c2c2e!important;border-color:#3a3a3c!important}
 /* Diagrams: a size dragged on the preview (all versions and printing), and the preview's diagram tools */
@@ -10959,7 +10961,7 @@ function markTallForPrint(){
       const had = paper.classList.contains('sheet'); paper.classList.add('sheet', 'measuring');
       const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;top:0;left:0;height:calc(var(--ph) - var(--pm) * 2 - .15in)';
       paper.appendChild(probe); const H = probe.offsetHeight; paper.removeChild(probe);
-      if (H > 150) $$('.q', paper).forEach(q => { if (!q.closest('.sec-cols') && q.getBoundingClientRect().height > H + 1) q.classList.add('q-tall'); });
+      if (H > 150) $$('.q', paper).forEach(q => { const h = q.getBoundingClientRect().height; if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) q.classList.add('q-tall'); }); // a multi-part problem over half a page may break between parts, as on the preview
       paper.classList.remove('measuring'); if (!had) paper.classList.remove('sheet'); });
   } catch {}
   if (st == null) root.removeAttribute('style'); else root.setAttribute('style', st);
@@ -19715,7 +19717,9 @@ function paginatePaper(paper){
   const blocks = [], theads = new Map();
   const isBox = el => ['SECTION', 'TABLE', 'TBODY'].includes(el.tagName) || el.classList.contains('ans-list');
   // A problem taller than a page may break between its parts: the number and question stay with part (a), each part stays with its own work boxes
-  const tallQ = c => c.classList.contains('q') && !c.closest('.sec-cols') && c.getBoundingClientRect().height > H + 1 && (c.querySelector(':scope > .q-body') || {children:[]}).children.length > 1;
+  // A multi-part problem with work boxes under each part, more than half a page tall, may also break between parts, so it doesn't leave the rest of a page empty
+  const tallQ = c => { if (!c.classList.contains('q') || c.closest('.sec-cols') || (c.querySelector(':scope > .q-body') || {children:[]}).children.length < 2) return false;
+    const h = c.getBoundingClientRect().height; return h > H + 1 || (h > H * 0.5 && c.querySelectorAll(':scope > .q-body > .qpart').length > 1); };
   const walk = (el, chain, forced, inQ) => {
     [...el.children].forEach((c, i) => {
       const cs = getComputedStyle(c);
@@ -19724,7 +19728,7 @@ function paginatePaper(paper){
         if (c.tagName === 'TABLE'){ const th = c.querySelector(':scope > thead'); if (th) theads.set(c, th.cloneNode(true)); }
         walk(c, chain.concat(c), f, inQ); return;
       }
-      if (c.classList.contains('keep') && !inQ && c.getBoundingClientRect().height > H + 1 && c.querySelector(':scope > .q')){ walk(c, chain.concat(c), f, false); return; } // a section heading kept with a first problem that is taller than a page
+      if (c.classList.contains('keep') && !inQ && c.querySelector(':scope > .q') && (c.getBoundingClientRect().height > H + 1 || [...c.querySelectorAll(':scope > .q')].some(tallQ))){ walk(c, chain.concat(c), f, false); return; } // a section heading kept with a first problem that is taller than a page
       if (tallQ(c)){ const n0 = blocks.length; walk(c, chain.concat(c), f, true); if (c.matches('.q.fill') && blocks.length > n0) blocks[blocks.length - 1].after = true; return; }
       const r = c.getBoundingClientRect();
       let bot = r.bottom;

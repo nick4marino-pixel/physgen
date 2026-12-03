@@ -888,7 +888,7 @@ function markTallForPrint(){
       const had = paper.classList.contains('sheet'); paper.classList.add('sheet', 'measuring');
       const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;top:0;left:0;height:calc(var(--ph) - var(--pm) * 2 - .15in)';
       paper.appendChild(probe); const H = probe.offsetHeight; paper.removeChild(probe);
-      if (H > 150) $$('.q', paper).forEach(q => { if (!q.closest('.sec-cols') && q.getBoundingClientRect().height > H + 1) q.classList.add('q-tall'); });
+      if (H > 150) $$('.q', paper).forEach(q => { const h = q.getBoundingClientRect().height; if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) q.classList.add('q-tall'); }); // a multi-part problem over half a page may break between parts, as on the preview
       paper.classList.remove('measuring'); if (!had) paper.classList.remove('sheet'); });
   } catch {}
   if (st == null) root.removeAttribute('style'); else root.setAttribute('style', st);
