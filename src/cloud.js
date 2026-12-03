@@ -107,7 +107,7 @@ async function csDrop(url, body){
 
 /* ---------- the work that syncs ---------- */
 // Settings that belong to the teacher, not to one computer. AI keys, Drive, and this computer's own choices stay here.
-const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen', 'courses', 'courseUnits', 'perCourse', 'courseRef', 'courseNames', 'unitBy', 'homeCourse'];
+const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen', 'courses', 'courseUnits', 'perCourse', 'courseRef', 'courseNames', 'unitBy', 'homeCourse', 'drafts', 'draftId'];
 const CS_HEAT = ['url', 'use', 'min', 'v', 'fixed'];
 const CS_UNION = ['tbSeen', 'tbImg'], CS_MAX = ['dgSeeded', 'steels', 'gAsis'];
 function csPickMeta(m){

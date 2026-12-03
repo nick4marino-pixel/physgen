@@ -29,15 +29,11 @@ function docSetupHTML(c){
 const SAMPLE_TITLE = 'Unit Exam: Motion, Forces & Energy';
 function untouchedSample(){ return !S.ui.libId && S.config.title === SAMPLE_TITLE && S.config.seed === 'PHYS-10' && [S.bank, sampleBank().map(normalizeQuestion)].some(bk => JSON.stringify(S.config.selected || []) === JSON.stringify(starterPick(bk))); }
 // Before replacing the setup, offer to keep the current one in the library
+// Before replacing the setup, the open test moves to My tests (tests in progress), so nothing is lost
 async function keepCurrent(){
-  if (!(S.gen[0] || {}).count) return true;
-  if (untouchedSample()) return true;
-  const e = libById(S.ui.libId);
-  if (e && e.config && JSON.stringify(e.config) === JSON.stringify(clone(effectiveCfg()))) return true;
-  const r = await modal({title:`Keep “${S.config.title || 'the current ' + docName(S.config).toLowerCase()}”?`, body:`<p class="m-0">This replaces what’s in the generator. Save it to your library first so you can open it again later.</p>`,
-    actions:[{label:'Cancel', value:null}, {label:'Don’t save', value:'skip'}, {label:'Save to library', kind:'primary', value:'save'}]});
-  if (!r) return false;
-  if (r === 'save'){ S.ui.libId = e ? e.id : null; await saveToLibrary(); }
+  const kept = (S.gen[0] || {}).count ? draftStash() : false;
+  S.meta.draftId = uid();
+  if (kept) toast(`“${draftTitle(S.config)}” is kept in My tests`, '');
   return true;
 }
 function startDoc(cfg){
@@ -170,3 +166,154 @@ Object.assign(ACT, {
   'doc-review':() => docReviewDialog(),
 });
 document.addEventListener('toggle', e => { if (e.target && e.target.id === 'levels-card') S.ui.lvlOpen = e.target.open; }, true);
+
+/* ---------- My tests: several tests in progress at once, and every saved test, in one place ----------
+   The test open in the generator is S.config (its draft id S.meta.draftId). Other tests in progress wait in S.meta.drafts,
+   so starting or opening a test never loses the one that was open. Saved and given tests stay in the library (S.history). */
+const DRAFT_MAX = 40;
+function draftsList(){ if (!Array.isArray(S.meta.drafts)) S.meta.drafts = []; return S.meta.drafts; }
+function draftCur(){ if (!S.meta.draftId) S.meta.draftId = uid(); return S.meta.draftId; }
+const draftTitle = c => String((c && c.saveName) || '').trim() || (c && c.title) || 'Untitled test';
+const draftCount = c => ((c && c.selected) || []).length;
+const draftUnits = c => { const by = new Map(S.bank.map(q => [q.id, q])); return [...new Set(((c && c.selected) || []).map(id => (by.get(id) || {}).topic).filter(Boolean))]; };
+// Is there anything in the generator worth keeping?
+function draftWorthKeeping(){ return draftCount(S.config) > 0 && !untouchedSample(); }
+// Put the open test away with the other tests in progress
+function draftStash(){
+  if (!draftWorthKeeping()) return false;
+  const e = libById(S.ui.libId);
+  if (e && e.config && JSON.stringify(e.config) === JSON.stringify(clone(effectiveCfg()))){ S.meta.drafts = draftsList().filter(x => x.id !== draftCur()); return false; } // unchanged since it was saved: the library has it
+  const d = {id:draftCur(), config:clone(S.config), libId:S.ui.libId || null, at:new Date().toISOString()};
+  S.meta.drafts = [d].concat(draftsList().filter(x => x.id !== d.id)).slice(0, DRAFT_MAX);
+  return true;
+}
+// Load a config into the generator as the open test
+function draftLoad(cfg, id, libId){
+  S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(clone(cfg))); delete S.config.exclude;
+  S.meta.draftId = id || uid(); S.ui.libId = libId || null; S.ui.ver = 'A'; S.dirty = true; regen(); saveSoon(); setWs('gen');
+}
+function draftOpen(id){
+  if (id === S.meta.draftId) { setWs('gen'); return; }
+  const d = draftsList().find(x => x.id === id); if (!d) return;
+  const kept = draftStash();
+  S.meta.drafts = draftsList().filter(x => x.id !== id);
+  draftLoad(d.config, d.id, d.libId);
+  toast(`Opened “${draftTitle(d.config)}”${kept ? '. The other test waits in My tests.' : ''}`, 'success');
+}
+// A copy of a test, as a new test in progress. fresh: also swap questions your data says to replace, and label it for this school year
+function draftCopyCfg(cfg, title, fresh){
+  const c = clone(cfg); delete c.exclude;
+  c.seed = rollSeedWord(); c.seedBase = c.courseLevel ? c.seed : ''; if (c.courseLevel) c.seed = `${c.seed}-${LEVEL_SEED[c.courseLevel] || ''}`.replace(/-$/, ''); c.rerolls = {};
+  c.saveName = fresh ? `${title.replace(/\s*\((?:\d{4}[–-]\d{2}|copy)\)$/, '')} (${schoolYear(new Date())})` : `${title} (copy)`;
+  let swaps = [];
+  if (fresh){
+    const sel = new Set(c.selected || []), by = new Map(S.bank.map(q => [q.id, q]));
+    c.selected = (c.selected || []).map(id => {
+      const q = by.get(id); if (!q) return id;
+      let v; try { v = quality(id).verdict; } catch { v = ''; }
+      if (v !== 'replace') return id;
+      const pts = questionPoints(q), fam = q.family ? S.bank.filter(x => x.family === q.family) : [];
+      const pool = fam.concat(S.bank.filter(x => (x.topic || '') === (q.topic || '') && x.type === q.type)).filter(x => x.id !== id && !x.retired && !sel.has(x.id));
+      const alt = pool.sort((a, b) => Math.abs(questionPoints(a) - pts) - Math.abs(questionPoints(b) - pts))[0];
+      if (!alt) return id;
+      sel.add(alt.id); swaps.push([q.title, alt.title]);
+      [c.assign, c.ptsQ].forEach(m => { if (m && m[id] != null){ m[alt.id] = m[id]; delete m[id]; } });
+      return alt.id; });
+  }
+  return {cfg:c, swaps};
+}
+function draftCopyOpen(cfg, title, fresh){
+  const {cfg:c, swaps} = draftCopyCfg(cfg, title, fresh);
+  draftStash(); draftLoad(c, uid(), null);
+  toast(fresh ? `Ready for ${schoolYear(new Date())}: new numbers${swaps.length ? `, and ${swaps.length} question${swaps.length === 1 ? '' : 's'} your data said to replace ${swaps.length === 1 ? 'was' : 'were'} swapped` : ''}. The original is unchanged.` : 'Copy ready, with new numbers. The original is unchanged.', 'success');
+}
+
+/* ----- The strip of tests in progress above the preview ----- */
+function draftStripHTML(){
+  const L = draftsList(); if (!L.length && !draftWorthKeeping()) return '';
+  const cur = `<span class="ds-tab on" aria-current="true" title="${esc(draftTitle(S.config))}">${esc(draftTitle(S.config))}</span>`;
+  const others = L.slice(0, 4).map(d => `<button class="ds-tab" data-act="ds-open" data-id="${esc(d.id)}" title="Open “${esc(draftTitle(d.config))}”. This test stays in My tests.">${esc(draftTitle(d.config))}</button>`).join('');
+  return `<div class="ds-strip" role="group" aria-label="Tests in progress">${cur}${others}${L.length > 4 ? `<button class="ds-more" data-act="my-tests">+${L.length - 4} more</button>` : ''}<button class="ds-new" data-act="mt-new" title="Start a new test. This one stays in My tests.">+ New</button><button class="ds-all" data-act="my-tests">My tests</button></div>`;
+}
+
+/* ----- My tests ----- */
+function mtCardHTML(o){
+  return `<div class="mt-card${o.cur ? ' cur' : ''}"><div class="mt-t">${esc(o.title)}${o.cur ? ' <span class="chip" style="background:var(--soft);color:var(--brand)">open now</span>' : ''}</div>
+    <div class="help">${esc(o.meta)}</div>${o.units ? `<div class="mt-u">${esc(o.units)}</div>` : ''}
+    <div class="mt-b">${o.btns}</div></div>`;
+}
+function myTestsHTML(){
+  const qy = String(S.ui.mtq || '').toLowerCase(), arch = !!S.ui.mtArch, hit = s => !qy || s.toLowerCase().includes(qy);
+  const ago = iso => fmtDate(iso);
+  const B = (act, l, id, x = '') => `<button class="btn sm${act === 'mt-open' || act === 'ds-open' ? ' primary' : ''}" data-act="${act}" data-id="${esc(id)}"${x}>${l}</button>`;
+  const draftCards = [];
+  if (draftWorthKeeping()) draftCards.push({cur:true, title:draftTitle(S.config), meta:`${draftCount(S.config)} questions · in the generator`, units:draftUnits(S.config).join(', '),
+    btns:B('mt-go', 'Go to it', 'cur') + B('mt-copy-cur', 'Make a copy', 'cur') + B('mt-ren-cur', 'Rename', 'cur')});
+  draftsList().forEach(d => draftCards.push({title:draftTitle(d.config), meta:`${draftCount(d.config)} questions · edited ${ago(d.at)}`, units:draftUnits(d.config).join(', '),
+    btns:B('ds-open', 'Open', d.id) + B('mt-copy-d', 'Make a copy', d.id) + B('mt-ren-d', 'Rename', d.id) + B('mt-del-d', 'Remove', d.id)}));
+  const dc = draftCards.filter(o => hit(o.title + ' ' + o.units));
+  const libs = S.history.filter(h => h.config && !!h.archived === arch).filter(h => hit([h.title, h.className, h.notes].join(' ') + ' ' + draftUnits(h.config).join(' ')));
+  const lc = libs.map(h => ({title:h.title, meta:`${h.ids.length} questions · ${h.total != null ? fmtNum(h.total) + ' pts · ' : ''}${h.className ? h.className + ' · ' : ''}saved ${ago(h.given || h.date)}`, units:draftUnits(h.config).join(', '),
+    btns:B('mt-open', 'Open', h.id) + B('mt-copy', 'Make a copy', h.id) + B('mt-fresh', 'Copy for next year', h.id, ' title="New numbers, this school year in the name, and questions your data says to replace swapped for similar ones"') + B('mt-ren', 'Rename', h.id) + B('mt-arch', arch ? 'Unarchive' : 'Archive', h.id)}));
+  const nArch = S.history.filter(h => h.config && h.archived).length;
+  return `<div class="grid gap-3"><div class="flex gap-2 items-center flex-wrap"><button class="btn primary" data-act="mt-new">+ New test</button><input class="inp mt-q" type="search" placeholder="Search by title, unit or class" value="${esc(S.ui.mtq || '')}" aria-label="Search my tests" style="max-width:320px"></div>
+    <section><h3 class="mt-h">In progress <span class="help">(${dc.length})</span></h3>${dc.length ? `<div class="mt-grid">${dc.map(mtCardHTML).join('')}</div>` : '<p class="help m-0">Nothing in progress. Start a new test, or copy one below.</p>'}</section>
+    <section><h3 class="mt-h">${arch ? 'Archived' : 'Saved and given'} <span class="help">(${lc.length})</span>${nArch || arch ? ` <button class="linkbtn" data-act="mt-arch-tog">${arch ? 'Back to saved tests' : `Show archived (${nArch})`}</button>` : ''}</h3>${lc.length ? `<div class="mt-grid">${lc.map(mtCardHTML).join('')}</div>` : `<p class="help m-0">${arch ? 'Nothing archived.' : 'Tests you save or give show up here, with their grades.'}</p>`}</section></div>`;
+}
+let MT_ROOT = null;
+function mtRefresh(){ if (MT_ROOT && MT_ROOT.isConnected){ const b = $('#mt-body', MT_ROOT); if (b) b.innerHTML = myTestsHTML(); } }
+async function myTestsOpen(){
+  if (S.dirty) regen();
+  await modal({title:'My tests', wide:true, body:`<div id="mt-body">${myTestsHTML()}</div>`,
+    onOpen:root => { MT_ROOT = root; root.addEventListener('input', e => { if (e.target.classList.contains('mt-q')){ S.ui.mtq = e.target.value; const pos = e.target.selectionStart; mtRefresh(); const f = $('.mt-q', root); if (f){ f.focus(); try { f.setSelectionRange(pos, pos); } catch {} } } }); },
+    actions:[{label:'Close', kind:'primary', value:true}]});
+  MT_ROOT = null;
+}
+// Close My tests (only one dialog shows at a time), so another dialog or the generator can take over
+function mtExit(){ if (MT_ROOT && MT_ROOT.isConnected){ const b = $('[data-mi]', MT_ROOT); MT_ROOT = null; if (b) b.click(); } }
+async function mtRename(cur){
+  const r = await modal({title:'Rename', body:`<label class="fld m-0"><span class="fld-l">Name in My tests and the library (never printed)</span><input class="inp" id="mt-rn" maxlength="120" value="${esc(cur)}"></label>`,
+    onOpen:root => { const f = $('#mt-rn', root); f.focus(); f.select(); }, actions:[{label:'Cancel', value:null}, {label:'Rename', kind:'primary', run:root => $('#mt-rn', root).value.trim()}]});
+  return r || null;
+}
+// New test: blank, a copy of a past test, from a preset, or let PhysGen pick the questions
+async function newTestDialog(){
+  const past = S.history.filter(h => h.config && !h.archived).slice(0, 60), drafts = draftsList();
+  const opt = (v, t, d) => `<label class="per-opt"><input type="radio" name="nt" value="${v}"${v === 'pick' ? ' checked' : ''}><span><b>${t}</b><span class="help block">${d}</span></span></label>`;
+  const r = await modal({title:'New test', wide:true, body:`<div class="grid gap-2"><p class="help m-0">${draftWorthKeeping() ? `“${esc(draftTitle(S.config))}” stays in My tests, so nothing is lost.` : 'Pick how to start.'}</p>
+    ${opt('pick', 'Let PhysGen pick the questions', 'Choose the units, how many questions, the mix and the class level. Ready to print in one step.')}
+    ${opt('blank', 'Blank test', 'Start empty and add each question yourself.')}
+    ${past.length || drafts.length ? opt('copy', 'Start from a past test', 'A copy with new numbers. Change anything; the original stays as it was.') + `<select class="inp" id="nt-src" aria-label="Which test to start from" style="margin-left:30px;width:calc(100% - 30px)">${past.map(h => `<option value="h:${esc(h.id)}">${esc(h.title)} · ${fmtDate(h.given || h.date)}</option>`).join('')}${drafts.map(d => `<option value="d:${esc(d.id)}">${esc(draftTitle(d.config))} · in progress</option>`).join('')}</select><label class="tog" style="margin-left:30px"><input type="checkbox" id="nt-fresh">Copy for next year: swap questions your data says to replace</label>` : ''}
+    ${(S.presets || []).length ? opt('preset', 'From one of your presets', 'Your saved setup: versions, sections, style and level.') + `<select class="inp" id="nt-pre" aria-label="Which preset" style="margin-left:30px;width:calc(100% - 30px)">${S.presets.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select>` : ''}</div>`,
+    onOpen:root => { root.addEventListener('change', e => { if (e.target.id === 'nt-src' || e.target.id === 'nt-fresh'){ const x = $('input[name="nt"][value="copy"]', root); if (x) x.checked = true; } if (e.target.id === 'nt-pre'){ const x = $('input[name="nt"][value="preset"]', root); if (x) x.checked = true; } }); },
+    actions:[{label:'Cancel', value:null}, {label:'Start', kind:'primary', run:root => ({v:($('input[name="nt"]:checked', root) || {}).value, src:($('#nt-src', root) || {}).value, fresh:!!($('#nt-fresh', root) || {}).checked, pre:($('#nt-pre', root) || {}).value})}]});
+  if (!r || !r.v) return;
+  if (r.v === 'pick'){ draftStash(); S.meta.draftId = uid(); return docNewDialog('test'); }
+  if (r.v === 'blank'){ draftStash(); S.meta.draftId = uid();
+    startDoc({title:'Untitled test', subtitle:'', docType:'test', versions:2, seed:rollSeedWord(), selected:[], assign:{}, overrides:{}, mods:[], target:'', courseLevel:'', period:'', perPin:{}, perVer:{}, sections:[], manualOrder:true, keepOrder:true});
+    S.ui.tab = 'questions'; renderCfg(); toast('Blank test ready. Drag problems onto it, or press Add.', 'success'); return; }
+  if (r.v === 'copy' && r.src){ const [k, id] = [r.src.slice(0, 1), r.src.slice(2)];
+    if (k === 'h'){ const e = libById(id); if (e) { libBank(e).forEach(q => { if (!S.bank.some(x => x.id === q.id)) S.bank.push(normalizeQuestion(clone(q))); }); draftCopyOpen(e.config, e.title, r.fresh); } }
+    else { const d = draftsList().find(x => x.id === id); if (d) draftCopyOpen(d.config, draftTitle(d.config), r.fresh); }
+    return; }
+  if (r.v === 'preset' && r.pre != null){ draftStash(); S.meta.draftId = uid(); ACT['preset-load']({dataset:{i:r.pre}}); }
+}
+Object.assign(ACT, {
+  'my-tests':() => myTestsOpen(),
+  'mt-new':() => { mtExit(); newTestDialog(); },
+  'ds-open':b => { mtExit(); draftOpen(b.dataset.id); },
+  'mt-go':() => { mtExit(); setWs('gen'); },
+  'mt-open':async b => { mtExit(); const e = libById(b.dataset.id); if (!e) return; draftStash(); S.meta.draftId = uid(); openFromLibrary(e, 'open'); },
+  'mt-copy':b => { const e = libById(b.dataset.id); if (!e) return; mtExit(); libBank(e).forEach(q => { if (!S.bank.some(x => x.id === q.id)) S.bank.push(normalizeQuestion(clone(q))); }); draftCopyOpen(e.config, e.title, false); },
+  'mt-fresh':b => { const e = libById(b.dataset.id); if (!e) return; mtExit(); libBank(e).forEach(q => { if (!S.bank.some(x => x.id === q.id)) S.bank.push(normalizeQuestion(clone(q))); }); draftCopyOpen(e.config, e.title, true); },
+  'mt-copy-d':b => { const x = draftsList().find(d => d.id === b.dataset.id); if (!x) return; mtExit(); draftCopyOpen(x.config, draftTitle(x.config), false); },
+  'mt-copy-cur':() => { mtExit(); draftCopyOpen(S.config, draftTitle(S.config), false); },
+  'mt-ren':async b => { const e = libById(b.dataset.id); if (!e) return; mtExit(); const n = await mtRename(e.title); if (!n) return; e.title = n; saveSoon(); myTestsOpen(); },
+  'mt-ren-d':async b => { const x = draftsList().find(d => d.id === b.dataset.id); if (!x) return; mtExit(); const n = await mtRename(draftTitle(x.config)); if (!n) return; x.config.saveName = n; saveSoon(); myTestsOpen(); },
+  'mt-ren-cur':async () => { mtExit(); const n = await mtRename(draftTitle(S.config)); if (!n) return; S.config.saveName = n; saveSoon(); renderToolbar(); myTestsOpen(); },
+  'mt-del-d':async b => { const x = draftsList().find(d => d.id === b.dataset.id); if (!x) return; mtExit();
+    if (!await confirmBox('Remove this test in progress?', `“${draftTitle(x.config)}” will be removed from My tests. Its questions stay in your bank.${x.libId ? ' The copy saved in your library stays too.' : ''}`, 'Remove', true)) return myTestsOpen();
+    S.meta.drafts = draftsList().filter(d => d.id !== x.id); saveSoon(); myTestsOpen(); },
+  'mt-arch':b => { const e = libById(b.dataset.id); if (!e) return; e.archived = !e.archived; saveSoon(); mtRefresh(); toast(e.archived ? `Archived “${e.title}”. Show archived brings it back.` : `“${e.title}” is back with your saved tests`, 'success'); },
+  'mt-arch-tog':() => { S.ui.mtArch = !S.ui.mtArch; mtRefresh(); },
+});
