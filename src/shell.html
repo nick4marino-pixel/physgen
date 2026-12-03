@@ -621,6 +621,14 @@ select.inp{padding-right:28px}
 .img-small .svgwrap svg{width:42%}.img-medium .svgwrap svg{width:66%}.img-large .svgwrap svg{width:100%}
 .ref-note{margin:.4em 0 0;padding-top:.35em;border-top:.4px solid #000;font-style:italic;text-align:center}
 .refsheet.own{margin-top:0}
+.ref-eqs{display:flex;flex-wrap:wrap;gap:6px;padding:.4em 0 .1em}
+.ref-eq{font:inherit;color:#111;background:#fff;border:1px solid var(--line,#d6dbe4);border-radius:8px;padding:3px 10px;cursor:pointer;line-height:1.4;text-align:left}
+.ref-eq:hover{border-color:var(--brand,#1f4fd8)}
+.ref-eq:focus-visible,.ref-eqall:focus-visible{outline:2px solid var(--brand,#1f4fd8);outline-offset:1px}
+.ref-eq.off{color:#8a93a3;background:transparent;border-style:dashed;text-decoration:line-through;text-decoration-color:#8a93a3}
+.ref-eq.off .tx{opacity:.55}
+.ref-eqall{font:600 12px/1.4 Inter,system-ui,sans-serif;color:var(--brand,#1f4fd8);background:none;border:0;padding:3px 6px;cursor:pointer;text-decoration:underline}
+html.dk .ref-eq{background:#fff;color:#111}html.dk .ref-eq.off{background:transparent;color:#9aa3b2}
 .ref-prev{display:flex;flex-wrap:wrap;gap:.15em 1.4em;padding:.35em .1em .1em;color:var(--ink,#111);font-size:.95em}.ref-prev>span{display:inline-block}
 .kdet{font-size:.82em;color:#444;font-family:'JetBrains Mono',ui-monospace,monospace;margin-top:.15em}
 .rub-given{margin:.25em 0 0;font-size:.95em}
@@ -1982,6 +1990,9 @@ html.dk .pk-sw{background:#48484a}html.dk .pk-sw span{background:#f2f2f7}
 .pv-q .wb-empty[hidden]{display:block;border:0;margin:0}
 .wb-add{display:block;margin:.3em 0 0;padding:1px 9px;font:600 11px/1.6 Inter,system-ui,sans-serif;color:var(--brand,#1f4fd8);background:#fff;border:1px dashed var(--brand,#1f4fd8);border-radius:6px;opacity:0;cursor:pointer;transition:opacity .15s}
 .pv-q:hover .wb-add,.pv-q:focus-within .wb-add,.wb-add:focus-visible{opacity:1}.wb-add:hover{background:#eef3ff}
+.wb-tb.wb-row{width:auto;padding:0 7px;font:600 11px/1 Inter,system-ui,sans-serif}.wb-tb.wb-row:disabled{opacity:.4;cursor:default}
+.fc-step{display:inline-flex;align-items:center;gap:8px}.fc-step b{min-width:1.4em;text-align:center}
+
 .wb-tools{position:absolute;top:2px;right:3px;display:flex;gap:3px;opacity:0;transition:opacity .15s;z-index:3}
 .wbox:hover>.wb-tools,.wbox:focus-within>.wb-tools{opacity:1}
 .wb-tb{min-width:24px;height:24px;padding:0 6px;font:700 11px/22px Inter,system-ui,sans-serif;color:#334155;background:#fff;border:1px solid #cbd5e1;border-radius:5px;cursor:pointer}

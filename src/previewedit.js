@@ -159,6 +159,8 @@ function wbDecorate(wrap){
     if (t && !t.isContentEditable){ t.contentEditable = 'true'; t.spellcheck = false; t.setAttribute('role', 'textbox'); t.setAttribute('aria-label', 'Box title'); t.title = 'Click to rename this box'; t.dataset.orig = t.textContent; }
     if (!b.querySelector(':scope > .wb-tools')){ const half = b.classList.contains('w-half');
       b.insertAdjacentHTML('beforeend', `<span class="wb-tools"><button class="wb-tb wb-more" data-act="wbp-open" aria-haspopup="dialog" title="Box settings: kind, grid or lines, height, order, copy" aria-label="Box settings">⋯</button><button class="wb-tb" data-act="wbox-width" title="${half ? 'Make it full width' : 'Make it half width'}" aria-label="${half ? 'Full width' : 'Half width'}">${half ? '↔' : '½'}</button><button class="wb-tb wb-x" data-act="wb-del" title="Delete this box" aria-label="Delete this box">✕</button></span>`); }
+    const tl = b.querySelector(':scope > .wb-tools'); if (tl && b.classList.contains('k-forces') && !tl.querySelector('[data-act=fc-row]')){ const n = $$('.fchart tbody tr:not(.fc-sum)', b).length;
+      tl.insertAdjacentHTML('afterbegin', `<button class="wb-tb wb-row" data-act="fc-row" data-d="-1"${n <= 1 ? ' disabled' : ''} title="Remove the last force row" aria-label="One fewer force row">− Row</button><button class="wb-tb wb-row" data-act="fc-row" data-d="1"${n >= FC_MAX_ROWS ? ' disabled' : ''} title="Add a row for another force" aria-label="One more force row">+ Row</button>`); }
   });
   $$('.q[data-qid] .wbox[data-bk]', wrap).filter(live).forEach(b => {
     if (b.querySelector(':scope > .wb-rs')) return;
@@ -283,6 +285,7 @@ function wbSizeTidy(id){ if (S.config.boxSize && S.config.boxSize[id] && !Object
 function wbpHTML(){
   const {id, k, j} = WBP.at, list = wbList(id, k), b = j != null ? list[j] : null;
   const it = wbInst(id), partNo = /^p\d+$/.test(k) && it && it.parts && it.parts[+k.slice(1)] ? it.parts[+k.slice(1)].label : '';
+  const fcStep = (k, v, lo, hi, what) => `<span class="fc-step" role="group" aria-label="${what}s"><button type="button" class="btn sm" data-act="wbp-set" data-f="fc.${k}" data-v="${v - 1}"${v <= lo ? ' disabled' : ''} aria-label="One fewer ${what}">−</button><b aria-live="polite">${v}</b><button type="button" class="btn sm" data-act="wbp-set" data-f="fc.${k}" data-v="${v + 1}"${v >= hi ? ' disabled' : ''} aria-label="One more ${what}">+</button></span>`;
   const seg = (f, cur, opts) => `<div class="seg seg-xs" role="group">${opts.map(([v, l]) => `<button type="button" data-act="wbp-set" data-f="${f}" data-v="${v}" aria-pressed="${String(cur) === v}">${l}</button>`).join('')}</div>`;
   let h = `<div class="wbp-h"><b>${b ? `Box: ${esc(b.label || 'untitled')}` : `Work boxes${partNo ? ` for part ${esc(partNo)}` : ''}`}</b><button type="button" class="wbp-x" data-act="wbp-close" aria-label="Close box settings">✕</button></div>`;
   if (b){
@@ -293,7 +296,8 @@ function wbpHTML(){
       ${sz ? `<p class="help m-0 wbp-note">Dragged to ${fmtNum(sz)} in. Pick a height to go back to a standard one.</p>` : ''}
       <div class="wbp-row"><span>Width</span>${seg('width', b.width, [['full', 'Full'], ['half', 'Half']])}</div>
       ${b.kind === 'forces' ? (f => `<div class="wbp-sep">Force chart</div>
-      <div class="wbp-row"><span>Rows</span>${seg('fc.rows', f.rows, [2, 3, 4, 5, 6, 8].map(n => [String(n), String(n)]))}</div>
+      <div class="wbp-row"><span>Rows</span>${fcStep('rows', f.rows, 1, FC_MAX_ROWS, 'force row')}</div>
+      <div class="wbp-row"><span>Extra columns</span>${fcStep('ex', f.ex, 0, 3, 'extra column')}</div>
       <div class="wbp-row"><span>Directions</span>${seg('fc.axes', f.axes, [['xy', 'x and y'], ['tilt', '∥ and ⊥ to a slope']])}</div>
       <div class="wbp-row"><span>Columns</span><span class="flex gap-3 flex-wrap"><label class="tog"><input type="checkbox" data-wbp="fc.name"${f.name ? ' checked' : ''}>Force names</label><label class="tog"><input type="checkbox" data-wbp="fc.mag"${f.mag ? ' checked' : ''}>Size</label><label class="tog"><input type="checkbox" data-wbp="fc.sum"${f.sum ? ' checked' : ''}>Net force row</label></span></div>
       <p class="help m-0 wbp-note">Click any heading or cell in the chart to type in it, like “Gravity” in the first row. Tab moves to the next cell. A cleared heading goes back to the standard one.</p>${Object.keys(f.h).length || Object.keys(f.cells).length ? '<button type="button" class="btn sm ghost" data-act="wbp-fc-clear">Clear the text I typed</button>' : ''}`)(fcNorm(b.fc)) : ''}
@@ -457,11 +461,13 @@ Object.assign(ACT, {
   'ptp-clear':() => { const id = PTP.id, rows = ptsRows(id); if (!rows.length) return; ptsBoxesPut(id, rows.map(() => '')); ptpDraw('[data-act="ptp-split"]'); wbSay('Box points cleared'); }
 });
 Object.assign(ACT, {
+  'fc-row':b => { const w = wbWhere(b); if (!w || w.j == null) return; const list = wbList(w.id, w.k), bx = list[w.j]; if (!bx || bx.kind !== 'forces') return;
+    const f = fcNorm(bx.fc), n = Math.max(1, Math.min(FC_MAX_ROWS, f.rows + (+b.dataset.d || 0))); if (n === f.rows) return; f.rows = n; bx.fc = f; wbStore(w.id, w.k, list); wbSay(`${n} force row${n === 1 ? '' : 's'}`); },
   'wbp-open':b => { const w = wbWhere(b); if (!w) return; const same = WBP.at && WBP.at.id === w.id && WBP.at.k === w.k && WBP.at.j === w.j; if (same){ wbpClose(true); return; } WBP.at = {id:w.id, k:w.k, j:w.j == null ? null : w.j}; wbpDraw(); },
   'wbp-close':() => wbpClose(true),
   'wbp-fc-clear':() => { const {id, k, j} = WBP.at || {}; if (j == null) return; const list = wbList(id, k), bx = list[j]; if (!bx) return; bx.fc = Object.assign(fcNorm(bx.fc), {h:{}, cells:{}}); wbpApply(list); wbSay('Force chart text cleared'); },
   'wbp-set':b => { const {id, k, j} = WBP.at || {}; if (j == null) return; const list = wbList(id, k), bx = list[j]; if (!bx) return; const f = b.dataset.f, v = b.dataset.v;
-    if (f.startsWith('fc.')){ bx.fc = fcNorm(Object.assign({}, bx.fc, {[f.slice(3)]:v})); wbpApply(list, wbpFocus(b)); wbSay(`Force chart: ${b.textContent}`); return; }
+    if (f.startsWith('fc.')){ bx.fc = fcNorm(Object.assign({}, bx.fc, {[f.slice(3)]:v})); wbpApply(list, wbpFocus(b)); wbSay(f === 'fc.rows' ? `${bx.fc.rows} force row${bx.fc.rows === 1 ? '' : 's'}` : f === 'fc.ex' ? `${bx.fc.ex} extra column${bx.fc.ex === 1 ? '' : 's'}` : `Force chart: ${b.textContent}`); return; }
     bx[f] = v; if (f === 'height'){ const m = wbSizeMap(id); delete m[k + '.' + j]; wbSizeTidy(id); } if (f === 'width'){ const bw = (S.config.boxWidth || {})[id]; if (bw){ delete bw[k + '.' + j]; if (!Object.keys(bw).length) delete S.config.boxWidth[id]; } }
     wbpApply(list, wbpFocus(b)); wbSay(`${f === 'bg' ? 'Inside' : f === 'height' ? 'Height' : 'Width'}: ${b.textContent}`); },
   'wbp-move':b => { const {id, k, j} = WBP.at || {}; const d = +b.dataset.d, list = wbList(id, k), t = j + d; if (j == null || t < 0 || t >= list.length) return;

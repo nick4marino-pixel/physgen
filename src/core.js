@@ -375,23 +375,25 @@ function tpl(text, ctx, plain){
 const BOX_KINDS = {given:'Given', unknown:'Unknown', equation:'Equation', substitute:'Substitute', solve:'Solve', picture:'Picture / diagram', work:'Show work', answer:'Final answer (with units)', forces:'Force chart'};
 const mkBox = (kind, width, height, bg = 'inherit', label, fc) => Object.assign({kind, label:label || BOX_KINDS[kind], width, height, bg}, kind === 'forces' ? {fc:fcNorm(fc)} : {});
 /* A force chart: one row per force, with its components in each direction, and a row for the net force.
-   rows: blank rows for forces (2 to 10). axes: 'xy' (x and y) or 'tilt' (along and across a slope).
+   rows: blank rows for forces (1 to 12). ex: extra columns the teacher names (0 to 3). axes: 'xy' (x and y) or 'tilt' (along and across a slope).
    name: a column to name each force. mag: a column for its size. sum: the net force row. */
 const FC_AXES = {xy:'x and y', tilt:'Along and across a slope (∥ and ⊥)'};
+const FC_MAX_ROWS = 12;
 function fcNorm(f){ f = f && typeof f === 'object' ? f : {}; const on = (v, d) => v == null || v === '' ? d : !(v === false || v === 0 || v === '0' || v === 'false' || v === 'off');
   const txt = (o, max) => { const out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(k => { const v = String(o[k] ?? '').replace(/\s+/g, ' ').trim().slice(0, max); if (v && /^[\w.]{1,12}$/.test(k)) out[k] = v; }); return out; };
-  return {rows:Math.max(2, Math.min(10, Math.round(+f.rows) || 4)), axes:FC_AXES[f.axes] ? f.axes : 'xy', name:on(f.name, true), mag:on(f.mag, false), sum:on(f.sum, true), h:txt(f.h, 50), cells:txt(f.cells, 60)}; }
+  return {rows:Math.max(1, Math.min(FC_MAX_ROWS, Math.round(+f.rows) || 4)), ex:Math.max(0, Math.min(3, Math.round(+f.ex) || 0)), axes:FC_AXES[f.axes] ? f.axes : 'xy', name:on(f.name, true), mag:on(f.mag, false), sum:on(f.sum, true), h:txt(f.h, 50), cells:txt(f.cells, 60)}; }
 /* Every heading and cell can hold the teacher's own text: f.h holds headings (name, mag, x, y, net), f.cells holds "row.col" text */
 function fcHTML(f){
   f = fcNorm(f); const tilt = f.axes === 'tilt';
   const ed = (k, t) => `<span class="fc-ed" data-fk="${k}">${esc(t)}</span>`;
   const H = (k, d) => f.h[k] != null ? f.h[k] : d;
   const defs = tilt ? ['Along the slope', 'Across the slope'] : ['x-component', 'y-component'];
-  const head = ['x', 'y'].map((k, i) => `<th scope="col">${ed('h.' + k, H(k, defs[i]))}</th>`);
-  const cols = (f.name ? 1 : 0) + (f.mag ? 1 : 0) + 2, keys = [f.name ? 'n' : '', f.mag ? 'm' : '', 'x', 'y'].filter(Boolean);
+  const exk = Array.from({length:f.ex}, (_, i) => 'e' + i); // extra columns: blank headings the teacher types
+  const head = ['x', 'y'].map((k, i) => `<th scope="col">${ed('h.' + k, H(k, defs[i]))}</th>`).concat(exk.map(k => `<th scope="col" class="fc-e">${ed('h.' + k, H(k, ''))}</th>`));
+  const cols = (f.name ? 1 : 0) + (f.mag ? 1 : 0) + 2 + f.ex, keys = [f.name ? 'n' : '', f.mag ? 'm' : '', 'x', 'y', ...exk].filter(Boolean);
   const cell = (r, c) => ed(`c.${r}.${c}`, f.cells[`${r}.${c}`] || '');
   const row = r => `<tr>${keys.map(c => `<td${c === 'n' ? ' class="fc-n"' : c === 'm' ? ' class="fc-m"' : ''}>${cell(r, c)}</td>`).join('')}</tr>`;
-  const sum = f.sum ? `<tr class="fc-sum">${f.name ? `<th scope="row" class="fc-n">${ed('h.net', H('net', 'Net force'))}</th>` : ''}${f.mag ? `<td class="fc-m">${cell('s', 'm')}</td>` : ''}${['x', 'y'].map(c => `<td>${cell('s', c)}</td>`).join('')}</tr>` : '';
+  const sum = f.sum ? `<tr class="fc-sum">${f.name ? `<th scope="row" class="fc-n">${ed('h.net', H('net', 'Net force'))}</th>` : ''}${f.mag ? `<td class="fc-m">${cell('s', 'm')}</td>` : ''}${['x', 'y', ...exk].map(c => `<td>${cell('s', c)}</td>`).join('')}</tr>` : '';
   return `<table class="fchart fc-c${cols}"><thead><tr>${f.name ? `<th scope="col" class="fc-n">${ed('h.name', H('name', 'Force'))}</th>` : ''}${f.mag ? `<th scope="col" class="fc-m">${ed('h.mag', H('mag', 'Size'))}</th>` : ''}${head.join('')}</tr></thead><tbody>${Array.from({length:f.rows}, (_, r) => row(r)).join('')}${sum}</tbody></table>`;
 }
 const BOX_PRESETS = {
@@ -1012,13 +1014,16 @@ function refLineHTML(s){ s = String(s ?? '');
   if (texIsLatex(s)) return texLatex(s); const h = texText(refLine(s)); return h.startsWith('<span class="tx') ? h : `<span class="tx tx-t">${h}</span>`; }
 
 const refLine = s => esc(s).replace(/_\{([^}]+)\}|_([A-Za-z0-9]+)/g, (m, a, b) => `<sub>${a || b}</sub>`);
+// One equation turned off: off[blockKey] lists the lines (as written) to leave off the sheet
+const refOffList = (off, k) => off && Array.isArray(off[k]) ? off[k].map(x => String(x).trim()) : [];
+const refKeep = (lines, offL) => offL.length ? lines.filter(l => !offL.includes(String(l).trim())) : lines;
 function refBlocks(cfg){
-  const r = cfg.ref || {}, edits = r.edits || {};
+  const r = cfg.ref || {}, edits = r.edits || {}, off = r.off || {};
   const out = Object.keys(REF_BLOCKS).filter(k => r.blocks && r.blocks[k]).map(k => {
     const e = edits[k] || {};
-    return {title:e.title != null && String(e.title).trim() ? e.title : REF_BLOCKS[k].title, lines:e.text != null ? String(e.text).split('\n').filter(l => l.trim()) : REF_BLOCKS[k].lines};
-  });
-  (r.custom || []).forEach(c => { if (c && c.on !== false && (String(c.title || '').trim() || String(c.text || '').trim())) out.push({title:c.title || 'Custom', lines:String(c.text || '').split('\n').filter(l => l.trim())}); });
+    return {title:e.title != null && String(e.title).trim() ? e.title : REF_BLOCKS[k].title, lines:refKeep(e.text != null ? String(e.text).split('\n').filter(l => l.trim()) : REF_BLOCKS[k].lines, refOffList(off, k))};
+  }).filter(b => b.lines.length);
+  (r.custom || []).forEach((c, i) => { if (c && c.on !== false && (String(c.title || '').trim() || String(c.text || '').trim())) out.push({title:c.title || 'Custom', lines:refKeep(String(c.text || '').split('\n').filter(l => l.trim()), refOffList(off, 'c' + i))}); });
   return out;
 }
 const FONTS = {'Crimson Pro':"'Crimson Pro', Georgia, serif",'Times New Roman':"'Times New Roman', Times, 'Liberation Serif', 'Tinos', serif",'Libre Baskerville':"'Libre Baskerville', Georgia, serif",'Georgia':"Georgia, 'Times New Roman', serif",'Inter':"'Inter', system-ui, sans-serif",'Source Sans 3':"'Source Sans 3', system-ui, sans-serif",'JetBrains Mono':"'JetBrains Mono', ui-monospace, monospace"};

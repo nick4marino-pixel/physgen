@@ -420,7 +420,8 @@ function practiceRun(data, root){
   // the equation sheet: the sheet for the student's course (from their period), else the set's course, else one that fits the topics
   const eqSheet = () => { const rs = data.rs && typeof data.rs === 'object' ? data.rs : null, k = rs && (data.pc && st.per != null && data.pc[st.per] || data.rd), c = k && rs[k];
     const own = b => typeof REF_BLOCKS !== 'undefined' && REF_BLOCKS[b] ? [{title:REF_BLOCKS[b].title, lines:REF_BLOCKS[b].lines}] : [];
-    if (c) return (Array.isArray(c.b) ? c.b.flatMap(own) : []).concat(Array.isArray(c.x) && Array.isArray(c.x[1]) ? [{title:String(c.x[0] || 'More equations'), lines:c.x[1].map(String)}] : []);
+    const offOf = b => c.o && Array.isArray(c.o[b]) ? c.o[b].map(String) : [], trim = (b, x) => x.map(o => Object.assign({}, o, {lines:o.lines.filter(l => !offOf(b).includes(String(l).trim()))})).filter(o => o.lines.length);
+    if (c) return (Array.isArray(c.b) ? c.b.flatMap(b => trim(b, own(b))) : []).concat(Array.isArray(c.x) && Array.isArray(c.x[1]) ? [{title:String(c.x[0] || 'More equations'), lines:c.x[1].map(String)}] : []);
     return EQK0.flatMap(own); };
   let speaking = false, eqOpen = false;
   const zoomOf = () => { try { return Math.max(0.85, Math.min(1.6, +localStorage.getItem('physgen-pr-z') || 1)); } catch { return 1; } };

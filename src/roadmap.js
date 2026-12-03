@@ -288,24 +288,33 @@ const courseName = k => COURSES[k] ? COURSES[k].name : k === 'ap' ? 'AP Physics'
 const refCourses = () => { const m = myCourses(); return m.length ? m : ['regular', 'honors', 'ap']; };
 function courseRef(k){
   const own = S.meta && S.meta.courseRef && S.meta.courseRef[k], def = COURSE_REF_DEF[k] || COURSE_REF_DEF.regular;
-  return {blocks:own && Array.isArray(own.blocks) ? own.blocks.filter(b => REF_BLOCKS[b]) : def.slice(), title:(own && own.title) || '', text:(own && own.text) || '', own:!!own};
+  return {blocks:own && Array.isArray(own.blocks) ? own.blocks.filter(b => REF_BLOCKS[b]) : def.slice(), title:(own && own.title) || '', text:(own && own.text) || '', off:own && own.off && typeof own.off === 'object' ? own.off : {}, own:!!own};
 }
 // what a practice page carries for a course: block keys, and the course's own lines as [title, lines]
-function courseRefData(k){ const c = courseRef(k), lines = String(c.text || '').split('\n').map(l => l.trim()).filter(Boolean); return Object.assign({b:c.blocks}, lines.length ? {x:[c.title || 'More equations', lines]} : {}); }
-function courseSheetBlocks(k){ const d = courseRefData(k); return d.b.map(b => ({title:REF_BLOCKS[b].title, lines:REF_BLOCKS[b].lines})).concat(d.x ? [{title:d.x[0], lines:d.x[1]}] : []); }
+function courseRefData(k){ const c = courseRef(k), lines = String(c.text || '').split('\n').map(l => l.trim()).filter(Boolean), o = {};
+  c.blocks.forEach(b => { const l = refOffList(c.off, b).filter(x => REF_BLOCKS[b].lines.some(y => y.trim() === x)); if (l.length) o[b] = l; });
+  return Object.assign({b:c.blocks}, Object.keys(o).length ? {o} : {}, lines.length ? {x:[c.title || 'More equations', lines]} : {}); }
+function courseSheetBlocks(k){ const d = courseRefData(k); return d.b.map(b => ({title:REF_BLOCKS[b].title, lines:refKeep(REF_BLOCKS[b].lines, (d.o || {})[b] || [])})).filter(b => b.lines.length).concat(d.x ? [{title:d.x[0], lines:d.x[1]}] : []); }
 function courseSheetHTML(k, G){
   const bl = courseSheetBlocks(k); if (!bl.length) return '<p class="help m-0">No equations on this sheet yet. Tick a block or add your own lines.</p>';
   return `<div class="refsheet own"><h3>${esc(courseName(k))} reference sheet</h3><div class="ref-grid">${bl.map(b => `<div class="ref-block${b.lines.length > 12 ? ' long' : ''}"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${refLineHTML(gText(l, G))}</li>`).join('')}</ul></div>`).join('')}</div></div>`;
 }
+// Each equation as a switch, like the part switches on games: on prints, off is left off the sheet
+function refToggleHTML(k, lines, offL, act){
+  const nOff = lines.filter(l => offL.includes(String(l).trim())).length;
+  return `<div class="ref-eqs" role="group" aria-label="Equations">${lines.map((l, i) => { const on = !offL.includes(String(l).trim()); return `<button type="button" class="ref-eq${on ? '' : ' off'}" data-act="${act}" data-k="${esc(k)}" data-i="${i}" aria-pressed="${on}" title="${on ? 'On the sheet. Click to leave it off.' : 'Left off. Click to put it back.'}">${refLineHTML(l)}</button>`; }).join('')}${nOff ? `<button type="button" class="ref-eqall" data-act="${act}-all" data-k="${esc(k)}">Turn all ${nOff === 1 ? 'back on' : `${nOff} back on`}</button>` : ''}</div>`;
+}
 async function courseRefDialog(start){
-  const keys = refCourses(), st = {}; keys.forEach(k => { const c = courseRef(k); st[k] = {blocks:c.blocks.slice(), title:c.title, text:c.text}; });
+  const keys = refCourses(), st = {}; keys.forEach(k => { const c = courseRef(k); st[k] = {blocks:c.blocks.slice(), title:c.title, text:c.text, off:clone(c.off || {})}; });
   let cur = keys.includes(start) ? start : keys[0];
   const G = gOf(S.config), all = Object.keys(REF_BLOCKS);
   const pers = k => coursePeriods(k).map(p => p.replace(/^Period\s+/i, ''));
   const sheetFrom = k => { const was = S.meta.courseRef; S.meta.courseRef = Object.assign({}, was || {}, {[k]:st[k]}); try { return courseSheetHTML(k, G); } finally { S.meta.courseRef = was; } };
+  const eqs = () => { const c = st[cur]; if (!c.blocks.length) return ''; return `<span class="fld-l">Equations <span class="help">(click one to leave it off this course’s sheet)</span></span><div class="grid gap-2">${c.blocks.map(b => `<div><div class="help">${esc(REF_BLOCKS[b].title)}</div>${refToggleHTML(b, REF_BLOCKS[b].lines, refOffList(c.off, b), 'crf-eq')}</div>`).join('')}</div>`; };
   const pane = () => { const c = st[cur], ps = pers(cur);
     return `<p class="help m-0">${ps.length ? `Students in ${ps.length === 1 ? 'period' : 'periods'} ${esc(ps.join(', '))} see this sheet in practice.` : `No periods are set to ${esc(courseName(cur))} yet. Match periods to courses in Courses I teach. A practice set made for this course still uses this sheet.`}</p>
       <fieldset class="fld m-0"><legend class="fld-l">Blocks on this sheet</legend><div class="crf-bl">${all.map(b => `<label class="tog"><input type="checkbox" class="crf-b" value="${b}"${c.blocks.includes(b) ? ' checked' : ''}><span>${esc(REF_BLOCKS[b].title)}</span></label>`).join('')}</div></fieldset>
+      <div class="fld m-0" id="crf-eqs">${eqs()}</div>
       <div class="grid gap-2"><label class="fld m-0"><span class="fld-l">Title for your own lines</span><input class="inp" id="crf-t" maxlength="60" placeholder="More equations" value="${esc(c.title)}"></label>
       <label class="fld m-0"><span class="fld-l">Your own lines, in LaTeX</span><textarea class="inp mono" id="crf-x" rows="4" spellcheck="false" placeholder="${esc(String.raw`\omega = \frac{\Delta\theta}{\Delta t}`)}">${esc(c.text)}</textarea><span class="help">One formula per line, for example <code>${esc(String.raw`T = 2\pi\sqrt{\frac{L}{g}}`)}</code>. Use <code>${esc(String.raw`\text{…}`)}</code> for words.</span></label></div>
       <div class="crf-prev" id="crf-prev">${sheetFrom(cur)}</div>`; };
@@ -314,8 +323,11 @@ async function courseRefDialog(start){
   const r = await modal({title:'Reference sheet for each course', wide:true,
     body:`<div class="grid gap-3 crf"><p class="help m-0">Give each course its own equation sheet. On a practice page, a student who picks their period sees only their course’s sheet.</p>${tabs()}<div id="crf-pane" class="grid gap-3">${pane()}</div></div>`,
     onOpen:root => {
-      const prev = () => { grab(root); $('#crf-prev', root).innerHTML = sheetFrom(cur); };
-      root.addEventListener('click', ev => { const b = ev.target.closest('.crf-tabs button'); if (!b) return; grab(root); cur = b.dataset.k; $$('.crf-tabs button', root).forEach(x => x.setAttribute('aria-pressed', x === b)); $('#crf-pane', root).innerHTML = pane(); });
+      const prev = () => { grab(root); $('#crf-prev', root).innerHTML = sheetFrom(cur); $('#crf-eqs', root).innerHTML = eqs(); };
+      root.addEventListener('click', ev => { const q = ev.target.closest('[data-act="crf-eq"], [data-act="crf-eq-all"]'); if (q){ ev.preventDefault(); ev.stopPropagation(); grab(root); const c = st[cur], k = q.dataset.k;
+          if (q.dataset.act === 'crf-eq-all') delete c.off[k]; else { const l = String(REF_BLOCKS[k].lines[+q.dataset.i] || '').trim(), a = refOffList(c.off, k), on = a.includes(l); c.off[k] = on ? a.filter(x => x !== l) : a.concat(l); if (!c.off[k].length) delete c.off[k]; }
+          prev(); const f = $(`#crf-eqs [data-k="${k}"][data-i="${q.dataset.i}"]`, root) || $(`#crf-eqs [data-k="${k}"]`, root); if (f) f.focus(); return; }
+        const b = ev.target.closest('.crf-tabs button'); if (!b) return; grab(root); cur = b.dataset.k; $$('.crf-tabs button', root).forEach(x => x.setAttribute('aria-pressed', x === b)); $('#crf-pane', root).innerHTML = pane(); });
       root.addEventListener('change', ev => { if (ev.target.classList.contains('crf-b')) prev(); });
       root.addEventListener('input', ev => { if (ev.target.id === 'crf-x' || ev.target.id === 'crf-t') prev(); });
     },
@@ -323,7 +335,8 @@ async function courseRefDialog(start){
   if (!r) return;
   const out = {};
   keys.forEach(k => { const c = st[k], def = COURSE_REF_DEF[k] || COURSE_REF_DEF.regular, text = String(c.text || '').replace(/\s+$/, '');
-    if (c.blocks.join('|') !== def.join('|') || text.trim() || c.title) out[k] = {blocks:c.blocks, title:c.title, text}; });
+    const off = {}; Object.keys(c.off || {}).forEach(b => { if (c.blocks.includes(b) && c.off[b].length) off[b] = c.off[b]; });
+    if (c.blocks.join('|') !== def.join('|') || text.trim() || c.title || Object.keys(off).length) out[k] = Object.assign({blocks:c.blocks, title:c.title, text}, Object.keys(off).length ? {off} : {}); });
   Object.entries(S.meta.courseRef || {}).forEach(([k, v]) => { if (!keys.includes(k)) out[k] = v; }); // courses not shown keep their sheets
   S.meta.courseRef = out; S.dirty = true; saveSoon(); if (S.ui.ws === 'gen') regen();
   toast('Reference sheets saved', 'success');
