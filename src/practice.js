@@ -963,7 +963,7 @@ async function practiceDialog(units, edit){
   let mainRun = null;
   const r = await modal({title:edit ? 'Edit practice page' : 'Student practice page', wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Students open it on any device, with no login, and study on their own or with a group. Each problem gets new numbers, answers are checked right away, and they see how many they’ve done and how many were right on the first try. Progress stays on the student’s device. Set attempts, hints and answer reveal under “On each problem”.</p>
-    ${sets.length ? `<div class="pp-from">${F2('Your practice pages', `<select class="inp" id="pp-from"><option value="">Make a new one</option>${sets.map(x => `<option value="${esc(x.sid)}"${edit && edit.sid === x.sid ? ' selected' : ''}>${esc(x.title)} · ${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'} · ${esc(dayOf(x.updated || x.made))}</option>`).join('')}</select>`)}<p class="help m-0">${edit ? `You’re editing “${esc(edit.title)}”. Add or remove problems or change settings, then update it to get a new link. Students who open the new link keep their progress.${lostN ? ` ${lostN} of its problem${lostN === 1 ? ' is' : 's are'} no longer in your bank.` : ''}` : 'Pick one you made before to add or remove problems, or change its settings.'}</p></div>` : ''}
+    ${sets.length ? `<div class="pp-from">${F2('Your practice pages', `<select class="inp" id="pp-from"><option value="">Make a new one</option>${sets.map(x => `<option value="${esc(x.sid)}"${edit && edit.sid === x.sid ? ' selected' : ''}>${esc(x.title)} · ${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'} · ${esc(dayOf(x.updated || x.made))}</option>`).join('')}</select>`)}<p class="help m-0">${edit ? `You’re editing “${esc(edit.title)}”. Add or remove problems or change settings, then update it to get a new link. Students who open the new link keep their progress.${lostN ? ` ${lostN} of its problem${lostN === 1 ? ' is' : 's are'} no longer in your bank.` : ''}` : 'Pick one you made before to add or remove problems, change its settings, or delete it.'}</p>${edit ? `<div><button type="button" class="btn sm danger" id="pp-del">Delete “${esc(edit.title)}”…</button></div>` : ''}</div>` : ''}
     ${F2('Title', `<input class="inp" id="pp-title" value="${esc(edit ? edit.title : 'Practice: ' + (useDoc || !pre.size ? (S.config.title || 'Physics') : [...pre].join(' and ')))}">`)}
     <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
       ${edit ? `<label class="tog"><input type="radio" name="pp-src" value="saved" checked><span>The problems already on “${esc(edit.title)}” (${savedQs.length})</span></label>` : ''}
@@ -1015,6 +1015,7 @@ async function practiceDialog(units, edit){
         assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}, {label:'Set up ratings', kind:'hidden', value:'__heat'}, {label:'Edit', kind:'hidden', run:() => ({__edit:PP.pick})}]),
     onOpen:root => { const hb = $('#pp-heat', root); if (hb) hb.onclick = () => { const x = $('.mact .btn.hidden', root); if (x) x.click(); };
       const fromSel = $('#pp-from', root); if (fromSel) fromSel.onchange = () => { PP.pick = fromSel.value; const hs = $$('.mact .btn.hidden', root); hs[hs.length - 1].click(); };
+      const delB = $('#pp-del', root); if (delB && edit) delB.onclick = () => { PP.pick = '__del:' + edit.sid; const hs = $$('.mact .btn.hidden', root); hs[hs.length - 1].click(); };
       if (edit){ const o = edit.opts || {}, v = (sel, val) => { const el = $(sel, root); if (el && val != null && [...el.options].some(x => x.value === String(val))) el.value = String(val); };
         v('#pp-l', edit.level || ''); v('#pp-att', o.attempts); v('#pp-hint', o.hints); v('#pp-ex', o.example === false ? 0 : o.exampleAfter); v('#pp-rev', o.reveal); v('#pp-reva', o.revealAfter); v('#pp-ord', o.order); v('#pp-ai', o.aiGuard); v('#pp-skip', o.skips);
         $('#pp-skip', root).dataset.touched = '1'; $('#pp-hc', root).checked = o.hintCost !== false;
@@ -1063,6 +1064,13 @@ async function practiceDialog(units, edit){
   if (r === '__live') return progGo('');
   if (r === '__heat'){ if (await heatSetupDialog()) return practiceDialog(units, edit); return; }
   if (!r) return;
+  if (typeof r.__edit === 'string' && r.__edit.startsWith('__del:')){
+    const sid = r.__edit.slice(6), rec = sets.find(x => x.sid === sid); if (!rec) return practiceDialog(units, null);
+    const ok = await confirmBox('Delete this practice page?', `“${rec.title}” comes off your list of practice pages. Links you already gave students keep working, because the page lives in the link itself. Any grades or progress you collected stay where they are.`, 'Delete', true);
+    if (!ok) return practiceDialog(units, rec);
+    S.meta.practiceSets = (S.meta.practiceSets || []).filter(x => x.sid !== sid); saveSoon(); toast(`Deleted “${rec.title}”`, 'success');
+    return (S.meta.practiceSets || []).length ? practiceDialog(units, null) : undefined;
+  }
   if (r.__edit !== undefined) return practiceDialog(units, sets.find(x => x.sid === r.__edit) || null);
   const qs = (r.ids || []).map(id => S.bank.find(q => q.id === id)).filter(Boolean);
   // updating a page keeps its link id (and assignment key), so students keep their progress on the new link

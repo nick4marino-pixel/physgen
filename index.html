@@ -2319,6 +2319,12 @@ button.rl-ttl{cursor:pointer}button.rl-ttl:hover{text-decoration:underline}
 .gp-m-relay .rl-card{container-type:size}
 .gp-m-relay .paper.gp-paper.rl-paper .q-img :is(svg,img){display:block;width:100%!important;height:auto!important;max-width:none;max-height:calc(100cqh - 3.4em);margin:0 auto}
 .gp-m-relay .paper.gp-paper.rl-paper .q-body:not(:has(> .q-img)) .q-img :is(svg,img){max-height:calc(55cqh - 2em)}
+/* A figure beside the text takes the whole height of the card but adds none of its own, so only the words decide how big Fit makes the text, and the drawing scales to whatever room is left */
+.gp-m-relay .paper.gp-paper.rl-paper .q-body:has(> .q-img:not(:has(.lblwrap))){align-items:stretch;min-height:100%}
+.gp-m-relay .paper.gp-paper.rl-paper .q-body > .q-img:not(:has(.lblwrap)){contain:size;align-self:stretch;display:flex;flex-direction:column;min-height:0;margin:0}
+.gp-m-relay .paper.gp-paper.rl-paper .q-body > .q-img:not(:has(.lblwrap)) > :not(figcaption){flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;width:100%;max-width:none}
+.gp-m-relay .paper.gp-paper.rl-paper .q-body > .q-img:not(:has(.lblwrap)) :is(svg,img){width:100%!important;height:100%!important;max-height:none;object-fit:contain}
+.gp-m-relay .paper.gp-paper.rl-paper .q-body > .q-img:not(:has(.lblwrap)) > figcaption{flex:none}
 .gp-m-relay .rl-paper :is(.q,.q-body,.parts)>:last-child{margin-bottom:0}
 .rl-fitme.rl-more::after{content:'More below';position:sticky;bottom:0;display:flex;align-items:flex-end;justify-content:flex-end;height:calc(var(--u)*7);margin-top:calc(var(--u)*-7);padding:0 calc(var(--u)*2.4) calc(var(--u)*1.3);background:linear-gradient(rgba(255,255,255,0),#fff 72%);font:600 calc(var(--u)*1.8) var(--rl-read);color:var(--rl-blue);pointer-events:none}
 /* the solution, set like a LaTeX page */
@@ -2405,7 +2411,7 @@ html.dk .gp-m-relay .bd-chip{background-color:#f2f2f6}html.dk .gp-m-relay .bd-bo
 .rl-eacts{display:flex;flex-wrap:wrap;justify-content:center;gap:calc(var(--u)*1.2);margin-top:calc(var(--u)*3)}
 @media (max-width:1399px){.gp-m-relay .rl-t .gp-tname{display:none}}
 /* a diagram beside the problem: the words get a bit more of the width, the diagram fills the rest */
-@media (min-width:900px) and (min-aspect-ratio:5/4){.gp-m-relay .paper.gp-paper.rl-paper .q-body:has(> .q-img){grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}}
+@media (min-width:900px) and (min-aspect-ratio:5/4){.gp-m-relay .paper.gp-paper.rl-paper .q-body:has(> .q-img){grid-template-columns:var(--rl-cols,minmax(0,1.45fr) minmax(0,1fr))}}
 @media (max-width:760px){.gp.gp-m-relay{--u:min(1vh,1.15vw)}.gp-m-relay .rl-gs{grid-template-columns:repeat(4,minmax(0,1fr))}.gp-m-relay .rl-t .gp-tname,.rl-st-n{display:none}}
 @media (prefers-reduced-motion:reduce){.rl-wrap.rl-enter :is(.rl-card,.rl-sol),.rl-start.pop,.rl-spb,.gp-m-relay .rl-gsc.bump{animation:none!important}.gp-m-relay .rl-g{transition:none}}
 @media (forced-colors:active){.gp-m-relay .rl-g,.rl-card,.rl-sol,.rl-start{border:1px solid CanvasText}}
@@ -17266,13 +17272,23 @@ if (document.fonts && document.fonts.addEventListener) document.fonts.addEventLi
 const RL_SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2, 2.25, 2.5, 2.75, 3];
 function rlFit(){
   const P = GM.play, st = $('#gp-stage'); if (!st) return;
-  if (!P || !P.cur || P.done || P.intro){ st.style.removeProperty('--gps'); rlSizePaint(); return; }
+  if (!P || !P.cur || P.done || P.intro){ st.style.removeProperty('--gps'); st.style.removeProperty('--rl-cols'); rlSizePaint(); return; }
   const box = $('.rl-fitme', st); if (box) box.classList.remove('rl-more', 'rl-scroll'); // measure without the scroll cue
   const fits = s => { st.style.setProperty('--gps', s); return st.scrollHeight <= st.clientHeight + 1 && (!box || (box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1)); };
-  let lo = 0.4, hi = 3;
-  if (fits(hi)) lo = hi; else if (fits(lo)) for (let i = 0; i < 9; i++){ const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
-  lo = Math.floor(lo * 1000) / 1000; // never round up past the size that fit
-  while (lo > 0.4 && !fits(lo.toFixed(3))) lo = Math.max(0.4, lo - 0.015);
+  const best = () => { let lo = 0.4, hi = 3;
+    if (fits(hi)) lo = hi; else if (fits(lo)) for (let i = 0; i < 9; i++){ const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+    lo = Math.floor(lo * 1000) / 1000; // never round up past the size that fit
+    while (lo > 0.4 && !fits(lo.toFixed(3))) lo = Math.max(0.4, lo - 0.015);
+    return lo; };
+  // With a diagram beside the text, try a few ways of sharing the width and keep the one that gives the biggest text.
+  // The diagram always keeps at least about a third of the width.
+  const side = box && $('.q-body > .q-img', box) && getComputedStyle($('.q-body', box)).gridTemplateColumns.split(' ').length > 1;
+  let lo, tc = 1.45; st.style.removeProperty('--rl-cols');
+  if (side){ const tries = [1.45, 1.15, 1.8, 2.1].map(r => { st.style.setProperty('--rl-cols', `minmax(0,${r}fr) minmax(0,1fr)`); return [r, best()]; });
+    tc = tries.reduce((a, b) => b[1] > a[1] + 0.02 ? b : a)[0];   // the usual split unless another is clearly better
+    st.style.setProperty('--rl-cols', `minmax(0,${tc}fr) minmax(0,1fr)`); lo = best(); }
+  else lo = best();
+  P.tc = side ? tc : null;
   P.fit = lo; const man = +S.ui.rlText || 0;
   st.style.setProperty('--gps', (man || lo).toFixed(3));
   rlMore(box); rlSizePaint();
@@ -19221,7 +19237,7 @@ async function practiceDialog(units, edit){
   let mainRun = null;
   const r = await modal({title:edit ? 'Edit practice page' : 'Student practice page', wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Students open it on any device, with no login, and study on their own or with a group. Each problem gets new numbers, answers are checked right away, and they see how many they’ve done and how many were right on the first try. Progress stays on the student’s device. Set attempts, hints and answer reveal under “On each problem”.</p>
-    ${sets.length ? `<div class="pp-from">${F2('Your practice pages', `<select class="inp" id="pp-from"><option value="">Make a new one</option>${sets.map(x => `<option value="${esc(x.sid)}"${edit && edit.sid === x.sid ? ' selected' : ''}>${esc(x.title)} · ${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'} · ${esc(dayOf(x.updated || x.made))}</option>`).join('')}</select>`)}<p class="help m-0">${edit ? `You’re editing “${esc(edit.title)}”. Add or remove problems or change settings, then update it to get a new link. Students who open the new link keep their progress.${lostN ? ` ${lostN} of its problem${lostN === 1 ? ' is' : 's are'} no longer in your bank.` : ''}` : 'Pick one you made before to add or remove problems, or change its settings.'}</p></div>` : ''}
+    ${sets.length ? `<div class="pp-from">${F2('Your practice pages', `<select class="inp" id="pp-from"><option value="">Make a new one</option>${sets.map(x => `<option value="${esc(x.sid)}"${edit && edit.sid === x.sid ? ' selected' : ''}>${esc(x.title)} · ${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'} · ${esc(dayOf(x.updated || x.made))}</option>`).join('')}</select>`)}<p class="help m-0">${edit ? `You’re editing “${esc(edit.title)}”. Add or remove problems or change settings, then update it to get a new link. Students who open the new link keep their progress.${lostN ? ` ${lostN} of its problem${lostN === 1 ? ' is' : 's are'} no longer in your bank.` : ''}` : 'Pick one you made before to add or remove problems, change its settings, or delete it.'}</p>${edit ? `<div><button type="button" class="btn sm danger" id="pp-del">Delete “${esc(edit.title)}”…</button></div>` : ''}</div>` : ''}
     ${F2('Title', `<input class="inp" id="pp-title" value="${esc(edit ? edit.title : 'Practice: ' + (useDoc || !pre.size ? (S.config.title || 'Physics') : [...pre].join(' and ')))}">`)}
     <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
       ${edit ? `<label class="tog"><input type="radio" name="pp-src" value="saved" checked><span>The problems already on “${esc(edit.title)}” (${savedQs.length})</span></label>` : ''}
@@ -19273,6 +19289,7 @@ async function practiceDialog(units, edit){
         assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}, {label:'Set up ratings', kind:'hidden', value:'__heat'}, {label:'Edit', kind:'hidden', run:() => ({__edit:PP.pick})}]),
     onOpen:root => { const hb = $('#pp-heat', root); if (hb) hb.onclick = () => { const x = $('.mact .btn.hidden', root); if (x) x.click(); };
       const fromSel = $('#pp-from', root); if (fromSel) fromSel.onchange = () => { PP.pick = fromSel.value; const hs = $$('.mact .btn.hidden', root); hs[hs.length - 1].click(); };
+      const delB = $('#pp-del', root); if (delB && edit) delB.onclick = () => { PP.pick = '__del:' + edit.sid; const hs = $$('.mact .btn.hidden', root); hs[hs.length - 1].click(); };
       if (edit){ const o = edit.opts || {}, v = (sel, val) => { const el = $(sel, root); if (el && val != null && [...el.options].some(x => x.value === String(val))) el.value = String(val); };
         v('#pp-l', edit.level || ''); v('#pp-att', o.attempts); v('#pp-hint', o.hints); v('#pp-ex', o.example === false ? 0 : o.exampleAfter); v('#pp-rev', o.reveal); v('#pp-reva', o.revealAfter); v('#pp-ord', o.order); v('#pp-ai', o.aiGuard); v('#pp-skip', o.skips);
         $('#pp-skip', root).dataset.touched = '1'; $('#pp-hc', root).checked = o.hintCost !== false;
@@ -19321,6 +19338,13 @@ async function practiceDialog(units, edit){
   if (r === '__live') return progGo('');
   if (r === '__heat'){ if (await heatSetupDialog()) return practiceDialog(units, edit); return; }
   if (!r) return;
+  if (typeof r.__edit === 'string' && r.__edit.startsWith('__del:')){
+    const sid = r.__edit.slice(6), rec = sets.find(x => x.sid === sid); if (!rec) return practiceDialog(units, null);
+    const ok = await confirmBox('Delete this practice page?', `“${rec.title}” comes off your list of practice pages. Links you already gave students keep working, because the page lives in the link itself. Any grades or progress you collected stay where they are.`, 'Delete', true);
+    if (!ok) return practiceDialog(units, rec);
+    S.meta.practiceSets = (S.meta.practiceSets || []).filter(x => x.sid !== sid); saveSoon(); toast(`Deleted “${rec.title}”`, 'success');
+    return (S.meta.practiceSets || []).length ? practiceDialog(units, null) : undefined;
+  }
   if (r.__edit !== undefined) return practiceDialog(units, sets.find(x => x.sid === r.__edit) || null);
   const qs = (r.ids || []).map(id => S.bank.find(q => q.id === id)).filter(Boolean);
   // updating a page keeps its link id (and assignment key), so students keep their progress on the new link

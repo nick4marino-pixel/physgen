@@ -618,13 +618,23 @@ if (document.fonts && document.fonts.addEventListener) document.fonts.addEventLi
 const RL_SIZES = [0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.4, 1.6, 1.8, 2, 2.25, 2.5, 2.75, 3];
 function rlFit(){
   const P = GM.play, st = $('#gp-stage'); if (!st) return;
-  if (!P || !P.cur || P.done || P.intro){ st.style.removeProperty('--gps'); rlSizePaint(); return; }
+  if (!P || !P.cur || P.done || P.intro){ st.style.removeProperty('--gps'); st.style.removeProperty('--rl-cols'); rlSizePaint(); return; }
   const box = $('.rl-fitme', st); if (box) box.classList.remove('rl-more', 'rl-scroll'); // measure without the scroll cue
   const fits = s => { st.style.setProperty('--gps', s); return st.scrollHeight <= st.clientHeight + 1 && (!box || (box.scrollHeight <= box.clientHeight + 1 && box.scrollWidth <= box.clientWidth + 1)); };
-  let lo = 0.4, hi = 3;
-  if (fits(hi)) lo = hi; else if (fits(lo)) for (let i = 0; i < 9; i++){ const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
-  lo = Math.floor(lo * 1000) / 1000; // never round up past the size that fit
-  while (lo > 0.4 && !fits(lo.toFixed(3))) lo = Math.max(0.4, lo - 0.015);
+  const best = () => { let lo = 0.4, hi = 3;
+    if (fits(hi)) lo = hi; else if (fits(lo)) for (let i = 0; i < 9; i++){ const mid = (lo + hi) / 2; if (fits(mid)) lo = mid; else hi = mid; }
+    lo = Math.floor(lo * 1000) / 1000; // never round up past the size that fit
+    while (lo > 0.4 && !fits(lo.toFixed(3))) lo = Math.max(0.4, lo - 0.015);
+    return lo; };
+  // With a diagram beside the text, try a few ways of sharing the width and keep the one that gives the biggest text.
+  // The diagram always keeps at least about a third of the width.
+  const side = box && $('.q-body > .q-img', box) && getComputedStyle($('.q-body', box)).gridTemplateColumns.split(' ').length > 1;
+  let lo, tc = 1.45; st.style.removeProperty('--rl-cols');
+  if (side){ const tries = [1.45, 1.15, 1.8, 2.1].map(r => { st.style.setProperty('--rl-cols', `minmax(0,${r}fr) minmax(0,1fr)`); return [r, best()]; });
+    tc = tries.reduce((a, b) => b[1] > a[1] + 0.02 ? b : a)[0];   // the usual split unless another is clearly better
+    st.style.setProperty('--rl-cols', `minmax(0,${tc}fr) minmax(0,1fr)`); lo = best(); }
+  else lo = best();
+  P.tc = side ? tc : null;
   P.fit = lo; const man = +S.ui.rlText || 0;
   st.style.setProperty('--gps', (man || lo).toFixed(3));
   rlMore(box); rlSizePaint();
