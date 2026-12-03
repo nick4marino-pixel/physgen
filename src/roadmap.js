@@ -147,8 +147,17 @@ const unitsUpTo = u => { const all = homeUnits(), r = unitRank(u); return r >= 9
 function homeUnitInfo(u){
   const t = typeof TB_TOPICS !== 'undefined' ? TB_TOPICS.find(x => x[1] === u) : null;
   const n = S.bank.filter(q => !q.retired && (q.topic || 'General') === u).length;
-  return [t && t[2] && t[2] !== '—' ? 'Holt ch. ' + t[2] : '', t && t[3] ? 'Walker ch. ' + t[3] : '', `${n} question${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+  const hc = homeCourse(), ap = hc && COURSES[hc].ap ? apUnitsOf(u, [hc]).map(a => `AP Unit ${a.n}: ${a.name}`).join(', ') : '', per = hc ? coursePeriods(hc) : [];
+  return [ap, per.length ? per.join(', ') : '', t && t[2] && t[2] !== '—' ? 'Holt ch. ' + t[2] : '', t && t[3] ? 'Walker ch. ' + t[3] : '', `${n} question${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
 }
+// One button per course you teach, each showing the unit that course is on
+function homeCoursesHTML(){ const m = myCourses(); if (m.length < 2) return ''; const hc = homeCourse(), by = S.meta.unitBy || {};
+  return `<div class="seg hm-crs" role="group" aria-label="Course">${m.map(k => `<button data-act="hm-course" data-k="${k}" aria-pressed="${k === hc}" title="${esc(COURSES[k].name)}${coursePeriods(k).length ? ': ' + esc(coursePeriods(k).join(', ')) : ''}"><b>${esc(COURSES[k].short)}</b><small>${esc(by[k] || 'All units')}</small></button>`).join('')}</div>`; }
+// the course's own units first, then every other unit
+function homeUnitOpts(units, u){ const o = t => `<option value="${esc(t)}"${t === u ? ' selected' : ''}>${esc(t)}</option>`, hc = homeCourse();
+  if (!MY_UNITS.size) return units.map(o).join('');
+  const mine = hc ? courseUnits(hc, S.meta) : [...MY_UNITS], a = units.filter(t => mine.includes(t)), b = units.filter(t => !mine.includes(t));
+  return `<optgroup label="${esc(hc ? COURSES[hc].name : 'My courses')}">${a.map(o).join('')}</optgroup>${b.length ? `<optgroup label="Other units">${b.map(o).join('')}</optgroup>` : ''}`; }
 function homeBackup(){
   if (CS.on) return CS.err ? `<span class="hm-warn">Not synced right now</span> <button class="linkbtn" data-act="cloud">See why</button>` : `<span class="hm-ok">Synced to your sheet</span> <button class="linkbtn" data-act="cloud">Sign-in and sync</button>`;
   if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? `<span class="hm-ok">Saving every change to ${esc(SYNC.handle.name)}</span>` : `<span class="hm-warn">Sync file paused</span> <button class="linkbtn" data-act="sync-reconnect">Turn it back on</button>`;
@@ -176,7 +185,7 @@ function renderHome(){
   const more = (n, ws) => n > 0 ? `<button class="linkbtn hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
   box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} · ${homeBackup()}</p></div></header>
     <section class="hm-week" aria-labelledby="hm-wk">
-      <div class="hm-wh"><h2 id="hm-wk">Teaching</h2><select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${units.map(t => `<option value="${esc(t)}"${t === u ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span></div>
+      <div class="hm-wh"><h2 id="hm-wk">Teaching</h2>${homeCoursesHTML()}<select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${homeUnitOpts(units, u)}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span>${myCourses().length ? '' : '<button class="linkbtn hm-setc" data-act="courses">Set up your courses</button>'}</div>
       <div class="hm-steps">
         ${step(1, 'Warm up', A('bell', 'bell', 'Bell ringer', 'Review, new numbers', du) + A('board', 'board', 'Board problem', 'Projector and timer'))}
         ${step(2, 'Practice', A('doc-new', 'hw', 'Homework set', 'Answers at the back', ' data-t="homework"' + du) + A('practice', 'practice', 'Practice page', 'Solo or in groups', du))}
@@ -196,6 +205,7 @@ function renderHome(){
 }
 function setTeachUnit(u){
   S.meta.unit = u || '';
+  const hc = homeCourse(); if (hc){ S.meta.unitBy = Object.assign({}, S.meta.unitBy, {[hc]:u || ''}); }
   // the board follows the unit you're teaching
   if (u && typeof bdPrefs === 'function'){ const m = bdPrefs(); m.topics = [u]; if (typeof BD !== 'undefined'){ BD.deck = []; BD.cur = null; } }
   saveSoon();
@@ -205,6 +215,147 @@ async function openLibSafe(e, mode){ if (!e) return false; if (!await keepCurren
 Object.assign(ACT, {
   'home-grade':b => openLibSafe(libById(b.dataset.id), 'grade'),
   'home-open':b => openLibSafe(libById(b.dataset.id), 'open'),
+  'hm-course':b => { S.meta.homeCourse = b.dataset.k; S.meta.unit = (S.meta.unitBy || {})[b.dataset.k] || ''; setTeachUnit(S.meta.unit); renderHome(); const x = $(`[data-act="hm-course"][data-k="${b.dataset.k}"]`); if (x) x.focus(); },
   'home-q':b => { setWs('bank'); ACT['go-q']({dataset:{id:b.dataset.id}}); },
 });
 
+
+/* ---------- Courses I teach: the courses, their units, and which class periods take which course ---------- */
+const myCourses = () => ((S.meta && S.meta.courses) || []).filter(k => COURSES[k]);
+// the course picked on Home; new tests and games start at that level
+const homeCourse = () => { const k = S.meta && S.meta.homeCourse, m = myCourses(); return m.includes(k) ? k : m.length === 1 ? m[0] : ''; };
+const coursePeriods = k => Object.entries((S.meta && S.meta.perCourse) || {}).filter(([, v]) => v === k).map(([p]) => p);
+// a good first guess at a class's course from its name ("P3 Honors", "AP Physics 1")
+function courseGuess(name, keys){ const s = String(name || '').toLowerCase(), has = k => keys.includes(k) ? k : '';
+  if (/\bap\b|advanced placement/.test(s)) return (/\bc\b|calc|mech|e\s*&\s*m/.test(s) && has('apc')) || (/\b2\b|\bii\b/.test(s) && has('ap2')) || has('ap1') || keys.find(isApKey) || '';
+  if (/hon|\bh\b/.test(s)) return has('honors'); if (/reg|cp|college prep|acad/.test(s)) return has('regular'); return keys.length === 1 ? keys[0] : ''; }
+async function coursesDialog(first){
+  const all = [...new Set(UNIT_ORDER.concat(unitsOf(S.bank)))];
+  const st = {courses:myCourses().slice(), units:clone((S.meta.courseUnits) || {}), periods:ppPers(S.meta.periods), per:Object.assign({}, S.meta.perCourse || {})};
+  const unitsFor = k => Array.isArray(st.units[k]) ? st.units[k] : COURSES[k].units;
+  const card = k => { const c = COURSES[k], on = st.courses.includes(k); return `<label class="cr-c${on ? ' on' : ''}"><input type="checkbox" class="cr-k" value="${k}"${on ? ' checked' : ''}><span><b>${esc(c.name)}</b><small>${c.ap ? `${c.ap_units.length} AP units, AP equation sheet` : `${c.units.length} units, PA STEELS`}</small></span></label>`; };
+  const unitsHTML = () => st.courses.map(k => { const u = unitsFor(k), c = COURSES[k];
+    return `<details class="cr-u"><summary><b>Units in ${esc(c.name)}</b> <span class="help">${u.length} of ${all.length}${Array.isArray(st.units[k]) ? ', changed' : ''}</span></summary>
+      ${c.ap ? `<p class="help m-0 cr-ap">${c.ap_units.map(a => `Unit ${a[0]}: ${esc(a[1])}`).join('; ')}</p>` : ''}
+      <div class="cr-ul">${all.map(t => `<label class="cr-ui"><input type="checkbox" class="cr-uk" data-k="${k}" value="${esc(t)}"${u.includes(t) ? ' checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>
+      ${Array.isArray(st.units[k]) ? `<button type="button" class="linkbtn cr-reset" data-k="${k}">Use the standard ${esc(c.short)} units</button>` : ''}</details>`; }).join('') || '<p class="help m-0">Pick a course above to see its units.</p>';
+  const classes = () => [...new Set(st.periods.map(p => 'Period ' + p).concat(S.rosters.map(r => r.name).filter(Boolean)))];
+  const perHTML = () => { const L = classes(); if (!st.courses.length) return ''; if (!L.length) return '<p class="help m-0">Type your periods above, or add classes in Settings, Classes and rosters.</p>';
+    return `<div class="cr-pl">${L.map(p => { const v = st.courses.includes(st.per[p]) ? st.per[p] : (st.per[p] === undefined ? courseGuess(p, st.courses) : '');
+      return `<label class="cr-pr"><span>${esc(p)}</span><select class="inp cr-pk" data-p="${esc(p)}"><option value="">No course</option>${st.courses.map(k => `<option value="${k}"${v === k ? ' selected' : ''}>${esc(COURSES[k].name)}</option>`).join('')}</select></label>`; }).join('')}</div>`; };
+  const r = await modal({title:first ? 'What do you teach?' : 'Courses I teach', wide:true,
+    body:`<div class="grid gap-4 cr">
+      <p class="help m-0">Pick every course you teach. Level menus, unit lists, games, practice pages and the reference sheet then follow your courses. Units outside your courses still work. They just move to the bottom of every list.</p>
+      <fieldset class="fld"><legend class="fld-l">My courses</legend><div class="cr-grid">${Object.keys(COURSES).map(card).join('')}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Units each course covers <span class="help">(open one to change it)</span></legend><div id="cr-units" class="grid gap-2">${unitsHTML()}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Class periods</legend>
+        <label class="fld m-0"><span class="help">Your periods, separated by commas</span><input class="inp" id="cr-per" autocomplete="off" maxlength="300" placeholder="For example: 1, 2, 4, 6, 7" value="${esc(st.periods.join(', '))}"></label>
+        <div id="cr-pers">${perHTML()}</div><span class="help">Home shows each course’s unit with its periods, and live practice progress can be read one period at a time.</span></fieldset></div>`,
+    onOpen:root => {
+      const keep = () => $$('.cr-pk', root).forEach(s => { st.per[s.dataset.p] = s.value; });
+      const redraw = () => { keep(); $('#cr-units', root).innerHTML = unitsHTML(); $('#cr-pers', root).innerHTML = perHTML(); };
+      root.addEventListener('change', ev => { const t = ev.target;
+        if (t.classList.contains('cr-k')){ st.courses = Object.keys(COURSES).filter(k => $(`.cr-k[value="${k}"]`, root).checked); t.closest('.cr-c').classList.toggle('on', t.checked); redraw(); }
+        else if (t.classList.contains('cr-uk')){ const k = t.dataset.k; st.units[k] = $$(`.cr-uk[data-k="${k}"]`, root).filter(c => c.checked).map(c => c.value);
+          if (st.units[k].join('|') === COURSES[k].units.join('|')) delete st.units[k];
+          const s = t.closest('details').querySelector('summary .help'); if (s) s.textContent = `${unitsFor(k).length} of ${all.length}${Array.isArray(st.units[k]) ? ', changed' : ''}`; }
+        else if (t.classList.contains('cr-pk')) st.per[t.dataset.p] = t.value; });
+      root.addEventListener('click', ev => { const b = ev.target.closest('.cr-reset'); if (b){ delete st.units[b.dataset.k]; redraw(); } });
+      $('#cr-per', root).addEventListener('input', ev => { keep(); st.periods = ppPers(ev.target.value); $('#cr-pers', root).innerHTML = perHTML(); });
+    },
+    actions:[{label:first ? 'Skip for now' : 'Cancel', value:null}, {label:'Save courses', kind:'primary', run:root => { $$('.cr-pk', root).forEach(s => { st.per[s.dataset.p] = s.value; }); return true; }}]});
+  if (!r) return;
+  S.meta.courses = st.courses;
+  const cu = {}; st.courses.forEach(k => { if (Array.isArray(st.units[k])) cu[k] = st.units[k].filter(t => all.includes(t)); }); S.meta.courseUnits = cu;
+  S.meta.periods = st.periods;
+  const pc = {}, live = new Set(classes()); Object.entries(st.per).forEach(([p, k]) => { if (live.has(p) && st.courses.includes(k)) pc[p] = k; }); S.meta.perCourse = pc;
+  if (!st.courses.includes(S.meta.homeCourse)) S.meta.homeCourse = st.courses[0] || '';
+  coursesApply(S.meta);
+  // a test or game made for the old "AP" level moves to the AP course you teach
+  const cur = COURSE_LEVELS.map(x => x[0]), fix = k => !k || cur.includes(k) ? k : k === 'ap' ? (cur.find(isApKey) || '') : isApKey(k) && cur.includes('ap') ? 'ap' : '';
+  S.config.courseLevel = fix(S.config.courseLevel || ''); (S.games || []).forEach(g => { if (g.opts && g.opts.level) g.opts.level = fix(g.opts.level); });
+  S.dirty = true; saveSoon(); regen(); setWs(S.ui.ws);
+  toast(st.courses.length ? `Set up for ${st.courses.map(k => COURSES[k].name).join(', ')}` : 'Showing Regular, Honors and AP', 'success');
+}
+ACT.courses = () => coursesDialog();
+
+/* ---------- AP-style questions: the four free-response kinds and 4-choice multiple choice, each with a point rubric ---------- */
+// Starting points written for PhysGen. Change the physics, the numbers and the rubric to fit your unit.
+const AP_KINDS = [
+  ['mr', 'Mathematical routines', 'Free body diagram, a derivation, a calculation and a claim', 10],
+  ['tbr', 'Translation between representations', 'Graphs, an equation, and how they agree', 12],
+  ['lab', 'Experimental design and analysis', 'A procedure, a linear graph and error', 10],
+  ['qqt', 'Qualitative and quantitative reasoning', 'Reason it out in words, then with an equation', 10],
+  ['mc', 'Multiple choice (A to D)', 'One correct answer and three distractors', 1]];
+function apTemplate(kind){
+  const V = (name, min, max, step, unit, decimals) => ({name, min, max, step, unit, decimals}), C = (label, prompt, expr, units, points, decimals = 2) => ({label, prompt, expr, units, points, decimals, tol:3, tolType:'%', roundMode:'dec'});
+  const W = (label, prompt, points, lines = 4, model = '') => ({label, prompt, kind:'short', lines, model, points});
+  const T = {
+    mr:{title:'AP: Rope pulling a block on a rough floor', topic:'Forces & Dynamics', stem:'A block of mass {m} kg is pulled across a rough, level floor by a rope that pulls at {th}° above the horizontal with a tension of {T} N. The coefficient of kinetic friction between the block and the floor is {mu}.',
+      vars:[V('m', 4, 8, 0.5, 'kg', 1), V('T', 30, 50, 2, 'N', 0), V('th', 20, 35, 5, '°', 0), V('mu', 0.2, 0.4, 0.05, '', 2)],
+      parts:[W('a', 'Draw and label a free-body diagram for the block. Draw each force as an arrow that starts on the block.', 2, 5, 'Weight down, normal force up, tension up and to the right at the angle, friction to the left.'),
+        W('b', 'Derive an expression for the magnitude of the block’s acceleration in terms of m, T, θ, μ and physical constants.', 3, 5, 'a = [T cos θ − μ(mg − T sin θ)] / m'),
+        C('c', 'Calculate the magnitude of the block’s acceleration.', '(T*cosd(th) - mu*(m*9.8 - T*sind(th)))/m', 'm/s²', 2),
+        W('d', 'The angle of the rope is increased a little while the tension stays the same. Does the friction force on the block increase, decrease or stay the same? Justify your answer using your expression from part (b).', 3, 4, 'Decreases. A larger angle makes T sin θ larger, so the normal force mg − T sin θ is smaller, and friction μF_N is smaller.')],
+      rubric:[['Correct forces on the diagram, each labeled and pointing the right way', 2], ['Newton’s second law along the floor, with friction set to μ times the normal force', 1], ['Normal force written as mg − T sin θ', 1], ['Correct expression for the acceleration', 1], ['Numbers substituted into the expression from (b)', 1], ['Correct answer with units', 1], ['Correct claim about friction', 1], ['Reasoning connects the larger angle to the smaller normal force', 1], ['Reasoning uses the expression from (b)', 1]]},
+    tbr:{title:'AP: A cart that speeds up, then coasts', topic:'Kinematics', stem:'A cart starts from rest at t = 0 and speeds up at a constant {a} m/s² for {t} s. After that it moves at a constant speed until t = {t2} s.',
+      vars:[V('a', 0.5, 2, 0.25, 'm/s²', 2), V('t', 2, 5, 1, 's', 0), V('t2', 8, 12, 1, 's', 0)],
+      parts:[W('a', 'Sketch a graph of the cart’s velocity as a function of time from t = 0 to t = {t2} s. Label the time when the motion changes.', 3, 5),
+        W('b', 'On a second set of axes, sketch the cart’s position as a function of time for the same time interval.', 3, 5),
+        C('c', 'Calculate how far the cart travels while it is speeding up.', '0.5*a*t^2', 'm', 3),
+        W('d', 'Explain how the shape of your position graph in part (b) agrees with your velocity graph in part (a).', 3, 4, 'The slope of the position graph is the velocity: it gets steeper while the velocity increases, then becomes a straight line once the velocity is constant.')],
+      rubric:[['Velocity graph: straight line up from zero', 1], ['Velocity graph: horizontal line after the change', 1], ['Change labeled at the right time', 1], ['Position graph: curved, getting steeper', 1], ['Position graph: straight line after the change', 1], ['No sharp corner where the motion changes', 1], ['Correct equation for distance from rest', 1], ['Numbers substituted', 1], ['Correct answer with units', 1], ['Says the slope of position is velocity', 1], ['Connects the curved part to increasing velocity', 1], ['Connects the straight part to constant velocity', 1]]},
+    lab:{title:'AP: Finding a spring constant', topic:'Waves', stem:'Students want to find the spring constant k of a spring. They have the spring, a stand, a set of hanging masses, a meterstick and a stopwatch.',
+      vars:[V('s', 0.06, 0.2, 0.01, 's²/kg', 2)],
+      parts:[W('a', 'Describe a procedure the students could use to collect data to find k. Say what they measure, which equipment they use, and how they reduce error.', 3, 6),
+        W('b', 'Which two quantities should the students graph to get a straight line? Explain how they would find k from the graph.', 2, 4, 'Period squared against mass. The slope is 4π²/k, so k = 4π² / slope.'),
+        C('c', 'One group graphs period squared against mass and finds a slope of {s} s²/kg. Calculate the spring constant.', '4*pi^2/s', 'N/m', 3, 0),
+        W('d', 'The group timed only one oscillation for each mass. Describe how this affects their value of k, and how they could improve it.', 2, 4)],
+      rubric:[['Measures the period for several different masses', 1], ['Uses the stopwatch over many oscillations and divides', 1], ['Repeats trials or uses a range of masses', 1], ['Names period squared and mass as the graphed quantities', 1], ['Relates the slope to k correctly', 1], ['Uses slope = 4π²/k', 1], ['Numbers substituted', 1], ['Correct answer with units', 1], ['Describes the effect of the timing error', 1], ['Gives a fix, such as timing 10 oscillations', 1]]},
+    qqt:{title:'AP: Two blocks down the same ramp', topic:'Work & Energy', stem:'Block A of mass m is released from rest at height h on a frictionless ramp. At the bottom it slides onto a rough, level surface with coefficient of kinetic friction μ and slides until it stops. Block B, of mass 2m and made of the same material, is released from the same height.',
+      vars:[], parts:[W('a', 'Without writing or using equations, explain whether Block B slides a greater distance, a smaller distance, or the same distance on the rough surface as Block A.', 3, 5, 'The same distance. B has twice the energy at the bottom, but twice the friction force removes it, so it stops in the same distance.'),
+        W('b', 'Derive an expression for the distance Block A slides on the rough surface, in terms of h, μ and physical constants.', 4, 5, 'mgh = μmgd, so d = h / μ'),
+        W('c', 'Explain how your expression from part (b) agrees or disagrees with your reasoning in part (a).', 3, 4, 'The mass cancels, so the distance does not depend on mass. This agrees with part (a).')],
+      rubric:[['Correct claim: the same distance', 1], ['B has more kinetic energy at the bottom', 1], ['B also has a proportionally larger friction force', 1], ['Starts from energy conservation or work-energy', 1], ['Friction force written as μmg', 1], ['Work by friction set equal to the energy at the bottom', 1], ['Correct expression d = h/μ', 1], ['Notes the mass cancels', 1], ['Says whether it agrees with (a)', 1], ['The agreement is explained, not just stated', 1]]},
+    mc:{type:'multiple-choice', title:'AP: Carts that stick together', topic:'Momentum', stem:'Two carts on a level, low-friction track collide and stick together. Which quantity for the two-cart system is the same just before and just after the collision?',
+      options:[{text:'The total momentum', correct:true, why:'No net external force acts on the system during the collision.'}, {text:'The total kinetic energy', correct:false, why:'A sticking collision turns some kinetic energy into other forms.'}, {text:'The speed of each cart', correct:false, why:'Each cart’s speed changes when they stick.'}, {text:'The speed of the faster cart', correct:false, why:'The faster cart slows down.'}], rubric:[]}};
+  const t = T[kind]; if (!t) return null;
+  const aps = COURSE_LEVELS.map(x => x[0]).filter(isApKey);
+  const q = Object.assign(newQuestion(t.type || 'numerical'), clone(t), {level:'spicy', courseLevels:aps.length && aps.length < COURSE_LEVELS.length ? aps : []});
+  if (t.type !== 'multiple-choice') q.points = t.parts.reduce((a, p) => a + p.points, 0);
+  else q.points = 1;
+  q.rubric = (t.rubric || []).map(([text, pts]) => ({text, pts}));
+  return normalizeQuestion(q);
+}
+async function apNewDialog(){
+  const r = await modal({title:'New AP-style question', wide:true,
+    body:`<p class="help m-0 mb-3">Each one starts with a full example and a point rubric. Change the physics, the numbers and the rubric to fit your unit.</p><div class="grid gap-2">${AP_KINDS.map(([k, n, d, pts]) => `<button class="boxrow wl-opt ap-opt" data-v="${k}"><b>${esc(n)}</b><span class="help">${esc(d)}${pts > 1 ? `, ${pts} points` : ''}</span></button>`).join('')}</div>`,
+    onOpen:root => { $$('.ap-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="0"]', root).click(); }); },
+    actions:[{label:'Cancel', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
+  if (!r) return;
+  const q = apTemplate(r); if (!q) return;
+  S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; setWs('bank'); afterBankChange(true);
+  toast(`Added “${q.title}”. Change it to fit your unit.`, 'success');
+}
+ACT['ap-new'] = () => apNewDialog();
+
+/* ---------- One test, every course: save this test once for each course, each with its own parts, hints, numbers and key ---------- */
+async function everyCourseDialog(){
+  if (S.dirty) regen();
+  const base = effectiveCfg(), make = k => { const cfg = Object.assign(clone(base), {courseLevel:k}); try { return {cfg, gens:generateAll(S.bank, cfg)}; } catch { return {cfg, gens:[]}; } };
+  const L = COURSE_LEVELS.map(([k]) => { const m = make(k), g = m.gens[0]; return {k, name:(levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k, n:g ? g.count || g.sections.reduce((a, s) => a + s.items.length, 0) : 0, pts:g ? g.total : 0, per:coursePeriods(k)}; });
+  const dn = docName(S.config).toLowerCase();
+  const r = await modal({title:'Make it for every course',
+    body:`<p class="help m-0 mb-3">PhysGen saves a copy of “${esc(S.config.title || 'Untitled')}” to the library for each course you pick. Each copy gets that course’s questions, parts, hints, work boxes and reference sheet, with its own numbers, key and grades.</p>
+      <div class="grid gap-2">${L.map(x => `<label class="tog"><input type="checkbox" class="ec-k" value="${x.k}"${x.n ? ' checked' : ' disabled'}><span><b>${esc(x.name)}</b> <span class="help">${x.n ? `${x.n} question${x.n === 1 ? '' : 's'}, ${fmtNum(x.pts)} points` : 'No questions fit this course'}${x.per.length ? `, ${esc(x.per.join(', '))}` : ''}</span></span></label>`).join('')}</div>
+      <p class="help m-0 mt-3">To change what one course gets, use Compare levels first.</p>`,
+    actions:[{label:'Cancel', value:null}, {label:`Save each ${dn}`, kind:'primary', run:root => $$('.ec-k', root).filter(c => c.checked).map(c => c.value)}]});
+  if (!r || !r.length) return;
+  const now = new Date().toISOString(), made = [];
+  r.slice().reverse().forEach(k => { const {cfg, gens} = make(k); const ids = [...new Set(gens.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))]; if (!ids.length) return;
+    const sel = new Set(cfg.selected || []), nm = String(cfg.saveName || '').trim(); if (nm) cfg.saveName = `${nm} (${(levelOf(cfg) || {}).name || k})`;
+    S.history.unshift({id:uid(), className:'', notes:'', date:now, title:libName(cfg), seed:cfg.seed, versions:gens.length, ids, total:gens[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))}); made.unshift((levelOf(cfg) || {}).name || k); });
+  saveSoon(); if (S.ui.ws === 'gen') renderCfg();
+  toast(made.length ? `Saved ${made.length} ${dn}${made.length === 1 ? '' : 's'} to the library: ${made.join(', ')}` : 'Nothing to save', made.length ? 'success' : 'error');
+}
+ACT['every-course'] = () => everyCourseDialog();

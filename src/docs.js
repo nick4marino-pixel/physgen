@@ -81,7 +81,7 @@ async function docNewDialog(type, units){
   const chap = t => { const q = pool0.find(x => (x.topic || 'General') === t && x.chapters); return q ? String(q.chapters).replace(/\s*·\s*Team:.*$/, '') : ''; };
   const isHw = type === 'homework', M = isObj(S.meta.newDoc) ? S.meta.newDoc : {};
   const pre = new Set(units && units.length ? units : teachUnit() ? [teachUnit()] : []);
-  const defV = isHw ? 1 : Math.max(1, Math.min(6, +M.versions || 2)), defMix = M.mix || 'balanced', defLv = M.level || '';
+  const defV = isHw ? 1 : Math.max(1, Math.min(6, +M.versions || 2)), defMix = M.mix || 'balanced', defLv = (homeCourse() || M.level) || '';
   const prefix = isHw ? 'Homework: ' : 'Unit test: ';
   const r = await modal({title:isHw ? 'New homework set' : 'New test', wide:true,
     body:`<div class="grid gap-3 dn">

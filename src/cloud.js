@@ -107,7 +107,7 @@ async function csDrop(url, body){
 
 /* ---------- the work that syncs ---------- */
 // Settings that belong to the teacher, not to one computer. AI keys, Drive, and this computer's own choices stay here.
-const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen'];
+const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen', 'courses', 'courseUnits', 'perCourse', 'unitBy', 'homeCourse'];
 const CS_HEAT = ['url', 'use', 'min', 'v', 'fixed'];
 const CS_UNION = ['tbSeen', 'tbImg'], CS_MAX = ['dgSeeded', 'steels', 'gAsis'];
 function csPickMeta(m){
@@ -119,6 +119,7 @@ function csPickMeta(m){
 function csPutMeta(meta, mm){
   if (!isObj(mm)) return;
   CS_META.forEach(k => { if (mm[k] !== undefined) meta[k] = clone(mm[k]); else delete meta[k]; });
+  if (meta === S.meta) coursesApply(S.meta);
   if (isObj(mm.heat)){ const h = meta.heat = isObj(meta.heat) ? meta.heat : {use:true, min:5, counts:{}}; CS_HEAT.forEach(k => { if (mm.heat[k] !== undefined) h[k] = clone(mm.heat[k]); else delete h[k]; }); }
 }
 function csLocalData(){

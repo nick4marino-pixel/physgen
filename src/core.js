@@ -66,13 +66,48 @@ function answersHTML(ver, cfg){
   };
   return `<section class="sec pb ans-sec"><div class="keep"><h2 class="sec-title"><span>${mode === 'worked' ? 'Answers and solutions' : 'Answers'}</span></h2><p class="sec-inst">Check your work after you try each problem.</p></div><ol class="ans-list">${items.map(row).join('')}</ol></section>`;
 }
-const COURSE_LEVELS = [['regular','Regular'],['honors','Honors'],['ap','AP']];
+const COURSE_LEVELS = [['regular','Regular'],['honors','Honors'],['ap','AP']]; // the teacher's courses replace these (coursesApply)
+/* ---------- The courses a teacher can teach ---------- */
+// units: the bank's units the course covers, in teaching order. ap: College Board units, each with the bank units it uses.
+const COURSES = {
+  regular:{name:'Regular Physics', short:'Regular', units:['Measurement & Units', 'Kinematics', 'Vectors & Projectiles', 'Forces & Dynamics', 'Work & Energy', 'Momentum', 'Circular Motion & Gravitation', 'Thermal Energy', 'Waves', 'Sound', 'Light & Mirrors', 'Electrostatics', 'DC Circuits', 'Magnetism']},
+  honors:{name:'Honors Physics', short:'Honors', units:['Measurement & Units', 'Kinematics', 'Vectors & Projectiles', 'Forces & Dynamics', 'Work & Energy', 'Momentum', 'Circular Motion & Gravitation', 'Rotation & Torque', 'Thermal Energy', 'Waves', 'Sound', 'Light & Mirrors', 'Refraction & Lenses', 'Electrostatics', 'Electric Potential & Current', 'DC Circuits', 'Magnetism', 'Electromagnetic Induction', 'Modern Physics']},
+  ap1:{name:'AP Physics 1', short:'AP 1', ap:true, sheet:['ap1'], ap_units:[
+    ['1', 'Kinematics', ['Kinematics', 'Vectors & Projectiles']], ['2', 'Force and Translational Dynamics', ['Forces & Dynamics', 'Circular Motion & Gravitation']],
+    ['3', 'Work, Energy, and Power', ['Work & Energy']], ['4', 'Linear Momentum', ['Momentum']], ['5', 'Torque and Rotational Dynamics', ['Rotation & Torque']],
+    ['6', 'Energy and Momentum of Rotating Systems', ['Rotation & Torque']], ['7', 'Oscillations', ['Waves']], ['8', 'Fluids', ['Fluids']]]},
+  ap2:{name:'AP Physics 2', short:'AP 2', ap:true, sheet:['ap2'], ap_units:[
+    ['9', 'Thermodynamics', ['Thermal Energy', 'Thermodynamics']], ['10', 'Electric Force, Field, and Potential', ['Electrostatics', 'Electric Potential & Current']],
+    ['11', 'Electric Circuits', ['DC Circuits', 'Electric Potential & Current']], ['12', 'Magnetism and Electromagnetism', ['Magnetism', 'Electromagnetic Induction']],
+    ['13', 'Geometric Optics', ['Light & Mirrors', 'Refraction & Lenses']], ['14', 'Waves, Sound, and Physical Optics', ['Waves', 'Sound', 'Interference & Diffraction']],
+    ['15', 'Modern Physics', ['Modern Physics', 'Nuclear Physics']]]},
+  apc:{name:'AP Physics C', short:'AP C', ap:true, sheet:['apcm', 'apce'], ap_units:[
+    ['M1', 'Kinematics', ['Kinematics', 'Vectors & Projectiles']], ['M2', 'Force and Translational Dynamics', ['Forces & Dynamics', 'Circular Motion & Gravitation']],
+    ['M3', 'Work, Energy, and Power', ['Work & Energy']], ['M4', 'Linear Momentum', ['Momentum']], ['M5', 'Torque and Rotational Dynamics', ['Rotation & Torque']],
+    ['M6', 'Energy and Momentum of Rotating Systems', ['Rotation & Torque']], ['M7', 'Oscillations', ['Waves']],
+    ['E1', 'Electric Charges, Fields, and Gauss’s Law', ['Electrostatics']], ['E2', 'Electric Potential', ['Electric Potential & Current']], ['E3', 'Conductors and Capacitors', ['Electric Potential & Current']],
+    ['E4', 'Electric Circuits', ['DC Circuits']], ['E5', 'Magnetic Fields and Electromagnetism', ['Magnetism']], ['E6', 'Electromagnetic Induction', ['Electromagnetic Induction']]]},
+};
+Object.values(COURSES).forEach(c => { if (c.ap_units && !c.units) c.units = [...new Set(c.ap_units.flatMap(u => u[2]))]; });
+const isApKey = k => /^ap/.test(k || '');
+// The level menus become the teacher's own courses. Questions tagged with the old "AP" level count for every AP course.
+function coursesApply(meta){
+  const keys = ((meta && meta.courses) || []).filter(k => COURSES[k]), list = keys.length ? keys.map(k => [k, COURSES[k].short]) : [['regular', 'Regular'], ['honors', 'Honors'], ['ap', 'AP']];
+  COURSE_LEVELS.splice(0, COURSE_LEVELS.length, ...list);
+  MY_UNITS = new Set(keys.flatMap(k => courseUnits(k, meta)));
+}
+let MY_UNITS = new Set();
+// "Regular, Honors or AP" from the teacher's own courses
+const lvlWords = (w = 'or') => { const n = COURSE_LEVELS.map(x => x[1]); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' ' + w + ' ' + n[n.length - 1]; };
+const courseUnits = (k, meta) => { const own = meta && meta.courseUnits && meta.courseUnits[k]; return Array.isArray(own) ? own : (COURSES[k] ? COURSES[k].units : []); };
+// "AP 1 · Unit 2: Force and Translational Dynamics" for a bank unit, in the AP courses the teacher teaches
+const apUnitsOf = (topic, keys) => (keys || []).filter(k => COURSES[k] && COURSES[k].ap_units).flatMap(k => COURSES[k].ap_units.filter(u => u[2].includes(topic)).map(u => ({k, n:u[0], name:u[1], label:`${COURSES[k].short} · Unit ${u[0]}: ${u[1]}`})));
 const explainLines = (lbl, n) => `<div class="explain"><span>${lbl}</span><span class="line"></span></div>` + '<div class="explain"><span class="line"></span></div>'.repeat(Math.max(0, n - 1));
-const LEVEL_FLAGS = {hints:'Show hints written on questions', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
-const LEVEL_SEED = {regular:'REG', honors:'HON', ap:'AP'};
-const defaultLevels = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', open:true, ref:true, heat:'spicy'}});
+const LEVEL_FLAGS = {hints:'Show hints written on questions', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', four:'Four choices (A to D), like the AP exam', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
+const LEVEL_SEED = {regular:'REG', honors:'HON', ap:'AP', ap1:'AP1', ap2:'AP2', apc:'APC'};
+const defaultLevels = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', open:true, ref:true, heat:'spicy'}, ap1:{name:'AP Physics 1', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, ap2:{name:'AP Physics 2', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, apc:{name:'AP Physics C', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}});
 function levelOf(cfg){ const k = cfg && cfg.courseLevel; if (!k || !LEVEL_SEED[k]) return null; return Object.assign({}, defaultLevels()[k], ((cfg.levelSet || {})[k]) || {}, {key:k}); }
-const levelHas = (arr, L) => !L || !Array.isArray(arr) || !arr.length || arr.includes(L.key);
+const levelHas = (arr, L) => !L || !Array.isArray(arr) || !arr.length || arr.includes(L.key) || (isApKey(L.key) && L.key !== 'ap' && arr.includes('ap')) || (L.key === 'ap' && arr.some(k => isApKey(k)));
 const defaultMod = (code = 'M', name = 'IEP / 504') => ({code, name, on:true, largePrint:true, contrast:true, reduce:true, wordBank:true, space:true, oneCol:true});
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -591,6 +626,9 @@ function instantiate(q, rng, cfg, opts){
       const correct = o2.filter(o => o.correct).slice(0, multi ? 99 : 1);
       const keep = new Set(correct.concat(shuffle(o2.filter(o => !o.correct && !o.pin), rng).slice(0, multi ? 2 : 3 - correct.length)));
       o2 = o2.filter(o => keep.has(o));
+    } else if (L && L.four && !multi && o2.length > 4){ // AP courses: the answer and three distractors, A to D
+      const c = o2.find(o => o.correct), keep = new Set([c].concat(o2.filter(o => !o.correct && o.pin), shuffle(o2.filter(o => !o.correct && !o.pin), rng)).slice(0, 4));
+      o2 = o2.filter(o => keep.has(o));
     }
     if (q.shuffle !== false && cfg.shuffleOptions !== false) o2 = shufflePinned(o2, rng);
     inst.options = o2.map((o, i) => Object.assign(o, {letter:LETTERS[i]}));
@@ -854,6 +892,10 @@ const REF_BLOCKS = {
   momentum:{title:'Momentum', lines:['p = mv','J = FΔt = Δp','m₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′','Sticking together: m₁v₁ + m₂v₂ = (m₁ + m₂)v′']},
   circuits:{title:'DC Circuits & Waves', lines:['V = IR','P = IV = I²R','I = Q / t','R_s = R₁ + R₂ + …','1/R_p = 1/R₁ + 1/R₂ + …','v = fλ, T = 1/f']},
   team:{title:'Team kinematics sheet', lines:['Δx = x_f − x_i','v_avg = Δx / Δt','v_f = v_i + aΔt','v_f² = v_i² + 2aΔx','Δx = v_iΔt + ½a(Δt)²','Δx = ½(v_f + v_i)Δt','g = 9.81 m/s² (free fall: a = −9.81 m/s², up is +)','ΣF = ma, F_g = mg, F_f = μF_N']},
+  ap1:{title:'AP Physics 1 equations', ap:true, lines:['g = 9.8 m/s², G = 6.67 × 10⁻¹¹ N·m²/kg²', 'v_x = v_x0 + a_x t', 'x = x₀ + v_x0 t + ½a_x t²', 'v_x² = v_x0² + 2a_x(x − x₀)', 'a = ΣF / m', '|F_f| ≤ μ|F_n|', 'a_c = v² / r', 'F_g = Gm₁m₂ / r²', 'F_s = −kΔx', 'K = ½mv²', 'W = Fd cos θ', 'ΔU_g = mgΔy', 'U_s = ½k(Δx)²', 'U_G = −Gm₁m₂ / r', 'P = ΔE / Δt', 'p = mv', 'J = FΔt = Δp', 'τ = rF sin θ', 'α = τ_net / I', 'I = Σmr²', 'L = Iω, K = ½Iω²', 'v = rω, a_t = rα', 'ω = ω₀ + αt', 'θ = θ₀ + ω₀t + ½αt²', 'T = 2π√(m/k), T = 2π√(ℓ/g)', 'T = 1/f, x = A cos(2πft)', 'ρ = m/V, P = F/A', 'P = P₀ + ρgh', 'F_b = ρVg', 'A₁v₁ = A₂v₂', 'P₁ + ρgy₁ + ½ρv₁² = P₂ + ρgy₂ + ½ρv₂²']},
+  ap2:{title:'AP Physics 2 equations', ap:true, lines:['k = 8.99 × 10⁹ N·m²/C², e = 1.60 × 10⁻¹⁹ C', 'ε₀ = 8.85 × 10⁻¹² C²/(N·m²), μ₀ = 4π × 10⁻⁷ T·m/A', 'c = 3.00 × 10⁸ m/s, h = 6.63 × 10⁻³⁴ J·s', 'k_B = 1.38 × 10⁻²³ J/K, R = 8.31 J/(mol·K)', 'PV = nRT = Nk_BT', 'K_avg = (3/2)k_BT', 'ΔU = Q + W, W = −PΔV', 'Q/Δt = kAΔT / L', 'F_E = k|q₁q₂| / r²', 'E = F_E / q, E = k|q| / r²', 'U_E = kq₁q₂ / r, V = kq / r', '|E| = |ΔV / Δr|', 'C = κε₀A / d, Q = CΔV', 'U_C = ½QΔV = ½C(ΔV)²', 'I = ΔQ / Δt, R = ρℓ / A', 'I = ΔV / R, P = IΔV', 'R_s = ΣR, 1/R_p = Σ1/R', 'C_p = ΣC, 1/C_s = Σ1/C', 'F_B = qvB sin θ', 'F_B = IℓB sin θ', 'B = μ₀I / (2πr)', 'Φ_B = BA cos θ', 'ε = −ΔΦ_B / Δt, ε = Bℓv', 'v = fλ, n = c / v', 'n₁ sin θ₁ = n₂ sin θ₂', '1/s_i + 1/s_o = 1/f', 'M = h_i / h_o = −s_i / s_o', 'd sin θ = mλ', 'E = hf, K_max = hf − φ', 'λ = h / p, E = mc²']},
+  apcm:{title:'AP Physics C: Mechanics equations', ap:true, lines:['v = dx/dt, a = dv/dt', 'ΣF = ma = dp/dt', 'J = ∫F dt = Δp', 'W = ∫F · dr', 'P = dW/dt = F · v', 'F = −dU/dx', 'K = ½mv²', 'x_cm = Σmx / Σm', 'τ = r × F, τ_net = Iα', 'I = ∫r² dm, I = I_cm + Md²', 'L = r × p = Iω', 'K = ½Iω²', 'ω = √(k/m), T = 2π/ω', 'x = A cos(ωt + φ)', 'F_g = Gm₁m₂ / r², U_G = −Gm₁m₂ / r']},
+  apce:{title:'AP Physics C: E&M equations', ap:true, lines:['ε₀ = 8.85 × 10⁻¹² C²/(N·m²), μ₀ = 4π × 10⁻⁷ T·m/A', 'F = (1/4πε₀) q₁q₂ / r²', '∮E · dA = Q_enc / ε₀', 'E = −dV/dr', 'V = (1/4πε₀) q / r', 'U = qV', 'C = Q / ΔV, C = κε₀A / d', 'U_C = ½CV²', 'I = dQ/dt', 'τ = RC', 'F = qv × B, F = Iℓ × B', 'dB = (μ₀/4π) I dℓ × r̂ / r²', '∮B · dℓ = μ₀I_enc', 'B = μ₀nI (solenoid)', 'Φ_B = ∫B · dA', 'ε = −dΦ_B/dt', 'ε = −L dI/dt, U_L = ½LI²', 'τ = L / R']},
   rotation:{title:'Rotation & Electrostatics', lines:['τ = rF sin θ','K_rot = ½Iω²','v = rω','F_e = k|q₁q₂| / r²','F = Gm₁m₂ / r²']},
 };
 const refLine = s => esc(s).replace(/_\{([^}]+)\}|_([A-Za-z0-9]+)/g, (m, a, b) => `<sub>${a || b}</sub>`);
@@ -873,9 +915,10 @@ const PAPER = {letter:['8.5in','11in'], a4:['210mm','297mm']};
 const MARGINS = {narrow:0.45, normal:0.6, wide:0.85};
 
 function refSheetHTML(cfg, own){
-  const r = cfg.ref || {}; if (!r.on) return '';
-  const LVr = levelOf(cfg); if (LVr && LVr.ref === false) return '';
-  const blocks = refBlocks(cfg), note = String(r.note || '').trim();
+  const r = cfg.ref || {}, LVr = levelOf(cfg), apSheet = LVr && LVr.sheet === 'ap' && LVr.ref !== false && COURSES[LVr.key] && COURSES[LVr.key].sheet;
+  if (!r.on && !apSheet) return '';
+  if (LVr && LVr.ref === false) return '';
+  const blocks = apSheet ? apSheet.map(k => ({title:REF_BLOCKS[k].title, lines:REF_BLOCKS[k].lines})) : refBlocks(cfg), note = apSheet ? '' : String(r.note || '').trim();
   if (!blocks.length && !note) return '';
   return `<div class="refsheet${own ? ' own' : ''}"><h3>Reference sheet</h3>${blocks.length ? `<div class="ref-grid">${blocks.map(b => `<div class="ref-block"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${refLine(gText(l, gOf(cfg)))}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}${note ? `<p class="ref-note">${refLine(note)}</p>` : ''}</div>`;
 }

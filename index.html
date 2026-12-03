@@ -2479,6 +2479,21 @@ html.dk .linkbtn{color:#64a8ff}
 .hm-wh h2{font-size:15px;font-weight:600;margin:0}
 select.inp.hm-unit{width:auto;max-width:100%;font-size:15px;font-weight:600;min-height:38px;padding-top:6px;padding-bottom:6px}
 .hm-uinfo{font-size:13px;color:var(--muted)}
+.qg-other{font-size:12px;font-weight:600;color:var(--muted);padding:10px 12px 4px;border-top:1px dashed var(--line);margin-top:6px}
+.hm-crs button{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15;padding:5px 12px;min-height:38px}
+.hm-crs button small{font-size:11.5px;font-weight:400;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hm-crs button[aria-pressed="true"] small{color:inherit;opacity:.85}
+.cr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.cr-c{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:var(--card,#fff)}
+.cr-c.on{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.cr-c input{margin-top:3px}.cr-c b{display:block;font-size:14px}.cr-c small{display:block;font-size:12px;color:var(--muted)}
+.cr-u{border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.cr-u summary{cursor:pointer}.cr-u[open] summary{margin-bottom:8px}
+.cr-ap{margin-bottom:8px}
+.cr-ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 12px}
+.cr-ui{display:flex;gap:8px;align-items:center;font-size:13.5px;padding:2px 0}
+.cr-pl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:6px 14px;margin:8px 0}
+.cr-pr{display:flex;gap:8px;align-items:center;font-size:13.5px}.cr-pr span{min-width:80px}.cr-pr select{flex:1;min-height:32px;padding:3px 8px;font-size:13px}
 .hm-steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .hm-step{display:flex;flex-direction:column;gap:2px;padding:12px 10px 14px;border-left:1px solid var(--line)}
 .hm-step:first-child{border-left:0}
@@ -3058,6 +3073,7 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
     <details class="menu menu-r" id="settings-menu"><summary class="sync-state" id="settings-btn" aria-haspopup="menu" title="Settings" aria-label="Settings"><span class="hic" aria-hidden="true"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></span><span class="set-dot" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
       <button role="menuitem" id="simple-btn" data-act="simple" aria-pressed="false"></button>
       <button role="menuitem" id="store-meter" data-act="storage"></button>
+      <button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, their units and your class periods</span></button>
       <button role="menuitem" data-act="notif-settings"><b>Notifications…</b><span class="help">Reminders, warnings and pop-ups</span></button>
       <button role="menuitem" data-act="pv-save-pref"><b>Edits on the test preview…</b><span class="help">Change just the test, or the master question</span></button>
       <button role="menuitem" data-act="ai-setup"><b>AI assistant…</b><span class="help">Claude or Gemini for writing and fixing questions</span></button>
@@ -3081,6 +3097,7 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
       <div class="flex gap-2"><button class="btn primary sm flex-1" data-act="add-q">+ Add question</button>
         <details class="menu"><summary class="btn sm" aria-haspopup="menu">More <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu" style="right:0;left:auto">
           <button role="menuitem" class="ai-only" data-act="ai-write"><b>Write questions with AI…</b><span class="help">Describe a topic or pick a standard</span></button>
+          <button role="menuitem" data-act="ap-new"><b>New AP-style question…</b><span class="help">Free response with a point rubric, or A to D choice</span></button>
           <button role="menuitem" data-act="add-graph-q"><b>New graphing question</b><span class="help">A lab data table, graph paper and a best-fit key</span></button>
           <button role="menuitem" data-act="doc-import"><b>Import from slides, docs or tests…</b><span class="help">Google Drive, Word, PowerPoint, PDF or pasted text</span></button>
           <button role="menuitem" data-act="hub"><b>Share or import questions…</b><span class="help">Send questions to a colleague or load a file</span></button>
@@ -3243,13 +3260,48 @@ function answersHTML(ver, cfg){
   };
   return `<section class="sec pb ans-sec"><div class="keep"><h2 class="sec-title"><span>${mode === 'worked' ? 'Answers and solutions' : 'Answers'}</span></h2><p class="sec-inst">Check your work after you try each problem.</p></div><ol class="ans-list">${items.map(row).join('')}</ol></section>`;
 }
-const COURSE_LEVELS = [['regular','Regular'],['honors','Honors'],['ap','AP']];
+const COURSE_LEVELS = [['regular','Regular'],['honors','Honors'],['ap','AP']]; // the teacher's courses replace these (coursesApply)
+/* ---------- The courses a teacher can teach ---------- */
+// units: the bank's units the course covers, in teaching order. ap: College Board units, each with the bank units it uses.
+const COURSES = {
+  regular:{name:'Regular Physics', short:'Regular', units:['Measurement & Units', 'Kinematics', 'Vectors & Projectiles', 'Forces & Dynamics', 'Work & Energy', 'Momentum', 'Circular Motion & Gravitation', 'Thermal Energy', 'Waves', 'Sound', 'Light & Mirrors', 'Electrostatics', 'DC Circuits', 'Magnetism']},
+  honors:{name:'Honors Physics', short:'Honors', units:['Measurement & Units', 'Kinematics', 'Vectors & Projectiles', 'Forces & Dynamics', 'Work & Energy', 'Momentum', 'Circular Motion & Gravitation', 'Rotation & Torque', 'Thermal Energy', 'Waves', 'Sound', 'Light & Mirrors', 'Refraction & Lenses', 'Electrostatics', 'Electric Potential & Current', 'DC Circuits', 'Magnetism', 'Electromagnetic Induction', 'Modern Physics']},
+  ap1:{name:'AP Physics 1', short:'AP 1', ap:true, sheet:['ap1'], ap_units:[
+    ['1', 'Kinematics', ['Kinematics', 'Vectors & Projectiles']], ['2', 'Force and Translational Dynamics', ['Forces & Dynamics', 'Circular Motion & Gravitation']],
+    ['3', 'Work, Energy, and Power', ['Work & Energy']], ['4', 'Linear Momentum', ['Momentum']], ['5', 'Torque and Rotational Dynamics', ['Rotation & Torque']],
+    ['6', 'Energy and Momentum of Rotating Systems', ['Rotation & Torque']], ['7', 'Oscillations', ['Waves']], ['8', 'Fluids', ['Fluids']]]},
+  ap2:{name:'AP Physics 2', short:'AP 2', ap:true, sheet:['ap2'], ap_units:[
+    ['9', 'Thermodynamics', ['Thermal Energy', 'Thermodynamics']], ['10', 'Electric Force, Field, and Potential', ['Electrostatics', 'Electric Potential & Current']],
+    ['11', 'Electric Circuits', ['DC Circuits', 'Electric Potential & Current']], ['12', 'Magnetism and Electromagnetism', ['Magnetism', 'Electromagnetic Induction']],
+    ['13', 'Geometric Optics', ['Light & Mirrors', 'Refraction & Lenses']], ['14', 'Waves, Sound, and Physical Optics', ['Waves', 'Sound', 'Interference & Diffraction']],
+    ['15', 'Modern Physics', ['Modern Physics', 'Nuclear Physics']]]},
+  apc:{name:'AP Physics C', short:'AP C', ap:true, sheet:['apcm', 'apce'], ap_units:[
+    ['M1', 'Kinematics', ['Kinematics', 'Vectors & Projectiles']], ['M2', 'Force and Translational Dynamics', ['Forces & Dynamics', 'Circular Motion & Gravitation']],
+    ['M3', 'Work, Energy, and Power', ['Work & Energy']], ['M4', 'Linear Momentum', ['Momentum']], ['M5', 'Torque and Rotational Dynamics', ['Rotation & Torque']],
+    ['M6', 'Energy and Momentum of Rotating Systems', ['Rotation & Torque']], ['M7', 'Oscillations', ['Waves']],
+    ['E1', 'Electric Charges, Fields, and Gauss’s Law', ['Electrostatics']], ['E2', 'Electric Potential', ['Electric Potential & Current']], ['E3', 'Conductors and Capacitors', ['Electric Potential & Current']],
+    ['E4', 'Electric Circuits', ['DC Circuits']], ['E5', 'Magnetic Fields and Electromagnetism', ['Magnetism']], ['E6', 'Electromagnetic Induction', ['Electromagnetic Induction']]]},
+};
+Object.values(COURSES).forEach(c => { if (c.ap_units && !c.units) c.units = [...new Set(c.ap_units.flatMap(u => u[2]))]; });
+const isApKey = k => /^ap/.test(k || '');
+// The level menus become the teacher's own courses. Questions tagged with the old "AP" level count for every AP course.
+function coursesApply(meta){
+  const keys = ((meta && meta.courses) || []).filter(k => COURSES[k]), list = keys.length ? keys.map(k => [k, COURSES[k].short]) : [['regular', 'Regular'], ['honors', 'Honors'], ['ap', 'AP']];
+  COURSE_LEVELS.splice(0, COURSE_LEVELS.length, ...list);
+  MY_UNITS = new Set(keys.flatMap(k => courseUnits(k, meta)));
+}
+let MY_UNITS = new Set();
+// "Regular, Honors or AP" from the teacher's own courses
+const lvlWords = (w = 'or') => { const n = COURSE_LEVELS.map(x => x[1]); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' ' + w + ' ' + n[n.length - 1]; };
+const courseUnits = (k, meta) => { const own = meta && meta.courseUnits && meta.courseUnits[k]; return Array.isArray(own) ? own : (COURSES[k] ? COURSES[k].units : []); };
+// "AP 1 · Unit 2: Force and Translational Dynamics" for a bank unit, in the AP courses the teacher teaches
+const apUnitsOf = (topic, keys) => (keys || []).filter(k => COURSES[k] && COURSES[k].ap_units).flatMap(k => COURSES[k].ap_units.filter(u => u[2].includes(topic)).map(u => ({k, n:u[0], name:u[1], label:`${COURSES[k].short} · Unit ${u[0]}: ${u[1]}`})));
 const explainLines = (lbl, n) => `<div class="explain"><span>${lbl}</span><span class="line"></span></div>` + '<div class="explain"><span class="line"></span></div>'.repeat(Math.max(0, n - 1));
-const LEVEL_FLAGS = {hints:'Show hints written on questions', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
-const LEVEL_SEED = {regular:'REG', honors:'HON', ap:'AP'};
-const defaultLevels = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', open:true, ref:true, heat:'spicy'}});
+const LEVEL_FLAGS = {hints:'Show hints written on questions', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', four:'Four choices (A to D), like the AP exam', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
+const LEVEL_SEED = {regular:'REG', honors:'HON', ap:'AP', ap1:'AP1', ap2:'AP2', apc:'APC'};
+const defaultLevels = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', open:true, ref:true, heat:'spicy'}, ap1:{name:'AP Physics 1', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, ap2:{name:'AP Physics 2', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, apc:{name:'AP Physics C', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}});
 function levelOf(cfg){ const k = cfg && cfg.courseLevel; if (!k || !LEVEL_SEED[k]) return null; return Object.assign({}, defaultLevels()[k], ((cfg.levelSet || {})[k]) || {}, {key:k}); }
-const levelHas = (arr, L) => !L || !Array.isArray(arr) || !arr.length || arr.includes(L.key);
+const levelHas = (arr, L) => !L || !Array.isArray(arr) || !arr.length || arr.includes(L.key) || (isApKey(L.key) && L.key !== 'ap' && arr.includes('ap')) || (L.key === 'ap' && arr.some(k => isApKey(k)));
 const defaultMod = (code = 'M', name = 'IEP / 504') => ({code, name, on:true, largePrint:true, contrast:true, reduce:true, wordBank:true, space:true, oneCol:true});
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -3768,6 +3820,9 @@ function instantiate(q, rng, cfg, opts){
       const correct = o2.filter(o => o.correct).slice(0, multi ? 99 : 1);
       const keep = new Set(correct.concat(shuffle(o2.filter(o => !o.correct && !o.pin), rng).slice(0, multi ? 2 : 3 - correct.length)));
       o2 = o2.filter(o => keep.has(o));
+    } else if (L && L.four && !multi && o2.length > 4){ // AP courses: the answer and three distractors, A to D
+      const c = o2.find(o => o.correct), keep = new Set([c].concat(o2.filter(o => !o.correct && o.pin), shuffle(o2.filter(o => !o.correct && !o.pin), rng)).slice(0, 4));
+      o2 = o2.filter(o => keep.has(o));
     }
     if (q.shuffle !== false && cfg.shuffleOptions !== false) o2 = shufflePinned(o2, rng);
     inst.options = o2.map((o, i) => Object.assign(o, {letter:LETTERS[i]}));
@@ -4031,6 +4086,10 @@ const REF_BLOCKS = {
   momentum:{title:'Momentum', lines:['p = mv','J = FΔt = Δp','m₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′','Sticking together: m₁v₁ + m₂v₂ = (m₁ + m₂)v′']},
   circuits:{title:'DC Circuits & Waves', lines:['V = IR','P = IV = I²R','I = Q / t','R_s = R₁ + R₂ + …','1/R_p = 1/R₁ + 1/R₂ + …','v = fλ, T = 1/f']},
   team:{title:'Team kinematics sheet', lines:['Δx = x_f − x_i','v_avg = Δx / Δt','v_f = v_i + aΔt','v_f² = v_i² + 2aΔx','Δx = v_iΔt + ½a(Δt)²','Δx = ½(v_f + v_i)Δt','g = 9.81 m/s² (free fall: a = −9.81 m/s², up is +)','ΣF = ma, F_g = mg, F_f = μF_N']},
+  ap1:{title:'AP Physics 1 equations', ap:true, lines:['g = 9.8 m/s², G = 6.67 × 10⁻¹¹ N·m²/kg²', 'v_x = v_x0 + a_x t', 'x = x₀ + v_x0 t + ½a_x t²', 'v_x² = v_x0² + 2a_x(x − x₀)', 'a = ΣF / m', '|F_f| ≤ μ|F_n|', 'a_c = v² / r', 'F_g = Gm₁m₂ / r²', 'F_s = −kΔx', 'K = ½mv²', 'W = Fd cos θ', 'ΔU_g = mgΔy', 'U_s = ½k(Δx)²', 'U_G = −Gm₁m₂ / r', 'P = ΔE / Δt', 'p = mv', 'J = FΔt = Δp', 'τ = rF sin θ', 'α = τ_net / I', 'I = Σmr²', 'L = Iω, K = ½Iω²', 'v = rω, a_t = rα', 'ω = ω₀ + αt', 'θ = θ₀ + ω₀t + ½αt²', 'T = 2π√(m/k), T = 2π√(ℓ/g)', 'T = 1/f, x = A cos(2πft)', 'ρ = m/V, P = F/A', 'P = P₀ + ρgh', 'F_b = ρVg', 'A₁v₁ = A₂v₂', 'P₁ + ρgy₁ + ½ρv₁² = P₂ + ρgy₂ + ½ρv₂²']},
+  ap2:{title:'AP Physics 2 equations', ap:true, lines:['k = 8.99 × 10⁹ N·m²/C², e = 1.60 × 10⁻¹⁹ C', 'ε₀ = 8.85 × 10⁻¹² C²/(N·m²), μ₀ = 4π × 10⁻⁷ T·m/A', 'c = 3.00 × 10⁸ m/s, h = 6.63 × 10⁻³⁴ J·s', 'k_B = 1.38 × 10⁻²³ J/K, R = 8.31 J/(mol·K)', 'PV = nRT = Nk_BT', 'K_avg = (3/2)k_BT', 'ΔU = Q + W, W = −PΔV', 'Q/Δt = kAΔT / L', 'F_E = k|q₁q₂| / r²', 'E = F_E / q, E = k|q| / r²', 'U_E = kq₁q₂ / r, V = kq / r', '|E| = |ΔV / Δr|', 'C = κε₀A / d, Q = CΔV', 'U_C = ½QΔV = ½C(ΔV)²', 'I = ΔQ / Δt, R = ρℓ / A', 'I = ΔV / R, P = IΔV', 'R_s = ΣR, 1/R_p = Σ1/R', 'C_p = ΣC, 1/C_s = Σ1/C', 'F_B = qvB sin θ', 'F_B = IℓB sin θ', 'B = μ₀I / (2πr)', 'Φ_B = BA cos θ', 'ε = −ΔΦ_B / Δt, ε = Bℓv', 'v = fλ, n = c / v', 'n₁ sin θ₁ = n₂ sin θ₂', '1/s_i + 1/s_o = 1/f', 'M = h_i / h_o = −s_i / s_o', 'd sin θ = mλ', 'E = hf, K_max = hf − φ', 'λ = h / p, E = mc²']},
+  apcm:{title:'AP Physics C: Mechanics equations', ap:true, lines:['v = dx/dt, a = dv/dt', 'ΣF = ma = dp/dt', 'J = ∫F dt = Δp', 'W = ∫F · dr', 'P = dW/dt = F · v', 'F = −dU/dx', 'K = ½mv²', 'x_cm = Σmx / Σm', 'τ = r × F, τ_net = Iα', 'I = ∫r² dm, I = I_cm + Md²', 'L = r × p = Iω', 'K = ½Iω²', 'ω = √(k/m), T = 2π/ω', 'x = A cos(ωt + φ)', 'F_g = Gm₁m₂ / r², U_G = −Gm₁m₂ / r']},
+  apce:{title:'AP Physics C: E&M equations', ap:true, lines:['ε₀ = 8.85 × 10⁻¹² C²/(N·m²), μ₀ = 4π × 10⁻⁷ T·m/A', 'F = (1/4πε₀) q₁q₂ / r²', '∮E · dA = Q_enc / ε₀', 'E = −dV/dr', 'V = (1/4πε₀) q / r', 'U = qV', 'C = Q / ΔV, C = κε₀A / d', 'U_C = ½CV²', 'I = dQ/dt', 'τ = RC', 'F = qv × B, F = Iℓ × B', 'dB = (μ₀/4π) I dℓ × r̂ / r²', '∮B · dℓ = μ₀I_enc', 'B = μ₀nI (solenoid)', 'Φ_B = ∫B · dA', 'ε = −dΦ_B/dt', 'ε = −L dI/dt, U_L = ½LI²', 'τ = L / R']},
   rotation:{title:'Rotation & Electrostatics', lines:['τ = rF sin θ','K_rot = ½Iω²','v = rω','F_e = k|q₁q₂| / r²','F = Gm₁m₂ / r²']},
 };
 const refLine = s => esc(s).replace(/_\{([^}]+)\}|_([A-Za-z0-9]+)/g, (m, a, b) => `<sub>${a || b}</sub>`);
@@ -4050,9 +4109,10 @@ const PAPER = {letter:['8.5in','11in'], a4:['210mm','297mm']};
 const MARGINS = {narrow:0.45, normal:0.6, wide:0.85};
 
 function refSheetHTML(cfg, own){
-  const r = cfg.ref || {}; if (!r.on) return '';
-  const LVr = levelOf(cfg); if (LVr && LVr.ref === false) return '';
-  const blocks = refBlocks(cfg), note = String(r.note || '').trim();
+  const r = cfg.ref || {}, LVr = levelOf(cfg), apSheet = LVr && LVr.sheet === 'ap' && LVr.ref !== false && COURSES[LVr.key] && COURSES[LVr.key].sheet;
+  if (!r.on && !apSheet) return '';
+  if (LVr && LVr.ref === false) return '';
+  const blocks = apSheet ? apSheet.map(k => ({title:REF_BLOCKS[k].title, lines:REF_BLOCKS[k].lines})) : refBlocks(cfg), note = apSheet ? '' : String(r.note || '').trim();
   if (!blocks.length && !note) return '';
   return `<div class="refsheet${own ? ' own' : ''}"><h3>Reference sheet</h3>${blocks.length ? `<div class="ref-grid">${blocks.map(b => `<div class="ref-block"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${refLine(gText(l, gOf(cfg)))}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}${note ? `<p class="ref-note">${refLine(note)}</p>` : ''}</div>`;
 }
@@ -10497,7 +10557,7 @@ function exportModal(title, fname, text, mime){
 
 /* ---------- Units in course order (Holt and Walker chapter order); other topics follow A–Z ---------- */
 const UNIT_ORDER = typeof TB_TOPICS !== 'undefined' ? TB_TOPICS.map(t => t[1]) : [];
-const unitRank = t => { const i = UNIT_ORDER.indexOf(t); return i < 0 ? 999 : i; };
+const unitRank = t => { const i = UNIT_ORDER.indexOf(t), r = i < 0 ? 999 : i; return MY_UNITS.size && !MY_UNITS.has(t) ? r + 2000 : r; };
 const unitSort = (a, b) => unitRank(a) - unitRank(b) || String(a).localeCompare(String(b));
 const unitsOf = pool => [...new Set(pool.map(q => q.topic || 'General'))].sort(unitSort);
 /* ---------- persistence ---------- */
@@ -10592,7 +10652,7 @@ function renderFilters(){
   $('#f-level').innerHTML = `<option value="">All levels</option>` + LEVELS.map(l => `<option value="${l}"${S.ui.flevel === l ? ' selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('') + `<option value="none"${S.ui.flevel === 'none' ? ' selected' : ''}>No level</option>`;
   const fu = $('#f-use'); if (fu) fu.innerHTML = [['', 'Tests and practice'], ['test', 'Tests only'], ['prac', 'Practice (everything)']].map(([v, l]) => `<option value="${v}"${(S.ui.fuse || '') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-search').value = S.ui.search || '';
-  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['use', 'Tests or practice'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
+  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['use', 'Tests or practice']].concat(COURSE_LEVELS.some(([k]) => COURSES[k] && COURSES[k].ap) ? [['ap', 'AP unit']] : [], [['none', 'None']]).map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-sort').innerHTML = [['', 'Sort: bank order'], ['title', 'Sort: title A–Z'], ['pts', 'Sort: most points'], ['level', 'Sort: heat, mild first']].map(([v, l]) => `<option value="${v}"${(S.ui.qsort || '') === v ? ' selected' : ''}>${l}</option>`).join('');
 }
 function filteredBank(){
@@ -10602,7 +10662,10 @@ function filteredBank(){
 }
 const plainText = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\[\[([\s\S]*?)\]\]/g, '___').replace(/\s+/g, ' ').trim();
 const markHit = (text, q) => { const e = esc(text); if (!q) return e; const i = text.toLowerCase().indexOf(q); if (i < 0) return e; return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); };
-function qGroupKey(q, g){ if (g === 'use') return qTest(q) ? 'Tests only' : 'Practice and tests'; if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
+const apUnitLine = q => { const a = apUnitsOf(q.topic || '', apKeysMine()); return a.length ? `<p class="help m-0 -mt-1 ap-units"><b>AP:</b> ${a.map(x => esc(`${COURSES[x.k].short}, Unit ${x.n}: ${x.name}`)).join('; ')}</p>` : ''; };
+const apKeysMine = () => COURSE_LEVELS.map(x => x[0]).filter(k => COURSES[k] && COURSES[k].ap);
+const apOrder = () => apKeysMine().flatMap(k => COURSES[k].ap_units.map(u => `${COURSES[k].short}, Unit ${u[0]}: ${u[1]}`));
+function qGroupKey(q, g){ if (g === 'ap'){ const a = apUnitsOf(q.topic || '', apKeysMine())[0]; return a ? `${COURSES[a.k].short}, Unit ${a.n}: ${a.name}` : 'No AP unit'; } if (g === 'use') return qTest(q) ? 'Tests only' : 'Practice and tests'; if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
 function qItemHTML(q, g, srch){
   const pts = questionPoints(q), im = q.image || {}, prev = plainText(q.stem);
   const fam = famSize(q), flags = (qTest(q) ? '<span class="chip chip-test" title="Only the test generator uses this question">Tests only</span>' : '') + (fam > 1 ? `<span class="chip chip-fam" title="${fam} versions of this problem: mild, medium or spicy">${ico('pepper', 11)}${fam}</span>` : '') + (q.from ? `<span class="chip chip-from" title="Shared by ${esc(fromName(q.from))}${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}">${ico('users', 11)}${esc(fromName(q.from).length > 18 ? fromName(q.from).slice(0, 17) + '…' : fromName(q.from))}</span>` : '') + (flagCount(q.id) ? `<span class="chip chip-flag" title="${flagCount(q.id)} open mistake report${flagCount(q.id) === 1 ? '' : 's'} from students">${ico('flag', 11)}${flagCount(q.id)}</span>` : '') + (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
@@ -10623,9 +10686,10 @@ function renderSidebar(){
   if (g === 'none'){ box.innerHTML = `<div class="qgrp-body">${list.map(q => qItemHTML(q, g, srch)).join('')}</div>`; }
   else {
     const groups = new Map(); list.forEach(q => { const k = qGroupKey(q, g); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
-    let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => (g === 'src' ? (b === 'Your questions') - (a === 'Your questions') : 0) || /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
-    box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
-      return `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}${(() => { if (g === 'use') return ''; const nt = groups.get(k).filter(qTest).length; return nt ? `<span class="qg-use" title="${nt} for tests only, ${groups.get(k).length - nt} for practice and tests">${nt} test · ${groups.get(k).length - nt} practice</span>` : ''; })()}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
+    let keys = [...groups.keys()]; if (g === 'ap'){ const o = apOrder().concat('No AP unit'); keys.sort((a, b) => o.indexOf(a) - o.indexOf(b)); } else if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => (g === 'src' ? (b === 'Your questions') - (a === 'Your questions') : 0) || /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
+    let otherAt = g === 'topic' && MY_UNITS.size ? keys.findIndex(k => unitRank(k) >= 2000) : -1;
+    box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, oth = gi === otherAt ? '<div class="qg-other">Not in your courses</div>' : '', open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
+      return oth + `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}${(() => { if (g === 'use') return ''; const nt = groups.get(k).filter(qTest).length; return nt ? `<span class="qg-use" title="${nt} for tests only, ${groups.get(k).length - nt} for practice and tests">${nt} test · ${groups.get(k).length - nt} practice</span>` : ''; })()}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
   }
   if (!$('.qitem[tabindex="0"]', box)){ const f = $('.qgrp-body:not([hidden]) .qitem', box); if (f) f.tabIndex = 0; }
   const cur = $('.qitem[aria-current=true]', box); if (cur && S.ui.qScrollSel){ S.ui.qScrollSel = false; cur.scrollIntoView({block:'nearest'}); }
@@ -10738,7 +10802,7 @@ function editorCardsHTML(q, inline){
       ${F('Heat level', SEL('level', q.level, [['','Not set'],['mild','Mild'],['medium','Medium'],['spicy','Spicy']]))}
       ${F('PA STEELS standards', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}
     </div>
-    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>
+    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>${apUnitLine(q)}
     ${heatNoteHTML(q)}
     ${heatVerHTML(q)}
     ${F('Textbook chapter (optional)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
@@ -10902,7 +10966,7 @@ function basicsInlineHTML(q, topics, partPts){
     </div>
     <div class="grid grid-cols-2 gap-2">${F('Title (for your bank and the key)', I('title', q.title))}${F('Topic', I('topic', q.topic, 'list="topic-list"'))}</div>
     <div class="grid grid-cols-[1.4fr_1fr] gap-2">${F('PA STEELS standards', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}${F('Textbook chapter', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6"'))}</div>
-    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>${apUnitLine(q)}<datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${heatNoteHTML(q)}
     ${useHTML(q)}
     ${lvlHintHTML(q)}
@@ -10975,7 +11039,7 @@ function renderCfg(){
           : '<p class="help m-0">None. Add one to make a version with exactly the accommodations a student needs. Each gets its own numbers, key and rubric.</p>'}
         ${(c.mods || []).length ? `<p class="help m-0">Letters A–F are taken by the regular versions; use M, M2, L and so on.</p>` : ''}
       </div></div>
-      <details class="card" id="levels-card"${c.courseLevel || S.ui.lvlOpen ? ' open' : ''}><summary class="card-h py-2 lvl-sum"><span>Class levels (Regular, Honors, AP)</span><span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected' : 'What each level gets'}</span></summary><div class="card-b grid gap-3">
+      <details class="card" id="levels-card"${c.courseLevel || S.ui.lvlOpen ? ' open' : ''}><summary class="card-h py-2 lvl-sum"><span>Class levels (${esc(lvlWords('and'))})</span><span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected' : 'What each level gets'}</span></summary><div class="card-b grid gap-3">
         <p class="help m-0">Choose a level with the <b>All levels</b> menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately.</p>
         ${(() => { const Ls = COURSE_LEVELS.map(([k]) => [k, Object.assign({}, defaultLevels()[k], (c.levelSet || {})[k] || {})]);
           return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}<tr class="lvl-heat"><th scope="row">Version of each problem</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}>${CSEL(`levelSet.${k}.heat`, L.heat || '', [['', 'As chosen'], ['mild', 'Mild'], ['medium', 'Medium'], ['spicy', 'Spicy']], `aria-label="${esc(L.name)}: version of each problem"`)}</td>`).join('')}</tr></tbody></table><p class="help m-0">When a problem has mild, medium and spicy versions, each level prints the one closest to its choice here, so every class gets the same problems. Make versions in the question editor, or from a question’s ⋯ More menu on the preview.</p>`; })()}
@@ -11114,8 +11178,8 @@ function renderToolbar(){
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
-    <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
-    <button class="btn sm" data-act="lvc-doc" title="See this ${esc(docName(S.config).toLowerCase())} as Regular, Honors and AP side by side, and change which parts each level gets">Compare levels</button>
+    <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for ${esc(lvlWords())}. Each level gets its own numbers, key and grades." style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
+    <button class="btn sm" data-act="lvc-doc" title="See this ${esc(docName(S.config).toLowerCase())} as ${esc(lvlWords('and'))} side by side, and change which parts each level gets">Compare levels</button><button class="btn sm" data-act="every-course" title="Save a copy of this ${esc(docName(S.config).toLowerCase())} for each course you teach, each with its own key and grades">Every course…</button>
     <span class="flex gap-2 ml-auto flex-wrap items-center">
       ${rrMenuHTML(cv)}
       ${hidden ? '<button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>' : ''}
@@ -11255,7 +11319,13 @@ function move(arr, i, d){ const j = i + d; if (j < 0 || j >= arr.length) return 
 function afterBox(scope){ if (isQScope(scope)) afterBankChange(true); else afterCfgChange(true); }
 function readFileText(file){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(file); }); }
 
-const toggleLvl = (arr, k) => { let a = Array.isArray(arr) && arr.length ? arr.slice() : COURSE_LEVELS.map(x => x[0]); a = a.includes(k) ? a.filter(x => x !== k) : a.concat(k); if (!a.length){ toast('Keep at least one level on'); return null; } return a.length === COURSE_LEVELS.length ? [] : COURSE_LEVELS.map(x => x[0]).filter(x => a.includes(x)); };
+const toggleLvl = (arr, k) => { const cur = COURSE_LEVELS.map(x => x[0]); let a = Array.isArray(arr) && arr.length ? arr.slice() : cur.slice();
+  if (a.includes('ap') && !cur.includes('ap')) a = a.filter(x => x !== 'ap').concat(cur.filter(isApKey));
+  if (cur.includes('ap') && a.some(x => isApKey(x) && x !== 'ap')) a = a.filter(x => !isApKey(x)).concat('ap');
+  const out = [...new Set(a.filter(x => !cur.includes(x)))]; let on = cur.filter(x => a.includes(x));
+  on = on.includes(k) ? on.filter(x => x !== k) : cur.filter(x => x === k || on.includes(x));
+  if (!on.length){ toast('Keep at least one level on'); return null; }
+  return on.length === cur.length ? [] : on.concat(out); };
 function setCourseLevel(k){
   const c = S.config; const base = c.seedBase || String(c.seed || '').replace(/-(REG|HON|AP)$/, ''); c.seedBase = base;
   c.courseLevel = k || ''; c.seed = k ? `${base}-${LEVEL_SEED[k]}` : base;
@@ -12373,13 +12443,14 @@ async function draftDialog(only){
 }
 async function textbookDialog(){
   const all = textbookQuestions(), have = new Set(S.bank.map(q => q.id));
-  const rows = TB_TOPICS.map(([key, topic, holt, walker]) => { const qs = all.filter(q => q.tbKey === key), added = qs.filter(q => have.has(q.id)).length;
-    return `<label class="tog items-start boxrow" style="padding:8px 10px;display:flex;flex-direction:row;gap:10px"><input type="checkbox" class="tb-c" style="margin-top:3px" value="${key}"${added === qs.length ? ' disabled checked' : ''}><span><b>${esc(topic)}</b> <span class="help">Holt Ch. ${esc(holt)} · Walker Ch. ${esc(walker)} · ${qs.length} questions${added ? ` · ${added === qs.length ? 'all' : added} already in your bank` : ''}</span><span class="help" style="display:block">${esc(qs.map(q => q.title).join(' · '))}</span></span></label>`; }).join('');
+  const mine = MY_UNITS.size, tops = TB_TOPICS.slice().sort((a, b) => unitRank(a[1]) - unitRank(b[1])), cut = mine ? tops.findIndex(t => !MY_UNITS.has(t[1])) : -1;
+  const rows = tops.map(([key, topic, holt, walker], ti) => (ti === cut ? '<div class="qg-other" style="margin:4px 0 0">Not in your courses</div>' : '') + (() => { const qs = all.filter(q => q.tbKey === key), added = qs.filter(q => have.has(q.id)).length;
+    return `<label class="tog items-start boxrow" style="padding:8px 10px;display:flex;flex-direction:row;gap:10px"><input type="checkbox" class="tb-c" style="margin-top:3px" value="${key}"${added === qs.length ? ' disabled checked' : ''}><span><b>${esc(topic)}</b> <span class="help">Holt Ch. ${esc(holt)} · Walker Ch. ${esc(walker)} · ${qs.length} questions${added ? ` · ${added === qs.length ? 'all' : added} already in your bank` : ''}</span><span class="help" style="display:block">${esc(qs.map(q => q.title).join(' · '))}</span></span></label>`; })()).join('');
   const r = await modal({title:'Questions by textbook chapter', wide:true,
     body:`<p class="help" style="font-size:14px;margin-top:0">${all.length} original PhysGen questions that follow the chapter order of <b>Holt Physics</b> and <b>Walker, Physics</b> (Pearson). They are written for PhysGen, not copied from either book. Numerical ones get new numbers on every version. Each is tagged with its chapters, topic, standard and heat level, and goes into your bank marked <b>Draft</b> so you can check it. Group the bank by <b>Textbook chapter</b> to browse them.</p>
-      <div class="flex gap-2 mb-2"><button class="btn sm" data-tb="all">Select all</button><button class="btn sm" data-tb="none">Select none</button></div>
+      <div class="flex gap-2 mb-2">${mine ? '<button class="btn sm" data-tb="mine">Select my courses</button>' : ''}<button class="btn sm" data-tb="all">Select all</button><button class="btn sm" data-tb="none">Select none</button></div>
       <div style="max-height:52vh;overflow:auto" class="grid gap-2">${rows}</div>`,
-    onOpen:root => { $$('[data-tb]', root).forEach(b => b.onclick = () => $$('.tb-c:not(:disabled)', root).forEach(c => { c.checked = b.dataset.tb === 'all'; })); },
+    onOpen:root => { $$('[data-tb]', root).forEach(b => b.onclick = () => $$('.tb-c:not(:disabled)', root).forEach(c => { const t = (TB_TOPICS.find(x => x[0] === c.value) || [])[1]; c.checked = b.dataset.tb === 'all' || (b.dataset.tb === 'mine' && MY_UNITS.has(t)); })); },
     actions:[{label:'Cancel', value:null}, {label:'Add to my bank', kind:'primary', run:root => $$('.tb-c', root).filter(c => c.checked && !c.disabled).map(c => c.value)}]});
   if (!r) return;
   if (!r.length){ toast('Nothing new selected'); return; }
@@ -13083,6 +13154,7 @@ async function welcomeDialog(){
   if (!r) return;
   S.meta.startChosen = r;
   if (r === 'empty') removeSamples(true); else saveSoon();
+  if (!(S.meta.courses || []).length) setTimeout(() => coursesDialog(true), 250);
 }
 function removeSamples(silent){
   const ids = new Set(sampleInfo().untouched.map(q => q.id)); if (!ids.size){ if (!silent) toast('There are no unedited sample questions left'); return 0; }
@@ -13630,6 +13702,7 @@ function init(){
   S.house = isObj(load(LS.house, null)) ? load(LS.house, null) : null;
   S.rosters = Array.isArray(load(LS.rosters, [])) ? load(LS.rosters, []) : [];
   S.meta = isObj(load(LS.meta, {})) ? load(LS.meta, {}) : {};
+  coursesApply(S.meta);
   S.adj = isObj(load(LS.adj, {})) ? load(LS.adj, {}) : {};
   S.diagrams = Array.isArray(load(LS.diagrams, [])) ? load(LS.diagrams, []) : []; drawSync();
   S.games = Array.isArray(load(LS.games, [])) ? load(LS.games, []) : [];
@@ -16338,6 +16411,7 @@ function gmFill(g, topics, keep){
 }
 function gmMake(name, topics, rows){
   const g = gmNorm({id:'gm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, created:new Date().toISOString(), rows:rows || 5});
+  if (homeCourse()) g.opts.level = homeCourse();
   if (topics && topics.length) gmFill(g, topics.slice(0, 6));
   gmList().unshift(g); return g;
 }
@@ -18594,7 +18668,7 @@ async function docNewDialog(type, units){
   const chap = t => { const q = pool0.find(x => (x.topic || 'General') === t && x.chapters); return q ? String(q.chapters).replace(/\s*·\s*Team:.*$/, '') : ''; };
   const isHw = type === 'homework', M = isObj(S.meta.newDoc) ? S.meta.newDoc : {};
   const pre = new Set(units && units.length ? units : teachUnit() ? [teachUnit()] : []);
-  const defV = isHw ? 1 : Math.max(1, Math.min(6, +M.versions || 2)), defMix = M.mix || 'balanced', defLv = M.level || '';
+  const defV = isHw ? 1 : Math.max(1, Math.min(6, +M.versions || 2)), defMix = M.mix || 'balanced', defLv = (homeCourse() || M.level) || '';
   const prefix = isHw ? 'Homework: ' : 'Unit test: ';
   const r = await modal({title:isHw ? 'New homework set' : 'New test', wide:true,
     body:`<div class="grid gap-3 dn">
@@ -19350,8 +19424,17 @@ const unitsUpTo = u => { const all = homeUnits(), r = unitRank(u); return r >= 9
 function homeUnitInfo(u){
   const t = typeof TB_TOPICS !== 'undefined' ? TB_TOPICS.find(x => x[1] === u) : null;
   const n = S.bank.filter(q => !q.retired && (q.topic || 'General') === u).length;
-  return [t && t[2] && t[2] !== '—' ? 'Holt ch. ' + t[2] : '', t && t[3] ? 'Walker ch. ' + t[3] : '', `${n} question${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+  const hc = homeCourse(), ap = hc && COURSES[hc].ap ? apUnitsOf(u, [hc]).map(a => `AP Unit ${a.n}: ${a.name}`).join(', ') : '', per = hc ? coursePeriods(hc) : [];
+  return [ap, per.length ? per.join(', ') : '', t && t[2] && t[2] !== '—' ? 'Holt ch. ' + t[2] : '', t && t[3] ? 'Walker ch. ' + t[3] : '', `${n} question${n === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
 }
+// One button per course you teach, each showing the unit that course is on
+function homeCoursesHTML(){ const m = myCourses(); if (m.length < 2) return ''; const hc = homeCourse(), by = S.meta.unitBy || {};
+  return `<div class="seg hm-crs" role="group" aria-label="Course">${m.map(k => `<button data-act="hm-course" data-k="${k}" aria-pressed="${k === hc}" title="${esc(COURSES[k].name)}${coursePeriods(k).length ? ': ' + esc(coursePeriods(k).join(', ')) : ''}"><b>${esc(COURSES[k].short)}</b><small>${esc(by[k] || 'All units')}</small></button>`).join('')}</div>`; }
+// the course's own units first, then every other unit
+function homeUnitOpts(units, u){ const o = t => `<option value="${esc(t)}"${t === u ? ' selected' : ''}>${esc(t)}</option>`, hc = homeCourse();
+  if (!MY_UNITS.size) return units.map(o).join('');
+  const mine = hc ? courseUnits(hc, S.meta) : [...MY_UNITS], a = units.filter(t => mine.includes(t)), b = units.filter(t => !mine.includes(t));
+  return `<optgroup label="${esc(hc ? COURSES[hc].name : 'My courses')}">${a.map(o).join('')}</optgroup>${b.length ? `<optgroup label="Other units">${b.map(o).join('')}</optgroup>` : ''}`; }
 function homeBackup(){
   if (CS.on) return CS.err ? `<span class="hm-warn">Not synced right now</span> <button class="linkbtn" data-act="cloud">See why</button>` : `<span class="hm-ok">Synced to your sheet</span> <button class="linkbtn" data-act="cloud">Sign-in and sync</button>`;
   if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? `<span class="hm-ok">Saving every change to ${esc(SYNC.handle.name)}</span>` : `<span class="hm-warn">Sync file paused</span> <button class="linkbtn" data-act="sync-reconnect">Turn it back on</button>`;
@@ -19379,7 +19462,7 @@ function renderHome(){
   const more = (n, ws) => n > 0 ? `<button class="linkbtn hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
   box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} · ${homeBackup()}</p></div></header>
     <section class="hm-week" aria-labelledby="hm-wk">
-      <div class="hm-wh"><h2 id="hm-wk">Teaching</h2><select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${units.map(t => `<option value="${esc(t)}"${t === u ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span></div>
+      <div class="hm-wh"><h2 id="hm-wk">Teaching</h2>${homeCoursesHTML()}<select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${homeUnitOpts(units, u)}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span>${myCourses().length ? '' : '<button class="linkbtn hm-setc" data-act="courses">Set up your courses</button>'}</div>
       <div class="hm-steps">
         ${step(1, 'Warm up', A('bell', 'bell', 'Bell ringer', 'Review, new numbers', du) + A('board', 'board', 'Board problem', 'Projector and timer'))}
         ${step(2, 'Practice', A('doc-new', 'hw', 'Homework set', 'Answers at the back', ' data-t="homework"' + du) + A('practice', 'practice', 'Practice page', 'Solo or in groups', du))}
@@ -19399,6 +19482,7 @@ function renderHome(){
 }
 function setTeachUnit(u){
   S.meta.unit = u || '';
+  const hc = homeCourse(); if (hc){ S.meta.unitBy = Object.assign({}, S.meta.unitBy, {[hc]:u || ''}); }
   // the board follows the unit you're teaching
   if (u && typeof bdPrefs === 'function'){ const m = bdPrefs(); m.topics = [u]; if (typeof BD !== 'undefined'){ BD.deck = []; BD.cur = null; } }
   saveSoon();
@@ -19408,9 +19492,150 @@ async function openLibSafe(e, mode){ if (!e) return false; if (!await keepCurren
 Object.assign(ACT, {
   'home-grade':b => openLibSafe(libById(b.dataset.id), 'grade'),
   'home-open':b => openLibSafe(libById(b.dataset.id), 'open'),
+  'hm-course':b => { S.meta.homeCourse = b.dataset.k; S.meta.unit = (S.meta.unitBy || {})[b.dataset.k] || ''; setTeachUnit(S.meta.unit); renderHome(); const x = $(`[data-act="hm-course"][data-k="${b.dataset.k}"]`); if (x) x.focus(); },
   'home-q':b => { setWs('bank'); ACT['go-q']({dataset:{id:b.dataset.id}}); },
 });
 
+
+/* ---------- Courses I teach: the courses, their units, and which class periods take which course ---------- */
+const myCourses = () => ((S.meta && S.meta.courses) || []).filter(k => COURSES[k]);
+// the course picked on Home; new tests and games start at that level
+const homeCourse = () => { const k = S.meta && S.meta.homeCourse, m = myCourses(); return m.includes(k) ? k : m.length === 1 ? m[0] : ''; };
+const coursePeriods = k => Object.entries((S.meta && S.meta.perCourse) || {}).filter(([, v]) => v === k).map(([p]) => p);
+// a good first guess at a class's course from its name ("P3 Honors", "AP Physics 1")
+function courseGuess(name, keys){ const s = String(name || '').toLowerCase(), has = k => keys.includes(k) ? k : '';
+  if (/\bap\b|advanced placement/.test(s)) return (/\bc\b|calc|mech|e\s*&\s*m/.test(s) && has('apc')) || (/\b2\b|\bii\b/.test(s) && has('ap2')) || has('ap1') || keys.find(isApKey) || '';
+  if (/hon|\bh\b/.test(s)) return has('honors'); if (/reg|cp|college prep|acad/.test(s)) return has('regular'); return keys.length === 1 ? keys[0] : ''; }
+async function coursesDialog(first){
+  const all = [...new Set(UNIT_ORDER.concat(unitsOf(S.bank)))];
+  const st = {courses:myCourses().slice(), units:clone((S.meta.courseUnits) || {}), periods:ppPers(S.meta.periods), per:Object.assign({}, S.meta.perCourse || {})};
+  const unitsFor = k => Array.isArray(st.units[k]) ? st.units[k] : COURSES[k].units;
+  const card = k => { const c = COURSES[k], on = st.courses.includes(k); return `<label class="cr-c${on ? ' on' : ''}"><input type="checkbox" class="cr-k" value="${k}"${on ? ' checked' : ''}><span><b>${esc(c.name)}</b><small>${c.ap ? `${c.ap_units.length} AP units, AP equation sheet` : `${c.units.length} units, PA STEELS`}</small></span></label>`; };
+  const unitsHTML = () => st.courses.map(k => { const u = unitsFor(k), c = COURSES[k];
+    return `<details class="cr-u"><summary><b>Units in ${esc(c.name)}</b> <span class="help">${u.length} of ${all.length}${Array.isArray(st.units[k]) ? ', changed' : ''}</span></summary>
+      ${c.ap ? `<p class="help m-0 cr-ap">${c.ap_units.map(a => `Unit ${a[0]}: ${esc(a[1])}`).join('; ')}</p>` : ''}
+      <div class="cr-ul">${all.map(t => `<label class="cr-ui"><input type="checkbox" class="cr-uk" data-k="${k}" value="${esc(t)}"${u.includes(t) ? ' checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>
+      ${Array.isArray(st.units[k]) ? `<button type="button" class="linkbtn cr-reset" data-k="${k}">Use the standard ${esc(c.short)} units</button>` : ''}</details>`; }).join('') || '<p class="help m-0">Pick a course above to see its units.</p>';
+  const classes = () => [...new Set(st.periods.map(p => 'Period ' + p).concat(S.rosters.map(r => r.name).filter(Boolean)))];
+  const perHTML = () => { const L = classes(); if (!st.courses.length) return ''; if (!L.length) return '<p class="help m-0">Type your periods above, or add classes in Settings, Classes and rosters.</p>';
+    return `<div class="cr-pl">${L.map(p => { const v = st.courses.includes(st.per[p]) ? st.per[p] : (st.per[p] === undefined ? courseGuess(p, st.courses) : '');
+      return `<label class="cr-pr"><span>${esc(p)}</span><select class="inp cr-pk" data-p="${esc(p)}"><option value="">No course</option>${st.courses.map(k => `<option value="${k}"${v === k ? ' selected' : ''}>${esc(COURSES[k].name)}</option>`).join('')}</select></label>`; }).join('')}</div>`; };
+  const r = await modal({title:first ? 'What do you teach?' : 'Courses I teach', wide:true,
+    body:`<div class="grid gap-4 cr">
+      <p class="help m-0">Pick every course you teach. Level menus, unit lists, games, practice pages and the reference sheet then follow your courses. Units outside your courses still work. They just move to the bottom of every list.</p>
+      <fieldset class="fld"><legend class="fld-l">My courses</legend><div class="cr-grid">${Object.keys(COURSES).map(card).join('')}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Units each course covers <span class="help">(open one to change it)</span></legend><div id="cr-units" class="grid gap-2">${unitsHTML()}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Class periods</legend>
+        <label class="fld m-0"><span class="help">Your periods, separated by commas</span><input class="inp" id="cr-per" autocomplete="off" maxlength="300" placeholder="For example: 1, 2, 4, 6, 7" value="${esc(st.periods.join(', '))}"></label>
+        <div id="cr-pers">${perHTML()}</div><span class="help">Home shows each course’s unit with its periods, and live practice progress can be read one period at a time.</span></fieldset></div>`,
+    onOpen:root => {
+      const keep = () => $$('.cr-pk', root).forEach(s => { st.per[s.dataset.p] = s.value; });
+      const redraw = () => { keep(); $('#cr-units', root).innerHTML = unitsHTML(); $('#cr-pers', root).innerHTML = perHTML(); };
+      root.addEventListener('change', ev => { const t = ev.target;
+        if (t.classList.contains('cr-k')){ st.courses = Object.keys(COURSES).filter(k => $(`.cr-k[value="${k}"]`, root).checked); t.closest('.cr-c').classList.toggle('on', t.checked); redraw(); }
+        else if (t.classList.contains('cr-uk')){ const k = t.dataset.k; st.units[k] = $$(`.cr-uk[data-k="${k}"]`, root).filter(c => c.checked).map(c => c.value);
+          if (st.units[k].join('|') === COURSES[k].units.join('|')) delete st.units[k];
+          const s = t.closest('details').querySelector('summary .help'); if (s) s.textContent = `${unitsFor(k).length} of ${all.length}${Array.isArray(st.units[k]) ? ', changed' : ''}`; }
+        else if (t.classList.contains('cr-pk')) st.per[t.dataset.p] = t.value; });
+      root.addEventListener('click', ev => { const b = ev.target.closest('.cr-reset'); if (b){ delete st.units[b.dataset.k]; redraw(); } });
+      $('#cr-per', root).addEventListener('input', ev => { keep(); st.periods = ppPers(ev.target.value); $('#cr-pers', root).innerHTML = perHTML(); });
+    },
+    actions:[{label:first ? 'Skip for now' : 'Cancel', value:null}, {label:'Save courses', kind:'primary', run:root => { $$('.cr-pk', root).forEach(s => { st.per[s.dataset.p] = s.value; }); return true; }}]});
+  if (!r) return;
+  S.meta.courses = st.courses;
+  const cu = {}; st.courses.forEach(k => { if (Array.isArray(st.units[k])) cu[k] = st.units[k].filter(t => all.includes(t)); }); S.meta.courseUnits = cu;
+  S.meta.periods = st.periods;
+  const pc = {}, live = new Set(classes()); Object.entries(st.per).forEach(([p, k]) => { if (live.has(p) && st.courses.includes(k)) pc[p] = k; }); S.meta.perCourse = pc;
+  if (!st.courses.includes(S.meta.homeCourse)) S.meta.homeCourse = st.courses[0] || '';
+  coursesApply(S.meta);
+  // a test or game made for the old "AP" level moves to the AP course you teach
+  const cur = COURSE_LEVELS.map(x => x[0]), fix = k => !k || cur.includes(k) ? k : k === 'ap' ? (cur.find(isApKey) || '') : isApKey(k) && cur.includes('ap') ? 'ap' : '';
+  S.config.courseLevel = fix(S.config.courseLevel || ''); (S.games || []).forEach(g => { if (g.opts && g.opts.level) g.opts.level = fix(g.opts.level); });
+  S.dirty = true; saveSoon(); regen(); setWs(S.ui.ws);
+  toast(st.courses.length ? `Set up for ${st.courses.map(k => COURSES[k].name).join(', ')}` : 'Showing Regular, Honors and AP', 'success');
+}
+ACT.courses = () => coursesDialog();
+
+/* ---------- AP-style questions: the four free-response kinds and 4-choice multiple choice, each with a point rubric ---------- */
+// Starting points written for PhysGen. Change the physics, the numbers and the rubric to fit your unit.
+const AP_KINDS = [
+  ['mr', 'Mathematical routines', 'Free body diagram, a derivation, a calculation and a claim', 10],
+  ['tbr', 'Translation between representations', 'Graphs, an equation, and how they agree', 12],
+  ['lab', 'Experimental design and analysis', 'A procedure, a linear graph and error', 10],
+  ['qqt', 'Qualitative and quantitative reasoning', 'Reason it out in words, then with an equation', 10],
+  ['mc', 'Multiple choice (A to D)', 'One correct answer and three distractors', 1]];
+function apTemplate(kind){
+  const V = (name, min, max, step, unit, decimals) => ({name, min, max, step, unit, decimals}), C = (label, prompt, expr, units, points, decimals = 2) => ({label, prompt, expr, units, points, decimals, tol:3, tolType:'%', roundMode:'dec'});
+  const W = (label, prompt, points, lines = 4, model = '') => ({label, prompt, kind:'short', lines, model, points});
+  const T = {
+    mr:{title:'AP: Rope pulling a block on a rough floor', topic:'Forces & Dynamics', stem:'A block of mass {m} kg is pulled across a rough, level floor by a rope that pulls at {th}° above the horizontal with a tension of {T} N. The coefficient of kinetic friction between the block and the floor is {mu}.',
+      vars:[V('m', 4, 8, 0.5, 'kg', 1), V('T', 30, 50, 2, 'N', 0), V('th', 20, 35, 5, '°', 0), V('mu', 0.2, 0.4, 0.05, '', 2)],
+      parts:[W('a', 'Draw and label a free-body diagram for the block. Draw each force as an arrow that starts on the block.', 2, 5, 'Weight down, normal force up, tension up and to the right at the angle, friction to the left.'),
+        W('b', 'Derive an expression for the magnitude of the block’s acceleration in terms of m, T, θ, μ and physical constants.', 3, 5, 'a = [T cos θ − μ(mg − T sin θ)] / m'),
+        C('c', 'Calculate the magnitude of the block’s acceleration.', '(T*cosd(th) - mu*(m*9.8 - T*sind(th)))/m', 'm/s²', 2),
+        W('d', 'The angle of the rope is increased a little while the tension stays the same. Does the friction force on the block increase, decrease or stay the same? Justify your answer using your expression from part (b).', 3, 4, 'Decreases. A larger angle makes T sin θ larger, so the normal force mg − T sin θ is smaller, and friction μF_N is smaller.')],
+      rubric:[['Correct forces on the diagram, each labeled and pointing the right way', 2], ['Newton’s second law along the floor, with friction set to μ times the normal force', 1], ['Normal force written as mg − T sin θ', 1], ['Correct expression for the acceleration', 1], ['Numbers substituted into the expression from (b)', 1], ['Correct answer with units', 1], ['Correct claim about friction', 1], ['Reasoning connects the larger angle to the smaller normal force', 1], ['Reasoning uses the expression from (b)', 1]]},
+    tbr:{title:'AP: A cart that speeds up, then coasts', topic:'Kinematics', stem:'A cart starts from rest at t = 0 and speeds up at a constant {a} m/s² for {t} s. After that it moves at a constant speed until t = {t2} s.',
+      vars:[V('a', 0.5, 2, 0.25, 'm/s²', 2), V('t', 2, 5, 1, 's', 0), V('t2', 8, 12, 1, 's', 0)],
+      parts:[W('a', 'Sketch a graph of the cart’s velocity as a function of time from t = 0 to t = {t2} s. Label the time when the motion changes.', 3, 5),
+        W('b', 'On a second set of axes, sketch the cart’s position as a function of time for the same time interval.', 3, 5),
+        C('c', 'Calculate how far the cart travels while it is speeding up.', '0.5*a*t^2', 'm', 3),
+        W('d', 'Explain how the shape of your position graph in part (b) agrees with your velocity graph in part (a).', 3, 4, 'The slope of the position graph is the velocity: it gets steeper while the velocity increases, then becomes a straight line once the velocity is constant.')],
+      rubric:[['Velocity graph: straight line up from zero', 1], ['Velocity graph: horizontal line after the change', 1], ['Change labeled at the right time', 1], ['Position graph: curved, getting steeper', 1], ['Position graph: straight line after the change', 1], ['No sharp corner where the motion changes', 1], ['Correct equation for distance from rest', 1], ['Numbers substituted', 1], ['Correct answer with units', 1], ['Says the slope of position is velocity', 1], ['Connects the curved part to increasing velocity', 1], ['Connects the straight part to constant velocity', 1]]},
+    lab:{title:'AP: Finding a spring constant', topic:'Waves', stem:'Students want to find the spring constant k of a spring. They have the spring, a stand, a set of hanging masses, a meterstick and a stopwatch.',
+      vars:[V('s', 0.06, 0.2, 0.01, 's²/kg', 2)],
+      parts:[W('a', 'Describe a procedure the students could use to collect data to find k. Say what they measure, which equipment they use, and how they reduce error.', 3, 6),
+        W('b', 'Which two quantities should the students graph to get a straight line? Explain how they would find k from the graph.', 2, 4, 'Period squared against mass. The slope is 4π²/k, so k = 4π² / slope.'),
+        C('c', 'One group graphs period squared against mass and finds a slope of {s} s²/kg. Calculate the spring constant.', '4*pi^2/s', 'N/m', 3, 0),
+        W('d', 'The group timed only one oscillation for each mass. Describe how this affects their value of k, and how they could improve it.', 2, 4)],
+      rubric:[['Measures the period for several different masses', 1], ['Uses the stopwatch over many oscillations and divides', 1], ['Repeats trials or uses a range of masses', 1], ['Names period squared and mass as the graphed quantities', 1], ['Relates the slope to k correctly', 1], ['Uses slope = 4π²/k', 1], ['Numbers substituted', 1], ['Correct answer with units', 1], ['Describes the effect of the timing error', 1], ['Gives a fix, such as timing 10 oscillations', 1]]},
+    qqt:{title:'AP: Two blocks down the same ramp', topic:'Work & Energy', stem:'Block A of mass m is released from rest at height h on a frictionless ramp. At the bottom it slides onto a rough, level surface with coefficient of kinetic friction μ and slides until it stops. Block B, of mass 2m and made of the same material, is released from the same height.',
+      vars:[], parts:[W('a', 'Without writing or using equations, explain whether Block B slides a greater distance, a smaller distance, or the same distance on the rough surface as Block A.', 3, 5, 'The same distance. B has twice the energy at the bottom, but twice the friction force removes it, so it stops in the same distance.'),
+        W('b', 'Derive an expression for the distance Block A slides on the rough surface, in terms of h, μ and physical constants.', 4, 5, 'mgh = μmgd, so d = h / μ'),
+        W('c', 'Explain how your expression from part (b) agrees or disagrees with your reasoning in part (a).', 3, 4, 'The mass cancels, so the distance does not depend on mass. This agrees with part (a).')],
+      rubric:[['Correct claim: the same distance', 1], ['B has more kinetic energy at the bottom', 1], ['B also has a proportionally larger friction force', 1], ['Starts from energy conservation or work-energy', 1], ['Friction force written as μmg', 1], ['Work by friction set equal to the energy at the bottom', 1], ['Correct expression d = h/μ', 1], ['Notes the mass cancels', 1], ['Says whether it agrees with (a)', 1], ['The agreement is explained, not just stated', 1]]},
+    mc:{type:'multiple-choice', title:'AP: Carts that stick together', topic:'Momentum', stem:'Two carts on a level, low-friction track collide and stick together. Which quantity for the two-cart system is the same just before and just after the collision?',
+      options:[{text:'The total momentum', correct:true, why:'No net external force acts on the system during the collision.'}, {text:'The total kinetic energy', correct:false, why:'A sticking collision turns some kinetic energy into other forms.'}, {text:'The speed of each cart', correct:false, why:'Each cart’s speed changes when they stick.'}, {text:'The speed of the faster cart', correct:false, why:'The faster cart slows down.'}], rubric:[]}};
+  const t = T[kind]; if (!t) return null;
+  const aps = COURSE_LEVELS.map(x => x[0]).filter(isApKey);
+  const q = Object.assign(newQuestion(t.type || 'numerical'), clone(t), {level:'spicy', courseLevels:aps.length && aps.length < COURSE_LEVELS.length ? aps : []});
+  if (t.type !== 'multiple-choice') q.points = t.parts.reduce((a, p) => a + p.points, 0);
+  else q.points = 1;
+  q.rubric = (t.rubric || []).map(([text, pts]) => ({text, pts}));
+  return normalizeQuestion(q);
+}
+async function apNewDialog(){
+  const r = await modal({title:'New AP-style question', wide:true,
+    body:`<p class="help m-0 mb-3">Each one starts with a full example and a point rubric. Change the physics, the numbers and the rubric to fit your unit.</p><div class="grid gap-2">${AP_KINDS.map(([k, n, d, pts]) => `<button class="boxrow wl-opt ap-opt" data-v="${k}"><b>${esc(n)}</b><span class="help">${esc(d)}${pts > 1 ? `, ${pts} points` : ''}</span></button>`).join('')}</div>`,
+    onOpen:root => { $$('.ap-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="0"]', root).click(); }); },
+    actions:[{label:'Cancel', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
+  if (!r) return;
+  const q = apTemplate(r); if (!q) return;
+  S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; setWs('bank'); afterBankChange(true);
+  toast(`Added “${q.title}”. Change it to fit your unit.`, 'success');
+}
+ACT['ap-new'] = () => apNewDialog();
+
+/* ---------- One test, every course: save this test once for each course, each with its own parts, hints, numbers and key ---------- */
+async function everyCourseDialog(){
+  if (S.dirty) regen();
+  const base = effectiveCfg(), make = k => { const cfg = Object.assign(clone(base), {courseLevel:k}); try { return {cfg, gens:generateAll(S.bank, cfg)}; } catch { return {cfg, gens:[]}; } };
+  const L = COURSE_LEVELS.map(([k]) => { const m = make(k), g = m.gens[0]; return {k, name:(levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k, n:g ? g.count || g.sections.reduce((a, s) => a + s.items.length, 0) : 0, pts:g ? g.total : 0, per:coursePeriods(k)}; });
+  const dn = docName(S.config).toLowerCase();
+  const r = await modal({title:'Make it for every course',
+    body:`<p class="help m-0 mb-3">PhysGen saves a copy of “${esc(S.config.title || 'Untitled')}” to the library for each course you pick. Each copy gets that course’s questions, parts, hints, work boxes and reference sheet, with its own numbers, key and grades.</p>
+      <div class="grid gap-2">${L.map(x => `<label class="tog"><input type="checkbox" class="ec-k" value="${x.k}"${x.n ? ' checked' : ' disabled'}><span><b>${esc(x.name)}</b> <span class="help">${x.n ? `${x.n} question${x.n === 1 ? '' : 's'}, ${fmtNum(x.pts)} points` : 'No questions fit this course'}${x.per.length ? `, ${esc(x.per.join(', '))}` : ''}</span></span></label>`).join('')}</div>
+      <p class="help m-0 mt-3">To change what one course gets, use Compare levels first.</p>`,
+    actions:[{label:'Cancel', value:null}, {label:`Save each ${dn}`, kind:'primary', run:root => $$('.ec-k', root).filter(c => c.checked).map(c => c.value)}]});
+  if (!r || !r.length) return;
+  const now = new Date().toISOString(), made = [];
+  r.slice().reverse().forEach(k => { const {cfg, gens} = make(k); const ids = [...new Set(gens.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))]; if (!ids.length) return;
+    const sel = new Set(cfg.selected || []), nm = String(cfg.saveName || '').trim(); if (nm) cfg.saveName = `${nm} (${(levelOf(cfg) || {}).name || k})`;
+    S.history.unshift({id:uid(), className:'', notes:'', date:now, title:libName(cfg), seed:cfg.seed, versions:gens.length, ids, total:gens[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))}); made.unshift((levelOf(cfg) || {}).name || k); });
+  saveSoon(); if (S.ui.ws === 'gen') renderCfg();
+  toast(made.length ? `Saved ${made.length} ${dn}${made.length === 1 ? '' : 's'} to the library: ${made.join(', ')}` : 'Nothing to save', made.length ? 'success' : 'error');
+}
+ACT['every-course'] = () => everyCourseDialog();
 
 /* ---------- Student practice page: self-checking, new versions, worked example, mastery ---------- */
 // Verification code printed on a completion certificate. The teacher's copy of PhysGen recomputes it to check a certificate.
@@ -20388,7 +20613,7 @@ async function practiceDialog(units, edit){
       <div class="pp-pick"><div class="pp-pick-h"><span class="fld-l">Problems in the set</span><span class="help" id="pp-kn" role="status"></span><span class="pp-pick-a"><button type="button" class="linkbtn" id="pp-all">Include all</button><button type="button" class="linkbtn" id="pp-none">Remove all</button></span></div>
       <input class="inp" type="search" id="pp-find" autocomplete="off" spellcheck="false" placeholder="Search to find or add a problem" aria-label="Find a problem in the set, or search your whole bank to add one">
       <div class="pp-list" id="pp-list" aria-label="Problems in the set"></div></div></fieldset>
-    <div class="grid sm:grid-cols-2 gap-3"><div class="grid gap-1">${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}<button type="button" class="linkbtn justify-self-start" id="pp-lvc">Compare Regular, Honors and AP…</button></div></div>
+    <div class="grid sm:grid-cols-2 gap-3"><div class="grid gap-1">${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}<button type="button" class="linkbtn justify-self-start" id="pp-lvc">Compare ${esc(lvlWords('and'))}…</button></div></div>
     <fieldset class="fld pp-exp"><legend class="fld-l">On each problem</legend>
       <div class="grid sm:grid-cols-3 gap-3">
         ${F2('Attempts', `<select class="inp" id="pp-att">${[[1, '1 try'], [2, '2 tries'], [3, '3 tries'], [4, '4 tries'], [5, '5 tries'], [0, 'Unlimited']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
@@ -23483,7 +23708,7 @@ async function csDrop(url, body){
 
 /* ---------- the work that syncs ---------- */
 // Settings that belong to the teacher, not to one computer. AI keys, Drive, and this computer's own choices stay here.
-const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen'];
+const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen', 'courses', 'courseUnits', 'perCourse', 'unitBy', 'homeCourse'];
 const CS_HEAT = ['url', 'use', 'min', 'v', 'fixed'];
 const CS_UNION = ['tbSeen', 'tbImg'], CS_MAX = ['dgSeeded', 'steels', 'gAsis'];
 function csPickMeta(m){
@@ -23495,6 +23720,7 @@ function csPickMeta(m){
 function csPutMeta(meta, mm){
   if (!isObj(mm)) return;
   CS_META.forEach(k => { if (mm[k] !== undefined) meta[k] = clone(mm[k]); else delete meta[k]; });
+  if (meta === S.meta) coursesApply(S.meta);
   if (isObj(mm.heat)){ const h = meta.heat = isObj(meta.heat) ? meta.heat : {use:true, min:5, counts:{}}; CS_HEAT.forEach(k => { if (mm.heat[k] !== undefined) h[k] = clone(mm.heat[k]); else delete h[k]; }); }
 }
 function csLocalData(){

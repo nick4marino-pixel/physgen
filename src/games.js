@@ -66,6 +66,7 @@ function gmFill(g, topics, keep){
 }
 function gmMake(name, topics, rows){
   const g = gmNorm({id:'gm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, created:new Date().toISOString(), rows:rows || 5});
+  if (homeCourse()) g.opts.level = homeCourse();
   if (topics && topics.length) gmFill(g, topics.slice(0, 6));
   gmList().unshift(g); return g;
 }

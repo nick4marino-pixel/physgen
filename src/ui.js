@@ -217,7 +217,7 @@ function exportModal(title, fname, text, mime){
 
 /* ---------- Units in course order (Holt and Walker chapter order); other topics follow A–Z ---------- */
 const UNIT_ORDER = typeof TB_TOPICS !== 'undefined' ? TB_TOPICS.map(t => t[1]) : [];
-const unitRank = t => { const i = UNIT_ORDER.indexOf(t); return i < 0 ? 999 : i; };
+const unitRank = t => { const i = UNIT_ORDER.indexOf(t), r = i < 0 ? 999 : i; return MY_UNITS.size && !MY_UNITS.has(t) ? r + 2000 : r; };
 const unitSort = (a, b) => unitRank(a) - unitRank(b) || String(a).localeCompare(String(b));
 const unitsOf = pool => [...new Set(pool.map(q => q.topic || 'General'))].sort(unitSort);
 /* ---------- persistence ---------- */
@@ -312,7 +312,7 @@ function renderFilters(){
   $('#f-level').innerHTML = `<option value="">All levels</option>` + LEVELS.map(l => `<option value="${l}"${S.ui.flevel === l ? ' selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('') + `<option value="none"${S.ui.flevel === 'none' ? ' selected' : ''}>No level</option>`;
   const fu = $('#f-use'); if (fu) fu.innerHTML = [['', 'Tests and practice'], ['test', 'Tests only'], ['prac', 'Practice (everything)']].map(([v, l]) => `<option value="${v}"${(S.ui.fuse || '') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-search').value = S.ui.search || '';
-  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['use', 'Tests or practice'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
+  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['use', 'Tests or practice']].concat(COURSE_LEVELS.some(([k]) => COURSES[k] && COURSES[k].ap) ? [['ap', 'AP unit']] : [], [['none', 'None']]).map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-sort').innerHTML = [['', 'Sort: bank order'], ['title', 'Sort: title A–Z'], ['pts', 'Sort: most points'], ['level', 'Sort: heat, mild first']].map(([v, l]) => `<option value="${v}"${(S.ui.qsort || '') === v ? ' selected' : ''}>${l}</option>`).join('');
 }
 function filteredBank(){
@@ -322,7 +322,10 @@ function filteredBank(){
 }
 const plainText = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\[\[([\s\S]*?)\]\]/g, '___').replace(/\s+/g, ' ').trim();
 const markHit = (text, q) => { const e = esc(text); if (!q) return e; const i = text.toLowerCase().indexOf(q); if (i < 0) return e; return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); };
-function qGroupKey(q, g){ if (g === 'use') return qTest(q) ? 'Tests only' : 'Practice and tests'; if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
+const apUnitLine = q => { const a = apUnitsOf(q.topic || '', apKeysMine()); return a.length ? `<p class="help m-0 -mt-1 ap-units"><b>AP:</b> ${a.map(x => esc(`${COURSES[x.k].short}, Unit ${x.n}: ${x.name}`)).join('; ')}</p>` : ''; };
+const apKeysMine = () => COURSE_LEVELS.map(x => x[0]).filter(k => COURSES[k] && COURSES[k].ap);
+const apOrder = () => apKeysMine().flatMap(k => COURSES[k].ap_units.map(u => `${COURSES[k].short}, Unit ${u[0]}: ${u[1]}`));
+function qGroupKey(q, g){ if (g === 'ap'){ const a = apUnitsOf(q.topic || '', apKeysMine())[0]; return a ? `${COURSES[a.k].short}, Unit ${a.n}: ${a.name}` : 'No AP unit'; } if (g === 'use') return qTest(q) ? 'Tests only' : 'Practice and tests'; if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
 function qItemHTML(q, g, srch){
   const pts = questionPoints(q), im = q.image || {}, prev = plainText(q.stem);
   const fam = famSize(q), flags = (qTest(q) ? '<span class="chip chip-test" title="Only the test generator uses this question">Tests only</span>' : '') + (fam > 1 ? `<span class="chip chip-fam" title="${fam} versions of this problem: mild, medium or spicy">${ico('pepper', 11)}${fam}</span>` : '') + (q.from ? `<span class="chip chip-from" title="Shared by ${esc(fromName(q.from))}${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}">${ico('users', 11)}${esc(fromName(q.from).length > 18 ? fromName(q.from).slice(0, 17) + '…' : fromName(q.from))}</span>` : '') + (flagCount(q.id) ? `<span class="chip chip-flag" title="${flagCount(q.id)} open mistake report${flagCount(q.id) === 1 ? '' : 's'} from students">${ico('flag', 11)}${flagCount(q.id)}</span>` : '') + (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
@@ -343,9 +346,10 @@ function renderSidebar(){
   if (g === 'none'){ box.innerHTML = `<div class="qgrp-body">${list.map(q => qItemHTML(q, g, srch)).join('')}</div>`; }
   else {
     const groups = new Map(); list.forEach(q => { const k = qGroupKey(q, g); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
-    let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => (g === 'src' ? (b === 'Your questions') - (a === 'Your questions') : 0) || /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
-    box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
-      return `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}${(() => { if (g === 'use') return ''; const nt = groups.get(k).filter(qTest).length; return nt ? `<span class="qg-use" title="${nt} for tests only, ${groups.get(k).length - nt} for practice and tests">${nt} test · ${groups.get(k).length - nt} practice</span>` : ''; })()}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
+    let keys = [...groups.keys()]; if (g === 'ap'){ const o = apOrder().concat('No AP unit'); keys.sort((a, b) => o.indexOf(a) - o.indexOf(b)); } else if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => (g === 'src' ? (b === 'Your questions') - (a === 'Your questions') : 0) || /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
+    let otherAt = g === 'topic' && MY_UNITS.size ? keys.findIndex(k => unitRank(k) >= 2000) : -1;
+    box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, oth = gi === otherAt ? '<div class="qg-other">Not in your courses</div>' : '', open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
+      return oth + `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}${(() => { if (g === 'use') return ''; const nt = groups.get(k).filter(qTest).length; return nt ? `<span class="qg-use" title="${nt} for tests only, ${groups.get(k).length - nt} for practice and tests">${nt} test · ${groups.get(k).length - nt} practice</span>` : ''; })()}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
   }
   if (!$('.qitem[tabindex="0"]', box)){ const f = $('.qgrp-body:not([hidden]) .qitem', box); if (f) f.tabIndex = 0; }
   const cur = $('.qitem[aria-current=true]', box); if (cur && S.ui.qScrollSel){ S.ui.qScrollSel = false; cur.scrollIntoView({block:'nearest'}); }
@@ -458,7 +462,7 @@ function editorCardsHTML(q, inline){
       ${F('Heat level', SEL('level', q.level, [['','Not set'],['mild','Mild'],['medium','Medium'],['spicy','Spicy']]))}
       ${F('PA STEELS standards', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}
     </div>
-    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>
+    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>${apUnitLine(q)}
     ${heatNoteHTML(q)}
     ${heatVerHTML(q)}
     ${F('Textbook chapter (optional)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
@@ -622,7 +626,7 @@ function basicsInlineHTML(q, topics, partPts){
     </div>
     <div class="grid grid-cols-2 gap-2">${F('Title (for your bank and the key)', I('title', q.title))}${F('Topic', I('topic', q.topic, 'list="topic-list"'))}</div>
     <div class="grid grid-cols-[1.4fr_1fr] gap-2">${F('PA STEELS standards', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}${F('Textbook chapter', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6"'))}</div>
-    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+    <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>${apUnitLine(q)}<datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${heatNoteHTML(q)}
     ${useHTML(q)}
     ${lvlHintHTML(q)}
@@ -695,7 +699,7 @@ function renderCfg(){
           : '<p class="help m-0">None. Add one to make a version with exactly the accommodations a student needs. Each gets its own numbers, key and rubric.</p>'}
         ${(c.mods || []).length ? `<p class="help m-0">Letters A–F are taken by the regular versions; use M, M2, L and so on.</p>` : ''}
       </div></div>
-      <details class="card" id="levels-card"${c.courseLevel || S.ui.lvlOpen ? ' open' : ''}><summary class="card-h py-2 lvl-sum"><span>Class levels (Regular, Honors, AP)</span><span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected' : 'What each level gets'}</span></summary><div class="card-b grid gap-3">
+      <details class="card" id="levels-card"${c.courseLevel || S.ui.lvlOpen ? ' open' : ''}><summary class="card-h py-2 lvl-sum"><span>Class levels (${esc(lvlWords('and'))})</span><span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected' : 'What each level gets'}</span></summary><div class="card-b grid gap-3">
         <p class="help m-0">Choose a level with the <b>All levels</b> menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately.</p>
         ${(() => { const Ls = COURSE_LEVELS.map(([k]) => [k, Object.assign({}, defaultLevels()[k], (c.levelSet || {})[k] || {})]);
           return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}<tr class="lvl-heat"><th scope="row">Version of each problem</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}>${CSEL(`levelSet.${k}.heat`, L.heat || '', [['', 'As chosen'], ['mild', 'Mild'], ['medium', 'Medium'], ['spicy', 'Spicy']], `aria-label="${esc(L.name)}: version of each problem"`)}</td>`).join('')}</tr></tbody></table><p class="help m-0">When a problem has mild, medium and spicy versions, each level prints the one closest to its choice here, so every class gets the same problems. Make versions in the question editor, or from a question’s ⋯ More menu on the preview.</p>`; })()}
@@ -834,8 +838,8 @@ function renderToolbar(){
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
-    <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
-    <button class="btn sm" data-act="lvc-doc" title="See this ${esc(docName(S.config).toLowerCase())} as Regular, Honors and AP side by side, and change which parts each level gets">Compare levels</button>
+    <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for ${esc(lvlWords())}. Each level gets its own numbers, key and grades." style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
+    <button class="btn sm" data-act="lvc-doc" title="See this ${esc(docName(S.config).toLowerCase())} as ${esc(lvlWords('and'))} side by side, and change which parts each level gets">Compare levels</button><button class="btn sm" data-act="every-course" title="Save a copy of this ${esc(docName(S.config).toLowerCase())} for each course you teach, each with its own key and grades">Every course…</button>
     <span class="flex gap-2 ml-auto flex-wrap items-center">
       ${rrMenuHTML(cv)}
       ${hidden ? '<button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>' : ''}
@@ -975,7 +979,13 @@ function move(arr, i, d){ const j = i + d; if (j < 0 || j >= arr.length) return 
 function afterBox(scope){ if (isQScope(scope)) afterBankChange(true); else afterCfgChange(true); }
 function readFileText(file){ return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsText(file); }); }
 
-const toggleLvl = (arr, k) => { let a = Array.isArray(arr) && arr.length ? arr.slice() : COURSE_LEVELS.map(x => x[0]); a = a.includes(k) ? a.filter(x => x !== k) : a.concat(k); if (!a.length){ toast('Keep at least one level on'); return null; } return a.length === COURSE_LEVELS.length ? [] : COURSE_LEVELS.map(x => x[0]).filter(x => a.includes(x)); };
+const toggleLvl = (arr, k) => { const cur = COURSE_LEVELS.map(x => x[0]); let a = Array.isArray(arr) && arr.length ? arr.slice() : cur.slice();
+  if (a.includes('ap') && !cur.includes('ap')) a = a.filter(x => x !== 'ap').concat(cur.filter(isApKey));
+  if (cur.includes('ap') && a.some(x => isApKey(x) && x !== 'ap')) a = a.filter(x => !isApKey(x)).concat('ap');
+  const out = [...new Set(a.filter(x => !cur.includes(x)))]; let on = cur.filter(x => a.includes(x));
+  on = on.includes(k) ? on.filter(x => x !== k) : cur.filter(x => x === k || on.includes(x));
+  if (!on.length){ toast('Keep at least one level on'); return null; }
+  return on.length === cur.length ? [] : on.concat(out); };
 function setCourseLevel(k){
   const c = S.config; const base = c.seedBase || String(c.seed || '').replace(/-(REG|HON|AP)$/, ''); c.seedBase = base;
   c.courseLevel = k || ''; c.seed = k ? `${base}-${LEVEL_SEED[k]}` : base;
@@ -2093,13 +2103,14 @@ async function draftDialog(only){
 }
 async function textbookDialog(){
   const all = textbookQuestions(), have = new Set(S.bank.map(q => q.id));
-  const rows = TB_TOPICS.map(([key, topic, holt, walker]) => { const qs = all.filter(q => q.tbKey === key), added = qs.filter(q => have.has(q.id)).length;
-    return `<label class="tog items-start boxrow" style="padding:8px 10px;display:flex;flex-direction:row;gap:10px"><input type="checkbox" class="tb-c" style="margin-top:3px" value="${key}"${added === qs.length ? ' disabled checked' : ''}><span><b>${esc(topic)}</b> <span class="help">Holt Ch. ${esc(holt)} · Walker Ch. ${esc(walker)} · ${qs.length} questions${added ? ` · ${added === qs.length ? 'all' : added} already in your bank` : ''}</span><span class="help" style="display:block">${esc(qs.map(q => q.title).join(' · '))}</span></span></label>`; }).join('');
+  const mine = MY_UNITS.size, tops = TB_TOPICS.slice().sort((a, b) => unitRank(a[1]) - unitRank(b[1])), cut = mine ? tops.findIndex(t => !MY_UNITS.has(t[1])) : -1;
+  const rows = tops.map(([key, topic, holt, walker], ti) => (ti === cut ? '<div class="qg-other" style="margin:4px 0 0">Not in your courses</div>' : '') + (() => { const qs = all.filter(q => q.tbKey === key), added = qs.filter(q => have.has(q.id)).length;
+    return `<label class="tog items-start boxrow" style="padding:8px 10px;display:flex;flex-direction:row;gap:10px"><input type="checkbox" class="tb-c" style="margin-top:3px" value="${key}"${added === qs.length ? ' disabled checked' : ''}><span><b>${esc(topic)}</b> <span class="help">Holt Ch. ${esc(holt)} · Walker Ch. ${esc(walker)} · ${qs.length} questions${added ? ` · ${added === qs.length ? 'all' : added} already in your bank` : ''}</span><span class="help" style="display:block">${esc(qs.map(q => q.title).join(' · '))}</span></span></label>`; })()).join('');
   const r = await modal({title:'Questions by textbook chapter', wide:true,
     body:`<p class="help" style="font-size:14px;margin-top:0">${all.length} original PhysGen questions that follow the chapter order of <b>Holt Physics</b> and <b>Walker, Physics</b> (Pearson). They are written for PhysGen, not copied from either book. Numerical ones get new numbers on every version. Each is tagged with its chapters, topic, standard and heat level, and goes into your bank marked <b>Draft</b> so you can check it. Group the bank by <b>Textbook chapter</b> to browse them.</p>
-      <div class="flex gap-2 mb-2"><button class="btn sm" data-tb="all">Select all</button><button class="btn sm" data-tb="none">Select none</button></div>
+      <div class="flex gap-2 mb-2">${mine ? '<button class="btn sm" data-tb="mine">Select my courses</button>' : ''}<button class="btn sm" data-tb="all">Select all</button><button class="btn sm" data-tb="none">Select none</button></div>
       <div style="max-height:52vh;overflow:auto" class="grid gap-2">${rows}</div>`,
-    onOpen:root => { $$('[data-tb]', root).forEach(b => b.onclick = () => $$('.tb-c:not(:disabled)', root).forEach(c => { c.checked = b.dataset.tb === 'all'; })); },
+    onOpen:root => { $$('[data-tb]', root).forEach(b => b.onclick = () => $$('.tb-c:not(:disabled)', root).forEach(c => { const t = (TB_TOPICS.find(x => x[0] === c.value) || [])[1]; c.checked = b.dataset.tb === 'all' || (b.dataset.tb === 'mine' && MY_UNITS.has(t)); })); },
     actions:[{label:'Cancel', value:null}, {label:'Add to my bank', kind:'primary', run:root => $$('.tb-c', root).filter(c => c.checked && !c.disabled).map(c => c.value)}]});
   if (!r) return;
   if (!r.length){ toast('Nothing new selected'); return; }
@@ -2803,6 +2814,7 @@ async function welcomeDialog(){
   if (!r) return;
   S.meta.startChosen = r;
   if (r === 'empty') removeSamples(true); else saveSoon();
+  if (!(S.meta.courses || []).length) setTimeout(() => coursesDialog(true), 250);
 }
 function removeSamples(silent){
   const ids = new Set(sampleInfo().untouched.map(q => q.id)); if (!ids.size){ if (!silent) toast('There are no unedited sample questions left'); return 0; }
@@ -3350,6 +3362,7 @@ function init(){
   S.house = isObj(load(LS.house, null)) ? load(LS.house, null) : null;
   S.rosters = Array.isArray(load(LS.rosters, [])) ? load(LS.rosters, []) : [];
   S.meta = isObj(load(LS.meta, {})) ? load(LS.meta, {}) : {};
+  coursesApply(S.meta);
   S.adj = isObj(load(LS.adj, {})) ? load(LS.adj, {}) : {};
   S.diagrams = Array.isArray(load(LS.diagrams, [])) ? load(LS.diagrams, []) : []; drawSync();
   S.games = Array.isArray(load(LS.games, [])) ? load(LS.games, []) : [];
