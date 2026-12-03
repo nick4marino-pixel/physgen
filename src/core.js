@@ -346,7 +346,7 @@ const gStr = G => G == null ? '' : String(+(+G).toPrecision(4));
 function gText(s, G){
   if (G == null || !/9\.8/.test(s)) return s;
   const v = gStr(G);
-  return String(s).replace(/(^|[^\d.])9\.8[01]?(?=\s*(?:m\/s²|m\/s\^2|m\/s<sup>2<\/sup>|m\/s\/s|N\/kg))/g, (m, a) => a + v)
+  return String(s).replace(/(^|[^\d.])9\.8[01]?(?=\s*(?:\\[,;]\s*)?(?:\\mathrm\{\s*)?(?:m\/s²|m\/s\^2|m\/s<sup>2<\/sup>|m\/s\/s|N\/kg))/g, (m, a) => a + v)
     .replace(/(\bg\s*(?:=|≈)\s*[−-]?\s*)9\.8[01]?(?![\d.])/g, (m, a) => a + v);
 }
 function tpl(text, ctx, plain){
@@ -890,19 +890,127 @@ function generateAll(bank, cfg){
 
 /* ---------- Rendering (HTML strings) ---------- */
 const REF_BLOCKS = {
-  constants:{title:'Constants', lines:['g = 9.8 m/s²','G = 6.67 × 10⁻¹¹ N·m²/kg²','k = 8.99 × 10⁹ N·m²/C²','e = 1.60 × 10⁻¹⁹ C','c = 3.00 × 10⁸ m/s','v_sound ≈ 343 m/s (20 °C)']},
-  kinematics:{title:'Kinematics', lines:['v = v₀ + at','Δx = v₀t + ½at²','v² = v₀² + 2aΔx','Δx = ½(v₀ + v)t','vₓ = v cos θ, v_y = v sin θ','a = Δv / Δt']},
-  forces:{title:'Forces & Dynamics', lines:['ΣF = ma','F_g = mg','f = μF_N','F_s = −kx','F_c = mv² / r','F∥ = mg sin θ, F⊥ = mg cos θ']},
-  energy:{title:'Work & Energy', lines:['W = Fd cos θ','KE = ½mv²','PE_g = mgh','PE_s = ½kx²','P = W / t','KEᵢ + PEᵢ = KE_f + PE_f']},
-  momentum:{title:'Momentum', lines:['p = mv','J = FΔt = Δp','m₁v₁ + m₂v₂ = m₁v₁′ + m₂v₂′','Sticking together: m₁v₁ + m₂v₂ = (m₁ + m₂)v′']},
-  circuits:{title:'DC Circuits & Waves', lines:['V = IR','P = IV = I²R','I = Q / t','R_s = R₁ + R₂ + …','1/R_p = 1/R₁ + 1/R₂ + …','v = fλ, T = 1/f']},
-  team:{title:'Team kinematics sheet', lines:['Δx = x_f − x_i','v_avg = Δx / Δt','v_f = v_i + aΔt','v_f² = v_i² + 2aΔx','Δx = v_iΔt + ½a(Δt)²','Δx = ½(v_f + v_i)Δt','g = 9.81 m/s² (free fall: a = −9.81 m/s², up is +)','ΣF = ma, F_g = mg, F_f = μF_N']},
-  ap1:{title:'AP Physics 1 equations', ap:true, lines:['g = 9.8 m/s², G = 6.67 × 10⁻¹¹ N·m²/kg²', 'v_x = v_x0 + a_x t', 'x = x₀ + v_x0 t + ½a_x t²', 'v_x² = v_x0² + 2a_x(x − x₀)', 'a = ΣF / m', '|F_f| ≤ μ|F_n|', 'a_c = v² / r', 'F_g = Gm₁m₂ / r²', 'F_s = −kΔx', 'K = ½mv²', 'W = Fd cos θ', 'ΔU_g = mgΔy', 'U_s = ½k(Δx)²', 'U_G = −Gm₁m₂ / r', 'P = ΔE / Δt', 'p = mv', 'J = FΔt = Δp', 'τ = rF sin θ', 'α = τ_net / I', 'I = Σmr²', 'L = Iω, K = ½Iω²', 'v = rω, a_t = rα', 'ω = ω₀ + αt', 'θ = θ₀ + ω₀t + ½αt²', 'T = 2π√(m/k), T = 2π√(ℓ/g)', 'T = 1/f, x = A cos(2πft)', 'ρ = m/V, P = F/A', 'P = P₀ + ρgh', 'F_b = ρVg', 'A₁v₁ = A₂v₂', 'P₁ + ρgy₁ + ½ρv₁² = P₂ + ρgy₂ + ½ρv₂²']},
-  ap2:{title:'AP Physics 2 equations', ap:true, lines:['k = 8.99 × 10⁹ N·m²/C², e = 1.60 × 10⁻¹⁹ C', 'ε₀ = 8.85 × 10⁻¹² C²/(N·m²), μ₀ = 4π × 10⁻⁷ T·m/A', 'c = 3.00 × 10⁸ m/s, h = 6.63 × 10⁻³⁴ J·s', 'k_B = 1.38 × 10⁻²³ J/K, R = 8.31 J/(mol·K)', 'PV = nRT = Nk_BT', 'K_avg = (3/2)k_BT', 'ΔU = Q + W, W = −PΔV', 'Q/Δt = kAΔT / L', 'F_E = k|q₁q₂| / r²', 'E = F_E / q, E = k|q| / r²', 'U_E = kq₁q₂ / r, V = kq / r', '|E| = |ΔV / Δr|', 'C = κε₀A / d, Q = CΔV', 'U_C = ½QΔV = ½C(ΔV)²', 'I = ΔQ / Δt, R = ρℓ / A', 'I = ΔV / R, P = IΔV', 'R_s = ΣR, 1/R_p = Σ1/R', 'C_p = ΣC, 1/C_s = Σ1/C', 'F_B = qvB sin θ', 'F_B = IℓB sin θ', 'B = μ₀I / (2πr)', 'Φ_B = BA cos θ', 'ε = −ΔΦ_B / Δt, ε = Bℓv', 'v = fλ, n = c / v', 'n₁ sin θ₁ = n₂ sin θ₂', '1/s_i + 1/s_o = 1/f', 'M = h_i / h_o = −s_i / s_o', 'd sin θ = mλ', 'E = hf, K_max = hf − φ', 'λ = h / p, E = mc²']},
-  apcm:{title:'AP Physics C: Mechanics equations', ap:true, lines:['v = dx/dt, a = dv/dt', 'ΣF = ma = dp/dt', 'J = ∫F dt = Δp', 'W = ∫F · dr', 'P = dW/dt = F · v', 'F = −dU/dx', 'K = ½mv²', 'x_cm = Σmx / Σm', 'τ = r × F, τ_net = Iα', 'I = ∫r² dm, I = I_cm + Md²', 'L = r × p = Iω', 'K = ½Iω²', 'ω = √(k/m), T = 2π/ω', 'x = A cos(ωt + φ)', 'F_g = Gm₁m₂ / r², U_G = −Gm₁m₂ / r']},
-  apce:{title:'AP Physics C: E&M equations', ap:true, lines:['ε₀ = 8.85 × 10⁻¹² C²/(N·m²), μ₀ = 4π × 10⁻⁷ T·m/A', 'F = (1/4πε₀) q₁q₂ / r²', '∮E · dA = Q_enc / ε₀', 'E = −dV/dr', 'V = (1/4πε₀) q / r', 'U = qV', 'C = Q / ΔV, C = κε₀A / d', 'U_C = ½CV²', 'I = dQ/dt', 'τ = RC', 'F = qv × B, F = Iℓ × B', 'dB = (μ₀/4π) I dℓ × r̂ / r²', '∮B · dℓ = μ₀I_enc', 'B = μ₀nI (solenoid)', 'Φ_B = ∫B · dA', 'ε = −dΦ_B/dt', 'ε = −L dI/dt, U_L = ½LI²', 'τ = L / R']},
-  rotation:{title:'Rotation & Electrostatics', lines:['τ = rF sin θ','K_rot = ½Iω²','v = rω','F_e = k|q₁q₂| / r²','F = Gm₁m₂ / r²']},
+  constants:{title:'Constants', lines:[String.raw`g = 9.8\,\mathrm{m/s^2}`, String.raw`G = 6.67 \times 10^{-11}\,\mathrm{N\,m^2/kg^2}`, String.raw`k = 8.99 \times 10^{9}\,\mathrm{N\,m^2/C^2}`, String.raw`e = 1.60 \times 10^{-19}\,\mathrm{C}`, String.raw`c = 3.00 \times 10^{8}\,\mathrm{m/s}`, String.raw`v_{\text{sound}} \approx 343\,\mathrm{m/s}\ \text{(at 20 °C)}`]},
+  kinematics:{title:'Kinematics', lines:[String.raw`v = v_0 + at`, String.raw`\Delta x = v_0 t + \frac{1}{2}at^2`, String.raw`v^2 = v_0^2 + 2a\,\Delta x`, String.raw`\Delta x = \frac{1}{2}(v_0 + v)\,t`, String.raw`v_x = v\cos\theta, \quad v_y = v\sin\theta`, String.raw`a = \frac{\Delta v}{\Delta t}`]},
+  forces:{title:'Forces and Dynamics', lines:[String.raw`\Sigma F = ma`, String.raw`F_g = mg`, String.raw`f = \mu F_N`, String.raw`F_s = -kx`, String.raw`F_c = \frac{mv^2}{r}`, String.raw`F_\parallel = mg\sin\theta, \quad F_\perp = mg\cos\theta`]},
+  energy:{title:'Work and Energy', lines:[String.raw`W = Fd\cos\theta`, String.raw`KE = \frac{1}{2}mv^2`, String.raw`PE_g = mgh`, String.raw`PE_s = \frac{1}{2}kx^2`, String.raw`P = \frac{W}{t}`, String.raw`KE_i + PE_i = KE_f + PE_f`]},
+  momentum:{title:'Momentum', lines:[String.raw`p = mv`, String.raw`J = F\,\Delta t = \Delta p`, String.raw`m_1 v_1 + m_2 v_2 = m_1 v_1' + m_2 v_2'`, String.raw`\text{Stick together: } m_1 v_1 + m_2 v_2 = (m_1 + m_2)\,v'`]},
+  circuits:{title:'DC Circuits and Waves', lines:[String.raw`V = IR`, String.raw`P = IV = I^2 R`, String.raw`I = \frac{Q}{t}`, String.raw`R_s = R_1 + R_2 + \cdots`, String.raw`\frac{1}{R_p} = \frac{1}{R_1} + \frac{1}{R_2} + \cdots`, String.raw`v = f\lambda, \quad T = \frac{1}{f}`]},
+  team:{title:'Team Kinematics Sheet', lines:[String.raw`\Delta x = x_f - x_i`, String.raw`v_{\text{avg}} = \frac{\Delta x}{\Delta t}`, String.raw`v_f = v_i + a\,\Delta t`, String.raw`v_f^2 = v_i^2 + 2a\,\Delta x`, String.raw`\Delta x = v_i\,\Delta t + \frac{1}{2}a(\Delta t)^2`, String.raw`\Delta x = \frac{1}{2}(v_f + v_i)\,\Delta t`, String.raw`g = 9.81\,\mathrm{m/s^2}`, String.raw`\text{Free fall: } a = -9.81\,\mathrm{m/s^2} \ \text{(up is +)}`, String.raw`\Sigma F = ma, \quad F_g = mg, \quad F_f = \mu F_N`]},
+  ap1:{title:'AP Physics 1 Equations', ap:true, lines:[String.raw`g = 9.8\,\mathrm{m/s^2}, \quad G = 6.67 \times 10^{-11}\,\mathrm{N\,m^2/kg^2}`, String.raw`v_x = v_{x0} + a_x t`, String.raw`x = x_0 + v_{x0} t + \frac{1}{2}a_x t^2`, String.raw`v_x^2 = v_{x0}^2 + 2a_x (x - x_0)`, String.raw`a = \frac{\Sigma F}{m}`, String.raw`\left|F_f\right| \le \mu \left|F_n\right|`, String.raw`a_c = \frac{v^2}{r}`, String.raw`F_g = \frac{G m_1 m_2}{r^2}`, String.raw`F_s = -k\,\Delta x`, String.raw`K = \frac{1}{2}mv^2`, String.raw`W = Fd\cos\theta`, String.raw`\Delta U_g = mg\,\Delta y`, String.raw`U_s = \frac{1}{2}k(\Delta x)^2`, String.raw`U_G = -\frac{G m_1 m_2}{r}`, String.raw`P = \frac{\Delta E}{\Delta t}`, String.raw`p = mv`, String.raw`J = F\,\Delta t = \Delta p`, String.raw`\tau = rF\sin\theta`, String.raw`\alpha = \frac{\tau_{\text{net}}}{I}`, String.raw`I = \Sigma m r^2`, String.raw`L = I\omega, \quad K = \frac{1}{2}I\omega^2`, String.raw`v = r\omega, \quad a_t = r\alpha`, String.raw`\omega = \omega_0 + \alpha t`, String.raw`\theta = \theta_0 + \omega_0 t + \frac{1}{2}\alpha t^2`, String.raw`T_s = 2\pi\sqrt{\frac{m}{k}}, \quad T_p = 2\pi\sqrt{\frac{\ell}{g}}`, String.raw`T = \frac{1}{f}, \quad x = A\cos(2\pi f t)`, String.raw`\rho = \frac{m}{V}, \quad P = \frac{F}{A}`, String.raw`P = P_0 + \rho g h`, String.raw`F_b = \rho V g`, String.raw`A_1 v_1 = A_2 v_2`, String.raw`P_1 + \rho g y_1 + \frac{1}{2}\rho v_1^2 = P_2 + \rho g y_2 + \frac{1}{2}\rho v_2^2`]},
+  ap2:{title:'AP Physics 2 Equations', ap:true, lines:[String.raw`k = 8.99 \times 10^{9}\,\mathrm{N\,m^2/C^2}, \quad e = 1.60 \times 10^{-19}\,\mathrm{C}`, String.raw`\epsilon_0 = 8.85 \times 10^{-12}\,\mathrm{C^2/(N\,m^2)}, \quad \mu_0 = 4\pi \times 10^{-7}\,\mathrm{T\,m/A}`, String.raw`c = 3.00 \times 10^{8}\,\mathrm{m/s}, \quad h = 6.63 \times 10^{-34}\,\mathrm{J\,s}`, String.raw`k_B = 1.38 \times 10^{-23}\,\mathrm{J/K}, \quad R = 8.31\,\mathrm{J/(mol\,K)}`, String.raw`PV = nRT = Nk_B T`, String.raw`K_{\text{avg}} = \frac{3}{2}k_B T`, String.raw`\Delta U = Q + W, \quad W = -P\,\Delta V`, String.raw`\frac{Q}{\Delta t} = \frac{kA\,\Delta T}{L}`, String.raw`F_E = \frac{k\left|q_1 q_2\right|}{r^2}`, String.raw`E = \frac{F_E}{q}, \quad E = \frac{k\left|q\right|}{r^2}`, String.raw`U_E = \frac{k q_1 q_2}{r}, \quad V = \frac{kq}{r}`, String.raw`\left|E\right| = \left|\frac{\Delta V}{\Delta r}\right|`, String.raw`C = \frac{\kappa \epsilon_0 A}{d}, \quad Q = C\,\Delta V`, String.raw`U_C = \frac{1}{2}Q\,\Delta V = \frac{1}{2}C(\Delta V)^2`, String.raw`I = \frac{\Delta Q}{\Delta t}, \quad R = \frac{\rho \ell}{A}`, String.raw`I = \frac{\Delta V}{R}, \quad P = I\,\Delta V`, String.raw`R_s = \Sigma R, \quad \frac{1}{R_p} = \Sigma \frac{1}{R}`, String.raw`C_p = \Sigma C, \quad \frac{1}{C_s} = \Sigma \frac{1}{C}`, String.raw`F_B = qvB\sin\theta`, String.raw`F_B = I\ell B\sin\theta`, String.raw`B = \frac{\mu_0 I}{2\pi r}`, String.raw`\Phi_B = BA\cos\theta, \quad \varepsilon = -\frac{\Delta \Phi_B}{\Delta t}`, String.raw`\varepsilon = B\ell v`, String.raw`v = f\lambda, \quad n = \frac{c}{v}`, String.raw`n_1\sin\theta_1 = n_2\sin\theta_2`, String.raw`\frac{1}{s_i} + \frac{1}{s_o} = \frac{1}{f}, \quad M = \frac{h_i}{h_o} = -\frac{s_i}{s_o}`, String.raw`d\sin\theta = m\lambda`, String.raw`E = hf, \quad K_{\max} = hf - \phi`, String.raw`\lambda = \frac{h}{p}`, String.raw`E = mc^2`]},
+  apcm:{title:'AP Physics C: Mechanics Equations', ap:true, lines:[String.raw`v = \frac{dx}{dt}, \quad a = \frac{dv}{dt}`, String.raw`\Sigma F = ma = \frac{dp}{dt}`, String.raw`J = \int F\,dt = \Delta p`, String.raw`W = \int \vec{F} \cdot d\vec{r}`, String.raw`P = \frac{dW}{dt} = \vec{F} \cdot \vec{v}`, String.raw`F = -\frac{dU}{dx}`, String.raw`K = \frac{1}{2}mv^2`, String.raw`x_{\text{cm}} = \frac{\Sigma m x}{\Sigma m}`, String.raw`\vec{\tau} = \vec{r} \times \vec{F}, \quad \tau_{\text{net}} = I\alpha`, String.raw`I = \int r^2\,dm, \quad I = I_{\text{cm}} + Md^2`, String.raw`\vec{L} = \vec{r} \times \vec{p} = I\omega`, String.raw`K = \frac{1}{2}I\omega^2`, String.raw`\omega = \sqrt{\frac{k}{m}}, \quad T = \frac{2\pi}{\omega}`, String.raw`x = A\cos(\omega t + \phi)`, String.raw`F_g = \frac{G m_1 m_2}{r^2}, \quad U_G = -\frac{G m_1 m_2}{r}`]},
+  apce:{title:'AP Physics C: E&M Equations', ap:true, lines:[String.raw`\epsilon_0 = 8.85 \times 10^{-12}\,\mathrm{C^2/(N\,m^2)}, \quad \mu_0 = 4\pi \times 10^{-7}\,\mathrm{T\,m/A}`, String.raw`F = \frac{1}{4\pi\epsilon_0}\frac{q_1 q_2}{r^2}`, String.raw`\oint \vec{E} \cdot d\vec{A} = \frac{Q_{\text{enc}}}{\epsilon_0}`, String.raw`E = -\frac{dV}{dr}`, String.raw`V = \frac{1}{4\pi\epsilon_0}\frac{q}{r}`, String.raw`U = qV`, String.raw`C = \frac{Q}{\Delta V}, \quad C = \frac{\kappa\epsilon_0 A}{d}`, String.raw`U_C = \frac{1}{2}CV^2`, String.raw`I = \frac{dQ}{dt}`, String.raw`\tau = RC`, String.raw`\vec{F} = q\vec{v} \times \vec{B}, \quad \vec{F} = I\vec{\ell} \times \vec{B}`, String.raw`d\vec{B} = \frac{\mu_0}{4\pi}\frac{I\,d\vec{\ell} \times \hat{r}}{r^2}`, String.raw`\oint \vec{B} \cdot d\vec{\ell} = \mu_0 I_{\text{enc}}`, String.raw`B = \mu_0 n I \quad \text{(solenoid)}`, String.raw`\Phi_B = \int \vec{B} \cdot d\vec{A}`, String.raw`\varepsilon = -\frac{d\Phi_B}{dt}`, String.raw`\varepsilon = -L\frac{dI}{dt}, \quad U_L = \frac{1}{2}LI^2`, String.raw`\tau = \frac{L}{R}`]},
+  rotation:{title:'Rotation and Electrostatics', lines:[String.raw`\tau = rF\sin\theta`, String.raw`K_{\text{rot}} = \frac{1}{2}I\omega^2`, String.raw`v = r\omega`, String.raw`F_e = \frac{k\left|q_1 q_2\right|}{r^2}`, String.raw`F = \frac{G m_1 m_2}{r^2}`]},
 };
+/* ---------- LaTeX for the reference sheet: a small TeX math typesetter ----------
+   Covers what an equation sheet needs: \frac, ^ and _, \sqrt, \text and \mathrm, Greek, \vec, \Delta, \sum,
+   \int, \oint, relations and operators with TeX spacing, \left( … \right). Output uses the embedded Computer Modern fonts. */
+const TEXL_SYM = {alpha:'α', beta:'β', gamma:'γ', delta:'δ', epsilon:'ϵ', varepsilon:'ε', zeta:'ζ', eta:'η', theta:'θ', vartheta:'ϑ', iota:'ι', kappa:'κ', lambda:'λ', mu:'μ', nu:'ν', xi:'ξ', pi:'π', rho:'ρ', sigma:'σ', tau:'τ', upsilon:'υ', phi:'ϕ', varphi:'φ', chi:'χ', psi:'ψ', omega:'ω', ell:'ℓ', hbar:'ℏ'};
+const TEXL_UP = {Gamma:'Γ', Delta:'Δ', Theta:'Θ', Lambda:'Λ', Xi:'Ξ', Pi:'Π', Sigma:'Σ', Phi:'Φ', Psi:'Ψ', Omega:'Ω', infty:'∞', partial:'∂', nabla:'∇', prime:'′', circ:'∘', degree:'°', ldots:'…', cdots:'⋯', '%':'%', '{':'{', '}':'}', '$':'$', '#':'#', '&':'&amp;', lvert:'|', rvert:'|', vert:'|', lbrace:'{', rbrace:'}', langle:'⟨', rangle:'⟩'};
+const TEXL_BIN = {cdot:'⋅', times:'×', pm:'±', mp:'∓', div:'÷', '+':'+', '-':'−', '*':'∗'};
+const TEXL_REL = {'=':'=', '<':'&lt;', '>':'&gt;', le:'≤', leq:'≤', ge:'≥', geq:'≥', ne:'≠', neq:'≠', approx:'≈', sim:'∼', propto:'∝', equiv:'≡', to:'→', rightarrow:'→', Rightarrow:'⇒', leftrightarrow:'↔', parallel:'∥', perp:'⊥', ll:'≪', gg:'≫'};
+const TEXL_BIG = {sum:'∑', int:'∫', oint:'∮', prod:'∏'};
+const TEXL_FN = new Set(['sin', 'cos', 'tan', 'ln', 'log', 'exp', 'max', 'min', 'arcsin', 'arccos', 'arctan']);
+function texLatex(src){
+  const s = String(src || ''); let i = 0;
+  const atom = (h, o = {}) => Object.assign({h, k:'ord'}, o);
+  function arg(){ while (s[i] === ' ') i++; if (s[i] === '{'){ i++; const r = group('}'); return r; } if (s[i] === '\\'){ const r = one(); return r ? [r] : []; } const c = s[i++]; return c == null ? [] : [ch(c)]; }
+  function rawArg(){ while (s[i] === ' ') i++; if (s[i] !== '{') return s[i++] || ''; let d = 0, st = ++i; for (; i < s.length; i++){ if (s[i] === '{') d++; else if (s[i] === '}'){ if (!d) break; d--; } } const t = s.slice(st, i); i++; return t; }
+  function ch(c){
+    if (/[A-Za-z]/.test(c)) return atom(`<i>${c}</i>`, {it:1});
+    if (/[0-9.]/.test(c)){ let n = c; while (/[0-9.]/.test(s[i] || '') && !(s[i] === '.' && !/[0-9]/.test(s[i + 1] || ''))) n += s[i++]; return atom(n); }
+    if (TEXL_REL[c]) return atom(TEXL_REL[c], {k:'rel'});
+    if (c === '+' || c === '-' || c === '*') return atom(TEXL_BIN[c], {k:'bin'});
+    if (c === ',') return atom(',', {k:'punct'});
+    if (c === ':') return atom(':', {k:'rel'});
+    if (c === "'") return atom('<span class="txl-pr">′</span>', {k:'sup'});
+    if (c === '~') return atom('&nbsp;', {k:'sp'});
+    if (/[α-ωϑϕϵ]/.test(c)) return atom(`<i>${c}</i>`, {it:1});
+    if (c === '−') return atom('−', {k:'bin'});
+    if (c === '×' || c === '⋅' || c === '·') return atom(c === '·' ? '⋅' : c, {k:'bin'});
+    if (c === '≈' || c === '≤' || c === '≥' || c === '≠') return atom(c, {k:'rel'});
+    return atom(esc(c));
+  }
+  function text(t){ return atom(`<span class="txl-rm">${esc(t).replace(/ /g, '&nbsp;')}</span>`); }
+  function one(){
+    if (s[i] !== '\\') return null; i++;
+    let name = /[A-Za-z]/.test(s[i] || '') ? /^[A-Za-z]+/.exec(s.slice(i))[0] : s[i] || ''; i += name.length;
+    if (name === ',') return atom('<span class="tx-th"></span>', {k:'sp'});
+    if (name === ';' || name === ':' || name === ' ') return atom('<span class="txl-med"></span>', {k:'sp'});
+    if (name === '!') return atom('<span class="txl-neg"></span>', {k:'sp'});
+    if (name === 'quad') return atom('<span class="txl-quad"></span>', {k:'sp'});
+    if (name === 'qquad') return atom('<span class="txl-quad"></span><span class="txl-quad"></span>', {k:'sp'});
+    if (name === '\\') return atom('<br>', {k:'sp'});
+    if (TEXL_SYM[name]) return atom(`<i>${TEXL_SYM[name]}</i>`, {it:1});
+    if (TEXL_UP[name]) return atom(TEXL_UP[name], name === 'prime' ? {k:'sup'} : {});
+    if (TEXL_BIN[name]) return atom(TEXL_BIN[name], {k:'bin'});
+    if (TEXL_REL[name]) return atom(TEXL_REL[name], {k:'rel'});
+    if (TEXL_BIG[name]) return atom(`<span class="txl-big">${TEXL_BIG[name]}</span>`, {k:'op', big:1});
+    if (TEXL_FN.has(name)) return atom(`<span class="tx-f">${name}</span>`, {k:'op', fn:1});
+    if (name === 'text' || name === 'textrm' || name === 'mathrm' || name === 'rm' || name === 'operatorname'){ const t = rawArg(); return name === 'mathrm' ? atom(`<span class="txl-rm">${texRm(t)}</span>`) : text(t); }
+    if (name === 'textit' || name === 'mathit') return atom(`<i>${esc(rawArg())}</i>`, {it:1});
+    if (name === 'mathbf' || name === 'textbf' || name === 'boldsymbol') return atom(`<b>${render(arg())}</b>`);
+    if (name === 'frac' || name === 'dfrac' || name === 'tfrac'){ const a = arg(), b = arg(); return atom(`<span class="fr txl-fr"><span>${render(a)}</span><span>${render(b)}</span></span>`, {tall:1}); }
+    if (name === 'sqrt'){ let idx = ''; if (s[i] === '['){ const e = s.indexOf(']', i); idx = s.slice(i + 1, e); i = e + 1; } const a = arg(), t = a.some(x => x.tall); return atom(`<span class="tx-sqrt${t ? ' tall' : ''}">${idx ? `<sup class="tx-idx">${esc(idx)}</sup>` : ''}<span class="tx-rad">√</span><span class="tx-rc">${render(a)}</span></span>`, {tall:t}); }
+    if (name === 'vec' || name === 'overrightarrow') return atom(`<span class="txl-acc"><span class="txl-ab">${render(arg())}</span><span class="txl-ar" aria-hidden="true">→</span></span>`);
+    if (name === 'hat') return atom(`<span class="txl-acc"><span class="txl-ab">${render(arg())}</span><span class="txl-ar txl-hat" aria-hidden="true">^</span></span>`);
+    if (name === 'bar' || name === 'overline') return atom(`<span class="txl-ol">${render(arg())}</span>`);
+    if (name === 'left' || name === 'right' || name === 'big' || name === 'Big' || name === 'bigg'){ let d = s[i] === '\\' ? (i++, /^[A-Za-z]+/.exec(s.slice(i)) || [s[i]])[0] : s[i]; i += d.length; const m = {lvert:'|', rvert:'|', vert:'|', '{':'{', '}':'}', lbrace:'{', rbrace:'}', langle:'⟨', rangle:'⟩', '.':''}; d = m[d] != null ? m[d] : d; return atom(`<span class="tx-dl txl-d">${esc(d)}</span>`, {k:name === 'left' ? 'open' : name === 'right' ? 'close' : 'ord', delim:1}); }
+    return text('\\' + name);
+  }
+  function group(end){
+    const out = [];
+    while (i < s.length){ const c = s[i];
+      if (end && c === end){ i++; break; }
+      if (c === ' ' || c === '\t' || c === '\n'){ i++; continue; }
+      if (c === '{'){ i++; const g = group('}'); out.push(atom(render(g), {tall:g.some(x => x.tall)})); continue; }
+      if (c === '^' || c === '_'){ i++; const a = arg(), prev = out[out.length - 1] || atom(''), sh = rscript(a);
+        if (prev.big){ prev.h = `<span class="txl-lim">${prev.h}<span class="txl-${c === '^' ? 'hi' : 'lo'}">${sh}</span></span>`; }
+        else { // v_0^2 stacks the two scripts, as TeX does
+          if (prev.base == null) prev.base = prev.h; if (c === '^') prev.sp = sh; else prev.sb = sh;
+          prev.h = prev.sp != null && prev.sb != null ? `${prev.base}<span class="txl-ss"><sup>${prev.sp}</sup><sub>${prev.sb}</sub></span>` : prev.base + (prev.sp != null ? `<sup>${prev.sp}</sup>` : `<sub>${prev.sb}</sub>`);
+          if (prev.k === 'sup') prev.k = 'ord'; }
+        if (!out.length) out.push(prev); continue; }
+      if (c === '&'){ i++; continue; }
+      if (c === '\\'){ const r = one(); if (r){ if (r.k === 'sup' && out.length){ out[out.length - 1].h += r.h; } else out.push(r); } continue; }
+      i++; const a = ch(c); if (a.k === 'sup' && out.length) out[out.length - 1].h += a.h; else out.push(a);
+    }
+    // \left( … \right) around something tall: tall delimiters
+    const tall = out.some(x => x.tall); out.forEach(x => { if (x.delim && tall) x.h = x.h.replace('tx-dl txl-d', 'tx-dl txl-d tall'); });
+    return out;
+  }
+  // TeX spacing: binary operators get medium space, relations thick space, unless an operator starts a group (a sign)
+  function render(list){
+    let h = '';
+    list.forEach((a, k) => { const p = list[k - 1];
+      if (a.k === 'bin' && (!p || p.k === 'bin' || p.k === 'rel' || p.k === 'open' || p.k === 'punct' || p.k === 'op' && !p.fn)) h += a.h;
+      else if (a.k === 'bin') h += `<span class="tx-b">${a.h}</span>`;
+      else if (a.k === 'rel') h += `<span class="tx-r">${a.h}</span>`;
+      else if (a.k === 'punct') h += a.h + '<span class="tx-th"></span>';
+      else if (a.fn) h += a.h + '<span class="tx-th"></span>';
+      else if (a.big) h += `<span class="txl-bigw">${a.h}</span>`;
+      else h += a.h; });
+    return h;
+  }
+  // inside a script TeX drops the spacing around relations and operators
+  function rscript(list){ return list.map(a => a.h).join(''); }
+  const list = group(null);
+  // break a long line only between the parts set apart by \quad, never inside a formula
+  const segs = [[]]; list.forEach(a => { if (a.k === 'sp' && /txl-quad/.test(a.h)) segs.push([]); else segs[segs.length - 1].push(a); });
+  if (segs.length < 2) return `<span class="tx txl">${render(list)}</span>`;
+  return `<span class="tx txl">${segs.filter(g => g.length).map(g => `<span class="txl-seg">${render(g)}</span>`).join('<span class="txl-quad"></span> ')}</span>`;
+}
+// \mathrm{m/s^2}: letters upright inside, with ^ and _ and a few symbols
+function texRm(t){ return esc(String(t)).replace(/ +/g, '&nbsp;').replace(/\^\{([^}]*)\}|\^(-?[0-9A-Za-z])/g, (m, a, b) => `<sup>${(a ?? b).replace(/-/g, '−')}</sup>`).replace(/_\{([^}]*)\}|_([0-9A-Za-z])/g, (m, a, b) => `<sub>${a ?? b}</sub>`).replace(/\\,/g, '<span class="tx-th"></span>').replace(/\\cdot/g, '⋅').replace(/\\Omega/g, 'Ω').replace(/\\mu/g, 'μ').replace(/\\circ/g, '∘'); }
+// A reference sheet line: LaTeX when it has TeX markup; a plain line (older edits) gets the same fonts
+// LaTeX when there is TeX markup; a line with _ and only plain ASCII (F_g = mg) is LaTeX too. Older edits typed with ², ₀ or − stay plain.
+const texIsLatex = s => { s = String(s || ''); return /\\[A-Za-z,;!]|[_^]\{|\^[0-9A-Za-z]/.test(s) || /_/.test(s) && !/[^\x00-\x7f]/.test(s); };
+function refLineHTML(s){ s = String(s ?? '');
+  // words with $math$ inside, like a note: "Use $g = 9.8\,\mathrm{m/s^2}$ unless told otherwise."
+  if (/\$[^$]+\$/.test(s)) return `<span class="tx tx-t">${s.split(/(\$[^$]+\$)/).map(t => /^\$[^$]+\$$/.test(t) ? texLatex(t.slice(1, -1)) : esc(t)).join('')}</span>`;
+  if (texIsLatex(s)) return texLatex(s); const h = texText(refLine(s)); return h.startsWith('<span class="tx') ? h : `<span class="tx tx-t">${h}</span>`; }
+
 const refLine = s => esc(s).replace(/_\{([^}]+)\}|_([A-Za-z0-9]+)/g, (m, a, b) => `<sub>${a || b}</sub>`);
 function refBlocks(cfg){
   const r = cfg.ref || {}, edits = r.edits || {};
@@ -923,9 +1031,9 @@ function refSheetHTML(cfg, own){
   const r = cfg.ref || {}, LVr = levelOf(cfg), apSheet = LVr && LVr.sheet === 'ap' && LVr.ref !== false && COURSES[LVr.key] && COURSES[LVr.key].sheet;
   if (!r.on && !apSheet) return '';
   if (LVr && LVr.ref === false) return '';
-  const blocks = apSheet ? apSheet.map(k => ({title:REF_BLOCKS[k].title, lines:REF_BLOCKS[k].lines})) : refBlocks(cfg), note = apSheet ? '' : String(r.note || '').trim();
+  const blocks = apSheet ? (typeof courseSheetBlocks === 'function' ? courseSheetBlocks(LVr.key) : apSheet.map(k => ({title:REF_BLOCKS[k].title, lines:REF_BLOCKS[k].lines}))) : refBlocks(cfg), note = apSheet ? '' : String(r.note || '').trim();
   if (!blocks.length && !note) return '';
-  return `<div class="refsheet${own ? ' own' : ''}"><h3>Reference sheet</h3>${blocks.length ? `<div class="ref-grid">${blocks.map(b => `<div class="ref-block"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${refLine(gText(l, gOf(cfg)))}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}${note ? `<p class="ref-note">${refLine(note)}</p>` : ''}</div>`;
+  return `<div class="refsheet${own ? ' own' : ''}"><h3>Reference sheet</h3>${blocks.length ? `<div class="ref-grid">${blocks.map(b => `<div class="ref-block${b.lines.length > 12 ? ' long' : ''}"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${refLineHTML(gText(l, gOf(cfg)))}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}${note ? `<p class="ref-note">${refLineHTML(note)}</p>` : ''}</div>`;
 }
 const ed = (opts, path) => opts && opts.editable ? ` contenteditable="true" spellcheck="true" data-edit="${path}" class="editable"` : '';
 const edc = (opts, path, cls) => opts && opts.editable ? ` contenteditable="true" spellcheck="true" data-edit="${path}" class="editable ${cls}"` : ` class="${cls}"`;

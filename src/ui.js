@@ -798,13 +798,13 @@ function renderCfg(){
     const R = c.ref, E = R.edits || {};
     h += `${CCHK('ref.on', R.on, '<b>Include a reference sheet</b>')}
       ${F('Position', CSEL('ref.position', R.position, [['end','After the last question'],['start','Before the first question'],['separate','On its own page at the end']]))}
-      <div class="flex gap-2 flex-wrap"><button class="btn sm" data-act="ref-team" title="Only the team's kinematics sheet, with g = 9.81 m/s²">Use the team’s equation sheet</button></div>
-      <p class="help m-0">Tick the blocks to include. Open one to change its title or formulas (one per line; <code>v_0</code> or <code>v_{max}</code> become subscripts).</p>
+      <div class="flex gap-2 flex-wrap"><button class="btn sm" data-act="ref-team" title="Only the team's kinematics sheet, with g = 9.81 m/s²">Use the team’s equation sheet</button>${S.config.courseLevel && typeof courseName === 'function' ? `<button class="btn sm" data-act="ref-course">Use the ${esc(courseName(S.config.courseLevel))} sheet</button>` : ''}<button class="btn sm" data-act="course-ref">Course sheets…</button></div>
+      <p class="help m-0">Tick the blocks to include. Open one to change its title or formulas. Write one formula per line in LaTeX, for example <code>\\Delta x = v_0 t + \\frac{1}{2}at^2</code>, <code>\\sqrt{\\frac{m}{k}}</code>, <code>\\mathrm{m/s^2}</code> for units and <code>\\text{…}</code> for words. In a note, put math between dollar signs.</p>
       <div class="grid gap-2">${Object.keys(REF_BLOCKS).map(k => { const e = E[k] || {}, edited = e.title != null || e.text != null;
         return `<div class="card px-3 py-2"><div class="flex items-center gap-2">${CCHK(`ref.blocks.${k}`, R.blocks[k], `<b>${esc(e.title || REF_BLOCKS[k].title)}</b>`)}${edited ? '<span class="chip">edited</span>' : ''}<button class="btn sm ghost ml-auto" data-act="ref-open" data-k="${k}" aria-expanded="${S.ui.refOpen === k}">${S.ui.refOpen === k ? 'Close' : 'Edit'}</button></div>
-        ${S.ui.refOpen === k ? `<div class="grid gap-2 mt-2">${F('Title', CI(`ref.edits.${k}.title`, e.title ?? REF_BLOCKS[k].title))}${F('Formulas', CT(`ref.edits.${k}.text`, e.text ?? REF_BLOCKS[k].lines.join('\n'), 6, 'class="inp mono"'))}${edited ? `<button class="btn sm justify-self-start" data-act="ref-reset" data-k="${k}">Restore original</button>` : ''}</div>` : `<p class="help m-0">${(e.text != null ? String(e.text).split('\n') : REF_BLOCKS[k].lines).map(esc).join(' · ')}</p>`}</div>`; }).join('')}</div>
+        ${S.ui.refOpen === k ? `<div class="grid gap-2 mt-2">${F('Title', CI(`ref.edits.${k}.title`, e.title ?? REF_BLOCKS[k].title))}${F('Formulas (LaTeX)', CT(`ref.edits.${k}.text`, e.text ?? REF_BLOCKS[k].lines.join('\n'), 6, 'class="inp mono" spellcheck="false"'))}<div class="ref-prev" data-refprev="${k}">${(e.text != null ? String(e.text).split('\n').filter(l => l.trim()) : REF_BLOCKS[k].lines).map(l => `<span>${refLineHTML(l)}</span>`).join('')}</div>${edited ? `<button class="btn sm justify-self-start" data-act="ref-reset" data-k="${k}">Restore original</button>` : ''}</div>` : `<div class="ref-prev">${(e.text != null ? String(e.text).split('\n').filter(l => l.trim()) : REF_BLOCKS[k].lines).map(l => `<span>${refLineHTML(l)}</span>`).join('')}</div>`}</div>`; }).join('')}</div>
       <div class="fld"><div class="flex items-center justify-between"><span class="fld-l">Your own blocks</span><button class="btn sm" data-act="ref-add">+ Block</button></div></div>
-      ${(R.custom || []).map((b, i) => `<div class="card px-3 py-2 grid gap-2"><div class="flex items-end gap-2">${F('Title', CI(`ref.custom.${i}.title`, b.title), 'flex-1')}<label class="tog pb-1"><input type="checkbox" data-c="ref.custom.${i}.on" data-kind="bool"${b.on !== false ? ' checked' : ''}>Show</label>${delBtn('ref-del', i, 'Delete block')}</div>${F('Lines', CT(`ref.custom.${i}.text`, b.text, 4, 'class="inp mono"'))}</div>`).join('') || '<p class="help m-0">None yet. Add one for unit conversions, trig values or anything else.</p>'}
+      ${(R.custom || []).map((b, i) => `<div class="card px-3 py-2 grid gap-2"><div class="flex items-end gap-2">${F('Title', CI(`ref.custom.${i}.title`, b.title), 'flex-1')}<label class="tog pb-1"><input type="checkbox" data-c="ref.custom.${i}.on" data-kind="bool"${b.on !== false ? ' checked' : ''}>Show</label>${delBtn('ref-del', i, 'Delete block')}</div>${F('Lines (LaTeX)', CT(`ref.custom.${i}.text`, b.text, 4, 'class="inp mono" spellcheck="false"'))}${String(b.text || '').trim() ? `<div class="ref-prev">${String(b.text).split('\n').filter(l => l.trim()).map(l => `<span>${refLineHTML(l)}</span>`).join('')}</div>` : ''}</div>`).join('') || '<p class="help m-0">None yet. Add one for unit conversions, trig values or anything else.</p>'}
       ${F('Note at the bottom of the sheet', CI('ref.note', R.note, 'placeholder="e.g. Use g = 9.8 m/s² unless told otherwise."'))}`;
   }
   if (tab === 'presets'){
@@ -1227,6 +1227,10 @@ document.addEventListener('focusout', e => { if (e.target.matches && e.target.ma
 document.addEventListener('scroll', () => placeFieldbar(), true);
 window.addEventListener('resize', () => placeFieldbar());
 document.addEventListener('input', e => { if (e.target === S.lastField) placeFieldbar(); });
+// reference sheet: the typeset preview follows the LaTeX as it is typed
+document.addEventListener('input', e => { const t = e.target, c = t && t.dataset && t.dataset.c; if (!c || !/^ref\.(edits\.\w+|custom\.\d+)\.text$/.test(c)) return;
+  let pv = t.closest('.fld') ? t.closest('.fld').nextElementSibling : null; if (!pv || !pv.classList.contains('ref-prev')){ pv = document.createElement('div'); pv.className = 'ref-prev'; (t.closest('.fld') || t).after(pv); }
+  pv.innerHTML = t.value.split('\n').filter(l => l.trim()).map(l => `<span>${refLineHTML(l)}</span>`).join(''); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#fieldbar').hidden && !$('#modal-root').innerHTML){ $('#fieldbar').hidden = true; } });
 document.addEventListener('focusin', e => {
   const t = e.target;
@@ -2003,6 +2007,7 @@ const CMDS = [
   ['Give the test in Google Classroom (Forms quiz)', 'google classroom forms quiz online assign lms', () => classroomDialog()],
   ['Student practice page (self-checking, solo or in groups)', 'practice online students link self check mastery study group', () => practiceDialog()],
   ['Keyboard shortcuts', 'keys hotkeys keyboard shortcut help', () => shortcutsDialog()],
+  ['Reference sheet for each course', 'equation sheet formula reference course honors regular ap period', () => courseRefDialog()],
   ['Board problem: a random problem to put up for the class', 'board random review warm up project projector bell ringer', () => boardOpen()],
   ['Video lab: measure motion in a video, frame by frame', 'video lab motion tracking analysis frame kinematics graph', () => vlOpen()],
   ['New numbers for the whole test', 'reroll values randomize', () => ACT['rr-all']()],

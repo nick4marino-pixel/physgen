@@ -280,6 +280,60 @@ async function coursesDialog(first){
 }
 ACT.courses = () => coursesDialog();
 
+/* ---------- A reference sheet for each course ---------- */
+// Each course's equation sheet. Practice pages show a student the sheet for their period's course, so an Honors
+// student sees the Honors equations and a Regular student never does. Printed tests can use it from the Ref sheet tab.
+const COURSE_REF_DEF = {regular:['constants', 'kinematics', 'forces', 'energy', 'momentum', 'circuits'], honors:['constants', 'kinematics', 'forces', 'energy', 'momentum', 'circuits', 'rotation'], ap:['ap1'], ap1:['ap1'], ap2:['ap2'], apc:['apcm', 'apce']};
+const courseName = k => COURSES[k] ? COURSES[k].name : k === 'ap' ? 'AP Physics' : String(k || '');
+const refCourses = () => { const m = myCourses(); return m.length ? m : ['regular', 'honors', 'ap']; };
+function courseRef(k){
+  const own = S.meta && S.meta.courseRef && S.meta.courseRef[k], def = COURSE_REF_DEF[k] || COURSE_REF_DEF.regular;
+  return {blocks:own && Array.isArray(own.blocks) ? own.blocks.filter(b => REF_BLOCKS[b]) : def.slice(), title:(own && own.title) || '', text:(own && own.text) || '', own:!!own};
+}
+// what a practice page carries for a course: block keys, and the course's own lines as [title, lines]
+function courseRefData(k){ const c = courseRef(k), lines = String(c.text || '').split('\n').map(l => l.trim()).filter(Boolean); return Object.assign({b:c.blocks}, lines.length ? {x:[c.title || 'More equations', lines]} : {}); }
+function courseSheetBlocks(k){ const d = courseRefData(k); return d.b.map(b => ({title:REF_BLOCKS[b].title, lines:REF_BLOCKS[b].lines})).concat(d.x ? [{title:d.x[0], lines:d.x[1]}] : []); }
+function courseSheetHTML(k, G){
+  const bl = courseSheetBlocks(k); if (!bl.length) return '<p class="help m-0">No equations on this sheet yet. Tick a block or add your own lines.</p>';
+  return `<div class="refsheet own"><h3>${esc(courseName(k))} reference sheet</h3><div class="ref-grid">${bl.map(b => `<div class="ref-block${b.lines.length > 12 ? ' long' : ''}"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${refLineHTML(gText(l, G))}</li>`).join('')}</ul></div>`).join('')}</div></div>`;
+}
+async function courseRefDialog(start){
+  const keys = refCourses(), st = {}; keys.forEach(k => { const c = courseRef(k); st[k] = {blocks:c.blocks.slice(), title:c.title, text:c.text}; });
+  let cur = keys.includes(start) ? start : keys[0];
+  const G = gOf(S.config), all = Object.keys(REF_BLOCKS);
+  const pers = k => coursePeriods(k).map(p => p.replace(/^Period\s+/i, ''));
+  const sheetFrom = k => { const was = S.meta.courseRef; S.meta.courseRef = Object.assign({}, was || {}, {[k]:st[k]}); try { return courseSheetHTML(k, G); } finally { S.meta.courseRef = was; } };
+  const pane = () => { const c = st[cur], ps = pers(cur);
+    return `<p class="help m-0">${ps.length ? `Students in ${ps.length === 1 ? 'period' : 'periods'} ${esc(ps.join(', '))} see this sheet in practice.` : `No periods are set to ${esc(courseName(cur))} yet. Match periods to courses in Courses I teach. A practice set made for this course still uses this sheet.`}</p>
+      <fieldset class="fld m-0"><legend class="fld-l">Blocks on this sheet</legend><div class="crf-bl">${all.map(b => `<label class="tog"><input type="checkbox" class="crf-b" value="${b}"${c.blocks.includes(b) ? ' checked' : ''}><span>${esc(REF_BLOCKS[b].title)}</span></label>`).join('')}</div></fieldset>
+      <div class="grid gap-2"><label class="fld m-0"><span class="fld-l">Title for your own lines</span><input class="inp" id="crf-t" maxlength="60" placeholder="More equations" value="${esc(c.title)}"></label>
+      <label class="fld m-0"><span class="fld-l">Your own lines, in LaTeX</span><textarea class="inp mono" id="crf-x" rows="4" spellcheck="false" placeholder="${esc(String.raw`\omega = \frac{\Delta\theta}{\Delta t}`)}">${esc(c.text)}</textarea><span class="help">One formula per line, for example <code>${esc(String.raw`T = 2\pi\sqrt{\frac{L}{g}}`)}</code>. Use <code>${esc(String.raw`\text{…}`)}</code> for words.</span></label></div>
+      <div class="crf-prev" id="crf-prev">${sheetFrom(cur)}</div>`; };
+  const tabs = () => keys.length > 1 ? `<div class="seg crf-tabs" role="group" aria-label="Course">${keys.map(k => `<button type="button" data-k="${k}" aria-pressed="${k === cur}">${esc(COURSES[k] ? COURSES[k].short : courseName(k))}</button>`).join('')}</div>` : '';
+  const grab = root => { const c = st[cur], t = $('#crf-t', root), x = $('#crf-x', root); c.blocks = $$('.crf-b', root).filter(i => i.checked).map(i => i.value); if (t) c.title = t.value.trim(); if (x) c.text = x.value; };
+  const r = await modal({title:'Reference sheet for each course', wide:true,
+    body:`<div class="grid gap-3 crf"><p class="help m-0">Give each course its own equation sheet. On a practice page, a student who picks their period sees only their course’s sheet.</p>${tabs()}<div id="crf-pane" class="grid gap-3">${pane()}</div></div>`,
+    onOpen:root => {
+      const prev = () => { grab(root); $('#crf-prev', root).innerHTML = sheetFrom(cur); };
+      root.addEventListener('click', ev => { const b = ev.target.closest('.crf-tabs button'); if (!b) return; grab(root); cur = b.dataset.k; $$('.crf-tabs button', root).forEach(x => x.setAttribute('aria-pressed', x === b)); $('#crf-pane', root).innerHTML = pane(); });
+      root.addEventListener('change', ev => { if (ev.target.classList.contains('crf-b')) prev(); });
+      root.addEventListener('input', ev => { if (ev.target.id === 'crf-x' || ev.target.id === 'crf-t') prev(); });
+    },
+    actions:[{label:'Cancel', value:null}, {label:'Save sheets', kind:'primary', run:root => { grab(root); return true; }}]});
+  if (!r) return;
+  const out = {};
+  keys.forEach(k => { const c = st[k], def = COURSE_REF_DEF[k] || COURSE_REF_DEF.regular, text = String(c.text || '').replace(/\s+$/, '');
+    if (c.blocks.join('|') !== def.join('|') || text.trim() || c.title) out[k] = {blocks:c.blocks, title:c.title, text}; });
+  Object.entries(S.meta.courseRef || {}).forEach(([k, v]) => { if (!keys.includes(k)) out[k] = v; }); // courses not shown keep their sheets
+  S.meta.courseRef = out; S.dirty = true; saveSoon(); if (S.ui.ws === 'gen') regen();
+  toast('Reference sheets saved', 'success');
+}
+ACT['course-ref'] = b => courseRefDialog(b && b.dataset && b.dataset.k);
+// the printed test's sheet becomes the course's sheet
+ACT['ref-course'] = () => { const k = S.config.courseLevel; if (!k) return; const d = courseRefData(k), r = S.config.ref = S.config.ref || {};
+  r.on = true; r.blocks = Object.fromEntries(Object.keys(REF_BLOCKS).map(b => [b, d.b.includes(b)])); r.edits = {};
+  r.custom = d.x ? [{title:d.x[0], text:d.x[1].join('\n'), on:true}] : []; S.dirty = true; saveSoon(); regen(); renderCfg(); toast(`Using the ${courseName(k)} sheet`, 'success'); };
+
 /* ---------- AP-style questions: the four free-response kinds and 4-choice multiple choice, each with a point rubric ---------- */
 // Starting points written for PhysGen. Change the physics, the numbers and the rubric to fit your unit.
 const AP_KINDS = [

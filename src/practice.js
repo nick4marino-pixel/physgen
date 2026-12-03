@@ -416,13 +416,19 @@ function practiceRun(data, root){
     if (on){ on.scrollIntoView({block:'center'}); on.focus({preventScroll:true}); } else BR.querySelector('#pr-bttl').focus();
   }
   // Reading tools: read the problem aloud, change the text size, open the equation sheet
-  const TTS = typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined', EQK = Array.isArray(data.rk) ? data.rk.filter(k => typeof REF_BLOCKS !== 'undefined' && REF_BLOCKS[k]) : [];
+  const TTS = typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined', EQK0 = Array.isArray(data.rk) ? data.rk.filter(k => typeof REF_BLOCKS !== 'undefined' && REF_BLOCKS[k]) : [];
+  // the equation sheet: the sheet for the student's course (from their period), else the set's course, else one that fits the topics
+  const eqSheet = () => { const rs = data.rs && typeof data.rs === 'object' ? data.rs : null, k = rs && (data.pc && st.per != null && data.pc[st.per] || data.rd), c = k && rs[k];
+    const own = b => typeof REF_BLOCKS !== 'undefined' && REF_BLOCKS[b] ? [{title:REF_BLOCKS[b].title, lines:REF_BLOCKS[b].lines}] : [];
+    if (c) return (Array.isArray(c.b) ? c.b.flatMap(own) : []).concat(Array.isArray(c.x) && Array.isArray(c.x[1]) ? [{title:String(c.x[0] || 'More equations'), lines:c.x[1].map(String)}] : []);
+    return EQK0.flatMap(own); };
   let speaking = false, eqOpen = false;
   const zoomOf = () => { try { return Math.max(0.85, Math.min(1.6, +localStorage.getItem('physgen-pr-z') || 1)); } catch { return 1; } };
   const zoomSet = z => { try { localStorage.setItem('physgen-pr-z', String(z)); } catch {} root.style.setProperty('--prz', String(z)); };
   root.style.setProperty('--prz', String(zoomOf()));
   function toolsHTML(){
-    return `<div class="pr-tools" role="toolbar" aria-label="Reading tools">${TTS ? `<button type="button" class="pr-tool" data-a="speak" aria-pressed="${speaking}">${speaking ? 'Stop reading' : 'Read aloud'}</button>` : ''}<span class="pr-tgrp" role="group" aria-label="Text size"><button type="button" class="pr-tool" data-a="zout" aria-label="Smaller text">A−</button><button type="button" class="pr-tool" data-a="zin" aria-label="Bigger text">A+</button></span>${cur ? `<button type="button" class="pr-tool" data-a="sketch" aria-expanded="${!!(cur && cur.skOpen)}">Sketch pad</button>` : ''}${EQK.length ? `<button type="button" class="pr-tool" data-a="eqs" aria-expanded="${eqOpen}" aria-controls="pr-eqs">Equation sheet</button>` : ''}</div>${EQK.length && eqOpen ? `<div class="pr-eqs" id="pr-eqs">${EQK.map(k => `<div class="pr-eqb"><h4>${esc(REF_BLOCKS[k].title)}</h4><ul>${REF_BLOCKS[k].lines.map(l => `<li>${typeof refLineHTML === 'function' ? refLineHTML(gText(l, gOf(cfg))) : refLine(gText(l, gOf(cfg)))}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}`;
+    const EQ = eqSheet();
+    return `<div class="pr-tools" role="toolbar" aria-label="Reading tools">${TTS ? `<button type="button" class="pr-tool" data-a="speak" aria-pressed="${speaking}">${speaking ? 'Stop reading' : 'Read aloud'}</button>` : ''}<span class="pr-tgrp" role="group" aria-label="Text size"><button type="button" class="pr-tool" data-a="zout" aria-label="Smaller text">A−</button><button type="button" class="pr-tool" data-a="zin" aria-label="Bigger text">A+</button></span>${cur ? `<button type="button" class="pr-tool" data-a="sketch" aria-expanded="${!!(cur && cur.skOpen)}">Sketch pad</button>` : ''}${EQ.length ? `<button type="button" class="pr-tool" data-a="eqs" aria-expanded="${eqOpen}" aria-controls="pr-eqs">Equation sheet</button>` : ''}</div>${EQ.length && eqOpen ? `<div class="pr-eqs" id="pr-eqs">${EQ.map(b => `<div class="pr-eqb"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${typeof refLineHTML === 'function' ? refLineHTML(gText(l, gOf(cfg))) : refLine(gText(l, gOf(cfg)))}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}`;
   }
   function speak(){
     if (!TTS) return; if (speaking){ speechSynthesis.cancel(); speaking = false; render(); return; }
@@ -943,7 +949,7 @@ html.pr-lock:has(> body.pr-body){overflow:hidden!important}
 
 .pr-card{zoom:var(--prz,1)}.pr-tools{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;margin:-4px 0 6px}.pr-tgrp{display:inline-flex}.pr-tgrp .pr-tool:first-child{border-radius:8px 0 0 8px}.pr-tgrp .pr-tool:last-child{border-radius:0 8px 8px 0;margin-left:-1.5px}
 .pr-tool{font:600 13px Inter,system-ui,sans-serif;padding:5px 10px;border:1.5px solid #dde3ee;border-radius:8px;background:#fff;color:#3b4456;cursor:pointer}.pr-tool:hover{border-color:#9fb4e6;color:#1f4fd8}.pr-tool:focus-visible{outline:3px solid #b9cbff}.pr-tool[aria-pressed=true],.pr-tool[aria-expanded=true]{background:#eef3ff;border-color:#1f4fd8;color:#1f4fd8}
-.pr-eqs{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 18px;margin:0 0 12px;padding:12px 14px;border:1.5px solid #dde3ee;border-radius:12px;background:#fbfcfe}.pr-eqb h4{margin:0 0 4px;font:600 13px Inter,system-ui,sans-serif;color:#1f4fd8}.pr-eqb ul{list-style:none;margin:0;padding:0;font:15px/1.6 'Latin Modern Roman','CMU Serif','Crimson Pro',Georgia,serif}
+.pr-eqs{columns:2 230px;column-gap:28px;column-rule:.5px solid #c9ced8;margin:0 0 12px;padding:10px 16px 6px;border-top:1.4px solid #222;border-bottom:1.4px solid #222;background:#fff;color:#111}.pr-eqb{break-inside:avoid;margin:0 0 10px}.pr-eqb h4{margin:0 0 3px;font:700 15px/1.3 PG_TeX_Main,'Latin Modern Roman','CMU Serif',Georgia,serif;color:#111}.pr-eqb ul{list-style:none;margin:0;padding:0 0 0 12px;font:16px/1.7 PG_TeX_Main,'Latin Modern Roman','CMU Serif',Georgia,serif}.pr-eqb li .tx{white-space:normal}
 .pr-back{display:block;margin-bottom:4px;color:#5b6475}
 
 .pr-pts{color:#1f4fd8}.pr-score{font:700 15px Inter,system-ui,sans-serif;color:#3b4456;margin:4px 0 12px}.pr-score b{font-size:34px;color:#1f4fd8;margin-right:4px;font-variant-numeric:tabular-nums}
@@ -1129,6 +1135,17 @@ function pracRefKeys(qs){
   [[/kinemat|motion|projectile|free fall|velocity|accelerat/, 'kinematics'], [/force|dynamic|newton|friction|incline/, 'forces'], [/energy|work|power/, 'energy'], [/momentum|impulse|collision/, 'momentum'], [/circuit|current|ohm|resist|wave|sound/, 'circuits'], [/rotat|torque|electro|charge|coulomb|gravit|orbit|circular/, 'rotation']].forEach(([re, key]) => { if (re.test(t)) k.push(key); });
   return k.length > 1 ? k : k.concat(['kinematics', 'forces', 'energy']);
 }
+// The equation sheet a practice set carries: block keys that fit its topics, and each course's own sheet
+// (rs), with the period to course map (pc) and the set's own course (rd), so each student sees their course's sheet.
+function pracRefData(qs, o){
+  const out = {rk:pracRefKeys(qs)}; if (typeof courseRefData !== 'function') return out;
+  const pcAll = (S.meta && S.meta.perCourse) || {}, pc = {}, rs = {};
+  (Array.isArray(o.per) ? o.per : []).forEach(p => { const k = pcAll['Period ' + p] || pcAll[p]; if (k){ pc[p] = k; rs[k] = 1; } });
+  const lv = o.level && (COURSES[o.level] || o.level === 'ap') ? o.level : ''; if (lv) rs[lv] = 1;
+  if (!Object.keys(rs).length) return out;
+  Object.keys(rs).forEach(k => { rs[k] = courseRefData(k); });
+  return Object.assign(out, {rs}, Object.keys(pc).length ? {pc} : {}, lv ? {rd:lv} : {});
+}
 function practiceData(qs, o){
   let refs = ''; const big = [];
   const items = qs.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type)).map(q => {
@@ -1144,7 +1161,7 @@ function practiceData(qs, o){
     return c;
   });
   if (o.forLink) o.big = big;
-  const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', ...(o.rt && o.rate === false ? {rate:false} : {}), ...(o.flag === false ? {flag:false} : {}), ...(o.rt && o.live ? {live:true} : {}), ...(o.rt && o.live && Array.isArray(o.per) && o.per.length ? {per:o.per} : {}), preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {}), ...(o.pts ? {pts:o.pts} : {}), ...((o.opts || {}).eqs === false ? {} : {rk:pracRefKeys(qs)})};
+  const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', ...(o.rt && o.rate === false ? {rate:false} : {}), ...(o.flag === false ? {flag:false} : {}), ...(o.rt && o.live ? {live:true} : {}), ...(o.rt && o.live && Array.isArray(o.per) && o.per.length ? {per:o.per} : {}), preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {}), ...(o.pts ? {pts:o.pts} : {}), ...((o.opts || {}).eqs === false ? {} : pracRefData(qs, o))};
   return o.forLink ? pracSlim(d) : d;
 }
 async function packPractice(obj){
@@ -1209,7 +1226,7 @@ async function practiceDialog(units, edit){
         <label class="tog"><input type="checkbox" id="pp-hc" checked><span>Using a hint gives up first-try credit</span></label>
         <label class="tog"><input type="checkbox" id="pp-eqst" checked><span>Students can check their equation before the number</span></label>
         <label class="tog"><input type="checkbox" id="pp-redo"><span>A missed problem comes back until it’s right twice</span></label>
-        <label class="tog"><input type="checkbox" id="pp-eqs" checked><span>Students can open an equation sheet</span></label>
+        <label class="tog"><input type="checkbox" id="pp-eqs" checked><span>Students can open an equation sheet <span class="help">Each period sees its course’s sheet.</span></span></label>
         ${F2('Copying a problem', `<select class="inp" id="pp-ai" title="What happens when a student copies a problem, for example to paste it into an AI chatbot"><option value="decoy" selected>Copies get different numbers</option><option value="block">Blocked</option><option value="off">Allowed</option></select>`)}
         ${F2('Skips allowed', `<select class="inp" id="pp-skip" title="How many problems a student can skip without solving them">${[[-1, 'Unlimited'], [0, 'None'], [1, '1 skip'], [2, '2 skips'], [3, '3 skips'], [5, '5 skips'], [10, '10 skips']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
       </div>
