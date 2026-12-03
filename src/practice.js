@@ -908,7 +908,7 @@ function pracSlim(d){
 // lists the problems that take real room (the teacher's own and edited ones) for the too-long note.
 function practiceData(qs, o){
   let refs = ''; const big = [];
-  const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => {
+  const items = qs.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type)).map(q => {
     const id = String(q.id), code = pracCode(id), coded = pracCodes().get(code) === id;
     if (o.forLink && pracUnchanged(q)){ if (coded){ refs += code; return 0; } return id; }
     const c = practiceClean(q), bigImg = x => { if (o.forLink && x.image && /^data:/.test(x.image.src || '') && x.image.src.length > 40000) x.image = {mode:'none', src:''}; return x; };
@@ -956,7 +956,7 @@ async function practiceDialog(units, edit){
   const dayOf = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
   const onDoc = [...new Set((S.gen[0] ? S.gen[0].sections.flatMap(s => s.items.map(it => it.id)) : []))].map(id => S.bank.find(q => q.id === id)).filter(Boolean);
   const pre = new Set(units && units.length ? units : []), useDoc = onDoc.length > 0 && (!pre.size || onDoc.every(q => pre.has(q.topic || 'General')));
-  const topicsAll = unitsOf(S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type)));
+  const topicsAll = unitsOf(S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type)));
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
   // the problems in the set: what the source and kinds give, minus the ones taken out, plus the ones added from anywhere in the bank
   const PP = {base:[], removed:new Set(), added:[], final:[], noUnits:false, pick:''};
@@ -974,7 +974,7 @@ async function practiceDialog(units, edit){
       <div class="pp-pick"><div class="pp-pick-h"><span class="fld-l">Problems in the set</span><span class="help" id="pp-kn" role="status"></span><span class="pp-pick-a"><button type="button" class="linkbtn" id="pp-all">Include all</button><button type="button" class="linkbtn" id="pp-none">Remove all</button></span></div>
       <input class="inp" type="search" id="pp-find" autocomplete="off" spellcheck="false" placeholder="Search to find or add a problem" aria-label="Find a problem in the set, or search your whole bank to add one">
       <div class="pp-list" id="pp-list" aria-label="Problems in the set"></div></div></fieldset>
-    <div class="grid sm:grid-cols-2 gap-3">${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}</div>
+    <div class="grid sm:grid-cols-2 gap-3"><div class="grid gap-1">${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}<button type="button" class="linkbtn justify-self-start" id="pp-lvc">Compare Regular, Honors and AP…</button></div></div>
     <fieldset class="fld pp-exp"><legend class="fld-l">On each problem</legend>
       <div class="grid sm:grid-cols-3 gap-3">
         ${F2('Attempts', `<select class="inp" id="pp-att">${[[1, '1 try'], [2, '2 tries'], [3, '3 tries'], [4, '4 tries'], [5, '5 tries'], [0, 'Unlimited']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
@@ -1034,7 +1034,7 @@ async function practiceDialog(units, edit){
       const ppRender = () => {
         const list = ppList(), words = ($('#pp-find', root).value || '').toLowerCase().split(/\s+/).filter(Boolean), hit = q => words.every(w => txt(q).includes(w));
         const shown = words.length ? list.filter(hit) : list, inIds = new Set(list.map(q => q.id)), baseIds = new Set(PP.base.map(q => q.id));
-        const others = words.length ? S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type) && !inIds.has(q.id) && hit(q)).slice(0, 12) : [];
+        const others = words.length ? S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type) && !inIds.has(q.id) && hit(q)).slice(0, 12) : [];
         const row = q => { const on = !PP.removed.has(q.id); return `<label class="pp-row${on ? '' : ' off'}"><input type="checkbox" class="pp-c" value="${esc(q.id)}"${on ? ' checked' : ''}><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${baseIds.has(q.id) ? '' : '<span class="chip pp-tag">Added</span>'}${lvlChip(heatOf(q))}</span></label>`; };
         const addRow = q => `<div class="pp-row pp-addrow"><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${lvlChip(heatOf(q))}</span><button type="button" class="btn sm" data-add="${esc(q.id)}" aria-label="Add “${esc(q.title || 'this problem')}” to the set">Add</button></div>`;
         $('#pp-list', root).innerHTML = (shown.length ? shown.map(row).join('') : words.length ? (others.length ? '' : `<p class="help pp-none">No problems in your bank match “${esc(words.join(' '))}”.</p>`) : `<p class="help pp-none">${PP.noUnits ? 'Pick a unit above, or search to add problems from anywhere in your bank.' : 'No problems here match the kinds of questions you picked.'}</p>`)
@@ -1044,13 +1044,14 @@ async function practiceDialog(units, edit){
       const kc = () => { const src = ($('[name=pp-src]:checked', root) || {}).value, ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
         const base = src === 'saved' ? savedQs : src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && ts.includes(q.topic || 'General')), on = new Set($$('.pp-k', root).filter(c => c.checked).map(c => c.value));
         PP_KINDS.forEach(([k]) => { const el = $(`[data-kc="${k}"]`, root); if (el) el.textContent = `(${base.filter(q => ppKind(q) === k).length})`; });
-        PP.base = base.filter(q => PRACTICE_TYPES.includes(q.type) && on.has(ppKind(q))); PP.noUnits = src === 'units' && !ts.length; ppRender(); };
+        PP.base = base.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type) && on.has(ppKind(q))); PP.noUnits = src === 'units' && !ts.length; ppRender(); };
       $$('[name=pp-src], .pp-t, .pp-k', root).forEach(x => x.addEventListener('change', kc)); kc();
       const LS = $('#pp-list', root);
       LS.addEventListener('change', e => { const c = e.target.closest('.pp-c'); if (!c) return; if (c.checked) PP.removed.delete(c.value); else PP.removed.add(c.value); c.closest('.pp-row').classList.toggle('off', !c.checked); ppCount(); });
       LS.addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (!b) return; const id = b.dataset.add; if (!PP.added.includes(id)) PP.added.push(id); PP.removed.delete(id); ppRender();
         const c = [...LS.querySelectorAll('.pp-c')].find(x => x.value === id); if (c){ const rw = c.closest('.pp-row'); rw.classList.add('pp-new'); rw.scrollIntoView({block:'nearest'}); c.focus(); } });
       $('#pp-find', root).addEventListener('input', ppRender);
+      $('#pp-lvc', root).onclick = () => lvcOpen({ids:$$('#pp-list .pp-c', root).filter(c => c.checked).map(c => c.value), noun:'practice pages', title:$('#pp-title', root).value || 'Practice page'});
       $('#pp-all', root).onclick = () => { PP.removed.clear(); ppRender(); };
       $('#pp-none', root).onclick = () => { ppList().forEach(q => PP.removed.add(q.id)); ppRender(); };
       const note = () => { const at = +$('#pp-att', root).value, rv = $('#pp-rev', root).value; $('#pp-reva', root).disabled = !(rv === 'button' || (at === 0 && rv !== 'never')); const nv = $('#pp-rev', root).querySelector('[value=never]'); nv.disabled = at > 0; if (at > 0 && rv === 'never') $('#pp-rev', root).value = 'auto';

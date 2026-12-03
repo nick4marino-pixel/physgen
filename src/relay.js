@@ -79,7 +79,7 @@ const rlSeed = () => Math.random().toString(36).slice(2, 8);
 const rlTeams = n => Array.from({length:Math.max(2, Math.min(8, n))}, (_, i) => ({name:'Group ' + (i + 1), color:RL_COLORS[i % RL_COLORS.length]}));
 const rlOrd = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const rlHasPic = q => !!(q && q.image && q.image.mode && q.image.mode !== 'none');
-const rlFits = q => !!q && !q.retired && q.type === 'numerical' && !(q.data && q.data.on) && (q.parts || []).length > 0;
+const rlFits = q => !!q && !q.retired && !qTest(q) && q.type === 'numerical' && !(q.data && q.data.on) && (q.parts || []).length > 0;
 const rlQ = (g, i) => { const x = g.relay.items[i], q = x && S.bank.find(b => b.id === x.q); return rlFits(q) ? rlWithEd(q, x.ed) : null; };
 // The relay's own wording for a problem, laid over the bank question (same id, so the same numbers)
 function rlWithEd(q, ed){
@@ -133,7 +133,7 @@ function rlMake(name, topics, n, groups){
 function rlInst(g, i, seed){
   const x = g.relay.items[i], q = rlQ(g, i); if (!q) return null;
   const occ = g.relay.items.slice(0, i).filter(y => y.q === x.q).length;
-  let inst; try { inst = instantiate(q, mulberry32(seedHash((seed || g.relay.seed) + '|' + q.id + '|' + occ)), gmCfg()); } catch { return null; }
+  let inst; try { inst = instantiate(q, mulberry32(seedHash((seed || g.relay.seed) + '|' + q.id + '|' + occ)), gmCfg(g)); } catch { return null; }
   if (!inst || !Array.isArray(inst.parts) || !inst.parts.length) return null;
   const off = new Set(x.off || []); if (off.size) instKeepParts(inst, p => !off.has(p.label0 || p.label));
   inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; return inst;
@@ -225,7 +225,7 @@ async function rlAddDialog(g){
 async function rlPreview(g, i){
   const inst = rlInst(g, i); if (!inst) return;
   await modal({title:`Problem ${i + 1}: ${inst.title || 'Untitled'}`, wide:true,
-    body:`<div class="rl-prev"><div class="paper mini rl-prev-paper" style="${rlPaperVars()}">${questionHTML(inst, gmCfg(), 'exam')}</div><div class="rl-prev-sol" style="${rlPaperVars()}"><div class="rl-sl">Solution with these numbers</div>${rlSolHTML(inst, true)}</div></div>`,
+    body:`<div class="rl-prev"><div class="paper mini rl-prev-paper" style="${rlPaperVars()}">${questionHTML(inst, gmCfg(g), 'exam')}</div><div class="rl-prev-sol" style="${rlPaperVars()}"><div class="rl-sl">Solution with these numbers</div>${rlSolHTML(inst, true)}</div></div>`,
     actions:[{label:'Edit…', value:'edit'}, {label:'Close', kind:'primary', value:true}]}).then(v => v === 'edit' ? rlEditDialog(g, i) : null);
 }
 // Edit a problem's wording from the relay: just for this relay (kept with the relay) or in the bank (every test and game gets it)
@@ -264,7 +264,7 @@ async function rlEditDialog(g, i, x = g.relay.items[i], word = 'relay'){
 }
 // The teacher's key: every problem with the numbers the game will use, and its worked solution
 function rlPrintKey(g){
-  gmNorm(g); const cfg = gmCfg(), rows = [];
+  gmNorm(g); const cfg = gmCfg(g), rows = [];
   g.relay.items.forEach((x, i) => { const inst = rlInst(g, i); if (inst) rows.push(`<section class="rl-kq"><h3>${rows.length + 1}. ${esc(inst.title || 'Problem')}</h3>${questionHTML(inst, cfg, 'exam')}<div class="rl-ksol">${rlSolHTML(inst, true)}</div></section>`); });
   if (!rows.length){ toast('Add some problems first', 'error'); return; }
   doPrint(`<div class="paper rl-key-paper" style="${rlPaperVars()}"><header class="rl-kh"><h2>${esc(g.name)}: answer key</h2><p>Numbers set ${g.relay.set} · ${rows.length} problem${rows.length === 1 ? '' : 's'} · Printed ${esc(new Date().toLocaleDateString())}</p></header>${rows.join('')}</div>`, []);
@@ -314,6 +314,7 @@ function rlEditorHTML(g){
             <label class="fld"><span class="fld-l">Helping another group</span><input class="inp" type="number" min="0" max="5000" step="${r.scale}" data-rl-opt="help" value="${r.help}" aria-describedby="rl-help-h"></label>
           </div>
           <span class="help" id="rl-help-h">Set the bonus to 0 to turn it off.</span>
+          ${gmLevelHTML(g, 'Which parts the problems show. Set parts for each level in the question editor.')}
           <label class="fld"><span class="fld-l">Time on each problem</span><select class="inp" data-rl-opt="timer">${RL_TIMES.map(([v, l]) => `<option value="${v}"${+g.opts.timer === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="tog"><input type="checkbox" data-gm-opt="sound"${g.opts.sound ? ' checked' : ''}>Sounds</label>
         </div></section>

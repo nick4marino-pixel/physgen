@@ -54,7 +54,7 @@ function buildRetakes(r){
 
 /* Study guides: mild / medium / spicy, students choose some of each */
 async function studyGuideDialog(units){
-  const pool0 = S.bank.filter(q => !q.retired);
+  const pool0 = S.bank.filter(q => !q.retired && qPrac(q));
   let cur = units && units.length ? new Set(units) : new Set(S.gen[0] && S.gen[0].count ? S.gen[0].sections.flatMap(s => s.items.map(it => it.topic || 'General')) : []);
   if (!cur.size && teachUnit()) cur = new Set([teachUnit()]);
   const lv = (l, n, k) => `<div class="grid grid-cols-[90px_1fr_1fr] gap-2 items-end"><b class="pb-2">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</b>${F('Problems', `<input class="inp" type="number" min="0" max="30" id="sg-n-${l}" value="${n}">`)}${F('Students choose', `<input class="inp" type="number" min="0" max="30" id="sg-k-${l}" value="${k}">`)}</div>`;
@@ -118,7 +118,7 @@ function bellPick(pool, n){
   return out;
 }
 async function bellDialog(units){
-  const pool0 = S.bank.filter(q => !q.retired), spiral = units && units.length ? units[0] : (teachUnit() || '');
+  const pool0 = S.bank.filter(q => !q.retired && qPrac(q)), spiral = units && units.length ? units[0] : (teachUnit() || '');
   const given = new Set(); S.history.forEach(e => ((e.config || {}).selected || []).forEach(id => given.add(id)));
   const taught = new Set(pool0.filter(q => given.has(q.id)).map(q => q.topic || 'General'));
   const r = await modal({title:'Bell ringer', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Quick review problems with fresh numbers. Questions your classes got wrong, and units where they scored low, come up more often. Units are spread out.</p>

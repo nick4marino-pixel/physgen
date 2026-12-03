@@ -65,11 +65,11 @@ function bdPrefs(){
   if (!(+m.scale > 0)) m.scale = 1;
   return m;
 }
-function bdTopics(){ const c = {}; S.bank.forEach(q => { if (q.retired) return; const t = q.topic || 'General'; c[t] = (c[t] || 0) + 1; }); return Object.entries(c).sort((a, b) => unitSort(a[0], b[0])); }
+function bdTopics(){ const c = {}; S.bank.forEach(q => { if (q.retired || qTest(q)) return; const t = q.topic || 'General'; c[t] = (c[t] || 0) + 1; }); return Object.entries(c).sort((a, b) => unitSort(a[0], b[0])); }
 const bdLevel = () => levelOf({courseLevel:bdPrefs().course, levelSet:S.config.levelSet});
 function bdPool(){
   const m = bdPrefs(), T = new Set(m.topics), K = new Set(m.kinds), H = new Set(m.heat), L = bdLevel();
-  return S.bank.filter(q => !q.retired && T.has(q.topic || 'General') && K.has(bdKind(q.type)) && H.has(heatOf(q)) && levelHas(q.courseLevels, L));
+  return S.bank.filter(q => !q.retired && qPrac(q) && T.has(q.topic || 'General') && K.has(bdKind(q.type)) && H.has(heatOf(q)) && levelHas(q.courseLevels, L));
 }
 function bdCfg(){ const L = bdPrefs().course; return {g:S.config.g, courseLevel:L, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
 function bdInst(){
@@ -178,7 +178,7 @@ function bdChecks(name, list, on){ return list.map(([v, l, n, h]) => `<label cla
 function boardOpen(){
   if (BD.open) return;
   const m = bdPrefs(), topics = bdTopics();
-  const kindN = k => S.bank.filter(q => !q.retired && bdKind(q.type) === k).length, heatN = l => S.bank.filter(q => !q.retired && heatOf(q) === l).length;
+  const kindN = k => S.bank.filter(q => !q.retired && qPrac(q) && bdKind(q.type) === k).length, heatN = l => S.bank.filter(q => !q.retired && qPrac(q) && heatOf(q) === l).length;
   BD.open = true; BD.prevFocus = document.activeElement; BD.show = false;
   const root = $('#board-root');
   root.innerHTML = `<div class="board" role="dialog" aria-modal="true" aria-labelledby="bd-title">

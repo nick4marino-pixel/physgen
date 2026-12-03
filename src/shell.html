@@ -2830,6 +2830,48 @@ html.dk .cs-code{background:#1f2a44;border-color:#4b6cb7;color:#f5f5f7}
 @media (min-width:1600px) and (min-height:860px){.gate-card{zoom:1.25}}
 </style>
 <style id="polish">
+/* compare class levels */
+#lvc-root .lvc-back{position:fixed;inset:0;z-index:120;background:rgba(15,23,42,.45);display:grid;place-items:stretch;padding:2.5vh 2vw}
+.lvc-box{background:var(--bg,#f5f5f7);border-radius:20px;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.35);outline:none}
+html.dk .lvc-box{background:#111113}
+.lvc-head{position:sticky;top:0;z-index:2;display:flex;gap:16px;align-items:flex-start;justify-content:space-between;padding:18px 22px;background:inherit;border-bottom:1px solid var(--line)}
+.lvc-head h2{margin:0 0 4px;font-size:22px;font-weight:700;letter-spacing:-.02em}
+.lvc-head .help{max-width:80ch}
+.lvc-grid{display:grid;gap:0;padding:0 14px 20px}
+.lvc-row{display:grid;grid-template-columns:220px repeat(var(--n),minmax(0,1fr));gap:12px;padding:14px 8px;border-bottom:1px solid var(--line)}
+.lvc-hrow{position:sticky;top:var(--lvc-top,86px);z-index:1;background:inherit;padding-top:10px;padding-bottom:10px}
+.lvc-box .lvc-hrow{background:var(--bg,#f5f5f7)}
+html.dk .lvc-box .lvc-hrow{background:#111113}
+.lvc-h{font-weight:700;font-size:15px;display:flex;flex-direction:column}
+.lvc-h .help{font-weight:400;font-size:12px}
+.lvc-q{display:flex;gap:10px;align-items:flex-start}
+.lvc-q b{display:block;font-size:14px;line-height:1.3}
+.lvc-q .help{display:block;font-size:12px}
+.lvc-n{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:rgba(118,118,128,.14);font-size:12px;font-weight:700}
+.lvc-hint{display:grid;gap:3px;margin-top:8px;font-size:12px;color:var(--muted)}
+.lvc-hint textarea{font-size:13px}
+.lvc-cell{display:grid;gap:6px;align-content:start;min-width:0}
+.lvc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.lvc-parts{display:inline-flex;align-items:center;gap:4px}
+.lvc-pl{font-size:12px;color:var(--muted);margin-right:2px}
+.lvc-drop{margin-left:auto;font-size:12.5px}
+.lvc-ver{margin:0;font-size:12px;color:#9a3412}
+.lvc-paper .q-num{display:none}
+.lvc-paper{font-size:13px;padding:12px 14px !important;max-height:420px;overflow:auto;border-radius:12px}
+.lvc-off{display:grid;place-items:center;gap:8px;min-height:120px;border:1.5px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px;text-align:center;padding:12px}
+@media (max-width:900px){.lvc-row{grid-template-columns:1fr}.lvc-hrow{display:none}.lvc-cell::before{content:attr(data-l);font-weight:700}}
+
+/* tests-only questions */
+.chip.chip-test,.use-test{display:inline-flex;align-items:center;gap:3px;background:#fef2f2;color:#991b1b;border-radius:999px;font-weight:600}
+.use-test{font-size:11.5px;padding:1px 8px;margin-left:6px}
+html.dk .chip.chip-test,html.dk .use-test{background:#450a0a;color:#fecaca}
+.qg-use{margin-left:auto;margin-right:6px;font-size:11.5px;font-weight:500;color:var(--muted);white-space:nowrap}
+.use-box{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.use-box.on{border-color:#fecaca;background:#fffafa}
+html.dk .use-box.on{border-color:#7f1d1d;background:rgba(127,29,29,.14)}
+.use-box .seg{justify-self:start;align-self:flex-start;width:auto}
+.use-twin{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
 /* games page: a row of every kind of game, cards that say when a game was last played */
 .gm-newrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
 .gm-nk{align-items:center;min-height:64px}
@@ -3048,6 +3090,7 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
           <select class="inp" data-u="ftype" id="f-type" aria-label="Filter by type"></select>
           <select class="inp" data-u="ftopic" id="f-topic" aria-label="Filter by topic"></select>
           <select class="inp" data-u="flevel" id="f-level" aria-label="Filter by level"></select>
+          <select class="inp" data-u="fuse" id="f-use" aria-label="Filter by tests or practice"></select>
           <select class="inp" data-u="qsort" id="q-sort" aria-label="Sort questions"></select>
           <button class="btn sm ghost col-span-2" data-act="q-clear-filters" id="q-clear" hidden>Clear filters</button>
         </div></details>

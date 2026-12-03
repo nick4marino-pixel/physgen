@@ -2830,6 +2830,48 @@ html.dk .cs-code{background:#1f2a44;border-color:#4b6cb7;color:#f5f5f7}
 @media (min-width:1600px) and (min-height:860px){.gate-card{zoom:1.25}}
 </style>
 <style id="polish">
+/* compare class levels */
+#lvc-root .lvc-back{position:fixed;inset:0;z-index:120;background:rgba(15,23,42,.45);display:grid;place-items:stretch;padding:2.5vh 2vw}
+.lvc-box{background:var(--bg,#f5f5f7);border-radius:20px;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.35);outline:none}
+html.dk .lvc-box{background:#111113}
+.lvc-head{position:sticky;top:0;z-index:2;display:flex;gap:16px;align-items:flex-start;justify-content:space-between;padding:18px 22px;background:inherit;border-bottom:1px solid var(--line)}
+.lvc-head h2{margin:0 0 4px;font-size:22px;font-weight:700;letter-spacing:-.02em}
+.lvc-head .help{max-width:80ch}
+.lvc-grid{display:grid;gap:0;padding:0 14px 20px}
+.lvc-row{display:grid;grid-template-columns:220px repeat(var(--n),minmax(0,1fr));gap:12px;padding:14px 8px;border-bottom:1px solid var(--line)}
+.lvc-hrow{position:sticky;top:var(--lvc-top,86px);z-index:1;background:inherit;padding-top:10px;padding-bottom:10px}
+.lvc-box .lvc-hrow{background:var(--bg,#f5f5f7)}
+html.dk .lvc-box .lvc-hrow{background:#111113}
+.lvc-h{font-weight:700;font-size:15px;display:flex;flex-direction:column}
+.lvc-h .help{font-weight:400;font-size:12px}
+.lvc-q{display:flex;gap:10px;align-items:flex-start}
+.lvc-q b{display:block;font-size:14px;line-height:1.3}
+.lvc-q .help{display:block;font-size:12px}
+.lvc-n{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;border-radius:8px;background:rgba(118,118,128,.14);font-size:12px;font-weight:700}
+.lvc-hint{display:grid;gap:3px;margin-top:8px;font-size:12px;color:var(--muted)}
+.lvc-hint textarea{font-size:13px}
+.lvc-cell{display:grid;gap:6px;align-content:start;min-width:0}
+.lvc-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.lvc-parts{display:inline-flex;align-items:center;gap:4px}
+.lvc-pl{font-size:12px;color:var(--muted);margin-right:2px}
+.lvc-drop{margin-left:auto;font-size:12.5px}
+.lvc-ver{margin:0;font-size:12px;color:#9a3412}
+.lvc-paper .q-num{display:none}
+.lvc-paper{font-size:13px;padding:12px 14px !important;max-height:420px;overflow:auto;border-radius:12px}
+.lvc-off{display:grid;place-items:center;gap:8px;min-height:120px;border:1.5px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13px;text-align:center;padding:12px}
+@media (max-width:900px){.lvc-row{grid-template-columns:1fr}.lvc-hrow{display:none}.lvc-cell::before{content:attr(data-l);font-weight:700}}
+
+/* tests-only questions */
+.chip.chip-test,.use-test{display:inline-flex;align-items:center;gap:3px;background:#fef2f2;color:#991b1b;border-radius:999px;font-weight:600}
+.use-test{font-size:11.5px;padding:1px 8px;margin-left:6px}
+html.dk .chip.chip-test,html.dk .use-test{background:#450a0a;color:#fecaca}
+.qg-use{margin-left:auto;margin-right:6px;font-size:11.5px;font-weight:500;color:var(--muted);white-space:nowrap}
+.use-box{display:grid;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.use-box.on{border-color:#fecaca;background:#fffafa}
+html.dk .use-box.on{border-color:#7f1d1d;background:rgba(127,29,29,.14)}
+.use-box .seg{justify-self:start;align-self:flex-start;width:auto}
+.use-twin{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
 /* games page: a row of every kind of game, cards that say when a game was last played */
 .gm-newrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
 .gm-nk{align-items:center;min-height:64px}
@@ -3048,6 +3090,7 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
           <select class="inp" data-u="ftype" id="f-type" aria-label="Filter by type"></select>
           <select class="inp" data-u="ftopic" id="f-topic" aria-label="Filter by topic"></select>
           <select class="inp" data-u="flevel" id="f-level" aria-label="Filter by level"></select>
+          <select class="inp" data-u="fuse" id="f-use" aria-label="Filter by tests or practice"></select>
           <select class="inp" data-u="qsort" id="q-sort" aria-label="Sort questions"></select>
           <button class="btn sm ghost col-span-2" data-act="q-clear-filters" id="q-clear" hidden>Clear filters</button>
         </div></details>
@@ -3559,8 +3602,12 @@ function diagramSVG(id, ctx){
 
 /* ---------- Question model ---------- */
 const uid = () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// A question tagged for tests only: the test generator (tests and retakes) can use it, nothing a student practices with can
+const qTest = q => !!q && q.use === 'test';
+const qPrac = q => !!q && q.use !== 'test';
 function normalizeQuestion(raw){
   const q = Object.assign({}, raw || {});
+  if (q.use !== 'test') delete q.use;
   q.id = q.id ? String(q.id) : uid();
   if (!TYPES.includes(q.type)) q.type = 'numerical';
   q.title = q.title ?? 'Untitled question'; q.topic = q.topic ?? 'General'; q.stem = q.stem ?? '';
@@ -3956,6 +4003,7 @@ function pickTarget(pool, target, ptsOf, rng){
 // Edits made for one test only live in cfg.overrides and replace the bank's copy for that test.
 function applyOverrides(bank, cfg){ const o = cfg && cfg.overrides; if (!o || typeof o !== 'object' || !Object.keys(o).length) return bank; return bank.map(q => o[q.id] ? normalizeQuestion(Object.assign({}, o[q.id], {id:q.id})) : q); }
 function generateAll(bank, cfg){
+  if ((cfg.docType || 'test') !== 'test') bank = bank.filter(qPrac); // homework and review sheets are practice
   bank = applyOverrides(bank, cfg);
   const nv = Math.max(1, Math.min(6, Math.floor(+cfg.versions || 1)));
   const used = {}; // rolls already used per question, so versions get different numbers
@@ -4649,8 +4697,8 @@ const solLit = s => { const m = /^([-+]?[\d.]+)e([-+]?\d+)$/i.exec(String(s).tri
 // Show only some parts of a problem (a relay's part switches). The hidden parts still count: later parts use their
 // answers, and a shown part's worked solution starts with the hidden steps it needs.
 function instKeepParts(inst, keep){
-  const all = inst.allParts || inst.parts || [], vis = all.filter(keep);
-  if (!vis.length || vis.length === all.length) return inst;
+  const all = inst.allParts || inst.parts || [], shown = inst.parts || all, vis = shown.filter(keep); // narrows what is shown (a class level may already hide parts)
+  if (!vis.length || vis.length === shown.length) return inst;
   inst.allParts = all; inst.parts = vis; vis.forEach((p, i) => { p.label = String.fromCharCode(97 + i); });
   if (vis.every(p => p.points !== '')) inst.points = vis.reduce((a, p) => a + p.points, 0);
   delete inst.__sol; return inst;
@@ -10532,21 +10580,22 @@ function renderFilters(){
   if (S.ui.ftopic && !topics.includes(S.ui.ftopic)) S.ui.ftopic = '';
   $('#f-topic').innerHTML = `<option value="">All topics</option>` + topics.map(t => `<option value="${esc(t)}"${S.ui.ftopic === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   $('#f-level').innerHTML = `<option value="">All levels</option>` + LEVELS.map(l => `<option value="${l}"${S.ui.flevel === l ? ' selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('') + `<option value="none"${S.ui.flevel === 'none' ? ' selected' : ''}>No level</option>`;
+  const fu = $('#f-use'); if (fu) fu.innerHTML = [['', 'Tests and practice'], ['test', 'Tests only'], ['prac', 'Practice (everything)']].map(([v, l]) => `<option value="${v}"${(S.ui.fuse || '') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-search').value = S.ui.search || '';
-  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
+  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['use', 'Tests or practice'], ['none', 'None']].map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-sort').innerHTML = [['', 'Sort: bank order'], ['title', 'Sort: title A–Z'], ['pts', 'Sort: most points'], ['level', 'Sort: heat, mild first']].map(([v, l]) => `<option value="${v}"${(S.ui.qsort || '') === v ? ' selected' : ''}>${l}</option>`).join('');
 }
 function filteredBank(){
   const s = (S.ui.search || '').toLowerCase();
-  return S.bank.filter(q => (!S.ui.ftype || (S.ui.ftype === 'graph' ? !!(q.data && q.data.on) : q.type === S.ui.ftype)) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !heatOf(q) : heatOf(q) === S.ui.flevel)) &&
+  return S.bank.filter(q => (!S.ui.ftype || (S.ui.ftype === 'graph' ? !!(q.data && q.data.on) : q.type === S.ui.ftype)) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !heatOf(q) : heatOf(q) === S.ui.flevel)) && (!S.ui.fuse || (S.ui.fuse === 'test') === qTest(q)) &&
     (!s || [q.title, q.topic, q.stem, q.standards, q.chapters, q.from && q.from.by].join(' ').toLowerCase().includes(s)));
 }
 const plainText = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\[\[([\s\S]*?)\]\]/g, '___').replace(/\s+/g, ' ').trim();
 const markHit = (text, q) => { const e = esc(text); if (!q) return e; const i = text.toLowerCase().indexOf(q); if (i < 0) return e; return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); };
-function qGroupKey(q, g){ if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
+function qGroupKey(q, g){ if (g === 'use') return qTest(q) ? 'Tests only' : 'Practice and tests'; if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
 function qItemHTML(q, g, srch){
   const pts = questionPoints(q), im = q.image || {}, prev = plainText(q.stem);
-  const fam = famSize(q), flags = (fam > 1 ? `<span class="chip chip-fam" title="${fam} versions of this problem: mild, medium or spicy">${ico('pepper', 11)}${fam}</span>` : '') + (q.from ? `<span class="chip chip-from" title="Shared by ${esc(fromName(q.from))}${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}">${ico('users', 11)}${esc(fromName(q.from).length > 18 ? fromName(q.from).slice(0, 17) + '…' : fromName(q.from))}</span>` : '') + (flagCount(q.id) ? `<span class="chip chip-flag" title="${flagCount(q.id)} open mistake report${flagCount(q.id) === 1 ? '' : 's'} from students">${ico('flag', 11)}${flagCount(q.id)}</span>` : '') + (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
+  const fam = famSize(q), flags = (qTest(q) ? '<span class="chip chip-test" title="Only the test generator uses this question">Tests only</span>' : '') + (fam > 1 ? `<span class="chip chip-fam" title="${fam} versions of this problem: mild, medium or spicy">${ico('pepper', 11)}${fam}</span>` : '') + (q.from ? `<span class="chip chip-from" title="Shared by ${esc(fromName(q.from))}${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}">${ico('users', 11)}${esc(fromName(q.from).length > 18 ? fromName(q.from).slice(0, 17) + '…' : fromName(q.from))}</span>` : '') + (flagCount(q.id) ? `<span class="chip chip-flag" title="${flagCount(q.id)} open mistake report${flagCount(q.id) === 1 ? '' : 's'} from students">${ico('flag', 11)}${flagCount(q.id)}</span>` : '') + (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
     + (im.mode === 'template' || im.mode === 'graph' ? '<span class="qic" title="Live diagram" aria-label="Live diagram">' + ico('diagram', 13) + '</span>' : (im.mode === 'upload' || im.mode === 'url') && im.src ? '<span title="Has a picture" aria-label="Has a picture" class="qic">' + ico('image', 13) + '</span>' : '');
   return `<button class="qitem" data-act="sel-q" data-id="${esc(q.id)}" aria-current="${q.id === S.ui.selId}" tabindex="${q.id === S.ui.selId ? 0 : -1}">
     <span class="qt">${markHit(q.title || 'Untitled question', srch)}</span>${prev ? `<span class="qprev">${markHit(prev.length > 140 ? prev.slice(0, 140) + '…' : prev, srch)}</span>` : ''}
@@ -10554,7 +10603,7 @@ function qItemHTML(q, g, srch){
 }
 function renderSidebar(){
   let list = filteredBank(); const g = S.ui.qgroup || 'topic', srch = (S.ui.search || '').toLowerCase().trim(), sort = S.ui.qsort || '';
-  const nf = ['ftype', 'ftopic', 'flevel'].filter(k => S.ui[k]).length; const fc = $('#q-fcount'); if (fc) fc.textContent = nf ? String(nf) : ''; const cl = $('#q-clear'); if (cl) cl.hidden = !nf;
+  const nf = ['ftype', 'ftopic', 'flevel', 'fuse'].filter(k => S.ui[k]).length; const fc = $('#q-fcount'); if (fc) fc.textContent = nf ? String(nf) : ''; const cl = $('#q-clear'); if (cl) cl.hidden = !nf;
   if (sort === 'title') list = list.slice().sort((a, b) => String(a.title).localeCompare(String(b.title)));
   else if (sort === 'pts') list = list.slice().sort((a, b) => questionPoints(b) - questionPoints(a));
   else if (sort === 'level') list = list.slice().sort((a, b) => LEVELS.indexOf(heatOf(a)) - LEVELS.indexOf(heatOf(b)));
@@ -10566,7 +10615,7 @@ function renderSidebar(){
     const groups = new Map(); list.forEach(q => { const k = qGroupKey(q, g); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
     let keys = [...groups.keys()]; if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => (g === 'src' ? (b === 'Your questions') - (a === 'Your questions') : 0) || /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
     box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
-      return `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
+      return `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}${(() => { if (g === 'use') return ''; const nt = groups.get(k).filter(qTest).length; return nt ? `<span class="qg-use" title="${nt} for tests only, ${groups.get(k).length - nt} for practice and tests">${nt} test · ${groups.get(k).length - nt} practice</span>` : ''; })()}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
   }
   if (!$('.qitem[tabindex="0"]', box)){ const f = $('.qgrp-body:not([hidden]) .qitem', box); if (f) f.tabIndex = 0; }
   const cur = $('.qitem[aria-current=true]', box); if (cur && S.ui.qScrollSel){ S.ui.qScrollSel = false; cur.scrollIntoView({block:'nearest'}); }
@@ -10685,6 +10734,7 @@ function editorCardsHTML(q, inline){
     ${F('Textbook chapter (optional)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
     <datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
+    ${useHTML(q)}
     ${lvlHintHTML(q)}
     ${stemHelpHTML(q)}
   </div></div>`;
@@ -10814,6 +10864,13 @@ function editorCardsHTML(q, inline){
     ${F('Teacher note or explanation (shown in the rubric)', T('explanation', q.explanation, 2))}</div></div>`;
   return h;
 }
+// Tests only, or everywhere (practice sets, homework, study guides, games and tests)
+function useHTML(q){
+  const t = qTest(q), twin = q.twinOf && S.bank.find(x => x.id === q.twinOf), twins = S.bank.filter(x => x.twinOf === q.id);
+  return `<div class="use-box${t ? ' on' : ''}"><div class="fld"><span class="fld-l">Where students see it</span><div class="seg" role="group" aria-label="Where this question can be used"><button data-act="q-use" data-v="" aria-pressed="${!t}">Practice and tests</button><button data-act="q-use" data-v="test" aria-pressed="${t}">Tests only</button></div>
+    <span class="help">${t ? 'Only the test generator (tests and retakes) uses it. Practice sets, homework, study guides, review games and student links leave it out, so students see it for the first time on a test.' : 'Any part of PhysGen can use it: tests, practice sets, homework, study guides and review games.'}</span></div>
+    ${t ? `<div class="use-twin"><button class="btn sm" data-act="q-twin" data-id="${esc(q.id)}" title="A practice copy students can use, with a new setup and numbers">Make a practice twin…</button>${twins.map(x => `<button class="linkbtn" data-act="sel-q" data-id="${esc(x.id)}">Twin: ${esc(x.title)}</button>`).join(' ')}</div>` : twin ? `<div class="use-twin help">Practice twin of <button class="linkbtn" data-act="sel-q" data-id="${esc(twin.id)}">${esc(twin.title)}</button></div>` : ''}</div>`;
+}
 function lvlHintHTML(q){
   return `<details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${(q.courseLevels || []).length ? esc(q.courseLevels.map(k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''}${String(q.hint || '').trim() ? (q.courseLevels || []).length ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
       <div class="fld"><span class="fld-l">Use this question for</span><div class="seg" role="group" aria-label="Class levels for this question">${COURSE_LEVELS.map(([k]) => `<button data-act="q-lvl" data-l="${k}" aria-pressed="${levelHas(q.courseLevels, {key:k})}">${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</button>`).join('')}</div><span class="help">All on means every level. “All levels” tests always include it.</span></div>
@@ -10837,6 +10894,7 @@ function basicsInlineHTML(q, topics, partPts){
     <div class="grid grid-cols-[1.4fr_1fr] gap-2">${F('PA STEELS standards', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}${F('Textbook chapter', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6"'))}</div>
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div><datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${heatNoteHTML(q)}
+    ${useHTML(q)}
     ${lvlHintHTML(q)}
     ${stemHelpHTML(q)}
   </div></div>`;
@@ -11047,6 +11105,7 @@ function renderToolbar(){
     <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Answer sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}">${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
     <select class="inp" id="tb-level" aria-label="Class level" title="Make this test for Regular, Honors or AP. Each level gets its own numbers, key and grades." style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px">${[['', 'All levels'], ...COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name])].map(([k, l]) => `<option value="${k}"${(S.config.courseLevel || '') === k ? ' selected' : ''}>${esc(k ? l + ' level' : l)}</option>`).join('')}</select>
+    <button class="btn sm" data-act="lvc-doc" title="See this ${esc(docName(S.config).toLowerCase())} as Regular, Honors and AP side by side, and change which parts each level gets">Compare levels</button>
     <span class="flex gap-2 ml-auto flex-wrap items-center">
       ${rrMenuHTML(cv)}
       ${hidden ? '<button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>' : ''}
@@ -11198,13 +11257,16 @@ function setCourseLevel(k){
 }
 const ACT = {
   ws:b => setWs(b.dataset.ws),
+  'q-use':b => { const q = curQ(); if (!q) return; if (b.dataset.v === 'test') q.use = 'test'; else delete q.use; afterBankChange(true); toast(q.use ? 'Tests only. Practice, homework, study guides and games will leave it out.' : 'Practice and tests', 'success'); },
+  'q-twin':b => twinDialog(b.dataset.id),
+  'lvc-doc':() => { if (S.dirty) regen(); lvcOpen({doc:true, noun:(S.config.docType || 'test') === 'test' ? 'tests' : (S.config.docType === 'homework' ? 'homework sets' : 'review sheets'), title:S.config.title || docName(S.config)}); },
   'q-lvl':b => { const q = curQ(); if (!q) return; const a = toggleLvl(q.courseLevels, b.dataset.l); if (!a) return; q.courseLevels = a; afterBankChange(true); },
   'part-lvl':b => { const q = curQ(); if (!q || !q.parts) return; const p = q.parts[+b.dataset.i]; const a = toggleLvl(p.levels, b.dataset.l); if (!a) return; p.levels = a; afterBankChange(true); },
   'sel-q':b => { const keep = document.activeElement === b; selectQ(b.dataset.id, keep); },
   'q-step':b => stepQ(+b.dataset.d),
   'q-group-toggle':b => { S.ui.qcol = isObj(S.ui.qcol) ? S.ui.qcol : {}; const k = b.dataset.k; if (S.ui.qcol[k]) delete S.ui.qcol[k]; else S.ui.qcol[k] = 1; renderSidebar(); saveSoon(); const nb = $(`#q-list .qgroup[data-k="${CSS.escape(k)}"]`); if (nb) nb.focus(); },
   'q-collapse-all':() => { const g = S.ui.qgroup || 'topic', ks = $$('#q-list .qgroup').map(b => b.dataset.k); const anyOpen = $$('#q-list .qgroup[aria-expanded=true]').length; S.ui.qcol = {}; if (anyOpen) ks.forEach(k => { S.ui.qcol[k] = 1; }); renderSidebar(); saveSoon(); },
-  'q-clear-filters':() => { S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; renderFilters(); renderSidebar(); saveSoon(); },
+  'q-clear-filters':() => { S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; S.ui.fuse = ''; renderFilters(); renderSidebar(); saveSoon(); },
   'add-q':() => { const q = newQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); const t = $('#ed-title'); if (t){ t.focus(); t.select(); } toast('Question added'); },
   'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); delete c.from; delete c.family; c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
   'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
@@ -15241,11 +15303,11 @@ const shortSec = (s, i) => String(s.title || '').trim() || (pkSecs(S.config).len
 function pkRowHTML(q){
   const v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], it = v && v.sections.flatMap(x => x.items).find(x => x.id === q.id || x.srcId === q.id);
   const alt = it && it.id !== q.id ? S.bank.find(x => x.id === it.id) : null, LV = alt && levelOf(S.config), hq = alt || q; // the version this level prints
-  const pts = it ? it.points : questionPoints(q), retired = q.retired; // what it is worth on this test
-  return `<li class="pk-row${retired ? ' off' : ''}" data-pk-drag="test" data-id="${esc(q.id)}">
+  const pts = it ? it.points : questionPoints(q), retired = q.retired, gone = qTest(q) && !pkTestDoc(); // what it is worth on this test
+  return `<li class="pk-row${retired || gone ? ' off' : ''}" data-pk-drag="test" data-id="${esc(q.id)}">
     <button class="pk-grip" data-pk-key="${esc(q.id)}" aria-label="Move “${esc(q.title)}”. Use the up and down arrow keys." title="Drag to move">${PK_IC.grip}</button>
     <button class="pk-row-t" data-act="pk-goto" data-id="${esc(q.id)}" title="Show it on the preview">${esc(q.title || 'Untitled question')}</button>
-    ${retired ? '<span class="pk-chip">retired</span>' : ''}${alt ? `<span class="pk-rh pk-alt pk-ht-${heatLv(alt)}" role="img" title="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}" aria-label="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}">${LEVEL_ICON[heatLv(alt)]}</span>` : heatOf(hq) ? `<span class="pk-rh pk-ht-${heatOf(hq)}" role="img" title="${esc(pkHeatTitle(hq))}" aria-label="${esc(pkHeatTitle(hq))}">${LEVEL_ICON[heatOf(hq)]}</span>` : ''}<span class="pk-type t-${esc(q.data && q.data.on ? 'graph' : q.type)}">${q.data && q.data.on ? 'Graph' : PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
+    ${retired ? '<span class="pk-chip">retired</span>' : ''}${gone ? `<span class="pk-chip" title="${esc(docName(S.config))} is practice, so this tests-only question is left out">tests only: left out</span>` : ''}${alt ? `<span class="pk-rh pk-alt pk-ht-${heatLv(alt)}" role="img" title="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}" aria-label="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}">${LEVEL_ICON[heatLv(alt)]}</span>` : heatOf(hq) ? `<span class="pk-rh pk-ht-${heatOf(hq)}" role="img" title="${esc(pkHeatTitle(hq))}" aria-label="${esc(pkHeatTitle(hq))}">${LEVEL_ICON[heatOf(hq)]}</span>` : ''}<span class="pk-type t-${esc(q.data && q.data.on ? 'graph' : q.type)}">${q.data && q.data.on ? 'Graph' : PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
     <button class="pk-x" data-act="pk-remove" data-id="${esc(q.id)}" aria-label="Take “${esc(q.title)}” off the test" title="Take off the test">${PK_IC.x}</button></li>`;
 }
 function pkBrowseHTML(){
@@ -15294,12 +15356,15 @@ function pkAddMany(ids){
   return add.length;
 }
 const pkFamOn = () => { const sel = new Set(S.config.selected || []); return new Set(S.bank.filter(q => q.family && sel.has(q.id)).map(q => q.family)); };
+const pkTestDoc = () => (S.config.docType || 'test') === 'test';
+const pkUseTag = q => qTest(q) ? `<span class="use-test" title="Only the test generator uses this question. Practice sets, homework, study guides and games leave it out.">Tests only</span>` : '';
 const pkOnTest = (q, sel, fam) => sel.has(q.id) || !!(q.family && fam.has(q.family)); // this problem, or another version of it
 function pkMatches(){
   const u = pkUI(), sel = new Set(S.config.selected || []), famOn = u.hide ? pkFamOn() : null;
   const words = String(u.q || '').toLowerCase().split(/\s+/).filter(Boolean);
   return S.bank.filter(q => {
     if (q.retired && !sel.has(q.id)) return false;
+    if (qTest(q) && !pkTestDoc() && !sel.has(q.id)) return false; // homework and review sheets are practice
     if (u.topic && (q.topic || 'No topic') !== u.topic) return false;
     if (u.type === 'graph' ? !(q.data && q.data.on) : u.type && q.type !== u.type) return false;
     if (u.level && heatOf(q) !== u.level) return false;
@@ -15318,7 +15383,7 @@ function pkCardHTML(q, on){
   const open = PK.open.has(q.id), pts = questionPoints(q), used = typeof usedCount === 'function' ? usedCount(q.id) : 0;
   return `<article class="pk-card t-${esc(q.type)}${open ? ' open' : ''}${on ? ' on' : ''}" data-pk-drag="bank" data-id="${esc(q.id)}">
     <div class="pk-card-h"><span class="pk-grip" aria-hidden="true">${PK_IC.grip}</span>
-      <button class="pk-card-t" data-act="pk-toggle" data-id="${esc(q.id)}" aria-expanded="${open}">${PK_IC.chev}<span class="pk-card-tt">${esc(q.title || 'Untitled question')}</span><span class="pk-card-m">${pkHeatTag(q)}<span class="pk-card-mt">${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${used ? ` · used ${used}×` : ''}${!on && q.family && pkFamOn().has(q.family) ? ' · another version is on the test' : famSize(q) > 1 ? ` · ${famSize(q)} versions` : ''}</span></span></button>
+      <button class="pk-card-t" data-act="pk-toggle" data-id="${esc(q.id)}" aria-expanded="${open}">${PK_IC.chev}<span class="pk-card-tt">${esc(q.title || 'Untitled question')}</span><span class="pk-card-m">${pkHeatTag(q)}${pkUseTag(q)}<span class="pk-card-mt">${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${used ? ` · used ${used}×` : ''}${!on && q.family && pkFamOn().has(q.family) ? ' · another version is on the test' : famSize(q) > 1 ? ` · ${famSize(q)} versions` : ''}</span></span></button>
       <button class="pk-add${on ? ' on' : ''}" data-act="${on ? 'pk-remove' : 'pk-add'}" data-id="${esc(q.id)}" aria-label="${on ? `Take “${esc(q.title)}” off the test` : `Add “${esc(q.title)}” to the test`}">${on ? PK_IC.check + 'On test' : PK_IC.plus + 'Add'}</button></div>
     ${open ? `<div class="pk-card-b">${pkPreviewHTML(q)}</div>` : ''}</article>`;
 }
@@ -16220,7 +16285,7 @@ const gmList = () => (S.games = Array.isArray(S.games) ? S.games : []);
 const gmCur = () => gmList().find(g => g.id === S.ui.gameId) || null;
 const gmById = id => gmList().find(g => g.id === id) || null;
 const gmPts = (g, r) => (r + 1) * (+g.opts.step || 100);
-const gmQ = t => t && t.q ? S.bank.find(q => q.id === t.q) || null : null;
+const gmQ = t => { const q = t && t.q ? S.bank.find(q => q.id === t.q) || null : null; return qTest(q) ? null : q; };
 function gmNorm(g){
   g.opts = Object.assign({timer:30, step:100, doubles:1, lose:false, quick:true, finish:12, sound:true}, g.opts || {});
   g.rows = Math.max(3, Math.min(6, Math.round(+g.rows) || 5));
@@ -16232,7 +16297,7 @@ function gmNorm(g){
   return g;
 }
 function gmFits(q, quick){
-  if (!q || q.retired || !GM_TYPES.includes(q.type) || (q.data && q.data.on)) return false;
+  if (!q || q.retired || qTest(q) || !GM_TYPES.includes(q.type) || (q.data && q.data.on)) return false;
   if (!quick) return true;
   if (q.type === 'short-answer' || (q.type === 'numerical' && (q.parts || []).length > 2) || (q.type === 'fill-blank' && (String(q.stem || '').match(/\[\[/g) || []).length > 2)) return false;
   return String(q.stem || '').replace(/<[^>]+>/g, '').length <= 300;
@@ -16361,6 +16426,7 @@ function gmEditorHTML(g){
           <label class="fld"><span class="fld-l">Rows (easy to hard)</span><select class="inp" data-gm-opt="rows">${[3, 4, 5, 6].map(v => `<option value="${v}"${g.rows === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
           <label class="fld"><span class="fld-l">Points per row</span><select class="inp" data-gm-opt="step">${[[100, '100, 200, 300…'], [10, '10, 20, 30…'], [1, '1, 2, 3…']].map(([v, l]) => `<option value="${v}"${+o.step === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           ${g.mode === 'board' ? `<label class="fld"><span class="fld-l">Double-point tiles</span><select class="inp" data-gm-opt="doubles">${[0, 1, 2, 3].map(v => `<option value="${v}"${+o.doubles === v ? ' selected' : ''}>${v ? v + ' hidden' : 'None'}</option>`).join('')}</select></label>` : ''}
+          ${gmLevelHTML(g)}
           ${g.mode === 'race' ? `<label class="fld"><span class="fld-l">Finish line</span><select class="inp" data-gm-opt="finish">${[8, 10, 12, 15, 20].map(v => `<option value="${v}"${+o.finish === v ? ' selected' : ''}>${v} steps</option>`).join('')}</select></label>` : ''}
         </div>
         <div class="flex flex-wrap gap-x-5 gap-y-2">
@@ -16474,6 +16540,7 @@ document.addEventListener('change', e => {
   const el = e.target; if (!el.closest || !el.closest('#games-root')) return; const g = gmCur(); if (!g) return;
   const k = el.dataset.gmOpt;
   if (k === 'rows'){ g.rows = +el.value; gmNorm(g); gmSave(g); renderGames(); return; }
+  if (k === 'level'){ g.opts.level = el.value; if (!g.opts.level) delete g.opts.level; gmSave(g); renderGames(); toast(g.opts.level ? `The game shows the parts and hints for ${el.selectedOptions[0].textContent}` : 'The game shows every part', 'success'); return; }
   if (k){ g.opts[k] = el.type === 'checkbox' ? el.checked : +el.value; gmSave(g); if (k === 'step') renderGames(); return; }
   if (el.dataset.gmKind != null){ const c = g.cats[+el.dataset.gmKind]; if (c){ const old = (GM_KINDS.find(k => k[0] === c.kind) || [])[1]; c.kind = el.value; const nw = (GM_KINDS.find(k => k[0] === c.kind) || [])[1]; if (nw && c.name === old) c.name = nw; gmSave(g); renderGames(); } return; }
   if (el.dataset.gmTopic != null){ const c = g.cats[+el.dataset.gmTopic]; if (c){ const old = c.topic; c.topic = el.value; if (!old || c.name === old || /^Category \d+$/.test(c.name)) c.name = el.value || c.name; gmSave(g); renderGames(); } }
@@ -16604,7 +16671,10 @@ async function gmExportDialog(g, to){
 }
 
 /* ---------- Play on the projector ---------- */
-function gmCfg(){ return {g:S.config.g, courseLevel:S.config.courseLevel || '', levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
+// A game plays at its own class level (Regular, Honors, AP: which parts and hints show), or with every part when none is set
+const gmLevel = g => { g = g || (GM.play && GM.play.g) || gmCur(); const v = g && g.opts && g.opts.level; return COURSE_LEVELS.some(([k]) => k === v) ? v : ''; };
+function gmLevelHTML(g, help){ const v = gmLevel(g); return `<label class="fld"><span class="fld-l">Class level</span><select class="inp" data-gm-opt="level" title="${esc(help || 'Which parts and hints the game shows. Set parts for each level in the question editor.')}"><option value=""${v ? '' : ' selected'}>Every part (no level)</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${v === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k)}</option>`).join('')}</select></label>`; }
+function gmCfg(g){ return {g:S.config.g, courseLevel:gmLevel(g), levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
 function gpOrder(g){ const out = []; for (let r = 0; r < g.rows; r++) g.cats.forEach((cat, c) => { const t = cat.tiles[r]; if (t && (t.c || gmQ(t))) out.push({t, c, r}); }); return out; }
 function gpInst(t, key){
   if (t.c) return null; const q = gmQ(t); if (!q) return null;
@@ -16957,7 +17027,7 @@ const rlSeed = () => Math.random().toString(36).slice(2, 8);
 const rlTeams = n => Array.from({length:Math.max(2, Math.min(8, n))}, (_, i) => ({name:'Group ' + (i + 1), color:RL_COLORS[i % RL_COLORS.length]}));
 const rlOrd = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const rlHasPic = q => !!(q && q.image && q.image.mode && q.image.mode !== 'none');
-const rlFits = q => !!q && !q.retired && q.type === 'numerical' && !(q.data && q.data.on) && (q.parts || []).length > 0;
+const rlFits = q => !!q && !q.retired && !qTest(q) && q.type === 'numerical' && !(q.data && q.data.on) && (q.parts || []).length > 0;
 const rlQ = (g, i) => { const x = g.relay.items[i], q = x && S.bank.find(b => b.id === x.q); return rlFits(q) ? rlWithEd(q, x.ed) : null; };
 // The relay's own wording for a problem, laid over the bank question (same id, so the same numbers)
 function rlWithEd(q, ed){
@@ -17011,7 +17081,7 @@ function rlMake(name, topics, n, groups){
 function rlInst(g, i, seed){
   const x = g.relay.items[i], q = rlQ(g, i); if (!q) return null;
   const occ = g.relay.items.slice(0, i).filter(y => y.q === x.q).length;
-  let inst; try { inst = instantiate(q, mulberry32(seedHash((seed || g.relay.seed) + '|' + q.id + '|' + occ)), gmCfg()); } catch { return null; }
+  let inst; try { inst = instantiate(q, mulberry32(seedHash((seed || g.relay.seed) + '|' + q.id + '|' + occ)), gmCfg(g)); } catch { return null; }
   if (!inst || !Array.isArray(inst.parts) || !inst.parts.length) return null;
   const off = new Set(x.off || []); if (off.size) instKeepParts(inst, p => !off.has(p.label0 || p.label));
   inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; return inst;
@@ -17103,7 +17173,7 @@ async function rlAddDialog(g){
 async function rlPreview(g, i){
   const inst = rlInst(g, i); if (!inst) return;
   await modal({title:`Problem ${i + 1}: ${inst.title || 'Untitled'}`, wide:true,
-    body:`<div class="rl-prev"><div class="paper mini rl-prev-paper" style="${rlPaperVars()}">${questionHTML(inst, gmCfg(), 'exam')}</div><div class="rl-prev-sol" style="${rlPaperVars()}"><div class="rl-sl">Solution with these numbers</div>${rlSolHTML(inst, true)}</div></div>`,
+    body:`<div class="rl-prev"><div class="paper mini rl-prev-paper" style="${rlPaperVars()}">${questionHTML(inst, gmCfg(g), 'exam')}</div><div class="rl-prev-sol" style="${rlPaperVars()}"><div class="rl-sl">Solution with these numbers</div>${rlSolHTML(inst, true)}</div></div>`,
     actions:[{label:'Edit…', value:'edit'}, {label:'Close', kind:'primary', value:true}]}).then(v => v === 'edit' ? rlEditDialog(g, i) : null);
 }
 // Edit a problem's wording from the relay: just for this relay (kept with the relay) or in the bank (every test and game gets it)
@@ -17142,7 +17212,7 @@ async function rlEditDialog(g, i, x = g.relay.items[i], word = 'relay'){
 }
 // The teacher's key: every problem with the numbers the game will use, and its worked solution
 function rlPrintKey(g){
-  gmNorm(g); const cfg = gmCfg(), rows = [];
+  gmNorm(g); const cfg = gmCfg(g), rows = [];
   g.relay.items.forEach((x, i) => { const inst = rlInst(g, i); if (inst) rows.push(`<section class="rl-kq"><h3>${rows.length + 1}. ${esc(inst.title || 'Problem')}</h3>${questionHTML(inst, cfg, 'exam')}<div class="rl-ksol">${rlSolHTML(inst, true)}</div></section>`); });
   if (!rows.length){ toast('Add some problems first', 'error'); return; }
   doPrint(`<div class="paper rl-key-paper" style="${rlPaperVars()}"><header class="rl-kh"><h2>${esc(g.name)}: answer key</h2><p>Numbers set ${g.relay.set} · ${rows.length} problem${rows.length === 1 ? '' : 's'} · Printed ${esc(new Date().toLocaleDateString())}</p></header>${rows.join('')}</div>`, []);
@@ -17192,6 +17262,7 @@ function rlEditorHTML(g){
             <label class="fld"><span class="fld-l">Helping another group</span><input class="inp" type="number" min="0" max="5000" step="${r.scale}" data-rl-opt="help" value="${r.help}" aria-describedby="rl-help-h"></label>
           </div>
           <span class="help" id="rl-help-h">Set the bonus to 0 to turn it off.</span>
+          ${gmLevelHTML(g, 'Which parts the problems show. Set parts for each level in the question editor.')}
           <label class="fld"><span class="fld-l">Time on each problem</span><select class="inp" data-rl-opt="timer">${RL_TIMES.map(([v, l]) => `<option value="${v}"${+g.opts.timer === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           <label class="tog"><input type="checkbox" data-gm-opt="sound"${g.opts.sound ? ' checked' : ''}>Sounds</label>
         </div></section>
@@ -17823,7 +17894,7 @@ function busRank(gs){ return gs.map((g, i) => ({g, i})).sort((a, b) => (a.g.fin 
 const busDeck = (id, g, n) => shuffle(Array.from({length:n}, (_, i) => i), mulberry32(seedHash(id + '|deck|' + g) >>> 0));
 const busFmtStops = v => (Math.round(v * 2) / 2).toString().replace(/\.5$/, '½').replace(/^0½$/, '½');
 // Questions a student page can check: everything but written answers (and the written parts of calculations)
-function busFits(q){ if (!q || q.retired || q.type === 'short-answer' || (q.data && q.data.on)) return false; if (q.type === 'numerical') return (q.parts || []).some(p => p && p.kind !== 'short'); return TYPES.includes(q.type); }
+function busFits(q){ if (!q || q.retired || qTest(q) || q.type === 'short-answer' || (q.data && q.data.on)) return false; if (q.type === 'numerical') return (q.parts || []).some(p => p && p.kind !== 'short'); return TYPES.includes(q.type); }
 function busClean(q, off){
   const c = practiceClean(normalizeQuestion(clone(q)));
   if (c.type === 'numerical' && Array.isArray(c.parts)){ const o = new Set(off || []), out = c.parts.map((p, j) => p && (p.kind === 'short' || o.has(rlPartLabel(p, j))) ? rlPartLabel(p, j) : null).filter(Boolean); if (out.length) c.off = out; }
@@ -17881,7 +17952,7 @@ function busStudent(link, root){
   saveMem();
   const R = {data:null, items:[], st:null, me:null, cur:null, seq:0, flash:'', prev:'', off:0, poll:0, busy:false, pick:mem.g != null ? mem.g : -1};
   window.__br = R; // for checking the page from tests
-  const cfg = () => ({g:R.data.g, courseLevel:'', boxes:[], vis:{}, layout:{}, preview:{font:'Crimson Pro', accent:'cobalt', scale:100, contrast:false}});
+  const cfg = () => ({g:R.data.g, courseLevel:COURSE_LEVELS.some(([k]) => k === R.data.lv) ? R.data.lv : '', boxes:[], vis:{}, layout:{}, preview:{font:'Crimson Pro', accent:'cobalt', scale:100, contrast:false}});
   const myG = () => R.st && R.me ? R.st.gs[R.me.g] : null;
   const call = async q => { try { const j = await busGet(link.url, Object.assign({id:link.id}, q)); R.off = 0; if (j && j.ok){ if (j.me) R.me = j.me; apply(j); } return j; } catch { R.off++; paint(); return null; } };
   function inst(k){
@@ -18136,7 +18207,7 @@ async function busNewDialog(units){
 }
 function busSample(x){
   const q = busItemQ(x); if (!q) return null;
-  const c = busClean(q, x.off); let it; try { it = instantiate(c, mulberry32((Math.random() * 4294967296) >>> 0), gmCfg()); } catch { return null; }
+  const c = busClean(q, x.off); let it; try { it = instantiate(c, mulberry32((Math.random() * 4294967296) >>> 0), gmCfg(gmCur())); } catch { return null; }
   const off = new Set(c.off || []); if (off.size && Array.isArray(it.parts)) instKeepParts(it, p => !off.has(p.label0 || p.label));
   it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; return it;
 }
@@ -18160,7 +18231,7 @@ function busEditorHTML(g){
   busNorm(g); const n = busQs(g).length, G = g.teams.length, sug = busSuggest(busPairs(g)), L = g.bus.items.length;
   const rows = g.bus.items.map((x, i) => { const base = busQ(x.q), q = busItemQ(x), h = q ? heatOf(q) : '', ps = q && q.type === 'numerical' ? busPartsOf(x, q) : [], vis = ps.filter(p => !p.w), np = vis.length, non = vis.filter(p => p.on).length, nw = ps.length - np;
     const sw = np > 1 ? `<span class="rl-parts" role="group" aria-label="Parts of question ${i + 1} to use"><span class="rl-parts-l">Parts</span>${vis.map(p => `<button class="rl-pt${p.on ? ' on' : ''}" data-act="bus-part" data-i="${i}" data-p="${esc(p.l)}" aria-pressed="${p.on}" title="${esc(`(${p.l}) ${p.prompt}`.slice(0, 160))}${p.on && non === 1 ? ' · the last part that’s on' : ''}">${esc(p.l)}</button>`).join('')}${non < np ? `<button class="rl-pall" data-act="bus-part-all" data-i="${i}">All on</button>` : ''}</span>${rlPartsNote(q, ps)}` : (q && ps.length > 1 ? rlPartsNote(q, ps) : '');
-    const why = !base ? 'This question was deleted from your bank' : !q ? 'A computer can’t check this kind of question' : '';
+    const why = !base ? 'This question was deleted from your bank' : qTest(base) ? 'This question is for tests only' : !q ? 'A computer can’t check this kind of question' : '';
     return `<li class="rl-row${q ? '' : ' missing'}"><span class="rl-n">${i + 1}</span>
       <span class="rl-rt">${q ? `<button class="rl-ttl" data-act="bus-prev" data-i="${i}" title="See it with sample numbers">${esc(q.title || 'Untitled')}</button><span class="rl-meta">${esc(q.topic || 'General')} · ${esc(TYPE_LABEL[q.type] || q.type)}${np > 1 ? (non < np ? ` · ${non} of ${np} parts` : ` · ${np} parts`) : ''}${nw ? ` · ${nw} written part${nw === 1 ? '' : 's'} left out` : ''}${x.ed ? ' · <b>edited for this race</b>' : ''}${LEVEL_ICON[h] ? ` · <span class="lvl lvl-${h}">${LEVEL_ICON[h]} ${LEVEL_LABEL[h]}</span>` : ''}</span>${sw}` : `<span class="rl-ttl">${esc(base ? base.title || 'Untitled' : why)}</span><span class="rl-meta">${base ? esc(why) + '. ' : ''}Swap it or remove it</span>`}</span>
       <span class="rl-rb"><button class="btn icon ghost sm" data-act="bus-move" data-i="${i}" data-d="-1" aria-label="Move question ${i + 1} up" title="Move up"${i ? '' : ' disabled'}>↑</button><button class="btn icon ghost sm" data-act="bus-move" data-i="${i}" data-d="1" aria-label="Move question ${i + 1} down" title="Move down"${i < L - 1 ? '' : ' disabled'}>↓</button>${q ? `<button class="btn sm" data-act="bus-edit" data-i="${i}" title="Change the wording, for this race or in your bank">Edit</button>` : ''}<button class="btn sm" data-act="bus-swap" data-i="${i}" title="Swap for another question from the same unit">Swap</button><button class="btn icon ghost sm danger" data-act="bus-rm" data-i="${i}" aria-label="Remove question ${i + 1}" title="Remove">${ico('trash', 15)}</button></span></li>`; }).join('');
@@ -18180,6 +18251,7 @@ function busEditorHTML(g){
           <label class="fld"><span class="fld-l">Stops to the finish line</span><input class="inp" type="number" min="6" max="60" data-bus-opt="stops" value="${g.bus.stops}" aria-describedby="bus-stops-h"></label>
           <p class="help m-0" id="bus-stops-h">A right answer moves a bus 1 stop for a mild question, 1½ for medium and 2 for spicy. Each part of a calculation counts. ${sug !== g.bus.stops ? `For these questions about ${sug} stops works well. <button class="linkbtn" data-act="bus-sug" data-v="${sug}">Use ${sug}</button>` : 'That suits these questions.'}</p>
           <ul class="help m-0 bus-rules"><li><b>Express:</b> three right on the first try in a row adds a bonus stop.</li><li><b>Hints</b> cost half a stop. After three misses a group can skip a problem.</li><li><b>Rush hour</b> (you turn it on during the race) doubles every move.</li></ul>
+          ${gmLevelHTML(g, 'Which parts and hints students get. Set parts for each level in the question editor.')}
           <label class="fld"><span class="fld-l">Who answers</span><select class="inp" data-bus-opt="drv"><option value="0"${g.bus.drv ? '' : ' selected'}>Anyone in the group: the first right answer counts</option><option value="1"${g.bus.drv ? ' selected' : ''}>Take turns: a different driver types each answer</option></select></label>
           <label class="tog"><input type="checkbox" data-gm-opt="sound"${g.opts.sound ? ' checked' : ''}>Sounds on the smartboard</label>
         </div></section>
@@ -18255,7 +18327,7 @@ async function busOpen(g){
   if (v < 4){ await busUpdateDialog(url, v); if (await busVersion(url) < 4) return; }
   toast('Setting up the race…');
   const id = busHex(5).replace(/[^a-z0-9]/g, '').slice(0, 10), key = busHex(16);
-  const data = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, title:g.name, items:ps.map(p => busClean(p.q, p.x.off))};
+  const data = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, lv:gmLevel(g), title:g.name, items:ps.map(p => busClean(p.q, p.x.off))};
   const packed = await packPractice(data);
   try { await busPost(url, {app:'physgen', a:'race', id, key, d:packed, r:{stops:g.bus.stops, drv:g.bus.drv, n:qs.length, title:g.name, g:g.teams.map(t => ({nm:t.name, c:t.color}))}}); } catch {}
   let s = null; for (let i = 0; i < 8 && !(s && s.ok); i++){ await new Promise(r => setTimeout(r, i ? 1200 : 600)); try { s = await busGet(url, {op:'st', id, key}); } catch {} }
@@ -18506,7 +18578,7 @@ function docPick(pool, topics, n, mix){
   return out;
 }
 async function docNewDialog(type, units){
-  const pool0 = S.bank.filter(q => !q.retired);
+  const pool0 = S.bank.filter(q => !q.retired && (type === 'test' || qPrac(q)));
   const topics = unitsOf(pool0);
   const cnt = t => pool0.filter(q => (q.topic || 'General') === t).length;
   const chap = t => { const q = pool0.find(x => (x.topic || 'General') === t && x.chapters); return q ? String(q.chapters).replace(/\s*·\s*Team:.*$/, '') : ''; };
@@ -18583,12 +18655,12 @@ async function docReviewDialog(){
   items.forEach(it => {
     const q = S.bank.find(x => x.id === it.id) || it.q;
     for (let k = 0; k < r.x; k++){
-      if (r.mode === 'same' && k === 0){ picked.push(q.id); taken.add(q.id); continue; }
-      const cands = S.bank.filter(x => !x.retired && !onTest.has(x.id) && !taken.has(x.id) && x.type === q.type && (x.topic || '') === (q.topic || ''));
+      if (r.mode === 'same' && k === 0 && qPrac(q)){ picked.push(q.id); taken.add(q.id); continue; }
+      const cands = S.bank.filter(x => !x.retired && qPrac(x) && !onTest.has(x.id) && !taken.has(x.id) && x.type === q.type && (x.topic || '') === (q.topic || ''));
       const st = stdSet(q), best = cands.filter(x => [...stdSet(x)].some(s => st.has(s)));
       const pool = best.length ? best : cands;
       if (pool.length){ const n = pool[Math.floor(Math.random() * pool.length)]; picked.push(n.id); taken.add(n.id); }
-      else if (!taken.has(q.id)){ picked.push(q.id); taken.add(q.id); reused++; }
+      else if (!taken.has(q.id) && qPrac(q)){ picked.push(q.id); taken.add(q.id); reused++; }
     }
   });
   const sections = (base.sections || []).map(s => Object.assign({}, s, {count:0, levels:{mild:0, medium:0, spicy:0}}));
@@ -18670,11 +18742,11 @@ function bdPrefs(){
   if (!(+m.scale > 0)) m.scale = 1;
   return m;
 }
-function bdTopics(){ const c = {}; S.bank.forEach(q => { if (q.retired) return; const t = q.topic || 'General'; c[t] = (c[t] || 0) + 1; }); return Object.entries(c).sort((a, b) => unitSort(a[0], b[0])); }
+function bdTopics(){ const c = {}; S.bank.forEach(q => { if (q.retired || qTest(q)) return; const t = q.topic || 'General'; c[t] = (c[t] || 0) + 1; }); return Object.entries(c).sort((a, b) => unitSort(a[0], b[0])); }
 const bdLevel = () => levelOf({courseLevel:bdPrefs().course, levelSet:S.config.levelSet});
 function bdPool(){
   const m = bdPrefs(), T = new Set(m.topics), K = new Set(m.kinds), H = new Set(m.heat), L = bdLevel();
-  return S.bank.filter(q => !q.retired && T.has(q.topic || 'General') && K.has(bdKind(q.type)) && H.has(heatOf(q)) && levelHas(q.courseLevels, L));
+  return S.bank.filter(q => !q.retired && qPrac(q) && T.has(q.topic || 'General') && K.has(bdKind(q.type)) && H.has(heatOf(q)) && levelHas(q.courseLevels, L));
 }
 function bdCfg(){ const L = bdPrefs().course; return {g:S.config.g, courseLevel:L, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
 function bdInst(){
@@ -18783,7 +18855,7 @@ function bdChecks(name, list, on){ return list.map(([v, l, n, h]) => `<label cla
 function boardOpen(){
   if (BD.open) return;
   const m = bdPrefs(), topics = bdTopics();
-  const kindN = k => S.bank.filter(q => !q.retired && bdKind(q.type) === k).length, heatN = l => S.bank.filter(q => !q.retired && heatOf(q) === l).length;
+  const kindN = k => S.bank.filter(q => !q.retired && qPrac(q) && bdKind(q.type) === k).length, heatN = l => S.bank.filter(q => !q.retired && qPrac(q) && heatOf(q) === l).length;
   BD.open = true; BD.prevFocus = document.activeElement; BD.show = false;
   const root = $('#board-root');
   root.innerHTML = `<div class="board" role="dialog" aria-modal="true" aria-labelledby="bd-title">
@@ -20240,7 +20312,7 @@ function pracSlim(d){
 // lists the problems that take real room (the teacher's own and edited ones) for the too-long note.
 function practiceData(qs, o){
   let refs = ''; const big = [];
-  const items = qs.filter(q => PRACTICE_TYPES.includes(q.type)).map(q => {
+  const items = qs.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type)).map(q => {
     const id = String(q.id), code = pracCode(id), coded = pracCodes().get(code) === id;
     if (o.forLink && pracUnchanged(q)){ if (coded){ refs += code; return 0; } return id; }
     const c = practiceClean(q), bigImg = x => { if (o.forLink && x.image && /^data:/.test(x.image.src || '') && x.image.src.length > 40000) x.image = {mode:'none', src:''}; return x; };
@@ -20288,7 +20360,7 @@ async function practiceDialog(units, edit){
   const dayOf = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
   const onDoc = [...new Set((S.gen[0] ? S.gen[0].sections.flatMap(s => s.items.map(it => it.id)) : []))].map(id => S.bank.find(q => q.id === id)).filter(Boolean);
   const pre = new Set(units && units.length ? units : []), useDoc = onDoc.length > 0 && (!pre.size || onDoc.every(q => pre.has(q.topic || 'General')));
-  const topicsAll = unitsOf(S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type)));
+  const topicsAll = unitsOf(S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type)));
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
   // the problems in the set: what the source and kinds give, minus the ones taken out, plus the ones added from anywhere in the bank
   const PP = {base:[], removed:new Set(), added:[], final:[], noUnits:false, pick:''};
@@ -20306,7 +20378,7 @@ async function practiceDialog(units, edit){
       <div class="pp-pick"><div class="pp-pick-h"><span class="fld-l">Problems in the set</span><span class="help" id="pp-kn" role="status"></span><span class="pp-pick-a"><button type="button" class="linkbtn" id="pp-all">Include all</button><button type="button" class="linkbtn" id="pp-none">Remove all</button></span></div>
       <input class="inp" type="search" id="pp-find" autocomplete="off" spellcheck="false" placeholder="Search to find or add a problem" aria-label="Find a problem in the set, or search your whole bank to add one">
       <div class="pp-list" id="pp-list" aria-label="Problems in the set"></div></div></fieldset>
-    <div class="grid sm:grid-cols-2 gap-3">${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}</div>
+    <div class="grid sm:grid-cols-2 gap-3"><div class="grid gap-1">${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${S.config.courseLevel === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}<button type="button" class="linkbtn justify-self-start" id="pp-lvc">Compare Regular, Honors and AP…</button></div></div>
     <fieldset class="fld pp-exp"><legend class="fld-l">On each problem</legend>
       <div class="grid sm:grid-cols-3 gap-3">
         ${F2('Attempts', `<select class="inp" id="pp-att">${[[1, '1 try'], [2, '2 tries'], [3, '3 tries'], [4, '4 tries'], [5, '5 tries'], [0, 'Unlimited']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
@@ -20366,7 +20438,7 @@ async function practiceDialog(units, edit){
       const ppRender = () => {
         const list = ppList(), words = ($('#pp-find', root).value || '').toLowerCase().split(/\s+/).filter(Boolean), hit = q => words.every(w => txt(q).includes(w));
         const shown = words.length ? list.filter(hit) : list, inIds = new Set(list.map(q => q.id)), baseIds = new Set(PP.base.map(q => q.id));
-        const others = words.length ? S.bank.filter(q => !q.retired && PRACTICE_TYPES.includes(q.type) && !inIds.has(q.id) && hit(q)).slice(0, 12) : [];
+        const others = words.length ? S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type) && !inIds.has(q.id) && hit(q)).slice(0, 12) : [];
         const row = q => { const on = !PP.removed.has(q.id); return `<label class="pp-row${on ? '' : ' off'}"><input type="checkbox" class="pp-c" value="${esc(q.id)}"${on ? ' checked' : ''}><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${baseIds.has(q.id) ? '' : '<span class="chip pp-tag">Added</span>'}${lvlChip(heatOf(q))}</span></label>`; };
         const addRow = q => `<div class="pp-row pp-addrow"><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${lvlChip(heatOf(q))}</span><button type="button" class="btn sm" data-add="${esc(q.id)}" aria-label="Add “${esc(q.title || 'this problem')}” to the set">Add</button></div>`;
         $('#pp-list', root).innerHTML = (shown.length ? shown.map(row).join('') : words.length ? (others.length ? '' : `<p class="help pp-none">No problems in your bank match “${esc(words.join(' '))}”.</p>`) : `<p class="help pp-none">${PP.noUnits ? 'Pick a unit above, or search to add problems from anywhere in your bank.' : 'No problems here match the kinds of questions you picked.'}</p>`)
@@ -20376,13 +20448,14 @@ async function practiceDialog(units, edit){
       const kc = () => { const src = ($('[name=pp-src]:checked', root) || {}).value, ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
         const base = src === 'saved' ? savedQs : src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && ts.includes(q.topic || 'General')), on = new Set($$('.pp-k', root).filter(c => c.checked).map(c => c.value));
         PP_KINDS.forEach(([k]) => { const el = $(`[data-kc="${k}"]`, root); if (el) el.textContent = `(${base.filter(q => ppKind(q) === k).length})`; });
-        PP.base = base.filter(q => PRACTICE_TYPES.includes(q.type) && on.has(ppKind(q))); PP.noUnits = src === 'units' && !ts.length; ppRender(); };
+        PP.base = base.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type) && on.has(ppKind(q))); PP.noUnits = src === 'units' && !ts.length; ppRender(); };
       $$('[name=pp-src], .pp-t, .pp-k', root).forEach(x => x.addEventListener('change', kc)); kc();
       const LS = $('#pp-list', root);
       LS.addEventListener('change', e => { const c = e.target.closest('.pp-c'); if (!c) return; if (c.checked) PP.removed.delete(c.value); else PP.removed.add(c.value); c.closest('.pp-row').classList.toggle('off', !c.checked); ppCount(); });
       LS.addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (!b) return; const id = b.dataset.add; if (!PP.added.includes(id)) PP.added.push(id); PP.removed.delete(id); ppRender();
         const c = [...LS.querySelectorAll('.pp-c')].find(x => x.value === id); if (c){ const rw = c.closest('.pp-row'); rw.classList.add('pp-new'); rw.scrollIntoView({block:'nearest'}); c.focus(); } });
       $('#pp-find', root).addEventListener('input', ppRender);
+      $('#pp-lvc', root).onclick = () => lvcOpen({ids:$$('#pp-list .pp-c', root).filter(c => c.checked).map(c => c.value), noun:'practice pages', title:$('#pp-title', root).value || 'Practice page'});
       $('#pp-all', root).onclick = () => { PP.removed.clear(); ppRender(); };
       $('#pp-none', root).onclick = () => { ppList().forEach(q => PP.removed.add(q.id)); ppRender(); };
       const note = () => { const at = +$('#pp-att', root).value, rv = $('#pp-rev', root).value; $('#pp-reva', root).disabled = !(rv === 'button' || (at === 0 && rv !== 'never')); const nv = $('#pp-rev', root).querySelector('[value=never]'); nv.disabled = at > 0; if (at > 0 && rv === 'never') $('#pp-rev', root).value = 'auto';
@@ -20841,7 +20914,7 @@ function buildRetakes(r){
 
 /* Study guides: mild / medium / spicy, students choose some of each */
 async function studyGuideDialog(units){
-  const pool0 = S.bank.filter(q => !q.retired);
+  const pool0 = S.bank.filter(q => !q.retired && qPrac(q));
   let cur = units && units.length ? new Set(units) : new Set(S.gen[0] && S.gen[0].count ? S.gen[0].sections.flatMap(s => s.items.map(it => it.topic || 'General')) : []);
   if (!cur.size && teachUnit()) cur = new Set([teachUnit()]);
   const lv = (l, n, k) => `<div class="grid grid-cols-[90px_1fr_1fr] gap-2 items-end"><b class="pb-2">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</b>${F('Problems', `<input class="inp" type="number" min="0" max="30" id="sg-n-${l}" value="${n}">`)}${F('Students choose', `<input class="inp" type="number" min="0" max="30" id="sg-k-${l}" value="${k}">`)}</div>`;
@@ -20905,7 +20978,7 @@ function bellPick(pool, n){
   return out;
 }
 async function bellDialog(units){
-  const pool0 = S.bank.filter(q => !q.retired), spiral = units && units.length ? units[0] : (teachUnit() || '');
+  const pool0 = S.bank.filter(q => !q.retired && qPrac(q)), spiral = units && units.length ? units[0] : (teachUnit() || '');
   const given = new Set(); S.history.forEach(e => ((e.config || {}).selected || []).forEach(id => given.add(id)));
   const taught = new Set(pool0.filter(q => given.has(q.id)).map(q => q.topic || 'General'));
   const r = await modal({title:'Bell ringer', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Quick review problems with fresh numbers. Questions your classes got wrong, and units where they scored low, come up more often. Units are spread out.</p>
@@ -21432,6 +21505,117 @@ function heatMenuItems(id){
   [-1, 1].forEach(d => { const l = heatStep(q, d); if (l !== heatLv(q) && !famAt(q, l)) out.push(['pv-heat-make', `Make a ${d < 0 ? 'milder' : 'spicier'} version`, `A ${LEVEL_LABEL[l].toLowerCase()} copy of this problem, used ${LV ? `on ${LV.name} tests` : 'on this test'}`, ` data-dir="${d}"`, LEVEL_ICON[l]]); });
   return out;
 }
+
+/* ---------- Practice twin of a tests-only question ---------- */
+async function twinDialog(id){
+  const q = S.bank.find(x => x.id === id); if (!q) return;
+  const ai = typeof aiCfg === 'function' && aiCfg().provider !== 'off';
+  const r = await modal({title:'Make a practice twin', body:`<p class="mt-0">A twin is a practice copy of “${esc(q.title)}”. It tests the same skill, so students can practice it, while the original stays new for the test.</p>
+    <fieldset class="grid gap-2 m-0 p-0" style="border:0"><legend class="fld-l mb-1">How to make it</legend>
+      ${ai ? '<label class="tog items-start"><input type="radio" name="tw-how" value="ai" checked><span><b>Write a new setup with AI</b><span class="help" style="display:block">Same physics and question type, a different situation and numbers. You check it before students see it.</span></span></label>' : ''}
+      <label class="tog items-start"><input type="radio" name="tw-how" value="copy"${ai ? '' : ' checked'}><span><b>Copy it, and I’ll change the setup</b><span class="help" style="display:block">Opens the copy so you can change the story, the objects or what’s asked.</span></span></label></fieldset>`,
+    actions:[{label:'Cancel', value:null}, {label:'Make the twin', kind:'primary', run:root => ($('input[name="tw-how"]:checked', root) || {}).value || 'copy'}]});
+  if (!r) return;
+  const base = Object.assign(clone(q), {id:uid(), title:q.title + ' (practice)', twinOf:q.id}); delete base.use; delete base.family; delete base.stats; delete base.usedIn; delete base.favorite; delete base.heatLock;
+  let n = normalizeQuestion(base);
+  if (r === 'ai'){
+    if (!await aiReady()) return;
+    const prompt = `You are helping a high school physics teacher. This question is saved for tests only, so students will see it first on a test. Write a practice twin: a new question that practices the same physics skill at the same difficulty, with a different real-world situation, different objects and different numbers, so practicing it does not give away the test question. Keep the question type ("type": "${q.type}"), the same number of parts and the same kind of answer for each part. Keep randomized numbers as {name} variables with sensible ranges. Return exactly one question as a JSON object.
+${AI_FORMAT}
+The test question (JSON):
+${JSON.stringify(Object.assign(shareClean(q), {id:undefined, family:undefined, draft:undefined, use:undefined}))}`;
+    let out; try { out = await aiBusy('Writing a practice twin', (signal, onText) => aiAsk(prompt, {signal, onText})); } catch (e){ toast(e.message, 'error'); return; }
+    if (!out) return;
+    let w; try { const j = aiJSON(out); w = normalizeQuestion(Array.isArray(j) ? j[0] : j.question || j); } catch (e){ toast(e.message, 'error'); return; }
+    if (!w || !String(w.stem || '').trim() || w.type !== q.type){ toast('The AI didn’t return a question of the same kind. Try again, or copy it instead.', 'error'); return; }
+    n = normalizeQuestion(Object.assign(w, {id:n.id, title:(w.title || q.title) + ' (practice)', twinOf:q.id, topic:q.topic, standards:w.standards || q.standards, chapters:q.chapters, level:q.level, courseLevels:q.courseLevels, draft:true}));
+    delete n.use;
+  }
+  S.bank.splice(S.bank.indexOf(q) + 1, 0, n); S.ui.selId = n.id; S.ui.qScrollSel = true; if (S.ui.fuse === 'test') S.ui.fuse = '';
+  if (S.ui.ws !== 'bank') setWs('bank');
+  afterBankChange(true); toast(r === 'ai' ? (aiCheck(n).length ? `Twin written. Check it: ${aiCheck(n)[0]}` : 'Twin written by AI. Check it before students see it.') : 'Practice twin made. Change its setup so it isn’t the test question.', 'success');
+}
+
+/* ---------- Compare class levels: Regular, Honors and AP side by side, and change what each level gets ---------- */
+// Which parts each level sees, and whether a question is on a level at all, are saved with the question,
+// so every test, study guide, homework and practice page made for that level follows them.
+const LVC = {open:false, src:null, changed:false, prevFocus:null};
+function lvcLevels(){ return COURSE_LEVELS.map(([k]) => Object.assign({key:k}, levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {name:k})); }
+// rows: [{sid, title}], and for each level a map from sid to the question as that level prints it
+function lvcBuild(){
+  const src = LVC.src, Ls = lvcLevels(), cols = {};
+  if (src.doc){
+    const base = Object.assign(clone(effectiveCfg()), {versions:1, mods:[]}), seed = String(base.seedBase || base.seed || '').replace(/-(REG|HON|AP)$/, '');
+    const run = k => { try { return generateAll(S.bank, Object.assign(clone(base), {courseLevel:k, seed}))[0]; } catch { return null; } };
+    const all = run(''), ids = [];
+    (all ? all.sections.flatMap(s => s.items) : []).forEach(it => { const sid = it.srcId || it.id; if (!ids.includes(sid)) ids.push(sid); });
+    Ls.forEach(L => { const v = run(L.key), m = new Map(); (v ? v.sections.flatMap(s => s.items) : []).forEach(it => m.set(it.srcId || it.id, it)); cols[L.key] = m; });
+    // questions limited to other levels still get a row, so they can be put back
+    (S.config.selected || []).forEach(id => { if (!ids.includes(id) && S.bank.some(q => q.id === id && !q.retired)) ids.push(id); });
+    return {ids, cols, Ls};
+  }
+  const ids = src.ids.filter(id => S.bank.some(q => q.id === id));
+  Ls.forEach(L => { const m = new Map(), cfg = {g:S.config.g, courseLevel:L.key, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})};
+    ids.forEach(id => { const q = S.bank.find(x => x.id === id); if (!q || !levelHas(q.courseLevels, L)) return; try { const it = instantiate(q, rngFor('lvc', id), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; m.set(id, it); } catch {} });
+    cols[L.key] = m; });
+  return {ids, cols, Ls};
+}
+function lvcCellHTML(sid, L, it){
+  const q = S.bank.find(x => x.id === sid); if (!q) return '<div class="lvc-cell"></div>';
+  if (!it) return `<div class="lvc-cell lvc-off" data-l="${esc(L.name)}"><p class="m-0">${levelHas(q.courseLevels, L) ? `Not on ${esc(L.name)} ${esc(LVC.src.noun)}` : `Left off ${esc(L.name)}`}</p>${levelHas(q.courseLevels, L) ? '' : `<button class="btn sm" data-lvc="q" data-id="${esc(sid)}" data-k="${L.key}">Put it on ${esc(L.name)}</button>`}</div>`;
+  const hq = S.bank.find(x => x.id === it.id) || q, cfg = {g:S.config.g, courseLevel:L.key, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})};
+  const raw = hq.type === 'numerical' ? hq.parts || [] : [], lab = (p, j) => String((p && p.label) || String.fromCharCode(97 + j));
+  const parts = raw.length > 1 ? `<span class="lvc-parts" role="group" aria-label="Parts ${esc(L.name)} sees"><span class="lvc-pl">Parts</span>${raw.map((p, j) => { const on = levelHas(p.levels, L); return `<button class="rl-pt${on ? ' on' : ''}" data-lvc="p" data-id="${esc(hq.id)}" data-j="${j}" data-k="${L.key}" aria-pressed="${on}" title="${esc(`(${lab(p, j)}) ${String(p.prompt || '').replace(/<[^>]+>/g, '')}`.slice(0, 160))}">${esc(lab(p, j))}</button>`; }).join('')}</span>` : '';
+  let body = ''; try { body = questionHTML(Object.assign({}, it, {num:'', boxes:[], partBoxes:null, fillPage:false}), cfg, 'exam'); } catch (e){ body = `<p class="help">${esc(e.message)}</p>`; }
+  return `<div class="lvc-cell" data-l="${esc(L.name)}"><div class="lvc-bar">${parts}<button class="linkbtn lvc-drop" data-lvc="q" data-id="${esc(sid)}" data-k="${L.key}" title="Leave this question off ${esc(L.name)} ${esc(LVC.src.noun)}">Leave off</button></div>
+    ${hq.id !== sid ? `<p class="lvc-ver">${esc(L.name)} prints the ${esc(LEVEL_LABEL[heatOf(hq)] ? LEVEL_LABEL[heatOf(hq)].toLowerCase() : 'other')} version</p>` : ''}
+    <div class="paper mini lvc-paper" style="${typeof rlPaperVars === 'function' ? rlPaperVars() : ''}">${body}</div></div>`;
+}
+function lvcHTML(){
+  const {ids, cols, Ls} = lvcBuild();
+  const hintL = Ls.filter(L => L.hints).map(L => L.name);
+  const rows = ids.map((sid, i) => { const q = S.bank.find(x => x.id === sid); if (!q) return '';
+    return `<div class="lvc-row"><div class="lvc-q"><span class="lvc-n">${i + 1}</span><div class="min-w-0"><b>${esc(q.title || 'Untitled')}</b><span class="help">${esc(q.topic || 'General')}${heatOf(q) ? ' · ' + LEVEL_LABEL[heatOf(q)] : ''}</span>
+      ${hintL.length ? `<label class="lvc-hint"><span>Hint for ${esc(hintL.join(' and '))}</span><textarea class="inp" rows="2" data-lvc-hint="${esc(sid)}" placeholder="A nudge, like the equation to start from">${esc(q.hint || '')}</textarea></label>` : ''}</div></div>
+      ${Ls.map(L => lvcCellHTML(sid, L, cols[L.key].get(sid))).join('')}</div>`; }).join('');
+  return `<div class="lvc-head"><div><h2 id="lvc-t">Compare class levels</h2><p class="help m-0">${esc(LVC.src.title)}. Turn parts on or off for each level, leave a question off a level, or write a hint. Changes are saved with each question, so everything you make for that level (tests, study guides, practice pages and games) uses them. The numbers here are the same in every column so you can compare.</p></div><button class="btn" data-lvc="close">Done</button></div>
+    <div class="lvc-grid" style="--n:${Ls.length}"><div class="lvc-row lvc-hrow"><div></div>${Ls.map(L => `<div class="lvc-h">${esc(L.name)}<span class="help">${[L.hints ? 'hints' : '', L.heat ? LEVEL_LABEL[L.heat].toLowerCase() + ' versions' : ''].filter(Boolean).join(', ') || 'standard'}</span></div>`).join('')}</div>
+    ${rows || '<p class="help p-4">No questions to compare yet.</p>'}</div>`;
+}
+function lvcRender(){ const el = $('#lvc-root .lvc-box'); if (!el) return; const y = el.scrollTop; el.innerHTML = lvcHTML(); el.scrollTop = y; }
+function lvcOpen(src){
+  if (!src || (!src.doc && !(src.ids || []).length)){ toast('Add some questions first', 'error'); return; }
+  LVC.src = Object.assign({noun:'tests', title:''}, src); LVC.changed = false; LVC.prevFocus = document.activeElement;
+  let root = $('#lvc-root'); if (!root){ root = document.createElement('div'); root.id = 'lvc-root'; document.body.appendChild(root); }
+  root.innerHTML = `<div class="lvc-back"><div class="lvc-box" role="dialog" aria-modal="true" aria-labelledby="lvc-t" tabindex="-1"></div></div>`;
+  LVC.open = true; lvcRender(); const b = $('#lvc-root [data-lvc="close"]'); if (b) b.focus();
+}
+function lvcClose(){
+  const root = $('#lvc-root'); if (root) root.innerHTML = ''; LVC.open = false;
+  if (LVC.changed){ S.dirty = true; saveSoon(); if (S.ui.ws === 'bank') renderBank(); else if (S.ui.ws === 'gen'){ try { regen(); renderPreview(); } catch {} } }
+  if (LVC.prevFocus && LVC.prevFocus.focus && document.contains(LVC.prevFocus)) LVC.prevFocus.focus();
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('#lvc-root [data-lvc]'); if (!b) { if (e.target.classList && e.target.classList.contains('lvc-back')) lvcClose(); return; }
+  e.preventDefault(); e.stopPropagation();
+  const a = b.dataset.lvc; if (a === 'close') return lvcClose();
+  const q = S.bank.find(x => x.id === b.dataset.id); if (!q) return;
+  if (a === 'q'){ const v = toggleLvl(q.courseLevels, b.dataset.k); if (!v) return; q.courseLevels = v; }
+  if (a === 'p'){ const p = (q.parts || [])[+b.dataset.j]; if (!p) return; const L = {key:b.dataset.k};
+    if (levelHas(p.levels, L) && q.parts.filter(x => levelHas(x.levels, L)).length <= 1){ toast('Leave at least one part on for each level', 'error'); return; }
+    const v = toggleLvl(p.levels, b.dataset.k); if (!v) return; p.levels = v; }
+  LVC.changed = true; S.dirty = true; saveSoon(); lvcRender();
+  const f = $(`#lvc-root [data-lvc="${a}"][data-id="${CSS.escape(b.dataset.id)}"][data-k="${b.dataset.k}"]${a === 'p' ? `[data-j="${b.dataset.j}"]` : ''}`) || $('#lvc-root [data-lvc="close"]'); if (f) f.focus();
+}, true);
+document.addEventListener('change', e => { const t = e.target; if (!t.dataset || t.dataset.lvcHint == null) return; const q = S.bank.find(x => x.id === t.dataset.lvcHint); if (!q) return; q.hint = t.value; if (!q.hint.trim()) delete q.hint; LVC.changed = true; S.dirty = true; saveSoon(); }, true);
+// above any open dialog: Esc and Tab stay inside the comparison
+window.addEventListener('keydown', e => {
+  if (!LVC.open) return;
+  if (e.key === 'Escape'){ e.preventDefault(); e.stopImmediatePropagation(); lvcClose(); return; }
+  if (e.key === 'Tab'){ const box = $('#lvc-root .lvc-box'); if (!box) return; e.stopImmediatePropagation();
+    const f = $$('button:not([disabled]),textarea,input,select', box); if (!f.length) return; const first = f[0], last = f[f.length - 1];
+    if (!box.contains(document.activeElement)){ e.preventDefault(); first.focus(); } else if (e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); } }
+}, true);
 
 /* ---------- Diagram studio: a library of reference images and free body diagrams, by unit ---------- */
 const DG = {zoom:1, tool:'select', sel:[], hist:[], fut:[], base:'', drag:null, clip:null, prevQ:'', prevRoll:0, poly:null, keep:false};

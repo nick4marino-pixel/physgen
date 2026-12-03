@@ -75,7 +75,7 @@ function docPick(pool, topics, n, mix){
   return out;
 }
 async function docNewDialog(type, units){
-  const pool0 = S.bank.filter(q => !q.retired);
+  const pool0 = S.bank.filter(q => !q.retired && (type === 'test' || qPrac(q)));
   const topics = unitsOf(pool0);
   const cnt = t => pool0.filter(q => (q.topic || 'General') === t).length;
   const chap = t => { const q = pool0.find(x => (x.topic || 'General') === t && x.chapters); return q ? String(q.chapters).replace(/\s*·\s*Team:.*$/, '') : ''; };
@@ -152,12 +152,12 @@ async function docReviewDialog(){
   items.forEach(it => {
     const q = S.bank.find(x => x.id === it.id) || it.q;
     for (let k = 0; k < r.x; k++){
-      if (r.mode === 'same' && k === 0){ picked.push(q.id); taken.add(q.id); continue; }
-      const cands = S.bank.filter(x => !x.retired && !onTest.has(x.id) && !taken.has(x.id) && x.type === q.type && (x.topic || '') === (q.topic || ''));
+      if (r.mode === 'same' && k === 0 && qPrac(q)){ picked.push(q.id); taken.add(q.id); continue; }
+      const cands = S.bank.filter(x => !x.retired && qPrac(x) && !onTest.has(x.id) && !taken.has(x.id) && x.type === q.type && (x.topic || '') === (q.topic || ''));
       const st = stdSet(q), best = cands.filter(x => [...stdSet(x)].some(s => st.has(s)));
       const pool = best.length ? best : cands;
       if (pool.length){ const n = pool[Math.floor(Math.random() * pool.length)]; picked.push(n.id); taken.add(n.id); }
-      else if (!taken.has(q.id)){ picked.push(q.id); taken.add(q.id); reused++; }
+      else if (!taken.has(q.id) && qPrac(q)){ picked.push(q.id); taken.add(q.id); reused++; }
     }
   });
   const sections = (base.sections || []).map(s => Object.assign({}, s, {count:0, levels:{mild:0, medium:0, spicy:0}}));

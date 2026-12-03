@@ -23,7 +23,7 @@ const gmList = () => (S.games = Array.isArray(S.games) ? S.games : []);
 const gmCur = () => gmList().find(g => g.id === S.ui.gameId) || null;
 const gmById = id => gmList().find(g => g.id === id) || null;
 const gmPts = (g, r) => (r + 1) * (+g.opts.step || 100);
-const gmQ = t => t && t.q ? S.bank.find(q => q.id === t.q) || null : null;
+const gmQ = t => { const q = t && t.q ? S.bank.find(q => q.id === t.q) || null : null; return qTest(q) ? null : q; };
 function gmNorm(g){
   g.opts = Object.assign({timer:30, step:100, doubles:1, lose:false, quick:true, finish:12, sound:true}, g.opts || {});
   g.rows = Math.max(3, Math.min(6, Math.round(+g.rows) || 5));
@@ -35,7 +35,7 @@ function gmNorm(g){
   return g;
 }
 function gmFits(q, quick){
-  if (!q || q.retired || !GM_TYPES.includes(q.type) || (q.data && q.data.on)) return false;
+  if (!q || q.retired || qTest(q) || !GM_TYPES.includes(q.type) || (q.data && q.data.on)) return false;
   if (!quick) return true;
   if (q.type === 'short-answer' || (q.type === 'numerical' && (q.parts || []).length > 2) || (q.type === 'fill-blank' && (String(q.stem || '').match(/\[\[/g) || []).length > 2)) return false;
   return String(q.stem || '').replace(/<[^>]+>/g, '').length <= 300;
@@ -164,6 +164,7 @@ function gmEditorHTML(g){
           <label class="fld"><span class="fld-l">Rows (easy to hard)</span><select class="inp" data-gm-opt="rows">${[3, 4, 5, 6].map(v => `<option value="${v}"${g.rows === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
           <label class="fld"><span class="fld-l">Points per row</span><select class="inp" data-gm-opt="step">${[[100, '100, 200, 300…'], [10, '10, 20, 30…'], [1, '1, 2, 3…']].map(([v, l]) => `<option value="${v}"${+o.step === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
           ${g.mode === 'board' ? `<label class="fld"><span class="fld-l">Double-point tiles</span><select class="inp" data-gm-opt="doubles">${[0, 1, 2, 3].map(v => `<option value="${v}"${+o.doubles === v ? ' selected' : ''}>${v ? v + ' hidden' : 'None'}</option>`).join('')}</select></label>` : ''}
+          ${gmLevelHTML(g)}
           ${g.mode === 'race' ? `<label class="fld"><span class="fld-l">Finish line</span><select class="inp" data-gm-opt="finish">${[8, 10, 12, 15, 20].map(v => `<option value="${v}"${+o.finish === v ? ' selected' : ''}>${v} steps</option>`).join('')}</select></label>` : ''}
         </div>
         <div class="flex flex-wrap gap-x-5 gap-y-2">
@@ -277,6 +278,7 @@ document.addEventListener('change', e => {
   const el = e.target; if (!el.closest || !el.closest('#games-root')) return; const g = gmCur(); if (!g) return;
   const k = el.dataset.gmOpt;
   if (k === 'rows'){ g.rows = +el.value; gmNorm(g); gmSave(g); renderGames(); return; }
+  if (k === 'level'){ g.opts.level = el.value; if (!g.opts.level) delete g.opts.level; gmSave(g); renderGames(); toast(g.opts.level ? `The game shows the parts and hints for ${el.selectedOptions[0].textContent}` : 'The game shows every part', 'success'); return; }
   if (k){ g.opts[k] = el.type === 'checkbox' ? el.checked : +el.value; gmSave(g); if (k === 'step') renderGames(); return; }
   if (el.dataset.gmKind != null){ const c = g.cats[+el.dataset.gmKind]; if (c){ const old = (GM_KINDS.find(k => k[0] === c.kind) || [])[1]; c.kind = el.value; const nw = (GM_KINDS.find(k => k[0] === c.kind) || [])[1]; if (nw && c.name === old) c.name = nw; gmSave(g); renderGames(); } return; }
   if (el.dataset.gmTopic != null){ const c = g.cats[+el.dataset.gmTopic]; if (c){ const old = c.topic; c.topic = el.value; if (!old || c.name === old || /^Category \d+$/.test(c.name)) c.name = el.value || c.name; gmSave(g); renderGames(); } }
@@ -407,7 +409,10 @@ async function gmExportDialog(g, to){
 }
 
 /* ---------- Play on the projector ---------- */
-function gmCfg(){ return {g:S.config.g, courseLevel:S.config.courseLevel || '', levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
+// A game plays at its own class level (Regular, Honors, AP: which parts and hints show), or with every part when none is set
+const gmLevel = g => { g = g || (GM.play && GM.play.g) || gmCur(); const v = g && g.opts && g.opts.level; return COURSE_LEVELS.some(([k]) => k === v) ? v : ''; };
+function gmLevelHTML(g, help){ const v = gmLevel(g); return `<label class="fld"><span class="fld-l">Class level</span><select class="inp" data-gm-opt="level" title="${esc(help || 'Which parts and hints the game shows. Set parts for each level in the question editor.')}"><option value=""${v ? '' : ' selected'}>Every part (no level)</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${v === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k)}</option>`).join('')}</select></label>`; }
+function gmCfg(g){ return {g:S.config.g, courseLevel:gmLevel(g), levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
 function gpOrder(g){ const out = []; for (let r = 0; r < g.rows; r++) g.cats.forEach((cat, c) => { const t = cat.tiles[r]; if (t && (t.c || gmQ(t))) out.push({t, c, r}); }); return out; }
 function gpInst(t, key){
   if (t.c) return null; const q = gmQ(t); if (!q) return null;

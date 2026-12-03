@@ -432,8 +432,12 @@ function diagramSVG(id, ctx){
 
 /* ---------- Question model ---------- */
 const uid = () => 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+// A question tagged for tests only: the test generator (tests and retakes) can use it, nothing a student practices with can
+const qTest = q => !!q && q.use === 'test';
+const qPrac = q => !!q && q.use !== 'test';
 function normalizeQuestion(raw){
   const q = Object.assign({}, raw || {});
+  if (q.use !== 'test') delete q.use;
   q.id = q.id ? String(q.id) : uid();
   if (!TYPES.includes(q.type)) q.type = 'numerical';
   q.title = q.title ?? 'Untitled question'; q.topic = q.topic ?? 'General'; q.stem = q.stem ?? '';
@@ -829,6 +833,7 @@ function pickTarget(pool, target, ptsOf, rng){
 // Edits made for one test only live in cfg.overrides and replace the bank's copy for that test.
 function applyOverrides(bank, cfg){ const o = cfg && cfg.overrides; if (!o || typeof o !== 'object' || !Object.keys(o).length) return bank; return bank.map(q => o[q.id] ? normalizeQuestion(Object.assign({}, o[q.id], {id:q.id})) : q); }
 function generateAll(bank, cfg){
+  if ((cfg.docType || 'test') !== 'test') bank = bank.filter(qPrac); // homework and review sheets are practice
   bank = applyOverrides(bank, cfg);
   const nv = Math.max(1, Math.min(6, Math.floor(+cfg.versions || 1)));
   const used = {}; // rolls already used per question, so versions get different numbers
@@ -1522,8 +1527,8 @@ const solLit = s => { const m = /^([-+]?[\d.]+)e([-+]?\d+)$/i.exec(String(s).tri
 // Show only some parts of a problem (a relay's part switches). The hidden parts still count: later parts use their
 // answers, and a shown part's worked solution starts with the hidden steps it needs.
 function instKeepParts(inst, keep){
-  const all = inst.allParts || inst.parts || [], vis = all.filter(keep);
-  if (!vis.length || vis.length === all.length) return inst;
+  const all = inst.allParts || inst.parts || [], shown = inst.parts || all, vis = shown.filter(keep); // narrows what is shown (a class level may already hide parts)
+  if (!vis.length || vis.length === shown.length) return inst;
   inst.allParts = all; inst.parts = vis; vis.forEach((p, i) => { p.label = String.fromCharCode(97 + i); });
   if (vis.every(p => p.points !== '')) inst.points = vis.reduce((a, p) => a + p.points, 0);
   delete inst.__sol; return inst;

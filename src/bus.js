@@ -226,7 +226,7 @@ function busRank(gs){ return gs.map((g, i) => ({g, i})).sort((a, b) => (a.g.fin 
 const busDeck = (id, g, n) => shuffle(Array.from({length:n}, (_, i) => i), mulberry32(seedHash(id + '|deck|' + g) >>> 0));
 const busFmtStops = v => (Math.round(v * 2) / 2).toString().replace(/\.5$/, '½').replace(/^0½$/, '½');
 // Questions a student page can check: everything but written answers (and the written parts of calculations)
-function busFits(q){ if (!q || q.retired || q.type === 'short-answer' || (q.data && q.data.on)) return false; if (q.type === 'numerical') return (q.parts || []).some(p => p && p.kind !== 'short'); return TYPES.includes(q.type); }
+function busFits(q){ if (!q || q.retired || qTest(q) || q.type === 'short-answer' || (q.data && q.data.on)) return false; if (q.type === 'numerical') return (q.parts || []).some(p => p && p.kind !== 'short'); return TYPES.includes(q.type); }
 function busClean(q, off){
   const c = practiceClean(normalizeQuestion(clone(q)));
   if (c.type === 'numerical' && Array.isArray(c.parts)){ const o = new Set(off || []), out = c.parts.map((p, j) => p && (p.kind === 'short' || o.has(rlPartLabel(p, j))) ? rlPartLabel(p, j) : null).filter(Boolean); if (out.length) c.off = out; }
@@ -284,7 +284,7 @@ function busStudent(link, root){
   saveMem();
   const R = {data:null, items:[], st:null, me:null, cur:null, seq:0, flash:'', prev:'', off:0, poll:0, busy:false, pick:mem.g != null ? mem.g : -1};
   window.__br = R; // for checking the page from tests
-  const cfg = () => ({g:R.data.g, courseLevel:'', boxes:[], vis:{}, layout:{}, preview:{font:'Crimson Pro', accent:'cobalt', scale:100, contrast:false}});
+  const cfg = () => ({g:R.data.g, courseLevel:COURSE_LEVELS.some(([k]) => k === R.data.lv) ? R.data.lv : '', boxes:[], vis:{}, layout:{}, preview:{font:'Crimson Pro', accent:'cobalt', scale:100, contrast:false}});
   const myG = () => R.st && R.me ? R.st.gs[R.me.g] : null;
   const call = async q => { try { const j = await busGet(link.url, Object.assign({id:link.id}, q)); R.off = 0; if (j && j.ok){ if (j.me) R.me = j.me; apply(j); } return j; } catch { R.off++; paint(); return null; } };
   function inst(k){
@@ -539,7 +539,7 @@ async function busNewDialog(units){
 }
 function busSample(x){
   const q = busItemQ(x); if (!q) return null;
-  const c = busClean(q, x.off); let it; try { it = instantiate(c, mulberry32((Math.random() * 4294967296) >>> 0), gmCfg()); } catch { return null; }
+  const c = busClean(q, x.off); let it; try { it = instantiate(c, mulberry32((Math.random() * 4294967296) >>> 0), gmCfg(gmCur())); } catch { return null; }
   const off = new Set(c.off || []); if (off.size && Array.isArray(it.parts)) instKeepParts(it, p => !off.has(p.label0 || p.label));
   it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; return it;
 }
@@ -563,7 +563,7 @@ function busEditorHTML(g){
   busNorm(g); const n = busQs(g).length, G = g.teams.length, sug = busSuggest(busPairs(g)), L = g.bus.items.length;
   const rows = g.bus.items.map((x, i) => { const base = busQ(x.q), q = busItemQ(x), h = q ? heatOf(q) : '', ps = q && q.type === 'numerical' ? busPartsOf(x, q) : [], vis = ps.filter(p => !p.w), np = vis.length, non = vis.filter(p => p.on).length, nw = ps.length - np;
     const sw = np > 1 ? `<span class="rl-parts" role="group" aria-label="Parts of question ${i + 1} to use"><span class="rl-parts-l">Parts</span>${vis.map(p => `<button class="rl-pt${p.on ? ' on' : ''}" data-act="bus-part" data-i="${i}" data-p="${esc(p.l)}" aria-pressed="${p.on}" title="${esc(`(${p.l}) ${p.prompt}`.slice(0, 160))}${p.on && non === 1 ? ' · the last part that’s on' : ''}">${esc(p.l)}</button>`).join('')}${non < np ? `<button class="rl-pall" data-act="bus-part-all" data-i="${i}">All on</button>` : ''}</span>${rlPartsNote(q, ps)}` : (q && ps.length > 1 ? rlPartsNote(q, ps) : '');
-    const why = !base ? 'This question was deleted from your bank' : !q ? 'A computer can’t check this kind of question' : '';
+    const why = !base ? 'This question was deleted from your bank' : qTest(base) ? 'This question is for tests only' : !q ? 'A computer can’t check this kind of question' : '';
     return `<li class="rl-row${q ? '' : ' missing'}"><span class="rl-n">${i + 1}</span>
       <span class="rl-rt">${q ? `<button class="rl-ttl" data-act="bus-prev" data-i="${i}" title="See it with sample numbers">${esc(q.title || 'Untitled')}</button><span class="rl-meta">${esc(q.topic || 'General')} · ${esc(TYPE_LABEL[q.type] || q.type)}${np > 1 ? (non < np ? ` · ${non} of ${np} parts` : ` · ${np} parts`) : ''}${nw ? ` · ${nw} written part${nw === 1 ? '' : 's'} left out` : ''}${x.ed ? ' · <b>edited for this race</b>' : ''}${LEVEL_ICON[h] ? ` · <span class="lvl lvl-${h}">${LEVEL_ICON[h]} ${LEVEL_LABEL[h]}</span>` : ''}</span>${sw}` : `<span class="rl-ttl">${esc(base ? base.title || 'Untitled' : why)}</span><span class="rl-meta">${base ? esc(why) + '. ' : ''}Swap it or remove it</span>`}</span>
       <span class="rl-rb"><button class="btn icon ghost sm" data-act="bus-move" data-i="${i}" data-d="-1" aria-label="Move question ${i + 1} up" title="Move up"${i ? '' : ' disabled'}>↑</button><button class="btn icon ghost sm" data-act="bus-move" data-i="${i}" data-d="1" aria-label="Move question ${i + 1} down" title="Move down"${i < L - 1 ? '' : ' disabled'}>↓</button>${q ? `<button class="btn sm" data-act="bus-edit" data-i="${i}" title="Change the wording, for this race or in your bank">Edit</button>` : ''}<button class="btn sm" data-act="bus-swap" data-i="${i}" title="Swap for another question from the same unit">Swap</button><button class="btn icon ghost sm danger" data-act="bus-rm" data-i="${i}" aria-label="Remove question ${i + 1}" title="Remove">${ico('trash', 15)}</button></span></li>`; }).join('');
@@ -583,6 +583,7 @@ function busEditorHTML(g){
           <label class="fld"><span class="fld-l">Stops to the finish line</span><input class="inp" type="number" min="6" max="60" data-bus-opt="stops" value="${g.bus.stops}" aria-describedby="bus-stops-h"></label>
           <p class="help m-0" id="bus-stops-h">A right answer moves a bus 1 stop for a mild question, 1½ for medium and 2 for spicy. Each part of a calculation counts. ${sug !== g.bus.stops ? `For these questions about ${sug} stops works well. <button class="linkbtn" data-act="bus-sug" data-v="${sug}">Use ${sug}</button>` : 'That suits these questions.'}</p>
           <ul class="help m-0 bus-rules"><li><b>Express:</b> three right on the first try in a row adds a bonus stop.</li><li><b>Hints</b> cost half a stop. After three misses a group can skip a problem.</li><li><b>Rush hour</b> (you turn it on during the race) doubles every move.</li></ul>
+          ${gmLevelHTML(g, 'Which parts and hints students get. Set parts for each level in the question editor.')}
           <label class="fld"><span class="fld-l">Who answers</span><select class="inp" data-bus-opt="drv"><option value="0"${g.bus.drv ? '' : ' selected'}>Anyone in the group: the first right answer counts</option><option value="1"${g.bus.drv ? ' selected' : ''}>Take turns: a different driver types each answer</option></select></label>
           <label class="tog"><input type="checkbox" data-gm-opt="sound"${g.opts.sound ? ' checked' : ''}>Sounds on the smartboard</label>
         </div></section>
@@ -658,7 +659,7 @@ async function busOpen(g){
   if (v < 4){ await busUpdateDialog(url, v); if (await busVersion(url) < 4) return; }
   toast('Setting up the race…');
   const id = busHex(5).replace(/[^a-z0-9]/g, '').slice(0, 10), key = busHex(16);
-  const data = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, title:g.name, items:ps.map(p => busClean(p.q, p.x.off))};
+  const data = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, lv:gmLevel(g), title:g.name, items:ps.map(p => busClean(p.q, p.x.off))};
   const packed = await packPractice(data);
   try { await busPost(url, {app:'physgen', a:'race', id, key, d:packed, r:{stops:g.bus.stops, drv:g.bus.drv, n:qs.length, title:g.name, g:g.teams.map(t => ({nm:t.name, c:t.color}))}}); } catch {}
   let s = null; for (let i = 0; i < 8 && !(s && s.ok); i++){ await new Promise(r => setTimeout(r, i ? 1200 : 600)); try { s = await busGet(url, {op:'st', id, key}); } catch {} }

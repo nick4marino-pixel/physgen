@@ -107,11 +107,11 @@ const shortSec = (s, i) => String(s.title || '').trim() || (pkSecs(S.config).len
 function pkRowHTML(q){
   const v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], it = v && v.sections.flatMap(x => x.items).find(x => x.id === q.id || x.srcId === q.id);
   const alt = it && it.id !== q.id ? S.bank.find(x => x.id === it.id) : null, LV = alt && levelOf(S.config), hq = alt || q; // the version this level prints
-  const pts = it ? it.points : questionPoints(q), retired = q.retired; // what it is worth on this test
-  return `<li class="pk-row${retired ? ' off' : ''}" data-pk-drag="test" data-id="${esc(q.id)}">
+  const pts = it ? it.points : questionPoints(q), retired = q.retired, gone = qTest(q) && !pkTestDoc(); // what it is worth on this test
+  return `<li class="pk-row${retired || gone ? ' off' : ''}" data-pk-drag="test" data-id="${esc(q.id)}">
     <button class="pk-grip" data-pk-key="${esc(q.id)}" aria-label="Move “${esc(q.title)}”. Use the up and down arrow keys." title="Drag to move">${PK_IC.grip}</button>
     <button class="pk-row-t" data-act="pk-goto" data-id="${esc(q.id)}" title="Show it on the preview">${esc(q.title || 'Untitled question')}</button>
-    ${retired ? '<span class="pk-chip">retired</span>' : ''}${alt ? `<span class="pk-rh pk-alt pk-ht-${heatLv(alt)}" role="img" title="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}" aria-label="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}">${LEVEL_ICON[heatLv(alt)]}</span>` : heatOf(hq) ? `<span class="pk-rh pk-ht-${heatOf(hq)}" role="img" title="${esc(pkHeatTitle(hq))}" aria-label="${esc(pkHeatTitle(hq))}">${LEVEL_ICON[heatOf(hq)]}</span>` : ''}<span class="pk-type t-${esc(q.data && q.data.on ? 'graph' : q.type)}">${q.data && q.data.on ? 'Graph' : PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
+    ${retired ? '<span class="pk-chip">retired</span>' : ''}${gone ? `<span class="pk-chip" title="${esc(docName(S.config))} is practice, so this tests-only question is left out">tests only: left out</span>` : ''}${alt ? `<span class="pk-rh pk-alt pk-ht-${heatLv(alt)}" role="img" title="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}" aria-label="${esc(`${LV ? LV.name : 'This'} tests print the ${LEVEL_LABEL[heatLv(alt)].toLowerCase()} version`)}">${LEVEL_ICON[heatLv(alt)]}</span>` : heatOf(hq) ? `<span class="pk-rh pk-ht-${heatOf(hq)}" role="img" title="${esc(pkHeatTitle(hq))}" aria-label="${esc(pkHeatTitle(hq))}">${LEVEL_ICON[heatOf(hq)]}</span>` : ''}<span class="pk-type t-${esc(q.data && q.data.on ? 'graph' : q.type)}">${q.data && q.data.on ? 'Graph' : PK_TYPE_SHORT[q.type] || ''}</span><span class="pk-pts">${fmtNum(pts)}</span>
     <button class="pk-x" data-act="pk-remove" data-id="${esc(q.id)}" aria-label="Take “${esc(q.title)}” off the test" title="Take off the test">${PK_IC.x}</button></li>`;
 }
 function pkBrowseHTML(){
@@ -160,12 +160,15 @@ function pkAddMany(ids){
   return add.length;
 }
 const pkFamOn = () => { const sel = new Set(S.config.selected || []); return new Set(S.bank.filter(q => q.family && sel.has(q.id)).map(q => q.family)); };
+const pkTestDoc = () => (S.config.docType || 'test') === 'test';
+const pkUseTag = q => qTest(q) ? `<span class="use-test" title="Only the test generator uses this question. Practice sets, homework, study guides and games leave it out.">Tests only</span>` : '';
 const pkOnTest = (q, sel, fam) => sel.has(q.id) || !!(q.family && fam.has(q.family)); // this problem, or another version of it
 function pkMatches(){
   const u = pkUI(), sel = new Set(S.config.selected || []), famOn = u.hide ? pkFamOn() : null;
   const words = String(u.q || '').toLowerCase().split(/\s+/).filter(Boolean);
   return S.bank.filter(q => {
     if (q.retired && !sel.has(q.id)) return false;
+    if (qTest(q) && !pkTestDoc() && !sel.has(q.id)) return false; // homework and review sheets are practice
     if (u.topic && (q.topic || 'No topic') !== u.topic) return false;
     if (u.type === 'graph' ? !(q.data && q.data.on) : u.type && q.type !== u.type) return false;
     if (u.level && heatOf(q) !== u.level) return false;
@@ -184,7 +187,7 @@ function pkCardHTML(q, on){
   const open = PK.open.has(q.id), pts = questionPoints(q), used = typeof usedCount === 'function' ? usedCount(q.id) : 0;
   return `<article class="pk-card t-${esc(q.type)}${open ? ' open' : ''}${on ? ' on' : ''}" data-pk-drag="bank" data-id="${esc(q.id)}">
     <div class="pk-card-h"><span class="pk-grip" aria-hidden="true">${PK_IC.grip}</span>
-      <button class="pk-card-t" data-act="pk-toggle" data-id="${esc(q.id)}" aria-expanded="${open}">${PK_IC.chev}<span class="pk-card-tt">${esc(q.title || 'Untitled question')}</span><span class="pk-card-m">${pkHeatTag(q)}<span class="pk-card-mt">${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${used ? ` · used ${used}×` : ''}${!on && q.family && pkFamOn().has(q.family) ? ' · another version is on the test' : famSize(q) > 1 ? ` · ${famSize(q)} versions` : ''}</span></span></button>
+      <button class="pk-card-t" data-act="pk-toggle" data-id="${esc(q.id)}" aria-expanded="${open}">${PK_IC.chev}<span class="pk-card-tt">${esc(q.title || 'Untitled question')}</span><span class="pk-card-m">${pkHeatTag(q)}${pkUseTag(q)}<span class="pk-card-mt">${esc(q.topic || 'No topic')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${used ? ` · used ${used}×` : ''}${!on && q.family && pkFamOn().has(q.family) ? ' · another version is on the test' : famSize(q) > 1 ? ` · ${famSize(q)} versions` : ''}</span></span></button>
       <button class="pk-add${on ? ' on' : ''}" data-act="${on ? 'pk-remove' : 'pk-add'}" data-id="${esc(q.id)}" aria-label="${on ? `Take “${esc(q.title)}” off the test` : `Add “${esc(q.title)}” to the test`}">${on ? PK_IC.check + 'On test' : PK_IC.plus + 'Add'}</button></div>
     ${open ? `<div class="pk-card-b">${pkPreviewHTML(q)}</div>` : ''}</article>`;
 }
