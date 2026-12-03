@@ -230,6 +230,7 @@ function heatMenuItems(id){
   if (S.config.period && typeof perFind === 'function' && perFind(S.config.period)){ const p = S.config.period, pinned = !!perPins(S.config, p)[selIdOf(id)];
     out.push(['per-swap', `A different question for ${p}…`, 'Same unit and skill; other periods keep theirs', '', '⇄']);
     if (pinned) out.push(['per-unpin', `Back to the test’s question for ${p}`, 'Undo this period’s own question', '', '↺']); }
+  if (typeof lvTwinKeys === 'function' && lvTwinKeys() && (!LV || LV.key !== 'regular')) out.push(['lv-twin', `${((S.config.heatPin || {}).regular || {})[selIdOf(id)] ? 'See' : 'Make'} the ${COURSES.regular.name} version…`, 'A milder copy, side by side with this one', '', '⇅']);
   [-1, 1].forEach(d => { const l = heatStep(q, d); if (l !== heatLv(q) && !famAt(q, l)) out.push(['pv-heat-make', `Make a ${d < 0 ? 'milder' : 'spicier'} version`, `A ${LEVEL_LABEL[l].toLowerCase()} copy of this problem, used ${LV ? `on ${LV.name} tests` : 'on this test'}`, ` data-dir="${d}"`, LEVEL_ICON[l]]); });
   return out;
 }
@@ -670,17 +671,23 @@ function perAuto(mode, salt, loose){
   Ps.forEach(P => { if (c.perPin) delete c.perPin[P.p]; }); if (c.perPin && !Object.keys(c.perPin).length) delete c.perPin;
   if (mode !== 'scen') return {done:0, short:0, close:0};
   const B = perBuild(), sel = new Set(c.selected || []), rng = mulberry32(seedHash(perBase(c) + '|auto|' + (salt || 0)));
-  let done = 0, short = 0, close = 0;
+  let done = 0, short = 0, close = 0, far = 0;
   myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k); if (Pk.length < 2) return;
     const taken = new Set();
     B.ids.filter(sid => B.cols[Pk[0].p].has(sid)).forEach(sid => {
       const cands = perCands(sid, Pk[0]).filter(o => !sel.has(o.q.id) && !taken.has(o.q.id));
       const ok = shuffle(cands.filter(o => o.fit.ok), rng), near = loose ? cands.filter(o => !o.fit.ok && o.q.type === (S.bank.find(x => x.id === sid) || {}).type) : [];
       const pool = ok.concat(near);
-      Pk.slice(1).forEach(P => { const o = pool.shift(); if (!o){ short++; return; } taken.add(o.q.id); perPinSet(P.p, sid, o.q.id); done++; if (!o.fit.ok) close++; });
+      const got = [{p:Pk[0].p, id:sid}];
+      Pk.slice(1).forEach(P => { const o = pool.shift();
+        if (!o){ short++; const a = got.slice().sort((x, y) => Math.abs(perBell(P.p) - perBell(y.p)) - Math.abs(perBell(P.p) - perBell(x.p)))[0]; // the furthest period in the bell schedule
+          if (a && a.id !== sid) perPinSet(P.p, sid, a.id); got.push({p:P.p, id:a ? a.id : sid}); far++; return; }
+        taken.add(o.q.id); perPinSet(P.p, sid, o.q.id); got.push({p:P.p, id:o.q.id}); done++; if (!o.fit.ok) close++; });
     }); });
-  return {done, short, close};
+  return {done, short, close, far};
 }
+// Where a period falls in the day (Courses I teach lists the periods in bell order)
+function perBell(p){ const order = ppPers(S.meta && S.meta.periods), x = String(p).replace(/^Period\s+/i, ''), i = order.indexOf(x); return i >= 0 ? i : (parseFloat(x) || 99); }
 // Checks before printing: points, standards, scenarios and numbers, course by course
 function perCheck(B){
   B = B || perBuild(); const skip = new Set(S.config.perSkip || []); B = Object.assign({}, B, {Ps:B.Ps.filter(P => !skip.has(P.p))}); const out = [], mode = S.config.perMode || '';
@@ -705,6 +712,11 @@ function perCheck(B){
     else if (mode === 'nums') out.push({ok:true, t:`${name}: same questions in every period, each with its own numbers (your choice)`});
     else out.push({ok:false, warn:true, t:`${name}: ${pairs.join('; ')}. Numbers differ, but students could tell each other what’s coming. Choose Different scenarios, or pick questions below.`});
   });
+  const Pb = B.Ps.slice().sort((a, b) => perBell(a.p) - perBell(b.p)), cross = [];
+  for (let i = 0; i + 1 < Pb.length; i++){ const a = Pb[i], b = Pb[i + 1]; if (a.k === b.k) continue;
+    const ids = new Set([...B.cols[a.p].values()].map(it => it.id)), both = [...B.cols[b.p].values()].filter(it => ids.has(it.id));
+    if (both.length) cross.push(`${a.p} (${COURSES[a.k].short}) and ${b.p} (${COURSES[b.k].short}) meet back to back and share “${both[0].title}”${both.length > 1 ? ` and ${both.length - 1} more` : ''}`); }
+  if (cross.length) out.push({ok:false, warn:true, t:cross.join('; ') + '. Give one of them a different question, or keep that question on one level only.'});
   return out;
 }
 const perCheckHTML = L => `<ul class="per-chk">${L.map(x => `<li class="${x.ok ? 'ok' : x.warn ? 'warn' : 'bad'}"><span aria-hidden="true">${x.ok ? '✓' : '!'}</span>${esc(x.t)}</li>`).join('')}</ul>`;
@@ -863,6 +875,40 @@ function perExpect(items){
   return {pct:tot ? got / tot * 100 : 0, known, n:items.length};
 }
 ACT['bp-open'] = () => { const x = $('#modal-root [data-mi="0"]'); if (x){ x.click(); setTimeout(bpDialog, 60); } else bpDialog(); };
+
+
+/* ----- A Regular version of a question: a milder copy that Regular tests print in its place, shown next to the original ----- */
+const lvTwinKeys = () => { const m = myCourses(); return m.includes('regular') && m.some(k => k !== 'regular') ? {reg:'regular', hi:(m.find(k => k === 'honors') || m.find(k => k !== 'regular'))} : null; };
+function lvSideHTML(q, k){
+  let inst; try { inst = instantiate(q, rngFor('lvt', q.id), Object.assign({}, S.config, {courseLevel:k, period:''})); } catch (e){ return `<div class="err-box">${esc(e.message)}</div>`; }
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false;
+  const p = S.config.preview || {}, style = `--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[p.accent] || ACCENTS.cobalt}`;
+  return `<div class="lvt-col"><div class="lvt-h"><b>${esc(COURSES[k] ? COURSES[k].name : k)}</b><span class="help">${esc(q.title)} · ${LEVEL_LABEL[heatLv(q)]} · ${fmtNum(questionPoints(q))} pts</span></div><div class="paper mini qpv-paper${(S.config.vis || {}).noUnits !== false ? ' no-pu' : ''}" style="${style}">${questionHTML(inst, S.config, 'exam')}</div></div>`;
+}
+async function lvTwinDialog(shown){
+  const K = lvTwinKeys(); if (!K) return;
+  const src = selIdOf(shown), q = S.bank.find(x => x.id === src); if (!q) return;
+  const pinned = ((S.config.heatPin || {})[K.reg] || {})[src], had = pinned && S.bank.find(x => x.id === pinned);
+  let nq = had, made = null;
+  if (!nq && heatStep(q, -1) === heatLv(q)){ // already the mildest: a copy to adjust
+    const c0 = clone(q); ['use', 'stats', 'usedIn', 'favorite', 'heatLock'].forEach(k => delete c0[k]); if (!q.family) q.family = q.id;
+    nq = normalizeQuestion(Object.assign(c0, {id:uid(), title:q.title + ' (Regular)', family:q.family, draft:true})); S.bank.splice(S.bank.indexOf(q) + 1, 0, nq); made = {q:nq, did:[], none:true, copy:true}; }
+  if (!nq){ made = heatMake(src, -1); if (!made) return; nq = made.q || made; }
+  const r = await modal({title:`A ${COURSES[K.reg].name} version of “${q.title}”`, wide:true,
+    body:`<div class="grid gap-3"><p class="m-0">${made && made.copy ? 'This one is already mild, so this is a copy for you to adjust.' : made && made.q ? esc(heatDidText(made)) : `“${esc(nq.title)}” is the milder version of this problem.`} ${esc(COURSES[K.reg].name)} tests also get its hints, work boxes and word banks.</p>
+      <div class="lvt">${lvSideHTML(q, K.hi)}${lvSideHTML(nq, K.reg)}</div></div>`,
+    actions:[{label:made && made.q ? 'Don’t keep it' : 'Cancel', value:'no'}, {label:'Edit it first', value:'edit'}, {label:`Use it on ${COURSES[K.reg].name} tests`, kind:'primary', value:'use'}]});
+  if (r === 'use' || r === 'edit'){
+    heatPinSet(K.reg, src, nq.id); const c = S.config;
+    if (c.lvOnly && Array.isArray(c.lvOnly[src]) && !c.lvOnly[src].includes(K.reg)) c.lvOnly[src] = c.lvOnly[src].concat(K.reg);
+    S.dirty = true; saveSoon(); afterCfgChange(true);
+    if (r === 'edit'){ setWs('bank'); ACT['go-q']({dataset:{id:nq.id}}); }
+    toast(`${COURSES[K.reg].name} tests print “${nq.title}” in this spot`, 'success');
+  } else if (made && made.q){ S.bank = S.bank.filter(x => x !== made.q); if (q.family === q.id && famOf(q).length <= 1) delete q.family; afterBankChange(true); }
+}
+ACT['lv-twin'] = b => lvTwinDialog(b.dataset.id);
+// A saved test that is set up for every period
+const perSetTxt = c => c && (c.perMode || (c.perVer && Object.keys(c.perVer).length) || (c.perPin && Object.keys(c.perPin).length) || c.blueprint) ? ` · all periods${c.perMode === 'scen' ? ', own scenarios' : ''}` : '';
 
 /* ----- A makeup copy for an absent student: in each spot, a question another period of the same course got, new numbers ----- */
 function perMakeupCfg(P, n){
