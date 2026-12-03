@@ -379,15 +379,20 @@ const mkBox = (kind, width, height, bg = 'inherit', label, fc) => Object.assign(
    name: a column to name each force. mag: a column for its size. sum: the net force row. */
 const FC_AXES = {xy:'x and y', tilt:'Along and across a slope (∥ and ⊥)'};
 function fcNorm(f){ f = f && typeof f === 'object' ? f : {}; const on = (v, d) => v == null || v === '' ? d : !(v === false || v === 0 || v === '0' || v === 'false' || v === 'off');
-  return {rows:Math.max(2, Math.min(10, Math.round(+f.rows) || 4)), axes:FC_AXES[f.axes] ? f.axes : 'xy', name:on(f.name, true), mag:on(f.mag, false), sum:on(f.sum, true)}; }
+  const txt = (o, max) => { const out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(k => { const v = String(o[k] ?? '').replace(/\s+/g, ' ').trim().slice(0, max); if (v && /^[\w.]{1,12}$/.test(k)) out[k] = v; }); return out; };
+  return {rows:Math.max(2, Math.min(10, Math.round(+f.rows) || 4)), axes:FC_AXES[f.axes] ? f.axes : 'xy', name:on(f.name, true), mag:on(f.mag, false), sum:on(f.sum, true), h:txt(f.h, 50), cells:txt(f.cells, 60)}; }
+/* Every heading and cell can hold the teacher's own text: f.h holds headings (name, mag, x, y, net), f.cells holds "row.col" text */
 function fcHTML(f){
   f = fcNorm(f); const tilt = f.axes === 'tilt', ax = tilt ? ['∥', '⊥'] : ['x', 'y'];
-  const sub = a => `<i>F</i><sub>${a === '∥' || a === '⊥' ? a : `<i>${a}</i>`}</sub>`;
-  const head = (tilt ? ['Along the slope', 'Across the slope'] : ['x-component', 'y-component']).map((t, i) => `<th scope="col"><span class="fc-ht">${t}</span> <span class="fc-hs">(${sub(ax[i])})</span></th>`);
-  const cols = (f.name ? 1 : 0) + (f.mag ? 1 : 0) + 2;
-  const row = () => `<tr>${f.name ? '<td class="fc-n"></td>' : ''}${f.mag ? '<td class="fc-m"></td>' : ''}<td></td><td></td></tr>`;
-  const sum = f.sum ? `<tr class="fc-sum">${f.name ? '<th scope="row" class="fc-n">Net force</th>' : ''}${f.mag ? '<td class="fc-m"></td>' : ''}${ax.map(a => `<td><span class="fc-pre">Σ${sub(a)} =</span></td>`).join('')}</tr>` : '';
-  return `<table class="fchart fc-c${cols}"><thead><tr>${f.name ? '<th scope="col" class="fc-n">Force</th>' : ''}${f.mag ? '<th scope="col" class="fc-m">Size</th>' : ''}${head.join('')}</tr></thead><tbody>${Array.from({length:f.rows}, row).join('')}${sum}</tbody></table>`;
+  const sub = a => `<i>F</i><sub>${a === '∥' || a === '⊥' ? a : `<i>${a}</i>`}</sub>`, ed = (k, t) => `<span class="fc-ed" data-fk="${k}">${esc(t)}</span>`;
+  const H = (k, d) => f.h[k] != null ? f.h[k] : d;
+  const defs = tilt ? ['Along the slope', 'Across the slope'] : ['x-component', 'y-component'];
+  const head = ['x', 'y'].map((k, i) => `<th scope="col">${ed('h.' + k, H(k, defs[i]))}${f.h[k] != null ? '' : ` <span class="fc-hs">(${sub(ax[i])})</span>`}</th>`);
+  const cols = (f.name ? 1 : 0) + (f.mag ? 1 : 0) + 2, keys = [f.name ? 'n' : '', f.mag ? 'm' : '', 'x', 'y'].filter(Boolean);
+  const cell = (r, c) => ed(`c.${r}.${c}`, f.cells[`${r}.${c}`] || '');
+  const row = r => `<tr>${keys.map(c => `<td${c === 'n' ? ' class="fc-n"' : c === 'm' ? ' class="fc-m"' : ''}>${cell(r, c)}</td>`).join('')}</tr>`;
+  const sum = f.sum ? `<tr class="fc-sum">${f.name ? `<th scope="row" class="fc-n">${ed('h.net', H('net', 'Net force'))}</th>` : ''}${f.mag ? `<td class="fc-m">${cell('s', 'm')}</td>` : ''}${ax.map((a, i) => `<td><span class="fc-pre">Σ${sub(a)} =</span> ${cell('s', ['x', 'y'][i])}</td>`).join('')}</tr>` : '';
+  return `<table class="fchart fc-c${cols}"><thead><tr>${f.name ? `<th scope="col" class="fc-n">${ed('h.name', H('name', 'Force'))}</th>` : ''}${f.mag ? `<th scope="col" class="fc-m">${ed('h.mag', H('mag', 'Size'))}</th>` : ''}${head.join('')}</tr></thead><tbody>${Array.from({length:f.rows}, (_, r) => row(r)).join('')}${sum}</tbody></table>`;
 }
 const BOX_PRESETS = {
   guess:{name:'GUESS (5 boxes)', list:() => [mkBox('given','half','compact'), mkBox('unknown','half','compact'), mkBox('equation','full','compact'), mkBox('substitute','half','standard'), mkBox('solve','half','standard')]},
@@ -1036,7 +1041,7 @@ function boxesHTML(list, cfg, prefix, at){
     const st = [h ? `min-height:${h}in` : '', w ? `flex:0 0 ${w}%;max-width:${w}%` : ''].filter(Boolean).join(';');
     const showBp = !!(cfg.vis && (cfg.vis.boxPoints ?? cfg.vis.qPoints)), pt = b.pts > 0 ? ` <span class="g-pts${showBp ? '' : ' g-pts-hid'}"${showBp ? '' : ' title="Only you see this. It does not print."'}>(${fmtNum(b.pts)} pt${b.pts === 1 ? '' : 's'})</span>` : '';
     const fc = b.kind === 'forces';
-    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}${fc ? ' k-forces' : ''}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span>${fc ? fcHTML(b.fc) : ''}</div>`; }).join('')}</div>`;
+    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}${fc ? ' k-forces' : ''}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}>${fc ? `${prefix || pt ? `<span class="g-lab fc-lab">${prefix ? `<span class="g-pre">${esc(prefix)}</span>` : ''}${pt}</span>` : ''}${fcHTML(b.fc)}` : `<span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span>`}</div>`; }).join('')}</div>`;
 }
 function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';

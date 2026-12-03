@@ -561,8 +561,17 @@ select.inp{padding-right:28px}
 .wbox.h-standard{min-height:calc(var(--gh) * var(--sf,1))}
 .wbox.h-large{min-height:calc(var(--gh) * 1.7 * var(--sf,1))}
 .wbox.h-answer{min-height:2.1em}
-.wbox.k-forces{display:flex;flex-direction:column;padding:2px 6px 6px}
+.wbox.k-forces{display:flex;flex-direction:column;padding:0}
 .wbox.k-forces>.g-lab{align-self:flex-start}
+.wbox.k-forces>.fc-lab{position:absolute;right:4px;bottom:2px;z-index:1;font-weight:400;font-size:.8em}
+.wbox.k-forces .fchart{margin:0;height:100%;border-style:hidden}
+.fchart .fc-ed{display:inline}
+.fchart td .fc-ed:empty{display:inline-block;min-width:1px}
+#preview .fchart .fc-ed[contenteditable]{display:inline-block;min-width:2em;min-height:1.1em;outline:0;border-radius:3px;cursor:text}
+#preview .fchart td>.fc-ed[contenteditable]{display:block;width:100%}
+#preview .fchart .fc-sum td>.fc-ed[contenteditable]{display:inline-block;width:auto;min-width:3em}
+#preview .fchart .fc-ed[contenteditable]:hover{background:rgba(0,113,227,.08)}
+#preview .fchart .fc-ed[contenteditable]:focus{background:#fff;box-shadow:0 0 0 2px var(--brand)}
 .fchart{flex:1 1 auto;width:100%;margin-top:4px;border-collapse:collapse;table-layout:fixed;font-family:Inter,system-ui,sans-serif;font-size:.74em;background:#fff;color:#111}
 .fchart th,.fchart td{border:.6px solid #6b7280;padding:2px 6px}
 .fchart thead th{background:#eef1f5;font-weight:600;text-align:center;vertical-align:middle;line-height:1.2;padding:4px 6px;border-bottom:1.2px solid #333}
@@ -3684,15 +3693,20 @@ const mkBox = (kind, width, height, bg = 'inherit', label, fc) => Object.assign(
    name: a column to name each force. mag: a column for its size. sum: the net force row. */
 const FC_AXES = {xy:'x and y', tilt:'Along and across a slope (∥ and ⊥)'};
 function fcNorm(f){ f = f && typeof f === 'object' ? f : {}; const on = (v, d) => v == null || v === '' ? d : !(v === false || v === 0 || v === '0' || v === 'false' || v === 'off');
-  return {rows:Math.max(2, Math.min(10, Math.round(+f.rows) || 4)), axes:FC_AXES[f.axes] ? f.axes : 'xy', name:on(f.name, true), mag:on(f.mag, false), sum:on(f.sum, true)}; }
+  const txt = (o, max) => { const out = {}; if (o && typeof o === 'object') Object.keys(o).forEach(k => { const v = String(o[k] ?? '').replace(/\s+/g, ' ').trim().slice(0, max); if (v && /^[\w.]{1,12}$/.test(k)) out[k] = v; }); return out; };
+  return {rows:Math.max(2, Math.min(10, Math.round(+f.rows) || 4)), axes:FC_AXES[f.axes] ? f.axes : 'xy', name:on(f.name, true), mag:on(f.mag, false), sum:on(f.sum, true), h:txt(f.h, 50), cells:txt(f.cells, 60)}; }
+/* Every heading and cell can hold the teacher's own text: f.h holds headings (name, mag, x, y, net), f.cells holds "row.col" text */
 function fcHTML(f){
   f = fcNorm(f); const tilt = f.axes === 'tilt', ax = tilt ? ['∥', '⊥'] : ['x', 'y'];
-  const sub = a => `<i>F</i><sub>${a === '∥' || a === '⊥' ? a : `<i>${a}</i>`}</sub>`;
-  const head = (tilt ? ['Along the slope', 'Across the slope'] : ['x-component', 'y-component']).map((t, i) => `<th scope="col"><span class="fc-ht">${t}</span> <span class="fc-hs">(${sub(ax[i])})</span></th>`);
-  const cols = (f.name ? 1 : 0) + (f.mag ? 1 : 0) + 2;
-  const row = () => `<tr>${f.name ? '<td class="fc-n"></td>' : ''}${f.mag ? '<td class="fc-m"></td>' : ''}<td></td><td></td></tr>`;
-  const sum = f.sum ? `<tr class="fc-sum">${f.name ? '<th scope="row" class="fc-n">Net force</th>' : ''}${f.mag ? '<td class="fc-m"></td>' : ''}${ax.map(a => `<td><span class="fc-pre">Σ${sub(a)} =</span></td>`).join('')}</tr>` : '';
-  return `<table class="fchart fc-c${cols}"><thead><tr>${f.name ? '<th scope="col" class="fc-n">Force</th>' : ''}${f.mag ? '<th scope="col" class="fc-m">Size</th>' : ''}${head.join('')}</tr></thead><tbody>${Array.from({length:f.rows}, row).join('')}${sum}</tbody></table>`;
+  const sub = a => `<i>F</i><sub>${a === '∥' || a === '⊥' ? a : `<i>${a}</i>`}</sub>`, ed = (k, t) => `<span class="fc-ed" data-fk="${k}">${esc(t)}</span>`;
+  const H = (k, d) => f.h[k] != null ? f.h[k] : d;
+  const defs = tilt ? ['Along the slope', 'Across the slope'] : ['x-component', 'y-component'];
+  const head = ['x', 'y'].map((k, i) => `<th scope="col">${ed('h.' + k, H(k, defs[i]))}${f.h[k] != null ? '' : ` <span class="fc-hs">(${sub(ax[i])})</span>`}</th>`);
+  const cols = (f.name ? 1 : 0) + (f.mag ? 1 : 0) + 2, keys = [f.name ? 'n' : '', f.mag ? 'm' : '', 'x', 'y'].filter(Boolean);
+  const cell = (r, c) => ed(`c.${r}.${c}`, f.cells[`${r}.${c}`] || '');
+  const row = r => `<tr>${keys.map(c => `<td${c === 'n' ? ' class="fc-n"' : c === 'm' ? ' class="fc-m"' : ''}>${cell(r, c)}</td>`).join('')}</tr>`;
+  const sum = f.sum ? `<tr class="fc-sum">${f.name ? `<th scope="row" class="fc-n">${ed('h.net', H('net', 'Net force'))}</th>` : ''}${f.mag ? `<td class="fc-m">${cell('s', 'm')}</td>` : ''}${ax.map((a, i) => `<td><span class="fc-pre">Σ${sub(a)} =</span> ${cell('s', ['x', 'y'][i])}</td>`).join('')}</tr>` : '';
+  return `<table class="fchart fc-c${cols}"><thead><tr>${f.name ? `<th scope="col" class="fc-n">${ed('h.name', H('name', 'Force'))}</th>` : ''}${f.mag ? `<th scope="col" class="fc-m">${ed('h.mag', H('mag', 'Size'))}</th>` : ''}${head.join('')}</tr></thead><tbody>${Array.from({length:f.rows}, (_, r) => row(r)).join('')}${sum}</tbody></table>`;
 }
 const BOX_PRESETS = {
   guess:{name:'GUESS (5 boxes)', list:() => [mkBox('given','half','compact'), mkBox('unknown','half','compact'), mkBox('equation','full','compact'), mkBox('substitute','half','standard'), mkBox('solve','half','standard')]},
@@ -4341,7 +4355,7 @@ function boxesHTML(list, cfg, prefix, at){
     const st = [h ? `min-height:${h}in` : '', w ? `flex:0 0 ${w}%;max-width:${w}%` : ''].filter(Boolean).join(';');
     const showBp = !!(cfg.vis && (cfg.vis.boxPoints ?? cfg.vis.qPoints)), pt = b.pts > 0 ? ` <span class="g-pts${showBp ? '' : ' g-pts-hid'}"${showBp ? '' : ' title="Only you see this. It does not print."'}>(${fmtNum(b.pts)} pt${b.pts === 1 ? '' : 's'})</span>` : '';
     const fc = b.kind === 'forces';
-    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}${fc ? ' k-forces' : ''}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span>${fc ? fcHTML(b.fc) : ''}</div>`; }).join('')}</div>`;
+    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}${fc ? ' k-forces' : ''}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}>${fc ? `${prefix || pt ? `<span class="g-lab fc-lab">${prefix ? `<span class="g-pre">${esc(prefix)}</span>` : ''}${pt}</span>` : ''}${fcHTML(b.fc)}` : `<span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span>`}</div>`; }).join('')}</div>`;
 }
 function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';
@@ -10915,7 +10929,7 @@ function boxEditorHTML(scope, list, base){
   const In = isQScope(scope) ? I : CI, Sl = isQScope(scope) ? SEL : CSEL;
   let h = `<div class="flex gap-2 flex-wrap items-end"><label class="fld flex-1"><span class="fld-l">Start from a layout</span><select class="inp" id="box-preset-${scope}">${Object.keys(BOX_PRESETS).map(k => `<option value="${k}">${esc(BOX_PRESETS[k].name)}</option>`).join('')}</select></label><button class="btn" data-act="box-preset" data-scope="${scope}">Use layout</button><button class="btn" data-act="box-add" data-scope="${scope}">+ Box</button></div>`;
   if (list.length){
-    h += list.map((b, i) => `<div class="boxrow"><div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-2 items-end">${F('Kind', Sl(`${base}.${i}.kind`, b.kind, Object.keys(BOX_KINDS).map(k => [k, BOX_KINDS[k]]), 'data-rerender'))}${F('Label', In(`${base}.${i}.label`, b.label))}<span class="flex pb-1">${moveBtns('box-move', i, list.length, `data-scope="${scope}"`)}${delBtn('box-del', i, 'Remove box', `data-scope="${scope}"`)}</span></div><div class="grid grid-cols-3 gap-2">${F('Width', Sl(`${base}.${i}.width`, b.width, [['full','Full'],['half','Half']]))}${F('Height', Sl(`${base}.${i}.height`, b.height, BOX_HEIGHTS))}${F('Background', Sl(`${base}.${i}.bg`, b.bg, BOX_BGS))}</div>${b.kind === 'forces' ? (f => `<div class="grid grid-cols-5 gap-2">${F('Rows', Sl(`${base}.${i}.fc.rows`, String(f.rows), [2, 3, 4, 5, 6, 7, 8, 10].map(n => [String(n), String(n)]), 'data-rerender'))}${F('Directions', Sl(`${base}.${i}.fc.axes`, f.axes, [['xy', 'x and y'], ['tilt', '∥ and ⊥']], 'data-rerender'))}${F('Force names', Sl(`${base}.${i}.fc.name`, f.name ? '1' : '0', [['1', 'Show'], ['0', 'Hide']], 'data-rerender'))}${F('Size column', Sl(`${base}.${i}.fc.mag`, f.mag ? '1' : '0', [['1', 'Show'], ['0', 'Hide']], 'data-rerender'))}${F('Net force row', Sl(`${base}.${i}.fc.sum`, f.sum ? '1' : '0', [['1', 'Show'], ['0', 'Hide']], 'data-rerender'))}</div>`)(fcNorm(b.fc)) : ''}</div>`).join('');
+    h += list.map((b, i) => `<div class="boxrow"><div class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto] gap-2 items-end">${F('Kind', Sl(`${base}.${i}.kind`, b.kind, Object.keys(BOX_KINDS).map(k => [k, BOX_KINDS[k]]), 'data-rerender'))}${b.kind === 'forces' ? '<p class="help m-0 pb-2">A force chart fills its box, so it has no title. Click its headings on the test preview to rename them.</p>' : F('Label', In(`${base}.${i}.label`, b.label))}<span class="flex pb-1">${moveBtns('box-move', i, list.length, `data-scope="${scope}"`)}${delBtn('box-del', i, 'Remove box', `data-scope="${scope}"`)}</span></div><div class="grid grid-cols-3 gap-2">${F('Width', Sl(`${base}.${i}.width`, b.width, [['full','Full'],['half','Half']]))}${F('Height', Sl(`${base}.${i}.height`, b.height, BOX_HEIGHTS))}${F('Background', Sl(`${base}.${i}.bg`, b.bg, BOX_BGS))}</div>${b.kind === 'forces' ? (f => `<div class="grid grid-cols-5 gap-2">${F('Rows', Sl(`${base}.${i}.fc.rows`, String(f.rows), [2, 3, 4, 5, 6, 7, 8, 10].map(n => [String(n), String(n)]), 'data-rerender'))}${F('Directions', Sl(`${base}.${i}.fc.axes`, f.axes, [['xy', 'x and y'], ['tilt', '∥ and ⊥']], 'data-rerender'))}${F('Force names', Sl(`${base}.${i}.fc.name`, f.name ? '1' : '0', [['1', 'Show'], ['0', 'Hide']], 'data-rerender'))}${F('Size column', Sl(`${base}.${i}.fc.mag`, f.mag ? '1' : '0', [['1', 'Show'], ['0', 'Hide']], 'data-rerender'))}${F('Net force row', Sl(`${base}.${i}.fc.sum`, f.sum ? '1' : '0', [['1', 'Show'], ['0', 'Hide']], 'data-rerender'))}</div>`)(fcNorm(b.fc)) : ''}</div>`).join('');
     h += boxPreviewHTML(list);
   } else h += `<p class="help m-0">No work boxes.</p>`;
   return h;
@@ -14894,6 +14908,7 @@ function wbDecorate(wrap){
   });
   $$('.pv-q .wbox[data-bk]', wrap).filter(live).forEach(b => {
     const t = $('.g-txt', b);
+    $$('.fc-ed', b).forEach(c => { if (c.isContentEditable) return; c.contentEditable = 'true'; c.spellcheck = false; c.setAttribute('role', 'textbox'); c.setAttribute('aria-label', /^h\./.test(c.dataset.fk) ? 'Force chart heading' : 'Force chart cell'); c.title = 'Click to type. It prints on every version.'; c.dataset.orig = c.textContent; });
     if (t && !t.isContentEditable){ t.contentEditable = 'true'; t.spellcheck = false; t.setAttribute('role', 'textbox'); t.setAttribute('aria-label', 'Box title'); t.title = 'Click to rename this box'; t.dataset.orig = t.textContent; }
     if (!b.querySelector(':scope > .wb-tools')){ const half = b.classList.contains('w-half');
       b.insertAdjacentHTML('beforeend', `<span class="wb-tools"><button class="wb-tb wb-more" data-act="wbp-open" aria-haspopup="dialog" title="Box settings: kind, grid or lines, height, order, copy" aria-label="Box settings">⋯</button><button class="wb-tb" data-act="wbox-width" title="${half ? 'Make it full width' : 'Make it half width'}" aria-label="${half ? 'Full width' : 'Half width'}">${half ? '↔' : '½'}</button><button class="wb-tb wb-x" data-act="wb-del" title="Delete this box" aria-label="Delete this box">✕</button></span>`); }
@@ -14951,6 +14966,25 @@ document.addEventListener('focusout', e => {
   const list = wbList(w.id, w.k); if (!list[w.j]) return;
   list[w.j].label = v; wbStore(w.id, w.k, list); wbSay(v ? `Box renamed ${v}` : 'Box title cleared');
 });
+// Force chart headings and cells: type right on the test
+document.addEventListener('keydown', e => {
+  const t = e.target; if (!t.classList || !t.classList.contains('fc-ed') || !t.isContentEditable) return;
+  if (e.key === 'Enter' || e.key === 'Tab'){ e.preventDefault(); const all = $$('.fc-ed', t.closest('.fchart')), n = all[all.indexOf(t) + (e.shiftKey ? -1 : 1)]; t.blur(); if (e.key === 'Tab' && n){ const fk = n.dataset.fk, bk = (t.closest('.wbox[data-bk]') || {}).dataset; const qid = (t.closest('.q[data-qid]') || {}).dataset; setTimeout(() => { const box = qid && bk && wbBox(qid.qid, bk.bk), m = box && $(`.fc-ed[data-fk="${fk}"]`, box); if (m){ m.focus(); const r = document.createRange(); r.selectNodeContents(m); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }, 30); } }
+  else if (e.key === 'Escape'){ e.preventDefault(); t.dataset.cancel = '1'; t.blur(); }
+  e.stopPropagation();
+}, true);
+document.addEventListener('focusout', e => {
+  const t = e.target; if (!t.classList || !t.classList.contains('fc-ed') || !t.isContentEditable) return;
+  const w = wbWhere(t); if (!w) return;
+  if (t.dataset.cancel){ delete t.dataset.cancel; t.textContent = t.dataset.orig || ''; return; }
+  const v = t.textContent.replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (v === (t.dataset.orig || '').trim()) return;
+  const list = wbList(w.id, w.k), bx = list[w.j]; if (!bx) return;
+  const f = fcNorm(bx.fc), [kind, ...rest] = t.dataset.fk.split('.'), key = rest.join('.');
+  if (kind === 'h'){ if (v) f.h[key] = v; else delete f.h[key]; } else { if (v) f.cells[key] = v; else delete f.cells[key]; }
+  bx.fc = f; wbStore(w.id, w.k, list); wbSay(kind === 'h' ? (v ? `Heading set to ${v}` : 'Heading back to the standard one') : (v ? `Cell set to ${v}` : 'Cell cleared'));
+});
+document.addEventListener('paste', e => { const t = e.target; if (t.classList && t.classList.contains('fc-ed') && t.isContentEditable){ e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); } });
 document.addEventListener('paste', e => { const t = e.target; if (t.classList && t.classList.contains('g-txt') && t.isContentEditable){ e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); } });
 const wbSay = msg => { let r = $('#wb-live'); if (!r){ r = document.createElement('div'); r.id = 'wb-live'; r.className = 'sr-only'; r.setAttribute('aria-live', 'polite'); document.body.appendChild(r); } r.textContent = ''; setTimeout(() => { r.textContent = msg; }, 30); };
 document.addEventListener('pointerdown', e => {
@@ -15014,7 +15048,8 @@ function wbpHTML(){
       ${b.kind === 'forces' ? (f => `<div class="wbp-sep">Force chart</div>
       <div class="wbp-row"><span>Rows</span>${seg('fc.rows', f.rows, [2, 3, 4, 5, 6, 8].map(n => [String(n), String(n)]))}</div>
       <div class="wbp-row"><span>Directions</span>${seg('fc.axes', f.axes, [['xy', 'x and y'], ['tilt', '∥ and ⊥ to a slope']])}</div>
-      <div class="wbp-row"><span>Columns</span><span class="flex gap-3 flex-wrap"><label class="tog"><input type="checkbox" data-wbp="fc.name"${f.name ? ' checked' : ''}>Force names</label><label class="tog"><input type="checkbox" data-wbp="fc.mag"${f.mag ? ' checked' : ''}>Size</label><label class="tog"><input type="checkbox" data-wbp="fc.sum"${f.sum ? ' checked' : ''}>Net force row</label></span></div>`)(fcNorm(b.fc)) : ''}
+      <div class="wbp-row"><span>Columns</span><span class="flex gap-3 flex-wrap"><label class="tog"><input type="checkbox" data-wbp="fc.name"${f.name ? ' checked' : ''}>Force names</label><label class="tog"><input type="checkbox" data-wbp="fc.mag"${f.mag ? ' checked' : ''}>Size</label><label class="tog"><input type="checkbox" data-wbp="fc.sum"${f.sum ? ' checked' : ''}>Net force row</label></span></div>
+      <p class="help m-0 wbp-note">Click any heading or cell in the chart to type in it, like “Gravity” in the first row. Tab moves to the next cell. A cleared heading goes back to the standard one.</p>${Object.keys(f.h).length || Object.keys(f.cells).length ? '<button type="button" class="btn sm ghost" data-act="wbp-fc-clear">Clear the text I typed</button>' : ''}`)(fcNorm(b.fc)) : ''}
       <label class="wbp-row"><span>Points</span><span class="ptp-in"><input class="inp ptp-n" type="number" min="0" step="any" inputmode="decimal" data-wbp="pts" value="${b.pts != null ? b.pts : ''}" placeholder="none" aria-label="Points for this box"><span class="help">${it && it.boxRubric ? `Question: ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}, the total of its boxes` : 'Give boxes points and the question is worth their total'}</span></span></label>
       <label class="wbp-row wbp-bpv"><span></span><span class="tog"><input type="checkbox" data-wbp="bpvis"${(S.config.vis || {}).boxPoints ?? (S.config.vis || {}).qPoints ? ' checked' : ''}>Students see box points on the test</span></label>
       <div class="wbp-acts"><button type="button" class="btn sm" data-act="wbp-move" data-d="-1"${j === 0 ? ' disabled' : ''}>↑ Earlier</button><button type="button" class="btn sm" data-act="wbp-move" data-d="1"${j === list.length - 1 ? ' disabled' : ''}>↓ Later</button><button type="button" class="btn sm" data-act="wbp-dup">Copy</button><button type="button" class="btn icon ghost del-ico" data-act="wbp-del" aria-label="Delete this work box" title="Delete this work box">${ico('trash', 15)}</button></div>
@@ -15177,6 +15212,7 @@ Object.assign(ACT, {
 Object.assign(ACT, {
   'wbp-open':b => { const w = wbWhere(b); if (!w) return; const same = WBP.at && WBP.at.id === w.id && WBP.at.k === w.k && WBP.at.j === w.j; if (same){ wbpClose(true); return; } WBP.at = {id:w.id, k:w.k, j:w.j == null ? null : w.j}; wbpDraw(); },
   'wbp-close':() => wbpClose(true),
+  'wbp-fc-clear':() => { const {id, k, j} = WBP.at || {}; if (j == null) return; const list = wbList(id, k), bx = list[j]; if (!bx) return; bx.fc = Object.assign(fcNorm(bx.fc), {h:{}, cells:{}}); wbpApply(list); wbSay('Force chart text cleared'); },
   'wbp-set':b => { const {id, k, j} = WBP.at || {}; if (j == null) return; const list = wbList(id, k), bx = list[j]; if (!bx) return; const f = b.dataset.f, v = b.dataset.v;
     if (f.startsWith('fc.')){ bx.fc = fcNorm(Object.assign({}, bx.fc, {[f.slice(3)]:v})); wbpApply(list, wbpFocus(b)); wbSay(`Force chart: ${b.textContent}`); return; }
     bx[f] = v; if (f === 'height'){ const m = wbSizeMap(id); delete m[k + '.' + j]; wbSizeTidy(id); } if (f === 'width'){ const bw = (S.config.boxWidth || {})[id]; if (bw){ delete bw[k + '.' + j]; if (!Object.keys(bw).length) delete S.config.boxWidth[id]; } }

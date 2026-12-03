@@ -561,8 +561,17 @@ select.inp{padding-right:28px}
 .wbox.h-standard{min-height:calc(var(--gh) * var(--sf,1))}
 .wbox.h-large{min-height:calc(var(--gh) * 1.7 * var(--sf,1))}
 .wbox.h-answer{min-height:2.1em}
-.wbox.k-forces{display:flex;flex-direction:column;padding:2px 6px 6px}
+.wbox.k-forces{display:flex;flex-direction:column;padding:0}
 .wbox.k-forces>.g-lab{align-self:flex-start}
+.wbox.k-forces>.fc-lab{position:absolute;right:4px;bottom:2px;z-index:1;font-weight:400;font-size:.8em}
+.wbox.k-forces .fchart{margin:0;height:100%;border-style:hidden}
+.fchart .fc-ed{display:inline}
+.fchart td .fc-ed:empty{display:inline-block;min-width:1px}
+#preview .fchart .fc-ed[contenteditable]{display:inline-block;min-width:2em;min-height:1.1em;outline:0;border-radius:3px;cursor:text}
+#preview .fchart td>.fc-ed[contenteditable]{display:block;width:100%}
+#preview .fchart .fc-sum td>.fc-ed[contenteditable]{display:inline-block;width:auto;min-width:3em}
+#preview .fchart .fc-ed[contenteditable]:hover{background:rgba(0,113,227,.08)}
+#preview .fchart .fc-ed[contenteditable]:focus{background:#fff;box-shadow:0 0 0 2px var(--brand)}
 .fchart{flex:1 1 auto;width:100%;margin-top:4px;border-collapse:collapse;table-layout:fixed;font-family:Inter,system-ui,sans-serif;font-size:.74em;background:#fff;color:#111}
 .fchart th,.fchart td{border:.6px solid #6b7280;padding:2px 6px}
 .fchart thead th{background:#eef1f5;font-weight:600;text-align:center;vertical-align:middle;line-height:1.2;padding:4px 6px;border-bottom:1.2px solid #333}

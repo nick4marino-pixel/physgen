@@ -155,6 +155,7 @@ function wbDecorate(wrap){
   });
   $$('.pv-q .wbox[data-bk]', wrap).filter(live).forEach(b => {
     const t = $('.g-txt', b);
+    $$('.fc-ed', b).forEach(c => { if (c.isContentEditable) return; c.contentEditable = 'true'; c.spellcheck = false; c.setAttribute('role', 'textbox'); c.setAttribute('aria-label', /^h\./.test(c.dataset.fk) ? 'Force chart heading' : 'Force chart cell'); c.title = 'Click to type. It prints on every version.'; c.dataset.orig = c.textContent; });
     if (t && !t.isContentEditable){ t.contentEditable = 'true'; t.spellcheck = false; t.setAttribute('role', 'textbox'); t.setAttribute('aria-label', 'Box title'); t.title = 'Click to rename this box'; t.dataset.orig = t.textContent; }
     if (!b.querySelector(':scope > .wb-tools')){ const half = b.classList.contains('w-half');
       b.insertAdjacentHTML('beforeend', `<span class="wb-tools"><button class="wb-tb wb-more" data-act="wbp-open" aria-haspopup="dialog" title="Box settings: kind, grid or lines, height, order, copy" aria-label="Box settings">⋯</button><button class="wb-tb" data-act="wbox-width" title="${half ? 'Make it full width' : 'Make it half width'}" aria-label="${half ? 'Full width' : 'Half width'}">${half ? '↔' : '½'}</button><button class="wb-tb wb-x" data-act="wb-del" title="Delete this box" aria-label="Delete this box">✕</button></span>`); }
@@ -212,6 +213,25 @@ document.addEventListener('focusout', e => {
   const list = wbList(w.id, w.k); if (!list[w.j]) return;
   list[w.j].label = v; wbStore(w.id, w.k, list); wbSay(v ? `Box renamed ${v}` : 'Box title cleared');
 });
+// Force chart headings and cells: type right on the test
+document.addEventListener('keydown', e => {
+  const t = e.target; if (!t.classList || !t.classList.contains('fc-ed') || !t.isContentEditable) return;
+  if (e.key === 'Enter' || e.key === 'Tab'){ e.preventDefault(); const all = $$('.fc-ed', t.closest('.fchart')), n = all[all.indexOf(t) + (e.shiftKey ? -1 : 1)]; t.blur(); if (e.key === 'Tab' && n){ const fk = n.dataset.fk, bk = (t.closest('.wbox[data-bk]') || {}).dataset; const qid = (t.closest('.q[data-qid]') || {}).dataset; setTimeout(() => { const box = qid && bk && wbBox(qid.qid, bk.bk), m = box && $(`.fc-ed[data-fk="${fk}"]`, box); if (m){ m.focus(); const r = document.createRange(); r.selectNodeContents(m); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } }, 30); } }
+  else if (e.key === 'Escape'){ e.preventDefault(); t.dataset.cancel = '1'; t.blur(); }
+  e.stopPropagation();
+}, true);
+document.addEventListener('focusout', e => {
+  const t = e.target; if (!t.classList || !t.classList.contains('fc-ed') || !t.isContentEditable) return;
+  const w = wbWhere(t); if (!w) return;
+  if (t.dataset.cancel){ delete t.dataset.cancel; t.textContent = t.dataset.orig || ''; return; }
+  const v = t.textContent.replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (v === (t.dataset.orig || '').trim()) return;
+  const list = wbList(w.id, w.k), bx = list[w.j]; if (!bx) return;
+  const f = fcNorm(bx.fc), [kind, ...rest] = t.dataset.fk.split('.'), key = rest.join('.');
+  if (kind === 'h'){ if (v) f.h[key] = v; else delete f.h[key]; } else { if (v) f.cells[key] = v; else delete f.cells[key]; }
+  bx.fc = f; wbStore(w.id, w.k, list); wbSay(kind === 'h' ? (v ? `Heading set to ${v}` : 'Heading back to the standard one') : (v ? `Cell set to ${v}` : 'Cell cleared'));
+});
+document.addEventListener('paste', e => { const t = e.target; if (t.classList && t.classList.contains('fc-ed') && t.isContentEditable){ e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); } });
 document.addEventListener('paste', e => { const t = e.target; if (t.classList && t.classList.contains('g-txt') && t.isContentEditable){ e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData.getData('text/plain') || '').replace(/\s+/g, ' ')); } });
 const wbSay = msg => { let r = $('#wb-live'); if (!r){ r = document.createElement('div'); r.id = 'wb-live'; r.className = 'sr-only'; r.setAttribute('aria-live', 'polite'); document.body.appendChild(r); } r.textContent = ''; setTimeout(() => { r.textContent = msg; }, 30); };
 document.addEventListener('pointerdown', e => {
@@ -275,7 +295,8 @@ function wbpHTML(){
       ${b.kind === 'forces' ? (f => `<div class="wbp-sep">Force chart</div>
       <div class="wbp-row"><span>Rows</span>${seg('fc.rows', f.rows, [2, 3, 4, 5, 6, 8].map(n => [String(n), String(n)]))}</div>
       <div class="wbp-row"><span>Directions</span>${seg('fc.axes', f.axes, [['xy', 'x and y'], ['tilt', '∥ and ⊥ to a slope']])}</div>
-      <div class="wbp-row"><span>Columns</span><span class="flex gap-3 flex-wrap"><label class="tog"><input type="checkbox" data-wbp="fc.name"${f.name ? ' checked' : ''}>Force names</label><label class="tog"><input type="checkbox" data-wbp="fc.mag"${f.mag ? ' checked' : ''}>Size</label><label class="tog"><input type="checkbox" data-wbp="fc.sum"${f.sum ? ' checked' : ''}>Net force row</label></span></div>`)(fcNorm(b.fc)) : ''}
+      <div class="wbp-row"><span>Columns</span><span class="flex gap-3 flex-wrap"><label class="tog"><input type="checkbox" data-wbp="fc.name"${f.name ? ' checked' : ''}>Force names</label><label class="tog"><input type="checkbox" data-wbp="fc.mag"${f.mag ? ' checked' : ''}>Size</label><label class="tog"><input type="checkbox" data-wbp="fc.sum"${f.sum ? ' checked' : ''}>Net force row</label></span></div>
+      <p class="help m-0 wbp-note">Click any heading or cell in the chart to type in it, like “Gravity” in the first row. Tab moves to the next cell. A cleared heading goes back to the standard one.</p>${Object.keys(f.h).length || Object.keys(f.cells).length ? '<button type="button" class="btn sm ghost" data-act="wbp-fc-clear">Clear the text I typed</button>' : ''}`)(fcNorm(b.fc)) : ''}
       <label class="wbp-row"><span>Points</span><span class="ptp-in"><input class="inp ptp-n" type="number" min="0" step="any" inputmode="decimal" data-wbp="pts" value="${b.pts != null ? b.pts : ''}" placeholder="none" aria-label="Points for this box"><span class="help">${it && it.boxRubric ? `Question: ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}, the total of its boxes` : 'Give boxes points and the question is worth their total'}</span></span></label>
       <label class="wbp-row wbp-bpv"><span></span><span class="tog"><input type="checkbox" data-wbp="bpvis"${(S.config.vis || {}).boxPoints ?? (S.config.vis || {}).qPoints ? ' checked' : ''}>Students see box points on the test</span></label>
       <div class="wbp-acts"><button type="button" class="btn sm" data-act="wbp-move" data-d="-1"${j === 0 ? ' disabled' : ''}>↑ Earlier</button><button type="button" class="btn sm" data-act="wbp-move" data-d="1"${j === list.length - 1 ? ' disabled' : ''}>↓ Later</button><button type="button" class="btn sm" data-act="wbp-dup">Copy</button><button type="button" class="btn icon ghost del-ico" data-act="wbp-del" aria-label="Delete this work box" title="Delete this work box">${ico('trash', 15)}</button></div>
@@ -438,6 +459,7 @@ Object.assign(ACT, {
 Object.assign(ACT, {
   'wbp-open':b => { const w = wbWhere(b); if (!w) return; const same = WBP.at && WBP.at.id === w.id && WBP.at.k === w.k && WBP.at.j === w.j; if (same){ wbpClose(true); return; } WBP.at = {id:w.id, k:w.k, j:w.j == null ? null : w.j}; wbpDraw(); },
   'wbp-close':() => wbpClose(true),
+  'wbp-fc-clear':() => { const {id, k, j} = WBP.at || {}; if (j == null) return; const list = wbList(id, k), bx = list[j]; if (!bx) return; bx.fc = Object.assign(fcNorm(bx.fc), {h:{}, cells:{}}); wbpApply(list); wbSay('Force chart text cleared'); },
   'wbp-set':b => { const {id, k, j} = WBP.at || {}; if (j == null) return; const list = wbList(id, k), bx = list[j]; if (!bx) return; const f = b.dataset.f, v = b.dataset.v;
     if (f.startsWith('fc.')){ bx.fc = fcNorm(Object.assign({}, bx.fc, {[f.slice(3)]:v})); wbpApply(list, wbpFocus(b)); wbSay(`Force chart: ${b.textContent}`); return; }
     bx[f] = v; if (f === 'height'){ const m = wbSizeMap(id); delete m[k + '.' + j]; wbSizeTidy(id); } if (f === 'width'){ const bw = (S.config.boxWidth || {})[id]; if (bw){ delete bw[k + '.' + j]; if (!Object.keys(bw).length) delete S.config.boxWidth[id]; } }
