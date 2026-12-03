@@ -207,6 +207,7 @@ function setTeachUnit(u){
   S.meta.unit = u || '';
   const hc = homeCourse(); if (hc){ S.meta.unitBy = Object.assign({}, S.meta.unitBy, {[hc]:u || ''}); }
   // the board follows the unit you're teaching
+  if (typeof bdPrefs === 'function' && hc){ bdPrefs().course = hc; }
   if (u && typeof bdPrefs === 'function'){ const m = bdPrefs(); m.topics = [u]; if (typeof BD !== 'undefined'){ BD.deck = []; BD.cur = null; } }
   saveSoon();
 }

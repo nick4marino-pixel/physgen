@@ -198,7 +198,7 @@ Object.assign(ACT, {
     const src = famOf(q).find(x => x !== q && !x.draft) || famOf(q).find(x => x !== q) || q, lvl = heatLv(q);
     const prompt = `You are helping a high school physics teacher make a ${lvl} version of one of their test questions. Heat levels: mild means more support (the equation or a hint is given, guided steps, friendlier numbers); medium is a standard problem; spicy means more rigor (more steps, reasoning about how quantities depend on each other, explaining or justifying, fewer cues).
 Write a ${lvl} version of the question below. Keep the same physics situation, topic and standards, and keep the same question type ("type": "${q.type}"). Keep randomized numbers as {name} variables with sensible ranges. Return exactly one question as a JSON object, with "level": "${lvl}".
-${AI_FORMAT}
+${aiFormat()}
 The question (JSON):
 ${JSON.stringify(Object.assign(shareClean(src), {id:undefined, family:undefined, draft:undefined}))}`;
     let out; try { out = await aiBusy(`Writing a ${lvl} version`, (signal, onText) => aiAsk(prompt, {signal, onText})); } catch (e){ toast(e.message, 'error'); return; }
@@ -244,7 +244,7 @@ async function twinDialog(id){
   if (r === 'ai'){
     if (!await aiReady()) return;
     const prompt = `You are helping a high school physics teacher. This question is saved for tests only, so students will see it first on a test. Write a practice twin: a new question that practices the same physics skill at the same difficulty, with a different real-world situation, different objects and different numbers, so practicing it does not give away the test question. Keep the question type ("type": "${q.type}"), the same number of parts and the same kind of answer for each part. Keep randomized numbers as {name} variables with sensible ranges. Return exactly one question as a JSON object.
-${AI_FORMAT}
+${aiFormat()}
 The test question (JSON):
 ${JSON.stringify(Object.assign(shareClean(q), {id:undefined, family:undefined, draft:undefined, use:undefined}))}`;
     let out; try { out = await aiBusy('Writing a practice twin', (signal, onText) => aiAsk(prompt, {signal, onText})); } catch (e){ toast(e.message, 'error'); return; }
@@ -268,7 +268,7 @@ function lvcLevels(){ return COURSE_LEVELS.map(([k]) => Object.assign({key:k}, l
 function lvcBuild(){
   const src = LVC.src, Ls = lvcLevels(), cols = {};
   if (src.doc){
-    const base = Object.assign(clone(effectiveCfg()), {versions:1, mods:[]}), seed = String(base.seedBase || base.seed || '').replace(/-(REG|HON|AP)$/, '');
+    const base = Object.assign(clone(effectiveCfg()), {versions:1, mods:[]}), seed = String(base.seedBase || base.seed || '').replace(/-(REG|HON|AP[12C]?)$/, '');
     const run = k => { try { return generateAll(S.bank, Object.assign(clone(base), {courseLevel:k, seed}))[0]; } catch { return null; } };
     const all = run(''), ids = [];
     (all ? all.sections.flatMap(s => s.items) : []).forEach(it => { const sid = it.srcId || it.id; if (!ids.includes(sid)) ids.push(sid); });

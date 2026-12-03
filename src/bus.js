@@ -532,7 +532,7 @@ async function busNewDialog(units){
     actions:[{label:'Cancel', value:null}, {label:'Make the race', kind:'primary', run:root => { if (!want.size){ toast('Pick at least one question', 'error'); return false; } return {name:$('#bn-name', root).value.trim() || 'Bus race', groups:+$('#bn-g', root).value, ids:[...want]}; }}]});
   if (!r) return false;
   S.meta.busGroups = r.groups;
-  const g = {id:'gm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name:r.name, created:new Date().toISOString(), mode:'bus', rows:5, cats:[], teams:busTeams(r.groups), opts:{sound:true}, bus:{items:r.ids.map(id => ({q:id})), stops:busSuggest(r.ids.map(id => ({x:{q:id}, q:busQ(id)})).filter(p => p.q)), drv:false}, races:[]};
+  const g = {id:'gm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name:r.name, created:new Date().toISOString(), mode:'bus', rows:5, cats:[], teams:busTeams(r.groups), opts:{sound:true, level:homeCourse()}, bus:{items:r.ids.map(id => ({q:id})), stops:busSuggest(r.ids.map(id => ({x:{q:id}, q:busQ(id)})).filter(p => p.q)), drv:false}, races:[]};
   gmNorm(g); gmList().unshift(g); S.ui.gameId = g.id; gmSave(g); if (S.ui.ws !== 'games') setWs('games'); renderGames();
   toast(`“${g.name}” is ready with ${r.ids.length} question${r.ids.length === 1 ? '' : 's'}`, 'success');
   return true;

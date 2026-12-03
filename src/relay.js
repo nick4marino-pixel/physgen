@@ -128,7 +128,7 @@ function rlPick(topics, n, avoid, like){
 }
 function rlMake(name, topics, n, groups){
   const g = {id:'gm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, created:new Date().toISOString(), mode:'relay', rows:5, cats:[], teams:rlTeams(groups), opts:{timer:0, sound:true, step:1, quick:false}, relay:{items:rlPick(topics, n).map(q => ({q:q.id})), topics}};
-  gmNorm(g); gmList().unshift(g); return g;
+  gmNorm(g); if (homeCourse()) g.opts.level = homeCourse(); gmList().unshift(g); return g;
 }
 function rlInst(g, i, seed){
   const x = g.relay.items[i], q = rlQ(g, i); if (!q) return null;

@@ -607,7 +607,7 @@ function useHTML(q){
 }
 function lvlHintHTML(q){
   return `<details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${(q.courseLevels || []).length ? esc(q.courseLevels.map(k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''}${String(q.hint || '').trim() ? (q.courseLevels || []).length ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
-      <div class="fld"><span class="fld-l">Use this question for</span><div class="seg" role="group" aria-label="Class levels for this question">${COURSE_LEVELS.map(([k]) => `<button data-act="q-lvl" data-l="${k}" aria-pressed="${levelHas(q.courseLevels, {key:k})}">${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</button>`).join('')}</div><span class="help">All on means every level. “All levels” tests always include it.</span></div>
+      <div class="fld"><span class="fld-l">Use this question for <button type="button" class="linkbtn" data-act="q-lvc" style="font-weight:400;margin-left:6px">Compare levels…</button></span><div class="seg" role="group" aria-label="Class levels for this question">${COURSE_LEVELS.map(([k]) => `<button data-act="q-lvl" data-l="${k}" aria-pressed="${levelHas(q.courseLevels, {key:k})}">${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</button>`).join('')}</div><span class="help">All on means every level. “All levels” tests always include it.</span></div>
       ${F('Hint (shown to levels with hints turned on, like Regular)', T('hint', q.hint || '', 2), '')}
     </div></details>`;
 }
@@ -700,7 +700,7 @@ function renderCfg(){
         ${(c.mods || []).length ? `<p class="help m-0">Letters A–F are taken by the regular versions; use M, M2, L and so on.</p>` : ''}
       </div></div>
       <details class="card" id="levels-card"${c.courseLevel || S.ui.lvlOpen ? ' open' : ''}><summary class="card-h py-2 lvl-sum"><span>Class levels (${esc(lvlWords('and'))})</span><span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected' : 'What each level gets'}</span></summary><div class="card-b grid gap-3">
-        <p class="help m-0">Choose a level with the <b>All levels</b> menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately.</p>
+        <p class="help m-0">Choose a level with the <b>All levels</b> menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately.</p><div class="flex flex-wrap gap-2"><button class="btn sm" data-act="lvc-doc">Compare levels</button><button class="btn sm" data-act="courses">Courses I teach…</button></div>
         ${(() => { const Ls = COURSE_LEVELS.map(([k]) => [k, Object.assign({}, defaultLevels()[k], (c.levelSet || {})[k] || {})]);
           return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}<tr class="lvl-heat"><th scope="row">Version of each problem</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}>${CSEL(`levelSet.${k}.heat`, L.heat || '', [['', 'As chosen'], ['mild', 'Mild'], ['medium', 'Medium'], ['spicy', 'Spicy']], `aria-label="${esc(L.name)}: version of each problem"`)}</td>`).join('')}</tr></tbody></table><p class="help m-0">When a problem has mild, medium and spicy versions, each level prints the one closest to its choice here, so every class gets the same problems. Make versions in the question editor, or from a question’s ⋯ More menu on the preview.</p>`; })()}
       </div></details>
@@ -987,7 +987,7 @@ const toggleLvl = (arr, k) => { const cur = COURSE_LEVELS.map(x => x[0]); let a 
   if (!on.length){ toast('Keep at least one level on'); return null; }
   return on.length === cur.length ? [] : on.concat(out); };
 function setCourseLevel(k){
-  const c = S.config; const base = c.seedBase || String(c.seed || '').replace(/-(REG|HON|AP)$/, ''); c.seedBase = base;
+  const c = S.config; const base = c.seedBase || String(c.seed || '').replace(/-(REG|HON|AP[12C]?)$/, ''); c.seedBase = base;
   c.courseLevel = k || ''; c.seed = k ? `${base}-${LEVEL_SEED[k]}` : base;
   const L = levelOf(c), t = libAutoName(c);
   const match = S.history.find(e => e.config && e.config.seed === c.seed && (e.title === t || e.config.title === c.title)); S.ui.libId = match ? match.id : null;
@@ -1000,6 +1000,7 @@ const ACT = {
   'q-use':b => { const q = curQ(); if (!q) return; if (b.dataset.v === 'test') q.use = 'test'; else delete q.use; afterBankChange(true); toast(q.use ? 'Tests only. Practice, homework, study guides and games will leave it out.' : 'Practice and tests', 'success'); },
   'q-twin':b => twinDialog(b.dataset.id),
   'lvc-doc':() => { if (S.dirty) regen(); lvcOpen({doc:true, noun:(S.config.docType || 'test') === 'test' ? 'tests' : (S.config.docType === 'homework' ? 'homework sets' : 'review sheets'), title:S.config.title || docName(S.config)}); },
+  'q-lvc':() => { const q = curQ(); if (q) lvcOpen({ids:[q.id], noun:'tests', title:q.title || 'This question'}); },
   'q-lvl':b => { const q = curQ(); if (!q) return; const a = toggleLvl(q.courseLevels, b.dataset.l); if (!a) return; q.courseLevels = a; afterBankChange(true); },
   'part-lvl':b => { const q = curQ(); if (!q || !q.parts) return; const p = q.parts[+b.dataset.i]; const a = toggleLvl(p.levels, b.dataset.l); if (!a) return; p.levels = a; afterBankChange(true); },
   'sel-q':b => { const keep = document.activeElement === b; selectQ(b.dataset.id, keep); },
@@ -2723,8 +2724,10 @@ function syncBoxHTML(){
 Object.assign(ACT, {'sync-link':() => syncLink(), 'sync-reconnect':() => syncReconnect(), 'sync-now':() => syncWrite().then(() => toast('Saved to the sync file', 'success')), 'sync-unlink':() => syncUnlink(), storage:() => storageDialog()});
 /* ---------- Simple mode, quick-start tour and help ---------- */
 function applySimple(){ document.body.classList.toggle('simple', !!S.ui.simple); const b = $('#simple-btn'); if (b){ b.setAttribute('aria-pressed', !!S.ui.simple); b.innerHTML = `<b>Simple mode: ${S.ui.simple ? 'on' : 'off'}</b><span class="help">${S.ui.simple ? 'Advanced options are hidden. Click to show everything.' : 'Hide advanced options until you need them'}</span>`; } }
+const lvlText = t => String(t).replace(/Regular, Honors or AP/g, lvlWords()).replace(/Regular, Honors and AP/g, lvlWords('and'));
 const TOUR = [
   ['Welcome to PhysGen', 'PhysGen builds randomized physics exams, grades them, and tells you which questions work. Everything is saved in this browser, so keep a backup (top right). This tour takes about a minute.', null],
+  ['Your courses', 'Settings → Courses I teach: pick Regular, Honors, AP Physics 1, 2 or C (as many as you teach), the units each one covers and which periods take it. Level menus, unit lists, Home, games and the AP equation sheet all follow your courses.'],
   ['1. Question bank', 'Write questions once. Use {x} for numbers that change between versions and {=expr} for calculated answers. Give each one a topic, a heat level (mild, medium or spicy) and standards so you can filter and report later. One click makes a milder or spicier version of a problem.', 'bank'],
   ['2. Test generator', 'Pick questions, set the number of versions and a seed, and print exams, keys, rubrics and answer sheets. Choose Regular, Honors or AP above the preview, and each level prints the version of each problem that fits it. Add modified versions for IEP and 504 students. Click “Save to library” when you give the test.', 'gen'],
   ['3. Grading', 'Add a class, then use Quick entry: type a student’s answers in one line (BTCA 12.5 …) and press Enter. You can also import Google Forms or LMS results, and export straight to your gradebook.', 'grade'],
@@ -2733,7 +2736,7 @@ const TOUR = [
   ['6. Diagrams', 'Build the pictures for your questions from ready-made parts, or sketch one by hand and PhysGen turns it into a clean diagram.', 'draw'],
   ['You’re set', 'Share questions or a whole test with a colleague from Home: they see what’s new or changed before anything is added. Turn on Simple mode (top right) to hide advanced options until you need them. The ? button opens help for whatever screen you’re on.', null]];
 async function tourDialog(i = 0){
-  const [title, text, ws] = TOUR[i]; if (ws) setWs(ws);
+  const [title, text0, ws] = TOUR[i], text = lvlText(text0); if (ws) setWs(ws);
   const r = await modal({title, body:`<p class="m-0">${esc(text)}</p><div class="flex gap-1 mt-4" aria-hidden="true">${TOUR.map((_, j) => `<span style="width:22px;height:5px;border-radius:3px;background:${j <= i ? 'var(--acc)' : 'var(--line)'}"></span>`).join('')}</div>`,
     actions:[{label:i ? 'Back' : 'Skip tour', value:i ? 'back' : 'skip'}, {label:i === TOUR.length - 1 ? 'Done' : 'Next', kind:'primary', value:'next'}]});
   S.meta.toured = true; saveSoon(); $('#tour-nudge') && $('#tour-nudge').remove();
@@ -2742,6 +2745,7 @@ async function tourDialog(i = 0){
 }
 const HELP = {
   home:['Home', [
+    ['Courses I teach', 'Settings → Courses I teach. Pick every course you teach, change the units each one covers, and say which period takes which course. Your courses become the class levels everywhere, your units come first in every list, and Home gets a button for each course that remembers its own unit.'],
     ['What’s here', 'Home is built around the unit you’re teaching. Pick it next to “Teaching” and every button starts with that unit: bell ringer, board problem, homework, practice page, review game, study guide and new test. Below that is the test you’re working on, tests waiting for grades, and questions your results say to fix.'],
     ['Review game for one unit', 'Pick a single unit and the game’s categories become kinds of questions (calculations, concepts, true or false) instead of units.'],
     ['Backup status', 'The line under the greeting and the dot on the Backup button show when you last backed up. Green means a backup in the last two weeks, a linked sync file, or sign-in sync that’s working. Orange means it’s time.'],
@@ -2757,6 +2761,9 @@ const HELP = {
     ['Sharing with colleagues', 'Share with a colleague sends questions or a whole test as a link or a file. When a colleague’s copy comes in, PhysGen shows what’s new, what’s updated and what changed on both sides, and you keep yours, theirs or both. Nothing of yours is replaced without asking, and Undo puts everything back.'],
   ]],
   bank:['Question bank', [
+    ['Tests only or practice', 'In the editor, “Where students see it” sets a question to Tests only. The test generator still uses it, but practice pages, homework, study guides, bell ringers and games never show it, so test questions stay new. Make a practice twin to give students a similar problem to practice with.'],
+    ['Class levels on a question', 'Under “Use this question for”, turn a level off to keep the question off that level. On a problem with parts, the small buttons next to each part choose which levels see it. Compare levels shows every level side by side.'],
+    ['AP-style questions', 'More → New AP-style question starts a free-response question (mathematical routines, translation between representations, experimental design, or qualitative and quantitative reasoning) with a point rubric, or an A to D multiple choice question. When you teach an AP course, the editor shows the AP unit for each topic, and you can group the bank by AP unit.'],
     ['Symbols and formatting', 'Click into any text box in the editor and a small bar pops up right above it with bold, italic, subscripts, variables like {m}, blanks and physics symbols. More opens the full set.'],
     ['Resize and hide panels', 'Drag the thin divider next to any sidebar to make it wider or narrower, or use the ‹ button on it to hide the sidebar and › to bring it back. In the bank the divider between the editor and Live sample works the same way. Double-click a divider to reset it. Sizes are remembered.'],
     ['Finding questions', 'The list is grouped by topic; click a group heading to fold it. Use Filters to narrow by type, topic or heat, or to change the grouping and sort order. Arrow keys move through the list, and Alt+↑/↓ moves to the previous or next question from anywhere. The chips above the editor jump to each part of the question.'],
@@ -2767,6 +2774,8 @@ const HELP = {
     ['Mild, medium and spicy versions', 'Open a question and click Make a milder version or Make a spicier version. PhysGen copies the problem and changes how much help it gives: the equation or your hint printed with it, whole numbers and fewer choices when milder; no hint, a what-if part and explanation lines when spicier. Each new version starts as a draft for you to check, and Rewrite with AI can rewrite a draft for its level. The versions stay linked, and each class level prints the one that fits it.'],
     ['Retire instead of delete', 'Retire keeps a question and its data but leaves it out of new tests.']]],
   gen:['Test generator', [
+    ['Compare levels', 'Compare levels (above the preview) shows every question for every level in one grid. Tap a part letter to show or hide it, × to leave a question off a level, or a square to see that level’s printed question and give it a different one. Click the line under a level’s name to change its hints, work boxes and versions. Quick setup → Step the parts up gives each level more parts than the one before it.'],
+    ['Every course at once', 'Every course… saves one copy of this test for each course you teach, each with that course’s parts, hints, numbers, key and grades.'],
     ['Versions and seeds', 'The same seed always makes the same exams, so you can reprint them later. Roll a new seed for a new set.'],
     ['Sections', 'Group questions and draw a set number from each topic or heat level.'],
     ['Modified versions', 'Add an IEP / 504 version (M) with fewer choices, a word bank, more space, large print or one column.'],
@@ -2845,7 +2854,7 @@ function notifDialog(){
 }
 function helpDialog(){
   const [title, items] = HELP[S.ui.ws] || HELP.bank;
-  return modal({title:`Help: ${title}`, wide:true, body:`<div class="grid gap-3">${items.map(([h, t]) => `<div><b>${esc(h)}</b><p class="m-0 help" style="font-size:14px">${esc(t)}</p></div>`).join('')}</div>
+  return modal({title:`Help: ${title}`, wide:true, body:`<div class="grid gap-3">${items.map(([h, t]) => `<div><b>${esc(h)}</b><p class="m-0 help" style="font-size:14px">${esc(lvlText(t))}</p></div>`).join('')}</div>
     <div class="boxrow mt-4"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use PhysGen on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>`,
     actions:[{label:'Start over with the sample bank…', value:'reset'}, {label:'Notifications…', value:'notif'}, {label:'Take the tour', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(0); if (r === 'reset') ACT['reset-bank'](); if (r === 'notif') notifDialog(); });
 }
@@ -3165,15 +3174,15 @@ function healthHTML(){
 
 /* ---------- Students: profiles and score reports ---------- */
 const MASTERY = x => x >= 0.8 ? ['Mastered', 'hi'] : x >= 0.6 ? ['Developing', 'mid'] : ['Needs support', 'lo'];
-function dataFilter(){ const fy = S.ui.dyear || '', fc = S.ui.dclass || ''; return r => (!fy || r.year === fy) && (!fc || r.cls === fc); }
+function dataFilter(){ const fy = S.ui.dyear || '', fc = S.ui.dclass || '', fk = S.ui.dcourse || '', pc = S.meta.perCourse || {}; return r => (!fy || r.year === fy) && (!fc || r.cls === fc) && (!fk || pc[r.cls] === fk); }
 const foldFilters = (inner, n) => `<details class="qfilters" data-fold="data"${S.ui.dfOpen ? ' open' : ''}><summary><span>Filters</span><span class="qf-count">${n || ''}</span>${n ? '<button class="underline text-[12.5px] ml-auto" data-act="data-clear-filters" style="font-weight:500">Clear</button>' : ''}</summary><div class="grid gap-2 pt-2">${inner}</div></details>`;
 document.addEventListener('toggle', e => { const d = e.target; if (d && d.matches && d.matches('details[data-fold="data"]')){ S.ui.dfOpen = d.open; saveSoon(); } }, true);
-ACT['data-clear-filters'] = () => { ['dyear', 'dclass', 'dtopic', 'dlevel', 'dverdict'].forEach(k => { S.ui[k] = ''; }); S.ui.dshow = 'graded'; saveSoon(); renderData(); };
+ACT['data-clear-filters'] = () => { ['dyear', 'dclass', 'dcourse', 'dtopic', 'dlevel', 'dverdict'].forEach(k => { S.ui[k] = ''; }); S.ui.dshow = 'graded'; saveSoon(); renderData(); };
 function dataSideFilters(extra){
   const {recs} = collectResponses();
   const years = [...new Set(recs.map(r => r.year))].sort().reverse(), classes = [...new Set(recs.map(r => r.cls))].sort();
   const sel = (k, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span><select class="inp" data-d="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
-  return foldFilters(sel('dyear', S.ui.dyear || '', [['', 'All years (lifetime)']].concat(years.map(y => [y, 'School year ' + y])), 'School year') + sel('dclass', S.ui.dclass || '', [['', 'All classes']].concat(classes.map(c => [c, c])), 'Class') + (extra || ''), [S.ui.dyear, S.ui.dclass].filter(Boolean).length);
+  return foldFilters(sel('dyear', S.ui.dyear || '', [['', 'All years (lifetime)']].concat(years.map(y => [y, 'School year ' + y])), 'School year') + sel('dclass', S.ui.dclass || '', [['', 'All classes']].concat(classes.map(c => [c, c])), 'Class') + (myCourses().length > 1 && Object.keys(S.meta.perCourse || {}).length ? sel('dcourse', S.ui.dcourse || '', [['', 'All courses']].concat(myCourses().map(k => [k, COURSES[k].name])), 'Course') : '') + (extra || ''), [S.ui.dyear, S.ui.dclass, S.ui.dcourse].filter(Boolean).length);
 }
 function studentSummaries(){
   const keep = dataFilter(), recs = collectResponses().recs.filter(keep), by = groupBy(recs, 'sid');

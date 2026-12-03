@@ -53,7 +53,8 @@ Types and their extra fields:
 - "true-false": "stem" is a statement, "answer": true|false, "explainFalse": false.
 - "short-answer": "modelAnswer" (what a full-credit answer says), "lines" (4–8).
 - "fill-blank": "stem" with each answer wrapped in [[double brackets]], e.g. "The SI unit of force is the [[newton]]."
-Class levels (optional): "hint" is a short nudge shown only to Regular-level classes (name the idea or equation to use, don't give the answer). A numerical part may have "levels": a list from "regular", "honors", "ap" naming the classes that see it (leave it out for all). Use this for a Regular-only first step like "List the known values" or an AP-only extension like deriving a symbolic expression or analyzing a limiting case. "courseLevels" on a question limits the whole question the same way.`;
+Class levels (optional): "hint" is a short nudge shown only to classes whose level shows hints (name the idea or equation to use, don't give the answer). A numerical part may have "levels": a list from @@LEVELKEYS@@ naming the classes that see it (leave it out for all). Use this for a Regular-only first step like "List the known values" or an AP-only extension like deriving a symbolic expression or analyzing a limiting case. "courseLevels" on a question limits the whole question the same way.`;
+const aiFormat = () => AI_FORMAT.replace('@@LEVELKEYS@@', COURSE_LEVELS.map(([k]) => `"${k}" (${(levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k})`).join(', '));
 function aiExamples(){
   try { const lib = draftLibrary(); const pick = [...(lib['3.2.9-12.I'] || []), ...(lib['3.2.9-12.J'] || []).slice(0, 1)];
     return JSON.stringify(pick.slice(0, 3).map(q => Object.assign({level:'', standards:'', explanation:''}, q))); } catch { return '[]'; }
@@ -122,7 +123,7 @@ ${r.extra ? 'Teacher’s notes: ' + r.extra : ''}
 ${avoid ? 'The bank already has these; don’t repeat them:\n' + avoid : ''}
 Physics must be correct. Numbers must give realistic answers. Prefer "numerical" questions with variables so every version of the test gets different numbers.
 
-${AI_FORMAT}
+${aiFormat()}
 
 Examples of well-formed questions:
 ${aiExamples()}
@@ -162,7 +163,7 @@ ${asks}${r.extra ? '\n- ' + r.extra : ''}
 Keep everything else the same, including the question type unless asked otherwise. Physics must be correct.
 ${errs.length ? 'PhysGen currently reports these problems: ' + errs.join('; ') : ''}
 
-${AI_FORMAT}
+${aiFormat()}
 
 The question now:
 ${JSON.stringify(send)}
