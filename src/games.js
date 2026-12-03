@@ -231,13 +231,14 @@ async function gmTileDialog(g, c, r){
         <label class="fld mb-2"><span class="fld-l">Question or clue</span><textarea class="inp" id="gt-p" rows="3" maxlength="400">${esc(t && t.c ? t.c.p : '')}</textarea></label>
         <label class="fld"><span class="fld-l">Answer</span><input class="inp" id="gt-a" value="${esc(t && t.c ? t.c.a : '')}" maxlength="160"></label></div>`,
     onOpen:root => {
-      const list = $('#gt-list', root);
+      const list = $('#gt-list', root), PV = qpvAttach(root, list, {first:t && t.q ? t.q : null, note:'Choose Use this to put it on the tile.'});
       const draw = () => {
         const s = $('#gt-q', root).value.trim().toLowerCase(), tp = $('#gt-topic', root).value, ht = $('#gt-heat', root).value, quick = $('#gt-quick', root).checked;
         const inUse = new Set(g.cats.flatMap(x => x.tiles).filter(x => x && x.q).map(x => x.q));
         const qs = S.bank.filter(q => gmFits(q, quick) && (!tp || (q.topic || 'General') === tp) && (!ht || heatOf(q) === ht) && (!s || (q.title + ' ' + String(q.stem || '').replace(/<[^>]+>/g, '')).toLowerCase().includes(s))).slice(0, 80);
         list.innerHTML = qs.length ? qs.map(q => { const h = heatOf(q); return `<button role="option" class="gm-pick${t && t.q === q.id ? ' on' : ''}" data-id="${esc(q.id)}" aria-selected="${!!(t && t.q === q.id)}"><span class="gm-pick-t">${esc(q.title)}${inUse.has(q.id) && !(t && t.q === q.id) ? ' <span class="pk-chip">on the board</span>' : ''}</span><span class="gm-pick-s">${esc(String(q.stem || '').replace(/<[^>]+>/g, '').replace(/\{=?([^}]*)\}/g, '…').slice(0, 140))}</span><span class="gm-pick-m">${esc(q.topic || 'General')} · ${esc(TYPE_LABEL[q.type])}${h ? ` · ${LEVEL_LABEL[h]}` : ''}</span></button>`; }).join('') : '<p class="help p-3 m-0">No questions match. Try another unit or heat level.</p>';
-        $$('.gm-pick', list).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.id; $('.mbox [data-mi="3"]', root).click(); });
+        $$('.gm-pick', list).forEach(b => { b.onclick = () => { root.dataset.pick = b.dataset.id; $$('.gm-pick', list).forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); }; b.ondblclick = () => { root.dataset.pick = b.dataset.id; $('.mbox [data-mi="3"]', root).click(); }; });
+        if (PV) PV.refresh();
       };
       ['gt-q', 'gt-topic', 'gt-heat', 'gt-quick'].forEach(id => $('#' + id, root).addEventListener(id === 'gt-q' ? 'input' : 'change', draw)); draw();
       $$('[data-gt-tab]', root).forEach(b => b.onclick = () => { $$('[data-gt-tab]', root).forEach(x => { const on = x === b; x.setAttribute('aria-selected', on); x.setAttribute('aria-pressed', on); }); $$('[data-gt-pane]', root).forEach(p => { p.hidden = p.dataset.gtPane !== b.dataset.gtTab; }); root.dataset.tab = b.dataset.gtTab; const f = $(b.dataset.gtTab === 'own' ? '#gt-p' : '#gt-q', root); if (f) f.focus(); });

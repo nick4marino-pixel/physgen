@@ -386,3 +386,39 @@ function pkDockWatch(){
   if (!pkDockWatch.on){ pkDockWatch.on = 1; pn.addEventListener('scroll', () => pkDockWatch.f && pkDockWatch.f(), {passive:true}); addEventListener('scroll', () => pkDockWatch.f && pkDockWatch.f(), {passive:true}); }
   pkDockWatch.f = upd; upd();
 }
+
+/* ---------- Question preview: a pane beside any list where a teacher picks questions ---------- */
+function qpvHTML(q, ans, lead){
+  let inst; try { inst = instantiate(q, rngFor('qpv', q.id), S.config); } catch (e){ return `<div class="err-box">${esc(e.message)}</div>`; }
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false;
+  const cfg = Object.assign({}, S.config, {vis:Object.assign({}, S.config.vis, {qPoints:true})});
+  const p = S.config.preview || {}, style = `--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[p.accent] || ACCENTS.cobalt}`;
+  const body = ans ? questionHTML(inst, cfg, 'rubric').replace(/<\/div><\/div>$/, rubricBlock(inst) + '</div></div>') : questionHTML(inst, cfg, 'exam');
+  const h = heatOf(q), pts = questionPoints(q);
+  return `<div class="qpv-h"><div><b>${lead ? esc(lead) + ' ' : ''}${esc(q.title || 'Untitled')}</b><span class="help block">${esc(q.topic || 'General')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${h ? ` · ${LEVEL_LABEL[h]}` : ''}</span></div><button type="button" class="btn sm" data-qpv-ans aria-pressed="${!!ans}">${ans ? 'Hide answer' : 'Show answer'}</button></div>
+    ${(inst.errors || []).length ? `<div class="err-box">${inst.errors.map(esc).join('<br>')}</div>` : ''}<div class="paper mini qpv-paper${(S.config.vis || {}).noUnits !== false ? ' no-pu' : ''}" style="${style}">${body}</div>`;
+}
+// Wraps the list in two columns and shows the clicked (or checked) question beside it. On a phone the preview sits above the list.
+function qpvAttach(root, list, o){
+  o = o || {}; if (!root || !list) return null;
+  if (list.parentNode.classList.contains('qpv-cols')) return list.__qpv || null;
+  const find = o.find || (id => S.bank.find(x => x.id === id));
+  const wrap = document.createElement('div'); wrap.className = 'qpv-cols'; list.parentNode.insertBefore(wrap, list); wrap.appendChild(list);
+  const pane = document.createElement('div'); pane.className = 'qpv-pane'; pane.setAttribute('aria-live', 'polite'); pane.setAttribute('aria-label', 'Question preview'); wrap.appendChild(pane);
+  const mb = root.querySelector('.mbox'); if (mb) mb.classList.add('qpv-wide');
+  const hint = o.hint || 'Click a question to preview it here.';
+  const api = {cur:null, ans:false};
+  api.show = id => {
+    const q = id != null ? find(id) : null; api.cur = q ? id : null;
+    pane.innerHTML = q ? qpvHTML(q, api.ans, o.lead ? o.lead(q, id) : '') + (o.note ? `<p class="help m-0">${o.note}</p>` : '') : `<p class="help m-0">${esc(hint)}</p>`;
+    list.querySelectorAll('.qpv-on').forEach(x => x.classList.remove('qpv-on'));
+    const row = q && api.rowOf(id); if (row) row.classList.add('qpv-on');
+  };
+  api.rowOf = id => { const sel = CSS.escape(String(id)); const i = list.querySelector(`input[value="${sel}"]`); return i ? (i.closest('label, .pp-row, .gm-pick') || i.parentNode) : list.querySelector(`[data-qpv-id="${sel}"], [data-id="${sel}"]`); };
+  list.addEventListener('change', e => { const t = e.target; if (t.matches && t.matches('input[type=radio], input[type=checkbox]') && find(t.value)) api.show(t.value); });
+  list.addEventListener('click', e => { if (e.target.closest('input, label, a, select, button:not([data-id]):not([data-qpv-id])')) return; const r = e.target.closest('[data-qpv-id], [data-id]'); if (r && list.contains(r)) api.show(r.dataset.qpvId || r.dataset.id); });
+  pane.addEventListener('click', e => { if (e.target.closest('[data-qpv-ans]')){ api.ans = !api.ans; api.show(api.cur); } });
+  api.refresh = () => { if (api.cur != null){ const row = api.rowOf(api.cur); if (row) row.classList.add('qpv-on'); } };
+  list.__qpv = api; api.show(o.first != null ? o.first : null);
+  return api;
+}

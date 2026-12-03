@@ -547,7 +547,7 @@ async function perSwapDialog(shown){
   const body = `<div class="grid gap-3"><p class="m-0">${esc(P.p)} (${esc(COURSES[P.k].name)}) gets this question in place of “${esc(q0.title)}”. The other periods keep theirs. Every period has its own numbers either way.</p>
     <div class="per-list">${row('', q0.title, 'The test’s own question', null, !cur)}${list.map(({q, fit}) => { const u = perUsedBy(q.id, P); return row(q.id, q.title, `${questionPoints(q)} pts · ${perParts(q)} part${perParts(q) === 1 ? '' : 's'} · ${LEVEL_LABEL[heatLv(q)]}${u.length ? ` · ${esc(u.join(', '))} uses it too` : ''}`, fit, cur === q.id); }).join('')}</div>
     ${list.length ? '' : `<p class="help m-0">No other ${esc(q0.topic || 'General')} questions are free. Write one in the bank (try Make a practice twin), then come back.</p>`}</div>`;
-  const r = await modal({title:`A different question for ${P.p}`, wide:true, body, actions:[{label:'Cancel', value:null}, {label:'Use it', kind:'primary', run:root => ({v:($('input[name="per-q"]:checked', root) || {}).value || ''})}]});
+  const r = await modal({title:`A different question for ${P.p}`, wide:true, body, onOpen:root => qpvAttach(root, $('.per-list', root), {first:cur || '', find:id => S.bank.find(x => x.id === (id || q0.id)), lead:(x, id) => !id ? 'The test’s own:' : ''}), actions:[{label:'Cancel', value:null}, {label:'Use it', kind:'primary', run:root => ({v:($('input[name="per-q"]:checked', root) || {}).value || ''})}]});
   if (!r) return;
   perPinSet(P.p, src, r.v); afterCfgChange(true);
   const n = r.v && S.bank.find(x => x.id === r.v);

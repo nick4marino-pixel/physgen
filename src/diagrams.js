@@ -137,7 +137,7 @@ async function dgUseDialog(id){
   const r = await modal({title:`Use “${esc(d.name)}” on a question`, wide:true, body:`<div class="grid gap-2"><input class="inp" id="du-q" type="search" placeholder="Search your questions by title or topic" aria-label="Search questions"><div id="du-list" class="grid gap-1" style="max-height:46vh;overflow:auto"></div><p class="help m-0">The question’s picture becomes this diagram. Later edits here show up on that question automatically.</p></div>`,
     onOpen:root => { const draw = () => { const s = $('#du-q', root).value.toLowerCase(); const qs = S.bank.filter(q => !q.retired && (!s || (q.title + ' ' + q.topic).toLowerCase().includes(s))).sort((a, b) => ((b.topic === d.unit) - (a.topic === d.unit))).slice(0, 60);
       $('#du-list', root).innerHTML = qs.map((q, i) => `<label class="tog"><input type="radio" name="du-r" value="${esc(q.id)}"${i === 0 ? ' checked' : ''}><span>${esc(q.title)} <span class="help">${esc(q.topic)}${q.image && q.image.mode !== 'none' ? ' · has a picture now' : ''}</span></span></label>`).join('') || '<p class="help">No matches.</p>'; };
-      $('#du-q', root).oninput = draw; draw(); },
+      $('#du-q', root).oninput = draw; draw(); const f = $('#du-list input', root); qpvAttach(root, $('#du-list', root), {first:f ? f.value : null}); },
     actions:[{label:'Cancel', value:null}, {label:'Use on this question', kind:'primary', run:root => ($('[name=du-r]:checked', root) || {}).value || null}]});
   if (!r) return;
   const q = S.bank.find(x => x.id === r); if (!q) return;

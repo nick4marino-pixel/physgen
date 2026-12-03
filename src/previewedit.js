@@ -786,13 +786,14 @@ async function swapDialog(id){
   const q = pvQ(id); if (!q) return;
   SWAP.q = ''; SWAP.all = false; SWAP.kind = 'same'; SWAP.heat = '';
   const r = await modal({title:`Swap “${q.title}”`, wide:true, body:`<div class="grid gap-2">
-      <p class="help m-0">Pick the question that takes its place. The best matches (same points, parts and heat) are first.</p>
+      <p class="help m-0">Click a question to preview it, then choose Swap it in. The best matches (same points, parts and heat) are first.</p>
       <div class="flex gap-2 flex-wrap items-center"><input class="inp" id="sw-s" type="search" placeholder="Search questions" aria-label="Search questions" style="max-width:260px">
         <select class="inp" id="sw-u" style="width:auto" aria-label="Unit"><option value="">${esc(q.topic || 'General')} only</option><option value="all">Every unit</option></select>
         <select class="inp" id="sw-k" style="width:auto" aria-label="Kind"><option value="same">${esc(TYPE_LABEL[q.type] || q.type)} only</option><option value="any">Any kind</option></select>
         <select class="inp" id="sw-h" style="width:auto" aria-label="Heat"><option value="">Any heat</option>${['mild', 'medium', 'spicy'].map(h => `<option value="${h}">${LEVEL_LABEL[h]}</option>`).join('')}</select></div>
       <div class="per-list" id="sw-list">${swapListHTML(q)}</div></div>`,
-    onOpen:root => { const re = () => { $('#sw-list', root).innerHTML = swapListHTML(q); };
+    onOpen:root => { const pv = qpvAttach(root, $('#sw-list', root), {first:q.id, lead:x => x.id === q.id ? 'Now on the test:' : '', note:'', hint:'Click a question to preview it here.'});
+      const re = () => { $('#sw-list', root).innerHTML = swapListHTML(q); const c = pv && pv.cur && pv.cur !== q.id && $(`input[name="sw-q"][value="${CSS.escape(pv.cur)}"]`, root); if (c) c.checked = true; if (pv) pv.refresh(); };
       $('#sw-s', root).addEventListener('input', e => { SWAP.q = e.target.value; re(); });
       $('#sw-u', root).addEventListener('change', e => { SWAP.all = e.target.value === 'all'; re(); });
       $('#sw-k', root).addEventListener('change', e => { SWAP.kind = e.target.value; re(); });

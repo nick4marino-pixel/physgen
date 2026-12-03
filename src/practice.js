@@ -1280,7 +1280,7 @@ async function practiceDialog(units, edit){
         const shown = words.length ? list.filter(hit) : list, inIds = new Set(list.map(q => q.id)), baseIds = new Set(PP.base.map(q => q.id));
         const others = words.length ? S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type) && !inIds.has(q.id) && hit(q)).slice(0, 12) : [];
         const row = q => { const on = !PP.removed.has(q.id); return `<label class="pp-row${on ? '' : ' off'}"><input type="checkbox" class="pp-c" value="${esc(q.id)}"${on ? ' checked' : ''}><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${baseIds.has(q.id) ? '' : '<span class="chip pp-tag">Added</span>'}${lvlChip(heatOf(q))}</span></label>`; };
-        const addRow = q => `<div class="pp-row pp-addrow"><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${lvlChip(heatOf(q))}</span><button type="button" class="btn sm" data-add="${esc(q.id)}" aria-label="Add “${esc(q.title || 'this problem')}” to the set">Add</button></div>`;
+        const addRow = q => `<div class="pp-row pp-addrow" data-qpv-id="${esc(q.id)}"><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${lvlChip(heatOf(q))}</span><button type="button" class="btn sm" data-add="${esc(q.id)}" aria-label="Add “${esc(q.title || 'this problem')}” to the set">Add</button></div>`;
         $('#pp-list', root).innerHTML = (shown.length ? shown.map(row).join('') : words.length ? (others.length ? '' : `<p class="help pp-none">No problems in your bank match “${esc(words.join(' '))}”.</p>`) : `<p class="help pp-none">${PP.noUnits ? 'Pick a unit above, or search to add problems from anywhere in your bank.' : 'No problems here match the kinds of questions you picked.'}</p>`)
           + (others.length ? `<div class="pp-else"><span class="fld-l">Elsewhere in your bank</span>${others.map(addRow).join('')}</div>` : '');
         ppCount();
@@ -1291,6 +1291,7 @@ async function practiceDialog(units, edit){
         PP.base = base.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type) && on.has(ppKind(q))); PP.noUnits = src === 'units' && !ts.length; ppRender(); };
       $$('[name=pp-src], .pp-t, .pp-k', root).forEach(x => x.addEventListener('change', kc)); kc();
       const LS = $('#pp-list', root);
+      qpvAttach(root, LS);
       LS.addEventListener('change', e => { const c = e.target.closest('.pp-c'); if (!c) return; if (c.checked) PP.removed.delete(c.value); else PP.removed.add(c.value); c.closest('.pp-row').classList.toggle('off', !c.checked); ppCount(); });
       LS.addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (!b) return; const id = b.dataset.add; if (!PP.added.includes(id)) PP.added.push(id); PP.removed.delete(id); ppRender();
         const c = [...LS.querySelectorAll('.pp-c')].find(x => x.value === id); if (c){ const rw = c.closest('.pp-row'); rw.classList.add('pp-new'); rw.scrollIntoView({block:'nearest'}); c.focus(); } });

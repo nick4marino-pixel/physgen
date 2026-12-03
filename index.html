@@ -101,6 +101,7 @@
 .mt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .mt-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:4px;align-content:start}.mt-card.cur{border-color:var(--brand);background:var(--soft)}
 .mt-t{font-weight:700;line-height:1.25}.mt-u{font-size:12.5px;color:var(--muted)}.mt-b{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.qpv-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;align-items:start}.qpv-cols>:first-child{max-height:min(56vh,540px);overflow:auto}.qpv-pane{position:sticky;top:0;max-height:min(56vh,540px);overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft);display:grid;gap:8px;align-content:start}.qpv-h{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.qpv-paper{background:#fff}.qpv-paper .q-num{display:none}.qpv-on{outline:2px solid var(--brand);outline-offset:-2px;border-radius:8px}.mbox.wide.qpv-wide{width:min(1120px,100%)}@media (max-width:760px){.qpv-cols{grid-template-columns:1fr}.qpv-pane{order:-1;position:sticky;top:0;z-index:3;max-height:40vh;background:#f4f7fc;box-shadow:0 6px 12px -8px rgba(20,30,60,.35)}.qpv-cols>:first-child{max-height:none}}
 .sw-snip{display:block;font-size:12.5px;color:var(--ink);opacity:.8;margin:2px 0}
 /* class period tabs and Compare periods */
 .per-tabs button{position:relative}.per-tabs .per-gap{margin-left:10px}.per-tabs .per-gap::before{content:'';position:absolute;left:-7px;top:22%;bottom:22%;width:1px;background:var(--line)}
@@ -12919,9 +12920,10 @@ async function draftDialog(only){
   const codes = (only ? [only] : draftCodes());
   const r = await modal({title:only ? `Starter drafts for ${only}` : 'Starter question drafts by standard', wide:true,
     body:`<p class="help">Ready-made questions with randomized numbers, written for the PA STEELS physics standards. They go into your bank marked <b>Draft</b> and are not added to the current exam. Check the numbers and wording, then click “Mark reviewed”.</p>
-      <div style="max-height:56vh;overflow:auto" class="grid gap-2">${codes.map(c => { const ds = draftsFor(c), cov = S.bank.filter(q => splitStd(q.standards).map(stdCanon).includes(c) && !q.draft).length;
+      <div style="max-height:56vh;overflow:auto" class="grid gap-2" id="dr-list">${codes.map(c => { const ds = draftsFor(c), cov = S.bank.filter(q => splitStd(q.standards).map(stdCanon).includes(c) && !q.draft).length;
         return `<div class="boxrow"><div><b class="mono">${c}</b> <span class="help">${esc(stdName(c))} · ${cov ? `${cov} question${cov === 1 ? '' : 's'} already in your bank` : '<b style="color:var(--hot)">no questions yet</b>'}</span></div>${ds.map(d => { const have = S.bank.some(q => q.id === d.id);
           return `<label class="tog items-start"><input type="checkbox" class="dr-c" value="${esc(d.id)}"${have ? ' disabled checked' : !cov ? ' checked' : ''}><span>${esc(d.title)} <span class="help">· ${TYPE_LABEL[d.type]} · ${LEVEL_LABEL[d.level] || ''}${have ? ' · already added' : ''}</span></span></label>`; }).join('')}</div>`; }).join('')}</div>`,
+    onOpen:root => { const all = codes.flatMap(draftsFor); qpvAttach(root, $('#dr-list', root), {find:id => { const d = all.find(x => x.id === id); try { return d ? normalizeQuestion(clone(d)) : null; } catch { return null; } }}); },
     actions:[{label:'Cancel', value:null}, {label:'Add to my bank', kind:'primary', run:root => $$('.dr-c', root).filter(x => x.checked && !x.disabled).map(x => x.value)}]});
   if (!r) return;
   if (!r.length){ toast('Nothing new selected'); return; }
@@ -15833,13 +15835,14 @@ async function swapDialog(id){
   const q = pvQ(id); if (!q) return;
   SWAP.q = ''; SWAP.all = false; SWAP.kind = 'same'; SWAP.heat = '';
   const r = await modal({title:`Swap “${q.title}”`, wide:true, body:`<div class="grid gap-2">
-      <p class="help m-0">Pick the question that takes its place. The best matches (same points, parts and heat) are first.</p>
+      <p class="help m-0">Click a question to preview it, then choose Swap it in. The best matches (same points, parts and heat) are first.</p>
       <div class="flex gap-2 flex-wrap items-center"><input class="inp" id="sw-s" type="search" placeholder="Search questions" aria-label="Search questions" style="max-width:260px">
         <select class="inp" id="sw-u" style="width:auto" aria-label="Unit"><option value="">${esc(q.topic || 'General')} only</option><option value="all">Every unit</option></select>
         <select class="inp" id="sw-k" style="width:auto" aria-label="Kind"><option value="same">${esc(TYPE_LABEL[q.type] || q.type)} only</option><option value="any">Any kind</option></select>
         <select class="inp" id="sw-h" style="width:auto" aria-label="Heat"><option value="">Any heat</option>${['mild', 'medium', 'spicy'].map(h => `<option value="${h}">${LEVEL_LABEL[h]}</option>`).join('')}</select></div>
       <div class="per-list" id="sw-list">${swapListHTML(q)}</div></div>`,
-    onOpen:root => { const re = () => { $('#sw-list', root).innerHTML = swapListHTML(q); };
+    onOpen:root => { const pv = qpvAttach(root, $('#sw-list', root), {first:q.id, lead:x => x.id === q.id ? 'Now on the test:' : '', note:'', hint:'Click a question to preview it here.'});
+      const re = () => { $('#sw-list', root).innerHTML = swapListHTML(q); const c = pv && pv.cur && pv.cur !== q.id && $(`input[name="sw-q"][value="${CSS.escape(pv.cur)}"]`, root); if (c) c.checked = true; if (pv) pv.refresh(); };
       $('#sw-s', root).addEventListener('input', e => { SWAP.q = e.target.value; re(); });
       $('#sw-u', root).addEventListener('change', e => { SWAP.all = e.target.value === 'all'; re(); });
       $('#sw-k', root).addEventListener('change', e => { SWAP.kind = e.target.value; re(); });
@@ -16241,6 +16244,42 @@ function pkDockWatch(){
   const upd = () => { const t = tray.getBoundingClientRect(), r = pn.getBoundingClientRect(); dock.classList.toggle('show', t.bottom < r.top + 40 || (innerWidth < 1024 && t.bottom < 60)); };
   if (!pkDockWatch.on){ pkDockWatch.on = 1; pn.addEventListener('scroll', () => pkDockWatch.f && pkDockWatch.f(), {passive:true}); addEventListener('scroll', () => pkDockWatch.f && pkDockWatch.f(), {passive:true}); }
   pkDockWatch.f = upd; upd();
+}
+
+/* ---------- Question preview: a pane beside any list where a teacher picks questions ---------- */
+function qpvHTML(q, ans, lead){
+  let inst; try { inst = instantiate(q, rngFor('qpv', q.id), S.config); } catch (e){ return `<div class="err-box">${esc(e.message)}</div>`; }
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false;
+  const cfg = Object.assign({}, S.config, {vis:Object.assign({}, S.config.vis, {qPoints:true})});
+  const p = S.config.preview || {}, style = `--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[p.accent] || ACCENTS.cobalt}`;
+  const body = ans ? questionHTML(inst, cfg, 'rubric').replace(/<\/div><\/div>$/, rubricBlock(inst) + '</div></div>') : questionHTML(inst, cfg, 'exam');
+  const h = heatOf(q), pts = questionPoints(q);
+  return `<div class="qpv-h"><div><b>${lead ? esc(lead) + ' ' : ''}${esc(q.title || 'Untitled')}</b><span class="help block">${esc(q.topic || 'General')} · ${esc(TYPE_LABEL[q.type] || q.type)} · ${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${h ? ` · ${LEVEL_LABEL[h]}` : ''}</span></div><button type="button" class="btn sm" data-qpv-ans aria-pressed="${!!ans}">${ans ? 'Hide answer' : 'Show answer'}</button></div>
+    ${(inst.errors || []).length ? `<div class="err-box">${inst.errors.map(esc).join('<br>')}</div>` : ''}<div class="paper mini qpv-paper${(S.config.vis || {}).noUnits !== false ? ' no-pu' : ''}" style="${style}">${body}</div>`;
+}
+// Wraps the list in two columns and shows the clicked (or checked) question beside it. On a phone the preview sits above the list.
+function qpvAttach(root, list, o){
+  o = o || {}; if (!root || !list) return null;
+  if (list.parentNode.classList.contains('qpv-cols')) return list.__qpv || null;
+  const find = o.find || (id => S.bank.find(x => x.id === id));
+  const wrap = document.createElement('div'); wrap.className = 'qpv-cols'; list.parentNode.insertBefore(wrap, list); wrap.appendChild(list);
+  const pane = document.createElement('div'); pane.className = 'qpv-pane'; pane.setAttribute('aria-live', 'polite'); pane.setAttribute('aria-label', 'Question preview'); wrap.appendChild(pane);
+  const mb = root.querySelector('.mbox'); if (mb) mb.classList.add('qpv-wide');
+  const hint = o.hint || 'Click a question to preview it here.';
+  const api = {cur:null, ans:false};
+  api.show = id => {
+    const q = id != null ? find(id) : null; api.cur = q ? id : null;
+    pane.innerHTML = q ? qpvHTML(q, api.ans, o.lead ? o.lead(q, id) : '') + (o.note ? `<p class="help m-0">${o.note}</p>` : '') : `<p class="help m-0">${esc(hint)}</p>`;
+    list.querySelectorAll('.qpv-on').forEach(x => x.classList.remove('qpv-on'));
+    const row = q && api.rowOf(id); if (row) row.classList.add('qpv-on');
+  };
+  api.rowOf = id => { const sel = CSS.escape(String(id)); const i = list.querySelector(`input[value="${sel}"]`); return i ? (i.closest('label, .pp-row, .gm-pick') || i.parentNode) : list.querySelector(`[data-qpv-id="${sel}"], [data-id="${sel}"]`); };
+  list.addEventListener('change', e => { const t = e.target; if (t.matches && t.matches('input[type=radio], input[type=checkbox]') && find(t.value)) api.show(t.value); });
+  list.addEventListener('click', e => { if (e.target.closest('input, label, a, select, button:not([data-id]):not([data-qpv-id])')) return; const r = e.target.closest('[data-qpv-id], [data-id]'); if (r && list.contains(r)) api.show(r.dataset.qpvId || r.dataset.id); });
+  pane.addEventListener('click', e => { if (e.target.closest('[data-qpv-ans]')){ api.ans = !api.ans; api.show(api.cur); } });
+  api.refresh = () => { if (api.cur != null){ const row = api.rowOf(api.cur); if (row) row.classList.add('qpv-on'); } };
+  list.__qpv = api; api.show(o.first != null ? o.first : null);
+  return api;
 }
 
 /* ---------- Student heat ratings ----------
@@ -17196,13 +17235,14 @@ async function gmTileDialog(g, c, r){
         <label class="fld mb-2"><span class="fld-l">Question or clue</span><textarea class="inp" id="gt-p" rows="3" maxlength="400">${esc(t && t.c ? t.c.p : '')}</textarea></label>
         <label class="fld"><span class="fld-l">Answer</span><input class="inp" id="gt-a" value="${esc(t && t.c ? t.c.a : '')}" maxlength="160"></label></div>`,
     onOpen:root => {
-      const list = $('#gt-list', root);
+      const list = $('#gt-list', root), PV = qpvAttach(root, list, {first:t && t.q ? t.q : null, note:'Choose Use this to put it on the tile.'});
       const draw = () => {
         const s = $('#gt-q', root).value.trim().toLowerCase(), tp = $('#gt-topic', root).value, ht = $('#gt-heat', root).value, quick = $('#gt-quick', root).checked;
         const inUse = new Set(g.cats.flatMap(x => x.tiles).filter(x => x && x.q).map(x => x.q));
         const qs = S.bank.filter(q => gmFits(q, quick) && (!tp || (q.topic || 'General') === tp) && (!ht || heatOf(q) === ht) && (!s || (q.title + ' ' + String(q.stem || '').replace(/<[^>]+>/g, '')).toLowerCase().includes(s))).slice(0, 80);
         list.innerHTML = qs.length ? qs.map(q => { const h = heatOf(q); return `<button role="option" class="gm-pick${t && t.q === q.id ? ' on' : ''}" data-id="${esc(q.id)}" aria-selected="${!!(t && t.q === q.id)}"><span class="gm-pick-t">${esc(q.title)}${inUse.has(q.id) && !(t && t.q === q.id) ? ' <span class="pk-chip">on the board</span>' : ''}</span><span class="gm-pick-s">${esc(String(q.stem || '').replace(/<[^>]+>/g, '').replace(/\{=?([^}]*)\}/g, '…').slice(0, 140))}</span><span class="gm-pick-m">${esc(q.topic || 'General')} · ${esc(TYPE_LABEL[q.type])}${h ? ` · ${LEVEL_LABEL[h]}` : ''}</span></button>`; }).join('') : '<p class="help p-3 m-0">No questions match. Try another unit or heat level.</p>';
-        $$('.gm-pick', list).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.id; $('.mbox [data-mi="3"]', root).click(); });
+        $$('.gm-pick', list).forEach(b => { b.onclick = () => { root.dataset.pick = b.dataset.id; $$('.gm-pick', list).forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); }; b.ondblclick = () => { root.dataset.pick = b.dataset.id; $('.mbox [data-mi="3"]', root).click(); }; });
+        if (PV) PV.refresh();
       };
       ['gt-q', 'gt-topic', 'gt-heat', 'gt-quick'].forEach(id => $('#' + id, root).addEventListener(id === 'gt-q' ? 'input' : 'change', draw)); draw();
       $$('[data-gt-tab]', root).forEach(b => b.onclick = () => { $$('[data-gt-tab]', root).forEach(x => { const on = x === b; x.setAttribute('aria-selected', on); x.setAttribute('aria-pressed', on); }); $$('[data-gt-pane]', root).forEach(p => { p.hidden = p.dataset.gtPane !== b.dataset.gtTab; }); root.dataset.tab = b.dataset.gtTab; const f = $(b.dataset.gtTab === 'own' ? '#gt-p' : '#gt-q', root); if (f) f.focus(); });
@@ -17872,7 +17912,7 @@ async function rlAddDialog(g){
         $('#ra-list', root).innerHTML = qs.length ? qs.map(q => { const h = heatOf(q), n = (q.parts || []).length; return `<label class="gm-pick rl-pick${want.has(q.id) ? ' on' : ''}"><span class="rl-pick-c"><input type="checkbox" value="${esc(q.id)}"${want.has(q.id) ? ' checked' : ''}><span class="gm-pick-t">${esc(q.title || 'Untitled')}</span></span><span class="gm-pick-s">${esc(gmPlain(q.stem || ''))}</span><span class="gm-pick-m">${esc(q.topic || 'General')} · ${n} part${n === 1 ? '' : 's'}${rlHasPic(q) ? ' · picture' : ''}${h ? ` · ${LEVEL_LABEL[h]}` : ''}</span></label>`; }).join('') : '<p class="help m-0">No problems match. Try another unit or search.</p>';
         $('#ra-n', root).textContent = want.size ? `${want.size} picked` : `Pick up to ${room}.`; };
       $('#ra-list', root).addEventListener('change', e => { const c = e.target; if (!c.matches('input[type=checkbox]')) return; if (c.checked){ if (want.size >= room){ c.checked = false; toast(`A relay holds up to ${RL_MAX_ITEMS} problems`, 'error'); return; } want.add(c.value); } else want.delete(c.value); c.closest('.gm-pick').classList.toggle('on', c.checked); $('#ra-n', root).textContent = want.size ? `${want.size} picked` : `Pick up to ${room}.`; });
-      $('#ra-q', root).addEventListener('input', draw); $('#ra-topic', root).addEventListener('change', draw); $('#ra-heat', root).addEventListener('change', draw); draw(); },
+      $('#ra-q', root).addEventListener('input', draw); $('#ra-topic', root).addEventListener('change', draw); $('#ra-heat', root).addEventListener('change', draw); draw(); qpvAttach(root, $('#ra-list', root)); },
     actions:[{label:'Cancel', value:null}, {label:'Add to the relay', kind:'primary', run:() => [...want]}]});
   if (!r || !r.length) return;
   r.forEach(id => g.relay.items.push({q:id})); gmSave(g); renderGames(); toast(`Added ${r.length} problem${r.length === 1 ? '' : 's'}`, 'success');
@@ -18892,6 +18932,7 @@ function busPickerWire(root, want, room){
     const n = Math.min(10, room - want.size), mix = [...by('mild').slice(0, Math.round(n * 0.3)), ...by('medium').slice(0, Math.round(n * 0.4)), ...by('spicy').slice(0, n)].slice(0, n);
     shuffle(pool, rng).forEach(q => { if (mix.length < n && !mix.includes(q)) mix.push(q); }); mix.forEach(q => want.add(q.id)); draw(); };
   $('#bp-none', root).onclick = () => { want.clear(); draw(); };
+  qpvAttach(root, $('#bp-list', root));
   ['#bp-q', '#bp-topic', '#bp-heat'].forEach(s => $(s, root).addEventListener(s === '#bp-q' ? 'input' : 'change', draw));
   draw();
 }
@@ -21761,7 +21802,7 @@ async function practiceDialog(units, edit){
         const shown = words.length ? list.filter(hit) : list, inIds = new Set(list.map(q => q.id)), baseIds = new Set(PP.base.map(q => q.id));
         const others = words.length ? S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type) && !inIds.has(q.id) && hit(q)).slice(0, 12) : [];
         const row = q => { const on = !PP.removed.has(q.id); return `<label class="pp-row${on ? '' : ' off'}"><input type="checkbox" class="pp-c" value="${esc(q.id)}"${on ? ' checked' : ''}><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${baseIds.has(q.id) ? '' : '<span class="chip pp-tag">Added</span>'}${lvlChip(heatOf(q))}</span></label>`; };
-        const addRow = q => `<div class="pp-row pp-addrow"><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${lvlChip(heatOf(q))}</span><button type="button" class="btn sm" data-add="${esc(q.id)}" aria-label="Add “${esc(q.title || 'this problem')}” to the set">Add</button></div>`;
+        const addRow = q => `<div class="pp-row pp-addrow" data-qpv-id="${esc(q.id)}"><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${lvlChip(heatOf(q))}</span><button type="button" class="btn sm" data-add="${esc(q.id)}" aria-label="Add “${esc(q.title || 'this problem')}” to the set">Add</button></div>`;
         $('#pp-list', root).innerHTML = (shown.length ? shown.map(row).join('') : words.length ? (others.length ? '' : `<p class="help pp-none">No problems in your bank match “${esc(words.join(' '))}”.</p>`) : `<p class="help pp-none">${PP.noUnits ? 'Pick a unit above, or search to add problems from anywhere in your bank.' : 'No problems here match the kinds of questions you picked.'}</p>`)
           + (others.length ? `<div class="pp-else"><span class="fld-l">Elsewhere in your bank</span>${others.map(addRow).join('')}</div>` : '');
         ppCount();
@@ -21772,6 +21813,7 @@ async function practiceDialog(units, edit){
         PP.base = base.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type) && on.has(ppKind(q))); PP.noUnits = src === 'units' && !ts.length; ppRender(); };
       $$('[name=pp-src], .pp-t, .pp-k', root).forEach(x => x.addEventListener('change', kc)); kc();
       const LS = $('#pp-list', root);
+      qpvAttach(root, LS);
       LS.addEventListener('change', e => { const c = e.target.closest('.pp-c'); if (!c) return; if (c.checked) PP.removed.delete(c.value); else PP.removed.add(c.value); c.closest('.pp-row').classList.toggle('off', !c.checked); ppCount(); });
       LS.addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (!b) return; const id = b.dataset.add; if (!PP.added.includes(id)) PP.added.push(id); PP.removed.delete(id); ppRender();
         const c = [...LS.querySelectorAll('.pp-c')].find(x => x.value === id); if (c){ const rw = c.closest('.pp-row'); rw.classList.add('pp-new'); rw.scrollIntoView({block:'nearest'}); c.focus(); } });
@@ -22256,9 +22298,10 @@ async function retakeDialog(){
   const open = it => it.type === 'numerical' || it.type === 'short-answer';
   const r = await modal({title:'Retake pages', wide:true,
     body:`<div class="grid gap-3"><p class="help m-0">Each question you pick prints on its own page with new numbers, so a student can retake just the problems they missed. Version ${esc(v.letter)} numbering is kept.</p>
-      <fieldset class="fld"><legend class="fld-l">Questions <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.rt-q'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid sm:grid-cols-2 gap-x-3 gap-y-1" style="max-height:36vh;overflow:auto">${items.map(it => `<label class="tog"><input type="checkbox" class="rt-q" value="${esc(it.id)}" data-n="${it.num}"${open(it) ? ' checked' : ''}><span><b>${it.num}.</b> ${esc(it.title)} <span class="help">${TYPE_LABEL[it.type]}</span></span></label>`).join('')}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Questions <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.rt-q'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid gap-y-1" id="rt-list" style="max-height:36vh;overflow:auto">${items.map(it => `<label class="tog"><input type="checkbox" class="rt-q" value="${esc(it.id)}" data-n="${it.num}"${open(it) ? ' checked' : ''}><span><b>${it.num}.</b> ${esc(it.title)} <span class="help">${TYPE_LABEL[it.type]}</span></span></label>`).join('')}</div></fieldset>
       <div class="grid sm:grid-cols-3 gap-3">${F('Copies of each', `<select class="inp" id="rt-n"><option value="1">1 (one page per question)</option><option value="2">2 (different numbers each)</option><option value="3">3</option></select>`)}${F('Answer keys', `<select class="inp" id="rt-k"><option value="1">Print keys after the pages</option><option value="0">No keys</option></select>`)}${F('Reference sheet', `<select class="inp" id="rt-ref"><option value="1">As on the test</option><option value="0">Leave it off</option></select>`)}</div>
       ${F('Directions on each page', `<textarea class="inp" id="rt-req" rows="3">${esc(RETAKE_REQ)}</textarea>`)}</div>`,
+    onOpen:root => qpvAttach(root, $('#rt-list', root), {find:id => S.bank.find(x => x.id === id) || items.find(x => x.id === id && x.stem != null)}),
     actions:[{label:'Cancel', value:null}, {label:'Print retakes', kind:'primary', run:root => {
       const qs = $$('.rt-q', root).filter(c => c.checked).map(c => ({id:c.value, n:+c.dataset.n}));
       if (!qs.length){ toast('Pick at least one question', 'error'); return false; }
@@ -23196,7 +23239,7 @@ async function perSwapDialog(shown){
   const body = `<div class="grid gap-3"><p class="m-0">${esc(P.p)} (${esc(COURSES[P.k].name)}) gets this question in place of “${esc(q0.title)}”. The other periods keep theirs. Every period has its own numbers either way.</p>
     <div class="per-list">${row('', q0.title, 'The test’s own question', null, !cur)}${list.map(({q, fit}) => { const u = perUsedBy(q.id, P); return row(q.id, q.title, `${questionPoints(q)} pts · ${perParts(q)} part${perParts(q) === 1 ? '' : 's'} · ${LEVEL_LABEL[heatLv(q)]}${u.length ? ` · ${esc(u.join(', '))} uses it too` : ''}`, fit, cur === q.id); }).join('')}</div>
     ${list.length ? '' : `<p class="help m-0">No other ${esc(q0.topic || 'General')} questions are free. Write one in the bank (try Make a practice twin), then come back.</p>`}</div>`;
-  const r = await modal({title:`A different question for ${P.p}`, wide:true, body, actions:[{label:'Cancel', value:null}, {label:'Use it', kind:'primary', run:root => ({v:($('input[name="per-q"]:checked', root) || {}).value || ''})}]});
+  const r = await modal({title:`A different question for ${P.p}`, wide:true, body, onOpen:root => qpvAttach(root, $('.per-list', root), {first:cur || '', find:id => S.bank.find(x => x.id === (id || q0.id)), lead:(x, id) => !id ? 'The test’s own:' : ''}), actions:[{label:'Cancel', value:null}, {label:'Use it', kind:'primary', run:root => ({v:($('input[name="per-q"]:checked', root) || {}).value || ''})}]});
   if (!r) return;
   perPinSet(P.p, src, r.v); afterCfgChange(true);
   const n = r.v && S.bank.find(x => x.id === r.v);
@@ -23444,7 +23487,7 @@ async function dgUseDialog(id){
   const r = await modal({title:`Use “${esc(d.name)}” on a question`, wide:true, body:`<div class="grid gap-2"><input class="inp" id="du-q" type="search" placeholder="Search your questions by title or topic" aria-label="Search questions"><div id="du-list" class="grid gap-1" style="max-height:46vh;overflow:auto"></div><p class="help m-0">The question’s picture becomes this diagram. Later edits here show up on that question automatically.</p></div>`,
     onOpen:root => { const draw = () => { const s = $('#du-q', root).value.toLowerCase(); const qs = S.bank.filter(q => !q.retired && (!s || (q.title + ' ' + q.topic).toLowerCase().includes(s))).sort((a, b) => ((b.topic === d.unit) - (a.topic === d.unit))).slice(0, 60);
       $('#du-list', root).innerHTML = qs.map((q, i) => `<label class="tog"><input type="radio" name="du-r" value="${esc(q.id)}"${i === 0 ? ' checked' : ''}><span>${esc(q.title)} <span class="help">${esc(q.topic)}${q.image && q.image.mode !== 'none' ? ' · has a picture now' : ''}</span></span></label>`).join('') || '<p class="help">No matches.</p>'; };
-      $('#du-q', root).oninput = draw; draw(); },
+      $('#du-q', root).oninput = draw; draw(); const f = $('#du-list input', root); qpvAttach(root, $('#du-list', root), {first:f ? f.value : null}); },
     actions:[{label:'Cancel', value:null}, {label:'Use on this question', kind:'primary', run:root => ($('[name=du-r]:checked', root) || {}).value || null}]});
   if (!r) return;
   const q = S.bank.find(x => x.id === r); if (!q) return;

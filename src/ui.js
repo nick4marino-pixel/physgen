@@ -2172,9 +2172,10 @@ async function draftDialog(only){
   const codes = (only ? [only] : draftCodes());
   const r = await modal({title:only ? `Starter drafts for ${only}` : 'Starter question drafts by standard', wide:true,
     body:`<p class="help">Ready-made questions with randomized numbers, written for the PA STEELS physics standards. They go into your bank marked <b>Draft</b> and are not added to the current exam. Check the numbers and wording, then click “Mark reviewed”.</p>
-      <div style="max-height:56vh;overflow:auto" class="grid gap-2">${codes.map(c => { const ds = draftsFor(c), cov = S.bank.filter(q => splitStd(q.standards).map(stdCanon).includes(c) && !q.draft).length;
+      <div style="max-height:56vh;overflow:auto" class="grid gap-2" id="dr-list">${codes.map(c => { const ds = draftsFor(c), cov = S.bank.filter(q => splitStd(q.standards).map(stdCanon).includes(c) && !q.draft).length;
         return `<div class="boxrow"><div><b class="mono">${c}</b> <span class="help">${esc(stdName(c))} · ${cov ? `${cov} question${cov === 1 ? '' : 's'} already in your bank` : '<b style="color:var(--hot)">no questions yet</b>'}</span></div>${ds.map(d => { const have = S.bank.some(q => q.id === d.id);
           return `<label class="tog items-start"><input type="checkbox" class="dr-c" value="${esc(d.id)}"${have ? ' disabled checked' : !cov ? ' checked' : ''}><span>${esc(d.title)} <span class="help">· ${TYPE_LABEL[d.type]} · ${LEVEL_LABEL[d.level] || ''}${have ? ' · already added' : ''}</span></span></label>`; }).join('')}</div>`; }).join('')}</div>`,
+    onOpen:root => { const all = codes.flatMap(draftsFor); qpvAttach(root, $('#dr-list', root), {find:id => { const d = all.find(x => x.id === id); try { return d ? normalizeQuestion(clone(d)) : null; } catch { return null; } }}); },
     actions:[{label:'Cancel', value:null}, {label:'Add to my bank', kind:'primary', run:root => $$('.dr-c', root).filter(x => x.checked && !x.disabled).map(x => x.value)}]});
   if (!r) return;
   if (!r.length){ toast('Nothing new selected'); return; }

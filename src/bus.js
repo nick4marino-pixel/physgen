@@ -517,6 +517,7 @@ function busPickerWire(root, want, room){
     const n = Math.min(10, room - want.size), mix = [...by('mild').slice(0, Math.round(n * 0.3)), ...by('medium').slice(0, Math.round(n * 0.4)), ...by('spicy').slice(0, n)].slice(0, n);
     shuffle(pool, rng).forEach(q => { if (mix.length < n && !mix.includes(q)) mix.push(q); }); mix.forEach(q => want.add(q.id)); draw(); };
   $('#bp-none', root).onclick = () => { want.clear(); draw(); };
+  qpvAttach(root, $('#bp-list', root));
   ['#bp-q', '#bp-topic', '#bp-heat'].forEach(s => $(s, root).addEventListener(s === '#bp-q' ? 'input' : 'change', draw));
   draw();
 }
