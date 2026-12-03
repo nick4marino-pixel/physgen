@@ -561,6 +561,23 @@ select.inp{padding-right:28px}
 .wbox.h-standard{min-height:calc(var(--gh) * var(--sf,1))}
 .wbox.h-large{min-height:calc(var(--gh) * 1.7 * var(--sf,1))}
 .wbox.h-answer{min-height:2.1em}
+.wbox.k-forces{display:flex;flex-direction:column;padding:2px 6px 6px}
+.wbox.k-forces>.g-lab{align-self:flex-start}
+.fchart{flex:1 1 auto;width:100%;margin-top:4px;border-collapse:collapse;table-layout:fixed;font-family:Inter,system-ui,sans-serif;font-size:.74em;background:#fff;color:#111}
+.fchart th,.fchart td{border:.6px solid #6b7280;padding:2px 6px}
+.fchart thead th{background:#eef1f5;font-weight:600;text-align:center;vertical-align:middle;line-height:1.2;padding:4px 6px;border-bottom:1.2px solid #333}
+.fchart .fc-hs{font-weight:400;white-space:nowrap}
+.fchart :is(i,sub){font-family:PG_TeX_Math,'Latin Modern Math','Times New Roman',serif}
+.fchart sub{font-size:.8em;font-style:normal;line-height:0}
+.fchart sub i{font-style:italic}
+.fchart tbody td{height:calc(var(--gh) * .3 * var(--sf,1))}
+.fchart .fc-n{width:28%;text-align:left}
+.fchart.fc-c2 .fc-n,.fchart.fc-c3 .fc-n{width:34%}
+.fchart .fc-m{width:16%}
+.fchart .fc-sum>*{border-top:1.4px solid #333;background:#fafbfc}
+.fchart .fc-sum th{font-weight:600;font-size:.95em}
+.fchart .fc-pre{color:#4b5563;font-size:.95em;white-space:nowrap}
+.hc .fchart th,.hc .fchart td{border-color:#000}
 .wbox.bg-grid,.fillspace.bg-grid{background-image:linear-gradient(#d5dae3 1px,transparent 1px),linear-gradient(90deg,#d5dae3 1px,transparent 1px);background-size:.25in .25in}
 .wbox.bg-ruled,.fillspace.bg-ruled{background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(.3in - 1px),#cfd5df calc(.3in - 1px),#cfd5df .3in)}
 .hc .wbox,.hc .wbox-grid{border-color:#000;border-width:2px}

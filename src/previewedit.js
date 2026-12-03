@@ -272,6 +272,10 @@ function wbpHTML(){
       <div class="wbp-row"><span>Height</span>${seg('height', sz ? '' : b.height, [['compact', 'Short'], ['standard', 'Medium'], ['large', 'Tall'], ['answer', 'Answer line']])}</div>
       ${sz ? `<p class="help m-0 wbp-note">Dragged to ${fmtNum(sz)} in. Pick a height to go back to a standard one.</p>` : ''}
       <div class="wbp-row"><span>Width</span>${seg('width', b.width, [['full', 'Full'], ['half', 'Half']])}</div>
+      ${b.kind === 'forces' ? (f => `<div class="wbp-sep">Force chart</div>
+      <div class="wbp-row"><span>Rows</span>${seg('fc.rows', f.rows, [2, 3, 4, 5, 6, 8].map(n => [String(n), String(n)]))}</div>
+      <div class="wbp-row"><span>Directions</span>${seg('fc.axes', f.axes, [['xy', 'x and y'], ['tilt', '∥ and ⊥ to a slope']])}</div>
+      <div class="wbp-row"><span>Columns</span><span class="flex gap-3 flex-wrap"><label class="tog"><input type="checkbox" data-wbp="fc.name"${f.name ? ' checked' : ''}>Force names</label><label class="tog"><input type="checkbox" data-wbp="fc.mag"${f.mag ? ' checked' : ''}>Size</label><label class="tog"><input type="checkbox" data-wbp="fc.sum"${f.sum ? ' checked' : ''}>Net force row</label></span></div>`)(fcNorm(b.fc)) : ''}
       <label class="wbp-row"><span>Points</span><span class="ptp-in"><input class="inp ptp-n" type="number" min="0" step="any" inputmode="decimal" data-wbp="pts" value="${b.pts != null ? b.pts : ''}" placeholder="none" aria-label="Points for this box"><span class="help">${it && it.boxRubric ? `Question: ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}, the total of its boxes` : 'Give boxes points and the question is worth their total'}</span></span></label>
       <label class="wbp-row wbp-bpv"><span></span><span class="tog"><input type="checkbox" data-wbp="bpvis"${(S.config.vis || {}).boxPoints ?? (S.config.vis || {}).qPoints ? ' checked' : ''}>Students see box points on the test</span></label>
       <div class="wbp-acts"><button type="button" class="btn sm" data-act="wbp-move" data-d="-1"${j === 0 ? ' disabled' : ''}>↑ Earlier</button><button type="button" class="btn sm" data-act="wbp-move" data-d="1"${j === list.length - 1 ? ' disabled' : ''}>↓ Later</button><button type="button" class="btn sm" data-act="wbp-dup">Copy</button><button type="button" class="btn sm danger" data-act="wbp-del">Delete</button></div>
@@ -308,8 +312,13 @@ document.addEventListener('change', e => {
   const s = e.target; if (!WBP.el || !WBP.el.contains(s) || s.dataset.wbp !== 'kind' || !WBP.at) return;
   const {id, k, j} = WBP.at, list = wbList(id, k), b = list[j]; if (!b) return;
   if (!String(b.label || '').trim() || b.label === BOX_KINDS[b.kind]) b.label = BOX_KINDS[s.value];
-  b.kind = s.value; if (s.value === 'answer' && b.height !== 'answer') b.height = 'answer';
+  b.kind = s.value; if (s.value === 'answer' && b.height !== 'answer') b.height = 'answer'; if (s.value === 'forces'){ b.fc = fcNorm(b.fc); if (b.height === 'answer' || b.height === 'compact') b.height = 'standard'; if (b.bg === 'inherit') b.bg = 'blank'; }
   wbpApply(list, '[data-wbp="kind"]'); wbSay(`Box is now ${BOX_KINDS[s.value]}`);
+});
+document.addEventListener('change', e => {
+  const s = e.target; if (!WBP.el || !WBP.el.contains(s) || !/^fc\./.test(s.dataset.wbp || '') || !WBP.at) return;
+  const {id, k, j} = WBP.at, list = wbList(id, k), b = list[j]; if (!b) return;
+  b.fc = fcNorm(Object.assign({}, b.fc, {[s.dataset.wbp.slice(3)]:s.checked})); wbpApply(list, `[data-wbp="${s.dataset.wbp}"]`); wbSay(`${s.parentNode.textContent.trim()} ${s.checked ? 'on' : 'off'}`);
 });
 document.addEventListener('pointerdown', e => { if (WBP.el && !WBP.el.contains(e.target) && !(e.target.closest && e.target.closest('[data-act="wbp-open"]'))) wbpClose(); }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && WBP.el && WBP.el.contains(e.target)){ e.preventDefault(); e.stopPropagation(); wbpClose(true); } }, true);
@@ -430,6 +439,7 @@ Object.assign(ACT, {
   'wbp-open':b => { const w = wbWhere(b); if (!w) return; const same = WBP.at && WBP.at.id === w.id && WBP.at.k === w.k && WBP.at.j === w.j; if (same){ wbpClose(true); return; } WBP.at = {id:w.id, k:w.k, j:w.j == null ? null : w.j}; wbpDraw(); },
   'wbp-close':() => wbpClose(true),
   'wbp-set':b => { const {id, k, j} = WBP.at || {}; if (j == null) return; const list = wbList(id, k), bx = list[j]; if (!bx) return; const f = b.dataset.f, v = b.dataset.v;
+    if (f.startsWith('fc.')){ bx.fc = fcNorm(Object.assign({}, bx.fc, {[f.slice(3)]:v})); wbpApply(list, wbpFocus(b)); wbSay(`Force chart: ${b.textContent}`); return; }
     bx[f] = v; if (f === 'height'){ const m = wbSizeMap(id); delete m[k + '.' + j]; wbSizeTidy(id); } if (f === 'width'){ const bw = (S.config.boxWidth || {})[id]; if (bw){ delete bw[k + '.' + j]; if (!Object.keys(bw).length) delete S.config.boxWidth[id]; } }
     wbpApply(list, wbpFocus(b)); wbSay(`${f === 'bg' ? 'Inside' : f === 'height' ? 'Height' : 'Width'}: ${b.textContent}`); },
   'wbp-move':b => { const {id, k, j} = WBP.at || {}; const d = +b.dataset.d, list = wbList(id, k), t = j + d; if (j == null || t < 0 || t >= list.length) return;

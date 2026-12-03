@@ -337,8 +337,23 @@ function tpl(text, ctx, plain){
 }
 
 /* ---------- Work boxes (GUESS, scaffolds, custom) ---------- */
-const BOX_KINDS = {given:'Given', unknown:'Unknown', equation:'Equation', substitute:'Substitute', solve:'Solve', picture:'Picture / diagram', work:'Show work', answer:'Final answer (with units)'};
-const mkBox = (kind, width, height, bg = 'inherit', label) => ({kind, label:label || BOX_KINDS[kind], width, height, bg});
+const BOX_KINDS = {given:'Given', unknown:'Unknown', equation:'Equation', substitute:'Substitute', solve:'Solve', picture:'Picture / diagram', work:'Show work', answer:'Final answer (with units)', forces:'Force chart'};
+const mkBox = (kind, width, height, bg = 'inherit', label, fc) => Object.assign({kind, label:label || BOX_KINDS[kind], width, height, bg}, kind === 'forces' ? {fc:fcNorm(fc)} : {});
+/* A force chart: one row per force, with its components in each direction, and a row for the net force.
+   rows: blank rows for forces (2 to 10). axes: 'xy' (x and y) or 'tilt' (along and across a slope).
+   name: a column to name each force. mag: a column for its size. sum: the net force row. */
+const FC_AXES = {xy:'x and y', tilt:'Along and across a slope (∥ and ⊥)'};
+function fcNorm(f){ f = f && typeof f === 'object' ? f : {}; const on = (v, d) => v == null || v === '' ? d : !(v === false || v === 0 || v === '0' || v === 'false' || v === 'off');
+  return {rows:Math.max(2, Math.min(10, Math.round(+f.rows) || 4)), axes:FC_AXES[f.axes] ? f.axes : 'xy', name:on(f.name, true), mag:on(f.mag, false), sum:on(f.sum, true)}; }
+function fcHTML(f){
+  f = fcNorm(f); const tilt = f.axes === 'tilt', ax = tilt ? ['∥', '⊥'] : ['x', 'y'];
+  const sub = a => `<i>F</i><sub>${a === '∥' || a === '⊥' ? a : `<i>${a}</i>`}</sub>`;
+  const head = (tilt ? ['Along the slope', 'Across the slope'] : ['x-component', 'y-component']).map((t, i) => `<th scope="col"><span class="fc-ht">${t}</span> <span class="fc-hs">(${sub(ax[i])})</span></th>`);
+  const cols = (f.name ? 1 : 0) + (f.mag ? 1 : 0) + 2;
+  const row = () => `<tr>${f.name ? '<td class="fc-n"></td>' : ''}${f.mag ? '<td class="fc-m"></td>' : ''}<td></td><td></td></tr>`;
+  const sum = f.sum ? `<tr class="fc-sum">${f.name ? '<th scope="row" class="fc-n">Net force</th>' : ''}${f.mag ? '<td class="fc-m"></td>' : ''}${ax.map(a => `<td><span class="fc-pre">Σ${sub(a)} =</span></td>`).join('')}</tr>` : '';
+  return `<table class="fchart fc-c${cols}"><thead><tr>${f.name ? '<th scope="col" class="fc-n">Force</th>' : ''}${f.mag ? '<th scope="col" class="fc-m">Size</th>' : ''}${head.join('')}</tr></thead><tbody>${Array.from({length:f.rows}, row).join('')}${sum}</tbody></table>`;
+}
 const BOX_PRESETS = {
   guess:{name:'GUESS (5 boxes)', list:() => [mkBox('given','half','compact'), mkBox('unknown','half','compact'), mkBox('equation','full','compact'), mkBox('substitute','half','standard'), mkBox('solve','half','standard')]},
   'guess-picture':{name:'Givens, picture, work, answer', list:() => [mkBox('given','half','compact','inherit','Givens'), mkBox('unknown','half','compact','inherit','Unknowns'), mkBox('picture','full','compact','grid'), mkBox('work','full','standard','inherit','Show work & equations'), mkBox('answer','full','answer','blank')]},
@@ -347,6 +362,9 @@ const BOX_PRESETS = {
   'work-answer':{name:'Work box and answer line', list:() => [mkBox('work','full','standard'), mkBox('answer','full','answer','blank')]},
   fbd:{name:'Free-body diagram', list:() => [mkBox('picture','full','standard','blank','Free-body diagram')]},
   'fbd-work':{name:'Free-body diagram and work', list:() => [mkBox('picture','half','standard','blank','Free-body diagram'), mkBox('work','half','standard','inherit','Equations and work')]},
+  'fbd-chart':{name:'Free-body diagram and force chart', list:() => [mkBox('picture','half','large','blank','Free-body diagram'), mkBox('forces','half','large','blank')]},
+  'fbd-chart-work':{name:'Free-body diagram, force chart, work and answer', list:() => [mkBox('picture','half','large','blank','Free-body diagram'), mkBox('forces','half','large','blank'), mkBox('work','full','standard','inherit','Newton’s second law and work'), mkBox('answer','full','answer','blank')]},
+  chart:{name:'Force chart', list:() => [mkBox('forces','full','standard','blank')]},
   sketch:{name:'Sketch or graph', list:() => [mkBox('picture','full','standard','grid','Sketch')]},
   none:{name:'No boxes', list:() => []},
 };
@@ -357,6 +375,7 @@ function normBox(b){
   const o = {kind:BOX_KINDS[b.kind] ? b.kind : 'work', label:b.label ?? BOX_KINDS[b.kind] ?? 'Show work', width:b.width === 'half' ? 'half' : 'full',
     height:['compact','standard','large','answer'].includes(b.height) ? b.height : 'standard', bg:['inherit','blank','grid','ruled'].includes(b.bg) ? b.bg : 'inherit'};
   if (b.pts !== '' && b.pts != null && isFinite(+b.pts) && +b.pts >= 0) o.pts = Math.round(+b.pts * 100) / 100; // points for this box (its share of the question)
+  if (o.kind === 'forces') o.fc = fcNorm(b.fc);
   return o;
 }
 
@@ -965,7 +984,8 @@ function boxesHTML(list, cfg, prefix, at){
   return `<div class="wbox-grid"${at ? ` data-bs="${esc(at.k)}"` : ''}>${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0, w = wd && +wd[k] > 0 ? Math.min(100, Math.max(10, +wd[k])) : 0;
     const st = [h ? `min-height:${h}in` : '', w ? `flex:0 0 ${w}%;max-width:${w}%` : ''].filter(Boolean).join(';');
     const showBp = !!(cfg.vis && (cfg.vis.boxPoints ?? cfg.vis.qPoints)), pt = b.pts > 0 ? ` <span class="g-pts${showBp ? '' : ' g-pts-hid'}"${showBp ? '' : ' title="Only you see this. It does not print."'}>(${fmtNum(b.pts)} pt${b.pts === 1 ? '' : 's'})</span>` : '';
-    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span></div>`; }).join('')}</div>`;
+    const fc = b.kind === 'forces';
+    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}${fc ? ' k-forces' : ''}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}><span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span>${fc ? fcHTML(b.fc) : ''}</div>`; }).join('')}</div>`;
 }
 function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';
