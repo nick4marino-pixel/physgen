@@ -2830,6 +2830,20 @@ html.dk .cs-code{background:#1f2a44;border-color:#4b6cb7;color:#f5f5f7}
 @media (min-width:1600px) and (min-height:860px){.gate-card{zoom:1.25}}
 </style>
 <style id="polish">
+/* games page: a row of every kind of game, cards that say when a game was last played */
+.gm-newrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.gm-nk{align-items:center;min-height:64px}
+.gm-nk b{font-size:14px}
+.gm-hero-pick{margin:22px 0 0;font-size:15px;color:rgba(255,255,255,.72)}
+.gm-hero-btns{margin-top:12px}
+.gm-card-b p.gm-when{font-size:12.5px;margin-top:2px}
+.gm-live{display:inline-flex;align-items:center;gap:6px;color:#15803d;font-weight:600}
+.gm-live::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;animation:gmPulse 1.6s ease-in-out infinite}
+@keyframes gmPulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.gm-live::before{animation:none}}
+html.dk .gm-live{color:#4ade80}
+.gp-al{letter-spacing:0;text-transform:none;font-size:14px}
+
 /* Sentence-case labels everywhere a colleague reads them */
 .hm-sh{text-transform:none;letter-spacing:0;font-size:13.5px;font-weight:600}
 .pk-kicker{text-transform:none;letter-spacing:-.005em;font-size:13.5px}
