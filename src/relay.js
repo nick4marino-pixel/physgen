@@ -509,7 +509,7 @@ function rlTeamsHTML(){
       <span class="rl-lane" aria-hidden="true">${i + 1}</span>
       <div class="rl-bib"><button class="rl-gb" data-act="rl-fin" data-t="${i}" aria-pressed="${k >= 0}" aria-label="${esc(t.name)}, ${tot[i]} points. ${k >= 0 ? `${rlOrd(k + 1)} on this problem, ${pts} points. Click to take it off.` : 'Click when it sits back down.'}"${cur ? '' : ' disabled'}>
         <span class="rl-gn">${esc(t.name)}</span><span class="rl-gsc" id="gp-s${i}">${tot[i]}</span>
-        <span class="rl-gst">${k >= 0 ? `<b class="rl-medal">${rlOrd(k + 1)}</b>+${pts}` : cur && cur.revealed ? 'Not in' : ''}</span>
+        <span class="rl-gst">${k >= 0 ? `<b class="rl-plus">+${pts}</b>` : cur && cur.revealed ? 'Not in' : ''}</span>
       </button></div>${H && cur ? `<button class="rl-hb" data-act="rl-help" data-t="${i}" aria-pressed="${hp}" aria-label="${esc(t.name)} helped another group: ${hp ? 'take off' : 'give'} ${H} points" title="Helped another group (Shift+${i + 1})">${hp ? '✓ ' : ''}+${H} for helping</button>` : ''}
     </div>`; }).join('')}</div>`;
 }
