@@ -2,8 +2,9 @@
    A tweak is the same question with one thing changed, so periods of a course can't pass answers along:
    the direction flipped (wording and picture), push for pull, speeding up for slowing down, the charges' signs,
    a different unknown, or new objects. Each tweak is its own question in the bank that knows which question it
-   tweaks (twistOf) and how (twist). Flipping left and right is done here, exactly; the others ask the AI assistant
-   and are checked before the teacher keeps them. */
+   tweaks (twistOf) and how (twist). Flipping left and right is done here, exactly. Many problems that come with PhysGen
+   also have exact tweaks built in (twlib.js: a different unknown, speeding up or slowing down...). The rest ask the AI
+   assistant and are checked before the teacher keeps them. */
 const TW_KINDS = {
   mirror:{name:'Flip left and right', short:'flipped', d:'Left and right swap in the wording, and the picture is mirrored. Answers stay the same size.'},
   push:{name:'Push instead of pull', short:'push/pull', d:'A pull becomes a push (or the other way), with the answers worked out again.', ai:true},
@@ -46,6 +47,29 @@ function twWalk(o, fn){
   if (!o || typeof o !== 'object') return o;
   const out = {}; Object.keys(o).forEach(k => { const v = o[k]; out[k] = typeof v === 'string' && TW_TEXT_KEYS.has(k) ? fn(v) : v && typeof v === 'object' ? twWalk(v, fn) : v; }); return out;
 }
+/* ----- built-in tweaks (twlib.js): exact, no AI needed ----- */
+// The built-in tweaks the bank doesn't have yet, for a question that is still as it came with PhysGen (an edited copy gets none)
+// A built-in tweak the teacher deleted is remembered, so building for all periods doesn't quietly add it back. Asking for it
+// by name in Tweak this question (all) still offers it, and keeping it clears the note.
+const twGone = () => Array.isArray(S.meta.twGone) ? S.meta.twGone : [];
+function twLibFor(q, all){
+  if (!q || q.twistOf || typeof twLib !== 'function') return [];
+  const L = twLib()[q.id]; if (!L || typeof pracUnchanged !== 'function' || !pracUnchanged(q)) return [];
+  const gone = all ? [] : twGone();
+  return L.map((e, i) => ({e, i, id:twLibId(q.id, i)})).filter(x => !S.bank.some(b => b.id === x.id) && !gone.includes(x.id));
+}
+function twGoneNote(ids, on){
+  const lib = ids.filter(id => /~tw\d+$/.test(id)); if (!lib.length) return;
+  const g = twGone().filter(id => !lib.includes(id)); S.meta.twGone = on ? g.concat(lib).slice(-500) : g; if (!S.meta.twGone.length) delete S.meta.twGone;
+}
+// A second tweak of the same kind is numbered: "(new unknown 2)"
+function twLibQ(q, x){ const n = twLibMake(q, x.e, x.i), same = twLib()[q.id].slice(0, x.i).filter(e => e.k === x.e.k).length; n.title = twTitle(q.title, x.e.k).replace(/\)$/, same ? ` ${same + 1})` : ')'); return n; }
+// Put up to n of them in the bank, right after the question's other tweaks
+function twLibAdd(q, n){
+  const add = twLibFor(q).slice(0, Math.max(0, n)).map(x => twLibQ(q, x));
+  if (add.length) S.bank.splice(S.bank.indexOf(q) + 1 + twOf(q.id).length, 0, ...add);
+  return add;
+}
 const twBase = q => { const c = clone(q); ['stats', 'usedIn', 'favorite', 'heatLock', 'importedFrom', 'retired', 'use', 'from', 'aiMade', 'draft'].forEach(k => delete c[k]); delete c.family; return c; };
 function twTitle(t, kind){ return String(t || 'Untitled question').replace(/\s*\((flipped|push\/pull|speed|up\/down|charges|new unknown|new story)( \d+)?\)$/, '') + ` (${TW_KINDS[kind].short})`; }
 // Left and right swap everywhere the students or the key read them, and the picture prints mirrored
@@ -65,8 +89,10 @@ function twFits(q){
   if (/\b(upward|downward|rising|falling|elevator|thrown up|launched|lifted|lowered)\b/i.test(t)) add('vert', 'It moves up or down.');
   if (/\b(charges?|proton|electron|positive(ly)?|negative(ly)?)\b/i.test(t) && /electr|charge|coulomb/i.test((q.topic || '') + ' ' + t)) add('charge', 'It has charges.');
   if (q.type === 'numerical' && (q.vars || []).filter(v => !isWordVar(v)).length >= 2 && (q.parts || []).length) add('unknown', 'It gives two or more quantities.');
+  const lib = new Set(twLibFor(q, true).map(x => x.e.k));
+  lib.forEach(k => { const f = out.find(x => x.k === k); if (f) f.why = 'PhysGen has one built in'; else add(k, 'PhysGen has one built in'); });
   add('story', 'Any question can get a new setting.');
-  return {fits:out, mirrorWhy:mb};
+  return {fits:out, mirrorWhy:mb, lib};
 }
 
 /* ----- the AI assistant's tweaks ----- */
@@ -128,19 +154,19 @@ function twSideHTML(q, head){
 /* ----- the Tweak dialog: what fits, make them, look, keep ----- */
 async function twDialog(shown){
   const src = typeof selIdOf === 'function' ? selIdOf(shown) : shown, q0 = S.bank.find(x => x.id === src); if (!q0) return;
-  const q = q0.twistOf ? S.bank.find(x => x.id === q0.twistOf) || q0 : q0, have = twOf(q.id), {fits, mirrorWhy} = twFits(q);
+  const q = q0.twistOf ? S.bank.find(x => x.id === q0.twistOf) || q0 : q0, have = twOf(q.id), {fits, mirrorWhy, lib} = twFits(q);
   const haveKinds = new Set(have.map(x => x.twist)), aiOn = !!(await TW_IO.route().catch(() => null));
   const per = S.config.period && typeof perFind === 'function' && perFind(S.config.period) ? S.config.period : '';
   const fitSet = new Set(fits.map(f => f.k));
-  const row = k => { const f = fits.find(x => x.k === k), K = TW_KINDS[k], dis = !f || (K.ai && !aiOn), why = !f ? (k === 'mirror' && mirrorWhy ? mirrorWhy : 'Doesn’t fit this question') : K.ai && !aiOn ? 'Needs the AI assistant (Settings)' : f.why;
-    const firstAI = TW_ORDER.find(x => x !== 'mirror' && x !== 'story' && x !== 'unknown' && fitSet.has(x) && !haveKinds.has(x));
-    const on = !dis && !haveKinds.has(k) && (k === 'mirror' || k === firstAI);
-    return `<label class="tog tw-k${dis ? ' off' : ''}"><input type="checkbox" data-tw="${k}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span><b>${esc(K.name)}</b>${K.ai ? ' <span class="chip tw-ai">AI</span>' : ''}${haveKinds.has(k) ? ' <span class="chip">made</span>' : ''}<span class="help block">${esc(why)}${f ? '. ' + esc(K.d) : ''}</span></span></label>`; };
+  const row = k => { const f = fits.find(x => x.k === k), K = TW_KINDS[k], built = lib.has(k), ai = K.ai && !built, dis = !f || (ai && !aiOn), why = !f ? (k === 'mirror' && mirrorWhy ? mirrorWhy : 'Doesn’t fit this question') : ai && !aiOn ? 'Needs the AI assistant (Settings)' : f.why;
+    const firstAI = TW_ORDER.find(x => x !== 'mirror' && x !== 'story' && x !== 'unknown' && fitSet.has(x) && !haveKinds.has(x) && !lib.has(x));
+    const on = !dis && !haveKinds.has(k) && (k === 'mirror' || built || (k === firstAI && !lib.size));
+    return `<label class="tog tw-k${dis ? ' off' : ''}"><input type="checkbox" data-tw="${k}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span><b>${esc(K.name)}</b>${ai ? ' <span class="chip tw-ai">AI</span>' : built ? ' <span class="chip">built in</span>' : ''}${haveKinds.has(k) ? ' <span class="chip">made</span>' : ''}<span class="help block">${esc(why)}${f ? '. ' + esc(K.d) : ''}</span></span></label>`; };
   const list = have.length ? `<div class="grid gap-1"><b>Tweaks you have</b>${have.map(x => `<div class="flex items-center gap-2 flex-wrap tw-have"><span class="flex-1">${esc(x.title)}</span>${per ? `<button class="btn sm" type="button" data-tw-use="${esc(x.id)}">Use for ${esc(per)}</button>` : ''}<button class="btn sm ghost" type="button" data-tw-see="${esc(x.id)}">See it</button></div>`).join('')}</div>` : '';
   const r = await modal({title:`Tweak “${q.title}”`, wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Each tweak is the same question with one change, so another period gets the same skill without the same answers. Build for all periods hands them out, a different one to each period.</p>
     ${list}<div class="grid gap-2"><b>Make ${have.length ? 'more' : 'tweaks'}</b>${TW_ORDER.map(row).join('')}</div>
-    ${!aiOn ? '<p class="help m-0">The tweaks marked AI need the AI assistant. Set it up in Settings → AI assistant. Flipping left and right never needs it.</p>' : '<p class="help m-0">AI tweaks go to your AI assistant one at a time. PhysGen checks each one before you see it.</p>'}</div>`,
+    ${!aiOn ? '<p class="help m-0">The tweaks marked AI need the AI assistant. Set it up in Settings → AI assistant. Flipping left and right and the built-in tweaks never need it.</p>' : '<p class="help m-0">AI tweaks go to your AI assistant one at a time. PhysGen checks each one before you see it.</p>'}</div>`,
     onOpen:root => { root.addEventListener('click', e => { const u = e.target.closest('[data-tw-use]'), s = e.target.closest('[data-tw-see]'); if (u || s){ root.dataset.pick = u ? 'use:' + u.dataset.twUse : 'see:' + s.dataset.twSee; $('.mbox [data-mi="0"]', root).click(); } }); },
     actions:[{label:'Close', value:null, run:root => root.dataset.pick || null}, {label:'Make them', kind:'primary', run:root => { const k = $$('[data-tw]:checked', root).map(x => x.dataset.tw); if (!k.length){ toast('Pick at least one tweak', 'error'); return false; } return {k}; }}]});
   if (!r) return;
@@ -150,6 +176,8 @@ async function twDialog(shown){
   const made = [];
   for (const k of r.k){
     if (k === 'mirror'){ made.push({q:twMirror(q), changes:'Left and right swapped, and the picture mirrored.', flags:[]}); continue; }
+    const x = twLibFor(q, true).find(y => y.e.k === k);
+    if (x){ const nq = twLibQ(q, x); made.push({q:nq, changes:`Built into PhysGen, no AI used. ${TW_KINDS[k].d}`, flags:twCheck(q, nq)}); continue; }
     try { const out = await aiBusy(`Making “${TW_KINDS[k].name}”…`, (signal, live) => twAI(q, k, signal, live)); if (!out) break; made.push(out); }
     catch (e){ toast(`${TW_KINDS[k].name}: ${e.message}`, 'error'); }
   }
@@ -163,7 +191,7 @@ async function twReview(q, made, per, src){
   const r = await modal({title:fresh.length ? 'Your tweaks, next to the original' : made[0].q.title, wide:true, body:`<div class="grid gap-3">${cols}</div>`,
     actions:fresh.length ? [{label:'Don’t keep any', value:null}, {label:per ? `Keep, and use for ${per}` : 'Keep', kind:'primary', run:root => $$('[data-tw-keep]:checked', root).map(x => +x.dataset.twKeep)}] : [{label:'Close', kind:'primary', value:null}]});
   if (!fresh.length || !r || !r.length) return;
-  const keep = r.map(i => made[i].q), at = S.bank.indexOf(q);
+  const keep = r.map(i => made[i].q), at = S.bank.indexOf(q); twGoneNote(keep.map(x => x.id), false);
   S.bank.splice(at + 1 + twOf(q.id).length, 0, ...keep);
   if (per && src) perPinSet(per, src, keep[0].id);
   afterBankChange(true); if (per) afterCfgChange(true);
@@ -177,7 +205,7 @@ function twNeeds(){
   const Ps = perList(), B = perBuild(), out = new Map();
   myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k); if (Pk.length < 2) return;
     B.ids.forEach(sid => { const it = B.cols[Pk[0].p].get(sid); if (!it) return; const q = S.bank.find(x => x.id === it.id); if (!q) return;
-      const have = twOf(q.id).length + (!twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror') && !twOf(q.id).some(x => x.twist === 'mirror') ? 1 : 0);
+      const have = twOf(q.id).length + twLibFor(q).length + (!twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror') && !twOf(q.id).some(x => x.twist === 'mirror') ? 1 : 0);
       const need = Math.min(3, Pk.length - 1) - have; if (need > 0) out.set(q.id, Math.max(out.get(q.id) || 0, need)); }); });
   return out;
 }
@@ -187,7 +215,7 @@ async function twFillAI(){
   const made = [];
   let i = 0;
   for (const [id, n] of need){ i++; const q = S.bank.find(x => x.id === id); if (!q) continue;
-    const kinds = twFits(q).fits.map(f => f.k).filter(k => TW_KINDS[k].ai && !twOf(id).some(x => x.twist === k)).slice(0, n);
+    const {fits, lib} = twFits(q), kinds = fits.map(f => f.k).filter(k => TW_KINDS[k].ai && !lib.has(k) && !twOf(id).some(x => x.twist === k)).slice(0, n);
     for (const k of kinds){
       let out; try { out = await aiBusy(`Tweaking question ${i} of ${need.size}: ${TW_KINDS[k].name.toLowerCase()}…`, (signal, live) => twAI(q, k, signal, live)); }
       catch (e){ toast(`“${q.title}”: ${e.message}`, 'error'); continue; }

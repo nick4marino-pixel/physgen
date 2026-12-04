@@ -11396,6 +11396,411 @@ t_0 = t*sqrt(1 - vc^2) [years]`},
 vc~"v/c" = sqrt(1 - 1/g^2) []`},
 });
 
+/* Built-in tweaks for the Work & Energy problems that come with PhysGen, so periods can get the same question with one thing
+   changed without the AI assistant. Each entry is keyed by the original's id and lists its tweaks in a fixed order (never
+   reorder them: a tweak's id is the original's id plus its place, tw0, tw1...). A tweak keeps the situation and the parts:
+     unknown  a quantity that was given becomes the unknown, and the old answer is given (with its own nice numbers);
+     speed    speeding up becomes slowing down, or the other way;
+     push     a pull becomes a push;
+     vert     down becomes up, or the other way.
+   Parts keep the original's points. chk is for tools/check_tweaks.js and never reaches a question: m says how to get the
+   original's variables from the tweak's numbers, eq pairs (original's expression, tweak's expression) that must agree, and
+   ref gives an answer worked out another way. All wording is original to PhysGen. */
+function twLibrary(){
+  const V = (name, min, max, step, unit, decimals) => ({name, min, max, step, unit:unit || '', decimals:decimals == null ? '' : decimals});
+  const P = (prompt, expr, units, sol, extra) => Object.assign({prompt, expr, units, sol}, extra || {});
+  const T = (k, stem, vars, parts, o) => Object.assign({k, stem, vars, parts}, o || {});
+  return {
+    's-coaster':[
+      T('unknown', 'A {m} kg roller-coaster car starts from rest at the top of a hill and reaches the bottom at {v} m/s. Ignore friction.',
+        [V('m', 300, 600, 50, 'kg'), V('v', 16, 28, 1, 'm/s')],
+        [P('Kinetic energy at the bottom of the hill', '0.5*m*v^2', 'J', 'Kinetic energy: $KE = 1/2*m*v^2$.\nKE = 1/2*m*v^2 [J]'),
+         P('Height of the hill', 'ans_a/(m*9.8)', 'm', 'With no friction, the potential energy at the top became this kinetic energy: $m*g*h = KE$.\nh = KE/(m*g) [m]')],
+        {c:'v^2/(2*9.8) >= 12 && v^2/(2*9.8) <= 40', chk:{m:{h:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'v']]}}),
+      T('unknown', 'A {m} kg roller-coaster car starts from rest at the top of a hill. Its gravitational potential energy there (relative to the bottom) is {PE} J. Ignore friction.',
+        [V('m', 300, 600, 50, 'kg'), V('PE', 50000, 200000, 5000, 'J')],
+        [P('Height of the hill', 'PE/(m*9.8)', 'm', 'Gravitational potential energy: $PE_g = m*g*h$. Solve for h.\nh = PE/(m*g) [m]'),
+         P('Speed at the bottom of the hill', 'sqrt(2*PE/m)', 'm/s', 'With no friction, all of the potential energy becomes kinetic energy: $PE_g = 1/2*m*v^2$.\nv = sqrt(2*PE/m) [m/s]')],
+        {c:'PE/(m*9.8) >= 12 && PE/(m*9.8) <= 40', chk:{m:{h:'ans_a'}, eq:[['ans_a', 'PE'], ['ans_b', 'ans_b']]}}),
+    ],
+    'n-spring':[
+      T('unknown', 'A {m} kg block is attached to a spring. It takes a {F} N force to hold the block {x} m from equilibrium.',
+        [V('m', 1, 4, 0.5, 'kg'), V('F', 15, 120, 5, 'N'), V('x', 0.1, 0.4, 0.05, 'm')],
+        [P('Find the spring constant.', 'F/x', 'N/m', 'Hooke’s law: $F_s = k*x$. Solve for k.\nk = F/x [N/m]'),
+         P('Find the elastic potential energy stored.', '0.5*ans_a*x^2', 'J', 'Elastic potential energy: $PE_s = 1/2*k*x^2$.\nPE_s = 1/2*k*x^2 [J]')],
+        {c:'F/x >= 100 && F/x <= 400', chk:{m:{k:'ans_a'}, eq:[['ans_a', 'F'], ['ans_b', 'ans_b']]}}),
+      T('unknown', 'A {m} kg block is attached to a spring with k = {k} N/m. The block is pulled from equilibrium, and the spring stores {E} J.',
+        [V('m', 1, 4, 0.5, 'kg'), V('k', 100, 400, 50, 'N/m'), V('E', 1, 20, 0.5, 'J', 1)],
+        [P('How far is the block pulled from equilibrium?', 'sqrt(2*E/k)', 'm', 'Elastic potential energy: $PE_s = 1/2*k*x^2$. Solve for x.\nx = sqrt(2*E/k) [m]'),
+         P('Find the magnitude of the spring force.', 'k*ans_a', 'N', 'Hooke’s law: the force is proportional to the stretch.\nF_s = k*x [N]')],
+        {c:'sqrt(2*E/k) >= 0.1 && sqrt(2*E/k) <= 0.4', chk:{m:{x:'ans_a'}, eq:[['ans_a', 'ans_b'], ['ans_b', 'E']]}}),
+    ],
+    'tb-energy-1':[
+      T('unknown', 'A student pulls a sled {d} m with a rope at {th}° above the horizontal. The pull does {W} J of work on the sled.',
+        [V('d', 5, 30, 5, 'm', 0), V('th', 15, 50, 5, '°', 0), V('W', 200, 3000, 50, 'J', 0)],
+        [P('How hard does the student pull?', 'W/(d*cosd(th))', 'N', 'Only the part of the force along the motion does work: $W = F*d*cosd(th)$. Solve for F.\nF = W/(d*cosd(th)) [N]')],
+        {c:'W/(d*cosd(th)) >= 40 && W/(d*cosd(th)) <= 120', chk:{m:{F:'ans_a'}, eq:[['ans_a', 'W']]}}),
+      T('push', 'A student pushes a sled {d} m across the snow with a {F} N force directed {th}° below the horizontal.',
+        [V('d', 5, 30, 5, 'm', 0), V('F', 40, 120, 10, 'N', 0), V('th', 15, 50, 5, '°', 0)],
+        [P('How much work does the student do on the sled?', 'F*d*cosd(th)', 'J', 'Only the part of the push along the motion does work. Pushing down at an angle still leaves $F*cosd(th)$ along the ground.\nW = F*d*cosd(th) [J]')],
+        {chk:{ref:{a:'(F*cosd(-th))*d + (F*sind(-th))*0'}}}),
+    ],
+    'tb-energy-2':[
+      T('unknown', 'A sprinter of mass {m} kg has {KE} J of kinetic energy.',
+        [V('m', 50, 90, 5, 'kg', 0), V('KE', 700, 4000, 50, 'J', 0)],
+        [P('How fast is she running?', 'sqrt(2*KE/m)', 'm/s', 'Kinetic energy: $KE = 1/2*m*v^2$. Solve for v.\nv = sqrt(2*KE/m) [m/s]'),
+         P('How fast would she have to run to have four times as much kinetic energy?', '2*ans_a', 'm/s', 'KE depends on the square of the speed, so four times the KE takes $sqrt(4) = 2$ times the speed.\nv_2 = 2*v [m/s]')],
+        {c:'sqrt(2*KE/m) >= 5 && sqrt(2*KE/m) <= 10', chk:{m:{v:'ans_a'}, eq:[['ans_a', 'KE'], ['ans_b', '0.5*m*ans_b^2']]}}),
+      T('unknown', 'A sprinter running at {v} m/s has {KE} J of kinetic energy.',
+        [V('v', 5, 10, 0.5, 'm/s', 1), V('KE', 700, 4000, 50, 'J', 0)],
+        [P('What is her mass?', '2*KE/v^2', 'kg', 'Kinetic energy: $KE = 1/2*m*v^2$. Solve for m.\nm = 2*KE/v^2 [kg]'),
+         P('What would her kinetic energy be at twice the speed?', '4*KE', 'J', 'KE depends on the square of the speed, so doubling the speed multiplies KE by $2^2 = 4$.\nKE_2 = 4*KE [J]')],
+        {c:'2*KE/v^2 >= 50 && 2*KE/v^2 <= 90', chk:{m:{m:'ans_a'}, eq:[['ans_a', 'KE'], ['ans_b', 'ans_b']]}}),
+    ],
+    'tb-energy-3':[
+      T('unknown', 'A roller coaster car starts from rest at the top of a hill. On the way down, when it is {h2} m above the ground, it is moving at {v} m/s. Ignore friction.',
+        [V('v', 10, 30, 1, 'm/s', 0), V('h2', 5, 12, 1, 'm', 0)],
+        [P('How tall is the hill?', 'h2 + v^2/(2*9.8)', 'm', 'With no friction, the potential energy lost in dropping from the top to {h2} m becomes kinetic energy: $m*g*(h - h2) = 1/2*m*v^2$. The mass cancels.\nh = h2 + v^2/(2*g) [m]'),
+         P('How high above the ground is it when its speed is half of its speed at the bottom?', '0.75*ans_a', 'm', 'Half the speed means one-fourth the kinetic energy, so the car has dropped one-fourth of the hill: $g*(h - y) = 1/4*g*h$.\ny = 0.75*h [m]')],
+        {c:'h2 + v^2/(2*9.8) >= 15 && h2 + v^2/(2*9.8) <= 60', chk:{m:{h:'ans_a'}, eq:[['ans_a', 'v'], ['ans_b', 'ans_b']]}}),
+      T('unknown', 'A roller coaster car starts from rest at the top of a {h} m hill. Ignore friction.',
+        [V('h', 15, 35, 5, 'm', 0), V('v', 8, 25, 1, 'm/s', 0)],
+        [P('How high above the ground is the car when it is moving at {v} m/s?', 'h - v^2/(2*9.8)', 'm', 'With no friction, the potential energy lost becomes kinetic energy: $m*g*(h - h_2) = 1/2*m*v^2$. The mass cancels.\nh_2 = h - v^2/(2*g) [m]'),
+         P('How fast is it moving when it is halfway down the hill?', 'sqrt(9.8*h)', 'm/s', 'Halfway down, it has dropped $h/2$: $1/2*m*v_h^2 = m*g*h/2$.\nv_h = sqrt(g*h) [m/s]')],
+        {c:'h - v^2/(2*9.8) >= 5 && h - v^2/(2*9.8) <= 12', chk:{m:{h2:'ans_a'}, eq:[['ans_a', 'v']], ref:{b:'sqrt(2*9.8*(h - h/2))'}}}),
+    ],
+    'tb-energy-4':[
+      T('unknown', 'A student of mass {m} kg runs up a flight of stairs in {t} s. Her average power output is {P} W.',
+        [V('m', 45, 85, 5, 'kg', 0), V('t', 3, 10, 1, 's', 0), V('P', 150, 1200, 10, 'W', 0)],
+        [P('How much work does the student do against gravity?', 'P*t', 'J', 'Power is work done per second, so work = power × time.\nW = P*t [J]'),
+         P('How high are the stairs?', 'ans_a/(m*9.8)', 'm', 'That work became gravitational potential energy: $W = m*g*h$. Solve for h.\nh = W/(m*g) [m]')],
+        {c:'P*t/(m*9.8) >= 3 && P*t/(m*9.8) <= 9', chk:{m:{h:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'P']]}}),
+      T('unknown', 'A student of mass {m} kg runs up stairs {h} m high. Her average power output is {P} W.',
+        [V('m', 45, 85, 5, 'kg', 0), V('h', 3, 9, 1, 'm', 0), V('P', 150, 1200, 10, 'W', 0)],
+        [P('How much work does the student do against gravity?', 'm*9.8*h', 'J', 'Lifting your body up a height h takes work equal to the potential energy you gain.\nW = m*g*h [J]'),
+         P('How long does the climb take?', 'ans_a/P', 's', 'Power is work done per second, so time = work ÷ power.\nt = W/P [s]')],
+        {c:'m*9.8*h/P >= 3 && m*9.8*h/P <= 10', chk:{m:{t:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'P']]}}),
+    ],
+    'tb-energy-5':[
+      T('unknown', 'A toy launcher has a spring with constant {k} N/m. It launches a ball of mass {m} g horizontally at {v} m/s.',
+        [V('k', 200, 800, 50, 'N/m', 0), V('m', 20, 80, 10, 'g', 0), V('v', 2, 12, 0.5, 'm/s', 1)],
+        [P('How much kinetic energy does the ball leave with?', '0.5*(m/1000)*v^2', 'J', 'Change the mass to kilograms, then use $KE = 1/2*m*v^2$.\nm_kg~m = m*{1 kg/1000 g} [kg]\nKE = 1/2*m_kg*v^2 [J]'),
+         P('Assuming all of the spring’s energy became kinetic energy, how far was the spring compressed?', 'sqrt(2*ans_a/k)', 'm', 'The spring’s stored energy became the ball’s kinetic energy: $1/2*k*x^2 = KE$. Solve for x.\nx = sqrt(2*KE/k) [m]')],
+        {c:'sqrt((m/1000)*v^2/k) >= 0.03 && sqrt((m/1000)*v^2/k) <= 0.1', chk:{m:{x:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'v']]}}),
+      T('unknown', 'A toy launcher’s spring is compressed {x} m. It launches a ball of mass {m} g horizontally at {v} m/s.',
+        [V('x', 0.03, 0.1, 0.01, 'm', 2), V('m', 20, 80, 10, 'g', 0), V('v', 2, 12, 0.5, 'm/s', 1)],
+        [P('How much kinetic energy does the ball leave with?', '0.5*(m/1000)*v^2', 'J', 'Change the mass to kilograms, then use $KE = 1/2*m*v^2$.\nm_kg~m = m*{1 kg/1000 g} [kg]\nKE = 1/2*m_kg*v^2 [J]'),
+         P('Assuming all of the spring’s energy became kinetic energy, what is the spring constant?', '2*ans_a/x^2', 'N/m', 'The spring’s stored energy became the ball’s kinetic energy: $1/2*k*x^2 = KE$. Solve for k.\nk = 2*KE/x^2 [N/m]')],
+        {c:'(m/1000)*v^2/x^2 >= 200 && (m/1000)*v^2/x^2 <= 800', chk:{m:{k:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'v']]}}),
+    ],
+    'tb-energy-8':[
+      T('unknown', 'You push a cart {d} m in the direction it moves and do {W} J of work on it.',
+        [V('d', 3, 15, 1, 'm', 0), V('W', 60, 1200, 10, 'J', 0)],
+        [P('How hard do you push?', 'W/d', 'N', 'The force points along the motion, so $W = F*d$. Solve for F.\nF = W/d [N]')],
+        {c:'W/d >= 20 && W/d <= 80', chk:{m:{F:'ans_a'}, eq:[['ans_a', 'W']]}}),
+      T('speed', 'A cart is rolling forward. You push back on it with a {F} N force for {d} m, slowing it down.',
+        [V('F', 20, 80, 5, 'N', 0), V('d', 3, 15, 1, 'm', 0)],
+        [P('How much work do you do on the cart? (Give its sign.)', '-F*d', 'J', 'Your push points opposite the motion (θ = 180°), so the work is negative: it takes energy away from the cart.\nW = -F*d [J]')],
+        {chk:{ref:{a:'F*d*cosd(180)'}}}),
+    ],
+    'tb-energy-9':[
+      T('unknown', 'A {m} kg box is lifted straight up onto a shelf. It gains {PE} J of gravitational potential energy.',
+        [V('m', 2, 15, 1, 'kg', 0), V('PE', 20, 320, 5, 'J', 0)],
+        [P('How high is the shelf?', 'PE/(m*9.8)', 'm', 'Gravitational potential energy gained: $PE_g = m*g*h$. Solve for h.\nh = PE/(m*g) [m]')],
+        {c:'PE/(m*9.8) >= 0.8 && PE/(m*9.8) <= 2.2', chk:{m:{h:'ans_a'}, eq:[['ans_a', 'PE']]}}),
+      T('vert', 'A {m} kg box is lowered {h} m straight down from a shelf to the floor.',
+        [V('m', 2, 15, 1, 'kg', 0), V('h', 0.8, 2.2, 0.2, 'm', 1)],
+        [P('What is the change in its gravitational potential energy? (Give its sign.)', '-m*9.8*h', 'J', 'The box ends up lower, so it loses potential energy: $ΔPE_g = m*g*Δy$ with $Δy = -h$.\ndPE~"ΔPE" = -m*g*h [J]')],
+        {chk:{ref:{a:'m*9.8*(0 - h)'}}}),
+    ],
+    'tb-energy-10':[
+      T('unknown', 'A child starts from rest at the top of a frictionless slide and reaches the bottom at {v} m/s.',
+        [V('v', 5.5, 9.5, 0.5, 'm/s', 1)],
+        [P('How high is the slide?', 'v^2/(2*9.8)', 'm', 'With no friction, the potential energy at the top becomes kinetic energy at the bottom: $m*g*h = 1/2*m*v^2$. The mass cancels.\nh = v^2/(2*g) [m]')],
+        {chk:{m:{h:'ans_a'}, eq:[['ans_a', 'v']]}}),
+    ],
+    'tb-energy-11':[
+      T('unknown', 'A {P} W motor runs for {t} s.',
+        [V('P', 40, 600, 10, 'W', 0), V('t', 5, 30, 5, 's', 0)],
+        [P('How much work does it do?', 'P*t', 'J', 'Power is work done per second, so work = power × time.\nW = P*t [J]')],
+        {c:'P*t >= 600 && P*t <= 6000', chk:{m:{W:'ans_a'}, eq:[['ans_a', 'P']]}}),
+      T('unknown', 'A {P} W motor does {W} J of work.',
+        [V('P', 40, 600, 10, 'W', 0), V('W', 600, 6000, 200, 'J', 0)],
+        [P('How long does it take?', 'W/P', 's', 'Power is work done per second, so time = work ÷ power.\nt = W/P [s]')],
+        {c:'W/P >= 5 && W/P <= 30', chk:{m:{t:'ans_a'}, eq:[['ans_a', 'P']]}}),
+    ],
+    'tb-energy-12':[
+      T('unknown', 'A {m} kg hockey puck slides across rough ice. Friction of {f} N acts on it, and it stops after {d} m.',
+        [V('m', 0.15, 0.18, 0.01, 'kg', 2), V('f', 0.05, 0.8, 0.01, 'N', 2), V('d', 15, 40, 5, 'm', 0)],
+        [P('What kinetic energy did it start with?', 'f*d', 'J', 'Friction is the only force doing work, and it takes away all of the kinetic energy over the distance d.\nKE = f*d [J]'),
+         P('How fast was it moving at first?', 'sqrt(2*ans_a/m)', 'm/s', 'Kinetic energy: $KE = 1/2*m*v^2$. Solve for v.\nv = sqrt(2*KE/m) [m/s]')],
+        {c:'sqrt(2*f*d/m) >= 4 && sqrt(2*f*d/m) <= 12', chk:{m:{v:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'f']]}}),
+      T('speed', 'A player’s stick pushes a {m} kg hockey puck from rest to {v} m/s over {d} m. Ignore friction.',
+        [V('m', 0.15, 0.18, 0.01, 'kg', 2), V('v', 4, 12, 1, 'm/s', 0), V('d', 0.5, 2, 0.1, 'm', 1)],
+        [P('What kinetic energy does the puck gain?', '0.5*m*v^2', 'J', 'Kinetic energy: $KE = 1/2*m*v^2$.\nKE = 1/2*m*v^2 [J]'),
+         P('What is the average force of the stick on it?', 'ans_a/d', 'N', 'The stick is the only force doing work, and it gives the puck all of its kinetic energy over the distance d: $F*d = KE$.\nF = KE/d [N]')],
+        {chk:{ref:{a:'0.5*m*v^2', b:'m*v^2/(2*d)'}}}),
+    ],
+    'tb-energy-13':[
+      T('unknown', 'An electric motor is {eff}% efficient. It lifts a {m} kg load {h} m.',
+        [V('eff', 20, 70, 5, '%', 0), V('m', 8, 15, 1, 'kg', 0), V('h', 3, 5, 0.5, 'm', 1)],
+        [P('How much useful work does it do?', 'm*9.8*h', 'J', 'The useful work is the potential energy the load gains.\nW_out = m*g*h [J]'),
+         P('How much electrical energy does it use?', '100*ans_a/eff', 'J', 'Efficiency = useful energy out ÷ energy in, so energy in = useful energy ÷ efficiency. Write the efficiency as a decimal.\neta~eff = eff*{1/100 %} []\nE_in = W_out/eta [J]')],
+        {c:'100*m*9.8*h/eff >= 1000 && 100*m*9.8*h/eff <= 2000', chk:{m:{Ein:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'eff']]}}),
+      T('unknown', 'An electric motor uses {Ein} J of electrical energy and is {eff}% efficient. It lifts a {m} kg load straight up.',
+        [V('Ein', 1000, 2000, 100, 'J', 0), V('eff', 20, 70, 5, '%', 0), V('m', 8, 15, 1, 'kg', 0)],
+        [P('How much useful work does it do?', 'eff/100*Ein', 'J', 'Useful energy out = efficiency × energy in. Write the efficiency as a decimal.\neta~eff = eff*{1/100 %} []\nW_out = eta*Ein [J]'),
+         P('How high does it lift the load?', 'ans_a/(m*9.8)', 'm', 'The useful work is the potential energy the load gains: $W_out = m*g*h$. Solve for h.\nh = W_out/(m*g) [m]')],
+        {c:'eff/100*Ein/(m*9.8) >= 3 && eff/100*Ein/(m*9.8) <= 5', chk:{m:{h:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'eff']]}}),
+    ],
+    'tb-energy-18':[
+      T('unknown', 'A pendulum {L} m long is pulled back and released from rest. The bob swings through its lowest point at {v} m/s.',
+        [V('L', 0.5, 2, 0.25, 'm', 2), V('v', 0.6, 3, 0.1, 'm/s', 1)],
+        [P('How high above its lowest point did the bob start?', 'v^2/(2*9.8)', 'm', 'The potential energy at the start became kinetic energy at the bottom: $m*g*h = 1/2*m*v^2$. The mass cancels.\nh = v^2/(2*g) [m]'),
+         P('How far from vertical, in degrees, was it pulled back?', 'acosd(1 - ans_a/L)', '°', 'At the start the bob is $L - h$ below the pivot, and that equals $L*cosd(th)$.\nth~"θ" = acosd((L - h)/L) [°]')],
+        {c:'1 - v^2/(2*9.8*L) >= 0.5 && 1 - v^2/(2*9.8*L) <= 0.94', chk:{m:{th:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'v']]}}),
+    ],
+    'tb-energy-19':[
+      T('unknown', 'A car cruises at a steady {v} m/s. Its engine delivers {P} kW to overcome air drag and road friction.',
+        [V('v', 15, 35, 1, 'm/s', 0), V('P', 6, 30, 0.5, 'kW', 1)],
+        [P('How large are air drag and road friction together?', 'P*1000/v', 'N', 'At constant speed the engine’s force just balances drag and friction, and power = force × speed. Change kW to W first.\nP_W~P = P*{1000 W/1 kW} [W]\nF = P_W/v [N]')],
+        {c:'P*1000/v >= 300 && P*1000/v <= 900', chk:{m:{F:'ans_a'}, eq:[['ans_a', 'P*1000']]}}),
+      T('unknown', 'A car cruises at a steady speed. Air drag and road friction together are {F} N, and the engine delivers {P} kW.',
+        [V('F', 300, 900, 50, 'N', 0), V('P', 6, 30, 0.5, 'kW', 1)],
+        [P('How fast is the car going?', 'P*1000/F', 'm/s', 'At constant speed the engine’s force just balances drag and friction, and power = force × speed. Change kW to W first.\nP_W~P = P*{1000 W/1 kW} [W]\nv = P_W/F [m/s]')],
+        {c:'P*1000/F >= 15 && P*1000/F <= 35', chk:{m:{v:'ans_a'}, eq:[['ans_a', 'P*1000']]}}),
+    ],
+    'tb-energy-20':[
+      T('unknown', 'A {m} kg box starts from rest at the top of a ramp {h} m high and {L} m long. On the way down, friction takes {Wf} J of energy from the box.',
+        [V('m', 4, 10, 1, 'kg', 0), V('h', 1.5, 3, 0.5, 'm', 1), V('L', 4, 8, 1, 'm', 0), V('Wf', 4, 24, 1, 'J', 0)],
+        [P('What is the average friction force on the box?', 'Wf/L', 'N', 'Friction acts along the whole ramp, so the energy it takes is $W_f = f*L$. Solve for f.\nf = Wf/L [N]'),
+         P('How fast is the box going at the bottom?', 'sqrt(2*(m*9.8*h - Wf)/m)', 'm/s', 'Energy at the top = energy at the bottom + energy taken by friction: $m*g*h = 1/2*m*v^2 + W_f$.\nKE = m*g*h - Wf [J]\nv = sqrt(2*KE/m) [m/s]')],
+        {c:'Wf/L >= 1 && Wf/L <= 3', chk:{m:{f:'ans_a'}, eq:[['ans_a', 'Wf'], ['ans_b', 'ans_b']]}}),
+      T('unknown', 'A {m} kg box starts from rest at the top of a ramp {L} m long. Friction on the box is {f} N the whole way down, and it reaches the bottom at {v} m/s.',
+        [V('m', 4, 10, 1, 'kg', 0), V('L', 4, 8, 1, 'm', 0), V('f', 1, 3, 1, 'N', 0), V('v', 4, 7.5, 0.1, 'm/s', 1)],
+        [P('How much energy does friction take away?', 'f*L', 'J', 'Friction acts along the whole ramp, so the energy it takes is force × distance.\nW_f = f*L [J]'),
+         P('How high is the ramp?', '(0.5*m*v^2 + ans_a)/(m*9.8)', 'm', 'Energy at the top = energy at the bottom + energy taken by friction: $m*g*h = 1/2*m*v^2 + W_f$.\nKE = 1/2*m*v^2 [J]\nh = (KE + W_f)/(m*g) [m]')],
+        {c:'(0.5*m*v^2 + f*L)/(m*9.8) >= 1.5 && (0.5*m*v^2 + f*L)/(m*9.8) <= 3', chk:{m:{h:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'v']]}}),
+    ],
+    'tb-energy-21':[
+      T('unknown', 'A ball is dropped from {h1} m. It loses {p}% of its mechanical energy when it bounces.',
+        [V('h1', 1, 3, 0.5, 'm', 1), V('p', 30, 85, 5, '%', 0)],
+        [P('How high does it bounce?', 'h1*(1 - p/100)', 'm', 'Potential energy is proportional to height, so the ball rises to the fraction of $h1$ it keeps.\nkeep~"fraction kept" = 1 - p*{1/100 %} []\nh_2 = keep*h1 [m]')],
+        {c:'h1*(1 - p/100) >= 0.4 && h1*(1 - p/100) <= 0.9', chk:{m:{h2:'ans_a'}, eq:[['ans_a', 'p']]}}),
+      T('unknown', 'A dropped ball bounces back up to {h2} m. It lost {p}% of its mechanical energy in the bounce.',
+        [V('h2', 0.4, 0.9, 0.1, 'm', 1), V('p', 30, 85, 5, '%', 0)],
+        [P('From what height was it dropped?', 'h2/(1 - p/100)', 'm', 'Potential energy is proportional to height, so the bounce height is the fraction it kept of the drop height.\nkeep~"fraction kept" = 1 - p*{1/100 %} []\nh_1 = h2/keep [m]')],
+        {c:'h2/(1 - p/100) >= 1 && h2/(1 - p/100) <= 3', chk:{m:{h1:'ans_a'}, eq:[['ans_a', 'p']]}}),
+    ],
+    'wk-7-1a':[
+      T('vert', 'A {m} kg rock is thrown straight up and rises {h} m.',
+        [V('m', 0.5, 5, 0.5, 'kg', 1), V('h', 5, 30, 1, 'm', 0)],
+        [P('How much work does gravity do on it on the way up? (Give its sign.)', '-m*9.8*h', 'J', 'Gravity pulls down while the rock moves up (θ = 180°), so gravity does negative work.\nW = -m*g*h [J]')],
+        {chk:{ref:{a:'m*9.8*h*cosd(180)'}}}),
+      T('unknown', 'Gravity does {W} J of work on a {m} kg rock as it falls from a cliff.',
+        [V('W', 30, 1400, 10, 'J', 0), V('m', 0.5, 5, 0.5, 'kg', 1)],
+        [P('How far does it fall?', 'W/(m*9.8)', 'm', 'Gravity pulls down and the rock moves down, so $W = m*g*h$. Solve for h.\nh = W/(m*g) [m]')],
+        {c:'W/(m*9.8) >= 5 && W/(m*9.8) <= 30', chk:{m:{h:'ans_a'}, eq:[['ans_a', 'W']]}}),
+    ],
+    'wk-7-2a':[
+      T('speed', 'A {m} kg car slows down from {v2} m/s to {v1} m/s.',
+        [V('m', 900, 1800, 100, 'kg', 0), V('v1', 5, 15, 1, 'm/s', 0), V('v2', 18, 30, 1, 'm/s', 0)],
+        [P('How much net work is done on it? (Give its sign.)', '0.5*m*(v1^2 - v2^2)', 'J', 'Net work = change in kinetic energy. The car ends slower, so the net work is negative.\nW = 1/2*m*v1^2 - 1/2*m*v2^2 [J]')],
+        {chk:{ref:{a:'-(0.5*m*v2^2 - 0.5*m*v1^2)'}}}),
+      T('unknown', 'A {m} kg car moving at {v1} m/s speeds up as {W} kJ of net work is done on it.',
+        [V('m', 900, 1800, 100, 'kg', 0), V('v1', 5, 15, 1, 'm/s', 0), V('W', 50, 600, 10, 'kJ', 0)],
+        [P('How fast is it going afterward?', 'sqrt(v1^2 + 2*W*1000/m)', 'm/s', 'Net work = change in kinetic energy: $W = 1/2*m*v^2 - 1/2*m*v1^2$. Change kJ to J, then solve for v.\nW_J~W = W*{1000 J/1 kJ} [J]\nv = sqrt(v1^2 + 2*W_J/m) [m/s]')],
+        {c:'sqrt(v1^2 + 2*W*1000/m) >= 18 && sqrt(v1^2 + 2*W*1000/m) <= 30', chk:{m:{v2:'ans_a'}, eq:[['ans_a', 'W*1000']]}}),
+    ],
+    'wk-7-3a':[
+      T('unknown', 'A spring is already stretched {x1} cm. Stretching it further, to {x2} cm, takes {W} J of work.',
+        [V('x1', 2, 6, 1, 'cm', 0), V('x2', 8, 15, 1, 'cm', 0), V('W', 0.2, 5, 0.1, 'J', 1)],
+        [P('What is the spring constant?', 'W/(0.5*((x2/100)^2 - (x1/100)^2))', 'N/m', 'The work is the change in $1/2*k*x^2$. Convert cm to m, then solve for k.\nx_1~x1 = x1*{1 m/100 cm} [m]\nx_2~x2 = x2*{1 m/100 cm} [m]\nk = 2*W/(x_2^2 - x_1^2) [N/m]')],
+        {c:'W/(0.5*((x2/100)^2 - (x1/100)^2)) >= 100 && W/(0.5*((x2/100)^2 - (x1/100)^2)) <= 600', chk:{m:{k:'ans_a'}, eq:[['ans_a', 'W']]}}),
+      T('unknown', 'A spring with k = {k} N/m is already stretched {x1} cm. You do {W} J of work stretching it further.',
+        [V('k', 100, 600, 50, 'N/m', 0), V('x1', 2, 6, 1, 'cm', 0), V('W', 0.2, 5, 0.1, 'J', 1)],
+        [P('How far is it stretched now, in cm?', '100*sqrt(2*W/k + (x1/100)^2)', 'cm', 'The work is the change in $1/2*k*x^2$: $W = 1/2*k*x^2 - 1/2*k*x1^2$. Convert cm to m, then solve for x.\nx_1~x1 = x1*{1 m/100 cm} [m]\nx = sqrt(2*W/k + x_1^2) [m]\nx_cm~x = x*{100 cm/1 m} [cm]')],
+        {c:'100*sqrt(2*W/k + (x1/100)^2) >= 8 && 100*sqrt(2*W/k + (x1/100)^2) <= 15', chk:{m:{x2:'ans_a'}, eq:[['ans_a', 'W']]}}),
+    ],
+    'wk-7-3b':[
+      T('unknown', 'A force rises steadily from 0 N to its largest value while an object moves {d} m (a straight-line force–displacement graph). The force does {W} J of work.',
+        [V('d', 1, 5, 0.5, 'm', 1), V('W', 10, 200, 5, 'J', 0)],
+        [P('What is the largest force?', '2*W/d', 'N', 'The work is the area under the graph, a triangle: $W = 1/2*F*d$. Solve for F.\nF = 2*W/d [N]')],
+        {c:'2*W/d >= 20 && 2*W/d <= 80', chk:{m:{F:'ans_a'}, eq:[['ans_a', 'W']]}}),
+      T('unknown', 'A force rises steadily from 0 N to {F} N as an object moves (a straight-line force–displacement graph). The force does {W} J of work.',
+        [V('F', 20, 80, 5, 'N', 0), V('W', 10, 200, 5, 'J', 0)],
+        [P('How far does the object move?', '2*W/F', 'm', 'The work is the area under the graph, a triangle: $W = 1/2*F*d$. Solve for d.\nd = 2*W/F [m]')],
+        {c:'2*W/F >= 1 && 2*W/F <= 5', chk:{m:{d:'ans_a'}, eq:[['ans_a', 'W']]}}),
+    ],
+    'wk-7-4a':[
+      T('unknown', 'A {m} kg car starts from rest. Its engine delivers an average of {hp} hp until the car reaches {v} m/s. (1 hp = 746 W)',
+        [V('m', 1000, 1600, 100, 'kg', 0), V('hp', 40, 180, 5, 'hp', 0), V('v', 20, 30, 1, 'm/s', 0)],
+        [P('What is that average power, in watts?', 'hp*746', 'W', 'Change horsepower to watts.\nP~P = hp*{746 W/1 hp} [W]'),
+         P('How long does it take to reach {v} m/s?', '0.5*m*v^2/ans_a', 's', 'From rest, the car gains $KE = 1/2*m*v^2$. Time = energy ÷ power.\nKE = 1/2*m*v^2 [J]\nt = KE/P [s]')],
+        {c:'0.5*m*v^2/(hp*746) >= 5 && 0.5*m*v^2/(hp*746) <= 10', chk:{m:{t:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'hp']]}}),
+      T('unknown', 'A {m} kg car starts from rest. Its engine delivers an average of {hp} hp for {t} s. (1 hp = 746 W)',
+        [V('m', 1000, 1600, 100, 'kg', 0), V('hp', 40, 180, 5, 'hp', 0), V('t', 5, 10, 0.5, 's', 1)],
+        [P('What is that average power, in watts?', 'hp*746', 'W', 'Change horsepower to watts.\nP~P = hp*{746 W/1 hp} [W]'),
+         P('How fast is the car going at the end?', 'sqrt(2*ans_a*t/m)', 'm/s', 'Energy = power × time, and it all becomes kinetic energy: $P*t = 1/2*m*v^2$.\nKE = P*t [J]\nv = sqrt(2*KE/m) [m/s]')],
+        {c:'sqrt(2*hp*746*t/m) >= 20 && sqrt(2*hp*746*t/m) <= 30', chk:{m:{v:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'hp']]}}),
+    ],
+    'wk-8-2a':[
+      T('vert', 'A {m} kg hiker hikes down from {h2} m to {h1} m above sea level.',
+        [V('m', 50, 90, 5, 'kg', 0), V('h1', 200, 600, 50, 'm', 0), V('h2', 800, 1500, 50, 'm', 0)],
+        [P('How much does her gravitational potential energy change? (Give its sign.)', 'm*9.8*(h1 - h2)', 'J', 'Change in potential energy: $ΔPE_g = m*g*(y_f - y_i)$. She ends lower, so it is negative.\ndPE~"ΔPE" = m*g*(h1 - h2) [J]')],
+        {chk:{ref:{a:'-(m*9.8*h2 - m*9.8*h1)'}}}),
+      T('unknown', 'A {m} kg hiker starts at {h1} m above sea level. By the top of her climb, her gravitational potential energy has increased by {dPE} kJ.',
+        [V('m', 50, 90, 5, 'kg', 0), V('h1', 200, 600, 50, 'm', 0), V('dPE', 100, 900, 10, 'kJ', 0)],
+        [P('How high above sea level is the top of her climb?', 'h1 + dPE*1000/(m*9.8)', 'm', 'The increase is $ΔPE_g = m*g*Δh$. Change kJ to J, find Δh, and add it to where she started.\nE_J~"ΔPE" = dPE*{1000 J/1 kJ} [J]\ndh~"Δh" = E_J/(m*g) [m]\nh_2 = h1 + dh [m]')],
+        {c:'h1 + dPE*1000/(m*9.8) >= 800 && h1 + dPE*1000/(m*9.8) <= 1500', chk:{m:{h2:'ans_a'}, eq:[['ans_a', 'dPE*1000']]}}),
+    ],
+    'wk-8-3a':[
+      T('unknown', 'A roller-coaster car starts from rest at a height of {h1} m. Ignore friction. At one point on the track it is moving at {v} m/s.',
+        [V('h1', 30, 70, 5, 'm', 0), V('v', 10, 32, 1, 'm/s', 0)],
+        [P('How high is that point?', 'h1 - v^2/(2*9.8)', 'm', 'The potential energy lost became kinetic energy: $g*(h1 - h) = 1/2*v^2$. The mass cancels.\nh = h1 - v^2/(2*g) [m]')],
+        {c:'h1 - v^2/(2*9.8) >= 5 && h1 - v^2/(2*9.8) <= 25', chk:{m:{h2:'ans_a'}, eq:[['ans_a', 'v']]}}),
+      T('unknown', 'A roller-coaster car starts from rest. Ignore friction. When it is {h2} m high, it is moving at {v} m/s.',
+        [V('h2', 5, 25, 5, 'm', 0), V('v', 10, 32, 1, 'm/s', 0)],
+        [P('How high did it start?', 'h2 + v^2/(2*9.8)', 'm', 'The potential energy lost became kinetic energy: $g*(h - h2) = 1/2*v^2$. The mass cancels.\nh = h2 + v^2/(2*g) [m]')],
+        {c:'h2 + v^2/(2*9.8) >= 30 && h2 + v^2/(2*9.8) <= 70', chk:{m:{h1:'ans_a'}, eq:[['ans_a', 'v']]}}),
+    ],
+    'wk-8-4a':[
+      T('unknown', 'A {m} kg skier starts from rest at the top of a slope {h} m high. Friction and air resistance take {E} kJ of energy from her on the way down.',
+        [V('m', 50, 90, 5, 'kg', 0), V('h', 20, 60, 5, 'm', 0), V('E', 5, 40, 1, 'kJ', 0)],
+        [P('How fast is she going at the bottom?', 'sqrt(2*(m*9.8*h - E*1000)/m)', 'm/s', 'Energy at the top = kinetic energy at the bottom + energy taken by friction: $m*g*h = 1/2*m*v^2 + E$. Change kJ to J first.\nE_J~E = E*{1000 J/1 kJ} [J]\nKE = m*g*h - E_J [J]\nv = sqrt(2*KE/m) [m/s]')],
+        {c:'2*(9.8*h - E*1000/m) >= 100 && 2*(9.8*h - E*1000/m) <= 324 && E*1000/m > 10', chk:{m:{v:'ans_a'}, eq:[['ans_a', '-E*1000']]}}),
+      T('unknown', 'A {m} kg skier starts from rest at the top of a slope and reaches the bottom at {v} m/s. Friction and air resistance take {E} kJ of energy from her on the way down.',
+        [V('m', 50, 90, 5, 'kg', 0), V('v', 10, 18, 1, 'm/s', 0), V('E', 5, 40, 1, 'kJ', 0)],
+        [P('How high is the slope?', '(0.5*m*v^2 + E*1000)/(m*9.8)', 'm', 'Energy at the top = kinetic energy at the bottom + energy taken by friction: $m*g*h = 1/2*m*v^2 + E$. Change kJ to J first.\nE_J~E = E*{1000 J/1 kJ} [J]\nKE = 1/2*m*v^2 [J]\nh = (KE + E_J)/(m*g) [m]')],
+        {c:'(0.5*m*v^2 + E*1000)/(m*9.8) >= 20 && (0.5*m*v^2 + E*1000)/(m*9.8) <= 60 && E*1000/m > 10', chk:{m:{h:'ans_a'}, eq:[['ans_a', '-E*1000']]}}),
+    ],
+    'xb-energy-bungee-jump':[
+      T('unknown', 'A {m} kg jumper is tied to a bungee cord that is {L} m long when slack. She steps off a bridge from rest, and at her lowest point the cord is stretched {x} m.',
+        [V('m', 50, 90, 5, 'kg', 0), V('L', 10, 25, 1, 'm', 0), V('x', 8, 35, 1, 'm', 0)],
+        [P('What is the cord’s spring constant?', '2*m*9.8*(L + x)/x^2', 'N/m', 'At the lowest point she is at rest, so all the potential energy she lost is stored in the cord: $m*g*(L + x) = 1/2*k*x^2$.\nPE = m*g*(L + x) [J]\nk = 2*PE/x^2 [N/m]')],
+        {c:'2*m*9.8*(L + x)/x^2 >= 80 && 2*m*9.8*(L + x)/x^2 <= 200', hint:'At the lowest point she is at rest: mg(L + x) = ½kx². Solve for k.', chk:{m:{k:'ans_a'}, eq:[['ans_a', 'x']]}}),
+    ],
+    'xb-energy-pole-vault':[
+      T('unknown', 'A pole vaulter wants to raise her center of mass {h} m. Suppose all of her running kinetic energy becomes height.',
+        [V('h', 2.5, 5, 0.1, 'm', 1)],
+        [P('How fast must she run?', 'sqrt(2*9.8*h)', 'm/s', 'All of the kinetic energy becomes potential energy: $1/2*m*v^2 = m*g*h$. The mass cancels.\nv = sqrt(2*g*h) [m/s]')],
+        {c:'sqrt(2*9.8*h) >= 7 && sqrt(2*9.8*h) <= 10', chk:{m:{v:'ans_a'}, eq:[['ans_a', 'h']]}}),
+    ],
+    'xb-energy-hydroelectric-dam':[
+      T('unknown', 'Water falls {h} m through a dam’s turbines. The plant is {eff}% efficient and produces {P} MW of electrical power.',
+        [V('h', 20, 100, 5, 'm', 0), V('eff', 70, 90, 5, '%', 0), V('P', 0.5, 6, 0.1, 'MW', 1)],
+        [P('How much water flows through the turbines each second?', 'P*1e6/(9.8*h*eff/100)', 'kg/s', 'Each kilogram of water that falls gives up $g*h$ joules, and the plant keeps the fraction η of it: $P = η*r*g*h$. Solve for the flow r.\nP_W~P = P*{1e6 W/1 MW} [W]\neta~"η" = eff*{1/100 %} []\nr = P_W/(eta*g*h) [kg/s]')],
+        {c:'P*1e6/(9.8*h*eff/100) >= 1000 && P*1e6/(9.8*h*eff/100) <= 8000', chk:{m:{r:'ans_a', e:'eff'}, eq:[['ans_a', 'P*1e6']]}}),
+      T('unknown', 'Water flows through a dam’s turbines at {r} kg/s. The plant is {eff}% efficient and produces {P} MW of electrical power.',
+        [V('r', 1000, 8000, 500, 'kg/s', 0), V('eff', 70, 90, 5, '%', 0), V('P', 0.5, 6, 0.1, 'MW', 1)],
+        [P('How far does the water fall?', 'P*1e6/(r*9.8*eff/100)', 'm', 'The falling water gives up potential energy at the rate $r*g*h$, and the plant keeps the fraction η of it: $P = η*r*g*h$. Solve for h.\nP_W~P = P*{1e6 W/1 MW} [W]\neta~"η" = eff*{1/100 %} []\nh = P_W/(eta*r*g) [m]')],
+        {c:'P*1e6/(r*9.8*eff/100) >= 20 && P*1e6/(r*9.8*eff/100) <= 100', chk:{m:{h:'ans_a', e:'eff'}, eq:[['ans_a', 'P*1e6']]}}),
+    ],
+    'xb-energy-burning-off-a-snack':[
+      T('unknown', 'A {m} kg student climbs stairs to a height of {h} m. Assume all of the energy from food goes into height. (1 Calorie = 4184 J)',
+        [V('m', 45, 80, 5, 'kg', 0), V('h', 500, 2800, 50, 'm', 0)],
+        [P('How many food Calories does the climb use?', 'm*9.8*h/4184', 'Cal', 'The energy needed is the potential energy gained, $E = m*g*h$. Then change joules to food Calories.\nE = m*g*h [J]\nE_Cal = E*{1 Cal/4184 J} [Cal]')],
+        {c:'m*9.8*h/4184 >= 100 && m*9.8*h/4184 <= 300', chk:{m:{c:'ans_a'}, eq:[['ans_a', 'h']]}}),
+    ],
+    'xb-energy-kinetic-energy-of-a-meteor':[
+      T('unknown', 'A meteor enters the atmosphere at {v} km/s with {E} × 10⁹ J of kinetic energy.',
+        [V('v', 12, 40, 1, 'km/s', 0), V('E', 1, 40, 0.5, '', 1)],
+        [P('What is its mass?', '2*E*1e9/(v*1000)^2', 'kg', 'Change km/s to m/s, then solve $KE = 1/2*m*v^2$ for m.\nv_ms~v = v*{1000 m/1 km} [m/s]\nKE = E*{1e9 J} [J]\nm = 2*KE/v_ms^2 [kg]')],
+        {c:'2*E*1e9/(v*1000)^2 >= 1 && 2*E*1e9/(v*1000)^2 <= 50', chk:{m:{m:'ans_a'}, eq:[['ans_a', 'E*1e9']]}}),
+      T('unknown', 'A {m} kg meteor enters the atmosphere with {E} × 10⁹ J of kinetic energy.',
+        [V('m', 1, 50, 1, 'kg', 0), V('E', 1, 40, 0.5, '', 1)],
+        [P('How fast is it moving, in km/s?', 'sqrt(2*E*1e9/m)/1000', 'km/s', 'Solve $KE = 1/2*m*v^2$ for v, then change m/s to km/s.\nKE = E*{1e9 J} [J]\nv = sqrt(2*KE/m) [m/s]\nv_km~v = v*{1 km/1000 m} [km/s]')],
+        {c:'sqrt(2*E*1e9/m)/1000 >= 12 && sqrt(2*E*1e9/m)/1000 <= 40', chk:{m:{v:'ans_a'}, eq:[['ans_a', 'E*1e9']]}}),
+    ],
+    'xb-energy-braking-force-from-energy':[
+      T('speed', 'A {m} kg car starts from rest and speeds up to {v} m/s over {d} m.',
+        [V('m', 900, 2000, 100, 'kg', 0), V('v', 10, 30, 1, 'm/s', 0), V('d', 50, 200, 10, 'm', 0)],
+        [P('What is the average net force pushing it forward?', '0.5*m*v^2/d', 'N', 'The net work done on the car equals the kinetic energy it gains over the distance d: $F*d = 1/2*m*v^2$.\nKE = 1/2*m*v^2 [J]\nF = KE/d [N]')],
+        {hint:'The net work done on the car equals the kinetic energy it gains.', chk:{ref:{a:'m*(v^2/(2*d))'}}}),
+      T('unknown', 'A {m} kg car moving at {v} m/s brakes with an average force of {F} N until it stops.',
+        [V('m', 900, 2000, 100, 'kg', 0), V('v', 10, 30, 1, 'm/s', 0), V('F', 2000, 20000, 500, 'N', 0)],
+        [P('How far does it travel while braking?', '0.5*m*v^2/F', 'm', 'The brakes do negative work that removes all of the kinetic energy: $F*d = 1/2*m*v^2$. Solve for d.\nKE = 1/2*m*v^2 [J]\nd = KE/F [m]')],
+        {c:'0.5*m*v^2/F >= 15 && 0.5*m*v^2/F <= 60', hint:'The work done by the brakes equals the kinetic energy lost.', chk:{m:{d:'ans_a'}, eq:[['ans_a', 'F']]}}),
+    ],
+    'xb-energy-spring-gun-fired-straight-up':[
+      T('unknown', 'A toy gun’s spring (k = {k} N/m) fires a {m} g ball straight up, and the ball rises {h} m.',
+        [V('k', 200, 800, 50, 'N/m', 0), V('m', 10, 50, 5, 'g', 0), V('h', 0.5, 8, 0.1, 'm', 1)],
+        [P('How far was the spring compressed, in cm?', '100*sqrt(2*(m/1000)*9.8*h/k)', 'cm', 'The spring’s energy becomes the ball’s potential energy at the top: $1/2*k*x^2 = m*g*h$. Use kilograms, solve for x, then change to cm.\nm_kg~m = m*{1 kg/1000 g} [kg]\nx = sqrt(2*m_kg*g*h/k) [m]\nx_cm~x = x*{100 cm/1 m} [cm]')],
+        {c:'100*sqrt(2*(m/1000)*9.8*h/k) >= 3 && 100*sqrt(2*(m/1000)*9.8*h/k) <= 8', chk:{m:{x:'ans_a'}, eq:[['ans_a', 'h']]}}),
+    ],
+    'xb-energy-loop-the-loop':[
+      T('unknown', 'A marble rolls without friction down a track from a height of {h} cm and into a vertical loop. (Treat it as sliding, ignoring its spin.)',
+        [V('h', 25, 100, 5, 'cm', 0)],
+        [P('What is the largest loop radius it can make it around?', 'h/2.5', 'cm', 'At the top of the loop it needs at least $v^2 = g*R$, and it is 2R high there: $g*h = g*2*R + 1/2*g*R$, so $h = 2.5*R$.\nR = h/2.5 [cm]')],
+        {c:'h/2.5 >= 10 && h/2.5 <= 40', chk:{m:{R:'ans_a'}, eq:[['ans_a', 'h']]}}),
+    ],
+    'xb-energy-efficiency-of-a-light-bulb':[
+      T('unknown', 'A bulb gives off {Pout} W as visible light. It is {eff}% efficient.',
+        [V('Pout', 2, 15, 1, 'W', 0), V('eff', 4, 20, 1, '%', 0)],
+        [P('How much electrical power does it use?', '100*Pout/eff', 'W', 'Efficiency = power out ÷ power in, so power in = power out ÷ efficiency. Write the efficiency as a decimal.\neta~eff = eff*{1/100 %} []\nP_in = Pout/eta [W]')],
+        {c:'100*Pout/eff >= 40 && 100*Pout/eff <= 100', chk:{m:{Pin:'ans_a'}, eq:[['ans_a', 'eff']]}}),
+      T('unknown', 'A {Pin} W bulb is {eff}% efficient.',
+        [V('Pin', 40, 100, 5, 'W', 0), V('eff', 4, 20, 1, '%', 0)],
+        [P('How much power does it give off as visible light?', 'Pin*eff/100', 'W', 'Power out = efficiency × power in. Write the efficiency as a decimal.\neta~eff = eff*{1/100 %} []\nP_out = eta*Pin [W]')],
+        {c:'Pin*eff/100 >= 2 && Pin*eff/100 <= 15', chk:{m:{Pout:'ans_a'}, eq:[['ans_a', 'eff']]}}),
+    ],
+    'xb-energy-power-of-a-cyclist':[
+      T('unknown', 'A cyclist riding at a steady {v} m/s produces {P} W to push against air drag and friction.',
+        [V('v', 5, 12, 0.5, 'm/s', 1), V('P', 60, 400, 10, 'W', 0)],
+        [P('How large are air drag and friction together?', 'P/v', 'N', 'At a steady speed her push balances drag and friction, and power = force × speed. Solve for F.\nF = P/v [N]')],
+        {c:'P/v >= 10 && P/v <= 40', chk:{m:{F:'ans_a'}, eq:[['ans_a', 'P']]}}),
+      T('unknown', 'A cyclist produces {P} W while pushing against {F} N of air drag and friction at a steady speed.',
+        [V('F', 10, 40, 2, 'N', 0), V('P', 60, 400, 10, 'W', 0)],
+        [P('How fast is she riding?', 'P/F', 'm/s', 'At a steady speed her push balances drag and friction, and power = force × speed. Solve for v.\nv = P/F [m/s]')],
+        {c:'P/F >= 5 && P/F <= 12', chk:{m:{v:'ans_a'}, eq:[['ans_a', 'P']]}}),
+    ],
+    'xb-energy-escalator-power':[
+      T('unknown', 'An escalator lifts {n} people of average mass 70 kg every minute. Its motor supplies {P} W, and all of it goes into lifting them.',
+        [V('n', 10, 40, 2, 'people', 0), V('P', 500, 4500, 50, 'W', 0)],
+        [P('How high does the escalator lift them?', 'P*60/(n*70*9.8)', 'm', 'In one minute the motor supplies $E = P*t$, and it all becomes potential energy of the people: $E = n*m*g*h$.\nE = P*{60 s} [J]\nh = E/(n*{70 kg}*g) [m]')],
+        {c:'P*60/(n*70*9.8) >= 4 && P*60/(n*70*9.8) <= 10', chk:{m:{h:'ans_a'}, eq:[['ans_a', 'P']]}}),
+    ],
+    'draft-3.2.9-12.O-0':[
+      T('unknown', 'A {P} W immersion heater warms some water. The water gains {Q} J of thermal energy, and {Ls} J is lost to the surroundings.',
+        [V('P', 300, 1000, 100, 'W', 0), V('Q', 10000, 200000, 10000, 'J', 0), V('Ls', 5000, 100000, 5000, 'J', 0)],
+        [P('How much electrical energy does the heater use?', 'Q + Ls', 'J', 'Energy is conserved: the electrical energy in is the energy the water gains plus the energy lost.\nE = Q + Ls [J]'),
+         P('How long does the heater run?', 'ans_a/P', 's', 'Power is energy per second, so time = energy ÷ power.\nt = E/P [s]')],
+        {c:'(Q + Ls)/P >= 60 && (Q + Ls)/P <= 300', chk:{m:{t:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'Ls']]}}),
+    ],
+    'draft-3.2.9-12.P-0':[
+      T('unknown', 'A {m} kg ball is dropped and hits the ground at {v} m/s. Ignore air resistance (g = 9.8 m/s²).',
+        [V('m', 0.2, 2, 0.2, 'kg', 1), V('v', 7, 19, 1, 'm/s', 0)],
+        [P('Find its kinetic energy just before it hits the ground.', '0.5*m*v^2', 'J', 'Kinetic energy: $KE = 1/2*m*v^2$.\nKE = 1/2*m*v^2 [J]'),
+         P('From what height was it dropped?', 'v^2/(2*9.8)', 'm', 'All of its potential energy at the top became this kinetic energy: $m*g*h = KE$.\nh = KE/(m*g) [m]')],
+        {c:'v^2/(2*9.8) >= 2 && v^2/(2*9.8) <= 20', chk:{m:{h:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'v']]}}),
+      T('vert', 'A {m} kg ball is thrown straight up from the ground and rises {h} m before it stops. Ignore air resistance (g = 9.8 m/s²).',
+        [V('m', 0.2, 2, 0.2, 'kg', 1), V('h', 2, 20, 1, 'm', 0)],
+        [P('Find its gravitational potential energy at the top (relative to the ground).', 'm*9.8*h', 'J', 'Gravitational potential energy: $PE_g = m*g*h$.\nPE_g = m*g*h [J]'),
+         P('Find how fast it was thrown.', 'sqrt(2*9.8*h)', 'm/s', 'All of its kinetic energy at the ground became this potential energy: $1/2*m*v^2 = PE_g$.\nv = sqrt(2*PE_g/m) [m/s]')],
+        {chk:{ref:{a:'m*9.8*h', b:'sqrt(2*ans_a/m)'}}}),
+    ],
+    'draft-3.2.9-12.Q-0':[
+      T('unknown', 'An electric motor is {eff}% efficient. It uses {E} J of electrical energy to lift a {m} kg load straight up.',
+        [V('eff', 10, 80, 5, '%', 0), V('E', 800, 2000, 100, 'J', 0), V('m', 5, 20, 1, 'kg', 0)],
+        [P('Find the useful energy output (gain in potential energy).', 'eff/100*E', 'J', 'Useful energy out = efficiency × energy in. Write the efficiency as a decimal.\neta~eff = eff*{1/100 %} []\nE_out = eta*E [J]'),
+         P('Find how high it lifts the load.', 'ans_a/(m*9.8)', 'm', 'The useful energy is the potential energy the load gains: $E_out = m*g*h$. Solve for h.\nh = E_out/(m*g) [m]')],
+        {c:'eff/100*E/(m*9.8) >= 2 && eff/100*E/(m*9.8) <= 8', chk:{m:{h:'ans_b'}, eq:[['ans_a', 'ans_a'], ['ans_b', 'eff']]}}),
+    ],
+  };
+}
+var TWLIB_CACHE = null;
+function twLib(){ return TWLIB_CACHE || (TWLIB_CACHE = twLibrary()); }
+function twLibId(id, i){ return `${id}~tw${i}`; }
+// One built-in tweak as a bank question: the original's copy with the tweak's wording, numbers and parts. Parts keep the
+// original's points and answer space; anything written for the original's numbers (rubric, mistakes, hint) is left out.
+function twLibMake(q, e, i){
+  const c = JSON.parse(JSON.stringify(q));
+  ['stats', 'usedIn', 'favorite', 'heatLock', 'importedFrom', 'retired', 'use', 'from', 'aiMade', 'draft', 'family', 'rubric', 'mistakes', 'hint', 'explanation', 'tbKey', 'twistOf', 'twist'].forEach(k => delete c[k]);
+  const parts = e.parts.map((p, j) => { const o = (q.parts || [])[j] || {}, r = {label:String.fromCharCode(97 + j), prompt:p.prompt, expr:p.expr, units:p.units, decimals:p.decimals ?? 3, tol:2, tolType:'%', roundMode:p.roundMode || 'sig', points:o.points ?? ''};
+    if (o.space) r.space = o.space; if (p.sol) r.sol = p.sol; return r; });
+  return normalizeQuestion(Object.assign(c, {id:twLibId(q.id, i), stem:e.stem, vars:JSON.parse(JSON.stringify(e.vars)), constraint:e.c || '', parts, explanation:'', twistOf:q.id, twist:e.k}, e.hint ? {hint:e.hint} : {}));
+}
+
 /* Every earlier version of each PhysGen problem, as a short signature, so libRefresh (ui.js) can tell an untouched old copy in a
    teacher's bank from one the teacher edited. Made from the 76 published builds. */
 const LIB_PREV = {"cw-f-block-const":"ls1fmvr5j1","cw-f-book-wall":"oxsciyc1tr","cw-f-buckets":"2cdj5ksut2b","cw-f-cabinet":"2ex11yt7z8o","cw-f-crate":"sfwcioukmq","cw-f-crate-push-ramp":"oq4l4i8ftw","cw-f-crate-ramp-a":"1jgw5xftypo","cw-f-curling":"28xh3yolo79","cw-f-elev-down-slow":"28la24t7cex","cw-f-elev-up":"bcrwka7gvn","cw-f-mop":"yizrm62342","cw-f-ramp-hang":"1ugvou07k6p","cw-f-sled":"bnyuoj2tjj","cw-f-sofa":"4843wzwkl2","cw-f-suitcase":"kxb4ilq6tg","cw-f-table-hang":"i9n98jr59r","cw-f-two-blocks":"2e525fip9gh","cw-f-two-blocks-angle":"3e43tvmqi7","cw-f-wedge":"2efyywf53is","cw-f-windshield":"130o5b5ggr8","cw-k-athlete":"275usvcx4hg","cw-k-avg-two-legs":"hq1nsj2ta8","cw-k-bridge-sign":"2730le10n15","cw-k-chestnuts":"w39jq8p62b","cw-k-cliff-ocean":"vhuca8z6hi","cw-k-cliff-stone":"cn6rcgm9zx","cw-k-cyclist":"fprfo0u57n","cw-k-dog-owners":"1477buq5p2y","cw-k-flash":"1euca6y5hvn","cw-k-flat":"10seni0t3m6","cw-k-from-rest":"15lvybdb23y","cw-k-jump-spike":"1f5ob4ctztp","cw-k-kangaroo":"6f238jevcl","cw-k-lava":"1u6nmmsfl9m","cw-k-lemon":"2fnlqu5kpf1","cw-k-moshpit":"2bc8vr83t2d","cw-k-obstacle":"2bk1yvh4sth","cw-k-pace-graph":"ej2l8f8f3j","cw-k-phone-drop":"1s474939x0m","cw-k-phone-throw":"11u60b8jx49","cw-k-pursuit":"4t9hratb7k","cw-k-ruler":"1ih8etfa0cw","cw-k-runner":"ukvsd0nlrk","cw-k-runner-total":"f0v206wshw","cw-k-sandbag":"mewj1p5iz5","cw-k-scooter":"i71f4v3svb","cw-k-seagull":"1q46pa8i5nh","cw-k-signs":"wsuppj629w","cw-k-spike":"al7qwosgen","cw-k-sprinter-two":"20vwvi9xpwu","cw-k-subway":"1f8bb9bwruh","cw-k-toy-car":"1ak6e205dhw","cw-k-trampoline":"hk3b3cdsnq","cw-k-two-phase":"rq8a98k2lv","cw-k-up-down":"1no10dztw3e","cw-k-vacuum":"2160ngulphq","cw-k-vt-graph":"yc5mcct2jr","cw-k-wedding":"usc5zz2zy9","cw-k-xt-curve":"2g14slyfv2o","cw-p-boulder":"sddml49ric","cw-p-chunkin":"1nsu11aj6b8","cw-p-drone":"1hsm92h1ib5 hbu4sbpbcm","cw-p-drone-drop":"10ya19wy9vt","cw-p-falls":"1halhnjyve2","cw-p-hawkeye":"27rena8b1yp","cw-p-hiker":"1bsgn14i6tp","cw-p-maze-hon":"1th48o82pv8 252jxgkf6x4","cw-p-maze-reg":"2d9jf27ulcw bxalnu2dp8","cw-p-monument":"x3wf2cwell","cw-p-pumpkin":"4ovuk33ilw","cw-p-spidey":"12tvg9zrpoy","cw-p-train":"288gq56dq0d","draft-3.2.9-12.H-0":"1012o873xzq","draft-3.2.9-12.I-0":"22oh0oo02lj","draft-3.2.9-12.J-0":"1lr283jtzm","draft-3.2.9-12.J-1":"klfcceda4e","draft-3.2.9-12.K-0":"1xe3b0s9pku","draft-3.2.9-12.L-0":"2aemozlz3g9","draft-3.2.9-12.O-0":"1yqixhfjr3b","draft-3.2.9-12.P-0":"2ae5ntlvv7z","draft-3.2.9-12.Q-0":"nst2dz7b79","draft-3.2.9-12.R-0":"zf6oufzg7m","draft-3.2.9-12.S-0":"9f6gxjd0fe","draft-3.2.9-12.T-0":"24d7dsvkbdo","draft-3.2.9-12.T-1":"qpjb8ovzfx","draft-3.2.9-12.V-0":"m7s35tuvy2","draft-3.2.9-12.V-1":"1xrkktb1733","draft-3.3.9-12.D-0":"u7gh8laxwu","gx-current-graph-resistance-from-voltage-and-current":"1f2scgqx8o2","gx-energy-graph-kinetic-energy-and-speed-squared":"oyv6elbq77","gx-forces-graph-mass-of-a-lab-cart":"b4w5bsahyx","gx-forces-graph-stiffness-of-a-spring":"248v013vsoz","gx-heat-graph-heating-water":"1vhfys3ocuj","gx-kin1-graph-acceleration-down-a-ramp":"1d1ohazbfta","gx-kin1-graph-distance-fallen-and-time-squared":"bwd616x0xd","gx-kin1-graph-velocity-of-a-rolling-ball":"80nnpuf5f7","gx-light-graph-bulb-power-from-intensity-data":"1pgynin7tmm","gx-units-graph-density-from-mass-and-volume":"2cxchwm0615","gx-waves-graph-finding-g-with-a-pendulum":"18g011ku1w5","gx-waves-graph-wave-speed-on-a-string":"2bdtzmtzety","hx-forces-atwood-machine-released-from-rest":"5szp70aolt","hx-forces-bathroom-scale-in-an-elevator-both-directions":"10yld1w1sa1","hx-forces-box-resting-on-a-ramp":"ao2peio8t1","hx-forces-crate-in-a-pickup-truck-bed":"1uikxe9ps7u","hx-forces-crate-pulled-by-a-slanted-rope-on-a-frictionless":"cgenhpyzeg","hx-forces-crate-sliding-to-a-stop-on-a-rough-floor":"efu0joa2gd","hx-forces-dragging-a-kayak-across-the-sand":"6j69txhv0l","hx-forces-elevator-cable-tension-start-to-stop":"2fdadcyc0w2","hx-forces-finding-k-from-a-steady-angled-pull":"k7mv82yvtm","hx-forces-pulling-a-wagon-at-a-steady-speed":"1sjcs2f4pe0","hx-forces-pushing-a-crate-up-a-loading-ramp":"ymy1x249jh","hx-forces-pushing-a-dresser-at-constant-velocity":"1lsttu3wflj","hx-forces-pushing-down-on-a-crate-that-will-not-budge":"6qmfczw916","hx-forces-stacked-blocks-pulled-together":"1c5ts2j1y5e","hx-forces-three-crates-in-a-row":"1upzpsni70t","hx-forces-toboggan-sliding-down-a-snowy-hill":"aroz301fyw","hx-forces-two-boxes-pushed-side-by-side":"nsd4ys0swa","hx-forces-two-crates-tied-together-on-a-rough-floor":"apz0ezknqb","hx-forces-what-the-elevator-scale-tells-you":"12hu72f5rnx","ms-vectors":"jnzehqviay","n-lens":"didprpv4u5","n-parallel":"2dvpah17elg","n-pulley-table":"hcoasofw3o","n-spring":"28d5k5k4ygd","n-vt-graph":"7ly1ec92pc","q-highway-2":"h95atfvkms","q_circuit":"vp5p9t0l3b","q_forces_match":"2dam8941hux","q_incline":"tcsldemvbq","q_projectile":"1iswbw9s25z","s-accel":"148c2np8wxt su9gccxp42","s-brake":"1tyu68iy0s1 8xbrxxwn5c","s-carts":"7tybnk5dr3","s-coaster":"24oj2tvkyx9 qmconcv3by 1ui75puifv3","s-match-units":"lvknn6iji4","s-tf-free":"v7za4iijoh","s-wave":"6oscgjfnpu","tb-circ-1":"wijz4sv45b","tb-circ-10":"1vlyugp4qgj","tb-circ-11":"19hxhicqq3n","tb-circ-12":"1wsu5lzdj9e","tb-circ-13":"12xwqfkb14h","tb-circ-2":"1yuidxluc3i","tb-circ-3":"1d436b7t85w","tb-circ-4":"1ayp556dvyd","tb-circ-7":"2dllo4advv0","tb-circ-9":"14irlgufwp5","tb-circuits-1":"k2s6f9iqgd","tb-circuits-11":"s8a40wnl9p","tb-circuits-13":"2e4s7mujly9","tb-circuits-14":"1b1av4i85sn","tb-circuits-15":"21jjh99isgr","tb-circuits-2":"17067s2a3hd","tb-circuits-3":"1s7prvxz1iz","tb-circuits-6":"18cxgtoxkep","tb-circuits-7":"1dclexvhdx","tb-circuits-8":"294dbpfmpex","tb-circuits-9":"1cxitxdjpyz","tb-current-1":"rxqjcv8x34","tb-current-10":"1k34fjj6959","tb-current-11":"1ngoy2kuizf","tb-current-2":"22erohz8zrr","tb-current-3":"7tmg0a6mv2","tb-current-4":"1b7tw4phe7y","tb-current-6":"77yr0i3a3t","tb-current-9":"2a6fmkolp0k","tb-energy-1":"az5dsjx370","tb-energy-10":"1gy3geapgc6","tb-energy-11":"24aj764x3ao","tb-energy-12":"1cli30m5sqy","tb-energy-13":"clt00kh8zo","tb-energy-18":"2a1vwfjzpeb","tb-energy-19":"na24dd057o","tb-energy-2":"ywyaagn0jk","tb-energy-20":"x8wkcq130m","tb-energy-21":"17eapvmge6e","tb-energy-3":"lwwfhalyhg 9vnnyol93e","tb-energy-4":"12n9xfolclr","tb-energy-5":"28mhh80jss6","tb-energy-8":"29kx4czjuen","tb-energy-9":"21bg3ip2sjw","tb-estat-1":"6cs06k5g0m","tb-estat-10":"v46u8l0dfy","tb-estat-11":"1zjd46o2ahs","tb-estat-12":"10ov6p4olpg","tb-estat-13":"2tydf6jb7u","tb-estat-2":"1d59gt1gto9","tb-estat-3":"1o49xus1bry","tb-estat-6":"idnx1wn3so","tb-estat-7":"kjeo43bv8l","tb-fluids-1":"kmqk0zbhha","tb-fluids-10":"8cfxty0xb9","tb-fluids-11":"1wu5q2jq0yq","tb-fluids-2":"1osze4u14ve","tb-fluids-3":"ir703nt5am","tb-fluids-4":"19kw0t028y2","tb-fluids-5":"5dbqbksk08","tb-fluids-7":"sngc81is11","tb-fluids-9":"1wp61yjac9a","tb-forces-1":"6m52tcw5sd","tb-forces-10":"2ff992yn2ji","tb-forces-11":"26nnuyqgl6n","tb-forces-12":"26oyr73rdsb","tb-forces-17":"75scjmbuiw","tb-forces-18":"2czx1unsoud","tb-forces-19":"1t4dmojdck8","tb-forces-2":"1r9aito9twa","tb-forces-20":"21bavonf8xg","tb-forces-21":"1ni555iu0r1","tb-forces-22":"o6ea0bv6rj","tb-forces-26":"x8p2ainlzy","tb-forces-3":"1j4uucthqgm","tb-forces-4":"1xru2chv1nc","tb-forces-8":"1euu09k2nbm","tb-forces-9":"7j4tz4z3s0","tb-heat-1":"iogrzwrc2m","tb-heat-10":"xb83ll4ynk","tb-heat-11":"1api6twqnwb","tb-heat-12":"16i1i26t09t","tb-heat-2":"1kc88huck4h","tb-heat-3":"qkc9l74z6p","tb-heat-4":"1o3g1n5fqeo","tb-heat-7":"1arnc4x7rgu","tb-heat-8":"27z4ho421wq","tb-induct-1":"1s431ks8dw8","tb-induct-2":"27bm5zguhag","tb-induct-3":"ku93hpffgt","tb-induct-7":"1hfvfynxq1g","tb-induct-8":"1qf67y2rcb8","tb-induct-9":"kcrmm35afp","tb-interf-1":"28qgzcyj4wz","tb-interf-2":"1lg7ho91z8q","tb-interf-6":"1htzlc5guej","tb-interf-7":"ajimwzv8ie","tb-kin1-1":"28a3v9hfgga","tb-kin1-10":"1m43s2tiap","tb-kin1-11":"yn6ibcff91","tb-kin1-12":"1qdm9van3eh","tb-kin1-13":"231h71ywmnv","tb-kin1-14":"1rjergqzco1","tb-kin1-15":"1mjxr8nz7kc","tb-kin1-2":"v5cpt87tsy","tb-kin1-21":"24b7m3793gz","tb-kin1-22":"17xjt0adatu","tb-kin1-23":"6qm3pfn49y","tb-kin1-24":"23xk1p92vy","tb-kin1-25":"p4as7i8s3a","tb-kin1-3":"6rhsy4mx06","tb-kin1-4":"2cb9o8r9c8n","tb-kin1-8":"1nhql8ovoga","tb-kin1-9":"n78qgh7xcn","tb-light-1":"1iq1unhulvj","tb-light-10":"258n8evi00k","tb-light-11":"10c6l7mhic6","tb-light-2":"1so0xt0ii3i","tb-light-3":"1gbpy5c6c3a","tb-light-8":"13j7roo1rva","tb-light-9":"y0l7gxmmqf","tb-magnet-1":"smimq2ybf5","tb-magnet-10":"19vu1i5ainv","tb-magnet-2":"unhxiz3ouh","tb-magnet-3":"23fbld20z03","tb-magnet-8":"1jiggt49jsm","tb-magnet-9":"5dx7v5a6jh","tb-mom-1":"21t91n8pthx","tb-mom-10":"1zcr9rrs0aw","tb-mom-14":"2dcarcszeid","tb-mom-15":"2g5xupk3gix","tb-mom-16":"2yh44ju9aw","tb-mom-2":"6y9y6f1x1b","tb-mom-3":"1xt42x74dia","tb-mom-4":"1xggislbr34","tb-mom-7":"43pupeoaeq","tb-mom-8":"2a0d011j22u","tb-mom-9":"289mrwt859y","tb-nuclear-1":"1trokvf1a6l","tb-nuclear-11":"wmofgvuu3z","tb-nuclear-12":"bc7rgfsbat","tb-nuclear-2":"na5184ufa5","tb-nuclear-7":"1y4eb8i7c6z","tb-nuclear-8":"11cgld1j6ao","tb-proj-1":"23cpq6c4l2p","tb-proj-10":"276sa4cpyws","tb-proj-13":"19it5fqrhnr","tb-proj-14":"2af44q5cd7p","tb-proj-15":"11v0zm40sqa","tb-proj-16":"12f4q1ig4yp","tb-proj-17":"h9pejy9vda","tb-proj-2":"1qvfr7fi7nb","tb-proj-3":"uxa5vbyo0o","tb-proj-4":"1qzamq77cs4","tb-proj-7":"uiz5kr35ow","tb-proj-8":"q56w4ij8az","tb-proj-9":"hianbobscz","tb-quantum-1":"1gebjhc6n4","tb-quantum-10":"2e6orpdspi2","tb-quantum-2":"1t666rhph3l","tb-quantum-3":"1w01kurkpu4","tb-quantum-4":"2bqhr33a8or","tb-quantum-6":"2daxmimrkfp","tb-quantum-9":"thfqsk0n6u","tb-refr-1":"m6a4fw1qdm","tb-refr-10":"2fuq5xc8nht","tb-refr-11":"3zvt61hzxk","tb-refr-12":"1saq9x95oe9","tb-refr-13":"we4eqibmmc","tb-refr-14":"1ythyfq4x0t","tb-refr-2":"2gjemqvimj7","tb-refr-3":"1tjmnxkfk9m","tb-refr-6":"atm0vdz1yz","tb-refr-7":"v7efql7vko","tb-relat-1":"qyj86ykafy","tb-relat-2":"1a98jvmbzpt","tb-relat-4":"26lbxmavucy","tb-rot-1":"3gvkd3t8t0","tb-rot-10":"19pybferzag","tb-rot-11":"7seocz9q9s","tb-rot-12":"jocg3pck91","tb-rot-2":"1gnbjqmtvlr","tb-rot-3":"2107z392fhz","tb-rot-6":"22z87imewja","tb-rot-9":"27fdqomsmxs","tb-sound-1":"27y3u3fmcvf","tb-sound-10":"uuyndeeyik","tb-sound-13":"26ozccezma3","tb-sound-14":"1j44uz2eb8","tb-sound-15":"yphc0spmge","tb-sound-16":"1lv12er9dqo","tb-sound-2":"y7c62221bf","tb-sound-3":"hoy80hxlsk","tb-sound-4":"k7r2awe8uh","tb-sound-7":"1frmwsvff1t","tb-sound-8":"bkhituhrjj","tb-sound-9":"1cz6m8bqa14","tb-thermo-1":"27la3rxq8nd","tb-thermo-10":"28c22mej3ed","tb-thermo-2":"1nd1ozrjpjy","tb-thermo-3":"1iq422j6o65","tb-thermo-4":"74381dr80x","tb-thermo-6":"75cumjn43h","tb-thermo-7":"1j83sc8wrft","tb-thermo-8":"1ksg99bl1du","tb-thermo-9":"t7nmucaslh","tb-units-1":"5i8ex3gy2m","tb-units-13":"h7ain9j2x9","tb-units-14":"2bvnonc3qnh","tb-units-2":"w24x2toccu","tb-units-7":"1ihxtl81g77","tb-units-8":"3az6aqfuzo","tb-units-9":"2668hxeyiz5","tb-waves-1":"ugr7umiqgh","tb-waves-11":"khndpqyiwz","tb-waves-12":"sytqc6zm3w","tb-waves-13":"gakh8fxg7w","tb-waves-2":"45n0p9pd1q","tb-waves-3":"18sld581amj","tb-waves-4":"hsrscbn2fo","tb-waves-7":"fu0qwg001v","tb-waves-8":"rmo2n4u0s7","wk-1-2a":"1a7d668fu23","wk-1-5a":"mgoexbh31v","wk-1-5b":"11hrnwnwp3","wk-1-5c":"202dmrg1awv","wk-2-1a":"2flfvvey36d","wk-2-2a":"p81883pjni","wk-2-3b":"1qbpppsp4ce","wk-2-4a":"28o9fvhn623","wk-2-5a":"kzbpintl3q","wk-2-5b":"zpx16vnotd","wk-2-6a":"cqtr02od9h","wk-2-7a":"10jymxu5dj1","wk-2-7b":"y43gv6zj5u","wk-3-2a":"wlgk6tlj2m","wk-3-3a":"zu3fjhxhp7","wk-3-4a":"1t5d0ea71mc","wk-3-5a":"34bk44vfg4","wk-3-6a":"28i890q62x3","wk-3-6b":"1nq4ap7v5ov","wk-4-1a":"z1nz0yiq5x","wk-4-3a":"1ol1g8odwyv","wk-4-4a":"1dvulw8ra0m","wk-4-4b":"jrmudknnp8","wk-5-3a":"1a25qt28ztk","wk-5-3b":"1agyrrkh3p2","wk-5-4a":"827dh4oe6r","wk-5-5a":"1m2ulmklm3x","wk-5-7a":"1opqpsdl2bt","wk-6-1a":"22dpmbk4qt7","wk-6-1b":"t39qdos7xf","wk-6-2a":"w53a0ze7uc","wk-6-3a":"fvxssvjx24","wk-6-5a":"23qbyyxiwa4","wk-6-5b":"1g5xw0oxwb4","wk-7-1a":"1qip6ocjwxc","wk-7-2a":"wb6uidchmq","wk-7-3a":"1mjisb4mnm9","wk-7-3b":"1qzvecqorvf","wk-7-4a":"1xenqtyhjey","wk-8-2a":"7xldurf4f7","wk-8-3a":"21hgbdhy95c","wk-8-4a":"kk5qg5gwk0","wk-9-3a":"2bnl46lr43s","wk-9-5a":"o9r3uy9f8v","wk-9-5b":"20j6y7ske5r","wk-9-6a":"1p4uhand2v7","wk-9-7a":"15g3r07r8j0","wk-9-7b":"14q56fkhney","wk-9-8a":"1mq03z2hmhq","xb-circ-centrifuge":"1f90ti1cxf3","xb-circ-cresting-a-hill":"1up2pcxm04z","xb-circ-escape-speed":"l5c1657vjg","xb-circ-gravity-on-a-bigger-planet":"1lq0slvp3gp","xb-circ-kepler-s-third-law":"1vwd9wsa5zq","xb-circ-merry-go-round":"m2f248j3bx","xb-circ-minimum-speed-at-the-top-of-a-loop":"29h4nt7w2vb","xb-circ-orbit-for-a-chosen-period":"1agyz0ifc07","xb-circ-pull-of-earth-on-a-satellite":"250697nuizp","xb-circ-swing-ride":"2f0ftpl738f","xb-circ-top-of-the-ferris-wheel":"1tj2igg34lr","xb-circuits-balancing-a-bridge":"4i3jxensv3","xb-circuits-batteries-facing-opposite-ways":"1e3a0v6ut93","xb-circuits-camera-flash":"1ijbosi3dt6","xb-circuits-capacitors-in-series":"k3q29lehfi","xb-circuits-identical-resistors-in-parallel":"4l8g1cd5jy","xb-circuits-splitting-the-current":"238vbek1mw9","xb-circuits-strand-of-lights-in-parallel":"wrcze7ulks","xb-circuits-string-of-holiday-lights":"1fkz3h5tcfc","xb-circuits-time-constant-of-an-rc-circuit":"a5rg6zskof","xb-circuits-two-in-series-one-across-them":"11cueh5w0h8","xb-circuits-voltmeter-across-one-resistor":"9gn4hrdlm8","xb-current-current-in-a-lamp":"108bugimgwr","xb-current-electric-car-range":"oyzg5mefln","xb-current-electrons-through-a-wire":"547hkt5k79","xb-current-energy-gained-by-an-electron":"2g8q25haee4","xb-current-energy-to-make-toast":"13zy667m9c0","xb-current-hot-wire-more-resistance":"ofl7dw33zn","xb-current-phone-battery-life":"7arv529jla","xb-current-resistance-of-a-copper-wire":"buzzaf7lkk","xb-current-space-heater-resistance":"1hfl930brvh","xb-current-switching-to-led-bulbs":"16s6a96t7za","xb-energy-braking-force-from-energy":"kjlnaa396d","xb-energy-bungee-jump":"6wv9c90ptr","xb-energy-burning-off-a-snack":"qv71g5uixe","xb-energy-efficiency-of-a-light-bulb":"10j94d6gph1","xb-energy-escalator-power":"1duy14vej4n","xb-energy-hydroelectric-dam":"1vfg7pmqlct","xb-energy-kinetic-energy-of-a-meteor":"ijvt9j3uez","xb-energy-loop-the-loop":"1sclx4shvvm","xb-energy-pole-vault":"236dv4aee0z","xb-energy-power-of-a-cyclist":"ttomi1124b","xb-energy-spring-gun-fired-straight-up":"28f9jo043r","xb-estat-electron-gun":"ugjj6luh6u","xb-estat-field-at-the-corner":"1yydqhi4eyj","xb-estat-middle-charge-between-opposite-charges":"25646j1r5r9","xb-estat-moving-charges-farther-apart":"mnd1mk6zfc","xb-estat-oil-drop-experiment":"wju2wpeo0e","xb-estat-proton-and-electron-in-hydrogen":"20zhepkkmtc","xb-estat-rubbing-a-balloon":"2rqyl0l8us","xb-estat-stopping-a-proton":"lilm2e22kh","xb-estat-touching-two-spheres":"23zks2q4qq1","xb-estat-where-the-field-is-zero":"1uj4kzkftw7","xb-fluids-blood-pressure-head-to-foot":"14xtk67zacr","xb-fluids-filling-a-pool":"ssms9ispi8","xb-fluids-force-on-an-aquarium-window":"2adrhy7w10e","xb-fluids-garden-hose-nozzle":"1cld5dnlqbv","xb-fluids-hot-air-balloon-lift":"1zehmchnyo6","xb-fluids-iceberg":"1ahy0r90v1m","xb-fluids-leak-in-a-water-tank":"s8xj892uzd","xb-fluids-lift-on-a-wing":"251vd7epofu","xb-fluids-raft-load-limit":"2446y023317","xb-fluids-snowshoes":"1r1awt4m283","xb-fluids-submarine-at-depth":"eq36x2p9az","xb-forces-air-drag-on-a-skydiver":"26wjprkhytc","xb-forces-air-hockey-puck":"1qbwgmr0yr9","xb-forces-box-in-a-pickup-truck":"qzdkhqckaf","xb-forces-elevator-cable-going-down":"24mp9eamv1q","xb-forces-finding-from-a-sliding-puck":"a1t9csjbak","xb-forces-pulling-a-trailer":"1firglimopg","xb-forces-pushing-a-box-up-a-ramp":"2ebyuitgt37","xb-forces-rocket-liftoff":"117g66wv83s","xb-forces-sliding-down-at-constant-speed":"c39i97kogw","xb-forces-spring-scale-in-an-elevator":"2dxh2cthp64","xb-forces-terminal-speed":"1u2zjf33f4x","xb-forces-tug-of-war":"126xjjo2ken","xb-heat-aluminum-pan-in-the-oven":"16b7o8th4wi","xb-heat-cooling-coffee":"2bkk33mn0j4","xb-heat-electric-kettle":"x78hdbln3x","xb-heat-gas-can-overflow":"2fozypkmgvg","xb-heat-heat-through-a-window":"gu21lozzbx","xb-heat-hot-brakes":"qq5pa9e8dg","xb-heat-ice-cubes-in-lemonade":"ef33nmbd9n","xb-heat-steam-burn":"8g6gtnxlmr","xb-heat-warmer-at-the-bottom-of-a-waterfall":"fppf9lwfwg","xb-heat-warming-a-swimming-pool":"18qruezpr6q","xb-induct-current-in-a-heater-on-ac":"zaks4511x9","xb-induct-energy-in-an-inductor":"h4nd4kq8yu","xb-induct-flipping-a-coil":"hk1vlded6m","xb-induct-magnet-dropped-through-a-copper-pipe":"2gd2d7plxmp","xb-induct-neon-sign-transformer":"27hmftual6c","xb-induct-peak-emf-from-spin-rate":"aefo567gei","xb-induct-peak-voltage-of-a-wall-outlet":"2ejqmqe9o82","xb-induct-sliding-rod-on-rails":"2a8wgbawwt2","xb-induct-voltage-across-an-airplane-s-wings":"1adgdussfvj","xb-interf-anti-glare-coating":"138qbmmew2s","xb-interf-cd-rainbow":"83syt1hjs8","xb-interf-central-bright-band-from-a-slit":"1fwz2201xfm","xb-interf-dead-spot-between-speakers":"10b6cl1324a","xb-interf-how-many-orders":"1q7x5lyovag","xb-interf-lines-on-a-grating-from-its-pattern":"19xccjg5l2h","xb-interf-seeing-two-headlights":"1r78ulzri31","xb-interf-wavelength-from-a-double-slit":"2fr20ld02vh","xb-kin1-ball-rolling-up-a-ramp":"c9pd3bra06","xb-kin1-bowling-ball-to-the-pins":"k439rubspo","xb-kin1-bus-route-with-stops":"225raztghj9","xb-kin1-cheetah-chases-a-gazelle":"u9z5w4djug","xb-kin1-coin-down-a-well":"jfsxltihrk","xb-kin1-crash-in-g-s":"q2fjzkwwhi","xb-kin1-distance-from-a-speeding-up-graph":"zx69s45x4c","xb-kin1-drag-race":"mbpoc3x1r6","xb-kin1-dropping-a-tool-on-mars":"sgjayq1og0","xb-kin1-elevator-speeding-up":"18lnhgl7gd7","xb-kin1-landing-on-an-aircraft-carrier":"13tm4xuy3rh","xb-kin1-model-rocket":"24pnyvjacdn","xb-kin1-parachute-opens":"1y93raop5a8","xb-kin1-speed-camera":"29a1slprqb5","xb-light-am-radio-wavelength":"17d8ydvwa5m","xb-light-focus-of-a-satellite-dish":"2fimro599u4","xb-light-full-length-mirror":"1ifswkavfjv","xb-light-images-between-two-mirrors":"94l7jswc9b","xb-light-laser-to-the-moon":"kn1y2u9204","xb-light-makeup-mirror":"8eog71o838","xb-light-rotating-a-mirror":"rkwopvk3jd","xb-light-three-polarizers":"fce5wot6o1","xb-light-why-the-sky-is-blue":"x4p170adkw","xb-magnet-cyclotron-frequency":"1icssg1b9vc","xb-magnet-designing-a-solenoid":"1jbum62cbvq","xb-magnet-earth-s-field-on-a-power-line":"me8ktytcd2","xb-magnet-electron-crossing-a-magnetic-field":"1xhy51clom2","xb-magnet-field-at-the-center-of-a-loop":"97ki5nyeyg","xb-magnet-mass-spectrometer":"20tw11zppmr","xb-magnet-speed-from-the-circle-size":"1dk789spt61","xb-magnet-torque-on-a-motor-coil":"1kkb8nhviod","xb-magnet-velocity-selector":"1pwjhtn4vhl","xb-magnet-wire-at-an-angle-to-a-field":"1mhm99tuamq","xb-mom-airbag-force":"25p5c7kn2eb","xb-mom-ball-dropped-and-bouncing":"1d9f0bbpnj0","xb-mom-catching-a-medicine-ball":"1ip0vgv3qgs","xb-mom-egg-drop":"12jakhkat6d","xb-mom-firework-splits":"gb2ndgilu9","xb-mom-glancing-pool-shot":"ccmb518b4m","xb-mom-golf-drive":"2d6egj685ph","xb-mom-momentum-of-a-running-back":"5hbelquwpk","xb-mom-skaters-collide-at-right-angles":"1nlkjbywrcp","xb-mom-stranded-astronaut":"uxxbrozzaj","xb-mom-tackle-on-the-field":"1h2ek90o7mr","xb-nuclear-below-one-percent":"e5478okx","xb-nuclear-decay-constant":"w3bthkoz5u","xb-nuclear-energy-from-fusion":"15sj3121ttw","xb-nuclear-energy-in-a-kilogram-of-uranium":"2cl54j5diaj","xb-nuclear-medical-tracer":"ok8eruc44j","xb-nuclear-radon-in-a-basement":"18rzsxly1va","xb-nuclear-size-of-a-nucleus":"21yjtrs7uyf","xb-proj-ball-hits-a-wall":"e3pqswhlis","xb-proj-dart-below-the-bullseye":"1elj48frpe7","xb-proj-distance-between-friends":"2cvr4nts3he","xb-proj-field-goal":"mjq984dijh","xb-proj-flying-due-north-in-a-crosswind":"1gsoxgh5qt6","xb-proj-long-jump":"yp5dynh85g","xb-proj-speed-at-the-top-of-the-arc":"24mwnq0gttn","xb-proj-swimming-straight-across":"16v09ne7hap","xb-proj-thrown-downward-from-a-cliff":"1uummqpjniq","xb-proj-treasure-map":"1tn84h6yd6k","xb-quantum-electron-gun-wavelength":"uossyqkxyw","xb-quantum-ionizing-hydrogen":"2ar7qciey5j","xb-quantum-kinetic-energy-of-photoelectrons":"1buloydwfy","xb-quantum-momentum-of-a-photon":"1vsrbkclfv9","xb-quantum-photon-energy-in-electron-volts":"4afz1fsh5l","xb-quantum-photons-from-a-radio-station":"175ip035kbc","xb-quantum-temperature-of-a-star":"ibm30nujd6","xb-quantum-threshold-wavelength":"2ap9dz0e12f","xb-quantum-x-ray-tube":"hwbgs8gz73","xb-refr-backyard-telescope":"7lggmf82hr","xb-refr-camera-focus":"1bhopxh78oj","xb-refr-classroom-projector":"kxn7wgrzdn","xb-refr-light-entering-a-diamond":"iv9sqqcq6t","xb-refr-reading-glasses":"1r83vku6qwk","xb-refr-speed-of-light-in-a-material":"ptikoj2kek","xb-refr-water-into-air-at-an-angle":"iwc3xq63qn","xb-refr-wavelength-inside-glass":"htgd6gco10","xb-refr-why-diamonds-sparkle":"igzxyruop","xb-relat-adding-speeds-near-c":"1bjvym071fn","xb-relat-kinetic-energy-near-light-speed":"1oaow4ayta6","xb-relat-muons-reach-the-ground":"hgq458vgd7","xb-relat-rest-energy-of-an-electron":"sjggz0vdkk","xb-relat-simultaneous-for-whom":"i2kwq4s1v1","xb-relat-speed-for-a-given-time-stretch":"2b638a7e05w","xb-relat-twin-trip":"1tjohq29itj","xb-rot-atwood-machine-with-a-heavy-pulley":"21kj7nv9493","xb-rot-ball-rolling-down-a-ramp":"2libefu8x5","xb-rot-belt-and-pulleys":"20v8boehwqg","xb-rot-flywheel-energy":"15alw58gk0l","xb-rot-hanging-mobile":"dbxsgdvyvh","xb-rot-holding-a-ball-in-your-hand":"10i8tdj0w1y","xb-rot-how-many-turns-of-a-tire":"y89hsosb98","xb-rot-ladder-against-a-wall":"1y3iqj83gi4","xb-rot-skater-pulls-in-her-arms":"av2g2z7kjn","xb-rot-spinning-up-a-wheel":"bahmpacdir","xb-rot-torque-to-spin-a-disk":"1su3j2ux6zj","xb-sound-bat-echolocation":"2bjgt01l4h","xb-sound-blowing-across-a-bottle":"2efbci9p7h4","xb-sound-hearing-the-start-gun-late":"11olu6m8jth","xb-sound-length-of-a-flute":"2b52evgfqlg","xb-sound-more-machines-more-decibels":"2dnbuih9wjm","xb-sound-pressing-a-guitar-fret":"1qjka5fcgy9","xb-sound-siren-coming-toward-you":"1w0t9hhnks4","xb-sound-sonar-depth":"18d61t17kqc","xb-sound-train-horn-moving-away":"tuyez3r0tk","xb-sound-walking-away-to-make-it-quieter":"25rqalbzq9a","xb-sound-wavelength-of-a-sound":"1ufbgh2zpop","xb-thermo-balloon-in-the-freezer":"vu4y4f0sv9","xb-thermo-diver-s-bubble":"ufaicrm6r5","xb-thermo-energy-of-a-gas-molecule":"25ftlpqr1gc","xb-thermo-heat-pump":"up85sdertf","xb-thermo-heat-thrown-away-by-an-engine":"2dqk55lbxly","xb-thermo-how-fast-nitrogen-molecules-move":"uu8i0m1sq","xb-thermo-moles-of-air-in-a-classroom":"5wrqay0rxv","xb-thermo-power-plant-efficiency-limit":"1db16mten2j","xb-thermo-squeezing-a-bike-pump":"zvmoibgsoa","xb-thermo-tire-on-a-cold-morning":"1m88othcv1b","xb-thermo-work-around-a-rectangular-cycle":"1f1szcheewe","xb-thermo-work-when-pressure-changes":"qebwxryvs2","xb-units-blood-pumped-in-a-day":"414onn3ptu","xb-units-density-by-water-displacement":"2aj82ley5aw","xb-units-density-in-si-units":"ne3mgp772a","xb-units-distance-to-a-star":"2a7dp9jvipv","xb-units-filling-a-fish-tank":"24j8ijhc11g","xb-units-gas-mileage-in-km-per-liter":"7xbqobnaso","xb-units-light-crossing-a-stadium":"1ge5x6lu2rx","xb-units-molecules-in-a-glass-of-water":"206uuemlvmn","xb-units-race-distance-in-miles":"h96segpr2x","xb-units-significant-figures-on-a-scale":"20ue31ixb2i","xb-waves-how-far-away-was-the-earthquake":"2c811kkqncn","xb-waves-hummingbird-wings":"1ky8o5v8rw6","xb-waves-microwave-oven-wavelength":"1h22srj09kd","xb-waves-notes-on-a-guitar-string":"1e4o38pg1va","xb-waves-pendulum-for-a-chosen-period":"5n7nnl870o","xb-waves-pendulum-on-the-moon":"1l3kuhcvzo","xb-waves-spring-constant-from-a-bounce":"1c28pgl0pcl","xb-waves-stadium-wave":"1ap8kbn65ov","xb-waves-top-speed-on-a-spring":"1qt1ikrs8x4","xb-waves-tsunami-speed":"c2du9lzy09"};
@@ -11519,7 +11924,8 @@ const typeSections = () => [
 // A short starter test: a few quick checks, a few matching or ranking items, then problems to solve
 function starterPick(bank){
   const T = ['Kinematics', 'Forces & Dynamics', 'Work & Energy'], anyT = bank.some(q => T.includes(q.topic)), ok = q => !q.retired && (!anyT || T.includes(q.topic));
-  const r = rngFor('starter-test'), pick = (types, n) => shuffle(bank.filter(q => ok(q) && types.includes(q.type)), r).slice(0, n).map(q => q.id);
+  const r = rngFor('starter-test'), seen = new Set(), root = q => q.twistOf || q.id; // one of a problem and its tweaks
+  const pick = (types, n) => shuffle(bank.filter(q => ok(q) && types.includes(q.type)), r).filter(q => !seen.has(root(q)) && !!seen.add(root(q))).slice(0, n).map(q => q.id);
   return [...pick(['multiple-choice', 'multi-select', 'true-false'], 6), ...pick(['ranking', 'matching', 'fill-blank', 'label-diagram'], 3), ...pick(['numerical', 'short-answer'], 4)];
 }
 const newSection = o => Object.assign({id:'s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title:'New section', instructions:'', types:[], topics:'', standards:'', count:0, levels:{mild:0, medium:0, spicy:0}, pts:'', shuffle:true, newPage:false, spacing:'', cols:1, boxes:''}, o || {});
@@ -12507,7 +12913,7 @@ const ACT = {
   'q-clear-filters':() => { S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; S.ui.fuse = ''; renderFilters(); renderSidebar(); saveSoon(); },
   'add-q':() => { const q = newQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); const t = $('#ed-title'); if (t){ t.focus(); t.select(); } toast('Question added'); },
   'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); delete c.from; delete c.family; if (typeof q.lesson !== 'string' && qLesson(q)) c.lesson = qLesson(q); c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
-  'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
+  'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); if (q.twistOf && typeof twGoneNote === 'function') twGoneNote([q.id], true); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
   'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
   'add-wordvar':() => listOp('vars', 'add', 0, n => ({name:'w' + (n + 1), kind:'word', words:'larger | smaller', follows:'', min:'', max:'', step:'', decimals:'', unit:''})),
   'add-missing':() => { const q = curQ(); if (!q) return; const miss = missingVars(q); miss.forEach(n => q.vars.push({name:n, min:1, max:10, step:1, decimals:'', unit:''})); afterBankChange(true); toast(`Added ${miss.join(', ')}. Set their ranges.`); },
@@ -16610,7 +17016,8 @@ Object.assign(ACT, {
 const SWAP = {q:'', all:false, kind:'same', heat:''};
 function swapCands(q){
   const sel = new Set(S.config.selected || []), t = String(SWAP.q || '').toLowerCase().trim();
-  return S.bank.filter(x => x.id !== q.id && !sel.has(x.id) && !x.retired && !(q.family && x.family === q.family)
+  const onTest = new Set(S.bank.filter(x => sel.has(x.id) && x.id !== q.id).map(twRoot)); onTest.delete(twRoot(q)); // a tweak of another question on the test would repeat its scenario
+  return S.bank.filter(x => x.id !== q.id && !sel.has(x.id) && !x.retired && !(q.family && x.family === q.family) && !onTest.has(twRoot(x))
       && (SWAP.all || (x.topic || 'General') === (q.topic || 'General'))
       && (SWAP.kind !== 'same' || x.type === q.type)
       && (!SWAP.heat || (x.level || 'medium') === SWAP.heat)
@@ -16975,10 +17382,11 @@ function pkAddMany(ids){
   PK.flash = add[0]; afterCfgChange(true); pkFlashSoon();
   return add.length;
 }
-const pkFamOn = () => { const sel = new Set(S.config.selected || []); return new Set(S.bank.filter(q => q.family && sel.has(q.id)).map(q => q.family)); };
+// Families on the test, and (as "tw:" + id) the problems whose tweaks are on it: a tweak is the same scenario as its original
+const pkFamOn = () => { const sel = new Set(S.config.selected || []), on = S.bank.filter(q => sel.has(q.id)); return new Set(on.filter(q => q.family).map(q => q.family).concat(on.map(q => 'tw:' + twRoot(q)))); };
 const pkTestDoc = () => (S.config.docType || 'test') === 'test';
 const pkUseTag = q => qTest(q) ? `<span class="use-test" title="Only the test generator uses this question. Practice sets, homework, study guides and games leave it out.">Tests only</span>` : '';
-const pkOnTest = (q, sel, fam) => sel.has(q.id) || !!(q.family && fam.has(q.family)); // this problem, or another version of it
+const pkOnTest = (q, sel, fam) => sel.has(q.id) || !!(q.family && fam.has(q.family)) || fam.has('tw:' + twRoot(q)); // this problem, another version of it, or a tweak of it
 function pkMatches(){
   const u = pkUI(), sel = new Set(S.config.selected || []), famOn = u.hide ? pkFamOn() : null;
   const words = String(u.q || '').toLowerCase().split(/\s+/).filter(Boolean);
@@ -17033,7 +17441,7 @@ Object.assign(ACT, {
     const cand = pkMatches().filter(q => !pkOnTest(q, sel, famOn) && !q.retired), picked = [], got = [], short = [];
     LEVELS.forEach(l => { const n = Math.max(0, Math.floor(+want[l] || 0)); if (!n) return;
       const pool = []; // one version of a problem at most
-      shuffle(cand.filter(q => heatOf(q) === l), Math.random).forEach(q => { if (pool.length >= n || (q.family && famOn.has(q.family))) return; pool.push(q); if (q.family) famOn.add(q.family); });
+      shuffle(cand.filter(q => heatOf(q) === l), Math.random).forEach(q => { if (pool.length >= n || (q.family && famOn.has(q.family)) || famOn.has('tw:' + twRoot(q))) return; pool.push(q); if (q.family) famOn.add(q.family); famOn.add('tw:' + twRoot(q)); });
       picked.push(...pool.map(q => q.id));
       if (pool.length) got.push(`${pool.length} ${l}`); if (pool.length < n) short.push(`${l} (${pool.length} of ${n})`); });
     if (!picked.length){ toast('No problems match those filters at that heat. Try another unit or clear a filter.', 'error'); return; }
@@ -24226,9 +24634,11 @@ function perFit(orig, q){
 // Questions a period could use in place of one on the test: the same unit, on its level, not already on the test
 function perCands(src, P){
   const q0 = S.bank.find(x => x.id === src); if (!q0) return [];
-  const sel = new Set(S.config.selected || []), mine = perPins(S.config, P.p)[src], L = {key:P.k}, t = q0.topic || 'General';
-  return S.bank.filter(x => x.id !== src && !x.retired && (x.topic || 'General') === t && (!sel.has(x.id) || x.id === mine) && levelHas(x.courseLevels, L))
-    .map(x => ({q:x, fit:perFit(q0, x)})).sort((a, b) => (a.fit.lessonOff ? 1 : 0) - (b.fit.lessonOff ? 1 : 0) || a.fit.diffs.length - b.fit.diffs.length || String(a.q.title).localeCompare(String(b.q.title))).slice(0, 120);
+  const sel = new Set(S.config.selected || []), mine = perPins(S.config, P.p)[src], L = {key:P.k}, t = q0.topic || 'General', root = twRoot(q0);
+  // A tweak is the same scenario as its original: tweaks of this question are offered (marked tw), tweaks of another question on the test never are
+  const other = new Set(S.bank.filter(x => sel.has(x.id) && x.id !== src).map(twRoot)); other.delete(root);
+  return S.bank.filter(x => x.id !== src && !x.retired && (x.topic || 'General') === t && (!sel.has(x.id) || x.id === mine) && (!other.has(twRoot(x)) || x.id === mine) && levelHas(x.courseLevels, L))
+    .map(x => ({q:x, fit:perFit(q0, x), tw:twRoot(x) === root})).sort((a, b) => (a.fit.lessonOff ? 1 : 0) - (b.fit.lessonOff ? 1 : 0) || a.fit.diffs.length - b.fit.diffs.length || String(a.q.title).localeCompare(String(b.q.title))).slice(0, 120);
 }
 function perPinSet(p, src, id){
   const c = S.config; c.perPin = c.perPin || {}; const m = c.perPin[p] = c.perPin[p] || {};
@@ -24310,7 +24720,7 @@ async function perGridOpen(){
         if (b.dataset.pclear){ const c = S.config; if (c.perPin) delete c.perPin[b.dataset.pclear]; S.dirty = true; saveSoon(); redraw(); return; }
         const m = b.dataset.pa === 'shuffle' ? 'scen' : b.dataset.pa; if (b.dataset.pa === 'shuffle') S.ui.perSalt = (S.ui.perSalt || 0) + 1;
         const r = perAuto(m, S.ui.perSalt || 0, !!S.ui.perLoose); S.dirty = true; saveSoon(); redraw();
-        if (m === 'tweak') toast(r.done ? `${r.done} spot${r.done === 1 ? '' : 's'} tweaked${r.made ? `, ${r.made} by flipping left and right` : ''}${r.short ? `. ${r.short} question${r.short === 1 ? ' has' : 's have'} fewer tweaks than periods` : ''}` : 'None of these could be flipped. Use Tweak this question in a question’s menu.', r.short ? '' : 'success');
+        if (m === 'tweak') toast(perTweakMsg(r), r.short ? '' : 'success');
         if (m === 'scen') toast(r.done ? `${r.done} question${r.done === 1 ? '' : 's'} swapped${r.short ? `. ${r.short} spot${r.short === 1 ? '' : 's'} had no matching question left${S.ui.perLoose ? '' : '. Try Allow close matches'}` : ''}` : 'No matching questions left to swap in', r.short ? '' : 'success'); });
       root.addEventListener('change', e => { const t = e.target; if (!t.classList && t.id !== 'per-loose') return;
       if (t.id === 'per-loose'){ S.ui.perLoose = t.checked; return; }
@@ -24374,9 +24784,9 @@ function perAuto(mode, salt, loose){
   const B = perBuild(), sel = new Set(c.selected || []), rng = mulberry32(seedHash(perBase(c) + '|auto|' + (salt || 0)));
   let done = 0, short = 0, close = 0, far = 0;
   myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k); if (Pk.length < 2) return;
-    const taken = new Set();
+    const taken = new Set(); // scenarios (a question and its tweaks) already handed out in this course
     B.ids.filter(sid => B.cols[Pk[0].p].has(sid)).forEach(sid => {
-      const cands = perCands(sid, Pk[0]).filter(o => !sel.has(o.q.id) && !taken.has(o.q.id));
+      const cands = perCands(sid, Pk[0]).filter(o => !o.tw && !sel.has(o.q.id) && !taken.has(twRoot(o.q)));
       // same lesson first; with close matches allowed, a question that matches in every way but its lesson comes next
       const lessonOnly = o => o.fit.lessonOff && o.fit.diffs.length === 1;
       const ok = shuffle(cands.filter(o => o.fit.ok), rng), alt = loose ? shuffle(cands.filter(lessonOnly), rng) : [], near = loose ? cands.filter(o => !o.fit.ok && !lessonOnly(o) && o.q.type === (S.bank.find(x => x.id === sid) || {}).type) : [];
@@ -24385,25 +24795,32 @@ function perAuto(mode, salt, loose){
       Pk.slice(1).forEach(P => { const o = pool.shift();
         if (!o){ short++; const a = got.slice().sort((x, y) => Math.abs(perBell(P.p) - perBell(y.p)) - Math.abs(perBell(P.p) - perBell(x.p)))[0]; // the furthest period in the bell schedule
           if (a && a.id !== sid) perPinSet(P.p, sid, a.id); got.push({p:P.p, id:a ? a.id : sid}); far++; return; }
-        taken.add(o.q.id); perPinSet(P.p, sid, o.q.id); got.push({p:P.p, id:o.q.id}); done++; if (!o.fit.ok) close++; });
+        taken.add(twRoot(o.q)); perPinSet(P.p, sid, o.q.id); got.push({p:P.p, id:o.q.id}); done++; if (!o.fit.ok) close++; });
     }); });
   return {done, short, close, far};
 }
 // Same questions, tweaked: in each course, periods in bell order take turns through each question and its tweaks,
 // so periods next to each other never get the same one. A question with no tweak gets flipped left and right when that's safe.
 function perTweak(){
-  const c = S.config, Ps = perList(), B = perBuild(); let done = 0, made = 0, short = 0;
+  const c = S.config, Ps = perList(), B = perBuild(); let done = 0, made = 0, lib = 0, short = 0;
   myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k).sort((a, b) => perBell(a.p) - perBell(b.p)); if (Pk.length < 2) return;
     B.ids.forEach(sid => { const it = B.cols[Pk[0].p].get(sid); if (!it) return;
       const q = S.bank.find(x => x.id === it.id); if (!q) return;
       let vs = [q].concat(twOf(q.id));
+      if (vs.length < Pk.length){ const add = twLibAdd(q, Pk.length - vs.length); vs = vs.concat(add); lib += add.length; }   // built-in tweaks first: they change the physics, not just the picture
       if (vs.length < 2 && !twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror')){ const m = twMirror(q); S.bank.splice(S.bank.indexOf(q) + 1, 0, m); vs.push(m); made++; }
       if (vs.length < 2){ short++; return; }
       Pk.forEach((P, i) => { const v = vs[i % vs.length]; if (v.id !== sid) { perPinSet(P.p, sid, v.id); done++; } });
       if (Pk.length > vs.length) short++;
     }); });
-  c.perMode = 'tweak'; if (made) afterBankChange(false);
-  return {done, made, short};
+  c.perMode = 'tweak'; if (made || lib) afterBankChange(false);
+  return {done, made, lib, short};
+}
+// What Same questions, tweaked did, in one line
+function perTweakMsg(r, all){
+  if (!r.done && !r.made && !r.lib) return 'None of these questions has a built-in tweak or can be flipped. Make tweaks with Tweak this question (in each question’s menu).';
+  const how = [r.lib ? `${r.lib} built-in tweak${r.lib === 1 ? '' : 's'} added to your bank` : '', r.made ? `${r.made} by flipping left and right` : ''].filter(Boolean).join(', ');
+  return `${r.done} spot${r.done === 1 ? '' : 's'} tweaked${all ? ' across your periods' : ''}${how ? ` (${how})` : ''}${r.short ? `. ${r.short} question${r.short === 1 ? ' has' : 's have'} fewer tweaks than periods: make more with Tweak this question` : ''}`;
 }
 // Where a period falls in the day (Courses I teach lists the periods in bell order)
 function perBell(p){ const order = ppPers(S.meta && S.meta.periods), x = String(p).replace(/^Period\s+/i, ''), i = order.indexOf(x); return i >= 0 ? i : (parseFloat(x) || 99); }
@@ -24503,7 +24920,7 @@ async function perBuildDialog(){
   else c.perMode = 'scen';
   afterCfgChange(true);
   if (r.mode === 'tweak' && r.twai && typeof twFillAI === 'function' && twNeeds().size){ await twFillAI(); }
-  else if (r.mode === 'tweak') toast(res.done || res.made ? `${res.done} spot${res.done === 1 ? '' : 's'} tweaked across your periods${res.made ? `, ${res.made} by flipping left and right` : ''}${res.short ? `. ${res.short} question${res.short === 1 ? ' has' : 's have'} fewer tweaks than periods: make more with Tweak this question` : ''}` : 'None of these questions could be flipped. Make tweaks with Tweak this question (in each question’s menu).', res.short ? '' : 'success');
+  else if (r.mode === 'tweak') toast(perTweakMsg(res, true), res.short ? '' : 'success');
   if (r.mode === 'scen' && res.short) toast(`${res.short} spot${res.short === 1 ? '' : 's'} had no matching question left, so those periods share a scenario with new numbers`, '');
   if (r.go === 'check') perGridOpen(); else perPrintCheck();
 }
@@ -24537,16 +24954,17 @@ const bpUnitOf = (l, qs) => ((qs || S.bank).find(q => qLesson(q) === l) || {}).t
 // Pick questions for one course: each row's standard, on the course's level, the heat mix first, then points closest to the target
 function bpPick(rows, k, unit, rng, avoid){
   const L = {key:k}, used = new Set(avoid || []), out = [], short = [];
+  const kin = (a, b) => (a.family && a.family === b.family) || twRoot(a) === twRoot(b); // another version or a tweak of the same problem
   rows.forEach(r => { const per = r.n ? r.pts / r.n : 0;
     const pool = S.bank.filter(q => !q.retired && !q.draft && levelHas(q.courseLevels, L) && bpHas(q, r) && (!unit || (q.topic || 'General') === unit));
     const row = [], slots = []; BP_HEATS.forEach(h => { for (let i = 0; i < (+r.heat[h] || 0); i++) slots.push(h); }); while (slots.length < r.n) slots.push('');
-    slots.slice(0, r.n).forEach(h => { const free = shuffle(pool.filter(q => !used.has(q.id) && (!q.family || !out.some(x => x.family === q.family))), rng);
+    slots.slice(0, r.n).forEach(h => { const free = shuffle(pool.filter(q => !used.has(q.id) && !out.some(x => kin(x, q))), rng);
       const best = list => list.sort((a, b) => Math.abs(questionPoints(a) - per) - Math.abs(questionPoints(b) - per))[0];
       const q = best(free.filter(q => !h || heatLv(q) === h)) || best(free);
       if (q){ used.add(q.id); out.push(q); row.push(q); } else short.push(bpName(r)); });
     // then swap within the same heat to land on the row's points
     for (let it = 0; it < 40; it++){ const tot = row.reduce((a, q) => a + questionPoints(q), 0), gap = r.pts - tot; if (!gap) break; let best = null;
-      row.forEach((q, i) => pool.forEach(x => { if (used.has(x.id) || heatLv(x) !== heatLv(q) || (x.family && out.some(y => y !== q && y.family === x.family))) return;
+      row.forEach((q, i) => pool.forEach(x => { if (used.has(x.id) || heatLv(x) !== heatLv(q) || out.some(y => y !== q && kin(y, x))) return;
         const d = Math.abs(gap - (questionPoints(x) - questionPoints(q))); if (d < Math.abs(gap) && (!best || d < best.d)) best = {i, x, d}; }));
       if (!best) break; const old = row[best.i]; used.delete(old.id); used.add(best.x.id); row[best.i] = best.x; out[out.indexOf(old)] = best.x; } });
   return {qs:out, short};
@@ -25198,8 +25616,9 @@ ACT['bx-feedback'] = () => bxFeedbackPrint();
    A tweak is the same question with one thing changed, so periods of a course can't pass answers along:
    the direction flipped (wording and picture), push for pull, speeding up for slowing down, the charges' signs,
    a different unknown, or new objects. Each tweak is its own question in the bank that knows which question it
-   tweaks (twistOf) and how (twist). Flipping left and right is done here, exactly; the others ask the AI assistant
-   and are checked before the teacher keeps them. */
+   tweaks (twistOf) and how (twist). Flipping left and right is done here, exactly. Many problems that come with PhysGen
+   also have exact tweaks built in (twlib.js: a different unknown, speeding up or slowing down...). The rest ask the AI
+   assistant and are checked before the teacher keeps them. */
 const TW_KINDS = {
   mirror:{name:'Flip left and right', short:'flipped', d:'Left and right swap in the wording, and the picture is mirrored. Answers stay the same size.'},
   push:{name:'Push instead of pull', short:'push/pull', d:'A pull becomes a push (or the other way), with the answers worked out again.', ai:true},
@@ -25242,6 +25661,29 @@ function twWalk(o, fn){
   if (!o || typeof o !== 'object') return o;
   const out = {}; Object.keys(o).forEach(k => { const v = o[k]; out[k] = typeof v === 'string' && TW_TEXT_KEYS.has(k) ? fn(v) : v && typeof v === 'object' ? twWalk(v, fn) : v; }); return out;
 }
+/* ----- built-in tweaks (twlib.js): exact, no AI needed ----- */
+// The built-in tweaks the bank doesn't have yet, for a question that is still as it came with PhysGen (an edited copy gets none)
+// A built-in tweak the teacher deleted is remembered, so building for all periods doesn't quietly add it back. Asking for it
+// by name in Tweak this question (all) still offers it, and keeping it clears the note.
+const twGone = () => Array.isArray(S.meta.twGone) ? S.meta.twGone : [];
+function twLibFor(q, all){
+  if (!q || q.twistOf || typeof twLib !== 'function') return [];
+  const L = twLib()[q.id]; if (!L || typeof pracUnchanged !== 'function' || !pracUnchanged(q)) return [];
+  const gone = all ? [] : twGone();
+  return L.map((e, i) => ({e, i, id:twLibId(q.id, i)})).filter(x => !S.bank.some(b => b.id === x.id) && !gone.includes(x.id));
+}
+function twGoneNote(ids, on){
+  const lib = ids.filter(id => /~tw\d+$/.test(id)); if (!lib.length) return;
+  const g = twGone().filter(id => !lib.includes(id)); S.meta.twGone = on ? g.concat(lib).slice(-500) : g; if (!S.meta.twGone.length) delete S.meta.twGone;
+}
+// A second tweak of the same kind is numbered: "(new unknown 2)"
+function twLibQ(q, x){ const n = twLibMake(q, x.e, x.i), same = twLib()[q.id].slice(0, x.i).filter(e => e.k === x.e.k).length; n.title = twTitle(q.title, x.e.k).replace(/\)$/, same ? ` ${same + 1})` : ')'); return n; }
+// Put up to n of them in the bank, right after the question's other tweaks
+function twLibAdd(q, n){
+  const add = twLibFor(q).slice(0, Math.max(0, n)).map(x => twLibQ(q, x));
+  if (add.length) S.bank.splice(S.bank.indexOf(q) + 1 + twOf(q.id).length, 0, ...add);
+  return add;
+}
 const twBase = q => { const c = clone(q); ['stats', 'usedIn', 'favorite', 'heatLock', 'importedFrom', 'retired', 'use', 'from', 'aiMade', 'draft'].forEach(k => delete c[k]); delete c.family; return c; };
 function twTitle(t, kind){ return String(t || 'Untitled question').replace(/\s*\((flipped|push\/pull|speed|up\/down|charges|new unknown|new story)( \d+)?\)$/, '') + ` (${TW_KINDS[kind].short})`; }
 // Left and right swap everywhere the students or the key read them, and the picture prints mirrored
@@ -25261,8 +25703,10 @@ function twFits(q){
   if (/\b(upward|downward|rising|falling|elevator|thrown up|launched|lifted|lowered)\b/i.test(t)) add('vert', 'It moves up or down.');
   if (/\b(charges?|proton|electron|positive(ly)?|negative(ly)?)\b/i.test(t) && /electr|charge|coulomb/i.test((q.topic || '') + ' ' + t)) add('charge', 'It has charges.');
   if (q.type === 'numerical' && (q.vars || []).filter(v => !isWordVar(v)).length >= 2 && (q.parts || []).length) add('unknown', 'It gives two or more quantities.');
+  const lib = new Set(twLibFor(q, true).map(x => x.e.k));
+  lib.forEach(k => { const f = out.find(x => x.k === k); if (f) f.why = 'PhysGen has one built in'; else add(k, 'PhysGen has one built in'); });
   add('story', 'Any question can get a new setting.');
-  return {fits:out, mirrorWhy:mb};
+  return {fits:out, mirrorWhy:mb, lib};
 }
 
 /* ----- the AI assistant's tweaks ----- */
@@ -25324,19 +25768,19 @@ function twSideHTML(q, head){
 /* ----- the Tweak dialog: what fits, make them, look, keep ----- */
 async function twDialog(shown){
   const src = typeof selIdOf === 'function' ? selIdOf(shown) : shown, q0 = S.bank.find(x => x.id === src); if (!q0) return;
-  const q = q0.twistOf ? S.bank.find(x => x.id === q0.twistOf) || q0 : q0, have = twOf(q.id), {fits, mirrorWhy} = twFits(q);
+  const q = q0.twistOf ? S.bank.find(x => x.id === q0.twistOf) || q0 : q0, have = twOf(q.id), {fits, mirrorWhy, lib} = twFits(q);
   const haveKinds = new Set(have.map(x => x.twist)), aiOn = !!(await TW_IO.route().catch(() => null));
   const per = S.config.period && typeof perFind === 'function' && perFind(S.config.period) ? S.config.period : '';
   const fitSet = new Set(fits.map(f => f.k));
-  const row = k => { const f = fits.find(x => x.k === k), K = TW_KINDS[k], dis = !f || (K.ai && !aiOn), why = !f ? (k === 'mirror' && mirrorWhy ? mirrorWhy : 'Doesn’t fit this question') : K.ai && !aiOn ? 'Needs the AI assistant (Settings)' : f.why;
-    const firstAI = TW_ORDER.find(x => x !== 'mirror' && x !== 'story' && x !== 'unknown' && fitSet.has(x) && !haveKinds.has(x));
-    const on = !dis && !haveKinds.has(k) && (k === 'mirror' || k === firstAI);
-    return `<label class="tog tw-k${dis ? ' off' : ''}"><input type="checkbox" data-tw="${k}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span><b>${esc(K.name)}</b>${K.ai ? ' <span class="chip tw-ai">AI</span>' : ''}${haveKinds.has(k) ? ' <span class="chip">made</span>' : ''}<span class="help block">${esc(why)}${f ? '. ' + esc(K.d) : ''}</span></span></label>`; };
+  const row = k => { const f = fits.find(x => x.k === k), K = TW_KINDS[k], built = lib.has(k), ai = K.ai && !built, dis = !f || (ai && !aiOn), why = !f ? (k === 'mirror' && mirrorWhy ? mirrorWhy : 'Doesn’t fit this question') : ai && !aiOn ? 'Needs the AI assistant (Settings)' : f.why;
+    const firstAI = TW_ORDER.find(x => x !== 'mirror' && x !== 'story' && x !== 'unknown' && fitSet.has(x) && !haveKinds.has(x) && !lib.has(x));
+    const on = !dis && !haveKinds.has(k) && (k === 'mirror' || built || (k === firstAI && !lib.size));
+    return `<label class="tog tw-k${dis ? ' off' : ''}"><input type="checkbox" data-tw="${k}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span><b>${esc(K.name)}</b>${ai ? ' <span class="chip tw-ai">AI</span>' : built ? ' <span class="chip">built in</span>' : ''}${haveKinds.has(k) ? ' <span class="chip">made</span>' : ''}<span class="help block">${esc(why)}${f ? '. ' + esc(K.d) : ''}</span></span></label>`; };
   const list = have.length ? `<div class="grid gap-1"><b>Tweaks you have</b>${have.map(x => `<div class="flex items-center gap-2 flex-wrap tw-have"><span class="flex-1">${esc(x.title)}</span>${per ? `<button class="btn sm" type="button" data-tw-use="${esc(x.id)}">Use for ${esc(per)}</button>` : ''}<button class="btn sm ghost" type="button" data-tw-see="${esc(x.id)}">See it</button></div>`).join('')}</div>` : '';
   const r = await modal({title:`Tweak “${q.title}”`, wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Each tweak is the same question with one change, so another period gets the same skill without the same answers. Build for all periods hands them out, a different one to each period.</p>
     ${list}<div class="grid gap-2"><b>Make ${have.length ? 'more' : 'tweaks'}</b>${TW_ORDER.map(row).join('')}</div>
-    ${!aiOn ? '<p class="help m-0">The tweaks marked AI need the AI assistant. Set it up in Settings → AI assistant. Flipping left and right never needs it.</p>' : '<p class="help m-0">AI tweaks go to your AI assistant one at a time. PhysGen checks each one before you see it.</p>'}</div>`,
+    ${!aiOn ? '<p class="help m-0">The tweaks marked AI need the AI assistant. Set it up in Settings → AI assistant. Flipping left and right and the built-in tweaks never need it.</p>' : '<p class="help m-0">AI tweaks go to your AI assistant one at a time. PhysGen checks each one before you see it.</p>'}</div>`,
     onOpen:root => { root.addEventListener('click', e => { const u = e.target.closest('[data-tw-use]'), s = e.target.closest('[data-tw-see]'); if (u || s){ root.dataset.pick = u ? 'use:' + u.dataset.twUse : 'see:' + s.dataset.twSee; $('.mbox [data-mi="0"]', root).click(); } }); },
     actions:[{label:'Close', value:null, run:root => root.dataset.pick || null}, {label:'Make them', kind:'primary', run:root => { const k = $$('[data-tw]:checked', root).map(x => x.dataset.tw); if (!k.length){ toast('Pick at least one tweak', 'error'); return false; } return {k}; }}]});
   if (!r) return;
@@ -25346,6 +25790,8 @@ async function twDialog(shown){
   const made = [];
   for (const k of r.k){
     if (k === 'mirror'){ made.push({q:twMirror(q), changes:'Left and right swapped, and the picture mirrored.', flags:[]}); continue; }
+    const x = twLibFor(q, true).find(y => y.e.k === k);
+    if (x){ const nq = twLibQ(q, x); made.push({q:nq, changes:`Built into PhysGen, no AI used. ${TW_KINDS[k].d}`, flags:twCheck(q, nq)}); continue; }
     try { const out = await aiBusy(`Making “${TW_KINDS[k].name}”…`, (signal, live) => twAI(q, k, signal, live)); if (!out) break; made.push(out); }
     catch (e){ toast(`${TW_KINDS[k].name}: ${e.message}`, 'error'); }
   }
@@ -25359,7 +25805,7 @@ async function twReview(q, made, per, src){
   const r = await modal({title:fresh.length ? 'Your tweaks, next to the original' : made[0].q.title, wide:true, body:`<div class="grid gap-3">${cols}</div>`,
     actions:fresh.length ? [{label:'Don’t keep any', value:null}, {label:per ? `Keep, and use for ${per}` : 'Keep', kind:'primary', run:root => $$('[data-tw-keep]:checked', root).map(x => +x.dataset.twKeep)}] : [{label:'Close', kind:'primary', value:null}]});
   if (!fresh.length || !r || !r.length) return;
-  const keep = r.map(i => made[i].q), at = S.bank.indexOf(q);
+  const keep = r.map(i => made[i].q), at = S.bank.indexOf(q); twGoneNote(keep.map(x => x.id), false);
   S.bank.splice(at + 1 + twOf(q.id).length, 0, ...keep);
   if (per && src) perPinSet(per, src, keep[0].id);
   afterBankChange(true); if (per) afterCfgChange(true);
@@ -25373,7 +25819,7 @@ function twNeeds(){
   const Ps = perList(), B = perBuild(), out = new Map();
   myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k); if (Pk.length < 2) return;
     B.ids.forEach(sid => { const it = B.cols[Pk[0].p].get(sid); if (!it) return; const q = S.bank.find(x => x.id === it.id); if (!q) return;
-      const have = twOf(q.id).length + (!twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror') && !twOf(q.id).some(x => x.twist === 'mirror') ? 1 : 0);
+      const have = twOf(q.id).length + twLibFor(q).length + (!twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror') && !twOf(q.id).some(x => x.twist === 'mirror') ? 1 : 0);
       const need = Math.min(3, Pk.length - 1) - have; if (need > 0) out.set(q.id, Math.max(out.get(q.id) || 0, need)); }); });
   return out;
 }
@@ -25383,7 +25829,7 @@ async function twFillAI(){
   const made = [];
   let i = 0;
   for (const [id, n] of need){ i++; const q = S.bank.find(x => x.id === id); if (!q) continue;
-    const kinds = twFits(q).fits.map(f => f.k).filter(k => TW_KINDS[k].ai && !twOf(id).some(x => x.twist === k)).slice(0, n);
+    const {fits, lib} = twFits(q), kinds = fits.map(f => f.k).filter(k => TW_KINDS[k].ai && !lib.has(k) && !twOf(id).some(x => x.twist === k)).slice(0, n);
     for (const k of kinds){
       let out; try { out = await aiBusy(`Tweaking question ${i} of ${need.size}: ${TW_KINDS[k].name.toLowerCase()}…`, (signal, live) => twAI(q, k, signal, live)); }
       catch (e){ toast(`“${q.title}”: ${e.message}`, 'error'); continue; }

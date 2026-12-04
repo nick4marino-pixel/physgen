@@ -115,7 +115,8 @@ const typeSections = () => [
 // A short starter test: a few quick checks, a few matching or ranking items, then problems to solve
 function starterPick(bank){
   const T = ['Kinematics', 'Forces & Dynamics', 'Work & Energy'], anyT = bank.some(q => T.includes(q.topic)), ok = q => !q.retired && (!anyT || T.includes(q.topic));
-  const r = rngFor('starter-test'), pick = (types, n) => shuffle(bank.filter(q => ok(q) && types.includes(q.type)), r).slice(0, n).map(q => q.id);
+  const r = rngFor('starter-test'), seen = new Set(), root = q => q.twistOf || q.id; // one of a problem and its tweaks
+  const pick = (types, n) => shuffle(bank.filter(q => ok(q) && types.includes(q.type)), r).filter(q => !seen.has(root(q)) && !!seen.add(root(q))).slice(0, n).map(q => q.id);
   return [...pick(['multiple-choice', 'multi-select', 'true-false'], 6), ...pick(['ranking', 'matching', 'fill-blank', 'label-diagram'], 3), ...pick(['numerical', 'short-answer'], 4)];
 }
 const newSection = o => Object.assign({id:'s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title:'New section', instructions:'', types:[], topics:'', standards:'', count:0, levels:{mild:0, medium:0, spicy:0}, pts:'', shuffle:true, newPage:false, spacing:'', cols:1, boxes:''}, o || {});
@@ -1103,7 +1104,7 @@ const ACT = {
   'q-clear-filters':() => { S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; S.ui.fuse = ''; renderFilters(); renderSidebar(); saveSoon(); },
   'add-q':() => { const q = newQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); const t = $('#ed-title'); if (t){ t.focus(); t.select(); } toast('Question added'); },
   'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); delete c.from; delete c.family; if (typeof q.lesson !== 'string' && qLesson(q)) c.lesson = qLesson(q); c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
-  'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
+  'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); if (q.twistOf && typeof twGoneNote === 'function') twGoneNote([q.id], true); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
   'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
   'add-wordvar':() => listOp('vars', 'add', 0, n => ({name:'w' + (n + 1), kind:'word', words:'larger | smaller', follows:'', min:'', max:'', step:'', decimals:'', unit:''})),
   'add-missing':() => { const q = curQ(); if (!q) return; const miss = missingVars(q); miss.forEach(n => q.vars.push({name:n, min:1, max:10, step:1, decimals:'', unit:''})); afterBankChange(true); toast(`Added ${miss.join(', ')}. Set their ranges.`); },

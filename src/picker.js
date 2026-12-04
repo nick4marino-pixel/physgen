@@ -162,10 +162,11 @@ function pkAddMany(ids){
   PK.flash = add[0]; afterCfgChange(true); pkFlashSoon();
   return add.length;
 }
-const pkFamOn = () => { const sel = new Set(S.config.selected || []); return new Set(S.bank.filter(q => q.family && sel.has(q.id)).map(q => q.family)); };
+// Families on the test, and (as "tw:" + id) the problems whose tweaks are on it: a tweak is the same scenario as its original
+const pkFamOn = () => { const sel = new Set(S.config.selected || []), on = S.bank.filter(q => sel.has(q.id)); return new Set(on.filter(q => q.family).map(q => q.family).concat(on.map(q => 'tw:' + twRoot(q)))); };
 const pkTestDoc = () => (S.config.docType || 'test') === 'test';
 const pkUseTag = q => qTest(q) ? `<span class="use-test" title="Only the test generator uses this question. Practice sets, homework, study guides and games leave it out.">Tests only</span>` : '';
-const pkOnTest = (q, sel, fam) => sel.has(q.id) || !!(q.family && fam.has(q.family)); // this problem, or another version of it
+const pkOnTest = (q, sel, fam) => sel.has(q.id) || !!(q.family && fam.has(q.family)) || fam.has('tw:' + twRoot(q)); // this problem, another version of it, or a tweak of it
 function pkMatches(){
   const u = pkUI(), sel = new Set(S.config.selected || []), famOn = u.hide ? pkFamOn() : null;
   const words = String(u.q || '').toLowerCase().split(/\s+/).filter(Boolean);
@@ -220,7 +221,7 @@ Object.assign(ACT, {
     const cand = pkMatches().filter(q => !pkOnTest(q, sel, famOn) && !q.retired), picked = [], got = [], short = [];
     LEVELS.forEach(l => { const n = Math.max(0, Math.floor(+want[l] || 0)); if (!n) return;
       const pool = []; // one version of a problem at most
-      shuffle(cand.filter(q => heatOf(q) === l), Math.random).forEach(q => { if (pool.length >= n || (q.family && famOn.has(q.family))) return; pool.push(q); if (q.family) famOn.add(q.family); });
+      shuffle(cand.filter(q => heatOf(q) === l), Math.random).forEach(q => { if (pool.length >= n || (q.family && famOn.has(q.family)) || famOn.has('tw:' + twRoot(q))) return; pool.push(q); if (q.family) famOn.add(q.family); famOn.add('tw:' + twRoot(q)); });
       picked.push(...pool.map(q => q.id));
       if (pool.length) got.push(`${pool.length} ${l}`); if (pool.length < n) short.push(`${l} (${pool.length} of ${n})`); });
     if (!picked.length){ toast('No problems match those filters at that heat. Try another unit or clear a filter.', 'error'); return; }

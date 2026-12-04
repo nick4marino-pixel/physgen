@@ -788,7 +788,8 @@ Object.assign(ACT, {
 const SWAP = {q:'', all:false, kind:'same', heat:''};
 function swapCands(q){
   const sel = new Set(S.config.selected || []), t = String(SWAP.q || '').toLowerCase().trim();
-  return S.bank.filter(x => x.id !== q.id && !sel.has(x.id) && !x.retired && !(q.family && x.family === q.family)
+  const onTest = new Set(S.bank.filter(x => sel.has(x.id) && x.id !== q.id).map(twRoot)); onTest.delete(twRoot(q)); // a tweak of another question on the test would repeat its scenario
+  return S.bank.filter(x => x.id !== q.id && !sel.has(x.id) && !x.retired && !(q.family && x.family === q.family) && !onTest.has(twRoot(x))
       && (SWAP.all || (x.topic || 'General') === (q.topic || 'General'))
       && (SWAP.kind !== 'same' || x.type === q.type)
       && (!SWAP.heat || (x.level || 'medium') === SWAP.heat)

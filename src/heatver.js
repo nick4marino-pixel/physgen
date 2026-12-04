@@ -534,9 +534,11 @@ function perFit(orig, q){
 // Questions a period could use in place of one on the test: the same unit, on its level, not already on the test
 function perCands(src, P){
   const q0 = S.bank.find(x => x.id === src); if (!q0) return [];
-  const sel = new Set(S.config.selected || []), mine = perPins(S.config, P.p)[src], L = {key:P.k}, t = q0.topic || 'General';
-  return S.bank.filter(x => x.id !== src && !x.retired && (x.topic || 'General') === t && (!sel.has(x.id) || x.id === mine) && levelHas(x.courseLevels, L))
-    .map(x => ({q:x, fit:perFit(q0, x)})).sort((a, b) => (a.fit.lessonOff ? 1 : 0) - (b.fit.lessonOff ? 1 : 0) || a.fit.diffs.length - b.fit.diffs.length || String(a.q.title).localeCompare(String(b.q.title))).slice(0, 120);
+  const sel = new Set(S.config.selected || []), mine = perPins(S.config, P.p)[src], L = {key:P.k}, t = q0.topic || 'General', root = twRoot(q0);
+  // A tweak is the same scenario as its original: tweaks of this question are offered (marked tw), tweaks of another question on the test never are
+  const other = new Set(S.bank.filter(x => sel.has(x.id) && x.id !== src).map(twRoot)); other.delete(root);
+  return S.bank.filter(x => x.id !== src && !x.retired && (x.topic || 'General') === t && (!sel.has(x.id) || x.id === mine) && (!other.has(twRoot(x)) || x.id === mine) && levelHas(x.courseLevels, L))
+    .map(x => ({q:x, fit:perFit(q0, x), tw:twRoot(x) === root})).sort((a, b) => (a.fit.lessonOff ? 1 : 0) - (b.fit.lessonOff ? 1 : 0) || a.fit.diffs.length - b.fit.diffs.length || String(a.q.title).localeCompare(String(b.q.title))).slice(0, 120);
 }
 function perPinSet(p, src, id){
   const c = S.config; c.perPin = c.perPin || {}; const m = c.perPin[p] = c.perPin[p] || {};
@@ -618,7 +620,7 @@ async function perGridOpen(){
         if (b.dataset.pclear){ const c = S.config; if (c.perPin) delete c.perPin[b.dataset.pclear]; S.dirty = true; saveSoon(); redraw(); return; }
         const m = b.dataset.pa === 'shuffle' ? 'scen' : b.dataset.pa; if (b.dataset.pa === 'shuffle') S.ui.perSalt = (S.ui.perSalt || 0) + 1;
         const r = perAuto(m, S.ui.perSalt || 0, !!S.ui.perLoose); S.dirty = true; saveSoon(); redraw();
-        if (m === 'tweak') toast(r.done ? `${r.done} spot${r.done === 1 ? '' : 's'} tweaked${r.made ? `, ${r.made} by flipping left and right` : ''}${r.short ? `. ${r.short} question${r.short === 1 ? ' has' : 's have'} fewer tweaks than periods` : ''}` : 'None of these could be flipped. Use Tweak this question in a question’s menu.', r.short ? '' : 'success');
+        if (m === 'tweak') toast(perTweakMsg(r), r.short ? '' : 'success');
         if (m === 'scen') toast(r.done ? `${r.done} question${r.done === 1 ? '' : 's'} swapped${r.short ? `. ${r.short} spot${r.short === 1 ? '' : 's'} had no matching question left${S.ui.perLoose ? '' : '. Try Allow close matches'}` : ''}` : 'No matching questions left to swap in', r.short ? '' : 'success'); });
       root.addEventListener('change', e => { const t = e.target; if (!t.classList && t.id !== 'per-loose') return;
       if (t.id === 'per-loose'){ S.ui.perLoose = t.checked; return; }
@@ -682,9 +684,9 @@ function perAuto(mode, salt, loose){
   const B = perBuild(), sel = new Set(c.selected || []), rng = mulberry32(seedHash(perBase(c) + '|auto|' + (salt || 0)));
   let done = 0, short = 0, close = 0, far = 0;
   myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k); if (Pk.length < 2) return;
-    const taken = new Set();
+    const taken = new Set(); // scenarios (a question and its tweaks) already handed out in this course
     B.ids.filter(sid => B.cols[Pk[0].p].has(sid)).forEach(sid => {
-      const cands = perCands(sid, Pk[0]).filter(o => !sel.has(o.q.id) && !taken.has(o.q.id));
+      const cands = perCands(sid, Pk[0]).filter(o => !o.tw && !sel.has(o.q.id) && !taken.has(twRoot(o.q)));
       // same lesson first; with close matches allowed, a question that matches in every way but its lesson comes next
       const lessonOnly = o => o.fit.lessonOff && o.fit.diffs.length === 1;
       const ok = shuffle(cands.filter(o => o.fit.ok), rng), alt = loose ? shuffle(cands.filter(lessonOnly), rng) : [], near = loose ? cands.filter(o => !o.fit.ok && !lessonOnly(o) && o.q.type === (S.bank.find(x => x.id === sid) || {}).type) : [];
@@ -693,25 +695,32 @@ function perAuto(mode, salt, loose){
       Pk.slice(1).forEach(P => { const o = pool.shift();
         if (!o){ short++; const a = got.slice().sort((x, y) => Math.abs(perBell(P.p) - perBell(y.p)) - Math.abs(perBell(P.p) - perBell(x.p)))[0]; // the furthest period in the bell schedule
           if (a && a.id !== sid) perPinSet(P.p, sid, a.id); got.push({p:P.p, id:a ? a.id : sid}); far++; return; }
-        taken.add(o.q.id); perPinSet(P.p, sid, o.q.id); got.push({p:P.p, id:o.q.id}); done++; if (!o.fit.ok) close++; });
+        taken.add(twRoot(o.q)); perPinSet(P.p, sid, o.q.id); got.push({p:P.p, id:o.q.id}); done++; if (!o.fit.ok) close++; });
     }); });
   return {done, short, close, far};
 }
 // Same questions, tweaked: in each course, periods in bell order take turns through each question and its tweaks,
 // so periods next to each other never get the same one. A question with no tweak gets flipped left and right when that's safe.
 function perTweak(){
-  const c = S.config, Ps = perList(), B = perBuild(); let done = 0, made = 0, short = 0;
+  const c = S.config, Ps = perList(), B = perBuild(); let done = 0, made = 0, lib = 0, short = 0;
   myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k).sort((a, b) => perBell(a.p) - perBell(b.p)); if (Pk.length < 2) return;
     B.ids.forEach(sid => { const it = B.cols[Pk[0].p].get(sid); if (!it) return;
       const q = S.bank.find(x => x.id === it.id); if (!q) return;
       let vs = [q].concat(twOf(q.id));
+      if (vs.length < Pk.length){ const add = twLibAdd(q, Pk.length - vs.length); vs = vs.concat(add); lib += add.length; }   // built-in tweaks first: they change the physics, not just the picture
       if (vs.length < 2 && !twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror')){ const m = twMirror(q); S.bank.splice(S.bank.indexOf(q) + 1, 0, m); vs.push(m); made++; }
       if (vs.length < 2){ short++; return; }
       Pk.forEach((P, i) => { const v = vs[i % vs.length]; if (v.id !== sid) { perPinSet(P.p, sid, v.id); done++; } });
       if (Pk.length > vs.length) short++;
     }); });
-  c.perMode = 'tweak'; if (made) afterBankChange(false);
-  return {done, made, short};
+  c.perMode = 'tweak'; if (made || lib) afterBankChange(false);
+  return {done, made, lib, short};
+}
+// What Same questions, tweaked did, in one line
+function perTweakMsg(r, all){
+  if (!r.done && !r.made && !r.lib) return 'None of these questions has a built-in tweak or can be flipped. Make tweaks with Tweak this question (in each question’s menu).';
+  const how = [r.lib ? `${r.lib} built-in tweak${r.lib === 1 ? '' : 's'} added to your bank` : '', r.made ? `${r.made} by flipping left and right` : ''].filter(Boolean).join(', ');
+  return `${r.done} spot${r.done === 1 ? '' : 's'} tweaked${all ? ' across your periods' : ''}${how ? ` (${how})` : ''}${r.short ? `. ${r.short} question${r.short === 1 ? ' has' : 's have'} fewer tweaks than periods: make more with Tweak this question` : ''}`;
 }
 // Where a period falls in the day (Courses I teach lists the periods in bell order)
 function perBell(p){ const order = ppPers(S.meta && S.meta.periods), x = String(p).replace(/^Period\s+/i, ''), i = order.indexOf(x); return i >= 0 ? i : (parseFloat(x) || 99); }
@@ -811,7 +820,7 @@ async function perBuildDialog(){
   else c.perMode = 'scen';
   afterCfgChange(true);
   if (r.mode === 'tweak' && r.twai && typeof twFillAI === 'function' && twNeeds().size){ await twFillAI(); }
-  else if (r.mode === 'tweak') toast(res.done || res.made ? `${res.done} spot${res.done === 1 ? '' : 's'} tweaked across your periods${res.made ? `, ${res.made} by flipping left and right` : ''}${res.short ? `. ${res.short} question${res.short === 1 ? ' has' : 's have'} fewer tweaks than periods: make more with Tweak this question` : ''}` : 'None of these questions could be flipped. Make tweaks with Tweak this question (in each question’s menu).', res.short ? '' : 'success');
+  else if (r.mode === 'tweak') toast(perTweakMsg(res, true), res.short ? '' : 'success');
   if (r.mode === 'scen' && res.short) toast(`${res.short} spot${res.short === 1 ? '' : 's'} had no matching question left, so those periods share a scenario with new numbers`, '');
   if (r.go === 'check') perGridOpen(); else perPrintCheck();
 }
@@ -845,16 +854,17 @@ const bpUnitOf = (l, qs) => ((qs || S.bank).find(q => qLesson(q) === l) || {}).t
 // Pick questions for one course: each row's standard, on the course's level, the heat mix first, then points closest to the target
 function bpPick(rows, k, unit, rng, avoid){
   const L = {key:k}, used = new Set(avoid || []), out = [], short = [];
+  const kin = (a, b) => (a.family && a.family === b.family) || twRoot(a) === twRoot(b); // another version or a tweak of the same problem
   rows.forEach(r => { const per = r.n ? r.pts / r.n : 0;
     const pool = S.bank.filter(q => !q.retired && !q.draft && levelHas(q.courseLevels, L) && bpHas(q, r) && (!unit || (q.topic || 'General') === unit));
     const row = [], slots = []; BP_HEATS.forEach(h => { for (let i = 0; i < (+r.heat[h] || 0); i++) slots.push(h); }); while (slots.length < r.n) slots.push('');
-    slots.slice(0, r.n).forEach(h => { const free = shuffle(pool.filter(q => !used.has(q.id) && (!q.family || !out.some(x => x.family === q.family))), rng);
+    slots.slice(0, r.n).forEach(h => { const free = shuffle(pool.filter(q => !used.has(q.id) && !out.some(x => kin(x, q))), rng);
       const best = list => list.sort((a, b) => Math.abs(questionPoints(a) - per) - Math.abs(questionPoints(b) - per))[0];
       const q = best(free.filter(q => !h || heatLv(q) === h)) || best(free);
       if (q){ used.add(q.id); out.push(q); row.push(q); } else short.push(bpName(r)); });
     // then swap within the same heat to land on the row's points
     for (let it = 0; it < 40; it++){ const tot = row.reduce((a, q) => a + questionPoints(q), 0), gap = r.pts - tot; if (!gap) break; let best = null;
-      row.forEach((q, i) => pool.forEach(x => { if (used.has(x.id) || heatLv(x) !== heatLv(q) || (x.family && out.some(y => y !== q && y.family === x.family))) return;
+      row.forEach((q, i) => pool.forEach(x => { if (used.has(x.id) || heatLv(x) !== heatLv(q) || out.some(y => y !== q && kin(y, x))) return;
         const d = Math.abs(gap - (questionPoints(x) - questionPoints(q))); if (d < Math.abs(gap) && (!best || d < best.d)) best = {i, x, d}; }));
       if (!best) break; const old = row[best.i]; used.delete(old.id); used.add(best.x.id); row[best.i] = best.x; out[out.indexOf(old)] = best.x; } });
   return {qs:out, short};
