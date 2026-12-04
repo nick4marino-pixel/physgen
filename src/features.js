@@ -13,7 +13,7 @@ function topicList(pool){
 }
 function topicPickHTML(pool, cls, checked){
   const cnt = t => pool.filter(q => (q.topic || 'General') === t).length;
-  return `<fieldset class="fld"><legend class="fld-l">Topics <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.${cls}'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid sm:grid-cols-2 gap-x-3 gap-y-1" style="max-height:30vh;overflow:auto">${topicList(pool).map(t => `<div class="lsn-u"><label class="tog"><input type="checkbox" class="${cls}" value="${esc(t)}"${checked && checked.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">${cnt(t)}</span></span></label>${lessonPickHTML(t, pool, cls)}</div>`).join('')}</div></fieldset>`;
+  return `<fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.${cls}'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid sm:grid-cols-2 gap-x-3 gap-y-1" style="max-height:30vh;overflow:auto">${topicList(pool).map(t => `<div class="lsn-u"><label class="tog"><input type="checkbox" class="${cls}" value="${esc(t)}"${checked && checked.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">${cnt(t)}</span></span></label>${lessonPickHTML(t, pool, cls)}</div>`).join('')}</div></fieldset>`;
 }
 
 /* Retakes: each chosen question becomes its own page with new numbers.
@@ -139,7 +139,7 @@ async function studyGuideDialog(units){
       const o = {title:$('#sg-title', root).value.trim().replace(/:\s*$/, '') || 'Study guide', topics:$$('.sg-t', root).filter(c => c.checked).map(c => c.value), types:$$('.sg-ty', root).filter(c => c.checked).map(c => c.value), req:$('#sg-req', root).value.trim(), ans:$('#sg-ans', root).value, level:($('#sg-lv', root) || {}).value || '', lv:{}, lessons:lessonPickRead(root, 'sg-t')};
       LEVELS.forEach(l => { o.lv[l] = {n:Math.max(0, +$('#sg-n-' + l, root).value || 0), k:Math.max(0, +$('#sg-k-' + l, root).value || 0)}; });
       if (!o.topics.length){ toast('Pick at least one topic', 'error'); return false; }
-      if (lessonPickEmpty(o.lessons, o.topics)){ toast(`Pick at least one lesson in ${lessonPickEmpty(o.lessons, o.topics)}`, 'error'); return false; }
+      if (lessonPickEmpty(o.lessons, o.topics)){ toast(`Pick at least one topic in ${lessonPickEmpty(o.lessons, o.topics)}`, 'error'); return false; }
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
       if (!LEVELS.some(l => o.lv[l].n)){ toast('Ask for at least one problem', 'error'); return false; }
       return o; }}]});
@@ -215,7 +215,7 @@ function bellRead(root, how){
   const topics = $$('.bl-t', root).filter(c => c.checked).map(c => c.value);
   if (!topics.length){ toast('Pick at least one unit', 'error'); return false; }
   const lessons = lessonPickRead(root, 'bl-t'), empty = lessonPickEmpty(lessons, topics);
-  if (empty){ toast(`Pick at least one lesson in ${empty}`, 'error'); return false; }
+  if (empty){ toast(`Pick at least one topic in ${empty}`, 'error'); return false; }
   return {how, n:+$('#bl-n', root).value || 3, k:$('#bl-k', root).value, topics, lessons};
 }
 Object.assign(ACT, {

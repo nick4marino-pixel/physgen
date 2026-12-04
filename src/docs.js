@@ -110,7 +110,7 @@ async function docNewDialog(type, units){
         levels:$$('.dn-lv', root).filter(c => c.checked).map(c => c.value), ans:isHw ? $('#dn-ans', root).value : 'none', look:$('#dn-look', root).value,
         versions:isHw ? 1 : +(($('#dn-v [aria-pressed="true"]', root) || {dataset:{n:2}}).dataset.n) || 2, level:($('#dn-lv', root) || {}).value || ''};
       if (!o.topics.length){ toast('Pick at least one unit', 'error'); return false; }
-      o.lessons = lessonPickRead(root, 'dn-t'); if (lessonPickEmpty(o.lessons, o.topics)){ toast(`Pick at least one lesson in ${lessonPickEmpty(o.lessons, o.topics)}`, 'error'); return false; }
+      o.lessons = lessonPickRead(root, 'dn-t'); if (lessonPickEmpty(o.lessons, o.topics)){ toast(`Pick at least one topic in ${lessonPickEmpty(o.lessons, o.topics)}`, 'error'); return false; }
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
       return o; }}]});
   if (!r) return;
@@ -135,7 +135,7 @@ async function docReviewDialog(){
     body:`<div class="grid gap-3">
       ${F('Title', `<input class="inp" id="rv-title" value="${esc('Review: ' + (S.config.title || 'Test'))}">`)}
       <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
-        <label class="tog items-start"><input type="radio" name="rv-m" value="similar" checked><span><b>Similar questions</b><span class="help" style="display:block">For each test question, a different question from your bank with the same topic and type (and lesson or standard when possible). Students practice the skills without seeing the test.</span></span></label>
+        <label class="tog items-start"><input type="radio" name="rv-m" value="similar" checked><span><b>Similar questions</b><span class="help" style="display:block">For each test question, a different question from your bank with the same topic and type (and topic or standard when possible). Students practice the skills without seeing the test.</span></span></label>
         <label class="tog items-start"><input type="radio" name="rv-m" value="same"><span><b>The same questions with new numbers</b><span class="help" style="display:block">A practice test. Calculations get new numbers; other questions repeat as written.</span></span></label></div></fieldset>
       <div class="grid sm:grid-cols-2 gap-3">${F('Extra practice per test question', `<select class="inp" id="rv-x"><option value="1">1 (same length as the test)</option><option value="2">2</option></select>`)}${F('Answers at the back', `<select class="inp" id="rv-ans"><option value="worked">Answers with worked solutions</option><option value="answers">Final answers only</option><option value="none">No answers</option></select>`)}</div>
       <p class="help m-0">The test stays as it is. The review opens in the generator, and both are kept in your library.</p></div>`,
@@ -150,8 +150,8 @@ async function docReviewDialog(){
     for (let k = 0; k < r.x; k++){
       if (r.mode === 'same' && k === 0 && qPrac(q)){ picked.push(q.id); taken.add(q.id); continue; }
       const cands = S.bank.filter(x => !x.retired && qPrac(x) && !onTest.has(x.id) && !taken.has(x.id) && x.type === q.type && (x.topic || '') === (q.topic || ''));
-      const st = stdSet(q), best = cands.filter(x => [...stdSet(x)].some(s => st.has(s))), ql = qLesson(q), sameL = ql ? cands.filter(x => qLesson(x) === ql) : [];
-      const pool = sameL.length ? sameL : best.length ? best : cands; // same lesson first, then same standard
+      const st = stdSet(q), best = cands.filter(x => [...stdSet(x)].some(s => st.has(s))), sameL = qTopics(q).length ? cands.filter(x => topicsOverlap(q, x)) : [];
+      const pool = sameL.length ? sameL : best.length ? best : cands; // a shared topic first, then the same standard
       if (pool.length){ const n = pool[Math.floor(Math.random() * pool.length)]; picked.push(n.id); taken.add(n.id); }
       else if (!taken.has(q.id) && qPrac(q)){ picked.push(q.id); taken.add(q.id); reused++; }
     }

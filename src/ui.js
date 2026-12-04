@@ -282,7 +282,7 @@ window.addEventListener('popstate', () => {
 let BANK_SIG = '';
 // Section tabs switch as the mouse goes down, not when it comes back up: it feels instant
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-act="ws"]'); if (!b || e.button !== 0 || e.pointerType === 'touch' || b.disabled) return; b._pd = Date.now(); setWs(b.dataset.ws); });
-function bankSig(){ try { const d = S.diagrams || []; return seedHash(JSON.stringify(S.bank)) + '|' + JSON.stringify([S.ui.selId, S.ui.search, S.ui.ftype, S.ui.ftopic, S.ui.flevel, S.ui.fuse, S.ui.qgroup, S.ui.qsort, S.ui.qcol, S.config.selected, S.config.levelSet, S.config.courseLevel, (S.history || []).length, S.meta.courses, S.meta.homeCourse, S.meta.courseUnits, S.meta.perCourse, (S.meta.ai || {}).provider, d.length, d.reduce((a, x) => String(x.updated || '') > a ? String(x.updated) : a, ''), S.ui.simple, COURSE_LEVELS.length]); } catch { return String(Math.random()); } }
+function bankSig(){ try { const d = S.diagrams || []; return seedHash(JSON.stringify(S.bank)) + '|' + JSON.stringify([S.ui.selId, S.ui.search, S.ui.ftype, S.ui.ftopic, S.ui.ftpc, S.ui.flevel, S.ui.fuse, S.ui.qgroup, S.ui.qsort, S.ui.qcol, S.config.selected, S.config.levelSet, S.config.courseLevel, (S.history || []).length, S.meta.courses, S.meta.homeCourse, S.meta.courseUnits, S.meta.perCourse, (S.meta.ai || {}).provider, d.length, d.reduce((a, x) => String(x.updated || '') > a ? String(x.updated) : a, ''), S.ui.simple, COURSE_LEVELS.length]); } catch { return String(Math.random()); } }
 function setWs(ws){
   const prevWs = S.ui.ws; if (prevWs === 'bank' && ws !== 'bank' && !ED.q) BANK_SIG = bankSig();
   if (prevWs !== ws){ const el = $('#ws-' + ws); if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches){ el.classList.remove('ws-in'); void el.offsetWidth; el.classList.add('ws-in'); } }
@@ -339,36 +339,38 @@ function hideFieldbarSoon(){ setTimeout(() => { const a = document.activeElement
 function renderFilters(){
   const topics = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].sort(unitSort);
   $('#f-type').innerHTML = `<option value="">All types</option>` + TYPES.map(t => `<option value="${t}"${S.ui.ftype === t ? ' selected' : ''}>${TYPE_LABEL[t]}</option>`).join('') + `<option value="graph"${S.ui.ftype === 'graph' ? ' selected' : ''}>Graphing (lab data)</option>`;
-  if (S.ui.ftopic && !topics.includes(S.ui.ftopic)) S.ui.ftopic = '';
-  $('#f-topic').innerHTML = `<option value="">All topics</option>` + topics.map(t => `<option value="${esc(t)}"${S.ui.ftopic === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
+  if (S.ui.ftopic && !topics.includes(S.ui.ftopic)){ S.ui.ftopic = ''; S.ui.ftpc = ''; }
+  $('#f-topic').innerHTML = `<option value="">All units</option>` + topics.map(t => `<option value="${esc(t)}"${S.ui.ftopic === t ? ' selected' : ''}>${esc(t)}</option>`).join('');
   $('#f-level').innerHTML = `<option value="">All levels</option>` + LEVELS.map(l => `<option value="${l}"${S.ui.flevel === l ? ' selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('') + `<option value="none"${S.ui.flevel === 'none' ? ' selected' : ''}>No level</option>`;
+  renderTopicFilter();
   const fu = $('#f-use'); if (fu) fu.innerHTML = [['', 'Tests and practice'], ['test', 'Tests only'], ['prac', 'Practice (everything)']].map(([v, l]) => `<option value="${v}"${(S.ui.fuse || '') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-search').value = S.ui.search || '';
-  $('#q-group').innerHTML = [['topic', 'Topic'], ['lesson', 'Lesson'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['use', 'Tests or practice']].concat(COURSE_LEVELS.some(([k]) => COURSES[k] && COURSES[k].ap) ? [['ap', 'AP unit']] : [], [['none', 'None']]).map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
+  $('#q-group').innerHTML = [['topic', 'Unit'], ['lesson', 'Topic in unit'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['use', 'Tests or practice']].concat(COURSE_LEVELS.some(([k]) => COURSES[k] && COURSES[k].ap) ? [['ap', 'AP unit']] : [], [['none', 'None']]).map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-sort').innerHTML = [['', 'Sort: bank order'], ['title', 'Sort: title A–Z'], ['pts', 'Sort: most points'], ['level', 'Sort: heat, mild first']].map(([v, l]) => `<option value="${v}"${(S.ui.qsort || '') === v ? ' selected' : ''}>${l}</option>`).join('');
 }
 function filteredBank(){
   const s = (S.ui.search || '').toLowerCase();
-  return S.bank.filter(q => (!S.ui.ftype || (S.ui.ftype === 'graph' ? !!(q.data && q.data.on) : q.type === S.ui.ftype)) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !heatOf(q) : heatOf(q) === S.ui.flevel)) && (!S.ui.fuse || (S.ui.fuse === 'test') === qTest(q)) &&
-    (!s || [q.title, q.topic, q.stem, q.standards, q.chapters, q.from && q.from.by, qLesson(q)].join(' ').toLowerCase().includes(s)));
+  return S.bank.filter(q => (!S.ui.ftype || (S.ui.ftype === 'graph' ? !!(q.data && q.data.on) : q.type === S.ui.ftype)) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && topicFilterPass(q) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !heatOf(q) : heatOf(q) === S.ui.flevel)) && (!S.ui.fuse || (S.ui.fuse === 'test') === qTest(q)) &&
+    (!s || [q.title, q.topic, q.stem, q.standards, q.chapters, q.from && q.from.by, qTopics(q).join(' ')].join(' ').toLowerCase().includes(s)));
 }
 const plainText = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\[\[([\s\S]*?)\]\]/g, '___').replace(/\s+/g, ' ').trim();
 const markHit = (text, q) => { const e = esc(text); if (!q) return e; const i = text.toLowerCase().indexOf(q); if (i < 0) return e; return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); };
 const apUnitLine = q => { const a = apUnitsOf(q.topic || '', apKeysMine()); return a.length ? `<p class="help m-0 -mt-1 ap-units"><b>AP:</b> ${a.map(x => esc(`${COURSES[x.k].short}, Unit ${x.n}: ${x.name}`)).join('; ')}</p>` : ''; };
 const apKeysMine = () => COURSE_LEVELS.map(x => x[0]).filter(k => COURSES[k] && COURSES[k].ap);
 const apOrder = () => apKeysMine().flatMap(k => COURSES[k].ap_units.map(u => `${COURSES[k].short}, Unit ${u[0]}: ${u[1]}`));
-function qGroupKey(q, g){ if (g === 'lesson') return `${q.topic || 'No topic'} · ${qLesson(q) || 'No lesson'}`; if (g === 'ap'){ const a = apUnitsOf(q.topic || '', apKeysMine())[0]; return a ? `${COURSES[a.k].short}, Unit ${a.n}: ${a.name}` : 'No AP unit'; } if (g === 'use') return qTest(q) ? 'Tests only' : 'Practice and tests'; if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
+function qGroupKey(q, g){ if (g === 'lesson') return `${q.topic || 'General'} · ${qLesson(q) || 'No topic'}`; if (g === 'ap'){ const a = apUnitsOf(q.topic || '', apKeysMine())[0]; return a ? `${COURSES[a.k].short}, Unit ${a.n}: ${a.name}` : 'No AP unit'; } if (g === 'use') return qTest(q) ? 'Tests only' : 'Practice and tests'; if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
 function qItemHTML(q, g, srch){
   const pts = questionPoints(q), im = q.image || {}, prev = plainText(q.stem);
   const fam = famSize(q), flags = (qTest(q) ? '<span class="chip chip-test" title="Only the test generator uses this question">Tests only</span>' : '') + (fam > 1 ? `<span class="chip chip-fam" title="${fam} versions of this problem: mild, medium or spicy">${ico('pepper', 11)}${fam}</span>` : '') + (q.from ? `<span class="chip chip-from" title="Shared by ${esc(fromName(q.from))}${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}">${ico('users', 11)}${esc(fromName(q.from).length > 18 ? fromName(q.from).slice(0, 17) + '…' : fromName(q.from))}</span>` : '') + (flagCount(q.id) ? `<span class="chip chip-flag" title="${flagCount(q.id)} open mistake report${flagCount(q.id) === 1 ? '' : 's'} from students">${ico('flag', 11)}${flagCount(q.id)}</span>` : '') + (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
     + (im.mode === 'template' || im.mode === 'graph' || im.mode === 'bars' ? '<span class="qic" title="Live diagram" aria-label="Live diagram">' + ico('diagram', 13) + '</span>' : (im.mode === 'upload' || im.mode === 'url') && im.src ? '<span title="Has a picture" aria-label="Has a picture" class="qic">' + ico('image', 13) + '</span>' : '');
-  return `<button class="qitem" data-act="sel-q" data-id="${esc(q.id)}" aria-current="${q.id === S.ui.selId}" tabindex="${q.id === S.ui.selId ? 0 : -1}">
+  return `<button class="qitem${BSEL ? ' bsel' : ''}" data-act="sel-q" data-id="${esc(q.id)}" aria-current="${q.id === S.ui.selId}"${BSEL ? ` aria-pressed="${BSEL.has(q.id)}"` : ''} tabindex="${q.id === S.ui.selId ? 0 : -1}">
     <span class="qt">${markHit(q.title || 'Untitled question', srch)}</span>${prev ? `<span class="qprev">${markHit(prev.length > 140 ? prev.slice(0, 140) + '…' : prev, srch)}</span>` : ''}
-    <span class="qmeta">${g !== 'type' ? `<span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span>` : ''}${g !== 'topic' && q.topic ? `<span>${esc(q.topic)}</span>` : ''}${g !== 'level' && heatOf(q) ? `<span class="heat" title="${LEVEL_LABEL[heatOf(q)]}${heatByStudents(q) ? ' (from student ratings)' : ''}" aria-label="${LEVEL_LABEL[heatOf(q)]}">${LEVEL_ICON[heatOf(q)]}</span>` : ''}${flags}<span class="pts">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</span></span></button>`;
+    <span class="qmeta">${g !== 'type' ? `<span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span>` : ''}${g !== 'topic' && q.topic ? `<span>${esc(q.topic)}</span>` : ''}${qTopicChips(q)}${g !== 'level' && heatOf(q) ? `<span class="heat" title="${LEVEL_LABEL[heatOf(q)]}${heatByStudents(q) ? ' (from student ratings)' : ''}" aria-label="${LEVEL_LABEL[heatOf(q)]}">${LEVEL_ICON[heatOf(q)]}</span>` : ''}${flags}<span class="pts">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</span></span></button>`;
 }
 function renderSidebar(){
+  renderBulkBar();
   let list = filteredBank(); const g = S.ui.qgroup || 'topic', srch = (S.ui.search || '').toLowerCase().trim(), sort = S.ui.qsort || '';
-  const nf = ['ftype', 'ftopic', 'flevel', 'fuse'].filter(k => S.ui[k]).length; const fc = $('#q-fcount'); if (fc) fc.textContent = nf ? String(nf) : ''; const cl = $('#q-clear'); if (cl) cl.hidden = !nf;
+  const nf = ['ftype', 'ftopic', 'ftpc', 'flevel', 'fuse'].filter(k => S.ui[k]).length; const fc = $('#q-fcount'); if (fc) fc.textContent = nf ? String(nf) : ''; const cl = $('#q-clear'); if (cl) cl.hidden = !nf;
   if (sort === 'title') list = list.slice().sort((a, b) => String(a.title).localeCompare(String(b.title)));
   else if (sort === 'pts') list = list.slice().sort((a, b) => questionPoints(b) - questionPoints(a));
   else if (sort === 'level') list = list.slice().sort((a, b) => LEVELS.indexOf(heatOf(a)) - LEVELS.indexOf(heatOf(b)));
@@ -377,8 +379,9 @@ function renderSidebar(){
   if (!list.length){ box.innerHTML = `<p class="help p-3">No questions match. Clear the search or filters, or add a new question.</p>`; return; }
   if (g === 'none'){ box.innerHTML = `<div class="qgrp-body">${list.map(q => qItemHTML(q, g, srch)).join('')}</div>`; }
   else {
-    const groups = new Map(); list.forEach(q => { const k = qGroupKey(q, g); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
-    let keys = [...groups.keys()]; if (g === 'lesson'){ const rk = k => { const q = groups.get(k)[0]; return [unitRank(q.topic || 'No topic'), lessonRank(q.topic, qLesson(q))]; }; keys.sort((a, b) => { const x = rk(a), y = rk(b); return x[0] - y[0] || String(groups.get(a)[0].topic || '').localeCompare(String(groups.get(b)[0].topic || '')) || x[1] - y[1] || a.localeCompare(b); }); } else if (g === 'ap'){ const o = apOrder().concat('No AP unit'); keys.sort((a, b) => o.indexOf(a) - o.indexOf(b)); } else if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => (g === 'src' ? (b === 'Your questions') - (a === 'Your questions') : 0) || /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
+    // grouped by topic, a question with two topics is listed under both
+    const groups = new Map(), gT = new Map(); list.forEach(q => { (g === 'lesson' ? (qTopics(q).length ? qTopics(q) : ['']) : [null]).forEach(t => { const k = t === null ? qGroupKey(q, g) : `${q.topic || 'General'} · ${t || 'No topic'}`; if (!groups.has(k)){ groups.set(k, []); gT.set(k, t); } groups.get(k).push(q); }); });
+    let keys = [...groups.keys()]; if (g === 'lesson'){ const rk = k => { const q = groups.get(k)[0]; return [unitRank(q.topic || 'No topic'), lessonRank(q.topic, gT.get(k))]; }; keys.sort((a, b) => { const x = rk(a), y = rk(b); return x[0] - y[0] || String(groups.get(a)[0].topic || '').localeCompare(String(groups.get(b)[0].topic || '')) || x[1] - y[1] || a.localeCompare(b); }); } else if (g === 'ap'){ const o = apOrder().concat('No AP unit'); keys.sort((a, b) => o.indexOf(a) - o.indexOf(b)); } else if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => (g === 'src' ? (b === 'Your questions') - (a === 'Your questions') : 0) || /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
     let otherAt = g === 'topic' && MY_UNITS.size ? keys.findIndex(k => unitRank(k) >= 2000) : -1;
     box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, oth = gi === otherAt ? '<div class="qg-other">Not in your courses</div>' : '', open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
       return oth + `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}${(() => { if (g === 'use') return ''; const nt = groups.get(k).filter(qTest).length; return nt ? `<span class="qg-use" title="${nt} for tests only, ${groups.get(k).length - nt} for practice and tests">${nt} test · ${groups.get(k).length - nt} practice</span>` : ''; })()}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
@@ -499,7 +502,7 @@ function editorCardsHTML(q, inline){
     ${F('Title (for your bank and the key)', I('title', q.title, 'id="ed-title"'))}
     <div class="grid sm:grid-cols-[1.2fr_1.2fr_.6fr] gap-3">
       ${F('Type', SEL('type', q.type, TYPES.map(t => [t, TYPE_LABEL[t]]), 'data-rerender'))}
-      ${F('Topic', I('topic', q.topic, 'list="topic-list"'))}
+      ${F('Unit', I('topic', q.topic, 'list="topic-list"'))}
       ${F('Points', partPts ? `<input class="inp" value="${fmtNum(questionPoints(q))}" disabled title="The total of the parts. Change points on each part.">` : N('points', q.points, 'min="0"'))}
     </div>
     <div class="grid sm:grid-cols-[1fr_1.4fr] gap-3">
@@ -509,7 +512,7 @@ function editorCardsHTML(q, inline){
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>${apUnitLine(q)}
     ${heatNoteHTML(q)}
     ${heatVerHTML(q)}
-    <div class="grid sm:grid-cols-2 gap-3">${F('Lesson in this unit', lessonInputHTML(q, S.bank))}${F('Textbook chapter (optional)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}</div>
+    ${topicFieldHTML(q)}${F('Textbook chapter (optional)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
     <datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
     ${useHTML(q)}
@@ -678,9 +681,9 @@ function basicsInlineHTML(q, topics, partPts){
       ${F('Type', SEL('type', q.type, TYPES.map(t => [t, TYPE_LABEL[t]]), 'data-rerender'))}
       ${F('Heat level', SEL('level', q.level, [['','Not set'],['mild','Mild'],['medium','Medium'],['spicy','Spicy']]))}
     </div>
-    <div class="grid grid-cols-2 gap-2">${F('Title (for your bank and the key)', I('title', q.title))}${F('Topic', I('topic', q.topic, 'list="topic-list"'))}</div>
+    <div class="grid grid-cols-2 gap-2">${F('Title (for your bank and the key)', I('title', q.title))}${F('Unit', I('topic', q.topic, 'list="topic-list"'))}</div>
     <div class="grid grid-cols-[1.4fr_1fr] gap-2">${F('PA STEELS standards', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}${F('Textbook chapter', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6"'))}</div>
-    ${F('Lesson in this unit', lessonInputHTML(q, S.bank))}
+    ${topicFieldHTML(q)}
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>${apUnitLine(q)}<datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${heatNoteHTML(q)}
     ${useHTML(q)}
@@ -902,7 +905,7 @@ function tbLevelHTML(){
   const it = (k, l, h) => `<button role="menuitemradio" aria-checked="${cur === k}" data-act="tb-lvl" data-k="${k}"><b>${cur === k ? '✓ ' : ''}${esc(l)}</b>${h ? `<span class="help">${esc(h)}</span>` : ''}</button>`;
   return `<details class="menu tb-lvl"><summary class="btn sm" aria-haspopup="menu" title="Which class level this ${dn} prints for, and the level tools">${esc(cur ? nm(cur) + ' level' : 'All levels')} <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
     <div class="menu-h">Print this ${dn} for</div>${it('', 'All levels', 'Every part, no level hints')}${COURSE_LEVELS.map(([k]) => it(k, nm(k), 'Its own numbers, key and grades')).join('')}
-    <div class="menu-h">Level tools</div><button role="menuitem" data-act="bp-open"><b>Test blueprint…</b><span class="help">Standards or lessons, points and heat once; filled for each course</span></button><button role="menuitem" data-act="lvc-doc"><b>Compare levels…</b><span class="help">Every level side by side; change parts and questions</span></button>${typeof perList === 'function' && perList().length ? '<button role="menuitem" data-act="per-grid"><b>Compare periods…</b><span class="help">Each period’s questions and versions side by side</span></button>' : ''}<button role="menuitem" data-act="every-course"><b>Every course…</b><span class="help">Save a copy for each course you teach</span></button><button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, units and periods</span></button></div></details>`;
+    <div class="menu-h">Level tools</div><button role="menuitem" data-act="bp-open"><b>Test blueprint…</b><span class="help">Standards or topics, points and heat once; filled for each course</span></button><button role="menuitem" data-act="lvc-doc"><b>Compare levels…</b><span class="help">Every level side by side; change parts and questions</span></button>${typeof perList === 'function' && perList().length ? '<button role="menuitem" data-act="per-grid"><b>Compare periods…</b><span class="help">Each period’s questions and versions side by side</span></button>' : ''}<button role="menuitem" data-act="every-course"><b>Every course…</b><span class="help">Save a copy for each course you teach</span></button><button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, units and periods</span></button></div></details>`;
 }
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
@@ -1258,13 +1261,13 @@ const ACT = {
   'q-lvc':() => { const q = curQ(); if (q) lvcOpen({ids:[q.id], noun:'tests', title:q.title || 'This question'}); },
   'q-lvl':b => { const q = curQ(); if (!q) return; const a = toggleLvl(q.courseLevels, b.dataset.l); if (!a) return; q.courseLevels = a; afterBankChange(true); },
   'part-lvl':b => { const q = curQ(); if (!q || !q.parts) return; const p = q.parts[+b.dataset.i]; const a = toggleLvl(p.levels, b.dataset.l); if (!a) return; p.levels = a; afterBankChange(true); },
-  'sel-q':b => { const keep = document.activeElement === b; selectQ(b.dataset.id, keep); },
+  'sel-q':b => { if (BSEL){ bselToggle(b.dataset.id); return; } const keep = document.activeElement === b; selectQ(b.dataset.id, keep); },
   'q-step':b => stepQ(+b.dataset.d),
   'q-group-toggle':b => { S.ui.qcol = isObj(S.ui.qcol) ? S.ui.qcol : {}; const k = b.dataset.k; if (S.ui.qcol[k]) delete S.ui.qcol[k]; else S.ui.qcol[k] = 1; renderSidebar(); saveSoon(); const nb = $(`#q-list .qgroup[data-k="${CSS.escape(k)}"]`); if (nb) nb.focus(); },
   'q-collapse-all':() => { const g = S.ui.qgroup || 'topic', ks = $$('#q-list .qgroup').map(b => b.dataset.k); const anyOpen = $$('#q-list .qgroup[aria-expanded=true]').length; S.ui.qcol = {}; if (anyOpen) ks.forEach(k => { S.ui.qcol[k] = 1; }); renderSidebar(); saveSoon(); },
-  'q-clear-filters':() => { S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; S.ui.fuse = ''; renderFilters(); renderSidebar(); saveSoon(); },
-  'add-q':() => { const q = newQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); const t = $('#ed-title'); if (t){ t.focus(); t.select(); } toast('Question added'); },
-  'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); delete c.from; delete c.family; if (typeof q.lesson !== 'string' && qLesson(q)) c.lesson = qLesson(q); c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
+  'q-clear-filters':() => { S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; S.ui.flevel = ''; S.ui.fuse = ''; renderFilters(); renderSidebar(); saveSoon(); },
+  'add-q':() => { const q = newQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; afterBankChange(true); const t = $('#ed-title'); if (t){ t.focus(); t.select(); } toast('Question added'); },
+  'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); delete c.from; delete c.family; if (!qTopicsOwn(q) && qTopics(q).length) qSetTopics(c, qTopics(q)); c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
   'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); if (q.twistOf && typeof twGoneNote === 'function') twGoneNote([q.id], true); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
   'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
   'add-wordvar':() => listOp('vars', 'add', 0, n => ({name:'w' + (n + 1), kind:'word', words:'larger | smaller', follows:'', min:'', max:'', step:'', decimals:'', unit:''})),
@@ -1336,7 +1339,7 @@ const ACT = {
   'import-json':() => importDialog(),
   'reset-bank':async () => { const n = sampleBank().length; if (!await confirmBox('Reset to the sample bank?', `This replaces your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} with the ${n} sample questions and resets the exam setup. Presets are kept. You can undo this right after, and PhysGen saves a restore point first.`, 'Reset', true)) return; S.bank = sampleBank().map(normalizeQuestion); S.config = defaultConfig(S.bank); S.ui.selId = S.bank[0].id; afterBankChange(true); regen(); if (S.ui.ws === 'gen') renderGen(); toast('Sample bank restored', 'success'); },
   'gw-toggle':() => { if (GW.open) gwClose(true); else { GW.open = true; genWarnUI(true); } },
-  'go-q':b => { gwClose(false); S.ui.selId = b.dataset.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; S.ui.qScrollSel = true; const q = curQ(); if (q && S.ui.qcol){ const g = S.ui.qgroup || 'topic'; delete S.ui.qcol[g + ':' + qGroupKey(q, g)]; } setWs('bank'); renderFilters(); },
+  'go-q':b => { gwClose(false); S.ui.selId = b.dataset.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; S.ui.flevel = ''; S.ui.qScrollSel = true; const q = curQ(); if (q && S.ui.qcol){ const g = S.ui.qgroup || 'topic'; delete S.ui.qcol[g + ':' + qGroupKey(q, g)]; } setWs('bank'); renderFilters(); },
   'cfg-tab':b => { S.ui.tab = b.dataset.tab; renderCfg(); saveSoon(); },
   'cfg-set':b => { setPath(S.config, b.dataset.path, b.dataset.v); afterCfgChange(true); },
   'set-versions':b => { const c = S.config, n = +b.dataset.n; if (c.period){ c.perVer = c.perVer || {}; if (n === +c.versions) delete c.perVer[c.period]; else c.perVer[c.period] = n; } else c.versions = n; afterCfgChange(true); },
@@ -1398,7 +1401,7 @@ async function importDialog(){
   if (!await confirmBox('Replace your whole bank?', `Your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} will be replaced by the ${r.qs.length} in the file. You can undo this right after, and PhysGen saves a restore point first.`, 'Replace my bank', true)) return;
   S.bank = r.qs; S.config.selected = r.qs.map(q => q.id); S.config.assign = {};
   (r.pay.drawings || []).forEach(d => { if (d && d.id && !(S.diagrams || []).some(x => x.id === d.id)) S.diagrams.push(clone(d)); }); drawSync();
-  S.ui.selId = (r.qs[0] || S.bank[0] || {}).id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); toast(`Your bank now has the ${r.qs.length} question${r.qs.length === 1 ? '' : 's'} from the file`, 'success');
+  S.ui.selId = (r.qs[0] || S.bank[0] || {}).id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; afterBankChange(true); toast(`Your bank now has the ${r.qs.length} question${r.qs.length === 1 ? '' : 's'} from the file`, 'success');
 }
 function parseImp(root, mode){
   const txt = $('#imp-text', root).value.trim();
@@ -1502,7 +1505,7 @@ document.addEventListener('input', e => {
     if (el.dataset.q === 'stem' && q.type === 'fill-blank'){ const hp = $('#blank-count'); if (hp) hp.textContent = `Blanks found: ${(String(q.stem).match(/\[\[[\s\S]+?\]\]/g) || []).length}. Version M always shows the word bank.`; }
     if (['title','topic','points'].includes(el.dataset.q)) renderFilters();
     if (['standards','title','topic','stem'].includes(el.dataset.q)) refreshStdChips();
-    if (el.dataset.q === 'topic'){ $$('.lesson-dl').forEach(d => { d.innerHTML = lessonOptsHTML(q.topic, S.bank); }); if (typeof q.lesson !== 'string') $$('#editor [data-q="lesson"]').forEach(x => { x.value = qLesson(q); }); }
+    if (el.dataset.q === 'topic'){ clearTimeout(S.tpT); S.tpT = setTimeout(topicChipsRefresh, 400); }
     return;
   }
   if (el.dataset.c){
@@ -1518,7 +1521,7 @@ document.addEventListener('input', e => {
     renderPreview();
     return;
   }
-  if (el.dataset.u){ S.ui[el.dataset.u] = el.value; if (S.ui.ws === 'lib') renderLibSide(); else renderSidebar(); saveSoon(); return; }
+  if (el.dataset.u){ S.ui[el.dataset.u] = el.value; if (el.dataset.u === 'ftopic') renderTopicFilter(); if (S.ui.ws === 'lib') renderLibSide(); else renderSidebar(); saveSoon(); return; }
   if (el.dataset.l){ const e = libEntry(); if (!e) return; e[el.dataset.l] = el.value;
     if (el.dataset.l === 'title'){ if (e.config) e.config.saveName = el.value; if (S.ui.libId === e.id) S.config.saveName = el.value; } S.statsDirty = true; saveSoon(); renderLibSide(); return; }
   if (el.dataset.d){ S.ui[el.dataset.d] = el.value; saveSoon(); renderData(); return; }
@@ -2022,7 +2025,7 @@ function coverageHTML(){
   const none = list.filter(([c]) => !S.bank.some(q => splitStd(q.standards).map(stdCanon).includes(c))).length;
   return `<div class="card"><div class="card-h py-2"><span>PA STEELS coverage</span><select class="inp" data-d="covArea" aria-label="Which standards" style="width:auto;min-height:30px;padding:2px 8px;font-size:13px"><option value="physics"${area === 'physics' ? ' selected' : ''}>Physics (3.2.9-12.H–X)</option>${STD_AREAS.map(a => `<option${a === area ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div><div class="card-b grid gap-2"><div class="flex flex-wrap items-center gap-2"><p class="help m-0 flex-1">${list.length - none} of ${list.length} standards have questions in your bank. Click a count to see those questions.</p><button class="btn sm" data-act="draft-dialog">Starter drafts for every standard…</button></div><div style="overflow:auto"><table class="gtab w-full"><thead><tr><th>Standard</th><th>Questions</th><th>Tests</th><th>Average</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div></div></div>`;
 }
-ACT['cov-filter'] = b => { S.ui.search = b.dataset.c; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; setWs('bank'); };
+ACT['cov-filter'] = b => { S.ui.search = b.dataset.c; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; S.ui.flevel = ''; setWs('bank'); };
 /* ---------- Undo / redo: the question bank and the test being built ----------
    Every save records what changed, so Undo can bring back a question edit, a style change, new numbers or anything else on the test. */
 const UNDO = {stack:[], redo:[], last:null, lastAt:0, lastKey:''};
@@ -2333,7 +2336,7 @@ function searchItems(q){
   const rost = S.rosters.flatMap(r => (r.students || []).map(st => ({name:typeof st === 'string' ? st : st.name, cls:r.name}))).filter(x => x.name && !seen.has(x.name.toLowerCase()));
   take('Students', [...studs.filter(x => hit(x.name, x.cls)).map(x => ({label:x.name, sub:`${x.cls || ''} · ${x.tl.length} test${x.tl.length === 1 ? '' : 's'}`, go:() => { setWs('data'); S.ui.dview = 's'; ACT['stu-open']({dataset:{id:x.sid}}); }})),
     ...rost.filter(x => hit(x.name, x.cls)).map(x => ({label:x.name, sub:`${x.cls} · no graded tests yet`, go:() => ACT.rosters()}))], 6);
-  take('Standards', STEELS.filter(r => hit(r[0], r[3], r[4] || '')).map(r => ({label:r[0], sub:r[3].length > 90 ? r[3].slice(0, 88) + '…' : r[3], go:() => { S.ui.search = r[0]; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; setWs('bank'); renderSidebar(); toast(`Showing questions tagged ${r[0]}`); }})), 5);
+  take('Standards', STEELS.filter(r => hit(r[0], r[3], r[4] || '')).map(r => ({label:r[0], sub:r[3].length > 90 ? r[3].slice(0, 88) + '…' : r[3], go:() => { S.ui.search = r[0]; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; S.ui.flevel = ''; setWs('bank'); renderSidebar(); toast(`Showing questions tagged ${r[0]}`); }})), 5);
   return out;
 }
 async function searchDialog(){
@@ -2470,7 +2473,7 @@ async function textbookDialog(){
   if (!r) return;
   if (!r.length){ toast('Nothing new selected'); return; }
   const n = addDrafts(all.filter(q => r.includes(q.tbKey)).map(q => { const c = Object.assign({}, q); c.tbKey = undefined; return c; }));
-  S.ui.qgroup = 'chapter'; S.ui.qcol = {}; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = '';
+  S.ui.qgroup = 'chapter'; S.ui.qcol = {}; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; S.ui.flevel = '';
   if (S.ui.ws !== 'bank') setWs('bank'); rerender(); renderFilters();
   toast(`Added ${n} draft question${n === 1 ? '' : 's'}, grouped by textbook chapter`, 'success');
 }
@@ -2966,7 +2969,7 @@ Object.assign(ACT, {
 });
 
 /* ---------- Full backup ---------- */
-function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, curves:S.curves, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}}; }
+function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), topicSets:S.meta.topicSets || {}, bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, curves:S.curves, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}}; }
 /* Restore points, kept in the browser database: one a day (the last 14), plus one just before each big change (the last 10, see bigPoint) */
 const SNAP_KEEP = 14;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -3021,6 +3024,7 @@ function applyBackup(r){
   S.presets = Array.isArray(r.presets) ? r.presets : []; S.history = Array.isArray(r.library) ? r.library : []; S.grades = isObj(r.grades) ? r.grades : {};
   S.rosters = Array.isArray(r.rosters) ? r.rosters : []; S.headers = Array.isArray(r.headers) ? r.headers : []; S.house = isObj(r.house) ? r.house : null; S.adj = isObj(r.adj) ? r.adj : {}; S.curves = isObj(r.curves) ? r.curves : {}; if (Array.isArray(r.diagrams)){ S.diagrams = r.diagrams; S.meta.dgSeeded = 1; } drawSync(); if (Array.isArray(r.games)) S.games = r.games;
   if (isObj(r.me)){ if (r.me.tid) S.meta.tid = String(r.me.tid); if (r.me.name) S.meta.me = String(r.me.name); }
+  if (isObj(r.topicSets)) S.meta.topicSets = clone(r.topicSets);
   S.ui.selId = S.bank[0] && S.bank[0].id; S.ui.libSel = ''; S.ui.libId = null; S.dirty = true; regen(); markBackedUp(); renderStorageMeter(); setWs(S.ui.ws); 
 }
 /* ---------- Storage meter ---------- */
@@ -3346,7 +3350,7 @@ async function dupDialog(){
     body:pairs.length ? `<p class="help">Pairs whose wording overlaps the most. Numbers and variables are ignored, so two versions of the same problem show up here.</p><div class="grid gap-2">${pairs.slice(0, 40).map(p => `<div class="boxrow"><div class="flex justify-between gap-2"><b>${Math.round(p.sim * 100)}% alike</b></div><div class="flex gap-2 flex-wrap"><button class="btn sm" data-mv="${esc(p.a.id)}">${esc(p.a.title)}</button><button class="btn sm" data-mv="${esc(p.b.id)}">${esc(p.b.title)}</button></div></div>`).join('')}</div>` : '<p class="m-0">No near-duplicates found in your bank.</p>',
     onOpen:root => root.addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (b){ S.ui.pickDup = b.dataset.mv; $('[data-mi="0"]', root).click(); } }),
     actions:[{label:'Close', value:null}]});
-  if (S.ui.pickDup){ S.ui.selId = S.ui.pickDup; S.ui.pickDup = ''; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; renderBank(); }
+  if (S.ui.pickDup){ S.ui.selId = S.ui.pickDup; S.ui.pickDup = ''; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; S.ui.flevel = ''; renderBank(); }
 }
 
 /* ---------- Workspace 5: question data ---------- */
@@ -3372,9 +3376,9 @@ function renderDataQuestions(){
     ${foldFilters(sel('dyear', fy, [['', 'All years (lifetime)']].concat(years.map(y => [y, 'School year ' + y])), 'School year')
     + sel('dclass', fc, [['', 'All classes']].concat(classes.map(c => [c, c])), 'Class')
     + (myCourses().length > 1 && Object.keys(S.meta.perCourse || {}).length ? sel('dcourse', S.ui.dcourse || '', [['', 'All courses']].concat(myCourses().map(k => [k, COURSES[k].name])), 'Course') : '')
-    + sel('dtopic', S.ui.dtopic || '', [['', 'All topics']].concat(topics.map(t => [t, t])), 'Topic')
+    + sel('dtopic', S.ui.dtopic || '', [['', 'All units']].concat(topics.map(t => [t, t])), 'Unit')
     + sel('dlevel', S.ui.dlevel || '', [['', 'All levels']].concat(LEVELS.map(l => [l, LEVEL_LABEL[l]])), 'Heat level')
-    + sel('dgroup', S.ui.dgroup || '', [['', 'No grouping'], ['lesson', 'Lesson']], 'Group by')
+    + sel('dgroup', S.ui.dgroup || '', [['', 'No grouping'], ['lesson', 'Topic']], 'Group by')
     + sel('dshow', S.ui.dshow || 'graded', [['graded', 'Questions with results'], ['all', 'All questions in the bank']], 'Show')
     + sel('dverdict', S.ui.dverdict || '', [['', 'Any verdict'], ['replace', 'Replace'], ['revise', 'Revise'], ['keep', 'Keep'], ['early', 'Not enough data']], 'Verdict'),
       [fy, fc, S.ui.dtopic, S.ui.dlevel, S.ui.dverdict, (S.ui.dshow || 'graded') !== 'graded'].filter(Boolean).length)}
@@ -3390,13 +3394,13 @@ function renderDataQuestions(){
   const sk = S.ui.dsort || 'avg', dir = S.ui.ddir === 'desc' ? -1 : 1;
   const val = r => sk === 'title' ? r.q.title.toLowerCase() : sk === 'n' ? r.o.n : sk === 'full' ? r.o.full : sk === 'tests' ? r.tests : sk === 'last' ? r.last : sk === 'trend' ? (r.trend ? r.trend.d : 0) : sk === 'disc' ? (r.v.rpb != null ? r.v.rpb : 9) : sk === 'verdict' ? ['replace','revise','keep','early'].indexOf(r.v.verdict) : (r.o.n ? r.o.avg : 2);
   rows.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; });
-  const byL = S.ui.dgroup === 'lesson', lk = q => `${q.topic || 'General'} · ${qLesson(q) || 'No lesson'}`;
+  const byL = S.ui.dgroup === 'lesson', lk = q => `${q.topic || 'General'} · ${qLesson(q) || 'No topic'}`;
   if (byL) rows.sort((a, b) => unitRank(a.q.topic || 'General') - unitRank(b.q.topic || 'General') || String(a.q.topic || '').localeCompare(String(b.q.topic || '')) || lessonRank(a.q.topic, qLesson(a.q)) - lessonRank(b.q.topic, qLesson(b.q)) || lk(a.q).localeCompare(lk(b.q))); // stable: the chosen sort stays inside each lesson
   const lessonHead = (r, i) => { if (!byL || (i && lk(rows[i - 1].q) === lk(r.q))) return ''; const g = rows.filter(x => lk(x.q) === lk(r.q)), o = summarize(g.flatMap(x => (byQ[x.q.id] || []).filter(keep)));
     return `<tr class="dq-grp"><th colspan="11" scope="colgroup">${esc(lk(r.q))} <span class="help">· ${g.length} question${g.length === 1 ? '' : 's'}${o.n ? ` · ${o.n} responses · average ${pctTxt(o.avg)} · fully right ${pctTxt(o.full)}` : ''}</span></th></tr>`; };
   const th = (k, l) => `<th><button class="underline-offset-2 hover:underline" data-act="data-sort" data-k="${k}">${l}${sk === k ? (dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`;
   let h = S.ui.dq ? dataDetail(S.ui.dq) : '';
-  h += `<div class="card" style="overflow:auto"><table class="gtab w-full"><thead><tr>${th('title', 'Question')}${th('verdict', 'Verdict')}<th>Topic</th><th>Level</th>${th('n', 'Responses')}${th('tests', 'Tests')}${th('avg', 'Average')}${th('full', 'Fully right')}${th('trend', 'Trend')}${th('disc', 'Discrimination')}${th('last', 'Last given')}</tr></thead><tbody>
+  h += `<div class="card" style="overflow:auto"><table class="gtab w-full"><thead><tr>${th('title', 'Question')}${th('verdict', 'Verdict')}<th>Unit</th><th>Level</th>${th('n', 'Responses')}${th('tests', 'Tests')}${th('avg', 'Average')}${th('full', 'Fully right')}${th('trend', 'Trend')}${th('disc', 'Discrimination')}${th('last', 'Last given')}</tr></thead><tbody>
     ${rows.map((r, i) => lessonHead(r, i) + `<tr${S.ui.dq === r.q.id ? ' style="background:var(--soft)"' : ''}><td><button class="underline text-left" data-act="data-open" data-id="${esc(r.q.id)}">${esc(r.q.title)}</button><div class="help">${TYPE_LABEL[r.q.type]}${r.q.standards ? ' · ' + esc(r.q.standards) : ''}</div></td><td>${r.v.n ? verdictChip(r.v) : '<span class="help">—</span>'}</td><td>${esc(r.q.topic)}${!byL && qLesson(r.q) ? `<div class="help">${esc(qLesson(r.q))}</div>` : ''}</td><td>${lvlChip(r.q.level)}</td><td>${r.o.n}</td><td>${r.tests}</td><td>${r.o.n ? `<div class="flex items-center gap-2"><div class="bar${r.o.avg < 0.5 ? ' lo' : ''}" style="width:70px"><span style="width:${Math.round(r.o.avg * 100)}%"></span></div>${pctTxt(r.o.avg)}</div>` : '—'}</td><td>${r.o.n ? pctTxt(r.o.full) : '—'}</td><td>${r.trend && Math.abs(r.trend.d) >= 0.1 ? `<span class="stat ${r.trend.d > 0 ? 'hi' : 'lo'}">${r.trend.d > 0 ? '▲' : '▼'} ${Math.round(Math.abs(r.trend.d) * 100)}</span>` : '<span class="help">—</span>'}</td><td>${r.v.rpb != null ? rpbChip(r.v.rpb) : '<span class="help">—</span>'}</td><td>${r.last ? fmtDate(r.last) : '—'}</td></tr>`).join('') || `<tr><td colspan="11" class="help">No questions match these filters.</td></tr>`}
   </tbody></table></div>`;
   main.innerHTML = h;
@@ -3779,6 +3783,7 @@ function init(){
   S.house = isObj(load(LS.house, null)) ? load(LS.house, null) : null;
   S.rosters = Array.isArray(load(LS.rosters, [])) ? load(LS.rosters, []) : [];
   S.meta = isObj(load(LS.meta, {})) ? load(LS.meta, {}) : {};
+  topicSetsGet = () => { if (!isObj(S.meta.topicSets)) S.meta.topicSets = {}; return S.meta.topicSets; };
   coursesApply(S.meta);
   S.adj = isObj(load(LS.adj, {})) ? load(LS.adj, {}) : {};
   S.curves = isObj(load(LS.curves, {})) ? load(LS.curves, {}) : {};

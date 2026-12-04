@@ -464,18 +464,18 @@ async function bxEditSplit(){
   saveSoon(); bxRender(); bxFocus();
 }
 
-/* ----- Report: where points were lost, by kind of box, by question, and by lesson (when questions have lessons) ----- */
-// A question's lesson: from the bank copy (so lessons added later count), else from the test's copy
-function bxLesson(it){ const q = S.bank.find(x => x.id === it.id) || it.q || it; const l = String((typeof qLesson === 'function' ? qLesson(q) : q.lesson) || '').trim(); return l ? `${q.topic || it.topic || 'General'} · ${l}` : ''; }
+/* ----- Report: where points were lost, by kind of box, by question, and by topic (when questions have topics) ----- */
+// A question's topics: from the bank copy (so topics added later count), else from the test's copy. A question with two topics counts in both.
+function bxLessons(it){ const q = S.bank.find(x => x.id === it.id) || it.q || it; return qTopics(q).map(l => `${q.topic || it.topic || 'General'} · ${l}`); }
 function bxReport(){
   const kinds = new Map(), ques = new Map(), less = new Map(), why = new Map(); let n = 0;
   const add = (M, k, s, got, num, extra) => { const o = M.get(k) || Object.assign({k, pos:0, got:0, qs:new Set()}, extra); o.pos += s.pts; o.got += got; o.qs.add(num); M.set(k, o); };
   bxPapers().forEach(x => { if (!bxHas(x.st)) return; n++;
-    gradeItems(x.v).forEach(it => { const r = bxGet(x.st, it); if (!r) return; const les = bxLesson(it);
+    gradeItems(x.v).forEach(it => { const r = bxGet(x.st, it); if (!r) return; const les = bxLessons(it);
       bxSteps(it, r).forEach((s, i) => { if (r.s[i] == null) return; const got = +r.s[i] || 0;
         add(kinds, s.kind || bxKind(s.label), s, got, it.num);
         add(ques, it.id, s, got, it.num, {title:it.title || 'Question', topic:it.topic || ''});
-        if (les) add(less, les, s, got, it.num);
+        les.forEach(l => add(less, l, s, got, it.num));
         (r.why[i] || []).forEach(t => why.set(t, (why.get(t) || 0) + 1)); }); }); });
   const fin = M => [...M.values()].map(o => Object.assign(o, {lost:o.pos - o.got, pct:o.pos ? o.got / o.pos : 1})).sort((a, b) => a.pct - b.pct);
   return {n, rows:fin(kinds), ques:fin(ques), lessons:fin(less), why:[...why.entries()].sort((a, b) => b[1] - a[1])};
@@ -487,7 +487,7 @@ function bxReportHTML(){
   const table = (head, L, name, last) => `<table class="bx-rt"><thead><tr><th>${head}</th><th>Earned</th><th>Points lost</th><th>${last || 'Questions'}</th></tr></thead><tbody>${L.map(o => `<tr><td>${name(o)}</td><td><span class="bx-bar"><i style="width:${Math.round(o.pct * 100)}%"></i></span> ${Math.round(o.pct * 100)}%</td><td>${fmtNum(bxR2(o.lost))} of ${fmtNum(bxR2(o.pos))}</td><td>${nums(o)}</td></tr>`).join('')}</tbody></table>`;
   return `<p class="help m-0 mb-2">${R.n} paper${R.n === 1 ? '' : 's'}${scope ? ` from ${esc(scope)}` : ''}. Lowest first: these are the skills to reteach.</p>
     <h4 class="bx-rh">By kind of box</h4>${table('Kind of box', R.rows, o => esc(o.k))}
-    ${R.lessons.length ? `<h4 class="bx-rh">By lesson</h4>${table('Lesson', R.lessons, o => esc(o.k))}` : ''}
+    ${R.lessons.length ? `<h4 class="bx-rh">By topic</h4>${table('Topic', R.lessons, o => esc(o.k))}` : ''}
     <h4 class="bx-rh">By question</h4>${table('Question', R.ques, o => `${esc(o.title)}${o.topic ? ` <small class="help">${esc(o.topic)}</small>` : ''}`, 'Number on the test')}
     ${R.why.length ? `<h4 class="bx-rh">Most common reasons</h4><ol class="bx-rw">${R.why.slice(0, 8).map(([t, c]) => `<li>${esc(t)} <b>${c}</b></li>`).join('')}</ol>` : ''}`;
 }
