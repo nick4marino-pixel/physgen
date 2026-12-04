@@ -2720,6 +2720,26 @@ html.dk .linkbtn{color:#64a8ff}
 .tb-pages{font-size:12.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .tb-pages:empty{display:none}
 .tb-over{color:#b45309;font-weight:700}
+.gw{position:relative;display:inline-flex}
+.gw:empty{display:none}
+.gw-btn{gap:5px;color:#8a5a00;border-color:#f0d590;background:#fffaeb}
+.gw-btn:hover{background:#fff3cf}
+.gw-btn.bad{color:#a3290f;border-color:#f4c7bd;background:#fff5f2}
+.gw-btn.bad:hover{background:#ffe9e2}
+.gw-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:45;width:min(420px,calc(100vw - 24px));max-height:min(60vh,420px);overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 28px rgba(15,23,42,.16);padding:10px 12px;font-size:13.5px;display:grid;gap:8px;text-align:left}
+.gw-pop:focus{outline:none}
+.gw-h{display:flex;align-items:flex-start;gap:8px}
+.gw-h b{flex:1}
+.gw-x{border:0;background:transparent;font-size:20px;line-height:1;width:28px;height:28px;border-radius:6px;cursor:pointer;color:var(--muted);flex:none;margin:-4px -6px 0 0}
+.gw-x:hover,.gw-x:focus-visible{background:var(--soft);color:var(--ink)}
+.gw-pop ul{margin:0;padding-left:18px;list-style:disc;display:grid;gap:4px}
+.gw-pop li.e::marker{color:#c2410c}
+.gw-pop li.w::marker{color:#b45309}
+.gw-pop li button{text-align:left;color:inherit;background:none;border:0;padding:0;cursor:pointer;font:inherit}
+html.dk .gw-btn{color:#e8cf98;border-color:#57461f;background-color:#322a1b}
+html.dk .gw-btn.bad{color:#f2b8ad;border-color:#5a2f29;background-color:#33221f}
+html.dk .gw-pop{background-color:#1c1c1e;border-color:#3a3a3c}
+@media print{.gw{display:none!important}}
 /* ---------- Home: your unit and your week ---------- */
 #home-main.hm{max-width:1040px!important;padding-top:26px!important;gap:18px!important}
 .hm .home-h{font-size:28px}
@@ -3543,7 +3563,6 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
   </aside>
   <section class="flex-1 flex flex-col min-w-0">
     <div id="toolbar" class="bg-white border-b px-3 py-2 flex flex-col gap-2" style="border-color:var(--line)"></div>
-    <div id="gen-errors" class="px-4 pt-3"></div>
     <div class="flex-1 scroll-y" tabindex="0" role="region" aria-label="Exam preview"><div class="paper-wrap" id="preview"></div></div>
   </section>
 </main>

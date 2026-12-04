@@ -898,20 +898,40 @@ function renderToolbar(){
       ${rrMenuHTML(cv)}
       ${hidden ? '<button class="btn sm" data-act="gen-style" title="Font, headings, question numbers and what students see">Style…</button>' : ''}
       <button class="btn sm${hidden ? '' : ' icon'}" data-act="gen-focus" aria-pressed="${hidden}" title="${hidden ? 'Show the settings panel' : 'Full preview: hide the settings panel so the preview fills the screen'}" aria-label="${hidden ? 'Show settings' : 'Full preview'}">${hidden ? 'Show settings' : ico('expand', 16)}</button>
+      <span class="gw" id="gen-warn"></span>
       <span class="tb-pages" id="tb-pages" aria-live="polite"></span>
       ${menuHTML('Print', printItems, false, {right:true, sm:true})}
       <button class="btn sm primary" data-act="give-test" title="Save it, print it, and set up grading in one step">Give this ${esc(docName(S.config).toLowerCase())}…</button>
     </span></div>`;
+  genWarnUI();
 }
 const viewHTML = (v, view, editable) => view === 'sheet' ? answerSheetHTML(v, S.config, !!S.ui.sheetKey) : view === 'key' ? keyHTML(v, S.config) : view === 'master' ? masterKeyHTML() : view === 'rubric' ? rubricHTML(v, S.config) : examHTML(v, S.config, {editable});
 function renderPreview(){
   const v = curVer(), keep = pvFocusKeep();
   const errs = S.gen.flatMap(g => g.errors.map(e => Object.assign({ver:g.letter}, e)));
   const seen = new Set(); const uniq = errs.filter(e => { const k = e.id + e.msg; if (seen.has(k)) return false; seen.add(k); return true; });
-  $('#gen-errors').innerHTML = uniq.length ? `<div class="${uniq.every(e => e.warn) ? 'warn-box' : 'err-box'}"><b>${uniq.length} problem${uniq.length === 1 ? '' : 's'} in the selected questions.</b><ul class="m-0 pl-5">${uniq.slice(0, 6).map(e => `<li>${e.id ? `<button class="underline" data-act="go-q" data-id="${esc(e.id)}">${esc(e.title)}</button>` : `<b>${esc(e.title)}</b>`}: ${esc(e.msg)}</li>`).join('')}</ul></div>` : '';
+  GW.list = uniq; if (!uniq.length) GW.open = false; genWarnUI();
   $('#preview').innerHTML = !v || !v.count ? emptyState('test', 'No questions on this test yet', 'Pick questions in Setup, and check that each section’s kinds of questions and topics match them.', '', ['#3a8dff', '#0062d6']) : viewHTML(v, S.ui.view, S.ui.view === 'exam');
   paginatePreview(); fitPaper(); decoratePreview(); pageCountUI(); pvFocusBack(keep);
 }
+// Problems in the selected questions: a small button in the toolbar that opens a list, instead of a banner above the test
+const GW = {list:[], open:false};
+function genWarnUI(focusPop){
+  const el = $('#gen-warn'); if (!el) return;
+  const L = GW.list || [], n = L.length;
+  if (!n){ el.innerHTML = ''; return; }
+  const bad = L.some(e => !e.warn), word = bad ? `problem${n === 1 ? '' : 's'}` : `warning${n === 1 ? '' : 's'}`;
+  el.innerHTML = `<button class="btn sm gw-btn${bad ? ' bad' : ''}" data-act="gw-toggle" aria-expanded="${GW.open}" aria-controls="gw-pop" title="${n} ${word} in the selected questions">${ico('alert', 15)}<span>${n} ${word}</span></button>${GW.open ? `<div class="gw-pop" id="gw-pop" role="dialog" aria-label="${n} ${word} in the selected questions" tabindex="-1">
+    <div class="gw-h"><b>${n} ${word} in the selected questions</b><button class="gw-x" data-act="gw-toggle" aria-label="Close" title="Close (Esc)">×</button></div>
+    <ul>${L.map(e => `<li class="${e.warn ? 'w' : 'e'}">${e.id ? `<button class="underline" data-act="go-q" data-id="${esc(e.id)}">${esc(e.title)}</button>` : `<b>${esc(e.title)}</b>`}: ${esc(e.msg)}</li>`).join('')}</ul>
+    ${L.some(e => e.id) ? '<p class="help m-0">Click a question to open it and fix it.</p>' : ''}</div>` : ''}`;
+  const p = GW.open && $('#gw-pop'); if (!p) return;
+  const r = p.getBoundingClientRect(); if (r.left < 8) p.style.right = (r.left - 8) + 'px'; // keep it on screen when the button sits near the left edge (phones)
+  if (focusPop) p.focus();
+}
+function gwClose(focusBtn){ if (!GW.open) return; GW.open = false; genWarnUI(); if (focusBtn){ const b = $('#gen-warn .gw-btn'); if (b) b.focus(); } }
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && GW.open && !$('#modal-root').innerHTML){ e.stopPropagation(); gwClose(true); } });
+document.addEventListener('pointerdown', e => { if (GW.open && !e.target.closest('#gen-warn')) gwClose(false); });
 // How many sheets this view prints on, and whether anything is too tall to fit on a page
 function pageCountUI(){
   const el = $('#tb-pages'); if (!el) return;
@@ -1181,7 +1201,8 @@ const ACT = {
   'g-rubric':b => rubricDialog(+b.dataset.r, +b.dataset.n),
   'import-json':() => importDialog(),
   'reset-bank':async () => { const n = sampleBank().length; if (!await confirmBox('Reset to the sample bank?', `This replaces your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} with the ${n} sample questions and resets the exam setup. Presets are kept. You can undo this right after, and PhysGen saves a restore point first.`, 'Reset', true)) return; S.bank = sampleBank().map(normalizeQuestion); S.config = defaultConfig(S.bank); S.ui.selId = S.bank[0].id; afterBankChange(true); regen(); if (S.ui.ws === 'gen') renderGen(); toast('Sample bank restored', 'success'); },
-  'go-q':b => { S.ui.selId = b.dataset.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; S.ui.qScrollSel = true; const q = curQ(); if (q && S.ui.qcol){ const g = S.ui.qgroup || 'topic'; delete S.ui.qcol[g + ':' + qGroupKey(q, g)]; } setWs('bank'); renderFilters(); },
+  'gw-toggle':() => { if (GW.open) gwClose(true); else { GW.open = true; genWarnUI(true); } },
+  'go-q':b => { gwClose(false); S.ui.selId = b.dataset.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; S.ui.qScrollSel = true; const q = curQ(); if (q && S.ui.qcol){ const g = S.ui.qgroup || 'topic'; delete S.ui.qcol[g + ':' + qGroupKey(q, g)]; } setWs('bank'); renderFilters(); },
   'cfg-tab':b => { S.ui.tab = b.dataset.tab; renderCfg(); saveSoon(); },
   'cfg-set':b => { setPath(S.config, b.dataset.path, b.dataset.v); afterCfgChange(true); },
   'set-versions':b => { const c = S.config, n = +b.dataset.n; if (c.period){ c.perVer = c.perVer || {}; if (n === +c.versions) delete c.perVer[c.period]; else c.perVer[c.period] = n; } else c.versions = n; afterCfgChange(true); },
