@@ -8,6 +8,90 @@ function pgCertCode(id, key, name, day, extra){
 }
 // The numbers (and words) in one version of a problem, as plain text. A mistake report carries them, so the teacher sees what the student saw.
 function pgFlagNums(it){ return ((it && it.vars) || []).map(v => `${v.name} = ${v.word !== undefined ? v.word : fmtNum(v.value, v.d, true) + (v.unit ? (v.unit === '°' ? '' : ' ') + v.unit : '')}`).join(', '); }
+/* ---------- Help ladder: the big ideas a calculation can rest on ----------
+   Each idea has its units and a pattern that finds it in a part's worked solution (its idea line and step formulas).
+   The first idea (in list order) that matches is the main one; others that match also count as right; ideas that match
+   nothing are the wrong choices. Order matters: the more specific idea comes first. */
+const LD_IDEAS = [
+  ['bal', 'forces', 'Balanced forces: nothing speeds up or slows down, so the forces cancel', /balanc|constant (speed|velocity)|(stays|remains|is) at rest|equilibri|(doesn[’']t|does not|nothing|not) accelerat|zero net force/i],
+  ['n2', 'forces', 'Newton’s second law: F<sub>net</sub> = m·a', /accelerat|m\*a\b|F_?net|second law|one system|one object/i],
+  ['fric', 'forces', 'Friction: f = μ·F<sub>N</sub>', /\bmu(_?[ks])?\b|μ|friction/i],
+  ['comp', 'forces', 'Split a slanted force into parts with sin and cos', /sind|cosd|ramp|incline|(up|down|along) the (slope|hill)/i],
+  ['hooke', 'forces energy', 'Hooke’s law: F<sub>s</sub> = k·x', /hooke|k\*x(?![\^\w])/i],
+  ['wt', 'forces', 'Weight: F<sub>g</sub> = m·g', /weight|m\*g\b/i],
+  ['n3', 'forces', 'Newton’s third law: the two pushes are equal and opposite', /third law|equal and opposite/i],
+  ['cons', 'energy', 'Conservation of energy: energy changes form, and the total stays the same', /becomes|conserv|turns into|change[sd]? into/i],
+  ['wet', 'energy', 'Work–energy theorem: net work = change in kinetic energy', /work[–-]energy|change in kinetic|takes away all of the kinetic|ΔKE/i],
+  ['eff', 'energy', 'Efficiency = useful energy out ÷ energy in', /efficien/i],
+  ['pow', 'energy', 'Power: P = W ÷ t', /power|\bW\/t\b|per second/i],
+  ['spe', 'energy', 'Spring energy: PE<sub>s</sub> = ½·k·x²', /elastic|1\/2\*k\*x\^2/i],
+  ['work', 'energy', 'Work: W = F·d·cos θ', /\bwork\b|F\*d\b/i],
+  ['ke', 'energy', 'Kinetic energy: KE = ½·m·v²', /kinetic energy|1\/2\*m\*v\^2/i],
+  ['pe', 'energy', 'Gravitational potential energy: PE = m·g·h', /potential energy|m\*g\*h/i],
+  ['kv2', 'kin', 'No time given: v² = v₀² + 2·a·d', /2\*a\*d|v_?f?\^2\s*=|v\^2\s*-/i],
+  ['kd', 'kin', 'Distance with steady acceleration: d = v₀·t + ½·a·t²', /1\/2\*a\*t\^2|v_?0\*t/i],
+  ['kv', 'kin', 'Steady acceleration: v = v₀ + a·t', /v_?0\s*\+\s*a\*t|a\*t\b/i],
+  ['kavg', 'kin', 'Average velocity: v = d ÷ t', /\bd\/t\b|average (speed|velocity)/i],
+  ['pcons', 'mom', 'Conservation of momentum: total before = total after', /conserv\w* (of )?momentum|total momentum|before.*after/i],
+  ['imp', 'mom', 'Impulse: F·Δt = change in momentum', /impulse|F\*t\b|F\*dt/i],
+  ['p', 'mom', 'Momentum: p = m·v', /momentum|m\*v\b/i]];
+// Ideas that also hold whenever the main one does (or lead to the same answer) are never offered as wrong choices
+const LD_ALSO = {bal:['n2'], cons:['wet', 'work', 'ke', 'pe'], wet:['cons', 'work', 'ke'], work:['wet', 'pe', 'cons'], pe:['work', 'cons'], ke:['wet', 'work', 'cons'], pow:['work'], eff:['work', 'pow'], spe:['cons', 'hooke'], hooke:['spe'], kv2:['kd', 'kv', 'kavg'], kd:['kv2', 'kv', 'kavg'], kv:['kv2', 'kd', 'kavg'], kavg:['kv2', 'kd', 'kv'], pcons:['p', 'imp'], imp:['p', 'n2'], p:['pcons', 'imp']};
+const LD_NEAR = {forces:['energy', 'kin'], energy:['forces', 'kin'], kin:['forces', 'energy'], mom:['energy', 'forces']};
+const LD_UNIT_OF = t => /moment|impulse|collision/i.test(t) ? 'mom' : /energy|work|power/i.test(t) ? 'energy' : /force|newton|friction|dynamic|tension|incline/i.test(t) ? 'forces' : /kinem|motion|veloc|accel|projectile|free fall/i.test(t) ? 'kin' : '';
+// Which ideas a piece of worked solution uses: {unit, main, hit:Set of keys}
+function ldIdeasIn(txt, topic){
+  const hit = new Set(LD_IDEAS.filter(x => x[3].test(txt)).map(x => x[0])); if (!hit.size) return null;
+  // Only the four mechanics units have an idea list; outside them (or with no idea of the unit found) there is no main idea
+  const unit = LD_UNIT_OF(topic || ''); if (!unit) return null;
+  const main = LD_IDEAS.find(x => hit.has(x[0]) && x[1].split(' ').includes(unit)); return main ? {unit, main:main[0], hit} : null;
+}
+// The choices for "What is the big idea?" (the idea texts are fixed HTML): the main idea and 2 that the problem doesn't use (from the same unit first)
+function ldIdeaChoices(txt, topic, rng){
+  const f = ldIdeasIn(txt, topic); if (!f) return null;
+  const also = LD_ALSO[f.main] || [], pool = u => LD_IDEAS.filter(x => x[1].split(' ').includes(u) && !f.hit.has(x[0]) && !also.includes(x[0]));
+  let wrong = pool(f.unit); (LD_NEAR[f.unit] || []).forEach(u => { if (wrong.length < 2) wrong = wrong.concat(pool(u).filter(x => !wrong.includes(x))); });
+  if (wrong.length < 2) return null;
+  for (let k = wrong.length - 1; k > 0; k--){ const j = Math.floor(rng() * (k + 1)); [wrong[k], wrong[j]] = [wrong[j], wrong[k]]; }
+  const main = LD_IDEAS.find(x => x[0] === f.main), opts = [{h:main[2], ok:true, key:main[0]}].concat(wrong.slice(0, 2).map(x => ({h:x[2], ok:false, key:x[0]})));
+  for (let k = opts.length - 1; k > 0; k--){ const j = Math.floor(rng() * (k + 1)); [opts[k], opts[j]] = [opts[j], opts[k]]; }
+  return {opts, main:main[2]};
+}
+// A quantity's everyday name, from its unit (and its symbol when the unit is shared)
+const LD_UNIT_NAME = {kJ:'energy', MJ:'energy', cal:'energy', kcal:'energy', hp:'power', MW:'power', 'm²':'area', 'cm²':'area', 'm³':'volume', 'cm³':'volume', L:'volume', 'g/cm³':'density', 'kg/m³':'density', 'km/h':'speed', mph:'speed', 'cm/s':'speed', 'km/s':'speed', min:'time', h:'time', mm:'distance', mi:'distance', 'N·m':'torque', Pa:'pressure', kPa:'pressure', K:'temperature', '°C':'temperature', mA:'current', kN:'force', mg:'mass', 'm/s':'speed', 'm/s²':'acceleration', 'm/s^2':'acceleration', N:'force', J:'energy', W:'power', kW:'power', kg:'mass', g:'mass', s:'time', m:'distance', cm:'distance', km:'distance', '°':'angle', 'N/m':'spring constant', 'kg·m/s':'momentum', 'kg m/s':'momentum', 'N·s':'impulse', '%':'percent', Hz:'frequency', 'Ω':'resistance', A:'current', V:'voltage', C:'charge'};
+const ldName = (unit, name) => { const n = String(name || ''); if (unit === 'm') return /^h/.test(n) ? 'height' : /^(x|s)\b|^x/.test(n) ? 'stretch or position' : /^(r|R|L)/.test(n) ? 'length' : 'distance'; if (!unit) return /^mu/.test(n) ? 'coefficient of friction' : /^eff/.test(n) ? 'efficiency' : 'number'; return LD_UNIT_NAME[unit] || 'quantity'; };
+// The unit of a sub-expression, found by scaling: each SI base (kg, m, s) is doubled in turn in every quantity the expression uses,
+// and the result's power of 2 is that base's exponent. null when a quantity's unit isn't a plain SI one or the result has no simple name.
+const LD_DIM = {'':[0,0,0], '°':[0,0,0], kg:[1,0,0], m:[0,1,0], s:[0,0,1], N:[1,1,-2], J:[1,2,-2], W:[1,2,-3], 'm/s':[0,1,-1], 'm/s²':[0,1,-2], 'm/s^2':[0,1,-2], 'N/m':[1,0,-2], 'kg·m/s':[1,1,-1], 'kg m/s':[1,1,-1], 'N·s':[1,1,-1], 'm²':[0,2,0], 'm^2':[0,2,0], 'm³':[0,3,0], 'm^3':[0,3,0], 'kg/m³':[1,-3,0], 'kg/m^3':[1,-3,0], Pa:[1,-1,-2], Hz:[0,0,-1]};
+const LD_DIM_NAME = [['', [0,0,0]], ['kg', [1,0,0]], ['m', [0,1,0]], ['s', [0,0,1]], ['m/s', [0,1,-1]], ['m/s²', [0,1,-2]], ['m²/s²', [0,2,-2]], ['m²', [0,2,0]], ['s²', [0,0,2]], ['N', [1,1,-2]], ['J', [1,2,-2]], ['W', [1,2,-3]], ['kg·m/s', [1,1,-1]], ['N/m', [1,0,-2]], ['m³', [0,3,0]]];
+function ldUnitOf(sub, it){
+  // 9.8 and 9.81 typed into a formula are g
+  sub = String(sub).replace(/(?<![\w.])9\.81(?![\w.])/g, '__gA').replace(/(?<![\w.])9\.8(?![\w.])/g, '__gB');
+  const FN = /^(sqrt|abs|ln|log10|log|exp|a?(sin|cos|tan)d?|pi)$/, ids = [...new Set(String(sub).match(/[A-Za-z_]\w*/g) || [])].filter(x => !FN.test(x));
+  const dimOf = n => { if (/^__g[vAB]?$/.test(n)) return LD_DIM['m/s²']; const v = (it.vars || []).find(x => x.name === n); if (v){ const u = String(v.unit || '').trim(); if (v.word !== undefined || (!u && !/^(mu|eff|eta|e)(_?[ks])?$/i.test(n))) return null; return LD_DIM[u] || null; } // a number with no unit may still be a count of squares or steps, so only μ and efficiency count as having none
+    const a = /^ans_(\w+)$/.exec(n); if (a){ const p = (it.allParts || it.parts || []).find(x => (x.label0 || x.label) === a[1]); return p ? LD_DIM[String(p.units || '').trim()] || null : null; } return null; };
+  // a number typed into the formula (9.81, 1000, 3.6) may carry a unit or a conversion, so only small whole numbers and ½ are trusted
+  if ((String(sub).match(/\d*\.?\d+(e[-+]?\d+)?/gi) || []).some(t => !(/^\d+$/.test(t) && +t <= 10) && t !== '0.5' && t !== '.5')) return null;
+  if (!ids.some(n => !/^__g/.test(n)) || /\ba(sin|cos|tan)d?\b/.test(sub)) return null; // a plain number (π², √2) isn't worth checking; inverse trig gives an angle
+  const dims = {}; for (const n of ids){ const d = dimOf(n); if (!d) return null; dims[n] = d; }
+  const sc = instScope(it); sc.__gv = it.g; sc.__gA = 9.81; sc.__gB = 9.8; let v0; try { v0 = Expr.evaluate(sub, sc); } catch { return null; } if (!isFinite(v0) || Math.abs(v0) < 1e-12) return null;
+  const ex = [0, 1, 2].map(b => { const s2 = instScope(it); ids.forEach(n => { s2[n] = sc[n] * Math.pow(2, dims[n][b]); }); let v; try { v = Expr.evaluate(sub, s2); } catch { return NaN; } return Math.log2(Math.abs(v / v0)); });
+  if (ex.some(e => !isFinite(e) || Math.abs(e - Math.round(e)) > 1e-6)) return null;
+  const hit = LD_DIM_NAME.find(x => x[1].every((e, k) => e === Math.round(ex[k]))); return hit ? hit[0] : null;
+}
+// A sub-expression to check as a "middle number" when the worked solution has only one step: the inside of a square root,
+// a factor that is itself a calculation (v², cos θ, h − h2), or the first two factors (m·g)
+function ldMidExpr(src){
+  let s = String(src || '').trim(); const bal = t => { let d = 0; for (const c of t){ if (c === '(') d++; else if (c === ')'){ d--; if (d < 0) return false; } } return d === 0; };
+  const sq = /^sqrt\((.*)\)$/.exec(s); if (sq && bal(sq[1])) return sq[1].trim();
+  const fs = [], ops = []; let d = 0, st = 0;
+  for (let k = 0; k < s.length; k++){ const c = s[k]; if (c === '(') d++; else if (c === ')') d--; else if (!d && (c === '*' || c === '/')){ fs.push(s.slice(st, k).trim()); ops.push(c); st = k + 1; } else if (!d && (c === '+' || c === '-') && k > 0) return ''; }
+  fs.push(s.slice(st).trim()); if (fs.length < 2) return '';
+  const bare = t => /^([A-Za-z_]\w*|\d*\.?\d+)$/.test(t);
+  const inner = fs.find((t, k) => !bare(t) && !(k > 0 && ops[k - 1] === '/' && /^\d/.test(t)) && t !== s); if (inner) return inner.replace(/^\((.*)\)$/, '$1');
+  if (fs.length >= 3 && ops[0] === '*' && bare(fs[0]) && bare(fs[1]) && !/^\d/.test(fs[0])) return fs[0] + ops[0] + fs[1];
+  return '';
+}
 // practiceRun only uses the core engine (instantiate, questionHTML, scoreItem…), so the same code runs
 // inside PhysGen (opened from a #practice= link) and in a standalone downloaded file.
 // hooks (only from the study hub, never from a link): back() and backLabel for a "Back" button, sure (a "Sure / Not sure" tap before
@@ -39,13 +123,18 @@ function practiceRun(data, root, hooks){
   const isSolved = id => /^[fr]$/.test(PS()[id] || ''), isWorked = id => !!PS()[id];
   const solvedN = () => items.filter(q => isSolved(q.id)).length, workedN = () => items.filter(q => isWorked(q.id)).length, firstN = () => items.filter(q => PS()[q.id] === 'f').length;
   const tProg = t => { const qs = items.filter(q => qTopic(q) === t); return {n:qs.length, ok:qs.filter(q => isSolved(q.id)).length, w:qs.filter(q => isWorked(q.id)).length}; };
-  function result(q, v){ const P = PS(), was = P[q.id] || ''; if (v === 'f' || v === 'r'){ if (was !== 'f') P[q.id] = v === 'f' && st.re && st.re[q.id] ? 'r' : v; } else if (!/^[fr]$/.test(was)) P[q.id] = v;
-    if (typeof HUB.attempt === 'function') try { HUB.attempt({id:q.id, v, sure:cur && cur.q === q ? cur.sure || '' : '', tries:cur && cur.q === q ? cur.tries || 0 : 0, btn:!!(cur && cur.q === q && cur.btnShow)}); } catch {} }
+  function result(q, v){ const P = PS(), was = P[q.id] || ''; if (v !== 'k' && st.lc && st.lc[q.id]){ if (cur && cur.q === q) cur.ldPaid = true; st.lc = Object.assign({}, st.lc); delete st.lc[q.id]; } if (v === 'f' || v === 'r'){ if (was !== 'f') P[q.id] = v === 'f' && st.re && st.re[q.id] ? 'r' : v; } else if (!/^[fr]$/.test(was)) P[q.id] = v;
+    const lad = cur && cur.q === q && ldOK(cur.inst) && v !== 'k' ? (cur.ldMax || 0) : null; if (lad != null) ldRecord(q, v, lad);
+    if (typeof HUB.attempt === 'function') try { HUB.attempt(Object.assign({id:q.id, v, sure:cur && cur.q === q ? cur.sure || '' : '', tries:cur && cur.q === q ? cur.tries || 0 : 0, btn:!!(cur && cur.q === q && cur.btnShow)}, lad != null ? {l:lad} : {})); } catch {} }
   const O = Object.assign({attempts:3, reveal:'auto', revealAfter:3, hints:'button', hintCost:true, example:true, exampleAfter:2, skip:true, order:'random'}, data.opts || {});
   if (O.skips == null) O.skips = O.skip === false ? 0 : -1;
   if (O.aiGuard == null) O.aiGuard = O.v >= 2 ? 'decoy' : 'off';
   const skipsLeft = () => +O.skips < 0 ? Infinity : Math.max(0, +O.skips - (st.skips || 0));
   if (A && A.noExample) O.example = false; if (A && A.noShow && !data.opts) O.reveal = 'never';
+  // Help ladder for calculations. Old links keep their hints unless the teacher turned it on (opts.ladder).
+  // study (the hub, or a link that isn't an assignment): steps 1–5 are free and the worked example (step 6) gives up first-try credit. assign: steps 1–4 are free, step 5 and up
+  // give up first-try credit. test, or hints off: no help.
+  const LM = O.hints === 'off' || !O.ladder || O.ladder === 'off' || O.ladder === 'test' ? '' : O.ladder === 'assign' || O.ladder === 'study' ? O.ladder : A ? 'assign' : 'study';
   const limited = () => +O.attempts > 0; st.solved = st.solved || 0; st.first = st.first || 0; st.time = st.time || 0;
   let view = A && st.completedAt ? 'cert' : SET && items.length && items.every(q => isWorked(q.id)) ? 'done' : '';
   const goalN = () => A && A.goal === 'count' ? Math.max(1, +A.n || 10) : ALL ? items.length : topics.length;
@@ -526,7 +615,7 @@ function practiceRun(data, root, hooks){
   function rankMove(L, d){ const o = cur.rk || rankOrder(cur.inst), i = o.indexOf(L), j = i + d; if (i < 0 || j < 0 || j >= o.length) return; [o[i], o[j]] = [o[j], o[i]]; cur.rk = o; snap(); render(); const b = $(`[data-a="${d < 0 ? 'rkup' : 'rkdn'}"][data-l="${L}"]`); (b && !b.disabled ? b : $(`.pr-rk[data-l="${L}"] .pr-rkbtn:not(:disabled)`) || firstField())?.focus(); }
   // Step check: the student writes the equation they'll use, in the problem's symbols, before the number
   function eqStepHTML(it){
-    if (O.eqStep === false || !cur || cur.inst !== it || it.data || it.parts.length !== 1 || (it.parts[0].kind && it.parts[0].kind !== 'calc') || cur.solved || cur.shown) return '';
+    if (O.eqStep === false || !cur || cur.inst !== it || ldOK(it) || it.data || it.parts.length !== 1 || (it.parts[0].kind && it.parts[0].kind !== 'calc') || cur.solved || cur.shown) return '';
     const sy = eqSymbols(it).filter(x => x.n !== '__gv' || true).filter((x, k, a) => a.findIndex(y => y.n === x.n) === k);
     return `<details class="pr-eqstep"${cur.eqOpen ? ' open' : ''}><summary>Check my equation first</summary><p class="pr-sm m0">Write the equation you’ll use, with the problem’s symbols. I’ll check it before you plug in numbers.</p><div class="pr-eqrow"><input class="pr-eqin" aria-label="Your equation" autocomplete="off" spellcheck="false" placeholder="for example ${esc(sy.slice(0, 2).map(x => x.d).join(' · ') || 'v₀ + a t')}" value="${esc(cur.eqv || '')}"><button type="button" class="pr-btn" data-a="eqchk">Check equation</button></div><div class="pr-eqsy" aria-label="Insert a symbol">${sy.map(x => `<button type="button" class="pr-tool" data-a="eqins" data-s="${esc(x.d)}">${esc(x.d)}</button>`).join('')}${['²', '√', '½', 'sin', 'cos'].map(t => `<button type="button" class="pr-tool" data-a="eqins" data-s="${t === 'sin' || t === 'cos' ? t + ' ' : t}">${t}</button>`).join('')}</div><div class="pr-eqfb" role="status" aria-live="polite">${cur.eqfb || ''}</div></details>`;
   }
@@ -536,6 +625,232 @@ function practiceRun(data, root, hooks){
     if (!r.err) cur.eqTries = (cur.eqTries || 0) + 1;
     const fb = $('.pr-eqfb'); if (fb) fb.innerHTML = cur.eqfb;
   }
+  /* ---------- Help ladder: one step at a time, and each step asks the student to do something ----------
+     1 pick the unknown, 2 enter the givens with units, 3 pick the big idea, 4 write an equation and see where it leads,
+     5 check a middle number, 6 a worked example of the same problem with other numbers, 7 the solution (when tries run out).
+     The ladder fades: this device remembers how many steps the student used in each topic. */
+  const LD_STEPS = ['What are you solving for?', 'What does the problem give you?', 'What is the big idea?', 'Which equation?', 'Check a middle number', 'A worked example', 'The solution'];
+  const LDK = 'physgen-ladder';
+  const isCalc = p => p && (!p.kind || p.kind === 'calc');
+  function ldOK(it){ return !!LM && !!it && it.type === 'numerical' && !it.data && Array.isArray(it.parts) && it.parts.some(isCalc) && (!it.errors || !it.errors.length); }
+  // the part the ladder helps with: the first calculation that isn't finished
+  function ldPart(){ const it = cur && cur.inst; if (!ldOK(it) || cur.solved || cur.shown) return -1;
+    if (O.hints === 'after1' && !cur.tries && !(cur.pt && cur.pt.some(x => x.tries))) return -1; /* the teacher offers help only after the first miss */
+    return it.parts.findIndex((p, i) => isCalc(p) && !(cur.pt && cur.pt[i] && (cur.pt[i].ok || cur.pt[i].out))); }
+  const ldMem = () => { const m = rget(LDK, {}); return m && typeof m === 'object' && !Array.isArray(m) ? Object.assign({t:{}, ex:[]}, m) : {t:{}, ex:[]}; };
+  const ldMemSave = m => { m.ex = (Array.isArray(m.ex) ? m.ex : []).slice(-300); try { localStorage.setItem(LDK, JSON.stringify(m)); } catch {} };
+  // the topic the ladder remembers: the hub's topic when there is one, else the question's
+  const ldTopic = q => { let k = ''; try { k = typeof HUB.tkey === 'function' ? String(HUB.tkey(q) || '') : ''; } catch {} return (k ? 'hub:' + k : String(q.topic || 'General')).slice(0, 80); };
+  function ldRecord(q, v, r){ if (G()) return; const m = ldMem(), t = ldTopic(q), T = m.t[t] = m.t[t] && typeof m.t[t] === 'object' ? m.t[t] : {}; T.h = (Array.isArray(T.h) ? T.h : []).concat([{r, v, d:Date.now()}]).slice(-12); ldMemSave(m); }
+  // Fading: after the last 2 problems in this topic were right, the ladder starts folded with a nudge to use one step less
+  function ldFade(q){
+    const T = ldMem().t[ldTopic(q)] || {}, h = Array.isArray(T.h) ? T.h : [], l2 = h.slice(-2);
+    if (l2.length < 2 || !l2.every(x => x && /^[fr]$/.test(x.v))) return null;
+    const n = Math.max(...l2.map(x => +x.r || 0));
+    return {n, text:n > 1 ? `Last time you needed ${n} help steps. Try with one less step this time.` : n === 1 ? 'Last time you needed 1 help step. Try it with none this time.' : 'You’ve been solving these without help. Try this one on your own too.'};
+  }
+  // Worked examples fade as the topic becomes Solid: the full example, then one with its last step blank, then none
+  function ldExLevel(q){
+    const T = ldMem().t[ldTopic(q)] || {}, h = Array.isArray(T.h) ? T.h : [];
+    let s = ''; try { s = typeof HUB.status === 'function' ? String(HUB.status(q) || '') : ''; } catch {}
+    const solid = s ? s === 'solid' : h.slice(-4).filter(x => x && x.v === 'f').length >= 3;
+    return !solid ? 'full' : (+T.exB || 0) >= 2 ? 'none' : 'blank';
+  }
+  function seRecord(k, ok){ if (G()) return; const m = ldMem(); m.ex.push({d:Date.now(), k, ok:ok ? 1 : 0}); ldMemSave(m); if (typeof HUB.explain === 'function') try { HUB.explain({k, ok:!!ok}); } catch {} }
+  const ldRng = tag => mulberry32(seedHash(`${cur.sd >>> 0}|${tag}`) >>> 0);
+  const shuf = (a, rng) => { a = a.slice(); for (let k = a.length - 1; k > 0; k--){ const j = Math.floor(rng() * (k + 1)); [a[k], a[j]] = [a[j], a[k]]; } return a; };
+  const symOf = v => texWrap(symHTML(v.sym || v.name));
+  const unitTx = u => u ? (u === '°' ? '°' : ' ' + esc(u)) : '';
+  // The worked-solution text of one part (its idea line and step formulas), or the question's explanation
+  const partText = (it, i) => { const p = it.parts[i]; return String((p.raw && p.raw.sol) || '').trim() ? String(p.raw.sol) + ' ' + String(p.raw.expr || '') : String(it.q.explanation || '') + ' ' + String((p.raw && p.raw.expr) || ''); };
+  // The big-idea choices for part i, from the idea list (null when the list has no sure match: then the step asks the student
+  // to think it through and compare with the solution's idea line; other problems' idea lines are not offered, since they can be the same idea)
+  const unitTopic = it => String((it.q && it.q.topic) || it.topic || '');
+  function ideaChoices(it, i, tag){ return ldIdeaChoices(partText(it, i), unitTopic(it), ldRng(tag)); }
+  // The first sentence of part i's idea line, to compare with after the student has thought it through
+  const ideaLine = (it, i) => { const s = String((it.parts[i].raw && it.parts[i].raw.sol) || '').split('\n')[0].trim(); return s ? solInline(s.split(/(?<=\.)\s/)[0]) : ''; };
+  // Everything the ladder needs for part i of this version, worked out once
+  function ldData(i){
+    cur.ldc = cur.ldc || {}; if (cur.ldc[i]) return cur.ldc[i];
+    const it = cur.inst, p = it.parts[i], S = solOf(it), P = S && S.parts[i] && S.parts[i].ok ? S.parts[i] : null, rng = ldRng('u' + i);
+    const known = solKnown(it).filter(v => v.word === undefined && isFinite(v.value));
+    // 1: the unknown, among the quantities the problem gives
+    const fin = P ? P.rows.filter(r => r.k === 'step').pop() : null, usym = fin ? S.alias[fin.sym] || fin.sym : '';
+    const uLabel = `${usym ? texWrap(symHTML(usym)) + ' · ' : ''}${esc(ldName(p.units, usym))}${p.units ? ` <span class="pr-sm">(${esc(p.units)})</span>` : ''}`;
+    let unk = [{h:uLabel, ok:true}];
+    known.filter(v => !usym || solPlain(symHTML(v.sym || v.name)) !== solPlain(symHTML(usym))).slice(0, 3).forEach(v => unk.push({h:`${symOf(v)} · ${esc(ldName(v.unit, v.name))}${v.unit ? ` <span class="pr-sm">(${esc(v.unit)})</span>` : ''}`, ok:false, why:`That one is given in the problem: ${texGiven(v)}. Look for what the question asks you to find.`}));
+    it.parts.forEach((q2, j) => { if (j !== i && isCalc(q2) && unk.length < 4) unk.push({h:`${esc(ldName(q2.units, ''))}${q2.units ? ` <span class="pr-sm">(${esc(q2.units)})</span>` : ''} for part (${esc(q2.label)})`, ok:false, why:`That’s what part (${esc(q2.label)}) asks. Read part (${esc(p.label)}) again.`}); });
+    if (unk.length < 2) unk.push({h:'The time it takes <span class="pr-sm">(s)</span>', ok:false, why:'The problem doesn’t ask about time. Read the question sentence again.'});
+    unk = shuf(unk, rng);
+    // 5: a middle number, from a step of the worked solution, else a piece of the part's formula
+    let mid = null;
+    if (P){ const rows = (P.pre || []).flatMap(g => g.rows).concat(P.rows).filter(r => r.k === 'step' && !r.final && !r.given && !/^\s*__q\d+\s*$/.test(r.src));
+      const r = rows.filter(x => !x.conv).pop() || rows.pop();
+      if (r && isFinite(r.val)) mid = {lhs:texWrap(symHTML(S.alias[r.sym] || r.sym)), f:exprHTML(r.src, null, {html:S.symH, alias:S.alias}), v:r.val, unit:r.unit}; }
+    if (!mid){ const sub = ldMidExpr(p.raw && p.raw.expr); if (sub) try { const sc = instScope(it); sc.__gv = it.g; const v = Expr.evaluate(sub, sc), al = {}; (it.vars || []).forEach(x => { if (x.sym) al[x.name] = x.sym; });
+      const u = isFinite(v) && !withinTol(p, v) && !/^-?\(?[A-Za-z_]\w*\)?$/.test(sub.trim()) ? ldUnitOf(sub, it) : null; if (u != null) mid = {lhs:'', f:exprHTML(sub, null, {alias:al}), v, unit:u, none:!u}; } catch {} }
+    return cur.ldc[i] = {p, unk, known, idea:ideaChoices(it, i, 'i' + i), line:ideaLine(it, i), mid, fin:!!P, uName:ldName(p.units, usym)};
+  }
+  // An equation is right when it gives part i's answer in this version and in up to 2 other versions of the problem
+  // (so a typed number, or a number hidden in the equation, doesn't pass)
+  function ldEqHolds(raw, i){ let n = 0;
+    for (let k = 0; k < 12 && n < 2; k++){ const d = mk(cur.q, seedHash(`${cur.sd >>> 0}|eq|${k}`) >>> 0), dp = d && d.parts && d.parts[i]; if (!dp || (d.errors && d.errors.length) || !isFinite(dp.value) || withinTol(cur.inst.parts[i], dp.value)) continue;
+      const r2 = eqStudent(raw, d, gOf(cfg)); if (r2.err || !(withinTol(dp, r2.v) || Math.abs(r2.v - dp.value) <= Math.max(0.005 * Math.abs(dp.value), 1e-9))) return false; n++; }
+    return true; }
+  const ldCostNote = () => LD_THR < 6 ? ` You opened help step ${LD_THR} or later, so it doesn’t count as right on the first try.` : ' You used the worked example, so it counts as right after help. Try the next one with fewer steps.';
+  function ldState(i){ if (!cur.ld || cur.ld.i !== i) cur.ld = {i, r:1, done:{}, tries:{}, msg:{}, v:{}, sum:{}, picked:{}}; return cur.ld; }
+  // The step from which help gives up first-try credit: 5 in an assignment; 6 (the worked example) in the hub or a study link,
+  // so a problem solved by copying the example doesn't count toward Solid (and the examples don't fade before the student is ready).
+  // It stays with the question until it is answered, so "New numbers" doesn't wipe it.
+  const LD_THR = LM === 'assign' ? 5 : LM === 'study' ? 6 : 99;
+  const ldCost = () => !!LM && !!(cur.ldPaid || (st.lc && st.lc[cur.q.id]));
+  // in the hub, step 6 only costs when it really shows a worked example
+  const ldExShows = () => O.example !== false && (cur.ldEx || (cur.ldEx = ldExLevel(cur.q))) !== 'none' && !!(cur.twin || (cur.twin = twinOf(cur)));
+  const ldCostly = r => r >= LD_THR && (LD_THR < 6 || ldExShows());
+  function ldTouch(r){ if (r > (cur.ldMax || 0)){ cur.ldMax = r; if (st.open && !G()){ st.open.lm = r; save(); } }
+    if (ldCostly(r) && !G() && !cur.ldPaid){ cur.ldPaid = true; st.lc = Object.assign({}, st.lc, {[cur.q.id]:1}); save(); } }
+  // A twin: the same problem with different numbers. Every answer differs from the student's, and as many givens as can.
+  function twinOf(c){
+    const it = c.inst, kn = (it.vars || []).filter(v => v.word === undefined && isFinite(v.value)), fixed = p => !/[A-Za-z_]/.test(String((p.raw && p.raw.expr) || '').replace(/\b(sqrt|a?(sin|cos|tan)d?|abs|ln|log10|log|exp|pi)\b/g, ''));
+    const calc = it.parts.map((p, i) => i).filter(i => isCalc(it.parts[i]) && !fixed(it.parts[i])); // a part whose answer never changes (a = 0) can't differ
+    let best = null, bs = -1;
+    for (let k = 0; k < 60; k++){
+      const sd = (G() && c.gk != null ? gSeed(c.gk, 'tw' + k) : seedHash(`${c.sd >>> 0}|twin|${k}`)) >>> 0, d = mk(c.q, sd);
+      if (d.errors && d.errors.length) continue;
+      if (!calc.every(i => d.parts[i] && isFinite(d.parts[i].value) && !withinTol(it.parts[i], d.parts[i].value) && !withinTol(d.parts[i], it.parts[i].value))) continue;
+      const diff = kn.filter(v => { const w = (d.vars || []).find(x => x.name === v.name); return w && Math.abs(w.value - v.value) > 1e-9 * Math.max(1, Math.abs(v.value)); }).length;
+      if (diff > bs){ best = {inst:d, sd}; bs = diff; } if (diff === kn.length) break;
+    }
+    return best;
+  }
+  const choiceHTML = (opts, attr, picked, done) => `<div class="pr-ldch" role="group">${opts.map((o, k) => `<button type="button" class="pr-ldc${picked && picked[k] ? (o.ok ? ' ok' : ' no') : ''}" ${attr}="${k}"${done ? ' disabled' : ''} aria-pressed="${!!(picked && picked[k])}">${o.h}</button>`).join('')}</div>`;
+  const msgHTML = m => `<div class="pr-ldfb" role="status" aria-live="polite">${m || ''}</div>`;
+  function rungHTML(L, C, r){
+    const it = cur.inst, p = C.p, done = !!L.done[r], v = k => esc(L.v[k] || '');
+    if (r === 1) return `<p class="m0">Which quantity does ${it.parts.length > 1 ? `part (${esc(p.label)})` : 'the question'} ask you to find?</p>${choiceHTML(C.unk, 'data-ldp', L.picked[1], done)}${msgHTML(L.msg[1])}`;
+    if (r === 2){ if (!C.known.length) return '<p class="m0">This problem gives its numbers in words or a picture. Write each one down with its unit before you start.</p>';
+      return `<form class="pr-ldform" data-f="ld" data-r="2"><p class="m0">Find each one in the problem. Type its number and its unit.</p><div class="pr-ldgv">${C.known.map((x, k) => `<label class="pr-ldrow"><span class="pr-ldsym">${symOf(x)} =</span><input class="pr-in pr-lin" data-lk="g${k}" inputmode="decimal" autocomplete="off" aria-label="Value of ${esc(x.sym || x.name)}" value="${v('g' + k)}"${done ? ' disabled' : ''}>${x.unit ? `<input class="pr-in pr-lin pr-lu" data-lk="u${k}" autocomplete="off" spellcheck="false" aria-label="Unit of ${esc(x.sym || x.name)}" placeholder="unit" value="${v('u' + k)}"${done ? ' disabled' : ''}>` : '<span class="pr-sm">no unit</span>'}<span class="pr-mark">${L.mk && L.mk[k] || ''}</span></label>`).join('')}</div>${done ? '' : '<div class="pr-acts"><button class="pr-btn" type="submit">Check my givens</button></div>'}${msgHTML(L.msg[2])}</form>`; }
+    // the teacher's own hint on the question shows once this step is done (the ladder replaces the hint button)
+    const tHint = r === 3 && (done || (L.tries[3] || 0) >= 2) && it.hintText ? `<p class="pr-hint m0"><b>Your teacher’s hint:</b> ${it.hintText}</p>` : '';
+    if (r === 3){ if (!C.idea) return `<p class="m0">Ask yourself: what is changing, and what law connects the quantities you have to the one you want? Say it in your own words.</p>${C.line && !done ? '<div class="pr-acts"><button type="button" class="pr-btn" data-a="ldidea">I said it: compare with the idea</button></div>' : ''}${msgHTML(L.msg[3])}${it.hintText && (done || !C.line) ? `<p class="pr-hint m0"><b>Your teacher’s hint:</b> ${it.hintText}</p>` : ''}`;
+      return `<p class="m0">Which idea connects what you know to what you want?</p>${choiceHTML(C.idea.opts, 'data-ldi', L.picked[3], done)}${msgHTML(L.msg[3])}${tHint}`; }
+    if (r === 4){ const sy = eqSymbols(it).filter((x, k, a) => a.findIndex(y => y.n === x.n) === k);
+      return `<form class="pr-ldform" data-f="ld" data-r="4"><p class="m0">Write an equation for ${p.units ? 'the ' + esc(C.uName) : 'the answer'} with the problem’s symbols. I’ll tell you if it leads to the right value.</p><div class="pr-eqrow"><input class="pr-in pr-eqin pr-lin" data-lk="eq" aria-label="Your equation" autocomplete="off" spellcheck="false" placeholder="for example ${esc(sy.slice(0, 2).map(x => x.d).join(' · ') || 'm · a')}" value="${v('eq')}"${done ? ' disabled' : ''}>${done ? '' : '<button type="submit" class="pr-btn">Check equation</button>'}</div>${done ? '' : `<div class="pr-eqsy" aria-label="Insert a symbol">${sy.map(x => `<button type="button" class="pr-tool" data-a="ldins" data-s="${esc(x.d)}">${esc(x.d)}</button>`).join('')}${['²', '√', '½', 'sin', 'cos'].map(t => `<button type="button" class="pr-tool" data-a="ldins" data-s="${t === 'sin' || t === 'cos' ? t + ' ' : t}">${t}</button>`).join('')}</div>`}${msgHTML(L.msg[4])}</form>`; }
+    if (r === 5){ if (!C.mid) return '<p class="m0">This one goes straight from the equation to the answer, so there’s no middle number to check. Plug in your numbers with their units.</p>';
+      return `<form class="pr-ldform" data-f="ld" data-r="5"><p class="m0">Work out this piece first, with your numbers.${C.mid.none ? ' This piece has no unit.' : ''}</p><div class="pr-ldrow pr-ldmid">${texWrap(`${C.mid.lhs ? C.mid.lhs.replace(/^<span class="tx">|<\/span>$/g, '') + TX_REL('=') : ''}${C.mid.f.replace(/^<span class="tx">|<\/span>$/g, '')}${TX_REL('=')}`)}<input class="pr-in pr-lin" data-lk="mid" inputmode="decimal" autocomplete="off" aria-label="Value of this piece" value="${v('mid')}"${done ? ' disabled' : ''}><span class="pr-unit">${esc(C.mid.unit || '')}</span></div>${done ? '' : '<div class="pr-acts"><button class="pr-btn" type="submit">Check</button></div>'}${msgHTML(L.msg[5])}</form>`; }
+    if (r === 6) return exampleHTML(L, C);
+    return `<p class="m0">${O.reveal === 'never' ? 'Keep trying: your teacher set this practice so the answer isn’t shown.' : limited() ? 'The full solution opens when your tries run out. Use the steps above and try again first.' : 'The full solution opens after a few more tries. Use the steps above and try again first.'}</p>`;
+  }
+  function exampleHTML(L, C){
+    if (O.example === false) return '<p class="m0">Your teacher turned off worked examples for this practice. Use the steps above, then try yours.</p>';
+    const lv = cur.ldEx || (cur.ldEx = ldExLevel(cur.q));
+    if (lv === 'none') return '<p class="m0">You’re solid on this topic, so there’s no worked example this time. Use the steps above, then try yours.</p>';
+    if (!cur.twin) cur.twin = twinOf(cur); const T = cur.twin; if (!T) return '<p class="m0">There’s no second version of this problem to show. Use the steps above.</p>';
+    const d = T.inst, i = C.p && cur.inst.parts.indexOf(C.p), paper = `${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(d, cfg, 'exam')}</div>`;
+    const S = solOf(d), P = S && S.parts[i] && S.parts[i].ok ? S.parts[i] : null, steps = P ? solPartSteps(d, i) : null;
+    if (lv === 'blank' && steps && steps.length){
+      const r = P.rows.filter(x => x.k === 'step').pop(), dp = d.parts[i];
+      const sym = exprHTML(r.src, null, {html:S.symH, alias:S.alias}), num = exprHTML(r.src, S.sc, {units:S.units, dec:S.dec, html:S.numH}), lhs = texWrap(symHTML(S.alias[r.sym] || r.sym));
+      const body = steps.filter(s => !s.final).map(s => s.t === 'idea' ? `<p class="sol-idea">${s.h}</p>` : s.t === 'text' ? `<p class="sol-txt">${s.h}</p>` : s.h).join('');
+      const fill = L.exOK || L.exOut ? `<span class="sol-ans">${texWrap(`<b>${texQty(dp.display, dp.units)}</b>`)}</span>` : `<input class="pr-in pr-lin pr-exin" data-lk="ex" inputmode="decimal" autocomplete="off" aria-label="The last step’s answer" value="${esc(L.v.ex || '')}"><span class="pr-unit">${esc(dp.units || '')}</span>`;
+      return `<p class="m0"><b>The same problem with different numbers.</b> The last step is blank: finish it.</p>${paper}<div class="pr-ex pr-twin"><div class="sol-part">${body}<div class="sol-eq sol-fin"><span class="sol-c">${lhs}</span><span class="sol-c">${texWrap(TX_REL('='))}${sym}</span><span class="sol-c">${texWrap(TX_REL('='))}${num}</span><span class="sol-c pr-exfill">${texWrap(TX_REL('='))}${fill}</span></div></div></div>
+        <form class="pr-ldform" data-f="ld" data-r="6">${L.exOK || L.exOut ? '' : '<div class="pr-acts"><button class="pr-btn" type="submit">Check the last step</button></div>'}${msgHTML(L.msg[6])}</form>${L.exOK || L.exOut ? '<p class="pr-sm m0">Now do yours the same way, with your numbers.</p>' : ''}`;
+    }
+    const why = C.idea ? `<div class="pr-se"><p class="m0"><b>Why does the first step work?</b></p>${choiceHTML(C.idea.opts, 'data-ldw', L.picked.w, !!L.wDone)}${msgHTML(L.msg.w)}</div>` : '';
+    return `<p class="m0"><b>The same problem with different numbers.</b> Read each step and say to yourself why it works.</p>${paper}<div class="pr-ex pr-twin">${worked(d)}</div>${why}<p class="pr-sm m0">Now do yours the same way, with your numbers.</p>`;
+  }
+  function ldHTML(){
+    const i = ldPart(); if (i < 0) return '';
+    const L = ldState(i), C = ldData(i), F = cur.ldF === undefined ? (cur.ldF = ldFade(cur.q)) : cur.ldF;
+    const open = cur.ldOpen != null ? cur.ldOpen : !F, many = cur.inst.parts.filter(isCalc).length > 1;
+    const can = L.done[L.r] || (L.tries[L.r] || 0) >= 2 || !ldNeedsAct(L.r, C);
+    const cost = L.r === LD_THR - 1 && !ldCost() && ldCostly(LD_THR) ? ` <span class="pr-sm pr-ldcost">Step ${LD_THR} and up: this problem won’t count as right on the first try.</span>` : '';
+    const past = Object.keys(L.sum).map(Number).filter(k => k < L.r).sort((a, b) => a - b).map(k => `<li>${ico('check', 14)}<span>${L.sum[k]}</span></li>`).join('');
+    return `<details class="pr-ld"${open ? ' open' : ''}><summary><b>Help, one step at a time${many ? ` · part (${esc(C.p.label)})` : ''}</b> <span class="pr-sm">${F && !open ? esc(F.text) : `Step ${L.r} of 7`}</span></summary>
+      <ol class="pr-ldsteps" aria-label="Help steps">${LD_STEPS.map((n, k) => `<li class="${k + 1 < L.r ? 'done' : k + 1 === L.r ? 'on' : ''}" title="${esc(n)}"${k + 1 === L.r ? ' aria-current="step"' : ''}><span>${k + 1}</span></li>`).join('')}</ol>
+      ${F && open ? `<p class="pr-sm m0 pr-ldfade">${esc(F.text)}</p>` : ''}${past ? `<ul class="pr-ldpast">${past}</ul>` : ''}
+      <div class="pr-ldnow"><h3 class="pr-ldh" tabindex="-1">Step ${L.r}: ${esc(LD_STEPS[L.r - 1])}</h3>${L.r >= LD_THR && L.r < 7 && ldCost() ? `<p class="pr-sm m0 pr-ldcost">You opened step ${LD_THR}${LD_THR < 6 ? ' or later' : ''}, so this problem won’t count as right on the first try.</p>` : ''}${rungHTML(L, C, L.r)}</div>
+      ${L.r < 7 ? `<div class="pr-acts">${can ? `<button type="button" class="pr-btn${L.done[L.r] ? ' pr-go' : ''}" data-a="ldnext">Next help step →</button>` : '<span class="pr-sm">Do this step to open the next one.</span>'}${cost}</div>` : ''}</details>`;
+  }
+  // a step with nothing to do (no givens to type, no middle number, the example) never blocks the next one
+  const ldNeedsAct = (r, C) => r === 1 || r === 2 && C.known.length > 0 || r === 3 && !!C.idea || r === 4 || r === 5 && !!C.mid;
+  function ldRedraw(focusSel){ snap(); render(); const f = focusSel && $(focusSel); if (f) f.focus({preventScroll:false}); }
+  function ldNext(){ const i = ldPart(); if (i < 0) return; const L = ldState(i), C = ldData(i);
+    if (!(L.done[L.r] || (L.tries[L.r] || 0) >= 2 || !ldNeedsAct(L.r, C))) return;
+    if (!L.sum[L.r]) L.sum[L.r] = {1:'Unknown: found', 2:'Givens: written down', 3:'Big idea: thought it through', 4:'Equation: keep working on it', 5:C.mid ? 'Middle number: keep working on it' : 'No middle number in this one', 6:'Worked example: read'}[L.r] || 'Done';
+    L.r = Math.min(7, L.r + 1); if (L.r >= 5) ldTouch(L.r); else if (!ldNeedsAct(L.r, C)) ldTouch(L.r);
+    if (cur.ld === L && st.open) save(); ldRedraw('.pr-ldh'); }
+  function ldPick(r, k){ const i = ldPart(); if (i < 0) return; const L = ldState(i), C = ldData(i), list = r === 1 ? C.unk : C.idea && C.idea.opts; if (!list || !list[k] || L.done[r]) return;
+    ldTouch(r); L.picked[r] = Object.assign({}, L.picked[r], {[k]:1}); const o = list[k];
+    if (o.ok){ L.done[r] = true; L.sum[r] = r === 1 ? `Solving for ${o.h}` : `Big idea: ${o.h}`; L.msg[r] = `<span class="pr-ok">✓ Yes.</span> ${r === 1 ? 'Now find what the problem gives you.' : 'Now find an equation that uses it.'}`; }
+    else { L.tries[r] = (L.tries[r] || 0) + 1; const right = list.find(x => x.ok);
+      L.msg[r] = `<span class="pr-bad">Not this one.</span> ${o.why || 'Look at what changes in the problem and what stays the same.'}${L.tries[r] >= 2 ? ` It’s <b>${right.h}</b>.` : ''}`; if (L.tries[r] >= 2) L.sum[r] = r === 1 ? `Solving for ${right.h}` : `Big idea: ${right.h}`; }
+    ldRedraw(o.ok || L.tries[r] >= 2 ? '[data-a=ldnext]' : `[${r === 1 ? 'data-ldp' : 'data-ldi'}]:not([disabled])`); }
+  // a typed value with its unit: "450 kg" in one box, or the number and the unit in two
+  const ldMidSum = C => 'Middle number: ' + texWrap(`${C.mid.lhs ? C.mid.lhs.replace(/^<span class="tx">|<\/span>$/g, '') : C.mid.f.replace(/^<span class="tx">|<\/span>$/g, '')}${TX_REL('=')}${texQty(fmtSig(C.mid.v, 3, true), C.mid.unit || '')}`);
+  // m/s2 and m/s/s count as m/s²; case matters only where it changes the unit (M is mega, m is meters), so "j" for J is fine
+  const unitFix = u => String(u ?? '').trim().replace(/([A-Za-z])2\b/g, '$1²').replace(/([A-Za-z])3\b/g, '$1³').replace(/\/s\s*\/\s*s\b/g, '/s²');
+  const unitOK = (typed, want) => { const t = unitFix(typed), w = String(want ?? '').trim(), a = normUnit(t), b = normUnit(w); if (b === '°') return !a || /^(°|deg|degrees?|º)$/.test(a);
+    if (a !== b) return false; const tl = t.replace(/[^A-Za-z]/g, ''), wl = w.replace(/[^A-Za-z]/g, ''); return tl.length !== wl.length || ![...tl].some((c, k) => c !== wl[k] && c === c.toUpperCase()); };
+  function ldCheck(r){ const i = ldPart(); if (i < 0) return; const L = ldState(i), C = ldData(i); if (L.done[r] && r !== 6) return; ldTouch(r);
+    $$('.pr-lin').forEach(x => { L.v[x.dataset.lk] = x.value; });
+    const near = (x, want, rel) => isFinite(x) && Math.abs(x - want) <= Math.max(rel * Math.abs(want), 1e-9);
+    if (r === 2){ let bad = 0; L.mk = C.known.map((x, k) => { const raw = String(L.v['g' + k] || ''), n = parseNum(raw), uIn = L.v['u' + k] != null && String(L.v['u' + k]).trim() ? L.v['u' + k] : raw.replace(/^[^a-zA-Z°µμΩ%]*/, '').trim();
+        const ok = near(n, x.value, 0.01) && (!x.unit || unitOK(uIn, x.unit)); if (!ok) bad++; return ok ? '✓' : '✗'; });
+      if (!bad){ L.done[2] = true; L.sum[2] = 'Givens: ' + C.known.map(texGiven).join(', '); L.msg[2] = '<span class="pr-ok">✓ All there, with units.</span> Keeping units on every number catches mistakes.'; }
+      else { L.tries[2] = (L.tries[2] || 0) + 1; L.msg[2] = `<span class="pr-bad">${bad === 1 ? 'One is' : bad + ' are'} not right yet.</span> Check the number and the unit of each one marked ✗.${L.tries[2] >= 2 ? ` Here they are: ${C.known.map(texGiven).join(', ')}.` : ''}`; if (L.tries[2] >= 2) L.sum[2] = 'Givens: ' + C.known.map(texGiven).join(', '); }
+      return ldRedraw(L.done[2] || L.tries[2] >= 2 ? '[data-a=ldnext]' : '.pr-lin'); }
+    if (r === 4){ const raw = String(L.v.eq || ''), res = eqStudent(raw, cur.inst, gOf(cfg)), p = C.p;
+      if (res.err){ L.msg[4] = `<span class="pr-warn">${esc(res.err)}</span>`; return ldRedraw('.pr-eqin'); }
+      // It must be an equation in the problem's symbols, not a number: one that holds for this version and for other
+      // versions of the problem. The value it gives is never shown, so this step can't be used to test answers.
+      if (!/[A-Za-z_]/.test(String(res.e || '').replace(/\b(sqrt|abs|ln|log10|log|exp|a?(sin|cos|tan)d?|pi)\b/g, ''))){ L.msg[4] = '<span class="pr-warn">Write it with the problem’s symbols, not just numbers.</span> Use the symbol buttons below.'; return ldRedraw('.pr-eqin'); }
+      const good = withinTol(p, res.v) || near(res.v, p.value, 0.005), holds = good && ldEqHolds(raw, i);
+      if (holds){ L.done[4] = true; L.sum[4] = 'Equation: ' + esc(raw.trim()); L.msg[4] = '<span class="pr-ok">✓ That equation leads to the right value.</span> Now put in your numbers with their units, and solve.'; }
+      else { L.tries[4] = (L.tries[4] || 0) + 1; const sl = good ? '' : autoSlip(cur.inst, i, res.v);
+        L.msg[4] = `<span class="pr-bad">${good ? 'That only works for these numbers.' : 'That equation doesn’t lead to the right value.'}</span> ${esc(good ? 'Write the rule with symbols, so it would work for any numbers.' : sl || 'Check that it fits the big idea, and that every symbol is the right one.')}${L.tries[4] >= 2 ? ' You can go on to the next step.' : ''}`; if (L.tries[4] >= 2) L.sum[4] = 'Equation: keep working on it'; }
+      return ldRedraw(L.done[4] || L.tries[4] >= 2 ? '[data-a=ldnext]' : '.pr-eqin'); }
+    if (r === 5 && C.mid){ const n = parseNum(L.v.mid);
+      if (near(n, C.mid.v, 0.01)){ L.done[5] = true; L.sum[5] = ldMidSum(C); L.msg[5] = '<span class="pr-ok">✓ Right.</span> Carry on from there to your answer.'; }
+      else { L.tries[5] = (L.tries[5] || 0) + 1; L.msg[5] = `<span class="pr-bad">Not yet.</span> ${!isFinite(n) ? 'Type a number.' : 'Check each number you put in, and your calculator’s order of operations.'}${L.tries[5] >= 2 ? ` It’s <b>${fmtSig(C.mid.v, 3)}${unitTx(C.mid.unit)}</b>.` : ''}`; if (L.tries[5] >= 2) L.sum[5] = ldMidSum(C); }
+      return ldRedraw(L.done[5] || L.tries[5] >= 2 ? '[data-a=ldnext]' : '.pr-lin'); }
+    if (r === 6 && cur.twin && !L.exOK && !L.exOut){ const dp = cur.twin.inst.parts[i], n = parseNum(L.v.ex);
+      if (withinTol(dp, n) || near(n, dp.value, 0.01)){ L.exOK = true; L.done[6] = true; L.msg[6] = '<span class="pr-ok">✓ You finished the example.</span>'; const m = ldMem(), t = ldTopic(cur.q); if (!G()){ m.t[t] = m.t[t] || {}; m.t[t].exB = (+m.t[t].exB || 0) + 1; ldMemSave(m); } }
+      else { L.tries[6] = (L.tries[6] || 0) + 1; L.msg[6] = `<span class="pr-bad">Not yet.</span> Use the numbers in the example, not yours.`; if (L.tries[6] >= 2){ L.exOut = true; L.msg[6] += ' Here’s the answer: compare it with yours.'; } }
+      return ldRedraw('[data-a=ldnext]'); }
+  }
+  // "Why does the first step work?" on the worked example, and "Which idea did you use?" after a right answer
+  function ldWhy(k){ const i = ldPart(); if (i < 0) return; const L = ldState(i), C = ldData(i); if (!C.idea || L.wDone) return; const o = C.idea.opts[k]; if (!o) return;
+    L.wDone = true; L.picked.w = {[k]:1}; seRecord('step', o.ok); L.msg.w = o.ok ? '<span class="pr-ok">✓ Yes.</span> Saying why a step works is how you learn it.' : `<span class="pr-bad">Not quite.</span> It works because of this idea: <b>${C.idea.main}</b>.`; ldRedraw('[data-a=ldnext]'); }
+  function seOffer(){
+    if (!LM || !cur || cur.se || !cur.solved || seedHash(`${cur.sd >>> 0}|se`) % 3 !== 0) return;
+    const it = cur.inst; let c = null;
+    if (ldOK(it)){ const i = it.parts.findIndex(isCalc); c = ideaChoices(it, i, 'se'); }
+    else if (it.type === 'multiple-choice'){ const ok = (it.options || []).filter(o => o.correct), txt = [it.q.explanation, ...ok.map(o => o.why)].join(' ').replace(/<[^>]+>/g, ' '); c = ldIdeaChoices(txt, unitTopic(it), ldRng('se')); }
+    if (c) cur.se = {opts:c.opts, main:c.main, picked:null, msg:''};
+  }
+  const seHTML = () => !cur.se ? '' : `<div class="pr-se pr-card2"><p class="m0"><b>Which idea did you use?</b> <span class="pr-sm">Saying it helps you spot it next time.</span></p>${choiceHTML(cur.se.opts, 'data-se', cur.se.picked, !!cur.se.picked)}${msgHTML(cur.se.msg)}</div>`;
+  function sePick(k){ const s = cur.se; if (!s || s.picked || !s.opts[k]) return; s.picked = {[k]:1}; const ok = s.opts[k].ok; seRecord('idea', ok);
+    s.msg = ok ? '<span class="pr-ok">✓ Yes.</span> Knowing the idea is what lets you solve the next one.' : `<span class="pr-bad">Not quite.</span> The main idea here is <b>${s.main}</b>.`; snap(); render(); const n = $('[data-a=next]'); if (n) n.focus(); }
+  // Choice questions: after a miss, "Why is this one wrong?" from the question's notes on each choice, or a reason to pick
+  const WW_GEN = ['It uses the wrong rule or equation', 'It mixes up two quantities', 'It gets a direction or a sign wrong', 'It leaves out part of the situation'];
+  function wwNotes(it){ if (cur.wwN) return cur.wwN; const rng = ldRng('wn'), out = [];
+    for (const q of shuf(items.filter(x => x.id !== it.q.id && x.type === 'multiple-choice'), rng).slice(0, 12)){ if (out.length >= 4) break;
+      try { const d = mk(q, seedHash(`${cur.sd >>> 0}|wn|${q.id}`) >>> 0); (d.options || []).filter(x => !x.correct && x.why).slice(0, 1).forEach(x => out.push(x.why)); } catch {} }
+    return cur.wwN = out; }
+  function wwOffer(letter){
+    const it = cur.inst; if (!LM || it.type !== 'multiple-choice' || cur.shown || cur.solved) return;
+    const o = (it.options || []).find(x => x.letter === letter); if (!o || o.correct){ cur.ww = null; return; }
+    // The other choices are notes from OTHER questions in this set (never this question's notes on its other choices,
+    // which would show which choices are wrong and leave the right one by elimination)
+    const plain = h => String(h).replace(/<[^>]+>/g, '').trim().toLowerCase(), others = o.why ? [...new Map(wwNotes(it).filter(h => plain(h) !== plain(o.why)).map(h => [plain(h), h])).values()] : [];
+    if (o.why && others.length >= 2) cur.ww = {L:letter, opts:shuf([{h:o.why, ok:true}].concat(shuf(others, ldRng('ww' + letter)).slice(0, 2).map(h => ({h, ok:false}))), ldRng('wo' + letter)), note:o.why, picked:null, msg:''};
+    else cur.ww = {L:letter, opts:WW_GEN.map(h => ({h:esc(h), ok:true, gen:1})), note:o.why || '', picked:null, msg:''};
+  }
+  const wwHTML = () => !cur.ww || cur.solved || cur.shown ? '' : `<div class="pr-se pr-card2"><p class="m0"><b>Why is choice ${esc(cur.ww.L)} wrong?</b> <span class="pr-sm">Pick the reason before you try again.</span></p>${choiceHTML(cur.ww.opts, 'data-ww', cur.ww.picked, !!cur.ww.picked)}${msgHTML(cur.ww.msg)}</div>`;
+  function wwPick(k){ const w = cur.ww; if (!w || w.picked || !w.opts[k]) return; w.picked = {[k]:1}; const o = w.opts[k]; if (!o.gen) seRecord('wrong', o.ok); // a general reason can't be checked, so it isn't counted as explaining
+    w.msg = o.gen ? `<span class="pr-ok">Good.</span> Naming the mistake helps you not make it again.${w.note ? ` Here’s the note on ${esc(w.L)}: ${w.note}` : ''} Now pick again.` : o.ok ? '<span class="pr-ok">✓ Yes, that’s why.</span> Now pick again.' : `<span class="pr-bad">That note is about a different question.</span> ${esc(w.L)} is wrong because: ${w.note} Now pick again.`;
+    snap(); render(); const f = firstField(); if (f) f.focus(); }
   function inputsHTML(it){
     if (multiPart(it) && cur && it === cur.inst){ const pt = partState(), many = it.parts.length > 1; return it.parts.map((p, i) => { const S1 = pt[i], lock = S1.ok || S1.out || cur.solved || cur.shown, pl = esc(p.label);
       const btn = lock || !many ? '<span></span>' : `<button type="button" class="pr-btn pr-pchk" data-a="checkpart" data-i="${i}">${p.kind === 'short' ? `Done with ${pl}` : `Check ${pl}`}</button>`, fb = `<div class="pr-pfb" data-pf="${i}" role="status" aria-live="polite">${S1.fb || ''}</div>`;
@@ -589,8 +904,8 @@ function practiceRun(data, root, hooks){
     if (GROUP_OK && st.mode === 'group' && !st.gcode){ root.innerHTML = header() + gJoinHTML() + foot(); return; }
     if (!cur){ root.innerHTML = header() + `<main class="pr-card"><p>${SET ? `${items.length} problem${items.length === 1 ? '' : 's'}. You’ll go through each one once, with your own numbers, and see how you did at the end. Stop any time: your place is saved on this device.` : `${items.length} practice problem${items.length === 1 ? '' : 's'}. Every time you start one you get new numbers.${A ? ` ${A.goal === 'count' ? `Finish ${goalN()}${A.firstTry ? ' right on the first try' : ''} to complete the assignment.` : ALL ? 'Solve every problem to complete the assignment. One you miss comes back later with new numbers.' : 'Master every topic to complete the assignment.'}` : ''}`}</p><div class="pr-acts"><button class="pr-btn pr-go" data-a="next">${st.solved || (SET && workedN()) ? 'Keep going' : A ? 'Start the assignment' : SET ? 'Start' : 'Start practicing'}</button>${canBrowse() ? '<button class="pr-btn" data-a="browse" aria-haspopup="dialog">Pick a problem from the list</button>' : ''}</div></main>` + foot(); return; }
     const it = cur.inst, done = cur.solved || cur.shown, hint = O.hints !== 'off' && !done ? hintFor(it) : '';
-    const canHint = hint && !cur.hint && (O.hints === 'button' || cur.tries >= 1);
-    const canEx = O.example && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
+    const lad = ldPart() >= 0, canHint = hint && !lad && !cur.hint && (O.hints === 'button' || cur.tries >= 1);
+    const canEx = O.example && !lad && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
     const canReveal = !done && O.reveal !== 'never' && (!limited() ? cur.tries >= (+O.revealAfter || 3) : O.reveal === 'button' && cur.tries >= (+O.revealAfter || 3));
     const left = limited() ? Math.max(0, +O.attempts - cur.tries) : null;
     root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}${toolsHTML()}<div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
@@ -598,6 +913,7 @@ function practiceRun(data, root, hooks){
       ${sketchHTML()}
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
+      ${wwHTML()}${cur.solved ? seHTML() : ''}${lad ? ldHTML() : ''}
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
       ${done ? rateHTML() : ''}
       ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
@@ -661,9 +977,9 @@ function practiceRun(data, root, hooks){
     cur.tries = Math.max(...pt.map(x => x.tries)); if (anyMiss){ cur.missed = true; T.streak = 0; }
     const all = pt.every(x => x.ok), fin = pt.every(x => x.ok || x.out), left = pt.filter(x => !x.ok && !x.out).length;
     if (all){
-      const firstTry = pt.every(x => x.tries === 1) && !cur.example && !(cur.hint && O.hintCost);
+      const firstTry = pt.every(x => x.tries === 1) && !cur.example && !(cur.hint && O.hintCost) && !ldCost();
       cur.solved = true; T.right++; if (!G()){ st.solved++; if (firstTry) st.first++; result(cur.q, firstTry ? 'f' : 'r'); }
-      rightFeedback(T, firstTry);
+      rightFeedback(T, firstTry); if (!firstTry && pt.every(x => x.tries === 1) && ldCost()) cur.feedback += ldCostNote(); seOffer();
     } else if (fin){
       cur.shown = true; cur.out = true; if (!G()) result(cur.q, 's');
       cur.feedback = `<span class="pr-bad">Partly right, and you’re out of attempts.</span> Here’s the correct answer and how to get it. Read it, then try a new problem.`;
@@ -691,7 +1007,7 @@ function practiceRun(data, root, hooks){
     let decoyHit = false;
     if (cur.decoy && it.type === 'numerical' && r.state !== 'right') $$('.pr-in', f).forEach((x, i) => { const v = parseNum(x.value), dp = cur.decoy.parts[i]; if (dp && isFinite(v) && !withinTol(it.parts[i], v) && withinTol(dp, v)) decoyHit = true; });
     if (decoyHit && !cur.flagged && !G()){ cur.flagged = true; st.flags = (st.flags || 0) + 1; }
-    cur.tries++; T.tried++; const firstTry = cur.tries === 1 && !cur.example && !(cur.hint && O.hintCost);
+    cur.tries++; T.tried++; const firstTry = cur.tries === 1 && !cur.example && !(cur.hint && O.hintCost) && !ldCost(); cur.ww = null;
     const tips = [];
     if (it.type === 'numerical') $$('.pr-in', f).forEach((x, i) => { const v = parseNum(x.value), ok = withinTol(it.parts[i], v); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = x.value.trim() ? (ok ? '✓' : '✗') : ''; x.classList.toggle('ok', ok); x.classList.toggle('bad', !ok && !!x.value.trim());
       if (!ok && isFinite(v)){ const m = mistakeMatch(it, i, v), sl = m && m.label ? '' : autoSlip(it, i, v); if (m && m.label) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}${esc(m.label)}`); else if (sl) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}${esc(sl)}`); else if (it.parts[i].units && isFinite(it.parts[i].value) && it.parts[i].value !== 0){ const ratio = v / it.parts[i].value; if ([1e3, 1e-3, 100, 0.01, 1e6, 1e-6].some(k => Math.abs(ratio / k - 1) < 0.02)) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check your units: you’re off by a power of ten.`); else if (Math.abs(ratio + 1) < 0.02) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check the sign.`); } } });
@@ -701,7 +1017,7 @@ function practiceRun(data, root, hooks){
     if (it.type === 'ranking'){ const mk = $('[data-m="0"]', f); if (mk) mk.textContent = r.state === 'right' ? '✓' : '✗'; if (r.state !== 'right'){ const key = it.rankKey.split(/\s*[,<>=]\s*/), o = rankOrder(it), at = o.filter((L, i) => L === key[i]).length; tips.push(at ? `${at} of ${o.length} are in the right place.` : 'None are in the right place yet.'); } }
     if (r.state === 'right'){
       cur.solved = true; T.right++; if (!G()){ st.solved++; if (firstTry) st.first++; result(cur.q, firstTry ? 'f' : 'r'); }
-      rightFeedback(T, firstTry);
+      rightFeedback(T, firstTry); if (!firstTry && cur.tries === 1 && ldCost()) cur.feedback += ldCostNote(); seOffer();
       if (it.type === 'numerical'){ const sn = $$('.pr-in', f).map((x, i) => sigNote(it.parts[i], x.value)).filter(Boolean); if (sn.length) cur.feedback += ` <span class="pr-sig">${sn[0]}</span>`; }
     } else {
       cur.missed = true; T.streak = 0;
@@ -710,7 +1026,8 @@ function practiceRun(data, root, hooks){
         cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right' : 'Not quite'}, and that was your last attempt.</span> Here’s the correct answer and how to get it. Read it, then try a new problem.`;
       } else {
         const lft = limited() ? +O.attempts - cur.tries : null;
-        cur.feedback = `${O.redo && !G() && cur.tries === 1 ? '<span class="pr-sm pr-back">This one will come back later, so you can get it right twice.</span> ' : ''}<span class="pr-bad">${r.state === 'partial' ? 'Partly right.' : 'Not yet.'}</span> ${decoyHit ? 'That answer was worked out with different numbers than the ones in your problem. Use the numbers shown on this page. ' : ''}${tips.length ? tips.join(' ') : O.hints !== 'off' && hintFor(it) && !cur.hint ? 'Try a hint, or check your work.' : O.example && cur.tries >= (+O.exampleAfter || 2) ? 'Look at a worked example, then try again.' : 'Check your work and try again.'}${lft != null ? ` <b>${lft} attempt${lft === 1 ? '' : 's'} left.</b>` : ''}`;
+        if (it.type === 'multiple-choice') wwOffer(resp);
+        cur.feedback = `${O.redo && !G() && cur.tries === 1 ? '<span class="pr-sm pr-back">This one will come back later, so you can get it right twice.</span> ' : ''}<span class="pr-bad">${r.state === 'partial' ? 'Partly right.' : 'Not yet.'}</span> ${decoyHit ? 'That answer was worked out with different numbers than the ones in your problem. Use the numbers shown on this page. ' : ''}${tips.length ? tips.join(' ') : ldPart() >= 0 ? 'Use the help steps below, one at a time, or check your work.' : O.hints !== 'off' && hintFor(it) && !cur.hint ? 'Try a hint, or check your work.' : O.example && cur.tries >= (+O.exampleAfter || 2) ? 'Look at a worked example, then try again.' : 'Check your work and try again.'}${lft != null ? ` <b>${lft} attempt${lft === 1 ? '' : 's'} left.</b>` : ''}`;
       }
     }
     if (HUB.sure && cur.sure && cur.tries === 1 && !G()) cur.feedback += calNote(r.state === 'right');
@@ -732,7 +1049,7 @@ function practiceRun(data, root, hooks){
   }
   function shortDone(ok){
     const it = cur.inst, T = tStat(cur.q); cur.sa = 0;
-    if (ok){ const firstTry = cur.tries === 1 && !cur.example && !(cur.hint && O.hintCost);
+    if (ok){ const firstTry = cur.tries === 1 && !cur.example && !(cur.hint && O.hintCost) && !ldCost();
       cur.solved = true; T.right++; if (!G()){ st.solved++; if (firstTry) st.first++; result(cur.q, firstTry ? 'f' : 'r'); }
       rightFeedback(T, firstTry); if (!it.model) cur.feedback = '<span class="pr-ok">✓ Done.</span> There’s no model answer for this one, so check yours against your notes.';
       else cur.feedback = cur.feedback.replace('✓ Correct!', '✓ Nice.') + `<div class="pr-model">${it.model}</div>`; }
@@ -750,6 +1067,7 @@ function practiceRun(data, root, hooks){
   root.addEventListener('dragend', () => { rkDrag = ''; $$('.pr-rkdrag, .pr-rkover').forEach(x => x.classList.remove('pr-rkdrag', 'pr-rkover')); });
   root.addEventListener('drop', e => { const li = e.target.closest && e.target.closest('.pr-rk'); if (!li || !rkDrag || !cur) return; e.preventDefault(); const o = (cur.rk || rankOrder(cur.inst)).slice(), from = o.indexOf(rkDrag), to = o.indexOf(li.dataset.l); rkDrag = ''; if (from < 0 || to < 0 || from === to) return render(); o.splice(to, 0, o.splice(from, 1)[0]); cur.rk = o; snap(); render(); });
   root.addEventListener('submit', e => { e.preventDefault();
+    if (e.target.dataset.f === 'ld'){ ldCheck(+e.target.dataset.r); return; }
     if (e.target.dataset.f === 'group'){ const raw = $('#pr-gc').value.trim().toUpperCase().replace(/\s+/g, ' '), c = gNorm(raw); if (c.length < 3){ $('#pr-gerr').textContent = 'Use at least 3 letters or numbers, the same ones everyone in your group types.'; $('#pr-gc').focus(); return; } st.gcode = c; st.gshow = raw.slice(0, 24); st.mode = 'group'; save(); gOpen(gRec().k); return; }
     if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '), pe = $('#pr-per'); if (v.length < 2) return; if (pe && !PERS.includes(pe.value)){ pe.focus(); return; } st.name = v; if (pe) st.per = pe.value; st.started = st.started || new Date().toISOString(); save();
       // one press starts work: go straight to the first problem (or the open one) instead of a second start screen
@@ -757,6 +1075,9 @@ function practiceRun(data, root, hooks){
     const ae = document.activeElement; if (cur && multiPart(cur.inst) && cur.inst.parts.length > 1 && ae && (ae.classList.contains('pr-in') || ae.type === 'radio') && ae.dataset.i != null){ checkParts([+ae.dataset.i]); return; }
     if (document.activeElement && document.activeElement.classList.contains('pr-eqin')){ eqCheck(); return; }
     check(); });
+  // help-ladder boxes keep what the student typed when the page redraws, and the ladder stays open or folded as they left it
+  root.addEventListener('input', e => { const t = e.target; if (cur && cur.ld && t && t.dataset && t.dataset.lk) cur.ld.v[t.dataset.lk] = t.value; });
+  root.addEventListener('toggle', e => { if (cur && e.target && e.target.classList && e.target.classList.contains('pr-ld')) cur.ldOpen = e.target.open; }, true);
   root.addEventListener('change', e => { const t = e.target; if (t && t.matches && t.matches('[data-gk]') && G()) gOpen(+t.value); if (t && t.classList && t.classList.contains('pr-persel') && PERS.includes(t.value)){ st.per = t.value; save(); } });
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -764,6 +1085,11 @@ function practiceRun(data, root, hooks){
     if (b.dataset.rate){ rate(b.dataset.rate); const box = b.closest('.pr-rate'); if (box){ box.outerHTML = rateHTML(); const nb = $(`.pr-rate [data-rate="${b.dataset.rate}"]`); if (nb) nb.focus(); } return; }
     if (b.dataset.mode){ gMode(b.dataset.mode); return; }
     if (b.dataset.pick != null){ if (!trySkip()) return; pick = b.dataset.pick; st.pick = pick; save(); next(false); return; }
+    if (cur && b.dataset.ldp != null){ ldPick(1, +b.dataset.ldp); return; }
+    if (cur && b.dataset.ldi != null){ ldPick(3, +b.dataset.ldi); return; }
+    if (cur && b.dataset.ldw != null){ ldWhy(+b.dataset.ldw); return; }
+    if (cur && b.dataset.se != null){ sePick(+b.dataset.se); return; }
+    if (cur && b.dataset.ww != null){ wwPick(+b.dataset.ww); return; }
     const a = b.dataset.a;
     if (a === 'next'){ if (trySkip()) next(false); }
     else if (a === 'skip'){ if (trySkip()) next(false); }
@@ -775,6 +1101,9 @@ function practiceRun(data, root, hooks){
     else if (a === 'skundo'){ (cur.sk || []).pop(); skDraw(); }
     else if (a === 'skclear'){ cur.sk = []; skDraw(); }
     else if (a === 'eqchk'){ eqCheck(); }
+    else if (a === 'ldnext' && cur){ ldNext(); }
+    else if (a === 'ldidea' && cur){ const i = ldPart(); if (i >= 0){ const L = ldState(i), C = ldData(i); if (C.line){ ldTouch(3); L.done[3] = true; L.sum[3] = 'Big idea: ' + C.line; L.msg[3] = `The worked solution starts from this idea: <b>${C.line}</b> Was yours the same?`; ldRedraw('[data-a=ldnext]'); } } }
+    else if (a === 'ldins' && cur){ const inp = $('.pr-lin[data-lk=eq]'); if (inp){ const s0 = inp.selectionStart ?? inp.value.length, s1 = inp.selectionEnd ?? s0, t = b.dataset.s; inp.value = inp.value.slice(0, s0) + t + inp.value.slice(s1); inp.focus(); inp.setSelectionRange(s0 + t.length, s0 + t.length); if (cur.ld) cur.ld.v.eq = inp.value; } }
     else if (a === 'eqins'){ const inp = $('.pr-eqin'); if (inp){ const s0 = inp.selectionStart ?? inp.value.length, s1 = inp.selectionEnd ?? s0, t = b.dataset.s; inp.value = inp.value.slice(0, s0) + t + inp.value.slice(s1); inp.focus(); inp.setSelectionRange(s0 + t.length, s0 + t.length); cur.eqv = inp.value; } }
     else if (a === 'zin' || a === 'zout'){ zoomSet(Math.max(0.85, Math.min(1.6, Math.round((zoomOf() + (a === 'zin' ? 0.1 : -0.1)) * 100) / 100))); }
     else if (a === 'eqs'){ eqOpen = !eqOpen; snap(); render(); const e2 = $('[data-a=eqs]'); if (e2) e2.focus(); }
@@ -832,9 +1161,10 @@ function practiceRun(data, root, hooks){
   root.addEventListener('dragstart', e => { if (O.aiGuard !== 'off' && e.target.closest && e.target.closest('.pr-paper')) e.preventDefault(); });
   if (O.aiGuard === 'block') root.classList.add('pr-nocopy');
   root._cur = () => cur;
+  root._mk = (q, sd) => mk(q, sd >>> 0); root._twin = c => c || cur ? twinOf(c || cur) : null; root._ldData = i => cur ? ldData(i) : null; root._LM = LM; root._unitOK = (t, w) => unitOK(t, w);
   setTimeout(() => { rateFlush(); flagFlush(); if (LIVE) liveSend(); }, 1500);
   function openSolo(){ cur = null;
-    if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, sd:st.open.seed, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; if (st.open.pt && multiPart(cur.inst) && st.open.pt.length === cur.inst.parts.length){ cur.pt = st.open.pt; const P = cur.inst.parts; cur.vals = {v:cur.pt.filter((x, i) => P[i].kind !== 'choice').map(x => x.ok || x.out ? x.v : ''), sel:[], m:cur.pt.map((x, i) => P[i].kind === 'short' ? '' : x.ok ? '✓' : x.out ? '✗' : ''), cls:[], ps:[].concat(...P.map((p, i) => p.kind === 'choice' ? p.options.map(o => !!(cur.pt[i].ok || cur.pt[i].out) && cur.pt[i].v === o.letter) : []))}; } } }
+    if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, sd:st.open.seed, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null, ldMax:+st.open.lm || 0}; if (st.open.pt && multiPart(cur.inst) && st.open.pt.length === cur.inst.parts.length){ cur.pt = st.open.pt; const P = cur.inst.parts; cur.vals = {v:cur.pt.filter((x, i) => P[i].kind !== 'choice').map(x => x.ok || x.out ? x.v : ''), sel:[], m:cur.pt.map((x, i) => P[i].kind === 'short' ? '' : x.ok ? '✓' : x.out ? '✗' : ''), cls:[], ps:[].concat(...P.map((p, i) => p.kind === 'choice' ? p.options.map(o => !!(cur.pt[i].ok || cur.pt[i].out) && cur.pt[i].v === o.letter) : []))}; } } }
   }
   if (G()) gOpen(gRec().k, true); else { openSolo(); if (HUB.start && !cur && !view && !NONAME() && st.mode !== 'group'){ next(false); if (!cur) render(); } else render(); }
 }
@@ -862,14 +1192,14 @@ function classRun(m, root){
   const tByCode = c => allT.find(t => t.code === c);
   const topicOfQ = id => (openT().find(t => t.qs.some(q => q.id === id)) || allT.find(t => t.qs.some(q => q.id === id)) || {}).code || '';
   // This student's hub record, signed like practice progress so an edited one is caught
-  const sigH = o => pgCertCode(SID, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []]), 0);
+  const sigH = o => pgCertCode(SID, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : [])), 0);
   let H, note = '';
   function load(){ try { const o = JSON.parse(localStorage.getItem(HKEY) || '{}'); if (o && o.sig && o.sig !== sigH(o)){ note = 'Your saved study record was changed outside this page, so it was reset.'; return {per:o.per, name:o.name, perLog:o.perLog}; } return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
-  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); return o; };
+  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); return o; };
   // Read the record again before each change, so two tabs of the hub never write over each other's work
   const fresh = () => { H = norm(load()); return H; };
   fresh();
-  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
+  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.ex = H.ex.slice(-500); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
   const logPer = p => { if (p) H.perLog.push({p:String(p).slice(0, 24), d:now()}); };
   const pst = code => { try { return JSON.parse(localStorage.getItem(SETK + code) || '{}') || {}; } catch { return {}; } };
   // Results: a question counts as done once it was right (first try or later) anywhere in the hub
@@ -928,19 +1258,27 @@ function classRun(m, root){
     const tw = [...new Set(A.map(a => a.t).filter(Boolean))], spaced = tw.filter(c => new Set(H.att.filter(a => a.t === c).map(a => dayKey(a.d))).size >= 2).length;
     const sure = A.filter(a => a.s === 'y'), sureOk = sure.filter(a => a.r === 'f').length, unsure = A.filter(a => a.s === 'n'), unsureOk = unsure.filter(a => a.r === 'f').length;
     const days = []; for (let i = 6; i >= 0; i--){ const k = dayKey(now() - i * DAY); days.push({k, on:dset.has(k), d:new Date(now() - i * DAY)}); }
-    return {days, nDays:dset.size, tested, right, read, topics:tw.length, spaced, sure:sure.length, sureOk, unsure:unsure.length, unsureOk, warm:H.wu.filter(w => w.d >= wk).length};
+    // help steps per problem on calculations (the help ladder): the last 12, earlier half against later half
+    const lad = H.att.filter(a => a.l != null && a.d >= now() - 28 * DAY).slice(-12), avg = x => x.length ? x.reduce((s2, a) => s2 + (+a.l || 0), 0) / x.length : 0, half = Math.floor(lad.length / 2);
+    const help = lad.length >= 2 ? {n:lad.length, now:avg(lad.slice(half)), was:lad.length >= 4 ? avg(lad.slice(0, half)) : null} : null;
+    return {days, nDays:dset.size, tested, right, read, topics:tw.length, spaced, sure:sure.length, sureOk, unsure:unsure.length, unsureOk, warm:H.wu.filter(w => w.d >= wk).length, help, explained:H.ex.filter(x => x && x.d >= wk).length};
   }
+  const fmt1 = x => String(Math.round(x * 10) / 10);
   function habitsHTML(full){
     const h = habits(), tips = [];
     if (h.nDays < 3) tips.push('Short sessions on 3 or more days beat one long one.');
     if (h.read && h.read * 2 >= h.tested) tips.push('Before you press Show the answer, take a hint or try once more.');
     if (h.topics && h.spaced < h.topics) tips.push('Come back to a topic on another day.');
     if (h.sure && h.sureOk < h.sure) tips.push('When you feel sure and miss, look for the step that tricked you.');
+    if (h.help && h.help.now >= 1 && !(h.help.was != null && h.help.now < h.help.was - 0.2)) tips.push('Before you open a help step, try once more on your own.');
+    if (h.tested >= 3 && !h.explained) tips.push('When the page asks which idea you used, answer it: explaining is how it sticks.');
     return `<section class="pr-card hb-habits" aria-labelledby="hb-hh"><h2 class="hb-h2" id="hb-hh">Your study habits this week</h2>
       <div class="hb-days" role="img" aria-label="Studied on ${plural(h.nDays, 'day')} of the last 7">${h.days.map(d => `<span class="hb-day${d.on ? ' on' : ''}" title="${esc(d.d.toLocaleDateString(undefined, {weekday:'long'}))}">${esc(d.d.toLocaleDateString(undefined, {weekday:'narrow'}))}</span>`).join('')}<span class="pr-sm"><b class="hb-n" data-hb="days">${h.nDays}</b> of 7 days</span></div>
       <ul class="hb-list">
         <li><b>Testing yourself:</b> you worked <b data-hb="tested">${h.tested}</b> problem${h.tested === 1 ? '' : 's'} yourself and got <b data-hb="right">${h.right}</b> right${h.read ? `. You pressed “Show the answer” <b data-hb="read">${h.read}</b> time${h.read === 1 ? '' : 's'}` : ''}.${h.tested > h.right ? ' Misses count too: trying is how you learn.' : ''}</li>
         <li><b>Spacing:</b> <b data-hb="spaced">${h.spaced}</b> of <b data-hb="topics">${h.topics}</b> topic${h.topics === 1 ? '' : 's'} you practiced this week ${h.topics === 1 ? 'was' : 'were'} studied on 2 or more days.</li>
+        ${h.help ? `<li><b>Using less help:</b> ${h.help.was != null && h.help.now < h.help.was - 0.2 ? `you used <b data-hb="helpnow">${fmt1(h.help.now)}</b> help steps per problem lately, down from <b data-hb="helpwas">${fmt1(h.help.was)}</b>. Less help means you’re doing more of the thinking.` : `you used about <b data-hb="helpnow">${fmt1(h.help.now)}</b> help step${fmt1(h.help.now) === '1' ? '' : 's'} per problem${h.help.was != null ? `, about the same as before (${fmt1(h.help.was)})` : ''}. Try one less step next time.`}</li>` : ''}
+        ${h.explained ? `<li><b>Explaining:</b> you explained your thinking <b data-hb="explained">${h.explained}</b> time${h.explained === 1 ? '' : 's'}.</li>` : ''}
         ${h.sure || h.unsure ? `<li><b>Knowing what you know:</b> when you said “sure”, you were right <b data-hb="sureok">${h.sureOk}</b> of <b data-hb="sure">${h.sure}</b> time${h.sure === 1 ? '' : 's'}${h.unsure ? `; when you said “not sure”, ${h.unsureOk} of ${h.unsure}` : ''}.</li>` : ''}
       </ul>
       ${tips.length ? `<p class="pr-sm m0"><b>Next week:</b> ${esc(tips.slice(0, full ? 4 : 2).join(' '))}</p>` : h.nDays ? '<p class="pr-sm m0">Great habits. Keep it up.</p>' : '<p class="pr-sm m0">Nothing yet this week. A warm-up takes 2 minutes.</p>'}
@@ -954,7 +1292,7 @@ function classRun(m, root){
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     const groups = units.map(u => ({u, ts:u.topics.filter(isOpen)})).filter(x => x.ts.length);
     return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? '<div class="pr-sm"><button class="pr-link" data-h="per">Change my period</button></div>' : '') + warm
-      + `<nav class="hb-tiles" aria-label="Study tools">${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', '6 tips that work')}</nav>`
+      + `<nav class="hb-tiles" aria-label="Study tools">${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
       + `<section class="pr-card" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${g.ts.map(topicRow).join('')}</div>`).join('') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`
       + habitsHTML(false) + foot();
   }
@@ -972,7 +1310,8 @@ function classRun(m, root){
     ['Space it out', 'Three 15-minute sessions on different days beat one 45-minute cram. Come back to a topic a few days later.', 'habits', 'See your study habits'],
     ['Mix your topics', 'Practice problems from different topics together. Then you learn to pick the right idea, like on a test.', 'mix', 'Mixed practice'],
     ['Say how sure you are', 'Before you check, tap Sure or Not sure. Being sure and wrong shows you what to fix first.', 'topics', 'Practice a topic'],
-    ['Explain each step', 'When you read a worked answer, say why each step works, in your own words, before you go on.', 'topics', 'Practice a topic'],
+    ['Explain each step', 'When you read a worked answer, say why each step works before you go on. When the page asks which idea you used, answer it.', 'topics', 'Practice a topic'],
+    ['Use the smallest help first', 'Stuck? Open one help step, do it, then try again on your own. Use one step less each time, until you need none.', 'topics', 'Practice a topic'],
     ['Go back to your misses', 'A missed problem is the best one to study. Start with topics marked Needs review, and try again with new numbers.', 'progress', 'See what needs review']];
   function howtoHTML(){
     return pvBar() + head(back()) + `<main class="pr-card"><h2 class="hb-h2">How to study</h2><p class="m0">These habits are backed by research on how people learn. Try one today.</p>
@@ -992,6 +1331,7 @@ function classRun(m, root){
     else { qs = warmPick(); if (!qs.length) return render(); id = 'hub:' + SID + ':wu'; title = 'Warm-up: what do you remember?'; H.wuDay = today(); H.wu.push({d:now(), n:qs.length}); save();
       try { localStorage.removeItem(SETK + 'wu'); } catch {}
       opts = Object.assign({}, opts, {attempts:1, hints:'off', example:false, reveal:'auto', skips:-1, skip:true, redo:false}); extra = {mode:'set'}; }
+    if (kind !== 'wu') opts.ladder = opts.ladder === false || opts.ladder === 'off' ? 'off' : 'study';
     const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:false, opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd}, extra);
     const tcode = kind === 'topic' ? code : '';
     view = 'run'; root.innerHTML = ''; sub = document.createElement('div'); sub.className = 'hb-run'; root.appendChild(sub);
@@ -999,7 +1339,9 @@ function classRun(m, root){
     const backTo = () => { sub = null; view = 'hub'; fresh(); render(); window.scrollTo(0, 0);
       const f = (kind === 'topic' && ($(`.hb-topic[data-t="${CSS.escape(code)}"]`) || $(`.hb-tile[data-t="${CSS.escape(code)}"]`))) || $(`.hb-tile[data-h="${kind === 'wu' ? 'warm' : kind}"]`) || $('.hb-tile'); if (f) f.focus(); };
     practiceRun(data, sub, {back:backTo, backLabel:'Back to hub', sure:true, start:true, name:REP ? H.name : '', per:PERS.includes(H.per) ? H.per : '',
-      attempt:a => { fresh(); H.att.push(Object.assign({q:String(a.id), t:tcode || topicOfQ(a.id), d:now(), r:a.v, s:a.sure === 'y' || a.sure === 'n' ? a.sure : ''}, a.tries ? {n:Math.min(99, +a.tries || 0)} : {}, a.btn ? {b:1} : {}, kind === 'wu' ? {w:1} : {})); save(); }});
+      attempt:a => { fresh(); H.att.push(Object.assign({q:String(a.id), t:tcode || topicOfQ(a.id), d:now(), r:a.v, s:a.sure === 'y' || a.sure === 'n' ? a.sure : ''}, a.tries ? {n:Math.min(99, +a.tries || 0)} : {}, a.btn ? {b:1} : {}, kind === 'wu' ? {w:1} : {}, a.l != null ? {l:Math.max(0, Math.min(7, +a.l || 0))} : {})); save(); },
+      explain:e => { fresh(); H.ex.push({d:now(), k:String(e.k || '').slice(0, 8), ok:e.ok ? 1 : 0}); save(); },
+      status:q => { const t = tByCode(tcode || topicOfQ(q.id)); return t ? tStatus(t) : ''; }, tkey:q => tcode || topicOfQ(q.id)});
     window.scrollTo(0, 0);
   }
   function render(){
@@ -1030,6 +1372,7 @@ function classRun(m, root){
       if (score(J(v)) > score(J(here))) localStorage.setItem(key, v); }); } catch {}
     fresh(); const F = norm(o.hub), seen = new Set(H.att.map(a => a.q + '|' + a.d + '|' + a.r));
     F.att.forEach(a => { if (a && typeof a === 'object' && !seen.has(a.q + '|' + a.d + '|' + a.r)) H.att.push(a); }); H.att.sort((a, b) => (a.d || 0) - (b.d || 0));
+    const xd = new Set(H.ex.map(x => x.d + '|' + x.k)); F.ex.forEach(x => { if (x && typeof x === 'object' && !xd.has(x.d + '|' + x.k)) H.ex.push(x); }); H.ex.sort((a, b) => (a.d || 0) - (b.d || 0));
     const wd = new Set(H.wu.map(w => w.d)); F.wu.forEach(w => { if (w && !wd.has(w.d)) H.wu.push(w); }); H.wu.sort((a, b) => (a.d || 0) - (b.d || 0));
     H.perLog = H.perLog.concat(F.perLog).sort((a, b) => (a.d || 0) - (b.d || 0));
     if (!H.per && F.per) H.per = F.per; if (!H.name && F.name) H.name = F.name; if (F.wuDay && (!H.wuDay || F.wuDay > H.wuDay)) H.wuDay = F.wuDay; if (!H.last && F.last) H.last = F.last;
@@ -1198,6 +1541,15 @@ html.pr-lock:has(> body.pr-body){overflow:hidden!important}
 
 .pr-eqstep{margin:0 0 12px;border:1.5px dashed #cdd5e3;border-radius:10px;padding:8px 12px}.pr-eqstep summary{cursor:pointer;font:600 14px Inter,system-ui,sans-serif;color:#1f4fd8}.pr-eqstep[open]{border-style:solid;background:#fbfcfe}.pr-eqrow{display:flex;gap:8px;margin:8px 0 6px}.pr-eqin{flex:1;min-width:0;font:17px 'Latin Modern Roman','CMU Serif','Crimson Pro',Georgia,serif;padding:8px 10px;border:1.5px solid #cdd5e3;border-radius:10px}.pr-eqin:focus{outline:3px solid #b9cbff;border-color:#1f4fd8}.pr-eqsy{display:flex;flex-wrap:wrap;gap:4px}.pr-eqsy .pr-tool{font-family:'Latin Modern Roman','CMU Serif','Crimson Pro',Georgia,serif;font-size:15px;font-weight:400;min-width:34px}.pr-eqfb{margin-top:6px;font-size:15px}
 
+.pr-ld{margin:0 0 12px;border:1.5px solid #c9d6f5;border-radius:12px;padding:10px 14px;background:#f8faff}.pr-ld>summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font:600 15px Inter,system-ui,sans-serif;color:#1f4fd8;min-height:32px;align-content:center}.pr-ld>summary .pr-sm{font-weight:400;color:#4a5263}
+.pr-ldsteps{list-style:none;margin:10px 0 6px;padding:0;display:flex;gap:4px}.pr-ldsteps li{flex:1;height:6px;border-radius:3px;background:#dde3ee;position:relative}.pr-ldsteps li span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}.pr-ldsteps li.done{background:#2f9e5b}.pr-ldsteps li.on{background:#1f4fd8}
+.pr-ldpast{list-style:none;margin:6px 0;padding:0;display:grid;gap:3px;font-size:14.5px;color:#3b4252}.pr-ldpast li{display:flex;gap:6px;align-items:baseline}.pr-ldpast svg{color:#1c6b3a;flex:none}
+.pr-ldnow{display:grid;gap:8px;margin-top:6px}.pr-ldh{margin:0;font:700 16px Inter,system-ui,sans-serif;color:#14161b}.pr-ldh:focus{outline:none}.pr-ldfade{color:#1c6b3a}.pr-ldcost{color:#8a5200}
+.pr-ldch{display:grid;gap:6px}.pr-ldc{text-align:left;border:1.5px solid #cdd5e3;background:#fff;border-radius:10px;padding:9px 12px;font:15.5px Inter,system-ui,sans-serif;color:#14161b;cursor:pointer;min-height:44px;line-height:1.4}.pr-ldc:hover:not(:disabled){border-color:#1f4fd8}.pr-ldc:disabled{cursor:default;color:#3b4252}.pr-ldc.ok{border-color:#2f9e5b;background:#eefaf2;color:#14161b}.pr-ldc.no{border-color:#d4462d;background:#fff1ee;color:#14161b}
+.pr-ldform{display:grid;gap:8px;margin:0}.pr-ldgv{display:grid;gap:6px}.pr-ldrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pr-ldsym{min-width:3.2em;font-size:17px}.pr-ldrow .pr-lin{width:8em}.pr-ldrow .pr-lu{width:5.5em}.pr-ldrow .pr-mark{min-width:1.2em;font-weight:700}.pr-ldmid{font-size:17px}.pr-ldfb{font-size:15px;min-height:1em}.pr-ldfb:empty{display:none}
+.pr-twin{margin-top:4px}.pr-exfill .pr-in{width:7em;font-size:15px;padding:6px 8px}.pr-exfill{display:inline-flex;gap:6px;align-items:center}
+.pr-se{display:grid;gap:8px;margin:0 0 12px}.pr-card2{border:1.5px solid #dde3ee;border-radius:12px;padding:10px 14px;background:#fff}
+@media (max-width:560px){.pr-ld{padding:8px 10px}.pr-ldrow .pr-lin{width:6.5em}.pr-ldrow .pr-lu{width:4.8em}.pr-ldsym{min-width:2.6em}}
 .pr-sk{margin:0 0 12px;border:1.5px solid #dde3ee;border-radius:12px;padding:10px;background:#fbfcfe}.pr-sktools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.pr-skgap{flex:1}.pr-skc{display:block;width:100%;aspect-ratio:2/1;background:#fff;border:1px solid #e3e7ef;border-radius:8px;touch-action:none;cursor:crosshair}.pr-skkey{margin-top:10px}.pr-skkey svg{max-width:100%;height:auto;max-height:320px}
 
 .pr-hubback{padding:7px 14px;font-size:14px}
@@ -1511,6 +1863,7 @@ async function practiceDialog(units, edit){
         ${F2('Problem order', `<select class="inp" id="pp-ord"><option value="random">Random</option><option value="seq">In order</option></select>`)}
         <label class="tog"><input type="checkbox" id="pp-hc" checked><span>Using a hint gives up first-try credit</span></label>
         <label class="tog"><input type="checkbox" id="pp-eqst" checked><span>Students can check their equation before the number</span></label>
+        <label class="tog"><input type="checkbox" id="pp-lad"><span>Step-by-step help on calculations <span class="help">Instead of the hint and the worked example: pick the unknown, list the givens, pick the big idea, check an equation, check a middle number, then a worked example with other numbers. In an assignment, steps 1–4 are free and step 5 on gives up first-try credit. Otherwise only the worked example (step 6) does.</span></span></label>
         <label class="tog"><input type="checkbox" id="pp-redo"><span>A missed problem comes back until it’s right twice</span></label>
         <label class="tog"><input type="checkbox" id="pp-eqs" checked><span>Students can open an equation sheet <span class="help">Each period sees its course’s sheet.</span></span></label>
         ${F2('Copying a problem', `<select class="inp" id="pp-ai" title="What happens when a student copies a problem, for example to paste it into an AI chatbot"><option value="decoy" selected>Copies get different numbers</option><option value="block">Blocked</option><option value="off">Allowed</option></select>`)}
@@ -1537,7 +1890,7 @@ async function practiceDialog(units, edit){
       if (!PP.final.length){ toast(src === 'units' && !ts.length && !PP.added.length ? 'Pick at least one unit, or search to add problems' : !kinds.length && !PP.added.length ? 'Pick at least one kind of question' : 'The set has no problems. Include at least one.', 'error'); return false; }
       const on = $('#pp-on', root).checked;
       const ex = +$('#pp-ex', root).value;
-      const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value, aiGuard:$('#pp-ai', root).value, redo:$('#pp-redo', root).checked, eqStep:$('#pp-eqst', root).checked, eqs:$('#pp-eqs', root).checked, v:2};
+      const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value, aiGuard:$('#pp-ai', root).value, redo:$('#pp-redo', root).checked, eqStep:$('#pp-eqst', root).checked, eqs:$('#pp-eqs', root).checked, v:2}; if ($('#pp-lad', root).checked && opts.hints !== 'off') opts.ladder = true;
       opts.skip = opts.skips !== 0;
       if (opts.reveal === 'never' && opts.attempts > 0) opts.reveal = 'auto';
       const rate = !!($('#pp-rt', root) && $('#pp-rt', root).checked), flag = $('#pp-fl', root).checked, live = !!($('#pp-live', root) && $('#pp-live', root).checked);
@@ -1549,7 +1902,7 @@ async function practiceDialog(units, edit){
       const delB = $('#pp-del', root); if (delB && edit) delB.onclick = () => { PP.pick = '__del:' + edit.sid; const hs = $$('.mact .btn.hidden', root); hs[hs.length - 1].click(); };
       if (edit){ const o = edit.opts || {}, v = (sel, val) => { const el = $(sel, root); if (el && val != null && [...el.options].some(x => x.value === String(val))) el.value = String(val); };
         v('#pp-l', edit.level || ''); v('#pp-att', o.attempts); v('#pp-hint', o.hints); v('#pp-ex', o.example === false ? 0 : o.exampleAfter); v('#pp-rev', o.reveal); v('#pp-reva', o.revealAfter); v('#pp-ord', o.order); v('#pp-ai', o.aiGuard); v('#pp-skip', o.skips);
-        $('#pp-skip', root).dataset.touched = '1'; $('#pp-hc', root).checked = o.hintCost !== false; $('#pp-redo', root).checked = !!o.redo; $('#pp-eqst', root).checked = o.eqStep !== false; $('#pp-eqs', root).checked = o.eqs !== false;
+        $('#pp-skip', root).dataset.touched = '1'; $('#pp-hc', root).checked = o.hintCost !== false; $('#pp-redo', root).checked = !!o.redo; $('#pp-eqst', root).checked = o.eqStep !== false; $('#pp-eqs', root).checked = o.eqs !== false; $('#pp-lad', root).checked = !!o.ladder;
         (edit.mode === 'set' ? $('#pp-set', root) : $('#pp-on', root)).checked = true;
         if (edit.assign){ v('#pp-goal', edit.assign.goal); $('#pp-n', root).value = edit.assign.n || 10; $('#pp-first', root).checked = !!edit.assign.firstTry; $('#pp-due', root).value = edit.assign.due || ''; }
         $('#pp-grp', root).checked = edit.group !== false; if ($('#pp-rt', root)) $('#pp-rt', root).checked = !!edit.rt; $('#pp-fl', root).checked = edit.flag !== false; if ($('#pp-live', root)) $('#pp-live', root).checked = edit.live !== false; if ($('#pp-per', root) && Array.isArray(edit.per) && edit.per.length) $('#pp-per', root).value = edit.per.join(', ');
