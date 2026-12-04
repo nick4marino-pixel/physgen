@@ -249,6 +249,22 @@ function drawDescribe(d, ctx, mode){
 }
 // Whole drawing; mode 'exam' leaves out elements marked for the key only, and the reverse
 var DRAW_CTX = null; // context for bounds of chained vectors
+// A picture mirrored left to right for a flipped question: the shapes flip, the words still read normally
+function drawFlipSVG(svg){
+  const s = String(svg || ''), m = s.match(/^<svg\b[^>]*>/); if (!m || !/<\/svg>\s*$/.test(s)) return s;
+  const vb = (m[0].match(/viewBox="([^"]+)"/) || [])[1]; let X0 = 0, W = 0;
+  if (vb){ const n = vb.trim().split(/[\s,]+/).map(Number); X0 = n[0] || 0; W = n[2] || 0; } else { W = +((m[0].match(/\swidth="([\d.]+)"/) || [])[1] || 0); }
+  if (!W) return s;
+  let body = s.slice(m[0].length, s.lastIndexOf('</svg>'));
+  body = body.replace(/<text\b([^>]*)>/g, (t, at) => {
+    const x = +((at.match(/\sx="(-?[\d.]+)/) || [])[1] || 0), tr = (at.match(/\stransform="([^"]*)"/) || [])[1] || '';
+    let a = at.replace(/\stransform="[^"]*"/, '');
+    const an = (a.match(/\stext-anchor="([^"]*)"/) || [])[1] || 'start', na = an === 'start' ? 'end' : an === 'end' ? 'start' : an;
+    a = /\stext-anchor=/.test(a) ? a.replace(/\stext-anchor="[^"]*"/, ` text-anchor="${na}"`) : a + ` text-anchor="${na}"`;
+    return `<text${a} transform="matrix(-1 0 0 1 ${DR(2 * x)} 0)${tr ? ' ' + tr : ''}">`;
+  });
+  return `${m[0]}<g transform="matrix(-1 0 0 1 ${DR(2 * X0 + W)} 0)">${body}</g></svg>`;
+}
 function drawingSVG(d, ctx, mode){
   if (!d) return '';
   const map = {}; (d.els || []).forEach(e => { map[e.id] = e; }); ctx = Object.assign({}, ctx || {}, {els:map, mode:mode || (ctx && ctx.mode) || ''}); DRAW_CTX = ctx;

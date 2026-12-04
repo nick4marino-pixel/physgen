@@ -100,6 +100,7 @@
 .mt-h{font-size:15px;font-weight:700;margin:0 0 8px}
 .mt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .mt-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:4px;align-content:start}.mt-card.cur{border-color:var(--brand);background:var(--soft)}
+.tw-ai{background:#efe9ff;color:#5b3fc4;font-size:11px;padding:0 6px}.tw-chip{background:var(--soft);color:var(--brand);font-size:11px;padding:0 6px;vertical-align:1px}.tw-k.off{opacity:.6}.tw-hr{border:0;border-top:1px solid var(--line);margin:4px 0}.tw-ans{font-size:12.5px}
 .tm-note{font-size:13.5px;line-height:1.4;padding:6px 8px;border-radius:8px;background:var(--soft);white-space:pre-wrap}
 .mt-t{font-weight:700;line-height:1.25}.mt-u{font-size:12.5px;color:var(--muted)}.mt-b{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
 .qpv-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:12px;align-items:start}.qpv-cols>:first-child{max-height:min(56vh,540px);overflow:auto}.qpv-pane{position:sticky;top:0;max-height:min(56vh,540px);overflow:auto;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft);display:grid;gap:8px;align-content:start}.qpv-h{display:flex;gap:8px;align-items:flex-start;justify-content:space-between}.qpv-paper{background:#fff}.qpv-paper .q-num{display:none}.qpv-on{outline:2px solid var(--brand);outline-offset:-2px;border-radius:8px}.mbox.wide.qpv-wide{width:min(1120px,100%)}@media (max-width:760px){.qpv-cols{grid-template-columns:1fr}.qpv-pane{order:-1;position:sticky;top:0;z-index:3;max-height:40vh;background:#f4f7fc;box-shadow:0 6px 12px -8px rgba(20,30,60,.35)}.qpv-cols>:first-child{max-height:none}}
@@ -4119,6 +4120,7 @@ function instantiate(q, rng, cfg, opts){
   else if (im.mode === 'drawing' && drawingFor(im)){ const d = drawingFor(im); const dctx = Object.assign({}, ctx, {level:L}); inst.image = {svg:drawingSVG(d, dctx, 'exam'), svgKey:drawingSVG(d, dctx, 'key'), caption:tpl(im.caption, ctx), size:im.size || 'medium'}; }
   else if ((im.mode === 'upload' || im.mode === 'url') && im.src) inst.image = {src:im.src, caption:tpl(im.caption, ctx), size:im.size || 'medium'};
   else inst.image = null;
+  if (inst.image && im.mirror && typeof drawFlipSVG === 'function'){ if (inst.image.svg) inst.image.svg = drawFlipSVG(inst.image.svg); if (inst.image.svgKey) inst.image.svgKey = drawFlipSVG(inst.image.svgKey); }
   if (inst.image){ inst.image.w = Math.max(0, Math.min(100, +im.w || 0)); inst.image.text = figObj(im.text) ? im.text : null; inst.image.capx = figObj(im.capx) ? im.capx : null; }
   const bm = q.boxes || {};
   let list = bm.mode === 'custom' ? bm.list : bm.mode === 'none' ? [] : q.type === 'numerical' ? (cfg.boxes || BOX_PRESETS.guess.list()) : [];
@@ -5842,6 +5844,22 @@ function drawDescribe(d, ctx, mode){
 }
 // Whole drawing; mode 'exam' leaves out elements marked for the key only, and the reverse
 var DRAW_CTX = null; // context for bounds of chained vectors
+// A picture mirrored left to right for a flipped question: the shapes flip, the words still read normally
+function drawFlipSVG(svg){
+  const s = String(svg || ''), m = s.match(/^<svg\b[^>]*>/); if (!m || !/<\/svg>\s*$/.test(s)) return s;
+  const vb = (m[0].match(/viewBox="([^"]+)"/) || [])[1]; let X0 = 0, W = 0;
+  if (vb){ const n = vb.trim().split(/[\s,]+/).map(Number); X0 = n[0] || 0; W = n[2] || 0; } else { W = +((m[0].match(/\swidth="([\d.]+)"/) || [])[1] || 0); }
+  if (!W) return s;
+  let body = s.slice(m[0].length, s.lastIndexOf('</svg>'));
+  body = body.replace(/<text\b([^>]*)>/g, (t, at) => {
+    const x = +((at.match(/\sx="(-?[\d.]+)/) || [])[1] || 0), tr = (at.match(/\stransform="([^"]*)"/) || [])[1] || '';
+    let a = at.replace(/\stransform="[^"]*"/, '');
+    const an = (a.match(/\stext-anchor="([^"]*)"/) || [])[1] || 'start', na = an === 'start' ? 'end' : an === 'end' ? 'start' : an;
+    a = /\stext-anchor=/.test(a) ? a.replace(/\stext-anchor="[^"]*"/, ` text-anchor="${na}"`) : a + ` text-anchor="${na}"`;
+    return `<text${a} transform="matrix(-1 0 0 1 ${DR(2 * x)} 0)${tr ? ' ' + tr : ''}">`;
+  });
+  return `${m[0]}<g transform="matrix(-1 0 0 1 ${DR(2 * X0 + W)} 0)">${body}</g></svg>`;
+}
 function drawingSVG(d, ctx, mode){
   if (!d) return '';
   const map = {}; (d.els || []).forEach(e => { map[e.id] = e; }); ctx = Object.assign({}, ctx || {}, {els:map, mode:mode || (ctx && ctx.mode) || ''}); DRAW_CTX = ctx;
@@ -22982,6 +23000,7 @@ function heatMenuItems(id){
   if (S.config.period && typeof perFind === 'function' && perFind(S.config.period)){ const p = S.config.period, pinned = !!perPins(S.config, p)[selIdOf(id)];
     out.push(['per-swap', `A different question for ${p}…`, 'Same unit and skill; other periods keep theirs', '', '⇄']);
     if (pinned) out.push(['per-unpin', `Back to the test’s question for ${p}`, 'Undo this period’s own question', '', '↺']); }
+  if (typeof twDialog === 'function') out.push(['tw-open', `Tweak this question…`, 'Same question with one change, like the direction flipped, for another period', '', '⇆']);
   if (typeof lvTwinKeys === 'function' && lvTwinKeys() && (!LV || LV.key !== 'regular')) out.push(['lv-twin', `${((S.config.heatPin || {}).regular || {})[selIdOf(id)] ? 'See' : 'Make'} the ${COURSES.regular.name} version…`, 'A milder copy, side by side with this one', '', '⇅']);
   [-1, 1].forEach(d => { const l = heatStep(q, d); if (l !== heatLv(q) && !famAt(q, l)) out.push(['pv-heat-make', `Make a ${d < 0 ? 'milder' : 'spicier'} version`, `A ${LEVEL_LABEL[l].toLowerCase()} copy of this problem, used ${LV ? `on ${LV.name} tests` : 'on this test'}`, ` data-dir="${d}"`, LEVEL_ICON[l]]); });
   return out;
@@ -23342,14 +23361,14 @@ function perGridHTML(){
     if (!it) return '<td class="per-c"><span class="help">Not on this level</span></td>';
     const q = S.bank.find(x => x.id === it.id), pin = perPins(S.config, P.p)[sid] || '', f = perFit(q0, q);
     const opts = perCands(sid, P);
-    return `<td class="per-c${pin ? ' per-own' : ''}"><div class="per-t">${esc(it.title || (q && q.title) || '')}</div><div class="help">${it.points} pts${f.ok ? '' : ` · <span class="per-warn-i" title="Doesn’t match the test’s question">${esc(f.diffs.join(', '))}</span>`}</div>
+    return `<td class="per-c${pin ? ' per-own' : ''}"><div class="per-t">${esc(it.title || (q && q.title) || '')}${q && q.twist && TW_KINDS[q.twist] ? ` <span class="chip tw-chip">${esc(TW_KINDS[q.twist].short)}</span>` : ''}</div><div class="help">${it.points} pts${f.ok ? '' : ` · <span class="per-warn-i" title="Doesn’t match the test’s question">${esc(f.diffs.join(', '))}</span>`}</div>
       <select class="inp per-sel" data-sid="${esc(sid)}" data-p="${esc(P.p)}" aria-label="Question ${esc(P.p)} gets in this spot"><option value="">${pin ? 'Back to the test’s question' : 'The test’s question'}</option>${opts.map(({q:x, fit}) => `<option value="${esc(x.id)}"${x.id === pin ? ' selected' : ''}>${fit.ok ? '' : '≠ '}${esc(x.title || 'Untitled')}</option>`).join('')}</select></td>`;
   };
   const rows = B.ids.map(sid => { const q0 = S.bank.find(x => x.id === sid); return `<tr><th scope="row"><b>${esc(q0 ? q0.title : sid)}</b><span class="help block">${q0 ? `${questionPoints(q0)} pts · ${LEVEL_LABEL[heatLv(q0)]}` : ''}</span></th>${Ps.map(P => cell(sid, P)).join('')}</tr>`; }).join('');
   const exp = `<tr class="per-tot"><th scope="row">Expected average<span class="help block">From past results, or heat when new</span></th>${Ps.map(P => { const e = perExpect([...B.cols[P.p].values()]); return `<td>${Math.round(e.pct)}%<span class="help block">${e.known ? `${e.known} of ${e.n} from results` : 'estimate'}</span></td>`; }).join('')}</tr>`;
   const tot = `<tr class="per-tot"><th scope="row">Total points</th>${Ps.map(P => `<td>${[...B.cols[P.p].values()].reduce((a, it) => a + (+it.points || 0), 0)}</td>`).join('')}</tr>`;
   const mode = S.config.perMode || '';
-  const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
+  const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button><button type="button" class="btn sm${mode === 'tweak' ? ' primary' : ''}" data-pa="tweak" aria-pressed="${mode === 'tweak'}">Same questions, tweaked</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}${mode === 'tweak' && typeof twNeeds === 'function' && twNeeds().size ? `<button type="button" class="btn sm ghost" data-act="tw-fill" title="Your AI assistant makes tweaks for questions that have fewer tweaks than periods. You look at each one before keeping it.">Make missing tweaks with AI (${twNeeds().size})</button>` : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
   void leakHTML;
   return `<div class="grid gap-2 mb-3">${bar}${perCheckHTML(perCheck(B))}<p class="help m-0">Every period gets its own numbers. Pick a question in a cell to give that period something different; ≠ marks a choice whose points, parts, heat or standard don’t match.</p></div>
     <div class="per-wrap"><table class="per-grid"><thead>${head}</thead><tbody>${rows}${tot}${exp}</tbody></table></div>`;
@@ -23363,6 +23382,7 @@ async function perGridOpen(){
         if (b.dataset.pclear){ const c = S.config; if (c.perPin) delete c.perPin[b.dataset.pclear]; S.dirty = true; saveSoon(); redraw(); return; }
         const m = b.dataset.pa === 'shuffle' ? 'scen' : b.dataset.pa; if (b.dataset.pa === 'shuffle') S.ui.perSalt = (S.ui.perSalt || 0) + 1;
         const r = perAuto(m, S.ui.perSalt || 0, !!S.ui.perLoose); S.dirty = true; saveSoon(); redraw();
+        if (m === 'tweak') toast(r.done ? `${r.done} spot${r.done === 1 ? '' : 's'} tweaked${r.made ? `, ${r.made} by flipping left and right` : ''}${r.short ? `. ${r.short} question${r.short === 1 ? ' has' : 's have'} fewer tweaks than periods` : ''}` : 'None of these could be flipped. Use Tweak this question in a question’s menu.', r.short ? '' : 'success');
         if (m === 'scen') toast(r.done ? `${r.done} question${r.done === 1 ? '' : 's'} swapped${r.short ? `. ${r.short} spot${r.short === 1 ? '' : 's'} had no matching question left${S.ui.perLoose ? '' : '. Try Allow close matches'}` : ''}` : 'No matching questions left to swap in', r.short ? '' : 'success'); });
       root.addEventListener('change', e => { const t = e.target; if (!t.classList && t.id !== 'per-loose') return;
       if (t.id === 'per-loose'){ S.ui.perLoose = t.checked; return; }
@@ -23421,6 +23441,7 @@ Object.assign(ACT, {
 function perAuto(mode, salt, loose){
   const c = S.config, Ps = perList(); c.perMode = mode;
   Ps.forEach(P => { if (c.perPin) delete c.perPin[P.p]; }); if (c.perPin && !Object.keys(c.perPin).length) delete c.perPin;
+  if (mode === 'tweak') return perTweak();
   if (mode !== 'scen') return {done:0, short:0, close:0};
   const B = perBuild(), sel = new Set(c.selected || []), rng = mulberry32(seedHash(perBase(c) + '|auto|' + (salt || 0)));
   let done = 0, short = 0, close = 0, far = 0;
@@ -23437,6 +23458,22 @@ function perAuto(mode, salt, loose){
         taken.add(o.q.id); perPinSet(P.p, sid, o.q.id); got.push({p:P.p, id:o.q.id}); done++; if (!o.fit.ok) close++; });
     }); });
   return {done, short, close, far};
+}
+// Same questions, tweaked: in each course, periods in bell order take turns through each question and its tweaks,
+// so periods next to each other never get the same one. A question with no tweak gets flipped left and right when that's safe.
+function perTweak(){
+  const c = S.config, Ps = perList(), B = perBuild(); let done = 0, made = 0, short = 0;
+  myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k).sort((a, b) => perBell(a.p) - perBell(b.p)); if (Pk.length < 2) return;
+    B.ids.forEach(sid => { const it = B.cols[Pk[0].p].get(sid); if (!it) return;
+      const q = S.bank.find(x => x.id === it.id); if (!q) return;
+      let vs = [q].concat(twOf(q.id));
+      if (vs.length < 2 && !twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror')){ const m = twMirror(q); S.bank.splice(S.bank.indexOf(q) + 1, 0, m); vs.push(m); made++; }
+      if (vs.length < 2){ short++; return; }
+      Pk.forEach((P, i) => { const v = vs[i % vs.length]; if (v.id !== sid) { perPinSet(P.p, sid, v.id); done++; } });
+      if (Pk.length > vs.length) short++;
+    }); });
+  c.perMode = 'tweak'; if (made) afterBankChange(false);
+  return {done, made, short};
 }
 // Where a period falls in the day (Courses I teach lists the periods in bell order)
 function perBell(p){ const order = ppPers(S.meta && S.meta.periods), x = String(p).replace(/^Period\s+/i, ''), i = order.indexOf(x); return i >= 0 ? i : (parseFloat(x) || 99); }
@@ -23460,8 +23497,9 @@ function perCheck(B){
     for (let i = 0; i < Ps.length; i++) for (let j = i + 1; j < Ps.length; j++){ let n = 0, tot = 0; B.ids.forEach(sid => { const x = B.cols[Ps[i].p].get(sid), y = B.cols[Ps[j].p].get(sid); if (x || y) tot++;
       if (x && y && x.id === y.id){ shared++; n++; if ((x.stemHtml || '') === (y.stemHtml || '') && JSON.stringify((x.parts || []).map(p => p.plain)) === JSON.stringify((y.parts || []).map(p => p.plain))) sameNums++; } }); if (n) pairs.push(`${Ps[i].p} and ${Ps[j].p} share ${n} of ${tot} question${tot === 1 ? '' : 's'}`); }
     if (sameNums) out.push({ok:false, t:`${name}: ${sameNums} question${sameNums === 1 ? ' has' : 's have'} the same numbers in two periods. Pick Other picks or change the test’s seed.`});
-    else if (!shared) out.push({ok:true, t:`${name}: every period has its own scenarios and numbers`});
+    else if (!shared) out.push({ok:true, t:mode === 'tweak' ? `${name}: every period has its own tweaks and numbers` : `${name}: every period has its own scenarios and numbers`});
     else if (mode === 'nums') out.push({ok:true, t:`${name}: same questions in every period, each with its own numbers (your choice)`});
+    else if (mode === 'tweak') out.push({ok:false, warn:true, t:`${name}: ${pairs.join('; ')}, with new numbers. Some questions have fewer tweaks than periods. Make more with Tweak this question, or pick them below.`});
     else out.push({ok:false, warn:true, t:`${name}: ${pairs.join('; ')}. Numbers differ, but students could tell each other what’s coming. Choose Different scenarios, or pick questions below.`});
   });
   const Pb = B.Ps.slice().sort((a, b) => perBell(a.p) - perBell(b.p)), cross = [];
@@ -23507,9 +23545,11 @@ async function perBuildDialog(){
         <fieldset class="fld"><legend class="fld-l">Periods and versions</legend><div class="pb-list">${rows}</div><span class="help">Set all to <button type="button" class="linkbtn" data-all="5">5</button>, <button type="button" class="linkbtn" data-all="2">2</button> or <button type="button" class="linkbtn" data-all="1">1</button></span></fieldset>
         <div class="grid gap-4 content-start">
           <fieldset class="fld"><legend class="fld-l">Each period gets</legend>
-            <label class="tog"><input type="radio" name="pb-m" value="scen"${mode !== 'nums' ? ' checked' : ''}><span><b>Different scenarios</b> <span class="help">Matching questions, so students can’t pass on what’s coming</span></span></label>
+            <label class="tog"><input type="radio" name="pb-m" value="scen"${mode !== 'nums' && mode !== 'tweak' ? ' checked' : ''}><span><b>Different scenarios</b> <span class="help">Matching questions, so students can’t pass on what’s coming</span></span></label>
+            <label class="tog"><input type="radio" name="pb-m" value="tweak"${mode === 'tweak' ? ' checked' : ''}><span><b>Same questions, tweaked</b> <span class="help">Each period gets the questions with one thing changed, like the direction, plus new numbers</span></span></label>
             <label class="tog"><input type="radio" name="pb-m" value="nums"${mode === 'nums' ? ' checked' : ''}><span><b>Same questions, new numbers</b></span></label>
             <label class="tog help"><input type="checkbox" id="pb-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches when the bank runs out</label>
+            <label class="tog help"><input type="checkbox" id="pb-twai"> With tweaks: have the AI assistant make the ones that are missing (you look first)</label>
             ${Object.keys(c.perPin || {}).length ? '<label class="tog help"><input type="checkbox" id="pb-keep" checked> Keep the questions I already picked for periods</label>' : ''}</fieldset>
           <fieldset class="fld"><legend class="fld-l">Print, in bell order</legend>
             <label class="tog"><input type="checkbox" id="pb-cover"${o.cover ? ' checked' : ''}><span>A cover sheet for each period</span></label>
@@ -23521,16 +23561,19 @@ async function perBuildDialog(){
     onOpen:root => { root.addEventListener('click', e => { const b = e.target.closest('[data-all]'); if (b) $$('.pb-v', root).forEach(x => { x.value = b.dataset.all; }); }); },
     actions:[{label:'Cancel', value:null}, {label:'Build and check', value:'check'}, {label:'Build and print', kind:'primary', value:'print'}].map(a => a.value ? Object.assign(a, {run:root => ({go:a.value,
       on:$$('.pb-on', root).map(x => [x.dataset.p, x.checked]), v:$$('.pb-v', root).map(x => [x.dataset.p, +x.value]), mode:($('input[name="pb-m"]:checked', root) || {}).value || 'scen',
-      loose:$('#pb-loose', root).checked, keep:!!($('#pb-keep', root) || {}).checked, o:{cover:$('#pb-cover', root).checked, keys:$('#pb-keys', root).checked, sheets:$('#pb-sheets', root).checked, makeups:+$('#pb-mu', root).value}})}) : a)});
+      loose:$('#pb-loose', root).checked, twai:$('#pb-twai', root).checked, keep:!!($('#pb-keep', root) || {}).checked, o:{cover:$('#pb-cover', root).checked, keys:$('#pb-keys', root).checked, sheets:$('#pb-sheets', root).checked, makeups:+$('#pb-mu', root).value}})}) : a)});
   if (!r) return;
   if (!r.on.some(([, on]) => on)){ toast('Pick at least one period', 'error'); return; }
   c.perSkip = r.on.filter(([, on]) => !on).map(([p]) => p); if (!c.perSkip.length) delete c.perSkip;
   c.perVer = Object.fromEntries(r.v.filter(([, n]) => n !== +c.versions)); c.perPrint = r.o; S.ui.perLoose = r.loose;
   let res = {done:0, short:0};
   if (r.mode === 'nums') res = perAuto('nums');
+  else if (r.mode === 'tweak') res = r.keep ? (c.perMode = 'tweak', {done:0, short:0}) : perAuto('tweak');
   else if (!r.keep) res = perAuto('scen', S.ui.perSalt || 0, r.loose);
   else c.perMode = 'scen';
   afterCfgChange(true);
+  if (r.mode === 'tweak' && r.twai && typeof twFillAI === 'function' && twNeeds().size){ await twFillAI(); }
+  else if (r.mode === 'tweak') toast(res.done || res.made ? `${res.done} spot${res.done === 1 ? '' : 's'} tweaked across your periods${res.made ? `, ${res.made} by flipping left and right` : ''}${res.short ? `. ${res.short} question${res.short === 1 ? ' has' : 's have'} fewer tweaks than periods: make more with Tweak this question` : ''}` : 'None of these questions could be flipped. Make tweaks with Tweak this question (in each question’s menu).', res.short ? '' : 'success');
   if (r.mode === 'scen' && res.short) toast(`${res.short} spot${res.short === 1 ? '' : 's'} had no matching question left, so those periods share a scenario with new numbers`, '');
   if (r.go === 'check') perGridOpen(); else perPrintCheck();
 }
@@ -23688,6 +23731,218 @@ async function perMakeupDialog(){
   toast(fresh ? `${fresh} of ${tot} questions are ones ${P.p} didn’t see. Every number is new.` : `Every period has the same questions, so this copy has new numbers only. Give a period its own questions in Compare periods.`, fresh ? 'success' : '');
 }
 ACT['per-makeup'] = () => perMakeupDialog();
+
+/* ---------- Tweaked versions of a question ----------
+   A tweak is the same question with one thing changed, so periods of a course can't pass answers along:
+   the direction flipped (wording and picture), push for pull, speeding up for slowing down, the charges' signs,
+   a different unknown, or new objects. Each tweak is its own question in the bank that knows which question it
+   tweaks (twistOf) and how (twist). Flipping left and right is done here, exactly; the others ask the AI assistant
+   and are checked before the teacher keeps them. */
+const TW_KINDS = {
+  mirror:{name:'Flip left and right', short:'flipped', d:'Left and right swap in the wording, and the picture is mirrored. Answers stay the same size.'},
+  push:{name:'Push instead of pull', short:'push/pull', d:'A pull becomes a push (or the other way), with the answers worked out again.', ai:true},
+  speed:{name:'Speeding up instead of slowing down', short:'speed', d:'Speeding up becomes slowing down (or the other way).', ai:true},
+  vert:{name:'Up instead of down', short:'up/down', d:'Moving or accelerating up becomes down (or the other way).', ai:true},
+  charge:{name:'Opposite charges', short:'charges', d:'Positive and negative charges swap, with forces and directions worked out again.', ai:true},
+  unknown:{name:'Solve for a different unknown', short:'new unknown', d:'Same situation, but students find a quantity that was given, and get the old answer as a given.', ai:true},
+  story:{name:'New objects, same physics', short:'new story', d:'A different everyday setting with the same physics and steps.', ai:true}
+};
+const TW_ORDER = ['mirror', 'push', 'speed', 'vert', 'charge', 'unknown', 'story'];
+// How the tweaks talk to the AI assistant (the same one Improve with AI uses)
+const TW_IO = {ask:(p, o) => aiAsk(p, o), route:() => aiRoute()};
+
+const twRoot = q => q && q.twistOf ? q.twistOf : q && q.id;
+const twOf = id => S.bank.filter(x => x.twistOf === id && !x.retired);
+const twText = q => [q.stem, q.explanation, q.hint, q.modelAnswer, ...(q.parts || []).map(p => p.prompt), ...(q.options || []).map(o => o.text)].join(' ');
+// Mirroring a magnetism question changes its physics (right-hand rules), and words like "+x" would no longer match the picture
+function twMirrorBlock(q){
+  const t = twText(q);
+  if (/magnet|induct/i.test(q.topic || '') || /magnetic|right[- ]hand|into the page|out of the page|\bB[- ]field/i.test(t)) return 'Flipping would change a right-hand-rule answer.';
+  if (/(^|[^a-z])[+−-]\s?x\b|positive x|negative x|x[- ]direction|x[- ]axis/i.test(t)) return 'The wording names the +x direction, so flipping would contradict it.';
+  if (q.image && (q.image.mode === 'upload' || q.image.mode === 'url') && q.image.src) return 'Its picture is a photo or file, which can’t be flipped cleanly.';
+  return '';
+}
+const TW_LR = /\b(counter-clockwise|counterclockwise|anticlockwise|clockwise|rightwards|leftwards|rightward|leftward|eastward|westward|eastern|western|east|west|right|left)\b/gi;
+const TW_SWAP = {right:'left', left:'right', rightward:'leftward', leftward:'rightward', rightwards:'leftwards', leftwards:'rightwards', east:'west', west:'east', eastward:'westward', westward:'eastward', eastern:'western', western:'eastern', clockwise:'counterclockwise', counterclockwise:'clockwise', 'counter-clockwise':'clockwise', anticlockwise:'clockwise'};
+// "right" that isn't a direction: right angle, right triangle, right-hand, right away, all right…
+const TW_NOT = /^(\s|-)*(angle|angled|angles|triangle|triangles|hand|handed|away|now|after|before|answer|side up|of way)\b/i;
+function twSwapLR(s){
+  return String(s).replace(TW_LR, (w, _g, at, all) => {
+    const lo = w.toLowerCase();
+    if (lo === 'right' && (TW_NOT.test(all.slice(at + w.length)) || /\ball\s+$/i.test(all.slice(Math.max(0, at - 5), at)))) return w;
+    const to = TW_SWAP[lo]; if (!to) return w;
+    return w === w.toUpperCase() && w.length > 1 ? to.toUpperCase() : w[0] === w[0].toUpperCase() ? to[0].toUpperCase() + to.slice(1) : to;
+  });
+}
+const TW_TEXT_KEYS = new Set(['stem', 'explanation', 'hint', 'prompt', 'sol', 'text', 'why', 'modelAnswer', 'caption', 'label', 'words', 'title', 'left', 'right', 'value', 'extraWords']);
+function twWalk(o, fn){
+  if (Array.isArray(o)) return o.map(x => typeof x === 'string' ? x : twWalk(x, fn));
+  if (!o || typeof o !== 'object') return o;
+  const out = {}; Object.keys(o).forEach(k => { const v = o[k]; out[k] = typeof v === 'string' && TW_TEXT_KEYS.has(k) ? fn(v) : v && typeof v === 'object' ? twWalk(v, fn) : v; }); return out;
+}
+const twBase = q => { const c = clone(q); ['stats', 'usedIn', 'favorite', 'heatLock', 'importedFrom', 'retired', 'use', 'from', 'aiMade', 'draft'].forEach(k => delete c[k]); delete c.family; return c; };
+function twTitle(t, kind){ return String(t || 'Untitled question').replace(/\s*\((flipped|push\/pull|speed|up\/down|charges|new unknown|new story)( \d+)?\)$/, '') + ` (${TW_KINDS[kind].short})`; }
+// Left and right swap everywhere the students or the key read them, and the picture prints mirrored
+function twMirror(q){
+  const root = twRoot(q), n = twBase(q), swapped = twWalk({stem:n.stem, explanation:n.explanation, hint:n.hint, modelAnswer:n.modelAnswer, parts:n.parts, options:n.options, rubric:n.rubric, pairs:n.pairs, items:n.items, vars:n.vars, image:n.image, mistakes:n.mistakes}, twSwapLR);
+  Object.keys(swapped).forEach(k => { if (swapped[k] !== undefined) n[k] = swapped[k]; });
+  if (n.image && n.image.mode && n.image.mode !== 'none') n.image = Object.assign({}, n.image, {mirror:!(q.image && q.image.mirror)});
+  return normalizeQuestion(Object.assign(n, {id:uid(), title:twTitle(q.title, 'mirror'), twistOf:root, twist:'mirror'}));
+}
+// Which tweaks fit a question, best first. "why" says what PhysGen saw.
+function twFits(q){
+  const t = twText(q), out = [], add = (k, why) => out.push({k, why});
+  const mb = twMirrorBlock(q), hasPic = q.image && ['drawing', 'template'].includes(q.image.mode), lr = /\b(right|left|east|west|clockwise|counterclockwise)\b/i.test(t);
+  if (!mb && (hasPic || lr)) add('mirror', lr ? 'It says which way things go.' : 'Its picture can be mirrored.');
+  if (/\bpush|\bpull/i.test(t)) add('push', 'It has a push or a pull.');
+  if (/speed(s|ing)? up|slow(s|ing)? (down|to)|decelerat|brak|comes? to (a )?(stop|rest)|accelerat/i.test(t)) add('speed', 'It speeds up or slows down.');
+  if (/\b(upward|downward|rising|falling|elevator|thrown up|launched|lifted|lowered)\b/i.test(t)) add('vert', 'It moves up or down.');
+  if (/\b(charges?|proton|electron|positive(ly)?|negative(ly)?)\b/i.test(t) && /electr|charge|coulomb/i.test((q.topic || '') + ' ' + t)) add('charge', 'It has charges.');
+  if (q.type === 'numerical' && (q.vars || []).filter(v => !isWordVar(v)).length >= 2 && (q.parts || []).length) add('unknown', 'It gives two or more quantities.');
+  add('story', 'Any question can get a new setting.');
+  return {fits:out, mirrorWhy:mb};
+}
+
+/* ----- the AI assistant's tweaks ----- */
+function twPrompt(q, kind){
+  const send = twBase(q); delete send.id; delete send.twistOf; delete send.twist;
+  if (send.image && send.image.src && String(send.image.src).startsWith('data:')) send.image = Object.assign({}, send.image, {src:'(picture)'});
+  const pic = send.image && send.image.mode === 'drawing' ? `
+The question has a drawing in "image.drawing.els". Change it only as much as the tweak needs, so the picture matches the new wording. Elements: "vector" is an arrow at (x,y) with "len" and "ang" in degrees (0 = right, 90 = up on the screen); "rect" and "ellipse" are boxes; "text" is a label; "incline" has "flip"; keep every "id" and every other field.` : '';
+  return `You are helping a 10th-grade physics teacher make a tweaked version of one exam question, so students in another class period get the same skill with one change.
+The tweak: ${TW_KINDS[kind].name}. ${TW_KINDS[kind].d}
+Rules:
+- Keep the same type, the same number of parts in the same order, and the same points. Keep the difficulty the same.
+- Physics must be correct. Work out every answer formula ("expr") again for the new situation, using the variables the question has.
+- Keep variable names where they still make sense; change ranges only if the new situation needs it (for example so a speed stays positive).
+- Use the sign convention students learn: up and right are positive.
+- Keep the wording plain and short, like the original. Never copy textbook text.${pic}
+
+${aiFormat()}
+
+The question now:
+${JSON.stringify(send)}
+
+Answer with ONLY the full tweaked question as one JSON object, plus a field "changes" with one short sentence saying what you changed.`;
+}
+// Checks an AI tweak must pass before the teacher sees it
+function twCheck(q0, nq){
+  const out = [];
+  if (nq.type !== q0.type) out.push('It changed the kind of question.');
+  if ((nq.parts || []).length !== (q0.parts || []).length) out.push(`It has ${(nq.parts || []).length} part${(nq.parts || []).length === 1 ? '' : 's'}, not ${(q0.parts || []).length}.`);
+  if (questionPoints(nq) !== questionPoints(q0)) out.push(`It’s worth ${questionPoints(nq)} points, not ${questionPoints(q0)}.`);
+  for (let i = 0; i < 6 && out.length < 4; i++){
+    try { const inst = instantiate(nq, mulberry32(101 + i)); (inst.errors || []).slice(0, 2).forEach(e => out.push(e));
+      (inst.parts || []).forEach(p => { if (p.value != null && typeof p.value === 'number' && !isFinite(p.value)) out.push(`Part ${p.label} has no answer for some numbers.`); }); }
+    catch (e){ out.push(e.message); }
+    if (out.length) break;
+  }
+  return [...new Set(out)];
+}
+async function twAI(q, kind, signal, live){
+  const raw = await TW_IO.ask(twPrompt(q, kind), {signal, onText:x => live && live(x.text || '')});
+  let out = aiJSON(raw); if (Array.isArray(out)) out = out[0];
+  if (!out || typeof out !== 'object' || !out.stem) throw new Error('The AI’s answer wasn’t a question.');
+  const changes = String(out.changes || '').slice(0, 300); delete out.changes;
+  let image = q.image;
+  if (q.image && q.image.mode === 'drawing' && out.image && out.image.drawing && Array.isArray(out.image.drawing.els)) image = Object.assign({}, q.image, {drawing:Object.assign({}, q.image.drawing, {els:out.image.drawing.els})});
+  const nq = normalizeQuestion(Object.assign(twBase(q), out, {id:uid(), image, topic:q.topic, standards:out.standards || q.standards, level:q.level, courseLevels:q.courseLevels, title:twTitle(out.title || q.title, kind), twistOf:twRoot(q), twist:kind, aiMade:true}));
+  return {q:nq, changes, flags:twCheck(q, nq)};
+}
+
+/* ----- seeing a tweak next to the original ----- */
+function twSideHTML(q, head){
+  let inst; try { inst = instantiate(q, rngFor('tw', q.id), Object.assign({}, S.config, {period:''})); } catch (e){ return `<div class="lvt-col"><div class="err-box">${esc(e.message)}</div></div>`; }
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false;
+  const p = S.config.preview || {}, style = `--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[p.accent] || ACCENTS.cobalt}`;
+  const ans = (inst.parts || []).filter(x => x.plain).map(x => `(${esc(x.label)}) ${esc(x.plain)} ${esc(x.units || '')}`).join(' · ');
+  return `<div class="lvt-col"><div class="lvt-h"><b>${esc(head)}</b><span class="help">${esc(q.title)} · ${fmtNum(questionPoints(q))} pts</span></div><div class="paper mini qpv-paper${(S.config.vis || {}).noUnits !== false ? ' no-pu' : ''}" style="${style}">${questionHTML(inst, S.config, 'exam')}</div>${ans ? `<div class="help tw-ans">Answers with these numbers: ${ans}</div>` : ''}</div>`;
+}
+
+/* ----- the Tweak dialog: what fits, make them, look, keep ----- */
+async function twDialog(shown){
+  const src = typeof selIdOf === 'function' ? selIdOf(shown) : shown, q0 = S.bank.find(x => x.id === src); if (!q0) return;
+  const q = q0.twistOf ? S.bank.find(x => x.id === q0.twistOf) || q0 : q0, have = twOf(q.id), {fits, mirrorWhy} = twFits(q);
+  const haveKinds = new Set(have.map(x => x.twist)), aiOn = !!(await TW_IO.route().catch(() => null));
+  const per = S.config.period && typeof perFind === 'function' && perFind(S.config.period) ? S.config.period : '';
+  const fitSet = new Set(fits.map(f => f.k));
+  const row = k => { const f = fits.find(x => x.k === k), K = TW_KINDS[k], dis = !f || (K.ai && !aiOn), why = !f ? (k === 'mirror' && mirrorWhy ? mirrorWhy : 'Doesn’t fit this question') : K.ai && !aiOn ? 'Needs the AI assistant (Settings)' : f.why;
+    const firstAI = TW_ORDER.find(x => x !== 'mirror' && x !== 'story' && x !== 'unknown' && fitSet.has(x) && !haveKinds.has(x));
+    const on = !dis && !haveKinds.has(k) && (k === 'mirror' || k === firstAI);
+    return `<label class="tog tw-k${dis ? ' off' : ''}"><input type="checkbox" data-tw="${k}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span><b>${esc(K.name)}</b>${K.ai ? ' <span class="chip tw-ai">AI</span>' : ''}${haveKinds.has(k) ? ' <span class="chip">made</span>' : ''}<span class="help block">${esc(why)}${f ? '. ' + esc(K.d) : ''}</span></span></label>`; };
+  const list = have.length ? `<div class="grid gap-1"><b>Tweaks you have</b>${have.map(x => `<div class="flex items-center gap-2 flex-wrap tw-have"><span class="flex-1">${esc(x.title)}</span>${per ? `<button class="btn sm" type="button" data-tw-use="${esc(x.id)}">Use for ${esc(per)}</button>` : ''}<button class="btn sm ghost" type="button" data-tw-see="${esc(x.id)}">See it</button></div>`).join('')}</div>` : '';
+  const r = await modal({title:`Tweak “${q.title}”`, wide:true, body:`<div class="grid gap-3">
+    <p class="m-0">Each tweak is the same question with one change, so another period gets the same skill without the same answers. Build for all periods hands them out, a different one to each period.</p>
+    ${list}<div class="grid gap-2"><b>Make ${have.length ? 'more' : 'tweaks'}</b>${TW_ORDER.map(row).join('')}</div>
+    ${!aiOn ? '<p class="help m-0">The tweaks marked AI need the AI assistant. Set it up in Settings → AI assistant. Flipping left and right never needs it.</p>' : '<p class="help m-0">AI tweaks go to your AI assistant one at a time. PhysGen checks each one before you see it.</p>'}</div>`,
+    onOpen:root => { root.addEventListener('click', e => { const u = e.target.closest('[data-tw-use]'), s = e.target.closest('[data-tw-see]'); if (u || s){ root.dataset.pick = u ? 'use:' + u.dataset.twUse : 'see:' + s.dataset.twSee; $('.mbox [data-mi="0"]', root).click(); } }); },
+    actions:[{label:'Close', value:null, run:root => root.dataset.pick || null}, {label:'Make them', kind:'primary', run:root => { const k = $$('[data-tw]:checked', root).map(x => x.dataset.tw); if (!k.length){ toast('Pick at least one tweak', 'error'); return false; } return {k}; }}]});
+  if (!r) return;
+  if (typeof r === 'string'){ const id = r.slice(4), x = S.bank.find(y => y.id === id); if (!x) return;
+    if (r.startsWith('use:')){ perPinSet(per, src, id); afterCfgChange(true); toast(`${per} prints “${x.title}” in this spot`, 'success'); return; }
+    return twReview(q, [{q:x, kept:true}], per, src); }
+  const made = [];
+  for (const k of r.k){
+    if (k === 'mirror'){ made.push({q:twMirror(q), changes:'Left and right swapped, and the picture mirrored.', flags:[]}); continue; }
+    try { const out = await aiBusy(`Making “${TW_KINDS[k].name}”…`, (signal, live) => twAI(q, k, signal, live)); if (!out) break; made.push(out); }
+    catch (e){ toast(`${TW_KINDS[k].name}: ${e.message}`, 'error'); }
+  }
+  if (made.length) return twReview(q, made, per, src);
+}
+async function twReview(q, made, per, src){
+  const cols = made.map((m, i) => `<div class="grid gap-2"><div class="lvt">${twSideHTML(q, 'Original')}${twSideHTML(m.q, TW_KINDS[m.q.twist] ? TW_KINDS[m.q.twist].name : 'Tweak')}</div>
+    ${m.changes ? `<p class="help m-0">${esc(m.changes)}</p>` : ''}${(m.flags || []).length ? `<p class="m-0"><span class="imp-flag">Check before keeping: ${esc(m.flags.join(' · '))}</span></p>` : ''}
+    ${m.kept ? '' : `<label class="tog"><input type="checkbox" data-tw-keep="${i}"${(m.flags || []).length ? '' : ' checked'}><span>Keep this tweak</span></label>`}</div>`).join('<hr class="tw-hr">');
+  const fresh = made.filter(m => !m.kept);
+  const r = await modal({title:fresh.length ? 'Your tweaks, next to the original' : made[0].q.title, wide:true, body:`<div class="grid gap-3">${cols}</div>`,
+    actions:fresh.length ? [{label:'Don’t keep any', value:null}, {label:per ? `Keep, and use for ${per}` : 'Keep', kind:'primary', run:root => $$('[data-tw-keep]:checked', root).map(x => +x.dataset.twKeep)}] : [{label:'Close', kind:'primary', value:null}]});
+  if (!fresh.length || !r || !r.length) return;
+  const keep = r.map(i => made[i].q), at = S.bank.indexOf(q);
+  S.bank.splice(at + 1 + twOf(q.id).length, 0, ...keep);
+  if (per && src) perPinSet(per, src, keep[0].id);
+  afterBankChange(true); if (per) afterCfgChange(true);
+  toast(`Kept ${keep.length} tweak${keep.length === 1 ? '' : 's'} of “${q.title}”${per ? `. ${per} prints “${keep[0].title}”` : '. Build for all periods hands them out.'}`, 'success');
+}
+ACT['tw-open'] = b => twDialog(b.dataset.id);
+
+/* ----- Make the missing tweaks for a whole test with the AI assistant, then look them over together ----- */
+// For each question the periods share: how many tweaks each course still needs (one per period after the first)
+function twNeeds(){
+  const Ps = perList(), B = perBuild(), out = new Map();
+  myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k); if (Pk.length < 2) return;
+    B.ids.forEach(sid => { const it = B.cols[Pk[0].p].get(sid); if (!it) return; const q = S.bank.find(x => x.id === it.id); if (!q) return;
+      const have = twOf(q.id).length + (!twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror') && !twOf(q.id).some(x => x.twist === 'mirror') ? 1 : 0);
+      const need = Math.min(3, Pk.length - 1) - have; if (need > 0) out.set(q.id, Math.max(out.get(q.id) || 0, need)); }); });
+  return out;
+}
+async function twFillAI(){
+  const r0 = (await TW_IO.route().catch(() => null)) || await aiReady(); if (!r0) return 0;
+  const need = twNeeds(); if (!need.size){ toast('Every question already has a tweak for each period', 'success'); return 0; }
+  const made = [];
+  let i = 0;
+  for (const [id, n] of need){ i++; const q = S.bank.find(x => x.id === id); if (!q) continue;
+    const kinds = twFits(q).fits.map(f => f.k).filter(k => TW_KINDS[k].ai && !twOf(id).some(x => x.twist === k)).slice(0, n);
+    for (const k of kinds){
+      let out; try { out = await aiBusy(`Tweaking question ${i} of ${need.size}: ${TW_KINDS[k].name.toLowerCase()}…`, (signal, live) => twAI(q, k, signal, live)); }
+      catch (e){ toast(`“${q.title}”: ${e.message}`, 'error'); continue; }
+      if (!out) return twBatchReview(made); // stopped: still show what's done
+      made.push(Object.assign(out, {q0:q}));
+    } }
+  return twBatchReview(made);
+}
+async function twBatchReview(made){
+  if (!made.length) return 0;
+  const body = made.map((m, i) => `<div class="grid gap-2"><div class="lvt">${twSideHTML(m.q0, 'Original')}${twSideHTML(m.q, TW_KINDS[m.q.twist].name)}</div>${m.changes ? `<p class="help m-0">${esc(m.changes)}</p>` : ''}${m.flags.length ? `<p class="m-0"><span class="imp-flag">Check before keeping: ${esc(m.flags.join(' · '))}</span></p>` : ''}<label class="tog"><input type="checkbox" data-tw-keep="${i}"${m.flags.length ? '' : ' checked'}><span>Keep this tweak</span></label></div>`).join('<hr class="tw-hr">');
+  const r = await modal({title:`${made.length} new tweak${made.length === 1 ? '' : 's'}, next to the originals`, wide:true, body:`<div class="grid gap-3"><p class="m-0">Read each one before you keep it. PhysGen checked the parts, points and answers; the physics is yours to check.</p>${body}</div>`,
+    actions:[{label:'Don’t keep any', value:null}, {label:'Keep the checked ones', kind:'primary', run:root => $$('[data-tw-keep]:checked', root).map(x => +x.dataset.twKeep)}]});
+  if (!r || !r.length) return 0;
+  r.forEach(i => { const m = made[i], at = S.bank.indexOf(m.q0); S.bank.splice(at + 1 + twOf(m.q0.id).length, 0, m.q); });
+  afterBankChange(true);
+  if ((S.config.perMode || '') === 'tweak'){ perAuto('tweak'); afterCfgChange(true); }
+  toast(`Kept ${r.length} tweak${r.length === 1 ? '' : 's'}${(S.config.perMode || '') === 'tweak' ? ', and handed them out to your periods' : ''}`, 'success');
+  return r.length;
+}
+ACT['tw-fill'] = () => { const x = $('#modal-root [data-mi="0"]'); if (x){ x.click(); setTimeout(twFillAI, 60); } else twFillAI(); };
 
 /* ---------- Diagram studio: a library of reference images and free body diagrams, by unit ---------- */
 const DG = {zoom:1, tool:'select', sel:[], hist:[], fut:[], base:'', drag:null, clip:null, prevQ:'', prevRoll:0, poly:null, keep:false};

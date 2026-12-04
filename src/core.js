@@ -709,6 +709,7 @@ function instantiate(q, rng, cfg, opts){
   else if (im.mode === 'drawing' && drawingFor(im)){ const d = drawingFor(im); const dctx = Object.assign({}, ctx, {level:L}); inst.image = {svg:drawingSVG(d, dctx, 'exam'), svgKey:drawingSVG(d, dctx, 'key'), caption:tpl(im.caption, ctx), size:im.size || 'medium'}; }
   else if ((im.mode === 'upload' || im.mode === 'url') && im.src) inst.image = {src:im.src, caption:tpl(im.caption, ctx), size:im.size || 'medium'};
   else inst.image = null;
+  if (inst.image && im.mirror && typeof drawFlipSVG === 'function'){ if (inst.image.svg) inst.image.svg = drawFlipSVG(inst.image.svg); if (inst.image.svgKey) inst.image.svgKey = drawFlipSVG(inst.image.svgKey); }
   if (inst.image){ inst.image.w = Math.max(0, Math.min(100, +im.w || 0)); inst.image.text = figObj(im.text) ? im.text : null; inst.image.capx = figObj(im.capx) ? im.capx : null; }
   const bm = q.boxes || {};
   let list = bm.mode === 'custom' ? bm.list : bm.mode === 'none' ? [] : q.type === 'numerical' ? (cfg.boxes || BOX_PRESETS.guess.list()) : [];

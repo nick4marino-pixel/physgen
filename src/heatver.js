@@ -230,6 +230,7 @@ function heatMenuItems(id){
   if (S.config.period && typeof perFind === 'function' && perFind(S.config.period)){ const p = S.config.period, pinned = !!perPins(S.config, p)[selIdOf(id)];
     out.push(['per-swap', `A different question for ${p}…`, 'Same unit and skill; other periods keep theirs', '', '⇄']);
     if (pinned) out.push(['per-unpin', `Back to the test’s question for ${p}`, 'Undo this period’s own question', '', '↺']); }
+  if (typeof twDialog === 'function') out.push(['tw-open', `Tweak this question…`, 'Same question with one change, like the direction flipped, for another period', '', '⇆']);
   if (typeof lvTwinKeys === 'function' && lvTwinKeys() && (!LV || LV.key !== 'regular')) out.push(['lv-twin', `${((S.config.heatPin || {}).regular || {})[selIdOf(id)] ? 'See' : 'Make'} the ${COURSES.regular.name} version…`, 'A milder copy, side by side with this one', '', '⇅']);
   [-1, 1].forEach(d => { const l = heatStep(q, d); if (l !== heatLv(q) && !famAt(q, l)) out.push(['pv-heat-make', `Make a ${d < 0 ? 'milder' : 'spicier'} version`, `A ${LEVEL_LABEL[l].toLowerCase()} copy of this problem, used ${LV ? `on ${LV.name} tests` : 'on this test'}`, ` data-dir="${d}"`, LEVEL_ICON[l]]); });
   return out;
@@ -590,14 +591,14 @@ function perGridHTML(){
     if (!it) return '<td class="per-c"><span class="help">Not on this level</span></td>';
     const q = S.bank.find(x => x.id === it.id), pin = perPins(S.config, P.p)[sid] || '', f = perFit(q0, q);
     const opts = perCands(sid, P);
-    return `<td class="per-c${pin ? ' per-own' : ''}"><div class="per-t">${esc(it.title || (q && q.title) || '')}</div><div class="help">${it.points} pts${f.ok ? '' : ` · <span class="per-warn-i" title="Doesn’t match the test’s question">${esc(f.diffs.join(', '))}</span>`}</div>
+    return `<td class="per-c${pin ? ' per-own' : ''}"><div class="per-t">${esc(it.title || (q && q.title) || '')}${q && q.twist && TW_KINDS[q.twist] ? ` <span class="chip tw-chip">${esc(TW_KINDS[q.twist].short)}</span>` : ''}</div><div class="help">${it.points} pts${f.ok ? '' : ` · <span class="per-warn-i" title="Doesn’t match the test’s question">${esc(f.diffs.join(', '))}</span>`}</div>
       <select class="inp per-sel" data-sid="${esc(sid)}" data-p="${esc(P.p)}" aria-label="Question ${esc(P.p)} gets in this spot"><option value="">${pin ? 'Back to the test’s question' : 'The test’s question'}</option>${opts.map(({q:x, fit}) => `<option value="${esc(x.id)}"${x.id === pin ? ' selected' : ''}>${fit.ok ? '' : '≠ '}${esc(x.title || 'Untitled')}</option>`).join('')}</select></td>`;
   };
   const rows = B.ids.map(sid => { const q0 = S.bank.find(x => x.id === sid); return `<tr><th scope="row"><b>${esc(q0 ? q0.title : sid)}</b><span class="help block">${q0 ? `${questionPoints(q0)} pts · ${LEVEL_LABEL[heatLv(q0)]}` : ''}</span></th>${Ps.map(P => cell(sid, P)).join('')}</tr>`; }).join('');
   const exp = `<tr class="per-tot"><th scope="row">Expected average<span class="help block">From past results, or heat when new</span></th>${Ps.map(P => { const e = perExpect([...B.cols[P.p].values()]); return `<td>${Math.round(e.pct)}%<span class="help block">${e.known ? `${e.known} of ${e.n} from results` : 'estimate'}</span></td>`; }).join('')}</tr>`;
   const tot = `<tr class="per-tot"><th scope="row">Total points</th>${Ps.map(P => `<td>${[...B.cols[P.p].values()].reduce((a, it) => a + (+it.points || 0), 0)}</td>`).join('')}</tr>`;
   const mode = S.config.perMode || '';
-  const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
+  const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button><button type="button" class="btn sm${mode === 'tweak' ? ' primary' : ''}" data-pa="tweak" aria-pressed="${mode === 'tweak'}">Same questions, tweaked</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}${mode === 'tweak' && typeof twNeeds === 'function' && twNeeds().size ? `<button type="button" class="btn sm ghost" data-act="tw-fill" title="Your AI assistant makes tweaks for questions that have fewer tweaks than periods. You look at each one before keeping it.">Make missing tweaks with AI (${twNeeds().size})</button>` : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
   void leakHTML;
   return `<div class="grid gap-2 mb-3">${bar}${perCheckHTML(perCheck(B))}<p class="help m-0">Every period gets its own numbers. Pick a question in a cell to give that period something different; ≠ marks a choice whose points, parts, heat or standard don’t match.</p></div>
     <div class="per-wrap"><table class="per-grid"><thead>${head}</thead><tbody>${rows}${tot}${exp}</tbody></table></div>`;
@@ -611,6 +612,7 @@ async function perGridOpen(){
         if (b.dataset.pclear){ const c = S.config; if (c.perPin) delete c.perPin[b.dataset.pclear]; S.dirty = true; saveSoon(); redraw(); return; }
         const m = b.dataset.pa === 'shuffle' ? 'scen' : b.dataset.pa; if (b.dataset.pa === 'shuffle') S.ui.perSalt = (S.ui.perSalt || 0) + 1;
         const r = perAuto(m, S.ui.perSalt || 0, !!S.ui.perLoose); S.dirty = true; saveSoon(); redraw();
+        if (m === 'tweak') toast(r.done ? `${r.done} spot${r.done === 1 ? '' : 's'} tweaked${r.made ? `, ${r.made} by flipping left and right` : ''}${r.short ? `. ${r.short} question${r.short === 1 ? ' has' : 's have'} fewer tweaks than periods` : ''}` : 'None of these could be flipped. Use Tweak this question in a question’s menu.', r.short ? '' : 'success');
         if (m === 'scen') toast(r.done ? `${r.done} question${r.done === 1 ? '' : 's'} swapped${r.short ? `. ${r.short} spot${r.short === 1 ? '' : 's'} had no matching question left${S.ui.perLoose ? '' : '. Try Allow close matches'}` : ''}` : 'No matching questions left to swap in', r.short ? '' : 'success'); });
       root.addEventListener('change', e => { const t = e.target; if (!t.classList && t.id !== 'per-loose') return;
       if (t.id === 'per-loose'){ S.ui.perLoose = t.checked; return; }
@@ -669,6 +671,7 @@ Object.assign(ACT, {
 function perAuto(mode, salt, loose){
   const c = S.config, Ps = perList(); c.perMode = mode;
   Ps.forEach(P => { if (c.perPin) delete c.perPin[P.p]; }); if (c.perPin && !Object.keys(c.perPin).length) delete c.perPin;
+  if (mode === 'tweak') return perTweak();
   if (mode !== 'scen') return {done:0, short:0, close:0};
   const B = perBuild(), sel = new Set(c.selected || []), rng = mulberry32(seedHash(perBase(c) + '|auto|' + (salt || 0)));
   let done = 0, short = 0, close = 0, far = 0;
@@ -685,6 +688,22 @@ function perAuto(mode, salt, loose){
         taken.add(o.q.id); perPinSet(P.p, sid, o.q.id); got.push({p:P.p, id:o.q.id}); done++; if (!o.fit.ok) close++; });
     }); });
   return {done, short, close, far};
+}
+// Same questions, tweaked: in each course, periods in bell order take turns through each question and its tweaks,
+// so periods next to each other never get the same one. A question with no tweak gets flipped left and right when that's safe.
+function perTweak(){
+  const c = S.config, Ps = perList(), B = perBuild(); let done = 0, made = 0, short = 0;
+  myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k).sort((a, b) => perBell(a.p) - perBell(b.p)); if (Pk.length < 2) return;
+    B.ids.forEach(sid => { const it = B.cols[Pk[0].p].get(sid); if (!it) return;
+      const q = S.bank.find(x => x.id === it.id); if (!q) return;
+      let vs = [q].concat(twOf(q.id));
+      if (vs.length < 2 && !twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror')){ const m = twMirror(q); S.bank.splice(S.bank.indexOf(q) + 1, 0, m); vs.push(m); made++; }
+      if (vs.length < 2){ short++; return; }
+      Pk.forEach((P, i) => { const v = vs[i % vs.length]; if (v.id !== sid) { perPinSet(P.p, sid, v.id); done++; } });
+      if (Pk.length > vs.length) short++;
+    }); });
+  c.perMode = 'tweak'; if (made) afterBankChange(false);
+  return {done, made, short};
 }
 // Where a period falls in the day (Courses I teach lists the periods in bell order)
 function perBell(p){ const order = ppPers(S.meta && S.meta.periods), x = String(p).replace(/^Period\s+/i, ''), i = order.indexOf(x); return i >= 0 ? i : (parseFloat(x) || 99); }
@@ -708,8 +727,9 @@ function perCheck(B){
     for (let i = 0; i < Ps.length; i++) for (let j = i + 1; j < Ps.length; j++){ let n = 0, tot = 0; B.ids.forEach(sid => { const x = B.cols[Ps[i].p].get(sid), y = B.cols[Ps[j].p].get(sid); if (x || y) tot++;
       if (x && y && x.id === y.id){ shared++; n++; if ((x.stemHtml || '') === (y.stemHtml || '') && JSON.stringify((x.parts || []).map(p => p.plain)) === JSON.stringify((y.parts || []).map(p => p.plain))) sameNums++; } }); if (n) pairs.push(`${Ps[i].p} and ${Ps[j].p} share ${n} of ${tot} question${tot === 1 ? '' : 's'}`); }
     if (sameNums) out.push({ok:false, t:`${name}: ${sameNums} question${sameNums === 1 ? ' has' : 's have'} the same numbers in two periods. Pick Other picks or change the test’s seed.`});
-    else if (!shared) out.push({ok:true, t:`${name}: every period has its own scenarios and numbers`});
+    else if (!shared) out.push({ok:true, t:mode === 'tweak' ? `${name}: every period has its own tweaks and numbers` : `${name}: every period has its own scenarios and numbers`});
     else if (mode === 'nums') out.push({ok:true, t:`${name}: same questions in every period, each with its own numbers (your choice)`});
+    else if (mode === 'tweak') out.push({ok:false, warn:true, t:`${name}: ${pairs.join('; ')}, with new numbers. Some questions have fewer tweaks than periods. Make more with Tweak this question, or pick them below.`});
     else out.push({ok:false, warn:true, t:`${name}: ${pairs.join('; ')}. Numbers differ, but students could tell each other what’s coming. Choose Different scenarios, or pick questions below.`});
   });
   const Pb = B.Ps.slice().sort((a, b) => perBell(a.p) - perBell(b.p)), cross = [];
@@ -755,9 +775,11 @@ async function perBuildDialog(){
         <fieldset class="fld"><legend class="fld-l">Periods and versions</legend><div class="pb-list">${rows}</div><span class="help">Set all to <button type="button" class="linkbtn" data-all="5">5</button>, <button type="button" class="linkbtn" data-all="2">2</button> or <button type="button" class="linkbtn" data-all="1">1</button></span></fieldset>
         <div class="grid gap-4 content-start">
           <fieldset class="fld"><legend class="fld-l">Each period gets</legend>
-            <label class="tog"><input type="radio" name="pb-m" value="scen"${mode !== 'nums' ? ' checked' : ''}><span><b>Different scenarios</b> <span class="help">Matching questions, so students can’t pass on what’s coming</span></span></label>
+            <label class="tog"><input type="radio" name="pb-m" value="scen"${mode !== 'nums' && mode !== 'tweak' ? ' checked' : ''}><span><b>Different scenarios</b> <span class="help">Matching questions, so students can’t pass on what’s coming</span></span></label>
+            <label class="tog"><input type="radio" name="pb-m" value="tweak"${mode === 'tweak' ? ' checked' : ''}><span><b>Same questions, tweaked</b> <span class="help">Each period gets the questions with one thing changed, like the direction, plus new numbers</span></span></label>
             <label class="tog"><input type="radio" name="pb-m" value="nums"${mode === 'nums' ? ' checked' : ''}><span><b>Same questions, new numbers</b></span></label>
             <label class="tog help"><input type="checkbox" id="pb-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches when the bank runs out</label>
+            <label class="tog help"><input type="checkbox" id="pb-twai"> With tweaks: have the AI assistant make the ones that are missing (you look first)</label>
             ${Object.keys(c.perPin || {}).length ? '<label class="tog help"><input type="checkbox" id="pb-keep" checked> Keep the questions I already picked for periods</label>' : ''}</fieldset>
           <fieldset class="fld"><legend class="fld-l">Print, in bell order</legend>
             <label class="tog"><input type="checkbox" id="pb-cover"${o.cover ? ' checked' : ''}><span>A cover sheet for each period</span></label>
@@ -769,16 +791,19 @@ async function perBuildDialog(){
     onOpen:root => { root.addEventListener('click', e => { const b = e.target.closest('[data-all]'); if (b) $$('.pb-v', root).forEach(x => { x.value = b.dataset.all; }); }); },
     actions:[{label:'Cancel', value:null}, {label:'Build and check', value:'check'}, {label:'Build and print', kind:'primary', value:'print'}].map(a => a.value ? Object.assign(a, {run:root => ({go:a.value,
       on:$$('.pb-on', root).map(x => [x.dataset.p, x.checked]), v:$$('.pb-v', root).map(x => [x.dataset.p, +x.value]), mode:($('input[name="pb-m"]:checked', root) || {}).value || 'scen',
-      loose:$('#pb-loose', root).checked, keep:!!($('#pb-keep', root) || {}).checked, o:{cover:$('#pb-cover', root).checked, keys:$('#pb-keys', root).checked, sheets:$('#pb-sheets', root).checked, makeups:+$('#pb-mu', root).value}})}) : a)});
+      loose:$('#pb-loose', root).checked, twai:$('#pb-twai', root).checked, keep:!!($('#pb-keep', root) || {}).checked, o:{cover:$('#pb-cover', root).checked, keys:$('#pb-keys', root).checked, sheets:$('#pb-sheets', root).checked, makeups:+$('#pb-mu', root).value}})}) : a)});
   if (!r) return;
   if (!r.on.some(([, on]) => on)){ toast('Pick at least one period', 'error'); return; }
   c.perSkip = r.on.filter(([, on]) => !on).map(([p]) => p); if (!c.perSkip.length) delete c.perSkip;
   c.perVer = Object.fromEntries(r.v.filter(([, n]) => n !== +c.versions)); c.perPrint = r.o; S.ui.perLoose = r.loose;
   let res = {done:0, short:0};
   if (r.mode === 'nums') res = perAuto('nums');
+  else if (r.mode === 'tweak') res = r.keep ? (c.perMode = 'tweak', {done:0, short:0}) : perAuto('tweak');
   else if (!r.keep) res = perAuto('scen', S.ui.perSalt || 0, r.loose);
   else c.perMode = 'scen';
   afterCfgChange(true);
+  if (r.mode === 'tweak' && r.twai && typeof twFillAI === 'function' && twNeeds().size){ await twFillAI(); }
+  else if (r.mode === 'tweak') toast(res.done || res.made ? `${res.done} spot${res.done === 1 ? '' : 's'} tweaked across your periods${res.made ? `, ${res.made} by flipping left and right` : ''}${res.short ? `. ${res.short} question${res.short === 1 ? ' has' : 's have'} fewer tweaks than periods: make more with Tweak this question` : ''}` : 'None of these questions could be flipped. Make tweaks with Tweak this question (in each question’s menu).', res.short ? '' : 'success');
   if (r.mode === 'scen' && res.short) toast(`${res.short} spot${res.short === 1 ? '' : 's'} had no matching question left, so those periods share a scenario with new numbers`, '');
   if (r.go === 'check') perGridOpen(); else perPrintCheck();
 }
