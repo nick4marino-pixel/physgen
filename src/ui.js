@@ -121,7 +121,7 @@ function starterPick(bank){
   return [...pick(['multiple-choice', 'multi-select', 'true-false'], 6), ...pick(['ranking', 'matching', 'fill-blank', 'label-diagram'], 3), ...pick(['numerical', 'short-answer'], 4)];
 }
 const newSection = o => Object.assign({id:'s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title:'New section', instructions:'', types:[], topics:'', standards:'', count:0, levels:{mild:0, medium:0, spicy:0}, pts:'', shuffle:true, newPage:false, spacing:'', cols:1, boxes:''}, o || {});
-const HOUSE_KEYS = ['preview','layout','vis','boxes','wspace','footer','header','keyDetails'];
+const HOUSE_KEYS = ['preview','layout','vis','boxes','wspace','footer','header','keyDetails','keyStyle'];
 // Bring settings saved by earlier builds up to date.
 function migrateCfg(raw){
   raw = raw ? clone(raw) : {};
@@ -302,7 +302,7 @@ const WRAPS = [['{x}','{','}','Wrap the selection as a variable placeholder'],['
 const SYM_QUICK = ['θ','Δ','μ','°','²','→','±','×','√'];
 function renderSymbar(){ /* kept for boot order; the bar is drawn when a field is focused */ }
 /* Which tools each kind of field gets. Fields not listed (title, topic, standards, picture links, word lists) get no bar. */
-const FB_TEXT = /^(stem|explanation|modelAnswer|criterion|image\.caption|parts\.\d+\.prompt|options\.\d+\.(text|why)|rubric\.\d+\.text|items\.\d+\.text|pairs\.\d+\.(left|right))$/;
+const FB_TEXT = /^(stem|explanation|modelAnswer|criterion|image\.caption|parts\.\d+\.prompt|options\.\d+\.(text|why)|rubric\.\d+\.text|items\.\d+\.text|pairs\.\d+\.(left|right)|boxKey\.[^.]+\.[^.]+\.[tr])$/;
 const FB_UNITS = /^(parts\.\d+\.units|vars\.\d+\.unit|image\.graph\.[xy]Label|labels\.\d+\.term)$/;
 const FB_MATH = /^(parts\.\d+\.expr|items\.\d+\.value|constraint)$/;
 function fieldMode(el){ const k = el && el.dataset.q; if (!k) return null; return FB_TEXT.test(k) ? 'text' : FB_UNITS.test(k) ? 'units' : FB_MATH.test(k) ? 'math' : null; }
@@ -477,6 +477,7 @@ function renameRefs(q, a, b){
   (q.items || []).forEach(it => { W(it, 'text', tx); W(it, 'value', ex); });
   (q.pairs || []).forEach(p => { W(p, 'left', tx); W(p, 'right', tx); });
   (q.rubric || []).forEach(s => W(s, 'text', tx));
+  if (q.boxKey && typeof q.boxKey === 'object') Object.values(q.boxKey).forEach(set => { if (set && typeof set === 'object') Object.values(set).forEach(e => { W(e, 't', tx); W(e, 'r', tx); }); });
   return n;
 }
 const missingVars = q => { const have = new Set((q.vars || []).map(v => v.name)); return usedNames(q).filter(n => !have.has(n) && n !== 'g'); };
@@ -644,6 +645,7 @@ function editorCardsHTML(q, inline){
     ${bm === 'parts' && q.type === 'numerical' ? partSpacesHTML(q) : ''}
     ${CHK('fillPage', q.fillPage, 'Give this question the rest of the page (the next question starts on a new page)')}
   </div></div>`;
+  h += boxKeyCardHTML(q);
 
   // rubric + explanation
   h += `<div class="card"><div class="card-h"><span>Worked rubric steps</span><button class="btn sm" data-act="add-step">+ Step</button></div><div class="card-b grid gap-2">`;
@@ -652,6 +654,24 @@ function editorCardsHTML(q, inline){
   h += `<p class="help m-0">Steps can use <code>{var}</code>, <code>{ans_a}</code> and <code>{=expr}</code>, so they show the numbers for each version.</p>
     ${F('Teacher note or explanation (shown in the rubric)', T('explanation', q.explanation, 2))}</div></div>`;
   return h;
+}
+// The answer key in each work box: what the key writes in it (empty: PhysGen fills it in) and what earns its points
+const bkPlain = h => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<\/(div|p|li)>/g, '\n').replace(/<br\s*\/?>/g, '\n'); return d.textContent.replace(/\s*=\s*/g, ' = ').replace(/[ \t]+/g, ' ').replace(/\n\s*/g, '\n').trim(); };
+function boxKeyInst(q){ const nq = normalizeQuestion(clone(q)); nq.id = q.id; const cfg = Object.assign({}, S.config, {boxKey:null}); delete cfg.boxKey; return instantiate(nq, rngFor('sample', S.ui.roll || 1, q.id), cfg); }
+function boxKeyCardHTML(q){
+  let inst; try { inst = boxKeyInst(q); } catch { return ''; }
+  const slots = boxSlots(inst, S.config); if (!slots.length) return '';
+  const seen = new Set(), rows = slots.filter(x => { const k = x.set + '.' + x.slot; if (seen.has(k)) return false; seen.add(k); return true; });
+  const mine = Object.keys(((S.config.boxKey || {})[q.id]) || {}).length;
+  return `<div class="card bk-card" id="bk-card"><div class="card-h"><span>Answer key in each box</span></div><div class="card-b grid gap-2">
+    <p class="help m-0">The key and rubric look just like the test, with the answer written in each box. Leave a box empty and PhysGen fills it in. Use <code>{var}</code> or <code>{=expr}</code> for each version’s numbers.</p>
+    ${mine ? '<p class="warn-box m-0">The test you’re building has its own key text for some of these boxes. That text wins on that test.</p>' : ''}
+    ${rows.map(x => { const e = ((q.boxKey || {})[x.set] || {})[x.slot] || {}, base = `boxKey.${x.set}.${x.slot}`;
+      let auto = ''; try { const pis = x.rs === 'q' ? (inst.parts || []).map((p, i) => i) : [+x.rs.slice(1)]; auto = bkPlain(boxAutoHTML(inst, x.roles, inst.type === 'numerical' ? pis : [])); } catch {}
+      const name = `${x.pre ? x.pre + ' ' : ''}${x.b.label || BOX_KINDS[x.b.kind] || 'Box'}`;
+      return `<div class="bk-row"><b>${esc(name)}</b>${T(base + '.t', e.t || '', 2, `aria-label="Key for the ${esc(name)} box" placeholder="${esc(auto ? 'Auto: ' + auto.replace(/\n/g, ' · ') : 'Blank unless you type something')}"`)}
+        <div class="grid sm:grid-cols-[1fr_auto] gap-2 items-center">${I(base + '.r', e.r || '', `aria-label="What earns the points in the ${esc(name)} box" placeholder="What earns the points (rubric, optional)"`)}${CHK(base + '.none', !!e.none, 'Blank on key')}</div></div>`; }).join('')}
+  </div></div>`;
 }
 // Tests only, or everywhere (practice sets, homework, study guides, games and tests)
 function useHTML(q){
@@ -718,6 +738,7 @@ function renderSample(){
   const cfg = Object.assign({}, S.config, {vis:{qPoints:true, totalPoints:true, version:true}});
   const style = `--pf:${FONTS[S.config.preview.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[S.config.preview.accent] || ACCENTS.cobalt}`;
   if ((S.ui.sampleView || 'student') === 'student') h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'exam')}</div>`;
+  else if (S.config.keyStyle !== 'table') h += `<div class="paper mini fkey" style="${style}">${questionHTML(inst, cfg, 'rubric-fill').replace(/<\/div><\/div>$/, rubricBlock(inst, {fill:true, cfg}) + '</div></div>')}</div>`;
   else h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'rubric').replace(/<\/div><\/div>$/, rubricBlock(inst) + '</div></div>')}</div>`;
   h += `<p class="help m-0">Answer key: ${keyAnswer(inst)}</p>`;
   box.innerHTML = h;
@@ -897,8 +918,10 @@ function lookHTML(){
     ${v.version ? `<label class="fld pl-6"><span class="fld-l">Show it</span>${CSEL('vis.verAt', v.verAt === 'foot' || v.verAt === 'title' ? v.verAt : 'last', [['last', 'Small, bottom left of the last page'], ['foot', 'In the footer of every page'], ['title', 'In the title and every footer']], 'class="inp"')}</label>` : ''}
     ${CCHK('vis.ansLines', v.ansLines, 'Answer line after each part of a calculation')}
     ${CCHK('vis.noUnits', v.noUnits !== false, 'With answer lines, leave the units off (students write them)')}
-    <span class="fld-l mt-2">Answer key shows</span>
-    ${CCHK('keyDetails', S.config.keyDetails, 'Given values and formulas')}</div></div>`;
+    <span class="fld-l mt-2">Answer key and rubric</span>
+    ${CCHK('keyStyle', S.config.keyStyle === 'table', 'Compact key (table)', 'data-on="table"')}
+    <p class="help m-0 pl-6">${S.config.keyStyle === 'table' ? 'One table of answers, for quick checking.' : 'Off: the key looks just like the test, with each answer written in its box.'}</p>
+    ${S.config.keyStyle === 'table' ? CCHK('keyDetails', S.config.keyDetails, 'Given values and formulas') : ''}</div></div>`;
 }
 // One menu for the class level: which level this test prints for, and the level tools
 function tbLevelHTML(){
@@ -910,13 +933,14 @@ function tbLevelHTML(){
 }
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
-  const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', master:'master key for every version', rubric:'worked rubric'}[S.ui.view] || 'exam';
-  const dx = duplexOn(), printItems = [['print-duplex', `${dx ? '✓ ' : ''}Double-sided printing`, dx ? 'On: each copy and cover starts on the front of a sheet' : 'Off: no blank backs between copies'], ['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Each student’s missed questions, or ones you pick, with new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]).concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []);
+  const viewName = {exam:'exam', sheet:'answer sheet', key:S.config.keyStyle === 'table' ? 'compact key' : 'answer key', master:'master key for every version', rubric:'worked rubric'}[S.ui.view] || 'exam';
+  const dx = duplexOn(), printItems = [['print-duplex', `${dx ? '✓ ' : ''}Double-sided printing`, dx ? 'On: each copy and cover starts on the front of a sheet' : 'Off: no blank backs between copies'], ['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, /^(exams\+)?(keys|rubrics)$/.test(k) && S.config.keyStyle !== 'table' ? 'Filled in: a full copy of the test per version' : '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Each student’s missed questions, or ones you pick, with new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]).concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []);
   $('#toolbar').innerHTML = `${typeof draftStripHTML === 'function' ? draftStripHTML() : ''}<div class="flex flex-wrap gap-2 items-center tbar">
     <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
     <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Sheet'],['key','Key'],['master','Master key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}"${k === 'sheet' ? ' title="Answer sheet" aria-label="Answer sheet"' : ''}>${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
+    ${S.ui.view === 'key' || S.ui.view === 'rubric' ? `<label class="tog" title="On: one table of answers. Off: the test itself, with each answer in its box."><input type="checkbox" id="key-compact"${S.config.keyStyle === 'table' ? ' checked' : ''}>Compact key (table)</label>` : ''}
     ${tbLevelHTML()}${typeof perTabsHTML === 'function' ? perTabsHTML() : ''}
     <span class="flex gap-2 ml-auto flex-wrap items-center">
       ${rrMenuHTML(cv)}
@@ -1000,6 +1024,7 @@ function markTallForPrint(){
   const root = $('#print-root'); if (!root || !root.innerHTML.trim()) return;
   const st = root.getAttribute('style'); root.style.cssText = 'display:block;position:absolute;left:-20000px;top:0;visibility:hidden';
   try { if (typeof drawTighten === 'function') drawTighten(root);
+    if (typeof fkFit === 'function') fkFit(root);
     $$('.paper', root).forEach(paper => {
       const had = paper.classList.contains('sheet'); paper.classList.add('sheet', 'measuring');
       const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;top:0;left:0;height:calc(var(--ph) - var(--pm) * 2 - .15in)';
@@ -1136,9 +1161,12 @@ function pinPageBreaks(paper){
 // The blank page has no page name, so it takes the plain @page: no footer, no page number, no version code.
 // Each copy's numbers still start at 1 on its own page 1, so blanks never count toward a copy's pages.
 const duplexOn = () => S.ui.duplex !== false;
-// Teacher papers (keys, rubrics, answer sheet keys) in a row print back to back, to save paper: the run starts on a
-// front and the next student paper does too, but a one-page key may have the next key on its back.
-const TEACHER_PAPER = '.key,.rubric,.sheetkey';
+// Compact teacher papers (table keys and rubrics, answer sheet keys) in a row print back to back, to save paper: the run
+// starts on a front and the next student paper does too, but a one-page key may have the next key on its back.
+// A filled-in key or rubric (.fkey) is the test itself with the answers written in, pages and all, so it is treated like a
+// student copy: each one starts on a front, numbered from 1 (it is a .paper.exam with data-pg), and a teacher can staple
+// each version's key as its own set.
+const TEACHER_PAPER = '.key:not(.fkey),.rubric:not(.fkey),.sheetkey';
 function padForDuplex(counts){
   let run = 0; // pages since the last front
   counts.forEach(([paper, n], i) => { run += n; if (i === counts.length - 1) return;
@@ -1471,7 +1499,7 @@ document.addEventListener('focusin', e => {
 });
 function readVal(el){
   const k = el.dataset.kind;
-  if (k === 'bool') return el.checked;
+  if (k === 'bool') return el.dataset.on ? (el.checked ? el.dataset.on : '') : el.checked; // data-on: a checkbox that stores a word ('table') or nothing
   if (k === 'num') return el.value === '' ? '' : +el.value;
   if (k === 'tf') return el.value === 'true';
   return el.value;
@@ -1537,6 +1565,7 @@ document.addEventListener('change', e => {
   if (el.id === 'print-scope'){ S.ui.printScope = el.value; saveSoon(); return; }
   if (el.id === 'tb-level'){ setCourseLevel(el.value); return; }
   if (el.id === 'sheet-key'){ S.ui.sheetKey = el.checked; saveSoon(); renderPreview(); return; }
+  if (el.id === 'key-compact'){ if (el.checked) S.config.keyStyle = 'table'; else delete S.config.keyStyle; afterCfgChange(true); return; }
   if (el.id === 'logo-file'){ const f = el.files[0]; el.value = ''; if (!f) return; if (!f.type.startsWith('image/')){ toast('That file is not an image', 'error'); return; }
     readImage(f).then(url => { S.config.header = S.config.header || {}; S.config.header.logo = url; afterCfgChange(true); toast('Logo added', 'success'); }).catch(() => toast('Could not read that image', 'error')); return; }
   if (el.matches('[data-varname]')){
@@ -2040,13 +2069,14 @@ const UNDO_CFG = [ // what changed on the test, in the words Undo uses (the firs
   [['imgEdit'], 'diagram changes', 'img'],
   [['ptsQ'], 'point changes', 'pts'],
   [['boxEdit', 'boxSize', 'boxWidth', 'boxes', 'wspace', 'spaceEdit'], 'work space changes', 'box'],
+  [['boxKey'], 'answer key changes', 'key'],
   [['selected', 'assign', 'manualOrder', 'keepOrder', 'order', 'target', 'avoidUsed', 'samePick', 'includeUnmatched', 'skipReplace', 'blueprint', 'lvOnly'], 'question choices', 'sel'],
   [['sections'], 'section changes', 'sec'],
   [['seed', 'seedBase', 'g', 'rerolls'], 'new numbers', 'seed'],
   [['versions', 'perVer', 'perMode', 'mods', 'shuffleOptions'], 'version settings', 'ver'],
   [['ref'], 'reference sheet changes', 'ref'],
   [['title', 'subtitle', 'course', 'date', 'directions', 'header', 'footer', 'saveName', 'docType', 'brainDump'], 'title and header changes', 'title'],
-  [['preview', 'layout', 'vis', 'keyDetails'], 'style changes', 'style'],
+  [['preview', 'layout', 'vis', 'keyDetails', 'keyStyle'], 'style changes', 'style'],
 ];
 function undoDescribe(a, b){
   if (a.b !== b.b){
@@ -2893,7 +2923,7 @@ function renderLib(){
     main.innerHTML = h; return;
   }
   h += `<div class="flex gap-2 flex-wrap items-center"><button class="btn primary" data-act="lib-open">Open in generator</button><button class="btn" data-act="lib-copy">Edit a copy</button><button class="btn" data-act="lib-grade">Grade</button><button class="btn" data-act="hist-retake" data-i="${S.history.indexOf(e)}">Make a retake</button>
-    <span class="flex gap-2 items-center ml-auto"><select class="inp" id="lib-print-scope" style="min-height:34px;padding:3px 8px;font-size:13.5px;width:auto">${[['exams+keys','Exams + keys'],['exams+sheets','Exams + answer sheets'],['exams','Exams'],['keys','Keys'],['rubrics','Rubrics'],['sheets','Answer sheets']].map(([k, l]) => `<option value="${k}"${(S.ui.libScope || 'exams+keys') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><label class="tog help" title="Each copy starts on the front of a sheet. Blank backs are added where needed; keys print back to back."><input type="checkbox" id="lib-duplex"${duplexOn() ? ' checked' : ''}> Double-sided</label><button class="btn" data-act="lib-print">Print</button><button class="btn icon ghost del-ico" data-act="hist-del" data-i="${S.history.indexOf(e)}" aria-label="Delete this test from the library" title="Delete this test">${ico('trash', 16)}</button></span></div></div></div>`;
+    <span class="flex gap-2 items-center ml-auto"><select class="inp" id="lib-print-scope" style="min-height:34px;padding:3px 8px;font-size:13.5px;width:auto">${[['exams+keys','Exams + keys'],['exams+sheets','Exams + answer sheets'],['exams','Exams'],['keys','Keys'],['rubrics','Rubrics'],['sheets','Answer sheets']].map(([k, l]) => `<option value="${k}"${(S.ui.libScope || 'exams+keys') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><label class="tog help" title="Each copy starts on the front of a sheet. Blank backs are added where needed. Compact (table) keys print back to back."><input type="checkbox" id="lib-duplex"${duplexOn() ? ' checked' : ''}> Double-sided</label><button class="btn" data-act="lib-print">Print</button><button class="btn icon ghost del-ico" data-act="hist-del" data-i="${S.history.indexOf(e)}" aria-label="Delete this test from the library" title="Delete this test">${ico('trash', 16)}</button></span></div></div></div>`;
   const gs = libGradeSummary(e);
   h += `<div class="card"><div class="card-h py-2"><span>Grades</span>${gs.length ? '<button class="btn sm" data-act="lib-grade">Open in Grading</button>' : ''}</div><div class="card-b">${gs.length ? `<div class="grid sm:grid-cols-3 gap-2">${gs.map(g => `<div class="boxrow"><b>Version ${g.letter}</b><span>${g.n} student${g.n === 1 ? '' : 's'} · average ${fmtNum(Math.round(g.avg * 10) / 10)} / ${fmtNum(g.total)} (${g.total ? Math.round(g.avg / g.total * 100) : 0}%)${g.cavg != null ? ` · curved ${cvPctTxt(g.cavg)}` : ''}</span></div>`).join('')}</div>` : '<p class="help m-0">No grades yet. Use Grade to enter student answers; they stay attached to this test.</p>'}</div></div>`;
   const gens = libGens(e), pv = gens.find(v => v.letter === S.ui.libVer) || gens[0];

@@ -7,6 +7,7 @@ function paginatePreview(){
   const wrap = $('#preview'); if (!wrap) return;
   if (typeof drawTighten === 'function') drawTighten(wrap); // frame each diagram around what is drawn, before measuring pages
   $$('.paper', wrap).forEach(p => { if (!p.classList.contains('mini') && !p.classList.contains('sheet')) paginatePaper(p); });
+  if (typeof fkFit === 'function') fkFit(wrap); // key text laid over a box shrinks to fit it
   // Pictures and fonts that finish loading later change heights, so cut again once they are in.
   const late = $$('img', wrap).filter(i => !i.complete);
   if (late.length && pgRetry < 3){ pgRetry++; let n = late.length; late.forEach(i => i.addEventListener('load', () => { if (--n === 0) renderPreview(); }, {once:true})); }

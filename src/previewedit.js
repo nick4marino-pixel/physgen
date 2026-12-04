@@ -18,7 +18,7 @@ function pvBarHTML(id){
   return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span>` : ''}${it ? `<button class="pv-b pv-pts${ptsMine ? ' on' : ''}" data-act="pts-open" data-id="${e}" aria-haspopup="dialog" title="Points for this question on this test, and points for each work box">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${it.boxRubric ? ' · by box' : ''}</button>` : ''}<button class="pv-b" data-act="pv-edit" data-id="${e}" title="Edit everything about this question right here (or double-click it)">✎ Edit</button>${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${e}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b pk-grip pv-drag" data-pk-drag="test" data-id="${e}" title="Drag to move it on the test" aria-label="Move this question (drag)">⠿ Move</button><details class="menu menu-r pv-more"><summary class="pv-b" aria-haspopup="menu" aria-label="More for this question" title="Swap, remove${ov ? ', update the master' : ''} and more">⋯ More</summary><div class="menu-pop" role="menu">${more.map(([a, l, h, x, ic]) => `<button role="menuitem" data-act="${a}" data-id="${e}"${x || ''}><b>${ic ? `<span class="mi-ic">${ic}</span>` : ''}${esc(l)}</b><span class="help">${esc(h)}</span></button>`).join('')}</div></details></div>`;
 }
 /* The editor on the preview is the full question editor, card for card, shown as tabs above a live copy of the question */
-const PV_TABS = [['basics', 'Question', /^Edit question/], ['answer', 'Answer', /^(Answer parts|Options|Short answer|Labels|Answer$|Items to rank|Pairs|Blanks)/], ['vars', 'Numbers', /^Randomized variables/], ['picture', 'Picture', /^Image or diagram/], ['lab', 'Lab data', /^Lab data/], ['space', 'Work space', /^Work space/], ['rubric', 'Key and rubric', /^Worked rubric/]];
+const PV_TABS = [['basics', 'Question', /^Edit question/], ['answer', 'Answer', /^(Answer parts|Options|Short answer|Labels|Answer$|Items to rank|Pairs|Blanks)/], ['vars', 'Numbers', /^Randomized variables/], ['picture', 'Picture', /^Image or diagram/], ['lab', 'Lab data', /^Lab data/], ['space', 'Work space', /^Work space/], ['rubric', 'Key and rubric', /^(Worked rubric|Answer key in each box)/]];
 const PV_ANSWER = {numerical:'Answers', 'multiple-choice':'Choices', 'multi-select':'Choices', 'true-false':'Answer', 'short-answer':'Answer', ranking:'Items', matching:'Pairs', 'fill-blank':'Blanks', 'label-diagram':'Labels'};
 const pvIds = h => h.replace(/\b(id|for|list|aria-labelledby|aria-describedby|aria-controls)="([^"]+)"/g, (m, a, v) => `${a}="${v.split(/\s+/).map(x => 'pv-' + x).join(' ')}"`);
 function pvCards(q){
@@ -43,8 +43,8 @@ function pvLiveInst(){
 }
 function pvLiveHTML(){
   let r; try { r = pvLiveInst(); } catch (e){ return `<div class="pv-chk err" role="status">⚠ Can’t show it yet: ${esc(e.message)}</div>`; }
-  const {inst, cfg} = r, view = S.ui.view === 'key' ? 'key' : S.ui.view === 'rubric' ? 'rubric' : 'exam';
-  let h = questionHTML(inst, cfg, view); if (view === 'rubric') h = h.replace(/<\/div><\/div>$/, rubricBlock(inst) + '</div></div>');
+  const {inst, cfg} = r, view = S.ui.view === 'key' ? 'key' : S.ui.view === 'rubric' ? 'rubric' : 'exam', filled = view !== 'exam' && cfg.keyStyle !== 'table';
+  let h = questionHTML(inst, cfg, filled ? view + '-fill' : view); if (view === 'rubric') h = h.replace(/<\/div><\/div>$/, rubricBlock(inst, filled ? {fill:true, cfg} : {}) + '</div></div>');
   const tpl = document.createElement('template'); tpl.innerHTML = h; const body = tpl.content.querySelector('.q-body');
   let out = body ? body.innerHTML : h;
   const errs = inst.errors || [], warns = inst.warnings || [];
@@ -83,6 +83,7 @@ function decoratePreview(){
   figDecorate(wrap);
   ieDecorate(wrap);
   bpDecorate(wrap);
+  bkDecorate(wrap);
   fitPaper();
 }
 // Editor buttons (add a part, move a box, pick a layout…) run against the draft, then the editor redraws with focus kept in place
@@ -177,6 +178,7 @@ const WSR = {d:null, tip:null, dragAt:0, addAt:0};
 const wsInch = w => Math.round(w.offsetHeight / 96 * 4) / 4;
 const wsTxt = n => n ? `${n} in` : 'No space';
 function wsDecorate(wrap){
+  if (S.ui.view !== 'exam') return; // keys and rubrics show the test's space as it is: no handles
   $$('.q.pv-q[data-qid]', wrap).filter(el => !el.classList.contains('pv-editing')).forEach(q => {
     const body = $('.q-body', q); if (!body) return;
     if (!$('.wbox-grid:not(.wb-empty)', q) && !$('.wspace', q) && !$('.workspace', q)){ const it = wbInst(q.dataset.qid), x = it && it.blank ? it.blank.x || 0 : 0; // a spot to click or drag space out of
@@ -416,7 +418,7 @@ document.addEventListener('change', e => {
   const s = e.target; if (!WBP.el || !WBP.el.contains(s) || s.dataset.wbp !== 'kind' || !WBP.at) return;
   const {id, k, j} = WBP.at, list = wbList(id, k), b = list[j]; if (!b) return;
   if (!String(b.label || '').trim() || b.label === BOX_KINDS[b.kind]) b.label = BOX_KINDS[s.value];
-  b.kind = s.value; if (s.value === 'answer' && b.height !== 'answer') b.height = 'answer'; if (s.value === 'forces'){ b.fc = fcNorm(b.fc); if (b.height === 'answer' || b.height === 'compact') b.height = 'standard'; if (b.bg === 'inherit') b.bg = 'blank'; }
+  const before = clone(list); b.kind = s.value; bkRemap(id, k, before, list, n => n); if (s.value === 'answer' && b.height !== 'answer') b.height = 'answer'; if (s.value === 'forces'){ b.fc = fcNorm(b.fc); if (b.height === 'answer' || b.height === 'compact') b.height = 'standard'; if (b.bg === 'inherit') b.bg = 'blank'; }
   wbpApply(list, '[data-wbp="kind"]'); wbSay(`Box is now ${BOX_KINDS[s.value]}`);
 });
 document.addEventListener('change', e => {
@@ -563,14 +565,14 @@ Object.assign(ACT, {
     bx[f] = v; if (f === 'height'){ const m = wbSizeMap(id); delete m[k + '.' + j]; wbSizeTidy(id); } if (f === 'width'){ const bw = (S.config.boxWidth || {})[id]; if (bw){ delete bw[k + '.' + j]; if (!Object.keys(bw).length) delete S.config.boxWidth[id]; } }
     wbpApply(list, wbpFocus(b)); wbSay(`${f === 'bg' ? 'Inside' : f === 'height' ? 'Height' : 'Width'}: ${b.textContent}`); },
   'wbp-move':b => { const {id, k, j} = WBP.at || {}; const d = +b.dataset.d, list = wbList(id, k), t = j + d; if (j == null || t < 0 || t >= list.length) return;
-    [list[j], list[t]] = [list[t], list[j]];
-    wbRemap(id, k, n => n === j ? t : n === t ? j : n);
+    const before = clone(list); [list[j], list[t]] = [list[t], list[j]];
+    wbRemap(id, k, n => n === j ? t : n === t ? j : n); bkRemap(id, k, before, list, n => n === j ? t : n === t ? j : n);
     WBP.at.j = t; wbpApply(list, `[data-act="wbp-move"][data-d="${d}"]:not([disabled])`); wbSay(d < 0 ? 'Moved earlier' : 'Moved later'); },
   'wbp-dup':() => { const {id, k, j} = WBP.at || {}; const list = wbList(id, k); if (j == null || !list[j]) return;
-    list.splice(j + 1, 0, clone(list[j]));
-    wbRemap(id, k, n => n > j ? n + 1 : n); { const m = (S.config.boxSize || {})[id]; if (m && m[k + '.' + j] != null) m[k + '.' + (j + 1)] = m[k + '.' + j]; }
+    const before = clone(list); list.splice(j + 1, 0, clone(list[j]));
+    wbRemap(id, k, n => n > j ? n + 1 : n); bkRemap(id, k, before, list, n => n > j ? n + 1 : n); { const m = (S.config.boxSize || {})[id]; if (m && m[k + '.' + j] != null) m[k + '.' + (j + 1)] = m[k + '.' + j]; }
     wbpApply(list, '[data-act="wbp-dup"]'); wbSay('Box copied'); },
-  'wbp-del':() => { const {id, k, j} = WBP.at || {}; const list = wbList(id, k); if (j == null || !list[j]) return; const gone = list.splice(j, 1)[0]; wbShift(id, k, j); WBP.at = {id, k, j:null};
+  'wbp-del':() => { const {id, k, j} = WBP.at || {}; const list = wbList(id, k); if (j == null || !list[j]) return; const before = clone(list), gone = list.splice(j, 1)[0]; wbShift(id, k, j); bkRemap(id, k, before, list, n => n < j ? n : n > j ? n - 1 : -1); WBP.at = {id, k, j:null};
     wbStore(id, k, list); wbpDraw(); toast(`Deleted the “${gone.label || 'untitled'}” box. Ctrl+Z undoes it.`); },
   'wbp-layout':() => { const {id, k} = WBP.at || {}; const s = WBP.el && $('[data-wbp="layout"]', WBP.el); if (!s || !BOX_PRESETS[s.value]) return;
     wbDropSizes(id, k);
@@ -842,7 +844,7 @@ Object.assign(ACT, {
   'pv-master':b => { const id = b.dataset.id, q = pvQ(id), o = (S.config.overrides || {})[id]; if (!q || !o) return; replaceQ(q, normalizeQuestion(Object.assign({}, o, {id}))); delete S.config.overrides[id]; afterBankChange(false); afterCfgChange(false); toast('Master question updated with this test’s edits', 'success'); },
   'wb-reset':b => { WB_MAPS.concat('boxEdit').forEach(mk => { if (S.config[mk]) delete S.config[mk][b.dataset.id]; }); afterCfgChange(false); toast('Work space back to the standard'); },
   'wb-add':b => { const w = wbWhere(b); if (!w) return; const list = wbList(w.id, w.k); list.push(mkBox('work', 'full', 'standard', 'inherit', 'Work')); wbStore(w.id, w.k, list); wbFocusLab(w.id, w.k + '.' + (list.length - 1)); wbSay('Box added. Type its title.'); },
-  'wb-del':b => { const w = wbWhere(b); if (!w || w.j == null) return; const list = wbList(w.id, w.k); if (!list[w.j]) return; const gone = list.splice(w.j, 1)[0]; wbShift(w.id, w.k, w.j); wbStore(w.id, w.k, list);
+  'wb-del':b => { const w = wbWhere(b); if (!w || w.j == null) return; const list = wbList(w.id, w.k); if (!list[w.j]) return; const before = clone(list), gone = list.splice(w.j, 1)[0]; wbShift(w.id, w.k, w.j); bkRemap(w.id, w.k, before, list, n => n < w.j ? n : n > w.j ? n - 1 : -1); wbStore(w.id, w.k, list);
     const next = wbBox(w.id, w.k + '.' + Math.min(w.j, list.length - 1)), add = $(`#preview .q[data-qid="${CSS.escape(w.id)}"] .wb-add[data-k="${CSS.escape(w.k)}"]`); const f = next ? $('.wb-x', next) : add; if (f) f.focus({preventScroll:true});
     toast(`Deleted the “${gone.label || 'untitled'}” box. Ctrl+Z undoes it.`); },
   'wbox-width':b => { const w = wbWhere(b); if (!w || w.j == null) return; const list = wbList(w.id, w.k); if (!list[w.j]) return; list[w.j].width = list[w.j].width === 'half' ? 'full' : 'half'; const bw = (S.config.boxWidth || {})[w.id]; if (bw){ delete bw[w.k + '.' + w.j]; if (!Object.keys(bw).length) delete S.config.boxWidth[w.id]; } wbStore(w.id, w.k, list); const nb = wbBox(w.id, w.k + '.' + w.j); const f = nb && $('.wb-tb[data-act="wbox-width"]', nb); if (f) f.focus({preventScroll:true}); },
@@ -1037,7 +1039,7 @@ Object.assign(ACT, {
 });
 /* ---------- A box's points, typed right where they show on the box ---------- */
 function bpDecorate(wrap){
-  if (!wrap || S.ui.view !== 'exam') return;
+  if (!wrap || !(S.ui.view === 'exam' || (S.ui.view === 'rubric' && S.config.keyStyle !== 'table'))) return;
   $$('.pv-q .wbox[data-bk]', wrap).forEach(box => {
     const lab = $(':scope > .g-lab', box); if (!lab) return; const p = $('.g-pts', lab);
     if (p){ p.classList.add('bp-edit'); p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Click to change this box’s points'; }
@@ -1061,3 +1063,116 @@ function bpOpen(el, typed){
 }
 document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#preview .bp-edit, #preview .bp-add'); if (!t) return; e.preventDefault(); e.stopPropagation(); bpOpen(t); }, true);
 document.addEventListener('keydown', e => { const t = e.target; if ((e.key === 'Enter' || e.key === ' ') && t.classList && t.classList.contains('bp-edit')){ e.preventDefault(); bpOpen(t); } });
+
+/* ---------- The answer key in each box, typed right on the filled-in key or rubric ----------
+   Click a box (or its "✎ Key" button) to type what the key writes in it and what earns its points. It is saved like other
+   edits on the preview: for this test (S.config.boxKey[id]) or in the master question (q.boxKey), as the teacher chooses. */
+const BKP = {at:null, el:null};
+const bkFilled = () => (S.ui.view === 'key' || S.ui.view === 'rubric') && S.config.keyStyle !== 'table';
+function bkDecorate(wrap){
+  if (!wrap || !bkFilled()) return;
+  $$('.pv-q:not(.pv-editing) .wbox[data-bk]', wrap).forEach(box => {
+    if (box.querySelector(':scope > .bk-tb')) return;
+    const at = bkAt(box), mine = at && bkMine(at); const lab = (($('.g-txt', box) || {}).textContent || 'work').trim();
+    box.insertAdjacentHTML('beforeend', `<button type="button" class="bk-tb${mine ? ' bk-mine' : ''}" data-act="bk-open" aria-haspopup="dialog" title="Type what the key writes in this box${mine ? ' (you typed it)' : ''}" aria-label="Answer key for the ${esc(lab)} box">✎ Key</button>`);
+  });
+  if (BKP.at){ const b = bkBox(BKP.at); if (b) b.classList.add('bk-on'); bkPlace(); }
+}
+// Where a box's key text lives: its question, printed set and box, and its saved set and slot
+function bkAt(box){
+  const q = box.closest('.q[data-qid]'), m = /^(q|p\d+)\.(\d+)$/.exec(box.dataset.bk || ''); if (!q || !m) return null;
+  const id = q.dataset.qid, it = wbInst(id); if (!it) return null;
+  const list = boxListAt(it, m[1]), j = +m[2], b = list[j]; if (!b) return null;
+  return {id, bk:box.dataset.bk, rs:m[1], j, b, set:boxSetName(it, m[1]), slot:boxSlotNames(list)[j]};
+}
+const bkBox = at => $(`#preview .q[data-qid="${CSS.escape(at.id)}"] .wbox[data-bk="${CSS.escape(at.bk)}"]`);
+const bkTestE = at => (((S.config.boxKey || {})[at.id] || {})[at.set] || {})[at.slot] || null;
+function bkMasterQ(id){ const ov = (S.config.overrides || {})[id]; return ov ? ov : pvQ(id); }
+const bkMasterE = at => { const q = bkMasterQ(at.id); return q && (((q.boxKey || {})[at.set] || {})[at.slot]) || null; };
+const bkMine = at => { const e = bkTestE(at) || bkMasterE(at); return !!(e && (e.t || e.r || e.none)); };
+function bkpHTML(){
+  const at = BKP.at, it = wbInst(at.id), test = bkTestE(at), master = bkMasterE(at), e = test && !test.a ? test : test && test.a ? {} : master || {};
+  const pis = at.rs === 'q' ? (it && it.parts || []).map((p, i) => i) : [+at.rs.slice(1)];
+  let auto = ''; try { auto = boxAutoHTML(it, boxRole(at.b), it.type === 'numerical' ? pis : []); } catch {}
+  const v = curVer(), part = /^p\d+$/.test(at.rs) && it && it.parts && it.parts[+at.rs.slice(1)] && (it.allParts || it.parts).length > 1 ? ` (part ${it.parts[+at.rs.slice(1)].label})` : '';
+  const where = S.meta.pvSaveTo === 'test' ? 'Saves for this test only.' : S.meta.pvSaveTo === 'master' ? 'Saves in the master question in your bank.' : 'When you save, you choose this test or the master question.';
+  return `<div class="bkp-h"><b>Key: ${esc(at.b.label || BOX_KINDS[at.b.kind] || 'Box')}${esc(part)}</b><button type="button" class="wbp-x" data-act="bk-close" aria-label="Close">✕</button></div>
+    <label class="grid gap-1"><span class="fld-l">Written on the key</span><textarea class="inp" id="bkp-t" spellcheck="true" placeholder="Leave empty to use the automatic answer below">${esc(e.t || '')}</textarea></label>
+    <div class="bkp-auto" aria-label="Automatic answer"><span class="help">Automatic${v ? ` (version ${esc(v.letter)})` : ''}:</span> ${auto || '<i>Blank</i>'}</div>
+    <label class="grid gap-1"><span class="fld-l">What earns the points <span class="help">(rubric)</span></span><input class="inp" id="bkp-r" value="${esc(e.r || '')}" placeholder="e.g. Both forces drawn and labeled"></label>
+    <label class="tog"><input type="checkbox" id="bkp-none"${e.none ? ' checked' : ''}>Leave this box blank on the key</label>
+    <p class="help m-0">Use <code>{var}</code> or <code>{=expr}</code> for each version’s numbers, like <code>v = {v0} + ({a})({t})</code>. ${where}</p>
+    <div class="bkp-acts"><button type="button" class="btn primary sm" data-act="bk-save">Save</button><button type="button" class="btn sm" data-act="bk-auto"${bkMine(at) ? '' : ' disabled'}>Use automatic</button><button type="button" class="btn sm ghost" data-act="bk-close">Cancel</button><span class="help">Ctrl+Enter saves</span></div>`;
+}
+function bkPlace(){
+  const el = BKP.el, box = BKP.at && bkBox(BKP.at); if (!el) return; if (!box){ bkClose(); return; }
+  const r = box.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight, vw = document.documentElement.clientWidth;
+  let top = r.bottom + 6; if (top + hh > innerHeight - 8) top = Math.max(8, r.top - hh - 6); if (top + hh > innerHeight - 8) top = Math.max(8, innerHeight - 8 - hh);
+  el.style.top = Math.round(top) + 'px'; el.style.left = Math.round(Math.max(8, Math.min(r.left, vw - w - 8))) + 'px';
+}
+function bkOpen(box){
+  const at = bkAt(box); if (!at) return; bkClose(); wbpClose(); BKP.at = at;
+  BKP.el = document.createElement('div'); BKP.el.className = 'bkp'; BKP.el.setAttribute('role', 'dialog'); BKP.el.setAttribute('aria-label', 'Answer key for this box');
+  BKP.el.innerHTML = bkpHTML(); document.body.appendChild(BKP.el); box.classList.add('bk-on'); bkPlace();
+  const t = $('#bkp-t', BKP.el); if (t){ t.focus({preventScroll:true}); t.setSelectionRange(t.value.length, t.value.length); }
+}
+function bkClose(back){
+  const at = BKP.at; if (BKP.el){ BKP.el.remove(); BKP.el = null; } BKP.at = null;
+  $$('#preview .wbox.bk-on').forEach(x => x.classList.remove('bk-on'));
+  if (back && at){ const b = bkBox(at), t = b && $('.bk-tb', b); if (t) t.focus({preventScroll:true}); }
+}
+const bkTidy = (m, id, set) => { if (!m || !m[id]) return; if (m[id][set] && !Object.keys(m[id][set]).length) delete m[id][set]; if (!Object.keys(m[id]).length) delete m[id]; };
+// Save one box's key text: e = {t, r, none} (all empty: back to the automatic answer)
+async function bkSave(at, e){
+  const q = pvQ(at.id); if (!q) return;
+  const empty = !e.t && !e.r && !e.none, entry = {}; if (e.t) entry.t = e.t; if (e.r) entry.r = e.r; if (e.none) entry.none = true;
+  const where = await pvWhere(q); if (!where) return false;
+  if (where === 'test'){
+    const m = S.config.boxKey = isObj(S.config.boxKey) ? S.config.boxKey : {}; m[at.id] = isObj(m[at.id]) ? m[at.id] : {}; m[at.id][at.set] = isObj(m[at.id][at.set]) ? m[at.id][at.set] : {};
+    if (!empty) m[at.id][at.set][at.slot] = entry; else if (bkMasterE(at)) m[at.id][at.set][at.slot] = {a:true}; else delete m[at.id][at.set][at.slot]; // {a:true}: this test uses the automatic answer, whatever the master says
+    bkTidy(m, at.id, at.set); if (!Object.keys(m).length) delete S.config.boxKey;
+    afterCfgChange(false);
+  } else {
+    const put = o => { const bk = isObj(o.boxKey) ? clone(o.boxKey) : {}; bk[at.set] = isObj(bk[at.set]) ? bk[at.set] : {}; if (empty) delete bk[at.set][at.slot]; else bk[at.set][at.slot] = entry; const c = boxKeyClean(bk); if (c) o.boxKey = c; else delete o.boxKey; };
+    put(q); const ov = (S.config.overrides || {})[at.id]; if (ov) put(ov);
+    const m = S.config.boxKey; if (m && m[at.id] && m[at.id][at.set]){ delete m[at.id][at.set][at.slot]; bkTidy(m, at.id, at.set); if (!Object.keys(m).length) delete S.config.boxKey; } // the master's text shows on this test too
+    afterBankChange(false); regen(); renderToolbar(); renderPreview(); saveSoon();
+  }
+  toast(empty ? 'This box uses the automatic answer' : where === 'test' ? 'Key saved for this test only' : 'Key saved in the master question', 'success');
+  return true;
+}
+async function bkSaveFromPop(auto){
+  const at = BKP.at, el = BKP.el; if (!at || !el) return;
+  const e = auto ? {} : {t:$('#bkp-t', el).value.trim().slice(0, 2000), r:$('#bkp-r', el).value.trim().slice(0, 2000), none:$('#bkp-none', el).checked};
+  el.style.display = 'none'; // out of the way of the "Where should this change go?" dialog
+  let ok; try { ok = await bkSave(at, e); } finally { if (BKP.el === el) el.style.display = ''; }
+  if (ok === false){ if (BKP.el === el){ bkPlace(); const t = $('#bkp-t', el); if (t) t.focus({preventScroll:true}); } return; }
+  bkClose(); const b = bkBox(at), t = b && $('.bk-tb', b); if (t) t.focus({preventScroll:true});
+}
+// After boxes are deleted, moved, copied or change kind on the preview, this test's key text follows its box
+function bkRemap(id, k, before, after, f){
+  const m = S.config.boxKey && S.config.boxKey[id]; if (!m) return; const it = wbInst(id); if (!it) return;
+  const set = boxSetName(it, k), cur = m[set]; if (!cur) return;
+  const ob = boxSlotNames(before), na = boxSlotNames(after), out = {};
+  Object.keys(cur).forEach(slot => { const n = ob.indexOf(slot); if (n < 0){ out[slot] = cur[slot]; return; } const t = f(n); if (t >= 0 && na[t]) out[na[t]] = cur[slot]; });
+  if (Object.keys(out).length) m[set] = out; else delete m[set]; if (!Object.keys(m).length) delete S.config.boxKey[id];
+}
+Object.assign(ACT, {
+  'bk-open':b => { const box = b.closest('.wbox[data-bk]'); if (!box) return; if (BKP.at && BKP.at.bk === box.dataset.bk && BKP.at.id === (box.closest('.q[data-qid]') || {}).dataset.qid){ bkClose(true); return; } bkOpen(box); },
+  'bk-close':() => bkClose(true),
+  'bk-save':() => bkSaveFromPop(false),
+  'bk-auto':() => bkSaveFromPop(true),
+});
+// Click anywhere in a box on the filled-in key to type its answer
+document.addEventListener('click', e => {
+  if (!bkFilled() || !e.target.closest) return;
+  const box = e.target.closest('#preview .pv-q:not(.pv-editing) .wbox[data-bk]'); if (!box || e.target.closest('button, input, textarea, a, [contenteditable="true"], .bp-in')) return;
+  e.preventDefault(); bkOpen(box);
+});
+document.addEventListener('keydown', e => {
+  if (!BKP.el || !BKP.el.contains(e.target)) return;
+  if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); bkClose(true); }
+  else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); bkSaveFromPop(false); }
+}, true);
+document.addEventListener('pointerdown', e => { if (BKP.el && !BKP.el.contains(e.target) && !(e.target.closest && (e.target.closest('#preview .wbox.bk-on') || e.target.closest('#modal-root')))) bkClose(); }, true);
+document.addEventListener('scroll', e => { if (BKP.el && !BKP.el.contains(e.target)) bkPlace(); }, true);

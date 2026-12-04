@@ -521,7 +521,7 @@ function twLibId(id, i){ return `${id}~tw${i}`; }
 // original's points and answer space; anything written for the original's numbers (rubric, mistakes, hint) is left out.
 function twLibMake(q, e, i){
   const c = JSON.parse(JSON.stringify(q));
-  ['stats', 'usedIn', 'favorite', 'heatLock', 'importedFrom', 'retired', 'use', 'from', 'aiMade', 'draft', 'family', 'rubric', 'mistakes', 'hint', 'explanation', 'tbKey', 'twistOf', 'twist'].forEach(k => delete c[k]);
+  ['stats', 'usedIn', 'favorite', 'heatLock', 'importedFrom', 'retired', 'use', 'from', 'aiMade', 'draft', 'family', 'rubric', 'mistakes', 'hint', 'explanation', 'tbKey', 'twistOf', 'twist', 'boxKey'].forEach(k => delete c[k]);
   const parts = e.parts.map((p, j) => { const o = (q.parts || [])[j] || {}, r = {label:String.fromCharCode(97 + j), prompt:p.prompt, expr:p.expr, units:p.units, decimals:p.decimals ?? 3, tol:p.tol ?? 2, tolType:p.tolType || '%', roundMode:p.roundMode || 'sig', points:o.points ?? ''};
     if (o.space) r.space = o.space; if (p.sol) r.sol = p.sol; return r; });
   if (e.image) c.image = JSON.parse(JSON.stringify(e.image));

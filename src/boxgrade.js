@@ -40,13 +40,13 @@ const bxTxt = h => String(h || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&'
 function bxSteps(it, lay){
   const legacy = lay === true, oldParts = lay && Array.isArray(lay.old) ? lay.old : [];
   let steps;
-  if (it.boxRubric) steps = it.boxRubric.steps.map(x => ({html:x.html, pts:+x.pts || 0, pi:x.pi, key:`${x.pi}:b.${x.k}`}));
+  if (it.boxRubric) steps = it.boxRubric.steps.map(x => ({html:x.html, pts:+x.pts || 0, pi:x.pi, key:`${x.pi}:b.${x.k}`, bk:[x.k]}));
   else if (it.rubric && it.rubric.length) steps = it.rubric.map((x, i) => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts, pi:-1, key:`-1:r${i}`}));
   else if (it.type === 'numerical' && it.parts && it.parts.length){
-    const share = partPts(it), boxes = bxPartBoxes(it);
-    steps = it.parts.flatMap((p, i) => { const P = share[i], W = legacy || oldParts.includes(i) ? null : bxWorkOf(p, boxes[i]);
+    const share = partPts(it), boxes = bxPartBoxes(it), gcfg = (BX.cur && BX.cur.g && BX.cur.g.cfg) || S.config, split = !!it.partBoxes || splitParts(it, gcfg);
+    steps = it.parts.flatMap((p, i) => { const P = share[i], W = legacy || oldParts.includes(i) ? null : bxWorkOf(p, boxes[i], split ? 'p' + i : 'q');
       if (!W) return [{html:`(${esc(p.label)}) Answer`, pts:P, pi:i, only:true, key:`${i}:ans`}];
-      const L = W.groups.map(g => ({html:esc(g.label), pts:0, pi:i, kind:g.kind, work:true, key:`${i}:${g.key}`})).concat({html:`(${esc(p.label)}) ${esc(W.ans)}`, pts:0, pi:i, only:true, kind:'Final answer and units', key:`${i}:ans`});
+      const L = W.groups.map(g => ({html:esc(g.label), pts:0, pi:i, kind:g.kind, work:true, key:`${i}:${g.key}`, bk:g.ks})).concat({html:`(${esc(p.label)}) ${esc(W.ans)}`, pts:0, pi:i, only:true, kind:'Final answer and units', key:`${i}:ans`, bk:W.ansK ? [W.ansK] : null});
       bxSplitPts(it, L, P).forEach((x, j) => { L[j].pts = x; });
       return L.filter(x => x.pts > 0 || x.only); }); // a 0-point step is not shown; its score waits in r.hid (bxSync)
   }
@@ -67,16 +67,18 @@ function bxPartBoxes(it){
 /* A calculation part printed with step-by-step boxes (two or more kinds of work besides the answer line):
    the boxes of one kind are scored together ("Unknown" and "Equation" are one step), and the answer is its own step */
 const BX_WORK_KEYS = {'Givens':'giv', 'Equation and setup':'eq', 'Picture or sketch':'pic', 'Free body diagram':'fbd', 'Substitution and math':'math', 'Explanation':'expl', 'Other':'other'};
-function bxWorkOf(p, boxes){
+// rs: the printed set ('q' or 'p0'), so each step knows its boxes (ks) and can show their key text
+function bxWorkOf(p, boxes, rs){
   if (!p || p.kind !== 'calc' || !isFinite(p.value) || !(boxes || []).length) return null;
-  const groups = [], low = s => s.charAt(0).toLowerCase() + s.slice(1); let ans = '';
-  boxes.forEach(b => { const lab = String(b.label || BOX_KINDS[b.kind] || '').trim() || BOX_KINDS[b.kind] || 'Work', k0 = bxKind(lab), k = b.kind === 'answer' ? 'Final answer and units' : k0 !== 'Other' ? k0 : bxKind(BOX_KINDS[b.kind]);
-    if (k === 'Final answer and units'){ if (!ans) ans = lab; return; }
-    let g = groups.find(x => x.kind === k); if (!g){ g = {kind:k, key:BX_WORK_KEYS[k] || 'other', labs:[]}; groups.push(g); }
+  const groups = [], low = s => s.charAt(0).toLowerCase() + s.slice(1); let ans = '', ansK = '';
+  boxes.forEach((b, j) => { const lab = String(b.label || BOX_KINDS[b.kind] || '').trim() || BOX_KINDS[b.kind] || 'Work', k0 = bxKind(lab), k = b.kind === 'answer' ? 'Final answer and units' : k0 !== 'Other' ? k0 : bxKind(BOX_KINDS[b.kind]), bk = rs ? rs + '.' + j : '';
+    if (k === 'Final answer and units'){ if (!ans){ ans = lab; ansK = bk; } return; }
+    let g = groups.find(x => x.kind === k); if (!g){ g = {kind:k, key:BX_WORK_KEYS[k] || 'other', labs:[], ks:[]}; groups.push(g); }
+    if (bk) g.ks.push(bk);
     if (!g.labs.some(x => x.toLowerCase() === lab.toLowerCase())) g.labs.push(lab); });
   if (groups.length < 2) return null;
   groups.forEach(g => { g.label = g.labs[0] + g.labs.slice(1).map(x => ' and ' + low(x)).join(''); });
-  return {groups, ans:ans || 'Answer with units'};
+  return {groups, ans:ans || 'Answer with units', ansK};
 }
 /* Points for each step of a part (they add to the part's points). The teacher's split for this question when it fits,
    else equal shares in half points (quarter points for small parts); leftovers go to the answer, then the math, then the equation. */
@@ -323,7 +325,7 @@ function bxQuestionHTML(st, it){
     gp.rows.forEach(i => {
       const x = steps[i], s = r.s[i], why = r.why[i] || [], cur = i === BX.box;
       h += `<div class="bx-box${cur ? ' bx-cur' : ''}${s != null ? (s >= x.pts - 1e-9 ? ' is-full' : s > 0 ? ' is-part' : ' is-zero') : ''}" data-i="${i}">
-        <div class="bx-bl"><span>${esc(x.label)}</span><small>${fmtNum(x.pts)} pt${x.pts === 1 ? '' : 's'}</small></div>
+        <div class="bx-bl"><span>${esc(x.label)}</span><small>${fmtNum(x.pts)} pt${x.pts === 1 ? '' : 's'}</small></div>${bxKeyText(it, x)}
         <div class="bx-bb"><button data-bx="full" data-i="${i}" aria-pressed="${s != null && s >= x.pts - 1e-9}">Full</button><button data-bx="half" data-i="${i}" aria-pressed="${s != null && Math.abs(s - x.pts / 2) < 1e-9 && x.pts > 0}">Half</button><button data-bx="zero" data-i="${i}" aria-pressed="${s === 0}">0</button>
           <input class="inp bx-in bx-p" data-i="${i}" inputmode="decimal" autocomplete="off" value="${s != null ? esc(fmtNum(s)) : ''}" placeholder="–" aria-label="Points for ${esc(x.label)}, out of ${fmtNum(x.pts)}"></div>
         <div class="bx-why">${bxReasons(it).map((R, k) => `<button data-bx="why" data-i="${i}" data-k="${k}" aria-pressed="${why.includes(R.t)}">${esc(R.t)} <small>−${fmtNum(R.p)}</small></button>`).join('')}<button class="bx-edit" data-bx="reasons">Edit…</button></div>
@@ -336,6 +338,12 @@ function bxQuestionHTML(st, it){
     : `<button class="btn primary" data-bx="pnext">Next paper →</button>`}</footer></article>`;
 }
 
+// The key for one step: what the filled-in key writes in its box(es), with this student's version numbers, and what earns the points
+function bxKeyText(it, x){
+  let kt = []; try { kt = (x.bk || []).map(k => boxKeyOf(it, k, {pi:x.pi})).filter(Boolean); } catch { kt = []; }
+  const html = kt.map(k => k.html).filter(Boolean).join(''), rub = [...new Set(kt.map(k => k.rub).filter(Boolean))].join(' ');
+  return html || rub ? `<div class="bx-kt">${html ? `<div class="wk">${html}</div>` : ''}${rub ? `<div class="bx-kr">${rub}</div>` : ''}</div>` : '';
+}
 /* ----- Moving around ----- */
 function bxFocus(){
   const box = $(`#bx-root .bx-box[data-i="${BX.box}"]`); if (!box) return;

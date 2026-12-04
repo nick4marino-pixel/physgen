@@ -815,7 +815,7 @@ async function perBuildDialog(opts){
             ${Object.keys(c.perPin || {}).length ? '<label class="tog help"><input type="checkbox" id="pb-keep" checked> Keep the questions I already picked for periods</label>' : ''}</fieldset>
           <fieldset class="fld"><legend class="fld-l">Print, in bell order</legend>
             <label class="tog"><input type="checkbox" id="pb-cover"${o.cover ? ' checked' : ''}><span>A cover sheet for each period</span></label>
-            <label class="tog"><input type="checkbox" id="pb-keys"${o.keys ? ' checked' : ''}><span>Answer keys, after all the tests</span></label>
+            <label class="tog"><input type="checkbox" id="pb-keys"${o.keys ? ' checked' : ''}><span>Answer keys, after all the tests <span class="help">${S.config.keyStyle === 'table' ? 'Compact tables, printed back to back' : 'Filled in: each key is a full copy of its test. For one-page keys, turn on Compact key (table) in the Key view.'}</span></span></label>
             <label class="tog"><input type="checkbox" id="pb-sheets"${o.sheets ? ' checked' : ''}><span>Bubble answer sheets</span></label>
             <label class="fld m-0"><span class="help">Makeup copies for each course</span><select class="inp" id="pb-mu" style="width:auto">${[0, 1, 2, 3].map(n => `<option value="${n}"${+o.makeups === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
             <label class="tog"><input type="checkbox" id="pb-duplex"${S.ui.duplex !== false ? ' checked' : ''}><span>Double-sided <span class="help">Each test and cover starts on the front of a sheet</span></span></label>

@@ -626,6 +626,7 @@ function normalizeQuestion(raw){
   q.standards = q.standards ?? '';
   q.image.graph = Object.assign({xLabel:'time (s)', yLabel:'velocity (m/s)', points:'', xMax:'', yMax:'', dots:true, blank:false}, q.image.graph || {});
   if (q.data && typeof q.data === 'object') q.data = dataDefaults(q.data); else delete q.data;
+  if ('boxKey' in q){ const bk = boxKeyClean(q.boxKey); if (bk) q.boxKey = bk; else delete q.boxKey; } // answer key text for each work box (never added when missing)
   ensureTypeFields(q);
   return q;
 }
@@ -675,6 +676,7 @@ function usedNames(q){
   (q.items || []).forEach(it => { scanText(it.text); if (String(it.value ?? '').trim()) scanExpr(it.value); });
   (q.pairs || []).forEach(p => { scanText(p.left); scanText(p.right); });
   (q.rubric || []).forEach(s => scanText(s.text));
+  boxKeyTexts(q.boxKey).forEach(scanText);
   if (String(q.constraint || '').trim()) scanExpr(q.constraint);
   if (String(q.answerRule || '').trim()) try { scanExpr(q.answerRule); } catch {}
   (q.options || []).forEach(o => { if (String(o.correctIf || '').trim()) try { scanExpr(o.correctIf); } catch {} });
@@ -865,6 +867,8 @@ function instantiate(q, rng, cfg, opts){
   inst.blank = blank;
   if (blank.q === 'rest') inst.fillPage = true;
   inst.boxRubric = boxRubricOf(inst, cfg);
+  inst.boxKeyIn = boxKeyIn(q, cfg, ctx, warnings); // answer key text the teacher typed for each box, with this version's numbers
+  if (im.mode === 'drawing' && drawingFor(im)) inst.keyForces = keyForcesOf(drawingFor(im), Object.assign({}, ctx, {level:L, errors:null}), !!im.mirror);
   return inst;
 }
 // Work boxes go under each part when the Style says so, or when a question mixes calculations with written or choice parts
@@ -1229,6 +1233,7 @@ function headerHTML(ver, cfg, mode, opts){
   const showVer = !student || (vis.version && vis.verAt === 'title') || mode === 'sheet'; // student copies: the letter is in the footer unless the teacher puts it in the title
   const modName = ver.mod && ver.mod.name ? ` (${esc(ver.mod.name)})` : ' (modified)';
   let badge = showVer ? `<span class="ver-badge">Version ${esc(ver.letter)}${ver.modified && !student ? modName : ''}</span>` : '';
+  if (opts && opts.fill){ const code = ver.code && ver.code !== ver.letter ? ` (${esc(ver.code)})` : ''; badge += `<span class="fk-stamp${badge ? ' fk-stamp2' : ''}">${opts.fill === 'rubric' ? 'Rubric' : 'Answer key'} · Version ${esc(ver.letter)}${code}${ver.modified && ver.mod && ver.mod.name ? ' ' + esc(ver.mod.name) : ''}</span>`; } // a filled-in key: the student's paper with a stamp
   const meta = [course, date].filter(Boolean).join(' · ');
   const dupSub = sub && course.toLowerCase().includes(sub.toLowerCase()); // "Honors Physics" in both: print it once
   const logo = H.logo ? `<img class="xh-logo lg-${esc(H.logoSize || 'medium')}" src="${esc(H.logo)}" alt="School logo">` : '';
@@ -1331,87 +1336,142 @@ function imageHTML(inst, key, cfg){
   return `<figure class="${cls}><img src="${esc(inst.image.src)}" alt="${capH ? esc(String(capH).replace(/<[^>]+>/g, '')) : 'Question diagram'}">${cap}</figure>`;
 }
 // at = {id, k}: which question and which set of boxes ('q' for the question, 'p0', 'p1'… for a part), so sizes dragged on the preview stick
-function boxesHTML(list, cfg, prefix, at){
+// fill = {inst, rub} on a filled-in key or rubric: each box gets its solution (and, on the rubric, what earns its points)
+function boxesHTML(list, cfg, prefix, at, fill){
   if (!list || !list.length) return at ? `<div class="wbox-grid wb-empty" data-bs="${esc(at.k)}" hidden></div>` : ''; // an empty spot the preview can add a box to
   const bg0 = (cfg.layout || {}).guessBg || 'grid', sz = at && cfg.boxSize && cfg.boxSize[at.id] || null, wd = at && cfg.boxWidth && cfg.boxWidth[at.id] || null;
   return `<div class="wbox-grid"${at ? ` data-bs="${esc(at.k)}"` : ''}>${list.map((b, j) => { const k = at ? at.k + '.' + j : '', h = sz && +sz[k] > 0 ? Math.min(9, Math.max(0.3, +sz[k])) : 0, w = wd && +wd[k] > 0 ? Math.min(100, Math.max(10, +wd[k])) : 0;
     const st = [h ? `min-height:${h}in` : '', w ? `flex:0 0 ${w}%;max-width:${w}%` : ''].filter(Boolean).join(';');
-    const showBp = !!(cfg.vis && (cfg.vis.boxPoints ?? cfg.vis.qPoints)), pt = b.pts > 0 ? ` <span class="g-pts${showBp ? '' : ' g-pts-hid'}"${showBp ? '' : ' title="Only you see this. It does not print."'}>(${fmtNum(b.pts)} pt${b.pts === 1 ? '' : 's'})</span>` : '';
+    const showBp = !!(fill && fill.rub) || !!(cfg.vis && (cfg.vis.boxPoints ?? cfg.vis.qPoints)), pt = b.pts > 0 ? ` <span class="g-pts${showBp ? '' : ' g-pts-hid'}"${showBp ? '' : ' title="Only you see this. It does not print."'}>(${fmtNum(b.pts)} pt${b.pts === 1 ? '' : 's'})</span>` : '';
     const fc = b.kind === 'forces';
-    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}${fc ? ' k-forces' : ''}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}>${fc ? `${prefix || pt ? `<span class="g-lab fc-lab">${prefix ? `<span class="g-pre">${esc(prefix)}</span>` : ''}${pt}</span>` : ''}${fcHTML(b.fc)}` : `<span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span>`}</div>`; }).join('')}</div>`;
+    let wk = '', fcb = b.fc;
+    if (fill && k){ const kt = boxKeyOf(fill.inst, k); if (kt){
+      const kf = fill.inst.keyForces, f0 = fc ? fcNorm(b.fc) : null;
+      if (fc && kt.auto && kf && kf.length && f0.name && kf.length <= f0.rows){ const cells = Object.assign({}, f0.cells); kf.forEach((x, r) => { if (!cells[r + '.n']) cells[r + '.n'] = (x.lab || 'Force').replace(/_/g, ''); }); fcb = Object.assign({}, f0, {cells}); } // the forces go in the chart's name column
+      else wk = kt.html ? `<div class="wk">${kt.html}</div>` : '';
+      if (fill.rub && kt.rub && b.height !== 'answer') wk += `<div class="wk-rub">${kt.rub}</div>`; // a one-line answer box has no room: its criteria are in the rubric notes
+      if (wk) wk = `<div class="fk-ov${fc ? ' fk-fc' : ''}">${fc ? '' : `<span class="g-lab fk-ghost" aria-hidden="true">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span>`}${wk}</div>`; } } // laid over the box, so the box keeps the student's size
+    return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}${fc ? ' k-forces' : ''}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}>${fc ? `${prefix || pt ? `<span class="g-lab fc-lab">${prefix ? `<span class="g-pre">${esc(prefix)}</span>` : ''}${pt}</span>` : ''}${fcHTML(fcb)}` : `<span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span>`}${wk}</div>`; }).join('')}</div>`;
 }
 // Blank work space under a question or a part: no border, and no lines or grid unless the Style tab picks them.
 // k is 'q' or 'p0', 'p1'…; a height dragged on the preview (cfg.spaceEdit) wins, and 0 keeps an empty spot to drag from.
-function blankSpaceHTML(inst, cfg, k){
-  const B = inst.blank; if (!B) return '';
+// Its height: inches (0 = an empty spot), 'rest', or null when there is none.
+function blankH(inst, cfg, k){
+  const B = inst.blank; if (!B) return null;
   const base = k === 'q' ? B.q : B.p ? B.p[+k.slice(1)] : null, se = cfg.spaceEdit && cfg.spaceEdit[inst.id], ed = se && se[k] != null && isFinite(+se[k]) ? Math.max(0, Math.min(9, +se[k])) : null;
-  if (base == null && !ed) return '';
-  const x = B.x || 0, bg = esc(((cfg.wspace || {}).bg) || 'blank');
-  if (ed == null && base === 'rest') return `<div class="wspace ws-rest bg-${bg}" data-ws="${k}"></div>`;
-  const h = ed != null ? (ed > 0 ? blankIn(ed + x, cfg) : 0) : blankIn(base, cfg);
-  return `<div class="wspace bg-${bg}${h ? '' : ' ws-0'}" data-ws="${k}"${x ? ` data-x="${x}"` : ''} style="height:${h}in"></div>`;
+  if (base == null && !ed) return null;
+  if (ed == null && base === 'rest') return 'rest';
+  return ed != null ? (ed > 0 ? blankIn(ed + (B.x || 0), cfg) : 0) : blankIn(base, cfg);
 }
+// Does the question's own blank space print? (Boxes anywhere on the question replace it.)
+const blankQOn = inst => !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length);
+// fill: a filled-in key or rubric writes the worked answer inside the space, laid over it so the space keeps the test's height
+function blankSpaceHTML(inst, cfg, k, fill){
+  const h = blankH(inst, cfg, k); if (h == null) return '';
+  const x = (inst.blank || {}).x || 0, bg = esc(((cfg.wspace || {}).bg) || 'blank');
+  const wk = fill && h ? blankKeyHTML(inst, k, cfg) : '', ov = wk ? `<div class="fk-ov fk-ws"><div class="wk">${wk}</div></div>` : '';
+  if (h === 'rest') return `<div class="wspace ws-rest bg-${bg}" data-ws="${k}">${ov}</div>`;
+  return `<div class="wspace bg-${bg}${h ? '' : ' ws-0'}" data-ws="${k}"${x ? ` data-x="${x}"` : ''} style="height:${h}in">${ov}</div>`;
+}
+// The key written in a blank space: a numerical question's worked solution (under the question: every part that has
+// no space of its own; in a part's space: that part)
+function blankKeyHTML(inst, k, cfg){
+  if (inst.type !== 'numerical' || !Array.isArray(inst.parts)) return '';
+  if (k === 'q'){ const h = fillSolHTML(inst, i => bkPartSpace(inst, i, cfg)); return h.replace(/^<div class="wk">([\s\S]*)<\/div>$/, '$1'); }
+  const i = +k.slice(1), p = inst.parts[i]; if (!p || p.kind !== 'calc') return '';
+  try { return solPartHTML(inst, i, {idea:false, compact:true}) || texChain(p, inst); } catch { return ''; }
+}
+// Does part i have a blank space of its own, with room to write in?
+function bkPartSpace(inst, i, cfg){
+  if (inst.type !== 'numerical' || !inst.blank) return false;
+  const own = blankH(inst, cfg, 'p' + i); return own != null && own !== 0 && (inst.parts[i] || {}).kind === 'calc' && !!(inst.partBoxes || splitParts(inst, cfg));
+}
+// Does part i's answer print in a blank space? Then a filled-in key writes it there, not after the part.
+function bkAnsInSpace(inst, i, cfg){
+  if (inst.type !== 'numerical' || !inst.blank) return false;
+  if (bkPartSpace(inst, i, cfg)) return true;
+  const q = blankQOn(inst) ? blankH(inst, cfg, 'q') : null; return q != null && q !== 0;
+}
+// mode: 'exam', 'key' or 'rubric' (answers inline, no work space), or 'key-fill' / 'rubric-fill': the student's paper with the answers written in
 function questionHTML(inst, cfg, mode, extraCls){
-  const key = mode !== 'exam';
-  const showPts = key || (cfg.vis && cfg.vis.qPoints);
+  const key = mode !== 'exam', fill = /-fill$/.test(mode), ws = !key || fill; // ws: the student's work space prints
+  const F = fill ? {inst, rub:mode === 'rubric-fill'} : null;
+  const showPts = fill ? !!(cfg.vis && cfg.vis.qPoints) : key || (cfg.vis && cfg.vis.qPoints); // a filled-in key keeps the student's layout
   const pts = showPts ? `<span class="q-pts">${fmtNum(inst.points)} pt${inst.points === 1 ? '' : 's'}</span>` : '';
   const split = splitParts(inst, cfg);
   let body = '';
-  const stem = inst.type === 'fill-blank' && key ? inst.stemKeyHtml : inst.stemHtml;
+  let bi = 0; // a filled-in key writes each word on the student's own blank, so the line doesn't change length
+  const stem = inst.type === 'fill-blank' && fill ? String(inst.stemHtml || '').replace(/<span class="blank"><\/span>/g, () => `<span class="blank">${fkIn(esc((inst.blanks || [])[bi++] ?? ''))}</span>`) : inst.stemHtml;
+  const stemK = inst.type === 'fill-blank' && key && !fill ? inst.stemKeyHtml : stem;
   const warn = key && inst.constraintWarn ? ' <span class="cwarn">constraint not met</span>' : '';
-  body += `<div class="q-stem">${pts}${stem || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst, key, cfg)}${inst.data ? dataHTML(inst, key) : ''}`;
+  body += `<div class="q-stem">${pts}${stemK || ''}${warn}</div>${inst.hint ? `<div class="q-hint"><b>Hint:</b> ${inst.hint}</div>` : ''}${imageHTML(inst, key, cfg)}${inst.data ? dataHTML(inst, key) : ''}`;
   switch (inst.type){
     case 'numerical': {
-      const partX = p => p.kind === 'short' ? (key ? `<div class="part-x model"><b>Model answer:</b> ${p.model || '<i>Graded by hand.</i>'}</div>` : `<div class="part-x salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>`)
+      const partX = p => p.kind === 'short' ? (fill ? `<div class="part-x${p.model ? ' wk-stack wk-sa' : ''}"><div class="salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>${p.model ? fkOver(p.model) : ''}</div>` : key ? `<div class="part-x model"><b>Model answer:</b> ${p.model || '<i>Graded by hand.</i>'}</div>` : `<div class="part-x salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>`)
         : p.kind === 'choice' ? `<ol class="part-x opts">${p.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>` : '';
-      const partLi = p => p.kind !== 'calc' ? `<li class="part-${p.kind}" data-p="${esc(p.label0 || p.label)}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${partX(p)}</li>` : `<li data-p="${esc(p.label0 || p.label)}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
-      if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, '', {id:inst.id, k:'p' + i})}${blankSpaceHTML(inst, cfg, 'p' + i)}</div>`).join('');
-      else if (split && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(p.kind === 'calc' ? inst.boxes : [], cfg, '', {id:inst.id, k:'p' + i})}${blankSpaceHTML(inst, cfg, 'p' + i)}</div>`).join('');
+      const ansTxt = p => `${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}`, noPu = (cfg.vis || {}).noUnits !== false;
+      const partAns = p => fill ? ((cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline fk-has">${fkIn(`<span class="ans">${noPu ? ansTxt(p) : p.display}</span>`)}</span><span class="pu">${esc(p.units)}</span></span>` : bkAnsInBox(inst, inst.parts.indexOf(p), cfg) || bkAnsInSpace(inst, inst.parts.indexOf(p), cfg) ? '' : `<span class="ans-u"><span class="ans-box"><span class="ans">${ansTxt(p)}</span></span></span>`)
+        : key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${ansTxt(p)}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : '';
+      const partLi = p => p.kind !== 'calc' ? `<li class="part-${p.kind}" data-p="${esc(p.label0 || p.label)}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${partX(p)}</li>` : `<li data-p="${esc(p.label0 || p.label)}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${partAns(p)}</li>`;
+      if (inst.partBoxes && ws) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, '', {id:inst.id, k:'p' + i}, F)}${blankSpaceHTML(inst, cfg, 'p' + i, fill)}</div>`).join('');
+      else if (split && ws) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(p.kind === 'calc' ? inst.boxes : [], cfg, '', {id:inst.id, k:'p' + i}, F)}${blankSpaceHTML(inst, cfg, 'p' + i, fill)}</div>`).join('');
       else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
       break;
     }
     case 'multi-select':
       body += `<p class="crit"><i>Select all that apply.</i></p><ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble sq">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>`;
-      if (inst.explainChoice && !key) body += explainLines('Explain your choices:', 3);
+      if (inst.explainChoice && ws) body += wkStack(explainLines('Explain your choices:', 3), fill && whyOf(inst), 'Explain your choices:');
       break;
     case 'short-answer':
-      if (key) body += inst.model ? `<div class="model"><b>Model answer:</b> ${inst.model}</div>` : '';
+      if (fill) body += wkStack(`<div class="salines">${'<div class="saline"></div>'.repeat(inst.lines)}</div>`, inst.model || '<i>Graded by hand.</i>', null, 'wk-sa');
+      else if (key) body += inst.model ? `<div class="model"><b>Model answer:</b> ${inst.model}</div>` : '';
       else body += `<div class="salines">${'<div class="saline"></div>'.repeat(inst.lines)}</div>`;
       break;
     case 'label-diagram':
-      if (inst.labelBank && !key) body += `<div class="wordbank"><span class="wb-l">Labels</span>${inst.labelBank.map(w => `<span class="wb">${esc(w)}</span>`).join('')}</div>`;
-      body += `<div class="lbl-ans">${inst.labels.map(l => `<div class="mrow"><span class="mn">${l.n}.</span><span class="ansline lbl-line">${key ? `<span class="ans">${esc(l.term)}</span>` : ''}</span></div>`).join('')}</div>`;
+      if (inst.labelBank && ws) body += `<div class="wordbank"><span class="wb-l">Labels</span>${inst.labelBank.map(w => `<span class="wb">${esc(w)}</span>`).join('')}</div>`;
+      body += `<div class="lbl-ans">${inst.labels.map(l => `<div class="mrow"><span class="mn">${l.n}.</span><span class="ansline lbl-line${fill ? ' fk-has' : ''}">${fill ? fkIn(`<span class="ans">${esc(l.term)}</span>`) : key ? `<span class="ans">${esc(l.term)}</span>` : ''}</span></div>`).join('')}</div>`;
       break;
     case 'multiple-choice':
       body += `<ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>`;
-      if (inst.explainChoice && !key) body += explainLines('Explain your choice:', 3);
+      if (inst.explainChoice && ws) body += wkStack(explainLines('Explain your choice:', 3), fill && whyOf(inst), 'Explain your choice:');
       break;
     case 'true-false':
       body += `<div class="tf"><span class="${key && inst.answer ? 'is-correct' : ''}"><span class="bubble">T</span>True</span><span class="${key && !inst.answer ? 'is-correct' : ''}"><span class="bubble">F</span>False</span></div>`;
-      if (inst.explainFalse && !key) body += `<div class="explain"><span>If false, explain why:</span><span class="line"></span></div><div class="explain"><span class="line"></span></div>`;
+      if (inst.explainFalse && ws) body += wkStack(`<div class="explain"><span>If false, explain why:</span><span class="line"></span></div><div class="explain"><span class="line"></span></div>`, fill && !inst.answer && inst.explanation, 'If false, explain why:');
       break;
     case 'ranking': {
       body += inst.criterion ? `<p class="crit">${inst.criterion}</p>` : '';
       body += `<ol class="rank-items">${inst.items.map(it => `<li><span class="bubble sq">${it.letter}</span><span>${it.html}</span></li>`).join('')}</ol>`;
       const order = key ? inst.rankKey.split(/\s*[,<>=]\s*/) : [];
-      body += `<div class="rank-boxes"><span class="re">${inst.rankEnds[0]}</span>${inst.items.map((_, i) => `<span class="rbox">${key ? esc(order[i] || '') : ''}</span>`).join('<span class="rsep">›</span>')}<span class="re">${inst.rankEnds[1]}</span></div>`;
-      if (key && inst.rankKey.includes('=')) body += `<p class="note">Ties: ${esc(inst.rankKey)}</p>`;
+      const seps = String(inst.rankKey || '').match(/[,<>=]/g) || []; // a filled-in key marks ties between the boxes, so it keeps the student's layout
+      body += `<div class="rank-boxes"><span class="re">${inst.rankEnds[0]}</span>${inst.items.map((_, i) => (i ? `<span class="rsep${fill && seps[i - 1] === '=' ? ' fk-tie' : ''}">${fill && seps[i - 1] === '=' ? '=' : '›'}</span>` : '') + `<span class="rbox">${key ? esc(order[i] || '') : ''}</span>`).join('')}<span class="re">${inst.rankEnds[1]}</span></div>`;
+      if (key && !fill && inst.rankKey.includes('=')) body += `<p class="note">Ties: ${esc(inst.rankKey)}</p>`;
       break;
     }
     case 'matching':
-      body += `<div class="match"><div><div class="mh">${esc(inst.leftTitle)}</div>${inst.left.map(l => `<div class="mrow"><span class="mblank">${key ? `<span class="ans">${l.ans}</span>` : ''}</span><span class="mn">${l.n}.</span><span>${l.html}</span></div>`).join('')}</div><div><div class="mh">${esc(inst.rightTitle)}</div>${inst.right.map(r => `<div class="mrow"><span class="mn">${r.letter}.</span><span>${r.html}</span></div>`).join('')}</div></div>`;
+      body += `<div class="match"><div><div class="mh">${esc(inst.leftTitle)}</div>${inst.left.map(l => `<div class="mrow"><span class="mblank">${fill ? fkIn(`<span class="ans">${l.ans}</span>`) : key ? `<span class="ans">${l.ans}</span>` : ''}</span><span class="mn">${l.n}.</span><span>${l.html}</span></div>`).join('')}</div><div><div class="mh">${esc(inst.rightTitle)}</div>${inst.right.map(r => `<div class="mrow"><span class="mn">${r.letter}.</span><span>${r.html}</span></div>`).join('')}</div></div>`;
       break;
     case 'fill-blank':
       if (inst.wordBank) body += `<div class="wordbank"><span class="wb-l">Word bank</span>${inst.wordBank.map(w => `<span class="wb">${esc(w)}</span>`).join('')}</div>`;
       break;
   }
-  if (!key && !split) body += boxesHTML(inst.boxes, cfg, '', inst.partBoxes ? null : {id:inst.id, k:'q'});
-  const qSpace = !key && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length) ? blankSpaceHTML(inst, cfg, 'q') : '';
+  if (ws && !split) body += boxesHTML(inst.boxes, cfg, '', inst.partBoxes ? null : {id:inst.id, k:'q'}, F);
+  const qSpace = ws && blankQOn(inst) ? blankSpaceHTML(inst, cfg, 'q', fill) : '';
   body += qSpace;
-  if (!key && inst.fillPage && !qSpace && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length)) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
+  if (ws && inst.fillPage && !qSpace && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length)) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}">${fill ? fkOver(fillSolHTML(inst)) : ''}</div>`;
   const lineAns = inst.type === 'multiple-choice' || inst.type === 'multi-select' ? inst.options.filter(o => o.correct).map(o => o.letter).join('') : inst.type === 'true-false' ? (inst.answer ? 'T' : 'F') : null;
-  const qBlank = lineAns != null ? `<span class="q-blank">${key ? `<span class="ans">${lineAns}</span>` : ''}</span>` : '';
-  return `<div class="q q-${inst.type}${inst.fillPage && !key ? ' fill' : ''}${extraCls || ''}" data-qid="${esc(inst.id)}"><div class="q-num">${qBlank}<span class="qn-v">${inst.num}</span><span class="qn-d">.</span></div><div class="q-body">${body}</div></div>`;
+  const qBlank = lineAns != null ? `<span class="q-blank">${fill ? fkIn(`<span class="ans">${lineAns}</span>`) : key ? `<span class="ans">${lineAns}</span>` : ''}</span>` : '';
+  const fkPts = F && F.rub && !showPts ? `<span class="fk-qpts">${fmtNum(inst.points)} pt${inst.points === 1 ? '' : 's'}</span>` : ''; // the rubric's points sit under the number, where they take no room
+  return `<div class="q q-${inst.type}${inst.fillPage && ws ? ' fill' : ''}${extraCls || ''}" data-qid="${esc(inst.id)}"><div class="q-num">${fkPts}${qBlank}<span class="qn-v">${inst.num}</span><span class="qn-d">.</span></div><div class="q-body">${body}</div></div>`;
+}
+// The reason a choice is right, for the explain lines on a filled-in key
+function whyOf(inst){ const w = (inst.options || []).filter(o => o.correct && o.why).map(o => o.why); return w.length ? w.join(' ') : inst.explanation || ''; }
+// A question given the rest of the page: the key writes the whole worked solution there
+function fillSolHTML(inst, skip){ // skip(i): a part whose solution is written somewhere else
+  if (inst.type !== 'numerical' || !inst.parts) return inst.model ? `<div class="wk">${inst.model}</div>` : '';
+  const multi = inst.parts.length > 1, ps = inst.parts.map((p, i) => [p, i]).filter(([, i]) => !(skip && skip(i)));
+  if (!ps.length) return '';
+  return `<div class="wk">${ps.map(([p, i]) => { let st = ''; try { st = p.kind === 'calc' ? solPartHTML(inst, i, {idea:false, compact:true}) || texChain(p, inst) : partAnsHTML(p); } catch {} return multi ? `<div class="wk-p"><span class="wk-pl">(${esc(p.label)})</span><div class="wk-pb">${st}</div></div>` : st; }).join('')}</div>`;
 }
 function paperOpen(cfg, extra, ver){
   const p = cfg.preview || {}, L = cfg.layout || {};
@@ -1440,9 +1500,11 @@ function footerHTML(ver, cfg){
   return `<footer class="pfoot"><span>${esc(t)}</span>${pn ? '<span class="pfoot-pn">Page numbers are added when printing</span>' : ''}</footer>`;
 }
 function sectionPtsTxt(s){ const t = s.items.reduce((a, it) => a + it.points, 0); return `${s.items.length} question${s.items.length === 1 ? '' : 's'} · ${fmtNum(t)} pts`; }
+// opts.fill = 'key' or 'rubric': the same pages with the answers written in (the paper stays a teacher paper: .key / .rubric)
 function examHTML(ver, cfg, opts){
-  const L = cfg.layout || {}, r = cfg.ref || {};
-  let h = paperOpen(cfg, 'exam', ver) + headerHTML(ver, cfg, 'exam', opts);
+  const L = cfg.layout || {}, r = cfg.ref || {}, fill = opts && opts.fill;
+  const qh = (it, cls) => questionHTML(it, cfg, fill ? fill + '-fill' : 'exam', cls); // a filled-in key adds nothing to the page, so it breaks where the test breaks
+  let h = paperOpen(cfg, fill ? 'exam ' + fill + ' fkey' : 'exam', ver) + headerHTML(ver, cfg, 'exam', opts); // 'exam': numbered pages per version when printed, like the test
   if (r.position === 'start') h += refSheetHTML(cfg);
   let first = true;
   ver.sections.forEach((s, si) => {
@@ -1452,8 +1514,8 @@ function examHTML(ver, cfg, opts){
     const realSec = s.sec.id !== '_other' && opts && opts.editable ? (cfg.sections || []).findIndex(x => x.id === s.sec.id) : -1;
     if (s.sec.title) h += `<h2 class="sec-title"><span${realSec >= 0 ? ed(opts, `sections.${realSec}.title`) : ''}>${esc(s.sec.title)}</span>${cfg.vis && cfg.vis.qPoints ? `<span class="sec-pts">${sectionPtsTxt(s)}</span>` : ''}</h2>`;
     if (s.sec.instructions) h += `<p${realSec >= 0 ? edc(opts, `sections.${realSec}.instructions`, 'sec-inst') : ' class="sec-inst"'}>${richText(s.sec.instructions)}</p>`;
-    if (+s.sec.cols === 2){ h += `</div><div class="sec-cols">${s.items.map(it => questionHTML(it, cfg, 'exam')).join('')}</div>`; first = false; }
-    else s.items.forEach((it, j) => { const pbq = !first && L.pageBreak === 'question' ? ' pb' : ''; h += questionHTML(it, cfg, 'exam', pbq) + (j === 0 ? '</div>' : ''); first = false; });
+    if (+s.sec.cols === 2){ h += `</div><div class="sec-cols">${s.items.map(it => qh(it)).join('')}</div>`; first = false; }
+    else s.items.forEach((it, j) => { const pbq = !first && L.pageBreak === 'question' ? ' pb' : ''; h += qh(it, pbq) + (j === 0 ? '</div>' : ''); first = false; });
     h += `</section>`;
   });
   if (cfg.brainDump && cfg.brainDump.on) h += `<section class="sec brain"><h2 class="sec-title"><span>${esc(cfg.brainDump.title || 'Brain Dump')}</span></h2><p class="sec-inst">${richText(cfg.brainDump.text || BRAIN_DEFAULT)}</p><div class="brain-space"></div></section>`;
@@ -1461,9 +1523,22 @@ function examHTML(ver, cfg, opts){
   if (r.position === 'separate'){ const rs = refSheetHTML(cfg, true); if (rs) h += `<div class="pb"></div>${rs}`; }
   h += answersHTML(ver, cfg);
   if (verLastOn(cfg)) h += `<p class="ver-last" title="Version: only here, at the end of the test">${esc(ver.code || ver.letter)}</p>`;
+  if (fill === 'rubric') h += rubricNotesHTML(ver, cfg);
   return h + footerHTML(ver, cfg) + `</div>`;
 }
-function keyHTML(ver, cfg){
+// The rubric's notes that have no box to sit in (the teacher's own steps, why each choice is right or wrong, notes):
+// on their own pages after the test, so every page before them matches the student's page
+function rubricNotesHTML(ver, cfg){
+  const rows = []; ver.sections.forEach(s => s.items.forEach(it => { let rb = ''; try { rb = rubricBlock(it, {fill:true, cfg}); } catch {}
+    try { boxSlots(it, cfg).filter(x => x.b.height === 'answer').forEach(x => { const kt = boxKeyOf(it, x.bk); if (kt && kt.rub) rb += `<p class="rub-note"><b>${x.pre ? esc(x.pre) + ' ' : ''}${esc(x.b.label || 'Answer')}${x.b.pts > 0 ? ` (${fmtNum(x.b.pts)} pt${x.b.pts === 1 ? '' : 's'})` : ''}:</b> ${kt.rub}</p>`; }); } catch {}
+    if (rb) rows.push(`<div class="fk-note"><div class="fk-nn">${esc(String(it.num))}.<span class="fk-np">${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}</span></div><div class="fk-nb">${rb}</div></div>`); }));
+  return rows.length ? `<section class="sec fk-notes pb"><h2 class="sec-title"><span>Rubric notes</span></h2>${rows.join('')}</section>` : '';
+}
+// The answer key and rubric: the student's own pages with each answer written in its box (the default),
+// or the compact table ("Compact key (table)" on the toolbar, cfg.keyStyle 'table'). Every print path comes through these two.
+function keyHTML(ver, cfg){ return cfg && cfg.keyStyle === 'table' ? keyTableHTML(ver, cfg) : examHTML(ver, cfg, {fill:'key'}); }
+function rubricHTML(ver, cfg){ return cfg && cfg.keyStyle === 'table' ? rubricTableHTML(ver, cfg) : examHTML(ver, cfg, {fill:'rubric'}); }
+function keyTableHTML(ver, cfg){
   const details = !!cfg.keyDetails;
   let h = paperOpen(cfg, 'key', null) + headerHTML(ver, cfg, 'key');
   h += `<table class="ktab"><thead><tr><th class="kn">#</th><th>Question</th><th>Answer</th><th class="kp">Pts</th></tr></thead><tbody>`;
@@ -1480,23 +1555,29 @@ function keyHTML(ver, cfg){
   h += `</tbody><tfoot><tr><td></td><td colspan="2">Total</td><td class="kp">${fmtNum(ver.total)}</td></tr></tfoot></table>`;
   return h + `</div>`;
 }
-function rubricBlock(it){
+// o.fill: under a question on the filled-in rubric. The box points and box solutions are in the boxes, so this keeps
+// only the teacher's own steps, the choice notes and the note (and the worked solution when the question printed no boxes).
+function rubricBlock(it, o = {}){
   let rub = '';
-  if (it.boxRubric) rub += `<div class="rub rub-boxes"><div class="rub-h">Points by work box <span class="muted">(${fmtNum(it.boxRubric.total)} pt${it.boxRubric.total === 1 ? '' : 's'})</span></div><ol class="rub-steps">${it.boxRubric.steps.map(st => `<li><span class="rchk"></span><span>${st.html}</span><span class="rub-pts">${fmtNum(st.pts)} pt${st.pts === 1 ? '' : 's'}</span></li>`).join('')}</ol></div>`;
+  const fill = !!o.fill, boxes = fill && boxRowsOf(it, o.cfg || {}).length > 0;
+  if (it.boxRubric && !fill) rub += `<div class="rub rub-boxes"><div class="rub-h">Points by work box <span class="muted">(${fmtNum(it.boxRubric.total)} pt${it.boxRubric.total === 1 ? '' : 's'})</span></div><ol class="rub-steps">${it.boxRubric.steps.map(st => `<li><span class="rchk"></span><span>${st.html}</span><span class="rub-pts">${fmtNum(st.pts)} pt${st.pts === 1 ? '' : 's'}</span></li>`).join('')}</ol></div>`;
+  let main = '';
   if (!it.rubric.length && it.type === 'numerical'){
-    rub += `<div class="rub"><div class="rub-h">Worked solution${solOf(it) ? '' : ' <span class="muted">(from formulas)</span>'}</div>`;
-    if (it.vars.length) rub += `<p class="rub-given"><b>Given:</b> ${it.vars.map(texGiven).join(', ')}</p>`;
-    rub += `<ol class="rub-steps">${it.parts.map((p, i) => { const st = solPartHTML(it, i); return `<li><span class="rchk"></span><span class="rub-tx">${st ? `<div class="tx-al"><span class="tx-lab">(${esc(p.label)})</span><div class="sol-col">${p.kind && p.kind !== 'calc' ? `<div class="sol-eq sol-fin"><span class="sol-ans">${partAnsHTML(p)}</span></div>` : ''}${st}</div></div>` : texChain(p, it, {label:'(' + esc(p.label) + ')'})}<span class="rub-meta">${tolText(p)} <span class="unr">unrounded ${isFinite(p.value) ? +p.value.toPrecision(6) : '—'}</span></span></span>${p.points !== '' ? `<span class="rub-pts">${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}</span>` : ''}</li>`; }).join('')}</ol>`;
+    if (!boxes && !(fill && it.fillPage)){
+      main += `<div class="rub-h">Worked solution${solOf(it) ? '' : ' <span class="muted">(from formulas)</span>'}</div>`;
+      if (it.vars.length) main += `<p class="rub-given"><b>Given:</b> ${it.vars.map(texGiven).join(', ')}</p>`;
+      main += `<ol class="rub-steps">${it.parts.map((p, i) => { const st = solPartHTML(it, i); return `<li><span class="rchk"></span><span class="rub-tx">${st ? `<div class="tx-al"><span class="tx-lab">(${esc(p.label)})</span><div class="sol-col">${p.kind && p.kind !== 'calc' ? `<div class="sol-eq sol-fin"><span class="sol-ans">${partAnsHTML(p)}</span></div>` : ''}${st}</div></div>` : texChain(p, it, {label:'(' + esc(p.label) + ')'})}<span class="rub-meta">${tolText(p)} <span class="unr">unrounded ${isFinite(p.value) ? +p.value.toPrecision(6) : '—'}</span></span></span>${p.points !== '' ? `<span class="rub-pts">${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}</span>` : ''}</li>`; }).join('')}</ol>`;
+    }
   } else {
-    rub += `<div class="rub"><div class="rub-h">Worked solution</div>`;
-    if (it.rubric.length) rub += `<ol class="rub-steps">${it.rubric.map(st => `<li><span class="rchk"></span><span>${texText(st.html)}</span>${st.pts !== '' ? `<span class="rub-pts">${fmtNum(st.pts)} pt${st.pts === 1 ? '' : 's'}</span>` : ''}</li>`).join('')}</ol>`;
-    else rub += `<p class="rub-ans">Answer: ${keyAnswer(it)}</p>`;
+    if (it.rubric.length) main += `<div class="rub-h">${fill ? 'Rubric steps' : 'Worked solution'}</div><ol class="rub-steps">${it.rubric.map(st => `<li><span class="rchk"></span><span>${texText(st.html)}</span>${st.pts !== '' ? `<span class="rub-pts">${fmtNum(st.pts)} pt${st.pts === 1 ? '' : 's'}</span>` : ''}</li>`).join('')}</ol>`;
+    else if (!fill) main += `<div class="rub-h">Worked solution</div><p class="rub-ans">Answer: ${keyAnswer(it)}</p>`;
   }
-  if (it.options && it.options.some(o => o.why)) rub += `<ul class="why">${it.options.filter(o => o.why).map(o => `<li><b>${o.letter}</b>${o.correct ? ' (correct)' : ''}: ${o.why}</li>`).join('')}</ul>`;
-  if (it.explanation) rub += `<p class="rub-note"><b>Note:</b> ${it.explanation}</p>`;
-  return rub + `</div>`;
+  if (it.options && it.options.some(o => o.why)) main += `<ul class="why">${it.options.filter(o => o.why).map(o => `<li><b>${o.letter}</b>${o.correct ? ' (correct)' : ''}: ${o.why}</li>`).join('')}</ul>`;
+  if (it.explanation) main += `<p class="rub-note"><b>Note:</b> ${it.explanation}</p>`;
+  if (main) rub += `<div class="rub${fill ? ' rub-fill' : ''}">${main}</div>`;
+  return rub;
 }
-function rubricHTML(ver, cfg){
+function rubricTableHTML(ver, cfg){
   let h = paperOpen(cfg, 'rubric', null) + headerHTML(ver, cfg, 'rubric');
   ver.sections.forEach(s => {
     if (s.sec.title) h += `<h2 class="sec-title"><span>${esc(s.sec.title)}</span><span class="sec-pts">${sectionPtsTxt(s)}</span></h2>`;
@@ -1949,7 +2030,7 @@ function instKeepParts(inst, keep){
   if (!vis.length || vis.length === shown.length) return inst;
   inst.allParts = all; inst.parts = vis; vis.forEach((p, i) => { p.label = String.fromCharCode(97 + i); });
   if (vis.every(p => p.points !== '')) inst.points = vis.reduce((a, p) => a + p.points, 0);
-  delete inst.__sol; return inst;
+  delete inst.__sol; delete inst.__bk; return inst;
 }
 function solKnown(inst){
   const q = inst && inst.q || {}, shownParts = Array.isArray(inst.parts) ? inst.parts.map(p => p && p.raw) : q.parts || [];   // only the parts on the page
@@ -2160,5 +2241,194 @@ function solPartSteps(inst, i, o = {}){
   if (P.idea) out.push({t:'idea', h:solInline(P.idea)});
   P.rows.forEach(r => out.push(r.k === 'text' ? {t:'text', h:solInline(r.src)} : r.k === 'law' ? {t:'law', h:`<div class="sol-eq sol-law"><span class="sol-c">${solMath(r.src)}</span></div>`} : {t:'step', h:solStepHTML(S, r, p, r.final ? o : {}), final:!!r.final}));
   return out;
+}
+/* ---------- Filled-in answer keys: each work box's solution, written inside that box ----------
+   q.boxKey (the master question) and cfg.boxKey[id] (this test only) hold the teacher's own key text:
+   {<set>:{<slot>:{t:'key text', r:'what earns the points', none:true}}}. set is 'q' (boxes under the whole question)
+   or 'p:<label>' (boxes under one part; a question with one part always uses 'q'). slot is the box's kind, with a count
+   when the kind repeats in the set ('work', 'work2'). Missing text means PhysGen fills the box in from the question. */
+const BK_SET_RE = /^(q|p:[A-Za-z0-9]{1,8})$/, BK_SLOT_RE = /^[a-z]{2,12}\d{0,2}$/;
+const bkObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
+function boxKeyClean(m){
+  if (!bkObj(m)) return null; const out = {};
+  Object.keys(m).forEach(set => { const S0 = m[set]; if (!BK_SET_RE.test(set) || !bkObj(S0)) return;
+    Object.keys(S0).forEach(slot => { const e = S0[slot]; if (!BK_SLOT_RE.test(slot) || !bkObj(e)) return;
+      const o = {}; ['t', 'r'].forEach(k => { if (typeof e[k] === 'string' && e[k].trim()) o[k] = e[k].slice(0, 2000); }); if (e.none === true) o.none = true; if (e.a === true && !o.t && !o.none) o.a = true; // a: use the automatic answer here, whatever the master question says
+      if (Object.keys(o).length) (out[set] = out[set] || {})[slot] = o; }); });
+  return Object.keys(out).length ? out : null;
+}
+const boxKeyTexts = m => { const out = []; if (bkObj(m)) Object.values(m).forEach(S0 => { if (bkObj(S0)) Object.values(S0).forEach(e => { if (bkObj(e)) ['t', 'r'].forEach(k => { if (typeof e[k] === 'string') out.push(e[k]); }); }); }); return out; };
+// The teacher's key text for one version: the test's entries win over the master question's, slot by slot. {var} and {=expr} get this version's numbers.
+function boxKeyIn(q, cfg, ctx, warnings){
+  const a = boxKeyClean(q.boxKey), b = boxKeyClean(cfg && bkObj(cfg.boxKey) ? cfg.boxKey[q.id] : null); if (!a && !b) return null;
+  const out = {}, errs = [], c2 = Object.assign({}, ctx, {errors:errs});
+  [a, b].forEach(m => { if (m) Object.keys(m).forEach(set => { Object.keys(m[set]).forEach(slot => { const e = m[set][slot];
+    const T = x => { if (!x) return ''; const h = tpl(x, c2); (h.match(/<span class="tpl-err">([^<]*)<\/span>/g) || []).forEach(m => errs.push(`${m.replace(/<[^>]+>/g, '').replace(/&#39;|&quot;/g, '')} is not a variable`)); return texText(h); };
+    (out[set] = out[set] || {})[slot] = {t:T(e.t), r:T(e.r), none:!!e.none}; }); }); });
+  [...new Set(errs)].forEach(e => warnings.push('Box key: ' + e));
+  return out;
+}
+// Forces the key shows that students draw: arrows in the question's drawing marked "Answer key only"
+function keyForcesOf(d, ctx, mirror){
+  const els = (d && d.els || []).filter(e => e.t === 'vector' && e.show === 'key' && !e.hidden && drawLvlOk(e, ctx)); if (!els.length) return null;
+  const c2 = Object.assign({}, ctx, {els:Object.fromEntries((d.els || []).map(x => [x.id, x]))});
+  return els.map(e => { let deg = 0; try { deg = drawVecHead(e, c2)[3] * 180 / Math.PI; } catch {} if (mirror) deg = 180 - deg;
+    const lab = String(e.label || '').replace(/_\{([^}]*)\}/g, '_$1').replace(/\{=?([^{}:]+)(?::\d+)?\}/g, (m, k) => { const v = drawExpr(k, c2, null); return v != null ? String(+v.toPrecision(3)) : k.trim(); });
+    return {lab:lab.trim(), dir:drawDir(deg)}; });
+}
+const BK_ORDER = ['given', 'unknown', 'equation', 'substitute', 'solve', 'work', 'answer', 'fbd', 'forces', 'picture'];
+// What a box is for, from its kind and its title: "Unknowns / equation" is two jobs, "Free-body diagram" is a picture of forces
+function boxRole(b){
+  if (!b) return ['work']; if (b.kind === 'forces') return ['forces'];
+  const s = String(b.label || '').toLowerCase(), r = new Set();
+  if (/free.?body|\bfbd\b/.test(s)) r.add('fbd');
+  if (/force chart/.test(s)) r.add('forces');
+  if (/given/.test(s)) r.add('given');
+  if (/unknown|find\b/.test(s)) r.add('unknown');
+  if (/equation|formula|newton|\blaw\b/.test(s)) r.add('equation');
+  if (/substitut|plug/.test(s)) r.add('substitute');
+  if (/solve|calculat/.test(s)) r.add('solve');
+  if (/work/.test(s)) r.add('work');
+  if (/answer|final|result/.test(s)) r.add('answer');
+  if (!r.size && /sketch|graph|picture|diagram|draw/.test(s)) r.add('picture');
+  if (r.has('work')) ['equation', 'substitute', 'solve'].forEach(x => r.delete(x)); // "Show work & equations": the whole solution
+  if (!r.size) r.add(BOX_KINDS[b.kind] ? b.kind : 'work');
+  return BK_ORDER.filter(x => r.has(x));
+}
+function boxSetName(inst, rs){ // 'q' or 'p0' (a printed set of boxes) → the name its key text is saved under
+  const all = inst.type === 'numerical' ? (inst.allParts || inst.parts || []) : [];
+  if (rs === 'q' || all.length <= 1) return 'q';
+  const p = (inst.parts || [])[+String(rs).slice(1)]; const l = p ? String(p.label0 || p.label).replace(/[^A-Za-z0-9]/g, '').slice(0, 8) : '';
+  return 'p:' + (l || String(rs).slice(1));
+}
+function boxSlotNames(list){ const n = {}; return (list || []).map(b => { const k = BOX_KINDS[b && b.kind] ? b.kind : 'work'; n[k] = (n[k] || 0) + 1; return n[k] > 1 ? k + n[k] : k; }); }
+function boxListAt(inst, rs){ if (rs === 'q') return inst.boxes || []; const i = +String(rs).slice(1); return inst.partBoxes ? inst.partBoxes[i] || [] : inst.parts && inst.parts[i] && inst.parts[i].kind === 'calc' ? inst.boxes || [] : []; }
+// Every printed box with where its key text lives (for the editors): [{bk, rs, j, b, set, slot, pre, roles}]
+function boxSlots(inst, cfg){
+  return boxRowsOf(inst, cfg).map(r => { const m = /^(q|p\d+)\.(\d+)$/.exec(r.k); if (!m) return null; const list = boxListAt(inst, m[1]), j = +m[2], b = list[j]; if (!b) return null;
+    const pi = m[1] === 'q' ? -1 : +m[1].slice(1), p = pi >= 0 && inst.parts ? inst.parts[pi] : null;
+    return {bk:r.k, rs:m[1], j, b, set:boxSetName(inst, m[1]), slot:boxSlotNames(list)[j], pre:p && (inst.allParts || inst.parts).length > 1 ? `(${p.label})` : '', roles:boxRole(b)}; }).filter(Boolean);
+}
+// The numbers and formulas of one calculation part, ready to write into boxes
+const BK_UNIT_SYM = {'m/s':'v', 'm/s²':'a', 'm/s^2':'a', 's':'t', 'N':'F', 'kg':'m', 'W':'P', 'Hz':'f', 'Ω':'R', 'A':'I', 'N/m':'k', 'kg·m/s':'p', '°':'θ'};
+const bkLine = (lhs, ...rhs) => `<div class="wk-l">${texWrap(lhs)}${rhs.map(x => texWrap(TX_REL('=')) + x).join('')}</div>`;
+function bkPart(inst, i){
+  inst.__bk = inst.__bk || {}; if (inst.__bk[i]) return inst.__bk[i];
+  const p = inst.parts[i], S = solOf(inst), P0 = S && S.parts[i], P = P0 && P0.ok ? P0 : null;
+  const rows = P ? [...(P.pre || []).flatMap(G => G.rows), ...P.rows] : [];
+  const steps = rows.filter(r => r.k === 'step'), fin = steps.find(r => r.final) || null;
+  const sc = instScope(inst), units = {}, dec = {};
+  if (inst.data){ units.slope = dataSlopeUnit(inst); units.intercept = inst.data.intUnit; dec.slope = null; dec.intercept = null; }
+  (inst.vars || []).forEach(v => { if (v.unit) units[v.name] = v.unit; dec[v.name] = v.d; });
+  (inst.allParts || inst.parts || []).forEach(q => { units['ans_' + (q.label0 || q.label)] = q.units; dec['ans_' + (q.label0 || q.label)] = q.d; });
+  const ans = texWrap(`<b>${texQty(p.display, p.units)}</b>`);
+  const guess = BK_UNIT_SYM[p.units];
+  const unk = fin ? symHTML(S.alias[fin.sym] || fin.sym) : guess ? `<i>${guess}</i>` : '';
+  // the variables this answer uses: its formula, the answers it builds on, and its worked steps
+  const ids = new Set(), all = inst.allParts || inst.parts, seen = new Set();
+  const scan = src => { let a = []; try { a = Expr.identifiers(String(src || '')); } catch {} a.forEach(n => { ids.add(n); const m = /^ans_(.+)$/.exec(n), q = m && all.find(x => (x.label0 || x.label) === m[1]); if (q && !seen.has(q)){ seen.add(q); scan(q.raw && q.raw.expr); } }); if (/(^|[^A-Za-z0-9_.])g([^A-Za-z0-9_(]|$)/.test(String(src || ''))) ids.add('g'); };
+  scan(p.raw.expr); steps.forEach(r => scan(r.src));
+  return inst.__bk[i] = {p, S, P, rows, steps, fin, sc, units, dec, ans, unk, ids};
+}
+function bkGivens(inst, pis){
+  const known = solKnown(inst), ids = new Set(); let g = false;
+  pis.forEach(i => { const p = inst.parts[i]; if (!p || p.kind !== 'calc') return; const K = bkPart(inst, i); K.ids.forEach(n => ids.add(n)); });
+  if (ids.has('g') && !(inst.vars || []).some(v => v.name === 'g') && inst.g != null) g = true;
+  let list = known.filter(v => ids.has(v.name)); if (!list.length && !g) list = known;
+  return list.map(v => `<div class="wk-l">${texGiven(v)}</div>`).join('') + (g ? `<div class="wk-l">${texWrap(`<i>g</i>${TX_REL('=')}${texQty(gStr(inst.g), 'm/s²')}`)}</div>` : '');
+}
+const bkConst = r => r.given || /^\s*__q\d+\s*$/.test(r.src);
+function bkRole(inst, i, role){
+  const p = inst.parts[i]; if (!p) return '';
+  if (p.kind !== 'calc') return /^(work|answer|solve)$/.test(role) ? partAnsHTML(p) : '';
+  const K = bkPart(inst, i), {S, P, fin, ans, unk} = K;
+  const chain = () => { const sym = exprHTML(p.raw.expr), num = exprHTML(p.raw.expr, K.sc, {units:K.units, dec:K.dec}); return {sym, num}; };
+  switch (role){
+    case 'unknown': { const u = p.units ? ` <span class="wk-u">(${texWrap(texUnit(p.units))})</span>` : ''; return unk ? bkLine(unk, texWrap('?') + u) : `<div class="wk-l">?${u}</div>`; }
+    case 'equation': {
+      if (P){ const out = K.rows.map(r => {
+          if (r.k === 'law') return `<div class="wk-l">${solMath(r.src)}</div>`;
+          if (r.k !== 'step' || bkConst(r) || r.conv) return '';
+          const sym = exprHTML(r.src, null, {html:S.symH, alias:S.alias}), lhs = symHTML(S.alias[r.sym] || r.sym);
+          return solPlain(sym) === solPlain(lhs) ? '' : bkLine(lhs, sym); }).join('');
+        if (out) return out; }
+      const c = chain(); return unk ? bkLine(unk, c.sym) : `<div class="wk-l">${c.sym}</div>`;
+    }
+    case 'substitute': {
+      if (P){ const out = K.steps.map(r => { if (bkConst(r)) return '';
+          const num = exprHTML(r.src, S.sc, {units:S.units, dec:S.dec, html:S.numH}), lhs = symHTML(S.alias[r.sym] || r.sym);
+          if (/^\s*[A-Za-z_]\w*\s*$/.test(r.src) && !r.final) return '';
+          return r.final ? bkLine(lhs, num) : bkLine(lhs, num, texWrap(texQty(solNum(r.val, r.dig), r.unit))); }).join('');
+        if (out) return out; }
+      const c = chain(); return unk ? bkLine(unk, c.num) : `<div class="wk-l">${c.num}</div>`;
+    }
+    case 'solve': return fin ? bkLine(symHTML(S.alias[fin.sym] || fin.sym), ans) : unk ? bkLine(unk, ans) : `<div class="wk-l">${texChain(p, inst, {inline:true})}</div>`;
+    case 'answer': return `<div class="wk-l">${ans}</div>`;
+    case 'work': return solPartHTML(inst, i, {idea:false, compact:true}) || texChain(p, inst);
+  }
+  return '';
+}
+function bkForces(inst){
+  const f = inst.keyForces;
+  if (f && f.length) return f.map(x => `<div class="wk-l">${x.lab ? texIdea(esc(x.lab)) : 'Force'} <span class="wk-u">(${esc(x.dir)})</span></div>`).join('');
+  return inst.image && inst.image.svgKey && inst.image.svgKey !== inst.image.svg ? '<div class="wk-l"><i>See the key diagram.</i></div>' : '';
+}
+// What PhysGen writes in a box by itself: each of the box's jobs, for each part it covers
+function boxAutoHTML(inst, roles, pis){
+  const num = inst.type === 'numerical' && Array.isArray(inst.parts);
+  return roles.map(r => {
+    if (r === 'fbd' || r === 'forces') return bkForces(inst);
+    if (r === 'picture') return '';
+    if (!num) return r === 'answer' || r === 'solve' ? `<div class="wk-l">${keyAnswer(inst)}</div>` : r === 'work' ? `<div class="wk-l">${inst.model || keyAnswer(inst)}</div>` : '';
+    if (r === 'given'){ const g = bkGivens(inst, pis); return g ? `<div class="wk-giv">${g}</div>` : ''; }
+    const multi = pis.length > 1;
+    return pis.map(i => { let h = ''; try { h = bkRole(inst, i, r); } catch { h = ''; } return h ? (multi ? `<div class="wk-p"><span class="wk-pl">(${esc(inst.parts[i].label)})</span><div class="wk-pb">${h}</div></div>` : h) : ''; }).join('');
+  }).filter(Boolean).join('');
+}
+// One box on the key: {html, rub, auto}. bk is the printed box ('q.2', 'p1.0'); o.pi keeps only one part's lines (box grading).
+function boxKeyOf(inst, bk, o = {}){
+  const m = /^(q|p\d+)\.(\d+)$/.exec(String(bk || '')); if (!m) return null;
+  const rs = m[1], j = +m[2], list = boxListAt(inst, rs), b = list[j]; if (!b) return null;
+  const set = boxSetName(inst, rs), slot = boxSlotNames(list)[j], E = (inst.boxKeyIn || {})[set] || {}, own = E[slot], roles = boxRole(b);
+  const parts = inst.type === 'numerical' && inst.parts ? inst.parts : [];
+  let pis = rs === 'q' ? parts.map((p, i) => i) : [+rs.slice(1)]; if (o.pi != null && o.pi >= 0) pis = pis.filter(i => i === o.pi);
+  const other = r => r !== b.kind && E[r] && !E[r].none ? E[r] : null; // text typed for a box that does this job in another layout
+  let html;
+  if (own && own.none) html = '';
+  else if (own && own.t) html = `<div class="wk-l wk-own">${own.t}</div>`;
+  else {
+    const one = (r, ps) => { const e = other(r); return e && e.t ? `<div class="wk-l wk-own">${e.t}</div>` : boxAutoHTML(inst, [r], ps); };
+    const steps = roles.filter(r => /^(unknown|equation|substitute|solve|work|answer)$/.test(r));
+    if (pis.length > 1 && steps.length > 1 && !steps.some(r => other(r) && other(r).t)) // "Substitute & solve" for parts (a) and (b): each part's lines stay together
+      html = roles.filter(r => !steps.includes(r)).map(r => one(r, pis)).concat(pis.map(i => { const h = steps.map(r => boxAutoHTML(inst, [r], [i])).join(''); return h ? `<div class="wk-p"><span class="wk-pl">(${esc(parts[i].label)})</span><div class="wk-pb">${h}</div></div>` : ''; })).filter(Boolean).join('');
+    else html = roles.map(r => one(r, pis)).filter(Boolean).join('');
+  }
+  let rub = own && own.r ? own.r : roles.map(r => { const e = other(r); return e && e.r ? e.r : ''; }).filter(Boolean).join(' ');
+  if (!rub && roles.includes('answer')){ const ps = pis.map(i => parts[i]).filter(p => p && p.kind === 'calc');
+    const tl = [...new Set(ps.map(p => tolText(p)))]; // one tolerance, or each part's own
+    if (ps.length) rub = `Correct value${tl.length > 1 ? 's ' + ps.map(p => `(${esc(p.label)}) ${tolText(p).trim().replace(/^\(|\)$/g, '') || 'exact'}`).join(', ') : tl[0]}, with units${ps.some(p => p.roundMode === 'sig') ? ' and sig figs' : ''}`; }
+  return {html, rub, b, set, slot, roles, auto:!(own && (own.t || own.none))};
+}
+// Does part i's answer print in one of its boxes? If not, the key writes it after the part, as the compact key does.
+function bkAnsInBox(inst, i, cfg){
+  const rs = inst.partBoxes || splitParts(inst, cfg) ? 'p' + i : 'q', list = boxListAt(inst, rs);
+  return list.some(b => boxRole(b).some(r => r === 'solve' || r === 'work' || r === 'answer'));
+}
+// Key text laid over the student's writing lines (lead: the label the first line starts with), so the lines keep their size
+const fkOver = (h, lead) => h ? `<div class="fk-ov fk-lines">${lead ? `<span class="fk-ghost" aria-hidden="true">${esc(lead)}</span> ` : ''}<div class="wk">${h}</div></div>` : '';
+const wkStack = (under, over, lead, cls) => over ? `<div class="wk-stack${lead ? ' wk-ex' : ''}${cls ? ' ' + cls : ''}">${under}${fkOver(over, lead)}</div>` : under;
+// A word written on the student's own blank line, without changing its size
+const fkIn = h => `<span class="fk-in">${h}</span>`;
+// Shrink key text that doesn't fit the space it is laid over (preview and print). Text on writing lines first
+// shrinks on the lines, then packs closer than the lines. Past the smallest size it may run past the space.
+function fkFit(root){
+  if (!root || !root.querySelectorAll) return;
+  const over = o => o.scrollHeight > o.clientHeight + 1 || o.scrollWidth > o.clientWidth + 1;
+  const shrink = (o, min) => { let k = 1; o.style.setProperty('--fk', 1); while (k > min && over(o)){ k = Math.round((k - 0.05) * 100) / 100; o.style.setProperty('--fk', k); } };
+  root.querySelectorAll('.fkey .fk-ov').forEach(o => { o.style.removeProperty('--fk'); o.classList.remove('fk-spill', 'fk-tight'); if (!over(o)) return;
+    const lines = o.classList.contains('fk-lines');
+    shrink(o, lines ? 0.8 : 0.6);
+    if (lines && over(o)){ o.classList.add('fk-tight'); shrink(o, 0.55); }
+    if (over(o)) o.classList.add('fk-spill'); });
 }
 const UNIT_NAMES = {N:'newtons', J:'joules', W:'watts', 'm':'meters', 's':'seconds', kg:'kilograms', g:'grams', 'm/s':'meters per second', 'm/s²':'meters per second squared', 'm/s^2':'meters per second squared', 'kg·m/s':'kilogram meters per second', 'N·s':'newton seconds', 'N·m':'newton meters', Pa:'pascals', kPa:'kilopascals', Hz:'hertz', V:'volts', A:'amperes', 'Ω':'ohms', C:'coulombs', K:'kelvins', '°C':'degrees Celsius', '°':'degrees', 'rad/s':'radians per second', 'rad':'radians', 'kg/m³':'kilograms per cubic meter', 'm²':'square meters', 'm³':'cubic meters', 'N/m':'newtons per meter', 'cm':'centimeters', 'km':'kilometers', 'km/h':'kilometers per hour', 'mA':'milliamperes', 'kW':'kilowatts', 'kJ':'kilojoules', 'eV':'electron volts', 'nm':'nanometers', 'dB':'decibels', 'min':'minutes', 'h':'hours', 'L':'liters', 'cal':'calories', 'F':'farads', 'T':'teslas'};
