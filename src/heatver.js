@@ -818,17 +818,18 @@ async function perBuildDialog(opts){
             <label class="tog"><input type="checkbox" id="pb-keys"${o.keys ? ' checked' : ''}><span>Answer keys, after all the tests</span></label>
             <label class="tog"><input type="checkbox" id="pb-sheets"${o.sheets ? ' checked' : ''}><span>Bubble answer sheets</span></label>
             <label class="fld m-0"><span class="help">Makeup copies for each course</span><select class="inp" id="pb-mu" style="width:auto">${[0, 1, 2, 3].map(n => `<option value="${n}"${+o.makeups === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+            <label class="tog"><input type="checkbox" id="pb-duplex"${S.ui.duplex !== false ? ' checked' : ''}><span>Double-sided <span class="help">Each test and cover starts on the front of a sheet</span></span></label>
             <span class="help">Every page carries a code like ${esc(perSlug(Ps[0].p))}-B, so you always know which key to use.</span></fieldset>
         </div></div></div>`,
     onOpen:root => { root.addEventListener('click', e => { const b = e.target.closest('[data-all]'); if (b) $$('.pb-v', root).forEach(x => { x.value = b.dataset.all; }); }); },
     actions:[{label:'Cancel', value:null}, {label:'Build and check', value:'check'}, {label:'Build and print', kind:'primary', value:'print'}].map(a => a.value ? Object.assign(a, {run:root => ({go:a.value,
       on:$$('.pb-on', root).map(x => [x.dataset.p, x.checked]), v:$$('.pb-v', root).map(x => [x.dataset.p, +x.value]), mode:($('input[name="pb-m"]:checked', root) || {}).value || 'scen',
-      loose:$('#pb-loose', root).checked, twai:$('#pb-twai', root).checked, keep:!!($('#pb-keep', root) || {}).checked, o:{cover:$('#pb-cover', root).checked, keys:$('#pb-keys', root).checked, sheets:$('#pb-sheets', root).checked, makeups:+$('#pb-mu', root).value}})}) : a)});
+      loose:$('#pb-loose', root).checked, twai:$('#pb-twai', root).checked, keep:!!($('#pb-keep', root) || {}).checked, o:{cover:$('#pb-cover', root).checked, keys:$('#pb-keys', root).checked, sheets:$('#pb-sheets', root).checked, makeups:+$('#pb-mu', root).value}, duplex:$('#pb-duplex', root).checked})}) : a)});
   if (!r) return;
   if (!r.on.some(([, on]) => on)){ toast('Pick at least one period', 'error'); return; }
   c.perSkip = r.on.filter(([, on]) => !on).map(([p]) => p); if (!c.perSkip.length) delete c.perSkip;
   if (!c.period || c.perHome !== undefined || c.perSkipLv === undefined) c.perSkipLv = lv; // the ticks count for this level
-  c.perVer = Object.fromEntries(r.v.filter(([, n]) => n !== +c.versions)); c.perPrint = r.o; S.ui.perLoose = r.loose;
+  c.perVer = Object.fromEntries(r.v.filter(([, n]) => n !== +c.versions)); c.perPrint = r.o; S.ui.perLoose = r.loose; S.ui.duplex = r.duplex;
   let res = {done:0, short:0};
   if (r.mode === 'nums') res = perAuto('nums');
   else if (r.mode === 'tweak') res = r.keep ? (c.perMode = 'tweak', {done:0, short:0}) : perAuto('tweak');

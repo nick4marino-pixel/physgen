@@ -527,14 +527,22 @@ select.inp{padding-right:28px}
 .pb{position:relative}
 .paper .pb::before{content:'Page break';display:block;font:600 11px Inter,sans-serif;color:#8a94a6;border-top:1.5px dashed #b8c0cc;padding-top:2px;margin:1.2em 0 .6em}
 #print-root{display:none}
+.pblank{display:none} /* a blank back page for double-sided printing (padForDuplex) */
 @media print{
   body{background:#fff}
-  body>*:not(#print-root){display:none !important}
+  body:not(.pr-body)>*:not(#print-root){display:none !important} /* a student practice page prints itself */
   #print-root{display:block}
   .paper{box-shadow:none;margin:0;padding:0;width:auto;min-height:0;break-after:page}
   .paper:last-child{break-after:auto}
   .paper .pb::before{display:none}
   .pb{break-before:page;page-break-before:always}
+  .pblank{display:block;break-before:page;break-after:page;page-break-before:always;page-break-after:always;padding-top:4.2in;text-align:center;font:400 8.5pt Inter,Arial,sans-serif;color:#888}
+  .pblank p{margin:0}
+  .pbrk{break-before:page;page-break-before:always;margin-top:0 !important} /* page breaks fixed by pinPageBreaks */
+  .pbrk-in{margin-top:0 !important} /* top margins a natural break would drop */
+  .paper .pbrk{break-before:page} /* beats a break-before:avoid (.ver-last) */
+  .paper tfoot{display:table-row-group} /* the key's Total comes once, at the end, not at the foot of every page */
+  .paper tr{break-inside:avoid;page-break-inside:avoid} /* a key row stays on one page, as pageColumns measures it */
   .ansline,.blank,.mblank{border-bottom-color:#000}
 }
 @media (max-width:1023px){.paper:not(.mini){transform-origin:top left}}
@@ -801,7 +809,8 @@ html.dk .ref-eq{background:#fff;color:#111}html.dk .ref-eq.off{background:transp
 .paper.sheet.over::after{content:'This page runs past the bottom margin. The printer will split the tall question here.';position:absolute;left:0;right:0;top:calc(var(--ph) - 1px);border-top:2px dashed #d97706;font:600 11px Inter,sans-serif;color:#92400e;padding:2px 8px;background:#fff7ed}
 .paper.mini .pfoot{display:none}
 /* markCopyStarts lays a copy out in page-tall columns to find where the printer ends page 1: the print rules, with column breaks for page breaks */
-.pmeas{box-shadow:none}.pmeas .pfoot,.pmeas .pv-qbar,.pmeas .pv-sb,.pmeas .pb::before{display:none}.pmeas .pb{break-before:column}.pmeas .q.fill{break-after:column}
+.pmeas{box-shadow:none}.pmeas .pfoot,.pmeas .pv-qbar,.pmeas .pv-sb,.pmeas .pb::before{display:none}.pmeas .pb{break-before:column}.pmeas .q.fill{break-after:column}.pmeas tr{break-inside:avoid}.pmeas tfoot{display:table-row-group}.pmeas .pbrk{break-before:column;margin-top:0 !important}.pmeas .pbrk-in{margin-top:0 !important}
+.pmeas .q.fill{border-bottom:0}.pmeas .wbox-grid{break-inside:avoid}.pmeas.scanp svg{width:7.3in} /* the print-only layout rules below and near the end of this file, so the measurement matches print */
 @media print{
   .pfoot{display:none}
   .editable{outline:none !important;background:none !important}

@@ -887,7 +887,7 @@ function tbLevelHTML(){
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', master:'master key for every version', rubric:'worked rubric'}[S.ui.view] || 'exam';
-  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Each student’s missed questions, or ones you pick, with new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]).concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []);
+  const dx = duplexOn(), printItems = [['print-duplex', `${dx ? '✓ ' : ''}Double-sided printing`, dx ? 'On: each copy and cover starts on the front of a sheet' : 'Off: no blank backs between copies'], ['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Each student’s missed questions, or ones you pick, with new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]).concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []);
   $('#toolbar').innerHTML = `${typeof draftStripHTML === 'function' ? draftStripHTML() : ''}<div class="flex flex-wrap gap-2 items-center tbar">
     <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
@@ -982,7 +982,9 @@ function markTallForPrint(){
       paper.appendChild(probe); const H = probe.offsetHeight; paper.removeChild(probe);
       if (H > 150) $$('.q', paper).forEach(q => { const h = q.getBoundingClientRect().height; if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) { q.classList.add('q-tall'); const p0 = q.querySelector(':scope > .q-body > .qpart'); if (p0 && p0.getBoundingClientRect().bottom - q.getBoundingClientRect().top > H - 12) q.classList.add('q-free0'); } }); // a multi-part problem over half a page may break between parts, as on the preview
       paper.classList.remove('measuring'); if (!had) paper.classList.remove('sheet'); });
+    const papers = $$(':scope > .paper', root), counts = duplexOn() && papers.length > 1 ? papers.map(p => [p, pinPageBreaks(p)]) : [];
     markCopyStarts(root);
+    if (counts.length > 1) padForDuplex(counts);
   } catch {}
   if (st == null) root.removeAttribute('style'); else root.setAttribute('style', st);
 }
@@ -997,16 +999,11 @@ function markTallForPrint(){
 function markCopyStarts(root){
   $$('.paper.exam[data-pg]', root).forEach(paper => {
     if (paper === root.querySelector('.paper')) return; // the print job's first page is page 1 already
-    const name = `pv-${paper.dataset.pg}-1`, els = [...paper.querySelectorAll('*')];
+    const own = `pv-${paper.dataset.pg}`, name = own + '-1', els = [...paper.querySelectorAll('*')];
     els.forEach((e, i) => { e.dataset.cpi = i; });
-    const copy = paper.cloneNode(true); copy.classList.add('pmeas'); copy.classList.remove('sheet');
-    const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;width:calc(var(--pw) - var(--pm) * 2);height:calc(var(--ph) - var(--pm) * 2 - .15in)'; // the printed page's content box
-    copy.appendChild(probe); paper.after(copy); const H = probe.offsetHeight, W = probe.offsetWidth; probe.remove();
-    const pick = c => paper.querySelector(`[data-cpi="${c.dataset.cpi}"]`);
-    try { if (!(H > 150 && W > 150)) return;
-      Object.assign(copy.style, {width:`${W}px`, height:`${H}px`, minHeight:'0', padding:'0', margin:'0', columns:`${W}px`, columnGap:'0', columnFill:'auto', overflow:'visible'}); // keeps the paper's own --pf, --ps … settings
-      const x0 = copy.getBoundingClientRect().left, col = r => Math.floor((r.left - x0 + 1) / W);
-      const cols = el => { const rs = [...el.getClientRects()]; return rs.length ? rs.map(col) : null; };
+    const pick = c => paper.querySelector(`[data-cpi="${c.dataset.cpi}"]`), m = pageColumns(paper);
+    try { if (!m) return;
+      const {copy, cols} = m;
       if ([...copy.children].every(c => { const k = cols(c); return !k || Math.max(...k) < 1; })){ paper.style.page = name; return; } // the whole copy fits on one page
       const mark = el => { for (const c of el.children){
         const k = /absolute|fixed/.test(getComputedStyle(c).position) ? null : cols(c); if (!k) continue;
@@ -1015,14 +1012,131 @@ function markCopyStarts(root){
           if (c.classList.contains('sec-cols')){ const on1 = [...c.children].filter(q => { const kq = cols(q); return kq && Math.max(...kq) < 1; });
             const real = pick(c); if (on1.length){ const part = real.cloneNode(false); part.removeAttribute('data-cpi'); part.style.page = name; on1.forEach(q => part.appendChild(pick(q))); real.before(part); }
             const nx = real.firstElementChild; if (nx) nx.style.marginTop = '0'; return; }
-          mark(c); return; }
+          if (/^(block|flow-root|list-item)$/.test(getComputedStyle(c).display)){ mark(c); return; }
+          pick(c).style.page = name; rest(c); return; } // a question is a flex box, whose page name comes from its first item (the number), not from the pieces of its body; left unnamed it forces a break before it and page 1 holds only the header. Name the whole box, and give what goes on to page 2 the copy's own name back
         pick(c).style.marginTop = '0'; return; } }; // the page breaks before c: like a natural break, no gap at the top of page 2
+      const rest = el => { for (const c of el.children){ const k = /absolute|fixed/.test(getComputedStyle(c).position) ? null : cols(c); if (!k) continue;
+        if (Math.min(...k) >= 1) pick(c).style.page = own;
+        else if (Math.max(...k) >= 1){ if ([...c.children].some(x => { const kx = cols(x); return kx && Math.max(...kx) >= 1; })) rest(c); else pick(c).style.alignSelf = 'flex-start'; } } }; // the question number, stretched to the question's height, would carry page 1's name onto page 2
       mark(copy);
-    } finally { copy.remove(); els.forEach(e => { delete e.dataset.cpi; }); }
+    } finally { if (m) m.copy.remove(); els.forEach(e => { delete e.dataset.cpi; }); }
   });
 }
-function doPrint(html, vers){
-  setPageStyle(vers); $('#print-root').innerHTML = html; markTallForPrint(); printTitle();
+// Lays a clone of a printed paper out in columns one page tall, next to it (the browser breaks columns by the
+// same rules as pages, and .pmeas turns the print-only rules on). cols(el) gives the page, from 0, that each
+// piece of el lands on. The caller takes the clone out again. Null when the page size can't be read.
+function pageColumns(paper, slack = 0){
+  const copy = paper.cloneNode(true); copy.classList.add('pmeas'); copy.classList.remove('sheet');
+  const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;width:calc(var(--pw) - var(--pm) * 2);height:calc(var(--ph) - var(--pm) * 2 - .15in)'; // the printed page's content box
+  copy.appendChild(probe); paper.after(copy); const pr = probe.getBoundingClientRect(), H = pr.height, W = pr.width; probe.remove(); // exact, not rounded to whole pixels: a page 926.4px tall holds what 926px would push over
+  if (!(H > 150 && W > 150)){ copy.remove(); return null; }
+  Object.assign(copy.style, {width:`${W}px`, height:`${H - slack}px`, minHeight:'0', padding:'0', margin:'0', columns:`${W}px`, columnGap:'0', columnFill:'auto', overflow:'visible'}); // keeps the paper's own --pf, --ps … settings
+  const x0 = copy.getBoundingClientRect().left, col = r => Math.floor((r.left - x0 + 1) / W);
+  const cols = el => { const rs = [...el.getClientRects()]; return rs.length ? rs.map(col) : null; };
+  repeatTableParts(copy, col);
+  return {copy, col, cols};
+}
+// A printed table repeats its <thead> at the top of every page it spans (an answer key's "# Question Answer Pts")
+// and a table-footer-group <tfoot> at the foot of each; columns repeat neither. (Print shows a paper's <tfoot> as
+// plain rows, so the key's "Total" comes once, at the end.) So at each place the clone's table breaks to a new column,
+// add an empty row as tall as any footer at the end of the column (backing up a row at a time, as the printer
+// does, until it fits) and one as tall as the header at the top of the next, so the clone breaks where print does.
+function repeatTableParts(copy, col){
+  for (const t of copy.querySelectorAll('table')){
+    const fh = t.tFoot && getComputedStyle(t.tFoot).display === 'table-footer-group' ? t.tFoot.getBoundingClientRect().height : 0, hh = t.tHead ? t.tHead.getBoundingClientRect().height : 0;
+    if (!(fh > 0.5 || hh > 0.5)) continue;
+    const fill = (h, brk) => { const tr = document.createElement('tr'); tr.className = 'pmeas-rep'; tr.innerHTML = `<td colspan="99" style="height:${h}px;padding:0;border:0"></td>`; if (brk) tr.style.breakBefore = 'column'; return tr; };
+    const first = r => { const rs = r.getClientRects(); return rs.length ? col(rs[0]) : null; }, last = r => { const rs = r.getClientRects(); return rs.length ? col(rs[rs.length - 1]) : null; };
+    const rows = [...t.tBodies].concat(fh ? [] : [...(t.tFoot ? [t.tFoot] : [])]).flatMap(b => [...b.rows]);
+    rows.forEach((r, i) => { if (i && r.classList.contains('pbrk')){ r.classList.remove('pbrk'); if (fh > 0.5) r.before(fill(fh)); r.before(fill(hh > 0.5 ? hh : 0.01, true)); } }); // a break pinPageBreaks fixed
+    for (let i = 1, guard = 0; i < rows.length && guard < 500; i++, guard++){
+      if ((rows[i].previousElementSibling || {}).className === 'pmeas-rep') continue; // a fixed break, filled above
+      const pc = last(rows[i - 1]), c = first(rows[i]); if (pc == null || c == null || c <= pc) continue;
+      let j = i, F = null;
+      if (fh > 0.5){ F = fill(fh); rows[j].before(F); while (j > 1 && last(F) > pc){ j--; rows[j].before(F); } } // the footer has to fit on the page the rows break from
+      const Hd = fill(hh > 0.5 ? hh : 0.01, true); (F ? F.after(Hd) : rows[j].before(Hd));
+      i = j; }
+  }
+}
+// How many pages a paper prints on: the last column anything with height lands in, plus one. 0 if unknown.
+function printedPages(paper){
+  const m = pageColumns(paper); if (!m) return 0;
+  try { let n = 0;
+    const walk = el => { for (const c of el.children){ if (/absolute|fixed/.test(getComputedStyle(c).position)) continue;
+      for (const r of c.getClientRects()) if (r.height > 0.5) n = Math.max(n, m.col(r));
+      walk(c); } };
+    walk(m.copy); return n + 1;
+  } finally { m.copy.remove(); }
+}
+// Fixes where a paper's pages break and returns how many pages it prints on (0 if unknown), for padForDuplex.
+// The clone is laid out in columns 2px shorter than the page, and every place a column starts on a new piece
+// of the paper (a question, a part of a tall question, a key row) gets .pbrk: a forced page break there in print.
+// So the printer breaks exactly where the clone did and can't fit an extra line or question onto a page by a
+// fraction of a pixel (it lays out text a hair differently from the screen); the 2px leaves room for that.
+// Breaks inside something that can't take a forced break (a line of text, a two-column section) stay natural.
+function pinPageBreaks(paper){
+  const els = [...paper.querySelectorAll('*')]; els.forEach((e, i) => { e.dataset.bpi = i; });
+  const m = pageColumns(paper, 2);
+  try { if (!m) return 0;
+    const pick = c => c.dataset.bpi == null ? null : paper.querySelector(`[data-bpi="${c.dataset.bpi}"]`);
+    const flow = c => { const cs = getComputedStyle(c); return /^(block|flow-root|list-item|table|table-row-group)$/.test(cs.display) && cs.columnCount === 'auto' && cs.columnWidth === 'auto' && !c.classList.contains('sec-cols'); };
+    const skip = c => c.classList.contains('pmeas-rep') || /absolute|fixed/.test(getComputedStyle(c).position);
+    // At a natural break the browser drops the top margins that touch it; after a forced break it keeps them. So the
+    // margins that collapse into the top of a pinned piece (its first child's, that child's first child's, ...) go to 0
+    // (.pbrk-in), or a question that just fit the measured page would be pushed down and split in print.
+    const lead = c => { for (let e = c; ; ){ const cs = getComputedStyle(e); if (parseFloat(cs.paddingTop) || parseFloat(cs.borderTopWidth) || !flow(e)) return;
+      e = [...e.children].find(x => !skip(x) && getComputedStyle(x).display !== 'none'); if (!e) return; const r = pick(e); if (r) r.classList.add('pbrk-in'); } };
+    // Something that must not start a page (the version letter after the last question) goes over with the piece before it,
+    // when that piece shares its page with something else; otherwise it gets the break itself.
+    const withPrev = (c, col) => { const s = c.previousElementSibling; if (!s || skip(s) || !flow(s)) return null;
+      const kids = [...s.children].filter(x => !skip(x) && m.cols(x)), L = kids[kids.length - 1], P = kids[kids.length - 2]; if (!L || !P) return null;
+      const kl = m.cols(L), kp = m.cols(P); return Math.min(...kl) === col && Math.max(...kl) === col && Math.max(...kp) === col ? L : null; };
+    const pin = el => { let prev = null;
+      for (const c of el.children){ if (skip(c)) continue;
+        const k = m.cols(c); if (!k) continue; const lo = Math.min(...k), hi = Math.max(...k);
+        if (prev != null && lo > prev){ const r0 = /^T(HEAD|BODY|FOOT)$/.test(c.tagName) && [...c.rows].find(x => !x.classList.contains('pmeas-rep')), t = (getComputedStyle(c).breakBefore === 'avoid' && withPrev(c, prev)) || r0 || c, r = pick(t); if (r){ r.classList.add('pbrk'); lead(t); } } // a row group breaks before its first row
+        if (hi > lo && flow(c)) pin(c);
+        prev = hi; } };
+    pin(m.copy);
+  } finally { if (m) m.copy.remove(); els.forEach(e => { delete e.dataset.bpi; }); }
+  return printedPages(paper); // counted again with the breaks in place, at the page's full height, as the printer lays it out
+}
+// Double-sided printing (on unless the teacher turns it off in the Print menu): every paper in a print job
+// (a student copy, a period's cover sheet, a key, an answer sheet) starts on the front of a new sheet.
+// Why the fronts line up: the job's first paper starts on page 1, and every paper starts on a new page
+// (.paper breaks after itself). A paper that prints on an odd number of pages gets one blank page after it,
+// so every paper fills an even number of pages and the next one starts on an odd page, a front.
+// The page counts come from pinPageBreaks, which lays each paper out by the printer's own breaking rules and
+// then forces the printer to break where it did, measured before markCopyStarts names each copy's page 1
+// (that name only forces a break where page 1 ends anyway).
+// The blank page has no page name, so it takes the plain @page: no footer, no page number, no version code.
+// Each copy's numbers still start at 1 on its own page 1, so blanks never count toward a copy's pages.
+const duplexOn = () => S.ui.duplex !== false;
+// Teacher papers (keys, rubrics, answer sheet keys) in a row print back to back, to save paper: the run starts on a
+// front and the next student paper does too, but a one-page key may have the next key on its back.
+const TEACHER_PAPER = '.key,.rubric,.sheetkey';
+function padForDuplex(counts){
+  let run = 0; // pages since the last front
+  counts.forEach(([paper, n], i) => { run += n; if (i === counts.length - 1) return;
+    if (paper.matches(TEACHER_PAPER) && counts[i + 1][0].matches(TEACHER_PAPER)) return;
+    if (run % 2){ const b = document.createElement('div'); b.className = 'pblank'; b.innerHTML = '<p>This page is intentionally blank.</p>'; paper.after(b); }
+    run = 0; });
+}
+// Page counts (markTallForPrint) need the final layout: wait for the job's pictures and fonts first, or a teacher's
+// uploaded picture that hasn't loaded yet measures 0 tall and the blank backs go in the wrong places.
+// Gives up waiting after a few seconds, so a broken picture never stops a print.
+function printReady(root){
+  const imgs = [...root.querySelectorAll('img')].map(im => (im.complete && im.naturalWidth ? Promise.resolve() : im.decode ? im.decode() : new Promise(r => { im.onload = im.onerror = r; })).catch(() => {}));
+  const fonts = document.fonts && document.fonts.ready ? document.fonts.ready.catch(() => {}) : Promise.resolve();
+  return Promise.race([Promise.all(imgs.concat(fonts)), new Promise(r => setTimeout(r, 4000))]);
+}
+let printJob = 0;
+async function doPrint(html, vers){
+  const job = ++printJob, root = $('#print-root');
+  setPageStyle(vers); root.innerHTML = html; printTitle(); // before any wait: some callers swap S.config only around this call
+  if (root.querySelector('img')) await printReady(root);
+  if (job !== printJob) return; // a newer print took over
+  markTallForPrint();
   if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open the HTML file in your browser to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here. Open the HTML file directly in your browser.', 'error'); } }, 60);
 }
@@ -1235,6 +1349,7 @@ const ACT = {
   'preset-starters':() => { const names = new Set(S.presets.map(p => p.name)); const add = starterPresets(S.bank).filter(p => !names.has(p.name)); S.presets.push(...add); saveSoon(); renderCfg(); toast(add.length ? `Added ${add.length} starter preset${add.length === 1 ? '' : 's'}` : 'Starter presets are already here'); },
   'gen-focus':() => { const st = paneState('gen'); st.hide = !st.hide; applyPanes(); renderToolbar(); saveSoon(); },
   'gen-style':() => { const st = paneState('gen'); st.hide = false; S.ui.tab = 'layout'; applyPanes(); renderCfg(); renderToolbar(); saveSoon(); const cp = $('#cfg-panel'); if (cp) cp.scrollTop = 0; const f = $('#cfg-panel select'); if (f) f.focus(); },
+  'print-duplex':() => { S.ui.duplex = !duplexOn(); saveSoon(); renderToolbar(); if (S.ui.ws === 'lib') renderLib(); toast(S.ui.duplex ? 'Double-sided printing on. Each copy starts on the front of a sheet; blank backs are added where needed.' : 'Double-sided printing off. Copies follow one another with no blank pages.', 'success'); },
   'print-scope':b => { S.ui.printScope = b.dataset.scope; saveSoon(); ACT['print-all'](); },
   'give-test':() => giveTestDialog(),
   'reset-layout':() => { S.config.preview = defaultPreview(); S.config.vis = defaultVis(); afterCfgChange(false); toast('Look reset'); },
@@ -1392,6 +1507,7 @@ document.addEventListener('change', e => {
   if (el.id === 'g-roster'){ S.ui.groster = el.value; saveSoon(); renderGrade(); return; }
   if (el.id === 'g-test'){ switchGradeTest(el.value); return; }
   if (el.id === 'lib-print-scope'){ S.ui.libScope = el.value; saveSoon(); return; }
+  if (el.id === 'lib-duplex'){ S.ui.duplex = el.checked; saveSoon(); return; }
   if (el.id === 'print-scope'){ S.ui.printScope = el.value; saveSoon(); return; }
   if (el.id === 'tb-level'){ setCourseLevel(el.value); return; }
   if (el.id === 'sheet-key'){ S.ui.sheetKey = el.checked; saveSoon(); renderPreview(); return; }
@@ -2726,7 +2842,7 @@ function renderLib(){
     main.innerHTML = h; return;
   }
   h += `<div class="flex gap-2 flex-wrap items-center"><button class="btn primary" data-act="lib-open">Open in generator</button><button class="btn" data-act="lib-copy">Edit a copy</button><button class="btn" data-act="lib-grade">Grade</button><button class="btn" data-act="hist-retake" data-i="${S.history.indexOf(e)}">Make a retake</button>
-    <span class="flex gap-2 items-center ml-auto"><select class="inp" id="lib-print-scope" style="min-height:34px;padding:3px 8px;font-size:13.5px;width:auto">${[['exams+keys','Exams + keys'],['exams+sheets','Exams + answer sheets'],['exams','Exams'],['keys','Keys'],['rubrics','Rubrics'],['sheets','Answer sheets']].map(([k, l]) => `<option value="${k}"${(S.ui.libScope || 'exams+keys') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn" data-act="lib-print">Print</button><button class="btn icon ghost del-ico" data-act="hist-del" data-i="${S.history.indexOf(e)}" aria-label="Delete this test from the library" title="Delete this test">${ico('trash', 16)}</button></span></div></div></div>`;
+    <span class="flex gap-2 items-center ml-auto"><select class="inp" id="lib-print-scope" style="min-height:34px;padding:3px 8px;font-size:13.5px;width:auto">${[['exams+keys','Exams + keys'],['exams+sheets','Exams + answer sheets'],['exams','Exams'],['keys','Keys'],['rubrics','Rubrics'],['sheets','Answer sheets']].map(([k, l]) => `<option value="${k}"${(S.ui.libScope || 'exams+keys') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><label class="tog help" title="Each copy starts on the front of a sheet. Blank backs are added where needed; keys print back to back."><input type="checkbox" id="lib-duplex"${duplexOn() ? ' checked' : ''}> Double-sided</label><button class="btn" data-act="lib-print">Print</button><button class="btn icon ghost del-ico" data-act="hist-del" data-i="${S.history.indexOf(e)}" aria-label="Delete this test from the library" title="Delete this test">${ico('trash', 16)}</button></span></div></div></div>`;
   const gs = libGradeSummary(e);
   h += `<div class="card"><div class="card-h py-2"><span>Grades</span>${gs.length ? '<button class="btn sm" data-act="lib-grade">Open in Grading</button>' : ''}</div><div class="card-b">${gs.length ? `<div class="grid sm:grid-cols-3 gap-2">${gs.map(g => `<div class="boxrow"><b>Version ${g.letter}</b><span>${g.n} student${g.n === 1 ? '' : 's'} · average ${fmtNum(Math.round(g.avg * 10) / 10)} / ${fmtNum(g.total)} (${g.total ? Math.round(g.avg / g.total * 100) : 0}%)</span></div>`).join('')}</div>` : '<p class="help m-0">No grades yet. Use Grade to enter student answers; they stay attached to this test.</p>'}</div></div>`;
   const gens = libGens(e), pv = gens.find(v => v.letter === S.ui.libVer) || gens[0];
