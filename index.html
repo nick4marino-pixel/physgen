@@ -21764,7 +21764,9 @@ function practiceRun(data, root){
   root.addEventListener('drop', e => { const li = e.target.closest && e.target.closest('.pr-rk'); if (!li || !rkDrag || !cur) return; e.preventDefault(); const o = (cur.rk || rankOrder(cur.inst)).slice(), from = o.indexOf(rkDrag), to = o.indexOf(li.dataset.l); rkDrag = ''; if (from < 0 || to < 0 || from === to) return render(); o.splice(to, 0, o.splice(from, 1)[0]); cur.rk = o; snap(); render(); });
   root.addEventListener('submit', e => { e.preventDefault();
     if (e.target.dataset.f === 'group'){ const raw = $('#pr-gc').value.trim().toUpperCase().replace(/\s+/g, ' '), c = gNorm(raw); if (c.length < 3){ $('#pr-gerr').textContent = 'Use at least 3 letters or numbers, the same ones everyone in your group types.'; $('#pr-gc').focus(); return; } st.gcode = c; st.gshow = raw.slice(0, 24); st.mode = 'group'; save(); gOpen(gRec().k); return; }
-    if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '), pe = $('#pr-per'); if (v.length < 2) return; if (pe && !PERS.includes(pe.value)){ pe.focus(); return; } st.name = v; if (pe) st.per = pe.value; st.started = st.started || new Date().toISOString(); save(); render(); return; }
+    if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '), pe = $('#pr-per'); if (v.length < 2) return; if (pe && !PERS.includes(pe.value)){ pe.focus(); return; } st.name = v; if (pe) st.per = pe.value; st.started = st.started || new Date().toISOString(); save();
+      // one press starts work: go straight to the first problem (or the open one) instead of a second start screen
+      if (view || cur || GROUP_OK && st.mode === 'group' || !items.length) render(); else { next(false); if (!cur) render(); } return; }
     const ae = document.activeElement; if (cur && multiPart(cur.inst) && cur.inst.parts.length > 1 && ae && (ae.classList.contains('pr-in') || ae.type === 'radio') && ae.dataset.i != null){ checkParts([+ae.dataset.i]); return; }
     if (document.activeElement && document.activeElement.classList.contains('pr-eqin')){ eqCheck(); return; }
     check(); });
