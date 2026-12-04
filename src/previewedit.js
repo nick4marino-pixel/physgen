@@ -82,6 +82,7 @@ function decoratePreview(){
   wbDecorate(wrap);
   figDecorate(wrap);
   ieDecorate(wrap);
+  bpDecorate(wrap);
   fitPaper();
 }
 // Editor buttons (add a part, move a box, pick a layout…) run against the draft, then the editor redraws with focus kept in place
@@ -961,3 +962,29 @@ Object.assign(ACT, {
     if (st){ st.scrollIntoView({block:'center'}); ieOpen(st); } else { IE.isNew = false; toast(S.config.manualOrder ? 'Question added' : 'Question added. Turn on Keep my order to place it exactly.', 'success'); }
   }
 });
+/* ---------- A box's points, typed right where they show on the box ---------- */
+function bpDecorate(wrap){
+  if (!wrap || S.ui.view !== 'exam') return;
+  $$('.pv-q .wbox[data-bk]', wrap).forEach(box => {
+    const lab = $(':scope > .g-lab', box); if (!lab) return; const p = $('.g-pts', lab);
+    if (p){ p.classList.add('bp-edit'); p.tabIndex = 0; p.setAttribute('role', 'button'); p.title = 'Click to change this box’s points'; }
+    else if (!$('.bp-add', lab)) lab.insertAdjacentHTML('beforeend', ' <button type="button" class="bp-add" title="Give this box points">+ pts</button>');
+  });
+  if (BP.inp && !BP.inp.isConnected){ const box = wbBox(BP.id, BP.bk), t = box && $('.bp-edit, .bp-add', box); const v = BP.inp.value; BP.inp = null; if (t) bpOpen(t, v); } // the page redrew while typing: keep the box open
+}
+const BP = {inp:null, id:'', bk:''};
+function bpOpen(el, typed){
+  const w = wbWhere(el); if (!w || w.j == null) return; const list = wbList(w.id, w.k), b = list[w.j]; if (!b) return;
+  const inp = document.createElement('input'); inp.type = 'number'; inp.min = '0'; inp.step = 'any'; inp.inputMode = 'decimal'; inp.className = 'bp-in'; inp.value = b.pts != null && b.pts !== '' ? b.pts : ''; inp.placeholder = 'pts'; inp.setAttribute('aria-label', `Points for the ${b.label || ''} box`);
+  if (typed != null) inp.value = typed;
+  el.replaceWith(inp); inp.focus(); if (typed == null) inp.select(); Object.assign(BP, {inp, id:w.id, bk:w.k + '.' + w.j});
+  let done = false;
+  const finish = save => { if (done || !inp.isConnected) return; done = true; BP.inp = null;
+    if (save){ const v = ptpRead(inp); if (v === null){ toast('Type a number of points, 0 or more', 'error'); renderPreview(); return; }
+      const l2 = wbList(w.id, w.k), b2 = l2[w.j]; if (b2){ if (v === '' || v === 0) delete b2.pts; else b2.pts = v; wbStore(w.id, w.k, l2); pkTrayRefresh(); wbSay(v === '' || v === 0 ? 'Box points cleared' : `Box worth ${fmtNum(v)} points`); return; } }
+    renderPreview(); };
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); finish(true); } else if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); finish(false); } });
+  inp.addEventListener('blur', () => finish(true));
+}
+document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('#preview .bp-edit, #preview .bp-add'); if (!t) return; e.preventDefault(); e.stopPropagation(); bpOpen(t); }, true);
+document.addEventListener('keydown', e => { const t = e.target; if ((e.key === 'Enter' || e.key === ' ') && t.classList && t.classList.contains('bp-edit')){ e.preventDefault(); bpOpen(t); } });
