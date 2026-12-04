@@ -335,25 +335,28 @@ async function bxEditReasons(){
 }
 
 /* ----- Report: where points were lost, by kind of box ----- */
-function bxReport(){
+function bxReport(by){
   const rows = new Map(), why = new Map(); let n = 0;
+  const lessonOf = it => { const q = S.bank.find(x => x.id === it.id) || it; return qLesson(q) ? `${q.topic || 'General'} · ${qLesson(q)}` : `${q.topic || 'General'} · No lesson`; };
   bxPapers().forEach(x => { if (!bxHas(x.st)) return; n++;
     gradeItems(x.v).forEach(it => { const r = x.st.bx && x.st.bx[it.num]; if (!r) return;
-      bxSteps(it).forEach((s, i) => { if (r.s[i] == null) return; const k = bxKind(s.label), o = rows.get(k) || {k, pos:0, got:0, qs:new Set()};
+      bxSteps(it).forEach((s, i) => { if (r.s[i] == null) return; const k = by === 'lesson' ? lessonOf(it) : bxKind(s.label), o = rows.get(k) || {k, pos:0, got:0, qs:new Set()};
         o.pos += s.pts; o.got += +r.s[i] || 0; o.qs.add(it.num); rows.set(k, o);
         (r.why[i] || []).forEach(t => why.set(t, (why.get(t) || 0) + 1)); }); }); });
   const L = [...rows.values()].map(o => Object.assign(o, {lost:o.pos - o.got, pct:o.pos ? o.got / o.pos : 1})).sort((a, b) => a.pct - b.pct);
   const W = [...why.entries()].sort((a, b) => b[1] - a[1]);
   return {n, rows:L, why:W};
 }
-function bxReportHTML(){
-  const R = bxReport(); if (!R.n) return `<p class="m-0">No papers have box scores yet. Grade a few with Grade papers, then check here.</p>`;
+function bxReportHTML(by){
+  const R = bxReport(by); if (!R.n) return `<p class="m-0">No papers have box scores yet. Grade a few with Grade papers, then check here.</p>`;
   const scope = BX.groups.map(g => g.label).filter(Boolean).join(', ');
-  return `<p class="help m-0 mb-2">${R.n} paper${R.n === 1 ? '' : 's'}${scope ? ` from ${esc(scope)}` : ''}. Lowest first: these are the skills to reteach.</p>
-    <table class="bx-rt"><thead><tr><th>Kind of box</th><th>Earned</th><th>Points lost</th><th>Questions</th></tr></thead><tbody>${R.rows.map(o => `<tr><td>${esc(o.k)}</td><td><span class="bx-bar"><i style="width:${Math.round(o.pct * 100)}%"></i></span> ${Math.round(o.pct * 100)}%</td><td>${fmtNum(bxR2(o.lost))} of ${fmtNum(bxR2(o.pos))}</td><td>${[...o.qs].sort((a, b) => a - b).join(', ')}</td></tr>`).join('')}</tbody></table>
+  return `<p class="help m-0 mb-2">${R.n} paper${R.n === 1 ? '' : 's'}${scope ? ` from ${esc(scope)}` : ''}. Lowest first: these are the ${by === 'lesson' ? 'lessons' : 'skills'} to reteach.</p>
+    <div class="seg mb-2" role="group" aria-label="Group by">${[['', 'By kind of box'], ['lesson', 'By lesson']].map(([v, l]) => `<button type="button" data-bxby="${v}" aria-pressed="${(by || '') === v}">${l}</button>`).join('')}</div>
+    <table class="bx-rt"><thead><tr><th>${by === 'lesson' ? 'Lesson' : 'Kind of box'}</th><th>Earned</th><th>Points lost</th><th>Questions</th></tr></thead><tbody>${R.rows.map(o => `<tr><td>${esc(o.k)}</td><td><span class="bx-bar"><i style="width:${Math.round(o.pct * 100)}%"></i></span> ${Math.round(o.pct * 100)}%</td><td>${fmtNum(bxR2(o.lost))} of ${fmtNum(bxR2(o.pos))}</td><td>${[...o.qs].sort((a, b) => a - b).join(', ')}</td></tr>`).join('')}</tbody></table>
     ${R.why.length ? `<h4 class="bx-rh">Most common reasons</h4><ol class="bx-rw">${R.why.slice(0, 8).map(([t, c]) => `<li>${esc(t)} <b>${c}</b></li>`).join('')}</ol>` : ''}`;
 }
-function bxReportOpen(){ if (!BX.groups.length) bxLoad(); modal({title:'Where points were lost', wide:true, body:bxReportHTML(), actions:[{label:'Close', kind:'primary', value:true}]}).then(() => { if (BX.open) bxFocus(); }); }
+function bxReportOpen(){ if (!BX.groups.length) bxLoad(); modal({title:'Where points were lost', wide:true, body:`<div id="bx-rep">${bxReportHTML(S.ui.bxBy || '')}</div>`,
+  onOpen:root => root.addEventListener('click', e => { const b = e.target.closest('[data-bxby]'); if (!b) return; S.ui.bxBy = b.dataset.bxby; saveSoon(); $('#bx-rep', root).innerHTML = bxReportHTML(S.ui.bxBy); }), actions:[{label:'Close', kind:'primary', value:true}]}).then(() => { if (BX.open) bxFocus(); }); }
 
 /* ----- Feedback pages: one per student, every box with what they earned and why ----- */
 function bxFeedbackHTML(x){

@@ -2706,6 +2706,9 @@ html.dk .linkbtn{color:#64a8ff}
 .setup-also{line-height:1.9}
 @media print{html,body,html.dk,html.dk body{background:#fff!important}}
 .dn-units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.lsn-pick{display:flex;flex-direction:column;padding-left:25px;margin:-2px 0 4px}.lsn-pick .tog{min-height:26px}
+.lsn-u:not(:has(> label input:checked)) > .lsn-pick{display:none}
+.pp-stem{display:block;font-size:12.5px;color:var(--muted,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (min-width:900px){.dn-units{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .dn-u{align-items:flex-start;min-height:30px;padding:3px 0;font-size:13.5px;line-height:1.3}
 .dn-u input{margin-top:2px;flex:none}
@@ -6664,6 +6667,96 @@ const STEELS = [["3.1.9-12.A","Life Science","","Construct an explanation based 
 ["3.5.9-12.OO","Technology and Engineering","","Use project management tools, strategies, and processes in planning, organizing, and controlling work.",""],
 ["3.5.9-12.PP","Technology and Engineering","","Demonstrate the use of conceptual, graphical, virtual, mathematical, and physical modeling to identify conflicting considerations before the entire system is developed and to aid in design decision making.",""],
 ["3.5.9-12.QQ","Technology and Engineering","","Implement quality control as a planned process to ensure that a product, service, or system meets established criteria.",""]];
+
+/* Lessons inside a unit. A unit (a question's topic) is a few weeks; a lesson is one or two days of it.
+   The built-in questions get their lesson from the map below by question id, looked up when it is needed, so a bank
+   made before lessons existed has them too. A teacher's own choice (q.lesson, set in the question editor) always wins,
+   and an empty q.lesson means "no lesson". Questions that use two lessons get the later one. */
+function unitLessons(){
+  return {
+    'Kinematics':['Position and displacement', 'Speed and velocity', 'Acceleration', 'Motion graphs', 'Free fall'],
+    'Forces & Dynamics':['Newton’s first law', 'Newton’s second law', 'Newton’s third law', 'Weight and normal force', 'Friction', 'Inclined planes'],
+    'Work & Energy':['Work', 'Kinetic energy and the work-energy theorem', 'Potential energy', 'Conservation of energy', 'Power and efficiency'],
+    'Momentum':['Momentum and impulse', 'Conservation of momentum', 'Collisions'],
+  };
+}
+function lessonIdLists(){
+  return {
+    'Work':['tb-energy-1', 'tb-energy-6', 'tb-energy-8', 'tb-energy-15', 'tb-energy-23', 'wk-7-1a', 'wk-7-1b', 'wk-7-3b'],
+    'Kinetic energy and the work-energy theorem':['q_energy_rank', 's-tf-ke', 'tb-energy-2', 'tb-energy-12', 'tb-energy-22', 'wk-7-2a', 'xb-energy-kinetic-energy-of-a-meteor',
+      'xb-energy-braking-force-from-energy', 'xb-energy-kinetic-energy-is-never-negative', 'gx-energy-graph-kinetic-energy-and-speed-squared'],
+    'Potential energy':['n-spring', 'tb-energy-9', 'wk-7-3a', 'wk-8-2a'],
+    'Conservation of energy':['s-coaster', 'tb-energy-3', 'tb-energy-5', 'tb-energy-7', 'tb-energy-10', 'tb-energy-14', 'tb-energy-16', 'tb-energy-18', 'tb-energy-20', 'tb-energy-21',
+      'wk-8-1a', 'wk-8-3a', 'wk-8-4a', 'wk-8-5a', 'xb-energy-bungee-jump', 'xb-energy-pole-vault', 'xb-energy-burning-off-a-snack', 'xb-energy-spring-gun-fired-straight-up',
+      'xb-energy-loop-the-loop', 'xb-energy-twice-the-drop-height', 'draft-3.2.9-12.P-0', 'draft-3.2.9-12.P-1'],
+    'Power and efficiency':['tb-energy-4', 'tb-energy-11', 'tb-energy-13', 'tb-energy-17', 'tb-energy-19', 'wk-7-4a', 'xb-energy-hydroelectric-dam', 'xb-energy-efficiency-of-a-light-bulb',
+      'xb-energy-power-of-a-cyclist', 'xb-energy-escalator-power', 'draft-3.2.9-12.O-0', 'draft-3.2.9-12.Q-0', 'draft-3.2.9-12.Q-1'],
+  };
+}
+var LESSON_BY_ID = null, LESSON_UNITS = null;
+function lessonById(id){
+  if (!LESSON_BY_ID){ LESSON_BY_ID = {}; const L = lessonIdLists(); Object.keys(L).forEach(l => L[l].forEach(x => { LESSON_BY_ID[x] = l; })); }
+  return id ? LESSON_BY_ID[id] || '' : '';
+}
+// The lesson a question belongs to ('' for none). Tweaks and practice twins follow the question they came from.
+function qLesson(q){
+  if (!q) return '';
+  if (typeof q.lesson === 'string') return q.lesson.trim();
+  const l = lessonById(q.id) || lessonById(q.srcId) || lessonById(q.twistOf) || lessonById(q.twinOf) || lessonById(q.family) || '';
+  // a built-in lesson only counts while the question is still in that lesson's unit
+  return l && ((LESSON_UNITS || (LESSON_UNITS = unitLessons()))[q.topic || 'General'] || []).includes(l) ? l : '';
+}
+// The lessons of a unit, in teaching order: the built-in list first, then any lessons the teacher typed
+function lessonsOf(unit, pool){
+  const base = unitLessons()[unit] || [], extra = [];
+  (pool || []).forEach(q => { if ((q.topic || 'General') !== unit) return; const l = qLesson(q); if (l && !base.includes(l) && !extra.includes(l)) extra.push(l); });
+  return base.concat(extra.sort());
+}
+function lessonRank(unit, l){ const i = (unitLessons()[unit] || []).indexOf(l); return !l ? 999 : i < 0 ? 500 : i; }
+// Shuffle-friendly spread: take one question from each lesson in turn, so a short list still covers the unit
+function lessonSpread(list){
+  const lanes = new Map(); list.forEach(q => { const k = (q.topic || 'General') + '|' + qLesson(q); if (!lanes.has(k)) lanes.set(k, []); lanes.get(k).push(q); });
+  const L = [...lanes.values()], out = [];
+  while (L.some(a => a.length)) L.forEach(a => { if (a.length) out.push(a.shift()); });
+  return out;
+}
+// One line of a question's text for a picker row: tags stripped, each {variable} shown with a middle value
+function qStemLine(q, max){
+  max = max || 130;
+  const vars = {}; (q.vars || []).forEach(v => { if (!v || !v.name) return;
+    if (Array.isArray(v.words) && v.words.length) { vars[v.name] = String(v.words[0]); return; }
+    const a = +v.min, b = +v.max, st = +v.step;
+    if (!isFinite(a)) { vars[v.name] = v.name; return; }
+    let x = isFinite(b) && b > a ? (st > 0 ? a + st * Math.floor((b - a) / st / 2) : (a + b) / 2) : a;
+    vars[v.name] = String(+x.toPrecision(4)); });
+  let s = String(q.stem || '').replace(/<[^>]+>/g, ' ').replace(/\[\[([\s\S]*?)\]\]/g, '___')
+    .replace(/\{=[^}]*\}/g, '…').replace(/\{(\w+)\}/g, (m, n) => vars[n] != null ? vars[n] : n)
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+  return s.length > max ? s.slice(0, max - 1).replace(/\s+\S*$/, '') + '…' : s;
+}
+// Lesson checkboxes for each unit in a unit picker (cls is the unit checkboxes' class). Shown while the unit is ticked.
+function lessonPickHTML(unit, pool, cls){
+  const inU = pool.filter(q => (q.topic || 'General') === unit), ls = lessonsOf(unit, inU).filter(l => inU.some(q => qLesson(q) === l));
+  if (!ls.length) return '';
+  const none = inU.filter(q => !qLesson(q)).length, cnt = l => inU.filter(q => qLesson(q) === l).length;
+  return `<div class="lsn-pick" role="group" aria-label="Lessons in ${esc(unit)}">${ls.concat(none ? [''] : []).map(l => `<label class="tog sm"><input type="checkbox" class="${cls}-l" data-unit="${esc(unit)}" value="${esc(l)}" checked><span>${l ? esc(l) : 'No lesson'} <span class="help">${l ? cnt(l) : none}</span></span></label>`).join('')}</div>`;
+}
+// Which lessons were ticked, for the units where some were left out: {unit: [lessons]} ('' is "No lesson")
+function lessonPickRead(root, cls){
+  const by = {}, all = {};
+  root.querySelectorAll(`.${cls}-l`).forEach(c => { const u = c.dataset.unit; (all[u] = all[u] || []).push(c); });
+  Object.keys(all).forEach(u => { if (all[u].some(c => !c.checked)) by[u] = all[u].filter(c => c.checked).map(c => c.value); });
+  return by;
+}
+function lessonPass(q, by){ const L = by && by[q.topic || 'General']; return !L || L.includes(qLesson(q)); }
+// A ticked unit whose lessons are all unticked ('' when none)
+function lessonPickEmpty(by, topics){ return (topics || []).find(t => by && by[t] && !by[t].length) || ''; }
+// The question editor's lesson box: free text, with the unit's lessons as suggestions
+function lessonOptsHTML(unit, bank){ return lessonsOf(unit || '', bank || []).map(l => `<option value="${esc(l)}">`).join(''); }
+function lessonInputHTML(q, bank){
+  const id = 'lesson-dl-' + Math.random().toString(36).slice(2, 7);
+  return `<input class="inp" data-q="lesson" list="${id}" value="${esc(qLesson(q))}" placeholder="${esc((unitLessons()[q.topic] || [])[0] ? 'e.g. ' + unitLessons()[q.topic][0] : 'e.g. Free fall')}" autocomplete="off"><datalist id="${id}" class="lesson-dl">${lessonOptsHTML(q.topic, bank)}</datalist>`;
+}
 
 /* Starter question drafts for the PA STEELS physics standards (3.2.9-12.H–X, plus orbits in 3.3.9-12.D).
    Each draft is a normal bank question: the teacher reviews and edits it before using it. */
@@ -11427,20 +11520,20 @@ function renderFilters(){
   $('#f-level').innerHTML = `<option value="">All levels</option>` + LEVELS.map(l => `<option value="${l}"${S.ui.flevel === l ? ' selected' : ''}>${LEVEL_LABEL[l]}</option>`).join('') + `<option value="none"${S.ui.flevel === 'none' ? ' selected' : ''}>No level</option>`;
   const fu = $('#f-use'); if (fu) fu.innerHTML = [['', 'Tests and practice'], ['test', 'Tests only'], ['prac', 'Practice (everything)']].map(([v, l]) => `<option value="${v}"${(S.ui.fuse || '') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-search').value = S.ui.search || '';
-  $('#q-group').innerHTML = [['topic', 'Topic'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['use', 'Tests or practice']].concat(COURSE_LEVELS.some(([k]) => COURSES[k] && COURSES[k].ap) ? [['ap', 'AP unit']] : [], [['none', 'None']]).map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
+  $('#q-group').innerHTML = [['topic', 'Topic'], ['lesson', 'Lesson'], ['chapter', 'Textbook chapter'], ['type', 'Type'], ['level', 'Heat'], ['std', 'Standard'], ['src', 'Who shared it'], ['use', 'Tests or practice']].concat(COURSE_LEVELS.some(([k]) => COURSES[k] && COURSES[k].ap) ? [['ap', 'AP unit']] : [], [['none', 'None']]).map(([v, l]) => `<option value="${v}"${(S.ui.qgroup || 'topic') === v ? ' selected' : ''}>${l}</option>`).join('');
   $('#q-sort').innerHTML = [['', 'Sort: bank order'], ['title', 'Sort: title A–Z'], ['pts', 'Sort: most points'], ['level', 'Sort: heat, mild first']].map(([v, l]) => `<option value="${v}"${(S.ui.qsort || '') === v ? ' selected' : ''}>${l}</option>`).join('');
 }
 function filteredBank(){
   const s = (S.ui.search || '').toLowerCase();
   return S.bank.filter(q => (!S.ui.ftype || (S.ui.ftype === 'graph' ? !!(q.data && q.data.on) : q.type === S.ui.ftype)) && (!S.ui.ftopic || q.topic === S.ui.ftopic) && (!S.ui.flevel || (S.ui.flevel === 'none' ? !heatOf(q) : heatOf(q) === S.ui.flevel)) && (!S.ui.fuse || (S.ui.fuse === 'test') === qTest(q)) &&
-    (!s || [q.title, q.topic, q.stem, q.standards, q.chapters, q.from && q.from.by].join(' ').toLowerCase().includes(s)));
+    (!s || [q.title, q.topic, q.stem, q.standards, q.chapters, q.from && q.from.by, qLesson(q)].join(' ').toLowerCase().includes(s)));
 }
 const plainText = s => String(s || '').replace(/<[^>]+>/g, '').replace(/\[\[([\s\S]*?)\]\]/g, '___').replace(/\s+/g, ' ').trim();
 const markHit = (text, q) => { const e = esc(text); if (!q) return e; const i = text.toLowerCase().indexOf(q); if (i < 0) return e; return esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length)); };
 const apUnitLine = q => { const a = apUnitsOf(q.topic || '', apKeysMine()); return a.length ? `<p class="help m-0 -mt-1 ap-units"><b>AP:</b> ${a.map(x => esc(`${COURSES[x.k].short}, Unit ${x.n}: ${x.name}`)).join('; ')}</p>` : ''; };
 const apKeysMine = () => COURSE_LEVELS.map(x => x[0]).filter(k => COURSES[k] && COURSES[k].ap);
 const apOrder = () => apKeysMine().flatMap(k => COURSES[k].ap_units.map(u => `${COURSES[k].short}, Unit ${u[0]}: ${u[1]}`));
-function qGroupKey(q, g){ if (g === 'ap'){ const a = apUnitsOf(q.topic || '', apKeysMine())[0]; return a ? `${COURSES[a.k].short}, Unit ${a.n}: ${a.name}` : 'No AP unit'; } if (g === 'use') return qTest(q) ? 'Tests only' : 'Practice and tests'; if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
+function qGroupKey(q, g){ if (g === 'lesson') return `${q.topic || 'No topic'} · ${qLesson(q) || 'No lesson'}`; if (g === 'ap'){ const a = apUnitsOf(q.topic || '', apKeysMine())[0]; return a ? `${COURSES[a.k].short}, Unit ${a.n}: ${a.name}` : 'No AP unit'; } if (g === 'use') return qTest(q) ? 'Tests only' : 'Practice and tests'; if (g === 'chapter') return String(q.chapters || '').trim() ? `${String(q.chapters).trim()} · ${q.topic || 'General'}` : 'No textbook chapter'; if (g === 'type') return TYPE_LABEL[q.type] || q.type; if (g === 'level') return heatOf(q) ? LEVEL_LABEL[heatOf(q)] : 'No heat level'; if (g === 'std'){ const c = String(q.standards || '').split(/[,;]+/)[0].trim(); return c || 'No standard'; } if (g === 'src') return q.from ? 'Shared by ' + fromName(q.from) : 'Your questions'; return q.topic || 'No topic'; }
 function qItemHTML(q, g, srch){
   const pts = questionPoints(q), im = q.image || {}, prev = plainText(q.stem);
   const fam = famSize(q), flags = (qTest(q) ? '<span class="chip chip-test" title="Only the test generator uses this question">Tests only</span>' : '') + (fam > 1 ? `<span class="chip chip-fam" title="${fam} versions of this problem: mild, medium or spicy">${ico('pepper', 11)}${fam}</span>` : '') + (q.from ? `<span class="chip chip-from" title="Shared by ${esc(fromName(q.from))}${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}">${ico('users', 11)}${esc(fromName(q.from).length > 18 ? fromName(q.from).slice(0, 17) + '…' : fromName(q.from))}</span>` : '') + (flagCount(q.id) ? `<span class="chip chip-flag" title="${flagCount(q.id)} open mistake report${flagCount(q.id) === 1 ? '' : 's'} from students">${ico('flag', 11)}${flagCount(q.id)}</span>` : '') + (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
@@ -11461,7 +11554,7 @@ function renderSidebar(){
   if (g === 'none'){ box.innerHTML = `<div class="qgrp-body">${list.map(q => qItemHTML(q, g, srch)).join('')}</div>`; }
   else {
     const groups = new Map(); list.forEach(q => { const k = qGroupKey(q, g); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(q); });
-    let keys = [...groups.keys()]; if (g === 'ap'){ const o = apOrder().concat('No AP unit'); keys.sort((a, b) => o.indexOf(a) - o.indexOf(b)); } else if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => (g === 'src' ? (b === 'Your questions') - (a === 'Your questions') : 0) || /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
+    let keys = [...groups.keys()]; if (g === 'lesson'){ const rk = k => { const q = groups.get(k)[0]; return [unitRank(q.topic || 'No topic'), lessonRank(q.topic, qLesson(q))]; }; keys.sort((a, b) => { const x = rk(a), y = rk(b); return x[0] - y[0] || String(groups.get(a)[0].topic || '').localeCompare(String(groups.get(b)[0].topic || '')) || x[1] - y[1] || a.localeCompare(b); }); } else if (g === 'ap'){ const o = apOrder().concat('No AP unit'); keys.sort((a, b) => o.indexOf(a) - o.indexOf(b)); } else if (g === 'level') keys.sort((a, b) => LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(a) - LEVELS.map(l => LEVEL_LABEL[l]).concat('No heat level').indexOf(b)); else keys.sort((a, b) => (g === 'src' ? (b === 'Your questions') - (a === 'Your questions') : 0) || /^No /.test(a) - /^No /.test(b) || (g === 'topic' ? unitRank(a) - unitRank(b) : 0) || a.localeCompare(b, undefined, {numeric:true}));
     let otherAt = g === 'topic' && MY_UNITS.size ? keys.findIndex(k => unitRank(k) >= 2000) : -1;
     box.innerHTML = keys.map((k, gi) => { const ck = g + ':' + k, oth = gi === otherAt ? '<div class="qg-other">Not in your courses</div>' : '', open = srch || !S.ui.qcol[ck] || groups.get(k).some(q => q.id === S.ui.selId && false); const gid = 'qg-' + gi;
       return oth + `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}${(() => { if (g === 'use') return ''; const nt = groups.get(k).filter(qTest).length; return nt ? `<span class="qg-use" title="${nt} for tests only, ${groups.get(k).length - nt} for practice and tests">${nt} test · ${groups.get(k).length - nt} practice</span>` : ''; })()}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
@@ -11580,7 +11673,7 @@ function editorCardsHTML(q, inline){
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>${apUnitLine(q)}
     ${heatNoteHTML(q)}
     ${heatVerHTML(q)}
-    ${F('Textbook chapter (optional)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}
+    <div class="grid sm:grid-cols-2 gap-3">${F('Lesson in this unit', lessonInputHTML(q, S.bank))}${F('Textbook chapter (optional)', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}</div>
     <datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
     ${useHTML(q)}
@@ -11744,6 +11837,7 @@ function basicsInlineHTML(q, topics, partPts){
     </div>
     <div class="grid grid-cols-2 gap-2">${F('Title (for your bank and the key)', I('title', q.title))}${F('Topic', I('topic', q.topic, 'list="topic-list"'))}</div>
     <div class="grid grid-cols-[1.4fr_1fr] gap-2">${F('PA STEELS standards', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}${F('Textbook chapter', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6"'))}</div>
+    ${F('Lesson in this unit', lessonInputHTML(q, S.bank))}
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>${apUnitLine(q)}<datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${heatNoteHTML(q)}
     ${useHTML(q)}
@@ -11958,7 +12052,7 @@ function tbLevelHTML(){
   const it = (k, l, h) => `<button role="menuitemradio" aria-checked="${cur === k}" data-act="tb-lvl" data-k="${k}"><b>${cur === k ? '✓ ' : ''}${esc(l)}</b>${h ? `<span class="help">${esc(h)}</span>` : ''}</button>`;
   return `<details class="menu tb-lvl"><summary class="btn sm" aria-haspopup="menu" title="Which class level this ${dn} prints for, and the level tools">${esc(cur ? nm(cur) + ' level' : 'All levels')} <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
     <div class="menu-h">Print this ${dn} for</div>${it('', 'All levels', 'Every part, no level hints')}${COURSE_LEVELS.map(([k]) => it(k, nm(k), 'Its own numbers, key and grades')).join('')}
-    <div class="menu-h">Level tools</div><button role="menuitem" data-act="bp-open"><b>Test blueprint…</b><span class="help">Standards, points and heat once; filled for each course</span></button><button role="menuitem" data-act="lvc-doc"><b>Compare levels…</b><span class="help">Every level side by side; change parts and questions</span></button>${typeof perList === 'function' && perList().length ? '<button role="menuitem" data-act="per-grid"><b>Compare periods…</b><span class="help">Each period’s questions and versions side by side</span></button>' : ''}<button role="menuitem" data-act="every-course"><b>Every course…</b><span class="help">Save a copy for each course you teach</span></button><button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, units and periods</span></button></div></details>`;
+    <div class="menu-h">Level tools</div><button role="menuitem" data-act="bp-open"><b>Test blueprint…</b><span class="help">Standards or lessons, points and heat once; filled for each course</span></button><button role="menuitem" data-act="lvc-doc"><b>Compare levels…</b><span class="help">Every level side by side; change parts and questions</span></button>${typeof perList === 'function' && perList().length ? '<button role="menuitem" data-act="per-grid"><b>Compare periods…</b><span class="help">Each period’s questions and versions side by side</span></button>' : ''}<button role="menuitem" data-act="every-course"><b>Every course…</b><span class="help">Save a copy for each course you teach</span></button><button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, units and periods</span></button></div></details>`;
 }
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
@@ -12179,7 +12273,7 @@ const ACT = {
   'q-collapse-all':() => { const g = S.ui.qgroup || 'topic', ks = $$('#q-list .qgroup').map(b => b.dataset.k); const anyOpen = $$('#q-list .qgroup[aria-expanded=true]').length; S.ui.qcol = {}; if (anyOpen) ks.forEach(k => { S.ui.qcol[k] = 1; }); renderSidebar(); saveSoon(); },
   'q-clear-filters':() => { S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.flevel = ''; S.ui.fuse = ''; renderFilters(); renderSidebar(); saveSoon(); },
   'add-q':() => { const q = newQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; afterBankChange(true); const t = $('#ed-title'); if (t){ t.focus(); t.select(); } toast('Question added'); },
-  'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); delete c.from; delete c.family; c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
+  'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); delete c.from; delete c.family; if (typeof q.lesson !== 'string' && qLesson(q)) c.lesson = qLesson(q); c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
   'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
   'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
   'add-wordvar':() => listOp('vars', 'add', 0, n => ({name:'w' + (n + 1), kind:'word', words:'larger | smaller', follows:'', min:'', max:'', step:'', decimals:'', unit:''})),
@@ -12402,13 +12496,14 @@ document.addEventListener('input', e => {
     if (el.dataset.q === 'image.size' && q.image) delete q.image.w; // picking a size here replaces a size dragged on the preview
     // typing: save now, but redraw the question list and live sample once typing pauses
     S.dirty = true; saveSoon(); clearTimeout(S.edT);
-    const listField = /^(title|topic|type|level|points|standards|chapters)$/.test(el.dataset.q);
+    const listField = /^(title|topic|type|level|points|standards|chapters|lesson)$/.test(el.dataset.q);
     S.edT = setTimeout(() => { if (listField) renderSidebar(); renderSample(); }, el.tagName === 'SELECT' || el.type === 'checkbox' ? 0 : 160);
     if (el.hasAttribute('data-rerender') || el.dataset.q === 'image.src') rerenderKeepFocus(el);
     else if (/^boxes\.list\./.test(el.dataset.q)){ const pv = $('#editor .boxprev'); if (pv) pv.outerHTML = boxPreviewHTML(q.boxes.list); }
     if (el.dataset.q === 'stem' && q.type === 'fill-blank'){ const hp = $('#blank-count'); if (hp) hp.textContent = `Blanks found: ${(String(q.stem).match(/\[\[[\s\S]+?\]\]/g) || []).length}. Version M always shows the word bank.`; }
     if (['title','topic','points'].includes(el.dataset.q)) renderFilters();
     if (['standards','title','topic','stem'].includes(el.dataset.q)) refreshStdChips();
+    if (el.dataset.q === 'topic'){ $$('.lesson-dl').forEach(d => { d.innerHTML = lessonOptsHTML(q.topic, S.bank); }); if (typeof q.lesson !== 'string') $$('#editor [data-q="lesson"]').forEach(x => { x.value = qLesson(q); }); }
     return;
   }
   if (el.dataset.c){
@@ -14243,6 +14338,7 @@ function renderDataQuestions(){
     + (myCourses().length > 1 && Object.keys(S.meta.perCourse || {}).length ? sel('dcourse', S.ui.dcourse || '', [['', 'All courses']].concat(myCourses().map(k => [k, COURSES[k].name])), 'Course') : '')
     + sel('dtopic', S.ui.dtopic || '', [['', 'All topics']].concat(topics.map(t => [t, t])), 'Topic')
     + sel('dlevel', S.ui.dlevel || '', [['', 'All levels']].concat(LEVELS.map(l => [l, LEVEL_LABEL[l]])), 'Heat level')
+    + sel('dgroup', S.ui.dgroup || '', [['', 'No grouping'], ['lesson', 'Lesson']], 'Group by')
     + sel('dshow', S.ui.dshow || 'graded', [['graded', 'Questions with results'], ['all', 'All questions in the bank']], 'Show')
     + sel('dverdict', S.ui.dverdict || '', [['', 'Any verdict'], ['replace', 'Replace'], ['revise', 'Revise'], ['keep', 'Keep'], ['early', 'Not enough data']], 'Verdict'),
       [fy, fc, S.ui.dtopic, S.ui.dlevel, S.ui.dverdict, (S.ui.dshow || 'graded') !== 'graded'].filter(Boolean).length)}
@@ -14258,10 +14354,14 @@ function renderDataQuestions(){
   const sk = S.ui.dsort || 'avg', dir = S.ui.ddir === 'desc' ? -1 : 1;
   const val = r => sk === 'title' ? r.q.title.toLowerCase() : sk === 'n' ? r.o.n : sk === 'full' ? r.o.full : sk === 'tests' ? r.tests : sk === 'last' ? r.last : sk === 'trend' ? (r.trend ? r.trend.d : 0) : sk === 'disc' ? (r.v.rpb != null ? r.v.rpb : 9) : sk === 'verdict' ? ['replace','revise','keep','early'].indexOf(r.v.verdict) : (r.o.n ? r.o.avg : 2);
   rows.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * dir; });
+  const byL = S.ui.dgroup === 'lesson', lk = q => `${q.topic || 'General'} · ${qLesson(q) || 'No lesson'}`;
+  if (byL) rows.sort((a, b) => unitRank(a.q.topic || 'General') - unitRank(b.q.topic || 'General') || String(a.q.topic || '').localeCompare(String(b.q.topic || '')) || lessonRank(a.q.topic, qLesson(a.q)) - lessonRank(b.q.topic, qLesson(b.q)) || lk(a.q).localeCompare(lk(b.q))); // stable: the chosen sort stays inside each lesson
+  const lessonHead = (r, i) => { if (!byL || (i && lk(rows[i - 1].q) === lk(r.q))) return ''; const g = rows.filter(x => lk(x.q) === lk(r.q)), o = summarize(g.flatMap(x => (byQ[x.q.id] || []).filter(keep)));
+    return `<tr class="dq-grp"><th colspan="11" scope="colgroup">${esc(lk(r.q))} <span class="help">· ${g.length} question${g.length === 1 ? '' : 's'}${o.n ? ` · ${o.n} responses · average ${pctTxt(o.avg)} · fully right ${pctTxt(o.full)}` : ''}</span></th></tr>`; };
   const th = (k, l) => `<th><button class="underline-offset-2 hover:underline" data-act="data-sort" data-k="${k}">${l}${sk === k ? (dir > 0 ? ' ↑' : ' ↓') : ''}</button></th>`;
   let h = S.ui.dq ? dataDetail(S.ui.dq) : '';
   h += `<div class="card" style="overflow:auto"><table class="gtab w-full"><thead><tr>${th('title', 'Question')}${th('verdict', 'Verdict')}<th>Topic</th><th>Level</th>${th('n', 'Responses')}${th('tests', 'Tests')}${th('avg', 'Average')}${th('full', 'Fully right')}${th('trend', 'Trend')}${th('disc', 'Discrimination')}${th('last', 'Last given')}</tr></thead><tbody>
-    ${rows.map(r => `<tr${S.ui.dq === r.q.id ? ' style="background:var(--soft)"' : ''}><td><button class="underline text-left" data-act="data-open" data-id="${esc(r.q.id)}">${esc(r.q.title)}</button><div class="help">${TYPE_LABEL[r.q.type]}${r.q.standards ? ' · ' + esc(r.q.standards) : ''}</div></td><td>${r.v.n ? verdictChip(r.v) : '<span class="help">—</span>'}</td><td>${esc(r.q.topic)}</td><td>${lvlChip(r.q.level)}</td><td>${r.o.n}</td><td>${r.tests}</td><td>${r.o.n ? `<div class="flex items-center gap-2"><div class="bar${r.o.avg < 0.5 ? ' lo' : ''}" style="width:70px"><span style="width:${Math.round(r.o.avg * 100)}%"></span></div>${pctTxt(r.o.avg)}</div>` : '—'}</td><td>${r.o.n ? pctTxt(r.o.full) : '—'}</td><td>${r.trend && Math.abs(r.trend.d) >= 0.1 ? `<span class="stat ${r.trend.d > 0 ? 'hi' : 'lo'}">${r.trend.d > 0 ? '▲' : '▼'} ${Math.round(Math.abs(r.trend.d) * 100)}</span>` : '<span class="help">—</span>'}</td><td>${r.v.rpb != null ? rpbChip(r.v.rpb) : '<span class="help">—</span>'}</td><td>${r.last ? fmtDate(r.last) : '—'}</td></tr>`).join('') || `<tr><td colspan="11" class="help">No questions match these filters.</td></tr>`}
+    ${rows.map((r, i) => lessonHead(r, i) + `<tr${S.ui.dq === r.q.id ? ' style="background:var(--soft)"' : ''}><td><button class="underline text-left" data-act="data-open" data-id="${esc(r.q.id)}">${esc(r.q.title)}</button><div class="help">${TYPE_LABEL[r.q.type]}${r.q.standards ? ' · ' + esc(r.q.standards) : ''}</div></td><td>${r.v.n ? verdictChip(r.v) : '<span class="help">—</span>'}</td><td>${esc(r.q.topic)}${!byL && qLesson(r.q) ? `<div class="help">${esc(qLesson(r.q))}</div>` : ''}</td><td>${lvlChip(r.q.level)}</td><td>${r.o.n}</td><td>${r.tests}</td><td>${r.o.n ? `<div class="flex items-center gap-2"><div class="bar${r.o.avg < 0.5 ? ' lo' : ''}" style="width:70px"><span style="width:${Math.round(r.o.avg * 100)}%"></span></div>${pctTxt(r.o.avg)}</div>` : '—'}</td><td>${r.o.n ? pctTxt(r.o.full) : '—'}</td><td>${r.trend && Math.abs(r.trend.d) >= 0.1 ? `<span class="stat ${r.trend.d > 0 ? 'hi' : 'lo'}">${r.trend.d > 0 ? '▲' : '▼'} ${Math.round(Math.abs(r.trend.d) * 100)}</span>` : '<span class="help">—</span>'}</td><td>${r.v.rpb != null ? rpbChip(r.v.rpb) : '<span class="help">—</span>'}</td><td>${r.last ? fmtDate(r.last) : '—'}</td></tr>`).join('') || `<tr><td colspan="11" class="help">No questions match these filters.</td></tr>`}
   </tbody></table></div>`;
   main.innerHTML = h;
 }
@@ -19938,7 +20038,7 @@ const DOC_MIXES = [['balanced', 'Balanced', {calc:.4, mc:.35, tf:.15, other:.1},
 const DOC_TYPES_ALL = [['numerical', 'Calculations', 1], ['multiple-choice', 'Multiple choice', 1], ['multi-select', 'Multiple select', 0], ['true-false', 'True / false', 1], ['short-answer', 'Short answer', 1], ['fill-blank', 'Fill in the blank', 0], ['ranking', 'Ranking', 0], ['matching', 'Matching', 0], ['label-diagram', 'Label a diagram', 0]];
 // Pick n questions: spread across the units, and (for a mix) across the kinds of questions
 function docPick(pool, topics, n, mix){
-  const byTopic = list => topics.map(t => shuffle(list.filter(q => (q.topic || 'General') === t), Math.random));
+  const byTopic = list => topics.map(t => lessonSpread(shuffle(list.filter(q => (q.topic || 'General') === t), Math.random)));
   const take = (list, k, picked) => { const lanes = byTopic(list.filter(q => !picked.has(q.id))), out = [];
     for (let round = 0; out.length < k && lanes.some(a => a.length); round++) lanes.forEach(a => { if (out.length < k && a.length) out.push(a.shift()); });
     out.forEach(q => picked.add(q.id)); return out; };
@@ -19970,7 +20070,7 @@ async function docNewDialog(type, units){
       <div class="grid sm:grid-cols-[1fr_110px] gap-2">${F('Title', `<input class="inp" id="dn-title" value="${prefix}" autocomplete="off">`)}${F('Problems', `<input class="inp" type="number" id="dn-n" min="1" max="60" value="${isHw ? 10 : (+M.n || 20)}">`)}</div>
       ${isHw ? courseSelHTML('dn-lv', defLv) : `<div class="grid sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end"><div class="fld"><span class="fld-l" id="dn-vl">Versions</span><div class="seg" role="group" aria-labelledby="dn-vl" id="dn-v">${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === defV}" title="${n === 1 ? 'One version' : n + ' versions, each with its own numbers and question order'}">${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]}</button>`).join('')}</div></div>
         ${F('Class level', `<select class="inp" id="dn-lv" style="min-width:150px">${[['', 'All levels']].concat(COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k])).map(([k, l]) => `<option value="${k}"${k === defLv ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>`}
-      <fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.dn-t'),on=[...b].some(c=>!c.checked);b.forEach(c=>{c.checked=on;c.dispatchEvent(new Event('change',{bubbles:true}))})">All / none</button></legend><div class="dn-units">${topics.map(t => `<label class="tog dn-u" title="${esc(chap(t))}"><input type="checkbox" class="dn-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span><span class="dn-un">${esc(t)}</span> <span class="help">${cnt(t)}</span>${chap(t) ? `<span class="dn-ch">${esc(chap(t))}</span>` : ''}</span></label>`).join('')}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.dn-t'),on=[...b].some(c=>!c.checked);b.forEach(c=>{c.checked=on;c.dispatchEvent(new Event('change',{bubbles:true}))})">All / none</button></legend><div class="dn-units">${topics.map(t => `<div class="lsn-u"><label class="tog dn-u" title="${esc(chap(t))}"><input type="checkbox" class="dn-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span><span class="dn-un">${esc(t)}</span> <span class="help">${cnt(t)}</span>${chap(t) ? `<span class="dn-ch">${esc(chap(t))}</span>` : ''}</span></label>${lessonPickHTML(t, pool0, 'dn-t')}</div>`).join('')}</div></fieldset>
       <div class="fld"><span class="fld-l" id="dn-ml">Kinds of questions</span><div class="seg dn-mix" role="group" aria-labelledby="dn-ml" id="dn-mix">${DOC_MIXES.map(([k, l, , d]) => `<button type="button" data-mix="${k}" aria-pressed="${k === defMix}" title="${esc(d)}">${l}</button>`).join('')}</div>
         <p class="help m-0 mt-1" id="dn-mixd">${esc((DOC_MIXES.find(m => m[0] === defMix) || DOC_MIXES[0])[3])}</p>
         <div class="flex flex-wrap gap-x-3 mt-1" id="dn-kinds"${defMix === 'custom' ? '' : ' hidden'}>${DOC_TYPES_ALL.map(([v, l, on]) => `<label class="tog"><input type="checkbox" class="dn-ty" value="${v}"${(isHw && v === 'true-false') ? '' : on ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
@@ -19997,10 +20097,11 @@ async function docNewDialog(type, units){
         levels:$$('.dn-lv', root).filter(c => c.checked).map(c => c.value), ans:isHw ? $('#dn-ans', root).value : 'none', look:$('#dn-look', root).value,
         versions:isHw ? 1 : +(($('#dn-v [aria-pressed="true"]', root) || {dataset:{n:2}}).dataset.n) || 2, level:($('#dn-lv', root) || {}).value || ''};
       if (!o.topics.length){ toast('Pick at least one unit', 'error'); return false; }
+      o.lessons = lessonPickRead(root, 'dn-t'); if (lessonPickEmpty(o.lessons, o.topics)){ toast(`Pick at least one lesson in ${lessonPickEmpty(o.lessons, o.topics)}`, 'error'); return false; }
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
       return o; }}]});
   if (!r) return;
-  const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && r.levels.includes(heatOf(q)) && levelHas(q.courseLevels, LV));
+  const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && r.levels.includes(heatOf(q)) && levelHas(q.courseLevels, LV) && lessonPass(q, r.lessons));
   if (!pool.length){ toast('No questions match those choices', 'error'); return; }
   if (!await keepCurrent()) return;
   S.meta.newDoc = Object.assign({}, M, isHw ? {} : {versions:r.versions, level:r.level, n:r.n}, {mix:r.mix});
@@ -20021,7 +20122,7 @@ async function docReviewDialog(){
     body:`<div class="grid gap-3">
       ${F('Title', `<input class="inp" id="rv-title" value="${esc('Review: ' + (S.config.title || 'Test'))}">`)}
       <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
-        <label class="tog items-start"><input type="radio" name="rv-m" value="similar" checked><span><b>Similar questions</b><span class="help" style="display:block">For each test question, a different question from your bank with the same topic and type (and standard when possible). Students practice the skills without seeing the test.</span></span></label>
+        <label class="tog items-start"><input type="radio" name="rv-m" value="similar" checked><span><b>Similar questions</b><span class="help" style="display:block">For each test question, a different question from your bank with the same topic and type (and lesson or standard when possible). Students practice the skills without seeing the test.</span></span></label>
         <label class="tog items-start"><input type="radio" name="rv-m" value="same"><span><b>The same questions with new numbers</b><span class="help" style="display:block">A practice test. Calculations get new numbers; other questions repeat as written.</span></span></label></div></fieldset>
       <div class="grid sm:grid-cols-2 gap-3">${F('Extra practice per test question', `<select class="inp" id="rv-x"><option value="1">1 (same length as the test)</option><option value="2">2</option></select>`)}${F('Answers at the back', `<select class="inp" id="rv-ans"><option value="worked">Answers with worked solutions</option><option value="answers">Final answers only</option><option value="none">No answers</option></select>`)}</div>
       <p class="help m-0">The test stays as it is. The review opens in the generator, and both are kept in your library.</p></div>`,
@@ -20036,8 +20137,8 @@ async function docReviewDialog(){
     for (let k = 0; k < r.x; k++){
       if (r.mode === 'same' && k === 0 && qPrac(q)){ picked.push(q.id); taken.add(q.id); continue; }
       const cands = S.bank.filter(x => !x.retired && qPrac(x) && !onTest.has(x.id) && !taken.has(x.id) && x.type === q.type && (x.topic || '') === (q.topic || ''));
-      const st = stdSet(q), best = cands.filter(x => [...stdSet(x)].some(s => st.has(s)));
-      const pool = best.length ? best : cands;
+      const st = stdSet(q), best = cands.filter(x => [...stdSet(x)].some(s => st.has(s))), ql = qLesson(q), sameL = ql ? cands.filter(x => qLesson(x) === ql) : [];
+      const pool = sameL.length ? sameL : best.length ? best : cands; // same lesson first, then same standard
       if (pool.length){ const n = pool[Math.floor(Math.random() * pool.length)]; picked.push(n.id); taken.add(n.id); }
       else if (!taken.has(q.id) && qPrac(q)){ picked.push(q.id); taken.add(q.id); reused++; }
     }
@@ -22390,7 +22491,7 @@ async function practiceDialog(units, edit){
       ${edit ? `<label class="tog"><input type="radio" name="pp-src" value="saved" checked><span>The problems already on “${esc(edit.title)}” (${savedQs.length})</span></label>` : ''}
       <label class="tog"><input type="radio" name="pp-src" value="doc"${!edit && useDoc ? ' checked' : ''}${onDoc.length ? '' : ' disabled'}><span>The questions on “${esc(S.config.title || 'this test')}” (${onDoc.filter(q => PRACTICE_TYPES.includes(q.type)).length})</span></label>
       <label class="tog"><input type="radio" name="pp-src" value="units"${!edit && !useDoc ? ' checked' : ''}><span>Every question in these units:</span></label>
-      <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">${topicsAll.map(t => `<label class="tog"><input type="checkbox" class="pp-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">(${S.bank.filter(q => !q.retired && (q.topic || 'General') === t && PRACTICE_TYPES.includes(q.type)).length})</span></span></label>`).join('')}</div></div>
+      <div class="flex flex-wrap gap-x-4 gap-y-1 pl-6">${topicsAll.map(t => `<div class="lsn-u"><label class="tog"><input type="checkbox" class="pp-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">(${S.bank.filter(q => !q.retired && (q.topic || 'General') === t && PRACTICE_TYPES.includes(q.type)).length})</span></span></label>${lessonPickHTML(t, S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type)), 'pp-t')}</div>`).join('')}</div></div>
       <div class="pp-kinds"><span class="fld-l">Kinds of questions</span><div class="flex flex-wrap gap-x-4 gap-y-1">${PP_KINDS.map(([k, l]) => `<label class="tog"><input type="checkbox" class="pp-k" value="${k}" checked><span>${l} <span class="help" data-kc="${k}"></span></span></label>`).join('')}</div></div>
       <div class="pp-pick"><div class="pp-pick-h"><span class="fld-l">Problems in the set</span><span class="help" id="pp-kn" role="status"></span><span class="pp-pick-a"><button type="button" class="linkbtn" id="pp-all">Include all</button><button type="button" class="linkbtn" id="pp-none">Remove all</button></span></div>
       <input class="inp" type="search" id="pp-find" autocomplete="off" spellcheck="false" placeholder="Search to find or add a problem" aria-label="Find a problem in the set, or search your whole bank to add one">
@@ -22427,6 +22528,8 @@ async function practiceDialog(units, edit){
     <p class="help m-0">Calculation, multiple-choice, true/false and fill-in questions are included. Matching, ranking, labeling and short answer stay on paper.</p></div>`,
     actions:[{label:'Check a certificate…', value:'__cc'}].concat(heatURL() ? [{label:'Live progress…', value:'__live'}] : []).concat([{label:'Cancel', value:null}]).concat(edit ? [{label:'Save as a new page', run:root => { const x = mainRun(root); return x && Object.assign(x, {asNew:true}); }}] : []).concat([{label:edit ? 'Update practice page' : 'Make practice page', kind:'primary', run:mainRun = root => { const src = ($('[name=pp-src]:checked', root) || {}).value; const ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
       const kinds = $$('.pp-k', root).filter(c => c.checked).map(c => c.value);
+      const noLsn = src === 'units' ? lessonPickEmpty(lessonPickRead(root, 'pp-t'), ts) : '';
+      if (noLsn){ toast(`Pick at least one lesson in ${noLsn}`, 'error'); return false; }
       if (!PP.final.length){ toast(src === 'units' && !ts.length && !PP.added.length ? 'Pick at least one unit, or search to add problems' : !kinds.length && !PP.added.length ? 'Pick at least one kind of question' : 'The set has no problems. Include at least one.', 'error'); return false; }
       const on = $('#pp-on', root).checked;
       const ex = +$('#pp-ex', root).value;
@@ -22449,8 +22552,8 @@ async function practiceDialog(units, edit){
         if (Array.isArray(edit.kinds) && edit.kinds.length) $$('.pp-k', root).forEach(c => { c.checked = edit.kinds.includes(c.value); }); }
       const sync = () => { const on = $('#pp-on', root).checked; $('.pp-asg-b', root).style.opacity = on ? 1 : .45; $$('.pp-asg-b input, .pp-asg-b select', root).forEach(x => { x.disabled = !on; }); if (on){ const cnt = $('#pp-goal', root).value === 'count'; $('#pp-n', root).disabled = !cnt; $('#pp-first', root).disabled = !cnt; } const lv = $('#pp-live', root), nn = $('.pp-nn', root), pi = $('#pp-per', root), lon = !!(lv && lv.checked), hasPer = lon && !!pi && ppPers(pi.value).length > 0; if (pi){ pi.disabled = !lon; pi.closest('.pp-per-b').classList.toggle('off', !lon); } if (nn) nn.textContent = lon ? (hasPer ? 'Students type their name and pick their class period, because live progress is on (below).' : 'Students type their name, because live progress is on (below).') : 'No name needed.'; }; $('#pp-on', root).onchange = sync; $('#pp-set', root).onchange = sync; $('#pp-goal', root).onchange = sync; if ($('#pp-live', root)) $('#pp-live', root).addEventListener('change', sync); if ($('#pp-per', root)) $('#pp-per', root).addEventListener('input', sync); sync();
       const KIND1 = {numerical:'Calculation', choice:'Multiple choice', 'true-false':'True or false', 'fill-blank':'Fill in the blank', ranking:'Ranking', matching:'Matching', 'label-diagram':'Label a diagram', 'short-answer':'Short answer'};
-      const TXT = new Map(), txt = q => { if (!TXT.has(q.id)) TXT.set(q.id, `${q.title || ''} ${q.topic || ''} ${String(q.stem || '').replace(/<[^>]+>/g, ' ')} ${q.chapters || ''} ${q.standards || ''}`.toLowerCase()); return TXT.get(q.id); };
-      const meta = q => `${esc(q.topic || 'General')} · ${KIND1[ppKind(q)] || ''}`;
+      const TXT = new Map(), txt = q => { if (!TXT.has(q.id)) TXT.set(q.id, `${q.title || ''} ${q.topic || ''} ${String(q.stem || '').replace(/<[^>]+>/g, ' ')} ${q.chapters || ''} ${q.standards || ''} ${qLesson(q)}`.toLowerCase()); return TXT.get(q.id); };
+      const meta = q => `${esc(q.topic || 'General')}${qLesson(q) ? ` · ${esc(qLesson(q))}` : ''} · ${KIND1[ppKind(q)] || ''}`, stemL = q => { const t = qStemLine(q); return t ? `<span class="pp-stem" title="${esc(t)}">${esc(t)}</span>` : ''; };
       const ppList = () => { const ids = new Set(PP.base.map(q => q.id)); return PP.base.concat(PP.added.map(id => S.bank.find(q => q.id === id)).filter(q => q && !ids.has(q.id))); };
       const ppCount = () => { const list = ppList(), baseIds = new Set(PP.base.map(q => q.id)); PP.final = list.filter(q => !PP.removed.has(q.id));
         const n = PP.final.length, rm = list.length - n, ad = PP.final.filter(q => !baseIds.has(q.id)).length;
@@ -22459,17 +22562,17 @@ async function practiceDialog(units, edit){
         const list = ppList(), words = ($('#pp-find', root).value || '').toLowerCase().split(/\s+/).filter(Boolean), hit = q => words.every(w => txt(q).includes(w));
         const shown = words.length ? list.filter(hit) : list, inIds = new Set(list.map(q => q.id)), baseIds = new Set(PP.base.map(q => q.id));
         const others = words.length ? S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type) && !inIds.has(q.id) && hit(q)).slice(0, 12) : [];
-        const row = q => { const on = !PP.removed.has(q.id); return `<label class="pp-row${on ? '' : ' off'}"><input type="checkbox" class="pp-c" value="${esc(q.id)}"${on ? ' checked' : ''}><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${baseIds.has(q.id) ? '' : '<span class="chip pp-tag">Added</span>'}${lvlChip(heatOf(q))}</span></label>`; };
-        const addRow = q => `<div class="pp-row pp-addrow" data-qpv-id="${esc(q.id)}"><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b><span class="help">${meta(q)}</span></span><span class="pp-tags">${lvlChip(heatOf(q))}</span><button type="button" class="btn sm" data-add="${esc(q.id)}" aria-label="Add “${esc(q.title || 'this problem')}” to the set">Add</button></div>`;
-        $('#pp-list', root).innerHTML = (shown.length ? shown.map(row).join('') : words.length ? (others.length ? '' : `<p class="help pp-none">No problems in your bank match “${esc(words.join(' '))}”.</p>`) : `<p class="help pp-none">${PP.noUnits ? 'Pick a unit above, or search to add problems from anywhere in your bank.' : 'No problems here match the kinds of questions you picked.'}</p>`)
+        const row = q => { const on = !PP.removed.has(q.id); return `<label class="pp-row${on ? '' : ' off'}"><input type="checkbox" class="pp-c" value="${esc(q.id)}"${on ? ' checked' : ''}><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b>${stemL(q)}<span class="help">${meta(q)}</span></span><span class="pp-tags">${baseIds.has(q.id) ? '' : '<span class="chip pp-tag">Added</span>'}${lvlChip(heatOf(q))}</span></label>`; };
+        const addRow = q => `<div class="pp-row pp-addrow" data-qpv-id="${esc(q.id)}"><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b>${stemL(q)}<span class="help">${meta(q)}</span></span><span class="pp-tags">${lvlChip(heatOf(q))}</span><button type="button" class="btn sm" data-add="${esc(q.id)}" aria-label="Add “${esc(q.title || 'this problem')}” to the set">Add</button></div>`;
+        $('#pp-list', root).innerHTML = (shown.length ? shown.map(row).join('') : words.length ? (others.length ? '' : `<p class="help pp-none">No problems in your bank match “${esc(words.join(' '))}”.</p>`) : `<p class="help pp-none">${PP.noUnits ? 'Pick a unit above, or search to add problems from anywhere in your bank.' : PP.noLsn ? `Pick at least one lesson in ${esc(PP.noLsn)}.` : 'No problems here match the kinds of questions you picked.'}</p>`)
           + (others.length ? `<div class="pp-else"><span class="fld-l">Elsewhere in your bank</span>${others.map(addRow).join('')}</div>` : '');
         ppCount();
       };
       const kc = () => { const src = ($('[name=pp-src]:checked', root) || {}).value, ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
-        const base = src === 'saved' ? savedQs : src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && ts.includes(q.topic || 'General')), on = new Set($$('.pp-k', root).filter(c => c.checked).map(c => c.value));
+        const base = src === 'saved' ? savedQs : src === 'doc' ? onDoc : S.bank.filter(q => !q.retired && ts.includes(q.topic || 'General') && lessonPass(q, lessonPickRead(root, 'pp-t'))), on = new Set($$('.pp-k', root).filter(c => c.checked).map(c => c.value));
         PP_KINDS.forEach(([k]) => { const el = $(`[data-kc="${k}"]`, root); if (el) el.textContent = `(${base.filter(q => ppKind(q) === k).length})`; });
-        PP.base = base.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type) && on.has(ppKind(q))); PP.noUnits = src === 'units' && !ts.length; ppRender(); };
-      $$('[name=pp-src], .pp-t, .pp-k', root).forEach(x => x.addEventListener('change', kc)); kc();
+        PP.base = base.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type) && on.has(ppKind(q))); PP.noUnits = src === 'units' && !ts.length; PP.noLsn = src === 'units' ? lessonPickEmpty(lessonPickRead(root, 'pp-t'), ts) : ''; ppRender(); };
+      $$('[name=pp-src], .pp-t, .pp-t-l, .pp-k', root).forEach(x => x.addEventListener('change', kc)); kc();
       const LS = $('#pp-list', root);
       qpvAttach(root, LS);
       LS.addEventListener('change', e => { const c = e.target.closest('.pp-c'); if (!c) return; if (c.checked) PP.removed.delete(c.value); else PP.removed.add(c.value); c.closest('.pp-row').classList.toggle('off', !c.checked); ppCount(); });
@@ -22947,7 +23050,7 @@ function topicList(pool){
 }
 function topicPickHTML(pool, cls, checked){
   const cnt = t => pool.filter(q => (q.topic || 'General') === t).length;
-  return `<fieldset class="fld"><legend class="fld-l">Topics <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.${cls}'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid sm:grid-cols-2 gap-x-3 gap-y-1" style="max-height:30vh;overflow:auto">${topicList(pool).map(t => `<label class="tog"><input type="checkbox" class="${cls}" value="${esc(t)}"${checked && checked.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">${cnt(t)}</span></span></label>`).join('')}</div></fieldset>`;
+  return `<fieldset class="fld"><legend class="fld-l">Topics <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.${cls}'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid sm:grid-cols-2 gap-x-3 gap-y-1" style="max-height:30vh;overflow:auto">${topicList(pool).map(t => `<div class="lsn-u"><label class="tog"><input type="checkbox" class="${cls}" value="${esc(t)}"${checked && checked.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">${cnt(t)}</span></span></label>${lessonPickHTML(t, pool, cls)}</div>`).join('')}</div></fieldset>`;
 }
 
 /* Retakes: each chosen question becomes its own page with new numbers */
@@ -23004,9 +23107,10 @@ async function studyGuideDialog(units){
       ${F('Answers at the back', `<select class="inp" id="sg-ans"><option value="answers">Final answers only</option><option value="worked">Answers with worked solutions</option><option value="none">No answers</option></select>`)}
       <p class="help m-0">Questions without a heat level count as medium.</p></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Make study guide', kind:'primary', run:root => {
-      const o = {title:$('#sg-title', root).value.trim().replace(/:\s*$/, '') || 'Study guide', topics:$$('.sg-t', root).filter(c => c.checked).map(c => c.value), types:$$('.sg-ty', root).filter(c => c.checked).map(c => c.value), req:$('#sg-req', root).value.trim(), ans:$('#sg-ans', root).value, level:($('#sg-lv', root) || {}).value || '', lv:{}};
+      const o = {title:$('#sg-title', root).value.trim().replace(/:\s*$/, '') || 'Study guide', topics:$$('.sg-t', root).filter(c => c.checked).map(c => c.value), types:$$('.sg-ty', root).filter(c => c.checked).map(c => c.value), req:$('#sg-req', root).value.trim(), ans:$('#sg-ans', root).value, level:($('#sg-lv', root) || {}).value || '', lv:{}, lessons:lessonPickRead(root, 'sg-t')};
       LEVELS.forEach(l => { o.lv[l] = {n:Math.max(0, +$('#sg-n-' + l, root).value || 0), k:Math.max(0, +$('#sg-k-' + l, root).value || 0)}; });
       if (!o.topics.length){ toast('Pick at least one topic', 'error'); return false; }
+      if (lessonPickEmpty(o.lessons, o.topics)){ toast(`Pick at least one lesson in ${lessonPickEmpty(o.lessons, o.topics)}`, 'error'); return false; }
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
       if (!LEVELS.some(l => o.lv[l].n)){ toast('Ask for at least one problem', 'error'); return false; }
       return o; }}]});
@@ -23018,13 +23122,13 @@ async function studyGuideDialog(units){
   toast(`Study guide ready with ${res.picked.length} problems${res.short.length ? `. Not enough ${res.short.join(', ')} problems in those topics` : ''}`, res.short.length ? '' : 'success');
 }
 function buildStudyGuide(r, pool0){
-  const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && levelHas(q.courseLevels, LV));
+  const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && levelHas(q.courseLevels, LV) && lessonPass(q, r.lessons));
   const picked = [], assign = {}, sections = [], short = [];
   LEVELS.forEach(l => {
     const want = r.lv[l].n; if (!want) return;
     const have = shuffle(pool.filter(q => (heatOf(q) || 'medium') === l), Math.random);
     // spread across topics
-    const byT = r.topics.map(t => have.filter(q => (q.topic || 'General') === t)), got = [];
+    const byT = r.topics.map(t => lessonSpread(have.filter(q => (q.topic || 'General') === t))), got = [];
     while (got.length < want && byT.some(a => a.length)) byT.forEach(a => { if (got.length < want && a.length) got.push(a.shift()); });
     if (got.length < want) short.push(LEVEL_LABEL[l].toLowerCase());
     if (!got.length) return;
@@ -23044,12 +23148,12 @@ function bellWeights(pool){
     const w = p != null ? 0.15 + (1 - p) : tAvg[t] != null ? 0.15 + (1 - tAvg[t]) * 0.7 : 0.15; return {q, w, p, tp:tAvg[t]}; });
 }
 function bellPick(pool, n){
-  const ws = bellWeights(pool), out = [], usedT = {};
+  const ws = bellWeights(pool), out = [], usedT = {}, usedL = {}, lk = q => (q.topic || 'General') + '|' + qLesson(q);
   while (out.length < n && ws.length){
-    // spread across units: lower the weight of a unit each time it is picked
-    const adj = ws.map(x => x.w / (1 + 2 * (usedT[x.q.topic || 'General'] || 0))), tot = adj.reduce((a, x) => a + x, 0);
+    // spread across units and their lessons: lower the weight of a unit (and a lesson) each time it is picked
+    const adj = ws.map(x => x.w / (1 + 2 * (usedT[x.q.topic || 'General'] || 0)) / (1 + 2 * (usedL[lk(x.q)] || 0))), tot = adj.reduce((a, x) => a + x, 0);
     let r = Math.random() * tot, i = 0; while (i < adj.length - 1 && r > adj[i]){ r -= adj[i]; i++; }
-    const x = ws.splice(i, 1)[0]; out.push(x); usedT[x.q.topic || 'General'] = (usedT[x.q.topic || 'General'] || 0) + 1;
+    const x = ws.splice(i, 1)[0]; out.push(x); usedT[x.q.topic || 'General'] = (usedT[x.q.topic || 'General'] || 0) + 1; usedL[lk(x.q)] = (usedL[lk(x.q)] || 0) + 1;
   }
   return out;
 }
@@ -23063,7 +23167,7 @@ async function bellDialog(units){
     <p class="help m-0">${spiral ? `${esc(spiral)} and the units before it are ticked.` : taught.size ? 'Units you have already tested are ticked.' : 'No saved tests yet, so every unit is ticked.'}</p></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Print a copy', value:'print', run:root => bellRead(root, 'print')}, {label:'Put on the board', kind:'primary', run:root => bellRead(root, 'board')}]});
   if (!r) return;
-  const kinds = r.k.split(','), pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && kinds.includes(q.type));
+  const kinds = r.k.split(','), pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && kinds.includes(q.type) && lessonPass(q, r.lessons));
   if (!pool.length){ toast('No questions match', 'error'); return; }
   const picked = bellPick(pool, r.n);
   if (r.how === 'board'){
@@ -23081,7 +23185,9 @@ async function bellDialog(units){
 function bellRead(root, how){
   const topics = $$('.bl-t', root).filter(c => c.checked).map(c => c.value);
   if (!topics.length){ toast('Pick at least one unit', 'error'); return false; }
-  return {how, n:+$('#bl-n', root).value || 3, k:$('#bl-k', root).value, topics};
+  const lessons = lessonPickRead(root, 'bl-t'), empty = lessonPickEmpty(lessons, topics);
+  if (empty){ toast(`Pick at least one lesson in ${empty}`, 'error'); return false; }
+  return {how, n:+$('#bl-n', root).value || 3, k:$('#bl-k', root).value, topics, lessons};
 }
 Object.assign(ACT, {
   bell:b => bellDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null),
@@ -23880,14 +23986,16 @@ function perFit(orig, q){
   if (orig.type !== q.type) d.push(`${(TYPE_LABEL[q.type] || q.type).toLowerCase()}, not ${(TYPE_LABEL[orig.type] || orig.type).toLowerCase()}`);
   const so = String(orig.standards || '').toLowerCase().split(/[,;]+/).map(s => s.trim()).filter(Boolean), sq = String(q.standards || '').toLowerCase().split(/[,;]+/).map(s => s.trim()).filter(Boolean);
   if (so.length && !so.some(s => sq.includes(s))) d.push('a different standard');
-  return {ok:!d.length, diffs:d};
+  const lo = qLesson(orig), lq = qLesson(q), lessonOff = !!lo && lo !== lq;
+  if (lessonOff) d.push(lq ? `lesson: ${lq}` : 'no lesson');
+  return {ok:!d.length, diffs:d, lessonOff};
 }
 // Questions a period could use in place of one on the test: the same unit, on its level, not already on the test
 function perCands(src, P){
   const q0 = S.bank.find(x => x.id === src); if (!q0) return [];
   const sel = new Set(S.config.selected || []), mine = perPins(S.config, P.p)[src], L = {key:P.k}, t = q0.topic || 'General';
   return S.bank.filter(x => x.id !== src && !x.retired && (x.topic || 'General') === t && (!sel.has(x.id) || x.id === mine) && levelHas(x.courseLevels, L))
-    .map(x => ({q:x, fit:perFit(q0, x)})).sort((a, b) => a.fit.diffs.length - b.fit.diffs.length || String(a.q.title).localeCompare(String(b.q.title))).slice(0, 120);
+    .map(x => ({q:x, fit:perFit(q0, x)})).sort((a, b) => (a.fit.lessonOff ? 1 : 0) - (b.fit.lessonOff ? 1 : 0) || a.fit.diffs.length - b.fit.diffs.length || String(a.q.title).localeCompare(String(b.q.title))).slice(0, 120);
 }
 function perPinSet(p, src, id){
   const c = S.config; c.perPin = c.perPin || {}; const m = c.perPin[p] = c.perPin[p] || {};
@@ -23957,7 +24065,7 @@ function perGridHTML(){
   const mode = S.config.perMode || '';
   const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button><button type="button" class="btn sm${mode === 'tweak' ? ' primary' : ''}" data-pa="tweak" aria-pressed="${mode === 'tweak'}">Same questions, tweaked</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}${mode === 'tweak' && typeof twNeeds === 'function' && twNeeds().size ? `<button type="button" class="btn sm ghost" data-act="tw-fill" title="Your AI assistant makes tweaks for questions that have fewer tweaks than periods. You look at each one before keeping it.">Make missing tweaks with AI (${twNeeds().size})</button>` : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
   void leakHTML;
-  return `<div class="grid gap-2 mb-3">${bar}${perCheckHTML(perCheck(B))}<p class="help m-0">Every period gets its own numbers. Pick a question in a cell to give that period something different; ≠ marks a choice whose points, parts, heat or standard don’t match.</p></div>
+  return `<div class="grid gap-2 mb-3">${bar}${perCheckHTML(perCheck(B))}<p class="help m-0">Every period gets its own numbers. Pick a question in a cell to give that period something different; ≠ marks a choice whose points, parts, heat, standard or lesson don’t match.</p></div>
     <div class="per-wrap"><table class="per-grid"><thead>${head}</thead><tbody>${rows}${tot}${exp}</tbody></table></div>`;
 }
 async function perGridOpen(){
@@ -24036,8 +24144,10 @@ function perAuto(mode, salt, loose){
     const taken = new Set();
     B.ids.filter(sid => B.cols[Pk[0].p].has(sid)).forEach(sid => {
       const cands = perCands(sid, Pk[0]).filter(o => !sel.has(o.q.id) && !taken.has(o.q.id));
-      const ok = shuffle(cands.filter(o => o.fit.ok), rng), near = loose ? cands.filter(o => !o.fit.ok && o.q.type === (S.bank.find(x => x.id === sid) || {}).type) : [];
-      const pool = ok.concat(near);
+      // same lesson first; with close matches allowed, a question that matches in every way but its lesson comes next
+      const lessonOnly = o => o.fit.lessonOff && o.fit.diffs.length === 1;
+      const ok = shuffle(cands.filter(o => o.fit.ok), rng), alt = loose ? shuffle(cands.filter(lessonOnly), rng) : [], near = loose ? cands.filter(o => !o.fit.ok && !lessonOnly(o) && o.q.type === (S.bank.find(x => x.id === sid) || {}).type) : [];
+      const pool = ok.concat(alt, near);
       const got = [{p:Pk[0].p, id:sid}];
       Pk.slice(1).forEach(P => { const o = pool.shift();
         if (!o){ short++; const a = got.slice().sort((x, y) => Math.abs(perBell(P.p) - perBell(y.p)) - Math.abs(perBell(P.p) - perBell(x.p)))[0]; // the furthest period in the bell schedule
@@ -24176,23 +24286,31 @@ ACT['g-code'] = () => { const i = $('#g-code'); if (!i) return; const m = String
 /* ----- Test blueprint: standards, questions, points and heat, set once and filled for each course from its own level ----- */
 const BP_HEATS = ['mild', 'medium', 'spicy'];
 const bpStds = q => splitStd(q && q.standards).map(stdCanon);
+// A row is a standard ({std}) or a lesson ({lesson}); a question fits the row when it has that standard or is in that lesson
+const bpHas = (q, r) => r.lesson ? qLesson(q) === r.lesson : bpStds(q).includes(stdCanon(r.std));
+const bpName = r => r.lesson || r.std;
 function bpFromTest(k){
   const c = S.config, L = k ? {key:k} : null, rows = new Map();
-  (c.selected || []).map(id => S.bank.find(q => q.id === id)).filter(q => q && (!L || (levelHas(q.courseLevels, L) && levelHas((c.lvOnly || {})[q.id], L)))).forEach(q => {
-    const std = bpStds(q)[0] || '', r = rows.get(std) || {std, n:0, pts:0, heat:{mild:0, medium:0, spicy:0}};
-    r.n++; r.pts += questionPoints(q); r.heat[heatLv(q)] = (r.heat[heatLv(q)] || 0) + 1; rows.set(std, r); });
-  return [...rows.values()];
+  const qs = (c.selected || []).map(id => S.bank.find(q => q.id === id)).filter(q => q && (!L || (levelHas(q.courseLevels, L) && levelHas((c.lvOnly || {})[q.id], L))));
+  const byLesson = qs.length > 0 && qs.every(q => qLesson(q)); // a unit split into lessons gets one row per lesson
+  qs.forEach(q => {
+    const key = byLesson ? 'L:' + qLesson(q) : bpStds(q)[0] || '', r = rows.get(key) || Object.assign(byLesson ? {std:'', lesson:qLesson(q)} : {std:key}, {n:0, pts:0, heat:{mild:0, medium:0, spicy:0}});
+    r.n++; r.pts += questionPoints(q); r.heat[heatLv(q)] = (r.heat[heatLv(q)] || 0) + 1; rows.set(key, r); });
+  const out = [...rows.values()];
+  if (byLesson) out.sort((a, b) => lessonRank(bpUnitOf(a.lesson, qs), a.lesson) - lessonRank(bpUnitOf(b.lesson, qs), b.lesson));
+  return out;
 }
+const bpUnitOf = (l, qs) => ((qs || S.bank).find(q => qLesson(q) === l) || {}).topic || '';
 // Pick questions for one course: each row's standard, on the course's level, the heat mix first, then points closest to the target
 function bpPick(rows, k, unit, rng, avoid){
   const L = {key:k}, used = new Set(avoid || []), out = [], short = [];
   rows.forEach(r => { const per = r.n ? r.pts / r.n : 0;
-    const pool = S.bank.filter(q => !q.retired && !q.draft && levelHas(q.courseLevels, L) && bpStds(q).includes(stdCanon(r.std)) && (!unit || (q.topic || 'General') === unit));
+    const pool = S.bank.filter(q => !q.retired && !q.draft && levelHas(q.courseLevels, L) && bpHas(q, r) && (!unit || (q.topic || 'General') === unit));
     const row = [], slots = []; BP_HEATS.forEach(h => { for (let i = 0; i < (+r.heat[h] || 0); i++) slots.push(h); }); while (slots.length < r.n) slots.push('');
     slots.slice(0, r.n).forEach(h => { const free = shuffle(pool.filter(q => !used.has(q.id) && (!q.family || !out.some(x => x.family === q.family))), rng);
       const best = list => list.sort((a, b) => Math.abs(questionPoints(a) - per) - Math.abs(questionPoints(b) - per))[0];
       const q = best(free.filter(q => !h || heatLv(q) === h)) || best(free);
-      if (q){ used.add(q.id); out.push(q); row.push(q); } else short.push(r.std); });
+      if (q){ used.add(q.id); out.push(q); row.push(q); } else short.push(bpName(r)); });
     // then swap within the same heat to land on the row's points
     for (let it = 0; it < 40; it++){ const tot = row.reduce((a, q) => a + questionPoints(q), 0), gap = r.pts - tot; if (!gap) break; let best = null;
       row.forEach((q, i) => pool.forEach(x => { if (used.has(x.id) || heatLv(x) !== heatLv(q) || (x.family && out.some(y => y !== q && y.family === x.family))) return;
@@ -24218,29 +24336,33 @@ async function bpDialog(){
   if (!bp.rows.length){ bp.rows = bpFromTest(mine[0] || ''); bp.unit = bp.unit || ((S.bank.find(q => q.id === (c.selected || [])[0]) || {}).topic || ''); }
   if (!bp.courses || !bp.courses.length) bp.courses = mine.slice();
   const stds = () => [...new Set(S.bank.filter(q => !q.retired && (!bp.unit || (q.topic || 'General') === bp.unit)).flatMap(bpStds))].sort();
-  const have = (std, k) => S.bank.filter(q => !q.retired && !q.draft && levelHas(q.courseLevels, {key:k}) && bpStds(q).includes(std) && (!bp.unit || (q.topic || 'General') === bp.unit)).length;
-  const rowHTML = (r, i) => `<tr data-i="${i}"><td><select class="inp bp-std" aria-label="Standard">${stds().concat(r.std && !stds().includes(r.std) ? [r.std] : []).map(x => `<option value="${esc(x)}"${x === r.std ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select><span class="help block">${bp.courses.map(k => `${esc(COURSES[k].short)}: ${have(r.std, k)} in bank`).join(' · ')}</span></td>
+  const lessons = () => { const inU = S.bank.filter(q => !q.retired && (!bp.unit || (q.topic || 'General') === bp.unit)); return [...new Set(inU.map(q => q.topic || 'General'))].sort(unitSort).flatMap(u => lessonsOf(u, inU).filter(l => inU.some(q => qLesson(q) === l))); };
+  const have = (r, k) => S.bank.filter(q => !q.retired && !q.draft && levelHas(q.courseLevels, {key:k}) && bpHas(q, r) && (!bp.unit || (q.topic || 'General') === bp.unit)).length;
+  const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
+  const rowSel = r => { const ls = lessons().concat(r.lesson && !lessons().includes(r.lesson) ? [r.lesson] : []), ss = stds().concat(r.std && !stds().includes(r.std) ? [r.std] : []);
+    return `<select class="inp bp-std" aria-label="Standard or lesson">${ls.length ? `<optgroup label="Lessons">${ls.map(l => opt('L:' + l, l, r.lesson === l)).join('')}</optgroup><optgroup label="Standards">` : ''}${ss.map(x => opt(x, x, !r.lesson && x === r.std)).join('')}${ls.length ? '</optgroup>' : ''}</select>`; };
+  const rowHTML = (r, i) => `<tr data-i="${i}"><td>${rowSel(r)}<span class="help block">${bp.courses.map(k => `${esc(COURSES[k].short)}: ${have(r, k)} in bank`).join(' · ')}</span></td>
     <td><input class="inp bp-n" type="number" min="1" max="12" value="${r.n}" aria-label="Questions"></td><td><input class="inp bp-p" type="number" min="1" max="200" value="${r.pts}" aria-label="Points"></td>
     ${BP_HEATS.map(h => `<td><input class="inp bp-h" data-h="${h}" type="number" min="0" max="12" value="${+r.heat[h] || 0}" aria-label="${LEVEL_LABEL[h]} questions"></td>`).join('')}<td><button type="button" class="btn sm ghost" data-bp-del="${i}" aria-label="Remove this row">✕</button></td></tr>`;
   const sum = () => `${bp.rows.reduce((a, r) => a + (+r.n || 0), 0)} questions · ${bp.rows.reduce((a, r) => a + (+r.pts || 0), 0)} points`;
   const bodyHTML = () => `<div class="grid gap-3">
-    <p class="m-0">Set what the test covers once. PhysGen fills it for each course from that course’s own questions, so Honors and Regular cover the same standards with the same points.</p>
+    <p class="m-0">Set what the test covers once. PhysGen fills it for each course from that course’s own questions, so Honors and Regular cover the same standards (or lessons) with the same points.</p>
     <div class="flex flex-wrap gap-3 items-end"><label class="fld m-0"><span class="fld-l">Unit</span><select class="inp" id="bp-unit" style="width:auto"><option value="">Any unit</option>${units.map(u => `<option value="${esc(u)}"${u === bp.unit ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
       <fieldset class="fld m-0"><legend class="fld-l">Courses</legend><div class="flex gap-3">${mine.map(k => `<label class="tog"><input type="checkbox" class="bp-k" value="${k}"${bp.courses.includes(k) ? ' checked' : ''}><span>${esc(COURSES[k].name)}</span></label>`).join('') || '<span class="help">Set your courses in Courses I teach</span>'}</div></fieldset>
       ${mine.length ? `<label class="fld m-0"><span class="fld-l">Start from this test</span><select class="inp" id="bp-from" style="width:auto"><option value="">Choose…</option>${mine.map(k => `<option value="${k}">Its ${esc(COURSES[k].short)} questions</option>`).join('')}</select></label>` : ''}</div>
-    <div class="per-wrap"><table class="bp-tab"><thead><tr><th>Standard</th><th>Questions</th><th>Points</th>${BP_HEATS.map(h => `<th>${LEVEL_LABEL[h]}</th>`).join('')}<th></th></tr></thead><tbody>${bp.rows.map(rowHTML).join('')}</tbody></table></div>
-    <div class="flex justify-between items-center"><button type="button" class="btn sm" id="bp-add">+ Add a standard</button><b id="bp-sum">${sum()}</b></div></div>`;
+    <div class="per-wrap"><table class="bp-tab"><thead><tr><th>Standard or lesson</th><th>Questions</th><th>Points</th>${BP_HEATS.map(h => `<th>${LEVEL_LABEL[h]}</th>`).join('')}<th></th></tr></thead><tbody>${bp.rows.map(rowHTML).join('')}</tbody></table></div>
+    <div class="flex justify-between items-center"><button type="button" class="btn sm" id="bp-add">+ Add a row</button><b id="bp-sum">${sum()}</b></div></div>`;
   const r = await modal({title:'Test blueprint', wide:true, body:`<div id="bp-root">${bodyHTML()}</div>`,
     onOpen:root => { const box = $('#bp-root', root);
       const read = () => { bp.unit = ($('#bp-unit', box) || {}).value || ''; bp.courses = $$('.bp-k', box).filter(x => x.checked).map(x => x.value);
-        $$('tbody tr', box).forEach(tr => { const r0 = bp.rows[+tr.dataset.i]; if (!r0) return; r0.std = $('.bp-std', tr).value; r0.n = Math.max(1, +$('.bp-n', tr).value || 1); r0.pts = Math.max(1, +$('.bp-p', tr).value || 1); $$('.bp-h', tr).forEach(x => { r0.heat[x.dataset.h] = Math.max(0, +x.value || 0); }); }); };
+        $$('tbody tr', box).forEach(tr => { const r0 = bp.rows[+tr.dataset.i]; if (!r0) return; const sv = $('.bp-std', tr).value; if (/^L:/.test(sv)){ r0.lesson = sv.slice(2); r0.std = ''; } else { r0.std = sv; delete r0.lesson; } r0.n = Math.max(1, +$('.bp-n', tr).value || 1); r0.pts = Math.max(1, +$('.bp-p', tr).value || 1); $$('.bp-h', tr).forEach(x => { r0.heat[x.dataset.h] = Math.max(0, +x.value || 0); }); }); };
       const draw = () => { box.innerHTML = bodyHTML(); };
       box.addEventListener('change', e => { read(); if (e.target.id === 'bp-from' && e.target.value){ bp.rows = bpFromTest(e.target.value); } draw(); });
       box.addEventListener('input', e => { if (e.target.matches('.bp-n, .bp-p')){ read(); const s0 = $('#bp-sum', box); if (s0) s0.textContent = sum(); } });
       box.addEventListener('click', e => { const d = e.target.closest('[data-bp-del]'); if (d){ read(); bp.rows.splice(+d.dataset.bpDel, 1); draw(); return; }
-        if (e.target.id === 'bp-add'){ read(); bp.rows.push({std:stds()[0] || '', n:1, pts:10, heat:{mild:0, medium:1, spicy:0}}); draw(); } });
+        if (e.target.id === 'bp-add'){ read(); const l0 = lessons().find(l => !bp.rows.some(x => x.lesson === l)); bp.rows.push(Object.assign(l0 && bp.rows.some(x => x.lesson) ? {std:'', lesson:l0} : {std:stds()[0] || ''}, {n:1, pts:10, heat:{mild:0, medium:1, spicy:0}})); draw(); } });
       root.__bpRead = read; },
-    actions:[{label:'Cancel', value:null}, {label:'Save the blueprint', value:'save', run:root => { root.__bpRead(); return 'save'; }}, {label:'Fill the test', kind:'primary', run:root => { root.__bpRead(); if (!bp.rows.length || !bp.courses.length){ toast('Add a standard and pick a course first', 'error'); return false; } return 'fill'; }}]});
+    actions:[{label:'Cancel', value:null}, {label:'Save the blueprint', value:'save', run:root => { root.__bpRead(); return 'save'; }}, {label:'Fill the test', kind:'primary', run:root => { root.__bpRead(); if (!bp.rows.length || !bp.courses.length){ toast('Add a row and pick a course first', 'error'); return false; } return 'fill'; }}]});
   if (!r) return;
   if (r === 'save'){ c.blueprint = clone(bp); saveSoon(); toast('Blueprint saved with this test', 'success'); return; }
   S.ui.bpSalt = (S.ui.bpSalt || 0) + 1;
@@ -24727,25 +24849,28 @@ async function bxEditReasons(){
 }
 
 /* ----- Report: where points were lost, by kind of box ----- */
-function bxReport(){
+function bxReport(by){
   const rows = new Map(), why = new Map(); let n = 0;
+  const lessonOf = it => { const q = S.bank.find(x => x.id === it.id) || it; return qLesson(q) ? `${q.topic || 'General'} · ${qLesson(q)}` : `${q.topic || 'General'} · No lesson`; };
   bxPapers().forEach(x => { if (!bxHas(x.st)) return; n++;
     gradeItems(x.v).forEach(it => { const r = x.st.bx && x.st.bx[it.num]; if (!r) return;
-      bxSteps(it).forEach((s, i) => { if (r.s[i] == null) return; const k = bxKind(s.label), o = rows.get(k) || {k, pos:0, got:0, qs:new Set()};
+      bxSteps(it).forEach((s, i) => { if (r.s[i] == null) return; const k = by === 'lesson' ? lessonOf(it) : bxKind(s.label), o = rows.get(k) || {k, pos:0, got:0, qs:new Set()};
         o.pos += s.pts; o.got += +r.s[i] || 0; o.qs.add(it.num); rows.set(k, o);
         (r.why[i] || []).forEach(t => why.set(t, (why.get(t) || 0) + 1)); }); }); });
   const L = [...rows.values()].map(o => Object.assign(o, {lost:o.pos - o.got, pct:o.pos ? o.got / o.pos : 1})).sort((a, b) => a.pct - b.pct);
   const W = [...why.entries()].sort((a, b) => b[1] - a[1]);
   return {n, rows:L, why:W};
 }
-function bxReportHTML(){
-  const R = bxReport(); if (!R.n) return `<p class="m-0">No papers have box scores yet. Grade a few with Grade papers, then check here.</p>`;
+function bxReportHTML(by){
+  const R = bxReport(by); if (!R.n) return `<p class="m-0">No papers have box scores yet. Grade a few with Grade papers, then check here.</p>`;
   const scope = BX.groups.map(g => g.label).filter(Boolean).join(', ');
-  return `<p class="help m-0 mb-2">${R.n} paper${R.n === 1 ? '' : 's'}${scope ? ` from ${esc(scope)}` : ''}. Lowest first: these are the skills to reteach.</p>
-    <table class="bx-rt"><thead><tr><th>Kind of box</th><th>Earned</th><th>Points lost</th><th>Questions</th></tr></thead><tbody>${R.rows.map(o => `<tr><td>${esc(o.k)}</td><td><span class="bx-bar"><i style="width:${Math.round(o.pct * 100)}%"></i></span> ${Math.round(o.pct * 100)}%</td><td>${fmtNum(bxR2(o.lost))} of ${fmtNum(bxR2(o.pos))}</td><td>${[...o.qs].sort((a, b) => a - b).join(', ')}</td></tr>`).join('')}</tbody></table>
+  return `<p class="help m-0 mb-2">${R.n} paper${R.n === 1 ? '' : 's'}${scope ? ` from ${esc(scope)}` : ''}. Lowest first: these are the ${by === 'lesson' ? 'lessons' : 'skills'} to reteach.</p>
+    <div class="seg mb-2" role="group" aria-label="Group by">${[['', 'By kind of box'], ['lesson', 'By lesson']].map(([v, l]) => `<button type="button" data-bxby="${v}" aria-pressed="${(by || '') === v}">${l}</button>`).join('')}</div>
+    <table class="bx-rt"><thead><tr><th>${by === 'lesson' ? 'Lesson' : 'Kind of box'}</th><th>Earned</th><th>Points lost</th><th>Questions</th></tr></thead><tbody>${R.rows.map(o => `<tr><td>${esc(o.k)}</td><td><span class="bx-bar"><i style="width:${Math.round(o.pct * 100)}%"></i></span> ${Math.round(o.pct * 100)}%</td><td>${fmtNum(bxR2(o.lost))} of ${fmtNum(bxR2(o.pos))}</td><td>${[...o.qs].sort((a, b) => a - b).join(', ')}</td></tr>`).join('')}</tbody></table>
     ${R.why.length ? `<h4 class="bx-rh">Most common reasons</h4><ol class="bx-rw">${R.why.slice(0, 8).map(([t, c]) => `<li>${esc(t)} <b>${c}</b></li>`).join('')}</ol>` : ''}`;
 }
-function bxReportOpen(){ if (!BX.groups.length) bxLoad(); modal({title:'Where points were lost', wide:true, body:bxReportHTML(), actions:[{label:'Close', kind:'primary', value:true}]}).then(() => { if (BX.open) bxFocus(); }); }
+function bxReportOpen(){ if (!BX.groups.length) bxLoad(); modal({title:'Where points were lost', wide:true, body:`<div id="bx-rep">${bxReportHTML(S.ui.bxBy || '')}</div>`,
+  onOpen:root => root.addEventListener('click', e => { const b = e.target.closest('[data-bxby]'); if (!b) return; S.ui.bxBy = b.dataset.bxby; saveSoon(); $('#bx-rep', root).innerHTML = bxReportHTML(S.ui.bxBy); }), actions:[{label:'Close', kind:'primary', value:true}]}).then(() => { if (BX.open) bxFocus(); }); }
 
 /* ----- Feedback pages: one per student, every box with what they earned and why ----- */
 function bxFeedbackHTML(x){

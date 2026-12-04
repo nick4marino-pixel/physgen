@@ -2706,6 +2706,9 @@ html.dk .linkbtn{color:#64a8ff}
 .setup-also{line-height:1.9}
 @media print{html,body,html.dk,html.dk body{background:#fff!important}}
 .dn-units{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px}
+.lsn-pick{display:flex;flex-direction:column;padding-left:25px;margin:-2px 0 4px}.lsn-pick .tog{min-height:26px}
+.lsn-u:not(:has(> label input:checked)) > .lsn-pick{display:none}
+.pp-stem{display:block;font-size:12.5px;color:var(--muted,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (min-width:900px){.dn-units{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .dn-u{align-items:flex-start;min-height:30px;padding:3px 0;font-size:13.5px;line-height:1.3}
 .dn-u input{margin-top:2px;flex:none}

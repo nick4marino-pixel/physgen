@@ -51,7 +51,7 @@ const DOC_MIXES = [['balanced', 'Balanced', {calc:.4, mc:.35, tf:.15, other:.1},
 const DOC_TYPES_ALL = [['numerical', 'Calculations', 1], ['multiple-choice', 'Multiple choice', 1], ['multi-select', 'Multiple select', 0], ['true-false', 'True / false', 1], ['short-answer', 'Short answer', 1], ['fill-blank', 'Fill in the blank', 0], ['ranking', 'Ranking', 0], ['matching', 'Matching', 0], ['label-diagram', 'Label a diagram', 0]];
 // Pick n questions: spread across the units, and (for a mix) across the kinds of questions
 function docPick(pool, topics, n, mix){
-  const byTopic = list => topics.map(t => shuffle(list.filter(q => (q.topic || 'General') === t), Math.random));
+  const byTopic = list => topics.map(t => lessonSpread(shuffle(list.filter(q => (q.topic || 'General') === t), Math.random)));
   const take = (list, k, picked) => { const lanes = byTopic(list.filter(q => !picked.has(q.id))), out = [];
     for (let round = 0; out.length < k && lanes.some(a => a.length); round++) lanes.forEach(a => { if (out.length < k && a.length) out.push(a.shift()); });
     out.forEach(q => picked.add(q.id)); return out; };
@@ -83,7 +83,7 @@ async function docNewDialog(type, units){
       <div class="grid sm:grid-cols-[1fr_110px] gap-2">${F('Title', `<input class="inp" id="dn-title" value="${prefix}" autocomplete="off">`)}${F('Problems', `<input class="inp" type="number" id="dn-n" min="1" max="60" value="${isHw ? 10 : (+M.n || 20)}">`)}</div>
       ${isHw ? courseSelHTML('dn-lv', defLv) : `<div class="grid sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end"><div class="fld"><span class="fld-l" id="dn-vl">Versions</span><div class="seg" role="group" aria-labelledby="dn-vl" id="dn-v">${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === defV}" title="${n === 1 ? 'One version' : n + ' versions, each with its own numbers and question order'}">${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]}</button>`).join('')}</div></div>
         ${F('Class level', `<select class="inp" id="dn-lv" style="min-width:150px">${[['', 'All levels']].concat(COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k])).map(([k, l]) => `<option value="${k}"${k === defLv ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>`}
-      <fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.dn-t'),on=[...b].some(c=>!c.checked);b.forEach(c=>{c.checked=on;c.dispatchEvent(new Event('change',{bubbles:true}))})">All / none</button></legend><div class="dn-units">${topics.map(t => `<label class="tog dn-u" title="${esc(chap(t))}"><input type="checkbox" class="dn-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span><span class="dn-un">${esc(t)}</span> <span class="help">${cnt(t)}</span>${chap(t) ? `<span class="dn-ch">${esc(chap(t))}</span>` : ''}</span></label>`).join('')}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.dn-t'),on=[...b].some(c=>!c.checked);b.forEach(c=>{c.checked=on;c.dispatchEvent(new Event('change',{bubbles:true}))})">All / none</button></legend><div class="dn-units">${topics.map(t => `<div class="lsn-u"><label class="tog dn-u" title="${esc(chap(t))}"><input type="checkbox" class="dn-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span><span class="dn-un">${esc(t)}</span> <span class="help">${cnt(t)}</span>${chap(t) ? `<span class="dn-ch">${esc(chap(t))}</span>` : ''}</span></label>${lessonPickHTML(t, pool0, 'dn-t')}</div>`).join('')}</div></fieldset>
       <div class="fld"><span class="fld-l" id="dn-ml">Kinds of questions</span><div class="seg dn-mix" role="group" aria-labelledby="dn-ml" id="dn-mix">${DOC_MIXES.map(([k, l, , d]) => `<button type="button" data-mix="${k}" aria-pressed="${k === defMix}" title="${esc(d)}">${l}</button>`).join('')}</div>
         <p class="help m-0 mt-1" id="dn-mixd">${esc((DOC_MIXES.find(m => m[0] === defMix) || DOC_MIXES[0])[3])}</p>
         <div class="flex flex-wrap gap-x-3 mt-1" id="dn-kinds"${defMix === 'custom' ? '' : ' hidden'}>${DOC_TYPES_ALL.map(([v, l, on]) => `<label class="tog"><input type="checkbox" class="dn-ty" value="${v}"${(isHw && v === 'true-false') ? '' : on ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
@@ -110,10 +110,11 @@ async function docNewDialog(type, units){
         levels:$$('.dn-lv', root).filter(c => c.checked).map(c => c.value), ans:isHw ? $('#dn-ans', root).value : 'none', look:$('#dn-look', root).value,
         versions:isHw ? 1 : +(($('#dn-v [aria-pressed="true"]', root) || {dataset:{n:2}}).dataset.n) || 2, level:($('#dn-lv', root) || {}).value || ''};
       if (!o.topics.length){ toast('Pick at least one unit', 'error'); return false; }
+      o.lessons = lessonPickRead(root, 'dn-t'); if (lessonPickEmpty(o.lessons, o.topics)){ toast(`Pick at least one lesson in ${lessonPickEmpty(o.lessons, o.topics)}`, 'error'); return false; }
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
       return o; }}]});
   if (!r) return;
-  const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && r.levels.includes(heatOf(q)) && levelHas(q.courseLevels, LV));
+  const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && r.levels.includes(heatOf(q)) && levelHas(q.courseLevels, LV) && lessonPass(q, r.lessons));
   if (!pool.length){ toast('No questions match those choices', 'error'); return; }
   if (!await keepCurrent()) return;
   S.meta.newDoc = Object.assign({}, M, isHw ? {} : {versions:r.versions, level:r.level, n:r.n}, {mix:r.mix});
@@ -134,7 +135,7 @@ async function docReviewDialog(){
     body:`<div class="grid gap-3">
       ${F('Title', `<input class="inp" id="rv-title" value="${esc('Review: ' + (S.config.title || 'Test'))}">`)}
       <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
-        <label class="tog items-start"><input type="radio" name="rv-m" value="similar" checked><span><b>Similar questions</b><span class="help" style="display:block">For each test question, a different question from your bank with the same topic and type (and standard when possible). Students practice the skills without seeing the test.</span></span></label>
+        <label class="tog items-start"><input type="radio" name="rv-m" value="similar" checked><span><b>Similar questions</b><span class="help" style="display:block">For each test question, a different question from your bank with the same topic and type (and lesson or standard when possible). Students practice the skills without seeing the test.</span></span></label>
         <label class="tog items-start"><input type="radio" name="rv-m" value="same"><span><b>The same questions with new numbers</b><span class="help" style="display:block">A practice test. Calculations get new numbers; other questions repeat as written.</span></span></label></div></fieldset>
       <div class="grid sm:grid-cols-2 gap-3">${F('Extra practice per test question', `<select class="inp" id="rv-x"><option value="1">1 (same length as the test)</option><option value="2">2</option></select>`)}${F('Answers at the back', `<select class="inp" id="rv-ans"><option value="worked">Answers with worked solutions</option><option value="answers">Final answers only</option><option value="none">No answers</option></select>`)}</div>
       <p class="help m-0">The test stays as it is. The review opens in the generator, and both are kept in your library.</p></div>`,
@@ -149,8 +150,8 @@ async function docReviewDialog(){
     for (let k = 0; k < r.x; k++){
       if (r.mode === 'same' && k === 0 && qPrac(q)){ picked.push(q.id); taken.add(q.id); continue; }
       const cands = S.bank.filter(x => !x.retired && qPrac(x) && !onTest.has(x.id) && !taken.has(x.id) && x.type === q.type && (x.topic || '') === (q.topic || ''));
-      const st = stdSet(q), best = cands.filter(x => [...stdSet(x)].some(s => st.has(s)));
-      const pool = best.length ? best : cands;
+      const st = stdSet(q), best = cands.filter(x => [...stdSet(x)].some(s => st.has(s))), ql = qLesson(q), sameL = ql ? cands.filter(x => qLesson(x) === ql) : [];
+      const pool = sameL.length ? sameL : best.length ? best : cands; // same lesson first, then same standard
       if (pool.length){ const n = pool[Math.floor(Math.random() * pool.length)]; picked.push(n.id); taken.add(n.id); }
       else if (!taken.has(q.id) && qPrac(q)){ picked.push(q.id); taken.add(q.id); reused++; }
     }

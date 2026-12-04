@@ -13,7 +13,7 @@ function topicList(pool){
 }
 function topicPickHTML(pool, cls, checked){
   const cnt = t => pool.filter(q => (q.topic || 'General') === t).length;
-  return `<fieldset class="fld"><legend class="fld-l">Topics <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.${cls}'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid sm:grid-cols-2 gap-x-3 gap-y-1" style="max-height:30vh;overflow:auto">${topicList(pool).map(t => `<label class="tog"><input type="checkbox" class="${cls}" value="${esc(t)}"${checked && checked.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">${cnt(t)}</span></span></label>`).join('')}</div></fieldset>`;
+  return `<fieldset class="fld"><legend class="fld-l">Topics <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.${cls}'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid sm:grid-cols-2 gap-x-3 gap-y-1" style="max-height:30vh;overflow:auto">${topicList(pool).map(t => `<div class="lsn-u"><label class="tog"><input type="checkbox" class="${cls}" value="${esc(t)}"${checked && checked.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">${cnt(t)}</span></span></label>${lessonPickHTML(t, pool, cls)}</div>`).join('')}</div></fieldset>`;
 }
 
 /* Retakes: each chosen question becomes its own page with new numbers */
@@ -70,9 +70,10 @@ async function studyGuideDialog(units){
       ${F('Answers at the back', `<select class="inp" id="sg-ans"><option value="answers">Final answers only</option><option value="worked">Answers with worked solutions</option><option value="none">No answers</option></select>`)}
       <p class="help m-0">Questions without a heat level count as medium.</p></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Make study guide', kind:'primary', run:root => {
-      const o = {title:$('#sg-title', root).value.trim().replace(/:\s*$/, '') || 'Study guide', topics:$$('.sg-t', root).filter(c => c.checked).map(c => c.value), types:$$('.sg-ty', root).filter(c => c.checked).map(c => c.value), req:$('#sg-req', root).value.trim(), ans:$('#sg-ans', root).value, level:($('#sg-lv', root) || {}).value || '', lv:{}};
+      const o = {title:$('#sg-title', root).value.trim().replace(/:\s*$/, '') || 'Study guide', topics:$$('.sg-t', root).filter(c => c.checked).map(c => c.value), types:$$('.sg-ty', root).filter(c => c.checked).map(c => c.value), req:$('#sg-req', root).value.trim(), ans:$('#sg-ans', root).value, level:($('#sg-lv', root) || {}).value || '', lv:{}, lessons:lessonPickRead(root, 'sg-t')};
       LEVELS.forEach(l => { o.lv[l] = {n:Math.max(0, +$('#sg-n-' + l, root).value || 0), k:Math.max(0, +$('#sg-k-' + l, root).value || 0)}; });
       if (!o.topics.length){ toast('Pick at least one topic', 'error'); return false; }
+      if (lessonPickEmpty(o.lessons, o.topics)){ toast(`Pick at least one lesson in ${lessonPickEmpty(o.lessons, o.topics)}`, 'error'); return false; }
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
       if (!LEVELS.some(l => o.lv[l].n)){ toast('Ask for at least one problem', 'error'); return false; }
       return o; }}]});
@@ -84,13 +85,13 @@ async function studyGuideDialog(units){
   toast(`Study guide ready with ${res.picked.length} problems${res.short.length ? `. Not enough ${res.short.join(', ')} problems in those topics` : ''}`, res.short.length ? '' : 'success');
 }
 function buildStudyGuide(r, pool0){
-  const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && levelHas(q.courseLevels, LV));
+  const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && levelHas(q.courseLevels, LV) && lessonPass(q, r.lessons));
   const picked = [], assign = {}, sections = [], short = [];
   LEVELS.forEach(l => {
     const want = r.lv[l].n; if (!want) return;
     const have = shuffle(pool.filter(q => (heatOf(q) || 'medium') === l), Math.random);
     // spread across topics
-    const byT = r.topics.map(t => have.filter(q => (q.topic || 'General') === t)), got = [];
+    const byT = r.topics.map(t => lessonSpread(have.filter(q => (q.topic || 'General') === t))), got = [];
     while (got.length < want && byT.some(a => a.length)) byT.forEach(a => { if (got.length < want && a.length) got.push(a.shift()); });
     if (got.length < want) short.push(LEVEL_LABEL[l].toLowerCase());
     if (!got.length) return;
@@ -110,12 +111,12 @@ function bellWeights(pool){
     const w = p != null ? 0.15 + (1 - p) : tAvg[t] != null ? 0.15 + (1 - tAvg[t]) * 0.7 : 0.15; return {q, w, p, tp:tAvg[t]}; });
 }
 function bellPick(pool, n){
-  const ws = bellWeights(pool), out = [], usedT = {};
+  const ws = bellWeights(pool), out = [], usedT = {}, usedL = {}, lk = q => (q.topic || 'General') + '|' + qLesson(q);
   while (out.length < n && ws.length){
-    // spread across units: lower the weight of a unit each time it is picked
-    const adj = ws.map(x => x.w / (1 + 2 * (usedT[x.q.topic || 'General'] || 0))), tot = adj.reduce((a, x) => a + x, 0);
+    // spread across units and their lessons: lower the weight of a unit (and a lesson) each time it is picked
+    const adj = ws.map(x => x.w / (1 + 2 * (usedT[x.q.topic || 'General'] || 0)) / (1 + 2 * (usedL[lk(x.q)] || 0))), tot = adj.reduce((a, x) => a + x, 0);
     let r = Math.random() * tot, i = 0; while (i < adj.length - 1 && r > adj[i]){ r -= adj[i]; i++; }
-    const x = ws.splice(i, 1)[0]; out.push(x); usedT[x.q.topic || 'General'] = (usedT[x.q.topic || 'General'] || 0) + 1;
+    const x = ws.splice(i, 1)[0]; out.push(x); usedT[x.q.topic || 'General'] = (usedT[x.q.topic || 'General'] || 0) + 1; usedL[lk(x.q)] = (usedL[lk(x.q)] || 0) + 1;
   }
   return out;
 }
@@ -129,7 +130,7 @@ async function bellDialog(units){
     <p class="help m-0">${spiral ? `${esc(spiral)} and the units before it are ticked.` : taught.size ? 'Units you have already tested are ticked.' : 'No saved tests yet, so every unit is ticked.'}</p></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Print a copy', value:'print', run:root => bellRead(root, 'print')}, {label:'Put on the board', kind:'primary', run:root => bellRead(root, 'board')}]});
   if (!r) return;
-  const kinds = r.k.split(','), pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && kinds.includes(q.type));
+  const kinds = r.k.split(','), pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && kinds.includes(q.type) && lessonPass(q, r.lessons));
   if (!pool.length){ toast('No questions match', 'error'); return; }
   const picked = bellPick(pool, r.n);
   if (r.how === 'board'){
@@ -147,7 +148,9 @@ async function bellDialog(units){
 function bellRead(root, how){
   const topics = $$('.bl-t', root).filter(c => c.checked).map(c => c.value);
   if (!topics.length){ toast('Pick at least one unit', 'error'); return false; }
-  return {how, n:+$('#bl-n', root).value || 3, k:$('#bl-k', root).value, topics};
+  const lessons = lessonPickRead(root, 'bl-t'), empty = lessonPickEmpty(lessons, topics);
+  if (empty){ toast(`Pick at least one lesson in ${empty}`, 'error'); return false; }
+  return {how, n:+$('#bl-n', root).value || 3, k:$('#bl-k', root).value, topics, lessons};
 }
 Object.assign(ACT, {
   bell:b => bellDialog(b && b.dataset && b.dataset.unit ? [b.dataset.unit] : null),
