@@ -221,6 +221,29 @@ function textbookLibrary(){
     ],
   };
 }
+/* Course tags for PhysGen's own questions (courseLevels): the classes a question is meant for. Untagged means every class.
+   Work & Energy: Regular follows Holt Ch. 5 (work, also at an angle; KE; the work-energy theorem; gravitational PE; elastic PE
+   with a given k; mechanical energy conserved without friction; simple power and efficiency). The questions below go past that,
+   so they are Honors and AP only: friction losses inside energy conservation, loops, bungees, springs that launch things upward,
+   pendulums released at an angle, energy graphs, work from a force graph or a stretch between two lengths, graph straightening,
+   meteor-scale numbers and the conservative-force idea. 'ap' counts for every AP course (levelHas). */
+const COURSE_TAG_HON = ['honors', 'ap'];
+const COURSE_TAGS = {
+  'tb-energy-18':COURSE_TAG_HON,              // pendulum released at an angle (trig for the height)
+  'tb-energy-20':COURSE_TAG_HON,              // rough ramp: friction loss, then speed at the bottom
+  'wk-7-3a':COURSE_TAG_HON,                   // work to stretch a spring from x1 to x2
+  'wk-7-3b':COURSE_TAG_HON,                   // area under a force-displacement graph
+  'wk-8-1a':COURSE_TAG_HON,                   // conservative and nonconservative forces
+  'wk-8-4a':COURSE_TAG_HON,                   // ski run: work by friction from height and final speed
+  'wk-8-5a':COURSE_TAG_HON,                   // turning points on a potential energy graph
+  'xb-energy-bungee-jump':COURSE_TAG_HON,
+  'xb-energy-kinetic-energy-of-a-meteor':COURSE_TAG_HON,
+  'xb-energy-spring-gun-fired-straight-up':COURSE_TAG_HON,
+  'xb-energy-loop-the-loop':COURSE_TAG_HON,
+  'gx-energy-graph-kinetic-energy-and-speed-squared':COURSE_TAG_HON, // linearize KE vs v², mass from the slope
+};
+function courseTagIds(){ return Object.keys(COURSE_TAGS); }
+function courseTagged(q){ const t = q && COURSE_TAGS[q.id]; if (t && !(Array.isArray(q.courseLevels) && q.courseLevels.length)) q.courseLevels = t.slice(); return q; }
 function textbookQuestions(){
   const lib = textbookLibrary(), out = [];
   [typeof textbookLibrary2 === 'function' ? textbookLibrary2() : {}, typeof textbookLibrary3 === 'function' ? textbookLibrary3() : {}, typeof textbookLibrary4 === 'function' ? textbookLibrary4() : {}, typeof textbookLibrary5 === 'function' ? textbookLibrary5() : {}, typeof textbookLibrary6 === 'function' ? textbookLibrary6() : {}, ...(typeof PG_LIBS !== 'undefined' ? PG_LIBS.map(f => f()) : [])].forEach(more => Object.keys(more).forEach(k => { lib[k] = (lib[k] || []).concat(more[k]); }));
@@ -228,7 +251,7 @@ function textbookQuestions(){
     const o = Object.assign({id:`tb-${key}-${i + 1}`, topic, standards:std, explanation:'', chapters:holt === "—" ? `Walker Ch. ${walker}` : `Holt Ch. ${holt} · Walker Ch. ${walker}`, tbKey:key}, q);
     if (o.src){ o.chapters += ` · Team: ${o.src}`; delete o.src; }
     if (o.sec){ o.chapters = `Walker ${o.sec}: ${(typeof WALKER_SECTIONS !== 'undefined' && WALKER_SECTIONS[o.sec]) || ''}${holt === '—' ? '' : ` · Holt Ch. ${holt}`}`; delete o.sec; }
-    out.push(typeof solApply === 'function' ? solApply(o) : o);
+    out.push(courseTagged(typeof solApply === 'function' ? solApply(o) : o));
   }));
   return out;
 }

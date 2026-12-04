@@ -6540,7 +6540,7 @@ function sampleBank(){
   ];
   const LV = {"q_incline": ["spicy", "3.2.9-12.I"], "q_circuit": ["medium", "3.2.9-12.S"], "q_projectile": ["spicy", "3.2.9-12.I"], "q_atwood_mc": ["medium", "3.2.9-12.I"], "q_fbd_tf": ["mild", "3.2.9-12.I"], "q_energy_rank": ["medium", "3.2.9-12.O"], "q_forces_match": ["mild", "3.2.9-12.I"], "q_waves_fib": ["mild", "3.2.9-12.T"], "q-highway-2": ["medium", "3.2.9-12.I"], "q-mc-newton3": ["mild", "3.2.9-12.I"], "q-tf-projectile": ["medium", "3.2.9-12.I"], "q-blank-momentum": ["mild", "3.2.9-12.J"], "s-brake": ["medium", "3.2.9-12.I"], "s-coaster": ["medium", "3.2.9-12.O"], "s-carts": ["spicy", "3.2.9-12.J"], "s-wave": ["mild", "3.2.9-12.T"], "s-accel": ["mild", "3.2.9-12.I"], "s-tf-free": ["mild", "3.2.9-12.I"], "s-tf-ke": ["medium", "3.2.9-12.O"], "s-rank-p": ["medium", "3.2.9-12.J"], "s-match-units": ["mild", ""], "s-fill-ohm": ["mild", "3.2.9-12.S"], "s-fill-newton": ["mild", "3.2.9-12.I"]};
   B.forEach(q => { if (!q.level && LV[q.id]){ q.level = LV[q.id][0]; q.standards = LV[q.id][1]; } });
-  return B.map(q => normalizeQuestion(Object.assign({decimalsFix:true}, q))).map(q => { delete q.decimalsFix; q.vars.forEach(v => { if (v.decimals == null) v.decimals = ''; if (v.unit == null) v.unit = ''; }); return typeof solApply === 'function' ? solApply(q) : q; });
+  return B.map(q => normalizeQuestion(Object.assign({decimalsFix:true}, q))).map(q => { delete q.decimalsFix; q.vars.forEach(v => { if (v.decimals == null) v.decimals = ''; if (v.unit == null) v.unit = ''; }); q = typeof solApply === 'function' ? solApply(q) : q; return typeof courseTagged === 'function' ? courseTagged(q) : q; });
 }
 /*SAMPLE-END*/
 
@@ -7021,6 +7021,29 @@ function textbookLibrary(){
     ],
   };
 }
+/* Course tags for PhysGen's own questions (courseLevels): the classes a question is meant for. Untagged means every class.
+   Work & Energy: Regular follows Holt Ch. 5 (work, also at an angle; KE; the work-energy theorem; gravitational PE; elastic PE
+   with a given k; mechanical energy conserved without friction; simple power and efficiency). The questions below go past that,
+   so they are Honors and AP only: friction losses inside energy conservation, loops, bungees, springs that launch things upward,
+   pendulums released at an angle, energy graphs, work from a force graph or a stretch between two lengths, graph straightening,
+   meteor-scale numbers and the conservative-force idea. 'ap' counts for every AP course (levelHas). */
+const COURSE_TAG_HON = ['honors', 'ap'];
+const COURSE_TAGS = {
+  'tb-energy-18':COURSE_TAG_HON,              // pendulum released at an angle (trig for the height)
+  'tb-energy-20':COURSE_TAG_HON,              // rough ramp: friction loss, then speed at the bottom
+  'wk-7-3a':COURSE_TAG_HON,                   // work to stretch a spring from x1 to x2
+  'wk-7-3b':COURSE_TAG_HON,                   // area under a force-displacement graph
+  'wk-8-1a':COURSE_TAG_HON,                   // conservative and nonconservative forces
+  'wk-8-4a':COURSE_TAG_HON,                   // ski run: work by friction from height and final speed
+  'wk-8-5a':COURSE_TAG_HON,                   // turning points on a potential energy graph
+  'xb-energy-bungee-jump':COURSE_TAG_HON,
+  'xb-energy-kinetic-energy-of-a-meteor':COURSE_TAG_HON,
+  'xb-energy-spring-gun-fired-straight-up':COURSE_TAG_HON,
+  'xb-energy-loop-the-loop':COURSE_TAG_HON,
+  'gx-energy-graph-kinetic-energy-and-speed-squared':COURSE_TAG_HON, // linearize KE vs v², mass from the slope
+};
+function courseTagIds(){ return Object.keys(COURSE_TAGS); }
+function courseTagged(q){ const t = q && COURSE_TAGS[q.id]; if (t && !(Array.isArray(q.courseLevels) && q.courseLevels.length)) q.courseLevels = t.slice(); return q; }
 function textbookQuestions(){
   const lib = textbookLibrary(), out = [];
   [typeof textbookLibrary2 === 'function' ? textbookLibrary2() : {}, typeof textbookLibrary3 === 'function' ? textbookLibrary3() : {}, typeof textbookLibrary4 === 'function' ? textbookLibrary4() : {}, typeof textbookLibrary5 === 'function' ? textbookLibrary5() : {}, typeof textbookLibrary6 === 'function' ? textbookLibrary6() : {}, ...(typeof PG_LIBS !== 'undefined' ? PG_LIBS.map(f => f()) : [])].forEach(more => Object.keys(more).forEach(k => { lib[k] = (lib[k] || []).concat(more[k]); }));
@@ -7028,7 +7051,7 @@ function textbookQuestions(){
     const o = Object.assign({id:`tb-${key}-${i + 1}`, topic, standards:std, explanation:'', chapters:holt === "—" ? `Walker Ch. ${walker}` : `Holt Ch. ${holt} · Walker Ch. ${walker}`, tbKey:key}, q);
     if (o.src){ o.chapters += ` · Team: ${o.src}`; delete o.src; }
     if (o.sec){ o.chapters = `Walker ${o.sec}: ${(typeof WALKER_SECTIONS !== 'undefined' && WALKER_SECTIONS[o.sec]) || ''}${holt === '—' ? '' : ` · Holt Ch. ${holt}`}`; delete o.sec; }
-    out.push(typeof solApply === 'function' ? solApply(o) : o);
+    out.push(courseTagged(typeof solApply === 'function' ? solApply(o) : o));
   }));
   return out;
 }
@@ -11697,8 +11720,11 @@ function useHTML(q){
     <span class="help">${t ? 'Only the test generator (tests and retakes) uses it. Practice sets, homework, study guides, review games and student links leave it out, so students see it for the first time on a test.' : 'Any part of PhysGen can use it: tests, practice sets, homework, study guides and review games.'}</span></div>
     ${t ? `<div class="use-twin"><button class="btn sm" data-act="q-twin" data-id="${esc(q.id)}" title="A practice copy students can use, with a new setup and numbers">Make a practice twin…</button>${twins.map(x => `<button class="linkbtn" data-act="sel-q" data-id="${esc(x.id)}">Twin: ${esc(x.title)}</button>`).join(' ')}</div>` : twin ? `<div class="use-twin help">Practice twin of <button class="linkbtn" data-act="sel-q" data-id="${esc(twin.id)}">${esc(twin.title)}</button></div>` : ''}</div>`;
 }
+// "Honors only": the teacher's own levels a question is limited to, "Not in your courses" when none of them, or nothing when it is on for all of them
+const lvOnlyText = arr => { if (!Array.isArray(arr) || !arr.length) return ''; const on = COURSE_LEVELS.filter(([k]) => levelHas(arr, {key:k}));
+  return !on.length ? 'Not in your courses' : on.length < COURSE_LEVELS.length ? esc(on.map(([k]) => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''; };
 function lvlHintHTML(q){
-  return `<details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${(q.courseLevels || []).length ? esc(q.courseLevels.map(k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''}${String(q.hint || '').trim() ? (q.courseLevels || []).length ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
+  return `<details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${lvOnlyText(q.courseLevels)}${String(q.hint || '').trim() ? lvOnlyText(q.courseLevels) ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
       <div class="fld"><span class="fld-l">Use this question for <button type="button" class="linkbtn" data-act="q-lvc" style="font-weight:400;margin-left:6px">Compare levels…</button></span><div class="seg" role="group" aria-label="Class levels for this question">${COURSE_LEVELS.map(([k]) => `<button data-act="q-lvl" data-l="${k}" aria-pressed="${levelHas(q.courseLevels, {key:k})}">${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</button>`).join('')}</div><span class="help">All on means every level. “All levels” tests always include it.</span></div>
       ${F('Hint (shown to levels with hints turned on, like Regular homework)', T('hint', q.hint || '', 2), '')}
     </div></details>`;
@@ -14637,6 +14663,7 @@ function init(){
   if (typeof S.ui.ver === 'number') S.ui.ver = LETTERS[S.ui.ver] || 'A';
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
   const tbAdded = syncTextbook(), libUp = firstRun ? 0 : libRefresh();
+  courseTagFill();
   renderSymbar(); regen();
   { const h = navParse(); if (h){ S.ui.ws = h.ws; if (h.ws === 'draw') S.ui.drawId = h.id && (S.diagrams || []).some(d => d.id === h.id) ? h.id : ''; } }
   if (S.ui.ws !== 'draw') S.ui.drawId = '';
@@ -14695,6 +14722,19 @@ function libRefresh(force){
   const was = S.meta.libVer; S.meta.libVer = LIB_VER;
   if (n + m){ S.dirty = true; saveSoon(); } else if (was !== LIB_VER) saveSoon();
   return n + m;
+}
+/* Course tags added to PhysGen's own questions later (COURSE_TAGS in textbank.js, listed by courseTagIds): give them once to bank copies the teacher
+   hasn't rewritten and hasn't limited to classes already. Each id is handled once, so a teacher who turns a level back on keeps it. */
+function courseTagFill(){
+  if (typeof courseTagIds !== 'function' || typeof pracCatalog !== 'function') return 0;
+  const seen = new Set(S.meta.tbLvl || []), cat = pracCatalog(); let n = 0;
+  courseTagIds().forEach(id => { if (seen.has(id)) return; seen.add(id); const q = S.bank.find(x => x.id === id), raw = cat.get(id);
+    if (!q || !raw || !Array.isArray(raw.courseLevels) || !raw.courseLevels.length || (Array.isArray(q.courseLevels) && q.courseLevels.length)) return;
+    let same = pracUnchanged(q); if (!same) try { same = typeof LIB_PREV !== 'undefined' && String(LIB_PREV[id] || '').split(' ').includes(libHash(pracSig(q))); } catch {}
+    if (same){ q.courseLevels = raw.courseLevels.slice(); n++; } });
+  const was = (S.meta.tbLvl || []).length; S.meta.tbLvl = [...seen];
+  if (n){ S.dirty = true; saveSoon(); } else if (seen.size !== was) saveSoon();
+  return n;
 }
 /* ---------- Import questions from slides, documents and old tests ---------- */
 /* Reads .docx, .pptx, .pdf, .txt and pasted text (or the same files from Google Drive),

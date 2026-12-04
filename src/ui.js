@@ -636,8 +636,11 @@ function useHTML(q){
     <span class="help">${t ? 'Only the test generator (tests and retakes) uses it. Practice sets, homework, study guides, review games and student links leave it out, so students see it for the first time on a test.' : 'Any part of PhysGen can use it: tests, practice sets, homework, study guides and review games.'}</span></div>
     ${t ? `<div class="use-twin"><button class="btn sm" data-act="q-twin" data-id="${esc(q.id)}" title="A practice copy students can use, with a new setup and numbers">Make a practice twin…</button>${twins.map(x => `<button class="linkbtn" data-act="sel-q" data-id="${esc(x.id)}">Twin: ${esc(x.title)}</button>`).join(' ')}</div>` : twin ? `<div class="use-twin help">Practice twin of <button class="linkbtn" data-act="sel-q" data-id="${esc(twin.id)}">${esc(twin.title)}</button></div>` : ''}</div>`;
 }
+// "Honors only": the teacher's own levels a question is limited to, "Not in your courses" when none of them, or nothing when it is on for all of them
+const lvOnlyText = arr => { if (!Array.isArray(arr) || !arr.length) return ''; const on = COURSE_LEVELS.filter(([k]) => levelHas(arr, {key:k}));
+  return !on.length ? 'Not in your courses' : on.length < COURSE_LEVELS.length ? esc(on.map(([k]) => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''; };
 function lvlHintHTML(q){
-  return `<details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${(q.courseLevels || []).length ? esc(q.courseLevels.map(k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''}${String(q.hint || '').trim() ? (q.courseLevels || []).length ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
+  return `<details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${lvOnlyText(q.courseLevels)}${String(q.hint || '').trim() ? lvOnlyText(q.courseLevels) ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
       <div class="fld"><span class="fld-l">Use this question for <button type="button" class="linkbtn" data-act="q-lvc" style="font-weight:400;margin-left:6px">Compare levels…</button></span><div class="seg" role="group" aria-label="Class levels for this question">${COURSE_LEVELS.map(([k]) => `<button data-act="q-lvl" data-l="${k}" aria-pressed="${levelHas(q.courseLevels, {key:k})}">${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</button>`).join('')}</div><span class="help">All on means every level. “All levels” tests always include it.</span></div>
       ${F('Hint (shown to levels with hints turned on, like Regular homework)', T('hint', q.hint || '', 2), '')}
     </div></details>`;
@@ -3576,6 +3579,7 @@ function init(){
   if (typeof S.ui.ver === 'number') S.ui.ver = LETTERS[S.ui.ver] || 'A';
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
   const tbAdded = syncTextbook(), libUp = firstRun ? 0 : libRefresh();
+  courseTagFill();
   renderSymbar(); regen();
   { const h = navParse(); if (h){ S.ui.ws = h.ws; if (h.ws === 'draw') S.ui.drawId = h.id && (S.diagrams || []).some(d => d.id === h.id) ? h.id : ''; } }
   if (S.ui.ws !== 'draw') S.ui.drawId = '';
@@ -3634,6 +3638,19 @@ function libRefresh(force){
   const was = S.meta.libVer; S.meta.libVer = LIB_VER;
   if (n + m){ S.dirty = true; saveSoon(); } else if (was !== LIB_VER) saveSoon();
   return n + m;
+}
+/* Course tags added to PhysGen's own questions later (COURSE_TAGS in textbank.js, listed by courseTagIds): give them once to bank copies the teacher
+   hasn't rewritten and hasn't limited to classes already. Each id is handled once, so a teacher who turns a level back on keeps it. */
+function courseTagFill(){
+  if (typeof courseTagIds !== 'function' || typeof pracCatalog !== 'function') return 0;
+  const seen = new Set(S.meta.tbLvl || []), cat = pracCatalog(); let n = 0;
+  courseTagIds().forEach(id => { if (seen.has(id)) return; seen.add(id); const q = S.bank.find(x => x.id === id), raw = cat.get(id);
+    if (!q || !raw || !Array.isArray(raw.courseLevels) || !raw.courseLevels.length || (Array.isArray(q.courseLevels) && q.courseLevels.length)) return;
+    let same = pracUnchanged(q); if (!same) try { same = typeof LIB_PREV !== 'undefined' && String(LIB_PREV[id] || '').split(' ').includes(libHash(pracSig(q))); } catch {}
+    if (same){ q.courseLevels = raw.courseLevels.slice(); n++; } });
+  const was = (S.meta.tbLvl || []).length; S.meta.tbLvl = [...seen];
+  if (n){ S.dirty = true; saveSoon(); } else if (seen.size !== was) saveSoon();
+  return n;
 }
 storageInit().then(init);
 }
