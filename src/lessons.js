@@ -12,15 +12,20 @@ function unitLessons(){
 }
 function lessonIdLists(){
   return {
-    'Work':['tb-energy-1', 'tb-energy-6', 'tb-energy-8', 'tb-energy-15', 'tb-energy-23', 'wk-7-1a', 'wk-7-1b', 'wk-7-3b'],
+    'Work':['tb-energy-1', 'tb-energy-6', 'tb-energy-8', 'tb-energy-15', 'tb-energy-23', 'wk-7-1a', 'wk-7-1b', 'wk-7-3b', 'xb-energy-carrying-a-box-across-the-room'],
     'Kinetic energy and the work-energy theorem':['q_energy_rank', 's-tf-ke', 'tb-energy-2', 'tb-energy-12', 'tb-energy-22', 'wk-7-2a', 'xb-energy-kinetic-energy-of-a-meteor',
-      'xb-energy-braking-force-from-energy', 'xb-energy-kinetic-energy-is-never-negative', 'gx-energy-graph-kinetic-energy-and-speed-squared'],
-    'Potential energy':['n-spring', 'tb-energy-9', 'wk-7-3a', 'wk-8-2a'],
+      'xb-energy-braking-force-from-energy', 'xb-energy-kinetic-energy-is-never-negative', 'gx-energy-graph-kinetic-energy-and-speed-squared',
+      'xb-energy-energy-bars-pushing-a-moving-cart', 'xb-energy-speed-and-braking-distance', 'xb-energy-work-and-energy-changes'],
+    'Potential energy':['n-spring', 'tb-energy-9', 'wk-7-3a', 'wk-8-2a', 'xb-energy-graph-gpe-against-height'],
     'Conservation of energy':['s-coaster', 'tb-energy-3', 'tb-energy-5', 'tb-energy-7', 'tb-energy-10', 'tb-energy-14', 'tb-energy-16', 'tb-energy-18', 'tb-energy-20', 'tb-energy-21',
       'wk-8-1a', 'wk-8-3a', 'wk-8-4a', 'wk-8-5a', 'xb-energy-bungee-jump', 'xb-energy-pole-vault', 'xb-energy-burning-off-a-snack', 'xb-energy-spring-gun-fired-straight-up',
-      'xb-energy-loop-the-loop', 'xb-energy-twice-the-drop-height', 'draft-3.2.9-12.P-0', 'draft-3.2.9-12.P-1'],
+      'xb-energy-loop-the-loop', 'xb-energy-twice-the-drop-height', 'draft-3.2.9-12.P-0', 'draft-3.2.9-12.P-1',
+      'xb-energy-energy-bars-ball-dropped-from-a-ledge', 'xb-energy-energy-bars-spring-popper', 'xb-energy-energy-bars-box-sliding-to-a-stop',
+      'xb-energy-pick-the-bar-chart-cart-halfway-down', 'xb-energy-energy-position-graph-coaster-track', 'xb-energy-why-the-first-coaster-hill-is-tallest',
+      'xb-energy-pendulum-energy-pie-charts'],
     'Power and efficiency':['tb-energy-4', 'tb-energy-11', 'tb-energy-13', 'tb-energy-17', 'tb-energy-19', 'wk-7-4a', 'xb-energy-hydroelectric-dam', 'xb-energy-efficiency-of-a-light-bulb',
-      'xb-energy-power-of-a-cyclist', 'xb-energy-escalator-power', 'draft-3.2.9-12.O-0', 'draft-3.2.9-12.Q-0', 'draft-3.2.9-12.Q-1'],
+      'xb-energy-power-of-a-cyclist', 'xb-energy-escalator-power', 'draft-3.2.9-12.O-0', 'draft-3.2.9-12.Q-0', 'draft-3.2.9-12.Q-1',
+      'xb-energy-energy-time-graph-a-winch', 'xb-energy-forms-of-energy-and-units', 'xb-energy-energy-quantities-and-si-units', 'xb-energy-energy-terms-and-definitions'],
   };
 }
 var LESSON_BY_ID = null, LESSON_UNITS = null;

@@ -75,7 +75,7 @@ function sampleBank(){
       parts:[P('a','How long does it take the car to stop?','v0/a','s',2,''), P('b','How far does the car travel while braking?','v0*ans_a/2','m',1,'')],
       mistakes:[{part:'b', expr:'v0*ans_a', label:'Used the starting speed for the whole time instead of the average speed'},{part:'a', expr:'a/v0', label:'Divided the wrong way: time is speed ÷ acceleration'}],
       rubric:[{text:'Given: v₀ = {v0} m/s, v = 0 m/s, a = −{a} m/s²',pts:1},{text:'t = (v − v₀)/a = (0 − {v0})/(−{a}) = {ans_a} s',pts:2},{text:'Δx = ½(v₀ + v)t = ½({v0} + 0)({ans_a}) = {ans_b} m',pts:2}]},
-    {id:'s-coaster', title:'Roller-coaster drop', topic:'Work & Energy', type:'numerical', points:5,
+    {id:'s-coaster', title:'Coaster car: energy and speed at the bottom', topic:'Work & Energy', type:'numerical', points:5,
       stem:'A {m} kg roller-coaster car starts from rest at the top of a {h} m hill. Ignore friction.',
       vars:[{name:'m',min:300,max:600,step:50,unit:'kg'},{name:'h',min:12,max:40,step:2,unit:'m'}],
       parts:[P('a','Gravitational potential energy at the top (relative to the bottom)','m*9.8*h','J',3,2,{roundMode:'sig',tol:1}), P('b','Speed at the bottom of the hill','sqrt(2*ans_a/m)','m/s',1,3)],

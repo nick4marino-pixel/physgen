@@ -500,6 +500,80 @@ function graphSVG(g, ctx){
   h += `<text x="${L + pw / 2}" y="${H - 6}" text-anchor="middle" font-size="12.5" fill="#111">${esc(g.xLabel || 'x')}</text><text x="14" y="${T + ph / 2}" text-anchor="middle" font-size="12.5" fill="#111" transform="rotate(-90 14 ${T + ph / 2})">${esc(g.yLabel || 'y')}</text></svg>`;
   return h;
 }
+/* Energy bar charts (LOL charts) and pie charts, in black and white so they print cleanly; redrawn with each version's numbers.
+   b.spec, one item per line:  "--- Chart 1" starts another chart (to pick from);  "[Initial]" starts a panel ("[+ W]" or "[= Final]"
+   draws the + or = before it, "[pie: At the top]" makes it a pie chart);  "KE: 0.5*m*v^2" is a bar (a formula);  "?KE: …" is a bar
+   students draw: blank on the test, drawn on the key. Same scale for every bar. b.ticks numbers the energy axis, b.vals writes each value. */
+function barsParse(b, ctx){
+  const charts = []; let ch = null, pn = null;
+  const err = m => ctx.errors && ctx.errors.push('Bar chart: ' + m);
+  const newChart = t => { ch = {title:t, panels:[]}; charts.push(ch); pn = null; };
+  String((b || {}).spec || '').split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
+    let m;
+    if ((m = /^-{3,}\s*(.*)$/.exec(l))){ newChart(tpl(m[1], ctx, true)); return; }
+    if (!ch) newChart('');
+    if ((m = /^\[\s*([+=]?)\s*(pie\s*:)?\s*(.*?)\s*\]$/i.exec(l))){ pn = {sym:m[1], pie:!!m[2], title:tpl(m[3], ctx, true), bars:[]}; ch.panels.push(pn); return; }
+    if (!pn){ pn = {sym:'', pie:false, title:'', bars:[]}; ch.panels.push(pn); }
+    const hide = l[0] === '?', s = hide ? l.slice(1).trim() : l, k = s.indexOf(':');
+    if (k < 1){ err(`write “${l}” as “label: formula”`); return; }
+    let v = 0; const ex = s.slice(k + 1).trim();
+    if (ex) try { v = Expr.evaluate(ex, ctx.scope); if (!isFinite(v)) throw new Error('not a number'); } catch (e){ err(`${s.slice(0, k)}: ${e.message}`); v = 0; }
+    pn.bars.push({label:tpl(s.slice(0, k).trim(), ctx, true), v, hide});
+  });
+  return charts.filter(c => c.panels.length);
+}
+function barsSVG(b, ctx, key){
+  b = b || {}; const charts = barsParse(b, ctx); if (!charts.length) return '';
+  const all = charts.flatMap(c => c.panels.filter(p => !p.pie).flatMap(p => p.bars.map(x => x.v)));
+  const blocks = !b.ticks && all.every(v => Math.abs(v - Math.round(v)) < 1e-9) && Math.max(0, ...all.map(Math.abs)) <= 14;
+  let top = +b.max > 0 ? +b.max : Math.max(1, ...all) + (blocks ? 1 : 0), bot = Math.min(0, ...all);
+  const step = blocks ? 1 : niceStep(top - bot, 6); top = Math.ceil(top / step - 1e-9) * step; bot = Math.floor(bot / step + 1e-9) * step;
+  const PH = blocks ? Math.min(160, Math.max(90, (top - bot) * 16)) : 150, BW = 26, GAP = 10, PAD = 10, SYM = 22, TT = charts.some(c => c.title) ? 20 : 4, HT = 18, LB = 34;
+  const lab = n => String(+(+n).toPrecision(6)), AX = b.ticks ? 40 : 8, R = 1.2;
+  const T = (x, y, t, a = 'middle', sz = 12, w = '') => `<text x="${x}" y="${y}" text-anchor="${a}" font-size="${sz}"${w ? ` font-weight="${w}"` : ''} fill="#000">${esc(t)}</text>`;
+  const pieW = 170, pw = p => p.pie ? pieW : PAD * 2 + p.bars.length * BW + Math.max(0, p.bars.length - 1) * GAP;
+  const cw = c => AX + c.panels.reduce((a, p, i) => a + pw(p) + (i ? SYM : 0), 0) + 6, chH = TT + HT + PH + LB;
+  const cols = charts.length > 1 ? 2 : 1, colW = Math.max(...charts.map(cw)), W = cols * colW + (cols - 1) * 24, H = Math.ceil(charts.length / cols) * (chH + 8);
+  const Y = v => HT + PH - (v - bot) / (top - bot) * PH;
+  let h = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Georgia,serif"><g>`; // one plain outer group, so drawTighten measures the translated charts correctly
+  charts.forEach((c, ci) => {
+    const ox = (ci % cols) * (colW + 24) + (colW - cw(c)) / 2, oy = Math.floor(ci / cols) * (chH + 8);
+    h += `<g transform="translate(${ox.toFixed(1)},${oy})">`;
+    if (c.title) h += T(cw(c) / 2, 14, c.title, 'middle', 13, 'bold');
+    h += `<g transform="translate(0,${TT})">`;
+    let x = AX;
+    c.panels.forEach((p, i) => {
+      if (i){ if (p.sym) h += T(x + SYM / 2, HT + PH / 2 + 7, p.sym === '=' ? '=' : '+', 'middle', 20, 'bold'); x += SYM; }
+      const w = pw(p);
+      if (p.title) h += T(x + w / 2, 12, p.title, 'middle', 12, 'bold');
+      if (p.pie){
+        const cx = x + w / 2, cy = HT + PH / 2, r = Math.min(58, PH / 2 - 4), tot = p.bars.reduce((a, s) => a + Math.max(0, s.v), 0), blank = !key && p.bars.some(s => s.hide);
+        const fills = ['#ffffff', '#c8c8c8', '#7a7a7a', '#e6e6e6', '#a0a0a0', '#3c3c3c'];
+        h += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="#000" stroke-width="${R}"/>`;
+        if (!blank && tot > 0){ let a0 = -Math.PI / 2;
+          p.bars.forEach((s, j) => { const f = Math.max(0, s.v) / tot; if (f <= 0) return; const a1 = a0 + f * 2 * Math.PI, P = a => `${(cx + r * Math.cos(a)).toFixed(1)},${(cy + r * Math.sin(a)).toFixed(1)}`;
+            h += f > 0.9999 ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fills[j % fills.length]}" stroke="#000" stroke-width="${R}"/>` : `<path d="M${cx},${cy} L${P(a0)} A${r},${r} 0 ${f > 0.5 ? 1 : 0} 1 ${P(a1)} Z" fill="${fills[j % fills.length]}" stroke="#000" stroke-width="${R}"/>`;
+            const am = (a0 + a1) / 2, rr = f > 0.9999 ? 0 : f < 0.12 ? r + 14 : r * 0.6, dark = (j % fills.length) === 2 || (j % fills.length) === 5;
+            const tx = cx + rr * Math.cos(am), ty = cy + rr * Math.sin(am);
+            h += `<text x="${tx.toFixed(1)}" y="${(ty - 1).toFixed(1)}" text-anchor="middle" font-size="11" fill="${dark && f >= 0.12 ? '#fff' : '#000'}">${esc(s.label)}</text>`;
+            if (f >= 0.12) h += `<text x="${tx.toFixed(1)}" y="${(ty + 11).toFixed(1)}" text-anchor="middle" font-size="10" fill="${dark ? '#fff' : '#000'}">${Math.round(f * 100)}%</text>`;
+            a0 = a1; }); }
+        x += w; return;
+      }
+      // grid, zero line, panel frame
+      for (let v = bot; v <= top + 1e-9; v += step){ const y = Y(v).toFixed(1); h += `<line x1="${x}" y1="${y}" x2="${x + w}" y2="${y}" stroke="#bdbdbd" stroke-width="0.8"/>`; if (b.ticks && i === 0) h += T(x - 5, +y + 4, lab(v), 'end', 10.5); }
+      h += `<rect x="${x}" y="${HT}" width="${w}" height="${PH}" fill="none" stroke="#000" stroke-width="${R}"/><line x1="${x}" y1="${Y(0).toFixed(1)}" x2="${x + w}" y2="${Y(0).toFixed(1)}" stroke="#000" stroke-width="2"/>`;
+      p.bars.forEach((s, j) => { const bx = x + PAD + j * (BW + GAP), show = key || !s.hide;
+        if (show && Math.abs(s.v) > 1e-12){ const y0 = Y(Math.max(0, s.v)), y1 = Y(Math.min(0, s.v)); h += `<rect x="${bx}" y="${y0.toFixed(1)}" width="${BW}" height="${(y1 - y0).toFixed(1)}" fill="#9e9e9e" stroke="#000" stroke-width="${R}"/>`;
+          if (b.vals) h += T(bx + BW / 2, (s.v >= 0 ? y0 - 3 : y1 + 11).toFixed(1), lab(s.v), 'middle', 10); }
+        h += T(bx + BW / 2, HT + PH + 14, s.label, 'middle', 11.5); });
+      x += w;
+    });
+    if (b.ticks && b.yLabel) h += `<text x="9" y="${HT + PH / 2}" text-anchor="middle" font-size="11" fill="#000" transform="rotate(-90 9 ${HT + PH / 2})">${esc(tpl(b.yLabel, ctx, true))}</text>`;
+    h += '</g></g>';
+  });
+  return h + '</g></svg>';
+}
 function diagramSVG(id, ctx){
   const d = DIAGRAMS[id]; if (!d) return '';
   const vals = {};
@@ -572,6 +646,7 @@ function usedNames(q){
   const scanText = t => { String(t ?? '').replace(/\{(?!=)\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}/g, (_, n) => { names.add(n); return ''; }); String(t ?? '').replace(/\{=\s*([^{}]+?)\s*\}/g, (_, ex) => { Expr.identifiers(ex.replace(/:\s*\d+$/, '')).forEach(n => names.add(n)); return ''; }); };
   const scanExpr = e => Expr.identifiers(e).forEach(n => names.add(n));
   scanText(q.modelAnswer); (q.labels || []).forEach(l => scanText(l.term));
+  if (q.image && q.image.mode === 'bars') String((q.image.bars || {}).spec || '').split('\n').forEach(l => { const k = l.indexOf(':'); if (k > 0 && !/^\s*\[/.test(l)) try { scanExpr(l.slice(k + 1)); } catch {} scanText(l); });
   if (q.image && q.image.mode === 'graph') String((q.image.graph || {}).points || '').split('\n').forEach(l => l.split(/[,;]/).forEach(e => { if (e.trim()) try { scanExpr(e); } catch {} }));
   if (q.image && q.image.mode === 'drawing'){ const d = drawingFor(q.image); ((d || {}).els || []).forEach(e => { ['text', 'label', 'cxl', 'cyl', 'xl', 'yl'].forEach(k => e[k] && scanText(e[k])); ['lenExpr', 'angExpr', 'ampExpr', 'fExpr'].forEach(k => { if (String(e[k] || '').trim()) try { scanExpr(String(e[k]).replace(/[{}]/g, '')); } catch {} }); }); }
   scanText(q.stem); scanText(q.explanation); scanText(q.image && q.image.caption); scanText(q.criterion); scanText(q.distractors); scanText(q.extraWords);
@@ -729,6 +804,7 @@ function instantiate(q, rng, cfg, opts){
   if (inst.rubric.length && rsum && Math.abs(rsum - inst.points) > 1e-9) warnings.push(`Rubric steps add to ${rsum} pts but the question is worth ${inst.points}.`);
   const im = q.image || {};
   if (im.mode === 'graph') inst.image = {svg:graphSVG(im.graph, ctx), caption:tpl(im.caption, ctx), size:im.size || 'medium'};
+  else if (im.mode === 'bars' && String((im.bars || {}).spec || '').trim()){ const sv = barsSVG(im.bars, ctx, false), sk = barsSVG(im.bars, Object.assign({}, ctx, {errors:null}), true); inst.image = sv ? {svg:sv, svgKey:sk !== sv ? sk : undefined, caption:tpl(im.caption, ctx), size:im.size || 'medium'} : null; }
   else if (im.mode === 'template' && DIAGRAMS[im.template]) inst.image = {svg:diagramSVG(im.template, ctx), caption:tpl(im.caption, ctx), size:im.size || 'medium'};
   else if (im.mode === 'drawing' && drawingFor(im)){ const d = drawingFor(im); const dctx = Object.assign({}, ctx, {level:L}); inst.image = {svg:drawingSVG(d, dctx, 'exam'), svgKey:drawingSVG(d, dctx, 'key'), caption:tpl(im.caption, ctx), size:im.size || 'medium'}; }
   else if ((im.mode === 'upload' || im.mode === 'url') && im.src) inst.image = {src:im.src, caption:tpl(im.caption, ctx), size:im.size || 'medium'};

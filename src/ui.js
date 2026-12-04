@@ -360,7 +360,7 @@ function qGroupKey(q, g){ if (g === 'lesson') return `${q.topic || 'No topic'} �
 function qItemHTML(q, g, srch){
   const pts = questionPoints(q), im = q.image || {}, prev = plainText(q.stem);
   const fam = famSize(q), flags = (qTest(q) ? '<span class="chip chip-test" title="Only the test generator uses this question">Tests only</span>' : '') + (fam > 1 ? `<span class="chip chip-fam" title="${fam} versions of this problem: mild, medium or spicy">${ico('pepper', 11)}${fam}</span>` : '') + (q.from ? `<span class="chip chip-from" title="Shared by ${esc(fromName(q.from))}${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}">${ico('users', 11)}${esc(fromName(q.from).length > 18 ? fromName(q.from).slice(0, 17) + '…' : fromName(q.from))}</span>` : '') + (flagCount(q.id) ? `<span class="chip chip-flag" title="${flagCount(q.id)} open mistake report${flagCount(q.id) === 1 ? '' : 's'} from students">${ico('flag', 11)}${flagCount(q.id)}</span>` : '') + (q.retired ? '<span class="chip" style="background:#eee;color:#555">Retired</span>' : '') + (q.draft ? '<span class="chip" style="background:#fff4e0;color:#8a4b00">Draft</span>' : '')
-    + (im.mode === 'template' || im.mode === 'graph' ? '<span class="qic" title="Live diagram" aria-label="Live diagram">' + ico('diagram', 13) + '</span>' : (im.mode === 'upload' || im.mode === 'url') && im.src ? '<span title="Has a picture" aria-label="Has a picture" class="qic">' + ico('image', 13) + '</span>' : '');
+    + (im.mode === 'template' || im.mode === 'graph' || im.mode === 'bars' ? '<span class="qic" title="Live diagram" aria-label="Live diagram">' + ico('diagram', 13) + '</span>' : (im.mode === 'upload' || im.mode === 'url') && im.src ? '<span title="Has a picture" aria-label="Has a picture" class="qic">' + ico('image', 13) + '</span>' : '');
   return `<button class="qitem" data-act="sel-q" data-id="${esc(q.id)}" aria-current="${q.id === S.ui.selId}" tabindex="${q.id === S.ui.selId ? 0 : -1}">
     <span class="qt">${markHit(q.title || 'Untitled question', srch)}</span>${prev ? `<span class="qprev">${markHit(prev.length > 140 ? prev.slice(0, 140) + '…' : prev, srch)}</span>` : ''}
     <span class="qmeta">${g !== 'type' ? `<span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span>` : ''}${g !== 'topic' && q.topic ? `<span>${esc(q.topic)}</span>` : ''}${g !== 'level' && heatOf(q) ? `<span class="heat" title="${LEVEL_LABEL[heatOf(q)]}${heatByStudents(q) ? ' (from student ratings)' : ''}" aria-label="${LEVEL_LABEL[heatOf(q)]}">${LEVEL_ICON[heatOf(q)]}</span>` : ''}${flags}<span class="pts">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</span></span></button>`;
@@ -507,7 +507,7 @@ function editorCardsHTML(q, inline){
   // image or live diagram
   const img = q.image || {}, mode = img.mode || 'none';
   h += `<div class="card"><div class="card-h"><span>Image or diagram</span></div><div class="card-b grid gap-3">
-    ${F('Source', SEL('image.mode', mode, [['none','None'],['template','Live diagram (redrawn with each version’s numbers)'],['graph','Generated graph (from your formulas)'],['drawing','Diagram studio drawing (labels can use variables)'],['upload','Uploaded image'],['url','Image from a web address']], 'data-rerender'))}`;
+    ${F('Source', SEL('image.mode', mode, [['none','None'],['template','Live diagram (redrawn with each version’s numbers)'],['graph','Generated graph (from your formulas)'],['bars','Energy bar chart or pie chart (from your formulas)'],['drawing','Diagram studio drawing (labels can use variables)'],['upload','Uploaded image'],['url','Image from a web address']], 'data-rerender'))}`;
   if (mode === 'template'){
     const d = DIAGRAMS[img.template] || DIAGRAMS['inclined-plane'];
     h += `${F('Diagram', SEL('image.template', img.template, Object.keys(DIAGRAMS).map(k => [k, DIAGRAMS[k].name]), 'data-rerender'))}<p class="help m-0">Labels come from the variables <code>${d.slots.join('</code>, <code>')}</code>${d.slots.includes('mu') ? ' (μ is optional)' : ''}. Missing ones show “?”.</p>`;
@@ -518,6 +518,12 @@ function editorCardsHTML(q, inline){
       ${F('Points, one “x, y” pair per line (formulas and variables allowed)', T('image.graph.points', g.points, 4, 'class="inp mono" spellcheck="false" placeholder="0, 0&#10;t1, v&#10;t2, v"'))}
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">${F('Axis max x (blank = auto)', N('image.graph.xMax', g.xMax))}${F('Axis max y (blank = auto)', N('image.graph.yMax', g.yMax))}${CHK('image.graph.dots', g.dots !== false, 'Dots on points')}${CHK('image.graph.blank', g.blank, 'Blank grid for students to draw on')}</div>
       <p class="help m-0">The graph is redrawn with each version’s numbers, on a labeled grid. Students read values off it in the answer parts. The live sample shows it.</p>`;
+  }
+  if (mode === 'bars'){
+    const b = img.bars || {};
+    h += `${F('Bars, one per line (formulas and variables allowed)', T('image.bars.spec', b.spec, 6, 'class="inp mono" spellcheck="false" placeholder="[Initial]&#10;KE: 0&#10;PEg: 4&#10;[= Final]&#10;?KE: 4&#10;?PEg: 0"'))}
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 items-end">${F('Axis max (blank = auto)', N('image.bars.max', b.max))}${F('Energy axis label', I('image.bars.yLabel', b.yLabel, 'placeholder="energy (J)"'))}${CHK('image.bars.ticks', b.ticks, 'Numbers on the energy axis')}${CHK('image.bars.vals', b.vals, 'Value on each bar')}</div>
+      <p class="help m-0"><code>[Initial]</code> starts a group of bars; <code>[+ W]</code> or <code>[= Final]</code> puts a + or = before it, and <code>[pie: At the top]</code> makes a pie chart. Start a bar with <code>?</code> to leave it blank for students; the key draws it. <code>--- Chart 1</code> starts another chart to choose from. Whole-number bars with no axis numbers are drawn in blocks. Every bar uses the same scale.</p>`;
   }
   if (mode === 'drawing'){
     const ds = S.diagrams || [], cur = DRAW_LIB[img.drawId] || img.drawing, units = [...new Set(ds.map(x => x.unit || 'General'))].sort((a, b) => (a === q.topic ? -1 : b === q.topic ? 1 : 0));

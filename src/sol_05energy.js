@@ -14,10 +14,10 @@ W = F*d*cosd(th) [J]`},
 KE = 1/2*m*v^2 [J]`,
 b:`KE depends on the square of the speed, so doubling the speed multiplies KE by $2^2 = 4$.
 KE_2 = 4*KE [J]`},
-'tb-energy-3': {a:`With no friction, the potential energy lost becomes kinetic energy: $m*g*h = 1/2*m*v^2$. The mass cancels.
-v = sqrt(2*g*h) [m/s]`,
-b:`At the next hilltop the car is only $h - h2$ below where it started, so only that much potential energy has become kinetic energy.
-v_2 = sqrt(2*g*(h - h2)) [m/s]`},
+'tb-energy-3': {a:`With no friction, the potential energy lost in dropping from $h$ down to $h2$ becomes kinetic energy: $m*g*(h - h2) = 1/2*m*v^2$. The mass cancels.
+v = sqrt(2*g*(h - h2)) [m/s]`,
+b:`KE grows with $v^2$, so half the bottom speed means one-fourth of the bottom kinetic energy. The car has then dropped one-fourth of the hill’s height, $h/4$.
+h_half = h - h/4 [m]`},
 'tb-energy-4': {a:`Lifting your body up a height h takes work equal to the potential energy you gain.
 W = m*g*h [J]`,
 b:`Power is work done per second.
@@ -130,4 +130,45 @@ v = sqrt(2*g*h) [m/s]`},
 PE_g = m*g*h [J]`,
 b:`Efficiency = useful energy out ÷ energy in, as a percent.
 eff = PE_g/E*{100 %} [%]`},
+'xb-energy-energy-bars-ball-dropped-from-a-ledge': {a:`Gravitational potential energy above the ground: $PE_g = m*g*h$.
+PE_g = m*g*h [J]`,
+b:`With no air resistance, all of the potential energy becomes kinetic energy just before landing.
+KE = PE_g [J]`,
+c:`Set the kinetic energy equal to $1/2*m*v^2$ and solve for v.
+v = sqrt(2*KE/m) [m/s]`},
+'xb-energy-energy-bars-spring-popper': {a:`Elastic potential energy: $PE_s = 1/2*k*x^2$.
+PE_s = 1/2*k*x^2 [J]`,
+b:`At the top the ball is at rest and the spring is relaxed, so all of the spring’s energy is now gravitational: $PE_s = m*g*h$.
+h = PE_s/(m*g) [m]`},
+'xb-energy-energy-bars-box-sliding-to-a-stop': {a:`Kinetic energy: $KE = 1/2*m*v^2$.
+KE = 1/2*m*v^2 [J]`,
+b:`The box stops, so all of its kinetic energy becomes thermal energy in the box and floor.
+E_th = KE [J]`,
+c:`The friction force times the sliding distance equals the thermal energy produced: $f*d = E_th$.
+f = E_th/d [N]`},
+'xb-energy-energy-bars-pushing-a-moving-cart': {a:`Kinetic energy before the push: $KE = 1/2*m*v^2$.
+KE_1 = 1/2*m*v0^2 [J]`,
+b:`The push is along the motion, so work = force × distance.
+W = F*d [J]`,
+c:`Energy before + work in = energy after.
+KE_2 = KE_1 + W [J]`,
+d:`Solve $KE_2 = 1/2*m*v^2$ for v.
+v = sqrt(2*KE_2/m) [m/s]`},
+'xb-energy-energy-position-graph-coaster-track': {a:`The car starts at rest, so its total energy is its GPE at x = 0, read from the graph.
+E = P0 [kJ]`,
+b:`With no friction the total stays the same, so KE = total − GPE at x = 20 m.
+KE = E - P1 [kJ]`,
+c:`Change kilojoules to joules, then solve $KE = 1/2*m*v^2$ for v.
+KE_J~KE = KE*{1000 J/1 kJ} [J]
+v = sqrt(2*KE_J/m) [m/s]`},
+'xb-energy-graph-gpe-against-height': {a:`Slope = rise ÷ run, from (0 m, 0 J) to (2 m, E2).
+slope = E2/{2 m} [N]`,
+b:`GPE = mgh, so the slope is the weight mg. Divide by g.
+m = slope/g [kg]`},
+'xb-energy-energy-time-graph-a-winch': {a:`Power is the slope of the work–time graph.
+P = E/T [W]`,
+b:`At constant speed the KE does not change, so all of the work becomes GPE: $W = m*g*h$.
+h = E/(m*g) [m]`,
+c:`Constant speed = distance ÷ time.
+v = h/T [m/s]`},
 });

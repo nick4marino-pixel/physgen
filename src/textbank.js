@@ -75,7 +75,7 @@ function textbookLibrary(){
     energy:[
       NUM('Work at an angle', 'medium', 'A student pulls a sled {d} m with a {F} N force directed {th}° above the horizontal.', [V('d', 5, 30, 5, 'm', 0), V('F', 40, 120, 10, 'N', 0), V('th', 15, 50, 5, '°', 0)], [P('a', 'How much work does the student do on the sled?', 'F*d*cosd(th)', 'J', 0, 2)]),
       NUM('Kinetic energy of a runner', 'mild', 'A sprinter of mass {m} kg runs at {v} m/s.', [V('m', 50, 90, 5, 'kg', 0), V('v', 5, 10, 0.5, 'm/s', 1)], [P('a', 'What is her kinetic energy?', '0.5*m*v^2', 'J', 0, 2), P('b', 'What would it be at twice the speed?', '4*ans_a', 'J', 0, 1)]),
-      NUM('Roller coaster drop', 'medium', 'A roller coaster car starts from rest at the top of a {h} m hill. Ignore friction.', [V('h', 15, 60, 5, 'm', 0), V('h2', 5, 12, 1, 'm', 0)], [P('a', 'How fast is it moving at the bottom of the hill?', 'sqrt(2*9.8*h)', 'm/s', 1, 2), P('b', 'How fast is it moving at the top of the next hill, {h2} m high?', 'sqrt(2*9.8*(h - h2))', 'm/s', 1, 2)], {constraint:'h > h2'}),
+      NUM('Coaster speed partway down', 'medium', 'A roller coaster car starts from rest at the top of a {h} m hill. Ignore friction.', [V('h', 15, 60, 5, 'm', 0), V('h2', 5, 12, 1, 'm', 0)], [P('a', 'How fast is it moving on the way down, when it is {h2} m above the ground?', 'sqrt(2*9.8*(h - h2))', 'm/s', 1, 2), P('b', 'How high above the ground is it when its speed is half of its speed at the bottom?', '0.75*h', 'm', 1, 2)], {constraint:'h > h2', explanation:'Only the height dropped matters: ½mv² = mg(drop), so the mass cancels. Half the speed means one-fourth the kinetic energy, so the car has dropped one-fourth of the hill.'}),
       NUM('Power climbing stairs', 'mild', 'A student of mass {m} kg runs up stairs {h} m high in {t} s.', [V('m', 45, 85, 5, 'kg', 0), V('h', 3, 9, 1, 'm', 0), V('t', 3, 10, 1, 's', 0)], [P('a', 'How much work does the student do against gravity?', 'm*9.8*h', 'J', 0, 1), P('b', 'What is the student’s average power output?', 'ans_a/t', 'W', 0, 2)]),
       NUM('Spring launcher', 'spicy', 'A toy launcher has a spring with constant {k} N/m, compressed {x} m. It launches a ball of mass {m} g horizontally.', [V('k', 200, 800, 50, 'N/m', 0), V('x', 0.03, 0.1, 0.01, 'm', 2), V('m', 20, 80, 10, 'g', 0)], [P('a', 'How much energy is stored in the compressed spring?', '0.5*k*x^2', 'J', 3, 2), P('b', 'Assuming all of it becomes kinetic energy, how fast does the ball leave?', 'sqrt(2*ans_a/(m/1000))', 'm/s', 1, 2)]),
       MC('Work by the normal force', 'medium', 'A box slides across a level floor. How much work does the normal force do on it?', [O('Zero', 1, 'The normal force is perpendicular to the displacement, so cos 90° = 0.'), O('Positive, equal to mgd', 0, 'That would need a force along the motion.'), O('Negative, equal to −mgd', 0, 'Friction does negative work, not the normal force.'), O('It depends on the speed.', 0, 'The angle between force and displacement is what matters.')]),
@@ -241,6 +241,11 @@ const COURSE_TAGS = {
   'xb-energy-spring-gun-fired-straight-up':COURSE_TAG_HON,
   'xb-energy-loop-the-loop':COURSE_TAG_HON,
   'gx-energy-graph-kinetic-energy-and-speed-squared':COURSE_TAG_HON, // linearize KE vs v², mass from the slope
+  'xb-energy-energy-bars-spring-popper':COURSE_TAG_HON,          // spring launches a ball upward
+  'xb-energy-energy-bars-box-sliding-to-a-stop':COURSE_TAG_HON,  // friction turns KE into thermal energy
+  'xb-energy-energy-position-graph-coaster-track':COURSE_TAG_HON, // energy graph
+  'xb-energy-graph-gpe-against-height':COURSE_TAG_HON,           // energy graph
+  'xb-energy-energy-time-graph-a-winch':COURSE_TAG_HON,          // energy graph, power from the slope
 };
 function courseTagIds(){ return Object.keys(COURSE_TAGS); }
 function courseTagged(q){ const t = q && COURSE_TAGS[q.id]; if (t && !(Array.isArray(q.courseLevels) && q.courseLevels.length)) q.courseLevels = t.slice(); return q; }
