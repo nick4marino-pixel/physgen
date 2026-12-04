@@ -116,6 +116,7 @@
 /* class period tabs and Compare periods */
 .per-tabs button{position:relative}.per-tabs .per-gap{margin-left:10px}.per-tabs .per-gap::before{content:'';position:absolute;left:-7px;top:22%;bottom:22%;width:1px;background:var(--line)}
 .per-dot{position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--brand)}
+.per-note{font-size:12px;color:#64748b;align-self:center;white-space:nowrap}
 .per-list{display:grid;gap:6px;max-height:55vh;overflow:auto}
 .per-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;cursor:pointer}.per-opt:has(input:checked){border-color:var(--brand);background:var(--soft)}
 .per-ok{color:#1c6b3a;font-size:13px;font-weight:600}.per-warn{color:#9a3412;font-size:13px;font-weight:600}.per-warn-i{color:#9a3412}
@@ -2792,7 +2793,7 @@ html.dk .pv-panel>.card{background:transparent}
 .wb-adds{display:flex;flex-wrap:wrap;gap:6px;margin:.3em 0 0}
 .wb-adds .wb-add{display:inline-block;margin:0}
 .wbox.wb-sel{outline:2px solid var(--brand,#1f4fd8);outline-offset:1px}
-.wbp{position:fixed;z-index:45;width:310px;max-width:calc(100vw - 16px);background:#fff;color:#0f172a;border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px rgba(15,23,42,.22);padding:10px 12px;display:grid;gap:8px;font:13px/1.4 Inter,system-ui,sans-serif}
+.wbp{position:fixed;z-index:45;width:360px;max-width:calc(100vw - 16px);background:#fff;color:#0f172a;border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px rgba(15,23,42,.22);padding:10px 12px;display:grid;gap:8px;font:13px/1.4 Inter,system-ui,sans-serif}
 .wbp-h{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .wbp-x{border:0;background:transparent;font-size:14px;cursor:pointer;color:#64748b;min-width:32px;min-height:32px;border-radius:6px}
 .wbp-x:hover{background:#f1f5f9;color:#0f172a}
@@ -2801,6 +2802,11 @@ html.dk .pv-panel>.card{background:transparent}
 .wbp-row.wbp-bpv>span.tog{display:flex;align-items:flex-start;gap:7px;font-weight:500;font-size:13px;color:#1e293b;cursor:pointer;margin:-2px 0 2px}.wbp-row.wbp-bpv input{margin-top:2px;flex:none}
 .wbp-lay{grid-template-columns:minmax(0,1fr) auto}
 .wbp-acts{display:flex;flex-wrap:wrap;gap:6px}
+.wbp{max-height:calc(100vh - 16px);overflow:auto;overscroll-behavior:contain}
+.wbp .wbp-reset{white-space:normal;text-align:left;justify-content:flex-start;width:100%;height:auto;min-height:32px;line-height:1.3;padding:6px 8px}
+.wbp-two{display:flex;align-items:center;gap:6px;flex-wrap:nowrap}.wbp-two>.seg{flex:1 1 auto;min-width:0}
+.wbp-ex{display:flex;align-items:center;gap:3px;flex:none}.wbp-ex .inp{width:58px;height:28px;font-size:12px;padding:0 5px}
+.wbp .seg-xs button{padding-left:8px;padding-right:8px}
 .wbp-sep{font-weight:600;font-size:12px;color:#64748b;border-top:1px solid var(--line);padding-top:8px}
 .wbp .seg{flex-wrap:wrap}
 .wbp .seg button{padding:5px 8px;font-size:12px;min-height:30px}

@@ -283,6 +283,11 @@ document.addEventListener('keydown', e => {
 const WBP = {at:null, el:null};
 function wbSizeMap(id){ const c = S.config; c.boxSize = isObj(c.boxSize) ? c.boxSize : {}; return c.boxSize[id] = isObj(c.boxSize[id]) ? c.boxSize[id] : {}; }
 function wbSizeTidy(id){ if (S.config.boxSize && S.config.boxSize[id] && !Object.keys(S.config.boxSize[id]).length) delete S.config.boxSize[id]; }
+const wbNowIn = (id, bk) => { const el = wbBox(id, bk); return el ? el.offsetHeight / 96 : 1.25; };
+function wbPct(id, bk, b){ const w = ((S.config.boxWidth || {})[id] || {})[bk]; return w != null ? String(Math.round(w * 10) / 10) : b.width === 'half' ? '50' : '100'; }
+function wbPctSet(id, k, j, pct){ const list = wbList(id, k), b = list[j]; if (!b) return; pct = Math.max(10, Math.min(100, +pct || 100));
+  if (Math.abs(pct - 100) < 0.5 || Math.abs(pct - 50) < 0.5){ b.width = pct > 75 ? 'full' : 'half'; wbStore(id, k, list); wbWidthSave(id, [[k + '.' + j, null]]); }
+  else { b.width = pct > 50 ? 'full' : 'half'; wbStore(id, k, list); wbWidthSave(id, [[k + '.' + j, pct]]); } }
 function wbpHTML(){
   const {id, k, j} = WBP.at, list = wbList(id, k), b = j != null ? list[j] : null;
   const it = wbInst(id), partNo = /^p\d+$/.test(k) && it && it.parts && it.parts[+k.slice(1)] ? it.parts[+k.slice(1)].label : '';
@@ -293,9 +298,8 @@ function wbpHTML(){
     const sz = ((S.config.boxSize || {})[id] || {})[k + '.' + j];
     h += `<label class="wbp-row"><span>Kind</span><select class="inp" data-wbp="kind">${Object.keys(BOX_KINDS).map(x => `<option value="${x}"${x === b.kind ? ' selected' : ''}>${esc(BOX_KINDS[x])}</option>`).join('')}</select></label>
       <div class="wbp-row"><span>Inside</span>${seg('bg', b.bg, [['inherit', 'Test default'], ['grid', 'Grid'], ['ruled', 'Lines'], ['blank', 'Blank']])}</div>
-      <div class="wbp-row"><span>Height</span>${seg('height', sz ? '' : b.height, [['compact', 'Short'], ['standard', 'Medium'], ['large', 'Tall'], ['answer', 'Answer line']])}</div>
-      ${sz ? `<p class="help m-0 wbp-note">Dragged to ${fmtNum(sz)} in. Pick a height to go back to a standard one.</p>` : ''}
-      <div class="wbp-row"><span>Width</span>${seg('width', b.width, [['full', 'Full'], ['half', 'Half']])}</div>
+      <div class="wbp-row"><span>Height</span><span class="wbp-two">${seg('height', sz ? '' : b.height, [['compact', 'Short'], ['standard', 'Medium'], ['large', 'Tall'], ['answer', 'Line']])}<span class="wbp-ex"><input class="inp" type="number" min="0.3" max="9" step="0.25" inputmode="decimal" data-wbp="hin" value="${sz != null ? sz : ''}" placeholder="${fmtNum(Math.round(wbNowIn(id, k + '.' + j) * 20) / 20)}" aria-label="Exact height in inches" title="Exact height in inches${sz != null ? ', set on this test' : ''}"><span class="help">in</span></span></span></div>
+      <div class="wbp-row"><span>Width</span><span class="wbp-two">${seg('wpct', wbPct(id, k + '.' + j, b), [['100', 'Full'], ['75', '¾'], ['66.7', '⅔'], ['50', '½'], ['33.3', '⅓'], ['25', '¼']])}<span class="wbp-ex"><input class="inp" type="number" min="10" max="100" step="5" inputmode="decimal" data-wbp="wpct" value="${Math.round(+wbPct(id, k + '.' + j, b))}" aria-label="Width as a percent of the row" title="Width as a percent of the row"><span class="help">%</span></span></span></div>
       ${b.kind === 'forces' ? (f => `<div class="wbp-sep">Force chart</div>
       <div class="wbp-row"><span>Rows</span>${fcStep('rows', f.rows, 1, FC_MAX_ROWS, 'force row')}</div>
       <div class="wbp-row"><span>Extra columns</span>${fcStep('ex', f.ex, 0, 3, 'extra column')}</div>
@@ -308,7 +312,8 @@ function wbpHTML(){
       <div class="wbp-sep">All the boxes here</div>`;
   }
   h += `<div class="wbp-row wbp-lay"><select class="inp" data-wbp="layout" aria-label="Layout">${Object.keys(BOX_PRESETS).map(x => `<option value="${x}">${esc(BOX_PRESETS[x].name)}</option>`).join('')}</select><button type="button" class="btn sm" data-act="wbp-layout">Use layout</button></div>
-    ${['boxEdit'].concat(WB_MAPS).some(mk => (S.config[mk] || {})[id]) ? '<button type="button" class="btn sm ghost wbp-reset" data-act="wbp-reset">↺ Back to the standard boxes for this question</button>' : ''}
+    <div class="wbp-row"><span>All here</span><span class="wbp-acts"><button type="button" class="btn sm" data-act="wbp-all" data-d="-0.25" aria-label="Make every box here a quarter inch shorter">− ¼ in</button><button type="button" class="btn sm" data-act="wbp-all" data-d="0.25" aria-label="Make every box here a quarter inch taller">+ ¼ in</button><button type="button" class="btn sm" data-act="wbp-all" data-d="same" title="Every box here the height of the tallest one in its row">Even rows</button></span></div>
+    ${['boxEdit'].concat(WB_MAPS).some(mk => (S.config[mk] || {})[id]) ? '<button type="button" class="btn sm ghost wbp-reset" data-act="wbp-reset">↺ Back to the standard boxes</button>' : ''}
     <p class="help m-0">Changes are for this test, on every version. Click a box title to rename it, or drag its bottom edge for height and its right edge for width.</p>`;
   return h;
 }
@@ -317,7 +322,7 @@ function wbpPlace(){
   const el = WBP.el, an = wbpAnchor(); if (!el) return; if (!an){ wbpClose(); return; }
   if (WBP.at.j != null){ const bx = an.closest('.wbox'); if (bx) bx.classList.add('wb-sel'); }
   const r = an.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight, vw = document.documentElement.clientWidth;
-  let top = r.bottom + 6; if (top + hh > innerHeight - 8) top = Math.max(8, r.top - hh - 6);
+  let top = r.bottom + 6; if (top + hh > innerHeight - 8) top = Math.max(8, r.top - hh - 6); if (top + hh > innerHeight - 8) top = Math.max(8, innerHeight - 8 - hh); // a tall pop-up scrolls inside itself
   el.style.top = Math.round(top) + 'px'; el.style.left = Math.round(Math.max(8, Math.min(r.right - w, vw - w - 8))) + 'px';
 }
 function wbpDraw(focusSel){
@@ -400,7 +405,7 @@ function ptpPlace(){
   const el = PTP.el, an = ptpAnchor(); if (!el) return; if (!an){ ptpClose(); return; }
   const q = an.closest('.pv-q'); $$('#preview .pv-q.ptp-on').forEach(x => { if (x !== q) x.classList.remove('ptp-on'); }); if (q) q.classList.add('ptp-on');
   const r = an.getBoundingClientRect(), w = el.offsetWidth, hh = el.offsetHeight, vw = document.documentElement.clientWidth;
-  let top = r.bottom + 6; if (top + hh > innerHeight - 8) top = Math.max(8, r.top - hh - 6);
+  let top = r.bottom + 6; if (top + hh > innerHeight - 8) top = Math.max(8, r.top - hh - 6); if (top + hh > innerHeight - 8) top = Math.max(8, innerHeight - 8 - hh); // a tall pop-up scrolls inside itself
   el.style.top = Math.round(top) + 'px'; el.style.left = Math.round(Math.max(8, Math.min(r.left, vw - w - 8))) + 'px';
 }
 function ptpDraw(focusSel){
@@ -454,7 +459,19 @@ document.addEventListener('change', e => {
   if (v === '') delete b.pts; else b.pts = v;
   wbpApply(list, '[data-wbp="pts"]'); pkTrayRefresh(); wbSay(v === '' ? 'Box points cleared' : `Box worth ${fmtNum(v)} points`);
 });
+document.addEventListener('change', e => {
+  const s = e.target; if (!WBP.el || !WBP.el.contains(s) || !WBP.at || !/^(hin|wpct)$/.test(s.dataset.wbp || '')) return;
+  const {id, k, j} = WBP.at; if (j == null) return; const t = String(s.value).trim();
+  if (s.dataset.wbp === 'hin'){ if (t === ''){ wbSet(id, k + '.' + j, null); } else { const v = +t; if (!(v > 0)){ toast('Type a height in inches, like 2.5', 'error'); return; } wbSet(id, k + '.' + j, v); } wbpDraw('[data-wbp="hin"]'); wbSay(t === '' ? 'Standard height' : `Height ${fmtNum(+t)} inches`); }
+  else { wbPctSet(id, k, j, t); wbpDraw('[data-wbp="wpct"]'); wbSay(`Width ${Math.round(+t || 100)} percent`); }
+});
 Object.assign(ACT, {
+  'wbp-all':b => { const {id, k} = WBP.at || {}; if (!id) return; const list = wbList(id, k), m = wbSizeMap(id), d = b.dataset.d;
+    if (d === 'same'){ const els = list.map((_, j) => wbBox(id, k + '.' + j)), rows = new Map(); els.forEach((el, j) => { if (!el) return; const key = Math.round(el.offsetTop); rows.set(key, (rows.get(key) || []).concat(j)); });
+      rows.forEach(js => { const hi = Math.max(...js.map(j => els[j].offsetHeight / 96)); js.forEach(j => { if (list[j].height !== 'answer') m[k + '.' + j] = Math.round(hi * 20) / 20; }); }); wbSay('Boxes in each row are the same height'); }
+    else list.forEach((bx, j) => { if (bx.height === 'answer') return; const now = m[k + '.' + j] != null ? m[k + '.' + j] : wbNowIn(id, k + '.' + j); m[k + '.' + j] = Math.round(Math.min(9, Math.max(0.3, now + +d)) * 20) / 20; });
+    if (d !== 'same') wbSay(`Every box ${+d > 0 ? 'taller' : 'shorter'} by a quarter inch`);
+    wbSizeTidy(id); saveSoon(); renderPreview(); wbpDraw(`[data-act="wbp-all"][data-d="${d}"]`); },
   'pts-open':b => { const id = b.dataset.id; if (PTP.id === id){ ptpClose(true); return; } wbpClose(); PTP.id = id; ptpDraw(); },
   'ptp-close':() => ptpClose(true),
   'ptp-own':() => { const id = PTP.id; if (!id) return; if (S.config.ptsQ){ delete S.config.ptsQ[id]; if (!Object.keys(S.config.ptsQ).length) delete S.config.ptsQ; } afterCfgChange(false); pkTrayRefresh(); ptpDraw(); wbSay('Back to the question’s own points'); },
@@ -469,6 +486,7 @@ Object.assign(ACT, {
   'wbp-fc-clear':() => { const {id, k, j} = WBP.at || {}; if (j == null) return; const list = wbList(id, k), bx = list[j]; if (!bx) return; bx.fc = Object.assign(fcNorm(bx.fc), {h:{}, cells:{}}); wbpApply(list); wbSay('Force chart text cleared'); },
   'wbp-set':b => { const {id, k, j} = WBP.at || {}; if (j == null) return; const list = wbList(id, k), bx = list[j]; if (!bx) return; const f = b.dataset.f, v = b.dataset.v;
     if (f.startsWith('fc.')){ bx.fc = fcNorm(Object.assign({}, bx.fc, {[f.slice(3)]:v})); wbpApply(list, wbpFocus(b)); wbSay(f === 'fc.rows' ? `${bx.fc.rows} force row${bx.fc.rows === 1 ? '' : 's'}` : f === 'fc.ex' ? `${bx.fc.ex} extra column${bx.fc.ex === 1 ? '' : 's'}` : `Force chart: ${b.textContent}`); return; }
+    if (f === 'wpct'){ wbPctSet(id, k, j, v); wbpDraw(wbpFocus(b)); wbSay(`Width: ${b.textContent}`); return; }
     bx[f] = v; if (f === 'height'){ const m = wbSizeMap(id); delete m[k + '.' + j]; wbSizeTidy(id); } if (f === 'width'){ const bw = (S.config.boxWidth || {})[id]; if (bw){ delete bw[k + '.' + j]; if (!Object.keys(bw).length) delete S.config.boxWidth[id]; } }
     wbpApply(list, wbpFocus(b)); wbSay(`${f === 'bg' ? 'Inside' : f === 'height' ? 'Height' : 'Width'}: ${b.textContent}`); },
   'wbp-move':b => { const {id, k, j} = WBP.at || {}; const d = +b.dataset.d, list = wbList(id, k), t = j + d; if (j == null || t < 0 || t >= list.length) return;

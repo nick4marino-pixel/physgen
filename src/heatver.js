@@ -508,8 +508,9 @@ function perTabsHTML(){
   const cur = S.config.period || '';
   let last = '';
   const tabs = L.map(P => { const gap = last && last !== P.k; last = P.k; const n = perPinCount(S.config, P.p);
-    return `<button data-act="per-set" data-p="${esc(P.p)}" aria-pressed="${cur === P.p}" class="${gap ? 'per-gap' : ''}" title="${esc(COURSES[P.k].name)}, ${esc(P.p)}: its own numbers${n ? `, ${n} question${n === 1 ? '' : 's'} of its own` : ''}">${esc(P.tab)}${n ? '<span class="per-dot" aria-hidden="true"></span>' : ''}</button>`; }).join('');
-  return `<div class="seg per-tabs" role="group" aria-label="Class period"><button data-act="per-set" data-p="" aria-pressed="${!cur}" title="No period: the test for a class level, or for every level">All</button>${tabs}</div><button class="btn sm" data-act="per-grid" title="Every period side by side: which question each one gets, and checks that they match">Compare periods</button><button class="btn sm primary" data-act="per-build" title="Versions, scenarios and printing for every period in one step">Build for all periods</button>`;
+    return `<button data-act="per-set" data-p="${esc(P.p)}" aria-pressed="${cur === P.p}" class="${gap ? 'per-gap' : ''}" title="${esc(COURSES[P.k].name)}, ${esc(P.p)}: its own numbers${n ? `, ${n} question${n === 1 ? '' : 's'} of its own` : ''}">${esc(P.tab)}</button>`; }).join('');
+  const curP = cur && L.find(P => P.p === cur), nCur = curP ? perPinCount(S.config, cur) : 0;
+  return `<div class="seg per-tabs" role="group" aria-label="Class period"><button data-act="per-set" data-p="" aria-pressed="${!cur}" title="No period: the test for a class level, or for every level">All</button>${tabs}</div>${nCur ? `<span class="per-note" title="Tweaked or swapped questions only this period gets">${esc(curP.tab)}: ${nCur} question${nCur === 1 ? '' : 's'} of its own</span>` : ''}<button class="btn sm" data-act="per-grid" title="Every period side by side: which question each one gets, and checks that they match">Compare periods</button><button class="btn sm primary" data-act="per-build" title="Versions, scenarios and printing for every period in one step">Build for all periods</button>`;
 }
 
 /* ----- How closely a question matches the one it stands in for ----- */
