@@ -105,9 +105,21 @@ function coursesApply(meta){
   courseNamesApply(meta);
   const keys = ((meta && meta.courses) || []).filter(k => COURSES[k]), list = keys.length ? keys.map(k => [k, COURSES[k].short]) : [['regular', COURSES.regular.short], ['honors', COURSES.honors.short], ['ap', 'AP']];
   COURSE_LEVELS.splice(0, COURSE_LEVELS.length, ...list);
-  MY_UNITS = new Set(keys.flatMap(k => courseUnits(k, meta)));
+  MY_UNITS = new Set(keys.flatMap(k => courseUnits(k, meta))); MY_COURSES = keys;
 }
-let MY_UNITS = new Set();
+let MY_UNITS = new Set(), MY_COURSES = [];
+// The class line a page prints. Earlier builds started every test with "Physics 10 · Period 3", which counts as not set.
+function ownCourse(t){ t = String(t || '').trim(); return t === 'Physics 10 · Period 3' ? '' : t; }
+// The teacher's own class line, else the test's course from Courses I teach ("Honors Physics, Period 1"), else their one course, else "Physics"
+function classLine(cfg){
+  const own = ownCourse(cfg && cfg.course); if (own && own !== String(cfg.courseAuto || '').trim()) return own;
+  const k = cfg && cfg.courseLevel, nm = COURSES[k] ? COURSES[k].name : k === 'ap' ? 'AP Physics' : MY_COURSES.length === 1 ? COURSES[MY_COURSES[0]].name : '';
+  return nm ? (k && cfg.period ? `${nm}, ${cfg.period}` : nm) : own || 'Physics';
+}
+// "Exam (Honors)" from "Exam" and "Honors", unless the title already says Honors
+function withTag(t, tag){ t = String(t || ''); tag = String(tag || '').trim(); if (!tag) return t;
+  const re = new RegExp(`(^|[^a-z0-9])${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`, 'i');
+  return re.test(t) ? t : `${t} (${tag})`; }
 // "Regular, Honors or AP" from the teacher's own courses
 const lvlWords = (w = 'or') => { const n = COURSE_LEVELS.map(x => x[1]); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' ' + w + ' ' + n[n.length - 1]; };
 const courseUnits = (k, meta) => { const own = meta && meta.courseUnits && meta.courseUnits[k]; return Array.isArray(own) ? own : (COURSES[k] ? COURSES[k].units : []); };
@@ -1065,7 +1077,7 @@ const edc = (opts, path, cls) => opts && opts.editable ? ` contenteditable="true
 const DEFAULT_FIELDS = () => [{label:'Name', grow:3, on:true}, {label:'Date', grow:1.3, on:true}, {label:'Period', grow:1, on:true}, {label:'Teacher', grow:1.6, on:false}, {label:'Student ID', grow:1.4, on:false}];
 function headerHTML(ver, cfg, mode, opts){
   const vis = cfg.vis || {}, style = (cfg.preview || {}).header || 'lines', H = cfg.header || {};
-  const title = esc(cfg.title || 'Physics Exam'), course = esc(cfg.course || ''), date = esc(cfg.date || ''), sub = esc(cfg.subtitle || '');
+  const title = esc(cfg.title || 'Physics Exam'), course = esc(classLine(cfg)), date = esc(cfg.date || ''), sub = esc(cfg.subtitle || '');
   const student = mode === 'exam' || mode === 'sheet';
   const showVer = !student || (vis.version && vis.verAt === 'title') || mode === 'sheet'; // student copies: the letter is in the footer unless the teacher puts it in the title
   const modName = ver.mod && ver.mod.name ? ` (${esc(ver.mod.name)})` : ' (modified)';

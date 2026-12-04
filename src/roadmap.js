@@ -430,7 +430,7 @@ async function everyCourseDialog(){
   if (!r || !r.length) return;
   const now = new Date().toISOString(), made = [];
   r.slice().reverse().forEach(k => { const {cfg, gens} = make(k); const ids = [...new Set(gens.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))]; if (!ids.length) return;
-    const sel = new Set(cfg.selected || []), nm = String(cfg.saveName || '').trim(); if (nm) cfg.saveName = `${nm} (${(levelOf(cfg) || {}).name || k})`;
+    const sel = new Set(cfg.selected || []), nm = String(cfg.saveName || '').trim(); if (nm) cfg.saveName = withTag(nm, (levelOf(cfg) || {}).name || k);
     S.history.unshift({id:uid(), className:'', notes:'', date:now, title:libName(cfg), seed:cfg.seed, versions:gens.length, ids, total:gens[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))}); made.unshift((levelOf(cfg) || {}).name || k); });
   saveSoon(); if (S.ui.ws === 'gen') renderCfg();
   toast(made.length ? `Saved ${made.length} ${dn}${made.length === 1 ? '' : 's'} to the library: ${made.join(', ')}` : 'Nothing to save', made.length ? 'success' : 'error');

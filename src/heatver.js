@@ -487,8 +487,10 @@ const perPinCount = (c, p) => Object.keys(perPins(c, p)).filter(id => (c.selecte
 // Set a config up for one period (the test's own setup otherwise)
 function perApply(c, P){
   const base = perBase(c); c.seedBase = base; c.courseLevel = P.k; c.period = P.p; c.seed = `${base}-${LEVEL_SEED[P.k]}-${perSlug(P.p)}`;
-  const cl = `${COURSES[P.k].name}, ${P.p}`, was = String(c.course || '').trim();
-  if (!was || was === c.courseAuto || /\bperiod\b|\bp\d|physics|honors|regular|\bap\b/i.test(was)){ c.course = cl; c.courseAuto = cl; } // a period or course line follows the period; a teacher's other text stays
+  // An empty class line prints "Honors Physics, Period 1" (classLine). A typed line stays, unless it names a period, which would be wrong for this one.
+  const was = ownCourse(c.course);
+  if (!was || was === String(c.courseAuto || '').trim() || /\bperiods?\b|\bp\d/i.test(was)) c.course = '';
+  delete c.courseAuto;
   return c;
 }
 function setPeriod(p){

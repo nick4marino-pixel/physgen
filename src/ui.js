@@ -92,7 +92,7 @@ const defaultVis = () => ({qPoints:true, totalPoints:true, version:true});
 const defaultLayout = () => ({guessBg:'grid', spacing:'normal', pageBreak:'auto', multipart:'combined', margins:'normal'});
 function defaultConfig(bank, bare){
   const c = {
-    title:'Unit Exam: Motion, Forces & Energy', subtitle:'', course:'Physics 10 · Period 3', date:'',
+    title:'Unit Exam: Motion, Forces & Energy', subtitle:'', course:'', date:'',
     directions:'Show all work for full credit. Include units with every numerical answer. Calculators are allowed.',
     versions:2, g:String(G_DEFAULT), seed:'PHYS-10', mods:[], target:'', avoidUsed:false, samePick:true, shuffleOptions:true, includeUnmatched:true, keyDetails:false,
     selected:starterPick(bank), assign:{}, manualOrder:true, keepOrder:false,
@@ -131,6 +131,8 @@ function migrateCfg(raw){
   if (!Array.isArray(raw.mods) && raw.modifiedM != null) raw.mods = raw.modifiedM ? [defaultMod()] : [];
   delete raw.modifiedM;
   if (Array.isArray(raw.sections)) raw.sections = raw.sections.map(x => newSection(x));
+  if (raw.course != null && !ownCourse(raw.course)) raw.course = ''; // the old built-in class line means "not set"
+  if (raw.courseAuto != null){ if (String(raw.course || '').trim() === String(raw.courseAuto).trim()) raw.course = ''; delete raw.courseAuto; } // a class line an earlier build filled in follows the course and period now
   if (!raw.levelSet || typeof raw.levelSet !== 'object') raw.levelSet = defaultLevels();
   else COURSE_LEVELS.forEach(([k]) => { raw.levelSet[k] = Object.assign({}, defaultLevels()[k], raw.levelSet[k] || {}); });
   return raw;
@@ -718,7 +720,7 @@ function renderCfg(){
     h += `${setupTopHTML(c)}
       ${docSetupHTML(c)}
       ${F(docName(c) + ' title (printed on the test)', CI('title', c.title))}
-      ${F('Course or class', CI('course', c.course, `placeholder="${esc(courseLine(c.courseLevel) || 'e.g. Physics 10, Period 3')}"`))}
+      ${F('Course or class', CI('course', c.course, `placeholder="${esc(classLine(Object.assign({}, c, {course:''})))}" title="Leave it empty to print the course from Courses I teach"`))}
       ${F('Directions for students', CT('directions', c.directions, 2))}
       <details class="setup-more"${c.subtitle || c.date || c.saveName ? ' open' : ''}><summary class="linkbtn">More options: subtitle, date, library name</summary><div class="grid gap-3 mt-2">
       ${F('Subtitle (optional)', CI('subtitle', c.subtitle, 'placeholder="e.g. Chapters 2–5"'))}
@@ -1065,12 +1067,10 @@ const toggleLvl = (arr, k) => { const cur = COURSE_LEVELS.map(x => x[0]); let a 
   on = on.includes(k) ? on.filter(x => x !== k) : cur.filter(x => x === k || on.includes(x));
   if (!on.length){ toast('Keep at least one level on'); return null; }
   return on.length === cur.length ? [] : on.concat(out); };
-// "Honors Physics, Periods 4 and 6" from the course and the periods tied to it
-function courseLine(k){ if (!k || !COURSES[k] || !myCourses().includes(k)) return ''; const p = coursePeriods(k).map(x => x.replace(/^Period\s+/i, '')); return COURSES[k].name + (p.length ? `, Period${p.length > 1 ? 's' : ''} ${p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p[p.length - 1] : p[0]}` : ''); }
 function setCourseLevel(k){
   const c = S.config; const base = c.seedBase || String(c.seed || '').replace(/-(REG|HON|AP[12C]?)$/, ''); c.seedBase = base;
   c.courseLevel = k || ''; c.seed = k ? `${base}-${LEVEL_SEED[k]}` : base; c.period = '';
-  const cl = courseLine(k); if (cl && (!String(c.course || '').trim() || c.course === c.courseAuto)){ c.course = cl; c.courseAuto = cl; }
+  if (!ownCourse(c.course) || c.course === c.courseAuto){ c.course = ''; delete c.courseAuto; } // an empty class line prints the course (classLine)
   const L = levelOf(c), t = libAutoName(c);
   const match = S.history.find(e => e.config && e.config.seed === c.seed && (e.title === t || e.config.title === c.title)); S.ui.libId = match ? match.id : null;
   c.saveName = match && match.title !== t ? match.title : '';
@@ -2595,7 +2595,7 @@ async function giveTestDialog(){
   else toast('Ready. Print or grade it any time from the library.', 'success');
 }
 // The name a test gets in your library: the teacher's own name for it, or the printed title plus the class level
-const libAutoName = c => (c.title || 'Untitled exam') + (c.period ? ` (${c.period})` : levelOf(c) ? ` (${levelOf(c).name})` : '');
+const libAutoName = c => withTag(c.title || 'Untitled exam', c.period || (levelOf(c) || {}).name);
 const libName = c => String(c.saveName || '').trim() || libAutoName(c);
 async function saveToLibrary(){
   if (S.dirty) regen();
@@ -3310,7 +3310,7 @@ function healthGroups(){
 }
 function healthHTML(){
   const g = healthGroups(), cfg = Object.assign({}, S.config, {vis:defaultVis()});
-  let h = paperOpen(cfg, 'report', null) + `<header class="xh xh-teacher"><div class="xh-row"><div><h1>Question health report</h1><p class="xh-meta">${esc(S.config.course || '')} · ${fmtDate(new Date())} · ${collectResponses().recs.length} graded responses</p></div></div><div class="xh-sub">Replace ${g.replace.length} · Revise ${g.revise.length} · Keep ${g.keep.length} · Not enough data ${g.early.length}</div></header>`;
+  let h = paperOpen(cfg, 'report', null) + `<header class="xh xh-teacher"><div class="xh-row"><div><h1>Question health report</h1><p class="xh-meta">${ownCourse(S.config.course) ? esc(ownCourse(S.config.course)) + ' · ' : ''}${fmtDate(new Date())} · ${collectResponses().recs.length} graded responses</p></div></div><div class="xh-sub">Replace ${g.replace.length} · Revise ${g.revise.length} · Keep ${g.keep.length} · Not enough data ${g.early.length}</div></header>`;
   h += `<p class="note">Difficulty is the share of points earned. Discrimination compares each question with the rest of the test (above 0.25 is strong, below 0.15 weak, negative means check the key). Verdicts marked “early” rest on fewer than 30 responses.</p>`;
   [['replace', 'Replace'], ['revise', 'Revise'], ['keep', 'Keep'], ['early', 'Not enough data yet']].forEach(([k, l]) => {
     if (!g[k].length) return;
@@ -3371,7 +3371,7 @@ function reportHTML(x){
   const cfg = Object.assign({}, S.config, {vis:defaultVis()});
   const yr = S.ui.dyear ? `School year ${S.ui.dyear}` : 'All recorded tests';
   const weak = x.stdL.filter(s => s.o.avg < 0.8).slice(0, 3), strong = x.stdL.filter(s => s.o.avg >= 0.8).slice(-3).reverse();
-  let h = paperOpen(cfg, 'report', null) + `<header class="xh xh-lines"><div class="xh-row"><div class="xh-tb">${(S.config.header || {}).logo ? `<img class="xh-logo lg-small" src="${esc(S.config.header.logo)}" alt="">` : ''}<div><h1>Physics progress report</h1><p class="xh-meta">${esc(S.config.course || '')}${S.config.course ? ' · ' : ''}${esc(yr)} · ${fmtDate(new Date())}</p></div></div><span class="ver-badge">${esc(x.name)}</span></div>
+  let h = paperOpen(cfg, 'report', null) + `<header class="xh xh-lines"><div class="xh-row"><div class="xh-tb">${(S.config.header || {}).logo ? `<img class="xh-logo lg-small" src="${esc(S.config.header.logo)}" alt="">` : ''}<div><h1>Physics progress report</h1><p class="xh-meta">${ownCourse(S.config.course) ? esc(ownCourse(S.config.course)) + ' · ' : ''}${esc(yr)} · ${fmtDate(new Date())}</p></div></div><span class="ver-badge">${esc(x.name)}</span></div>
     <div class="fields"><span class="f"><span class="fl">Class</span><span>${esc(x.cls)}</span></span><span class="f"><span class="fl">Tests</span><span>${x.tl.length}</span></span><span class="f"><span class="fl">Average</span><span>${pctTxt(x.avg)}</span></span>${x.trend != null ? `<span class="f"><span class="fl">Since first test</span><span>${x.trend >= 0 ? '+' : '−'}${Math.round(Math.abs(x.trend) * 100)} points</span></span>` : ''}</div></header>`;
   h += `<h2 class="sec-title"><span>Test scores</span></h2><table class="ktab"><thead><tr><th>Date</th><th>Test</th><th class="kp">Score</th><th class="kp">%</th></tr></thead><tbody>${x.tl.map(t => `<tr><td>${fmtDate(t.date)}</td><td>${esc(t.test)}</td><td class="kp">${fmtNum(Math.round(t.p * 10) / 10)}/${fmtNum(t.m)}</td><td class="kp">${pctTxt(t.f)}</td></tr>`).join('')}</tbody></table>`;
   if (x.stdL.length) h += `<h2 class="sec-title"><span>Skills (standards)</span></h2><div class="rep-std">${x.stdL.slice().sort((a, b) => a.sd.localeCompare(b.sd)).map(s => `<div class="rep-row"><span>${stdLabel(s.sd, 'block')}</span><span class="rep-bar m-${MASTERY(s.o.avg)[1]}"><span style="width:${Math.round(s.o.avg * 100)}%"></span></span><span>${pctTxt(s.o.avg)}</span><b>${MASTERY(s.o.avg)[0]}</b></div>`).join('')}</div>`;
@@ -3441,7 +3441,7 @@ Object.assign(ACT, {
     exportModal('Students', 'physgen-students.csv', rows.join('\r\n'), 'text/csv'); },
   'mastery-print':() => { const d = masteryData(); const cfg = Object.assign({}, S.config, {preview:Object.assign({}, S.config.preview, {orientation:d.stds.length > 6 ? 'landscape' : S.config.preview.orientation})});
     const keep = S.config; S.config = cfg;
-    doPrint(paperOpen(cfg, 'report', null) + `<header class="xh xh-teacher"><div class="xh-row"><div><h1>Standards mastery report</h1><p class="xh-meta">${esc(S.config.course || '')} · ${S.ui.dyear ? 'School year ' + esc(S.ui.dyear) : 'All recorded tests'}${S.ui.dclass ? ' · ' + esc(S.ui.dclass) : ''} · ${fmtDate(new Date())}</p></div></div><div class="xh-sub">80%+ mastered · 60–79% developing · below 60% needs support</div></header>${masteryTable(d, true)}${stdKeyHTML(d.stds, true)}</div>`, []);
+    doPrint(paperOpen(cfg, 'report', null) + `<header class="xh xh-teacher"><div class="xh-row"><div><h1>Standards mastery report</h1><p class="xh-meta">${ownCourse(S.config.course) ? esc(ownCourse(S.config.course)) + ' · ' : ''}${S.ui.dyear ? 'School year ' + esc(S.ui.dyear) : 'All recorded tests'}${S.ui.dclass ? ' · ' + esc(S.ui.dclass) : ''} · ${fmtDate(new Date())}</p></div></div><div class="xh-sub">80%+ mastered · 60–79% developing · below 60% needs support</div></header>${masteryTable(d, true)}${stdKeyHTML(d.stds, true)}</div>`, []);
     S.config = keep; },
   reteach:() => reteachDialog(),
 });

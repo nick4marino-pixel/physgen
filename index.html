@@ -3693,9 +3693,21 @@ function coursesApply(meta){
   courseNamesApply(meta);
   const keys = ((meta && meta.courses) || []).filter(k => COURSES[k]), list = keys.length ? keys.map(k => [k, COURSES[k].short]) : [['regular', COURSES.regular.short], ['honors', COURSES.honors.short], ['ap', 'AP']];
   COURSE_LEVELS.splice(0, COURSE_LEVELS.length, ...list);
-  MY_UNITS = new Set(keys.flatMap(k => courseUnits(k, meta)));
+  MY_UNITS = new Set(keys.flatMap(k => courseUnits(k, meta))); MY_COURSES = keys;
 }
-let MY_UNITS = new Set();
+let MY_UNITS = new Set(), MY_COURSES = [];
+// The class line a page prints. Earlier builds started every test with "Physics 10 · Period 3", which counts as not set.
+function ownCourse(t){ t = String(t || '').trim(); return t === 'Physics 10 · Period 3' ? '' : t; }
+// The teacher's own class line, else the test's course from Courses I teach ("Honors Physics, Period 1"), else their one course, else "Physics"
+function classLine(cfg){
+  const own = ownCourse(cfg && cfg.course); if (own && own !== String(cfg.courseAuto || '').trim()) return own;
+  const k = cfg && cfg.courseLevel, nm = COURSES[k] ? COURSES[k].name : k === 'ap' ? 'AP Physics' : MY_COURSES.length === 1 ? COURSES[MY_COURSES[0]].name : '';
+  return nm ? (k && cfg.period ? `${nm}, ${cfg.period}` : nm) : own || 'Physics';
+}
+// "Exam (Honors)" from "Exam" and "Honors", unless the title already says Honors
+function withTag(t, tag){ t = String(t || ''); tag = String(tag || '').trim(); if (!tag) return t;
+  const re = new RegExp(`(^|[^a-z0-9])${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`, 'i');
+  return re.test(t) ? t : `${t} (${tag})`; }
 // "Regular, Honors or AP" from the teacher's own courses
 const lvlWords = (w = 'or') => { const n = COURSE_LEVELS.map(x => x[1]); return n.length < 2 ? n.join('') : n.slice(0, -1).join(', ') + ' ' + w + ' ' + n[n.length - 1]; };
 const courseUnits = (k, meta) => { const own = meta && meta.courseUnits && meta.courseUnits[k]; return Array.isArray(own) ? own : (COURSES[k] ? COURSES[k].units : []); };
@@ -4653,7 +4665,7 @@ const edc = (opts, path, cls) => opts && opts.editable ? ` contenteditable="true
 const DEFAULT_FIELDS = () => [{label:'Name', grow:3, on:true}, {label:'Date', grow:1.3, on:true}, {label:'Period', grow:1, on:true}, {label:'Teacher', grow:1.6, on:false}, {label:'Student ID', grow:1.4, on:false}];
 function headerHTML(ver, cfg, mode, opts){
   const vis = cfg.vis || {}, style = (cfg.preview || {}).header || 'lines', H = cfg.header || {};
-  const title = esc(cfg.title || 'Physics Exam'), course = esc(cfg.course || ''), date = esc(cfg.date || ''), sub = esc(cfg.subtitle || '');
+  const title = esc(cfg.title || 'Physics Exam'), course = esc(classLine(cfg)), date = esc(cfg.date || ''), sub = esc(cfg.subtitle || '');
   const student = mode === 'exam' || mode === 'sheet';
   const showVer = !student || (vis.version && vis.verAt === 'title') || mode === 'sheet'; // student copies: the letter is in the footer unless the teacher puts it in the title
   const modName = ver.mod && ver.mod.name ? ` (${esc(ver.mod.name)})` : ' (modified)';
@@ -11131,7 +11143,7 @@ const defaultVis = () => ({qPoints:true, totalPoints:true, version:true});
 const defaultLayout = () => ({guessBg:'grid', spacing:'normal', pageBreak:'auto', multipart:'combined', margins:'normal'});
 function defaultConfig(bank, bare){
   const c = {
-    title:'Unit Exam: Motion, Forces & Energy', subtitle:'', course:'Physics 10 · Period 3', date:'',
+    title:'Unit Exam: Motion, Forces & Energy', subtitle:'', course:'', date:'',
     directions:'Show all work for full credit. Include units with every numerical answer. Calculators are allowed.',
     versions:2, g:String(G_DEFAULT), seed:'PHYS-10', mods:[], target:'', avoidUsed:false, samePick:true, shuffleOptions:true, includeUnmatched:true, keyDetails:false,
     selected:starterPick(bank), assign:{}, manualOrder:true, keepOrder:false,
@@ -11170,6 +11182,8 @@ function migrateCfg(raw){
   if (!Array.isArray(raw.mods) && raw.modifiedM != null) raw.mods = raw.modifiedM ? [defaultMod()] : [];
   delete raw.modifiedM;
   if (Array.isArray(raw.sections)) raw.sections = raw.sections.map(x => newSection(x));
+  if (raw.course != null && !ownCourse(raw.course)) raw.course = ''; // the old built-in class line means "not set"
+  if (raw.courseAuto != null){ if (String(raw.course || '').trim() === String(raw.courseAuto).trim()) raw.course = ''; delete raw.courseAuto; } // a class line an earlier build filled in follows the course and period now
   if (!raw.levelSet || typeof raw.levelSet !== 'object') raw.levelSet = defaultLevels();
   else COURSE_LEVELS.forEach(([k]) => { raw.levelSet[k] = Object.assign({}, defaultLevels()[k], raw.levelSet[k] || {}); });
   return raw;
@@ -11757,7 +11771,7 @@ function renderCfg(){
     h += `${setupTopHTML(c)}
       ${docSetupHTML(c)}
       ${F(docName(c) + ' title (printed on the test)', CI('title', c.title))}
-      ${F('Course or class', CI('course', c.course, `placeholder="${esc(courseLine(c.courseLevel) || 'e.g. Physics 10, Period 3')}"`))}
+      ${F('Course or class', CI('course', c.course, `placeholder="${esc(classLine(Object.assign({}, c, {course:''})))}" title="Leave it empty to print the course from Courses I teach"`))}
       ${F('Directions for students', CT('directions', c.directions, 2))}
       <details class="setup-more"${c.subtitle || c.date || c.saveName ? ' open' : ''}><summary class="linkbtn">More options: subtitle, date, library name</summary><div class="grid gap-3 mt-2">
       ${F('Subtitle (optional)', CI('subtitle', c.subtitle, 'placeholder="e.g. Chapters 2–5"'))}
@@ -12104,12 +12118,10 @@ const toggleLvl = (arr, k) => { const cur = COURSE_LEVELS.map(x => x[0]); let a 
   on = on.includes(k) ? on.filter(x => x !== k) : cur.filter(x => x === k || on.includes(x));
   if (!on.length){ toast('Keep at least one level on'); return null; }
   return on.length === cur.length ? [] : on.concat(out); };
-// "Honors Physics, Periods 4 and 6" from the course and the periods tied to it
-function courseLine(k){ if (!k || !COURSES[k] || !myCourses().includes(k)) return ''; const p = coursePeriods(k).map(x => x.replace(/^Period\s+/i, '')); return COURSES[k].name + (p.length ? `, Period${p.length > 1 ? 's' : ''} ${p.length > 1 ? p.slice(0, -1).join(', ') + ' and ' + p[p.length - 1] : p[0]}` : ''); }
 function setCourseLevel(k){
   const c = S.config; const base = c.seedBase || String(c.seed || '').replace(/-(REG|HON|AP[12C]?)$/, ''); c.seedBase = base;
   c.courseLevel = k || ''; c.seed = k ? `${base}-${LEVEL_SEED[k]}` : base; c.period = '';
-  const cl = courseLine(k); if (cl && (!String(c.course || '').trim() || c.course === c.courseAuto)){ c.course = cl; c.courseAuto = cl; }
+  if (!ownCourse(c.course) || c.course === c.courseAuto){ c.course = ''; delete c.courseAuto; } // an empty class line prints the course (classLine)
   const L = levelOf(c), t = libAutoName(c);
   const match = S.history.find(e => e.config && e.config.seed === c.seed && (e.title === t || e.config.title === c.title)); S.ui.libId = match ? match.id : null;
   c.saveName = match && match.title !== t ? match.title : '';
@@ -13634,7 +13646,7 @@ async function giveTestDialog(){
   else toast('Ready. Print or grade it any time from the library.', 'success');
 }
 // The name a test gets in your library: the teacher's own name for it, or the printed title plus the class level
-const libAutoName = c => (c.title || 'Untitled exam') + (c.period ? ` (${c.period})` : levelOf(c) ? ` (${levelOf(c).name})` : '');
+const libAutoName = c => withTag(c.title || 'Untitled exam', c.period || (levelOf(c) || {}).name);
 const libName = c => String(c.saveName || '').trim() || libAutoName(c);
 async function saveToLibrary(){
   if (S.dirty) regen();
@@ -14349,7 +14361,7 @@ function healthGroups(){
 }
 function healthHTML(){
   const g = healthGroups(), cfg = Object.assign({}, S.config, {vis:defaultVis()});
-  let h = paperOpen(cfg, 'report', null) + `<header class="xh xh-teacher"><div class="xh-row"><div><h1>Question health report</h1><p class="xh-meta">${esc(S.config.course || '')} · ${fmtDate(new Date())} · ${collectResponses().recs.length} graded responses</p></div></div><div class="xh-sub">Replace ${g.replace.length} · Revise ${g.revise.length} · Keep ${g.keep.length} · Not enough data ${g.early.length}</div></header>`;
+  let h = paperOpen(cfg, 'report', null) + `<header class="xh xh-teacher"><div class="xh-row"><div><h1>Question health report</h1><p class="xh-meta">${ownCourse(S.config.course) ? esc(ownCourse(S.config.course)) + ' · ' : ''}${fmtDate(new Date())} · ${collectResponses().recs.length} graded responses</p></div></div><div class="xh-sub">Replace ${g.replace.length} · Revise ${g.revise.length} · Keep ${g.keep.length} · Not enough data ${g.early.length}</div></header>`;
   h += `<p class="note">Difficulty is the share of points earned. Discrimination compares each question with the rest of the test (above 0.25 is strong, below 0.15 weak, negative means check the key). Verdicts marked “early” rest on fewer than 30 responses.</p>`;
   [['replace', 'Replace'], ['revise', 'Revise'], ['keep', 'Keep'], ['early', 'Not enough data yet']].forEach(([k, l]) => {
     if (!g[k].length) return;
@@ -14410,7 +14422,7 @@ function reportHTML(x){
   const cfg = Object.assign({}, S.config, {vis:defaultVis()});
   const yr = S.ui.dyear ? `School year ${S.ui.dyear}` : 'All recorded tests';
   const weak = x.stdL.filter(s => s.o.avg < 0.8).slice(0, 3), strong = x.stdL.filter(s => s.o.avg >= 0.8).slice(-3).reverse();
-  let h = paperOpen(cfg, 'report', null) + `<header class="xh xh-lines"><div class="xh-row"><div class="xh-tb">${(S.config.header || {}).logo ? `<img class="xh-logo lg-small" src="${esc(S.config.header.logo)}" alt="">` : ''}<div><h1>Physics progress report</h1><p class="xh-meta">${esc(S.config.course || '')}${S.config.course ? ' · ' : ''}${esc(yr)} · ${fmtDate(new Date())}</p></div></div><span class="ver-badge">${esc(x.name)}</span></div>
+  let h = paperOpen(cfg, 'report', null) + `<header class="xh xh-lines"><div class="xh-row"><div class="xh-tb">${(S.config.header || {}).logo ? `<img class="xh-logo lg-small" src="${esc(S.config.header.logo)}" alt="">` : ''}<div><h1>Physics progress report</h1><p class="xh-meta">${ownCourse(S.config.course) ? esc(ownCourse(S.config.course)) + ' · ' : ''}${esc(yr)} · ${fmtDate(new Date())}</p></div></div><span class="ver-badge">${esc(x.name)}</span></div>
     <div class="fields"><span class="f"><span class="fl">Class</span><span>${esc(x.cls)}</span></span><span class="f"><span class="fl">Tests</span><span>${x.tl.length}</span></span><span class="f"><span class="fl">Average</span><span>${pctTxt(x.avg)}</span></span>${x.trend != null ? `<span class="f"><span class="fl">Since first test</span><span>${x.trend >= 0 ? '+' : '−'}${Math.round(Math.abs(x.trend) * 100)} points</span></span>` : ''}</div></header>`;
   h += `<h2 class="sec-title"><span>Test scores</span></h2><table class="ktab"><thead><tr><th>Date</th><th>Test</th><th class="kp">Score</th><th class="kp">%</th></tr></thead><tbody>${x.tl.map(t => `<tr><td>${fmtDate(t.date)}</td><td>${esc(t.test)}</td><td class="kp">${fmtNum(Math.round(t.p * 10) / 10)}/${fmtNum(t.m)}</td><td class="kp">${pctTxt(t.f)}</td></tr>`).join('')}</tbody></table>`;
   if (x.stdL.length) h += `<h2 class="sec-title"><span>Skills (standards)</span></h2><div class="rep-std">${x.stdL.slice().sort((a, b) => a.sd.localeCompare(b.sd)).map(s => `<div class="rep-row"><span>${stdLabel(s.sd, 'block')}</span><span class="rep-bar m-${MASTERY(s.o.avg)[1]}"><span style="width:${Math.round(s.o.avg * 100)}%"></span></span><span>${pctTxt(s.o.avg)}</span><b>${MASTERY(s.o.avg)[0]}</b></div>`).join('')}</div>`;
@@ -14480,7 +14492,7 @@ Object.assign(ACT, {
     exportModal('Students', 'physgen-students.csv', rows.join('\r\n'), 'text/csv'); },
   'mastery-print':() => { const d = masteryData(); const cfg = Object.assign({}, S.config, {preview:Object.assign({}, S.config.preview, {orientation:d.stds.length > 6 ? 'landscape' : S.config.preview.orientation})});
     const keep = S.config; S.config = cfg;
-    doPrint(paperOpen(cfg, 'report', null) + `<header class="xh xh-teacher"><div class="xh-row"><div><h1>Standards mastery report</h1><p class="xh-meta">${esc(S.config.course || '')} · ${S.ui.dyear ? 'School year ' + esc(S.ui.dyear) : 'All recorded tests'}${S.ui.dclass ? ' · ' + esc(S.ui.dclass) : ''} · ${fmtDate(new Date())}</p></div></div><div class="xh-sub">80%+ mastered · 60–79% developing · below 60% needs support</div></header>${masteryTable(d, true)}${stdKeyHTML(d.stds, true)}</div>`, []);
+    doPrint(paperOpen(cfg, 'report', null) + `<header class="xh xh-teacher"><div class="xh-row"><div><h1>Standards mastery report</h1><p class="xh-meta">${ownCourse(S.config.course) ? esc(ownCourse(S.config.course)) + ' · ' : ''}${S.ui.dyear ? 'School year ' + esc(S.ui.dyear) : 'All recorded tests'}${S.ui.dclass ? ' · ' + esc(S.ui.dclass) : ''} · ${fmtDate(new Date())}</p></div></div><div class="xh-sub">80%+ mastered · 60–79% developing · below 60% needs support</div></header>${masteryTable(d, true)}${stdKeyHTML(d.stds, true)}</div>`, []);
     S.config = keep; },
   reteach:() => reteachDialog(),
 });
@@ -21067,7 +21079,7 @@ async function everyCourseDialog(){
   if (!r || !r.length) return;
   const now = new Date().toISOString(), made = [];
   r.slice().reverse().forEach(k => { const {cfg, gens} = make(k); const ids = [...new Set(gens.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))]; if (!ids.length) return;
-    const sel = new Set(cfg.selected || []), nm = String(cfg.saveName || '').trim(); if (nm) cfg.saveName = `${nm} (${(levelOf(cfg) || {}).name || k})`;
+    const sel = new Set(cfg.selected || []), nm = String(cfg.saveName || '').trim(); if (nm) cfg.saveName = withTag(nm, (levelOf(cfg) || {}).name || k);
     S.history.unshift({id:uid(), className:'', notes:'', date:now, title:libName(cfg), seed:cfg.seed, versions:gens.length, ids, total:gens[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))}); made.unshift((levelOf(cfg) || {}).name || k); });
   saveSoon(); if (S.ui.ws === 'gen') renderCfg();
   toast(made.length ? `Saved ${made.length} ${dn}${made.length === 1 ? '' : 's'} to the library: ${made.join(', ')}` : 'Nothing to save', made.length ? 'success' : 'error');
@@ -21296,7 +21308,7 @@ function practiceRun(data, root){
     c.strokeStyle = '#c7cdd8'; c.lineWidth = 2; c.beginPath(); c.moveTo(W / 2 - 420, 485); c.lineTo(W / 2 + 420, 485); c.stroke();
     T('completed the assignment', 560, 'italic 36px Georgia, serif', mut);
     const ti = data.title || 'Practice'; T(ti, 650, fit(ti, W - 360, 60, 'Helvetica, Arial, sans-serif', '600'), ink);
-    if (A && A.course) T(A.course, 710, '32px Helvetica, Arial, sans-serif', mut);
+    if (A && ownCourse(A.course)) T(ownCourse(A.course), 710, '32px Helvetica, Arial, sans-serif', mut);
     T(certStats().join('  ·  '), 800, fit(certStats().join('  ·  '), W - 300, 32, 'Helvetica, Arial, sans-serif'), ink);
     T('Completed ' + fmtWhen(st.completedAt), 870, '30px Helvetica, Arial, sans-serif', ink);
     if (A && A.due) T(late() ? `Turned in after the due date (${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {month:'long', day:'numeric'})})` : `On time · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {month:'long', day:'numeric'})}`, 918, '26px Helvetica, Arial, sans-serif', late() ? '#b3261e' : '#137333');
@@ -21644,7 +21656,7 @@ function practiceRun(data, root){
   function header(){
     const done = SET ? workedN() : goalDone(), N = SET ? items.length : goalN(), grp = G(), gs = grp ? Object.values(gRec().marks).filter(x => x === 'ok').length : 0;
     const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${PTS ? `<b>${score()} points</b>` : `${firstN()} right on the first try`}${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
-    return `<header class="pr-head"><div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && A.course ? `<div class="pr-sm">${esc(A.course)}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
+    return `<header class="pr-head"><div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && ownCourse(A.course) ? `<div class="pr-sm">${esc(ownCourse(A.course))}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
       ${GROUP_OK && view !== 'cert' && !NONAME() ? `<div class="pr-mode" role="group" aria-label="How are you studying?"><button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
       ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
@@ -22334,7 +22346,7 @@ async function practiceDialog(units, edit){
       const rate = !!($('#pp-rt', root) && $('#pp-rt', root).checked), flag = $('#pp-fl', root).checked, live = !!($('#pp-live', root) && $('#pp-live', root).checked);
       const perIn = $('#pp-per', root), per = perIn ? ppPers(perIn.value) : []; if (perIn){ S.meta.periods = per; S.dirty = true; }
       return {opts, src, ts, ids:PP.final.map(q => q.id), rt:rate || flag || live ? heatURL() : '', rate, flag, live, per:live ? per : [], title:$('#pp-title', root).value.trim() || 'Practice', group:$('#pp-grp', root).checked, mastery:0, kinds, mode:on ? '' : 'set', level:$('#pp-l', root).value,
-        assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:S.config.course || '', key:Math.random().toString(36).slice(2, 10)} : null}; }}, {label:'Set up ratings', kind:'hidden', value:'__heat'}, {label:'Edit', kind:'hidden', run:() => ({__edit:PP.pick})}]),
+        assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:$('#pp-l', root).value ? courseName($('#pp-l', root).value) : '', key:Math.random().toString(36).slice(2, 10)} : null}; }}, {label:'Set up ratings', kind:'hidden', value:'__heat'}, {label:'Edit', kind:'hidden', run:() => ({__edit:PP.pick})}]),
     onOpen:root => { const hb = $('#pp-heat', root); if (hb) hb.onclick = () => { const x = $('.mact .btn.hidden', root); if (x) x.click(); };
       const fromSel = $('#pp-from', root); if (fromSel) fromSel.onchange = () => { PP.pick = fromSel.value; const hs = $$('.mact .btn.hidden', root); hs[hs.length - 1].click(); };
       const delB = $('#pp-del', root); if (delB && edit) delB.onclick = () => { PP.pick = '__del:' + edit.sid; const hs = $$('.mact .btn.hidden', root); hs[hs.length - 1].click(); };
@@ -23193,7 +23205,7 @@ function reportHTML(v, cfg, st, seed){
   const weak = units.filter(([, x]) => x.max && x.pts / x.max < 0.8).slice(0, 3).map(([k]) => k);
   const missed = items.map((it, j) => ({it, r:sc.per[j]})).filter(x => x.r.state !== 'dropped' && x.r.pts < x.r.max - 1e-9);
   const verdict = pct >= 0.9 ? 'Excellent work.' : pct >= 0.8 ? 'Solid understanding, with a few things to tighten up.' : pct >= 0.6 ? 'Getting there. Focus on the areas in red and orange below.' : 'Let’s work on this together. Start with the first area listed below.';
-  let h = paperOpen(cfg, 'exam rp', v) + `<header class="xh xh-lines"><div class="xh-row"><div><h1>Progress report</h1><p class="xh-meta">${esc(cfg.title || 'Test')}${S.gen.length > 1 ? ' · Version ' + esc(v.letter) : ''}${cfg.course ? ' · ' + esc(cfg.course) : ''}</p></div><span class="ver-badge">${esc(st.name || 'Student')}</span></div></header>
+  let h = paperOpen(cfg, 'exam rp', v) + `<header class="xh xh-lines"><div class="xh-row"><div><h1>Progress report</h1><p class="xh-meta">${esc(cfg.title || 'Test')}${S.gen.length > 1 ? ' · Version ' + esc(v.letter) : ''}${' · ' + esc(classLine(cfg))}</p></div><span class="ver-badge">${esc(st.name || 'Student')}</span></div></header>
     <div class="rp-top"><div class="rp-big">${Math.round(pct * 100)}%</div><div><div><b>${fmtNum(sc.pts)} of ${fmtNum(sc.total)} points</b></div><div>${verdict}</div></div></div>`;
   if (stds.length) h += `<h2 class="sec-title"><span>By standard</span></h2><table class="rp-t"><tbody>${stds.map(e => { const info = typeof stdInfo === 'function' ? stdInfo(e[0]) : null; return row(e, `<b>${esc(e[0])}</b>${info && info.text ? `<div class="rp-s">${esc(String(info.text).slice(0, 110))}${String(info.text).length > 110 ? '…' : ''}</div>` : ''}`); }).join('')}</tbody></table>`;
   h += `<h2 class="sec-title"><span>By unit</span></h2><table class="rp-t"><tbody>${units.map(e => row(e, `<b>${esc(e[0])}</b>`)).join('')}</tbody></table>`;
@@ -23737,8 +23749,10 @@ const perPinCount = (c, p) => Object.keys(perPins(c, p)).filter(id => (c.selecte
 // Set a config up for one period (the test's own setup otherwise)
 function perApply(c, P){
   const base = perBase(c); c.seedBase = base; c.courseLevel = P.k; c.period = P.p; c.seed = `${base}-${LEVEL_SEED[P.k]}-${perSlug(P.p)}`;
-  const cl = `${COURSES[P.k].name}, ${P.p}`, was = String(c.course || '').trim();
-  if (!was || was === c.courseAuto || /\bperiod\b|\bp\d|physics|honors|regular|\bap\b/i.test(was)){ c.course = cl; c.courseAuto = cl; } // a period or course line follows the period; a teacher's other text stays
+  // An empty class line prints "Honors Physics, Period 1" (classLine). A typed line stays, unless it names a period, which would be wrong for this one.
+  const was = ownCourse(c.course);
+  if (!was || was === String(c.courseAuto || '').trim() || /\bperiods?\b|\bp\d/i.test(was)) c.course = '';
+  delete c.courseAuto;
   return c;
 }
 function setPeriod(p){
