@@ -4758,7 +4758,7 @@ function headerHTML(ver, cfg, mode, opts){
   const student = mode === 'exam' || mode === 'sheet';
   const showVer = !student || (vis.version && vis.verAt === 'title') || mode === 'sheet'; // student copies: the letter is in the footer unless the teacher puts it in the title
   const modName = ver.mod && ver.mod.name ? ` (${esc(ver.mod.name)})` : ' (modified)';
-  const badge = showVer ? `<span class="ver-badge">Version ${esc(ver.letter)}${ver.modified && !student ? modName : ''}</span>` : '';
+  let badge = showVer ? `<span class="ver-badge">Version ${esc(ver.letter)}${ver.modified && !student ? modName : ''}</span>` : '';
   const meta = [course, date].filter(Boolean).join(' · ');
   const dupSub = sub && course.toLowerCase().includes(sub.toLowerCase()); // "Honors Physics" in both: print it once
   const logo = H.logo ? `<img class="xh-logo lg-${esc(H.logoSize || 'medium')}" src="${esc(H.logo)}" alt="School logo">` : '';
@@ -4771,16 +4771,20 @@ function headerHTML(ver, cfg, mode, opts){
   }
   const dirText = mode === 'sheet' ? 'Fill in each bubble completely. Write numerical answers in the boxes, with units.' : cfg.directions;
   const dirs = dirText ? `<p class="xh-dir"><b>Directions:</b> <span${mode === 'exam' ? ed(opts, 'directions') : ''}>${richText(opts && opts.editable ? dirText : String(dirText).replace(/([^.!?:;)\s])\s*$/, '$1.'))}</span></p>` : '';
-  if (style === 'none') return `<header class="xh xh-none"><div class="xh-row">${titleBlock}${badge}</div>${dirs}</header>`;
+  // A paper printed for one student (retake packets): their name goes on the Name line, or beside the title if there is none
+  const who = opts && opts.who ? esc(opts.who) : '', whoBadge = who ? `<span class="ver-badge">${who}</span>` : '';
+  if (style === 'none') return `<header class="xh xh-none"><div class="xh-row">${titleBlock}${badge}${whoBadge}</div>${dirs}</header>`;
   const score = vis.totalPoints ? `<span class="line short"></span><span class="of">/ ${fmtNum(ver.total)}</span>` : null;
   let fields = (Array.isArray(H.fields) && H.fields.length ? H.fields : DEFAULT_FIELDS()).filter(f => f && f.on !== false && String(f.label || '').trim());
+  if (style === 'minimal') fields = fields.slice(0, 1);
+  const whoAt = who ? fields.findIndex(f => /^\s*(student(\s*'?s)?\s+)?(full\s+)?name\s*:?\s*$/i.test(f.label)) : -1;
+  badge += who && whoAt < 0 ? whoBadge : '';
   if (style === 'boxed'){
     const sum = fields.reduce((a, f) => a + (+f.grow || 1), 0) || 1, room = score ? 84 : 100;
-    const cells = fields.map(f => `<td style="width:${((+f.grow || 1) / sum * room).toFixed(1)}%"><span class="bx-l">${esc(f.label)}</span></td>`).join('') + (score ? `<td class="bx-score"><span class="bx-l">Score</span><span class="of">/ ${fmtNum(ver.total)}</span></td>` : '');
+    const cells = fields.map((f, i) => `<td style="width:${((+f.grow || 1) / sum * room).toFixed(1)}%"><span class="bx-l">${esc(f.label)}</span>${i === whoAt ? ` ${who}` : ''}</td>`).join('') + (score ? `<td class="bx-score"><span class="bx-l">Score</span><span class="of">/ ${fmtNum(ver.total)}</span></td>` : '');
     return `<header class="xh xh-boxed"><div class="xh-row">${titleBlock}${badge}</div>${cells ? `<table class="bx"><tr>${cells}</tr></table>` : ''}${dirs}</header>`;
   }
-  if (style === 'minimal') fields = fields.slice(0, 1);
-  const fieldRow = fields.map(f => `<span class="f" style="flex:${+f.grow || 1}"><span class="fl">${esc(f.label)}</span><span class="line"></span></span>`).join('') + (score ? `<span class="f f-score"><span class="fl">Score</span>${score}</span>` : '');
+  const fieldRow = fields.map((f, i) => `<span class="f" style="flex:${+f.grow || 1}"><span class="fl">${esc(f.label)}</span><span class="line"${i === whoAt ? ' style="padding-left:.4em;line-height:1"' : ''}>${i === whoAt ? who : ''}</span></span>`).join('') + (score ? `<span class="f f-score"><span class="fl">Score</span>${score}</span>` : '');
   const fr = fieldRow ? `<div class="fields">${fieldRow}</div>` : '';
   if (style === 'classic') return `<header class="xh xh-classic">${fr}<div class="xh-ctr">${titleBlock}${badge}</div>${dirs}</header>`;
   if (style === 'banner') return `<header class="xh xh-banner"><div class="band">${titleBlock}${badge}</div>${fr}${dirs}</header>`;
@@ -12696,7 +12700,7 @@ function tbLevelHTML(){
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', master:'master key for every version', rubric:'worked rubric'}[S.ui.view] || 'exam';
-  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]).concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []);
+  const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Each student’s missed questions, or ones you pick, with new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]).concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []);
   $('#toolbar').innerHTML = `${typeof draftStripHTML === 'function' ? draftStripHTML() : ''}<div class="flex flex-wrap gap-2 items-center tbar">
     <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
@@ -12960,7 +12964,12 @@ const ACT = {
   'mod-del':b => { S.config.mods.splice(+b.dataset.i, 1); afterCfgChange(true); },
   'hist-record':() => saveToLibrary(),
   'hist-del':async b => { const h = S.history[+b.dataset.i]; if (!await confirmBox('Forget this test?', `“${h.title}” will be removed from the history. Its questions will count as unused.`, 'Forget', true)) return; S.history.splice(+b.dataset.i, 1); if (S.ui.ws === 'lib') { saveSoon(); renderLib(); } else afterCfgChange(true); },
-  'hist-retake':b => { const h = S.history[+b.dataset.i], used = new Set(h.ids), topics = new Set(S.bank.filter(q => used.has(q.id)).map(q => q.topic));
+  'hist-retake':async b => { const h = S.history[+b.dataset.i];
+    // Graded test: offer packets of each student's missed questions, or fresh questions on the same topics
+    if (h && h.config && libGradeSummary(h).length){ const how = await modal({title:'Make a retake', body:`<p class="m-0">“${esc(h.title)}” has grades. How should the retake be made?</p>`,
+        actions:[{label:'Cancel', value:null}, {label:'Fresh questions, same topics', value:'fresh'}, {label:'Each student’s missed questions…', kind:'primary', value:'miss'}]});
+      if (!how) return; if (how === 'miss'){ retakeDialog(h); return; } }
+    const used = new Set(h.ids), topics = new Set(S.bank.filter(q => used.has(q.id)).map(q => q.topic));
     const fresh = S.bank.filter(q => topics.has(q.topic) && !used.has(q.id));
     if (!fresh.length){ toast('There are no unused questions on those topics yet. Add some to the bank first.', 'error'); return; }
     S.ui.libId = null; S.config.selected = fresh.map(q => q.id); reseed(S.config); S.config.title = String((h.config && h.config.title) || h.title).replace(/\s*\(Retake\)$/, '') + ' (Retake)'; S.config.saveName = h.title.replace(/\s*\(Retake\)$/, '') + ' (Retake)'; afterCfgChange(true); if (S.ui.ws !== 'gen') setWs('gen'); toast(`Selected ${fresh.length} fresh question${fresh.length === 1 ? '' : 's'} on the same topics. Check the section counts.`, 'success'); },
@@ -14799,7 +14808,7 @@ const HELP = {
     ['Fix scoring', 'In the item analysis, “Fix scoring” changes the key, accepts a second answer, gives full credit or drops a question, for this test or every test that used it.']]],
   lib:['Test library', [
     ['Saving', 'Save a test from the generator when you give it. The library keeps the exact questions and settings, so grades always match what students saw.'],
-    ['Retakes', 'Make a retake from questions the class hasn’t seen yet, on the same topics.'],
+    ['Retakes', 'Make a retake from questions the class hasn’t seen yet, on the same topics. If the test has grades, you can instead print each student a packet of just the questions they missed, with new numbers.'],
     ['Date given', 'Set it so school-year reports land in the right year (school years run August to July).'],
     ['Undo and restore points', 'After you delete, clear or replace something, an Undo button shows for a few seconds (Ctrl+Z works too). PhysGen also saves a copy of everything once a day and just before each delete or replace. To go back further, open Backup and restore and pick a restore point.']]],
   data:['Data', [
@@ -23711,40 +23720,105 @@ function topicPickHTML(pool, cls, checked){
   return `<fieldset class="fld"><legend class="fld-l">Topics <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.${cls}'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid sm:grid-cols-2 gap-x-3 gap-y-1" style="max-height:30vh;overflow:auto">${topicList(pool).map(t => `<div class="lsn-u"><label class="tog"><input type="checkbox" class="${cls}" value="${esc(t)}"${checked && checked.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">${cnt(t)}</span></span></label>${lessonPickHTML(t, pool, cls)}</div>`).join('')}</div></fieldset>`;
 }
 
-/* Retakes: each chosen question becomes its own page with new numbers */
-async function retakeDialog(){
-  if (S.dirty) regen();
-  const v = curVer(); if (!v || !v.count){ toast('Build or open a test first', 'error'); return; }
-  const items = v.sections.flatMap(s => s.items);
-  const open = it => it.type === 'numerical' || it.type === 'short-answer';
-  const r = await modal({title:'Retake pages', wide:true,
-    body:`<div class="grid gap-3"><p class="help m-0">Each question you pick prints on its own page with new numbers, so a student can retake just the problems they missed. Version ${esc(v.letter)} numbering is kept.</p>
-      <fieldset class="fld"><legend class="fld-l">Questions <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.rt-q'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid gap-y-1" id="rt-list" style="max-height:36vh;overflow:auto">${items.map(it => `<label class="tog"><input type="checkbox" class="rt-q" value="${esc(it.id)}" data-n="${it.num}"${open(it) ? ' checked' : ''}><span><b>${it.num}.</b> ${esc(it.title)} <span class="help">${TYPE_LABEL[it.type]}</span></span></label>`).join('')}</div></fieldset>
-      <div class="grid sm:grid-cols-3 gap-3">${F('Copies of each', `<select class="inp" id="rt-n"><option value="1">1 (one page per question)</option><option value="2">2 (different numbers each)</option><option value="3">3</option></select>`)}${F('Answer keys', `<select class="inp" id="rt-k"><option value="1">Print keys after the pages</option><option value="0">No keys</option></select>`)}${F('Reference sheet', `<select class="inp" id="rt-ref"><option value="1">As on the test</option><option value="0">Leave it off</option></select>`)}</div>
-      ${F('Directions on each page', `<textarea class="inp" id="rt-req" rows="3">${esc(RETAKE_REQ)}</textarea>`)}</div>`,
-    onOpen:root => qpvAttach(root, $('#rt-list', root), {find:id => S.bank.find(x => x.id === id) || items.find(x => x.id === id && x.stem != null)}),
-    actions:[{label:'Cancel', value:null}, {label:'Print retakes', kind:'primary', run:root => {
-      const qs = $$('.rt-q', root).filter(c => c.checked).map(c => ({id:c.value, n:+c.dataset.n}));
-      if (!qs.length){ toast('Pick at least one question', 'error'); return false; }
-      return {qs, copies:+$('#rt-n', root).value || 1, keys:$('#rt-k', root).value === '1', ref:$('#rt-ref', root).value === '1', req:$('#rt-req', root).value.trim()}; }}]});
-  if (!r) return;
-  const pages = buildRetakes(r);
-  let h = pages.map(p => examHTML(p.ver, p.cfg)).join('');
-  if (r.keys) h += pages.map(p => keyHTML(p.ver, p.cfg)).join('');
-  doPrint(h, pages.map(p => p.ver));
+/* Retakes: each chosen question becomes its own page with new numbers.
+   When the test has grades, a packet for each student instead: only the questions they missed, with their name on it. */
+const RT_TH = [['full', 'Less than full credit'], ['half', 'Less than half credit'], ['zero', 'No credit']];
+const rtMissed = (x, th) => x.max > 1e-9 && (th === 'zero' ? x.pts <= 1e-9 : th === 'half' ? x.pts < x.max / 2 - 1e-9 : x.pts < x.max - 1e-9);
+// Every graded paper of the test, across its versions (and periods): who got how much on each question.
+// sid is the question on the test that the printed one stands for, so a period's own (pinned or tweaked) question counts under its slot.
+function retakeGraded(groups){
+  const out = [];
+  groups.forEach(g => g.rows.forEach(r => { const bk = S.grades[`${g.cfg.seed}|${r.v.letter}`]; if (!bk) return;
+    bk.students.forEach((st, i) => { if (!(Object.values(st.resp || {}).some(x => String(x).trim()) || Object.keys(st.over || {}).length)) return;
+      const sc = studentScore(r.v, Object.assign({resp:{}, over:{}}, st), g.cfg.seed);
+      out.push({name:String(st.name || '').trim() || `Student ${i + 1}`, g, v:r.v, per:gradeItems(r.v).map((it, j) => ({id:it.id, sid:it.srcId || it.id, num:it.num, pts:sc.per[j].pts, max:sc.per[j].max}))}); }); }));
+  return out;
 }
-function buildRetakes(r){
-  const base = clone(effectiveCfg()), out = [];
+// The test a retake comes from: the one in the generator, or a saved one in the library
+function retakeSrc(e){
+  if (e){
+    const gens = libGens(e), lib = libBank(e).map(normalizeQuestion), have = new Set(S.bank.map(q => q.id));
+    return {lib:e, cfg:e.config, gens, bank:S.bank.concat(lib.filter(q => !have.has(q.id))), groups:[{label:'', cfg:e.config, rows:gens.map(v => ({v}))}]};
+  }
+  if (S.dirty) regen();
+  return {cfg:effectiveCfg(), gens:S.gen, bank:S.bank, groups:typeof mkGroups === 'function' ? mkGroups() : [{label:'', cfg:S.config, rows:S.gen.map(v => ({v}))}]};
+}
+async function retakeDialog(e){
+  const src = retakeSrc(e), v = e ? src.gens[0] : curVer(); if (!v || !v.count){ toast(e ? 'Could not rebuild that test' : 'Build or open a test first', 'error'); return; }
+  const items = v.sections.flatMap(s => s.items).map(it => Object.assign({}, it, {sid:it.srcId || it.id})), papers = retakeGraded(src.groups), graded = papers.length > 0;
+  // A slot only another period's papers have still gets a line, so its misses are not dropped
+  papers.forEach(p => p.per.forEach(x => { if (!items.some(it => it.sid === x.sid)){ const q = src.bank.find(b => b.id === x.sid) || src.bank.find(b => b.id === x.id) || {}; items.push({id:x.sid, sid:x.sid, num:x.num, title:q.title || x.sid, type:q.type}); } }));
+  const open = it => it.type === 'numerical' || it.type === 'short-answer';
+  const missN = (id, th) => papers.filter(p => p.per.some(x => x.sid === id && rtMissed(x, th))).length;
+  const missTxt = (id, th) => graded ? `${missN(id, th)} of ${papers.length} missed` : '';
+  const r = await modal({title:'Retake pages', wide:true,
+    body:`<div class="grid gap-3">${graded ? `<fieldset class="fld"><legend class="fld-l">What to print</legend><div class="grid gap-1">
+        <label class="tog"><input type="radio" name="rt-mode" value="miss" checked><span><b>For each student, the questions they missed</b> <span class="help">${papers.length} graded paper${papers.length === 1 ? '' : 's'}. One packet per student with their name, new numbers.</span></span></label>
+        <label class="tog"><input type="radio" name="rt-mode" value="pick"><span><b>Questions I pick, one per page</b> <span class="help">The same pages for anyone who needs them.</span></span></label></div>
+        <div id="rt-th-row" class="mt-1">${F('Missed means', `<select class="inp" id="rt-th" style="width:auto">${RT_TH.map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>`)}</div></fieldset>` : ''}
+      <p class="help m-0" id="rt-help"></p>
+      <fieldset class="fld"><legend class="fld-l">Questions <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.rt-q'),on=[...b].some(c=>!c.checked);b.forEach(c=>c.checked=on)">All / none</button></legend><div class="grid gap-y-1" id="rt-list" style="max-height:36vh;overflow:auto">${items.map(it => `<label class="tog"><input type="checkbox" class="rt-q" value="${esc(it.sid)}" data-pid="${esc(it.id)}" data-n="${it.num}"${graded || open(it) ? ' checked' : ''}><span><b>${it.num}.</b> ${esc(it.title)} <span class="help">${TYPE_LABEL[it.type] || ''}</span>${graded ? ` <span class="chip rt-miss" data-id="${esc(it.sid)}">${missTxt(it.sid, 'full')}</span>` : ''}</span></label>`).join('')}</div></fieldset>
+      <div class="grid sm:grid-cols-3 gap-3"><span id="rt-n-f">${F('Copies of each', `<select class="inp" id="rt-n"><option value="1">1 (one page per question)</option><option value="2">2 (different numbers each)</option><option value="3">3</option></select>`)}</span>${F('Answer keys', `<select class="inp" id="rt-k"><option value="1">Print keys after the pages</option><option value="0">No keys</option></select>`)}${F('Reference sheet', `<select class="inp" id="rt-ref"><option value="1">As on the test</option><option value="0">Leave it off</option></select>`)}</div>
+      ${F('Directions on each page', `<textarea class="inp" id="rt-req" rows="3">${esc(RETAKE_REQ)}</textarea>`)}</div>`,
+    onOpen:root => {
+      qpvAttach(root, $('#rt-list', root), {find:id => { const it = items.find(x => x.sid === id) || items.find(x => x.id === id), pid = it ? it.id : id; return src.bank.find(x => x.id === pid) || (it && it.stem != null ? it : undefined); }});
+      const mode = () => (($$('[name=rt-mode]', root).find(x => x.checked) || {}).value) || 'pick';
+      const sync = () => { const m = mode(), th = graded ? $('#rt-th', root).value : 'full';
+        if (graded){ $('#rt-th-row', root).hidden = m !== 'miss'; $$('.rt-miss', root).forEach(x => { x.textContent = missTxt(x.dataset.id, th); }); }
+        $('#rt-n-f', root).hidden = m === 'miss';
+        if (m === 'miss'){ const n = papers.filter(p => p.per.some(x => rtMissed(x, th))).length;
+          $('#rt-help', root).textContent = `${n} student${n === 1 ? '' : 's'} missed at least one question. Each gets a packet of only their missed questions, with new numbers and their own question numbers. Unticked questions are left out.`; }
+        else $('#rt-help', root).textContent = `Each question you pick prints on its own page with new numbers, so a student can retake just the problems they missed. Version ${v.letter} numbering is kept.`; };
+      $$('[name=rt-mode]', root).forEach(x => x.addEventListener('change', () => { $$('.rt-q', root).forEach(c => { c.checked = mode() === 'miss' || open(items.find(it => it.sid === c.value) || {}); }); sync(); })); if (graded) $('#rt-th', root).addEventListener('change', sync); sync(); },
+    actions:[{label:'Cancel', value:null}, {label:'Print retakes', kind:'primary', run:root => {
+      const qs = $$('.rt-q', root).filter(c => c.checked).map(c => ({id:c.value, pid:c.dataset.pid, n:+c.dataset.n}));
+      if (!qs.length){ toast('Pick at least one question', 'error'); return false; }
+      const m = graded && $$('[name=rt-mode]', root).find(x => x.checked).value === 'miss';
+      return {qs, miss:m, th:graded ? $('#rt-th', root).value : 'full', copies:m ? 1 : +$('#rt-n', root).value || 1, keys:$('#rt-k', root).value === '1', ref:$('#rt-ref', root).value === '1', req:$('#rt-req', root).value.trim()}; }}]});
+  if (!r) return;
+  let pages;
+  if (r.miss){ pages = buildRetakePackets(r, src, papers);
+    if (!pages.length){ toast('No student missed any of the ticked questions', 'error'); return; } }
+  else pages = buildRetakes(r, src);
+  let h = pages.map(p => examHTML(p.ver, p.cfg, p.name ? {who:p.name} : undefined)).join('');
+  if (r.keys) h += pages.map(p => keyHTML(p.ver, p.name ? Object.assign({}, p.cfg, {subtitle:p.name}) : p.cfg)).join('');
+  const keep = S.config; if (e) S.config = src.cfg;
+  try { doPrint(h, pages.map(p => p.ver)); } finally { S.config = keep; }
+  if (r.miss){ const skip = papers.length - pages.length; toast(`${pages.length} retake packet${pages.length === 1 ? '' : 's'}${skip ? `. ${skip} student${skip === 1 ? '' : 's'} missed none of the ticked questions` : ''}`, 'success'); }
+}
+// The settings every retake page shares: one version, no version letter, no points total
+function retakeCfg(base, r, o){
+  return Object.assign(clone(base), {title:String(base.title || 'Test').replace(/\s*\(Retake\)$/, '') + ' (Retake)', versions:1, mods:[], rerolls:{}, target:'', assign:{}, seedBase:null, courseLevel:base.courseLevel,
+    directions:'', answersAtEnd:'none', brainDump:Object.assign({}, base.brainDump || {}, {on:false}),
+    vis:Object.assign({}, base.vis, {totalPoints:false, version:false}), ref:r.ref ? base.ref : Object.assign({}, base.ref || {}, {on:false})}, o);
+}
+function buildRetakes(r, src){
+  src = src || retakeSrc(); const base = clone(src.cfg), out = [];
   S.ui.retakeN = (+S.ui.retakeN || 0) + 1; saveSoon();
   r.qs.forEach(q => { for (let c = 0; c < r.copies; c++){
-    const cfg = Object.assign(clone(base), {title:(base.title || 'Test') + ' (Retake)', versions:1, mods:[], rerolls:{}, target:'', assign:{}, selected:[q.id], seed:`${base.seed || 'R'}-R${S.ui.retakeN}-${c}`, seedBase:null, courseLevel:base.courseLevel,
-      directions:'', answersAtEnd:'none', brainDump:Object.assign({}, base.brainDump || {}, {on:false}),
-      sections:[newSection({id:'rt', title:`Retake of question ${q.n}${r.copies > 1 ? ` (copy ${c + 1})` : ''}`, instructions:r.req, types:[], count:0, shuffle:false})],
-      vis:Object.assign({}, base.vis, {totalPoints:false, version:false}), ref:r.ref ? base.ref : Object.assign({}, base.ref || {}, {on:false})});
-    const ver = generateAll(S.bank, cfg)[0]; ver.letter = 'R' + q.n + (r.copies > 1 ? String.fromCharCode(97 + c) : '');
+    const cfg = retakeCfg(base, r, {selected:[q.id], seed:`${base.seed || 'R'}-R${S.ui.retakeN}-${c}`,
+      sections:[newSection({id:'rt', title:`Retake of question ${q.n}${r.copies > 1 ? ` (copy ${c + 1})` : ''}`, instructions:r.req, types:[], count:0, shuffle:false})]});
+    const ver = generateAll(src.bank, cfg)[0]; ver.letter = 'R' + q.n + (r.copies > 1 ? String.fromCharCode(97 + c) : '');
     ver.sections.forEach(s => s.items.forEach(it => { it.num = q.n; }));
     out.push({cfg, ver});
   } });
+  return out;
+}
+// One packet per student: the ticked questions they missed, new numbers, their own question numbers, their name at the top
+function buildRetakePackets(r, src, papers){
+  const ok = new Set(r.qs.map(q => q.id)), out = []; // slot ids: a period's own question counts under the slot it fills
+  S.ui.retakeN = (+S.ui.retakeN || 0) + 1; saveSoon();
+  const order = papers.slice().sort((a, b) => src.groups.indexOf(a.g) - src.groups.indexOf(b.g) || a.name.localeCompare(b.name, undefined, {numeric:true}));
+  order.forEach((p, i) => {
+    const miss = p.per.filter(x => ok.has(x.sid) && rtMissed(x, r.th)).sort((a, b) => a.num - b.num); if (!miss.length) return;
+    const base = clone(p.g.cfg), numOf = new Map(miss.map(x => [x.id, x.num]));
+    const cfg = retakeCfg(base, r, {selected:miss.map(x => x.id), seed:`${base.seed || 'R'}-R${S.ui.retakeN}-${i}`,
+      sections:[newSection({id:'rt', title:miss.length === 1 ? `Retake of question ${miss[0].num}` : 'Retake of the questions you missed', instructions:r.req, types:[], count:0, shuffle:false})]});
+    const ver = generateAll(src.bank, cfg)[0]; if (!ver || !ver.count) return;
+    ver.letter = 'R' + (out.length + 1); delete ver.code;
+    ver.sections.forEach(s => { s.items.forEach(it => { if (numOf.has(it.id)) it.num = numOf.get(it.id); }); s.items.sort((a, b) => a.num - b.num); });
+    out.push({cfg, ver, name:p.name});
+  });
   return out;
 }
 

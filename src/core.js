@@ -1167,7 +1167,7 @@ function headerHTML(ver, cfg, mode, opts){
   const student = mode === 'exam' || mode === 'sheet';
   const showVer = !student || (vis.version && vis.verAt === 'title') || mode === 'sheet'; // student copies: the letter is in the footer unless the teacher puts it in the title
   const modName = ver.mod && ver.mod.name ? ` (${esc(ver.mod.name)})` : ' (modified)';
-  const badge = showVer ? `<span class="ver-badge">Version ${esc(ver.letter)}${ver.modified && !student ? modName : ''}</span>` : '';
+  let badge = showVer ? `<span class="ver-badge">Version ${esc(ver.letter)}${ver.modified && !student ? modName : ''}</span>` : '';
   const meta = [course, date].filter(Boolean).join(' · ');
   const dupSub = sub && course.toLowerCase().includes(sub.toLowerCase()); // "Honors Physics" in both: print it once
   const logo = H.logo ? `<img class="xh-logo lg-${esc(H.logoSize || 'medium')}" src="${esc(H.logo)}" alt="School logo">` : '';
@@ -1180,16 +1180,20 @@ function headerHTML(ver, cfg, mode, opts){
   }
   const dirText = mode === 'sheet' ? 'Fill in each bubble completely. Write numerical answers in the boxes, with units.' : cfg.directions;
   const dirs = dirText ? `<p class="xh-dir"><b>Directions:</b> <span${mode === 'exam' ? ed(opts, 'directions') : ''}>${richText(opts && opts.editable ? dirText : String(dirText).replace(/([^.!?:;)\s])\s*$/, '$1.'))}</span></p>` : '';
-  if (style === 'none') return `<header class="xh xh-none"><div class="xh-row">${titleBlock}${badge}</div>${dirs}</header>`;
+  // A paper printed for one student (retake packets): their name goes on the Name line, or beside the title if there is none
+  const who = opts && opts.who ? esc(opts.who) : '', whoBadge = who ? `<span class="ver-badge">${who}</span>` : '';
+  if (style === 'none') return `<header class="xh xh-none"><div class="xh-row">${titleBlock}${badge}${whoBadge}</div>${dirs}</header>`;
   const score = vis.totalPoints ? `<span class="line short"></span><span class="of">/ ${fmtNum(ver.total)}</span>` : null;
   let fields = (Array.isArray(H.fields) && H.fields.length ? H.fields : DEFAULT_FIELDS()).filter(f => f && f.on !== false && String(f.label || '').trim());
+  if (style === 'minimal') fields = fields.slice(0, 1);
+  const whoAt = who ? fields.findIndex(f => /^\s*(student(\s*'?s)?\s+)?(full\s+)?name\s*:?\s*$/i.test(f.label)) : -1;
+  badge += who && whoAt < 0 ? whoBadge : '';
   if (style === 'boxed'){
     const sum = fields.reduce((a, f) => a + (+f.grow || 1), 0) || 1, room = score ? 84 : 100;
-    const cells = fields.map(f => `<td style="width:${((+f.grow || 1) / sum * room).toFixed(1)}%"><span class="bx-l">${esc(f.label)}</span></td>`).join('') + (score ? `<td class="bx-score"><span class="bx-l">Score</span><span class="of">/ ${fmtNum(ver.total)}</span></td>` : '');
+    const cells = fields.map((f, i) => `<td style="width:${((+f.grow || 1) / sum * room).toFixed(1)}%"><span class="bx-l">${esc(f.label)}</span>${i === whoAt ? ` ${who}` : ''}</td>`).join('') + (score ? `<td class="bx-score"><span class="bx-l">Score</span><span class="of">/ ${fmtNum(ver.total)}</span></td>` : '');
     return `<header class="xh xh-boxed"><div class="xh-row">${titleBlock}${badge}</div>${cells ? `<table class="bx"><tr>${cells}</tr></table>` : ''}${dirs}</header>`;
   }
-  if (style === 'minimal') fields = fields.slice(0, 1);
-  const fieldRow = fields.map(f => `<span class="f" style="flex:${+f.grow || 1}"><span class="fl">${esc(f.label)}</span><span class="line"></span></span>`).join('') + (score ? `<span class="f f-score"><span class="fl">Score</span>${score}</span>` : '');
+  const fieldRow = fields.map((f, i) => `<span class="f" style="flex:${+f.grow || 1}"><span class="fl">${esc(f.label)}</span><span class="line"${i === whoAt ? ' style="padding-left:.4em;line-height:1"' : ''}>${i === whoAt ? who : ''}</span></span>`).join('') + (score ? `<span class="f f-score"><span class="fl">Score</span>${score}</span>` : '');
   const fr = fieldRow ? `<div class="fields">${fieldRow}</div>` : '';
   if (style === 'classic') return `<header class="xh xh-classic">${fr}<div class="xh-ctr">${titleBlock}${badge}</div>${dirs}</header>`;
   if (style === 'banner') return `<header class="xh xh-banner"><div class="band">${titleBlock}${badge}</div>${fr}${dirs}</header>`;
