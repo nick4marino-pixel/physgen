@@ -1,7 +1,7 @@
 {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const LS = {bank:'physgen.v3.bank', config:'physgen.v3.config', presets:'physgen.v3.presets', ui:'physgen.v3.ui', history:'physgen.v3.history', grades:'physgen.v3.grades', headers:'physgen.v3.headers', house:'physgen.v3.house', rosters:'physgen.v3.rosters', meta:'physgen.v3.meta', adj:'physgen.v3.adj', diagrams:'physgen.v3.diagrams', games:'physgen.v3.games'};
+const LS = {bank:'physgen.v3.bank', config:'physgen.v3.config', presets:'physgen.v3.presets', ui:'physgen.v3.ui', history:'physgen.v3.history', grades:'physgen.v3.grades', headers:'physgen.v3.headers', house:'physgen.v3.house', rosters:'physgen.v3.rosters', meta:'physgen.v3.meta', adj:'physgen.v3.adj', curves:'physgen.v3.curves', diagrams:'physgen.v3.diagrams', games:'physgen.v3.games'};
 const clone = o => JSON.parse(JSON.stringify(o));
 const isObj = o => o && typeof o === 'object' && !Array.isArray(o);
 function deepMerge(base, over){
@@ -151,7 +151,7 @@ function starterPresets(bank){
   ];
 }
 
-const S = {bank:[], config:null, presets:[], ui:{}, gen:[], dirty:true, lastField:null, history:[], grades:{}, headers:[], house:null, rosters:[], meta:{}, adj:{}, diagrams:[], games:[], statsDirty:true, statsCache:null};
+const S = {bank:[], config:null, presets:[], ui:{}, gen:[], dirty:true, lastField:null, history:[], grades:{}, headers:[], house:null, rosters:[], meta:{}, adj:{}, curves:{}, diagrams:[], games:[], statsDirty:true, statsCache:null};
 
 /* ---------- toast & modal ---------- */
 const BIG = {cap:null, last:null, el:null, busy:0, pointAt:0}; // undo for big changes (see bigRun)
@@ -236,7 +236,7 @@ function saveNow(){
   if (window.__pgOut) return; // signing out: nothing more is saved on this computer
   if (Object.keys(TABS.inbox).length) tabsPull(true);
   {
-    const ok = store(LS.bank, S.bank) & store(LS.config, S.config) & store(LS.presets, S.presets) & store(LS.ui, S.ui) & store(LS.history, S.history) & store(LS.grades, S.grades) & store(LS.headers, S.headers) & store(LS.house, S.house) & store(LS.rosters, S.rosters) & store(LS.meta, S.meta) & store(LS.adj, S.adj) & store(LS.diagrams, S.diagrams) & store(LS.games, S.games);
+    const ok = store(LS.bank, S.bank) & store(LS.config, S.config) & store(LS.presets, S.presets) & store(LS.ui, S.ui) & store(LS.history, S.history) & store(LS.grades, S.grades) & store(LS.headers, S.headers) & store(LS.house, S.house) & store(LS.rosters, S.rosters) & store(LS.meta, S.meta) & store(LS.adj, S.adj) & store(LS.curves, S.curves) & store(LS.diagrams, S.diagrams) & store(LS.games, S.games);
     S.statsDirty = true; renderStorageMeter(); checkBackupBanner(); syncSoon(); csSoon(); undoTrack(); tabsSend();
     $('#save-state').textContent = ok ? savedText() : 'Not saved';
   }
@@ -1640,6 +1640,7 @@ function renderGrade(){
     ${typeof perList === 'function' && perList().length > 1 ? `<div class="fld"><label class="fld-l" for="g-code">Code on the paper</label><div class="flex gap-2"><input class="inp" id="g-code" placeholder="For example ${esc(perSlug(perList()[0].p))}-B" autocomplete="off" style="text-transform:uppercase" value="${S.config.period ? esc(perSlug(S.config.period) + '-' + v.letter) : ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();ACT['g-code']();}"><button class="btn" data-act="g-code">Open</button></div></div>` : ''}
     <div class="fld"><span class="fld-l">Version</span><div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="g-ver" data-v="${g.letter}" aria-pressed="${g.letter === v.letter}">${S.gen.length > 3 ? '' : 'Version '}${g.letter}</button>`).join('')}</div></div>
     <div class="card card-b grid gap-2 bx-cta"><button class="btn primary w-full" data-act="bx-open">Grade papers box by box</button><span class="help">Find a student, type the code on their paper, and score each work box with partial credit. <button class="underline" data-act="bx-report">Where points were lost</button></span></div>
+    <div class="card card-b grid gap-2"><button class="btn w-full" data-act="g-curve">Curve scores…</button>${curveOf(S.config.seed) ? `<span class="chip crv-chip" title="Raw scores are kept">${esc(curveChip(curveOf(S.config.seed)))}</span>${curveStaleHere() ? '<span class="help crv-stale" style="color:#b45309">Scores changed since this curve was set. Open Curve scores and press Apply to recalculate.</span>' : ''}` : '<span class="help">Raise every score after a hard test. Raw scores are kept.</span>'}</div>
     <div class="phone-only card card-b"><b>Scanning sheets on this phone?</b><p class="help m-0 my-1">The phone scanner reads bubble sheets here and makes short codes to paste into PhysGen on your computer.</p><button class="btn primary w-full" data-act="phone-scan">Open the phone scanner</button></div>
     <div class="card card-b grid gap-2"><label class="fld"><span class="fld-l">Class</span><select class="inp w-full" id="g-roster"><option value="">${S.rosters.length ? 'Choose a class…' : 'No classes yet'}</option>${S.rosters.map(r => `<option value="${esc(r.id)}"${S.ui.groster === r.id ? ' selected' : ''}>${esc(r.name)} (${r.students.length})</option>`).join('')}</select></label>
       ${S.rosters.length ? `<button class="btn${bk.students.length ? '' : ' primary'}" data-act="g-fill" title="Add a row for every student in the class">Add the class’s names</button>` : `<button class="btn" data-act="rosters">Add a class…</button>`}
@@ -1655,11 +1656,12 @@ function renderGrade(){
   const stale = bk.sig && bk.sig !== items.map(it => it.id).join(',');
   let h = stale ? `<div class="warn-box">This version’s questions changed after these responses were entered. Scores use the current version.</div>` : '';
   h += quickHTML(v, bk, items);
-  h += `<div class="card" style="overflow:auto;max-height:62vh" tabindex="0" role="region" aria-label="Student answers"><table class="gtab"><thead><tr><th class="gname">Student</th>${items.map(it => `<th title="${esc(it.title)}">${it.num}<div class="help" style="font-weight:500;white-space:nowrap">${GT_SHORT[it.type] || ''} · ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}</div>${(a => a ? `<button class="adj-tag" data-act="fix-q" data-id="${esc(it.id)}" data-seed="${esc(S.config.seed)}" title="Scoring was adjusted. Click to change.">${ADJ_LABEL[a.mode]}</button>` : '')(adjOf(S.config.seed, it.id))}</th>`).join('')}<th>Total / ${fmtNum(gTotal(v))}</th><th>%</th><th></th></tr></thead><tbody>`;
+  const cvOn = curveOf(S.config.seed);
+  h += `<div class="card" style="overflow:auto;max-height:62vh" tabindex="0" role="region" aria-label="Student answers"><table class="gtab"><thead><tr><th class="gname">Student</th>${items.map(it => `<th title="${esc(it.title)}">${it.num}<div class="help" style="font-weight:500;white-space:nowrap">${GT_SHORT[it.type] || ''} · ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}</div>${(a => a ? `<button class="adj-tag" data-act="fix-q" data-id="${esc(it.id)}" data-seed="${esc(S.config.seed)}" title="Scoring was adjusted. Click to change.">${ADJ_LABEL[a.mode]}</button>` : '')(adjOf(S.config.seed, it.id))}</th>`).join('')}<th>Total / ${fmtNum(gTotal(v))}</th><th>%</th>${cvOn ? `<th class="crv-th">Curved<div class="help" style="font-weight:500;white-space:nowrap"><button class="adj-tag" data-act="g-curve" title="Change or remove the curve">${esc(curveLabel(cvOn))}</button></div></th>` : ''}<th></th></tr></thead><tbody>`;
   h += bk.students.length ? bk.students.map((st, ri) => { const sc = studentScore(v, st);
     return `<tr><td class="gname"><input class="inp" data-g="name" data-r="${ri}" value="${esc(st.name)}" placeholder="Student name" style="min-height:30px;padding:3px 8px;font-size:13.5px"></td>${items.map((it, j) => { const r = sc.per[j], hasRub = ['numerical','short-answer'].includes(it.type) || it.rubric.length;
-      return `<td><div class="gcell s-${r.state}${r.manual ? ' s-manual' : ''}${r.notes ? ' s-note' : ''}" data-cell="${ri}-${it.num}"${r.notes ? ` title="${esc(r.notes.join('; '))}"` : ''}><input data-g="resp" data-r="${ri}" data-n="${it.num}" value="${esc(st.resp[it.num] ?? '')}" placeholder="${esc(responseHint(it).split(' (')[0])}" title="${esc(responseHint(it))}">${hasRub ? `<button class="gbtn${st.over[it.num] != null ? ' on' : ''}" data-act="g-rubric" data-r="${ri}" data-n="${it.num}" title="Score with the rubric">✓</button>` : ''}<span class="gpts">${fmtNum(r.pts)}</span></div></td>`; }).join('')}<td class="font-semibold" data-tot="${ri}">${fmtNum(sc.pts)}</td><td data-pct="${ri}">${sc.total ? Math.round(sc.pts / sc.total * 100) : 0}%</td><td>${delBtn('g-del', ri, 'Remove student', `data-r="${ri}"`)}</td></tr>`; }).join('')
-    : `<tr><td class="gname help" colspan="${items.length + 4}">No students yet. Add one, or paste the whole class.</td></tr>`;
+      return `<td><div class="gcell s-${r.state}${r.manual ? ' s-manual' : ''}${r.notes ? ' s-note' : ''}" data-cell="${ri}-${it.num}"${r.notes ? ` title="${esc(r.notes.join('; '))}"` : ''}><input data-g="resp" data-r="${ri}" data-n="${it.num}" value="${esc(st.resp[it.num] ?? '')}" placeholder="${esc(responseHint(it).split(' (')[0])}" title="${esc(responseHint(it))}">${hasRub ? `<button class="gbtn${st.over[it.num] != null ? ' on' : ''}" data-act="g-rubric" data-r="${ri}" data-n="${it.num}" title="Score with the rubric">✓</button>` : ''}<span class="gpts">${fmtNum(r.pts)}</span></div></td>`; }).join('')}<td class="font-semibold" data-tot="${ri}">${fmtNum(sc.pts)}</td><td data-pct="${ri}">${sc.total ? Math.round(sc.pts / sc.total * 100) : 0}%</td>${cvOn ? `<td data-cpct="${ri}" class="font-semibold">${cvGraded(st) ? cvPctTxt(curvedScore(v, st).cpct) : ''}</td>` : ''}<td>${delBtn('g-del', ri, 'Remove student', `data-r="${ri}"`)}</td></tr>`; }).join('')
+    : `<tr><td class="gname help" colspan="${items.length + (cvOn ? 5 : 4)}">No students yet. Add one, or paste the whole class.</td></tr>`;
   h += `</tbody><tfoot id="g-foot">${gradeFootRows(v, bk, items)}</tfoot></table></div><div id="grade-analysis"></div>`;
   main.innerHTML = h; wireQuick(v, bk, items);
   renderAnalysis();
@@ -1671,6 +1673,7 @@ function gradeInput(el){
   const sc = studentScore(v, st), items = gradeItems(v), j = items.findIndex(it => it.num === n), r = sc.per[j];
   const cell = el.closest('.gcell'); cell.className = `gcell s-${r.state}${r.notes ? ' s-note' : ''}`; if (r.notes) cell.title = r.notes.join('; '); else cell.removeAttribute('title'); $('.gpts', cell).textContent = fmtNum(r.pts); const gb = $('.gbtn', cell); if (gb) gb.classList.remove('on');
   $(`[data-tot="${ri}"]`).textContent = fmtNum(sc.pts); $(`[data-pct="${ri}"]`).textContent = (sc.total ? Math.round(sc.pts / sc.total * 100) : 0) + '%';
+  const cpc = $(`[data-cpct="${ri}"]`); if (cpc) cpc.textContent = cvGraded(st) ? cvPctTxt(curvedScore(v, st).cpct) : '';
   saveSoon(); renderAnalysis(); gradeFootRefresh();
 }
 function renderAnalysis(){
@@ -1680,7 +1683,9 @@ function renderAnalysis(){
   const scores = sts.map(st => studentScore(v, st)), tot = scores.map(x => x.pts).sort((a, b) => a - b);
   const avg = tot.reduce((a, b) => a + b, 0) / tot.length, med = tot.length % 2 ? tot[(tot.length - 1) / 2] : (tot[tot.length / 2 - 1] + tot[tot.length / 2]) / 2;
   const vt = gTotal(v), pc = x => vt ? Math.round(x / vt * 100) : 0;
-  let h = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${[['Students', sts.length], ['Average', `${fmtNum(Math.round(avg * 10) / 10)} (${pc(avg)}%)`], ['Median', `${fmtNum(med)} (${pc(med)}%)`], ['Range', `${fmtNum(tot[0])} to ${fmtNum(tot[tot.length - 1])}`]].map(([l, x]) => `<div class="card card-b"><div class="help">${l}</div><div class="text-[20px] font-bold">${x}</div></div>`).join('')}</div>`;
+  const cv = curveOf(S.config.seed), cps = cv ? sts.map(st => curvedScore(v, st).cpct) : [], cvAvg = cps.length ? cps.reduce((a, b) => a + b, 0) / cps.length : 0;
+  const cvSub = {Average:cv ? `Curved ${cvPctTxt(cvAvg)}` : '', Range:cv ? `Curved ${cvPctTxt(Math.min(...cps))} to ${cvPctTxt(Math.max(...cps))}` : ''};
+  let h = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${[['Students', sts.length], ['Average', `${fmtNum(Math.round(avg * 10) / 10)} (${pc(avg)}%)`], ['Median', `${fmtNum(med)} (${pc(med)}%)`], ['Range', `${fmtNum(tot[0])} to ${fmtNum(tot[tot.length - 1])}`]].map(([l, x]) => `<div class="card card-b"><div class="help flex items-center gap-2">${l}${l === 'Average' ? ` <button class="btn sm" style="min-height:24px;padding:0 8px" data-act="g-curve" title="Curve scores">Curve…</button>` : ''}</div><div class="text-[20px] font-bold">${x}</div>${cvSub[l] ? `<div class="help crv-sub" title="${esc(curveLabel(cv))}">${cvSub[l]}</div>` : ''}</div>`).join('')}</div>`;
   const rows = items.map((it, j) => {
     const per = scores.map(sc => sc.per[j]), earned = per.reduce((a, r) => a + r.pts, 0), p = it.points ? earned / (it.points * per.length) : 0;
     let dist = '';
@@ -1702,10 +1707,10 @@ function renderAnalysis(){
   box.innerHTML = h;
 }
 ACT['g-sort'] = b => { S.ui.gsort = b.dataset.v; saveSoon(); renderAnalysis(); };
-function scoresCSV(v){
-  const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`, items = gradeItems(v);
-  const rows = [['Student'].concat(items.map(it => `Q${it.num} (${fmtNum(it.points)})`), ['Total', 'Percent']).map(q).join(',')];
-  gradeBook().students.forEach(st => { const sc = studentScore(v, st); rows.push([st.name].concat(sc.per.map(r => r.pts), [sc.pts, sc.total ? Math.round(sc.pts / sc.total * 100) + '%' : '']).map(q).join(',')); });
+function scoresCSV(v, curved = true){
+  const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`, items = gradeItems(v), cv = curved ? curveOf(S.config.seed) : null;
+  const rows = [['Student'].concat(items.map(it => `Q${it.num} (${fmtNum(it.points)})`), ['Total', 'Percent'], cv ? ['Curved percent', 'Curve'] : []).map(q).join(',')];
+  gradeBook().students.forEach(st => { const sc = curvedScore(v, st); rows.push([st.name].concat(sc.per.map(r => r.pts), [sc.pts, sc.total ? Math.round(sc.pts / sc.total * 100) + '%' : ''], cv ? (cvGraded(st) ? [cvR1(sc.cpct), curveLabel(cv)] : ['', '']) : []).map(q).join(',')); });
   return rows.join('\r\n');
 }
 /* ---------- Import results from Google Forms or an LMS quiz export ---------- */
@@ -1774,19 +1779,20 @@ const GB_FORMATS = [['simple', 'Simple: Name, Points, Percent'], ['sis', 'PowerS
 function rosterIdFor(st){ if (st.sid) return st.sid; const r = S.rosters.find(x => x.name === st.className); return r && r.ids ? r.ids[st.name.trim().toLowerCase()] || '' : ''; }
 function splitName(n){ n = String(n || '').trim(); if (n.includes(',')){ const [l, f] = n.split(',', 2); return {first:f.trim(), last:l.trim()}; } const p = n.split(/\s+/); return {first:p.slice(0, -1).join(' ') || p[0], last:p.length > 1 ? p[p.length - 1] : ''}; }
 // Scores to read off while typing them into Google Classroom: one line per student, sorted the way Classroom sorts (last name)
-function gradebookCopyText(kind){
-  const all = S.gen.flatMap(v => (S.grades[gradeKey(v)] || {students:[]}).students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length).map(st => ({st, sc:studentScore(v, st)})));
+function gradebookCopyText(kind, curved = true){
+  const all = S.gen.flatMap(v => (S.grades[gradeKey(v)] || {students:[]}).students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length).map(st => ({st, sc:curvedScore(v, st)})));
   if (!all.length) return '';
-  return all.map(x => { const n = splitName(x.st.name); return {k:(n.last + ' ' + n.first).toLowerCase(), t:`${n.last}${n.last ? ', ' : ''}${n.first}\t${kind === 'pct' ? (x.sc.total ? Math.round(x.sc.pts / x.sc.total * 1000) / 10 : 0) : x.sc.pts}`}; }).sort((a, b) => a.k.localeCompare(b.k)).map(x => x.t).join('\n');
+  const cv = curved && curveOf(S.config.seed);
+  return all.map(x => { const n = splitName(x.st.name); return {k:(n.last + ' ' + n.first).toLowerCase(), t:`${n.last}${n.last ? ', ' : ''}${n.first}\t${cv ? (kind === 'pct' ? cvR1(x.sc.cpct) : x.sc.cpts) : kind === 'pct' ? (x.sc.total ? Math.round(x.sc.pts / x.sc.total * 1000) / 10 : 0) : x.sc.pts}`}; }).sort((a, b) => a.k.localeCompare(b.k)).map(x => x.t).join('\n');
 }
-function gradebookCSV(fmt, kind, assign){
-  const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`, rows = [];
-  const all = S.gen.flatMap(v => (S.grades[gradeKey(v)] || {students:[]}).students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length).map(st => ({v, st, sc:studentScore(v, st)})));
-  const val = x => kind === 'pct' ? (x.sc.total ? Math.round(x.sc.pts / x.sc.total * 1000) / 10 : 0) : x.sc.pts;
-  if (fmt === 'detail'){ const v = gradeVer(); return scoresCSV(v); }
-  if (fmt === 'simple'){ rows.push(['Student', 'Class', 'Version', 'Points', 'Out of', 'Percent'].map(q).join(',')); all.forEach(x => rows.push([x.st.name, x.st.className || '', x.v.letter, x.sc.pts, x.sc.total, x.sc.total ? Math.round(x.sc.pts / x.sc.total * 100) + '%' : ''].map(q).join(','))); }
+function gradebookCSV(fmt, kind, assign, curved = true){
+  const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`, rows = [], cv = curved ? curveOf(S.config.seed) : null;
+  const all = S.gen.flatMap(v => (S.grades[gradeKey(v)] || {students:[]}).students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length).map(st => ({v, st, sc:curvedScore(v, st)})));
+  const val = x => cv ? (kind === 'pct' ? cvR1(x.sc.cpct) : x.sc.cpts) : kind === 'pct' ? (x.sc.total ? Math.round(x.sc.pts / x.sc.total * 1000) / 10 : 0) : x.sc.pts;
+  if (fmt === 'detail'){ const v = gradeVer(); return scoresCSV(v, curved); }
+  if (fmt === 'simple'){ rows.push(['Student', 'Class', 'Version', 'Points', 'Out of', 'Percent'].concat(cv ? ['Curved points', 'Curved percent', 'Curve'] : []).map(q).join(',')); all.forEach(x => rows.push([x.st.name, x.st.className || '', x.v.letter, x.sc.pts, x.sc.total, x.sc.total ? Math.round(x.sc.pts / x.sc.total * 100) + '%' : ''].concat(cv ? [x.sc.cpts, cvR1(x.sc.cpct), curveLabel(cv)] : []).map(q).join(','))); }
   if (fmt === 'sis'){ rows.push(['Student ID', 'Last Name', 'First Name', assign].map(q).join(',')); all.forEach(x => { const n = splitName(x.st.name); rows.push([rosterIdFor(x.st), n.last, n.first, val(x)].map(q).join(',')); }); }
-  if (fmt === 'canvas'){ rows.push(['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', assign].map(q).join(',')); rows.push(['Points Possible', '', '', '', '', kind === 'pct' ? 100 : gTotal(S.gen[0])].map(q).join(',')); all.forEach(x => { const n = splitName(x.st.name); rows.push([`${n.last}${n.last ? ', ' : ''}${n.first}`, '', rosterIdFor(x.st), '', x.st.className || '', val(x)].map(q).join(',')); }); }
+  if (fmt === 'canvas'){ rows.push(['Student', 'ID', 'SIS User ID', 'SIS Login ID', 'Section', assign].map(q).join(',')); rows.push(['Points Possible', '', '', '', '', kind === 'pct' ? 100 : cv && all.length ? all[0].sc.cout : all.length ? all[0].sc.total : gTotal(S.gen[0])].map(q).join(',')); all.forEach(x => { const n = splitName(x.st.name); rows.push([`${n.last}${n.last ? ', ' : ''}${n.first}`, '', rosterIdFor(x.st), '', x.st.className || '', val(x)].map(q).join(',')); }); }
   if (fmt === 'classroom'){ rows.push(['Last Name', 'First Name', 'Email Address', assign].map(q).join(',')); all.forEach(x => { const n = splitName(x.st.name); rows.push([n.last, n.first, /@/.test(rosterIdFor(x.st)) ? rosterIdFor(x.st) : '', val(x)].map(q).join(',')); }); }
   return {text:rows.join('\r\n'), n:all.length, missingIds:all.filter(x => !rosterIdFor(x.st)).length};
 }
@@ -1796,11 +1802,12 @@ async function gradebookDialog(){
     body:`<p class="help">Exports every graded version of this test in one file. Scores already include any scoring fixes.</p>
       <label class="fld mb-2"><span class="fld-l">Format</span><select class="inp" id="gb-fmt">${GB_FORMATS.map(([k, l]) => `<option value="${k}"${S.ui.gbfmt === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="grid sm:grid-cols-2 gap-3"><label class="fld"><span class="fld-l">Score as</span><select class="inp" id="gb-kind"><option value="pts">Points</option><option value="pct"${S.ui.gbkind === 'pct' ? ' selected' : ''}>Percent</option></select></label><label class="fld"><span class="fld-l">Assignment name</span><input class="inp" id="gb-name" value="${esc(S.config.title || 'Exam')}"></label></div>
+      ${curveOf(S.config.seed) ? `<label class="fld mt-2"><span class="fld-l">Scores to export</span><select class="inp" id="gb-curve"><option value="curved" selected>Curved scores</option><option value="raw">Raw scores</option></select></label><p class="help m-0">Curve on this test: ${esc(curveLabel(curveOf(S.config.seed)))}. Raw scores stay in PhysGen.</p>` : ''}
       <p class="help mt-2 m-0">Student IDs and emails come from your classes: in Manage classes, add them after the name, like “Ava Chen, 104233” or “Ava Chen, ava.chen@school.org”. Most gradebooks match students by ID, so check a few rows after importing.</p>`,
-    actions:[{label:'Cancel', value:null}, {label:'Copy scores by last name', run:async root => { const t = gradebookCopyText($('#gb-kind', root).value); if (!t){ toast('No graded students yet', 'error'); return false; } toast(await copyText(t) ? 'Copied: one line per student, sorted by last name like Google Classroom. Type each score into Classroom’s Grades tab from top to bottom' : 'Copy failed', 'success'); return false; }}, {label:'Make file', kind:'primary', run:root => ({fmt:$('#gb-fmt', root).value, kind:$('#gb-kind', root).value, name:$('#gb-name', root).value.trim() || 'Exam'})}]});
+    actions:[{label:'Cancel', value:null}, {label:'Copy scores by last name', run:async root => { const gc = $('#gb-curve', root); const t = gradebookCopyText($('#gb-kind', root).value, !gc || gc.value === 'curved'); if (!t){ toast('No graded students yet', 'error'); return false; } toast(await copyText(t) ? 'Copied: one line per student, sorted by last name like Google Classroom. Type each score into Classroom’s Grades tab from top to bottom' : 'Copy failed', 'success'); return false; }}, {label:'Make file', kind:'primary', run:root => ({fmt:$('#gb-fmt', root).value, kind:$('#gb-kind', root).value, name:$('#gb-name', root).value.trim() || 'Exam', curve:($('#gb-curve', root) || {}).value})}]});
   if (!r) return;
   S.ui.gbfmt = r.fmt; S.ui.gbkind = r.kind; saveSoon();
-  const out = gradebookCSV(r.fmt, r.kind, r.name), text = typeof out === 'string' ? out : out.text;
+  const out = gradebookCSV(r.fmt, r.kind, r.name, r.curve !== 'raw'), text = typeof out === 'string' ? out : out.text;
   if (out.n === 0){ toast('No graded students yet', 'error'); return; }
   if (out.missingIds && (r.fmt === 'sis' || r.fmt === 'canvas' || r.fmt === 'classroom')) toast(`${out.missingIds} student${out.missingIds === 1 ? ' has' : 's have'} no ID or email. Add them in Manage classes.`, 'error');
   exportModal(`Gradebook export: ${GB_FORMATS.find(f => f[0] === r.fmt)[1]}`, `${r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${r.fmt}.csv`, text, 'text/csv');
@@ -1848,6 +1855,7 @@ async function fixDialog(id, seed){
   const keySel = cur && cur.mode === 'rekey' ? (nq.type === 'true-false' ? [cur.tf ? 'T' : 'F'] : (cur.key || []).map(String)) : nq.type === 'true-false' ? [nq.answer ? 'T' : 'F'] : opts.filter(o => o.correct).map(o => String(o.ri));
   const altSel = cur && cur.mode === 'alt' ? (cur.alt || []).map(String) : [];
   const nStu = sd => Object.keys(S.grades).filter(k => k.startsWith(sd + '|')).reduce((a, k) => a + S.grades[k].students.length, 0);
+  const CO = fixCourseTargets(id), coAll = CO && CO.targets.length && CO.targets.every(t => S.adj[t.seed] && S.adj[t.seed][t.id]);
   const r = await modal({title:`Fix scoring: ${nq.title}`, wide:true,
     body:`<p class="help m-0">Scores update everywhere at once: Grading, the Test library, Data and reports. Students’ answers are never changed, so you can undo this any time.</p>
       <div class="grid gap-3 mt-3">
@@ -1856,7 +1864,8 @@ async function fixDialog(id, seed){
       ${radio('full', 'Give everyone full credit', 'Use when the question was broken or unfair. It still counts toward the total.')}
       ${radio('drop', 'Drop it', 'It no longer counts: the total goes down and nobody gains or loses points.')}
       ${cur ? radio('none', 'Score it normally', 'Remove the adjustment.') : ''}
-      <label class="fld"><span class="fld-l">Apply to</span><select class="inp" id="fx-scope"><option value="*"${scope0 === '*' ? ' selected' : ''}>Every graded test that used it (${tests.length} test${tests.length === 1 ? '' : 's'}, ${tests.reduce((a, t) => a + nStu(t.seed), 0)} students)</option>${tests.map(t => `<option value="${esc(t.seed)}"${scope0 === t.seed ? ' selected' : ''}>Only “${esc(t.title)}” (${fmtDate(t.date)}, ${nStu(t.seed)} students)</option>`).join('')}</select></label>
+      <label class="fld"><span class="fld-l">Apply to</span><select class="inp" id="fx-scope"><option value="*"${scope0 === '*' ? ' selected' : ''}>Every graded test that used it (${tests.length} test${tests.length === 1 ? '' : 's'}, ${tests.reduce((a, t) => a + nStu(t.seed), 0)} students)</option>${tests.map(t => `<option value="${esc(t.seed)}"${scope0 === t.seed && !coAll ? ' selected' : ''}>Only “${esc(t.title)}” (${fmtDate(t.date)}, ${nStu(t.seed)} students)</option>`).join('')}${CO ? `<option value="@course"${coAll ? ' selected' : ''}>This test, all periods of ${esc(CO.name)} (${esc(CO.pers.join(', '))}; ${CO.seeds.reduce((a, sd) => a + nStu(sd), 0)} students)</option>` : ''}</select></label>
+      ${CO ? '<p class="help m-0">For all periods, only full credit or drop: tweaked versions can have different keys.</p>' : ''}
       </div>`,
     onOpen:root => { const sync = () => { const m = ($('[name=fx-mode]:checked', root) || {}).value; $$('[data-fx]', root).forEach(d => { d.style.opacity = d.dataset.fx === m ? 1 : 0.45; }); };
       $$('[name=fx-mode]', root).forEach(x => x.addEventListener('change', sync));
@@ -1867,11 +1876,14 @@ async function fixDialog(id, seed){
       const vals = c => $$('.' + c, root).filter(x => x.checked).map(x => x.value);
       if (mode === 'rekey' && !vals('fx-key').length){ toast('Pick the correct answer', 'error'); return false; }
       if (mode === 'alt' && nq.type !== 'true-false' && !vals('fx-alt').length){ toast('Pick at least one answer to accept', 'error'); return false; }
+      if (scope === '@course' && (mode === 'rekey' || mode === 'alt')){ toast('For all periods, choose full credit or drop. Each period’s version can have a different key.', 'error'); return false; }
       return {mode, scope, key:vals('fx-key'), alt:vals('fx-alt'), bank:!!($('#fx-bank', root) || {}).checked};
     }}]});
   if (!r) return;
-  clearAdj(r.scope, id); clearAdj(scope0, id);
-  if (r.mode !== 'none'){
+  if (r.scope === '@course'){ CO.targets.forEach(t => clearAdj(t.seed, t.id)); clearAdj(scope0, id); }
+  else { clearAdj(r.scope, id); clearAdj(scope0, id); }
+  if (r.mode !== 'none' && r.scope === '@course') CO.targets.forEach(t => { (S.adj[t.seed] = S.adj[t.seed] || {})[t.id] = {mode:r.mode, at:new Date().toISOString()}; });
+  else if (r.mode !== 'none'){
     const a = {mode:r.mode, at:new Date().toISOString()};
     if (r.mode === 'rekey'){ if (nq.type === 'true-false') a.tf = r.key[0] === 'T'; else a.key = r.key.map(Number); }
     if (r.mode === 'alt') a.alt = nq.type === 'true-false' ? ['T', 'F'] : r.alt.map(Number);
@@ -1881,10 +1893,19 @@ async function fixDialog(id, seed){
       S.dirty = true; regen();
     }
   }
-  const n = (r.scope === '*' ? tests : tests.filter(t => t.seed === r.scope)).reduce((x, t) => x + nStu(t.seed), 0);
+  const n = r.scope === '@course' ? CO.seeds.reduce((x, sd) => x + nStu(sd), 0) : (r.scope === '*' ? tests : tests.filter(t => t.seed === r.scope)).reduce((x, t) => x + nStu(t.seed), 0);
   S.statsDirty = true; S.statsCache = null; saveSoon();
   rerender();
   toast(r.mode === 'none' ? 'Adjustment removed. Scores are back to normal.' : `Regraded ${n} student${n === 1 ? '' : 's'}${r.mode === 'rekey' && r.bank && bq ? ' and fixed the bank' : ''}`, 'success');
+}
+// The same question in every period of this course (matched by its source question, so tweaked copies count): {name, pers, seeds, targets:[{seed, id}]}
+function fixCourseTargets(id){
+  if (!S.config.period || typeof mkGroups !== 'function') return null;
+  const G = mkGroups(); if (G.length < 2) return null;
+  const P = perFind(S.config.period), it0 = S.gen.flatMap(gradeItems).find(it => it.id === id), src = (it0 && it0.srcId) || id, targets = [];
+  G.forEach(g => { const ids = new Set(); g.rows.forEach(r => gradeItems(r.v).forEach(it => { if ((it.srcId || it.id) === src) ids.add(it.id); })); ids.forEach(i => targets.push({seed:g.cfg.seed, id:i})); });
+  if (!targets.length) return null; // the question isn't on this test: don't offer (it would only clear other adjustments)
+  return {name:P && COURSES[P.k] ? COURSES[P.k].name : 'this course', pers:G.map(g => g.label), seeds:G.map(g => g.cfg.seed), targets};
 }
 function rerender(){ const w = S.ui.ws; if (w === 'home') renderHome(); else if (w === 'grade') renderGrade(); else if (w === 'lib') renderLib(); else if (w === 'data') renderData(); else setWs(w); }
 ACT['fix-q'] = b => fixDialog(b.dataset.id, b.dataset.seed);
@@ -2066,7 +2087,7 @@ document.addEventListener('keydown', e => {
 /* ---------- Undo for big changes ----------
    Deleting, clearing, replacing or loading over something shows an Undo button for 12 seconds (Ctrl+Z works too),
    and PhysGen saves a restore point just before, so it can still be brought back later from Backup and restore. */
-const BIG_KEYS = ['bank', 'config', 'presets', 'history', 'grades', 'rosters', 'headers', 'house', 'adj', 'diagrams', 'games'];
+const BIG_KEYS = ['bank', 'config', 'presets', 'history', 'grades', 'rosters', 'headers', 'house', 'adj', 'curves', 'diagrams', 'games'];
 const BIG_FILE = {history:'library'};
 const SNAP_AUTO = 10;
 // action: [what the toast says, what it is “Before …” in the restore point list, what Undo says, 0 = no restore point]
@@ -2075,6 +2096,7 @@ const BIG_ACTS = {
   'hist-record':['Saved to the library', 'saving to the library', 'The library is back the way it was'],
   'g-del':['Student removed', 'removing a student', 'The student is back'],
   'g-clear':['Responses cleared', 'clearing responses', 'The responses are back'],
+  'g-curve':['Curve saved', 'changing a curve', 'The curve is back the way it was'],
   'reset-bank':['Sample bank restored', 'resetting the question bank', 'Your question bank is back'],
   'remove-samples':['Sample questions removed', 'removing the sample questions', 'The sample questions are back'],
   'import-json':['Questions imported', 'importing questions', 'Your question bank is back the way it was'],
@@ -2105,6 +2127,7 @@ const BIG_SET = {
   headers:v => { S.headers = Array.isArray(v) ? v : []; },
   house:v => { S.house = isObj(v) ? v : null; },
   adj:v => { S.adj = isObj(v) ? v : {}; },
+  curves:v => { S.curves = isObj(v) ? v : {}; },
   diagrams:v => { S.diagrams = Array.isArray(v) ? v : []; drawSync(); },
   games:v => { S.games = Array.isArray(v) ? v : []; },
 };
@@ -2246,6 +2269,7 @@ const CMDS = [
   ['Share or import questions', 'pack export import json hub', () => hubDialog()],
   ['Scan bubble sheets', 'scan camera phone print', () => { setWs('grade'); ACT['g-scan'](); }],
   ['Export to gradebook', 'csv powerschool google classroom', () => { setWs('grade'); ACT['g-gradebook'](); }],
+  ['Curve scores', 'curve scale grades sqrt average', () => { setWs('grade'); ACT['g-curve'](); }],
   ['Import Google Forms or LMS results', 'csv import', () => { setWs('grade'); ACT['g-import'](); }],
   ['Phone scanner (use this on your phone)', 'phone camera scan bubble mobile', () => phoneScanner()],
   ['Paste phone scans', 'phone codes scan bubble', () => { setWs('grade'); phonePasteDialog(); }],
@@ -2799,7 +2823,8 @@ function libGradeSummary(e){
   libGens(e).forEach(v => { const bk = S.grades[`${e.config.seed}|${v.letter}`]; if (!bk || !bk.students.length) return;
     const sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length); if (!sts.length) return;
     const sc = sts.map(st => studentScore(v, st, e.config.seed).pts);
-    out.push({letter:v.letter, n:sc.length, avg:sc.reduce((a, b) => a + b, 0) / sc.length, total:gTotal(v, e.config.seed)}); });
+    const cv = curveOf(e.config.seed), cavg = cv ? sts.reduce((a, st) => a + curvedScore(v, st, e.config.seed).cpct, 0) / sts.length : null;
+    out.push({letter:v.letter, n:sc.length, avg:sc.reduce((a, b) => a + b, 0) / sc.length, total:gTotal(v, e.config.seed), cavg}); });
   return out;
 }
 function openFromLibrary(e, mode){
@@ -2844,7 +2869,7 @@ function renderLib(){
   h += `<div class="flex gap-2 flex-wrap items-center"><button class="btn primary" data-act="lib-open">Open in generator</button><button class="btn" data-act="lib-copy">Edit a copy</button><button class="btn" data-act="lib-grade">Grade</button><button class="btn" data-act="hist-retake" data-i="${S.history.indexOf(e)}">Make a retake</button>
     <span class="flex gap-2 items-center ml-auto"><select class="inp" id="lib-print-scope" style="min-height:34px;padding:3px 8px;font-size:13.5px;width:auto">${[['exams+keys','Exams + keys'],['exams+sheets','Exams + answer sheets'],['exams','Exams'],['keys','Keys'],['rubrics','Rubrics'],['sheets','Answer sheets']].map(([k, l]) => `<option value="${k}"${(S.ui.libScope || 'exams+keys') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><label class="tog help" title="Each copy starts on the front of a sheet. Blank backs are added where needed; keys print back to back."><input type="checkbox" id="lib-duplex"${duplexOn() ? ' checked' : ''}> Double-sided</label><button class="btn" data-act="lib-print">Print</button><button class="btn icon ghost del-ico" data-act="hist-del" data-i="${S.history.indexOf(e)}" aria-label="Delete this test from the library" title="Delete this test">${ico('trash', 16)}</button></span></div></div></div>`;
   const gs = libGradeSummary(e);
-  h += `<div class="card"><div class="card-h py-2"><span>Grades</span>${gs.length ? '<button class="btn sm" data-act="lib-grade">Open in Grading</button>' : ''}</div><div class="card-b">${gs.length ? `<div class="grid sm:grid-cols-3 gap-2">${gs.map(g => `<div class="boxrow"><b>Version ${g.letter}</b><span>${g.n} student${g.n === 1 ? '' : 's'} · average ${fmtNum(Math.round(g.avg * 10) / 10)} / ${fmtNum(g.total)} (${g.total ? Math.round(g.avg / g.total * 100) : 0}%)</span></div>`).join('')}</div>` : '<p class="help m-0">No grades yet. Use Grade to enter student answers; they stay attached to this test.</p>'}</div></div>`;
+  h += `<div class="card"><div class="card-h py-2"><span>Grades</span>${gs.length ? '<button class="btn sm" data-act="lib-grade">Open in Grading</button>' : ''}</div><div class="card-b">${gs.length ? `<div class="grid sm:grid-cols-3 gap-2">${gs.map(g => `<div class="boxrow"><b>Version ${g.letter}</b><span>${g.n} student${g.n === 1 ? '' : 's'} · average ${fmtNum(Math.round(g.avg * 10) / 10)} / ${fmtNum(g.total)} (${g.total ? Math.round(g.avg / g.total * 100) : 0}%)${g.cavg != null ? ` · curved ${cvPctTxt(g.cavg)}` : ''}</span></div>`).join('')}</div>` : '<p class="help m-0">No grades yet. Use Grade to enter student answers; they stay attached to this test.</p>'}</div></div>`;
   const gens = libGens(e), pv = gens.find(v => v.letter === S.ui.libVer) || gens[0];
   if (pv) h += `<div class="card"><div class="card-h py-2"><span>Preview, exactly as saved</span><span class="seg">${gens.map(v => `<button data-act="lib-ver" data-v="${v.letter}" aria-pressed="${v.letter === pv.letter}">${v.letter}</button>`).join('')}</span></div><div class="card-b" style="overflow:auto;background:var(--bg)"><div class="libprev">${examHTML(pv, e.config)}</div></div></div>`;
   main.innerHTML = h;
@@ -2919,7 +2944,7 @@ Object.assign(ACT, {
 });
 
 /* ---------- Full backup ---------- */
-function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}}; }
+function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, curves:S.curves, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}}; }
 /* Restore points, kept in the browser database: one a day (the last 14), plus one just before each big change (the last 10, see bigPoint) */
 const SNAP_KEEP = 14;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -2972,7 +2997,7 @@ function applyBackup(r){
   S.bank = r.bank.map(normalizeQuestion);
   S.config = deepMerge(defaultConfig(S.bank, true), migrateCfg(r.config || {}));
   S.presets = Array.isArray(r.presets) ? r.presets : []; S.history = Array.isArray(r.library) ? r.library : []; S.grades = isObj(r.grades) ? r.grades : {};
-  S.rosters = Array.isArray(r.rosters) ? r.rosters : []; S.headers = Array.isArray(r.headers) ? r.headers : []; S.house = isObj(r.house) ? r.house : null; S.adj = isObj(r.adj) ? r.adj : {}; if (Array.isArray(r.diagrams)){ S.diagrams = r.diagrams; S.meta.dgSeeded = 1; } drawSync(); if (Array.isArray(r.games)) S.games = r.games;
+  S.rosters = Array.isArray(r.rosters) ? r.rosters : []; S.headers = Array.isArray(r.headers) ? r.headers : []; S.house = isObj(r.house) ? r.house : null; S.adj = isObj(r.adj) ? r.adj : {}; S.curves = isObj(r.curves) ? r.curves : {}; if (Array.isArray(r.diagrams)){ S.diagrams = r.diagrams; S.meta.dgSeeded = 1; } drawSync(); if (Array.isArray(r.games)) S.games = r.games;
   if (isObj(r.me)){ if (r.me.tid) S.meta.tid = String(r.me.tid); if (r.me.name) S.meta.me = String(r.me.name); }
   S.ui.selId = S.bank[0] && S.bank[0].id; S.ui.libSel = ''; S.ui.libId = null; S.dirty = true; regen(); markBackedUp(); renderStorageMeter(); setWs(S.ui.ws); 
 }
@@ -3542,7 +3567,9 @@ function studentSummaries(){
   const keep = dataFilter(), recs = collectResponses().recs.filter(keep), by = groupBy(recs, 'sid');
   return Object.keys(by).map(sid => {
     const rs = by[sid], tests = groupBy(rs, 'skey');
-    const tl = Object.keys(tests).map(k => { const t = tests[k], p = t.reduce((a, r) => a + r.pts, 0), m = t.reduce((a, r) => a + r.max, 0); return {test:t[0].test, date:t[0].date, ver:t[0].ver, p, m, f:m ? p / m : 0}; }).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const tl = Object.keys(tests).map(k => { const t = tests[k], p = t.reduce((a, r) => a + r.pts, 0), m = t.reduce((a, r) => a + r.max, 0), rf = m ? p / m : 0, c = typeof curveOf === 'function' ? curveOf(t[0].seed) : null;
+      // f is the test grade: curved when the teacher curved that period's test (raw rf kept for skills and for showing next to it)
+      return {test:t[0].test, date:t[0].date, ver:t[0].ver, p, m, rf, f:c ? curvePct(rf * 100, c, {pts:p, total:m}) / 100 : rf, cv:c ? curveLabel(c) : ''}; }).sort((a, b) => String(a.date).localeCompare(String(b.date)));
     const stds = {}; rs.forEach(r => r.std.forEach(sd => (stds[sd] = stds[sd] || []).push(r)));
     const stdL = Object.keys(stds).map(sd => ({sd, o:summarize(stds[sd])})).sort((a, b) => a.o.avg - b.o.avg);
     const topics = groupBy(rs, 'topic');
@@ -3553,7 +3580,7 @@ function studentSummaries(){
 }
 function renderDataStudents(){
   const side = $('#data-side'), main = $('#data-main'), list = studentSummaries();
-  side.innerHTML = `<p class="help m-0">Every student who has graded responses. Click a name for their profile.</p>${dataSideFilters()}<button class="btn" data-act="rep-all"${list.length ? '' : ' disabled'}>Print score reports for these ${list.length} students</button><button class="btn" data-act="stu-csv"${list.length ? '' : ' disabled'}>Export students (CSV)</button>`;
+  side.innerHTML = `<p class="help m-0">Every student who has graded responses. Click a name for their profile. Test percents include any curve; skills use raw scores.</p>${dataSideFilters()}<button class="btn" data-act="rep-all"${list.length ? '' : ' disabled'}>Print score reports for these ${list.length} students</button><button class="btn" data-act="stu-csv"${list.length ? '' : ' disabled'}>Export students (CSV)</button>`;
   if (!list.length){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No students yet.</b> Grade a test in Grading; use “Add names” from a class so each student is tagged with their class.</p></div>`; return; }
   let h = S.ui.dstu ? studentProfile(list.find(x => x.sid === S.ui.dstu)) : '';
   h += `<div class="card" style="overflow:auto"><table class="gtab w-full"><thead><tr><th>Student</th><th>Class</th><th>Tests</th><th>Average</th><th>Latest test</th><th>Trend</th><th>Weakest standard</th></tr></thead><tbody>${list.map(x => `<tr${S.ui.dstu === x.sid ? ' style="background:var(--soft)"' : ''}><td><button class="underline" data-act="stu-open" data-id="${esc(x.sid)}">${esc(x.name)}</button></td><td>${esc(x.cls)}</td><td>${x.tl.length}</td><td>${statChip({avg:x.avg})}</td><td>${x.latest ? `${pctTxt(x.latest.f)} <span class="help">${esc(x.latest.test)}</span>` : '—'}</td><td>${x.trend == null ? '<span class="help">—</span>' : `<span class="stat ${x.trend >= 0 ? 'hi' : 'lo'}">${x.trend >= 0 ? '▲' : '▼'} ${Math.round(Math.abs(x.trend) * 100)}</span>`}</td><td>${x.stdL[0] ? `<span class="mono">${esc(x.stdL[0].sd)}</span> ${pctTxt(x.stdL[0].o.avg)}` : '—'}</td></tr>`).join('')}</tbody></table></div>`;
@@ -3564,17 +3591,17 @@ function studentProfile(x){
   const box = (l, v) => `<div class="boxrow"><span class="help">${l}</span><b class="text-[18px]">${v}</b></div>`;
   return `<div class="card"><div class="card-h"><span>${esc(x.name)} <span class="help">· ${esc(x.cls)}</span></span><span class="flex gap-2"><button class="btn sm" data-act="rep-one">Print score report</button><button class="btn sm ghost" data-act="stu-close">Close</button></span></div><div class="card-b grid gap-3">
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${box('Tests', x.tl.length)}${box('Average', pctTxt(x.avg))}${box('Latest', x.latest ? pctTxt(x.latest.f) : '—')}${box('Since first test', x.trend == null ? '—' : (x.trend >= 0 ? '+' : '−') + Math.round(Math.abs(x.trend) * 100) + ' points')}</div>
-    <div class="grid xl:grid-cols-2 gap-4"><div><b>Tests</b><table class="gtab w-full mt-1"><thead><tr><th>Date</th><th>Test</th><th>Score</th><th>%</th></tr></thead><tbody>${x.tl.map(t => `<tr><td>${fmtDate(t.date)}</td><td>${esc(t.test)} <span class="help">(${esc(t.ver)})</span></td><td>${fmtNum(Math.round(t.p * 10) / 10)} / ${fmtNum(t.m)}</td><td>${statChip({avg:t.f})}</td></tr>`).join('')}</tbody></table></div>
+    <div class="grid xl:grid-cols-2 gap-4"><div><b>Tests</b><table class="gtab w-full mt-1"><thead><tr><th>Date</th><th>Test</th><th>Score</th><th>%</th></tr></thead><tbody>${x.tl.map(t => `<tr><td>${fmtDate(t.date)}</td><td>${esc(t.test)} <span class="help">(${esc(t.ver)})</span></td><td>${fmtNum(Math.round(t.p * 10) / 10)} / ${fmtNum(t.m)}</td><td>${statChip({avg:t.f})}${t.cv ? `<div class="help" title="${esc(t.cv)}">curved · raw ${pctTxt(t.rf)}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>
     <div><b>Standards</b>${x.stdL.length ? `<table class="gtab w-full mt-1"><thead><tr><th>Standard</th><th>Average</th><th>Status</th></tr></thead><tbody>${x.stdL.map(s => `<tr><td>${stdLabel(s.sd, 'block')}</td><td>${pctTxt(s.o.avg)} <span class="help">(${s.o.n})</span></td><td><span class="stat ${MASTERY(s.o.avg)[1] === 'mid' ? '' : MASTERY(s.o.avg)[1]}">${MASTERY(s.o.avg)[0]}</span></td></tr>`).join('')}</tbody></table>` : '<p class="help">No standards tagged on these questions.</p>'}
     <b class="block mt-3">Topics</b><table class="gtab w-full mt-1"><tbody>${x.topics.map(t => `<tr><td>${esc(t.t)}</td><td>${pctTxt(t.o.avg)} <span class="help">(${t.o.n})</span></td></tr>`).join('')}</tbody></table></div></div></div></div>`;
 }
-function reportHTML(x){
+function dataReportHTML(x){ // named apart from the per-test reportHTML in features.js (same block: the later one won, so this print crashed)
   const cfg = Object.assign({}, S.config, {vis:defaultVis()});
   const yr = S.ui.dyear ? `School year ${S.ui.dyear}` : 'All recorded tests';
   const weak = x.stdL.filter(s => s.o.avg < 0.8).slice(0, 3), strong = x.stdL.filter(s => s.o.avg >= 0.8).slice(-3).reverse();
   let h = paperOpen(cfg, 'report', null) + `<header class="xh xh-lines"><div class="xh-row"><div class="xh-tb">${(S.config.header || {}).logo ? `<img class="xh-logo lg-small" src="${esc(S.config.header.logo)}" alt="">` : ''}<div><h1>Physics progress report</h1><p class="xh-meta">${ownCourse(S.config.course) ? esc(ownCourse(S.config.course)) + ' · ' : ''}${esc(yr)} · ${fmtDate(new Date())}</p></div></div><span class="ver-badge">${esc(x.name)}</span></div>
     <div class="fields"><span class="f"><span class="fl">Class</span><span>${esc(x.cls)}</span></span><span class="f"><span class="fl">Tests</span><span>${x.tl.length}</span></span><span class="f"><span class="fl">Average</span><span>${pctTxt(x.avg)}</span></span>${x.trend != null ? `<span class="f"><span class="fl">Since first test</span><span>${x.trend >= 0 ? '+' : '−'}${Math.round(Math.abs(x.trend) * 100)} points</span></span>` : ''}</div></header>`;
-  h += `<h2 class="sec-title"><span>Test scores</span></h2><table class="ktab"><thead><tr><th>Date</th><th>Test</th><th class="kp">Score</th><th class="kp">%</th></tr></thead><tbody>${x.tl.map(t => `<tr><td>${fmtDate(t.date)}</td><td>${esc(t.test)}</td><td class="kp">${fmtNum(Math.round(t.p * 10) / 10)}/${fmtNum(t.m)}</td><td class="kp">${pctTxt(t.f)}</td></tr>`).join('')}</tbody></table>`;
+  h += `<h2 class="sec-title"><span>Test scores</span></h2><table class="ktab"><thead><tr><th>Date</th><th>Test</th><th class="kp">Score</th><th class="kp">%</th></tr></thead><tbody>${x.tl.map(t => `<tr><td>${fmtDate(t.date)}</td><td>${esc(t.test)}</td><td class="kp">${fmtNum(Math.round(t.p * 10) / 10)}/${fmtNum(t.m)}</td><td class="kp">${pctTxt(t.f)}${t.cv ? `<br><small>curved: ${esc(t.cv)}; raw ${pctTxt(t.rf)}</small>` : ''}</td></tr>`).join('')}</tbody></table>`;
   if (x.stdL.length) h += `<h2 class="sec-title"><span>Skills (standards)</span></h2><div class="rep-std">${x.stdL.slice().sort((a, b) => a.sd.localeCompare(b.sd)).map(s => `<div class="rep-row"><span>${stdLabel(s.sd, 'block')}</span><span class="rep-bar m-${MASTERY(s.o.avg)[1]}"><span style="width:${Math.round(s.o.avg * 100)}%"></span></span><span>${pctTxt(s.o.avg)}</span><b>${MASTERY(s.o.avg)[0]}</b></div>`).join('')}</div>`;
   h += `<h2 class="sec-title"><span>Strengths and next steps</span></h2><p><b>Strengths:</b> ${strong.length ? strong.map(s => esc(s.sd) + (stdName(s.sd) ? ` (${esc(stdName(s.sd))})` : '')).join(', ') : (x.stdL.length && x.stdL[x.stdL.length - 1].o.avg >= 0.6 ? esc(x.stdL[x.stdL.length - 1].sd) + ' (developing)' : 'Building skills across every area so far.')}</p><p><b>Focus next:</b> ${weak.length ? weak.map(s => esc(s.sd) + (stdName(s.sd) ? ` (${esc(stdName(s.sd))})` : '')).join(', ') : 'Keep it up: every skill is at mastery.'}</p>`;
   h += `<p class="mt-4"><b>Teacher comments:</b></p><div class="explain"><span class="line"></span></div><div class="explain"><span class="line"></span></div><div class="explain"><span class="line"></span></div>`;
@@ -3635,8 +3662,8 @@ Object.assign(ACT, {
   'data-view':b => { S.ui.dview = b.dataset.v; saveSoon(); renderData(); },
   'stu-open':b => { S.ui.dstu = b.dataset.id; saveSoon(); renderData(); $('#data-main').scrollIntoView({block:'start'}); },
   'stu-close':() => { S.ui.dstu = ''; saveSoon(); renderData(); },
-  'rep-one':() => { const x = studentSummaries().find(s => s.sid === S.ui.dstu); if (x) doPrint(reportHTML(x), []); },
-  'rep-all':() => { const l = studentSummaries(); if (l.length) doPrint(l.map(reportHTML).join(''), []); },
+  'rep-one':() => { const x = studentSummaries().find(s => s.sid === S.ui.dstu); if (x) doPrint(dataReportHTML(x), []); },
+  'rep-all':() => { const l = studentSummaries(); if (l.length) doPrint(l.map(x => dataReportHTML(x)).join(''), []); },
   'stu-csv':() => { const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`; const rows = [['Student','Class','Tests','Average %','Latest %','Weakest standard'].map(q).join(',')];
     studentSummaries().forEach(x => rows.push([x.name, x.cls, x.tl.length, Math.round(x.avg * 100), x.latest ? Math.round(x.latest.f * 100) : '', x.stdL[0] ? x.stdL[0].sd : ''].map(q).join(',')));
     exportModal('Students', 'physgen-students.csv', rows.join('\r\n'), 'text/csv'); },
@@ -3732,6 +3759,7 @@ function init(){
   S.meta = isObj(load(LS.meta, {})) ? load(LS.meta, {}) : {};
   coursesApply(S.meta);
   S.adj = isObj(load(LS.adj, {})) ? load(LS.adj, {}) : {};
+  S.curves = isObj(load(LS.curves, {})) ? load(LS.curves, {}) : {};
   S.diagrams = Array.isArray(load(LS.diagrams, [])) ? load(LS.diagrams, []) : []; drawSync();
   S.games = Array.isArray(load(LS.games, [])) ? load(LS.games, []) : [];
   heatApply(); heatAutoSync();

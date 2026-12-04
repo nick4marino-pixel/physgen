@@ -355,7 +355,7 @@ function bxNextQ(){
   if (i < items.length - 1){ BX.num = items[i + 1].num; BX.box = 0; bxRender(); bxFocus(); return; }
   // the last box of the paper
   const st = BX.cur.st, sc = studentScore(BX.cur.v, st, BX.cur.g.cfg.seed);
-  toast(`${String(st.name || '').trim() || 'Paper'}: ${fmtNum(sc.pts)} / ${fmtNum(sc.total)}${bxPaperDone(BX.cur.v, st) ? '' : '. Some boxes have no score yet.'}`, 'success');
+  toast(`${String(st.name || '').trim() || 'Paper'}: ${fmtNum(sc.pts)} / ${fmtNum(sc.total)}${curveOf(BX.cur.g.cfg.seed) ? ` (curved ${cvPctTxt(curvedScore(BX.cur.v, st, BX.cur.g.cfg.seed).cpct)})` : ''}${bxPaperDone(BX.cur.v, st) ? '' : '. Some boxes have no score yet.'}`, 'success');
   BX.cur = null; BX.num = 1; BX.box = 0; bxRender(); const nm = $('#bx-name'); if (nm) nm.focus();
 }
 function bxPrevQ(){ const items = bxItems(), i = items.findIndex(q => q.num === BX.num); if (i > 0){ BX.num = items[i - 1].num; BX.box = 0; bxRender(); bxFocus(); } }
@@ -491,13 +491,13 @@ function bxReportHTML(){
     <h4 class="bx-rh">By question</h4>${table('Question', R.ques, o => `${esc(o.title)}${o.topic ? ` <small class="help">${esc(o.topic)}</small>` : ''}`, 'Number on the test')}
     ${R.why.length ? `<h4 class="bx-rh">Most common reasons</h4><ol class="bx-rw">${R.why.slice(0, 8).map(([t, c]) => `<li>${esc(t)} <b>${c}</b></li>`).join('')}</ol>` : ''}`;
 }
-function bxReportOpen(){ if (!BX.groups.length) bxLoad(); modal({title:'Where points were lost', wide:true, body:bxReportHTML(), actions:[{label:'Close', kind:'primary', value:true}]}).then(() => { if (BX.open) bxFocus(); }); }
+function bxReportOpen(){ if (!BX.groups.length) bxLoad(); modal({title:'Where points were lost', wide:true, body:bxReportHTML(), actions:[{label:'Curve scores…', value:'curve'}, {label:'Close', kind:'primary', value:true}]}).then(r => { if (r === 'curve'){ if (BX.open) bxClose(); ACT['g-curve'](); return; } if (BX.open) bxFocus(); }); }
 
 /* ----- Feedback pages: one per student, every box with what they earned and why ----- */
 function bxFeedbackHTML(x){
   const v = x.v, cfg = x.g.cfg, st = x.st, sc = studentScore(v, st, cfg.seed), items = gradeItems(v);
   let h = paperOpen(cfg, 'exam bx-fb', v) + `<header class="xh xh-lines"><div class="xh-row"><div><h1>Exam feedback</h1><p class="xh-meta">${esc(cfg.title || 'Physics Exam')} · ${esc(x.code)}</p></div><span class="ver-badge">${esc(st.name || 'Student')}</span></div>
-    <div class="fields"><span class="f"><span class="fl">Score</span><span>${fmtNum(sc.pts)} / ${fmtNum(sc.total)}</span></span><span class="f"><span class="fl">Percent</span><span>${sc.total ? Math.round(sc.pts / sc.total * 100) : 0}%</span></span></div></header>`;
+    <div class="fields"><span class="f"><span class="fl">Score</span><span>${fmtNum(sc.pts)} / ${fmtNum(sc.total)}</span></span><span class="f"><span class="fl">Percent</span><span>${sc.total ? Math.round(sc.pts / sc.total * 100) : 0}%</span></span>${curveOf(cfg.seed) ? `<span class="f"><span class="fl">Curved</span><span>${cvPctTxt(curvedScore(v, st, cfg.seed).cpct)}</span></span>` : ''}</div></header>`;
   items.forEach((it, j) => { const per = sc.per[j], r = bxGet(st, it), steps = bxSteps(it, r);
     if (per.state === 'dropped') return;
     h += `<section class="bx-fq"><h3>Question ${it.num}. ${esc(it.title || '')} <span>${fmtNum(per.pts)} / ${fmtNum(per.max)}</span></h3>`;

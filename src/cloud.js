@@ -123,18 +123,18 @@ function csPutMeta(meta, mm){
   if (isObj(mm.heat)){ const h = meta.heat = isObj(meta.heat) ? meta.heat : {use:true, min:5, counts:{}}; CS_HEAT.forEach(k => { if (mm.heat[k] !== undefined) h[k] = clone(mm.heat[k]); else delete h[k]; }); }
 }
 function csLocalData(){
-  return {bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}, meta:csPickMeta(S.meta)};
+  return {bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, curves:S.curves, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}, meta:csPickMeta(S.meta)};
 }
 // What this browser has saved, read before PhysGen starts (null when PhysGen never ran here)
 function csStoredData(){
   if (DB.mem[LS.bank] == null) return null;
   const m = load(LS.meta, {}) || {};
-  return {bank:load(LS.bank, []), config:load(LS.config, {}), presets:load(LS.presets, null), library:load(LS.history, []), grades:load(LS.grades, {}), rosters:load(LS.rosters, []), headers:load(LS.headers, []), house:load(LS.house, null), adj:load(LS.adj, {}), diagrams:load(LS.diagrams, []), games:load(LS.games, []), me:{tid:m.tid || '', name:m.me || ''}, meta:csPickMeta(m)};
+  return {bank:load(LS.bank, []), config:load(LS.config, {}), presets:load(LS.presets, null), library:load(LS.history, []), grades:load(LS.grades, {}), rosters:load(LS.rosters, []), headers:load(LS.headers, []), house:load(LS.house, null), adj:load(LS.adj, {}), curves:load(LS.curves, {}), diagrams:load(LS.diagrams, []), games:load(LS.games, []), me:{tid:m.tid || '', name:m.me || ''}, meta:csPickMeta(m)};
 }
 async function csStore(D){
   const meta = load(LS.meta, {}) || {}, put = (k, v) => { if (v !== undefined) store(k, v); };
   put(LS.bank, D.bank); put(LS.config, D.config); put(LS.presets, D.presets); put(LS.history, D.library); put(LS.grades, D.grades); put(LS.rosters, D.rosters);
-  put(LS.headers, D.headers); put(LS.house, D.house); put(LS.adj, D.adj); put(LS.diagrams, D.diagrams); put(LS.games, D.games);
+  put(LS.headers, D.headers); put(LS.house, D.house); put(LS.adj, D.adj); put(LS.curves, D.curves); put(LS.diagrams, D.diagrams); put(LS.games, D.games);
   if (isObj(D.me)){ if (D.me.tid) meta.tid = String(D.me.tid); if (D.me.name) meta.me = String(D.me.name); }
   csPutMeta(meta, D.meta); store(LS.meta, meta);
   if (DB.flushT){ clearTimeout(DB.flushT); DB.flushT = 0; }
@@ -143,7 +143,7 @@ async function csStore(D){
 /* Each part of the work, as small units with a fingerprint each: every question, saved test, game, class and diagram on its
    own, every test's grades on their own, and the rest as a whole. Comparing them with the copy both computers last agreed
    on shows what each side changed, so two computers' changes combine instead of one replacing the other. */
-const CS_ARR = ['bank', 'presets', 'library', 'rosters', 'headers', 'diagrams', 'games'], CS_OBJ = ['grades', 'adj', 'meta'], CS_ONE = ['config', 'house', 'me'];
+const CS_ARR = ['bank', 'presets', 'library', 'rosters', 'headers', 'diagrams', 'games'], CS_OBJ = ['grades', 'adj', 'curves', 'meta'], CS_ONE = ['config', 'house', 'me'];
 const CS_SECS = CS_ARR.concat(CS_OBJ, CS_ONE);
 function csHash(str){
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
@@ -207,7 +207,7 @@ function csMerge(L, R, B, preferR){
 }
 // Put merged work into the running app
 function csApply(M, L){
-  const map = {bank:'bank', config:'config', presets:'presets', library:'history', grades:'grades', rosters:'rosters', headers:'headers', house:'house', adj:'adj', diagrams:'diagrams', games:'games'}, got = [];
+  const map = {bank:'bank', config:'config', presets:'presets', library:'history', grades:'grades', rosters:'rosters', headers:'headers', house:'house', adj:'adj', curves:'curves', diagrams:'diagrams', games:'games'}, got = [];
   Object.keys(map).forEach(s => { if (M[s] === undefined || csJ(M[s]) === csJ(L[s])) return; BIG_SET[map[s]](clone(M[s])); got.push(map[s]); });
   if (isObj(M.me)){ if (M.me.tid) S.meta.tid = String(M.me.tid); if (M.me.name) S.meta.me = String(M.me.name); }
   const hadUrl = heatURL(); csPutMeta(S.meta, M.meta); heatApply();
@@ -310,7 +310,7 @@ async function csSyncOnce(manual){
 async function csSnap(label, D){
   if (DB.mode !== 'idb' || !D) return false;
   const now = new Date(), key = `${localDay()} ${now.toTimeString().slice(0, 8)}.${now.getMilliseconds()}s`;
-  const data = {app:'PhysGen', kind:'physgen-backup', version:5, created:now.toISOString(), savedAt:now.toISOString(), bank:D.bank, config:D.config, presets:D.presets, library:D.library, grades:D.grades, rosters:D.rosters, headers:D.headers, house:D.house, adj:D.adj, diagrams:D.diagrams, games:D.games, me:D.me};
+  const data = {app:'PhysGen', kind:'physgen-backup', version:5, created:now.toISOString(), savedAt:now.toISOString(), bank:D.bank, config:D.config, presets:D.presets, library:D.library, grades:D.grades, rosters:D.rosters, headers:D.headers, house:D.house, adj:D.adj, curves:D.curves, diagrams:D.diagrams, games:D.games, me:D.me};
   const rec = {created:now.toISOString(), label, questions:(D.bank || []).length, tests:(D.library || []).length, graded:0, size:JSON.stringify(data).length, data:clone(data)};
   try { await idbWrite('snaps', st => st.put(rec, key)); return true; } catch { return false; }
 }

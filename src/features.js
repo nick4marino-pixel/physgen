@@ -422,7 +422,7 @@ Object.assign(ACT, {share:() => shareDialog(), 'share-open':() => shareOpenDialo
 
 /* ---------- One-page student report: score by standard and unit, what to practice ---------- */
 function reportHTML(v, cfg, st, seed){
-  const items = gradeItems(v), sc = studentScore(v, st, seed), pct = sc.total ? sc.pts / sc.total : 0;
+  const items = gradeItems(v), sc = studentScore(v, st, seed), pct = sc.total ? sc.pts / sc.total : 0, cvs = curvedScore(v, st, seed || cfg.seed);
   const groups = (key) => { const g = {}; items.forEach((it, j) => { const r = sc.per[j]; if (r.state === 'dropped') return; key(it).forEach(k => { const x = g[k] = g[k] || {pts:0, max:0, n:0, miss:[]}; x.pts += r.pts; x.max += r.max; x.n++; if (r.pts < r.max - 1e-9) x.miss.push(it.num); }); }); return Object.entries(g).sort((a, b) => a[1].pts / (a[1].max || 1) - b[1].pts / (b[1].max || 1)); };
   const stds = groups(it => String(it.standards || '').split(',').map(s => s.trim()).filter(Boolean));
   const units = groups(it => [it.topic || 'General']);
@@ -430,9 +430,10 @@ function reportHTML(v, cfg, st, seed){
   const row = ([k, x], label) => { const p = x.max ? x.pts / x.max : 0; return `<tr><td>${label}</td><td class="rp-n">${fmtNum(Math.round(x.pts * 10) / 10)} / ${fmtNum(x.max)}</td><td>${bar(p)} <b>${Math.round(p * 100)}%</b></td><td class="rp-m">${x.miss.length ? 'Missed #' + x.miss.join(', #') : 'All correct'}</td></tr>`; };
   const weak = units.filter(([, x]) => x.max && x.pts / x.max < 0.8).slice(0, 3).map(([k]) => k);
   const missed = items.map((it, j) => ({it, r:sc.per[j]})).filter(x => x.r.state !== 'dropped' && x.r.pts < x.r.max - 1e-9);
-  const verdict = pct >= 0.9 ? 'Excellent work.' : pct >= 0.8 ? 'Solid understanding, with a few things to tighten up.' : pct >= 0.6 ? 'Getting there. Focus on the areas in red and orange below.' : 'Let’s work on this together. Start with the first area listed below.';
+  const vp = cvs.curve ? cvs.cpct / 100 : pct; // the judgement matches the big number the student sees
+  const verdict = vp >= 0.9 ? 'Excellent work.' : vp >= 0.8 ? 'Solid understanding, with a few things to tighten up.' : vp >= 0.6 ? 'Getting there. Focus on the areas in red and orange below.' : 'Let’s work on this together. Start with the first area listed below.';
   let h = paperOpen(cfg, 'exam rp', v) + `<header class="xh xh-lines"><div class="xh-row"><div><h1>Progress report</h1><p class="xh-meta">${esc(cfg.title || 'Test')}${S.gen.length > 1 ? ' · Version ' + esc(v.letter) : ''}${' · ' + esc(classLine(cfg))}</p></div><span class="ver-badge">${esc(st.name || 'Student')}</span></div></header>
-    <div class="rp-top"><div class="rp-big">${Math.round(pct * 100)}%</div><div><div><b>${fmtNum(sc.pts)} of ${fmtNum(sc.total)} points</b></div><div>${verdict}</div></div></div>`;
+    <div class="rp-top"><div class="rp-big">${cvs.curve ? cvPctTxt(cvs.cpct) : Math.round(pct * 100) + '%'}</div><div><div><b>${fmtNum(sc.pts)} of ${fmtNum(sc.total)} points</b>${cvs.curve ? ` · raw ${cvPctTxt(cvs.pct)} · curve: ${esc(curveLabel(cvs.curve))}` : ''}</div><div>${verdict}</div></div></div>`;
   if (stds.length) h += `<h2 class="sec-title"><span>By standard</span></h2><table class="rp-t"><tbody>${stds.map(e => { const info = typeof stdInfo === 'function' ? stdInfo(e[0]) : null; return row(e, `<b>${esc(e[0])}</b>${info && info.text ? `<div class="rp-s">${esc(String(info.text).slice(0, 110))}${String(info.text).length > 110 ? '…' : ''}</div>` : ''}`); }).join('')}</tbody></table>`;
   h += `<h2 class="sec-title"><span>By unit</span></h2><table class="rp-t"><tbody>${units.map(e => row(e, `<b>${esc(e[0])}</b>`)).join('')}</tbody></table>`;
   if (missed.length) h += `<h2 class="sec-title"><span>Questions to review</span></h2><table class="rp-t rp-q"><thead><tr><th>#</th><th>Question</th><th>Your answer</th><th>Correct answer</th></tr></thead><tbody>${missed.slice(0, 14).map(({it, r}) => `<tr><td>${it.num}</td><td>${esc(it.title)}${r.notes ? `<div class="rp-s">${esc(r.notes.join('; '))}</div>` : ''}</td><td>${esc(String(st.resp[it.num] ?? '').trim() || '(blank)')}</td><td>${keyAnswer(it)}</td></tr>`).join('')}</tbody></table>${missed.length > 14 ? `<p class="help">…and ${missed.length - 14} more.</p>` : ''}`;
