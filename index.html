@@ -3714,12 +3714,22 @@ const courseUnits = (k, meta) => { const own = meta && meta.courseUnits && meta.
 // "AP 1 · Unit 2: Force and Translational Dynamics" for a bank unit, in the AP courses the teacher teaches
 const apUnitsOf = (topic, keys) => (keys || []).filter(k => COURSES[k] && COURSES[k].ap_units).flatMap(k => COURSES[k].ap_units.filter(u => u[2].includes(topic)).map(u => ({k, n:u[0], name:u[1], label:`${COURSES[k].short} · Unit ${u[0]}: ${u[1]}`})));
 const explainLines = (lbl, n) => `<div class="explain"><span>${lbl}</span><span class="line"></span></div>` + '<div class="explain"><span class="line"></span></div>'.repeat(Math.max(0, n - 1));
-const LEVEL_FLAGS = {hints:'Show hints written on questions', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', four:'Four choices (A to D), like the AP exam', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
+const LEVEL_FLAGS = {hints:'Hints on homework, study guides and games', testHints:'Hints on tests', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', four:'Four choices (A to D), like the AP exam', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
 const LEVEL_SEED = {regular:'REG', honors:'HON', ap:'AP', ap1:'AP1', ap2:'AP2', apc:'APC'};
-const defaultLevels0 = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', open:true, ref:true, heat:'spicy'}, ap1:{name:'AP Physics 1', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, ap2:{name:'AP Physics 2', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, apc:{name:'AP Physics C', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}});
+const defaultLevels0 = () => ({regular:{name:'Regular', hints:true, testHints:false, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, testHints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', testHints:false, open:true, ref:true, heat:'spicy'}, ap1:{name:'AP Physics 1', testHints:false, open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, ap2:{name:'AP Physics 2', testHints:false, open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, apc:{name:'AP Physics C', testHints:false, open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}});
 // a course the teacher renamed shows their name on its level too
 const defaultLevels = () => { const d = defaultLevels0(); Object.keys(COURSE_OWN).forEach(k => { if (d[k]) d[k].name = COURSE_OWN[k]; }); return d; };
-function levelOf(cfg){ const k = cfg && cfg.courseLevel; if (!k || !LEVEL_SEED[k]) return null; return Object.assign({}, defaultLevels()[k], ((cfg.levelSet || {})[k]) || {}, {key:k}); }
+// A level's settings: the teacher's own over the defaults. Hints on tests are off for every level unless the teacher turns them on.
+function levelFill(k, own){ return Object.assign({}, defaultLevels()[k] || {}, own || {}); }
+// Once, for settings saved before there was a separate switch for tests (no level has testHints yet):
+// hints stay on tests only for a level where the teacher turned hints on themselves (hints are off there by default).
+function levelSetOld(ls){ if (!ls || typeof ls !== 'object' || Object.values(ls).some(o => o && typeof o.testHints === 'boolean')) return ls;
+  const d = defaultLevels0(); Object.keys(ls).forEach(k => { const o = ls[k]; if (o && typeof o === 'object' && LEVEL_SEED[k]) o.testHints = !!(o.hints && !(d[k] || {}).hints); }); return ls; }
+function levelOf(cfg){ const k = cfg && cfg.courseLevel; if (!k || !LEVEL_SEED[k]) return null; return Object.assign(levelFill(k, (cfg.levelSet || {})[k]), {key:k}); }
+// A test's settings: docType test, or a document from before docTypes (it has a header). Games, the board and practice pages build bare settings.
+const isTestDoc = cfg => !!cfg && (cfg.docType ? cfg.docType === 'test' : !!cfg.header);
+// Whether a level prints the hints written on questions in this document
+const lvHints = (L, cfg) => !!L && !!(isTestDoc(cfg) ? L.testHints : L.hints);
 const levelHas = (arr, L) => !L || !Array.isArray(arr) || !arr.length || arr.includes(L.key) || (isApKey(L.key) && L.key !== 'ap' && arr.includes('ap')) || (L.key === 'ap' && arr.some(k => isApKey(k)));
 const defaultMod = (code = 'M', name = 'IEP / 504') => ({code, name, on:true, largePrint:true, contrast:true, reduce:true, wordBank:true, space:true, oneCol:true});
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -4301,7 +4311,7 @@ function instantiate(q, rng, cfg, opts){
   }
   inst.rubric = (q.rubric || []).filter(s => String(s.text ?? '').trim() !== '').map(s => ({html:tpl(s.text, ctx), pts:s.pts === '' || s.pts == null ? '' : +s.pts}));
   inst.explanation = String(q.explanation || '').trim() ? tpl(q.explanation, ctx) : '';
-  inst.hint = L && L.hints && String(q.hint || '').trim() ? tpl(q.hint, ctx) : '';
+  inst.hint = lvHints(L, cfg) && String(q.hint || '').trim() ? tpl(q.hint, ctx) : '';
   inst.hintText = String(q.hint || '').trim() ? tpl(q.hint, ctx) : '';
   const rsum = inst.rubric.reduce((a, s) => a + (+s.pts || 0), 0);
   if (inst.rubric.length && rsum && Math.abs(rsum - inst.points) > 1e-9) warnings.push(`Rubric steps add to ${rsum} pts but the question is worth ${inst.points}.`);
@@ -4403,7 +4413,7 @@ function heatPickFor(q, LV, cfg, fams, excl, byId){
   const fam = q.family ? fams.get(q.family) || [] : [], ok = x => x && !x.retired && !excl.has(x.id) && levelHas(x.courseLevels, LV);
   const pin = ((cfg.heatPin || {})[LV.key] || {})[q.id];
   if (pin){ const x = pin === q.id ? q : fam.find(y => y.id === pin) || (byId && byId.get(pin)); if (x === q || ok(x)) return x; }
-  if (!q.family) return q;
+  if (!q.family || cfg.keepHeat) return q; // a study guide keeps the mild, medium and spicy problems it picked
   const t = LEVELS.indexOf(LV.heat); if (t < 0) return q;
   const rk = x => LEVELS.indexOf(x.level || 'medium');
   let best = q, bd = Math.abs(rk(q) - t);
@@ -11185,7 +11195,7 @@ function migrateCfg(raw){
   if (raw.course != null && !ownCourse(raw.course)) raw.course = ''; // the old built-in class line means "not set"
   if (raw.courseAuto != null){ if (String(raw.course || '').trim() === String(raw.courseAuto).trim()) raw.course = ''; delete raw.courseAuto; } // a class line an earlier build filled in follows the course and period now
   if (!raw.levelSet || typeof raw.levelSet !== 'object') raw.levelSet = defaultLevels();
-  else COURSE_LEVELS.forEach(([k]) => { raw.levelSet[k] = Object.assign({}, defaultLevels()[k], raw.levelSet[k] || {}); });
+  else { levelSetOld(raw.levelSet); COURSE_LEVELS.forEach(([k]) => { raw.levelSet[k] = levelFill(k, raw.levelSet[k]); }); }
   return raw;
 }
 function starterPresets(bank){
@@ -11690,7 +11700,7 @@ function useHTML(q){
 function lvlHintHTML(q){
   return `<details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${(q.courseLevels || []).length ? esc(q.courseLevels.map(k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''}${String(q.hint || '').trim() ? (q.courseLevels || []).length ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
       <div class="fld"><span class="fld-l">Use this question for <button type="button" class="linkbtn" data-act="q-lvc" style="font-weight:400;margin-left:6px">Compare levels…</button></span><div class="seg" role="group" aria-label="Class levels for this question">${COURSE_LEVELS.map(([k]) => `<button data-act="q-lvl" data-l="${k}" aria-pressed="${levelHas(q.courseLevels, {key:k})}">${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</button>`).join('')}</div><span class="help">All on means every level. “All levels” tests always include it.</span></div>
-      ${F('Hint (shown to levels with hints turned on, like Regular)', T('hint', q.hint || '', 2), '')}
+      ${F('Hint (shown to levels with hints turned on, like Regular homework)', T('hint', q.hint || '', 2), '')}
     </div></details>`;
 }
 function stemHelpHTML(q){
@@ -11786,7 +11796,7 @@ function renderCfg(){
       </div></div>
       <details class="card" id="levels-card"${c.courseLevel || S.ui.lvlOpen ? ' open' : ''}><summary class="card-h py-2 lvl-sum"><span>Class levels (${esc(lvlWords('and'))})</span><span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected' : 'What each level gets'}</span></summary><div class="card-b grid gap-3">
         <p class="help m-0">Choose a level with the <b>All levels</b> menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately.</p><div class="flex flex-wrap gap-2"><button class="btn sm" data-act="lvc-doc">Compare levels</button><button class="btn sm" data-act="courses">Courses I teach…</button></div>
-        ${(() => { const Ls = COURSE_LEVELS.map(([k]) => [k, Object.assign({}, defaultLevels()[k], (c.levelSet || {})[k] || {})]);
+        ${(() => { const Ls = COURSE_LEVELS.map(([k]) => [k, levelFill(k, (c.levelSet || {})[k])]);
           return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}<tr class="lvl-heat"><th scope="row">Version of each problem</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}>${CSEL(`levelSet.${k}.heat`, L.heat || '', [['', 'As chosen'], ['mild', 'Mild'], ['medium', 'Medium'], ['spicy', 'Spicy']], `aria-label="${esc(L.name)}: version of each problem"`)}</td>`).join('')}</tr></tbody></table><p class="help m-0">When a problem has mild, medium and spicy versions, each level prints the one closest to its choice here, so every class gets the same problems. Make versions in the question editor, or from a question’s ⋯ More menu on the preview.</p>`; })()}
       </div></details>
       <div class="grid grid-cols-[1fr_auto] gap-3 items-end adv">${F('Point-total target (blank = off)', CN('target', c.target, 'min="0" placeholder="e.g. 50"'))}<span class="help pb-2">${+c.target > 0 ? 'Section draw counts are ignored' : ''}</span></div>
@@ -12126,7 +12136,7 @@ function setCourseLevel(k){
   const match = S.history.find(e => e.config && e.config.seed === c.seed && (e.title === t || e.config.title === c.title)); S.ui.libId = match ? match.id : null;
   c.saveName = match && match.title !== t ? match.title : '';
   afterCfgChange(true);
-  toast(L ? `${L.name} level: ${[L.hints && 'hints', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space', L.heat && (c.selected || []).some(id => { const q = S.bank.find(x => x.id === id); return q && famSize(q) > 1; }) && `${L.heat} versions`].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
+  toast(L ? `${L.name} level: ${[lvHints(L, c) ? 'hints' : L.hints && isTestDoc(c) && 'no hints on tests', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space', L.heat && (c.selected || []).some(id => { const q = S.bank.find(x => x.id === id); return q && famSize(q) > 1; }) && `${L.heat} versions`].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
 }
 const ACT = {
   ws:b => { if (b._pd && Date.now() - b._pd < 1500){ b._pd = 0; return; } setWs(b.dataset.ws); },
@@ -14001,7 +14011,7 @@ const HELP = {
     ['Versions and seeds', 'The same seed always makes the same exams, so you can reprint them later. Roll a new seed for a new set.'],
     ['Sections', 'Group questions and draw a set number from each topic or heat level.'],
     ['Modified versions', 'Add an IEP / 504 version (M) with fewer choices, a word bank, more space, large print or one column.'],
-    ['Class levels', 'Choose Regular, Honors or AP in the menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately. What each level gets (hints, step-by-step boxes, word banks) is set under Setup, Class levels.'],
+    ['Class levels', 'Choose Regular, Honors or AP in the menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately. What each level gets (hints, step-by-step boxes, word banks) is set under Setup, Class levels. Tests print no hints unless you turn on Hints on tests.'],
     ['Versions for each level', 'When a problem has mild, medium and spicy versions, each level prints the one closest to its choice under Setup, Class levels (Regular mild, AP spicy to start), so every class gets the same problems. To use another version for one level, open that question’s ⋯ More menu on the preview.'],
     ['Leave out weak questions', 'In Setup, “Leave out questions the data says to replace” skips them automatically.']]],
   grade:['Grading', [
@@ -19846,7 +19856,7 @@ function docFields(type){
 // Switch what the current document is. Only changes defaults that the teacher hasn't customized.
 function setDocType(t){
   const c = S.config, was = c.docType || 'test'; if (t === was) return;
-  c.docType = t;
+  c.docType = t; if (t !== 'review') delete c.keepHeat; // only a study guide keeps the problems it picked for a level
   if (t !== 'test'){ if (!c.answersAtEnd || c.answersAtEnd === 'none') c.answersAtEnd = t === 'review' ? 'worked' : 'answers'; }
   const dirs = Object.values(DOC_DIRECTIONS).concat(defaultConfig(S.bank, true).directions);
   if (!c.directions || dirs.includes(c.directions)) c.directions = t === 'test' ? defaultConfig(S.bank, true).directions : DOC_DIRECTIONS[t];
@@ -19913,12 +19923,12 @@ async function docNewDialog(type, units){
   const chap = t => { const q = pool0.find(x => (x.topic || 'General') === t && x.chapters); return q ? String(q.chapters).replace(/\s*·\s*Team:.*$/, '') : ''; };
   const isHw = type === 'homework', M = isObj(S.meta.newDoc) ? S.meta.newDoc : {};
   const pre = new Set(units && units.length ? units : teachUnit() ? [teachUnit()] : []);
-  const defV = isHw ? 1 : Math.max(1, Math.min(6, +M.versions || 2)), defMix = M.mix || 'balanced', defLv = (homeCourse() || M.level) || '';
+  const defV = isHw ? 1 : Math.max(1, Math.min(6, +M.versions || 2)), defMix = M.mix || 'balanced', defLv = (isHw ? courseFor(units) : homeCourse() || (hasOwn(M, 'level') ? M.level : courseFor(units))) || ''; // a test remembers the teacher's last level
   const prefix = isHw ? 'Homework: ' : 'Unit test: ';
   const r = await modal({title:isHw ? 'New homework set' : 'New test', wide:true,
     body:`<div class="grid gap-3 dn">
       <div class="grid sm:grid-cols-[1fr_110px] gap-2">${F('Title', `<input class="inp" id="dn-title" value="${prefix}" autocomplete="off">`)}${F('Problems', `<input class="inp" type="number" id="dn-n" min="1" max="60" value="${isHw ? 10 : (+M.n || 20)}">`)}</div>
-      ${isHw ? '' : `<div class="grid sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end"><div class="fld"><span class="fld-l" id="dn-vl">Versions</span><div class="seg" role="group" aria-labelledby="dn-vl" id="dn-v">${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === defV}" title="${n === 1 ? 'One version' : n + ' versions, each with its own numbers and question order'}">${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]}</button>`).join('')}</div></div>
+      ${isHw ? courseSelHTML('dn-lv', defLv) : `<div class="grid sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end"><div class="fld"><span class="fld-l" id="dn-vl">Versions</span><div class="seg" role="group" aria-labelledby="dn-vl" id="dn-v">${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === defV}" title="${n === 1 ? 'One version' : n + ' versions, each with its own numbers and question order'}">${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]}</button>`).join('')}</div></div>
         ${F('Class level', `<select class="inp" id="dn-lv" style="min-width:150px">${[['', 'All levels']].concat(COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k])).map(([k, l]) => `<option value="${k}"${k === defLv ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>`}
       <fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" onclick="const b=this.closest('fieldset').querySelectorAll('.dn-t'),on=[...b].some(c=>!c.checked);b.forEach(c=>{c.checked=on;c.dispatchEvent(new Event('change',{bubbles:true}))})">All / none</button></legend><div class="dn-units">${topics.map(t => `<label class="tog dn-u" title="${esc(chap(t))}"><input type="checkbox" class="dn-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span><span class="dn-un">${esc(t)}</span> <span class="help">${cnt(t)}</span>${chap(t) ? `<span class="dn-ch">${esc(chap(t))}</span>` : ''}</span></label>`).join('')}</div></fieldset>
       <div class="fld"><span class="fld-l" id="dn-ml">Kinds of questions</span><div class="seg dn-mix" role="group" aria-labelledby="dn-ml" id="dn-mix">${DOC_MIXES.map(([k, l, , d]) => `<button type="button" data-mix="${k}" aria-pressed="${k === defMix}" title="${esc(d)}">${l}</button>`).join('')}</div>
@@ -19945,12 +19955,12 @@ async function docNewDialog(type, units){
       const o = {title:$('#dn-title', root).value.trim(), n:Math.max(1, Math.min(60, +$('#dn-n', root).value || 10)), topics:$$('.dn-t', root).filter(c => c.checked).map(c => c.value),
         mix:mixK, types:mixK === 'custom' ? $$('.dn-ty', root).filter(c => c.checked).map(c => c.value) : DOC_TYPES_ALL.map(t => t[0]),
         levels:$$('.dn-lv', root).filter(c => c.checked).map(c => c.value), ans:isHw ? $('#dn-ans', root).value : 'none', look:$('#dn-look', root).value,
-        versions:isHw ? 1 : +(($('#dn-v [aria-pressed="true"]', root) || {dataset:{n:2}}).dataset.n) || 2, level:isHw ? '' : ($('#dn-lv', root) || {}).value || ''};
+        versions:isHw ? 1 : +(($('#dn-v [aria-pressed="true"]', root) || {dataset:{n:2}}).dataset.n) || 2, level:($('#dn-lv', root) || {}).value || ''};
       if (!o.topics.length){ toast('Pick at least one unit', 'error'); return false; }
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
       return o; }}]});
   if (!r) return;
-  const pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && r.levels.includes(heatOf(q)));
+  const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && r.levels.includes(heatOf(q)) && levelHas(q.courseLevels, LV));
   if (!pool.length){ toast('No questions match those choices', 'error'); return; }
   if (!await keepCurrent()) return;
   S.meta.newDoc = Object.assign({}, M, isHw ? {} : {versions:r.versions, level:r.level, n:r.n}, {mix:r.mix});
@@ -20903,6 +20913,12 @@ Object.assign(ACT, {
 const myCourses = () => ((S.meta && S.meta.courses) || []).filter(k => COURSES[k]);
 // the course picked on Home; new tests and games start at that level
 const homeCourse = () => { const k = S.meta && S.meta.homeCourse, m = myCourses(); return m.includes(k) ? k : m.length === 1 ? m[0] : ''; };
+// The course a new study guide, homework set, test or practice page is for: the course picked on Home, else the one teaching the unit
+function courseFor(units){ const m = myCourses(); if (!m.length) return ''; const hc = homeCourse(); if (hc) return hc;
+  const u = (units && units[0]) || teachUnit(), by = S.meta.unitBy || {};
+  return (u && (m.find(k => by[k] === u) || m.find(k => courseUnits(k, S.meta).includes(u)))) || m[0]; }
+// A course menu for those dialogs, once the teacher has set up the courses they teach
+const courseSelHTML = (id, k) => myCourses().length ? F('Course', `<select class="inp" id="${id}">${myCourses().map(c => `<option value="${c}"${c === k ? ' selected' : ''}>${esc(COURSES[c].name)}</option>`).join('')}<option value=""${k ? '' : ' selected'}>No course (no level hints or parts)</option></select>`) : '';
 const coursePeriods = k => Object.entries((S.meta && S.meta.perCourse) || {}).filter(([, v]) => v === k).map(([p]) => p);
 // a good first guess at a class's course from its name ("P3 Honors", "AP Physics 1")
 function courseGuess(name, keys){ const s = String(name || '').toLowerCase(), has = k => keys.includes(k) ? k : '';
@@ -22252,8 +22268,8 @@ function pracSlim(d){
 // The practice page's data. For a link (o.forLink): unchanged built-in problems go as codes, edited ones as their changes, and o.big
 // lists the problems that take real room (the teacher's own and edited ones) for the too-long note.
 // The equation sheet blocks a practice page offers, picked from its questions' topics (AP courses get their own sheet)
-function pracRefKeys(qs){
-  const LV = levelOf(S.config), ap = LV && LV.sheet === 'ap' && COURSES[LV.key] && COURSES[LV.key].sheet; if (ap) return ap.slice();
+function pracRefKeys(qs, lv){
+  const LV = lv ? levelOf({courseLevel:lv, levelSet:S.config.levelSet}) : levelOf(S.config), ap = LV && LV.sheet === 'ap' && COURSES[LV.key] && COURSES[LV.key].sheet; if (ap) return ap.slice();
   const t = qs.map(q => `${q.topic || ''} ${q.unit || ''}`).join(' ').toLowerCase(), k = ['constants'];
   [[/kinemat|motion|projectile|free fall|velocity|accelerat/, 'kinematics'], [/force|dynamic|newton|friction|incline/, 'forces'], [/energy|work|power/, 'energy'], [/momentum|impulse|collision/, 'momentum'], [/circuit|current|ohm|resist|wave|sound/, 'circuits'], [/rotat|torque|electro|charge|coulomb|gravit|orbit|circular/, 'rotation']].forEach(([re, key]) => { if (re.test(t)) k.push(key); });
   return k.length > 1 ? k : k.concat(['kinematics', 'forces', 'energy']);
@@ -22261,7 +22277,7 @@ function pracRefKeys(qs){
 // The equation sheet a practice set carries: block keys that fit its topics, and each course's own sheet
 // (rs), with the period to course map (pc) and the set's own course (rd), so each student sees their course's sheet.
 function pracRefData(qs, o){
-  const out = {rk:pracRefKeys(qs)}; if (typeof courseRefData !== 'function') return out;
+  const out = {rk:pracRefKeys(qs, o.level)}; if (typeof courseRefData !== 'function') return out;
   const pcAll = (S.meta && S.meta.perCourse) || {}, pc = {}, rs = {};
   (Array.isArray(o.per) ? o.per : []).forEach(p => { const k = pcAll['Period ' + p] || pcAll[p]; if (k){ pc[p] = k; rs[k] = 1; } });
   const lv = o.level && (COURSES[o.level] || o.level === 'ap') ? o.level : ''; if (lv) rs[lv] = 1;
@@ -22321,12 +22337,14 @@ async function practiceDialog(units, edit){
   const pre = new Set(units && units.length ? units : []), useDoc = onDoc.length > 0 && (!pre.size || onDoc.every(q => pre.has(q.topic || 'General')));
   const topicsAll = unitsOf(S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type)));
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
+  // the course the page is for: the course picked on Home, else the one teaching its unit
+  const crs = myCourses().length, ppLv = courseFor(units) || S.config.courseLevel || '';
   // the problems in the set: what the source and kinds give, minus the ones taken out, plus the ones added from anywhere in the bank
   const PP = {base:[], removed:new Set(), added:[], final:[], noUnits:false, pick:''};
   let mainRun = null;
   const r = await modal({title:edit ? 'Edit practice page' : 'Student practice page', wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Students open it on any device, with no login, and study on their own or with a group. Each problem gets new numbers, answers are checked right away, and they see how many they’ve done and how many were right on the first try. Progress stays on the student’s device. Set attempts, hints and answer reveal under “On each problem”.</p>
-    ${sets.length ? `<div class="pp-from">${F2('Your practice pages', `<select class="inp" id="pp-from"><option value="">Make a new one</option>${sets.map(x => `<option value="${esc(x.sid)}"${edit && edit.sid === x.sid ? ' selected' : ''}>${esc(x.title)} · ${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'} · ${esc(dayOf(x.updated || x.made))}</option>`).join('')}</select>`)}<p class="help m-0">${edit ? `You’re editing “${esc(edit.title)}”. Add or remove problems or change settings, then update it to get a new link. Students who open the new link keep their progress.${lostN ? ` ${lostN} of its problem${lostN === 1 ? ' is' : 's are'} no longer in your bank.` : ''}` : 'Pick one you made before to add or remove problems, change its settings, or delete it.'}</p>${edit ? `<div><button type="button" class="btn sm danger" id="pp-del">Delete “${esc(edit.title)}”…</button></div>` : ''}</div>` : ''}
+    ${sets.length ? `<div class="pp-from">${F2('Your practice pages', `<select class="inp" id="pp-from"><option value="">Make a new one</option>${sets.map(x => `<option value="${esc(x.sid)}"${edit && edit.sid === x.sid ? ' selected' : ''}>${esc(x.title)}${x.level && levelOf({courseLevel:x.level}) ? ' · ' + esc(levelOf({courseLevel:x.level, levelSet:S.config.levelSet}).name) : ''} · ${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'} · ${esc(dayOf(x.updated || x.made))}</option>`).join('')}</select>`)}<p class="help m-0">${edit ? `You’re editing “${esc(edit.title)}”. Add or remove problems or change settings, then update it to get a new link. Students who open the new link keep their progress.${lostN ? ` ${lostN} of its problem${lostN === 1 ? ' is' : 's are'} no longer in your bank.` : ''}` : 'Pick one you made before to add or remove problems, change its settings, or delete it.'}</p>${edit ? `<div><button type="button" class="btn sm danger" id="pp-del">Delete “${esc(edit.title)}”…</button></div>` : ''}</div>` : ''}
     ${F2('Title', `<input class="inp" id="pp-title" value="${esc(edit ? edit.title : 'Practice: ' + (useDoc || !pre.size ? (S.config.title || 'Physics') : [...pre].join(' and ')))}">`)}
     <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
       ${edit ? `<label class="tog"><input type="radio" name="pp-src" value="saved" checked><span>The problems already on “${esc(edit.title)}” (${savedQs.length})</span></label>` : ''}
@@ -22337,7 +22355,7 @@ async function practiceDialog(units, edit){
       <div class="pp-pick"><div class="pp-pick-h"><span class="fld-l">Problems in the set</span><span class="help" id="pp-kn" role="status"></span><span class="pp-pick-a"><button type="button" class="linkbtn" id="pp-all">Include all</button><button type="button" class="linkbtn" id="pp-none">Remove all</button></span></div>
       <input class="inp" type="search" id="pp-find" autocomplete="off" spellcheck="false" placeholder="Search to find or add a problem" aria-label="Find a problem in the set, or search your whole bank to add one">
       <div class="pp-list" id="pp-list" aria-label="Problems in the set"></div></div></fieldset>
-    <div class="grid sm:grid-cols-2 gap-3"><div class="grid gap-1">${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${(homeCourse() || S.config.courseLevel) === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}<button type="button" class="linkbtn justify-self-start" id="pp-lvc">Compare ${esc(lvlWords('and'))}…</button></div></div>
+    <div class="grid sm:grid-cols-2 gap-3"><div class="grid gap-1">${F2(crs ? 'Course (hints and parts)' : 'Class level (hints and parts)', `<select class="inp" id="pp-l">${COURSE_LEVELS.map(([k]) => `<option value="${k}"${ppLv === k ? ' selected' : ''}>${esc(crs ? COURSES[k].name : (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}<option value=""${ppLv ? '' : ' selected'}>${crs ? 'No course (every part)' : 'Standard'}</option></select>`)}${crs > 1 ? '<span class="help">A link is for one course. Make one page for each course.</span>' : ''}<button type="button" class="linkbtn justify-self-start" id="pp-lvc">Compare ${esc(lvlWords('and'))}…</button></div></div>
     <fieldset class="fld pp-exp"><legend class="fld-l">On each problem</legend>
       <div class="grid sm:grid-cols-3 gap-3">
         ${F2('Attempts', `<select class="inp" id="pp-att">${[[1, '1 try'], [2, '2 tries'], [3, '3 tries'], [4, '4 tries'], [5, '5 tries'], [0, 'Unlimited']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
@@ -22938,6 +22956,7 @@ async function studyGuideDialog(units){
   const r = await modal({title:'New study guide', wide:true,
     body:`<div class="grid gap-3">
       ${F('Title', `<input class="inp" id="sg-title" value="Study guide: ${cur.size && cur.size <= 2 ? esc([...cur].sort(unitSort).join(' and ')) : ''}">`)}
+      ${courseSelHTML('sg-lv', courseFor([...cur]))}
       ${topicPickHTML(pool0, 'sg-t', cur)}
       <fieldset class="fld"><legend class="fld-l">Heat levels</legend><div class="grid gap-1">${lv('mild', 5, 3)}${lv('medium', 6, 4)}${lv('spicy', 2, 1)}</div><p class="help m-0">“Students choose” goes in each section title, like “Mild (Choose 3)”. Leave it at 0 to have them do every problem.</p></fieldset>
       <fieldset class="fld"><legend class="fld-l">Kinds of questions</legend><div class="flex flex-wrap gap-x-3">${[['numerical', 'Calculations', 1], ['short-answer', 'Short answer', 1], ['multiple-choice', 'Multiple choice', 0], ['ranking', 'Ranking', 0]].map(([v, l, on]) => `<label class="tog"><input type="checkbox" class="sg-ty" value="${v}"${on ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
@@ -22945,7 +22964,7 @@ async function studyGuideDialog(units){
       ${F('Answers at the back', `<select class="inp" id="sg-ans"><option value="answers">Final answers only</option><option value="worked">Answers with worked solutions</option><option value="none">No answers</option></select>`)}
       <p class="help m-0">Questions without a heat level count as medium.</p></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Make study guide', kind:'primary', run:root => {
-      const o = {title:$('#sg-title', root).value.trim().replace(/:\s*$/, '') || 'Study guide', topics:$$('.sg-t', root).filter(c => c.checked).map(c => c.value), types:$$('.sg-ty', root).filter(c => c.checked).map(c => c.value), req:$('#sg-req', root).value.trim(), ans:$('#sg-ans', root).value, lv:{}};
+      const o = {title:$('#sg-title', root).value.trim().replace(/:\s*$/, '') || 'Study guide', topics:$$('.sg-t', root).filter(c => c.checked).map(c => c.value), types:$$('.sg-ty', root).filter(c => c.checked).map(c => c.value), req:$('#sg-req', root).value.trim(), ans:$('#sg-ans', root).value, level:($('#sg-lv', root) || {}).value || '', lv:{}};
       LEVELS.forEach(l => { o.lv[l] = {n:Math.max(0, +$('#sg-n-' + l, root).value || 0), k:Math.max(0, +$('#sg-k-' + l, root).value || 0)}; });
       if (!o.topics.length){ toast('Pick at least one topic', 'error'); return false; }
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
@@ -22959,7 +22978,7 @@ async function studyGuideDialog(units){
   toast(`Study guide ready with ${res.picked.length} problems${res.short.length ? `. Not enough ${res.short.join(', ')} problems in those topics` : ''}`, res.short.length ? '' : 'success');
 }
 function buildStudyGuide(r, pool0){
-  const pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type));
+  const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && levelHas(q.courseLevels, LV));
   const picked = [], assign = {}, sections = [], short = [];
   LEVELS.forEach(l => {
     const want = r.lv[l].n; if (!want) return;
@@ -22973,7 +22992,7 @@ function buildStudyGuide(r, pool0){
     sections.push(newSection({id, title:`${LEVEL_LABEL[l]}${k && k < got.length ? ` (Choose ${k})` : ''}`, instructions:k && k < got.length ? `Do any ${k} of these ${got.length}.` : '', types:[], count:0, shuffle:false}));
     got.forEach(q => { picked.push(q.id); assign[q.id] = id; });
   });
-  const cfg = {title:r.title, docType:'review', directions:r.req, versions:1, seed:rollSeedWord(), selected:picked, assign, overrides:{}, mods:[], target:'', courseLevel:'', avoidUsed:false,
+  const cfg = {title:r.title, docType:'review', directions:r.req, versions:1, seed:rollSeedWord(), selected:picked, assign, overrides:{}, mods:[], target:'', courseLevel:r.level || '', keepHeat:true, avoidUsed:false,
     sections, answersAtEnd:r.ans, includeUnmatched:false, vis:Object.assign(defaultVis(), {totalPoints:false, version:false}), header:Object.assign({}, clone(S.config.header || {}), {fields:docFields('review')})};
   return {cfg, picked, short};
 }
@@ -23564,7 +23583,8 @@ ${JSON.stringify(Object.assign(shareClean(q), {id:undefined, family:undefined, d
 // Which parts each level sees, and whether a question is on a level at all, are saved with the question,
 // so every test, study guide, homework and practice page made for that level follows them.
 const LVC = {open:false, src:null, changed:false, prevFocus:null};
-function lvcLevels(){ return COURSE_LEVELS.map(([k]) => Object.assign({key:k}, levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {name:k})); }
+// on a test, a level's hints are its hints on tests
+function lvcLevels(){ const t = !!(LVC.src && LVC.src.doc) && isTestDoc(S.config); return COURSE_LEVELS.map(([k]) => { const L = Object.assign({key:k}, levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {name:k}); if (t) L.hints = !!L.testHints; return L; }); }
 // rows: [{sid, title}], and for each level a map from sid to the question as that level prints it
 function lvcBuild(){
   const src = LVC.src, Ls = lvcLevels(), cols = {};
@@ -23641,7 +23661,7 @@ function lvcGridCell(sid, L, it, n){
   return `<div class="lvp-cell${ownQ ? ' own' : ''}${sel}">${open(ownQ ? 'its own question, ' + (hq.title || '') : ver ? 'a different version' : 'on', `${tag}<span class="lvp-pts">${fmtNum(+it.points || 0)} pts${hint}</span>`)}${lvcPartsHTML(hq, L, true)}<button class="lvp-x" data-lvc="${doc ? 't' : 'q'}" data-id="${esc(sid)}" data-k="${L.key}" title="Leave this question off ${esc(L.name)}" aria-label="Leave question ${n} off ${esc(L.name)}">×</button></div>`;
 }
 function lvcLevelHead(L){
-  const Ls = Object.assign({}, defaultLevels()[L.key], (S.config.levelSet || {})[L.key] || {}), open = LVC.setOpen === L.key ? ' open' : '';
+  const Ls = levelFill(L.key, (S.config.levelSet || {})[L.key]), open = LVC.setOpen === L.key ? ' open' : '';
   const sum = [L.hints ? 'hints' : '', L.scaffold ? 'work boxes' : L.open ? 'open work box' : '', L.four ? 'A to D' : '', L.heat ? LEVEL_LABEL[L.heat].toLowerCase() + ' versions' : ''].filter(Boolean).join(', ') || 'standard';
   return `<div class="lvc-h lvp-h"><span class="lvp-hn">${esc(L.name)}</span><details class="lvp-set" data-k="${L.key}"${open}><summary class="linkbtn">${esc(sum)}</summary><div class="lvp-pop">
     <label class="fld m-0"><span class="fld-l">Versions</span><select class="inp" data-lvc-heat="${L.key}"><option value="">The test’s own</option>${LEVELS.map(h => `<option value="${h}"${Ls.heat === h ? ' selected' : ''}>${LEVEL_LABEL[h]} versions</option>`).join('')}</select></label>
@@ -23744,7 +23764,7 @@ document.addEventListener('click', e => {
 }, true);
 document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.closest || !t.closest('#lvc-root')) return;
   if (t.dataset.lvcDiff != null){ LVC.diff = t.checked; lvcRender(); const f = $('#lvc-root [data-lvc-diff]'); if (f) f.focus(); return; }
-  if (t.dataset.lvcFlag || t.dataset.lvcHeat){ const k = t.dataset.lvcFlag || t.dataset.lvcHeat, c = S.config; c.levelSet = Object.assign({}, c.levelSet); c.levelSet[k] = Object.assign({}, defaultLevels()[k], c.levelSet[k] || {});
+  if (t.dataset.lvcFlag || t.dataset.lvcHeat){ const k = t.dataset.lvcFlag || t.dataset.lvcHeat, c = S.config; c.levelSet = Object.assign({}, c.levelSet); c.levelSet[k] = levelFill(k, c.levelSet[k]);
     if (t.dataset.lvcHeat) c.levelSet[k].heat = t.value; else c.levelSet[k][t.dataset.f] = t.checked;
     LVC.changed = true; LVC.cfg = true; saveSoon(); lvcRender(); const f = $(t.dataset.lvcHeat ? `#lvc-root [data-lvc-heat="${k}"]` : `#lvc-root [data-lvc-flag="${k}"][data-f="${t.dataset.f}"]`); if (f) f.focus(); return; }
   if (t.dataset.lvcSwap != null){ const sid = t.dataset.lvcSwap, k = t.dataset.k; if (t.value) heatPinSet(k, sid, t.value); else { const m = (S.config.heatPin || {})[k]; if (m) delete m[sid]; }

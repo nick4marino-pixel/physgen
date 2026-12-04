@@ -270,7 +270,8 @@ ${JSON.stringify(Object.assign(shareClean(q), {id:undefined, family:undefined, d
 // Which parts each level sees, and whether a question is on a level at all, are saved with the question,
 // so every test, study guide, homework and practice page made for that level follows them.
 const LVC = {open:false, src:null, changed:false, prevFocus:null};
-function lvcLevels(){ return COURSE_LEVELS.map(([k]) => Object.assign({key:k}, levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {name:k})); }
+// on a test, a level's hints are its hints on tests
+function lvcLevels(){ const t = !!(LVC.src && LVC.src.doc) && isTestDoc(S.config); return COURSE_LEVELS.map(([k]) => { const L = Object.assign({key:k}, levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {name:k}); if (t) L.hints = !!L.testHints; return L; }); }
 // rows: [{sid, title}], and for each level a map from sid to the question as that level prints it
 function lvcBuild(){
   const src = LVC.src, Ls = lvcLevels(), cols = {};
@@ -347,7 +348,7 @@ function lvcGridCell(sid, L, it, n){
   return `<div class="lvp-cell${ownQ ? ' own' : ''}${sel}">${open(ownQ ? 'its own question, ' + (hq.title || '') : ver ? 'a different version' : 'on', `${tag}<span class="lvp-pts">${fmtNum(+it.points || 0)} pts${hint}</span>`)}${lvcPartsHTML(hq, L, true)}<button class="lvp-x" data-lvc="${doc ? 't' : 'q'}" data-id="${esc(sid)}" data-k="${L.key}" title="Leave this question off ${esc(L.name)}" aria-label="Leave question ${n} off ${esc(L.name)}">×</button></div>`;
 }
 function lvcLevelHead(L){
-  const Ls = Object.assign({}, defaultLevels()[L.key], (S.config.levelSet || {})[L.key] || {}), open = LVC.setOpen === L.key ? ' open' : '';
+  const Ls = levelFill(L.key, (S.config.levelSet || {})[L.key]), open = LVC.setOpen === L.key ? ' open' : '';
   const sum = [L.hints ? 'hints' : '', L.scaffold ? 'work boxes' : L.open ? 'open work box' : '', L.four ? 'A to D' : '', L.heat ? LEVEL_LABEL[L.heat].toLowerCase() + ' versions' : ''].filter(Boolean).join(', ') || 'standard';
   return `<div class="lvc-h lvp-h"><span class="lvp-hn">${esc(L.name)}</span><details class="lvp-set" data-k="${L.key}"${open}><summary class="linkbtn">${esc(sum)}</summary><div class="lvp-pop">
     <label class="fld m-0"><span class="fld-l">Versions</span><select class="inp" data-lvc-heat="${L.key}"><option value="">The test’s own</option>${LEVELS.map(h => `<option value="${h}"${Ls.heat === h ? ' selected' : ''}>${LEVEL_LABEL[h]} versions</option>`).join('')}</select></label>
@@ -450,7 +451,7 @@ document.addEventListener('click', e => {
 }, true);
 document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.closest || !t.closest('#lvc-root')) return;
   if (t.dataset.lvcDiff != null){ LVC.diff = t.checked; lvcRender(); const f = $('#lvc-root [data-lvc-diff]'); if (f) f.focus(); return; }
-  if (t.dataset.lvcFlag || t.dataset.lvcHeat){ const k = t.dataset.lvcFlag || t.dataset.lvcHeat, c = S.config; c.levelSet = Object.assign({}, c.levelSet); c.levelSet[k] = Object.assign({}, defaultLevels()[k], c.levelSet[k] || {});
+  if (t.dataset.lvcFlag || t.dataset.lvcHeat){ const k = t.dataset.lvcFlag || t.dataset.lvcHeat, c = S.config; c.levelSet = Object.assign({}, c.levelSet); c.levelSet[k] = levelFill(k, c.levelSet[k]);
     if (t.dataset.lvcHeat) c.levelSet[k].heat = t.value; else c.levelSet[k][t.dataset.f] = t.checked;
     LVC.changed = true; LVC.cfg = true; saveSoon(); lvcRender(); const f = $(t.dataset.lvcHeat ? `#lvc-root [data-lvc-heat="${k}"]` : `#lvc-root [data-lvc-flag="${k}"][data-f="${t.dataset.f}"]`); if (f) f.focus(); return; }
   if (t.dataset.lvcSwap != null){ const sid = t.dataset.lvcSwap, k = t.dataset.k; if (t.value) heatPinSet(k, sid, t.value); else { const m = (S.config.heatPin || {})[k]; if (m) delete m[sid]; }

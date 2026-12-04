@@ -134,7 +134,7 @@ function migrateCfg(raw){
   if (raw.course != null && !ownCourse(raw.course)) raw.course = ''; // the old built-in class line means "not set"
   if (raw.courseAuto != null){ if (String(raw.course || '').trim() === String(raw.courseAuto).trim()) raw.course = ''; delete raw.courseAuto; } // a class line an earlier build filled in follows the course and period now
   if (!raw.levelSet || typeof raw.levelSet !== 'object') raw.levelSet = defaultLevels();
-  else COURSE_LEVELS.forEach(([k]) => { raw.levelSet[k] = Object.assign({}, defaultLevels()[k], raw.levelSet[k] || {}); });
+  else { levelSetOld(raw.levelSet); COURSE_LEVELS.forEach(([k]) => { raw.levelSet[k] = levelFill(k, raw.levelSet[k]); }); }
   return raw;
 }
 function starterPresets(bank){
@@ -639,7 +639,7 @@ function useHTML(q){
 function lvlHintHTML(q){
   return `<details class="qfilters lvl-box"${(q.courseLevels || []).length || String(q.hint || '').trim() ? ' open' : ''}><summary><span>Class levels and hint</span><span class="qf-count">${(q.courseLevels || []).length ? esc(q.courseLevels.map(k => (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name).join(', ') + ' only') : ''}${String(q.hint || '').trim() ? (q.courseLevels || []).length ? ' · hint' : 'Hint' : ''}</span></summary><div class="grid gap-2 pt-2">
       <div class="fld"><span class="fld-l">Use this question for <button type="button" class="linkbtn" data-act="q-lvc" style="font-weight:400;margin-left:6px">Compare levels…</button></span><div class="seg" role="group" aria-label="Class levels for this question">${COURSE_LEVELS.map(([k]) => `<button data-act="q-lvl" data-l="${k}" aria-pressed="${levelHas(q.courseLevels, {key:k})}">${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</button>`).join('')}</div><span class="help">All on means every level. “All levels” tests always include it.</span></div>
-      ${F('Hint (shown to levels with hints turned on, like Regular)', T('hint', q.hint || '', 2), '')}
+      ${F('Hint (shown to levels with hints turned on, like Regular homework)', T('hint', q.hint || '', 2), '')}
     </div></details>`;
 }
 function stemHelpHTML(q){
@@ -735,7 +735,7 @@ function renderCfg(){
       </div></div>
       <details class="card" id="levels-card"${c.courseLevel || S.ui.lvlOpen ? ' open' : ''}><summary class="card-h py-2 lvl-sum"><span>Class levels (${esc(lvlWords('and'))})</span><span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected' : 'What each level gets'}</span></summary><div class="card-b grid gap-3">
         <p class="help m-0">Choose a level with the <b>All levels</b> menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately.</p><div class="flex flex-wrap gap-2"><button class="btn sm" data-act="lvc-doc">Compare levels</button><button class="btn sm" data-act="courses">Courses I teach…</button></div>
-        ${(() => { const Ls = COURSE_LEVELS.map(([k]) => [k, Object.assign({}, defaultLevels()[k], (c.levelSet || {})[k] || {})]);
+        ${(() => { const Ls = COURSE_LEVELS.map(([k]) => [k, levelFill(k, (c.levelSet || {})[k])]);
           return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}<tr class="lvl-heat"><th scope="row">Version of each problem</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}>${CSEL(`levelSet.${k}.heat`, L.heat || '', [['', 'As chosen'], ['mild', 'Mild'], ['medium', 'Medium'], ['spicy', 'Spicy']], `aria-label="${esc(L.name)}: version of each problem"`)}</td>`).join('')}</tr></tbody></table><p class="help m-0">When a problem has mild, medium and spicy versions, each level prints the one closest to its choice here, so every class gets the same problems. Make versions in the question editor, or from a question’s ⋯ More menu on the preview.</p>`; })()}
       </div></details>
       <div class="grid grid-cols-[1fr_auto] gap-3 items-end adv">${F('Point-total target (blank = off)', CN('target', c.target, 'min="0" placeholder="e.g. 50"'))}<span class="help pb-2">${+c.target > 0 ? 'Section draw counts are ignored' : ''}</span></div>
@@ -1075,7 +1075,7 @@ function setCourseLevel(k){
   const match = S.history.find(e => e.config && e.config.seed === c.seed && (e.title === t || e.config.title === c.title)); S.ui.libId = match ? match.id : null;
   c.saveName = match && match.title !== t ? match.title : '';
   afterCfgChange(true);
-  toast(L ? `${L.name} level: ${[L.hints && 'hints', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space', L.heat && (c.selected || []).some(id => { const q = S.bank.find(x => x.id === id); return q && famSize(q) > 1; }) && `${L.heat} versions`].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
+  toast(L ? `${L.name} level: ${[lvHints(L, c) ? 'hints' : L.hints && isTestDoc(c) && 'no hints on tests', L.scaffold && 'step-by-step boxes', L.reduce && 'fewer choices', L.wordBank && 'word banks', L.open && 'open work space', L.heat && (c.selected || []).some(id => { const q = S.bank.find(x => x.id === id); return q && famSize(q) > 1; }) && `${L.heat} versions`].filter(Boolean).join(', ') || 'standard format'}. New numbers for this class.` : 'Showing the test for all levels');
 }
 const ACT = {
   ws:b => { if (b._pd && Date.now() - b._pd < 1500){ b._pd = 0; return; } setWs(b.dataset.ws); },
@@ -2950,7 +2950,7 @@ const HELP = {
     ['Versions and seeds', 'The same seed always makes the same exams, so you can reprint them later. Roll a new seed for a new set.'],
     ['Sections', 'Group questions and draw a set number from each topic or heat level.'],
     ['Modified versions', 'Add an IEP / 504 version (M) with fewer choices, a word bank, more space, large print or one column.'],
-    ['Class levels', 'Choose Regular, Honors or AP in the menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately. What each level gets (hints, step-by-step boxes, word banks) is set under Setup, Class levels.'],
+    ['Class levels', 'Choose Regular, Honors or AP in the menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately. What each level gets (hints, step-by-step boxes, word banks) is set under Setup, Class levels. Tests print no hints unless you turn on Hints on tests.'],
     ['Versions for each level', 'When a problem has mild, medium and spicy versions, each level prints the one closest to its choice under Setup, Class levels (Regular mild, AP spicy to start), so every class gets the same problems. To use another version for one level, open that question’s ⋯ More menu on the preview.'],
     ['Leave out weak questions', 'In Setup, “Leave out questions the data says to replace” skips them automatically.']]],
   grade:['Grading', [

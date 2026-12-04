@@ -1132,8 +1132,8 @@ function pracSlim(d){
 // The practice page's data. For a link (o.forLink): unchanged built-in problems go as codes, edited ones as their changes, and o.big
 // lists the problems that take real room (the teacher's own and edited ones) for the too-long note.
 // The equation sheet blocks a practice page offers, picked from its questions' topics (AP courses get their own sheet)
-function pracRefKeys(qs){
-  const LV = levelOf(S.config), ap = LV && LV.sheet === 'ap' && COURSES[LV.key] && COURSES[LV.key].sheet; if (ap) return ap.slice();
+function pracRefKeys(qs, lv){
+  const LV = lv ? levelOf({courseLevel:lv, levelSet:S.config.levelSet}) : levelOf(S.config), ap = LV && LV.sheet === 'ap' && COURSES[LV.key] && COURSES[LV.key].sheet; if (ap) return ap.slice();
   const t = qs.map(q => `${q.topic || ''} ${q.unit || ''}`).join(' ').toLowerCase(), k = ['constants'];
   [[/kinemat|motion|projectile|free fall|velocity|accelerat/, 'kinematics'], [/force|dynamic|newton|friction|incline/, 'forces'], [/energy|work|power/, 'energy'], [/momentum|impulse|collision/, 'momentum'], [/circuit|current|ohm|resist|wave|sound/, 'circuits'], [/rotat|torque|electro|charge|coulomb|gravit|orbit|circular/, 'rotation']].forEach(([re, key]) => { if (re.test(t)) k.push(key); });
   return k.length > 1 ? k : k.concat(['kinematics', 'forces', 'energy']);
@@ -1141,7 +1141,7 @@ function pracRefKeys(qs){
 // The equation sheet a practice set carries: block keys that fit its topics, and each course's own sheet
 // (rs), with the period to course map (pc) and the set's own course (rd), so each student sees their course's sheet.
 function pracRefData(qs, o){
-  const out = {rk:pracRefKeys(qs)}; if (typeof courseRefData !== 'function') return out;
+  const out = {rk:pracRefKeys(qs, o.level)}; if (typeof courseRefData !== 'function') return out;
   const pcAll = (S.meta && S.meta.perCourse) || {}, pc = {}, rs = {};
   (Array.isArray(o.per) ? o.per : []).forEach(p => { const k = pcAll['Period ' + p] || pcAll[p]; if (k){ pc[p] = k; rs[k] = 1; } });
   const lv = o.level && (COURSES[o.level] || o.level === 'ap') ? o.level : ''; if (lv) rs[lv] = 1;
@@ -1201,12 +1201,14 @@ async function practiceDialog(units, edit){
   const pre = new Set(units && units.length ? units : []), useDoc = onDoc.length > 0 && (!pre.size || onDoc.every(q => pre.has(q.topic || 'General')));
   const topicsAll = unitsOf(S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type)));
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
+  // the course the page is for: the course picked on Home, else the one teaching its unit
+  const crs = myCourses().length, ppLv = courseFor(units) || S.config.courseLevel || '';
   // the problems in the set: what the source and kinds give, minus the ones taken out, plus the ones added from anywhere in the bank
   const PP = {base:[], removed:new Set(), added:[], final:[], noUnits:false, pick:''};
   let mainRun = null;
   const r = await modal({title:edit ? 'Edit practice page' : 'Student practice page', wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Students open it on any device, with no login, and study on their own or with a group. Each problem gets new numbers, answers are checked right away, and they see how many they’ve done and how many were right on the first try. Progress stays on the student’s device. Set attempts, hints and answer reveal under “On each problem”.</p>
-    ${sets.length ? `<div class="pp-from">${F2('Your practice pages', `<select class="inp" id="pp-from"><option value="">Make a new one</option>${sets.map(x => `<option value="${esc(x.sid)}"${edit && edit.sid === x.sid ? ' selected' : ''}>${esc(x.title)} · ${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'} · ${esc(dayOf(x.updated || x.made))}</option>`).join('')}</select>`)}<p class="help m-0">${edit ? `You’re editing “${esc(edit.title)}”. Add or remove problems or change settings, then update it to get a new link. Students who open the new link keep their progress.${lostN ? ` ${lostN} of its problem${lostN === 1 ? ' is' : 's are'} no longer in your bank.` : ''}` : 'Pick one you made before to add or remove problems, change its settings, or delete it.'}</p>${edit ? `<div><button type="button" class="btn sm danger" id="pp-del">Delete “${esc(edit.title)}”…</button></div>` : ''}</div>` : ''}
+    ${sets.length ? `<div class="pp-from">${F2('Your practice pages', `<select class="inp" id="pp-from"><option value="">Make a new one</option>${sets.map(x => `<option value="${esc(x.sid)}"${edit && edit.sid === x.sid ? ' selected' : ''}>${esc(x.title)}${x.level && levelOf({courseLevel:x.level}) ? ' · ' + esc(levelOf({courseLevel:x.level, levelSet:S.config.levelSet}).name) : ''} · ${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'} · ${esc(dayOf(x.updated || x.made))}</option>`).join('')}</select>`)}<p class="help m-0">${edit ? `You’re editing “${esc(edit.title)}”. Add or remove problems or change settings, then update it to get a new link. Students who open the new link keep their progress.${lostN ? ` ${lostN} of its problem${lostN === 1 ? ' is' : 's are'} no longer in your bank.` : ''}` : 'Pick one you made before to add or remove problems, change its settings, or delete it.'}</p>${edit ? `<div><button type="button" class="btn sm danger" id="pp-del">Delete “${esc(edit.title)}”…</button></div>` : ''}</div>` : ''}
     ${F2('Title', `<input class="inp" id="pp-title" value="${esc(edit ? edit.title : 'Practice: ' + (useDoc || !pre.size ? (S.config.title || 'Physics') : [...pre].join(' and ')))}">`)}
     <fieldset class="fld"><legend class="fld-l">Questions</legend><div class="grid gap-2">
       ${edit ? `<label class="tog"><input type="radio" name="pp-src" value="saved" checked><span>The problems already on “${esc(edit.title)}” (${savedQs.length})</span></label>` : ''}
@@ -1217,7 +1219,7 @@ async function practiceDialog(units, edit){
       <div class="pp-pick"><div class="pp-pick-h"><span class="fld-l">Problems in the set</span><span class="help" id="pp-kn" role="status"></span><span class="pp-pick-a"><button type="button" class="linkbtn" id="pp-all">Include all</button><button type="button" class="linkbtn" id="pp-none">Remove all</button></span></div>
       <input class="inp" type="search" id="pp-find" autocomplete="off" spellcheck="false" placeholder="Search to find or add a problem" aria-label="Find a problem in the set, or search your whole bank to add one">
       <div class="pp-list" id="pp-list" aria-label="Problems in the set"></div></div></fieldset>
-    <div class="grid sm:grid-cols-2 gap-3"><div class="grid gap-1">${F2('Class level (hints and parts)', `<select class="inp" id="pp-l"><option value="">Standard</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${(homeCourse() || S.config.courseLevel) === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select>`)}<button type="button" class="linkbtn justify-self-start" id="pp-lvc">Compare ${esc(lvlWords('and'))}…</button></div></div>
+    <div class="grid sm:grid-cols-2 gap-3"><div class="grid gap-1">${F2(crs ? 'Course (hints and parts)' : 'Class level (hints and parts)', `<select class="inp" id="pp-l">${COURSE_LEVELS.map(([k]) => `<option value="${k}"${ppLv === k ? ' selected' : ''}>${esc(crs ? COURSES[k].name : (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}<option value=""${ppLv ? '' : ' selected'}>${crs ? 'No course (every part)' : 'Standard'}</option></select>`)}${crs > 1 ? '<span class="help">A link is for one course. Make one page for each course.</span>' : ''}<button type="button" class="linkbtn justify-self-start" id="pp-lvc">Compare ${esc(lvlWords('and'))}…</button></div></div>
     <fieldset class="fld pp-exp"><legend class="fld-l">On each problem</legend>
       <div class="grid sm:grid-cols-3 gap-3">
         ${F2('Attempts', `<select class="inp" id="pp-att">${[[1, '1 try'], [2, '2 tries'], [3, '3 tries'], [4, '4 tries'], [5, '5 tries'], [0, 'Unlimited']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}

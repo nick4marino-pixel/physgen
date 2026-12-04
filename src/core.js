@@ -126,12 +126,22 @@ const courseUnits = (k, meta) => { const own = meta && meta.courseUnits && meta.
 // "AP 1 · Unit 2: Force and Translational Dynamics" for a bank unit, in the AP courses the teacher teaches
 const apUnitsOf = (topic, keys) => (keys || []).filter(k => COURSES[k] && COURSES[k].ap_units).flatMap(k => COURSES[k].ap_units.filter(u => u[2].includes(topic)).map(u => ({k, n:u[0], name:u[1], label:`${COURSES[k].short} · Unit ${u[0]}: ${u[1]}`})));
 const explainLines = (lbl, n) => `<div class="explain"><span>${lbl}</span><span class="line"></span></div>` + '<div class="explain"><span class="line"></span></div>'.repeat(Math.max(0, n - 1));
-const LEVEL_FLAGS = {hints:'Show hints written on questions', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', four:'Four choices (A to D), like the AP exam', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
+const LEVEL_FLAGS = {hints:'Hints on homework, study guides and games', testHints:'Hints on tests', scaffold:'Step-by-step work boxes (givens, equation, solve, answer)', open:'One open work box instead of labeled boxes', reduce:'Fewer choices (answer + 2 distractors)', four:'Four choices (A to D), like the AP exam', wordBank:'Word banks on fill-ins and labels', space:'Extra work space', ref:'Include the reference sheet'};
 const LEVEL_SEED = {regular:'REG', honors:'HON', ap:'AP', ap1:'AP1', ap2:'AP2', apc:'APC'};
-const defaultLevels0 = () => ({regular:{name:'Regular', hints:true, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', open:true, ref:true, heat:'spicy'}, ap1:{name:'AP Physics 1', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, ap2:{name:'AP Physics 2', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, apc:{name:'AP Physics C', open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}});
+const defaultLevels0 = () => ({regular:{name:'Regular', hints:true, testHints:false, scaffold:true, reduce:false, wordBank:true, space:true, ref:true, heat:'mild'}, honors:{name:'Honors', hints:false, testHints:false, scaffold:false, ref:true, heat:''}, ap:{name:'AP', testHints:false, open:true, ref:true, heat:'spicy'}, ap1:{name:'AP Physics 1', testHints:false, open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, ap2:{name:'AP Physics 2', testHints:false, open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}, apc:{name:'AP Physics C', testHints:false, open:true, four:true, ref:true, heat:'spicy', sheet:'ap'}});
 // a course the teacher renamed shows their name on its level too
 const defaultLevels = () => { const d = defaultLevels0(); Object.keys(COURSE_OWN).forEach(k => { if (d[k]) d[k].name = COURSE_OWN[k]; }); return d; };
-function levelOf(cfg){ const k = cfg && cfg.courseLevel; if (!k || !LEVEL_SEED[k]) return null; return Object.assign({}, defaultLevels()[k], ((cfg.levelSet || {})[k]) || {}, {key:k}); }
+// A level's settings: the teacher's own over the defaults. Hints on tests are off for every level unless the teacher turns them on.
+function levelFill(k, own){ return Object.assign({}, defaultLevels()[k] || {}, own || {}); }
+// Once, for settings saved before there was a separate switch for tests (no level has testHints yet):
+// hints stay on tests only for a level where the teacher turned hints on themselves (hints are off there by default).
+function levelSetOld(ls){ if (!ls || typeof ls !== 'object' || Object.values(ls).some(o => o && typeof o.testHints === 'boolean')) return ls;
+  const d = defaultLevels0(); Object.keys(ls).forEach(k => { const o = ls[k]; if (o && typeof o === 'object' && LEVEL_SEED[k]) o.testHints = !!(o.hints && !(d[k] || {}).hints); }); return ls; }
+function levelOf(cfg){ const k = cfg && cfg.courseLevel; if (!k || !LEVEL_SEED[k]) return null; return Object.assign(levelFill(k, (cfg.levelSet || {})[k]), {key:k}); }
+// A test's settings: docType test, or a document from before docTypes (it has a header). Games, the board and practice pages build bare settings.
+const isTestDoc = cfg => !!cfg && (cfg.docType ? cfg.docType === 'test' : !!cfg.header);
+// Whether a level prints the hints written on questions in this document
+const lvHints = (L, cfg) => !!L && !!(isTestDoc(cfg) ? L.testHints : L.hints);
 const levelHas = (arr, L) => !L || !Array.isArray(arr) || !arr.length || arr.includes(L.key) || (isApKey(L.key) && L.key !== 'ap' && arr.includes('ap')) || (L.key === 'ap' && arr.some(k => isApKey(k)));
 const defaultMod = (code = 'M', name = 'IEP / 504') => ({code, name, on:true, largePrint:true, contrast:true, reduce:true, wordBank:true, space:true, oneCol:true});
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -713,7 +723,7 @@ function instantiate(q, rng, cfg, opts){
   }
   inst.rubric = (q.rubric || []).filter(s => String(s.text ?? '').trim() !== '').map(s => ({html:tpl(s.text, ctx), pts:s.pts === '' || s.pts == null ? '' : +s.pts}));
   inst.explanation = String(q.explanation || '').trim() ? tpl(q.explanation, ctx) : '';
-  inst.hint = L && L.hints && String(q.hint || '').trim() ? tpl(q.hint, ctx) : '';
+  inst.hint = lvHints(L, cfg) && String(q.hint || '').trim() ? tpl(q.hint, ctx) : '';
   inst.hintText = String(q.hint || '').trim() ? tpl(q.hint, ctx) : '';
   const rsum = inst.rubric.reduce((a, s) => a + (+s.pts || 0), 0);
   if (inst.rubric.length && rsum && Math.abs(rsum - inst.points) > 1e-9) warnings.push(`Rubric steps add to ${rsum} pts but the question is worth ${inst.points}.`);
@@ -815,7 +825,7 @@ function heatPickFor(q, LV, cfg, fams, excl, byId){
   const fam = q.family ? fams.get(q.family) || [] : [], ok = x => x && !x.retired && !excl.has(x.id) && levelHas(x.courseLevels, LV);
   const pin = ((cfg.heatPin || {})[LV.key] || {})[q.id];
   if (pin){ const x = pin === q.id ? q : fam.find(y => y.id === pin) || (byId && byId.get(pin)); if (x === q || ok(x)) return x; }
-  if (!q.family) return q;
+  if (!q.family || cfg.keepHeat) return q; // a study guide keeps the mild, medium and spicy problems it picked
   const t = LEVELS.indexOf(LV.heat); if (t < 0) return q;
   const rk = x => LEVELS.indexOf(x.level || 'medium');
   let best = q, bd = Math.abs(rk(q) - t);

@@ -229,6 +229,12 @@ Object.assign(ACT, {
 const myCourses = () => ((S.meta && S.meta.courses) || []).filter(k => COURSES[k]);
 // the course picked on Home; new tests and games start at that level
 const homeCourse = () => { const k = S.meta && S.meta.homeCourse, m = myCourses(); return m.includes(k) ? k : m.length === 1 ? m[0] : ''; };
+// The course a new study guide, homework set, test or practice page is for: the course picked on Home, else the one teaching the unit
+function courseFor(units){ const m = myCourses(); if (!m.length) return ''; const hc = homeCourse(); if (hc) return hc;
+  const u = (units && units[0]) || teachUnit(), by = S.meta.unitBy || {};
+  return (u && (m.find(k => by[k] === u) || m.find(k => courseUnits(k, S.meta).includes(u)))) || m[0]; }
+// A course menu for those dialogs, once the teacher has set up the courses they teach
+const courseSelHTML = (id, k) => myCourses().length ? F('Course', `<select class="inp" id="${id}">${myCourses().map(c => `<option value="${c}"${c === k ? ' selected' : ''}>${esc(COURSES[c].name)}</option>`).join('')}<option value=""${k ? '' : ' selected'}>No course (no level hints or parts)</option></select>`) : '';
 const coursePeriods = k => Object.entries((S.meta && S.meta.perCourse) || {}).filter(([, v]) => v === k).map(([p]) => p);
 // a good first guess at a class's course from its name ("P3 Honors", "AP Physics 1")
 function courseGuess(name, keys){ const s = String(name || '').toLowerCase(), has = k => keys.includes(k) ? k : '';
