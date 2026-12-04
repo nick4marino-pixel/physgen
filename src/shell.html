@@ -3025,6 +3025,7 @@ body.wb-resizing-w,body.wb-resizing-w *{cursor:ew-resize!important;-webkit-user-
 .q-stem{break-after:avoid;page-break-after:avoid}
 .q.cont::before{content:'';flex:none;min-width:1.7em}
 .q.cont>.q-body::before{content:'(continued)';display:block;font-size:.85em;font-style:italic;color:#555;margin-bottom:.2em}
+.q.cont>.q-body[data-qn]::before{content:'Question ' attr(data-qn) ' (continued)'} /* boxes alone on a page say which question they belong to */
 .paper.sheet.over::after{content:'Something on this page is taller than a whole page and will be cut when printed. Make a work box or picture smaller.'}
 /* Question tools on the preview: one line, extras under More */
 .pv-b,.pv-tag{white-space:nowrap}
@@ -3042,6 +3043,10 @@ body.wb-resizing-w,body.wb-resizing-w *{cursor:ew-resize!important;-webkit-user-
 .q-tall .q-body>.qpart:first-of-type{break-before:avoid;page-break-before:avoid}
 .q-tall.q-free0 .q-img,.q-tall.q-free0 .q-hint,.q-tall.q-free0 .dt-wrap,.q-tall.q-free0 .crit{break-after:auto;page-break-after:auto}
 .q-tall.q-free0 .q-body>.qpart:first-of-type{break-before:auto;page-break-before:auto} /* question, picture and part (a) don't fit one page: part (a) may start the next page, so its boxes stay whole */
+/* A problem over half a page that would leave a page mostly empty (splitTallForPrint): it may break before its parts, work boxes or answer lines only */
+.q.q-split,.keep:has(> .q.q-split){break-inside:auto;page-break-inside:auto}
+.q-split>.q-body>*{break-inside:avoid;page-break-inside:avoid}
+.q-split>.q-body>*+:not(ol.parts,.qpart,.wbox-grid,.salines){break-before:avoid;page-break-before:avoid}
 .xh-dup{opacity:.45}
 .qb{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
 @media (max-width:820px){.qb{grid-template-columns:1fr}}

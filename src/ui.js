@@ -1023,6 +1023,7 @@ const printTitle = () => { const n = String(libName(S.config) || '').replace(/[\
 function markTallForPrint(){
   const root = $('#print-root'); if (!root || !root.innerHTML.trim()) return;
   const st = root.getAttribute('style'); root.style.cssText = 'display:block;position:absolute;left:-20000px;top:0;visibility:hidden';
+  const split = [];
   try { if (typeof drawTighten === 'function') drawTighten(root);
     if (typeof fkFit === 'function') fkFit(root);
     $$('.paper', root).forEach(paper => {
@@ -1030,12 +1031,38 @@ function markTallForPrint(){
       const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;top:0;left:0;height:calc(var(--ph) - var(--pm) * 2 - .15in)';
       paper.appendChild(probe); const H = probe.offsetHeight; paper.removeChild(probe);
       if (H > 150) $$('.q', paper).forEach(q => { const h = q.getBoundingClientRect().height; if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) { q.classList.add('q-tall'); const p0 = q.querySelector(':scope > .q-body > .qpart'); if (p0 && p0.getBoundingClientRect().bottom - q.getBoundingClientRect().top > H - 12) q.classList.add('q-free0'); } }); // a multi-part problem over half a page may break between parts, as on the preview
+      const q1 = H > 150 && paper.parentElement === root && paper.querySelector('.q'); if (q1 && !q1.classList.contains('q-tall') && splitQ(q1, H)) split.push(paper); // its first problem may start on page 1 (splitTallForPrint)
       paper.classList.remove('measuring'); if (!had) paper.classList.remove('sheet'); });
+    split.forEach(splitTallForPrint);
     const papers = $$(':scope > .paper', root), counts = duplexOn() && papers.length > 1 ? papers.map(p => [p, pinPageBreaks(p)]) : [];
     markCopyStarts(root);
     if (counts.length > 1) padForDuplex(counts);
   } catch {}
   if (st == null) root.removeAttribute('style'); else root.setAttribute('style', st);
+}
+// A copy's first problem, over half a page tall, that the printer would move whole to page 2, leaving more than SPLIT_GAP
+// of page 1 empty under the header (a picture problem with work boxes), gets .q-split: it may break before its parts,
+// work boxes or answer lines, never inside one (see splitQ). That is tried in a page-tall column layout (pageColumns) and
+// kept only if the problem then starts on page 1. Only the first problem: later ones stay whole, as before. Run before
+// the page counts are taken.
+function splitTallForPrint(paper){
+  const m = pageColumns(paper); if (!m) return;
+  let ok = false;
+  try { const H = parseFloat(m.copy.style.height), top = m.copy.getBoundingClientRect().top, q = m.copy.querySelector('.q');
+    const u = q && (q.parentElement.classList.contains('keep') ? q.parentElement : q), k = u && m.cols(u); // with the section heading kept above it
+    if (k && Math.min(...k) === 1){ let bot = 0; // how far down page 1 the header reaches
+      for (const e of m.copy.querySelectorAll('*')){ if (e === u) break; if (e.contains(u) || /absolute|fixed/.test(getComputedStyle(e).position)) continue;
+        for (const r of e.getClientRects()) if (r.height > 0.5 && m.col(r) === 0) bot = Math.max(bot, r.bottom - top); }
+      ok = H - bot > H * SPLIT_GAP; }
+  } finally { m.copy.remove(); }
+  if (!ok) return;
+  const real = paper.querySelector('.q'); real.classList.add('q-split');
+  const m2 = pageColumns(paper); let at = -1;
+  try { const q = m2 && m2.copy.querySelector('.q'), u = q && (q.parentElement.classList.contains('keep') ? q.parentElement : q), k = u && m2.cols(u);
+    if (k && Math.min(...k) < 1) at = [...q.querySelector(':scope > .q-body').children].findIndex((x, j) => { const kx = j && m2.cols(x); return kx && Math.min(...kx) >= 1; }); } // the first piece the printer moves to page 2
+  finally { if (m2) m2.copy.remove(); }
+  real.classList.remove('q-split');
+  if (at > 0) cutQ(real, at, true); // two plain blocks (as the preview shows them), so pinPageBreaks can fix the break
 }
 // Each student copy numbers its own pages from 1, so a page number can't tell two versions apart.
 // The browser counts pages through the whole print job; a page named pv-…-1 sets the count back to 1.

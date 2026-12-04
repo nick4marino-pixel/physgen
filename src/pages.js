@@ -1,4 +1,23 @@
 /* ---------- print-accurate preview: split the page into real sheets ---------- */
+// A copy's first problem, over half a page tall, which would leave more than SPLIT_GAP of page 1 empty under the header by
+// moving whole to page 2, may break before its parts, its work boxes or its answer lines (never inside one, nor between its
+// question and picture). Print tries it with .q-split and then cuts the problem in two there (splitTallForPrint, cutQ);
+// the preview cuts it the same way and lays the paper out again. Later problems stay whole, as before.
+// A filled-in key or rubric (.paper.exam.fkey) has the test's sizes everywhere, so it measures the same and its first
+// problem splits at the same piece: key page N still matches test page N.
+const SPLIT_GAP = 0.4;
+function splitAt(el){ return el.matches('ol.parts,.qpart,.wbox-grid,.salines'); }
+function splitQ(q, H){ if (!q.classList.contains('q') || q.classList.contains('fill') || q.classList.contains('cont') || q.closest('.sec-cols') || q.getBoundingClientRect().height <= H * 0.5) return false;
+  return [...q.querySelectorAll(':scope > .q-body > *')].some((k, j) => j && splitAt(k) && k.getBoundingClientRect().height > 0.5); }
+// Cuts problem q in two before the at-th piece of its body. The second block starts a new page and says
+// "Question n (continued)" (.q.cont in shell.html). Print drops its data-qid; the preview keeps it for the question tools.
+function cutQ(q, at, print){
+  const body = q.querySelector(':scope > .q-body'), cont = q.cloneNode(false), cb = body.cloneNode(false), n = q.querySelector(':scope > .q-num .qn-v');
+  if (print) cont.removeAttribute('data-qid');
+  cont.classList.add('cont', 'pbrk'); if (n) cb.dataset.qn = n.textContent.trim();
+  cont.append(cb); cb.append(...[...body.children].slice(at));
+  const kp = q.parentElement; (kp.classList.contains('keep') && kp.lastElementChild === q ? kp : q).after(cont);
+}
 // The preview is laid out as one long sheet, then cut into pages at the same
 // places the printer will cut it: same page size, margins, forced page breaks,
 // questions kept whole, and headings kept with what follows them.
@@ -14,7 +33,7 @@ function paginatePreview(){
   else pgRetry = 0;
 }
 if (document.fonts && document.fonts.addEventListener){ let t; document.fonts.addEventListener('loadingdone', () => { clearTimeout(t); t = setTimeout(() => { if ($('#preview .paper.sheet') && !document.body.classList.contains('wb-resizing') && !document.body.classList.contains('pk-dragging')) renderPreview(); }, 120); }); }
-function paginatePaper(paper){
+function paginatePaper(paper, cut){
   paper.classList.add('sheet', 'measuring');
   const probe = document.createElement('div');
   probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;top:0;left:0;height:calc(var(--ph) - var(--pm) * 2 - .15in)';
@@ -30,13 +49,14 @@ function paginatePaper(paper){
   const walk = (el, chain, forced, inQ) => {
     [...el.children].forEach((c, i) => {
       const cs = getComputedStyle(c);
-      const f = (i === 0 && forced) || c.classList.contains('pb') || /page|always/.test(cs.breakBefore);
+      const f = (i === 0 && forced) || c.classList.contains('pb') || c.classList.contains('pbrk') || /page|always/.test(cs.breakBefore);
       if ((isBox(c) && c.children.length && cs.breakInside !== 'avoid') || (inQ && c.classList.contains('q-body'))){
         if (c.tagName === 'TABLE'){ const th = c.querySelector(':scope > thead'); if (th) theads.set(c, th.cloneNode(true)); }
         walk(c, chain.concat(c), f, inQ); return;
       }
       if (c.classList.contains('keep') && !inQ && c.querySelector(':scope > .q') && (c.getBoundingClientRect().height > H + 1 || [...c.querySelectorAll(':scope > .q')].some(tallQ))){ walk(c, chain.concat(c), f, false); return; } // a section heading kept with a first problem that is taller than a page
-      if (tallQ(c)){ const n0 = blocks.length; walk(c, chain.concat(c), f, true); if (c.matches('.q.fill') && blocks.length > n0) blocks[blocks.length - 1].after = true; return; }
+      if (tallQ(c)){ const qn = c.querySelector(':scope > .q-num .qn-v'), qb = c.querySelector(':scope > .q-body'); if (qn && qb) qb.dataset.qn = qn.textContent.trim(); // its next page says "Question n (continued)"
+        const n0 = blocks.length; walk(c, chain.concat(c), f, true); if (c.matches('.q.fill') && blocks.length > n0) blocks[blocks.length - 1].after = true; return; }
       const r = c.getBoundingClientRect();
       let bot = r.bottom;
       if (inQ && c.matches('.q-num')){ const rg = document.createRange(); rg.selectNodeContents(c); const rr = rg.getBoundingClientRect(); if (rr.height) bot = Math.min(bot, rr.bottom); } // the number stretches beside the whole problem; only its own line counts
@@ -46,7 +66,6 @@ function paginatePaper(paper){
     });
   };
   walk(paper, [], false);
-  paper.classList.remove('measuring');
   const pages = [[]]; let top0 = null, over = new Set();
   const nextReal = i => { for (let j = i + 1; j < blocks.length; j++) if (blocks[j].h) return blocks[j]; return null; };
   blocks.forEach((b, i) => {
@@ -64,6 +83,19 @@ function paginatePaper(paper){
     if (b.bot - top0 > H + 1) over.add(pages.length - 1);
     if (b.after){ pages.push([]); top0 = null; }
   });
+  // The copy's first problem moved whole to page 2, leaving page 1 over SPLIT_GAP empty: cut it before the last piece
+  // that still fits on page 1 (as splitTallForPrint does), then lay the paper out again with the real pieces.
+  const q1 = !cut && paper.querySelector('.q');
+  if (q1 && !tallQ(q1) && splitQ(q1, H)){
+    const u = q1.parentElement.classList.contains('keep') ? q1.parentElement : q1, ub = blocks.find(b => b.el === u), p = ub ? pages.findIndex(pg => pg.includes(ub)) : -1;
+    const on = pg => pg.filter(x => x.h), prev = p === 1 ? on(pages[0]) : [];
+    if (prev.length && on(pages[1])[0] === ub){
+      const t0 = prev[0].top, used = Math.max(...prev.map(x => x.bot)) - t0;
+      if (H - used > H * SPLIT_GAP){
+        const kids = [...q1.querySelector(':scope > .q-body').children];
+        let at = -1; kids.forEach((x, j) => { if (j && splitAt(x) && kids[j - 1].getBoundingClientRect().bottom - t0 <= H + 1) at = j; });
+        if (at > 0){ paper.classList.remove('measuring'); if (foot) paper.appendChild(foot); cutQ(q1, at, false); paginatePaper(paper, true); return; } } } }
+  paper.classList.remove('measuring');
   const used = new Set(), frag = document.createDocumentFragment();
   const real = pages.filter(p => p.some(x => x.h) || p === pages[0]);
   real.forEach((pg, n) => {
