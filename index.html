@@ -2596,7 +2596,9 @@ html.dk .linkbtn{color:#64a8ff}
 .hm-ok::before,.hm-warn::before{content:"";width:8px;height:8px;border-radius:50%;background:#30b350;flex:none}
 .hm-warn::before{background:#f29900}
 .hm-warn{color:var(--ink)}
-.hm-week{background:var(--panel);border-radius:18px;box-shadow:var(--sh2);overflow:hidden}
+.hm-week{background:var(--panel);border-radius:18px;box-shadow:var(--sh2);overflow:clip}
+/* Home scrolls as one page: its cards never squeeze to fit a short window */
+#home-main{align-self:flex-start;width:100%}
 .hm-wh{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 18px;border-bottom:1px solid var(--line)}
 .hm-wh h2{font-size:15px;font-weight:600;margin:0}
 select.inp.hm-unit{width:auto;max-width:100%;font-size:15px;font-weight:600;min-height:38px;padding-top:6px;padding-bottom:6px}
