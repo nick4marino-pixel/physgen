@@ -15468,7 +15468,7 @@ function init(){
   if (typeof S.ui.ver === 'number') S.ui.ver = LETTERS[S.ui.ver] || 'A';
   if (!S.bank.some(q => q.id === S.ui.selId)) S.ui.selId = S.bank[0] && S.bank[0].id;
   const tbAdded = syncTextbook(), libUp = firstRun ? 0 : libRefresh();
-  courseTagFill();
+  courseTagFill(); const partFix = emptyPartFix();
   renderSymbar(); regen();
   { const h = navParse(); if (h){ S.ui.ws = h.ws; if (h.ws === 'draw') S.ui.drawId = h.id && (S.diagrams || []).some(d => d.id === h.id) ? h.id : ''; } }
   if (S.ui.ws !== 'draw') S.ui.drawId = '';
@@ -15484,6 +15484,7 @@ function init(){
   setTimeout(() => snapTake(), 2500);
   applyAiVisibility();
   const upMsg = libUp ? `${libUp} PhysGen question${libUp === 1 ? '' : 's'} in your bank with worked solutions and fixes. Questions you edited keep your changes.` : '';
+  if (partFix) setTimeout(() => toast(`Fixed ${partFix} PhysGen question${partFix === 1 ? '' : 's'} in your bank that had a part with no answer formula.`, 'success'), 1800);
   if (tbAdded && !firstRun) setTimeout(() => toast(`Added ${tbAdded} checked questions to your bank. Find them by unit in the Question bank.${upMsg ? ' Also updated ' + upMsg : ''}`, 'success'), 1200);
   else if (libUp) setTimeout(() => toast('Updated ' + upMsg, 'success'), 1200);
 }
@@ -15527,6 +15528,27 @@ function libRefresh(force){
   const was = S.meta.libVer; S.meta.libVer = LIB_VER;
   if (n + m){ S.dirty = true; saveSoon(); } else if (was !== LIB_VER) saveSoon();
   return n + m;
+}
+/* A calculation part with no answer formula shows as "Empty expression" on the test. When a bank copy of a PhysGen question has
+   such a part and is otherwise exactly the built-in question (or an earlier built-in version of it), give the part the
+   built-in formula back. Only empty parts change, and only on copies the teacher hasn't edited. Runs on every start (cheap: nothing to do
+   unless a question has an empty part). */
+function emptyPartFix(){
+  if (typeof pracCatalog !== 'function' || typeof pracSig !== 'function') return 0;
+  const empty = p => !!p && typeof p === 'object' && !p.kind && !String(p.expr ?? '').trim();
+  const sick = S.bank.filter(q => q && q.type === 'numerical' && Array.isArray(q.parts) && q.parts.some(empty)); if (!sick.length) return 0;
+  const cat = pracCatalog(); let n = 0;
+  sick.forEach(q => {
+    const raw = cat.get(String(q.id)); if (!raw || !Array.isArray(raw.parts) || raw.parts.length !== q.parts.length) return;
+    const fixed = clone(q); let any = false;
+    fixed.parts.forEach((p, j) => { const rp = raw.parts[j]; if (empty(p) && rp && !rp.kind && String(rp.expr || '').trim() && String(rp.label || '') === String(p.label || '')){ p.expr = rp.expr; any = true; } });
+    if (!any) return;
+    let same = false; try { const sig = pracSig(fixed); same = sig === pracSig(raw) || (typeof LIB_PREV !== 'undefined' && String(LIB_PREV[q.id] || '').split(' ').includes(libHash(sig))); } catch {}
+    if (!same) return;
+    q.parts.forEach((p, j) => { if (empty(p)) p.expr = fixed.parts[j].expr; }); n++;
+  });
+  if (n){ S.dirty = true; saveSoon(); }
+  return n;
 }
 /* Course tags added to PhysGen's own questions later (COURSE_TAGS in textbank.js, listed by courseTagIds): give them once to bank copies the teacher
    hasn't rewritten and hasn't limited to classes already. Each id is handled once, so a teacher who turns a level back on keeps it. */
@@ -24353,10 +24375,10 @@ function heatVersion(q0, dir){
       }
     }
   } else if (q.type === 'multiple-choice' || q.type === 'multi-select'){
-    const right = (q.options || []).filter(o => o.correct), wrong = (q.options || []).filter(o => !o.correct);
+    const rule = o => !!String(o.correctIf || '').trim(), right = (q.options || []).filter(o => o.correct || rule(o)), wrong = (q.options || []).filter(o => !o.correct && !rule(o)); // an option with a rule may be the right one
     if (dir < 0){
-      if (q.type === 'multiple-choice' && wrong.length > 2){ const keep = new Set([...wrong].sort((a, b) => !!b.why - !!a.why).slice(0, 2)); q.options = q.options.filter(o => o.correct || keep.has(o)); did.push('three choices instead of ' + (right.length + wrong.length)); }
-      if (q.type === 'multi-select' && !/\(choose \d+\)/i.test(q.stem)){ addStem(`(Choose ${right.length}.)`); did.push('it says how many to choose'); }
+      if (q.type === 'multiple-choice' && wrong.length > 2){ const keep = new Set([...wrong].sort((a, b) => !!b.why - !!a.why).slice(0, 2)); q.options = q.options.filter(o => right.includes(o) || keep.has(o)); did.push('three choices instead of ' + (right.length + wrong.length)); }
+      if (q.type === 'multi-select' && !right.some(rule) && !/\(choose \d+\)/i.test(q.stem)){ addStem(`(Choose ${right.length}.)`); did.push('it says how many to choose'); }
       if (q.explainChoice){ q.explainChoice = false; did.push('no explanation lines'); }
     } else {
       if (q.type === 'multi-select' && /\s*\(choose \d+\.?\)/i.test(q.stem)){ q.stem = q.stem.replace(/\s*\(choose \d+\.?\)/i, ''); did.push('it no longer says how many to choose'); }

@@ -122,10 +122,10 @@ function heatVersion(q0, dir){
       }
     }
   } else if (q.type === 'multiple-choice' || q.type === 'multi-select'){
-    const right = (q.options || []).filter(o => o.correct), wrong = (q.options || []).filter(o => !o.correct);
+    const rule = o => !!String(o.correctIf || '').trim(), right = (q.options || []).filter(o => o.correct || rule(o)), wrong = (q.options || []).filter(o => !o.correct && !rule(o)); // an option with a rule may be the right one
     if (dir < 0){
-      if (q.type === 'multiple-choice' && wrong.length > 2){ const keep = new Set([...wrong].sort((a, b) => !!b.why - !!a.why).slice(0, 2)); q.options = q.options.filter(o => o.correct || keep.has(o)); did.push('three choices instead of ' + (right.length + wrong.length)); }
-      if (q.type === 'multi-select' && !/\(choose \d+\)/i.test(q.stem)){ addStem(`(Choose ${right.length}.)`); did.push('it says how many to choose'); }
+      if (q.type === 'multiple-choice' && wrong.length > 2){ const keep = new Set([...wrong].sort((a, b) => !!b.why - !!a.why).slice(0, 2)); q.options = q.options.filter(o => right.includes(o) || keep.has(o)); did.push('three choices instead of ' + (right.length + wrong.length)); }
+      if (q.type === 'multi-select' && !right.some(rule) && !/\(choose \d+\)/i.test(q.stem)){ addStem(`(Choose ${right.length}.)`); did.push('it says how many to choose'); }
       if (q.explainChoice){ q.explainChoice = false; did.push('no explanation lines'); }
     } else {
       if (q.type === 'multi-select' && /\s*\(choose \d+\.?\)/i.test(q.stem)){ q.stem = q.stem.replace(/\s*\(choose \d+\.?\)/i, ''); did.push('it no longer says how many to choose'); }
