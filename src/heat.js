@@ -13,7 +13,7 @@ function heatClean(o){
   return out;
 }
 function heatNormURL(u){ u = String(u || '').trim().replace(/[?#].*$/, ''); return u; }
-function heatScript(setup){ const SK = /^[a-f0-9]{32,64}$/.test(String(setup || '')) ? String(setup) : ''; return `// PhysGen: student heat ratings, mistake reports, live progress, teacher sign-in, bus races and short practice links, version 5
+function heatScript(setup){ const SK = /^[a-f0-9]{32,64}$/.test(String(setup || '')) ? String(setup) : '', RK = heatMakeKey(); return `// PhysGen: student heat ratings, mistake reports, live progress, teacher sign-in, bus races and short practice links, version 6
 // A new sheet:
 // 1. Paste this into Extensions > Apps Script in a new Google Sheet (replace what is there) and save.
 // 2. Deploy > New deployment > Select type: Web app. Execute as: Me. Who has access: Anyone. Deploy and authorize.
@@ -25,7 +25,9 @@ function heatScript(setup){ const SK = /^[a-f0-9]{32,64}$/.test(String(setup || 
 // Live progress keeps one row for each student on each practice page that has it turned on, with the name they typed.
 // Teacher sign-in: the hidden Sync tab keeps each teacher's PhysGen work, locked (encrypted) with that teacher's sign-in
 // code on their own computer before it is sent. The sheet never sees a code, so the work can't be read without one.
-const VERSION = 5;
+// Students can only send to the sheet. Reading names, progress, ratings and reports needs the teacher key below, which
+// PhysGen keeps in your settings and never puts in a student link. Don't share this code with students.
+const VERSION = 6;
 const SHEET = 'Ratings';
 const REPORTS = 'Mistake reports';
 const PROGRESS = 'Progress';
@@ -37,6 +39,7 @@ const SYNC = 'Sync';
 const SHEAD = ['Code key', 'Saved', 'Device', 'Revision', 'Part', 'Parts', 'Check', 'Data'];
 // Only the person who pasted this script into the sheet can make the first sign-in code
 const SETUP = '${SK}';
+const READKEY = '${RK}';
 const KEY_ = /^[a-f0-9]{64}$/, REV_ = /^[\\w-]{6,40}$/, B64_ = /^[A-Za-z0-9+\\/=.]*$/;
 const CHUNK = 45000, MAXD = 12000000, MAXROWS = 20000;
 const PHEAD = ['Updated', 'Device', 'Page id', 'Practice page', 'Name', 'Done', 'Problems', 'Right on first try', 'Right later', 'Answer shown', 'Skipped', 'Minutes', 'Finished', 'Copied numbers', 'Now on', 'Detail'];
@@ -55,6 +58,18 @@ const ID_ = /^[\\w.:-]{1,120}$/;
 const num_ = v => Math.max(0, Math.min(100000, Math.floor(+v) || 0));
 const plain_ = v => String(v == null ? '' : v).replace(/^'/, '');
 
+// The teacher key, compared in the same time however many characters match
+function keyOk_(k){
+  k = String(k == null ? '' : k); if (!/^[a-f0-9]{32,64}$/.test(READKEY) || k.length !== READKEY.length) return false;
+  let x = 0; for (let i = 0; i < k.length; i++) x |= k.charCodeAt(i) ^ READKEY.charCodeAt(i);
+  return x === 0;
+}
+// What only the teacher reads: live progress (?a=p) and the rating totals with mistake reports (the default)
+function teacherGet_(p){
+  if (!keyOk_(p.rk)) return {ok:false, app:'physgen-ratings', v:VERSION, why:'key'};
+  return p.a === 'p' ? progress_(String(p.set || '')) : tally_();
+}
+
 function put_(s, rows){
   const at = s.getLastRow() + 1;
   if (s.getMaxRows() < at + rows.length) s.insertRowsAfter(s.getMaxRows(), rows.length + 500);
@@ -65,6 +80,7 @@ function doPost(e){
   try {
     const d = JSON.parse(e.postData.contents);
     if (!d || d.app !== 'physgen') return out_({ok:false});
+    if (d.a === 'get') return out_(teacherGet_(Object.assign({}, d.q && typeof d.q === 'object' ? d.q : {}, {rk:d.rk})));
     if (d.a === 'sync') return out_(syncPut_(d));
     if (d.a === 'drop') return out_(syncDrop_(d));
     if (d.a === 'race') return out_(raceNew_(d));
@@ -107,20 +123,24 @@ function putProgress_(row){
 
 // PhysGen reads the totals (each device's latest rating of each question counts once) and the latest mistake reports.
 // ?a=p lists the practice pages with live progress, and with &set= the progress of everyone on that page.
+// Both need the teacher key (&rk=, or better a POST with a:'get', which keeps it out of the address).
 function doGet(e){
   const p = (e && e.parameter) || {};
   if (p.a === 'v'){ const y = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SYNC); return out_({ok:true, app:'physgen-ratings', v:VERSION, sync:true, acct:!!(y && y.getLastRow() > 1)}, p.callback); }
   if (p.a === 's'){ try { return out_(syncGet_(p), p.callback); } catch (err){ return out_({ok:false, app:'physgen-ratings', v:VERSION, why:'busy'}, p.callback); } }
-  if (p.a === 'p') return out_(progress_(String(p.set || '')), p.callback);
   if (p.a === 'pl'){ try { return out_(plink_(p), p.callback); } catch (err){ return out_({ok:false, app:'physgen-ratings', v:VERSION, why:'busy'}, p.callback); } }
   if (p.a === 'r'){ try { return out_(race_(p), p.callback); } catch (err){ return out_({ok:false, app:'physgen-ratings', v:VERSION, why:'busy'}, p.callback); } }
+  return out_(teacherGet_(p), p.callback);
+}
+
+function tally_(){
   const s = sheet_(SHEET, RHEAD), n = s.getLastRow(), latest = {};
   if (n > 1) s.getRange(2, 1, n - 1, 6).getValues().forEach(r => { latest[r[1] + '|' + r[3]] = [String(r[3]), String(r[5])]; });
   const counts = {}; let total = 0;
   Object.keys(latest).forEach(k => { const q = latest[k][0], i = LEVELS.indexOf(latest[k][1]); if (i < 0) return; (counts[q] = counts[q] || [0, 0, 0])[i]++; total++; });
   const reports = [], f = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(REPORTS), m = f ? f.getLastRow() : 0;
   if (m > 1){ const k = Math.min(m - 1, 400); f.getRange(m - k + 1, 1, k, FHEAD.length).getValues().forEach(r => reports.push(r.map((x, i) => i === 0 && x instanceof Date ? x.toISOString() : String(x)))); }
-  return out_({ok:true, app:'physgen-ratings', v:VERSION, total:total, counts:counts, reports:reports}, p.callback);
+  return {ok:true, app:'physgen-ratings', v:VERSION, total:total, counts:counts, reports:reports};
 }
 
 function progress_(want){
@@ -263,20 +283,78 @@ async function heatFetch(url, q){
   try { const r = await fetch(heatQuery(url, q), {cache:'no-store', redirect:'follow'}); const j = await r.json(); if (j && j.app === 'physgen-ratings') return j; throw new Error('bad'); }
   catch (e){ return heatJsonp(url, q); }
 }
+/* ---------- The teacher key ----------
+   Students' pages only send to the sheet. Reading it back (names, live progress, ratings, mistake reports) needs a random key that
+   PhysGen makes once and writes into the sheet's script (version 6 on). It lives in the teacher's settings, which sync to their other
+   computers when they're signed in, with a copy in this browser in case a sync drops it. It never goes into a student link or page. */
+const HEAT_LOCK_V = 6, HEAT_RK = 'physgen.readkey', HEAT_RK_RE = /^[a-f0-9]{32}$/;
+const HEAT_KEY_ERR = 'Your sheet’s script has a different teacher key. Update your sheet script to fix it.';
+const HEAT_NOKEY_ERR = 'This computer doesn’t have your teacher key yet. It comes from the computer you updated the sheet from.';
+const heatKeyErr = () => heatReadKey() ? HEAT_KEY_ERR : HEAT_NOKEY_ERR;
+const heatMetaKey = () => { try { const h = S.meta && S.meta.heat; return isObj(h) && HEAT_RK_RE.test(h.rk || '') ? h.rk : ''; } catch { return ''; } };
+const heatLocalKey = () => { try { const k = localStorage.getItem(HEAT_RK) || ''; return HEAT_RK_RE.test(k) ? k : ''; } catch { return ''; } };
+function heatKeep(k){
+  try { if (S.meta && isObj(S.meta.heat) && S.meta.heat.rk !== k){ S.meta.heat.rk = k; S.meta.heat.rkAt = new Date().toISOString(); saveSoon(); } } catch {}
+  try { if (localStorage.getItem(HEAT_RK) !== k) localStorage.setItem(HEAT_RK, k); } catch {}
+}
+// The key on this computer: from the settings, else this browser's copy. Never makes one, so a computer that hasn't got the key yet
+// (cloud sync brings it) doesn't make its own and end up with a key the sheet doesn't have.
+function heatReadKey(){ return heatMetaKey() || heatLocalKey(); }
+// Only the script text makes a key: the key this computer has, else a new random one (128 bits)
+function heatMakeKey(){
+  const k = heatReadKey(); if (k){ heatKeep(k); return k; }
+  const n = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
+  heatKeep(n); return n;
+}
+// Ask the sheet for something only the teacher may read. The key goes in the body of a POST, so it isn't in any address;
+// a browser that can't read that answer asks by address instead. Tries this browser's own key too, in case the sheet has that one.
+async function heatRead(url, q){
+  q = Object.assign({a:'counts'}, q || {});
+  const keys = [...new Set([heatMetaKey(), heatLocalKey()].filter(Boolean))]; let last = null;
+  if (!keys.length) keys.push(''); // no key here yet: an older script still answers; a locked one says so, and heatNoKey() tells which
+  for (const rk of keys){
+    let j = null, old = false;
+    try { const r = await fetch(url, {method:'POST', body:JSON.stringify({app:'physgen', a:'get', q, rk}), headers:{'Content-Type':'text/plain;charset=utf-8'}, redirect:'follow', cache:'no-store'}); const x = await r.json();
+      if (x && x.app === 'physgen-ratings') j = x; else if (x && x.ok === false) old = true; } catch {}
+    if (!j) j = await heatFetch(url, old ? q : Object.assign({}, q, {rk})); // an older script doesn't read a POST and needs no key
+    if (!heatLocked(j)){ if (rk && j && +j.v >= HEAT_LOCK_V) heatKeep(rk); return j; } // the key the sheet took is the one to keep
+    last = j;
+  }
+  return last;
+}
+const heatLocked = j => !!(j && j.ok === false && j.why === 'key');
+// After a sync: a sheet with an older script shows names and progress to anyone with its address, so ask once to update it
+function heatLockPrompt(why){
+  const h = heatCfg(); if (!heatURL() || document.querySelector('.mback')) return;
+  if (why === 'key'){ if (HEAT_SYNC.keyAsked) return; HEAT_SYNC.keyAsked = true; }
+  else { if (!(+h.v >= 1 && +h.v < HEAT_LOCK_V) || h.lockAsked) return; h.lockAsked = new Date().toISOString(); saveSoon(); }
+  flagUpdateDialog(why);
+}
+function heatLockHTML(){
+  const h = heatCfg(), v = +h.v || 0;
+  if (!heatURL()) return '';
+  if (h.err === HEAT_NOKEY_ERR) return `<div class="warn-box m-0 grid gap-1"><b>This computer doesn’t have your teacher key yet</b><span class="help">If you’re signed in, it comes from your other computer on the next sync, in about a minute. Or open PhysGen on the computer you updated the sheet from. Only if you can’t use that computer anymore, update the sheet script from this one.</span><div class="flex gap-2 flex-wrap"><button class="btn sm" data-act="heat-sync">Check again</button><button class="btn sm" data-act="flag-update" data-v="key">Update your sheet script…</button></div></div>`;
+  if (h.err === HEAT_KEY_ERR) return `<div class="warn-box m-0 grid gap-1"><b>PhysGen can’t read your sheet</b><span class="help">Its script has a different teacher key from this computer’s. Paste the code into the sheet again to fix it.</span><div><button class="btn sm" data-act="flag-update" data-v="key">Update your sheet script…</button></div></div>`;
+  if (v >= 1 && v < HEAT_LOCK_V) return `<div class="warn-box m-0 grid gap-1"><b>Update your sheet script</b><span class="help">Right now anyone with a practice link could read your students’ names and progress. The new script shows them only to you. About 2 minutes, once.</span><div><button class="btn sm" data-act="flag-update" data-v="lock">Update your sheet script…</button></div></div>`;
+  return '';
+}
 function heatAfter(){ heatApply(); S.dirty = true; saveSoon(); if (S.ui.ws === 'data') renderData(); else if (S.ui.ws === 'gen'){ regen(); renderGen(); } else if (S.ui.ws === 'bank') renderBank(); }
 async function heatSync(quiet){
   const url = heatURL(); if (!url){ if (!quiet) heatSetupDialog(); return false; }
   if (HEAT_SYNC.busy) return false; HEAT_SYNC.busy = true;
   const h = heatCfg(), b = $('[data-act="heat-sync"]'); if (b){ b.disabled = true; b.textContent = 'Syncing…'; }
   let ok = false, fresh = 0;
-  try { const j = await heatFetch(url); h.counts = heatClean(j.counts); h.total = +j.total || 0; h.v = Math.max(1, Math.floor(+j.v) || 1);
+  let locked = false;
+  try { const j = await heatRead(url); if (heatLocked(j)){ locked = true; h.v = Math.max(1, Math.floor(+j.v) || 1); throw new Error('key'); }
+    h.counts = heatClean(j.counts); h.total = +j.total || 0; h.v = Math.max(1, Math.floor(+j.v) || 1);
     if (Array.isArray(j.reports)){ const seen = new Set(flagList().map(r => r.k)), fx = flagFixed(); h.reports = flagClean(j.reports); fresh = h.reports.filter(r => !seen.has(r.k) && !fx[r.k]).length;
       const keys = new Set(h.reports.map(r => r.k)); Object.keys(fx).forEach(k => { if (!keys.has(k)) delete fx[k]; }); }
     h.at = new Date().toISOString(); h.err = ''; ok = true; }
-  catch (e){ h.err = 'Couldn’t reach your ratings sheet' + (/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview. Open PhysGen on your GitHub site to sync, or import the sheet as a file.' : '. Check the web app address and that access is set to Anyone.'); }
+  catch (e){ h.err = locked ? heatKeyErr() : 'Couldn’t reach your ratings sheet' + (/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview. Open PhysGen on your GitHub site to sync, or import the sheet as a file.' : '. Check the web app address and that access is set to Anyone.'); }
   HEAT_SYNC.busy = false; heatAfter(); flagBadge();
   if (!quiet) toast(ok ? `Synced ${h.total} student rating${h.total === 1 ? '' : 's'} on ${Object.keys(h.counts).length} question${Object.keys(h.counts).length === 1 ? '' : 's'}${h.v >= 2 ? ` and ${flagOpen().length} open mistake report${flagOpen().length === 1 ? '' : 's'}` : ''}` : h.err, ok ? 'success' : 'error');
   if (fresh) toast(`${fresh} new mistake report${fresh === 1 ? '' : 's'} from students`, '', {label:'See them', run:() => flagGo('')});
+  if ((locked && heatReadKey()) || ok) setTimeout(() => heatLockPrompt(locked ? 'key' : 'lock'), quiet ? 1200 : 2500); // no key here yet: wait for sync, don't ask to paste again
   return ok;
 }
 async function heatSetupDialog(){
@@ -303,7 +381,8 @@ async function heatSetupDialog(){
       $('#hs-test', root).onclick = async () => { const u = heatNormURL($('#hs-url', root).value), m = $('#hs-msg', root);
         if (!HEAT_URL_RE.test(u)){ m.innerHTML = '<span class="tx-bad">Paste the Web app URL first. It ends in /exec.</span>'; return; }
         m.textContent = 'Testing…';
-        try { const j = await heatFetch(u); m.innerHTML = `<span class="tx-ok">✓ Connected.</span> ${j.total ? `${j.total} rating${j.total === 1 ? '' : 's'} so far.` : 'No ratings yet.'}`; }
+        try { const j = await heatRead(u); if (heatLocked(j)){ m.innerHTML = '<span class="tx-bad">That sheet answers, but its script has a different teacher key. Paste the code above into it again, then publish a new version.</span>'; return; }
+          m.innerHTML = `<span class="tx-ok">✓ Connected.</span> ${j.total ? `${j.total} rating${j.total === 1 ? '' : 's'} so far.` : 'No ratings yet.'}`; }
         catch (e){ m.innerHTML = `<span class="tx-bad">Couldn’t reach it${/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview window, which blocks outside connections. You can still save it: practice pages will send ratings, and you can sync from PhysGen on your GitHub site' : '. Check that access is set to Anyone, and that you copied the /exec address'}.</span>`; } };
     }});
   if (!r) return false;
@@ -343,7 +422,7 @@ function renderDataRatings(){
   const topics = [...new Set(rated.map(q => q.topic || 'No topic'))].sort(unitSort);
   const sel = (k, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span><select class="inp" data-d="${k}">${opts.map(([v, l]) => `<option value="${esc(v)}"${String(val) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
   side.innerHTML = `<p class="help m-0">Students rate each practice problem mild, medium or spicy after they finish it. Ratings are anonymous and go to a Google Sheet you own.</p>
-    <div class="card card-b grid gap-2">${url ? `<div class="flex items-center gap-2"><span class="heat-dot${h.err ? ' bad' : ''}"></span><b>Ratings sheet connected</b></div>
+    <div class="card card-b grid gap-2">${url ? `${heatLockHTML()}<div class="flex items-center gap-2"><span class="heat-dot${h.err ? ' bad' : ''}"></span><b>Ratings sheet connected</b></div>
       <span class="help">${h.at ? 'Last synced ' + fmtDate(h.at) + ', ' + new Date(h.at).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}) : 'Not synced yet'}</span>${h.err ? `<span class="help tx-bad">${esc(h.err)}</span>` : ''}
       <div class="flex gap-2 flex-wrap"><button class="btn primary sm" data-act="heat-sync">Sync ratings now</button><button class="btn sm" data-act="heat-setup">Sheet settings…</button></div>`
       : `<b>Not set up yet</b><span class="help">A one-time setup of about 3 minutes: make a Google Sheet, paste in a short script, and copy its web address here.</span><button class="btn primary sm" data-act="heat-setup">Set up student ratings…</button>`}</div>
@@ -423,15 +502,18 @@ function flagPracticeNote(){
 function flagStatusHTML(){
   const h = heatCfg(), url = heatURL(), v = +h.v || 0;
   if (!url) return `<b>Get reports here with a ratings sheet</b><span class="help">Until you set one up, a student who reports a mistake gets the report to copy and send you, for example as a private comment in Google Classroom.</span><button class="btn primary sm" data-act="heat-setup">Set up the ratings sheet…</button>`;
-  if (v >= 2) return `<div class="flex items-center gap-2"><span class="heat-dot${h.err ? ' bad' : ''}"></span><b>Reports come to your ratings sheet</b></div><span class="help">${h.at ? 'Last synced ' + esc(flagWhen(h.at)) : 'Not synced yet'}</span>${h.err ? `<span class="help tx-bad">${esc(h.err)}</span>` : ''}<div class="flex gap-2 flex-wrap"><button class="btn primary sm" data-act="heat-sync">Sync now</button></div>`;
+  if (v >= 2) return `${heatLockHTML()}<div class="flex items-center gap-2"><span class="heat-dot${h.err ? ' bad' : ''}"></span><b>Reports come to your ratings sheet</b></div><span class="help">${h.at ? 'Last synced ' + esc(flagWhen(h.at)) : 'Not synced yet'}</span>${h.err ? `<span class="help tx-bad">${esc(h.err)}</span>` : ''}<div class="flex gap-2 flex-wrap"><button class="btn primary sm" data-act="heat-sync">Sync now</button></div>`;
   if (v === 1) return `<b>Your ratings sheet needs a one-time update</b><span class="help">Its script is from before mistake reports. Updating takes about 2 minutes, and the sheet’s web address stays the same, so links you already shared send their reports too. Until then, a student who reports a mistake copies the report and sends it to you.</span><button class="btn primary sm" data-act="flag-update">Update the sheet…</button>`;
   return `<b>Check your ratings sheet</b><span class="help">${h.err ? esc(h.err) : 'Sync to see whether your sheet takes mistake reports.'}</span><div class="flex gap-2 flex-wrap"><button class="btn primary sm" data-act="heat-sync">Sync now</button><button class="btn sm" data-act="flag-update">Update the sheet…</button></div>`;
 }
-async function flagUpdateDialog(){
-  const url = heatURL(), code = heatScript(csSetupKey());
+async function flagUpdateDialog(why){
+  const url = heatURL(), code = heatScript(csSetupKey()), hv = +heatCfg().v || 0;
   if (!url) return heatSetupDialog();
-  await modal({title:'Update your ratings sheet', wide:true, body:`<div class="grid gap-3">
-    <p class="m-0">Your ratings sheet runs a short script. Its new version also takes mistake reports and live progress from students, and keeps your work for teacher sign-in. Updating takes about 2 minutes, once. The sheet’s web address stays the same, so practice links you already shared keep working and send their reports too.</p>
+  const intro = why === 'key' ? 'PhysGen can’t read student progress, ratings or reports from your sheet, because its script has a different teacher key from this computer’s. Paste this code into the sheet again to fix it. It takes about 2 minutes. The web address stays the same, so practice links you already shared keep working.'
+    : why === 'lock' || (hv >= 2 && hv < HEAT_LOCK_V) ? 'Your sheet’s script shows students’ names and progress to anyone who has its web address, and every practice link carries that address. The new script still takes ratings, mistake reports and progress from students, but only you can read them. It takes about 2 minutes, once. The web address stays the same, so practice links you already shared keep working.'
+    : 'Your ratings sheet runs a short script. Its new version also takes mistake reports and live progress from students, and keeps your work for teacher sign-in. Updating takes about 2 minutes, once. The sheet’s web address stays the same, so practice links you already shared keep working and send their reports too.';
+  await modal({title:'Update your sheet script', wide:true, body:`<div class="grid gap-3">
+    <p class="m-0">${intro}</p>
     <ol class="heat-steps">
       <li><b>Open your ratings sheet</b> in Google Sheets (the one you made for PhysGen ratings), then choose <b>Extensions → Apps Script</b>.</li>
       <li><b>Replace the code.</b> Click in the code, press <b>Ctrl+A</b> to select all of it, and delete it. Paste this code in its place and press <b>Save</b>.
@@ -443,11 +525,13 @@ async function flagUpdateDialog(){
     onOpen:root => {
       $('#fu-copy', root).onclick = async () => { toast(await copyText(code) ? 'Code copied' : 'Copy failed. Select the code and copy it.', 'success'); };
       $('#fu-test', root).onclick = async () => { const m = $('#fu-msg', root); m.textContent = 'Checking…';
-        try { const j = await heatFetch(url), v = Math.max(1, Math.floor(+j.v) || 1); heatCfg().v = v; saveSoon();
-          m.innerHTML = v >= 2 ? '<span class="tx-ok">✓ Updated. Mistake reports will show up in Data → Reports.</span>' : '<span class="tx-bad">It’s still the old version. In Deploy → Manage deployments, edit the deployment, pick New version under Version, and press Deploy.</span>'; }
+        try { const j = await heatRead(url), v = Math.max(1, Math.floor(+j.v) || 1), h = heatCfg(); h.v = v; saveSoon();
+          if (heatLocked(j)){ h.err = heatKeyErr(); m.innerHTML = '<span class="tx-bad">Your sheet has a script with a different teacher key. Copy the code above again, paste it in place of all the old code, press Save, and publish a new version.</span>'; return; }
+          if (h.err === HEAT_KEY_ERR || h.err === HEAT_NOKEY_ERR) h.err = '';
+          m.innerHTML = v >= HEAT_LOCK_V ? '<span class="tx-ok">✓ Updated. Only you can read your students’ names and progress now.</span>' : '<span class="tx-bad">It’s still the old version. In Deploy → Manage deployments, edit the deployment, pick New version under Version, and press Deploy.</span>'; }
         catch (e){ m.innerHTML = `<span class="tx-bad">Couldn’t reach it${/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview window, which blocks outside connections. Check it from PhysGen on your GitHub site' : '. Check that access is still set to Anyone'}.</span>`; } };
     }});
-  if (+heatCfg().v >= 2){ PROG.err = ''; PROG.tried = 0; heatSync(true); } else heatAfter();
+  if (+heatCfg().v >= 2){ PROG.err = ''; PROG.tried = 0; heatSync(true); if (S.ui.ws === 'data') renderData(); } else heatAfter();
 }
 // The problem as this student saw it: the same question, seed, g and class level as their practice page
 function flagVersionHTML(r){
@@ -496,7 +580,7 @@ function flagNoteHTML(q){
   return `<div class="warn-box m-0 flag-ed"><div class="flex items-start gap-2"><span class="flag-ed-i">${ico('flag', 16)}</span><div class="grid gap-1 min-w-0"><b>${rs.length === 1 ? 'A student reported a mistake in this problem' : `${rs.length} reports of a mistake in this problem`}</b><span>${rs.length === 1 ? 'In' : 'Latest: in'} ${FLAG_WHERE[last.w]}${note ? `: “${esc(note)}”` : '.'}</span></div></div><div class="flex gap-2 flex-wrap mt-2"><button class="btn sm" data-act="flag-go" data-id="${esc(q.id)}">See the report${rs.length === 1 ? '' : 's'}</button><button class="btn sm" data-act="flag-fix-q" data-id="${esc(q.id)}">Mark fixed</button></div></div>`;
 }
 Object.assign(ACT, {
-  'flag-update':() => flagUpdateDialog(),
+  'flag-update':b => flagUpdateDialog(b && b.dataset && b.dataset.v || ''),
   'flag-show':b => { S.ui.fshow = b.dataset.v; renderData(); },
   'flag-only':b => { S.ui.fq = b.dataset.id || ''; renderData(); },
   'flag-go':b => flagGo(b.dataset.id || ''),
@@ -538,14 +622,15 @@ function progPerHTML(){
 async function progFetch(){
   const url = heatURL(); if (!url || PROG.busy) return false; PROG.busy = true; PROG.tried = Date.now();
   try {
-    let j = await heatFetch(url, Object.assign({a:'p'}, PROG.set ? {set:PROG.set} : {}));
+    let j = await heatRead(url, Object.assign({a:'p'}, PROG.set ? {set:PROG.set} : {}));
     const v = Math.max(1, Math.floor(+j.v) || 1), h = heatCfg(); if (h.v !== v){ h.v = v; saveSoon(); }
-    if (v < 2 || !Array.isArray(j.pages)) PROG.err = 'old';
+    if (heatLocked(j)){ PROG.err = 'key'; h.err = heatKeyErr(); }
+    else if (v < 2 || !Array.isArray(j.pages)) PROG.err = 'old';
     else {
       PROG.pages = progPages(j.pages);
       // a page you just made has no students yet: keep it picked
       if (PROG.set && PROG.set === PROG.want && !PROG.pages.some(x => x.id === PROG.set)) PROG.pages.unshift({id:PROG.set, t:progTitle(PROG.set), n:0, at:''});
-      if (PROG.pages.length && !PROG.pages.some(x => x.id === PROG.set)){ PROG.set = PROG.pages[0].id; j = await heatFetch(url, {a:'p', set:PROG.set}); }
+      if (PROG.pages.length && !PROG.pages.some(x => x.id === PROG.set)){ PROG.set = PROG.pages[0].id; j = await heatRead(url, {a:'p', set:PROG.set}); }
       PROG.rows = progClean(j.progress); PROG.now = j.now || new Date().toISOString(); PROG.at = new Date().toISOString(); PROG.err = '';
     }
   } catch (e){ PROG.err = /claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? 'This preview window can’t reach your ratings sheet. Open PhysGen on your GitHub site to see live progress.' : 'Couldn’t reach your ratings sheet just now. PhysGen tries again in 20 seconds.'; }
@@ -558,9 +643,10 @@ const progActive = r => progAge(r.at) < 150;
 const progOf = r => r.md === 'assign' && r.gn ? {a:Math.min(r.g, r.gn), b:r.gn} : {a:r.w, b:r.n};
 function progStatusHTML(){
   if (!heatURL()) return '<b>No ratings sheet yet</b><span class="help">Live progress goes through your ratings sheet, the same one that collects heat ratings.</span><button class="btn primary sm" data-act="heat-setup">Set up the ratings sheet…</button>';
+  if (PROG.err === 'key') return heatLockHTML();
   if (PROG.err === 'old' || +heatCfg().v === 1) return '<b>Your ratings sheet needs a one-time update</b><span class="help">Live progress needs the new version of the sheet’s script. It takes about 2 minutes, and the web address stays the same.</span><button class="btn primary sm" data-act="flag-update">Update the sheet…</button>';
   if (PROG.err) return `<b>Not live right now</b><span class="help tx-bad">${esc(PROG.err)}</span><div><button class="btn sm" data-act="prog-refresh">Try again</button></div>`;
-  return `<div class="flex items-center gap-2"><span class="pg-live${PROG.at ? '' : ' wait'}" aria-hidden="true"></span><b>Live</b><span class="help">${PROG.at ? 'updated ' + new Date(PROG.at).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit', second:'2-digit'}) : 'loading…'}</span></div><span class="help">Refreshes every 20 seconds while this screen is open.</span><div><button class="btn sm" data-act="prog-refresh">Refresh now</button></div>`;
+  return `${heatLockHTML()}<div class="flex items-center gap-2"><span class="pg-live${PROG.at ? '' : ' wait'}" aria-hidden="true"></span><b>Live</b><span class="help">${PROG.at ? 'updated ' + new Date(PROG.at).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit', second:'2-digit'}) : 'loading…'}</span></div><span class="help">Refreshes every 20 seconds while this screen is open.</span><div><button class="btn sm" data-act="prog-refresh">Refresh now</button></div>`;
 }
 function progSideHTML(){
   const pages = PROG.pages;
@@ -576,6 +662,8 @@ const progStack = c => { const n = c.f + c.r + c.s + c.k; return n ? `<div class
 function progMainHTML(){
   const url = heatURL(), tint = ['#34d399', '#059669'];
   if (!url) return emptyState('users', 'See students’ progress live', 'Set up a ratings sheet first. Then turn on “Show me each student’s progress live” when you make a practice page, and students show up here as they work.', '<button class="btn primary" data-act="heat-setup">Set up the ratings sheet…</button>', tint);
+  if (PROG.err === 'key' && !heatReadKey()) return emptyState('users', 'Waiting for your teacher key', 'This computer doesn’t have the key that lets PhysGen read your students’ progress yet. If you’re signed in, it comes from your other computer on the next sync, in about a minute. Or open PhysGen on the computer you updated the sheet from.', '<button class="btn primary" data-act="prog-refresh">Check again</button>', tint);
+  if (PROG.err === 'key') return emptyState('users', 'Update your sheet script', 'Your sheet’s script has a different teacher key from this computer’s, so PhysGen can’t read your students’ progress. Paste the code into the sheet again to fix it.', '<button class="btn primary" data-act="flag-update" data-v="key">Update your sheet script…</button>', tint);
   if (PROG.err === 'old' || +heatCfg().v === 1) return emptyState('users', 'One quick update first', 'Live progress needs the new version of your ratings sheet’s script. Updating takes about 2 minutes, and the sheet’s web address stays the same, so links you already shared keep working.', '<button class="btn primary" data-act="flag-update">Update the sheet…</button>', tint);
   if (!PROG.at) return PROG.err ? emptyState('users', 'Not live right now', esc(PROG.err), '<button class="btn primary" data-act="prog-refresh">Try again</button>', tint) : '<p class="help m-0">Loading live progress…</p>';
   if (!PROG.pages.length) return emptyState('users', 'No live progress yet', 'Make a practice page with “Show me each student’s progress live” turned on, and share its link. Students show up here as soon as they type their name and start.', '<button class="btn primary" data-act="practice">Make a practice page…</button>', tint);

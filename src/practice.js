@@ -977,6 +977,7 @@ const PL_ID_ = /^[a-z0-9]{8,24}$/, PL_D_ = /^[\w-]+$/;
 function plinkPut_(d){
   const id = String(d.id || ''), data = String(d.d || '');
   if (!PL_ID_.test(id) || !data || data.length > 4000000 || !PL_D_.test(data)) return {ok:false, why:'bad'};
+  if (!keyOk_(d.rk)) return {ok:false, why:'key'}; // only the teacher saves a page (a student opens one by its id)
   const lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     const s = sheet_(PLINK, PLHEAD), n = s.getLastRow();
@@ -1002,9 +1003,14 @@ function plLink(id, url){ const m = String(url).match(/^https:\/\/script\.google
 async function plShort(code, title){
   const url = heatURL(); if (!url) return {need:'setup'};
   const v = await busVersion(url); if (v < PL_NEED) return {need:'update', v, url};
-  const id = plId(code);
-  try { await busPost(url, {app:'physgen', a:'plink', id, d:code, title:String(title || '').slice(0, 120)}); } catch {}
+  const id = plId(code), noKey = {need:'key', err:'This computer doesn’t have your teacher key yet. It comes from the computer you updated the sheet from, on the next sync. Try again in a minute.'};
+  // a v6 sheet saves only with the teacher key; send each key this computer has (the settings' and this browser's copy)
+  const keys = [...new Set([heatMetaKey(), heatLocalKey()].filter(Boolean))];
+  if (v >= HEAT_LOCK_V && !keys.length) return noKey;
+  for (const rk of (keys.length ? keys : [''])) try { await busPost(url, {app:'physgen', a:'plink', id, d:code, title:String(title || '').slice(0, 120), rk}); } catch {}
   for (let i = 0; i < 8; i++){ await new Promise(r => setTimeout(r, i ? 1500 : 700)); try { const j = await busGet(url, {a:'pl', id}); if (j && j.ok && j.d === code) return {link:plLink(id, url)}; } catch {} }
+  // not saved: the post can't be read back (no-cors), so ask the sheet whether it refuses this computer's key
+  if (v >= HEAT_LOCK_V) try { if (heatLocked(await heatRead(url))) return keys.length ? {need:'key', upd:true, err:'Your sheet’s script has a different teacher key from this computer’s. Update your sheet script, then try again.'} : noKey; } catch {}
   return {err:'The sheet didn’t save it. Check your internet connection and try again.'};
 }
 // The student's side: a short link fetches the page from the teacher's sheet; a full link already holds it
@@ -1015,7 +1021,7 @@ async function plOpen(h, rootEl){
   for (let i = 0; i < 3; i++){ try { const j = await busGet(url, {a:'pl', id:m[1]}); if (j && j.ok && j.d) return j.d; if (j && j.why === 'gone') break; } catch {} await new Promise(r => setTimeout(r, 1200)); }
   throw new Error('gone');
 }
-const plFixHTML = w => !w ? '' : `<div class="ok-box pp-fix flex flex-wrap items-center gap-2"><span class="flex-1"><b>Or get a short link that fits.</b> ${w.need === 'setup' ? 'PhysGen keeps the problems in a Google Sheet you own, and the link only names them. Setting up the sheet takes about 5 minutes, once, and it also gives you ratings, mistake reports and live progress.' : w.need === 'update' ? 'Your Google Sheet can keep the problems so the link only names them. Its script needs a 2-minute update first.' : esc(w.err || 'The sheet didn’t answer.')}</span><button class="btn primary sm" data-mi-v="short">${w.need === 'setup' ? 'Set up the sheet' : w.need === 'update' ? 'Update the sheet' : 'Try again'}</button></div>`;
+const plFixHTML = w => !w ? '' : `<div class="ok-box pp-fix flex flex-wrap items-center gap-2"><span class="flex-1"><b>Or get a short link that fits.</b> ${w.need === 'setup' ? 'PhysGen keeps the problems in a Google Sheet you own, and the link only names them. Setting up the sheet takes about 5 minutes, once, and it also gives you ratings, mistake reports and live progress.' : w.need === 'update' ? 'Your Google Sheet can keep the problems so the link only names them. Its script needs a 2-minute update first.' : esc(w.err || 'The sheet didn’t answer.')}</span><button class="btn primary sm" data-mi-v="short">${w.need === 'setup' ? 'Set up the sheet' : w.need === 'update' || w.upd ? 'Update the sheet' : 'Try again'}</button></div>`;
 const plNote = (len) => `<span class="pp-fit">${ico('check', 15)} Short link: the problems are kept in your Google Sheet, so it fits in Google Classroom however many you pick (${len.toLocaleString()} characters).</span>`;
 // What to tell the teacher when a link is over that limit
 const gcFitNote = len => `<span class="pp-fit">${ico('check', 15)} ${len.toLocaleString()} characters. Fits in Google Classroom, which takes links up to 2,024.</span>`;
@@ -1355,7 +1361,7 @@ async function practiceDialog(units, edit){
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = async () => { const v = b.dataset.miV;
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
       if (v === 'try') window.open(link, '_blank');
-      if (v === 'short'){ const w = shortWhy || {}; if (w.need === 'setup'){ if (!await heatSetupDialog()) return; } else if (w.need === 'update'){ await busUpdateDialog(w.url, w.v, PL_NEED, 'short practice links'); }
+      if (v === 'short'){ const w = shortWhy || {}; if (w.need === 'setup'){ if (!await heatSetupDialog()) return; } else if (w.need === 'update'){ await busUpdateDialog(w.url, w.v, PL_NEED, 'short practice links'); } else if (w.upd){ await flagUpdateDialog('key'); }
         b.disabled = true; b.textContent = 'Making the short link…'; const big = await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o))), s = await plShort(big, r.title); b.disabled = false; b.textContent = 'Make a short link';
         if (s.link){ link = s.link; short = true; const t = $('#pp-link', root); if (t) t.value = link; $$('#pp-link ~ .pp-fit', root).forEach(x => x.remove()); const ln = $('.pp-long', root), fx = $('.pp-fix', root); if (ln) ln.outerHTML = plNote(link.length); if (fx) fx.remove(); toast('Short link ready. It fits in Google Classroom.', 'success'); }
         else { shortWhy = s; toast(s.err || (s.need === 'update' ? 'The sheet still needs the update. Follow the steps, then try again.' : 'Set up your Google Sheet first'), 'error'); } }
@@ -1414,7 +1420,7 @@ async function missedPracticeDialog(v, sts){
   await modal({title:'Practice links for missed questions', wide:true, body:`<p class="m-0 help">Each link has only the questions that student missed, with new numbers each time. Paste a student’s link into a private comment on their Google Classroom work. Students with the same misses share a link.</p>
     <div class="mpl-wrap"><table class="mpl"><thead><tr><th scope="col">Student</th><th scope="col">Missed</th><th scope="col">Link</th></tr></thead><tbody>${need.map((r, i) => `<tr><th scope="row">${esc(r.name)}</th><td>${r.nums.length} <span class="help">(${esc(r.nums.slice(0, 8).join(', '))}${r.nums.length > 8 ? '…' : ''})</span></td><td>${r.link ? `<button class="btn sm" data-mpl="${i}">Copy link</button>` : '<span class="help">Too long. Set up your Google Sheet for short links.</span>'}</td></tr>`).join('')}</tbody></table></div>
     ${skipped.length ? `<p class="help m-0">${skipped.length} student${skipped.length === 1 ? '' : 's'} missed nothing that can be practiced online: ${esc(skipped.map(r => r.name).slice(0, 12).join(', '))}${skipped.length > 12 ? '…' : ''}.</p>` : ''}
-    ${bad.length && shortFail ? `<p class="help m-0">${bad.length} link${bad.length === 1 ? ' was' : 's were'} too long for Google Classroom. ${shortFail.need === 'update' ? 'Update your Google Sheet script to make short links.' : 'Set up your Google Sheet to make short links.'}</p>` : ''}`,
+    ${bad.length && shortFail ? `<p class="help m-0">${bad.length} link${bad.length === 1 ? ' was' : 's were'} too long for Google Classroom. ${shortFail.need === 'update' ? 'Update your Google Sheet script to make short links.' : shortFail.need === 'key' ? esc(shortFail.err) : 'Set up your Google Sheet to make short links.'}</p>` : ''}`,
     actions:[{label:'Copy all (name and link)', run:async () => { toast(await copyText(tsv) ? 'Copied. Paste into a spreadsheet for two columns' : 'Copy failed', 'success'); return false; }}, {label:'Done', kind:'primary', value:true}],
     onOpen:root => root.addEventListener('click', async e => { const b = e.target.closest('[data-mpl]'); if (!b) return; const r = need[+b.dataset.mpl]; if (await copyText(r.link)){ b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1400); } })});
 }

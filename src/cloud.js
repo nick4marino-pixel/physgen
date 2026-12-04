@@ -108,7 +108,7 @@ async function csDrop(url, body){
 /* ---------- the work that syncs ---------- */
 // Settings that belong to the teacher, not to one computer. AI keys, Drive, and this computer's own choices stay here.
 const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen', 'courses', 'courseUnits', 'perCourse', 'courseRef', 'courseNames', 'unitBy', 'homeCourse', 'drafts', 'draftId', 'teamSpace'];
-const CS_HEAT = ['url', 'use', 'min', 'v', 'fixed'];
+const CS_HEAT = ['url', 'use', 'min', 'v', 'fixed', 'rk', 'rkAt'];
 const CS_UNION = ['tbSeen', 'tbImg'], CS_MAX = ['dgSeeded', 'steels', 'gAsis'];
 function csPickMeta(m){
   const o = {}; m = isObj(m) ? m : {};
@@ -194,7 +194,8 @@ function csMerge(L, R, B, preferR){
       new Set([...Object.keys(lv), ...Object.keys(rv)]).forEach(k => { const l = lv[k], r = rv[k];
         if (s === 'meta' && CS_UNION.includes(k) && (Array.isArray(l) || Array.isArray(r))){ o[k] = [...new Set([...(Array.isArray(l) ? l : []), ...(Array.isArray(r) ? r : [])])]; return; }
         if (s === 'meta' && CS_MAX.includes(k) && (l !== undefined || r !== undefined)){ o[k] = Math.max(+l || 0, +r || 0); return; }
-        const v = pick(l, r, l === undefined ? undefined : csHash(csJ(l)), r === undefined ? undefined : csHash(csJ(r)), b['k:' + k], [s, k]);
+        let v = pick(l, r, l === undefined ? undefined : csHash(csJ(l)), r === undefined ? undefined : csHash(csJ(r)), b['k:' + k], [s, k]);
+        if (s === 'meta' && k === 'heat' && isObj(v)) v = csHeatKey(v, l, r);
         if (v !== undefined) o[k] = v; });
       M[s] = o;
     } else {
@@ -204,6 +205,14 @@ function csMerge(L, R, B, preferR){
     }
   });
   return Object.assign(out, {M});
+}
+// The sheet's teacher key rides in the heat settings, but must survive a merge that keeps the other side's settings:
+// a computer that hasn't got the key yet must not drop it. Of two keys, the one made or proven last wins.
+function csHeatKey(v, l, r){
+  const ok = h => isObj(h) && /^[a-f0-9]{32}$/.test(h.rk || ''), at = h => String(h.rkAt || '');
+  const best = [v, l, r].filter(ok).reduce((a, h) => !a || at(h) > at(a) ? h : a, null);
+  if (!best || (best.rk === v.rk && at(best) === at(v))) return v;
+  const o = Object.assign({}, v, {rk:best.rk}); if (best.rkAt) o.rkAt = best.rkAt; else delete o.rkAt; return o;
 }
 // Put merged work into the running app
 function csApply(M, L){
@@ -218,7 +227,7 @@ function csApply(M, L){
   if (S.ui.libId && !S.history.some(h => h.id === S.ui.libId)) S.ui.libId = null;
   S.dirty = true; S.statsDirty = true; TABS.redraw = 1;
   saveNow(); tabsRedraw();
-  if (heatURL() && heatURL() !== hadUrl) setTimeout(() => heatSync(true), 500);
+  if (heatURL() && (heatURL() !== hadUrl || (heatCfg().err === HEAT_NOKEY_ERR && heatReadKey()))) setTimeout(() => { if (typeof PROG !== 'undefined') PROG.err = ''; heatSync(true); }, 500); // the teacher key just came over
   return got;
 }
 // What this computer has, in a cheap fingerprint, to tell whether anything changed since the last sync
