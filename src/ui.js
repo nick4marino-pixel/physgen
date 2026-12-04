@@ -856,6 +856,7 @@ function lookHTML(){
     <p class="help m-0 pl-6">Box points you hide still show in gray on the preview, so you can see them while you edit.</p>
     ${CCHK('vis.totalPoints', v.totalPoints, 'Total test points')}
     ${CCHK('vis.version', v.version, 'Test version letter')}
+    ${v.version ? `<label class="fld pl-6"><span class="fld-l">Show it</span>${CSEL('vis.verAt', v.verAt || 'foot', [['foot', 'Small, in the page footer'], ['title', 'In the title too']], 'class="inp"')}</label>` : ''}
     ${CCHK('vis.ansLines', v.ansLines, 'Answer line after each part of a calculation')}
     ${CCHK('vis.noUnits', v.noUnits !== false, 'With answer lines, leave the units off (students write them)')}
     <span class="fld-l mt-2">Answer key shows</span>
@@ -943,7 +944,7 @@ function markTallForPrint(){
       const had = paper.classList.contains('sheet'); paper.classList.add('sheet', 'measuring');
       const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;top:0;left:0;height:calc(var(--ph) - var(--pm) * 2 - .15in)';
       paper.appendChild(probe); const H = probe.offsetHeight; paper.removeChild(probe);
-      if (H > 150) $$('.q', paper).forEach(q => { const h = q.getBoundingClientRect().height; if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) q.classList.add('q-tall'); }); // a multi-part problem over half a page may break between parts, as on the preview
+      if (H > 150) $$('.q', paper).forEach(q => { const h = q.getBoundingClientRect().height; if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) { q.classList.add('q-tall'); const p0 = q.querySelector(':scope > .q-body > .qpart'); if (p0 && p0.getBoundingClientRect().bottom - q.getBoundingClientRect().top > H - 12) q.classList.add('q-free0'); } }); // a multi-part problem over half a page may break between parts, as on the preview
       paper.classList.remove('measuring'); if (!had) paper.classList.remove('sheet'); });
   } catch {}
   if (st == null) root.removeAttribute('style'); else root.setAttribute('style', st);

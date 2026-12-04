@@ -94,7 +94,10 @@ function drawElSVG(el, ctx){
     if (t === 'ellipse') h += `<ellipse cx="${DR(x + w / 2)}" cy="${DR(y + hh / 2)}" rx="${DR(w / 2)}" ry="${DR(hh / 2)}" fill="${esc(fill)}" ${S}/>`;
     else if (t === 'rect') h += `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="${n(el.rx, 0)}" fill="${esc(fill)}" ${S}/>`;
     else { const wr = Math.min(hh * 0.28, w * 0.14); h += `<rect x="${x}" y="${y}" width="${w}" height="${DR(hh - wr)}" rx="4" fill="${esc(fill)}" ${S}/><circle cx="${DR(x + w * 0.24)}" cy="${DR(y + hh - wr)}" r="${DR(wr)}" fill="#fff" ${S}/><circle cx="${DR(x + w * 0.76)}" cy="${DR(y + hh - wr)}" r="${DR(wr)}" fill="#fff" ${S}/>`; }
-    h += drawLabel(el, x + w / 2, y + (t === 'cart' ? hh * 0.4 : hh / 2) + n(el.lfs, 16) * 0.35, ctx);
+    const lfs = n(el.lfs, 16), lw = String(el.label ?? '').replace(/[_^{}\\]/g, '').trim().length * lfs * 0.55;
+    if (t === 'rect' && String(el.label ?? '').trim() && !el.rot && hh < lfs + 2) h += drawLabel(Object.assign({}, el, {lcolor:el.lcolor || DRAW_INK}), x + w + 6, y + hh / 2 + lfs * 0.35, ctx, 'start'); // too thin to hold its label (a scale plate): write it beside the block
+    else { const fs2 = t === 'rect' && lw > w - 4 && !el.rot ? Math.max(10, Math.floor(lfs * (w - 4) / lw)) : lfs; // a label wider than its block gets smaller type
+      h += drawLabel(fs2 === lfs ? el : Object.assign({}, el, {lfs:fs2}), x + w / 2, y + (t === 'cart' ? hh * 0.4 : hh / 2) + fs2 * 0.35, ctx); }
   } else if (t === 'line' || t === 'rope'){
     let x1 = n(el.x1, 0), y1 = n(el.y1, 0), x2 = n(el.x2, 0), y2 = n(el.y2, 0);
     const [ex, ey] = el.a1 ? drawShort(x1, y1, x2, y2, hs * 0.8) : [x2, y2], [sx, sy] = el.a0 ? drawShort(x2, y2, x1, y1, hs * 0.8) : [x1, y1];
@@ -265,15 +268,36 @@ function drawFlipSVG(svg){
   });
   return `${m[0]}<g transform="matrix(-1 0 0 1 ${DR(2 * X0 + W)} 0)">${body}</g></svg>`;
 }
+// Masses hanging from a pulley that overlap side to side (an Atwood machine drawn with blocks too wide): narrow each about its own
+// center, so its rope still meets it, until there is a clear gap. Only for drawings with a pulley; the saved drawing is not changed.
+function drawUnstack(els){
+  if (!els.some(e => e.t === 'pulley')) return els;
+  const num = v => typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && isFinite(+v));
+  const out = els.map(e => e.t === 'rect' && !e.rot && String(e.label ?? '').trim() && ['x', 'y', 'w', 'h'].every(k => num(e[k])) ? Object.assign({}, e, {x:+e.x, y:+e.y, w:+e.w, h:+e.h}) : e);
+  const bl = out.filter((e, i) => e !== els[i]);
+  for (let i = 0; i < bl.length; i++) for (let j = i + 1; j < bl.length; j++){
+    let a = bl[i], b = bl[j]; if (a.x + a.w / 2 > b.x + b.w / 2){ const t = a; a = b; b = t; }
+    const ca = a.x + a.w / 2, cb = b.x + b.w / 2, gapNeed = 8;
+    const xo = a.x + a.w - b.x, yo = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    if (xo <= -gapNeed || yo <= 0 || cb - ca < 20) continue;
+    const half = (cb - ca - gapNeed) / 2; // the widest each can be
+    [a, b].forEach(e => { const c = e.x + e.w / 2; if (e.w / 2 > half){ e.w = 2 * half; e.x = c - half; } });
+  }
+  return out;
+}
 function drawingSVG(d, ctx, mode){
   if (!d) return '';
   const map = {}; (d.els || []).forEach(e => { map[e.id] = e; }); ctx = Object.assign({}, ctx || {}, {els:map, mode:mode || (ctx && ctx.mode) || ''}); DRAW_CTX = ctx;
   let W = drawNum(d.w, 400), H = drawNum(d.h, 260), X0 = 0, Y0 = 0;
-  const els = (d.els || []).filter(e => !e.hidden && !(mode === 'exam' && e.show === 'key') && !(mode === 'key' && e.show === 'exam') && drawLvlOk(e, ctx));
+  const els = drawUnstack((d.els || []).filter(e => !e.hidden && !(mode === 'exam' && e.show === 'key') && !(mode === 'key' && e.show === 'exam') && drawLvlOk(e, ctx)));
   if (d.fit && els.length){ // shrink-wrap around what is drawn, so numbers that change the size still fit
     const bs = (d.els || []).filter(e => !e.hidden).map(drawBox), pad = drawNum(d.pad, 46);
     X0 = Math.floor(Math.min(...bs.map(b => b.x)) - pad); Y0 = Math.floor(Math.min(...bs.map(b => b.y)) - pad);
     W = Math.ceil(Math.max(...bs.map(b => b.x + b.w)) + pad) - X0; H = Math.ceil(Math.max(...bs.map(b => b.y + b.h)) + pad) - Y0; }
+  else if (els.length && !(ctx && ctx.edit) && els.some(e => e.t === 'pulley')){ // a pulley machine drawn small in a wide canvas: frame what is drawn, so it prints bigger
+    const bs = els.map(drawBox), pad = 30, x0 = Math.min(...bs.map(b => b.x)) - pad, x1 = Math.max(...bs.map(b => b.x + b.w)) + pad;
+    const y0 = Math.min(...bs.map(b => b.y)) - pad, y1 = Math.max(...bs.map(b => b.y + b.h)) + pad, k = Math.max((x1 - x0) / W, (y1 - y0) / H, 1 / 1.8); // zoom in, same shape, at most 1.8×
+    if (k < 0.85){ const w2 = W * k, h2 = H * k; X0 = Math.round((x0 + x1) / 2 - w2 / 2); Y0 = Math.round((y0 + y1) / 2 - h2 / 2); W = Math.round(w2); H = Math.round(h2); } }
   return `<svg viewBox="${X0} ${Y0} ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}"${ctx && ctx.edit ? '' : ` role="img" aria-label="${esc(d.alt || drawDescribe(d, ctx, mode) || d.name || 'Diagram')}"`}>${d.bg && d.bg !== 'none' ? `<rect x="${X0}" y="${Y0}" width="${W}" height="${H}" fill="${esc(d.bg)}"/>` : ''}${els.map(e => drawElWrap(e, ctx)).join('')}</svg>`;
 }
 /* ---------- Physics generators: ray diagrams, field lines, projectile paths, magnetism and more ----------

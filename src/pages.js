@@ -55,7 +55,8 @@ function paginatePaper(paper){
     if (top0 == null) top0 = b.top;
     // keep a heading with the block after it
     let end = b.bot;
-    if (b.head){ let k = i, nb; while ((nb = nextReal(k)) && !nb.forced){ end = Math.max(end, nb.bot); if (!nb.head) break; k = blocks.indexOf(nb); } }
+    if (b.head){ let k = i, nb; while ((nb = nextReal(k)) && !nb.forced){ end = Math.max(end, nb.bot); if (!nb.head) break; k = blocks.indexOf(nb); }
+      if (end - b.top > H + 1) end = b.bot; } // the question, picture and part (a) can't share one page: let part (a) start the next
     if (end - top0 > H + 1 && cur.some(x => x.h)){ cur = []; pages.push(cur); top0 = b.top; }
     cur.push(b);
     if (b.bot - top0 > H + 1) over.add(pages.length - 1);
