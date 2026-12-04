@@ -1666,8 +1666,12 @@ async function gradebookDialog(){
 async function rubricDialog(ri, num){
   const v = gradeVer(), bk = gradeBook(), st = bk.students[ri], it = gradeItems(v).find(x => x.num === num); if (!st || !it) return;
   let steps = it.boxRubric ? it.boxRubric.steps.map(x => ({html:x.html, pts:x.pts})) : it.rubric.length ? it.rubric.map(x => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts})) : it.type === 'numerical' ? it.parts.map((p, i) => ({html:`(${esc(p.label)}) ${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')}`, pts:Math.round(partShare(it)[i] * 100) / 100})) : [];
+  // a part printed with step-by-step boxes is scored by its steps, the same ones Grade papers uses. A paper scored before
+  // work steps counted keeps its old rows: Grade papers' record says which parts, and ticks saved here have one per row.
+  let had = st.steps[num] || [];
+  if (typeof bxSteps === 'function' && !it.boxRubric && !it.rubric.length && it.type === 'numerical'){
+    const rec = st.bx && isObj(st.bx[num]) ? bxGet(st, it) : null, lay = rec || (had.length && had.length === bxSteps(it, true).length ? true : null), bs = bxSteps(it, lay); if (rec) had = (st.steps || {})[num] || []; if (bs.some(x => x.work)) steps = bs.map(x => { const p = it.parts[x.pi]; return {html:`(${esc(p.label)}) ${x.only ? (p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')) : esc(x.label)}`, pts:x.pts}; }); }
   const sum = steps.reduce((a, x) => a + x.pts, 0); if (sum && Math.abs(sum - it.points) > 1e-9) steps = steps.map(x => Object.assign(x, {pts:Math.round(x.pts * it.points / sum * 100) / 100}));
-  const had = st.steps[num] || [];
   const r = await modal({title:`${st.name || 'Student'}, question ${num}`,
     body:`<p class="help">${esc(it.title)} · worth ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}. Tick what the student earned.</p>${steps.length ? `<div class="grid gap-1">${steps.map((x, i) => `<label class="tog items-start"><input type="checkbox" class="rd-c" data-pts="${x.pts}"${had[i] ? ' checked' : ''}><span class="flex-1">${x.html}</span><b>${fmtNum(x.pts)}</b></label>`).join('')}</div>` : ''}<label class="fld mt-3"><span class="fld-l">Or type the points</span><input class="inp" type="number" step="any" min="0" max="${it.points}" id="rd-pts" value="${st.over[num] ?? ''}"></label>`,
     onOpen:root => { $$('.rd-c', root).forEach(c => c.addEventListener('change', () => { $('#rd-pts', root).value = $$('.rd-c', root).filter(x => x.checked).reduce((a, x) => a + (+x.dataset.pts), 0); })); },

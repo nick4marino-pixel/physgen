@@ -5,20 +5,52 @@
    total goes into st.over, so every other part of Grading (table, analysis, exports) uses it as is. */
 function bxState(){ return BX; } // for tests
 const BX = {open:false, mode:'paper', hide:false, groups:[], cur:null, num:1, box:0, qi:0, prev:null, ro:''};
-const BX_REASONS0 = [
-  {t:'Missing or wrong units', p:0.5}, {t:'Math or rounding slip', p:0.5}, {t:'Sign or direction error', p:0.5},
-  {t:'Wrong equation', p:1}, {t:'Missing a force on the diagram', p:0.5}, {t:'Used mg for the normal force', p:1}];
-const bxReasons = () => Array.isArray(S.meta.bxReasons) && S.meta.bxReasons.length ? S.meta.bxReasons : BX_REASONS0;
+/* Quick reasons for lost points, by the question's unit. The teacher can edit each list (Edit… on any box). */
+const BX_REASON_SETS = {
+  energy:{name:'Work & Energy', list:[
+    {t:'Left out ½ or the square', p:0.5}, {t:'Wrong height or Δh', p:0.5}, {t:'Left out energy lost to friction', p:1},
+    {t:'Used sin instead of cos', p:0.5}, {t:'Sign of work wrong', p:0.5}, {t:'Missing or wrong units', p:0.5}, {t:'Math or rounding slip', p:0.5}]},
+  forces:{name:'Forces & Dynamics', list:[
+    {t:'Missing or wrong units', p:0.5}, {t:'Math or rounding slip', p:0.5}, {t:'Sign or direction error', p:0.5},
+    {t:'Wrong equation', p:1}, {t:'Missing a force on the diagram', p:0.5}, {t:'Used mg for the normal force', p:1}]},
+  general:{name:'other units', list:[
+    {t:'Missing or wrong units', p:0.5}, {t:'Math or rounding slip', p:0.5}, {t:'Sign or direction error', p:0.5},
+    {t:'Wrong equation', p:1}, {t:'Wrong number substituted', p:0.5}]}};
+function bxReasonSet(it){
+  const t = String(it && it.topic || '');
+  if (/work|energy|power/i.test(t) && !/thermal|thermo/i.test(t)) return 'energy';
+  if (/force|dynamic|newton/i.test(t)) return 'forces';
+  return 'general';
+}
+// The teacher's own list for the set, else an older single list (it was the forces list, so not for energy), else the starting list
+function bxReasons(it){
+  const k = bxReasonSet(it), by = isObj(S.meta.bxReasonsBy) ? S.meta.bxReasonsBy : {};
+  if (Array.isArray(by[k]) && by[k].length) return by[k];
+  if (k !== 'energy' && Array.isArray(S.meta.bxReasons) && S.meta.bxReasons.length) return S.meta.bxReasons;
+  return BX_REASON_SETS[k].list;
+}
 const bxR2 = x => Math.round(x * 100) / 100;
 const bxTxt = h => String(h || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"').trim();
 
-// The boxes (rubric steps) a question is graded by: its work boxes with points, else its rubric, else one row per part
-function bxSteps(it){
+/* The boxes (rubric steps) a question is graded by: its work boxes with points, else its rubric, else for each part
+   its printed work steps (Givens, Unknown and equation, Substitute and solve...) and its answer, else one row per part.
+   Each step has a key ('0:eq' = part (a), equation) so scores follow the step when the layout or points change.
+   lay: a student's record (its parts scored before work steps counted keep the old answer-only row, r.old),
+   or true for that old layout on every part. */
+function bxSteps(it, lay){
+  const legacy = lay === true, oldParts = lay && Array.isArray(lay.old) ? lay.old : [];
   let steps;
-  if (it.boxRubric) steps = it.boxRubric.steps.map(x => ({html:x.html, pts:+x.pts || 0, pi:x.pi}));
-  else if (it.rubric && it.rubric.length) steps = it.rubric.map(x => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts, pi:-1}));
-  else if (it.type === 'numerical' && it.parts && it.parts.length) steps = it.parts.map((p, i) => ({html:`(${esc(p.label)}) Answer`, pts:bxR2(partShare(it)[i]), pi:i, only:true}));
-  else steps = [{html:'Whole question', pts:+it.points || 0, pi:-1}];
+  if (it.boxRubric) steps = it.boxRubric.steps.map(x => ({html:x.html, pts:+x.pts || 0, pi:x.pi, key:`${x.pi}:b.${x.k}`}));
+  else if (it.rubric && it.rubric.length) steps = it.rubric.map((x, i) => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts, pi:-1, key:`-1:r${i}`}));
+  else if (it.type === 'numerical' && it.parts && it.parts.length){
+    const share = partShare(it), boxes = bxPartBoxes(it);
+    steps = it.parts.flatMap((p, i) => { const P = bxR2(share[i]), W = legacy || oldParts.includes(i) ? null : bxWorkOf(p, boxes[i]);
+      if (!W) return [{html:`(${esc(p.label)}) Answer`, pts:P, pi:i, only:true, key:`${i}:ans`}];
+      const L = W.groups.map(g => ({html:esc(g.label), pts:0, pi:i, kind:g.kind, work:true, key:`${i}:${g.key}`})).concat({html:`(${esc(p.label)}) ${esc(W.ans)}`, pts:0, pi:i, only:true, kind:'Final answer and units', key:`${i}:ans`});
+      bxSplitPts(it, L, P).forEach((x, j) => { L[j].pts = x; });
+      return L.filter(x => x.pts > 0 || x.only); }); // a 0-point step is not shown; its score waits in r.hid (bxSync)
+  }
+  else steps = [{html:'Whole question', pts:+it.points || 0, pi:-1, key:'-1:w', kind:'Whole question'}];
   const sum = steps.reduce((a, x) => a + x.pts, 0);
   if (sum > 0 && Math.abs(sum - it.points) > 1e-9) steps.forEach(x => { x.pts = bxR2(x.pts * it.points / sum); });
   if (!(sum > 0) && steps.length) steps.forEach(x => { x.pts = bxR2(it.points / steps.length); });
@@ -27,14 +59,48 @@ function bxSteps(it){
     x.fin = !!(p && p.kind === 'calc' && isFinite(p.value) && (x.only || /final|answer/i.test(x.label))); });
   return steps;
 }
+// The work boxes printed for each part: its own, or the question's boxes under every calculation part
+function bxPartBoxes(it){
+  const parts = it.parts || [];
+  return parts.map((p, i) => it.partBoxes ? (it.partBoxes[i] || []) : p.kind === 'calc' ? (it.boxes || []) : []);
+}
+/* A calculation part printed with step-by-step boxes (two or more kinds of work besides the answer line):
+   the boxes of one kind are scored together ("Unknown" and "Equation" are one step), and the answer is its own step */
+const BX_WORK_KEYS = {'Givens':'giv', 'Equation and setup':'eq', 'Picture or sketch':'pic', 'Free body diagram':'fbd', 'Substitution and math':'math', 'Explanation':'expl', 'Other':'other'};
+function bxWorkOf(p, boxes){
+  if (!p || p.kind !== 'calc' || !isFinite(p.value) || !(boxes || []).length) return null;
+  const groups = [], low = s => s.charAt(0).toLowerCase() + s.slice(1); let ans = '';
+  boxes.forEach(b => { const lab = String(b.label || BOX_KINDS[b.kind] || '').trim() || BOX_KINDS[b.kind] || 'Work', k0 = bxKind(lab), k = b.kind === 'answer' ? 'Final answer and units' : k0 !== 'Other' ? k0 : bxKind(BOX_KINDS[b.kind]);
+    if (k === 'Final answer and units'){ if (!ans) ans = lab; return; }
+    let g = groups.find(x => x.kind === k); if (!g){ g = {kind:k, key:BX_WORK_KEYS[k] || 'other', labs:[]}; groups.push(g); }
+    if (!g.labs.some(x => x.toLowerCase() === lab.toLowerCase())) g.labs.push(lab); });
+  if (groups.length < 2) return null;
+  groups.forEach(g => { g.label = g.labs[0] + g.labs.slice(1).map(x => ' and ' + low(x)).join(''); });
+  return {groups, ans:ans || 'Answer with units'};
+}
+/* Points for each step of a part (they add to the part's points). The teacher's split for this question when it fits,
+   else equal shares in half points (quarter points for small parts); leftovers go to the answer, then the math, then the equation. */
+function bxSplitOf(it){ const m = S.config && isObj(S.config.bxSplit) ? S.config.bxSplit : {}; return isObj(m[it.id]) ? m[it.id] : null; }
+function bxSplitPts(it, L, P){
+  const mine = bxSplitOf(it), have = mine && L.every(x => isFinite(+mine[x.key]) && +mine[x.key] >= 0) ? L.map(x => +mine[x.key]) : null;
+  if (have){ const t = have.reduce((a, x) => a + x, 0);
+    if (Math.abs(t - P) < 0.005) return have;
+    if (t > 0){ const out = have.map(x => bxR2(x * P / t)), ai = L.length - 1; out[ai] = bxR2(P - out.slice(0, ai).reduce((a, x) => a + x, 0)); if (out[ai] >= 0) return out; } }
+  const n = L.length, u = [0.5, 0.25].find(u => Math.abs(P / u - Math.round(P / u)) < 1e-9 && P / u >= n) || 0.01, units = Math.round(P / u);
+  const each = Math.floor(units / n), out = L.map(() => each); let left = units - each * n;
+  const pref = ['ans', 'math', 'eq', 'giv', 'fbd', 'pic', 'expl', 'other'], order = L.map((x, j) => j).sort((a, b) => pref.indexOf(L[a].key.split(':')[1]) - pref.indexOf(L[b].key.split(':')[1]));
+  for (let j = 0; left > 0; j = (j + 1) % n, left--) out[order[j]]++;
+  return out.map(x => bxR2(x * u));
+}
 // The kind of box, for the "where points were lost" report
 function bxKind(label){
   const s = String(label || '').toLowerCase();
-  if (/free.?body|fbd|diagram|force chart/.test(s)) return 'Free body diagram';
+  if (/free.?body|fbd|force chart/.test(s)) return 'Free body diagram';
   if (/given/.test(s)) return 'Givens';
   if (/unknown|equation|formula/.test(s)) return 'Equation and setup';
-  if (/substitut|solve|show work|^work|work$/.test(s)) return 'Substitution and math';
+  if (/substitut|solve|show work|^work|work$|work /.test(s)) return 'Substitution and math';
   if (/final|answer/.test(s)) return 'Final answer and units';
+  if (/picture|diagram|sketch|graph/.test(s)) return 'Picture or sketch';
   if (/explain|explanation|reason|why/.test(s)) return 'Explanation';
   return 'Other';
 }
@@ -111,10 +177,41 @@ function bxNames(ro){
 }
 
 /* ----- Scores ----- */
-function bxRec(st, num){ st.bx = isObj(st.bx) ? st.bx : {}; const r = st.bx[num] = isObj(st.bx[num]) ? st.bx[num] : {}; r.s = Array.isArray(r.s) ? r.s : []; r.why = isObj(r.why) ? r.why : {}; r.ans = isObj(r.ans) ? r.ans : {}; return r; }
+function bxRec(st, it){ st.bx = isObj(st.bx) ? st.bx : {}; const num = it.num, r = st.bx[num] = isObj(st.bx[num]) ? st.bx[num] : {}; r.s = Array.isArray(r.s) ? r.s : []; r.why = isObj(r.why) ? r.why : {}; r.ans = isObj(r.ans) ? r.ans : {}; if (bxSync(r, it)) bxCommit(st, it); return r; }
+// A student's box scores for a question (null if none), moved onto the question's current steps first
+function bxGet(st, it){ return st && st.bx && isObj(st.bx[it.num]) ? bxRec(st, it) : null; }
+// The steps this student's paper is scored by (old papers keep the answer-only row on parts scored that way)
+function bxStepsFor(st, it){ return bxSteps(it, bxGet(st, it)); }
+const bxCurSteps = it => bxStepsFor(BX.cur && BX.cur.st, it);
+/* Scores are kept by step key ('0:eq'), never spread or guessed. When a question's steps change (the teacher changed the
+   points, or a step went to 0 points and is hidden), a step that is still there keeps its share (full stays full, half stays half),
+   and the score of a step that is gone waits in r.hid until the step comes back. Papers scored before work steps counted
+   (no r.keys) keep the old answer-only row on the parts that were scored; the teacher can switch a part to steps. */
+function bxSync(r, it){
+  if (!Array.isArray(r.keys)){
+    const L = bxSteps(it, true);
+    r.old = [...new Set(L.filter((x, i) => x.pi >= 0 && r.s[i] != null).map(x => x.pi))];
+    if (!r.old.length) delete r.old;
+    r.keys = L.map(x => x.key); r.pts = L.map(x => x.pts);
+  }
+  const steps = bxSteps(it, r), keys = steps.map(x => x.key), pts = steps.map(x => x.pts);
+  const same = Array.isArray(r.pts) && r.keys.join('|') === keys.join('|') && r.pts.length === pts.length && r.pts.every((p, i) => Math.abs(p - pts[i]) < 1e-9);
+  if (same) return false;
+  const old = new Map(), hid = isObj(r.hid) ? r.hid : {};
+  r.keys.forEach((key, i) => { const s = r.s[i], why = r.why[i]; if (s != null || (why && why.length)) old.set(key, {s:s == null ? null : +s, pts:+(r.pts || [])[i] || 0, why}); });
+  Object.keys(hid).forEach(k => { if (!old.has(k) && isObj(hid[k])) old.set(k, hid[k]); });
+  const s2 = [], why2 = {};
+  steps.forEach((x, i) => { const q = old.get(x.key); if (!q) return; old.delete(x.key);
+    if (q.s != null) s2[i] = q.s >= q.pts - 1e-9 ? x.pts : q.pts > 0 ? bxR2(Math.min(x.pts, q.s * x.pts / q.pts)) : 0;
+    if (q.why && q.why.length) why2[i] = q.why; });
+  r.hid = {}; old.forEach((q, k) => { r.hid[k] = q; }); if (!Object.keys(r.hid).length) delete r.hid;
+  r.keys = keys; r.pts = pts; r.s = s2; r.why = why2;
+  return true;
+}
 // Put the box scores into the question's score that the rest of Grading reads
 function bxCommit(st, it){
-  const num = it.num, r = bxRec(st, num), steps = bxSteps(it);
+  const num = it.num, r = bxRec(st, it), steps = bxSteps(it, r);
+  r.keys = steps.map(x => x.key); r.pts = steps.map(x => x.pts);
   st.over = isObj(st.over) ? st.over : {}; st.steps = isObj(st.steps) ? st.steps : {}; st.resp = isObj(st.resp) ? st.resp : {};
   if (it.type === 'numerical' && it.parts) { const a = it.parts.map((p, i) => r.ans[i] != null ? String(r.ans[i]) : ''); if (a.some(x => x.trim())) st.resp[num] = a.join(';'); }
   if (!r.s.some(x => x != null)){ delete st.over[num]; delete st.steps[num]; }
@@ -122,12 +219,12 @@ function bxCommit(st, it){
   S.statsDirty = true; saveSoon();
 }
 function bxSet(st, it, i, pts, why){
-  const r = bxRec(st, it.num), steps = bxSteps(it), max = steps[i] ? steps[i].pts : 0;
+  const r = bxRec(st, it), steps = bxSteps(it, r), max = steps[i] ? steps[i].pts : 0;
   if (pts == null || pts === '') r.s[i] = null; else r.s[i] = bxR2(Math.max(0, Math.min(max, +pts)));
   if (why !== undefined){ if (why && why.length) r.why[i] = why; else delete r.why[i]; }
   bxCommit(st, it);
 }
-const bxDone = (st, it) => { const r = st.bx && st.bx[it.num]; return !!r && bxSteps(it).every((x, i) => r.s && r.s[i] != null); };
+const bxDone = (st, it) => { const r = bxGet(st, it); return !!r && bxSteps(it, r).every((x, i) => r.s && r.s[i] != null); };
 const bxPaperDone = (v, st) => gradeItems(v).every(it => bxDone(st, it) || (adjOf(BX.cur ? BX.cur.g.cfg.seed : S.config.seed, it.id) || {}).mode === 'drop');
 
 /* ----- Opening and closing ----- */
@@ -200,12 +297,13 @@ function bxRender(){
   const cur = $('#bx-root .bx-cur'); if (cur && cur.scrollIntoView) cur.scrollIntoView({block:'nearest'});
 }
 function bxQuestionHTML(st, it){
-  const steps = bxSteps(it), r = bxRec(st, it.num), a = adjOf(BX.cur.g.cfg.seed, it.id);
+  const r = bxRec(st, it), steps = bxSteps(it, r), a = adjOf(BX.cur.g.cfg.seed, it.id);
   const groups = []; steps.forEach((x, i) => { const k = x.pi; let gp = groups.find(g => g.pi === k); if (!gp){ gp = {pi:k, rows:[]}; groups.push(gp); } gp.rows.push(i); });
   groups.sort((x, y) => (x.pi < 0 ? 999 : x.pi) - (y.pi < 0 ? 999 : y.pi));
   const got = bxR2(steps.reduce((s, x, i) => s + (+r.s[i] || 0), 0));
-  let h = `<article class="bx-q"><header class="bx-qh"><h3>Question ${it.num} <span>${esc(it.title || '')}</span></h3><b>${fmtNum(got)} / ${fmtNum(it.points)}</b></header>`;
+  let h = `<article class="bx-q"><header class="bx-qh"><h3>Question ${it.num} <span>${esc(it.title || '')}</span></h3><span class="bx-sp"></span>${bxSteps(it).some(x => x.work) ? `<button class="btn sm" data-bx="split" title="Change how the points are shared across the work steps">Step points…</button>` : ''}<b>${fmtNum(got)} / ${fmtNum(it.points)}</b></header>`;
   if (a && a.mode) h += `<p class="bx-adj">${esc(ADJ_LABEL[a.mode] || '')} for this question.</p>`;
+  if (bxOldParts(r, it).length) h += `<p class="bx-adj">Scored before work steps counted, so only the answer has a score. <button class="btn sm" data-bx="tosteps">Score the work steps</button></p>`;
   h += `<details class="bx-stem"${S.ui.bxStem === false ? '' : ' open'}><summary>Question</summary><div>${it.stemHtml || ''}</div></details>`;
   groups.forEach(gp => {
     const p = gp.pi >= 0 && it.parts ? it.parts[gp.pi] : null;
@@ -227,7 +325,7 @@ function bxQuestionHTML(st, it){
         <div class="bx-bl"><span>${esc(x.label)}</span><small>${fmtNum(x.pts)} pt${x.pts === 1 ? '' : 's'}</small></div>
         <div class="bx-bb"><button data-bx="full" data-i="${i}" aria-pressed="${s != null && s >= x.pts - 1e-9}">Full</button><button data-bx="half" data-i="${i}" aria-pressed="${s != null && Math.abs(s - x.pts / 2) < 1e-9 && x.pts > 0}">Half</button><button data-bx="zero" data-i="${i}" aria-pressed="${s === 0}">0</button>
           <input class="inp bx-in bx-p" data-i="${i}" inputmode="decimal" autocomplete="off" value="${s != null ? esc(fmtNum(s)) : ''}" placeholder="–" aria-label="Points for ${esc(x.label)}, out of ${fmtNum(x.pts)}"></div>
-        <div class="bx-why">${bxReasons().map((R, k) => `<button data-bx="why" data-i="${i}" data-k="${k}" aria-pressed="${why.includes(R.t)}">${esc(R.t)} <small>−${fmtNum(R.p)}</small></button>`).join('')}<button class="bx-edit" data-bx="reasons">Edit…</button></div>
+        <div class="bx-why">${bxReasons(it).map((R, k) => `<button data-bx="why" data-i="${i}" data-k="${k}" aria-pressed="${why.includes(R.t)}">${esc(R.t)} <small>−${fmtNum(R.p)}</small></button>`).join('')}<button class="bx-edit" data-bx="reasons">Edit…</button></div>
       </div>`;
     });
     h += `</section>`;
@@ -241,13 +339,13 @@ function bxQuestionHTML(st, it){
 function bxFocus(){
   const box = $(`#bx-root .bx-box[data-i="${BX.box}"]`); if (!box) return;
   $$('#bx-root .bx-box').forEach(b => b.classList.toggle('bx-cur', b === box));
-  const it = bxItem(), x = bxSteps(it)[BX.box];
+  const it = bxItem(), x = bxCurSteps(it)[BX.box];
   const a = x && x.fin ? $(`#bx-root .bx-a[data-pi="${x.pi}"]`) : null, f = a || $('.bx-p', box);
   if (f){ f.focus(); if (f.select) f.select(); }
   if (box.scrollIntoView) box.scrollIntoView({block:'nearest'});
 }
 function bxNextBox(){
-  const it = bxItem(), n = bxSteps(it).length;
+  const it = bxItem(), n = bxCurSteps(it).length;
   if (BX.box < n - 1){ BX.box++; bxRender(); bxFocus(); return; }
   if (BX.mode === 'question') return bxNextPaper();
   bxNextQ();
@@ -296,7 +394,7 @@ function bxOpenPaper(){
     st = {name:info.name, className:info.cls || '', sid:info.sid || '', resp:{}, over:{}, steps:{}}; bk.students.push(st); saveSoon();
   } else if (ro && !st.className){ st.className = ro.name; if (!st.sid) st.sid = (ro.ids || {})[key] || ''; saveSoon(); }
   BX.cur = {g:hit.g, v:hit.r.v, code:hit.r.code, st}; BX.num = (gradeItems(hit.r.v).find(it => !bxDone(st, it)) || gradeItems(hit.r.v)[0]).num;
-  BX.box = Math.max(0, bxSteps(bxItem()).findIndex((x, i) => !(st.bx && st.bx[BX.num] && st.bx[BX.num].s[i] != null)));
+  const r0 = bxGet(st, bxItem()); BX.box = Math.max(0, bxSteps(bxItem(), r0).findIndex((x, i) => !(r0 && r0.s[i] != null)));
   bxRender(); bxFocus();
 }
 
@@ -307,7 +405,7 @@ function bxScore(i, pts, keepBox){
   if (!keepBox){ BX.box = i; bxNextBox(); } else { bxRender(); bxFocus(); }
 }
 function bxAuto(pi, val){
-  const it = bxItem(), r = bxRec(BX.cur.st, it.num), steps = bxSteps(it);
+  const it = bxItem(), r = bxRec(BX.cur.st, it), steps = bxSteps(it, r);
   if (String(val).trim() === '') delete r.ans[pi]; else r.ans[pi] = String(val).trim();
   const fin = steps.map((x, i) => ({x, i})).filter(o => o.x.pi === pi && o.x.fin);
   const chk = bxCheck(it, pi, r.ans);
@@ -318,52 +416,89 @@ function bxAuto(pi, val){
   return {chk, fin};
 }
 function bxWhy(i, k){
-  const it = bxItem(), st = BX.cur.st, r = bxRec(st, it.num), x = bxSteps(it)[i], R = bxReasons()[k]; if (!x || !R) return;
+  const it = bxItem(), st = BX.cur.st, r = bxRec(st, it), x = bxSteps(it, r)[i], R = bxReasons(it)[k]; if (!x || !R) return;
   const why = (r.why[i] || []).slice(), at = why.indexOf(R.t), base = r.s[i] != null ? +r.s[i] : x.pts;
   if (at >= 0){ why.splice(at, 1); bxSet(st, it, i, Math.min(x.pts, base + R.p), why); }
   else { why.push(R.t); bxSet(st, it, i, Math.max(0, base - R.p), why); }
   BX.box = i; bxRender(); bxFocus();
 }
 async function bxEditReasons(){
-  const cur = bxReasons().map(R => `${R.t} | ${R.p}`).join('\n');
-  const r = await modal({title:'Reasons for losing points', body:`<p class="help">One per line: the reason, a bar, and the points it takes off. Tapping a reason on a box takes the points off and remembers why, for the report and the students’ feedback pages.</p><textarea class="inp mono" id="bxr" rows="9" style="width:100%">${esc(cur)}</textarea>`,
+  const it = bxItem(), k = bxReasonSet(it), cur = bxReasons(it).map(R => `${R.t} | ${R.p}`).join('\n');
+  const r = await modal({title:`Reasons for losing points: ${BX_REASON_SETS[k].name}`, body:`<p class="help">These show on questions from ${k === 'general' ? 'units other than Forces & Dynamics and Work & Energy' : esc(BX_REASON_SETS[k].name)}. One per line: the reason, a bar, and the points it takes off. Tapping a reason on a box takes the points off and remembers why, for the report and the students’ feedback pages.</p><textarea class="inp mono" id="bxr" rows="9" style="width:100%">${esc(cur)}</textarea>`,
     actions:[{label:'Cancel', value:null}, {label:'Use the starting list', value:'reset'}, {label:'Save', kind:'primary', run:root => $('#bxr', root).value}]});
   if (r == null) return;
-  if (r === 'reset') delete S.meta.bxReasons;
-  else { const L = String(r).split('\n').map(l => { const m = l.split('|'); const t = m[0].trim(), p = parseFloat(m[1]); return t ? {t, p:isFinite(p) && p > 0 ? p : 0.5} : null; }).filter(Boolean).slice(0, 12); S.meta.bxReasons = L; }
+  const by = S.meta.bxReasonsBy = isObj(S.meta.bxReasonsBy) ? S.meta.bxReasonsBy : {};
+  // an older single list stays on the other units it was used for
+  if (Array.isArray(S.meta.bxReasons) && k !== 'energy'){ ['forces', 'general'].forEach(o => { if (o !== k && !(Array.isArray(by[o]) && by[o].length)) by[o] = S.meta.bxReasons; }); delete S.meta.bxReasons; }
+  if (r === 'reset') delete by[k];
+  else by[k] = String(r).split('\n').map(l => { const m = l.split('|'); const t = m[0].trim(), p = parseFloat(m[1]); return t ? {t, p:isFinite(p) && p > 0 ? p : 0.5} : null; }).filter(Boolean).slice(0, 12);
   saveSoon(); bxRender(); bxFocus();
 }
 
-/* ----- Report: where points were lost, by kind of box ----- */
-function bxReport(by){
-  const rows = new Map(), why = new Map(); let n = 0;
-  const lessonOf = it => { const q = S.bank.find(x => x.id === it.id) || it; return qLesson(q) ? `${q.topic || 'General'} · ${qLesson(q)}` : `${q.topic || 'General'} · No lesson`; };
-  bxPapers().forEach(x => { if (!bxHas(x.st)) return; n++;
-    gradeItems(x.v).forEach(it => { const r = x.st.bx && x.st.bx[it.num]; if (!r) return;
-      bxSteps(it).forEach((s, i) => { if (r.s[i] == null) return; const k = by === 'lesson' ? lessonOf(it) : bxKind(s.label), o = rows.get(k) || {k, pos:0, got:0, qs:new Set()};
-        o.pos += s.pts; o.got += +r.s[i] || 0; o.qs.add(it.num); rows.set(k, o);
-        (r.why[i] || []).forEach(t => why.set(t, (why.get(t) || 0) + 1)); }); }); });
-  const L = [...rows.values()].map(o => Object.assign(o, {lost:o.pos - o.got, pct:o.pos ? o.got / o.pos : 1})).sort((a, b) => a.pct - b.pct);
-  const W = [...why.entries()].sort((a, b) => b[1] - a[1]);
-  return {n, rows:L, why:W};
+// Parts of this paper still on the old answer-only row that have work steps now
+function bxOldParts(r, it){ if (!r || !Array.isArray(r.old) || !r.old.length) return []; const W = bxSteps(it); return r.old.filter(pi => W.some(x => x.pi === pi && x.work)); }
+// Move those parts onto the work steps: the answer keeps its share of the score, the work steps wait for the teacher
+function bxToSteps(){
+  const it = bxItem(), st = BX.cur.st, r = bxRec(st, it), pis = bxOldParts(r, it); if (!pis.length) return;
+  r.old = r.old.filter(pi => !pis.includes(pi)); if (!r.old.length) delete r.old;
+  bxCommit(st, it);
+  const steps = bxSteps(it, r); BX.box = Math.max(0, steps.findIndex((x, i) => pis.includes(x.pi) && r.s[i] == null));
+  bxRender(); bxFocus(); toast('The answer kept its score. Score the work steps now.', '');
 }
-function bxReportHTML(by){
-  const R = bxReport(by); if (!R.n) return `<p class="m-0">No papers have box scores yet. Grade a few with Grade papers, then check here.</p>`;
+// Points for each work step of a question (for this test). Each part's steps must add to the part's points, so the test's total stays the same.
+async function bxEditSplit(){
+  const it = bxItem(), steps = bxSteps(it), share = partShare(it), pis = [...new Set(steps.filter(x => x.work).map(x => x.pi))];
+  if (!pis.length) return;
+  const body = `<p class="help">Points for each step on this test, for every version and period. Each part’s steps must add to its points.</p>${pis.map(pi => { const p = it.parts[pi], P = bxR2(share[pi]);
+    return `<fieldset class="fld bx-sp-p" data-pi="${pi}" data-tot="${P}"><legend class="fld-l">${it.parts.length > 1 ? `Part (${esc(p.label)}), ` : ''}${fmtNum(P)} pt${P === 1 ? '' : 's'}</legend>${steps.filter(x => x.pi === pi).map(x => `<label class="tog" style="justify-content:space-between"><span>${esc(x.label)}</span><input class="inp bx-sp-n" data-key="${esc(x.key)}" type="number" min="0" step="0.25" inputmode="decimal" value="${x.pts}" style="width:6rem" aria-label="Points for ${esc(x.label)}"></label>`).join('')}<p class="help m-0 bx-sp-sum"></p></fieldset>`; }).join('')}`;
+  const sums = root => $$('.bx-sp-p', root).map(f => { const t = $$('.bx-sp-n', f).reduce((a, i) => a + (parseNum(i.value) || 0), 0), P = +f.dataset.tot, ok = Math.abs(t - P) < 0.005;
+    $('.bx-sp-sum', f).textContent = ok ? `Adds to ${fmtNum(P)}` : `Adds to ${fmtNum(bxR2(t))}, should be ${fmtNum(P)}`; $('.bx-sp-sum', f).style.color = ok ? '' : '#b91c1c'; return ok; });
+  const r = await modal({title:`Question ${it.num}: points for each step`, body, onOpen:root => { sums(root); root.addEventListener('input', () => sums(root)); },
+    actions:[{label:'Cancel', value:null}, {label:'Use equal shares', value:'reset'}, {label:'Save', kind:'primary', run:root => { if (!sums(root).every(Boolean)){ toast('Each part’s steps must add to its points', 'error'); return false; }
+      const o = {}; $$('.bx-sp-n', root).forEach(i => { o[i.dataset.key] = bxR2(Math.max(0, parseNum(i.value) || 0)); }); return o; }}]});
+  if (r == null) return;
+  const m = S.config.bxSplit = isObj(S.config.bxSplit) ? S.config.bxSplit : {};
+  if (r === 'reset') delete m[it.id]; else m[it.id] = Object.assign({}, m[it.id] || {}, r);
+  // every paper already scored on this question moves to the new points now, so the gradebook shows them
+  bxPapers().forEach(x => gradeItems(x.v).forEach(q => { if (q.id === it.id) bxGet(x.st, q); }));
+  saveSoon(); bxRender(); bxFocus();
+}
+
+/* ----- Report: where points were lost, by kind of box, by question, and by lesson (when questions have lessons) ----- */
+// A question's lesson: from the bank copy (so lessons added later count), else from the test's copy
+function bxLesson(it){ const q = S.bank.find(x => x.id === it.id) || it.q || it; const l = String((typeof qLesson === 'function' ? qLesson(q) : q.lesson) || '').trim(); return l ? `${q.topic || it.topic || 'General'} · ${l}` : ''; }
+function bxReport(){
+  const kinds = new Map(), ques = new Map(), less = new Map(), why = new Map(); let n = 0;
+  const add = (M, k, s, got, num, extra) => { const o = M.get(k) || Object.assign({k, pos:0, got:0, qs:new Set()}, extra); o.pos += s.pts; o.got += got; o.qs.add(num); M.set(k, o); };
+  bxPapers().forEach(x => { if (!bxHas(x.st)) return; n++;
+    gradeItems(x.v).forEach(it => { const r = bxGet(x.st, it); if (!r) return; const les = bxLesson(it);
+      bxSteps(it, r).forEach((s, i) => { if (r.s[i] == null) return; const got = +r.s[i] || 0;
+        add(kinds, s.kind || bxKind(s.label), s, got, it.num);
+        add(ques, it.id, s, got, it.num, {title:it.title || 'Question', topic:it.topic || ''});
+        if (les) add(less, les, s, got, it.num);
+        (r.why[i] || []).forEach(t => why.set(t, (why.get(t) || 0) + 1)); }); }); });
+  const fin = M => [...M.values()].map(o => Object.assign(o, {lost:o.pos - o.got, pct:o.pos ? o.got / o.pos : 1})).sort((a, b) => a.pct - b.pct);
+  return {n, rows:fin(kinds), ques:fin(ques), lessons:fin(less), why:[...why.entries()].sort((a, b) => b[1] - a[1])};
+}
+function bxReportHTML(){
+  const R = bxReport(); if (!R.n) return `<p class="m-0">No papers have box scores yet. Grade a few with Grade papers, then check here.</p>`;
   const scope = BX.groups.map(g => g.label).filter(Boolean).join(', ');
-  return `<p class="help m-0 mb-2">${R.n} paper${R.n === 1 ? '' : 's'}${scope ? ` from ${esc(scope)}` : ''}. Lowest first: these are the ${by === 'lesson' ? 'lessons' : 'skills'} to reteach.</p>
-    <div class="seg mb-2" role="group" aria-label="Group by">${[['', 'By kind of box'], ['lesson', 'By lesson']].map(([v, l]) => `<button type="button" data-bxby="${v}" aria-pressed="${(by || '') === v}">${l}</button>`).join('')}</div>
-    <table class="bx-rt"><thead><tr><th>${by === 'lesson' ? 'Lesson' : 'Kind of box'}</th><th>Earned</th><th>Points lost</th><th>Questions</th></tr></thead><tbody>${R.rows.map(o => `<tr><td>${esc(o.k)}</td><td><span class="bx-bar"><i style="width:${Math.round(o.pct * 100)}%"></i></span> ${Math.round(o.pct * 100)}%</td><td>${fmtNum(bxR2(o.lost))} of ${fmtNum(bxR2(o.pos))}</td><td>${[...o.qs].sort((a, b) => a - b).join(', ')}</td></tr>`).join('')}</tbody></table>
+  const nums = o => [...o.qs].sort((a, b) => a - b).join(', ');
+  const table = (head, L, name, last) => `<table class="bx-rt"><thead><tr><th>${head}</th><th>Earned</th><th>Points lost</th><th>${last || 'Questions'}</th></tr></thead><tbody>${L.map(o => `<tr><td>${name(o)}</td><td><span class="bx-bar"><i style="width:${Math.round(o.pct * 100)}%"></i></span> ${Math.round(o.pct * 100)}%</td><td>${fmtNum(bxR2(o.lost))} of ${fmtNum(bxR2(o.pos))}</td><td>${nums(o)}</td></tr>`).join('')}</tbody></table>`;
+  return `<p class="help m-0 mb-2">${R.n} paper${R.n === 1 ? '' : 's'}${scope ? ` from ${esc(scope)}` : ''}. Lowest first: these are the skills to reteach.</p>
+    <h4 class="bx-rh">By kind of box</h4>${table('Kind of box', R.rows, o => esc(o.k))}
+    ${R.lessons.length ? `<h4 class="bx-rh">By lesson</h4>${table('Lesson', R.lessons, o => esc(o.k))}` : ''}
+    <h4 class="bx-rh">By question</h4>${table('Question', R.ques, o => `${esc(o.title)}${o.topic ? ` <small class="help">${esc(o.topic)}</small>` : ''}`, 'Number on the test')}
     ${R.why.length ? `<h4 class="bx-rh">Most common reasons</h4><ol class="bx-rw">${R.why.slice(0, 8).map(([t, c]) => `<li>${esc(t)} <b>${c}</b></li>`).join('')}</ol>` : ''}`;
 }
-function bxReportOpen(){ if (!BX.groups.length) bxLoad(); modal({title:'Where points were lost', wide:true, body:`<div id="bx-rep">${bxReportHTML(S.ui.bxBy || '')}</div>`,
-  onOpen:root => root.addEventListener('click', e => { const b = e.target.closest('[data-bxby]'); if (!b) return; S.ui.bxBy = b.dataset.bxby; saveSoon(); $('#bx-rep', root).innerHTML = bxReportHTML(S.ui.bxBy); }), actions:[{label:'Close', kind:'primary', value:true}]}).then(() => { if (BX.open) bxFocus(); }); }
+function bxReportOpen(){ if (!BX.groups.length) bxLoad(); modal({title:'Where points were lost', wide:true, body:bxReportHTML(), actions:[{label:'Close', kind:'primary', value:true}]}).then(() => { if (BX.open) bxFocus(); }); }
 
 /* ----- Feedback pages: one per student, every box with what they earned and why ----- */
 function bxFeedbackHTML(x){
   const v = x.v, cfg = x.g.cfg, st = x.st, sc = studentScore(v, st, cfg.seed), items = gradeItems(v);
   let h = paperOpen(cfg, 'exam bx-fb', v) + `<header class="xh xh-lines"><div class="xh-row"><div><h1>Exam feedback</h1><p class="xh-meta">${esc(cfg.title || 'Physics Exam')} · ${esc(x.code)}</p></div><span class="ver-badge">${esc(st.name || 'Student')}</span></div>
     <div class="fields"><span class="f"><span class="fl">Score</span><span>${fmtNum(sc.pts)} / ${fmtNum(sc.total)}</span></span><span class="f"><span class="fl">Percent</span><span>${sc.total ? Math.round(sc.pts / sc.total * 100) : 0}%</span></span></div></header>`;
-  items.forEach((it, j) => { const per = sc.per[j], r = st.bx && st.bx[it.num], steps = bxSteps(it);
+  items.forEach((it, j) => { const per = sc.per[j], r = bxGet(st, it), steps = bxSteps(it, r);
     if (per.state === 'dropped') return;
     h += `<section class="bx-fq"><h3>Question ${it.num}. ${esc(it.title || '')} <span>${fmtNum(per.pts)} / ${fmtNum(per.max)}</span></h3>`;
     if (r && r.s.some(s => s != null)) h += `<table class="bx-ft"><tbody>${steps.map((s, i) => { const got = r.s[i], lost = got != null && got < s.pts - 1e-9;
@@ -384,13 +519,15 @@ function bxFeedbackPrint(){
 /* ----- Events ----- */
 document.addEventListener('click', e => {
   if (!BX.open) return; const b = e.target.closest('#bx-root [data-bx]'); if (!b || b.disabled) return;
-  const a = b.dataset.bx, i = +b.dataset.i, it = bxItem(), x = it && BX.cur ? bxSteps(it)[i] : null;
+  const a = b.dataset.bx, i = +b.dataset.i, it = bxItem(), x = it && BX.cur ? bxCurSteps(it)[i] : null;
   if (a === 'close') return bxClose();
   if (a === 'mode'){ BX.mode = S.ui.bxMode = b.dataset.v; saveSoon(); if (BX.mode === 'question' && !BX.cur){ const L = bxPapers(); if (L.length) bxGo(L[0]); } bxRender(); if (BX.mode === 'paper' && !BX.cur) $('#bx-name').focus(); else bxFocus(); return; }
   if (a === 'open') return bxOpenPaper();
   if (a === 'report') return bxReportOpen();
   if (a === 'feedback') return bxFeedbackPrint();
   if (a === 'reasons') return bxEditReasons();
+  if (a === 'split') return bxEditSplit();
+  if (a === 'tosteps') return bxToSteps();
   if (a === 'num'){ BX.num = +b.dataset.n; BX.box = 0; bxRender(); bxFocus(); return; }
   if (a === 'qnext') return bxNextQ();
   if (a === 'qprev') return bxPrevQ();
@@ -429,14 +566,14 @@ document.addEventListener('keydown', e => {
   if (k === 'PageDown' || (e.altKey && k === 'ArrowRight')){ e.preventDefault(); if (BX.mode === 'question') bxNextPaper(1); else bxNextQ(); return; }
   if (k === 'PageUp' || (e.altKey && k === 'ArrowLeft')){ e.preventDefault(); if (BX.mode === 'question') bxNextPaper(-1); else bxPrevQ(); return; }
   if (!t.matches || !t.matches('#bx-root .bx-in')) return;
-  const it = bxItem(), steps = bxSteps(it);
+  const it = bxItem(), steps = bxCurSteps(it);
   if (k === 'ArrowDown' || k === 'ArrowUp'){ e.preventDefault(); BX.box = Math.max(0, Math.min(steps.length - 1, BX.box + (k === 'ArrowDown' ? 1 : -1))); bxFocus(); return; }
   const i = t.classList.contains('bx-p') ? +t.dataset.i : BX.box, x = steps[i]; if (!x) return;
   if (/^[fF]$/.test(k)){ e.preventDefault(); bxScore(i, x.pts); return; }
   if (/^[hH]$/.test(k)){ e.preventDefault(); bxScore(i, bxR2(x.pts / 2)); return; }
   if (k === 'Enter'){
     e.preventDefault(); const v = t.value.trim();
-    if (t.classList.contains('bx-a')){ if (v !== '' || bxRec(BX.cur.st, it.num).ans[+t.dataset.pi] != null) bxAuto(+t.dataset.pi, v); BX.box = i; bxNextBox(); return; }
+    if (t.classList.contains('bx-a')){ if (v !== '' || bxRec(BX.cur.st, it).ans[+t.dataset.pi] != null) bxAuto(+t.dataset.pi, v); BX.box = i; bxNextBox(); return; }
     if (v === ''){ BX.box = i; bxNextBox(); return; }
     const n = parseNum(v); if (!isFinite(n)){ toast('Type the points as a number, or F for full and H for half', 'error'); return; }
     if (n > x.pts + 1e-9) toast(`That box is worth ${fmtNum(x.pts)}. Gave ${fmtNum(x.pts)}.`, '');
