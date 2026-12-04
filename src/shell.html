@@ -461,6 +461,11 @@ select.inp{padding-right:28px}
 .bg-grid .g-cell,.workspace.bg-grid{background-image:linear-gradient(#d5dae3 1px,transparent 1px),linear-gradient(90deg,#d5dae3 1px,transparent 1px);background-size:.25in .25in}
 .bg-ruled .g-cell,.workspace.bg-ruled{background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(.3in - 1px),#cfd5df calc(.3in - 1px),#cfd5df .3in)}
 .workspace{min-height:calc(var(--gh) * 1.6);margin-top:.4em;border:1px dashed #bbb}
+.wspace{position:relative;margin-top:.4em;break-inside:avoid;page-break-inside:avoid;break-before:avoid;page-break-before:avoid}
+.wspace.ws-0{margin-top:0}.wspace.ws-rest{min-height:4.2in}
+.wspace.bg-grid{background-image:linear-gradient(#d5dae3 1px,transparent 1px),linear-gradient(90deg,#d5dae3 1px,transparent 1px);background-size:.25in .25in}
+.wspace.bg-ruled{background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(.3in - 1px),#cfd5df calc(.3in - 1px),#cfd5df .3in)}
+@media screen{.paper .wspace{outline:1px dashed #d3d9e3;outline-offset:-1px}.paper .wspace.ws-0,.paper .wspace.ws-new{outline:0}}
 .opts{list-style:none;padding:0;margin:.45em 0 0;display:grid;gap:.3em 1.2em}
 .opts.two{grid-template-columns:1fr 1fr}
 .opts li,.rank-items li{display:flex;align-items:baseline;gap:.45em}
@@ -811,7 +816,7 @@ html.dk .ref-eq{background:#fff;color:#111}html.dk .ref-eq.off{background:transp
 .paper.mini .pfoot{display:none}
 /* markCopyStarts lays a copy out in page-tall columns to find where the printer ends page 1: the print rules, with column breaks for page breaks */
 .pmeas{box-shadow:none}.pmeas .pfoot,.pmeas .pv-qbar,.pmeas .pv-sb,.pmeas .pb::before{display:none}.pmeas .pb{break-before:column}.pmeas .q.fill{break-after:column}.pmeas tr{break-inside:avoid}.pmeas tfoot{display:table-row-group}.pmeas .pbrk{break-before:column;margin-top:0 !important}.pmeas .pbrk-in{margin-top:0 !important}
-.pmeas .q.fill{border-bottom:0}.pmeas .wbox-grid{break-inside:avoid}.pmeas.scanp svg{width:7.3in} /* the print-only layout rules below and near the end of this file, so the measurement matches print */
+.pmeas .q.fill{border-bottom:0}.pmeas .wbox-grid{break-inside:avoid}.pmeas .ws-new,.pmeas .ws-rs{display:none}.pmeas.scanp svg{width:7.3in} /* the print-only layout rules below and near the end of this file, so the measurement matches print */
 @media print{
   .pfoot{display:none}
   .editable{outline:none !important;background:none !important}
@@ -2178,6 +2183,18 @@ html.dk .pk-sw{background:#48484a}html.dk .pk-sw span{background:#f2f2f7}
 .wb-tip{position:fixed;z-index:80;pointer-events:none;background:#14161b;color:#fff;font:600 12px Inter,system-ui,sans-serif;padding:3px 8px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 body.wb-resizing,body.wb-resizing *{cursor:ns-resize!important;-webkit-user-select:none;user-select:none}
 @media print{.wb-rs{display:none!important}}
+/* Blank work space: drag its bottom edge on the preview (snaps to 1/4 inch). The handle sits at the right: the bottom middle holds “+ New question here”.
+   A question with no work space gets an empty spot to drag from. */
+.ws-rs{position:absolute;right:12px;bottom:-7px;width:46px;height:13px;border-radius:7px;background:var(--brand,#1f4fd8);opacity:0;cursor:ns-resize;z-index:4;touch-action:none;transition:opacity .15s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.ws-rs::before,.ws-rs::after{content:'';position:absolute;left:13px;right:13px;height:1.5px;background:#fff;border-radius:1px}.ws-rs::before{top:4px}.ws-rs::after{top:7.5px}
+.ws-new .ws-rs{width:auto;height:auto;bottom:-.9em;right:0;padding:1px 9px;border-radius:6px;background:#fff;color:var(--brand,#1f4fd8);border:1px dashed var(--brand,#1f4fd8);box-shadow:none;font:600 11px/1.6 Inter,system-ui,sans-serif;white-space:nowrap}
+.ws-new .ws-rs::before,.ws-new .ws-rs::after{display:none}
+.pv-q:hover .ws-rs,.pv-q:focus-within .ws-rs{opacity:.55}.wspace:hover>.ws-rs,.ws-rs:focus-visible,.wspace.ws-on>.ws-rs{opacity:1}
+.ws-rs:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.wspace.ws-on{outline:2px dashed var(--brand,#1f4fd8)!important;outline-offset:-2px}
+@media (hover:none){.pv-q .ws-rs{opacity:.55}}
+@media (pointer:coarse){.ws-rs{width:56px;height:24px;bottom:-12px;border-radius:12px}.ws-rs::before{top:9px}.ws-rs::after{top:13px}.ws-new .ws-rs{padding:4px 12px;bottom:-1.3em}}
+@media print{.ws-rs,.ws-new{display:none!important}}
 
 /* ---------- Lab data questions: table, graph paper and key graph ---------- */
 .dt-wrap{margin:.55em 0 .35em;overflow-x:auto;break-inside:avoid}

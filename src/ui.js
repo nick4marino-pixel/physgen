@@ -120,7 +120,7 @@ function starterPick(bank){
   return [...pick(['multiple-choice', 'multi-select', 'true-false'], 6), ...pick(['ranking', 'matching', 'fill-blank', 'label-diagram'], 3), ...pick(['numerical', 'short-answer'], 4)];
 }
 const newSection = o => Object.assign({id:'s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title:'New section', instructions:'', types:[], topics:'', standards:'', count:0, levels:{mild:0, medium:0, spicy:0}, pts:'', shuffle:true, newPage:false, spacing:'', cols:1, boxes:''}, o || {});
-const HOUSE_KEYS = ['preview','layout','vis','boxes','footer','header','keyDetails'];
+const HOUSE_KEYS = ['preview','layout','vis','boxes','wspace','footer','header','keyDetails'];
 // Bring settings saved by earlier builds up to date.
 function migrateCfg(raw){
   raw = raw ? clone(raw) : {};
@@ -421,7 +421,19 @@ function boxList(scope){
   if (/^p\d+$/.test(scope)){ const q = curQ(), p = q && q.parts && q.parts[+scope.slice(1)]; if (!p) return []; p.space = isObj(p.space) ? p.space : {mode:'custom', list:[]}; if (!Array.isArray(p.space.list)) p.space.list = []; return p.space.list; }
   return S.config.boxes;
 }
-const PART_SPACE_OPTS = () => [['default', 'Same as the exam (Style tab)']].concat(Object.keys(BOX_PRESETS).filter(k => k !== 'none').map(k => [k, BOX_PRESETS[k].name]), [['none', 'No work space'], ['custom', 'Custom boxes']]);
+const PART_SPACE_OPTS = () => [['default', 'Same as the exam (Style tab)']].concat(Object.keys(BOX_PRESETS).filter(k => k !== 'none').map(k => [k, BOX_PRESETS[k].name]), [['blank', 'Blank space (no boxes)'], ['none', 'No work space'], ['custom', 'Custom boxes']]);
+// Height of blank work space: a size, or a custom number of inches. sel/num make the inputs (question or test settings).
+function blankSizeHTML(base, sp, sel, num, noRest){
+  const size = String(sp.size ?? '2');
+  return `<div class="flex flex-wrap gap-2 items-end ws-size">${F('Height of the blank space', sel(`${base}.size`, size, BLANK_SIZES.filter(o => !(noRest && o[0] === 'rest')), 'data-rerender'))}${size === 'custom' ? F('Inches', num(`${base}.inches`, sp.inches ?? 2, `min="0.25" max="${blankMax(S.config)}" step="0.25" style="width:7em"`)) + `<span class="help ws-note pb-2" aria-live="polite">${esc(blankNote(sp.inches ?? 2))}</span>` : ''}</div>`;
+}
+// What a typed custom height prints as, when that isn't what was typed (empty or 0 → 2 in; too tall → the most that fits on a page)
+function blankNote(v){
+  const n = +v, eff = blankIn(blankSize({size:'custom', inches:v}), S.config);
+  if (v === '' || v == null || !(n > 0)) return `Prints as ${fmtNum(eff)} in.`;
+  return n === eff ? '' : `Prints as ${fmtNum(eff)} in${n > eff ? ', the most that fits on a page with its question' : ''}.`;
+}
+function blankNoteSync(el){ const w = el.closest('.ws-size'), n = w && w.querySelector('.ws-note'); if (n) n.textContent = blankNote(el.value); }
 // Work space for each part of a calculation problem
 function partSpacesHTML(q){
   return `<div class="grid gap-2">${q.parts.map((p, i) => {
@@ -430,7 +442,7 @@ function partSpacesHTML(q){
     const prompt = String(p.prompt || '').replace(/<[^>]+>/g, '').trim();
     return `<div class="boxrow ps-row"><div class="ps-h"><b class="ps-l">${esc(p.label || String.fromCharCode(97 + i))})</b><span class="ps-p">${esc(prompt || 'Part ' + (p.label || i + 1))}</span></div>
       ${F('Work space for this part', SEL(`parts.${i}.space.mode`, m, PART_SPACE_OPTS(), 'data-rerender'))}
-      ${m === 'custom' ? boxEditorHTML('p' + i, p.space.list, `parts.${i}.space.list`) : m === 'none' ? '<p class="help m-0">No work boxes for this part.</p>' : boxPreviewHTML(partSpace(p.space, S.config.boxes || []))}</div>`; }).join('')}</div>`;
+      ${m === 'custom' ? boxEditorHTML('p' + i, p.space.list, `parts.${i}.space.list`) : m === 'none' ? '<p class="help m-0">No work boxes for this part.</p>' : m === 'blank' ? blankSizeHTML(`parts.${i}.space`, p.space, SEL, N, true) : boxPreviewHTML(partSpace(p.space, S.config.boxes || []))}</div>`; }).join('')}</div>`;
 }
 // A box still named after its kind follows a new kind's name (Given → Unknown); a box the teacher renamed keeps its name
 function boxKindSync(root, path, v){ if (!/\.kind$/.test(path) || !BOX_KINDS[v]) return; const b = getPath(root, path.replace(/\.kind$/, '')); if (!b || typeof b !== 'object') return; if (!String(b.label || '').trim() || b.label === BOX_KINDS[b.kind]) b.label = BOX_KINDS[v]; }
@@ -622,8 +634,9 @@ function editorCardsHTML(q, inline){
   // work boxes
   const bm = q.boxes.mode || 'default';
   h += `<div class="card" id="ws-card"><div class="card-h"><span>Work space</span></div><div class="card-b grid gap-3">
-    ${F('Work boxes for this question', SEL('boxes.mode', bm, [['default', q.type === 'numerical' ? 'Exam default (set in the generator’s Style tab)' : 'None (default for this type)']].concat(q.type === 'numerical' ? [['parts', 'A different work space for each part']] : [], [['custom','Custom boxes for this question'],['none','No boxes']]), 'data-rerender'))}
+    ${F('Work space for this question', SEL('boxes.mode', bm, [['default', q.type === 'numerical' ? 'Exam default (set in the generator’s Style tab)' : 'Exam default (none unless the Style tab adds space)']].concat(q.type === 'numerical' ? [['parts', 'A different work space for each part']] : [], [['custom','Custom boxes for this question'],['blank','Blank space (no boxes)'],['none','No boxes']]), 'data-rerender'))}
     ${bm === 'custom' ? boxEditorHTML('q', q.boxes.list, 'boxes.list') : ''}
+    ${bm === 'blank' ? blankSizeHTML('boxes', q.boxes, SEL, N) + '<p class="help m-0">Plain space with no border. You can also drag its bottom edge on the test preview.</p>' : ''}
     ${bm === 'parts' && q.type === 'numerical' ? partSpacesHTML(q) : ''}
     ${CHK('fillPage', q.fillPage, 'Give this question the rest of the page (the next question starts on a new page)')}
   </div></div>`;
@@ -781,7 +794,8 @@ function renderCfg(){
       <div class="fld"><span class="fld-l">Standards (blank = any)</span><div class="flex gap-2">${CI(`sections.${i}.standards`, s.standards, 'placeholder="3.2.9-12.I" class="inp mono flex-1"')}<button class="btn sm" data-act="std-sec" data-i="${i}">Browse…</button></div></div>
       <div class="grid grid-cols-2 gap-3">${F('Draw this many (0 = all)', CN(`sections.${i}.count`, s.count, 'min="0"'))}${F('Points each (blank = own)', CN(`sections.${i}.pts`, s.pts, 'min="0"'))}</div>
       <div class="fld"><span class="fld-l">Or draw by heat level (overrides the count above). Student ratings count once enough are in.</span><div class="grid grid-cols-3 gap-2">${LEVELS.map(l => `<label class="fld"><span class="lvl lvl-${l} self-start">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>${CN(`sections.${i}.levels.${l}`, (s.levels || {})[l] || 0, 'min="0"')}</label>`).join('')}</div></div>
-      <div class="grid grid-cols-3 gap-2">${F('Spacing', CSEL(`sections.${i}.spacing`, s.spacing || '', [['','Exam default'],['compact','Compact'],['normal','Normal'],['spacious','Spacious']]))}${F('Columns', CSEL(`sections.${i}.cols`, s.cols || 1, [[1,'One'],[2,'Two']]))}${F('Work boxes', CSEL(`sections.${i}.boxes`, s.boxes || '', [['','Exam default']].concat(Object.keys(BOX_PRESETS).map(k => [k, BOX_PRESETS[k].name]))))}</div>
+      <div class="grid grid-cols-3 gap-2">${F('Spacing', CSEL(`sections.${i}.spacing`, s.spacing || '', [['','Exam default'],['compact','Compact'],['normal','Normal'],['spacious','Spacious']]))}${F('Columns', CSEL(`sections.${i}.cols`, s.cols || 1, [[1,'One'],[2,'Two']]))}${F('Work space', CSEL(`sections.${i}.boxes`, s.boxes || '', [['','Exam default']].concat(Object.keys(BOX_PRESETS).map(k => [k, BOX_PRESETS[k].name]), [['blank', 'Blank space (no boxes)']])))}</div>
+      ${s.boxes === 'blank' ? (sw => `${blankSizeHTML(`sections.${i}.ws`, sw, CSEL, CN)}${CCHK(`sections.${i}.ws.all`, sw.all, 'Also under every other question type in this section')}`)(Object.assign({size:'2'}, c.wspace, isObj(s.ws) ? s.ws : {})) : ''}
       <div class="flex flex-wrap gap-x-4">${CCHK(`sections.${i}.shuffle`, s.shuffle && !c.keepOrder, 'Shuffle order per version', c.keepOrder ? 'disabled title="Keep my order is on in the Questions tab"' : '')}${CCHK(`sections.${i}.newPage`, s.newPage, 'Start on a new page')}</div>
     </div></div>`).join('');
     h += `<div class="flex gap-2 flex-wrap"><button class="btn" data-act="sec-add">+ Add section</button><button class="btn ghost" data-act="sec-clear">Remove all sections</button></div>${CCHK('includeUnmatched', c.includeUnmatched !== false, 'Put questions that match no section in “Additional questions” at the end')}`;
@@ -798,10 +812,16 @@ function renderCfg(){
       <div class="fld"><span class="fld-l">Saved header styles</span><div class="flex gap-2"><input class="inp" id="hs-name" placeholder="e.g. Honors with logo" aria-label="Name for this header style"><button class="btn" data-act="hs-save">Save</button></div></div>
       ${S.headers.map((x, i) => `<div class="flex items-center gap-2"><span class="flex-1 truncate">${esc(x.name)} <span class="help">(${esc(x.style)})</span></span><button class="btn sm" data-act="hs-apply" data-i="${i}">Use</button>${delBtn('hs-del', i, 'Delete header style')}</div>`).join('')}
     </div></div>`;
-    h += `<div class="fld"><span class="fld-l">Default work boxes under numerical problems</span><span class="help">A question can override these in its editor (Work space).</span></div>
+    const WS = Object.assign({mode:'boxes', size:'2', bg:'blank'}, c.wspace), wsB = WS.mode === 'blank', LVs = levelOf(c);
+    const bgSeg = (path, v) => `<div class="seg">${[['grid','Grid'],['ruled','Ruled'],['blank','Blank']].map(([k, l]) => `<button data-act="cfg-set" data-path="${path}" data-v="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
+    h += `${F('Work space under numerical problems', CSEL('wspace.mode', WS.mode, [['boxes', 'Work boxes'], ['blank', 'Blank space (no boxes)']]))}
+      ${wsB ? `${blankSizeHTML('wspace', WS, CSEL, CN)}
+      ${LVs && (LVs.scaffold || LVs.open) ? `<p class="help m-0 -mt-1">${esc(LVs.name)} tests get this blank space too, in place of their ${LVs.scaffold ? 'step-by-step' : 'open'} work boxes.</p>` : ''}
+      ${CCHK('wspace.all', WS.all, 'Also under every other question type (short answer keeps its answer lines too)')}
+      <div class="fld"><span class="fld-l">Background of the blank space</span>${bgSeg('wspace.bg', WS.bg)}<span class="help">A question can pick its own work space in its editor. Drag a space’s bottom edge on the preview to change it.</span></div>` : `<div class="fld"><span class="fld-l">Default work boxes under numerical problems</span><span class="help">A question can override these in its editor (Work space).</span></div>
       ${boxEditorHTML('c', c.boxes, 'boxes')}
-      <div class="fld"><span class="fld-l">Work area background</span><div class="seg">${[['grid','Grid'],['ruled','Ruled'],['blank','Blank']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.guessBg" data-v="${k}" aria-pressed="${L.guessBg === k}">${l}</button>`).join('')}</div></div>
-      ${F('Multi-part problems', CSEL('layout.multipart', L.multipart, [['combined','All parts, then one set of work boxes'],['split','Work boxes after each part']]))}<p class="help m-0 -mt-1">A problem that mixes calculations with written or multiple-choice parts always puts the work boxes right after each calculation.</p>
+      <div class="fld"><span class="fld-l">Work area background</span>${bgSeg('layout.guessBg', L.guessBg)}</div>`}
+      ${F('Multi-part problems', CSEL('layout.multipart', L.multipart, wsB ? [['combined','All parts, then the blank space'],['split','Blank space after each part']] : [['combined','All parts, then one set of work boxes'],['split','Work boxes after each part']]))}<p class="help m-0 -mt-1">A problem that mixes calculations with written or multiple-choice parts always puts the work ${wsB ? 'space' : 'boxes'} right after each calculation.</p>
       <div class="fld"><span class="fld-l">Spacing</span><div class="seg">${[['compact','Compact'],['normal','Normal'],['spacious','Spacious']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.spacing" data-v="${k}" aria-pressed="${L.spacing === k}">${l}</button>`).join('')}</div><span class="help">Changes the gap between questions and the height of work boxes.</span></div>
       <div class="fld"><span class="fld-l">Page margins</span><div class="seg">${[['narrow','Narrow'],['normal','Normal'],['wide','Wide']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.margins" data-v="${k}" aria-pressed="${(L.margins || 'normal') === k}">${l}</button>`).join('')}</div></div>
       ${F('Page breaks', CSEL('layout.pageBreak', L.pageBreak, [['auto','Automatic (never split a question)'],['section','Start each section on a new page'],['question','One question per page']]))}
@@ -1469,6 +1489,7 @@ document.addEventListener('input', e => {
     const q = curQ(); if (!q) return;
     boxKindSync(q, el.dataset.q, el.value);
     setPath(q, el.dataset.q, readVal(el));
+    if (/\.inches$/.test(el.dataset.q)) blankNoteSync(el);
     if (el.dataset.q === 'type' || /^parts\.\d+\.kind$/.test(el.dataset.q)) ensureTypeFields(q);
     if (el.dataset.q === 'image.mode' && q.image.mode === 'template' && !DIAGRAMS[q.image.template]) q.image.template = 'inclined-plane';
     if (el.dataset.q === 'image.size' && q.image) delete q.image.w; // picking a size here replaces a size dragged on the preview
@@ -1487,6 +1508,7 @@ document.addEventListener('input', e => {
   if (el.dataset.c){
     boxKindSync(S.config, el.dataset.c, el.value);
     setPath(S.config, el.dataset.c, readVal(el));
+    if (/\.inches$/.test(el.dataset.c)) blankNoteSync(el);
     if (el.dataset.c === 'preview.scale'){ const l = $('#scale-lab'); if (l) l.textContent = el.value + '%'; regen(); saveSoon(); renderPreview(); return; }
     const structural = el.type === 'checkbox' || el.tagName === 'SELECT';
     regen(); saveSoon();
@@ -2013,7 +2035,7 @@ const UNDO_CFG = [ // what changed on the test, in the words Undo uses (the firs
   [['overrides'], 'question edits on this test', 'over'],
   [['imgEdit'], 'diagram changes', 'img'],
   [['ptsQ'], 'point changes', 'pts'],
-  [['boxEdit', 'boxSize', 'boxWidth', 'boxes'], 'work box changes', 'box'],
+  [['boxEdit', 'boxSize', 'boxWidth', 'boxes', 'wspace', 'spaceEdit'], 'work space changes', 'box'],
   [['selected', 'assign', 'manualOrder', 'keepOrder', 'order', 'target', 'avoidUsed', 'samePick', 'includeUnmatched', 'skipReplace', 'blueprint', 'lvOnly'], 'question choices', 'sel'],
   [['sections'], 'section changes', 'sec'],
   [['seed', 'seedBase', 'g', 'rerolls'], 'new numbers', 'seed'],

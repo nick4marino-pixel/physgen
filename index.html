@@ -461,6 +461,11 @@ select.inp{padding-right:28px}
 .bg-grid .g-cell,.workspace.bg-grid{background-image:linear-gradient(#d5dae3 1px,transparent 1px),linear-gradient(90deg,#d5dae3 1px,transparent 1px);background-size:.25in .25in}
 .bg-ruled .g-cell,.workspace.bg-ruled{background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(.3in - 1px),#cfd5df calc(.3in - 1px),#cfd5df .3in)}
 .workspace{min-height:calc(var(--gh) * 1.6);margin-top:.4em;border:1px dashed #bbb}
+.wspace{position:relative;margin-top:.4em;break-inside:avoid;page-break-inside:avoid;break-before:avoid;page-break-before:avoid}
+.wspace.ws-0{margin-top:0}.wspace.ws-rest{min-height:4.2in}
+.wspace.bg-grid{background-image:linear-gradient(#d5dae3 1px,transparent 1px),linear-gradient(90deg,#d5dae3 1px,transparent 1px);background-size:.25in .25in}
+.wspace.bg-ruled{background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(.3in - 1px),#cfd5df calc(.3in - 1px),#cfd5df .3in)}
+@media screen{.paper .wspace{outline:1px dashed #d3d9e3;outline-offset:-1px}.paper .wspace.ws-0,.paper .wspace.ws-new{outline:0}}
 .opts{list-style:none;padding:0;margin:.45em 0 0;display:grid;gap:.3em 1.2em}
 .opts.two{grid-template-columns:1fr 1fr}
 .opts li,.rank-items li{display:flex;align-items:baseline;gap:.45em}
@@ -811,7 +816,7 @@ html.dk .ref-eq{background:#fff;color:#111}html.dk .ref-eq.off{background:transp
 .paper.mini .pfoot{display:none}
 /* markCopyStarts lays a copy out in page-tall columns to find where the printer ends page 1: the print rules, with column breaks for page breaks */
 .pmeas{box-shadow:none}.pmeas .pfoot,.pmeas .pv-qbar,.pmeas .pv-sb,.pmeas .pb::before{display:none}.pmeas .pb{break-before:column}.pmeas .q.fill{break-after:column}.pmeas tr{break-inside:avoid}.pmeas tfoot{display:table-row-group}.pmeas .pbrk{break-before:column;margin-top:0 !important}.pmeas .pbrk-in{margin-top:0 !important}
-.pmeas .q.fill{border-bottom:0}.pmeas .wbox-grid{break-inside:avoid}.pmeas.scanp svg{width:7.3in} /* the print-only layout rules below and near the end of this file, so the measurement matches print */
+.pmeas .q.fill{border-bottom:0}.pmeas .wbox-grid{break-inside:avoid}.pmeas .ws-new,.pmeas .ws-rs{display:none}.pmeas.scanp svg{width:7.3in} /* the print-only layout rules below and near the end of this file, so the measurement matches print */
 @media print{
   .pfoot{display:none}
   .editable{outline:none !important;background:none !important}
@@ -2178,6 +2183,18 @@ html.dk .pk-sw{background:#48484a}html.dk .pk-sw span{background:#f2f2f7}
 .wb-tip{position:fixed;z-index:80;pointer-events:none;background:#14161b;color:#fff;font:600 12px Inter,system-ui,sans-serif;padding:3px 8px;border-radius:6px;box-shadow:0 4px 12px rgba(0,0,0,.2)}
 body.wb-resizing,body.wb-resizing *{cursor:ns-resize!important;-webkit-user-select:none;user-select:none}
 @media print{.wb-rs{display:none!important}}
+/* Blank work space: drag its bottom edge on the preview (snaps to 1/4 inch). The handle sits at the right: the bottom middle holds “+ New question here”.
+   A question with no work space gets an empty spot to drag from. */
+.ws-rs{position:absolute;right:12px;bottom:-7px;width:46px;height:13px;border-radius:7px;background:var(--brand,#1f4fd8);opacity:0;cursor:ns-resize;z-index:4;touch-action:none;transition:opacity .15s;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.ws-rs::before,.ws-rs::after{content:'';position:absolute;left:13px;right:13px;height:1.5px;background:#fff;border-radius:1px}.ws-rs::before{top:4px}.ws-rs::after{top:7.5px}
+.ws-new .ws-rs{width:auto;height:auto;bottom:-.9em;right:0;padding:1px 9px;border-radius:6px;background:#fff;color:var(--brand,#1f4fd8);border:1px dashed var(--brand,#1f4fd8);box-shadow:none;font:600 11px/1.6 Inter,system-ui,sans-serif;white-space:nowrap}
+.ws-new .ws-rs::before,.ws-new .ws-rs::after{display:none}
+.pv-q:hover .ws-rs,.pv-q:focus-within .ws-rs{opacity:.55}.wspace:hover>.ws-rs,.ws-rs:focus-visible,.wspace.ws-on>.ws-rs{opacity:1}
+.ws-rs:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.wspace.ws-on{outline:2px dashed var(--brand,#1f4fd8)!important;outline-offset:-2px}
+@media (hover:none){.pv-q .ws-rs{opacity:.55}}
+@media (pointer:coarse){.ws-rs{width:56px;height:24px;bottom:-12px;border-radius:12px}.ws-rs::before{top:9px}.ws-rs::after{top:13px}.ws-new .ws-rs{padding:4px 12px;bottom:-1.3em}}
+@media print{.ws-rs,.ws-new{display:none!important}}
 
 /* ---------- Lab data questions: table, graph paper and key graph ---------- */
 .dt-wrap{margin:.55em 0 .35em;overflow-x:auto;break-inside:avoid}
@@ -4065,8 +4082,28 @@ const BOX_PRESETS = {
   sketch:{name:'Sketch or graph', list:() => [mkBox('picture','full','standard','grid','Sketch')]},
   none:{name:'No boxes', list:() => []},
 };
-// A part's own work space: 'default' (the exam's boxes), a layout name, 'none', or 'custom' boxes
-function partSpace(sp, def){ sp = sp || {}; const m = sp.mode || 'default'; if (m === 'default') return def || []; if (m === 'custom') return (Array.isArray(sp.list) ? sp.list : []).map(normBox); if (m === 'none' || !BOX_PRESETS[m]) return []; return BOX_PRESETS[m].list(); }
+// Blank work space (no box borders): a height in inches, half a page, or the rest of the page
+const BLANK_SIZES = [['1', '1 inch'], ['2', '2 inches'], ['3', '3 inches'], ['4', '4 inches'], ['half', 'Half a page'], ['rest', 'Rest of the page'], ['custom', 'Custom height']];
+// A custom height left empty or 0 uses 2 in (pick "No work space" for none)
+function blankSize(sp){ sp = sp || {}; const s = String(sp.size ?? '2'); if (s === 'half' || s === 'rest') return s; let n = s === 'custom' ? +sp.inches : +s; if (s === 'custom' && !(n > 0)) n = 2; return n > 0 ? Math.min(9, Math.max(0.25, Math.round(n * 4) / 4)) : null; }
+const blankPage = cfg => { // the printable page height in inches on this paper
+  const p = (cfg && cfg.preview) || {}, L = (cfg && cfg.layout) || {}, land = p.orientation === 'landscape', a4 = p.paper === 'a4';
+  return (land ? (a4 ? 8.27 : 8.5) : (a4 ? 11.69 : 11)) - 2 * (MARGINS[L.margins] || MARGINS.normal) - 0.15;
+};
+// The tallest blank space that still fits on one page with its question (1 in left for the question), to 1/4 in
+const blankMax = cfg => Math.max(1, Math.floor((blankPage(cfg) - 1) * 4) / 4);
+function blankIn(h, cfg){ // a blank space's height in inches on this paper ('half' = half the printable page, rounded down to 1/4 in)
+  if (h !== 'half') return typeof h === 'number' && h > 0 ? Math.min(h, blankMax(cfg)) : 0;
+  return Math.floor(blankPage(cfg) / 2 * 4) / 4;
+}
+// A section's own work space: a box layout, or blank space at the exam's height
+function secCfg(cfg, sec){
+  if (!sec || !sec.boxes) return cfg;
+  if (sec.boxes === 'blank') return Object.assign({}, cfg, {wspace:Object.assign({size:'2'}, cfg.wspace, sec.ws && typeof sec.ws === 'object' ? sec.ws : {}, {mode:'blank'})}); // the section's own height, or the Style tab's
+  return BOX_PRESETS[sec.boxes] ? Object.assign({}, cfg, {boxes:BOX_PRESETS[sec.boxes].list(), wspace:Object.assign({}, cfg.wspace, {mode:'boxes'})}) : cfg;
+}
+// A part's own work space: 'default' (the exam's boxes), a layout name, 'none', 'blank' space, or 'custom' boxes
+function partSpace(sp, def){ sp = sp || {}; const m = sp.mode || 'default'; if (m === 'default') return def || []; if (m === 'custom') return (Array.isArray(sp.list) ? sp.list : []).map(normBox); if (m === 'none' || m === 'blank' || !BOX_PRESETS[m]) return []; return BOX_PRESETS[m].list(); }
 function normBox(b){
   b = b || {};
   const o = {kind:BOX_KINDS[b.kind] ? b.kind : 'work', label:b.label ?? BOX_KINDS[b.kind] ?? 'Show work', width:b.width === 'half' ? 'half' : 'full',
@@ -4432,16 +4469,23 @@ function instantiate(q, rng, cfg, opts){
   if (inst.image && im.mirror && typeof drawFlipSVG === 'function'){ if (inst.image.svg) inst.image.svg = drawFlipSVG(inst.image.svg); if (inst.image.svgKey) inst.image.svgKey = drawFlipSVG(inst.image.svgKey); }
   if (inst.image){ inst.image.w = Math.max(0, Math.min(100, +im.w || 0)); inst.image.text = figObj(im.text) ? im.text : null; inst.image.capx = figObj(im.capx) ? im.capx : null; }
   const bm = q.boxes || {};
-  let list = bm.mode === 'custom' ? bm.list : bm.mode === 'none' ? [] : q.type === 'numerical' ? (cfg.boxes || BOX_PRESETS.guess.list()) : [];
-  if (L && q.type === 'numerical' && ['default', 'parts'].includes(bm.mode || 'default')){ if (L.scaffold) list = BOX_PRESETS.scaffold.list(); else if (L.open) list = BOX_PRESETS.single.list(); }
+  const W = cfg.wspace && cfg.wspace.mode === 'blank' ? cfg.wspace : null; // the exam's default: blank space instead of boxes (it also replaces a level's step-by-step or open boxes)
+  let list = bm.mode === 'custom' ? bm.list : bm.mode === 'none' || bm.mode === 'blank' ? [] : q.type === 'numerical' ? (W ? [] : cfg.boxes || BOX_PRESETS.guess.list()) : [];
+  if (L && !W && q.type === 'numerical' && ['default', 'parts'].includes(bm.mode || 'default')){ if (L.scaffold) list = BOX_PRESETS.scaffold.list(); else if (L.open) list = BOX_PRESETS.single.list(); }
+  const grow = h => M && M.space && typeof h === 'number' ? Math.min(9, h + 1) : h; // Extra work space: one more inch
+  const blank = {q:null, p:null, x:M && M.space ? 1 : 0}; // blank work space: inches, 'half' or 'rest' (the question's, and each part's)
+  if (bm.mode === 'blank') blank.q = blankSize(bm);
+  else if ((bm.mode || 'default') === 'default' && W && (q.type === 'numerical' || W.all)) blank.q = blankSize(W);
   list = (list || []).map(normBox);
   if (M && M.space) list = list.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}));
   inst.boxes = list; inst.partBoxes = null;
   if (q.type === 'numerical' && bm.mode === 'parts'){ // each part gets its own work space
-    const grow = l => M && M.space ? l.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height})) : l;
-    inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? (p.kind === 'calc' ? list : []) : grow(partSpace(sp)); });
+    const growB = l => M && M.space ? l.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height})) : l;
+    inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? (p.kind === 'calc' ? list : []) : growB(partSpace(sp)); });
+    blank.p = inst.parts.map(p => { const sp = p.raw.space || {}; const d = !sp.mode || sp.mode === 'default'; return sp.mode === 'blank' ? blankSize(sp) : d && W && p.kind === 'calc' ? blankSize(W) : null; });
     inst.boxes = [];
   }
+  else if (blank.q != null && blank.q !== 'rest' && (bm.mode || 'default') === 'default' && q.type === 'numerical' && splitParts(inst, cfg)){ blank.p = inst.parts.map(p => p.kind === 'calc' ? blank.q : null); blank.q = null; } // like boxes: after each calculation
   const be = cfg.boxEdit && cfg.boxEdit[q.id];
   if (be && typeof be === 'object'){ // boxes added, removed or renamed on the test preview, for this test only
     const fit = l => (Array.isArray(l) ? l : []).map(normBox).map(b => M && M.space ? Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}) : b);
@@ -4451,6 +4495,12 @@ function instantiate(q, rng, cfg, opts){
     if (inst.partBoxes) inst.partBoxes = inst.partBoxes.map((l, i) => be['p' + i] ? fit(be['p' + i]) : l);
     else if (be.q) inst.boxes = fit(be.q);
   }
+  if (blank.p && blank.p.includes('rest')){ blank.p = blank.p.map(h => h === 'rest' ? null : h); blank.q = 'rest'; } // a part can't have the rest of the page: the question gets it
+  if (inst.boxes.length) blank.q = null; // boxes added on the paper replace the blank space
+  if (blank.p && inst.partBoxes) blank.p = blank.p.map((h, i) => (inst.partBoxes[i] || []).length ? null : h);
+  blank.q = grow(blank.q); if (blank.p) blank.p = blank.p.map(grow);
+  inst.blank = blank;
+  if (blank.q === 'rest') inst.fillPage = true;
   inst.boxRubric = boxRubricOf(inst, cfg);
   return inst;
 }
@@ -4557,7 +4607,7 @@ function generateVersion(bank, cfg, letter, used, modified){
     pool = r.picked;
     if (r.sum !== target) notes.push(`No set of the selected questions adds to exactly ${fmtNum(target)} points; this version has ${fmtNum(r.sum)}. Select more questions or change point values.`);
   }
-  const scfgFor = sec => sec.boxes && BOX_PRESETS[sec.boxes] ? Object.assign({}, cfg, {boxes:BOX_PRESETS[sec.boxes].list()}) : cfg;
+  const scfgFor = sec => secCfg(cfg, sec);
   const build = (sec, qs) => qs.map(q => {
     used[q.id] = used[q.id] || new Set();
     const rQ = +((cfg.rerolls || {})[letter + ':' + q.id]) || 0; // "new numbers" asked for on the preview
@@ -4899,6 +4949,17 @@ function boxesHTML(list, cfg, prefix, at){
     const fc = b.kind === 'forces';
     return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}${fc ? ' k-forces' : ''}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}>${fc ? `${prefix || pt ? `<span class="g-lab fc-lab">${prefix ? `<span class="g-pre">${esc(prefix)}</span>` : ''}${pt}</span>` : ''}${fcHTML(b.fc)}` : `<span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span>`}</div>`; }).join('')}</div>`;
 }
+// Blank work space under a question or a part: no border, and no lines or grid unless the Style tab picks them.
+// k is 'q' or 'p0', 'p1'…; a height dragged on the preview (cfg.spaceEdit) wins, and 0 keeps an empty spot to drag from.
+function blankSpaceHTML(inst, cfg, k){
+  const B = inst.blank; if (!B) return '';
+  const base = k === 'q' ? B.q : B.p ? B.p[+k.slice(1)] : null, se = cfg.spaceEdit && cfg.spaceEdit[inst.id], ed = se && se[k] != null && isFinite(+se[k]) ? Math.max(0, Math.min(9, +se[k])) : null;
+  if (base == null && !ed) return '';
+  const x = B.x || 0, bg = esc(((cfg.wspace || {}).bg) || 'blank');
+  if (ed == null && base === 'rest') return `<div class="wspace ws-rest bg-${bg}" data-ws="${k}"></div>`;
+  const h = ed != null ? (ed > 0 ? blankIn(ed + x, cfg) : 0) : blankIn(base, cfg);
+  return `<div class="wspace bg-${bg}${h ? '' : ' ws-0'}" data-ws="${k}"${x ? ` data-x="${x}"` : ''} style="height:${h}in"></div>`;
+}
 function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';
   const showPts = key || (cfg.vis && cfg.vis.qPoints);
@@ -4913,8 +4974,8 @@ function questionHTML(inst, cfg, mode, extraCls){
       const partX = p => p.kind === 'short' ? (key ? `<div class="part-x model"><b>Model answer:</b> ${p.model || '<i>Graded by hand.</i>'}</div>` : `<div class="part-x salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>`)
         : p.kind === 'choice' ? `<ol class="part-x opts">${p.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>` : '';
       const partLi = p => p.kind !== 'calc' ? `<li class="part-${p.kind}" data-p="${esc(p.label0 || p.label)}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${partX(p)}</li>` : `<li data-p="${esc(p.label0 || p.label)}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
-      if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, '', {id:inst.id, k:'p' + i})}</div>`).join('');
-      else if (split && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(p.kind === 'calc' ? inst.boxes : [], cfg, '', {id:inst.id, k:'p' + i})}</div>`).join('');
+      if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, '', {id:inst.id, k:'p' + i})}${blankSpaceHTML(inst, cfg, 'p' + i)}</div>`).join('');
+      else if (split && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(p.kind === 'calc' ? inst.boxes : [], cfg, '', {id:inst.id, k:'p' + i})}${blankSpaceHTML(inst, cfg, 'p' + i)}</div>`).join('');
       else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
       break;
     }
@@ -4954,7 +5015,9 @@ function questionHTML(inst, cfg, mode, extraCls){
       break;
   }
   if (!key && !split) body += boxesHTML(inst.boxes, cfg, '', inst.partBoxes ? null : {id:inst.id, k:'q'});
-  if (!key && inst.fillPage && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length)) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
+  const qSpace = !key && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length) ? blankSpaceHTML(inst, cfg, 'q') : '';
+  body += qSpace;
+  if (!key && inst.fillPage && !qSpace && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length)) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
   const lineAns = inst.type === 'multiple-choice' || inst.type === 'multi-select' ? inst.options.filter(o => o.correct).map(o => o.letter).join('') : inst.type === 'true-false' ? (inst.answer ? 'T' : 'F') : null;
   const qBlank = lineAns != null ? `<span class="q-blank">${key ? `<span class="ans">${lineAns}</span>` : ''}</span>` : '';
   return `<div class="q q-${inst.type}${inst.fillPage && !key ? ' fill' : ''}${extraCls || ''}" data-qid="${esc(inst.id)}"><div class="q-num">${qBlank}<span class="qn-v">${inst.num}</span><span class="qn-d">.</span></div><div class="q-body">${body}</div></div>`;
@@ -5203,7 +5266,7 @@ function correctionsHTML(ver, cfg, name, resp, per){
     <p class="xh-dir"><b>Directions:</b> For each question, rework it in the box and explain what you will do differently next time.</p></header>`;
   if (!missed.length) h += `<p><b>Every question is correct. Nice work!</b></p>`;
   missed.forEach(({it, r}) => {
-    const shown = Object.assign({}, it, {boxes:[], partBoxes:null, fillPage:false});
+    const shown = Object.assign({}, it, {boxes:[], partBoxes:null, fillPage:false, blank:null});
     h += questionHTML(shown, Object.assign({}, cfg, {vis:Object.assign({}, cfg.vis, {qPoints:true})}), 'exam').replace(/<\/div><\/div>$/, `<p class="your">Your answer: ${esc(String(resp[it.num] ?? '').trim() || 'blank')} · ${fmtNum(r.pts)} of ${fmtNum(r.max)} pts</p><div class="redo"><span class="redo-l">Rework</span></div><div class="explain"><span>What I will do differently:</span><span class="line"></span></div></div></div>`);
   });
   return h + `</div>`;
@@ -11962,7 +12025,7 @@ function starterPick(bank){
   return [...pick(['multiple-choice', 'multi-select', 'true-false'], 6), ...pick(['ranking', 'matching', 'fill-blank', 'label-diagram'], 3), ...pick(['numerical', 'short-answer'], 4)];
 }
 const newSection = o => Object.assign({id:'s' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), title:'New section', instructions:'', types:[], topics:'', standards:'', count:0, levels:{mild:0, medium:0, spicy:0}, pts:'', shuffle:true, newPage:false, spacing:'', cols:1, boxes:''}, o || {});
-const HOUSE_KEYS = ['preview','layout','vis','boxes','footer','header','keyDetails'];
+const HOUSE_KEYS = ['preview','layout','vis','boxes','wspace','footer','header','keyDetails'];
 // Bring settings saved by earlier builds up to date.
 function migrateCfg(raw){
   raw = raw ? clone(raw) : {};
@@ -12263,7 +12326,19 @@ function boxList(scope){
   if (/^p\d+$/.test(scope)){ const q = curQ(), p = q && q.parts && q.parts[+scope.slice(1)]; if (!p) return []; p.space = isObj(p.space) ? p.space : {mode:'custom', list:[]}; if (!Array.isArray(p.space.list)) p.space.list = []; return p.space.list; }
   return S.config.boxes;
 }
-const PART_SPACE_OPTS = () => [['default', 'Same as the exam (Style tab)']].concat(Object.keys(BOX_PRESETS).filter(k => k !== 'none').map(k => [k, BOX_PRESETS[k].name]), [['none', 'No work space'], ['custom', 'Custom boxes']]);
+const PART_SPACE_OPTS = () => [['default', 'Same as the exam (Style tab)']].concat(Object.keys(BOX_PRESETS).filter(k => k !== 'none').map(k => [k, BOX_PRESETS[k].name]), [['blank', 'Blank space (no boxes)'], ['none', 'No work space'], ['custom', 'Custom boxes']]);
+// Height of blank work space: a size, or a custom number of inches. sel/num make the inputs (question or test settings).
+function blankSizeHTML(base, sp, sel, num, noRest){
+  const size = String(sp.size ?? '2');
+  return `<div class="flex flex-wrap gap-2 items-end ws-size">${F('Height of the blank space', sel(`${base}.size`, size, BLANK_SIZES.filter(o => !(noRest && o[0] === 'rest')), 'data-rerender'))}${size === 'custom' ? F('Inches', num(`${base}.inches`, sp.inches ?? 2, `min="0.25" max="${blankMax(S.config)}" step="0.25" style="width:7em"`)) + `<span class="help ws-note pb-2" aria-live="polite">${esc(blankNote(sp.inches ?? 2))}</span>` : ''}</div>`;
+}
+// What a typed custom height prints as, when that isn't what was typed (empty or 0 → 2 in; too tall → the most that fits on a page)
+function blankNote(v){
+  const n = +v, eff = blankIn(blankSize({size:'custom', inches:v}), S.config);
+  if (v === '' || v == null || !(n > 0)) return `Prints as ${fmtNum(eff)} in.`;
+  return n === eff ? '' : `Prints as ${fmtNum(eff)} in${n > eff ? ', the most that fits on a page with its question' : ''}.`;
+}
+function blankNoteSync(el){ const w = el.closest('.ws-size'), n = w && w.querySelector('.ws-note'); if (n) n.textContent = blankNote(el.value); }
 // Work space for each part of a calculation problem
 function partSpacesHTML(q){
   return `<div class="grid gap-2">${q.parts.map((p, i) => {
@@ -12272,7 +12347,7 @@ function partSpacesHTML(q){
     const prompt = String(p.prompt || '').replace(/<[^>]+>/g, '').trim();
     return `<div class="boxrow ps-row"><div class="ps-h"><b class="ps-l">${esc(p.label || String.fromCharCode(97 + i))})</b><span class="ps-p">${esc(prompt || 'Part ' + (p.label || i + 1))}</span></div>
       ${F('Work space for this part', SEL(`parts.${i}.space.mode`, m, PART_SPACE_OPTS(), 'data-rerender'))}
-      ${m === 'custom' ? boxEditorHTML('p' + i, p.space.list, `parts.${i}.space.list`) : m === 'none' ? '<p class="help m-0">No work boxes for this part.</p>' : boxPreviewHTML(partSpace(p.space, S.config.boxes || []))}</div>`; }).join('')}</div>`;
+      ${m === 'custom' ? boxEditorHTML('p' + i, p.space.list, `parts.${i}.space.list`) : m === 'none' ? '<p class="help m-0">No work boxes for this part.</p>' : m === 'blank' ? blankSizeHTML(`parts.${i}.space`, p.space, SEL, N, true) : boxPreviewHTML(partSpace(p.space, S.config.boxes || []))}</div>`; }).join('')}</div>`;
 }
 // A box still named after its kind follows a new kind's name (Given → Unknown); a box the teacher renamed keeps its name
 function boxKindSync(root, path, v){ if (!/\.kind$/.test(path) || !BOX_KINDS[v]) return; const b = getPath(root, path.replace(/\.kind$/, '')); if (!b || typeof b !== 'object') return; if (!String(b.label || '').trim() || b.label === BOX_KINDS[b.kind]) b.label = BOX_KINDS[v]; }
@@ -12464,8 +12539,9 @@ function editorCardsHTML(q, inline){
   // work boxes
   const bm = q.boxes.mode || 'default';
   h += `<div class="card" id="ws-card"><div class="card-h"><span>Work space</span></div><div class="card-b grid gap-3">
-    ${F('Work boxes for this question', SEL('boxes.mode', bm, [['default', q.type === 'numerical' ? 'Exam default (set in the generator’s Style tab)' : 'None (default for this type)']].concat(q.type === 'numerical' ? [['parts', 'A different work space for each part']] : [], [['custom','Custom boxes for this question'],['none','No boxes']]), 'data-rerender'))}
+    ${F('Work space for this question', SEL('boxes.mode', bm, [['default', q.type === 'numerical' ? 'Exam default (set in the generator’s Style tab)' : 'Exam default (none unless the Style tab adds space)']].concat(q.type === 'numerical' ? [['parts', 'A different work space for each part']] : [], [['custom','Custom boxes for this question'],['blank','Blank space (no boxes)'],['none','No boxes']]), 'data-rerender'))}
     ${bm === 'custom' ? boxEditorHTML('q', q.boxes.list, 'boxes.list') : ''}
+    ${bm === 'blank' ? blankSizeHTML('boxes', q.boxes, SEL, N) + '<p class="help m-0">Plain space with no border. You can also drag its bottom edge on the test preview.</p>' : ''}
     ${bm === 'parts' && q.type === 'numerical' ? partSpacesHTML(q) : ''}
     ${CHK('fillPage', q.fillPage, 'Give this question the rest of the page (the next question starts on a new page)')}
   </div></div>`;
@@ -12623,7 +12699,8 @@ function renderCfg(){
       <div class="fld"><span class="fld-l">Standards (blank = any)</span><div class="flex gap-2">${CI(`sections.${i}.standards`, s.standards, 'placeholder="3.2.9-12.I" class="inp mono flex-1"')}<button class="btn sm" data-act="std-sec" data-i="${i}">Browse…</button></div></div>
       <div class="grid grid-cols-2 gap-3">${F('Draw this many (0 = all)', CN(`sections.${i}.count`, s.count, 'min="0"'))}${F('Points each (blank = own)', CN(`sections.${i}.pts`, s.pts, 'min="0"'))}</div>
       <div class="fld"><span class="fld-l">Or draw by heat level (overrides the count above). Student ratings count once enough are in.</span><div class="grid grid-cols-3 gap-2">${LEVELS.map(l => `<label class="fld"><span class="lvl lvl-${l} self-start">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>${CN(`sections.${i}.levels.${l}`, (s.levels || {})[l] || 0, 'min="0"')}</label>`).join('')}</div></div>
-      <div class="grid grid-cols-3 gap-2">${F('Spacing', CSEL(`sections.${i}.spacing`, s.spacing || '', [['','Exam default'],['compact','Compact'],['normal','Normal'],['spacious','Spacious']]))}${F('Columns', CSEL(`sections.${i}.cols`, s.cols || 1, [[1,'One'],[2,'Two']]))}${F('Work boxes', CSEL(`sections.${i}.boxes`, s.boxes || '', [['','Exam default']].concat(Object.keys(BOX_PRESETS).map(k => [k, BOX_PRESETS[k].name]))))}</div>
+      <div class="grid grid-cols-3 gap-2">${F('Spacing', CSEL(`sections.${i}.spacing`, s.spacing || '', [['','Exam default'],['compact','Compact'],['normal','Normal'],['spacious','Spacious']]))}${F('Columns', CSEL(`sections.${i}.cols`, s.cols || 1, [[1,'One'],[2,'Two']]))}${F('Work space', CSEL(`sections.${i}.boxes`, s.boxes || '', [['','Exam default']].concat(Object.keys(BOX_PRESETS).map(k => [k, BOX_PRESETS[k].name]), [['blank', 'Blank space (no boxes)']])))}</div>
+      ${s.boxes === 'blank' ? (sw => `${blankSizeHTML(`sections.${i}.ws`, sw, CSEL, CN)}${CCHK(`sections.${i}.ws.all`, sw.all, 'Also under every other question type in this section')}`)(Object.assign({size:'2'}, c.wspace, isObj(s.ws) ? s.ws : {})) : ''}
       <div class="flex flex-wrap gap-x-4">${CCHK(`sections.${i}.shuffle`, s.shuffle && !c.keepOrder, 'Shuffle order per version', c.keepOrder ? 'disabled title="Keep my order is on in the Questions tab"' : '')}${CCHK(`sections.${i}.newPage`, s.newPage, 'Start on a new page')}</div>
     </div></div>`).join('');
     h += `<div class="flex gap-2 flex-wrap"><button class="btn" data-act="sec-add">+ Add section</button><button class="btn ghost" data-act="sec-clear">Remove all sections</button></div>${CCHK('includeUnmatched', c.includeUnmatched !== false, 'Put questions that match no section in “Additional questions” at the end')}`;
@@ -12640,10 +12717,16 @@ function renderCfg(){
       <div class="fld"><span class="fld-l">Saved header styles</span><div class="flex gap-2"><input class="inp" id="hs-name" placeholder="e.g. Honors with logo" aria-label="Name for this header style"><button class="btn" data-act="hs-save">Save</button></div></div>
       ${S.headers.map((x, i) => `<div class="flex items-center gap-2"><span class="flex-1 truncate">${esc(x.name)} <span class="help">(${esc(x.style)})</span></span><button class="btn sm" data-act="hs-apply" data-i="${i}">Use</button>${delBtn('hs-del', i, 'Delete header style')}</div>`).join('')}
     </div></div>`;
-    h += `<div class="fld"><span class="fld-l">Default work boxes under numerical problems</span><span class="help">A question can override these in its editor (Work space).</span></div>
+    const WS = Object.assign({mode:'boxes', size:'2', bg:'blank'}, c.wspace), wsB = WS.mode === 'blank', LVs = levelOf(c);
+    const bgSeg = (path, v) => `<div class="seg">${[['grid','Grid'],['ruled','Ruled'],['blank','Blank']].map(([k, l]) => `<button data-act="cfg-set" data-path="${path}" data-v="${k}" aria-pressed="${v === k}">${l}</button>`).join('')}</div>`;
+    h += `${F('Work space under numerical problems', CSEL('wspace.mode', WS.mode, [['boxes', 'Work boxes'], ['blank', 'Blank space (no boxes)']]))}
+      ${wsB ? `${blankSizeHTML('wspace', WS, CSEL, CN)}
+      ${LVs && (LVs.scaffold || LVs.open) ? `<p class="help m-0 -mt-1">${esc(LVs.name)} tests get this blank space too, in place of their ${LVs.scaffold ? 'step-by-step' : 'open'} work boxes.</p>` : ''}
+      ${CCHK('wspace.all', WS.all, 'Also under every other question type (short answer keeps its answer lines too)')}
+      <div class="fld"><span class="fld-l">Background of the blank space</span>${bgSeg('wspace.bg', WS.bg)}<span class="help">A question can pick its own work space in its editor. Drag a space’s bottom edge on the preview to change it.</span></div>` : `<div class="fld"><span class="fld-l">Default work boxes under numerical problems</span><span class="help">A question can override these in its editor (Work space).</span></div>
       ${boxEditorHTML('c', c.boxes, 'boxes')}
-      <div class="fld"><span class="fld-l">Work area background</span><div class="seg">${[['grid','Grid'],['ruled','Ruled'],['blank','Blank']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.guessBg" data-v="${k}" aria-pressed="${L.guessBg === k}">${l}</button>`).join('')}</div></div>
-      ${F('Multi-part problems', CSEL('layout.multipart', L.multipart, [['combined','All parts, then one set of work boxes'],['split','Work boxes after each part']]))}<p class="help m-0 -mt-1">A problem that mixes calculations with written or multiple-choice parts always puts the work boxes right after each calculation.</p>
+      <div class="fld"><span class="fld-l">Work area background</span>${bgSeg('layout.guessBg', L.guessBg)}</div>`}
+      ${F('Multi-part problems', CSEL('layout.multipart', L.multipart, wsB ? [['combined','All parts, then the blank space'],['split','Blank space after each part']] : [['combined','All parts, then one set of work boxes'],['split','Work boxes after each part']]))}<p class="help m-0 -mt-1">A problem that mixes calculations with written or multiple-choice parts always puts the work ${wsB ? 'space' : 'boxes'} right after each calculation.</p>
       <div class="fld"><span class="fld-l">Spacing</span><div class="seg">${[['compact','Compact'],['normal','Normal'],['spacious','Spacious']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.spacing" data-v="${k}" aria-pressed="${L.spacing === k}">${l}</button>`).join('')}</div><span class="help">Changes the gap between questions and the height of work boxes.</span></div>
       <div class="fld"><span class="fld-l">Page margins</span><div class="seg">${[['narrow','Narrow'],['normal','Normal'],['wide','Wide']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.margins" data-v="${k}" aria-pressed="${(L.margins || 'normal') === k}">${l}</button>`).join('')}</div></div>
       ${F('Page breaks', CSEL('layout.pageBreak', L.pageBreak, [['auto','Automatic (never split a question)'],['section','Start each section on a new page'],['question','One question per page']]))}
@@ -13311,6 +13394,7 @@ document.addEventListener('input', e => {
     const q = curQ(); if (!q) return;
     boxKindSync(q, el.dataset.q, el.value);
     setPath(q, el.dataset.q, readVal(el));
+    if (/\.inches$/.test(el.dataset.q)) blankNoteSync(el);
     if (el.dataset.q === 'type' || /^parts\.\d+\.kind$/.test(el.dataset.q)) ensureTypeFields(q);
     if (el.dataset.q === 'image.mode' && q.image.mode === 'template' && !DIAGRAMS[q.image.template]) q.image.template = 'inclined-plane';
     if (el.dataset.q === 'image.size' && q.image) delete q.image.w; // picking a size here replaces a size dragged on the preview
@@ -13329,6 +13413,7 @@ document.addEventListener('input', e => {
   if (el.dataset.c){
     boxKindSync(S.config, el.dataset.c, el.value);
     setPath(S.config, el.dataset.c, readVal(el));
+    if (/\.inches$/.test(el.dataset.c)) blankNoteSync(el);
     if (el.dataset.c === 'preview.scale'){ const l = $('#scale-lab'); if (l) l.textContent = el.value + '%'; regen(); saveSoon(); renderPreview(); return; }
     const structural = el.type === 'checkbox' || el.tagName === 'SELECT';
     regen(); saveSoon();
@@ -13855,7 +13940,7 @@ const UNDO_CFG = [ // what changed on the test, in the words Undo uses (the firs
   [['overrides'], 'question edits on this test', 'over'],
   [['imgEdit'], 'diagram changes', 'img'],
   [['ptsQ'], 'point changes', 'pts'],
-  [['boxEdit', 'boxSize', 'boxWidth', 'boxes'], 'work box changes', 'box'],
+  [['boxEdit', 'boxSize', 'boxWidth', 'boxes', 'wspace', 'spaceEdit'], 'work space changes', 'box'],
   [['selected', 'assign', 'manualOrder', 'keepOrder', 'order', 'target', 'avoidUsed', 'samePick', 'includeUnmatched', 'skipReplace', 'blueprint', 'lvOnly'], 'question choices', 'sel'],
   [['sections'], 'section changes', 'sec'],
   [['seed', 'seedBase', 'g', 'rerolls'], 'new numbers', 'seed'],
@@ -16480,7 +16565,7 @@ function pvBarHTML(id){
     ...heatMenuItems(id),
     ov && ['pv-master', 'Update the master question', 'Copy this test’s edits into the question in your bank'],
     ov && ['pv-revert', 'Undo this test’s edits', 'Use the master question again'],
-    boxes && ['wb-reset', '↺ Standard work boxes', 'Put this question’s work boxes back the way they were'],
+    boxes && ['wb-reset', '↺ Standard work space', 'Put this question’s work boxes and blank space back the way they were'],
     fig && ['fig-master', 'Keep these diagram changes in the bank', 'The question in your bank gets this size, these labels and this caption'],
     fig && ['fig-reset', '↺ Diagram back to standard', 'Undo the size, label and caption changes on this test']
   ].filter(Boolean);
@@ -16503,7 +16588,7 @@ function pvLiveInst(){
   const q = normalizeQuestion(clone(d.q)); q.id = d.id;
   const hit = v && v.sections.find(s => s.items.some(x => x.id === d.id)), sec = hit && hit.sec;
   let cfg = S.config;
-  if (sec && sec.boxes && BOX_PRESETS[sec.boxes]) cfg = Object.assign({}, cfg, {boxes:BOX_PRESETS[sec.boxes].list()});
+  cfg = secCfg(cfg, sec);
   if (d.boxes && ['boxEdit'].concat(WB_MAPS).some(mk => (cfg[mk] || {})[d.id])){ cfg = Object.assign({}, cfg); ['boxEdit'].concat(WB_MAPS).forEach(mk => { cfg[mk] = Object.assign({}, cfg[mk]); delete cfg[mk][d.id]; }); }
   const rQ = +((S.config.rerolls || {})[letter + ':' + d.id]) || 0, seed = String(S.config.seed ?? '');
   const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', d.id, 'r', rQ) : rngFor(seed, letter, 'q', d.id), cfg, {modified:v && v.modified ? v.mod : false});
@@ -16639,8 +16724,80 @@ function wbDecorate(wrap){
     const lab = (b.querySelector('.g-lab') || {}).textContent || 'work', h = wbIn(b), g = b.parentElement, pct = g && g.clientWidth ? Math.round(b.offsetWidth / g.clientWidth * 100) : 100;
     b.insertAdjacentHTML('beforeend', `<span class="wb-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Height of the ${esc(lab.trim())} box" aria-valuemin="0.3" aria-valuemax="9" aria-valuenow="${h.toFixed(1)}" aria-valuetext="${h.toFixed(1)} inches" title="Drag to resize. Double-click to reset."></span><span class="wb-rw" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Width of the ${esc(lab.trim())} box" aria-valuemin="10" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${pct} percent of the row" title="Drag to change the width. Double-click to reset."></span>`);
   });
+  wsDecorate(wrap);
   if (WBP.at) wbpPlace();
 }
+/* ---------- Blank work space: drag its bottom edge on the preview. Snaps to 1/4 inch; saved for this test (S.config.spaceEdit). ---------- */
+const WSR = {d:null, tip:null, dragAt:0, addAt:0};
+const wsInch = w => Math.round(w.offsetHeight / 96 * 4) / 4;
+const wsTxt = n => n ? `${n} in` : 'No space';
+function wsDecorate(wrap){
+  $$('.q.pv-q[data-qid]', wrap).filter(el => !el.classList.contains('pv-editing')).forEach(q => {
+    const body = $('.q-body', q); if (!body) return;
+    if (!$('.wbox-grid:not(.wb-empty)', q) && !$('.wspace', q) && !$('.workspace', q)){ const it = wbInst(q.dataset.qid), x = it && it.blank ? it.blank.x || 0 : 0; // a spot to click or drag space out of
+      body.insertAdjacentHTML('beforeend', `<div class="wspace ws-0 ws-new" data-ws="q"${x ? ` data-x="${x}"` : ''} style="height:0in"></div>`); }
+    $$('.wspace[data-ws]', q).forEach(w => { if (w.querySelector(':scope > .ws-rs')) return; const h = wsInch(w), part = w.dataset.ws !== 'q' ? ($('.pl', w.closest('.qpart') || q) || {}).textContent || '' : '';
+      w.insertAdjacentHTML('beforeend', `<span class="ws-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Blank work space${part ? ` for part ${esc(part.replace(/\)$/, ''))}` : ''}" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${h}" aria-valuetext="${wsTxt(h)}" title="${w.classList.contains('ws-new') ? 'Click to add blank space under this question, or drag down for more' : 'Drag for more or less blank space. Double-click to reset.'}">${w.classList.contains('ws-new') ? '+ Work space' : ''}</span>`); });
+  });
+}
+function wsSet(id, k, inches){
+  const c = S.config; c.spaceEdit = isObj(c.spaceEdit) ? c.spaceEdit : {};
+  if (inches == null){ if (c.spaceEdit[id]){ delete c.spaceEdit[id][k]; if (!Object.keys(c.spaceEdit[id]).length) delete c.spaceEdit[id]; } }
+  else { c.spaceEdit[id] = isObj(c.spaceEdit[id]) ? c.spaceEdit[id] : {}; c.spaceEdit[id][k] = Math.round(Math.min(9, Math.max(0, inches)) * 4) / 4; }
+  saveSoon(); renderPreview();
+  return $(`#preview .q[data-qid="${CSS.escape(id)}"] .wspace[data-ws="${CSS.escape(k)}"] > .ws-rs`);
+}
+// The height to save for a shown height: a modified version (Extra work space) shows 1 in more than it saves (data-x)
+const wsBase = (inch, x) => Math.max(0, inch - (x || 0));
+const wsAt = hd => { const w = hd.parentElement, q = w && w.closest('.q[data-qid]'); return q ? {w, id:q.dataset.qid, k:w.dataset.ws, x:+w.dataset.x || 0} : null; };
+document.addEventListener('pointerdown', e => {
+  const hd = e.target.closest && e.target.closest('#preview .ws-rs'); if (!hd || e.button > 0) return;
+  const a = wsAt(hd); if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = a.w.getBoundingClientRect(), scale = a.w.offsetWidth ? r.width / a.w.offsetWidth : 1;
+  WSR.d = Object.assign(a, {y:e.clientY, h:a.w.offsetHeight, scale, moved:false, inch:wsInch(a.w), orig:a.w.getAttribute('style') || ''});
+  try { hd.setPointerCapture(e.pointerId); } catch {}
+  document.body.classList.add('wb-resizing'); a.w.classList.add('ws-on');
+  WSR.tip = document.createElement('div'); WSR.tip.className = 'wb-tip'; WSR.tip.textContent = wsTxt(WSR.d.inch); document.body.appendChild(WSR.tip);
+  WSR.tip.style.left = (e.clientX + 14) + 'px'; WSR.tip.style.top = (e.clientY - 10) + 'px';
+}, true);
+document.addEventListener('pointermove', e => {
+  const d = WSR.d; if (!d) return;
+  if (!d.w.isConnected){ const nw = $(`#preview .q[data-qid="${CSS.escape(d.id)}"] .wspace[data-ws="${CSS.escape(d.k)}"]`); if (!nw) return; d.w = nw; nw.classList.add('ws-on'); }
+  const px = Math.max(0, Math.min(9 * 96, d.h + (e.clientY - d.y) / d.scale)); d.inch = Math.round(px / 96 * 4) / 4; d.moved = d.moved || Math.abs(e.clientY - d.y) > 2;
+  d.w.style.height = d.inch + 'in'; d.w.style.marginTop = d.inch ? '.4em' : '0';
+  if (WSR.tip){ WSR.tip.textContent = wsTxt(d.inch); WSR.tip.style.left = (e.clientX + 14) + 'px'; WSR.tip.style.top = (e.clientY - 10) + 'px'; }
+});
+function wsEnd(save){
+  const d = WSR.d; if (!d) return; WSR.d = null;
+  document.body.classList.remove('wb-resizing'); d.w.classList.remove('ws-on'); if (WSR.tip){ WSR.tip.remove(); WSR.tip = null; }
+  if (save && d.moved){ WSR.dragAt = Date.now(); const h = wsSet(d.id, d.k, wsBase(d.inch, d.x)); wbSay(`Blank space ${h ? h.getAttribute('aria-valuetext') : wsTxt(d.inch)}`); if (h) h.focus({preventScroll:true}); }
+  else d.w.setAttribute('style', d.orig);
+}
+document.addEventListener('pointerup', () => wsEnd(true));
+document.addEventListener('pointercancel', () => wsEnd(false));
+document.addEventListener('click', e => {
+  const hd = e.target.closest && e.target.closest('#preview .ws-rs'); if (!hd) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!hd.parentElement.classList.contains('ws-new') || Date.now() - WSR.dragAt < 400) return; // the edge of a space only drags
+  const a = wsAt(hd); if (!a) return; // "+ Work space": add 1 in under the question, ready to drag
+  WSR.addAt = Date.now(); const h = wsSet(a.id, a.k, 1); toast('Blank space added. Drag its bottom edge for more or less.'); if (h) h.focus({preventScroll:true});
+}, true);
+document.addEventListener('dblclick', e => {
+  const hd = e.target.closest && e.target.closest('#preview .ws-rs'); if (!hd) return;
+  e.preventDefault(); e.stopPropagation(); const a = wsAt(hd); if (!a) return;
+  const se = S.config.spaceEdit && S.config.spaceEdit[a.id]; if (!se || se[a.k] == null || Date.now() - WSR.addAt < 700) return; // nothing to reset, or the double-click that added it
+  const h = wsSet(a.id, a.k, null); toast('Blank space back to its standard size'); if (h) h.focus({preventScroll:true});
+}, true);
+document.addEventListener('keydown', e => {
+  const hd = e.target.closest && e.target.closest('#preview .ws-rs'); if (!hd) return;
+  const step = {ArrowUp:0.25, ArrowRight:0.25, ArrowDown:-0.25, ArrowLeft:-0.25, PageUp:1, PageDown:-1}[e.key]; // like the box handle: up is more
+  if (step == null && e.key !== 'Home' && e.key !== 'Delete' && e.key !== 'Backspace') return;
+  e.preventDefault(); e.stopPropagation(); const a = wsAt(hd); if (!a) return;
+  let nb = step == null ? null : wsBase(wsInch(a.w) + step, a.x); if (step > 0 && nb === 0) nb = 0.25; // up from no space always adds some
+  const h = wsSet(a.id, a.k, nb);
+  if (h){ h.focus({preventScroll:true}); wbSay(`Blank space ${h.getAttribute('aria-valuetext')}`); }
+}, true);
 function wbSet(id, bk, inches){
   const c = S.config; c.boxSize = isObj(c.boxSize) ? c.boxSize : {};
   if (inches == null){ if (c.boxSize[id]){ delete c.boxSize[id][bk]; if (!Object.keys(c.boxSize[id]).length) delete c.boxSize[id]; } }
@@ -16661,7 +16818,7 @@ function wbStore(id, k, list){
   const c = S.config; c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[id] = isObj(c.boxEdit[id]) ? c.boxEdit[id] : {};
   c.boxEdit[id][k] = list.map(normBox); afterCfgChange(false);
 }
-const WB_MAPS = ['boxSize', 'boxWidth']; // saved heights (inches) and widths (percent of the row), keyed by box
+const WB_MAPS = ['boxSize', 'boxWidth', 'spaceEdit']; // saved heights (inches) and widths (percent of the row), keyed by box; blank space heights (inches), keyed 'q' or by part
 function wbRemap(id, k, f){ // f(n) gives box n's new index, or -1 to drop it; other keys stay
   WB_MAPS.forEach(mk => { const sz = S.config[mk] && S.config[mk][id]; if (!sz) return;
     const out = {}; Object.keys(sz).forEach(key => { const m = key.match(/^(.+)\.(\d+)$/); if (!m || m[1] !== k){ out[key] = sz[key]; return; } const n = f(+m[2]); if (n >= 0) out[m[1] + '.' + n] = sz[key]; });
@@ -17231,14 +17388,14 @@ document.addEventListener('keydown', e => {
 });
 // Double-click opens the editor on the part that was clicked: the work boxes, the picture, the answers, or the question
 document.addEventListener('dblclick', e => {
-  const q = e.target.closest && e.target.closest('#preview .pv-q'); if (!q || IE.ta || e.target.closest('.ie-box') || q.classList.contains('pv-editing') || e.target.closest('[contenteditable=true]') || e.target.closest('.wb-rs, .wb-rw, .wb-tools, .wb-adds, .pv-qbar, .fig-rs, .fig-lin, .fig-addcap, figure.fig-ed svg text, .q-pts, .g-pts')) return;
-  const t = e.target, tab = t.closest('.wbox, .wbox-grid, .workspace, .salines') ? 'space' : t.closest('figure, .q-img') ? 'picture' : t.closest('ol.parts, ol.opts, .tf, .rank-items, .rank-boxes, .match, .wordbank, .lbl-ans') ? 'answer' : t.closest('.q-stem') ? 'basics' : '';
+  const q = e.target.closest && e.target.closest('#preview .pv-q'); if (!q || IE.ta || e.target.closest('.ie-box') || q.classList.contains('pv-editing') || e.target.closest('[contenteditable=true]') || e.target.closest('.wb-rs, .ws-rs, .wb-rw, .wb-tools, .wb-adds, .pv-qbar, .fig-rs, .fig-lin, .fig-addcap, figure.fig-ed svg text, .q-pts, .g-pts')) return;
+  const t = e.target, tab = t.closest('.wbox, .wbox-grid, .workspace, .wspace, .salines') ? 'space' : t.closest('figure, .q-img') ? 'picture' : t.closest('ol.parts, ol.opts, .tf, .rank-items, .rank-boxes, .match, .wordbank, .lbl-ans') ? 'answer' : t.closest('.q-stem') ? 'basics' : '';
   pvOpen(q.dataset.qid, tab);
 });
 document.addEventListener('keydown', e => { const q = e.target; if (e.key === 'Enter' && q.classList && q.classList.contains('pv-q') && !q.classList.contains('pv-editing') && e.target === document.activeElement){ e.preventDefault(); pvOpen(q.dataset.qid); } });
 Object.assign(ACT, {
   'pv-master':b => { const id = b.dataset.id, q = pvQ(id), o = (S.config.overrides || {})[id]; if (!q || !o) return; replaceQ(q, normalizeQuestion(Object.assign({}, o, {id}))); delete S.config.overrides[id]; afterBankChange(false); afterCfgChange(false); toast('Master question updated with this test’s edits', 'success'); },
-  'wb-reset':b => { WB_MAPS.concat('boxEdit').forEach(mk => { if (S.config[mk]) delete S.config[mk][b.dataset.id]; }); afterCfgChange(false); toast('Work boxes back to the standard ones'); },
+  'wb-reset':b => { WB_MAPS.concat('boxEdit').forEach(mk => { if (S.config[mk]) delete S.config[mk][b.dataset.id]; }); afterCfgChange(false); toast('Work space back to the standard'); },
   'wb-add':b => { const w = wbWhere(b); if (!w) return; const list = wbList(w.id, w.k); list.push(mkBox('work', 'full', 'standard', 'inherit', 'Work')); wbStore(w.id, w.k, list); wbFocusLab(w.id, w.k + '.' + (list.length - 1)); wbSay('Box added. Type its title.'); },
   'wb-del':b => { const w = wbWhere(b); if (!w || w.j == null) return; const list = wbList(w.id, w.k); if (!list[w.j]) return; const gone = list.splice(w.j, 1)[0]; wbShift(w.id, w.k, w.j); wbStore(w.id, w.k, list);
     const next = wbBox(w.id, w.k + '.' + Math.min(w.j, list.length - 1)), add = $(`#preview .q[data-qid="${CSS.escape(w.id)}"] .wb-add[data-k="${CSS.escape(w.k)}"]`); const f = next ? $('.wb-x', next) : add; if (f) f.focus({preventScroll:true});
@@ -17418,7 +17575,7 @@ document.addEventListener('click', e => {
     else if ((k === 'word' || k === 'num') && IE.popVar){ const v = IE.q.vars.find(x => x.name === IE.popVar); if (v){ if (k === 'word'){ v.kind = 'word'; v.words = v.words || ''; } else { delete v.kind; v.min = v.min ?? 1; v.max = v.max ?? 10; v.step = v.step ?? 1; } const n = IE.popVar; iePop(n); } }
     return; }
   const t = e.target.closest && e.target.closest('#preview .ie-t');
-  if (t && !IE.ta && !pvDraft && !e.target.closest('a,button,input,[contenteditable=true],.q-pts,.g-pts,.pp-pts,.wb-rs,.fig-rs')) ieOpen(t);
+  if (t && !IE.ta && !pvDraft && !e.target.closest('a,button,input,[contenteditable=true],.q-pts,.g-pts,.pp-pts,.wb-rs,.ws-rs,.fig-rs')) ieOpen(t);
 });
 Object.assign(ACT, {
   'ie-add':b => {
@@ -17856,7 +18013,7 @@ function pkDockWatch(){
 /* ---------- Question preview: a pane beside any list where a teacher picks questions ---------- */
 function qpvHTML(q, ans, lead){
   let inst; try { inst = instantiate(q, rngFor('qpv', q.id), S.config); } catch (e){ return `<div class="err-box">${esc(e.message)}</div>`; }
-  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false;
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null;
   const cfg = Object.assign({}, S.config, {vis:Object.assign({}, S.config.vis, {qPoints:true})});
   const p = S.config.preview || {}, style = `--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[p.accent] || ACCENTS.cobalt}`;
   const body = ans ? questionHTML(inst, cfg, 'rubric').replace(/<\/div><\/div>$/, rubricBlock(inst) + '</div></div>') : questionHTML(inst, cfg, 'exam');
@@ -18347,7 +18504,7 @@ function flagVersionHTML(r){
   if (!/^\d+$/.test(sd || '')) return '<p class="help m-0">This report doesn’t say which numbers the student had.</p>';
   const pv = Object.assign({font:'Crimson Pro', accent:'cobalt'}, S.config.preview || {}, {scale:100, contrast:false});
   const cfg = {g:g || '', courseLevel:lv || '', boxes:[], vis:{}, layout:{}, preview:pv};
-  let it; try { it = instantiate(q, mulberry32(+sd >>> 0), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; } catch { it = null; }
+  let it; try { it = instantiate(q, mulberry32(+sd >>> 0), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; it.blank = null; } catch { it = null; }
   if (!it || (it.errors && it.errors.length)) return '<p class="help m-0">This version couldn’t be rebuilt. The problem may have changed since.</p>';
   const same = !r.x || pgFlagNums(it) === r.x;
   const style = `--pf:${FONTS[pv.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[pv.accent] || ACCENTS.cobalt}`;
@@ -19044,7 +19201,7 @@ function gmCfg(g){ return {g:S.config.g, courseLevel:gmLevel(g), levelSet:S.conf
 function gpOrder(g){ const out = []; for (let r = 0; r < g.rows; r++) g.cats.forEach((cat, c) => { const t = cat.tiles[r]; if (t && (t.c || gmQ(t))) out.push({t, c, r}); }); return out; }
 function gpInst(t, key){
   if (t.c) return null; const q = gmQ(t); if (!q) return null;
-  const inst = instantiate(q, mulberry32(seedHash(GM.play.seed + '|' + key)), gmCfg()); inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; return inst;
+  const inst = instantiate(q, mulberry32(seedHash(GM.play.seed + '|' + key)), gmCfg()); inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null; return inst;
 }
 const gpTileKey = cur => cur.c + ',' + cur.r;
 function gpOpen(g){
@@ -19450,7 +19607,7 @@ function rlInst(g, i, seed){
   let inst; try { inst = instantiate(q, mulberry32(seedHash((seed || g.relay.seed) + '|' + q.id + '|' + occ)), gmCfg(g)); } catch { return null; }
   if (!inst || !Array.isArray(inst.parts) || !inst.parts.length) return null;
   const off = new Set(x.off || []); if (off.size) instKeepParts(inst, p => !off.has(p.label0 || p.label));
-  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; return inst;
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null; return inst;
 }
 // Parts of a relay problem: label (as the bank has it), the prompt, and whether it is on
 const rlPartLabel = (p, j) => String((p && p.label) || String.fromCharCode(97 + j)).trim();
@@ -20323,7 +20480,7 @@ function busStudent(link, root){
   const call = async q => { try { const j = await busGet(link.url, Object.assign({id:link.id}, q)); R.off = 0; if (j && j.ok){ if (j.me) R.me = j.me; apply(j); } return j; } catch { R.off++; paint(); return null; } };
   function inst(k){
     const n = R.items.length, deck = busDeck(link.id, R.me.g, n), q = R.items[deck[k % n]];
-    const it = instantiate(q, mulberry32(seedHash(link.id + '|' + R.me.g + '|' + k) >>> 0), cfg()); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false;
+    const it = instantiate(q, mulberry32(seedHash(link.id + '|' + R.me.g + '|' + k) >>> 0), cfg()); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; it.blank = null;
     const off = new Set(q.off || []); if (off.size && Array.isArray(it.parts)) instKeepParts(it, p => !off.has(p.label0 || p.label));
     return {k, q, it, np:it.type === 'numerical' ? it.parts.length : 1, fb:{}, tips:''};
   }
@@ -20576,7 +20733,7 @@ function busSample(x){
   const q = busItemQ(x); if (!q) return null;
   const c = busClean(q, x.off); let it; try { it = instantiate(c, mulberry32((Math.random() * 4294967296) >>> 0), gmCfg(gmCur())); } catch { return null; }
   const off = new Set(c.off || []); if (off.size && Array.isArray(it.parts)) instKeepParts(it, p => !off.has(p.label0 || p.label));
-  it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; return it;
+  it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; it.blank = null; return it;
 }
 async function busPreview(g, i){
   const x = g.bus.items[i], show = () => { const it = busSample(x); return it ? `<div class="rl-prev"><div class="paper mini rl-prev-paper" style="${rlPaperVars()}">${questionHTML(it, gmCfg(), 'exam')}</div><div class="rl-prev-sol" style="${rlPaperVars()}"><div class="rl-sl">Solution with these numbers</div>${rlSolHTML(it, true)}</div></div>` : '<p class="m-0">This question can’t be shown.</p>'; };
@@ -21266,7 +21423,7 @@ function bdPool(){
 function bdCfg(){ const L = bdPrefs().course; return {g:S.config.g, courseLevel:L, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
 function bdInst(){
   const q = S.bank.find(x => x.id === BD.cur.id); if (!q) return null;
-  const inst = instantiate(q, mulberry32(BD.cur.seed), bdCfg()); inst.num = BD.n; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; return inst;
+  const inst = instantiate(q, mulberry32(BD.cur.seed), bdCfg()); inst.num = BD.n; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null; return inst;
 }
 const bdSeed = () => (Math.random() * 4294967296) >>> 0;
 function bdNext(){ if (typeof wbNewProblem === 'function') wbNewProblem();
@@ -21572,7 +21729,7 @@ async function bdSlipsDialog(){
   $('#board-root').hidden = false;
   if (!r) return;
   const cfg = bdCfg(), base = bdSeed(), insts = [];
-  for (let i = 0; i < r.n; i++){ const inst = instantiate(q, mulberry32((base + i * 7919) >>> 0), cfg); inst.num = i + 1; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; insts.push(inst); }
+  for (let i = 0; i < r.n; i++){ const inst = instantiate(q, mulberry32((base + i * 7919) >>> 0), cfg); inst.num = i + 1; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null; insts.push(inst); }
   const slip = inst => `<div class="slip"><div class="slip-h"><b>Exit ticket</b><span>Name ____________________</span><span class="slip-n">#${inst.num}</span></div>${questionHTML(inst, cfg, 'exam')}<div class="slip-work"></div></div>`;
   let h = '';
   for (let i = 0; i < insts.length; i += 4) h += `<div class="slips">${insts.slice(i, i + 4).map(slip).join('')}</div>`;
@@ -22433,7 +22590,7 @@ function practiceRun(data, root){
     return `<div class="pr-gnav"><button class="pr-btn" type="button" data-a="gprev"${k === 0 ? ' disabled' : ''}>← Back</button><label class="pr-gsel"><span class="pr-gw">Problem</span> <select data-gk aria-label="Problem number">${opts}</select> of ${n}${round ? ` · round ${round + 1}, new numbers` : ''}</label><button class="pr-btn" type="button" data-a="gnext">Next →</button></div>`;
   }
   const strip = s => String(s).replace(/ \(±[^)]*\)/g, '');
-  const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; return it; };
+  const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; it.blank = null; return it; };
   // leaving a problem before it is solved or its answer is shown uses up a skip
   const isOpen = () => cur && !cur.solved && !cur.shown;
   const multiPart = it => it && it.type === 'numerical' && (it.parts.length > 1 || it.parts.some(p => p.kind && p.kind !== 'calc'));
@@ -23827,6 +23984,7 @@ ACT['apply-look'] = b => {
     c.layout.guessBg = 'grid';
     if (c.ref && c.ref.position === 'separate') c.ref.position = 'end';
   }
+  if (c.wspace && c.wspace.mode === 'blank') c.wspace = Object.assign({}, c.wspace, {mode:'boxes'}); // a look sets the work boxes, so show them
   lookSections(look);
   if (look === 'teacher' && !c.brainDump) c.brainDump = {on:false, title:'Brain Dump', text:BRAIN_DEFAULT};
   afterCfgChange(true);
@@ -24696,7 +24854,7 @@ function lvcBuild(){
   }
   const ids = src.ids.filter(id => S.bank.some(q => q.id === id));
   Ls.forEach(L => { const m = new Map(), cfg = {g:S.config.g, courseLevel:L.key, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})};
-    ids.forEach(id => { const q = S.bank.find(x => x.id === id); if (!q || !levelHas(q.courseLevels, L)) return; try { const it = instantiate(q, rngFor('lvc', id), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; m.set(id, it); } catch {} });
+    ids.forEach(id => { const q = S.bank.find(x => x.id === id); if (!q || !levelHas(q.courseLevels, L)) return; try { const it = instantiate(q, rngFor('lvc', id), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; it.blank = null; m.set(id, it); } catch {} });
     cols[L.key] = m; });
   return {ids, cols, Ls};
 }
@@ -24721,7 +24879,7 @@ function lvcCellHTML(sid, L, it){
   const hq = S.bank.find(x => x.id === it.id) || q, cfg = {g:S.config.g, courseLevel:L.key, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})};
   const raw = hq.type === 'numerical' ? hq.parts || [] : [], lab = (p, j) => String((p && p.label) || String.fromCharCode(97 + j));
   const parts = raw.length > 1 ? `<span class="lvc-parts" role="group" aria-label="Parts ${esc(L.name)} sees"><span class="lvc-pl">Parts</span>${raw.map((p, j) => { const on = levelHas(p.levels, L); return `<button class="rl-pt${on ? ' on' : ''}" data-lvc="p" data-id="${esc(hq.id)}" data-j="${j}" data-k="${L.key}" aria-pressed="${on}" title="${esc(`(${lab(p, j)}) ${String(p.prompt || '').replace(/<[^>]+>/g, '')}`.slice(0, 160))}">${esc(lab(p, j))}</button>`; }).join('')}</span>` : '';
-  let body = ''; try { body = questionHTML(Object.assign({}, it, {num:'', boxes:[], partBoxes:null, fillPage:false}), cfg, 'exam'); } catch (e){ body = `<p class="help">${esc(e.message)}</p>`; }
+  let body = ''; try { body = questionHTML(Object.assign({}, it, {num:'', boxes:[], partBoxes:null, fillPage:false, blank:null}), cfg, 'exam'); } catch (e){ body = `<p class="help">${esc(e.message)}</p>`; }
   const own = hq.id !== sid && !(q.family && hq.family === q.family);
   return `<div class="lvc-cell${own ? ' lvc-own' : ''}" data-l="${esc(L.name)}"><div class="lvc-bar">${parts}<button class="linkbtn lvc-drop" data-lvc="${doc ? 't' : 'q'}" data-id="${esc(sid)}" data-k="${L.key}" title="${doc ? `Leave this question off ${esc(L.name)}’s test` : `Leave this question off ${esc(L.name)} ${esc(LVC.src.noun)}`}">Leave off</button></div>
     ${own ? `<p class="lvc-ver lvc-ownv">${esc(L.name)} gets its own question here: <b>${esc(hq.title || 'Untitled')}</b></p>` : hq.id !== sid ? `<p class="lvc-ver">${esc(L.name)} prints the ${esc(LEVEL_LABEL[heatOf(hq)] ? LEVEL_LABEL[heatOf(hq)].toLowerCase() : 'other')} version</p>` : ''}
@@ -25438,7 +25596,7 @@ ACT['bp-open'] = () => { const x = $('#modal-root [data-mi="0"]'), fromPb = !!$(
 const lvTwinKeys = () => { const m = myCourses(); return m.includes('regular') && m.some(k => k !== 'regular') ? {reg:'regular', hi:(m.find(k => k === 'honors') || m.find(k => k !== 'regular'))} : null; };
 function lvSideHTML(q, k){
   let inst; try { inst = instantiate(q, rngFor('lvt', q.id), Object.assign({}, S.config, {courseLevel:k, period:''})); } catch (e){ return `<div class="err-box">${esc(e.message)}</div>`; }
-  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false;
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null;
   const p = S.config.preview || {}, style = `--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[p.accent] || ACCENTS.cobalt}`;
   return `<div class="lvt-col"><div class="lvt-h"><b>${esc(COURSES[k] ? COURSES[k].name : k)}</b><span class="help">${esc(q.title)} · ${LEVEL_LABEL[heatLv(q)]} · ${fmtNum(questionPoints(q))} pts</span></div><div class="paper mini qpv-paper${(S.config.vis || {}).noUnits !== false ? ' no-pu' : ''}" style="${style}">${questionHTML(inst, S.config, 'exam')}</div></div>`;
 }
@@ -26564,7 +26722,7 @@ async function twAI(q, kind, signal, live){
 /* ----- seeing a tweak next to the original ----- */
 function twSideHTML(q, head){
   let inst; try { inst = instantiate(q, rngFor('tw', q.id), Object.assign({}, S.config, {period:''})); } catch (e){ return `<div class="lvt-col"><div class="err-box">${esc(e.message)}</div></div>`; }
-  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false;
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null;
   const p = S.config.preview || {}, style = `--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[p.accent] || ACCENTS.cobalt}`;
   const ans = (inst.parts || []).filter(x => x.plain).map(x => `(${esc(x.label)}) ${esc(x.plain)} ${esc(x.units || '')}`).join(' · ');
   return `<div class="lvt-col"><div class="lvt-h"><b>${esc(head)}</b><span class="help">${esc(q.title)} · ${fmtNum(questionPoints(q))} pts</span></div><div class="paper mini qpv-paper${(S.config.vis || {}).noUnits !== false ? ' no-pu' : ''}" style="${style}">${questionHTML(inst, S.config, 'exam')}</div>${ans ? `<div class="help tw-ans">Answers with these numbers: ${ans}</div>` : ''}</div>`;

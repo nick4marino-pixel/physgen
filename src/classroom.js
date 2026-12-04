@@ -215,6 +215,7 @@ ACT['apply-look'] = b => {
     c.layout.guessBg = 'grid';
     if (c.ref && c.ref.position === 'separate') c.ref.position = 'end';
   }
+  if (c.wspace && c.wspace.mode === 'blank') c.wspace = Object.assign({}, c.wspace, {mode:'boxes'}); // a look sets the work boxes, so show them
   lookSections(look);
   if (look === 'teacher' && !c.brainDump) c.brainDump = {on:false, title:'Brain Dump', text:BRAIN_DEFAULT};
   afterCfgChange(true);

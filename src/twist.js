@@ -145,7 +145,7 @@ async function twAI(q, kind, signal, live){
 /* ----- seeing a tweak next to the original ----- */
 function twSideHTML(q, head){
   let inst; try { inst = instantiate(q, rngFor('tw', q.id), Object.assign({}, S.config, {period:''})); } catch (e){ return `<div class="lvt-col"><div class="err-box">${esc(e.message)}</div></div>`; }
-  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false;
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null;
   const p = S.config.preview || {}, style = `--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[p.accent] || ACCENTS.cobalt}`;
   const ans = (inst.parts || []).filter(x => x.plain).map(x => `(${esc(x.label)}) ${esc(x.plain)} ${esc(x.units || '')}`).join(' · ');
   return `<div class="lvt-col"><div class="lvt-h"><b>${esc(head)}</b><span class="help">${esc(q.title)} · ${fmtNum(questionPoints(q))} pts</span></div><div class="paper mini qpv-paper${(S.config.vis || {}).noUnits !== false ? ' no-pu' : ''}" style="${style}">${questionHTML(inst, S.config, 'exam')}</div>${ans ? `<div class="help tw-ans">Answers with these numbers: ${ans}</div>` : ''}</div>`;

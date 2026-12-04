@@ -445,8 +445,28 @@ const BOX_PRESETS = {
   sketch:{name:'Sketch or graph', list:() => [mkBox('picture','full','standard','grid','Sketch')]},
   none:{name:'No boxes', list:() => []},
 };
-// A part's own work space: 'default' (the exam's boxes), a layout name, 'none', or 'custom' boxes
-function partSpace(sp, def){ sp = sp || {}; const m = sp.mode || 'default'; if (m === 'default') return def || []; if (m === 'custom') return (Array.isArray(sp.list) ? sp.list : []).map(normBox); if (m === 'none' || !BOX_PRESETS[m]) return []; return BOX_PRESETS[m].list(); }
+// Blank work space (no box borders): a height in inches, half a page, or the rest of the page
+const BLANK_SIZES = [['1', '1 inch'], ['2', '2 inches'], ['3', '3 inches'], ['4', '4 inches'], ['half', 'Half a page'], ['rest', 'Rest of the page'], ['custom', 'Custom height']];
+// A custom height left empty or 0 uses 2 in (pick "No work space" for none)
+function blankSize(sp){ sp = sp || {}; const s = String(sp.size ?? '2'); if (s === 'half' || s === 'rest') return s; let n = s === 'custom' ? +sp.inches : +s; if (s === 'custom' && !(n > 0)) n = 2; return n > 0 ? Math.min(9, Math.max(0.25, Math.round(n * 4) / 4)) : null; }
+const blankPage = cfg => { // the printable page height in inches on this paper
+  const p = (cfg && cfg.preview) || {}, L = (cfg && cfg.layout) || {}, land = p.orientation === 'landscape', a4 = p.paper === 'a4';
+  return (land ? (a4 ? 8.27 : 8.5) : (a4 ? 11.69 : 11)) - 2 * (MARGINS[L.margins] || MARGINS.normal) - 0.15;
+};
+// The tallest blank space that still fits on one page with its question (1 in left for the question), to 1/4 in
+const blankMax = cfg => Math.max(1, Math.floor((blankPage(cfg) - 1) * 4) / 4);
+function blankIn(h, cfg){ // a blank space's height in inches on this paper ('half' = half the printable page, rounded down to 1/4 in)
+  if (h !== 'half') return typeof h === 'number' && h > 0 ? Math.min(h, blankMax(cfg)) : 0;
+  return Math.floor(blankPage(cfg) / 2 * 4) / 4;
+}
+// A section's own work space: a box layout, or blank space at the exam's height
+function secCfg(cfg, sec){
+  if (!sec || !sec.boxes) return cfg;
+  if (sec.boxes === 'blank') return Object.assign({}, cfg, {wspace:Object.assign({size:'2'}, cfg.wspace, sec.ws && typeof sec.ws === 'object' ? sec.ws : {}, {mode:'blank'})}); // the section's own height, or the Style tab's
+  return BOX_PRESETS[sec.boxes] ? Object.assign({}, cfg, {boxes:BOX_PRESETS[sec.boxes].list(), wspace:Object.assign({}, cfg.wspace, {mode:'boxes'})}) : cfg;
+}
+// A part's own work space: 'default' (the exam's boxes), a layout name, 'none', 'blank' space, or 'custom' boxes
+function partSpace(sp, def){ sp = sp || {}; const m = sp.mode || 'default'; if (m === 'default') return def || []; if (m === 'custom') return (Array.isArray(sp.list) ? sp.list : []).map(normBox); if (m === 'none' || m === 'blank' || !BOX_PRESETS[m]) return []; return BOX_PRESETS[m].list(); }
 function normBox(b){
   b = b || {};
   const o = {kind:BOX_KINDS[b.kind] ? b.kind : 'work', label:b.label ?? BOX_KINDS[b.kind] ?? 'Show work', width:b.width === 'half' ? 'half' : 'full',
@@ -812,16 +832,23 @@ function instantiate(q, rng, cfg, opts){
   if (inst.image && im.mirror && typeof drawFlipSVG === 'function'){ if (inst.image.svg) inst.image.svg = drawFlipSVG(inst.image.svg); if (inst.image.svgKey) inst.image.svgKey = drawFlipSVG(inst.image.svgKey); }
   if (inst.image){ inst.image.w = Math.max(0, Math.min(100, +im.w || 0)); inst.image.text = figObj(im.text) ? im.text : null; inst.image.capx = figObj(im.capx) ? im.capx : null; }
   const bm = q.boxes || {};
-  let list = bm.mode === 'custom' ? bm.list : bm.mode === 'none' ? [] : q.type === 'numerical' ? (cfg.boxes || BOX_PRESETS.guess.list()) : [];
-  if (L && q.type === 'numerical' && ['default', 'parts'].includes(bm.mode || 'default')){ if (L.scaffold) list = BOX_PRESETS.scaffold.list(); else if (L.open) list = BOX_PRESETS.single.list(); }
+  const W = cfg.wspace && cfg.wspace.mode === 'blank' ? cfg.wspace : null; // the exam's default: blank space instead of boxes (it also replaces a level's step-by-step or open boxes)
+  let list = bm.mode === 'custom' ? bm.list : bm.mode === 'none' || bm.mode === 'blank' ? [] : q.type === 'numerical' ? (W ? [] : cfg.boxes || BOX_PRESETS.guess.list()) : [];
+  if (L && !W && q.type === 'numerical' && ['default', 'parts'].includes(bm.mode || 'default')){ if (L.scaffold) list = BOX_PRESETS.scaffold.list(); else if (L.open) list = BOX_PRESETS.single.list(); }
+  const grow = h => M && M.space && typeof h === 'number' ? Math.min(9, h + 1) : h; // Extra work space: one more inch
+  const blank = {q:null, p:null, x:M && M.space ? 1 : 0}; // blank work space: inches, 'half' or 'rest' (the question's, and each part's)
+  if (bm.mode === 'blank') blank.q = blankSize(bm);
+  else if ((bm.mode || 'default') === 'default' && W && (q.type === 'numerical' || W.all)) blank.q = blankSize(W);
   list = (list || []).map(normBox);
   if (M && M.space) list = list.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}));
   inst.boxes = list; inst.partBoxes = null;
   if (q.type === 'numerical' && bm.mode === 'parts'){ // each part gets its own work space
-    const grow = l => M && M.space ? l.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height})) : l;
-    inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? (p.kind === 'calc' ? list : []) : grow(partSpace(sp)); });
+    const growB = l => M && M.space ? l.map(b => Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height})) : l;
+    inst.partBoxes = inst.parts.map(p => { const sp = p.raw.space || {}; return !sp.mode || sp.mode === 'default' ? (p.kind === 'calc' ? list : []) : growB(partSpace(sp)); });
+    blank.p = inst.parts.map(p => { const sp = p.raw.space || {}; const d = !sp.mode || sp.mode === 'default'; return sp.mode === 'blank' ? blankSize(sp) : d && W && p.kind === 'calc' ? blankSize(W) : null; });
     inst.boxes = [];
   }
+  else if (blank.q != null && blank.q !== 'rest' && (bm.mode || 'default') === 'default' && q.type === 'numerical' && splitParts(inst, cfg)){ blank.p = inst.parts.map(p => p.kind === 'calc' ? blank.q : null); blank.q = null; } // like boxes: after each calculation
   const be = cfg.boxEdit && cfg.boxEdit[q.id];
   if (be && typeof be === 'object'){ // boxes added, removed or renamed on the test preview, for this test only
     const fit = l => (Array.isArray(l) ? l : []).map(normBox).map(b => M && M.space ? Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}) : b);
@@ -831,6 +858,12 @@ function instantiate(q, rng, cfg, opts){
     if (inst.partBoxes) inst.partBoxes = inst.partBoxes.map((l, i) => be['p' + i] ? fit(be['p' + i]) : l);
     else if (be.q) inst.boxes = fit(be.q);
   }
+  if (blank.p && blank.p.includes('rest')){ blank.p = blank.p.map(h => h === 'rest' ? null : h); blank.q = 'rest'; } // a part can't have the rest of the page: the question gets it
+  if (inst.boxes.length) blank.q = null; // boxes added on the paper replace the blank space
+  if (blank.p && inst.partBoxes) blank.p = blank.p.map((h, i) => (inst.partBoxes[i] || []).length ? null : h);
+  blank.q = grow(blank.q); if (blank.p) blank.p = blank.p.map(grow);
+  inst.blank = blank;
+  if (blank.q === 'rest') inst.fillPage = true;
   inst.boxRubric = boxRubricOf(inst, cfg);
   return inst;
 }
@@ -937,7 +970,7 @@ function generateVersion(bank, cfg, letter, used, modified){
     pool = r.picked;
     if (r.sum !== target) notes.push(`No set of the selected questions adds to exactly ${fmtNum(target)} points; this version has ${fmtNum(r.sum)}. Select more questions or change point values.`);
   }
-  const scfgFor = sec => sec.boxes && BOX_PRESETS[sec.boxes] ? Object.assign({}, cfg, {boxes:BOX_PRESETS[sec.boxes].list()}) : cfg;
+  const scfgFor = sec => secCfg(cfg, sec);
   const build = (sec, qs) => qs.map(q => {
     used[q.id] = used[q.id] || new Set();
     const rQ = +((cfg.rerolls || {})[letter + ':' + q.id]) || 0; // "new numbers" asked for on the preview
@@ -1279,6 +1312,17 @@ function boxesHTML(list, cfg, prefix, at){
     const fc = b.kind === 'forces';
     return `<div class="wbox w-${b.width} h-${b.height} bg-${b.bg === 'inherit' ? esc(bg0) : esc(b.bg)}${fc ? ' k-forces' : ''}"${k ? ` data-bk="${esc(k)}"` : ''}${st ? ` style="${st}"` : ''}>${fc ? `${prefix || pt ? `<span class="g-lab fc-lab">${prefix ? `<span class="g-pre">${esc(prefix)}</span>` : ''}${pt}</span>` : ''}${fcHTML(b.fc)}` : `<span class="g-lab">${prefix ? `<span class="g-pre">${esc(prefix)} </span>` : ''}<span class="g-txt">${esc(b.label)}</span>${pt}</span>`}</div>`; }).join('')}</div>`;
 }
+// Blank work space under a question or a part: no border, and no lines or grid unless the Style tab picks them.
+// k is 'q' or 'p0', 'p1'…; a height dragged on the preview (cfg.spaceEdit) wins, and 0 keeps an empty spot to drag from.
+function blankSpaceHTML(inst, cfg, k){
+  const B = inst.blank; if (!B) return '';
+  const base = k === 'q' ? B.q : B.p ? B.p[+k.slice(1)] : null, se = cfg.spaceEdit && cfg.spaceEdit[inst.id], ed = se && se[k] != null && isFinite(+se[k]) ? Math.max(0, Math.min(9, +se[k])) : null;
+  if (base == null && !ed) return '';
+  const x = B.x || 0, bg = esc(((cfg.wspace || {}).bg) || 'blank');
+  if (ed == null && base === 'rest') return `<div class="wspace ws-rest bg-${bg}" data-ws="${k}"></div>`;
+  const h = ed != null ? (ed > 0 ? blankIn(ed + x, cfg) : 0) : blankIn(base, cfg);
+  return `<div class="wspace bg-${bg}${h ? '' : ' ws-0'}" data-ws="${k}"${x ? ` data-x="${x}"` : ''} style="height:${h}in"></div>`;
+}
 function questionHTML(inst, cfg, mode, extraCls){
   const key = mode !== 'exam';
   const showPts = key || (cfg.vis && cfg.vis.qPoints);
@@ -1293,8 +1337,8 @@ function questionHTML(inst, cfg, mode, extraCls){
       const partX = p => p.kind === 'short' ? (key ? `<div class="part-x model"><b>Model answer:</b> ${p.model || '<i>Graded by hand.</i>'}</div>` : `<div class="part-x salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>`)
         : p.kind === 'choice' ? `<ol class="part-x opts">${p.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>` : '';
       const partLi = p => p.kind !== 'calc' ? `<li class="part-${p.kind}" data-p="${esc(p.label0 || p.label)}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${partX(p)}</li>` : `<li data-p="${esc(p.label0 || p.label)}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
-      if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, '', {id:inst.id, k:'p' + i})}</div>`).join('');
-      else if (split && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(p.kind === 'calc' ? inst.boxes : [], cfg, '', {id:inst.id, k:'p' + i})}</div>`).join('');
+      if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, '', {id:inst.id, k:'p' + i})}${blankSpaceHTML(inst, cfg, 'p' + i)}</div>`).join('');
+      else if (split && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(p.kind === 'calc' ? inst.boxes : [], cfg, '', {id:inst.id, k:'p' + i})}${blankSpaceHTML(inst, cfg, 'p' + i)}</div>`).join('');
       else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
       break;
     }
@@ -1334,7 +1378,9 @@ function questionHTML(inst, cfg, mode, extraCls){
       break;
   }
   if (!key && !split) body += boxesHTML(inst.boxes, cfg, '', inst.partBoxes ? null : {id:inst.id, k:'q'});
-  if (!key && inst.fillPage && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length)) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
+  const qSpace = !key && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length) ? blankSpaceHTML(inst, cfg, 'q') : '';
+  body += qSpace;
+  if (!key && inst.fillPage && !qSpace && !inst.boxes.length && !(inst.partBoxes || []).some(l => l.length)) body += `<div class="workspace fillspace bg-${esc((cfg.layout || {}).guessBg || 'grid')}"></div>`;
   const lineAns = inst.type === 'multiple-choice' || inst.type === 'multi-select' ? inst.options.filter(o => o.correct).map(o => o.letter).join('') : inst.type === 'true-false' ? (inst.answer ? 'T' : 'F') : null;
   const qBlank = lineAns != null ? `<span class="q-blank">${key ? `<span class="ans">${lineAns}</span>` : ''}</span>` : '';
   return `<div class="q q-${inst.type}${inst.fillPage && !key ? ' fill' : ''}${extraCls || ''}" data-qid="${esc(inst.id)}"><div class="q-num">${qBlank}<span class="qn-v">${inst.num}</span><span class="qn-d">.</span></div><div class="q-body">${body}</div></div>`;
@@ -1583,7 +1629,7 @@ function correctionsHTML(ver, cfg, name, resp, per){
     <p class="xh-dir"><b>Directions:</b> For each question, rework it in the box and explain what you will do differently next time.</p></header>`;
   if (!missed.length) h += `<p><b>Every question is correct. Nice work!</b></p>`;
   missed.forEach(({it, r}) => {
-    const shown = Object.assign({}, it, {boxes:[], partBoxes:null, fillPage:false});
+    const shown = Object.assign({}, it, {boxes:[], partBoxes:null, fillPage:false, blank:null});
     h += questionHTML(shown, Object.assign({}, cfg, {vis:Object.assign({}, cfg.vis, {qPoints:true})}), 'exam').replace(/<\/div><\/div>$/, `<p class="your">Your answer: ${esc(String(resp[it.num] ?? '').trim() || 'blank')} · ${fmtNum(r.pts)} of ${fmtNum(r.max)} pts</p><div class="redo"><span class="redo-l">Rework</span></div><div class="explain"><span>What I will do differently:</span><span class="line"></span></div></div></div>`);
   });
   return h + `</div>`;

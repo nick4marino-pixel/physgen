@@ -287,7 +287,7 @@ function lvcBuild(){
   }
   const ids = src.ids.filter(id => S.bank.some(q => q.id === id));
   Ls.forEach(L => { const m = new Map(), cfg = {g:S.config.g, courseLevel:L.key, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})};
-    ids.forEach(id => { const q = S.bank.find(x => x.id === id); if (!q || !levelHas(q.courseLevels, L)) return; try { const it = instantiate(q, rngFor('lvc', id), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; m.set(id, it); } catch {} });
+    ids.forEach(id => { const q = S.bank.find(x => x.id === id); if (!q || !levelHas(q.courseLevels, L)) return; try { const it = instantiate(q, rngFor('lvc', id), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; it.blank = null; m.set(id, it); } catch {} });
     cols[L.key] = m; });
   return {ids, cols, Ls};
 }
@@ -312,7 +312,7 @@ function lvcCellHTML(sid, L, it){
   const hq = S.bank.find(x => x.id === it.id) || q, cfg = {g:S.config.g, courseLevel:L.key, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})};
   const raw = hq.type === 'numerical' ? hq.parts || [] : [], lab = (p, j) => String((p && p.label) || String.fromCharCode(97 + j));
   const parts = raw.length > 1 ? `<span class="lvc-parts" role="group" aria-label="Parts ${esc(L.name)} sees"><span class="lvc-pl">Parts</span>${raw.map((p, j) => { const on = levelHas(p.levels, L); return `<button class="rl-pt${on ? ' on' : ''}" data-lvc="p" data-id="${esc(hq.id)}" data-j="${j}" data-k="${L.key}" aria-pressed="${on}" title="${esc(`(${lab(p, j)}) ${String(p.prompt || '').replace(/<[^>]+>/g, '')}`.slice(0, 160))}">${esc(lab(p, j))}</button>`; }).join('')}</span>` : '';
-  let body = ''; try { body = questionHTML(Object.assign({}, it, {num:'', boxes:[], partBoxes:null, fillPage:false}), cfg, 'exam'); } catch (e){ body = `<p class="help">${esc(e.message)}</p>`; }
+  let body = ''; try { body = questionHTML(Object.assign({}, it, {num:'', boxes:[], partBoxes:null, fillPage:false, blank:null}), cfg, 'exam'); } catch (e){ body = `<p class="help">${esc(e.message)}</p>`; }
   const own = hq.id !== sid && !(q.family && hq.family === q.family);
   return `<div class="lvc-cell${own ? ' lvc-own' : ''}" data-l="${esc(L.name)}"><div class="lvc-bar">${parts}<button class="linkbtn lvc-drop" data-lvc="${doc ? 't' : 'q'}" data-id="${esc(sid)}" data-k="${L.key}" title="${doc ? `Leave this question off ${esc(L.name)}’s test` : `Leave this question off ${esc(L.name)} ${esc(LVC.src.noun)}`}">Leave off</button></div>
     ${own ? `<p class="lvc-ver lvc-ownv">${esc(L.name)} gets its own question here: <b>${esc(hq.title || 'Untitled')}</b></p>` : hq.id !== sid ? `<p class="lvc-ver">${esc(L.name)} prints the ${esc(LEVEL_LABEL[heatOf(hq)] ? LEVEL_LABEL[heatOf(hq)].toLowerCase() : 'other')} version</p>` : ''}
@@ -1029,7 +1029,7 @@ ACT['bp-open'] = () => { const x = $('#modal-root [data-mi="0"]'), fromPb = !!$(
 const lvTwinKeys = () => { const m = myCourses(); return m.includes('regular') && m.some(k => k !== 'regular') ? {reg:'regular', hi:(m.find(k => k === 'honors') || m.find(k => k !== 'regular'))} : null; };
 function lvSideHTML(q, k){
   let inst; try { inst = instantiate(q, rngFor('lvt', q.id), Object.assign({}, S.config, {courseLevel:k, period:''})); } catch (e){ return `<div class="err-box">${esc(e.message)}</div>`; }
-  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false;
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null;
   const p = S.config.preview || {}, style = `--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[p.accent] || ACCENTS.cobalt}`;
   return `<div class="lvt-col"><div class="lvt-h"><b>${esc(COURSES[k] ? COURSES[k].name : k)}</b><span class="help">${esc(q.title)} · ${LEVEL_LABEL[heatLv(q)]} · ${fmtNum(questionPoints(q))} pts</span></div><div class="paper mini qpv-paper${(S.config.vis || {}).noUnits !== false ? ' no-pu' : ''}" style="${style}">${questionHTML(inst, S.config, 'exam')}</div></div>`;
 }

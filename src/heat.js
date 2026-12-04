@@ -456,7 +456,7 @@ function flagVersionHTML(r){
   if (!/^\d+$/.test(sd || '')) return '<p class="help m-0">This report doesn’t say which numbers the student had.</p>';
   const pv = Object.assign({font:'Crimson Pro', accent:'cobalt'}, S.config.preview || {}, {scale:100, contrast:false});
   const cfg = {g:g || '', courseLevel:lv || '', boxes:[], vis:{}, layout:{}, preview:pv};
-  let it; try { it = instantiate(q, mulberry32(+sd >>> 0), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; } catch { it = null; }
+  let it; try { it = instantiate(q, mulberry32(+sd >>> 0), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; it.blank = null; } catch { it = null; }
   if (!it || (it.errors && it.errors.length)) return '<p class="help m-0">This version couldn’t be rebuilt. The problem may have changed since.</p>';
   const same = !r.x || pgFlagNums(it) === r.x;
   const style = `--pf:${FONTS[pv.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[pv.accent] || ACCENTS.cobalt}`;

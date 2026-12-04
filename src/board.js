@@ -74,7 +74,7 @@ function bdPool(){
 function bdCfg(){ const L = bdPrefs().course; return {g:S.config.g, courseLevel:L, levelSet:S.config.levelSet, boxes:[], vis:{}, layout:{}, preview:Object.assign({}, S.config.preview || {}, {scale:100, contrast:false})}; }
 function bdInst(){
   const q = S.bank.find(x => x.id === BD.cur.id); if (!q) return null;
-  const inst = instantiate(q, mulberry32(BD.cur.seed), bdCfg()); inst.num = BD.n; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; return inst;
+  const inst = instantiate(q, mulberry32(BD.cur.seed), bdCfg()); inst.num = BD.n; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null; return inst;
 }
 const bdSeed = () => (Math.random() * 4294967296) >>> 0;
 function bdNext(){ if (typeof wbNewProblem === 'function') wbNewProblem();
@@ -380,7 +380,7 @@ async function bdSlipsDialog(){
   $('#board-root').hidden = false;
   if (!r) return;
   const cfg = bdCfg(), base = bdSeed(), insts = [];
-  for (let i = 0; i < r.n; i++){ const inst = instantiate(q, mulberry32((base + i * 7919) >>> 0), cfg); inst.num = i + 1; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; insts.push(inst); }
+  for (let i = 0; i < r.n; i++){ const inst = instantiate(q, mulberry32((base + i * 7919) >>> 0), cfg); inst.num = i + 1; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null; insts.push(inst); }
   const slip = inst => `<div class="slip"><div class="slip-h"><b>Exit ticket</b><span>Name ____________________</span><span class="slip-n">#${inst.num}</span></div>${questionHTML(inst, cfg, 'exam')}<div class="slip-work"></div></div>`;
   let h = '';
   for (let i = 0; i < insts.length; i += 4) h += `<div class="slips">${insts.slice(i, i + 4).map(slip).join('')}</div>`;

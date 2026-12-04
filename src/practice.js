@@ -273,7 +273,7 @@ function practiceRun(data, root){
     return `<div class="pr-gnav"><button class="pr-btn" type="button" data-a="gprev"${k === 0 ? ' disabled' : ''}>← Back</button><label class="pr-gsel"><span class="pr-gw">Problem</span> <select data-gk aria-label="Problem number">${opts}</select> of ${n}${round ? ` · round ${round + 1}, new numbers` : ''}</label><button class="pr-btn" type="button" data-a="gnext">Next →</button></div>`;
   }
   const strip = s => String(s).replace(/ \(±[^)]*\)/g, '');
-  const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; return it; };
+  const mk = (q, sd) => { const it = instantiate(q, mulberry32(sd), cfg); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; it.blank = null; return it; };
   // leaving a problem before it is solved or its answer is shown uses up a skip
   const isOpen = () => cur && !cur.solved && !cur.shown;
   const multiPart = it => it && it.type === 'numerical' && (it.parts.length > 1 || it.parts.some(p => p.kind && p.kind !== 'calc'));

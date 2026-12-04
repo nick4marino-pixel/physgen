@@ -136,7 +136,7 @@ function rlInst(g, i, seed){
   let inst; try { inst = instantiate(q, mulberry32(seedHash((seed || g.relay.seed) + '|' + q.id + '|' + occ)), gmCfg(g)); } catch { return null; }
   if (!inst || !Array.isArray(inst.parts) || !inst.parts.length) return null;
   const off = new Set(x.off || []); if (off.size) instKeepParts(inst, p => !off.has(p.label0 || p.label));
-  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; return inst;
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null; return inst;
 }
 // Parts of a relay problem: label (as the bank has it), the prompt, and whether it is on
 const rlPartLabel = (p, j) => String((p && p.label) || String.fromCharCode(97 + j)).trim();

@@ -394,7 +394,7 @@ function pkDockWatch(){
 /* ---------- Question preview: a pane beside any list where a teacher picks questions ---------- */
 function qpvHTML(q, ans, lead){
   let inst; try { inst = instantiate(q, rngFor('qpv', q.id), S.config); } catch (e){ return `<div class="err-box">${esc(e.message)}</div>`; }
-  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false;
+  inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null;
   const cfg = Object.assign({}, S.config, {vis:Object.assign({}, S.config.vis, {qPoints:true})});
   const p = S.config.preview || {}, style = `--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[p.accent] || ACCENTS.cobalt}`;
   const body = ans ? questionHTML(inst, cfg, 'rubric').replace(/<\/div><\/div>$/, rubricBlock(inst) + '</div></div>') : questionHTML(inst, cfg, 'exam');

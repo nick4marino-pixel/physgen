@@ -10,7 +10,7 @@ function pvBarHTML(id){
     ...heatMenuItems(id),
     ov && ['pv-master', 'Update the master question', 'Copy this test’s edits into the question in your bank'],
     ov && ['pv-revert', 'Undo this test’s edits', 'Use the master question again'],
-    boxes && ['wb-reset', '↺ Standard work boxes', 'Put this question’s work boxes back the way they were'],
+    boxes && ['wb-reset', '↺ Standard work space', 'Put this question’s work boxes and blank space back the way they were'],
     fig && ['fig-master', 'Keep these diagram changes in the bank', 'The question in your bank gets this size, these labels and this caption'],
     fig && ['fig-reset', '↺ Diagram back to standard', 'Undo the size, label and caption changes on this test']
   ].filter(Boolean);
@@ -33,7 +33,7 @@ function pvLiveInst(){
   const q = normalizeQuestion(clone(d.q)); q.id = d.id;
   const hit = v && v.sections.find(s => s.items.some(x => x.id === d.id)), sec = hit && hit.sec;
   let cfg = S.config;
-  if (sec && sec.boxes && BOX_PRESETS[sec.boxes]) cfg = Object.assign({}, cfg, {boxes:BOX_PRESETS[sec.boxes].list()});
+  cfg = secCfg(cfg, sec);
   if (d.boxes && ['boxEdit'].concat(WB_MAPS).some(mk => (cfg[mk] || {})[d.id])){ cfg = Object.assign({}, cfg); ['boxEdit'].concat(WB_MAPS).forEach(mk => { cfg[mk] = Object.assign({}, cfg[mk]); delete cfg[mk][d.id]; }); }
   const rQ = +((S.config.rerolls || {})[letter + ':' + d.id]) || 0, seed = String(S.config.seed ?? '');
   const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', d.id, 'r', rQ) : rngFor(seed, letter, 'q', d.id), cfg, {modified:v && v.modified ? v.mod : false});
@@ -169,8 +169,80 @@ function wbDecorate(wrap){
     const lab = (b.querySelector('.g-lab') || {}).textContent || 'work', h = wbIn(b), g = b.parentElement, pct = g && g.clientWidth ? Math.round(b.offsetWidth / g.clientWidth * 100) : 100;
     b.insertAdjacentHTML('beforeend', `<span class="wb-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Height of the ${esc(lab.trim())} box" aria-valuemin="0.3" aria-valuemax="9" aria-valuenow="${h.toFixed(1)}" aria-valuetext="${h.toFixed(1)} inches" title="Drag to resize. Double-click to reset."></span><span class="wb-rw" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Width of the ${esc(lab.trim())} box" aria-valuemin="10" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${pct} percent of the row" title="Drag to change the width. Double-click to reset."></span>`);
   });
+  wsDecorate(wrap);
   if (WBP.at) wbpPlace();
 }
+/* ---------- Blank work space: drag its bottom edge on the preview. Snaps to 1/4 inch; saved for this test (S.config.spaceEdit). ---------- */
+const WSR = {d:null, tip:null, dragAt:0, addAt:0};
+const wsInch = w => Math.round(w.offsetHeight / 96 * 4) / 4;
+const wsTxt = n => n ? `${n} in` : 'No space';
+function wsDecorate(wrap){
+  $$('.q.pv-q[data-qid]', wrap).filter(el => !el.classList.contains('pv-editing')).forEach(q => {
+    const body = $('.q-body', q); if (!body) return;
+    if (!$('.wbox-grid:not(.wb-empty)', q) && !$('.wspace', q) && !$('.workspace', q)){ const it = wbInst(q.dataset.qid), x = it && it.blank ? it.blank.x || 0 : 0; // a spot to click or drag space out of
+      body.insertAdjacentHTML('beforeend', `<div class="wspace ws-0 ws-new" data-ws="q"${x ? ` data-x="${x}"` : ''} style="height:0in"></div>`); }
+    $$('.wspace[data-ws]', q).forEach(w => { if (w.querySelector(':scope > .ws-rs')) return; const h = wsInch(w), part = w.dataset.ws !== 'q' ? ($('.pl', w.closest('.qpart') || q) || {}).textContent || '' : '';
+      w.insertAdjacentHTML('beforeend', `<span class="ws-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Blank work space${part ? ` for part ${esc(part.replace(/\)$/, ''))}` : ''}" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${h}" aria-valuetext="${wsTxt(h)}" title="${w.classList.contains('ws-new') ? 'Click to add blank space under this question, or drag down for more' : 'Drag for more or less blank space. Double-click to reset.'}">${w.classList.contains('ws-new') ? '+ Work space' : ''}</span>`); });
+  });
+}
+function wsSet(id, k, inches){
+  const c = S.config; c.spaceEdit = isObj(c.spaceEdit) ? c.spaceEdit : {};
+  if (inches == null){ if (c.spaceEdit[id]){ delete c.spaceEdit[id][k]; if (!Object.keys(c.spaceEdit[id]).length) delete c.spaceEdit[id]; } }
+  else { c.spaceEdit[id] = isObj(c.spaceEdit[id]) ? c.spaceEdit[id] : {}; c.spaceEdit[id][k] = Math.round(Math.min(9, Math.max(0, inches)) * 4) / 4; }
+  saveSoon(); renderPreview();
+  return $(`#preview .q[data-qid="${CSS.escape(id)}"] .wspace[data-ws="${CSS.escape(k)}"] > .ws-rs`);
+}
+// The height to save for a shown height: a modified version (Extra work space) shows 1 in more than it saves (data-x)
+const wsBase = (inch, x) => Math.max(0, inch - (x || 0));
+const wsAt = hd => { const w = hd.parentElement, q = w && w.closest('.q[data-qid]'); return q ? {w, id:q.dataset.qid, k:w.dataset.ws, x:+w.dataset.x || 0} : null; };
+document.addEventListener('pointerdown', e => {
+  const hd = e.target.closest && e.target.closest('#preview .ws-rs'); if (!hd || e.button > 0) return;
+  const a = wsAt(hd); if (!a) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = a.w.getBoundingClientRect(), scale = a.w.offsetWidth ? r.width / a.w.offsetWidth : 1;
+  WSR.d = Object.assign(a, {y:e.clientY, h:a.w.offsetHeight, scale, moved:false, inch:wsInch(a.w), orig:a.w.getAttribute('style') || ''});
+  try { hd.setPointerCapture(e.pointerId); } catch {}
+  document.body.classList.add('wb-resizing'); a.w.classList.add('ws-on');
+  WSR.tip = document.createElement('div'); WSR.tip.className = 'wb-tip'; WSR.tip.textContent = wsTxt(WSR.d.inch); document.body.appendChild(WSR.tip);
+  WSR.tip.style.left = (e.clientX + 14) + 'px'; WSR.tip.style.top = (e.clientY - 10) + 'px';
+}, true);
+document.addEventListener('pointermove', e => {
+  const d = WSR.d; if (!d) return;
+  if (!d.w.isConnected){ const nw = $(`#preview .q[data-qid="${CSS.escape(d.id)}"] .wspace[data-ws="${CSS.escape(d.k)}"]`); if (!nw) return; d.w = nw; nw.classList.add('ws-on'); }
+  const px = Math.max(0, Math.min(9 * 96, d.h + (e.clientY - d.y) / d.scale)); d.inch = Math.round(px / 96 * 4) / 4; d.moved = d.moved || Math.abs(e.clientY - d.y) > 2;
+  d.w.style.height = d.inch + 'in'; d.w.style.marginTop = d.inch ? '.4em' : '0';
+  if (WSR.tip){ WSR.tip.textContent = wsTxt(d.inch); WSR.tip.style.left = (e.clientX + 14) + 'px'; WSR.tip.style.top = (e.clientY - 10) + 'px'; }
+});
+function wsEnd(save){
+  const d = WSR.d; if (!d) return; WSR.d = null;
+  document.body.classList.remove('wb-resizing'); d.w.classList.remove('ws-on'); if (WSR.tip){ WSR.tip.remove(); WSR.tip = null; }
+  if (save && d.moved){ WSR.dragAt = Date.now(); const h = wsSet(d.id, d.k, wsBase(d.inch, d.x)); wbSay(`Blank space ${h ? h.getAttribute('aria-valuetext') : wsTxt(d.inch)}`); if (h) h.focus({preventScroll:true}); }
+  else d.w.setAttribute('style', d.orig);
+}
+document.addEventListener('pointerup', () => wsEnd(true));
+document.addEventListener('pointercancel', () => wsEnd(false));
+document.addEventListener('click', e => {
+  const hd = e.target.closest && e.target.closest('#preview .ws-rs'); if (!hd) return;
+  e.preventDefault(); e.stopPropagation();
+  if (!hd.parentElement.classList.contains('ws-new') || Date.now() - WSR.dragAt < 400) return; // the edge of a space only drags
+  const a = wsAt(hd); if (!a) return; // "+ Work space": add 1 in under the question, ready to drag
+  WSR.addAt = Date.now(); const h = wsSet(a.id, a.k, 1); toast('Blank space added. Drag its bottom edge for more or less.'); if (h) h.focus({preventScroll:true});
+}, true);
+document.addEventListener('dblclick', e => {
+  const hd = e.target.closest && e.target.closest('#preview .ws-rs'); if (!hd) return;
+  e.preventDefault(); e.stopPropagation(); const a = wsAt(hd); if (!a) return;
+  const se = S.config.spaceEdit && S.config.spaceEdit[a.id]; if (!se || se[a.k] == null || Date.now() - WSR.addAt < 700) return; // nothing to reset, or the double-click that added it
+  const h = wsSet(a.id, a.k, null); toast('Blank space back to its standard size'); if (h) h.focus({preventScroll:true});
+}, true);
+document.addEventListener('keydown', e => {
+  const hd = e.target.closest && e.target.closest('#preview .ws-rs'); if (!hd) return;
+  const step = {ArrowUp:0.25, ArrowRight:0.25, ArrowDown:-0.25, ArrowLeft:-0.25, PageUp:1, PageDown:-1}[e.key]; // like the box handle: up is more
+  if (step == null && e.key !== 'Home' && e.key !== 'Delete' && e.key !== 'Backspace') return;
+  e.preventDefault(); e.stopPropagation(); const a = wsAt(hd); if (!a) return;
+  let nb = step == null ? null : wsBase(wsInch(a.w) + step, a.x); if (step > 0 && nb === 0) nb = 0.25; // up from no space always adds some
+  const h = wsSet(a.id, a.k, nb);
+  if (h){ h.focus({preventScroll:true}); wbSay(`Blank space ${h.getAttribute('aria-valuetext')}`); }
+}, true);
 function wbSet(id, bk, inches){
   const c = S.config; c.boxSize = isObj(c.boxSize) ? c.boxSize : {};
   if (inches == null){ if (c.boxSize[id]){ delete c.boxSize[id][bk]; if (!Object.keys(c.boxSize[id]).length) delete c.boxSize[id]; } }
@@ -191,7 +263,7 @@ function wbStore(id, k, list){
   const c = S.config; c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[id] = isObj(c.boxEdit[id]) ? c.boxEdit[id] : {};
   c.boxEdit[id][k] = list.map(normBox); afterCfgChange(false);
 }
-const WB_MAPS = ['boxSize', 'boxWidth']; // saved heights (inches) and widths (percent of the row), keyed by box
+const WB_MAPS = ['boxSize', 'boxWidth', 'spaceEdit']; // saved heights (inches) and widths (percent of the row), keyed by box; blank space heights (inches), keyed 'q' or by part
 function wbRemap(id, k, f){ // f(n) gives box n's new index, or -1 to drop it; other keys stay
   WB_MAPS.forEach(mk => { const sz = S.config[mk] && S.config[mk][id]; if (!sz) return;
     const out = {}; Object.keys(sz).forEach(key => { const m = key.match(/^(.+)\.(\d+)$/); if (!m || m[1] !== k){ out[key] = sz[key]; return; } const n = f(+m[2]); if (n >= 0) out[m[1] + '.' + n] = sz[key]; });
@@ -761,14 +833,14 @@ document.addEventListener('keydown', e => {
 });
 // Double-click opens the editor on the part that was clicked: the work boxes, the picture, the answers, or the question
 document.addEventListener('dblclick', e => {
-  const q = e.target.closest && e.target.closest('#preview .pv-q'); if (!q || IE.ta || e.target.closest('.ie-box') || q.classList.contains('pv-editing') || e.target.closest('[contenteditable=true]') || e.target.closest('.wb-rs, .wb-rw, .wb-tools, .wb-adds, .pv-qbar, .fig-rs, .fig-lin, .fig-addcap, figure.fig-ed svg text, .q-pts, .g-pts')) return;
-  const t = e.target, tab = t.closest('.wbox, .wbox-grid, .workspace, .salines') ? 'space' : t.closest('figure, .q-img') ? 'picture' : t.closest('ol.parts, ol.opts, .tf, .rank-items, .rank-boxes, .match, .wordbank, .lbl-ans') ? 'answer' : t.closest('.q-stem') ? 'basics' : '';
+  const q = e.target.closest && e.target.closest('#preview .pv-q'); if (!q || IE.ta || e.target.closest('.ie-box') || q.classList.contains('pv-editing') || e.target.closest('[contenteditable=true]') || e.target.closest('.wb-rs, .ws-rs, .wb-rw, .wb-tools, .wb-adds, .pv-qbar, .fig-rs, .fig-lin, .fig-addcap, figure.fig-ed svg text, .q-pts, .g-pts')) return;
+  const t = e.target, tab = t.closest('.wbox, .wbox-grid, .workspace, .wspace, .salines') ? 'space' : t.closest('figure, .q-img') ? 'picture' : t.closest('ol.parts, ol.opts, .tf, .rank-items, .rank-boxes, .match, .wordbank, .lbl-ans') ? 'answer' : t.closest('.q-stem') ? 'basics' : '';
   pvOpen(q.dataset.qid, tab);
 });
 document.addEventListener('keydown', e => { const q = e.target; if (e.key === 'Enter' && q.classList && q.classList.contains('pv-q') && !q.classList.contains('pv-editing') && e.target === document.activeElement){ e.preventDefault(); pvOpen(q.dataset.qid); } });
 Object.assign(ACT, {
   'pv-master':b => { const id = b.dataset.id, q = pvQ(id), o = (S.config.overrides || {})[id]; if (!q || !o) return; replaceQ(q, normalizeQuestion(Object.assign({}, o, {id}))); delete S.config.overrides[id]; afterBankChange(false); afterCfgChange(false); toast('Master question updated with this test’s edits', 'success'); },
-  'wb-reset':b => { WB_MAPS.concat('boxEdit').forEach(mk => { if (S.config[mk]) delete S.config[mk][b.dataset.id]; }); afterCfgChange(false); toast('Work boxes back to the standard ones'); },
+  'wb-reset':b => { WB_MAPS.concat('boxEdit').forEach(mk => { if (S.config[mk]) delete S.config[mk][b.dataset.id]; }); afterCfgChange(false); toast('Work space back to the standard'); },
   'wb-add':b => { const w = wbWhere(b); if (!w) return; const list = wbList(w.id, w.k); list.push(mkBox('work', 'full', 'standard', 'inherit', 'Work')); wbStore(w.id, w.k, list); wbFocusLab(w.id, w.k + '.' + (list.length - 1)); wbSay('Box added. Type its title.'); },
   'wb-del':b => { const w = wbWhere(b); if (!w || w.j == null) return; const list = wbList(w.id, w.k); if (!list[w.j]) return; const gone = list.splice(w.j, 1)[0]; wbShift(w.id, w.k, w.j); wbStore(w.id, w.k, list);
     const next = wbBox(w.id, w.k + '.' + Math.min(w.j, list.length - 1)), add = $(`#preview .q[data-qid="${CSS.escape(w.id)}"] .wb-add[data-k="${CSS.escape(w.k)}"]`); const f = next ? $('.wb-x', next) : add; if (f) f.focus({preventScroll:true});
@@ -948,7 +1020,7 @@ document.addEventListener('click', e => {
     else if ((k === 'word' || k === 'num') && IE.popVar){ const v = IE.q.vars.find(x => x.name === IE.popVar); if (v){ if (k === 'word'){ v.kind = 'word'; v.words = v.words || ''; } else { delete v.kind; v.min = v.min ?? 1; v.max = v.max ?? 10; v.step = v.step ?? 1; } const n = IE.popVar; iePop(n); } }
     return; }
   const t = e.target.closest && e.target.closest('#preview .ie-t');
-  if (t && !IE.ta && !pvDraft && !e.target.closest('a,button,input,[contenteditable=true],.q-pts,.g-pts,.pp-pts,.wb-rs,.fig-rs')) ieOpen(t);
+  if (t && !IE.ta && !pvDraft && !e.target.closest('a,button,input,[contenteditable=true],.q-pts,.g-pts,.pp-pts,.wb-rs,.ws-rs,.fig-rs')) ieOpen(t);
 });
 Object.assign(ACT, {
   'ie-add':b => {

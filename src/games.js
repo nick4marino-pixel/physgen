@@ -433,7 +433,7 @@ function gmCfg(g){ return {g:S.config.g, courseLevel:gmLevel(g), levelSet:S.conf
 function gpOrder(g){ const out = []; for (let r = 0; r < g.rows; r++) g.cats.forEach((cat, c) => { const t = cat.tiles[r]; if (t && (t.c || gmQ(t))) out.push({t, c, r}); }); return out; }
 function gpInst(t, key){
   if (t.c) return null; const q = gmQ(t); if (!q) return null;
-  const inst = instantiate(q, mulberry32(seedHash(GM.play.seed + '|' + key)), gmCfg()); inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; return inst;
+  const inst = instantiate(q, mulberry32(seedHash(GM.play.seed + '|' + key)), gmCfg()); inst.num = ''; inst.boxes = []; inst.partBoxes = null; inst.fillPage = false; inst.blank = null; return inst;
 }
 const gpTileKey = cur => cur.c + ',' + cur.r;
 function gpOpen(g){

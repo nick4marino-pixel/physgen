@@ -289,7 +289,7 @@ function busStudent(link, root){
   const call = async q => { try { const j = await busGet(link.url, Object.assign({id:link.id}, q)); R.off = 0; if (j && j.ok){ if (j.me) R.me = j.me; apply(j); } return j; } catch { R.off++; paint(); return null; } };
   function inst(k){
     const n = R.items.length, deck = busDeck(link.id, R.me.g, n), q = R.items[deck[k % n]];
-    const it = instantiate(q, mulberry32(seedHash(link.id + '|' + R.me.g + '|' + k) >>> 0), cfg()); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false;
+    const it = instantiate(q, mulberry32(seedHash(link.id + '|' + R.me.g + '|' + k) >>> 0), cfg()); it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; it.blank = null;
     const off = new Set(q.off || []); if (off.size && Array.isArray(it.parts)) instKeepParts(it, p => !off.has(p.label0 || p.label));
     return {k, q, it, np:it.type === 'numerical' ? it.parts.length : 1, fb:{}, tips:''};
   }
@@ -542,7 +542,7 @@ function busSample(x){
   const q = busItemQ(x); if (!q) return null;
   const c = busClean(q, x.off); let it; try { it = instantiate(c, mulberry32((Math.random() * 4294967296) >>> 0), gmCfg(gmCur())); } catch { return null; }
   const off = new Set(c.off || []); if (off.size && Array.isArray(it.parts)) instKeepParts(it, p => !off.has(p.label0 || p.label));
-  it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; return it;
+  it.num = ''; it.boxes = []; it.partBoxes = null; it.fillPage = false; it.blank = null; return it;
 }
 async function busPreview(g, i){
   const x = g.bus.items[i], show = () => { const it = busSample(x); return it ? `<div class="rl-prev"><div class="paper mini rl-prev-paper" style="${rlPaperVars()}">${questionHTML(it, gmCfg(), 'exam')}</div><div class="rl-prev-sol" style="${rlPaperVars()}"><div class="rl-sl">Solution with these numbers</div>${rlSolHTML(it, true)}</div></div>` : '<p class="m-0">This question can’t be shown.</p>'; };
