@@ -5724,7 +5724,12 @@ function drawElSVG(el, ctx){
     h += `<polygon points="${x},${y} ${x + w},${y} ${DR(top[0])},${DR(top[1])}" fill="${esc(el.fill || '#f1f5f9')}" ${S}/>`;
     if (el.arc !== false){ const r = n(el.ar, 34), ax = fl ? x + w : x, s = fl ? -1 : 1, ex = ax + s * r * Math.cos(A * Math.PI / 180), ey = y - r * Math.sin(A * Math.PI / 180);
       h += `<path d="M${DR(ax + s * r)},${y} A${r},${r} 0 0 ${fl ? 1 : 0} ${DR(ex)},${DR(ey)}" fill="none" stroke="${esc(st)}" stroke-width="${Math.max(1, sw - 0.6)}"/>`;
-      const mid = A / 2 * Math.PI / 180; h += drawLabel({label:el.label ?? 'θ', lcolor:el.lcolor, lfs:el.lfs, italic:el.italic}, ax + s * (r + 12) * Math.cos(mid), y - (r + 12) * Math.sin(mid) + 5, ctx); }
+      // The angle label sits inside the corner, past the arc and clear of both sides; if the corner is too thin, it goes just outside it
+      const lb = {label:el.label ?? 'θ', lcolor:el.lcolor, lfs:el.lfs, italic:el.italic}, fs = drawNum(el.lfs, 16), pad = 4;
+      const lw = String(drawPlain(lb.label, ctx) || '').length * fs * 0.58, lh = fs * 0.74, tn = Math.tan(A * Math.PI / 180);
+      const x0 = Math.max(r + 6, (lh + 2 * pad) / tn);
+      if (x0 + lw <= w * 0.75) h += drawLabel(lb, ax + s * x0, y - pad, ctx, fl ? 'end' : 'start');
+      else h += drawLabel(lb, ax - s * 8, y - pad, ctx, fl ? 'start' : 'end'); }
     if (el.square){ const q = 10; h += `<polyline points="${DR(corner[0] - (fl ? -q : q))},${y} ${DR(corner[0] - (fl ? -q : q))},${y - q} ${corner[0]},${y - q}" fill="none" stroke="${esc(st)}" stroke-width="1"/>`; }
   } else if (t === 'ground'){
     const x = n(el.x, 0), y = n(el.y, 0), w = n(el.w, 200), hk = n(el.hatch, 10), gap = n(el.gap, 10);
