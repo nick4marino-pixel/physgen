@@ -236,7 +236,7 @@ async function gmTileDialog(g, c, r){
         const s = $('#gt-q', root).value.trim().toLowerCase(), tp = $('#gt-topic', root).value, ht = $('#gt-heat', root).value, quick = $('#gt-quick', root).checked;
         const inUse = new Set(g.cats.flatMap(x => x.tiles).filter(x => x && x.q).map(x => x.q));
         const qs = S.bank.filter(q => gmFits(q, quick) && (!tp || (q.topic || 'General') === tp) && (!ht || heatOf(q) === ht) && (!s || (q.title + ' ' + String(q.stem || '').replace(/<[^>]+>/g, '')).toLowerCase().includes(s))).slice(0, 80);
-        list.innerHTML = qs.length ? qs.map(q => { const h = heatOf(q); return `<button role="option" class="gm-pick${t && t.q === q.id ? ' on' : ''}" data-id="${esc(q.id)}" aria-selected="${!!(t && t.q === q.id)}"><span class="gm-pick-t">${esc(q.title)}${inUse.has(q.id) && !(t && t.q === q.id) ? ' <span class="pk-chip">on the board</span>' : ''}</span><span class="gm-pick-s">${esc(String(q.stem || '').replace(/<[^>]+>/g, '').replace(/\{=?([^}]*)\}/g, '…').slice(0, 140))}</span><span class="gm-pick-m">${esc(q.topic || 'General')} · ${esc(TYPE_LABEL[q.type])}${h ? ` · ${LEVEL_LABEL[h]}` : ''}</span></button>`; }).join('') : '<p class="help p-3 m-0">No questions match. Try another unit or heat level.</p>';
+        list.innerHTML = qs.length ? qs.map(q => { const h = heatOf(q); return `<button role="option" class="gm-pick${t && t.q === q.id ? ' on' : ''}" data-id="${esc(q.id)}" aria-selected="${!!(t && t.q === q.id)}"><span class="gm-pick-t">${esc(q.title)}${inUse.has(q.id) && !(t && t.q === q.id) ? ' <span class="pk-chip">on the board</span>' : ''}</span><span class="gm-pick-s">${esc(gmSnip(q, g, 140))}</span><span class="gm-pick-m">${esc(q.topic || 'General')} · ${esc(TYPE_LABEL[q.type])}${h ? ` · ${LEVEL_LABEL[h]}` : ''}</span></button>`; }).join('') : '<p class="help p-3 m-0">No questions match. Try another unit or heat level.</p>';
         $$('.gm-pick', list).forEach(b => { b.onclick = () => { root.dataset.pick = b.dataset.id; $$('.gm-pick', list).forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); }); }; b.ondblclick = () => { root.dataset.pick = b.dataset.id; $('.mbox [data-mi="3"]', root).click(); }; });
         if (PV) PV.refresh();
       };
@@ -301,6 +301,18 @@ function gmDistractors(inst, p, rng){
   return out.slice(0, 3);
 }
 const gmPlain = h => (typeof htmlPlain === 'function' ? htmlPlain(h) : String(h || '').replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
+// A short plain preview of a question for the game pickers: the stem with sample numbers, the way the game shows it.
+// Cached per question (and redone if its wording, variables or the class level change), so long lists stay fast.
+const GM_SNIP = new WeakMap();
+function gmSnip(q, g, max){
+  max = max || 160; const cfg = gmCfg(g), k = [q.stem || '', JSON.stringify(q.vars || []), cfg.g, cfg.courseLevel, max].join('\u0001'), c = GM_SNIP.get(q);
+  if (c && c.k === k) return c.t;
+  let t = '';
+  try { const it = instantiate(q, mulberry32(seedHash('list|' + q.id)), cfg); if (!(it.errors || []).length) t = gmPlain(String(it.stemHtml || '').replace(/<span class="blank"><\/span>/g, ' ____ ')) || gmPlain(((it.parts || [])[0] || {}).promptHtml); } catch {}
+  if (!t) t = gmPlain(String(q.stem || '').replace(/\[\[[^\]]*\]\]/g, ' ____ ').replace(/\{=?[^{}]*\}/g, '…')); // if it cannot be made, show a gap instead of raw {braces}
+  if (t.length > max) t = t.slice(0, max).replace(/\s+\S*$/, '') + '…';
+  GM_SNIP.set(q, {k, t}); return t;
+}
 function gmExportRows(g, to){
   const rows = [], skipped = [], rng = mulberry32((Math.random() * 4294967296) >>> 0), cfg = gmCfg();
   gpOrder(g).forEach(({t, c, r}, i) => {
