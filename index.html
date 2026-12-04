@@ -23778,6 +23778,18 @@ function ldMidExpr(src){
 // hooks (only from the study hub, never from a link): back() and backLabel for a "Back" button, sure (a "Sure / Not sure" tap before
 // the first Check), start (open the first problem right away), name and per (the hub asked them already), and attempt({id, v, sure})
 // when a problem ends (v: f right on the first try, r right later, s answer shown, k skipped; tries; btn: the student pressed "Show the answer").
+// Kinds of mistake a student can name after a miss, with one short tip each
+const MK_TYPES = [['start', 'Didn’t know where to start'], ['idea', 'Wrong idea or equation'], ['math', 'Math or algebra slip'], ['units', 'Units or sig figs'], ['misread', 'Misread the question'], ['careless', 'Careless']];
+const MK_TIP = {start:'Write what you know and what you want, with units. Then pick the idea that links them.', idea:'Name the big idea first (forces, energy, motion), then pick the equation that goes with it.', math:'Solve with symbols first, then put the numbers in. Check each step.', units:'Put a unit on every number, change to m, kg and s first, and round only at the end.', misread:'Before you start, underline what the question asks for and the numbers you need.', careless:'Before you press Check, ask: is the size and sign of my answer sensible?'};
+const MK_SHORT = {start:'not knowing where to start', idea:'a wrong idea or equation', math:'math or algebra slips', units:'units or sig figs', misread:'misreading the question', careless:'careless slips'};
+// A slip note on a wrong number -> the kind of mistake it most likely was
+function mkSlipKind(t){ t = String(t || '').toLowerCase().replace(/<[^>]+>/g, ''); if (!t || /type a number/.test(t)) return '';
+  if (/different numbers/.test(t)) return 'misread';
+  if (/unit|power of ten|conver|sig fig/.test(t)) return 'units';
+  if (/radians|factor of 2|upside down|square|sign\b|the sign/.test(t)) return 'math';
+  return 'idea'; }
+// The numbers in one version of a problem, as a short key (so a review can give numbers the student hasn't had)
+const numKey = it => { const s = pgFlagNums(it); return s ? (seedHash(s) >>> 0).toString(36) : ''; };
 function practiceRun(data, root, hooks){
   const $ = (s, r = root) => r.querySelector(s), $$ = (s, r = root) => [...r.querySelectorAll(s)];
   const HUB = hooks && typeof hooks === 'object' ? hooks : {};
@@ -23806,7 +23818,17 @@ function practiceRun(data, root, hooks){
   const tProg = t => { const qs = items.filter(q => qTopic(q) === t); return {n:qs.length, ok:qs.filter(q => isSolved(q.id)).length, w:qs.filter(q => isWorked(q.id)).length}; };
   function result(q, v){ const P = PS(), was = P[q.id] || ''; if (v !== 'k' && st.lc && st.lc[q.id]){ if (cur && cur.q === q) cur.ldPaid = true; st.lc = Object.assign({}, st.lc); delete st.lc[q.id]; } if (v === 'f' || v === 'r'){ if (was !== 'f') P[q.id] = v === 'f' && st.re && st.re[q.id] ? 'r' : v; } else if (!/^[fr]$/.test(was)) P[q.id] = v;
     const lad = cur && cur.q === q && ldOK(cur.inst) && v !== 'k' ? (cur.ldMax || 0) : null; if (lad != null) ldRecord(q, v, lad);
-    if (typeof HUB.attempt === 'function') try { HUB.attempt(Object.assign({id:q.id, v, sure:cur && cur.q === q ? cur.sure || '' : '', tries:cur && cur.q === q ? cur.tries || 0 : 0, btn:!!(cur && cur.q === q && cur.btnShow)}, lad != null ? {l:lad} : {})); } catch {} }
+    const here = !!cur && cur.q === q, guess = here && (v === 'r' || v === 's') ? mkGuess() : '';
+    if (here && (v === 'r' || v === 's') && typeof HUB.mistake === 'function' && !G()) cur.mkAsk = {g:guess, k:guess, done:false};
+    if (typeof HUB.attempt === 'function') try { HUB.attempt(Object.assign({id:q.id, v, sure:here ? cur.sure || '' : '', tries:here ? cur.tries || 0 : 0, btn:!!(here && cur.btnShow)}, lad != null ? {l:lad} : {}, here ? {h:numKey(cur.inst)} : {}, v === 'r' || v === 's' ? {mk:guess} : {})); } catch {} }
+  // Learning from mistakes: after a miss (or a right answer that needed help), the student names the kind of mistake in one tap.
+  // The page picks the likely one when it can tell from what it already noticed (the slip notes, numbers from a copied problem, help before any try).
+  function slipNote(t){ const k = mkSlipKind(t); if (k && cur){ cur.slips = cur.slips || {}; cur.slips[k] = 1; } }
+  function mkGuess(){ const s = cur.slips || {}; return s.misread ? 'misread' : s.units ? 'units' : s.math ? 'math' : s.idea ? 'idea' : cur.ldEarly || !cur.missed || cur.btnShow && cur.tries === 0 ? 'start' : ''; }
+  const mkHTML = () => !cur.mkAsk ? '' : `<div class="pr-se pr-card2 pr-mk" role="group" aria-labelledby="pr-mkh"><p class="m0" id="pr-mkh"><b>${cur.missed ? 'What kind of mistake was it?' : 'What made it hard?'}</b> <span class="pr-sm">${cur.mkAsk.done ? 'Saved to your missed list.' : cur.mkAsk.g ? 'Our guess is marked “likely”. Tap it if it’s right, or tap another.' : 'One tap. Naming it helps you not make it again.'}</span></p><div class="pr-chips pr-mkc">${MK_TYPES.map(([k, l]) => { const sug = !cur.mkAsk.done && cur.mkAsk.g === k; return `<button type="button" class="pr-chip${sug ? ' pr-sug' : ''}" data-a="mk" data-v="${k}" aria-pressed="${!!cur.mkAsk.done && cur.mkAsk.k === k}">${esc(l)}${sug ? ' <span class="pr-sm">(likely)</span>' : ''}</button>`; }).join('')}</div>${cur.mkAsk.done && MK_TIP[cur.mkAsk.k] ? `<p class="pr-sm m0 pr-mktip"><b>Tip:</b> ${esc(MK_TIP[cur.mkAsk.k])}</p>` : ''}</div>`;
+  function mkPick(k){ if (!cur || !cur.mkAsk || !MK_TIP[k]) return; cur.mkAsk.k = k; cur.mkAsk.done = true; try { HUB.mistake({id:cur.q.id, k}); } catch {} snap(); render(); const c = $(`[data-a=mk][data-v="${k}"]`); if (c) c.focus(); }
+  // Sure / Not sure before the first Check, when the hub asks for it (Review today)
+  function sureGate(){ if (!HUB.sureNeed || !cur || cur.tries || cur.sure || cur.solved || cur.shown || G()) return false; cur.feedback = '<span class="pr-warn">First tap Sure or Not sure.</span>'; const fb = $('.pr-fb'); if (fb) fb.innerHTML = cur.feedback; const s1 = $('[data-a=sure]'); if (s1) s1.focus(); return true; }
   const O = Object.assign({attempts:3, reveal:'auto', revealAfter:3, hints:'button', hintCost:true, example:true, exampleAfter:2, skip:true, order:'random'}, data.opts || {});
   if (O.skips == null) O.skips = O.skip === false ? 0 : -1;
   if (O.aiGuard == null) O.aiGuard = O.v >= 2 ? 'decoy' : 'off';
@@ -24084,7 +24106,9 @@ function practiceRun(data, root, hooks){
       else { if (pool.length > 1) pool = pool.filter(x => x.id !== lastId); q = pool[Math.floor(Math.random() * pool.length)]; }
     }
     if (!q) return;
-    const sd = seed(); lastId = q.id; cur = {q, sd, inst:mk(q, sd), tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
+    let sd = seed(), inst = mk(q, sd);
+    if (typeof HUB.newNums === 'function') for (let k = 0; k < 15; k++){ let ok = true; try { ok = HUB.newNums(q.id, numKey(inst)); } catch {} if (ok) break; sd = seed(); inst = mk(q, sd); }
+    lastId = q.id; cur = {q, sd, inst, tries:0, missed:false, solved:false, shown:false, out:false, hint:false, example:null, feedback:'', vals:null};
     st.open = {id:q.id, seed:sd, tries:0}; save();
     render(); const f = firstField(); if (f) f.focus();
   }
@@ -24110,7 +24134,7 @@ function practiceRun(data, root, hooks){
   }
   // a short preview of each problem, with sample numbers (the real ones are new each time it opens)
   const snipOf = q => { if (!SNIP.has(q.id)){ let t = ''; try { const it = mk(q, seedHash('list|' + q.id) >>> 0); t = snipText(it.stemHtml, 190) || snipText(((it.parts || [])[0] || {}).promptHtml, 190); } catch {} SNIP.set(q.id, t); } return SNIP.get(q.id); };
-  const canBrowse = () => items.length > 1 && view !== 'cert' && !NONAME() && !(GROUP_OK && st.mode === 'group' && !st.gcode);
+  const canBrowse = () => items.length > 1 && !HUB.noChips && view !== 'cert' && !NONAME() && !(GROUP_OK && st.mode === 'group' && !st.gcode);
   const lockOut = () => !G() && isOpen() && +O.skips >= 0 && skipsLeft() <= 0;
   const BADGE = {f:['ok', '✓ Right on the first try'], r:['ok', '✓ Right'], g:['ok', '✓ Solved together'], s:['sh', 'Answer shown'], k:['sk', 'Skipped']};
   let BR = null, brFilter = 'all', brQuery = '';
@@ -24388,7 +24412,7 @@ function practiceRun(data, root, hooks){
   // in the hub, step 6 only costs when it really shows a worked example
   const ldExShows = () => O.example !== false && (cur.ldEx || (cur.ldEx = ldExLevel(cur.q))) !== 'none' && !!(cur.twin || (cur.twin = twinOf(cur)));
   const ldCostly = r => r >= LD_THR && (LD_THR < 6 || ldExShows());
-  function ldTouch(r){ if (r > (cur.ldMax || 0)){ cur.ldMax = r; if (st.open && !G()){ st.open.lm = r; save(); } }
+  function ldTouch(r){ if (!cur.tries) cur.ldEarly = true; if (r > (cur.ldMax || 0)){ cur.ldMax = r; if (st.open && !G()){ st.open.lm = r; save(); } }
     if (ldCostly(r) && !G() && !cur.ldPaid){ cur.ldPaid = true; st.lc = Object.assign({}, st.lc, {[cur.q.id]:1}); save(); } }
   // A twin: the same problem with different numbers. Every answer differs from the student's, and as many givens as can.
   function twinOf(c){
@@ -24573,7 +24597,7 @@ function practiceRun(data, root, hooks){
     const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${PTS ? `<b>${score()} points</b>` : `${firstN()} right on the first try`}${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
     return `<header class="pr-head">${typeof HUB.back === 'function' ? `<div><button type="button" class="pr-btn pr-hubback" data-a="hub">← ${esc(HUB.backLabel || 'Back')}</button></div>` : ''}<div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && ownCourse(A.course) ? `<div class="pr-sm">${esc(ownCourse(A.course))}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
       ${GROUP_OK && view !== 'cert' && !NONAME() ? `<div class="pr-mode" role="group" aria-label="How are you studying?"><button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
-      ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK || typeof HUB.back === 'function' && topics.length < 2 ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
+      ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK || typeof HUB.back === 'function' && (topics.length < 2 || HUB.noChips) ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
   const foot = () => `<footer class="pr-foot pr-sm">Your progress saves on this device automatically. <button class="pr-link" data-a="savecode">Move my progress to another device</button> · <button class="pr-link" data-a="loadcode">Load progress</button>${st.completedAt ? '' : ' · <button class="pr-link" data-a="reset">Start over</button>'}${LIVE ? `<div>Your teacher can see your progress on this page.${!A && st.name ? ' <button class="pr-link" data-a="rename">Not you? Change the name</button>' : ''}${PERS.length && PERS.includes(st.per) ? ` · <label class="pr-perl">Class period <select class="pr-persel">${PERS.map(x => `<option value="${esc(x)}"${st.per === x ? ' selected' : ''}>${esc(perLabel(x))}</option>`).join('')}</select></label>` : ''}</div>` : ''}<div class="pr-made">Made with PhysGen</div></footer>`;
   function render(){
@@ -24589,13 +24613,14 @@ function practiceRun(data, root, hooks){
     const canEx = O.example && !lad && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
     const canReveal = !done && O.reveal !== 'never' && (!limited() ? cur.tries >= (+O.revealAfter || 3) : O.reveal === 'button' && cur.tries >= (+O.revealAfter || 3));
     const left = limited() ? Math.max(0, +O.attempts - cur.tries) : null;
-    root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}${toolsHTML()}<div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
+    root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}${toolsHTML()}<div class="pr-topic">${HUB.noChips ? 'Review' : esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
       <form class="pr-form${done || cur.sa ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done || cur.sa ? '' : `${HUB.sure && !cur.tries && !G() ? `<div class="pr-sure" role="group" aria-label="Before you check: how sure are you?"><span class="pr-sm">How sure are you?</span><button type="button" class="pr-chip" data-a="sure" data-v="y" aria-pressed="${cur.sure === 'y'}">Sure</button><button type="button" class="pr-chip" data-a="sure" data-v="n" aria-pressed="${cur.sure === 'n'}">Not sure</button></div>` : ''}<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) && it.parts.length > 1 ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
       ${sketchHTML()}
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${wwHTML()}${cur.solved ? seHTML() : ''}${lad ? ldHTML() : ''}
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
+      ${done ? mkHTML() : ''}
       ${done ? rateHTML() : ''}
       ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
       <div class="pr-acts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</main>
@@ -24651,6 +24676,7 @@ function practiceRun(data, root, hooks){
       if (!isFinite(v)) tip = 'Type a number.';
       else { const m = mistakeMatch(it, i, v), sl = m && m.label ? '' : autoSlip(it, i, v); if (m && m.label) tip = esc(m.label); else if (sl) tip = esc(sl); else if (p.units && isFinite(p.value) && p.value !== 0){ const ratio = v / p.value; if ([1e3, 1e-3, 100, 0.01, 1e6, 1e-6].some(k => Math.abs(ratio / k - 1) < 0.02)) tip = 'Check your unit conversions.'; } }
       if (dp && isFinite(v) && withinTol(dp, v)) tip = 'That was worked out with different numbers than the ones in your problem.';
+      slipNote(tip);
       if (limited() && P1.tries >= +O.attempts){ P1.out = true; P1.fb = `<span class="pr-bad">Out of attempts.</span> The answer is ${texWrap(`<b>${texQty(p.display)}</b>${p.units ? (p.units === '°' ? '<sup class="tx-deg">∘</sup>' : `<span class="tx-u">${texUnit(p.units)}</span>`) : ''}`)}`; }
       else { const l = limited() ? +O.attempts - P1.tries : null; P1.fb = `<span class="pr-bad">Not yet.</span>${tip ? ' ' + tip : ''}${l != null ? ` ${l} attempt${l === 1 ? '' : 's'} left for this part.` : ''}`; }
     });
@@ -24692,6 +24718,7 @@ function practiceRun(data, root, hooks){
     const tips = [];
     if (it.type === 'numerical') $$('.pr-in', f).forEach((x, i) => { const v = parseNum(x.value), ok = withinTol(it.parts[i], v); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = x.value.trim() ? (ok ? '✓' : '✗') : ''; x.classList.toggle('ok', ok); x.classList.toggle('bad', !ok && !!x.value.trim());
       if (!ok && isFinite(v)){ const m = mistakeMatch(it, i, v), sl = m && m.label ? '' : autoSlip(it, i, v); if (m && m.label) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}${esc(m.label)}`); else if (sl) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}${esc(sl)}`); else if (it.parts[i].units && isFinite(it.parts[i].value) && it.parts[i].value !== 0){ const ratio = v / it.parts[i].value; if ([1e3, 1e-3, 100, 0.01, 1e6, 1e-6].some(k => Math.abs(ratio / k - 1) < 0.02)) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check your units: you’re off by a power of ten.`); else if (Math.abs(ratio + 1) < 0.02) tips.push(`${it.parts.length > 1 ? `Part ${esc(it.parts[i].label)}: ` : ''}Check the sign.`); } } });
+    if (it.type === 'numerical'){ tips.forEach(slipNote); if (decoyHit) slipNote('different numbers'); }
     if (it.type === 'fill-blank') $$('.pr-in', f).forEach((x, i) => { const ok = normWord(x.value) === normWord(it.blanks[i]); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = ok ? '✓' : '✗'; });
     if (it.type === 'label-diagram') $$('.pr-in', f).forEach((x, i) => { const ok = !!normWord(x.value) && normWord(x.value) === normWord(it.labels[i].term); const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = x.value.trim() ? (ok ? '✓' : '✗') : ''; });
     if (it.type === 'matching') $$('.pr-in', f).forEach((x, i) => { const ok = x.value === it.left[i].ans; const mk = $(`[data-m="${i}"]`, f); if (mk) mk.textContent = ok ? '✓' : '✗'; });
@@ -24753,8 +24780,9 @@ function practiceRun(data, root, hooks){
     if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '), pe = $('#pr-per'); if (v.length < 2) return; if (pe && !PERS.includes(pe.value)){ pe.focus(); return; } st.name = v; if (pe) st.per = pe.value; st.started = st.started || new Date().toISOString(); save();
       // one press starts work: go straight to the first problem (or the open one) instead of a second start screen
       if (view || cur || GROUP_OK && st.mode === 'group' || !items.length) render(); else { next(false); if (!cur) render(); } return; }
-    const ae = document.activeElement; if (cur && multiPart(cur.inst) && cur.inst.parts.length > 1 && ae && (ae.classList.contains('pr-in') || ae.type === 'radio') && ae.dataset.i != null){ checkParts([+ae.dataset.i]); return; }
+    const ae = document.activeElement; if (cur && multiPart(cur.inst) && cur.inst.parts.length > 1 && !sureGate() && ae && (ae.classList.contains('pr-in') || ae.type === 'radio') && ae.dataset.i != null){ checkParts([+ae.dataset.i]); return; }
     if (document.activeElement && document.activeElement.classList.contains('pr-eqin')){ eqCheck(); return; }
+    if (sureGate()) return;
     check(); });
   // help-ladder boxes keep what the student typed when the page redraws, and the ladder stays open or folded as they left it
   root.addEventListener('input', e => { const t = e.target; if (cur && cur.ld && t && t.dataset && t.dataset.lk) cur.ld.v[t.dataset.lk] = t.value; });
@@ -24775,7 +24803,8 @@ function practiceRun(data, root, hooks){
     if (a === 'next'){ if (trySkip()) next(false); }
     else if (a === 'skip'){ if (trySkip()) next(false); }
     else if (a === 'browse'){ openBrowse(); }
-    else if (a === 'checkpart'){ checkParts([+b.dataset.i]); }
+    else if (a === 'checkpart'){ if (!sureGate()) checkParts([+b.dataset.i]); }
+    else if (a === 'mk'){ mkPick(b.dataset.v); }
     else if (a === 'speak'){ speak(); }
     else if (a === 'sketch'){ snap(); cur.skOpen = !cur.skOpen; render(); const s2 = $('[data-a=sketch]'); if (s2) s2.focus(); }
     else if (a === 'skmode'){ cur.skMode = b.dataset.m; $$('[data-a=skmode]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.m === cur.skMode))); }
@@ -24873,14 +24902,16 @@ function classRun(m, root){
   const tByCode = c => allT.find(t => t.code === c);
   const topicOfQ = id => (openT().find(t => t.qs.some(q => q.id === id)) || allT.find(t => t.qs.some(q => q.id === id)) || {}).code || '';
   // This student's hub record, signed like practice progress so an edited one is caught
-  const sigH = o => pgCertCode(SID, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : [])), 0);
+  const sigH = o => pgCertCode(SID, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny(o) ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny(o) || o.rd ? [snAny(o) ? o.sn : {}, o.rd || null] : [])), 0);
+  const rvAny = o => [o.rv, o.tr, o.mk].some(x => Array.isArray(x) && x.length);
+  const snAny = o => !!o.sn && typeof o.sn === 'object' && !Array.isArray(o.sn) && Object.keys(o.sn).length > 0;
   let H, note = '';
   function load(){ try { const o = JSON.parse(localStorage.getItem(HKEY) || '{}'); if (o && o.sig && o.sig !== sigH(o)){ note = 'Your saved study record was changed outside this page, so it was reset.'; return {per:o.per, name:o.name, perLog:o.perLog}; } return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
-  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); return o; };
+  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex', 'rv', 'tr', 'mk'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); if (!o.sn || typeof o.sn !== 'object' || Array.isArray(o.sn)) o.sn = {}; return o; };
   // Read the record again before each change, so two tabs of the hub never write over each other's work
   const fresh = () => { H = norm(load()); return H; };
   fresh();
-  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.ex = H.ex.slice(-500); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
+  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.ex = H.ex.slice(-500); rvPrune(); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
   const logPer = p => { if (p) H.perLog.push({p:String(p).slice(0, 24), d:now()}); };
   const pst = code => { try { return JSON.parse(localStorage.getItem(SETK + code) || '{}') || {}; } catch { return {}; } };
   // Results: a question counts as done once it was right (first try or later) anywhere in the hub
@@ -24895,6 +24926,87 @@ function classRun(m, root){
     return 'going';
   }
   const ST_LABEL = {new:'Not started', going:'Practicing', solid:'Solid', review:'Needs review'};
+  // ---- Missed list and Review today ----
+  // H.rv: one entry per question missed (or right only after help): q, t topic, f first missed, m last missed, n misses, k kind of mistake (kg: the page's guess),
+  //   s the day the schedule started, g the step (0..3), due the day it comes back, x when it was learned (right on the first try at the 14-day review), u last change.
+  // H.tr: Solid topics coming back on the same schedule (t, s, g, due, u). H.mk: every miss with its kind of mistake, for the totals.
+  // Days are whole local days, so a review is due from midnight on.  Spacing: 1, 3, 7 and 14 days after the miss.
+  const GAPS = [1, 3, 7, 14], RV_MAX = 8, RV_CAP = 150, MK_CAP = 300, SN_CAP = 300;
+  const dnum = t => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY; };   // the local calendar day, counted the same in every time zone
+  const dshow = n => new Date(n * DAY).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'});
+  const qById = id => items.find(q => q.id === id);
+  const qOpen = id => openT().some(t => t.qs.some(q => q.id === id));
+  const unitOf = code => { const t = tByCode(code); return t ? t.unit : ''; };
+  function rvPrune(){
+    const d = dnum(now()), codes = new Set(allT.map(t => t.code));
+    H.rv = H.rv.filter(x => x && typeof x === 'object' && x.q && !(x.x && now() - x.x > 30 * DAY));   // learned ones leave after 30 days
+    if (H.rv.length > RV_CAP){ const keep = H.rv.slice().sort((a, b) => (!!b.x === !!a.x ? (b.u || 0) - (a.u || 0) : a.x ? 1 : -1)).slice(0, RV_CAP); H.rv = H.rv.filter(x => keep.includes(x)); }
+    H.tr = H.tr.filter(x => x && codes.has(x.t)).slice(-100);
+    H.mk = H.mk.filter(x => x && now() - x.d < 180 * DAY).slice(-MK_CAP);
+    const ks = Object.keys(H.sn); if (ks.length > SN_CAP) ks.slice(0, ks.length - SN_CAP).forEach(k => delete H.sn[k]);
+    if (H.rd && H.rd.day !== d) delete H.rd;
+  }
+  // a right first try with no help, when it was due, moves it to the next gap; after the 14-day one a missed problem is learned, and a topic keeps coming back every 14 days.
+  // The next gap counts from the day the review was done (1 -> 3 -> 7 -> 14 days after the miss when on time), so a late review never brings the next one too soon.
+  function rvStep(x, d, learn){
+    x.u = now(); const g0 = Math.max(0, Math.min(GAPS.length - 1, +x.g || 0)); x.g = g0 + 1;
+    if (x.g >= GAPS.length){ if (learn){ x.x = now(); return; } x.g = GAPS.length - 1; x.due = d + GAPS[x.g]; return; }
+    x.due = d + GAPS[x.g] - GAPS[g0];
+  }
+  // right on the first try but with help steps: not remembered yet, so it stays on the same step and comes back tomorrow
+  const rvHold = (x, d) => Object.assign(x, {due:d + 1, u:now()});
+  const rvMiss = (x, d) => Object.assign(x, {s:d, g:0, due:d + GAPS[0], x:0, u:now()});
+  // what Review today holds: due missed problems first, then due Solid topics (one problem each), at most 8 a day, mixed so neighbours differ
+  const rdToday = () => H.rd && H.rd.day === dnum(now()) ? H.rd : null;
+  function rvCands(){
+    const d = dnum(now()), rd = rdToday(), done = new Set(rd ? rd.done : []), room = Math.max(0, RV_MAX - done.size);
+    const ms = H.rv.filter(x => !x.x && x.due <= d && !done.has(x.q) && qById(x.q) && qOpen(x.q)).sort((a, b) => a.due - b.due || (a.m || 0) - (b.m || 0)).map(x => ({q:x.q, t:x.t && tByCode(x.t) ? x.t : topicOfQ(x.q), w:'m'}));
+    const ts = H.tr.filter(x => x.due <= d && tByCode(x.t) && isOpen(tByCode(x.t)) && !(rd && rd.list.some(y => y.w === 't' && y.t === x.t && done.has(y.q)))).sort((a, b) => a.due - b.due).map(x => ({t:x.t, w:'t'}));
+    const nT = Math.min(ts.length, Math.max(room - ms.length, Math.min(3, room >> 1)));
+    return ms.slice(0, room - nT).concat(ts.slice(0, nT));
+  }
+  const rvCount = () => rvCands().length;
+  // all due misses and topics that are open, before the cap of 8 a day: the rest come back tomorrow
+  const rvDueAll = () => { const d = dnum(now()); return H.rv.filter(x => !x.x && x.due <= d && qById(x.q) && qOpen(x.q)).length + H.tr.filter(x => x.due <= d && tByCode(x.t) && isOpen(tByCode(x.t))).length; };
+  // Interleave: each next problem from a different unit (then topic) than the one before, taking from the biggest group first
+  function rvMix(list){
+    const out = [], rest = list.slice();
+    while (rest.length){ const p = out[out.length - 1], sc = x => p ? (unitOf(x.t) === unitOf(p.t) ? 2 : 0) + (x.t === p.t ? 1 : 0) : 0, left = x => rest.filter(y => unitOf(y.t) === unitOf(x.t)).length;
+      let b = 0; rest.forEach((x, i) => { if (sc(x) < sc(rest[b]) || sc(x) === sc(rest[b]) && left(x) > left(rest[b])) b = i; }); out.push(rest.splice(b, 1)[0]); }
+    return out;
+  }
+  function rvBuild(){
+    const c = rvCands(), last = {}, list = [], taken = new Set(c.filter(x => x.w === 'm').map(x => x.q)), onList = new Set(H.rv.filter(x => !x.x).map(x => x.q));
+    H.att.forEach(a => { last[a.q] = Math.max(last[a.q] || 0, a.d); });
+    c.forEach(x => { if (x.w === 'm'){ list.push(x); return; }
+      const T = tByCode(x.t), pool = T.qs.filter(q => !taken.has(q.id)), pref = pool.filter(q => !onList.has(q.id)), q = (pref.length ? pref : pool).slice().sort((a, b) => (last[a.id] || 0) - (last[b.id] || 0) || Math.random() - .5)[0];
+      if (q){ taken.add(q.id); list.push({q:q.id, t:x.t, w:'t'}); } });
+    return rvMix(list);
+  }
+  // after every answer in the hub
+  function rvAfter(a, t, kind){
+    const d = dnum(now()), id = String(a.id), rd = rdToday(), slot = kind === 'rv' && rd ? rd.list.find(x => x.q === id) : null;
+    if (a.h){ const L = Array.isArray(H.sn[id]) ? H.sn[id] : []; delete H.sn[id]; H.sn[id] = L.filter(x => x !== a.h).concat([a.h]).slice(-4); }
+    if (slot && a.v !== 'k' && !rd.done.includes(id)) rd.done.push(id);   // a skip is not a review: it stays due
+    let x = H.rv.find(y => y.q === id); const T = slot && slot.w === 't' ? H.tr.find(y => y.t === slot.t) : null;
+    if (a.v === 'r' || a.v === 's'){
+      if (!x){ x = {q:id, f:now(), n:0}; H.rv.push(x); }
+      rvMiss(x, d); x.t = t || x.t || ''; x.m = now(); x.n = (+x.n || 0) + 1; x.k = a.mk || ''; x.kg = a.mk ? 1 : 0; x.r = a.v === 'r' && !(+a.tries > 1) ? 'h' : a.v;   // h: right on the first try, but only after help
+      H.mk.push(Object.assign({d:now(), q:id, k:a.mk || '', g:a.mk ? 1 : 0}, x.r === 'h' ? {h:1} : {}));
+      if (T) rvMiss(T, d);
+    } else if (a.v === 'f'){
+      const helped = +a.l > 0;
+      if (x && !x.x && x.due <= d) (helped ? rvHold : rvStep)(x, d, true);
+      if (T && T.due <= d) (helped ? rvHold : rvStep)(T, d, false);
+    }
+    const TT = t && tByCode(t); if (TT && !H.tr.some(y => y.t === t) && tStatus(TT) === 'solid') H.tr.push({t, s:d, g:0, due:d + GAPS[0], u:now()});
+  }
+  function rvMistake(e){ const id = String(e.id || ''), k = String(e.k || ''); if (!MK_TIP[k]) return; const x = H.rv.find(y => y.q === id); if (x){ x.k = k; x.kg = 0; x.u = now(); }
+    for (let i = H.mk.length - 1; i >= 0; i--) if (H.mk[i].q === id){ H.mk[i].k = k; H.mk[i].g = 0; break; } }
+  // mistake totals: "Most of your misses were units or sig figs"
+  function mkTotals(){ const c = {}; H.mk.forEach(x => { if (x.k && MK_TIP[x.k]) c[x.k] = (c[x.k] || 0) + 1; }); const n = Object.values(c).reduce((a, b) => a + b, 0), top = Object.keys(c).sort((a, b) => c[b] - c[a] || MK_TYPES.findIndex(y => y[0] === a) - MK_TYPES.findIndex(y => y[0] === b))[0] || '';
+    const second = Object.keys(c).filter(k => k !== top).reduce((a, k) => Math.max(a, c[k]), 0); if (top && (c[top] < 2 || c[top] === second)) return {c, n, top:'', line:''};   // no pattern yet
+    return {c, n, top, line:top ? (c[top] * 2 > n ? `Most of your trouble was ${MK_SHORT[top]}` : `Your most common trouble: ${MK_SHORT[top]}`) + ` (${c[top]} of ${n}).` : ''}; }
   // The test window for this student's period
   const winOf = p => { const w = m.tw && p && m.tw[p]; if (!Array.isArray(w) || !w[0] || !w[1]) return null; const a = new Date(w[0]), b = new Date(w[1]); return isNaN(a) || isNaN(b) ? null : {a, b}; };
   const winOn = p => { const w = winOf(p); return !!w && now() >= w.a.getTime() && now() <= w.b.getTime(); };
@@ -24932,17 +25044,19 @@ function classRun(m, root){
   const warmDue = () => H.wuDay !== today() && openT().length > 0;
   // ---- Habits: computed only from this device's record ----
   function habits(){
-    const wk = now() - 7 * DAY, A = H.att.filter(a => a.d >= wk);
+    const wk = now() - 7 * DAY, A = H.att.filter(a => a.d >= wk && a.r !== 'k');   // a skipped problem is not studying
     const dset = new Set(A.map(a => dayKey(a.d)).concat(H.wu.filter(w => w.d >= wk).map(w => dayKey(w.d))));
     // tried: problems worked on (right, or missed until the answer showed); read: answers shown by pressing "Show the answer"
     const tested = A.filter(a => a.r !== 'k').length, right = A.filter(a => a.r === 'f' || a.r === 'r').length, read = A.filter(a => a.r === 's' && a.b).length;
-    const tw = [...new Set(A.map(a => a.t).filter(Boolean))], spaced = tw.filter(c => new Set(H.att.filter(a => a.t === c).map(a => dayKey(a.d))).size >= 2).length;
+    const tw = [...new Set(A.map(a => a.t).filter(Boolean))], spaced = tw.filter(c => new Set(H.att.filter(a => a.t === c && a.r !== 'k').map(a => dayKey(a.d))).size >= 2).length;
     const sure = A.filter(a => a.s === 'y'), sureOk = sure.filter(a => a.r === 'f').length, unsure = A.filter(a => a.s === 'n'), unsureOk = unsure.filter(a => a.r === 'f').length;
     const days = []; for (let i = 6; i >= 0; i--){ const k = dayKey(now() - i * DAY); days.push({k, on:dset.has(k), d:new Date(now() - i * DAY)}); }
     // help steps per problem on calculations (the help ladder): the last 12, earlier half against later half
     const lad = H.att.filter(a => a.l != null && a.d >= now() - 28 * DAY).slice(-12), avg = x => x.length ? x.reduce((s2, a) => s2 + (+a.l || 0), 0) / x.length : 0, half = Math.floor(lad.length / 2);
     const help = lad.length >= 2 ? {n:lad.length, now:avg(lad.slice(half)), was:lad.length >= 4 ? avg(lad.slice(0, half)) : null} : null;
-    return {days, nDays:dset.size, tested, right, read, topics:tw.length, spaced, sure:sure.length, sureOk, unsure:unsure.length, unsureOk, warm:H.wu.filter(w => w.d >= wk).length, help, explained:H.ex.filter(x => x && x.d >= wk).length};
+    const R = A.filter(a => a.rv), mk = H.mk.filter(x => x.d >= wk), MT = mkTotals();
+    const rv = {n:R.length, first:R.filter(a => a.r === 'f' && !(+a.l > 0)).length, days:new Set(R.map(a => dayKey(a.d))).size, due:rvCount(), more:rvDueAll() - rvCount()};
+    return {days, nDays:dset.size, tested, right, read, topics:tw.length, spaced, sure:sure.length, sureOk, unsure:unsure.length, unsureOk, warm:H.wu.filter(w => w.d >= wk).length, help, explained:H.ex.filter(x => x && x.d >= wk).length, rv, miss:mk.length, named:mk.filter(x => x.k && !x.g).length, MT};
   }
   const fmt1 = x => String(Math.round(x * 10) / 10);
   function habitsHTML(full){
@@ -24953,6 +25067,9 @@ function classRun(m, root){
     if (h.sure && h.sureOk < h.sure) tips.push('When you feel sure and miss, look for the step that tricked you.');
     if (h.help && h.help.now >= 1 && !(h.help.was != null && h.help.now < h.help.was - 0.2)) tips.push('Before you open a help step, try once more on your own.');
     if (h.tested >= 3 && !h.explained) tips.push('When the page asks which idea you used, answer it: explaining is how it sticks.');
+    if (h.rv.due) tips.unshift(`Do your Review today (${h.rv.due}). A few minutes on the right day beats a long cram.`);
+    if (h.miss && h.named < h.miss) tips.push('After a miss, tap what kind of mistake it was.');
+    if (h.MT.top && h.MT.n >= 3) tips.push(MK_TIP[h.MT.top]);
     return `<section class="pr-card hb-habits" aria-labelledby="hb-hh"><h2 class="hb-h2" id="hb-hh">Your study habits this week</h2>
       <div class="hb-days" role="img" aria-label="Studied on ${plural(h.nDays, 'day')} of the last 7">${h.days.map(d => `<span class="hb-day${d.on ? ' on' : ''}" title="${esc(d.d.toLocaleDateString(undefined, {weekday:'long'}))}">${esc(d.d.toLocaleDateString(undefined, {weekday:'narrow'}))}</span>`).join('')}<span class="pr-sm"><b class="hb-n" data-hb="days">${h.nDays}</b> of 7 days</span></div>
       <ul class="hb-list">
@@ -24960,10 +25077,35 @@ function classRun(m, root){
         <li><b>Spacing:</b> <b data-hb="spaced">${h.spaced}</b> of <b data-hb="topics">${h.topics}</b> topic${h.topics === 1 ? '' : 's'} you practiced this week ${h.topics === 1 ? 'was' : 'were'} studied on 2 or more days.</li>
         ${h.help ? `<li><b>Using less help:</b> ${h.help.was != null && h.help.now < h.help.was - 0.2 ? `you used <b data-hb="helpnow">${fmt1(h.help.now)}</b> help steps per problem lately, down from <b data-hb="helpwas">${fmt1(h.help.was)}</b>. Less help means you’re doing more of the thinking.` : `you used about <b data-hb="helpnow">${fmt1(h.help.now)}</b> help step${fmt1(h.help.now) === '1' ? '' : 's'} per problem${h.help.was != null ? `, about the same as before (${fmt1(h.help.was)})` : ''}. Try one less step next time.`}</li>` : ''}
         ${h.explained ? `<li><b>Explaining:</b> you explained your thinking <b data-hb="explained">${h.explained}</b> time${h.explained === 1 ? '' : 's'}.</li>` : ''}
-        ${h.sure || h.unsure ? `<li><b>Knowing what you know:</b> when you said “sure”, you were right <b data-hb="sureok">${h.sureOk}</b> of <b data-hb="sure">${h.sure}</b> time${h.sure === 1 ? '' : 's'}${h.unsure ? `; when you said “not sure”, ${h.unsureOk} of ${h.unsure}` : ''}.</li>` : ''}
+        ${h.rv.n || h.rv.due ? `<li><b>Spaced review:</b> ${h.rv.n ? `you did <b data-hb="rvn">${h.rv.n}</b> review problem${h.rv.n === 1 ? '' : 's'} on <b data-hb="rvdays">${h.rv.days}</b> day${h.rv.days === 1 ? '' : 's'}, <b data-hb="rvfirst">${h.rv.first}</b> right on the first try.` : 'you have reviews waiting.'}${h.rv.due ? ` <b data-hb="rvdue">${h.rv.due}</b> due today.` : h.rv.more ? ` Done for today; <b data-hb="rvmore">${h.rv.more}</b> more tomorrow.` : ' All caught up.'}</li>` : ''}
+        ${h.miss ? `<li><b>Learning from mistakes:</b> you named what went wrong for <b data-hb="named">${h.named}</b> of <b data-hb="miss">${h.miss}</b> problem${h.miss === 1 ? '' : 's'} you missed or needed help on.${h.MT.line ? ' ' + esc(h.MT.line) : ''}</li>` : ''}
+        ${h.sure || h.unsure ? `<li><b>Knowing what you know:</b> when you said “sure”, you were right <b data-hb="sureok">${h.sureOk}</b> of <b data-hb="sure">${h.sure}</b> time${h.sure === 1 ? '' : 's'}${h.unsure ? `; when you said “not sure”, <b data-hb="unsureok">${h.unsureOk}</b> of <b data-hb="unsure">${h.unsure}</b>` : ''}.${h.sure >= 3 ? (h.sureOk * 10 >= h.sure * 8 ? ' Your “sure” is a good guide.' : ' Being sure and wrong shows what to fix first.') : ''}</li>` : ''}
       </ul>
       ${tips.length ? `<p class="pr-sm m0"><b>Next week:</b> ${esc(tips.slice(0, full ? 4 : 2).join(' '))}</p>` : h.nDays ? '<p class="pr-sm m0">Great habits. Keep it up.</p>' : '<p class="pr-sm m0">Nothing yet this week. A warm-up takes 2 minutes.</p>'}
       <p class="pr-sm m0">Only you see this. It’s worked out on this device.</p></section>`;
+  }
+  // ---- Review today tile: the count due, or a quiet "All caught up" ----
+  function rvTile(){
+    const n = rvCount(); if (n) return `<button type="button" class="hb-tile hb-rvt" data-h="review"><span class="hb-ic" aria-hidden="true">↻</span><span><b>Review today (${n})</b><small>Mixed topics, new numbers</small></span></button>`;
+    const d = dnum(now()), more = rvDueAll();
+    if (more) return `<div class="hb-tile hb-quiet" role="status"><span class="hb-ic" aria-hidden="true">✓</span><span><b>Done for today</b><small>${more} more tomorrow · ${RV_MAX} a day is plenty</small></span></div>`;
+    const nx = H.rv.filter(x => !x.x).map(x => x.due).concat(H.tr.map(x => x.due)).filter(x => x > d).sort((a, b) => a - b)[0];
+    return `<div class="hb-tile hb-quiet" role="status"><span class="hb-ic" aria-hidden="true">✓</span><span><b>All caught up</b><small>${nx ? 'Next review ' + esc(dshow(nx)) : 'Misses come back here on a schedule'}</small></span></div>`;
+  }
+  const missedSub = () => { const k = H.rv.filter(x => !x.x && qById(x.q)).length; return k ? `${plural(k, 'problem')} to learn` : 'Nothing yet'; };
+  // ---- My missed list: by unit and topic, with the date, the kind of mistake and when it comes back ----
+  function missedHTML(){
+    const d = dnum(now()), L = H.rv.filter(x => qById(x.q)), T = mkTotals(), today = new Set(rvCands().map(x => x.q));
+    const row = x => { const q = qById(x.q), op = qOpen(x.q), when = new Date(x.m || x.f || now()).toLocaleDateString(undefined, {month:'short', day:'numeric'}), K = MK_TYPES.find(y => y[0] === x.k);
+      const st2 = x.x ? '<span class="hb-st st-solid">Learned</span>' : x.due <= d && (today.has(x.q) || !op) ? '<span class="hb-st st-review">Due today</span>' : x.due <= d ? `<span class="hb-st st-going">Back ${esc(dshow(d + 1))}</span>` : `<span class="hb-st st-going">Back ${esc(dshow(x.due))}</span>`;
+      return `<li class="hb-ms" data-q="${esc(x.q)}"><span class="hb-tn"><b>${esc(q.title || 'Problem')}</b><small>${x.r === 'h' ? 'Right after help' : x.r === 'r' ? 'Right on a later try' : 'Missed'} ${esc(when)}${x.n > 1 ? ` · ${x.n} times` : ''}${K ? ` · ${esc(K[1].toLowerCase())}${x.kg ? ' (guess)' : ''}` : ''}</small></span>${st2}${op ? `<button type="button" class="pr-btn" data-h="one" data-q="${esc(x.q)}">Try it with new numbers</button>` : '<span class="pr-sm">Topic not open</span>'}</li>`; };
+    const groups = units.map(u => ({u, ts:u.topics.map(t => ({t, xs:L.filter(x => (x.t || topicOfQ(x.q)) === t.code).sort((a, b) => (b.m || 0) - (a.m || 0))})).filter(g => g.xs.length)})).filter(g => g.ts.length);
+    const loose = L.filter(x => !allT.some(t => t.code === (x.t || topicOfQ(x.q))));
+    return pvBar() + head(back()) + `<main class="pr-card"><h2 class="hb-h2">My missed list</h2>
+      <p class="m0">Every problem you missed, or got right only after help. Each one comes back in <b>Review today</b> with new numbers 1, 3, 7 and 14 days later. Right on the first try, with no help, moves it to the next step; a miss starts it over. After the 14-day one, it’s learned.</p>
+      ${T.n ? `<div class="hb-mkt"><p class="m0">${T.top ? `<b>${esc(T.line)}</b> ${esc(MK_TIP[T.top])}` : `<b>What went wrong so far.</b> Keep naming it, and a pattern will show what to work on.`}</p><ul class="hb-mkl">${MK_TYPES.filter(([k]) => T.c[k]).map(([k, l]) => `<li><span>${esc(l)}</span><b>${T.c[k]}</b></li>`).join('')}</ul></div>` : ''}
+      ${groups.length || loose.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${g.ts.map(x => `<h4 class="hb-th4">${esc(x.t.name)}</h4><ul class="hb-msl">${x.xs.map(row).join('')}</ul>`).join('')}</div>`).join('') + (loose.length ? `<ul class="hb-msl">${loose.map(row).join('')}</ul>` : '') : '<p class="m0">Nothing here yet. When you miss a problem, it shows up here so you can learn from it.</p>'}
+      </main>` + foot();
   }
   // ---- Hub home ----
   function hubHTML(){
@@ -24973,7 +25115,7 @@ function classRun(m, root){
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     const groups = units.map(u => ({u, ts:u.topics.filter(isOpen)})).filter(x => x.ts.length);
     return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? '<div class="pr-sm"><button class="pr-link" data-h="per">Change my period</button></div>' : '') + warm
-      + `<nav class="hb-tiles" aria-label="Study tools">${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
+      + `<nav class="hb-tiles" aria-label="Study tools">${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
       + `<section class="pr-card" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${g.ts.map(topicRow).join('')}</div>`).join('') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`
       + habitsHTML(false) + foot();
   }
@@ -24993,7 +25135,8 @@ function classRun(m, root){
     ['Say how sure you are', 'Before you check, tap Sure or Not sure. Being sure and wrong shows you what to fix first.', 'topics', 'Practice a topic'],
     ['Explain each step', 'When you read a worked answer, say why each step works before you go on. When the page asks which idea you used, answer it.', 'topics', 'Practice a topic'],
     ['Use the smallest help first', 'Stuck? Open one help step, do it, then try again on your own. Use one step less each time, until you need none.', 'topics', 'Practice a topic'],
-    ['Go back to your misses', 'A missed problem is the best one to study. Start with topics marked Needs review, and try again with new numbers.', 'progress', 'See what needs review']];
+    ['Review on a schedule', 'A problem you missed comes back 1, 3, 7 and 14 days later, with new numbers. Remembering it on a new day is what makes it last.', 'review', 'Review today'],
+    ['Learn from your mistakes', 'A missed problem is the best one to study. Name what went wrong (units, a slip, the wrong idea), then try it again with new numbers.', 'missed', 'My missed list']];
   function howtoHTML(){
     return pvBar() + head(back()) + `<main class="pr-card"><h2 class="hb-h2">How to study</h2><p class="m0">These habits are backed by research on how people learn. Try one today.</p>
       <ol class="hb-tips">${TIPS.map(([t, d, h, l]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span><button type="button" class="pr-btn" data-h="${h}">${esc(l)} →</button></li>`).join('')}</ol></main>` + foot();
@@ -25009,27 +25152,39 @@ function classRun(m, root){
     fresh();
     if (kind === 'topic'){ const t = tByCode(code); if (!t || !isOpen(t)) return render(); qs = t.qs; id = 'hub:' + SID + ':' + t.code; title = t.name; H.last = t.code; save(); if (REP) extra = {rt:RT, live:true, per:PERS}; }
     else if (kind === 'mix'){ qs = [...new Map(openT().flatMap(t => t.qs).map(q => [q.id, q])).values()]; id = 'hub:' + SID + ':mix'; title = 'Mixed practice'; }
+    else if (kind === 'rv'){ const old = rdToday(), list = rvBuild(); if (!list.length) return render();
+      H.rd = {day:dnum(now()), list:(old ? old.list.filter(x => old.done.includes(x.q)) : []).concat(list), done:old ? old.done.slice() : []}; save();
+      qs = list.map(x => qById(x.q)); id = 'hub:' + SID + ':rv'; title = 'Review today'; try { localStorage.removeItem(SETK + 'rv'); } catch {}
+      opts = Object.assign({}, opts, {order:'seq', skips:-1, skip:true, redo:false}); extra = {mode:'set'}; }
+    else if (kind === 'one'){ const q = qById(code); if (!q || !qOpen(code)) return render(); qs = [q]; id = 'hub:' + SID + ':one'; title = 'Try it again: ' + (q.title || 'a missed problem'); try { localStorage.removeItem(SETK + 'one'); } catch {}
+      opts = Object.assign({}, opts, {redo:false}); extra = {mode:'set'}; }
     else { qs = warmPick(); if (!qs.length) return render(); id = 'hub:' + SID + ':wu'; title = 'Warm-up: what do you remember?'; H.wuDay = today(); H.wu.push({d:now(), n:qs.length}); save();
       try { localStorage.removeItem(SETK + 'wu'); } catch {}
       opts = Object.assign({}, opts, {attempts:1, hints:'off', example:false, reveal:'auto', skips:-1, skip:true, redo:false}); extra = {mode:'set'}; }
     if (kind !== 'wu') opts.ladder = opts.ladder === false || opts.ladder === 'off' ? 'off' : 'study';
     const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:false, opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd}, extra);
-    const tcode = kind === 'topic' ? code : '';
-    view = 'run'; root.innerHTML = ''; sub = document.createElement('div'); sub.className = 'hb-run'; root.appendChild(sub);
+    const tcode = kind === 'topic' ? code : '', slotT = qid => { const rd = kind === 'rv' && rdToday(), x = rd && rd.list.find(y => y.q === qid); return x ? x.t : ''; };
+    view = 'run'; root.innerHTML = '';
+    if (kind === 'rv'){ const nu = new Set(qs.map(q => unitOf(slotT(q.id)))).size, nt = new Set(qs.map(q => slotT(q.id))).size; root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Review today:</b> ${plural(qs.length, 'problem')} with new numbers${nt > 1 ? `, from ${plural(nt, 'topic')}${nu > 1 ? ` in ${nu} units` : ''}, mixed` : ''}. ${nt > 1 ? 'Mixing topics helps you pick the right idea on a test.' : 'Remembering the method on a new day is what makes it stick.'} Before each one, tap Sure or Not sure.</p>`); }
+    sub = document.createElement('div'); sub.className = 'hb-run'; root.appendChild(sub);
     // Back to hub: focus goes to the row or tile the student came from, so keyboard and screen-reader users keep their place
-    const backTo = () => { sub = null; view = 'hub'; fresh(); render(); window.scrollTo(0, 0);
-      const f = (kind === 'topic' && ($(`.hb-topic[data-t="${CSS.escape(code)}"]`) || $(`.hb-tile[data-t="${CSS.escape(code)}"]`))) || $(`.hb-tile[data-h="${kind === 'wu' ? 'warm' : kind}"]`) || $('.hb-tile'); if (f) f.focus(); };
-    practiceRun(data, sub, {back:backTo, backLabel:'Back to hub', sure:true, start:true, name:REP ? H.name : '', per:PERS.includes(H.per) ? H.per : '',
-      attempt:a => { fresh(); H.att.push(Object.assign({q:String(a.id), t:tcode || topicOfQ(a.id), d:now(), r:a.v, s:a.sure === 'y' || a.sure === 'n' ? a.sure : ''}, a.tries ? {n:Math.min(99, +a.tries || 0)} : {}, a.btn ? {b:1} : {}, kind === 'wu' ? {w:1} : {}, a.l != null ? {l:Math.max(0, Math.min(7, +a.l || 0))} : {})); save(); },
+    const backTo = () => { sub = null; view = kind === 'one' ? 'missed' : 'hub'; fresh(); render(); window.scrollTo(0, 0);
+      if (kind === 'one'){ const r = $(`.hb-ms[data-q="${CSS.escape(code)}"] button`) || $('.hb-h2'); if (r){ r.tabIndex = r.tabIndex < 0 ? -1 : r.tabIndex; r.focus(); } return; }
+      const f = (kind === 'topic' && ($(`.hb-topic[data-t="${CSS.escape(code)}"]`) || $(`.hb-tile[data-t="${CSS.escape(code)}"]`))) || $(`.hb-tile[data-h="${kind === 'wu' ? 'warm' : kind === 'rv' ? 'review' : kind}"]`) || $('.hb-tile'); if (f) f.focus(); };
+    practiceRun(data, sub, {back:backTo, backLabel:kind === 'one' ? 'Back to my missed list' : 'Back to hub', sure:true, sureNeed:kind === 'rv', noChips:kind === 'rv', start:true, name:REP ? H.name : '', per:PERS.includes(H.per) ? H.per : '',
+      attempt:a => { fresh(); const t = tcode || slotT(String(a.id)) || topicOfQ(a.id); H.att.push(Object.assign({q:String(a.id), t, d:now(), r:a.v, s:a.sure === 'y' || a.sure === 'n' ? a.sure : ''}, a.tries ? {n:Math.min(99, +a.tries || 0)} : {}, a.btn ? {b:1} : {}, kind === 'wu' ? {w:1} : {}, kind === 'rv' ? {rv:1} : {}, a.l != null ? {l:Math.max(0, Math.min(7, +a.l || 0))} : {}));
+        rvAfter({id:a.id, v:a.v, tries:a.tries, l:a.l, h:typeof a.h === 'string' ? a.h.slice(0, 12) : '', mk:MK_TIP[a.mk] ? a.mk : ''}, t, kind); save(); },
+      mistake:e => { fresh(); rvMistake(e); save(); },
+      newNums:(qid, h) => !h || !(Array.isArray(H.sn[qid]) && H.sn[qid].includes(h)),
       explain:e => { fresh(); H.ex.push({d:now(), k:String(e.k || '').slice(0, 8), ok:e.ok ? 1 : 0}); save(); },
-      status:q => { const t = tByCode(tcode || topicOfQ(q.id)); return t ? tStatus(t) : ''; }, tkey:q => tcode || topicOfQ(q.id)});
+      status:q => { const t = tByCode(tcode || slotT(q.id) || topicOfQ(q.id)); return t ? tStatus(t) : ''; }, tkey:q => tcode || slotT(q.id) || topicOfQ(q.id)});
     window.scrollTo(0, 0);
   }
   function render(){
     if (view === 'run' && sub && sub.isConnected) return;
     if (!PV && closedNow()){ root.innerHTML = closedHTML(); return; }
     if (needFirst()){ root.innerHTML = firstHTML(); const c = $('.pr-chip[aria-pressed=true]') || $('.pr-chip') || $('#hb-nm'); if (c) c.focus(); return; }
-    root.innerHTML = view === 'progress' ? progressHTML() : view === 'howto' ? howtoHTML() : hubHTML();
+    root.innerHTML = view === 'progress' ? progressHTML() : view === 'howto' ? howtoHTML() : view === 'missed' ? missedHTML() : hubHTML();
     if (view === 'habits'){ const hb = $('.hb-habits'); if (hb){ hb.scrollIntoView({block:'start'}); hb.tabIndex = -1; hb.focus({preventScroll:true}); } view = 'hub'; }
     if (view === 'topics'){ const th = $('#hb-th'); if (th){ th.scrollIntoView({block:'start'}); const b = $('.hb-topic'); if (b) b.focus({preventScroll:true}); } view = 'hub'; }
   }
@@ -25056,6 +25211,10 @@ function classRun(m, root){
     const xd = new Set(H.ex.map(x => x.d + '|' + x.k)); F.ex.forEach(x => { if (x && typeof x === 'object' && !xd.has(x.d + '|' + x.k)) H.ex.push(x); }); H.ex.sort((a, b) => (a.d || 0) - (b.d || 0));
     const wd = new Set(H.wu.map(w => w.d)); F.wu.forEach(w => { if (w && !wd.has(w.d)) H.wu.push(w); }); H.wu.sort((a, b) => (a.d || 0) - (b.d || 0));
     H.perLog = H.perLog.concat(F.perLog).sort((a, b) => (a.d || 0) - (b.d || 0));
+    const newer = (here, there, key) => { there.forEach(x => { if (!x || typeof x !== 'object' || !x[key]) return; const i = here.findIndex(y => y[key] === x[key]); if (i < 0) here.push(x); else if ((x.u || 0) > (here[i].u || 0)) here[i] = x; }); };
+    newer(H.rv, F.rv, 'q'); newer(H.tr, F.tr, 't');
+    Object.keys(F.sn).forEach(q => { const b = F.sn[q]; if (!Array.isArray(b)) return; const a = Array.isArray(H.sn[q]) ? H.sn[q] : []; delete H.sn[q]; H.sn[q] = a.concat(b.filter(h => typeof h === 'string' && !a.includes(h)).map(h => h.slice(0, 12))).slice(-4); });
+    const md = new Set(H.mk.map(x => x.d + '|' + x.q)); F.mk.forEach(x => { if (x && typeof x === 'object' && !md.has(x.d + '|' + x.q)) H.mk.push(x); }); H.mk.sort((a, b) => (a.d || 0) - (b.d || 0));
     if (!H.per && F.per) H.per = F.per; if (!H.name && F.name) H.name = F.name; if (F.wuDay && (!H.wuDay || F.wuDay > H.wuDay)) H.wuDay = F.wuDay; if (!H.last && F.last) H.last = F.last;
     save(); note = 'Progress loaded and added to this device’s progress.'; view = 'hub'; render(); note = '';
   }
@@ -25075,12 +25234,15 @@ function classRun(m, root){
     else if (h === 'mix'){ if (openT().length) practice('mix'); else { view = 'hub'; render(); } }
     else if (h === 'warm'){ if (openT().length) practice('wu'); else { view = 'hub'; render(); } }
     else if (h === 'skipwarm'){ fresh(); H.wuDay = today(); save(); render(); const t = $('.hb-tile'); if (t) t.focus(); }
-    else if (h === 'progress' || h === 'howto'){ view = h; render(); window.scrollTo(0, 0); const t = $('.hb-h2', root); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
+    else if (h === 'review'){ if (rvCount()) practice('rv'); else { view = 'hub'; render(); window.scrollTo(0, 0); const t = $('.hb-quiet'); if (t){ t.tabIndex = -1; t.focus(); } } }
+    else if (h === 'one') practice('one', b.dataset.q);
+    else if (h === 'progress' || h === 'howto' || h === 'missed'){ view = h; render(); window.scrollTo(0, 0); const t = $('.hb-h2', root); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
     else if (h === 'habits' || h === 'topics'){ view = h; render(); }
     else if (h === 'per'){ fresh(); logPer(H.per); H.per = ''; save(); render(); }
     else if (h === 'savefile') saveFile();
     else if (h === 'loadfile'){ const f = $('.hb-file'); if (f) f.click(); }
   });
+  root._hub = () => ({H, save, fresh, rvCount, rvBuild, dnum});   // for tests
   // another tab of the hub saved: show its work here too (not while a problem or the first-visit form is open)
   const onStore = e => { if (!root.isConnected){ window.removeEventListener('storage', onStore); return; } if (e.key !== HKEY || view === 'run' || needFirst()) return; fresh(); render(); };
   window.addEventListener('storage', onStore);
@@ -25235,6 +25397,7 @@ html.pr-lock:has(> body.pr-body){overflow:hidden!important}
 
 .pr-hubback{padding:7px 14px;font-size:14px}
 .pr-sure{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.pr-sure .pr-sm{margin-right:2px}
+.pr-mkc{display:flex;flex-wrap:wrap;gap:6px}.pr-mkc .pr-chip{min-height:40px}.pr-mkc .pr-chip.pr-sug{border-style:dashed;border-color:#5b6fd6}
 .pr-cal{display:block;margin-top:4px;font-size:14px;color:#3b4252}
 `;
 // The study hub's own look (classRun). It sits on top of the practice page's styles.
@@ -25265,7 +25428,12 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-first .pr-chip{min-height:44px;min-width:96px}
 .hb-foot{display:grid;gap:4px}.hb-priv{max-width:560px;margin:0 auto}
 .hb-closed{text-align:center;justify-items:center;padding:28px 18px}
-@media (max-width:560px){.hb-topic{grid-template-columns:minmax(0,1fr) auto}.hb-topic .hb-bar{grid-column:1/-1;grid-row:2}.hb-tiles{grid-template-columns:1fr 1fr}.hb-tile{flex-direction:column;align-items:flex-start;gap:6px}}`;
+.hb-rvt{border-color:#b9cbff;background:#f6f9ff}.hb-quiet{cursor:default;box-shadow:none;background:#f7f9fc}.hb-quiet:hover{border-color:#dfe5ef}.hb-quiet .hb-ic{background:#e6f6ec;color:#1c6b3a}
+.hb-rvnote{margin:0 0 10px;background:#f6f9ff;border:1px solid #d5e0fb;border-radius:12px;padding:8px 12px;line-height:1.45}
+.hb-msl{list-style:none;margin:0;padding:0;display:grid;gap:6px}.hb-th4{font:600 14px Inter,system-ui,sans-serif;margin:4px 0 0}
+.hb-ms{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px;align-items:center;border:1px solid #dfe5ef;border-radius:12px;padding:8px 12px;background:#fff}.hb-ms .pr-btn{padding:7px 12px;font-size:14px}
+.hb-mkt{display:grid;gap:8px;border:1px solid #f1d27a;background:#fffaf0;border-radius:12px;padding:10px 12px}.hb-mkl{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.hb-mkl li{display:flex;gap:6px;border-radius:99px;background:#fff;border:1px solid #eadfc4;padding:2px 10px;font-size:13px}
+@media (max-width:560px){.hb-ms{grid-template-columns:minmax(0,1fr) auto}.hb-ms .pr-btn{grid-column:1/-1;justify-self:start}.hb-topic{grid-template-columns:minmax(0,1fr) auto}.hb-topic .hb-bar{grid-column:1/-1;grid-row:2}.hb-tiles{grid-template-columns:1fr 1fr}.hb-tile{flex-direction:column;align-items:flex-start;gap:6px}}`;
 
 
 /* Teacher side: build the practice set, share it as a link or a file */
