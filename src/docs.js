@@ -204,7 +204,7 @@ function draftOpen(id){
 // A copy of a test, as a new test in progress. fresh: also swap questions your data says to replace, and label it for this school year
 function draftCopyCfg(cfg, title, fresh){
   const c = clone(cfg); delete c.exclude;
-  c.seed = rollSeedWord(); c.seedBase = c.courseLevel ? c.seed : ''; if (c.courseLevel) c.seed = `${c.seed}-${LEVEL_SEED[c.courseLevel] || ''}`.replace(/-$/, ''); c.rerolls = {};
+  reseed(c); c.rerolls = {};
   c.saveName = fresh ? `${title.replace(/\s*\((?:\d{4}[–-]\d{2}|copy)\)$/, '')} (${schoolYear(new Date())})` : `${title} (copy)`;
   let swaps = [];
   if (fresh){

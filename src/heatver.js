@@ -482,12 +482,23 @@ function perList(){
     .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, undefined, {numeric:true})).map(p => ({p, k, tab:perTab(p)})));
 }
 function perFind(p){ return perList().find(x => x.p === p) || null; }
+// The periods a test is built for. A test set to one level starts with that course's periods (All levels: every period);
+// the teacher's ticks in Build for all periods count for the level they were made at.
+// On a period tab the test's own level (perHome, kept when the tab opened) counts, not the tab's course.
+const perLv = c => { const k = c && (c.period && c.perHome !== undefined ? c.perHome : c.courseLevel); return k && LEVEL_SEED[k] ? k : ''; };
+function perSkipSet(c){
+  c = c || S.config; const lv = perLv(c);
+  const old = c.period && c.perHome === undefined; // a period tab opened before the test's own level was kept
+  if (c.perSkipLv !== undefined ? (c.perSkipLv === lv || old) : (!lv || (old && c.perSkip))) return new Set(c.perSkip || []);
+  return new Set(perList().filter(P => lv && P.k !== lv).map(P => P.p));
+}
+const perOn = c => { const s = perSkipSet(c); return perList().filter(P => !s.has(P.p)); };
 const perBase = c => c.seedBase || String(c.seed || '').replace(/-(REG|HON|AP[12C]?)(-[A-Z0-9]+)?$/, '');
 const perPins = (c, p) => ((c.perPin || {})[p]) || {};
 const perPinCount = (c, p) => Object.keys(perPins(c, p)).filter(id => (c.selected || []).includes(id)).length;
 // Set a config up for one period (the test's own setup otherwise)
 function perApply(c, P){
-  const base = perBase(c); c.seedBase = base; c.courseLevel = P.k; c.period = P.p; c.seed = `${base}-${LEVEL_SEED[P.k]}-${perSlug(P.p)}`;
+  const base = perBase(c); if (!c.period) c.perHome = c.courseLevel || ''; c.seedBase = base; c.courseLevel = P.k; c.period = P.p; c.seed = `${base}-${LEVEL_SEED[P.k]}-${perSlug(P.p)}`;
   // An empty class line prints "Honors Physics, Period 1" (classLine). A typed line stays, unless it names a period, which would be wrong for this one.
   const was = ownCourse(c.course);
   if (!was || was === String(c.courseAuto || '').trim() || /\bperiods?\b|\bp\d/i.test(was)) c.course = '';
@@ -496,7 +507,7 @@ function perApply(c, P){
 }
 function setPeriod(p){
   const c = S.config;
-  if (!p){ setCourseLevel(c.courseLevel || ''); return; }
+  if (!p){ setCourseLevel(c.period && c.perHome !== undefined ? c.perHome : c.courseLevel || ''); return; } // back to the test's own level
   const P = perFind(p); if (!P){ toast('That period isn’t set to a course. Check Courses I teach.', 'error'); return; }
   perApply(c, P);
   const t = libAutoName(c), match = S.history.find(e => e.config && e.config.seed === c.seed && (e.title === t || e.config.title === c.title));
@@ -570,7 +581,7 @@ function perBuild(){
   const run = c => { try { return generateAll(S.bank, c)[0]; } catch { return null; } };
   const all = run(Object.assign(clone(base), {courseLevel:'', period:'', seed:perBase(base)})), ids = [];
   (all ? all.sections.flatMap(s => s.items) : []).forEach(it => { const sid = it.srcId || it.id; if (!ids.includes(sid)) ids.push(sid); });
-  const Ps = perList(), cols = {};
+  const Ps = perOn(), cols = {};
   Ps.forEach(P => { const v = run(perApply(clone(base), P)), m = new Map(); (v ? v.sections.flatMap(s => s.items) : []).forEach(it => m.set(it.srcId || it.id, it)); cols[P.p] = m; });
   return {ids, Ps, cols};
 }
@@ -587,7 +598,8 @@ function perLeaks(B){
 }
 function perGridHTML(){
   const B = perBuild(), Ps = B.Ps;
-  if (!Ps.length) return '<p class="m-0">Set your periods and their courses first, in Courses I teach.</p>';
+  if (!Ps.length) return perList().length ? '<p class="m-0">No period is ticked for this test. Pick its periods in Build for all periods.</p>' : '<p class="m-0">Set your periods and their courses first, in Courses I teach.</p>';
+  const off = perList().filter(P => !Ps.some(x => x.p === P.p));
   const leaks = perLeaks(B);
   const leakHTML = leaks.map(({k, shared}) => !shared.length
     ? `<div class="per-ok">✓ Every ${esc(COURSES[k].name)} period has its own questions.</div>`
@@ -608,7 +620,7 @@ function perGridHTML(){
   const mode = S.config.perMode || '';
   const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button><button type="button" class="btn sm${mode === 'tweak' ? ' primary' : ''}" data-pa="tweak" aria-pressed="${mode === 'tweak'}">Same questions, tweaked</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}${mode === 'tweak' && typeof twNeeds === 'function' && twNeeds().size ? `<button type="button" class="btn sm ghost" data-act="tw-fill" title="Your AI assistant makes tweaks for questions that have fewer tweaks than periods. You look at each one before keeping it.">Make missing tweaks with AI (${twNeeds().size})</button>` : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
   void leakHTML;
-  return `<div class="grid gap-2 mb-3">${bar}${perCheckHTML(perCheck(B))}<p class="help m-0">Every period gets its own numbers. Pick a question in a cell to give that period something different; ≠ marks a choice whose points, parts, heat, standard or lesson don’t match.</p></div>
+  return `<div class="grid gap-2 mb-3">${bar}${perCheckHTML(perCheck(B))}<p class="help m-0">Every period gets its own numbers. Pick a question in a cell to give that period something different; ≠ marks a choice whose points, parts, heat, standard or lesson don’t match.${off.length ? ` Not built for this test: ${esc(off.map(P => P.tab).join(', '))}. Tick them in Build for all periods.` : ''}</p></div>
     <div class="per-wrap"><table class="per-grid"><thead>${head}</thead><tbody>${rows}${tot}${exp}</tbody></table></div>`;
 }
 async function perGridOpen(){
@@ -641,8 +653,8 @@ function perCoverHTML(P, g, cfg){
 }
 function perPrintAll(opts){
   if (S.dirty) regen();
-  const o = Object.assign(perPrintOpts(), opts || {}), skip = new Set(S.config.perSkip || []);
-  const Ps = perList().filter(P => !skip.has(P.p)); if (!Ps.length){ toast('Set your periods and their courses first, in Courses I teach.', 'error'); return; }
+  const o = Object.assign(perPrintOpts(), opts || {});
+  const Ps = perOn(); if (!Ps.length){ toast('Set your periods and their courses first, in Courses I teach.', 'error'); return; }
   const legacy = !opts && !S.config.perPrint, sc = S.ui.printScope || 'exams+keys', base = clone(effectiveCfg()); let h = '', keys = '', G = [];
   Ps.forEach(P => { const cfg = perApply(clone(base), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`; const g = generateAll(S.bank, cfg);
     g.forEach(v => { v.code = perCode(P, v); const t = footerText(v, cfg); v.foot = verLastOn(cfg) ? t : (t ? t + ' · ' : '') + v.code; }); G = G.concat(g);
@@ -677,7 +689,7 @@ Object.assign(ACT, {
 // mode 'scen': in every spot each period of a course gets its own matching question (the first period keeps the test's own).
 // mode 'nums': every period keeps the test's questions and just gets its own numbers.
 function perAuto(mode, salt, loose){
-  const c = S.config, Ps = perList(); c.perMode = mode;
+  const c = S.config, Ps = perOn(); c.perMode = mode;
   Ps.forEach(P => { if (c.perPin) delete c.perPin[P.p]; }); if (c.perPin && !Object.keys(c.perPin).length) delete c.perPin;
   if (mode === 'tweak') return perTweak();
   if (mode !== 'scen') return {done:0, short:0, close:0};
@@ -702,7 +714,7 @@ function perAuto(mode, salt, loose){
 // Same questions, tweaked: in each course, periods in bell order take turns through each question and its tweaks,
 // so periods next to each other never get the same one. A question with no tweak gets flipped left and right when that's safe.
 function perTweak(){
-  const c = S.config, Ps = perList(), B = perBuild(); let done = 0, made = 0, lib = 0, short = 0;
+  const c = S.config, B = perBuild(), Ps = B.Ps; let done = 0, made = 0, lib = 0, short = 0;
   myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k).sort((a, b) => perBell(a.p) - perBell(b.p)); if (Pk.length < 2) return;
     B.ids.forEach(sid => { const it = B.cols[Pk[0].p].get(sid); if (!it) return;
       const q = S.bank.find(x => x.id === it.id); if (!q) return;
@@ -726,7 +738,7 @@ function perTweakMsg(r, all){
 function perBell(p){ const order = ppPers(S.meta && S.meta.periods), x = String(p).replace(/^Period\s+/i, ''), i = order.indexOf(x); return i >= 0 ? i : (parseFloat(x) || 99); }
 // Checks before printing: points, standards, scenarios and numbers, course by course
 function perCheck(B){
-  B = B || perBuild(); const skip = new Set(S.config.perSkip || []); B = Object.assign({}, B, {Ps:B.Ps.filter(P => !skip.has(P.p))}); const out = [], mode = S.config.perMode || '';
+  B = B || perBuild(); const skip = perSkipSet(); B = Object.assign({}, B, {Ps:B.Ps.filter(P => !skip.has(P.p))}); const out = [], mode = S.config.perMode || '';
   const qOf = id => S.bank.find(q => q.id === id) || {};
   myCourses().forEach(k => { const Ps = B.Ps.filter(P => P.k === k); if (!Ps.length) return; const name = COURSES[k].name;
     const items = P => [...B.cols[P.p].values()];
@@ -759,7 +771,7 @@ function perCheck(B){
 const perCheckHTML = L => `<ul class="per-chk">${L.map(x => `<li class="${x.ok ? 'ok' : x.warn ? 'warn' : 'bad'}"><span aria-hidden="true">${x.ok ? '✓' : '!'}</span>${esc(x.t)}</li>`).join('')}</ul>`;
 async function perPrintCheck(){
   if (S.dirty) regen();
-  if (!perList().length){ toast('Set your periods and their courses first, in Courses I teach.', 'error'); return; }
+  if (!perOn().length){ toast(perList().length ? 'Pick the periods for this test in Build for all periods.' : 'Set your periods and their courses first, in Courses I teach.', 'error'); return; }
   const L = perCheck(), bad = L.filter(x => !x.ok);
   if (!bad.length){ perPrintAll(); return; }
   const r = await modal({title:'Check before printing', body:`<p class="m-0 mb-2">${bad.length} thing${bad.length === 1 ? '' : 's'} to look at before you print every period:</p>${perCheckHTML(L)}`,
@@ -782,7 +794,7 @@ async function perBuildDialog(opts){
   // nothing to build yet, or Home's "Unit test for all my periods" on a homework set, review or study guide: fill a new test from a blueprint first.
   // The generator's own Build for all periods still builds the open homework or study guide for each period.
   if (!(S.config.selected || []).length || (opts.testOnly && (S.config.docType || 'test') !== 'test')){ bpDialog({then:'per-build'}); return; }
-  const c = S.config, skip = new Set(c.perSkip || []), o = perPrintOpts(), mode = c.perMode || 'scen';
+  const c = S.config, skip = perSkipSet(c), o = perPrintOpts(), mode = c.perMode || 'scen', lv = perLv(c);
   const nv = P => verCount(Object.assign({}, c, {period:P.p}));
   let last = '';
   const rows = Ps.map(P => { const head = P.k !== last ? `<div class="pb-k">${esc(COURSES[P.k].name)}</div>` : ''; last = P.k;
@@ -792,7 +804,7 @@ async function perBuildDialog(opts){
     body:`<div class="grid gap-4 pb">
       <p class="m-0">Uses the questions on this test. Every period gets its own numbers, and every version inside a period differs too. ${c.blueprint ? 'Built from your blueprint.' : ''} <button type="button" class="linkbtn" data-act="bp-open">${c.blueprint ? 'Change the blueprint' : 'Fill it from a blueprint'}</button></p>
       <div class="grid sm:grid-cols-2 gap-4">
-        <fieldset class="fld"><legend class="fld-l">Periods and versions</legend><div class="pb-list">${rows}</div><span class="help">Set all to <button type="button" class="linkbtn" data-all="5">5</button>, <button type="button" class="linkbtn" data-all="2">2</button> or <button type="button" class="linkbtn" data-all="1">1</button></span></fieldset>
+        <fieldset class="fld"><legend class="fld-l">Periods and versions</legend>${lv && (!c.period || c.perHome !== undefined) && Ps.some(P => P.k !== lv) ? `<span class="help">This test is set to ${esc(COURSES[lv].name)}, so its periods are ticked.</span>` : ''}<div class="pb-list">${rows}</div><span class="help">Set all to <button type="button" class="linkbtn" data-all="5">5</button>, <button type="button" class="linkbtn" data-all="2">2</button> or <button type="button" class="linkbtn" data-all="1">1</button></span></fieldset>
         <div class="grid gap-4 content-start">
           <fieldset class="fld"><legend class="fld-l">Each period gets</legend>
             <label class="tog"><input type="radio" name="pb-m" value="scen"${mode !== 'nums' && mode !== 'tweak' ? ' checked' : ''}><span><b>Different scenarios</b> <span class="help">Matching questions, so students can’t pass on what’s coming</span></span></label>
@@ -815,6 +827,7 @@ async function perBuildDialog(opts){
   if (!r) return;
   if (!r.on.some(([, on]) => on)){ toast('Pick at least one period', 'error'); return; }
   c.perSkip = r.on.filter(([, on]) => !on).map(([p]) => p); if (!c.perSkip.length) delete c.perSkip;
+  if (!c.period || c.perHome !== undefined || c.perSkipLv === undefined) c.perSkipLv = lv; // the ticks count for this level
   c.perVer = Object.fromEntries(r.v.filter(([, n]) => n !== +c.versions)); c.perPrint = r.o; S.ui.perLoose = r.loose;
   let res = {done:0, short:0};
   if (r.mode === 'nums') res = perAuto('nums');
@@ -1044,6 +1057,52 @@ ACT['lv-twin'] = b => lvTwinDialog(b.dataset.id);
 // A saved test that is set up for every period
 const perSetTxt = c => c && (c.perMode || (c.perVer && Object.keys(c.perVer).length) || (c.perPin && Object.keys(c.perPin).length) || c.blueprint) ? ` · all periods${c.perMode === 'scen' ? ', own scenarios' : ''}` : '';
 
+/* ----- Saving a test built for several periods: one library entry per period, each with its own versions, keys and grades ----- */
+const perBuilt = c => { c = c || S.config; return !!c.perMode && perList().length > 1 && perOn(c).length > 0; };
+const perAnd = a => a.length < 2 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+// "Honors, Periods 1 and 2" or "Honors, Period 1; Regular, Periods 4, 6 and 7"
+function perNames(Ps){
+  return [...new Set(Ps.map(P => P.k))].map(k => { const L = Ps.filter(P => P.k === k).map(P => P.p), num = L.length > 1 && L.every(p => /^Period\s+/i.test(p));
+    return `${COURSES[k].name}, ${num ? 'Periods ' + perAnd(L.map(p => p.replace(/^Period\s+/i, ''))) : perAnd(L)}`; }).join('; ');
+}
+// Each period's setup, exactly as Build for all periods prints it
+function perSnaps(){
+  const base = clone(effectiveCfg());
+  return perOn().map(P => { const cfg = perApply(clone(base), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`; return {P, cfg}; });
+}
+// The library entries of this test's periods (same seed), whatever the generator shows now
+const perSaved = c => S.history.filter(e => e.config && e.config.period && perFind(e.config.period) && perBase(e.config) === perBase(c));
+const perRoster = P => S.rosters.find(r => ppPers([r.name])[0] === ppPers([P.p])[0]);
+function perLibName(cfg){
+  const own = Object.keys((S.meta && S.meta.perCourse) || {}).reduce((t, p) => t.replace(` (${p})`, ''), String(cfg.saveName || '').trim());
+  return own ? `${own} (${cfg.period})` : libAutoName(cfg);
+}
+// Is every period's library copy the same as the setup now?
+const perSavedSame = () => { const old = perSaved(S.config); return perSnaps().every(({P, cfg}) => { const e = old.find(x => x.config.period === P.p); return e && JSON.stringify(e.config) === JSON.stringify(cfg); }); };
+async function perSaveToLibrary(){
+  if (S.dirty) regen();
+  const now = new Date().toISOString(), old = perSaved(S.config);
+  const rows = perSnaps().map(({P, cfg}) => { const G = generateAll(S.bank, cfg), ids = [...new Set(G.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))], use = new Set(ids.concat(cfg.selected || []));
+    return {P, ids, cur:old.find(e => e.config.period === P.p), snap:{date:now, title:perLibName(cfg), seed:cfg.seed, versions:G.length, ids, total:G[0] ? G[0].total : 0, config:cfg, bank:clone(S.bank.filter(q => use.has(q.id)))}}; });
+  if (!rows.length || !rows.some(r => r.ids.length)){ toast('This exam has no questions yet', 'error'); return false; }
+  const upd = rows.filter(r => r.cur);
+  if (upd.length && !await confirmBox(upd.length === 1 ? 'Update the saved test?' : 'Update the saved tests?', `${perAnd(upd.map(r => `“${r.cur.title}”`))} in the library will be replaced with the current setup. Classes, notes and grades stay.`, 'Update')) return false;
+  const made = [];
+  rows.forEach(r => { if (r.cur){ Object.assign(r.cur, r.snap, {date:r.cur.date, updated:now}); return; }
+    const ro = perRoster(r.P); r.cur = Object.assign({id:uid(), className:ro ? ro.name : '', notes:''}, r.snap); made.push(r.cur); });
+  S.history.unshift(...made);
+  const mine = rows.find(r => r.P.p === S.config.period) || rows[0]; S.ui.libId = mine.cur.id; S.ui.libSel = mine.cur.id;
+  toast(`Saved ${perNames(rows.map(r => r.P))} to the library, one test for each period`, 'success');
+  saveSoon(); if (S.ui.ws === 'gen') renderCfg(); else if (S.ui.ws === 'lib') renderLib();
+  return true;
+}
+// Codes on a saved period's pages (P2-B), as Build for all periods printed them
+function perCodeVers(G, cfg){
+  const P = cfg && cfg.period && perFind(cfg.period); if (!P) return G;
+  G.forEach(v => { v.code = perCode(P, v); const t = footerText(v, cfg); v.foot = verLastOn(cfg) ? t : (t ? t + ' · ' : '') + v.code; });
+  return G;
+}
+
 /* ----- A makeup copy for an absent student: in each spot, a question another period of the same course got, new numbers ----- */
 function perMakeupCfg(P, n){
   const base = clone(effectiveCfg()), cfg = perApply(clone(base), P), own = perPins(base, P.p), mu = {};
@@ -1078,7 +1137,7 @@ function mkGroups(){
   if (S.dirty) regen();
   const cur = S.config.period, Ps = typeof perList === 'function' ? perList() : [], P0 = cur ? Ps.find(P => P.p === cur) : null;
   if (P0){
-    const base = clone(effectiveCfg()), skip = new Set(S.config.perSkip || []);
+    const base = clone(effectiveCfg()), skip = perSkipSet();
     return Ps.filter(P => P.k === P0.k && (P.p === cur || !skip.has(P.p))).map(P => { const cfg = perApply(clone(base), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`;
       return {label:P.p, cfg, rows:generateAll(S.bank, cfg).map(v => ({v, code:perCode(P, v)}))}; });
   }

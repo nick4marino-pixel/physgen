@@ -1078,9 +1078,16 @@ const toggleLvl = (arr, k) => { const cur = COURSE_LEVELS.map(x => x[0]); let a 
   on = on.includes(k) ? on.filter(x => x !== k) : cur.filter(x => x === k || on.includes(x));
   if (!on.length){ toast('Keep at least one level on'); return null; }
   return on.length === cur.length ? [] : on.concat(out); };
+// New numbers for a whole test: a fresh seed word for its level and every period it's built for, so a copy or retake never shares seeds
+// (and so library entries and grades) with the test it came from
+function reseed(c){
+  const w = rollSeedWord(), P = c.period && typeof perFind === 'function' ? perFind(c.period) : null; c.seedBase = w;
+  c.seed = P ? `${w}-${LEVEL_SEED[P.k]}-${perSlug(P.p)}` : c.courseLevel && LEVEL_SEED[c.courseLevel] ? `${w}-${LEVEL_SEED[c.courseLevel]}` : w;
+  return c;
+}
 function setCourseLevel(k){
   const c = S.config; const base = c.seedBase || String(c.seed || '').replace(/-(REG|HON|AP[12C]?)$/, ''); c.seedBase = base;
-  c.courseLevel = k || ''; c.seed = k ? `${base}-${LEVEL_SEED[k]}` : base; c.period = '';
+  c.courseLevel = k || ''; c.seed = k ? `${base}-${LEVEL_SEED[k]}` : base; c.period = ''; delete c.perHome;
   if (!ownCourse(c.course) || c.course === c.courseAuto){ c.course = ''; delete c.courseAuto; } // an empty class line prints the course (classLine)
   const L = levelOf(c), t = libAutoName(c);
   const match = S.history.find(e => e.config && e.config.seed === c.seed && (e.title === t || e.config.title === c.title)); S.ui.libId = match ? match.id : null;
@@ -1147,7 +1154,7 @@ const ACT = {
   'hist-retake':b => { const h = S.history[+b.dataset.i], used = new Set(h.ids), topics = new Set(S.bank.filter(q => used.has(q.id)).map(q => q.topic));
     const fresh = S.bank.filter(q => topics.has(q.topic) && !used.has(q.id));
     if (!fresh.length){ toast('There are no unused questions on those topics yet. Add some to the bank first.', 'error'); return; }
-    S.ui.libId = null; S.config.selected = fresh.map(q => q.id); S.config.seed = rollSeedWord(); S.config.title = String((h.config && h.config.title) || h.title).replace(/\s*\(Retake\)$/, '') + ' (Retake)'; S.config.saveName = h.title.replace(/\s*\(Retake\)$/, '') + ' (Retake)'; afterCfgChange(true); if (S.ui.ws !== 'gen') setWs('gen'); toast(`Selected ${fresh.length} fresh question${fresh.length === 1 ? '' : 's'} on the same topics. Check the section counts.`, 'success'); },
+    S.ui.libId = null; S.config.selected = fresh.map(q => q.id); reseed(S.config); S.config.title = String((h.config && h.config.title) || h.title).replace(/\s*\(Retake\)$/, '') + ' (Retake)'; S.config.saveName = h.title.replace(/\s*\(Retake\)$/, '') + ' (Retake)'; afterCfgChange(true); if (S.ui.ws !== 'gen') setWs('gen'); toast(`Selected ${fresh.length} fresh question${fresh.length === 1 ? '' : 's'} on the same topics. Check the section counts.`, 'success'); },
   'hf-add':() => { const H = S.config.header = S.config.header || {fields:DEFAULT_FIELDS()}; H.fields = H.fields || []; H.fields.push({label:'New field', grow:1, on:true}); afterCfgChange(true); },
   'hf-del':b => { S.config.header.fields.splice(+b.dataset.i, 1); afterCfgChange(true); },
   'hf-move':b => { if (move(S.config.header.fields, +b.dataset.i, +b.dataset.d)) afterCfgChange(true); },
@@ -1174,7 +1181,7 @@ const ACT = {
   'cfg-set':b => { setPath(S.config, b.dataset.path, b.dataset.v); afterCfgChange(true); },
   'set-versions':b => { const c = S.config, n = +b.dataset.n; if (c.period){ c.perVer = c.perVer || {}; if (n === +c.versions) delete c.perVer[c.period]; else c.perVer[c.period] = n; } else c.versions = n; afterCfgChange(true); },
   'set-g':b => { S.config.g = b.dataset.v; afterCfgChange(true); toast(b.dataset.v === 'asis' ? 'Each question keeps the g it was written with' : `Answers and the reference sheet now use g = ${b.dataset.v} m/s²`, 'success'); },
-  'roll-seed':() => { S.config.seed = rollSeedWord(); afterCfgChange(true); toast(`New seed: ${S.config.seed}`); },
+  'roll-seed':() => { reseed(S.config); afterCfgChange(true); toast(`New seed: ${S.config.seed}`); },
   'sel-all':() => { S.config.selected = S.bank.map(q => q.id); afterCfgChange(true); },
   'sel-none':() => { S.config.selected = []; afterCfgChange(true); },
   'sel-topic':b => { const ids = S.bank.filter(q => (q.topic || 'No topic') === b.dataset.topic).map(q => q.id); const set = new Set(S.config.selected); ids.forEach(id => b.checked ? set.add(id) : set.delete(id)); S.config.selected = S.bank.map(q => q.id).filter(id => set.has(id)); afterCfgChange(true); },
@@ -2578,32 +2585,37 @@ async function giveTestDialog(){
   if (S.dirty) regen();
   if (!S.gen.length || !S.gen[0].count){ toast('This test has no questions yet', 'error'); return; }
   let e = libById(S.ui.libId);
-  const same = e && e.config && JSON.stringify(e.config) === JSON.stringify(clone(effectiveCfg()));
-  if (!same){ await saveToLibrary(); e = libById(S.ui.libId); if (!e) return; }
+  const grp = typeof perBuilt === 'function' && perBuilt(); // built for several periods: every period is saved, and printed, together
+  const same = grp ? perSavedSame() : e && e.config && JSON.stringify(e.config) === JSON.stringify(clone(effectiveCfg()));
+  if (!same){ if (grp){ if (!await perSaveToLibrary()) return; } else await saveToLibrary(); e = libById(S.ui.libId); if (!e) return; }
+  const Ps = grp ? perOn() : [], E = grp ? perSaved(S.config).filter(x => Ps.some(P => P.p === x.config.period)) : [e];
+  if (grp && !E.includes(e)) e = E.find(x => x.config.period === S.config.period) || E[0]; if (!e) return;
   const today = localDay(), ro = S.rosters.find(r => r.name === e.className) || S.rosters.find(r => r.id === S.ui.groster);
-  const r = await modal({title:`Give “${e.title}”`, wide:true,
-    body:`<p class="m-0 mb-3"><span class="stat hi">✓ Saved in your test library</span> <span class="help">so it reprints exactly and its grades stay with it.</span></p>
+  const r = await modal({title:grp ? `Give “${S.config.title || 'this test'}” to ${perNames(Ps)}` : `Give “${e.title}”`, wide:true,
+    body:`<p class="m-0 mb-3"><span class="stat hi">✓ Saved in your test library</span> <span class="help">${grp ? `one test for each period (${esc(Ps.map(P => P.tab).join(', '))}), so each reprints exactly and keeps its grades.` : 'so it reprints exactly and its grades stay with it.'}</span></p>
       <div class="grid sm:grid-cols-2 gap-3 mb-3">
-        <label class="fld"><span class="fld-l">Class</span><select class="inp" id="gv-class"><option value="">No class / several classes</option>${S.rosters.map(x => `<option value="${esc(x.id)}"${ro && ro.id === x.id ? ' selected' : ''}>${esc(x.name)} (${x.students.length})</option>`).join('')}</select></label>
+        <label class="fld"${grp ? ' hidden' : ''}><span class="fld-l">Class</span><select class="inp" id="gv-class"><option value="">No class / several classes</option>${S.rosters.map(x => `<option value="${esc(x.id)}"${ro && ro.id === x.id ? ' selected' : ''}>${esc(x.name)} (${x.students.length})</option>`).join('')}</select></label>
         <label class="fld"><span class="fld-l">Date given</span><input class="inp" type="date" id="gv-date" value="${esc((e.given || today).slice(0, 10))}"></label></div>
       <div class="grid gap-2">
-        <button class="boxrow gv-opt" data-v="print"><b>Print the tests and answer keys</b><span class="help">Every version, each followed by its key.</span></button>
-        <button class="boxrow gv-opt" data-v="print-exams"><b>Print the tests only</b><span class="help">Every version. Print keys later from the Print menu or the library.</span></button>
+        <button class="boxrow gv-opt" data-v="print"><b>Print the tests and answer keys</b><span class="help">${grp ? 'Every period’s versions in bell order, then the keys. Each page has a code like ' + esc(perCode(Ps[0], {letter:'B'})) + '.' : 'Every version, each followed by its key.'}</span></button>
+        <button class="boxrow gv-opt" data-v="print-exams"><b>Print the tests only</b><span class="help">${grp ? 'Every period’s versions in bell order.' : 'Every version.'} Print keys later from the Print menu or the library.</span></button>
         <button class="boxrow gv-opt" data-v="sheets"><b>Print bubble sheets</b><span class="help">With each student’s name and scan code when you choose a class.</span></button>
         <button class="boxrow gv-opt" data-v="classroom"><b>Give it online in Google Classroom</b><span class="help">Makes a Google Forms quiz with the same numbers, to attach to a Quiz assignment.</span></button>
         <button class="boxrow gv-opt" data-v="game"><b>Make a review game from it</b><span class="help">The same units for review day, played on the projector with fresh numbers.</span></button>
-        <button class="boxrow gv-opt" data-v="grade"><b>Start grading</b><span class="help">Opens Grading for this test${S.rosters.length ? ' with the class list filled in' : ''}.</span></button></div>`,
+        <button class="boxrow gv-opt" data-v="grade"><b>Start grading</b><span class="help">${grp ? 'Opens Grading. Type the code from a paper to get its period and key.' : `Opens Grading for this test${S.rosters.length ? ' with the class list filled in' : ''}.`}</span></button></div>`,
     onOpen:root => { $$('.gv-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="0"]', root).click(); }); },
     actions:[{label:'Done', value:null, run:root => { const v = root.dataset.pick || 'done'; delete root.dataset.pick; return {v, cls:$('#gv-class', root).value, date:$('#gv-date', root).value}; }}]});
   if (!r) return;
-  const cls = S.rosters.find(x => x.id === r.cls);
+  const cls = !grp && S.rosters.find(x => x.id === r.cls);
   if (cls){ e.className = cls.name; S.ui.groster = cls.id; }
-  if (r.date) e.given = r.date;
+  if (r.date) E.forEach(x => { x.given = r.date; });
   S.statsDirty = true; saveSoon();
-  if (r.v === 'print' || r.v === 'print-exams'){ S.ui.printScope = r.v === 'print' ? 'exams+keys' : 'exams'; ACT['print-all'](); }
+  if (grp && (r.v === 'print' || r.v === 'print-exams')) perPrintAll(Object.assign(perPrintOpts(), {keys:r.v === 'print'}));
+  else if (r.v === 'print' || r.v === 'print-exams'){ S.ui.printScope = r.v === 'print' ? 'exams+keys' : 'exams'; ACT['print-all'](); }
   else if (r.v === 'sheets'){ setWs('grade'); scanDialog(); }
   else if (r.v === 'classroom') classroomDialog();
   else if (r.v === 'game') ACT['gm-from-test']();
+  else if (r.v === 'grade' && grp){ if (!Ps.some(P => P.p === S.config.period)) setPeriod(Ps[0].p); setWs('grade'); }
   else if (r.v === 'grade'){ setWs('grade'); const bk = gradeBook(); if (cls && !bk.students.length) ACT['g-fill'](); }
   else toast('Ready. Print or grade it any time from the library.', 'success');
 }
@@ -2612,11 +2624,12 @@ const libAutoName = c => withTag(c.title || 'Untitled exam', c.period || (levelO
 const libName = c => String(c.saveName || '').trim() || libAutoName(c);
 async function saveToLibrary(){
   if (S.dirty) regen();
+  if (typeof perBuilt === 'function' && perBuilt()){ await perSaveToLibrary(); return; } // built for several periods: one entry for each
   const ids = [...new Set(S.gen.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))];
   if (!ids.length){ toast('This exam has no questions yet', 'error'); return; }
   const cfg = clone(effectiveCfg()), sel = new Set(cfg.selected || []);
   const snap = {date:new Date().toISOString(), title:libName(S.config), seed:S.config.seed, versions:S.gen.length, ids, total:S.gen[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))};
-  const cur = libById(S.ui.libId);
+  let cur = libById(S.ui.libId); if (cur && cur.config && cur.config.period && cur.config.period !== S.config.period) cur = null; // another period's copy stays as it is
   if (cur && cur.config){
     if (!await confirmBox('Update the saved test?', `“${cur.title}” in the library will be replaced with the current setup. Its class, notes and grades stay.`, 'Update')) return;
     Object.assign(cur, snap, {date:cur.date, updated:snap.date}); toast('Library copy updated', 'success');
@@ -2648,7 +2661,7 @@ function openFromLibrary(e, mode){
   let added = 0; libBank(e).forEach(q => { if (!S.bank.some(x => x.id === q.id)){ S.bank.push(normalizeQuestion(clone(q))); added++; } });
   S.config = deepMerge(defaultConfig(S.bank, true), cfg);
   if (!String(S.config.saveName || '').trim() && e.title && e.title !== libAutoName(S.config)) S.config.saveName = e.title;
-  if (mode === 'copy'){ S.config.saveName = (e.title || libAutoName(S.config)) + ' (copy)'; S.config.seed = rollSeedWord(); S.ui.libId = null; }
+  if (mode === 'copy'){ S.config.saveName = (e.title || libAutoName(S.config)) + ' (copy)'; reseed(S.config); S.ui.libId = null; }
   else { S.ui.libId = e.id; S.config.avoidUsed = false; }
   S.dirty = true; regen(); saveSoon();
   const changed = libBank(e).filter(q => { const b = S.bank.find(x => x.id === q.id); return b && JSON.stringify(normalizeQuestion(clone(q))) !== JSON.stringify(b); }).length;
@@ -2696,7 +2709,7 @@ Object.assign(ACT, {
   'lib-open':() => openLibSafe(libEntry(), 'open'),
   'lib-copy':() => openLibSafe(libEntry(), 'copy'),
   'lib-grade':() => openLibSafe(libEntry(), 'grade'),
-  'lib-print':() => { const e = libEntry(); if (!e) return; const G = libGens(e), cfg = e.config, sc = S.ui.libScope || 'exams+keys'; let h = '';
+  'lib-print':() => { const e = libEntry(); if (!e) return; const G = typeof perCodeVers === 'function' ? perCodeVers(libGens(e).map(v => Object.assign({}, v)), e.config) : libGens(e), cfg = e.config, sc = S.ui.libScope || 'exams+keys'; let h = '';
     if (sc.startsWith('exams')) h += G.map(v => examHTML(v, cfg)).join('');
     if (sc === 'exams+keys' || sc === 'keys') h += G.map(v => keyHTML(v, cfg)).join('');
     if (sc === 'rubrics') h += G.map(v => rubricHTML(v, cfg)).join('');

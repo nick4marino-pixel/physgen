@@ -202,7 +202,7 @@ ACT['tw-open'] = b => twDialog(b.dataset.id);
 /* ----- Make the missing tweaks for a whole test with the AI assistant, then look them over together ----- */
 // For each question the periods share: how many tweaks each course still needs (one per period after the first)
 function twNeeds(){
-  const Ps = perList(), B = perBuild(), out = new Map();
+  const B = perBuild(), Ps = B.Ps, out = new Map();
   myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k); if (Pk.length < 2) return;
     B.ids.forEach(sid => { const it = B.cols[Pk[0].p].get(sid); if (!it) return; const q = S.bank.find(x => x.id === it.id); if (!q) return;
       const have = twOf(q.id).length + twLibFor(q).length + (!twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror') && !twOf(q.id).some(x => x.twist === 'mirror') ? 1 : 0);
