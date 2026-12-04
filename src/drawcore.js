@@ -278,7 +278,7 @@ function drawTighten(root){
     const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number); if (vb.length !== 4 || vb.some(v => !isFinite(v)) || !(vb[2] > 0) || !(vb[3] > 0)) return;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     [...svg.children].forEach(c => { if (/^(defs|title|desc|style)$/i.test(c.tagName)) return; let b; try { b = c.getBBox(); } catch { return; }
-      if (!(b.width || b.height)) return; if (c.tagName.toLowerCase() === 'rect' && b.width >= vb[2] - 1 && b.height >= vb[3] - 1) return; // the background
+      if (!(b.width || b.height)) return; if (c.tagName.toLowerCase() === 'rect' && b.width >= vb[2] - 1 && b.height >= vb[3] - 1){ if (/^(#fff(fff)?|white)$/i.test(String(c.getAttribute('fill') || '').trim())) c.setAttribute('fill', 'none'); return; } // a white background: see-through, so only the drawing shows
       x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); });
     if (!isFinite(x0)) return;
     const pad = Math.max(8, 0.05 * Math.max(x1 - x0, y1 - y0)); x0 = Math.max(vb[0], x0 - pad); y0 = Math.max(vb[1], y0 - pad); x1 = Math.min(vb[0] + vb[2], x1 + pad); y1 = Math.min(vb[1] + vb[3], y1 + pad);
@@ -307,6 +307,7 @@ function drawUnstack(els){
 }
 function drawingSVG(d, ctx, mode){
   if (!d) return '';
+  const onPaper = !!ctx && !ctx.edit; // a question on the test (not the editor, not an export): a white background is left off
   const map = {}; (d.els || []).forEach(e => { map[e.id] = e; }); ctx = Object.assign({}, ctx || {}, {els:map, mode:mode || (ctx && ctx.mode) || ''}); DRAW_CTX = ctx;
   let W = drawNum(d.w, 400), H = drawNum(d.h, 260), X0 = 0, Y0 = 0;
   const els = drawUnstack((d.els || []).filter(e => !e.hidden && !(mode === 'exam' && e.show === 'key') && !(mode === 'key' && e.show === 'exam') && drawLvlOk(e, ctx)));
@@ -314,7 +315,7 @@ function drawingSVG(d, ctx, mode){
     const bs = (d.els || []).filter(e => !e.hidden).map(drawBox), pad = drawNum(d.pad, 46);
     X0 = Math.floor(Math.min(...bs.map(b => b.x)) - pad); Y0 = Math.floor(Math.min(...bs.map(b => b.y)) - pad);
     W = Math.ceil(Math.max(...bs.map(b => b.x + b.w)) + pad) - X0; H = Math.ceil(Math.max(...bs.map(b => b.y + b.h)) + pad) - Y0; }
-  return `<svg viewBox="${X0} ${Y0} ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}"${ctx && ctx.edit ? '' : ` role="img" aria-label="${esc(d.alt || drawDescribe(d, ctx, mode) || d.name || 'Diagram')}"`}>${d.bg && d.bg !== 'none' ? `<rect x="${X0}" y="${Y0}" width="${W}" height="${H}" fill="${esc(d.bg)}"/>` : ''}${els.map(e => drawElWrap(e, ctx)).join('')}</svg>`;
+  return `<svg viewBox="${X0} ${Y0} ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}"${ctx && ctx.edit ? '' : ` role="img" aria-label="${esc(d.alt || drawDescribe(d, ctx, mode) || d.name || 'Diagram')}"`}>${d.bg && d.bg !== 'none' && !(onPaper && /^(#fff(fff)?|white)$/i.test(String(d.bg).trim())) ? `<rect x="${X0}" y="${Y0}" width="${W}" height="${H}" fill="${esc(d.bg)}"/>` : ''}${els.map(e => drawElWrap(e, ctx)).join('')}</svg>`;
 }
 /* ---------- Physics generators: ray diagrams, field lines, projectile paths, magnetism and more ----------
    Each one computes real physics from its settings (or a question's numbers), so every test version gets an accurate picture. */

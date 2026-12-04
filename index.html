@@ -2846,6 +2846,25 @@ body.wb-resizing-w,body.wb-resizing-w *{cursor:ew-resize!important;-webkit-user-
 .q-tall.q-free0 .q-img,.q-tall.q-free0 .q-hint,.q-tall.q-free0 .dt-wrap,.q-tall.q-free0 .crit{break-after:auto;page-break-after:auto}
 .q-tall.q-free0 .q-body>.qpart:first-of-type{break-before:auto;page-break-before:auto} /* question, picture and part (a) don't fit one page: part (a) may start the next page, so its boxes stay whole */
 .xh-dup{opacity:.45}
+.ie-t{cursor:text;border-radius:4px;transition:background .12s}
+.ie-t:hover{background:rgba(0,113,227,.06);box-shadow:0 0 0 2px rgba(0,113,227,.18)}
+.ie-box{margin:.2em 0 .5em;font-family:Inter,system-ui,sans-serif}
+.ie-ta{display:block;width:100%;font:inherit;font-family:var(--pf,Georgia,serif);font-size:1em;line-height:1.45;color:#14161b;border:1.5px solid var(--brand,#0071e3);border-radius:8px;padding:6px 8px;resize:none;background:#f8fbff;outline:none}
+.ie-ta:focus{box-shadow:0 0 0 3px rgba(0,113,227,.18)}
+.ie-ans{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.ie-ans label,.ie-pop label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:#475569}
+.ie-ans label:first-child{flex:1 1 220px}.ie-ans .inp{height:30px;font-size:13px}.ie-ans label:not(:first-child){flex:0 0 110px}
+.ie-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px;font-size:12px}
+.ie-msg{color:#92400e;font-weight:600}
+.ie-pop{position:fixed;z-index:80;background:#fff;color:#14161b;border:1px solid #d5dae3;border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.18);padding:10px 12px;font:13px/1.35 Inter,system-ui,sans-serif}
+.ie-pop-h{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;margin-bottom:8px}.ie-pop-h b{font-family:ui-monospace,Menlo,monospace}
+.ie-pop-g{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.ie-pop-g.ie-w{grid-template-columns:1fr}.ie-pop .inp{height:30px;font-size:13px;padding:0 6px}
+.ie-pop-f{display:flex;gap:6px;justify-content:flex-end;margin-top:8px}
+.pv-q{position:relative}
+.ie-add{position:absolute;left:50%;bottom:-.95em;transform:translateX(-50%);z-index:5;font:600 12px Inter,system-ui,sans-serif;color:var(--brand,#0071e3);background:#fff;border:1px dashed #93c5fd;border-radius:999px;padding:2px 10px;opacity:0;transition:opacity .12s}
+.pv-q:hover>.ie-add,.ie-add:focus-visible{opacity:1}
+html.dk .ie-pop{background:#2c2c2e;color:#f5f5f7;border-color:#3a3a3c}
+@media print{.ie-add,.ie-pop,.ie-bar,.ie-ans{display:none!important}}
 .ver-last{font:400 8.5pt Inter,Arial,sans-serif;color:#555;margin:1.4em 0 0;text-align:left;break-before:avoid;page-break-before:avoid}
 @media print{
   .paper,html.dk .paper{box-shadow:none!important;border:0!important;border-radius:0!important;outline:0!important}
@@ -4610,7 +4629,7 @@ function questionHTML(inst, cfg, mode, extraCls){
     case 'numerical': {
       const partX = p => p.kind === 'short' ? (key ? `<div class="part-x model"><b>Model answer:</b> ${p.model || '<i>Graded by hand.</i>'}</div>` : `<div class="part-x salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>`)
         : p.kind === 'choice' ? `<ol class="part-x opts">${p.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>` : '';
-      const partLi = p => p.kind !== 'calc' ? `<li class="part-${p.kind}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${partX(p)}</li>` : `<li><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
+      const partLi = p => p.kind !== 'calc' ? `<li class="part-${p.kind}" data-p="${esc(p.label0 || p.label)}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${partX(p)}</li>` : `<li data-p="${esc(p.label0 || p.label)}"><span class="pl">${esc(p.label)})</span><span class="pp">${p.promptHtml}${showPts && p.points !== '' && inst.parts.length > 1 ? ` <span class="pp-pts">[${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}]</span>` : ''}</span>${key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : ''}</li>`;
       if (inst.partBoxes && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(inst.partBoxes[i], cfg, '', {id:inst.id, k:'p' + i})}</div>`).join('');
       else if (split && !key) body += inst.parts.map((p, i) => `<div class="qpart"><ol class="parts">${partLi(p)}</ol>${boxesHTML(p.kind === 'calc' ? inst.boxes : [], cfg, '', {id:inst.id, k:'p' + i})}</div>`).join('');
       else body += `<ol class="parts">${inst.parts.map(partLi).join('')}</ol>`;
@@ -5887,7 +5906,7 @@ function drawTighten(root){
     const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number); if (vb.length !== 4 || vb.some(v => !isFinite(v)) || !(vb[2] > 0) || !(vb[3] > 0)) return;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     [...svg.children].forEach(c => { if (/^(defs|title|desc|style)$/i.test(c.tagName)) return; let b; try { b = c.getBBox(); } catch { return; }
-      if (!(b.width || b.height)) return; if (c.tagName.toLowerCase() === 'rect' && b.width >= vb[2] - 1 && b.height >= vb[3] - 1) return; // the background
+      if (!(b.width || b.height)) return; if (c.tagName.toLowerCase() === 'rect' && b.width >= vb[2] - 1 && b.height >= vb[3] - 1){ if (/^(#fff(fff)?|white)$/i.test(String(c.getAttribute('fill') || '').trim())) c.setAttribute('fill', 'none'); return; } // a white background: see-through, so only the drawing shows
       x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); });
     if (!isFinite(x0)) return;
     const pad = Math.max(8, 0.05 * Math.max(x1 - x0, y1 - y0)); x0 = Math.max(vb[0], x0 - pad); y0 = Math.max(vb[1], y0 - pad); x1 = Math.min(vb[0] + vb[2], x1 + pad); y1 = Math.min(vb[1] + vb[3], y1 + pad);
@@ -5916,6 +5935,7 @@ function drawUnstack(els){
 }
 function drawingSVG(d, ctx, mode){
   if (!d) return '';
+  const onPaper = !!ctx && !ctx.edit; // a question on the test (not the editor, not an export): a white background is left off
   const map = {}; (d.els || []).forEach(e => { map[e.id] = e; }); ctx = Object.assign({}, ctx || {}, {els:map, mode:mode || (ctx && ctx.mode) || ''}); DRAW_CTX = ctx;
   let W = drawNum(d.w, 400), H = drawNum(d.h, 260), X0 = 0, Y0 = 0;
   const els = drawUnstack((d.els || []).filter(e => !e.hidden && !(mode === 'exam' && e.show === 'key') && !(mode === 'key' && e.show === 'exam') && drawLvlOk(e, ctx)));
@@ -5923,7 +5943,7 @@ function drawingSVG(d, ctx, mode){
     const bs = (d.els || []).filter(e => !e.hidden).map(drawBox), pad = drawNum(d.pad, 46);
     X0 = Math.floor(Math.min(...bs.map(b => b.x)) - pad); Y0 = Math.floor(Math.min(...bs.map(b => b.y)) - pad);
     W = Math.ceil(Math.max(...bs.map(b => b.x + b.w)) + pad) - X0; H = Math.ceil(Math.max(...bs.map(b => b.y + b.h)) + pad) - Y0; }
-  return `<svg viewBox="${X0} ${Y0} ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}"${ctx && ctx.edit ? '' : ` role="img" aria-label="${esc(d.alt || drawDescribe(d, ctx, mode) || d.name || 'Diagram')}"`}>${d.bg && d.bg !== 'none' ? `<rect x="${X0}" y="${Y0}" width="${W}" height="${H}" fill="${esc(d.bg)}"/>` : ''}${els.map(e => drawElWrap(e, ctx)).join('')}</svg>`;
+  return `<svg viewBox="${X0} ${Y0} ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}"${ctx && ctx.edit ? '' : ` role="img" aria-label="${esc(d.alt || drawDescribe(d, ctx, mode) || d.name || 'Diagram')}"`}>${d.bg && d.bg !== 'none' && !(onPaper && /^(#fff(fff)?|white)$/i.test(String(d.bg).trim())) ? `<rect x="${X0}" y="${Y0}" width="${W}" height="${H}" fill="${esc(d.bg)}"/>` : ''}${els.map(e => drawElWrap(e, ctx)).join('')}</svg>`;
 }
 /* ---------- Physics generators: ray diagrams, field lines, projectile paths, magnetism and more ----------
    Each one computes real physics from its settings (or a question's numbers), so every test version gets an accurate picture. */
@@ -15256,6 +15276,7 @@ function decoratePreview(){
   rrDecorateSections(wrap);
   wbDecorate(wrap);
   figDecorate(wrap);
+  ieDecorate(wrap);
   fitPaper();
 }
 // Editor buttons (add a part, move a box, pick a layout…) run against the draft, then the editor redraws with focus kept in place
@@ -15916,7 +15937,7 @@ document.addEventListener('keydown', e => {
 });
 // Double-click opens the editor on the part that was clicked: the work boxes, the picture, the answers, or the question
 document.addEventListener('dblclick', e => {
-  const q = e.target.closest && e.target.closest('#preview .pv-q'); if (!q || q.classList.contains('pv-editing') || e.target.closest('[contenteditable=true]') || e.target.closest('.wb-rs, .wb-rw, .wb-tools, .wb-adds, .pv-qbar, .fig-rs, .fig-lin, .fig-addcap, figure.fig-ed svg text, .q-pts, .g-pts')) return;
+  const q = e.target.closest && e.target.closest('#preview .pv-q'); if (!q || IE.ta || e.target.closest('.ie-box') || q.classList.contains('pv-editing') || e.target.closest('[contenteditable=true]') || e.target.closest('.wb-rs, .wb-rw, .wb-tools, .wb-adds, .pv-qbar, .fig-rs, .fig-lin, .fig-addcap, figure.fig-ed svg text, .q-pts, .g-pts')) return;
   const t = e.target, tab = t.closest('.wbox, .wbox-grid, .workspace, .salines') ? 'space' : t.closest('figure, .q-img') ? 'picture' : t.closest('ol.parts, ol.opts, .tf, .rank-items, .rank-boxes, .match, .wordbank, .lbl-ans') ? 'answer' : t.closest('.q-stem') ? 'basics' : '';
   pvOpen(q.dataset.qid, tab);
 });
@@ -15982,6 +16003,141 @@ async function swapDialog(id){
   [S.config.assign, S.config.ptsQ].forEach(m => { if (m && m[id] != null){ m[n.id] = m[id]; delete m[id]; } });
   afterCfgChange(true); toast(`Swapped in “${n.title}”`, 'success');
 }
+
+/* ---------- Type right on the paper: click a question's text or a part's wording to change it in place ----------
+   Numbers that change with each version are written {name}. Typing one, or putting the cursor in one, opens that
+   variable's settings (the same ones as Numbers, under Randomized variables) beside the text. A new name is added
+   as a number. "+ New question here" between questions starts a question right where it will print. */
+const IE = {id:'', path:'', q:null, orig:'', el:null, ta:null, pop:null, popVar:'', isNew:false, saving:false};
+const ieLetter = i => String.fromCharCode(97 + i);
+function ieSrc(id){ const ov = (S.config.overrides || {})[id]; return ov ? Object.assign({}, ov, {id}) : pvQ(id); }
+function iePartIndex(q, label0){ return (q.parts || []).findIndex((p, i) => String(p.label || ieLetter(i)).trim() === label0); }
+function ieDecorate(wrap){
+  if (!wrap || pvDraft || S.ui.view !== 'exam') return;
+  $$('.pv-q', wrap).forEach(qel => {
+    const id = qel.dataset.qid, q = pvQ(id); if (!q || qel.closest('.sec-cols')) return;
+    const stem = $(':scope > .q-body > .q-stem', qel); if (stem && q.type !== 'fill-blank'){ stem.classList.add('ie-t'); stem.dataset.ie = 'stem'; stem.title = 'Click to change the wording'; }
+    if (q.type === 'numerical') $$(':scope > .q-body ol.parts > li[data-p] > .pp', qel).forEach(pp => { pp.classList.add('ie-t'); pp.dataset.ie = 'part:' + pp.parentElement.dataset.p; pp.title = 'Click to change this part'; });
+    if (!$(':scope > .ie-add', qel)) qel.insertAdjacentHTML('beforeend', `<button type="button" class="ie-add" data-act="ie-add" data-id="${esc(id)}" title="Start a new question right after this one">+ New question here</button>`);
+  });
+  ieReattach(wrap);
+}
+function ieOpen(t){
+  if (IE.ta) return;
+  const qel = t.closest('.pv-q'), id = qel && qel.dataset.qid, src = id && ieSrc(id); if (!src) return;
+  const q = clone(src); let path = 'stem', text = q.stem || '', pi = -1;
+  if (t.dataset.ie.startsWith('part:')){ pi = iePartIndex(q, t.dataset.ie.slice(5)); if (pi < 0) return; path = 'parts.' + pi; text = q.parts[pi].prompt || ''; }
+  Object.assign(IE, {id, path, q, orig:JSON.stringify(src), el:t, popVar:'', isNew:IE.isNew && IE.id === id});
+  ieBuild(t, pi, text, null);
+}
+// The page redraws now and then (a font or picture finishing loading): put the open text box back where it was, with what was typed
+function ieReattach(wrap){
+  if (!IE.ta || IE.ta.isConnected) return;
+  const qel = $(`.pv-q[data-qid="${CSS.escape(IE.id)}"]`, wrap); let t = null, pi = -1;
+  if (qel){ if (IE.path === 'stem') t = $('.ie-t[data-ie="stem"]', qel); else { pi = +IE.path.split('.')[1]; const lab = String(IE.q.parts[pi].label || ieLetter(pi)).trim(), src = ieSrc(IE.id), lab0 = src && src.parts && src.parts[pi] ? String(src.parts[pi].label || ieLetter(pi)).trim() : lab; t = $(`.ie-t[data-ie="part:${CSS.escape(lab0)}"]`, qel); } }
+  const had = document.activeElement === IE.ta || !document.activeElement || document.activeElement === document.body, sel = [IE.ta.selectionStart, IE.ta.selectionEnd], pv = IE.popVar;
+  if (!t){ iePopClose(); Object.assign(IE, {id:'', path:'', q:null, orig:'', el:null, ta:null, box:null, isNew:false}); return; }
+  ieBuild(t, pi, IE.path === 'stem' ? IE.q.stem || '' : IE.q.parts[pi].prompt || '', had ? sel : false);
+  if (pv){ iePopClose(); iePop(pv); }
+}
+function ieBuild(t, pi, text, sel){
+  const q = IE.q; IE.el = t;
+  const box = document.createElement('div'); box.className = 'ie-box'; box.dataset.ieBox = '1';
+  const p = pi >= 0 ? q.parts[pi] : null;
+  box.innerHTML = `<textarea class="ie-ta" rows="2" spellcheck="true" aria-label="${pi >= 0 ? 'Part wording' : 'Question wording'}" placeholder="${pi >= 0 ? 'What should students find? For example: What is its final speed?' : 'Type the question. Type {name} for a number that changes with each version, like {m} kg.'}">${esc(text)}</textarea>`
+    + (p && p.kind !== 'short' && p.kind !== 'choice' ? `<div class="ie-ans"><label><span>Answer =</span><input class="inp mono" data-ie-f="expr" value="${esc(p.expr || '')}" placeholder="formula, e.g. m*a" spellcheck="false"></label><label><span>Unit</span><input class="inp" data-ie-f="units" value="${esc(p.units || '')}" placeholder="m/s"></label><label><span>Decimals</span><input class="inp" type="number" min="0" max="8" data-ie-f="decimals" value="${esc(p.decimals ?? '')}"></label></div>` : '')
+    + `<div class="ie-bar"><button type="button" class="btn primary sm" data-ie-do="save">Done</button><button type="button" class="btn sm" data-ie-do="cancel">Cancel</button><span class="help">Type {name} for a changing number · Ctrl+Enter saves · Esc cancels</span><span class="ie-msg" role="status"></span></div>`;
+  t.hidden = true; t.after(box); IE.box = box; IE.ta = $('.ie-ta', box);
+  const ta = IE.ta; ieGrow(); if (sel !== false){ ta.focus({preventScroll:true}); try { const at = sel || [ta.value.length, ta.value.length]; ta.setSelectionRange(at[0], at[1]); } catch {} }
+  ta.addEventListener('input', () => { setPath(IE.q, IE.path === 'stem' ? 'stem' : IE.path + '.prompt', ta.value); ieGrow(); ieVarAtCaret(true); });
+  ['click', 'keyup'].forEach(ev => ta.addEventListener(ev, e => { if (ev === 'keyup' && /^(Shift|Control|Meta|Alt)$/.test(e.key)) return; ieVarAtCaret(false); }));
+  $$('[data-ie-f]', box).forEach(inp => inp.addEventListener('input', () => { const f = inp.dataset.ieF, v = inp.value; IE.q.parts[pi][f] = f === 'decimals' ? (v === '' ? '' : +v) : v; ieMissingFrom(f === 'expr' ? v : ''); }));
+  box.addEventListener('keydown', ieKeys);
+}
+function ieGrow(){ const ta = IE.ta; if (!ta) return; ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight + 2, 44) + 'px'; }
+function ieKeys(e){
+  if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); if (IE.pop && e.target.closest('.ie-pop')){ iePopClose(); IE.ta.focus(); } else ieClose(false); }
+  else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); ieClose(true); }
+}
+// The {name} the cursor is in or just after; a new name becomes a number variable
+function ieVarAtCaret(typed){
+  const ta = IE.ta; if (!ta) return; const s = ta.value, c = ta.selectionStart;
+  let name = ''; const re = /\{([A-Za-z_][A-Za-z0-9_]*)\}/g; let m;
+  while ((m = re.exec(s))) if (c > m.index && c <= m.index + m[0].length){ name = m[1]; break; }
+  if (!name){ if (IE.pop && !typed && !IE.popPin) iePopClose(); return; }
+  const q = IE.q; q.vars = q.vars || [];
+  if (!q.vars.some(v => v && v.name === name)){ if (!typed) return; q.vars.push({name, min:1, max:10, step:1, decimals:'', unit:''}); ieSay(`Added the number ${name}. Set its range.`); var fresh = true; }
+  if (IE.pop && IE.popVar === name) return;
+  iePop(name); IE.popPin = !!fresh; // a new number's settings stay open while you keep typing
+}
+function ieMissingFrom(expr){ // names used in an answer formula that aren't variables yet: say so, don't add them (they may be answers like ans_a)
+  if (!expr) return; const miss = typeof missingVars === 'function' ? missingVars(IE.q) : []; ieSay(miss.length ? `Not defined yet: ${miss.join(', ')}` : '');
+}
+function ieSay(t){ const m = IE.box && $('.ie-msg', IE.box); if (m) m.textContent = t || ''; }
+function iePop(name){
+  iePopClose(); const q = IE.q, i = q.vars.findIndex(v => v && v.name === name), v = q.vars[i]; if (!v) return;
+  const word = v.kind === 'word', pop = document.createElement('div'); pop.className = 'ie-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', `Settings for ${name}`);
+  let now = ''; try { const it = wbInst(IE.id); const hit = it && (it.vars || []).find(x => x.name === name); if (hit) now = hit.word != null ? hit.word : fmtNum(hit.value) + (hit.unit ? ' ' + hit.unit : ''); } catch {}
+  const NI = (f, l, a = '') => `<label><span>${l}</span><input class="inp${f === 'name' ? ' mono' : ''}" data-ie-v="${f}" value="${esc(v[f] ?? '')}" ${a}></label>`;
+  pop.innerHTML = `<div class="ie-pop-h"><b>{${esc(name)}}</b><span class="help">${word ? 'A word picked for each version' : 'A number that changes with each version'}${now ? ` · this version: ${esc(now)}` : ''}</span></div>`
+    + (word ? `<div class="ie-pop-g ie-w">${NI('words', 'Words, separated by |', 'placeholder="larger | smaller"')}</div>`
+      : `<div class="ie-pop-g">${NI('min', 'Min', 'type="number" step="any"')}${NI('max', 'Max', 'type="number" step="any"')}${NI('step', 'Step', 'type="number" step="any"')}${NI('decimals', 'Decimals', 'type="number" min="0" max="8"')}${NI('unit', 'Unit', 'placeholder="kg"')}</div>`)
+    + `<div class="ie-pop-f"><button type="button" class="btn sm ghost" data-ie-do="${word ? 'num' : 'word'}">${word ? 'Make it a number' : 'Make it a word list'}</button><button type="button" class="btn sm ghost" data-ie-do="delvar">Remove</button><button type="button" class="btn sm" data-ie-do="popdone">Done</button></div>`;
+  document.body.appendChild(pop); IE.pop = pop; IE.popVar = name; iePopPlace();
+  $$('[data-ie-v]', pop).forEach(inp => inp.addEventListener('input', () => { const f = inp.dataset.ieV, val = inp.value; v[f] = ['min', 'max', 'step', 'decimals'].includes(f) ? (val === '' ? '' : +val) : val; }));
+  pop.addEventListener('keydown', ieKeys);
+}
+function iePopPlace(){ const p = IE.pop, ta = IE.ta; if (!p || !ta) return; const r = (IE.box || ta).getBoundingClientRect(), w = Math.min(420, window.innerWidth - 16);
+  p.style.width = w + 'px'; p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  const below = r.bottom + 6, h = p.offsetHeight; p.style.top = (below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 6) : below) + 'px'; }
+function iePopClose(){ if (IE.pop){ IE.pop.remove(); IE.pop = null; IE.popVar = ''; IE.popPin = false; } }
+window.addEventListener('scroll', () => iePopPlace(), true); window.addEventListener('resize', () => iePopPlace());
+async function ieClose(save){
+  if (!IE.ta || IE.saving) return; iePopClose();
+  const id = IE.id, changed = JSON.stringify(IE.q) !== IE.orig, nq = changed && save ? normalizeQuestion(clone(IE.q)) : null, wasNew = IE.isNew;
+  const done = () => { Object.assign(IE, {id:'', path:'', q:null, orig:'', el:null, ta:null, box:null, isNew:false, saving:false}); };
+  if (!nq){ if (wasNew && !save && !String((pvQ(id) || {}).stem || '').trim()) ieDropNew(id); done(); renderPreview(); return; }
+  const q = pvQ(id); if (!q){ done(); renderPreview(); return; }
+  IE.saving = true;
+  const where = wasNew ? 'master' : await pvWhere(q);
+  if (!where){ IE.saving = false; IE.ta && IE.ta.focus(); return; }
+  if (where === 'test'){ S.config.overrides = S.config.overrides || {}; const o = clone(nq); delete o.id; S.config.overrides[id] = o; }
+  else { nq.id = id; replaceQ(q, nq); if (S.config.overrides) delete S.config.overrides[id]; afterBankChange(false); }
+  done(); regen(); saveSoon(); renderToolbar(); renderPreview();
+  let errs = []; try { errs = instantiate(normalizeQuestion(clone(ieSrc(id))), mulberry32(3), S.config).errors || []; } catch (e){ errs = [e.message]; }
+  toast(errs.length ? `Saved. Check this: ${errs[0]}` : where === 'test' ? 'Saved for this test only' : wasNew ? 'Question saved to your bank and this test' : 'Master question updated', errs.length ? 'error' : 'success');
+}
+function ieDropNew(id){ S.bank = S.bank.filter(x => x.id !== id); S.config.selected = (S.config.selected || []).filter(x => x !== id); if (S.config.assign) delete S.config.assign[id]; S.dirty = true; regen(); saveSoon(); renderToolbar(); }
+// A click outside the box and the variable settings saves; a click on another bit of text opens that one next
+document.addEventListener('mousedown', e => {
+  if (!IE.ta) return; const t = e.target;
+  if (t.closest && (t.closest('.ie-box') || t.closest('.ie-pop') || t.closest('.mbox') || t.closest('.mback'))) return;
+  ieClose(true);
+}, true);
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-ie-do]');
+  if (b){ e.preventDefault(); const k = b.dataset.ieDo;
+    if (k === 'save') ieClose(true); else if (k === 'cancel') ieClose(false);
+    else if (k === 'popdone'){ iePopClose(); IE.ta && IE.ta.focus(); }
+    else if (k === 'delvar' && IE.popVar){ IE.q.vars = IE.q.vars.filter(v => v.name !== IE.popVar); ieSay(`Removed ${IE.popVar}. Take {${IE.popVar}} out of the text too.`); iePopClose(); IE.ta && IE.ta.focus(); }
+    else if ((k === 'word' || k === 'num') && IE.popVar){ const v = IE.q.vars.find(x => x.name === IE.popVar); if (v){ if (k === 'word'){ v.kind = 'word'; v.words = v.words || ''; } else { delete v.kind; v.min = v.min ?? 1; v.max = v.max ?? 10; v.step = v.step ?? 1; } const n = IE.popVar; iePop(n); } }
+    return; }
+  const t = e.target.closest && e.target.closest('#preview .ie-t');
+  if (t && !IE.ta && !pvDraft && !e.target.closest('a,button,input,[contenteditable=true],.q-pts,.g-pts,.pp-pts,.wb-rs,.fig-rs')) ieOpen(t);
+});
+Object.assign(ACT, {
+  'ie-add':b => {
+    if (IE.ta) return; const after = selIdOf(b.dataset.id), near = pvQ(b.dataset.id) || {};
+    const q = normalizeQuestion({type:'numerical', title:'New question', topic:near.topic || 'General', points:4, stem:'', vars:[]});
+    q.parts = [{label:'a', prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''}];
+    S.bank.unshift(q); const sel = S.config.selected = (S.config.selected || []).slice(), at = sel.indexOf(after); sel.splice(at < 0 ? sel.length : at + 1, 0, q.id);
+    const asg = (S.config.assign || {})[after]; if (asg){ S.config.assign[q.id] = asg; }
+    S.dirty = true; regen(); saveSoon(); renderToolbar(); renderPreview();
+    IE.isNew = true; IE.id = q.id;
+    const st = $(`#preview .pv-q[data-qid="${CSS.escape(q.id)}"] .ie-t[data-ie="stem"]`);
+    if (st){ st.scrollIntoView({block:'center'}); ieOpen(st); } else { IE.isNew = false; toast(S.config.manualOrder ? 'Question added' : 'Question added. Turn on Keep my order to place it exactly.', 'success'); }
+  }
+});
 
 /* ---------- Test builder: browse the bank, preview a problem, drag it onto the test ---------- */
 const PK = {open:new Set(), ans:new Set(), roll:{}, limit:40, flash:null, flashScroll:false, noClick:0};
