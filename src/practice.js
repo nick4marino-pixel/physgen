@@ -10,8 +10,12 @@ function pgCertCode(id, key, name, day, extra){
 function pgFlagNums(it){ return ((it && it.vars) || []).map(v => `${v.name} = ${v.word !== undefined ? v.word : fmtNum(v.value, v.d, true) + (v.unit ? (v.unit === '°' ? '' : ' ') + v.unit : '')}`).join(', '); }
 // practiceRun only uses the core engine (instantiate, questionHTML, scoreItem…), so the same code runs
 // inside PhysGen (opened from a #practice= link) and in a standalone downloaded file.
-function practiceRun(data, root){
+// hooks (only from the study hub, never from a link): back() and backLabel for a "Back" button, sure (a "Sure / Not sure" tap before
+// the first Check), start (open the first problem right away), name and per (the hub asked them already), and attempt({id, v, sure})
+// when a problem ends (v: f right on the first try, r right later, s answer shown, k skipped; tries; btn: the student pressed "Show the answer").
+function practiceRun(data, root, hooks){
   const $ = (s, r = root) => r.querySelector(s), $$ = (s, r = root) => [...r.querySelectorAll(s)];
+  const HUB = hooks && typeof hooks === 'object' ? hooks : {};
   const KEY = 'physgen-practice-' + data.id, need = Math.max(1, +data.mastery || 2);
   const items = (data.items || []).map(normalizeQuestion);
   const topics = [...new Set(items.map(q => q.topic || 'General'))];
@@ -24,6 +28,7 @@ function practiceRun(data, root){
   if (st.sig && st.sig !== sigOf(st)){ tampered = true; const keep = {name:st.name, started:st.started}; st = keep; }
   { const m = sticky(); st.skips = Math.max(st.skips || 0, m.s || 0); st.flags = Math.max(st.flags || 0, m.f || 0); }
   if (tampered){ st.sig = sigOf(st); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
+  if (HUB.name) st.name = String(HUB.name).slice(0, 60); if (HUB.per) st.per = String(HUB.per).slice(0, 24);
   st.topics = st.topics || {}; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; });
   const A = data.assign || null;
   // How the set runs. Old links keep "right in a row" mastery; new ones show progress instead.
@@ -34,7 +39,8 @@ function practiceRun(data, root){
   const isSolved = id => /^[fr]$/.test(PS()[id] || ''), isWorked = id => !!PS()[id];
   const solvedN = () => items.filter(q => isSolved(q.id)).length, workedN = () => items.filter(q => isWorked(q.id)).length, firstN = () => items.filter(q => PS()[q.id] === 'f').length;
   const tProg = t => { const qs = items.filter(q => qTopic(q) === t); return {n:qs.length, ok:qs.filter(q => isSolved(q.id)).length, w:qs.filter(q => isWorked(q.id)).length}; };
-  function result(q, v){ const P = PS(), was = P[q.id] || ''; if (v === 'f' || v === 'r'){ if (was !== 'f') P[q.id] = v === 'f' && st.re && st.re[q.id] ? 'r' : v; } else if (!/^[fr]$/.test(was)) P[q.id] = v; }
+  function result(q, v){ const P = PS(), was = P[q.id] || ''; if (v === 'f' || v === 'r'){ if (was !== 'f') P[q.id] = v === 'f' && st.re && st.re[q.id] ? 'r' : v; } else if (!/^[fr]$/.test(was)) P[q.id] = v;
+    if (typeof HUB.attempt === 'function') try { HUB.attempt({id:q.id, v, sure:cur && cur.q === q ? cur.sure || '' : '', tries:cur && cur.q === q ? cur.tries || 0 : 0, btn:!!(cur && cur.q === q && cur.btnShow)}); } catch {} }
   const O = Object.assign({attempts:3, reveal:'auto', revealAfter:3, hints:'button', hintCost:true, example:true, exampleAfter:2, skip:true, order:'random'}, data.opts || {});
   if (O.skips == null) O.skips = O.skip === false ? 0 : -1;
   if (O.aiGuard == null) O.aiGuard = O.v >= 2 ? 'decoy' : 'off';
@@ -153,7 +159,7 @@ function practiceRun(data, root){
     if (sheetOK >= 2) return livePost(body, now);
     sheetVersion().then(v => { sheetOK = v; if (v >= 2) livePost(body, false); });
   }
-  if (LIVE) document.addEventListener('visibilitychange', () => { if (document.hidden) liveSend(true); });
+  if (LIVE) document.addEventListener('visibilitychange', () => { if (document.hidden && root.isConnected) liveSend(true); });
   let FL = null;
   function closeFlag(){ if (!FL) return; FL.remove(); FL = null; root.inert = false; document.documentElement.classList.remove('pr-lock'); const b = $('.pr-flagrow [data-a=flag]') || $('.pr-flagged'); if (b) b.focus({preventScroll:true}); }
   function openFlag(){
@@ -197,7 +203,8 @@ function practiceRun(data, root){
     });
     const first = FL.querySelector('[name=pr-fw]'); if (first) first.focus();
   }
-  setInterval(() => { if (!document.hidden && Date.now() - lastAct < 120000 && !st.completedAt){ st.time = (st.time || 0) + 10000; save(); } }, 10000);
+  // a page the study hub closed stops counting time (its root is gone), so it never writes over a newer copy of the same set
+  const tick = setInterval(() => { if (!root.isConnected){ clearInterval(tick); return; } if (!document.hidden && Date.now() - lastAct < 120000 && !st.completedAt){ st.time = (st.time || 0) + 10000; save(); } }, 10000);
   function complete(){
     if (!A || st.completedAt || goalDone() < goalN()) return false;
     st.completedAt = new Date().toISOString(); st.certX = O.v >= 2 ? `s${st.skips || 0}f${st.flags || 0}` : ''; st.code = pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt)) + (st.certX ? '-' + pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt), st.certX).replace('-', '').slice(0, 4) : ''); save(); view = 'cert'; return true;
@@ -568,9 +575,9 @@ function practiceRun(data, root){
   function header(){
     const done = SET ? workedN() : goalDone(), N = SET ? items.length : goalN(), grp = G(), gs = grp ? Object.values(gRec().marks).filter(x => x === 'ok').length : 0;
     const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${PTS ? `<b>${score()} points</b>` : `${firstN()} right on the first try`}${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
-    return `<header class="pr-head"><div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && ownCourse(A.course) ? `<div class="pr-sm">${esc(ownCourse(A.course))}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
+    return `<header class="pr-head">${typeof HUB.back === 'function' ? `<div><button type="button" class="pr-btn pr-hubback" data-a="hub">← ${esc(HUB.backLabel || 'Back')}</button></div>` : ''}<div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && ownCourse(A.course) ? `<div class="pr-sm">${esc(ownCourse(A.course))}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
       ${GROUP_OK && view !== 'cert' && !NONAME() ? `<div class="pr-mode" role="group" aria-label="How are you studying?"><button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
-      ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
+      ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK || typeof HUB.back === 'function' && topics.length < 2 ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
   const foot = () => `<footer class="pr-foot pr-sm">Your progress saves on this device automatically. <button class="pr-link" data-a="savecode">Move my progress to another device</button> · <button class="pr-link" data-a="loadcode">Load progress</button>${st.completedAt ? '' : ' · <button class="pr-link" data-a="reset">Start over</button>'}${LIVE ? `<div>Your teacher can see your progress on this page.${!A && st.name ? ' <button class="pr-link" data-a="rename">Not you? Change the name</button>' : ''}${PERS.length && PERS.includes(st.per) ? ` · <label class="pr-perl">Class period <select class="pr-persel">${PERS.map(x => `<option value="${esc(x)}"${st.per === x ? ' selected' : ''}>${esc(perLabel(x))}</option>`).join('')}</select></label>` : ''}</div>` : ''}<div class="pr-made">Made with PhysGen</div></footer>`;
   function render(){
@@ -587,7 +594,7 @@ function practiceRun(data, root){
     const canReveal = !done && O.reveal !== 'never' && (!limited() ? cur.tries >= (+O.revealAfter || 3) : O.reveal === 'button' && cur.tries >= (+O.revealAfter || 3));
     const left = limited() ? Math.max(0, +O.attempts - cur.tries) : null;
     root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}${toolsHTML()}<div class="pr-topic">${esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
-      <form class="pr-form${done || cur.sa ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done || cur.sa ? '' : `<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) && it.parts.length > 1 ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
+      <form class="pr-form${done || cur.sa ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done || cur.sa ? '' : `${HUB.sure && !cur.tries && !G() ? `<div class="pr-sure" role="group" aria-label="Before you check: how sure are you?"><span class="pr-sm">How sure are you?</span><button type="button" class="pr-chip" data-a="sure" data-v="y" aria-pressed="${cur.sure === 'y'}">Sure</button><button type="button" class="pr-chip" data-a="sure" data-v="n" aria-pressed="${cur.sure === 'n'}">Not sure</button></div>` : ''}<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) && it.parts.length > 1 ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
       ${sketchHTML()}
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
@@ -661,12 +668,15 @@ function practiceRun(data, root){
       cur.shown = true; cur.out = true; if (!G()) result(cur.q, 's');
       cur.feedback = `<span class="pr-bad">Partly right, and you’re out of attempts.</span> Here’s the correct answer and how to get it. Read it, then try a new problem.`;
     } else cur.feedback = anyMiss ? `${decoyHit ? 'Use the numbers shown on this page. ' : ''}Fix the part${filled.length > 1 ? 's' : ''} marked ✗, or go on to the next part.` : `<span class="pr-ok">✓ Nice.</span> ${left} part${left === 1 ? '' : 's'} to go.`;
+    if (HUB.sure && cur.sure && cur.tries === 1 && !cur.calDone && !G()){ cur.calDone = true; cur.feedback += calNote(all); }
     if (G()) gAfter(); else if (st.open){ if (cur.solved || cur.shown) st.open = null; else { st.open.tries = cur.tries; st.open.pt = pt; } }
     save(); snap(); if (complete()){ render(); window.scrollTo(0, 0); return; }
     render();
     if (cur.shown){ const sl = $('.pr-sol'); if (sl) sl.scrollIntoView({behavior:'smooth', block:'start'}); }
     const nb = cur.solved || cur.shown ? $('[data-a=next]') : ($('.pr-in.bad:not(:disabled)') || firstField()); if (nb) nb.focus({preventScroll:!!cur.shown});
   }
+  // After a "Sure / Not sure" tap: one line on how well the student judged their own answer
+  const calNote = ok => ` <span class="pr-cal">${cur.sure === 'y' ? (ok ? 'You were sure, and you were right.' : 'You felt sure, but it’s not right yet. Good to find out now.') : (ok ? 'You weren’t sure, but you got it. Trust yourself a little more.' : 'You weren’t sure. Try a hint or a worked example.')}</span>`;
   function check(){
     if (multiPart(cur.inst)) return checkParts(cur.inst.parts.map((_, i) => i));
     const it = cur.inst, f = $('.pr-form'); if (!f) return;
@@ -703,6 +713,7 @@ function practiceRun(data, root){
         cur.feedback = `${O.redo && !G() && cur.tries === 1 ? '<span class="pr-sm pr-back">This one will come back later, so you can get it right twice.</span> ' : ''}<span class="pr-bad">${r.state === 'partial' ? 'Partly right.' : 'Not yet.'}</span> ${decoyHit ? 'That answer was worked out with different numbers than the ones in your problem. Use the numbers shown on this page. ' : ''}${tips.length ? tips.join(' ') : O.hints !== 'off' && hintFor(it) && !cur.hint ? 'Try a hint, or check your work.' : O.example && cur.tries >= (+O.exampleAfter || 2) ? 'Look at a worked example, then try again.' : 'Check your work and try again.'}${lft != null ? ` <b>${lft} attempt${lft === 1 ? '' : 's'} left.</b>` : ''}`;
       }
     }
+    if (HUB.sure && cur.sure && cur.tries === 1 && !G()) cur.feedback += calNote(r.state === 'right');
     if (G()) gAfter(); else if (st.open){ if (cur.solved || cur.shown) st.open = null; else st.open.tries = cur.tries; }
     save(); snap(); if (complete()){ render(); window.scrollTo(0, 0); return; }
     render();
@@ -781,6 +792,8 @@ function practiceRun(data, root){
     else if (a === 'resume'){ view = ''; if (cur && !cur.solved && !cur.shown) render(); else next(false); }
     else if (a === 'redo'){ const P = PS(); st.re = st.re || {}; items.forEach(q => { if (/^[sk]$/.test(P[q.id] || '')){ delete P[q.id]; st.re[q.id] = 1; } }); view = ''; pick = ''; st.pick = ''; st.atId = ''; cur = null; save(); next(false); }
     else if (a === 'again'){ if (!confirm('Start over with new numbers? Your results for this set on this device will be cleared.')) return; st.ps = {}; st.re = {}; st.deck = null; st.atId = ''; st.solved = 0; st.first = 0; st.open = null; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); view = ''; pick = ''; st.pick = ''; cur = null; save(); next(false); }
+    else if (a === 'hub' && typeof HUB.back === 'function'){ if (speaking && TTS){ speechSynthesis.cancel(); speaking = false; } save(); HUB.back(); }
+    else if (a === 'sure' && cur){ snap(); cur.sure = cur.sure === b.dataset.v ? '' : b.dataset.v; render(); const s2 = $(`[data-a=sure][data-v="${b.dataset.v}"]`); if (s2) s2.focus(); }
     else if (a === 'gprev'){ if (cur && cur.gk) gOpen(cur.gk - 1); }
     else if (a === 'gnext'){ if (cur && cur.gk != null) gOpen(cur.gk + 1); }
     else if (a === 'gleave'){ st.gcode = ''; save(); cur = null; render(); const i = $('#pr-gc'); if (i){ i.focus(); i.select(); } }
@@ -788,7 +801,7 @@ function practiceRun(data, root){
     else if (a === 'same'){ if (trySkip()) next(true); }
     else if (a === 'example'){ snap(); cur.example = mk(cur.q, G() ? gSeed(cur.gk, 'ex') : seed()); render(); }
     else if (a === 'hint'){ snap(); cur.hint = true; if (st.open && !G()){ st.open.hint = true; save(); } render(); const h = $('.pr-hint'); if (h) h.scrollIntoView({block:'nearest'}); }
-    else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.feedback = G() ? 'Here’s the correct answer and how to get it. Talk it through with your group, then go on.' : 'Here’s the correct answer and how to get it. Then try a new problem.'; if (G()) gMark('shown'); else { st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; result(cur.q, 's'); } save(); render(); }
+    else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.btnShow = true; cur.feedback = G() ? 'Here’s the correct answer and how to get it. Talk it through with your group, then go on.' : 'Here’s the correct answer and how to get it. Then try a new problem.'; if (G()) gMark('shown'); else { st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; result(cur.q, 's'); } save(); render(); }
     else if (a === 'reset'){ if (!confirm('Start over? Your progress will be cleared on this device.')) return; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); st.solved = 0; st.first = 0; st.open = null; st.groups = {}; st.ps = {}; st.re = {}; st.deck = null; st.atId = ''; view = ''; save(); cur = null; if (G()) gOpen(0, true); else render(); }
   });
   // AI guard: copying the problem either is blocked or gives the same problem with different numbers.
@@ -823,7 +836,233 @@ function practiceRun(data, root){
   function openSolo(){ cur = null;
     if (st.open && !st.completedAt){ const q0 = items.find(x => x.id === st.open.id); if (q0){ lastId = q0.id; cur = {q:q0, sd:st.open.seed, inst:mk(q0, st.open.seed), tries:st.open.tries || 0, missed:(st.open.tries || 0) > 0, solved:false, shown:false, out:false, hint:!!st.open.hint, example:null, feedback:'', vals:null}; if (st.open.pt && multiPart(cur.inst) && st.open.pt.length === cur.inst.parts.length){ cur.pt = st.open.pt; const P = cur.inst.parts; cur.vals = {v:cur.pt.filter((x, i) => P[i].kind !== 'choice').map(x => x.ok || x.out ? x.v : ''), sel:[], m:cur.pt.map((x, i) => P[i].kind === 'short' ? '' : x.ok ? '✓' : x.out ? '✗' : ''), cls:[], ps:[].concat(...P.map((p, i) => p.kind === 'choice' ? p.options.map(o => !!(cur.pt[i].ok || cur.pt[i].out) && cur.pt[i].v === o.letter) : []))}; } } }
   }
-  if (G()) gOpen(gRec().k, true); else { openSolo(); render(); }
+  if (G()) gOpen(gRec().k, true); else { openSolo(); if (HUB.start && !cur && !view && !NONAME() && st.mode !== 'group'){ next(false); if (!cur) render(); } else render(); }
+}
+/* ---------- The study hub: what a course's students open from its one class link (#class=) ----------
+   Like practiceRun, classRun only uses the core engine and practiceRun, so it can run on a light student page later.
+   m is the class settings (resolved): u = [[unit, [[topic, code, open from, open until, [item indexes]]…]]…], items, opts,
+   pp = the course's periods, tw = {period:[from, to]} test windows, rep = progress goes to the teacher's sheet, pv = teacher preview.
+   Everything the student does stays in this browser (localStorage), except topic progress when the teacher turned reporting on. */
+function classRun(m, root){
+  const $ = (s, r = root) => r.querySelector(s), $$ = (s, r = root) => [...r.querySelectorAll(s)];
+  const PV = !!m.pv, ID = String(m.id || 'class').replace(/[^\w-]/g, '').slice(0, 24) || 'class', SID = (PV ? 'pv' : '') + ID;
+  const HKEY = 'physgen-hub-' + SID, SETK = 'physgen-practice-hub:' + SID + ':', MAXK = 'physgen-practice-max-hub:' + SID + ':';
+  const items = Array.isArray(m.items) ? m.items : [], DAY = 864e5, now = () => Date.now();
+  const RT = typeof m.rt === 'string' && /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(m.rt) ? m.rt : '';
+  const REP = !PV && !!m.rep && !!RT;
+  const PERS = (Array.isArray(m.pp) ? m.pp : []).map(x => String(x).trim().slice(0, 24)).filter(Boolean).slice(0, 20);
+  const perLabel = x => /^\d{1,2}[A-Za-z]?$/.test(x) ? 'Period ' + x : x;
+  const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  const today = () => dayKey(now());
+  const plural = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + 's')}`;
+  const units = (Array.isArray(m.u) ? m.u : []).map(([name, ts]) => ({name:String(name), topics:(Array.isArray(ts) ? ts : []).map(([t, code, from, to, idx]) => ({unit:String(name), name:String(t), code:String(code), from:from || '', to:to || '', qs:(Array.isArray(idx) ? idx : []).map(i => items[i]).filter(Boolean)}))}));
+  const allT = units.flatMap(u => u.topics);
+  const isOpen = t => { const d = today(); return t.qs.length > 0 && (!t.from || d >= t.from) && (!t.to || d <= t.to); };
+  const openT = () => allT.filter(isOpen);
+  const tByCode = c => allT.find(t => t.code === c);
+  const topicOfQ = id => (openT().find(t => t.qs.some(q => q.id === id)) || allT.find(t => t.qs.some(q => q.id === id)) || {}).code || '';
+  // This student's hub record, signed like practice progress so an edited one is caught
+  const sigH = o => pgCertCode(SID, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []]), 0);
+  let H, note = '';
+  function load(){ try { const o = JSON.parse(localStorage.getItem(HKEY) || '{}'); if (o && o.sig && o.sig !== sigH(o)){ note = 'Your saved study record was changed outside this page, so it was reset.'; return {per:o.per, name:o.name, perLog:o.perLog}; } return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
+  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); return o; };
+  // Read the record again before each change, so two tabs of the hub never write over each other's work
+  const fresh = () => { H = norm(load()); return H; };
+  fresh();
+  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
+  const logPer = p => { if (p) H.perLog.push({p:String(p).slice(0, 24), d:now()}); };
+  const pst = code => { try { return JSON.parse(localStorage.getItem(SETK + code) || '{}') || {}; } catch { return {}; } };
+  // Results: a question counts as done once it was right (first try or later) anywhere in the hub
+  const doneIds = () => { const s = new Set(H.att.filter(a => a.r === 'f' || a.r === 'r').map(a => a.q)); allT.forEach(t => { const ps = pst(t.code).ps || {}; Object.keys(ps).forEach(id => { if (/^[fr]$/.test(ps[id])) s.add(id); }); }); return s; };
+  const tDone = (t, D) => t.qs.filter(q => D.has(q.id)).length;
+  // A topic's status, from this device's attempts in it
+  function tStatus(t){
+    const A = H.att.filter(a => a.t === t.code); if (!A.length) return 'new';
+    const last = A[A.length - 1], recent = A.slice(-3), miss = recent.filter(a => a.r !== 'f').length, firstIds = new Set(A.filter(a => a.r === 'f').map(a => a.q));
+    if (now() - last.d > 7 * DAY || (recent.length >= 3 && miss >= 2)) return 'review';
+    if (firstIds.size >= Math.min(3, t.qs.length) && last.r === 'f') return 'solid';
+    return 'going';
+  }
+  const ST_LABEL = {new:'Not started', going:'Practicing', solid:'Solid', review:'Needs review'};
+  // The test window for this student's period
+  const winOf = p => { const w = m.tw && p && m.tw[p]; if (!Array.isArray(w) || !w[0] || !w[1]) return null; const a = new Date(w[0]), b = new Date(w[1]); return isNaN(a) || isNaN(b) ? null : {a, b}; };
+  const winOn = p => { const w = winOf(p); return !!w && now() >= w.a.getTime() && now() <= w.b.getTime(); };
+  // Closed when the test window is on for this student's period, or for any period they picked in the last 2 weeks
+  // (so changing period doesn't open the hub during their own test)
+  const closedPer = () => [H.per].concat(H.perLog.filter(x => now() - x.d < 14 * DAY).map(x => x.p)).find(p => p && PERS.includes(p) && winOn(p)) || '';
+  const closedNow = () => !!closedPer();
+  let view = 'hub', sub = null;
+  const needFirst = () => !PV && (PERS.length > 0 && !PERS.includes(H.per) || REP && !H.name);
+  // First name and last initial: "maya rodriguez" → "Maya R."
+  const nameFix = v => { const w = String(v || '').trim().replace(/\s+/g, ' ').split(' ').filter(Boolean); if (w.length < 2) return ''; const cap = x => x.charAt(0).toUpperCase() + x.slice(1); return cap(w[0].slice(0, 20)) + ' ' + w[w.length - 1].charAt(0).toUpperCase() + '.'; };
+  const privacy = () => REP ? 'Your teacher sees your first name, last initial, period and how many problems you have done in each topic. Your answers, warm-ups and study habits stay on this device.' : 'Everything you do here stays on this device. Nothing is sent to your teacher or anyone else.';
+  const head = (sub2) => `<header class="pr-head hb-head"><div class="pr-hrow"><h1>${esc(m.title || 'Physics study hub')}</h1>${H.per && PERS.includes(H.per) ? `<span class="pr-who">${esc(perLabel(H.per))}${REP && H.name ? ' · ' + esc(H.name) : ''}</span>` : ''}</div>${m.cn ? `<div class="pr-sm">${esc(m.cn)}</div>` : ''}${sub2 || ''}</header>`;
+  const pvBar = () => PV ? '<div class="hb-pv" role="note"><b>Preview.</b> This is what students see. Your clicks here are saved only in this browser, apart from students’ progress.</div>' : '';
+  const foot = () => `<footer class="pr-foot pr-sm hb-foot"><div><button class="pr-link" data-h="savefile">Save my progress to a file</button> · <button class="pr-link" data-h="loadfile">Load a progress file</button><input type="file" class="hb-file" hidden></div><div>Progress saves on this device. To use another device, save a file (you can keep it in Google Drive) and load it there.</div><div class="hb-priv">${esc(privacy())}</div><div class="pr-made">Made with PhysGen</div></footer>`;
+  const back = label => `<div><button type="button" class="pr-btn pr-hubback" data-h="hub">← ${esc(label || 'Back to hub')}</button></div>`;
+  const bar = (n, of) => `<span class="hb-bar" role="img" aria-label="${n} of ${of} done"><span style="width:${of ? Math.round(n / of * 100) : 0}%"></span></span>`;
+  // ---- First visit: period, and name only when the teacher's sheet gets progress ----
+  function firstHTML(){
+    return pvBar() + head() + `<main class="pr-card"><form class="pr-name hb-first" data-f="first">
+      ${PERS.length ? `<fieldset class="hb-fs"><legend><b>What period are you in?</b></legend><div class="pr-chips">${PERS.map(p => `<button type="button" class="pr-chip" data-per="${esc(p)}" aria-pressed="${H.per === p}">${esc(perLabel(p))}</button>`).join('')}</div></fieldset>` : ''}
+      ${REP ? `<label for="hb-nm"><b>Your name for your teacher</b> <span class="pr-sm">First name and last initial, like Maya R.</span></label><input class="pr-in" id="hb-nm" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(H.name || '')}">` : ''}
+      <p class="pr-warn m0" id="hb-err" role="alert"></p>
+      <div class="pr-acts"><button class="pr-btn pr-go" type="submit">Go to the study hub</button></div>
+      <p class="pr-sm m0">${esc(privacy())}</p></form></main>`;
+  }
+  // ---- The warm-up: 3 questions from open topics, ones seen before first (the longest ago first) ----
+  function warmPick(){
+    const pool = [...new Map(openT().flatMap(t => t.qs).map(q => [q.id, q])).values()]; if (!pool.length) return [];
+    const lastSeen = {}; H.att.forEach(a => { lastSeen[a.q] = Math.max(lastSeen[a.q] || 0, a.d); });
+    const r = () => Math.random(), seen = pool.filter(q => lastSeen[q.id] && now() - lastSeen[q.id] > 3600e3).sort((a, b) => lastSeen[a.id] - lastSeen[b.id] || r() - .5);
+    const fresh = pool.filter(q => !seen.includes(q)).sort(() => r() - .5);
+    return seen.slice(0, 3).concat(fresh).slice(0, 3);
+  }
+  const warmDue = () => H.wuDay !== today() && openT().length > 0;
+  // ---- Habits: computed only from this device's record ----
+  function habits(){
+    const wk = now() - 7 * DAY, A = H.att.filter(a => a.d >= wk);
+    const dset = new Set(A.map(a => dayKey(a.d)).concat(H.wu.filter(w => w.d >= wk).map(w => dayKey(w.d))));
+    // tried: problems worked on (right, or missed until the answer showed); read: answers shown by pressing "Show the answer"
+    const tested = A.filter(a => a.r !== 'k').length, right = A.filter(a => a.r === 'f' || a.r === 'r').length, read = A.filter(a => a.r === 's' && a.b).length;
+    const tw = [...new Set(A.map(a => a.t).filter(Boolean))], spaced = tw.filter(c => new Set(H.att.filter(a => a.t === c).map(a => dayKey(a.d))).size >= 2).length;
+    const sure = A.filter(a => a.s === 'y'), sureOk = sure.filter(a => a.r === 'f').length, unsure = A.filter(a => a.s === 'n'), unsureOk = unsure.filter(a => a.r === 'f').length;
+    const days = []; for (let i = 6; i >= 0; i--){ const k = dayKey(now() - i * DAY); days.push({k, on:dset.has(k), d:new Date(now() - i * DAY)}); }
+    return {days, nDays:dset.size, tested, right, read, topics:tw.length, spaced, sure:sure.length, sureOk, unsure:unsure.length, unsureOk, warm:H.wu.filter(w => w.d >= wk).length};
+  }
+  function habitsHTML(full){
+    const h = habits(), tips = [];
+    if (h.nDays < 3) tips.push('Short sessions on 3 or more days beat one long one.');
+    if (h.read && h.read * 2 >= h.tested) tips.push('Before you press Show the answer, take a hint or try once more.');
+    if (h.topics && h.spaced < h.topics) tips.push('Come back to a topic on another day.');
+    if (h.sure && h.sureOk < h.sure) tips.push('When you feel sure and miss, look for the step that tricked you.');
+    return `<section class="pr-card hb-habits" aria-labelledby="hb-hh"><h2 class="hb-h2" id="hb-hh">Your study habits this week</h2>
+      <div class="hb-days" role="img" aria-label="Studied on ${plural(h.nDays, 'day')} of the last 7">${h.days.map(d => `<span class="hb-day${d.on ? ' on' : ''}" title="${esc(d.d.toLocaleDateString(undefined, {weekday:'long'}))}">${esc(d.d.toLocaleDateString(undefined, {weekday:'narrow'}))}</span>`).join('')}<span class="pr-sm"><b class="hb-n" data-hb="days">${h.nDays}</b> of 7 days</span></div>
+      <ul class="hb-list">
+        <li><b>Testing yourself:</b> you worked <b data-hb="tested">${h.tested}</b> problem${h.tested === 1 ? '' : 's'} yourself and got <b data-hb="right">${h.right}</b> right${h.read ? `. You pressed “Show the answer” <b data-hb="read">${h.read}</b> time${h.read === 1 ? '' : 's'}` : ''}.${h.tested > h.right ? ' Misses count too: trying is how you learn.' : ''}</li>
+        <li><b>Spacing:</b> <b data-hb="spaced">${h.spaced}</b> of <b data-hb="topics">${h.topics}</b> topic${h.topics === 1 ? '' : 's'} you practiced this week ${h.topics === 1 ? 'was' : 'were'} studied on 2 or more days.</li>
+        ${h.sure || h.unsure ? `<li><b>Knowing what you know:</b> when you said “sure”, you were right <b data-hb="sureok">${h.sureOk}</b> of <b data-hb="sure">${h.sure}</b> time${h.sure === 1 ? '' : 's'}${h.unsure ? `; when you said “not sure”, ${h.unsureOk} of ${h.unsure}` : ''}.</li>` : ''}
+      </ul>
+      ${tips.length ? `<p class="pr-sm m0"><b>Next week:</b> ${esc(tips.slice(0, full ? 4 : 2).join(' '))}</p>` : h.nDays ? '<p class="pr-sm m0">Great habits. Keep it up.</p>' : '<p class="pr-sm m0">Nothing yet this week. A warm-up takes 2 minutes.</p>'}
+      <p class="pr-sm m0">Only you see this. It’s worked out on this device.</p></section>`;
+  }
+  // ---- Hub home ----
+  function hubHTML(){
+    const D = doneIds(), ot = openT(), last = H.last && tByCode(H.last), cont = last && isOpen(last) ? last : null;
+    const tile = (h, ic, title, sub2, extra = '') => `<button type="button" class="hb-tile" data-h="${h}"${extra}><span class="hb-ic" aria-hidden="true">${ic}</span><span><b>${title}</b><small>${sub2}</small></span></button>`;
+    const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
+    const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
+    const groups = units.map(u => ({u, ts:u.topics.filter(isOpen)})).filter(x => x.ts.length);
+    return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? '<div class="pr-sm"><button class="pr-link" data-h="per">Change my period</button></div>' : '') + warm
+      + `<nav class="hb-tiles" aria-label="Study tools">${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', '6 tips that work')}</nav>`
+      + `<section class="pr-card" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${g.ts.map(topicRow).join('')}</div>`).join('') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`
+      + habitsHTML(false) + foot();
+  }
+  // ---- My progress: every topic, open or not ----
+  function progressHTML(){
+    const D = doneIds();
+    return pvBar() + head(back()) + `<main class="pr-card"><h2 class="hb-h2">My progress</h2>
+      <div class="hb-legend">${Object.keys(ST_LABEL).map(k => `<span class="hb-st st-${k}">${ST_LABEL[k]}</span>`).join('')}</div>
+      ${units.map(u => `<div class="hb-unit"><h3 class="hb-uh">${esc(u.name)}</h3><div class="hb-grid">${u.topics.map(t => { const s = tStatus(t), op = isOpen(t), n = tDone(t, D); return `<${op ? 'button type="button" data-h="topic" data-t="' + esc(t.code) + '"' : 'div'} class="hb-cell st-${s}${op ? '' : ' closed'}"><b>${esc(t.name)}</b><small>${ST_LABEL[s]} · ${n} of ${t.qs.length} done${op ? '' : ' · not open'}</small></${op ? 'button' : 'div'}>`; }).join('')}</div></div>`).join('') || '<p class="m0">No topics yet.</p>'}
+      <p class="pr-sm m0"><b>How it decides.</b> Solid: you got 3 different problems right on the first try, and your last one was right. Needs review: you missed 2 of your last 3, or it has been more than a week. Practicing: anything in between.</p></main>` + foot();
+  }
+  // ---- How to study: plain tips, each with the hub tool that does it ----
+  const TIPS = [
+    ['Test yourself first', 'Before you reread notes, try to answer from memory. The effort of remembering is what makes it stick.', 'warm', 'Start a warm-up'],
+    ['Space it out', 'Three 15-minute sessions on different days beat one 45-minute cram. Come back to a topic a few days later.', 'habits', 'See your study habits'],
+    ['Mix your topics', 'Practice problems from different topics together. Then you learn to pick the right idea, like on a test.', 'mix', 'Mixed practice'],
+    ['Say how sure you are', 'Before you check, tap Sure or Not sure. Being sure and wrong shows you what to fix first.', 'topics', 'Practice a topic'],
+    ['Explain each step', 'When you read a worked answer, say why each step works, in your own words, before you go on.', 'topics', 'Practice a topic'],
+    ['Go back to your misses', 'A missed problem is the best one to study. Start with topics marked Needs review, and try again with new numbers.', 'progress', 'See what needs review']];
+  function howtoHTML(){
+    return pvBar() + head(back()) + `<main class="pr-card"><h2 class="hb-h2">How to study</h2><p class="m0">These habits are backed by research on how people learn. Try one today.</p>
+      <ol class="hb-tips">${TIPS.map(([t, d, h, l]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span><button type="button" class="pr-btn" data-h="${h}">${esc(l)} →</button></li>`).join('')}</ol></main>` + foot();
+  }
+  function closedHTML(){
+    const p = closedPer(), w = winOf(p);
+    if (!w) return head() + `<main class="pr-card hb-closed" role="status"><h2 class="hb-h2">Closed during a test</h2><p class="m0">The study hub is closed while a class takes a test. Check back after class.</p></main>`;
+    return head() + `<main class="pr-card hb-closed" role="status"><h2 class="hb-h2">Closed during your test</h2><p class="m0">The study hub is closed${p === H.per ? ' for ' + esc(perLabel(H.per)) : ''} until ${esc(w.b.toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}))}${dayKey(w.b) !== today() ? ' on ' + esc(w.b.toLocaleDateString(undefined, {weekday:'long', month:'short', day:'numeric'})) : ''}. Good luck!</p></main>`;
+  }
+  // ---- Practice: one topic, the mix or the warm-up, run by practiceRun inside the hub ----
+  function practice(kind, code){
+    let qs, id, title, opts = Object.assign({}, m.opts || {}), extra = {};
+    fresh();
+    if (kind === 'topic'){ const t = tByCode(code); if (!t || !isOpen(t)) return render(); qs = t.qs; id = 'hub:' + SID + ':' + t.code; title = t.name; H.last = t.code; save(); if (REP) extra = {rt:RT, live:true, per:PERS}; }
+    else if (kind === 'mix'){ qs = [...new Map(openT().flatMap(t => t.qs).map(q => [q.id, q])).values()]; id = 'hub:' + SID + ':mix'; title = 'Mixed practice'; }
+    else { qs = warmPick(); if (!qs.length) return render(); id = 'hub:' + SID + ':wu'; title = 'Warm-up: what do you remember?'; H.wuDay = today(); H.wu.push({d:now(), n:qs.length}); save();
+      try { localStorage.removeItem(SETK + 'wu'); } catch {}
+      opts = Object.assign({}, opts, {attempts:1, hints:'off', example:false, reveal:'auto', skips:-1, skip:true, redo:false}); extra = {mode:'set'}; }
+    const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:false, opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd}, extra);
+    const tcode = kind === 'topic' ? code : '';
+    view = 'run'; root.innerHTML = ''; sub = document.createElement('div'); sub.className = 'hb-run'; root.appendChild(sub);
+    // Back to hub: focus goes to the row or tile the student came from, so keyboard and screen-reader users keep their place
+    const backTo = () => { sub = null; view = 'hub'; fresh(); render(); window.scrollTo(0, 0);
+      const f = (kind === 'topic' && ($(`.hb-topic[data-t="${CSS.escape(code)}"]`) || $(`.hb-tile[data-t="${CSS.escape(code)}"]`))) || $(`.hb-tile[data-h="${kind === 'wu' ? 'warm' : kind}"]`) || $('.hb-tile'); if (f) f.focus(); };
+    practiceRun(data, sub, {back:backTo, backLabel:'Back to hub', sure:true, start:true, name:REP ? H.name : '', per:PERS.includes(H.per) ? H.per : '',
+      attempt:a => { fresh(); H.att.push(Object.assign({q:String(a.id), t:tcode || topicOfQ(a.id), d:now(), r:a.v, s:a.sure === 'y' || a.sure === 'n' ? a.sure : ''}, a.tries ? {n:Math.min(99, +a.tries || 0)} : {}, a.btn ? {b:1} : {}, kind === 'wu' ? {w:1} : {})); save(); }});
+    window.scrollTo(0, 0);
+  }
+  function render(){
+    if (view === 'run' && sub && sub.isConnected) return;
+    if (!PV && closedNow()){ root.innerHTML = closedHTML(); return; }
+    if (needFirst()){ root.innerHTML = firstHTML(); const c = $('.pr-chip[aria-pressed=true]') || $('.pr-chip') || $('#hb-nm'); if (c) c.focus(); return; }
+    root.innerHTML = view === 'progress' ? progressHTML() : view === 'howto' ? howtoHTML() : hubHTML();
+    if (view === 'habits'){ const hb = $('.hb-habits'); if (hb){ hb.scrollIntoView({block:'start'}); hb.tabIndex = -1; hb.focus({preventScroll:true}); } view = 'hub'; }
+    if (view === 'topics'){ const th = $('#hb-th'); if (th){ th.scrollIntoView({block:'start'}); const b = $('.hb-topic'); if (b) b.focus({preventScroll:true}); } view = 'hub'; }
+  }
+  // ---- Progress file: this hub's record and its practice sets, for another device ----
+  function saveFile(){
+    const sets = {}; try { for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k && (k.startsWith(SETK) || k.startsWith(MAXK))) sets[k.slice(k.indexOf(SID + ':') + SID.length + 1) + (k.startsWith(MAXK) ? '|max' : '')] = localStorage.getItem(k); } } catch {}
+    save(); const o = {app:'physgen-hub', v:1, id:SID, saved:new Date().toISOString(), hub:H, sets};
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], {type:'application/json'})); a.download = `physics-progress-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function loadFile(text){
+    let o; try { o = JSON.parse(text); } catch { o = null; }
+    if (!o || o.app !== 'physgen-hub' || typeof o.hub !== 'object' || !o.hub){ alert('That isn’t a PhysGen progress file.'); return; }
+    if (o.id !== SID){ alert('That progress file is from a different class link.'); return; }
+    if (!o.hub.sig || o.hub.sig !== sigH(o.hub)){ alert('That progress file was changed, so it can’t be loaded.'); return; }
+    if (!confirm('Load this progress file? It is added to the progress already on this device for this class.')) return;
+    // Combine, never replace: attempts and warm-ups are joined, and each practice set keeps the copy with more done
+    const J = s2 => { try { return JSON.parse(s2) || {}; } catch { return {}; } }, score = x => { const ps = x.ps || {}, v = Object.values(ps); return v.filter(y => /^[fr]$/.test(y)).length * 1000 + v.length; };
+    try { Object.keys(o.sets || {}).forEach(k => { const v = o.sets[k]; if (typeof v !== 'string' || !/^[\w:-]{1,40}(\|max)?$/.test(k)) return; const mx = k.endsWith('|max'), key = (mx ? MAXK : SETK) + k.replace(/\|max$/, ''), here = localStorage.getItem(key);
+      if (here == null){ localStorage.setItem(key, v); return; }
+      if (mx){ const a = J(here), b = J(v), c = {}; new Set(Object.keys(a).concat(Object.keys(b))).forEach(f => { c[f] = Math.max(+a[f] || 0, +b[f] || 0); }); localStorage.setItem(key, JSON.stringify(c)); return; }
+      if (score(J(v)) > score(J(here))) localStorage.setItem(key, v); }); } catch {}
+    fresh(); const F = norm(o.hub), seen = new Set(H.att.map(a => a.q + '|' + a.d + '|' + a.r));
+    F.att.forEach(a => { if (a && typeof a === 'object' && !seen.has(a.q + '|' + a.d + '|' + a.r)) H.att.push(a); }); H.att.sort((a, b) => (a.d || 0) - (b.d || 0));
+    const wd = new Set(H.wu.map(w => w.d)); F.wu.forEach(w => { if (w && !wd.has(w.d)) H.wu.push(w); }); H.wu.sort((a, b) => (a.d || 0) - (b.d || 0));
+    H.perLog = H.perLog.concat(F.perLog).sort((a, b) => (a.d || 0) - (b.d || 0));
+    if (!H.per && F.per) H.per = F.per; if (!H.name && F.name) H.name = F.name; if (F.wuDay && (!H.wuDay || F.wuDay > H.wuDay)) H.wuDay = F.wuDay; if (!H.last && F.last) H.last = F.last;
+    save(); note = 'Progress loaded and added to this device’s progress.'; view = 'hub'; render(); note = '';
+  }
+  root.addEventListener('submit', e => { e.preventDefault(); if (e.target.dataset.f !== 'first') return;
+    const err = $('#hb-err');
+    const pk = H.per, nm = $('#hb-nm') ? $('#hb-nm').value : ''; fresh(); H.per = pk;
+    if (PERS.length && !PERS.includes(H.per)){ err.textContent = 'Pick your period.'; const c = $('.pr-chip'); if (c) c.focus(); return; }
+    if (REP){ const v = nameFix(nm); if (!v){ err.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-nm').focus(); return; } H.name = v; }
+    logPer(H.per); save(); view = 'hub'; render(); window.scrollTo(0, 0); });
+  root.addEventListener('change', e => { const f = e.target.closest && e.target.closest('.hb-file'); if (!f || !f.files || !f.files[0]) return; const rd = new FileReader(); rd.onload = () => loadFile(String(rd.result || '')); rd.readAsText(f.files[0]); f.value = ''; });
+  root.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !root.contains(b)) return;
+    if (b.dataset.per != null && view !== 'run'){ H.per = b.dataset.per; $$('[data-per]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); return; }
+    const h = b.dataset.h; if (!h) return;
+    if (h === 'hub'){ view = 'hub'; render(); window.scrollTo(0, 0); }
+    else if (h === 'topic') practice('topic', b.dataset.t);
+    else if (h === 'mix'){ if (openT().length) practice('mix'); else { view = 'hub'; render(); } }
+    else if (h === 'warm'){ if (openT().length) practice('wu'); else { view = 'hub'; render(); } }
+    else if (h === 'skipwarm'){ fresh(); H.wuDay = today(); save(); render(); const t = $('.hb-tile'); if (t) t.focus(); }
+    else if (h === 'progress' || h === 'howto'){ view = h; render(); window.scrollTo(0, 0); const t = $('.hb-h2', root); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
+    else if (h === 'habits' || h === 'topics'){ view = h; render(); }
+    else if (h === 'per'){ fresh(); logPer(H.per); H.per = ''; save(); render(); }
+    else if (h === 'savefile') saveFile();
+    else if (h === 'loadfile'){ const f = $('.hb-file'); if (f) f.click(); }
+  });
+  // another tab of the hub saved: show its work here too (not while a problem or the first-visit form is open)
+  const onStore = e => { if (!root.isConnected){ window.removeEventListener('storage', onStore); return; } if (e.key !== HKEY || view === 'run' || needFirst()) return; fresh(); render(); };
+  window.addEventListener('storage', onStore);
+  // the test window can start or end while the page is open
+  const tw = setInterval(() => { if (!root.isConnected){ clearInterval(tw); return; } if (view !== 'run'){ const c = !PV && closedNow(), shown = !!$('.hb-closed'); if (c !== shown) render(); } else if (view === 'run' && !PV && closedNow()){ view = 'hub'; sub = null; render(); } }, 30000);
+  render();
 }
 const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter,system-ui,sans-serif;color:#14161b}
 /* The app's own desktop layout keeps its page from scrolling (each panel scrolls instead). A practice page is one long page, so it always scrolls, on every screen. */
@@ -961,7 +1200,40 @@ html.pr-lock:has(> body.pr-body){overflow:hidden!important}
 
 .pr-sk{margin:0 0 12px;border:1.5px solid #dde3ee;border-radius:12px;padding:10px;background:#fbfcfe}.pr-sktools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.pr-skgap{flex:1}.pr-skc{display:block;width:100%;aspect-ratio:2/1;background:#fff;border:1px solid #e3e7ef;border-radius:8px;touch-action:none;cursor:crosshair}.pr-skkey{margin-top:10px}.pr-skkey svg{max-width:100%;height:auto;max-height:320px}
 
+.pr-hubback{padding:7px 14px;font-size:14px}
+.pr-sure{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.pr-sure .pr-sm{margin-right:2px}
+.pr-cal{display:block;margin-top:4px;font-size:14px;color:#3b4252}
 `;
+// The study hub's own look (classRun). It sits on top of the practice page's styles.
+const HUB_CSS = `.hb-head h1{font-size:24px}
+.hb-pv{background:#fff4e0;border:1px solid #f1d27a;border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:14px}
+.hb-h2{font-size:18px;margin:0}
+.hb-warm{border-color:#b9cbff;background:#f6f9ff;margin-bottom:14px}
+.hb-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:0 0 14px}
+.hb-tile{display:flex;gap:10px;align-items:center;text-align:left;background:#fff;border:1px solid #dfe5ef;border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit;color:#14161b;min-height:64px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+.hb-tile:hover{border-color:#1f4fd8}.hb-tile b{display:block;font-size:15px}.hb-tile small{display:block;font-size:13px;color:#5b6475;margin-top:2px}
+.hb-ic{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#e8eefc;color:#1f3fb0;font-weight:700}
+.hb-tile:focus-visible,.hb-topic:focus-visible,.hb-cell:focus-visible{outline:3px solid #b9cbff;outline-offset:2px}
+.hb-unit{display:grid;gap:6px}.hb-uh{font:700 12px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475;margin:6px 0 0}
+.hb-topic{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:10px;align-items:center;text-align:left;background:#fff;border:1px solid #dfe5ef;border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;color:#14161b;min-height:52px}
+.hb-topic:hover{border-color:#1f4fd8}.hb-tn b{display:block;font-size:15px}.hb-tn small{font-size:13px;color:#5b6475}
+.hb-bar{display:block;height:8px;background:#e3e8f2;border-radius:99px;overflow:hidden}.hb-bar span{display:block;height:100%;background:#2f9e5b}
+.hb-st{font:600 12px Inter,system-ui,sans-serif;border-radius:99px;padding:2px 9px;white-space:nowrap;background:#eef1f6;color:#3b4252}
+.st-going{background:#e8eefc;color:#1f3fb0}.st-solid{background:#e6f6ec;color:#1c6b3a}.st-review{background:#fff1e0;color:#8a4b00}
+.hb-legend{display:flex;flex-wrap:wrap;gap:6px}
+.hb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.hb-cell{display:grid;gap:2px;text-align:left;border:1px solid #dfe5ef;border-radius:12px;padding:10px 12px;font:inherit;color:#14161b;background:#fff;cursor:pointer}
+.hb-cell.st-new{background:#fff}.hb-cell.closed{background:#f4f6fb;border-style:dashed;cursor:default}.hb-cell small{font-size:12.5px;color:#3b4252}
+.hb-habits{margin-top:14px}.hb-days{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hb-day{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#eef1f6;color:#5b6475;font:600 12px Inter,system-ui,sans-serif}.hb-day.on{background:#1c6b3a;color:#fff}
+.hb-list{margin:0;padding-left:20px;display:grid;gap:6px;font-size:15px;line-height:1.45}
+.hb-tips{margin:0;padding-left:22px;display:grid;gap:14px}.hb-tips li{display:grid;gap:4px;justify-items:start;line-height:1.45}.hb-tips .pr-btn{padding:7px 12px;font-size:14px}
+.hb-fs{border:0;padding:0;margin:0;display:grid;gap:8px}.hb-fs legend{margin-bottom:8px;font-size:16px}
+.hb-first .pr-chip{min-height:44px;min-width:96px}
+.hb-foot{display:grid;gap:4px}.hb-priv{max-width:560px;margin:0 auto}
+.hb-closed{text-align:center;justify-items:center;padding:28px 18px}
+@media (max-width:560px){.hb-topic{grid-template-columns:minmax(0,1fr) auto}.hb-topic .hb-bar{grid-column:1/-1;grid-row:2}.hb-tiles{grid-template-columns:1fr 1fr}.hb-tile{flex-direction:column;align-items:flex-start;gap:6px}}`;
+
 
 /* Teacher side: build the practice set, share it as a link or a file */
 const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank', 'ranking', 'matching', 'label-diagram', 'short-answer'];
@@ -998,17 +1270,19 @@ function plink_(p){
 `;
 const PL_NEED = 5;
 const plId = code => (pracCode(code) + pracCode(code.slice(code.length >> 1)) + pracCode(String(code.length))).slice(0, 16);
-function plLink(id, url){ const m = String(url).match(/^https:\/\/script\.google\.com\/(?:a\/macros\/([\w.-]+)|macros)\/s\/([\w-]+)\/exec$/), base = siteURL(); if (!m || !base) return ''; return base + '#practice=@' + id + '~' + m[2] + (m[1] ? '~' + m[1] : ''); }
-// Keep the page in the sheet and give back the short link, or {need:'setup'|'update', v} when the sheet isn't ready
-async function plShort(code, title){
+function plLink(id, url, kind){ const m = String(url).match(/^https:\/\/script\.google\.com\/(?:a\/macros\/([\w.-]+)|macros)\/s\/([\w-]+)\/exec$/), base = siteURL(); if (!m || !base) return ''; return base + '#' + (kind || 'practice') + '=@' + id + '~' + m[2] + (m[1] ? '~' + m[1] : ''); }
+// Keep the page in the sheet and give back the short link, or {need:'setup'|'update', v} when the sheet isn't ready.
+// A class link passes its own lasting id (and kind 'class'), so saving it again replaces the row and the link stays the same.
+async function plShort(code, title, ownId, kind){
   const url = heatURL(); if (!url) return {need:'setup'};
-  const v = await busVersion(url); if (v < PL_NEED) return {need:'update', v, url};
-  const id = plId(code), noKey = {need:'key', err:'This computer doesn’t have your teacher key yet. It comes from the computer you updated the sheet from, on the next sync. Try again in a minute.'};
+  // a class link's row has a lasting public id, so only a sheet that saves with the teacher key (v6) may hold one
+  const min = kind === 'class' ? Math.max(PL_NEED, HEAT_LOCK_V) : PL_NEED, v = await busVersion(url); if (v < min) return {need:'update', v, url, min};
+  const id = ownId && /^[a-z0-9]{8,24}$/.test(ownId) ? ownId : plId(code), noKey = {need:'key', err:'This computer doesn’t have your teacher key yet. It comes from the computer you updated the sheet from, on the next sync. Try again in a minute.'};
   // a v6 sheet saves only with the teacher key; send each key this computer has (the settings' and this browser's copy)
   const keys = [...new Set([heatMetaKey(), heatLocalKey()].filter(Boolean))];
   if (v >= HEAT_LOCK_V && !keys.length) return noKey;
   for (const rk of (keys.length ? keys : [''])) try { await busPost(url, {app:'physgen', a:'plink', id, d:code, title:String(title || '').slice(0, 120), rk}); } catch {}
-  for (let i = 0; i < 8; i++){ await new Promise(r => setTimeout(r, i ? 1500 : 700)); try { const j = await busGet(url, {a:'pl', id}); if (j && j.ok && j.d === code) return {link:plLink(id, url)}; } catch {} }
+  for (let i = 0; i < 8; i++){ await new Promise(r => setTimeout(r, i ? 1500 : 700)); try { const j = await busGet(url, {a:'pl', id}); if (j && j.ok && j.d === code) return {link:plLink(id, url, kind)}; } catch {} }
   // not saved: the post can't be read back (no-cors), so ask the sheet whether it refuses this computer's key
   if (v >= HEAT_LOCK_V) try { if (heatLocked(await heatRead(url))) return keys.length ? {need:'key', upd:true, err:'Your sheet’s script has a different teacher key from this computer’s. Update your sheet script, then try again.'} : noKey; } catch {}
   return {err:'The sheet didn’t save it. Check your internet connection and try again.'};
@@ -1062,13 +1336,14 @@ function pracCodes(){
   dup.forEach(c => m.delete(c)); return PRAC_CODES = m;
 }
 // On the student's side: turn codes and names back into the full problems. A problem this copy of PhysGen doesn't have is left out.
-function practiceResolve(d){
+// keep: a problem it can't find stays as null, so the positions still match (the class link's topics name problems by position)
+function practiceResolve(d, keep){
   const items = d.items || [], r = String(d.r || ''); if (!items.some(x => typeof x === 'string' || x === 0 || (pracObj(x) && pracObj(x['~'])))) return items;
   const m = pracCatalog(), get = id => id != null && m.has(id) ? practiceClean(normalizeQuestion(clone(m.get(id)))) : null; let k = 0;
   const next = () => pracCodes().get(r.slice(6 * k, 6 * ++k));
   return items.map(x => { if (x === 0) return get(next()); if (typeof x === 'string') return get(x);
     if (pracObj(x) && pracObj(x['~'])){ const b = get(x.b != null ? String(x.b) : next()); return b ? clone(pracPatch(b, x['~'])) : null; }
-    return x; }).filter(Boolean);
+    return x; }).filter(x => keep || x);
 }
 // An edited built-in problem travels as just its changes from the built-in one. pracDiff(a, b) is the patch that turns a into b and
 // pracPatch(a, p) applies it. A patch is a plain value to put in place, [] to remove the field, [v] to put an object or list v in place,
@@ -1452,6 +1727,26 @@ if (PRACTICE_LINK){
       if (n0 && !d.items.length){ rootEl.innerHTML = '<main class="pr-card"><b>The problems in this link aren’t in this version of PhysGen.</b><p>Ask your teacher for a new link.</p></main>'; return; }
       practiceRun(d, rootEl); })
       .catch(() => { rootEl.innerHTML = '<main class="pr-card"><b>This practice link is incomplete.</b><p>Ask your teacher for the link again. If it came through email, the link may have been cut off.</p></main>'; });
+    void _init;
+  };
+}
+// Opened from a #class= link: show only the study hub (the teacher's app never starts)
+const CLASS_LINK = /^#class=/.test(location.hash);
+if (CLASS_LINK){
+  const _init = init;
+  init = function(){
+    document.body.classList.add('pr-body'); [...document.body.children].forEach(el => { if (el.tagName !== 'SCRIPT') el.hidden = true; });
+    const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);
+    const rootEl = document.createElement('div'); rootEl.id = 'pr-root'; document.body.appendChild(rootEl);
+    const bad = (t, p) => { rootEl.innerHTML = `<main class="pr-card"><b>${t}</b><p>${p}</p></main>`; };
+    plOpen(location.hash.slice(7), rootEl).then(code => unpackPractice(code)).then(m => {
+      if (!m || m.k !== 'hub'){ bad('This class link is incomplete.', 'Ask your teacher for the link again.'); return; }
+      document.title = (m.cn ? m.cn + ' · ' : '') + (m.title || 'Study hub');
+      const n0 = (m.items || []).length; m.items = practiceResolve(m, true); delete m.r;
+      if (typeof m.rt === 'string' && /^~[\w-]+$/.test(m.rt)) m.rt = 'https://script.google.com/macros/s/' + m.rt.slice(1) + '/exec';
+      if (n0 && !m.items.some(Boolean)){ bad('The problems in this link aren’t in this version of PhysGen.', 'Ask your teacher for a new link.'); return; }
+      classRun(m, rootEl); })
+      .catch(() => bad('This class link is incomplete.', 'Ask your teacher for the link again. If it came through email, the link may have been cut off.'));
     void _init;
   };
 }

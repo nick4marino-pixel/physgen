@@ -107,7 +107,7 @@ async function csDrop(url, body){
 
 /* ---------- the work that syncs ---------- */
 // Settings that belong to the teacher, not to one computer. AI keys, Drive, and this computer's own choices stay here.
-const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen', 'courses', 'courseUnits', 'perCourse', 'courseRef', 'courseNames', 'unitBy', 'homeCourse', 'drafts', 'draftId', 'teamSpace', 'topicSets'];
+const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen', 'courses', 'courseUnits', 'perCourse', 'courseRef', 'courseNames', 'unitBy', 'homeCourse', 'drafts', 'draftId', 'teamSpace', 'topicSets', 'studentSite'];
 const CS_HEAT = ['url', 'use', 'min', 'v', 'fixed', 'rk', 'rkAt'];
 const CS_UNION = ['tbSeen', 'tbImg'], CS_MAX = ['dgSeeded', 'steels', 'gAsis'];
 function csPickMeta(m){
@@ -673,5 +673,5 @@ async function csWipe(){
 }
 function csOn(){ return CS.on && !CS.err; }
 Object.assign(ACT, {cloud:() => csAccountDialog(), invite:() => CS.on ? csAddColleague() : (toast('Set up sign-in first. Then you can invite colleagues.'), csAccountDialog())});
-// The teacher app waits for sign-in. Practice links (handled above) never come here.
-if (!PRACTICE_LINK && !/^#race=/.test(location.hash)){ const csInitApp = init; init = function(){ csGate(csInitApp); }; }
+// The teacher app waits for sign-in. Practice, race and class links (handled above) never come here.
+if (!PRACTICE_LINK && !/^#(race|class)=/.test(location.hash)){ const csInitApp = init; init = function(){ csGate(csInitApp); }; }
