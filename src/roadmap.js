@@ -245,7 +245,11 @@ async function coursesDialog(first){
       ${c.ap ? `<p class="help m-0 cr-ap">${c.ap_units.map(a => `Unit ${a[0]}: ${esc(a[1])}`).join('; ')}</p>` : ''}
       <div class="cr-ul">${all.map(t => `<label class="cr-ui"><input type="checkbox" class="cr-uk" data-k="${k}" value="${esc(t)}"${u.includes(t) ? ' checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>
       ${Array.isArray(st.units[k]) ? `<button type="button" class="linkbtn cr-reset" data-k="${k}">Use the standard ${esc(c.short)} units</button>` : ''}</details>`; }).join('') || '<p class="help m-0">Pick a course above to see its units.</p>';
-  const classes = () => [...new Set(st.periods.map(p => 'Period ' + p).concat(S.rosters.map(r => r.name).filter(Boolean)))];
+  // a period typed over another one ("1, 2, 3" to "1, 2, 5") is a rename: its course and its class come along
+  const p0 = st.periods.slice(), renames = () => { const m = new Map(); if (st.periods.length === p0.length) p0.forEach((p, i) => { const q = st.periods[i]; if (q !== p && !st.periods.includes(p) && !p0.includes(q)) m.set('Period ' + p, 'Period ' + q); }); return m; };
+  // a class that is one of the periods ("P3 Honors" for Period 3) isn't listed twice
+  const classes = () => { const ren = renames(), L = st.periods.map(p => 'Period ' + p), mine = new Set(L.map(rosterForPeriod).filter(Boolean));
+    return [...new Set(L.concat(S.rosters.filter(r => !mine.has(r)).map(r => r.name).filter(n => n && !ren.has(n))))]; };
   const perHTML = () => { const L = classes(); if (!st.courses.length) return ''; if (!L.length) return '<p class="help m-0">Type your periods above, or add classes in Settings, Classes and rosters.</p>';
     return `<div class="cr-pl">${L.map(p => { const v = st.courses.includes(st.per[p]) ? st.per[p] : (st.per[p] === undefined ? courseGuess(p, st.courses) : '');
       return `<label class="cr-pr"><span>${esc(p)}</span><select class="inp cr-pk" data-p="${esc(p)}"><option value="">No course</option>${st.courses.map(k => `<option value="${k}"${v === k ? ' selected' : ''}>${esc(st.names[k] || COURSE_STD[k].name)}</option>`).join('')}</select></label>`; }).join('')}</div>`; };
@@ -270,15 +274,18 @@ async function coursesDialog(first){
         else if (t.classList.contains('cr-pk')) st.per[t.dataset.p] = t.value; });
       root.addEventListener('click', ev => { const b = ev.target.closest('.cr-reset'); if (b){ delete st.units[b.dataset.k]; redraw(); } });
       root.addEventListener('input', ev => { if (ev.target.classList.contains('cr-nk')){ keep(); $('#cr-pers', root).innerHTML = perHTML(); } });
-      $('#cr-per', root).addEventListener('input', ev => { keep(); st.periods = ppPers(ev.target.value); $('#cr-pers', root).innerHTML = perHTML(); });
+      $('#cr-per', root).addEventListener('input', ev => { keep(); st.periods = ppPers(ev.target.value); renames().forEach((nu, old) => { if (st.per[nu] === undefined && st.per[old] !== undefined) st.per[nu] = st.per[old]; }); $('#cr-pers', root).innerHTML = perHTML(); });
     },
     actions:[{label:first ? 'Skip for now' : 'Cancel', value:null}, {label:'Save courses', kind:'primary', run:root => { $$('.cr-pk', root).forEach(s => { st.per[s.dataset.p] = s.value; }); $$('.cr-nk', root).forEach(i => { st.names[i.dataset.k] = i.value.trim(); }); return true; }}]});
   if (!r) return;
+  renames().forEach((nu, old) => { const ro = S.rosters.find(x => x.name === old); if (ro && !rosterForPeriod(nu)) ro.name = nu; });
   S.meta.courses = st.courses;
   const cu = {}; st.courses.forEach(k => { if (Array.isArray(st.units[k])) cu[k] = st.units[k].filter(t => all.includes(t)); }); S.meta.courseUnits = cu;
   S.meta.periods = st.periods;
   const nm = {}; Object.keys(st.names).forEach(k => { const v = String(st.names[k] || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (COURSES[k] && v && v !== COURSE_STD[k].name && v !== COURSE_STD[k].short) nm[k] = v; }); S.meta.courseNames = nm;
-  const pc = {}, live = new Set(classes()); Object.entries(st.per).forEach(([p, k]) => { if (live.has(p) && st.courses.includes(k)) pc[p] = k; }); S.meta.perCourse = pc;
+  const pc = {}, live = new Set(classes()); Object.entries(st.per).forEach(([p, k]) => { if (live.has(p) && st.courses.includes(k)) pc[p] = k; });
+  // a period's class with its own name ("P1", "P3 Honors") keeps the period's course, so its grades still filter by course
+  st.periods.forEach(p => { const k = pc['Period ' + p], ro = rosterForPeriod('Period ' + p); if (k && ro && ro.name) pc[ro.name] = k; }); S.meta.perCourse = pc;
   if (!st.courses.includes(S.meta.homeCourse)) S.meta.homeCourse = st.courses[0] || '';
   coursesApply(S.meta);
   // a test or game made for the old "AP" level moves to the AP course you teach

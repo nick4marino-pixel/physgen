@@ -815,6 +815,7 @@ ACT['per-build'] = () => perBuildDialog();
 ACT['g-code'] = () => { const i = $('#g-code'); if (!i) return; const m = String(i.value || '').trim().toUpperCase().match(/^([A-Z0-9]+)\s*-?\s*([A-F])$/);
   const P = m && perList().find(x => perSlug(x.p) === m[1]);
   if (!P){ toast('Type the code from the bottom of the page, like P6-B', 'error'); return; }
+  const ro = rosterForPeriod(P.p); S.ui.groster = ro ? ro.id : ''; // the class select follows the period on the paper
   setPeriod(P.p); if (S.gen.some(g => g.letter === m[2])) ACT['g-ver']({dataset:{v:m[2]}}); else toast(`${P.p} has no Version ${m[2]}`, 'error'); };
 
 

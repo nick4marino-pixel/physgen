@@ -4,7 +4,7 @@
    points and the student's typed answers are kept on the student's row (st.bx), and the question's
    total goes into st.over, so every other part of Grading (table, analysis, exports) uses it as is. */
 function bxState(){ return BX; } // for tests
-const BX = {open:false, mode:'paper', hide:false, groups:[], cur:null, num:1, box:0, qi:0, prev:null};
+const BX = {open:false, mode:'paper', hide:false, groups:[], cur:null, num:1, box:0, qi:0, prev:null, ro:''};
 const BX_REASONS0 = [
   {t:'Missing or wrong units', p:0.5}, {t:'Math or rounding slip', p:0.5}, {t:'Sign or direction error', p:0.5},
   {t:'Wrong equation', p:1}, {t:'Missing a force on the diagram', p:0.5}, {t:'Used mg for the normal force', p:1}];
@@ -91,9 +91,20 @@ function bxFindCode(code){
   for (const g of BX.groups) for (const r of g.rows) if (r.code.replace(/\s+/g, '') === c || (BX.groups.length === 1 && r.v.letter === c)) return {g, r};
   return null;
 }
-// Names to search: the classes saved in Grading, and anyone already in a gradebook
-function bxNames(){
+// The class period a code on a paper belongs to ("P1-C", or "P1" while it's being typed), or ''
+function bxCodePer(code){
+  const c = String(code || '').toUpperCase().replace(/\s+/g, ''); if (!c) return '';
+  const hit = bxFindCode(c); if (hit && hit.g.cfg.period) return hit.g.cfg.period;
+  const P = typeof perList === 'function' && perList().find(x => { const s = perSlug(x.p); return c.startsWith(s) && /^-?[A-F]?$/.test(c.slice(s.length)); });
+  return P ? P.p : '';
+}
+// The class for that period, from Classes and rosters
+const bxRoster = per => per && typeof rosterForPeriod === 'function' ? rosterForPeriod(per) : null;
+// Names to search: the class of the code on the paper when there is one, else the classes saved in Grading and anyone already in a gradebook
+function bxNames(ro){
   const seen = new Map();
+  if (ro) (ro.students || []).forEach(n => { const k = n.trim().toLowerCase(); if (k && !seen.has(k)) seen.set(k, {name:n.trim(), cls:ro.name, sid:(ro.ids || {})[k] || ''}); });
+  if (ro && seen.size) return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
   S.rosters.forEach(r => (r.students || []).forEach(n => { const k = n.trim().toLowerCase(); if (k && !seen.has(k)) seen.set(k, {name:n.trim(), cls:r.name, sid:(r.ids || {})[k] || ''}); }));
   bxPapers().forEach(x => { const k = String(x.st.name || '').trim().toLowerCase(); if (k && !seen.has(k)) seen.set(k, {name:x.st.name.trim(), cls:x.st.className || '', sid:x.st.sid || ''}); });
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -123,6 +134,7 @@ const bxPaperDone = (v, st) => gradeItems(v).every(it => bxDone(st, it) || (adjO
 function bxOpen(mode){
   if (!S.gen.length){ toast('Set up an exam in the Test generator first', 'error'); return; }
   bxLoad(); BX.open = true; BX.mode = mode || S.ui.bxMode || 'paper'; BX.hide = !!S.ui.bxHide; BX.cur = null; BX.num = 1; BX.box = 0; BX.qi = 0;
+  BX.ro = (bxRoster(S.config.period) || {}).id || '';
   BX.prev = document.activeElement;
   let root = $('#bx-root'); if (!root){ root = document.createElement('div'); root.id = 'bx-root'; document.body.appendChild(root); }
   ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)).forEach(x => x.setAttribute('inert', ''));
@@ -148,7 +160,7 @@ function bxRender(){
   const papers = bxPapers(), idx = BX.cur ? papers.findIndex(x => x.st === BX.cur.st) : -1;
   const items = bxItems(), it = bxItem();
   const sc = BX.cur ? studentScore(BX.cur.v, BX.cur.st, BX.cur.g.cfg.seed) : null;
-  const nameOpts = bxNames().map(n => `<option value="${esc(n.name)}">`).join('');
+  const nameOpts = bxNames(S.rosters.find(r => r.id === BX.ro)).map(n => `<option value="${esc(n.name)}">`).join('');
   const qMax = Math.max(1, ...BX.groups.flatMap(g => g.rows.map(r => gradeItems(r.v).length)));
   const done = papers.filter(x => bxPaperDone(x.v, x.st)).length;
   let h = `<div class="bx" role="dialog" aria-modal="true" aria-labelledby="bx-title">
@@ -270,7 +282,10 @@ function bxOpenPaper(){
     if (P && P.p !== S.config.period){ setPeriod(P.p); bxLoad(); hit = bxFindCode(code); }
   }
   if (!hit){ toast(code ? `No paper has the code ${code.toUpperCase()}. Check the bottom of the page.` : 'Type the code from the bottom of the paper, like P4-B', 'error'); $('#bx-code').focus(); return; }
-  const key = nm.toLowerCase(), info = bxNames().find(n => n.name.toLowerCase() === key) || {name:nm, cls:'', sid:''};
+  // the period on the paper picks the class: names match its roster, and the grades are filed under it
+  const per = hit.g.cfg.period, ro = bxRoster(per); if (per){ BX.ro = ro ? ro.id : ''; S.ui.groster = ro ? ro.id : ''; } // a period with no class leaves Grading on Choose a class, not the last period's class
+  const key = nm.toLowerCase(), info = bxNames(ro).find(n => n.name.toLowerCase() === key) || bxNames().find(n => n.name.toLowerCase() === key) || {name:nm, cls:'', sid:''};
+  if (ro && !info.cls) info.cls = ro.name;
   const bk = bxBook(hit.g, hit.r.v);
   let st = bk.students.find(x => String(x.name || '').trim().toLowerCase() === key);
   if (!st){
@@ -279,7 +294,7 @@ function bxOpenPaper(){
     if (other && !bxHas(other.st) && !Object.values(other.st.resp || {}).some(v => String(v).trim()) && !Object.keys(other.st.over || {}).length){ other.bk.students.splice(other.bk.students.indexOf(other.st), 1); }
     else if (other) toast(`${info.name} also has a paper under ${other.code}. Grading the ${hit.r.code} paper.`, '');
     st = {name:info.name, className:info.cls || '', sid:info.sid || '', resp:{}, over:{}, steps:{}}; bk.students.push(st); saveSoon();
-  }
+  } else if (ro && !st.className){ st.className = ro.name; if (!st.sid) st.sid = (ro.ids || {})[key] || ''; saveSoon(); }
   BX.cur = {g:hit.g, v:hit.r.v, code:hit.r.code, st}; BX.num = (gradeItems(hit.r.v).find(it => !bxDone(st, it)) || gradeItems(hit.r.v)[0]).num;
   BX.box = Math.max(0, bxSteps(bxItem()).findIndex((x, i) => !(st.bx && st.bx[BX.num] && st.bx[BX.num].s[i] != null)));
   bxRender(); bxFocus();
@@ -383,6 +398,13 @@ document.addEventListener('click', e => {
   if (a === 'half') return bxScore(i, bxR2(x.pts / 2));
   if (a === 'zero') return bxScore(i, 0);
   if (a === 'why') return bxWhy(i, +b.dataset.k);
+});
+// Typing the code on the paper: the name list becomes that period's class
+document.addEventListener('input', e => {
+  if (!BX.open || e.target.id !== 'bx-code') return;
+  const per = bxCodePer(e.target.value); if (!per) return;
+  const ro = bxRoster(per), id = ro ? ro.id : ''; if (id === BX.ro) return; BX.ro = id;
+  const dl = $('#bx-names'); if (dl) dl.innerHTML = bxNames(ro).map(n => `<option value="${esc(n.name)}">`).join('');
 });
 document.addEventListener('change', e => {
   if (!BX.open) return; const t = e.target;

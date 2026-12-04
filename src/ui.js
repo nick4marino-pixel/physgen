@@ -1474,6 +1474,7 @@ function renderGrade(){
   if (!v || !v.count){ side.innerHTML = ''; main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No exam to grade yet.</b> Set one up in the Test generator first.</p></div>`; return; }
   const bk = gradeBook(), items = gradeItems(v);
   const saved = S.history.filter(e => e.config), cur = libById(S.ui.libId);
+  if (!S.rosters.some(r => r.id === S.ui.groster) && S.config.period){ const ro = rosterForPeriod(S.config.period); if (ro) S.ui.groster = ro.id; } // a period's test starts on that period's class
   side.innerHTML = `<label class="fld"><span class="fld-l">Test</span><select class="inp" id="g-test" aria-label="Test to grade" title="${esc(cur ? cur.title : (S.config.title || 'Untitled test'))}">${cur ? '' : `<option value="" selected>${esc(S.config.title || 'Untitled test')} (in the generator, not saved)</option>`}${saved.map(e => `<option value="${esc(e.id)}"${cur && cur.id === e.id ? ' selected' : ''}>${esc(e.title)}${e.className ? ' · ' + esc(e.className) : ''}${e.given || e.date ? ' · ' + esc(fmtDate(e.given || e.date)) : ''}</option>`).join('')}</select></label>
     ${typeof perList === 'function' && perList().length > 1 ? `<div class="fld"><label class="fld-l" for="g-code">Code on the paper</label><div class="flex gap-2"><input class="inp" id="g-code" placeholder="For example ${esc(perSlug(perList()[0].p))}-B" autocomplete="off" style="text-transform:uppercase" value="${S.config.period ? esc(perSlug(S.config.period) + '-' + v.letter) : ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();ACT['g-code']();}"><button class="btn" data-act="g-code">Open</button></div></div>` : ''}
     <div class="fld"><span class="fld-l">Version</span><div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="g-ver" data-v="${g.letter}" aria-pressed="${g.letter === v.letter}">${S.gen.length > 3 ? '' : 'Version '}${g.letter}</button>`).join('')}</div></div>
@@ -2692,14 +2693,36 @@ Object.assign(ACT, {
 });
 
 /* ---------- Class rosters ---------- */
+// A class period's key, so "Period 1", "P1", "Per. 1" and "1" all match
+const perKey = p => String(p || '').trim().replace(/^(period|per\.?|p)\s*(?=\d)/i, '').trim().toLowerCase();
+// The class (roster) for a class period: the same name ("Period 1", "P1"), else a name that starts with it ("Period 1 Honors")
+function rosterForPeriod(p){
+  const k = perKey(p); if (!k) return null;
+  const re = /^\d+[a-z]?$/.test(k) ? new RegExp('^(?:period|per\\.?|p)?\\s*' + k + '(?![0-9a-z])', 'i') : null;
+  return S.rosters.find(r => perKey(r.name) === k) || (re && S.rosters.find(r => re.test(String(r.name || '').trim()))) || null;
+}
+// A class renamed in Classes keeps its course. The period list in Courses I teach doesn't change: tests, period
+// questions and practice links are keyed by period, so a period is renamed only in Courses I teach.
+function rosterRenamed(old, nu){
+  if (!old || !nu || old === nu) return;
+  const pc = Object.assign({}, S.meta.perCourse || {}), isPer = ppPers(S.meta.periods).some(p => 'Period ' + p === old);
+  if (pc[old] && !pc[nu]){ pc[nu] = pc[old]; if (!isPer) delete pc[old]; }
+  S.meta.perCourse = pc; S.dirty = true;
+}
 async function rosterDialog(){
+  // every period in Courses I teach with no class yet gets a box, named for the period
+  const pre = ppPers(S.meta.periods).map(p => 'Period ' + p).filter(l => !rosterForPeriod(l)).map(name => ({id:'', name, students:[], pre:true}));
+  const boxes = S.rosters.concat(pre);
   const r = await modal({title:'Classes', wide:true,
-    body:`<p class="help">One class per box: the class name, then one student per line. Names can be pasted from a spreadsheet column.</p><div id="ro-list" class="grid gap-3">${(S.rosters.length ? S.rosters : [{id:'', name:'', students:[]}]).map(rosterBox).join('')}</div><button class="btn sm mt-3" id="ro-add">+ Class</button>`,
+    body:`<p class="help">One class per box: the class name, then one student per line. Names can be pasted from a spreadsheet column.${pre.length ? ' Your class periods from Courses I teach are filled in.' : ''}</p><div id="ro-list" class="grid gap-3">${(boxes.length ? boxes : [{id:'', name:'', students:[]}]).map(rosterBox).join('')}</div><button class="btn sm mt-3" id="ro-add">+ Class</button>`,
     onOpen:root => { $('#ro-add', root).onclick = () => $('#ro-list', root).insertAdjacentHTML('beforeend', rosterBox({id:'', name:'', students:[]})); root.addEventListener('click', ev => { const d = ev.target.closest('.ro-del'); if (d) d.closest('.ro-box').remove(); }); },
-    actions:[{label:'Import from SIS export…', value:'sis'}, {label:'Cancel', value:null}, {label:'Save classes', kind:'primary', run:root => $$('.ro-box', root).map(b => ({id:b.dataset.id || uid(), name:$('.ro-name', b).value.trim(), ...rosterParse($('.ro-st', b).value)})).filter(x => x.name || x.students.length)}]});
+    // a period's box left with no students isn't saved, so it shows again next time
+    actions:[{label:'Import from SIS export…', value:'sis'}, {label:'Cancel', value:null}, {label:'Save classes', kind:'primary', run:root => $$('.ro-box', root).map(b => ({id:b.dataset.id || uid(), name:$('.ro-name', b).value.trim(), pre:b.dataset.pre === '1', ...rosterParse($('.ro-st', b).value)})).filter(x => (x.name || x.students.length) && !(x.pre && !x.students.length)).map(x => { delete x.pre; return x; })}]});
   if (!r) return;
   if (r === 'sis') return sisImportDialog();
-  S.rosters = r.map(x => Object.assign(x, {name:x.name || 'Untitled class'})); saveSoon(); if (S.ui.ws === 'grade') renderGrade(); toast(`Saved ${S.rosters.length} class${S.rosters.length === 1 ? '' : 'es'}`, 'success');
+  const was = new Map(S.rosters.map(x => [x.id, x.name]));
+  S.rosters = r.map(x => Object.assign(x, {name:x.name || 'Untitled class'}));
+  S.rosters.forEach(x => { if (was.has(x.id)) rosterRenamed(was.get(x.id), x.name); }); saveSoon(); if (S.ui.ws === 'grade') renderGrade(); toast(`Saved ${S.rosters.length} class${S.rosters.length === 1 ? '' : 'es'}`, 'success');
 }
 function rosterParse(text){ const students = [], ids = {};
   String(text).split(/\r?\n/).forEach(line => { let l = line.trim(); if (!l) return; let id = '';
@@ -2707,7 +2730,7 @@ function rosterParse(text){ const students = [], ids = {};
     else { const m = l.match(/^(.*?)[,;]\s*([^,;\s]*(@[^,;\s]+|\d{3,}[^,;\s]*))$/); if (m){ l = m[1].trim(); id = m[2].trim(); } }
     if (!l) return; students.push(l); if (id) ids[l.toLowerCase()] = id; });
   return {students, ids}; }
-const rosterBox = r => `<div class="ro-box boxrow" data-id="${esc(r.id)}"><div class="flex gap-2 items-end"><label class="fld flex-1"><span class="fld-l">Class name</span><input class="inp ro-name" value="${esc(r.name)}" placeholder="e.g. Period 3"></label><button class="btn icon ghost ro-del" aria-label="Delete class" title="Delete class">✕</button></div><label class="fld"><span class="fld-l">Students (one per line; add an ID or email after a comma if you like)</span><textarea class="inp ro-st" rows="5" placeholder="Ava Chen, 104233">${esc(r.students.map(n => { const id = (r.ids || {})[n.toLowerCase()]; return id ? `${n}, ${id}` : n; }).join('\n'))}</textarea></label></div>`;
+const rosterBox = r => `<div class="ro-box boxrow" data-id="${esc(r.id)}"${r.pre ? ' data-pre="1"' : ''}><div class="flex gap-2 items-end"><label class="fld flex-1"><span class="fld-l">Class name</span><input class="inp ro-name" value="${esc(r.name)}" placeholder="e.g. Period 3"></label><button class="btn icon ghost ro-del" aria-label="Delete class" title="Delete class">✕</button></div><label class="fld"><span class="fld-l">Students (one per line; add an ID or email after a comma if you like)</span><textarea class="inp ro-st" rows="5" placeholder="Ava Chen, 104233">${esc(r.students.map(n => { const id = (r.ids || {})[n.toLowerCase()]; return id ? `${n}, ${id}` : n; }).join('\n'))}</textarea></label></div>`;
 const gHowtoHTML = () => `<div class="grid gap-1 mt-2"><span class="help">Multiple choice: a letter. Multiple select: letters (AC). True/false: T or F. Numbers: the value, with parts separated by “;”. Fill-in and labels: words separated by “;”. Matching and ranking: letters in order. Short answer: points earned.</span><span class="help">Cells turn green (right), yellow (partial) or red (wrong). The ✓ button opens the rubric so you can tick the steps a student earned.</span></div>`;
 Object.assign(ACT, {
   'g-howto':() => modal({title:'How to type answers', wide:true, body:gHowtoHTML(), actions:[{label:'Close', kind:'primary', value:null}]}),
@@ -3327,7 +3350,9 @@ function healthHTML(){
 
 /* ---------- Students: profiles and score reports ---------- */
 const MASTERY = x => x >= 0.8 ? ['Mastered', 'hi'] : x >= 0.6 ? ['Developing', 'mid'] : ['Needs support', 'lo'];
-function dataFilter(){ const fy = S.ui.dyear || '', fc = S.ui.dclass || '', fk = S.ui.dcourse || '', pc = S.meta.perCourse || {}; return r => (!fy || r.year === fy) && (!fc || r.cls === fc) && (!fk || pc[r.cls] === fk); }
+// A class's course: its own entry, else the course of the period it belongs to ("P3 Honors" is Period 3)
+function classCourse(cls, pc){ if (pc[cls]) return pc[cls]; const m = String(cls || '').trim().match(/^(?:period|per\.?|p)?\s*(\d+[a-z]?)(?![0-9a-z])/i); return m ? pc['Period ' + m[1]] || '' : ''; }
+function dataFilter(){ const fy = S.ui.dyear || '', fc = S.ui.dclass || '', fk = S.ui.dcourse || '', pc = S.meta.perCourse || {}; return r => (!fy || r.year === fy) && (!fc || r.cls === fc) && (!fk || classCourse(r.cls, pc) === fk); }
 const foldFilters = (inner, n) => `<details class="qfilters" data-fold="data"${S.ui.dfOpen ? ' open' : ''}><summary><span>Filters</span><span class="qf-count">${n || ''}</span>${n ? '<button class="underline text-[12.5px] ml-auto" data-act="data-clear-filters" style="font-weight:500">Clear</button>' : ''}</summary><div class="grid gap-2 pt-2">${inner}</div></details>`;
 document.addEventListener('toggle', e => { const d = e.target; if (d && d.matches && d.matches('details[data-fold="data"]')){ S.ui.dfOpen = d.open; saveSoon(); } }, true);
 ACT['data-clear-filters'] = () => { ['dyear', 'dclass', 'dcourse', 'dtopic', 'dlevel', 'dverdict'].forEach(k => { S.ui[k] = ''; }); S.ui.dshow = 'graded'; saveSoon(); renderData(); };
