@@ -493,6 +493,23 @@ select.inp{padding-right:28px}
 .ref-block li{margin:.12em 0;break-inside:avoid}
 .ref-block li .tx{white-space:normal}
 .ktab{width:100%;border-collapse:collapse;margin-top:.6em}
+.mkey .mk-head{border-bottom:1.5px solid var(--acc);padding-bottom:.4em;margin-bottom:.6em}
+.mkey .mk-t{font-size:1.35em;font-weight:700}.mkey .mk-s{font-weight:600;margin-top:.1em}
+.mkey .mk-how{font-size:.85em;color:#475569;margin:.3em 0 0}
+.mkey .mk-q{break-inside:avoid;margin:.2em 0 .9em}
+.mkey .mk-qh{display:flex;flex-wrap:wrap;gap:.35em;align-items:baseline;font-weight:700}
+.mkey .mk-p{margin-left:auto;font-weight:600}.mkey .mk-only{font-weight:400;font-size:.8em;color:#92400e}
+.mkey .mk-rub{display:flex;flex-wrap:wrap;gap:.25em .9em;font-size:.82em;color:#334155;margin:.15em 0 .25em}
+.mkey .mk-rub .mk-st b{color:#000}
+.mkey .mk-same{margin:.15em 0;font-size:.92em}.mkey .mk-same-t{font-size:.78em;color:#64748b;margin-left:.3em}
+.mkey .mk-tab{width:100%;border-collapse:collapse;font-size:.86em;margin:.2em 0}
+.mkey .mk-tab th,.mkey .mk-tab td{border-bottom:1px solid #d5dbe4;padding:.2em .4em;text-align:left;vertical-align:top}
+.mkey .mk-tab th{font-size:.9em;border-bottom:1.5px solid #94a3b8;font-weight:700}
+.mkey .mk-tab tbody tr:nth-child(even) td{background:#f5f7fa}
+.mkey .mk-c{font-weight:700;white-space:nowrap}.mkey .mk-g{color:#334155;white-space:nowrap}.mkey .mk-u{font-weight:400;font-size:.85em}
+.mkey .mk-rg{display:block;font-size:.78em;color:#64748b;white-space:nowrap}
+.mkey .mk-ft{font-size:.8em;color:#475569;margin:.2em 0 0}
+@media print{.mkey .mk-tab tbody tr:nth-child(even) td{background:#f1f3f6;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 .ktab th,.ktab td{border-bottom:1px solid #ccd2dc;padding:.35em .45em;text-align:left;vertical-align:top}
 .ktab th{font-size:.85em;border-bottom:1.5px solid var(--acc)}
 .ktab .kn{width:2.4em;font-weight:700}.ktab .kp{width:3em;text-align:right}
@@ -11730,7 +11747,7 @@ function renderCfg(){
   $('#cfg-panel').innerHTML = h;
   if (tab === 'questions') pkDockWatch();
 }
-const PRINT_SCOPES = [['exams+keys','Exams and answer keys'],['exams','Exams only'],['exams+sheets','Exams and answer sheets'],['exams+rubrics','Exams and worked rubrics'],['keys','Answer keys only'],['rubrics','Worked rubrics only'],['sheets','Answer sheets only'],['sheetkeys','Answer-sheet keys only']];
+const PRINT_SCOPES = [['exams+keys','Exams and answer keys'],['exams','Exams only'],['exams+sheets','Exams and answer sheets'],['exams+rubrics','Exams and worked rubrics'],['keys','Answer keys only'],['master','Master key only (every version on one key)'],['exams+master','Exams and one master key'],['rubrics','Worked rubrics only'],['sheets','Answer sheets only'],['sheetkeys','Answer-sheet keys only']];
 const LOOKS = [['', 'Polished', 'Clean modern layout with answer bubbles and labeled work boxes.'], ['teacher', 'Teacher-made', 'Like a test typed in Word: Times font, “_____ 1.” answer blanks, plain space for work.'], ['ap', 'AP-style', '(A)–(D) choices, boxed directions, each free-response question on its own page.']];
 function lookHTML(){
   const p = S.config.preview, v = S.config.vis;
@@ -11784,12 +11801,12 @@ function tbLevelHTML(){
 }
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
-  const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', rubric:'worked rubric'}[S.ui.view] || 'exam';
+  const viewName = {exam:'exam', sheet:'answer sheet', key:'compact key', master:'master key for every version', rubric:'worked rubric'}[S.ui.view] || 'exam';
   const printItems = [['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Chosen questions, one per page, new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]).concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []);
   $('#toolbar').innerHTML = `${typeof draftStripHTML === 'function' ? draftStripHTML() : ''}<div class="flex flex-wrap gap-2 items-center tbar">
     <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
-    <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Sheet'],['key','Key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}"${k === 'sheet' ? ' title="Answer sheet" aria-label="Answer sheet"' : ''}>${l}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Sheet'],['key','Key'],['master','Master key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}"${k === 'sheet' ? ' title="Answer sheet" aria-label="Answer sheet"' : ''}>${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
     ${tbLevelHTML()}${typeof perTabsHTML === 'function' ? perTabsHTML() : ''}
     <span class="flex gap-2 ml-auto flex-wrap items-center">
@@ -11801,7 +11818,7 @@ function renderToolbar(){
       <button class="btn sm primary" data-act="give-test" title="Save it, print it, and set up grading in one step">Give this ${esc(docName(S.config).toLowerCase())}…</button>
     </span></div>`;
 }
-const viewHTML = (v, view, editable) => view === 'sheet' ? answerSheetHTML(v, S.config, !!S.ui.sheetKey) : view === 'key' ? keyHTML(v, S.config) : view === 'rubric' ? rubricHTML(v, S.config) : examHTML(v, S.config, {editable});
+const viewHTML = (v, view, editable) => view === 'sheet' ? answerSheetHTML(v, S.config, !!S.ui.sheetKey) : view === 'key' ? keyHTML(v, S.config) : view === 'master' ? masterKeyHTML() : view === 'rubric' ? rubricHTML(v, S.config) : examHTML(v, S.config, {editable});
 function renderPreview(){
   const v = curVer(), keep = pvFocusKeep();
   const errs = S.gen.flatMap(g => g.errors.map(e => Object.assign({ver:g.letter}, e)));
@@ -12078,6 +12095,7 @@ const ACT = {
     if (sc === 'exams+rubrics' || sc === 'rubrics') h += G.map(v => rubricHTML(v, cfg)).join('');
     if (sc === 'exams+sheets' || sc === 'sheets') h += G.map(v => answerSheetHTML(v, cfg, false)).join('');
     if (sc === 'sheetkeys') h += G.map(v => answerSheetHTML(v, cfg, true)).join('');
+    if (sc === 'master' || sc === 'exams+master') h += masterKeyHTML();
     doPrint(h, G); },
 };
 async function importDialog(){
@@ -24030,6 +24048,76 @@ async function perMakeupDialog(){
   toast(fresh ? `${fresh} of ${tot} questions are ones ${P.p} didn’t see. Every number is new.` : `Every period has the same questions, so this copy has new numbers only. Give a period its own questions in Compare periods.`, fresh ? 'success' : '');
 }
 ACT['per-makeup'] = () => perMakeupDialog();
+
+/* ---------- Master key: one answer key for every version (and every period of the same course) ----------
+   Each question appears once: its rubric and any written answers, then one row per version with the givens
+   (so a paper can be matched by its numbers) and every numerical answer with the range that earns credit. */
+function mkGroups(){
+  if (S.dirty) regen();
+  const cur = S.config.period, Ps = typeof perList === 'function' ? perList() : [], P0 = cur ? Ps.find(P => P.p === cur) : null;
+  if (P0){
+    const base = clone(effectiveCfg()), skip = new Set(S.config.perSkip || []);
+    return Ps.filter(P => P.k === P0.k && (P.p === cur || !skip.has(P.p))).map(P => { const cfg = perApply(clone(base), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`;
+      return {label:P.p, cfg, rows:generateAll(S.bank, cfg).map(v => ({v, code:perCode(P, v)}))}; });
+  }
+  return [{label:'', cfg:S.config, rows:S.gen.map(v => ({v, code:v.code || v.letter}))}];
+}
+const mkBlank = p => p.kind === 'calc' && !String(p.raw && p.raw.expr || '').trim(); // an "explain" part typed as a calculation with no formula
+function mkRange(p){
+  const t = +p.tol, x = p.value; if (!(t > 0) || !isFinite(x)) return '';
+  const d = p.tolType === 'abs' ? t : Math.abs(x) * t / 100, f = v => fmtPart(Object.assign({}, p, {value:v}), true);
+  return `${f(x - d)} to ${f(x + d)}`.replace(/(^|to )-/g, '$1−');
+}
+function mkAns(p){
+  if (mkBlank(p)) return '<i>by hand</i>';
+  if (p.kind === 'short') return p.model || '<i>by hand</i>';
+  if (p.kind === 'choice') return `<b>${esc(p.plain)}</b>`;
+  const r = mkRange(p);
+  return `<b>${esc(String(p.plain).replace(/^-/, '−'))}${p.units ? ' ' + esc(p.units) : ''}</b>${r ? `<span class="mk-rg">${esc(r)}</span>` : ''}`;
+}
+function mkRubric(it){
+  if (it.boxRubric) return it.boxRubric.steps.map(st => `<span class="mk-st">${st.html} <b>${fmtNum(st.pts)}</b></span>`).join('');
+  if (it.type === 'numerical' && it.parts.length > 1 && it.parts.some(p => p.points !== '')) return it.parts.map(p => `<span class="mk-st">(${esc(p.label)}) <b>${fmtNum(+p.points || 0)}</b></span>`).join('');
+  return '';
+}
+function masterKeyHTML(){
+  const G = mkGroups(), cfg0 = G[0].cfg, all = G.flatMap(g => g.rows.map(r => Object.assign({grp:g.label}, r)));
+  const Q = new Map();
+  all.forEach(r => r.v.sections.forEach(s => s.items.forEach(it => { if (!Q.has(it.id)) Q.set(it.id, {first:it, rows:[]}); Q.get(it.id).rows.push({code:r.code, it}); })));
+  const pers = G.map(g => g.label).filter(Boolean), nv = all.length;
+  const totals = [...new Set(all.map(r => fmtNum(r.v.total)))];
+  let h = paperOpen(cfg0, 'key mkey', null);
+  h += `<div class="mk-head"><div class="mk-t">${esc(cfg0.title || 'Test')}</div><div class="mk-s">Master answer key · ${pers.length ? esc(pers.join(', ')) + ' · ' : ''}${nv} version${nv === 1 ? '' : 's'} · ${totals.join(' / ')} points</div>
+    <p class="mk-how">Find the code at the end of the student’s test, or match the given numbers, then read across. Ranges are the answers that earn full credit.</p></div>`;
+  [...Q.values()].forEach(({first, rows}) => {
+    const nums = new Map(); rows.forEach(r => { const k = String(r.it.num); nums.set(k, (nums.get(k) || []).concat(r.code)); });
+    const numTxt = nums.size === 1 ? [...nums.keys()][0] : [...nums].map(([n, cs]) => `${n} (${cs.join(', ')})`).join(' · ');
+    const pts = [...new Set(rows.map(r => fmtNum(r.it.points)))].join(' / ');
+    const every = rows.length === nv ? '' : ` <span class="mk-only">only ${rows.map(r => r.code).join(', ')}</span>`;
+    h += `<section class="mk-q"><div class="mk-qh"><span class="mk-n">${numTxt}.</span> <span class="mk-qt">${esc(first.title || '')}</span><span class="mk-p">${pts} pt${pts === '1' ? '' : 's'}</span>${every}</div>`;
+    const rub = mkRubric(first); if (rub) h += `<div class="mk-rub">${rub}</div>`;
+    if (first.type === 'numerical'){
+      const parts = first.parts, givens = solKnown(first);
+      const same = parts.map((p, i) => p.kind !== 'calc' || mkBlank(p) ? rows.every(r => r.it.parts[i] && mkAns(r.it.parts[i]) === mkAns(p)) : false);
+      parts.forEach((p, i) => { if (same[i]) h += `<p class="mk-same"><b>(${esc(p.label)})</b> ${mkAns(p)}${p.kind === 'short' || mkBlank(p) ? ` <span class="mk-same-t">same on every version</span>` : ''}</p>`; });
+      const cols = parts.map((p, i) => same[i] ? -1 : i).filter(i => i >= 0);
+      if (cols.length){
+        h += `<table class="mk-tab"><thead><tr><th>Code</th>${givens.map(g => `<th class="mk-g">${symHTML(g.sym || g.name)}${g.unit ? ` <span class="mk-u">(${esc(g.unit)})</span>` : ''}</th>`).join('')}${cols.map(i => `<th>(${esc(parts[i].label)})</th>`).join('')}</tr></thead><tbody>`;
+        rows.forEach(r => { const it = r.it, vs = new Map((it.vars || []).map(v => [v.name, v]));
+          h += `<tr><td class="mk-c">${esc(r.code)}</td>${givens.map(g => { const v = vs.get(g.name); return `<td class="mk-g">${v ? fmtNum(v.value, v.d) : '—'}</td>`; }).join('')}${cols.map(i => `<td>${it.parts[i] ? mkAns(it.parts[i]) : '—'}</td>`).join('')}</tr>`; });
+        h += `</tbody></table>`;
+      }
+      const ft = parts.filter(p => p.kind === 'calc' && /\bans_[A-Za-z0-9]+/.test(String(p.raw && p.raw.expr || '')));
+      if (ft.length) h += `<p class="mk-ft">Carry-through: ${ft.map(p => { const from = [...new Set(String(p.raw.expr).match(/\bans_([A-Za-z0-9]+)/g).map(x => x.slice(4)))]; return `(${esc(p.label)}) uses (${from.map(esc).join('), (')})`; }).join('; ')}. If an earlier answer is wrong, give full credit for correct work with the student’s own value.</p>`;
+    } else {
+      const ans = rows.map(r => ({code:r.code, a:keyAnswer(r.it)}));
+      if (ans.every(x => x.a === ans[0].a)) h += `<p class="mk-same">${ans[0].a} <span class="mk-same-t">same on every version</span></p>`;
+      else h += `<table class="mk-tab"><tbody>${ans.map(x => `<tr><td class="mk-c">${esc(x.code)}</td><td>${x.a}</td></tr>`).join('')}</tbody></table>`;
+    }
+    h += `</section>`;
+  });
+  return h + `</div>`;
+}
 
 /* ---------- Tweaked versions of a question ----------
    A tweak is the same question with one thing changed, so periods of a course can't pass answers along:

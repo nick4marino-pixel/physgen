@@ -962,3 +962,73 @@ async function perMakeupDialog(){
   toast(fresh ? `${fresh} of ${tot} questions are ones ${P.p} didn’t see. Every number is new.` : `Every period has the same questions, so this copy has new numbers only. Give a period its own questions in Compare periods.`, fresh ? 'success' : '');
 }
 ACT['per-makeup'] = () => perMakeupDialog();
+
+/* ---------- Master key: one answer key for every version (and every period of the same course) ----------
+   Each question appears once: its rubric and any written answers, then one row per version with the givens
+   (so a paper can be matched by its numbers) and every numerical answer with the range that earns credit. */
+function mkGroups(){
+  if (S.dirty) regen();
+  const cur = S.config.period, Ps = typeof perList === 'function' ? perList() : [], P0 = cur ? Ps.find(P => P.p === cur) : null;
+  if (P0){
+    const base = clone(effectiveCfg()), skip = new Set(S.config.perSkip || []);
+    return Ps.filter(P => P.k === P0.k && (P.p === cur || !skip.has(P.p))).map(P => { const cfg = perApply(clone(base), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`;
+      return {label:P.p, cfg, rows:generateAll(S.bank, cfg).map(v => ({v, code:perCode(P, v)}))}; });
+  }
+  return [{label:'', cfg:S.config, rows:S.gen.map(v => ({v, code:v.code || v.letter}))}];
+}
+const mkBlank = p => p.kind === 'calc' && !String(p.raw && p.raw.expr || '').trim(); // an "explain" part typed as a calculation with no formula
+function mkRange(p){
+  const t = +p.tol, x = p.value; if (!(t > 0) || !isFinite(x)) return '';
+  const d = p.tolType === 'abs' ? t : Math.abs(x) * t / 100, f = v => fmtPart(Object.assign({}, p, {value:v}), true);
+  return `${f(x - d)} to ${f(x + d)}`.replace(/(^|to )-/g, '$1−');
+}
+function mkAns(p){
+  if (mkBlank(p)) return '<i>by hand</i>';
+  if (p.kind === 'short') return p.model || '<i>by hand</i>';
+  if (p.kind === 'choice') return `<b>${esc(p.plain)}</b>`;
+  const r = mkRange(p);
+  return `<b>${esc(String(p.plain).replace(/^-/, '−'))}${p.units ? ' ' + esc(p.units) : ''}</b>${r ? `<span class="mk-rg">${esc(r)}</span>` : ''}`;
+}
+function mkRubric(it){
+  if (it.boxRubric) return it.boxRubric.steps.map(st => `<span class="mk-st">${st.html} <b>${fmtNum(st.pts)}</b></span>`).join('');
+  if (it.type === 'numerical' && it.parts.length > 1 && it.parts.some(p => p.points !== '')) return it.parts.map(p => `<span class="mk-st">(${esc(p.label)}) <b>${fmtNum(+p.points || 0)}</b></span>`).join('');
+  return '';
+}
+function masterKeyHTML(){
+  const G = mkGroups(), cfg0 = G[0].cfg, all = G.flatMap(g => g.rows.map(r => Object.assign({grp:g.label}, r)));
+  const Q = new Map();
+  all.forEach(r => r.v.sections.forEach(s => s.items.forEach(it => { if (!Q.has(it.id)) Q.set(it.id, {first:it, rows:[]}); Q.get(it.id).rows.push({code:r.code, it}); })));
+  const pers = G.map(g => g.label).filter(Boolean), nv = all.length;
+  const totals = [...new Set(all.map(r => fmtNum(r.v.total)))];
+  let h = paperOpen(cfg0, 'key mkey', null);
+  h += `<div class="mk-head"><div class="mk-t">${esc(cfg0.title || 'Test')}</div><div class="mk-s">Master answer key · ${pers.length ? esc(pers.join(', ')) + ' · ' : ''}${nv} version${nv === 1 ? '' : 's'} · ${totals.join(' / ')} points</div>
+    <p class="mk-how">Find the code at the end of the student’s test, or match the given numbers, then read across. Ranges are the answers that earn full credit.</p></div>`;
+  [...Q.values()].forEach(({first, rows}) => {
+    const nums = new Map(); rows.forEach(r => { const k = String(r.it.num); nums.set(k, (nums.get(k) || []).concat(r.code)); });
+    const numTxt = nums.size === 1 ? [...nums.keys()][0] : [...nums].map(([n, cs]) => `${n} (${cs.join(', ')})`).join(' · ');
+    const pts = [...new Set(rows.map(r => fmtNum(r.it.points)))].join(' / ');
+    const every = rows.length === nv ? '' : ` <span class="mk-only">only ${rows.map(r => r.code).join(', ')}</span>`;
+    h += `<section class="mk-q"><div class="mk-qh"><span class="mk-n">${numTxt}.</span> <span class="mk-qt">${esc(first.title || '')}</span><span class="mk-p">${pts} pt${pts === '1' ? '' : 's'}</span>${every}</div>`;
+    const rub = mkRubric(first); if (rub) h += `<div class="mk-rub">${rub}</div>`;
+    if (first.type === 'numerical'){
+      const parts = first.parts, givens = solKnown(first);
+      const same = parts.map((p, i) => p.kind !== 'calc' || mkBlank(p) ? rows.every(r => r.it.parts[i] && mkAns(r.it.parts[i]) === mkAns(p)) : false);
+      parts.forEach((p, i) => { if (same[i]) h += `<p class="mk-same"><b>(${esc(p.label)})</b> ${mkAns(p)}${p.kind === 'short' || mkBlank(p) ? ` <span class="mk-same-t">same on every version</span>` : ''}</p>`; });
+      const cols = parts.map((p, i) => same[i] ? -1 : i).filter(i => i >= 0);
+      if (cols.length){
+        h += `<table class="mk-tab"><thead><tr><th>Code</th>${givens.map(g => `<th class="mk-g">${symHTML(g.sym || g.name)}${g.unit ? ` <span class="mk-u">(${esc(g.unit)})</span>` : ''}</th>`).join('')}${cols.map(i => `<th>(${esc(parts[i].label)})</th>`).join('')}</tr></thead><tbody>`;
+        rows.forEach(r => { const it = r.it, vs = new Map((it.vars || []).map(v => [v.name, v]));
+          h += `<tr><td class="mk-c">${esc(r.code)}</td>${givens.map(g => { const v = vs.get(g.name); return `<td class="mk-g">${v ? fmtNum(v.value, v.d) : '—'}</td>`; }).join('')}${cols.map(i => `<td>${it.parts[i] ? mkAns(it.parts[i]) : '—'}</td>`).join('')}</tr>`; });
+        h += `</tbody></table>`;
+      }
+      const ft = parts.filter(p => p.kind === 'calc' && /\bans_[A-Za-z0-9]+/.test(String(p.raw && p.raw.expr || '')));
+      if (ft.length) h += `<p class="mk-ft">Carry-through: ${ft.map(p => { const from = [...new Set(String(p.raw.expr).match(/\bans_([A-Za-z0-9]+)/g).map(x => x.slice(4)))]; return `(${esc(p.label)}) uses (${from.map(esc).join('), (')})`; }).join('; ')}. If an earlier answer is wrong, give full credit for correct work with the student’s own value.</p>`;
+    } else {
+      const ans = rows.map(r => ({code:r.code, a:keyAnswer(r.it)}));
+      if (ans.every(x => x.a === ans[0].a)) h += `<p class="mk-same">${ans[0].a} <span class="mk-same-t">same on every version</span></p>`;
+      else h += `<table class="mk-tab"><tbody>${ans.map(x => `<tr><td class="mk-c">${esc(x.code)}</td><td>${x.a}</td></tr>`).join('')}</tbody></table>`;
+    }
+    h += `</section>`;
+  });
+  return h + `</div>`;
+}
