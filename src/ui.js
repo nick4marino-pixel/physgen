@@ -103,6 +103,7 @@ function defaultConfig(bank, bare){
     footer:{show:true, text:'', pageNumbers:true},
     ref:{on:true, position:'end', blocks:{constants:true, kinematics:true, forces:true, energy:true, momentum:false, circuits:false, rotation:false}, edits:{}, custom:[], note:''},
     preview:defaultPreview(), vis:defaultVis(), levelSet:defaultLevels(), courseLevel:'',
+    ptsR:1, // scaled points round to whole points (0: a test saved before that keeps its exact shares, see ptsFit)
   };
   return !bare && S.house ? deepMerge(c, S.house) : c;
 }
@@ -1839,13 +1840,13 @@ async function gradebookDialog(){
 }
 async function rubricDialog(ri, num){
   const v = gradeVer(), bk = gradeBook(), st = bk.students[ri], it = gradeItems(v).find(x => x.num === num); if (!st || !it) return;
-  let steps = it.boxRubric ? it.boxRubric.steps.map(x => ({html:x.html, pts:x.pts})) : it.rubric.length ? it.rubric.map(x => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts})) : it.type === 'numerical' ? it.parts.map((p, i) => ({html:`(${esc(p.label)}) ${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')}`, pts:Math.round(partShare(it)[i] * 100) / 100})) : [];
+  let steps = it.boxRubric ? it.boxRubric.steps.map(x => ({html:x.html, pts:x.pts})) : it.rubric.length ? it.rubric.map(x => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts})) : it.type === 'numerical' ? it.parts.map((p, i) => ({html:`(${esc(p.label)}) ${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')}`, pts:partPts(it)[i]})) : [];
   // a part printed with step-by-step boxes is scored by its steps, the same ones Grade papers uses. A paper scored before
   // work steps counted keeps its old rows: Grade papers' record says which parts, and ticks saved here have one per row.
   let had = st.steps[num] || [];
   if (typeof bxSteps === 'function' && !it.boxRubric && !it.rubric.length && it.type === 'numerical'){
     const rec = st.bx && isObj(st.bx[num]) ? bxGet(st, it) : null, lay = rec || (had.length && had.length === bxSteps(it, true).length ? true : null), bs = bxSteps(it, lay); if (rec) had = (st.steps || {})[num] || []; if (bs.some(x => x.work)) steps = bs.map(x => { const p = it.parts[x.pi]; return {html:`(${esc(p.label)}) ${x.only ? (p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')) : esc(x.label)}`, pts:x.pts}; }); }
-  const sum = steps.reduce((a, x) => a + x.pts, 0); if (sum && Math.abs(sum - it.points) > 1e-9) steps = steps.map(x => Object.assign(x, {pts:Math.round(x.pts * it.points / sum * 100) / 100}));
+  const sum = steps.reduce((a, x) => a + x.pts, 0); if (sum && Math.abs(sum - it.points) > 1e-9){ const sh = ptsFit(it.ptsOld, it.points, steps.map(x => x.pts)); steps = steps.map((x, i) => Object.assign(x, {pts:sh[i]})); }
   const r = await modal({title:`${st.name || 'Student'}, question ${num}`,
     body:`<p class="help">${esc(it.title)} · worth ${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}. Tick what the student earned.</p>${steps.length ? `<div class="grid gap-1">${steps.map((x, i) => `<label class="tog items-start"><input type="checkbox" class="rd-c" data-pts="${x.pts}"${had[i] ? ' checked' : ''}><span class="flex-1">${x.html}</span><b>${fmtNum(x.pts)}</b></label>`).join('')}</div>` : ''}<label class="fld mt-3"><span class="fld-l">Or type the points</span><input class="inp" type="number" step="any" min="0" max="${it.points}" id="rd-pts" value="${st.over[num] ?? ''}"></label>`,
     onOpen:root => { $$('.rd-c', root).forEach(c => c.addEventListener('change', () => { $('#rd-pts', root).value = $$('.rd-c', root).filter(x => x.checked).reduce((a, x) => a + (+x.dataset.pts), 0); })); },
@@ -3798,6 +3799,11 @@ function init(){
   if (!S.meta.gAsis){ S.history.forEach(e => { if (e && e.config && e.config.g == null) e.config.g = 'asis'; });
     if (raw.g == null && Object.keys(raw).length){ const ui0 = load(LS.ui, {}) || {}; if (ui0.libId && S.history.some(e => e.id === ui0.libId)) raw.g = 'asis'; }
     S.meta.gAsis = 1; if (S.history.length || raw.g) saveSoon(); }
+  // Tests saved before scaled points were rounded keep their exact part and step points, so saved grades score the same
+  if (!S.meta.ptsAsis){ S.history.forEach(e => { if (e && e.config && e.config.ptsR == null) e.config.ptsR = 0; });
+    if (raw.ptsR == null && Object.keys(raw).length){ const ui0 = load(LS.ui, {}) || {}, sd = String(raw.seed || '');
+      if ((ui0.libId && S.history.some(e => e.id === ui0.libId)) || Object.keys(S.grades).some(k => k.startsWith(sd + '|') && ((S.grades[k] || {}).students || []).length)) raw.ptsR = 0; }
+    S.meta.ptsAsis = 1; if (S.history.length || raw.ptsR === 0) saveSoon(); }
   S.config = deepMerge(defaultConfig(S.bank, Object.keys(raw).length > 0), raw);
   S.config.boxes = (S.config.boxes || []).map(normBox);
   const pr = load(LS.presets, null);

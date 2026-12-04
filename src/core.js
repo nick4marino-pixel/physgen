@@ -886,15 +886,43 @@ function boxRubricOf(inst, cfg){
   const total = Math.round(steps.reduce((a, r) => a + r.pts, 0) * 100) / 100;
   return {steps, total, byPart:rows.some(r => r.pi >= 0) ? parts.map((p, i) => Math.round(steps.filter(r => r.pi === i).reduce((a, r) => a + r.pts, 0) * 100) / 100) : null};
 }
+/* Split a total over shares so the pieces add to the total exactly. A split that already lands on half points stays as it is
+   (equal parts stay equal: 5 over two parts is 2.5 + 2.5). Otherwise whole points where every share gets at least one,
+   then half points, then quarters; when there are more shares than quarter points, hundredths (2 over ten steps is 0.2 each).
+   Largest remainder, so a question of 5 over three parts reads 2 + 2 + 1, never 1.67 + 1.67 + 1.67. No piece is 0 unless its share is 0. */
+function ptsRound(total, w){
+  const n = (w || []).length, T = +total || 0; if (!n) return [];
+  const ww = w.map(x => isFinite(+x) && +x > 0 ? +x : 0), W = ww.reduce((a, x) => a + x, 0), raw = ww.map(x => W > 0 ? T * x / W : T / n);
+  const on = (x, u) => Math.abs(x / u - Math.round(x / u)) < 1e-9, pos = raw.filter(x => x > 0).length;
+  if (raw.every(x => on(x, 0.5))) return raw.map(x => Math.round(x * 100) / 100);
+  const split = u => { const U = Math.round(T / u), base = raw.map(x => Math.floor(x / u + 1e-9));
+    let left = U - base.reduce((a, x) => a + x, 0);
+    raw.map((x, i) => [x / u - base[i], i]).sort((a, b) => b[0] - a[0] || a[1] - b[1]).forEach(([, i]) => { if (left > 0){ base[i]++; left--; } });
+    for (let k = 0; k < n; k++){ const z = base.findIndex((x, i) => x === 0 && raw[i] > 0); if (z < 0) break; const m = base.indexOf(Math.max(...base)); if (base[m] < 2) break; base[m]--; base[z]++; }
+    return base.map(x => Math.round(x * u * 100) / 100); };
+  const u = [1, 0.5, 0.25].find(u => on(T, u) && Math.round(T / u) >= pos && raw.every(x => x >= 0.75 * u || x === 0)) || [0.5, 0.25, 0.01].find(u => on(T, u) && Math.round(T / u) >= pos) || 0.01;
+  const out = split(u), fair = o => ww.every((x, i) => ww.every((y, j) => x !== y || o[i] === o[j]));
+  // equal parts get equal points: when whole points can't do that and half points can, use half points (2.4 + 1.2 + 2.4 reads 2.5 + 1 + 2.5)
+  if (u === 1 && !fair(out) && on(T, 0.5)){ const h = split(0.5); if (fair(h)) return h; }
+  return out;
+}
+/* Tests saved before points were rounded (cfg.ptsR === 0, set once when PhysGen updates) keep the exact shares they were printed
+   and graded with (2.4 + 1.2 + 2.4), so their saved grades score the same. */
+function ptsFit(old, total, w){
+  if (!old) return ptsRound(total, w);
+  const ww = w.map(x => +x || 0), W = ww.reduce((a, x) => a + x, 0);
+  return ww.map(x => Math.round((W > 0 ? x * total / W : total / ww.length) * 100) / 100);
+}
 // A question's points set for this test: box points win, then points typed on the preview, then the section's points. Its parts show their share.
 function ptsSet(inst, cfg, sec){
+  if (cfg && cfg.ptsR === 0) inst.ptsOld = true;
   if (sec && sec.pts !== '' && sec.pts != null && +sec.pts > 0) inst.points = +sec.pts;
   const pq = cfg && cfg.ptsQ && (cfg.ptsQ[inst.id] ?? (inst.srcId ? cfg.ptsQ[inst.srcId] : undefined)); if (pq !== '' && pq != null && isFinite(+pq) && +pq >= 0) inst.points = Math.round(+pq * 100) / 100;
   if (inst.boxRubric) inst.points = inst.boxRubric.total;
   if (inst.type !== 'numerical' || !inst.parts || !inst.parts.length) return inst;
   if (inst.boxRubric && inst.boxRubric.byPart){ inst.parts.forEach((p, i) => { p.points = inst.boxRubric.byPart[i]; }); return inst; }
   const sum = inst.parts.reduce((a, p) => a + (p.points === '' ? 0 : +p.points), 0);
-  if (inst.parts.every(p => p.points !== '') && sum > 0 && Math.abs(sum - inst.points) > 1e-9) inst.parts.forEach(p => { p.points = Math.round(p.points * inst.points / sum * 100) / 100; });
+  if (inst.parts.every(p => p.points !== '') && sum > 0 && Math.abs(sum - inst.points) > 1e-9){ const sh = ptsFit(inst.ptsOld, inst.points, inst.parts.map(p => +p.points)); inst.parts.forEach((p, i) => { p.points = sh[i]; }); }
   return inst;
 }
 
@@ -1517,6 +1545,12 @@ const lettersIn = s => String(s ?? '').toUpperCase().replace(/[^A-Z]/g, '').spli
 function partShare(it){
   const n = it.parts.length, sum = it.parts.reduce((a, p) => a + (p.points === '' ? 0 : +p.points), 0);
   return it.parts.map(p => it.parts.every(x => x.points !== '') && sum > 0 ? +p.points * it.points / sum : it.points / n);
+}
+// Each part's points as they print and are box graded: the parts' own points when they add to the question, else the question's points split in whole points
+function partPts(it){
+  const ps = it.parts || [], own = ps.map(p => p.points === '' ? NaN : +p.points);
+  if (ps.length && own.every(x => isFinite(x) && x >= 0) && Math.abs(own.reduce((a, x) => a + x, 0) - it.points) < 1e-6) return own;
+  return it.ptsOld ? partShare(it).map(x => Math.round(x * 100) / 100) : ptsRound(it.points, partShare(it));
 }
 function withinTol(p, x){
   if (!isFinite(x) || !isFinite(p.value)) return false;

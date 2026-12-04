@@ -43,8 +43,8 @@ function bxSteps(it, lay){
   if (it.boxRubric) steps = it.boxRubric.steps.map(x => ({html:x.html, pts:+x.pts || 0, pi:x.pi, key:`${x.pi}:b.${x.k}`}));
   else if (it.rubric && it.rubric.length) steps = it.rubric.map((x, i) => ({html:x.html, pts:x.pts === '' ? 0 : +x.pts, pi:-1, key:`-1:r${i}`}));
   else if (it.type === 'numerical' && it.parts && it.parts.length){
-    const share = partShare(it), boxes = bxPartBoxes(it);
-    steps = it.parts.flatMap((p, i) => { const P = bxR2(share[i]), W = legacy || oldParts.includes(i) ? null : bxWorkOf(p, boxes[i]);
+    const share = partPts(it), boxes = bxPartBoxes(it);
+    steps = it.parts.flatMap((p, i) => { const P = share[i], W = legacy || oldParts.includes(i) ? null : bxWorkOf(p, boxes[i]);
       if (!W) return [{html:`(${esc(p.label)}) Answer`, pts:P, pi:i, only:true, key:`${i}:ans`}];
       const L = W.groups.map(g => ({html:esc(g.label), pts:0, pi:i, kind:g.kind, work:true, key:`${i}:${g.key}`})).concat({html:`(${esc(p.label)}) ${esc(W.ans)}`, pts:0, pi:i, only:true, kind:'Final answer and units', key:`${i}:ans`});
       bxSplitPts(it, L, P).forEach((x, j) => { L[j].pts = x; });
@@ -52,8 +52,8 @@ function bxSteps(it, lay){
   }
   else steps = [{html:'Whole question', pts:+it.points || 0, pi:-1, key:'-1:w', kind:'Whole question'}];
   const sum = steps.reduce((a, x) => a + x.pts, 0);
-  if (sum > 0 && Math.abs(sum - it.points) > 1e-9) steps.forEach(x => { x.pts = bxR2(x.pts * it.points / sum); });
-  if (!(sum > 0) && steps.length) steps.forEach(x => { x.pts = bxR2(it.points / steps.length); });
+  // steps that don't add to the question's points are scaled in whole points (half points for small steps), adding to it exactly
+  if (steps.length && Math.abs(sum - it.points) > 1e-9){ const sh = ptsFit(it.ptsOld, it.points, sum > 0 ? steps.map(x => x.pts) : steps.map(() => 1)); steps.forEach((x, i) => { x.pts = sh[i]; }); }
   steps.forEach(x => { x.label = bxTxt(x.html).replace(/^\([a-z]\)\s*/i, '');
     const p = x.pi >= 0 && it.parts ? it.parts[x.pi] : null;
     x.fin = !!(p && p.kind === 'calc' && isFinite(p.value) && (x.only || /final|answer/i.test(x.label))); });
@@ -85,6 +85,7 @@ function bxSplitPts(it, L, P){
   const mine = bxSplitOf(it), have = mine && L.every(x => isFinite(+mine[x.key]) && +mine[x.key] >= 0) ? L.map(x => +mine[x.key]) : null;
   if (have){ const t = have.reduce((a, x) => a + x, 0);
     if (Math.abs(t - P) < 0.005) return have;
+    if (t > 0 && !it.ptsOld) return ptsRound(P, have);
     if (t > 0){ const out = have.map(x => bxR2(x * P / t)), ai = L.length - 1; out[ai] = bxR2(P - out.slice(0, ai).reduce((a, x) => a + x, 0)); if (out[ai] >= 0) return out; } }
   const n = L.length, u = [0.5, 0.25].find(u => Math.abs(P / u - Math.round(P / u)) < 1e-9 && P / u >= n) || 0.01, units = Math.round(P / u);
   const each = Math.floor(units / n), out = L.map(() => each); let left = units - each * n;
@@ -418,8 +419,11 @@ function bxAuto(pi, val){
 function bxWhy(i, k){
   const it = bxItem(), st = BX.cur.st, r = bxRec(st, it), x = bxSteps(it, r)[i], R = bxReasons(it)[k]; if (!x || !R) return;
   const why = (r.why[i] || []).slice(), at = why.indexOf(R.t), base = r.s[i] != null ? +r.s[i] : x.pts;
-  if (at >= 0){ why.splice(at, 1); bxSet(st, it, i, Math.min(x.pts, base + R.p), why); }
-  else { why.push(R.t); bxSet(st, it, i, Math.max(0, base - R.p), why); }
+  // a reason takes off exactly its points. Only a crumb left over (under a tenth of a point, and under half the reason) goes to 0:
+  // a 0.55 box less 0.5 is 0, never 0.05. Putting the reason back that leaves only such a crumb off gives the full box back.
+  const crumb = Math.min(0.1, R.p / 2) - 1e-9;
+  if (at >= 0){ why.splice(at, 1); const up = bxR2(base + R.p); bxSet(st, it, i, x.pts - up < crumb ? x.pts : Math.min(x.pts, up), why); }
+  else { why.push(R.t); const dn = bxR2(base - R.p); bxSet(st, it, i, dn < crumb ? 0 : dn, why); }
   BX.box = i; bxRender(); bxFocus();
 }
 async function bxEditReasons(){
@@ -447,9 +451,9 @@ function bxToSteps(){
 }
 // Points for each work step of a question (for this test). Each part's steps must add to the part's points, so the test's total stays the same.
 async function bxEditSplit(){
-  const it = bxItem(), steps = bxSteps(it), share = partShare(it), pis = [...new Set(steps.filter(x => x.work).map(x => x.pi))];
+  const it = bxItem(), steps = bxSteps(it), share = partPts(it), pis = [...new Set(steps.filter(x => x.work).map(x => x.pi))];
   if (!pis.length) return;
-  const body = `<p class="help">Points for each step on this test, for every version and period. Each part’s steps must add to its points.</p>${pis.map(pi => { const p = it.parts[pi], P = bxR2(share[pi]);
+  const body = `<p class="help">Points for each step on this test, for every version and period. Each part’s steps must add to its points.</p>${pis.map(pi => { const p = it.parts[pi], P = share[pi];
     return `<fieldset class="fld bx-sp-p" data-pi="${pi}" data-tot="${P}"><legend class="fld-l">${it.parts.length > 1 ? `Part (${esc(p.label)}), ` : ''}${fmtNum(P)} pt${P === 1 ? '' : 's'}</legend>${steps.filter(x => x.pi === pi).map(x => `<label class="tog" style="justify-content:space-between"><span>${esc(x.label)}</span><input class="inp bx-sp-n" data-key="${esc(x.key)}" type="number" min="0" step="0.25" inputmode="decimal" value="${x.pts}" style="width:6rem" aria-label="Points for ${esc(x.label)}"></label>`).join('')}<p class="help m-0 bx-sp-sum"></p></fieldset>`; }).join('')}`;
   const sums = root => $$('.bx-sp-p', root).map(f => { const t = $$('.bx-sp-n', f).reduce((a, i) => a + (parseNum(i.value) || 0), 0), P = +f.dataset.tot, ok = Math.abs(t - P) < 0.005;
     $('.bx-sp-sum', f).textContent = ok ? `Adds to ${fmtNum(P)}` : `Adds to ${fmtNum(bxR2(t))}, should be ${fmtNum(P)}`; $('.bx-sp-sum', f).style.color = ok ? '' : '#b91c1c'; return ok; });
