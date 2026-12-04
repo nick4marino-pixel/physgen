@@ -1247,7 +1247,7 @@ function paperOpen(cfg, extra, ver){
   const style = `--pw:${land ? h : w};--ph:${land ? w : h};--pm:${MARGINS[L.margins] || MARGINS.normal}in;--pf:${FONTS[p.font] || FONTS['Crimson Pro']};--ps:${scale / 100};--plh:${+p.lineHeight || 1.45};--sf:${sf};--acc:${contrast ? '#000' : (ACCENTS[p.accent] || ACCENTS.cobalt)}`;
   const fx = ` ss-${esc(p.secStyle || 'line')} sc-${esc(p.secColor || 'accent')} sa-${esc(p.secAlign || 'left')} si-${esc(p.secInst || 'italic')} hr-${esc(p.headRule || 'on')} qr-${esc(p.qRule || 'none')} qn-${esc(p.qNum || 'dot')}`;
   const lk = p.look === 'teacher' || p.look === 'ap' ? ' look-' + p.look : '';
-  return `<div class="paper sp-${esc(L.spacing || 'normal')}${lk}${(cfg.vis || {}).noUnits !== false ? ' no-pu' : ''}${fx}${contrast ? ' hc' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}" data-pg="${esc(String(ver.code || ver.letter).replace(/[^A-Za-z0-9]/g, ''))}"` : ''} style="${style}">`;
+  return `<div class="paper sp-${esc(L.spacing || 'normal')}${lk}${(cfg.vis || {}).noUnits !== false ? ' no-pu' : ''}${fx}${contrast ? ' hc' : ''}${p.figBW ? ' fig-bw' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}" data-pg="${esc(String(ver.code || ver.letter).replace(/[^A-Za-z0-9]/g, ''))}"` : ''} style="${style}">`;
 }
 function verLastOn(cfg){ const V = cfg.vis || {}; return !!V.version && V.verAt !== 'foot' && V.verAt !== 'title'; } // student copies show the version once, after the last question
 function footerText(ver, cfg){

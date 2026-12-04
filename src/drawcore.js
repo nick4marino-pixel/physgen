@@ -66,8 +66,11 @@ function drawVecHead(el, ctx, depth = 0){
   return [x + L * Math.cos(A), y - L * Math.sin(A), L, A, x, y];
 }
 function drawLabel(el, x, y, ctx, anchor = 'middle', dflt = 16){
-  if (!String(el.label ?? '').trim()) return '';
   const fs = drawNum(el.lfs, dflt);
+  if (el.lblank && !(ctx && ctx.mode === 'key')){ // a blank for students to fill in (the key shows the label)
+    const w = Math.max(fs * 2.2, String(el.label || '').length * fs * 0.5), x0 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
+    return `<line x1="${DR(x0)}" y1="${DR(y + 2)}" x2="${DR(x0 + w)}" y2="${DR(y + 2)}" stroke="${el.lcolor || DRAW_INK}" stroke-width="1.2"/>`; }
+  if (!String(el.label ?? '').trim()) return '';
   return `<text x="${DR(x)}" y="${DR(y)}" text-anchor="${anchor}" font-size="${fs}" fill="${el.lcolor || el.stroke || DRAW_INK}"${el.italic ? ' font-style="italic"' : ''}${el.bold ? ' font-weight="700"' : ''}>${drawTextSpans(el.label, ctx, DR(x), fs)}</text>`;
 }
 function drawZig(x1, y1, x2, y2, n, amp, lead){ // zigzag along a segment (springs, resistors)
@@ -109,7 +112,8 @@ function drawElSVG(el, ctx){
     if (el.comps){ const cd = ' stroke-dasharray="5 4"'; h += `<line x1="${DR(x)}" y1="${DR(y)}" x2="${DR(x2)}" y2="${DR(y)}" stroke="${esc(el.ccolor || '#64748b')}" stroke-width="${Math.max(1, sw - 0.6)}"${cd}/>${drawHead(x, y, x2, y, hs * 0.8, el.ccolor || '#64748b')}<line x1="${DR(x2)}" y1="${DR(y)}" x2="${DR(x2)}" y2="${DR(y2)}" stroke="${esc(el.ccolor || '#64748b')}" stroke-width="${Math.max(1, sw - 0.6)}"${cd}/>${drawHead(x2, y, x2, y2, hs * 0.8, el.ccolor || '#64748b')}`;
       if (el.cxl) h += drawLabel({label:el.cxl, lcolor:el.ccolor || '#475569', lfs:el.lfs}, (x + x2) / 2, y + (y2 < y ? 18 : -8), ctx);
       if (el.cyl) h += drawLabel({label:el.cyl, lcolor:el.ccolor || '#475569', lfs:el.lfs}, x2 + (x2 >= x ? 8 : -8), (y + y2) / 2 + 5, ctx, x2 >= x ? 'start' : 'end'); }
-    if (L > 0.5){ const [ex, ey] = drawShort(x, y, x2, y2, hs * 0.8); h += `<line x1="${DR(x)}" y1="${DR(y)}" x2="${DR(ex)}" y2="${DR(ey)}" ${S}/>${drawHead(x, y, x2, y2, hs, st)}`; }
+    const motion = !el.dash && !el.solid && /^\s*(\\vec\{)?\s*[va](_|\}|\s|$)/.test(String(el.label || '')); // velocity and acceleration arrows are dashed, so they're never read as forces
+    if (L > 0.5){ const [ex, ey] = drawShort(x, y, x2, y2, hs * 0.8); h += `<line x1="${DR(x)}" y1="${DR(y)}" x2="${DR(ex)}" y2="${DR(ey)}" ${S}${motion ? ' stroke-dasharray="7 5"' : ''}/>${drawHead(x, y, x2, y2, hs, st)}`; }
     if (el.tailDot) h += `<circle cx="${DR(x)}" cy="${DR(y)}" r="${DR(sw + 1.5)}" fill="${esc(st)}"/>`;
     const pos = el.lpos || 'head', f = pos === 'mid' ? 0.5 : pos === 'tail' ? 0 : 1, gap = n(el.lgap, 14), fs = n(el.lfs, 16);
     const ux = pos === 'head' ? Math.cos(A) : -Math.sin(A), uy = pos === 'head' ? -Math.sin(A) : -Math.cos(A); // away from the arrow
@@ -290,7 +294,20 @@ function drawTighten(root){
     const sw = svg.getAttribute('width'), sh = svg.getAttribute('height'); if (sw && sh && +sw && +sh) svg.setAttribute('height', String(Math.round(+sw * h / w)));
   });
 }
-function drawUnstack(els){
+function drawUnstack(els){ return drawSideBySide(drawUnstackBlocks(els)); }
+// Two forces from the same point in the same direction would be drawn on top of each other: put them side by side
+function drawSideBySide(els){
+  const vs = els.filter(e => e.t === 'vector' && !e.from && !e.to && !e.noSpread);
+  if (vs.length < 2) return els;
+  const groups = new Map();
+  vs.forEach(e => { let h; try { h = drawVecHead(e, DRAW_CTX); } catch { return; } if (!(h[2] > 0.5)) return;
+    const k = Math.round(h[4]) + ',' + Math.round(h[5]) + ',' + Math.round(((h[3] * 180 / Math.PI) % 360 + 360) % 360 / 3); (groups.get(k) || groups.set(k, []).get(k)).push([e, h]); });
+  const moved = new Map();
+  groups.forEach(g => { if (g.length < 2) return; const A = g[0][1][3], px = -Math.sin(A), py = -Math.cos(A); // perpendicular to the arrows, on screen
+    g.forEach(([e, h], i) => { const off = (i - (g.length - 1) / 2) * (drawNum(e.sw, 2.5) * 2 + 9); moved.set(e, Object.assign({}, e, {x:h[4] + px * off, y:h[5] + py * off})); }); });
+  return moved.size ? els.map(e => moved.get(e) || e) : els;
+}
+function drawUnstackBlocks(els){
   if (!els.some(e => e.t === 'pulley')) return els;
   const num = v => typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && isFinite(+v));
   const out = els.map(e => e.t === 'rect' && !e.rot && String(e.label ?? '').trim() && ['x', 'y', 'w', 'h'].every(k => num(e[k])) ? Object.assign({}, e, {x:+e.x, y:+e.y, w:+e.w, h:+e.h}) : e);

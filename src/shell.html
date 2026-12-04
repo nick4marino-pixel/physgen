@@ -2846,6 +2846,17 @@ body.wb-resizing-w,body.wb-resizing-w *{cursor:ew-resize!important;-webkit-user-
 .q-tall.q-free0 .q-img,.q-tall.q-free0 .q-hint,.q-tall.q-free0 .dt-wrap,.q-tall.q-free0 .crit{break-after:auto;page-break-after:auto}
 .q-tall.q-free0 .q-body>.qpart:first-of-type{break-before:auto;page-break-before:auto} /* question, picture and part (a) don't fit one page: part (a) may start the next page, so its boxes stay whole */
 .xh-dup{opacity:.45}
+.qb{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:820px){.qb{grid-template-columns:1fr}}
+.qb-form{display:grid;gap:10px;max-height:62vh;overflow:auto;padding-right:4px}
+.qb-row{display:flex;flex-wrap:wrap;gap:8px}.qb-row>*{flex:1 1 150px}
+.qb-checks{display:flex;flex-wrap:wrap;gap:4px 14px}
+.qb-forces{display:grid;gap:4px;font-size:13px}
+.qb-fh,.qb-f{display:grid;grid-template-columns:22px minmax(90px,1.2fr) 74px 72px minmax(70px,1fr) 40px 40px;gap:6px;align-items:center}
+.qb-fh{font-size:11px;color:#64748b;font-weight:600}.qb-f .inp{height:30px;font-size:13px;padding:0 6px}.qb-f.off>:not(input[type=checkbox]:first-child){opacity:.45}
+.qb-side{position:sticky;top:0;display:grid;gap:8px}
+.qb-pv{border:1px solid var(--line,#d5dae3);border-radius:12px;background:#fff;padding:8px;min-height:220px;display:flex;align-items:center;justify-content:center}.qb-pv svg{width:100%;height:auto;max-height:46vh}
+.paper.fig-bw .q-img svg,.paper.fig-bw .q-img img{filter:grayscale(1) contrast(1.25)}
 .ie-t{cursor:text;border-radius:4px;transition:background .12s}
 .ie-t:hover{background:rgba(0,113,227,.06);box-shadow:0 0 0 2px rgba(0,113,227,.18)}
 .ie-box{margin:.2em 0 .5em;font-family:Inter,system-ui,sans-serif}

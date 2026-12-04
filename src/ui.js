@@ -841,7 +841,8 @@ function lookHTML(){
     ${sel('preview.headRule', p.headRule || 'on', [['on','Line under header'],['off','No line']], 'Header line')}
     ${sel('preview.paper', p.paper, [['letter','Letter'],['a4','A4']], 'Paper')}
     ${sel('preview.orientation', p.orientation, [['portrait','Portrait'],['landscape','Landscape']], 'Orientation')}
-    <label class="tog col-span-2"><input type="checkbox" data-c="preview.contrast" data-kind="bool"${p.contrast ? ' checked' : ''}>High contrast (all black)</label></div></div>
+    <label class="tog col-span-2"><input type="checkbox" data-c="preview.contrast" data-kind="bool"${p.contrast ? ' checked' : ''}>High contrast (all black)</label>
+    <label class="tog col-span-2"><input type="checkbox" data-c="preview.figBW" data-kind="bool"${p.figBW ? ' checked' : ''}>Diagrams in black and white <span class="help">(cleaner on a school copier)</span></label></div></div>
   <div class="card"><div class="card-h py-2"><span>Sections and questions</span></div><div class="card-b grid grid-cols-2 gap-2">
     ${sel('preview.secStyle', p.secStyle || 'line', [['line','Underlined'],['none','Plain, no line'],['bar','Shaded bar'],['box','Boxed'],['thick','Thick rule']], 'Section headings')}
     ${sel('preview.secColor', p.secColor || 'accent', [['accent','Accent color'],['black','Black']], 'Heading color')}

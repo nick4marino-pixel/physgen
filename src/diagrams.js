@@ -703,7 +703,7 @@ function renderDraw(){
       <header class="dgl-head"><div><h1>${esc(title)}</h1><p>${list.length} diagram${list.length === 1 ? '' : 's'}${sel && sel !== '__recent' ? '' : ' · reference images and free body diagrams, sorted by unit'}</p></div>
         <div class="dgl-tools"><label class="dgl-search">${dgI('search', 16)}<input type="search" id="dg-search" placeholder="Search" aria-label="Search diagrams" value="${esc(S.ui.dgSearch || '')}"></label>
         <select class="inp dgl-sort" aria-label="Sort" data-act-change="dg-sort"><option value="unit"${sort === 'unit' ? ' selected' : ''}>By unit</option><option value="recent"${sort === 'recent' ? ' selected' : ''}>Recently edited</option><option value="name"${sort === 'name' ? ' selected' : ''}>Name</option></select>
-        <button class="btn" data-act="dg-import" title="A picture to trace over, or a diagram file a colleague sent">${dgI('upload', 16)} Import</button><button class="btn primary" data-act="dg-new"${sel && sel !== '__recent' ? ` data-u="${esc(sel)}"` : ''}>${dgI('plus', 16)} New diagram</button></div></header>
+        <button class="btn" data-act="dg-import" title="A picture to trace over, or a diagram file a colleague sent">${dgI('upload', 16)} Import</button><button class="btn" data-act="dg-build" title="Free body diagrams and pulley setups from a few choices">${dgI('sparkle', 16)} Quick build</button><button class="btn primary" data-act="dg-new"${sel && sel !== '__recent' ? ` data-u="${esc(sel)}"` : ''}>${dgI('plus', 16)} New diagram</button></div></header>
       ${body}</section></div>`;
   const s = $('#dg-search'); if (s) s.oninput = () => { S.ui.dgSearch = s.value; const pos = s.selectionStart; renderDraw(); const n = $('#dg-search'); n.focus(); n.setSelectionRange(pos, pos); };
   const so = $('.dgl-sort', root); if (so) so.onchange = () => { S.ui.dgSort = so.value; saveSoon(); renderDraw(); };
@@ -876,7 +876,7 @@ function dgPanel(){
   const syms = `<div class="dg-syms" aria-label="Insert a symbol">${DG_SYMS.map(c => `<button class="dgs" data-act="dg-sym" data-s="${c}" title="${c === '_' ? 'Subscript: F_g or F_{net}' : c === '^' ? 'Superscript: m/s^2' : 'Insert ' + c}">${c}</button>`).join('')}</div>`;
   let labelName = null;
   const labelF = (el, nm = 'Label') => { labelName = nm; return ''; };
-  const labelSec = el => labelName ? F2(dgField('label', labelName, 'text', el.label ?? (el.t === 'incline' ? 'θ' : ''), ' placeholder="e.g. F_g or {m} kg"'), syms, dgField('lfs', 'Size', 'num', el.lfs ?? 16), dgField('lcolor', 'Color', 'color', el.lcolor || el.stroke || DRAW_INK), dgField('bold', 'Bold', 'bool', el.bold), dgField('italic', 'Italic', 'bool', el.italic)) : '';
+  const labelSec = el => labelName ? F2(dgField('label', labelName, 'text', el.label ?? (el.t === 'incline' ? 'θ' : ''), ' placeholder="e.g. F_g or {m} kg"'), syms, dgField('lfs', 'Size', 'num', el.lfs ?? 16), dgField('lcolor', 'Color', 'color', el.lcolor || el.stroke || DRAW_INK), dgField('bold', 'Bold', 'bool', el.bold), dgField('italic', 'Italic', 'bool', el.italic), el.t === 'text' ? '' : dgField('lblank', 'Blank for students (the key shows it)', 'bool', el.lblank), el.t === 'vector' && /^\s*(\\vec\{)?\s*[va](_|\}|\s|$)/.test(String(el.label || '')) && !el.dash ? dgField('solid', 'Solid line (velocity and acceleration arrows are dashed)', 'bool', el.solid) : '') : '';
   const style = el => {
     const t = el.t, fillable = ['rect', 'ellipse', 'cart', 'poly', 'pen', 'incline', 'pulley', 'meter', 'bulb', 'charge', 'lens', 'dot', 'wire', 'ac', 'diode', 'traj'].includes(t);
     return F2(t !== 'text' && t !== 'image' ? dgField('stroke', 'Line color', 'color', el.stroke || DRAW_INK) : '', t === 'text' ? dgField('fill', 'Text color', 'color', el.fill || DRAW_INK) : fillable ? dgField('fill', 'Fill', 'fill', el.fill || 'none') : '',
@@ -988,3 +988,144 @@ Object.assign(ACT, {
   'dg-show':b => { dgSelEls().forEach(el => { el.show = b.dataset.v; }); dgCommit(); dgCanvas(); dgPanel(); },
   'dg-size':b => { const d = dgCur(); d.w = +b.dataset.w; d.h = +b.dataset.h; dgCommit(); dgCanvas(); dgPanel(); },
 });
+
+/* ---------- Quick builders: pick a setup, tick what to show, and get a finished diagram to keep editing ----------
+   Forces start at the body's center and are solid; velocity and acceleration are dashed and drawn beside the body.
+   Labels can be blanks for students (the key shows them). Lengths show relative size, not a scale. */
+const QB_INK = '#1e293b', QB_FORCE = '#1d4ed8', QB_MOTION = '#dc2626';
+const QB_FORCES = [['g', 'Gravity', 270, 'F_g'], ['N', 'Normal', 90, 'F_N'], ['f', 'Friction', 180, 'F_f'], ['T', 'Tension', 30, 'F_T'], ['T2', 'Second tension', 150, 'F_T2'], ['a', 'Applied', 0, 'F_a'], ['s', 'Spring', 180, 'F_s'], ['air', 'Air resistance', 90, 'F_air'], ['F', 'Other force', 45, 'F']];
+const QB_FBD_EX = {
+  push:{name:'Box pushed across a floor', body:'block', on:{g:1, N:1, a:1, f:1}, vel:'right'},
+  ramp:{name:'Block sliding down a 30° ramp', body:'block', on:{g:1, N:1, f:1}, ang:{N:120, f:30}, vel:'downleft'},
+  sign:{name:'Sign hanging from two cables', body:'dot', on:{g:1, T:1, T2:1}, ang:{T:45, T2:135}, lab:{T:'F_T1', T2:'F_T2'}},
+  fall:{name:'Falling ball with air resistance', body:'ball', on:{g:1, air:1}, len:{g:1.5, air:0.7}, vel:'down', acc:'down'},
+  sled:{name:'Sled pulled at an angle', body:'block', on:{g:1, N:1, T:1, f:1}, comps:{T:1}, vel:'right'}
+};
+function qbFbdState(ex){ const e = QB_FBD_EX[ex] || {}; return {body:e.body || 'block', color:'color', vel:e.vel || 'none', acc:e.acc || 'none', forces:QB_FORCES.map(([k, , ang, lab]) => ({k, on:!!(e.on || {g:1, N:1})[k], ang:(e.ang || {})[k] ?? ang, len:(e.len || {})[k] ?? 1, label:(e.lab || {})[k] || lab, blank:false, comps:!!(e.comps || {})[k]}))}; }
+const QB_DIRS = {right:0, upright:45, up:90, upleft:135, left:180, downleft:210, down:270, downright:330};
+function qbBody(kind, cx, cy, label){
+  if (kind === 'dot') return [{t:'dot', x:cx, y:cy, r:5, fill:QB_INK}];
+  if (kind === 'ball') return [{t:'ellipse', x:cx - 26, y:cy - 26, w:52, h:52, label:label || '', fill:'#fef3c7'}];
+  if (kind === 'cart') return [{t:'cart', x:cx - 42, y:cy - 28, w:84, h:56, label:label || '', fill:'#e0e7ff'}];
+  return [{t:'rect', x:cx - 36, y:cy - 26, w:72, h:52, label:label || '', fill:'#fef3c7'}];
+}
+const qbHalf = kind => kind === 'dot' ? [6, 6] : kind === 'ball' ? [26, 26] : kind === 'cart' ? [42, 28] : [36, 26];
+function qbMotion(dir, lab, cx, cy, half, taken, col){ // a dashed v or a arrow beside the body, in the emptiest direction, never on it
+  if (!dir || dir === 'none' || !(dir in QB_DIRS)) return [];
+  const A = QB_DIRS[dir], gap = (a, b) => { const d = Math.abs(((a - b) % 360 + 540) % 360 - 180); return d; };
+  const spot = [45, 135, 225, 315, 90, 270, 0, 180].map(s => [s, Math.min(180, ...taken.map(t => gap(s, t)))]).sort((p, q) => q[1] - p[1])[0][0]; taken.push(spot);
+  const R = Math.hypot(half[0], half[1]) + 50, mx = cx + R * Math.cos(spot * Math.PI / 180), my = cy - R * Math.sin(spot * Math.PI / 180), L = 46;
+  return [{t:'vector', x:mx - L / 2 * Math.cos(A * Math.PI / 180), y:my + L / 2 * Math.sin(A * Math.PI / 180), len:L, ang:A, label:lab, stroke:col, sw:2, noSpread:true}];
+}
+function qbFbdBuild(st){
+  const cx = 200, cy = 150, half = qbHalf(st.body), col = st.color === 'bw' ? QB_INK : QB_FORCE, mcol = st.color === 'bw' ? QB_INK : QB_MOTION;
+  const els = qbBody(st.body, cx, cy, '');
+  st.forces.filter(f => f.on).forEach(f => els.push({t:'vector', x:cx, y:cy, len:Math.round(70 * (+f.len || 1)), ang:+f.ang || 0, label:f.label, lblank:!!f.blank, comps:!!f.comps, stroke:col, sw:2.5}));
+  const taken = st.forces.filter(f => f.on).map(f => ((+f.ang || 0) % 360 + 360) % 360);
+  els.push(...qbMotion(st.vel, 'v', cx, cy, half, taken, mcol), ...qbMotion(st.acc, 'a', cx, cy, half, taken, mcol));
+  return {w:400, h:300, bg:'#ffffff', els, fit:true, pad:40};
+}
+function qbFbdForm(st){
+  const opt = (v, l, cur) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${l}</option>`;
+  const dirSel = (k, cur) => `<select class="inp" data-b="${k}">${[['none', 'None'], ['right', 'Right'], ['left', 'Left'], ['up', 'Up'], ['down', 'Down'], ['upright', 'Up and right'], ['upleft', 'Up and left'], ['downright', 'Down and right'], ['downleft', 'Down and left']].map(([v, l]) => opt(v, l, cur)).join('')}</select>`;
+  return `<div class="qb-row">${F('Start from an example', `<select class="inp" data-b="ex"><option value="">Choose one…</option>${Object.entries(QB_FBD_EX).map(([k, e]) => `<option value="${k}">${esc(e.name)}</option>`).join('')}</select>`)}
+    ${F('Body', `<select class="inp" data-b="body">${[['dot', 'Dot'], ['block', 'Block'], ['ball', 'Ball'], ['cart', 'Cart']].map(([v, l]) => opt(v, l, st.body)).join('')}</select>`)}
+    ${F('Colors', `<select class="inp" data-b="color">${opt('color', 'Color', st.color)}${opt('bw', 'Black and white', st.color)}</select>`)}</div>
+    <div class="qb-forces"><div class="qb-fh"><span></span><span>Force</span><span>Direction (°)</span><span>Length</span><span>Label</span><span>Blank</span><span>Parts</span></div>
+    ${st.forces.map((f, i) => `<div class="qb-f${f.on ? '' : ' off'}"><input type="checkbox" data-b="forces.${i}.on"${f.on ? ' checked' : ''} aria-label="Show ${QB_FORCES[i][1]}"><span>${QB_FORCES[i][1]}</span><input class="inp" type="number" step="any" data-b="forces.${i}.ang" value="${f.ang}" aria-label="Direction in degrees, 0 is right, 90 is up"><select class="inp" data-b="forces.${i}.len">${[0.5, 0.75, 1, 1.25, 1.5, 2].map(v => opt(v, v + '×', f.len)).join('')}</select><input class="inp" data-b="forces.${i}.label" value="${esc(f.label)}" aria-label="Label"><input type="checkbox" data-b="forces.${i}.blank"${f.blank ? ' checked' : ''} aria-label="Blank for students"><input type="checkbox" data-b="forces.${i}.comps"${f.comps ? ' checked' : ''} aria-label="Show x and y parts"></div>`).join('')}</div>
+    <div class="qb-row">${F('Velocity (dashed)', dirSel('vel', st.vel))}${F('Acceleration (dashed)', dirSel('acc', st.acc))}</div>
+    <p class="help m-0">Directions are degrees counterclockwise from the right: 0° right, 90° up, 180° left, 270° down. On a ramp rising to the right at θ, the normal force is 90° + θ. Lengths show which force is bigger, not a scale. A blank label prints as a line; the key shows the label.</p>`;
+}
+function qbPulleyState(){ return {setup:'atwood', color:'color', l:'m_1', r:'m_2', lb:false, rb:false, lower:'none', motion:'none', T:false, g:false, a:false, N:false, f:false, fdir:'away', ang:30, strands:2}; }
+function qbPulleyBuild(st){
+  const col = st.color === 'bw' ? QB_INK : QB_FORCE, mcol = st.color === 'bw' ? QB_INK : QB_MOTION, els = [];
+  const V = (x, y, len, ang, label, o) => Object.assign({t:'vector', x, y, len, ang, label, stroke:col, sw:2.2, noSpread:true}, o || {});
+  const M = (x, y, ang, label) => ({t:'vector', x, y, len:40, ang, label, stroke:mcol, sw:2, noSpread:true});
+  const box = (x, y, w, h, label, blank, fill) => ({t:'rect', x, y, w, h, label, lblank:blank, fill:fill || '#fef3c7'});
+  const fallR = st.motion === 'right', fallL = st.motion === 'left';
+  if (st.setup === 'atwood'){
+    const C = [200, 76], r = 30, yL = st.lower === 'left' ? 180 : st.lower === 'right' ? 130 : 150, yR = st.lower === 'right' ? 180 : st.lower === 'left' ? 130 : 150, w = 52, h = 48;
+    els.push({t:'line', x1:140, y1:22, x2:260, y2:22, sw:3}, {t:'line', x1:200, y1:22, x2:200, y2:C[1], sw:2.5}, {t:'pulley', x:C[0], y:C[1], r},
+      {t:'rope', x1:C[0] - r, y1:C[1], x2:C[0] - r, y2:yL, sw:1.6}, {t:'rope', x1:C[0] + r, y1:C[1], x2:C[0] + r, y2:yR, sw:1.6},
+      box(C[0] - r - w / 2, yL, w, h, st.l, st.lb), box(C[0] + r - w / 2, yR, w, h, st.r, st.rb, '#e0e7ff'));
+    if (st.T) els.push(V(C[0] - r - 12, yL, 42, 90, 'T'), V(C[0] + r + 12, yR, 42, 90, 'T'));
+    if (st.g) els.push(V(C[0] - r, yL + h, 50, 270, 'F_g1'), V(C[0] + r, yR + h, 50, 270, 'F_g2'));
+    if (st.a && (fallL || fallR)) els.push(M(C[0] - r - w / 2 - 26, yL + (fallL ? 4 : h - 4), fallL ? 270 : 90, 'a'), M(C[0] + r + w / 2 + 26, yR + (fallR ? 4 : h - 4), fallR ? 270 : 90, 'a'));
+    return {w:400, h:280, bg:'#ffffff', els, fit:true, pad:44};
+  }
+  if (st.setup === 'table'){
+    const top = 160, edge = 290, bw = 76, bh = 44, bx = 130, yr = top - bh / 2, r = 13, C = [edge, yr + r], hy = 236;
+    els.push(box(40, top, edge - 40, 12, '', false, '#e2e8f0'), box(52, top + 12, 10, 80, '', false, '#cbd5e1'), box(edge - 22, top + 12, 10, 80, '', false, '#cbd5e1'),
+      box(bx, top - bh, bw, bh, st.l, st.lb), {t:'rope', x1:bx + bw, y1:yr, x2:C[0], y2:yr, sw:1.6}, {t:'line', x1:edge - 6, y1:top, x2:C[0], y2:C[1], sw:2}, {t:'pulley', x:C[0], y:C[1], r},
+      {t:'rope', x1:C[0] + r, y1:C[1], x2:C[0] + r, y2:hy, sw:1.6}, box(C[0] + r - 22, hy, 44, 44, st.r, st.rb, '#e0e7ff'));
+    const cx = bx + bw / 2;
+    if (st.T) els.push(V(bx + bw, yr, 46, 0, 'T'), V(C[0] + r + 12, hy, 42, 90, 'T'));
+    if (st.g) els.push(V(cx + 22, yr, 50, 270, 'F_g1'), V(C[0] + r, hy + 44, 46, 270, 'F_g2'));
+    if (st.N) els.push(V(cx - 22, yr, 50, 90, 'F_N'));
+    if (st.f) els.push(V(bx, yr + 8, 40, st.fdir === 'toward' ? 0 : 180, 'F_f'));
+    if (st.a && (fallL || fallR)) els.push(M(cx - 20, top - bh - 22, fallR ? 0 : 180, 'a'), M(C[0] + r + 48, hy + (fallR ? 4 : 40), fallR ? 270 : 90, 'a'));
+    return {w:420, h:320, bg:'#ffffff', els, fit:true, pad:44};
+  }
+  if (st.setup === 'ramp'){
+    const A = Math.max(10, Math.min(60, +st.ang || 30)), a = A * Math.PI / 180, w = Math.round(Math.min(260, 190 / Math.tan(a))), x0 = 60, y0 = 260, hh = w * Math.tan(a);
+    const L = w / Math.cos(a), bw = 64, bh = 40, s = L * 0.5, ux = Math.cos(a), uy = -Math.sin(a), nx = -Math.sin(a), ny = -Math.cos(a);
+    const P = [x0 + s * ux, y0 + s * uy], cx = P[0] + nx * bh / 2, cy = P[1] + ny * bh / 2, corner = [x0 + w, y0 - hh], r = 12;
+    const C = [corner[0] + nx * (bh / 2 - r), corner[1] + ny * (bh / 2 - r)], T = [C[0] + nx * r, C[1] + ny * r], face = [cx + ux * bw / 2, cy + uy * bw / 2], hy = C[1] + 70;
+    els.push({t:'incline', x:x0, y:y0, w, ang:A, label:'θ'}, {t:'rect', x:cx - bw / 2, y:cy - bh / 2, w:bw, h:bh, label:st.l, lblank:st.lb, fill:'#fef3c7', rot:A},
+      {t:'rope', x1:face[0], y1:face[1], x2:T[0], y2:T[1], sw:1.6}, {t:'pulley', x:C[0], y:C[1], r}, {t:'rope', x1:C[0] + r, y1:C[1], x2:C[0] + r, y2:hy, sw:1.6}, box(C[0] + r - 22, hy, 44, 44, st.r, st.rb, '#e0e7ff'));
+    if (st.T) els.push(V(face[0], face[1], 44, A, 'T'), V(C[0] + r + 12, hy, 42, 90, 'T'));
+    if (st.g) els.push(V(cx + ux * 18, cy + uy * 18, 52, 270, 'F_g1'), V(C[0] + r, hy + 44, 46, 270, 'F_g2'));
+    if (st.N) els.push(V(cx - ux * 18, cy - uy * 18, 50, 90 + A, 'F_N'));
+    if (st.f) els.push(V(cx - ux * bw / 2, cy - uy * bw / 2, 40, st.fdir === 'toward' ? A : A + 180, 'F_f'));
+    if (st.a && (fallL || fallR)) els.push(M(cx + nx * 46 - ux * 20, cy + ny * 46 - uy * 20, fallR ? A : A + 180, 'a'), M(C[0] + r + 48, hy + (fallR ? 4 : 40), fallR ? 270 : 90, 'a'));
+    return {w:420, h:320, bg:'#ffffff', els, fit:true, pad:44};
+  }
+  // block and tackle: the load hangs from n strands
+  const n = Math.max(1, Math.min(4, +st.strands || 2)), xs = Array.from({length:n}, (_, i) => n === 1 ? 200 : 186 + 28 * i / (n - 1)), topY = 60, botY = 170;
+  els.push({t:'line', x1:140, y1:22, x2:260, y2:22, sw:3}, {t:'line', x1:200, y1:22, x2:200, y2:topY - 18, sw:2.5}, {t:'pulley', x:200, y:topY, r:20});
+  if (n > 1) els.push({t:'pulley', x:200, y:botY, r:20}, {t:'line', x1:200, y1:botY + 20, x2:200, y2:212, sw:2});
+  xs.forEach(x => els.push({t:'rope', x1:x, y1:topY + 8, x2:x, y2:n > 1 ? botY - 8 : 212, sw:1.6}));
+  els.push({t:'rope', x1:180, y1:topY, x2:150, y2:150, sw:1.6}, box(165, 212, 70, 50, st.l, st.lb), {t:'text', x:262, y:(topY + botY) / 2 + 4, text:`${n} strand${n > 1 ? 's' : ''}`, fs:13});
+  if (st.T) els.push(V(150, 150, 40, 252, 'F'));
+  if (st.g) els.push(V(200, 262, 50, 270, 'F_g'));
+  return {w:400, h:320, bg:'#ffffff', els, fit:true, pad:44};
+}
+function qbPulleyForm(st){
+  const opt = (v, l, cur) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${l}</option>`, chk = (k, l) => `<label class="tog"><input type="checkbox" data-b="${k}"${st[k] ? ' checked' : ''}>${l}</label>`;
+  const t = st.setup, two = t !== 'tackle';
+  return `<div class="qb-row">${F('Setup', `<select class="inp" data-b="setup" data-redraw>${[['atwood', 'Atwood machine'], ['table', 'Table with a hanging mass'], ['ramp', 'Ramp with a hanging mass'], ['tackle', 'Block and tackle']].map(([v, l]) => opt(v, l, t)).join('')}</select>`)}${F('Colors', `<select class="inp" data-b="color">${opt('color', 'Color', st.color)}${opt('bw', 'Black and white', st.color)}</select>`)}</div>
+    <div class="qb-row">${F(t === 'atwood' ? 'Left mass' : t === 'tackle' ? 'Load' : 'Block', `<input class="inp" data-b="l" value="${esc(st.l)}">`)}${two ? F(t === 'atwood' ? 'Right mass' : 'Hanging mass', `<input class="inp" data-b="r" value="${esc(st.r)}">`) : F('Strands holding the load', `<select class="inp" data-b="strands">${[1, 2, 3, 4].map(v => opt(v, v, st.strands)).join('')}</select>`)}</div>
+    <div class="qb-checks">${chk('lb', 'First label blank')}${two ? chk('rb', 'Second label blank') : ''}${chk('T', two ? 'Tension' : 'Pulling force')}${chk('g', 'Gravity')}${t === 'table' || t === 'ramp' ? chk('N', 'Normal force') + chk('f', 'Friction') : ''}${two ? chk('a', 'Acceleration (dashed)') : ''}</div>
+    <div class="qb-row">${t === 'atwood' ? F('Hangs lower', `<select class="inp" data-b="lower">${opt('none', 'Neither', st.lower)}${opt('left', 'Left', st.lower)}${opt('right', 'Right', st.lower)}</select>`) : ''}${two ? F('Motion', `<select class="inp" data-b="motion">${opt('none', 'Not shown', st.motion)}${opt('right', t === 'atwood' ? 'Right side falls' : 'Hanging mass falls', st.motion)}${opt('left', t === 'atwood' ? 'Left side falls' : 'Hanging mass rises', st.motion)}</select>`) : ''}${t === 'table' || t === 'ramp' ? F('Friction points', `<select class="inp" data-b="fdir">${opt('away', 'Away from the pulley', st.fdir)}${opt('toward', 'Toward the pulley', st.fdir)}</select>`) : ''}${t === 'ramp' ? F('Ramp angle (°)', `<input class="inp" type="number" min="10" max="60" data-b="ang" value="${st.ang}">`) : ''}</div>
+    <p class="help m-0">Strings are drawn taut. One light string over a frictionless pulley has one tension, T. Labels like m_1 print as m₁; tick a blank to leave a line for students.</p>`;
+}
+const QB = {fbd:{name:'Free body diagram', unit:'Forces & Dynamics', state:() => qbFbdState(''), form:qbFbdForm, build:qbFbdBuild},
+  pulley:{name:'Pulley setup', unit:'Forces & Dynamics', state:qbPulleyState, form:qbPulleyForm, build:qbPulleyBuild}};
+async function qbDialog(kind){
+  const B = QB[kind]; if (!B) return; let st = B.state();
+  const draw = root => { const pv = $('#qb-pv', root); try { pv.innerHTML = drawingSVG(B.build(st), null, 'key'); } catch (e){ pv.textContent = e.message; } };
+  const form = root => { $('#qb-form', root).innerHTML = B.form(st); };
+  const r = await modal({title:`Build a ${B.name.toLowerCase()}`, wide:true, body:`<div class="qb"><div id="qb-form" class="qb-form"></div><div class="qb-side"><div id="qb-pv" class="qb-pv" aria-label="Preview"></div>${F('Name', `<input class="inp" id="qb-name" value="${esc(B.name)}">`)}</div></div>`,
+    onOpen:root => { form(root); draw(root);
+      root.addEventListener('input', e => { const el = e.target, k = el.dataset && el.dataset.b; if (!k) return;
+        if (k === 'ex'){ if (el.value){ st = qbFbdState(el.value); $('#qb-name', root).value = QB_FBD_EX[el.value].name; form(root); } draw(root); return; }
+        const v = el.type === 'checkbox' ? el.checked : el.tagName === 'SELECT' || el.type !== 'number' ? (el.type === 'number' ? +el.value : el.value) : (el.value === '' ? '' : +el.value);
+        setPath(st, k, /\.(len)$/.test(k) || k === 'strands' ? +v : v);
+        if (/\.on$/.test(k)){ const row = el.closest('.qb-f'); if (row) row.classList.toggle('off', !v); }
+        if (el.hasAttribute('data-redraw')) form(root); draw(root); }); },
+    actions:[{label:'Cancel', value:null}, {label:'Create diagram', kind:'primary', run:root => ($('#qb-name', root).value || '').trim() || B.name}]});
+  if (!r) return;
+  const now = new Date().toISOString(), base = B.build(st), d = Object.assign({}, base, {id:dgId(), name:r, unit:B.unit, created:now, updated:now});
+  d.els = d.els.map(e => Object.assign({id:dgId()}, e));
+  if (d.fit){ const bs = d.els.map(drawBox), pad = d.pad || 40, x0 = Math.min(...bs.map(b => b.x)) - pad, y0 = Math.min(...bs.map(b => b.y)) - pad, x1 = Math.max(...bs.map(b => b.x + b.w)) + pad, y1 = Math.max(...bs.map(b => b.y + b.h)) + pad;
+    d.els.forEach(e => dgShiftEl(e, -x0, -y0)); d.w = Math.ceil(x1 - x0); d.h = Math.ceil(y1 - y0); delete d.fit; delete d.pad; }
+  S.diagrams.push(d); drawSync(); saveSoon(); dgOpen(d.id); toast(`“${r}” is ready. Change anything in the editor, or put it on a question.`, 'success');
+}
+function dgShiftEl(e, dx, dy){ ['x', 'x1', 'x2'].forEach(k => { if (typeof e[k] === 'number') e[k] = Math.round((e[k] + dx) * 10) / 10; }); ['y', 'y1', 'y2'].forEach(k => { if (typeof e[k] === 'number') e[k] = Math.round((e[k] + dy) * 10) / 10; }); if (Array.isArray(e.pts)) e.pts = e.pts.map(p => [p[0] + dx, p[1] + dy]); }
+async function qbPick(){
+  const r = await modal({title:'Quick build', body:`<div class="grid gap-2">${Object.entries(QB).map(([k, b]) => `<button class="boxrow gv-opt" data-v="${k}"><b>${esc(b.name)}</b><span class="help">${k === 'fbd' ? 'A body with the forces you pick, plus dashed velocity and acceleration' : 'Atwood machine, table, ramp, or block and tackle, with the forces you pick'}</span></button>`).join('')}</div>`,
+    onOpen:root => { $$('.gv-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="1"]', root).click(); }); },
+    actions:[{label:'Cancel', value:null}, {label:'Next', kind:'primary', run:root => root.dataset.pick || 'fbd'}]});
+  if (r) qbDialog(r);
+}
+Object.assign(ACT, {'dg-build':() => qbPick(), 'dg-build-fbd':() => qbDialog('fbd'), 'dg-build-pulley':() => qbDialog('pulley')});
