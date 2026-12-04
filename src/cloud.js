@@ -107,7 +107,7 @@ async function csDrop(url, body){
 
 /* ---------- the work that syncs ---------- */
 // Settings that belong to the teacher, not to one computer. AI keys, Drive, and this computer's own choices stay here.
-const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen', 'courses', 'courseUnits', 'perCourse', 'courseRef', 'courseNames', 'unitBy', 'homeCourse', 'drafts', 'draftId'];
+const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen', 'courses', 'courseUnits', 'perCourse', 'courseRef', 'courseNames', 'unitBy', 'homeCourse', 'drafts', 'draftId', 'teamSpace'];
 const CS_HEAT = ['url', 'use', 'min', 'v', 'fixed'];
 const CS_UNION = ['tbSeen', 'tbImg'], CS_MAX = ['dgSeeded', 'steels', 'gAsis'];
 function csPickMeta(m){
@@ -565,6 +565,7 @@ async function csAccountDialog(){
     <div class="boxrow"><b>Invite colleagues</b><span class="help">Invite another teacher with their own sign-in. They get their own PhysGen work, separate from yours.</span>
       ${team.length ? `<div class="grid gap-1">${team.map((t, i) => `<div class="flex items-center gap-2 flex-wrap"><span class="flex-1"><b>${esc(t.name || 'A colleague')}</b> <span class="help">since ${esc(fmtDate(t.made || Date.now()))}</span></span><button class="btn sm ghost" type="button" data-ac-del="${i}">Remove their sign-in…</button></div>`).join('')}</div>` : ''}
       <div><button class="btn" type="button" data-mi-v="add">Invite a colleague…</button></div></div>
+    <div class="boxrow"><b>Team space</b><span class="help">${typeof tmSpace === 'function' && tmSpace() ? `You’re in “${esc(tmSpace().name || 'Physics team')}”. Share tests with your physics team and use theirs.` : 'Share tests with the other physics teachers at your school.'}</span><div><button class="btn" type="button" data-mi-v="team">Open Team…</button></div></div>
     <div class="boxrow"><b>Sign out</b><span class="help">Signs you out and takes your work off this computer. It stays safe in your sheet, and comes back when you sign in again. Do this on a shared computer when you’re done.</span><div><button class="btn danger" type="button" data-mi-v="out">Sign out</button></div></div></div>`,
     onOpen:root => {
       $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="0"]', root).click(); });
@@ -574,6 +575,7 @@ async function csAccountDialog(){
     },
     actions:[{label:'Close', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
   if (r === 'add') return csAddColleague();
+  if (r === 'team') return tmDialog();
   if (r === 'out') return csSignOut(false);
   if (r === 'update') return flagUpdateDialog();
   if (r && r.startsWith('del:')) return csRemoveColleague(+r.slice(4));
