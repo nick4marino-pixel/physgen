@@ -44,6 +44,7 @@
 .tx .ansref{font-family:PG_TeX_Main,serif;font-style:normal;font-size:.9em}
 .paper .tx{color:inherit}
 @media print{.tx{font-size:1.08em}}
+.pmeas .tx{font-size:1.08em}.pmeas .tx .tx{font-size:1em}
 .kdet.kdet{font-family:inherit;font-size:.92em}
 .kdet .tx-al{margin:.15em 0}
 .rub-tx{display:inline-block;vertical-align:top;min-width:0;max-width:calc(100% - 5.2em)}
@@ -799,6 +800,8 @@ html.dk .ref-eq{background:#fff;color:#111}html.dk .ref-eq.off{background:transp
 .paper.measuring .editable:empty{display:none!important}
 .paper.sheet.over::after{content:'This page runs past the bottom margin. The printer will split the tall question here.';position:absolute;left:0;right:0;top:calc(var(--ph) - 1px);border-top:2px dashed #d97706;font:600 11px Inter,sans-serif;color:#92400e;padding:2px 8px;background:#fff7ed}
 .paper.mini .pfoot{display:none}
+/* markCopyStarts lays a copy out in page-tall columns to find where the printer ends page 1: the print rules, with column breaks for page breaks */
+.pmeas{box-shadow:none}.pmeas .pfoot,.pmeas .pv-qbar,.pmeas .pv-sb,.pmeas .pb::before{display:none}.pmeas .pb{break-before:column}.pmeas .q.fill{break-after:column}
 @media print{
   .pfoot{display:none}
   .editable{outline:none !important;background:none !important}

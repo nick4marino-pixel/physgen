@@ -44,6 +44,7 @@
 .tx .ansref{font-family:PG_TeX_Main,serif;font-style:normal;font-size:.9em}
 .paper .tx{color:inherit}
 @media print{.tx{font-size:1.08em}}
+.pmeas .tx{font-size:1.08em}.pmeas .tx .tx{font-size:1em}
 .kdet.kdet{font-family:inherit;font-size:.92em}
 .kdet .tx-al{margin:.15em 0}
 .rub-tx{display:inline-block;vertical-align:top;min-width:0;max-width:calc(100% - 5.2em)}
@@ -799,6 +800,8 @@ html.dk .ref-eq{background:#fff;color:#111}html.dk .ref-eq.off{background:transp
 .paper.measuring .editable:empty{display:none!important}
 .paper.sheet.over::after{content:'This page runs past the bottom margin. The printer will split the tall question here.';position:absolute;left:0;right:0;top:calc(var(--ph) - 1px);border-top:2px dashed #d97706;font:600 11px Inter,sans-serif;color:#92400e;padding:2px 8px;background:#fff7ed}
 .paper.mini .pfoot{display:none}
+/* markCopyStarts lays a copy out in page-tall columns to find where the printer ends page 1: the print rules, with column breaks for page breaks */
+.pmeas{box-shadow:none}.pmeas .pfoot,.pmeas .pv-qbar,.pmeas .pv-sb,.pmeas .pb::before{display:none}.pmeas .pb{break-before:column}.pmeas .q.fill{break-after:column}
 @media print{
   .pfoot{display:none}
   .editable{outline:none !important;background:none !important}
@@ -11829,7 +11832,7 @@ function renderCfg(){
       <div class="fld"><span class="fld-l">Page margins</span><div class="seg">${[['narrow','Narrow'],['normal','Normal'],['wide','Wide']].map(([k, l]) => `<button data-act="cfg-set" data-path="layout.margins" data-v="${k}" aria-pressed="${(L.margins || 'normal') === k}">${l}</button>`).join('')}</div></div>
       ${F('Page breaks', CSEL('layout.pageBreak', L.pageBreak, [['auto','Automatic (never split a question)'],['section','Start each section on a new page'],['question','One question per page']]))}
       <p class="help m-0">Breaks are marked with a dashed line in the preview and applied when printing.</p>
-      <div class="card px-3 py-2 grid gap-2">${CCHK('footer.show', Ft.show !== false, '<b>Footer on every exam page</b>')}${F('Footer text (after the exam title and version)', CI('footer.text', Ft.text, 'placeholder="e.g. Turn over · Good luck!"'))}${CCHK('footer.pageNumbers', Ft.pageNumbers !== false, 'Page numbers')}<p class="help m-0">The footer and page numbers are printed in the page margin. Numbers run through the whole print job.</p></div>`;
+      <div class="card px-3 py-2 grid gap-2">${CCHK('footer.show', Ft.show !== false, '<b>Footer on every exam page</b>')}${F('Footer text (after the exam title and version)', CI('footer.text', Ft.text, 'placeholder="e.g. Turn over · Good luck!"'))}${CCHK('footer.pageNumbers', Ft.pageNumbers !== false, 'Page numbers')}<p class="help m-0">The footer and page numbers are printed in the page margin. Each student copy is numbered from page 1.</p></div>`;
   }
   if (tab === 'ref'){
     const R = c.ref, E = R.edits || {};
@@ -11966,7 +11969,8 @@ function setPageStyle(vers){
     const t = v.foot != null ? v.foot : footerText(v, S.config), pg = String(v.code || v.letter).replace(/[^A-Za-z0-9]/g, '');
     if (!t && !pn) return;
     const box = 'font-family:Inter,Arial,sans-serif;font-size:8.5pt;color:#555';
-    css += `@page pv-${pg}{${t ? `@bottom-left{content:${cssStr(t)};${box}}` : ''}${pn ? `@bottom-right{content:"Page " counter(page);${box}}` : ''}}.paper.exam[data-pg="${pg}"]{page:pv-${pg}}`;
+    const marg = `${t ? `@bottom-left{content:${cssStr(t)};${box}}` : ''}${pn ? `@bottom-right{content:"Page " counter(page);${box}}` : ''}`;
+    css += `@page pv-${pg}{${marg}}@page pv-${pg}-1{counter-set:page 1;${marg}}.paper.exam[data-pg="${pg}"]{page:pv-${pg}}`; // pv-…-1 is a copy's first page: numbers start again at 1 (markCopyStarts)
   });
   $('#page-style').textContent = css;
 }
@@ -11984,8 +11988,44 @@ function markTallForPrint(){
       paper.appendChild(probe); const H = probe.offsetHeight; paper.removeChild(probe);
       if (H > 150) $$('.q', paper).forEach(q => { const h = q.getBoundingClientRect().height; if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) { q.classList.add('q-tall'); const p0 = q.querySelector(':scope > .q-body > .qpart'); if (p0 && p0.getBoundingClientRect().bottom - q.getBoundingClientRect().top > H - 12) q.classList.add('q-free0'); } }); // a multi-part problem over half a page may break between parts, as on the preview
       paper.classList.remove('measuring'); if (!had) paper.classList.remove('sheet'); });
+    markCopyStarts(root);
   } catch {}
   if (st == null) root.removeAttribute('style'); else root.setAttribute('style', st);
+}
+// Each student copy numbers its own pages from 1, so a page number can't tell two versions apart.
+// The browser counts pages through the whole print job; a page named pv-…-1 sets the count back to 1.
+// A page takes the name of the first thing on it, and a change of name forces a new page, so only what
+// the printer itself puts on the copy's first page may get that name. To find that, a clone of the copy is
+// laid out in columns one page tall (the browser breaks columns by the same rules as pages): what sits
+// wholly in the first column is named; a part that runs into the second column keeps the copy's own name
+// and its first-column children are named instead. A two-column section is split in two at the page end,
+// since page names inside columns are ignored.
+function markCopyStarts(root){
+  $$('.paper.exam[data-pg]', root).forEach(paper => {
+    if (paper === root.querySelector('.paper')) return; // the print job's first page is page 1 already
+    const name = `pv-${paper.dataset.pg}-1`, els = [...paper.querySelectorAll('*')];
+    els.forEach((e, i) => { e.dataset.cpi = i; });
+    const copy = paper.cloneNode(true); copy.classList.add('pmeas'); copy.classList.remove('sheet');
+    const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;width:calc(var(--pw) - var(--pm) * 2);height:calc(var(--ph) - var(--pm) * 2 - .15in)'; // the printed page's content box
+    copy.appendChild(probe); paper.after(copy); const H = probe.offsetHeight, W = probe.offsetWidth; probe.remove();
+    const pick = c => paper.querySelector(`[data-cpi="${c.dataset.cpi}"]`);
+    try { if (!(H > 150 && W > 150)) return;
+      Object.assign(copy.style, {width:`${W}px`, height:`${H}px`, minHeight:'0', padding:'0', margin:'0', columns:`${W}px`, columnGap:'0', columnFill:'auto', overflow:'visible'}); // keeps the paper's own --pf, --ps … settings
+      const x0 = copy.getBoundingClientRect().left, col = r => Math.floor((r.left - x0 + 1) / W);
+      const cols = el => { const rs = [...el.getClientRects()]; return rs.length ? rs.map(col) : null; };
+      if ([...copy.children].every(c => { const k = cols(c); return !k || Math.max(...k) < 1; })){ paper.style.page = name; return; } // the whole copy fits on one page
+      const mark = el => { for (const c of el.children){
+        const k = /absolute|fixed/.test(getComputedStyle(c).position) ? null : cols(c); if (!k) continue;
+        if (Math.max(...k) < 1){ pick(c).style.page = name; continue; }
+        if (Math.min(...k) < 1){ // runs onto page 2
+          if (c.classList.contains('sec-cols')){ const on1 = [...c.children].filter(q => { const kq = cols(q); return kq && Math.max(...kq) < 1; });
+            const real = pick(c); if (on1.length){ const part = real.cloneNode(false); part.removeAttribute('data-cpi'); part.style.page = name; on1.forEach(q => part.appendChild(pick(q))); real.before(part); }
+            const nx = real.firstElementChild; if (nx) nx.style.marginTop = '0'; return; }
+          mark(c); return; }
+        pick(c).style.marginTop = '0'; return; } }; // the page breaks before c: like a natural break, no gap at the top of page 2
+      mark(copy);
+    } finally { copy.remove(); els.forEach(e => { delete e.dataset.cpi; }); }
+  });
 }
 function doPrint(html, vers){
   setPageStyle(vers); $('#print-root').innerHTML = html; markTallForPrint(); printTitle();
