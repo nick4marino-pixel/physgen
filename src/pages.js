@@ -5,6 +5,7 @@
 let pgRetry = 0;
 function paginatePreview(){
   const wrap = $('#preview'); if (!wrap) return;
+  if (typeof drawTighten === 'function') drawTighten(wrap); // frame each diagram around what is drawn, before measuring pages
   $$('.paper', wrap).forEach(p => { if (!p.classList.contains('mini') && !p.classList.contains('sheet')) paginatePaper(p); });
   // Pictures and fonts that finish loading later change heights, so cut again once they are in.
   const late = $$('img', wrap).filter(i => !i.complete);

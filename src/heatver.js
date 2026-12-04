@@ -629,7 +629,7 @@ function perCoverHTML(P, g, cfg){
   const pts = g[0] ? fmtNum(g[0].total) : '', n = g.length;
   return `${paperOpen(cfg, 'exam per-cover', null)}<div class="per-cv"><div class="per-cv-p">${esc(P.p)}</div><div class="per-cv-c">${esc(COURSES[P.k].name)}</div><div class="per-cv-t">${esc(cfg.title || 'Unit test')}</div>
     <div class="per-cv-v">${n === 1 ? 'Version A' : `Versions A–${LETTERS[n - 1]}`} · ${g[0] ? g[0].count : 0} questions · ${pts} points</div><div class="per-cv-codes">${g.map(v => `<span>${esc(perCode(P, v))}</span>`).join('')}</div>
-    <p class="per-cv-h">Hand out the versions in order down each row. The code on the bottom of every page tells you which key to use.</p></div></div>`;
+    <p class="per-cv-h">Hand out the versions in order down each row. The code at the end of each test tells you which key to use.</p></div></div>`;
 }
 function perPrintAll(opts){
   if (S.dirty) regen();
@@ -637,7 +637,7 @@ function perPrintAll(opts){
   const Ps = perList().filter(P => !skip.has(P.p)); if (!Ps.length){ toast('Set your periods and their courses first, in Courses I teach.', 'error'); return; }
   const legacy = !opts && !S.config.perPrint, sc = S.ui.printScope || 'exams+keys', base = clone(effectiveCfg()); let h = '', keys = '', G = [];
   Ps.forEach(P => { const cfg = perApply(clone(base), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`; const g = generateAll(S.bank, cfg);
-    g.forEach(v => { v.code = perCode(P, v); const t = footerText(v, cfg); v.foot = (t ? t + ' · ' : '') + v.code; }); G = G.concat(g);
+    g.forEach(v => { v.code = perCode(P, v); const t = footerText(v, cfg); v.foot = verLastOn(cfg) ? t : (t ? t + ' · ' : '') + v.code; }); G = G.concat(g);
     if (legacy){ // the Print menu's own choice of what to print
       if (sc.startsWith('exams')) h += g.map(v => examHTML(v, cfg)).join('');
       if (sc === 'exams+keys' || sc === 'keys') h += g.map(v => keyHTML(v, cfg)).join('');
@@ -652,7 +652,7 @@ function perPrintAll(opts){
   h += keys;
   if (!legacy && +o.makeups > 0) myCourses().forEach(k => { const P = Ps.find(x => x.k === k); if (!P) return;
     for (let i = 1; i <= +o.makeups; i++){ const {cfg} = perMakeupCfg(P, 100 + i); cfg.course = `${COURSES[k].name} makeup ${i}`; const g = generateAll(S.bank, cfg);
-      g.forEach(v => { v.code = `${LEVEL_SEED[k]}-MU${i}`; const t = footerText(v, cfg); v.foot = (t ? t + ' · ' : '') + v.code; }); G = G.concat(g);
+      g.forEach(v => { v.code = `${LEVEL_SEED[k]}-MU${i}`; const t = footerText(v, cfg); v.foot = verLastOn(cfg) ? t : (t ? t + ' · ' : '') + v.code; }); G = G.concat(g);
       h += g.map(v => examHTML(v, cfg) + keyHTML(v, Object.assign({}, cfg, {title:`${cfg.title || 'Test'} · ${v.code}`}))).join(''); } });
   doPrint(h, G);
 }

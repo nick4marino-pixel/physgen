@@ -1249,11 +1249,12 @@ function paperOpen(cfg, extra, ver){
   const lk = p.look === 'teacher' || p.look === 'ap' ? ' look-' + p.look : '';
   return `<div class="paper sp-${esc(L.spacing || 'normal')}${lk}${(cfg.vis || {}).noUnits !== false ? ' no-pu' : ''}${fx}${contrast ? ' hc' : ''}${extra ? ' ' + extra : ''}"${ver ? ` data-ver="${esc(ver.letter)}" data-pg="${esc(String(ver.code || ver.letter).replace(/[^A-Za-z0-9]/g, ''))}"` : ''} style="${style}">`;
 }
+function verLastOn(cfg){ const V = cfg.vis || {}; return !!V.version && V.verAt !== 'foot' && V.verAt !== 'title'; } // student copies show the version once, after the last question
 function footerText(ver, cfg){
   const f = cfg.footer || {};
   if (f.show === false) return '';
   let t = cfg.title || 'Physics Exam';
-  if ((cfg.vis || {}).version) t += ` — Version ${ver.letter}`;
+  const vis = cfg.vis || {}; if (vis.version && (vis.verAt === 'foot' || vis.verAt === 'title')) t += ` — Version ${ver.letter}`; // by default the letter is only at the end of the test
   if (String(f.text || '').trim()) t += ` · ${f.text.trim()}`;
   return t;
 }
@@ -1283,6 +1284,7 @@ function examHTML(ver, cfg, opts){
   if (r.position === 'end' || !r.position) h += refSheetHTML(cfg);
   if (r.position === 'separate'){ const rs = refSheetHTML(cfg, true); if (rs) h += `<div class="pb"></div>${rs}`; }
   h += answersHTML(ver, cfg);
+  if (verLastOn(cfg)) h += `<p class="ver-last" title="Version: only here, at the end of the test">${esc(ver.code || ver.letter)}</p>`;
   return h + footerHTML(ver, cfg) + `</div>`;
 }
 function keyHTML(ver, cfg){

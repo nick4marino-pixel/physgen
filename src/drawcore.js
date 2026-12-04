@@ -270,6 +270,26 @@ function drawFlipSVG(svg){
 }
 // Masses hanging from a pulley that overlap side to side (an Atwood machine drawn with blocks too wide): narrow each about its own
 // center, so its rope still meets it, until there is a clear gap. Only for drawings with a pulley; the saved drawing is not changed.
+// Frame each diagram on the page around what is actually drawn, so a small picture in a big canvas shows and prints bigger.
+// Measured in the page (labels included), so nothing is cut off. Zooms at most 1.5×, and keeps the shape wider than tall.
+function drawTighten(root){
+  (root ? [...root.querySelectorAll('.q-img .svgwrap > svg')] : []).forEach(svg => {
+    if (svg.dataset.tight) return; svg.dataset.tight = '1'; svg.dataset.vb0 = svg.getAttribute('viewBox') || '';
+    const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number); if (vb.length !== 4 || vb.some(v => !isFinite(v)) || !(vb[2] > 0) || !(vb[3] > 0)) return;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    [...svg.children].forEach(c => { if (/^(defs|title|desc|style)$/i.test(c.tagName)) return; let b; try { b = c.getBBox(); } catch { return; }
+      if (!(b.width || b.height)) return; if (c.tagName.toLowerCase() === 'rect' && b.width >= vb[2] - 1 && b.height >= vb[3] - 1) return; // the background
+      x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); });
+    if (!isFinite(x0)) return;
+    const pad = Math.max(8, 0.05 * Math.max(x1 - x0, y1 - y0)); x0 = Math.max(vb[0], x0 - pad); y0 = Math.max(vb[1], y0 - pad); x1 = Math.min(vb[0] + vb[2], x1 + pad); y1 = Math.min(vb[1] + vb[3], y1 + pad);
+    let w = Math.max(x1 - x0, vb[2] / 1.5), h = Math.max(y1 - y0, vb[3] / 1.5);
+    if (h > w * 0.8) w = h / 0.8; if (w > h * 2.6) h = w / 2.6; w = Math.min(w, vb[2]); h = Math.min(h, vb[3]);
+    if (w * h > vb[2] * vb[3] * 0.8) return; // already well framed
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, X = Math.min(Math.max(cx - w / 2, vb[0]), vb[0] + vb[2] - w), Y = Math.min(Math.max(cy - h / 2, vb[1]), vb[1] + vb[3] - h);
+    svg.setAttribute('viewBox', [X, Y, w, h].map(v => Math.round(v * 10) / 10).join(' '));
+    const sw = svg.getAttribute('width'), sh = svg.getAttribute('height'); if (sw && sh && +sw && +sh) svg.setAttribute('height', String(Math.round(+sw * h / w)));
+  });
+}
 function drawUnstack(els){
   if (!els.some(e => e.t === 'pulley')) return els;
   const num = v => typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && isFinite(+v));
@@ -294,10 +314,6 @@ function drawingSVG(d, ctx, mode){
     const bs = (d.els || []).filter(e => !e.hidden).map(drawBox), pad = drawNum(d.pad, 46);
     X0 = Math.floor(Math.min(...bs.map(b => b.x)) - pad); Y0 = Math.floor(Math.min(...bs.map(b => b.y)) - pad);
     W = Math.ceil(Math.max(...bs.map(b => b.x + b.w)) + pad) - X0; H = Math.ceil(Math.max(...bs.map(b => b.y + b.h)) + pad) - Y0; }
-  else if (els.length && !(ctx && ctx.edit) && els.some(e => e.t === 'pulley')){ // a pulley machine drawn small in a wide canvas: frame what is drawn, so it prints bigger
-    const bs = els.map(drawBox), pad = 30, x0 = Math.min(...bs.map(b => b.x)) - pad, x1 = Math.max(...bs.map(b => b.x + b.w)) + pad;
-    const y0 = Math.min(...bs.map(b => b.y)) - pad, y1 = Math.max(...bs.map(b => b.y + b.h)) + pad, k = Math.max((x1 - x0) / W, (y1 - y0) / H, 1 / 1.8); // zoom in, same shape, at most 1.8×
-    if (k < 0.85){ const w2 = W * k, h2 = H * k; X0 = Math.round((x0 + x1) / 2 - w2 / 2); Y0 = Math.round((y0 + y1) / 2 - h2 / 2); W = Math.round(w2); H = Math.round(h2); } }
   return `<svg viewBox="${X0} ${Y0} ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}"${ctx && ctx.edit ? '' : ` role="img" aria-label="${esc(d.alt || drawDescribe(d, ctx, mode) || d.name || 'Diagram')}"`}>${d.bg && d.bg !== 'none' ? `<rect x="${X0}" y="${Y0}" width="${W}" height="${H}" fill="${esc(d.bg)}"/>` : ''}${els.map(e => drawElWrap(e, ctx)).join('')}</svg>`;
 }
 /* ---------- Physics generators: ray diagrams, field lines, projectile paths, magnetism and more ----------

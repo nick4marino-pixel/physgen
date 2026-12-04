@@ -856,7 +856,7 @@ function lookHTML(){
     <p class="help m-0 pl-6">Box points you hide still show in gray on the preview, so you can see them while you edit.</p>
     ${CCHK('vis.totalPoints', v.totalPoints, 'Total test points')}
     ${CCHK('vis.version', v.version, 'Test version letter')}
-    ${v.version ? `<label class="fld pl-6"><span class="fld-l">Show it</span>${CSEL('vis.verAt', v.verAt || 'foot', [['foot', 'Small, in the page footer'], ['title', 'In the title too']], 'class="inp"')}</label>` : ''}
+    ${v.version ? `<label class="fld pl-6"><span class="fld-l">Show it</span>${CSEL('vis.verAt', v.verAt === 'foot' || v.verAt === 'title' ? v.verAt : 'last', [['last', 'Small, bottom left of the last page'], ['foot', 'In the footer of every page'], ['title', 'In the title and every footer']], 'class="inp"')}</label>` : ''}
     ${CCHK('vis.ansLines', v.ansLines, 'Answer line after each part of a calculation')}
     ${CCHK('vis.noUnits', v.noUnits !== false, 'With answer lines, leave the units off (students write them)')}
     <span class="fld-l mt-2">Answer key shows</span>
@@ -940,7 +940,8 @@ const printTitle = () => { const n = String(libName(S.config) || '').replace(/[\
 function markTallForPrint(){
   const root = $('#print-root'); if (!root || !root.innerHTML.trim()) return;
   const st = root.getAttribute('style'); root.style.cssText = 'display:block;position:absolute;left:-20000px;top:0;visibility:hidden';
-  try { $$('.paper', root).forEach(paper => {
+  try { if (typeof drawTighten === 'function') drawTighten(root);
+    $$('.paper', root).forEach(paper => {
       const had = paper.classList.contains('sheet'); paper.classList.add('sheet', 'measuring');
       const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;top:0;left:0;height:calc(var(--ph) - var(--pm) * 2 - .15in)';
       paper.appendChild(probe); const H = probe.offsetHeight; paper.removeChild(probe);
