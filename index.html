@@ -21662,7 +21662,7 @@ function renderHome(){
         ${T('gm-new', 'game', 'Run a review game', 'Board, relay or race on the projector', du)}
         ${T('ws', 'grade', 'Grade a stack', waiting.length ? `${waiting.length} test${waiting.length === 1 ? '' : 's'} waiting: type, scan or import` : 'Type, scan or import scores', ' data-ws="grade"')}
       </div>
-      <div class="hm-also"><span class="hm-also-h">Also for ${u ? esc(u) : 'your unit'}:</span>${[['bell', 'bell', 'Bell ringer', du], ['board', 'board', 'Board problem', ''], ['doc-new', 'hw', 'Homework set', ' data-t="homework"' + du], ['study-guide', 'guide', 'Study guide', du]].concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'test', 'Unit test for all my periods', '']] : []).concat(hasRes ? [['reteach', 'reteach', 'Reteach quiz', '']] : []).concat(typeof CS !== 'undefined' && CS.on ? [['team', 'test', 'Team tests', '']] : []).map(([act, ic, l, ex]) => `<button class="hm-chip" data-act="${act}"${ex}>${homeIc(ic)}${l}</button>`).join('')}</div>
+      <div class="hm-also"><span class="hm-also-h">Also for ${u ? esc(u) : 'your unit'}:</span>${[['bell', 'bell', 'Bell ringer', du], ['board', 'board', 'Board problem', ''], ['doc-new', 'hw', 'Homework set', ' data-t="homework"' + du], ['study-guide', 'guide', 'Study guide', du]].concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'test', 'Unit test for all my periods', ' data-test-only="1"']] : []).concat(hasRes ? [['reteach', 'reteach', 'Reteach quiz', '']] : []).concat(typeof CS !== 'undefined' && CS.on ? [['team', 'test', 'Team tests', '']] : []).map(([act, ic, l, ex]) => `<button class="hm-chip" data-act="${act}"${ex}>${homeIc(ic)}${l}</button>`).join('')}</div>
     </section>
     <section aria-labelledby="hm-pk"><h2 class="hm-h2" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">
       <div class="hm-card"><h3 class="hm-ch">Working on</h3>${g.count ? `<div class="hm-li hm-cur"><span class="min-w-0"><b class="block">${esc(S.config.title || 'Untitled')}</b><span class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'}${(S.config.docType || 'test') === 'test' ? ` · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}` : ''}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved' : 'not saved yet'}</span></span><span class="hm-btns"><button class="btn sm primary" data-act="ws" data-ws="gen">Open</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="give-test">Give it</button>' : ''}</span></div>` : ''}${recent.map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">saved ${esc(fmtDate(e.updated || e.date))}</span></span><button class="btn sm" data-act="home-open" data-id="${esc(e.id)}">Open</button></div>`).join('')}${!g.count && !recent.length ? '<p class="hm-empty">Nothing yet. Your current test and recent saved tests show up here.</p>' : ''}${more(S.history.filter(e => e.config && e.id !== S.ui.libId).length - recent.length, 'lib')}</div>
@@ -24874,11 +24874,14 @@ Object.assign(ACT, {
 
 
 /* ----- Build for all my periods: one screen for periods, versions, scenarios and what to print ----- */
-async function perBuildDialog(){
+async function perBuildDialog(opts){
+  opts = opts || {};
   if (S.dirty) regen();
   const Ps = perList();
   if (Ps.length < 2){ const go = await modal({title:'Build for all my periods', body:'<p class="m-0">First tell PhysGen which periods take which course. It takes a minute, and every test after that is one step.</p>', actions:[{label:'Cancel', value:null}, {label:'Set up my periods', kind:'primary', value:true}]}); if (go) ACT.courses(); return; }
-  if (!(S.config.selected || []).length){ toast('Pick the questions for the test first. Then build it for every period.', 'error'); return; }
+  // nothing to build yet, or Home's "Unit test for all my periods" on a homework set, review or study guide: fill a new test from a blueprint first.
+  // The generator's own Build for all periods still builds the open homework or study guide for each period.
+  if (!(S.config.selected || []).length || (opts.testOnly && (S.config.docType || 'test') !== 'test')){ bpDialog({then:'per-build'}); return; }
   const c = S.config, skip = new Set(c.perSkip || []), o = perPrintOpts(), mode = c.perMode || 'scen';
   const nv = P => verCount(Object.assign({}, c, {period:P.p}));
   let last = '';
@@ -24924,7 +24927,7 @@ async function perBuildDialog(){
   if (r.mode === 'scen' && res.short) toast(`${res.short} spot${res.short === 1 ? '' : 's'} had no matching question left, so those periods share a scenario with new numbers`, '');
   if (r.go === 'check') perGridOpen(); else perPrintCheck();
 }
-ACT['per-build'] = () => perBuildDialog();
+ACT['per-build'] = b => perBuildDialog({testOnly:!!(b && b.dataset && b.dataset.testOnly)});
 // Grading: type the code from a paper (P6-B) to open that period and version
 ACT['g-code'] = () => { const i = $('#g-code'); if (!i) return; const m = String(i.value || '').trim().toUpperCase().match(/^([A-Z0-9]+)\s*-?\s*([A-F])$/);
   const P = m && perList().find(x => perSlug(x.p) === m[1]);
@@ -24939,6 +24942,17 @@ const bpStds = q => splitStd(q && q.standards).map(stdCanon);
 // A row is a standard ({std}) or a lesson ({lesson}); a question fits the row when it has that standard or is in that lesson
 const bpHas = (q, r) => r.lesson ? qLesson(q) === r.lesson : bpStds(q).includes(stdCanon(r.std));
 const bpName = r => r.lesson || r.std;
+// Two questions that are really one problem: the same family, a tweak of the same problem, the same title (case, spaces, hyphens and punctuation aside), or the same stem with other numbers
+const bpTitleKey = q => String((q && q.title) || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+const bpStemKey = q => String((q && q.stem) || '').toLowerCase().replace(/\{[^{}]*\}|<[^>]+>/g, ' ').replace(/\d+(\.\d+)?/g, ' ').replace(/[^a-z]+/g, '');
+const bpSame = (a, b) => a !== b && ((a.family && a.family === b.family) || (!!bpTitleKey(a) && bpTitleKey(a) === bpTitleKey(b)) || (bpStemKey(a).length > 15 && bpStemKey(a) === bpStemKey(b)) || twRoot(a) === twRoot(b));
+// Only an empty test, or a test still holding exactly the questions its blueprint filled, is filled in place. Anything else (a test with questions,
+// one changed by hand after the fill, homework, a review or study guide) stays as it is, and the blueprint fills a new test.
+const bpKey = ids => [...(ids || [])].sort().join('|');
+const bpInPlace = () => { const c = S.config; if ((c.docType || 'test') !== 'test' || untouchedSample()) return false;
+  return !(c.selected || []).length || !!(c.blueprint && c.blueprint.filled && c.blueprint.filled === bpKey(c.selected)); };
+const bpTitle = (bp, ids) => { const t = bp.unit || [...new Set((ids || []).map(id => (S.bank.find(q => q.id === id) || {}).topic).filter(Boolean))].join(' & ');
+  return t && t !== 'General' && t.length <= 60 ? `${t} Unit Test` : 'Unit test'; };
 function bpFromTest(k){
   const c = S.config, L = k ? {key:k} : null, rows = new Map();
   const qs = (c.selected || []).map(id => S.bank.find(q => q.id === id)).filter(q => q && (!L || (levelHas(q.courseLevels, L) && levelHas((c.lvOnly || {})[q.id], L))));
@@ -24951,42 +24965,84 @@ function bpFromTest(k){
   return out;
 }
 const bpUnitOf = (l, qs) => ((qs || S.bank).find(q => qLesson(q) === l) || {}).topic || '';
-// Pick questions for one course: each row's standard, on the course's level, the heat mix first, then points closest to the target
+// Pick questions for one course: each row's standard, on the course's level, the heat mix exactly while the bank has it, then points closest to the target.
+// Never two versions of one problem on the same test.
 function bpPick(rows, k, unit, rng, avoid){
-  const L = {key:k}, used = new Set(avoid || []), out = [], short = [];
-  const kin = (a, b) => (a.family && a.family === b.family) || twRoot(a) === twRoot(b); // another version or a tweak of the same problem
+  const L = {key:k}, used = new Set(avoid || []), out = [], short = [], heatShort = [], byRow = [];
+  const clash = (x, but) => out.some(y => y !== but && bpSame(x, y));
   rows.forEach(r => { const per = r.n ? r.pts / r.n : 0;
     const pool = S.bank.filter(q => !q.retired && !q.draft && levelHas(q.courseLevels, L) && bpHas(q, r) && (!unit || (q.topic || 'General') === unit));
-    const row = [], slots = []; BP_HEATS.forEach(h => { for (let i = 0; i < (+r.heat[h] || 0); i++) slots.push(h); }); while (slots.length < r.n) slots.push('');
-    slots.slice(0, r.n).forEach(h => { const free = shuffle(pool.filter(q => !used.has(q.id) && !out.some(x => kin(x, q))), rng);
-      const best = list => list.sort((a, b) => Math.abs(questionPoints(a) - per) - Math.abs(questionPoints(b) - per))[0];
-      const q = best(free.filter(q => !h || heatLv(q) === h)) || best(free);
+    const row = [], slots = []; BP_HEATS.forEach(h => { for (let i = 0; i < (+r.heat[h] || 0); i++) slots.push(h); });
+    const n = Math.max(+r.n || 0, slots.length); while (slots.length < n) slots.push('');
+    const best = list => list.sort((a, b) => Math.abs(questionPoints(a) - per) - Math.abs(questionPoints(b) - per))[0];
+    slots.forEach(h => { const free = shuffle(pool.filter(q => !used.has(q.id) && !clash(q)), rng);
+      let q = best(free.filter(q => !h || heatLv(q) === h));
+      if (!q && h){ q = best(free); if (q) heatShort.push({std:bpName(r), want:h, got:heatLv(q), of:+r.heat[h] || 0}); }
       if (q){ used.add(q.id); out.push(q); row.push(q); } else short.push(bpName(r)); });
-    // then swap within the same heat to land on the row's points
-    for (let it = 0; it < 40; it++){ const tot = row.reduce((a, q) => a + questionPoints(q), 0), gap = r.pts - tot; if (!gap) break; let best = null;
-      row.forEach((q, i) => pool.forEach(x => { if (used.has(x.id) || heatLv(x) !== heatLv(q) || out.some(y => y !== q && kin(y, x))) return;
-        const d = Math.abs(gap - (questionPoints(x) - questionPoints(q))); if (d < Math.abs(gap) && (!best || d < best.d)) best = {i, x, d}; }));
-      if (!best) break; const old = row[best.i]; used.delete(old.id); used.add(best.x.id); row[best.i] = best.x; out[out.indexOf(old)] = best.x; } });
-  return {qs:out, short};
+    // then swap within the same heat to land as near the row's points as the bank allows
+    for (let it = 0; it < 40; it++){ const tot = row.reduce((a, q) => a + questionPoints(q), 0), gap = r.pts - tot; if (!gap) break; let bst = null;
+      row.forEach((q, i) => pool.forEach(x => { if (used.has(x.id) || heatLv(x) !== heatLv(q) || clash(x, q)) return;
+        const d = Math.abs(gap - (questionPoints(x) - questionPoints(q))); if (d < Math.abs(gap) && (!bst || d < bst.d)) bst = {i, x, d}; }));
+      if (!bst) break; const old = row[bst.i]; used.delete(old.id); used.add(bst.x.id); row[bst.i] = bst.x; out[out.indexOf(old)] = bst.x; }
+    byRow.push(row); });
+  return {qs:out, short, heatShort, byRow};
+}
+// Split a row's points over its questions in whole points (half points when there are more questions than points), weighted by each question's own points
+function bpShare(total, w){
+  const n = w.length, step = total >= n ? 1 : 0.5, units = Math.round(total / step); if (!n || units < n) return null;
+  const W = w.reduce((a, x) => a + x, 0) || n, extra = units - n, raw = w.map(x => extra * x / W), base = raw.map(Math.floor); // one step each, the rest by weight
+  let left = extra - base.reduce((a, x) => a + x, 0);
+  raw.map((x, i) => [x - base[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0){ base[i]++; left--; } });
+  return base.map(b => (b + 1) * step);
 }
 function bpApply(bp, salt){
-  const c = S.config, rng = mulberry32(seedHash((c.seed || 'bp') + '|bp|' + (salt || 0))), res = {};
-  const ids = [], lv = {};
-  bp.courses.forEach(k => { const {qs, short} = bpPick(bp.rows, k, bp.unit, rng); res[k] = {n:qs.length, short, pts:qs.reduce((a, q) => a + questionPoints(q), 0)};
-    qs.forEach(q => { if (!ids.includes(q.id)) ids.push(q.id); (lv[q.id] = lv[q.id] || []).push(k); }); });
+  const c = S.config, rng = mulberry32(seedHash((c.seed || 'bp') + '|bp|' + (salt || 0))), res = {}, picks = {};
+  const ids = [], lv = {}, avoid = c.avoidUsed ? [...usedIds()] : [];
+  bp.courses.forEach(k => { const p = picks[k] = bpPick(bp.rows, k, bp.unit, rng, avoid);
+    p.qs.forEach(q => { if (!ids.includes(q.id)) ids.push(q.id); (lv[q.id] = lv[q.id] || []).push(k); }); });
+  // points: every row adds to its points on every course. A question both courses share is worth the same on both.
+  const pts = {}, ptsNote = [];
+  bp.courses.forEach(k => picks[k].byRow.forEach((row, i) => { const want = +bp.rows[i].pts || 0; if (!want || !row.length) return;
+    const free = row.filter(q => pts[q.id] == null), left = want - row.filter(q => pts[q.id] != null).reduce((a, q) => a + pts[q.id], 0);
+    const share = free.length ? bpShare(left, free.map(q => questionPoints(q) || 1)) : (Math.abs(left) < 1e-9 ? [] : null);
+    if (share) free.forEach((q, j) => { pts[q.id] = share[j]; });
+    else { free.forEach(q => { pts[q.id] = questionPoints(q); });
+      ptsNote.push(`${COURSES[k].short} ${bpName(bp.rows[i])}: ${free.length < row.length ? `can’t add to ${fmtNum(want)} points because it shares questions with another course` : `${fmtNum(want)} point${want === 1 ? ' is' : 's are'} too few for ${row.length} questions (each needs at least ½ point), so they keep their own points`}`); } }));
   c.selected = ids; c.lvOnly = Object.assign({}, c.lvOnly || {});
   ids.forEach(id => { c.lvOnly[id] = lv[id]; });
   Object.keys(c.lvOnly).forEach(id => { if (!ids.includes(id)) delete c.lvOnly[id]; });
-  c.blueprint = clone(bp); c.perPin = {}; if (c.perMode === 'scen') perAuto('scen', S.ui.perSalt || 0, !!S.ui.perLoose);
-  return res;
+  c.ptsQ = Object.assign({}, c.ptsQ || {}); Object.keys(c.ptsQ).forEach(id => { if (!ids.includes(id)) delete c.ptsQ[id]; }); Object.assign(c.ptsQ, pts);
+  // each level prints the question the blueprint picked for its heat, not a milder or harder family member
+  c.heatPin = Object.assign({}, c.heatPin || {});
+  bp.courses.forEach(k => { const m = Object.assign({}, c.heatPin[k] || {}); Object.keys(m).forEach(id => { if (!ids.includes(id)) delete m[id]; });
+    picks[k].qs.forEach(q => { if (q.family && !m[q.id]) m[q.id] = q.id; }); c.heatPin[k] = m; });
+  // nothing else may thin the test out: no point target, no per-section counts
+  c.target = ''; c.sections = (c.sections || []).map(s => Object.assign({}, s, {count:0, levels:{mild:0, medium:0, spicy:0}}));
+  c.blueprint = Object.assign(clone(bp), {filled:bpKey(ids)}); c.perPin = {}; if (c.perMode === 'scen') perAuto('scen', S.ui.perSalt || 0, !!S.ui.perLoose);
+  bp.courses.forEach(k => { const p = picks[k]; let g = null; try { g = generateAll(S.bank, Object.assign(clone(c), {courseLevel:k, period:'', versions:1, mods:[]}))[0]; } catch {}
+    const its = g ? g.sections.flatMap(s => s.items) : [], heat = {mild:0, medium:0, spicy:0};
+    its.forEach(it => { const q = S.bank.find(x => x.id === it.id); heat[heatLv(q)]++; });
+    res[k] = {n:g ? g.count : p.qs.length, pts:g ? g.total : p.qs.reduce((a, q) => a + (pts[q.id] ?? questionPoints(q)), 0), heat, short:p.short, heatShort:p.heatShort}; });
+  return {res, ids, ptsNote};
 }
-async function bpDialog(){
-  const c = S.config, mine = myCourses().filter(k => LEVEL_SEED[k]);
+function bpNewTest(bp){
+  const was = draftTitle(S.config), kept = draftStash(); S.meta.draftId = uid();
+  startDoc({title:bpTitle(bp), subtitle:'', docType:'test', directions:defaultConfig(S.bank, true).directions, versions:2, seed:rollSeedWord(), selected:[], assign:{}, overrides:{}, mods:[], target:'', courseLevel:'', period:'', perPin:{}, perVer:{}, ptsQ:{}, heatPin:{}, lvOnly:{},
+    sections:[], manualOrder:true, keepOrder:true, answersAtEnd:'none', includeUnmatched:true, header:Object.assign({}, clone(S.config.header || {}), {fields:docFields('test')})});
+  return kept ? was : '';
+}
+async function bpDialog(opts){
+  opts = opts || {};
+  const c = S.config, mine = myCourses().filter(k => LEVEL_SEED[k]), inPlace = bpInPlace();
   const units = [...new Set(S.bank.filter(q => !q.retired).map(q => q.topic || 'General'))].sort(unitSort);
-  let bp = clone(c.blueprint || {rows:[], courses:mine.slice(), unit:''});
-  if (!bp.rows.length){ bp.rows = bpFromTest(mine[0] || ''); bp.unit = bp.unit || ((S.bank.find(q => q.id === (c.selected || [])[0]) || {}).topic || ''); }
+  const unit0 = (S.bank.find(q => q.id === (c.selected || [])[0]) || {}).topic || '';
+  const isTest = (c.docType || 'test') === 'test';
+  let bp = clone((isTest && c.blueprint) || {rows:[], courses:mine.slice(), unit:''}); delete bp.filled;
+  if (!bp.rows.length && isTest){ bp.rows = bpFromTest(mine[0] || ''); bp.unit = bp.unit || unit0; }
+  if (!bp.rows.length && !isTest){ bp.unit = unit0 || (typeof teachUnit === 'function' && teachUnit()) || ''; } // homework or a review: start from its unit, not its questions
   if (!bp.courses || !bp.courses.length) bp.courses = mine.slice();
   const stds = () => [...new Set(S.bank.filter(q => !q.retired && (!bp.unit || (q.topic || 'General') === bp.unit)).flatMap(bpStds))].sort();
+  if (!bp.rows.length && !isTest && stds().length) bp.rows = [{std:stds()[0], n:5, pts:50, heat:{mild:2, medium:2, spicy:1}}];
   const lessons = () => { const inU = S.bank.filter(q => !q.retired && (!bp.unit || (q.topic || 'General') === bp.unit)); return [...new Set(inU.map(q => q.topic || 'General'))].sort(unitSort).flatMap(u => lessonsOf(u, inU).filter(l => inU.some(q => qLesson(q) === l))); };
   const have = (r, k) => S.bank.filter(q => !q.retired && !q.draft && levelHas(q.courseLevels, {key:k}) && bpHas(q, r) && (!bp.unit || (q.topic || 'General') === bp.unit)).length;
   const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
@@ -24995,12 +25051,14 @@ async function bpDialog(){
   const rowHTML = (r, i) => `<tr data-i="${i}"><td>${rowSel(r)}<span class="help block">${bp.courses.map(k => `${esc(COURSES[k].short)}: ${have(r, k)} in bank`).join(' · ')}</span></td>
     <td><input class="inp bp-n" type="number" min="1" max="12" value="${r.n}" aria-label="Questions"></td><td><input class="inp bp-p" type="number" min="1" max="200" value="${r.pts}" aria-label="Points"></td>
     ${BP_HEATS.map(h => `<td><input class="inp bp-h" data-h="${h}" type="number" min="0" max="12" value="${+r.heat[h] || 0}" aria-label="${LEVEL_LABEL[h]} questions"></td>`).join('')}<td><button type="button" class="btn sm ghost" data-bp-del="${i}" aria-label="Remove this row">✕</button></td></tr>`;
-  const sum = () => `${bp.rows.reduce((a, r) => a + (+r.n || 0), 0)} questions · ${bp.rows.reduce((a, r) => a + (+r.pts || 0), 0)} points`;
+  const sum = () => { const off = bp.rows.map((r, i) => [i, BP_HEATS.reduce((a, h) => a + (+r.heat[h] || 0), 0), +r.n || 0]).filter(([, hs, n]) => hs && hs !== n);
+    return `${bp.rows.reduce((a, r) => a + Math.max(+r.n || 0, BP_HEATS.reduce((s, h) => s + (+r.heat[h] || 0), 0)), 0)} questions · ${bp.rows.reduce((a, r) => a + (+r.pts || 0), 0)} points${off.length ? ` · row ${off.map(([i]) => i + 1).join(', ')}: the heat mix doesn’t add to the questions` : ''}`; };
+  const where = inPlace ? '' : `<p class="help m-0">This fills a new test${draftWorthKeeping() ? `. “${esc(draftTitle(c))}” stays as it is in My tests` : ''}.</p>`;
   const bodyHTML = () => `<div class="grid gap-3">
-    <p class="m-0">Set what the test covers once. PhysGen fills it for each course from that course’s own questions, so Honors and Regular cover the same standards (or lessons) with the same points.</p>
+    <p class="m-0">Set what the test covers once. PhysGen fills it for each course from that course’s own questions, so Honors and Regular cover the same standards (or lessons) with the same points.</p>${where}
     <div class="flex flex-wrap gap-3 items-end"><label class="fld m-0"><span class="fld-l">Unit</span><select class="inp" id="bp-unit" style="width:auto"><option value="">Any unit</option>${units.map(u => `<option value="${esc(u)}"${u === bp.unit ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
       <fieldset class="fld m-0"><legend class="fld-l">Courses</legend><div class="flex gap-3">${mine.map(k => `<label class="tog"><input type="checkbox" class="bp-k" value="${k}"${bp.courses.includes(k) ? ' checked' : ''}><span>${esc(COURSES[k].name)}</span></label>`).join('') || '<span class="help">Set your courses in Courses I teach</span>'}</div></fieldset>
-      ${mine.length ? `<label class="fld m-0"><span class="fld-l">Start from this test</span><select class="inp" id="bp-from" style="width:auto"><option value="">Choose…</option>${mine.map(k => `<option value="${k}">Its ${esc(COURSES[k].short)} questions</option>`).join('')}</select></label>` : ''}</div>
+      ${mine.length && isTest && (c.selected || []).length ? `<label class="fld m-0"><span class="fld-l">Start from this test</span><select class="inp" id="bp-from" style="width:auto"><option value="">Choose…</option>${mine.map(k => `<option value="${k}">Its ${esc(COURSES[k].short)} questions</option>`).join('')}</select></label>` : ''}</div>
     <div class="per-wrap"><table class="bp-tab"><thead><tr><th>Standard or lesson</th><th>Questions</th><th>Points</th>${BP_HEATS.map(h => `<th>${LEVEL_LABEL[h]}</th>`).join('')}<th></th></tr></thead><tbody>${bp.rows.map(rowHTML).join('')}</tbody></table></div>
     <div class="flex justify-between items-center"><button type="button" class="btn sm" id="bp-add">+ Add a row</button><b id="bp-sum">${sum()}</b></div></div>`;
   const r = await modal({title:'Test blueprint', wide:true, body:`<div id="bp-root">${bodyHTML()}</div>`,
@@ -25008,18 +25066,38 @@ async function bpDialog(){
       const read = () => { bp.unit = ($('#bp-unit', box) || {}).value || ''; bp.courses = $$('.bp-k', box).filter(x => x.checked).map(x => x.value);
         $$('tbody tr', box).forEach(tr => { const r0 = bp.rows[+tr.dataset.i]; if (!r0) return; const sv = $('.bp-std', tr).value; if (/^L:/.test(sv)){ r0.lesson = sv.slice(2); r0.std = ''; } else { r0.std = sv; delete r0.lesson; } r0.n = Math.max(1, +$('.bp-n', tr).value || 1); r0.pts = Math.max(1, +$('.bp-p', tr).value || 1); $$('.bp-h', tr).forEach(x => { r0.heat[x.dataset.h] = Math.max(0, +x.value || 0); }); }); };
       const draw = () => { box.innerHTML = bodyHTML(); };
-      box.addEventListener('change', e => { read(); if (e.target.id === 'bp-from' && e.target.value){ bp.rows = bpFromTest(e.target.value); } draw(); });
-      box.addEventListener('input', e => { if (e.target.matches('.bp-n, .bp-p')){ read(); const s0 = $('#bp-sum', box); if (s0) s0.textContent = sum(); } });
+      const tally = () => { const s0 = $('#bp-sum', box); if (s0) s0.textContent = sum(); };
+      // numbers only update the total; redrawing would pull the box out from under the cursor
+      box.addEventListener('change', e => { read(); if (!e.target.matches('#bp-unit, .bp-k, #bp-from, .bp-std')){ tally(); return; } if (e.target.id === 'bp-from' && e.target.value){ bp.rows = bpFromTest(e.target.value); }
+        // a new unit: drop the rows whose standard or lesson that unit has no questions for, and start one row when none is left
+        if (e.target.id === 'bp-unit'){ const ok = stds(); const okL = lessons(); bp.rows = bp.rows.filter(r0 => r0.lesson ? okL.includes(r0.lesson) : ok.includes(stdCanon(r0.std))); if (!bp.rows.length && ok.length) bp.rows = [{std:ok[0], n:5, pts:50, heat:{mild:2, medium:2, spicy:1}}]; }
+        draw(); });
+      box.addEventListener('input', e => { if (e.target.matches('.bp-n, .bp-p, .bp-h')){ read(); tally(); } });
       box.addEventListener('click', e => { const d = e.target.closest('[data-bp-del]'); if (d){ read(); bp.rows.splice(+d.dataset.bpDel, 1); draw(); return; }
         if (e.target.id === 'bp-add'){ read(); const l0 = lessons().find(l => !bp.rows.some(x => x.lesson === l)); bp.rows.push(Object.assign(l0 && bp.rows.some(x => x.lesson) ? {std:'', lesson:l0} : {std:stds()[0] || ''}, {n:1, pts:10, heat:{mild:0, medium:1, spicy:0}})); draw(); } });
       root.__bpRead = read; },
-    actions:[{label:'Cancel', value:null}, {label:'Save the blueprint', value:'save', run:root => { root.__bpRead(); return 'save'; }}, {label:'Fill the test', kind:'primary', run:root => { root.__bpRead(); if (!bp.rows.length || !bp.courses.length){ toast('Add a row and pick a course first', 'error'); return false; } return 'fill'; }}]});
+    actions:[{label:'Cancel', value:null}].concat(inPlace ? [{label:'Save the blueprint', value:'save', run:root => { root.__bpRead(); return 'save'; }}] : [])
+      .concat([{label:inPlace ? 'Fill the test' : 'Fill a new test', kind:'primary', run:root => { root.__bpRead(); if (!bp.rows.length || !bp.courses.length){ toast('Add a row and pick a course first', 'error'); return false; } return 'fill'; }}])});
   if (!r) return;
-  if (r === 'save'){ c.blueprint = clone(bp); saveSoon(); toast('Blueprint saved with this test', 'success'); return; }
+  if (r === 'save'){ c.blueprint = Object.assign(clone(bp), c.blueprint && c.blueprint.filled ? {filled:c.blueprint.filled} : {}); saveSoon(); toast('Blueprint saved with this test', 'success'); return; }
+  { const avoid = c.avoidUsed ? [...usedIds()] : [], rng = mulberry32(seedHash('bp-dry'));
+    if (!bp.courses.some(k => bpPick(bp.rows, k, bp.unit, rng, avoid).qs.length)){
+      toast(`The bank has no ${bp.unit ? bp.unit + ' ' : ''}questions for ${[...new Set(bp.rows.map(bpName))].join(', ')} on these courses, so nothing changed. Pick standards or lessons from this unit.`, 'error'); return; } }
+  const kept = inPlace ? '' : bpNewTest(bp);
+  const blank = /^(untitled test|unit test)?$/i.test(String(S.config.title || '').trim()) || S.config.title === bpTitle(bp);
   S.ui.bpSalt = (S.ui.bpSalt || 0) + 1;
-  const res = bpApply(bp, S.ui.bpSalt); afterCfgChange(true);
-  const msg = bp.courses.map(k => `${COURSES[k].short}: ${res[k].n} questions, ${fmtNum(res[k].pts)} pts${res[k].short.length ? ` (short ${res[k].short.length}: ${[...new Set(res[k].short)].join(', ')})` : ''}`).join(' · ');
-  toast(msg, bp.courses.some(k => res[k].short.length) ? '' : 'success');
+  const {res, ids, ptsNote} = bpApply(bp, S.ui.bpSalt);
+  if (blank) S.config.title = bpTitle(bp, ids);
+  afterCfgChange(true);
+  const mix = x => BP_HEATS.filter(h => x.heat[h]).map(h => `${x.heat[h]} ${LEVEL_LABEL[h].toLowerCase()}`).join(', ');
+  const warn = [];
+  bp.courses.forEach(k => { const x = res[k], nm = COURSES[k].short;
+    if (x.short.length) warn.push(`${nm}: not enough ${[...new Set(x.short)].join(', ')} questions in the bank`);
+    const hs = new Map(); x.heatShort.forEach(s => { const g = hs.get(s.std + '|' + s.want) || Object.assign({}, s, {n:0, gots:{}}); g.n++; g.gots[s.got] = (g.gots[s.got] || 0) + 1; hs.set(s.std + '|' + s.want, g); });
+    hs.forEach(g => warn.push(`${nm}: only ${g.of - g.n} ${LEVEL_LABEL[g.want].toLowerCase()} ${g.std} question${g.of - g.n === 1 ? '' : 's'} to use, so ${Object.entries(g.gots).map(([h, n]) => `${n} ${LEVEL_LABEL[h].toLowerCase()}`).join(' and ')} instead`)); });
+  const msg = (kept ? `New test. “${kept}” is kept in My tests. ` : '') + bp.courses.map(k => `${COURSES[k].short}: ${res[k].n} questions, ${fmtNum(res[k].pts)} pts${mix(res[k]) ? ` (${mix(res[k])})` : ''}`).join(' · ') + (warn.concat(ptsNote).length ? '. ' + warn.concat(ptsNote).join('. ') : '');
+  toast(msg, warn.length || ptsNote.length ? '' : 'success');
+  if (opts.then === 'per-build') setTimeout(perBuildDialog, 60);
 }
 // Expected average for a period, from how often students got each question right (or its heat when there are no results yet)
 const BP_GUESS = {mild:0.82, medium:0.68, spicy:0.52};
@@ -25030,7 +25108,7 @@ function perExpect(items){
     if (p == null) p = BP_GUESS[heatLv(q)] || 0.68; tot += pts; got += pts * p; });
   return {pct:tot ? got / tot * 100 : 0, known, n:items.length};
 }
-ACT['bp-open'] = () => { const x = $('#modal-root [data-mi="0"]'); if (x){ x.click(); setTimeout(bpDialog, 60); } else bpDialog(); };
+ACT['bp-open'] = () => { const x = $('#modal-root [data-mi="0"]'), fromPb = !!$('#modal-root .pb'); if (x){ x.click(); setTimeout(() => bpDialog({then:fromPb ? 'per-build' : ''}), 60); } else bpDialog(); };
 
 
 /* ----- A Regular version of a question: a milder copy that Regular tests print in its place, shown next to the original ----- */
