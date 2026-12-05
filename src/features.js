@@ -66,12 +66,21 @@ async function retakeDialog(e){
           $('#rt-help', root).textContent = `${n} student${n === 1 ? '' : 's'} missed at least one question. Each gets a packet of only their missed questions, with new numbers and their own question numbers. Unticked questions are left out.`; }
         else $('#rt-help', root).textContent = `Each question you pick prints on its own page with new numbers, so a student can retake just the problems they missed. Version ${v.letter} numbering is kept.`; };
       $$('[name=rt-mode]', root).forEach(x => x.addEventListener('change', () => { $$('.rt-q', root).forEach(c => { c.checked = mode() === 'miss' || open(items.find(it => it.sid === c.value) || {}); }); sync(); })); if (graded) $('#rt-th', root).addEventListener('change', sync); sync(); },
-    actions:[{label:'Cancel', value:null}, {label:'Print retakes', kind:'primary', run:root => {
+    actions:[{label:'Cancel', value:null}, {label:'Make a study link for this', run:root => {
+      const qs = $$('.rt-q', root).filter(c => c.checked).map(c => ({id:c.value, pid:c.dataset.pid, n:+c.dataset.n}));
+      if (!qs.length){ toast('Pick at least one question', 'error'); return false; }
+      return {study:true, qs, miss:graded && $$('[name=rt-mode]', root).find(x => x.checked).value === 'miss', th:graded ? $('#rt-th', root).value : 'full'}; }},
+      {label:'Print retakes', kind:'primary', run:root => {
       const qs = $$('.rt-q', root).filter(c => c.checked).map(c => ({id:c.value, pid:c.dataset.pid, n:+c.dataset.n}));
       if (!qs.length){ toast('Pick at least one question', 'error'); return false; }
       const m = graded && $$('[name=rt-mode]', root).find(x => x.checked).value === 'miss';
       return {qs, miss:m, th:graded ? $('#rt-th', root).value : 'full', copies:m ? 1 : +$('#rt-n', root).value || 1, keys:$('#rt-k', root).value === '1', ref:$('#rt-ref', root).value === '1', req:$('#rt-req', root).value.trim()}; }}]});
   if (!r) return;
+  if (r.study){ const qOf = x => src.bank.find(b => b.id === x.pid) || src.bank.find(b => b.id === x.id), title = String(src.cfg.title || 'your test').replace(/\s*\(Retake\)$/, '');
+    if (typeof ssStudyLinkDialog !== 'function') return;
+    // graded, "each student": what each missed among the ticked questions; else the ticked questions for everyone
+    const rows = r.miss ? papers.map(p => ({name:p.name, miss:r.qs.filter(x => p.per.some(y => y.sid === x.id && rtMissed(y, r.th))).map(x => ({q:qOf(x), num:x.n})).filter(y => y.q)})) : [{name:'Everyone', miss:r.qs.map(x => ({q:qOf(x), num:x.n})).filter(y => y.q)}];
+    return ssStudyLinkDialog({title, rows, k:src.cfg.courseLevel, perStudent:!!r.miss, redo:true}); }
   let pages;
   if (r.miss){ pages = buildRetakePackets(r, src, papers);
     if (!pages.length){ toast('No student missed any of the ticked questions', 'error'); return; } }

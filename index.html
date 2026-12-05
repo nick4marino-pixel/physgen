@@ -2875,6 +2875,8 @@ html.dk .crf-prev{background:#fff;color:#000}
 .ss-tree{display:grid;gap:4px;max-height:44vh;overflow:auto;padding-right:4px}.ss-u summary{cursor:pointer;padding:4px 0}.ss-ts{display:grid;gap:4px;padding:2px 0 8px 18px}.ss-uall{font-size:13px}
 .ss-t{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:3px 0}.ss-t .tog{flex:1 1 220px;min-width:0}.ss-dates{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:13px}.ss-dates label{display:inline-flex;align-items:center;gap:4px}.ss-dates .inp,.ss-tw .inp{width:auto;min-height:30px;padding:2px 6px;font-size:13px}.ss-t:not(.on) .ss-dates{opacity:.45}
 .ss-low{flex-basis:100%;font-size:12.5px;padding-left:26px}.ss-more>summary{cursor:pointer;margin-top:6px}
+.ss-a{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.ss-aed{display:grid;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 12px}.ss-aed .ss-tree{max-height:36vh}.ssa-t{display:grid;gap:2px;padding:2px 0}.ssa-qd summary{cursor:pointer;margin-left:26px;font-size:12.5px}.ssa-ql{display:grid;gap:2px;padding:2px 0 6px 26px}.ssa-p .inp{width:auto;min-height:30px;padding:2px 6px;font-size:13px}
 .ss-tw{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:14px}.ss-tw label{display:inline-flex;align-items:center;gap:4px}
 .hm-card{background:var(--panel);border-radius:14px;box-shadow:var(--sh1);padding:12px 16px 10px;align-self:start}
 .hm-ch{margin:0 0 2px;font-size:13px;font-weight:600;color:var(--muted)}
@@ -14746,7 +14748,7 @@ function renderGrade(){
       <div class="flex gap-3 text-[13px]"><button class="underline" data-act="rosters">Manage classes</button><button class="underline" data-act="sis-import">Import from SIS</button></div></div>
     <div class="grid gap-2">
       ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']].concat(bk.students.length ? [['-', 'Start over'], ['g-clear', 'Clear this version…', 'Remove every student’s answers for this version']] : []), true)}
-      ${menuHTML('Export or print', [['-', 'Export'], ['g-gradebook', 'Export to gradebook…', 'Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question'], ['-', 'Print'], ['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['bx-feedback', 'Feedback pages, box by box', 'One page per student: every box, the points earned and why'], ['g-mpl', 'Practice links for missed questions…', 'One link per student, with new numbers, for Google Classroom'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}</div>
+      ${menuHTML('Export or print', [['-', 'Export'], ['g-gradebook', 'Export to gradebook…', 'Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question'], ['-', 'Print'], ['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['bx-feedback', 'Feedback pages, box by box', 'One page per student: every box, the points earned and why'], ['g-mpl', 'Practice links for missed questions…', 'One link per student, with new numbers, for Google Classroom'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice'], ['-', 'Study links'], ['g-study', 'Make a study link for this…', 'Opens the study hub on the topics each student (or the class) missed'], ['g-cstudy', 'Correction links…', 'Redo each missed problem with new numbers and step-by-step help']])}</div>
     <details class="card card-b g-checks"${GRADE_OPTS.units || GRADE_OPTS.sig ? ' open' : ''}><summary><b>Check units and sig figs</b>${GRADE_OPTS.units || GRADE_OPTS.sig ? ' <span class="chip">on</span>' : ''}</summary><div class="grid gap-2 mt-2"><span class="help">For typed number answers like “12.4 m/s”. A right number with a problem keeps partial credit, and the cell shows why when you point at it.</span>
       <label class="tog"><input type="checkbox" data-gc="units"${GRADE_OPTS.units ? ' checked' : ''}>Units must match the key</label><label class="fld"><span class="fld-l">Take off for missing or wrong units</span><select class="inp" data-gc="unitPen">${[10, 25, 50, 100].map(n => `<option value="${n}"${+GRADE_OPTS.unitPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label>
       <label class="tog"><input type="checkbox" data-gc="sig"${GRADE_OPTS.sig ? ' checked' : ''}>Significant figures (answers keyed by sig figs)</label><label class="fld"><span class="fld-l">Allowed difference</span><select class="inp" data-gc="sigTol"><option value="0"${+GRADE_OPTS.sigTol === 0 ? ' selected' : ''}>Must match exactly</option><option value="1"${+GRADE_OPTS.sigTol === 1 ? ' selected' : ''}>Within one sig fig</option></select></label><label class="fld"><span class="fld-l">Take off for sig figs</span><select class="inp" data-gc="sigPen">${[5, 10, 25, 50].map(n => `<option value="${n}"${+GRADE_OPTS.sigPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label></div></details>
@@ -24916,6 +24918,19 @@ function classRun(m, root){
   const PV = !!m.pv, ID = String(m.id || 'class').replace(/[^\w-]/g, '').slice(0, 24) || 'class', SID = (PV ? 'pv' : '') + ID;
   const HKEY = 'physgen-hub-' + SID, SETK = 'physgen-practice-hub:' + SID + ':', MAXK = 'physgen-practice-max-hub:' + SID + ':';
   const items = Array.isArray(m.items) ? m.items : [], DAY = 864e5, now = () => Date.now();
+  // ---- A teacher's study link (#class=…!w=…): "Here's what to work on". It is kept on this device (with its problems) so the card
+  // stays when the student opens the plain class link later, until they hide it or 30 days pass. t: [{name, code, ids}], p: [{label, id}].
+  const WK = 'physgen-hubw-' + SID; let FO = null;
+  try { FO = JSON.parse(localStorage.getItem(WK) || 'null'); } catch {}
+  if (m.w && typeof m.w === 'object' && Array.isArray(m.w.items)){ const w = m.w, wi = w.items, idOf = i => wi[i] && wi[i].id ? String(wi[i].id) : '';
+    if (!FO || FO.id !== w.id) FO = {id:String(w.id || ''), d:now(), x:0};
+    Object.assign(FO, {k:w.k === 'c' ? 'c' : 'r', n:String(w.n || '').slice(0, 80), items:wi.filter(q => q && q.id),
+      t:(Array.isArray(w.t) ? w.t : []).slice(0, 6).map(x => Array.isArray(x) ? {name:String(x[0] || '').slice(0, 80), code:String(x[1] || '').slice(0, 12), ids:(Array.isArray(x[2]) ? x[2] : []).map(idOf).filter(Boolean)} : null).filter(x => x && x.code),
+      p:(Array.isArray(w.p) ? w.p : []).slice(0, 12).map(x => Array.isArray(x) ? {label:String(x[0] || '').slice(0, 40), id:idOf(x[1])} : null).filter(x => x && x.id)});
+    try { localStorage.setItem(WK, JSON.stringify(FO)); } catch {} }
+  if (FO && (typeof FO !== 'object' || !Array.isArray(FO.items) || !Array.isArray(FO.t) || !Array.isArray(FO.p) || now() - (+FO.d || 0) > 30 * DAY)){ FO = null; try { localStorage.removeItem(WK); } catch {} }
+  if (FO) FO.items.forEach(q => { if (q && q.id && !items.some(x => x && x.id === q.id)) items.push(q); });
+  const foIds = () => FO && !FO.x ? new Set(FO.p.map(x => x.id).concat(...FO.t.map(t => t.ids))) : new Set();
   const RT = typeof m.rt === 'string' && /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(m.rt) ? m.rt : '';
   const REP = !PV && !!m.rep && !!RT;
   const PERS = (Array.isArray(m.pp) ? m.pp : []).map(x => String(x).trim().slice(0, 24)).filter(Boolean).slice(0, 20);
@@ -24928,15 +24943,21 @@ function classRun(m, root){
   const isOpen = t => { const d = today(); return t.qs.length > 0 && (!t.from || d >= t.from) && (!t.to || d <= t.to); };
   const openT = () => allT.filter(isOpen);
   const tByCode = c => allT.find(t => t.code === c);
+  // ---- Assigned sets (m.as): [[id, name, due (or {period: due}), goal (0: finish every question, N: N right on the first try), [items], key]] ----
+  const AS = (Array.isArray(m.as) ? m.as : []).map(a => Array.isArray(a) ? {id:String(a[0] || '').replace(/\W/g, '').slice(0, 12), name:String(a[1] || 'Assigned set').slice(0, 80), due:a[2] && typeof a[2] === 'object' ? a[2] : String(a[2] || ''), goal:Math.max(0, Math.min(50, Math.round(+a[3] || 0))), qs:(Array.isArray(a[4]) ? a[4] : []).map(i => items[i]).filter(Boolean), key:String(a[5] || '')} : null).filter(a => a && a.id && a.qs.length);
+  const asDueS = (a, per) => typeof a.due === 'object' ? (PV ? Object.values(a.due).sort()[0] : a.due[per || H.per]) : a.due;
+  const asDue = (a, per) => { const v = asDueS(a, per), t = v ? new Date(v) : null; return t && !isNaN(t) ? t : null; };
+  const myAs = () => AS.filter(a => asDue(a));
   const topicOfQ = id => (openT().find(t => t.qs.some(q => q.id === id)) || allT.find(t => t.qs.some(q => q.id === id)) || {}).code || '';
   // This student's hub record, signed like practice progress so an edited one is caught
-  const sigH = o => pgCertCode(SID, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny(o) ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny(o) || o.rd ? [snAny(o) ? o.sn : {}, o.rd || null] : []).concat(ptAny(o) ? [o.pt || [], o.sg || {}] : [])), 0);
+  const sigH = o => pgCertCode(SID, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny(o) ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny(o) || o.rd ? [snAny(o) ? o.sn : {}, o.rd || null] : []).concat(ptAny(o) ? [o.pt || [], o.sg || {}] : []).concat(acAny(o) ? [o.ac] : [])), 0);
+  const acAny = o => !!o.ac && typeof o.ac === 'object' && !Array.isArray(o.ac) && Object.keys(o.ac).length > 0;
   const rvAny = o => [o.rv, o.tr, o.mk].some(x => Array.isArray(x) && x.length);
   const snAny = o => !!o.sn && typeof o.sn === 'object' && !Array.isArray(o.sn) && Object.keys(o.sn).length > 0;
   const ptAny = o => Array.isArray(o.pt) && o.pt.length > 0 || !!o.sg && typeof o.sg === 'object' && !Array.isArray(o.sg) && Object.keys(o.sg).length > 0;
   let H, note = '';
   function load(){ try { const o = JSON.parse(localStorage.getItem(HKEY) || '{}'); if (o && o.sig && o.sig !== sigH(o)){ note = 'Your saved study record was changed outside this page, so it was reset.'; return {per:o.per, name:o.name, perLog:o.perLog}; } return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
-  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex', 'rv', 'tr', 'mk', 'pt'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); ['sn', 'sg'].forEach(k => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); return o; };
+  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex', 'rv', 'tr', 'mk', 'pt'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); ['sn', 'sg', 'ac'].forEach(k => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); return o; };
   // Read the record again before each change, so two tabs of the hub never write over each other's work
   const fresh = () => { H = norm(load()); return H; };
   fresh();
@@ -24964,7 +24985,8 @@ function classRun(m, root){
   const dnum = t => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY; };   // the local calendar day, counted the same in every time zone
   const dshow = n => new Date(n * DAY).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'});
   const qById = id => items.find(q => q.id === id);
-  const qOpen = id => openT().some(t => t.qs.some(q => q.id === id));
+  // open: in an open topic, an assigned set, or the teacher's study link
+  const qOpen = id => openT().some(t => t.qs.some(q => q.id === id)) || myAs().some(a => a.qs.some(q => q.id === id)) || foIds().has(id);
   const unitOf = code => { const t = tByCode(code); return t ? t.unit : ''; };
   function rvPrune(){
     const d = dnum(now()), codes = new Set(allT.map(t => t.code));
@@ -25140,6 +25162,75 @@ function classRun(m, root){
       ${groups.length || loose.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${g.ts.map(x => `<h4 class="hb-th4">${esc(x.t.name)}</h4><ul class="hb-msl">${x.xs.map(row).join('')}</ul>`).join('')}</div>`).join('') + (loose.length ? `<ul class="hb-msl">${loose.map(row).join('')}</ul>` : '') : '<p class="m0">Nothing here yet. When you miss a problem, it shows up here so you can learn from it.</p>'}
       </main>` + foot();
   }
+  // ---- Assigned sets: progress counts only work done in the set (help step 5 or later gives up first-try credit there) ----
+  // A goal of N right on the first try counts each problem once a day, and not after it was missed, or shown that day
+  // (so redoing one easy problem, or picking the answer just shown, doesn't finish the set). A miss can count again on another day.
+  const asGoal = a => Math.min(a.goal, a.qs.length);
+  function asProg(a){
+    const A = H.att.filter(x => x.a === a.id), ids = new Set(a.qs.map(q => q.id));
+    let n;
+    if (a.goal){ const ok = new Set(), bad = new Set(); A.forEach(x => { const k = x.q + '|' + dayKey(x.d); if (x.r === 'f' && !bad.has(k)) ok.add(k); else if (x.r === 's' || x.r === 'r') bad.add(k); }); n = Math.min(asGoal(a), ok.size); }
+    else n = new Set(A.filter(x => (x.r === 'f' || x.r === 'r') && ids.has(x.q)).map(x => x.q)).size;
+    return {n, of:a.goal ? asGoal(a) : a.qs.length, days:new Set(A.filter(x => x.r !== 'k').map(x => dayKey(x.d))).size, started:A.length > 0};
+  }
+  // finished: kept with the time, so the code and "after the due date" never change
+  function asCheck(a){ if (!a || H.ac[a.id]) return false; const p = asProg(a); if (p.n < p.of) return false; H.ac[a.id] = Object.assign({d:now()}, H.per ? {p:H.per} : {}); return true; }
+  const fmtDue = t => t.toLocaleString(undefined, {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'});
+  const asLate = (a, t, per) => { const d = asDue(a, per); return !!d && (t == null ? now() : t) > d.getTime(); };
+  // "Plan: a few today, a few Thu, Dec 10, and finish by Sat, Dec 12." (spacing), from today to the day before it's due
+  function asPlan(a, p){
+    // due before noon (like the start of class): the last day to work on it is the day before
+    const due = asDue(a), d0 = dnum(now()), dd = dnum(due.getTime()) - (due.getHours() < 12 ? 1 : 0), gap = dd - d0, left = p.of - p.n;
+    if (asLate(a)) return `It was due ${esc(fmtDue(due))}. It’s not too late: finish it, and your code shows the day you did.`;
+    if (gap <= 0) return dd < dnum(due.getTime()) ? `It’s due ${esc(fmtDue(due))}, so finish it today.` : p.started ? 'Due today. A few more and you’re there.' : 'Due today. A few problems now still help.';
+    if (p.days >= 2) return `You’ve worked on it on ${p.days} different days. That spacing helps it stick.`;
+    if (p.days === 1 && dayKey(H.att.filter(x => x.a === a.id).slice(-1)[0].d) === today()) return gap === 1 ? 'Come back tomorrow to finish. Two short sessions beat one long one.' : `Come back on another day before it’s due, like ${esc(dshow(d0 + Math.max(1, Math.floor(gap / 2))))}.`;
+    if (gap === 1) return `Do a few today and ${left > 1 ? 'the rest' : 'it'} tomorrow.`;
+    if (gap === 2) return `Plan: a few today, a few tomorrow, and finish by ${esc(dshow(dd))}.`;
+    return `Plan: a few today, a few on ${esc(dshow(d0 + Math.floor(gap / 2)))}, and finish by ${esc(dshow(dd - 1))}.`;
+  }
+  function asCardHTML(){
+    const L = myAs().map(a => ({a, due:asDue(a), p:asProg(a), done:H.ac[a.id]})).filter(x => !(x.done && now() - Math.max(x.done.d, x.due.getTime()) > 14 * DAY));
+    if (!L.length) return '';
+    L.sort((x, y) => (!!x.done - !!y.done) || x.due - y.due);
+    const row = ({a, due, p, done}) => { const late = !done && asLate(a), dLeft = dnum(due.getTime()) - dnum(now());
+      const when = done ? `Finished ${esc(new Date(done.d).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}))}${asLate(a, done.d, done.p) ? ' (after the due date)' : ''}` : `Due ${esc(fmtDue(due))}${late ? '' : dLeft === 0 ? ' · today' : dLeft === 1 ? ' · tomorrow' : ` · in ${dLeft} days`}`;
+      const st2 = done ? '<span class="hb-st st-solid">Done</span>' : late ? '<span class="hb-st st-late">Past due</span>' : dLeft <= 1 ? '<span class="hb-st st-review">Due soon</span>' : p.started ? '<span class="hb-st st-going">Started</span>' : '<span class="hb-st">Not started</span>';
+      return `<div class="hb-asr${done ? ' done' : late ? ' late' : ''}" data-a="${esc(a.id)}"><div class="hb-ash"><span class="hb-tn"><b>${esc(a.name)}</b><small>${when}</small></span>${st2}</div>
+        <div class="hb-asp">${bar(p.n, p.of)}<span class="pr-sm">${a.goal ? `${p.n} of ${p.of} right on the first try` : `${p.n} of ${p.of} done`}</span></div>
+        ${done ? '' : `<p class="pr-sm m0 hb-asn">${asPlan(a, p)}</p>`}
+        <div class="pr-acts">${done ? `<button type="button" class="pr-btn pr-go" data-h="ascert" data-a="${esc(a.id)}" aria-label="Get my completion code for ${esc(a.name)}">Get my completion code</button><button type="button" class="pr-btn" data-h="as" data-a="${esc(a.id)}" aria-label="Keep practicing ${esc(a.name)}">Keep practicing</button>` : `<button type="button" class="pr-btn pr-go" data-h="as" data-a="${esc(a.id)}" aria-label="${p.started ? 'Keep going on' : 'Start'} ${esc(a.name)}">${p.started ? 'Keep going' : 'Start'}</button>`}</div></div>`; };
+    return `<section class="pr-card hb-as" aria-labelledby="hb-ah"><h2 class="hb-h2" id="hb-ah">Assigned</h2>${L.map(row).join('')}
+      <p class="pr-sm m0 hb-why"><b>Plan ahead.</b> Do a few on 2–3 different days before it’s due. Spacing it out helps it stick. ${L.some(x => x.a.goal) ? 'Right on the first try means no answer shown and no help past step 4. Each problem counts once a day.' : ''}</p></section>`;
+  }
+  // ---- Completion code: the student pastes it in Google Classroom; the teacher checks it in PhysGen (Check a certificate) ----
+  let asSel = '', asFix = false;
+  // the day is the student's own calendar day, and "|L" marks finished after the due date, so the teacher's check says what the student's page says
+  const asCode = (a, R) => { const p = PERS.length ? R.p || H.per : ''; return pgCertCode('hub-' + ID + '-' + a.id, a.key, R.n || '', dnum(R.d), (p ? 'p' + p : '') + (asLate(a, R.d, R.p) ? '|L' : '')); };
+  function asCertHTML(){
+    const a = AS.find(x => x.id === asSel), R = a && H.ac[a.id]; if (!R) return hubHTML();
+    if (asFix || !R.n && !H.name) return pvBar() + head(back()) + `<main class="pr-card"><form class="pr-name" data-f="asname"><h2 class="hb-h2">You finished “${esc(a.name)}”</h2><label for="hb-cn"><b>Your name for the completion code</b> <span class="pr-sm">First name and last initial, like Maya R. It stays on this device.</span></label><input class="pr-in" id="hb-cn" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(asFix ? R.n || H.name || '' : '')}"><p class="pr-warn m0" id="hb-cnerr" role="alert"></p><div class="pr-acts"><button class="pr-btn pr-go" type="submit">Show my code</button></div></form></main>` + foot();
+    const nm = R.n || H.name, code = asCode(a, Object.assign({}, R, {n:nm})), day = new Date(R.d).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'}), late = asLate(a, R.d, R.p);
+    const pp = PERS.length ? R.p || H.per : '', txt = `${nm} finished “${a.name}”${m.cn ? ` (${m.cn}${pp ? ', ' + perLabel(pp) : ''})` : ''} on ${day}${late ? ', after the due date' : ''}. Completion code: ${code}`;
+    return pvBar() + head(back()) + `<main class="pr-card hb-cert"><h2 class="hb-h2">Assignment complete</h2><p class="m0">Nice work, ${esc(nm.replace(/\.$/, ''))}. Turn in this code on Google Classroom. <button type="button" class="pr-link" data-h="asname">Not your name?</button></p>
+      <div class="hb-certbox"><span class="pr-sm">${esc(m.cn || 'Physics')}${pp ? ' · ' + esc(perLabel(pp)) : ''}</span><b class="hb-certn">${esc(a.name)}</b><span>${esc(nm)} · finished ${esc(day)}${late ? ' (after the due date)' : ''}</span><span class="hb-code">Code <b data-code>${esc(code)}</b></span></div>
+      <label class="pr-sm" for="hb-ctxt">What to paste</label><textarea class="pr-in hb-ctxt" id="hb-ctxt" readonly rows="4">${esc(txt)}</textarea>
+      <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="ascopy">Copy for Google Classroom</button><span class="pr-sm" id="hb-cpd" role="status"></span></div>
+      <ol class="pr-steps"><li>Click <b>Copy for Google Classroom</b>.</li><li>In Google Classroom, open the assignment and paste it in a private comment.</li><li>Click <b>Turn in</b>.</li></ol>
+      <p class="pr-sm m0">This counts for finishing, not for a score. Your teacher checks the code in PhysGen.</p></main>` + foot();
+  }
+  // ---- "Here's what to work on" (a teacher's study link from a test, a retake or corrections) ----
+  function foHTML(){
+    if (!FO || FO.x) return ''; const since = +FO.d || 0, okQ = id => H.att.some(a => a.q === id && a.d >= since && (a.r === 'f' || a.r === 'r'));
+    const tRight = t => H.att.filter(a => a.d >= since && a.t === t.code && (a.r === 'f' || a.r === 'r')).length;
+    const tCan = t => { const T = tByCode(t.code); return T && isOpen(T) || t.ids.some(id => qById(id)); };
+    const P = FO.p.filter(x => qById(x.id)), TT = FO.t.filter(tCan); if (!P.length && !TT.length) return '';
+    return `<section class="pr-card hb-fo" aria-labelledby="hb-foh"><h2 class="hb-h2" id="hb-foh">Here’s what to work on</h2>
+      <p class="m0">${FO.n ? `From <b>${esc(FO.n)}</b>. ` : ''}<b>Fixing mistakes is how you learn the most.</b> ${P.length ? 'Redo each one with new numbers. If you get stuck, use one help step, then try again on your own.' : 'Practice these, then come back on another day to check it stuck.'}</p>
+      ${P.length ? `<ul class="hb-msl">${P.map(x => { const q = qById(x.id), ok = okQ(x.id); return `<li class="hb-ms hb-fx"><span class="hb-tn"><b>${ok ? '<span class="hb-ok" aria-label="done">✓</span> ' : ''}${esc(x.label ? x.label + ': ' : '')}${esc(q.title || 'Problem')}</b><small>${ok ? 'Fixed. It comes back in Review today to check it stuck.' : 'New numbers, with step-by-step help'}</small></span><button type="button" class="pr-btn${ok ? '' : ' pr-go'}" data-h="fx" data-q="${esc(x.id)}">${ok ? 'Try again' : 'Redo it'}</button></li>`; }).join('')}</ul>` : ''}
+      ${TT.length ? `${P.length ? '<h3 class="hb-th4">Then practice these topics</h3>' : ''}<div class="hb-unit">${TT.map(t => { const n = tRight(t); return `<button type="button" class="hb-topic hb-fot" data-h="ft" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n ? `${n} right so far` : 'Not started yet'}</small></span><span></span><span class="hb-st st-${n >= 3 ? 'solid' : n ? 'going' : 'review'}">${n >= 3 ? 'Good work' : n ? 'Practicing' : 'To do'}</span></button>`; }).join('')}</div>` : ''}
+      <div class="pr-acts"><button type="button" class="pr-link" data-h="fohide">Hide this card</button></div></section>`;
+  }
   // ---- Hub home ----
   function hubHTML(){
     const D = doneIds(), ot = openT(), last = H.last && tByCode(H.last), cont = last && isOpen(last) ? last : null;
@@ -25147,7 +25238,7 @@ function classRun(m, root){
     const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     const groups = units.map(u => ({u, ts:u.topics.filter(isOpen)})).filter(x => x.ts.length);
-    return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? '<div class="pr-sm"><button class="pr-link" data-h="per">Change my period</button></div>' : '') + warm
+    return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? '<div class="pr-sm"><button class="pr-link" data-h="per">Change my period</button></div>' : '') + foHTML() + asCardHTML() + warm
       + `<nav class="hb-tiles" aria-label="Study tools">${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
       + `<section class="pr-card" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${unitTools(g.u, units.indexOf(g.u))}${g.ts.map(topicRow).join('')}</div>`).join('') + (groups.some(g => ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`
       + habitsHTML(false) + foot();
@@ -25195,23 +25286,37 @@ function classRun(m, root){
       opts = Object.assign({}, opts, {redo:false}); extra = {mode:'set'}; }
     else if (kind === 'one'){ const q = qById(code); if (!q || !qOpen(code)) return render(); qs = [q]; id = 'hub:' + SID + ':one'; title = 'Try it again: ' + (q.title || 'a missed problem'); try { localStorage.removeItem(SETK + 'one'); } catch {}
       opts = Object.assign({}, opts, {redo:false}); extra = {mode:'set'}; }
+    else if (kind === 'as'){ const a = myAs().find(x => x.id === code); if (!a) return render(); qs = a.qs; id = 'hub:' + SID + ':as:' + a.id; title = a.name; if (REP) extra = {rt:RT, live:true, per:PERS}; }
+    else if (kind === 'ft'){ const T = tByCode(code); if (T && isOpen(T)) return practice('topic', code); const t = FO && FO.t.find(x => x.code === code); qs = t ? t.ids.map(qById).filter(Boolean) : []; if (!qs.length) return render(); id = 'hub:' + SID + ':ft:' + code; title = t.name; }
+    else if (kind === 'fx'){ const q = qById(code); if (!q || !foIds().has(code)) return render(); qs = [q]; id = 'hub:' + SID + ':fx'; title = 'Fix it: ' + (q.title || 'a missed problem'); try { localStorage.removeItem(SETK + 'fx'); } catch {}
+      opts = Object.assign({}, opts, {redo:false, hints:opts.hints === 'off' ? 'button' : opts.hints}); extra = {mode:'set'}; }
     else { qs = warmPick(); if (!qs.length) return render(); id = 'hub:' + SID + ':wu'; title = 'Warm-up: what do you remember?'; H.wuDay = today(); H.wu.push({d:now(), n:qs.length}); save();
       try { localStorage.removeItem(SETK + 'wu'); } catch {}
       opts = Object.assign({}, opts, {attempts:1, hints:'off', example:false, reveal:'auto', skips:-1, skip:true, redo:false}); extra = {mode:'set'}; }
-    if (kind !== 'wu') opts.ladder = opts.ladder === false || opts.ladder === 'off' ? 'off' : 'study';
+    // the help ladder: in an assigned set, step 5 or later gives up first-try credit; a correction always has it
+    if (kind !== 'wu') opts.ladder = kind === 'fx' ? 'study' : opts.ladder === false || opts.ladder === 'off' ? 'off' : kind === 'as' ? 'assign' : 'study';
     const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:false, opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd}, extra);
-    const tcode = kind === 'topic' ? code : '', slotT = qid => { const rd = kind === 'rv' && rdToday(), x = rd && rd.list.find(y => y.q === qid); return x ? x.t : ''; };
+    const tcode = kind === 'topic' || kind === 'ft' ? code : '', slotT = qid => { const rd = kind === 'rv' && rdToday(), x = rd && rd.list.find(y => y.q === qid); return x ? x.t : ''; };
     view = 'run'; root.innerHTML = '';
     if (kind === 'rv'){ const nu = new Set(qs.map(q => unitOf(slotT(q.id)))).size, nt = new Set(qs.map(q => slotT(q.id))).size; root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Review today:</b> ${plural(qs.length, 'problem')} with new numbers${nt > 1 ? `, from ${plural(nt, 'topic')}${nu > 1 ? ` in ${nu} units` : ''}, mixed` : ''}. ${nt > 1 ? 'Mixing topics helps you pick the right idea on a test.' : 'Remembering the method on a new day is what makes it stick.'} Before each one, tap Sure or Not sure.</p>`); }
+    const asA = kind === 'as' ? AS.find(x => x.id === code) : null; let asJust = false;
+    const asNote = () => { const p = asProg(asA), done = H.ac[asA.id]; return `<b>${esc(asA.name)}:</b> ${asA.goal ? `${p.n} of ${p.of} right on the first try` : `${p.n} of ${p.of} done`}. ${done ? `<b>Done!</b> <button type="button" class="pr-link" data-h="ascert" data-a="${esc(asA.id)}">Get my completion code</button>` : `Due ${esc(fmtDue(asDue(asA)))}.${asA.goal ? ' Help steps 1–4 are free; step 5 or later, or showing the answer, doesn’t count as first try. Each problem counts once a day.' : ''}`}`; };
+    if (asA) root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" id="hb-asnote" role="status">${asNote()}</p>`);
+    if (kind === 'fx' || kind === 'ft') root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Fixing mistakes is how you learn the most.</b> ${kind === 'fx' ? 'Same problem, new numbers. Stuck? Open one help step, then try on your own.' : 'Try each one before you look at help.'}</p>`);
     sub = document.createElement('div'); sub.className = 'hb-run'; root.appendChild(sub);
     // Back to hub: focus goes to the row or tile the student came from, so keyboard and screen-reader users keep their place
-    const backTo = () => { sub = null; view = kind === 'one' ? 'missed' : kind === 'sgq' ? 'sg' : 'hub'; fresh(); render(); window.scrollTo(0, 0);
+    const backTo = () => { sub = null; view = kind === 'one' ? 'missed' : kind === 'sgq' ? 'sg' : 'hub'; fresh();
+      if (asA && asJust && H.ac[asA.id]){ asSel = asA.id; view = 'ascert'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t){ t.tabIndex = -1; t.focus(); } return; }
+      render(); window.scrollTo(0, 0);
+      if (kind === 'as' || kind === 'fx' || kind === 'ft'){ const r = $(kind === 'as' ? `[data-h=as][data-a="${CSS.escape(code)}"],[data-h=ascert][data-a="${CSS.escape(code)}"]` : kind === 'fx' ? `[data-h=fx][data-q="${CSS.escape(code)}"]` : `[data-h=ft][data-t="${CSS.escape(code)}"]`) || $('.hb-tile'); if (r) r.focus(); return; }
       if (kind === 'sgq'){ const r = $(`.hb-sgi[data-q="${CSS.escape(code)}"] [data-h=sgtry]`) || $('.hb-h2'); if (r){ if (r.tabIndex < 0) r.tabIndex = -1; r.focus(); } return; }
       if (kind === 'one'){ const r = $(`.hb-ms[data-q="${CSS.escape(code)}"] button`) || $('.hb-h2'); if (r){ r.tabIndex = r.tabIndex < 0 ? -1 : r.tabIndex; r.focus(); } return; }
       const f = (kind === 'topic' && ($(`.hb-topic[data-t="${CSS.escape(code)}"]`) || $(`.hb-tile[data-t="${CSS.escape(code)}"]`))) || $(`.hb-tile[data-h="${kind === 'wu' ? 'warm' : kind === 'rv' ? 'review' : kind}"]`) || $('.hb-tile'); if (f) f.focus(); };
     practiceRun(data, sub, {back:backTo, backLabel:kind === 'one' ? 'Back to my missed list' : kind === 'sgq' ? 'Back to the study guide' : 'Back to hub', sure:true, sureNeed:kind === 'rv', noChips:kind === 'rv', start:true, name:REP ? H.name : '', per:PERS.includes(H.per) ? H.per : '',
-      attempt:a => { fresh(); const t = tcode || slotT(String(a.id)) || topicOfQ(a.id); H.att.push(Object.assign({q:String(a.id), t, d:now(), r:a.v, s:a.sure === 'y' || a.sure === 'n' ? a.sure : ''}, a.tries ? {n:Math.min(99, +a.tries || 0)} : {}, a.btn ? {b:1} : {}, kind === 'wu' ? {w:1} : {}, kind === 'rv' ? {rv:1} : {}, a.l != null ? {l:Math.max(0, Math.min(7, +a.l || 0))} : {}));
-        rvAfter({id:a.id, v:a.v, tries:a.tries, l:a.l, h:typeof a.h === 'string' ? a.h.slice(0, 12) : '', mk:MK_TIP[a.mk] ? a.mk : ''}, t, kind); save(); },
+      attempt:a => { fresh(); const t = tcode || slotT(String(a.id)) || topicOfQ(a.id); H.att.push(Object.assign({q:String(a.id), t, d:now(), r:a.v, s:a.sure === 'y' || a.sure === 'n' ? a.sure : ''}, a.tries ? {n:Math.min(99, +a.tries || 0)} : {}, a.btn ? {b:1} : {}, kind === 'wu' ? {w:1} : {}, kind === 'rv' ? {rv:1} : {}, a.l != null ? {l:Math.max(0, Math.min(7, +a.l || 0))} : {}, asA ? {a:asA.id} : {}));
+        rvAfter({id:a.id, v:a.v, tries:a.tries, l:a.l, h:typeof a.h === 'string' ? a.h.slice(0, 12) : '', mk:MK_TIP[a.mk] ? a.mk : ''}, t, kind);
+        if (asA && asCheck(asA)){ asJust = true; if (H.name) H.ac[asA.id].n = H.name; } save();
+        if (asA){ const n = document.getElementById('hb-asnote'); if (n && root.contains(n)) n.innerHTML = asNote(); } },
       mistake:e => { fresh(); rvMistake(e); save(); },
       newNums:(qid, h) => !h || !(Array.isArray(H.sn[qid]) && H.sn[qid].includes(h)),
       explain:e => { fresh(); H.ex.push({d:now(), k:String(e.k || '').slice(0, 8), ok:e.ok ? 1 : 0}); save(); },
@@ -25420,7 +25525,8 @@ function classRun(m, root){
     if (!PV && closedNow()){ root.innerHTML = closedHTML(); return; }
     if (needFirst()){ root.innerHTML = firstHTML(); const c = $('.pr-chip[aria-pressed=true]') || $('.pr-chip') || $('#hb-nm'); if (c) c.focus(); return; }
     if (view === 'ptrun' && !ptGet()) view = 'hub';
-    root.innerHTML = view === 'progress' ? progressHTML() : view === 'howto' ? howtoHTML() : view === 'missed' ? missedHTML() : view === 'pt' && unitAt(ptU) ? ptIntroHTML() : view === 'ptrun' ? ptRunHTML() : view === 'ptres' ? ptResHTML() : view === 'sg' && unitAt(sgU) ? sgHTML() : hubHTML();
+    if (myAs().filter(asCheck).length) save();
+    root.innerHTML = view === 'ascert' ? asCertHTML() : view === 'progress' ? progressHTML() : view === 'howto' ? howtoHTML() : view === 'missed' ? missedHTML() : view === 'pt' && unitAt(ptU) ? ptIntroHTML() : view === 'ptrun' ? ptRunHTML() : view === 'ptres' ? ptResHTML() : view === 'sg' && unitAt(sgU) ? sgHTML() : hubHTML();
     if (view === 'ptrun'){ const P = ptGet(); ptFill(P.a || {}); ptTimerOn(); }
     if (view === 'habits'){ const hb = $('.hb-habits'); if (hb){ hb.scrollIntoView({block:'start'}); hb.tabIndex = -1; hb.focus({preventScroll:true}); } view = 'hub'; }
     if (view === 'topics'){ const th = $('#hb-th'); if (th){ th.scrollIntoView({block:'start'}); const b = $('.hb-topic'); if (b) b.focus({preventScroll:true}); } view = 'hub'; }
@@ -25453,12 +25559,15 @@ function classRun(m, root){
     const pd = new Set(H.pt.map(x => x && x.d)); F.pt.forEach(x => { if (x && typeof x === 'object' && Array.isArray(x.q) && !pd.has(x.d)) H.pt.push(x); }); H.pt.sort((a, b) => (a.d || 0) - (b.d || 0));
     Object.keys(F.sg).forEach(u => { const b = F.sg[u]; if (!b || typeof b !== 'object') return; const a = H.sg[u] = Object.assign({}, H.sg[u] || {}); Object.keys(b).forEach(q => { if (!a[q] && (b[q] === 'y' || b[q] === 'n')) a[q] = b[q]; }); });
     Object.keys(F.sn).forEach(q => { const b = F.sn[q]; if (!Array.isArray(b)) return; const a = Array.isArray(H.sn[q]) ? H.sn[q] : []; delete H.sn[q]; H.sn[q] = a.concat(b.filter(h => typeof h === 'string' && !a.includes(h)).map(h => h.slice(0, 12))).slice(-4); });
+    Object.keys(F.ac).forEach(k => { const b = F.ac[k]; if (b && typeof b === 'object' && +b.d > 0 && (!H.ac[k] || +b.d < +H.ac[k].d)) H.ac[k] = b; });
     const md = new Set(H.mk.map(x => x.d + '|' + x.q)); F.mk.forEach(x => { if (x && typeof x === 'object' && !md.has(x.d + '|' + x.q)) H.mk.push(x); }); H.mk.sort((a, b) => (a.d || 0) - (b.d || 0));
     if (!H.per && F.per) H.per = F.per; if (!H.name && F.name) H.name = F.name; if (F.wuDay && (!H.wuDay || F.wuDay > H.wuDay)) H.wuDay = F.wuDay; if (!H.last && F.last) H.last = F.last;
     save(); note = 'Progress loaded and added to this device’s progress.'; view = 'hub'; render(); note = '';
   }
   root.addEventListener('submit', e => { e.preventDefault();
     if (e.target.dataset.f === 'pt'){ ptUseTimer = !!($('#hb-ptt') || {}).checked; if (ptPred == null){ const e2 = $('#hb-pterr'); if (e2) e2.textContent = 'First guess how many you’ll get right.'; const c = $('[data-ptp]'); if (c) c.focus(); return; } ptStart(); return; }
+    if (e.target.dataset.f === 'asname'){ const v = nameFix(($('#hb-cn') || {}).value), e2 = $('#hb-cnerr'); if (!v){ if (e2) e2.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-cn').focus(); return; }
+      fresh(); const R = H.ac[asSel]; if (R) R.n = v; if (!H.name || asFix) H.name = v; asFix = false; save(); render(); const c = $('[data-h=ascopy]'); if (c) c.focus(); return; }
     if (e.target.dataset.f !== 'first') return;
     const err = $('#hb-err');
     const pk = H.per, nm = $('#hb-nm') ? $('#hb-nm').value : ''; fresh(); H.per = pk;
@@ -25495,8 +25604,17 @@ function classRun(m, root){
     else if (h === 'per'){ fresh(); logPer(H.per); H.per = ''; save(); render(); }
     else if (h === 'savefile') saveFile();
     else if (h === 'loadfile'){ const f = $('.hb-file'); if (f) f.click(); }
+    else if (h === 'as') practice('as', b.dataset.a);
+    else if (h === 'asname'){ asFix = true; render(); const c = $('#hb-cn'); if (c){ c.focus(); c.select(); } }
+    else if (h === 'ascert'){ asSel = b.dataset.a; asFix = false; fresh(); const R = H.ac[asSel]; if (R && !R.n && H.name){ R.n = H.name; save(); } view = 'ascert'; render(); window.scrollTo(0, 0); const t = $('.hb-h2') || $('#hb-cn'); if (t){ t.tabIndex = t.tabIndex < 0 ? -1 : t.tabIndex; t.focus({preventScroll:true}); } }
+    else if (h === 'ascopy'){ const t = $('#hb-ctxt'), say = x => { const c = $('#hb-cpd'); if (c) c.textContent = x; };
+      const fb = () => { try { t.select(); say(document.execCommand('copy') ? 'Copied. Now paste it in Google Classroom.' : 'Select the text above and copy it.'); } catch { say('Select the text above and copy it.'); } };
+      if (t && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(() => say('Copied. Now paste it in Google Classroom.'), fb); else if (t) fb(); }
+    else if (h === 'fx') practice('fx', b.dataset.q);
+    else if (h === 'ft') practice('ft', b.dataset.t);
+    else if (h === 'fohide'){ if (FO){ FO.x = 1; try { localStorage.setItem(WK, JSON.stringify(FO)); } catch {} } render(); const t = $('.hb-tile'); if (t) t.focus(); }
   });
-  root._hub = () => ({H, save, fresh, rvCount, rvBuild, dnum, ptPick, ptGet, mkInst, ptMark, sgOf, units, heatQ, ptCan, items});   // for tests
+  root._hub = () => ({H, save, fresh, rvCount, rvBuild, dnum, ptPick, ptGet, mkInst, ptMark, sgOf, units, heatQ, ptCan, items, AS, FO, asProg, asCode});   // for tests
   // another tab of the hub saved: show its work here too (not while a problem or the first-visit form is open)
   const onStore = e => { if (!root.isConnected){ window.removeEventListener('storage', onStore); return; } if (e.key !== HKEY || view === 'run' || view === 'ptrun' || needFirst()) return; fresh(); render(); };
   window.addEventListener('storage', onStore);
@@ -25700,7 +25818,14 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-pt [data-ptp]{min-width:48px;min-height:44px;font-size:17px}
 .hb-sg{display:grid;gap:10px}.hb-sgi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;border:1px solid #dfe5ef;border-radius:12px;padding:8px 12px;background:#fff}
 .hb-sga{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}.hb-sga .pr-btn{padding:7px 12px;font-size:14px}.hb-pep{color:#d4502a;letter-spacing:-1px;font-size:10px}
-@media (max-width:560px){.hb-sgi{grid-template-columns:minmax(0,1fr)}.hb-sga{justify-content:flex-start}.hb-ptclock{margin-left:0}}`;
+@media (max-width:560px){.hb-sgi{grid-template-columns:minmax(0,1fr)}.hb-sga{justify-content:flex-start}.hb-ptclock{margin-left:0}}
+.hb-as,.hb-fo{margin-bottom:14px;display:grid;gap:10px}.hb-fo{border-color:#b9cbff;background:#f6f9ff}
+.hb-asr{display:grid;gap:6px;border:1px solid #dfe5ef;border-radius:12px;padding:10px 12px;background:#fff}.hb-asr.late{border-color:#f1d27a;background:#fffaf0}.hb-asr.done{background:#f4fbf6;border-color:#cde9d6}
+.hb-ash{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.hb-asp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.hb-asp .hb-bar{width:160px;max-width:100%;flex:none}.hb-asn{line-height:1.45}
+.hb-asr .pr-acts{margin:0}.hb-asr .pr-btn{padding:7px 12px;font-size:14px}.st-late{background:#fff1e0;color:#8a4b00}.hb-ok{color:#1c6b3a}
+.hb-fx{grid-template-columns:minmax(0,1fr) auto}.hb-fot{grid-template-columns:minmax(0,1fr) 0 auto}
+.hb-cert{display:grid;gap:10px}.hb-certbox{display:grid;gap:4px;justify-items:center;text-align:center;border:2px solid #1c6b3a;border-radius:14px;padding:16px;background:#f4fbf6}.hb-certn{font-size:20px}.hb-code{font-size:15px}.hb-code b{font:700 24px ui-monospace,Menlo,monospace;letter-spacing:.06em}
+.hb-ctxt{width:100%;font-size:14px;resize:vertical}`;
 
 
 /* Teacher side: build the practice set, share it as a link or a file */
@@ -26179,8 +26304,14 @@ async function certCheckDialog(){
     actions:[{label:'Cancel', value:null}, {label:'Check', kind:'primary', run:root => ({n:$('#cc-n', root).value.trim(), c:$('#cc-c', root).value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')})}]});
   if (!r || !r.n || !r.c) return;
   const want = r.c.slice(0, 4) + '-' + r.c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1;
+  // A study hub's assigned set (a.hub) has a code for each period (a.pd: period → due), and its due has a time
+  // a hub code carries the student's own calendar day (counted as a UTC day number) and "|L" when it was finished after the due time
   for (const a of list.slice().reverse()){ const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
-    for (let d = from; d <= today; d++){ let ex = ''; if (pgCertCode(a.id, a.key, r.n, d) !== want) continue; const tag = r.c.slice(8, 12);
+    for (const p of a.hub && a.pd && typeof a.pd === 'object' && Object.keys(a.pd).length ? Object.keys(a.pd) : [''])
+    for (const L of a.hub ? ['', '|L'] : [''])
+    for (let d = from; d <= today + 1; d++){ let ex = ''; if (pgCertCode(a.id, a.key, r.n, d, (p ? 'p' + p : '') + L) !== want) continue; const tag = a.hub ? '' : r.c.slice(8, 12);
+      if (a.hub){ const due = p ? a.pd[p] : a.due, day = new Date(d * 864e5).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric', timeZone:'UTC'});
+        await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b>${p ? ` (Period ${esc(p)})` : ''} finished <b>${esc(a.title)}</b> on ${esc(day)}${due ? L ? ' (after the due date)' : ' (by the due date)' : ''}.</div><p class="help m-0 mt-2">Completion credit: the code shows the set was finished, not a score.</p>`, actions:[{label:'Done', kind:'primary', value:true}]}); return; }
       if (tag){ ex = false; find: for (let f = 0; f <= 60; f++) for (let k = 0; k <= 500; k++) if (pgCertCode(a.id, a.key, r.n, d, `s${k}f${f}`).replace('-', '').slice(0, 4) === tag){ ex = {k, f}; break find; } }
       const day = new Date(d * 864e5 + 43200000).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
       await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b> completed <b>${esc(a.title)}</b> on ${esc(day)}${a.due && new Date(d * 864e5) > new Date(a.due + 'T23:59:59') ? ' (after the due date)' : ''}.</div>${ex === false ? '<p class="m-0 mt-2 tx-warn"><b>The last part of the code doesn’t match.</b> The skip or copy counts on this certificate may have been changed.</p>' : ''}${ex ? `<p class="m-0 mt-2">Skipped <b>${ex.k}</b> problem${ex.k === 1 ? '' : 's'}. ${ex.f ? `<b class="tx-warn">${ex.f} answer${ex.f === 1 ? '' : 's'} matched the numbers from a copied problem</b>, a sign the student pasted it into an AI tool or another site.` : 'No answers matched copied problem numbers.'}</p>` : ''}`, actions:[{label:'Done', kind:'primary', value:true}]}); return; } }
@@ -26211,12 +26342,15 @@ if (CLASS_LINK){
     const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);
     const rootEl = document.createElement('div'); rootEl.id = 'pr-root'; document.body.appendChild(rootEl);
     const bad = (t, p) => { rootEl.innerHTML = `<main class="pr-card"><b>${t}</b><p>${p}</p></main>`; };
-    plOpen(location.hash.slice(7), rootEl).then(code => unpackPractice(code)).then(m => {
+    // a study link adds "!w=<focus>" (what to work on) after the class link's own part
+    const h0 = location.hash.slice(7), wi = h0.indexOf('!w='), hw = wi < 0 ? '' : h0.slice(wi + 3);
+    plOpen(wi < 0 ? h0 : h0.slice(0, wi), rootEl).then(code => unpackPractice(code)).then(async m => {
       if (!m || m.k !== 'hub'){ bad('This class link is incomplete.', 'Ask your teacher for the link again.'); return; }
       document.title = (m.cn ? m.cn + ' · ' : '') + (m.title || 'Study hub');
       const n0 = (m.items || []).length; m.items = practiceResolve(m, true); delete m.r;
       if (typeof m.rt === 'string' && /^~[\w-]+$/.test(m.rt)) m.rt = 'https://script.google.com/macros/s/' + m.rt.slice(1) + '/exec';
       if (n0 && !m.items.some(Boolean)){ bad('The problems in this link aren’t in this version of PhysGen.', 'Ask your teacher for a new link.'); return; }
+      if (hw) try { const w = await unpackPractice(hw); if (w && typeof w === 'object'){ w.items = practiceResolve(w, true); delete w.r; w.id = pgCertCode(hw, 'w', '', 0); m.w = w; } } catch {}
       classRun(m, rootEl); })
       .catch(() => bad('This class link is incomplete.', 'Ask your teacher for the link again. If it came through email, the link may have been cut off.'));
     void _init;
@@ -26274,11 +26408,52 @@ function ssManifest(k, W, o){
       ts.push([t.name, ssCode(unit, t.key, s), s.from || '', s.to || '', idx]); });
     if (ts.length) u.push([unit, ts]); });
   const rep = !!W.report && !!heatURL() && !o.preview, per = ssPers(k), lo = {forLink:true, keepImg:!!o.keepImg, id:C.id, title:'Physics study hub', level:k, opts:Object.assign({v:2, skips:-1, skip:true}, C.opts, {revealAfter:+C.opts.attempts > 1 ? +C.opts.attempts - 1 : 3}), per, mastery:0, mode:'', rt:rep ? heatURL() : ''};
+  // Assigned sets (step 4c): their questions go in too (only ones this course's students may get), each with its due date for each period
+  const asg = ssAsMan(C, pool, per, q => { if (!at.has(q.id)){ at.set(q.id, list.length); list.push(q); } return at.get(q.id); });
   const d = practiceData(list, lo), tw = {};
   per.forEach(p => { const w = C.tw[p]; if (Array.isArray(w) && w[0] && w[1] && w[1] > w[0]) tw[p] = [w[0], w[1]]; });
   delete d.per; delete d.live;
   const st = ssStudyData(k, list, u.map(x => x[0]));
-  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
+  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, asg.length ? {as:asg} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
+}
+/* ---------- Assigned sets (step 4c) ----------
+   C.as: [{id, key, name, qs:[question ids], goal:0 (finish every question) or N (N right on the first try), pd:{period:due}, due (no periods), made}].
+   A due is a local date and time, "2026-12-08T15:00". In the link: as:[[id, name, due or {period:due}, goal, [item indexes], key]].
+   Students finish with a completion code (pgCertCode of "hub-<class id>-<set id>", the set's key, their name, the day, and "p<period>"),
+   which Check a certificate verifies. Completion credit only: the code is worked out in the student's browser. */
+const ssAsNewId = n => ssNewId().slice(0, n || 6);
+const ssAsList = C => (Array.isArray(C.as) ? C.as : []).filter(a => isObj(a) && a.id && Array.isArray(a.qs));
+const ssAsDues = (a, per) => per.length ? per.filter(p => isObj(a.pd) && ssDueOk(a.pd[p])).map(p => a.pd[p]) : ssDueOk(a.due) ? [a.due] : [];
+const ssDueOk = v => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v) && !isNaN(new Date(v));
+const ssDueTxt = v => ssDueOk(v) ? new Date(v).toLocaleString(undefined, {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '';
+const ssAsCertId = (C, a) => 'hub-' + C.id + '-' + a.id;
+// the sets a link carries: those with questions and a due date that ended less than 30 days ago
+function ssAsMan(C, pool, per, idxOf){
+  const inP = new Map(pool.map(q => [q.id, q])), old = Date.now() - 30 * 864e5;
+  return ssAsList(C).map(a => { const qs = a.qs.map(id => inP.get(id)).filter(Boolean), dues = ssAsDues(a, per); if (!qs.length || !dues.length || dues.every(v => new Date(v).getTime() < old)) return null;
+    const due = per.length ? Object.fromEntries(per.filter(p => isObj(a.pd) && ssDueOk(a.pd[p])).map(p => [p, a.pd[p]])) : a.due;
+    return [a.id, String(a.name || 'Assigned set').slice(0, 80), due, Math.max(0, Math.min(50, +a.goal || 0)), qs.map(idxOf), a.key]; }).filter(Boolean);
+}
+// So Check a certificate knows each set: one entry in S.meta.assignments per set and course (kept after a set is deleted, so codes still check)
+function ssAsRegister(W){
+  const list = S.meta.assignments = Array.isArray(S.meta.assignments) ? S.meta.assignments : [];
+  Object.keys((W && W.c) || {}).forEach(k => { const C = W.c[k]; if (!isObj(C) || !C.id) return; const per = ssPers(k);
+    ssAsList(C).forEach(a => { const id = ssAsCertId(C, a), e = {id, key:a.key, title:`${a.name || 'Assigned set'} (${courseName(k)} study hub)`, made:a.made || new Date().toISOString(), due:'', hub:1};
+      if (per.length) e.pd = Object.fromEntries(per.filter(p => isObj(a.pd) && ssDueOk(a.pd[p])).map(p => [p, a.pd[p]])); else e.due = ssDueOk(a.due) ? a.due : '';
+      const i = list.findIndex(x => x && x.id === id); if (i >= 0) list[i] = Object.assign({}, list[i], e); else list.push(e); }); });
+  if (list.length > 200) S.meta.assignments = list.slice(-200);
+}
+const ssAsGoalTxt = (a, n) => +a.goal > 0 ? `${+a.goal} right on the first try` : `finish all ${n}`;
+// a week from today at 11:59 pm, as a datetime-local value
+const ssDueDefault = () => { const d = new Date(Date.now() + 7 * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + 'T23:59'; };
+// What's wrong with a set being edited
+function ssAsBad(a, per){
+  if (!a.qs.length) return 'Pick at least one question.';
+  if (per.length){ const on = per.filter(p => isObj(a.pd) && p in a.pd); if (!on.length) return 'Pick at least one period.'; const miss = on.find(p => !ssDueOk(a.pd[p])); if (miss) return `Set the due date and time for Period ${miss}.`; }
+  else if (!ssDueOk(a.due)) return 'Set the due date and time.';
+  if (+a.goal < 0 || +a.goal > 50) return 'The goal must be between 1 and 50.';
+  if (+a.goal > a.qs.length) return `The goal can’t be more than the ${a.qs.length} question${a.qs.length === 1 ? '' : 's'} picked. Each problem counts once a day.`;
+  return '';
 }
 // What the hub's practice tests and study guides need (step 4b): every question's heat as the app judges it (hv: "1" mild, "2" medium, "3" spicy,
 // students' ratings first, else the teacher's label, else medium), the mild/medium/spicy versions of one problem (fm: item indexes that share a family,
@@ -26330,7 +26505,7 @@ function ssCounts(k, W){ const C = ssOf(W, k), pool = ssPool(k); let open = 0, l
 // Home: a small card that says what's open for each course
 function ssHomeHTML(){
   const W = isObj(S.meta.studentSite) ? S.meta.studentSite : null, ks = ssCourses();
-  const line = k => { if (!W || !W.c || !W.c[k]) return `<span class="help">${esc(courseName(k))}: not set up</span>`; const n = ssCounts(k, W); return `<span class="help">${esc(courseName(k))}: ${n.open} topic${n.open === 1 ? '' : 's'} open${n.later ? ` · ${n.later} later` : ''}${n.ended ? ` · ${n.ended} ended` : ''}</span>`; };
+  const line = k => { if (!W || !W.c || !W.c[k]) return `<span class="help">${esc(courseName(k))}: not set up</span>`; const n = ssCounts(k, W); const na = ssAsList(W.c[k]).length; return `<span class="help">${esc(courseName(k))}: ${n.open} topic${n.open === 1 ? '' : 's'} open${n.later ? ` · ${n.later} later` : ''}${n.ended ? ` · ${n.ended} ended` : ''}${na ? ` · ${na} assigned set${na === 1 ? '' : 's'}` : ''}</span>`; };
   return `<section class="hm-card hm-site" aria-labelledby="hm-ss"><h3 class="hm-ch" id="hm-ss">Student site</h3><div class="hm-li"><span class="min-w-0 grid">${ks.map(line).join('')}<span class="help">One link per course for Google Classroom. Students study the topics you open, with no sign-in.</span></span><button class="btn sm" data-act="student-site">Open</button></div></section>`;
 }
 async function studentSiteDialog(k0){
@@ -26339,6 +26514,29 @@ async function studentSiteDialog(k0){
   let k = ks.includes(k0) ? k0 : ks.includes(homeCourse()) ? homeCourse() : ks[0];
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
   const opt = (id, v, list) => `<select class="inp" data-o="${id}">${list.map(([a, b]) => `<option value="${a}"${String(v) === String(a) ? ' selected' : ''}>${b}</option>`).join('')}</select>`;
+  let ed = null;   // the assigned set being edited: {i (-1 for a new one), a}
+  const asHTML = () => {
+    const C = ssOf(W, k), pool = ssPool(k), per = ssPers(k), inP = new Set(pool.map(q => q.id)), L = ssAsList(C);
+    const dueLine = a => per.length ? per.filter(p => isObj(a.pd) && ssDueOk(a.pd[p])).map(p => `Period ${esc(p)}: ${esc(ssDueTxt(a.pd[p]))}`).join(' · ') || 'no period picked' : esc(ssDueTxt(a.due)) || 'no due date';
+    const rows = L.map((a, i) => { const n = a.qs.filter(id => inP.has(id)).length, gone = a.qs.length - n;
+      return `<div class="ss-a"><span class="min-w-0 grid"><b>${esc(a.name || 'Assigned set')}</b><span class="help">${n} question${n === 1 ? '' : 's'} · goal: ${esc(ssAsGoalTxt(a, n))} · due ${dueLine(a)}</span>${gone ? `<span class="help tx-warn">${gone} question${gone === 1 ? ' is' : 's are'} left out (test-only, retired or not for this course).</span>` : ''}</span><span class="flex gap-1"><button type="button" class="btn sm" data-ae="${i}"${ed ? ' disabled' : ''}>Edit</button><button type="button" class="btn sm ghost" data-ax="${i}"${ed ? ' disabled' : ''}>Delete</button></span></div>`; }).join('');
+    let edH = '';
+    if (ed){ const a = ed.a, U = ssUnits(k, pool), picked = new Set(a.qs);
+      // a unit starts open when it has picked questions or topics open on the hub
+      const uOpen = unit => ssTopics(unit, pool).some(t => t.qs.some(q => picked.has(q.id))) || Object.values(C.open[unit] || {}).some(x => x && x.on);
+      const unitH = unit => { const ts = ssTopics(unit, pool), nU = ts.reduce((x, t) => x + t.qs.filter(q => picked.has(q.id)).length, 0);
+        return `<details class="ss-u"${uOpen(unit) ? ' open' : ''}><summary><b>${esc(unit)}</b> <span class="help ssa-un">${nU ? `${nU} picked` : ''}</span></summary><div class="ss-ts">${ts.map(t => { const n = t.qs.filter(q => picked.has(q.id)).length;
+          return `<div class="ssa-t" data-u="${esc(unit)}" data-t="${esc(t.key)}"><label class="tog"><input type="checkbox" class="ssa-tc"${n && n === t.qs.length ? ' checked' : ''}${n && n < t.qs.length ? ' data-some="1"' : ''}><span>${esc(t.name)} <span class="help ssa-tn">${n ? `${n} of ${t.qs.length}` : `${t.qs.length} question${t.qs.length === 1 ? '' : 's'}`}</span></span></label>
+            <details class="ssa-qd"><summary class="help">Pick questions</summary><div class="ssa-ql">${t.qs.map(q => `<label class="tog"><input type="checkbox" class="ssa-q" value="${esc(q.id)}"${picked.has(q.id) ? ' checked' : ''}><span>${esc(q.title || 'Untitled question')} <span class="help">${esc(heatOf(q) || 'medium')}</span></span></label>`).join('')}</div></details></div>`; }).join('')}</div></details>`; };
+      edH = `<div class="ss-aed boxrow" role="group" aria-label="${ed.i < 0 ? 'New assigned set' : 'Edit assigned set'}">
+        <label class="fld"><span class="fld-l">Name students see</span><input class="inp" id="ssa-name" maxlength="60" placeholder="Like “Work and power practice”" value="${esc(a.name || '')}"></label>
+        <div class="fld"><span class="fld-l">Questions <span class="help" id="ssa-n">${a.qs.length} picked</span></span><span class="help">Tick a topic for all its questions, or open “Pick questions”. Test-only questions are never listed.</span><div class="ss-tree">${U.mine.map(unitH).join('')}${U.more.length ? `<details class="ss-more"${U.more.some(uOpen) ? ' open' : ''}><summary class="help">Other units in your bank (${U.more.length})</summary>${U.more.map(unitH).join('')}</details>` : ''}</div></div>
+        <div class="fld"><span class="fld-l">Goal</span><div class="flex flex-wrap items-center gap-2"><select class="inp" id="ssa-goal" style="width:auto"><option value="0"${+a.goal ? '' : ' selected'}>Finish every question</option><option value="n"${+a.goal ? ' selected' : ''}>Get a number right on the first try</option></select><label class="flex items-center gap-1"${+a.goal ? '' : ' hidden'} id="ssa-gnl"><input type="number" class="inp" id="ssa-gn" min="1" max="50" value="${+a.goal || Math.min(5, Math.max(1, a.qs.length || 5))}"${+a.goal ? ' data-t="1"' : ''} style="width:5em"> right on the first try</label></div><span class="help">Credit is for finishing. Students get a completion code to paste in Google Classroom, and you check it with Check a certificate.</span></div>
+        <div class="fld"><span class="fld-l">${per.length ? 'Periods and due dates' : 'Due'}</span>${per.length ? `<div class="grid gap-1">${per.map(p => { const on = isObj(a.pd) && p in a.pd; return `<div class="ssa-p flex flex-wrap items-center gap-2" data-p="${esc(p)}"><label class="tog"><input type="checkbox" class="ssa-pon"${on ? ' checked' : ''}><span>Period ${esc(p)}</span></label><input type="datetime-local" class="inp ssa-pd" value="${esc(on ? a.pd[p] || '' : '')}"${on ? '' : ' disabled'} aria-label="Period ${esc(p)} due"></div>`; }).join('')}<button type="button" class="linkbtn" data-asame="1" style="justify-self:start">Use the first due date for every ticked period</button></div>` : `<input type="datetime-local" class="inp" id="ssa-due" value="${esc(a.due || '')}" style="width:auto">`}</div>
+        <p class="tx-warn m-0" id="ssa-err" role="alert"></p>
+        <div class="flex gap-2"><button type="button" class="btn primary sm" data-asave="1">${ed.i < 0 ? 'Add this set' : 'Done'}</button><button type="button" class="btn sm" data-acancel="1">Cancel</button></div></div>`; }
+    return `<fieldset class="fld"><legend class="fld-l">Assigned sets <span class="help">(students see them on the hub with the due date and their progress)</span></legend><div class="grid gap-2">${rows || (ed ? '' : '<p class="help m-0">None yet. An assigned set is a group of questions with a due date and a goal, for one or more periods.</p>')}${edH}${ed ? '' : '<button type="button" class="btn sm" data-an="1" style="justify-self:start">+ Add an assigned set</button>'}</div></fieldset>`;
+  };
   const tabHTML = () => {
     const C = ssOf(W, k), pool = ssPool(k), U = ssUnits(k, pool), per = ssPers(k), o = C.opts, sheet = !!heatURL();
     const unitHTML = unit => { const ts = ssTopics(unit, pool), O = C.open[unit] || {}, on = ts.filter(t => O[t.key] && O[t.key].on).length;
@@ -26349,6 +26547,7 @@ async function studentSiteDialog(k0){
             ${s.on && n < 4 ? `<span class="ss-low tx-warn">Only ${n} at this level. Students will see repeats; add a few more.</span>` : ''}<span class="ss-bad tx-warn" role="alert">${s.on && s.from && s.to && s.to < s.from ? 'The “until” date is before the “from” date.' : ssEnded(s) ? 'This topic has ended, so it’s left out of the link.' : ''}</span></div>`; }).join('')}</div></details>`; };
     return `<p class="m-0">One link for <b>${esc(courseName(k))}</b>. Students tap it, pick their period${per.length ? ` (${esc(per.join(', '))})` : ''}, and study the topics you open. ${sheet ? 'Your Google Sheet keeps these settings, so the link stays the same when you change what’s open.' : 'Without your Google Sheet the settings ride in the link, so after a change you post a new link.'}</p>
       <fieldset class="fld"><legend class="fld-l">Topics students can practice <span class="help">(${pool.length} questions fit ${esc(courseName(k))})</span></legend><div class="ss-tree">${U.mine.map(unitHTML).join('')}${U.more.length ? `<details class="ss-more"><summary class="help">Other units in your bank (${U.more.length})</summary>${U.more.map(unitHTML).join('')}</details>` : ''}${!U.mine.length && !U.more.length ? '<p class="help m-0">No questions fit this course yet.</p>' : ''}</div></fieldset>
+      ${asHTML()}
       <fieldset class="fld"><legend class="fld-l">Help on each problem</legend><div class="grid sm:grid-cols-2 gap-3">
         ${F2('Attempts', opt('attempts', o.attempts, [[1, '1 try'], [2, '2 tries'], [3, '3 tries'], [5, '5 tries'], [0, 'Unlimited']]))}
         ${F2('Hints', opt('hints', o.hints, [['button', 'A “Show a hint” button'], ['after1', 'Offered after the first miss'], ['off', 'No hints']]))}
@@ -26362,12 +26561,45 @@ async function studentSiteDialog(k0){
       <div class="ss-acts flex flex-wrap gap-2"><button type="button" class="btn" id="ss-pv">Preview as a ${esc(courseName(k))} student</button><button type="button" class="btn primary" id="ss-copy">Save and copy link for Classroom</button></div><span class="help">Copying the link also saves your changes.</span><div id="ss-out" role="status"></div>`;
   };
   const r = await modal({title:'Student site', wide:true, body:`<div class="grid gap-3"><div class="ss-tabs" role="tablist" aria-label="Course">${ks.map(x => `<button type="button" role="tab" class="ss-tab" data-k="${x}" aria-selected="${x === k}">${esc(courseName(x))}</button>`).join('')}</div><div id="ss-body" class="grid gap-3" role="tabpanel">${tabHTML()}</div></div>`,
-    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', value:'save', run:() => { const bad = ssProblems(W); if (bad.length){ toast('Fix this first: ' + bad[0], 'error'); return false; } }}],
+    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', value:'save', run:() => { if (ed){ toast('Finish or cancel the assigned set first', 'error'); return false; } const bad = ssProblems(W); if (bad.length){ toast('Fix this first: ' + bad[0], 'error'); return false; } }}],
     onOpen:root => {
-      const body = $('#ss-body', root), redraw = () => { const y = body.closest('.mbody') ? body.closest('.mbody').scrollTop : 0; body.innerHTML = tabHTML(); if (body.closest('.mbody')) body.closest('.mbody').scrollTop = y; };
+      const some = () => $$('[data-some]', body).forEach(c => { c.indeterminate = true; });
+      const body = $('#ss-body', root), redraw = () => { const y = body.closest('.mbody') ? body.closest('.mbody').scrollTop : 0; body.innerHTML = tabHTML(); some(); if (body.closest('.mbody')) body.closest('.mbody').scrollTop = y; };
+      // ---- the assigned set editor ----
+      const asCounts = box => { const set = new Set(ed.a.qs); $('#ssa-n', box).textContent = `${ed.a.qs.length} picked`;
+        $$('.ssa-q', box).forEach(c => { c.checked = set.has(c.value); });
+        $$('.ssa-t', box).forEach(r => { const qs = $$('.ssa-q', r), n = qs.filter(c => c.checked).length, tc = $('.ssa-tc', r); tc.checked = n > 0 && n === qs.length; tc.indeterminate = n > 0 && n < qs.length; $('.ssa-tn', r).textContent = n ? `${n} of ${qs.length}` : `${qs.length} question${qs.length === 1 ? '' : 's'}`; });
+        $$('.ss-u', box).forEach(d => { const n = new Set($$('.ssa-q', d).filter(c => c.checked).map(c => c.value)).size, u = $('.ssa-un', d); if (u) u.textContent = n ? `${n} picked` : ''; });
+        // the goal follows the set's size (5, or fewer for a small set) until the teacher types one
+        const gn = $('#ssa-gn', box), n = ed.a.qs.length; if (gn){ gn.max = String(Math.max(1, Math.min(50, n || 50))); if (!gn.dataset.t) gn.value = String(Math.min(5, Math.max(1, n || 5))); else if (n && +gn.value > n) gn.value = String(n); } };
+      const asChange = x => { const a = ed.a, box = x.closest('.ss-aed');
+        if (x.classList.contains('ssa-tc')){ const r = x.closest('.ssa-t'), ids = $$('.ssa-q', r).map(c => c.value); if (x.checked) ids.forEach(id => { if (!a.qs.includes(id)) a.qs.push(id); }); else a.qs = a.qs.filter(id => !ids.includes(id)); asCounts(box); return; }
+        if (x.classList.contains('ssa-q')){ if (x.checked){ if (!a.qs.includes(x.value)) a.qs.push(x.value); } else a.qs = a.qs.filter(id => id !== x.value); asCounts(box); return; }
+        if (x.id === 'ssa-goal'){ $('#ssa-gnl', box).hidden = x.value !== 'n'; return; }
+        if (x.id === 'ssa-gn'){ x.dataset.t = '1'; return; }
+        if (x.classList.contains('ssa-pon')){ const r = x.closest('.ssa-p'), p = r.dataset.p, inp = $('.ssa-pd', r); a.pd = isObj(a.pd) ? a.pd : {};
+          if (x.checked){ a.pd[p] = inp.value || Object.values(a.pd).find(ssDueOk) || ssDueDefault(); inp.value = a.pd[p]; inp.disabled = false; } else { delete a.pd[p]; inp.value = ''; inp.disabled = true; } return; }
+        if (x.classList.contains('ssa-pd')){ a.pd = isObj(a.pd) ? a.pd : {}; a.pd[x.closest('.ssa-p').dataset.p] = x.value; return; }
+        if (x.id === 'ssa-due'){ a.due = x.value; return; }
+        if (x.id === 'ssa-name') a.name = x.value; };
+      const asClick = b => { const C = ssOf(W, k), per = ssPers(k);
+        if (b.dataset.an){ ed = {i:-1, a:{id:ssAsNewId(), key:ssAsNewId(8), name:'', qs:[], goal:0, made:new Date().toISOString()}}; if (per.length) ed.a.pd = Object.fromEntries(per.map(p => [p, ssDueDefault()])); else ed.a.due = ssDueDefault(); redraw(); const n = $('#ssa-name', body); if (n){ n.scrollIntoView({block:'center'}); n.focus(); } return true; }
+        if (b.dataset.ae != null){ const a = ssAsList(C)[+b.dataset.ae]; if (!a) return true; ed = {i:C.as.indexOf(a), a:clone(a)}; redraw(); const n = $('#ssa-name', body); if (n){ n.scrollIntoView({block:'center'}); n.focus(); } return true; }
+        if (b.dataset.ax != null){ const a = ssAsList(C)[+b.dataset.ax]; if (a){ C.as = C.as.filter(x => x !== a); toast(`Removed “${a.name || 'Assigned set'}”. Press Cancel to keep it.`); } redraw(); return true; }
+        if (b.dataset.asame){ const box = b.closest('.ss-aed'), on = $$('.ssa-p', box).filter(r => $('.ssa-pon', r).checked), v = on.length ? $('.ssa-pd', on[0]).value : ''; if (!ssDueOk(v)) return true; on.forEach(r => { $('.ssa-pd', r).value = v; ed.a.pd[r.dataset.p] = v; }); return true; }
+        if (b.dataset.acancel){ ed = null; redraw(); return true; }
+        if (b.dataset.asave){ const a = ed.a, box = b.closest('.ss-aed'), pool = ssPool(k);
+          if (per.length){ a.pd = {}; $$('.ssa-p', box).forEach(r => { if ($('.ssa-pon', r).checked) a.pd[r.dataset.p] = $('.ssa-pd', r).value; }); } else a.due = $('#ssa-due', box).value;
+          a.goal = $('#ssa-goal', box).value === 'n' ? Math.max(1, Math.min(50, Math.round(+$('#ssa-gn', box).value || 1))) : 0;
+          a.name = $('#ssa-name', box).value.trim().slice(0, 60);
+          if (!a.name){ const pk = new Set(a.qs), names = []; ssUnits(k, pool).mine.concat(ssUnits(k, pool).more).forEach(u => ssTopics(u, pool).forEach(t => { if (t.qs.some(q => pk.has(q.id)) && !names.includes(t.name)) names.push(t.name); })); a.name = (!names.length ? 'Practice set' : names.length === 1 ? names[0] + ' practice' : names.length === 2 ? names.join(' and ') : names[0] + ', ' + names[1] + ' and more').slice(0, 60).trim(); }
+          const bad = ssAsBad(a, per); if (bad){ const e = $('#ssa-err', box); e.textContent = bad; return true; }
+          C.as = ssAsList(C); if (ed.i < 0) C.as.push(a); else C.as[ed.i] = a; ed = null; redraw(); const r = $$('.ss-a', body).pop(); if (r) r.scrollIntoView({block:'nearest'}); return true; }
+        return false; };
       const tset = (u, t) => { const C = ssOf(W, k); C.open[u] = C.open[u] || {}; const s = C.open[u][t] = C.open[u][t] || {}; s.c = ssCode(u, t, s); return s; };
-      $('.ss-tabs', root).addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === k) return; k = b.dataset.k; $$('.ss-tab', root).forEach(x => x.setAttribute('aria-selected', String(x === b))); body.innerHTML = tabHTML(); });
+      $('.ss-tabs', root).addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === k) return; if (ed){ toast('Finish or cancel the assigned set first', 'error'); return; } k = b.dataset.k; $$('.ss-tab', root).forEach(x => x.setAttribute('aria-selected', String(x === b))); body.innerHTML = tabHTML(); });
       body.addEventListener('change', e => { const x = e.target, row = x.closest('.ss-t'), C = ssOf(W, k);
+        if (ed && x.closest('.ss-aed')){ asChange(x); return; }
         if (row){ const s = tset(row.dataset.u, row.dataset.t);
           if (x.classList.contains('ss-on')){ s.on = x.checked; if (!s.on){ delete s.from; delete s.to; } redraw(); const n = $$('.ss-t', body).find(y => y.dataset.u === row.dataset.u && y.dataset.t === row.dataset.t); if (n) $('.ss-on', n).focus(); return; }
           if (x.classList.contains('ss-from')) s.from = x.value; if (x.classList.contains('ss-to')) s.to = x.value;
@@ -26377,15 +26609,16 @@ async function studentSiteDialog(k0){
         if (x.dataset.o === 'hints'){ C.opts.hints = x.value; const lb = $('[data-ob=ladder]', body); if (lb) lb.disabled = x.value === 'off'; return; }
         if (x.dataset.o){ const v = x.value, o = C.opts; if (x.dataset.o === 'example'){ o.example = +v > 0; o.exampleAfter = +v || 2; } else if (x.dataset.o === 'attempts'){ o.attempts = +v; redraw(); const n = $('[data-o=attempts]', body); if (n) n.focus(); } else o[x.dataset.o] = v; return; }
         if (x.id === 'ss-rep'){ W.report = x.checked; if (x.checked) toast('Reporting is on for both courses. Move your sheet to your school account first if it isn’t there yet.'); } });
-      body.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return;
+      body.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; if (asClick(b)) return;
         if (b.dataset.all != null || b.dataset.none != null){ const u = b.dataset.all != null ? b.dataset.all : b.dataset.none, on = b.dataset.all != null; ssTopics(u, ssPool(k)).forEach(t => { const s = tset(u, t.key); s.on = on; if (!on){ delete s.from; delete s.to; } }); redraw(); return; }
         if (b.dataset.twx){ delete ssOf(W, k).tw[b.dataset.twx]; redraw(); return; }
         const out = $('#ss-out', body);
-        if (b.id === 'ss-pv'){ const x = await ssLink(k, W, {preview:true}); if (x.err){ toast('Set your site address in Settings first', 'error'); return; } if (!x.m.u.length){ toast('Open at least one topic first', 'error'); return; } window.open(x.link, '_blank'); return; }
+        if (b.id === 'ss-pv'){ const x = await ssLink(k, W, {preview:true}); if (x.err){ toast('Set your site address in Settings first', 'error'); return; } if (!x.m.u.length && !(x.m.as || []).length){ toast('Open at least one topic first', 'error'); return; } window.open(x.link, '_blank'); return; }
         if (b.id === 'ss-copy'){
-          if (!ssCounts(k, W).open && !ssCounts(k, W).later){ toast('Open at least one topic first', 'error'); return; }
+          if (ed){ toast('Finish or cancel the assigned set first', 'error'); return; }
+          if (!ssCounts(k, W).open && !ssCounts(k, W).later && !ssAsList(ssOf(W, k)).length){ toast('Open at least one topic first', 'error'); return; }
           const bad = ssProblems(W); if (bad.length){ toast('Fix this first: ' + bad[0], 'error'); return; }
-          S.meta.studentSite = clone(W); S.dirty = true; saveSoon();
+          ssAsRegister(W); S.meta.studentSite = clone(W); S.dirty = true; saveSoon();
           b.disabled = true; b.textContent = heatURL() ? 'Saving to your sheet…' : 'Making the link…';
           const x = await ssLink(k, W); b.disabled = false; b.textContent = 'Save and copy link for Classroom';
           if (x.err){ toast('Set your site address in Settings first', 'error'); return; }
@@ -26402,7 +26635,7 @@ async function studentSiteDialog(k0){
         } });
     }});
   if (r !== 'save') return;
-  S.meta.studentSite = W; S.dirty = true; saveSoon(); renderHomeSoon();
+  ssAsRegister(W); S.meta.studentSite = W; S.dirty = true; saveSoon(); renderHomeSoon();
   const sent = Object.values(W.c).some(C => C && C.sent);
   if (sent && !heatURL()) toast('Saved. Your Google Sheet isn’t connected, so students won’t see the change. Connect it again, or post a new link.', 'error');
   else if (sent){ toast('Saving to your sheet…'); const n = await ssPush(W); saveSoon(); toast(n < 0 ? 'Saved here, but your sheet didn’t take it. Open Student site and press Copy link to try again.' : 'Saved. Students see the change the next time they open the link.', n < 0 ? 'error' : 'success'); }
@@ -26410,6 +26643,77 @@ async function studentSiteDialog(k0){
 }
 function renderHomeSoon(){ try { if (typeof renderHome === 'function') renderHome(); } catch {} }
 ACT['student-site'] = b => studentSiteDialog(b && b.dataset ? b.dataset.k : '');
+/* ---------- Study links from a test (step 4c): "Make a study link for this" ----------
+   From grading (each student, or the whole class), retakes and corrections. The link is the course's class link plus "!w=<focus>": the topics
+   to work on and, for corrections, each missed problem (or another version of it from the same family) to redo with new numbers and the help ladder.
+   A focus holds only questions this course's students may get (never test-only ones), and no names, answers or scores. */
+const ssRoot = q => q.family || q.twistOf || q.id;
+// miss: [{q, num, n}] (n: how many students missed it). The topics they fall in (most missed first) and what to redo.
+function ssFocusFor(k, miss, redo){
+  const pool = ssPool(k), C = ssOf(ssAll(), k), inP = new Map(pool.map(q => [q.id, q])), T = new Map(), roots = new Set(miss.map(x => ssRoot(x.q)));
+  miss.forEach(x => { const q = x.q, unit = q.topic || 'General', tl = ssTopics(unit, pool), own = qTopics(q);
+    let hit = tl.filter(t => own.includes(t.key)); if (!hit.length) hit = tl.filter(t => t.qs.some(y => y.id === q.id || ssRoot(y) === ssRoot(q))); if (!hit.length && !own.length) hit = tl.filter(t => t.key === SS_OTHER);
+    hit.slice(0, 2).forEach(t => { const s = (C.open[unit] || {})[t.key], code = ssCode(unit, t.key, s), e = T.get(code) || {name:t.name, code, n:0, open:ssOpenNow(s), qs:t.qs}; e.n += x.n || 1; T.set(code, e); }); });
+  const topics = [...T.values()].sort((a, b) => b.n - a.n).slice(0, 4);
+  topics.forEach(t => { t.pick = t.open ? [] : t.qs.slice().sort((a, b) => (roots.has(ssRoot(b)) ? 1 : 0) - (roots.has(ssRoot(a)) ? 1 : 0)).slice(0, 6); });
+  const fix = [];
+  if (redo) miss.slice().sort((a, b) => (b.n || 1) - (a.n || 1)).forEach(x => { const c = inP.get(x.q.id) || pool.find(y => ssRoot(y) === ssRoot(x.q)); if (c && fix.length < 10 && !fix.some(f => f.q.id === c.id)) fix.push({q:c, num:x.num}); });
+  return {topics, fix};
+}
+async function ssFocusPack(k, miss, o){
+  const F = ssFocusFor(k, miss, o.redo); if (!F.topics.length && !F.fix.length) return null;
+  const qs = [], ix = q => { let i = qs.indexOf(q); if (i < 0){ qs.push(q); i = qs.length - 1; } return i; };
+  const t = F.topics.map(x => [x.name, x.code, x.pick.map(ix)]), p = F.fix.map(x => [x.num ? 'Question ' + x.num : '', ix(x.q)]);
+  const d = practiceData(qs, {forLink:true});
+  const f = Object.assign({k:o.redo ? 'c' : 'r', n:String(o.title || '').slice(0, 80), t, p, items:d.items}, d.r ? {r:d.r} : {});
+  return {code:await packPractice(f), F};
+}
+// rows: [{name, miss:[{q, num}]}] (one row per student, or one for a retake page set). redo: corrections (each missed problem) by default.
+async function ssStudyLinkDialog(src){
+  const ks = ssCourses(), rows = (src.rows || []).filter(r => r.miss && r.miss.length); let k = ks.includes(src.k) ? src.k : ks.includes(homeCourse()) ? homeCourse() : ks[0];
+  if (!rows.length){ toast('Nothing was missed, so there’s nothing to make a study link for', 'success'); return; }
+  const many = rows.length > 1 || !!src.perStudent;
+  const r = await modal({title:'Make a study link for this', wide:true, body:`<div class="grid gap-3"><p class="m-0">The link opens the study hub with a short <b>“Here’s what to work on”</b> card: the topics that were missed${src.redo ? ', and each missed problem to redo with new numbers and step-by-step help' : ''}. Test-only questions never go in, and the link has no names, answers or scores.</p>
+    ${ks.length > 1 ? F('Course', `<select class="inp" id="sl-k" style="width:auto">${ks.map(x => `<option value="${x}"${x === k ? ' selected' : ''}>${esc(courseName(x))}</option>`).join('')}</select>`) : ''}
+    ${many ? `<fieldset class="fld"><legend class="fld-l">Who</legend><label class="tog"><input type="radio" name="sl-who" value="each" checked><span><b>Each student</b> <span class="help">A link for each of ${rows.length} student${rows.length === 1 ? '' : 's'}, with what they missed. Paste it in a private comment.</span></span></label><label class="tog"><input type="radio" name="sl-who" value="class"><span><b>The whole class</b> <span class="help">One link with what the class missed most.</span></span></label></fieldset>` : ''}
+    <fieldset class="fld"><legend class="fld-l">What</legend><label class="tog"><input type="radio" name="sl-what" value="t"${src.redo ? '' : ' checked'}><span><b>Topics to practice</b> <span class="help">Like the report’s next steps.</span></span></label><label class="tog"><input type="radio" name="sl-what" value="c"${src.redo ? ' checked' : ''}><span><b>Corrections: redo each missed problem</b> <span class="help">The same problem (or another version of it) with new numbers and step-by-step help, plus its topics.</span></span></label></fieldset></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Make the link' + (many ? 's' : ''), kind:'primary', run:root => ({k:$('#sl-k', root) ? $('#sl-k', root).value : k, who:many ? ($$('[name=sl-who]', root).find(x => x.checked) || {}).value : 'class', redo:($$('[name=sl-what]', root).find(x => x.checked) || {}).value === 'c'})}]});
+  if (!r) return; k = r.k;
+  toast(heatURL() ? 'Making the links through your Google Sheet…' : 'Making the links…');
+  const base = await ssLink(k, ssAll()); saveSoon();
+  if (base.err){ toast('Set your site address in Settings first', 'error'); return; }
+  let list;
+  if (r.who === 'class'){ const by = new Map(); rows.forEach(x => x.miss.forEach(y => { const e = by.get(y.q.id) || {q:y.q, num:y.num, n:0}; e.n++; by.set(y.q.id, e); })); list = [{name:rows.length > 1 ? 'Whole class' : (rows[0].name || 'Everyone'), miss:[...by.values()]}]; }
+  else list = rows;
+  const cache = new Map();
+  for (const x of list){ const key = x.miss.map(y => y.q.id + ':' + y.num).sort().join(',');
+    if (!cache.has(key)){ const f = await ssFocusPack(k, x.miss, {redo:r.redo, title:src.title}); cache.set(key, f ? {link:base.link + '!w=' + f.code, F:f.F} : null); }
+    const c = cache.get(key); x.link = c ? c.link : ''; x.F = c ? c.F : null; }
+  const len = x => x.link ? (x.link.length <= GC_MAX ? `<span class="help">${x.link.length.toLocaleString()} characters</span>` : `<span class="help tx-warn">${x.link.length.toLocaleString()} characters: too long for Google Classroom</span>`) : '';
+  const what = x => !x.F ? '<span class="help">Nothing in it can be practiced online (test-only or not for this course)</span>' : esc([x.F.fix.length ? `${x.F.fix.length} problem${x.F.fix.length === 1 ? '' : 's'} to redo` : '', x.F.topics.map(t => t.name).join(', ')].filter(Boolean).join(' · '));
+  const long = list.some(x => x.link && x.link.length > GC_MAX), ok = list.filter(x => x.link);
+  await modal({title:'Study links', wide:true, body:`<div class="grid gap-3"><p class="m-0 help">${esc(courseName(k))} study hub. Students land on “Here’s what to work on”, which says why: fixing mistakes is how you learn the most. ${base.short ? 'These links use your sheet’s short class link.' : 'These links hold your class settings too.'}</p>
+    <div class="mpl-wrap"><table class="mpl"><thead><tr><th scope="col">${r.who === 'class' ? 'For' : 'Student'}</th><th scope="col">What to work on</th><th scope="col">Link</th></tr></thead><tbody>${list.map((x, i) => `<tr><th scope="row">${esc(x.name || 'Student')}</th><td>${what(x)}</td><td>${x.link ? `<div class="flex flex-wrap items-center gap-2"><button class="btn sm" data-sl="${i}">Copy link</button><button class="btn sm ghost" data-slo="${i}">Open</button>${len(x)}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    ${long ? `<div class="warn-box"><b>Too long for Google Classroom</b> (it takes links up to 2,024 characters). ${base.short ? 'Pick fewer problems.' : 'Open fewer topics on the Student site, or set up your Google Sheet for a short class link that always fits.'} The links still work by email or on a website.</div>` : ok.length ? gcFitNote(Math.max(...ok.map(x => x.link.length))) : ''}
+    ${base.fail ? '<p class="help m-0">Your Google Sheet didn’t make a short link this time, so these links hold your class settings. Open Student site and press Save and copy link to try the sheet again.</p>' : ''}</div>`,
+    actions:(ok.length > 1 ? [{label:'Copy all (name and link)', run:async () => { toast(await copyText(ok.map(x => `${x.name}\t${x.link}`).join('\n')) ? 'Copied. Paste into a spreadsheet for two columns' : 'Copy failed', 'success'); return false; }}] : []).concat([{label:'Done', kind:'primary', value:true}]),
+    onOpen:root => $('.mbox', root).addEventListener('click', async e => { const b = e.target.closest('[data-sl],[data-slo]'); if (!b) return; const x = list[+(b.dataset.sl != null ? b.dataset.sl : b.dataset.slo)]; if (!x || !x.link) return;
+      if (b.dataset.slo != null){ window.open(x.link, '_blank'); return; }
+      if (await copyText(x.link)){ b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1400); } })});
+}
+// What each student missed on the graded test in Grade (one row each)
+function ssGradeRows(v, sts){
+  const items = gradeItems(v);
+  return sts.map(st => { const per = studentScore(v, st).per, miss = [];
+    items.forEach((it, j) => { const r = per[j]; if (!r || r.state === 'right' || r.state === 'dropped' || r.pts >= r.max - 1e-9) return; const q = S.bank.find(x => x.id === it.id) || S.bank.find(x => x.id === it.srcId) || it.q; if (q && !miss.some(y => y.q.id === q.id)) miss.push({q, num:it.num}); });
+    return {name:st.name || 'Student', miss}; });
+}
+ACT['g-study'] = () => { const v = gradeVer(); if (!v) return; const bk = gradeBook(), sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
+  if (!sts.length){ toast('Enter some responses first', 'error'); return; }
+  ssStudyLinkDialog({title:S.config.title || v.title || 'your test', rows:ssGradeRows(v, sts), k:S.config.courseLevel, perStudent:true}); };
+ACT['g-cstudy'] = () => { const v = gradeVer(); if (!v) return; const bk = gradeBook(), sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
+  if (!sts.length){ toast('Enter some responses first', 'error'); return; }
+  ssStudyLinkDialog({title:S.config.title || v.title || 'your test', rows:ssGradeRows(v, sts), k:S.config.courseLevel, perStudent:true, redo:true}); };
 
 /* ---------- Google Classroom: build a Google Forms quiz from one version of the test ----------
    PhysGen writes a short Google Apps Script. The teacher pastes it into script.google.com and runs it once;
@@ -26821,12 +27125,21 @@ async function retakeDialog(e){
           $('#rt-help', root).textContent = `${n} student${n === 1 ? '' : 's'} missed at least one question. Each gets a packet of only their missed questions, with new numbers and their own question numbers. Unticked questions are left out.`; }
         else $('#rt-help', root).textContent = `Each question you pick prints on its own page with new numbers, so a student can retake just the problems they missed. Version ${v.letter} numbering is kept.`; };
       $$('[name=rt-mode]', root).forEach(x => x.addEventListener('change', () => { $$('.rt-q', root).forEach(c => { c.checked = mode() === 'miss' || open(items.find(it => it.sid === c.value) || {}); }); sync(); })); if (graded) $('#rt-th', root).addEventListener('change', sync); sync(); },
-    actions:[{label:'Cancel', value:null}, {label:'Print retakes', kind:'primary', run:root => {
+    actions:[{label:'Cancel', value:null}, {label:'Make a study link for this', run:root => {
+      const qs = $$('.rt-q', root).filter(c => c.checked).map(c => ({id:c.value, pid:c.dataset.pid, n:+c.dataset.n}));
+      if (!qs.length){ toast('Pick at least one question', 'error'); return false; }
+      return {study:true, qs, miss:graded && $$('[name=rt-mode]', root).find(x => x.checked).value === 'miss', th:graded ? $('#rt-th', root).value : 'full'}; }},
+      {label:'Print retakes', kind:'primary', run:root => {
       const qs = $$('.rt-q', root).filter(c => c.checked).map(c => ({id:c.value, pid:c.dataset.pid, n:+c.dataset.n}));
       if (!qs.length){ toast('Pick at least one question', 'error'); return false; }
       const m = graded && $$('[name=rt-mode]', root).find(x => x.checked).value === 'miss';
       return {qs, miss:m, th:graded ? $('#rt-th', root).value : 'full', copies:m ? 1 : +$('#rt-n', root).value || 1, keys:$('#rt-k', root).value === '1', ref:$('#rt-ref', root).value === '1', req:$('#rt-req', root).value.trim()}; }}]});
   if (!r) return;
+  if (r.study){ const qOf = x => src.bank.find(b => b.id === x.pid) || src.bank.find(b => b.id === x.id), title = String(src.cfg.title || 'your test').replace(/\s*\(Retake\)$/, '');
+    if (typeof ssStudyLinkDialog !== 'function') return;
+    // graded, "each student": what each missed among the ticked questions; else the ticked questions for everyone
+    const rows = r.miss ? papers.map(p => ({name:p.name, miss:r.qs.filter(x => p.per.some(y => y.sid === x.id && rtMissed(y, r.th))).map(x => ({q:qOf(x), num:x.n})).filter(y => y.q)})) : [{name:'Everyone', miss:r.qs.map(x => ({q:qOf(x), num:x.n})).filter(y => y.q)}];
+    return ssStudyLinkDialog({title, rows, k:src.cfg.courseLevel, perStudent:!!r.miss, redo:true}); }
   let pages;
   if (r.miss){ pages = buildRetakePackets(r, src, papers);
     if (!pages.length){ toast('No student missed any of the ticked questions', 'error'); return; } }

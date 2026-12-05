@@ -49,11 +49,52 @@ function ssManifest(k, W, o){
       ts.push([t.name, ssCode(unit, t.key, s), s.from || '', s.to || '', idx]); });
     if (ts.length) u.push([unit, ts]); });
   const rep = !!W.report && !!heatURL() && !o.preview, per = ssPers(k), lo = {forLink:true, keepImg:!!o.keepImg, id:C.id, title:'Physics study hub', level:k, opts:Object.assign({v:2, skips:-1, skip:true}, C.opts, {revealAfter:+C.opts.attempts > 1 ? +C.opts.attempts - 1 : 3}), per, mastery:0, mode:'', rt:rep ? heatURL() : ''};
+  // Assigned sets (step 4c): their questions go in too (only ones this course's students may get), each with its due date for each period
+  const asg = ssAsMan(C, pool, per, q => { if (!at.has(q.id)){ at.set(q.id, list.length); list.push(q); } return at.get(q.id); });
   const d = practiceData(list, lo), tw = {};
   per.forEach(p => { const w = C.tw[p]; if (Array.isArray(w) && w[0] && w[1] && w[1] > w[0]) tw[p] = [w[0], w[1]]; });
   delete d.per; delete d.live;
   const st = ssStudyData(k, list, u.map(x => x[0]));
-  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
+  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, asg.length ? {as:asg} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
+}
+/* ---------- Assigned sets (step 4c) ----------
+   C.as: [{id, key, name, qs:[question ids], goal:0 (finish every question) or N (N right on the first try), pd:{period:due}, due (no periods), made}].
+   A due is a local date and time, "2026-12-08T15:00". In the link: as:[[id, name, due or {period:due}, goal, [item indexes], key]].
+   Students finish with a completion code (pgCertCode of "hub-<class id>-<set id>", the set's key, their name, the day, and "p<period>"),
+   which Check a certificate verifies. Completion credit only: the code is worked out in the student's browser. */
+const ssAsNewId = n => ssNewId().slice(0, n || 6);
+const ssAsList = C => (Array.isArray(C.as) ? C.as : []).filter(a => isObj(a) && a.id && Array.isArray(a.qs));
+const ssAsDues = (a, per) => per.length ? per.filter(p => isObj(a.pd) && ssDueOk(a.pd[p])).map(p => a.pd[p]) : ssDueOk(a.due) ? [a.due] : [];
+const ssDueOk = v => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(v) && !isNaN(new Date(v));
+const ssDueTxt = v => ssDueOk(v) ? new Date(v).toLocaleString(undefined, {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}) : '';
+const ssAsCertId = (C, a) => 'hub-' + C.id + '-' + a.id;
+// the sets a link carries: those with questions and a due date that ended less than 30 days ago
+function ssAsMan(C, pool, per, idxOf){
+  const inP = new Map(pool.map(q => [q.id, q])), old = Date.now() - 30 * 864e5;
+  return ssAsList(C).map(a => { const qs = a.qs.map(id => inP.get(id)).filter(Boolean), dues = ssAsDues(a, per); if (!qs.length || !dues.length || dues.every(v => new Date(v).getTime() < old)) return null;
+    const due = per.length ? Object.fromEntries(per.filter(p => isObj(a.pd) && ssDueOk(a.pd[p])).map(p => [p, a.pd[p]])) : a.due;
+    return [a.id, String(a.name || 'Assigned set').slice(0, 80), due, Math.max(0, Math.min(50, +a.goal || 0)), qs.map(idxOf), a.key]; }).filter(Boolean);
+}
+// So Check a certificate knows each set: one entry in S.meta.assignments per set and course (kept after a set is deleted, so codes still check)
+function ssAsRegister(W){
+  const list = S.meta.assignments = Array.isArray(S.meta.assignments) ? S.meta.assignments : [];
+  Object.keys((W && W.c) || {}).forEach(k => { const C = W.c[k]; if (!isObj(C) || !C.id) return; const per = ssPers(k);
+    ssAsList(C).forEach(a => { const id = ssAsCertId(C, a), e = {id, key:a.key, title:`${a.name || 'Assigned set'} (${courseName(k)} study hub)`, made:a.made || new Date().toISOString(), due:'', hub:1};
+      if (per.length) e.pd = Object.fromEntries(per.filter(p => isObj(a.pd) && ssDueOk(a.pd[p])).map(p => [p, a.pd[p]])); else e.due = ssDueOk(a.due) ? a.due : '';
+      const i = list.findIndex(x => x && x.id === id); if (i >= 0) list[i] = Object.assign({}, list[i], e); else list.push(e); }); });
+  if (list.length > 200) S.meta.assignments = list.slice(-200);
+}
+const ssAsGoalTxt = (a, n) => +a.goal > 0 ? `${+a.goal} right on the first try` : `finish all ${n}`;
+// a week from today at 11:59 pm, as a datetime-local value
+const ssDueDefault = () => { const d = new Date(Date.now() + 7 * 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') + 'T23:59'; };
+// What's wrong with a set being edited
+function ssAsBad(a, per){
+  if (!a.qs.length) return 'Pick at least one question.';
+  if (per.length){ const on = per.filter(p => isObj(a.pd) && p in a.pd); if (!on.length) return 'Pick at least one period.'; const miss = on.find(p => !ssDueOk(a.pd[p])); if (miss) return `Set the due date and time for Period ${miss}.`; }
+  else if (!ssDueOk(a.due)) return 'Set the due date and time.';
+  if (+a.goal < 0 || +a.goal > 50) return 'The goal must be between 1 and 50.';
+  if (+a.goal > a.qs.length) return `The goal can’t be more than the ${a.qs.length} question${a.qs.length === 1 ? '' : 's'} picked. Each problem counts once a day.`;
+  return '';
 }
 // What the hub's practice tests and study guides need (step 4b): every question's heat as the app judges it (hv: "1" mild, "2" medium, "3" spicy,
 // students' ratings first, else the teacher's label, else medium), the mild/medium/spicy versions of one problem (fm: item indexes that share a family,
@@ -105,7 +146,7 @@ function ssCounts(k, W){ const C = ssOf(W, k), pool = ssPool(k); let open = 0, l
 // Home: a small card that says what's open for each course
 function ssHomeHTML(){
   const W = isObj(S.meta.studentSite) ? S.meta.studentSite : null, ks = ssCourses();
-  const line = k => { if (!W || !W.c || !W.c[k]) return `<span class="help">${esc(courseName(k))}: not set up</span>`; const n = ssCounts(k, W); return `<span class="help">${esc(courseName(k))}: ${n.open} topic${n.open === 1 ? '' : 's'} open${n.later ? ` · ${n.later} later` : ''}${n.ended ? ` · ${n.ended} ended` : ''}</span>`; };
+  const line = k => { if (!W || !W.c || !W.c[k]) return `<span class="help">${esc(courseName(k))}: not set up</span>`; const n = ssCounts(k, W); const na = ssAsList(W.c[k]).length; return `<span class="help">${esc(courseName(k))}: ${n.open} topic${n.open === 1 ? '' : 's'} open${n.later ? ` · ${n.later} later` : ''}${n.ended ? ` · ${n.ended} ended` : ''}${na ? ` · ${na} assigned set${na === 1 ? '' : 's'}` : ''}</span>`; };
   return `<section class="hm-card hm-site" aria-labelledby="hm-ss"><h3 class="hm-ch" id="hm-ss">Student site</h3><div class="hm-li"><span class="min-w-0 grid">${ks.map(line).join('')}<span class="help">One link per course for Google Classroom. Students study the topics you open, with no sign-in.</span></span><button class="btn sm" data-act="student-site">Open</button></div></section>`;
 }
 async function studentSiteDialog(k0){
@@ -114,6 +155,29 @@ async function studentSiteDialog(k0){
   let k = ks.includes(k0) ? k0 : ks.includes(homeCourse()) ? homeCourse() : ks[0];
   const F2 = (l, x) => `<label class="fld"><span class="fld-l">${l}</span>${x}</label>`;
   const opt = (id, v, list) => `<select class="inp" data-o="${id}">${list.map(([a, b]) => `<option value="${a}"${String(v) === String(a) ? ' selected' : ''}>${b}</option>`).join('')}</select>`;
+  let ed = null;   // the assigned set being edited: {i (-1 for a new one), a}
+  const asHTML = () => {
+    const C = ssOf(W, k), pool = ssPool(k), per = ssPers(k), inP = new Set(pool.map(q => q.id)), L = ssAsList(C);
+    const dueLine = a => per.length ? per.filter(p => isObj(a.pd) && ssDueOk(a.pd[p])).map(p => `Period ${esc(p)}: ${esc(ssDueTxt(a.pd[p]))}`).join(' · ') || 'no period picked' : esc(ssDueTxt(a.due)) || 'no due date';
+    const rows = L.map((a, i) => { const n = a.qs.filter(id => inP.has(id)).length, gone = a.qs.length - n;
+      return `<div class="ss-a"><span class="min-w-0 grid"><b>${esc(a.name || 'Assigned set')}</b><span class="help">${n} question${n === 1 ? '' : 's'} · goal: ${esc(ssAsGoalTxt(a, n))} · due ${dueLine(a)}</span>${gone ? `<span class="help tx-warn">${gone} question${gone === 1 ? ' is' : 's are'} left out (test-only, retired or not for this course).</span>` : ''}</span><span class="flex gap-1"><button type="button" class="btn sm" data-ae="${i}"${ed ? ' disabled' : ''}>Edit</button><button type="button" class="btn sm ghost" data-ax="${i}"${ed ? ' disabled' : ''}>Delete</button></span></div>`; }).join('');
+    let edH = '';
+    if (ed){ const a = ed.a, U = ssUnits(k, pool), picked = new Set(a.qs);
+      // a unit starts open when it has picked questions or topics open on the hub
+      const uOpen = unit => ssTopics(unit, pool).some(t => t.qs.some(q => picked.has(q.id))) || Object.values(C.open[unit] || {}).some(x => x && x.on);
+      const unitH = unit => { const ts = ssTopics(unit, pool), nU = ts.reduce((x, t) => x + t.qs.filter(q => picked.has(q.id)).length, 0);
+        return `<details class="ss-u"${uOpen(unit) ? ' open' : ''}><summary><b>${esc(unit)}</b> <span class="help ssa-un">${nU ? `${nU} picked` : ''}</span></summary><div class="ss-ts">${ts.map(t => { const n = t.qs.filter(q => picked.has(q.id)).length;
+          return `<div class="ssa-t" data-u="${esc(unit)}" data-t="${esc(t.key)}"><label class="tog"><input type="checkbox" class="ssa-tc"${n && n === t.qs.length ? ' checked' : ''}${n && n < t.qs.length ? ' data-some="1"' : ''}><span>${esc(t.name)} <span class="help ssa-tn">${n ? `${n} of ${t.qs.length}` : `${t.qs.length} question${t.qs.length === 1 ? '' : 's'}`}</span></span></label>
+            <details class="ssa-qd"><summary class="help">Pick questions</summary><div class="ssa-ql">${t.qs.map(q => `<label class="tog"><input type="checkbox" class="ssa-q" value="${esc(q.id)}"${picked.has(q.id) ? ' checked' : ''}><span>${esc(q.title || 'Untitled question')} <span class="help">${esc(heatOf(q) || 'medium')}</span></span></label>`).join('')}</div></details></div>`; }).join('')}</div></details>`; };
+      edH = `<div class="ss-aed boxrow" role="group" aria-label="${ed.i < 0 ? 'New assigned set' : 'Edit assigned set'}">
+        <label class="fld"><span class="fld-l">Name students see</span><input class="inp" id="ssa-name" maxlength="60" placeholder="Like “Work and power practice”" value="${esc(a.name || '')}"></label>
+        <div class="fld"><span class="fld-l">Questions <span class="help" id="ssa-n">${a.qs.length} picked</span></span><span class="help">Tick a topic for all its questions, or open “Pick questions”. Test-only questions are never listed.</span><div class="ss-tree">${U.mine.map(unitH).join('')}${U.more.length ? `<details class="ss-more"${U.more.some(uOpen) ? ' open' : ''}><summary class="help">Other units in your bank (${U.more.length})</summary>${U.more.map(unitH).join('')}</details>` : ''}</div></div>
+        <div class="fld"><span class="fld-l">Goal</span><div class="flex flex-wrap items-center gap-2"><select class="inp" id="ssa-goal" style="width:auto"><option value="0"${+a.goal ? '' : ' selected'}>Finish every question</option><option value="n"${+a.goal ? ' selected' : ''}>Get a number right on the first try</option></select><label class="flex items-center gap-1"${+a.goal ? '' : ' hidden'} id="ssa-gnl"><input type="number" class="inp" id="ssa-gn" min="1" max="50" value="${+a.goal || Math.min(5, Math.max(1, a.qs.length || 5))}"${+a.goal ? ' data-t="1"' : ''} style="width:5em"> right on the first try</label></div><span class="help">Credit is for finishing. Students get a completion code to paste in Google Classroom, and you check it with Check a certificate.</span></div>
+        <div class="fld"><span class="fld-l">${per.length ? 'Periods and due dates' : 'Due'}</span>${per.length ? `<div class="grid gap-1">${per.map(p => { const on = isObj(a.pd) && p in a.pd; return `<div class="ssa-p flex flex-wrap items-center gap-2" data-p="${esc(p)}"><label class="tog"><input type="checkbox" class="ssa-pon"${on ? ' checked' : ''}><span>Period ${esc(p)}</span></label><input type="datetime-local" class="inp ssa-pd" value="${esc(on ? a.pd[p] || '' : '')}"${on ? '' : ' disabled'} aria-label="Period ${esc(p)} due"></div>`; }).join('')}<button type="button" class="linkbtn" data-asame="1" style="justify-self:start">Use the first due date for every ticked period</button></div>` : `<input type="datetime-local" class="inp" id="ssa-due" value="${esc(a.due || '')}" style="width:auto">`}</div>
+        <p class="tx-warn m-0" id="ssa-err" role="alert"></p>
+        <div class="flex gap-2"><button type="button" class="btn primary sm" data-asave="1">${ed.i < 0 ? 'Add this set' : 'Done'}</button><button type="button" class="btn sm" data-acancel="1">Cancel</button></div></div>`; }
+    return `<fieldset class="fld"><legend class="fld-l">Assigned sets <span class="help">(students see them on the hub with the due date and their progress)</span></legend><div class="grid gap-2">${rows || (ed ? '' : '<p class="help m-0">None yet. An assigned set is a group of questions with a due date and a goal, for one or more periods.</p>')}${edH}${ed ? '' : '<button type="button" class="btn sm" data-an="1" style="justify-self:start">+ Add an assigned set</button>'}</div></fieldset>`;
+  };
   const tabHTML = () => {
     const C = ssOf(W, k), pool = ssPool(k), U = ssUnits(k, pool), per = ssPers(k), o = C.opts, sheet = !!heatURL();
     const unitHTML = unit => { const ts = ssTopics(unit, pool), O = C.open[unit] || {}, on = ts.filter(t => O[t.key] && O[t.key].on).length;
@@ -124,6 +188,7 @@ async function studentSiteDialog(k0){
             ${s.on && n < 4 ? `<span class="ss-low tx-warn">Only ${n} at this level. Students will see repeats; add a few more.</span>` : ''}<span class="ss-bad tx-warn" role="alert">${s.on && s.from && s.to && s.to < s.from ? 'The “until” date is before the “from” date.' : ssEnded(s) ? 'This topic has ended, so it’s left out of the link.' : ''}</span></div>`; }).join('')}</div></details>`; };
     return `<p class="m-0">One link for <b>${esc(courseName(k))}</b>. Students tap it, pick their period${per.length ? ` (${esc(per.join(', '))})` : ''}, and study the topics you open. ${sheet ? 'Your Google Sheet keeps these settings, so the link stays the same when you change what’s open.' : 'Without your Google Sheet the settings ride in the link, so after a change you post a new link.'}</p>
       <fieldset class="fld"><legend class="fld-l">Topics students can practice <span class="help">(${pool.length} questions fit ${esc(courseName(k))})</span></legend><div class="ss-tree">${U.mine.map(unitHTML).join('')}${U.more.length ? `<details class="ss-more"><summary class="help">Other units in your bank (${U.more.length})</summary>${U.more.map(unitHTML).join('')}</details>` : ''}${!U.mine.length && !U.more.length ? '<p class="help m-0">No questions fit this course yet.</p>' : ''}</div></fieldset>
+      ${asHTML()}
       <fieldset class="fld"><legend class="fld-l">Help on each problem</legend><div class="grid sm:grid-cols-2 gap-3">
         ${F2('Attempts', opt('attempts', o.attempts, [[1, '1 try'], [2, '2 tries'], [3, '3 tries'], [5, '5 tries'], [0, 'Unlimited']]))}
         ${F2('Hints', opt('hints', o.hints, [['button', 'A “Show a hint” button'], ['after1', 'Offered after the first miss'], ['off', 'No hints']]))}
@@ -137,12 +202,45 @@ async function studentSiteDialog(k0){
       <div class="ss-acts flex flex-wrap gap-2"><button type="button" class="btn" id="ss-pv">Preview as a ${esc(courseName(k))} student</button><button type="button" class="btn primary" id="ss-copy">Save and copy link for Classroom</button></div><span class="help">Copying the link also saves your changes.</span><div id="ss-out" role="status"></div>`;
   };
   const r = await modal({title:'Student site', wide:true, body:`<div class="grid gap-3"><div class="ss-tabs" role="tablist" aria-label="Course">${ks.map(x => `<button type="button" role="tab" class="ss-tab" data-k="${x}" aria-selected="${x === k}">${esc(courseName(x))}</button>`).join('')}</div><div id="ss-body" class="grid gap-3" role="tabpanel">${tabHTML()}</div></div>`,
-    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', value:'save', run:() => { const bad = ssProblems(W); if (bad.length){ toast('Fix this first: ' + bad[0], 'error'); return false; } }}],
+    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', value:'save', run:() => { if (ed){ toast('Finish or cancel the assigned set first', 'error'); return false; } const bad = ssProblems(W); if (bad.length){ toast('Fix this first: ' + bad[0], 'error'); return false; } }}],
     onOpen:root => {
-      const body = $('#ss-body', root), redraw = () => { const y = body.closest('.mbody') ? body.closest('.mbody').scrollTop : 0; body.innerHTML = tabHTML(); if (body.closest('.mbody')) body.closest('.mbody').scrollTop = y; };
+      const some = () => $$('[data-some]', body).forEach(c => { c.indeterminate = true; });
+      const body = $('#ss-body', root), redraw = () => { const y = body.closest('.mbody') ? body.closest('.mbody').scrollTop : 0; body.innerHTML = tabHTML(); some(); if (body.closest('.mbody')) body.closest('.mbody').scrollTop = y; };
+      // ---- the assigned set editor ----
+      const asCounts = box => { const set = new Set(ed.a.qs); $('#ssa-n', box).textContent = `${ed.a.qs.length} picked`;
+        $$('.ssa-q', box).forEach(c => { c.checked = set.has(c.value); });
+        $$('.ssa-t', box).forEach(r => { const qs = $$('.ssa-q', r), n = qs.filter(c => c.checked).length, tc = $('.ssa-tc', r); tc.checked = n > 0 && n === qs.length; tc.indeterminate = n > 0 && n < qs.length; $('.ssa-tn', r).textContent = n ? `${n} of ${qs.length}` : `${qs.length} question${qs.length === 1 ? '' : 's'}`; });
+        $$('.ss-u', box).forEach(d => { const n = new Set($$('.ssa-q', d).filter(c => c.checked).map(c => c.value)).size, u = $('.ssa-un', d); if (u) u.textContent = n ? `${n} picked` : ''; });
+        // the goal follows the set's size (5, or fewer for a small set) until the teacher types one
+        const gn = $('#ssa-gn', box), n = ed.a.qs.length; if (gn){ gn.max = String(Math.max(1, Math.min(50, n || 50))); if (!gn.dataset.t) gn.value = String(Math.min(5, Math.max(1, n || 5))); else if (n && +gn.value > n) gn.value = String(n); } };
+      const asChange = x => { const a = ed.a, box = x.closest('.ss-aed');
+        if (x.classList.contains('ssa-tc')){ const r = x.closest('.ssa-t'), ids = $$('.ssa-q', r).map(c => c.value); if (x.checked) ids.forEach(id => { if (!a.qs.includes(id)) a.qs.push(id); }); else a.qs = a.qs.filter(id => !ids.includes(id)); asCounts(box); return; }
+        if (x.classList.contains('ssa-q')){ if (x.checked){ if (!a.qs.includes(x.value)) a.qs.push(x.value); } else a.qs = a.qs.filter(id => id !== x.value); asCounts(box); return; }
+        if (x.id === 'ssa-goal'){ $('#ssa-gnl', box).hidden = x.value !== 'n'; return; }
+        if (x.id === 'ssa-gn'){ x.dataset.t = '1'; return; }
+        if (x.classList.contains('ssa-pon')){ const r = x.closest('.ssa-p'), p = r.dataset.p, inp = $('.ssa-pd', r); a.pd = isObj(a.pd) ? a.pd : {};
+          if (x.checked){ a.pd[p] = inp.value || Object.values(a.pd).find(ssDueOk) || ssDueDefault(); inp.value = a.pd[p]; inp.disabled = false; } else { delete a.pd[p]; inp.value = ''; inp.disabled = true; } return; }
+        if (x.classList.contains('ssa-pd')){ a.pd = isObj(a.pd) ? a.pd : {}; a.pd[x.closest('.ssa-p').dataset.p] = x.value; return; }
+        if (x.id === 'ssa-due'){ a.due = x.value; return; }
+        if (x.id === 'ssa-name') a.name = x.value; };
+      const asClick = b => { const C = ssOf(W, k), per = ssPers(k);
+        if (b.dataset.an){ ed = {i:-1, a:{id:ssAsNewId(), key:ssAsNewId(8), name:'', qs:[], goal:0, made:new Date().toISOString()}}; if (per.length) ed.a.pd = Object.fromEntries(per.map(p => [p, ssDueDefault()])); else ed.a.due = ssDueDefault(); redraw(); const n = $('#ssa-name', body); if (n){ n.scrollIntoView({block:'center'}); n.focus(); } return true; }
+        if (b.dataset.ae != null){ const a = ssAsList(C)[+b.dataset.ae]; if (!a) return true; ed = {i:C.as.indexOf(a), a:clone(a)}; redraw(); const n = $('#ssa-name', body); if (n){ n.scrollIntoView({block:'center'}); n.focus(); } return true; }
+        if (b.dataset.ax != null){ const a = ssAsList(C)[+b.dataset.ax]; if (a){ C.as = C.as.filter(x => x !== a); toast(`Removed “${a.name || 'Assigned set'}”. Press Cancel to keep it.`); } redraw(); return true; }
+        if (b.dataset.asame){ const box = b.closest('.ss-aed'), on = $$('.ssa-p', box).filter(r => $('.ssa-pon', r).checked), v = on.length ? $('.ssa-pd', on[0]).value : ''; if (!ssDueOk(v)) return true; on.forEach(r => { $('.ssa-pd', r).value = v; ed.a.pd[r.dataset.p] = v; }); return true; }
+        if (b.dataset.acancel){ ed = null; redraw(); return true; }
+        if (b.dataset.asave){ const a = ed.a, box = b.closest('.ss-aed'), pool = ssPool(k);
+          if (per.length){ a.pd = {}; $$('.ssa-p', box).forEach(r => { if ($('.ssa-pon', r).checked) a.pd[r.dataset.p] = $('.ssa-pd', r).value; }); } else a.due = $('#ssa-due', box).value;
+          a.goal = $('#ssa-goal', box).value === 'n' ? Math.max(1, Math.min(50, Math.round(+$('#ssa-gn', box).value || 1))) : 0;
+          a.name = $('#ssa-name', box).value.trim().slice(0, 60);
+          if (!a.name){ const pk = new Set(a.qs), names = []; ssUnits(k, pool).mine.concat(ssUnits(k, pool).more).forEach(u => ssTopics(u, pool).forEach(t => { if (t.qs.some(q => pk.has(q.id)) && !names.includes(t.name)) names.push(t.name); })); a.name = (!names.length ? 'Practice set' : names.length === 1 ? names[0] + ' practice' : names.length === 2 ? names.join(' and ') : names[0] + ', ' + names[1] + ' and more').slice(0, 60).trim(); }
+          const bad = ssAsBad(a, per); if (bad){ const e = $('#ssa-err', box); e.textContent = bad; return true; }
+          C.as = ssAsList(C); if (ed.i < 0) C.as.push(a); else C.as[ed.i] = a; ed = null; redraw(); const r = $$('.ss-a', body).pop(); if (r) r.scrollIntoView({block:'nearest'}); return true; }
+        return false; };
       const tset = (u, t) => { const C = ssOf(W, k); C.open[u] = C.open[u] || {}; const s = C.open[u][t] = C.open[u][t] || {}; s.c = ssCode(u, t, s); return s; };
-      $('.ss-tabs', root).addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === k) return; k = b.dataset.k; $$('.ss-tab', root).forEach(x => x.setAttribute('aria-selected', String(x === b))); body.innerHTML = tabHTML(); });
+      $('.ss-tabs', root).addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === k) return; if (ed){ toast('Finish or cancel the assigned set first', 'error'); return; } k = b.dataset.k; $$('.ss-tab', root).forEach(x => x.setAttribute('aria-selected', String(x === b))); body.innerHTML = tabHTML(); });
       body.addEventListener('change', e => { const x = e.target, row = x.closest('.ss-t'), C = ssOf(W, k);
+        if (ed && x.closest('.ss-aed')){ asChange(x); return; }
         if (row){ const s = tset(row.dataset.u, row.dataset.t);
           if (x.classList.contains('ss-on')){ s.on = x.checked; if (!s.on){ delete s.from; delete s.to; } redraw(); const n = $$('.ss-t', body).find(y => y.dataset.u === row.dataset.u && y.dataset.t === row.dataset.t); if (n) $('.ss-on', n).focus(); return; }
           if (x.classList.contains('ss-from')) s.from = x.value; if (x.classList.contains('ss-to')) s.to = x.value;
@@ -152,15 +250,16 @@ async function studentSiteDialog(k0){
         if (x.dataset.o === 'hints'){ C.opts.hints = x.value; const lb = $('[data-ob=ladder]', body); if (lb) lb.disabled = x.value === 'off'; return; }
         if (x.dataset.o){ const v = x.value, o = C.opts; if (x.dataset.o === 'example'){ o.example = +v > 0; o.exampleAfter = +v || 2; } else if (x.dataset.o === 'attempts'){ o.attempts = +v; redraw(); const n = $('[data-o=attempts]', body); if (n) n.focus(); } else o[x.dataset.o] = v; return; }
         if (x.id === 'ss-rep'){ W.report = x.checked; if (x.checked) toast('Reporting is on for both courses. Move your sheet to your school account first if it isn’t there yet.'); } });
-      body.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return;
+      body.addEventListener('click', async e => { const b = e.target.closest('button'); if (!b) return; if (asClick(b)) return;
         if (b.dataset.all != null || b.dataset.none != null){ const u = b.dataset.all != null ? b.dataset.all : b.dataset.none, on = b.dataset.all != null; ssTopics(u, ssPool(k)).forEach(t => { const s = tset(u, t.key); s.on = on; if (!on){ delete s.from; delete s.to; } }); redraw(); return; }
         if (b.dataset.twx){ delete ssOf(W, k).tw[b.dataset.twx]; redraw(); return; }
         const out = $('#ss-out', body);
-        if (b.id === 'ss-pv'){ const x = await ssLink(k, W, {preview:true}); if (x.err){ toast('Set your site address in Settings first', 'error'); return; } if (!x.m.u.length){ toast('Open at least one topic first', 'error'); return; } window.open(x.link, '_blank'); return; }
+        if (b.id === 'ss-pv'){ const x = await ssLink(k, W, {preview:true}); if (x.err){ toast('Set your site address in Settings first', 'error'); return; } if (!x.m.u.length && !(x.m.as || []).length){ toast('Open at least one topic first', 'error'); return; } window.open(x.link, '_blank'); return; }
         if (b.id === 'ss-copy'){
-          if (!ssCounts(k, W).open && !ssCounts(k, W).later){ toast('Open at least one topic first', 'error'); return; }
+          if (ed){ toast('Finish or cancel the assigned set first', 'error'); return; }
+          if (!ssCounts(k, W).open && !ssCounts(k, W).later && !ssAsList(ssOf(W, k)).length){ toast('Open at least one topic first', 'error'); return; }
           const bad = ssProblems(W); if (bad.length){ toast('Fix this first: ' + bad[0], 'error'); return; }
-          S.meta.studentSite = clone(W); S.dirty = true; saveSoon();
+          ssAsRegister(W); S.meta.studentSite = clone(W); S.dirty = true; saveSoon();
           b.disabled = true; b.textContent = heatURL() ? 'Saving to your sheet…' : 'Making the link…';
           const x = await ssLink(k, W); b.disabled = false; b.textContent = 'Save and copy link for Classroom';
           if (x.err){ toast('Set your site address in Settings first', 'error'); return; }
@@ -177,7 +276,7 @@ async function studentSiteDialog(k0){
         } });
     }});
   if (r !== 'save') return;
-  S.meta.studentSite = W; S.dirty = true; saveSoon(); renderHomeSoon();
+  ssAsRegister(W); S.meta.studentSite = W; S.dirty = true; saveSoon(); renderHomeSoon();
   const sent = Object.values(W.c).some(C => C && C.sent);
   if (sent && !heatURL()) toast('Saved. Your Google Sheet isn’t connected, so students won’t see the change. Connect it again, or post a new link.', 'error');
   else if (sent){ toast('Saving to your sheet…'); const n = await ssPush(W); saveSoon(); toast(n < 0 ? 'Saved here, but your sheet didn’t take it. Open Student site and press Copy link to try again.' : 'Saved. Students see the change the next time they open the link.', n < 0 ? 'error' : 'success'); }
@@ -185,3 +284,74 @@ async function studentSiteDialog(k0){
 }
 function renderHomeSoon(){ try { if (typeof renderHome === 'function') renderHome(); } catch {} }
 ACT['student-site'] = b => studentSiteDialog(b && b.dataset ? b.dataset.k : '');
+/* ---------- Study links from a test (step 4c): "Make a study link for this" ----------
+   From grading (each student, or the whole class), retakes and corrections. The link is the course's class link plus "!w=<focus>": the topics
+   to work on and, for corrections, each missed problem (or another version of it from the same family) to redo with new numbers and the help ladder.
+   A focus holds only questions this course's students may get (never test-only ones), and no names, answers or scores. */
+const ssRoot = q => q.family || q.twistOf || q.id;
+// miss: [{q, num, n}] (n: how many students missed it). The topics they fall in (most missed first) and what to redo.
+function ssFocusFor(k, miss, redo){
+  const pool = ssPool(k), C = ssOf(ssAll(), k), inP = new Map(pool.map(q => [q.id, q])), T = new Map(), roots = new Set(miss.map(x => ssRoot(x.q)));
+  miss.forEach(x => { const q = x.q, unit = q.topic || 'General', tl = ssTopics(unit, pool), own = qTopics(q);
+    let hit = tl.filter(t => own.includes(t.key)); if (!hit.length) hit = tl.filter(t => t.qs.some(y => y.id === q.id || ssRoot(y) === ssRoot(q))); if (!hit.length && !own.length) hit = tl.filter(t => t.key === SS_OTHER);
+    hit.slice(0, 2).forEach(t => { const s = (C.open[unit] || {})[t.key], code = ssCode(unit, t.key, s), e = T.get(code) || {name:t.name, code, n:0, open:ssOpenNow(s), qs:t.qs}; e.n += x.n || 1; T.set(code, e); }); });
+  const topics = [...T.values()].sort((a, b) => b.n - a.n).slice(0, 4);
+  topics.forEach(t => { t.pick = t.open ? [] : t.qs.slice().sort((a, b) => (roots.has(ssRoot(b)) ? 1 : 0) - (roots.has(ssRoot(a)) ? 1 : 0)).slice(0, 6); });
+  const fix = [];
+  if (redo) miss.slice().sort((a, b) => (b.n || 1) - (a.n || 1)).forEach(x => { const c = inP.get(x.q.id) || pool.find(y => ssRoot(y) === ssRoot(x.q)); if (c && fix.length < 10 && !fix.some(f => f.q.id === c.id)) fix.push({q:c, num:x.num}); });
+  return {topics, fix};
+}
+async function ssFocusPack(k, miss, o){
+  const F = ssFocusFor(k, miss, o.redo); if (!F.topics.length && !F.fix.length) return null;
+  const qs = [], ix = q => { let i = qs.indexOf(q); if (i < 0){ qs.push(q); i = qs.length - 1; } return i; };
+  const t = F.topics.map(x => [x.name, x.code, x.pick.map(ix)]), p = F.fix.map(x => [x.num ? 'Question ' + x.num : '', ix(x.q)]);
+  const d = practiceData(qs, {forLink:true});
+  const f = Object.assign({k:o.redo ? 'c' : 'r', n:String(o.title || '').slice(0, 80), t, p, items:d.items}, d.r ? {r:d.r} : {});
+  return {code:await packPractice(f), F};
+}
+// rows: [{name, miss:[{q, num}]}] (one row per student, or one for a retake page set). redo: corrections (each missed problem) by default.
+async function ssStudyLinkDialog(src){
+  const ks = ssCourses(), rows = (src.rows || []).filter(r => r.miss && r.miss.length); let k = ks.includes(src.k) ? src.k : ks.includes(homeCourse()) ? homeCourse() : ks[0];
+  if (!rows.length){ toast('Nothing was missed, so there’s nothing to make a study link for', 'success'); return; }
+  const many = rows.length > 1 || !!src.perStudent;
+  const r = await modal({title:'Make a study link for this', wide:true, body:`<div class="grid gap-3"><p class="m-0">The link opens the study hub with a short <b>“Here’s what to work on”</b> card: the topics that were missed${src.redo ? ', and each missed problem to redo with new numbers and step-by-step help' : ''}. Test-only questions never go in, and the link has no names, answers or scores.</p>
+    ${ks.length > 1 ? F('Course', `<select class="inp" id="sl-k" style="width:auto">${ks.map(x => `<option value="${x}"${x === k ? ' selected' : ''}>${esc(courseName(x))}</option>`).join('')}</select>`) : ''}
+    ${many ? `<fieldset class="fld"><legend class="fld-l">Who</legend><label class="tog"><input type="radio" name="sl-who" value="each" checked><span><b>Each student</b> <span class="help">A link for each of ${rows.length} student${rows.length === 1 ? '' : 's'}, with what they missed. Paste it in a private comment.</span></span></label><label class="tog"><input type="radio" name="sl-who" value="class"><span><b>The whole class</b> <span class="help">One link with what the class missed most.</span></span></label></fieldset>` : ''}
+    <fieldset class="fld"><legend class="fld-l">What</legend><label class="tog"><input type="radio" name="sl-what" value="t"${src.redo ? '' : ' checked'}><span><b>Topics to practice</b> <span class="help">Like the report’s next steps.</span></span></label><label class="tog"><input type="radio" name="sl-what" value="c"${src.redo ? ' checked' : ''}><span><b>Corrections: redo each missed problem</b> <span class="help">The same problem (or another version of it) with new numbers and step-by-step help, plus its topics.</span></span></label></fieldset></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Make the link' + (many ? 's' : ''), kind:'primary', run:root => ({k:$('#sl-k', root) ? $('#sl-k', root).value : k, who:many ? ($$('[name=sl-who]', root).find(x => x.checked) || {}).value : 'class', redo:($$('[name=sl-what]', root).find(x => x.checked) || {}).value === 'c'})}]});
+  if (!r) return; k = r.k;
+  toast(heatURL() ? 'Making the links through your Google Sheet…' : 'Making the links…');
+  const base = await ssLink(k, ssAll()); saveSoon();
+  if (base.err){ toast('Set your site address in Settings first', 'error'); return; }
+  let list;
+  if (r.who === 'class'){ const by = new Map(); rows.forEach(x => x.miss.forEach(y => { const e = by.get(y.q.id) || {q:y.q, num:y.num, n:0}; e.n++; by.set(y.q.id, e); })); list = [{name:rows.length > 1 ? 'Whole class' : (rows[0].name || 'Everyone'), miss:[...by.values()]}]; }
+  else list = rows;
+  const cache = new Map();
+  for (const x of list){ const key = x.miss.map(y => y.q.id + ':' + y.num).sort().join(',');
+    if (!cache.has(key)){ const f = await ssFocusPack(k, x.miss, {redo:r.redo, title:src.title}); cache.set(key, f ? {link:base.link + '!w=' + f.code, F:f.F} : null); }
+    const c = cache.get(key); x.link = c ? c.link : ''; x.F = c ? c.F : null; }
+  const len = x => x.link ? (x.link.length <= GC_MAX ? `<span class="help">${x.link.length.toLocaleString()} characters</span>` : `<span class="help tx-warn">${x.link.length.toLocaleString()} characters: too long for Google Classroom</span>`) : '';
+  const what = x => !x.F ? '<span class="help">Nothing in it can be practiced online (test-only or not for this course)</span>' : esc([x.F.fix.length ? `${x.F.fix.length} problem${x.F.fix.length === 1 ? '' : 's'} to redo` : '', x.F.topics.map(t => t.name).join(', ')].filter(Boolean).join(' · '));
+  const long = list.some(x => x.link && x.link.length > GC_MAX), ok = list.filter(x => x.link);
+  await modal({title:'Study links', wide:true, body:`<div class="grid gap-3"><p class="m-0 help">${esc(courseName(k))} study hub. Students land on “Here’s what to work on”, which says why: fixing mistakes is how you learn the most. ${base.short ? 'These links use your sheet’s short class link.' : 'These links hold your class settings too.'}</p>
+    <div class="mpl-wrap"><table class="mpl"><thead><tr><th scope="col">${r.who === 'class' ? 'For' : 'Student'}</th><th scope="col">What to work on</th><th scope="col">Link</th></tr></thead><tbody>${list.map((x, i) => `<tr><th scope="row">${esc(x.name || 'Student')}</th><td>${what(x)}</td><td>${x.link ? `<div class="flex flex-wrap items-center gap-2"><button class="btn sm" data-sl="${i}">Copy link</button><button class="btn sm ghost" data-slo="${i}">Open</button>${len(x)}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>
+    ${long ? `<div class="warn-box"><b>Too long for Google Classroom</b> (it takes links up to 2,024 characters). ${base.short ? 'Pick fewer problems.' : 'Open fewer topics on the Student site, or set up your Google Sheet for a short class link that always fits.'} The links still work by email or on a website.</div>` : ok.length ? gcFitNote(Math.max(...ok.map(x => x.link.length))) : ''}
+    ${base.fail ? '<p class="help m-0">Your Google Sheet didn’t make a short link this time, so these links hold your class settings. Open Student site and press Save and copy link to try the sheet again.</p>' : ''}</div>`,
+    actions:(ok.length > 1 ? [{label:'Copy all (name and link)', run:async () => { toast(await copyText(ok.map(x => `${x.name}\t${x.link}`).join('\n')) ? 'Copied. Paste into a spreadsheet for two columns' : 'Copy failed', 'success'); return false; }}] : []).concat([{label:'Done', kind:'primary', value:true}]),
+    onOpen:root => $('.mbox', root).addEventListener('click', async e => { const b = e.target.closest('[data-sl],[data-slo]'); if (!b) return; const x = list[+(b.dataset.sl != null ? b.dataset.sl : b.dataset.slo)]; if (!x || !x.link) return;
+      if (b.dataset.slo != null){ window.open(x.link, '_blank'); return; }
+      if (await copyText(x.link)){ b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1400); } })});
+}
+// What each student missed on the graded test in Grade (one row each)
+function ssGradeRows(v, sts){
+  const items = gradeItems(v);
+  return sts.map(st => { const per = studentScore(v, st).per, miss = [];
+    items.forEach((it, j) => { const r = per[j]; if (!r || r.state === 'right' || r.state === 'dropped' || r.pts >= r.max - 1e-9) return; const q = S.bank.find(x => x.id === it.id) || S.bank.find(x => x.id === it.srcId) || it.q; if (q && !miss.some(y => y.q.id === q.id)) miss.push({q, num:it.num}); });
+    return {name:st.name || 'Student', miss}; });
+}
+ACT['g-study'] = () => { const v = gradeVer(); if (!v) return; const bk = gradeBook(), sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
+  if (!sts.length){ toast('Enter some responses first', 'error'); return; }
+  ssStudyLinkDialog({title:S.config.title || v.title || 'your test', rows:ssGradeRows(v, sts), k:S.config.courseLevel, perStudent:true}); };
+ACT['g-cstudy'] = () => { const v = gradeVer(); if (!v) return; const bk = gradeBook(), sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
+  if (!sts.length){ toast('Enter some responses first', 'error'); return; }
+  ssStudyLinkDialog({title:S.config.title || v.title || 'your test', rows:ssGradeRows(v, sts), k:S.config.courseLevel, perStudent:true, redo:true}); };
