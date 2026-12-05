@@ -360,7 +360,7 @@ async function heatSync(quiet){
 async function heatSetupDialog(){
   const h = heatCfg(), code = heatScript(csSetupKey());
   const r = await modal({title:'Set up student heat ratings', wide:true, body:`<div class="grid gap-3">
-    <p class="m-0">Students rate each practice problem <b>mild</b>, <b>medium</b> or <b>spicy</b> after they finish it, and can report a mistake in a problem. Ratings and reports go to a Google Sheet that you own. Ratings have no names attached. This takes about 3 minutes, once.</p>
+    <p class="m-0">Students rate each practice problem <b>mild</b>, <b>medium</b> or <b>spicy</b> after they finish it, and can report a mistake in a problem. Ratings and reports go to a Google Sheet that you own. Ratings have no names attached, but mistake reports and live progress can carry the name a student types. Make the sheet with your school Google account, so student information stays in a school account. This takes about 3 minutes, once.</p>
     <ol class="heat-steps">
       <li><b>Make a new Google Sheet.</b> <a href="https://sheets.new" target="_blank" rel="noopener">Open sheets.new</a> and name it something like “PhysGen ratings”.</li>
       <li><b>Add the script.</b> In the sheet choose <b>Extensions → Apps Script</b>. Delete what’s there, paste this code and press <b>Save</b>.
@@ -370,7 +370,7 @@ async function heatSetupDialog(){
         <div class="flex gap-2 mt-1"><input class="inp mono" id="hs-url" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(h.url || '')}" autocomplete="off" spellcheck="false"><button class="btn sm" type="button" id="hs-test">Test it</button></div>
         <p class="help m-0 mt-1" id="hs-msg" role="status"></p></li>
     </ol>
-    <p class="help m-0">If your school account won’t allow “Anyone”, make the sheet with a personal Google account. Practice pages you make after this ask students to rate problems (you can turn it off for any page). Links you shared before don’t.</p></div>`,
+    <p class="help m-0">If your school account won’t allow “Anyone”, ask your school’s tech office. Don’t move student names or progress to a personal Google account: most districts don’t allow it. Practice pages you make after this ask students to rate problems (you can turn it off for any page). Links you shared before don’t.</p></div>`,
     actions:[{label:'Cancel', value:null}].concat(h.url ? [{label:'Disconnect', value:'__off'}] : []).concat([{label:'Save', kind:'primary', run:root => {
       const u = heatNormURL($('#hs-url', root).value);
       if (/\/dev$/.test(u)){ $('#hs-msg', root).innerHTML = '<span class="tx-bad">That’s the test address (it ends in /dev). Use the Web app URL from Deploy → Manage deployments, which ends in /exec.</span>'; return false; }
@@ -676,7 +676,7 @@ function progMainHTML(){
   const act = rows.filter(progActive).length, fin = rows.filter(r => r.c || (r.n && r.w >= r.n && r.md !== 'assign')).length, done = rows.reduce((a, r) => a + r.w, 0), first = rows.reduce((a, r) => a + r.f, 0);
   const avg = rows.length ? Math.round(rows.reduce((a, r) => a + progOf(r).a, 0) / rows.length * 10) / 10 : 0, of = progOf(rows[0]).b;
   const row = r => { const o = progOf(r), pct = o.b ? Math.round(o.a / o.b * 100) : 0, on = progActive(r);
-    return `<tr${on ? ' class="pg-now"' : ''}><th scope="row"><span class="pg-nm">${esc(r.nm)}</span>${!sel && r.per ? `<span class="chip pg-per">${esc(r.per)}</span>` : ''}${r.cp ? `<span class="chip pg-cp" title="${r.cp} answer${r.cp === 1 ? '' : 's'} matched the numbers from a copied problem, a sign of pasting it into an AI tool">${r.cp} copied</span>` : ''}</th>
+    return `<tr${on ? ' class="pg-now"' : ''}><th scope="row"><span class="pg-nm">${esc(r.nm)}</span>${!sel && r.per ? `<span class="chip pg-per">${esc(r.per)}</span>` : ''}${r.cp ? `<span class="chip pg-cp" title="${r.cp} answer${r.cp === 1 ? '' : 's'} matched the numbers from a copied problem. It can mean the problem was pasted into an AI tool or another site, but it isn’t proof: talk with the student">${r.cp} copied</span>` : ''}</th>
       <td><div class="pg-bar" role="img" aria-label="${o.a} of ${o.b}"><span style="width:${pct}%"></span></div><span class="help">${o.a} of ${o.b}${r.md === 'assign' ? ' for the assignment' : ''}${r.c ? ' · <b class="tx-ok">Finished</b>' : ''}</span></td>
       <td>${r.f}${r.w ? ` <span class="help">(${Math.round(r.f / r.w * 100)}%)</span>` : ''}</td><td>${r.r}</td><td>${r.s}</td><td>${r.md === 'assign' ? r.sk : r.k}</td><td>${r.m} min</td>
       <td><span class="pg-act${on ? ' on' : ''}">${on ? 'Working now' : esc(progAgo(r.at))}</span></td><td class="pg-on">${r.on ? esc(r.on) : '<span class="help">—</span>'}</td></tr>`; };
