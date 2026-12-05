@@ -738,10 +738,11 @@ function renderSample(){
   if (inst.vars.length) h += `<div class="flex flex-wrap gap-1">${inst.vars.map(v => `<span class="chip mono">${esc(v.name)} = ${v.word !== undefined ? `“${esc(v.word)}”` : fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}</span>`).join('')}</div>`;
   const cfg = Object.assign({}, S.config, {vis:{qPoints:true, totalPoints:true, version:true}});
   const style = `--pf:${FONTS[S.config.preview.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[S.config.preview.accent] || ACCENTS.cobalt}`;
-  if ((S.ui.sampleView || 'student') === 'student') h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'exam')}</div>`;
+  if (S.ui.sampleView === 'steps'){ let sw = ''; try { sw = pgWorkedHTML(inst, q.topic, {print:true}); } catch {} h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'exam')}</div><div class="sx-lab mt-2">Step-by-step solution (what students see in practice)</div><div class="paper mini sx-sol" style="${style}">${sw || `<p>${keyAnswer(inst)}</p>`}</div>`; }
+  else if ((S.ui.sampleView || 'student') === 'student') h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'exam')}</div>`;
   else if (S.config.keyStyle !== 'table') h += `<div class="paper mini fkey" style="${style}">${questionHTML(inst, cfg, 'rubric-fill').replace(/<\/div><\/div>$/, rubricBlock(inst, {fill:true, cfg}) + '</div></div>')}</div>`;
   else h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'rubric').replace(/<\/div><\/div>$/, rubricBlock(inst) + '</div></div>')}</div>`;
-  h += `<p class="help m-0">Answer key: ${keyAnswer(inst)}</p>`;
+  if (S.ui.sampleView !== 'steps') h += `<p class="help m-0">Answer key: ${keyAnswer(inst)}</p>`;
   box.innerHTML = h;
 }
 function renderBank(){ if (ED.q){ ED.hit = 1; return; } renderFilters(); renderSidebar(); renderEditor(); }
@@ -877,7 +878,7 @@ function renderCfg(){
   $('#cfg-panel').innerHTML = h;
   if (tab === 'questions') pkDockWatch();
 }
-const PRINT_SCOPES = [['exams+keys','Exams and answer keys'],['exams','Exams only'],['exams+sheets','Exams and answer sheets'],['exams+rubrics','Exams and worked rubrics'],['keys','Answer keys only'],['master','Master key only (every version on one key)'],['exams+master','Exams and one master key'],['rubrics','Worked rubrics only'],['sheets','Answer sheets only'],['sheetkeys','Answer-sheet keys only']];
+const PRINT_SCOPES = [['exams+keys','Exams and answer keys'],['exams','Exams only'],['exams+sheets','Exams and answer sheets'],['exams+rubrics','Exams and worked rubrics'],['keys','Answer keys only'],['master','Master key only (every version on one key)'],['exams+master','Exams and one master key'],['rubrics','Worked rubrics only'],['sheets','Answer sheets only'],['sheetkeys','Answer-sheet keys only'],['sols','Step-by-step solutions only']];
 const LOOKS = [['', 'Polished', 'Clean modern layout with answer bubbles and labeled work boxes.'], ['teacher', 'Teacher-made', 'Like a test typed in Word: Times font, “_____ 1.” answer blanks, plain space for work.'], ['ap', 'AP-style', '(A)–(D) choices, boxed directions, each free-response question on its own page.']];
 function lookHTML(){
   const p = S.config.preview, v = S.config.vis;
@@ -933,12 +934,12 @@ function tbLevelHTML(){
 }
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
-  const viewName = {exam:'exam', sheet:'answer sheet', key:S.config.keyStyle === 'table' ? 'compact key' : 'answer key', master:'master key for every version', rubric:'worked rubric'}[S.ui.view] || 'exam';
+  const viewName = {exam:'exam', sheet:'answer sheet', key:S.config.keyStyle === 'table' ? 'compact key' : 'answer key', master:'master key for every version', rubric:'worked rubric', sols:'step-by-step solutions'}[S.ui.view] || 'exam';
   const dx = duplexOn(), printItems = [['print-duplex', `${dx ? '✓ ' : ''}Double-sided printing`, dx ? 'On: each copy and cover starts on the front of a sheet' : 'Off: no blank backs between copies'], ['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, /^(exams\+)?(keys|rubrics)$/.test(k) && S.config.keyStyle !== 'table' ? 'Filled in: a full copy of the test per version' : '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Each student’s missed questions, or ones you pick, with new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]).concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []);
   $('#toolbar').innerHTML = `${typeof draftStripHTML === 'function' ? draftStripHTML() : ''}<div class="flex flex-wrap gap-2 items-center tbar">
     <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
-    <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Sheet'],['key','Key'],['master','Master key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}"${k === 'sheet' ? ' title="Answer sheet" aria-label="Answer sheet"' : ''}>${l}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Sheet'],['key','Key'],['master','Master key'],['rubric','Rubric'],['sols','Steps']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}"${k === 'sheet' ? ' title="Answer sheet" aria-label="Answer sheet"' : k === 'sols' ? ' title="Step-by-step solutions, the same walkthrough students see in practice. Print them to hand back or post after the test." aria-label="Step-by-step solutions"' : ''}>${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
     ${S.ui.view === 'key' || S.ui.view === 'rubric' ? `<label class="tog" title="On: one table of answers. Off: the test itself, with each answer in its box."><input type="checkbox" id="key-compact"${S.config.keyStyle === 'table' ? ' checked' : ''}>Compact key (table)</label>` : ''}
     ${tbLevelHTML()}${typeof perTabsHTML === 'function' ? perTabsHTML() : ''}
@@ -953,7 +954,24 @@ function renderToolbar(){
     </span></div>`;
   genWarnUI();
 }
-const viewHTML = (v, view, editable) => view === 'sheet' ? answerSheetHTML(v, S.config, !!S.ui.sheetKey) : view === 'key' ? keyHTML(v, S.config) : view === 'master' ? masterKeyHTML() : view === 'rubric' ? rubricHTML(v, S.config) : examHTML(v, S.config, {editable});
+// Step-by-step solutions for one version: each problem (no work space), then its walkthrough with every step and the answer last.
+// The same walkthrough students get on practice pages, for posting or handing back after the test.
+function solutionsHTML(ver, cfg){
+  const qcfg = Object.assign({}, cfg, {boxes:[], vis:Object.assign({}, cfg.vis, {qPoints:false, ansLines:false}), layout:Object.assign({}, cfg.layout, {pageBreak:'none'})});
+  const LV = levelOf(cfg), code = ver.code && ver.code !== ver.letter ? ` (${esc(ver.code)})` : '';
+  let h = paperOpen(cfg, 'key sx-paper', null) + `<header class="xh xh-teacher"><div class="xh-row"><div class="xh-tb"><div><h1>${esc(cfg.title || 'Physics Exam')}</h1>${classLine(cfg) ? `<p class="xh-meta">${esc(classLine(cfg))}</p>` : ''}</div></div><span class="fk-stamp">Step-by-step solutions · Version ${esc(ver.letter)}${code}</span></div><div class="xh-sub">${LV ? esc(LV.name) + ' level · ' : ''}${ver.count} question${ver.count === 1 ? '' : 's'}</div></header>`;
+  ver.sections.forEach(s => {
+    if (s.sec.title) h += `<h2 class="sec-title"><span>${esc(s.sec.title)}</span></h2>`;
+    s.items.forEach(it => {
+      const bare = Object.assign({}, it, {boxes:[], partBoxes:null, fillPage:false, blank:null, explainChoice:false, explainFalse:false, hint:''});
+      let q = ''; try { q = questionHTML(bare, qcfg, 'exam').replace(/<div class="salines">(?:<div class="saline"><\/div>)*<\/div>/g, ''); } catch {}
+      let sol = ''; try { sol = pgWorkedHTML(it, it.q && it.q.topic, {print:true}); } catch { sol = `<p>Answer: ${keyAnswer(it)}</p>`; }
+      h += `<section class="sx-q"><div class="sx-prob">${q}</div><h3 class="sx-lab">Solution</h3><section class="sx-sol">${sol}</section></section>`;
+    });
+  });
+  return h + footerHTML(ver, cfg) + `</div>`;
+}
+const viewHTML = (v, view, editable) => view === 'sols' ? solutionsHTML(v, S.config) : view === 'sheet' ? answerSheetHTML(v, S.config, !!S.ui.sheetKey) : view === 'key' ? keyHTML(v, S.config) : view === 'master' ? masterKeyHTML() : view === 'rubric' ? rubricHTML(v, S.config) : examHTML(v, S.config, {editable});
 function renderPreview(){
   const v = curVer(), keep = pvFocusKeep();
   const errs = S.gen.flatMap(g => g.errors.map(e => Object.assign({ver:g.letter}, e)));
@@ -985,7 +1003,7 @@ function pageCountUI(){
   const el = $('#tb-pages'); if (!el) return;
   const n = $$('#preview .paper.sheet').length, over = $$('#preview .paper.sheet.over').length;
   if (!n){ el.textContent = ''; el.removeAttribute('title'); return; }
-  const what = {exam:S.gen.length > 1 ? 'pages per student' : 'pages', sheet:'page answer sheet', key:'page key', rubric:'page rubric'}[S.ui.view] || 'pages';
+  const what = {exam:S.gen.length > 1 ? 'pages per student' : 'pages', sheet:'page answer sheet', key:'page key', rubric:'page rubric', sols:'page solutions'}[S.ui.view] || 'pages';
   el.innerHTML = `${over ? '<span class="tb-over" title="Something on a page is taller than the page and would be cut off. Shrink a picture or work box, or split the question.">⚠ </span>' : ''}${n} page${n === 1 ? '' : 's'}`;
   el.title = `${n} ${n === 1 ? what.replace('pages', 'page') : what}` + (S.ui.view === 'exam' && S.gen.length > 1 ? `. ${S.gen.length} versions.` : '');
 }
@@ -1443,6 +1461,7 @@ const ACT = {
     if (sc === 'exams+sheets' || sc === 'sheets') h += G.map(v => answerSheetHTML(v, cfg, false)).join('');
     if (sc === 'sheetkeys') h += G.map(v => answerSheetHTML(v, cfg, true)).join('');
     if (sc === 'master' || sc === 'exams+master') h += masterKeyHTML();
+    if (sc === 'sols') h += G.map(v => solutionsHTML(v, cfg)).join('');
     doPrint(h, G); },
 };
 async function importDialog(){

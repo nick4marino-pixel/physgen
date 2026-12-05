@@ -79,4 +79,17 @@ const PG_MEDIA_BASE = `.pr-dmodal .pr-card,.cx-pv{background:#fff;border:1px sol
 .pr-dmodal .pr-bclose{flex:none;border:0;background:transparent;font-size:18px;line-height:1;width:40px;height:40px;border-radius:10px;cursor:pointer;color:#3b4252}.pr-dmodal .pr-bclose:hover{background:#eef1f6}
 .cx-pv{margin-top:4px;max-height:60vh;overflow-y:auto}.cx-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#e6eaf2)}.cx-name{font-weight:600}
 .vid-row{padding:10px 0;border-bottom:1px solid var(--line,#e6eaf2)}`;
-if (typeof document !== 'undefined' && document.head && !window.__pgOut){ const st = document.createElement('style'); st.id = 'pg-media-css'; st.textContent = PG_MEDIA_CSS + '\n' + PG_MEDIA_BASE; document.head.appendChild(st); }
+// The step-by-step walkthrough in the teacher's app: its buttons (games, the bank sample) and the printed step-by-step solutions
+const ST_TEACH_CSS = `.st-teach .pr-btn{font:600 14px Inter,system-ui,sans-serif;padding:8px 14px;border-radius:10px;border:1px solid #cdd5e3;background:#fff;color:#14161b;cursor:pointer}
+.st-teach .pr-btn:hover{background:#f3f6fc}.st-teach .pr-go{background:#1f4fd8;border-color:#1f4fd8;color:#fff}.st-teach .pr-go:hover{background:#1a43b8}
+.st-teach .pr-btn:focus-visible{outline:3px solid #b9cbff;outline-offset:2px}.st-teach .pr-sm{font-size:13px;color:#4a5263}.st-teach .m0{margin:0}
+.st-teach .pr-given{display:flex;flex-wrap:wrap;gap:6px}.st-teach .pr-gv{background:#fff;border:1px solid #d6deee;border-radius:8px;padding:2px 8px}
+.st-teach .sol-part{font-family:PG_TeX_Main,"Latin Modern Roman","CMU Serif","Times New Roman",serif}
+.sx-q{break-inside:auto;margin:0 0 1.2em;padding-top:.6em;border-top:1px solid #d6dbe4}.sx-q:first-of-type{border-top:0;padding-top:0}
+.sx-q .sx-prob{margin-bottom:.5em}.sx-q .sx-prob .q{margin:0}.sx-sol .st-h{font-size:.95em}.sx-sol .st-step{break-inside:avoid}
+.sx-prob,.sx-lab,.sx-sol .sol-ph{break-after:avoid}.sx-lab{font:700 .8em Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475;margin:.2em 0 .4em}
+.paper.hc .st-n,.paper.hc .st-h{color:#000}.paper.hc .st-step{border-left-color:#000}
+.gm-steps{margin-top:14px;max-height:30vh;overflow-y:auto;text-align:left;background:#fff;color:#14161b;border-radius:14px;padding:14px 16px;font-size:clamp(16px,1.6vw,22px)}
+.gm-steps .st-h,.rl-sx .st-h{font-size:.75em}.rl-sx .pr-btn,.rl-sx .pr-sm{font-size:.55em}.gm-steps .st-b,.rl-sx .st-b{font-size:1em}.gm-steps .st-n,.rl-sx .st-n{font-size:.9em;min-width:1.6em;height:1.6em}
+.rl-sx .st-teach,.rl-sx .st-steps{gap:.45em}.rl-sx .st-step{padding-left:.5em}`;
+if (typeof document !== 'undefined' && document.head && !window.__pgOut){ const st = document.createElement('style'); st.id = 'pg-media-css'; st.textContent = PG_MEDIA_CSS + '\n' + PG_MEDIA_BASE + '\n' + ST_CSS + '\n' + ST_TEACH_CSS; document.head.appendChild(st); }

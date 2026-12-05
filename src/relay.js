@@ -488,6 +488,15 @@ function rlHelp(t, key){
   const at = P.cur.help.indexOf(t); if (at >= 0) P.cur.help.splice(at, 1); else { P.cur.help.push(t); gpSound('reveal'); }
   gpSay(`${tm.name}: ${at >= 0 ? 'help bonus taken off' : `+${P.g.relay.help} for helping`}`); rlTeamsPaint(t, true, key); rlSave();
 }
+// The solution step by step (S on the solution screen): the walkthrough students get in practice, every step shown, answer last
+// S switches to it, then shows the next step each press (like the board); A shows every step. The button goes back to the short solution.
+function rlStepsHTML(inst){ let h = ''; try { h = pgWorkedHTML(inst, inst.q && inst.q.topic); } catch {} return h || rlSolHTML(inst); }
+function rlStepsToggle(){ const P = GM.play; if (!P || !P.cur || !P.cur.revealed) return; S.ui.rlSteps = !S.ui.rlSteps; saveSoon(); rlRender(); gpSay(S.ui.rlSteps ? 'Step-by-step solution' : 'Short solution'); gpFocus('#rl-acts [data-act="rl-steps"]'); }
+function rlStepKey(all){ const P = GM.play; if (!P || !P.cur || !P.cur.revealed) return; if (!S.ui.rlSteps){ if (!all) rlStepsToggle(); return; }
+  const b = $(`#gp-stage [data-strv="${all ? 'all' : 'next'}"]`); if (b) b.click(); }
+// A step shown on the class's screen scrolls into view, and the "more below" cue follows
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#gp-stage [data-strv]'); if (!b) return;
+  requestAnimationFrame(() => { const box = $('#gp-stage .rl-fitme'), sh = $$('#gp-stage .st-step').filter(x => !x.hidden), last = sh[sh.length - 1]; if (last) last.scrollIntoView({block:'nearest', behavior:'smooth'}); if (box) setTimeout(() => rlMore(box), 350); }); });
 function rlReveal(){
   const P = GM.play; if (!P || !P.cur) return; P.cur.revealed = !P.cur.revealed;
   if (P.cur.revealed){ gpSound('reveal'); if (P.timer && !P.timer.up) rlTimerPause(true); }
@@ -534,17 +543,17 @@ function rlIntroHTML(){
       ${r.help ? `<li><span>Help another group and your group gets <b>${r.help} more points</b>.</span></li>` : ''}
     </ol>
     <div class="rl-iacts"><button class="btn primary rl-btn rl-btn-lg" data-act="rl-start">Start<kbd>Enter</kbd></button><button class="btn rl-btn rl-btn-lg" data-act="rl-panel" aria-controls="rl-panel">Choose a problem<kbd>P</kbd></button></div>
-    <p class="gp-hint rl-keys"><span><kbd>1</kbd>–<kbd>${G}</kbd> a group sat down</span>${r.help ? `<span><kbd>Shift</kbd>+<kbd>1</kbd> help bonus</span>` : ''}<span><kbd>Space</kbd> solution</span><span><kbd>N</kbd> next problem</span><span><kbd>+</kbd> <kbd>−</kbd> text size</span>${r.starts.mode === 'rule' ? '<span><kbd>R</kbd> new who-starts rule</span>' : ''}<span><kbd>F</kbd> full screen</span></p>
+    <p class="gp-hint rl-keys"><span><kbd>1</kbd>–<kbd>${G}</kbd> a group sat down</span>${r.help ? `<span><kbd>Shift</kbd>+<kbd>1</kbd> help bonus</span>` : ''}<span><kbd>Space</kbd> solution</span><span><kbd>S</kbd> next solution step</span><span><kbd>N</kbd> next problem</span><span><kbd>+</kbd> <kbd>−</kbd> text size</span>${r.starts.mode === 'rule' ? '<span><kbd>R</kbd> new who-starts rule</span>' : ''}<span><kbd>F</kbd> full screen</span></p>
   </div>`;
 }
 function rlStageHTML(){
   const P = GM.play, g = P.g, cur = P.cur, inst = cur.inst, cfg = gmCfg(), round = P.rounds.filter(rd => !rd.skipped).length;
   const allIn = cur.fin.length === g.teams.length, left = rlNextIdx() >= 0;
   P.acts = cur.revealed
-    ? `<button class="btn rl-btn" data-act="rl-reveal">Hide solution</button><button class="btn primary rl-btn" data-act="rl-next">${left ? 'Next problem' : 'Final standings'}<kbd>N</kbd></button>`
+    ? `<button class="btn rl-btn" data-act="rl-reveal">Hide solution</button><button class="btn rl-btn" data-act="rl-steps" aria-pressed="${!!S.ui.rlSteps}" title="${S.ui.rlSteps ? 'Show the short solution: givens, equations and answers' : 'Show the solution step by step, the way students see it in practice'}">${S.ui.rlSteps ? 'Short solution' : 'Step by step'}<kbd>S</kbd></button><button class="btn primary rl-btn" data-act="rl-next">${left ? 'Next problem' : 'Final standings'}<kbd>N</kbd></button>`
     : `${left ? `<button class="btn rl-btn" data-act="rl-skip" title="${rlDone(cur) ? 'Count this problem and go on' : 'Go on to another problem without playing this one'}">${rlDone(cur) ? 'Next problem' : 'Skip'}</button>` : ''}<button class="btn primary rl-btn${allIn ? ' rl-pulse' : ''}" data-act="rl-reveal">Show solution<kbd>Space</kbd></button>`;
   return `<div class="rl-wrap${cur.enter ? ' rl-enter' : ''}">${cur.revealed
-    ? `<section class="rl-sol" aria-label="Solution"><header class="rl-sol-h"><b>Solution</b>${inst.title ? `<span class="rl-sol-t">${esc(inst.title)}</span>` : ''}</header><div class="rl-sol-b rl-fitme" style="${rlPaperVars()}" tabindex="0">${rlSolHTML(inst)}</div></section>`
+    ? `<section class="rl-sol" aria-label="Solution"><header class="rl-sol-h"><b>Solution</b>${inst.title ? `<span class="rl-sol-t">${esc(inst.title)}</span>` : ''}</header><div class="rl-sol-b rl-fitme${S.ui.rlSteps ? ' rl-sx' : ''}" style="${rlPaperVars()}" tabindex="0">${S.ui.rlSteps ? rlStepsHTML(inst) : rlSolHTML(inst)}</div></section>`
     : `${rlRolesHTML(g, round, inst)}<div class="rl-card rl-fitme" role="region" aria-label="Problem" tabindex="0">${paperOpen(cfg, 'gp-paper rl-paper', null)}${questionHTML(inst, cfg, 'exam')}</div></div>`}</div>`;
 }
 // The scoreboard: each group runs in its own lane (its number is its key), with its race bib showing the score
@@ -636,6 +645,7 @@ function rlFit(){
     st.style.setProperty('--rl-cols', `minmax(0,${tc}fr) minmax(0,1fr)`); lo = best(); }
   else lo = best();
   P.tc = side ? tc : null;
+  if (box && box.classList.contains('rl-sx')) lo = Math.min(lo, 1.15); // steps appear one at a time: keep a steady size, and scroll for later steps
   P.fit = lo; const man = +S.ui.rlText || 0;
   st.style.setProperty('--gps', (man || lo).toFixed(3));
   rlMore(box); rlSizePaint();
@@ -697,11 +707,14 @@ function rlKey(e){
   if (/^[+=\-_−0]$/.test(k)){ e.preventDefault(); rlSize(k === '0' ? 0 : k === '+' || k === '=' ? 1 : -1); return; }
   if (/^(ArrowDown|ArrowUp|PageDown|PageUp)$/.test(k)){ const b = $('#gp-stage .rl-fitme'); if (b && b.scrollHeight > b.clientHeight + 1){ e.preventDefault(); b.scrollBy({top:(/Down$/.test(k) ? 1 : -1) * b.clientHeight * (/^Page/.test(k) ? 0.85 : 0.35), behavior:'smooth'}); } return; }
   if (k === ' ' && (!onBtn || onBtn.closest('#gp-teams'))){ e.preventDefault(); rlReveal(); return; }
+  if ((k === 's' || k === 'S') && P.cur.revealed){ e.preventDefault(); rlStepKey(false); return; }
+  if ((k === 'a' || k === 'A') && P.cur.revealed && S.ui.rlSteps){ e.preventDefault(); rlStepKey(true); return; }
   if ((k === 'n' || k === 'N' || k === 'ArrowRight' || (k === 'Enter' && !onBtn)) && P.cur.revealed){ e.preventDefault(); rlNext(); }
 }
 Object.assign(ACT, {
   'rl-start':() => { const P = GM.play; if (!P) return; const i = rlNextIdx(0); if (i < 0) rlFinish(); else rlStart(i); },
   'rl-reveal':() => rlReveal(),
+  'rl-steps':() => rlStepsToggle(),
   'rl-size':b => rlSize(+b.dataset.d),
   'rl-reroll':() => { const P = GM.play; if (!P || !P.cur || P.cur.revealed || P.done) return; P.rOff = (P.rOff || 0) + 1; rlSave(); P.stPop = true; rlRender(); P.stPop = false; const st = rlStartRule(P, P.rounds.filter(rd => !rd.skipped).length); gpSay('Who starts: ' + st.t); gpFocus('#gp-stage [data-act="rl-reroll"]'); },
   'rl-next':() => rlNext(),

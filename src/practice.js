@@ -114,7 +114,8 @@ const numKey = it => { const s = pgFlagNums(it); return s ? (seedHash(s) >>> 0).
 /* ---------- Teaching walkthrough: a worked solution as numbered steps, with the answer last ----------
    Built only from the question's own data (its sol lines, variables, explanation and choice notes) and the fixed
    templates below. Used by practice pages, the study hub (Review today, practice tests), the help ladder's worked
-   example and the board. Teacher keys and rubrics keep their compact form (solPartHTML / texChain in core.js). */
+   example and the board, and for teachers the bank sample, the generator's step-by-step solutions view and the game reveals.
+   Teacher keys and rubrics keep their compact form (solPartHTML / texChain in core.js). */
 const ST_H = {find:'What are we finding?', know:'What do we know?', idea:'Pick the big idea', eq:'Write the equation in symbols', solve:'Solve for the unknown in symbols', plug:'Plug in the numbers, with units', calc:'Calculate', check:'Check', ans:'Answer', think:'Think it through', how:'How to tackle it', right:'Why the right answer is right', wrong:'Why the others don’t work'};
 const ST_STRAT = {'multiple-choice':'Rule out the choices that break the big idea or have the wrong units. Then check the one that’s left.', 'multi-select':'Test each choice on its own: is it true? More than one can be right.', 'true-false':'Look for the word that could make it false, like always, never or only. Test the statement with an example.', ranking:'Find what sets the order (an equation helps). Then compare the items one pair at a time.', matching:'Match the ones you’re sure of first. Then the ones left are easier.', 'fill-blank':'Read the whole sentence first. Use the words from your notes, and check the spelling.', 'label-diagram':'Start with the parts you know for sure. Then use what each part does to place the rest.', 'short-answer':'Name the idea, then give the reason: “… because …”.'};
 const stP = h => `<p class="st-p">${h}</p>`;
@@ -341,13 +342,15 @@ function stTeach(it, o = {}){
 const ST_RV = {};
 function swRender(T, key, o = {}){
   const flat = []; T.forEach((P, pi) => P.steps.concat([{h:ST_H.ans, b:`<span class="sol-ans">${P.ans}</span>`, fin:1}]).forEach((s, k) => flat.push({pi, k, s})));
-  const n = flat.length, shown = o.all ? n : Math.min(n, Math.max(1, ST_RV[key] || 1)), many = T.length > 1;
+  const n = flat.length, shown = o.all || o.print ? n : Math.min(n, Math.max(1, ST_RV[key] || 1)), many = T.length > 1;
   // step numbers restart in each part, so the counter and what a screen reader hears name the part and its own count
   const where = g => { const x = flat[g], P = T[x.pi], m = P.steps.length; return `${many ? `Part (${P.label}), ` : ''}${x.s.fin ? 'answer' : `step ${x.k + 1} of ${m}`}`; };
   const body = T.map((P, pi) => { const mine = flat.map((x, g) => [x, g]).filter(([x]) => x.pi === pi), first = mine[0][1];
     return `<section class="st-part"${first >= shown ? ' hidden' : ''}>${P.ask ? `<div class="sol-ph">${P.ask}</div>` : ''}<ol class="st-steps">${mine.map(([x, g]) => `<li class="st-step${x.s.fin ? ' st-fin' : ''}" data-sti="${g}" data-stw="${esc(where(g))}" tabindex="-1"${g >= shown ? ' hidden' : ''}><div class="st-h">${x.s.fin ? '' : `<span class="st-n">${x.k + 1}</span>`}<span>${x.s.h}</span></div><div class="st-b sol-part">${x.s.b}</div></li>`).join('')}</ol></section>`; }).join('');
   const cnt = g => { const w = where(g); return w.charAt(0).toUpperCase() + w.slice(1) + (many ? ` · ${g + 1} of ${n} in all` : ''); };
   const ctl = shown >= n ? '' : `<div class="st-ctl"><button type="button" class="pr-btn pr-go" data-strv="next">Show the next step</button><button type="button" class="pr-btn" data-strv="all">Show all steps</button><span class="pr-sm st-cnt">${esc(cnt(shown - 1))}</span></div>`;
+  // o.print: every step at once, with no buttons and no "try each step" line (printed solutions and the teacher's sample)
+  if (o.print) return `<section class="st-teach st-print">${body}</section>`; // a section, so the preview's pages can break between steps
   return `<div class="st-teach" data-strv-key="${esc(key)}" data-stn="${n}" data-stm="${many ? 1 : 0}"><p class="pr-sm m0 st-lead">Try each step yourself before you show it. The answer is at the end.</p>${body}${ctl}<div class="st-live" role="status" aria-live="polite"></div></div>`;
 }
 function stReveal(e){
@@ -361,7 +364,8 @@ function stReveal(e){
   if (live) live.textContent = to >= n ? (b.dataset.strv === 'all' ? 'All steps shown.' : `${W} shown.`) : `${W}: ${hd}`;
 }
 if (typeof document !== 'undefined' && !window.__stRv){ window.__stRv = 1; document.addEventListener('click', stReveal); }
-// A worked solution for students, as a step-by-step walkthrough (practice pages, the study hub, practice test review, the help ladder's example)
+// A worked solution for students, as a step-by-step walkthrough (practice pages, the study hub, practice test review, the help ladder's example,
+// and on the teacher's side the bank sample, the step-by-step solutions view and the game reveals). o.print shows every step at once.
 function pgWorkedHTML(it, topic, o = {}){
   let T; try { T = stTeach(it, {topic}); } catch { T = null; }
   if (!T || !T.length) return `<div class="pr-final"><span class="pr-sub">Answer</span><div class="pr-ansbig">${String(keyAnswer(it)).replace(/ \(±[^)]*\)/g, '')}</div></div>`;
@@ -1301,6 +1305,7 @@ function practiceRun(data, root, hooks){
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${wwHTML()}${cur.solved ? seHTML() : ''}${lad ? ldHTML() : ''}
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
+      ${cur.solved && !cur.shown ? `<div class="pr-acts pr-solx"><button type="button" class="pr-btn" data-a="solx" aria-expanded="${!!cur.solx}">${cur.solx ? 'Hide the steps' : 'Compare with the step-by-step solution'}</button></div>${cur.solx ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}` : ''}
       ${done ? pgVideoRowHTML(vidsOf(cur.q, 'sol'), 'Watch the solution') : ''}
       ${done ? mkHTML() : ''}
       ${done ? rateHTML() : ''}
@@ -1524,6 +1529,7 @@ function practiceRun(data, root, hooks){
     else if (a === 'gfp'){ if (cur && G()) gFpShow(); }
     else if (a === 'gnew'){ const i = $('#pr-gc'); if (i){ i.value = gMakeCode(); i.focus(); i.select(); } }
     else if (a === 'same'){ if (trySkip()) next(true); }
+    else if (a === 'solx'){ snap(); cur.solx = !cur.solx; render(); const b = $('[data-a=solx]'); if (b) b.focus(); }
     else if (a === 'example'){ snap(); cur.example = mk(cur.q, G() ? gSeed(cur.gk, 'ex') : seed()); render(); }
     else if (a === 'hint'){ snap(); cur.hint = true; if (st.open && !G()){ st.open.hint = true; save(); } render(); const h = $('.pr-hint'); if (h) h.scrollIntoView({block:'nearest'}); }
     else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.btnShow = true; cur.feedback = G() ? 'Here’s how to solve it, one step at a time, with the answer at the end. Talk it through with your group, then go on.' : 'Here’s how to solve it, one step at a time. The answer is at the end. Then try a new problem.'; if (G()) gMark('shown'); else { st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; result(cur.q, 's'); } save(); render(); }
@@ -2557,6 +2563,20 @@ const PG_MEDIA_CSS = `.pr-vids{display:flex;flex-wrap:wrap;align-items:center;ga
 @media (max-width:560px){.pr-modal.pr-dmodal{padding:0;align-items:stretch}.pr-dmodal .pr-card.pr-dcard{max-height:100dvh;border-radius:0;border:0}}
 @media print{.pr-vids{display:none}}
 `;
+// The step-by-step walkthrough (swRender). Part of PRACTICE_CSS; the teacher's app adds it too (keys of solutions, the bank sample, games).
+const ST_CSS = `.st-teach{display:grid;gap:10px}.st-lead{color:#5b6475}
+.st-part{display:grid;gap:8px}.st-part .sol-ph{margin:0}
+.st-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.st-step{border-left:3px solid #c9d6f5;padding:2px 0 2px 12px;border-radius:0 6px 6px 0}.st-step.st-fin{border-left-color:#2f9e5b}
+.st-step:focus{outline:3px solid #b9cbff;outline-offset:2px}
+.st-h{font:700 14px Inter,system-ui,sans-serif;color:#1f2a44;display:flex;gap:8px;align-items:center;margin-bottom:2px}
+.st-n{display:inline-grid;place-items:center;min-width:22px;height:22px;border:1.5px solid currentColor;border-radius:99px;font-size:12px;color:#1f4fd8;flex:none}
+.st-b{font-size:1.05em;line-height:1.5;min-width:0;overflow-wrap:anywhere}.st-b .sol-eq{overflow-wrap:normal}
+.st-p{margin:.15em 0}.st-chk{margin:.15em 0;padding-left:1.2em}.st-chk li{margin:.1em 0}
+.st-fin .sol-ans{font-size:1.15em}
+.st-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.st-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media print{.st-teach [hidden]{display:block!important}.st-ctl,.st-lead{display:none}}`;
 const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter,system-ui,sans-serif;color:#14161b}
 /* The app's own desktop layout keeps its page from scrolling (each panel scrolls instead). A practice page is one long page, so it always scrolls, on every screen. */
 html:has(> body.pr-body){height:auto!important;overflow-y:auto!important}
@@ -2617,19 +2637,7 @@ body.pr-body{display:block!important;height:auto!important;min-height:100vh;min-
 .pr-eq{display:inline-block;font-size:1.05em;padding:0 2px}
 .pr-sol{border-color:#1f4fd8;background:#f6f9ff}.pr-ansbig{font-size:20px;font-weight:700;margin-top:2px}
 .pr-given{display:flex;flex-wrap:wrap;gap:6px}.pr-gv{background:#fff;border:1px solid #d6deee;border-radius:8px;padding:2px 8px}
-.st-teach{display:grid;gap:10px}.st-lead{color:#5b6475}
-.st-part{display:grid;gap:8px}.st-part .sol-ph{margin:0}
-.st-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.st-step{border-left:3px solid #c9d6f5;padding:2px 0 2px 12px;border-radius:0 6px 6px 0}.st-step.st-fin{border-left-color:#2f9e5b}
-.st-step:focus{outline:3px solid #b9cbff;outline-offset:2px}
-.st-h{font:700 14px Inter,system-ui,sans-serif;color:#1f2a44;display:flex;gap:8px;align-items:center;margin-bottom:2px}
-.st-n{display:inline-grid;place-items:center;min-width:22px;height:22px;border:1.5px solid currentColor;border-radius:99px;font-size:12px;color:#1f4fd8;flex:none}
-.st-b{font-size:1.05em;line-height:1.5;min-width:0;overflow-wrap:anywhere}.st-b .sol-eq{overflow-wrap:normal}
-.st-p{margin:.15em 0}.st-chk{margin:.15em 0;padding-left:1.2em}.st-chk li{margin:.1em 0}
-.st-fin .sol-ans{font-size:1.15em}
-.st-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.st-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media print{.st-teach [hidden]{display:block!important}.st-ctl,.st-lead{display:none}}
+${ST_CSS}
 .pr-steps2{margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.7}
 .pr-locked .pr-in{background:#f6f7f9}.pr-opt.right{border-color:#2f9e5b;background:#eefaf2}.pr-opt.wrong{border-color:#d4462d;background:#fff1ee}
 .pr-foot{margin:14px 0;text-align:center;line-height:1.9}.pr-made{font-style:normal}

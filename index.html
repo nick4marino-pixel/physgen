@@ -3850,7 +3850,7 @@ html.dk .hm-tool{background:#1c1c1e;border-color:#38383a}html.dk .hm-tool-ic{bac
         <div class="splitter split-sample" data-split="sample"></div>
         <div class="xl:sticky xl:top-4 flex flex-col gap-3 pane sample-pane" role="region" aria-label="Live sample">
           <div class="card">
-            <div class="card-h"><span>Live sample</span><span class="flex gap-2 items-center"><span class="seg" role="group" aria-label="Sample view"><button data-act="sample-view" data-v="student" aria-pressed="true">Student</button><button data-act="sample-view" data-v="rubric" aria-pressed="false">Rubric</button></span><button class="btn sm" data-act="roll-sample">Roll new values</button></span></div>
+            <div class="card-h"><span>Live sample</span><span class="flex gap-2 items-center"><span class="seg" role="group" aria-label="Sample view"><button data-act="sample-view" data-v="student" aria-pressed="true">Student</button><button data-act="sample-view" data-v="rubric" aria-pressed="false">Rubric</button><button data-act="sample-view" data-v="steps" aria-pressed="false" title="The step-by-step solution students see in practice">Steps</button></span><button class="btn sm" data-act="roll-sample">Roll new values</button></span></div>
             <div class="card-b flex flex-col gap-3" id="sample"></div>
           </div>
         </div>
@@ -13920,10 +13920,11 @@ function renderSample(){
   if (inst.vars.length) h += `<div class="flex flex-wrap gap-1">${inst.vars.map(v => `<span class="chip mono">${esc(v.name)} = ${v.word !== undefined ? `“${esc(v.word)}”` : fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}</span>`).join('')}</div>`;
   const cfg = Object.assign({}, S.config, {vis:{qPoints:true, totalPoints:true, version:true}});
   const style = `--pf:${FONTS[S.config.preview.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[S.config.preview.accent] || ACCENTS.cobalt}`;
-  if ((S.ui.sampleView || 'student') === 'student') h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'exam')}</div>`;
+  if (S.ui.sampleView === 'steps'){ let sw = ''; try { sw = pgWorkedHTML(inst, q.topic, {print:true}); } catch {} h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'exam')}</div><div class="sx-lab mt-2">Step-by-step solution (what students see in practice)</div><div class="paper mini sx-sol" style="${style}">${sw || `<p>${keyAnswer(inst)}</p>`}</div>`; }
+  else if ((S.ui.sampleView || 'student') === 'student') h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'exam')}</div>`;
   else if (S.config.keyStyle !== 'table') h += `<div class="paper mini fkey" style="${style}">${questionHTML(inst, cfg, 'rubric-fill').replace(/<\/div><\/div>$/, rubricBlock(inst, {fill:true, cfg}) + '</div></div>')}</div>`;
   else h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'rubric').replace(/<\/div><\/div>$/, rubricBlock(inst) + '</div></div>')}</div>`;
-  h += `<p class="help m-0">Answer key: ${keyAnswer(inst)}</p>`;
+  if (S.ui.sampleView !== 'steps') h += `<p class="help m-0">Answer key: ${keyAnswer(inst)}</p>`;
   box.innerHTML = h;
 }
 function renderBank(){ if (ED.q){ ED.hit = 1; return; } renderFilters(); renderSidebar(); renderEditor(); }
@@ -14059,7 +14060,7 @@ function renderCfg(){
   $('#cfg-panel').innerHTML = h;
   if (tab === 'questions') pkDockWatch();
 }
-const PRINT_SCOPES = [['exams+keys','Exams and answer keys'],['exams','Exams only'],['exams+sheets','Exams and answer sheets'],['exams+rubrics','Exams and worked rubrics'],['keys','Answer keys only'],['master','Master key only (every version on one key)'],['exams+master','Exams and one master key'],['rubrics','Worked rubrics only'],['sheets','Answer sheets only'],['sheetkeys','Answer-sheet keys only']];
+const PRINT_SCOPES = [['exams+keys','Exams and answer keys'],['exams','Exams only'],['exams+sheets','Exams and answer sheets'],['exams+rubrics','Exams and worked rubrics'],['keys','Answer keys only'],['master','Master key only (every version on one key)'],['exams+master','Exams and one master key'],['rubrics','Worked rubrics only'],['sheets','Answer sheets only'],['sheetkeys','Answer-sheet keys only'],['sols','Step-by-step solutions only']];
 const LOOKS = [['', 'Polished', 'Clean modern layout with answer bubbles and labeled work boxes.'], ['teacher', 'Teacher-made', 'Like a test typed in Word: Times font, “_____ 1.” answer blanks, plain space for work.'], ['ap', 'AP-style', '(A)–(D) choices, boxed directions, each free-response question on its own page.']];
 function lookHTML(){
   const p = S.config.preview, v = S.config.vis;
@@ -14115,12 +14116,12 @@ function tbLevelHTML(){
 }
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
-  const viewName = {exam:'exam', sheet:'answer sheet', key:S.config.keyStyle === 'table' ? 'compact key' : 'answer key', master:'master key for every version', rubric:'worked rubric'}[S.ui.view] || 'exam';
+  const viewName = {exam:'exam', sheet:'answer sheet', key:S.config.keyStyle === 'table' ? 'compact key' : 'answer key', master:'master key for every version', rubric:'worked rubric', sols:'step-by-step solutions'}[S.ui.view] || 'exam';
   const dx = duplexOn(), printItems = [['print-duplex', `${dx ? '✓ ' : ''}Double-sided printing`, dx ? 'On: each copy and cover starts on the front of a sheet' : 'Off: no blank backs between copies'], ['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, /^(exams\+)?(keys|rubrics)$/.test(k) && S.config.keyStyle !== 'table' ? 'Filled in: a full copy of the test per version' : '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Each student’s missed questions, or ones you pick, with new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]).concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []);
   $('#toolbar').innerHTML = `${typeof draftStripHTML === 'function' ? draftStripHTML() : ''}<div class="flex flex-wrap gap-2 items-center tbar">
     <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
-    <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Sheet'],['key','Key'],['master','Master key'],['rubric','Rubric']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}"${k === 'sheet' ? ' title="Answer sheet" aria-label="Answer sheet"' : ''}>${l}</button>`).join('')}</div>
+    <div class="seg" role="group" aria-label="View">${[['exam','Exam'],['sheet','Sheet'],['key','Key'],['master','Master key'],['rubric','Rubric'],['sols','Steps']].map(([k, l]) => `<button data-act="view" data-v="${k}" aria-pressed="${S.ui.view === k}"${k === 'sheet' ? ' title="Answer sheet" aria-label="Answer sheet"' : k === 'sols' ? ' title="Step-by-step solutions, the same walkthrough students see in practice. Print them to hand back or post after the test." aria-label="Step-by-step solutions"' : ''}>${l}</button>`).join('')}</div>
     ${S.ui.view === 'sheet' ? `<label class="tog"><input type="checkbox" id="sheet-key"${S.ui.sheetKey ? ' checked' : ''}>Key overlay</label>` : ''}
     ${S.ui.view === 'key' || S.ui.view === 'rubric' ? `<label class="tog" title="On: one table of answers. Off: the test itself, with each answer in its box."><input type="checkbox" id="key-compact"${S.config.keyStyle === 'table' ? ' checked' : ''}>Compact key (table)</label>` : ''}
     ${tbLevelHTML()}${typeof perTabsHTML === 'function' ? perTabsHTML() : ''}
@@ -14135,7 +14136,24 @@ function renderToolbar(){
     </span></div>`;
   genWarnUI();
 }
-const viewHTML = (v, view, editable) => view === 'sheet' ? answerSheetHTML(v, S.config, !!S.ui.sheetKey) : view === 'key' ? keyHTML(v, S.config) : view === 'master' ? masterKeyHTML() : view === 'rubric' ? rubricHTML(v, S.config) : examHTML(v, S.config, {editable});
+// Step-by-step solutions for one version: each problem (no work space), then its walkthrough with every step and the answer last.
+// The same walkthrough students get on practice pages, for posting or handing back after the test.
+function solutionsHTML(ver, cfg){
+  const qcfg = Object.assign({}, cfg, {boxes:[], vis:Object.assign({}, cfg.vis, {qPoints:false, ansLines:false}), layout:Object.assign({}, cfg.layout, {pageBreak:'none'})});
+  const LV = levelOf(cfg), code = ver.code && ver.code !== ver.letter ? ` (${esc(ver.code)})` : '';
+  let h = paperOpen(cfg, 'key sx-paper', null) + `<header class="xh xh-teacher"><div class="xh-row"><div class="xh-tb"><div><h1>${esc(cfg.title || 'Physics Exam')}</h1>${classLine(cfg) ? `<p class="xh-meta">${esc(classLine(cfg))}</p>` : ''}</div></div><span class="fk-stamp">Step-by-step solutions · Version ${esc(ver.letter)}${code}</span></div><div class="xh-sub">${LV ? esc(LV.name) + ' level · ' : ''}${ver.count} question${ver.count === 1 ? '' : 's'}</div></header>`;
+  ver.sections.forEach(s => {
+    if (s.sec.title) h += `<h2 class="sec-title"><span>${esc(s.sec.title)}</span></h2>`;
+    s.items.forEach(it => {
+      const bare = Object.assign({}, it, {boxes:[], partBoxes:null, fillPage:false, blank:null, explainChoice:false, explainFalse:false, hint:''});
+      let q = ''; try { q = questionHTML(bare, qcfg, 'exam').replace(/<div class="salines">(?:<div class="saline"><\/div>)*<\/div>/g, ''); } catch {}
+      let sol = ''; try { sol = pgWorkedHTML(it, it.q && it.q.topic, {print:true}); } catch { sol = `<p>Answer: ${keyAnswer(it)}</p>`; }
+      h += `<section class="sx-q"><div class="sx-prob">${q}</div><h3 class="sx-lab">Solution</h3><section class="sx-sol">${sol}</section></section>`;
+    });
+  });
+  return h + footerHTML(ver, cfg) + `</div>`;
+}
+const viewHTML = (v, view, editable) => view === 'sols' ? solutionsHTML(v, S.config) : view === 'sheet' ? answerSheetHTML(v, S.config, !!S.ui.sheetKey) : view === 'key' ? keyHTML(v, S.config) : view === 'master' ? masterKeyHTML() : view === 'rubric' ? rubricHTML(v, S.config) : examHTML(v, S.config, {editable});
 function renderPreview(){
   const v = curVer(), keep = pvFocusKeep();
   const errs = S.gen.flatMap(g => g.errors.map(e => Object.assign({ver:g.letter}, e)));
@@ -14167,7 +14185,7 @@ function pageCountUI(){
   const el = $('#tb-pages'); if (!el) return;
   const n = $$('#preview .paper.sheet').length, over = $$('#preview .paper.sheet.over').length;
   if (!n){ el.textContent = ''; el.removeAttribute('title'); return; }
-  const what = {exam:S.gen.length > 1 ? 'pages per student' : 'pages', sheet:'page answer sheet', key:'page key', rubric:'page rubric'}[S.ui.view] || 'pages';
+  const what = {exam:S.gen.length > 1 ? 'pages per student' : 'pages', sheet:'page answer sheet', key:'page key', rubric:'page rubric', sols:'page solutions'}[S.ui.view] || 'pages';
   el.innerHTML = `${over ? '<span class="tb-over" title="Something on a page is taller than the page and would be cut off. Shrink a picture or work box, or split the question.">⚠ </span>' : ''}${n} page${n === 1 ? '' : 's'}`;
   el.title = `${n} ${n === 1 ? what.replace('pages', 'page') : what}` + (S.ui.view === 'exam' && S.gen.length > 1 ? `. ${S.gen.length} versions.` : '');
 }
@@ -14625,6 +14643,7 @@ const ACT = {
     if (sc === 'exams+sheets' || sc === 'sheets') h += G.map(v => answerSheetHTML(v, cfg, false)).join('');
     if (sc === 'sheetkeys') h += G.map(v => answerSheetHTML(v, cfg, true)).join('');
     if (sc === 'master' || sc === 'exams+master') h += masterKeyHTML();
+    if (sc === 'sols') h += G.map(v => solutionsHTML(v, cfg)).join('');
     doPrint(h, G); },
 };
 async function importDialog(){
@@ -20658,7 +20677,10 @@ function gpQuestionHTML(){
       body += `<div class="gp-opts n${os.length}"${inst.type === 'multi-select' ? ' aria-label="Choose all that apply"' : ''}>${os.map((o, i) => `<div class="gp-opt c${i % 6}${cur.revealed ? (o.correct ? ' right' : ' wrong') : ''}"><span class="gp-ol">${esc(o.letter)}</span><span class="gp-ot">${o.html}</span>${cur.revealed && o.correct ? '<span class="gp-ok" aria-label="Correct">✓</span>' : ''}</div>`).join('')}</div>`;
       if (inst.type === 'multi-select' && !cur.revealed) body += '<p class="gp-note">Choose all that apply.</p>'; }
     else if (cur.revealed) body += gpAnswerHTML(inst);
+    // the solution step by step (S), the walkthrough students get in practice
+    if (cur.revealed && cur.steps){ let sw = ''; try { sw = pgWorkedHTML(inst, inst.q && inst.q.topic, {print:true}); } catch {} if (sw) body += `<div class="gm-steps" style="${rlPaperVars()}">${sw}</div>`; }
   }
+  const stepsBtn = cur.revealed && !cur.t.c ? `<button class="btn gp-big gp-ghost" data-act="gp-steps" aria-pressed="${!!cur.steps}">${cur.steps ? 'Hide the steps' : 'Step by step'} <kbd>S</kbd></button>` : '';
   const race = P.mode === 'race' ? gpTrackHTML() : '';
   let btns;
   if (P.mode === 'board'){
@@ -20668,7 +20690,7 @@ function gpQuestionHTML(){
   } else btns = cur.revealed ? `<span class="gp-askmark">Mark the teams that got it, then</span><button class="btn primary gp-big" data-act="gp-next">${P.idx + 1 >= P.order.length ? 'See final scores' : 'Next question'} <kbd>Enter</kbd></button>`
     : `<button class="btn primary gp-big" data-act="gp-reveal">Show answer <kbd>Space</kbd></button>`;
   const timer = g.opts.timer && !cur.revealed ? `<button class="btn gp-big gp-ghost" data-act="gp-timer" title="Start or pause the timer (T)">${P.timer && P.timer.running ? 'Pause timer' : P.timer && P.timer.left > 0 ? 'Resume timer' : 'Timer'} <kbd>T</kbd></button>` : '';
-  return `${race}<div class="gp-q${cur.revealed ? ' revealed' : ''}${cur.enter ? ' gp-enter' : ''}">${head}${body}</div><div class="gp-actions">${timer}${btns}</div>`;
+  return `${race}<div class="gp-q${cur.revealed ? ' revealed' : ''}${cur.enter ? ' gp-enter' : ''}">${head}${body}</div><div class="gp-actions">${timer}${stepsBtn}${btns}</div>`;
 }
 function gpTrackHTML(){
   const P = GM.play, g = P.g, fin = +g.opts.finish || 12;
@@ -20763,6 +20785,7 @@ Object.assign(ACT, {
   'gp-sound':b => { const P = GM.play; if (!P) return; P.g.opts.sound = !P.g.opts.sound; saveSoon(); b.setAttribute('aria-pressed', P.g.opts.sound); const s = $('.gp-snd', b); if (s) s.textContent = P.g.opts.sound ? '🔊' : '🔈'; },
   'gp-tile':b => gpOpenTile(+b.dataset.c, +b.dataset.r),
   'gp-reveal':() => gpReveal(),
+  'gp-steps':() => { const P = GM.play; if (!P || !P.cur || !P.cur.revealed) return; P.cur.steps = !P.cur.steps; gpRender(); gpSay(P.cur.steps ? 'Steps shown' : 'Steps hidden'); gpFocus('#gp-stage [data-act="gp-steps"]'); },
   'gp-back':() => { const P = GM.play; if (!P || !P.cur) return; const c = P.cur.c, r = P.cur.r, used = P.used[gpTileKey(P.cur)] != null; gpTimerStop(); P.cur = null;
     if (used){ gpAfterTile(); return; } P.enter = true; gpRender(); gpFocus(`#gp-stage .gp-tile[data-c="${c}"][data-r="${r}"]`) || gpFocus('#gp-stage .gp-tile:not([disabled])'); },
   'gp-nobody':() => { const P = GM.play; if (!P || !P.cur) return; const k = gpTileKey(P.cur); gpTimerStop(); gpSound('wrong');
@@ -20792,6 +20815,7 @@ document.addEventListener('keydown', e => {
   if ((k === 't' || k === 'T') && P.cur && +P.g.opts.timer > 0 && P.cur.winner == null){ e.preventDefault(); ACT['gp-timer'](); return; }
   if (P.done) return;
   const onBtn = e.target.closest && e.target.closest('button');
+  if ((k === 's' || k === 'S') && P.cur && P.cur.revealed && !P.cur.t.c && !e.ctrlKey && !e.metaKey){ e.preventDefault(); ACT['gp-steps'](); return; }
   if (k === ' ' && P.cur && !(onBtn && onBtn.matches('.gp-team.mark'))){ e.preventDefault(); if (!P.cur.revealed) gpReveal(); else if (P.mode !== 'board') gpNext(); else if (P.cur.winner != null) ACT['gp-back'](); return; }
   if ((k === 'Enter' || k === 'ArrowRight' || k === 'n' || k === 'N') && P.mode !== 'board' && P.cur && P.cur.revealed && !(k === 'Enter' && onBtn)){ e.preventDefault(); gpNext(); return; }
   if (k === 'Enter' && P.mode === 'board' && P.cur && P.cur.winner != null && !onBtn){ e.preventDefault(); ACT['gp-back'](); return; }
@@ -21295,6 +21319,15 @@ function rlHelp(t, key){
   const at = P.cur.help.indexOf(t); if (at >= 0) P.cur.help.splice(at, 1); else { P.cur.help.push(t); gpSound('reveal'); }
   gpSay(`${tm.name}: ${at >= 0 ? 'help bonus taken off' : `+${P.g.relay.help} for helping`}`); rlTeamsPaint(t, true, key); rlSave();
 }
+// The solution step by step (S on the solution screen): the walkthrough students get in practice, every step shown, answer last
+// S switches to it, then shows the next step each press (like the board); A shows every step. The button goes back to the short solution.
+function rlStepsHTML(inst){ let h = ''; try { h = pgWorkedHTML(inst, inst.q && inst.q.topic); } catch {} return h || rlSolHTML(inst); }
+function rlStepsToggle(){ const P = GM.play; if (!P || !P.cur || !P.cur.revealed) return; S.ui.rlSteps = !S.ui.rlSteps; saveSoon(); rlRender(); gpSay(S.ui.rlSteps ? 'Step-by-step solution' : 'Short solution'); gpFocus('#rl-acts [data-act="rl-steps"]'); }
+function rlStepKey(all){ const P = GM.play; if (!P || !P.cur || !P.cur.revealed) return; if (!S.ui.rlSteps){ if (!all) rlStepsToggle(); return; }
+  const b = $(`#gp-stage [data-strv="${all ? 'all' : 'next'}"]`); if (b) b.click(); }
+// A step shown on the class's screen scrolls into view, and the "more below" cue follows
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('#gp-stage [data-strv]'); if (!b) return;
+  requestAnimationFrame(() => { const box = $('#gp-stage .rl-fitme'), sh = $$('#gp-stage .st-step').filter(x => !x.hidden), last = sh[sh.length - 1]; if (last) last.scrollIntoView({block:'nearest', behavior:'smooth'}); if (box) setTimeout(() => rlMore(box), 350); }); });
 function rlReveal(){
   const P = GM.play; if (!P || !P.cur) return; P.cur.revealed = !P.cur.revealed;
   if (P.cur.revealed){ gpSound('reveal'); if (P.timer && !P.timer.up) rlTimerPause(true); }
@@ -21341,17 +21374,17 @@ function rlIntroHTML(){
       ${r.help ? `<li><span>Help another group and your group gets <b>${r.help} more points</b>.</span></li>` : ''}
     </ol>
     <div class="rl-iacts"><button class="btn primary rl-btn rl-btn-lg" data-act="rl-start">Start<kbd>Enter</kbd></button><button class="btn rl-btn rl-btn-lg" data-act="rl-panel" aria-controls="rl-panel">Choose a problem<kbd>P</kbd></button></div>
-    <p class="gp-hint rl-keys"><span><kbd>1</kbd>–<kbd>${G}</kbd> a group sat down</span>${r.help ? `<span><kbd>Shift</kbd>+<kbd>1</kbd> help bonus</span>` : ''}<span><kbd>Space</kbd> solution</span><span><kbd>N</kbd> next problem</span><span><kbd>+</kbd> <kbd>−</kbd> text size</span>${r.starts.mode === 'rule' ? '<span><kbd>R</kbd> new who-starts rule</span>' : ''}<span><kbd>F</kbd> full screen</span></p>
+    <p class="gp-hint rl-keys"><span><kbd>1</kbd>–<kbd>${G}</kbd> a group sat down</span>${r.help ? `<span><kbd>Shift</kbd>+<kbd>1</kbd> help bonus</span>` : ''}<span><kbd>Space</kbd> solution</span><span><kbd>S</kbd> next solution step</span><span><kbd>N</kbd> next problem</span><span><kbd>+</kbd> <kbd>−</kbd> text size</span>${r.starts.mode === 'rule' ? '<span><kbd>R</kbd> new who-starts rule</span>' : ''}<span><kbd>F</kbd> full screen</span></p>
   </div>`;
 }
 function rlStageHTML(){
   const P = GM.play, g = P.g, cur = P.cur, inst = cur.inst, cfg = gmCfg(), round = P.rounds.filter(rd => !rd.skipped).length;
   const allIn = cur.fin.length === g.teams.length, left = rlNextIdx() >= 0;
   P.acts = cur.revealed
-    ? `<button class="btn rl-btn" data-act="rl-reveal">Hide solution</button><button class="btn primary rl-btn" data-act="rl-next">${left ? 'Next problem' : 'Final standings'}<kbd>N</kbd></button>`
+    ? `<button class="btn rl-btn" data-act="rl-reveal">Hide solution</button><button class="btn rl-btn" data-act="rl-steps" aria-pressed="${!!S.ui.rlSteps}" title="${S.ui.rlSteps ? 'Show the short solution: givens, equations and answers' : 'Show the solution step by step, the way students see it in practice'}">${S.ui.rlSteps ? 'Short solution' : 'Step by step'}<kbd>S</kbd></button><button class="btn primary rl-btn" data-act="rl-next">${left ? 'Next problem' : 'Final standings'}<kbd>N</kbd></button>`
     : `${left ? `<button class="btn rl-btn" data-act="rl-skip" title="${rlDone(cur) ? 'Count this problem and go on' : 'Go on to another problem without playing this one'}">${rlDone(cur) ? 'Next problem' : 'Skip'}</button>` : ''}<button class="btn primary rl-btn${allIn ? ' rl-pulse' : ''}" data-act="rl-reveal">Show solution<kbd>Space</kbd></button>`;
   return `<div class="rl-wrap${cur.enter ? ' rl-enter' : ''}">${cur.revealed
-    ? `<section class="rl-sol" aria-label="Solution"><header class="rl-sol-h"><b>Solution</b>${inst.title ? `<span class="rl-sol-t">${esc(inst.title)}</span>` : ''}</header><div class="rl-sol-b rl-fitme" style="${rlPaperVars()}" tabindex="0">${rlSolHTML(inst)}</div></section>`
+    ? `<section class="rl-sol" aria-label="Solution"><header class="rl-sol-h"><b>Solution</b>${inst.title ? `<span class="rl-sol-t">${esc(inst.title)}</span>` : ''}</header><div class="rl-sol-b rl-fitme${S.ui.rlSteps ? ' rl-sx' : ''}" style="${rlPaperVars()}" tabindex="0">${S.ui.rlSteps ? rlStepsHTML(inst) : rlSolHTML(inst)}</div></section>`
     : `${rlRolesHTML(g, round, inst)}<div class="rl-card rl-fitme" role="region" aria-label="Problem" tabindex="0">${paperOpen(cfg, 'gp-paper rl-paper', null)}${questionHTML(inst, cfg, 'exam')}</div></div>`}</div>`;
 }
 // The scoreboard: each group runs in its own lane (its number is its key), with its race bib showing the score
@@ -21443,6 +21476,7 @@ function rlFit(){
     st.style.setProperty('--rl-cols', `minmax(0,${tc}fr) minmax(0,1fr)`); lo = best(); }
   else lo = best();
   P.tc = side ? tc : null;
+  if (box && box.classList.contains('rl-sx')) lo = Math.min(lo, 1.15); // steps appear one at a time: keep a steady size, and scroll for later steps
   P.fit = lo; const man = +S.ui.rlText || 0;
   st.style.setProperty('--gps', (man || lo).toFixed(3));
   rlMore(box); rlSizePaint();
@@ -21504,11 +21538,14 @@ function rlKey(e){
   if (/^[+=\-_−0]$/.test(k)){ e.preventDefault(); rlSize(k === '0' ? 0 : k === '+' || k === '=' ? 1 : -1); return; }
   if (/^(ArrowDown|ArrowUp|PageDown|PageUp)$/.test(k)){ const b = $('#gp-stage .rl-fitme'); if (b && b.scrollHeight > b.clientHeight + 1){ e.preventDefault(); b.scrollBy({top:(/Down$/.test(k) ? 1 : -1) * b.clientHeight * (/^Page/.test(k) ? 0.85 : 0.35), behavior:'smooth'}); } return; }
   if (k === ' ' && (!onBtn || onBtn.closest('#gp-teams'))){ e.preventDefault(); rlReveal(); return; }
+  if ((k === 's' || k === 'S') && P.cur.revealed){ e.preventDefault(); rlStepKey(false); return; }
+  if ((k === 'a' || k === 'A') && P.cur.revealed && S.ui.rlSteps){ e.preventDefault(); rlStepKey(true); return; }
   if ((k === 'n' || k === 'N' || k === 'ArrowRight' || (k === 'Enter' && !onBtn)) && P.cur.revealed){ e.preventDefault(); rlNext(); }
 }
 Object.assign(ACT, {
   'rl-start':() => { const P = GM.play; if (!P) return; const i = rlNextIdx(0); if (i < 0) rlFinish(); else rlStart(i); },
   'rl-reveal':() => rlReveal(),
+  'rl-steps':() => rlStepsToggle(),
   'rl-size':b => rlSize(+b.dataset.d),
   'rl-reroll':() => { const P = GM.play; if (!P || !P.cur || P.cur.revealed || P.done) return; P.rOff = (P.rOff || 0) + 1; rlSave(); P.stPop = true; rlRender(); P.stPop = false; const st = rlStartRule(P, P.rounds.filter(rd => !rd.skipped).length); gpSay('Who starts: ' + st.t); gpFocus('#gp-stage [data-act="rl-reroll"]'); },
   'rl-next':() => rlNext(),
@@ -23797,7 +23834,8 @@ const numKey = it => { const s = pgFlagNums(it); return s ? (seedHash(s) >>> 0).
 /* ---------- Teaching walkthrough: a worked solution as numbered steps, with the answer last ----------
    Built only from the question's own data (its sol lines, variables, explanation and choice notes) and the fixed
    templates below. Used by practice pages, the study hub (Review today, practice tests), the help ladder's worked
-   example and the board. Teacher keys and rubrics keep their compact form (solPartHTML / texChain in core.js). */
+   example and the board, and for teachers the bank sample, the generator's step-by-step solutions view and the game reveals.
+   Teacher keys and rubrics keep their compact form (solPartHTML / texChain in core.js). */
 const ST_H = {find:'What are we finding?', know:'What do we know?', idea:'Pick the big idea', eq:'Write the equation in symbols', solve:'Solve for the unknown in symbols', plug:'Plug in the numbers, with units', calc:'Calculate', check:'Check', ans:'Answer', think:'Think it through', how:'How to tackle it', right:'Why the right answer is right', wrong:'Why the others don’t work'};
 const ST_STRAT = {'multiple-choice':'Rule out the choices that break the big idea or have the wrong units. Then check the one that’s left.', 'multi-select':'Test each choice on its own: is it true? More than one can be right.', 'true-false':'Look for the word that could make it false, like always, never or only. Test the statement with an example.', ranking:'Find what sets the order (an equation helps). Then compare the items one pair at a time.', matching:'Match the ones you’re sure of first. Then the ones left are easier.', 'fill-blank':'Read the whole sentence first. Use the words from your notes, and check the spelling.', 'label-diagram':'Start with the parts you know for sure. Then use what each part does to place the rest.', 'short-answer':'Name the idea, then give the reason: “… because …”.'};
 const stP = h => `<p class="st-p">${h}</p>`;
@@ -24024,13 +24062,15 @@ function stTeach(it, o = {}){
 const ST_RV = {};
 function swRender(T, key, o = {}){
   const flat = []; T.forEach((P, pi) => P.steps.concat([{h:ST_H.ans, b:`<span class="sol-ans">${P.ans}</span>`, fin:1}]).forEach((s, k) => flat.push({pi, k, s})));
-  const n = flat.length, shown = o.all ? n : Math.min(n, Math.max(1, ST_RV[key] || 1)), many = T.length > 1;
+  const n = flat.length, shown = o.all || o.print ? n : Math.min(n, Math.max(1, ST_RV[key] || 1)), many = T.length > 1;
   // step numbers restart in each part, so the counter and what a screen reader hears name the part and its own count
   const where = g => { const x = flat[g], P = T[x.pi], m = P.steps.length; return `${many ? `Part (${P.label}), ` : ''}${x.s.fin ? 'answer' : `step ${x.k + 1} of ${m}`}`; };
   const body = T.map((P, pi) => { const mine = flat.map((x, g) => [x, g]).filter(([x]) => x.pi === pi), first = mine[0][1];
     return `<section class="st-part"${first >= shown ? ' hidden' : ''}>${P.ask ? `<div class="sol-ph">${P.ask}</div>` : ''}<ol class="st-steps">${mine.map(([x, g]) => `<li class="st-step${x.s.fin ? ' st-fin' : ''}" data-sti="${g}" data-stw="${esc(where(g))}" tabindex="-1"${g >= shown ? ' hidden' : ''}><div class="st-h">${x.s.fin ? '' : `<span class="st-n">${x.k + 1}</span>`}<span>${x.s.h}</span></div><div class="st-b sol-part">${x.s.b}</div></li>`).join('')}</ol></section>`; }).join('');
   const cnt = g => { const w = where(g); return w.charAt(0).toUpperCase() + w.slice(1) + (many ? ` · ${g + 1} of ${n} in all` : ''); };
   const ctl = shown >= n ? '' : `<div class="st-ctl"><button type="button" class="pr-btn pr-go" data-strv="next">Show the next step</button><button type="button" class="pr-btn" data-strv="all">Show all steps</button><span class="pr-sm st-cnt">${esc(cnt(shown - 1))}</span></div>`;
+  // o.print: every step at once, with no buttons and no "try each step" line (printed solutions and the teacher's sample)
+  if (o.print) return `<section class="st-teach st-print">${body}</section>`; // a section, so the preview's pages can break between steps
   return `<div class="st-teach" data-strv-key="${esc(key)}" data-stn="${n}" data-stm="${many ? 1 : 0}"><p class="pr-sm m0 st-lead">Try each step yourself before you show it. The answer is at the end.</p>${body}${ctl}<div class="st-live" role="status" aria-live="polite"></div></div>`;
 }
 function stReveal(e){
@@ -24044,7 +24084,8 @@ function stReveal(e){
   if (live) live.textContent = to >= n ? (b.dataset.strv === 'all' ? 'All steps shown.' : `${W} shown.`) : `${W}: ${hd}`;
 }
 if (typeof document !== 'undefined' && !window.__stRv){ window.__stRv = 1; document.addEventListener('click', stReveal); }
-// A worked solution for students, as a step-by-step walkthrough (practice pages, the study hub, practice test review, the help ladder's example)
+// A worked solution for students, as a step-by-step walkthrough (practice pages, the study hub, practice test review, the help ladder's example,
+// and on the teacher's side the bank sample, the step-by-step solutions view and the game reveals). o.print shows every step at once.
 function pgWorkedHTML(it, topic, o = {}){
   let T; try { T = stTeach(it, {topic}); } catch { T = null; }
   if (!T || !T.length) return `<div class="pr-final"><span class="pr-sub">Answer</span><div class="pr-ansbig">${String(keyAnswer(it)).replace(/ \(±[^)]*\)/g, '')}</div></div>`;
@@ -24984,6 +25025,7 @@ function practiceRun(data, root, hooks){
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${wwHTML()}${cur.solved ? seHTML() : ''}${lad ? ldHTML() : ''}
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
+      ${cur.solved && !cur.shown ? `<div class="pr-acts pr-solx"><button type="button" class="pr-btn" data-a="solx" aria-expanded="${!!cur.solx}">${cur.solx ? 'Hide the steps' : 'Compare with the step-by-step solution'}</button></div>${cur.solx ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}` : ''}
       ${done ? pgVideoRowHTML(vidsOf(cur.q, 'sol'), 'Watch the solution') : ''}
       ${done ? mkHTML() : ''}
       ${done ? rateHTML() : ''}
@@ -25207,6 +25249,7 @@ function practiceRun(data, root, hooks){
     else if (a === 'gfp'){ if (cur && G()) gFpShow(); }
     else if (a === 'gnew'){ const i = $('#pr-gc'); if (i){ i.value = gMakeCode(); i.focus(); i.select(); } }
     else if (a === 'same'){ if (trySkip()) next(true); }
+    else if (a === 'solx'){ snap(); cur.solx = !cur.solx; render(); const b = $('[data-a=solx]'); if (b) b.focus(); }
     else if (a === 'example'){ snap(); cur.example = mk(cur.q, G() ? gSeed(cur.gk, 'ex') : seed()); render(); }
     else if (a === 'hint'){ snap(); cur.hint = true; if (st.open && !G()){ st.open.hint = true; save(); } render(); const h = $('.pr-hint'); if (h) h.scrollIntoView({block:'nearest'}); }
     else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.btnShow = true; cur.feedback = G() ? 'Here’s how to solve it, one step at a time, with the answer at the end. Talk it through with your group, then go on.' : 'Here’s how to solve it, one step at a time. The answer is at the end. Then try a new problem.'; if (G()) gMark('shown'); else { st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; result(cur.q, 's'); } save(); render(); }
@@ -26240,6 +26283,20 @@ const PG_MEDIA_CSS = `.pr-vids{display:flex;flex-wrap:wrap;align-items:center;ga
 @media (max-width:560px){.pr-modal.pr-dmodal{padding:0;align-items:stretch}.pr-dmodal .pr-card.pr-dcard{max-height:100dvh;border-radius:0;border:0}}
 @media print{.pr-vids{display:none}}
 `;
+// The step-by-step walkthrough (swRender). Part of PRACTICE_CSS; the teacher's app adds it too (keys of solutions, the bank sample, games).
+const ST_CSS = `.st-teach{display:grid;gap:10px}.st-lead{color:#5b6475}
+.st-part{display:grid;gap:8px}.st-part .sol-ph{margin:0}
+.st-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.st-step{border-left:3px solid #c9d6f5;padding:2px 0 2px 12px;border-radius:0 6px 6px 0}.st-step.st-fin{border-left-color:#2f9e5b}
+.st-step:focus{outline:3px solid #b9cbff;outline-offset:2px}
+.st-h{font:700 14px Inter,system-ui,sans-serif;color:#1f2a44;display:flex;gap:8px;align-items:center;margin-bottom:2px}
+.st-n{display:inline-grid;place-items:center;min-width:22px;height:22px;border:1.5px solid currentColor;border-radius:99px;font-size:12px;color:#1f4fd8;flex:none}
+.st-b{font-size:1.05em;line-height:1.5;min-width:0;overflow-wrap:anywhere}.st-b .sol-eq{overflow-wrap:normal}
+.st-p{margin:.15em 0}.st-chk{margin:.15em 0;padding-left:1.2em}.st-chk li{margin:.1em 0}
+.st-fin .sol-ans{font-size:1.15em}
+.st-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.st-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media print{.st-teach [hidden]{display:block!important}.st-ctl,.st-lead{display:none}}`;
 const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter,system-ui,sans-serif;color:#14161b}
 /* The app's own desktop layout keeps its page from scrolling (each panel scrolls instead). A practice page is one long page, so it always scrolls, on every screen. */
 html:has(> body.pr-body){height:auto!important;overflow-y:auto!important}
@@ -26300,19 +26357,7 @@ body.pr-body{display:block!important;height:auto!important;min-height:100vh;min-
 .pr-eq{display:inline-block;font-size:1.05em;padding:0 2px}
 .pr-sol{border-color:#1f4fd8;background:#f6f9ff}.pr-ansbig{font-size:20px;font-weight:700;margin-top:2px}
 .pr-given{display:flex;flex-wrap:wrap;gap:6px}.pr-gv{background:#fff;border:1px solid #d6deee;border-radius:8px;padding:2px 8px}
-.st-teach{display:grid;gap:10px}.st-lead{color:#5b6475}
-.st-part{display:grid;gap:8px}.st-part .sol-ph{margin:0}
-.st-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.st-step{border-left:3px solid #c9d6f5;padding:2px 0 2px 12px;border-radius:0 6px 6px 0}.st-step.st-fin{border-left-color:#2f9e5b}
-.st-step:focus{outline:3px solid #b9cbff;outline-offset:2px}
-.st-h{font:700 14px Inter,system-ui,sans-serif;color:#1f2a44;display:flex;gap:8px;align-items:center;margin-bottom:2px}
-.st-n{display:inline-grid;place-items:center;min-width:22px;height:22px;border:1.5px solid currentColor;border-radius:99px;font-size:12px;color:#1f4fd8;flex:none}
-.st-b{font-size:1.05em;line-height:1.5;min-width:0;overflow-wrap:anywhere}.st-b .sol-eq{overflow-wrap:normal}
-.st-p{margin:.15em 0}.st-chk{margin:.15em 0;padding-left:1.2em}.st-chk li{margin:.1em 0}
-.st-fin .sol-ans{font-size:1.15em}
-.st-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.st-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-@media print{.st-teach [hidden]{display:block!important}.st-ctl,.st-lead{display:none}}
+${ST_CSS}
 .pr-steps2{margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.7}
 .pr-locked .pr-in{background:#f6f7f9}.pr-opt.right{border-color:#2f9e5b;background:#eefaf2}.pr-opt.wrong{border-color:#d4462d;background:#fff1ee}
 .pr-foot{margin:14px 0;text-align:center;line-height:1.9}.pr-made{font-style:normal}
@@ -28087,7 +28132,7 @@ function paginatePaper(paper, cut){
   if (!(H > 150)) return;
   const foot = paper.querySelector(':scope > .pfoot'); if (foot) foot.remove();
   const blocks = [], theads = new Map();
-  const isBox = el => ['SECTION', 'TABLE', 'TBODY'].includes(el.tagName) || el.classList.contains('ans-list');
+  const isBox = el => ['SECTION', 'TABLE', 'TBODY'].includes(el.tagName) || el.classList.contains('ans-list') || el.classList.contains('st-steps'); // st-steps: step-by-step solutions break between steps
   // A problem taller than a page may break between its parts: the number and question stay with part (a), each part stays with its own work boxes
   // A multi-part problem with work boxes under each part, more than half a page tall, may also break between parts, so it doesn't leave the rest of a page empty
   const tallQ = c => { if (!c.classList.contains('q') || c.closest('.sec-cols') || (c.querySelector(':scope > .q-body') || {children:[]}).children.length < 2) return false;
@@ -28107,7 +28152,7 @@ function paginatePaper(paper, cut){
       let bot = r.bottom;
       if (inQ && c.matches('.q-num')){ const rg = document.createRange(); rg.selectNodeContents(c); const rr = rg.getBoundingClientRect(); if (rr.height) bot = Math.min(bot, rr.bottom); } // the number stretches beside the whole problem; only its own line counts
       const keepNext = inQ && (c.matches('.q-num,.q-stem,.q-hint,.q-img,.dt-wrap,.crit,.pv-qbar') || (c.matches('ol.parts') && c.nextElementSibling && c.nextElementSibling.matches('.qpart')));
-      blocks.push({el:c, chain, forced:f, after:c.matches('.q.fill'), head:keepNext || c.matches('h2,h3,.sec-title,.sec-inst,thead'),
+      blocks.push({el:c, chain, forced:f, after:c.matches('.q.fill'), head:keepNext || c.matches('h2,h3,.sec-title,.sec-inst,thead,.sol-ph,.sx-prob'),
         h:cs.display === 'none' || cs.position === 'absolute' ? 0 : bot - r.top, top:r.top, bot});
     });
   };
@@ -29659,7 +29704,20 @@ const PG_MEDIA_BASE = `.pr-dmodal .pr-card,.cx-pv{background:#fff;border:1px sol
 .pr-dmodal .pr-bclose{flex:none;border:0;background:transparent;font-size:18px;line-height:1;width:40px;height:40px;border-radius:10px;cursor:pointer;color:#3b4252}.pr-dmodal .pr-bclose:hover{background:#eef1f6}
 .cx-pv{margin-top:4px;max-height:60vh;overflow-y:auto}.cx-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#e6eaf2)}.cx-name{font-weight:600}
 .vid-row{padding:10px 0;border-bottom:1px solid var(--line,#e6eaf2)}`;
-if (typeof document !== 'undefined' && document.head && !window.__pgOut){ const st = document.createElement('style'); st.id = 'pg-media-css'; st.textContent = PG_MEDIA_CSS + '\n' + PG_MEDIA_BASE; document.head.appendChild(st); }
+// The step-by-step walkthrough in the teacher's app: its buttons (games, the bank sample) and the printed step-by-step solutions
+const ST_TEACH_CSS = `.st-teach .pr-btn{font:600 14px Inter,system-ui,sans-serif;padding:8px 14px;border-radius:10px;border:1px solid #cdd5e3;background:#fff;color:#14161b;cursor:pointer}
+.st-teach .pr-btn:hover{background:#f3f6fc}.st-teach .pr-go{background:#1f4fd8;border-color:#1f4fd8;color:#fff}.st-teach .pr-go:hover{background:#1a43b8}
+.st-teach .pr-btn:focus-visible{outline:3px solid #b9cbff;outline-offset:2px}.st-teach .pr-sm{font-size:13px;color:#4a5263}.st-teach .m0{margin:0}
+.st-teach .pr-given{display:flex;flex-wrap:wrap;gap:6px}.st-teach .pr-gv{background:#fff;border:1px solid #d6deee;border-radius:8px;padding:2px 8px}
+.st-teach .sol-part{font-family:PG_TeX_Main,"Latin Modern Roman","CMU Serif","Times New Roman",serif}
+.sx-q{break-inside:auto;margin:0 0 1.2em;padding-top:.6em;border-top:1px solid #d6dbe4}.sx-q:first-of-type{border-top:0;padding-top:0}
+.sx-q .sx-prob{margin-bottom:.5em}.sx-q .sx-prob .q{margin:0}.sx-sol .st-h{font-size:.95em}.sx-sol .st-step{break-inside:avoid}
+.sx-prob,.sx-lab,.sx-sol .sol-ph{break-after:avoid}.sx-lab{font:700 .8em Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475;margin:.2em 0 .4em}
+.paper.hc .st-n,.paper.hc .st-h{color:#000}.paper.hc .st-step{border-left-color:#000}
+.gm-steps{margin-top:14px;max-height:30vh;overflow-y:auto;text-align:left;background:#fff;color:#14161b;border-radius:14px;padding:14px 16px;font-size:clamp(16px,1.6vw,22px)}
+.gm-steps .st-h,.rl-sx .st-h{font-size:.75em}.rl-sx .pr-btn,.rl-sx .pr-sm{font-size:.55em}.gm-steps .st-b,.rl-sx .st-b{font-size:1em}.gm-steps .st-n,.rl-sx .st-n{font-size:.9em;min-width:1.6em;height:1.6em}
+.rl-sx .st-teach,.rl-sx .st-steps{gap:.45em}.rl-sx .st-step{padding-left:.5em}`;
+if (typeof document !== 'undefined' && document.head && !window.__pgOut){ const st = document.createElement('style'); st.id = 'pg-media-css'; st.textContent = PG_MEDIA_CSS + '\n' + PG_MEDIA_BASE + '\n' + ST_CSS + '\n' + ST_TEACH_CSS; document.head.appendChild(st); }
 
 /* ---------- Mild, medium and spicy versions of the same question ----------
    Versions share a family (q.family). Each class level uses the version closest to its heat (Class levels in the

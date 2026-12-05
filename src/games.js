@@ -554,7 +554,10 @@ function gpQuestionHTML(){
       body += `<div class="gp-opts n${os.length}"${inst.type === 'multi-select' ? ' aria-label="Choose all that apply"' : ''}>${os.map((o, i) => `<div class="gp-opt c${i % 6}${cur.revealed ? (o.correct ? ' right' : ' wrong') : ''}"><span class="gp-ol">${esc(o.letter)}</span><span class="gp-ot">${o.html}</span>${cur.revealed && o.correct ? '<span class="gp-ok" aria-label="Correct">✓</span>' : ''}</div>`).join('')}</div>`;
       if (inst.type === 'multi-select' && !cur.revealed) body += '<p class="gp-note">Choose all that apply.</p>'; }
     else if (cur.revealed) body += gpAnswerHTML(inst);
+    // the solution step by step (S), the walkthrough students get in practice
+    if (cur.revealed && cur.steps){ let sw = ''; try { sw = pgWorkedHTML(inst, inst.q && inst.q.topic, {print:true}); } catch {} if (sw) body += `<div class="gm-steps" style="${rlPaperVars()}">${sw}</div>`; }
   }
+  const stepsBtn = cur.revealed && !cur.t.c ? `<button class="btn gp-big gp-ghost" data-act="gp-steps" aria-pressed="${!!cur.steps}">${cur.steps ? 'Hide the steps' : 'Step by step'} <kbd>S</kbd></button>` : '';
   const race = P.mode === 'race' ? gpTrackHTML() : '';
   let btns;
   if (P.mode === 'board'){
@@ -564,7 +567,7 @@ function gpQuestionHTML(){
   } else btns = cur.revealed ? `<span class="gp-askmark">Mark the teams that got it, then</span><button class="btn primary gp-big" data-act="gp-next">${P.idx + 1 >= P.order.length ? 'See final scores' : 'Next question'} <kbd>Enter</kbd></button>`
     : `<button class="btn primary gp-big" data-act="gp-reveal">Show answer <kbd>Space</kbd></button>`;
   const timer = g.opts.timer && !cur.revealed ? `<button class="btn gp-big gp-ghost" data-act="gp-timer" title="Start or pause the timer (T)">${P.timer && P.timer.running ? 'Pause timer' : P.timer && P.timer.left > 0 ? 'Resume timer' : 'Timer'} <kbd>T</kbd></button>` : '';
-  return `${race}<div class="gp-q${cur.revealed ? ' revealed' : ''}${cur.enter ? ' gp-enter' : ''}">${head}${body}</div><div class="gp-actions">${timer}${btns}</div>`;
+  return `${race}<div class="gp-q${cur.revealed ? ' revealed' : ''}${cur.enter ? ' gp-enter' : ''}">${head}${body}</div><div class="gp-actions">${timer}${stepsBtn}${btns}</div>`;
 }
 function gpTrackHTML(){
   const P = GM.play, g = P.g, fin = +g.opts.finish || 12;
@@ -659,6 +662,7 @@ Object.assign(ACT, {
   'gp-sound':b => { const P = GM.play; if (!P) return; P.g.opts.sound = !P.g.opts.sound; saveSoon(); b.setAttribute('aria-pressed', P.g.opts.sound); const s = $('.gp-snd', b); if (s) s.textContent = P.g.opts.sound ? '🔊' : '🔈'; },
   'gp-tile':b => gpOpenTile(+b.dataset.c, +b.dataset.r),
   'gp-reveal':() => gpReveal(),
+  'gp-steps':() => { const P = GM.play; if (!P || !P.cur || !P.cur.revealed) return; P.cur.steps = !P.cur.steps; gpRender(); gpSay(P.cur.steps ? 'Steps shown' : 'Steps hidden'); gpFocus('#gp-stage [data-act="gp-steps"]'); },
   'gp-back':() => { const P = GM.play; if (!P || !P.cur) return; const c = P.cur.c, r = P.cur.r, used = P.used[gpTileKey(P.cur)] != null; gpTimerStop(); P.cur = null;
     if (used){ gpAfterTile(); return; } P.enter = true; gpRender(); gpFocus(`#gp-stage .gp-tile[data-c="${c}"][data-r="${r}"]`) || gpFocus('#gp-stage .gp-tile:not([disabled])'); },
   'gp-nobody':() => { const P = GM.play; if (!P || !P.cur) return; const k = gpTileKey(P.cur); gpTimerStop(); gpSound('wrong');
@@ -688,6 +692,7 @@ document.addEventListener('keydown', e => {
   if ((k === 't' || k === 'T') && P.cur && +P.g.opts.timer > 0 && P.cur.winner == null){ e.preventDefault(); ACT['gp-timer'](); return; }
   if (P.done) return;
   const onBtn = e.target.closest && e.target.closest('button');
+  if ((k === 's' || k === 'S') && P.cur && P.cur.revealed && !P.cur.t.c && !e.ctrlKey && !e.metaKey){ e.preventDefault(); ACT['gp-steps'](); return; }
   if (k === ' ' && P.cur && !(onBtn && onBtn.matches('.gp-team.mark'))){ e.preventDefault(); if (!P.cur.revealed) gpReveal(); else if (P.mode !== 'board') gpNext(); else if (P.cur.winner != null) ACT['gp-back'](); return; }
   if ((k === 'Enter' || k === 'ArrowRight' || k === 'n' || k === 'N') && P.mode !== 'board' && P.cur && P.cur.revealed && !(k === 'Enter' && onBtn)){ e.preventDefault(); gpNext(); return; }
   if (k === 'Enter' && P.mode === 'board' && P.cur && P.cur.winner != null && !onBtn){ e.preventDefault(); ACT['gp-back'](); return; }

@@ -41,7 +41,7 @@ function paginatePaper(paper, cut){
   if (!(H > 150)) return;
   const foot = paper.querySelector(':scope > .pfoot'); if (foot) foot.remove();
   const blocks = [], theads = new Map();
-  const isBox = el => ['SECTION', 'TABLE', 'TBODY'].includes(el.tagName) || el.classList.contains('ans-list');
+  const isBox = el => ['SECTION', 'TABLE', 'TBODY'].includes(el.tagName) || el.classList.contains('ans-list') || el.classList.contains('st-steps'); // st-steps: step-by-step solutions break between steps
   // A problem taller than a page may break between its parts: the number and question stay with part (a), each part stays with its own work boxes
   // A multi-part problem with work boxes under each part, more than half a page tall, may also break between parts, so it doesn't leave the rest of a page empty
   const tallQ = c => { if (!c.classList.contains('q') || c.closest('.sec-cols') || (c.querySelector(':scope > .q-body') || {children:[]}).children.length < 2) return false;
@@ -61,7 +61,7 @@ function paginatePaper(paper, cut){
       let bot = r.bottom;
       if (inQ && c.matches('.q-num')){ const rg = document.createRange(); rg.selectNodeContents(c); const rr = rg.getBoundingClientRect(); if (rr.height) bot = Math.min(bot, rr.bottom); } // the number stretches beside the whole problem; only its own line counts
       const keepNext = inQ && (c.matches('.q-num,.q-stem,.q-hint,.q-img,.dt-wrap,.crit,.pv-qbar') || (c.matches('ol.parts') && c.nextElementSibling && c.nextElementSibling.matches('.qpart')));
-      blocks.push({el:c, chain, forced:f, after:c.matches('.q.fill'), head:keepNext || c.matches('h2,h3,.sec-title,.sec-inst,thead'),
+      blocks.push({el:c, chain, forced:f, after:c.matches('.q.fill'), head:keepNext || c.matches('h2,h3,.sec-title,.sec-inst,thead,.sol-ph,.sx-prob'),
         h:cs.display === 'none' || cs.position === 'absolute' ? 0 : bot - r.top, top:r.top, bot});
     });
   };
