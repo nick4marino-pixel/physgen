@@ -3830,6 +3830,16 @@ body:not(.pr-body) :is(h1,h2,.home-h,.dgl-head h1){font-family:var(--eza-head);l
 .eza-logo{display:block;flex:none}
 @media print{.eza-home{display:none!important}}
 </style>
+<style id="ui-review">
+/* One banner at a time, and only where it matters: the backup reminder shows on Home (the orange dot on Backup and share
+   carries it everywhere else), so work screens keep their height on 768px Chromebooks. A storage warning still shows everywhere. */
+body[data-ws]:not([data-ws="home"]) #backup-banner:not(.danger){display:none!important}
+/* Data: every view in the rail, in two labeled groups */
+.dv-rail{display:grid;gap:4px}
+.dv-gh{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 12px 0}
+.dv-rail .dv-gh:first-child{padding-top:0}
+#data-side .dv-seg button.dv-empty{color:var(--muted)}
+</style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',!/^#(practice|race|class)=/.test(location.hash)&&(t==='dark'||(t==='auto'&&!!m&&m.matches)))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t};if(!window.__noGate&&!/^#(practice|race|class)=/.test(location.hash)&&!/(^|\.)(claude\.ai|claude\.site|claudeusercontent\.com)$/.test(location.hostname))document.documentElement.classList.add('gate-on')})()</script>
 </head>

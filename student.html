@@ -17,7 +17,7 @@ window.__pgPre = (function(){
     var m = /^#class=([\w-]+)/.exec(location.hash); if (!m || !window.DecompressionStream) return null;
     var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json().then(function(d){
-      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=0b3926a660').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
+      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=835ea8405d').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
       return o; }).catch(function(){ return null; });
   } catch (e){ return null; }
 })();
@@ -32,7 +32,8 @@ window.__pgPre = (function(){
 @keyframes gate-spin{to{transform:rotate(360deg)}}
 @keyframes gmPulse{50%{opacity:.35}}
 header.sticky{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.97)!important}#toolbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.97)}body>main:not([hidden]){animation:ws-quick .14s ease-out}@keyframes ws-quick{from{opacity:.6}to{opacity:1}}@media (prefers-reduced-motion:reduce){body>main:not([hidden]){animation:none!important}}@keyframes bus-wind{from{transform:translateX(4px);opacity:.3}to{transform:translateX(-6px);opacity:1}}@keyframes bus-pulse{50%{opacity:.35}}.bl{flex:1;min-height:56px;max-height:230px;display:flex;flex-direction:column;border-radius:14px;background:#121d31;border:1px solid rgba(255,255,255,.06);padding:6px 10px 8px;transition:background .4s,box-shadow .4s}.bl.fx{background:#2a2310;box-shadow:0 0 0 2px #ffb020,0 0 30px rgba(255,176,32,.3)}.bl.fin{background:linear-gradient(90deg,#121d31 70%,#14301f)}@keyframes bus-in{from{transform:translateY(8px);opacity:0}}@keyframes st-fl{0%,40%{background:#eae0fc}100%{background:transparent}}
-:root{--eza-purple:#614099;--eza-teal:#38d4c2;--eza-orange:#fcac51;--eza-coral:#ef556f;--eza-ink:#202020;--eza-head:Montserrat,var(--sf,system-ui),sans-serif}header.sticky::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--eza-teal) 0 33.4%,var(--eza-orange) 33.4% 66.7%,var(--eza-coral) 66.7%);pointer-events:none}.eza-logo{display:block;flex:none}</style>
+:root{--eza-purple:#614099;--eza-teal:#38d4c2;--eza-orange:#fcac51;--eza-coral:#ef556f;--eza-ink:#202020;--eza-head:Montserrat,var(--sf,system-ui),sans-serif}header.sticky::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,var(--eza-teal) 0 33.4%,var(--eza-orange) 33.4% 66.7%,var(--eza-coral) 66.7%);pointer-events:none}.eza-logo{display:block;flex:none}
+</style>
 </head>
 <body class="pr-body">
 <div id="pr-root"><main class="pr-card"><p class="m0">Loading your study hub…</p></main></div>
@@ -6332,7 +6333,7 @@ async function unpackPractice(s){
    A short link's settings come from the teacher's sheet; the last copy is kept on this device, so the hub opens at once and offline.
    Anything this page can't open goes to the full app (index.html), which runs every link. */
 const clone = o => JSON.parse(JSON.stringify(o));
-const PG_BUILD = '0b3926a660'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
+const PG_BUILD = '835ea8405d'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
 (function(){
   const rootEl = document.getElementById('pr-root');
   const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);
