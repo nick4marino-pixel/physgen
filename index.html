@@ -241,6 +241,8 @@ body.board-on #toast-root{bottom:84px}
 .fr>span{padding:0 .25em}.fr>span:first-child{border-bottom:1.5px solid currentColor}
 .ovl{border-top:1.5px solid currentColor;padding:0 .1em}
 .ansref{font-style:italic;color:#475467;font-size:.9em}
+.bdc-f{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:8px}@media (max-width:760px){.bdc-f{grid-template-columns:1fr 1fr}.bdc-f>:first-child{grid-column:1/-1}}
+.bdc-list{display:grid;gap:2px}.bdc-list .pp-row input[type=radio]{width:16px;height:16px;margin:0}
 .bd-pick{margin-bottom:12px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:2px dashed #c7d6fb;border-radius:14px;padding:.6em 1em}
 .bd-pick b{font-size:calc(30px * var(--bds,1));color:var(--brand)}
 .bd-dd-r .bd-pop.bd-tpop{min-width:300px}.bd-tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
@@ -22659,7 +22661,7 @@ Object.assign(ACT, {
   'rr-reset':async () => { if (!rrHas() || !await rrGuard()) return; rrUndo.push(clone(S.config.rerolls)); S.config.rerolls = {}; regen(); rrDone(); toast('Back to the original numbers'); },
 });
 
-/* ---------- Board problem: a random problem with new numbers, for the whole class ---------- */
+/* ---------- Board problem: a random or chosen problem with new numbers, for the whole class ---------- */
 const BD = {step:0, timerBig:false, picked:'', open:false, cur:null, hist:[], deck:[], deckSig:'', show:false, n:0, prevFocus:null, bg:[], tally:{}, tallyOn:false, timer:null};
 const BD_KINDS = [['numerical', 'Calculations'], ['multiple-choice', 'Multiple choice'], ['true-false', 'True / false'], ['short-answer', 'Short answer'], ['other', 'Other kinds']];
 const bdKind = t => BD_KINDS.some(k => k[0] === t) ? t : 'other';
@@ -22696,6 +22698,50 @@ function bdNext(){ if (typeof wbNewProblem === 'function') wbNewProblem();
 }
 function bdReroll(){ if (!BD.cur) return; const q = S.bank.find(x => x.id === BD.cur.id); BD.cur = {id:BD.cur.id, seed:bdSeed()}; BD.show = false; BD.step = 0; BD.tally = {}; bdTimerAuto(); bdRender(); if (q && !rrCan(q)) bdSay('This question has no numbers that change, so only the choice order is new'); }
 function bdBack(){ if (!BD.hist.length) return; BD.cur = BD.hist.pop(); BD.n = Math.max(1, BD.n - 1); BD.show = false; BD.step = 0; BD.tally = {}; bdRender(); }
+// Choose the board problem: search the bank by unit, topic or words, preview it, and put that one up (N goes back to random)
+function bdGo(id){ if (typeof wbNewProblem === 'function') wbNewProblem(); BD.bell = null; if (BD.cur) BD.hist.push(BD.cur); if (BD.hist.length > 50) BD.hist.shift();
+  BD.deck = BD.deck.filter(x => x !== id); BD.cur = {id, seed:bdSeed(), chosen:true}; BD.n++; BD.show = false; BD.step = 0; BD.tally = {}; bdTimerAuto(); bdRender(); }
+async function bdChoose(){
+  if (!BD.open) return;
+  const L = bdLevel(), all = S.bank.filter(q => !q.retired && qPrac(q) && levelHas(q.courseLevels, L)), m = bdPrefs();
+  if (!all.length){ toast('Your bank has no practice questions for this class yet', 'error'); return; }
+  const units = unitsOf(all), cu = BD.cur && S.bank.find(x => x.id === BD.cur.id);
+  const u0 = cu ? (cu.topic || 'General') : m.topics.length === 1 ? m.topics[0] : '';
+  const TXT = new Map(), txt = q => { if (!TXT.has(q.id)) TXT.set(q.id, `${q.title || ''} ${q.topic || ''} ${String(q.stem || '').replace(/<[^>]+>/g, ' ')} ${q.chapters || ''} ${qTopics(q).join(' ')}`.toLowerCase()); return TXT.get(q.id); };
+  const LIM = 80;
+  let pick = null;
+  const r = await modal({title:'Choose the board problem', wide:true,
+    body:`<div class="grid gap-2"><div class="bdc-f">${F('Search', `<input class="inp" id="bdc-q" type="search" placeholder="Words from the problem, like incline or tension" autocomplete="off" autofocus>`)}${F('Unit', `<select class="inp" id="bdc-u"><option value="">All units</option>${units.map(u => `<option${u === u0 ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select>`)}${F('Topic', `<select class="inp" id="bdc-t"></select>`)}${F('Kind', `<select class="inp" id="bdc-k"><option value="">Any kind</option>${BD_KINDS.map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join('')}</select>`)}</div>
+      <p class="help m-0" id="bdc-n" aria-live="polite"></p><div id="bdc-list" class="bdc-list" role="radiogroup" aria-label="Problems"></div></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Put on the board', kind:'primary', run:() => { if (!pick){ toast('Click a problem first', 'error'); return false; } return pick; }}],
+    onOpen:root => {
+      const list = $('#bdc-list', root), tSel = $('#bdc-t', root), uSel = $('#bdc-u', root);
+      const topics = () => { const u = uSel.value, pool = all.filter(q => !u || (q.topic || 'General') === u), ts = [...new Set(pool.flatMap(q => qTopics(q)))]; if (u) ts.sort((a, b) => topicRank(u, a) - topicRank(u, b) || a.localeCompare(b)); else ts.sort((a, b) => a.localeCompare(b)); const keep = tSel.value; tSel.innerHTML = `<option value="">All topics</option>${ts.map(t => `<option${t === keep ? ' selected' : ''}>${esc(t)}</option>`).join('')}`; tSel.disabled = !ts.length; };
+      const kindL = q => bdKind(q.type) === 'other' ? (TYPE_LABEL[q.type] || q.type) : BD_KINDS.find(k => k[0] === q.type)[1];
+      const meta = q => `${esc(q.topic || 'General')}${qTopics(q).length ? ` · ${esc(qTopics(q).join(', '))}` : ''} · ${esc(kindL(q))}`;
+      const row = q => { const t = qStemLine(q); return `<label class="pp-row"><input type="radio" name="bdc-pick" value="${esc(q.id)}"${pick === q.id ? ' checked' : ''}><span class="pp-rt"><b>${esc(q.title || 'Untitled')}</b>${t ? `<span class="pp-stem">${esc(t)}</span>` : ''}<span class="help">${meta(q)}</span></span><span class="pp-tags">${lvlChip(heatOf(q))}</span></label>`; };
+      const draw = () => {
+        const u = uSel.value, t = tSel.value, k = $('#bdc-k', root).value, words = ($('#bdc-q', root).value || '').toLowerCase().split(/\s+/).filter(Boolean);
+        const hit = all.filter(q => (!u || (q.topic || 'General') === u) && (!t || qTopics(q).includes(t)) && (!k || bdKind(q.type) === k) && words.every(w => txt(q).includes(w)));
+        const elsewhere = u && words.length ? all.filter(q => (q.topic || 'General') !== u && (!k || bdKind(q.type) === k) && words.every(w => txt(q).includes(w))).length : 0;
+        list.innerHTML = (hit.length ? hit.slice(0, LIM).map(row).join('') : `<p class="help m-0">No problems in ${u ? esc(u) : 'your bank'} match.${elsewhere ? '' : ' Try fewer words.'}</p>`)
+          + (elsewhere ? `<p class="m-0 mt-1"><button type="button" class="btn sm" data-bdc-all>Search all units (${elsewhere} more match)</button></p>` : '');
+        $('#bdc-n', root).textContent = `${hit.length} problem${hit.length === 1 ? '' : 's'}${hit.length > LIM ? `, showing the first ${LIM}. Search or pick a topic to narrow it.` : ''}`;
+        if (api) api.refresh();
+      };
+      let api = null;
+      topics(); draw();
+      api = qpvAttach(root, list, {hint:'Click a problem to see it here. The board gives it new numbers.', first:BD.cur && list.querySelector(`input[value="${CSS.escape(BD.cur.id)}"]`) ? BD.cur.id : null});
+      if (api && api.cur){ pick = api.cur; const c = list.querySelector(`input[value="${CSS.escape(pick)}"]`); if (c) c.checked = true; }
+      list.addEventListener('click', e => { if (e.target.closest('[data-bdc-all]')){ uSel.value = ''; topics(); draw(); $('#bdc-q', root).focus(); } });
+      list.addEventListener('change', e => { if (e.target.name === 'bdc-pick') pick = e.target.value; });
+      list.addEventListener('dblclick', e => { const lb = e.target.closest('.pp-row'); if (lb){ const c = $('input', lb); pick = c.value; $('.mact .btn.primary', root).click(); } });
+      uSel.addEventListener('change', () => { topics(); draw(); }); tSel.addEventListener('change', draw); $('#bdc-k', root).addEventListener('change', draw);
+      let tm = 0; $('#bdc-q', root).addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(draw, 120); });
+      $('#bdc-q', root).addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); const c = list.querySelector('input[name=bdc-pick]'); if (c){ c.checked = true; c.dispatchEvent(new Event('change', {bubbles:true})); c.focus(); } } });
+    }});
+  if (r && BD.open && S.bank.some(q => q.id === r)){ bdGo(r); bdSay('Chosen problem is on the board'); }
+}
 function bdSay(msg){ const el = $('#bd-live'); if (el){ el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 30); } }
 // Student-friendly worked solution, split into steps the teacher can reveal one at a time: the same walkthrough
 // students get on their practice pages (what we find, what we know, the idea, the equation, numbers, check), answer last
@@ -22743,11 +22789,11 @@ function bdRender(){
   const inst = BD.cur && bdInst();
   if (!inst){
     BD.cur = null;
-    stage.innerHTML = `<div class="bd-empty">${pool.length ? `<p><b>${pool.length}</b> question${pool.length === 1 ? '' : 's'} ready.</p><button class="btn primary bd-big" data-act="bd-next">${ico('dice', 20)} Show a problem</button><p class="help">Shortcuts: N new problem · R new numbers · S next solution step · A whole solution · P pause timer · ← back · F full screen</p>` : `<p><b>No questions match.</b> Pick a unit and kinds of questions above.</p>`}</div>`;
+    stage.innerHTML = `<div class="bd-empty">${pool.length ? `<p><b>${pool.length}</b> question${pool.length === 1 ? '' : 's'} ready.</p><button class="btn primary bd-big" data-act="bd-next">${ico('dice', 20)} Show a problem</button><button class="btn" data-act="bd-choose">${ico('list', 18)} Choose a problem…</button><p class="help">Shortcuts: N random problem · C choose a problem · R new numbers · S next solution step · A whole solution · P pause timer · ← back · F full screen</p>` : `<p><b>No questions match.</b> Pick a unit and kinds of questions above, or choose one problem.</p><button class="btn" data-act="bd-choose">${ico('list', 18)} Choose a problem…</button>`}</div>`;
   } else {
     const q = inst.q, cfg = bdCfg();
     const steps = BD.show ? bdSteps(inst) : [], done = BD.show && BD.step >= steps.length;
-    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob">${bdPickHTML()}<div class="bd-meta">${BD.bell ? `${ico('bell', 14)} Bell ringer ${BD.bell.i} of ${BD.bell.n} · ` : ''}Problem ${BD.n} · ${esc(q.topic || 'General')}${LEVEL_ICON[heatOf(q)] ? ` · <span class="lvl lvl-${heatOf(q)}">${LEVEL_ICON[heatOf(q)]} ${LEVEL_LABEL[heatOf(q)]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'bd-paper', null)}${questionHTML(inst, cfg, done ? 'key' : 'exam')}</div>${BD.tallyOn ? bdTallyHTML(inst) : ''}</div>${BD.show ? `<aside class="bd-ans" aria-label="Worked solution">${bdWorked(inst, steps)}</aside>` : ''}</div>`;
+    stage.innerHTML = `<div class="bd-grid${BD.show ? ' with-ans' : ''}"><div class="bd-prob">${bdPickHTML()}<div class="bd-meta">${BD.bell ? `${ico('bell', 14)} Bell ringer ${BD.bell.i} of ${BD.bell.n} · ` : ''}Problem ${BD.n}${BD.cur.chosen ? ' (chosen)' : ''} · ${esc(q.topic || 'General')}${LEVEL_ICON[heatOf(q)] ? ` · <span class="lvl lvl-${heatOf(q)}">${LEVEL_ICON[heatOf(q)]} ${LEVEL_LABEL[heatOf(q)]}</span>` : ''}${q.chapters ? ` · ${esc(q.chapters)}` : ''}</div>${paperOpen(cfg, 'bd-paper', null)}${questionHTML(inst, cfg, done ? 'key' : 'exam')}</div>${BD.tallyOn ? bdTallyHTML(inst) : ''}</div>${BD.show ? `<aside class="bd-ans" aria-label="Worked solution">${bdWorked(inst, steps)}</aside>` : ''}</div>`;
   }
   const has = !!BD.cur;
   $('#bd-ans-btn').disabled = !has; $('#bd-rr-btn').disabled = !has; $('#bd-back-btn').disabled = !BD.hist.length;
@@ -22770,6 +22816,7 @@ function boardOpen(){
       <details class="bd-dd"><summary class="btn sm" aria-label="Units"><span id="bd-units-l"></span> <span class="caret" aria-hidden="true"></span></summary><div class="bd-pop"><div class="flex gap-2 mb-1"><button class="btn sm" data-act="bd-all" data-k="topics">All</button><button class="btn sm" data-act="bd-none" data-k="topics">None</button></div><div class="bd-list">${bdChecks('topics', topics.map(([t, n]) => [t, t, n]), m.topics)}</div></div></details>
       <details class="bd-dd"><summary class="btn sm">Kinds, heat, units <span class="caret" aria-hidden="true"></span></summary><div class="bd-pop"><div class="fld-l">Kinds of questions</div>${bdChecks('kinds', BD_KINDS.map(([k, l]) => [k, l, kindN(k)]).filter(x => x[2]), m.kinds)}<div class="fld-l mt-2">Heat level</div>${bdChecks('heat', LEVELS.map(l => [l, LEVEL_LABEL[l], heatN(l), `<span class="lvl lvl-${l}">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>`]).concat([['', 'No heat level', heatN('')]]), m.heat)}<div class="fld-l mt-2">Answers</div><label class="tog" title="Hide the units after the answer blanks so students have to supply them"><input type="checkbox" id="bd-nounits"${m.hideUnits ? ' checked' : ''}><span>Students supply the units</span></label></div></details>
       <label class="flex items-center gap-1 text-[13px]">Class <select class="inp" id="bd-course" style="width:auto;padding:3px 6px;font-size:13px"><option value="">Any (no hints)</option>${COURSE_LEVELS.map(([k]) => `<option value="${k}"${m.course === k ? ' selected' : ''}>${esc((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name)}</option>`).join('')}</select></label>
+      <button class="btn sm" id="bd-choose-btn" data-act="bd-choose" title="Pick a specific problem from your bank (C)">${ico('list', 15)} Choose a problem</button>
       <span id="bd-count" class="help"></span>
       <span class="ml-auto flex gap-1 items-center">
         <div id="bd-tm" class="bd-tm" hidden></div>
@@ -22781,7 +22828,7 @@ function boardOpen(){
     <div id="bd-stage" class="bd-stage" aria-live="polite" tabindex="0" aria-label="Problem"></div>
     <div class="bd-bot">
       <button class="btn" id="bd-back-btn" data-act="bd-back" title="The problem before this one (←)">← Back</button>
-      <button class="btn primary bd-big" id="bd-next-btn" data-act="bd-next" title="A different random problem (N)">${ico('dice', 18)} New problem <kbd>N</kbd></button>
+      <button class="btn primary bd-big" id="bd-next-btn" data-act="bd-next" title="A different random problem (N)">${ico('dice', 18)} Random problem <kbd>N</kbd></button>
       <button class="btn" id="bd-rr-btn" data-act="bd-rr" title="Same problem with new numbers (R)">↻ New numbers <kbd>R</kbd></button>
       <button class="btn" id="bd-ws-btn" data-act="wb-toggle" aria-pressed="false" title="Open a whiteboard beside the problem to work it out (W)">${ico('pencil', 16)} Workspace <kbd>W</kbd></button>
       <button class="btn" id="bd-step-btn" data-act="bd-step" title="Reveal the solution one step at a time (S)">Next step <kbd>S</kbd></button>
@@ -22827,7 +22874,7 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Tab'){ const f = $$('#board-root button:not([disabled]), #board-root summary, #board-root select, #board-root input').filter(x => x.offsetParent); if (f.length && e.shiftKey && t === f[0]){ e.preventDefault(); f[f.length - 1].focus(); } else if (f.length && !e.shiftKey && t === f[f.length - 1]){ e.preventDefault(); f[0].focus(); } return; }
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase(); if (BD.tallyOn && BD.cur && /^[1-9]$/.test(k)){ const keys = bdTallyKeys(bdInst()); const tk = keys.at(+k - 1); if (tk){ e.preventDefault(); bdTallyAdd(tk[0], e.shiftKey ? -1 : 1); } return; }
-  const run = { s:() => ACT['bd-step'](), p:() => bdTimerToggle(), t:() => ACT['bd-tally'](), n:bdNext, r:bdReroll, a:() => ACT['bd-ans'](), arrowleft:bdBack, f:() => ACT['bd-full'](), w:() => ACT['wb-toggle'](), '+':() => ACT['bd-size']({dataset:{d:1}}), '=':() => ACT['bd-size']({dataset:{d:1}}), '-':() => ACT['bd-size']({dataset:{d:-1}}) }[k];
+  const run = { s:() => ACT['bd-step'](), p:() => bdTimerToggle(), t:() => ACT['bd-tally'](), n:bdNext, c:() => bdChoose(), r:bdReroll, a:() => ACT['bd-ans'](), arrowleft:bdBack, f:() => ACT['bd-full'](), w:() => ACT['wb-toggle'](), '+':() => ACT['bd-size']({dataset:{d:1}}), '=':() => ACT['bd-size']({dataset:{d:1}}), '-':() => ACT['bd-size']({dataset:{d:-1}}) }[k];
   if (k === ' ' && t.tagName === 'BUTTON') return;
   if (run){ e.preventDefault(); e.stopPropagation(); run(); }
 }, true);
@@ -22835,6 +22882,7 @@ Object.assign(ACT, {
   board:() => boardOpen(),
   'bd-close':() => boardClose(),
   'bd-next':() => bdNext(),
+  'bd-choose':() => bdChoose(),
   'bd-rr':() => bdReroll(),
   'bd-back':() => bdBack(),
   'bd-ans':() => { if (!BD.cur) return; BD.show = !BD.show; BD.step = BD.show ? 99 : 0; bdRender(); bdSay(BD.show ? 'Solution shown' : 'Solution hidden'); },
