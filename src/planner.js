@@ -134,10 +134,11 @@ function renderPlan(){
     <button class="btn" data-act="pl-print-range">Print several weeks…</button>
     <button class="btn" data-act="pl-copyweek" title="Copy this week as a table you can paste into Google Sheets, Docs or Word">Copy week for Google Sheets</button>
     <span class="grow" style="flex:1"></span>
-    <button class="btn" data-act="pl-units">Unit standards…</button>
-    <button class="btn" data-act="pl-types">Kinds of days…</button>
-    <button class="btn" data-act="pl-cal">School calendar…</button>
-    <button class="btn" data-act="pl-import">Import from a spreadsheet…</button>
+    <details class="menu menu-r pl-setup"><summary class="btn" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+      <button role="menuitem" data-act="pl-units"><b>Unit standards…</b><span class="help">The standards each unit covers</span></button>
+      <button role="menuitem" data-act="pl-types"><b>Kinds of days…</b><span class="help">Lab, test, review and your own</span></button>
+      <button role="menuitem" data-act="pl-cal"><b>School calendar…</b><span class="help">Days off, half days and the school year</span></button>
+      <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>
   <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print.</p>`;
   $$('.pl-ta', root).forEach(plGrow);

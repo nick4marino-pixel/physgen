@@ -3840,6 +3840,10 @@ body[data-ws]:not([data-ws="home"]) #backup-banner:not(.danger){display:none!imp
 .dv-gh{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 12px 0}
 .dv-rail .dv-gh:first-child{padding-top:0}
 #data-side .dv-seg button.dv-empty{color:var(--muted)}
+/* Questions: "Show sample" in the editor header only while the sample is hidden */
+.bank-split:not(.sample-hidden) .ed-show-sample{display:none}
+/* Lesson plans: setup choices in one menu */
+.pl-foot .menu-pop{min-width:260px}
 /* Backup and share: a Settings-style grouped list */
 .hb-list{background:#f2f2f7;margin:-4px -4px 0;padding:2px 14px 16px;border-radius:14px}
 .hb-list .st-gh{margin:14px 0 6px}
@@ -3947,7 +3951,7 @@ html.dk #pg-move-banner{background:#251d33;border-color:#3d3150;color:#eee8f8}
         <div class="splitter split-sample" data-split="sample"></div>
         <div class="xl:sticky xl:top-4 flex flex-col gap-3 pane sample-pane" role="region" aria-label="Live sample">
           <div class="card">
-            <div class="card-h"><span>Live sample</span><span class="flex gap-2 items-center"><span class="seg" role="group" aria-label="Sample view"><button data-act="sample-view" data-v="student" aria-pressed="true">Student</button><button data-act="sample-view" data-v="rubric" aria-pressed="false">Rubric</button><button data-act="sample-view" data-v="steps" aria-pressed="false" title="The step-by-step solution students see in practice">Steps</button></span><button class="btn sm" data-act="roll-sample">Roll new values</button></span></div>
+            <div class="card-h"><span>Live sample</span><span class="flex gap-2 items-center"><span class="seg" role="group" aria-label="Sample view"><button data-act="sample-view" data-v="student" aria-pressed="true">Student</button><button data-act="sample-view" data-v="rubric" aria-pressed="false">Rubric</button><button data-act="sample-view" data-v="steps" aria-pressed="false" title="The step-by-step solution students see in practice">Steps</button></span><button class="btn sm" data-act="roll-sample">Roll new values</button><button class="btn sm ghost" data-act="sample-toggle" title="Hide the live sample to give the editor the whole width">Hide</button></span></div>
             <div class="card-b flex flex-col gap-3" id="sample"></div>
           </div>
         </div>
