@@ -1244,18 +1244,19 @@ function classRun(m, root){
   const myAs = () => AS.filter(a => asDue(a));
   const topicOfQ = id => (openT().find(t => t.qs.some(q => q.id === id)) || allT.find(t => t.qs.some(q => q.id === id)) || {}).code || '';
   // This student's hub record, signed like practice progress so an edited one is caught
-  const sigH = o => pgCertCode(SID, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny(o) ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny(o) || o.rd ? [snAny(o) ? o.sn : {}, o.rd || null] : []).concat(ptAny(o) ? [o.pt || [], o.sg || {}] : []).concat(acAny(o) ? [o.ac] : [])), 0);
+  const sigH = o => pgCertCode(SID, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny(o) ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny(o) || o.rd ? [snAny(o) ? o.sn : {}, o.rd || null] : []).concat(ptAny(o) ? [o.pt || [], o.sg || {}] : []).concat(acAny(o) ? [o.ac] : []).concat(plAny(o) ? [o.pl || [], o.ms || {}, o.pq || {}] : [])), 0);
+  const plAny = o => Array.isArray(o.pl) && o.pl.length > 0 || ['ms', 'pq'].some(k => !!o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && Object.keys(o[k]).length > 0);
   const acAny = o => !!o.ac && typeof o.ac === 'object' && !Array.isArray(o.ac) && Object.keys(o.ac).length > 0;
   const rvAny = o => [o.rv, o.tr, o.mk].some(x => Array.isArray(x) && x.length);
   const snAny = o => !!o.sn && typeof o.sn === 'object' && !Array.isArray(o.sn) && Object.keys(o.sn).length > 0;
   const ptAny = o => Array.isArray(o.pt) && o.pt.length > 0 || !!o.sg && typeof o.sg === 'object' && !Array.isArray(o.sg) && Object.keys(o.sg).length > 0;
   let H, note = '';
   function load(){ try { const o = JSON.parse(localStorage.getItem(HKEY) || '{}'); if (o && o.sig && o.sig !== sigH(o)){ note = 'Your saved study record was changed outside this page, so it was reset.'; return {per:o.per, name:o.name, perLog:o.perLog}; } return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
-  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex', 'rv', 'tr', 'mk', 'pt'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); ['sn', 'sg', 'ac'].forEach(k => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); return o; };
+  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex', 'rv', 'tr', 'mk', 'pt', 'pl'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); ['sn', 'sg', 'ac', 'ms', 'pq'].forEach(k => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); return o; };
   // Read the record again before each change, so two tabs of the hub never write over each other's work
   const fresh = () => { H = norm(load()); return H; };
   fresh();
-  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.ex = H.ex.slice(-500); H.pt = H.pt.slice(-30); rvPrune(); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
+  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.ex = H.ex.slice(-500); H.pt = H.pt.slice(-30); H.pl = H.pl.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-PL_MAX); if (Array.isArray(H.pq.sn)) H.pq.sn = H.pq.sn.slice(-20); rvPrune(); msCheck(); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
   const logPer = p => { if (p) H.perLog.push({p:String(p).slice(0, 24), d:now()}); };
   const pst = code => { try { return JSON.parse(localStorage.getItem(SETK + code) || '{}') || {}; } catch { return {}; } };
   // Results: a question counts as done once it was right (first try or later) anywhere in the hub
@@ -1419,6 +1420,7 @@ function classRun(m, root){
     if (!h.pt && h.tested >= 5 && units.some(ptCan)) tips.push('Before your test, take a practice test and guess your score first.');
     if (h.pt && h.pt.off[h.pt.off.length - 1] >= 2) tips.push('Your practice test guess was off by 2 or more. Before the next one, look at which problems you missed and why.');
     return `<section class="pr-card hb-habits" aria-labelledby="hb-hh"><h2 class="hb-h2" id="hb-hh">Your study habits this week</h2>
+      <p class="pr-sm m0 hb-myl"><b>My habits:</b> <span data-hb="ms">${msGot()}</span> of ${MS.length} built. <button type="button" class="pr-link" data-h="myhabits">See them</button></p>
       <div class="hb-days" role="img" aria-label="Studied on ${plural(h.nDays, 'day')} of the last 7">${h.days.map(d => `<span class="hb-day${d.on ? ' on' : ''}" title="${esc(d.d.toLocaleDateString(undefined, {weekday:'long'}))}">${esc(d.d.toLocaleDateString(undefined, {weekday:'narrow'}))}</span>`).join('')}<span class="pr-sm"><b class="hb-n" data-hb="days">${h.nDays}</b> of 7 days</span></div>
       <ul class="hb-list">
         <li><b>Testing yourself:</b> you worked <b data-hb="tested">${h.tested}</b> problem${h.tested === 1 ? '' : 's'} yourself and got <b data-hb="right">${h.right}</b> right${h.read ? `. You pressed “Show the answer” <b data-hb="read">${h.read}</b> time${h.read === 1 ? '' : 's'}` : ''}.${h.tested > h.right ? ' Misses count too: trying is how you learn.' : ''}</li>
@@ -1532,7 +1534,7 @@ function classRun(m, root){
     const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     const groups = units.map(u => ({u, ts:u.topics.filter(isOpen)})).filter(x => x.ts.length);
-    return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? '<div class="pr-sm"><button class="pr-link" data-h="per">Change my period</button></div>' : '') + foHTML() + asCardHTML() + warm
+    return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? '<div class="pr-sm"><button class="pr-link" data-h="per">Change my period</button></div>' : '') + msNewHTML() + plHTML() + foHTML() + asCardHTML() + warm
       + `<nav class="hb-tiles" aria-label="Study tools">${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
       + `<section class="pr-card" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${unitTools(g.u, units.indexOf(g.u))}${g.ts.map(topicRow).join('')}</div>`).join('') + (groups.some(g => ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`
       + habitsHTML(false) + foot();
@@ -1547,6 +1549,7 @@ function classRun(m, root){
   }
   // ---- How to study: plain tips, each with the hub tool that does it ----
   const TIPS = [
+    ['Plan, then look back', 'Take 10 seconds to pick what you’ll work on and for how long. At the end, say how it went and what you’ll do next time.', 'plan', 'Plan a session'],
     ['Test yourself first', 'Before you reread notes, try to answer from memory. The effort of remembering is what makes it stick.', 'warm', 'Start a warm-up'],
     ['Space it out', 'Three 15-minute sessions on different days beat one 45-minute cram. Come back to a topic a few days later.', 'habits', 'See your study habits'],
     ['Mix your topics', 'Practice problems from different topics together. Then you learn to pick the right idea, like on a test.', 'mix', 'Mixed practice'],
@@ -1558,7 +1561,7 @@ function classRun(m, root){
     ['Take a practice test', 'A few days before the test, take a practice test with no notes and no help. Testing yourself beats rereading, and it shows what to study next.', 'topics', 'Find a practice test'],
     ['Guess your score, then check', 'Before a practice test, guess how many you’ll get right. If you guessed too high, you need more practice than it feels like. Close guesses mean you know what you know.', 'topics', 'Find a practice test']];
   function howtoHTML(){
-    return pvBar() + head(back()) + `<main class="pr-card"><h2 class="hb-h2">How to study</h2><p class="m0">These habits are backed by research on how people learn. Try one today.</p>
+    return pvBar() + head(back()) + `<main class="pr-card"><h2 class="hb-h2">How to study</h2><p class="m0">These habits are backed by research on how people learn. Try one today. <button type="button" class="pr-link" data-h="myhabits">See the habits you’ve built</button></p>
       <ol class="hb-tips">${TIPS.map(([t, d, h, l]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span><button type="button" class="pr-btn" data-h="${h}">${esc(l)} →</button></li>`).join('')}</ol></main>` + foot();
   }
   function closedHTML(){
@@ -1569,7 +1572,7 @@ function classRun(m, root){
   // ---- Practice: one topic, the mix or the warm-up, run by practiceRun inside the hub ----
   function practice(kind, code){
     let qs, id, title, opts = Object.assign({}, m.opts || {}), extra = {};
-    fresh();
+    fresh(); plEnsure(); save(); msFresh = [];
     if (kind === 'topic'){ const t = tByCode(code); if (!t || !isOpen(t)) return render(); qs = t.qs; id = 'hub:' + SID + ':' + t.code; title = t.name; H.last = t.code; save(); if (REP) extra = {rt:RT, live:true, per:PERS}; }
     else if (kind === 'mix'){ qs = [...new Map(openT().flatMap(t => t.qs).map(q => [q.id, q])).values()]; id = 'hub:' + SID + ':mix'; title = 'Mixed practice'; }
     else if (kind === 'rv'){ const old = rdToday(), list = rvBuild(); if (!list.length) return render();
@@ -1729,6 +1732,7 @@ function classRun(m, root){
   }
   function ptStart(){
     const u = unitAt(ptU); if (!u || !ptCan(u)) { view = 'hub'; return render(); }
+    fresh(); plEnsure(); save();
     const pk = ptPick(u), list = pk.list.map(x => Object.assign(x, {sd:ptSeed(x.q)}));
     ptCur = u.name; ptPut({u:u.name, d:now(), p:ptPred, tm:ptUseTimer ? ptMin(u) : 0, list, a:{}, sub:pk.subs});
     view = 'ptrun'; render(); window.scrollTo(0, 0); const h = $('.hb-ptq .pr-topic'); if (h){ h.tabIndex = -1; h.focus({preventScroll:true}); }
@@ -1757,7 +1761,7 @@ function classRun(m, root){
     if (P.late || (P.tm && sec > P.tm * 60)) R.late = 1;
     P.list.forEach((x, i) => { const it = mkInst(qById(x.q), x.sd), r = ptMark(it, i, A), g = r === 'f' ? '' : ptGuess(it, i, A, r); if (r === 'f') R.s++;
       R.q.push({q:x.q, t:x.t, h:x.h, sd:x.sd, r, k:g, g:g ? 1 : 0});
-      H.att.push({q:x.q, t:x.t, d:e1, r:r === 'f' ? 'f' : 's', s:'', pt:1});
+      H.att.push(Object.assign({q:x.q, t:x.t, d:e1, r:r === 'f' ? 'f' : 's', s:'', pt:1}, r === 'b' ? {b:1} : {}));
       rvAfter({id:x.q, v:r === 'f' ? 'f' : 's', tries:1, l:0, h:numKey(it), mk:r === 'b' ? '' : g}, x.t, 'pt'); });   // a blank's "where to start" is only a suggestion until tapped
     H.pt.push(R); save(); ptPut(null); ptRes = H.pt.length - 1; view = 'ptres'; render(); window.scrollTo(0, 0); const h = $('.hb-h2'); if (h){ h.tabIndex = -1; h.focus({preventScroll:true}); }
   }
@@ -1814,13 +1818,224 @@ function classRun(m, root){
   // the hub's buttons for a unit
   const unitTools = (u, ui) => { const pt = ptCan(u), sg = sgCan(u); if (!pt && !sg) return ''; const L = ptLast(u);
     return `<div class="hb-ut">${pt ? `<button type="button" class="hb-tile hb-utb" data-h="pt" data-u="${ui}"><span class="hb-ic" aria-hidden="true">⏱</span><span><b>Practice test</b><small>${ptGet(u.name) ? '<b>In progress.</b> Go back to it' : L ? `Last: ${L.s} of ${L.n} (you guessed ${L.p})` : '5 problems, like the real test'}</small></span></button>` : ''}${sg ? `<button type="button" class="hb-tile hb-utb" data-h="sg" data-u="${ui}"><span class="hb-ic" aria-hidden="true">☰</span><span><b>Study guide</b><small>${(() => { const G = sgOf(u), M = H.sg[u.name] || {}, all = G.secs.flatMap(s => s.list), y = all.filter(x => M[x.q.id] === 'y').length; return y ? `${y} of ${all.length} I can do` : G.mine ? 'From your teacher' : `${all.length} problems`; })()}</small></span></button>` : ''}</div>`; };
+  // ---- Study plans, looking back, and private habit milestones (all on this device; nothing is sent) ----
+  // H.pl: one entry per study session: d start, f what they planned ('' none), fl its words, m minutes, p when planned, sk skipped, i started without a plan,
+  //   c closed (the last thing done, or when they looked back), ask (look back at the next start), rq ("Keep going" on the time's-up card), rs (look back skipped),
+  //   w (real work was done), rf the look back {d, o how it went (y, s, o), n next-time key, nl its words, t own words}.
+  // H.ms: habit milestones earned {key: time}. H.pq: {off: don't ask to plan, m: last minutes picked, sn: milestones already shown}.
+  // A session ends after 2 hours with nothing done. Real work: 3 problems tried (skips don't count) or a practice test.
+  const PL_GAP = 2 * 3600e3, PL_MAX = 30, PL_MIN = [10, 20, 30];
+  const MK_PLAN = {start:'problems where I didn’t know where to start', idea:'my wrong-idea mistakes', math:'my math slips', units:'my units mistakes', misread:'problems I misread', careless:'my careless slips'};
+  const cap1 = s => String(s).charAt(0).toUpperCase() + String(s).slice(1), low1 = s => String(s).charAt(0).toLowerCase() + String(s).slice(1);
+  const plLast = () => H.pl[H.pl.length - 1] || null;
+  const plMin = m => PL_MIN.includes(+m) ? +m : 20;   // planned minutes are always 10, 20 or 30 (a loaded file can't put anything else on the page)
+  const plEnd = E => E.c || now();
+  // a real try: not a skip, and not a practice-test answer left blank
+  const ptBlanks = () => { const B = new Set(); H.pt.forEach(x => { if (x && Array.isArray(x.q)) x.q.forEach(y => { if (y && y.r === 'b') B.add(y.q + '|' + (x.e || x.d)); }); }); return B; };
+  const tried = () => { const B = ptBlanks(); return a => !!a && a.r !== 'k' && !a.b && !(a.pt && B.has(a.q + '|' + a.d)); };
+  const plAtt = E => H.att.filter(a => a.d >= E.d && a.d <= plEnd(E)).filter(tried());
+  const plPts = E => H.pt.filter(x => x && (x.e || x.d) >= E.d && (x.e || x.d) <= plEnd(E));
+  const plWork = E => plAtt(E).length >= 3 || plPts(E).length > 0;
+  const plLastAct = E => plAtt(E).concat(plPts(E).map(x => ({d:x.e || x.d}))).reduce((t, a) => Math.max(t, a.d || 0), +E.p || E.d);
+  const plOpenE = E => !!E && !E.c && now() - plLastAct(E) < PL_GAP;
+  // a session left with nothing done for 2 hours is closed at its last activity; a planned one with real work asks "How did it go?" next time
+  function plTidy(){
+    const E = plLast(); if (!E || E.c || plOpenE(E)) return false;
+    E.c = plLastAct(E); if (E.f && !E.sk && plWork(E) && !E.rf) E.ask = 1; return true;
+  }
+  // start a session when practice starts without one (so "Done for now?" can show after real work)
+  function plEnsure(){ plTidy(); const E = plLast(); if (!E || E.c){ H.pl.push({d:now(), f:'', sk:1, i:1}); } }
+  const plTestUnit = () => { const w = winOf(H.per), cand = units.filter(ptCan); if (!cand.length) return null; const u = cand[cand.length - 1];
+    if (w && w.a.getTime() > now() && w.a.getTime() - now() < 10 * DAY) return {u, w};
+    return !H.pt.some(x => x.u === u.name && now() - (x.e || x.d) < 7 * DAY) && H.att.filter(a => a.r !== 'k').length >= 5 ? {u, w:null} : null; };
+  // what a plan or a next-time choice points to, if it can still be done
+  // the teacher's "Here's what to work on" card: problems not fixed yet and topics with under 3 right
+  function foLeft(){ if (!FO || FO.x) return 0; const since = +FO.d || 0, ok = a => a.d >= since && (a.r === 'f' || a.r === 'r');
+    const P = FO.p.filter(x => qById(x.id) && !H.att.some(a => a.q === x.id && ok(a)));
+    const TT = FO.t.filter(t => { const T = tByCode(t.code); return (T && isOpen(T) || t.ids.some(id => qById(id))) && H.att.filter(a => a.t === t.code && ok(a)).length < 3; });
+    return P.length + TT.length; }
+  function plValid(k){ k = String(k || ''); const [t, v] = [k.split(':')[0], k.slice(k.indexOf(':') + 1)];
+    if (k === 'fo') return foLeft() > 0;
+    if (k === 'rv') return rvCount() > 0; if (k === 'mix') return openT().length > 1; if (k === 'own') return true;
+    if (t === 'as'){ const a = myAs().find(x => x.id === v); return !!a && !H.ac[a.id]; }
+    if (t === 'pt'){ const i = uIdx(v); return i >= 0 && ptCan(units[i]); }
+    if (t === 'tp'){ const T = tByCode(v); return !!T && isOpen(T); }
+    if (t === 'mk') return !!MK_PLAN[v] && H.rv.some(x => !x.x && x.k === v && qById(x.q) && qOpen(x.q));
+    return false; }
+  function plLabel(k){ k = String(k || ''); const t = k.split(':')[0], v = k.slice(k.indexOf(':') + 1);
+    if (k === 'fo') return FO && FO.n ? 'Teacher’s list: ' + FO.n : 'My teacher’s list';
+    if (k === 'rv') return 'Review today'; if (k === 'mix') return 'Mixed practice'; if (k === 'own') return 'Something else';
+    if (t === 'as'){ const a = AS.find(x => x.id === v); return a ? a.name : 'An assigned set'; }
+    if (t === 'pt') return 'Practice test: ' + v; if (t === 'tp'){ const T = tByCode(v); return T ? T.name : 'A topic'; }
+    if (t === 'mk') return cap1(MK_PLAN[v] || 'my missed problems'); return ''; }
+  // the plan's choices: what they said last time, Review today, assigned sets, a practice test before the test, a topic that needs review, their most common mistake
+  function plFocus(){
+    const out = [], add = (k, s) => { if (out.length < 5 && plValid(k) && !out.some(x => x.k === k)) out.push({k, l:plLabel(k), s:s || ''}); };
+    add('fo', foLeft() + ' to do');   // what the teacher sent comes first
+    const R = plSaidRf(); if (R && R.n) add(R.n, 'you said');
+    const n = rvCount(); if (n) add('rv', n + ' due');
+    myAs().filter(a => !H.ac[a.id]).sort((a, b) => asDue(a) - asDue(b)).slice(0, 2).forEach(a => add('as:' + a.id, asLate(a) ? 'past due' : 'due ' + dshow(dnum(asDue(a).getTime()))));
+    const tu = plTestUnit(); if (tu) add('pt:' + tu.u.name, tu.w ? 'test ' + dshow(dnum(tu.w.a.getTime())) : '');
+    openT().filter(t => tStatus(t) === 'review').slice(0, 1).forEach(t => add('tp:' + t.code, 'needs review'));
+    const MT = mkTotals(); if (MT.top) add('mk:' + MT.top);
+    if (openT().length > 1) add('mix'); else if (openT().length) add('tp:' + openT()[0].code);
+    return out;
+  }
+  // next-time choices, from their own data
+  function plNext(){
+    const out = [], add = (k, l) => { if (out.length < 5 && !out.some(x => x.k === k)) out.push({k, l}); }, h = habits();
+    const MT = mkTotals(); if (MT.top && plValid('mk:' + MT.top)) add('mk:' + MT.top, 'Start with ' + MK_PLAN[MT.top]);
+    const a = myAs().filter(x => !H.ac[x.id]).sort((x, y) => asDue(x) - asDue(y))[0]; if (a) add('as:' + a.id, 'Work on ' + a.name);
+    if (H.rv.some(x => !x.x)) add('rv', 'Do Review today first');
+    const t = openT().find(x => tStatus(x) === 'review'); if (t) add('tp:' + t.code, 'Practice ' + t.name);
+    const tu = plTestUnit(); if (tu) add('pt:' + tu.u.name, 'Take a practice test');
+    if (h.help && h.help.now >= 1) add('h:help', 'Use one less help step');
+    if (h.read) add('h:try', 'Try once more before I show the answer');
+    if (h.nDays < 3) add('h:space', 'Study again on another day this week');
+    if (out.length < 3 && openT().length > 1) add('mix', 'Mix my topics');
+    return out;
+  }
+  // only the most recent look back counts as "last time", and only for 14 days
+  const plSaidRf = () => { for (let i = H.pl.length - 1; i >= 0; i--){ const R = H.pl[i].rf; if (R && R.o) return (R.t || R.nl) && now() - (+R.d || H.pl[i].d) < 14 * DAY ? R : null; } return null; };
+  // how much of the session went to the plan
+  function plOnPlan(E){ const A = plAtt(E), k = String(E.f || ''), t = k.split(':')[0], v = k.slice(k.indexOf(':') + 1);
+    if (k === 'fo'){ const S = foIds(), C = new Set(FO ? FO.t.map(x => x.code) : []); return A.filter(a => S.has(a.q) || C.has(a.t)).length; }
+    if (k === 'rv') return A.filter(a => a.rv).length; if (t === 'as') return A.filter(a => a.a === v).length; if (t === 'tp') return A.filter(a => a.t === v).length;
+    if (t === 'pt') return A.filter(a => a.pt && unitOf(a.t) === v).length; if (t === 'mk'){ const S = new Set(H.rv.filter(x => x.k === v).map(x => x.q)); return A.filter(a => S.has(a.q)).length; }
+    return A.length; }
+  const PL_O = {y:'Did my plan', s:'Did part of it', o:'Did something else'}, PL_O0 = {y:'Went well', s:'It was OK', o:'It was hard'};
+  const plOL = (E, o) => (E.f ? PL_O : PL_O0)[o] || '';
+  let plF = null, plM = null, plRf = false, plForce = false, plT2 = 0, plNk = '', msFresh = [];
+  // what the top of the hub shows: a look back, the plan, the plan in progress, or nothing
+  function plState(){
+    const ask = H.pl.slice(-4).filter(E => E.ask && !E.rf && !E.rs && now() - E.d < 7 * DAY).pop();
+    if (plT2){ const E = H.pl.find(x => x.d === plT2); if (E && E.rf) return {k:'rf2', E}; plT2 = 0; }
+    if (ask) return {k:'rf', E:ask, old:true};
+    const E = plLast();
+    if (E && !E.c){
+      if (plRf && plWork(E)) return {k:'rf', E};
+      if (E.f && !E.rq && plWork(E) && now() - (E.p || E.d) >= plMin(E.m) * 60e3) return {k:'rf', E, up:true};
+      if (plForce) return {k:'plan', E};
+      return E.f ? {k:'on', E} : plWork(E) ? {k:'look', E} : null;
+    }
+    if (plForce || !H.pq.off && !(E && now() - (E.c || E.d) < PL_GAP) && (openT().length || myAs().length)) return {k:'plan'};
+    return null;
+  }
+  function plHTML(){
+    const st = plState(); if (!st) return '';
+    if (st.k === 'plan'){
+      const F = plFocus(), R = plSaidRf(); if (plF == null || !F.some(x => x.k === plF) && plF !== 'own') plF = F.length ? F[0].k : 'own'; if (plM == null) plM = PL_MIN.includes(+H.pq.m) ? +H.pq.m : 20;
+      return `<section class="pr-card hb-plan" aria-labelledby="hb-plh"><h2 class="hb-h2" id="hb-plh">Plan this session</h2>
+        ${R ? `<p class="m0 hb-said">Last time you said: <b>“${esc(R.t || R.nl)}”</b></p>` : ''}
+        <fieldset class="hb-fs"><legend><b>What will you work on?</b></legend><div class="pr-chips" data-g="plf">${F.concat([{k:'own', l:'Something else'}]).map(x => `<button type="button" class="pr-chip" data-h="plf" data-v="${esc(x.k)}" aria-pressed="${plF === x.k}">${esc(x.l)}${x.s ? ` <span class="pr-sm">· ${esc(x.s)}</span>` : ''}</button>`).join('')}</div></fieldset>
+        <fieldset class="hb-fs"><legend><b>For how long?</b></legend><div class="pr-chips" data-g="plm">${PL_MIN.map(n => `<button type="button" class="pr-chip" data-h="plm" data-v="${n}" aria-pressed="${plM === n}">${n} min</button>`).join('')}</div></fieldset>
+        <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="plgo">Start</button><button type="button" class="pr-btn" data-h="plskip">Skip</button></div>
+        <p class="pr-sm m0">A 10-second plan helps you use your time well. <button type="button" class="pr-link" data-h="ploff">Don’t ask me at the start</button></p></section>`;
+    }
+    const E = st.E;
+    if (st.k === 'on'){ const left = Math.ceil(((E.p || E.d) + plMin(E.m) * 60e3 - now()) / 60e3);
+      return `<section class="pr-card hb-plan hb-plon" aria-label="Your plan"><p class="m0"><b>Your plan:</b> ${esc(E.fl || plLabel(E.f))} · ${plMin(E.m)} min. <span class="pr-sm">${left > 0 ? `About ${plural(left, 'minute')} left.` : 'Time’s up.'}</span></p>
+        <div class="pr-acts">${E.f !== 'own' && plValid(E.f) ? '<button type="button" class="pr-btn pr-go" data-h="plgo2">Go to it</button>' : ''}<button type="button" class="pr-btn" data-h="pldone">Done for now</button></div></section>`; }
+    if (st.k === 'look') return `<section class="pr-card hb-plan hb-plon" aria-label="Look back"><p class="m0">Done studying for now? <button type="button" class="pr-link" data-h="pldone">Look back in 10 seconds</button></p></section>`;
+    if (st.k === 'rf2'){ const N = plNext();
+      return `<section class="pr-card hb-plan" aria-labelledby="hb-plh"><h2 class="hb-h2" id="hb-plh" tabindex="-1">What will you do next time?</h2><p class="pr-sm m0">Saved: “${esc(plOL(E, E.rf.o))}”. Pick one or write your own. You’ll see it when you come back.</p>
+        <div class="pr-chips" data-g="pln">${N.map(x => `<button type="button" class="pr-chip" data-h="pln" data-v="${esc(x.k)}" aria-pressed="${plNk === x.k}">${esc(x.l)}</button>`).join('')}</div>
+        <label class="pr-sm" for="hb-rft">Or in your own words (optional)</label><input class="pr-in" id="hb-rft" maxlength="80" autocomplete="off" placeholder="Like: start with the energy problems">
+        <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="plsave">Save</button><button type="button" class="pr-btn" data-h="plskip2">Skip</button></div></section>`; }
+    // How did it go? One tap saves it.
+    const A = plAtt(E), mins = Math.max(1, Math.round((plLastAct(E) - E.d) / 60e3)), right = A.filter(a => a.r === 'f').length, P = plPts(E), on = E.f && E.f !== 'own' ? plOnPlan(E) : -1;
+    const O = E.f ? PL_O : PL_O0;
+    return `<section class="pr-card hb-plan" aria-labelledby="hb-plh"><h2 class="hb-h2" id="hb-plh" tabindex="-1">${st.old ? `How did last time go? <span class="pr-sm">(${esc(dshow(dnum(E.d)))})</span>` : st.up ? 'Your time is up. How did it go?' : 'How did it go?'}</h2>
+      <p class="m0">${E.f ? `You planned <b>${esc(E.fl || plLabel(E.f))}</b> for ${plMin(E.m)} minutes. ` : ''}You worked on <b data-pl="n">${plural(A.length, 'problem')}</b> in about ${plural(mins, 'minute')}${on >= 0 ? `, <b data-pl="on">${on}</b> on your plan` : ''}, and got <b>${right}</b> right on the first try${P.length ? `. You took ${plural(P.length, 'practice test')}` : ''}.</p>
+      <div class="pr-chips" role="group" aria-label="How did it go?">${Object.keys(O).map(k => `<button type="button" class="pr-chip" data-h="plo" data-v="${k}">${esc(O[k])}</button>`).join('')}</div>
+      <div class="pr-acts">${st.up ? '<button type="button" class="pr-btn" data-h="plnot">Keep going</button>' : ''}<button type="button" class="pr-btn" data-h="plskiprf">Skip</button></div></section>`;
+  }
+  // ---- Habit milestones: earned for how you study, never for scores; each once, and only you see them ----
+  const MS = [
+    ['plan', 'Planned a session and looked back', 'Planning, then checking how it went, helps you study smarter next time.', 'Make a plan at the start, do some work, then say how it went.'],
+    ['rv1', 'First spaced review', 'Remembering on a new day is what makes it last.', 'Do a problem in Review today.'],
+    ['wk3', 'Studied on 3 days in one week', 'Short sessions on different days beat one long cram.', 'Try 3 or more problems on 3 different days in a week.'],
+    ['back', 'Came back to a missed problem and got it right', 'Fixing a miss on a later day is one of the best ways to learn.', 'On a later day, get a problem you missed right on the first try.'],
+    ['less', 'Used less help on a topic', 'Doing more of the thinking yourself gets you ready for the test.', 'On a later day, get problems in a topic right with fewer help steps.'],
+    ['nm10', 'Named your mistake 10 times', 'Naming a mistake helps you catch it next time.', 'After a miss, tap what kind of mistake it was.'],
+    ['pt1', 'Guessed your practice test score within 1', 'Knowing what you know shows you what to study next.', 'Guess your score before a practice test, answer at least 3, and get at least 1 right.'],
+    ['early', 'Finished an assigned set early', 'Finishing before the last day leaves time to review.', 'Finish an assigned set before the day it’s due.']];
+  function msHas(){
+    const A = H.att.filter(tried()), g = {};   // skips and blank test answers never count
+    g.rv1 = A.some(a => a.rv);
+    const per = {}; A.forEach(a => { const k = dnum(a.d); per[k] = (per[k] || 0) + 1; }); const ds = Object.keys(per).filter(k => per[k] >= 3).map(Number).sort((a, b) => a - b);
+    g.wk3 = ds.some((d, i) => i >= 2 && d - ds[i - 2] <= 6);
+    g.pt1 = H.pt.some(x => x && Array.isArray(x.q) && x.q.filter(y => y && y.r !== 'b').length >= 3 && +x.s >= 1 && Math.abs((+x.s || 0) - (+x.p || 0)) <= 1);
+    g.nm10 = new Set(H.mk.filter(x => x && x.k && MK_TIP[x.k] && !x.g).map(x => x.q + '|' + dnum(x.d))).size >= 10;   // one per problem a day: re-tapping doesn't add
+    const miss = {}; g.back = A.slice().sort((a, b) => a.d - b.d).some(a => { const d = dnum(a.d); if (a.r === 's' || a.r === 'r'){ if (miss[a.q] == null) miss[a.q] = d; return false; } return a.r === 'f' && !(+a.l > 0) && miss[a.q] != null && d > miss[a.q]; });
+    // less help: a topic's first day with 2+ calculations needed 1+ help steps each on average; a later day had 2+ right with at least 1 step fewer
+    const byT = {}, avgL = L => L.reduce((s, a) => s + (+a.l || 0), 0) / L.length; A.forEach(a => { if (a.l == null || !a.t) return; const T = byT[a.t] = byT[a.t] || {}, k = dnum(a.d); (T[k] = T[k] || []).push(a); });
+    g.less = Object.values(byT).some(T => { const ks = Object.keys(T).map(Number).sort((a, b) => a - b).filter(k => T[k].length >= 2); if (ks.length < 2) return false; const a0 = avgL(T[ks[0]]); return a0 >= 1 && ks.slice(1).some(k => T[k].filter(a => a.r === 'f' || a.r === 'r').length >= 2 && T[k].every(a => a.r === 'f' || a.r === 'r') && avgL(T[k]) <= a0 - 1); });
+    g.early = AS.some(a => { const R = H.ac[a.id]; if (!R || !(+R.d > 0)) return false; const due = asDue(a, R.p); if (!due) return false; return dnum(R.d) < dnum(due.getTime()) - (due.getHours() < 12 ? 1 : 0); });
+    g.plan = H.pl.some(E => E && E.f && !E.sk && E.w && E.rf && E.rf.o);
+    return g;
+  }
+  function msCheck(){ const g = msHas(); MS.forEach(([k]) => { if (g[k] && !(+H.ms[k] > 0)) H.ms[k] = now(); }); }
+  const msGot = () => MS.filter(([k]) => +H.ms[k] > 0).length;
+  // newly earned, shown once on the hub
+  function msNewHTML(){
+    if (!msFresh.length) return '';
+    return `<section class="pr-card hb-msnew" role="status" aria-labelledby="hb-msh"><h2 class="hb-h2" id="hb-msh">New study habit</h2><ul class="hb-msl">${msFresh.map(k => { const x = MS.find(y => y[0] === k); return x ? `<li class="hb-hab on"><span class="hb-ic" aria-hidden="true">✓</span><span class="hb-tn"><b>${esc(x[1])}</b><small>${esc(x[2])}</small></span></li>` : ''; }).join('')}</ul>
+      <div class="pr-acts"><button type="button" class="pr-btn" data-h="myhabits">See my habits</button><button type="button" class="pr-link" data-h="msok">OK</button></div></section>`;
+  }
+  function myHabitsHTML(){
+    const got = MS.filter(([k]) => +H.ms[k] > 0).sort((a, b) => H.ms[a[0]] - H.ms[b[0]]), todo = MS.filter(([k]) => !(+H.ms[k] > 0));
+    const S = H.pl.filter(E => E && (E.f || E.rf)).slice(-5).reverse();
+    const row = E => `<li class="hb-hab"><span class="hb-tn"><b>${esc(dshow(dnum(E.d)))}: ${E.f ? `planned ${esc(/^(rv|mix|own|mk:)/.test(E.f) ? low1(E.fl || plLabel(E.f)) : E.fl || plLabel(E.f))}, ${plMin(E.m)} min` : 'no plan'}</b><small>${E.rf && E.rf.o ? esc(plOL(E, E.rf.o)) + '.' : E.c ? 'No look back.' : 'In progress.'}${E.rf && (E.rf.t || E.rf.nl) ? ` Next time: “${esc(E.rf.t || E.rf.nl)}”` : ''}</small></span></li>`;
+    return pvBar() + head(back()) + `<main class="pr-card hb-myh"><h2 class="hb-h2">My habits</h2>
+      <p class="m0">Habits you’ve built, not scores. Each one is a way of studying that works. Only you see this page.</p>
+      ${got.length ? `<ul class="hb-msl">${got.map(([k, t, w]) => `<li class="hb-hab on" data-ms="${k}"><span class="hb-ic" aria-hidden="true">✓</span><span class="hb-tn"><b>${esc(t)}</b><small>${esc(w)} · ${esc(dshow(dnum(H.ms[k])))}</small></span></li>`).join('')}</ul>` : '<p class="m0">None yet. They come from how you study, like coming back to a topic on another day.</p>'}
+      ${todo.length ? `<h3 class="hb-uh">Still ahead</h3><ul class="hb-msl">${todo.map(([k, t, w, how]) => `<li class="hb-hab" data-ms0="${k}"><span class="hb-ic" aria-hidden="true">○</span><span class="hb-tn"><b>${esc(t)}</b><small>${esc(how)} ${esc(w)}</small></span></li>`).join('')}</ul>` : ''}
+      ${S.length ? `<h3 class="hb-uh">My recent plans</h3><ul class="hb-msl">${S.map(row).join('')}</ul>` : ''}
+      <p class="pr-sm m0">There are no streaks to lose. Any day you study counts. <button type="button" class="pr-link" data-h="${H.pq.off ? 'plon' : 'ploff'}">${H.pq.off ? 'Ask me to plan at the start' : 'Don’t ask me to plan at the start'}</button></p></main>` + foot();
+  }
+  // go to what the plan points to
+  function plGo(k){ k = String(k || ''); const t = k.split(':')[0], v = k.slice(k.indexOf(':') + 1);
+    if (!plValid(k) || k === 'own'){ view = 'topics'; return render(); }
+    if (k === 'rv') return practice('rv'); if (k === 'mix') return practice('mix'); if (t === 'as') return practice('as', v); if (t === 'tp') return practice('topic', v);
+    if (t === 'pt') return ptOpen(uIdx(v));
+    if (k === 'fo'){ view = 'hub'; render(); const c = $('.hb-fo'), h = $('#hb-foh'); if (c) c.scrollIntoView({block:'start'}); if (h){ h.tabIndex = -1; h.focus({preventScroll:true}); } return; }
+    if (t === 'mk'){ view = 'missed'; render(); window.scrollTo(0, 0); const h = $('.hb-h2'); if (h){ h.tabIndex = -1; h.focus({preventScroll:true}); } } }
+  const plFocusTop = () => { const h = $('#hb-plh') || $('.hb-plan button') || $('.hb-tile'); if (h){ if (h.tabIndex < 0 || h.id === 'hb-plh') h.tabIndex = -1; h.focus({preventScroll:false}); } };
+  function plClick(h, b){
+    const v = b.dataset.v || '';
+    if (h === 'plf' || h === 'plm' || h === 'pln'){ if (h === 'plf') plF = v; else if (h === 'plm') plM = +v; else plNk = plNk === v ? '' : v;
+      $$(`[data-g=${h}] .pr-chip`).forEach(x => x.setAttribute('aria-pressed', String(h === 'pln' ? x.dataset.v === plNk : x === b))); return true; }
+    if (h === 'plgo'){ fresh(); plTidy(); const f = plF || 'own', E0 = plLast(), o = {f, fl:plLabel(f).slice(0, 80), m:PL_MIN.includes(plM) ? plM : 20, p:now(), sk:0};
+      if (E0 && !E0.c && !plAtt(E0).length && !plPts(E0).length){ Object.assign(E0, o); delete E0.i; }   // nothing done yet: this is the plan's session
+      else { let d = now(); if (E0 && !E0.c){ d = Math.max(d, plLastAct(E0) + 1); E0.c = d - 1; } H.pl.push(Object.assign({d}, o, {p:d})); }   // work before the plan doesn't count toward it
+      H.pq.m = o.m; plForce = false; plF = null; save(); plGo(f); return true; }
+    if (h === 'plgo2'){ const E = plLast(); if (E) plGo(E.f); return true; }
+    if (h === 'plskip' || h === 'ploff'){ fresh(); plTidy(); const E = plLast(); if (!E || E.c) H.pl.push({d:now(), f:'', sk:1}); if (h === 'ploff') H.pq.off = 1; plForce = false; save(); render(); const t = $('.hb-tile'); if (view === 'hub' && t) t.focus(); else if (h === 'ploff'){ const x = $('[data-h=plon]'); if (x) x.focus(); } return true; }
+    if (h === 'plon'){ fresh(); delete H.pq.off; save(); render(); const x = $('[data-h=ploff]'); if (x) x.focus(); return true; }
+    if (h === 'plan'){ fresh(); plTidy(); save(); plForce = true; view = 'hub'; render(); window.scrollTo(0, 0); plFocusTop(); return true; }
+    if (h === 'pldone'){ fresh(); const E = plLast(); if (E && !E.c && plWork(E)){ plRf = true; render(); plFocusTop(); } else { if (E && !E.c) E.c = Math.max(now(), E.d); save(); note = 'Okay. Come back when you’re ready.'; render(); note = ''; } return true; }
+    if (h === 'plnot'){ fresh(); const E = plLast(); if (E) E.rq = 1; save(); render(); return true; }
+    if (h === 'plo'){ fresh(); const st = plState(); if (!st || st.k !== 'rf' || !PL_O[v]) return true; const E = st.E;
+      if (!st.old) E.c = now(); E.w = plWork(E) ? 1 : 0; E.rf = {d:now(), o:v}; delete E.ask; plRf = false; plT2 = st.old ? 0 : E.d; plNk = ''; save(); if (st.old) note = 'Saved. Now plan today.'; render(); note = ''; plFocusTop(); return true; }
+    if (h === 'plskiprf'){ fresh(); const st = plState(); if (st && st.k === 'rf'){ const E = st.E; if (!st.old) E.c = now(); E.rs = 1; delete E.ask; } plRf = false; save(); render(); const t = $('.hb-tile'); if (t) t.focus(); return true; }
+    if (h === 'plsave' || h === 'plskip2'){ const txt = String(($('#hb-rft') || {}).value || '').replace(/\s+/g, ' ').trim().slice(0, 80); fresh(); const E = H.pl.find(x => x.d === plT2);
+      if (E && E.rf && h === 'plsave'){ const N = plNext().find(x => x.k === plNk); if (N){ E.rf.n = N.k; E.rf.nl = N.l.slice(0, 80); } if (txt) E.rf.t = txt; }
+      plT2 = 0; plNk = ''; save(); note = h === 'plsave' && E && E.rf && (E.rf.n || E.rf.t) ? 'Saved. You’ll see it next time.' : ''; render(); note = ''; const t = $('.hb-tile'); if (t) t.focus(); return true; }
+    if (h === 'msok'){ msFresh = []; render(); const t = $('.hb-tile'); if (t) t.focus(); return true; }
+    if (h === 'myhabits'){ msFresh = []; view = 'myhabits'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } return true; }
+    return false;
+  }
+  function ptOpen(ui){ const u = unitAt(ui); if (!u || !ptCan(u)){ view = 'hub'; render(); return; } ptU = ui; ptPred = null; ptCur = u.name; view = ptGet() ? 'ptrun' : 'pt'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
   function render(){
     if (view === 'run' && sub && sub.isConnected) return;
     if (!PV && closedNow()){ root.innerHTML = closedHTML(); return; }
     if (needFirst()){ root.innerHTML = firstHTML(); const c = $('.pr-chip[aria-pressed=true]') || $('.pr-chip') || $('#hb-nm'); if (c) c.focus(); return; }
     if (view === 'ptrun' && !ptGet()) view = 'hub';
+    if (view !== 'hub') msFresh = [];
+    else { let ch = plTidy(); const sn = Array.isArray(H.pq.sn) ? H.pq.sn : [], nw = MS.map(x => x[0]).filter(k => +H.ms[k] > 0 && !sn.includes(k)); if (nw.length){ msFresh = msFresh.concat(nw.filter(k => !msFresh.includes(k))); H.pq.sn = sn.concat(nw); ch = true; } if (ch) save(); }
     if (myAs().filter(asCheck).length) save();
-    root.innerHTML = view === 'ascert' ? asCertHTML() : view === 'progress' ? progressHTML() : view === 'howto' ? howtoHTML() : view === 'missed' ? missedHTML() : view === 'pt' && unitAt(ptU) ? ptIntroHTML() : view === 'ptrun' ? ptRunHTML() : view === 'ptres' ? ptResHTML() : view === 'sg' && unitAt(sgU) ? sgHTML() : hubHTML();
+    root.innerHTML = view === 'ascert' ? asCertHTML() : view === 'progress' ? progressHTML() : view === 'myhabits' ? myHabitsHTML() : view === 'howto' ? howtoHTML() : view === 'missed' ? missedHTML() : view === 'pt' && unitAt(ptU) ? ptIntroHTML() : view === 'ptrun' ? ptRunHTML() : view === 'ptres' ? ptResHTML() : view === 'sg' && unitAt(sgU) ? sgHTML() : hubHTML();
     if (view === 'ptrun'){ const P = ptGet(); ptFill(P.a || {}); ptTimerOn(); }
     if (view === 'habits'){ const hb = $('.hb-habits'); if (hb){ hb.scrollIntoView({block:'start'}); hb.tabIndex = -1; hb.focus({preventScroll:true}); } view = 'hub'; }
     if (view === 'topics'){ const th = $('#hb-th'); if (th){ th.scrollIntoView({block:'start'}); const b = $('.hb-topic'); if (b) b.focus({preventScroll:true}); } view = 'hub'; }
@@ -1855,6 +2070,10 @@ function classRun(m, root){
     Object.keys(F.sn).forEach(q => { const b = F.sn[q]; if (!Array.isArray(b)) return; const a = Array.isArray(H.sn[q]) ? H.sn[q] : []; delete H.sn[q]; H.sn[q] = a.concat(b.filter(h => typeof h === 'string' && !a.includes(h)).map(h => h.slice(0, 12))).slice(-4); });
     Object.keys(F.ac).forEach(k => { const b = F.ac[k]; if (b && typeof b === 'object' && +b.d > 0 && (!H.ac[k] || +b.d < +H.ac[k].d)) H.ac[k] = b; });
     const md = new Set(H.mk.map(x => x.d + '|' + x.q)); F.mk.forEach(x => { if (x && typeof x === 'object' && !md.has(x.d + '|' + x.q)) H.mk.push(x); }); H.mk.sort((a, b) => (a.d || 0) - (b.d || 0));
+    // plans: one per session start; the copy that was looked back on wins. Milestones: the earliest. Plan settings stay this device's.
+    F.pl.forEach(x => { if (!x || typeof x !== 'object' || !(+x.d > 0)) return; if (x.m != null) x.m = plMin(x.m); const i = H.pl.findIndex(y => y.d === x.d); if (i < 0) H.pl.push(x); else if (x.rf && !H.pl[i].rf || x.c && !H.pl[i].c) H.pl[i] = x; }); H.pl.sort((a, b) => a.d - b.d);
+    Object.keys(F.ms).forEach(k => { const t = +F.ms[k]; if (MS.some(x => x[0] === k) && t > 0 && (!(+H.ms[k] > 0) || t < H.ms[k])) H.ms[k] = t; });
+    if (Array.isArray(F.pq.sn)) H.pq.sn = [...new Set((Array.isArray(H.pq.sn) ? H.pq.sn : []).concat(F.pq.sn.filter(k => MS.some(x => x[0] === k))))];
     if (!H.per && F.per) H.per = F.per; if (!H.name && F.name) H.name = F.name; if (F.wuDay && (!H.wuDay || F.wuDay > H.wuDay)) H.wuDay = F.wuDay; if (!H.last && F.last) H.last = F.last;
     save(); note = 'Progress loaded and added to this device’s progress.'; view = 'hub'; render(); note = '';
   }
@@ -1876,6 +2095,7 @@ function classRun(m, root){
     if (b.dataset.ptp != null && !b.dataset.h){ ptPred = +b.dataset.ptp; $$('[data-ptp]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); const e2 = $('#hb-pterr'); if (e2) e2.textContent = ''; return; }
     if (b.dataset.per != null && view !== 'run'){ H.per = b.dataset.per; $$('[data-per]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); return; }
     const h = b.dataset.h; if (!h) return;
+    if (/^(pl|ms|myhabits$)/.test(h) && plClick(h, b)) return;
     if (h === 'hub'){ view = 'hub'; render(); window.scrollTo(0, 0); }
     else if (h === 'topic') practice('topic', b.dataset.t);
     else if (h === 'mix'){ if (openT().length) practice('mix'); else { view = 'hub'; render(); } }
@@ -1883,7 +2103,7 @@ function classRun(m, root){
     else if (h === 'skipwarm'){ fresh(); H.wuDay = today(); save(); render(); const t = $('.hb-tile'); if (t) t.focus(); }
     else if (h === 'review'){ if (rvCount()) practice('rv'); else { view = 'hub'; render(); window.scrollTo(0, 0); const t = $('.hb-quiet'); if (t){ t.tabIndex = -1; t.focus(); } } }
     else if (h === 'one') practice('one', b.dataset.q);
-    else if (h === 'pt'){ const u = unitAt(+b.dataset.u); if (!u || !ptCan(u)){ view = 'hub'; render(); return; } ptU = +b.dataset.u; ptPred = null; ptCur = u.name; view = ptGet() ? 'ptrun' : 'pt'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
+    else if (h === 'pt') ptOpen(+b.dataset.u);
     else if (h === 'ptresume'){ view = 'ptrun'; render(); window.scrollTo(0, 0); }
     else if (h === 'ptleave'){ const P = ptGet(); if (P){ P.a = Object.assign({}, P.a, ptRead()); P.lv = (+P.lv || 0) + 1; ptPut(P); } view = 'hub'; render(); window.scrollTo(0, 0); }
     else if (h === 'ptnotimer'){ const P = ptGet(); if (P){ P.a = Object.assign({}, P.a, ptRead()); if (P.tm && now() > P.d + P.tm * 60e3) P.late = 1; if (P.tm) P.off = P.tm; P.tm = 0; ptPut(P); } render(); }
@@ -1908,7 +2128,7 @@ function classRun(m, root){
     else if (h === 'ft') practice('ft', b.dataset.t);
     else if (h === 'fohide'){ if (FO){ FO.x = 1; try { localStorage.setItem(WK, JSON.stringify(FO)); } catch {} } render(); const t = $('.hb-tile'); if (t) t.focus(); }
   });
-  root._hub = () => ({H, save, fresh, rvCount, rvBuild, dnum, ptPick, ptGet, mkInst, ptMark, sgOf, units, heatQ, ptCan, items, AS, FO, asProg, asCode});   // for tests
+  root._hub = () => ({H, save, fresh, msHas, plState, MS, plNext, plFocus, rvCount, rvBuild, dnum, ptPick, ptGet, mkInst, ptMark, sgOf, units, heatQ, ptCan, items, AS, FO, asProg, asCode});   // for tests
   // another tab of the hub saved: show its work here too (not while a problem or the first-visit form is open)
   const onStore = e => { if (!root.isConnected){ window.removeEventListener('storage', onStore); return; } if (e.key !== HKEY || view === 'run' || view === 'ptrun' || needFirst()) return; fresh(); render(); };
   window.addEventListener('storage', onStore);
@@ -2119,7 +2339,11 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-asr .pr-acts{margin:0}.hb-asr .pr-btn{padding:7px 12px;font-size:14px}.st-late{background:#fff1e0;color:#8a4b00}.hb-ok{color:#1c6b3a}
 .hb-fx{grid-template-columns:minmax(0,1fr) auto}.hb-fot{grid-template-columns:minmax(0,1fr) 0 auto}
 .hb-cert{display:grid;gap:10px}.hb-certbox{display:grid;gap:4px;justify-items:center;text-align:center;border:2px solid #1c6b3a;border-radius:14px;padding:16px;background:#f4fbf6}.hb-certn{font-size:20px}.hb-code{font-size:15px}.hb-code b{font:700 24px ui-monospace,Menlo,monospace;letter-spacing:.06em}
-.hb-ctxt{width:100%;font-size:14px;resize:vertical}`;
+.hb-ctxt{width:100%;font-size:14px;resize:vertical}
+.hb-plan,.hb-msnew{margin-bottom:14px;display:grid;gap:10px;border-color:#b9cbff;background:#f6f9ff}.hb-plon{gap:6px;padding-block:10px}.hb-plon .pr-acts{margin:0}.hb-plon .pr-btn{padding:7px 12px;font-size:14px}
+.hb-plan .pr-chip{min-height:44px}.hb-plan .pr-link,.hb-myh .pr-link{display:inline-block;min-height:32px;padding:4px 2px}.hb-said{background:#fff;border:1px solid #d5e0fb;border-radius:10px;padding:6px 10px}.hb-plan .pr-in{max-width:420px}
+.hb-msnew{border-color:#cde9d6;background:#f4fbf6}.hb-hab{display:flex;gap:10px;align-items:center;border:1px solid #dfe5ef;border-radius:12px;padding:8px 12px;background:#fff}.hb-hab.on .hb-ic{background:#e6f6ec;color:#1c6b3a}.hb-hab small{display:block;line-height:1.4}
+.hb-myh{display:grid;gap:10px}.hb-myl{margin-bottom:6px}`;
 
 
 /* Teacher side: build the practice set, share it as a link or a file */
