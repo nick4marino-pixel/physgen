@@ -881,7 +881,6 @@ function renderCfg(){
     h += S.presets.length ? `<div class="grid gap-2">${S.presets.map((p, i) => `<div class="card px-3 py-2 flex items-center gap-2"><div class="flex-1"><div class="font-semibold">${esc(p.name)}</div><div class="help">${p.starter ? 'Starter preset' : esc(new Date(p.saved).toLocaleString())} · ${esc(p.config.versions)} version${+p.config.versions === 1 ? '' : 's'}${modsOf(p.config).length ? ' + ' + modsOf(p.config).map(m => m.code).join(', ') : ''}${+p.config.target > 0 ? ' · ' + p.config.target + ' pts' : ''}</div></div><button class="btn sm" data-act="preset-load" data-i="${i}">Load</button><button class="btn icon ghost del-ico" data-act="preset-del" data-i="${i}" aria-label="Delete preset ${esc(p.name)}" title="Delete preset">${ico('trash', 15)}</button></div>`).join('')}</div>`
       : `<p class="help m-0">No presets yet.</p>`;
     h += `<button class="btn sm justify-self-start" data-act="preset-starters">Restore starter presets</button>`;
-    h += `<div class="card px-3 py-2 flex items-center gap-2"><div class="flex-1"><div class="font-semibold">My house style${S.house ? ' <span class="chip">saved</span>' : ''}</div><div class="help">Your usual look for new tests. It lives in Settings now.</div></div>${S.house ? '<button class="btn sm" data-act="house-apply">Apply</button>' : ''}<button class="btn sm" data-act="settings" data-page="tests" data-hl="house">Settings…</button></div>`;
   }
   $('#cfg-panel').innerHTML = h;
   if (tab === 'questions') pkDockWatch();
@@ -893,7 +892,7 @@ function lookHTML(){
   const sel = (path, val, opts, label) => `<label class="fld"><span class="fld-l">${label}</span>${CSEL(path, val, opts)}</label>`;
   const lk = p.look || '', bdmp = S.config.brainDump || {};
   const looks = LOOKS;
-  return `<div class="card"><div class="card-h py-2"><span>Overall look</span></div><div class="card-b grid gap-2">
+  return `<div class="card"><div class="card-h py-2"><span>Overall look</span><button class="btn sm" data-act="settings" data-page="house" title="Your usual look for new tests, in Settings">House style…</button></div><div class="card-b grid gap-2">
     <div class="grid gap-2">${looks.map(([k, n, d]) => `<button class="look-pick" data-act="apply-look" data-v="${k}" aria-pressed="${lk === k}"><b>${n}${lk === k ? ' ✓' : ''}</b><span class="help">${d}</span></button>`).join('')}</div>
     <p class="help m-0">Picking a look sets the font, header, section headings, answer blanks and work space together. You can still change any single setting below.</p>
     <label class="tog"><input type="checkbox" data-c="brainDump.on" data-kind="bool"${bdmp.on ? ' checked' : ''}>Add a “Brain Dump” box at the end</label>

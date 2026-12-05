@@ -8,6 +8,7 @@ const ST = {page:'account', q:'', narrowOpen:false, flash:''};
 const ST_IC = {
   account:['#0a84ff', '<path d="M7 18.5h10.5a4 4 0 00.6-7.95A6 6 0 006.4 9.1 4.7 4.7 0 007 18.5z"/>'],
   classes:['#30b04f', '<path d="M2.5 9L12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c0 1.4 2.5 2.8 5.5 2.8s5.5-1.4 5.5-2.8V11"/>'],
+  house:['#00a6a6', '<path d="M4 20c2.5 0 4-1.3 4-3.5a2.5 2.5 0 00-5 0c0 1.5-.5 2.5-1 3.5z"/><path d="M8.5 14.5L20 3l1 1L9.5 15.5"/>'],
   tests:['#ff9500', '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'],
   bank:['#af52de', '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/>'],
   symbols:['#ff2d55', '<path d="M5 4.5h9M5 4.5v14M5 11.5h6.5"/><path d="M14.5 14.5h5M17 14.5v5.5"/>'],
@@ -29,7 +30,7 @@ function stVal(k){
     if (k === 'rosters'){ const n = (S.rosters || []).length; return n ? `${n} class${n === 1 ? '' : 'es'}` : 'None yet'; }
     if (k === 'theme') return window.__theme ? THEME_L[window.__theme()] : '';
     if (k === 'simple') return S.ui.simple ? 'On' : 'Off';
-    if (k === 'house') return S.house ? 'Saved' : 'Not set';
+    if (k === 'house') return S.house ? 'Saved' : 'PhysGen’s';
     if (k === 'pv') return {test:'Just this test', master:'Master question'}[S.meta.pvSaveTo] || 'Ask each time';
     if (k === 'storage'){ const u = storageUsage(); return `${fmtKB(u.used)} used`; }
     if (k === 'backup'){ if (csOn()) return 'Synced'; const l = S.meta.lastBackup; return l ? 'Last ' + fmtDate(l) : 'Never'; }
@@ -51,8 +52,8 @@ function stPages(){
       ['Students', [['rosters', 'Classes and rosters', 'Student names for grading and bubble sheets', 'open', () => stAct('rosters'), 'roster students names classes sis'],
         ['student-site', 'Student site', 'One class link per course: open topics, help, test windows', 'open', () => stAct('student-site'), 'student site class link classroom']]],
       ['Equation sheets', [['refsheet', 'Reference sheet for each course', 'The equations each course gets on tests and practice', 'open', () => courseRefDialog(), 'reference equation formula sheet']]]]},
-    {k:'tests', name:'Tests and printing', sub:'House style and edits on the preview', groups:[
-      ['House style', [['house', 'My house style', 'Your usual look: fonts, header and logo, work boxes, spacing, margins and footer. New and reset tests start with it.', 'inline', null, 'house style look fonts header logo margins footer default']]],
+    {k:'house', name:'House style', sub:'Your usual look for tests: fonts, header and logo, work space, margins and footer. New and reset tests start with it.', groups:HS_GROUPS.map(([h, rows]) => [h, rows.map(r => ['hs-' + r[0], r[1], r[2] || '', 'inline', null, 'house style ' + (r[4] || '') + ' ' + r[1].toLowerCase()])])},
+    {k:'tests', name:'Tests and printing', sub:'Edits on the preview', groups:[
       ['Test preview', [['pv', 'When you edit a question on the preview', 'Change just the test, or the master question in your bank', 'inline', null, 'preview edit master question save']]]]},
     {k:'symbols', name:'Symbols', sub:'How variables look in solutions, answer keys, diagrams and student pages', groups:[
       ['', [['sym-intro', 'Your symbols', 'Type a symbol in LaTeX (v_i, F_f, \\Sigma F) or tap a common one. Leave a box empty to keep PhysGen’s. Students’ pages from your links use them too.', 'inline', null, 'symbols variables notation latex subscript']]],
@@ -98,7 +99,7 @@ function stInline(id){
   if (id.startsWith('nq-')){ const k = id.slice(3); return stSwitch(id, !q[k], k); }
   if (id === 'pv'){ const cur = S.meta.pvSaveTo || 'ask';
     return `<div class="st-seg" role="radiogroup" aria-label="When you edit a question on the preview">${[['ask', 'Ask me'], ['test', 'Just this test'], ['master', 'Master question']].map(([v, l]) => `<button role="radio" data-st-pv="${v}" aria-checked="${cur === v}">${l}</button>`).join('')}</div>`; }
-  if (id === 'house') return `<div class="st-btns"><button class="btn sm primary" data-st-house="save">${S.house ? 'Replace with this test’s look' : 'Save this test’s look'}</button>${S.house ? '<button class="btn sm" data-st-house="apply">Apply to this test</button><button class="btn sm danger" data-st-house="clear">Clear</button>' : ''}</div>`;
+  if (id.startsWith('hs-')) return hsCtl(id.slice(3));
   if (id === 'sym-intro') return SYM_STY ? '<div class="st-btns"><button class="btn sm" data-st-symreset="1">Go back to PhysGen’s symbols</button></div>' : '';
   if (id.startsWith('sym-g-')){ const g = id.slice(6), cur = (SYM_STY || {}).q || {};
     return `<div class="st-symgrid">${SYM_Q.filter(q => q.g === g).map(q => { const v = cur[q.k] || '';
@@ -117,7 +118,7 @@ const stSwitch = (id, on, label) => `<button class="st-sw" role="switch" aria-ch
 
 function stRowHTML(r, withPage){
   const [id, label, help, kind] = r, val = stVal(id === 'drive' ? '' : id), inl = kind === 'inline';
-  const right = inl && /^(simple|nq-)/.test(id) ? stInline(id) : '';
+  const right = inl && (/^(simple|nq-)/.test(id) || hsRight(id)) ? stInline(id) : '';
   const body = `<span class="st-rt"><b>${esc(label)}</b>${withPage ? `<small>${esc(withPage)}</small>` : help ? `<small>${esc(help)}</small>` : ''}</span>`;
   if (kind === 'inline' && !withPage){
     const below = right ? '' : stInline(id);
@@ -136,7 +137,7 @@ function stSideHTML(){
     return `<div class="st-grp">${pg.map(p => `<button class="st-cat" data-st-page="${p.k}">${stIcon(p.k)}<span class="st-rt"><b>${esc(p.name)}</b></span>${stChev}</button>`).join('')}${hits.map(({p, r}) => `<button class="st-cat" data-st-page="${p.k}" data-st-hl="${r[0]}">${stIcon(p.k)}<span class="st-rt"><b>${esc(r[1])}</b><small>${esc(r[1] === p.name ? r[2] || 'Settings' : p.name)}</small></span>${stChev}</button>`).join('')}</div>`;
   }
   const grp = ks => `<div class="st-grp">${ks.map(k => { const p = pages.find(x => x.k === k); return `<button class="st-cat" data-st-page="${k}" aria-current="${ST.page === k ? 'page' : 'false'}">${stIcon(k)}<span class="st-rt"><b>${esc(p.name)}</b></span>${k === 'account' ? `<span class="st-val">${esc(stVal('cloud'))}</span>` : ''}${k === 'backup' && backupState() === 'warn' ? '<span class="st-dot" title="Time to back up"></span>' : ''}${stChev}</button>`; }).join('')}</div>`;
-  return grp(['account']) + grp(['classes', 'tests', 'symbols', 'bank']) + grp(['look', 'notif']) + grp(['share', 'backup']) + grp(['help']);
+  return grp(['account']) + grp(['classes', 'tests', 'house', 'symbols', 'bank']) + grp(['look', 'notif']) + grp(['share', 'backup']) + grp(['help']);
 }
 function stPageHTML(){
   const p = stPages().find(x => x.k === ST.page) || stPages()[0];
@@ -203,6 +204,10 @@ function stInput(e){
 }
 function stChange(e){
   const t = e.target; if (!t || !t.dataset) return;
+  if ('stHbox' in t.dataset){ const k = t.value; if (BOX_PRESETS[k]){ const h = hsGet(); h.boxes = BOX_PRESETS[k].list(); hsSave(h, '[data-st-hbox]'); } return; }
+  if (t.dataset.stH){ const p = t.dataset.stH; return hsSet(p, HS_NUM.includes(p) ? +t.value : t.value, `[data-st-h="${p}"]`); }
+  if (t.id === 'st-hlogo'){ const f = t.files[0]; t.value = ''; if (!f) return; if (!f.type.startsWith('image/')) return toast('That file is not an image', 'error');
+    return readImage(f).then(url => hsSet('header.logo', url, '[data-st-hlogo="add"]')).catch(() => toast('Could not read that image', 'error')); }
   if (t.dataset.stSymq){ const k = t.dataset.stSymq; return stSymSave(o => { o.q[k] = t.value.trim(); }); }
   if (t.dataset.stSymr){ const i = t.dataset.stSymr, row = [...$$(`#settings-root [data-st-symr="${i}"]`)].map(x => x.value.trim());
     if (i === 'new'){ if (row[0] && row[1]) stSymSave(o => { o.r.push(row); }, '[data-st-symr="new"]'); return; }
@@ -222,9 +227,14 @@ function stClick(e){
   if (d.stSymreset) return stSymSave(o => { o.q = {}; o.r = []; });
   if (d.stPv){ S.meta.pvSaveTo = d.stPv === 'ask' ? '' : d.stPv; saveSoon(); return stRender(); }
   if (d.stHouse){ const a = {save:'house-save', apply:'house-apply', clear:'house-clear'}[d.stHouse]; if (a) stAct(a); return stRender(); }
+  if (d.stHseg) return hsSet(d.stHseg, d.v, `[data-st-hseg="${d.stHseg}"][data-v="${CSS.escape(d.v)}"]`);
+  if ('stHlook' in d) return hsLook(d.stHlook);
+  if (d.stHlogo === 'add'){ const f = $('#st-hlogo'); if (f) f.click(); return; }
+  if (d.stHlogo === 'remove') return hsSet('header.logo', '', '[data-st-hlogo="add"]');
   if (d.stSw){
     const id = d.stSw;
     if (id === 'simple'){ stAct('simple'); return stRender(); }
+    if (id.startsWith('hs:')) return hsSet(id.slice(3), t.getAttribute('aria-checked') !== 'true', `[data-st-sw="${CSS.escape(id)}"]`);
     if (id.startsWith('nq-')){
       const k = id.slice(3), q = Object.assign({}, S.meta.quiet), on = t.getAttribute('aria-checked') !== 'true';
       if (on) delete q[k]; else q[k] = true;
@@ -251,3 +261,117 @@ document.addEventListener('keydown', e => {
   else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
 });
 ACT.settings = b => openSettings(b && b.dataset && b.dataset.page, b && b.dataset && b.dataset.hl);
+
+/* ---------- House style: the teacher's usual look, edited right here ----------
+   S.house holds the HOUSE_KEYS parts of a test's settings. New and reset tests start with it (defaultConfig),
+   and "Apply to the open test" puts it on the test that's open now. A house style saved from a test by
+   earlier builds has the same shape, so it keeps working. */
+const HS_NUM = ['preview.scale'];
+const HS_OPT = {
+  font:() => Object.keys(FONTS).map(f => [f, f]),
+  scale:() => [85, 90, 95, 100, 105, 110, 115, 120, 125, 130, 140, 150].map(n => [n, n + '%']),
+  lh:() => [['1.25', 'Tight'], ['1.45', 'Normal'], ['1.65', 'Relaxed'], ['1.9', 'Double-ish']],
+  accent:() => Object.keys(ACCENTS).map(a => [a, a[0].toUpperCase() + a.slice(1)]),
+  header:() => [['lines', 'Name lines'], ['classic', 'Name line on top, centered title'], ['boxed', 'Boxed grid'], ['banner', 'Banner'], ['minimal', 'Minimal'], ['none', 'Title only']],
+  boxes:() => [...Object.keys(BOX_PRESETS).map(k => [k, BOX_PRESETS[k].name]), ...(hsBoxKey() === 'own' ? [['own', 'Your own boxes (from a test)']] : [])]
+};
+// [key, label, help, control, search words]. control: [kind, path, options], kind sel | seg | sw (on/off; '|inv' means on = false) | txt
+const HS_GROUPS = [
+  ['', [['status', 'Your house style', '', ['status'], 'save apply reset copy default']]],
+  ['Overall look', [['look', 'Start from a look', 'Sets the font, header, headings and work space together. You can still change each one below.', ['look'], 'polished teacher-made ap']]],
+  ['Text', [
+    ['font', 'Font', '', ['sel', 'preview.font', 'font'], 'typeface times'],
+    ['scale', 'Text size', '', ['sel', 'preview.scale', 'scale'], 'size bigger smaller'],
+    ['lh', 'Line spacing', '', ['sel', 'preview.lineHeight', 'lh'], 'line height double'],
+    ['accent', 'Accent color', '', ['sel', 'preview.accent', 'accent'], 'color colour'],
+    ['contrast', 'High contrast (all black)', '', ['sw', 'preview.contrast'], 'black ink copier'],
+    ['figbw', 'Diagrams in black and white', 'Cleaner on a school copier', ['sw', 'preview.figBW'], 'diagram figure gray copier']]],
+  ['Header', [
+    ['header', 'Student header', '', ['sel', 'preview.header', 'header'], 'name date period'],
+    ['headrule', 'Line under the header', '', ['sw', 'preview.headRule|on'], 'rule line'],
+    ['logo', 'School logo', '', ['logo'], 'logo image school picture']]],
+  ['Sections and questions', [
+    ['secstyle', 'Section headings', '', ['sel', 'preview.secStyle', [['line', 'Underlined'], ['none', 'Plain, no line'], ['bar', 'Shaded bar'], ['box', 'Boxed'], ['thick', 'Thick rule']]], 'part heading'],
+    ['seccolor', 'Heading color', '', ['seg', 'preview.secColor', [['accent', 'Accent'], ['black', 'Black']]], 'color'],
+    ['secalign', 'Title and heading position', '', ['seg', 'preview.secAlign', [['left', 'Left'], ['center', 'Centered']]], 'center align'],
+    ['secinst', 'Section instructions', '', ['seg', 'preview.secInst', [['italic', 'Italic'], ['normal', 'Plain'], ['hide', 'Hidden']]], 'directions'],
+    ['qrule', 'Between questions', '', ['seg', 'preview.qRule', [['none', 'Nothing'], ['line', 'Thin line'], ['dotted', 'Dotted line']]], 'divider rule'],
+    ['qnum', 'Question numbers', '', ['sel', 'preview.qNum', [['dot', '1.'], ['paren', '1)'], ['q', 'Q1'], ['circle', '① circled'], ['bold', '1 (large)']]], 'number']]],
+  ['Page', [
+    ['paper', 'Paper', '', ['seg', 'preview.paper', [['letter', 'Letter'], ['a4', 'A4']]], 'size a4 letter'],
+    ['orient', 'Orientation', '', ['seg', 'preview.orientation', [['portrait', 'Portrait'], ['landscape', 'Landscape']]], 'landscape portrait'],
+    ['margins', 'Page margins', '', ['seg', 'layout.margins', [['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']]], 'margin'],
+    ['spacing', 'Spacing', 'The gap between questions and the height of work boxes', ['seg', 'layout.spacing', [['compact', 'Compact'], ['normal', 'Normal'], ['spacious', 'Spacious']]], 'gap room'],
+    ['breaks', 'Page breaks', '', ['sel', 'layout.pageBreak', [['auto', 'Never split a question'], ['section', 'Each section on a new page'], ['question', 'One question per page']]], 'page break new page']]],
+  ['Work space under problems', [
+    ['wsmode', 'Work space', '', ['seg', 'wspace.mode', [['boxes', 'Work boxes'], ['blank', 'Blank space']]], 'boxes blank room work'],
+    ['boxes', 'Work boxes', 'A question can still pick its own in its editor', ['boxes'], 'guess given unknown equation boxes'],
+    ['wssize', 'Height of the blank space', '', ['sel', 'wspace.size', () => BLANK_SIZES.filter(o => o[0] !== 'custom')], 'height inches'],
+    ['wsall', 'Blank space under every question type', 'Short answer keeps its answer lines too', ['sw', 'wspace.all'], 'all questions'],
+    ['bg', 'Background', '', ['bg'], 'grid ruled lines graph'],
+    ['multi', 'Multi-part problems', '', ['sel', 'layout.multipart', [['combined', 'All parts, then the work space'], ['split', 'Work space after each part']]], 'parts']]],
+  ['What students see', [
+    ['qpts', 'Points for each question', '', ['sw', 'vis.qPoints'], 'points score'],
+    ['tpts', 'Total test points', '', ['sw', 'vis.totalPoints'], 'points total'],
+    ['ver', 'Test version letter', '', ['sw', 'vis.version'], 'version letter'],
+    ['verat', 'Where the version letter goes', '', ['sel', 'vis.verAt', [['last', 'Small, bottom left of the last page'], ['foot', 'In the footer of every page'], ['title', 'In the title and every footer']]], 'version hidden'],
+    ['anslines', 'Answer line after each part of a calculation', '', ['sw', 'vis.ansLines'], 'answer line']]],
+  ['Footer', [
+    ['foot', 'Footer on every page', '', ['sw', 'footer.show|on'], 'footer bottom'],
+    ['foottext', 'Footer text', 'Printed after the test title and version', ['txt', 'footer.text', 'e.g. Turn over · Good luck!'], 'footer words'],
+    ['pagenum', 'Page numbers', '', ['sw', 'footer.pageNumbers|on'], 'page numbers']]],
+  ['Answer keys', [
+    ['keytable', 'Compact key (one table of answers)', 'Off: the key looks like the test, with each answer in its box', ['sw', 'keyStyle|table'], 'key rubric table'],
+    ['keydet', 'Given values and formulas in the compact key', '', ['sw', 'keyDetails'], 'key details givens']]]
+];
+const HS_BY = Object.fromEntries(HS_GROUPS.flatMap(([, rows]) => rows.map(r => [r[0], r])));
+const hsRight = id => /^hs-/.test(id) && ['sel', 'seg', 'sw'].includes(((HS_BY[id.slice(3)] || [])[3] || [])[0]);
+// The full house style: PhysGen's defaults with the saved house style on top
+function hsGet(){
+  const base = {preview:defaultPreview(), layout:defaultLayout(), vis:defaultVis(), boxes:BOX_PRESETS.guess.list(), wspace:{mode:'boxes', size:'2', bg:'blank'}, footer:{show:true, text:'', pageNumbers:true}, header:{fields:DEFAULT_FIELDS(), logo:'', logoSize:'medium'}, keyDetails:false, keyStyle:''};
+  return deepMerge(base, S.house || {});
+}
+function hsSave(h, focusSel){
+  const o = {}; HOUSE_KEYS.forEach(k => { if (h[k] !== undefined) o[k] = clone(h[k]); });
+  S.house = o; saveSoon(); stRender();
+  const b = focusSel && $('#settings-root ' + focusSel); if (b) b.focus();
+}
+function hsSet(path, v, focusSel){
+  const h = hsGet(), [p, on] = path.split('|');
+  // a switch stored as words: 'x|on' is true/false (the header line: 'on'/'off'), 'keyStyle|table' is 'table'/''
+  if (on === 'on') v = p === 'preview.headRule' ? (v ? 'on' : 'off') : !!v;
+  else if (on != null) v = v ? on : '';
+  setPath(h, p, v);
+  hsSave(h, focusSel);
+}
+function hsLook(look){
+  const h = hsGet(), keep = {scale:h.preview.scale, paper:h.preview.paper, orientation:h.preview.orientation};
+  lookSet(h, look);
+  Object.assign(h.preview, keep); hsSave(h, `[data-st-hlook="${look}"]`);
+}
+function hsBoxKey(){ const b = JSON.stringify(hsGet().boxes || []); return Object.keys(BOX_PRESETS).find(k => JSON.stringify(BOX_PRESETS[k].list()) === b) || 'own'; }
+function hsCtl(k){
+  const r = HS_BY[k]; if (!r) return '';
+  const h = hsGet(), [kind, path, opt] = r[3], val = path ? getPath(h, path.split('|')[0]) : undefined, ws = h.wspace || {};
+  const off = msg => `<span class="st-val">${msg}</span>`;
+  if (kind === 'status') return `<div class="st-hs"><p class="help m-0">${S.house ? 'Saved. New and reset tests start with your house style. A test that’s already open keeps its own look until you apply it.' : 'You’re using PhysGen’s look. Change anything on this page, or copy the look of the test that’s open, and new tests will start with it.'}</p>
+    <div class="st-btns"><button class="btn sm" data-st-house="save">Copy the open test’s look</button>${S.house ? '<button class="btn sm primary" data-st-house="apply">Apply to the open test</button><button class="btn sm danger" data-st-house="clear">Go back to PhysGen’s look</button>' : ''}</div></div>`;
+  if (kind === 'look'){ const cur = h.preview.look || '';
+    return `<div class="st-seg" role="radiogroup" aria-label="Start from a look">${LOOKS.map(([v, l]) => `<button role="radio" data-st-hlook="${v}" aria-checked="${cur === v}">${l}</button>`).join('')}</div>`; }
+  if (kind === 'logo') return `<div class="st-btns st-hlogo">${h.header.logo ? `<img src="${esc(h.header.logo)}" alt="Your logo" style="height:36px;max-width:160px;object-fit:contain">` : ''}<button class="btn sm" data-st-hlogo="add">${h.header.logo ? 'Replace logo…' : 'Add a logo…'}</button>${h.header.logo ? `<select class="inp" data-st-h="header.logoSize" aria-label="Logo size" style="width:auto">${[['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']].map(([v, l]) => `<option value="${v}"${(h.header.logoSize || 'medium') === v ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm danger" data-st-hlogo="remove">Remove</button>` : ''}<input type="file" id="st-hlogo" accept="image/*" hidden></div>`;
+  if (kind === 'boxes'){ if (ws.mode === 'blank') return off('Off with blank space');
+    const cur = hsBoxKey(); return `<select class="inp" data-st-hbox aria-label="Work boxes">${HS_OPT.boxes().map(([v, l]) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`; }
+  if (kind === 'bg'){ const p = ws.mode === 'blank' ? 'wspace.bg' : 'layout.guessBg', v = getPath(h, p) || (ws.mode === 'blank' ? 'blank' : 'grid');
+    return `<div class="st-seg" role="radiogroup" aria-label="Background">${[['grid', 'Grid'], ['ruled', 'Ruled'], ['blank', 'Blank']].map(([x, l]) => `<button role="radio" data-st-hseg="${p}" data-v="${x}" aria-checked="${v === x}">${l}</button>`).join('')}</div>`; }
+  if ((k === 'wssize' || k === 'wsall') && ws.mode !== 'blank') return off('Only with blank space');
+  if (k === 'keydet' && h.keyStyle !== 'table') return off('Only with the compact key');
+  if (k === 'verat' && !h.vis.version) return off('Letter is hidden');
+  if (kind === 'sw'){ const [p, on] = path.split('|'), v = getPath(h, p), isOn = on ? (on === 'on' ? v !== false && v !== 'off' : v === on) : !!v;
+    return stSwitch('hs:' + path, isOn, r[1]); }
+  const opts = kind !== 'sel' && kind !== 'seg' ? [] : typeof opt === 'function' ? opt() : typeof opt === 'string' ? HS_OPT[opt]() : opt;
+  if (kind === 'sel'){ const cur = String(val ?? (k === 'wssize' ? '2' : ''));
+    return `<select class="inp" data-st-h="${path}" aria-label="${esc(r[1])}">${opts.map(([v, l]) => `<option value="${esc(v)}"${cur === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`; }
+  if (kind === 'seg') return `<div class="st-seg" role="radiogroup" aria-label="${esc(r[1])}">${opts.map(([v, l]) => `<button role="radio" data-st-hseg="${path}" data-v="${esc(v)}" aria-checked="${String(val ?? opts[0][0]) === String(v)}">${esc(l)}</button>`).join('')}</div>`;
+  if (kind === 'txt') return `<input class="inp" data-st-h="${path}" value="${esc(val || '')}" placeholder="${esc(opt || '')}" maxlength="120" aria-label="${esc(r[1])}">`;
+  return '';
+}

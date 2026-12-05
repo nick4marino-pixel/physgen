@@ -194,9 +194,9 @@ function lookSections(look){
     else if (look !== 'ap' && kind === 'open') s.newPage = false;
   });
 }
-ACT['apply-look'] = b => {
-  const look = b.dataset.v || '', c = S.config;
-  c.layout = c.layout || defaultLayout();
+// Put a named look on a test's settings, or on the house style (Settings → House style), which has no ref or sections
+function lookSet(c, look){
+  c.layout = c.layout || defaultLayout(); c.vis = c.vis || defaultVis(); c.preview = c.preview || defaultPreview();
   if (look === 'teacher'){
     Object.assign(c.preview, {font:'Times New Roman', accent:'ink', header:'classic', headRule:'off', secStyle:'none', secColor:'black', secAlign:'left', secInst:'italic', qNum:'dot', qRule:'none', look:'teacher'});
     c.vis.qPoints = false;
@@ -216,6 +216,10 @@ ACT['apply-look'] = b => {
     if (c.ref && c.ref.position === 'separate') c.ref.position = 'end';
   }
   if (c.wspace && c.wspace.mode === 'blank') c.wspace = Object.assign({}, c.wspace, {mode:'boxes'}); // a look sets the work boxes, so show them
+}
+ACT['apply-look'] = b => {
+  const look = b.dataset.v || '', c = S.config;
+  lookSet(c, look);
   lookSections(look);
   if (look === 'teacher' && !c.brainDump) c.brainDump = {on:false, title:'Brain Dump', text:BRAIN_DEFAULT};
   afterCfgChange(true);
