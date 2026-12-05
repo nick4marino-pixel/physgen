@@ -237,7 +237,7 @@ Object.assign(ACT, {
 /* ---------- Department sharing: questions (and a test) with a colleague, by link or file ----------
    Each teacher keeps their own copy. A question you get remembers who shared it and what it said then (q.from),
    so when they share again EZA Physics can tell whose side changed. Nothing of yours is replaced without asking. */
-const SHARE_SITE = 'https://nick4marino-pixel.github.io/physgen/';
+const SHARE_SITE = 'https://website.eza-physics.workers.dev/physgen/';
 const shareBase = () => siteURL() || SHARE_SITE;
 const SHARE_SKIP = ['retired', 'draft', 'stats', 'usedIn', 'favorite', 'heatLock', 'importedFrom', 'from'];
 function shareClean(q){ const c = clone(q); SHARE_SKIP.forEach(k => delete c[k]); return c; }

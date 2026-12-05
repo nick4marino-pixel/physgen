@@ -3840,8 +3840,20 @@ body[data-ws]:not([data-ws="home"]) #backup-banner:not(.danger){display:none!imp
 .dv-gh{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 12px 0}
 .dv-rail .dv-gh:first-child{padding-top:0}
 #data-side .dv-seg button.dv-empty{color:var(--muted)}
+/* Moving to the EZA address (move.js) */
+#pg-move-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;background:#f5f0fd;border-bottom:1px solid #dccdf3;color:#2c1d47;font-size:14px}
+#pg-move-banner span{flex:1 1 320px}
+html.dk #pg-move-banner{background:#251d33;border-color:#3d3150;color:#eee8f8}
+.pgm-go,#pg-move-banner button,#pg-move-root button{display:inline-flex;align-items:center;min-height:36px;padding:0 16px;border-radius:999px;border:1px solid var(--line,#d6dbe4);background:var(--panel,#fff);color:var(--ink,#1d1d1f);font:600 14px var(--sf,system-ui),sans-serif;cursor:pointer;text-decoration:none}
+#pg-move-banner .pgm-go,#pg-move-root .pgm-go{background:#614099;border-color:#614099;color:#fff}
+#pg-move-root{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#f5f0fd;padding:16px}
+#pg-move-root .pgm-card{max-width:460px;width:100%;background:#fff;border-radius:18px;padding:24px;box-shadow:0 12px 40px rgba(0,0,0,.12);display:grid;gap:10px;color:#1d1d1f}
+#pg-move-root h1{font:700 22px Montserrat,var(--sf,system-ui),sans-serif;margin:6px 0 0}#pg-move-root p{margin:0;line-height:1.5}
+.pgm-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+@media print{#pg-move-banner{display:none!important}}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
+<script>(function(){try{if(location.origin==="https://nick4marino-pixel.github.io"&&!location.hash&&!/[?&]stay\b/.test(location.search)&&localStorage.getItem("pg-moved-to"))location.replace("https://website.eza-physics.workers.dev/physgen/"+location.search)}catch(e){}})();</script>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',!/^#(practice|race|class)=/.test(location.hash)&&(t==='dark'||(t==='auto'&&!!m&&m.matches)))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t};if(!window.__noGate&&!/^#(practice|race|class)=/.test(location.hash)&&!/(^|\.)(claude\.ai|claude\.site|claudeusercontent\.com)$/.test(location.hostname))document.documentElement.classList.add('gate-on')})()</script>
 </head>
 <body>

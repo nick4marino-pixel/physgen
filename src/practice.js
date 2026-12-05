@@ -3058,7 +3058,7 @@ function practiceFileHTML(data){
 function siteURL(){
   const h = location.href.split('#')[0];
   if (/^https?:/.test(h) && !/claude\.(ai|site)|claudeusercontent|anthropic/.test(location.hostname)) return h;
-  return S.meta.siteUrl || 'https://nick4marino-pixel.github.io/physgen/';
+  return S.meta.siteUrl || 'https://website.eza-physics.workers.dev/physgen/';
 }
 async function practiceDialog(units, edit){
   if (S.dirty) regen();
