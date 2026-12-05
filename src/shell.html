@@ -3597,6 +3597,10 @@ html.dk #toolbar{background:rgba(28,28,30,.97)!important}
 html.dk .gm-edbar{background:rgba(20,20,22,.97)}
 .menu-pop,.dgm{-webkit-backdrop-filter:none;backdrop-filter:none;background:#fff}
 html.dk .menu-pop,html.dk .dgm{background:#28282a}
+/* The game board's 25 tiles, team cards and mode cards blurred the board behind each one, redrawn on every click:
+   on its dark, smooth background the plain see-through fill looks the same */
+.gp-tile,.gp-team,.gm-mode,.pk-dock,.toast{-webkit-backdrop-filter:none;backdrop-filter:none}
+.gp-m-relay>.rl-panel{-webkit-backdrop-filter:none;backdrop-filter:none}
 /* Switching sections answers at once: a short, light fade instead of a slow fade from blank */
 body>main:not([hidden]){animation:ws-quick .14s ease-out}
 .ws-in{animation:ws-quick .14s ease-out}

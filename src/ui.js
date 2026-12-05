@@ -1061,7 +1061,10 @@ function markTallForPrint(){
       const had = paper.classList.contains('sheet'); paper.classList.add('sheet', 'measuring');
       const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;top:0;left:0;height:calc(var(--ph) - var(--pm) * 2 - .15in)';
       paper.appendChild(probe); const H = probe.offsetHeight; paper.removeChild(probe);
-      if (H > 150) $$('.q', paper).forEach(q => { const h = q.getBoundingClientRect().height; if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) { q.classList.add('q-tall'); const p0 = q.querySelector(':scope > .q-body > .qpart'); if (p0 && p0.getBoundingClientRect().bottom - q.getBoundingClientRect().top > H - 12) q.classList.add('q-free0'); } }); // a multi-part problem over half a page may break between parts, as on the preview
+      // a multi-part problem over half a page may break between parts, as on the preview. Every size is read before any class is added
+      // (the classes only change where pages break, not the layout on screen), so the page is laid out once, not once per problem.
+      if (H > 150) $$('.q', paper).map(q => { const r = q.getBoundingClientRect(), p0 = q.querySelector(':scope > .q-body > .qpart'); return {q, h:r.height, top:r.top, p0b:p0 ? p0.getBoundingClientRect().bottom : null}; })
+        .forEach(({q, h, top, p0b}) => { if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) { q.classList.add('q-tall'); if (p0b != null && p0b - top > H - 12) q.classList.add('q-free0'); } });
       const q1 = H > 150 && paper.parentElement === root && paper.querySelector('.q'); if (q1 && !q1.classList.contains('q-tall') && splitQ(q1, H)) split.push(paper); // its first problem may start on page 1 (splitTallForPrint)
       paper.classList.remove('measuring'); if (!had) paper.classList.remove('sheet'); });
     split.forEach(splitTallForPrint);
@@ -1109,23 +1112,26 @@ function markCopyStarts(root){
     const own = `pv-${paper.dataset.pg}`, name = own + '-1', els = [...paper.querySelectorAll('*')];
     els.forEach((e, i) => { e.dataset.cpi = i; });
     const pick = c => paper.querySelector(`[data-cpi="${c.dataset.cpi}"]`), m = pageColumns(paper);
+    // the changes to the real copy wait until the clone is fully read: a change between two reads makes the browser lay out the page again
+    const W = [], later = fn => W.push(fn);
     try { if (!m) return;
       const {copy, cols} = m;
       if ([...copy.children].every(c => { const k = cols(c); return !k || Math.max(...k) < 1; })){ paper.style.page = name; return; } // the whole copy fits on one page
       const mark = el => { for (const c of el.children){
         const k = /absolute|fixed/.test(getComputedStyle(c).position) ? null : cols(c); if (!k) continue;
-        if (Math.max(...k) < 1){ pick(c).style.page = name; continue; }
+        if (Math.max(...k) < 1){ later(() => { pick(c).style.page = name; }); continue; }
         if (Math.min(...k) < 1){ // runs onto page 2
           if (c.classList.contains('sec-cols')){ const on1 = [...c.children].filter(q => { const kq = cols(q); return kq && Math.max(...kq) < 1; });
-            const real = pick(c); if (on1.length){ const part = real.cloneNode(false); part.removeAttribute('data-cpi'); part.style.page = name; on1.forEach(q => part.appendChild(pick(q))); real.before(part); }
-            const nx = real.firstElementChild; if (nx) nx.style.marginTop = '0'; return; }
+            later(() => { const real = pick(c); if (on1.length){ const part = real.cloneNode(false); part.removeAttribute('data-cpi'); part.style.page = name; on1.forEach(q => part.appendChild(pick(q))); real.before(part); }
+            const nx = real.firstElementChild; if (nx) nx.style.marginTop = '0'; }); return; }
           if (/^(block|flow-root|list-item)$/.test(getComputedStyle(c).display)){ mark(c); return; }
-          pick(c).style.page = name; rest(c); return; } // a question is a flex box, whose page name comes from its first item (the number), not from the pieces of its body; left unnamed it forces a break before it and page 1 holds only the header. Name the whole box, and give what goes on to page 2 the copy's own name back
-        pick(c).style.marginTop = '0'; return; } }; // the page breaks before c: like a natural break, no gap at the top of page 2
+          later(() => { pick(c).style.page = name; }); rest(c); return; } // a question is a flex box, whose page name comes from its first item (the number), not from the pieces of its body; left unnamed it forces a break before it and page 1 holds only the header. Name the whole box, and give what goes on to page 2 the copy's own name back
+        later(() => { pick(c).style.marginTop = '0'; }); return; } }; // the page breaks before c: like a natural break, no gap at the top of page 2
       const rest = el => { for (const c of el.children){ const k = /absolute|fixed/.test(getComputedStyle(c).position) ? null : cols(c); if (!k) continue;
-        if (Math.min(...k) >= 1) pick(c).style.page = own;
-        else if (Math.max(...k) >= 1){ if ([...c.children].some(x => { const kx = cols(x); return kx && Math.max(...kx) >= 1; })) rest(c); else pick(c).style.alignSelf = 'flex-start'; } } }; // the question number, stretched to the question's height, would carry page 1's name onto page 2
+        if (Math.min(...k) >= 1) later(() => { pick(c).style.page = own; });
+        else if (Math.max(...k) >= 1){ if ([...c.children].some(x => { const kx = cols(x); return kx && Math.max(...kx) >= 1; })) rest(c); else later(() => { pick(c).style.alignSelf = 'flex-start'; }); } } }; // the question number, stretched to the question's height, would carry page 1's name onto page 2
       mark(copy);
+      W.forEach(fn => fn());
     } finally { if (m) m.copy.remove(); els.forEach(e => { delete e.dataset.cpi; }); }
   });
 }
@@ -1184,6 +1190,8 @@ function printedPages(paper){
 function pinPageBreaks(paper){
   const els = [...paper.querySelectorAll('*')]; els.forEach((e, i) => { e.dataset.bpi = i; });
   const m = pageColumns(paper, 2);
+  // the classes go on the real copy only once the clone is fully read (a change between two reads lays the page out again)
+  const W = [];
   try { if (!m) return 0;
     const pick = c => c.dataset.bpi == null ? null : paper.querySelector(`[data-bpi="${c.dataset.bpi}"]`);
     const flow = c => { const cs = getComputedStyle(c); return /^(block|flow-root|list-item|table|table-row-group)$/.test(cs.display) && cs.columnCount === 'auto' && cs.columnWidth === 'auto' && !c.classList.contains('sec-cols'); };
@@ -1192,7 +1200,7 @@ function pinPageBreaks(paper){
     // margins that collapse into the top of a pinned piece (its first child's, that child's first child's, ...) go to 0
     // (.pbrk-in), or a question that just fit the measured page would be pushed down and split in print.
     const lead = c => { for (let e = c; ; ){ const cs = getComputedStyle(e); if (parseFloat(cs.paddingTop) || parseFloat(cs.borderTopWidth) || !flow(e)) return;
-      e = [...e.children].find(x => !skip(x) && getComputedStyle(x).display !== 'none'); if (!e) return; const r = pick(e); if (r) r.classList.add('pbrk-in'); } };
+      e = [...e.children].find(x => !skip(x) && getComputedStyle(x).display !== 'none'); if (!e) return; const r = pick(e); if (r) W.push(() => r.classList.add('pbrk-in')); } };
     // Something that must not start a page (the version letter after the last question) goes over with the piece before it,
     // when that piece shares its page with something else; otherwise it gets the break itself.
     const withPrev = (c, col) => { const s = c.previousElementSibling; if (!s || skip(s) || !flow(s)) return null;
@@ -1201,10 +1209,11 @@ function pinPageBreaks(paper){
     const pin = el => { let prev = null;
       for (const c of el.children){ if (skip(c)) continue;
         const k = m.cols(c); if (!k) continue; const lo = Math.min(...k), hi = Math.max(...k);
-        if (prev != null && lo > prev){ const r0 = /^T(HEAD|BODY|FOOT)$/.test(c.tagName) && [...c.rows].find(x => !x.classList.contains('pmeas-rep')), t = (getComputedStyle(c).breakBefore === 'avoid' && withPrev(c, prev)) || r0 || c, r = pick(t); if (r){ r.classList.add('pbrk'); lead(t); } } // a row group breaks before its first row
+        if (prev != null && lo > prev){ const r0 = /^T(HEAD|BODY|FOOT)$/.test(c.tagName) && [...c.rows].find(x => !x.classList.contains('pmeas-rep')), t = (getComputedStyle(c).breakBefore === 'avoid' && withPrev(c, prev)) || r0 || c, r = pick(t); if (r){ W.push(() => r.classList.add('pbrk')); lead(t); } } // a row group breaks before its first row
         if (hi > lo && flow(c)) pin(c);
         prev = hi; } };
     pin(m.copy);
+    W.forEach(fn => fn());
   } finally { if (m) m.copy.remove(); els.forEach(e => { delete e.dataset.bpi; }); }
   return printedPages(paper); // counted again with the breaks in place, at the page's full height, as the printer lays it out
 }

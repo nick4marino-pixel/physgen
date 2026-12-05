@@ -271,7 +271,7 @@ const BUS_STU_CSS = `
 .br-wait{text-align:center;padding:28px 16px}
 .br-wait h2{margin:10px 0 6px;font-size:24px}
 .br-mem{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}.br-mem span{padding:4px 10px;border-radius:99px;background:#eef1f6;font-size:14px}
-.br-pause{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(10,18,32,.72);backdrop-filter:blur(3px);color:#fff;text-align:center;font:700 28px Inter,system-ui,sans-serif}
+.br-pause{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(10,18,32,.8);color:#fff;text-align:center;font:700 28px Inter,system-ui,sans-serif}
 .br-pause small{display:block;font:500 16px Inter,system-ui,sans-serif;color:#c7d1df;margin-top:6px}
 .br-end{text-align:center}.br-end h2{font-size:28px;margin:8px 0}
 .br-tab{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px;text-align:left}.br-tab td,.br-tab th{padding:8px 10px;border-bottom:1px solid #e6eaf2}

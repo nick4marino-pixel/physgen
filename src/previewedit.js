@@ -165,9 +165,11 @@ function wbDecorate(wrap){
     const tl = b.querySelector(':scope > .wb-tools'); if (tl && b.classList.contains('k-forces') && !tl.querySelector('[data-act=fc-row]')){ const n = $$('.fchart tbody tr:not(.fc-sum)', b).length;
       tl.insertAdjacentHTML('afterbegin', `<button class="wb-tb wb-row" data-act="fc-row" data-d="-1"${n <= 1 ? ' disabled' : ''} title="Remove the last force row" aria-label="One fewer force row">− Row</button><button class="wb-tb wb-row" data-act="fc-row" data-d="1"${n >= FC_MAX_ROWS ? ' disabled' : ''} title="Add a row for another force" aria-label="One more force row">+ Row</button>`); }
   });
-  $$('.q[data-qid] .wbox[data-bk]', wrap).filter(live).forEach(b => {
-    if (b.querySelector(':scope > .wb-rs')) return;
-    const lab = (b.querySelector('.g-lab') || {}).textContent || 'work', h = wbIn(b), g = b.parentElement, pct = g && g.clientWidth ? Math.round(b.offsetWidth / g.clientWidth * 100) : 100;
+  // Measure every box first, then add the handles: a size read between two writes makes the browser lay the page out again each time
+  $$('.q[data-qid] .wbox[data-bk]', wrap).filter(live).filter(b => !b.querySelector(':scope > .wb-rs')).map(b => {
+    const g = b.parentElement; return {b, h:wbIn(b), pct:g && g.clientWidth ? Math.round(b.offsetWidth / g.clientWidth * 100) : 100};
+  }).forEach(({b, h, pct}) => {
+    const lab = (b.querySelector('.g-lab') || {}).textContent || 'work';
     b.insertAdjacentHTML('beforeend', `<span class="wb-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Height of the ${esc(lab.trim())} box" aria-valuemin="0.3" aria-valuemax="9" aria-valuenow="${h.toFixed(1)}" aria-valuetext="${h.toFixed(1)} inches" title="Drag to resize. Double-click to reset."></span><span class="wb-rw" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Width of the ${esc(lab.trim())} box" aria-valuemin="10" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${pct} percent of the row" title="Drag to change the width. Double-click to reset."></span>`);
   });
   wsDecorate(wrap);
@@ -183,8 +185,11 @@ function wsDecorate(wrap){
     const body = $('.q-body', q); if (!body) return;
     if (!$('.wbox-grid:not(.wb-empty)', q) && !$('.wspace', q) && !$('.workspace', q)){ const it = wbInst(q.dataset.qid), x = it && it.blank ? it.blank.x || 0 : 0; // a spot to click or drag space out of
       body.insertAdjacentHTML('beforeend', `<div class="wspace ws-0 ws-new" data-ws="q"${x ? ` data-x="${x}"` : ''} style="height:0in"></div>`); }
-    $$('.wspace[data-ws]', q).forEach(w => { if (w.querySelector(':scope > .ws-rs')) return; const h = wsInch(w), part = w.dataset.ws !== 'q' ? ($('.pl', w.closest('.qpart') || q) || {}).textContent || '' : '';
-      w.insertAdjacentHTML('beforeend', `<span class="ws-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Blank work space${part ? ` for part ${esc(part.replace(/\)$/, ''))}` : ''}" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${h}" aria-valuetext="${wsTxt(h)}" title="${w.classList.contains('ws-new') ? 'Click to add blank space under this question, or drag down for more' : 'Drag for more or less blank space. Double-click to reset.'}">${w.classList.contains('ws-new') ? '+ Work space' : ''}</span>`); });
+  });
+  // then measure every work space, then add the handles (all reads before the writes, so the page is laid out once)
+  $$('.q.pv-q[data-qid]', wrap).filter(el => !el.classList.contains('pv-editing')).flatMap(q => $$('.wspace[data-ws]', q).filter(w => !w.querySelector(':scope > .ws-rs')).map(w => ({q, w, h:wsInch(w)}))).forEach(({q, w, h}) => {
+    const part = w.dataset.ws !== 'q' ? ($('.pl', w.closest('.qpart') || q) || {}).textContent || '' : '';
+    w.insertAdjacentHTML('beforeend', `<span class="ws-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Blank work space${part ? ` for part ${esc(part.replace(/\)$/, ''))}` : ''}" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${h}" aria-valuetext="${wsTxt(h)}" title="${w.classList.contains('ws-new') ? 'Click to add blank space under this question, or drag down for more' : 'Drag for more or less blank space. Double-click to reset.'}">${w.classList.contains('ws-new') ? '+ Work space' : ''}</span>`);
   });
 }
 function wsSet(id, k, inches){

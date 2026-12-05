@@ -3597,6 +3597,10 @@ html.dk #toolbar{background:rgba(28,28,30,.97)!important}
 html.dk .gm-edbar{background:rgba(20,20,22,.97)}
 .menu-pop,.dgm{-webkit-backdrop-filter:none;backdrop-filter:none;background:#fff}
 html.dk .menu-pop,html.dk .dgm{background:#28282a}
+/* The game board's 25 tiles, team cards and mode cards blurred the board behind each one, redrawn on every click:
+   on its dark, smooth background the plain see-through fill looks the same */
+.gp-tile,.gp-team,.gm-mode,.pk-dock,.toast{-webkit-backdrop-filter:none;backdrop-filter:none}
+.gp-m-relay>.rl-panel{-webkit-backdrop-filter:none;backdrop-filter:none}
 /* Switching sections answers at once: a short, light fade instead of a slow fade from blank */
 body>main:not([hidden]){animation:ws-quick .14s ease-out}
 .ws-in{animation:ws-quick .14s ease-out}
@@ -14465,7 +14469,10 @@ function markTallForPrint(){
       const had = paper.classList.contains('sheet'); paper.classList.add('sheet', 'measuring');
       const probe = document.createElement('div'); probe.style.cssText = 'position:absolute;visibility:hidden;width:1px;top:0;left:0;height:calc(var(--ph) - var(--pm) * 2 - .15in)';
       paper.appendChild(probe); const H = probe.offsetHeight; paper.removeChild(probe);
-      if (H > 150) $$('.q', paper).forEach(q => { const h = q.getBoundingClientRect().height; if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) { q.classList.add('q-tall'); const p0 = q.querySelector(':scope > .q-body > .qpart'); if (p0 && p0.getBoundingClientRect().bottom - q.getBoundingClientRect().top > H - 12) q.classList.add('q-free0'); } }); // a multi-part problem over half a page may break between parts, as on the preview
+      // a multi-part problem over half a page may break between parts, as on the preview. Every size is read before any class is added
+      // (the classes only change where pages break, not the layout on screen), so the page is laid out once, not once per problem.
+      if (H > 150) $$('.q', paper).map(q => { const r = q.getBoundingClientRect(), p0 = q.querySelector(':scope > .q-body > .qpart'); return {q, h:r.height, top:r.top, p0b:p0 ? p0.getBoundingClientRect().bottom : null}; })
+        .forEach(({q, h, top, p0b}) => { if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) { q.classList.add('q-tall'); if (p0b != null && p0b - top > H - 12) q.classList.add('q-free0'); } });
       const q1 = H > 150 && paper.parentElement === root && paper.querySelector('.q'); if (q1 && !q1.classList.contains('q-tall') && splitQ(q1, H)) split.push(paper); // its first problem may start on page 1 (splitTallForPrint)
       paper.classList.remove('measuring'); if (!had) paper.classList.remove('sheet'); });
     split.forEach(splitTallForPrint);
@@ -14513,23 +14520,26 @@ function markCopyStarts(root){
     const own = `pv-${paper.dataset.pg}`, name = own + '-1', els = [...paper.querySelectorAll('*')];
     els.forEach((e, i) => { e.dataset.cpi = i; });
     const pick = c => paper.querySelector(`[data-cpi="${c.dataset.cpi}"]`), m = pageColumns(paper);
+    // the changes to the real copy wait until the clone is fully read: a change between two reads makes the browser lay out the page again
+    const W = [], later = fn => W.push(fn);
     try { if (!m) return;
       const {copy, cols} = m;
       if ([...copy.children].every(c => { const k = cols(c); return !k || Math.max(...k) < 1; })){ paper.style.page = name; return; } // the whole copy fits on one page
       const mark = el => { for (const c of el.children){
         const k = /absolute|fixed/.test(getComputedStyle(c).position) ? null : cols(c); if (!k) continue;
-        if (Math.max(...k) < 1){ pick(c).style.page = name; continue; }
+        if (Math.max(...k) < 1){ later(() => { pick(c).style.page = name; }); continue; }
         if (Math.min(...k) < 1){ // runs onto page 2
           if (c.classList.contains('sec-cols')){ const on1 = [...c.children].filter(q => { const kq = cols(q); return kq && Math.max(...kq) < 1; });
-            const real = pick(c); if (on1.length){ const part = real.cloneNode(false); part.removeAttribute('data-cpi'); part.style.page = name; on1.forEach(q => part.appendChild(pick(q))); real.before(part); }
-            const nx = real.firstElementChild; if (nx) nx.style.marginTop = '0'; return; }
+            later(() => { const real = pick(c); if (on1.length){ const part = real.cloneNode(false); part.removeAttribute('data-cpi'); part.style.page = name; on1.forEach(q => part.appendChild(pick(q))); real.before(part); }
+            const nx = real.firstElementChild; if (nx) nx.style.marginTop = '0'; }); return; }
           if (/^(block|flow-root|list-item)$/.test(getComputedStyle(c).display)){ mark(c); return; }
-          pick(c).style.page = name; rest(c); return; } // a question is a flex box, whose page name comes from its first item (the number), not from the pieces of its body; left unnamed it forces a break before it and page 1 holds only the header. Name the whole box, and give what goes on to page 2 the copy's own name back
-        pick(c).style.marginTop = '0'; return; } }; // the page breaks before c: like a natural break, no gap at the top of page 2
+          later(() => { pick(c).style.page = name; }); rest(c); return; } // a question is a flex box, whose page name comes from its first item (the number), not from the pieces of its body; left unnamed it forces a break before it and page 1 holds only the header. Name the whole box, and give what goes on to page 2 the copy's own name back
+        later(() => { pick(c).style.marginTop = '0'; }); return; } }; // the page breaks before c: like a natural break, no gap at the top of page 2
       const rest = el => { for (const c of el.children){ const k = /absolute|fixed/.test(getComputedStyle(c).position) ? null : cols(c); if (!k) continue;
-        if (Math.min(...k) >= 1) pick(c).style.page = own;
-        else if (Math.max(...k) >= 1){ if ([...c.children].some(x => { const kx = cols(x); return kx && Math.max(...kx) >= 1; })) rest(c); else pick(c).style.alignSelf = 'flex-start'; } } }; // the question number, stretched to the question's height, would carry page 1's name onto page 2
+        if (Math.min(...k) >= 1) later(() => { pick(c).style.page = own; });
+        else if (Math.max(...k) >= 1){ if ([...c.children].some(x => { const kx = cols(x); return kx && Math.max(...kx) >= 1; })) rest(c); else later(() => { pick(c).style.alignSelf = 'flex-start'; }); } } }; // the question number, stretched to the question's height, would carry page 1's name onto page 2
       mark(copy);
+      W.forEach(fn => fn());
     } finally { if (m) m.copy.remove(); els.forEach(e => { delete e.dataset.cpi; }); }
   });
 }
@@ -14588,6 +14598,8 @@ function printedPages(paper){
 function pinPageBreaks(paper){
   const els = [...paper.querySelectorAll('*')]; els.forEach((e, i) => { e.dataset.bpi = i; });
   const m = pageColumns(paper, 2);
+  // the classes go on the real copy only once the clone is fully read (a change between two reads lays the page out again)
+  const W = [];
   try { if (!m) return 0;
     const pick = c => c.dataset.bpi == null ? null : paper.querySelector(`[data-bpi="${c.dataset.bpi}"]`);
     const flow = c => { const cs = getComputedStyle(c); return /^(block|flow-root|list-item|table|table-row-group)$/.test(cs.display) && cs.columnCount === 'auto' && cs.columnWidth === 'auto' && !c.classList.contains('sec-cols'); };
@@ -14596,7 +14608,7 @@ function pinPageBreaks(paper){
     // margins that collapse into the top of a pinned piece (its first child's, that child's first child's, ...) go to 0
     // (.pbrk-in), or a question that just fit the measured page would be pushed down and split in print.
     const lead = c => { for (let e = c; ; ){ const cs = getComputedStyle(e); if (parseFloat(cs.paddingTop) || parseFloat(cs.borderTopWidth) || !flow(e)) return;
-      e = [...e.children].find(x => !skip(x) && getComputedStyle(x).display !== 'none'); if (!e) return; const r = pick(e); if (r) r.classList.add('pbrk-in'); } };
+      e = [...e.children].find(x => !skip(x) && getComputedStyle(x).display !== 'none'); if (!e) return; const r = pick(e); if (r) W.push(() => r.classList.add('pbrk-in')); } };
     // Something that must not start a page (the version letter after the last question) goes over with the piece before it,
     // when that piece shares its page with something else; otherwise it gets the break itself.
     const withPrev = (c, col) => { const s = c.previousElementSibling; if (!s || skip(s) || !flow(s)) return null;
@@ -14605,10 +14617,11 @@ function pinPageBreaks(paper){
     const pin = el => { let prev = null;
       for (const c of el.children){ if (skip(c)) continue;
         const k = m.cols(c); if (!k) continue; const lo = Math.min(...k), hi = Math.max(...k);
-        if (prev != null && lo > prev){ const r0 = /^T(HEAD|BODY|FOOT)$/.test(c.tagName) && [...c.rows].find(x => !x.classList.contains('pmeas-rep')), t = (getComputedStyle(c).breakBefore === 'avoid' && withPrev(c, prev)) || r0 || c, r = pick(t); if (r){ r.classList.add('pbrk'); lead(t); } } // a row group breaks before its first row
+        if (prev != null && lo > prev){ const r0 = /^T(HEAD|BODY|FOOT)$/.test(c.tagName) && [...c.rows].find(x => !x.classList.contains('pmeas-rep')), t = (getComputedStyle(c).breakBefore === 'avoid' && withPrev(c, prev)) || r0 || c, r = pick(t); if (r){ W.push(() => r.classList.add('pbrk')); lead(t); } } // a row group breaks before its first row
         if (hi > lo && flow(c)) pin(c);
         prev = hi; } };
     pin(m.copy);
+    W.forEach(fn => fn());
   } finally { if (m) m.copy.remove(); els.forEach(e => { delete e.dataset.bpi; }); }
   return printedPages(paper); // counted again with the breaks in place, at the page's full height, as the printer lays it out
 }
@@ -18119,9 +18132,11 @@ function wbDecorate(wrap){
     const tl = b.querySelector(':scope > .wb-tools'); if (tl && b.classList.contains('k-forces') && !tl.querySelector('[data-act=fc-row]')){ const n = $$('.fchart tbody tr:not(.fc-sum)', b).length;
       tl.insertAdjacentHTML('afterbegin', `<button class="wb-tb wb-row" data-act="fc-row" data-d="-1"${n <= 1 ? ' disabled' : ''} title="Remove the last force row" aria-label="One fewer force row">− Row</button><button class="wb-tb wb-row" data-act="fc-row" data-d="1"${n >= FC_MAX_ROWS ? ' disabled' : ''} title="Add a row for another force" aria-label="One more force row">+ Row</button>`); }
   });
-  $$('.q[data-qid] .wbox[data-bk]', wrap).filter(live).forEach(b => {
-    if (b.querySelector(':scope > .wb-rs')) return;
-    const lab = (b.querySelector('.g-lab') || {}).textContent || 'work', h = wbIn(b), g = b.parentElement, pct = g && g.clientWidth ? Math.round(b.offsetWidth / g.clientWidth * 100) : 100;
+  // Measure every box first, then add the handles: a size read between two writes makes the browser lay the page out again each time
+  $$('.q[data-qid] .wbox[data-bk]', wrap).filter(live).filter(b => !b.querySelector(':scope > .wb-rs')).map(b => {
+    const g = b.parentElement; return {b, h:wbIn(b), pct:g && g.clientWidth ? Math.round(b.offsetWidth / g.clientWidth * 100) : 100};
+  }).forEach(({b, h, pct}) => {
+    const lab = (b.querySelector('.g-lab') || {}).textContent || 'work';
     b.insertAdjacentHTML('beforeend', `<span class="wb-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Height of the ${esc(lab.trim())} box" aria-valuemin="0.3" aria-valuemax="9" aria-valuenow="${h.toFixed(1)}" aria-valuetext="${h.toFixed(1)} inches" title="Drag to resize. Double-click to reset."></span><span class="wb-rw" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Width of the ${esc(lab.trim())} box" aria-valuemin="10" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${pct} percent of the row" title="Drag to change the width. Double-click to reset."></span>`);
   });
   wsDecorate(wrap);
@@ -18137,8 +18152,11 @@ function wsDecorate(wrap){
     const body = $('.q-body', q); if (!body) return;
     if (!$('.wbox-grid:not(.wb-empty)', q) && !$('.wspace', q) && !$('.workspace', q)){ const it = wbInst(q.dataset.qid), x = it && it.blank ? it.blank.x || 0 : 0; // a spot to click or drag space out of
       body.insertAdjacentHTML('beforeend', `<div class="wspace ws-0 ws-new" data-ws="q"${x ? ` data-x="${x}"` : ''} style="height:0in"></div>`); }
-    $$('.wspace[data-ws]', q).forEach(w => { if (w.querySelector(':scope > .ws-rs')) return; const h = wsInch(w), part = w.dataset.ws !== 'q' ? ($('.pl', w.closest('.qpart') || q) || {}).textContent || '' : '';
-      w.insertAdjacentHTML('beforeend', `<span class="ws-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Blank work space${part ? ` for part ${esc(part.replace(/\)$/, ''))}` : ''}" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${h}" aria-valuetext="${wsTxt(h)}" title="${w.classList.contains('ws-new') ? 'Click to add blank space under this question, or drag down for more' : 'Drag for more or less blank space. Double-click to reset.'}">${w.classList.contains('ws-new') ? '+ Work space' : ''}</span>`); });
+  });
+  // then measure every work space, then add the handles (all reads before the writes, so the page is laid out once)
+  $$('.q.pv-q[data-qid]', wrap).filter(el => !el.classList.contains('pv-editing')).flatMap(q => $$('.wspace[data-ws]', q).filter(w => !w.querySelector(':scope > .ws-rs')).map(w => ({q, w, h:wsInch(w)}))).forEach(({q, w, h}) => {
+    const part = w.dataset.ws !== 'q' ? ($('.pl', w.closest('.qpart') || q) || {}).textContent || '' : '';
+    w.insertAdjacentHTML('beforeend', `<span class="ws-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Blank work space${part ? ` for part ${esc(part.replace(/\)$/, ''))}` : ''}" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${h}" aria-valuetext="${wsTxt(h)}" title="${w.classList.contains('ws-new') ? 'Click to add blank space under this question, or drag down for more' : 'Drag for more or less blank space. Double-click to reset.'}">${w.classList.contains('ws-new') ? '+ Work space' : ''}</span>`);
   });
 }
 function wsSet(id, k, inches){
@@ -22082,7 +22100,7 @@ const BUS_STU_CSS = `
 .br-wait{text-align:center;padding:28px 16px}
 .br-wait h2{margin:10px 0 6px;font-size:24px}
 .br-mem{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}.br-mem span{padding:4px 10px;border-radius:99px;background:#eef1f6;font-size:14px}
-.br-pause{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(10,18,32,.72);backdrop-filter:blur(3px);color:#fff;text-align:center;font:700 28px Inter,system-ui,sans-serif}
+.br-pause{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(10,18,32,.8);color:#fff;text-align:center;font:700 28px Inter,system-ui,sans-serif}
 .br-pause small{display:block;font:500 16px Inter,system-ui,sans-serif;color:#c7d1df;margin-top:6px}
 .br-end{text-align:center}.br-end h2{font-size:28px;margin:8px 0}
 .br-tab{width:100%;border-collapse:collapse;margin-top:12px;font-size:15px;text-align:left}.br-tab td,.br-tab th{padding:8px 10px;border-bottom:1px solid #e6eaf2}
