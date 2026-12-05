@@ -388,7 +388,7 @@ function pkDockWatch(){
   const pn = $('#cfg-panel'), tray = $('#pk-tray'), dock = $('#pk-dock'); if (!pn || !tray || !dock) return;
   const upd = () => { const t = tray.getBoundingClientRect(), r = pn.getBoundingClientRect(); dock.classList.toggle('show', t.bottom < r.top + 40 || (innerWidth < 1024 && t.bottom < 60)); };
   if (!pkDockWatch.on){ pkDockWatch.on = 1; pn.addEventListener('scroll', () => pkDockWatch.f && pkDockWatch.f(), {passive:true}); addEventListener('scroll', () => pkDockWatch.f && pkDockWatch.f(), {passive:true}); }
-  pkDockWatch.f = upd; upd();
+  pkDockWatch.f = upd; requestAnimationFrame(upd); // measured with the frame, not in the middle of drawing the panel
 }
 
 /* ---------- Question preview: a pane beside any list where a teacher picks questions ---------- */

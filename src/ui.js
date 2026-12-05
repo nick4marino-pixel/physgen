@@ -280,7 +280,13 @@ window.addEventListener('popstate', () => {
   saveSoon();
 });
 // The bank keeps its list and editor when nothing it shows has changed, so coming back to it is instant
-let BANK_SIG = '';
+let BANK_SIG = '', BANK_WARM = '';
+// The question list is the slow part of opening the bank (hundreds of questions to lay out), so it is built
+// once, quietly, while the teacher is still on another screen. The editor is drawn when the bank opens.
+function bankWarmSoon(){
+  const go = () => { if (S.ui.ws === 'bank' || ED.q || !$('#q-list') || $('#q-list').children.length) return; try { renderFilters(); renderSidebar(); BANK_WARM = bankSig(); } catch { BANK_WARM = ''; } };
+  if (window.requestIdleCallback) requestIdleCallback(go, {timeout:4000}); else setTimeout(go, 1500);
+}
 // Section tabs switch as the mouse goes down, not when it comes back up: it feels instant
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-act="ws"]'); if (!b || e.button !== 0 || e.pointerType === 'touch' || b.disabled) return; b._pd = Date.now(); setWs(b.dataset.ws); });
 function bankSig(){ try { const d = S.diagrams || []; return seedHash(JSON.stringify(S.bank)) + '|' + JSON.stringify([S.ui.selId, S.ui.search, S.ui.ftype, S.ui.ftopic, S.ui.ftpc, S.ui.flevel, S.ui.fuse, S.ui.qgroup, S.ui.qsort, S.ui.qcol, S.config.selected, S.config.levelSet, S.config.courseLevel, (S.history || []).length, S.meta.courses, S.meta.homeCourse, S.meta.courseUnits, S.meta.perCourse, d.length, d.reduce((a, x) => String(x.updated || '') > a ? String(x.updated) : a, ''), S.ui.simple, COURSE_LEVELS.length]); } catch { return String(Math.random()); } }
@@ -290,8 +296,10 @@ function setWs(ws){
   S.ui.ws = ws; const fb = $('#fieldbar'); if (fb) fb.hidden = true;
   ['home','bank','gen','games','grade','lib','data','draw'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const ms = $('#main-start'); if (ms) ms.dataset.ws = ws;
-  navShow(ws); navSync();
-  if (ws === 'gen'){ if (S.dirty && $('#preview')){ $('#preview').innerHTML = skPaper(); requestAnimationFrame(() => setTimeout(() => { if (S.ui.ws === 'gen'){ if (S.dirty) regen(); renderGen(); } }, 0)); } else { if (S.dirty) regen(); renderGen(); } } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else if (ws === 'games') renderGames(); else { if (!(prevWs !== 'bank' && BANK_SIG && $('#q-list') && $('#q-list').children.length && bankSig() === BANK_SIG)) renderBank(); BANK_SIG = ''; }
+  requestAnimationFrame(() => navShow(S.ui.ws)); navSync(); // after this frame's drawing, so the new section is laid out once, not twice
+  if (ws === 'gen'){ PV_NAV = prevWs !== 'gen'; if (S.dirty && $('#preview')){ $('#preview').innerHTML = skPaper(); requestAnimationFrame(() => setTimeout(() => { if (S.ui.ws === 'gen'){ if (S.dirty) regen(); renderGen(); } }, 0)); } else { if (S.dirty) regen(); renderGen(); } } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else if (ws === 'games') renderGames(); else { const ql = $('#q-list'), have = ql && ql.children.length, sig = have && prevWs !== 'bank' && (BANK_SIG || BANK_WARM) ? bankSig() : '';
+    if (!(sig && sig === BANK_SIG)){ if (sig && sig === BANK_WARM && !ED.q) renderEditor(); else renderBank(); }
+    BANK_SIG = ''; BANK_WARM = ''; }
   saveSoon();
 }
 
@@ -977,9 +985,15 @@ function renderPreview(){
   const errs = S.gen.flatMap(g => g.errors.map(e => Object.assign({ver:g.letter}, e)));
   const seen = new Set(); const uniq = errs.filter(e => { const k = e.id + e.msg; if (seen.has(k)) return false; seen.add(k); return true; });
   GW.list = uniq; if (!uniq.length) GW.open = false; genWarnUI();
-  $('#preview').innerHTML = !v || !v.count ? emptyState('test', 'No questions on this test yet', 'Pick questions in Setup, and check that each section’s kinds of questions and topics match them.', '', ['#3a8dff', '#0062d6']) : viewHTML(v, S.ui.view, S.ui.view === 'exam');
+  const html = !v || !v.count ? emptyState('test', 'No questions on this test yet', 'Pick questions in Setup, and check that each section’s kinds of questions and topics match them.', '', ['#3a8dff', '#0062d6']) : viewHTML(v, S.ui.view, S.ui.view === 'exam');
+  // Coming back to the generator with nothing changed: keep the pages already on screen (laying them out again is the slow part on Chromebooks)
+  const pw = $('#preview'), key = html + '|' + pw.clientWidth + '|' + (S.config.overrides ? JSON.stringify(S.config.overrides) : '') + '|' + (typeof pvDraft !== 'undefined' && pvDraft ? pvDraft.id : '');
+  const nav = PV_NAV; PV_NAV = false;
+  if (nav && key === PV_LAST && pw.firstElementChild && !pw.querySelector('.sk-paper')){ pageCountUI(); return; }
+  pw.innerHTML = html; PV_LAST = key;
   paginatePreview(); fitPaper(); decoratePreview(); pageCountUI(); pvFocusBack(keep);
 }
+let PV_LAST = '', PV_NAV = false;
 // Problems in the selected questions: a small button in the toolbar that opens a list, instead of a banner above the test
 const GW = {list:[], open:false};
 function genWarnUI(focusPop){
@@ -3419,8 +3433,13 @@ function editorInsights(q){
     else if (p < 0.45 && q.level !== 'spicy') tip = ' Students find this hard; it may be Spicy, or worth rewording.';
     const qv = quality(q.id);
     h += `<div class="${qv.verdict === 'replace' ? 'err-box' : qv.verdict === 'revise' || p < 0.45 ? 'warn-box' : 'ok-box'} flex flex-wrap items-center gap-x-2"><span>${qv.verdict !== 'early' ? `<b>Verdict: ${VERDICT[qv.verdict][0]}${qv.conf === 'early' ? ' (early)' : ''}.</b> ${qv.issues[0] ? esc(qv.issues[0].text) + ' ' : ''}` : ''}<b>Student results:</b> ${pct}% average lifetime from ${o.n} response${o.n === 1 ? '' : 's'} on ${tests} test${tests === 1 ? '' : 's'}${ty.n && ty.n !== o.n ? `; ${pctTxt(ty.avg)} this school year (${ty.n})` : ''}.${tr ? ' ' + tr.text + '.' : ''}${tip}</span><button class="btn sm ml-auto" data-act="data-open" data-id="${esc(q.id)}">See all data</button></div>`; }
-  const dups = S.bank.filter(x => x.id !== q.id).map(x => ({x, sim:similarity(q, x)})).filter(d => d.sim >= 0.6).sort((a, b) => b.sim - a.sim).slice(0, 3);
-  if (dups.length) h += `<div class="warn-box"><b>Looks similar to:</b> ${dups.map(d => `<button class="underline" data-act="sel-q" data-id="${esc(d.x.id)}">${esc(d.x.title)}</button> (${Math.round(d.sim * 100)}% alike)`).join(', ')}</div>`;
+  // Comparing against the whole bank is the slow part of opening a question, so it fills in right after the editor shows
+  h += `<div class="ed-sim" data-for="${esc(q.id)}" hidden></div>`;
+  clearTimeout(editorInsights.t); editorInsights.t = setTimeout(() => {
+    const box = $('.ed-sim'); if (!box || box.dataset.for !== q.id) return;
+    const dups = S.bank.filter(x => x.id !== q.id).map(x => ({x, sim:similarity(q, x)})).filter(d => d.sim >= 0.6).sort((a, b) => b.sim - a.sim).slice(0, 3);
+    if (dups.length){ box.className = 'warn-box ed-sim'; box.innerHTML = `<b>Looks similar to:</b> ${dups.map(d => `<button class="underline" data-act="sel-q" data-id="${esc(d.x.id)}">${esc(d.x.title)}</button> (${Math.round(d.sim * 100)}% alike)`).join(', ')}`; box.hidden = false; }
+  }, 60);
   return h;
 }
 async function dupDialog(){
@@ -3905,6 +3924,7 @@ function init(){
   $('#save-state').textContent = savedText();
   if (DB.moved) setTimeout(() => toast('PhysGen moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
   setTimeout(() => snapTake(), 2500);
+  bankWarmSoon();
   if (S.meta.ai){ delete S.meta.ai; saveSoon(); } // AI features were removed (district policy): forget any saved AI key
   const upMsg = libUp ? `${libUp} PhysGen question${libUp === 1 ? '' : 's'} in your bank with worked solutions and fixes. Questions you edited keep your changes.` : '';
   if (partFix) setTimeout(() => toast(`Fixed ${partFix} PhysGen question${partFix === 1 ? '' : 's'} in your bank that had a part with no answer formula.`, 'success'), 1800);
