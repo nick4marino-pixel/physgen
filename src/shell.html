@@ -3795,6 +3795,25 @@ html.dk .hm-pill{background:#1c1c1e;border-color:#38383a;color:#64a8ff}
 .hm-tool-ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--soft);color:var(--brand)}
 html.dk .hm-tool{background:#1c1c1e;border-color:#38383a}html.dk .hm-tool-ic{background:rgba(10,132,255,.16);color:#64a8ff}
 </style>
+<style id="pills">
+/* No blue underlined links in the teacher app: every text-style action is a small quiet pill, like Home's "Back up" */
+body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,summary.underline),#modal-root a[href^="http"]:not(.btn),.heat-steps a{display:inline-flex;align-items:center;gap:4px;min-height:26px;padding:0 10px;margin:1px 0;border:1px solid var(--line,#d9dde5)!important;border-radius:999px;background:var(--panel,#fff);color:var(--brand,#0071e3)!important;font:inherit;font-size:13px;font-weight:500;line-height:1.2;text-decoration:none!important;cursor:pointer;vertical-align:middle;white-space:nowrap;transition:background-color .15s,border-color .15s}
+body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,summary.underline):hover,#modal-root a[href^="http"]:not(.btn):hover,.heat-steps a:hover{border-color:var(--brand,#0071e3)!important;background:var(--soft,#eef4ff)}
+body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,summary.underline):active{transform:scale(.97)}
+body:not(.pr-body) button.underline.text-left{white-space:normal;text-align:left;padding:3px 10px}
+#q-count{white-space:nowrap;flex:none}
+summary.linkbtn{list-style:none}summary.linkbtn::-webkit-details-marker{display:none}
+html.dk body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,summary.underline),html.dk #modal-root a[href^="http"]:not(.btn),html.dk .heat-steps a{background:#1c1c1e;border-color:#38383a!important;color:#64a8ff!important}
+html.dk body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,summary.underline):hover{background:#2c2c2e;border-color:#64a8ff!important}
+.gate-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* Toasts sit above an open dialog, not on top of its buttons */
+body:has(#modal-root .mback) #toast-root{bottom:auto;top:16px}
+/* Question editor jump bar: the previous/next arrows stay put and the chips fade under them instead of being cut off */
+.ed-jump .ej-nav{position:sticky;right:0;padding-left:26px;background:linear-gradient(90deg,transparent,var(--bg,#f2f4f8) 22px)}
+html.dk .ed-jump .ej-nav{background:linear-gradient(90deg,transparent,var(--bg,#363638) 22px)}
+@media print{:is(.linkbtn,.linkish,button.underline){border:0!important;padding:0!important;background:none!important;color:inherit!important}}
+@media (prefers-reduced-motion:reduce){body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline){transition:none}}
+</style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',!/^#(practice|race|class)=/.test(location.hash)&&(t==='dark'||(t==='auto'&&!!m&&m.matches)))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t};if(!window.__noGate&&!/^#(practice|race|class)=/.test(location.hash)&&!/(^|\.)(claude\.ai|claude\.site|claudeusercontent\.com)$/.test(location.hostname))document.documentElement.classList.add('gate-on')})()</script>
 </head>

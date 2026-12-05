@@ -383,7 +383,7 @@ function renderSidebar(){
   if (sort === 'title') list = list.slice().sort((a, b) => String(a.title).localeCompare(String(b.title)));
   else if (sort === 'pts') list = list.slice().sort((a, b) => questionPoints(b) - questionPoints(a));
   else if (sort === 'level') list = list.slice().sort((a, b) => LEVELS.indexOf(heatOf(a)) - LEVELS.indexOf(heatOf(b)));
-  $('#q-count').textContent = `${list.length} of ${S.bank.length} questions`;
+  $('#q-count').textContent = list.length === S.bank.length ? `${S.bank.length} question${S.bank.length === 1 ? '' : 's'}` : `${list.length} of ${S.bank.length}`;
   const box = $('#q-list'); S.ui.qcol = isObj(S.ui.qcol) ? S.ui.qcol : {};
   if (!list.length){ box.innerHTML = `<p class="help p-3">No questions match. Clear the search or filters, or add a new question.</p>`; return; }
   if (g === 'none'){ box.innerHTML = `<div class="qgrp-body">${list.map(q => qItemHTML(q, g, srch)).join('')}</div>`; }
@@ -2965,7 +2965,7 @@ function renderLibSide(){
     <input class="inp" type="search" placeholder="Search tests" data-u="libq" value="${esc(S.ui.libq || '')}" aria-label="Search tests">
     <div class="grid grid-cols-2 gap-2"><select class="inp" data-u="libclass" aria-label="Filter by class"><option value="">All classes</option>${classes.map(c => `<option${c === cls ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><select class="inp" data-u="libSort" aria-label="Sort"><option value="date">Newest first</option><option value="title"${S.ui.libSort === 'title' ? ' selected' : ''}>By title</option></select></div>
     <div class="help px-1">${list.length} of ${S.history.length} tests</div>
-    ${list.map(h => `<button class="libitem" data-act="lib-sel" data-id="${esc(h.id)}" aria-current="${h.id === S.ui.libSel}"><span class="font-semibold block leading-tight">${esc(h.title)}</span><span class="flex gap-1 flex-wrap mt-1 items-center"><span class="help">${fmtDate(h.date)}</span>${h.className ? `<span class="chip">${esc(h.className)}</span>` : ''}${h.config ? `<span class="chip">${h.versions} version${h.versions === 1 ? '' : 's'}</span>` : '<span class="chip">question list only</span>'}${h.id === S.ui.libId ? '<span class="chip" style="background:var(--soft);color:var(--brand)">in generator</span>' : ''}</span></button>`).join('') || '<p class="help p-2">No tests yet. Build one in the Test generator, then save it here.</p>'}`;
+    ${list.map(h => `<button class="libitem" data-act="lib-sel" data-id="${esc(h.id)}" aria-current="${h.id === S.ui.libSel}"><span class="font-semibold block leading-tight">${esc(h.title)}</span><span class="flex gap-1 flex-wrap mt-1 items-center"><span class="help">${fmtDate(h.date)}</span>${h.className ? `<span class="chip">${esc(h.className)}</span>` : ''}${h.config ? `<span class="chip">${h.versions} version${h.versions === 1 ? '' : 's'}</span>` : '<span class="chip">question list only</span>'}${h.id === S.ui.libId ? '<span class="chip" style="background:var(--soft);color:var(--brand)">in generator</span>' : ''}</span></button>`).join('') || ((S.history || []).length ? '<p class="help p-2">No tests match. Clear the search or change the class.</p>' : '')}`;
 }
 function renderLib(){
   if (!libEntry() && S.history.length) S.ui.libSel = S.history[0].id;
