@@ -55,7 +55,8 @@ function ssManifest(k, W, o){
   per.forEach(p => { const w = C.tw[p]; if (Array.isArray(w) && w[0] && w[1] && w[1] > w[0]) tw[p] = [w[0], w[1]]; });
   delete d.per; delete d.live;
   const st = ssStudyData(k, list, u.map(x => x[0]));
-  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, asg.length ? {as:asg} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
+  // bf: the light student page's bank files (one per unit) that hold this link's built-in problems
+  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, lo.bank && lo.bank.size ? {bf:[...lo.bank].sort()} : {}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, asg.length ? {as:asg} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
 }
 /* ---------- Assigned sets (step 4c) ----------
    C.as: [{id, key, name, qs:[question ids], goal:0 (finish every question) or N (N right on the first try), pd:{period:due}, due (no periods), made}].
@@ -125,12 +126,25 @@ function ssStudyData(k, list, units){
   if (Object.keys(pe).length) out.pe = pe;
   return out;
 }
+// New class links open the light student page, student.html next to index.html (build.py makes it; it loads faster on slow Chromebooks and
+// works offline). It's used only once the site answers for it; else the link opens index.html, which still runs every class link, old and new.
+let SS_LIGHT = null;
+async function ssBase(){
+  const base = siteURL(); if (!base) return '';
+  if (!/^https?:\/\//.test(base)) return base;
+  const light = base.split('#')[0].split('?')[0].replace(/[^/]*$/, '') + 'student.html';
+  // A yes, or no answer in 6 seconds, is kept for the session; a quick "not there" is asked again next time (it may be published by then).
+  if (!SS_LIGHT || SS_LIGHT.b !== base){ let ok = false, slow = false;
+    try { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000), r = await fetch(light, {method:'HEAD', cache:'no-store', signal:ac.signal}); clearTimeout(t); ok = r.ok; } catch { slow = true; }
+    if (!ok && !slow) return base; SS_LIGHT = {b:base, ok}; }
+  return SS_LIGHT.ok ? light : base;
+}
 // The class link: the short one through the sheet when there is one (it never changes), else the packed one
 async function ssLink(k, W, o){
-  o = o || {}; const base = siteURL(); if (!base) return {err:'site'};
+  o = o || {}; const base = await ssBase(); if (!base) return {err:'site'};
   const m = ssManifest(k, W, o), packed = base + '#class=' + await packPractice(m);
   if (o.preview || o.packed) return {link:packed, len:packed.length, m};
-  if (heatURL()){ const big = await packPractice(ssManifest(k, W, {keepImg:true})), s = await plShort(big, courseName(k) + ' study hub', ssOf(W, k).id, 'class');
+  if (heatURL()){ const big = await packPractice(ssManifest(k, W, {keepImg:true})), s = await plShort(big, courseName(k) + ' study hub', ssOf(W, k).id, 'class', base);
     if (s.link){ ssOf(W, k).sent = new Date().toISOString(); return {link:s.link, len:s.link.length, short:true, packedLen:packed.length, m}; }
     return {link:packed, len:packed.length, fail:s, m}; }
   return {link:packed, len:packed.length, m};
@@ -305,8 +319,8 @@ async function ssFocusPack(k, miss, o){
   const F = ssFocusFor(k, miss, o.redo); if (!F.topics.length && !F.fix.length) return null;
   const qs = [], ix = q => { let i = qs.indexOf(q); if (i < 0){ qs.push(q); i = qs.length - 1; } return i; };
   const t = F.topics.map(x => [x.name, x.code, x.pick.map(ix)]), p = F.fix.map(x => [x.num ? 'Question ' + x.num : '', ix(x.q)]);
-  const d = practiceData(qs, {forLink:true});
-  const f = Object.assign({k:o.redo ? 'c' : 'r', n:String(o.title || '').slice(0, 80), t, p, items:d.items}, d.r ? {r:d.r} : {});
+  const lo = {forLink:true}, d = practiceData(qs, lo);
+  const f = Object.assign({k:o.redo ? 'c' : 'r', n:String(o.title || '').slice(0, 80), t, p, items:d.items}, d.r ? {r:d.r} : {}, lo.bank && lo.bank.size ? {bf:[...lo.bank].sort()} : {});
   return {code:await packPractice(f), F};
 }
 // rows: [{name, miss:[{q, num}]}] (one row per student, or one for a retake page set). redo: corrections (each missed problem) by default.

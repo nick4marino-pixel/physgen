@@ -110,6 +110,7 @@ function race_(p){
 /* ---------- talking to the sheet ---------- */
 const BUS_URL_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
 const busSheet = () => { try { if (typeof heatURL === 'function' && heatURL()) return heatURL(); } catch {} try { if (typeof csSheetURL === 'function') return csSheetURL() || ''; } catch {} return ''; };
+/*STUDENT-START*/ // also in the light student page (build.py), for short class links
 function busJsonp(url){
   return new Promise((res, rej) => {
     const cb = '__pgBus' + Math.random().toString(36).slice(2, 10), sc = document.createElement('script');
@@ -128,6 +129,7 @@ async function busGet(base, q){
   }
   return busJsonp(url);
 }
+/*STUDENT-END*/
 function busPost(base, body){ return fetch(base, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)}); }
 async function busVersion(url){ try { const j = await busGet(url, {a:'v'}); return j && j.app === 'physgen-ratings' ? +j.v || 1 : 0; } catch { return 0; } }
 const busLink = (id, url) => { const m = String(url).match(/^https:\/\/script\.google\.com\/(?:a\/macros\/([\w.-]+)|macros)\/s\/([\w-]+)\/exec$/); if (!m) return ''; return siteURL() + '#race=' + id + '~' + m[2] + (m[1] ? '~' + m[1] : ''); };

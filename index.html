@@ -21558,6 +21558,7 @@ function race_(p){
 /* ---------- talking to the sheet ---------- */
 const BUS_URL_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
 const busSheet = () => { try { if (typeof heatURL === 'function' && heatURL()) return heatURL(); } catch {} try { if (typeof csSheetURL === 'function') return csSheetURL() || ''; } catch {} return ''; };
+/*STUDENT-START*/ // also in the light student page (build.py), for short class links
 function busJsonp(url){
   return new Promise((res, rej) => {
     const cb = '__pgBus' + Math.random().toString(36).slice(2, 10), sc = document.createElement('script');
@@ -21576,6 +21577,7 @@ async function busGet(base, q){
   }
   return busJsonp(url);
 }
+/*STUDENT-END*/
 function busPost(base, body){ return fetch(base, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)}); }
 async function busVersion(url){ try { const j = await busGet(url, {a:'v'}); return j && j.app === 'physgen-ratings' ? +j.v || 1 : 0; } catch { return 0; } }
 const busLink = (id, url) => { const m = String(url).match(/^https:\/\/script\.google\.com\/(?:a\/macros\/([\w.-]+)|macros)\/s\/([\w-]+)\/exec$/); if (!m) return ''; return siteURL() + '#race=' + id + '~' + m[2] + (m[1] ? '~' + m[1] : ''); };
@@ -23555,6 +23557,7 @@ async function everyCourseDialog(){
 ACT['every-course'] = () => everyCourseDialog();
 
 /* ---------- Student practice page: self-checking, new versions, worked example, mastery ---------- */
+/*STUDENT-START*/ // build.py copies each STUDENT-START..STUDENT-END piece of this file (in order) into the light student page, student.html
 /*PRAC-HELPERS-START*/
 // Verification code printed on a completion certificate. The teacher's copy of PhysGen recomputes it to check a certificate.
 function pgCertCode(id, key, name, day, extra){
@@ -24253,6 +24256,7 @@ function practiceRun(data, root, hooks){
   // Group study: everyone who types the same group code gets the same problems, in the same order, with the same numbers.
   // Group problems are for working together, so they never count toward mastery, skips or the certificate.
   const GROUP_OK = data.group !== false;
+  if (GROUP_OK && HUB.group) st.mode = 'group'; // the study hub's "Study with a group" opens straight in group mode
   const gNorm = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 16);
   const G = () => GROUP_OK && st.mode === 'group' && !!st.gcode;
   const gRec = () => { st.groups = st.groups || {}; return st.groups[st.gcode] || (st.groups[st.gcode] = {k:0, marks:{}}); };
@@ -24275,8 +24279,41 @@ function practiceRun(data, root, hooks){
     if (m === 'group'){ if (st.mode === 'group') return; st.mode = 'group'; save(); if (st.gcode) gOpen(gRec().k); else { cur = null; render(); const i = $('#pr-gc'); if (i) i.focus(); } return; }
     if (st.mode !== 'group') return; st.mode = ''; save(); openSolo(); render();
   }
+  // Group roles: on each problem everyone has a job, and the jobs move on one place for the next problem, so each person does each one.
+  // st.gsz: people in the group (2 to 4). st.gme: which person this device is (0: the whole group shares this device).
+  const G_ROLES = {2:[['Reader and checker', 'Read the problem out loud and say what it asks for. Before anyone presses Check, make sure the fingerprints match.'], ['Solver', 'Talk through the solution while everyone works. Say which idea you use.']],
+    3:[['Reader', 'Read the problem out loud. Say what it asks for and what is given, with units.'], ['Solver', 'Talk through the solution while everyone works. Say which idea you use.'], ['Checker', 'Check units, signs and sig figs. Make sure everyone’s fingerprint matches before anyone presses Check.']]};
+  G_ROLES[4] = G_ROLES[3].concat([['Questioner', 'At each step, ask “How do we know?” until the group can say why.']]);
+  const gSz = () => [2, 3, 4].includes(+st.gsz) ? +st.gsz : 3, gMe = () => Math.max(0, Math.min(gSz(), Math.floor(+st.gme || 0)));
+  const gRoleOf = (p, k) => G_ROLES[gSz()][(p - 1 + Math.max(0, +k || 0)) % gSz()];
+  function gRolesHTML(k){
+    const n = gSz(), me = gMe(), ps = Array.from({length:n}, (_, i) => i + 1);
+    if (!me) return `<div class="pr-groles" role="note"><p class="m0"><b>Roles for this problem</b></p><ul class="pr-grl">${ps.map(p => { const [r, d] = gRoleOf(p, k); return `<li><b>Person ${p}: ${esc(r)}.</b> ${esc(d)}</li>`; }).join('')}</ul><p class="pr-sm m0">Roles move on one place for each problem.</p></div>`;
+    const [r, d] = gRoleOf(me, k);
+    return `<div class="pr-groles" role="note"><p class="m0"><b>You are the ${esc(r.toLowerCase())}</b> (person ${me}). ${esc(d)}</p><p class="pr-sm m0">${ps.filter(p => p !== me).map(p => `Person ${p}: ${esc(gRoleOf(p, k)[0].toLowerCase())}`).join(' · ')}. Roles move on one place for each problem.</p></div>`;
+  }
+  // Answer fingerprints: before anyone presses Check, each person shows a fingerprint of their answer: 3 colored shapes, a hash of the answer
+  // (numbers to 2 significant figures) with the group code and problem. The same answer gives the same fingerprint on every device, so a
+  // group can see whether they agree without showing the answer, and a fingerprint can't be looked up to get the answer.
+  const FP_SH = [['●', 'circle'], ['▲', 'triangle'], ['■', 'square'], ['◆', 'diamond'], ['★', 'star'], ['✚', 'cross']];
+  const FP_CO = [['#d62728', 'red'], ['#1f5fc4', 'blue'], ['#23893a', 'green'], ['#c96a00', 'orange'], ['#7b3fb5', 'purple'], ['#222', 'black']];
+  function gAnswer(){
+    const f = $('.pr-form'); if (!f) return null; const out = []; let any = false;
+    $$('.pr-in[data-i]', f).forEach(x => { const v = String(x.value || '').trim().replace(/\s+/g, ' '), n = /\d/.test(v) ? parseNum(v) : NaN; if (v) any = true;
+      out.push(x.dataset.i + ':' + (v && isFinite(n) ? String(+n.toPrecision(2)) : v.toLowerCase())); });
+    $$('input[name^="pr-o"]', f).forEach(x => { if (x.checked){ any = true; out.push(x.name + '=' + x.value); } });
+    const rk = $$('.pr-rk', f).map(x => x.dataset.l).join(''); if (rk){ any = true; out.push('rk:' + rk); }
+    return any ? out.join('|') : '';
+  }
+  const gPrint = (ans, k) => { let x = (seedHash(`fp|${data.id}|${st.gcode}|${k}|${ans}`) >>> 0) % 46656; const out = []; for (let i = 0; i < 3; i++){ const d = x % 36; x = Math.floor(x / 36); out.push([FP_SH[d % 6], FP_CO[Math.floor(d / 6)]]); } return out; };
+  const gPrintTxt = fp => fp.map(([s, c]) => c[1] + ' ' + s[1]).join(', ');
+  const gFpHTML = () => !cur || !cur.gfp ? '' : `<span class="pr-fp" role="img" aria-label="Your fingerprint: ${gPrintTxt(cur.gfp.fp)}">${cur.gfp.fp.map(([s, c]) => `<span style="color:${c[0]}">${s[0]}</span>`).join('')}</span><span class="pr-sm">${gPrintTxt(cur.gfp.fp)}</span>`;
+  const gFpBox = () => `<div class="pr-gfp"><button type="button" class="pr-btn" data-a="gfp">Show my answer fingerprint</button><span class="pr-gfpo" role="status" aria-live="polite">${gFpHTML()}</span><p class="pr-sm m0">Compare fingerprints before anyone presses Check. The same fingerprint means the same answer (to 2 significant figures). Different ones? Talk it through first.</p></div>`;
+  function gFpShow(){ const o = $('.pr-gfpo'), a = gAnswer(); if (!o) return; if (!a){ cur.gfp = null; o.innerHTML = '<span class="pr-warn">Enter your answer first.</span>'; return; } cur.gfp = {a, fp:gPrint(a, cur.gk)}; o.innerHTML = gFpHTML(); }
+  // an answer changed after its fingerprint was shown: the old one no longer matches
+  function gFpStale(){ if (!cur || !cur.gfp || !G()) return; const a = gAnswer(); if (a === cur.gfp.a) return; cur.gfp = null; const o = $('.pr-gfpo'); if (o) o.innerHTML = 'Your answer changed. Show the fingerprint again.'; }
   const gMakeCode = () => ['ORBIT', 'COMET', 'PRISM', 'NOVA', 'QUARK', 'LASER', 'ATOM', 'VOLT', 'FORCE', 'WAVE', 'PULSE', 'PHOTON', 'VECTOR', 'TORQUE', 'MAGNET', 'ROCKET'][Math.floor(Math.random() * 16)] + '-' + (10 + Math.floor(Math.random() * 90));
-  const gJoinHTML = () => `<main class="pr-card"><form class="pr-name pr-gjoin" data-f="group"><label for="pr-gc"><b>Group code</b> <span class="pr-sm">Everyone in your group types the same code on their own device. You all get the same problems with the same numbers, in the same order, so you can work them out together and compare answers.</span></label><input class="pr-in pr-gin" id="pr-gc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="e.g. ORBIT-27" value="${esc(st.gshow || '')}"><p class="pr-warn m0" id="pr-gerr" role="alert"></p><div class="pr-acts"><button class="pr-btn pr-go" type="submit">Join the group</button><button class="pr-btn" type="button" data-a="gnew">Make a new code</button></div>${A ? '<p class="pr-sm m0">Group problems are for studying together, so they don’t count toward your assignment. Switch back to <b>On my own</b> to work on it.</p>' : ''}</form></main>`;
+  const gJoinHTML = () => `<main class="pr-card"><form class="pr-name pr-gjoin" data-f="group"><label for="pr-gc"><b>Group code</b> <span class="pr-sm">Everyone in your group types the same code on their own device. You all get the same problems with the same numbers, in the same order, so you can work them out together and compare answers.</span></label><input class="pr-in pr-gin" id="pr-gc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="e.g. ORBIT-27" value="${esc(st.gshow || '')}"><div class="pr-gwho"><label for="pr-gsz">People in your group</label><select class="pr-gpick" id="pr-gsz">${[2, 3, 4].map(n => `<option value="${n}"${n === gSz() ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="pr-gme">I am</label><select class="pr-gpick" id="pr-gme">${[1, 2, 3, 4].map(n => `<option value="${n}"${n === gMe() ? ' selected' : ''}>person ${n}</option>`).join('')}<option value="0"${gMe() ? '' : ' selected'}>We share this device</option></select></div><p class="pr-sm m0">Each problem gives everyone a role (reader, solver, checker), and the roles move on for the next one. Everyone picks the same group size and a different person number.</p><p class="pr-warn m0" id="pr-gerr" role="alert"></p><div class="pr-acts"><button class="pr-btn pr-go" type="submit">Join the group</button><button class="pr-btn" type="button" data-a="gnew">Make a new code</button></div>${A ? '<p class="pr-sm m0">Group problems are for studying together, so they don’t count toward your assignment. Switch back to <b>On my own</b> to work on it.</p>' : ''}</form></main>`;
   function gNavHTML(){
     const n = items.length, k = cur.gk, round = Math.floor(k / n), R = gRec();
     const opts = items.map((_, i) => { const kk = round * n + i, m = R.marks[kk]; return `<option value="${kk}"${kk === k ? ' selected' : ''}>${i + 1}${m === 'ok' ? ' ✓' : m === 'shown' ? ' (answer shown)' : ''}</option>`; }).join('');
@@ -24797,7 +24834,7 @@ function practiceRun(data, root, hooks){
     const done = SET ? workedN() : goalDone(), N = SET ? items.length : goalN(), grp = G(), gs = grp ? Object.values(gRec().marks).filter(x => x === 'ok').length : 0;
     const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${PTS ? `<b>${score()} points</b>` : `${firstN()} right on the first try`}${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
     return `<header class="pr-head">${typeof HUB.back === 'function' ? `<div><button type="button" class="pr-btn pr-hubback" data-a="hub">← ${esc(HUB.backLabel || 'Back')}</button></div>` : ''}<div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && ownCourse(A.course) ? `<div class="pr-sm">${esc(ownCourse(A.course))}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
-      ${GROUP_OK && view !== 'cert' && !NONAME() ? `<div class="pr-mode" role="group" aria-label="How are you studying?"><button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
+      ${GROUP_OK && view !== 'cert' && !NONAME() ? `<div class="pr-mode" role="group" aria-label="How are you studying?">${HUB.group ? '' : `<button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>`}${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
       ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK || typeof HUB.back === 'function' && (topics.length < 2 || HUB.noChips) ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
   const foot = () => `<footer class="pr-foot pr-sm">Your progress saves on this device automatically. <button class="pr-link" data-a="savecode">Move my progress to another device</button> · <button class="pr-link" data-a="loadcode">Load progress</button>${st.completedAt ? '' : ' · <button class="pr-link" data-a="reset">Start over</button>'}${LIVE ? `<div>Your teacher can see your progress on this page.${!A && st.name ? ' <button class="pr-link" data-a="rename">Not you? Change the name</button>' : ''}${PERS.length && PERS.includes(st.per) ? ` · <label class="pr-perl">Class period <select class="pr-persel">${PERS.map(x => `<option value="${esc(x)}"${st.per === x ? ' selected' : ''}>${esc(perLabel(x))}</option>`).join('')}</select></label>` : ''}</div>` : ''}<div class="pr-made">Made with PhysGen</div></footer>`;
@@ -24814,8 +24851,8 @@ function practiceRun(data, root, hooks){
     const canEx = O.example && !lad && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
     const canReveal = !done && O.reveal !== 'never' && (!limited() ? cur.tries >= (+O.revealAfter || 3) : O.reveal === 'button' && cur.tries >= (+O.revealAfter || 3));
     const left = limited() ? Math.max(0, +O.attempts - cur.tries) : null;
-    root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}${toolsHTML()}<div class="pr-topic">${HUB.noChips ? 'Review' : esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
-      <form class="pr-form${done || cur.sa ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done || cur.sa ? '' : `${HUB.sure && !cur.tries && !G() ? `<div class="pr-sure" role="group" aria-label="Before you check: how sure are you?"><span class="pr-sm">How sure are you?</span><button type="button" class="pr-chip" data-a="sure" data-v="y" aria-pressed="${cur.sure === 'y'}">Sure</button><button type="button" class="pr-chip" data-a="sure" data-v="n" aria-pressed="${cur.sure === 'n'}">Not sure</button></div>` : ''}<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) && it.parts.length > 1 ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
+    root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() + gRolesHTML(cur.gk) : ''}${toolsHTML()}<div class="pr-topic">${HUB.noChips ? 'Review' : esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
+      <form class="pr-form${done || cur.sa ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done || cur.sa ? '' : `${HUB.sure && !cur.tries && !G() ? `<div class="pr-sure" role="group" aria-label="Before you check: how sure are you?"><span class="pr-sm">How sure are you?</span><button type="button" class="pr-chip" data-a="sure" data-v="y" aria-pressed="${cur.sure === 'y'}">Sure</button><button type="button" class="pr-chip" data-a="sure" data-v="n" aria-pressed="${cur.sure === 'n'}">Not sure</button></div>` : ''}${G() ? gFpBox() : ''}<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) && it.parts.length > 1 ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
       ${sketchHTML()}
       ${pgVideoRowHTML(vidsOf(cur.q, 'q'), done ? 'Videos' : 'Stuck? Watch')}
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
@@ -24828,7 +24865,7 @@ function practiceRun(data, root, hooks){
       ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
       <div class="pr-acts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</main>
       ${foot()}`;
-    restore(); skDraw();
+    restore(); skDraw(); if (G() && cur.gfp && !done) gFpStale();
   }
   function snap(){ const f = $('.pr-form'); if (!f) return; cur.vals = {v:$$('.pr-in', f).map(x => x.value), sel:$$('input[name=pr-o]', f).map(x => x.checked), m:$$('.pr-mark', f).map(x => x.textContent), cls:$$('.pr-in', f).map(x => x.className), ps:$$('input[name^="pr-o-"]', f).map(x => x.checked)}; }
   function restore(){
@@ -24979,7 +25016,8 @@ function practiceRun(data, root, hooks){
   root.addEventListener('drop', e => { const li = e.target.closest && e.target.closest('.pr-rk'); if (!li || !rkDrag || !cur) return; e.preventDefault(); const o = (cur.rk || rankOrder(cur.inst)).slice(), from = o.indexOf(rkDrag), to = o.indexOf(li.dataset.l); rkDrag = ''; if (from < 0 || to < 0 || from === to) return render(); o.splice(to, 0, o.splice(from, 1)[0]); cur.rk = o; snap(); render(); });
   root.addEventListener('submit', e => { e.preventDefault();
     if (e.target.dataset.f === 'ld'){ ldCheck(+e.target.dataset.r); return; }
-    if (e.target.dataset.f === 'group'){ const raw = $('#pr-gc').value.trim().toUpperCase().replace(/\s+/g, ' '), c = gNorm(raw); if (c.length < 3){ $('#pr-gerr').textContent = 'Use at least 3 letters or numbers, the same ones everyone in your group types.'; $('#pr-gc').focus(); return; } st.gcode = c; st.gshow = raw.slice(0, 24); st.mode = 'group'; save(); gOpen(gRec().k); return; }
+    if (e.target.dataset.f === 'group'){ const raw = $('#pr-gc').value.trim().toUpperCase().replace(/\s+/g, ' '), c = gNorm(raw); if (c.length < 3){ $('#pr-gerr').textContent = 'Use at least 3 letters or numbers, the same ones everyone in your group types.'; $('#pr-gc').focus(); return; } const sz = $('#pr-gsz') ? +$('#pr-gsz').value : 3, me = $('#pr-gme') ? +$('#pr-gme').value : 0; if (me > sz){ $('#pr-gerr').textContent = `Pick person 1 to ${sz}, or “We share this device”.`; $('#pr-gme').focus(); return; }
+      st.gcode = c; st.gshow = raw.slice(0, 24); st.gsz = sz; st.gme = me; st.mode = 'group'; save(); gOpen(gRec().k); return; }
     if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '), pe = $('#pr-per'); if (v.length < 2) return; if (pe && !PERS.includes(pe.value)){ pe.focus(); return; } st.name = v; if (pe) st.per = pe.value; st.started = st.started || new Date().toISOString(); save();
       // one press starts work: go straight to the first problem (or the open one) instead of a second start screen
       if (view || cur || GROUP_OK && st.mode === 'group' || !items.length) render(); else { next(false); if (!cur) render(); } return; }
@@ -24988,9 +25026,9 @@ function practiceRun(data, root, hooks){
     if (sureGate()) return;
     check(); });
   // help-ladder boxes keep what the student typed when the page redraws, and the ladder stays open or folded as they left it
-  root.addEventListener('input', e => { const t = e.target; if (cur && cur.ld && t && t.dataset && t.dataset.lk) cur.ld.v[t.dataset.lk] = t.value; });
+  root.addEventListener('input', e => { const t = e.target; if (cur && cur.ld && t && t.dataset && t.dataset.lk) cur.ld.v[t.dataset.lk] = t.value; if (t && t.closest && t.closest('.pr-form')) gFpStale(); });
   root.addEventListener('toggle', e => { if (cur && e.target && e.target.classList && e.target.classList.contains('pr-ld')) cur.ldOpen = e.target.open; }, true);
-  root.addEventListener('change', e => { const t = e.target; if (t && t.matches && t.matches('[data-gk]') && G()) gOpen(+t.value); if (t && t.classList && t.classList.contains('pr-persel') && PERS.includes(t.value)){ st.per = t.value; save(); } });
+  root.addEventListener('change', e => { const t = e.target; if (t && t.closest && t.closest('.pr-form')) gFpStale(); if (t && t.matches && t.matches('[data-gk]') && G()) gOpen(+t.value); if (t && t.classList && t.classList.contains('pr-persel') && PERS.includes(t.value)){ st.per = t.value; save(); } });
   root.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.a === 'flag'){ openFlag(); return; }
@@ -25041,6 +25079,7 @@ function practiceRun(data, root, hooks){
     else if (a === 'gprev'){ if (cur && cur.gk) gOpen(cur.gk - 1); }
     else if (a === 'gnext'){ if (cur && cur.gk != null) gOpen(cur.gk + 1); }
     else if (a === 'gleave'){ st.gcode = ''; save(); cur = null; render(); const i = $('#pr-gc'); if (i){ i.focus(); i.select(); } }
+    else if (a === 'gfp'){ if (cur && G()) gFpShow(); }
     else if (a === 'gnew'){ const i = $('#pr-gc'); if (i){ i.value = gMakeCode(); i.focus(); i.select(); } }
     else if (a === 'same'){ if (trySkip()) next(true); }
     else if (a === 'example'){ snap(); cur.example = mk(cur.q, G() ? gSeed(cur.gk, 'ex') : seed()); render(); }
@@ -25430,7 +25469,7 @@ function classRun(m, root){
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     const groups = units.map(u => ({u, ts:u.topics.filter(isOpen)})).filter(x => x.ts.length);
     return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? '<div class="pr-sm"><button class="pr-link" data-h="per">Change my period</button></div>' : '') + msNewHTML() + plHTML() + foHTML() + asCardHTML() + warm
-      + `<nav class="hb-tiles" aria-label="Study tools">${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
+      + `<nav class="hb-tiles" aria-label="Study tools">${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems for everyone, with roles') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
       + `<section class="pr-card" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${unitTools(g.u, units.indexOf(g.u))}${g.ts.map(topicRow).join('')}</div>`).join('') + (groups.some(g => ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`
       + habitsHTML(false) + foot();
   }
@@ -25470,6 +25509,8 @@ function classRun(m, root){
     fresh(); plEnsure(); save(); msFresh = [];
     if (kind === 'topic'){ const t = tByCode(code); if (!t || !isOpen(t)) return render(); qs = t.qs; id = 'hub:' + SID + ':' + t.code; title = t.name; H.last = t.code; save(); if (REP) extra = {rt:RT, live:true, per:PERS}; }
     else if (kind === 'mix'){ qs = [...new Map(openT().flatMap(t => t.qs).map(q => [q.id, q])).values()]; id = 'hub:' + SID + ':mix'; title = 'Mixed practice'; }
+    // a group: everyone with the same class link and group code gets the same problems, with the same numbers (practiceRun's group mode). It never counts.
+    else if (kind === 'grp'){ qs = [...new Map(openT().flatMap(t => t.qs).map(q => [q.id, q])).values()]; id = 'hub:' + SID + ':grp'; title = 'Study with a group'; }
     else if (kind === 'rv'){ const old = rdToday(), list = rvBuild(); if (!list.length) return render();
       H.rd = {day:dnum(now()), list:(old ? old.list.filter(x => old.done.includes(x.q)) : []).concat(list), done:old ? old.done.slice() : []}; save();
       qs = list.map(x => qById(x.q)); id = 'hub:' + SID + ':rv'; title = 'Review today'; try { localStorage.removeItem(SETK + 'rv'); } catch {}
@@ -25487,7 +25528,7 @@ function classRun(m, root){
       opts = Object.assign({}, opts, {attempts:1, hints:'off', example:false, reveal:'auto', skips:-1, skip:true, redo:false}); extra = {mode:'set'}; }
     // the help ladder: in an assigned set, step 5 or later gives up first-try credit; a correction always has it
     if (kind !== 'wu') opts.ladder = kind === 'fx' ? 'study' : opts.ladder === false || opts.ladder === 'off' ? 'off' : kind === 'as' ? 'assign' : 'study';
-    const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:false, opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd, cx:m.cx, ut:m.ut, qt:m.qt}, extra);
+    const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:kind === 'grp', opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd, cx:m.cx, ut:m.ut, qt:m.qt}, extra);
     const tcode = kind === 'topic' || kind === 'ft' ? code : '', slotT = qid => { const rd = kind === 'rv' && rdToday(), x = rd && rd.list.find(y => y.q === qid); return x ? x.t : ''; };
     view = 'run'; root.innerHTML = '';
     if (kind === 'rv'){ const nu = new Set(qs.map(q => unitOf(slotT(q.id)))).size, nt = new Set(qs.map(q => slotT(q.id))).size; root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Review today:</b> ${plural(qs.length, 'problem')} with new numbers${nt > 1 ? `, from ${plural(nt, 'topic')}${nu > 1 ? ` in ${nu} units` : ''}, mixed` : ''}. ${nt > 1 ? 'Mixing topics helps you pick the right idea on a test.' : 'Remembering the method on a new day is what makes it stick.'} Before each one, tap Sure or Not sure.</p>`); }
@@ -25504,7 +25545,8 @@ function classRun(m, root){
       if (kind === 'sgq'){ const r = $(`.hb-sgi[data-q="${CSS.escape(code)}"] [data-h=sgtry]`) || $('.hb-h2'); if (r){ if (r.tabIndex < 0) r.tabIndex = -1; r.focus(); } return; }
       if (kind === 'one'){ const r = $(`.hb-ms[data-q="${CSS.escape(code)}"] button`) || $('.hb-h2'); if (r){ r.tabIndex = r.tabIndex < 0 ? -1 : r.tabIndex; r.focus(); } return; }
       const f = (kind === 'topic' && ($(`.hb-topic[data-t="${CSS.escape(code)}"]`) || $(`.hb-tile[data-t="${CSS.escape(code)}"]`))) || $(`.hb-tile[data-h="${kind === 'wu' ? 'warm' : kind === 'rv' ? 'review' : kind}"]`) || $('.hb-tile'); if (f) f.focus(); };
-    practiceRun(data, sub, {back:backTo, backLabel:kind === 'one' ? 'Back to my missed list' : kind === 'sgq' ? 'Back to the study guide' : 'Back to hub', sure:true, sureNeed:kind === 'rv', noChips:kind === 'rv', start:true, name:REP ? H.name : '', per:PERS.includes(H.per) ? H.per : '',
+    const grpHooks = h => kind !== 'grp' ? h : Object.assign(h, {group:true, sure:false, attempt:null, mistake:null, explain:null, newNums:null});
+    practiceRun(data, sub, grpHooks({back:backTo, backLabel:kind === 'one' ? 'Back to my missed list' : kind === 'sgq' ? 'Back to the study guide' : 'Back to hub', sure:true, sureNeed:kind === 'rv', noChips:kind === 'rv', start:true, name:REP ? H.name : '', per:PERS.includes(H.per) ? H.per : '',
       attempt:a => { fresh(); const t = tcode || slotT(String(a.id)) || topicOfQ(a.id); H.att.push(Object.assign({q:String(a.id), t, d:now(), r:a.v, s:a.sure === 'y' || a.sure === 'n' ? a.sure : ''}, a.tries ? {n:Math.min(99, +a.tries || 0)} : {}, a.btn ? {b:1} : {}, kind === 'wu' ? {w:1} : {}, kind === 'rv' ? {rv:1} : {}, a.l != null ? {l:Math.max(0, Math.min(7, +a.l || 0))} : {}, asA ? {a:asA.id} : {}));
         rvAfter({id:a.id, v:a.v, tries:a.tries, l:a.l, h:typeof a.h === 'string' ? a.h.slice(0, 12) : '', mk:MK_TIP[a.mk] ? a.mk : ''}, t, kind);
         if (asA && asCheck(asA)){ asJust = true; if (H.name) H.ac[asA.id].n = H.name; } save();
@@ -25512,7 +25554,7 @@ function classRun(m, root){
       mistake:e => { fresh(); rvMistake(e); save(); },
       newNums:(qid, h) => !h || !(Array.isArray(H.sn[qid]) && H.sn[qid].includes(h)),
       explain:e => { fresh(); H.ex.push({d:now(), k:String(e.k || '').slice(0, 8), ok:e.ok ? 1 : 0}); save(); },
-      status:q => { const t = tByCode(tcode || slotT(q.id) || topicOfQ(q.id)); return t ? tStatus(t) : ''; }, tkey:q => tcode || slotT(q.id) || topicOfQ(q.id)});
+      status:q => { const t = tByCode(tcode || slotT(q.id) || topicOfQ(q.id)); return t ? tStatus(t) : ''; }, tkey:q => tcode || slotT(q.id) || topicOfQ(q.id)}));
     window.scrollTo(0, 0);
   }
   // ---- Practice tests and study guides (one per unit, from the unit's open topics) ----
@@ -26018,6 +26060,7 @@ function classRun(m, root){
     if (h === 'hub'){ view = 'hub'; render(); window.scrollTo(0, 0); }
     else if (h === 'topic') practice('topic', b.dataset.t);
     else if (h === 'mix'){ if (openT().length) practice('mix'); else { view = 'hub'; render(); } }
+    else if (h === 'grp'){ if (openT().length) practice('grp'); else { view = 'hub'; render(); } }
     else if (h === 'warm'){ if (openT().length) practice('wu'); else { view = 'hub'; render(); } }
     else if (h === 'skipwarm'){ fresh(); H.wuDay = today(); save(); render(); const t = $('.hb-tile'); if (t) t.focus(); }
     else if (h === 'review'){ if (rvCount()) practice('rv'); else { view = 'hub'; render(); window.scrollTo(0, 0); const t = $('.hb-quiet'); if (t){ t.tabIndex = -1; t.focus(); } } }
@@ -26160,6 +26203,10 @@ body.pr-body{display:block!important;height:auto!important;min-height:100vh;min-
 .pr-gnav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid #e6eaf2}.pr-gsel{justify-self:center;flex-wrap:wrap;justify-content:center}
 .pr-gnav .pr-btn{padding:8px 14px}.pr-gnav .pr-btn:disabled{opacity:.45;cursor:default}
 .pr-gsel{font:600 15px Inter,system-ui,sans-serif;display:inline-flex;align-items:center;gap:8px}
+.pr-gwho{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:10px 0 4px}.pr-gwho label{font-weight:600}.pr-gpick{font:inherit;min-height:44px;padding:6px 10px;border:1px solid #c9d1e0;border-radius:10px;background:#fff;color:inherit}
+.pr-groles{margin:12px 0 4px;padding:10px 14px;border:1px solid #dbe3f4;border-left:4px solid #3f5fd0;border-radius:10px;background:#f6f8ff;display:grid;gap:4px}.pr-grl{margin:4px 0;padding-left:20px;display:grid;gap:4px}
+.pr-gfp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0;padding:10px 12px;border:1px dashed #b9c4dc;border-radius:10px}.pr-gfp p{flex-basis:100%}.pr-gfpo{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pr-fp{display:inline-flex;gap:6px;font-size:28px;line-height:1;padding:4px 10px;background:#fff;border:1px solid #d5dbe8;border-radius:10px}
 .pr-gsel select{font:600 15px Inter,system-ui,sans-serif;padding:7px 8px;border:1.5px solid #cdd5e3;border-radius:10px;background:#fff;color:#14161b;min-height:40px}
 .pr-gin{font:700 18px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;max-width:260px}.pr-gin::placeholder{font:400 16px Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none}
 .pr-gtip{color:#3b4252;font-weight:400}#pr-gerr:empty{display:none}
@@ -26293,10 +26340,15 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-plan .pr-chip{min-height:44px}.hb-plan .pr-link,.hb-myh .pr-link{display:inline-block;min-height:32px;padding:4px 2px}.hb-said{background:#fff;border:1px solid #d5e0fb;border-radius:10px;padding:6px 10px}.hb-plan .pr-in{max-width:420px}
 .hb-msnew{border-color:#cde9d6;background:#f4fbf6}.hb-hab{display:flex;gap:10px;align-items:center;border:1px solid #dfe5ef;border-radius:12px;padding:8px 12px;background:#fff}.hb-hab.on .hb-ic{background:#e6f6ec;color:#1c6b3a}.hb-hab small{display:block;line-height:1.4}
 .hb-myh{display:grid;gap:10px}.hb-myl{margin-bottom:6px}`;
+/*STUDENT-END*/
 
 
 /* Teacher side: build the practice set, share it as a link or a file */
+/*STUDENT-START*/
+// The light student page loads built-in problems from one file per unit, bank/<slug>.json (build.py writes them). A class link names its files (bf).
+const bankSlug = t => String(t || 'General').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'general';
 const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-false', 'fill-blank', 'ranking', 'matching', 'label-diagram', 'short-answer'];
+/*STUDENT-END*/
 const GC_MAX = 2024; // Google Classroom refuses a link longer than this (its limit for a link attachment)
 /* ---------- Short practice links ----------
    A practice page too big for a link (lots of the teacher's own problems, pictures) is kept in the teacher's own Google Sheet,
@@ -26330,10 +26382,10 @@ function plink_(p){
 `;
 const PL_NEED = 5;
 const plId = code => (pracCode(code) + pracCode(code.slice(code.length >> 1)) + pracCode(String(code.length))).slice(0, 16);
-function plLink(id, url, kind){ const m = String(url).match(/^https:\/\/script\.google\.com\/(?:a\/macros\/([\w.-]+)|macros)\/s\/([\w-]+)\/exec$/), base = siteURL(); if (!m || !base) return ''; return base + '#' + (kind || 'practice') + '=@' + id + '~' + m[2] + (m[1] ? '~' + m[1] : ''); }
+function plLink(id, url, kind, at){ const m = String(url).match(/^https:\/\/script\.google\.com\/(?:a\/macros\/([\w.-]+)|macros)\/s\/([\w-]+)\/exec$/), base = at || siteURL(); if (!m || !base) return ''; return base + '#' + (kind || 'practice') + '=@' + id + '~' + m[2] + (m[1] ? '~' + m[1] : ''); }
 // Keep the page in the sheet and give back the short link, or {need:'setup'|'update', v} when the sheet isn't ready.
 // A class link passes its own lasting id (and kind 'class'), so saving it again replaces the row and the link stays the same.
-async function plShort(code, title, ownId, kind){
+async function plShort(code, title, ownId, kind, at){
   const url = heatURL(); if (!url) return {need:'setup'};
   // a class link's row has a lasting public id, so only a sheet that saves with the teacher key (v6) may hold one
   const min = kind === 'class' ? Math.max(PL_NEED, HEAT_LOCK_V) : PL_NEED, v = await busVersion(url); if (v < min) return {need:'update', v, url, min};
@@ -26342,11 +26394,12 @@ async function plShort(code, title, ownId, kind){
   const keys = [...new Set([heatMetaKey(), heatLocalKey()].filter(Boolean))];
   if (v >= HEAT_LOCK_V && !keys.length) return noKey;
   for (const rk of (keys.length ? keys : [''])) try { await busPost(url, {app:'physgen', a:'plink', id, d:code, title:String(title || '').slice(0, 120), rk}); } catch {}
-  for (let i = 0; i < 8; i++){ await new Promise(r => setTimeout(r, i ? 1500 : 700)); try { const j = await busGet(url, {a:'pl', id}); if (j && j.ok && j.d === code) return {link:plLink(id, url, kind)}; } catch {} }
+  for (let i = 0; i < 8; i++){ await new Promise(r => setTimeout(r, i ? 1500 : 700)); try { const j = await busGet(url, {a:'pl', id}); if (j && j.ok && j.d === code) return {link:plLink(id, url, kind, at)}; } catch {} }
   // not saved: the post can't be read back (no-cors), so ask the sheet whether it refuses this computer's key
   if (v >= HEAT_LOCK_V) try { if (heatLocked(await heatRead(url))) return keys.length ? {need:'key', upd:true, err:'Your sheet’s script has a different teacher key from this computer’s. Update your sheet script, then try again.'} : noKey; } catch {}
   return {err:'The sheet didn’t save it. Check your internet connection and try again.'};
 }
+/*STUDENT-START*/
 // The student's side: a short link fetches the page from the teacher's sheet; a full link already holds it
 async function plOpen(h, rootEl){
   const m = String(h).match(/^@([a-z0-9]{8,24})~([\w-]+)(?:~([\w.-]+))?$/); if (!m) return h;
@@ -26355,6 +26408,7 @@ async function plOpen(h, rootEl){
   for (let i = 0; i < 3; i++){ try { const j = await busGet(url, {a:'pl', id:m[1]}); if (j && j.ok && j.d) return j.d; if (j && j.why === 'gone') break; } catch {} await new Promise(r => setTimeout(r, 1200)); }
   throw new Error('gone');
 }
+/*STUDENT-END*/
 const plFixHTML = w => !w ? '' : `<div class="ok-box pp-fix flex flex-wrap items-center gap-2"><span class="flex-1"><b>Or get a short link that fits.</b> ${w.need === 'setup' ? 'PhysGen keeps the problems in a Google Sheet you own, and the link only names them. Setting up the sheet takes about 5 minutes, once, and it also gives you ratings, mistake reports and live progress.' : w.need === 'update' ? 'Your Google Sheet can keep the problems so the link only names them. Its script needs a 2-minute update first.' : esc(w.err || 'The sheet didn’t answer.')}</span><button class="btn primary sm" data-mi-v="short">${w.need === 'setup' ? 'Set up the sheet' : w.need === 'update' || w.upd ? 'Update the sheet' : 'Try again'}</button></div>`;
 const plNote = (len) => `<span class="pp-fit">${ico('check', 15)} Short link: the problems are kept in your Google Sheet, so it fits in Google Classroom however many you pick (${len.toLocaleString()} characters).</span>`;
 // What to tell the teacher when a link is over that limit
@@ -26363,6 +26417,7 @@ const gcLongNote = (len, own) => { const mine = own.filter(x => !x.edited).lengt
   return `<div class="warn-box pp-long"><b>Too long for Google Classroom.</b> This link is ${len.toLocaleString()} characters, and Classroom only takes links up to 2,024, so it shows an error when you attach it. ${own.length ? `Problems that come with PhysGen take almost no room. ${[mine ? `${mine} of your own problem${mine === 1 ? '' : 's'}` : '', ed ? `${ed} you edited` : ''].filter(Boolean).join(' and ')} take the most room, diagrams especially. ` : ''}Take some problems out or split them into two pages, or share the file below instead. The link still works by email or on a website.${own.length ? `<details class="pp-long-list"><summary>Which problems take the most room</summary><ul>${list.slice(0, 40).map(q => `<li>${esc(q.title || 'Untitled question')} <span class="help">${q.edited ? 'edited' : 'your own'}</span></li>`).join('')}${list.length > 40 ? `<li>and ${list.length - 40} more</li>` : ''}</ul></details>` : ''}</div>`; };
 const PP_KINDS = [['numerical', 'Calculations'], ['choice', 'Multiple choice'], ['true-false', 'True or false'], ['fill-blank', 'Fill in the blank'], ['ranking', 'Ranking'], ['matching', 'Matching'], ['label-diagram', 'Label a diagram'], ['short-answer', 'Short answer']];
 const ppKind = q => q.type === 'multiple-choice' || q.type === 'multi-select' ? 'choice' : q.type;
+/*STUDENT-START*/
 // What a problem needs on the practice page, with any drawing copied in. Left out: what students never see there (rubric, work boxes and spaces,
 // points, print layout, standards, heat and class levels) and bookkeeping. So changing any of those doesn't make a built-in problem count as edited.
 const PRAC_SKIP = ['rubric', 'boxKey', 'boxes', 'from', 'importedFrom', 'family', 'retired', 'draft', 'stats', 'usedIn', 'favorite', 'heatLock', 'points', 'fillPage', 'cols', 'standards', 'chapters', 'level', 'courseLevels', 'aiMade'];
@@ -26456,6 +26511,7 @@ function pracPatch(a, p){
   return out;
 }
 const PRAC_BASE = new Map(), pracBase = id => { if (!PRAC_BASE.has(id)) PRAC_BASE.set(id, practiceClean(normalizeQuestion(clone(pracCatalog().get(id))))); return PRAC_BASE.get(id); };
+/*STUDENT-END*/
 // Settings the practice page already assumes are left out of a link (it fills them back in)
 const PRAC_OPT_DEF = {attempts:3, reveal:'auto', revealAfter:3, hints:'button', hintCost:true, example:true, exampleAfter:2, skip:true, order:'random'};
 // "1, 2, 4, 6" or "Period 1; Period 2" or "Block A, Block B" → a clean list of class periods
@@ -26493,13 +26549,13 @@ function pracRefData(qs, o){
 function practiceData(qs, o){
   let refs = ''; const big = [];
   const items = qs.filter(q => qPrac(q) && PRACTICE_TYPES.includes(q.type)).map(q => {
-    const id = String(q.id), code = pracCode(id), coded = pracCodes().get(code) === id;
-    if (o.forLink && pracUnchanged(q)){ if (coded){ refs += code; return 0; } return id; }
+    const id = String(q.id), code = pracCode(id), coded = pracCodes().get(code) === id, inBank = () => { (o.bank = o.bank || new Set()).add(bankSlug(pracCatalog().get(id).topic)); };
+    if (o.forLink && pracUnchanged(q)){ inBank(); if (coded){ refs += code; return 0; } return id; }
     const c = practiceClean(q), bigImg = x => { if (o.forLink && !o.keepImg && x.image && /^data:/.test(x.image.src || '') && x.image.src.length > 40000){ x.image = {mode:'none', src:''}; o.dropped = (o.dropped || 0) + 1; } return x; };
     bigImg(c);
     if (o.forLink && pracCatalog().has(id)){
       try { const a = pracBase(id), b = bigImg(practiceClean(normalizeQuestion(clone(q)))), d = pracDiff(a, b), n = d === undefined ? 0 : JSON.stringify(d).length;
-        if (d !== undefined && n < JSON.stringify(c).length && canonJSON(pracPatch(a, d)) === canonJSON(b)){ big.push({title:q.title, edited:true, n}); if (coded){ refs += code; return {'~':d}; } return {'~':d, b:id}; } } catch {}
+        if (d !== undefined && n < JSON.stringify(c).length && canonJSON(pracPatch(a, d)) === canonJSON(b)){ big.push({title:q.title, edited:true, n}); inBank(); if (coded){ refs += code; return {'~':d}; } return {'~':d, b:id}; } } catch {}
     }
     if (o.forLink) big.push({title:q.title, edited:pracCatalog().has(id), n:JSON.stringify(c).length});
     return c;
@@ -26508,6 +26564,7 @@ function practiceData(qs, o){
   const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', ...(o.rt && o.rate === false ? {rate:false} : {}), ...(o.flag === false ? {flag:false} : {}), ...(o.rt && o.live ? {live:true} : {}), ...(o.rt && o.live && Array.isArray(o.per) && o.per.length ? {per:o.per} : {}), preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {}), ...(o.pts ? {pts:o.pts} : {}), ...((o.opts || {}).eqs === false ? {} : pracRefData(qs, o)), ...((o.opts || {}).cx === false || typeof pracConceptData !== 'function' ? {} : pracConceptData(qs, !o.forLink))};
   return o.forLink ? pracSlim(d) : d;
 }
+/*STUDENT-START*/
 async function packPractice(obj){
   const bytes = new TextEncoder().encode(JSON.stringify(obj));
   const cs = new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'));
@@ -26520,6 +26577,7 @@ async function unpackPractice(s){
   const ds = new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
   return JSON.parse(await new Response(ds).text());
 }
+/*STUDENT-END*/
 function practiceFileHTML(data){
   const all = [...document.scripts].map(s => s.textContent).find(t => t.includes('/*CORE-START*/')) || '';
   const core = all.slice(all.indexOf('/*CORE-START*/'), all.indexOf('/*CORE-END*/') + 12);
@@ -26892,7 +26950,8 @@ function ssManifest(k, W, o){
   per.forEach(p => { const w = C.tw[p]; if (Array.isArray(w) && w[0] && w[1] && w[1] > w[0]) tw[p] = [w[0], w[1]]; });
   delete d.per; delete d.live;
   const st = ssStudyData(k, list, u.map(x => x[0]));
-  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, asg.length ? {as:asg} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
+  // bf: the light student page's bank files (one per unit) that hold this link's built-in problems
+  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, lo.bank && lo.bank.size ? {bf:[...lo.bank].sort()} : {}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, asg.length ? {as:asg} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
 }
 /* ---------- Assigned sets (step 4c) ----------
    C.as: [{id, key, name, qs:[question ids], goal:0 (finish every question) or N (N right on the first try), pd:{period:due}, due (no periods), made}].
@@ -26962,12 +27021,25 @@ function ssStudyData(k, list, units){
   if (Object.keys(pe).length) out.pe = pe;
   return out;
 }
+// New class links open the light student page, student.html next to index.html (build.py makes it; it loads faster on slow Chromebooks and
+// works offline). It's used only once the site answers for it; else the link opens index.html, which still runs every class link, old and new.
+let SS_LIGHT = null;
+async function ssBase(){
+  const base = siteURL(); if (!base) return '';
+  if (!/^https?:\/\//.test(base)) return base;
+  const light = base.split('#')[0].split('?')[0].replace(/[^/]*$/, '') + 'student.html';
+  // A yes, or no answer in 6 seconds, is kept for the session; a quick "not there" is asked again next time (it may be published by then).
+  if (!SS_LIGHT || SS_LIGHT.b !== base){ let ok = false, slow = false;
+    try { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 6000), r = await fetch(light, {method:'HEAD', cache:'no-store', signal:ac.signal}); clearTimeout(t); ok = r.ok; } catch { slow = true; }
+    if (!ok && !slow) return base; SS_LIGHT = {b:base, ok}; }
+  return SS_LIGHT.ok ? light : base;
+}
 // The class link: the short one through the sheet when there is one (it never changes), else the packed one
 async function ssLink(k, W, o){
-  o = o || {}; const base = siteURL(); if (!base) return {err:'site'};
+  o = o || {}; const base = await ssBase(); if (!base) return {err:'site'};
   const m = ssManifest(k, W, o), packed = base + '#class=' + await packPractice(m);
   if (o.preview || o.packed) return {link:packed, len:packed.length, m};
-  if (heatURL()){ const big = await packPractice(ssManifest(k, W, {keepImg:true})), s = await plShort(big, courseName(k) + ' study hub', ssOf(W, k).id, 'class');
+  if (heatURL()){ const big = await packPractice(ssManifest(k, W, {keepImg:true})), s = await plShort(big, courseName(k) + ' study hub', ssOf(W, k).id, 'class', base);
     if (s.link){ ssOf(W, k).sent = new Date().toISOString(); return {link:s.link, len:s.link.length, short:true, packedLen:packed.length, m}; }
     return {link:packed, len:packed.length, fail:s, m}; }
   return {link:packed, len:packed.length, m};
@@ -27142,8 +27214,8 @@ async function ssFocusPack(k, miss, o){
   const F = ssFocusFor(k, miss, o.redo); if (!F.topics.length && !F.fix.length) return null;
   const qs = [], ix = q => { let i = qs.indexOf(q); if (i < 0){ qs.push(q); i = qs.length - 1; } return i; };
   const t = F.topics.map(x => [x.name, x.code, x.pick.map(ix)]), p = F.fix.map(x => [x.num ? 'Question ' + x.num : '', ix(x.q)]);
-  const d = practiceData(qs, {forLink:true});
-  const f = Object.assign({k:o.redo ? 'c' : 'r', n:String(o.title || '').slice(0, 80), t, p, items:d.items}, d.r ? {r:d.r} : {});
+  const lo = {forLink:true}, d = practiceData(qs, lo);
+  const f = Object.assign({k:o.redo ? 'c' : 'r', n:String(o.title || '').slice(0, 80), t, p, items:d.items}, d.r ? {r:d.r} : {}, lo.bank && lo.bank.size ? {bf:[...lo.bank].sort()} : {});
   return {code:await packPractice(f), F};
 }
 // rows: [{name, miss:[{q, num}]}] (one row per student, or one for a retake page set). redo: corrections (each missed problem) by default.
