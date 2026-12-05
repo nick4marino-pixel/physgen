@@ -3603,6 +3603,96 @@ button.gm-mode:focus-visible{outline:2px solid #64d2ff;outline-offset:2px}
 tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
 @media (max-width:1100px){.bus-wrap{grid-template-columns:1fr}.bus-side{flex-direction:row}.bus-mjoin{display:none}}
 @media (prefers-reduced-motion:reduce){.bl-bus{transition:none}.bus-svg.exp .bus-wind,.bus-chip.live::before,.bus-ticker span.new{animation:none}}
+/* ---------- Settings page (laid out like iPhone and iPad Settings) ---------- */
+#settings-root{position:fixed;inset:0;z-index:55;background:#f2f2f7;color:var(--ink)}
+#settings-root[hidden]{display:none}
+html.st-on,html.st-on body{overflow:hidden}
+.st-wrap{display:grid;grid-template-columns:minmax(280px,360px) 1fr;height:100%;max-width:1180px;margin:0 auto}
+.st-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid #d8d8de;padding:0 14px}
+.st-top{display:flex;align-items:center;justify-content:space-between;padding:22px 4px 10px}
+.st-top h1{margin:0;font:700 30px/1.1 var(--sf,inherit);letter-spacing:-.02em}
+.st-side .st-done{display:none}
+.st-search{display:flex;align-items:center;gap:7px;background:#e3e3e8;border-radius:10px;padding:0 10px;color:#8e8e93;margin:0 0 10px}
+.st-search input{flex:1;border:0;background:none;font:inherit;font-size:15px;padding:9px 0;color:var(--ink);min-width:0}
+.st-search input,.st-search input:focus,.st-search input:focus-visible{outline:none!important;box-shadow:none!important;border:0!important}.st-search:focus-within{box-shadow:0 0 0 3px rgba(0,113,227,.3)}
+.st-list{overflow-y:auto;padding:2px 2px 24px;min-height:0}
+.st-grp{background:#fff;border-radius:12px;overflow:hidden;margin-bottom:18px}
+.st-cat,.st-row{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:8px 14px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;position:relative}
+.st-cat+.st-cat::before,.st-row+.st-row::before{content:"";position:absolute;top:0;right:0;left:14px;border-top:1px solid #e5e5ea}
+.st-cat+.st-cat::before{left:56px}
+.st-cat:hover,button.st-row:hover{background:#f6f6f9}
+.st-cat[aria-current=page]{background:var(--brand,#0071e3);color:#fff}
+.st-cat[aria-current=page] .st-val,.st-cat[aria-current=page] .st-chev,.st-cat[aria-current=page] small{color:rgba(255,255,255,.85)}
+.st-cat[aria-current=page] .st-ic{box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}.st-cat[aria-current=page]::before,.st-cat[aria-current=page]+.st-cat::before{border-color:transparent}
+.st-ic{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:7px}
+.st-rt{flex:1;min-width:0;display:grid;gap:1px}
+.st-rt b{font-weight:500;font-size:15px}
+.st-rt small{font-size:12.5px;color:var(--muted);line-height:1.35}
+.st-val{color:#8e8e93;font-size:14px;white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.st-chev{flex:none;color:#c4c4c9}
+.st-v{display:flex;align-items:center;gap:8px;flex:none}
+.st-dot{width:9px;height:9px;border-radius:9px;background:#f5b400}
+.st-none{color:var(--muted);padding:12px 6px;margin:0}
+.st-main{display:flex;flex-direction:column;min-height:0}
+.st-mtop{display:flex;align-items:center;justify-content:space-between;padding:14px 28px 0;min-height:48px}
+.st-mtop .st-done{margin-left:auto}
+.st-back{display:none;align-items:center;gap:6px;border:0;background:none;color:var(--brand,#0071e3);font:inherit;font-size:16px;cursor:pointer;padding:6px 2px}
+.st-page{overflow-y:auto;padding:4px 28px 40px;min-height:0}
+.st-page>*{max-width:680px;margin-left:auto;margin-right:auto}
+.st-ph{display:flex;align-items:center;gap:14px;margin:6px auto 16px}
+.st-ph .st-ic{width:44px;height:44px;border-radius:11px}.st-ph .st-ic svg{width:24px;height:24px}
+.st-ph h2{margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em}
+.st-gh{margin:20px auto 6px;padding:0 14px;font-size:12.5px;font-weight:500;text-transform:uppercase;letter-spacing:.04em;color:#6e6e73}
+.st-gap{height:14px}
+.st-page .st-grp{margin-bottom:0}
+.st-danger b{color:#d70015}
+.st-inl{cursor:default}
+.st-stack{flex-wrap:wrap}.st-below{flex-basis:100%;padding:4px 0 6px}
+.st-flash{animation:st-fl 1.6s ease}
+@keyframes st-fl{0%,40%{background:#dcebff}100%{background:transparent}}
+.st-sw{flex:none;width:51px;height:31px;border-radius:31px;border:0;background:#e3e3e8;position:relative;cursor:pointer;transition:background .2s}
+.st-sw span{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:27px;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
+.st-sw[aria-checked=true]{background:#34c759}.st-sw[aria-checked=true] span{transform:translateX(20px)}
+.st-sw:focus-visible,.st-seg button:focus-visible,.st-cat:focus-visible,.st-row:focus-visible{outline:3px solid rgba(0,113,227,.5);outline-offset:-3px}
+.st-seg{display:inline-flex;flex-wrap:wrap;background:#e3e3e8;border-radius:9px;padding:2px;gap:2px}
+.st-seg button{border:0;background:none;border-radius:7px;padding:6px 14px;font:inherit;font-size:14px;color:inherit;cursor:pointer}
+.st-seg button[aria-checked=true]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+.st-btns{display:flex;flex-wrap:wrap;gap:8px}
+.st-store{display:grid;gap:8px;justify-items:start}
+.st-bar{display:block;width:100%;height:8px;border-radius:8px;background:#e3e3e8;overflow:hidden}
+.st-bar span{display:block;height:100%;background:#34c759;border-radius:8px}.st-bar.mid span{background:#ff9500}.st-bar.hi span{background:#ff3b30}
+html.dk #settings-root{background:#000}
+html.dk .st-side{border-color:#2c2c2e}
+html.dk .st-search{background:#1c1c1e}
+html.dk .st-grp{background:#1c1c1e}
+html.dk .st-cat+.st-cat::before,html.dk .st-row+.st-row::before{border-color:#38383a}
+html.dk .st-cat:hover,html.dk button.st-row:hover{background:#2c2c2e}
+html.dk .st-sw,html.dk .st-seg,html.dk .st-bar{background:#39393d}
+html.dk .st-seg button[aria-checked=true]{background:#636366}
+html.dk .st-gh{color:#8e8e93}
+html.dk .st-danger b{color:#ff453a}
+@media (max-width:760px){
+  .st-wrap{grid-template-columns:1fr}
+  .st-side{border-right:0}.st-side .st-done{display:inline-flex}
+  .st-main{display:none}
+  #settings-root.st-open .st-side{display:none}#settings-root.st-open .st-back{display:inline-flex}#settings-root.st-open .st-main{display:flex}
+  .st-mtop,.st-page{padding-left:14px;padding-right:14px}
+  .st-cat[aria-current=page]{background:none;color:inherit}
+  .st-cat[aria-current=page] .st-val,.st-cat[aria-current=page] .st-chev{color:#8e8e93}
+}
+@media (prefers-reduced-motion:reduce){.st-sw,.st-sw span{transition:none}.st-flash{animation:none}}
+/* Home: buttons in place of the old blue links */
+.hm-pill{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;margin-left:4px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--brand);font:inherit;font-size:13px;font-weight:500;cursor:pointer;vertical-align:middle}
+.hm-pill:hover{border-color:var(--brand);background:var(--soft)}
+html.dk .hm-pill{background:#1c1c1e;border-color:#38383a;color:#64a8ff}
+.hm-setc{margin-left:auto}.hm-setc .hm-ic{width:16px;height:16px}
+.hm-tools{padding-bottom:22px}
+.hm-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.hm-tool{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background-color .15s}
+.hm-tool:hover{border-color:var(--brand)}
+.hm-tool b{display:block;font-size:14.5px;font-weight:600}.hm-tool small{display:block;font-size:12.5px;color:var(--muted);line-height:1.35}
+.hm-tool-ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--soft);color:var(--brand)}
+html.dk .hm-tool{background:#1c1c1e;border-color:#38383a}html.dk .hm-tool-ic{background:rgba(10,132,255,.16);color:#64a8ff}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',!/^#(practice|race|class)=/.test(location.hash)&&(t==='dark'||(t==='auto'&&!!m&&m.matches)))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t};if(!window.__noGate&&!/^#(practice|race|class)=/.test(location.hash)&&!/(^|\.)(claude\.ai|claude\.site|claudeusercontent\.com)$/.test(location.hostname))document.documentElement.classList.add('gate-on')})()</script>
@@ -3632,23 +3722,7 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
     <button class="sync-state" data-act="search" title="Search everything (Ctrl+K)" aria-label="Search everything (Ctrl+K)" aria-keyshortcuts="Control+K"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" style="display:inline;vertical-align:-2px"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> <span class="srch-l">Search</span></button>
     <button class="sync-state" data-act="board" title="Put a random problem with new numbers on the board (Ctrl+B)" aria-label="Board problem" aria-keyshortcuts="Control+B"><span class="hic" aria-hidden="true"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg></span> <span class="srch-l">Board problem</span></button>
     <button class="sync-state" data-act="help" title="Help for this screen" aria-label="Help"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 015.4.9c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.4" r=".9" fill="currentColor" stroke="none"/></svg></button>
-    <details class="menu menu-r" id="settings-menu"><summary class="sync-state" id="settings-btn" aria-haspopup="menu" title="Settings" aria-label="Settings"><span class="hic" aria-hidden="true"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></span><span class="set-dot" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
-      <button role="menuitem" id="store-meter" data-act="storage"></button>
-      <div class="menu-h">Your classes</div>
-      <button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, their units and your class periods</span></button>
-      <button role="menuitem" data-act="student-site"><b>Student site…</b><span class="help">One class link per course: open topics, help, test windows</span></button>
-      <button role="menuitem" data-act="rosters"><b>Classes and rosters…</b><span class="help">Student names for grading and bubble sheets</span></button>
-      <div class="menu-h">Connections</div>
-      <button role="menuitem" data-act="drive-setup"><b>Google Drive…</b><span class="help">Connect Drive to import slides and tests</span></button>
-      <div class="menu-h">Preferences</div>
-      <button role="menuitem" id="simple-btn" data-act="simple" aria-pressed="false"></button>
-      <button role="menuitem" data-act="theme-cycle" id="theme-btn"><b>Appearance: Match my computer</b><span class="help">Light, dark, or follow your computer’s setting</span></button>
-      <button role="menuitem" data-act="notif-settings"><b>Notifications…</b><span class="help">Reminders, warnings and pop-ups</span></button>
-      <button role="menuitem" data-act="pv-save-pref"><b>Edits on the test preview…</b><span class="help">Change just the test, or the master question</span></button>
-      <button role="menuitem" data-act="panes-reset"><b>Reset panel sizes</b><span class="help">Put every sidebar back to its normal width</span></button>
-      <div class="menu-h">Help</div>
-      <button role="menuitem" data-act="tour"><b>Take the tour</b><span class="help">A one-minute walk through PhysGen</span></button>
-    </div></details>
+    <button class="sync-state" id="settings-btn" data-act="settings" title="Settings" aria-label="Settings" aria-haspopup="dialog"><span class="hic" aria-hidden="true"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></span><span class="set-dot" aria-hidden="true"></span></button>
     <button class="btn sm" data-act="hub" style="background:#fff;color:var(--brand);border-color:#fff" id="backup-btn" aria-label="Backup &amp; share"><span class="ws-l">Backup &amp; share</span><span class="ws-s" aria-hidden="true">Backup</span></button>
   </div>
 </header>
@@ -3671,8 +3745,7 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
           <button role="menuitem" data-act="draft-dialog"><b>Starter drafts by standard…</b><span class="help">Ready-made questions for PA STEELS standards</span></button>
           <button role="menuitem" data-act="topics-manage"><b>Topics in each unit…</b><span class="help">Add, rename, reorder, merge or delete topics</span></button>
           <button role="menuitem" class="adv" data-act="find-dups"><b>Find duplicates</b><span class="help">Questions that look the same</span></button>
-          <button role="menuitem" data-act="q-collapse-all"><b>Collapse or expand all groups</b></button>
-          <button role="menuitem" data-act="remove-samples"><b>Remove sample questions…</b><span class="help">Keeps any you edited</span></button></div></details></div>
+          <button role="menuitem" data-act="q-collapse-all"><b>Collapse or expand all groups</b></button></div></details></div>
       <input id="q-search" class="inp" type="search" placeholder="Search questions" data-u="search" aria-label="Search questions">
       <details class="qfilters" id="q-filters"><summary><span>Filters, grouping and sort</span><span id="q-fcount" class="qf-count"></span></summary>
         <div class="grid grid-cols-2 gap-2 pt-2">

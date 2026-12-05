@@ -130,6 +130,12 @@ ACT['class-view'] = () => classViewOpen();
 
 /* ---------- Home: the unit you're teaching and your week ---------- */
 const HOME_IC = {
+  imp:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>',
+  invite:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M19 8v6M16 11h6"/>',
+  share:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/>',
+  link:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+  backup:'<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
   bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>',
   board:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   hw:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
@@ -159,13 +165,13 @@ function homeUnitOpts(units, u){ const o = t => `<option value="${esc(t)}"${t ==
   const mine = hc ? courseUnits(hc, S.meta) : [...MY_UNITS], a = units.filter(t => mine.includes(t)), b = units.filter(t => !mine.includes(t));
   return `<optgroup label="${esc(hc ? COURSES[hc].name : 'My courses')}">${a.map(o).join('')}</optgroup>${b.length ? `<optgroup label="Other units">${b.map(o).join('')}</optgroup>` : ''}`; }
 function homeBackup(){
-  if (CS.on) return CS.err ? `<span class="hm-warn">Not synced right now</span> <button class="linkbtn" data-act="cloud">See why</button>` : `<span class="hm-ok">Synced to your sheet</span> <button class="linkbtn" data-act="cloud">Sign-in and sync</button>`;
-  if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? `<span class="hm-ok">Saving every change to ${esc(SYNC.handle.name)}</span>` : `<span class="hm-warn">Sync file paused</span> <button class="linkbtn" data-act="sync-reconnect">Turn it back on</button>`;
+  if (CS.on) return CS.err ? `<span class="hm-warn">Not synced right now</span> <button class="hm-pill" data-act="cloud">See why</button>` : `<span class="hm-ok">Synced to your sheet</span> <button class="hm-pill" data-act="cloud">Sign-in and sync</button>`;
+  if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? `<span class="hm-ok">Saving every change to ${esc(SYNC.handle.name)}</span>` : `<span class="hm-warn">Sync file paused</span> <button class="hm-pill" data-act="sync-reconnect">Turn it back on</button>`;
   const last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : 0, days = last ? Math.floor((Date.now() - last) / 864e5) : 0;
   const hasWork = S.history.length > 0 || (S.games || []).length > 0 || Object.values(S.grades).some(x => x && (x.students || []).length);
-  if (last && days < 14) return `<span class="hm-ok">Last backup ${days === 0 ? 'today' : days === 1 ? 'yesterday' : esc(fmtDate(S.meta.lastBackup))}</span> <button class="linkbtn" data-act="backup">Back up</button>`;
-  if (last) return `<span class="hm-warn">Last backup ${days} days ago</span> <button class="linkbtn" data-act="backup">Back up now</button>`;
-  return hasWork ? `<span class="hm-warn">No backup yet</span> <button class="linkbtn" data-act="backup">Back up now</button>` : `<button class="linkbtn" data-act="backup">Back up</button>`;
+  if (last && days < 14) return `<span class="hm-ok">Last backup ${days === 0 ? 'today' : days === 1 ? 'yesterday' : esc(fmtDate(S.meta.lastBackup))}</span> <button class="hm-pill" data-act="backup">Back up</button>`;
+  if (last) return `<span class="hm-warn">Last backup ${days} days ago</span> <button class="hm-pill" data-act="backup">Back up now</button>`;
+  return hasWork ? `<span class="hm-warn">No backup yet</span> <button class="hm-pill" data-act="backup">Back up now</button>` : `<button class="hm-pill" data-act="backup">Back up</button>`;
 }
 function renderHome(){
   const box = $('#home-main'); if (!box) return;
@@ -184,10 +190,10 @@ function renderHome(){
   const T = (act, ic, label, sub, extra = '', main = false) => `<button class="hm-t${main ? ' main' : ''}" data-act="${act}"${extra}><span class="hm-t-ic">${homeIc(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
   const step = (n, name, body, cls = '') => `<div class="hm-step${cls}"><h3 class="hm-sh"><span class="hm-n" aria-hidden="true">${n}</span>${name}</h3>${body}</div>`;
   const recent = S.history.filter(e => e.config && e.id !== S.ui.libId).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 2 : 3);
-  const more = (n, ws) => n > 0 ? `<button class="linkbtn hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
+  const more = (n, ws) => n > 0 ? `<button class="hm-pill hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
   box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} · ${homeBackup()}</p></div><button class="hm-find" data-act="search" aria-keyshortcuts="Control+K"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Find anything: a test, a question, a student, a setting</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl'} K</kbd></button></header>
     <section class="hm-week" aria-labelledby="hm-wk">
-      <div class="hm-wh"><h2 id="hm-wk">Teaching</h2>${homeCoursesHTML()}<select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${homeUnitOpts(units, u)}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span>${myCourses().length ? '' : '<button class="linkbtn hm-setc" data-act="courses">Set up your courses</button>'}</div>
+      <div class="hm-wh"><h2 id="hm-wk">Teaching</h2>${homeCoursesHTML()}<select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${homeUnitOpts(units, u)}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span>${myCourses().length ? '' : `<button class="hm-chip hm-setc" data-act="courses">${homeIc('gear')}Set up your courses</button>`}</div>
       <h3 class="hm-ask">What do you want to do?</h3>
       <div class="hm-tasks">
         ${T('mt-new', 'test', 'Make a test', 'Blank, from a past test, or a ready-made one', du, true)}
@@ -204,7 +210,7 @@ function renderHome(){
       <div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${fix.length ? fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data') : '<p class="hm-empty">After you grade a test, questions that confused students show up here.</p>'}</div>
     </div></section>
     ${typeof ssHomeHTML === 'function' ? ssHomeHTML() : ''}
-    <nav class="hm-more" aria-label="More"><button class="linkbtn" data-act="doc-import">Import questions</button><button class="linkbtn" data-act="invite">Invite a colleague</button><button class="linkbtn" data-act="share">Share with a colleague</button><button class="linkbtn" data-act="share-open">Open a link a colleague shared</button><button class="linkbtn" data-act="backup">Backup and restore</button></nav>`;
+    <section class="hm-tools" aria-labelledby="hm-tl"><h2 class="hm-h2" id="hm-tl">Share and keep your work safe</h2><div class="hm-tgrid">${[['doc-import', 'imp', 'Import questions', 'From slides, docs, tests or a file'], ['invite', 'invite', 'Invite a colleague', 'Make them a sign-in code'], ['share', 'share', 'Share with a colleague', 'Send a test or questions'], ['share-open', 'link', 'Open a shared link', 'See what a colleague sent'], ['backup', 'backup', 'Backup and restore', 'Save a copy of everything'], ['settings', 'gear', 'All settings', 'Courses, appearance, notifications']].map(([a, ic, l, sub]) => `<button class="hm-tool" data-act="${a}"><span class="hm-tool-ic">${homeIc(ic)}</span><span><b>${l}</b><small>${sub}</small></span></button>`).join('')}</div></section>`;
   const sel = $('#hm-unit', box);
   if (sel) sel.onchange = () => { setTeachUnit(sel.value); renderHome(); const s = $('#hm-unit'); if (s) s.focus(); };
 }

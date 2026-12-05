@@ -3603,6 +3603,96 @@ button.gm-mode:focus-visible{outline:2px solid #64d2ff;outline-offset:2px}
 tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
 @media (max-width:1100px){.bus-wrap{grid-template-columns:1fr}.bus-side{flex-direction:row}.bus-mjoin{display:none}}
 @media (prefers-reduced-motion:reduce){.bl-bus{transition:none}.bus-svg.exp .bus-wind,.bus-chip.live::before,.bus-ticker span.new{animation:none}}
+/* ---------- Settings page (laid out like iPhone and iPad Settings) ---------- */
+#settings-root{position:fixed;inset:0;z-index:55;background:#f2f2f7;color:var(--ink)}
+#settings-root[hidden]{display:none}
+html.st-on,html.st-on body{overflow:hidden}
+.st-wrap{display:grid;grid-template-columns:minmax(280px,360px) 1fr;height:100%;max-width:1180px;margin:0 auto}
+.st-side{display:flex;flex-direction:column;min-height:0;border-right:1px solid #d8d8de;padding:0 14px}
+.st-top{display:flex;align-items:center;justify-content:space-between;padding:22px 4px 10px}
+.st-top h1{margin:0;font:700 30px/1.1 var(--sf,inherit);letter-spacing:-.02em}
+.st-side .st-done{display:none}
+.st-search{display:flex;align-items:center;gap:7px;background:#e3e3e8;border-radius:10px;padding:0 10px;color:#8e8e93;margin:0 0 10px}
+.st-search input{flex:1;border:0;background:none;font:inherit;font-size:15px;padding:9px 0;color:var(--ink);min-width:0}
+.st-search input,.st-search input:focus,.st-search input:focus-visible{outline:none!important;box-shadow:none!important;border:0!important}.st-search:focus-within{box-shadow:0 0 0 3px rgba(0,113,227,.3)}
+.st-list{overflow-y:auto;padding:2px 2px 24px;min-height:0}
+.st-grp{background:#fff;border-radius:12px;overflow:hidden;margin-bottom:18px}
+.st-cat,.st-row{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:8px 14px;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;position:relative}
+.st-cat+.st-cat::before,.st-row+.st-row::before{content:"";position:absolute;top:0;right:0;left:14px;border-top:1px solid #e5e5ea}
+.st-cat+.st-cat::before{left:56px}
+.st-cat:hover,button.st-row:hover{background:#f6f6f9}
+.st-cat[aria-current=page]{background:var(--brand,#0071e3);color:#fff}
+.st-cat[aria-current=page] .st-val,.st-cat[aria-current=page] .st-chev,.st-cat[aria-current=page] small{color:rgba(255,255,255,.85)}
+.st-cat[aria-current=page] .st-ic{box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}.st-cat[aria-current=page]::before,.st-cat[aria-current=page]+.st-cat::before{border-color:transparent}
+.st-ic{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:7px}
+.st-rt{flex:1;min-width:0;display:grid;gap:1px}
+.st-rt b{font-weight:500;font-size:15px}
+.st-rt small{font-size:12.5px;color:var(--muted);line-height:1.35}
+.st-val{color:#8e8e93;font-size:14px;white-space:nowrap;max-width:190px;overflow:hidden;text-overflow:ellipsis}
+.st-chev{flex:none;color:#c4c4c9}
+.st-v{display:flex;align-items:center;gap:8px;flex:none}
+.st-dot{width:9px;height:9px;border-radius:9px;background:#f5b400}
+.st-none{color:var(--muted);padding:12px 6px;margin:0}
+.st-main{display:flex;flex-direction:column;min-height:0}
+.st-mtop{display:flex;align-items:center;justify-content:space-between;padding:14px 28px 0;min-height:48px}
+.st-mtop .st-done{margin-left:auto}
+.st-back{display:none;align-items:center;gap:6px;border:0;background:none;color:var(--brand,#0071e3);font:inherit;font-size:16px;cursor:pointer;padding:6px 2px}
+.st-page{overflow-y:auto;padding:4px 28px 40px;min-height:0}
+.st-page>*{max-width:680px;margin-left:auto;margin-right:auto}
+.st-ph{display:flex;align-items:center;gap:14px;margin:6px auto 16px}
+.st-ph .st-ic{width:44px;height:44px;border-radius:11px}.st-ph .st-ic svg{width:24px;height:24px}
+.st-ph h2{margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em}
+.st-gh{margin:20px auto 6px;padding:0 14px;font-size:12.5px;font-weight:500;text-transform:uppercase;letter-spacing:.04em;color:#6e6e73}
+.st-gap{height:14px}
+.st-page .st-grp{margin-bottom:0}
+.st-danger b{color:#d70015}
+.st-inl{cursor:default}
+.st-stack{flex-wrap:wrap}.st-below{flex-basis:100%;padding:4px 0 6px}
+.st-flash{animation:st-fl 1.6s ease}
+@keyframes st-fl{0%,40%{background:#dcebff}100%{background:transparent}}
+.st-sw{flex:none;width:51px;height:31px;border-radius:31px;border:0;background:#e3e3e8;position:relative;cursor:pointer;transition:background .2s}
+.st-sw span{position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:27px;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .2s}
+.st-sw[aria-checked=true]{background:#34c759}.st-sw[aria-checked=true] span{transform:translateX(20px)}
+.st-sw:focus-visible,.st-seg button:focus-visible,.st-cat:focus-visible,.st-row:focus-visible{outline:3px solid rgba(0,113,227,.5);outline-offset:-3px}
+.st-seg{display:inline-flex;flex-wrap:wrap;background:#e3e3e8;border-radius:9px;padding:2px;gap:2px}
+.st-seg button{border:0;background:none;border-radius:7px;padding:6px 14px;font:inherit;font-size:14px;color:inherit;cursor:pointer}
+.st-seg button[aria-checked=true]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+.st-btns{display:flex;flex-wrap:wrap;gap:8px}
+.st-store{display:grid;gap:8px;justify-items:start}
+.st-bar{display:block;width:100%;height:8px;border-radius:8px;background:#e3e3e8;overflow:hidden}
+.st-bar span{display:block;height:100%;background:#34c759;border-radius:8px}.st-bar.mid span{background:#ff9500}.st-bar.hi span{background:#ff3b30}
+html.dk #settings-root{background:#000}
+html.dk .st-side{border-color:#2c2c2e}
+html.dk .st-search{background:#1c1c1e}
+html.dk .st-grp{background:#1c1c1e}
+html.dk .st-cat+.st-cat::before,html.dk .st-row+.st-row::before{border-color:#38383a}
+html.dk .st-cat:hover,html.dk button.st-row:hover{background:#2c2c2e}
+html.dk .st-sw,html.dk .st-seg,html.dk .st-bar{background:#39393d}
+html.dk .st-seg button[aria-checked=true]{background:#636366}
+html.dk .st-gh{color:#8e8e93}
+html.dk .st-danger b{color:#ff453a}
+@media (max-width:760px){
+  .st-wrap{grid-template-columns:1fr}
+  .st-side{border-right:0}.st-side .st-done{display:inline-flex}
+  .st-main{display:none}
+  #settings-root.st-open .st-side{display:none}#settings-root.st-open .st-back{display:inline-flex}#settings-root.st-open .st-main{display:flex}
+  .st-mtop,.st-page{padding-left:14px;padding-right:14px}
+  .st-cat[aria-current=page]{background:none;color:inherit}
+  .st-cat[aria-current=page] .st-val,.st-cat[aria-current=page] .st-chev{color:#8e8e93}
+}
+@media (prefers-reduced-motion:reduce){.st-sw,.st-sw span{transition:none}.st-flash{animation:none}}
+/* Home: buttons in place of the old blue links */
+.hm-pill{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;margin-left:4px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--brand);font:inherit;font-size:13px;font-weight:500;cursor:pointer;vertical-align:middle}
+.hm-pill:hover{border-color:var(--brand);background:var(--soft)}
+html.dk .hm-pill{background:#1c1c1e;border-color:#38383a;color:#64a8ff}
+.hm-setc{margin-left:auto}.hm-setc .hm-ic{width:16px;height:16px}
+.hm-tools{padding-bottom:22px}
+.hm-tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+.hm-tool{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background-color .15s}
+.hm-tool:hover{border-color:var(--brand)}
+.hm-tool b{display:block;font-size:14.5px;font-weight:600}.hm-tool small{display:block;font-size:12.5px;color:var(--muted);line-height:1.35}
+.hm-tool-ic{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:var(--soft);color:var(--brand)}
+html.dk .hm-tool{background:#1c1c1e;border-color:#38383a}html.dk .hm-tool-ic{background:rgba(10,132,255,.16);color:#64a8ff}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',!/^#(practice|race|class)=/.test(location.hash)&&(t==='dark'||(t==='auto'&&!!m&&m.matches)))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t};if(!window.__noGate&&!/^#(practice|race|class)=/.test(location.hash)&&!/(^|\.)(claude\.ai|claude\.site|claudeusercontent\.com)$/.test(location.hostname))document.documentElement.classList.add('gate-on')})()</script>
@@ -3632,23 +3722,7 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
     <button class="sync-state" data-act="search" title="Search everything (Ctrl+K)" aria-label="Search everything (Ctrl+K)" aria-keyshortcuts="Control+K"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" style="display:inline;vertical-align:-2px"><circle cx="6.8" cy="6.8" r="4.8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10.4 10.4 14 14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg> <span class="srch-l">Search</span></button>
     <button class="sync-state" data-act="board" title="Put a random problem with new numbers on the board (Ctrl+B)" aria-label="Board problem" aria-keyshortcuts="Control+B"><span class="hic" aria-hidden="true"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg></span> <span class="srch-l">Board problem</span></button>
     <button class="sync-state" data-act="help" title="Help for this screen" aria-label="Help"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 015.4.9c0 1.9-2.7 2.4-2.7 4"/><circle cx="12" cy="17.4" r=".9" fill="currentColor" stroke="none"/></svg></button>
-    <details class="menu menu-r" id="settings-menu"><summary class="sync-state" id="settings-btn" aria-haspopup="menu" title="Settings" aria-label="Settings"><span class="hic" aria-hidden="true"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></span><span class="set-dot" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
-      <button role="menuitem" id="store-meter" data-act="storage"></button>
-      <div class="menu-h">Your classes</div>
-      <button role="menuitem" data-act="courses"><b>Courses I teach…</b><span class="help">Your courses, their units and your class periods</span></button>
-      <button role="menuitem" data-act="student-site"><b>Student site…</b><span class="help">One class link per course: open topics, help, test windows</span></button>
-      <button role="menuitem" data-act="rosters"><b>Classes and rosters…</b><span class="help">Student names for grading and bubble sheets</span></button>
-      <div class="menu-h">Connections</div>
-      <button role="menuitem" data-act="drive-setup"><b>Google Drive…</b><span class="help">Connect Drive to import slides and tests</span></button>
-      <div class="menu-h">Preferences</div>
-      <button role="menuitem" id="simple-btn" data-act="simple" aria-pressed="false"></button>
-      <button role="menuitem" data-act="theme-cycle" id="theme-btn"><b>Appearance: Match my computer</b><span class="help">Light, dark, or follow your computer’s setting</span></button>
-      <button role="menuitem" data-act="notif-settings"><b>Notifications…</b><span class="help">Reminders, warnings and pop-ups</span></button>
-      <button role="menuitem" data-act="pv-save-pref"><b>Edits on the test preview…</b><span class="help">Change just the test, or the master question</span></button>
-      <button role="menuitem" data-act="panes-reset"><b>Reset panel sizes</b><span class="help">Put every sidebar back to its normal width</span></button>
-      <div class="menu-h">Help</div>
-      <button role="menuitem" data-act="tour"><b>Take the tour</b><span class="help">A one-minute walk through PhysGen</span></button>
-    </div></details>
+    <button class="sync-state" id="settings-btn" data-act="settings" title="Settings" aria-label="Settings" aria-haspopup="dialog"><span class="hic" aria-hidden="true"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg></span><span class="set-dot" aria-hidden="true"></span></button>
     <button class="btn sm" data-act="hub" style="background:#fff;color:var(--brand);border-color:#fff" id="backup-btn" aria-label="Backup &amp; share"><span class="ws-l">Backup &amp; share</span><span class="ws-s" aria-hidden="true">Backup</span></button>
   </div>
 </header>
@@ -3671,8 +3745,7 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
           <button role="menuitem" data-act="draft-dialog"><b>Starter drafts by standard…</b><span class="help">Ready-made questions for PA STEELS standards</span></button>
           <button role="menuitem" data-act="topics-manage"><b>Topics in each unit…</b><span class="help">Add, rename, reorder, merge or delete topics</span></button>
           <button role="menuitem" class="adv" data-act="find-dups"><b>Find duplicates</b><span class="help">Questions that look the same</span></button>
-          <button role="menuitem" data-act="q-collapse-all"><b>Collapse or expand all groups</b></button>
-          <button role="menuitem" data-act="remove-samples"><b>Remove sample questions…</b><span class="help">Keeps any you edited</span></button></div></details></div>
+          <button role="menuitem" data-act="q-collapse-all"><b>Collapse or expand all groups</b></button></div></details></div>
       <input id="q-search" class="inp" type="search" placeholder="Search questions" data-u="search" aria-label="Search questions">
       <details class="qfilters" id="q-filters"><summary><span>Filters, grouping and sort</span><span id="q-fcount" class="qf-count"></span></summary>
         <div class="grid grid-cols-2 gap-2 pt-2">
@@ -13900,8 +13973,7 @@ function renderCfg(){
     h += S.presets.length ? `<div class="grid gap-2">${S.presets.map((p, i) => `<div class="card px-3 py-2 flex items-center gap-2"><div class="flex-1"><div class="font-semibold">${esc(p.name)}</div><div class="help">${p.starter ? 'Starter preset' : esc(new Date(p.saved).toLocaleString())} · ${esc(p.config.versions)} version${+p.config.versions === 1 ? '' : 's'}${modsOf(p.config).length ? ' + ' + modsOf(p.config).map(m => m.code).join(', ') : ''}${+p.config.target > 0 ? ' · ' + p.config.target + ' pts' : ''}</div></div><button class="btn sm" data-act="preset-load" data-i="${i}">Load</button><button class="btn icon ghost del-ico" data-act="preset-del" data-i="${i}" aria-label="Delete preset ${esc(p.name)}" title="Delete preset">${ico('trash', 15)}</button></div>`).join('')}</div>`
       : `<p class="help m-0">No presets yet.</p>`;
     h += `<button class="btn sm justify-self-start" data-act="preset-starters">Restore starter presets</button>`;
-    h += `<div class="card"><div class="card-h py-2"><span>My house style</span>${S.house ? '<span class="chip">saved</span>' : ''}</div><div class="card-b grid gap-2"><p class="help m-0">Your usual look: fonts, colors, header and logo, work boxes, spacing, margins, footer and what students see. New and reset exams start with it.</p>
-      <div class="flex gap-2 flex-wrap"><button class="btn sm primary" data-act="house-save">Save current look as house style</button>${S.house ? '<button class="btn sm" data-act="house-apply">Apply to this exam</button><button class="btn sm danger" data-act="house-clear">Clear</button>' : ''}</div></div></div>`;
+    h += `<div class="card px-3 py-2 flex items-center gap-2"><div class="flex-1"><div class="font-semibold">My house style${S.house ? ' <span class="chip">saved</span>' : ''}</div><div class="help">Your usual look for new tests. It lives in Settings now.</div></div>${S.house ? '<button class="btn sm" data-act="house-apply">Apply</button>' : ''}<button class="btn sm" data-act="settings" data-page="tests" data-hl="house">Settings…</button></div>`;
   }
   $('#cfg-panel').innerHTML = h;
   if (tab === 'questions') pkDockWatch();
@@ -15395,7 +15467,8 @@ const CMDS = [
   ['Import from slides, docs or tests', 'google drive slides docs powerpoint word pdf import problems worksheet', () => docImportDialog()],
   ['Google Drive setup', 'google drive connect settings', () => driveSetupDialog()],
   ['Remove sample questions', 'sample delete clear starter example', () => ACT['remove-samples']()],
-  ['Notifications and reminders', 'notification reminder banner backup message popup toast turn off quiet', () => notifDialog()],
+  ['Settings', 'settings preferences options appearance dark mode notifications account sync courses', () => openSettings()],
+  ['Notifications and reminders', 'notification reminder banner backup message popup toast turn off quiet', () => openSettings('notif')],
   ['Turn simple mode on or off', 'simple advanced', () => ACT.simple()],
   ['Help for this screen', 'help', () => ACT.help()], ['Take the tour', 'tour guide', () => tourDialog(0)],
   ['Show or hide the sidebar', 'panel collapse expand side hide show', () => { const st = paneState(S.ui.ws); st.hide = !st.hide; applyPanes(); saveSoon(); }],
@@ -16127,10 +16200,10 @@ function storageUsage(){
 }
 const fmtKB = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
 function renderStorageMeter(){
-  const el = $('#store-meter'); if (!el) return; const u = storageUsage(); S.storage = u;
+  const el = $('#store-meter'), u = storageUsage(); S.storage = u;
   const pct = Math.min(100, Math.round(u.pct * 100)), lvl = u.pct >= 0.9 ? 'hi' : u.pct >= 0.75 ? 'mid' : '';
-  el.className = lvl; el.hidden = u.pct < 0.75;
-  el.innerHTML = `<b>Browser storage <span class="sm-bar" aria-hidden="true"><span style="width:${Math.max(2, pct)}%"></span></span></b><span class="help">${fmtKB(u.used)} used of ${limitText()}${pct >= 1 ? ` (${pct}%)` : ''}</span>`;
+  if (el){ el.className = lvl; el.hidden = u.pct < 0.75;
+  el.innerHTML = `<b>Browser storage <span class="sm-bar" aria-hidden="true"><span style="width:${Math.max(2, pct)}%"></span></span></b><span class="help">${fmtKB(u.used)} used of ${limitText()}${pct >= 1 ? ` (${pct}%)` : ''}</span>`; }
   const sb = $('#settings-btn'); if (sb){ sb.classList.toggle('warn', u.pct >= 0.75); sb.classList.toggle('danger', u.pct >= 0.9); sb.title = u.pct >= 0.75 ? `Settings · storage ${pct}% full` : 'Settings'; }
 }
 async function storageDialog(){
@@ -16207,7 +16280,7 @@ function applySimple(){ document.body.classList.toggle('simple', !!S.ui.simple);
 const lvlText = t => String(t).replace(/Regular, Honors or AP/g, lvlWords()).replace(/Regular, Honors and AP/g, lvlWords('and'));
 const TOUR = [
   ['Welcome to PhysGen', 'PhysGen builds randomized physics exams, grades them, and tells you which questions work. Everything is saved in this browser, so keep a backup (top right). This tour takes about a minute.', null],
-  ['Your courses', 'Settings → Courses I teach: pick Regular, Honors, AP Physics 1, 2 or C (as many as you teach), the units each one covers and which periods take it. Level menus, unit lists, Home, games and the AP equation sheet all follow your courses.'],
+  ['Your courses', 'Settings → Courses and classes → Courses I teach: pick Regular, Honors, AP Physics 1, 2 or C (as many as you teach), the units each one covers and which periods take it. Level menus, unit lists, Home, games and the AP equation sheet all follow your courses.'],
   ['1. Question bank', 'Write questions once. Use {x} for numbers that change between versions and {=expr} for calculated answers. Give each one a topic, a heat level (mild, medium or spicy) and standards so you can filter and report later. One click makes a milder or spicier version of a problem.', 'bank'],
   ['2. Test generator', 'Pick questions, set the number of versions and a seed, and print exams, keys, rubrics and answer sheets. Choose Regular, Honors or AP above the preview, and each level prints the version of each problem that fits it. Add modified versions for IEP and 504 students. Click “Save to library” when you give the test.', 'gen'],
   ['3. Grading', 'Add a class, then use Quick entry: type a student’s answers in one line (BTCA 12.5 …) and press Enter. You can also import Google Forms or LMS results, and export straight to your gradebook.', 'grade'],
@@ -16225,7 +16298,7 @@ async function tourDialog(i = 0){
 }
 const HELP = {
   home:['Home', [
-    ['Courses I teach', 'Settings → Courses I teach. Pick every course you teach, change the units each one covers, and say which period takes which course. Your courses become the class levels everywhere, your units come first in every list, and Home gets a button for each course that remembers its own unit.'],
+    ['Courses I teach', 'Settings → Courses and classes → Courses I teach. Pick every course you teach, change the units each one covers, and say which period takes which course. Your courses become the class levels everywhere, your units come first in every list, and Home gets a button for each course that remembers its own unit.'],
     ['What’s here', 'Home is built around the unit you’re teaching. Pick it next to “Teaching” and every button starts with that unit: bell ringer, board problem, homework, practice page, review game, study guide and new test. Below that is the test you’re working on, tests waiting for grades, and questions your results say to fix.'],
     ['Review game for one unit', 'Pick a single unit and the game’s categories become kinds of questions (calculations, concepts, true or false) instead of units.'],
     ['Backup status', 'The line under the greeting and the dot on the Backup button show when you last backed up. Green means a backup in the last two weeks, a linked sync file, or sign-in sync that’s working. Orange means it’s time.'],
@@ -16336,7 +16409,7 @@ function helpDialog(){
   const [title, items] = HELP[S.ui.ws] || HELP.bank;
   return modal({title:`Help: ${title}`, wide:true, body:`<div class="grid gap-3">${items.map(([h, t]) => `<div><b>${esc(h)}</b><p class="m-0 help" style="font-size:14px">${esc(lvlText(t))}</p></div>`).join('')}</div>
     <div class="boxrow mt-4"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use PhysGen on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>`,
-    actions:[{label:'Start over with the sample bank…', value:'reset'}, {label:'Notifications…', value:'notif'}, {label:'Take the tour', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(0); if (r === 'reset') ACT['reset-bank'](); if (r === 'notif') notifDialog(); });
+    actions:[{label:'Settings…', value:'settings'}, {label:'Take the tour', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(0); if (r === 'settings') openSettings(); });
 }
 function tourNudge(){
   if (S.meta.toured || (S.meta.quiet && S.meta.quiet.tour) || $('#tour-nudge')) return;
@@ -16368,8 +16441,8 @@ function checkBackupBanner(){
 Object.assign(ACT, {
   backup:() => backupDialog(),
   'store-snooze':() => { S.meta.storeSnooze = new Date(Date.now() + 7 * 864e5).toISOString(); saveSoon(); },
-  'backup-off':async () => { S.meta.quiet = Object.assign({}, S.meta.quiet, {backup:true}); saveSoon(); checkBackupBanner(); toast('Backup reminders are off. Turn them back on in Help → Notifications.'); },
-  'notif-settings':() => notifDialog(),
+  'backup-off':async () => { S.meta.quiet = Object.assign({}, S.meta.quiet, {backup:true}); saveSoon(); checkBackupBanner(); toast('Backup reminders are off. Turn them back on in Settings → Notifications.'); },
+  'notif-settings':() => openSettings('notif'),
   'backup-snooze':() => { S.meta.snooze = new Date(Date.now() + 3 * 864e5).toISOString(); saveSoon(); checkBackupBanner(); },
   'find-dups':() => dupDialog(),
 });
@@ -23176,6 +23249,12 @@ ACT['class-view'] = () => classViewOpen();
 
 /* ---------- Home: the unit you're teaching and your week ---------- */
 const HOME_IC = {
+  imp:'<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>',
+  invite:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0M19 8v6M16 11h6"/>',
+  share:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/>',
+  link:'<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+  backup:'<path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
   bell:'<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>',
   board:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
   hw:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
@@ -23205,13 +23284,13 @@ function homeUnitOpts(units, u){ const o = t => `<option value="${esc(t)}"${t ==
   const mine = hc ? courseUnits(hc, S.meta) : [...MY_UNITS], a = units.filter(t => mine.includes(t)), b = units.filter(t => !mine.includes(t));
   return `<optgroup label="${esc(hc ? COURSES[hc].name : 'My courses')}">${a.map(o).join('')}</optgroup>${b.length ? `<optgroup label="Other units">${b.map(o).join('')}</optgroup>` : ''}`; }
 function homeBackup(){
-  if (CS.on) return CS.err ? `<span class="hm-warn">Not synced right now</span> <button class="linkbtn" data-act="cloud">See why</button>` : `<span class="hm-ok">Synced to your sheet</span> <button class="linkbtn" data-act="cloud">Sign-in and sync</button>`;
-  if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? `<span class="hm-ok">Saving every change to ${esc(SYNC.handle.name)}</span>` : `<span class="hm-warn">Sync file paused</span> <button class="linkbtn" data-act="sync-reconnect">Turn it back on</button>`;
+  if (CS.on) return CS.err ? `<span class="hm-warn">Not synced right now</span> <button class="hm-pill" data-act="cloud">See why</button>` : `<span class="hm-ok">Synced to your sheet</span> <button class="hm-pill" data-act="cloud">Sign-in and sync</button>`;
+  if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? `<span class="hm-ok">Saving every change to ${esc(SYNC.handle.name)}</span>` : `<span class="hm-warn">Sync file paused</span> <button class="hm-pill" data-act="sync-reconnect">Turn it back on</button>`;
   const last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : 0, days = last ? Math.floor((Date.now() - last) / 864e5) : 0;
   const hasWork = S.history.length > 0 || (S.games || []).length > 0 || Object.values(S.grades).some(x => x && (x.students || []).length);
-  if (last && days < 14) return `<span class="hm-ok">Last backup ${days === 0 ? 'today' : days === 1 ? 'yesterday' : esc(fmtDate(S.meta.lastBackup))}</span> <button class="linkbtn" data-act="backup">Back up</button>`;
-  if (last) return `<span class="hm-warn">Last backup ${days} days ago</span> <button class="linkbtn" data-act="backup">Back up now</button>`;
-  return hasWork ? `<span class="hm-warn">No backup yet</span> <button class="linkbtn" data-act="backup">Back up now</button>` : `<button class="linkbtn" data-act="backup">Back up</button>`;
+  if (last && days < 14) return `<span class="hm-ok">Last backup ${days === 0 ? 'today' : days === 1 ? 'yesterday' : esc(fmtDate(S.meta.lastBackup))}</span> <button class="hm-pill" data-act="backup">Back up</button>`;
+  if (last) return `<span class="hm-warn">Last backup ${days} days ago</span> <button class="hm-pill" data-act="backup">Back up now</button>`;
+  return hasWork ? `<span class="hm-warn">No backup yet</span> <button class="hm-pill" data-act="backup">Back up now</button>` : `<button class="hm-pill" data-act="backup">Back up</button>`;
 }
 function renderHome(){
   const box = $('#home-main'); if (!box) return;
@@ -23230,10 +23309,10 @@ function renderHome(){
   const T = (act, ic, label, sub, extra = '', main = false) => `<button class="hm-t${main ? ' main' : ''}" data-act="${act}"${extra}><span class="hm-t-ic">${homeIc(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
   const step = (n, name, body, cls = '') => `<div class="hm-step${cls}"><h3 class="hm-sh"><span class="hm-n" aria-hidden="true">${n}</span>${name}</h3>${body}</div>`;
   const recent = S.history.filter(e => e.config && e.id !== S.ui.libId).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 2 : 3);
-  const more = (n, ws) => n > 0 ? `<button class="linkbtn hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
+  const more = (n, ws) => n > 0 ? `<button class="hm-pill hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
   box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} · ${homeBackup()}</p></div><button class="hm-find" data-act="search" aria-keyshortcuts="Control+K"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Find anything: a test, a question, a student, a setting</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl'} K</kbd></button></header>
     <section class="hm-week" aria-labelledby="hm-wk">
-      <div class="hm-wh"><h2 id="hm-wk">Teaching</h2>${homeCoursesHTML()}<select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${homeUnitOpts(units, u)}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span>${myCourses().length ? '' : '<button class="linkbtn hm-setc" data-act="courses">Set up your courses</button>'}</div>
+      <div class="hm-wh"><h2 id="hm-wk">Teaching</h2>${homeCoursesHTML()}<select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${homeUnitOpts(units, u)}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span>${myCourses().length ? '' : `<button class="hm-chip hm-setc" data-act="courses">${homeIc('gear')}Set up your courses</button>`}</div>
       <h3 class="hm-ask">What do you want to do?</h3>
       <div class="hm-tasks">
         ${T('mt-new', 'test', 'Make a test', 'Blank, from a past test, or a ready-made one', du, true)}
@@ -23250,7 +23329,7 @@ function renderHome(){
       <div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${fix.length ? fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data') : '<p class="hm-empty">After you grade a test, questions that confused students show up here.</p>'}</div>
     </div></section>
     ${typeof ssHomeHTML === 'function' ? ssHomeHTML() : ''}
-    <nav class="hm-more" aria-label="More"><button class="linkbtn" data-act="doc-import">Import questions</button><button class="linkbtn" data-act="invite">Invite a colleague</button><button class="linkbtn" data-act="share">Share with a colleague</button><button class="linkbtn" data-act="share-open">Open a link a colleague shared</button><button class="linkbtn" data-act="backup">Backup and restore</button></nav>`;
+    <section class="hm-tools" aria-labelledby="hm-tl"><h2 class="hm-h2" id="hm-tl">Share and keep your work safe</h2><div class="hm-tgrid">${[['doc-import', 'imp', 'Import questions', 'From slides, docs, tests or a file'], ['invite', 'invite', 'Invite a colleague', 'Make them a sign-in code'], ['share', 'share', 'Share with a colleague', 'Send a test or questions'], ['share-open', 'link', 'Open a shared link', 'See what a colleague sent'], ['backup', 'backup', 'Backup and restore', 'Save a copy of everything'], ['settings', 'gear', 'All settings', 'Courses, appearance, notifications']].map(([a, ic, l, sub]) => `<button class="hm-tool" data-act="${a}"><span class="hm-tool-ic">${homeIc(ic)}</span><span><b>${l}</b><small>${sub}</small></span></button>`).join('')}</div></section>`;
   const sel = $('#hm-unit', box);
   if (sel) sel.onchange = () => { setTeachUnit(sel.value); renderHome(); const s = $('#hm-unit'); if (s) s.focus(); };
 }
@@ -27993,6 +28072,222 @@ setTimeout(themeLabel, 0);
   document.addEventListener('focusin', e => { const el = target(e); if (el && el.matches(':focus-visible')) timer = setTimeout(() => show(el), 250); }, true);
   document.addEventListener('focusout', hide, true);
 })();
+
+/* ---------- Settings: one page, laid out like the iPhone and iPad Settings app ----------
+   A list of categories on the left (with a search box), and the chosen category's page on the right.
+   Simple choices (appearance, notifications, preview edits, house style) change right on the page.
+   Bigger tools (courses, rosters, backup, sign-in...) open their own dialog on top, and the page
+   redraws when the dialog closes so the values beside each row stay current.
+   On a phone-sized screen it works like the iPhone: the list first, then the page with a Back button. */
+const ST = {page:'account', q:'', narrowOpen:false, flash:''};
+const ST_IC = {
+  account:['#0a84ff', '<path d="M7 18.5h10.5a4 4 0 00.6-7.95A6 6 0 006.4 9.1 4.7 4.7 0 007 18.5z"/>'],
+  classes:['#30b04f', '<path d="M2.5 9L12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c0 1.4 2.5 2.8 5.5 2.8s5.5-1.4 5.5-2.8V11"/>'],
+  tests:['#ff9500', '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'],
+  bank:['#af52de', '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/>'],
+  look:['#5856d6', '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'],
+  notif:['#ff3b30', '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>'],
+  share:['#32ade6', '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/>'],
+  backup:['#8e8e93', '<path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>'],
+  help:['#34c759', '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2M12 17h.01"/>']
+};
+const stIcon = k => { const [c, p] = ST_IC[k] || ST_IC.help; return `<span class="st-ic" style="background:${c}" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg></span>`; };
+const stChev = '<svg class="st-chev" width="8" height="13" viewBox="0 0 8 13" aria-hidden="true"><path d="M1.5 1.5L6.5 6.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const stAct = (k, b) => typeof ACT[k] === 'function' ? ACT[k](b || {dataset:{}}) : undefined;
+
+/* What each row shows on the right of it: a short current value */
+function stVal(k){
+  try {
+    if (k === 'cloud') return CS.on ? (CS.err ? 'Not syncing' : 'On') : 'Off';
+    if (k === 'courses'){ const m = myCourses(); return m.length ? m.map(c => COURSES[c].short).join(', ') : 'Not set'; }
+    if (k === 'rosters'){ const n = (S.rosters || []).length; return n ? `${n} class${n === 1 ? '' : 'es'}` : 'None yet'; }
+    if (k === 'theme') return window.__theme ? THEME_L[window.__theme()] : '';
+    if (k === 'simple') return S.ui.simple ? 'On' : 'Off';
+    if (k === 'house') return S.house ? 'Saved' : 'Not set';
+    if (k === 'pv') return {test:'Just this test', master:'Master question'}[S.meta.pvSaveTo] || 'Ask each time';
+    if (k === 'storage'){ const u = storageUsage(); return `${fmtKB(u.used)} used`; }
+    if (k === 'backup'){ if (csOn()) return 'Synced'; const l = S.meta.lastBackup; return l ? 'Last ' + fmtDate(l) : 'Never'; }
+    if (k === 'notif'){ const q = S.meta.quiet || {}, off = ['backup', 'storage', 'tour', 'toasts'].filter(x => q[x]).length; return off ? `${off} off` : 'All on'; }
+    if (k === 'samples'){ const n = sampleInfo().untouched.length; return n ? `${n} unedited` : 'None left'; }
+  } catch {}
+  return '';
+}
+
+/* The pages. Each row: [id, label, help, kind, run, search words]. kind: 'open' (opens a tool), 'inline' (drawn by stInline), 'danger' */
+function stPages(){
+  return [
+    {k:'account', name:'Sign-in and sync', sub:'Your sign-in code, syncing between computers, colleagues', groups:[
+      ['', [['cloud', 'Sign-in and sync', 'Keep your work the same on your laptop and the smartboard', 'open', () => CS.on || CS.grace ? csAccountDialog() : toast('Sign-in isn’t on for this copy of PhysGen'), 'account sign in code sync cloud smartboard sign out']]],
+      ['Colleagues', [['invite', 'Invite a colleague', 'Make a sign-in code for another teacher', 'open', () => stAct('invite'), 'colleague invite teacher code'],
+        ['team', 'Team space', 'Tests your physics team shares', 'open', () => stAct('team'), 'team department shared']]]]},
+    {k:'classes', name:'Courses and classes', sub:'Courses you teach, periods, rosters, student site', groups:[
+      ['', [['courses', 'Courses I teach', 'Your courses, the units each covers, and which periods take it', 'open', () => stAct('courses'), 'courses periods honors regular ap units levels']]],
+      ['Students', [['rosters', 'Classes and rosters', 'Student names for grading and bubble sheets', 'open', () => stAct('rosters'), 'roster students names classes sis'],
+        ['student-site', 'Student site', 'One class link per course: open topics, help, test windows', 'open', () => stAct('student-site'), 'student site class link classroom']]],
+      ['Equation sheets', [['refsheet', 'Reference sheet for each course', 'The equations each course gets on tests and practice', 'open', () => courseRefDialog(), 'reference equation formula sheet']]]]},
+    {k:'tests', name:'Tests and printing', sub:'House style and edits on the preview', groups:[
+      ['House style', [['house', 'My house style', 'Your usual look: fonts, header and logo, work boxes, spacing, margins and footer. New and reset tests start with it.', 'inline', null, 'house style look fonts header logo margins footer default']]],
+      ['Test preview', [['pv', 'When you edit a question on the preview', 'Change just the test, or the master question in your bank', 'inline', null, 'preview edit master question save']]]]},
+    {k:'bank', name:'Question bank', sub:'Topics, duplicates and sample questions', groups:[
+      ['', [['topics', 'Topics in each unit', 'Add, rename, reorder, merge or delete topics', 'open', () => stAct('topics-manage'), 'topics unit tags rename merge'],
+        ['dups', 'Find duplicate questions', 'Questions that look the same', 'open', () => stAct('find-dups'), 'duplicates same']]],
+      ['Sample questions', [['samples', 'Remove sample questions', 'Keeps any you edited. Saved tests keep their own copies.', 'open', () => stAct('remove-samples'), 'sample starter remove delete'],
+        ['reset', 'Start over with the sample bank', 'Replaces your bank with the samples. Back up first.', 'danger', () => stAct('reset-bank'), 'reset start over sample bank']]]]},
+    {k:'look', name:'Appearance', sub:'Light or dark, simple mode, panel sizes', groups:[
+      ['', [['theme', 'Appearance', '', 'inline', null, 'theme dark light mode appearance colors']]],
+      ['', [['simple', 'Simple mode', 'Hide advanced options until you need them', 'inline', null, 'simple advanced options hide']]],
+      ['', [['panes', 'Reset panel sizes', 'Put every sidebar back to its normal width', 'open', () => stAct('panes-reset'), 'panel sidebar width reset layout']]]]},
+    {k:'notif', name:'Notifications', sub:'Reminders, warnings and pop-ups', groups:[
+      ['Show these', [['nq-backup', 'Backup reminders', 'A bar at the top when you haven’t backed up in two weeks', 'inline', null, 'backup reminder banner'],
+        ['nq-storage', 'Storage warnings', 'A bar when browser storage passes 75%. You’re still warned at 95%.', 'inline', null, 'storage warning full'],
+        ['nq-tour', 'Tour suggestion', 'The “New here?” bar that offers the tour', 'inline', null, 'tour new here bar'],
+        ['nq-toasts', 'Confirmation pop-ups', 'Short messages in the corner like “Saved”', 'inline', null, 'toast popup saved message']]]]},
+    {k:'share', name:'Sharing and importing', sub:'Colleagues, files, Google Drive', groups:[
+      ['Colleagues', [['share', 'Share with a colleague', 'Send a test or questions as a link or file', 'open', () => stAct('share'), 'share colleague send link'],
+        ['share-open', 'Open a link a colleague shared', 'Paste the link to see what’s in it first', 'open', () => stAct('share-open'), 'open shared link colleague']]],
+      ['Importing', [['hub', 'Share or import questions', 'Export your bank or load a file', 'open', () => hubDialog(), 'import export json file pack'],
+        ['doc-import', 'Import from slides, docs or tests', 'Google Drive, Word, PowerPoint, PDF or pasted text', 'open', () => stAct('doc-import'), 'import slides docs word pdf powerpoint']]],
+      ['Connections', [['drive', 'Google Drive', 'Connect Drive to import slides and tests', 'open', () => stAct('drive-setup'), 'google drive connect']]]]},
+    {k:'backup', name:'Backup and storage', sub:'Backups, restore and browser space', groups:[
+      ['', [['backup', 'Backup and restore', 'Save a copy of everything, or bring one back', 'open', () => backupDialog(), 'backup restore save copy file']]],
+      ['Browser storage', [['storage', 'Browser storage', '', 'inline', null, 'storage space full meter browser']]]]},
+    {k:'help', name:'Help', sub:'Tour and keyboard shortcuts', groups:[
+      ['', [['tour', 'Take the tour', 'A one-minute walk through PhysGen', 'open', () => tourDialog(0), 'tour guide new'],
+        ['keys', 'Keyboard shortcuts', 'Ctrl+K to search, Ctrl+B for a board problem and more', 'open', () => shortcutsDialog(), 'keyboard shortcuts keys hotkeys']]]]}
+  ];
+}
+const stRows = () => stPages().flatMap(p => p.groups.flatMap(([, rows]) => rows.map(r => ({p, r}))));
+
+/* Inline controls */
+function stInline(id){
+  const q = S.meta.quiet || {};
+  if (id === 'theme'){ const cur = window.__theme ? window.__theme() : 'auto';
+    return `<div class="st-seg" role="radiogroup" aria-label="Appearance">${[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Match my computer']].map(([v, l]) => `<button role="radio" data-st-theme="${v}" aria-checked="${cur === v}">${l}</button>`).join('')}</div>`; }
+  if (id === 'simple') return stSwitch('simple', !!S.ui.simple, 'Simple mode');
+  if (id.startsWith('nq-')){ const k = id.slice(3); return stSwitch(id, !q[k], k); }
+  if (id === 'pv'){ const cur = S.meta.pvSaveTo || 'ask';
+    return `<div class="st-seg" role="radiogroup" aria-label="When you edit a question on the preview">${[['ask', 'Ask me'], ['test', 'Just this test'], ['master', 'Master question']].map(([v, l]) => `<button role="radio" data-st-pv="${v}" aria-checked="${cur === v}">${l}</button>`).join('')}</div>`; }
+  if (id === 'house') return `<div class="st-btns"><button class="btn sm primary" data-st-house="save">${S.house ? 'Replace with this test’s look' : 'Save this test’s look'}</button>${S.house ? '<button class="btn sm" data-st-house="apply">Apply to this test</button><button class="btn sm danger" data-st-house="clear">Clear</button>' : ''}</div>`;
+  if (id === 'storage'){ const u = storageUsage(), pct = Math.min(100, Math.round(u.pct * 100));
+    return `<div class="st-store"><span class="st-bar${u.pct >= 0.9 ? ' hi' : u.pct >= 0.75 ? ' mid' : ''}" aria-hidden="true"><span style="width:${Math.max(2, pct)}%"></span></span><span class="help">${fmtKB(u.used)} used of ${limitText()}${pct >= 1 ? ` (${pct}%)` : ''}</span><button class="btn sm" data-st-open="storage">See what’s using it</button></div>`; }
+  return '';
+}
+const stSwitch = (id, on, label) => `<button class="st-sw" role="switch" aria-checked="${on}" data-st-sw="${id}" aria-label="${esc(label)}"><span></span></button>`;
+
+function stRowHTML(r, withPage){
+  const [id, label, help, kind] = r, val = stVal(id === 'drive' ? '' : id), inl = kind === 'inline';
+  const right = inl && /^(simple|nq-)/.test(id) ? stInline(id) : '';
+  const body = `<span class="st-rt"><b>${esc(label)}</b>${withPage ? `<small>${esc(withPage)}</small>` : help ? `<small>${esc(help)}</small>` : ''}</span>`;
+  if (kind === 'inline' && !withPage){
+    const below = right ? '' : stInline(id);
+    return `<div class="st-row st-inl${below ? ' st-stack' : ''}" data-st-row="${id}">${body}${right ? `<span class="st-v">${right}</span>` : ''}${below ? `<div class="st-below">${below}</div>` : ''}</div>`;
+  }
+  return `<button class="st-row${kind === 'danger' ? ' st-danger' : ''}" data-st-go="${id}">${body}<span class="st-v">${val ? `<span class="st-val">${esc(val)}</span>` : ''}${stChev}</span></button>`;
+}
+
+function stSideHTML(){
+  const pages = stPages();
+  const q = ST.q.trim().toLowerCase(), toks = q.split(/\s+/).filter(Boolean);
+  if (toks.length){
+    const hits = stRows().filter(({p, r}) => { const h = [r[1], r[2], r[5], p.name].join(' ').toLowerCase(); return toks.every(t => h.includes(t)); });
+    const pg = pages.filter(p => toks.every(t => (p.name + ' ' + p.sub).toLowerCase().includes(t)) && !hits.some(h => h.p.k === p.k));
+    if (!hits.length && !pg.length) return `<p class="st-none">No settings match “${esc(ST.q)}”.</p>`;
+    return `<div class="st-grp">${pg.map(p => `<button class="st-cat" data-st-page="${p.k}">${stIcon(p.k)}<span class="st-rt"><b>${esc(p.name)}</b></span>${stChev}</button>`).join('')}${hits.map(({p, r}) => `<button class="st-cat" data-st-page="${p.k}" data-st-hl="${r[0]}">${stIcon(p.k)}<span class="st-rt"><b>${esc(r[1])}</b><small>${esc(r[1] === p.name ? r[2] || 'Settings' : p.name)}</small></span>${stChev}</button>`).join('')}</div>`;
+  }
+  const grp = ks => `<div class="st-grp">${ks.map(k => { const p = pages.find(x => x.k === k); return `<button class="st-cat" data-st-page="${k}" aria-current="${ST.page === k ? 'page' : 'false'}">${stIcon(k)}<span class="st-rt"><b>${esc(p.name)}</b></span>${k === 'account' ? `<span class="st-val">${esc(stVal('cloud'))}</span>` : ''}${k === 'backup' && backupState() === 'warn' ? '<span class="st-dot" title="Time to back up"></span>' : ''}${stChev}</button>`; }).join('')}</div>`;
+  return grp(['account']) + grp(['classes', 'tests', 'bank']) + grp(['look', 'notif']) + grp(['share', 'backup']) + grp(['help']);
+}
+function stPageHTML(){
+  const p = stPages().find(x => x.k === ST.page) || stPages()[0];
+  return `<div class="st-ph">${stIcon(p.k)}<div><h2 id="st-ph">${esc(p.name)}</h2><p class="help m-0">${esc(p.sub)}</p></div></div>` +
+    p.groups.map(([h, rows]) => `${h ? `<h3 class="st-gh">${esc(h)}</h3>` : '<div class="st-gap"></div>'}<div class="st-grp">${rows.map(r => stRowHTML(r)).join('')}</div>`).join('');
+}
+
+function stRender(){
+  const root = $('#settings-root'); if (!root) return;
+  const side = $('.st-list', root), main = $('.st-page', root);
+  if (side) side.innerHTML = stSideHTML();
+  if (main) main.innerHTML = stPageHTML();
+  root.classList.toggle('st-open', ST.narrowOpen);
+  const bk = $('.st-back', root); if (bk) bk.hidden = !ST.narrowOpen;
+  if (ST.flash){ const el = $(`[data-st-row="${ST.flash}"],[data-st-go="${ST.flash}"]`, main); ST.flash = ''; if (el){ el.classList.add('st-flash'); el.scrollIntoView({block:'center'}); setTimeout(() => el.classList.remove('st-flash'), 1600); } }
+}
+function stShowPage(k, hl){ ST.page = k; ST.narrowOpen = true; ST.flash = hl || ''; stRender(); const m = $('#settings-root .st-page'); if (m && !hl) m.scrollTop = 0; const h = $('#st-ph'); if (h && matchMedia('(max-width:760px)').matches){ h.tabIndex = -1; h.focus(); } }
+
+function openSettings(page, hl){
+  let root = $('#settings-root');
+  if (!root){ root = document.createElement('div'); root.id = 'settings-root'; const mr = $('#modal-root'); document.body.insertBefore(root, mr || null); }
+  if (page) ST.page = page; ST.narrowOpen = !!page; ST.q = ''; ST.flash = hl || '';
+  root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-labelledby', 'st-h');
+  root.innerHTML = `<div class="st-wrap">
+    <aside class="st-side"><div class="st-top"><h1 id="st-h">Settings</h1><button class="btn sm st-done" data-st-close>Done</button></div>
+      <label class="st-search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" id="st-q" placeholder="Search settings" aria-label="Search settings" autocomplete="off"></label>
+      <nav class="st-list" aria-label="Settings categories"></nav></aside>
+    <section class="st-main" aria-labelledby="st-ph"><div class="st-mtop"><button class="st-back" data-st-back hidden><svg width="10" height="16" viewBox="0 0 8 13" aria-hidden="true"><path d="M6.5 1.5L1.5 6.5l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>Settings</button><button class="btn sm st-done" data-st-close>Done</button></div><div class="st-page"></div></section></div>`;
+  root.hidden = false; document.documentElement.classList.add('st-on');
+  ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge'].flatMap(q => $$(q)).forEach(x => { x.setAttribute('inert', ''); x.dataset.stInert = '1'; });
+  ST.prevFocus = document.activeElement;
+  stRender();
+  const qi = $('#st-q', root);
+  qi.oninput = () => { ST.q = qi.value; const s = $('.st-list', root); if (s) s.innerHTML = stSideHTML(); };
+  qi.onkeydown = e => { if (e.key === 'Enter'){ const f = $('.st-list [data-st-page]', root); if (f) f.click(); } };
+  root.onclick = stClick;
+  if (!matchMedia('(max-width:760px)').matches || !page) qi.focus();
+}
+function closeSettings(){
+  const root = $('#settings-root'); if (!root || root.hidden) return;
+  root.hidden = true; root.innerHTML = ''; document.documentElement.classList.remove('st-on');
+  $$('[data-st-inert]').forEach(x => { x.removeAttribute('inert'); delete x.dataset.stInert; });
+  if (ST.prevFocus && ST.prevFocus.isConnected && ST.prevFocus.focus) ST.prevFocus.focus(); else { const b = $('#settings-btn'); if (b) b.focus(); }
+  if (S.ui.ws === 'home' && typeof renderHome === 'function') renderHome();
+}
+const stOpen = () => { const r = $('#settings-root'); return !!(r && !r.hidden); };
+async function stRun(fn){
+  if (!fn) return;
+  try { await fn(); } catch (e){ console.error(e); }
+  // the tool's dialog has closed: redraw so values and the sign-in state stay current
+  if (stOpen()) stRender();
+}
+function stClick(e){
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if ('stClose' in d) return closeSettings();
+  if ('stBack' in d){ ST.narrowOpen = false; stRender(); const c = $(`#settings-root [data-st-page="${ST.page}"]`); if (c) c.focus(); return; }
+  if (d.stPage) return stShowPage(d.stPage, d.stHl);
+  if (d.stGo){ const hit = stRows().find(x => x.r[0] === d.stGo); if (hit) return stRun(hit.r[4]); }
+  if (d.stOpen === 'storage') return stRun(() => storageDialog());
+  if (d.stTheme){ if (window.__theme) window.__theme(d.stTheme); if (typeof themeLabel === 'function') themeLabel(); return stRender(); }
+  if (d.stPv){ S.meta.pvSaveTo = d.stPv === 'ask' ? '' : d.stPv; saveSoon(); return stRender(); }
+  if (d.stHouse){ const a = {save:'house-save', apply:'house-apply', clear:'house-clear'}[d.stHouse]; if (a) stAct(a); return stRender(); }
+  if (d.stSw){
+    const id = d.stSw;
+    if (id === 'simple'){ stAct('simple'); return stRender(); }
+    if (id.startsWith('nq-')){
+      const k = id.slice(3), q = Object.assign({}, S.meta.quiet), on = t.getAttribute('aria-checked') !== 'true';
+      if (on) delete q[k]; else q[k] = true;
+      S.meta.quiet = q;
+      if (k === 'tour'){ if (q.tour){ const nb = $('#tour-nudge'); if (nb) nb.remove(); } else if (!S.meta.toured) tourNudge(); }
+      saveSoon(); checkBackupBanner(); stRender();
+      const sw = $(`#settings-root [data-st-sw="${id}"]`); if (sw) sw.focus();
+    }
+  }
+}
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !stOpen()) return;
+  const mr = $('#modal-root'); if (mr && mr.children.length) return; // a dialog on top closes first
+  e.preventDefault(); closeSettings();
+});
+// keep keyboard focus inside the settings page while it's open
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Tab' || !stOpen()) return;
+  const mr = $('#modal-root'); if (mr && mr.children.length) return;
+  const box = $('#settings-root'), f = $$('button:not([disabled]):not([hidden]),input,[tabindex]:not([tabindex="-1"])', box).filter(x => x.offsetParent !== null);
+  if (!f.length) return; const first = f[0], last = f[f.length - 1];
+  if (!box.contains(document.activeElement)){ e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+});
+ACT.settings = b => openSettings(b && b.dataset && b.dataset.page, b && b.dataset && b.dataset.hl);
 
 /* ---------- Topics inside a unit: the editor's topic chips, the bank's topic filter, select several and tag them,
    the topics manager (add, rename, reorder, merge, delete) and topic suggestions (keyword matches the teacher confirms).

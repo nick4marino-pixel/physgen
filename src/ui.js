@@ -871,8 +871,7 @@ function renderCfg(){
     h += S.presets.length ? `<div class="grid gap-2">${S.presets.map((p, i) => `<div class="card px-3 py-2 flex items-center gap-2"><div class="flex-1"><div class="font-semibold">${esc(p.name)}</div><div class="help">${p.starter ? 'Starter preset' : esc(new Date(p.saved).toLocaleString())} · ${esc(p.config.versions)} version${+p.config.versions === 1 ? '' : 's'}${modsOf(p.config).length ? ' + ' + modsOf(p.config).map(m => m.code).join(', ') : ''}${+p.config.target > 0 ? ' · ' + p.config.target + ' pts' : ''}</div></div><button class="btn sm" data-act="preset-load" data-i="${i}">Load</button><button class="btn icon ghost del-ico" data-act="preset-del" data-i="${i}" aria-label="Delete preset ${esc(p.name)}" title="Delete preset">${ico('trash', 15)}</button></div>`).join('')}</div>`
       : `<p class="help m-0">No presets yet.</p>`;
     h += `<button class="btn sm justify-self-start" data-act="preset-starters">Restore starter presets</button>`;
-    h += `<div class="card"><div class="card-h py-2"><span>My house style</span>${S.house ? '<span class="chip">saved</span>' : ''}</div><div class="card-b grid gap-2"><p class="help m-0">Your usual look: fonts, colors, header and logo, work boxes, spacing, margins, footer and what students see. New and reset exams start with it.</p>
-      <div class="flex gap-2 flex-wrap"><button class="btn sm primary" data-act="house-save">Save current look as house style</button>${S.house ? '<button class="btn sm" data-act="house-apply">Apply to this exam</button><button class="btn sm danger" data-act="house-clear">Clear</button>' : ''}</div></div></div>`;
+    h += `<div class="card px-3 py-2 flex items-center gap-2"><div class="flex-1"><div class="font-semibold">My house style${S.house ? ' <span class="chip">saved</span>' : ''}</div><div class="help">Your usual look for new tests. It lives in Settings now.</div></div>${S.house ? '<button class="btn sm" data-act="house-apply">Apply</button>' : ''}<button class="btn sm" data-act="settings" data-page="tests" data-hl="house">Settings…</button></div>`;
   }
   $('#cfg-panel').innerHTML = h;
   if (tab === 'questions') pkDockWatch();
@@ -2366,7 +2365,8 @@ const CMDS = [
   ['Import from slides, docs or tests', 'google drive slides docs powerpoint word pdf import problems worksheet', () => docImportDialog()],
   ['Google Drive setup', 'google drive connect settings', () => driveSetupDialog()],
   ['Remove sample questions', 'sample delete clear starter example', () => ACT['remove-samples']()],
-  ['Notifications and reminders', 'notification reminder banner backup message popup toast turn off quiet', () => notifDialog()],
+  ['Settings', 'settings preferences options appearance dark mode notifications account sync courses', () => openSettings()],
+  ['Notifications and reminders', 'notification reminder banner backup message popup toast turn off quiet', () => openSettings('notif')],
   ['Turn simple mode on or off', 'simple advanced', () => ACT.simple()],
   ['Help for this screen', 'help', () => ACT.help()], ['Take the tour', 'tour guide', () => tourDialog(0)],
   ['Show or hide the sidebar', 'panel collapse expand side hide show', () => { const st = paneState(S.ui.ws); st.hide = !st.hide; applyPanes(); saveSoon(); }],
@@ -3098,10 +3098,10 @@ function storageUsage(){
 }
 const fmtKB = n => n >= 1e9 ? (n / 1e9).toFixed(1) + ' GB' : n >= 1e6 ? (n / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1e3)) + ' KB';
 function renderStorageMeter(){
-  const el = $('#store-meter'); if (!el) return; const u = storageUsage(); S.storage = u;
+  const el = $('#store-meter'), u = storageUsage(); S.storage = u;
   const pct = Math.min(100, Math.round(u.pct * 100)), lvl = u.pct >= 0.9 ? 'hi' : u.pct >= 0.75 ? 'mid' : '';
-  el.className = lvl; el.hidden = u.pct < 0.75;
-  el.innerHTML = `<b>Browser storage <span class="sm-bar" aria-hidden="true"><span style="width:${Math.max(2, pct)}%"></span></span></b><span class="help">${fmtKB(u.used)} used of ${limitText()}${pct >= 1 ? ` (${pct}%)` : ''}</span>`;
+  if (el){ el.className = lvl; el.hidden = u.pct < 0.75;
+  el.innerHTML = `<b>Browser storage <span class="sm-bar" aria-hidden="true"><span style="width:${Math.max(2, pct)}%"></span></span></b><span class="help">${fmtKB(u.used)} used of ${limitText()}${pct >= 1 ? ` (${pct}%)` : ''}</span>`; }
   const sb = $('#settings-btn'); if (sb){ sb.classList.toggle('warn', u.pct >= 0.75); sb.classList.toggle('danger', u.pct >= 0.9); sb.title = u.pct >= 0.75 ? `Settings · storage ${pct}% full` : 'Settings'; }
 }
 async function storageDialog(){
@@ -3178,7 +3178,7 @@ function applySimple(){ document.body.classList.toggle('simple', !!S.ui.simple);
 const lvlText = t => String(t).replace(/Regular, Honors or AP/g, lvlWords()).replace(/Regular, Honors and AP/g, lvlWords('and'));
 const TOUR = [
   ['Welcome to PhysGen', 'PhysGen builds randomized physics exams, grades them, and tells you which questions work. Everything is saved in this browser, so keep a backup (top right). This tour takes about a minute.', null],
-  ['Your courses', 'Settings → Courses I teach: pick Regular, Honors, AP Physics 1, 2 or C (as many as you teach), the units each one covers and which periods take it. Level menus, unit lists, Home, games and the AP equation sheet all follow your courses.'],
+  ['Your courses', 'Settings → Courses and classes → Courses I teach: pick Regular, Honors, AP Physics 1, 2 or C (as many as you teach), the units each one covers and which periods take it. Level menus, unit lists, Home, games and the AP equation sheet all follow your courses.'],
   ['1. Question bank', 'Write questions once. Use {x} for numbers that change between versions and {=expr} for calculated answers. Give each one a topic, a heat level (mild, medium or spicy) and standards so you can filter and report later. One click makes a milder or spicier version of a problem.', 'bank'],
   ['2. Test generator', 'Pick questions, set the number of versions and a seed, and print exams, keys, rubrics and answer sheets. Choose Regular, Honors or AP above the preview, and each level prints the version of each problem that fits it. Add modified versions for IEP and 504 students. Click “Save to library” when you give the test.', 'gen'],
   ['3. Grading', 'Add a class, then use Quick entry: type a student’s answers in one line (BTCA 12.5 …) and press Enter. You can also import Google Forms or LMS results, and export straight to your gradebook.', 'grade'],
@@ -3196,7 +3196,7 @@ async function tourDialog(i = 0){
 }
 const HELP = {
   home:['Home', [
-    ['Courses I teach', 'Settings → Courses I teach. Pick every course you teach, change the units each one covers, and say which period takes which course. Your courses become the class levels everywhere, your units come first in every list, and Home gets a button for each course that remembers its own unit.'],
+    ['Courses I teach', 'Settings → Courses and classes → Courses I teach. Pick every course you teach, change the units each one covers, and say which period takes which course. Your courses become the class levels everywhere, your units come first in every list, and Home gets a button for each course that remembers its own unit.'],
     ['What’s here', 'Home is built around the unit you’re teaching. Pick it next to “Teaching” and every button starts with that unit: bell ringer, board problem, homework, practice page, review game, study guide and new test. Below that is the test you’re working on, tests waiting for grades, and questions your results say to fix.'],
     ['Review game for one unit', 'Pick a single unit and the game’s categories become kinds of questions (calculations, concepts, true or false) instead of units.'],
     ['Backup status', 'The line under the greeting and the dot on the Backup button show when you last backed up. Green means a backup in the last two weeks, a linked sync file, or sign-in sync that’s working. Orange means it’s time.'],
@@ -3307,7 +3307,7 @@ function helpDialog(){
   const [title, items] = HELP[S.ui.ws] || HELP.bank;
   return modal({title:`Help: ${title}`, wide:true, body:`<div class="grid gap-3">${items.map(([h, t]) => `<div><b>${esc(h)}</b><p class="m-0 help" style="font-size:14px">${esc(lvlText(t))}</p></div>`).join('')}</div>
     <div class="boxrow mt-4"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use PhysGen on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>`,
-    actions:[{label:'Start over with the sample bank…', value:'reset'}, {label:'Notifications…', value:'notif'}, {label:'Take the tour', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(0); if (r === 'reset') ACT['reset-bank'](); if (r === 'notif') notifDialog(); });
+    actions:[{label:'Settings…', value:'settings'}, {label:'Take the tour', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(0); if (r === 'settings') openSettings(); });
 }
 function tourNudge(){
   if (S.meta.toured || (S.meta.quiet && S.meta.quiet.tour) || $('#tour-nudge')) return;
@@ -3339,8 +3339,8 @@ function checkBackupBanner(){
 Object.assign(ACT, {
   backup:() => backupDialog(),
   'store-snooze':() => { S.meta.storeSnooze = new Date(Date.now() + 7 * 864e5).toISOString(); saveSoon(); },
-  'backup-off':async () => { S.meta.quiet = Object.assign({}, S.meta.quiet, {backup:true}); saveSoon(); checkBackupBanner(); toast('Backup reminders are off. Turn them back on in Help → Notifications.'); },
-  'notif-settings':() => notifDialog(),
+  'backup-off':async () => { S.meta.quiet = Object.assign({}, S.meta.quiet, {backup:true}); saveSoon(); checkBackupBanner(); toast('Backup reminders are off. Turn them back on in Settings → Notifications.'); },
+  'notif-settings':() => openSettings('notif'),
   'backup-snooze':() => { S.meta.snooze = new Date(Date.now() + 3 * 864e5).toISOString(); saveSoon(); checkBackupBanner(); },
   'find-dups':() => dupDialog(),
 });
