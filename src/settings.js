@@ -10,6 +10,7 @@ const ST_IC = {
   classes:['#30b04f', '<path d="M2.5 9L12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c0 1.4 2.5 2.8 5.5 2.8s5.5-1.4 5.5-2.8V11"/>'],
   tests:['#ff9500', '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'],
   bank:['#af52de', '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/>'],
+  symbols:['#ff2d55', '<path d="M5 4.5h9M5 4.5v14M5 11.5h6.5"/><path d="M14.5 14.5h5M17 14.5v5.5"/>'],
   look:['#5856d6', '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'],
   notif:['#ff3b30', '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4z"/><path d="M10 20a2 2 0 004 0"/>'],
   share:['#32ade6', '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.9l7.6-3.8M8.2 13.1l7.6 3.8"/>'],
@@ -53,6 +54,11 @@ function stPages(){
     {k:'tests', name:'Tests and printing', sub:'House style and edits on the preview', groups:[
       ['House style', [['house', 'My house style', 'Your usual look: fonts, header and logo, work boxes, spacing, margins and footer. New and reset tests start with it.', 'inline', null, 'house style look fonts header logo margins footer default']]],
       ['Test preview', [['pv', 'When you edit a question on the preview', 'Change just the test, or the master question in your bank', 'inline', null, 'preview edit master question save']]]]},
+    {k:'symbols', name:'Symbols', sub:'How variables look in solutions, answer keys, diagrams and student pages', groups:[
+      ['', [['sym-intro', 'Your symbols', 'Type a symbol in LaTeX (v_i, F_f, \\Sigma F) or tap a common one. Leave a box empty to keep PhysGen’s. Students’ pages from your links use them too.', 'inline', null, 'symbols variables notation latex subscript']]],
+      ...[...new Set(SYM_Q.map(q => q.g))].map(g => ['', [['sym-g-' + g, g, '', 'inline', null, 'symbol ' + g.toLowerCase() + ' ' + SYM_Q.filter(q => q.g === g).map(q => q.name.toLowerCase() + ' ' + q.ch.join(' ')).join(' ')]]]),
+      ['', [['sym-other', 'Any other symbol', 'Type a symbol the way PhysGen shows it, then how you want it. Every symbol that looks like it changes.', 'inline', null, 'symbol other replace custom rename latex']]],
+      ['How it looks', [['sym-pv', 'In worked solutions', '', 'inline', null, 'symbols preview example']]]]},
     {k:'bank', name:'Question bank', sub:'Topics, duplicates and sample questions', groups:[
       ['', [['topics', 'Topics in each unit', 'Add, rename, reorder, merge or delete topics', 'open', () => stAct('topics-manage'), 'topics unit tags rename merge'],
         ['dups', 'Find duplicate questions', 'Questions that look the same', 'open', () => stAct('find-dups'), 'duplicates same']]],
@@ -93,6 +99,16 @@ function stInline(id){
   if (id === 'pv'){ const cur = S.meta.pvSaveTo || 'ask';
     return `<div class="st-seg" role="radiogroup" aria-label="When you edit a question on the preview">${[['ask', 'Ask me'], ['test', 'Just this test'], ['master', 'Master question']].map(([v, l]) => `<button role="radio" data-st-pv="${v}" aria-checked="${cur === v}">${l}</button>`).join('')}</div>`; }
   if (id === 'house') return `<div class="st-btns"><button class="btn sm primary" data-st-house="save">${S.house ? 'Replace with this test’s look' : 'Save this test’s look'}</button>${S.house ? '<button class="btn sm" data-st-house="apply">Apply to this test</button><button class="btn sm danger" data-st-house="clear">Clear</button>' : ''}</div>`;
+  if (id === 'sym-intro') return SYM_STY ? '<div class="st-btns"><button class="btn sm" data-st-symreset="1">Go back to PhysGen’s symbols</button></div>' : '';
+  if (id.startsWith('sym-g-')){ const g = id.slice(6), cur = (SYM_STY || {}).q || {};
+    return `<div class="st-symgrid">${SYM_Q.filter(q => q.g === g).map(q => { const v = cur[q.k] || '';
+      return `<div class="st-symq"><div class="st-symq-l"><b>${esc(q.name)}</b><span class="st-symq-now" data-st-symnow="${q.k}">${texLatex(v || q.def)}</span></div>
+        <input class="inp mono st-symin" data-st-symq="${q.k}" value="${esc(v)}" placeholder="${esc(q.def)}" maxlength="60" spellcheck="false" autocomplete="off" aria-label="${esc(q.name)} in LaTeX">
+        <span class="st-symch">${q.ch.map(c => `<button class="st-chip${v === c ? ' on' : ''}" data-st-symset="${q.k}" data-v="${esc(c)}" aria-label="${esc(q.name)}: ${esc(c)}" aria-pressed="${v === c}">${texLatex(c)}</button>`).join('')}</span></div>`; }).join('')}</div>`; }
+  if (id === 'sym-other'){ const r = (SYM_STY || {}).r || [], row = (x, i) => `<div class="st-symr"><input class="inp mono" data-st-symr="${i}" data-p="0" value="${esc(x[0])}" placeholder="v_0" maxlength="60" spellcheck="false" aria-label="Symbol PhysGen shows"><span aria-hidden="true">→</span><input class="inp mono" data-st-symr="${i}" data-p="1" value="${esc(x[1])}" placeholder="u" maxlength="60" spellcheck="false" aria-label="Your symbol">${x[0] ? `<span class="st-symr-pv">${texLatex(x[0])} → ${texLatex(x[1])}</span><button class="btn sm" data-st-symrdel="${i}">Remove</button>` : ''}</div>`;
+    return `<div class="st-symrs">${r.map(row).join('')}${row(['', ''], 'new')}</div>`; }
+  if (id === 'sym-pv'){ const T = (k, n) => `§${k}||${n}`, A = {v0:T('v0', 'v0'), vf:T('vf', 'v_f'), dx:T('dx', 'dx'), F_net:T('net', 'F_net'), f_k:T('fk', 'f_k'), F_N:T('norm', 'F_N'), F_g:T('grav', 'F_g'), F_T:T('tens', 'F_T'), KE:T('KE', 'KE'), PE_g:T('PEg', 'PE_g')};
+    return `<div class="st-sympv">${['vf = v0 + a*t', 'dx = v0*t + 1/2*a*t^2', 'F_net = F_A - f_k', 'f_k = mu_k*F_N', 'F_T - F_g = m*a', 'KE + PE_g = 1/2*m*v^2 + m*g*h'].map(x => `<div>${solMath(x, A)}</div>`).join('')}</div>`; }
   if (id === 'storage'){ const u = storageUsage(), pct = Math.min(100, Math.round(u.pct * 100));
     return `<div class="st-store"><span class="st-bar${u.pct >= 0.9 ? ' hi' : u.pct >= 0.75 ? ' mid' : ''}" aria-hidden="true"><span style="width:${Math.max(2, pct)}%"></span></span><span class="help">${fmtKB(u.used)} used of ${limitText()}${pct >= 1 ? ` (${pct}%)` : ''}</span><button class="btn sm" data-st-open="storage">See what’s using it</button></div>`; }
   return '';
@@ -120,7 +136,7 @@ function stSideHTML(){
     return `<div class="st-grp">${pg.map(p => `<button class="st-cat" data-st-page="${p.k}">${stIcon(p.k)}<span class="st-rt"><b>${esc(p.name)}</b></span>${stChev}</button>`).join('')}${hits.map(({p, r}) => `<button class="st-cat" data-st-page="${p.k}" data-st-hl="${r[0]}">${stIcon(p.k)}<span class="st-rt"><b>${esc(r[1])}</b><small>${esc(r[1] === p.name ? r[2] || 'Settings' : p.name)}</small></span>${stChev}</button>`).join('')}</div>`;
   }
   const grp = ks => `<div class="st-grp">${ks.map(k => { const p = pages.find(x => x.k === k); return `<button class="st-cat" data-st-page="${k}" aria-current="${ST.page === k ? 'page' : 'false'}">${stIcon(k)}<span class="st-rt"><b>${esc(p.name)}</b></span>${k === 'account' ? `<span class="st-val">${esc(stVal('cloud'))}</span>` : ''}${k === 'backup' && backupState() === 'warn' ? '<span class="st-dot" title="Time to back up"></span>' : ''}${stChev}</button>`; }).join('')}</div>`;
-  return grp(['account']) + grp(['classes', 'tests', 'bank']) + grp(['look', 'notif']) + grp(['share', 'backup']) + grp(['help']);
+  return grp(['account']) + grp(['classes', 'tests', 'symbols', 'bank']) + grp(['look', 'notif']) + grp(['share', 'backup']) + grp(['help']);
 }
 function stPageHTML(){
   const p = stPages().find(x => x.k === ST.page) || stPages()[0];
@@ -156,7 +172,7 @@ function openSettings(page, hl){
   const qi = $('#st-q', root);
   qi.oninput = () => { ST.q = qi.value; const s = $('.st-list', root); if (s) s.innerHTML = stSideHTML(); };
   qi.onkeydown = e => { if (e.key === 'Enter'){ const f = $('.st-list [data-st-page]', root); if (f) f.click(); } };
-  root.onclick = stClick;
+  root.onclick = stClick; root.oninput = stInput; root.onchange = stChange;
   if (!matchMedia('(max-width:760px)').matches || !page) qi.focus();
 }
 function closeSettings(){
@@ -164,6 +180,7 @@ function closeSettings(){
   root.hidden = true; root.innerHTML = ''; document.documentElement.classList.remove('st-on');
   $$('[data-st-inert]').forEach(x => { x.removeAttribute('inert'); delete x.dataset.stInert; });
   if (ST.prevFocus && ST.prevFocus.isConnected && ST.prevFocus.focus) ST.prevFocus.focus(); else { const b = $('#settings-btn'); if (b) b.focus(); }
+  if (ST.symChanged){ ST.symChanged = false; if (typeof setWs === 'function') setWs(S.ui.ws); }   // redraw the open test, bank or game in the new symbols
   if (S.ui.ws === 'home' && typeof renderHome === 'function') renderHome();
 }
 const stOpen = () => { const r = $('#settings-root'); return !!(r && !r.hidden); };
@@ -172,6 +189,24 @@ async function stRun(fn){
   try { await fn(); } catch (e){ console.error(e); }
   // the tool's dialog has closed: redraw so values and the sign-in state stay current
   if (stOpen()) stRender();
+}
+// Change the teacher's symbols, save, and redraw the page (focus goes back to sel)
+function stSymSave(fn, sel){
+  const o = {q:Object.assign({}, (SYM_STY || {}).q), r:((SYM_STY || {}).r || []).map(x => x.slice())}; fn(o);
+  S.meta.symStyle = symStyleSet(o); if (!S.meta.symStyle) delete S.meta.symStyle; ST.symChanged = true; saveSoon(); stRender();
+  const b = sel && $('#settings-root ' + sel); if (b) b.focus();
+}
+// Typing in a symbol box shows it right away; leaving the box (or Enter) saves it
+function stInput(e){
+  const t = e.target; if (!t || !t.dataset) return;
+  if (t.dataset.stSymq){ const q = SYM_BY[t.dataset.stSymq], now = $(`#settings-root [data-st-symnow="${q.k}"]`); if (now) now.innerHTML = texLatex(t.value.trim() || q.def); }
+}
+function stChange(e){
+  const t = e.target; if (!t || !t.dataset) return;
+  if (t.dataset.stSymq){ const k = t.dataset.stSymq; return stSymSave(o => { o.q[k] = t.value.trim(); }); }
+  if (t.dataset.stSymr){ const i = t.dataset.stSymr, row = [...$$(`#settings-root [data-st-symr="${i}"]`)].map(x => x.value.trim());
+    if (i === 'new'){ if (row[0] && row[1]) stSymSave(o => { o.r.push(row); }, '[data-st-symr="new"]'); return; }
+    return stSymSave(o => { if (row[0] && row[1]) o.r[+i] = row; else o.r.splice(+i, 1); }); }
 }
 function stClick(e){
   const t = e.target.closest('button'); if (!t) return;
@@ -182,6 +217,9 @@ function stClick(e){
   if (d.stGo){ const hit = stRows().find(x => x.r[0] === d.stGo); if (hit) return stRun(hit.r[4]); }
   if (d.stOpen === 'storage') return stRun(() => storageDialog());
   if (d.stTheme){ if (window.__theme) window.__theme(d.stTheme); if (typeof themeLabel === 'function') themeLabel(); return stRender(); }
+  if (d.stSymset){ const v = t.getAttribute('aria-pressed') === 'true' ? '' : d.v; return stSymSave(o => { o.q[d.stSymset] = v; }, `[data-st-symset="${d.stSymset}"][data-v="${CSS.escape(d.v)}"]`); }
+  if (d.stSymrdel) return stSymSave(o => { o.r.splice(+d.stSymrdel, 1); }, '[data-st-symr="new"]');
+  if (d.stSymreset) return stSymSave(o => { o.q = {}; o.r = []; });
   if (d.stPv){ S.meta.pvSaveTo = d.stPv === 'ask' ? '' : d.stPv; saveSoon(); return stRender(); }
   if (d.stHouse){ const a = {save:'house-save', apply:'house-apply', clear:'house-clear'}[d.stHouse]; if (a) stAct(a); return stRender(); }
   if (d.stSw){

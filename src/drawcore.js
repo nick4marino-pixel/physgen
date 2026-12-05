@@ -66,6 +66,7 @@ function drawVecHead(el, ctx, depth = 0){
   return [x + L * Math.cos(A), y - L * Math.sin(A), L, A, x, y];
 }
 function drawLabel(el, x, y, ctx, anchor = 'middle', dflt = 16){
+  if (el.t === 'vector' && SYM_STY) el = Object.assign({}, el, {label:symLabel(el.label)});   // a force arrow in the teacher's symbols (Settings → Symbols)
   const fs = drawNum(el.lfs, dflt);
   if (el.lblank && !(ctx && ctx.mode === 'key')){ // a blank for students to fill in (the key shows the label)
     const w = Math.max(fs * 2.2, String(el.label || '').length * fs * 0.5), x0 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;

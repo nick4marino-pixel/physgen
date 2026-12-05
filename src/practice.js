@@ -61,7 +61,7 @@ function ldIdeaChoices(txt, topic, rng){
 }
 // A quantity's everyday name, from its unit (and its symbol when the unit is shared)
 const LD_UNIT_NAME = {kJ:'energy', MJ:'energy', cal:'energy', kcal:'energy', hp:'power', MW:'power', 'm²':'area', 'cm²':'area', 'm³':'volume', 'cm³':'volume', L:'volume', 'g/cm³':'density', 'kg/m³':'density', 'km/h':'speed', mph:'speed', 'cm/s':'speed', 'km/s':'speed', min:'time', h:'time', mm:'distance', mi:'distance', 'N·m':'torque', Pa:'pressure', kPa:'pressure', K:'temperature', '°C':'temperature', mA:'current', kN:'force', mg:'mass', 'm/s':'speed', 'm/s²':'acceleration', 'm/s^2':'acceleration', N:'force', J:'energy', W:'power', kW:'power', kg:'mass', g:'mass', s:'time', m:'distance', cm:'distance', km:'distance', '°':'angle', 'N/m':'spring constant', 'kg·m/s':'momentum', 'kg m/s':'momentum', 'N·s':'impulse', '%':'percent', Hz:'frequency', 'Ω':'resistance', A:'current', V:'voltage', C:'charge'};
-const ldName = (unit, name) => { const n = String(name || ''); if (unit === 'm') return /^h/.test(n) ? 'height' : /^(x|s)\b|^x/.test(n) ? 'stretch or position' : /^(r|R|L)/.test(n) ? 'length' : 'distance'; if (!unit) return /^mu/.test(n) ? 'coefficient of friction' : /^eff/.test(n) ? 'efficiency' : 'number'; return LD_UNIT_NAME[unit] || 'quantity'; };
+const ldName = (unit, name) => { const n = symOrig(name || ''); if (unit === 'm') return /^h/.test(n) ? 'height' : /^(x|s)\b|^x/.test(n) ? 'stretch or position' : /^(r|R|L)/.test(n) ? 'length' : 'distance'; if (!unit) return /^mu/.test(n) ? 'coefficient of friction' : /^eff/.test(n) ? 'efficiency' : 'number'; return LD_UNIT_NAME[unit] || 'quantity'; };
 // The unit of a sub-expression, found by scaling: each SI base (kg, m, s) is doubled in turn in every quantity the expression uses,
 // and the result's power of 2 is that base's exponent. null when a quantity's unit isn't a plain SI one or the result has no simple name.
 const LD_DIM = {'':[0,0,0], '°':[0,0,0], kg:[1,0,0], m:[0,1,0], s:[0,0,1], N:[1,1,-2], J:[1,2,-2], W:[1,2,-3], 'm/s':[0,1,-1], 'm/s²':[0,1,-2], 'm/s^2':[0,1,-2], 'N/m':[1,0,-2], 'kg·m/s':[1,1,-1], 'kg m/s':[1,1,-1], 'N·s':[1,1,-1], 'm²':[0,2,0], 'm^2':[0,2,0], 'm³':[0,3,0], 'm^3':[0,3,0], 'kg/m³':[1,-3,0], 'kg/m^3':[1,-3,0], Pa:[1,-1,-2], Hz:[0,0,-1]};
@@ -124,7 +124,7 @@ const stIds = src => String(src || '').match(/[A-Za-z_][A-Za-z0-9_]*/g) || [];
 const stUnitHTML = u => u === '°' ? 'degrees' : texWrap(`<span class="tx-u">${texUnit(u)}</span>`);
 // What the unknown is called: its unit's quantity, made more exact by its symbol where the unit is shared (J: work or energy),
 // by the words of the question (velocity, displacement, g's, a spring's stretch) and by its sign (a negative answer is a velocity or a displacement)
-const stName = (unit, sym, cx = {}) => { const s0 = String(sym || '').replace(/["'“”]/g, ''), s = /^d\w/.test(s0) && /^Δ/.test(solPlain(symHTML(s0))) ? 'Δ' + s0.slice(1) : s0, t = String(cx.text || '').toLowerCase(), w = cx.own != null ? String(cx.own).toLowerCase() : t, neg = cx.val < 0;
+const stName = (unit, sym, cx = {}) => { const s0 = symOrig(sym || '').replace(/["'“”]/g, ''), s = /^d\w/.test(s0) && /^Δ/.test(solPlain(symHTML(s0))) ? 'Δ' + s0.slice(1) : s0, t = String(cx.text || '').toLowerCase(), w = cx.own != null ? String(cx.own).toLowerCase() : t, neg = cx.val < 0;
   if (/^(Δ|Delta_?)/.test(s)){ const b = s.replace(/^(Δ|Delta_?)/, ''); if (/^(m|cm|km|mm)$/.test(unit)) return /^[Ll]/.test(b) ? 'change in length' : /^h/.test(b) ? 'change in height' : 'displacement'; if (/^(s|min|h)$/.test(unit)) return 'time interval'; const n = stName(unit, b, {text:t, own:w}); return 'change in ' + (n === 'speed' ? 'velocity' : n === 'quantity' ? 'the value' : n); }
   if (unit === 'g' && (/g[’']s\b|g-force|\bhow many g\b/.test(t) || /^n(_|$)/.test(s))) return 'number of g’s';
   if (unit === 'J'){ if (/^W/.test(s)) return 'work'; if (/^(KE|K)(_|$)/.test(s)) return 'kinetic energy'; if (/^(PE|U)(_|$)/.test(s)) return 'potential energy'; }
@@ -224,30 +224,30 @@ function stCalcSteps(it, i, S, P, o){
   if (hid.length) kb += `<ul class="st-chk">${hid.map(h => `<li>${h}</li>`).join('')}</ul>`;
   steps.push({h:ST_H.know, b:kb || stP('Read the problem again and write each number with its unit.')});
   // 3. the big idea: the part's idea line (and the question's explanation once, when it adds to it)
-  let ib = P.idea ? stP(solInline(P.idea)) : '';
+  let ib = P.idea ? stP(solInline(P.idea, S.alias)) : '';
   if (o.expl) ib += stP(texIdea(o.expl));
   if (ib) steps.push({h:ST_H.idea, b:ib});
   // mini-steps for each quantity needed before the unknown
   mids.forEach((m, k) => { const r = m.r, sh = texWrap(symHTML(S.alias[r.sym] || r.sym));
-    const why = m.txt.length ? m.txt.map(t => stP(solInline(t))).join('') : stP(r.conv ? `Change ${sh} to ${stUnitHTML(r.unit)} first, so the units match.` : `We need ${sh} before we can find ${finH}.`);
-    steps.push({h:r.conv ? `Change the units of ${sh}` : `${k ? 'Next' : 'First'}, find ${sh}`, b:why + m.law.map(l => `<div class="sol-eq sol-law"><span class="sol-c">${solMath(l)}</span></div>`).join('') + solStepHTML(S, r, m.pre ? null : p, m.pre ? {pre:1} : {})}); });
+    const why = m.txt.length ? m.txt.map(t => stP(solInline(t, S.alias))).join('') : stP(r.conv ? `Change ${sh} to ${stUnitHTML(r.unit)} first, so the units match.` : `We need ${sh} before we can find ${finH}.`);
+    steps.push({h:r.conv ? `Change the units of ${sh}` : `${k ? 'Next' : 'First'}, find ${sh}`, b:why + m.law.map(l => `<div class="sol-eq sol-law"><span class="sol-c">${solMath(l, S.alias)}</span></div>`).join('') + solStepHTML(S, r, m.pre ? null : p, m.pre ? {pre:1} : {})}); });
   // 4–5. the equation in symbols, then solved for the unknown
   const lhs = lhsOf(fin), sy = symOf(fin), solved = stEq(lhs, sy), bare = /^\s*[A-Za-z_]\w*\s*$/.test(fin.src);
   let laws = finLaw.slice();
   if (!laws.length && P.idea){ const want = new Set([fin.sym, S.alias[fin.sym]].filter(Boolean));
     laws = (String(P.idea).match(/\$([^$]+)\$/g) || []).map(s => s.slice(1, -1)).filter(s => /=/.test(s) && !/^\s*[A-Za-z_][\w]*\s*=\s*[-+]?[\d.]+\s*$/.test(s) && new Set(stIds(s)).size >= 2 && (!mids.length || stIds(s).some(x => want.has(x)))); }   // a law relates quantities: 2² = 4 is arithmetic, not an equation to solve
-  const pre = finTxt.map(t => stP(solInline(t))).join('');
+  const pre = finTxt.map(t => stP(solInline(t, S.alias))).join('');
   // a formula with a number in it (a time of 1.0 s, Mars's 3.71 m/s²) isn't "in symbols"; a law already solved for the same
   // kind of quantity (T = 2π√(L/g) used as T = 2π√(L/g_M), v = v₀ − gt as v₁ = v₀ − gt₁) needs no solving, only this problem's symbols
   const lit = /__q\d/.test(fin.src) || (String(fin.src).match(/(?<![\w.])\d*\.?\d+(e[-+]?\d+)?/gi) || []).some(t => !(/^\d+$/.test(t) && +t <= 10) && t !== '0.5' && t !== '.5');
-  const base = x => String(x || '').replace(/["'“”]/g, '').replace(/^(Δ|Delta_?)/, 'Δ').replace(/[_\d].*$/, ''), fb = new Set([base(fin.sym), base(S.alias[fin.sym])].filter(Boolean));
+  const base = x => symOrig(x || '').replace(/["'“”]/g, '').replace(/^(Δ|Delta_?)/, 'Δ').replace(/[_\d].*$/, ''), fb = new Set([base(fin.sym), base(S.alias[fin.sym])].filter(Boolean));
   const look = x => solPlain(symHTML(S.alias[x] || x)), me = look(fin.sym);
   const inside = l => String(l).split('=').slice(1).some(side => stIds(side).some(x => look(x) === me));   // the unknown itself is in the law: it has to be solved for
   const solvedFor = l => { const m = /^\s*([A-Za-z_]\w*)\s*=/.exec(l); return m && fb.has(base(S.alias[m[1]] || m[1])) && !laws.some(inside); };
   if (fin.conv){ steps.push({h:`Change the units of ${finH}`, b:pre || stP(`Multiply by a conversion factor that equals 1, so the units cancel.`)}); }
   else if (!bare){
-    if (laws.length){ steps.push({h:ST_H.eq, b:pre + laws.map(l => `<div class="sol-eq sol-law"><span class="sol-c">${solMath(l)}</span></div>`).join('')});
-      if (!laws.some(l => solPlain(solMath(l)) === solPlain(solved))){
+    if (laws.length){ steps.push({h:ST_H.eq, b:pre + laws.map(l => `<div class="sol-eq sol-law"><span class="sol-c">${solMath(l, S.alias)}</span></div>`).join('')});
+      if (!laws.some(l => solPlain(solMath(l, S.alias)) === solPlain(solved))){
         if (laws.some(solvedFor)) steps.push({h:'Write it for this problem', b:stP(`Use the symbols${lit ? ' and numbers' : ''} this problem gives.`) + solved});
         else steps.push({h:`Solve for ${finH}${lit ? '' : ' in symbols'}`, b:stP(`Get ${finH} alone on one side${lit ? '.' : ' before you put in numbers.'}`) + solved}); } }
     else steps.push({h:lit ? 'Write the equation' : ST_H.eq, b:pre + stP(`Write ${finH}${lit ? ' as an equation' : ' in symbols'} first.`) + solved});
@@ -427,12 +427,12 @@ function pgPlayVideo(v, behind){ if (!v || !v.p) return; if (v.p.kind === 'link'
 // Concept notes. The note for a topic: the teacher's own (data.cx), else the one that comes with PhysGen. {off:1} hides a built-in note.
 function pgConceptOf(t, cx){ const own = cx && Object.prototype.hasOwnProperty.call(cx, t) ? cx[t] : null; if (own) return own.off ? null : own; try { return typeof conceptLib === 'function' && conceptLib()[t] || null; } catch { return null; } }
 // Plain text with $math$: the math is typeset, the rest escaped, and X_y written as a subscript
-function pgCxText(s){ return String(s || '').split(/(\$[^$]+\$)/).map(t => /^\$[^$]+\$$/.test(t) ? (typeof texLatex === 'function' ? texLatex(t.slice(1, -1)) : esc(t.slice(1, -1))) : esc(t).replace(/([A-Za-zΔΣρμθωτ])_\{?([A-Za-z0-9]{1,6})\}?/g, '$1<sub>$2</sub>')).join(''); }
+function pgCxText(s){ return String(s || '').split(/(\$[^$]+\$)/).map(t => /^\$[^$]+\$$/.test(t) ? (typeof texLatex === 'function' ? texLatex(symLatex(t.slice(1, -1))) : esc(t.slice(1, -1))) : symText(esc(t)).replace(/([A-Za-zΔΣρμθωτ])_\{?([A-Za-z0-9,]{1,8})\}?/g, '$1<sub>$2</sub>')).join(''); }
 function pgConceptHTML(t, c){
   const eq = (c.e || []).filter(x => String(x).trim());
   return `<article class="pr-cx" aria-label="${esc(t)}"><h3 class="pr-cx-t">${esc(t)}</h3>
     ${c.i ? `<div class="pr-cx-s"><div class="pr-sub">The big idea</div><p>${pgCxText(c.i)}</p></div>` : ''}
-    ${eq.length ? `<div class="pr-cx-s"><div class="pr-sub">Key equations</div><ul class="pr-cx-eq">${eq.map(x => `<li>${typeof texLatex === 'function' ? texLatex(String(x)) : esc(x)}</li>`).join('')}</ul></div>` : ''}
+    ${eq.length ? `<div class="pr-cx-s"><div class="pr-sub">Key equations</div><ul class="pr-cx-eq">${eq.map(x => `<li>${typeof texLatex === 'function' ? texLatex(symLatex(String(x))) : esc(x)}</li>`).join('')}</ul></div>` : ''}
     ${c.x ? `<div class="pr-cx-s"><div class="pr-sub">Quick example</div><p>${pgCxText(c.x)}</p></div>` : ''}
     ${c.w ? `<div class="pr-cx-s pr-cx-w"><div class="pr-sub">Watch out</div><p>${pgCxText(c.w)}</p></div>` : ''}
     ${c.v && pgVideoParse(c.v.url) ? pgVideoRowHTML([{url:c.v.url, title:c.v.title, i:'cx', p:pgVideoParse(c.v.url)}], 'Video') : ''}</article>`;
@@ -451,6 +451,7 @@ function pgOpenConcepts(topics, more, cx, behind, title){
 }
 /*PRAC-HELPERS-END*/
 function practiceRun(data, root, hooks){
+  if (data && data.sy) symStyleSet(data.sy);   // the teacher's force symbols (Settings → Symbols)
   const $ = (s, r = root) => r.querySelector(s), $$ = (s, r = root) => [...r.querySelectorAll(s)];
   const HUB = hooks && typeof hooks === 'object' ? hooks : {};
   const KEY = 'physgen-practice-' + data.id, need = Math.max(1, +data.mastery || 2);
@@ -1595,6 +1596,7 @@ function hubSig(sid, o){
   return pgCertCode(sid, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny || o.rd ? [snAny ? o.sn : {}, o.rd || null] : []).concat(ptAny ? [o.pt || [], o.sg || {}] : []).concat(acAny ? [o.ac] : []).concat(plAny ? [o.pl || [], o.ms || {}, o.pq || {}] : [])), 0);
 }
 function classRun(m, root){
+  if (m && m.sy) symStyleSet(m.sy);   // the teacher's force symbols (Settings → Symbols)
   const $ = (s, r = root) => r.querySelector(s), $$ = (s, r = root) => [...r.querySelectorAll(s)];
   const PV = !!m.pv, ID = String(m.id || 'class').replace(/[^\w-]/g, '').slice(0, 24) || 'class', SID = (PV ? 'pv' : '') + ID;
   const HKEY = 'physgen-hub-' + SID, SETK = 'physgen-practice-hub:' + SID + ':', MAXK = 'physgen-practice-max-hub:' + SID + ':';
@@ -3011,7 +3013,7 @@ function practiceData(qs, o){
     return c;
   });
   if (o.forLink) o.big = big;
-  const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', ...(o.rt && o.rate === false ? {rate:false} : {}), ...(o.flag === false ? {flag:false} : {}), ...(o.rt && o.live ? {live:true} : {}), ...(o.rt && o.live && Array.isArray(o.per) && o.per.length ? {per:o.per} : {}), preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {}), ...(o.pts ? {pts:o.pts} : {}), ...((o.opts || {}).eqs === false ? {} : pracRefData(qs, o)), ...((o.opts || {}).cx === false || typeof pracConceptData !== 'function' ? {} : pracConceptData(qs, !o.forLink))};
+  const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', ...(o.rt && o.rate === false ? {rate:false} : {}), ...(o.flag === false ? {flag:false} : {}), ...(o.rt && o.live ? {live:true} : {}), ...(o.rt && o.live && Array.isArray(o.per) && o.per.length ? {per:o.per} : {}), preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {}), ...(SYM_STY ? {sy:SYM_STY} : {}), ...(o.pts ? {pts:o.pts} : {}), ...((o.opts || {}).eqs === false ? {} : pracRefData(qs, o)), ...((o.opts || {}).cx === false || typeof pracConceptData !== 'function' ? {} : pracConceptData(qs, !o.forLink))};
   return o.forLink ? pracSlim(d) : d;
 }
 /*STUDENT-START*/
