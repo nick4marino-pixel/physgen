@@ -17,7 +17,7 @@ window.__pgPre = (function(){
     var m = /^#class=([\w-]+)/.exec(location.hash); if (!m || !window.DecompressionStream) return null;
     var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json().then(function(d){
-      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=fa0e687958').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
+      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=f50a567b22').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
       return o; }).catch(function(){ return null; });
   } catch (e){ return null; }
 })();
@@ -2261,6 +2261,8 @@ function texProse(h){
     let j = i; while (j < T.length && isM(T[j])) j++;
     let a = i, b = j; while (b > a && (T[b - 1].t === 'sp' || T[b - 1].t === 'op' && !/[)\w]/.test(T[b - 1].h))) b--;
     while (a < b && (T[a].t === 'op' && T[a].o !== '−' || T[a].t === 'sp')) a++;
+    // a letter glued to a word by an apostrophe ends that word (the s of Earth’s, the t of don’t): it's prose, so the math starts after it
+    if (a < b && T[a].t === 'w' && T[a - 1] && T[a - 1].t === 'brk' && /^(['’]|&#0?39;|&#x27;|&rsquo;|&apos;)$/.test(T[a - 1].h) && T[a - 2] && /[A-Za-zα-ω]$/.test(T[a - 2].h)){ out.push(...T.slice(i, a + 1).map(x => x.h)); i = a + 1; continue; }
     const run = T.slice(a, b), bal = run.filter(x => x.t === 'lp').length - run.filter(x => x.t === 'rp').length;
     if (bal > 0 && run[0] && run[0].t === 'lp'){ out.push(...T.slice(i, a + 1).map(x => x.h)); i = a + 1; continue; }   // "(mg sin θ)": the bracket is the sentence's
     let rb = b; if (bal < 0 && run.length && run[run.length - 1].t === 'rp') rb = b - 1;
@@ -6346,7 +6348,7 @@ async function unpackPractice(s){
    A short link's settings come from the teacher's sheet; the last copy is kept on this device, so the hub opens at once and offline.
    Anything this page can't open goes to the full app (index.html), which runs every link. */
 const clone = o => JSON.parse(JSON.stringify(o));
-const PG_BUILD = 'fa0e687958'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
+const PG_BUILD = 'f50a567b22'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
 (function(){
   const rootEl = document.getElementById('pr-root');
   const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);

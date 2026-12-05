@@ -2221,6 +2221,8 @@ function texProse(h){
     let j = i; while (j < T.length && isM(T[j])) j++;
     let a = i, b = j; while (b > a && (T[b - 1].t === 'sp' || T[b - 1].t === 'op' && !/[)\w]/.test(T[b - 1].h))) b--;
     while (a < b && (T[a].t === 'op' && T[a].o !== '−' || T[a].t === 'sp')) a++;
+    // a letter glued to a word by an apostrophe ends that word (the s of Earth’s, the t of don’t): it's prose, so the math starts after it
+    if (a < b && T[a].t === 'w' && T[a - 1] && T[a - 1].t === 'brk' && /^(['’]|&#0?39;|&#x27;|&rsquo;|&apos;)$/.test(T[a - 1].h) && T[a - 2] && /[A-Za-zα-ω]$/.test(T[a - 2].h)){ out.push(...T.slice(i, a + 1).map(x => x.h)); i = a + 1; continue; }
     const run = T.slice(a, b), bal = run.filter(x => x.t === 'lp').length - run.filter(x => x.t === 'rp').length;
     if (bal > 0 && run[0] && run[0].t === 'lp'){ out.push(...T.slice(i, a + 1).map(x => x.h)); i = a + 1; continue; }   // "(mg sin θ)": the bracket is the sentence's
     let rb = b; if (bal < 0 && run.length && run[run.length - 1].t === 'rp') rb = b - 1;
