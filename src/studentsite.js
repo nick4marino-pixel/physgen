@@ -52,7 +52,37 @@ function ssManifest(k, W, o){
   const d = practiceData(list, lo), tw = {};
   per.forEach(p => { const w = C.tw[p]; if (Array.isArray(w) && w[0] && w[1] && w[1] > w[0]) tw[p] = [w[0], w[1]]; });
   delete d.per; delete d.live;
-  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
+  const st = ssStudyData(k, list, u.map(x => x[0]));
+  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
+}
+// What the hub's practice tests and study guides need (step 4b): every question's heat as the app judges it (hv: "1" mild, "2" medium, "3" spicy,
+// students' ratings first, else the teacher's label, else medium), the mild/medium/spicy versions of one problem (fm: item indexes that share a family,
+// so a practice test never asks the same problem twice), the teacher's own study guide for each unit (sg), and the minutes 5 problems get on the
+// teacher's last unit test (tm), and what a practice test may ask (pe). Only questions already in the link go in, so test-only questions and other levels' questions never do.
+function ssStudyData(k, list, units){
+  const ix = new Map(list.map((q, i) => [q.id, i])), out = {hv:list.map(q => String(Math.max(0, LEVELS.indexOf(heatOf(q) || 'medium')) + 1)).join('')};
+  const fams = new Map(); list.forEach((q, i) => { if (q.family){ if (!fams.has(q.family)) fams.set(q.family, []); fams.get(q.family).push(i); } });
+  const fm = [...fams.values()].filter(a => a.length > 1); if (fm.length) out.fm = fm;
+  // The teacher's study guides: the open one first, then My tests, then the library (newest first). A guide is a review sheet that keeps its heat sections.
+  const docs = [S.config].concat(typeof draftsList === 'function' ? draftsList().map(x => x.config) : [], (S.history || []).filter(h => !h.archived).map(h => h.config)).filter(c => c && c.docType === 'review' && c.keepHeat && (c.sections || []).some(s => /^sg-/.test(s.id || '')) && (!c.courseLevel || c.courseLevel === k));
+  const sg = {}, byId = new Map(S.bank.map(q => [q.id, q]));
+  units.forEach(unit => { for (const c of docs){ const secs = [];
+      (c.sections || []).filter(s => /^sg-(mild|medium|spicy)$/.test(s.id || '')).forEach(s => { const idx = (c.selected || []).filter(id => (c.assign || {})[id] === s.id && byId.has(id) && (byId.get(id).topic || 'General') === unit && ix.has(id)).map(id => ix.get(id));
+        if (idx.length){ const m = String(s.title || '').match(/Choose (\d+)/i); secs.push([LEVELS.indexOf(s.id.slice(3)) + 1, m ? Math.min(+m[1], idx.length) : 0, idx]); } });
+      if (secs.reduce((a, x) => a + x[2].length, 0) >= 3){ sg[unit] = [String(c.title || 'Study guide').slice(0, 80), secs]; break; } } });
+  if (Object.keys(sg).length) out.sg = sg;
+  // The share of a class period that 5 problems get: from the teacher's last unit test for this course (45 working minutes of a 50-minute class)
+  // Practice tests (pe): the same families and topics as the teacher's last unit test, with new numbers, and never the exam items themselves.
+  // [the exam's items in the link (never on a practice test), the unit's other items that share no family or topic with the exam (used only to fill in)]
+  const tm = {}, pe = {}, root = q => q.family || q.twistOf || q.id;
+  units.forEach(unit => { const e = (S.history || []).find(h => h && !h.archived && h.config && (h.config.docType || 'test') === 'test' && (!h.config.courseLevel || h.config.courseLevel === k) && (h.config.selected || []).length >= 5 && (h.config.selected || []).filter(id => byId.has(id) && (byId.get(id).topic || 'General') === unit).length * 2 > h.config.selected.length);
+    if (!e) return; tm[unit] = Math.max(8, Math.min(45, Math.round(45 * 5 / e.config.selected.length)));
+    const ex = e.config.selected.map(id => byId.get(id)).filter(Boolean), exId = new Set(ex.map(q => q.id)), exRoot = new Set(ex.map(root)), exT = new Set(ex.flatMap(q => qTopics(q)));
+    const inU = list.filter(q => (q.topic || 'General') === unit), like = q => exRoot.has(root(q)) || exRoot.has(q.id) || qTopics(q).some(t => exT.has(t));
+    pe[unit] = [inU.filter(q => exId.has(q.id)).map(q => ix.get(q.id)), inU.filter(q => !exId.has(q.id) && !like(q)).map(q => ix.get(q.id))]; });
+  if (Object.keys(tm).length) out.tm = tm;
+  if (Object.keys(pe).length) out.pe = pe;
+  return out;
 }
 // The class link: the short one through the sheet when there is one (it never changes), else the packed one
 async function ssLink(k, W, o){
@@ -100,7 +130,8 @@ async function studentSiteDialog(k0){
         ${F2('Worked example', opt('example', o.example === false ? 0 : o.exampleAfter, [[1, 'After 1 miss'], [2, 'After 2 misses'], [3, 'After 3 misses'], [0, 'Never']]))}
         ${F2('Show the answer and solution', opt('reveal', o.reveal, [['auto', 'When attempts run out'], ['button', +o.attempts > 1 ? `Also a button after ${+o.attempts - 1} miss${+o.attempts === 2 ? '' : 'es'}` : +o.attempts === 0 ? 'Also a button after 3 misses' : 'Also a button (not with 1 try)']]))}</div>
         <label class="tog"><input type="checkbox" data-ob="ladder"${o.ladder === false ? '' : ' checked'}${o.hints === 'off' ? ' disabled' : ''}><span>Step-by-step help on calculations <span class="help">Students pick the unknown, list the givens, pick the big idea and check their equation before a worked example with other numbers. It replaces the hint and the worked example on calculations, and fades as they need less. Steps 1–5 are free here. A problem solved after the worked example counts as right after help, not first try, so the topic isn’t marked solid too soon.</span></span></label>
-        <label class="tog"><input type="checkbox" checked disabled><span>Hold back test-only questions <span class="help">Questions marked “test only” never go to students.</span></span></label></fieldset>
+        <label class="tog"><input type="checkbox" checked disabled><span>Hold back test-only questions <span class="help">Questions marked “test only” never go to students.</span></span></label>
+        <p class="help m-0">Each unit with enough open questions also gets a <b>practice test</b> (5 problems: 2 mild, 2 medium, 1 spicy, new numbers, no help, checked at the end) and an online <b>study guide</b> (your latest study guide for this course and unit, or one made from the open topics). Results stay on students’ devices.</p></fieldset>
       ${per.length ? `<fieldset class="fld"><legend class="fld-l">Test windows <span class="help">(the hub is closed for that period during its test)</span></legend><div class="grid gap-2">${per.map(p => { const w = C.tw[p] || []; return `<div class="ss-tw" data-p="${esc(p)}"><b>Period ${esc(p)}</b><label>From <input type="datetime-local" class="inp ss-tw0" value="${esc(w[0] || '')}"></label><label>to <input type="datetime-local" class="inp ss-tw1" value="${esc(w[1] || '')}"></label><button type="button" class="linkbtn" data-twx="${esc(p)}"${w[0] || w[1] ? '' : ' hidden'}>Clear</button><span class="ss-twbad tx-warn" role="alert">${esc(ssTwBad(w))}</span></div>`; }).join('')}</div></fieldset>` : `<p class="help m-0">Set your periods for ${esc(courseName(k))} in <button type="button" class="linkbtn" data-act="courses">Courses I teach</button> so students can pick theirs and you can close the hub during a test.</p>`}
       <fieldset class="fld"><legend class="fld-l">Progress reporting</legend><label class="tog"><input type="checkbox" id="ss-rep"${W.report ? ' checked' : ''}${sheet ? '' : ' disabled'}><span><b>Send topic progress to my Google Sheet</b> <span class="help">Off: nothing leaves students’ devices, and they don’t type a name. On: students type their first name and last initial, and you see how many problems each one did in each topic. ${sheet ? '' : 'It needs your Google Sheet. '}Before you turn it on, move the sheet to your school Google account, so student names stay in school systems.</span></span></label><span class="help">This switch is for both courses.</span></fieldset>
       <div class="ss-acts flex flex-wrap gap-2"><button type="button" class="btn" id="ss-pv">Preview as a ${esc(courseName(k))} student</button><button type="button" class="btn primary" id="ss-copy">Save and copy link for Classroom</button></div><span class="help">Copying the link also saves your changes.</span><div id="ss-out" role="status"></div>`;
