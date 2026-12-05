@@ -184,8 +184,7 @@ function heatVerHTML(q){
   const row = x => `<button type="button" class="hv-m${x === q ? ' on' : ''}" ${x === q ? 'aria-current="true" disabled' : `data-act="go-q" data-id="${esc(x.id)}"`} title="${x === q ? 'This version' : 'Open this version'}">${LEVEL_ICON[heatLv(x)]}<span class="hv-n">${LEVEL_LABEL[heatLv(x)]}${x === q ? ' · this one' : ''}${x.draft ? ' · draft' : ''}</span>${useBy(heatLv(x)).length ? `<span class="help">${esc(useBy(heatLv(x)).join(' and '))} tests</span>` : ''}</button>`;
   const can = d => { const l = heatStep(q, d); return l !== heatLv(q) && !famAt(q, l); };
   const b = (can(-1) ? `<button class="btn sm" data-act="hv-make" data-id="${esc(q.id)}" data-dir="-1">${LEVEL_ICON[heatStep(q, -1)]} Make a milder version</button>` : '')
-    + (can(1) ? `<button class="btn sm" data-act="hv-make" data-id="${esc(q.id)}" data-dir="1">${LEVEL_ICON[heatStep(q, 1)]} Make a spicier version</button>` : '')
-    + (fam.length > 1 && q.draft && q.family ? `<button class="btn sm ghost" data-act="hv-ai" data-id="${esc(q.id)}" title="Ask the AI assistant to rewrite this version for its heat level">${ico('sparkle', 14)} Rewrite with AI</button>` : '');
+    + (can(1) ? `<button class="btn sm" data-act="hv-make" data-id="${esc(q.id)}" data-dir="1">${LEVEL_ICON[heatStep(q, 1)]} Make a spicier version</button>` : '');
   if (fam.length <= 1){ const why = (() => { const r = lv.filter(([, L]) => L.heat).map(([, L]) => `${L.name} tests use the ${LEVEL_LABEL[L.heat].toLowerCase()} one`); return 'Make an easier or harder version of this same problem. ' + (r.length ? r.join(' and ') + '.' : 'Choose which version each class level uses under Class levels.'); })();
     return b ? `<div class="hv-mini"><span class="fld-l m-0" title="${esc(why)}">Versions</span>${b}</div>` : ''; }
   return `<div class="hv-box"><div class="hv-h"><span class="fld-l m-0">Mild, medium and spicy versions</span>${fam.length > 1 ? `<span class="help">${fam.length} versions of this problem</span>` : ''}</div>
@@ -195,23 +194,6 @@ function heatVerHTML(q){
 Object.assign(ACT, {
   'hv-make':b => { const r = heatMake(b.dataset.id, +b.dataset.dir); if (!r) return; if (!r.q){ S.ui.selId = r.id; S.ui.qScrollSel = true; renderBank(); return; }
     S.ui.selId = r.q.id; S.ui.qScrollSel = true; S.ui.search = ''; afterBankChange(true); toast(heatDidText(r), r.none ? '' : 'success'); },
-  'hv-ai':async b => { const q = S.bank.find(x => x.id === b.dataset.id); if (!q) return;
-    const r0 = await aiReady(); if (!r0) return;
-    const src = famOf(q).find(x => x !== q && !x.draft) || famOf(q).find(x => x !== q) || q, lvl = heatLv(q);
-    const prompt = `You are helping a high school physics teacher make a ${lvl} version of one of their test questions. Heat levels: mild means more support (the equation or a hint is given, guided steps, friendlier numbers); medium is a standard problem; spicy means more rigor (more steps, reasoning about how quantities depend on each other, explaining or justifying, fewer cues).
-Write a ${lvl} version of the question below. Keep the same physics situation, topic and standards, and keep the same question type ("type": "${q.type}"). Keep randomized numbers as {name} variables with sensible ranges. Return exactly one question as a JSON object, with "level": "${lvl}".
-${aiFormat()}
-The question (JSON):
-${JSON.stringify(Object.assign(shareClean(src), {id:undefined, family:undefined, draft:undefined}))}`;
-    let out; try { out = await aiBusy(`Writing a ${lvl} version`, (signal, onText) => aiAsk(prompt, {signal, onText})); } catch (e){ toast(e.message, 'error'); return; }
-    if (!out) return;
-    let n; try { const j = aiJSON(out); n = normalizeQuestion(Array.isArray(j) ? j[0] : j.question || j); } catch (e){ toast(e.message, 'error'); return; }
-    if (!n || !String(n.stem || '').trim()){ toast('The AI didn’t return a question. Try again.', 'error'); return; }
-    if (n.type !== q.type){ toast(`The AI changed the question type to ${(TYPE_LABEL[n.type] || n.type).toLowerCase()}, so nothing was changed. Try again.`, 'error'); return; }
-    const keep = {id:q.id, family:q.family, level:lvl, draft:true, title:heatTitle(n.title || q.title, lvl), topic:q.topic, standards:n.standards || q.standards, chapters:q.chapters};
-    const i = S.bank.indexOf(q); if (i < 0) return;
-    S.bank[i] = normalizeQuestion(Object.assign(n, keep)); const flags = aiCheck(S.bank[i]);
-    afterBankChange(true); toast(flags.length ? `Rewritten. Check it: ${flags[0]}` : 'Rewritten by AI. Check it, then mark it reviewed.', flags.length ? 'error' : 'success'); },
   'pv-heat':b => { const shown = b.dataset.id, to = b.dataset.to, src = selIdOf(shown), LV = levelOf(S.config); if (!to || to === shown) return;
     const n = S.bank.find(x => x.id === to), nm = n ? LEVEL_LABEL[heatLv(n)].toLowerCase() : 'other';
     if (LV){ heatPinSet(LV.key, src, to); afterCfgChange(true); toast(`${LV.name} tests now use the ${nm} version of this problem`, 'success'); return; }
@@ -239,31 +221,16 @@ function heatMenuItems(id){
 /* ---------- Practice twin of a tests-only question ---------- */
 async function twinDialog(id){
   const q = S.bank.find(x => x.id === id); if (!q) return;
-  const ai = typeof aiCfg === 'function' && aiCfg().provider !== 'off';
   const r = await modal({title:'Make a practice twin', body:`<p class="mt-0">A twin is a practice copy of “${esc(q.title)}”. It tests the same skill, so students can practice it, while the original stays new for the test.</p>
     <fieldset class="grid gap-2 m-0 p-0" style="border:0"><legend class="fld-l mb-1">How to make it</legend>
-      ${ai ? '<label class="tog items-start"><input type="radio" name="tw-how" value="ai" checked><span><b>Write a new setup with AI</b><span class="help" style="display:block">Same physics and question type, a different situation and numbers. You check it before students see it.</span></span></label>' : ''}
-      <label class="tog items-start"><input type="radio" name="tw-how" value="copy"${ai ? '' : ' checked'}><span><b>Copy it, and I’ll change the setup</b><span class="help" style="display:block">Opens the copy so you can change the story, the objects or what’s asked.</span></span></label></fieldset>`,
+      <label class="tog items-start"><input type="radio" name="tw-how" value="copy" checked><span><b>Copy it, and I’ll change the setup</b><span class="help" style="display:block">Opens the copy so you can change the story, the objects or what’s asked.</span></span></label></fieldset>`,
     actions:[{label:'Cancel', value:null}, {label:'Make the twin', kind:'primary', run:root => ($('input[name="tw-how"]:checked', root) || {}).value || 'copy'}]});
   if (!r) return;
   const base = Object.assign(clone(q), {id:uid(), title:q.title + ' (practice)', twinOf:q.id}); delete base.use; delete base.family; delete base.stats; delete base.usedIn; delete base.favorite; delete base.heatLock;
   let n = normalizeQuestion(base);
-  if (r === 'ai'){
-    if (!await aiReady()) return;
-    const prompt = `You are helping a high school physics teacher. This question is saved for tests only, so students will see it first on a test. Write a practice twin: a new question that practices the same physics skill at the same difficulty, with a different real-world situation, different objects and different numbers, so practicing it does not give away the test question. Keep the question type ("type": "${q.type}"), the same number of parts and the same kind of answer for each part. Keep randomized numbers as {name} variables with sensible ranges. Return exactly one question as a JSON object.
-${aiFormat()}
-The test question (JSON):
-${JSON.stringify(Object.assign(shareClean(q), {id:undefined, family:undefined, draft:undefined, use:undefined}))}`;
-    let out; try { out = await aiBusy('Writing a practice twin', (signal, onText) => aiAsk(prompt, {signal, onText})); } catch (e){ toast(e.message, 'error'); return; }
-    if (!out) return;
-    let w; try { const j = aiJSON(out); w = normalizeQuestion(Array.isArray(j) ? j[0] : j.question || j); } catch (e){ toast(e.message, 'error'); return; }
-    if (!w || !String(w.stem || '').trim() || w.type !== q.type){ toast('The AI didn’t return a question of the same kind. Try again, or copy it instead.', 'error'); return; }
-    n = normalizeQuestion(Object.assign(w, {id:n.id, title:(w.title || q.title) + ' (practice)', twinOf:q.id, topic:q.topic, standards:w.standards || q.standards, chapters:q.chapters, level:q.level, courseLevels:q.courseLevels, draft:true}));
-    delete n.use;
-  }
   S.bank.splice(S.bank.indexOf(q) + 1, 0, n); S.ui.selId = n.id; S.ui.qScrollSel = true; if (S.ui.fuse === 'test') S.ui.fuse = '';
   if (S.ui.ws !== 'bank') setWs('bank');
-  afterBankChange(true); toast(r === 'ai' ? (aiCheck(n).length ? `Twin written. Check it: ${aiCheck(n)[0]}` : 'Twin written by AI. Check it before students see it.') : 'Practice twin made. Change its setup so it isn’t the test question.', 'success');
+  afterBankChange(true); toast('Practice twin made. Change its setup so it isn’t the test question.', 'success');
 }
 
 /* ---------- Compare class levels: Regular, Honors and AP side by side, and change what each level gets ---------- */
@@ -618,7 +585,7 @@ function perGridHTML(){
   const exp = `<tr class="per-tot"><th scope="row">Expected average<span class="help block">From past results, or heat when new</span></th>${Ps.map(P => { const e = perExpect([...B.cols[P.p].values()]); return `<td>${Math.round(e.pct)}%<span class="help block">${e.known ? `${e.known} of ${e.n} from results` : 'estimate'}</span></td>`; }).join('')}</tr>`;
   const tot = `<tr class="per-tot"><th scope="row">Total points</th>${Ps.map(P => `<td>${[...B.cols[P.p].values()].reduce((a, it) => a + (+it.points || 0), 0)}</td>`).join('')}</tr>`;
   const mode = S.config.perMode || '';
-  const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button><button type="button" class="btn sm${mode === 'tweak' ? ' primary' : ''}" data-pa="tweak" aria-pressed="${mode === 'tweak'}">Same questions, tweaked</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}${mode === 'tweak' && typeof twNeeds === 'function' && twNeeds().size ? `<button type="button" class="btn sm ghost" data-act="tw-fill" title="Your AI assistant makes tweaks for questions that have fewer tweaks than periods. You look at each one before keeping it.">Make missing tweaks with AI (${twNeeds().size})</button>` : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
+  const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button><button type="button" class="btn sm${mode === 'tweak' ? ' primary' : ''}" data-pa="tweak" aria-pressed="${mode === 'tweak'}">Same questions, tweaked</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
   void leakHTML;
   return `<div class="grid gap-2 mb-3">${bar}${perCheckHTML(perCheck(B))}<p class="help m-0">Every period gets its own numbers. Pick a question in a cell to give that period something different; ≠ marks a choice whose points, parts, heat, standard or topic don’t match.${off.length ? ` Not built for this test: ${esc(off.map(P => P.tab).join(', '))}. Tick them in Build for all periods.` : ''}</p></div>
     <div class="per-wrap"><table class="per-grid"><thead>${head}</thead><tbody>${rows}${tot}${exp}</tbody></table></div>`;
@@ -811,7 +778,6 @@ async function perBuildDialog(opts){
             <label class="tog"><input type="radio" name="pb-m" value="tweak"${mode === 'tweak' ? ' checked' : ''}><span><b>Same questions, tweaked</b> <span class="help">Each period gets the questions with one thing changed, like the direction, plus new numbers</span></span></label>
             <label class="tog"><input type="radio" name="pb-m" value="nums"${mode === 'nums' ? ' checked' : ''}><span><b>Same questions, new numbers</b></span></label>
             <label class="tog help"><input type="checkbox" id="pb-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches when the bank runs out</label>
-            <label class="tog help"><input type="checkbox" id="pb-twai"> With tweaks: have the AI assistant make the ones that are missing (you look first)</label>
             ${Object.keys(c.perPin || {}).length ? '<label class="tog help"><input type="checkbox" id="pb-keep" checked> Keep the questions I already picked for periods</label>' : ''}</fieldset>
           <fieldset class="fld"><legend class="fld-l">Print, in bell order</legend>
             <label class="tog"><input type="checkbox" id="pb-cover"${o.cover ? ' checked' : ''}><span>A cover sheet for each period</span></label>
@@ -824,7 +790,7 @@ async function perBuildDialog(opts){
     onOpen:root => { root.addEventListener('click', e => { const b = e.target.closest('[data-all]'); if (b) $$('.pb-v', root).forEach(x => { x.value = b.dataset.all; }); }); },
     actions:[{label:'Cancel', value:null}, {label:'Build and check', value:'check'}, {label:'Build and print', kind:'primary', value:'print'}].map(a => a.value ? Object.assign(a, {run:root => ({go:a.value,
       on:$$('.pb-on', root).map(x => [x.dataset.p, x.checked]), v:$$('.pb-v', root).map(x => [x.dataset.p, +x.value]), mode:($('input[name="pb-m"]:checked', root) || {}).value || 'scen',
-      loose:$('#pb-loose', root).checked, twai:$('#pb-twai', root).checked, keep:!!($('#pb-keep', root) || {}).checked, o:{cover:$('#pb-cover', root).checked, keys:$('#pb-keys', root).checked, sheets:$('#pb-sheets', root).checked, makeups:+$('#pb-mu', root).value}, duplex:$('#pb-duplex', root).checked})}) : a)});
+      loose:$('#pb-loose', root).checked, keep:!!($('#pb-keep', root) || {}).checked, o:{cover:$('#pb-cover', root).checked, keys:$('#pb-keys', root).checked, sheets:$('#pb-sheets', root).checked, makeups:+$('#pb-mu', root).value}, duplex:$('#pb-duplex', root).checked})}) : a)});
   if (!r) return;
   if (!r.on.some(([, on]) => on)){ toast('Pick at least one period', 'error'); return; }
   c.perSkip = r.on.filter(([, on]) => !on).map(([p]) => p); if (!c.perSkip.length) delete c.perSkip;
@@ -836,8 +802,7 @@ async function perBuildDialog(opts){
   else if (!r.keep) res = perAuto('scen', S.ui.perSalt || 0, r.loose);
   else c.perMode = 'scen';
   afterCfgChange(true);
-  if (r.mode === 'tweak' && r.twai && typeof twFillAI === 'function' && twNeeds().size){ await twFillAI(); }
-  else if (r.mode === 'tweak') toast(perTweakMsg(res, true), res.short ? '' : 'success');
+  if (r.mode === 'tweak') toast(perTweakMsg(res, true), res.short ? '' : 'success');
   if (r.mode === 'scen' && res.short) toast(`${res.short} spot${res.short === 1 ? '' : 's'} had no matching question left, so those periods share a scenario with new numbers`, '');
   if (r.go === 'check') perGridOpen(); else perPrintCheck();
 }

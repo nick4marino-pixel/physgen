@@ -133,7 +133,6 @@
 .imp-opts{margin:0;padding-left:22px;list-style:upper-alpha;font-size:13.5px}.imp-opts li.ok{font-weight:700;color:#166534}
 .imp-thumb{height:44px;max-width:90px;object-fit:contain;border:1px solid var(--line);border-radius:4px;background:#fff}
 .imp-flag{background:#fef3c7;color:#854d0e;border-radius:999px;padding:1px 8px;font-size:12px}
-.ai-off .ai-only{display:none!important}
 .q-hint{margin:.35em 0 .5em;padding:.35em .6em;border-left:3px solid var(--acc,#1f4fd8);background:#f1f5ff;font-size:.92em;border-radius:0 6px 6px 0}
 .seg.seg-xs button{padding:2px 6px;font-size:11.5px;min-height:0}
 #backup-banner:not([hidden])+#tour-nudge{display:none}
@@ -3627,7 +3626,6 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
       <button role="menuitem" data-act="student-site"><b>Student site…</b><span class="help">One class link per course: open topics, help, test windows</span></button>
       <button role="menuitem" data-act="rosters"><b>Classes and rosters…</b><span class="help">Student names for grading and bubble sheets</span></button>
       <div class="menu-h">Connections</div>
-      <button role="menuitem" data-act="ai-setup"><b>AI assistant…</b><span class="help">Claude or Gemini for writing and fixing questions</span></button>
       <button role="menuitem" data-act="drive-setup"><b>Google Drive…</b><span class="help">Connect Drive to import slides and tests</span></button>
       <div class="menu-h">Preferences</div>
       <button role="menuitem" id="simple-btn" data-act="simple" aria-pressed="false"></button>
@@ -3651,7 +3649,6 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
     <div class="p-3 flex flex-col gap-2 border-b" style="border-color:var(--line)">
       <div class="flex gap-2"><button class="btn primary sm flex-1" data-act="add-q">+ Add question</button>
         <details class="menu"><summary class="btn sm" aria-haspopup="menu">More <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu" style="right:0;left:auto">
-          <button role="menuitem" class="ai-only" data-act="ai-write"><b>Write questions with AI…</b><span class="help">Describe a topic or pick a standard</span></button>
           <button role="menuitem" data-act="ap-new"><b>New AP-style question…</b><span class="help">Free response with a point rubric, or A to D choice</span></button>
           <button role="menuitem" data-act="add-graph-q"><b>New graphing question</b><span class="help">A lab data table, graph paper and a best-fit key</span></button>
           <button role="menuitem" data-act="doc-import"><b>Import from slides, docs or tests…</b><span class="help">Google Drive, Word, PowerPoint, PDF or pasted text</span></button>

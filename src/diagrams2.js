@@ -1,5 +1,5 @@
 /* ===== Diagram studio, round 2: questions that use a diagram, numbers that move parts, force tools, levels,
-   circuits, attached ropes, AI drawing, photo tracing, projector play, and automatic descriptions ===== */
+   circuits, attached ropes, photo tracing, projector play, and automatic descriptions ===== */
 Object.assign(DGI, {
   play:'<path d="M8 5.5v13l10.5-6.5z"/>',
   pause:'<path d="M8 5v14M16 5v14"/>',
@@ -9,7 +9,6 @@ Object.assign(DGI, {
   photo:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 8"/>',
   tidy:'<path d="M4 6h16M4 12h10M4 18h13"/>',
 });
-const dgAiOn = () => { try { const c = aiCfg(); return c.provider !== 'off' && (!!c.key || !!(window.claude && typeof window.claude.use === 'function')); } catch { return false; } };
 const dgPlural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /* ---------- 1. Which questions use this diagram ---------- */
@@ -213,9 +212,8 @@ function dgPanelExtra(d, s, sec){
 
 /* ---------- 9. Trace a photo ---------- */
 function dgTraceHTML(el){
-  const ai = dgAiOn() && /^data:image\//.test(el.src || '');
   return el.traced ? `<button class="btn sm wide primary" data-act="dg-trace-done">${dgI('check', 14)} Done tracing: remove the picture</button>`
-    : `<button class="btn sm wide" data-act="dg-trace">${dgI('edit', 14)} Trace over it by hand</button>${ai ? `<button class="btn sm wide" data-act="dg-trace-ai">${dgI('wand', 14)} Let AI trace it into parts</button>` : ''}`;
+    : `<button class="btn sm wide" data-act="dg-trace">${dgI('edit', 14)} Trace over it by hand</button>`;
 }
 function dgTraceStart(el){ el.op = 0.35; el.lock = true; el.traced = true; DG.sel = []; DG.tool = 'sketch'; dgCommit(); dgToolbar(); dgCanvas(); dgPanel(); toast('Sketch over the picture. PhysGen turns your strokes into clean parts. Select the picture when you’re done to remove it.'); }
 async function dgPhotoNew(){
@@ -224,79 +222,8 @@ async function dgPhotoNew(){
     const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
     const ar = im ? im.width / im.height : 1.4, w = Math.min(d.w - 40, (d.h - 40) * ar), hh = w / ar;
     const el = {id:elId(), t:'image', src, x:DR((d.w - w) / 2), y:DR((d.h - hh) / 2), w:DR(w), h:DR(hh)}; d.els.unshift(el); DG.sel = [el.id]; dgCommit(); dgCanvas(); dgPanel();
-    if (dgAiOn()){ const pick = await modal({title:'Turn the photo into a diagram', body:'<p class="help m-0" style="font-size:14px">Trace it by hand, or let your AI assistant trace it into parts you can edit. AI tracing sends this picture to your AI provider.</p>', actions:[{label:'Trace by hand', value:'hand'}, {label:'Let AI trace it', kind:'primary', value:'ai'}]});
-      if (pick === 'ai') return dgTraceAi(el); if (pick !== 'hand') return; }
     dgTraceStart(el); };
   inp.click();
-}
-
-/* ---------- 8. Describe it and the AI draws it ---------- */
-const DG_AI_PARTS = `Parts (each is a JSON object with "t" and its fields; coordinates in pixels, y grows downward):
-- rect {x,y,w,h,label,fill} a block; ellipse {x,y,w,h}; cart {x,y,w,h}; dot {x,y,r}; text {x,y,text,fs,anchor}
-- line {x1,y1,x2,y2,a1:true for an arrowhead}; rope {x1,y1,x2,y2}; spring {x1,y1,x2,y2,coils}; dim {x1,y1,x2,y2,label} a length marker
-- vector {x,y,len,ang,label} a force arrow from its tail (x,y); ang in degrees counterclockwise from +x (90 is up, 270 is down)
-- ground {x,y,w} a floor; with "rot":180 it is a ceiling, "rot":90 a wall; incline {x,y,w,ang,label} a ramp whose bottom-left corner is (x,y)
-- pulley {x,y,r,mount}; arc {x,y,r,a0,a1,label} an angle mark
-- battery {x1,y1,x2,y2,label,volts}; resistor {x1,y1,x2,y2,label,ohms}; bulb {x,y,r}; meter {x,y,r,letter:"A" or "V"}; switch {x1,y1,x2,y2,closed}; capacitor {x1,y1,x2,y2}; wires are line parts
-- charge {x,y,r,sign:"+" or "-"}; wave {x,y,w,amp,wl}; lens {x,y,h,f}; mirror {x1,y1,x2,y2}; magnet {x,y,w,h}
-- traj {x,y,v,ang,scale} a projectile path launched from (x,y); graph {x,y,w,h,xl,yl,xmin,xmax,ymin,ymax,fn} with fn a formula in t
-Labels: F_g gives a subscript, m/s^2 a superscript.`;
-function dgAiClean(list, box){
-  const ok = new Set(DG_PARTS.map(p => p[0]).concat(['line', 'axes'])), out = [];
-  (Array.isArray(list) ? list : []).slice(0, 60).forEach(o => {
-    if (!o || typeof o !== 'object') return; let t = String(o.t || o.type || ''); if (t === 'arrow'){ t = 'line'; o.a1 = true; } if (t === 'graph'){ t = 'axes'; o.nums = true; }
-    if (!ok.has(t) || ['select', 'sketch', 'image', 'poly', 'pen'].includes(t)) return;
-    const P = DG_PARTS.find(p => p[0] === t) || [], el = Object.assign({}, clone(P[3] || {}), {id:elId(), t});
-    Object.entries(o).forEach(([k, v]) => { if (k === 't' || k === 'type' || k === 'id') return; if (typeof v === 'number' && isFinite(v)) el[k] = DR(v, 2); else if (typeof v === 'string' && v.length < 200) el[k] = v; else if (typeof v === 'boolean') el[k] = v; });
-    if (box){ ['x', 'x1', 'x2'].forEach(k => { if (typeof el[k] === 'number') el[k] = DR(el[k] + box.x); }); ['y', 'y1', 'y2'].forEach(k => { if (typeof el[k] === 'number') el[k] = DR(el[k] + box.y); }); }
-    if (DRAW_TWO.includes(t) && [el.x1, el.y1, el.x2, el.y2].some(v => typeof v !== 'number')) return;
-    if (!DRAW_TWO.includes(t) && (typeof el.x !== 'number' || typeof el.y !== 'number')) return;
-    if (t === 'vector') el.stroke = (S.meta.dgFcol && dgForceColor(el.label)) || el.stroke || '#1d4ed8';
-    out.push(el); });
-  return out;
-}
-function dgAiAdd(els, what){
-  const d = dgCur(); if (!els.length) return toast('The AI didn’t send back any parts. Try describing it another way.', 'error');
-  d.els.push(...els); DG.sel = els.map(e => e.id); DG.tool = 'select'; dgCommit(); dgToolbar(); dgCanvas(); dgPanel();
-  toast(`${what}: ${dgPlural(els.length, 'part')}. Every part can be edited.`, 'success', {label:'Undo', run:() => dgUndo()});
-}
-async function dgAiDraw(){
-  const d = dgCur(); if (!d) return;
-  const text = await modal({title:'Describe it and AI draws it', body:`<div class="grid gap-2"><textarea class="inp" id="dga-t" rows="3" placeholder="e.g. A block on a 30° ramp with gravity, normal force and friction"></textarea><p class="help m-0">Only this sentence and the list of part types go to your AI assistant. The parts land on the canvas and can be edited. One Undo removes them all.</p></div>`,
-    onOpen:root => { const t = $('#dga-t', root); t.focus(); t.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); const b = $('.mbox [data-mi="1"]'); if (b) b.click(); } }; },
-    actions:[{label:'Cancel', value:null}, {label:'Draw it', kind:'primary', run:root => $('#dga-t', root).value.trim() || null}]});
-  if (!text) return;
-  if (!await aiReady()) return;
-  const prompt = `You draw clean physics diagrams for a high school physics test. Canvas: ${d.w} by ${d.h} pixels; keep everything inside with a 20 pixel margin, and keep parts from overlapping unless they touch on purpose (a block sits on a ramp, an arrow starts at a block's center).\n${DG_AI_PARTS}\nDraw: ${text}\nAnswer with JSON only: {"els":[ ...parts... ]}`;
-  try {
-    const out = await aiBusy('Drawing your diagram…', (signal, onText) => aiAsk(prompt, {signal, onText}));
-    if (out == null) return;
-    const j = aiJSON(out); dgAiAdd(dgAiClean(j.els || j), 'Drew it');
-  } catch (e){ toast(e.message || 'The AI didn’t answer', 'error'); }
-}
-async function dgAiVision(src, prompt, signal){
-  const r = await aiRoute(); if (!r || r.kind === 'claude-app') throw new Error('AI tracing needs your own Claude or Gemini key. Add one in Settings → AI assistant, or trace it by hand.');
-  const m = /^data:(image\/[a-z+]+);base64,(.*)$/i.exec(src || ''); if (!m) throw new Error('This picture can’t be sent. Import it from your computer first.');
-  if (r.kind === 'claude'){
-    const res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', signal, headers:{'content-type':'application/json', 'x-api-key':r.key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:r.model, max_tokens:6000, messages:[{role:'user', content:[{type:'image', source:{type:'base64', media_type:m[1], data:m[2]}}, {type:'text', text:prompt}]}]})});
-    const dd = await res.json().catch(() => ({})); if (!res.ok) throw new Error((dd.error && dd.error.message) || 'Claude API error ' + res.status);
-    return (dd.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-  }
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(r.model)}:generateContent`, {method:'POST', signal, headers:{'content-type':'application/json', 'x-goog-api-key':r.key},
-    body:JSON.stringify({contents:[{role:'user', parts:[{inline_data:{mime_type:m[1], data:m[2]}}, {text:prompt}]}], generationConfig:{responseMimeType:'application/json', temperature:0.3}})});
-  const dd = await res.json().catch(() => ({})); if (!res.ok) throw new Error((dd.error && dd.error.message) || 'Gemini error ' + res.status);
-  return ((dd.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('');
-}
-async function dgTraceAi(el){
-  const b = drawBox(el), prompt = `This picture is a physics diagram, sketch or photo. Redraw it as clean diagram parts in a ${Math.round(b.w)} by ${Math.round(b.h)} pixel box (the picture fills that box, top-left is 0,0). Keep the positions and sizes of what you see. Skip shading, shadows and background clutter.\n${DG_AI_PARTS}\nAnswer with JSON only: {"els":[ ...parts... ]}`;
-  try {
-    const out = await aiBusy('Tracing the picture…', signal => dgAiVision(el.src, prompt, signal));
-    if (out == null) return;
-    const els = dgAiClean((aiJSON(out) || {}).els || aiJSON(out), {x:b.x, y:b.y});
-    if (els.length){ el.op = 0.35; el.lock = true; el.traced = true; }
-    dgAiAdd(els, 'Traced it');
-  } catch (e){ toast(e.message || 'The AI didn’t answer', 'error'); }
 }
 
 /* ---------- 12. Play on the projector ---------- */
@@ -337,7 +264,6 @@ function dgToolsMenu(b){
     ...(has('vector') ? [{label:'Check the forces', icon:'forces', hint:'Are they balanced? What is the net force?', run:() => { DG.sel = d.els.filter(e => e.t === 'vector' && !e.hidden).map(e => e.id); S.ui.dgSec = Object.assign({}, S.ui.dgSec, {'Force check':true}); dgCanvas(); dgPanel(); const x = $('#dg-panel [data-sec="Force check"]'); if (x) x.scrollIntoView({block:'nearest'}); }}] : []),
     ...(has('battery') ? [{label:'Solve the circuit', icon:'bolt', hint:'Currents, voltages and meter readings', run:() => { DG.sel = []; S.ui.dgSec = Object.assign({}, S.ui.dgSec, {Circuit:true}); dgCanvas(); dgPanel(); const x = $('#dg-panel [data-sec="Circuit"]'); if (x) x.scrollIntoView({block:'nearest'}); }}] : []),
     '-',
-    ...(dgAiOn() ? [{label:'Describe it and AI draws it…', icon:'wand', hint:'Uses your AI assistant', run:dgAiDraw}] : []),
     {label:'Photo to diagram…', icon:'photo', hint:'Trace a photo or a hand sketch into clean parts', run:dgPhotoNew},
     '-',
     {label:'Play on the projector', icon:'play', hint:'The ball flies, waves move, the object slides', run:() => dgPlay()},
@@ -396,7 +322,6 @@ Object.assign(ACT, {
     if (d.els.some(e => e.t === 'meter' && /\d/.test(String(e.label || '')))) toast('Tip: the meters show their readings. Clear those labels if students should work them out.');
     S.bank.unshift(q); S.dirty = true; saveSoon(); toast(`Made “${q.title}” with ${dgPlural(asks.length, 'part')}`, 'success', {label:'Open it', run:() => dgOpenQuestion(q.id)}); },
   'dg-trace':() => { const el = dgSelEls()[0]; if (el && el.t === 'image') dgTraceStart(el); },
-  'dg-trace-ai':() => { const el = dgSelEls()[0]; if (el && el.t === 'image') dgTraceAi(el); },
   'dg-trace-done':() => { const d = dgCur(), el = dgSelEls()[0]; if (!el) return; d.els = d.els.filter(e => e !== el); DG.sel = []; DG.tool = 'select'; dgSketchFlush(); dgCommit(); dgToolbar(); dgCanvas(); dgPanel(); toast('Removed the picture. Your traced parts stay.'); },
   'dg-alt-auto':() => { const d = dgCur(); d.alt = ''; dgCommit(); dgPanel(); },
   'dg-alt-edit':() => { const d = dgCur(); d.alt = drawDescribe(d, null, 'key'); dgCommit(); dgPanel(); const t = $('#dg-panel [data-dd2="alt"]'); if (t){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); } },

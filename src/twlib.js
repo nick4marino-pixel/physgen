@@ -1,5 +1,5 @@
 /* Built-in tweaks for the Work & Energy problems that come with PhysGen, so periods can get the same question with one thing
-   changed without the AI assistant. Each entry is keyed by the original's id and lists its tweaks in a fixed order (never
+   changed. Each entry is keyed by the original's id and lists its tweaks in a fixed order (never
    reorder them: a tweak's id is the original's id plus its place, tw0, tw1...). A tweak keeps the situation and the parts:
      unknown  a quantity that was given becomes the unknown, and the old answer is given (with its own nice numbers);
      speed    speeding up becomes slowing down, or the other way;

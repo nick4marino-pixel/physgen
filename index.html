@@ -133,7 +133,6 @@
 .imp-opts{margin:0;padding-left:22px;list-style:upper-alpha;font-size:13.5px}.imp-opts li.ok{font-weight:700;color:#166534}
 .imp-thumb{height:44px;max-width:90px;object-fit:contain;border:1px solid var(--line);border-radius:4px;background:#fff}
 .imp-flag{background:#fef3c7;color:#854d0e;border-radius:999px;padding:1px 8px;font-size:12px}
-.ai-off .ai-only{display:none!important}
 .q-hint{margin:.35em 0 .5em;padding:.35em .6em;border-left:3px solid var(--acc,#1f4fd8);background:#f1f5ff;font-size:.92em;border-radius:0 6px 6px 0}
 .seg.seg-xs button{padding:2px 6px;font-size:11.5px;min-height:0}
 #backup-banner:not([hidden])+#tour-nudge{display:none}
@@ -3627,7 +3626,6 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
       <button role="menuitem" data-act="student-site"><b>Student site…</b><span class="help">One class link per course: open topics, help, test windows</span></button>
       <button role="menuitem" data-act="rosters"><b>Classes and rosters…</b><span class="help">Student names for grading and bubble sheets</span></button>
       <div class="menu-h">Connections</div>
-      <button role="menuitem" data-act="ai-setup"><b>AI assistant…</b><span class="help">Claude or Gemini for writing and fixing questions</span></button>
       <button role="menuitem" data-act="drive-setup"><b>Google Drive…</b><span class="help">Connect Drive to import slides and tests</span></button>
       <div class="menu-h">Preferences</div>
       <button role="menuitem" id="simple-btn" data-act="simple" aria-pressed="false"></button>
@@ -3651,7 +3649,6 @@ tr.bus-hot{background:#fff6e5}html.dk tr.bus-hot{background:#3a2a0a}
     <div class="p-3 flex flex-col gap-2 border-b" style="border-color:var(--line)">
       <div class="flex gap-2"><button class="btn primary sm flex-1" data-act="add-q">+ Add question</button>
         <details class="menu"><summary class="btn sm" aria-haspopup="menu">More <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu" style="right:0;left:auto">
-          <button role="menuitem" class="ai-only" data-act="ai-write"><b>Write questions with AI…</b><span class="help">Describe a topic or pick a standard</span></button>
           <button role="menuitem" data-act="ap-new"><b>New AP-style question…</b><span class="help">Free response with a point rubric, or A to D choice</span></button>
           <button role="menuitem" data-act="add-graph-q"><b>New graphing question</b><span class="help">A lab data table, graph paper and a best-fit key</span></button>
           <button role="menuitem" data-act="doc-import"><b>Import from slides, docs or tests…</b><span class="help">Google Drive, Word, PowerPoint, PDF or pasted text</span></button>
@@ -12481,7 +12478,7 @@ vc~"v/c" = sqrt(1 - 1/g^2) []`},
 });
 
 /* Built-in tweaks for the Work & Energy problems that come with PhysGen, so periods can get the same question with one thing
-   changed without the AI assistant. Each entry is keyed by the original's id and lists its tweaks in a fixed order (never
+   changed. Each entry is keyed by the original's id and lists its tweaks in a fixed order (never
    reorder them: a tweak's id is the original's id plus its place, tw0, tw1...). A tweak keeps the situation and the parts:
      unknown  a quantity that was given becomes the unknown, and the old answer is given (with its own nice numbers);
      speed    speeding up becomes slowing down, or the other way;
@@ -13302,7 +13299,7 @@ window.addEventListener('popstate', () => {
 let BANK_SIG = '';
 // Section tabs switch as the mouse goes down, not when it comes back up: it feels instant
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-act="ws"]'); if (!b || e.button !== 0 || e.pointerType === 'touch' || b.disabled) return; b._pd = Date.now(); setWs(b.dataset.ws); });
-function bankSig(){ try { const d = S.diagrams || []; return seedHash(JSON.stringify(S.bank)) + '|' + JSON.stringify([S.ui.selId, S.ui.search, S.ui.ftype, S.ui.ftopic, S.ui.ftpc, S.ui.flevel, S.ui.fuse, S.ui.qgroup, S.ui.qsort, S.ui.qcol, S.config.selected, S.config.levelSet, S.config.courseLevel, (S.history || []).length, S.meta.courses, S.meta.homeCourse, S.meta.courseUnits, S.meta.perCourse, (S.meta.ai || {}).provider, d.length, d.reduce((a, x) => String(x.updated || '') > a ? String(x.updated) : a, ''), S.ui.simple, COURSE_LEVELS.length]); } catch { return String(Math.random()); } }
+function bankSig(){ try { const d = S.diagrams || []; return seedHash(JSON.stringify(S.bank)) + '|' + JSON.stringify([S.ui.selId, S.ui.search, S.ui.ftype, S.ui.ftopic, S.ui.ftpc, S.ui.flevel, S.ui.fuse, S.ui.qgroup, S.ui.qsort, S.ui.qcol, S.config.selected, S.config.levelSet, S.config.courseLevel, (S.history || []).length, S.meta.courses, S.meta.homeCourse, S.meta.courseUnits, S.meta.perCourse, d.length, d.reduce((a, x) => String(x.updated || '') > a ? String(x.updated) : a, ''), S.ui.simple, COURSE_LEVELS.length]); } catch { return String(Math.random()); } }
 function setWs(ws){
   const prevWs = S.ui.ws; if (prevWs === 'bank' && ws !== 'bank' && !ED.q) BANK_SIG = bankSig();
   if (prevWs !== ws){ const el = $('#ws-' + ws); if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches){ el.classList.remove('ws-in'); void el.offsetWidth; el.classList.add('ws-in'); } }
@@ -13513,7 +13510,7 @@ function renderEditor(){
 function editorCardsHTML(q, inline){
   const topics = [...new Set(S.bank.map(x => x.topic).filter(Boolean))].sort(unitSort);
   const partPts = q.type === 'numerical' && q.parts.length && q.parts.every(p => p.points !== '' && p.points != null);
-  let h = inline ? basicsInlineHTML(q, topics, partPts) : `<div class="card"><div class="card-h"><span>Edit question</span><span class="flex gap-2"><button class="btn sm" data-act="q-retire" data-id="${esc(q.id)}" data-on="${q.retired ? 0 : 1}" title="Retired questions stay in the bank and keep their data, but new tests leave them out">${q.retired ? 'Bring back' : 'Retire'}</button><button class="btn sm ai-only" data-act="ai-fix" title="Fill in answers, add variables, write choices or explanations">${ico('sparkle', 15)} AI help</button><button class="btn sm" data-act="dup-q">Duplicate</button><button class="btn sm ghost del-ico" data-act="del-q" title="Delete this question" aria-label="Delete this question">${ico('trash', 16)}</button></span></div><div class="card-b grid gap-3">
+  let h = inline ? basicsInlineHTML(q, topics, partPts) : `<div class="card"><div class="card-h"><span>Edit question</span><span class="flex gap-2"><button class="btn sm" data-act="q-retire" data-id="${esc(q.id)}" data-on="${q.retired ? 0 : 1}" title="Retired questions stay in the bank and keep their data, but new tests leave them out">${q.retired ? 'Bring back' : 'Retire'}</button><button class="btn sm" data-act="dup-q">Duplicate</button><button class="btn sm ghost del-ico" data-act="del-q" title="Delete this question" aria-label="Delete this question">${ico('trash', 16)}</button></span></div><div class="card-b grid gap-3">
     ${q.draft ? `<div class="warn-box m-0 flex flex-wrap items-center gap-2"><span><b>Starter draft.</b> Check the numbers, wording and answer, then mark it reviewed.</span><button class="btn sm ml-auto" data-act="draft-ok" data-id="${esc(q.id)}">Mark reviewed</button></div>` : ''}
     ${(S.config.overrides || {})[q.id] ? '<div class="warn-box m-0"><b>The test you’re building uses its own edited copy of this question.</b> Changes here update the master question, not that test. Use “Update master” or “Undo test edits” on the test preview to sync them.</div>' : ''}
     ${q.retired ? '<div class="warn-box m-0"><b>Retired.</b> This question stays in your bank with all its data, but new tests leave it out.</div>' : ''}
@@ -15379,9 +15376,6 @@ const CMDS = [
   ['Paste phone scans', 'phone codes scan bubble', () => { setWs('grade'); phonePasteDialog(); }],
   ['Classes and rosters', 'roster students sis', () => ACT.rosters()],
   ['Browser storage', 'space full meter', () => storageDialog()],
-  ['Write questions with AI', 'ai claude gemini generate write new questions', () => aiWriteDialog()],
-  ['Improve this question with AI', 'ai claude gemini fix answer formula distractors', () => aiFixDialog()],
-  ['AI assistant settings', 'ai claude gemini api key', () => aiSetupDialog()],
   ['Questions by textbook chapter (Holt / Walker)', 'textbook holt walker pearson chapter question set', () => textbookDialog()],
   ['New homework set', 'homework problem set assignment practice', () => docNewDialog('homework')],
   ['Review sheet for this test', 'review study guide practice test', () => docReviewDialog()],
@@ -16244,7 +16238,7 @@ const HELP = {
     ['Variables', 'Type {m} in the question and add a variable named m with a range. Each version gets its own value. {=m*9.8} shows a calculated value; answer parts use the same math.'],
     ['Question types', 'Numerical, multiple choice, multiple select, true/false, ranking, matching, fill in the blank ([[word]] in the text), short answer and label-a-diagram.'],
     ['Heat levels and standards', 'Mild, medium and spicy let the generator balance difficulty. PA STEELS standards (like 3.2.9-12.I for Newton’s second law) power the mastery and coverage reports. Use the suggestions under the field, or Browse PA STEELS to search all 119 high-school standards.'],
-    ['Mild, medium and spicy versions', 'Open a question and click Make a milder version or Make a spicier version. PhysGen copies the problem and changes how much help it gives: the equation or your hint printed with it, whole numbers and fewer choices when milder; no hint, a what-if part and explanation lines when spicier. Each new version starts as a draft for you to check, and Rewrite with AI can rewrite a draft for its level. The versions stay linked, and each class level prints the one that fits it.'],
+    ['Mild, medium and spicy versions', 'Open a question and click Make a milder version or Make a spicier version. PhysGen copies the problem and changes how much help it gives: the equation or your hint printed with it, whole numbers and fewer choices when milder; no hint, a what-if part and explanation lines when spicier. Each new version starts as a draft for you to check. The versions stay linked, and each class level prints the one that fits it.'],
     ['Retire instead of delete', 'Retire keeps a question and its data but leaves it out of new tests.']]],
   gen:['Test generator', [
     ['Compare levels', 'Compare levels (above the preview) shows every question for every level in one grid. Tap a part letter to show or hide it, × to leave a question off a level, or a square to see that level’s printed question and give it a different one. Click the line under a level’s name to change its hints, work boxes and versions. Quick setup → Step the parts up gives each level more parts than the one before it.'],
@@ -16906,7 +16900,7 @@ function init(){
   $('#save-state').textContent = savedText();
   if (DB.moved) setTimeout(() => toast('PhysGen moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
   setTimeout(() => snapTake(), 2500);
-  applyAiVisibility();
+  if (S.meta.ai){ delete S.meta.ai; saveSoon(); } // AI features were removed (district policy): forget any saved AI key
   const upMsg = libUp ? `${libUp} PhysGen question${libUp === 1 ? '' : 's'} in your bank with worked solutions and fixes. Questions you edited keep your changes.` : '';
   if (partFix) setTimeout(() => toast(`Fixed ${partFix} PhysGen question${partFix === 1 ? '' : 's'} in your bank that had a part with no answer formula.`, 'success'), 1800);
   if (tbAdded && !firstRun) setTimeout(() => toast(`Added ${tbAdded} checked questions to your bank. Find them by unit in the Question bank.${upMsg ? ' Also updated ' + upMsg : ''}`, 'success'), 1200);
@@ -17524,220 +17518,6 @@ async function docImportReview(items){
 ACT['doc-import'] = () => docImportDialog();
 ACT['drive-setup'] = () => driveSetupDialog();
 
-/* ---------- AI assistant: Claude (inside claude.ai, no key) or the teacher's own Gemini / Claude API key ---------- */
-/* Only question text is ever sent. Student names, answers and grades never are. */
-let aiSampleP = null;
-const aiSample = () => {
-  if (!aiSampleP) aiSampleP = (window.claude && typeof window.claude.use === 'function') ? Promise.race([window.claude.use('sample').catch(() => null), new Promise(r => setTimeout(() => r(null), 11000))]) : Promise.resolve(null);
-  return aiSampleP;
-};
-const aiCfg = () => Object.assign({provider:'auto', key:'', model:''}, S.meta.ai || {});
-const AI_MODELS = {gemini:'gemini-2.5-flash', claude:'claude-sonnet-5-5'};
-async function aiRoute(){
-  const c = aiCfg();
-  if (c.provider === 'off') return null;
-  if (c.provider === 'auto' || c.provider === 'claude-app'){ const s = await aiSample(); if (s) return {kind:'claude-app', s}; if (c.provider === 'claude-app') return null; }
-  if ((c.provider === 'gemini' || c.provider === 'claude') && c.key) return {kind:c.provider, key:c.key, model:c.model || AI_MODELS[c.provider]};
-  if (c.provider === 'auto' && c.key && c.keyProvider) return {kind:c.keyProvider, key:c.key, model:c.model || AI_MODELS[c.keyProvider]};
-  return null;
-}
-const aiName = r => r.kind === 'gemini' ? 'Gemini' : 'Claude';
-async function aiAsk(prompt, {signal, onText} = {}){
-  const r = await aiRoute();
-  if (!r) throw Object.assign(new Error('AI isn’t set up yet.'), {code:'setup'});
-  if (r.kind === 'claude-app'){
-    try { const out = await r.s(prompt, {modelTier:'default', signal, onText}); return out.text; }
-    catch (e){ if (e && e.code === 'not_granted') throw new Error('Claude access was not allowed. You can allow it next time you’re asked.'); if (e && e.code === 'rate_limited') throw new Error('Claude is busy. Wait a minute and try again.'); throw new Error((e && e.message) || 'Claude did not answer'); }
-  }
-  if (r.kind === 'claude'){
-    const res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', signal, headers:{'content-type':'application/json', 'x-api-key':r.key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:r.model, max_tokens:12000, messages:[{role:'user', content:prompt}]})});
-    const d = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(res.status === 401 ? 'Claude rejected the API key. Check it in Settings → AI assistant.' : (d.error && d.error.message) || 'Claude API error ' + res.status);
-    return (d.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-  }
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(r.model)}:generateContent`, {method:'POST', signal, headers:{'content-type':'application/json', 'x-goog-api-key':r.key},
-    body:JSON.stringify({contents:[{role:'user', parts:[{text:prompt}]}], generationConfig:{responseMimeType:'application/json', temperature:0.7}})});
-  const d = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(res.status === 400 && /API key/i.test(JSON.stringify(d)) ? 'Gemini rejected the API key. Check it in Settings → AI assistant.' : (d.error && d.error.message) || 'Gemini error ' + res.status);
-  return ((d.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('');
-}
-function aiJSON(text){
-  let t = String(text || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
-  try { return JSON.parse(t); } catch {}
-  const a = t.indexOf('['), o = t.indexOf('{'); const st = a >= 0 && (a < o || o < 0) ? a : o; const en = Math.max(t.lastIndexOf(']'), t.lastIndexOf('}'));
-  if (st >= 0 && en > st) return JSON.parse(t.slice(st, en + 1));
-  throw new Error('The AI’s answer wasn’t in the expected format. Try again.');
-}
-
-const AI_FORMAT = `PhysGen question format (JSON). Every question has: "title" (short, under 8 words), "topic", "type", "points" (number), "level" ("mild", "medium" or "spicy" for difficulty), "standards" (comma-separated PA STEELS codes or ""), "stem" (the question text), "explanation" (one or two sentences for the answer key).
-Text may use {name} to insert a variable's value and {=expression} for a computed value. Use Unicode for units and symbols (m/s², Ω, θ, ·). Never use LaTeX.
-Types and their extra fields:
-- "numerical": randomized calculation. "vars": [{"name","min","max","step","decimals","unit"}] (names are short identifiers like m, v1, theta; never "e" or "pi"); optional "constraint" (an expression that must be true, like "v2 > v1"); "parts": [{"label":"a","prompt","expr","units","decimals","tol":2,"tolType":"%"}]. "expr" is the answer formula using the variable names, + - * / ^, parentheses, and functions sqrt, sin, cos, tan (radians), sind, cosd, tand (degrees), asind, acosd, atand, ln, log, abs, min, max, round; constants pi and g is NOT built in (write 9.8). A later part can use an earlier answer as ans_a, ans_b. The stem must mention every variable with its unit, e.g. "A {m} kg cart moves at {v} m/s." Choose ranges that give sensible physical answers.
-- "multiple-choice": "options": [{"text","correct":true|false,"why"}], exactly one correct, 4 options, wrong options built from common student mistakes, "why" explains each.
-- "multi-select": like multiple-choice but two or more correct.
-- "true-false": "stem" is a statement, "answer": true|false, "explainFalse": false.
-- "short-answer": "modelAnswer" (what a full-credit answer says), "lines" (4–8).
-- "fill-blank": "stem" with each answer wrapped in [[double brackets]], e.g. "The SI unit of force is the [[newton]]."
-Class levels (optional): "hint" is a short nudge shown only to classes whose level shows hints (name the idea or equation to use, don't give the answer). A numerical part may have "levels": a list from @@LEVELKEYS@@ naming the classes that see it (leave it out for all). Use this for a Regular-only first step like "List the known values" or an AP-only extension like deriving a symbolic expression or analyzing a limiting case. "courseLevels" on a question limits the whole question the same way.`;
-const aiFormat = () => AI_FORMAT.replace('@@LEVELKEYS@@', COURSE_LEVELS.map(([k]) => `"${k}" (${(levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k})`).join(', '));
-function aiExamples(){
-  try { const lib = draftLibrary(); const pick = [...(lib['3.2.9-12.I'] || []), ...(lib['3.2.9-12.J'] || []).slice(0, 1)];
-    return JSON.stringify(pick.slice(0, 3).map(q => Object.assign({level:'', standards:'', explanation:''}, q))); } catch { return '[]'; }
-}
-function aiCheck(q){
-  const flags = [];
-  try { const inst = instantiate(q, mulberry32(11)); (inst.errors || []).slice(0, 3).forEach(e => flags.push(e)); } catch (e){ flags.push(e.message); }
-  return flags;
-}
-function aiToItems(arr, src){
-  const list = Array.isArray(arr) ? arr : (arr && (arr.questions || arr.items)) || [];
-  return list.filter(x => x && typeof x === 'object' && x.stem).map(x => { const q = normalizeQuestion(Object.assign({}, x, {id:undefined}));
-    q.aiMade = true; return {q, flags:aiCheck(q), numbered:true, looks:true, file:src}; });
-}
-async function aiBusy(title, run){
-  // A small modal with a stop button while the AI works
-  const ctl = new AbortController(); let done = false;
-  const p = modal({title, body:`<p class="help" style="font-size:14px;margin:0" id="ai-stat" role="status">Working… this usually takes 10 to 40 seconds.</p><pre id="ai-live" class="help mono" style="max-height:180px;overflow:auto;white-space:pre-wrap;margin:8px 0 0;font-size:11.5px"></pre>`,
-    actions:[{label:'Stop', value:'stop'}]}).then(v => { if (!done){ ctl.abort(); } return v; });
-  try {
-    const out = await run(ctl.signal, t => { const el = $('#ai-live'); if (el){ el.textContent = t.slice(-1200); el.scrollTop = el.scrollHeight; } });
-    done = true; const b = $('.mbox [data-mi="0"]'); if (b) b.click(); await p; return out;
-  } catch (e){ done = true; const b = $('.mbox [data-mi="0"]'); if (b) b.click(); await p; if (e.name === 'AbortError') return null; throw e; }
-}
-async function aiReady(){
-  const r = await aiRoute(); if (r) return r;
-  const g = await aiSetupDialog(true); if (!g) return null; return aiRoute();
-}
-
-/* --- Write new questions --- */
-async function aiWriteDialog(){
-  const r0 = await aiReady(); if (!r0) return;
-  const stds = STEELS.filter(s => /^3\.2\.9-12|^3\.3\.9-12\.D/.test(s[0]));
-  const topics = [...new Set(S.bank.map(q => q.topic))];
-  const last = Object.assign({n:5, types:['numerical', 'multiple-choice'], level:'medium'}, S.ui.aiLast || {});
-  const types = [['numerical', 'Calculations (randomized)'], ['multiple-choice', 'Multiple choice'], ['true-false', 'True / false'], ['short-answer', 'Short answer'], ['fill-blank', 'Fill in the blank'], ['multi-select', 'Multiple select']];
-  const r = await modal({title:'Write questions with AI', wide:true,
-    body:`<p class="help" style="font-size:14px;margin-top:0">Using ${aiName(r0)}${r0.kind === 'claude-app' ? ' through your Claude account' : ' with your API key'}. You’ll check every question before it’s added.</p>
-    <div class="grid gap-3">
-      <label class="fld"><span class="fld-l">What should the questions cover?</span><textarea class="inp" id="ai-what" rows="3" placeholder="e.g. Conservation of momentum in 1-D collisions, including carts that stick together">${esc(last.what || '')}</textarea></label>
-      <div class="grid grid-cols-2 gap-2">
-        <label class="fld"><span class="fld-l">Standard (optional)</span><select class="inp" id="ai-std"><option value="">None</option>${stds.map(s => `<option value="${esc(s[0])}"${last.std === s[0] ? ' selected' : ''}>${esc(s[0])}: ${esc(s[3].slice(0, 70))}…</option>`).join('')}</select></label>
-        <label class="fld"><span class="fld-l">Topic in your bank</span><input class="inp" id="ai-topic" list="ai-topics" value="${esc(last.topic || '')}" placeholder="e.g. Momentum"><datalist id="ai-topics">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
-        <label class="fld"><span class="fld-l">How many</span><input class="inp" type="number" id="ai-n" min="1" max="15" value="${+last.n || 5}"></label>
-        <label class="fld"><span class="fld-l">Difficulty</span><select class="inp" id="ai-level">${[['mixed', 'Mixed'], ['mild', 'Mild (recall, one step)'], ['medium', 'Medium (two steps)'], ['spicy', 'Spicy (multi-step, reasoning)']].map(([v, l]) => `<option value="${v}"${last.level === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-      </div>
-      <fieldset class="fld"><legend class="fld-l">Question types</legend><div class="flex flex-wrap gap-3">${types.map(([v, l]) => `<label class="tog"><input type="checkbox" data-ai-type="${v}"${last.types.includes(v) ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
-      <label class="fld"><span class="fld-l">Anything else? (optional)</span><input class="inp" id="ai-extra" value="${esc(last.extra || '')}" placeholder="e.g. Use sports examples. Avoid trig. Grade 10 reading level."></label>
-    </div>`,
-    actions:[{label:'Cancel', value:null}, {label:'Write questions', kind:'primary', run:root => {
-      const o = {what:$('#ai-what', root).value.trim(), std:$('#ai-std', root).value, topic:$('#ai-topic', root).value.trim(), n:Math.max(1, Math.min(15, +$('#ai-n', root).value || 5)), level:$('#ai-level', root).value, extra:$('#ai-extra', root).value.trim(), types:$$('[data-ai-type]', root).filter(c => c.checked).map(c => c.dataset.aiType)};
-      if (!o.what && !o.std){ toast('Describe what the questions should cover, or pick a standard', 'error'); return false; }
-      if (!o.types.length){ toast('Pick at least one question type', 'error'); return false; }
-      return o; }}]});
-  if (!r) return;
-  S.ui.aiLast = r; saveSoon();
-  const std = r.std ? STEELS.find(s => s[0] === r.std) : null;
-  const avoid = S.bank.filter(q => !r.topic || q.topic === r.topic).slice(0, 25).map(q => '- ' + q.title).join('\n');
-  const prompt = `You are helping a 10th-grade physics teacher in Pennsylvania write exam questions.
-Write ${r.n} new questions about: ${r.what || (std && std[3])}.
-${std ? `Align them to PA STEELS standard ${std[0]}: "${std[3]}". Put "${std[0]}" in "standards".` : ''}
-Use only these types, spread across them: ${r.types.join(', ')}.
-Difficulty: ${r.level === 'mixed' ? 'a mix of mild, medium and spicy' : r.level}.
-Topic field: "${r.topic || 'use a short physics topic name'}".
-${r.extra ? 'Teacher’s notes: ' + r.extra : ''}
-${avoid ? 'The bank already has these; don’t repeat them:\n' + avoid : ''}
-Physics must be correct. Numbers must give realistic answers. Prefer "numerical" questions with variables so every version of the test gets different numbers.
-
-${aiFormat()}
-
-Examples of well-formed questions:
-${aiExamples()}
-
-Answer with ONLY a JSON array of ${r.n} question objects. No other text.`;
-  let items;
-  try { items = await aiBusy('Writing questions…', async (signal, live) => aiToItems(aiJSON(await aiAsk(prompt, {signal, onText:x => live(x.text)})), (aiName(r0)) + ': ' + (r.topic || r.what.slice(0, 40)))); }
-  catch (e){ if (e.code === 'setup') return aiSetupDialog(); toast(e.message, 'error'); return; }
-  if (!items) return;
-  if (!items.length){ toast('The AI didn’t return any questions. Try again or reword the request.', 'error'); return; }
-  if (r.topic) items.forEach(it => { it.q.topic = r.topic; });
-  return docImportReview(items);
-}
-
-/* --- Improve one question --- */
-const AI_FIX = [
-  ['answers', 'Fill in missing answers and answer formulas', q => q.type !== 'short-answer' || !q.modelAnswer],
-  ['vars', 'Turn the numbers into variables so each version is different', q => q.type === 'numerical'],
-  ['distractors', 'Write wrong choices from common mistakes, with explanations', q => /multiple/.test(q.type)],
-  ['explain', 'Write a worked explanation for the answer key', () => true],
-  ['levels', 'Add a hint and a guided first step for Regular, and a challenge part for AP', () => true],
-  ['wording', 'Tighten the wording for 10th graders', () => true]];
-async function aiFixDialog(){
-  const q = curQ(); if (!q) return; const r0 = await aiReady(); if (!r0) return;
-  const errs = aiCheck(q);
-  const r = await modal({title:'Improve this question with AI', body:`<p class="help" style="font-size:14px;margin-top:0">“${esc(q.title)}” goes to ${aiName(r0)}. You’ll see the result before anything changes, and Undo works afterward.</p>
-    ${errs.length ? `<p class="help" style="margin-top:0">Problems PhysGen sees now: <span class="imp-flag">${esc(errs.join(' · '))}</span></p>` : ''}
-    <div class="grid gap-2">${AI_FIX.map(([k, l, ok]) => `<label class="tog"><input type="checkbox" data-fix="${k}"${ok(q) && (k === 'answers' ? errs.length : k === 'distractors' ? (q.options || []).some(o => !o.text.trim() || !o.why) : k === 'explain' ? !q.explanation : false) ? ' checked' : ''}${ok(q) ? '' : ' disabled'}><span>${l}</span></label>`).join('')}
-    <label class="fld"><span class="fld-l">Or tell it what to change</span><input class="inp" id="fix-extra" placeholder="e.g. Add a part (c) asking for the time"></label></div>`,
-    actions:[{label:'Cancel', value:null}, {label:'Ask AI', kind:'primary', run:root => { const k = $$('[data-fix]', root).filter(c => c.checked).map(c => c.dataset.fix), extra = $('#fix-extra', root).value.trim(); if (!k.length && !extra){ toast('Pick something to change', 'error'); return false; } return {k, extra}; }}]});
-  if (!r) return;
-  const send = Object.assign({}, q); delete send.id; if (send.image && send.image.src && send.image.src.startsWith('data:')) send.image = Object.assign({}, send.image, {src:'(picture)'});
-  const asks = r.k.map(k => '- ' + AI_FIX.find(f => f[0] === k)[1]).join('\n');
-  const prompt = `You are helping a 10th-grade physics teacher improve one exam question.
-Make these changes:
-${asks}${r.extra ? '\n- ' + r.extra : ''}
-Keep everything else the same, including the question type unless asked otherwise. Physics must be correct.
-${errs.length ? 'PhysGen currently reports these problems: ' + errs.join('; ') : ''}
-
-${aiFormat()}
-
-The question now:
-${JSON.stringify(send)}
-
-Answer with ONLY the full revised question as one JSON object, plus a field "changes" with one short sentence saying what you changed.`;
-  let out;
-  try { out = await aiBusy('Improving the question…', async (signal, live) => aiJSON(await aiAsk(prompt, {signal, onText:x => live(x.text)}))); }
-  catch (e){ toast(e.message, 'error'); return; }
-  if (!out) return; if (Array.isArray(out)) out = out[0];
-  const changes = String(out.changes || ''); delete out.changes;
-  const nq = normalizeQuestion(Object.assign({}, q, out, {id:q.id, image:q.image}));
-  const nerr = aiCheck(nq);
-  const prev = inst => { try { const i = instantiate(inst, mulberry32(5)); return `<div class="paper mini" style="--pf:Georgia;--ps:1;--plh:1.4;padding:10px"><div>${i.stemHtml || ''}</div>${(i.parts || []).map(p => `<div>(${esc(p.label)}) ${p.promptHtml || ''} <b>→ ${esc(p.plain || '')} ${esc(p.units || '')}</b></div>`).join('')}${(nq.options || []).length ? `<ol class="imp-opts">${nq.options.map(o => `<li${o.correct ? ' class="ok"' : ''}>${esc(o.text)}</li>`).join('')}</ol>` : ''}</div>`; } catch { return ''; } };
-  const ok = await modal({title:'Use the AI’s version?', wide:true, body:`${changes ? `<p style="margin-top:0"><b>${esc(changes)}</b></p>` : ''}<p class="help">One sample version, with answers:</p>${prev(nq)}${nerr.length ? `<p class="help"><span class="imp-flag">Still needs: ${esc(nerr.join(' · '))}</span></p>` : '<p class="help">PhysGen checked it and found no problems.</p>'}`,
-    actions:[{label:'Keep mine', value:false}, {label:'Use this version', kind:'primary', value:true}]});
-  if (!ok) return;
-  Object.keys(q).forEach(k => delete q[k]); Object.assign(q, nq);
-  afterBankChange(true); toast('Question updated. Undo brings back the old version.', 'success');
-}
-
-/* --- settings --- */
-async function aiSetupDialog(fromFeature){
-  const c = aiCfg(); const s = await aiSample();
-  const r = await modal({title:'AI assistant', wide:true, body:`${fromFeature ? '<p style="margin-top:0"><b>Choose how PhysGen reaches an AI first.</b></p>' : ''}
-    <p class="help" style="font-size:14px;margin-top:0">AI can write new questions and fix up imported ones. Only question text is sent. Student names, answers and grades never leave this browser. Check your district’s AI policy before using it.</p>
-    <div class="grid gap-3">
-      <label class="tog" style="align-items:flex-start"><input type="radio" name="ai-p" value="auto"${c.provider === 'auto' ? ' checked' : ''}><span><b>Claude through your Claude account</b><span class="help" style="display:block">${s ? 'Available here. No key needed; Claude asks permission the first time.' : 'Only works when PhysGen is opened inside claude.ai. Not available on this page.'}</span></span></label>
-      <label class="tog" style="align-items:flex-start"><input type="radio" name="ai-p" value="gemini"${c.provider === 'gemini' ? ' checked' : ''}><span><b>Google Gemini with your API key</b><span class="help" style="display:block">Free tier available. Get a key at aistudio.google.com → Get API key.</span></span></label>
-      <label class="tog" style="align-items:flex-start"><input type="radio" name="ai-p" value="claude"${c.provider === 'claude' ? ' checked' : ''}><span><b>Claude with your API key</b><span class="help" style="display:block">Pay as you go, usually a few cents per batch. Get a key at console.anthropic.com.</span></span></label>
-      <label class="tog" style="align-items:flex-start"><input type="radio" name="ai-p" value="off"${c.provider === 'off' ? ' checked' : ''}><span><b>Off</b><span class="help" style="display:block">Hide AI features.</span></span></label>
-      <div class="grid grid-cols-2 gap-2" id="ai-keyrow"><label class="fld"><span class="fld-l">API key</span><input class="inp mono" id="ai-key" type="password" autocomplete="off" value="${esc(c.key)}" placeholder="Paste your key"></label>
-        <label class="fld"><span class="fld-l">Model (optional)</span><input class="inp mono" id="ai-model" value="${esc(c.model)}" placeholder="Default"></label>
-        <p class="help col-span-2 m-0">The key is saved only in this browser. Backups leave it out, so it isn’t shared if you send a backup to someone.</p></div>
-    </div>`,
-    onOpen:root => { const sync = () => { const v = ($('[name=ai-p]:checked', root) || {}).value; $('#ai-keyrow', root).style.display = v === 'gemini' || v === 'claude' ? '' : 'none'; const m = $('#ai-model', root); m.placeholder = AI_MODELS[v] || 'Default'; }; $$('[name=ai-p]', root).forEach(x => x.onchange = sync); sync(); },
-    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => {
-      const provider = ($('[name=ai-p]:checked', root) || {}).value || 'auto', key = $('#ai-key', root).value.trim(), model = $('#ai-model', root).value.trim();
-      if ((provider === 'gemini' || provider === 'claude') && !key){ toast('Paste your API key', 'error'); return false; }
-      if (provider === 'auto' && !s && !key){ toast('Claude through your account isn’t available on this page. Choose Gemini or Claude with a key.', 'error'); return false; }
-      return {provider, key, model, keyProvider:provider === 'gemini' || provider === 'claude' ? provider : c.keyProvider}; }}]});
-  if (!r) return null;
-  S.meta.ai = r; saveSoon(); applyAiVisibility(); toast(r.provider === 'off' ? 'AI features hidden' : 'AI assistant saved', 'success'); return r;
-}
-function applyAiVisibility(){ document.body.classList.toggle('ai-off', aiCfg().provider === 'off'); }
-ACT['ai-write'] = () => aiWriteDialog();
-ACT['ai-fix'] = () => aiFixDialog();
-ACT['ai-setup'] = () => aiSetupDialog();
-
 /* ---------- Edit questions right on the test preview ---------- */
 let pvDraft = null; // {id, q, orig, override, tab, boxes} while a question is open for editing on the preview
 const pvQ = id => S.bank.find(q => q.id === id);
@@ -17805,7 +17585,7 @@ function pvEditorHTML(){
     <div class="pv-tabs" role="tablist" aria-label="Parts of this question">${tabs.map(t => `<button type="button" role="tab" id="pvt-${t[0]}" aria-controls="pvp-${t[0]}" aria-selected="${t[0] === on}" tabindex="${t[0] === on ? 0 : -1}" data-act="pv-tab" data-t="${t[0]}">${esc(label(t))}</button>`).join('')}</div>
     ${tabs.map(t => `<div class="pv-panel" role="tabpanel" id="pvp-${t[0]}" aria-labelledby="pvt-${t[0]}"${t[0] === on ? '' : ' hidden'}>${t[0] === 'space' && paperBoxes ? '<p class="warn-box m-0">You changed this question’s boxes right on the paper. Those changes stay unless you change the work space here.</p>' : ''}${cards[t[0]]}</div>`).join('')}
     <div id="pv-errs"></div>
-    <div class="pv-foot"><button class="btn primary sm" data-act="pv-save">Save</button><button class="btn sm" data-act="pv-cancel">Cancel</button>${(q.vars || []).some(v => v && v.name && v.kind !== 'word') ? '<button class="btn sm" data-act="range-test" title="Try every number at its smallest and largest value">Test the ranges</button>' : ''}<button class="btn sm ghost" data-act="pv-open" data-id="${esc(d.id)}" title="Open it in the question bank instead (duplicate, delete, AI help)">Open in the bank…</button><span class="help pv-keys">Ctrl+Enter saves · Esc cancels</span></div>
+    <div class="pv-foot"><button class="btn primary sm" data-act="pv-save">Save</button><button class="btn sm" data-act="pv-cancel">Cancel</button>${(q.vars || []).some(v => v && v.name && v.kind !== 'word') ? '<button class="btn sm" data-act="range-test" title="Try every number at its smallest and largest value">Test the ranges</button>' : ''}<button class="btn sm ghost" data-act="pv-open" data-id="${esc(d.id)}" title="Open it in the question bank instead (duplicate, delete and more)">Open in the bank…</button><span class="help pv-keys">Ctrl+Enter saves · Esc cancels</span></div>
   </div>`;
 }
 function decoratePreview(){
@@ -27556,7 +27336,7 @@ setTimeout(themeLabel, 0);
 })();
 
 /* ---------- Topics inside a unit: the editor's topic chips, the bank's topic filter, select several and tag them,
-   the topics manager (add, rename, reorder, merge, delete) and topic suggestions (keywords, or AI the teacher confirms).
+   the topics manager (add, rename, reorder, merge, delete) and topic suggestions (keyword matches the teacher confirms).
    The data rules live in lessons.js (qTopics, topicsOf, topicTag, topicRename, ...). ---------- */
 let BSEL = null; // the bank's "select several" mode: a Set of question ids, or null when off
 const tpPlural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -27609,45 +27389,24 @@ async function bulkTopicDialog(on){
   afterBankChange(true); toast(n ? `${on ? 'Added' : 'Removed'} “${name}” ${on ? 'to' : 'from'} ${tpPlural(n, 'question')}` : `Nothing changed: ${on ? 'they all had' : 'none had'} “${name}”`, n ? 'success' : '');
 }
 
-/* --- suggestions: keyword matches, and AI when the teacher asks. Nothing changes until the teacher applies them. --- */
+/* --- suggestions: keyword matches. Nothing changes until the teacher applies them. --- */
 async function topicSuggestDialog(){
   let qs = BSEL && BSEL.size ? bselQs() : filteredBank().filter(q => !qTopics(q).length), note = '';
   if (!qs.length){ toast(BSEL && BSEL.size ? 'Select some questions first' : 'Every question shown already has a topic'); return; }
   if (qs.length > 400){ qs = qs.slice(0, 400); note = 'Showing the first 400.'; }
-  const sug = new Map(qs.map(q => [q.id, topicSuggest(q, S.bank, 3).map(t => ({t, ai:false}))])), off = new Set(); // off: boxes the teacher unticked, kept when AI adds more
+  const sug = new Map(qs.map(q => [q.id, topicSuggest(q, S.bank, 3).map(t => ({t, ai:false}))])), off = new Set(); // off: boxes the teacher unticked
   for (;;){
     const rows = qs.filter(q => (sug.get(q.id) || []).length);
     const body = `<p class="help mt-0">${BSEL && BSEL.size ? `For the ${tpPlural(qs.length, 'selected question')}` : `For the ${tpPlural(qs.length, 'question')} shown with no topic`}. Untick any you don’t want, then add. ${note}</p>
       ${rows.length ? `<div class="tps-list">${rows.map(q => `<div class="tps-row"><div class="tps-q"><b>${esc(q.title || 'Question')}</b> <span class="help">${esc(q.topic || 'General')}${qTopics(q).length ? ' · has ' + esc(qTopics(q).join(', ')) : ''}</span></div><div class="tp-row">${sug.get(q.id).map(x => `<label class="tog sm"><input type="checkbox" data-sq="${esc(q.id)}" value="${esc(x.t)}"${off.has(q.id + '|' + x.t) ? '' : ' checked'}><span>${esc(x.t)}${x.ai ? ' <span class="chip chip-ai">AI</span>' : ''}</span></label>`).join('')}</div></div>`).join('')}</div>`
-        : '<p class="m-0">No topic matched these questions’ words. Try AI, or add topics by hand.</p>'}`;
+        : '<p class="m-0">No topic matched these questions’ words. Add topics by hand.</p>'}`;
     const r = await modal({title:'Suggested topics', wide:true, body,
-      actions:[{label:'Cancel', value:null}, {label:'Ask AI too', kind:'ai-only', run:root => { off.clear(); $$('[data-sq]', root).forEach(c => { if (!c.checked) off.add(c.dataset.sq + '|' + c.value); }); return 'ai'; }}].concat(rows.length ? [{label:'Add ticked topics', kind:'primary', run:root => $$('[data-sq]', root).filter(c => c.checked).map(c => [c.dataset.sq, c.value])}] : [])});
+      actions:[{label:'Cancel', value:null}, ].concat(rows.length ? [{label:'Add ticked topics', kind:'primary', run:root => $$('[data-sq]', root).filter(c => c.checked).map(c => [c.dataset.sq, c.value])}] : [])});
     if (!r) return;
-    if (r === 'ai'){ const got = await topicAskAI(qs); if (got) got.forEach((L, id) => { const cur = sug.get(id) || []; L.forEach(t => { if (!cur.some(x => x.t === t)) cur.push({t, ai:true}); }); sug.set(id, cur); }); continue; }
     let n = 0; const byId = new Map(S.bank.map(q => [q.id, q]));
     r.forEach(([id, t]) => { const q = byId.get(id); if (q) n += topicTag([q], t, true); });
     afterBankChange(true); toast(n ? `Added ${tpPlural(n, 'topic')}` : 'Nothing added', n ? 'success' : ''); return;
   }
-}
-// Ask the AI for each question's topics from its unit's list. Only question text goes. Returns Map(id -> [topics]) or null.
-async function topicAskAI(qs){
-  const r0 = await aiReady(); if (!r0) return null;
-  const list = qs.slice(0, 60), units = unitsOf(list), lists = {}; units.forEach(u => { lists[u] = topicsOf(u, S.bank); });
-  if (!units.some(u => lists[u].length)){ toast('These units have no topics yet. Add some in Topics in each unit first.', 'error'); return null; }
-  const prompt = `You are helping a 10th-grade physics teacher sort exam questions into topics within each unit.
-Topics allowed for each unit (use only these exact names):
-${JSON.stringify(lists)}
-For each question, pick the one to three topics it really uses. A question can have more than one. Leave a question out if none fit.
-Questions:
-${JSON.stringify(list.map(q => ({id:q.id, unit:q.topic || 'General', title:q.title || '', text:qStemLine(q, 400)})))}
-Answer with ONLY a JSON object mapping each question id to an array of topic names, like {"id1":["Topic A"]}.`;
-  let out;
-  try { out = await aiBusy('Asking AI for topics…', async (signal, live) => aiJSON(await aiAsk(prompt, {signal, onText:x => live(x.text)}))); }
-  catch (e){ toast(e.message, 'error'); return null; }
-  if (!out || typeof out !== 'object') return null;
-  const m = new Map(); list.forEach(q => { const L = Array.isArray(out[q.id]) ? out[q.id].map(topicNorm).filter(t => (lists[q.topic || 'General'] || []).includes(t) && !qHasTopic(q, t)) : []; if (L.length) m.set(q.id, L); });
-  if (qs.length > 60) toast('AI looked at the first 60 questions. Run it again after adding these for more.');
-  return m;
 }
 
 /* --- the topics manager: one unit's topics in teaching order --- */
@@ -27895,8 +27654,7 @@ function heatVerHTML(q){
   const row = x => `<button type="button" class="hv-m${x === q ? ' on' : ''}" ${x === q ? 'aria-current="true" disabled' : `data-act="go-q" data-id="${esc(x.id)}"`} title="${x === q ? 'This version' : 'Open this version'}">${LEVEL_ICON[heatLv(x)]}<span class="hv-n">${LEVEL_LABEL[heatLv(x)]}${x === q ? ' · this one' : ''}${x.draft ? ' · draft' : ''}</span>${useBy(heatLv(x)).length ? `<span class="help">${esc(useBy(heatLv(x)).join(' and '))} tests</span>` : ''}</button>`;
   const can = d => { const l = heatStep(q, d); return l !== heatLv(q) && !famAt(q, l); };
   const b = (can(-1) ? `<button class="btn sm" data-act="hv-make" data-id="${esc(q.id)}" data-dir="-1">${LEVEL_ICON[heatStep(q, -1)]} Make a milder version</button>` : '')
-    + (can(1) ? `<button class="btn sm" data-act="hv-make" data-id="${esc(q.id)}" data-dir="1">${LEVEL_ICON[heatStep(q, 1)]} Make a spicier version</button>` : '')
-    + (fam.length > 1 && q.draft && q.family ? `<button class="btn sm ghost" data-act="hv-ai" data-id="${esc(q.id)}" title="Ask the AI assistant to rewrite this version for its heat level">${ico('sparkle', 14)} Rewrite with AI</button>` : '');
+    + (can(1) ? `<button class="btn sm" data-act="hv-make" data-id="${esc(q.id)}" data-dir="1">${LEVEL_ICON[heatStep(q, 1)]} Make a spicier version</button>` : '');
   if (fam.length <= 1){ const why = (() => { const r = lv.filter(([, L]) => L.heat).map(([, L]) => `${L.name} tests use the ${LEVEL_LABEL[L.heat].toLowerCase()} one`); return 'Make an easier or harder version of this same problem. ' + (r.length ? r.join(' and ') + '.' : 'Choose which version each class level uses under Class levels.'); })();
     return b ? `<div class="hv-mini"><span class="fld-l m-0" title="${esc(why)}">Versions</span>${b}</div>` : ''; }
   return `<div class="hv-box"><div class="hv-h"><span class="fld-l m-0">Mild, medium and spicy versions</span>${fam.length > 1 ? `<span class="help">${fam.length} versions of this problem</span>` : ''}</div>
@@ -27906,23 +27664,6 @@ function heatVerHTML(q){
 Object.assign(ACT, {
   'hv-make':b => { const r = heatMake(b.dataset.id, +b.dataset.dir); if (!r) return; if (!r.q){ S.ui.selId = r.id; S.ui.qScrollSel = true; renderBank(); return; }
     S.ui.selId = r.q.id; S.ui.qScrollSel = true; S.ui.search = ''; afterBankChange(true); toast(heatDidText(r), r.none ? '' : 'success'); },
-  'hv-ai':async b => { const q = S.bank.find(x => x.id === b.dataset.id); if (!q) return;
-    const r0 = await aiReady(); if (!r0) return;
-    const src = famOf(q).find(x => x !== q && !x.draft) || famOf(q).find(x => x !== q) || q, lvl = heatLv(q);
-    const prompt = `You are helping a high school physics teacher make a ${lvl} version of one of their test questions. Heat levels: mild means more support (the equation or a hint is given, guided steps, friendlier numbers); medium is a standard problem; spicy means more rigor (more steps, reasoning about how quantities depend on each other, explaining or justifying, fewer cues).
-Write a ${lvl} version of the question below. Keep the same physics situation, topic and standards, and keep the same question type ("type": "${q.type}"). Keep randomized numbers as {name} variables with sensible ranges. Return exactly one question as a JSON object, with "level": "${lvl}".
-${aiFormat()}
-The question (JSON):
-${JSON.stringify(Object.assign(shareClean(src), {id:undefined, family:undefined, draft:undefined}))}`;
-    let out; try { out = await aiBusy(`Writing a ${lvl} version`, (signal, onText) => aiAsk(prompt, {signal, onText})); } catch (e){ toast(e.message, 'error'); return; }
-    if (!out) return;
-    let n; try { const j = aiJSON(out); n = normalizeQuestion(Array.isArray(j) ? j[0] : j.question || j); } catch (e){ toast(e.message, 'error'); return; }
-    if (!n || !String(n.stem || '').trim()){ toast('The AI didn’t return a question. Try again.', 'error'); return; }
-    if (n.type !== q.type){ toast(`The AI changed the question type to ${(TYPE_LABEL[n.type] || n.type).toLowerCase()}, so nothing was changed. Try again.`, 'error'); return; }
-    const keep = {id:q.id, family:q.family, level:lvl, draft:true, title:heatTitle(n.title || q.title, lvl), topic:q.topic, standards:n.standards || q.standards, chapters:q.chapters};
-    const i = S.bank.indexOf(q); if (i < 0) return;
-    S.bank[i] = normalizeQuestion(Object.assign(n, keep)); const flags = aiCheck(S.bank[i]);
-    afterBankChange(true); toast(flags.length ? `Rewritten. Check it: ${flags[0]}` : 'Rewritten by AI. Check it, then mark it reviewed.', flags.length ? 'error' : 'success'); },
   'pv-heat':b => { const shown = b.dataset.id, to = b.dataset.to, src = selIdOf(shown), LV = levelOf(S.config); if (!to || to === shown) return;
     const n = S.bank.find(x => x.id === to), nm = n ? LEVEL_LABEL[heatLv(n)].toLowerCase() : 'other';
     if (LV){ heatPinSet(LV.key, src, to); afterCfgChange(true); toast(`${LV.name} tests now use the ${nm} version of this problem`, 'success'); return; }
@@ -27950,31 +27691,16 @@ function heatMenuItems(id){
 /* ---------- Practice twin of a tests-only question ---------- */
 async function twinDialog(id){
   const q = S.bank.find(x => x.id === id); if (!q) return;
-  const ai = typeof aiCfg === 'function' && aiCfg().provider !== 'off';
   const r = await modal({title:'Make a practice twin', body:`<p class="mt-0">A twin is a practice copy of “${esc(q.title)}”. It tests the same skill, so students can practice it, while the original stays new for the test.</p>
     <fieldset class="grid gap-2 m-0 p-0" style="border:0"><legend class="fld-l mb-1">How to make it</legend>
-      ${ai ? '<label class="tog items-start"><input type="radio" name="tw-how" value="ai" checked><span><b>Write a new setup with AI</b><span class="help" style="display:block">Same physics and question type, a different situation and numbers. You check it before students see it.</span></span></label>' : ''}
-      <label class="tog items-start"><input type="radio" name="tw-how" value="copy"${ai ? '' : ' checked'}><span><b>Copy it, and I’ll change the setup</b><span class="help" style="display:block">Opens the copy so you can change the story, the objects or what’s asked.</span></span></label></fieldset>`,
+      <label class="tog items-start"><input type="radio" name="tw-how" value="copy" checked><span><b>Copy it, and I’ll change the setup</b><span class="help" style="display:block">Opens the copy so you can change the story, the objects or what’s asked.</span></span></label></fieldset>`,
     actions:[{label:'Cancel', value:null}, {label:'Make the twin', kind:'primary', run:root => ($('input[name="tw-how"]:checked', root) || {}).value || 'copy'}]});
   if (!r) return;
   const base = Object.assign(clone(q), {id:uid(), title:q.title + ' (practice)', twinOf:q.id}); delete base.use; delete base.family; delete base.stats; delete base.usedIn; delete base.favorite; delete base.heatLock;
   let n = normalizeQuestion(base);
-  if (r === 'ai'){
-    if (!await aiReady()) return;
-    const prompt = `You are helping a high school physics teacher. This question is saved for tests only, so students will see it first on a test. Write a practice twin: a new question that practices the same physics skill at the same difficulty, with a different real-world situation, different objects and different numbers, so practicing it does not give away the test question. Keep the question type ("type": "${q.type}"), the same number of parts and the same kind of answer for each part. Keep randomized numbers as {name} variables with sensible ranges. Return exactly one question as a JSON object.
-${aiFormat()}
-The test question (JSON):
-${JSON.stringify(Object.assign(shareClean(q), {id:undefined, family:undefined, draft:undefined, use:undefined}))}`;
-    let out; try { out = await aiBusy('Writing a practice twin', (signal, onText) => aiAsk(prompt, {signal, onText})); } catch (e){ toast(e.message, 'error'); return; }
-    if (!out) return;
-    let w; try { const j = aiJSON(out); w = normalizeQuestion(Array.isArray(j) ? j[0] : j.question || j); } catch (e){ toast(e.message, 'error'); return; }
-    if (!w || !String(w.stem || '').trim() || w.type !== q.type){ toast('The AI didn’t return a question of the same kind. Try again, or copy it instead.', 'error'); return; }
-    n = normalizeQuestion(Object.assign(w, {id:n.id, title:(w.title || q.title) + ' (practice)', twinOf:q.id, topic:q.topic, standards:w.standards || q.standards, chapters:q.chapters, level:q.level, courseLevels:q.courseLevels, draft:true}));
-    delete n.use;
-  }
   S.bank.splice(S.bank.indexOf(q) + 1, 0, n); S.ui.selId = n.id; S.ui.qScrollSel = true; if (S.ui.fuse === 'test') S.ui.fuse = '';
   if (S.ui.ws !== 'bank') setWs('bank');
-  afterBankChange(true); toast(r === 'ai' ? (aiCheck(n).length ? `Twin written. Check it: ${aiCheck(n)[0]}` : 'Twin written by AI. Check it before students see it.') : 'Practice twin made. Change its setup so it isn’t the test question.', 'success');
+  afterBankChange(true); toast('Practice twin made. Change its setup so it isn’t the test question.', 'success');
 }
 
 /* ---------- Compare class levels: Regular, Honors and AP side by side, and change what each level gets ---------- */
@@ -28329,7 +28055,7 @@ function perGridHTML(){
   const exp = `<tr class="per-tot"><th scope="row">Expected average<span class="help block">From past results, or heat when new</span></th>${Ps.map(P => { const e = perExpect([...B.cols[P.p].values()]); return `<td>${Math.round(e.pct)}%<span class="help block">${e.known ? `${e.known} of ${e.n} from results` : 'estimate'}</span></td>`; }).join('')}</tr>`;
   const tot = `<tr class="per-tot"><th scope="row">Total points</th>${Ps.map(P => `<td>${[...B.cols[P.p].values()].reduce((a, it) => a + (+it.points || 0), 0)}</td>`).join('')}</tr>`;
   const mode = S.config.perMode || '';
-  const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button><button type="button" class="btn sm${mode === 'tweak' ? ' primary' : ''}" data-pa="tweak" aria-pressed="${mode === 'tweak'}">Same questions, tweaked</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}${mode === 'tweak' && typeof twNeeds === 'function' && twNeeds().size ? `<button type="button" class="btn sm ghost" data-act="tw-fill" title="Your AI assistant makes tweaks for questions that have fewer tweaks than periods. You look at each one before keeping it.">Make missing tweaks with AI (${twNeeds().size})</button>` : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
+  const bar = `<div class="per-auto" role="group" aria-label="What each period gets"><b>Each period gets</b><button type="button" class="btn sm${mode === 'scen' ? ' primary' : ''}" data-pa="scen" aria-pressed="${mode === 'scen'}">Different scenarios</button><button type="button" class="btn sm${mode === 'nums' ? ' primary' : ''}" data-pa="nums" aria-pressed="${mode === 'nums'}">Same questions, new numbers</button><button type="button" class="btn sm${mode === 'tweak' ? ' primary' : ''}" data-pa="tweak" aria-pressed="${mode === 'tweak'}">Same questions, tweaked</button>${mode === 'scen' ? '<button type="button" class="btn sm ghost" data-pa="shuffle" title="Pick other matching questions">↻ Other picks</button>' : ''}<label class="tog help"><input type="checkbox" id="per-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches (≠)</label></div>`;
   void leakHTML;
   return `<div class="grid gap-2 mb-3">${bar}${perCheckHTML(perCheck(B))}<p class="help m-0">Every period gets its own numbers. Pick a question in a cell to give that period something different; ≠ marks a choice whose points, parts, heat, standard or topic don’t match.${off.length ? ` Not built for this test: ${esc(off.map(P => P.tab).join(', '))}. Tick them in Build for all periods.` : ''}</p></div>
     <div class="per-wrap"><table class="per-grid"><thead>${head}</thead><tbody>${rows}${tot}${exp}</tbody></table></div>`;
@@ -28522,7 +28248,6 @@ async function perBuildDialog(opts){
             <label class="tog"><input type="radio" name="pb-m" value="tweak"${mode === 'tweak' ? ' checked' : ''}><span><b>Same questions, tweaked</b> <span class="help">Each period gets the questions with one thing changed, like the direction, plus new numbers</span></span></label>
             <label class="tog"><input type="radio" name="pb-m" value="nums"${mode === 'nums' ? ' checked' : ''}><span><b>Same questions, new numbers</b></span></label>
             <label class="tog help"><input type="checkbox" id="pb-loose"${S.ui.perLoose ? ' checked' : ''}> Allow close matches when the bank runs out</label>
-            <label class="tog help"><input type="checkbox" id="pb-twai"> With tweaks: have the AI assistant make the ones that are missing (you look first)</label>
             ${Object.keys(c.perPin || {}).length ? '<label class="tog help"><input type="checkbox" id="pb-keep" checked> Keep the questions I already picked for periods</label>' : ''}</fieldset>
           <fieldset class="fld"><legend class="fld-l">Print, in bell order</legend>
             <label class="tog"><input type="checkbox" id="pb-cover"${o.cover ? ' checked' : ''}><span>A cover sheet for each period</span></label>
@@ -28535,7 +28260,7 @@ async function perBuildDialog(opts){
     onOpen:root => { root.addEventListener('click', e => { const b = e.target.closest('[data-all]'); if (b) $$('.pb-v', root).forEach(x => { x.value = b.dataset.all; }); }); },
     actions:[{label:'Cancel', value:null}, {label:'Build and check', value:'check'}, {label:'Build and print', kind:'primary', value:'print'}].map(a => a.value ? Object.assign(a, {run:root => ({go:a.value,
       on:$$('.pb-on', root).map(x => [x.dataset.p, x.checked]), v:$$('.pb-v', root).map(x => [x.dataset.p, +x.value]), mode:($('input[name="pb-m"]:checked', root) || {}).value || 'scen',
-      loose:$('#pb-loose', root).checked, twai:$('#pb-twai', root).checked, keep:!!($('#pb-keep', root) || {}).checked, o:{cover:$('#pb-cover', root).checked, keys:$('#pb-keys', root).checked, sheets:$('#pb-sheets', root).checked, makeups:+$('#pb-mu', root).value}, duplex:$('#pb-duplex', root).checked})}) : a)});
+      loose:$('#pb-loose', root).checked, keep:!!($('#pb-keep', root) || {}).checked, o:{cover:$('#pb-cover', root).checked, keys:$('#pb-keys', root).checked, sheets:$('#pb-sheets', root).checked, makeups:+$('#pb-mu', root).value}, duplex:$('#pb-duplex', root).checked})}) : a)});
   if (!r) return;
   if (!r.on.some(([, on]) => on)){ toast('Pick at least one period', 'error'); return; }
   c.perSkip = r.on.filter(([, on]) => !on).map(([p]) => p); if (!c.perSkip.length) delete c.perSkip;
@@ -28547,8 +28272,7 @@ async function perBuildDialog(opts){
   else if (!r.keep) res = perAuto('scen', S.ui.perSalt || 0, r.loose);
   else c.perMode = 'scen';
   afterCfgChange(true);
-  if (r.mode === 'tweak' && r.twai && typeof twFillAI === 'function' && twNeeds().size){ await twFillAI(); }
-  else if (r.mode === 'tweak') toast(perTweakMsg(res, true), res.short ? '' : 'success');
+  if (r.mode === 'tweak') toast(perTweakMsg(res, true), res.short ? '' : 'success');
   if (r.mode === 'scen' && res.short) toast(`${res.short} spot${res.short === 1 ? '' : 's'} had no matching question left, so those periods share a scenario with new numbers`, '');
   if (r.go === 'check') perGridOpen(); else perPrintCheck();
 }
@@ -29874,8 +29598,8 @@ ACT['g-curve'] = () => curveDialog();
    the direction flipped (wording and picture), push for pull, speeding up for slowing down, the charges' signs,
    a different unknown, or new objects. Each tweak is its own question in the bank that knows which question it
    tweaks (twistOf) and how (twist). Flipping left and right is done here, exactly. Many problems that come with PhysGen
-   also have exact tweaks built in (twlib.js: a different unknown, speeding up or slowing down...). The rest ask the AI
-   assistant and are checked before the teacher keeps them. */
+   also have exact tweaks built in (twlib.js: a different unknown, speeding up or slowing down...). PhysGen uses no AI:
+   a kind with no built-in tweak for a question isn't offered for it. */
 const TW_KINDS = {
   mirror:{name:'Flip left and right', short:'flipped', d:'Left and right swap in the wording, and the picture is mirrored. Answers stay the same size.'},
   push:{name:'Push instead of pull', short:'push/pull', d:'A pull becomes a push (or the other way), with the answers worked out again.', ai:true},
@@ -29886,8 +29610,6 @@ const TW_KINDS = {
   story:{name:'New objects, same physics', short:'new story', d:'A different everyday setting with the same physics and steps.', ai:true}
 };
 const TW_ORDER = ['mirror', 'push', 'speed', 'vert', 'charge', 'unknown', 'story'];
-// How the tweaks talk to the AI assistant (the same one Improve with AI uses)
-const TW_IO = {ask:(p, o) => aiAsk(p, o), route:() => aiRoute()};
 
 const twRoot = q => q && q.twistOf ? q.twistOf : q && q.id;
 const twOf = id => S.bank.filter(x => x.twistOf === id && !x.retired);
@@ -29918,7 +29640,7 @@ function twWalk(o, fn){
   if (!o || typeof o !== 'object') return o;
   const out = {}; Object.keys(o).forEach(k => { const v = o[k]; out[k] = typeof v === 'string' && TW_TEXT_KEYS.has(k) ? fn(v) : v && typeof v === 'object' ? twWalk(v, fn) : v; }); return out;
 }
-/* ----- built-in tweaks (twlib.js): exact, no AI needed ----- */
+/* ----- built-in tweaks (twlib.js): exact ----- */
 // The built-in tweaks the bank doesn't have yet, for a question that is still as it came with PhysGen (an edited copy gets none)
 // A built-in tweak the teacher deleted is remembered, so building for all periods doesn't quietly add it back. Asking for it
 // by name in Tweak this question (all) still offers it, and keeping it clears the note.
@@ -29966,29 +29688,7 @@ function twFits(q){
   return {fits:out, mirrorWhy:mb, lib};
 }
 
-/* ----- the AI assistant's tweaks ----- */
-function twPrompt(q, kind){
-  const send = twBase(q); delete send.id; delete send.twistOf; delete send.twist;
-  if (send.image && send.image.src && String(send.image.src).startsWith('data:')) send.image = Object.assign({}, send.image, {src:'(picture)'});
-  const pic = send.image && send.image.mode === 'drawing' ? `
-The question has a drawing in "image.drawing.els". Change it only as much as the tweak needs, so the picture matches the new wording. Elements: "vector" is an arrow at (x,y) with "len" and "ang" in degrees (0 = right, 90 = up on the screen); "rect" and "ellipse" are boxes; "text" is a label; "incline" has "flip"; keep every "id" and every other field.` : '';
-  return `You are helping a 10th-grade physics teacher make a tweaked version of one exam question, so students in another class period get the same skill with one change.
-The tweak: ${TW_KINDS[kind].name}. ${TW_KINDS[kind].d}
-Rules:
-- Keep the same type, the same number of parts in the same order, and the same points. Keep the difficulty the same.
-- Physics must be correct. Work out every answer formula ("expr") again for the new situation, using the variables the question has.
-- Keep variable names where they still make sense; change ranges only if the new situation needs it (for example so a speed stays positive).
-- Use the sign convention students learn: up and right are positive.
-- Keep the wording plain and short, like the original. Never copy textbook text.${pic}
-
-${aiFormat()}
-
-The question now:
-${JSON.stringify(send)}
-
-Answer with ONLY the full tweaked question as one JSON object, plus a field "changes" with one short sentence saying what you changed.`;
-}
-// Checks an AI tweak must pass before the teacher sees it
+// Checks a tweak must pass before the teacher sees it
 function twCheck(q0, nq){
   const out = [];
   if (nq.type !== q0.type) out.push('It changed the kind of question.');
@@ -30002,17 +29702,6 @@ function twCheck(q0, nq){
   }
   return [...new Set(out)];
 }
-async function twAI(q, kind, signal, live){
-  const raw = await TW_IO.ask(twPrompt(q, kind), {signal, onText:x => live && live(x.text || '')});
-  let out = aiJSON(raw); if (Array.isArray(out)) out = out[0];
-  if (!out || typeof out !== 'object' || !out.stem) throw new Error('The AI’s answer wasn’t a question.');
-  const changes = String(out.changes || '').slice(0, 300); delete out.changes;
-  let image = q.image;
-  if (q.image && q.image.mode === 'drawing' && out.image && out.image.drawing && Array.isArray(out.image.drawing.els)) image = Object.assign({}, q.image, {drawing:Object.assign({}, q.image.drawing, {els:out.image.drawing.els})});
-  const nq = normalizeQuestion(Object.assign(twBase(q), out, {id:uid(), image, topic:q.topic, standards:out.standards || q.standards, level:q.level, courseLevels:q.courseLevels, title:twTitle(out.title || q.title, kind), twistOf:twRoot(q), twist:kind, aiMade:true}));
-  return {q:nq, changes, flags:twCheck(q, nq)};
-}
-
 /* ----- seeing a tweak next to the original ----- */
 function twSideHTML(q, head){
   let inst; try { inst = instantiate(q, rngFor('tw', q.id), Object.assign({}, S.config, {period:''})); } catch (e){ return `<div class="lvt-col"><div class="err-box">${esc(e.message)}</div></div>`; }
@@ -30026,7 +29715,7 @@ function twSideHTML(q, head){
 async function twDialog(shown){
   const src = typeof selIdOf === 'function' ? selIdOf(shown) : shown, q0 = S.bank.find(x => x.id === src); if (!q0) return;
   const q = q0.twistOf ? S.bank.find(x => x.id === q0.twistOf) || q0 : q0, have = twOf(q.id), {fits, mirrorWhy, lib} = twFits(q);
-  const haveKinds = new Set(have.map(x => x.twist)), aiOn = !!(await TW_IO.route().catch(() => null));
+  const haveKinds = new Set(have.map(x => x.twist)), aiOn = false;
   const per = S.config.period && typeof perFind === 'function' && perFind(S.config.period) ? S.config.period : '';
   const fitSet = new Set(fits.map(f => f.k));
   const row = k => { const f = fits.find(x => x.k === k), K = TW_KINDS[k], built = lib.has(k), ai = K.ai && !built, dis = !f || (ai && !aiOn), why = !f ? (k === 'mirror' && mirrorWhy ? mirrorWhy : 'Doesn’t fit this question') : ai && !aiOn ? 'Needs the AI assistant (Settings)' : f.why;
@@ -30036,8 +29725,8 @@ async function twDialog(shown){
   const list = have.length ? `<div class="grid gap-1"><b>Tweaks you have</b>${have.map(x => `<div class="flex items-center gap-2 flex-wrap tw-have"><span class="flex-1">${esc(x.title)}</span>${per ? `<button class="btn sm" type="button" data-tw-use="${esc(x.id)}">Use for ${esc(per)}</button>` : ''}<button class="btn sm ghost" type="button" data-tw-see="${esc(x.id)}">See it</button></div>`).join('')}</div>` : '';
   const r = await modal({title:`Tweak “${q.title}”`, wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Each tweak is the same question with one change, so another period gets the same skill without the same answers. Build for all periods hands them out, a different one to each period.</p>
-    ${list}<div class="grid gap-2"><b>Make ${have.length ? 'more' : 'tweaks'}</b>${TW_ORDER.map(row).join('')}</div>
-    ${!aiOn ? '<p class="help m-0">The tweaks marked AI need the AI assistant. Set it up in Settings → AI assistant. Flipping left and right and the built-in tweaks never need it.</p>' : '<p class="help m-0">AI tweaks go to your AI assistant one at a time. PhysGen checks each one before you see it.</p>'}</div>`,
+    ${list}<div class="grid gap-2"><b>Make ${have.length ? 'more' : 'tweaks'}</b>${TW_ORDER.filter(k => !TW_KINDS[k].ai || lib.has(k)).map(row).join('')}</div>
+    <p class="help m-0">Flipping left and right works on most questions. Other tweaks show up when PhysGen has one built in for this question.</p></div>`,
     onOpen:root => { root.addEventListener('click', e => { const u = e.target.closest('[data-tw-use]'), s = e.target.closest('[data-tw-see]'); if (u || s){ root.dataset.pick = u ? 'use:' + u.dataset.twUse : 'see:' + s.dataset.twSee; $('.mbox [data-mi="0"]', root).click(); } }); },
     actions:[{label:'Close', value:null, run:root => root.dataset.pick || null}, {label:'Make them', kind:'primary', run:root => { const k = $$('[data-tw]:checked', root).map(x => x.dataset.tw); if (!k.length){ toast('Pick at least one tweak', 'error'); return false; } return {k}; }}]});
   if (!r) return;
@@ -30048,9 +29737,7 @@ async function twDialog(shown){
   for (const k of r.k){
     if (k === 'mirror'){ made.push({q:twMirror(q), changes:'Left and right swapped, and the picture mirrored.', flags:[]}); continue; }
     const x = twLibFor(q, true).find(y => y.e.k === k);
-    if (x){ const nq = twLibQ(q, x); made.push({q:nq, changes:`Built into PhysGen, no AI used. ${TW_KINDS[k].d}`, flags:twCheck(q, nq)}); continue; }
-    try { const out = await aiBusy(`Making “${TW_KINDS[k].name}”…`, (signal, live) => twAI(q, k, signal, live)); if (!out) break; made.push(out); }
-    catch (e){ toast(`${TW_KINDS[k].name}: ${e.message}`, 'error'); }
+    if (x){ const nq = twLibQ(q, x); made.push({q:nq, changes:`Built into PhysGen. ${TW_KINDS[k].d}`, flags:twCheck(q, nq)}); continue; }
   }
   if (made.length) return twReview(q, made, per, src);
 }
@@ -30070,44 +29757,6 @@ async function twReview(q, made, per, src){
 }
 ACT['tw-open'] = b => twDialog(b.dataset.id);
 
-/* ----- Make the missing tweaks for a whole test with the AI assistant, then look them over together ----- */
-// For each question the periods share: how many tweaks each course still needs (one per period after the first)
-function twNeeds(){
-  const B = perBuild(), Ps = B.Ps, out = new Map();
-  myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k); if (Pk.length < 2) return;
-    B.ids.forEach(sid => { const it = B.cols[Pk[0].p].get(sid); if (!it) return; const q = S.bank.find(x => x.id === it.id); if (!q) return;
-      const have = twOf(q.id).length + twLibFor(q).length + (!twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror') && !twOf(q.id).some(x => x.twist === 'mirror') ? 1 : 0);
-      const need = Math.min(3, Pk.length - 1) - have; if (need > 0) out.set(q.id, Math.max(out.get(q.id) || 0, need)); }); });
-  return out;
-}
-async function twFillAI(){
-  const r0 = (await TW_IO.route().catch(() => null)) || await aiReady(); if (!r0) return 0;
-  const need = twNeeds(); if (!need.size){ toast('Every question already has a tweak for each period', 'success'); return 0; }
-  const made = [];
-  let i = 0;
-  for (const [id, n] of need){ i++; const q = S.bank.find(x => x.id === id); if (!q) continue;
-    const {fits, lib} = twFits(q), kinds = fits.map(f => f.k).filter(k => TW_KINDS[k].ai && !lib.has(k) && !twOf(id).some(x => x.twist === k)).slice(0, n);
-    for (const k of kinds){
-      let out; try { out = await aiBusy(`Tweaking question ${i} of ${need.size}: ${TW_KINDS[k].name.toLowerCase()}…`, (signal, live) => twAI(q, k, signal, live)); }
-      catch (e){ toast(`“${q.title}”: ${e.message}`, 'error'); continue; }
-      if (!out) return twBatchReview(made); // stopped: still show what's done
-      made.push(Object.assign(out, {q0:q}));
-    } }
-  return twBatchReview(made);
-}
-async function twBatchReview(made){
-  if (!made.length) return 0;
-  const body = made.map((m, i) => `<div class="grid gap-2"><div class="lvt">${twSideHTML(m.q0, 'Original')}${twSideHTML(m.q, TW_KINDS[m.q.twist].name)}</div>${m.changes ? `<p class="help m-0">${esc(m.changes)}</p>` : ''}${m.flags.length ? `<p class="m-0"><span class="imp-flag">Check before keeping: ${esc(m.flags.join(' · '))}</span></p>` : ''}<label class="tog"><input type="checkbox" data-tw-keep="${i}"${m.flags.length ? '' : ' checked'}><span>Keep this tweak</span></label></div>`).join('<hr class="tw-hr">');
-  const r = await modal({title:`${made.length} new tweak${made.length === 1 ? '' : 's'}, next to the originals`, wide:true, body:`<div class="grid gap-3"><p class="m-0">Read each one before you keep it. PhysGen checked the parts, points and answers; the physics is yours to check.</p>${body}</div>`,
-    actions:[{label:'Don’t keep any', value:null}, {label:'Keep the checked ones', kind:'primary', run:root => $$('[data-tw-keep]:checked', root).map(x => +x.dataset.twKeep)}]});
-  if (!r || !r.length) return 0;
-  r.forEach(i => { const m = made[i], at = S.bank.indexOf(m.q0); S.bank.splice(at + 1 + twOf(m.q0.id).length, 0, m.q); });
-  afterBankChange(true);
-  if ((S.config.perMode || '') === 'tweak'){ perAuto('tweak'); afterCfgChange(true); }
-  toast(`Kept ${r.length} tweak${r.length === 1 ? '' : 's'}${(S.config.perMode || '') === 'tweak' ? ', and handed them out to your periods' : ''}`, 'success');
-  return r.length;
-}
-ACT['tw-fill'] = () => { const x = $('#modal-root [data-mi="0"]'); if (x){ x.click(); setTimeout(twFillAI, 60); } else twFillAI(); };
 
 /* ---------- Diagram studio: a library of reference images and free body diagrams, by unit ---------- */
 const DG = {zoom:1, tool:'select', sel:[], hist:[], fut:[], base:'', drag:null, clip:null, prevQ:'', prevRoll:0, poly:null, keep:false};
@@ -30852,7 +30501,7 @@ function dgEditor(root){
       <div class="dge-prevw" title="See the labels and arrows with numbers from a question">${dgI('sparkle', 14)}<select class="dge-prev" aria-label="Show with numbers from a question" data-act-change="dg-prevq"><option value="">Labels as typed</option>${prevQs.map(q => `<option value="${esc(q.id)}"${q.id === DG.prevQ ? ' selected' : ''}>Numbers from: ${esc(q.title.slice(0, 44))}</option>`).join('')}</select>${DG.prevQ ? `<button class="dge-ib sm" data-act="dg-reroll" title="New numbers" aria-label="New numbers">${ico('dice', 16)}</button><button class="dge-ib sm" data-act="dg-strip" title="See 5 versions side by side" aria-label="See 5 versions side by side" aria-pressed="${!!DG.strip}">${dgI('layers', 16)}</button>` : ''}</div>
       ${dgLvlSelectHTML()}
       <button class="dge-btn" data-act="dg-forces" title="Add a set of forces in one step">${dgI('forces', 16)}<span class="dge-lab2"> Forces</span></button>
-      <button class="dge-btn" data-act="dg-tools" aria-haspopup="menu" title="Tidy, check forces, solve a circuit, AI drawing and more">${dgI('sparkle', 16)}<span class="dge-lab2"> Tools</span></button>
+      <button class="dge-btn" data-act="dg-tools" aria-haspopup="menu" title="Tidy, check forces, solve a circuit and more">${dgI('sparkle', 16)}<span class="dge-lab2"> Tools</span></button>
       ${tb('dg-play', 'play', 'Play on the projector: the ball flies, waves move')}
       <button class="dge-btn" data-act="dg-use" data-id="${esc(d.id)}" title="Use on a question" aria-label="Use on a question">${dgI('link', 16)}<span class="dge-lab"> Use on a question</span></button>
       ${tb('dg-dlmenu', 'download', 'Download')}${tb('dg-help', 'help', 'Keyboard shortcuts (?)')}
@@ -31970,7 +31619,7 @@ function skSnapEnds(d, made){
 }
 
 /* ===== Diagram studio, round 2: questions that use a diagram, numbers that move parts, force tools, levels,
-   circuits, attached ropes, AI drawing, photo tracing, projector play, and automatic descriptions ===== */
+   circuits, attached ropes, photo tracing, projector play, and automatic descriptions ===== */
 Object.assign(DGI, {
   play:'<path d="M8 5.5v13l10.5-6.5z"/>',
   pause:'<path d="M8 5v14M16 5v14"/>',
@@ -31980,7 +31629,6 @@ Object.assign(DGI, {
   photo:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="m21 16-5-5-8 8"/>',
   tidy:'<path d="M4 6h16M4 12h10M4 18h13"/>',
 });
-const dgAiOn = () => { try { const c = aiCfg(); return c.provider !== 'off' && (!!c.key || !!(window.claude && typeof window.claude.use === 'function')); } catch { return false; } };
 const dgPlural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
 /* ---------- 1. Which questions use this diagram ---------- */
@@ -32184,9 +31832,8 @@ function dgPanelExtra(d, s, sec){
 
 /* ---------- 9. Trace a photo ---------- */
 function dgTraceHTML(el){
-  const ai = dgAiOn() && /^data:image\//.test(el.src || '');
   return el.traced ? `<button class="btn sm wide primary" data-act="dg-trace-done">${dgI('check', 14)} Done tracing: remove the picture</button>`
-    : `<button class="btn sm wide" data-act="dg-trace">${dgI('edit', 14)} Trace over it by hand</button>${ai ? `<button class="btn sm wide" data-act="dg-trace-ai">${dgI('wand', 14)} Let AI trace it into parts</button>` : ''}`;
+    : `<button class="btn sm wide" data-act="dg-trace">${dgI('edit', 14)} Trace over it by hand</button>`;
 }
 function dgTraceStart(el){ el.op = 0.35; el.lock = true; el.traced = true; DG.sel = []; DG.tool = 'sketch'; dgCommit(); dgToolbar(); dgCanvas(); dgPanel(); toast('Sketch over the picture. PhysGen turns your strokes into clean parts. Select the picture when you’re done to remove it.'); }
 async function dgPhotoNew(){
@@ -32195,79 +31842,8 @@ async function dgPhotoNew(){
     const im = await new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = src; });
     const ar = im ? im.width / im.height : 1.4, w = Math.min(d.w - 40, (d.h - 40) * ar), hh = w / ar;
     const el = {id:elId(), t:'image', src, x:DR((d.w - w) / 2), y:DR((d.h - hh) / 2), w:DR(w), h:DR(hh)}; d.els.unshift(el); DG.sel = [el.id]; dgCommit(); dgCanvas(); dgPanel();
-    if (dgAiOn()){ const pick = await modal({title:'Turn the photo into a diagram', body:'<p class="help m-0" style="font-size:14px">Trace it by hand, or let your AI assistant trace it into parts you can edit. AI tracing sends this picture to your AI provider.</p>', actions:[{label:'Trace by hand', value:'hand'}, {label:'Let AI trace it', kind:'primary', value:'ai'}]});
-      if (pick === 'ai') return dgTraceAi(el); if (pick !== 'hand') return; }
     dgTraceStart(el); };
   inp.click();
-}
-
-/* ---------- 8. Describe it and the AI draws it ---------- */
-const DG_AI_PARTS = `Parts (each is a JSON object with "t" and its fields; coordinates in pixels, y grows downward):
-- rect {x,y,w,h,label,fill} a block; ellipse {x,y,w,h}; cart {x,y,w,h}; dot {x,y,r}; text {x,y,text,fs,anchor}
-- line {x1,y1,x2,y2,a1:true for an arrowhead}; rope {x1,y1,x2,y2}; spring {x1,y1,x2,y2,coils}; dim {x1,y1,x2,y2,label} a length marker
-- vector {x,y,len,ang,label} a force arrow from its tail (x,y); ang in degrees counterclockwise from +x (90 is up, 270 is down)
-- ground {x,y,w} a floor; with "rot":180 it is a ceiling, "rot":90 a wall; incline {x,y,w,ang,label} a ramp whose bottom-left corner is (x,y)
-- pulley {x,y,r,mount}; arc {x,y,r,a0,a1,label} an angle mark
-- battery {x1,y1,x2,y2,label,volts}; resistor {x1,y1,x2,y2,label,ohms}; bulb {x,y,r}; meter {x,y,r,letter:"A" or "V"}; switch {x1,y1,x2,y2,closed}; capacitor {x1,y1,x2,y2}; wires are line parts
-- charge {x,y,r,sign:"+" or "-"}; wave {x,y,w,amp,wl}; lens {x,y,h,f}; mirror {x1,y1,x2,y2}; magnet {x,y,w,h}
-- traj {x,y,v,ang,scale} a projectile path launched from (x,y); graph {x,y,w,h,xl,yl,xmin,xmax,ymin,ymax,fn} with fn a formula in t
-Labels: F_g gives a subscript, m/s^2 a superscript.`;
-function dgAiClean(list, box){
-  const ok = new Set(DG_PARTS.map(p => p[0]).concat(['line', 'axes'])), out = [];
-  (Array.isArray(list) ? list : []).slice(0, 60).forEach(o => {
-    if (!o || typeof o !== 'object') return; let t = String(o.t || o.type || ''); if (t === 'arrow'){ t = 'line'; o.a1 = true; } if (t === 'graph'){ t = 'axes'; o.nums = true; }
-    if (!ok.has(t) || ['select', 'sketch', 'image', 'poly', 'pen'].includes(t)) return;
-    const P = DG_PARTS.find(p => p[0] === t) || [], el = Object.assign({}, clone(P[3] || {}), {id:elId(), t});
-    Object.entries(o).forEach(([k, v]) => { if (k === 't' || k === 'type' || k === 'id') return; if (typeof v === 'number' && isFinite(v)) el[k] = DR(v, 2); else if (typeof v === 'string' && v.length < 200) el[k] = v; else if (typeof v === 'boolean') el[k] = v; });
-    if (box){ ['x', 'x1', 'x2'].forEach(k => { if (typeof el[k] === 'number') el[k] = DR(el[k] + box.x); }); ['y', 'y1', 'y2'].forEach(k => { if (typeof el[k] === 'number') el[k] = DR(el[k] + box.y); }); }
-    if (DRAW_TWO.includes(t) && [el.x1, el.y1, el.x2, el.y2].some(v => typeof v !== 'number')) return;
-    if (!DRAW_TWO.includes(t) && (typeof el.x !== 'number' || typeof el.y !== 'number')) return;
-    if (t === 'vector') el.stroke = (S.meta.dgFcol && dgForceColor(el.label)) || el.stroke || '#1d4ed8';
-    out.push(el); });
-  return out;
-}
-function dgAiAdd(els, what){
-  const d = dgCur(); if (!els.length) return toast('The AI didn’t send back any parts. Try describing it another way.', 'error');
-  d.els.push(...els); DG.sel = els.map(e => e.id); DG.tool = 'select'; dgCommit(); dgToolbar(); dgCanvas(); dgPanel();
-  toast(`${what}: ${dgPlural(els.length, 'part')}. Every part can be edited.`, 'success', {label:'Undo', run:() => dgUndo()});
-}
-async function dgAiDraw(){
-  const d = dgCur(); if (!d) return;
-  const text = await modal({title:'Describe it and AI draws it', body:`<div class="grid gap-2"><textarea class="inp" id="dga-t" rows="3" placeholder="e.g. A block on a 30° ramp with gravity, normal force and friction"></textarea><p class="help m-0">Only this sentence and the list of part types go to your AI assistant. The parts land on the canvas and can be edited. One Undo removes them all.</p></div>`,
-    onOpen:root => { const t = $('#dga-t', root); t.focus(); t.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); const b = $('.mbox [data-mi="1"]'); if (b) b.click(); } }; },
-    actions:[{label:'Cancel', value:null}, {label:'Draw it', kind:'primary', run:root => $('#dga-t', root).value.trim() || null}]});
-  if (!text) return;
-  if (!await aiReady()) return;
-  const prompt = `You draw clean physics diagrams for a high school physics test. Canvas: ${d.w} by ${d.h} pixels; keep everything inside with a 20 pixel margin, and keep parts from overlapping unless they touch on purpose (a block sits on a ramp, an arrow starts at a block's center).\n${DG_AI_PARTS}\nDraw: ${text}\nAnswer with JSON only: {"els":[ ...parts... ]}`;
-  try {
-    const out = await aiBusy('Drawing your diagram…', (signal, onText) => aiAsk(prompt, {signal, onText}));
-    if (out == null) return;
-    const j = aiJSON(out); dgAiAdd(dgAiClean(j.els || j), 'Drew it');
-  } catch (e){ toast(e.message || 'The AI didn’t answer', 'error'); }
-}
-async function dgAiVision(src, prompt, signal){
-  const r = await aiRoute(); if (!r || r.kind === 'claude-app') throw new Error('AI tracing needs your own Claude or Gemini key. Add one in Settings → AI assistant, or trace it by hand.');
-  const m = /^data:(image\/[a-z+]+);base64,(.*)$/i.exec(src || ''); if (!m) throw new Error('This picture can’t be sent. Import it from your computer first.');
-  if (r.kind === 'claude'){
-    const res = await fetch('https://api.anthropic.com/v1/messages', {method:'POST', signal, headers:{'content-type':'application/json', 'x-api-key':r.key, 'anthropic-version':'2023-06-01', 'anthropic-dangerous-direct-browser-access':'true'},
-      body:JSON.stringify({model:r.model, max_tokens:6000, messages:[{role:'user', content:[{type:'image', source:{type:'base64', media_type:m[1], data:m[2]}}, {type:'text', text:prompt}]}]})});
-    const dd = await res.json().catch(() => ({})); if (!res.ok) throw new Error((dd.error && dd.error.message) || 'Claude API error ' + res.status);
-    return (dd.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-  }
-  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(r.model)}:generateContent`, {method:'POST', signal, headers:{'content-type':'application/json', 'x-goog-api-key':r.key},
-    body:JSON.stringify({contents:[{role:'user', parts:[{inline_data:{mime_type:m[1], data:m[2]}}, {text:prompt}]}], generationConfig:{responseMimeType:'application/json', temperature:0.3}})});
-  const dd = await res.json().catch(() => ({})); if (!res.ok) throw new Error((dd.error && dd.error.message) || 'Gemini error ' + res.status);
-  return ((dd.candidates || [])[0]?.content?.parts || []).map(p => p.text || '').join('');
-}
-async function dgTraceAi(el){
-  const b = drawBox(el), prompt = `This picture is a physics diagram, sketch or photo. Redraw it as clean diagram parts in a ${Math.round(b.w)} by ${Math.round(b.h)} pixel box (the picture fills that box, top-left is 0,0). Keep the positions and sizes of what you see. Skip shading, shadows and background clutter.\n${DG_AI_PARTS}\nAnswer with JSON only: {"els":[ ...parts... ]}`;
-  try {
-    const out = await aiBusy('Tracing the picture…', signal => dgAiVision(el.src, prompt, signal));
-    if (out == null) return;
-    const els = dgAiClean((aiJSON(out) || {}).els || aiJSON(out), {x:b.x, y:b.y});
-    if (els.length){ el.op = 0.35; el.lock = true; el.traced = true; }
-    dgAiAdd(els, 'Traced it');
-  } catch (e){ toast(e.message || 'The AI didn’t answer', 'error'); }
 }
 
 /* ---------- 12. Play on the projector ---------- */
@@ -32308,7 +31884,6 @@ function dgToolsMenu(b){
     ...(has('vector') ? [{label:'Check the forces', icon:'forces', hint:'Are they balanced? What is the net force?', run:() => { DG.sel = d.els.filter(e => e.t === 'vector' && !e.hidden).map(e => e.id); S.ui.dgSec = Object.assign({}, S.ui.dgSec, {'Force check':true}); dgCanvas(); dgPanel(); const x = $('#dg-panel [data-sec="Force check"]'); if (x) x.scrollIntoView({block:'nearest'}); }}] : []),
     ...(has('battery') ? [{label:'Solve the circuit', icon:'bolt', hint:'Currents, voltages and meter readings', run:() => { DG.sel = []; S.ui.dgSec = Object.assign({}, S.ui.dgSec, {Circuit:true}); dgCanvas(); dgPanel(); const x = $('#dg-panel [data-sec="Circuit"]'); if (x) x.scrollIntoView({block:'nearest'}); }}] : []),
     '-',
-    ...(dgAiOn() ? [{label:'Describe it and AI draws it…', icon:'wand', hint:'Uses your AI assistant', run:dgAiDraw}] : []),
     {label:'Photo to diagram…', icon:'photo', hint:'Trace a photo or a hand sketch into clean parts', run:dgPhotoNew},
     '-',
     {label:'Play on the projector', icon:'play', hint:'The ball flies, waves move, the object slides', run:() => dgPlay()},
@@ -32367,7 +31942,6 @@ Object.assign(ACT, {
     if (d.els.some(e => e.t === 'meter' && /\d/.test(String(e.label || '')))) toast('Tip: the meters show their readings. Clear those labels if students should work them out.');
     S.bank.unshift(q); S.dirty = true; saveSoon(); toast(`Made “${q.title}” with ${dgPlural(asks.length, 'part')}`, 'success', {label:'Open it', run:() => dgOpenQuestion(q.id)}); },
   'dg-trace':() => { const el = dgSelEls()[0]; if (el && el.t === 'image') dgTraceStart(el); },
-  'dg-trace-ai':() => { const el = dgSelEls()[0]; if (el && el.t === 'image') dgTraceAi(el); },
   'dg-trace-done':() => { const d = dgCur(), el = dgSelEls()[0]; if (!el) return; d.els = d.els.filter(e => e !== el); DG.sel = []; DG.tool = 'select'; dgSketchFlush(); dgCommit(); dgToolbar(); dgCanvas(); dgPanel(); toast('Removed the picture. Your traced parts stay.'); },
   'dg-alt-auto':() => { const d = dgCur(); d.alt = ''; dgCommit(); dgPanel(); },
   'dg-alt-edit':() => { const d = dgCur(); d.alt = drawDescribe(d, null, 'key'); dgCommit(); dgPanel(); const t = $('#dg-panel [data-dd2="alt"]'); if (t){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); } },
@@ -32573,7 +32147,7 @@ async function csDrop(url, body){
 }
 
 /* ---------- the work that syncs ---------- */
-// Settings that belong to the teacher, not to one computer. AI keys, Drive, and this computer's own choices stay here.
+// Settings that belong to the teacher, not to one computer. Drive and this computer's own choices stay here.
 const CS_META = ['practiceSets', 'assignments', 'periods', 'siteUrl', 'unit', 'board', 'relayGroups', 'newDoc', 'mgNo', 'pvSaveTo', 'team', 'tbSeen', 'tbImg', 'dgSeeded', 'steels', 'gAsis', 'toured', 'startChosen', 'courses', 'courseUnits', 'perCourse', 'courseRef', 'courseNames', 'unitBy', 'homeCourse', 'drafts', 'draftId', 'teamSpace', 'topicSets', 'studentSite'];
 const CS_HEAT = ['url', 'use', 'min', 'v', 'fixed', 'rk', 'rkAt'];
 const CS_UNION = ['tbSeen', 'tbImg'], CS_MAX = ['dgSeeded', 'steels', 'gAsis'];

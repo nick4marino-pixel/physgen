@@ -741,7 +741,7 @@ function dgEditor(root){
       <div class="dge-prevw" title="See the labels and arrows with numbers from a question">${dgI('sparkle', 14)}<select class="dge-prev" aria-label="Show with numbers from a question" data-act-change="dg-prevq"><option value="">Labels as typed</option>${prevQs.map(q => `<option value="${esc(q.id)}"${q.id === DG.prevQ ? ' selected' : ''}>Numbers from: ${esc(q.title.slice(0, 44))}</option>`).join('')}</select>${DG.prevQ ? `<button class="dge-ib sm" data-act="dg-reroll" title="New numbers" aria-label="New numbers">${ico('dice', 16)}</button><button class="dge-ib sm" data-act="dg-strip" title="See 5 versions side by side" aria-label="See 5 versions side by side" aria-pressed="${!!DG.strip}">${dgI('layers', 16)}</button>` : ''}</div>
       ${dgLvlSelectHTML()}
       <button class="dge-btn" data-act="dg-forces" title="Add a set of forces in one step">${dgI('forces', 16)}<span class="dge-lab2"> Forces</span></button>
-      <button class="dge-btn" data-act="dg-tools" aria-haspopup="menu" title="Tidy, check forces, solve a circuit, AI drawing and more">${dgI('sparkle', 16)}<span class="dge-lab2"> Tools</span></button>
+      <button class="dge-btn" data-act="dg-tools" aria-haspopup="menu" title="Tidy, check forces, solve a circuit and more">${dgI('sparkle', 16)}<span class="dge-lab2"> Tools</span></button>
       ${tb('dg-play', 'play', 'Play on the projector: the ball flies, waves move')}
       <button class="dge-btn" data-act="dg-use" data-id="${esc(d.id)}" title="Use on a question" aria-label="Use on a question">${dgI('link', 16)}<span class="dge-lab"> Use on a question</span></button>
       ${tb('dg-dlmenu', 'download', 'Download')}${tb('dg-help', 'help', 'Keyboard shortcuts (?)')}

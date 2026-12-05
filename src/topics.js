@@ -1,5 +1,5 @@
 /* ---------- Topics inside a unit: the editor's topic chips, the bank's topic filter, select several and tag them,
-   the topics manager (add, rename, reorder, merge, delete) and topic suggestions (keywords, or AI the teacher confirms).
+   the topics manager (add, rename, reorder, merge, delete) and topic suggestions (keyword matches the teacher confirms).
    The data rules live in lessons.js (qTopics, topicsOf, topicTag, topicRename, ...). ---------- */
 let BSEL = null; // the bank's "select several" mode: a Set of question ids, or null when off
 const tpPlural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -52,45 +52,24 @@ async function bulkTopicDialog(on){
   afterBankChange(true); toast(n ? `${on ? 'Added' : 'Removed'} “${name}” ${on ? 'to' : 'from'} ${tpPlural(n, 'question')}` : `Nothing changed: ${on ? 'they all had' : 'none had'} “${name}”`, n ? 'success' : '');
 }
 
-/* --- suggestions: keyword matches, and AI when the teacher asks. Nothing changes until the teacher applies them. --- */
+/* --- suggestions: keyword matches. Nothing changes until the teacher applies them. --- */
 async function topicSuggestDialog(){
   let qs = BSEL && BSEL.size ? bselQs() : filteredBank().filter(q => !qTopics(q).length), note = '';
   if (!qs.length){ toast(BSEL && BSEL.size ? 'Select some questions first' : 'Every question shown already has a topic'); return; }
   if (qs.length > 400){ qs = qs.slice(0, 400); note = 'Showing the first 400.'; }
-  const sug = new Map(qs.map(q => [q.id, topicSuggest(q, S.bank, 3).map(t => ({t, ai:false}))])), off = new Set(); // off: boxes the teacher unticked, kept when AI adds more
+  const sug = new Map(qs.map(q => [q.id, topicSuggest(q, S.bank, 3).map(t => ({t, ai:false}))])), off = new Set(); // off: boxes the teacher unticked
   for (;;){
     const rows = qs.filter(q => (sug.get(q.id) || []).length);
     const body = `<p class="help mt-0">${BSEL && BSEL.size ? `For the ${tpPlural(qs.length, 'selected question')}` : `For the ${tpPlural(qs.length, 'question')} shown with no topic`}. Untick any you don’t want, then add. ${note}</p>
       ${rows.length ? `<div class="tps-list">${rows.map(q => `<div class="tps-row"><div class="tps-q"><b>${esc(q.title || 'Question')}</b> <span class="help">${esc(q.topic || 'General')}${qTopics(q).length ? ' · has ' + esc(qTopics(q).join(', ')) : ''}</span></div><div class="tp-row">${sug.get(q.id).map(x => `<label class="tog sm"><input type="checkbox" data-sq="${esc(q.id)}" value="${esc(x.t)}"${off.has(q.id + '|' + x.t) ? '' : ' checked'}><span>${esc(x.t)}${x.ai ? ' <span class="chip chip-ai">AI</span>' : ''}</span></label>`).join('')}</div></div>`).join('')}</div>`
-        : '<p class="m-0">No topic matched these questions’ words. Try AI, or add topics by hand.</p>'}`;
+        : '<p class="m-0">No topic matched these questions’ words. Add topics by hand.</p>'}`;
     const r = await modal({title:'Suggested topics', wide:true, body,
-      actions:[{label:'Cancel', value:null}, {label:'Ask AI too', kind:'ai-only', run:root => { off.clear(); $$('[data-sq]', root).forEach(c => { if (!c.checked) off.add(c.dataset.sq + '|' + c.value); }); return 'ai'; }}].concat(rows.length ? [{label:'Add ticked topics', kind:'primary', run:root => $$('[data-sq]', root).filter(c => c.checked).map(c => [c.dataset.sq, c.value])}] : [])});
+      actions:[{label:'Cancel', value:null}, ].concat(rows.length ? [{label:'Add ticked topics', kind:'primary', run:root => $$('[data-sq]', root).filter(c => c.checked).map(c => [c.dataset.sq, c.value])}] : [])});
     if (!r) return;
-    if (r === 'ai'){ const got = await topicAskAI(qs); if (got) got.forEach((L, id) => { const cur = sug.get(id) || []; L.forEach(t => { if (!cur.some(x => x.t === t)) cur.push({t, ai:true}); }); sug.set(id, cur); }); continue; }
     let n = 0; const byId = new Map(S.bank.map(q => [q.id, q]));
     r.forEach(([id, t]) => { const q = byId.get(id); if (q) n += topicTag([q], t, true); });
     afterBankChange(true); toast(n ? `Added ${tpPlural(n, 'topic')}` : 'Nothing added', n ? 'success' : ''); return;
   }
-}
-// Ask the AI for each question's topics from its unit's list. Only question text goes. Returns Map(id -> [topics]) or null.
-async function topicAskAI(qs){
-  const r0 = await aiReady(); if (!r0) return null;
-  const list = qs.slice(0, 60), units = unitsOf(list), lists = {}; units.forEach(u => { lists[u] = topicsOf(u, S.bank); });
-  if (!units.some(u => lists[u].length)){ toast('These units have no topics yet. Add some in Topics in each unit first.', 'error'); return null; }
-  const prompt = `You are helping a 10th-grade physics teacher sort exam questions into topics within each unit.
-Topics allowed for each unit (use only these exact names):
-${JSON.stringify(lists)}
-For each question, pick the one to three topics it really uses. A question can have more than one. Leave a question out if none fit.
-Questions:
-${JSON.stringify(list.map(q => ({id:q.id, unit:q.topic || 'General', title:q.title || '', text:qStemLine(q, 400)})))}
-Answer with ONLY a JSON object mapping each question id to an array of topic names, like {"id1":["Topic A"]}.`;
-  let out;
-  try { out = await aiBusy('Asking AI for topics…', async (signal, live) => aiJSON(await aiAsk(prompt, {signal, onText:x => live(x.text)}))); }
-  catch (e){ toast(e.message, 'error'); return null; }
-  if (!out || typeof out !== 'object') return null;
-  const m = new Map(); list.forEach(q => { const L = Array.isArray(out[q.id]) ? out[q.id].map(topicNorm).filter(t => (lists[q.topic || 'General'] || []).includes(t) && !qHasTopic(q, t)) : []; if (L.length) m.set(q.id, L); });
-  if (qs.length > 60) toast('AI looked at the first 60 questions. Run it again after adding these for more.');
-  return m;
 }
 
 /* --- the topics manager: one unit's topics in teaching order --- */

@@ -283,7 +283,7 @@ window.addEventListener('popstate', () => {
 let BANK_SIG = '';
 // Section tabs switch as the mouse goes down, not when it comes back up: it feels instant
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-act="ws"]'); if (!b || e.button !== 0 || e.pointerType === 'touch' || b.disabled) return; b._pd = Date.now(); setWs(b.dataset.ws); });
-function bankSig(){ try { const d = S.diagrams || []; return seedHash(JSON.stringify(S.bank)) + '|' + JSON.stringify([S.ui.selId, S.ui.search, S.ui.ftype, S.ui.ftopic, S.ui.ftpc, S.ui.flevel, S.ui.fuse, S.ui.qgroup, S.ui.qsort, S.ui.qcol, S.config.selected, S.config.levelSet, S.config.courseLevel, (S.history || []).length, S.meta.courses, S.meta.homeCourse, S.meta.courseUnits, S.meta.perCourse, (S.meta.ai || {}).provider, d.length, d.reduce((a, x) => String(x.updated || '') > a ? String(x.updated) : a, ''), S.ui.simple, COURSE_LEVELS.length]); } catch { return String(Math.random()); } }
+function bankSig(){ try { const d = S.diagrams || []; return seedHash(JSON.stringify(S.bank)) + '|' + JSON.stringify([S.ui.selId, S.ui.search, S.ui.ftype, S.ui.ftopic, S.ui.ftpc, S.ui.flevel, S.ui.fuse, S.ui.qgroup, S.ui.qsort, S.ui.qcol, S.config.selected, S.config.levelSet, S.config.courseLevel, (S.history || []).length, S.meta.courses, S.meta.homeCourse, S.meta.courseUnits, S.meta.perCourse, d.length, d.reduce((a, x) => String(x.updated || '') > a ? String(x.updated) : a, ''), S.ui.simple, COURSE_LEVELS.length]); } catch { return String(Math.random()); } }
 function setWs(ws){
   const prevWs = S.ui.ws; if (prevWs === 'bank' && ws !== 'bank' && !ED.q) BANK_SIG = bankSig();
   if (prevWs !== ws){ const el = $('#ws-' + ws); if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches){ el.classList.remove('ws-in'); void el.offsetWidth; el.classList.add('ws-in'); } }
@@ -494,7 +494,7 @@ function renderEditor(){
 function editorCardsHTML(q, inline){
   const topics = [...new Set(S.bank.map(x => x.topic).filter(Boolean))].sort(unitSort);
   const partPts = q.type === 'numerical' && q.parts.length && q.parts.every(p => p.points !== '' && p.points != null);
-  let h = inline ? basicsInlineHTML(q, topics, partPts) : `<div class="card"><div class="card-h"><span>Edit question</span><span class="flex gap-2"><button class="btn sm" data-act="q-retire" data-id="${esc(q.id)}" data-on="${q.retired ? 0 : 1}" title="Retired questions stay in the bank and keep their data, but new tests leave them out">${q.retired ? 'Bring back' : 'Retire'}</button><button class="btn sm ai-only" data-act="ai-fix" title="Fill in answers, add variables, write choices or explanations">${ico('sparkle', 15)} AI help</button><button class="btn sm" data-act="dup-q">Duplicate</button><button class="btn sm ghost del-ico" data-act="del-q" title="Delete this question" aria-label="Delete this question">${ico('trash', 16)}</button></span></div><div class="card-b grid gap-3">
+  let h = inline ? basicsInlineHTML(q, topics, partPts) : `<div class="card"><div class="card-h"><span>Edit question</span><span class="flex gap-2"><button class="btn sm" data-act="q-retire" data-id="${esc(q.id)}" data-on="${q.retired ? 0 : 1}" title="Retired questions stay in the bank and keep their data, but new tests leave them out">${q.retired ? 'Bring back' : 'Retire'}</button><button class="btn sm" data-act="dup-q">Duplicate</button><button class="btn sm ghost del-ico" data-act="del-q" title="Delete this question" aria-label="Delete this question">${ico('trash', 16)}</button></span></div><div class="card-b grid gap-3">
     ${q.draft ? `<div class="warn-box m-0 flex flex-wrap items-center gap-2"><span><b>Starter draft.</b> Check the numbers, wording and answer, then mark it reviewed.</span><button class="btn sm ml-auto" data-act="draft-ok" data-id="${esc(q.id)}">Mark reviewed</button></div>` : ''}
     ${(S.config.overrides || {})[q.id] ? '<div class="warn-box m-0"><b>The test you’re building uses its own edited copy of this question.</b> Changes here update the master question, not that test. Use “Update master” or “Undo test edits” on the test preview to sync them.</div>' : ''}
     ${q.retired ? '<div class="warn-box m-0"><b>Retired.</b> This question stays in your bank with all its data, but new tests leave it out.</div>' : ''}
@@ -2360,9 +2360,6 @@ const CMDS = [
   ['Paste phone scans', 'phone codes scan bubble', () => { setWs('grade'); phonePasteDialog(); }],
   ['Classes and rosters', 'roster students sis', () => ACT.rosters()],
   ['Browser storage', 'space full meter', () => storageDialog()],
-  ['Write questions with AI', 'ai claude gemini generate write new questions', () => aiWriteDialog()],
-  ['Improve this question with AI', 'ai claude gemini fix answer formula distractors', () => aiFixDialog()],
-  ['AI assistant settings', 'ai claude gemini api key', () => aiSetupDialog()],
   ['Questions by textbook chapter (Holt / Walker)', 'textbook holt walker pearson chapter question set', () => textbookDialog()],
   ['New homework set', 'homework problem set assignment practice', () => docNewDialog('homework')],
   ['Review sheet for this test', 'review study guide practice test', () => docReviewDialog()],
@@ -3225,7 +3222,7 @@ const HELP = {
     ['Variables', 'Type {m} in the question and add a variable named m with a range. Each version gets its own value. {=m*9.8} shows a calculated value; answer parts use the same math.'],
     ['Question types', 'Numerical, multiple choice, multiple select, true/false, ranking, matching, fill in the blank ([[word]] in the text), short answer and label-a-diagram.'],
     ['Heat levels and standards', 'Mild, medium and spicy let the generator balance difficulty. PA STEELS standards (like 3.2.9-12.I for Newton’s second law) power the mastery and coverage reports. Use the suggestions under the field, or Browse PA STEELS to search all 119 high-school standards.'],
-    ['Mild, medium and spicy versions', 'Open a question and click Make a milder version or Make a spicier version. PhysGen copies the problem and changes how much help it gives: the equation or your hint printed with it, whole numbers and fewer choices when milder; no hint, a what-if part and explanation lines when spicier. Each new version starts as a draft for you to check, and Rewrite with AI can rewrite a draft for its level. The versions stay linked, and each class level prints the one that fits it.'],
+    ['Mild, medium and spicy versions', 'Open a question and click Make a milder version or Make a spicier version. PhysGen copies the problem and changes how much help it gives: the equation or your hint printed with it, whole numbers and fewer choices when milder; no hint, a what-if part and explanation lines when spicier. Each new version starts as a draft for you to check. The versions stay linked, and each class level prints the one that fits it.'],
     ['Retire instead of delete', 'Retire keeps a question and its data but leaves it out of new tests.']]],
   gen:['Test generator', [
     ['Compare levels', 'Compare levels (above the preview) shows every question for every level in one grid. Tap a part letter to show or hide it, × to leave a question off a level, or a square to see that level’s printed question and give it a different one. Click the line under a level’s name to change its hints, work boxes and versions. Quick setup → Step the parts up gives each level more parts than the one before it.'],
@@ -3887,7 +3884,7 @@ function init(){
   $('#save-state').textContent = savedText();
   if (DB.moved) setTimeout(() => toast('PhysGen moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
   setTimeout(() => snapTake(), 2500);
-  applyAiVisibility();
+  if (S.meta.ai){ delete S.meta.ai; saveSoon(); } // AI features were removed (district policy): forget any saved AI key
   const upMsg = libUp ? `${libUp} PhysGen question${libUp === 1 ? '' : 's'} in your bank with worked solutions and fixes. Questions you edited keep your changes.` : '';
   if (partFix) setTimeout(() => toast(`Fixed ${partFix} PhysGen question${partFix === 1 ? '' : 's'} in your bank that had a part with no answer formula.`, 'success'), 1800);
   if (tbAdded && !firstRun) setTimeout(() => toast(`Added ${tbAdded} checked questions to your bank. Find them by unit in the Question bank.${upMsg ? ' Also updated ' + upMsg : ''}`, 'success'), 1200);

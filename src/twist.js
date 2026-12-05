@@ -3,8 +3,8 @@
    the direction flipped (wording and picture), push for pull, speeding up for slowing down, the charges' signs,
    a different unknown, or new objects. Each tweak is its own question in the bank that knows which question it
    tweaks (twistOf) and how (twist). Flipping left and right is done here, exactly. Many problems that come with PhysGen
-   also have exact tweaks built in (twlib.js: a different unknown, speeding up or slowing down...). The rest ask the AI
-   assistant and are checked before the teacher keeps them. */
+   also have exact tweaks built in (twlib.js: a different unknown, speeding up or slowing down...). PhysGen uses no AI:
+   a kind with no built-in tweak for a question isn't offered for it. */
 const TW_KINDS = {
   mirror:{name:'Flip left and right', short:'flipped', d:'Left and right swap in the wording, and the picture is mirrored. Answers stay the same size.'},
   push:{name:'Push instead of pull', short:'push/pull', d:'A pull becomes a push (or the other way), with the answers worked out again.', ai:true},
@@ -15,8 +15,6 @@ const TW_KINDS = {
   story:{name:'New objects, same physics', short:'new story', d:'A different everyday setting with the same physics and steps.', ai:true}
 };
 const TW_ORDER = ['mirror', 'push', 'speed', 'vert', 'charge', 'unknown', 'story'];
-// How the tweaks talk to the AI assistant (the same one Improve with AI uses)
-const TW_IO = {ask:(p, o) => aiAsk(p, o), route:() => aiRoute()};
 
 const twRoot = q => q && q.twistOf ? q.twistOf : q && q.id;
 const twOf = id => S.bank.filter(x => x.twistOf === id && !x.retired);
@@ -47,7 +45,7 @@ function twWalk(o, fn){
   if (!o || typeof o !== 'object') return o;
   const out = {}; Object.keys(o).forEach(k => { const v = o[k]; out[k] = typeof v === 'string' && TW_TEXT_KEYS.has(k) ? fn(v) : v && typeof v === 'object' ? twWalk(v, fn) : v; }); return out;
 }
-/* ----- built-in tweaks (twlib.js): exact, no AI needed ----- */
+/* ----- built-in tweaks (twlib.js): exact ----- */
 // The built-in tweaks the bank doesn't have yet, for a question that is still as it came with PhysGen (an edited copy gets none)
 // A built-in tweak the teacher deleted is remembered, so building for all periods doesn't quietly add it back. Asking for it
 // by name in Tweak this question (all) still offers it, and keeping it clears the note.
@@ -95,29 +93,7 @@ function twFits(q){
   return {fits:out, mirrorWhy:mb, lib};
 }
 
-/* ----- the AI assistant's tweaks ----- */
-function twPrompt(q, kind){
-  const send = twBase(q); delete send.id; delete send.twistOf; delete send.twist;
-  if (send.image && send.image.src && String(send.image.src).startsWith('data:')) send.image = Object.assign({}, send.image, {src:'(picture)'});
-  const pic = send.image && send.image.mode === 'drawing' ? `
-The question has a drawing in "image.drawing.els". Change it only as much as the tweak needs, so the picture matches the new wording. Elements: "vector" is an arrow at (x,y) with "len" and "ang" in degrees (0 = right, 90 = up on the screen); "rect" and "ellipse" are boxes; "text" is a label; "incline" has "flip"; keep every "id" and every other field.` : '';
-  return `You are helping a 10th-grade physics teacher make a tweaked version of one exam question, so students in another class period get the same skill with one change.
-The tweak: ${TW_KINDS[kind].name}. ${TW_KINDS[kind].d}
-Rules:
-- Keep the same type, the same number of parts in the same order, and the same points. Keep the difficulty the same.
-- Physics must be correct. Work out every answer formula ("expr") again for the new situation, using the variables the question has.
-- Keep variable names where they still make sense; change ranges only if the new situation needs it (for example so a speed stays positive).
-- Use the sign convention students learn: up and right are positive.
-- Keep the wording plain and short, like the original. Never copy textbook text.${pic}
-
-${aiFormat()}
-
-The question now:
-${JSON.stringify(send)}
-
-Answer with ONLY the full tweaked question as one JSON object, plus a field "changes" with one short sentence saying what you changed.`;
-}
-// Checks an AI tweak must pass before the teacher sees it
+// Checks a tweak must pass before the teacher sees it
 function twCheck(q0, nq){
   const out = [];
   if (nq.type !== q0.type) out.push('It changed the kind of question.');
@@ -131,17 +107,6 @@ function twCheck(q0, nq){
   }
   return [...new Set(out)];
 }
-async function twAI(q, kind, signal, live){
-  const raw = await TW_IO.ask(twPrompt(q, kind), {signal, onText:x => live && live(x.text || '')});
-  let out = aiJSON(raw); if (Array.isArray(out)) out = out[0];
-  if (!out || typeof out !== 'object' || !out.stem) throw new Error('The AI’s answer wasn’t a question.');
-  const changes = String(out.changes || '').slice(0, 300); delete out.changes;
-  let image = q.image;
-  if (q.image && q.image.mode === 'drawing' && out.image && out.image.drawing && Array.isArray(out.image.drawing.els)) image = Object.assign({}, q.image, {drawing:Object.assign({}, q.image.drawing, {els:out.image.drawing.els})});
-  const nq = normalizeQuestion(Object.assign(twBase(q), out, {id:uid(), image, topic:q.topic, standards:out.standards || q.standards, level:q.level, courseLevels:q.courseLevels, title:twTitle(out.title || q.title, kind), twistOf:twRoot(q), twist:kind, aiMade:true}));
-  return {q:nq, changes, flags:twCheck(q, nq)};
-}
-
 /* ----- seeing a tweak next to the original ----- */
 function twSideHTML(q, head){
   let inst; try { inst = instantiate(q, rngFor('tw', q.id), Object.assign({}, S.config, {period:''})); } catch (e){ return `<div class="lvt-col"><div class="err-box">${esc(e.message)}</div></div>`; }
@@ -155,7 +120,7 @@ function twSideHTML(q, head){
 async function twDialog(shown){
   const src = typeof selIdOf === 'function' ? selIdOf(shown) : shown, q0 = S.bank.find(x => x.id === src); if (!q0) return;
   const q = q0.twistOf ? S.bank.find(x => x.id === q0.twistOf) || q0 : q0, have = twOf(q.id), {fits, mirrorWhy, lib} = twFits(q);
-  const haveKinds = new Set(have.map(x => x.twist)), aiOn = !!(await TW_IO.route().catch(() => null));
+  const haveKinds = new Set(have.map(x => x.twist)), aiOn = false;
   const per = S.config.period && typeof perFind === 'function' && perFind(S.config.period) ? S.config.period : '';
   const fitSet = new Set(fits.map(f => f.k));
   const row = k => { const f = fits.find(x => x.k === k), K = TW_KINDS[k], built = lib.has(k), ai = K.ai && !built, dis = !f || (ai && !aiOn), why = !f ? (k === 'mirror' && mirrorWhy ? mirrorWhy : 'Doesn’t fit this question') : ai && !aiOn ? 'Needs the AI assistant (Settings)' : f.why;
@@ -165,8 +130,8 @@ async function twDialog(shown){
   const list = have.length ? `<div class="grid gap-1"><b>Tweaks you have</b>${have.map(x => `<div class="flex items-center gap-2 flex-wrap tw-have"><span class="flex-1">${esc(x.title)}</span>${per ? `<button class="btn sm" type="button" data-tw-use="${esc(x.id)}">Use for ${esc(per)}</button>` : ''}<button class="btn sm ghost" type="button" data-tw-see="${esc(x.id)}">See it</button></div>`).join('')}</div>` : '';
   const r = await modal({title:`Tweak “${q.title}”`, wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Each tweak is the same question with one change, so another period gets the same skill without the same answers. Build for all periods hands them out, a different one to each period.</p>
-    ${list}<div class="grid gap-2"><b>Make ${have.length ? 'more' : 'tweaks'}</b>${TW_ORDER.map(row).join('')}</div>
-    ${!aiOn ? '<p class="help m-0">The tweaks marked AI need the AI assistant. Set it up in Settings → AI assistant. Flipping left and right and the built-in tweaks never need it.</p>' : '<p class="help m-0">AI tweaks go to your AI assistant one at a time. PhysGen checks each one before you see it.</p>'}</div>`,
+    ${list}<div class="grid gap-2"><b>Make ${have.length ? 'more' : 'tweaks'}</b>${TW_ORDER.filter(k => !TW_KINDS[k].ai || lib.has(k)).map(row).join('')}</div>
+    <p class="help m-0">Flipping left and right works on most questions. Other tweaks show up when PhysGen has one built in for this question.</p></div>`,
     onOpen:root => { root.addEventListener('click', e => { const u = e.target.closest('[data-tw-use]'), s = e.target.closest('[data-tw-see]'); if (u || s){ root.dataset.pick = u ? 'use:' + u.dataset.twUse : 'see:' + s.dataset.twSee; $('.mbox [data-mi="0"]', root).click(); } }); },
     actions:[{label:'Close', value:null, run:root => root.dataset.pick || null}, {label:'Make them', kind:'primary', run:root => { const k = $$('[data-tw]:checked', root).map(x => x.dataset.tw); if (!k.length){ toast('Pick at least one tweak', 'error'); return false; } return {k}; }}]});
   if (!r) return;
@@ -177,9 +142,7 @@ async function twDialog(shown){
   for (const k of r.k){
     if (k === 'mirror'){ made.push({q:twMirror(q), changes:'Left and right swapped, and the picture mirrored.', flags:[]}); continue; }
     const x = twLibFor(q, true).find(y => y.e.k === k);
-    if (x){ const nq = twLibQ(q, x); made.push({q:nq, changes:`Built into PhysGen, no AI used. ${TW_KINDS[k].d}`, flags:twCheck(q, nq)}); continue; }
-    try { const out = await aiBusy(`Making “${TW_KINDS[k].name}”…`, (signal, live) => twAI(q, k, signal, live)); if (!out) break; made.push(out); }
-    catch (e){ toast(`${TW_KINDS[k].name}: ${e.message}`, 'error'); }
+    if (x){ const nq = twLibQ(q, x); made.push({q:nq, changes:`Built into PhysGen. ${TW_KINDS[k].d}`, flags:twCheck(q, nq)}); continue; }
   }
   if (made.length) return twReview(q, made, per, src);
 }
@@ -199,41 +162,3 @@ async function twReview(q, made, per, src){
 }
 ACT['tw-open'] = b => twDialog(b.dataset.id);
 
-/* ----- Make the missing tweaks for a whole test with the AI assistant, then look them over together ----- */
-// For each question the periods share: how many tweaks each course still needs (one per period after the first)
-function twNeeds(){
-  const B = perBuild(), Ps = B.Ps, out = new Map();
-  myCourses().forEach(k => { const Pk = Ps.filter(P => P.k === k); if (Pk.length < 2) return;
-    B.ids.forEach(sid => { const it = B.cols[Pk[0].p].get(sid); if (!it) return; const q = S.bank.find(x => x.id === it.id); if (!q) return;
-      const have = twOf(q.id).length + twLibFor(q).length + (!twMirrorBlock(q) && twFits(q).fits.some(f => f.k === 'mirror') && !twOf(q.id).some(x => x.twist === 'mirror') ? 1 : 0);
-      const need = Math.min(3, Pk.length - 1) - have; if (need > 0) out.set(q.id, Math.max(out.get(q.id) || 0, need)); }); });
-  return out;
-}
-async function twFillAI(){
-  const r0 = (await TW_IO.route().catch(() => null)) || await aiReady(); if (!r0) return 0;
-  const need = twNeeds(); if (!need.size){ toast('Every question already has a tweak for each period', 'success'); return 0; }
-  const made = [];
-  let i = 0;
-  for (const [id, n] of need){ i++; const q = S.bank.find(x => x.id === id); if (!q) continue;
-    const {fits, lib} = twFits(q), kinds = fits.map(f => f.k).filter(k => TW_KINDS[k].ai && !lib.has(k) && !twOf(id).some(x => x.twist === k)).slice(0, n);
-    for (const k of kinds){
-      let out; try { out = await aiBusy(`Tweaking question ${i} of ${need.size}: ${TW_KINDS[k].name.toLowerCase()}…`, (signal, live) => twAI(q, k, signal, live)); }
-      catch (e){ toast(`“${q.title}”: ${e.message}`, 'error'); continue; }
-      if (!out) return twBatchReview(made); // stopped: still show what's done
-      made.push(Object.assign(out, {q0:q}));
-    } }
-  return twBatchReview(made);
-}
-async function twBatchReview(made){
-  if (!made.length) return 0;
-  const body = made.map((m, i) => `<div class="grid gap-2"><div class="lvt">${twSideHTML(m.q0, 'Original')}${twSideHTML(m.q, TW_KINDS[m.q.twist].name)}</div>${m.changes ? `<p class="help m-0">${esc(m.changes)}</p>` : ''}${m.flags.length ? `<p class="m-0"><span class="imp-flag">Check before keeping: ${esc(m.flags.join(' · '))}</span></p>` : ''}<label class="tog"><input type="checkbox" data-tw-keep="${i}"${m.flags.length ? '' : ' checked'}><span>Keep this tweak</span></label></div>`).join('<hr class="tw-hr">');
-  const r = await modal({title:`${made.length} new tweak${made.length === 1 ? '' : 's'}, next to the originals`, wide:true, body:`<div class="grid gap-3"><p class="m-0">Read each one before you keep it. PhysGen checked the parts, points and answers; the physics is yours to check.</p>${body}</div>`,
-    actions:[{label:'Don’t keep any', value:null}, {label:'Keep the checked ones', kind:'primary', run:root => $$('[data-tw-keep]:checked', root).map(x => +x.dataset.twKeep)}]});
-  if (!r || !r.length) return 0;
-  r.forEach(i => { const m = made[i], at = S.bank.indexOf(m.q0); S.bank.splice(at + 1 + twOf(m.q0.id).length, 0, m.q); });
-  afterBankChange(true);
-  if ((S.config.perMode || '') === 'tweak'){ perAuto('tweak'); afterCfgChange(true); }
-  toast(`Kept ${r.length} tweak${r.length === 1 ? '' : 's'}${(S.config.perMode || '') === 'tweak' ? ', and handed them out to your periods' : ''}`, 'success');
-  return r.length;
-}
-ACT['tw-fill'] = () => { const x = $('#modal-root [data-mi="0"]'); if (x){ x.click(); setTimeout(twFillAI, 60); } else twFillAI(); };
