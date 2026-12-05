@@ -129,6 +129,84 @@ function pgWorkedHTML(it, topic){
   else if (!it.explanation && it.type !== 'numerical') h += `<p class="pr-sm m0">Compare the correct answer with yours, and look back at your notes on ${esc(topic || 'this topic')}.</p>`;
   return h;
 }
+/* ---------- Videos and concept notes (practice pages, the study hub and the teacher's preview) ----------
+   A video is {url, title, on}: on 'q' shows it with the problem, 'sol' after the problem is done (solved or answer shown).
+   YouTube plays in privacy-enhanced mode (youtube-nocookie.com), Google Drive in its /preview player and Vimeo with do-not-track on.
+   Nothing loads from those sites until the student presses Play. Any other https link opens in a new tab.
+   A concept note is {i, e, x, w, v} (see concepts.js); v is an optional video {url, title}. */
+function pgVideoParse(url){
+  let u; try { u = new URL(String(url || '').trim()); } catch { return null; }
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return null;
+  const h = u.hostname.toLowerCase().replace(/^(www|m)\./, '');
+  const tt = String(u.searchParams.get('t') || u.searchParams.get('start') || '').toLowerCase(), tm = tt.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/);
+  const start = tm ? (+tm[1] || 0) * 3600 + (+tm[2] || 0) * 60 + (+tm[3] || 0) : 0;
+  let id = '';
+  if (h === 'youtu.be') id = u.pathname.slice(1).split('/')[0];
+  else if (/^(youtube\.com|youtube-nocookie\.com|music\.youtube\.com)$/.test(h)){ if (u.pathname === '/watch') id = u.searchParams.get('v') || ''; else { const m = u.pathname.match(/^\/(?:embed|shorts|live|v)\/([\w-]{11})/); if (m) id = m[1]; } }
+  if (/^[\w-]{11}$/.test(id)) return {kind:'yt', id, start, src:`https://www.youtube-nocookie.com/embed/${id}?rel=0&autoplay=1&playsinline=1${start ? '&start=' + start : ''}`, open:`https://www.youtube.com/watch?v=${id}${start ? '&t=' + start + 's' : ''}`, site:'YouTube'};
+  if (h === 'drive.google.com' || h === 'docs.google.com'){ const m = u.pathname.match(/\/file\/d\/([\w-]{10,})/), fid = m ? m[1] : u.searchParams.get('id') || '';
+    if (/^[\w-]{10,}$/.test(fid)) return {kind:'drive', id:fid, src:`https://drive.google.com/file/d/${fid}/preview`, open:`https://drive.google.com/file/d/${fid}/view`, site:'Google Drive'}; }
+  if (h === 'vimeo.com' || h === 'player.vimeo.com'){ const m = u.pathname.match(/\/(?:video\/)?(\d{5,})/); if (m) return {kind:'vimeo', id:m[1], src:`https://player.vimeo.com/video/${m[1]}?dnt=1&autoplay=1`, open:`https://vimeo.com/${m[1]}`, site:'Vimeo'}; }
+  return {kind:'link', open:u.href, site:h};
+}
+// The videos of a question for one place ('q' with the problem, 'sol' with the solution), each with its parsed link
+function pgVideos(q, on){ return (Array.isArray(q && q.videos) ? q.videos : []).map((v, i) => Object.assign({}, v, {i, p:pgVideoParse(v && v.url)})).filter(v => v.p && (v.on === 'sol' ? 'sol' : 'q') === on); }
+const pgVidTitle = v => String((v && v.title) || '').trim() || (v && v.p && v.p.kind === 'link' ? 'Video' : 'Video on ' + ((v && v.p && v.p.site) || 'the web'));
+// A row of video buttons: Play opens the player (data-a="vplay"); a plain link opens in a new tab
+function pgVideoRowHTML(vs, label){
+  if (!vs.length) return '';
+  return `<div class="pr-vids" role="group" aria-label="${label}"><span class="pr-vids-l">${label}</span>${vs.map(v => v.p.kind === 'link'
+    ? `<a class="pr-vbtn" href="${esc(v.p.open)}" target="_blank" rel="noopener noreferrer">${pgPlayIco()}${esc(pgVidTitle(v))}<span class="pr-sr"> (opens in a new tab)</span></a>`
+    : `<button type="button" class="pr-vbtn" data-a="vplay" data-vi="${v.i}">${pgPlayIco()}${esc(pgVidTitle(v))}</button>`).join('')}</div>`;
+}
+function pgPlayIco(){ return '<svg class="pr-vico" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="currentColor" opacity=".14"/><path d="M10 8l6 4-6 4z" fill="currentColor"/></svg>'; }
+// A small dialog over the page (videos and concept notes). The page behind it is inert; Escape, the ✕ or a click outside closes it.
+function pgDialog(html, o){
+  o = o || {}; const back = document.activeElement, M = document.createElement('div'), behind = o.behind || null;
+  M.className = 'pr-modal pr-dmodal'; M.innerHTML = `<div class="pr-card pr-dcard${o.wide ? ' pr-dwide' : ''}" role="dialog" aria-modal="true" aria-labelledby="pr-dttl">${html}</div>`;
+  document.body.appendChild(M); if (behind) behind.inert = true; document.documentElement.classList.add('pr-lock');
+  const box = M.firstElementChild;
+  const close = () => { if (!M.isConnected) return; M.remove(); if (behind) behind.inert = false; if (!document.querySelector('.pr-modal')) document.documentElement.classList.remove('pr-lock'); if (back && back.isConnected) back.focus(); else if (o.refocus) o.refocus(); };
+  M.addEventListener('click', e => { if (e.target === M || e.target.closest('[data-dx=close]')) close(); else if (o.click) o.click(e, M, close); });
+  M.addEventListener('keydown', e => { if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(); return; }
+    if (e.key === 'Tab'){ const fs = [...box.querySelectorAll('button, a[href], iframe, input, select')].filter(x => !x.disabled && x.offsetParent); if (!fs.length) return; const a0 = fs[0], z = fs[fs.length - 1];
+      if (e.shiftKey && document.activeElement === a0){ e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z){ e.preventDefault(); a0.focus(); } } });
+  const t = M.querySelector('#pr-dttl'); if (t){ t.tabIndex = -1; t.focus(); }
+  return {M, close};
+}
+const pgDHead = (title, sub) => `<div class="pr-dhead"><div><h2 id="pr-dttl">${title}</h2>${sub ? `<p class="pr-sm m0">${sub}</p>` : ''}</div><button type="button" class="pr-bclose" data-dx="close" aria-label="Close" title="Close">✕</button></div>`;
+// The player for one video, in a 16:9 frame, with a link to open it on its own site
+function pgPlayerHTML(v){
+  const p = v.p, note = p.kind === 'drive' ? 'If it doesn’t play, sign in to your school Google account, or open it in Google Drive.' : p.kind === 'yt' ? 'If it doesn’t play here, your school may block YouTube. Open it on YouTube instead, or ask your teacher.' : '';
+  return `<div class="pr-vframe"><iframe src="${esc(p.src)}" title="${esc(pgVidTitle(v))}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" loading="eager"></iframe></div>
+    <p class="pr-sm m0 pr-vnote">${note ? esc(note) + ' ' : ''}<a href="${esc(p.open)}" target="_blank" rel="noopener noreferrer">Open on ${esc(p.site)}</a></p>`;
+}
+function pgPlayVideo(v, behind){ if (!v || !v.p) return; if (v.p.kind === 'link'){ window.open(v.p.open, '_blank', 'noopener'); return; } pgDialog(pgDHead(esc(pgVidTitle(v))) + pgPlayerHTML(v), {wide:true, behind}); }
+// Concept notes. The note for a topic: the teacher's own (data.cx), else the one that comes with PhysGen. {off:1} hides a built-in note.
+function pgConceptOf(t, cx){ const own = cx && Object.prototype.hasOwnProperty.call(cx, t) ? cx[t] : null; if (own) return own.off ? null : own; try { return typeof conceptLib === 'function' && conceptLib()[t] || null; } catch { return null; } }
+// Plain text with $math$: the math is typeset, the rest escaped, and X_y written as a subscript
+function pgCxText(s){ return String(s || '').split(/(\$[^$]+\$)/).map(t => /^\$[^$]+\$$/.test(t) ? (typeof texLatex === 'function' ? texLatex(t.slice(1, -1)) : esc(t.slice(1, -1))) : esc(t).replace(/([A-Za-zΔΣρμθωτ])_\{?([A-Za-z0-9]{1,6})\}?/g, '$1<sub>$2</sub>')).join(''); }
+function pgConceptHTML(t, c){
+  const eq = (c.e || []).filter(x => String(x).trim());
+  return `<article class="pr-cx" aria-label="${esc(t)}"><h3 class="pr-cx-t">${esc(t)}</h3>
+    ${c.i ? `<div class="pr-cx-s"><div class="pr-sub">The big idea</div><p>${pgCxText(c.i)}</p></div>` : ''}
+    ${eq.length ? `<div class="pr-cx-s"><div class="pr-sub">Key equations</div><ul class="pr-cx-eq">${eq.map(x => `<li>${typeof texLatex === 'function' ? texLatex(String(x)) : esc(x)}</li>`).join('')}</ul></div>` : ''}
+    ${c.x ? `<div class="pr-cx-s"><div class="pr-sub">Quick example</div><p>${pgCxText(c.x)}</p></div>` : ''}
+    ${c.w ? `<div class="pr-cx-s pr-cx-w"><div class="pr-sub">Watch out</div><p>${pgCxText(c.w)}</p></div>` : ''}
+    ${c.v && pgVideoParse(c.v.url) ? pgVideoRowHTML([{url:c.v.url, title:c.v.title, i:'cx', p:pgVideoParse(c.v.url)}], 'Video') : ''}</article>`;
+}
+// The concept dialog: tabs for the problem's topics (and, under "More in this unit", the unit's other topics)
+function pgOpenConcepts(topics, more, cx, behind, title){
+  const has = t => !!pgConceptOf(t, cx), main = topics.filter(has), rest = (more || []).filter(t => has(t) && !main.includes(t));
+  let sel = main[0] || rest[0]; if (!sel) return;
+  const tabs = () => `${main.length > 1 ? `<div class="pr-cx-tabs" role="group" aria-label="Topics in this problem">${main.map(t => `<button type="button" class="pr-chip" data-cx="${esc(t)}" aria-pressed="${t === sel}">${esc(t)}</button>`).join('')}</div>` : ''}`;
+  const moreHTML = () => rest.length ? `<details class="pr-cx-more"${main.includes(sel) ? '' : ' open'}><summary>More in this unit</summary><div class="pr-cx-tabs">${rest.map(t => `<button type="button" class="pr-chip" data-cx="${esc(t)}" aria-pressed="${t === sel}">${esc(t)}</button>`).join('')}</div></details>` : '';
+  const body = () => `${tabs()}<div class="pr-cx-body" aria-live="polite">${pgConceptHTML(sel, pgConceptOf(sel, cx))}</div>${moreHTML()}<p class="pr-sm m0 pr-cx-foot">Read it, then close it and try the problem on your own.</p>`;
+  const D = pgDialog(pgDHead('Concept notes', title ? esc(title) : '') + `<div class="pr-cx-wrap">${body()}</div>`, {behind, click:(e, M) => {
+    const b = e.target.closest('[data-cx]'); if (b){ sel = b.dataset.cx; M.querySelector('.pr-cx-wrap').innerHTML = body(); const nb = M.querySelector(`[data-cx="${CSS.escape(sel)}"]`); if (nb) nb.focus(); const sc = M.querySelector('.pr-cx-body'); if (sc) sc.scrollIntoView({block:'nearest'}); return; }
+    const v = e.target.closest('[data-a=vplay][data-vi=cx]'); if (v){ const c = pgConceptOf(sel, cx); if (c && c.v) pgPlayVideo({url:c.v.url, title:c.v.title || ('Video: ' + sel), p:pgVideoParse(c.v.url)}, M.firstElementChild); } }});
+  return D;
+}
 /*PRAC-HELPERS-END*/
 function practiceRun(data, root, hooks){
   const $ = (s, r = root) => r.querySelector(s), $$ = (s, r = root) => [...r.querySelectorAll(s)];
@@ -568,9 +646,15 @@ function practiceRun(data, root, hooks){
   const zoomOf = () => { try { return Math.max(0.85, Math.min(1.6, +localStorage.getItem('physgen-pr-z') || 1)); } catch { return 1; } };
   const zoomSet = z => { try { localStorage.setItem('physgen-pr-z', String(z)); } catch {} root.style.setProperty('--prz', String(z)); };
   root.style.setProperty('--prz', String(zoomOf()));
+  // Concept notes and videos: the problem's topics (sent with a practice file, else worked out from the built-in tags), the unit's topics,
+  // and the teacher's own notes (data.cx). O.cx and O.vids turn them off for a set.
+  const cxTopics = q => { const T = data.qt && data.qt[q.id]; if (Array.isArray(T)) return T; try { return typeof qTopics === 'function' ? qTopics(q) : []; } catch { return []; } };
+  const cxUnit = u => { const T = data.ut && data.ut[u]; if (Array.isArray(T)) return T; try { return typeof builtinUnitTopics === 'function' ? builtinUnitTopics()[u] || [] : []; } catch { return []; } };
+  const cxHas = q => O.cx !== false && cxTopics(q).concat(cxUnit(q.topic || 'General')).some(t => pgConceptOf(t, data.cx));
+  const vidsOf = (q, on) => O.vids === false ? [] : pgVideos(q, on);
   function toolsHTML(){
     const EQ = eqSheet();
-    return `<div class="pr-tools" role="toolbar" aria-label="Reading tools">${TTS ? `<button type="button" class="pr-tool" data-a="speak" aria-pressed="${speaking}">${speaking ? 'Stop reading' : 'Read aloud'}</button>` : ''}<span class="pr-tgrp" role="group" aria-label="Text size"><button type="button" class="pr-tool" data-a="zout" aria-label="A− smaller text">A−</button><button type="button" class="pr-tool" data-a="zin" aria-label="A+ bigger text">A+</button></span>${cur ? `<button type="button" class="pr-tool" data-a="sketch" aria-expanded="${!!(cur && cur.skOpen)}">Sketch pad</button>` : ''}${EQ.length ? `<button type="button" class="pr-tool" data-a="eqs" aria-expanded="${eqOpen}" aria-controls="pr-eqs">Equation sheet</button>` : ''}</div>${EQ.length && eqOpen ? `<div class="pr-eqs" id="pr-eqs">${EQ.map(b => `<div class="pr-eqb"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${typeof refLineHTML === 'function' ? refLineHTML(gText(l, gOf(cfg))) : refLine(gText(l, gOf(cfg)))}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}`;
+    return `<div class="pr-tools" role="toolbar" aria-label="Reading tools">${TTS ? `<button type="button" class="pr-tool" data-a="speak" aria-pressed="${speaking}">${speaking ? 'Stop reading' : 'Read aloud'}</button>` : ''}<span class="pr-tgrp" role="group" aria-label="Text size"><button type="button" class="pr-tool" data-a="zout" aria-label="A− smaller text">A−</button><button type="button" class="pr-tool" data-a="zin" aria-label="A+ bigger text">A+</button></span>${cur ? `<button type="button" class="pr-tool" data-a="sketch" aria-expanded="${!!(cur && cur.skOpen)}">Sketch pad</button>` : ''}${EQ.length ? `<button type="button" class="pr-tool" data-a="eqs" aria-expanded="${eqOpen}" aria-controls="pr-eqs">Equation sheet</button>` : ''}${cur && cxHas(cur.q) ? '<button type="button" class="pr-tool" data-a="cx" aria-haspopup="dialog">Concept notes</button>' : ''}</div>${EQ.length && eqOpen ? `<div class="pr-eqs" id="pr-eqs">${EQ.map(b => `<div class="pr-eqb"><h4>${esc(b.title)}</h4><ul>${b.lines.map(l => `<li>${typeof refLineHTML === 'function' ? refLineHTML(gText(l, gOf(cfg))) : refLine(gText(l, gOf(cfg)))}</li>`).join('')}</ul></div>`).join('')}</div>` : ''}`;
   }
   function speak(){
     if (!TTS) return; if (speaking){ speechSynthesis.cancel(); speaking = false; render(); return; }
@@ -940,10 +1024,12 @@ function practiceRun(data, root, hooks){
     root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() : ''}${toolsHTML()}<div class="pr-topic">${HUB.noChips ? 'Review' : esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
       <form class="pr-form${done || cur.sa ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done || cur.sa ? '' : `${HUB.sure && !cur.tries && !G() ? `<div class="pr-sure" role="group" aria-label="Before you check: how sure are you?"><span class="pr-sm">How sure are you?</span><button type="button" class="pr-chip" data-a="sure" data-v="y" aria-pressed="${cur.sure === 'y'}">Sure</button><button type="button" class="pr-chip" data-a="sure" data-v="n" aria-pressed="${cur.sure === 'n'}">Not sure</button></div>` : ''}<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) && it.parts.length > 1 ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
       ${sketchHTML()}
+      ${pgVideoRowHTML(vidsOf(cur.q, 'q'), done ? 'Videos' : 'Stuck? Watch')}
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${wwHTML()}${cur.solved ? seHTML() : ''}${lad ? ldHTML() : ''}
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
+      ${done ? pgVideoRowHTML(vidsOf(cur.q, 'sol'), 'Watch the solution') : ''}
       ${done ? mkHTML() : ''}
       ${done ? rateHTML() : ''}
       ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
@@ -1141,6 +1227,8 @@ function practiceRun(data, root, hooks){
     else if (a === 'eqins'){ const inp = $('.pr-eqin'); if (inp){ const s0 = inp.selectionStart ?? inp.value.length, s1 = inp.selectionEnd ?? s0, t = b.dataset.s; inp.value = inp.value.slice(0, s0) + t + inp.value.slice(s1); inp.focus(); inp.setSelectionRange(s0 + t.length, s0 + t.length); cur.eqv = inp.value; } }
     else if (a === 'zin' || a === 'zout'){ zoomSet(Math.max(0.85, Math.min(1.6, Math.round((zoomOf() + (a === 'zin' ? 0.1 : -0.1)) * 100) / 100))); }
     else if (a === 'eqs'){ eqOpen = !eqOpen; snap(); render(); const e2 = $('[data-a=eqs]'); if (e2) e2.focus(); }
+    else if (a === 'cx' && cur){ snap(); pgOpenConcepts(cxTopics(cur.q), cxUnit(cur.q.topic || 'General'), data.cx, root, cur.q.topic || ''); }
+    else if (a === 'vplay' && cur){ const v = (Array.isArray(cur.q.videos) ? cur.q.videos : [])[+b.dataset.vi]; if (v) pgPlayVideo(Object.assign({}, v, {p:pgVideoParse(v.url)}), root); }
     else if (a === 'rkup' || a === 'rkdn'){ rankMove(b.dataset.l, a === 'rkup' ? -1 : 1); }
     else if (a === 'saok' || a === 'sano'){ shortDone(a === 'saok'); }
     else if (a === 'cert'){ view = 'cert'; render(); window.scrollTo(0, 0); }
@@ -1606,7 +1694,7 @@ function classRun(m, root){
       opts = Object.assign({}, opts, {attempts:1, hints:'off', example:false, reveal:'auto', skips:-1, skip:true, redo:false}); extra = {mode:'set'}; }
     // the help ladder: in an assigned set, step 5 or later gives up first-try credit; a correction always has it
     if (kind !== 'wu') opts.ladder = kind === 'fx' ? 'study' : opts.ladder === false || opts.ladder === 'off' ? 'off' : kind === 'as' ? 'assign' : 'study';
-    const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:false, opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd}, extra);
+    const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:false, opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd, cx:m.cx, ut:m.ut, qt:m.qt}, extra);
     const tcode = kind === 'topic' || kind === 'ft' ? code : '', slotT = qid => { const rd = kind === 'rv' && rdToday(), x = rd && rd.list.find(y => y.q === qid); return x ? x.t : ''; };
     view = 'run'; root.innerHTML = '';
     if (kind === 'rv'){ const nu = new Set(qs.map(q => unitOf(slotT(q.id)))).size, nt = new Set(qs.map(q => slotT(q.id))).size; root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Review today:</b> ${plural(qs.length, 'problem')} with new numbers${nt > 1 ? `, from ${plural(nt, 'topic')}${nu > 1 ? ` in ${nu} units` : ''}, mixed` : ''}. ${nt > 1 ? 'Mixing topics helps you pick the right idea on a test.' : 'Remembering the method on a new day is what makes it stick.'} Before each one, tap Sure or Not sure.</p>`); }
@@ -2175,6 +2263,22 @@ function classRun(m, root){
   const tw = setInterval(() => { if (!root.isConnected){ clearInterval(tw); return; } if (view !== 'run'){ const c = !PV && closedNow(), shown = !!$('.hb-closed'); if (c !== shown) render(); } else if (view === 'run' && !PV && closedNow()){ view = 'hub'; sub = null; render(); } }, 30000);
   render();
 }
+// Videos and concept notes (pgVideoRowHTML, pgDialog, pgConceptHTML). Part of PRACTICE_CSS; the teacher's app adds PG_MEDIA_BASE too.
+const PG_MEDIA_CSS = `.pr-vids{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0}.pr-vids-l{font:600 13px Inter,system-ui,sans-serif;color:#4a5263;margin-right:2px}
+.pr-vbtn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px 6px 10px;border:1.5px solid #c9d4ee;border-radius:99px;background:#f5f8ff;color:#173aa8;font:600 14px Inter,system-ui,sans-serif;cursor:pointer;text-decoration:none;max-width:100%}
+.pr-vbtn:hover{background:#e8eefc;border-color:#1f4fd8}.pr-vbtn:focus-visible{outline:3px solid #b9cbff;outline-offset:2px}.pr-vico{flex:none}
+.pr-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.pr-modal.pr-dmodal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;align-items:center;justify-items:center;padding:16px;z-index:60;overflow-y:auto;overscroll-behavior:contain}
+.pr-dmodal .pr-card.pr-dcard{max-width:640px;width:100%;max-height:calc(100dvh - 32px);overflow-y:auto;gap:12px;zoom:1}.pr-dmodal .pr-card.pr-dwide{max-width:900px}
+.pr-dhead{display:flex;align-items:flex-start;gap:10px}.pr-dhead>div{flex:1;min-width:0}.pr-dhead h2{font:650 20px Inter,system-ui,sans-serif;margin:0}.pr-dhead h2:focus{outline:none}
+.pr-vframe{position:relative;width:100%;aspect-ratio:16/9;background:#0b0d12;border-radius:12px;overflow:hidden}.pr-vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.pr-vnote a,.pr-cx a{color:#1f4fd8}
+.pr-cx-wrap{display:grid;gap:12px}.pr-cx-tabs{display:flex;flex-wrap:wrap;gap:6px}.pr-cx{display:grid;gap:10px}.pr-cx .pr-cx-t{font:650 18px Inter,system-ui,sans-serif;margin:0;padding:0;letter-spacing:0;color:#14161b}
+.pr-cx-s p{margin:2px 0 0;font:16px/1.5 Inter,system-ui,sans-serif;color:#1d222c}.pr-cx-eq{list-style:none;margin:4px 0 0;padding:10px 14px;display:grid;gap:8px;background:#f6f8fc;border:1px solid #e3e8f2;border-radius:10px;font-size:17px}
+.pr-cx-w{border-left:4px solid #e8a33d;background:#fff9ef;padding:8px 12px;border-radius:0 10px 10px 0}.pr-cx-more summary{cursor:pointer;font:600 14px Inter,system-ui,sans-serif;color:#1f4fd8;padding:4px 0}.pr-cx-more .pr-cx-tabs{margin-top:6px}
+@media (max-width:560px){.pr-modal.pr-dmodal{padding:0;align-items:stretch}.pr-dmodal .pr-card.pr-dcard{max-height:100dvh;border-radius:0;border:0}}
+@media print{.pr-vids{display:none}}
+`;
 const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter,system-ui,sans-serif;color:#14161b}
 /* The app's own desktop layout keeps its page from scrolling (each panel scrolls instead). A practice page is one long page, so it always scrolls, on every screen. */
 html:has(> body.pr-body){height:auto!important;overflow-y:auto!important}
@@ -2324,7 +2428,7 @@ html.pr-lock:has(> body.pr-body){overflow:hidden!important}
 .pr-sure{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.pr-sure .pr-sm{margin-right:2px}
 .pr-mkc{display:flex;flex-wrap:wrap;gap:6px}.pr-mkc .pr-chip{min-height:40px}.pr-mkc .pr-chip.pr-sug{border-style:dashed;border-color:#5b6fd6}
 .pr-cal{display:block;margin-top:4px;font-size:14px;color:#3b4252}
-`;
+${PG_MEDIA_CSS}`;
 // The study hub's own look (classRun). It sits on top of the practice page's styles.
 const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-pv{background:#fff4e0;border:1px solid #f1d27a;border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:14px}
@@ -2595,7 +2699,7 @@ function practiceData(qs, o){
     return c;
   });
   if (o.forLink) o.big = big;
-  const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', ...(o.rt && o.rate === false ? {rate:false} : {}), ...(o.flag === false ? {flag:false} : {}), ...(o.rt && o.live ? {live:true} : {}), ...(o.rt && o.live && Array.isArray(o.per) && o.per.length ? {per:o.per} : {}), preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {}), ...(o.pts ? {pts:o.pts} : {}), ...((o.opts || {}).eqs === false ? {} : pracRefData(qs, o))};
+  const d = {v:1, g:S.config.g === 'asis' ? '' : S.config.g, id:o.id, title:o.title, mastery:o.mastery, mode:o.mode || '', level:o.level || '', assign:o.assign || null, group:o.group !== false, opts:o.opts || null, rt:o.rt || '', ...(o.rt && o.rate === false ? {rate:false} : {}), ...(o.flag === false ? {flag:false} : {}), ...(o.rt && o.live ? {live:true} : {}), ...(o.rt && o.live && Array.isArray(o.per) && o.per.length ? {per:o.per} : {}), preview:{font:(S.config.preview || {}).font, accent:(S.config.preview || {}).accent}, items, ...(refs ? {r:refs} : {}), ...(o.pts ? {pts:o.pts} : {}), ...((o.opts || {}).eqs === false ? {} : pracRefData(qs, o)), ...((o.opts || {}).cx === false || typeof pracConceptData !== 'function' ? {} : pracConceptData(qs, !o.forLink))};
   return o.forLink ? pracSlim(d) : d;
 }
 async function packPractice(obj){
@@ -2667,6 +2771,8 @@ async function practiceDialog(units, edit){
         <label class="tog"><input type="checkbox" id="pp-lad"><span>Step-by-step help on calculations <span class="help">Instead of the hint and the worked example: pick the unknown, list the givens, pick the big idea, check an equation, check a middle number, then a worked example with other numbers. In an assignment, steps 1–4 are free and step 5 on gives up first-try credit. Otherwise only the worked example (step 6) does.</span></span></label>
         <label class="tog"><input type="checkbox" id="pp-redo"><span>A missed problem comes back until it’s right twice</span></label>
         <label class="tog"><input type="checkbox" id="pp-eqs" checked><span>Students can open an equation sheet <span class="help">Each period sees its course’s sheet.</span></span></label>
+        <label class="tog"><input type="checkbox" id="pp-cx" checked><span>Students can open concept notes <span class="help">A short explainer for each problem’s topic. Edit them from a question’s Videos and concept notes card.</span></span></label>
+        <label class="tog"><input type="checkbox" id="pp-vids" checked><span>Show the videos you added to problems</span></label>
         ${F2('Copying a problem', `<select class="inp" id="pp-ai" title="What happens when a student copies a problem, for example to paste it into an AI chatbot"><option value="decoy" selected>Copies get different numbers</option><option value="block">Blocked</option><option value="off">Allowed</option></select>`)}
         ${F2('Skips allowed', `<select class="inp" id="pp-skip" title="How many problems a student can skip without solving them">${[[-1, 'Unlimited'], [0, 'None'], [1, '1 skip'], [2, '2 skips'], [3, '3 skips'], [5, '5 skips'], [10, '10 skips']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
       </div>
@@ -2691,7 +2797,7 @@ async function practiceDialog(units, edit){
       if (!PP.final.length){ toast(src === 'units' && !ts.length && !PP.added.length ? 'Pick at least one unit, or search to add problems' : !kinds.length && !PP.added.length ? 'Pick at least one kind of question' : 'The set has no problems. Include at least one.', 'error'); return false; }
       const on = $('#pp-on', root).checked;
       const ex = +$('#pp-ex', root).value;
-      const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value, aiGuard:$('#pp-ai', root).value, redo:$('#pp-redo', root).checked, eqStep:$('#pp-eqst', root).checked, eqs:$('#pp-eqs', root).checked, v:2}; if ($('#pp-lad', root).checked && opts.hints !== 'off') opts.ladder = true;
+      const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value, aiGuard:$('#pp-ai', root).value, redo:$('#pp-redo', root).checked, eqStep:$('#pp-eqst', root).checked, eqs:$('#pp-eqs', root).checked, v:2}; if (!$('#pp-cx', root).checked) opts.cx = false; if (!$('#pp-vids', root).checked) opts.vids = false; if ($('#pp-lad', root).checked && opts.hints !== 'off') opts.ladder = true;
       opts.skip = opts.skips !== 0;
       if (opts.reveal === 'never' && opts.attempts > 0) opts.reveal = 'auto';
       const rate = !!($('#pp-rt', root) && $('#pp-rt', root).checked), flag = $('#pp-fl', root).checked, live = !!($('#pp-live', root) && $('#pp-live', root).checked);
@@ -2703,7 +2809,7 @@ async function practiceDialog(units, edit){
       const delB = $('#pp-del', root); if (delB && edit) delB.onclick = () => { PP.pick = '__del:' + edit.sid; const hs = $$('.mact .btn.hidden', root); hs[hs.length - 1].click(); };
       if (edit){ const o = edit.opts || {}, v = (sel, val) => { const el = $(sel, root); if (el && val != null && [...el.options].some(x => x.value === String(val))) el.value = String(val); };
         v('#pp-l', edit.level || ''); v('#pp-att', o.attempts); v('#pp-hint', o.hints); v('#pp-ex', o.example === false ? 0 : o.exampleAfter); v('#pp-rev', o.reveal); v('#pp-reva', o.revealAfter); v('#pp-ord', o.order); v('#pp-ai', o.aiGuard); v('#pp-skip', o.skips);
-        $('#pp-skip', root).dataset.touched = '1'; $('#pp-hc', root).checked = o.hintCost !== false; $('#pp-redo', root).checked = !!o.redo; $('#pp-eqst', root).checked = o.eqStep !== false; $('#pp-eqs', root).checked = o.eqs !== false; $('#pp-lad', root).checked = !!o.ladder;
+        $('#pp-skip', root).dataset.touched = '1'; $('#pp-hc', root).checked = o.hintCost !== false; $('#pp-redo', root).checked = !!o.redo; $('#pp-eqst', root).checked = o.eqStep !== false; $('#pp-eqs', root).checked = o.eqs !== false; $('#pp-cx', root).checked = o.cx !== false; $('#pp-vids', root).checked = o.vids !== false; $('#pp-lad', root).checked = !!o.ladder;
         (edit.mode === 'set' ? $('#pp-set', root) : $('#pp-on', root)).checked = true;
         if (edit.assign){ v('#pp-goal', edit.assign.goal); $('#pp-n', root).value = edit.assign.n || 10; $('#pp-first', root).checked = !!edit.assign.firstTry; $('#pp-due', root).value = edit.assign.due || ''; }
         $('#pp-grp', root).checked = edit.group !== false; if ($('#pp-rt', root)) $('#pp-rt', root).checked = !!edit.rt; $('#pp-fl', root).checked = edit.flag !== false; if ($('#pp-live', root)) $('#pp-live', root).checked = edit.live !== false; if ($('#pp-per', root) && Array.isArray(edit.per) && edit.per.length) $('#pp-per', root).value = edit.per.join(', ');
