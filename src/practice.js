@@ -1207,6 +1207,25 @@ function practiceRun(data, root, hooks){
    m is the class settings (resolved): u = [[unit, [[topic, code, open from, open until, [item indexes]]…]]…], items, opts,
    pp = the course's periods, tw = {period:[from, to]} test windows, rep = progress goes to the teacher's sheet, pv = teacher preview.
    Everything the student does stays in this browser (localStorage), except topic progress when the teacher turned reporting on. */
+// Habit milestones: earned for how a student studies, never for scores. The hub shows them only to the student; the teacher's
+// Student site view lists one student's only when that student ticked “show my teacher” on a handed-in file.
+const HUB_MS = [
+    ['plan', 'Planned a session and looked back', 'Planning, then checking how it went, helps you study smarter next time.', 'Make a plan at the start, do some work, then say how it went.'],
+    ['rv1', 'First spaced review', 'Remembering on a new day is what makes it last.', 'Do a problem in Review today.'],
+    ['wk3', 'Studied on 3 days in one week', 'Short sessions on different days beat one long cram.', 'Try 3 or more problems on 3 different days in a week.'],
+    ['back', 'Came back to a missed problem and got it right', 'Fixing a miss on a later day is one of the best ways to learn.', 'On a later day, get a problem you missed right on the first try.'],
+    ['less', 'Used less help on a topic', 'Doing more of the thinking yourself gets you ready for the test.', 'On a later day, get problems in a topic right with fewer help steps.'],
+    ['nm10', 'Named your mistake 10 times', 'Naming a mistake helps you catch it next time.', 'After a miss, tap what kind of mistake it was.'],
+    ['pt1', 'Guessed your practice test score within 1', 'Knowing what you know shows you what to study next.', 'Guess your score before a practice test, answer at least 3, and get at least 1 right.'],
+    ['early', 'Finished an assigned set early', 'Finishing before the last day leaves time to review.', 'Finish an assigned set before the day it’s due.']];
+// A study hub record's signature (classRun signs each save with it; the teacher's Student site view checks handed-in progress files with it).
+// sid is the class id (with "pv" in front for a preview). Parts are only signed once they exist, so older records still check.
+function hubSig(sid, o){
+  const has = x => !!x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length > 0;
+  const plAny = Array.isArray(o.pl) && o.pl.length > 0 || has(o.ms) || has(o.pq), acAny = has(o.ac), rvAny = [o.rv, o.tr, o.mk].some(x => Array.isArray(x) && x.length);
+  const snAny = has(o.sn), ptAny = Array.isArray(o.pt) && o.pt.length > 0 || has(o.sg);
+  return pgCertCode(sid, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny || o.rd ? [snAny ? o.sn : {}, o.rd || null] : []).concat(ptAny ? [o.pt || [], o.sg || {}] : []).concat(acAny ? [o.ac] : []).concat(plAny ? [o.pl || [], o.ms || {}, o.pq || {}] : [])), 0);
+}
 function classRun(m, root){
   const $ = (s, r = root) => r.querySelector(s), $$ = (s, r = root) => [...r.querySelectorAll(s)];
   const PV = !!m.pv, ID = String(m.id || 'class').replace(/[^\w-]/g, '').slice(0, 24) || 'class', SID = (PV ? 'pv' : '') + ID;
@@ -1244,12 +1263,7 @@ function classRun(m, root){
   const myAs = () => AS.filter(a => asDue(a));
   const topicOfQ = id => (openT().find(t => t.qs.some(q => q.id === id)) || allT.find(t => t.qs.some(q => q.id === id)) || {}).code || '';
   // This student's hub record, signed like practice progress so an edited one is caught
-  const sigH = o => pgCertCode(SID, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny(o) ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny(o) || o.rd ? [snAny(o) ? o.sn : {}, o.rd || null] : []).concat(ptAny(o) ? [o.pt || [], o.sg || {}] : []).concat(acAny(o) ? [o.ac] : []).concat(plAny(o) ? [o.pl || [], o.ms || {}, o.pq || {}] : [])), 0);
-  const plAny = o => Array.isArray(o.pl) && o.pl.length > 0 || ['ms', 'pq'].some(k => !!o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && Object.keys(o[k]).length > 0);
-  const acAny = o => !!o.ac && typeof o.ac === 'object' && !Array.isArray(o.ac) && Object.keys(o.ac).length > 0;
-  const rvAny = o => [o.rv, o.tr, o.mk].some(x => Array.isArray(x) && x.length);
-  const snAny = o => !!o.sn && typeof o.sn === 'object' && !Array.isArray(o.sn) && Object.keys(o.sn).length > 0;
-  const ptAny = o => Array.isArray(o.pt) && o.pt.length > 0 || !!o.sg && typeof o.sg === 'object' && !Array.isArray(o.sg) && Object.keys(o.sg).length > 0;
+  const sigH = o => hubSig(SID, o);
   let H, note = '';
   function load(){ try { const o = JSON.parse(localStorage.getItem(HKEY) || '{}'); if (o && o.sig && o.sig !== sigH(o)){ note = 'Your saved study record was changed outside this page, so it was reset.'; return {per:o.per, name:o.name, perLog:o.perLog}; } return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
   const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex', 'rv', 'tr', 'mk', 'pt', 'pl'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); ['sn', 'sg', 'ac', 'ms', 'pq'].forEach(k => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); return o; };
@@ -1367,7 +1381,7 @@ function classRun(m, root){
   const privacy = () => REP ? 'Your teacher sees your first name, last initial, period and how many problems you have done in each topic. Your answers, warm-ups and study habits stay on this device.' : 'Everything you do here stays on this device. Nothing is sent to your teacher or anyone else.';
   const head = (sub2) => `<header class="pr-head hb-head"><div class="pr-hrow"><h1>${esc(m.title || 'Physics study hub')}</h1>${H.per && PERS.includes(H.per) ? `<span class="pr-who">${esc(perLabel(H.per))}${REP && H.name ? ' · ' + esc(H.name) : ''}</span>` : ''}</div>${m.cn ? `<div class="pr-sm">${esc(m.cn)}</div>` : ''}${sub2 || ''}</header>`;
   const pvBar = () => PV ? '<div class="hb-pv" role="note"><b>Preview.</b> This is what students see. Your clicks here are saved only in this browser, apart from students’ progress.</div>' : '';
-  const foot = () => `<footer class="pr-foot pr-sm hb-foot"><div><button class="pr-link" data-h="savefile">Save my progress to a file</button> · <button class="pr-link" data-h="loadfile">Load a progress file</button><input type="file" class="hb-file" hidden></div><div>Progress saves on this device. To use another device, save a file (you can keep it in Google Drive) and load it there.</div><div class="hb-priv">${esc(privacy())}</div><div class="pr-made">Made with PhysGen</div></footer>`;
+  const foot = () => `<footer class="pr-foot pr-sm hb-foot"><div><button class="pr-link" data-h="savefile">Save my progress to a file</button> · <button class="pr-link" data-h="loadfile">Load a progress file</button> · <button class="pr-link" data-h="handin">Hand in my progress</button><input type="file" class="hb-file" hidden></div><div>Progress saves on this device. To use another device, save a file (you can keep it in Google Drive) and load it there.</div><div class="hb-priv">${esc(privacy())}</div><div class="pr-made">Made with PhysGen</div></footer>`;
   const back = label => `<div><button type="button" class="pr-btn pr-hubback" data-h="hub">← ${esc(label || 'Back to hub')}</button></div>`;
   const bar = (n, of) => `<span class="hb-bar" role="img" aria-label="${n} of ${of} done"><span style="width:${of ? Math.round(n / of * 100) : 0}%"></span></span>`;
   // ---- First visit: period, and name only when the teacher's sheet gets progress ----
@@ -1951,15 +1965,7 @@ function classRun(m, root){
       <div class="pr-acts">${st.up ? '<button type="button" class="pr-btn" data-h="plnot">Keep going</button>' : ''}<button type="button" class="pr-btn" data-h="plskiprf">Skip</button></div></section>`;
   }
   // ---- Habit milestones: earned for how you study, never for scores; each once, and only you see them ----
-  const MS = [
-    ['plan', 'Planned a session and looked back', 'Planning, then checking how it went, helps you study smarter next time.', 'Make a plan at the start, do some work, then say how it went.'],
-    ['rv1', 'First spaced review', 'Remembering on a new day is what makes it last.', 'Do a problem in Review today.'],
-    ['wk3', 'Studied on 3 days in one week', 'Short sessions on different days beat one long cram.', 'Try 3 or more problems on 3 different days in a week.'],
-    ['back', 'Came back to a missed problem and got it right', 'Fixing a miss on a later day is one of the best ways to learn.', 'On a later day, get a problem you missed right on the first try.'],
-    ['less', 'Used less help on a topic', 'Doing more of the thinking yourself gets you ready for the test.', 'On a later day, get problems in a topic right with fewer help steps.'],
-    ['nm10', 'Named your mistake 10 times', 'Naming a mistake helps you catch it next time.', 'After a miss, tap what kind of mistake it was.'],
-    ['pt1', 'Guessed your practice test score within 1', 'Knowing what you know shows you what to study next.', 'Guess your score before a practice test, answer at least 3, and get at least 1 right.'],
-    ['early', 'Finished an assigned set early', 'Finishing before the last day leaves time to review.', 'Finish an assigned set before the day it’s due.']];
+  const MS = HUB_MS;
   function msHas(){
     const A = H.att.filter(tried()), g = {};   // skips and blank test answers never count
     g.rv1 = A.some(a => a.rv);
@@ -2035,7 +2041,7 @@ function classRun(m, root){
     if (view !== 'hub') msFresh = [];
     else { let ch = plTidy(); const sn = Array.isArray(H.pq.sn) ? H.pq.sn : [], nw = MS.map(x => x[0]).filter(k => +H.ms[k] > 0 && !sn.includes(k)); if (nw.length){ msFresh = msFresh.concat(nw.filter(k => !msFresh.includes(k))); H.pq.sn = sn.concat(nw); ch = true; } if (ch) save(); }
     if (myAs().filter(asCheck).length) save();
-    root.innerHTML = view === 'ascert' ? asCertHTML() : view === 'progress' ? progressHTML() : view === 'myhabits' ? myHabitsHTML() : view === 'howto' ? howtoHTML() : view === 'missed' ? missedHTML() : view === 'pt' && unitAt(ptU) ? ptIntroHTML() : view === 'ptrun' ? ptRunHTML() : view === 'ptres' ? ptResHTML() : view === 'sg' && unitAt(sgU) ? sgHTML() : hubHTML();
+    root.innerHTML = view === 'ascert' ? asCertHTML() : view === 'handin' ? handinHTML() : view === 'progress' ? progressHTML() : view === 'myhabits' ? myHabitsHTML() : view === 'howto' ? howtoHTML() : view === 'missed' ? missedHTML() : view === 'pt' && unitAt(ptU) ? ptIntroHTML() : view === 'ptrun' ? ptRunHTML() : view === 'ptres' ? ptResHTML() : view === 'sg' && unitAt(sgU) ? sgHTML() : hubHTML();
     if (view === 'ptrun'){ const P = ptGet(); ptFill(P.a || {}); ptTimerOn(); }
     if (view === 'habits'){ const hb = $('.hb-habits'); if (hb){ hb.scrollIntoView({block:'start'}); hb.tabIndex = -1; hb.focus({preventScroll:true}); } view = 'hub'; }
     if (view === 'topics'){ const th = $('#hb-th'); if (th){ th.scrollIntoView({block:'start'}); const b = $('.hb-topic'); if (b) b.focus({preventScroll:true}); } view = 'hub'; }
@@ -2046,10 +2052,40 @@ function classRun(m, root){
     save(); const o = {app:'physgen-hub', v:1, id:SID, saved:new Date().toISOString(), hub:H, sets};
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], {type:'application/json'})); a.download = `physics-progress-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
+  // ---- Hand in my progress: a file for the teacher's Student site view (attach it in Google Classroom) ----
+  // It has what the teacher's class view uses, signed like the record. The student's own words (look-back notes) and the practice
+  // test answers stay off it, and habit milestones go only when the student ticks the box.
+  function handinHTML(){
+    return pvBar() + head(back()) + `<main class="pr-card hb-hand"><form class="pr-name" data-f="handin"><h2 class="hb-h2" tabindex="-1">Hand in my progress</h2>
+      <p class="m0">The file has your name and period, and for each problem you tried: the topic, the day, whether you got it right on the first try, and how many help steps you used. It also has your practice test scores and guesses, the kinds of mistakes you named, the sets you finished, and whether you planned and looked back. Your teacher uses it to plan class. It isn’t a grade.</p>
+      <label for="hb-hn"><b>Your name</b> <span class="pr-sm">First name and last initial, like Maya R.</span></label><input class="pr-in" id="hb-hn" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(H.name || '')}">
+      <label class="hb-hck"><input type="checkbox" id="hb-hms"> <span>Also show my teacher my habit milestones (${msGot()} of ${MS.length} built)</span></label>
+      <p class="pr-sm m0">Your notes, your answers and how sure you felt stay on this device. Your milestones stay private unless you tick the box.</p>
+      <p class="pr-warn m0" id="hb-hnerr" role="alert"></p>
+      <div class="pr-acts"><button class="pr-btn pr-go" type="submit">Save the file</button><span class="pr-sm" id="hb-hnok" role="status"></span></div>
+      <ol class="pr-steps"><li>Click <b>Save the file</b>.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b>, then <b>File</b>, and pick the file.</li><li>Click <b>Turn in</b>.</li></ol></form></main>` + foot();
+  }
+  function handinFile(nm, ms){
+    fresh(); if (!H.name) H.name = nm; save();
+    // Only what the teacher's class view uses, signed again: no confidence taps, notes, answers, numbers seen or study-guide marks.
+    const ob = x => x && typeof x === 'object', pick = (x, ks) => { const y = {}; ks.forEach(k => { if (x[k] != null) y[k] = x[k]; }); return y; };
+    const o = {per:H.per || '', name:nm,
+      att:H.att.filter(ob).map(a => pick(a, ['q', 't', 'd', 'r', 'b', 'rv', 'l', 'pt'])),
+      wu:H.wu.filter(ob).map(w => pick(w, ['d'])),
+      mk:H.mk.filter(ob).map(x => pick(x, ['d', 'k', 'g'])),
+      pt:H.pt.filter(ob).map(x => Object.assign(pick(x, ['d', 'e', 'p', 's', 'n']), {q:(Array.isArray(x.q) ? x.q : []).filter(ob).map(y => pick(y, ['q', 'r']))})),
+      ac:JSON.parse(JSON.stringify(H.ac || {})),
+      pl:H.pl.filter(ob).map(E => Object.assign(pick(E, ['d', 'f']), ob(E.rf) && E.rf.o ? {rf:{o:E.rf.o}} : {})),
+      ms:ms ? JSON.parse(JSON.stringify(H.ms || {})) : {}};
+    o.sig = hubSig(SID, o);
+    const f = {app:'physgen-hub', v:1, kind:'handin', id:SID, saved:new Date().toISOString(), hub:o, to:{ms:ms ? 1 : 0}};
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(f)], {type:'application/json'})); a.download = `physics-progress-${nm.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
   function loadFile(text){
     let o; try { o = JSON.parse(text); } catch { o = null; }
     if (!o || o.app !== 'physgen-hub' || typeof o.hub !== 'object' || !o.hub){ alert('That isn’t a PhysGen progress file.'); return; }
     if (o.id !== SID){ alert('That progress file is from a different class link.'); return; }
+    if (o.kind === 'handin'){ alert('That file is the one you hand in to your teacher. To move your progress, use a file from Save my progress.'); return; }
     if (!o.hub.sig || o.hub.sig !== sigH(o.hub)){ alert('That progress file was changed, so it can’t be loaded.'); return; }
     if (!confirm('Load this progress file? It is added to the progress already on this device for this class.')) return;
     // Combine, never replace: attempts and warm-ups are joined, and each practice set keeps the copy with more done
@@ -2079,6 +2115,8 @@ function classRun(m, root){
   }
   root.addEventListener('submit', e => { e.preventDefault();
     if (e.target.dataset.f === 'pt'){ ptUseTimer = !!($('#hb-ptt') || {}).checked; if (ptPred == null){ const e2 = $('#hb-pterr'); if (e2) e2.textContent = 'First guess how many you’ll get right.'; const c = $('[data-ptp]'); if (c) c.focus(); return; } ptStart(); return; }
+    if (e.target.dataset.f === 'handin'){ const v = nameFix(($('#hb-hn') || {}).value), e2 = $('#hb-hnerr'); if (!v){ if (e2) e2.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-hn').focus(); return; }
+      if (e2) e2.textContent = ''; handinFile(v, !!($('#hb-hms') || {}).checked); const ok = $('#hb-hnok'); if (ok) ok.textContent = 'Saved. Now attach the file in Google Classroom.'; return; }
     if (e.target.dataset.f === 'asname'){ const v = nameFix(($('#hb-cn') || {}).value), e2 = $('#hb-cnerr'); if (!v){ if (e2) e2.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-cn').focus(); return; }
       fresh(); const R = H.ac[asSel]; if (R) R.n = v; if (!H.name || asFix) H.name = v; asFix = false; save(); render(); const c = $('[data-h=ascopy]'); if (c) c.focus(); return; }
     if (e.target.dataset.f !== 'first') return;
@@ -2117,6 +2155,7 @@ function classRun(m, root){
     else if (h === 'habits' || h === 'topics'){ view = h; render(); }
     else if (h === 'per'){ fresh(); logPer(H.per); H.per = ''; save(); render(); }
     else if (h === 'savefile') saveFile();
+    else if (h === 'handin'){ view = 'handin'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t) t.focus({preventScroll:true}); }
     else if (h === 'loadfile'){ const f = $('.hb-file'); if (f) f.click(); }
     else if (h === 'as') practice('as', b.dataset.a);
     else if (h === 'asname'){ asFix = true; render(); const c = $('#hb-cn'); if (c){ c.focus(); c.select(); } }
@@ -2338,7 +2377,7 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-ash{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.hb-asp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.hb-asp .hb-bar{width:160px;max-width:100%;flex:none}.hb-asn{line-height:1.45}
 .hb-asr .pr-acts{margin:0}.hb-asr .pr-btn{padding:7px 12px;font-size:14px}.st-late{background:#fff1e0;color:#8a4b00}.hb-ok{color:#1c6b3a}
 .hb-fx{grid-template-columns:minmax(0,1fr) auto}.hb-fot{grid-template-columns:minmax(0,1fr) 0 auto}
-.hb-cert{display:grid;gap:10px}.hb-certbox{display:grid;gap:4px;justify-items:center;text-align:center;border:2px solid #1c6b3a;border-radius:14px;padding:16px;background:#f4fbf6}.hb-certn{font-size:20px}.hb-code{font-size:15px}.hb-code b{font:700 24px ui-monospace,Menlo,monospace;letter-spacing:.06em}
+.hb-hand form{display:grid;gap:10px}.hb-hck{display:flex;gap:8px;align-items:flex-start;min-height:32px;cursor:pointer}.hb-hck input{width:20px;height:20px;flex:none;margin-top:2px}.hb-cert{display:grid;gap:10px}.hb-certbox{display:grid;gap:4px;justify-items:center;text-align:center;border:2px solid #1c6b3a;border-radius:14px;padding:16px;background:#f4fbf6}.hb-certn{font-size:20px}.hb-code{font-size:15px}.hb-code b{font:700 24px ui-monospace,Menlo,monospace;letter-spacing:.06em}
 .hb-ctxt{width:100%;font-size:14px;resize:vertical}
 .hb-plan,.hb-msnew{margin-bottom:14px;display:grid;gap:10px;border-color:#b9cbff;background:#f6f9ff}.hb-plon{gap:6px;padding-block:10px}.hb-plon .pr-acts{margin:0}.hb-plon .pr-btn{padding:7px 12px;font-size:14px}
 .hb-plan .pr-chip{min-height:44px}.hb-plan .pr-link,.hb-myh .pr-link{display:inline-block;min-height:32px;padding:4px 2px}.hb-said{background:#fff;border:1px solid #d5e0fb;border-radius:10px;padding:6px 10px}.hb-plan .pr-in{max-width:420px}
@@ -2814,6 +2853,17 @@ async function missedPracticeDialog(v, sts){
     actions:[{label:'Copy all (name and link)', run:async () => { toast(await copyText(tsv) ? 'Copied. Paste into a spreadsheet for two columns' : 'Copy failed', 'success'); return false; }}, {label:'Done', kind:'primary', value:true}],
     onOpen:root => root.addEventListener('click', async e => { const b = e.target.closest('[data-mpl]'); if (!b) return; const r = need[+b.dataset.mpl]; if (await copyText(r.link)){ b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1400); } })});
 }
+// A study hub completion code (step 4c): the assigned set, period, day (the student's calendar day as a UTC day number) and
+// whether it was finished after the due time (L). Checks every hub set Check a certificate knows. Null when nothing matches.
+function certHubFind(name, code, list){
+  const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), n = String(name || '').trim(); if (c.length < 8 || !n) return null;
+  const want = c.slice(0, 4) + '-' + c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1;
+  for (const a of (list || S.meta.assignments || []).slice().reverse()){ if (!a || !a.hub) continue; const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
+    for (const p of a.pd && typeof a.pd === 'object' && Object.keys(a.pd).length ? Object.keys(a.pd) : [''])
+    for (const L of ['', '|L'])
+    for (let d = isFinite(from) ? from : today - 120; d <= today + 1; d++) if (pgCertCode(a.id, a.key, n, d, (p ? 'p' + p : '') + L) === want) return {a, p, d, L:!!L}; }
+  return null;
+}
 async function certCheckDialog(){
   const list = S.meta.assignments || [];
   if (!list.length){ toast('No assignments yet. Make a practice page with “Make it an assignment” turned on.', 'error'); return; }
@@ -2822,14 +2872,12 @@ async function certCheckDialog(){
     actions:[{label:'Cancel', value:null}, {label:'Check', kind:'primary', run:root => ({n:$('#cc-n', root).value.trim(), c:$('#cc-c', root).value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')})}]});
   if (!r || !r.n || !r.c) return;
   const want = r.c.slice(0, 4) + '-' + r.c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1;
-  // A study hub's assigned set (a.hub) has a code for each period (a.pd: period → due), and its due has a time
-  // a hub code carries the student's own calendar day (counted as a UTC day number) and "|L" when it was finished after the due time
-  for (const a of list.slice().reverse()){ const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
-    for (const p of a.hub && a.pd && typeof a.pd === 'object' && Object.keys(a.pd).length ? Object.keys(a.pd) : [''])
-    for (const L of a.hub ? ['', '|L'] : [''])
-    for (let d = from; d <= today + 1; d++){ let ex = ''; if (pgCertCode(a.id, a.key, r.n, d, (p ? 'p' + p : '') + L) !== want) continue; const tag = a.hub ? '' : r.c.slice(8, 12);
-      if (a.hub){ const due = p ? a.pd[p] : a.due, day = new Date(d * 864e5).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric', timeZone:'UTC'});
-        await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b>${p ? ` (Period ${esc(p)})` : ''} finished <b>${esc(a.title)}</b> on ${esc(day)}${due ? L ? ' (after the due date)' : ' (by the due date)' : ''}.</div><p class="help m-0 mt-2">Completion credit: the code shows the set was finished, not a score.</p>`, actions:[{label:'Done', kind:'primary', value:true}]}); return; }
+  // A study hub's assigned set (a.hub): certHubFind checks every period, day and "late" mark
+  const hub = certHubFind(r.n, r.c, list);
+  if (hub){ const a = hub.a, p = hub.p, due = p ? a.pd[p] : a.due, day = new Date(hub.d * 864e5).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric', timeZone:'UTC'});
+    await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b>${p ? ` (Period ${esc(p)})` : ''} finished <b>${esc(a.title)}</b> on ${esc(day)}${due ? hub.L ? ' (after the due date)' : ' (by the due date)' : ''}.</div><p class="help m-0 mt-2">Completion credit: the code shows the set was finished, not a score.</p>`, actions:[{label:'Done', kind:'primary', value:true}]}); return; }
+  for (const a of list.slice().reverse()){ if (a.hub) continue; const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
+    for (let d = from; d <= today + 1; d++){ let ex = ''; if (pgCertCode(a.id, a.key, r.n, d) !== want) continue; const tag = r.c.slice(8, 12);
       if (tag){ ex = false; find: for (let f = 0; f <= 60; f++) for (let k = 0; k <= 500; k++) if (pgCertCode(a.id, a.key, r.n, d, `s${k}f${f}`).replace('-', '').slice(0, 4) === tag){ ex = {k, f}; break find; } }
       const day = new Date(d * 864e5 + 43200000).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
       await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b> completed <b>${esc(a.title)}</b> on ${esc(day)}${a.due && new Date(d * 864e5) > new Date(a.due + 'T23:59:59') ? ' (after the due date)' : ''}.</div>${ex === false ? '<p class="m-0 mt-2 tx-warn"><b>The last part of the code doesn’t match.</b> The skip or copy counts on this certificate may have been changed.</p>' : ''}${ex ? `<p class="m-0 mt-2">Skipped <b>${ex.k}</b> problem${ex.k === 1 ? '' : 's'}. ${ex.f ? `<b class="tx-warn">${ex.f} answer${ex.f === 1 ? '' : 's'} matched the numbers from a copied problem</b>. It can mean the student pasted it into an AI tool or another site, but it isn’t proof: talk with the student before deciding.` : 'No answers matched copied problem numbers.'}</p>` : ''}`, actions:[{label:'Done', kind:'primary', value:true}]}); return; } }

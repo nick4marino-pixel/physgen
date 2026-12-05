@@ -3412,11 +3412,11 @@ async function dupDialog(){
 }
 
 /* ---------- Workspace 5: question data ---------- */
-const DATA_VIEWS = [['q','Questions'],['p','Progress'],['r','Ratings'],['f','Reports'],['t','Tests'],['s','Students'],['std','Standards'],['b','Races']];
+const DATA_VIEWS = [['q','Questions'],['ss','Student site'],['p','Progress'],['r','Ratings'],['f','Reports'],['t','Tests'],['s','Students'],['std','Standards'],['b','Races']];
 function renderData(){
   if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q';
   const v = S.ui.dview || 'q';
-  if (v === 't') renderDataTests(); else if (v === 'r') renderDataRatings(); else if (v === 'f') renderDataReports(); else if (v === 'p') renderDataProgress(); else if (v === 's') renderDataStudents(); else if (v === 'std') renderDataStandards(); else if (v === 'b') renderDataRaces(); else renderDataQuestions();
+  if (v === 't') renderDataTests(); else if (v === 'r') renderDataRatings(); else if (v === 'f') renderDataReports(); else if (v === 'p') renderDataProgress(); else if (v === 'ss') renderDataSite(); else if (v === 's') renderDataStudents(); else if (v === 'std') renderDataStandards(); else if (v === 'b') renderDataRaces(); else renderDataQuestions();
   const has = {r:() => heatURL() || S.bank.some(q => heatInfo(q).n), p:() => !!heatURL(), f:() => !!heatURL() || flagOpen().length > 0, b:() => gmList().some(g => g.mode === 'bus' && (g.races || []).length)};
   const show = DATA_VIEWS.filter(([k]) => k === v || !has[k] || has[k]()), rest = DATA_VIEWS.filter(x => !show.includes(x));
   $('#data-side').insertAdjacentHTML('afterbegin', (rest.length ? `<details class="dv-more"${S.ui.dvMore ? ' open' : ''}><summary class="linkbtn">More views (${rest.length})</summary><div class="seg dv-seg" role="group" aria-label="More data views">${rest.map(([k, l]) => `<button data-act="data-view" data-v="${k}" aria-pressed="false" title="Nothing here yet">${l}</button>`).join('')}</div></details>` : ''));

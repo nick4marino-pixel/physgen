@@ -2137,6 +2137,19 @@ html.dk .flag-quote{background:#2b1d10;border-left-color:#fb923c}
 .flag-ver{padding-top:4px}.flag-paper.paper.mini{width:auto;max-width:720px;margin:0}.flag-paper .q-num,.flag-paper .q-pts,.flag-paper .salines,.flag-paper .explain{display:none}.flag-paper .q{margin:0}.flag-key{font-size:13.5px}
 .flag-ed{display:grid}.flag-ed-i{display:inline-flex;color:#b45309;padding-top:1px}
 .pg-h{font-size:19px;font-weight:650;margin:0;letter-spacing:-.01em}
+.tv-h2{font-size:17px;font-weight:700;margin:6px 0 0}.tv-h3{font-size:15.5px;font-weight:700;margin:0}
+.tv-sum{display:flex;flex-wrap:wrap;gap:6px 18px}.tv-sum b{font-size:18px;margin-right:3px}
+.tv-names{font-size:13.5px;line-height:1.5}.tv-u{display:block;font-weight:400}.tv-bar{width:100%;max-width:140px}
+.tv-tab th[scope=row]{font-weight:600}.tv-weak th[scope=row]{color:#8a4b00}html.dk .tv-weak th[scope=row]{color:#fbbf77}
+.tv-empty{border:1.5px dashed var(--line);border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5}
+.tv-mk{list-style:none;margin:0;padding:0;display:grid;gap:6px}.tv-mk li{display:grid;grid-template-columns:minmax(0,1fr) 140px 90px;gap:10px;align-items:center}
+.tv-drop{display:none;border:2px dashed #2f9e5b;border-radius:12px;padding:22px;text-align:center;font-weight:600;color:#1c6b3a}.tv-drop.on{display:block}
+.tv-paste{font-size:13px;min-height:160px}.tv-files summary{cursor:pointer;min-height:32px}
+@media (max-width:700px){.tv-mk li{grid-template-columns:minmax(0,1fr) 80px}.tv-mk li .help{grid-column:1/-1}.tv-hab td:last-child{min-width:180px}}
+.tvp{font:9.5pt/1.3 Inter,Arial,sans-serif;color:#000}.tvp h1{font-size:13pt;margin:0}.tvp h2{font-size:10.5pt;margin:7pt 0 3pt;border-bottom:1px solid #000}.tvp p{margin:2pt 0}.tvp-h p{font-size:8.5pt}
+.tvp-t{width:100%;border-collapse:collapse}.tvp-t th,.tvp-t td{border:0.75pt solid #000;padding:2pt 4pt;text-align:left;vertical-align:top}.tvp-t th{background:none;font-weight:700}
+.tvp-n{font-size:8pt}.tvp-s{font-size:8pt}.tvp-sets{table-layout:fixed}.tvp-sets .c1{width:21%}.tvp-sets .c2{width:15%}.tvp-sets .c3{width:10%}.tvp-sets .c4{width:12%}.tvp-hab td{font-size:8.5pt;padding:1.5pt 4pt}
+@media print{.tvp{break-inside:auto}.tvp h2{break-after:avoid;page-break-after:avoid}.tvp-t tr{break-inside:avoid}.tvp-t thead{display:table-header-group}}
 .pg-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .pg-stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:2px}.pg-stat b{font-size:22px;line-height:1.15}.pg-stat span{font-size:12.5px;color:var(--muted)}
 html.dk .pg-stat{background:#1c1c1e}
@@ -16428,11 +16441,11 @@ async function dupDialog(){
 }
 
 /* ---------- Workspace 5: question data ---------- */
-const DATA_VIEWS = [['q','Questions'],['p','Progress'],['r','Ratings'],['f','Reports'],['t','Tests'],['s','Students'],['std','Standards'],['b','Races']];
+const DATA_VIEWS = [['q','Questions'],['ss','Student site'],['p','Progress'],['r','Ratings'],['f','Reports'],['t','Tests'],['s','Students'],['std','Standards'],['b','Races']];
 function renderData(){
   if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q';
   const v = S.ui.dview || 'q';
-  if (v === 't') renderDataTests(); else if (v === 'r') renderDataRatings(); else if (v === 'f') renderDataReports(); else if (v === 'p') renderDataProgress(); else if (v === 's') renderDataStudents(); else if (v === 'std') renderDataStandards(); else if (v === 'b') renderDataRaces(); else renderDataQuestions();
+  if (v === 't') renderDataTests(); else if (v === 'r') renderDataRatings(); else if (v === 'f') renderDataReports(); else if (v === 'p') renderDataProgress(); else if (v === 'ss') renderDataSite(); else if (v === 's') renderDataStudents(); else if (v === 'std') renderDataStandards(); else if (v === 'b') renderDataRaces(); else renderDataQuestions();
   const has = {r:() => heatURL() || S.bank.some(q => heatInfo(q).n), p:() => !!heatURL(), f:() => !!heatURL() || flagOpen().length > 0, b:() => gmList().some(g => g.mode === 'bus' && (g.races || []).length)};
   const show = DATA_VIEWS.filter(([k]) => k === v || !has[k] || has[k]()), rest = DATA_VIEWS.filter(x => !show.includes(x));
   $('#data-side').insertAdjacentHTML('afterbegin', (rest.length ? `<details class="dv-more"${S.ui.dvMore ? ' open' : ''}><summary class="linkbtn">More views (${rest.length})</summary><div class="seg dv-seg" role="group" aria-label="More data views">${rest.map(([k, l]) => `<button data-act="data-view" data-v="${k}" aria-pressed="false" title="Nothing here yet">${l}</button>`).join('')}</div></details>` : ''));
@@ -24693,6 +24706,25 @@ function practiceRun(data, root, hooks){
    m is the class settings (resolved): u = [[unit, [[topic, code, open from, open until, [item indexes]]…]]…], items, opts,
    pp = the course's periods, tw = {period:[from, to]} test windows, rep = progress goes to the teacher's sheet, pv = teacher preview.
    Everything the student does stays in this browser (localStorage), except topic progress when the teacher turned reporting on. */
+// Habit milestones: earned for how a student studies, never for scores. The hub shows them only to the student; the teacher's
+// Student site view lists one student's only when that student ticked “show my teacher” on a handed-in file.
+const HUB_MS = [
+    ['plan', 'Planned a session and looked back', 'Planning, then checking how it went, helps you study smarter next time.', 'Make a plan at the start, do some work, then say how it went.'],
+    ['rv1', 'First spaced review', 'Remembering on a new day is what makes it last.', 'Do a problem in Review today.'],
+    ['wk3', 'Studied on 3 days in one week', 'Short sessions on different days beat one long cram.', 'Try 3 or more problems on 3 different days in a week.'],
+    ['back', 'Came back to a missed problem and got it right', 'Fixing a miss on a later day is one of the best ways to learn.', 'On a later day, get a problem you missed right on the first try.'],
+    ['less', 'Used less help on a topic', 'Doing more of the thinking yourself gets you ready for the test.', 'On a later day, get problems in a topic right with fewer help steps.'],
+    ['nm10', 'Named your mistake 10 times', 'Naming a mistake helps you catch it next time.', 'After a miss, tap what kind of mistake it was.'],
+    ['pt1', 'Guessed your practice test score within 1', 'Knowing what you know shows you what to study next.', 'Guess your score before a practice test, answer at least 3, and get at least 1 right.'],
+    ['early', 'Finished an assigned set early', 'Finishing before the last day leaves time to review.', 'Finish an assigned set before the day it’s due.']];
+// A study hub record's signature (classRun signs each save with it; the teacher's Student site view checks handed-in progress files with it).
+// sid is the class id (with "pv" in front for a preview). Parts are only signed once they exist, so older records still check.
+function hubSig(sid, o){
+  const has = x => !!x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length > 0;
+  const plAny = Array.isArray(o.pl) && o.pl.length > 0 || has(o.ms) || has(o.pq), acAny = has(o.ac), rvAny = [o.rv, o.tr, o.mk].some(x => Array.isArray(x) && x.length);
+  const snAny = has(o.sn), ptAny = Array.isArray(o.pt) && o.pt.length > 0 || has(o.sg);
+  return pgCertCode(sid, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny || o.rd ? [snAny ? o.sn : {}, o.rd || null] : []).concat(ptAny ? [o.pt || [], o.sg || {}] : []).concat(acAny ? [o.ac] : []).concat(plAny ? [o.pl || [], o.ms || {}, o.pq || {}] : [])), 0);
+}
 function classRun(m, root){
   const $ = (s, r = root) => r.querySelector(s), $$ = (s, r = root) => [...r.querySelectorAll(s)];
   const PV = !!m.pv, ID = String(m.id || 'class').replace(/[^\w-]/g, '').slice(0, 24) || 'class', SID = (PV ? 'pv' : '') + ID;
@@ -24730,12 +24762,7 @@ function classRun(m, root){
   const myAs = () => AS.filter(a => asDue(a));
   const topicOfQ = id => (openT().find(t => t.qs.some(q => q.id === id)) || allT.find(t => t.qs.some(q => q.id === id)) || {}).code || '';
   // This student's hub record, signed like practice progress so an edited one is caught
-  const sigH = o => pgCertCode(SID, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny(o) ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny(o) || o.rd ? [snAny(o) ? o.sn : {}, o.rd || null] : []).concat(ptAny(o) ? [o.pt || [], o.sg || {}] : []).concat(acAny(o) ? [o.ac] : []).concat(plAny(o) ? [o.pl || [], o.ms || {}, o.pq || {}] : [])), 0);
-  const plAny = o => Array.isArray(o.pl) && o.pl.length > 0 || ['ms', 'pq'].some(k => !!o[k] && typeof o[k] === 'object' && !Array.isArray(o[k]) && Object.keys(o[k]).length > 0);
-  const acAny = o => !!o.ac && typeof o.ac === 'object' && !Array.isArray(o.ac) && Object.keys(o.ac).length > 0;
-  const rvAny = o => [o.rv, o.tr, o.mk].some(x => Array.isArray(x) && x.length);
-  const snAny = o => !!o.sn && typeof o.sn === 'object' && !Array.isArray(o.sn) && Object.keys(o.sn).length > 0;
-  const ptAny = o => Array.isArray(o.pt) && o.pt.length > 0 || !!o.sg && typeof o.sg === 'object' && !Array.isArray(o.sg) && Object.keys(o.sg).length > 0;
+  const sigH = o => hubSig(SID, o);
   let H, note = '';
   function load(){ try { const o = JSON.parse(localStorage.getItem(HKEY) || '{}'); if (o && o.sig && o.sig !== sigH(o)){ note = 'Your saved study record was changed outside this page, so it was reset.'; return {per:o.per, name:o.name, perLog:o.perLog}; } return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
   const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex', 'rv', 'tr', 'mk', 'pt', 'pl'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); ['sn', 'sg', 'ac', 'ms', 'pq'].forEach(k => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); return o; };
@@ -24853,7 +24880,7 @@ function classRun(m, root){
   const privacy = () => REP ? 'Your teacher sees your first name, last initial, period and how many problems you have done in each topic. Your answers, warm-ups and study habits stay on this device.' : 'Everything you do here stays on this device. Nothing is sent to your teacher or anyone else.';
   const head = (sub2) => `<header class="pr-head hb-head"><div class="pr-hrow"><h1>${esc(m.title || 'Physics study hub')}</h1>${H.per && PERS.includes(H.per) ? `<span class="pr-who">${esc(perLabel(H.per))}${REP && H.name ? ' · ' + esc(H.name) : ''}</span>` : ''}</div>${m.cn ? `<div class="pr-sm">${esc(m.cn)}</div>` : ''}${sub2 || ''}</header>`;
   const pvBar = () => PV ? '<div class="hb-pv" role="note"><b>Preview.</b> This is what students see. Your clicks here are saved only in this browser, apart from students’ progress.</div>' : '';
-  const foot = () => `<footer class="pr-foot pr-sm hb-foot"><div><button class="pr-link" data-h="savefile">Save my progress to a file</button> · <button class="pr-link" data-h="loadfile">Load a progress file</button><input type="file" class="hb-file" hidden></div><div>Progress saves on this device. To use another device, save a file (you can keep it in Google Drive) and load it there.</div><div class="hb-priv">${esc(privacy())}</div><div class="pr-made">Made with PhysGen</div></footer>`;
+  const foot = () => `<footer class="pr-foot pr-sm hb-foot"><div><button class="pr-link" data-h="savefile">Save my progress to a file</button> · <button class="pr-link" data-h="loadfile">Load a progress file</button> · <button class="pr-link" data-h="handin">Hand in my progress</button><input type="file" class="hb-file" hidden></div><div>Progress saves on this device. To use another device, save a file (you can keep it in Google Drive) and load it there.</div><div class="hb-priv">${esc(privacy())}</div><div class="pr-made">Made with PhysGen</div></footer>`;
   const back = label => `<div><button type="button" class="pr-btn pr-hubback" data-h="hub">← ${esc(label || 'Back to hub')}</button></div>`;
   const bar = (n, of) => `<span class="hb-bar" role="img" aria-label="${n} of ${of} done"><span style="width:${of ? Math.round(n / of * 100) : 0}%"></span></span>`;
   // ---- First visit: period, and name only when the teacher's sheet gets progress ----
@@ -25437,15 +25464,7 @@ function classRun(m, root){
       <div class="pr-acts">${st.up ? '<button type="button" class="pr-btn" data-h="plnot">Keep going</button>' : ''}<button type="button" class="pr-btn" data-h="plskiprf">Skip</button></div></section>`;
   }
   // ---- Habit milestones: earned for how you study, never for scores; each once, and only you see them ----
-  const MS = [
-    ['plan', 'Planned a session and looked back', 'Planning, then checking how it went, helps you study smarter next time.', 'Make a plan at the start, do some work, then say how it went.'],
-    ['rv1', 'First spaced review', 'Remembering on a new day is what makes it last.', 'Do a problem in Review today.'],
-    ['wk3', 'Studied on 3 days in one week', 'Short sessions on different days beat one long cram.', 'Try 3 or more problems on 3 different days in a week.'],
-    ['back', 'Came back to a missed problem and got it right', 'Fixing a miss on a later day is one of the best ways to learn.', 'On a later day, get a problem you missed right on the first try.'],
-    ['less', 'Used less help on a topic', 'Doing more of the thinking yourself gets you ready for the test.', 'On a later day, get problems in a topic right with fewer help steps.'],
-    ['nm10', 'Named your mistake 10 times', 'Naming a mistake helps you catch it next time.', 'After a miss, tap what kind of mistake it was.'],
-    ['pt1', 'Guessed your practice test score within 1', 'Knowing what you know shows you what to study next.', 'Guess your score before a practice test, answer at least 3, and get at least 1 right.'],
-    ['early', 'Finished an assigned set early', 'Finishing before the last day leaves time to review.', 'Finish an assigned set before the day it’s due.']];
+  const MS = HUB_MS;
   function msHas(){
     const A = H.att.filter(tried()), g = {};   // skips and blank test answers never count
     g.rv1 = A.some(a => a.rv);
@@ -25521,7 +25540,7 @@ function classRun(m, root){
     if (view !== 'hub') msFresh = [];
     else { let ch = plTidy(); const sn = Array.isArray(H.pq.sn) ? H.pq.sn : [], nw = MS.map(x => x[0]).filter(k => +H.ms[k] > 0 && !sn.includes(k)); if (nw.length){ msFresh = msFresh.concat(nw.filter(k => !msFresh.includes(k))); H.pq.sn = sn.concat(nw); ch = true; } if (ch) save(); }
     if (myAs().filter(asCheck).length) save();
-    root.innerHTML = view === 'ascert' ? asCertHTML() : view === 'progress' ? progressHTML() : view === 'myhabits' ? myHabitsHTML() : view === 'howto' ? howtoHTML() : view === 'missed' ? missedHTML() : view === 'pt' && unitAt(ptU) ? ptIntroHTML() : view === 'ptrun' ? ptRunHTML() : view === 'ptres' ? ptResHTML() : view === 'sg' && unitAt(sgU) ? sgHTML() : hubHTML();
+    root.innerHTML = view === 'ascert' ? asCertHTML() : view === 'handin' ? handinHTML() : view === 'progress' ? progressHTML() : view === 'myhabits' ? myHabitsHTML() : view === 'howto' ? howtoHTML() : view === 'missed' ? missedHTML() : view === 'pt' && unitAt(ptU) ? ptIntroHTML() : view === 'ptrun' ? ptRunHTML() : view === 'ptres' ? ptResHTML() : view === 'sg' && unitAt(sgU) ? sgHTML() : hubHTML();
     if (view === 'ptrun'){ const P = ptGet(); ptFill(P.a || {}); ptTimerOn(); }
     if (view === 'habits'){ const hb = $('.hb-habits'); if (hb){ hb.scrollIntoView({block:'start'}); hb.tabIndex = -1; hb.focus({preventScroll:true}); } view = 'hub'; }
     if (view === 'topics'){ const th = $('#hb-th'); if (th){ th.scrollIntoView({block:'start'}); const b = $('.hb-topic'); if (b) b.focus({preventScroll:true}); } view = 'hub'; }
@@ -25532,10 +25551,40 @@ function classRun(m, root){
     save(); const o = {app:'physgen-hub', v:1, id:SID, saved:new Date().toISOString(), hub:H, sets};
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], {type:'application/json'})); a.download = `physics-progress-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
+  // ---- Hand in my progress: a file for the teacher's Student site view (attach it in Google Classroom) ----
+  // It has what the teacher's class view uses, signed like the record. The student's own words (look-back notes) and the practice
+  // test answers stay off it, and habit milestones go only when the student ticks the box.
+  function handinHTML(){
+    return pvBar() + head(back()) + `<main class="pr-card hb-hand"><form class="pr-name" data-f="handin"><h2 class="hb-h2" tabindex="-1">Hand in my progress</h2>
+      <p class="m0">The file has your name and period, and for each problem you tried: the topic, the day, whether you got it right on the first try, and how many help steps you used. It also has your practice test scores and guesses, the kinds of mistakes you named, the sets you finished, and whether you planned and looked back. Your teacher uses it to plan class. It isn’t a grade.</p>
+      <label for="hb-hn"><b>Your name</b> <span class="pr-sm">First name and last initial, like Maya R.</span></label><input class="pr-in" id="hb-hn" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(H.name || '')}">
+      <label class="hb-hck"><input type="checkbox" id="hb-hms"> <span>Also show my teacher my habit milestones (${msGot()} of ${MS.length} built)</span></label>
+      <p class="pr-sm m0">Your notes, your answers and how sure you felt stay on this device. Your milestones stay private unless you tick the box.</p>
+      <p class="pr-warn m0" id="hb-hnerr" role="alert"></p>
+      <div class="pr-acts"><button class="pr-btn pr-go" type="submit">Save the file</button><span class="pr-sm" id="hb-hnok" role="status"></span></div>
+      <ol class="pr-steps"><li>Click <b>Save the file</b>.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b>, then <b>File</b>, and pick the file.</li><li>Click <b>Turn in</b>.</li></ol></form></main>` + foot();
+  }
+  function handinFile(nm, ms){
+    fresh(); if (!H.name) H.name = nm; save();
+    // Only what the teacher's class view uses, signed again: no confidence taps, notes, answers, numbers seen or study-guide marks.
+    const ob = x => x && typeof x === 'object', pick = (x, ks) => { const y = {}; ks.forEach(k => { if (x[k] != null) y[k] = x[k]; }); return y; };
+    const o = {per:H.per || '', name:nm,
+      att:H.att.filter(ob).map(a => pick(a, ['q', 't', 'd', 'r', 'b', 'rv', 'l', 'pt'])),
+      wu:H.wu.filter(ob).map(w => pick(w, ['d'])),
+      mk:H.mk.filter(ob).map(x => pick(x, ['d', 'k', 'g'])),
+      pt:H.pt.filter(ob).map(x => Object.assign(pick(x, ['d', 'e', 'p', 's', 'n']), {q:(Array.isArray(x.q) ? x.q : []).filter(ob).map(y => pick(y, ['q', 'r']))})),
+      ac:JSON.parse(JSON.stringify(H.ac || {})),
+      pl:H.pl.filter(ob).map(E => Object.assign(pick(E, ['d', 'f']), ob(E.rf) && E.rf.o ? {rf:{o:E.rf.o}} : {})),
+      ms:ms ? JSON.parse(JSON.stringify(H.ms || {})) : {}};
+    o.sig = hubSig(SID, o);
+    const f = {app:'physgen-hub', v:1, kind:'handin', id:SID, saved:new Date().toISOString(), hub:o, to:{ms:ms ? 1 : 0}};
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(f)], {type:'application/json'})); a.download = `physics-progress-${nm.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
   function loadFile(text){
     let o; try { o = JSON.parse(text); } catch { o = null; }
     if (!o || o.app !== 'physgen-hub' || typeof o.hub !== 'object' || !o.hub){ alert('That isn’t a PhysGen progress file.'); return; }
     if (o.id !== SID){ alert('That progress file is from a different class link.'); return; }
+    if (o.kind === 'handin'){ alert('That file is the one you hand in to your teacher. To move your progress, use a file from Save my progress.'); return; }
     if (!o.hub.sig || o.hub.sig !== sigH(o.hub)){ alert('That progress file was changed, so it can’t be loaded.'); return; }
     if (!confirm('Load this progress file? It is added to the progress already on this device for this class.')) return;
     // Combine, never replace: attempts and warm-ups are joined, and each practice set keeps the copy with more done
@@ -25565,6 +25614,8 @@ function classRun(m, root){
   }
   root.addEventListener('submit', e => { e.preventDefault();
     if (e.target.dataset.f === 'pt'){ ptUseTimer = !!($('#hb-ptt') || {}).checked; if (ptPred == null){ const e2 = $('#hb-pterr'); if (e2) e2.textContent = 'First guess how many you’ll get right.'; const c = $('[data-ptp]'); if (c) c.focus(); return; } ptStart(); return; }
+    if (e.target.dataset.f === 'handin'){ const v = nameFix(($('#hb-hn') || {}).value), e2 = $('#hb-hnerr'); if (!v){ if (e2) e2.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-hn').focus(); return; }
+      if (e2) e2.textContent = ''; handinFile(v, !!($('#hb-hms') || {}).checked); const ok = $('#hb-hnok'); if (ok) ok.textContent = 'Saved. Now attach the file in Google Classroom.'; return; }
     if (e.target.dataset.f === 'asname'){ const v = nameFix(($('#hb-cn') || {}).value), e2 = $('#hb-cnerr'); if (!v){ if (e2) e2.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-cn').focus(); return; }
       fresh(); const R = H.ac[asSel]; if (R) R.n = v; if (!H.name || asFix) H.name = v; asFix = false; save(); render(); const c = $('[data-h=ascopy]'); if (c) c.focus(); return; }
     if (e.target.dataset.f !== 'first') return;
@@ -25603,6 +25654,7 @@ function classRun(m, root){
     else if (h === 'habits' || h === 'topics'){ view = h; render(); }
     else if (h === 'per'){ fresh(); logPer(H.per); H.per = ''; save(); render(); }
     else if (h === 'savefile') saveFile();
+    else if (h === 'handin'){ view = 'handin'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t) t.focus({preventScroll:true}); }
     else if (h === 'loadfile'){ const f = $('.hb-file'); if (f) f.click(); }
     else if (h === 'as') practice('as', b.dataset.a);
     else if (h === 'asname'){ asFix = true; render(); const c = $('#hb-cn'); if (c){ c.focus(); c.select(); } }
@@ -25824,7 +25876,7 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-ash{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}.hb-asp{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}.hb-asp .hb-bar{width:160px;max-width:100%;flex:none}.hb-asn{line-height:1.45}
 .hb-asr .pr-acts{margin:0}.hb-asr .pr-btn{padding:7px 12px;font-size:14px}.st-late{background:#fff1e0;color:#8a4b00}.hb-ok{color:#1c6b3a}
 .hb-fx{grid-template-columns:minmax(0,1fr) auto}.hb-fot{grid-template-columns:minmax(0,1fr) 0 auto}
-.hb-cert{display:grid;gap:10px}.hb-certbox{display:grid;gap:4px;justify-items:center;text-align:center;border:2px solid #1c6b3a;border-radius:14px;padding:16px;background:#f4fbf6}.hb-certn{font-size:20px}.hb-code{font-size:15px}.hb-code b{font:700 24px ui-monospace,Menlo,monospace;letter-spacing:.06em}
+.hb-hand form{display:grid;gap:10px}.hb-hck{display:flex;gap:8px;align-items:flex-start;min-height:32px;cursor:pointer}.hb-hck input{width:20px;height:20px;flex:none;margin-top:2px}.hb-cert{display:grid;gap:10px}.hb-certbox{display:grid;gap:4px;justify-items:center;text-align:center;border:2px solid #1c6b3a;border-radius:14px;padding:16px;background:#f4fbf6}.hb-certn{font-size:20px}.hb-code{font-size:15px}.hb-code b{font:700 24px ui-monospace,Menlo,monospace;letter-spacing:.06em}
 .hb-ctxt{width:100%;font-size:14px;resize:vertical}
 .hb-plan,.hb-msnew{margin-bottom:14px;display:grid;gap:10px;border-color:#b9cbff;background:#f6f9ff}.hb-plon{gap:6px;padding-block:10px}.hb-plon .pr-acts{margin:0}.hb-plon .pr-btn{padding:7px 12px;font-size:14px}
 .hb-plan .pr-chip{min-height:44px}.hb-plan .pr-link,.hb-myh .pr-link{display:inline-block;min-height:32px;padding:4px 2px}.hb-said{background:#fff;border:1px solid #d5e0fb;border-radius:10px;padding:6px 10px}.hb-plan .pr-in{max-width:420px}
@@ -26300,6 +26352,17 @@ async function missedPracticeDialog(v, sts){
     actions:[{label:'Copy all (name and link)', run:async () => { toast(await copyText(tsv) ? 'Copied. Paste into a spreadsheet for two columns' : 'Copy failed', 'success'); return false; }}, {label:'Done', kind:'primary', value:true}],
     onOpen:root => root.addEventListener('click', async e => { const b = e.target.closest('[data-mpl]'); if (!b) return; const r = need[+b.dataset.mpl]; if (await copyText(r.link)){ b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1400); } })});
 }
+// A study hub completion code (step 4c): the assigned set, period, day (the student's calendar day as a UTC day number) and
+// whether it was finished after the due time (L). Checks every hub set Check a certificate knows. Null when nothing matches.
+function certHubFind(name, code, list){
+  const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), n = String(name || '').trim(); if (c.length < 8 || !n) return null;
+  const want = c.slice(0, 4) + '-' + c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1;
+  for (const a of (list || S.meta.assignments || []).slice().reverse()){ if (!a || !a.hub) continue; const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
+    for (const p of a.pd && typeof a.pd === 'object' && Object.keys(a.pd).length ? Object.keys(a.pd) : [''])
+    for (const L of ['', '|L'])
+    for (let d = isFinite(from) ? from : today - 120; d <= today + 1; d++) if (pgCertCode(a.id, a.key, n, d, (p ? 'p' + p : '') + L) === want) return {a, p, d, L:!!L}; }
+  return null;
+}
 async function certCheckDialog(){
   const list = S.meta.assignments || [];
   if (!list.length){ toast('No assignments yet. Make a practice page with “Make it an assignment” turned on.', 'error'); return; }
@@ -26308,14 +26371,12 @@ async function certCheckDialog(){
     actions:[{label:'Cancel', value:null}, {label:'Check', kind:'primary', run:root => ({n:$('#cc-n', root).value.trim(), c:$('#cc-c', root).value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')})}]});
   if (!r || !r.n || !r.c) return;
   const want = r.c.slice(0, 4) + '-' + r.c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1;
-  // A study hub's assigned set (a.hub) has a code for each period (a.pd: period → due), and its due has a time
-  // a hub code carries the student's own calendar day (counted as a UTC day number) and "|L" when it was finished after the due time
-  for (const a of list.slice().reverse()){ const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
-    for (const p of a.hub && a.pd && typeof a.pd === 'object' && Object.keys(a.pd).length ? Object.keys(a.pd) : [''])
-    for (const L of a.hub ? ['', '|L'] : [''])
-    for (let d = from; d <= today + 1; d++){ let ex = ''; if (pgCertCode(a.id, a.key, r.n, d, (p ? 'p' + p : '') + L) !== want) continue; const tag = a.hub ? '' : r.c.slice(8, 12);
-      if (a.hub){ const due = p ? a.pd[p] : a.due, day = new Date(d * 864e5).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric', timeZone:'UTC'});
-        await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b>${p ? ` (Period ${esc(p)})` : ''} finished <b>${esc(a.title)}</b> on ${esc(day)}${due ? L ? ' (after the due date)' : ' (by the due date)' : ''}.</div><p class="help m-0 mt-2">Completion credit: the code shows the set was finished, not a score.</p>`, actions:[{label:'Done', kind:'primary', value:true}]}); return; }
+  // A study hub's assigned set (a.hub): certHubFind checks every period, day and "late" mark
+  const hub = certHubFind(r.n, r.c, list);
+  if (hub){ const a = hub.a, p = hub.p, due = p ? a.pd[p] : a.due, day = new Date(hub.d * 864e5).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric', timeZone:'UTC'});
+    await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b>${p ? ` (Period ${esc(p)})` : ''} finished <b>${esc(a.title)}</b> on ${esc(day)}${due ? hub.L ? ' (after the due date)' : ' (by the due date)' : ''}.</div><p class="help m-0 mt-2">Completion credit: the code shows the set was finished, not a score.</p>`, actions:[{label:'Done', kind:'primary', value:true}]}); return; }
+  for (const a of list.slice().reverse()){ if (a.hub) continue; const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
+    for (let d = from; d <= today + 1; d++){ let ex = ''; if (pgCertCode(a.id, a.key, r.n, d) !== want) continue; const tag = r.c.slice(8, 12);
       if (tag){ ex = false; find: for (let f = 0; f <= 60; f++) for (let k = 0; k <= 500; k++) if (pgCertCode(a.id, a.key, r.n, d, `s${k}f${f}`).replace('-', '').slice(0, 4) === tag){ ex = {k, f}; break find; } }
       const day = new Date(d * 864e5 + 43200000).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
       await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b> completed <b>${esc(a.title)}</b> on ${esc(day)}${a.due && new Date(d * 864e5) > new Date(a.due + 'T23:59:59') ? ' (after the due date)' : ''}.</div>${ex === false ? '<p class="m-0 mt-2 tx-warn"><b>The last part of the code doesn’t match.</b> The skip or copy counts on this certificate may have been changed.</p>' : ''}${ex ? `<p class="m-0 mt-2">Skipped <b>${ex.k}</b> problem${ex.k === 1 ? '' : 's'}. ${ex.f ? `<b class="tx-warn">${ex.f} answer${ex.f === 1 ? '' : 's'} matched the numbers from a copied problem</b>. It can mean the student pasted it into an AI tool or another site, but it isn’t proof: talk with the student before deciding.` : 'No answers matched copied problem numbers.'}</p>` : ''}`, actions:[{label:'Done', kind:'primary', value:true}]}); return; } }
@@ -26718,6 +26779,380 @@ ACT['g-study'] = () => { const v = gradeVer(); if (!v) return; const bk = gradeB
 ACT['g-cstudy'] = () => { const v = gradeVer(); if (!v) return; const bk = gradeBook(), sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
   if (!sts.length){ toast('Enter some responses first', 'error'); return; }
   ssStudyLinkDialog({title:S.config.title || v.title || 'your test', rows:ssGradeRows(v, sts), k:S.config.courseLevel, perStudent:true, redo:true}); };
+
+/* ---------- Student site: the teacher's class view (step 5). Data → Student site ----------
+   Built only from what the teacher already has:
+   - completion codes students paste in Google Classroom (each checked with certHubFind, the same check as Check a certificate),
+   - progress files students hand in from the hub ("Hand in my progress"), each checked with hubSig; an edited file is left out with a note,
+   - the sheet's progress rows, only when Student site reporting is on (nothing is fetched while it is off).
+   It is all kept in this PhysGen (S.meta.tv: {codes:[{c, n, p, dn, L, at}], files:[summary], alias:{course id: {"period|name key": class-list name key}}}).
+   A student is a period plus first name and last initial; names not on the class list are flagged until the teacher matches them.
+   Habit milestones stay private: the view shows class-level shares, and lists one student's milestones only when that student
+   ticked "show my teacher" on the file. Completion credit only: codes and files are made on students' devices. No AI. */
+const TV = {k:'', per:'', sheet:{}, busy:false, bad:[], msg:''};
+function tvData(){ const t = S.meta.tv = isObj(S.meta.tv) ? S.meta.tv : {}; if (!Array.isArray(t.codes)) t.codes = []; if (!Array.isArray(t.files)) t.files = []; return t; }
+// "Maya R.", "Maya Rivera", "Maya Rose Rivera" and "Rivera, Maya Rose" all give the key "mayar" and show as "Maya R."
+// (the first word of the first name and the last initial, the way the hub's name box keeps it)
+const tvFirst = n => String(splitName(n).first || '').trim().split(/\s+/)[0] || '';
+const tvKey = n => { const f = tvFirst(n).toLowerCase().replace(/[^a-z0-9]/g, ''); return f ? f + String(splitName(n).last || '').toLowerCase().replace(/[^a-z0-9]/g, '').charAt(0) : ''; };
+const tvShow = n => { const f = tvFirst(n), l = String(splitName(n).last || '').trim(); return f ? f.charAt(0).toUpperCase() + f.slice(1) + (l ? ' ' + l.charAt(0).toUpperCase() + '.' : '') : ''; };
+// a student is a period plus a name key, so Ava C. in Period 4 and Ava C. in Period 6 stay two students
+const tvPK = p => p ? perKey(p) : '';
+const tvPct = (a, b) => b ? Math.round(a / b * 100) : 0;
+const tvPl = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + 's')}`;
+const tvDay = dn => new Date(dn * 864e5).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'});
+const tvDn = t => { const d = new Date(t); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5; };
+const tvSite = () => isObj(S.meta.studentSite) && isObj(S.meta.studentSite.c) ? S.meta.studentSite : null;
+// courses with a Student site (a class id students' files and codes carry)
+function tvCourses(){ const W = tvSite(); return W ? ssCourses().filter(k => isObj(W.c[k]) && /^[a-z0-9]{12}$/.test(W.c[k].id || '')) : []; }
+const tvC = k => ssOf(tvSite(), k);
+const tvRep = () => { const W = tvSite(); return !!(W && W.report && heatURL()); };
+function tvCur(){ const ks = tvCourses(); if (!ks.includes(TV.k)) TV.k = ks.includes(homeCourse()) ? homeCourse() : ks[0] || ''; const P = TV.k ? ssPers(TV.k) : []; if (TV.per && !P.includes(TV.per)) TV.per = ''; return {k:TV.k, ks, P}; }
+const tvPerOk = p => !TV.per || perKey(p) === perKey(TV.per);
+// every topic the course has (open or not), by the code students' pages use
+function tvTopics(k){
+  const C = tvC(k), pool = ssPool(k), U = ssUnits(k, pool), out = new Map();
+  U.mine.concat(U.more).forEach(unit => ssTopics(unit, pool).forEach(t => { const s = (C.open[unit] || {})[t.key]; out.set(ssCode(unit, t.key, s), {unit, key:t.key, name:t.name, qs:t.qs, open:!!(s && s.on)}); }));
+  return out;
+}
+const tvDue = (a, p) => { const v = p && isObj(a.pd) ? a.pd[p] : a.due; return ssDueOk(v) ? v : ''; };
+
+/* ---- A handed-in progress file → what the class view needs (the file itself is not kept) ---- */
+function tvSum(o, fname){
+  const H = o.hub, arr = x => Array.isArray(x) ? x.filter(y => y && typeof y === 'object') : [], DAY = 864e5;
+  const att = arr(H.att).filter(a => +a.d > 0), at = Date.parse(o.saved) || Math.max(0, ...att.map(a => +a.d)) || Date.now();
+  // blank practice-test answers and skips are not tries (as on the hub)
+  const B = new Set(); arr(H.pt).forEach(x => arr(x.q).forEach(y => { if (y.r === 'b') B.add(y.q + '|' + x.e); }));
+  const tried = att.filter(a => a.r !== 'k' && !a.b && !(a.pt && B.has(a.q + '|' + a.d)));
+  const tp = {}, q = {}; tried.forEach(a => { const f = a.r === 'f' ? 1 : 0; if (a.t){ const x = tp[a.t] = tp[a.t] || [0, 0]; x[0]++; x[1] += f; } const y = q[a.q] = q[a.q] || [0, 0]; y[0]++; y[1] += f; });
+  const qk = Object.keys(q).sort((a, b) => q[b][0] - q[a][0]).slice(0, 300), q2 = {}; qk.forEach(id => { q2[String(id).slice(0, 40)] = q[id]; });
+  // habits: the 14 days before the file was saved
+  const w0 = at - 14 * DAY, inW = t => t >= w0 && t <= at + DAY, rec = tried.filter(a => inW(a.d));
+  const days = new Set(rec.map(a => tvDn(a.d)).concat(arr(H.wu).filter(w => inW(+w.d || 0)).map(w => tvDn(w.d)))).size;
+  const lad = tried.filter(a => a.l != null && a.d >= at - 28 * DAY).slice(-12), avg = L => L.length ? L.reduce((s, a) => s + (+a.l || 0), 0) / L.length : 0, half = Math.floor(lad.length / 2);
+  const help = lad.length >= 4 ? {was:Math.round(avg(lad.slice(0, half)) * 10) / 10, now:Math.round(avg(lad.slice(half)) * 10) / 10} : null;
+  const pt = arr(H.pt).filter(x => arr(x.q).some(y => y.r !== 'b')).map(x => ({p:Math.max(0, +x.p || 0), s:Math.max(0, +x.s || 0), n:+x.n || arr(x.q).length, d:+x.e || +x.d || 0})).slice(-5);
+  const mk = {}; arr(H.mk).forEach(x => { if (x.k && MK_SHORT[x.k] && !x.g) mk[x.k] = (mk[x.k] || 0) + 1; });
+  const ac = {}; if (isObj(H.ac)) Object.keys(H.ac).forEach(id => { const R = H.ac[id]; if (isObj(R) && +R.d > 0) ac[String(id).slice(0, 12)] = {d:+R.d, p:String(R.p || H.per || '').slice(0, 24)}; });
+  // milestones only when the student chose to share them
+  const ms = o.to && o.to.ms && isObj(H.ms) ? Object.fromEntries(Object.keys(H.ms).filter(k => HUB_MS.some(x => x[0] === k) && +H.ms[k] > 0).map(k => [k, +H.ms[k]])) : null;
+  // the name inside the signed record (hubSig covers hub.name), never the unsigned "to" part
+  const nm = tvShow(H.name || '');
+  return {c:String(o.id), n:nm, p:String(H.per || '').slice(0, 24), at, f:String(fname || '').slice(0, 80), tp, q:q2, mk, ac, ms,
+    hb:{days, n:tried.length, rv:tried.filter(a => a.rv).length, rvw:rec.filter(a => a.rv).length, pt, help, plan:arr(H.pl).filter(E => E.f && E.rf && E.rf.o).length, named:arr(H.mk).filter(x => x.k && !x.g).length, miss:arr(H.mk).length}};
+}
+// Several files at once (picked or dropped). Returns {added, updated, bad:[{f, why, t (tampered)}]}
+async function tvAddFiles(files){
+  const T = tvData(), W = tvSite(), byId = new Map(tvCourses().map(k => [W.c[k].id, k])), bad = []; let added = 0, updated = 0;
+  for (const f of files){
+    let o = null; try { o = f.size > 8e6 ? null : JSON.parse(await f.text()); } catch {}
+    if (!o || o.app !== 'physgen-hub' || !isObj(o.hub)){ bad.push({f:f.name, why:'isn’t a PhysGen progress file'}); continue; }
+    if (!byId.has(String(o.id || ''))){ bad.push({f:f.name, why:/^pv/.test(String(o.id || '')) ? 'is from a preview, not a student' : 'is from a different class link'}); continue; }
+    if (!o.hub.sig || o.hub.sig !== hubSig(String(o.id), o.hub)){ bad.push({f:f.name, why:'was changed after it was saved, so it was left out', t:1}); continue; }
+    const fk = x => x.n ? x.c + '|' + tvPK(x.p) + '|' + tvKey(x.n) : x.c + '|file:' + x.f, s = tvSum(o, f.name), key = fk(s), i = T.files.findIndex(x => fk(x) === key);
+    if (i < 0){ T.files.push(s); added++; } else if (s.at >= T.files[i].at){ T.files[i] = s; updated++; } else updated++;
+  }
+  if (T.files.length > 400) T.files = T.files.sort((a, b) => b.at - a.at).slice(0, 400);
+  if (added || updated) saveSoon();
+  return {added, updated, bad};
+}
+
+/* ---- Completion codes, pasted many at once ---- */
+// Lines like the hub's "Maya R. finished “Energy set” (Regular, Period 4) on Saturday, December 5. Completion code: ABCD-EFGH",
+// or "Maya R.  ABCD-EFGH" (a name and a code, as from a spreadsheet)
+function tvParseCodes(text){
+  const out = [];
+  String(text || '').split(/\r?\n/).forEach(line => { const L = line.trim(); if (!L) return;
+    let m = L.match(/^(.*?)\s+finished\s+[“"](.*?)[”"].*?code:?\s*([A-Z0-9]{4})-?([A-Z0-9]{4})\b/i);
+    if (m){ out.push({n:m[1].trim(), set:m[2], code:(m[3] + m[4]).toUpperCase(), line:L}); return; }
+    m = L.match(/^(.*?)[\s,;:|\t-]+([A-Z0-9]{4})-([A-Z0-9]{4})(?![A-Z0-9])/i);
+    if (m && /[A-Za-z]/.test(m[1])){ out.push({n:m[1].replace(/[\s,;:|\t-]+$/, '').trim(), code:(m[2] + m[3]).toUpperCase(), line:L}); return; }
+    if (/[A-Z0-9]{4}-[A-Z0-9]{4}/i.test(L)) out.push({n:'', code:'', line:L, why:'no name'}); });
+  return out;
+}
+// Check each with certHubFind and keep the ones that match (one per student and set; the earliest finish wins)
+function tvCheckCodes(list){
+  const T = tvData(), res = [];
+  list.forEach(x => {
+    if (!x.n || !x.code){ res.push(Object.assign({ok:false}, x)); return; }
+    // the name as typed, then as the hub keeps it ("Maya Rivera" or "Rivera, Maya" → "Maya R.")
+    const h = certHubFind(x.n, x.code) || (tvShow(x.n) && tvShow(x.n) !== x.n.trim() ? certHubFind(tvShow(x.n), x.code) : null); if (!h){ res.push(Object.assign({ok:false, why:'name or code doesn’t match'}, x)); return; }
+    const e = {c:h.a.id, n:tvShow(x.n), p:h.p, dn:h.d, L:h.L ? 1 : 0, at:Date.now()}, i = T.codes.findIndex(y => y.c === e.c && tvPK(y.p) === tvPK(e.p) && tvKey(y.n) === tvKey(e.n));
+    if (i < 0) T.codes.push(e); else if (e.dn < T.codes[i].dn) T.codes[i] = e;
+    res.push(Object.assign({ok:true, a:h.a, p:h.p, dn:h.d, L:h.L, dup:i >= 0}, x)); });
+  if (T.codes.length > 3000) T.codes = T.codes.slice(-3000);
+  saveSoon(); return res;
+}
+async function tvCodesDialog(){
+  const r = await modal({title:'Paste completion codes', wide:true, body:`<div class="grid gap-3"><p class="m-0">In Google Classroom, copy the private comments students pasted (as many as you like), then paste them all here. Each line is checked the same way as Check a certificate.</p>
+    <textarea class="inp mono tv-paste" id="tv-paste" rows="10" placeholder="Maya R. finished “Energy set” (Regular, Period 4) on Saturday, December 5. Completion code: ABCD-EFGH&#10;Ben T.  WXYZ-2345" aria-label="Completion codes"></textarea>
+    <p class="help m-0">A line can also be a name and a code, like Maya R. ABCD-EFGH or Rivera, Maya, ABCD-EFGH. Capitals and spaces don’t matter.</p></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Check codes', kind:'primary', run:root => $('#tv-paste', root).value}]});
+  if (!r || !r.trim()) return;
+  const list = tvParseCodes(r); if (!list.length){ toast('No codes found. Each line needs a name and a code like ABCD-EFGH.', 'error'); return; }
+  toast('Checking ' + tvPl(list.length, 'code') + '…');
+  await new Promise(f => setTimeout(f, 30));
+  const res = tvCheckCodes(list), ok = res.filter(x => x.ok), late = ok.filter(x => x.L), bad = res.filter(x => !x.ok);
+  renderData();
+  await modal({title:'Codes checked', wide:true, body:`<div class="grid gap-3"><p class="m-0" role="status"><b>${ok.length} of ${res.length}</b> matched: ${ok.length - late.length} on time, ${late.length} late.${bad.length ? ` <b class="tx-warn">${bad.length} didn’t match.</b>` : ''}</p>
+    <div class="mpl-wrap"><table class="mpl"><thead><tr><th scope="col">Student</th><th scope="col">Set</th><th scope="col">Period</th><th scope="col">Finished</th><th scope="col">Result</th></tr></thead><tbody>${res.map(x => `<tr><th scope="row">${esc(x.n ? tvShow(x.n) : '—')}</th><td>${x.ok ? esc(String(x.a.title || '').replace(/ \([^()]*study hub\)$/, '')) : esc(x.set || '')}</td><td>${x.ok && x.p ? esc(x.p) : ''}</td><td>${x.ok ? esc(tvDay(x.dn)) : ''}</td><td>${x.ok ? (x.L ? '<b>Late</b>' : 'On time') + (x.dup ? ' <span class="help">(already in)</span>' : '') : `<span class="tx-warn">Not checked: ${esc(x.why || 'no match')}</span>`}</td></tr>`).join('')}</tbody></table></div>
+    ${bad.length ? '<p class="help m-0">A code that doesn’t match usually has the name spelled differently from the student’s page. Ask the student to show you their code page.</p>' : ''}
+    <p class="help m-0">Completion credit only: codes are made on the student’s device.</p></div>`, actions:[{label:'Done', kind:'primary', value:true}]});
+}
+
+/* ---- Who finished each assigned set: codes first, then handed-in files ---- */
+// Each finish is keyed by period + name key. A name the teacher matched to someone on the class list (T.alias[course id]:
+// {"period|name key": class-list name key}) takes that student's key.
+const tvAlias = C => { const T = tvData(); return isObj(T.alias) && isObj(T.alias[C.id]) ? T.alias[C.id] : {}; };
+function tvDone(k){
+  const C = tvC(k), T = tvData(), per = ssPers(k), AL = tvAlias(C), out = {};
+  const ent = (n, p, x) => { const pk = per.length ? tvPK(p) : '', raw = pk + '|' + tvKey(n); return Object.assign({n, p:per.length ? p || '' : '', pk, raw, key:AL[raw] ? pk + '|' + AL[raw] : raw}, x); };
+  ssAsList(C).forEach(a => { const id = ssAsCertId(C, a), M = new Map();
+    T.codes.filter(x => x.c === id && tvKey(x.n)).forEach(x => { const e = ent(x.n, x.p, {dn:x.dn, late:!!x.L, src:'code'}); if (!M.has(e.key)) M.set(e.key, e); });
+    T.files.filter(f => f.c === C.id && f.ac && f.ac[a.id] && f.n).forEach(f => { const R = f.ac[a.id], p = per.length ? R.p || f.p : '', due = tvDue(a, p);
+      const e = ent(f.n, p, {dn:tvDn(R.d), late:!!due && R.d > new Date(due).getTime(), src:'file'}); if (!M.has(e.key)) M.set(e.key, e); });
+    out[a.id] = M; });
+  return out;
+}
+// the class list for a period (Classes), as name keys and display names
+function tvRoster(p){ const ro = rosterForPeriod(p); return ro && Array.isArray(ro.students) ? ro.students.filter(n => String(n).trim()).map(n => ({key:tvKey(n), n:tvShow(n), full:String(n).trim(), id:rosterIdFor({name:String(n), className:ro.name})})) : []; }
+// One row per assigned set: done (each matched to the class list when there is one), not yet, and "not on your class list"
+function tvSetRows(k){
+  const C = tvC(k), per = ssPers(k), D = tvDone(k);
+  return ssAsList(C).map(a => { const ps = per.length ? per.filter(p => isObj(a.pd) && ssDueOk(a.pd[p])) : [''], showP = ps.filter(tvPerOk);
+    if (per.length && !showP.length) return null;
+    const many = showP.length > 1, lab = (n, p) => n + (many && p ? ` (P${p})` : '');
+    const roster = showP.flatMap(p => tvRoster(p).filter(x => x.key).map(x => Object.assign({p, pk:tvPK(p)}, x)));
+    const rk = new Map(roster.map(x => [x.pk + '|' + x.key, x])), hasR = new Set(roster.map(x => x.pk)), used = new Set();
+    const done = [...D[a.id].values()].filter(x => !per.length || !x.p || showP.some(p => perKey(p) === x.pk)).map(x => {
+      let r = rk.get(x.key);
+      // an entry with no period: the class-list student with that name, when only one has it
+      if (!r && !x.pk){ const c = roster.filter(y => '|' + y.key === x.key); if (c.length === 1) r = c[0]; }
+      if (r && used.has(r)) r = null; if (r) used.add(r);
+      return Object.assign({}, x, r ? {r, n:r.n, p:r.p, lab:lab(r.n, r.p)} : {r:null, lab:lab(x.n, x.p), off:!!roster.length && (!x.pk || hasR.has(x.pk))}); });
+    const notYet = roster.filter(x => !used.has(x)).map(x => Object.assign({lab:lab(x.n, x.p)}, x));
+    return {a, ps:showP, dues:showP.map(p => ({p, due:tvDue(a, p)})), done, onTime:done.filter(x => !x.late), late:done.filter(x => x.late), notYet, off:done.filter(x => x.off), list:roster, roster:roster.length > 0, many, n:a.qs.length}; }).filter(Boolean);
+}
+// The due dates, once when every period shares one
+const tvDues = (R, sep) => { const u = [...new Set(R.dues.map(x => x.due))]; return u.length === 1 ? `${R.dues.length > 1 ? 'All periods: ' : R.dues[0].p ? `Period ${esc(R.dues[0].p)}: ` : ''}due ${esc(ssDueTxt(u[0]))}` : R.dues.map(x => `${x.p ? `Period ${esc(x.p)}: ` : ''}due ${esc(ssDueTxt(x.due))}`).join(sep); };
+async function tvMatch(k, id){
+  const C = tvC(k), R = tvSetRows(k).find(x => x.a.id === id); if (!R || !R.off.length) return;
+  const free = new Set(R.notYet.map(x => x.pk + '|' + x.key));
+  const body = R.off.map((d, i) => { const opts = R.list.filter(x => !d.pk || x.pk === d.pk).sort((x, y) => (free.has(y.pk + '|' + y.key) - free.has(x.pk + '|' + x.key)) || x.full.localeCompare(y.full));
+    return F(`${esc(d.n)}${d.p ? ` (Period ${esc(d.p)})` : ''}`, `<select class="inp" data-tvm="${i}"><option value="">Not in my class: leave out</option>${opts.map(x => `<option value="${esc(x.key)}">${esc(x.full)}${R.many && !d.pk ? ` (Period ${esc(x.p)})` : ''}${free.has(x.pk + '|' + x.key) ? '' : ' (already done)'}</option>`).join('')}</select>`); }).join('');
+  const r = await modal({title:'Match names to your class list', body:`<div class="grid gap-3"><p class="help m-0">These students typed a name that isn’t on your class list in Classes (a nickname or a different spelling). Pick who each one is. It is kept for every set in this course.</p>${body}</div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => $$('[data-tvm]', root).map(x => x.value)}]});
+  if (!r) return;
+  const T = tvData(), AL = T.alias = isObj(T.alias) ? T.alias : {}, A = AL[C.id] = isObj(AL[C.id]) ? AL[C.id] : {}; let n = 0;
+  r.forEach((v, i) => { if (v){ A[R.off[i].raw] = v; n++; } });
+  if (n){ saveSoon(); TV.msg = `Matched ${tvPl(n, 'name')}.`; renderData(); }
+}
+
+/* ---- Students in this course (and period): from files, plus the sheet's rows when reporting is on ---- */
+function tvStudents(k){
+  const C = tvC(k), M = new Map();
+  tvData().files.filter(f => f.c === C.id && tvPerOk(f.p)).forEach(f => M.set(f.n ? tvPK(f.p) + '|' + tvKey(f.n) : 'file:' + f.f, Object.assign({file:1}, f, {tp:Object.assign({}, f.tp)})));
+  const sh = TV.sheet[k];
+  if (sh && tvRep()) Object.keys(sh.t || {}).forEach(code => (sh.t[code] || []).forEach(r => { const p = perKey(r.per), key = tvKey(r.nm) ? p + '|' + tvKey(r.nm) : ''; if (!key || !tvPerOk(p)) return;
+    const v = Object.values(r.ps || {}), tried = v.filter(x => /^[frs]$/.test(x)).length, first = v.filter(x => x === 'f').length; if (!tried) return;
+    let s = M.get(key); if (!s){ s = {n:tvShow(r.nm), p, tp:{}, q:{}, sheet:1}; M.set(key, s); } else s.sheet = 1;
+    if (!s.tp[code] || s.tp[code][0] < tried) s.tp[code] = [tried, first];
+    if (!s.file) Object.keys(r.ps || {}).forEach(id => { const x = r.ps[id]; if (!/^[frs]$/.test(x)) return; const y = s.q[id] = s.q[id] || [0, 0]; y[0]++; if (x === 'f') y[1]++; }); }));
+  return [...M.values()];
+}
+function tvTopicRows(k, sts){
+  const TP = tvTopics(k), R = new Map();
+  sts.forEach(s => Object.keys(s.tp || {}).forEach(code => { const t = TP.get(code); if (!t) return; const x = R.get(code) || {code, t, st:0, n:0, f:0}; x.st++; x.n += s.tp[code][0]; x.f += s.tp[code][1]; R.set(code, x); }));
+  return [...R.values()].map(x => Object.assign(x, {rate:x.n ? x.f / x.n : 0, weak:x.n >= 4 && x.st >= 2 && x.f / x.n < 0.6})).sort((a, b) => a.rate - b.rate || b.n - a.n);
+}
+function tvMistakes(sts){ const c = {}; let who = 0; sts.forEach(s => { const m = s.mk || {}; if (Object.keys(m).length) who++; Object.keys(m).forEach(x => { c[x] = (c[x] || 0) + m[x]; }); });
+  const n = Object.values(c).reduce((a, b) => a + b, 0); return {n, who, list:Object.keys(c).filter(x => MK_SHORT[x]).sort((a, b) => c[b] - c[a]).map(x => ({k:x, c:c[x]}))}; }
+// Class habits: the share of students (with a file) who show each habit, and one thing to teach next for each
+function tvHabits(sts){
+  const F = sts.filter(s => s.hb), N = F.length; if (!N) return {N, rows:[]};
+  const cnt = f => F.filter(f).length, rows = [];
+  const sp = cnt(s => s.hb.days >= 4), avgD = Math.round(F.reduce((a, s) => a + s.hb.days, 0) / N / 2 * 10) / 10;
+  rows.push({k:'space', l:'Spaced their study', d:`studied on 2 or more days a week (class average ${avgD} days a week)`, a:sp, of:N,
+    tip:sp * 2 < N ? 'Teach spacing: plan three 10-minute sessions this week instead of one long one. Show the day dots on the hub’s habits card.' : 'Most spread their study out. Keep due dates a few days after you assign sets.'});
+  const rv = cnt(s => s.hb.rvw > 0);
+  rows.push({k:'rv', l:'Did Review today', d:'did at least one review problem in the 2 weeks before their file', a:rv, of:N,
+    tip:rv * 2 < N ? 'Open class with 5 minutes of Review today once a week, so students see missed problems come back with new numbers.' : 'Review today is a habit for most. Ask a student to explain why problems come back on days 1, 3, 7 and 14.'});
+  const T = F.filter(s => s.hb.pt && s.hb.pt.length), cal = T.filter(s => { const x = s.hb.pt[s.hb.pt.length - 1]; return Math.abs(x.s - x.p) <= 1; }).length, over = T.filter(s => { const x = s.hb.pt[s.hb.pt.length - 1]; return x.p - x.s >= 2; }).length;
+  rows.push({k:'pt', l:'Took a practice test', d:T.length ? `${cal} of ${T.length} guessed their score within 1${over ? `; ${over} guessed 2 or more too high` : ''}` : 'no practice tests yet', a:T.length, of:N,
+    tip:T.length * 2 < N ? 'Before the next test, have everyone take a practice test and guess their score first.' : over * 3 >= T.length ? 'Many guessed too high. Talk about why feeling ready isn’t the same as being ready: test yourself before you decide.' : 'Guesses were close for most. Ask students to use their misses to pick what to study.'});
+  const Hh = F.filter(s => s.hb.help), less = Hh.filter(s => s.hb.help.now < s.hb.help.was - 0.2).length;
+  rows.push({k:'help', l:'Used less help over time', d:Hh.length ? `of ${tvPl(Hh.length, 'student')} who used the help steps enough to tell` : 'not enough help-step use to tell yet', a:less, of:Hh.length,
+    tip:!Hh.length ? 'Not enough to tell yet. Ask students to try the help steps one at a time before they look at the answer.' : less * 2 < Hh.length ? 'Model trying one more step before opening help: think aloud through the first two help steps on the board.' : 'Students are leaning on help less. Point out that doing more of the thinking is what gets them ready for the test.'});
+  const Mm = F.filter(s => s.hb.miss > 0), nm = Mm.filter(s => s.hb.named * 2 >= s.hb.miss).length;
+  rows.push({k:'mk', l:'Named their mistakes', d:Mm.length ? `named the kind of mistake for at least half of their misses` : 'no misses recorded yet', a:nm, of:Mm.length,
+    tip:!Mm.length ? 'No misses recorded yet. After a miss, students can tap what kind of mistake it was.' : nm * 2 < Mm.length ? 'After a miss, have students tap what kind of mistake it was. Do one together on the board.' : 'Most name their mistakes. Ask them which kind they make most, and what they’ll do about it.'});
+  const pl = cnt(s => s.hb.plan > 0);
+  rows.push({k:'plan', l:'Planned a session and looked back', d:'used the hub’s plan and said how it went at least once', a:pl, of:N,
+    tip:pl * 2 < N ? 'Start a homework night together: pick a plan on the hub, then look back at the end.' : 'Planning is catching on. Ask a few students to share what they’ll do differently next time.'});
+  return {N, rows};
+}
+
+/* ---- The view ---- */
+const tvBar = (a, b, lab) => `<div class="pg-bar tv-bar" role="img" aria-label="${esc(lab || `${a} of ${b}`)}"><span style="width:${tvPct(a, b)}%"></span></div>`;
+function tvSideHTML(){
+  const {k, ks, P} = tvCur(); if (!k) return '<p class="help m-0">See your class’s assigned sets, topics and study habits from the Student site.</p>';
+  const rep = tvRep(), sh = TV.sheet[k];
+  return `<p class="help m-0">Your class on the Student site: assigned sets, topics and study habits. It stays in this PhysGen.</p>
+    ${ks.length > 1 ? `<div class="seg" role="group" aria-label="Course">${ks.map(x => `<button data-act="tv-k" data-v="${esc(x)}" aria-pressed="${x === k}">${esc(courseName(x))}</button>`).join('')}</div>` : ''}
+    ${P.length ? `<label class="fld"><span class="fld-l">Class period</span><select class="inp" id="tv-per"><option value="">All periods</option>${P.map(p => `<option value="${esc(p)}"${perKey(TV.per) === perKey(p) ? ' selected' : ''}>Period ${esc(p)}</option>`).join('')}</select></label>` : ''}
+    <div class="grid gap-2"><span class="fld-l">Add what students turned in</span>
+      <button class="btn" data-act="tv-codes">Paste completion codes…</button>
+      <button class="btn" data-act="tv-files">Add progress files…</button><input type="file" id="tv-file" accept=".json,application/json" multiple hidden>
+      <span class="help">You can also drop several files on this page.</span></div>
+    <div class="grid gap-2"><span class="fld-l">Share and act</span>
+      <button class="btn" data-act="tv-print">Print a class summary</button>
+      <button class="btn" data-act="student-site" data-k="${esc(k)}">Student site settings…</button></div>
+    <div class="card card-b grid gap-1 tv-src"><b>Sheet reporting: ${rep ? 'on' : 'off'}</b>${rep ? `<span class="help">${sh ? `Sheet rows from ${esc(new Date(sh.at).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'}))}.` : 'Get the topic rows your students’ hubs sent.'}${sh && sh.err ? ` <span class="tx-bad">${esc(sh.err)}</span>` : ''}</span><div><button class="btn sm" data-act="tv-sheet"${TV.busy ? ' disabled' : ''}>${TV.busy ? 'Getting…' : 'Get the latest from my sheet'}</button></div>` : '<span class="help">Nothing is sent to or read from a sheet. Everything here comes from codes and files students turn in.</span>'}</div>`;
+}
+function tvMainHTML(){
+  const {k} = tvCur(), tint = ['#34d399', '#059669'];
+  if (!k) return emptyState('users', 'Set up the Student site first', 'Open Student site, open topics for each course, and post the class link in Google Classroom. Then come back here to see how your class is doing.', '<button class="btn primary" data-act="student-site">Open Student site…</button>', tint);
+  const sets = tvSetRows(k), sts = tvStudents(k), files = sts.filter(s => s.file), topics = tvTopicRows(k, sts), MK = tvMistakes(sts), HB = tvHabits(sts), rep = tvRep();
+  const perTxt = TV.per ? `Period ${esc(TV.per)}` : 'All periods';
+  const fileHow = 'Ask students to click <b>Hand in my progress</b> at the bottom of the study hub and attach the file to an assignment in Google Classroom. Download the files from Classroom, then drop them here (or click Add progress files).';
+  // assigned sets
+  const nm = L => L.map(x => esc(x.lab || x.n)).join(', ');
+  const setCard = R => { const a = R.a, total = R.roster ? R.done.length + R.notYet.length : R.done.length;
+    return `<div class="card card-b grid gap-2 tv-set"><div class="flex flex-wrap items-baseline gap-2"><h3 class="tv-h3">${esc(a.name || 'Assigned set')}</h3><span class="help">${tvPl(R.n, 'question')} · ${esc(ssAsGoalTxt(a, R.n))}</span></div>
+      <div class="help">${tvDues(R, ' · ')}</div>
+      <div class="tv-sum"><span><b>${R.done.length}</b>${R.roster ? ` of ${total}` : ''} done</span><span><b>${R.onTime.length}</b> on time</span><span><b>${R.late.length}</b> late</span>${R.roster ? `<span><b>${R.notYet.length}</b> not yet</span>` : ''}</div>
+      ${R.roster ? tvBar(R.done.length, total, `${R.done.length} of ${total} done`) : ''}
+      ${R.onTime.length ? `<p class="m-0 tv-names"><b>On time:</b> ${nm(R.onTime)}</p>` : ''}${R.late.length ? `<p class="m-0 tv-names"><b>Late:</b> ${nm(R.late)}</p>` : ''}${R.notYet.length ? `<p class="m-0 tv-names"><b>Not yet:</b> ${nm(R.notYet)}</p>` : ''}
+      ${R.off.length ? `<div class="warn-box tv-off"><b>Not on your class list:</b> ${nm(R.off)}. A nickname or a different spelling? Match them so the right student gets credit. Until then they are left out of the ID and email gradebook files. <button class="btn sm" data-act="tv-match" data-a="${esc(a.id)}">Match names…</button></div>` : ''}
+      ${!R.done.length ? '<p class="help m-0">No codes yet. Ask students to paste their code into Classroom, then paste them here.</p>' : ''}${!R.roster ? '<p class="help m-0">To see who hasn’t finished, add your class list for this period in Classes.</p>' : ''}
+      <div class="flex flex-wrap gap-2"><button class="btn sm" data-act="tv-gb" data-a="${esc(a.id)}">Export for gradebook…</button></div></div>`; };
+  const setsH = sets.length ? sets.map(setCard).join('') : emptyState('check', 'No assigned sets yet', 'In Student site, add an assigned set with a due date for each period. Students finish it on the hub and get a completion code to paste in Classroom.', `<button class="btn primary" data-act="student-site" data-k="${esc(k)}">Open Student site…</button>`, tint);
+  const noCodes = sets.length && !sets.some(R => R.done.length) ? `<div class="tv-empty" role="note"><b>No completion codes yet.</b> Ask students to paste their code into Classroom, then paste them here. <button class="btn sm primary" data-act="tv-codes">Paste completion codes…</button></div>` : '';
+  // topics
+  const topicsH = topics.length ? `<div class="card" style="overflow:auto"><table class="gtab w-full tv-tab"><thead><tr><th scope="col">Topic</th><th scope="col">Students</th><th scope="col">Problems tried</th><th scope="col">Right on the first try</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>${topics.map(x => `<tr${x.weak ? ' class="tv-weak"' : ''}><th scope="row">${esc(x.t.name)}<span class="help tv-u">${esc(x.t.unit)}${x.weak ? ' · <b>struggling</b>' : ''}</span></th><td>${x.st}</td><td>${x.n}</td><td>${tvBar(x.f, x.n, `${tvPct(x.f, x.n)}% right on the first try`)}<span class="help">${tvPct(x.f, x.n)}% (${x.f} of ${x.n})</span></td><td><button class="btn sm" data-act="tv-link" data-t="${esc(x.code)}" aria-label="Make a study link for ${esc(x.t.name)}">Study link</button></td></tr>`).join('')}</tbody></table></div>
+    <p class="help m-0">From ${[files.length ? tvPl(files.length, 'progress file') : '', sts.some(s => s.sheet) ? 'your sheet' : ''].filter(Boolean).join(' and ')}. Struggling: under 60% right on the first try. A study link opens the hub with “Here’s what to work on”.</p>`
+    : `<div class="tv-empty" role="note"><b>No topic data yet.</b> ${fileHow}${rep ? ' Or click <b>Get the latest from my sheet</b>.' : ''}</div>`;
+  const mkH = MK.n ? `<div class="card card-b grid gap-2"><ul class="tv-mk">${MK.list.map(x => `<li><span>${esc(cap1tv(MK_SHORT[x.k]))}</span>${tvBar(x.c, MK.n, `${x.c} of ${MK.n}`)}<span class="help">${x.c} (${tvPct(x.c, MK.n)}%)</span></li>`).join('')}</ul><p class="m-0"><b>Teach next:</b> ${esc(MK_TIP[MK.list[0].k])}</p><p class="help m-0">${MK.n} mistakes named by ${tvPl(MK.who, 'student')}, from progress files.</p></div>`
+    : `<div class="tv-empty" role="note"><b>No mistake types yet.</b> Students tap what kind of mistake it was after a miss on the hub. ${files.length ? 'None of the files have any yet.' : fileHow}</div>`;
+  const hbH = HB.N ? `<div class="card" style="overflow:auto"><table class="gtab w-full tv-tab tv-hab"><thead><tr><th scope="col">Habit</th><th scope="col">Students</th><th scope="col">What to teach next</th></tr></thead><tbody>${HB.rows.map(x => `<tr><th scope="row">${esc(x.l)}<span class="help tv-u">${esc(x.d)}</span></th><td>${x.of ? `${tvBar(x.a, x.of, `${x.a} of ${x.of}`)}<span class="help">${x.a} of ${x.of} (${tvPct(x.a, x.of)}%)</span>` : '<span class="help">—</span>'}</td><td>${esc(x.tip)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="help m-0">From ${tvPl(HB.N, 'progress file')}, the 2 weeks before each was saved. Class-level only: each student’s milestones stay private unless they chose to share them.</p>`
+    : `<div class="tv-empty" role="note"><b>No study habits yet.</b> ${fileHow}</div>`;
+  const shared = files.filter(f => f.ms && Object.keys(f.ms).length);
+  const filesH = files.length ? `<details class="card card-b tv-files"><summary><b>${tvPl(files.length, 'progress file')}</b> <span class="help">${shared.length ? `${shared.length} shared their milestones` : 'no one shared milestones'}</span></summary>
+    <div style="overflow:auto"><table class="gtab w-full tv-tab"><thead><tr><th scope="col">Student</th><th scope="col">Period</th><th scope="col">Saved</th><th scope="col">Milestones</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead><tbody>${files.slice().sort((a, b) => String(a.n).localeCompare(String(b.n))).map(f => `<tr><th scope="row">${f.n ? esc(f.n) : `<span class="help">No name (${esc(f.f)})</span>`}</th><td>${esc(f.p || '')}</td><td>${esc(fmtDate(f.at))}</td><td>${f.ms ? (Object.keys(f.ms).length ? esc(HUB_MS.filter(x => f.ms[x[0]]).map(x => x[1]).join('; ')) : 'Shared: none yet') : '<span class="help">Private</span>'}</td><td><button class="btn sm ghost" data-act="tv-rm" data-c="${esc(f.c)}" data-f="${esc(f.f)}" data-n="${esc(f.n)}" aria-label="Remove ${esc(f.n || f.f)}">Remove</button></td></tr>`).join('')}</tbody></table></div></details>` : '';
+  const badH = TV.bad.length ? `<div class="warn-box" role="status"><b>${tvPl(TV.bad.length, 'file')} left out:</b> ${TV.bad.map(b => `${esc(b.f)} ${esc(b.why)}`).join('; ')}.${TV.bad.some(b => b.t) ? ' Ask that student to hand in a new file from the hub.' : ''}</div>` : '';
+  return `<div class="flex items-baseline gap-3 flex-wrap"><h2 class="pg-h">${esc(courseName(k))} · ${perTxt}</h2><span class="help">${tvPl(sts.length, 'student')} with data · completion credit only</span></div>
+    ${TV.msg ? `<p class="m-0 ok-box" role="status">${esc(TV.msg)}</p>` : ''}${badH}
+    <div id="tv-drop" class="tv-drop" aria-hidden="true">Drop progress files here</div>
+    <section class="grid gap-2" aria-labelledby="tv-hs"><h2 class="tv-h2" id="tv-hs">Assigned sets</h2>${noCodes}${setsH}</section>
+    <section class="grid gap-2" aria-labelledby="tv-ht"><h2 class="tv-h2" id="tv-ht">Topics: how the class did</h2>${topicsH}</section>
+    <section class="grid gap-2" aria-labelledby="tv-hm"><h2 class="tv-h2" id="tv-hm">Most common mistake types</h2>${mkH}</section>
+    <section class="grid gap-2" aria-labelledby="tv-hh"><h2 class="tv-h2" id="tv-hh">Class study habits</h2>${hbH}</section>
+    ${filesH}
+    <p class="help m-0">Codes and files are made on students’ devices and checked here: good for completion credit, not proof. Names show as first name and last initial.</p>`;
+}
+const cap1tv = s => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+function renderDataSite(){ $('#data-side').innerHTML = tvSideHTML(); $('#data-main').innerHTML = tvMainHTML(); TV.msg = ''; }
+
+/* ---- Sheet rows (only when Student site reporting is on) ---- */
+async function tvSheetFetch(k){
+  if (!tvRep() || TV.busy) return; const url = heatURL(), C = tvC(k), TP = tvTopics(k), t = {}; let err = '';
+  TV.busy = true; renderData();
+  for (const code of [...TP.keys()].filter(c => TP.get(c).open)){
+    try { const j = await heatRead(url, {a:'p', set:'hub:' + C.id + ':' + code}); if (heatLocked(j)){ err = 'Your sheet needs your teacher key.'; break; } if (j && Array.isArray(j.progress)) t[code] = progClean(j.progress); }
+    catch { err = 'Couldn’t reach your sheet just now.'; break; } }
+  TV.sheet[k] = {at:Date.now(), t, err}; TV.busy = false; renderData();
+}
+
+/* ---- Gradebook export for one set: completion credit ---- */
+async function tvGradebook(k, id){
+  const C = tvC(k), a = ssAsList(C).find(x => x.id === id); if (!a) return;
+  const R = tvSetRows(k).find(x => x.a.id === id); if (!R) return;
+  const r = await modal({title:'Export completion for your gradebook', wide:true, body:`<div class="grid gap-3"><p class="help m-0">${esc(a.name || 'Assigned set')} · ${TV.per ? 'Period ' + esc(TV.per) : 'all periods'}. Completion credit: done gets the points, whatever the score.</p>
+    ${F('Format', `<select class="inp" id="tvg-fmt"><option value="simple">Simple: Name, Period, Done, Finished, On time</option><option value="sis">PowerSchool, Infinite Campus, Skyward: Student ID, Last, First, Score</option><option value="classroom">Google Classroom (by email)</option></select>`)}
+    <div class="grid sm:grid-cols-3 gap-3">${F('Points for done', `<input class="inp" id="tvg-pts" type="number" min="0" step="any" value="${esc(String(S.ui.tvPts != null ? S.ui.tvPts : 10))}">`)}${F('Late work gets', '<select class="inp" id="tvg-late"><option value="full">Full points</option><option value="half">Half points</option></select>')}${F('Not done', '<select class="inp" id="tvg-miss"><option value="">Leave blank</option><option value="0">0</option></select>')}</div>
+    ${F('Assignment name', `<input class="inp" id="tvg-name" value="${esc(a.name || 'Assigned set')}">`)}
+    <p class="help m-0">${R.roster ? 'Everyone on your class list is included. Student IDs and emails come from Classes.' : 'Only students with a code or file are included. Add your class list in Classes to include everyone and their IDs.'}</p>
+    ${R.off.length ? `<p class="warn-box m-0"><b>${tvPl(R.off.length, 'name')} not on your class list:</b> ${R.off.map(x => esc(x.lab)).join(', ')}. They are left out of the ID and email files. Click <b>Match names…</b> on the set first.</p>` : ''}</div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Copy by last name', run:async root => { const o = tvGbRead(root), t = tvGbRows(R, o, false).map(x => `${x.last}${x.last ? ', ' : ''}${x.first}\t${x.score}`).join('\n'); toast(t && await copyText(t) ? 'Copied: one line per student, sorted by last name like Google Classroom' : 'Nothing to copy', 'success'); return false; }}, {label:'Make file', kind:'primary', run:root => tvGbRead(root)}]});
+  if (!r) return;
+  S.ui.tvPts = r.pts; saveSoon();
+  const L = tvGbRows(R, r, r.fmt === 'simple'), q = x => `"${String(x ?? '').replace(/"/g, '""')}"`, rows = [];
+  if (r.fmt === 'simple'){ rows.push(['Student', 'Period', 'Assignment', 'Done', 'Finished', 'On time', 'Score'].map(q).join(',')); L.forEach(x => rows.push([x.name, x.p, r.name, x.d ? 'Yes' : 'No', x.d ? tvDay(x.d.dn) : '', x.d ? (x.d.late ? 'Late' : 'Yes') : '', x.score].map(q).join(','))); }
+  if (r.fmt === 'sis'){ rows.push(['Student ID', 'Last Name', 'First Name', r.name].map(q).join(',')); L.forEach(x => rows.push([x.id, x.last, x.first, x.score].map(q).join(','))); }
+  if (r.fmt === 'classroom'){ rows.push(['Last Name', 'First Name', 'Email Address', r.name].map(q).join(',')); L.forEach(x => rows.push([x.last, x.first, /@/.test(x.id) ? x.id : '', x.score].map(q).join(','))); }
+  if (!L.length){ toast('No students yet', 'error'); return; }
+  exportModal('Completion for your gradebook', `${r.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-completion-${r.fmt}.csv`, rows.join('\r\n'), 'text/csv');
+}
+const tvGbRead = root => ({fmt:$('#tvg-fmt', root).value, pts:Math.max(0, +$('#tvg-pts', root).value || 0), late:$('#tvg-late', root).value, miss:$('#tvg-miss', root).value, name:$('#tvg-name', root).value.trim() || 'Assigned set'});
+// Everyone on the class list (matched by period + name), plus names not on it only when off is true (or there is no class list).
+// Names not on the class list have no student ID or email, so the ID and email files leave them out.
+function tvGbRows(R, o, off){
+  const sc = d => d ? (d.late && o.late === 'half' ? Math.round(o.pts / 2 * 100) / 100 : o.pts) : o.miss, by = new Map(R.done.filter(d => d.r).map(d => [d.r, d])), out = [];
+  R.list.forEach(x => { const d = by.get(x) || null, s = splitName(x.full); out.push({name:x.full, first:s.first, last:s.last, id:x.id || '', p:x.p, d, score:sc(d)}); });
+  if (off || !R.roster) R.done.filter(d => !d.r).forEach(d => { const s = splitName(d.n); out.push({name:d.n + (R.roster ? ' (not on class list)' : ''), first:s.first, last:s.last, id:'', p:d.p || '', d, score:sc(d)}); });
+  return out.sort((a, b) => (a.last + ' ' + a.first).toLowerCase().localeCompare((b.last + ' ' + b.first).toLowerCase()) || String(a.p).localeCompare(String(b.p)));
+}
+
+/* ---- Quick action: a study link for a topic the class struggled with (ssStudyLinkDialog) ---- */
+function tvStudyLink(k, code){
+  const t = tvTopics(k).get(code); if (!t) return;
+  const sts = tvStudents(k), miss = new Map();
+  sts.forEach(s => Object.keys(s.q || {}).forEach(id => { const x = s.q[id]; if (x[0] > x[1]){ const q = t.qs.find(y => y.id === id); if (q){ const e = miss.get(id) || {q, num:'', n:0}; e.n += x[0] - x[1]; miss.set(id, e); } } }));
+  let list = [...miss.values()].sort((a, b) => b.n - a.n).slice(0, 6); if (!list.length) list = t.qs.slice(0, 4).map(q => ({q, num:'', n:1}));
+  ssStudyLinkDialog({title:'Practice: ' + t.name, rows:[{name:'Whole class', miss:list}], k});
+}
+
+/* ---- Class summary to print (black and white, letter). One period fits one page; All periods prints counts per period, not names. ---- */
+function tvPrintHTML(k){
+  const sets = tvSetRows(k), sts = tvStudents(k), topics = tvTopicRows(k, sts), MK = tvMistakes(sts), HB = tvHabits(sts), files = sts.filter(s => s.file).length;
+  const cut = (L, n) => L.length > n ? L.slice(0, n).map(x => esc(x.lab || x.n)).join(', ') + `, and ${L.length - n} more` : L.map(x => esc(x.lab || x.n)).join(', ');
+  // several periods: counts for each period (names are on a one-period summary)
+  const byP = (R, L) => R.many ? `<div class="tvp-n">${R.ps.map(p => `P${esc(p)}: ${L.filter(x => perKey(x.p) === perKey(p)).length}`).join(' · ')}</div>` : '';
+  const names = (R, L, n) => L.length ? R.many ? byP(R, L) : `<div class="tvp-n">${cut(L, n)}</div>` : '';
+  // the 4 sets due most recently (or next), so the summary stays one page for a period
+  const lastDue = R => Math.max(0, ...R.dues.map(x => new Date(x.due).getTime() || 0)), now = Date.now(), PS = sets.slice().sort((a, b) => Math.abs(lastDue(a) - now) - Math.abs(lastDue(b) - now)).slice(0, 4).sort((a, b) => lastDue(a) - lastDue(b));
+  const setT = sets.length ? `<table class="tvp-t tvp-sets"><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col></colgroup><thead><tr><th>Assigned set</th><th>Due</th><th>On time</th><th>Late</th><th>Not yet</th></tr></thead><tbody>${PS.map(R => `<tr><td><b>${esc(R.a.name || 'Assigned set')}</b></td><td>${(R.many ? tvDues(R, '<br>').replace(/Period /g, 'P') : tvDues(R, '<br>').replace(/^Period [^:]*: /, '')).replace('All periods: ', '').replace(/due /g, '')}</td><td>${R.onTime.length}${byP(R, R.onTime)}</td><td>${R.late.length}${names(R, R.late, 6)}</td><td>${R.roster ? R.notYet.length : '—'}${R.off.length ? ` <span class="tvp-n">(and ${R.off.length} not on your class list)</span>` : ''}${R.roster ? names(R, R.notYet, 9) : ''}</td></tr>`).join('')}</tbody></table>${sets.length > 4 ? `<p class="tvp-s">The ${PS.length} sets due closest to today. ${sets.length - PS.length} more on screen.</p>` : ''}${sets.some(R => R.many) ? '<p class="tvp-s">Pick one period before printing to see names.</p>' : ''}` : '<p>No assigned sets.</p>';
+  const tT = topics.length ? `<table class="tvp-t"><thead><tr><th>Topic</th><th>Students</th><th>Tried</th><th>Right on first try</th></tr></thead><tbody>${topics.slice(0, 6).map(x => `<tr><td>${esc(x.t.name)}${x.weak ? ' <b>(struggling)</b>' : ''}</td><td>${x.st}</td><td>${x.n}</td><td>${tvPct(x.f, x.n)}%</td></tr>`).join('')}</tbody></table>${topics.length > 6 ? `<p class="tvp-s">${topics.length - 6} more topics on screen.</p>` : ''}` : '<p>No topic data yet.</p>';
+  const mT = MK.n ? `<p>${MK.list.slice(0, 4).map(x => `${esc(cap1tv(MK_SHORT[x.k]))}: ${x.c} (${tvPct(x.c, MK.n)}%)`).join(' · ')}</p><p><b>Teach next:</b> ${esc(MK_TIP[MK.list[0].k])}</p>` : '<p>No mistake types yet.</p>';
+  const hT = HB.N ? `<table class="tvp-t tvp-hab"><thead><tr><th>Habit</th><th>Students</th><th>What to teach next</th></tr></thead><tbody>${HB.rows.map(x => `<tr><td>${esc(x.l)}</td><td>${x.of ? `${x.a} of ${x.of}` : '—'}</td><td>${esc(x.tip)}</td></tr>`).join('')}</tbody></table>` : '<p>No progress files yet.</p>';
+  return `<div class="tvp"><header class="tvp-h"><h1>${esc(courseName(k))} · ${TV.per ? 'Period ' + esc(TV.per) : 'All periods'}: Student site summary</h1><p>${esc(new Date().toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'}))} · ${tvPl(sts.length, 'student')} with data · from completion codes${files ? ` and ${tvPl(files, 'progress file')}` : ''}${sts.some(s => s.sheet) ? ' and your sheet' : ''}</p></header>
+    <h2>Assigned sets (completion credit)</h2>${setT}<h2>Topics: lowest first</h2>${tT}<h2>Most common mistake types</h2>${mT}<h2>Class study habits</h2>${hT}
+    <p class="tvp-s">Codes and files are made on students’ devices: good for completion credit, not proof. Milestones stay private to each student.</p></div>`;
+}
+function tvPrint(){
+  const {k} = tvCur(); if (!k){ toast('Set up the Student site first', 'error'); return; }
+  doPrint(tvPrintHTML(k), []);
+  $('#page-style').textContent = '@page{size:letter portrait;margin:0.5in}';
+}
+
+/* ---- Events ---- */
+Object.assign(ACT, {
+  'tv-k':b => { TV.k = b.dataset.v; TV.per = ''; TV.bad = []; renderData(); },
+  'tv-codes':() => { if (!tvCur().k){ toast('Set up the Student site first', 'error'); return; } tvCodesDialog(); },
+  'tv-files':() => { const f = $('#tv-file'); if (f) f.click(); },
+  'tv-print':() => tvPrint(),
+  'tv-gb':b => tvGradebook(tvCur().k, b.dataset.a),
+  'tv-match':b => tvMatch(tvCur().k, b.dataset.a),
+  'tv-link':b => tvStudyLink(tvCur().k, b.dataset.t),
+  'tv-sheet':() => tvSheetFetch(tvCur().k),
+  'tv-rm':async b => { const T = tvData(), i = T.files.findIndex(f => f.c === b.dataset.c && f.f === b.dataset.f && f.n === b.dataset.n); if (i < 0) return; if (!await confirmBox('Remove this file?', `Remove ${b.dataset.n || b.dataset.f} from the class view? You can add it again later.`, 'Remove')) return; T.files.splice(i, 1); saveSoon(); renderData(); },
+});
+async function tvTakeFiles(list){
+  list = [...list].filter(f => f && f.name); if (!list.length) return;
+  if (!tvCur().k){ toast('Set up the Student site first', 'error'); return; }
+  const r = await tvAddFiles(list); TV.bad = r.bad;
+  TV.msg = r.added || r.updated ? `Added ${tvPl(r.added, 'file')}${r.updated ? `, updated ${r.updated}` : ''}.` : '';
+  renderData(); toast(r.added || r.updated ? TV.msg + (r.bad.length ? ` ${r.bad.length} left out.` : '') : `No files added. ${r.bad.length} left out.`, r.added || r.updated ? 'success' : 'error');
+}
+document.addEventListener('change', e => {
+  if (e.target.id === 'tv-per'){ TV.per = e.target.value; renderData(); }
+  if (e.target.id === 'tv-file' && e.target.files){ const L = [...e.target.files]; e.target.value = ''; tvTakeFiles(L); }
+});
+const tvOn = () => S.ui.ws === 'data' && S.ui.dview === 'ss';
+document.addEventListener('dragover', e => { if (!tvOn() || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); const d = $('#tv-drop'); if (d) d.classList.add('on'); });
+document.addEventListener('dragleave', e => { if (!tvOn() || e.relatedTarget) return; const d = $('#tv-drop'); if (d) d.classList.remove('on'); });
+document.addEventListener('drop', e => { if (!tvOn() || !e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return; e.preventDefault(); const d = $('#tv-drop'); if (d) d.classList.remove('on'); tvTakeFiles(e.dataTransfer.files); });
 
 /* ---------- Google Classroom: build a Google Forms quiz from one version of the test ----------
    PhysGen writes a short Google Apps Script. The teacher pastes it into script.google.com and runs it once;
