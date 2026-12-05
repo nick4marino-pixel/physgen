@@ -258,8 +258,8 @@ function navShow(ws){ const n = $('#ws-nav'), b = $('#ws-btn-' + ws); if (!n || 
   if (n.scrollWidth > n.clientWidth + 2){ const nr = n.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < nr.left + 24) n.scrollLeft -= nr.left + 24 - br.left; else if (br.right > nr.right - 24) n.scrollLeft += br.right - (nr.right - 24); }
   navFade(); }
 /* Browser Back, Forward and reload: each section (and an open diagram) has its own address, like #gen or #draw/d123 */
-const NAV_WS = ['home','bank','gen','games','grade','lib','data','draw'], NAV = {pop:false, replace:false, ready:false};
-function navParse(){ const m = /^#(home|bank|gen|games|grade|lib|data|draw)(?:\/([\w-]+))?$/.exec(location.hash || ''); return m ? {ws:m[1], id:m[2] || ''} : null; }
+const NAV_WS = ['home','bank','gen','plan','games','grade','lib','data','draw'], NAV = {pop:false, replace:false, ready:false};
+function navParse(){ const m = /^#(home|bank|gen|plan|games|grade|lib|data|draw)(?:\/([\w-]+))?$/.exec(location.hash || ''); return m ? {ws:m[1], id:m[2] || ''} : null; }
 function navHash(){ const ws = S.ui.ws; return '#' + ws + (ws === 'draw' && S.ui.drawId ? '/' + S.ui.drawId : ''); }
 function navSync(){
   if (NAV.pop || (location.hash && !navParse() && !NAV.ready)) return; // leave share, race and practice links alone until the app is running
@@ -294,10 +294,10 @@ function setWs(ws){
   const prevWs = S.ui.ws; if (prevWs === 'bank' && ws !== 'bank' && !ED.q) BANK_SIG = bankSig();
   if (prevWs !== ws){ const el = $('#ws-' + ws); if (el && !matchMedia('(prefers-reduced-motion: reduce)').matches){ el.classList.remove('ws-in'); void el.offsetWidth; el.classList.add('ws-in'); } }
   S.ui.ws = ws; const fb = $('#fieldbar'); if (fb) fb.hidden = true;
-  ['home','bank','gen','games','grade','lib','data','draw'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  ['home','bank','gen','plan','games','grade','lib','data','draw'].forEach(w => { $('#ws-' + w).hidden = ws !== w; const b = $('#ws-btn-' + w); b.setAttribute('aria-pressed', ws === w); if (ws === w) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   const ms = $('#main-start'); if (ms) ms.dataset.ws = ws;
   requestAnimationFrame(() => navShow(S.ui.ws)); navSync(); // after this frame's drawing, so the new section is laid out once, not twice
-  if (ws === 'gen'){ PV_NAV = prevWs !== 'gen'; if (S.dirty && $('#preview')){ $('#preview').innerHTML = skPaper(); requestAnimationFrame(() => setTimeout(() => { if (S.ui.ws === 'gen'){ if (S.dirty) regen(); renderGen(); } }, 0)); } else { if (S.dirty) regen(); renderGen(); } } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else if (ws === 'games') renderGames(); else { const ql = $('#q-list'), have = ql && ql.children.length, sig = have && prevWs !== 'bank' && (BANK_SIG || BANK_WARM) ? bankSig() : '';
+  if (ws === 'gen'){ PV_NAV = prevWs !== 'gen'; if (S.dirty && $('#preview')){ $('#preview').innerHTML = skPaper(); requestAnimationFrame(() => setTimeout(() => { if (S.ui.ws === 'gen'){ if (S.dirty) regen(); renderGen(); } }, 0)); } else { if (S.dirty) regen(); renderGen(); } } else if (ws === 'grade'){ if (S.dirty) regen(); renderGrade(); } else if (ws === 'lib') renderLib(); else if (ws === 'data') renderData(); else if (ws === 'home') renderHome(); else if (ws === 'draw') renderDraw(); else if (ws === 'games') renderGames(); else if (ws === 'plan') renderPlan(); else { const ql = $('#q-list'), have = ql && ql.children.length, sig = have && prevWs !== 'bank' && (BANK_SIG || BANK_WARM) ? bankSig() : '';
     if (!(sig && sig === BANK_SIG)){ if (sig && sig === BANK_WARM && !ED.q) renderEditor(); else renderBank(); }
     BANK_SIG = ''; BANK_WARM = ''; }
   saveSoon();
@@ -3059,7 +3059,7 @@ Object.assign(ACT, {
 });
 
 /* ---------- Full backup ---------- */
-function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), topicSets:S.meta.topicSets || {}, concepts:S.meta.concepts || {}, studentSite:S.meta.studentSite || {}, bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, curves:S.curves, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}}; }
+function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), topicSets:S.meta.topicSets || {}, concepts:S.meta.concepts || {}, studentSite:S.meta.studentSite || {}, planner:S.meta.planner || {}, bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, curves:S.curves, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}}; }
 /* Restore points, kept in the browser database: one a day (the last 14), plus one just before each big change (the last 10, see bigPoint) */
 const SNAP_KEEP = 14;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -3116,6 +3116,7 @@ function applyBackup(r){
   if (isObj(r.me)){ if (r.me.tid) S.meta.tid = String(r.me.tid); if (r.me.name) S.meta.me = String(r.me.name); }
   if (isObj(r.topicSets)) S.meta.topicSets = clone(r.topicSets);
   if (isObj(r.concepts)) S.meta.concepts = clone(r.concepts);
+  if (isObj(r.planner) && Object.keys(r.planner).length) S.meta.planner = clone(r.planner);
   if (isObj(r.studentSite) && Object.keys(r.studentSite).length) S.meta.studentSite = clone(r.studentSite);
   S.ui.selId = S.bank[0] && S.bank[0].id; S.ui.libSel = ''; S.ui.libId = null; S.dirty = true; regen(); markBackedUp(); renderStorageMeter(); setWs(S.ui.ws); 
 }
