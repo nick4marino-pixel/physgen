@@ -71,9 +71,9 @@
 .sol-ans{display:inline-block;border:1.5px solid currentColor;border-radius:.35em;padding:0 .3em;line-height:1.6}
 .sol-big{line-height:1.5}
 /* worked solutions read like a LaTeX page: the words are set in Computer Modern too, a little larger to match the old size */
-:is(.sol-part,.sol-big,.bd-idea,.an-w,.rl-sol-b){font-family:PG_TeX_Main,"Latin Modern Roman","CMU Serif","Times New Roman",serif}
+:is(.sol-part,.sol-big,.bd-idea,.bd-tb,.an-w,.rl-sol-b){font-family:PG_TeX_Main,"Latin Modern Roman","CMU Serif","Times New Roman",serif}
 :is(.sol-part,.sol-big,.an-w){font-size:1.1em}
-:is(.sol-part,.sol-big,.bd-idea,.an-w,.rl-sol-b) .tx{font-size:1em}
+:is(.sol-part,.sol-big,.bd-idea,.bd-tb,.an-w,.rl-sol-b) .tx{font-size:1em}
 .sol-list{gap:12px}
 .sol-list>li::marker{font-weight:700}
 .txl{line-height:1.5}
@@ -232,6 +232,7 @@ body.board-on #toast-root{bottom:84px}
 .bd-eq{font-family:var(--pf,Georgia),serif;font-size:1.12em;line-height:2;overflow-x:auto}
 .bd-ask{font-size:.82em;color:#475467;margin-bottom:.15em}
 .bd-idea{font-size:1em}
+.bd-tb{line-height:1.5}.bd-tb .st-p{margin:.1em 0}.bd-tb .st-chk{margin:.1em 0;padding-left:1.1em}.bd-tb .pr-given{display:flex;flex-wrap:wrap;gap:6px}.bd-tb .pr-gv{border:1px solid #d6deee;border-radius:8px;padding:0 8px}
 .bd-chip{display:inline-block;background:#eef3ff;border-radius:8px;padding:.05em .5em;margin:.12em .3em .12em 0;font-family:var(--pf,Georgia),serif}
 .bd-box{display:inline-block;border:2.5px solid #2f9e5b;border-radius:10px;padding:.05em .55em;font-size:1.25em;font-weight:700;background:#fff}
 .bd-unit{border-color:#1f4fd8;color:#1f4fd8}.bd-uname{font-size:.8em;color:#475467;margin-top:.15em}

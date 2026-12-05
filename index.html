@@ -71,9 +71,9 @@
 .sol-ans{display:inline-block;border:1.5px solid currentColor;border-radius:.35em;padding:0 .3em;line-height:1.6}
 .sol-big{line-height:1.5}
 /* worked solutions read like a LaTeX page: the words are set in Computer Modern too, a little larger to match the old size */
-:is(.sol-part,.sol-big,.bd-idea,.an-w,.rl-sol-b){font-family:PG_TeX_Main,"Latin Modern Roman","CMU Serif","Times New Roman",serif}
+:is(.sol-part,.sol-big,.bd-idea,.bd-tb,.an-w,.rl-sol-b){font-family:PG_TeX_Main,"Latin Modern Roman","CMU Serif","Times New Roman",serif}
 :is(.sol-part,.sol-big,.an-w){font-size:1.1em}
-:is(.sol-part,.sol-big,.bd-idea,.an-w,.rl-sol-b) .tx{font-size:1em}
+:is(.sol-part,.sol-big,.bd-idea,.bd-tb,.an-w,.rl-sol-b) .tx{font-size:1em}
 .sol-list{gap:12px}
 .sol-list>li::marker{font-weight:700}
 .txl{line-height:1.5}
@@ -232,6 +232,7 @@ body.board-on #toast-root{bottom:84px}
 .bd-eq{font-family:var(--pf,Georgia),serif;font-size:1.12em;line-height:2;overflow-x:auto}
 .bd-ask{font-size:.82em;color:#475467;margin-bottom:.15em}
 .bd-idea{font-size:1em}
+.bd-tb{line-height:1.5}.bd-tb .st-p{margin:.1em 0}.bd-tb .st-chk{margin:.1em 0;padding-left:1.1em}.bd-tb .pr-given{display:flex;flex-wrap:wrap;gap:6px}.bd-tb .pr-gv{border:1px solid #d6deee;border-radius:8px;padding:0 8px}
 .bd-chip{display:inline-block;background:#eef3ff;border-radius:8px;padding:.05em .5em;margin:.12em .3em .12em 0;font-family:var(--pf,Georgia),serif}
 .bd-box{display:inline-block;border:2.5px solid #2f9e5b;border-radius:10px;padding:.05em .55em;font-size:1.25em;font-weight:700;background:#fff}
 .bd-unit{border-color:#1f4fd8;color:#1f4fd8}.bd-uname{font-size:.8em;color:#475467;margin-top:.15em}
@@ -22694,54 +22695,29 @@ function bdNext(){ if (typeof wbNewProblem === 'function') wbNewProblem();
 function bdReroll(){ if (!BD.cur) return; const q = S.bank.find(x => x.id === BD.cur.id); BD.cur = {id:BD.cur.id, seed:bdSeed()}; BD.show = false; BD.step = 0; BD.tally = {}; bdTimerAuto(); bdRender(); if (q && !rrCan(q)) bdSay('This question has no numbers that change, so only the choice order is new'); }
 function bdBack(){ if (!BD.hist.length) return; BD.cur = BD.hist.pop(); BD.n = Math.max(1, BD.n - 1); BD.show = false; BD.step = 0; BD.tally = {}; bdRender(); }
 function bdSay(msg){ const el = $('#bd-live'); if (el){ el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 30); } }
-// Student-friendly worked solution, split into steps the teacher can reveal one at a time
+// Student-friendly worked solution, split into steps the teacher can reveal one at a time: the same walkthrough
+// students get on their practice pages (what we find, what we know, the idea, the equation, numbers, check), answer last
 function bdSteps(inst){
-  const m = bdPrefs(), steps = [], strip = x => String(x).replace(/ \(±[^)]*\)/g, '');
-  const units = {}, dec = {}; inst.vars.forEach(v => { units[v.name] = v.unit; dec[v.name] = v.d; });
-  if (inst.type === 'numerical'){
-    const sc = instScope(inst);
-    (inst.allParts || inst.parts).forEach(p => { units['ans_' + (p.label0 || p.label)] = p.units; dec['ans_' + (p.label0 || p.label)] = p.d; });
-    steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-final-list">${inst.parts.map(p => `<div class="bd-fa">${inst.parts.length > 1 ? `<span class="bd-fl">(${esc(p.label)})</span>` : ''}<span class="bd-box">${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')}</span></div>`).join('')}</div>`, ans:1, top:1});
-    if (inst.explanation) steps.push({t:ico('bulb', 18) + ' The big idea', h:`<div class="bd-idea">${texIdea(inst.explanation)}</div>`});
-    const known = solKnown(inst);
-    if (known.length) steps.push({t:ico('list', 18) + ' What we know', h:`<div class="bd-given">${known.map(v => `<span class="bd-chip">${texGiven(v)}</span>`).join('')}</div>`});
-    const multi = inst.parts.length > 1;
-    inst.parts.forEach(p => {
-      const lead = multi ? `Part (${esc(p.label)}) · ` : '';
-      const ss = solPartSteps(inst, inst.parts.indexOf(p), {noUnits:m.hideUnits});
-      if (p.kind === 'short' || p.kind === 'choice'){ steps.push({t:`${lead}${ico('target', 18)} ${p.kind === 'short' ? 'Model answer' : 'Answer'}`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-box">${partAnsHTML(p)}</div>`, ans:1});
-        if (ss) ss.forEach(x => steps.push({t:`${lead}${ico('bulb', 18)} Why`, h:`<div class="bd-idea">${x.h}</div>`})); return; }
-      if (ss){
-        ss.forEach((x, j) => {
-          const t = x.t === 'idea' ? `${ico('bulb', 18)} The idea` : x.t === 'law' ? `${ico('pencil', 18)} The physics` : x.t === 'text' ? `${ico('pencil', 18)} Next` : x.final ? `${ico('target', 18)} Result` : `${ico('hash', 18)} Work it out`;
-          const ask = j === 0 && p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : '';
-          steps.push({t:lead + t, h:ask + (x.t === 'idea' || x.t === 'text' ? `<div class="bd-idea">${x.h}</div>` : `<div class="bd-eq">${x.h}</div>`), ans:x.final ? 1 : undefined});
-          if (x.final && m.hideUnits && p.units) steps.push({t:`${lead}${ico('ruler', 18)} Units`, h:`<div class="bd-box bd-unit">${texWrap(texUnit(p.units))}</div>${UNIT_NAMES[p.units] ? `<div class="bd-uname">${esc(UNIT_NAMES[p.units])}</div>` : ''}`, ans:1});
-        });
-        return;
-      }
-      steps.push({t:`${lead}${ico('pencil', 18)} Pick the equation`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-eq">${exprHTML(p.raw.expr)}</div>`});
-      steps.push({t:`${lead}${ico('hash', 18)} Plug in the numbers, with units`, h:`<div class="bd-eq">${exprHTML(p.raw.expr, sc, {units, dec})}</div>`});
-      if (m.hideUnits && p.units){
-        steps.push({t:`${lead}${ico('target', 18)} Result`, h:`<div class="bd-box">${texWrap(texQty(p.display))}</div>`, ans:1});
-        steps.push({t:`${lead}${ico('ruler', 18)} Units`, h:`<div class="bd-box bd-unit">${texWrap(texUnit(p.units))}</div>${UNIT_NAMES[p.units] ? `<div class="bd-uname">${esc(UNIT_NAMES[p.units])}</div>` : ''}`, ans:1});
-      } else steps.push({t:`${lead}${ico('target', 18)} Result`, h:`<div class="bd-box">${texWrap(texQty(p.display, p.units))}</div>`, ans:1});
-    });
-    const ms = (inst.q.mistakes || []).filter(x => String(x.expr || '').trim());
-    if (ms.length) steps.push({t:ico('alert', 18) + ' Watch out for', h:ms.map(x => { let val = NaN; try { val = Expr.evaluate(x.expr, sc); } catch {} const pp = inst.parts.find(y => y.label === (x.part || inst.parts[0].label)); return `<div class="bd-step">${esc(x.label || 'A common mistake')}${isFinite(val) ? ` gives ${fmtNum(val, pp ? pp.d : null)}${pp && pp.units ? ' ' + esc(pp.units) : ''}, not the right answer` : ''}</div>`; }).join('')});
-  } else {
-    steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-box">${strip(keyAnswer(inst))}</div>`, ans:1, top:1});
-    if (inst.type === 'multiple-choice' || inst.type === 'multi-select'){ const w = inst.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) steps.push({t:ico('why', 18) + ' Why', h:`<div class="bd-idea">${w.join(' ')}</div>`}); }
-    if (inst.explanation) steps.push({t:ico('bulb', 18) + ' Explanation', h:`<div class="bd-idea">${texIdea(inst.explanation)}</div>`});
-  }
+  const m = bdPrefs(), steps = [], T = stTeach(inst, {noUnits:m.hideUnits, topic:inst.q && inst.q.topic}), multi = T.length > 1;
+  let sc = null; try { sc = instScope(inst); } catch {}
+  const ms = inst.type === 'numerical' ? (inst.q.mistakes || []).filter(x => String(x.expr || '').trim()) : [];
+  T.forEach((P, k) => {
+    const lead = multi ? `Part (${esc(P.label)}) · ` : '', p = P.p;
+    P.steps.forEach((x, j) => steps.push({t:lead + x.h, h:`${j === 0 && P.askHtml ? `<div class="bd-ask">${P.askHtml}</div>` : ''}<div class="bd-tb">${x.b}</div>`}));
+    // common mistakes for this part, before its answer
+    const mine = p ? ms.filter(x => (x.part || (inst.allParts || inst.parts)[0].label0 || inst.parts[0].label) === (p.label0 || p.label)) : [];
+    if (mine.length) steps.push({t:lead + ico('alert', 18) + ' Watch out for', h:mine.map(x => { let val = NaN; try { val = Expr.evaluate(x.expr, sc); } catch {} return `<div class="bd-step">${esc(x.label || 'A common mistake')}${isFinite(val) ? ` gives ${fmtNum(val, p.d)}${p.units ? ' ' + esc(p.units) : ''}, not the right answer` : ''}</div>`; }).join('')});
+    steps.push({t:lead + ico('target', 18) + ' Answer', h:`<div class="bd-box">${P.ans}</div>`, ans:1});
+    if (p && p.kind === 'calc' && m.hideUnits && p.units) steps.push({t:`${lead}${ico('ruler', 18)} Units`, h:`<div class="bd-box bd-unit">${texWrap(texUnit(p.units))}</div>${UNIT_NAMES[p.units] ? `<div class="bd-uname">${esc(UNIT_NAMES[p.units])}</div>` : ''}`, ans:1});
+  });
   return steps;
 }
 function bdWorked(inst, steps){
   const shown = Math.min(steps.length, BD.step), all = shown >= steps.length;
-  let h = `<div class="bd-ans-top"><span class="bd-ans-h">Answer and solution</span><span class="help">${all ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : `Step ${shown} of ${steps.length}`}</span></div>`;
+  let h = `<div class="bd-ans-top"><span class="bd-ans-h">Solution, step by step</span><span class="help">${all ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : `Step ${shown} of ${steps.length}`}</span></div>`;
   const top = steps[0] && steps[0].top ? steps[0] : null, rest = top ? steps.slice(1) : steps, restShown = top ? Math.max(0, shown - 1) : shown;
   if (top && shown) h += `<div class="bd-top-ans${shown === 1 && !all ? ' now' : ''}"><div class="bd-st-t bd-nonum">${top.t}</div>${top.h}</div>`;
-  if (restShown) h += `<div class="bd-ans-h bd-sol-h">How to get it</div><ol class="bd-steps">${rest.slice(0, restShown).map((x, i) => `<li class="bd-st${i === restShown - 1 && !all ? ' now' : ''}"><div class="bd-st-t">${x.t}</div>${x.h}</li>`).join('')}</ol>`;
+  if (restShown) h += `${top ? '<div class="bd-ans-h bd-sol-h">How to get it</div>' : ''}<ol class="bd-steps">${rest.slice(0, restShown).map((x, i) => `<li class="bd-st${i === restShown - 1 && !all ? ' now' : ''}"><div class="bd-st-t">${x.t}</div>${x.h}</li>`).join('')}</ol>`;
   if (!all) h += `<div class="bd-more"><button class="btn primary" data-act="bd-step">Next step <kbd>S</kbd></button><button class="btn" data-act="bd-allsteps">Show all</button></div>`;
   return h;
 }
@@ -23690,24 +23666,261 @@ function mkSlipKind(t){ t = String(t || '').toLowerCase().replace(/<[^>]+>/g, ''
   return 'idea'; }
 // The numbers in one version of a problem, as a short key (so a review can give numbers the student hasn't had)
 const numKey = it => { const s = pgFlagNums(it); return s ? (seedHash(s) >>> 0).toString(36) : ''; };
-// A worked solution: the answer, the big idea, what we know and the steps (practice pages and the hub's practice test)
-function pgWorkedHTML(it, topic){
-  const strip = s => String(s).replace(/ \(±[^)]*\)/g, '');
-  let h = `<div class="pr-final"><span class="pr-sub">Correct answer</span><div class="pr-ansbig">${strip(keyAnswer(it))}</div></div>`;
-  const S = it.type === 'numerical' ? solOf(it) : null;
-  if (S && it.explanation) h += `<div class="pr-sub">The big idea</div><div class="sol-big">${texIdea(it.explanation)}</div>`;
-  if (it.type === 'numerical'){
-    const known = solKnown(it), many = it.parts.length > 1;
-    if (known.length) h += `<div class="pr-sub">What we know</div><div class="pr-given">${known.map(v => `<span class="pr-gv">${texGiven(v)}</span>`).join('')}</div>`;
-    h += `<div class="pr-sub">How to get it</div><ol class="pr-steps2${S ? ' sol-list' : ''}">` + it.parts.map((p, i) => {
-      const steps = solPartHTML(it, i), head = many ? `<b>Part (${esc(p.label)})</b> ` : '';
-      if (steps) return `<li>${many || p.promptHtml ? `<div class="sol-ph">${head}${p.promptHtml ? `<span class="sol-q">${p.promptHtml}</span>` : ''}</div>` : ''}${p.kind && p.kind !== 'calc' ? `<div class="sol-eq sol-fin"><span class="sol-ans">${partAnsHTML(p)}</span></div>` : ''}${steps}</li>`;
-      return `<li>${head}${p.kind && p.kind !== 'calc' ? '' : 'Start from the equation, plug in the numbers with units, then solve:'}${texChain(p, it)}</li>`; }).join('') + `</ol>`;
+/* ---------- Teaching walkthrough: a worked solution as numbered steps, with the answer last ----------
+   Built only from the question's own data (its sol lines, variables, explanation and choice notes) and the fixed
+   templates below. Used by practice pages, the study hub (Review today, practice tests), the help ladder's worked
+   example and the board. Teacher keys and rubrics keep their compact form (solPartHTML / texChain in core.js). */
+const ST_H = {find:'What are we finding?', know:'What do we know?', idea:'Pick the big idea', eq:'Write the equation in symbols', solve:'Solve for the unknown in symbols', plug:'Plug in the numbers, with units', calc:'Calculate', check:'Check', ans:'Answer', think:'Think it through', how:'How to tackle it', right:'Why the right answer is right', wrong:'Why the others don’t work'};
+const ST_STRAT = {'multiple-choice':'Rule out the choices that break the big idea or have the wrong units. Then check the one that’s left.', 'multi-select':'Test each choice on its own: is it true? More than one can be right.', 'true-false':'Look for the word that could make it false, like always, never or only. Test the statement with an example.', ranking:'Find what sets the order (an equation helps). Then compare the items one pair at a time.', matching:'Match the ones you’re sure of first. Then the ones left are easier.', 'fill-blank':'Read the whole sentence first. Use the words from your notes, and check the spelling.', 'label-diagram':'Start with the parts you know for sure. Then use what each part does to place the rest.', 'short-answer':'Name the idea, then give the reason: “… because …”.'};
+const stP = h => `<p class="st-p">${h}</p>`;
+const stEq = (...cs) => `<div class="sol-eq">${cs.map((c, k) => `<span class="sol-c">${k ? texWrap(TX_REL('=')) : ''}${c}</span>`).join('')}</div>`;
+const stIds = src => String(src || '').match(/[A-Za-z_][A-Za-z0-9_]*/g) || [];
+const stUnitHTML = u => u === '°' ? 'degrees' : texWrap(`<span class="tx-u">${texUnit(u)}</span>`);
+// What the unknown is called: its unit's quantity, made more exact by its symbol where the unit is shared (J: work or energy),
+// by the words of the question (velocity, displacement, g's, a spring's stretch) and by its sign (a negative answer is a velocity or a displacement)
+const stName = (unit, sym, cx = {}) => { const s0 = String(sym || '').replace(/["'“”]/g, ''), s = /^d\w/.test(s0) && /^Δ/.test(solPlain(symHTML(s0))) ? 'Δ' + s0.slice(1) : s0, t = String(cx.text || '').toLowerCase(), w = cx.own != null ? String(cx.own).toLowerCase() : t, neg = cx.val < 0;
+  if (/^(Δ|Delta_?)/.test(s)){ const b = s.replace(/^(Δ|Delta_?)/, ''); if (/^(m|cm|km|mm)$/.test(unit)) return /^[Ll]/.test(b) ? 'change in length' : /^h/.test(b) ? 'change in height' : 'displacement'; if (/^(s|min|h)$/.test(unit)) return 'time interval'; const n = stName(unit, b, {text:t, own:w}); return 'change in ' + (n === 'speed' ? 'velocity' : n === 'quantity' ? 'the value' : n); }
+  if (unit === 'g' && (/g[’']s\b|g-force|\bhow many g\b/.test(t) || /^n(_|$)/.test(s))) return 'number of g’s';
+  if (unit === 'J'){ if (/^W/.test(s)) return 'work'; if (/^(KE|K)(_|$)/.test(s)) return 'kinetic energy'; if (/^(PE|U)(_|$)/.test(s)) return 'potential energy'; }
+  if (unit === 'N' && /^(F_?f|f)/.test(s)) return 'friction force'; if (unit === 'N' && /^(F_?N|N)$/.test(s)) return 'normal force';
+  if (unit === 'kg·m/s' || unit === 'kg m/s') return 'momentum';
+  if (/^(m\/s|km\/h|mph|cm\/s|km\/s)$/.test(unit) && (neg || /\bvelocit/.test(w))) return 'velocity';
+  if (/^(m|cm|km|mm)$/.test(unit)){
+    if (/^(d_?i|s_?i)$/i.test(s)) return 'image distance'; if (/^(d_?o|s_?o)$/i.test(s)) return 'object distance';
+    const c = /^[A-Za-z]_?([xy])$/.exec(s) || /^[A-Za-z]+_([xy])$/.exec(s); if (c && !/^d[xy]$/.test(s)) return `${c[1]}-component`;
+    if (/^x/.test(s) || s === 's'){ if (/spring|stretch|compress/.test(t)) return 'stretch'; return neg || /displacement/.test(w) ? 'displacement' : /position|where/.test(w) ? 'position' : 'horizontal distance'; }
+    if (/^y/.test(s)) return neg || /displacement/.test(w) ? 'displacement' : 'vertical distance';
+    if (neg || /\bdisplacement\b/.test(w)) return 'displacement'; }
+  return ldName(unit, s); };
+const stNorm = u => String(u || '').replace(/\^2/g, '²').replace(/\^3/g, '³').replace(/\*/g, '·').replace(/\s+/g, '');
+// The words of one part: its own question and the stem
+const stOwn = (it, i) => String((it.parts[i] && it.parts[i].raw && it.parts[i].raw.prompt) || '').replace(/<[^>]+>/g, ' '), stText = (it, i) => (stOwn(it, i) + ' ' + String((it.q && it.q.stem) || '')).replace(/<[^>]+>/g, ' ');
+// Facts a problem gives in words ("from rest", "comes to a stop", g...), only for motion problems, from fixed phrases.
+// Each fact is written as what the words mean, and only goes with the part it is about: words in the part's own question always;
+// words in the stem go with the first part (a start) or the last part (an end), or with every part when there is only one.
+function stHidden(it, i, ids, unitsUsed, unk){
+  const out = [], low = h => String(h || '').toLowerCase().replace(/<[^>]+>/g, ' '), own = low(it.parts[i] && it.parts[i].raw && it.parts[i].raw.prompt), stem = low(it.q && it.q.stem);
+  const n = it.parts.length, one = n === 1, u = String(unk || '').replace(/["'“”]/g, '');
+  const motion = [...unitsUsed].some(x => /^(m\/s|m\/s²|m\/s\^2|km\/h|mph|cm\/s)$/.test(String(x || '').trim())) || ids.has('g') || /kinematic|projectile|free fall/i.test(String((it.q && it.q.topic) || ''));
+  const zero = x => texWrap(texQty('0', x)), q = m => `“${esc(m.charAt(0).toUpperCase() + m.slice(1))}”`;
+  const find = (re, stemToo) => { const m = re.exec(own) || (stemToo ? re.exec(stem) : null); return m ? m[0] : ''; };
+  if (ids.has('g') && !(it.vars || []).some(v => v.name === 'g')) out.push(`${texWrap(`<i>g</i>${TX_REL('=')}${texQty(gStr(it.g != null ? it.g : (() => { try { return Expr.evaluate('g', instScope(it)); } catch { return 9.8; } })()), 'm/s²')}`)}: free-fall acceleration near Earth. It points down.`);
+  if (!motion) return out;
+  const vel = [...unitsUsed].some(x => /^(m\/s|km\/h|mph|cm\/s|J|kJ|kg·m\/s|kg m\/s)$/.test(String(x || '').trim())) || [...ids].some(x => /^(v|KE|p)/.test(x));   // a start or an end only matters to a part about velocities (or energy, momentum)
+  let m = find(/\b(starts? (from|at) rest|from rest)\b/, vel && (one || i === 0)); if (m && !/^v_?(0|i)/.test(u)) out.push(`${q(m)} means the starting velocity is ${zero('m/s')}.`);
+  m = find(/\b(comes? to (a )?(stop|rest)|until it stops|to a (stop|halt)|brought to rest)\b/, vel && (one || i === n - 1)); if (m && !/^v_?f/.test(u)) out.push(`${q(m)} means the final velocity is ${zero('m/s')}.`);
+  m = find(/\b(highest point|maximum height|top of (its|the) (path|flight|arc))\b/, one); if (m) out.push(`At the ${esc(m.replace(/^top of (its|the)/, 'top of the'))}, the vertical velocity is ${zero('m/s')}.`);
+  m = find(/\bconstant velocity\b/, one); if (m && !/^a/.test(u)) out.push(`“Constant velocity” means the acceleration is ${zero('m/s²')}, so the net force is ${zero('N')}.`);
+  return out;
+}
+// The check lines for a calculated answer: units, size and sign, rounding
+function stCheck(it, p, val, unit, src, extra, o){
+  const nm0 = stName(unit, o.sym, {val, text:o.text, own:o.own}), name = nm0 === 'number of g’s' ? 'quantity' : nm0.replace(/^change in (the )?/, '').replace(/^[xy]-component$|^(horizontal|vertical|image|object) distance$/, 'distance').replace(/^time interval$/, 'time').replace(/^value$/, 'quantity');
+  const L = [], sy = String(o.sym || '').replace(/["'“”]/g, '');
+  if (!o.noUnits){
+    if (!unit) L.push('Units: this answer has no unit.');
+    else { let du = null; try { du = ldUnitOf(src, it); } catch {}
+      L.push(du != null && stNorm(du) === stNorm(unit) ? `Units: the units work out to ${stUnitHTML(unit)}${name !== 'quantity' ? `, a unit of ${esc(name)}` : ''}. ✓` : `Units: the answer is in ${stUnitHTML(unit)}${name !== 'quantity' ? `, a unit of ${esc(name)}` : ''}.`); }
   }
-  if (it.type === 'multiple-choice' || it.type === 'multi-select'){ const w = it.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) h += `<div class="pr-sub">Why</div><div>${w.join(' ')}</div>`; }
-  if (it.explanation && !S) h += `<div class="pr-sub">Explanation</div><div class="sol-big">${texIdea(it.explanation)}</div>`;
-  else if (!it.explanation && it.type !== 'numerical') h += `<p class="pr-sm m0">Compare the correct answer with yours, and look back at your notes on ${esc(topic || 'this topic')}.</p>`;
-  return h;
+  // what a sign means depends on the quantity: a lens or mirror's numbers have their own sign rules
+  const optic = /mirror|lens|image/i.test(String(o.text || '')) || /Light|Optic|Mirror|Lens|Refract/i.test(String((it.q && it.q.topic) || ''));
+  if (val === 0 || Math.abs(val) < 1e-12) L.push('Size: the answer is 0. Does that fit the problem (no change, or nothing in that direction)?');
+  else if (val < 0){
+    if (optic && /^M/.test(sy)) L.push('Sign: a negative magnification means the image is upside down (inverted). Does that fit?');
+    else if (optic && /^(d_?i|s_?i)$/i.test(sy)) L.push('Sign: a negative image distance means a virtual image (behind a mirror, or on the same side as the object for a lens). Does that fit?');
+    else if (optic && /^f/.test(sy)) L.push('Sign: a negative focal length means a diverging lens or a convex mirror. Does that fit?');
+    else L.push('Sign: negative. With + up (or + forward), the minus means the − direction or a decrease. Does that match the problem?');
+  } else L.push('Size and sign: is a positive answer this size sensible for the situation?');
+  if (p.roundMode === 'sig') L.push(`Round only at the end, to ${p.d == null ? 3 : p.d} significant figure${(p.d == null ? 3 : +p.d) === 1 ? '' : 's'}.`);
+  else if (p.d != null && +p.d >= 0) L.push(+p.d === 0 ? 'Round only at the end, to a whole number.' : `Round only at the end, to ${+p.d} decimal place${+p.d === 1 ? '' : 's'}.`);
+  (extra || []).forEach(h => L.push(h));
+  return `<ul class="st-chk">${L.map(x => `<li>${x}</li>`).join('')}</ul>`;
+}
+const stAnsCalc = (p, o) => texWrap(`<b>${texQty(p.display, o.noUnits ? '' : p.units)}</b>`);
+// The result of a calculation before rounding: the key's own number when it is exact, else one more digit than the key
+function stCalcVal(p, val, unit, o){ const sv = solVal(p.plain), exact = Math.abs(sv - val) <= 1e-9 * Math.abs(val);
+  return texWrap(texQty(exact ? p.display : fmtSig(val, Math.max(4, solSigs(p.plain) + 1)), o.noUnits ? '' : unit)); }
+// One calculation part that has worked steps (raw.sol)
+function stCalcSteps(it, i, S, P, o){
+  const p = it.parts[i], steps = [], fin = P.rows.filter(r => r.k === 'step').pop(), finSym = S.alias[fin.sym] || fin.sym, finH = texWrap(symHTML(finSym));
+  const lhsOf = r => texWrap(symHTML(S.alias[r.sym] || r.sym)), symOf = r => exprHTML(r.src, null, {html:S.symH, alias:S.alias}), numOf = r => exprHTML(r.src, S.sc, {units:S.units, dec:S.dec, html:S.numH});
+  const isConst = r => /^\s*__q\d+\s*$/.test(r.src);
+  // a row that only gives a given its sign (f = −f, a convex mirror's focal length) is a given: the problem states it with its sign
+  const signOf = r => { const m = r.conv && /^\s*-\s*\(?\s*([A-Za-z_]\w*)\s*\)?\s*$/.exec(r.src); return m && stNorm(S.units[m[1]]) === stNorm(r.unit) ? m[1] : ''; }, signed = new Set();
+  const isKnown = r => { const v = signOf(r); if (v) signed.add(v); return r.given || isConst(r) || !!v; };
+  // walk the rows: sentences and laws belong to the step after them
+  const mids = [], knownRows = []; let txt = [], law = [], finTxt = [], finLaw = [], tail = [], after = false;
+  (P.pre || []).forEach(G => G.rows.forEach((r, k) => { if (isKnown(r)) knownRows.push({r, pre:1}); else mids.push({r, pre:1, txt:k === 0 && G.idea ? [G.idea] : [], law:[]}); }));
+  P.rows.forEach(r => {
+    if (after){ if (r.k === 'text') tail.push(r.src); return; }
+    if (r.k === 'text'){ txt.push(r.src); return; }
+    if (r.k === 'law'){ law.push(r.src); return; }
+    if (r === fin){ finTxt = txt; finLaw = law; txt = []; law = []; after = true; return; }
+    if (r !== fin && isKnown(r)){ knownRows.push({r}); return; }
+    mids.push({r, txt, law}); txt = []; law = [];
+  });
+  // 1. the unknown
+  const txt0 = stText(it, i), own0 = stOwn(it, i), name = stName(p.units, finSym, {val:fin.val, text:txt0, own:own0}), unit = fin.unit || p.units;
+  steps.push({h:ST_H.find, b:stP(`Find ${finH}${name !== 'quantity' && name !== 'number' ? `, the ${esc(name)}` : ''}${unit && !o.noUnits ? `, in ${stUnitHTML(unit)}` : ''}.`)});
+  // 2. what we know: the givens this part uses, answers from earlier parts, constants and facts given in words
+  const ids = new Set(), made = new Set(); [...(P.pre || []).flatMap(G => G.rows), ...P.rows].forEach(r => { if (r.k === 'step'){ made.add(r.sym); stIds(r.src).forEach(x => ids.add(x)); } });
+  const known = solKnown(it), use = known.filter(v => ids.has(v.name) && !signed.has(v.name)), from = [];
+  S.parts.forEach((Q, j) => { if (j === i || !Q || !Q.ok) return; Q.rows.forEach(r => { if (r.k === 'step' && ids.has(r.sym) && !made.has(r.sym) && S.numH[r.sym]) from.push(`From part (${esc(it.parts[j].label)}): ${texWrap(`${symHTML(S.alias[r.sym] || r.sym)}${TX_REL('=')}${S.numH[r.sym].h}`)}`); }); });
+  it.parts.forEach(q => { const k = 'ans_' + (q.label0 || q.label), n = stName(q.units, '', {val:q.value}); if (ids.has(k) && q !== p && isFinite(q.value)) from.push(`From part (${esc(q.label)}): the ${esc(n === 'quantity' || n === 'number' ? 'answer' : n)} is ${texWrap(texQty(q.display, q.units))}`); });
+  const cons = Object.keys(SOL_K).filter(k => ids.has(k) && !made.has(k) && !(it.vars || []).some(v => v.name === k) && S.numH[k]).map(k => texWrap(`${symHTML(S.alias[k] || k)}${TX_REL('=')}${S.numH[k].h}`));
+  const unitsUsed = new Set([p.units, ...use.map(v => v.unit), ...P.rows.filter(r => r.k === 'step').map(r => r.unit)]);
+  const hid = stHidden(it, i, ids, unitsUsed, finSym);
+  let kb = '';
+  const chips = (use.length ? use : from.length || knownRows.length ? [] : known).map(v => `<span class="pr-gv">${texGiven(v)}</span>`).concat(cons.map(h => `<span class="pr-gv">${h}</span>`));
+  if (chips.length) kb += `<div class="pr-given">${chips.join('')}</div>`;
+  knownRows.forEach(x => { kb += solStepHTML(S, x.r, null, {pre:1}); });
+  if (from.length) kb += from.map(stP).join('');
+  if (hid.length) kb += `<ul class="st-chk">${hid.map(h => `<li>${h}</li>`).join('')}</ul>`;
+  steps.push({h:ST_H.know, b:kb || stP('Read the problem again and write each number with its unit.')});
+  // 3. the big idea: the part's idea line (and the question's explanation once, when it adds to it)
+  let ib = P.idea ? stP(solInline(P.idea)) : '';
+  if (o.expl) ib += stP(texIdea(o.expl));
+  if (ib) steps.push({h:ST_H.idea, b:ib});
+  // mini-steps for each quantity needed before the unknown
+  mids.forEach((m, k) => { const r = m.r, sh = texWrap(symHTML(S.alias[r.sym] || r.sym));
+    const why = m.txt.length ? m.txt.map(t => stP(solInline(t))).join('') : stP(r.conv ? `Change ${sh} to ${stUnitHTML(r.unit)} first, so the units match.` : `We need ${sh} before we can find ${finH}.`);
+    steps.push({h:r.conv ? `Change the units of ${sh}` : `${k ? 'Next' : 'First'}, find ${sh}`, b:why + m.law.map(l => `<div class="sol-eq sol-law"><span class="sol-c">${solMath(l)}</span></div>`).join('') + solStepHTML(S, r, m.pre ? null : p, m.pre ? {pre:1} : {})}); });
+  // 4–5. the equation in symbols, then solved for the unknown
+  const lhs = lhsOf(fin), sy = symOf(fin), solved = stEq(lhs, sy), bare = /^\s*[A-Za-z_]\w*\s*$/.test(fin.src);
+  let laws = finLaw.slice();
+  if (!laws.length && P.idea){ const want = new Set([fin.sym, S.alias[fin.sym]].filter(Boolean));
+    laws = (String(P.idea).match(/\$([^$]+)\$/g) || []).map(s => s.slice(1, -1)).filter(s => /=/.test(s) && !/^\s*[A-Za-z_][\w]*\s*=\s*[-+]?[\d.]+\s*$/.test(s) && new Set(stIds(s)).size >= 2 && (!mids.length || stIds(s).some(x => want.has(x)))); }   // a law relates quantities: 2² = 4 is arithmetic, not an equation to solve
+  const pre = finTxt.map(t => stP(solInline(t))).join('');
+  // a formula with a number in it (a time of 1.0 s, Mars's 3.71 m/s²) isn't "in symbols"; a law already solved for the same
+  // kind of quantity (T = 2π√(L/g) used as T = 2π√(L/g_M), v = v₀ − gt as v₁ = v₀ − gt₁) needs no solving, only this problem's symbols
+  const lit = /__q\d/.test(fin.src) || (String(fin.src).match(/(?<![\w.])\d*\.?\d+(e[-+]?\d+)?/gi) || []).some(t => !(/^\d+$/.test(t) && +t <= 10) && t !== '0.5' && t !== '.5');
+  const base = x => String(x || '').replace(/["'“”]/g, '').replace(/^(Δ|Delta_?)/, 'Δ').replace(/[_\d].*$/, ''), fb = new Set([base(fin.sym), base(S.alias[fin.sym])].filter(Boolean));
+  const look = x => solPlain(symHTML(S.alias[x] || x)), me = look(fin.sym);
+  const inside = l => String(l).split('=').slice(1).some(side => stIds(side).some(x => look(x) === me));   // the unknown itself is in the law: it has to be solved for
+  const solvedFor = l => { const m = /^\s*([A-Za-z_]\w*)\s*=/.exec(l); return m && fb.has(base(S.alias[m[1]] || m[1])) && !laws.some(inside); };
+  if (fin.conv){ steps.push({h:`Change the units of ${finH}`, b:pre || stP(`Multiply by a conversion factor that equals 1, so the units cancel.`)}); }
+  else if (!bare){
+    if (laws.length){ steps.push({h:ST_H.eq, b:pre + laws.map(l => `<div class="sol-eq sol-law"><span class="sol-c">${solMath(l)}</span></div>`).join('')});
+      if (!laws.some(l => solPlain(solMath(l)) === solPlain(solved))){
+        if (laws.some(solvedFor)) steps.push({h:'Write it for this problem', b:stP(`Use the symbols${lit ? ' and numbers' : ''} this problem gives.`) + solved});
+        else steps.push({h:`Solve for ${finH}${lit ? '' : ' in symbols'}`, b:stP(`Get ${finH} alone on one side${lit ? '.' : ' before you put in numbers.'}`) + solved}); } }
+    else steps.push({h:lit ? 'Write the equation' : ST_H.eq, b:pre + stP(`Write ${finH}${lit ? ' as an equation' : ' in symbols'} first.`) + solved});
+  } else if (pre) steps.push({h:ST_H.eq, b:pre});
+  // 6–7. numbers with units, then the result
+  const num = numOf(fin);
+  if (fin.conv || (!bare && solPlain(num) !== solPlain(sy))) steps.push({h:ST_H.plug, b:fin.conv ? stEq(lhs, ...(solPlain(sy) !== solPlain(lhs) ? [sy] : []), num) : stEq(lhs, num)});
+  steps.push({h:ST_H.calc, b:stEq(lhs, stCalcVal(p, fin.val, unit, o))});
+  // 8. check
+  steps.push({h:ST_H.check, b:stCheck(it, p, fin.val, unit, (p.raw && p.raw.expr) || fin.src, tail.map(solInline), Object.assign({}, o, {sym:finSym, text:txt0, own:own0}))});
+  return steps;
+}
+// A calculation part with no worked steps: the same headings, from the part's formula (texChain's pieces)
+function stCalcPlain(it, i, o){
+  const p = it.parts[i], expr = String((p.raw && p.raw.expr) || '').trim(), steps = [], txt = stText(it, i), name = stName(p.units, '', {val:p.value, text:txt, own:stOwn(it, i)});
+  const sc = instScope(it), units = {}, dec = {}, all = it.allParts || it.parts, vis = new Set(it.parts);
+  if (it.data){ units.slope = dataSlopeUnit(it); units.intercept = it.data.intUnit; dec.slope = null; dec.intercept = null; }
+  (it.vars || []).forEach(v => { if (v.unit) units[v.name] = v.unit; dec[v.name] = v.d; });
+  // an earlier answer is written in symbols by the label the student sees ("answer (a)"), or by its name when its part is hidden;
+  // its number is the unrounded value (with a guard digit), so the arithmetic shown checks out
+  const symM = {}, numM = {}, ansK = q => 'ans_' + (q.label0 || q.label), qName = q => { const n = stName(q.units, '', {val:q.value}); return n === 'quantity' || n === 'number' ? 'earlier answer' : n; };
+  all.forEach(q => { const k = ansK(q); units[k] = q.units; dec[k] = q.d; if (!isFinite(q.value)) return;
+    symM[k] = {h:vis.has(q) ? `<span class="ansref">answer (${esc(q.label)})</span>` : `<span class="tx-up">${esc(qName(q))}</span>`, p:9};
+    const shown = solVal(q.plain), keep = Math.abs(shown - q.value) <= 1e-9 * Math.abs(q.value), h = texQty(keep ? q.display : fmtSig(q.value, Math.max(4, solSigs(q.plain) + 1)), q.units);
+    numM[k] = q.units ? {h, p:3, q:1, neg:q.value < 0} : {h, p:q.value < 0 ? 2.5 : 9, k:'n', v:1, neg:q.value < 0}; });
+  const symOf = e => exprHTML(e, null, {html:symM}), numOf = e => exprHTML(e, sc, {units, dec, html:numM});
+  steps.push({h:ST_H.find, b:stP(`Find the ${esc(name === 'quantity' || name === 'number' ? 'answer' : name)}${p.units && !o.noUnits ? `, in ${stUnitHTML(p.units)}` : ''}.`)});
+  // hidden parts this part needs (and the hidden parts they need), in order
+  const need = [], look = e => stIds(e).forEach(id => { const q = all.find(x => ansK(x) === id); if (q && q !== p && !vis.has(q) && !need.includes(q)){ look(String((q.raw && q.raw.expr) || '')); need.push(q); } });
+  look(expr); need.sort((x, y) => all.indexOf(x) - all.indexOf(y));
+  const ids = new Set([expr, ...need.map(q => String((q.raw && q.raw.expr) || ''))].flatMap(stIds)), known = solKnown(it), use = known.filter(v => ids.has(v.name)), from = [];
+  it.parts.forEach(q => { const k = ansK(q); if (ids.has(k) && q !== p && numM[k]) from.push(`From part (${esc(q.label)}): the ${esc(qName(q))} is ${texWrap(numM[k].h)}`); });
+  const hid = stHidden(it, i, ids, new Set([p.units, ...use.map(v => v.unit)]), '');
+  let kb = (use.length || !from.length) && (use.length ? use : known).length ? `<div class="pr-given">${(use.length ? use : known).map(v => `<span class="pr-gv">${texGiven(v)}</span>`).join('')}</div>` : '';
+  kb += from.map(stP).join(''); if (hid.length) kb += `<ul class="st-chk">${hid.map(h => `<li>${h}</li>`).join('')}</ul>`;
+  steps.push({h:ST_H.know, b:kb || stP('Read the problem again and write each number with its unit.')});
+  if (o.expl) steps.push({h:ST_H.idea, b:stP(texIdea(o.expl))});
+  need.forEach((q, k) => { const e = String((q.raw && q.raw.expr) || '').trim(), lq = texWrap(symM[ansK(q)].h); let b = stP(`We need the ${esc(qName(q))} first.`);
+    if (e && !/^\s*[A-Za-z_]\w*\s*$/.test(e)){ try { b += stEq(lq, symOf(e), numOf(e), texWrap(numM[ansK(q)].h)); } catch {} } else b += stEq(lq, texWrap(numM[ansK(q)].h));
+    steps.push({h:`${k ? 'Next' : 'First'}, find the ${esc(qName(q))}`, b}); });
+  const bare = /^\s*[A-Za-z_]\w*\s*$/.test(expr); let sy = '', num = '';
+  if (expr && !bare){ try { sy = symOf(expr); num = numOf(expr); } catch {} }
+  const nm = name === 'quantity' || name === 'number' ? 'answer' : name, lw = texWrap(`<span class="tx-up">${esc(nm)}</span>`);
+  if (sy){ steps.push({h:ST_H.eq, b:stP(`Write the ${esc(nm)} in symbols first.`) + stEq(lw, sy)});
+    if (num && solPlain(num) !== solPlain(sy)) steps.push({h:ST_H.plug, b:stEq(lw, num)}); }
+  steps.push({h:ST_H.calc, b:stEq(lw, stCalcVal(p, p.value, p.units, o))});
+  steps.push({h:ST_H.check, b:stCheck(it, p, p.value, p.units, expr, [], Object.assign({}, o, {text:txt, own:stOwn(it, i)}))});
+  return steps;
+}
+// Every part of a question as {p, label, ask, steps:[{h, b}], ans}. o.noUnits leaves units off results (the board's "hide units").
+function stTeach(it, o = {}){
+  const out = [], many = it.type === 'numerical' && it.parts.length > 1;
+  if (it.type === 'numerical'){
+    const S = solOf(it), expl = String(it.explanation || '');
+    // the explanation's sentences that add to the worked lines (another method, "keep the positive root") go with the first
+    // calculation's big idea; a sentence that repeats the idea lines, or gives an answer away, is left out
+    const wordsOf = h => String(h || '').replace(/<[^>]+>/g, ' ').toLowerCase().match(/[a-z]{3,}/g) || [];
+    const seen = new Set((S ? S.parts : []).flatMap(P => P ? [P.idea, ...P.rows.filter(r => r.k === 'text' || r.k === 'law').map(r => r.src), ...(P.pre || []).map(G => G.idea)] : []).flatMap(wordsOf));
+    const leak = t => it.parts.some(p => p.kind === 'calc' && p.display && solPlain(p.display).length > 1 && new RegExp(`(^|[^\\d.])${solPlain(p.display).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\d])`).test(solPlain(t)));
+    let explLeft = expl.split(/(?<=[.!?])\s+(?=[A-Z$(“"])/).filter(t => { const w = wordsOf(t); if (w.length < 3 || leak(t)) return false; return !seen.size || w.filter(x => seen.has(x)).length / w.length < 0.7; }).join(' ');
+    it.parts.forEach((p, i) => {
+      const P = S && S.parts[i] && S.parts[i].ok ? S.parts[i] : null, ask = `${many ? `<b>Part (${esc(p.label)})</b> ` : ''}${p.promptHtml ? `<span class="sol-q">${p.promptHtml}</span>` : ''}`;
+      let steps;
+      if (p.kind === 'short' || p.kind === 'choice'){
+        const ss = P ? solPartSteps(it, i) : null, think = (ss || []).filter(x => x.t === 'idea' || x.t === 'text').map(x => stP(x.h)).join('') + (ss || []).filter(x => x.t === 'law' || x.t === 'step').map(x => x.h).join('');
+        steps = [{h:ST_H.how, b:stP(p.kind === 'choice' ? ST_STRAT['multiple-choice'] : ST_STRAT['short-answer'])}];
+        if (think || explLeft){ steps.push({h:ST_H.think, b:think || stP(texIdea(explLeft))}); if (!think) explLeft = ''; }
+        out.push({p, label:p.label, ask, askHtml:p.promptHtml || '', steps, ans:partAnsHTML(p)}); return;
+      }
+      const e1 = explLeft; explLeft = '';
+      try { steps = P ? stCalcSteps(it, i, S, P, Object.assign({}, o, {expl:e1})) : stCalcPlain(it, i, Object.assign({}, o, {expl:e1})); }
+      catch { steps = [{h:ST_H.calc, b:texChain(p, it)}]; }
+      out.push({p, label:p.label, ask, askHtml:p.promptHtml || '', steps, ans:stAnsCalc(p, o)});
+    });
+    return out;
+  }
+  const steps = [{h:ST_H.how, b:stP(esc(ST_STRAT[it.type] || 'Find the idea the question is about, then test each answer against it.'))}];
+  if (it.type === 'multiple-choice' || it.type === 'multi-select'){
+    const right = (it.options || []).filter(x => x.correct && x.why), wrong = (it.options || []).filter(x => !x.correct && x.why);
+    if (wrong.length) steps.push({h:ST_H.wrong, b:`<ul class="st-chk">${wrong.map(x => `<li><b>${esc(x.letter)}.</b> ${texIdea(esc(x.why))}</li>`).join('')}</ul>`});
+    if (right.length) steps.push({h:ST_H.right, b:right.map(x => stP(texIdea(esc(x.why)))).join('')});
+  }
+  if (it.explanation) steps.push({h:it.type === 'true-false' || it.type === 'short-answer' ? ST_H.right : 'The big idea', b:`<div class="sol-big">${texIdea(it.explanation)}</div>`});
+  // a written answer: what a full answer needs, from the teacher's rubric (a checklist to test your own answer against)
+  const rub = (it.rubric || []).map(r => String((r && (r.html != null ? r.html : esc(r.text || ''))) || '').trim()).filter(Boolean);
+  if (rub.length && (it.type === 'short-answer' || it.type === 'essay')) steps.push({h:'What a full answer needs', b:`<ul class="st-chk">${rub.map(t => `<li>${texIdea(t)}</li>`).join('')}</ul>`});
+  out.push({p:null, label:'', ask:'', askHtml:'', steps, ans:String(keyAnswer(it)).replace(/ \(±[^)]*\)/g, '')});
+  return out;
+}
+// Step-by-step reveal on student pages: "Show the next step" (one at a time, the default) or "Show all steps".
+// How far a student has got is kept per problem version, so a redraw of the page keeps it.
+const ST_RV = {};
+function swRender(T, key, o = {}){
+  const flat = []; T.forEach((P, pi) => P.steps.concat([{h:ST_H.ans, b:`<span class="sol-ans">${P.ans}</span>`, fin:1}]).forEach((s, k) => flat.push({pi, k, s})));
+  const n = flat.length, shown = o.all ? n : Math.min(n, Math.max(1, ST_RV[key] || 1)), many = T.length > 1;
+  // step numbers restart in each part, so the counter and what a screen reader hears name the part and its own count
+  const where = g => { const x = flat[g], P = T[x.pi], m = P.steps.length; return `${many ? `Part (${P.label}), ` : ''}${x.s.fin ? 'answer' : `step ${x.k + 1} of ${m}`}`; };
+  const body = T.map((P, pi) => { const mine = flat.map((x, g) => [x, g]).filter(([x]) => x.pi === pi), first = mine[0][1];
+    return `<section class="st-part"${first >= shown ? ' hidden' : ''}>${P.ask ? `<div class="sol-ph">${P.ask}</div>` : ''}<ol class="st-steps">${mine.map(([x, g]) => `<li class="st-step${x.s.fin ? ' st-fin' : ''}" data-sti="${g}" data-stw="${esc(where(g))}" tabindex="-1"${g >= shown ? ' hidden' : ''}><div class="st-h">${x.s.fin ? '' : `<span class="st-n">${x.k + 1}</span>`}<span>${x.s.h}</span></div><div class="st-b sol-part">${x.s.b}</div></li>`).join('')}</ol></section>`; }).join('');
+  const cnt = g => { const w = where(g); return w.charAt(0).toUpperCase() + w.slice(1) + (many ? ` · ${g + 1} of ${n} in all` : ''); };
+  const ctl = shown >= n ? '' : `<div class="st-ctl"><button type="button" class="pr-btn pr-go" data-strv="next">Show the next step</button><button type="button" class="pr-btn" data-strv="all">Show all steps</button><span class="pr-sm st-cnt">${esc(cnt(shown - 1))}</span></div>`;
+  return `<div class="st-teach" data-strv-key="${esc(key)}" data-stn="${n}" data-stm="${many ? 1 : 0}"><p class="pr-sm m0 st-lead">Try each step yourself before you show it. The answer is at the end.</p>${body}${ctl}<div class="st-live" role="status" aria-live="polite"></div></div>`;
+}
+function stReveal(e){
+  const b = e.target && e.target.closest ? e.target.closest('[data-strv]') : null, box = b && b.closest('.st-teach'); if (!box) return;
+  const all = [...box.querySelectorAll('.st-step')], n = all.length, now = all.filter(x => !x.hidden).length, to = b.dataset.strv === 'all' ? n : Math.min(n, now + 1);
+  all.slice(0, to).forEach(x => { x.hidden = false; const s = x.closest('.st-part'); if (s) s.hidden = false; });
+  ST_RV[box.dataset.strvKey] = to;
+  const live = box.querySelector('.st-live'), last = all[to - 1], hd = last ? last.querySelector('.st-h').textContent.replace(/^\d+/, '').trim() : '', w = last ? last.dataset.stw || '' : '', W = w.charAt(0).toUpperCase() + w.slice(1);
+  if (to >= n){ const c = box.querySelector('.st-ctl'); if (c) c.remove(); const f = all[Math.min(now, n - 1)]; if (f) f.focus(); }
+  else { const c = box.querySelector('.st-cnt'); if (c) c.textContent = W + (box.dataset.stm === '1' ? ` · ${to} of ${n} in all` : ''); }
+  if (live) live.textContent = to >= n ? (b.dataset.strv === 'all' ? 'All steps shown.' : `${W} shown.`) : `${W}: ${hd}`;
+}
+if (typeof document !== 'undefined' && !window.__stRv){ window.__stRv = 1; document.addEventListener('click', stReveal); }
+// A worked solution for students, as a step-by-step walkthrough (practice pages, the study hub, practice test review, the help ladder's example)
+function pgWorkedHTML(it, topic, o = {}){
+  let T; try { T = stTeach(it, {topic}); } catch { T = null; }
+  if (!T || !T.length) return `<div class="pr-final"><span class="pr-sub">Answer</span><div class="pr-ansbig">${String(keyAnswer(it)).replace(/ \(±[^)]*\)/g, '')}</div></div>`;
+  return swRender(T, `${(it.q && it.q.id) || it.id || 'q'}|${it.type}|${numKey(it)}`, o);
 }
 /* ---------- Videos and concept notes (practice pages, the study hub and the teacher's preview) ----------
    A video is {url, title, on}: on 'q' shows it with the problem, 'sol' after the problem is done (solved or answer shown).
@@ -24679,7 +24892,7 @@ function practiceRun(data, root, hooks){
       rightFeedback(T, firstTry); if (!firstTry && pt.every(x => x.tries === 1) && ldCost()) cur.feedback += ldCostNote(); seOffer();
     } else if (fin){
       cur.shown = true; cur.out = true; if (!G()) result(cur.q, 's');
-      cur.feedback = `<span class="pr-bad">Partly right, and you’re out of attempts.</span> Here’s the correct answer and how to get it. Read it, then try a new problem.`;
+      cur.feedback = `<span class="pr-bad">Partly right, and you’re out of attempts.</span> Here’s how to solve it, one step at a time. The answer is at the end. Then try a new problem.`;
     } else cur.feedback = anyMiss ? `${decoyHit ? 'Use the numbers shown on this page. ' : ''}Fix the part${filled.length > 1 ? 's' : ''} marked ✗, or go on to the next part.` : `<span class="pr-ok">✓ Nice.</span> ${left} part${left === 1 ? '' : 's'} to go.`;
     if (HUB.sure && cur.sure && cur.tries === 1 && !cur.calDone && !G()){ cur.calDone = true; cur.feedback += calNote(all); }
     if (G()) gAfter(); else if (st.open){ if (cur.solved || cur.shown) st.open = null; else { st.open.tries = cur.tries; st.open.pt = pt; } }
@@ -24721,7 +24934,7 @@ function practiceRun(data, root, hooks){
       cur.missed = true; T.streak = 0;
       if (limited() && cur.tries >= +O.attempts){
         cur.shown = true; cur.out = true; if (!G()) result(cur.q, 's');
-        cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right' : 'Not quite'}, and that was your last attempt.</span> Here’s the correct answer and how to get it. Read it, then try a new problem.`;
+        cur.feedback = `<span class="pr-bad">${r.state === 'partial' ? 'Partly right' : 'Not quite'}, and that was your last attempt.</span> Here’s how to solve it, one step at a time. The answer is at the end. Then try a new problem.`;
       } else {
         const lft = limited() ? +O.attempts - cur.tries : null;
         if (it.type === 'multiple-choice') wwOffer(resp);
@@ -24832,7 +25045,7 @@ function practiceRun(data, root, hooks){
     else if (a === 'same'){ if (trySkip()) next(true); }
     else if (a === 'example'){ snap(); cur.example = mk(cur.q, G() ? gSeed(cur.gk, 'ex') : seed()); render(); }
     else if (a === 'hint'){ snap(); cur.hint = true; if (st.open && !G()){ st.open.hint = true; save(); } render(); const h = $('.pr-hint'); if (h) h.scrollIntoView({block:'nearest'}); }
-    else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.btnShow = true; cur.feedback = G() ? 'Here’s the correct answer and how to get it. Talk it through with your group, then go on.' : 'Here’s the correct answer and how to get it. Then try a new problem.'; if (G()) gMark('shown'); else { st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; result(cur.q, 's'); } save(); render(); }
+    else if (a === 'show'){ snap(); cur.shown = true; cur.missed = true; cur.btnShow = true; cur.feedback = G() ? 'Here’s how to solve it, one step at a time, with the answer at the end. Talk it through with your group, then go on.' : 'Here’s how to solve it, one step at a time. The answer is at the end. Then try a new problem.'; if (G()) gMark('shown'); else { st.topics[cur.q.topic || 'General'].streak = 0; st.open = null; result(cur.q, 's'); } save(); render(); }
     else if (a === 'reset'){ if (!confirm('Start over? Your progress will be cleared on this device.')) return; topics.forEach(t => { st.topics[t] = {streak:0, done:false, right:0, tried:0}; }); st.solved = 0; st.first = 0; st.open = null; st.groups = {}; st.ps = {}; st.re = {}; st.deck = null; st.atId = ''; view = ''; save(); cur = null; if (G()) gOpen(0, true); else render(); }
   });
   // AI guard: copying the problem either is blocked or gives the same problem with different numbers.
@@ -25459,7 +25672,7 @@ function classRun(m, root){
         return `<li class="hb-ptq hb-ptr-${x.r}" data-i="${i}"><div class="pr-topic">Problem ${i + 1} · ${HEAT_L[x.h]}<span class="pr-att ${x.r === 'f' ? 'pr-ok' : 'pr-bad'}">${x.r === 'f' ? '✓ Right' : x.r === 'b' ? '✗ Blank' : '✗ Not right'}</span></div>${paperOpen(PCFG, 'pr-paper', null)}${questionHTML(it, PCFG, 'exam')}</div>
           <p class="m0"><b>Your answer:</b> ${ansText(it, i, R.a || {})}</p>
           <details class="hb-ptsol"${x.r === 'f' ? '' : ' open'}><summary>Worked solution</summary><div class="pr-ex pr-sol">${pgWorkedHTML(it, q.topic)}</div></details>
-          ${x.r === 'f' ? '' : `<div class="pr-se pr-card2 pr-mk" role="group" aria-label="What kind of mistake was problem ${i + 1}?"><p class="m0"><b>What kind of mistake was it?</b> <span class="pr-sm">${x.k && !x.g ? 'Saved to your missed list.' : x.k ? 'Our guess is marked “likely”. Tap it if it’s right, or tap another.' : 'One tap. Naming it helps you not make it again.'}</span></p><div class="pr-chips pr-mkc">${MK_TYPES.map(([k, l]) => { const sug = x.g && x.k === k; return `<button type="button" class="pr-chip${sug ? ' pr-sug' : ''}" data-h="ptmk" data-i="${i}" data-v="${k}" aria-pressed="${!x.g && x.k === k}">${esc(l)}${sug ? ' <span class="pr-sm">(likely)</span>' : ''}</button>`; }).join('')}</div>${K && !x.g ? `<p class="pr-sm m0 pr-mktip"><b>Tip:</b> ${esc(MK_TIP[x.k])}</p>` : ''}</div>`}</li>`; }).join('')}</ol>
+          ${x.r === 'f' ? '' : `<div class="pr-se pr-card2 pr-mk" role="group" aria-label="What kind of mistake was problem ${i + 1}?"><p class="m0"><b>What kind of mistake was it?</b> <span class="pr-sm">${x.k && !x.g ? 'Saved to your missed list.' : x.k ? 'Our guess is marked “likely”. Tap it if it’s right, or tap another.' : 'One tap. Naming it helps you not make it again.'}</span></p><details class="hb-ptcmp"><summary>Compare with the right answer</summary><p class="m0"><b>Right answer:</b> ${String(keyAnswer(it)).replace(/ \(±[^)]*\)/g, '')}</p><p class="pr-sm m0">Then work through the steps above to see where yours went off.</p></details><div class="pr-chips pr-mkc">${MK_TYPES.map(([k, l]) => { const sug = x.g && x.k === k; return `<button type="button" class="pr-chip${sug ? ' pr-sug' : ''}" data-h="ptmk" data-i="${i}" data-v="${k}" aria-pressed="${!x.g && x.k === k}">${esc(l)}${sug ? ' <span class="pr-sm">(likely)</span>' : ''}</button>`; }).join('')}</div>${K && !x.g ? `<p class="pr-sm m0 pr-mktip"><b>Tip:</b> ${esc(MK_TIP[x.k])}</p>` : ''}</div>`}</li>`; }).join('')}</ol>
       <div class="pr-acts"><button type="button" class="pr-btn" data-h="hub">Back to hub</button>${uIdx(R.u) >= 0 && ptCan(units[uIdx(R.u)]) ? `<button type="button" class="pr-btn pr-go" data-h="pt" data-u="${uIdx(R.u)}">Take another practice test</button>` : ''}</div></main>` + foot();
   }
   function ptMk(i, k){ fresh(); const R = H.pt[ptRes], x = R && R.q[+i]; if (!x || !MK_TIP[k]) return; x.k = k; x.g = 0; rvMistake({id:x.q, k}); save(); render(); const c = $(`[data-h=ptmk][data-i="${i}"][data-v="${k}"]`); if (c) c.focus(); }
@@ -25919,6 +26132,19 @@ body.pr-body{display:block!important;height:auto!important;min-height:100vh;min-
 .pr-eq{display:inline-block;font-size:1.05em;padding:0 2px}
 .pr-sol{border-color:#1f4fd8;background:#f6f9ff}.pr-ansbig{font-size:20px;font-weight:700;margin-top:2px}
 .pr-given{display:flex;flex-wrap:wrap;gap:6px}.pr-gv{background:#fff;border:1px solid #d6deee;border-radius:8px;padding:2px 8px}
+.st-teach{display:grid;gap:10px}.st-lead{color:#5b6475}
+.st-part{display:grid;gap:8px}.st-part .sol-ph{margin:0}
+.st-steps{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.st-step{border-left:3px solid #c9d6f5;padding:2px 0 2px 12px;border-radius:0 6px 6px 0}.st-step.st-fin{border-left-color:#2f9e5b}
+.st-step:focus{outline:3px solid #b9cbff;outline-offset:2px}
+.st-h{font:700 14px Inter,system-ui,sans-serif;color:#1f2a44;display:flex;gap:8px;align-items:center;margin-bottom:2px}
+.st-n{display:inline-grid;place-items:center;min-width:22px;height:22px;border:1.5px solid currentColor;border-radius:99px;font-size:12px;color:#1f4fd8;flex:none}
+.st-b{font-size:1.05em;line-height:1.5;min-width:0;overflow-wrap:anywhere}.st-b .sol-eq{overflow-wrap:normal}
+.st-p{margin:.15em 0}.st-chk{margin:.15em 0;padding-left:1.2em}.st-chk li{margin:.1em 0}
+.st-fin .sol-ans{font-size:1.15em}
+.st-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.st-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media print{.st-teach [hidden]{display:block!important}.st-ctl,.st-lead{display:none}}
 .pr-steps2{margin:0;padding-left:20px;display:grid;gap:8px;line-height:1.7}
 .pr-locked .pr-in{background:#f6f7f9}.pr-opt.right{border-color:#2f9e5b;background:#eefaf2}.pr-opt.wrong{border-color:#d4462d;background:#fff1ee}
 .pr-foot{margin:14px 0;text-align:center;line-height:1.9}.pr-made{font-style:normal}

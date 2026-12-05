@@ -89,54 +89,29 @@ function bdNext(){ if (typeof wbNewProblem === 'function') wbNewProblem();
 function bdReroll(){ if (!BD.cur) return; const q = S.bank.find(x => x.id === BD.cur.id); BD.cur = {id:BD.cur.id, seed:bdSeed()}; BD.show = false; BD.step = 0; BD.tally = {}; bdTimerAuto(); bdRender(); if (q && !rrCan(q)) bdSay('This question has no numbers that change, so only the choice order is new'); }
 function bdBack(){ if (!BD.hist.length) return; BD.cur = BD.hist.pop(); BD.n = Math.max(1, BD.n - 1); BD.show = false; BD.step = 0; BD.tally = {}; bdRender(); }
 function bdSay(msg){ const el = $('#bd-live'); if (el){ el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 30); } }
-// Student-friendly worked solution, split into steps the teacher can reveal one at a time
+// Student-friendly worked solution, split into steps the teacher can reveal one at a time: the same walkthrough
+// students get on their practice pages (what we find, what we know, the idea, the equation, numbers, check), answer last
 function bdSteps(inst){
-  const m = bdPrefs(), steps = [], strip = x => String(x).replace(/ \(±[^)]*\)/g, '');
-  const units = {}, dec = {}; inst.vars.forEach(v => { units[v.name] = v.unit; dec[v.name] = v.d; });
-  if (inst.type === 'numerical'){
-    const sc = instScope(inst);
-    (inst.allParts || inst.parts).forEach(p => { units['ans_' + (p.label0 || p.label)] = p.units; dec['ans_' + (p.label0 || p.label)] = p.d; });
-    steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-final-list">${inst.parts.map(p => `<div class="bd-fa">${inst.parts.length > 1 ? `<span class="bd-fl">(${esc(p.label)})</span>` : ''}<span class="bd-box">${p.kind && p.kind !== 'calc' ? partAnsHTML(p) : p.display + (p.units ? ' ' + esc(p.units) : '')}</span></div>`).join('')}</div>`, ans:1, top:1});
-    if (inst.explanation) steps.push({t:ico('bulb', 18) + ' The big idea', h:`<div class="bd-idea">${texIdea(inst.explanation)}</div>`});
-    const known = solKnown(inst);
-    if (known.length) steps.push({t:ico('list', 18) + ' What we know', h:`<div class="bd-given">${known.map(v => `<span class="bd-chip">${texGiven(v)}</span>`).join('')}</div>`});
-    const multi = inst.parts.length > 1;
-    inst.parts.forEach(p => {
-      const lead = multi ? `Part (${esc(p.label)}) · ` : '';
-      const ss = solPartSteps(inst, inst.parts.indexOf(p), {noUnits:m.hideUnits});
-      if (p.kind === 'short' || p.kind === 'choice'){ steps.push({t:`${lead}${ico('target', 18)} ${p.kind === 'short' ? 'Model answer' : 'Answer'}`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-box">${partAnsHTML(p)}</div>`, ans:1});
-        if (ss) ss.forEach(x => steps.push({t:`${lead}${ico('bulb', 18)} Why`, h:`<div class="bd-idea">${x.h}</div>`})); return; }
-      if (ss){
-        ss.forEach((x, j) => {
-          const t = x.t === 'idea' ? `${ico('bulb', 18)} The idea` : x.t === 'law' ? `${ico('pencil', 18)} The physics` : x.t === 'text' ? `${ico('pencil', 18)} Next` : x.final ? `${ico('target', 18)} Result` : `${ico('hash', 18)} Work it out`;
-          const ask = j === 0 && p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : '';
-          steps.push({t:lead + t, h:ask + (x.t === 'idea' || x.t === 'text' ? `<div class="bd-idea">${x.h}</div>` : `<div class="bd-eq">${x.h}</div>`), ans:x.final ? 1 : undefined});
-          if (x.final && m.hideUnits && p.units) steps.push({t:`${lead}${ico('ruler', 18)} Units`, h:`<div class="bd-box bd-unit">${texWrap(texUnit(p.units))}</div>${UNIT_NAMES[p.units] ? `<div class="bd-uname">${esc(UNIT_NAMES[p.units])}</div>` : ''}`, ans:1});
-        });
-        return;
-      }
-      steps.push({t:`${lead}${ico('pencil', 18)} Pick the equation`, h:`${p.promptHtml ? `<div class="bd-ask">${p.promptHtml}</div>` : ''}<div class="bd-eq">${exprHTML(p.raw.expr)}</div>`});
-      steps.push({t:`${lead}${ico('hash', 18)} Plug in the numbers, with units`, h:`<div class="bd-eq">${exprHTML(p.raw.expr, sc, {units, dec})}</div>`});
-      if (m.hideUnits && p.units){
-        steps.push({t:`${lead}${ico('target', 18)} Result`, h:`<div class="bd-box">${texWrap(texQty(p.display))}</div>`, ans:1});
-        steps.push({t:`${lead}${ico('ruler', 18)} Units`, h:`<div class="bd-box bd-unit">${texWrap(texUnit(p.units))}</div>${UNIT_NAMES[p.units] ? `<div class="bd-uname">${esc(UNIT_NAMES[p.units])}</div>` : ''}`, ans:1});
-      } else steps.push({t:`${lead}${ico('target', 18)} Result`, h:`<div class="bd-box">${texWrap(texQty(p.display, p.units))}</div>`, ans:1});
-    });
-    const ms = (inst.q.mistakes || []).filter(x => String(x.expr || '').trim());
-    if (ms.length) steps.push({t:ico('alert', 18) + ' Watch out for', h:ms.map(x => { let val = NaN; try { val = Expr.evaluate(x.expr, sc); } catch {} const pp = inst.parts.find(y => y.label === (x.part || inst.parts[0].label)); return `<div class="bd-step">${esc(x.label || 'A common mistake')}${isFinite(val) ? ` gives ${fmtNum(val, pp ? pp.d : null)}${pp && pp.units ? ' ' + esc(pp.units) : ''}, not the right answer` : ''}</div>`; }).join('')});
-  } else {
-    steps.push({t:ico('check', 18) + ' Answer', h:`<div class="bd-box">${strip(keyAnswer(inst))}</div>`, ans:1, top:1});
-    if (inst.type === 'multiple-choice' || inst.type === 'multi-select'){ const w = inst.options.filter(o => o.correct && o.why).map(o => esc(o.why)); if (w.length) steps.push({t:ico('why', 18) + ' Why', h:`<div class="bd-idea">${w.join(' ')}</div>`}); }
-    if (inst.explanation) steps.push({t:ico('bulb', 18) + ' Explanation', h:`<div class="bd-idea">${texIdea(inst.explanation)}</div>`});
-  }
+  const m = bdPrefs(), steps = [], T = stTeach(inst, {noUnits:m.hideUnits, topic:inst.q && inst.q.topic}), multi = T.length > 1;
+  let sc = null; try { sc = instScope(inst); } catch {}
+  const ms = inst.type === 'numerical' ? (inst.q.mistakes || []).filter(x => String(x.expr || '').trim()) : [];
+  T.forEach((P, k) => {
+    const lead = multi ? `Part (${esc(P.label)}) · ` : '', p = P.p;
+    P.steps.forEach((x, j) => steps.push({t:lead + x.h, h:`${j === 0 && P.askHtml ? `<div class="bd-ask">${P.askHtml}</div>` : ''}<div class="bd-tb">${x.b}</div>`}));
+    // common mistakes for this part, before its answer
+    const mine = p ? ms.filter(x => (x.part || (inst.allParts || inst.parts)[0].label0 || inst.parts[0].label) === (p.label0 || p.label)) : [];
+    if (mine.length) steps.push({t:lead + ico('alert', 18) + ' Watch out for', h:mine.map(x => { let val = NaN; try { val = Expr.evaluate(x.expr, sc); } catch {} return `<div class="bd-step">${esc(x.label || 'A common mistake')}${isFinite(val) ? ` gives ${fmtNum(val, p.d)}${p.units ? ' ' + esc(p.units) : ''}, not the right answer` : ''}</div>`; }).join('')});
+    steps.push({t:lead + ico('target', 18) + ' Answer', h:`<div class="bd-box">${P.ans}</div>`, ans:1});
+    if (p && p.kind === 'calc' && m.hideUnits && p.units) steps.push({t:`${lead}${ico('ruler', 18)} Units`, h:`<div class="bd-box bd-unit">${texWrap(texUnit(p.units))}</div>${UNIT_NAMES[p.units] ? `<div class="bd-uname">${esc(UNIT_NAMES[p.units])}</div>` : ''}`, ans:1});
+  });
   return steps;
 }
 function bdWorked(inst, steps){
   const shown = Math.min(steps.length, BD.step), all = shown >= steps.length;
-  let h = `<div class="bd-ans-top"><span class="bd-ans-h">Answer and solution</span><span class="help">${all ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : `Step ${shown} of ${steps.length}`}</span></div>`;
+  let h = `<div class="bd-ans-top"><span class="bd-ans-h">Solution, step by step</span><span class="help">${all ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : `Step ${shown} of ${steps.length}`}</span></div>`;
   const top = steps[0] && steps[0].top ? steps[0] : null, rest = top ? steps.slice(1) : steps, restShown = top ? Math.max(0, shown - 1) : shown;
   if (top && shown) h += `<div class="bd-top-ans${shown === 1 && !all ? ' now' : ''}"><div class="bd-st-t bd-nonum">${top.t}</div>${top.h}</div>`;
-  if (restShown) h += `<div class="bd-ans-h bd-sol-h">How to get it</div><ol class="bd-steps">${rest.slice(0, restShown).map((x, i) => `<li class="bd-st${i === restShown - 1 && !all ? ' now' : ''}"><div class="bd-st-t">${x.t}</div>${x.h}</li>`).join('')}</ol>`;
+  if (restShown) h += `${top ? '<div class="bd-ans-h bd-sol-h">How to get it</div>' : ''}<ol class="bd-steps">${rest.slice(0, restShown).map((x, i) => `<li class="bd-st${i === restShown - 1 && !all ? ' now' : ''}"><div class="bd-st-t">${x.t}</div>${x.h}</li>`).join('')}</ol>`;
   if (!all) h += `<div class="bd-more"><button class="btn primary" data-act="bd-step">Next step <kbd>S</kbd></button><button class="btn" data-act="bd-allsteps">Show all</button></div>`;
   return h;
 }
