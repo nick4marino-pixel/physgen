@@ -23680,6 +23680,7 @@ async function everyCourseDialog(){
 ACT['every-course'] = () => everyCourseDialog();
 
 /* ---------- Student practice page: self-checking, new versions, worked example, mastery ---------- */
+/*PRAC-HELPERS-START*/
 // Verification code printed on a completion certificate. The teacher's copy of PhysGen recomputes it to check a certificate.
 function pgCertCode(id, key, name, day, extra){
   const t = `${id}|${key || ''}|${String(name).toLowerCase().replace(/[^a-z0-9]/g, '')}|${day}` + (extra ? '|' + extra : '');
@@ -23790,6 +23791,7 @@ function mkSlipKind(t){ t = String(t || '').toLowerCase().replace(/<[^>]+>/g, ''
   return 'idea'; }
 // The numbers in one version of a problem, as a short key (so a review can give numbers the student hasn't had)
 const numKey = it => { const s = pgFlagNums(it); return s ? (seedHash(s) >>> 0).toString(36) : ''; };
+/*PRAC-HELPERS-END*/
 function practiceRun(data, root, hooks){
   const $ = (s, r = root) => r.querySelector(s), $$ = (s, r = root) => [...r.querySelectorAll(s)];
   const HUB = hooks && typeof hooks === 'object' ? hooks : {};
@@ -25664,10 +25666,13 @@ async function unpackPractice(s){
 function practiceFileHTML(data){
   const all = [...document.scripts].map(s => s.textContent).find(t => t.includes('/*CORE-START*/')) || '';
   const core = all.slice(all.indexOf('/*CORE-START*/'), all.indexOf('/*CORE-END*/') + 12);
+  // everything practiceRun needs from this file besides itself: the certificate code, help ladder and mistake-type helpers
+  const hs = [...document.scripts].map(s => s.textContent).find(t => t.includes('/*PRAC-HELPERS-START*/')) || '';
+  const helpers = hs.slice(hs.indexOf('/*PRAC-HELPERS-START*/'), hs.indexOf('/*PRAC-HELPERS-END*/') + 20);
   const fonts = [...document.querySelectorAll('link[href*="fonts.googleapis"]')].map(l => l.outerHTML).join('');
   const css = [...document.querySelectorAll('style')].filter(s => s.id !== 'page-style').map(s => s.textContent).join('\n');
   const safe = t => t.replace(/<\/script/gi, '<\\/script');
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(data.title)}</title>${fonts}<style>${css}\n${PRACTICE_CSS}</style></head><body class="pr-body"><div id="pr-root"></div><script>${safe(core)}\n${safe(pgCertCode.toString())}\n${safe(pgFlagNums.toString())}\n${safe(practiceRun.toString())}\npracticeRun(${safe(JSON.stringify(data))}, document.getElementById('pr-root'));<\/script></body></html>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(data.title)}</title>${fonts}<style>${css}\n${PRACTICE_CSS}</style></head><body class="pr-body"><div id="pr-root"></div><script>${safe(core)}\n${safe(helpers)}\n${safe(practiceRun.toString())}\npracticeRun(${safe(JSON.stringify(data))}, document.getElementById('pr-root'));<\/script></body></html>`;
 }
 function siteURL(){
   const h = location.href.split('#')[0];
