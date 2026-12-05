@@ -196,7 +196,7 @@ function modal({title, body, actions = [{label:'OK', kind:'primary', value:true}
     });
     $('.mback', root).addEventListener('mousedown', e => { if (e.target.classList.contains('mback')) close(null); });
     if (onOpen) onOpen(root);
-    const f = $('[autofocus]', root) || $('.btn.primary', root) || $('.btn', root); if (f) f.focus();
+    const f = $('[autofocus]', root) || $('.btn.primary', root) || $('.btn', root); if (f) f.focus({preventScroll:true}); // a dialog opens at its top even when its first primary button is further down
   });
 }
 const confirmBox = (title, msg, ok = 'Confirm', danger = false) => modal({title, body:`<p class="m-0">${esc(msg)}</p>`, actions:[{label:'Cancel', value:false}, {label:ok, kind:danger ? 'danger' : 'primary', value:true}]});
@@ -2823,17 +2823,21 @@ document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.matc
 }, true);
 /* ---------- One window for backup, sharing and importing ---------- */
 async function hubDialog(){
-  const last = S.meta.lastBackup ? `Last backup ${fmtDate(S.meta.lastBackup)}` : 'No backup yet';
-  const card = (v, t, d, cta, primary) => `<div class="boxrow"><b>${t}</b><span class="help">${d}</span><div><button class="btn${primary ? ' primary' : ''}" data-mi-v="${v}">${cta}</button></div></div>`;
+  const last = S.meta.lastBackup ? `Last backup ${fmtDate(S.meta.lastBackup)}` : 'No backup yet', bk = backupState();
+  // a Settings-style grouped list: one row per job, title and a short line, the current state on the right, a chevron
+  const row = (v, ic, t, d, val, warn) => `<button type="button" class="st-row hb-row" data-mi-v="${v}">${stIcon(ic)}<span class="st-rt"><b>${t}</b><small>${d}</small></span><span class="st-v">${warn ? '<span class="st-dot" aria-hidden="true"></span>' : ''}${val ? `<span class="st-val">${val}</span>` : ''}${stChev}</span></button>`;
   const r = await modal({title:'Backup and share', wide:true,
-    body:`<div class="grid gap-3">
-      ${CS.on || CS.grace ? card('cloud', CS.on ? 'Sign-in and sync' : 'Set up teacher sign-in', CS.on ? 'Your work is kept in your ratings sheet, locked with your sign-in code, so it’s on every computer you sign in to. Make codes for colleagues, or sign out of this computer.' : 'Until you set it up, anyone who opens EZA Physics on this computer can use it. After, only teachers with a code can, and your work follows you to the smartboard.', CS.on ? 'Open sign-in and sync…' : 'Set up sign-in…', !CS.on) : ''}
-      ${card('backup', 'Back up, restore, or sync everything', `Your whole workspace: questions, tests, grades, classes and settings. Includes daily restore points and the sync file. <b>${last}.</b>`, 'Open backup and restore…', true)}
-      ${card('share', 'Share questions with a colleague', 'A link or a file with a test, or the units you pick. They get their own copy, and later updates reach them without replacing their own edits.', 'Share questions…')}
-      ${card('docs', 'Import from slides, problem sets or tests', 'Pull problems out of Google Docs and Slides, Word, PowerPoint or PDF files. You check them before they’re added.', 'Import from documents…')}
-      ${card('import', 'Import questions from a file', 'Add a file a colleague shared, or a bank you exported. You see what’s new first, and nothing of yours is replaced without asking.', 'Import questions…')}
-      <p class="help m-0">${fmtKB(storageUsage().used)} of browser storage used. <button class="linkbtn" data-mi-v="storage">See what’s using it</button></p>
-      </div>`,
+    body:`<div class="hb-list">
+      <div class="st-gh">Keep your work safe</div><div class="st-grp">
+      ${CS.on || CS.grace ? row('cloud', 'account', CS.on ? 'Sign-in and sync' : 'Set up teacher sign-in', CS.on ? 'Your work is kept in your ratings sheet, locked with your sign-in code, and follows you to every computer you sign in to.' : 'Until you set it up, anyone who opens EZA Physics on this computer can use it.', CS.on ? 'On' : 'Off', !CS.on) : ''}
+      ${row('backup', 'backup', 'Back up, restore, or sync', 'Your whole workspace: questions, tests, grades, classes and settings, with daily restore points and the sync file.', last, bk === 'warn')}
+      ${row('storage', 'storage', 'Browser storage', 'See what’s using room in this browser, and free some up.', `${fmtKB(storageUsage().used)} used`)}
+      </div>
+      <div class="st-gh">Share and import</div><div class="st-grp">
+      ${row('share', 'share', 'Share questions with a colleague', 'A link or a file with a test, or the units you pick. They get their own copy, and later updates reach them.')}
+      ${row('docs', 'tests', 'Import from slides, problem sets or tests', 'Pull problems out of Google Docs and Slides, Word, PowerPoint or PDF files. You check them before they’re added.')}
+      ${row('import', 'bank', 'Import questions from a file', 'Add a file a colleague shared, or a bank you exported. You see what’s new first.')}
+      </div></div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="0"]', root).click(); }); },
     actions:[{label:'Close', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
   if (r === 'backup') return backupDialog();
@@ -3340,8 +3344,8 @@ function notifDialog(){
 }
 function helpDialog(){
   const [title, items] = HELP[S.ui.ws] || HELP.bank;
-  return modal({title:`Help: ${title}`, wide:true, body:`<div class="grid gap-3">${items.map(([h, t]) => `<div><b>${esc(h)}</b><p class="m-0 help" style="font-size:14px">${esc(lvlText(t))}</p></div>`).join('')}</div>
-    <div class="boxrow mt-4"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use EZA Physics on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>`,
+  return modal({title:`Help: ${title}`, wide:true, body:`<div class="hp-grid">${items.map(([h, t]) => `<div class="hp-card"><b>${esc(h)}</b><p class="m-0 help">${esc(lvlText(t))}</p></div>`).join('')}</div>
+    <div class="hp-note"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use EZA Physics on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>`,
     actions:[{label:'Settings…', value:'settings'}, {label:'Take the tour', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(0); if (r === 'settings') openSettings(); });
 }
 function tourNudge(){
