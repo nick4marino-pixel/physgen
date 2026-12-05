@@ -1,5 +1,5 @@
 /* ---------- Google Classroom: build a Google Forms quiz from one version of the test ----------
-   PhysGen writes a short Google Apps Script. The teacher pastes it into script.google.com and runs it once;
+   EZA Physics writes a short Google Apps Script. The teacher pastes it into script.google.com and runs it once;
    it creates the quiz in their own Google Drive, ready to attach to a Classroom quiz assignment. */
 const SUPS = {'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹','-':'⁻','−':'⁻','+':'⁺','n':'ⁿ'};
 const SUBS = {'0':'₀','1':'₁','2':'₂','3':'₃','4':'₄','5':'₅','6':'₆','7':'₇','8':'₈','9':'₉','-':'₋','+':'₊'};
@@ -118,7 +118,7 @@ async function classroomDialog(){
   if (!S.gen.length || !S.gen[0].count){ toast('Build a test first', 'error'); return; }
   const vers = S.gen.map(v => v.letter);
   const r = await modal({title:'Give it in Google Classroom', wide:true, body:`<div class="grid gap-3">
-    <p class="m-0">PhysGen makes a <b>Google Forms quiz</b> from one version of “${esc(S.config.title || 'this test')}”, with the same numbers and answer choices as the printed copy. You attach it to a <b>Quiz assignment</b> in Classroom.</p>
+    <p class="m-0">EZA Physics makes a <b>Google Forms quiz</b> from one version of “${esc(S.config.title || 'this test')}”, with the same numbers and answer choices as the printed copy. You attach it to a <b>Quiz assignment</b> in Classroom.</p>
     <div class="grid sm:grid-cols-3 gap-3">
       <label class="fld"><span class="fld-l">Version</span><select class="inp" id="gc-ver">${vers.map(l => `<option${l === (S.ui.ver || 'A') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
       <label class="tog self-end"><input type="checkbox" id="gc-img" checked>Include diagrams</label>
@@ -129,7 +129,7 @@ async function classroomDialog(){
   const v = S.gen.find(x => x.letter === r.ver) || S.gen[0];
   toast('Building the quiz script…');
   const data = await formsData(v, {images:r.images, sections:true});
-  const title = (S.config.title || 'PhysGen quiz') + (S.gen.length > 1 ? ` (Version ${v.letter})` : '');
+  const title = (S.config.title || 'EZA Physics quiz') + (S.gen.length > 1 ? ` (Version ${v.letter})` : '');
   const code = formsScript(title, v, data, {askName:r.askName, email:true, desc:'Show your work on paper. Type numbers only, without units.'});
   const nQ = v.sections.reduce((a, s) => a + s.items.length, 0);
   await modal({title:'Your Classroom quiz script is ready', wide:true, body:`<div class="grid gap-3">
@@ -139,7 +139,7 @@ async function classroomDialog(){
       <li>Open <a href="https://script.google.com/home/projects/create" target="_blank" rel="noopener" style="color:var(--brand);text-decoration:underline">script.google.com → New project</a> (signed in with your school Google account). Select everything in the editor and paste over it.</li>
       <li>Click <b>Run ▶</b>. The first time, Google asks you to approve your own script: <b>Review permissions → your account → Advanced → Go to Untitled project → Allow</b>.</li>
       <li>When the log says Done, open the first link to check the quiz. Then in Classroom: <b>Classwork → Create → Quiz assignment</b>, remove the blank form it adds, and attach your new form from Google Drive.</li>
-      <li>After students submit: in the form, <b>Responses → ⋮ → Download responses (.csv)</b>, then in PhysGen <b>Grading → Import results</b> on Version ${esc(v.letter)}.</li>
+      <li>After students submit: in the form, <b>Responses → ⋮ → Download responses (.csv)</b>, then in EZA Physics <b>Grading → Import results</b> on Version ${esc(v.letter)}.</li>
     </ol>
     <p class="help m-0">You only approve once. Next time, make a new project or paste over the old script and run it again. The script is ${Math.round(code.length / 1024)} KB.</p>
   </div>`, actions:[{label:'Close', value:null}, {label:'Download as a file', run:() => { if (!download('physgen-classroom-quiz.gs', code, 'text/plain')) toast('Download blocked here. Use Copy instead.', 'error'); return false; }}, {label:'Copy the script', kind:'primary', run:async () => { toast(await copyText(code) ? 'Copied. Now paste it into script.google.com' : 'Copy failed. Use Download instead.', 'success'); return false; }}]});

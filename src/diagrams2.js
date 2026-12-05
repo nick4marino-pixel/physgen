@@ -215,7 +215,7 @@ function dgTraceHTML(el){
   return el.traced ? `<button class="btn sm wide primary" data-act="dg-trace-done">${dgI('check', 14)} Done tracing: remove the picture</button>`
     : `<button class="btn sm wide" data-act="dg-trace">${dgI('edit', 14)} Trace over it by hand</button>`;
 }
-function dgTraceStart(el){ el.op = 0.35; el.lock = true; el.traced = true; DG.sel = []; DG.tool = 'sketch'; dgCommit(); dgToolbar(); dgCanvas(); dgPanel(); toast('Sketch over the picture. PhysGen turns your strokes into clean parts. Select the picture when you’re done to remove it.'); }
+function dgTraceStart(el){ el.op = 0.35; el.lock = true; el.traced = true; DG.sel = []; DG.tool = 'sketch'; dgCommit(); dgToolbar(); dgCanvas(); dgPanel(); toast('Sketch over the picture. EZA Physics turns your strokes into clean parts. Select the picture when you’re done to remove it.'); }
 async function dgPhotoNew(){
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
   inp.onchange = async () => { const f = inp.files[0]; if (!f) return; const src = await readImage(f), d = dgCur();

@@ -177,7 +177,7 @@ async function curveDialog(){
         + (dep && moved ? `<p class="warn-box m-0">Scores changed since it was applied: ${now.n} paper${now.n === 1 ? '' : 's'}, average now ${cvPctTxt(now.avg)}${cur.kind === 'top' ? `, top ${cvPctTxt(now.hi)}` : ''}. The curve still uses the old number${cur.kind === 'avg' ? ` (+${cvPctTxt(+cur.k || 0)})` : ''}. Press Apply to recalculate.</p>` : ''); }
     const r = await modal({title:'Curve scores', wide:true,
       body:`<div class="grid gap-3">
-        <p class="help m-0">Raw scores stay in PhysGen. The curve shows next to them in Grade, reports and gradebook exports.</p>${basisNote}
+        <p class="help m-0">Raw scores stay in EZA Physics. The curve shows next to them in Grade, reports and gradebook exports.</p>${basisNote}
         ${per ? `<fieldset class="crv-fs"><legend class="fld-l">${esc(course ? course + ': ' : '')}${esc(labels.join(', '))}</legend><div class="flex flex-wrap gap-3">${G.map(g => `<label class="tog"><input type="checkbox" class="cv-per" value="${esc(g.label)}"${pers0.includes(g.label) ? ' checked' : ''}>${esc(g.label)}</label>`).join('')}</div></fieldset>` : ''}
         <fieldset class="crv-fs grid gap-2"><legend class="fld-l">Curve</legend>
           ${radio('addPts', `Add points ${num('addPts', 'points', 'Points to add')} <span class="help">to every score</span>`)}

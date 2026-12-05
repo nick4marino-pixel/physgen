@@ -1,5 +1,5 @@
 /* Work & Energy, more kinds of questions: energy bar charts (LOL charts), energy graphs, pie charts, written explanations
-   with rubrics, fill in the blank and matching. All are original PhysGen questions. They join the library like the others,
+   with rubrics, fill in the blank and matching. All are original EZA Physics questions. They join the library like the others,
    so every teacher's bank gets them once (syncTextbook in ui.js). */
 PG_LIBS.push(function(){
   const {P, V, O, NUM, MC, lib} = pgLibHelpers('f');

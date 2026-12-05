@@ -673,7 +673,7 @@ function boxKeyCardHTML(q){
   const seen = new Set(), rows = slots.filter(x => { const k = x.set + '.' + x.slot; if (seen.has(k)) return false; seen.add(k); return true; });
   const mine = Object.keys(((S.config.boxKey || {})[q.id]) || {}).length;
   return `<div class="card bk-card" id="bk-card"><div class="card-h"><span>Answer key in each box</span></div><div class="card-b grid gap-2">
-    <p class="help m-0">The key and rubric look just like the test, with the answer written in each box. Leave a box empty and PhysGen fills it in. Use <code>{var}</code> or <code>{=expr}</code> for each version’s numbers.</p>
+    <p class="help m-0">The key and rubric look just like the test, with the answer written in each box. Leave a box empty and EZA Physics fills it in. Use <code>{var}</code> or <code>{=expr}</code> for each version’s numbers.</p>
     ${mine ? '<p class="warn-box m-0">The test you’re building has its own key text for some of these boxes. That text wins on that test.</p>' : ''}
     ${rows.map(x => { const e = ((q.boxKey || {})[x.set] || {})[x.slot] || {}, base = `boxKey.${x.set}.${x.slot}`;
       let auto = ''; try { const pis = x.rs === 'q' ? (inst.parts || []).map((p, i) => i) : [+x.rs.slice(1)]; auto = bkPlain(boxAutoHTML(inst, x.roles, inst.type === 'numerical' ? pis : [])); } catch {}
@@ -686,7 +686,7 @@ function boxKeyCardHTML(q){
 function useHTML(q){
   const t = qTest(q), twin = q.twinOf && S.bank.find(x => x.id === q.twinOf), twins = S.bank.filter(x => x.twinOf === q.id);
   return `<div class="use-box${t ? ' on' : ''}"><div class="fld"><span class="fld-l">Where students see it</span><div class="seg" role="group" aria-label="Where this question can be used"><button data-act="q-use" data-v="" aria-pressed="${!t}">Practice and tests</button><button data-act="q-use" data-v="test" aria-pressed="${t}">Tests only</button></div>
-    <span class="help">${t ? 'Only the test generator (tests and retakes) uses it. Practice sets, homework, study guides, review games and student links leave it out, so students see it for the first time on a test.' : 'Any part of PhysGen can use it: tests, practice sets, homework, study guides and review games.'}</span></div>
+    <span class="help">${t ? 'Only the test generator (tests and retakes) uses it. Practice sets, homework, study guides, review games and student links leave it out, so students see it for the first time on a test.' : 'Any part of EZA Physics can use it: tests, practice sets, homework, study guides and review games.'}</span></div>
     ${t ? `<div class="use-twin"><button class="btn sm" data-act="q-twin" data-id="${esc(q.id)}" title="A practice copy students can use, with a new setup and numbers">Make a practice twin…</button>${twins.map(x => `<button class="linkbtn" data-act="sel-q" data-id="${esc(x.id)}">Twin: ${esc(x.title)}</button>`).join(' ')}</div>` : twin ? `<div class="use-twin help">Practice twin of <button class="linkbtn" data-act="sel-q" data-id="${esc(twin.id)}">${esc(twin.title)}</button></div>` : ''}</div>`;
 }
 // "Honors only": the teacher's own levels a question is limited to, "Not in your courses" when none of them, or nothing when it is on for all of them
@@ -1424,7 +1424,7 @@ const ACT = {
   'g-clear':async () => { const v = gradeVer(); if (!v) return; if (!await confirmBox('Clear all responses?', `Every student and response entered for Version ${v.letter} (seed ${S.config.seed}) will be deleted.`, 'Clear', true)) return; delete S.grades[gradeKey(v)]; saveSoon(); renderGrade(); },
   'g-rubric':b => rubricDialog(+b.dataset.r, +b.dataset.n),
   'import-json':() => importDialog(),
-  'reset-bank':async () => { const n = sampleBank().length; if (!await confirmBox('Reset to the sample bank?', `This replaces your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} with the ${n} sample questions and resets the exam setup. Presets are kept. You can undo this right after, and PhysGen saves a restore point first.`, 'Reset', true)) return; S.bank = sampleBank().map(normalizeQuestion); S.config = defaultConfig(S.bank); S.ui.selId = S.bank[0].id; afterBankChange(true); regen(); if (S.ui.ws === 'gen') renderGen(); toast('Sample bank restored', 'success'); },
+  'reset-bank':async () => { const n = sampleBank().length; if (!await confirmBox('Reset to the sample bank?', `This replaces your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} with the ${n} sample questions and resets the exam setup. Presets are kept. You can undo this right after, and EZA Physics saves a restore point first.`, 'Reset', true)) return; S.bank = sampleBank().map(normalizeQuestion); S.config = defaultConfig(S.bank); S.ui.selId = S.bank[0].id; afterBankChange(true); regen(); if (S.ui.ws === 'gen') renderGen(); toast('Sample bank restored', 'success'); },
   'gw-toggle':() => { if (GW.open) gwClose(true); else { GW.open = true; genWarnUI(true); } },
   'go-q':b => { gwClose(false); S.ui.selId = b.dataset.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; S.ui.flevel = ''; S.ui.qScrollSel = true; const q = curQ(); if (q && S.ui.qcol){ const g = S.ui.qgroup || 'topic'; delete S.ui.qcol[g + ':' + qGroupKey(q, g)]; } setWs('bank'); renderFilters(); },
   'cfg-tab':b => { S.ui.tab = b.dataset.tab; renderCfg(); saveSoon(); },
@@ -1479,14 +1479,14 @@ const ACT = {
 };
 async function importDialog(){
   const r = await modal({title:'Import questions', wide:true,
-    body:`<p class="help">Choose a PhysGen question file: one a colleague shared, a bank pack, or a bank you exported. You can also paste what’s in it.</p><input type="file" accept=".json,application/json" id="imp-file" class="mb-2 block"><textarea class="inp mono" id="imp-text" rows="8" placeholder="[ { &quot;title&quot;: …, &quot;type&quot;: &quot;numerical&quot;, … } ]"></textarea><p class="help mt-2"><b>Add to my bank</b> shows you what’s new first and never replaces a question of yours without asking. <b>Replace my whole bank</b> swaps all your questions for the file’s.</p>`,
+    body:`<p class="help">Choose an EZA Physics question file: one a colleague shared, a bank pack, or a bank you exported. You can also paste what’s in it.</p><input type="file" accept=".json,application/json" id="imp-file" class="mb-2 block"><textarea class="inp mono" id="imp-text" rows="8" placeholder="[ { &quot;title&quot;: …, &quot;type&quot;: &quot;numerical&quot;, … } ]"></textarea><p class="help mt-2"><b>Add to my bank</b> shows you what’s new first and never replaces a question of yours without asking. <b>Replace my whole bank</b> swaps all your questions for the file’s.</p>`,
     onOpen:root => { $('#imp-file', root).addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('#imp-text', root).value = await readFileText(f); }); },
     actions:[{label:'Cancel', value:null},
       {label:'Replace my whole bank', kind:'danger', run:root => parseImp(root, 'replace')},
       {label:'Add to my bank', kind:'primary', run:root => parseImp(root, 'merge')}]});
   if (!r) return;
   if (r.mode === 'merge') return mergeReview(r.pay, {source:'file'});
-  if (!await confirmBox('Replace your whole bank?', `Your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} will be replaced by the ${r.qs.length} in the file. You can undo this right after, and PhysGen saves a restore point first.`, 'Replace my bank', true)) return;
+  if (!await confirmBox('Replace your whole bank?', `Your ${S.bank.length} question${S.bank.length === 1 ? '' : 's'} will be replaced by the ${r.qs.length} in the file. You can undo this right after, and EZA Physics saves a restore point first.`, 'Replace my bank', true)) return;
   S.bank = r.qs; S.config.selected = r.qs.map(q => q.id); S.config.assign = {};
   (r.pay.drawings || []).forEach(d => { if (d && d.id && !(S.diagrams || []).some(x => x.id === d.id)) S.diagrams.push(clone(d)); }); drawSync();
   S.ui.selId = (r.qs[0] || S.bank[0] || {}).id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; afterBankChange(true); toast(`Your bank now has the ${r.qs.length} question${r.qs.length === 1 ? '' : 's'} from the file`, 'success');
@@ -1755,7 +1755,7 @@ function renderGrade(){
     <div class="fld"><span class="fld-l">Version</span><div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="g-ver" data-v="${g.letter}" aria-pressed="${g.letter === v.letter}">${S.gen.length > 3 ? '' : 'Version '}${g.letter}</button>`).join('')}</div></div>
     <div class="card card-b grid gap-2 bx-cta"><button class="btn primary w-full" data-act="bx-open">Grade papers box by box</button><span class="help">Find a student, type the code on their paper, and score each work box with partial credit. <button class="underline" data-act="bx-report">Where points were lost</button></span></div>
     <div class="card card-b grid gap-2"><button class="btn w-full" data-act="g-curve">Curve scores…</button>${curveOf(S.config.seed) ? `<span class="chip crv-chip" title="Raw scores are kept">${esc(curveChip(curveOf(S.config.seed)))}</span>${curveStaleHere() ? '<span class="help crv-stale" style="color:#b45309">Scores changed since this curve was set. Open Curve scores and press Apply to recalculate.</span>' : ''}` : '<span class="help">Raise every score after a hard test. Raw scores are kept.</span>'}</div>
-    <div class="phone-only card card-b"><b>Scanning sheets on this phone?</b><p class="help m-0 my-1">The phone scanner reads bubble sheets here and makes short codes to paste into PhysGen on your computer.</p><button class="btn primary w-full" data-act="phone-scan">Open the phone scanner</button></div>
+    <div class="phone-only card card-b"><b>Scanning sheets on this phone?</b><p class="help m-0 my-1">The phone scanner reads bubble sheets here and makes short codes to paste into EZA Physics on your computer.</p><button class="btn primary w-full" data-act="phone-scan">Open the phone scanner</button></div>
     <div class="card card-b grid gap-2"><label class="fld"><span class="fld-l">Class</span><select class="inp w-full" id="g-roster"><option value="">${S.rosters.length ? 'Choose a class…' : 'No classes yet'}</option>${S.rosters.map(r => `<option value="${esc(r.id)}"${S.ui.groster === r.id ? ' selected' : ''}>${esc(r.name)} (${r.students.length})</option>`).join('')}</select></label>
       ${S.rosters.length ? `<button class="btn${bk.students.length ? '' : ' primary'}" data-act="g-fill" title="Add a row for every student in the class">Add the class’s names</button>` : `<button class="btn" data-act="rosters">Add a class…</button>`}
       <div class="flex gap-3 text-[13px]"><button class="underline" data-act="rosters">Manage classes</button><button class="underline" data-act="sis-import">Import from SIS</button></div></div>
@@ -1860,7 +1860,7 @@ const META_COL = /^(timestamp|time|date|submitted|score|points|total|grade|email
 async function resultsImportDialog(){
   const v = gradeVer(); if (!v) return; const items = gradeItems(v);
   const t = await modal({title:`Import results, Version ${v.letter}`, wide:true,
-    body:`<p class="help">Works with the responses from a PhysGen Google Classroom quiz or any Google Form (Responses → ⋮ → Download responses), and with most other quiz exports. Parts of the same question (3a, 3b…) are joined automatically. One row per student, one column per question.</p>
+    body:`<p class="help">Works with the responses from an EZA Physics Google Classroom quiz or any Google Form (Responses → ⋮ → Download responses), and with most other quiz exports. Parts of the same question (3a, 3b…) are joined automatically. One row per student, one column per question.</p>
       <input type="file" id="im-file" accept=".csv,.tsv,.txt" class="mb-2"><textarea class="inp mono" id="im-text" rows="9" placeholder="Paste the sheet here, including the header row"></textarea>`,
     onOpen:root => { $('#im-file', root).addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('#im-text', root).value = await readFileText(f); }); },
     actions:[{label:'Cancel', value:null}, {label:'Next: match columns', kind:'primary', run:root => { const rows = parseCSV($('#im-text', root).value); if (rows.length < 2){ toast('Paste or choose a file with a header row and at least one student', 'error'); return false; } return joinPartColumns(rows); }}]});
@@ -1917,7 +1917,7 @@ async function gradebookDialog(){
     body:`<p class="help">Exports every graded version of this test in one file. Scores already include any scoring fixes.</p>
       <label class="fld mb-2"><span class="fld-l">Format</span><select class="inp" id="gb-fmt">${GB_FORMATS.map(([k, l]) => `<option value="${k}"${S.ui.gbfmt === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <div class="grid sm:grid-cols-2 gap-3"><label class="fld"><span class="fld-l">Score as</span><select class="inp" id="gb-kind"><option value="pts">Points</option><option value="pct"${S.ui.gbkind === 'pct' ? ' selected' : ''}>Percent</option></select></label><label class="fld"><span class="fld-l">Assignment name</span><input class="inp" id="gb-name" value="${esc(S.config.title || 'Exam')}"></label></div>
-      ${curveOf(S.config.seed) ? `<label class="fld mt-2"><span class="fld-l">Scores to export</span><select class="inp" id="gb-curve"><option value="curved" selected>Curved scores</option><option value="raw">Raw scores</option></select></label><p class="help m-0">Curve on this test: ${esc(curveLabel(curveOf(S.config.seed)))}. Raw scores stay in PhysGen.</p>` : ''}
+      ${curveOf(S.config.seed) ? `<label class="fld mt-2"><span class="fld-l">Scores to export</span><select class="inp" id="gb-curve"><option value="curved" selected>Curved scores</option><option value="raw">Raw scores</option></select></label><p class="help m-0">Curve on this test: ${esc(curveLabel(curveOf(S.config.seed)))}. Raw scores stay in EZA Physics.</p>` : ''}
       <p class="help mt-2 m-0">Student IDs and emails come from your classes: in Manage classes, add them after the name, like “Ava Chen, 104233” or “Ava Chen, ava.chen@school.org”. Most gradebooks match students by ID, so check a few rows after importing.</p>`,
     actions:[{label:'Cancel', value:null}, {label:'Copy scores by last name', run:async root => { const gc = $('#gb-curve', root); const t = gradebookCopyText($('#gb-kind', root).value, !gc || gc.value === 'curved'); if (!t){ toast('No graded students yet', 'error'); return false; } toast(await copyText(t) ? 'Copied: one line per student, sorted by last name like Google Classroom. Type each score into Classroom’s Grades tab from top to bottom' : 'Copy failed', 'success'); return false; }}, {label:'Make file', kind:'primary', run:root => ({fmt:$('#gb-fmt', root).value, kind:$('#gb-kind', root).value, name:$('#gb-name', root).value.trim() || 'Exam', curve:($('#gb-curve', root) || {}).value})}]});
   if (!r) return;
@@ -2202,7 +2202,7 @@ document.addEventListener('keydown', e => {
 });
 /* ---------- Undo for big changes ----------
    Deleting, clearing, replacing or loading over something shows an Undo button for 12 seconds (Ctrl+Z works too),
-   and PhysGen saves a restore point just before, so it can still be brought back later from Backup and restore. */
+   and EZA Physics saves a restore point just before, so it can still be brought back later from Backup and restore. */
 const BIG_KEYS = ['bank', 'config', 'presets', 'history', 'grades', 'rosters', 'headers', 'house', 'adj', 'curves', 'diagrams', 'games'];
 const BIG_FILE = {history:'library'};
 const SNAP_AUTO = 10;
@@ -2433,7 +2433,7 @@ async function searchDialog(){
   if ($('#modal-root').innerHTML) return;
   let items = [], cur = 0;
   const r = await modal({title:'Search everything', wide:true,
-    body:`<input class="inp w-full" id="cmd-q" autofocus aria-label="Search PhysGen" placeholder="Questions, saved tests, students, standards or actions…" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off">
+    body:`<input class="inp w-full" id="cmd-q" autofocus aria-label="Search EZA Physics" placeholder="Questions, saved tests, students, standards or actions…" role="combobox" aria-expanded="true" aria-controls="cmd-list" aria-autocomplete="list" autocomplete="off">
       <div id="cmd-list" role="listbox" aria-label="Results" class="cmd-list"></div><p class="help m-0 mt-2">↑ ↓ to move, Enter to open, Esc to close. Open this anywhere with Ctrl+K (⌘K on a Mac).</p>`,
     onOpen:root => {
       const inp = $('#cmd-q', root), list = $('#cmd-list', root);
@@ -2555,7 +2555,7 @@ async function textbookDialog(){
   const rows = tops.map(([key, topic, holt, walker], ti) => (ti === cut ? '<div class="qg-other" style="margin:4px 0 0">Not in your courses</div>' : '') + (() => { const qs = all.filter(q => q.tbKey === key), added = qs.filter(q => have.has(q.id)).length;
     return `<label class="tog items-start boxrow" style="padding:8px 10px;display:flex;flex-direction:row;gap:10px"><input type="checkbox" class="tb-c" style="margin-top:3px" value="${key}"${added === qs.length ? ' disabled checked' : ''}><span><b>${esc(topic)}</b> <span class="help">Holt Ch. ${esc(holt)} · Walker Ch. ${esc(walker)} · ${qs.length} questions${added ? ` · ${added === qs.length ? 'all' : added} already in your bank` : ''}</span><span class="help" style="display:block">${esc(qs.map(q => q.title).join(' · '))}</span></span></label>`; })()).join('');
   const r = await modal({title:'Questions by textbook chapter', wide:true,
-    body:`<p class="help" style="font-size:14px;margin-top:0">${all.length} original PhysGen questions that follow the chapter order of <b>Holt Physics</b> and <b>Walker, Physics</b> (Pearson). They are written for PhysGen, not copied from either book. Numerical ones get new numbers on every version. Each is tagged with its chapters, topic, standard and heat level, and goes into your bank marked <b>Draft</b> so you can check it. Group the bank by <b>Textbook chapter</b> to browse them.</p>
+    body:`<p class="help" style="font-size:14px;margin-top:0">${all.length} original EZA Physics questions that follow the chapter order of <b>Holt Physics</b> and <b>Walker, Physics</b> (Pearson). They are written for EZA Physics, not copied from either book. Numerical ones get new numbers on every version. Each is tagged with its chapters, topic, standard and heat level, and goes into your bank marked <b>Draft</b> so you can check it. Group the bank by <b>Textbook chapter</b> to browse them.</p>
       <div class="flex gap-2 mb-2">${mine ? '<button class="btn sm" data-tb="mine">Select my courses</button>' : ''}<button class="btn sm" data-tb="all">Select all</button><button class="btn sm" data-tb="none">Select none</button></div>
       <div style="max-height:52vh;overflow:auto" class="grid gap-2">${rows}</div>`,
     onOpen:root => { $$('[data-tb]', root).forEach(b => b.onclick = () => $$('.tb-c:not(:disabled)', root).forEach(c => { const t = (TB_TOPICS.find(x => x[0] === c.value) || [])[1]; c.checked = b.dataset.tb === 'all' || (b.dataset.tb === 'mine' && MY_UNITS.has(t)); })); },
@@ -2707,11 +2707,11 @@ async function phoneScanner(){
       const out = () => lines.map(x => x.line).join('\n');
       const draw = () => { $('#ph-list', root).innerHTML = lines.map((x, i) => `<div class="flex gap-2 items-center text-[13px]"><b>Sheet ${i + 1}</b><span class="help">${x.code.ok ? (x.code.stu ? `version ${'ABCDEFGHIJKLMNOP'[x.code.ver]}, class ${x.code.roster + 1}, student ${x.code.stu}` : `version ${'ABCDEFGHIJKLMNOP'[x.code.ver]}, name written in`) : 'scan code unreadable, you can pick the student on the computer'} · ${x.marks} filled bubble${x.marks === 1 ? '' : 's'}</span></div>`).join('');
         const t = out(); $('#ph-out', root).value = t; ['#ph-share', '#ph-copy', '#ph-clear'].forEach(id => { $(id, root).disabled = !lines.length; });
-        const m = $('#ph-mail', root); m.href = lines.length ? `mailto:?subject=${encodeURIComponent('PhysGen phone scans')}&body=${encodeURIComponent(t)}` : '#'; m.setAttribute('aria-disabled', !lines.length); };
+        const m = $('#ph-mail', root); m.href = lines.length ? `mailto:?subject=${encodeURIComponent('EZA Physics phone scans')}&body=${encodeURIComponent(t)}` : '#'; m.setAttribute('aria-disabled', !lines.length); };
       $('#ph-files', root).addEventListener('change', async e => { const files = [...e.target.files]; e.target.value = '';
         for (const f of files){ $('#ph-status', root).textContent = 'Reading the sheet…'; try { const img = await loadScanImage(f), r = phoneRead(img); if (r.error) toast(r.error, 'error'); else { lines.push(r); toast(`Sheet ${lines.length} read`, 'success'); } } catch (err){ toast(err.message || 'Could not read that photo', 'error'); } }
         $('#ph-status', root).textContent = lines.length ? `${lines.length} sheet${lines.length === 1 ? '' : 's'} read` : ''; draw(); });
-      $('#ph-share', root).onclick = async () => { const t = out(); if (navigator.share){ try { await navigator.share({title:'PhysGen phone scans', text:t}); return; } catch (e){ if (e && e.name === 'AbortError') return; } } const ok = await copyText(t); toast(ok ? 'Sharing is not available here, so the codes were copied instead' : 'Could not share or copy', ok ? 'success' : 'error'); };
+      $('#ph-share', root).onclick = async () => { const t = out(); if (navigator.share){ try { await navigator.share({title:'EZA Physics phone scans', text:t}); return; } catch (e){ if (e && e.name === 'AbortError') return; } } const ok = await copyText(t); toast(ok ? 'Sharing is not available here, so the codes were copied instead' : 'Could not share or copy', ok ? 'success' : 'error'); };
       $('#ph-copy', root).onclick = async () => { const ok = await copyText(out()); toast(ok ? 'Copied' : 'Copy failed', ok ? 'success' : 'error'); };
       $('#ph-clear', root).onclick = () => { lines.length = 0; draw(); };
       draw();
@@ -2722,7 +2722,7 @@ async function phonePasteDialog(){
   const v0 = gradeVer(); if (!v0) return;
   let results = [];
   await modal({title:'Scan with a phone', wide:true,
-    body:`<div class="boxrow mb-3"><b>On your phone</b><span class="help">1. Open this same PhysGen page on your phone. 2. Open search (the Search button at the top) and choose <b>Phone scanner</b>, or tap the button below if you are on the phone now. 3. Photograph each sheet. 4. Tap <b>Share</b> and send the codes to yourself (email works everywhere).</span><div><button class="btn" id="pp-phone">I’m on my phone: open the phone scanner</button></div></div>
+    body:`<div class="boxrow mb-3"><b>On your phone</b><span class="help">1. Open this same EZA Physics page on your phone. 2. Open search (the Search button at the top) and choose <b>Phone scanner</b>, or tap the button below if you are on the phone now. 3. Photograph each sheet. 4. Tap <b>Share</b> and send the codes to yourself (email works everywhere).</span><div><button class="btn" id="pp-phone">I’m on my phone: open the phone scanner</button></div></div>
       <div class="boxrow"><b>On this computer</b><span class="help">Paste the codes from your phone. Sheets printed for a class are matched to students automatically.</span>
         <textarea class="inp mono" id="pp-text" rows="5" placeholder="PG1-…" aria-label="Codes from the phone"></textarea><div><button class="btn primary" id="pp-read">Read codes</button></div>
         <div id="sc-results" class="grid gap-2"></div></div>`,
@@ -2827,7 +2827,7 @@ async function hubDialog(){
   const card = (v, t, d, cta, primary) => `<div class="boxrow"><b>${t}</b><span class="help">${d}</span><div><button class="btn${primary ? ' primary' : ''}" data-mi-v="${v}">${cta}</button></div></div>`;
   const r = await modal({title:'Backup and share', wide:true,
     body:`<div class="grid gap-3">
-      ${CS.on || CS.grace ? card('cloud', CS.on ? 'Sign-in and sync' : 'Set up teacher sign-in', CS.on ? 'Your work is kept in your ratings sheet, locked with your sign-in code, so it’s on every computer you sign in to. Make codes for colleagues, or sign out of this computer.' : 'Until you set it up, anyone who opens PhysGen on this computer can use it. After, only teachers with a code can, and your work follows you to the smartboard.', CS.on ? 'Open sign-in and sync…' : 'Set up sign-in…', !CS.on) : ''}
+      ${CS.on || CS.grace ? card('cloud', CS.on ? 'Sign-in and sync' : 'Set up teacher sign-in', CS.on ? 'Your work is kept in your ratings sheet, locked with your sign-in code, so it’s on every computer you sign in to. Make codes for colleagues, or sign out of this computer.' : 'Until you set it up, anyone who opens EZA Physics on this computer can use it. After, only teachers with a code can, and your work follows you to the smartboard.', CS.on ? 'Open sign-in and sync…' : 'Set up sign-in…', !CS.on) : ''}
       ${card('backup', 'Back up, restore, or sync everything', `Your whole workspace: questions, tests, grades, classes and settings. Includes daily restore points and the sync file. <b>${last}.</b>`, 'Open backup and restore…', true)}
       ${card('share', 'Share questions with a colleague', 'A link or a file with a test, or the units you pick. They get their own copy, and later updates reach them without replacing their own edits.', 'Share questions…')}
       ${card('docs', 'Import from slides, problem sets or tests', 'Pull problems out of Google Docs and Slides, Word, PowerPoint or PDF files. You check them before they’re added.', 'Import from documents…')}
@@ -3084,7 +3084,7 @@ async function backupDialog(){
     body:`<p class="m-0 mb-2"><b>${last}</b> Everything (question bank, test library, grades, classes, presets, header styles and house style) is stored only in this browser. Clearing browser data, or switching computers, loses it unless you keep a backup file.</p>
       <div class="boxrow mb-3"><b>Make a backup</b><span class="help">Saves one JSON file with everything. Keep it in Google Drive or email it to yourself.</span><div class="flex gap-2"><button class="btn primary" id="bk-dl">Download backup</button><button class="btn" id="bk-copy">Copy backup text</button></div></div>
       <div class="boxrow mb-3" id="sync-box">${syncBoxHTML()}</div>
-      <div class="boxrow mb-3"><b>Restore points</b><span class="help">${DB.mode === 'idb' ? `PhysGen saves a copy of everything once a day, the first time you open it (the last ${SNAP_KEEP}), and another just before you delete, clear or replace something (the last ${SNAP_AUTO}). They live in this browser, so they help with mistakes but are not a replacement for a backup file.` : 'Restore points need the browser database, which this browser has blocked here. Use backup files instead.'}</span><div id="snap-list" class="grid gap-1"></div>${DB.mode === 'idb' ? '<div><button class="btn sm" id="snap-now">Make a restore point now</button></div>' : ''}</div>
+      <div class="boxrow mb-3"><b>Restore points</b><span class="help">${DB.mode === 'idb' ? `EZA Physics saves a copy of everything once a day, the first time you open it (the last ${SNAP_KEEP}), and another just before you delete, clear or replace something (the last ${SNAP_AUTO}). They live in this browser, so they help with mistakes but are not a replacement for a backup file.` : 'Restore points need the browser database, which this browser has blocked here. Use backup files instead.'}</span><div id="snap-list" class="grid gap-1"></div>${DB.mode === 'idb' ? '<div><button class="btn sm" id="snap-now">Make a restore point now</button></div>' : ''}</div>
       <div class="boxrow"><b>Restore from a backup</b><span class="help">Replaces everything in this browser with the backup.</span><input type="file" accept=".json,application/json" id="bk-file" aria-label="Backup file"><textarea class="inp mono" id="bk-text" rows="4" placeholder="…or paste the backup text" aria-label="Backup text"></textarea></div>`,
     onOpen:root => {
       const text = () => JSON.stringify(backupData());
@@ -3098,11 +3098,11 @@ async function backupDialog(){
       const now = $('#snap-now', root); if (now) now.onclick = async () => { now.disabled = true; const ok = await snapTake('Made by hand'); now.disabled = false; toast(ok ? 'Restore point made' : 'Could not make a restore point', ok ? 'success' : 'error'); drawSnaps(); };
     },
     actions:[{label:'Close', value:null, run:root => { const k = root.dataset.snap; delete root.dataset.snap; return k ? {snap:k} : null; }}, {label:'Restore', kind:'danger', run:root => { const t = $('#bk-text', root).value.trim(); if (!t){ toast('Choose a backup file or paste its text first', 'error'); return false; }
-      try { const d = JSON.parse(t); if (!d || d.kind !== 'physgen-backup' || !Array.isArray(d.bank)) throw new Error('This is not a PhysGen backup file.'); return d; } catch (e){ toast(e.message, 'error'); return false; } }}]});
+      try { const d = JSON.parse(t); if (!d || d.kind !== 'physgen-backup' || !Array.isArray(d.bank)) throw new Error('This is not an EZA Physics backup file.'); return d; } catch (e){ toast(e.message, 'error'); return false; } }}]});
   if (!r) return;
   if (r.snap){
     const rec = await snapGet(r.snap); if (!rec){ toast('That restore point could not be read', 'error'); return; }
-    if (!await confirmBox('Go back to this restore point?', `Everything in this browser will be replaced by the copy from ${new Date(rec.created).toLocaleString()} (${rec.questions} questions, ${rec.tests} saved tests). PhysGen first saves a restore point of what you have now, so you can undo this.`, 'Restore', true)) return;
+    if (!await confirmBox('Go back to this restore point?', `Everything in this browser will be replaced by the copy from ${new Date(rec.created).toLocaleString()} (${rec.questions} questions, ${rec.tests} saved tests). EZA Physics first saves a restore point of what you have now, so you can undo this.`, 'Restore', true)) return;
     await snapTake('Before going back'); applyBackup(rec.data); toast('Restore point applied', 'success'); return;
   }
   if (!await confirmBox('Replace everything?', `${r.savedAt && S.meta.savedAt && Date.parse(r.savedAt) < Date.parse(S.meta.savedAt) ? 'Careful: this backup is OLDER than the work in this browser (last changed ' + new Date(S.meta.savedAt).toLocaleString() + '). ' : ''}This browser’s data will be replaced by the backup from ${fmtDate(r.created)} (${r.bank.length} questions, ${(r.library || []).length} saved tests).`, 'Restore', true)) return;
@@ -3142,7 +3142,7 @@ function renderStorageMeter(){
 async function storageDialog(){
   const u = storageUsage(), row = (l, n, help) => `<tr><td>${l}${help ? `<div class="help">${help}</div>` : ''}</td><td class="text-right whitespace-nowrap">${fmtKB(n)}</td><td class="text-right">${Math.round(n / storeLimit() * 100)}%</td></tr>`;
   const r = await modal({title:'Browser storage', wide:true,
-    body:`<p class="m-0 mb-2"><b>${fmtKB(u.used)} of ${limitText()} used (${Math.round(u.pct * 100)}%).</b> ${DB.mode === 'idb' ? 'PhysGen saves in this browser’s database, which has far more room than the old 5 MB limit. Keep backups anyway: clearing browser data still erases it.' : 'This browser blocked the larger database, so PhysGen is using the small 5 MB store. When it is full, new changes cannot be saved, so keep a backup and trim when you pass 75%.'}</p>
+    body:`<p class="m-0 mb-2"><b>${fmtKB(u.used)} of ${limitText()} used (${Math.round(u.pct * 100)}%).</b> ${DB.mode === 'idb' ? 'EZA Physics saves in this browser’s database, which has far more room than the old 5 MB limit. Keep backups anyway: clearing browser data still erases it.' : 'This browser blocked the larger database, so EZA Physics is using the small 5 MB store. When it is full, new changes cannot be saved, so keep a backup and trim when you pass 75%.'}</p>
       <div class="bar${u.pct >= 0.75 ? ' lo' : ''} mb-3" style="height:12px"><span style="width:${Math.min(100, u.pct * 100)}%"></span></div>
       <table class="gtab w-full"><thead><tr><th>What</th><th class="text-right">Size</th><th class="text-right">Share</th></tr></thead><tbody>
       ${row('Question bank', u.parts.bank, u.imgBank ? `${fmtKB(u.imgBank)} of this is uploaded pictures` : '')}${row('Test library', u.parts.history, u.imgLib ? `${fmtKB(u.imgLib)} of this is pictures copied into saved tests` : 'Each saved test keeps a copy of its questions')}${row('Grades', u.parts.grades)}${row('Classes, presets, headers and settings', u.used - u.parts.bank - u.parts.history - u.parts.grades)}</tbody></table>
@@ -3150,7 +3150,7 @@ async function storageDialog(){
         <div class="boxrow"><span><b>Shrink pictures in saved tests.</b> Saved tests keep their own copy of each uploaded picture. This swaps each copy for the matching picture in your bank, where one exists, and drops the rest. Old tests then reprint without pictures that are no longer in the bank.</span><button class="btn sm" id="st-img"${u.imgLib ? '' : ' disabled'}>Shrink pictures</button></div>
         <div class="boxrow"><span><b>Use smaller pictures.</b> Screenshots are often 300 KB or more. Crop them, or save them as JPEG, before uploading.</span></div>
         <div class="boxrow"><span><b>Archive old school years.</b> Back up first, then delete old tests in the Test library. Their data stays in your backup file.</span><button class="btn sm" data-act="backup">Back up now</button></div></div>`,
-    onOpen:root => { $('#st-img', root).onclick = () => bigRun(['Pictures shrunk', 'shrinking pictures', 'The pictures are back'], async () => { if (!await confirmBox('Shrink pictures in saved tests?', 'Saved tests will share pictures with your bank where they match, and drop picture copies that are no longer in the bank. You can undo this right after, and PhysGen saves a restore point first.', 'Shrink', true)) return;
+    onOpen:root => { $('#st-img', root).onclick = () => bigRun(['Pictures shrunk', 'shrinking pictures', 'The pictures are back'], async () => { if (!await confirmBox('Shrink pictures in saved tests?', 'Saved tests will share pictures with your bank where they match, and drop picture copies that are no longer in the bank. You can undo this right after, and EZA Physics saves a restore point first.', 'Shrink', true)) return;
       const live = new Map(S.bank.map(q => [q.id, q])); let n = 0;
       S.history.forEach(e => (e.bank || []).forEach(q => { const im = q.image || {}; if (im.mode === 'upload' && /^data:/.test(im.src || '')){ const b = live.get(q.id); if (!(b && b.image && b.image.src === im.src)){ im.src = ''; im.mode = 'none'; n++; } else { im.src = '@bank'; n++; } } }));
       saveSoon(); setTimeout(renderStorageMeter, 400); toast(`Shrank ${n} picture${n === 1 ? '' : 's'}`, 'success'); root.querySelector('[data-mi="0"]').click(); }); },
@@ -3172,7 +3172,7 @@ async function syncWrite(){
 }
 function syncSoon(){ if (!SYNC.handle || !SYNC.ok) return; clearTimeout(SYNC.t); SYNC.t = setTimeout(syncWrite, 2500); }
 async function syncLink(){
-  try { const h = await window.showSaveFilePicker({suggestedName:'physgen-sync.json', types:[{description:'PhysGen sync file', accept:{'application/json':['.json']}}]});
+  try { const h = await window.showSaveFilePicker({suggestedName:'physgen-sync.json', types:[{description:'EZA Physics sync file', accept:{'application/json':['.json']}}]});
     let existing = null; try { const f = await h.getFile(); if (f.size) existing = JSON.parse(await f.text()); } catch {}
     SYNC.handle = h; SYNC.ok = true; await idb('readwrite', st => st.put(h, 'syncHandle'));
     if (existing && existing.kind === 'physgen-backup' && existing.savedAt && existing.device !== S.meta.device) await syncOfferNewer(existing);
@@ -3203,8 +3203,8 @@ function renderSyncState(){
   const box = $('#sync-box'); if (box) box.innerHTML = syncBoxHTML();
 }
 function syncBoxHTML(){
-  if (!canSync()) return `<b>Sync between computers</b><span class="help">${framed ? 'Open PhysGen as its own page (not inside a preview) in Chrome or Edge to link a sync file.' : 'This browser can’t link a sync file (Chrome and Edge can).'} You can still sync by hand: download a backup into your Google Drive or OneDrive folder, then restore it on the other computer. PhysGen warns you if a backup is older than what you have.</span>`;
-  if (!SYNC.handle) return `<b>Sync between computers</b><span class="help">Save a sync file inside your Google Drive, OneDrive or Dropbox folder. PhysGen then saves every change to it, and on your other computer you link the same file to pick up your work.</span><div><button class="btn primary" data-act="sync-link">Link a sync file…</button></div>`;
+  if (!canSync()) return `<b>Sync between computers</b><span class="help">${framed ? 'Open EZA Physics as its own page (not inside a preview) in Chrome or Edge to link a sync file.' : 'This browser can’t link a sync file (Chrome and Edge can).'} You can still sync by hand: download a backup into your Google Drive or OneDrive folder, then restore it on the other computer. EZA Physics warns you if a backup is older than what you have.</span>`;
+  if (!SYNC.handle) return `<b>Sync between computers</b><span class="help">Save a sync file inside your Google Drive, OneDrive or Dropbox folder. EZA Physics then saves every change to it, and on your other computer you link the same file to pick up your work.</span><div><button class="btn primary" data-act="sync-link">Link a sync file…</button></div>`;
   return `<b>Sync file: ${esc(SYNC.handle.name)}</b><span class="help">${SYNC.ok ? `Every change is saved to it${SYNC.last ? ` (last at ${new Date(SYNC.last).toLocaleTimeString()})` : ''}.` : 'Paused. Browsers ask again for permission after a restart.'}${SYNC.err ? ' Last error: ' + esc(SYNC.err) : ''}</span><div class="flex gap-2">${SYNC.ok ? '<button class="btn" data-act="sync-now">Save to it now</button>' : '<button class="btn primary" data-act="sync-reconnect">Reconnect</button>'}<button class="btn ghost" data-act="sync-unlink">Unlink</button></div>`;
 }
 Object.assign(ACT, {'sync-link':() => syncLink(), 'sync-reconnect':() => syncReconnect(), 'sync-now':() => syncWrite().then(() => toast('Saved to the sync file', 'success')), 'sync-unlink':() => syncUnlink(), storage:() => storageDialog()});
@@ -3212,14 +3212,14 @@ Object.assign(ACT, {'sync-link':() => syncLink(), 'sync-reconnect':() => syncRec
 function applySimple(){ document.body.classList.toggle('simple', !!S.ui.simple); const b = $('#simple-btn'); if (b){ b.setAttribute('aria-pressed', !!S.ui.simple); b.innerHTML = `<b>Simple mode: ${S.ui.simple ? 'on' : 'off'}</b><span class="help">${S.ui.simple ? 'Advanced options are hidden. Click to show everything.' : 'Hide advanced options until you need them'}</span>`; } }
 const lvlText = t => String(t).replace(/Regular, Honors or AP/g, lvlWords()).replace(/Regular, Honors and AP/g, lvlWords('and'));
 const TOUR = [
-  ['Welcome to PhysGen', 'PhysGen builds randomized physics exams, grades them, and tells you which questions work. Everything is saved in this browser, so keep a backup (top right). This tour takes about a minute.', null],
+  ['Welcome to EZA Physics', 'EZA Physics builds randomized physics exams, grades them, and tells you which questions work. Everything is saved in this browser, so keep a backup (top right). This tour takes about a minute.', null],
   ['Your courses', 'Settings → Courses and classes → Courses I teach: pick Regular, Honors, AP Physics 1, 2 or C (as many as you teach), the units each one covers and which periods take it. Level menus, unit lists, Home, games and the AP equation sheet all follow your courses.'],
   ['1. Question bank', 'Write questions once. Use {x} for numbers that change between versions and {=expr} for calculated answers. Give each one a topic, a heat level (mild, medium or spicy) and standards so you can filter and report later. One click makes a milder or spicier version of a problem.', 'bank'],
   ['2. Test generator', 'Pick questions, set the number of versions and a seed, and print exams, keys, rubrics and answer sheets. Choose Regular, Honors or AP above the preview, and each level prints the version of each problem that fits it. Add modified versions for IEP and 504 students. Click “Save to library” when you give the test.', 'gen'],
   ['3. Grading', 'Add a class, then use Quick entry: type a student’s answers in one line (BTCA 12.5 …) and press Enter. You can also import Google Forms or LMS results, and export straight to your gradebook.', 'grade'],
   ['4. Test library', 'Every saved test lives here with its grades. Reopen it, make a retake from unused questions, or print it again later.', 'lib'],
   ['5. Data', 'See how each question performs over time, by class and by year. Each question gets a verdict (Keep, Revise or Replace). If a key was wrong, “Fix scoring” regrades every past test at once.', 'data'],
-  ['6. Diagrams', 'Build the pictures for your questions from ready-made parts, or sketch one by hand and PhysGen turns it into a clean diagram.', 'draw'],
+  ['6. Diagrams', 'Build the pictures for your questions from ready-made parts, or sketch one by hand and EZA Physics turns it into a clean diagram.', 'draw'],
   ['You’re set', 'Share questions or a whole test with a colleague from Home: they see what’s new or changed before anything is added. Turn on Simple mode (top right) to hide advanced options until you need them. The ? button opens help for whatever screen you’re on.', null]];
 async function tourDialog(i = 0){
   const [title, text0, ws] = TOUR[i], text = lvlText(text0); if (ws) setWs(ws);
@@ -3235,16 +3235,16 @@ const HELP = {
     ['What’s here', 'Home is built around the unit you’re teaching. Pick it next to “Teaching” and every button starts with that unit: bell ringer, board problem, homework, practice page, review game, study guide and new test. Below that is the test you’re working on, tests waiting for grades, and questions your results say to fix.'],
     ['Review game for one unit', 'Pick a single unit and the game’s categories become kinds of questions (calculations, concepts, true or false) instead of units.'],
     ['Backup status', 'The line under the greeting and the dot on the Backup button show when you last backed up. Green means a backup in the last two weeks, a linked sync file, or sign-in sync that’s working. Orange means it’s time.'],
-    ['Signing in', 'PhysGen opens only for teachers with a sign-in code. Students can open only the practice links you give them. Your work is kept in your ratings sheet, locked with your code, so when you sign in on the smartboard or another computer, everything is there, and changes on one reach the other in about a minute. The cloud button at the top shows whether you’re synced. Click it to sync now, see your code (on the computer that remembers it), make a code for a colleague, or sign out. Sign out on a shared computer when you’re done: it takes your work off that computer, and it stays safe in your sheet.'],
-    ['Two computers at once', 'If you change different things on two computers, both changes are kept. If you change the same question, test or game on both before they sync, PhysGen keeps the newer one and saves a restore point of the other first (Backup → Restore points).'],
+    ['Signing in', 'EZA Physics opens only for teachers with a sign-in code. Students can open only the practice links you give them. Your work is kept in your ratings sheet, locked with your code, so when you sign in on the smartboard or another computer, everything is there, and changes on one reach the other in about a minute. The cloud button at the top shows whether you’re synced. Click it to sync now, see your code (on the computer that remembers it), make a code for a colleague, or sign out. Sign out on a shared computer when you’re done: it takes your work off that computer, and it stays safe in your sheet.'],
+    ['Two computers at once', 'If you change different things on two computers, both changes are kept. If you change the same question, test or game on both before they sync, EZA Physics keeps the newer one and saves a restore point of the other first (Backup → Restore points).'],
     ['Board problem', 'Click Board problem (or press Ctrl+B) to put a random problem with new numbers on the projector, with a timer, a class tally and the answer.'],
     ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and a count of how many they’ve done and got right on the first try. Make it an assignment with a certificate, or a practice set with no certificate that goes through every problem once. Students can also study with a group: everyone who types the same group code gets the same problems with the same numbers.'],
     ['Choosing the problems', 'Under “Problems in the set”, uncheck any problem to take it out, or search to add one from anywhere in your bank. Every page you make is saved under “Your practice pages” at the top of the window. Pick one to add or remove problems or change its settings, then update it and post the new link. Students who open the new link keep their progress, and the old link keeps working with the old problems.'],
     ['What students see', 'Students can tap “All problems” to scroll or search every problem in the set and jump to the one they want, with a mark for each one they’ve done. Leaving a problem they haven’t finished counts as a skip, so the skip limit you set still holds.'],
     ['Live progress', 'Turn on “Show me each student’s progress live” when you make a practice page. Students type their name when they start, and Data → Progress shows each one: how many they’ve done, right on the first try, answers shown, skips, time, when they were last active and the problem they’re on, plus the problems the class is missing most. It refreshes every 20 seconds while it’s open. It goes through your ratings sheet, so it needs one (a sheet set up before December 2026 needs a one-time update). Progress only shows for links made with it turned on. To see one class period at a time, list your class periods under it (for example 1, 2, 4, 6, 7): students pick theirs when they type their name, and Data → Progress gets a Class period menu.'],
     ['Mistake reports from students', 'Each problem on a practice page has a Report a mistake link. Students say whether the mistake is in the problem or in its answer or solution, and you see their reports in Data → Reports. You can turn it off for a page under “Ratings and mistake reports”.'],
-    ['Posting the link in Google Classroom', 'Google Classroom takes links up to 2,024 characters. Problems that come with PhysGen travel in the link as a short code, so even the biggest unit fits, and so do two units together. When you edit one of those, only your changes travel, so a small fix to the wording or a diagram adds just a little. Your own problems travel in full, about 250 characters each and more with a diagram, so a set with many of them can run over. PhysGen tells you when a link is too long for Classroom. Then take some problems out, split the set into two pages, or share the file instead. Links you made before this change are long; open the page under Your practice pages and update it to get a short link, and students keep their progress.'],
-    ['Sharing with colleagues', 'Share with a colleague sends questions or a whole test as a link or a file. When a colleague’s copy comes in, PhysGen shows what’s new, what’s updated and what changed on both sides, and you keep yours, theirs or both. Nothing of yours is replaced without asking, and Undo puts everything back.'],
+    ['Posting the link in Google Classroom', 'Google Classroom takes links up to 2,024 characters. Problems that come with EZA Physics travel in the link as a short code, so even the biggest unit fits, and so do two units together. When you edit one of those, only your changes travel, so a small fix to the wording or a diagram adds just a little. Your own problems travel in full, about 250 characters each and more with a diagram, so a set with many of them can run over. EZA Physics tells you when a link is too long for Classroom. Then take some problems out, split the set into two pages, or share the file instead. Links you made before this change are long; open the page under Your practice pages and update it to get a short link, and students keep their progress.'],
+    ['Sharing with colleagues', 'Share with a colleague sends questions or a whole test as a link or a file. When a colleague’s copy comes in, EZA Physics shows what’s new, what’s updated and what changed on both sides, and you keep yours, theirs or both. Nothing of yours is replaced without asking, and Undo puts everything back.'],
   ]],
   bank:['Question bank', [
     ['Tests only or practice', 'In the editor, “Where students see it” sets a question to Tests only. The test generator still uses it, but practice pages, homework, study guides, bell ringers and games never show it, so test questions stay new. Make a practice twin to give students a similar problem to practice with.'],
@@ -3257,7 +3257,7 @@ const HELP = {
     ['Variables', 'Type {m} in the question and add a variable named m with a range. Each version gets its own value. {=m*9.8} shows a calculated value; answer parts use the same math.'],
     ['Question types', 'Numerical, multiple choice, multiple select, true/false, ranking, matching, fill in the blank ([[word]] in the text), short answer and label-a-diagram.'],
     ['Heat levels and standards', 'Mild, medium and spicy let the generator balance difficulty. PA STEELS standards (like 3.2.9-12.I for Newton’s second law) power the mastery and coverage reports. Use the suggestions under the field, or Browse PA STEELS to search all 119 high-school standards.'],
-    ['Mild, medium and spicy versions', 'Open a question and click Make a milder version or Make a spicier version. PhysGen copies the problem and changes how much help it gives: the equation or your hint printed with it, whole numbers and fewer choices when milder; no hint, a what-if part and explanation lines when spicier. Each new version starts as a draft for you to check. The versions stay linked, and each class level prints the one that fits it.'],
+    ['Mild, medium and spicy versions', 'Open a question and click Make a milder version or Make a spicier version. EZA Physics copies the problem and changes how much help it gives: the equation or your hint printed with it, whole numbers and fewer choices when milder; no hint, a what-if part and explanation lines when spicier. Each new version starts as a draft for you to check. The versions stay linked, and each class level prints the one that fits it.'],
     ['Retire instead of delete', 'Retire keeps a question and its data but leaves it out of new tests.']]],
   gen:['Test generator', [
     ['Compare levels', 'Compare levels (above the preview) shows every question for every level in one grid. Tap a part letter to show or hide it, × to leave a question off a level, or a square to see that level’s printed question and give it a different one. Click the line under a level’s name to change its hints, work boxes and versions. Quick setup → Step the parts up gives each level more parts than the one before it.'],
@@ -3278,7 +3278,7 @@ const HELP = {
     ['Saving', 'Save a test from the generator when you give it. The library keeps the exact questions and settings, so grades always match what students saw.'],
     ['Retakes', 'Make a retake from questions the class hasn’t seen yet, on the same topics. If the test has grades, you can instead print each student a packet of just the questions they missed, with new numbers.'],
     ['Date given', 'Set it so school-year reports land in the right year (school years run August to July).'],
-    ['Undo and restore points', 'After you delete, clear or replace something, an Undo button shows for a few seconds (Ctrl+Z works too). PhysGen also saves a copy of everything once a day and just before each delete or replace. To go back further, open Backup and restore and pick a restore point.']]],
+    ['Undo and restore points', 'After you delete, clear or replace something, an Undo button shows for a few seconds (Ctrl+Z works too). EZA Physics also saves a copy of everything once a day and just before each delete or replace. To go back further, open Backup and restore and pick a restore point.']]],
   data:['Data', [
     ['Verdicts', 'Keep, Revise or Replace, based on difficulty, how well the question separates strong and weak students, its wrong answers, and fairness across versions and classes. Under 30 responses it says “early”.'],
     ['Discrimination', 'Above 0.25 is strong, below 0.15 weak, and negative means check the key.'],
@@ -3300,7 +3300,7 @@ async function welcomeDialog(){
   if (window.__noWelcome) return;
   if ($('#modal-root').innerHTML) return setTimeout(welcomeDialog, 800);
   const n = S.bank.length;
-  const r = await modal({title:'Welcome to PhysGen', wide:true,
+  const r = await modal({title:'Welcome to EZA Physics', wide:true,
     body:`<p class="m-0 mb-3">How would you like to start? You can change your mind later.</p><div class="grid gap-2">
       <button class="boxrow wl-opt" data-v="samples"><b>Start with ${n} sample physics questions</b><span class="help">The best way to explore: make a test right away and see how versions, keys and grading work. Remove them later with Question bank → More → Remove sample questions.</span></button>
       <button class="boxrow wl-opt" data-v="empty"><b>Start with an empty bank</b><span class="help">For writing your own questions, or loading a file a colleague shared. You can still add ready-made drafts by standard at any time.</span></button></div>`,
@@ -3329,7 +3329,7 @@ ACT['remove-samples'] = async () => {
 function notifDialog(){
   const q = Object.assign({}, S.meta.quiet);
   const row = (k, t, d) => `<label class="tog" style="align-items:flex-start"><input type="checkbox" data-nq="${k}"${q[k] ? '' : ' checked'}><span><b>${t}</b><span class="help" style="display:block">${d}</span></span></label>`;
-  return modal({title:'Notifications', body:`<p class="m-0 mb-3 help" style="font-size:14px">Choose which reminders and messages PhysGen shows. Error messages always show.</p><div class="grid gap-3">
+  return modal({title:'Notifications', body:`<p class="m-0 mb-3 help" style="font-size:14px">Choose which reminders and messages EZA Physics shows. Error messages always show.</p><div class="grid gap-3">
     ${row('backup', 'Backup reminders', 'A bar at the top when you haven’t backed up in two weeks.')}
     ${row('storage', 'Storage warnings', 'A bar when browser storage passes 75%. If you turn this off, you’ll still be warned at 95%, when saving could start to fail.')}
     ${row('tour', 'Tour suggestion', 'The “New here?” bar that offers the tour.')}
@@ -3341,7 +3341,7 @@ function notifDialog(){
 function helpDialog(){
   const [title, items] = HELP[S.ui.ws] || HELP.bank;
   return modal({title:`Help: ${title}`, wide:true, body:`<div class="grid gap-3">${items.map(([h, t]) => `<div><b>${esc(h)}</b><p class="m-0 help" style="font-size:14px">${esc(lvlText(t))}</p></div>`).join('')}</div>
-    <div class="boxrow mt-4"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use PhysGen on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>`,
+    <div class="boxrow mt-4"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use EZA Physics on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>`,
     actions:[{label:'Settings…', value:'settings'}, {label:'Take the tour', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(0); if (r === 'settings') openSettings(); });
 }
 function tourNudge(){
@@ -3922,12 +3922,12 @@ function init(){
   renderStorageMeter(); syncLoadHandle();
   checkBackupBanner();
   $('#save-state').textContent = savedText();
-  if (DB.moved) setTimeout(() => toast('PhysGen moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
+  if (DB.moved) setTimeout(() => toast('EZA Physics moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
   setTimeout(() => snapTake(), 2500);
   bankWarmSoon();
   if (S.meta.ai){ delete S.meta.ai; saveSoon(); } // AI features were removed (district policy): forget any saved AI key
-  const upMsg = libUp ? `${libUp} PhysGen question${libUp === 1 ? '' : 's'} in your bank with worked solutions and fixes. Questions you edited keep your changes.` : '';
-  if (partFix) setTimeout(() => toast(`Fixed ${partFix} PhysGen question${partFix === 1 ? '' : 's'} in your bank that had a part with no answer formula.`, 'success'), 1800);
+  const upMsg = libUp ? `${libUp} EZA Physics question${libUp === 1 ? '' : 's'} in your bank with worked solutions and fixes. Questions you edited keep your changes.` : '';
+  if (partFix) setTimeout(() => toast(`Fixed ${partFix} EZA Physics question${partFix === 1 ? '' : 's'} in your bank that had a part with no answer formula.`, 'success'), 1800);
   if (tbAdded && !firstRun) setTimeout(() => toast(`Added ${tbAdded} checked questions to your bank. Find them by unit in the Question bank.${upMsg ? ' Also updated ' + upMsg : ''}`, 'success'), 1200);
   else if (libUp) setTimeout(() => toast('Updated ' + upMsg, 'success'), 1200);
 }
@@ -3945,7 +3945,7 @@ function syncTextbook(){
   return n;
 }
 /* Bring PhysGen's own questions in the bank up to date (worked solutions, fixed keys and explanations). A copy that is exactly
-   what an earlier PhysGen shipped (LIB_PREV holds those versions, by id) becomes the current one, keeping the teacher's own
+   what an earlier EZA Physics shipped (LIB_PREV holds those versions, by id) becomes the current one, keeping the teacher's own
    settings (points, levels, standards, favorites, use counts). A copy the teacher edited keeps every edit and only gains the
    worked steps, which show only on versions where they reproduce that copy's own answer key. Runs once per library update. */
 const libHash = s => { let h1 = 0xdeadbeef, h2 = 0x41c6ce57; for (let i = 0; i < s.length; i++){ const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 2654435761); h2 = Math.imul(h2 ^ c, 1597334677); }

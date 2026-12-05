@@ -286,7 +286,7 @@ function bxRender(){
   h += `</div><div class="bx-body">`;
   if (!BX.cur){
     h += `<div class="bx-empty">${BX.mode === 'paper'
-      ? `<p><b>Type the student’s name and the code at the bottom of their paper</b>, then press Enter.</p><p class="help">Then score each box: <kbd>F</kbd> full credit, <kbd>H</kbd> half, or type the points and press <kbd>Enter</kbd> (<kbd>0</kbd> <kbd>Enter</kbd> for none). For a final answer, type the student’s number instead and PhysGen checks it, using their own earlier answers if they carried a mistake forward.</p>`
+      ? `<p><b>Type the student’s name and the code at the bottom of their paper</b>, then press Enter.</p><p class="help">Then score each box: <kbd>F</kbd> full credit, <kbd>H</kbd> half, or type the points and press <kbd>Enter</kbd> (<kbd>0</kbd> <kbd>Enter</kbd> for none). For a final answer, type the student’s number instead and EZA Physics checks it, using their own earlier answers if they carried a mistake forward.</p>`
       : `<p><b>No papers yet.</b> Grade by paper first, or add the class’s names in Grading, so there are papers to step through.</p>`}</div>`;
   } else {
     const st = BX.cur.st, nm = bxNameOf(st, Math.max(0, idx));

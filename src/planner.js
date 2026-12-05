@@ -1,6 +1,6 @@
 /* ---------- Lesson plans: a weekly planner laid out like a teacher's lesson plan sheet ----------
    One week on screen, Monday to Friday, with the rows most weekly plans ask for (Unit, Topic, Objectives, Standards,
-   Lesson structure, Resources, Homework, Thoughts & reflection). Everything in it is the teacher's own writing: PhysGen
+   Lesson structure, Resources, Homework, Thoughts & reflection). Everything in it is the teacher's own writing: EZA Physics
    adds no lesson content. It only fills in what the teacher already set up (a day type's structure, a unit's standards,
    the unit carried over from the day before).
    Data, in S.meta.planner (saved, synced and backed up with the rest of S.meta):
@@ -207,7 +207,7 @@ function plPrint(mons){
   plStyle();
   $('#page-style').textContent = '@page{size:letter landscape;margin:.4in}';
   $('#print-root').innerHTML = plPrintHTML(plCourse(), mons);
-  if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open PhysGen in its own tab to print.', '');
+  if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open EZA Physics in its own tab to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }
 async function plCopyWeek(){
@@ -389,18 +389,18 @@ async function plImportDialog(){
   const cs = plCourses(), k = plCourse();
   let parsed = null;
   const r = await modal({title:'Import lesson plans from a spreadsheet', wide:true,
-    body:`<p class="help mt-0">In Google Sheets choose <b>File › Download › Microsoft Excel (.xlsx)</b>, then pick that file here. PhysGen reads weeks laid out with dated day headers and rows named Unit, Topic, Objectives, Standards, Lesson structure, Resources, Homework and Thoughts & reflection. The file stays on this computer.</p>
+    body:`<p class="help mt-0">In Google Sheets choose <b>File › Download › Microsoft Excel (.xlsx)</b>, then pick that file here. EZA Physics reads weeks laid out with dated day headers and rows named Unit, Topic, Objectives, Standards, Lesson structure, Resources, Homework and Thoughts & reflection. The file stays on this computer.</p>
       ${F('Spreadsheet (.xlsx)', '<input type="file" class="inp" id="pl-im-f" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">')}
       ${cs.length > 1 ? F('Into the course', `<select class="inp" id="pl-im-k">${cs.map(c => `<option value="${c}"${c === k ? ' selected' : ''}>${esc(plCourseName(c))}</option>`).join('')}</select>`) : ''}
       <label class="tog"><input type="checkbox" id="pl-im-off" checked>Add its days off (OFF, PD Day, Conferences…) to the school calendar</label>
-      <label class="tog"><input type="checkbox" id="pl-im-rep">Replace days that already have a plan in PhysGen</label>
+      <label class="tog"><input type="checkbox" id="pl-im-rep">Replace days that already have a plan in EZA Physics</label>
       <p class="pl-hint" id="pl-im-sum" role="status"></p>`,
     actions:[{label:'Cancel', value:null}, {label:'Import', kind:'primary', run:root => { if (!parsed){ $('#pl-im-sum', root).textContent = 'Pick a spreadsheet first.'; return false; }
       return {k:cs.length > 1 ? $('#pl-im-k', root).value : k, off:$('#pl-im-off', root).checked, rep:$('#pl-im-rep', root).checked}; }}],
     onOpen:root => { $('#pl-im-f', root).addEventListener('change', async e => { const f = e.target.files[0], sum = $('#pl-im-sum', root); parsed = null; if (!f) return;
       sum.textContent = 'Reading…';
       try { parsed = plParseGrids(await plReadXlsx(f)); }
-      catch (err){ sum.textContent = 'PhysGen could not read that file. Download it from Google Sheets as Microsoft Excel (.xlsx) and try again.'; return; }
+      catch (err){ sum.textContent = 'EZA Physics could not read that file. Download it from Google Sheets as Microsoft Excel (.xlsx) and try again.'; return; }
       const np = Object.keys(parsed.plans).length, no = Object.keys(parsed.off).length;
       if (!np && !no){ parsed = null; sum.textContent = 'No weekly plans found. The sheet needs a row of dated day headers and rows named Unit, Topic and so on.'; return; }
       const ds = Object.keys(parsed.plans).concat(Object.keys(parsed.off)).sort();

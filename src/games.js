@@ -393,7 +393,7 @@ const gmTooLong = (x, to) => to === 'kahoot' && (x.text.length > 120 || x.answer
 function gmBuildFile(g, to, rows){
   const base = gmFileBase(g);
   if (to === 'kahoot'){
-    const cells = {B2:'Quiz template', B3:`Made with PhysGen from “${g.name}”.`, B4:'Questions have a limit of 120 characters and answers 75. If several answers are correct, separate them with a comma.',
+    const cells = {B2:'Quiz template', B3:`Made with EZA Physics from “${g.name}”.`, B4:'Questions have a limit of 120 characters and answers 75. If several answers are correct, separate them with a comma.',
       B8:'Question - max 120 characters', C8:'Answer 1 - max 75 characters', D8:'Answer 2 - max 75 characters', E8:'Answer 3 - max 75 characters', F8:'Answer 4 - max 75 characters', G8:'Time limit (sec) – 5, 10, 20, 30, 60 or 120 secs', H8:'Correct answer(s) - choose at least one'};
     rows.forEach((x, i) => { const r = 9 + i; cells['A' + r] = i + 1; cells['B' + r] = x.text; x.answers.forEach((a, j) => { cells['CDEF'[j] + r] = a; }); cells['G' + r] = GM_KAHOOT_TIMES.reduce((b, t) => Math.abs(t - x.time) < Math.abs(b - x.time) ? t : b, 20); cells['H' + r] = x.correct.length === 1 ? x.correct[0] + 1 : x.correct.map(j => j + 1).join(','); });
     return {name:base + '-kahoot.xlsx', blob:gmXlsx(cells)};

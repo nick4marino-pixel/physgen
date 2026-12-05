@@ -179,7 +179,7 @@ async function readPptx(buf){
 let pdfjsP = null;
 async function readPdf(buf){
   if (!pdfjsP) pdfjsP = import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs'; return m; });
-  let lib; try { lib = await pdfjsP; } catch { pdfjsP = null; throw new Error('Could not load the PDF reader. In the Claude preview this is blocked; open PhysGen from its web address, or copy the text out of the PDF and paste it.'); }
+  let lib; try { lib = await pdfjsP; } catch { pdfjsP = null; throw new Error('Could not load the PDF reader. In the Claude preview this is blocked; open EZA Physics from its web address, or copy the text out of the PDF and paste it.'); }
   const pdf = await lib.getDocument({data:new Uint8Array(buf)}).promise; const lines = [];
   for (let i = 1; i <= pdf.numPages; i++){
     const tc = await (await pdf.getPage(i)).getTextContent(); const rows = [];
@@ -416,9 +416,9 @@ async function drivePick(){
 function driveSetupDialog(){
   const c = Object.assign({}, GDRIVE_DEFAULT, S.meta.gdrive || {});
   const origin = /^https?:/.test(location.origin) ? location.origin : 'https://nick4marino-pixel.github.io';
-  return modal({title:'Connect Google Drive', wide:true, body:`<p class="help" style="font-size:14px;margin-top:0">This is a one-time setup, about 10 minutes. Google needs to know PhysGen is allowed to open the files you pick. PhysGen can only see files you choose in Google’s picker.</p>
+  return modal({title:'Connect Google Drive', wide:true, body:`<p class="help" style="font-size:14px;margin-top:0">This is a one-time setup, about 10 minutes. Google needs to know EZA Physics is allowed to open the files you pick. EZA Physics can only see files you choose in Google’s picker.</p>
     <ol class="help" style="font-size:13.5px;line-height:1.55;padding-left:22px;list-style:decimal">
-      <li>Go to <b>console.cloud.google.com</b> and create a project (any name, like “PhysGen”).</li>
+      <li>Go to <b>console.cloud.google.com</b> and create a project (any name, like “EZA Physics”).</li>
       <li>In <b>APIs &amp; Services → Library</b>, turn on <b>Google Drive API</b> and <b>Google Picker API</b>.</li>
       <li>In <b>OAuth consent screen</b> (or “Google Auth Platform”), choose <b>External</b> (or Internal if offered), fill in the app name and your email, and add yourself as a test user.</li>
       <li>In <b>Credentials → Create credentials → OAuth client ID</b>, pick <b>Web application</b>, and add <span class="mono">${esc(origin)}</span> under Authorized JavaScript origins. Copy the <b>Client ID</b>.</li>
@@ -427,7 +427,7 @@ function driveSetupDialog(){
     <div class="grid gap-2"><label class="fld"><span class="fld-l">Client ID</span><input class="inp mono" id="gd-cid" value="${esc(c.clientId)}" placeholder="1234…apps.googleusercontent.com"></label>
     <label class="fld"><span class="fld-l">API key</span><input class="inp mono" id="gd-key" value="${esc(c.apiKey)}" placeholder="AIza…"></label>
     <label class="fld"><span class="fld-l">Project number</span><input class="inp mono" id="gd-app" value="${esc(c.appId)}" placeholder="123456789012"></label></div>
-    <p class="help">Saved in this browser with your other PhysGen data. On a school Google account, your IT admin may need to allow the app.</p>`,
+    <p class="help">Saved in this browser with your other EZA Physics data. On a school Google account, your IT admin may need to allow the app.</p>`,
     actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => { const g = {clientId:$('#gd-cid', root).value.trim(), apiKey:$('#gd-key', root).value.trim(), appId:$('#gd-app', root).value.trim()}; if (g.clientId && !/\.apps\.googleusercontent\.com$/.test(g.clientId)){ toast('The client ID should end in .apps.googleusercontent.com', 'error'); return false; } return g; }}]})
     .then(g => { if (!g) return null; S.meta.gdrive = g; gToken = null; saveSoon(); toast(g.clientId ? 'Google Drive is set up' : 'Google Drive turned off', 'success'); return g; });
 }
@@ -437,7 +437,7 @@ async function docImportDialog(){
   const hasDrive = !!gcfg();
   let files = [], pasted = null;
   const r = await modal({title:'Import from slides, problem sets or tests', wide:true,
-    body:`<p class="help" style="font-size:14px;margin-top:0">PhysGen finds the numbered problems, answer choices and answers, then shows you everything to check before it’s added. Works best when problems are numbered (1. 2. 3.) and choices are lettered (A. B. C.).</p>
+    body:`<p class="help" style="font-size:14px;margin-top:0">EZA Physics finds the numbered problems, answer choices and answers, then shows you everything to check before it’s added. Works best when problems are numbered (1. 2. 3.) and choices are lettered (A. B. C.).</p>
       <div class="grid gap-3">
         <div class="boxrow"><b>Google Drive</b><span class="help">Google Docs, Slides, and Word, PowerPoint or PDF files in your Drive.</span>
           <div class="flex gap-2 flex-wrap"><button class="btn primary" data-mi-v="drive">${hasDrive ? 'Choose from Google Drive…' : 'Set up Google Drive…'}</button>${hasDrive ? '<button class="btn sm" data-mi-v="drive-setup" style="align-self:center">Drive settings</button>' : ''}</div></div>

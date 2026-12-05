@@ -49,14 +49,14 @@ const PG_BUILD = '__PG_BUILD__'; // build.py puts the build's version here (and 
     const want = needsBank(m) || (w && needsBank(w)), B = want ? await loadBank(files) : {cat:new Map(), miss:0, net:0};
     // no Wi-Fi (or it dropped) and this unit isn't on this device yet: say so, with a button to try again
     if (B.net || B.miss && offline()){ msg(offline() ? 'You’re offline.' : 'The Wi-Fi dropped.', 'Connect to the internet to open this unit once. After that it opens without Wi-Fi. <button type="button" class="pr-btn" data-retry>Try again</button>'); const b = rootEl.querySelector('[data-retry]'); if (b) b.onclick = () => location.reload(); return; }
-    if (B.miss) return full(); // this site has no file for a unit the link names (a link from another version of PhysGen): the full app opens it
+    if (B.miss) return full(); // this site has no file for a unit the link names (a link from another version of EZA Physics): the full app opens it
     PRAC_CAT = B.cat; PRAC_CODES = null; PRAC_BASE.clear();
     document.title = (m.cn ? m.cn + ' · ' : '') + (m.title || 'Study hub');
     const n0 = (m.items || []).length; m.items = practiceResolve(m, true); delete m.r;
     // a problem the files don't have (a link made by another version of PhysGen): the full app opens it the same way it always has
     if (want && m.items.some(x => !x)) return full();
     if (typeof m.rt === 'string' && /^~[\w-]+$/.test(m.rt)) m.rt = 'https://script.google.com/macros/s/' + m.rt.slice(1) + '/exec';
-    if (n0 && !m.items.some(Boolean)){ msg('The problems in this link aren’t in this version of PhysGen.', 'Ask your teacher for a new link.'); return; }
+    if (n0 && !m.items.some(Boolean)){ msg('The problems in this link aren’t in this version of EZA Physics.', 'Ask your teacher for a new link.'); return; }
     if (w){ w.items = practiceResolve(w, true); delete w.r; w.id = pgCertCode(hw, 'w', '', 0); m.w = w; }
     rootEl.innerHTML = ''; classRun(m, rootEl);
     saveForOffline(files.filter(() => want));

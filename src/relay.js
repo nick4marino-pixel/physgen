@@ -188,7 +188,7 @@ async function rlNewDialog(units){
   const pre = units && units.length ? new Set(units) : null, lastG = Math.max(2, Math.min(8, +((S.meta || {}).relayGroups) || 8));
   const nameFor = ts => ts.length === 1 ? `Newton’s Relay: ${ts[0]}` : ts.length ? `Newton’s Relay: ${ts.length} units` : 'Newton’s Relay';
   const r = await modal({title:'New Newton’s Relay', wide:true,
-    body:`<p class="mt-0">Groups work one problem at a time on a whiteboard, passing it around the group. Roles move one seat every problem, and points go by the order each group’s Rewriter/Checker sits back down. PhysGen picks calculation problems with several steps and gives every problem a worked solution.</p>
+    body:`<p class="mt-0">Groups work one problem at a time on a whiteboard, passing it around the group. Roles move one seat every problem, and points go by the order each group’s Rewriter/Checker sits back down. EZA Physics picks calculation problems with several steps and gives every problem a worked solution.</p>
       <label class="fld mb-3"><span class="fld-l">Name</span><input class="inp" id="rn-name" value="${esc(nameFor(pre ? [...pre] : []))}" maxlength="80"></label>
       <div class="fld-l mb-1">Units</div>
       <div class="gm-unitpick" id="rn-units">${topics.map(([t, c]) => `<label class="tog"><input type="checkbox" value="${esc(t)}"${pre && pre.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">${c} problem${c === 1 ? '' : 's'}</span></span></label>`).join('')}</div>
@@ -234,7 +234,7 @@ async function rlEditDialog(g, i, x = g.relay.items[i], word = 'relay'){
   const q = rlWithEd(base, x.ed), parts = (q.parts || []).map((p, j) => ({l:rlPartLabel(p, j), t:String(p.prompt || '')}));
   const ta = (id, v, rows) => `<textarea class="inp" id="${id}" rows="${rows}" style="font-size:15px;line-height:1.5">${esc(v)}</textarea>`;
   const r = await modal({title:`Edit problem ${i + 1}`, wide:true, body:`<div class="grid gap-3">
-    <p class="help m-0">Change the wording here. Numbers in {braces} are filled in by PhysGen, so keep them as they are. To change the numbers, answers or diagram, use <button class="underline" type="button" data-mi-v="bank">the full editor in your bank</button>.</p>
+    <p class="help m-0">Change the wording here. Numbers in {braces} are filled in by EZA Physics, so keep them as they are. To change the numbers, answers or diagram, use <button class="underline" type="button" data-mi-v="bank">the full editor in your bank</button>.</p>
     <label class="fld"><span class="fld-l">Title (for your list)</span><input class="inp" id="re-title" maxlength="120" value="${esc(q.title || '')}"></label>
     <label class="fld"><span class="fld-l">Problem</span>${ta('re-stem', q.stem || '', 4)}</label>
     ${parts.map((p, j) => `<label class="fld"><span class="fld-l">Part (${esc(p.l)})</span>${ta('re-p' + j, p.t, 2)}</label>`).join('')}

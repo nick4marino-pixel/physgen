@@ -1,5 +1,5 @@
 /* ---------- Concept notes: a short, textbook-style explainer for each built-in topic that students can open from a problem.
-   Every note is original to PhysGen (never copied from a textbook). Fields:
+   Every note is original to EZA Physics (never copied from a textbook). Fields:
    i  the big idea (plain sentences; $...$ is math set by the LaTeX typesetter)
    e  key equations (LaTeX)
    x  a quick example with numbers

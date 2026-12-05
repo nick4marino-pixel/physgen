@@ -8,7 +8,7 @@
    Parts keep the original's points. chk is for tools/check_tweaks.js and never reaches a question: m says how to get the
    original's variables from the tweak's numbers, eq pairs (original's expression, tweak's expression) that must agree, and
    ref gives an answer worked out another way. image, when given, replaces the original's picture (a bar chart or graph
-   drawn with the tweak's numbers), and data changes a lab-data table. All wording is original to PhysGen. */
+   drawn with the tweak's numbers), and data changes a lab-data table. All wording is original to EZA Physics. */
 function twLibrary(){
   const V = (name, min, max, step, unit, decimals) => ({name, min, max, step, unit:unit || '', decimals:decimals == null ? '' : decimals});
   const P = (prompt, expr, units, sol, extra) => Object.assign({prompt, expr, units, sol}, extra || {});

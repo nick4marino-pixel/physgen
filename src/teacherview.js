@@ -3,7 +3,7 @@
    - completion codes students paste in Google Classroom (each checked with certHubFind, the same check as Check a certificate),
    - progress files students hand in from the hub ("Hand in my progress"), each checked with hubSig; an edited file is left out with a note,
    - the sheet's progress rows, only when Student site reporting is on (nothing is fetched while it is off).
-   It is all kept in this PhysGen (S.meta.tv: {codes:[{c, n, p, dn, L, at}], files:[summary], alias:{course id: {"period|name key": class-list name key}}}).
+   It is all kept in this EZA Physics (S.meta.tv: {codes:[{c, n, p, dn, L, at}], files:[summary], alias:{course id: {"period|name key": class-list name key}}}).
    A student is a period plus first name and last initial; names not on the class list are flagged until the teacher matches them.
    Habit milestones stay private: the view shows class-level shares, and lists one student's milestones only when that student
    ticked "show my teacher" on the file. Completion credit only: codes and files are made on students' devices. No AI. */
@@ -64,7 +64,7 @@ async function tvAddFiles(files){
   const T = tvData(), W = tvSite(), byId = new Map(tvCourses().map(k => [W.c[k].id, k])), bad = []; let added = 0, updated = 0;
   for (const f of files){
     let o = null; try { o = f.size > 8e6 ? null : JSON.parse(await f.text()); } catch {}
-    if (!o || o.app !== 'physgen-hub' || !isObj(o.hub)){ bad.push({f:f.name, why:'isn’t a PhysGen progress file'}); continue; }
+    if (!o || o.app !== 'physgen-hub' || !isObj(o.hub)){ bad.push({f:f.name, why:'isn’t an EZA Physics progress file'}); continue; }
     if (!byId.has(String(o.id || ''))){ bad.push({f:f.name, why:/^pv/.test(String(o.id || '')) ? 'is from a preview, not a student' : 'is from a different class link'}); continue; }
     if (!o.hub.sig || o.hub.sig !== hubSig(String(o.id), o.hub)){ bad.push({f:f.name, why:'was changed after it was saved, so it was left out', t:1}); continue; }
     const fk = x => x.n ? x.c + '|' + tvPK(x.p) + '|' + tvKey(x.n) : x.c + '|file:' + x.f, s = tvSum(o, f.name), key = fk(s), i = T.files.findIndex(x => fk(x) === key);
@@ -215,7 +215,7 @@ const tvBar = (a, b, lab) => `<div class="pg-bar tv-bar" role="img" aria-label="
 function tvSideHTML(){
   const {k, ks, P} = tvCur(); if (!k) return '<p class="help m-0">See your class’s assigned sets, topics and study habits from the Student site.</p>';
   const rep = tvRep(), sh = TV.sheet[k];
-  return `<p class="help m-0">Your class on the Student site: assigned sets, topics and study habits. It stays in this PhysGen.</p>
+  return `<p class="help m-0">Your class on the Student site: assigned sets, topics and study habits. It stays in this copy of EZA Physics.</p>
     ${ks.length > 1 ? `<div class="seg" role="group" aria-label="Course">${ks.map(x => `<button data-act="tv-k" data-v="${esc(x)}" aria-pressed="${x === k}">${esc(courseName(x))}</button>`).join('')}</div>` : ''}
     ${P.length ? `<label class="fld"><span class="fld-l">Class period</span><select class="inp" id="tv-per"><option value="">All periods</option>${P.map(p => `<option value="${esc(p)}"${perKey(TV.per) === perKey(p) ? ' selected' : ''}>Period ${esc(p)}</option>`).join('')}</select></label>` : ''}
     <div class="grid gap-2"><span class="fld-l">Add what students turned in</span>

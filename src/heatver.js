@@ -175,7 +175,7 @@ function pvIdOf(id){
   for (const s of v.sections) for (const it of s.items) if (it.id === id || it.srcId === id) return it.id;
   return id;
 }
-const heatDidText = r => r.none ? 'PhysGen couldn’t change this kind of question by itself, so edit the new version to change how hard it is.' : `New version: ${r.did.join(', ')}. Check it, then mark it reviewed.`;
+const heatDidText = r => r.none ? 'EZA Physics couldn’t change this kind of question by itself, so edit the new version to change how hard it is.' : `New version: ${r.did.join(', ')}. Check it, then mark it reviewed.`;
 const lvlNames = () => { const L = S.config.levelSet || {}; return COURSE_LEVELS.map(([k]) => [k, levelOf({courseLevel:k, levelSet:L}) || {}]); };
 // In the question editor: the family, and buttons to make the missing versions
 function heatVerHTML(q){
@@ -757,7 +757,7 @@ async function perBuildDialog(opts){
   opts = opts || {};
   if (S.dirty) regen();
   const Ps = perList();
-  if (Ps.length < 2){ const go = await modal({title:'Build for all my periods', body:'<p class="m-0">First tell PhysGen which periods take which course. It takes a minute, and every test after that is one step.</p>', actions:[{label:'Cancel', value:null}, {label:'Set up my periods', kind:'primary', value:true}]}); if (go) ACT.courses(); return; }
+  if (Ps.length < 2){ const go = await modal({title:'Build for all my periods', body:'<p class="m-0">First tell EZA Physics which periods take which course. It takes a minute, and every test after that is one step.</p>', actions:[{label:'Cancel', value:null}, {label:'Set up my periods', kind:'primary', value:true}]}); if (go) ACT.courses(); return; }
   // nothing to build yet, or Home's "Unit test for all my periods" on a homework set, review or study guide: fill a new test from a blueprint first.
   // The generator's own Build for all periods still builds the open homework or study guide for each period.
   if (!(S.config.selected || []).length || (opts.testOnly && (S.config.docType || 'test') !== 'test')){ bpDialog({then:'per-build'}); return; }
@@ -934,7 +934,7 @@ async function bpDialog(opts){
     return `${bp.rows.reduce((a, r) => a + Math.max(+r.n || 0, BP_HEATS.reduce((s, h) => s + (+r.heat[h] || 0), 0)), 0)} questions · ${bp.rows.reduce((a, r) => a + (+r.pts || 0), 0)} points${off.length ? ` · row ${off.map(([i]) => i + 1).join(', ')}: the heat mix doesn’t add to the questions` : ''}`; };
   const where = inPlace ? '' : `<p class="help m-0">This fills a new test${draftWorthKeeping() ? `. “${esc(draftTitle(c))}” stays as it is in My tests` : ''}.</p>`;
   const bodyHTML = () => `<div class="grid gap-3">
-    <p class="m-0">Set what the test covers once. PhysGen fills it for each course from that course’s own questions, so Honors and Regular cover the same standards (or topics) with the same points.</p>${where}
+    <p class="m-0">Set what the test covers once. EZA Physics fills it for each course from that course’s own questions, so Honors and Regular cover the same standards (or topics) with the same points.</p>${where}
     <div class="flex flex-wrap gap-3 items-end"><label class="fld m-0"><span class="fld-l">Unit</span><select class="inp" id="bp-unit" style="width:auto"><option value="">Any unit</option>${units.map(u => `<option value="${esc(u)}"${u === bp.unit ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
       <fieldset class="fld m-0"><legend class="fld-l">Courses</legend><div class="flex gap-3">${mine.map(k => `<label class="tog"><input type="checkbox" class="bp-k" value="${k}"${bp.courses.includes(k) ? ' checked' : ''}><span>${esc(COURSES[k].name)}</span></label>`).join('') || '<span class="help">Set your courses in Courses I teach</span>'}</div></fieldset>
       ${mine.length && isTest && (c.selected || []).length ? `<label class="fld m-0"><span class="fld-l">Start from this test</span><select class="inp" id="bp-from" style="width:auto"><option value="">Choose…</option>${mine.map(k => `<option value="${k}">Its ${esc(COURSES[k].short)} questions</option>`).join('')}</select></label>` : ''}</div>
@@ -1084,7 +1084,7 @@ function perMakeupCfg(P, n){
 async function perMakeupDialog(){
   const Ps = perList(); if (!Ps.length) return;
   const cur = S.config.period && perFind(S.config.period) ? S.config.period : Ps[0].p;
-  const r = await modal({title:'Makeup copy', body:`<div class="grid gap-3"><p class="m-0">For a student who missed the test. In each spot PhysGen uses a question another period of the same course got, so it’s new to them, with new numbers. Where every period has the same question, it keeps it with new numbers.</p>
+  const r = await modal({title:'Makeup copy', body:`<div class="grid gap-3"><p class="m-0">For a student who missed the test. In each spot EZA Physics uses a question another period of the same course got, so it’s new to them, with new numbers. Where every period has the same question, it keeps it with new numbers.</p>
     <label class="fld m-0"><span class="fld-l">The student’s period</span><select class="inp" id="mu-p">${Ps.map(P => `<option value="${esc(P.p)}"${P.p === cur ? ' selected' : ''}>${esc(P.p)} (${esc(COURSES[P.k].short)})</option>`).join('')}</select></label></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Print exam and key', kind:'primary', run:root => $('#mu-p', root).value}]});
   if (!r) return;

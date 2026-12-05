@@ -2,8 +2,8 @@
    A tweak is the same question with one thing changed, so periods of a course can't pass answers along:
    the direction flipped (wording and picture), push for pull, speeding up for slowing down, the charges' signs,
    a different unknown, or new objects. Each tweak is its own question in the bank that knows which question it
-   tweaks (twistOf) and how (twist). Flipping left and right is done here, exactly. Many problems that come with PhysGen
-   also have exact tweaks built in (twlib.js: a different unknown, speeding up or slowing down...). PhysGen uses no AI:
+   tweaks (twistOf) and how (twist). Flipping left and right is done here, exactly. Many problems that come with EZA Physics
+   also have exact tweaks built in (twlib.js: a different unknown, speeding up or slowing down...). EZA Physics uses no AI:
    a kind with no built-in tweak for a question isn't offered for it. */
 const TW_KINDS = {
   mirror:{name:'Flip left and right', short:'flipped', d:'Left and right swap in the wording, and the picture is mirrored. Answers stay the same size.'},
@@ -88,7 +88,7 @@ function twFits(q){
   if (/\b(charges?|proton|electron|positive(ly)?|negative(ly)?)\b/i.test(t) && /electr|charge|coulomb/i.test((q.topic || '') + ' ' + t)) add('charge', 'It has charges.');
   if (q.type === 'numerical' && (q.vars || []).filter(v => !isWordVar(v)).length >= 2 && (q.parts || []).length) add('unknown', 'It gives two or more quantities.');
   const lib = new Set(twLibFor(q, true).map(x => x.e.k));
-  lib.forEach(k => { const f = out.find(x => x.k === k); if (f) f.why = 'PhysGen has one built in'; else add(k, 'PhysGen has one built in'); });
+  lib.forEach(k => { const f = out.find(x => x.k === k); if (f) f.why = 'EZA Physics has one built in'; else add(k, 'EZA Physics has one built in'); });
   add('story', 'Any question can get a new setting.');
   return {fits:out, mirrorWhy:mb, lib};
 }
@@ -131,7 +131,7 @@ async function twDialog(shown){
   const r = await modal({title:`Tweak “${q.title}”`, wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Each tweak is the same question with one change, so another period gets the same skill without the same answers. Build for all periods hands them out, a different one to each period.</p>
     ${list}<div class="grid gap-2"><b>Make ${have.length ? 'more' : 'tweaks'}</b>${TW_ORDER.filter(k => !TW_KINDS[k].ai || lib.has(k)).map(row).join('')}</div>
-    <p class="help m-0">Flipping left and right works on most questions. Other tweaks show up when PhysGen has one built in for this question.</p></div>`,
+    <p class="help m-0">Flipping left and right works on most questions. Other tweaks show up when EZA Physics has one built in for this question.</p></div>`,
     onOpen:root => { root.addEventListener('click', e => { const u = e.target.closest('[data-tw-use]'), s = e.target.closest('[data-tw-see]'); if (u || s){ root.dataset.pick = u ? 'use:' + u.dataset.twUse : 'see:' + s.dataset.twSee; $('.mbox [data-mi="0"]', root).click(); } }); },
     actions:[{label:'Close', value:null, run:root => root.dataset.pick || null}, {label:'Make them', kind:'primary', run:root => { const k = $$('[data-tw]:checked', root).map(x => x.dataset.tw); if (!k.length){ toast('Pick at least one tweak', 'error'); return false; } return {k}; }}]});
   if (!r) return;
@@ -142,7 +142,7 @@ async function twDialog(shown){
   for (const k of r.k){
     if (k === 'mirror'){ made.push({q:twMirror(q), changes:'Left and right swapped, and the picture mirrored.', flags:[]}); continue; }
     const x = twLibFor(q, true).find(y => y.e.k === k);
-    if (x){ const nq = twLibQ(q, x); made.push({q:nq, changes:`Built into PhysGen. ${TW_KINDS[k].d}`, flags:twCheck(q, nq)}); continue; }
+    if (x){ const nq = twLibQ(q, x); made.push({q:nq, changes:`Built into EZA Physics. ${TW_KINDS[k].d}`, flags:twCheck(q, nq)}); continue; }
   }
   if (made.length) return twReview(q, made, per, src);
 }

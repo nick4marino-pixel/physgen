@@ -30,7 +30,7 @@ function stVal(k){
     if (k === 'rosters'){ const n = (S.rosters || []).length; return n ? `${n} class${n === 1 ? '' : 'es'}` : 'None yet'; }
     if (k === 'theme') return window.__theme ? THEME_L[window.__theme()] : '';
     if (k === 'simple') return S.ui.simple ? 'On' : 'Off';
-    if (k === 'house') return S.house ? 'Saved' : 'PhysGen’s';
+    if (k === 'house') return S.house ? 'Saved' : 'Standard';
     if (k === 'pv') return {test:'Just this test', master:'Master question'}[S.meta.pvSaveTo] || 'Ask each time';
     if (k === 'storage'){ const u = storageUsage(); return `${fmtKB(u.used)} used`; }
     if (k === 'backup'){ if (csOn()) return 'Synced'; const l = S.meta.lastBackup; return l ? 'Last ' + fmtDate(l) : 'Never'; }
@@ -44,7 +44,7 @@ function stVal(k){
 function stPages(){
   return [
     {k:'account', name:'Sign-in and sync', sub:'Your sign-in code, syncing between computers, colleagues', groups:[
-      ['', [['cloud', 'Sign-in and sync', 'Keep your work the same on your laptop and the smartboard', 'open', () => CS.on || CS.grace ? csAccountDialog() : toast('Sign-in isn’t on for this copy of PhysGen'), 'account sign in code sync cloud smartboard sign out']]],
+      ['', [['cloud', 'Sign-in and sync', 'Keep your work the same on your laptop and the smartboard', 'open', () => CS.on || CS.grace ? csAccountDialog() : toast('Sign-in isn’t on for this copy of EZA Physics'), 'account sign in code sync cloud smartboard sign out']]],
       ['Colleagues', [['invite', 'Invite a colleague', 'Make a sign-in code for another teacher', 'open', () => stAct('invite'), 'colleague invite teacher code'],
         ['team', 'Team space', 'Tests your physics team shares', 'open', () => stAct('team'), 'team department shared']]]]},
     {k:'classes', name:'Courses and classes', sub:'Courses you teach, periods, rosters, student site', groups:[
@@ -56,9 +56,9 @@ function stPages(){
     {k:'tests', name:'Tests and printing', sub:'Edits on the preview', groups:[
       ['Test preview', [['pv', 'When you edit a question on the preview', 'Change just the test, or the master question in your bank', 'inline', null, 'preview edit master question save']]]]},
     {k:'symbols', name:'Symbols', sub:'How variables look in solutions, answer keys, diagrams and student pages', groups:[
-      ['', [['sym-intro', 'Your symbols', 'Type a symbol in LaTeX (v_i, F_f, \\Sigma F) or tap a common one. Leave a box empty to keep PhysGen’s. Students’ pages from your links use them too.', 'inline', null, 'symbols variables notation latex subscript']]],
+      ['', [['sym-intro', 'Your symbols', 'Type a symbol in LaTeX (v_i, F_f, \\Sigma F) or tap a common one. Leave a box empty to keep the standard one. Students’ pages from your links use them too.', 'inline', null, 'symbols variables notation latex subscript']]],
       ...[...new Set(SYM_Q.map(q => q.g))].map(g => ['', [['sym-g-' + g, g, '', 'inline', null, 'symbol ' + g.toLowerCase() + ' ' + SYM_Q.filter(q => q.g === g).map(q => q.name.toLowerCase() + ' ' + q.ch.join(' ')).join(' ')]]]),
-      ['', [['sym-other', 'Any other symbol', 'Type a symbol the way PhysGen shows it, then how you want it. Every symbol that looks like it changes.', 'inline', null, 'symbol other replace custom rename latex']]],
+      ['', [['sym-other', 'Any other symbol', 'Type a symbol the way EZA Physics shows it, then how you want it. Every symbol that looks like it changes.', 'inline', null, 'symbol other replace custom rename latex']]],
       ['How it looks', [['sym-pv', 'In worked solutions', '', 'inline', null, 'symbols preview example']]]]},
     {k:'bank', name:'Question bank', sub:'Topics, duplicates and sample questions', groups:[
       ['', [['topics', 'Topics in each unit', 'Add, rename, reorder, merge or delete topics', 'open', () => stAct('topics-manage'), 'topics unit tags rename merge'],
@@ -84,7 +84,7 @@ function stPages(){
       ['', [['backup', 'Backup and restore', 'Save a copy of everything, or bring one back', 'open', () => backupDialog(), 'backup restore save copy file']]],
       ['Browser storage', [['storage', 'Browser storage', '', 'inline', null, 'storage space full meter browser']]]]},
     {k:'help', name:'Help', sub:'Tour and keyboard shortcuts', groups:[
-      ['', [['tour', 'Take the tour', 'A one-minute walk through PhysGen', 'open', () => tourDialog(0), 'tour guide new'],
+      ['', [['tour', 'Take the tour', 'A one-minute walk through EZA Physics', 'open', () => tourDialog(0), 'tour guide new'],
         ['keys', 'Keyboard shortcuts', 'Ctrl+K to search, Ctrl+B for a board problem and more', 'open', () => shortcutsDialog(), 'keyboard shortcuts keys hotkeys']]]]}
   ];
 }
@@ -100,13 +100,13 @@ function stInline(id){
   if (id === 'pv'){ const cur = S.meta.pvSaveTo || 'ask';
     return `<div class="st-seg" role="radiogroup" aria-label="When you edit a question on the preview">${[['ask', 'Ask me'], ['test', 'Just this test'], ['master', 'Master question']].map(([v, l]) => `<button role="radio" data-st-pv="${v}" aria-checked="${cur === v}">${l}</button>`).join('')}</div>`; }
   if (id.startsWith('hs-')) return hsCtl(id.slice(3));
-  if (id === 'sym-intro') return SYM_STY ? '<div class="st-btns"><button class="btn sm" data-st-symreset="1">Go back to PhysGen’s symbols</button></div>' : '';
+  if (id === 'sym-intro') return SYM_STY ? '<div class="st-btns"><button class="btn sm" data-st-symreset="1">Go back to the standard symbols</button></div>' : '';
   if (id.startsWith('sym-g-')){ const g = id.slice(6), cur = (SYM_STY || {}).q || {};
     return `<div class="st-symgrid">${SYM_Q.filter(q => q.g === g).map(q => { const v = cur[q.k] || '';
       return `<div class="st-symq"><div class="st-symq-l"><b>${esc(q.name)}</b><span class="st-symq-now" data-st-symnow="${q.k}">${texLatex(v || q.def)}</span></div>
         <input class="inp mono st-symin" data-st-symq="${q.k}" value="${esc(v)}" placeholder="${esc(q.def)}" maxlength="60" spellcheck="false" autocomplete="off" aria-label="${esc(q.name)} in LaTeX">
         <span class="st-symch">${q.ch.map(c => `<button class="st-chip${v === c ? ' on' : ''}" data-st-symset="${q.k}" data-v="${esc(c)}" aria-label="${esc(q.name)}: ${esc(c)}" aria-pressed="${v === c}">${texLatex(c)}</button>`).join('')}</span></div>`; }).join('')}</div>`; }
-  if (id === 'sym-other'){ const r = (SYM_STY || {}).r || [], row = (x, i) => `<div class="st-symr"><input class="inp mono" data-st-symr="${i}" data-p="0" value="${esc(x[0])}" placeholder="v_0" maxlength="60" spellcheck="false" aria-label="Symbol PhysGen shows"><span aria-hidden="true">→</span><input class="inp mono" data-st-symr="${i}" data-p="1" value="${esc(x[1])}" placeholder="u" maxlength="60" spellcheck="false" aria-label="Your symbol">${x[0] ? `<span class="st-symr-pv">${texLatex(x[0])} → ${texLatex(x[1])}</span><button class="btn sm" data-st-symrdel="${i}">Remove</button>` : ''}</div>`;
+  if (id === 'sym-other'){ const r = (SYM_STY || {}).r || [], row = (x, i) => `<div class="st-symr"><input class="inp mono" data-st-symr="${i}" data-p="0" value="${esc(x[0])}" placeholder="v_0" maxlength="60" spellcheck="false" aria-label="Symbol EZA Physics shows"><span aria-hidden="true">→</span><input class="inp mono" data-st-symr="${i}" data-p="1" value="${esc(x[1])}" placeholder="u" maxlength="60" spellcheck="false" aria-label="Your symbol">${x[0] ? `<span class="st-symr-pv">${texLatex(x[0])} → ${texLatex(x[1])}</span><button class="btn sm" data-st-symrdel="${i}">Remove</button>` : ''}</div>`;
     return `<div class="st-symrs">${r.map(row).join('')}${row(['', ''], 'new')}</div>`; }
   if (id === 'sym-pv'){ const T = (k, n) => `§${k}||${n}`, A = {v0:T('v0', 'v0'), vf:T('vf', 'v_f'), dx:T('dx', 'dx'), F_net:T('net', 'F_net'), f_k:T('fk', 'f_k'), F_N:T('norm', 'F_N'), F_g:T('grav', 'F_g'), F_T:T('tens', 'F_T'), KE:T('KE', 'KE'), PE_g:T('PEg', 'PE_g')};
     return `<div class="st-sympv">${['vf = v0 + a*t', 'dx = v0*t + 1/2*a*t^2', 'F_net = F_A - f_k', 'f_k = mu_k*F_N', 'F_T - F_g = m*a', 'KE + PE_g = 1/2*m*v^2 + m*g*h'].map(x => `<div>${solMath(x, A)}</div>`).join('')}</div>`; }
@@ -354,8 +354,8 @@ function hsCtl(k){
   const r = HS_BY[k]; if (!r) return '';
   const h = hsGet(), [kind, path, opt] = r[3], val = path ? getPath(h, path.split('|')[0]) : undefined, ws = h.wspace || {};
   const off = msg => `<span class="st-val">${msg}</span>`;
-  if (kind === 'status') return `<div class="st-hs"><p class="help m-0">${S.house ? 'Saved. New and reset tests start with your house style. A test that’s already open keeps its own look until you apply it.' : 'You’re using PhysGen’s look. Change anything on this page, or copy the look of the test that’s open, and new tests will start with it.'}</p>
-    <div class="st-btns"><button class="btn sm" data-st-house="save">Copy the open test’s look</button>${S.house ? '<button class="btn sm primary" data-st-house="apply">Apply to the open test</button><button class="btn sm danger" data-st-house="clear">Go back to PhysGen’s look</button>' : ''}</div></div>`;
+  if (kind === 'status') return `<div class="st-hs"><p class="help m-0">${S.house ? 'Saved. New and reset tests start with your house style. A test that’s already open keeps its own look until you apply it.' : 'You’re using the standard look. Change anything on this page, or copy the look of the test that’s open, and new tests will start with it.'}</p>
+    <div class="st-btns"><button class="btn sm" data-st-house="save">Copy the open test’s look</button>${S.house ? '<button class="btn sm primary" data-st-house="apply">Apply to the open test</button><button class="btn sm danger" data-st-house="clear">Go back to the standard look</button>' : ''}</div></div>`;
   if (kind === 'look'){ const cur = h.preview.look || '';
     return `<div class="st-seg" role="radiogroup" aria-label="Start from a look">${LOOKS.map(([v, l]) => `<button role="radio" data-st-hlook="${v}" aria-checked="${cur === v}">${l}</button>`).join('')}</div>`; }
   if (kind === 'logo') return `<div class="st-btns st-hlogo">${h.header.logo ? `<img src="${esc(h.header.logo)}" alt="Your logo" style="height:36px;max-width:160px;object-fit:contain">` : ''}<button class="btn sm" data-st-hlogo="add">${h.header.logo ? 'Replace logo…' : 'Add a logo…'}</button>${h.header.logo ? `<select class="inp" data-st-h="header.logoSize" aria-label="Logo size" style="width:auto">${[['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']].map(([v, l]) => `<option value="${v}"${(h.header.logoSize || 'medium') === v ? ' selected' : ''}>${l}</option>`).join('')}</select><button class="btn sm danger" data-st-hlogo="remove">Remove</button>` : ''}<input type="file" id="st-hlogo" accept="image/*" hidden></div>`;

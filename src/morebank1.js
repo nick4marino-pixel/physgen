@@ -1,5 +1,5 @@
 /* More original PhysGen problems: extra everyday scenarios for every unit, so students meet as many
-   different situations as possible. All are written for PhysGen. Each file adds one library. */
+   different situations as possible. All are written for EZA Physics. Each file adds one library. */
 function pgLibHelpers(pre){
   const id = (key, title) => `xb-${key}-` + String(title).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
   const H = {};

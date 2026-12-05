@@ -11,7 +11,7 @@ const dgUses = id => S.bank.filter(q => q.image && q.image.mode === 'drawing' &&
 /* Parts: [type, name, group, default element] */
 const DG_PARTS = [
   ['select', 'Select and move (V)', 'Basic'],
-  ['sketch', 'Sketch by hand: PhysGen turns it into clean parts (S)', 'Basic', {sw:2}],
+  ['sketch', 'Sketch by hand: EZA Physics turns it into clean parts (S)', 'Basic', {sw:2}],
   ['rect', 'Rectangle or block (R)', 'Basic', {w:80, h:50, fill:'#ffffff'}],
   ['ellipse', 'Circle or ellipse (E)', 'Basic', {w:60, h:60, fill:'#ffffff'}],
   ['line', 'Line (L)', 'Basic', {}],
@@ -174,7 +174,7 @@ function dgImport(){
       S.diagrams.push(d); drawSync(); saveSoon(); dgOpen(d.id); toast('Picture added. It is locked so you can draw on top of it.', 'success'); }; im.src = src; return; }
     try { const j = JSON.parse(await f.text()); const ds = j.kind === 'physgen-diagram' ? [j.diagram] : Array.isArray(j.diagrams) ? j.diagrams : [];
       if (!ds.length) throw 0; ds.forEach(d => S.diagrams.push(Object.assign(clone(d), {id:dgId()}))); drawSync(); saveSoon(); renderDraw(); toast(`Imported ${ds.length} diagram${ds.length === 1 ? '' : 's'}`, 'success'); }
-    catch { toast('That file is not a PhysGen diagram', 'error'); } };
+    catch { toast('That file is not an EZA Physics diagram', 'error'); } };
   inp.click();
 }
 
@@ -792,13 +792,13 @@ function dgCanvas(){
   if (d.showGrid !== false){ const G2 = g * 5; body = `<defs><pattern id="dg-grid" width="${g}" height="${g}" patternUnits="userSpaceOnUse"><path d="M${g} 0 L0 0 0 ${g}" fill="none" stroke="#eef2f7" stroke-width="${0.8 / z}"/></pattern><pattern id="dg-grid5" width="${G2}" height="${G2}" patternUnits="userSpaceOnUse"><rect width="${G2}" height="${G2}" fill="url(#dg-grid)"/><path d="M${G2} 0 L0 0 0 ${G2}" fill="none" stroke="#dde3ec" stroke-width="${1 / z}"/></pattern></defs><rect width="${W}" height="${H}" fill="url(#dg-grid5)" pointer-events="none"/>` + body; }
   const bg = `<rect width="${W}" height="${H}" fill="${esc(d.bg && d.bg !== 'none' ? d.bg : '#ffffff')}" data-bg="1"/>`;
   const guides = (DG.guides || []).map(gd => gd.x != null ? `<line x1="${gd.x}" y1="0" x2="${gd.x}" y2="${H}" class="dg-guide" stroke-width="${1 / z}"/>` : `<line x1="0" y1="${gd.y}" x2="${W}" y2="${gd.y}" class="dg-guide" stroke-width="${1 / z}"/>`).join('');
-  const empty = !els.length && !(d.els || []).length ? `<div class="dg-emptyhint">${dgI('sparkle', 22)}<b>Start drawing</b><span>Pick a tool on the left, then click or drag here.<br>Or press <kbd>S</kbd> and sketch it by hand: PhysGen turns your drawing into clean parts.<br>Try <kbd>F</kbd> for a force arrow, <kbd>R</kbd> for a block, <kbd>T</kbd> for text, or <button class="linkish" data-act="dg-forces">add a set of forces</button>.</span></div>` : '';
+  const empty = !els.length && !(d.els || []).length ? `<div class="dg-emptyhint">${dgI('sparkle', 22)}<b>Start drawing</b><span>Pick a tool on the left, then click or drag here.<br>Or press <kbd>S</kbd> and sketch it by hand: EZA Physics turns your drawing into clean parts.<br>Try <kbd>F</kbd> for a force arrow, <kbd>R</kbd> for a block, <kbd>T</kbd> for text, or <button class="linkish" data-act="dg-forces">add a set of forces</button>.</span></div>` : '';
   const keep = [stage.scrollLeft, stage.scrollTop];
   stage.dataset.tool = DG.space ? 'pan' : DG.tool;
   stage.innerHTML = `<div class="dg-paper" style="width:${W * z}px;height:${H * z}px"><svg id="dg-svg" width="${W * z}" height="${H * z}" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="${esc(d.font || 'Georgia,serif')}">${bg}${body}<g id="dg-ov">${dgOverlay(ctx)}${guides}</g></svg>${dgFloatHTML(d)}${empty}<span class="dg-size">${W} × ${H}</span></div>`;
   stage.scrollLeft = keep[0]; stage.scrollTop = keep[1];
   const s = dgSelEls(), hint = $('#dg-hint'), cnt = $('#dg-count');
-  if (hint) hint.textContent = DG.tool === 'sketch' ? 'Draw it by hand: blocks, circles, a ramp, arrows from a block for forces, a zigzag spring, hatching for the ground. Pause and PhysGen cleans it up. Ctrl+Z goes back to your sketch.' : DG.tool === 'poly' ? 'Click to add corners. Double-click or Enter to finish, Esc to stop.' : DG.tool === 'field' ? 'Click to fill the canvas with field lines, or drag a box. Lines come from the + and − charges.' : DG.tool !== 'select' ? `Click or drag to add: ${DG_NAMES[DG.tool]}. Ends snap to corners and centers (hold Ctrl to stop that). Shift for straight lines. Esc to stop.` : s.length === 1 ? `${DG_NAMES[dgKind(s[0])] || s[0].t} · ${DG_HINTS[s[0].t] || 'drag to move, handles to reshape, Alt+drag to copy, right-click for more'}` : s.length ? `${s.length} selected · align them in the panel` : 'Click to select · drag on empty space to select an area · Space+drag or scroll to pan · Ctrl+scroll to zoom';
+  if (hint) hint.textContent = DG.tool === 'sketch' ? 'Draw it by hand: blocks, circles, a ramp, arrows from a block for forces, a zigzag spring, hatching for the ground. Pause and EZA Physics cleans it up. Ctrl+Z goes back to your sketch.' : DG.tool === 'poly' ? 'Click to add corners. Double-click or Enter to finish, Esc to stop.' : DG.tool === 'field' ? 'Click to fill the canvas with field lines, or drag a box. Lines come from the + and − charges.' : DG.tool !== 'select' ? `Click or drag to add: ${DG_NAMES[DG.tool]}. Ends snap to corners and centers (hold Ctrl to stop that). Shift for straight lines. Esc to stop.` : s.length === 1 ? `${DG_NAMES[dgKind(s[0])] || s[0].t} · ${DG_HINTS[s[0].t] || 'drag to move, handles to reshape, Alt+drag to copy, right-click for more'}` : s.length ? `${s.length} selected · align them in the panel` : 'Click to select · drag on empty space to select an area · Space+drag or scroll to pan · Ctrl+scroll to zoom';
   if (cnt) cnt.textContent = `${(d.els || []).length} item${(d.els || []).length === 1 ? '' : 's'}`;
   if (!DG.drag) dgStrip();
 }
@@ -965,7 +965,7 @@ function dgPanel(){
       ${sec('Look', `<label class="dg-f"><span>Grid size</span><input class="inp sm" type="number" data-dd2="grid" value="${d.grid || 10}" min="2" max="100"></label>
         <label class="dg-f"><span>Font</span><select class="inp sm" data-dd2="font">${[['', 'Serif (matches tests)'], ['Arial,Helvetica,sans-serif', 'Sans'], ['"Comic Sans MS","Chalkboard SE",cursive', 'Handwritten']].map(([a, b]) => `<option value="${esc(a)}"${(d.font || '') === a ? ' selected' : ''}>${b}</option>`).join('')}</select></label>
         <div class="dg-f wide"><span>Background</span><div class="dg-sw">${['#ffffff', 'none', '#f8fafc', '#fffbeb'].map(c => `<button class="dg-c${(d.bg || '#ffffff') === c ? ' on' : ''}" data-act="dg-bg" data-c="${c}" style="background:${c === 'none' ? 'repeating-linear-gradient(45deg,#fff 0 4px,#e2e8f0 4px 8px)' : c}" aria-label="${c === 'none' ? 'Transparent' : c}"></button>`).join('')}</div></div>
-        <label class="dg-f wide"><span>Description for screen readers</span><textarea class="inp sm" rows="3" data-dd2="alt" placeholder="${esc(drawDescribe(d, null, 'key') || d.name)}">${esc(d.alt || '')}</textarea></label><p class="help m-0 wide">${d.alt ? 'Your own words are used.' : 'Left blank, PhysGen writes it from the parts, with each version’s numbers.'}</p>${d.alt ? '<button class="btn sm wide" data-act="dg-alt-auto">Go back to the automatic description</button>' : '<button class="btn sm wide" data-act="dg-alt-edit">Start from the automatic description</button>'}`)}
+        <label class="dg-f wide"><span>Description for screen readers</span><textarea class="inp sm" rows="3" data-dd2="alt" placeholder="${esc(drawDescribe(d, null, 'key') || d.name)}">${esc(d.alt || '')}</textarea></label><p class="help m-0 wide">${d.alt ? 'Your own words are used.' : 'Left blank, EZA Physics writes it from the parts, with each version’s numbers.'}</p>${d.alt ? '<button class="btn sm wide" data-act="dg-alt-auto">Go back to the automatic description</button>' : '<button class="btn sm wide" data-act="dg-alt-edit">Start from the automatic description</button>'}`)}
       <div class="dgp-tips"><b>Tips</b><ul><li>Labels: <code>F_g</code> subscript, <code>m/s^2</code> superscript, <code>{m}</code> a question’s number.</li><li>Double-click text to type on the canvas.</li><li>Right-click anything for more.</li><li>Press <kbd>?</kbd> for every shortcut.</li></ul></div>`;
   }
   h += dgPanelExtra(d, s, sec);

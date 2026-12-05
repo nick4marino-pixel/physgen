@@ -1,6 +1,6 @@
 /* ---------- Student heat ratings ----------
    After each practice problem, students can tap Mild, Medium or Spicy. The ratings go, with no names, to a Google Sheet
-   the teacher owns (a short Apps Script web app the teacher deploys once). PhysGen reads the totals back, and once a
+   the teacher owns (a short Apps Script web app the teacher deploys once). EZA Physics reads the totals back, and once a
    question has enough ratings, the students' average sets the heat level that tests draw by. */
 const HEAT_URL_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
 const heatCfg = () => (S.meta.heat = isObj(S.meta.heat) ? S.meta.heat : {use:true, min:5, counts:{}});
@@ -285,7 +285,7 @@ async function heatFetch(url, q){
 }
 /* ---------- The teacher key ----------
    Students' pages only send to the sheet. Reading it back (names, live progress, ratings, mistake reports) needs a random key that
-   PhysGen makes once and writes into the sheet's script (version 6 on). It lives in the teacher's settings, which sync to their other
+   EZA Physics makes once and writes into the sheet's script (version 6 on). It lives in the teacher's settings, which sync to their other
    computers when they're signed in, with a copy in this browser in case a sync drops it. It never goes into a student link or page. */
 const HEAT_LOCK_V = 6, HEAT_RK = 'physgen.readkey', HEAT_RK_RE = /^[a-f0-9]{32}$/;
 const HEAT_KEY_ERR = 'Your sheet’s script has a different teacher key. Update your sheet script to fix it.';
@@ -333,8 +333,8 @@ function heatLockPrompt(why){
 function heatLockHTML(){
   const h = heatCfg(), v = +h.v || 0;
   if (!heatURL()) return '';
-  if (h.err === HEAT_NOKEY_ERR) return `<div class="warn-box m-0 grid gap-1"><b>This computer doesn’t have your teacher key yet</b><span class="help">If you’re signed in, it comes from your other computer on the next sync, in about a minute. Or open PhysGen on the computer you updated the sheet from. Only if you can’t use that computer anymore, update the sheet script from this one.</span><div class="flex gap-2 flex-wrap"><button class="btn sm" data-act="heat-sync">Check again</button><button class="btn sm" data-act="flag-update" data-v="key">Update your sheet script…</button></div></div>`;
-  if (h.err === HEAT_KEY_ERR) return `<div class="warn-box m-0 grid gap-1"><b>PhysGen can’t read your sheet</b><span class="help">Its script has a different teacher key from this computer’s. Paste the code into the sheet again to fix it.</span><div><button class="btn sm" data-act="flag-update" data-v="key">Update your sheet script…</button></div></div>`;
+  if (h.err === HEAT_NOKEY_ERR) return `<div class="warn-box m-0 grid gap-1"><b>This computer doesn’t have your teacher key yet</b><span class="help">If you’re signed in, it comes from your other computer on the next sync, in about a minute. Or open EZA Physics on the computer you updated the sheet from. Only if you can’t use that computer anymore, update the sheet script from this one.</span><div class="flex gap-2 flex-wrap"><button class="btn sm" data-act="heat-sync">Check again</button><button class="btn sm" data-act="flag-update" data-v="key">Update your sheet script…</button></div></div>`;
+  if (h.err === HEAT_KEY_ERR) return `<div class="warn-box m-0 grid gap-1"><b>EZA Physics can’t read your sheet</b><span class="help">Its script has a different teacher key from this computer’s. Paste the code into the sheet again to fix it.</span><div><button class="btn sm" data-act="flag-update" data-v="key">Update your sheet script…</button></div></div>`;
   if (v >= 1 && v < HEAT_LOCK_V) return `<div class="warn-box m-0 grid gap-1"><b>Update your sheet script</b><span class="help">Right now anyone with a practice link could read your students’ names and progress. The new script shows them only to you. About 2 minutes, once.</span><div><button class="btn sm" data-act="flag-update" data-v="lock">Update your sheet script…</button></div></div>`;
   return '';
 }
@@ -350,7 +350,7 @@ async function heatSync(quiet){
     if (Array.isArray(j.reports)){ const seen = new Set(flagList().map(r => r.k)), fx = flagFixed(); h.reports = flagClean(j.reports); fresh = h.reports.filter(r => !seen.has(r.k) && !fx[r.k]).length;
       const keys = new Set(h.reports.map(r => r.k)); Object.keys(fx).forEach(k => { if (!keys.has(k)) delete fx[k]; }); }
     h.at = new Date().toISOString(); h.err = ''; ok = true; }
-  catch (e){ h.err = locked ? heatKeyErr() : 'Couldn’t reach your ratings sheet' + (/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview. Open PhysGen on your GitHub site to sync, or import the sheet as a file.' : '. Check the web app address and that access is set to Anyone.'); }
+  catch (e){ h.err = locked ? heatKeyErr() : 'Couldn’t reach your ratings sheet' + (/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview. Open EZA Physics from its web address to sync, or import the sheet as a file.' : '. Check the web app address and that access is set to Anyone.'); }
   HEAT_SYNC.busy = false; heatAfter(); flagBadge();
   if (!quiet) toast(ok ? `Synced ${h.total} student rating${h.total === 1 ? '' : 's'} on ${Object.keys(h.counts).length} question${Object.keys(h.counts).length === 1 ? '' : 's'}${h.v >= 2 ? ` and ${flagOpen().length} open mistake report${flagOpen().length === 1 ? '' : 's'}` : ''}` : h.err, ok ? 'success' : 'error');
   if (fresh) toast(`${fresh} new mistake report${fresh === 1 ? '' : 's'} from students`, '', {label:'See them', run:() => flagGo('')});
@@ -362,7 +362,7 @@ async function heatSetupDialog(){
   const r = await modal({title:'Set up student heat ratings', wide:true, body:`<div class="grid gap-3">
     <p class="m-0">Students rate each practice problem <b>mild</b>, <b>medium</b> or <b>spicy</b> after they finish it, and can report a mistake in a problem. Ratings and reports go to a Google Sheet that you own. Ratings have no names attached, but mistake reports and live progress can carry the name a student types. Make the sheet with your school Google account, so student information stays in a school account. This takes about 3 minutes, once.</p>
     <ol class="heat-steps">
-      <li><b>Make a new Google Sheet.</b> <a href="https://sheets.new" target="_blank" rel="noopener">Open sheets.new</a> and name it something like “PhysGen ratings”.</li>
+      <li><b>Make a new Google Sheet.</b> <a href="https://sheets.new" target="_blank" rel="noopener">Open sheets.new</a> and name it something like “EZA Physics ratings”.</li>
       <li><b>Add the script.</b> In the sheet choose <b>Extensions → Apps Script</b>. Delete what’s there, paste this code and press <b>Save</b>.
         <div class="heat-code"><textarea class="inp mono" readonly rows="6" id="hs-code" aria-label="Apps Script code">${esc(code)}</textarea><button class="btn sm" type="button" id="hs-copy">Copy code</button></div></li>
       <li><b>Deploy it.</b> Choose <b>Deploy → New deployment</b>. Click the gear and pick <b>Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, then <b>Deploy</b> and allow access. Google warns that the app isn’t verified because it’s your own script; choose <b>Advanced → Go to (your project)</b>.</li>
@@ -383,7 +383,7 @@ async function heatSetupDialog(){
         m.textContent = 'Testing…';
         try { const j = await heatRead(u); if (heatLocked(j)){ m.innerHTML = '<span class="tx-bad">That sheet answers, but its script has a different teacher key. Paste the code above into it again, then publish a new version.</span>'; return; }
           m.innerHTML = `<span class="tx-ok">✓ Connected.</span> ${j.total ? `${j.total} rating${j.total === 1 ? '' : 's'} so far.` : 'No ratings yet.'}`; }
-        catch (e){ m.innerHTML = `<span class="tx-bad">Couldn’t reach it${/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview window, which blocks outside connections. You can still save it: practice pages will send ratings, and you can sync from PhysGen on your GitHub site' : '. Check that access is set to Anyone, and that you copied the /exec address'}.</span>`; } };
+        catch (e){ m.innerHTML = `<span class="tx-bad">Couldn’t reach it${/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview window, which blocks outside connections. You can still save it: practice pages will send ratings, and you can sync from EZA Physics from its web address' : '. Check that access is set to Anyone, and that you copied the /exec address'}.</span>`; } };
     }});
   if (!r) return false;
   if (r === '__off'){ delete h.url; h.err = ''; saveSoon(); toast('Ratings sheet disconnected. Ratings you already synced stay.'); heatAfter(); return false; }
@@ -392,7 +392,7 @@ async function heatSetupDialog(){
 }
 async function heatImportDialog(){
   const r = await modal({title:'Import student ratings from a file', wide:true, body:`<div class="grid gap-2">
-    <p class="help m-0">In your ratings sheet choose <b>File → Download → Comma-separated values (.csv)</b> on the <b>Ratings</b> tab, then choose the file here or paste it. This replaces the ratings PhysGen has with the ones in the file.</p>
+    <p class="help m-0">In your ratings sheet choose <b>File → Download → Comma-separated values (.csv)</b> on the <b>Ratings</b> tab, then choose the file here or paste it. This replaces the ratings EZA Physics has with the ones in the file.</p>
     <input type="file" id="hi-file" accept=".csv,.tsv,.txt"><textarea class="inp mono" id="hi-text" rows="7" placeholder="Time,Device,Practice set,Question id,Question,Rating"></textarea></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Import', kind:'primary', run:root => $('#hi-text', root).value}],
     onOpen:root => { $('#hi-file', root).onchange = async e => { const f = e.target.files[0]; if (f) $('#hi-text', root).value = await f.text(); }; }});
@@ -460,7 +460,7 @@ function heatAutoSync(){ setTimeout(() => { try { const h = S.meta.heat; if (hea
 
 /* ---------- Mistake reports ----------
    On a practice page a student can report a mistake in a problem, or in its answer or solution. Reports go to the same sheet as
-   heat ratings (version 2 of its script adds a "Mistake reports" tab), and PhysGen reads them back each time it syncs.
+   heat ratings (version 2 of its script adds a "Mistake reports" tab), and EZA Physics reads them back each time it syncs.
    Each report keeps the student's numbers, their answer and the seed of their version, so you can see exactly what they saw. */
 const FLAG_WHERE = {problem:'the problem', solution:'the answer or solution'};
 function flagClean(rows){
@@ -509,13 +509,13 @@ function flagStatusHTML(){
 async function flagUpdateDialog(why){
   const url = heatURL(), code = heatScript(csSetupKey()), hv = +heatCfg().v || 0;
   if (!url) return heatSetupDialog();
-  const intro = why === 'key' ? 'PhysGen can’t read student progress, ratings or reports from your sheet, because its script has a different teacher key from this computer’s. Paste this code into the sheet again to fix it. It takes about 2 minutes. The web address stays the same, so practice links you already shared keep working.'
+  const intro = why === 'key' ? 'EZA Physics can’t read student progress, ratings or reports from your sheet, because its script has a different teacher key from this computer’s. Paste this code into the sheet again to fix it. It takes about 2 minutes. The web address stays the same, so practice links you already shared keep working.'
     : why === 'lock' || (hv >= 2 && hv < HEAT_LOCK_V) ? 'Your sheet’s script shows students’ names and progress to anyone who has its web address, and every practice link carries that address. The new script still takes ratings, mistake reports and progress from students, but only you can read them. It takes about 2 minutes, once. The web address stays the same, so practice links you already shared keep working.'
     : 'Your ratings sheet runs a short script. Its new version also takes mistake reports and live progress from students, and keeps your work for teacher sign-in. Updating takes about 2 minutes, once. The sheet’s web address stays the same, so practice links you already shared keep working and send their reports too.';
   await modal({title:'Update your sheet script', wide:true, body:`<div class="grid gap-3">
     <p class="m-0">${intro}</p>
     <ol class="heat-steps">
-      <li><b>Open your ratings sheet</b> in Google Sheets (the one you made for PhysGen ratings), then choose <b>Extensions → Apps Script</b>.</li>
+      <li><b>Open your ratings sheet</b> in Google Sheets (the one you made for EZA Physics ratings), then choose <b>Extensions → Apps Script</b>.</li>
       <li><b>Replace the code.</b> Click in the code, press <b>Ctrl+A</b> to select all of it, and delete it. Paste this code in its place and press <b>Save</b>.
         <div class="heat-code"><textarea class="inp mono" readonly rows="6" id="fu-code" aria-label="Apps Script code">${esc(code)}</textarea><button class="btn sm" type="button" id="fu-copy">Copy code</button></div></li>
       <li><b>Publish the new version.</b> Choose <b>Deploy → Manage deployments</b>. Click the pencil (<b>Edit</b>), open <b>Version</b> and pick <b>New version</b>, then press <b>Deploy</b>. Don’t use New deployment, because that makes a new web address.</li>
@@ -529,7 +529,7 @@ async function flagUpdateDialog(why){
           if (heatLocked(j)){ h.err = heatKeyErr(); m.innerHTML = '<span class="tx-bad">Your sheet has a script with a different teacher key. Copy the code above again, paste it in place of all the old code, press Save, and publish a new version.</span>'; return; }
           if (h.err === HEAT_KEY_ERR || h.err === HEAT_NOKEY_ERR) h.err = '';
           m.innerHTML = v >= HEAT_LOCK_V ? '<span class="tx-ok">✓ Updated. Only you can read your students’ names and progress now.</span>' : '<span class="tx-bad">It’s still the old version. In Deploy → Manage deployments, edit the deployment, pick New version under Version, and press Deploy.</span>'; }
-        catch (e){ m.innerHTML = `<span class="tx-bad">Couldn’t reach it${/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview window, which blocks outside connections. Check it from PhysGen on your GitHub site' : '. Check that access is still set to Anyone'}.</span>`; } };
+        catch (e){ m.innerHTML = `<span class="tx-bad">Couldn’t reach it${/claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? ' from this preview window, which blocks outside connections. Check it from EZA Physics from its web address' : '. Check that access is still set to Anyone'}.</span>`; } };
     }});
   if (+heatCfg().v >= 2){ PROG.err = ''; PROG.tried = 0; heatSync(true); if (S.ui.ws === 'data') renderData(); } else heatAfter();
 }
@@ -565,7 +565,7 @@ function renderDataReports(){
     ${only ? `<div class="card card-b grid gap-2"><span class="help">Showing the reports on “${esc(onlyQ ? onlyQ.title : all.find(r => r.q === only).t || 'one problem')}”.</span><button class="btn sm" data-act="flag-only" data-id="">Show every problem</button></div>` : ''}`;
   const list = (show === 'fixed' ? all.filter(flagIsFixed) : show === 'all' ? all : open).filter(r => !only || r.q === only);
   const v2 = !!heatURL() && +h.v >= 2;
-  if (!list.length){ main.innerHTML = emptyState('flag', all.length ? (show === 'fixed' ? 'Nothing marked fixed yet' : 'No open reports') : 'No mistake reports yet', all.length ? (show === 'fixed' ? 'Reports you mark fixed show up here.' : 'You’ve marked every report fixed. Choose Fixed or All on the left to see them again.') : v2 ? 'When a student reports a mistake on a practice page, it shows up here the next time PhysGen syncs with your ratings sheet.' : 'Students can already report a mistake on any practice page. To get their reports here, use a ratings sheet with the latest script (see the left).', v2 && !all.length ? '<button class="btn primary" data-act="heat-sync">Sync now</button>' : '', ['#fb923c', '#dc2626']); return; }
+  if (!list.length){ main.innerHTML = emptyState('flag', all.length ? (show === 'fixed' ? 'Nothing marked fixed yet' : 'No open reports') : 'No mistake reports yet', all.length ? (show === 'fixed' ? 'Reports you mark fixed show up here.' : 'You’ve marked every report fixed. Choose Fixed or All on the left to see them again.') : v2 ? 'When a student reports a mistake on a practice page, it shows up here the next time EZA Physics syncs with your ratings sheet.' : 'Students can already report a mistake on any practice page. To get their reports here, use a ratings sheet with the latest script (see the left).', v2 && !all.length ? '<button class="btn primary" data-act="heat-sync">Sync now</button>' : '', ['#fb923c', '#dc2626']); return; }
   // one card per problem, the most recently reported first
   const order = [], by = new Map();
   list.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).forEach(r => { if (!by.has(r.q)){ by.set(r.q, []); order.push(r.q); } by.get(r.q).push(r); });
@@ -633,7 +633,7 @@ async function progFetch(){
       if (PROG.pages.length && !PROG.pages.some(x => x.id === PROG.set)){ PROG.set = PROG.pages[0].id; j = await heatRead(url, {a:'p', set:PROG.set}); }
       PROG.rows = progClean(j.progress); PROG.now = j.now || new Date().toISOString(); PROG.at = new Date().toISOString(); PROG.err = '';
     }
-  } catch (e){ PROG.err = /claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? 'This preview window can’t reach your ratings sheet. Open PhysGen on your GitHub site to see live progress.' : 'Couldn’t reach your ratings sheet just now. PhysGen tries again in 20 seconds.'; }
+  } catch (e){ PROG.err = /claude\.(ai|site)|claudeusercontent/.test(location.hostname) ? 'This preview window can’t reach your ratings sheet. Open EZA Physics from its web address to see live progress.' : 'Couldn’t reach your ratings sheet just now. EZA Physics tries again in 20 seconds.'; }
   PROG.busy = false; return true;
 }
 // how long ago, by the sheet's clock (so a computer whose clock is off still reads right)
@@ -662,8 +662,8 @@ const progStack = c => { const n = c.f + c.r + c.s + c.k; return n ? `<div class
 function progMainHTML(){
   const url = heatURL(), tint = ['#34d399', '#059669'];
   if (!url) return emptyState('users', 'See students’ progress live', 'Set up a ratings sheet first. Then turn on “Show me each student’s progress live” when you make a practice page, and students show up here as they work.', '<button class="btn primary" data-act="heat-setup">Set up the ratings sheet…</button>', tint);
-  if (PROG.err === 'key' && !heatReadKey()) return emptyState('users', 'Waiting for your teacher key', 'This computer doesn’t have the key that lets PhysGen read your students’ progress yet. If you’re signed in, it comes from your other computer on the next sync, in about a minute. Or open PhysGen on the computer you updated the sheet from.', '<button class="btn primary" data-act="prog-refresh">Check again</button>', tint);
-  if (PROG.err === 'key') return emptyState('users', 'Update your sheet script', 'Your sheet’s script has a different teacher key from this computer’s, so PhysGen can’t read your students’ progress. Paste the code into the sheet again to fix it.', '<button class="btn primary" data-act="flag-update" data-v="key">Update your sheet script…</button>', tint);
+  if (PROG.err === 'key' && !heatReadKey()) return emptyState('users', 'Waiting for your teacher key', 'This computer doesn’t have the key that lets EZA Physics read your students’ progress yet. If you’re signed in, it comes from your other computer on the next sync, in about a minute. Or open EZA Physics on the computer you updated the sheet from.', '<button class="btn primary" data-act="prog-refresh">Check again</button>', tint);
+  if (PROG.err === 'key') return emptyState('users', 'Update your sheet script', 'Your sheet’s script has a different teacher key from this computer’s, so EZA Physics can’t read your students’ progress. Paste the code into the sheet again to fix it.', '<button class="btn primary" data-act="flag-update" data-v="key">Update your sheet script…</button>', tint);
   if (PROG.err === 'old' || +heatCfg().v === 1) return emptyState('users', 'One quick update first', 'Live progress needs the new version of your ratings sheet’s script. Updating takes about 2 minutes, and the sheet’s web address stays the same, so links you already shared keep working.', '<button class="btn primary" data-act="flag-update">Update the sheet…</button>', tint);
   if (!PROG.at) return PROG.err ? emptyState('users', 'Not live right now', esc(PROG.err), '<button class="btn primary" data-act="prog-refresh">Try again</button>', tint) : '<p class="help m-0">Loading live progress…</p>';
   if (!PROG.pages.length) return emptyState('users', 'No live progress yet', 'Make a practice page with “Show me each student’s progress live” turned on, and share its link. Students show up here as soon as they type their name and start.', '<button class="btn primary" data-act="practice">Make a practice page…</button>', tint);

@@ -42,13 +42,13 @@ async function tmChange(fn){
   }
   return {ok:false, why:'busy'};
 }
-const TM_ERRS = {net:'PhysGen couldn’t reach the sheet. Check the internet connection and try again.', gone:'This team space isn’t in the sheet anymore.', open:'That team code doesn’t open this team space. Check the code.', busy:'The sheet was busy. Try again in a moment.', big:'The team space is full. Remove a few old tests first.', denied:'The sheet didn’t accept it. Try again.', none:'Nothing to change.'};
+const TM_ERRS = {net:'EZA Physics couldn’t reach the sheet. Check the internet connection and try again.', gone:'This team space isn’t in the sheet anymore.', open:'That team code doesn’t open this team space. Check the code.', busy:'The sheet was busy. Try again in a moment.', big:'The team space is full. Remove a few old tests first.', denied:'The sheet didn’t accept it. Try again.', none:'Nothing to change.'};
 const tmErr = why => TM_ERRS[why] || TM_ERRS.net;
 
 /* ----- starting, joining and leaving ----- */
 async function tmStart(){
   const r = await modal({title:'Start a team space', body:`<div class="grid gap-3">
-    <p class="m-0">Your physics team shares tests here. PhysGen makes a team code to give your teammates. Anyone with the code can see and add tests, so give it only to teachers.</p>
+    <p class="m-0">Your physics team shares tests here. EZA Physics makes a team code to give your teammates. Anyone with the code can see and add tests, so give it only to teachers.</p>
     <label class="fld"><span class="fld-l">Team name</span><input class="inp" id="tm-name" maxlength="60" autocomplete="off" placeholder="e.g. Central High Physics"></label>
     ${csConfirmField('tm-mine')}<p class="help m-0" id="tm-msg" role="status"></p></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Start the team space', kind:'primary', run:async root => {
@@ -79,9 +79,9 @@ async function tmJoin(code){
 }
 function tmInviteText(){
   const t = tmSpace(), me = String(S.meta.me || '').trim();
-  return `Join our physics team space in PhysGen so we can share tests.
+  return `Join our physics team space in EZA Physics so we can share tests.
 
-1. Open PhysGen and sign in.
+1. Open EZA Physics and sign in.
 2. Choose Team, then Join with a team code.
 3. Type this team code: ${t ? t.code : ''}
 
@@ -156,7 +156,7 @@ function tmUse(s, own){
     toast(`“${s.title}” is open, with the same numbers as ${s.by}’s.`, 'success');
   }
   if (added) toast(`Added ${added} of the team’s question${added === 1 ? '' : 's'} to your bank`);
-  if (diff) toast(`${diff} question${diff === 1 ? ' is' : 's are'} different in your bank. PhysGen uses yours, so check before you print.`, '');
+  if (diff) toast(`${diff} question${diff === 1 ? ' is' : 's are'} different in your bank. EZA Physics uses yours, so check before you print.`, '');
 }
 
 /* ----- the Team dialog ----- */
@@ -169,7 +169,7 @@ function tmCardHTML(s, me){
 }
 function tmBodyHTML(view){
   const t = tmSpace();
-  if (!CS.on) return `<div class="grid gap-3"><p class="m-0">The team space keeps shared tests in your PhysGen sheet, so it needs sign-in first.</p><div><button class="btn primary" data-act="cloud">Set up sign-in</button></div></div>`;
+  if (!CS.on) return `<div class="grid gap-3"><p class="m-0">The team space keeps shared tests in your EZA Physics sheet, so it needs sign-in first.</p><div><button class="btn primary" data-act="cloud">Set up sign-in</button></div></div>`;
   if (!t) return `<div class="grid gap-3">
     <p class="m-0">Share tests with the other physics teachers at your school. Everyone sees the team’s tests, and can give one as is or make their own copy.</p>
     <div class="boxrow"><b>Join your team</b><span class="help">A teammate who started the team space can give you the team code.</span>

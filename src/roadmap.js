@@ -443,7 +443,7 @@ async function everyCourseDialog(){
   const L = COURSE_LEVELS.map(([k]) => { const m = make(k), g = m.gens[0]; return {k, name:(levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k, n:g ? g.count || g.sections.reduce((a, s) => a + s.items.length, 0) : 0, pts:g ? g.total : 0, per:coursePeriods(k)}; });
   const dn = docName(S.config).toLowerCase();
   const r = await modal({title:'Make it for every course',
-    body:`<p class="help m-0 mb-3">PhysGen saves a copy of “${esc(S.config.title || 'Untitled')}” to the library for each course you pick. Each copy gets that course’s questions, parts, hints, work boxes and reference sheet, with its own numbers, key and grades.</p>
+    body:`<p class="help m-0 mb-3">EZA Physics saves a copy of “${esc(S.config.title || 'Untitled')}” to the library for each course you pick. Each copy gets that course’s questions, parts, hints, work boxes and reference sheet, with its own numbers, key and grades.</p>
       <div class="grid gap-2">${L.map(x => `<label class="tog"><input type="checkbox" class="ec-k" value="${x.k}"${x.n ? ' checked' : ' disabled'}><span><b>${esc(x.name)}</b> <span class="help">${x.n ? `${x.n} question${x.n === 1 ? '' : 's'}, ${fmtNum(x.pts)} points` : 'No questions fit this course'}${x.per.length ? `, ${esc(x.per.join(', '))}` : ''}</span></span></label>`).join('')}</div>
       <p class="help m-0 mt-3">To change what one course gets, use Compare levels first.</p>`,
     actions:[{label:'Cancel', value:null}, {label:`Save each ${dn}`, kind:'primary', run:root => $$('.ec-k', root).filter(c => c.checked).map(c => c.value)}]});

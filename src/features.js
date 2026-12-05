@@ -236,7 +236,7 @@ Object.assign(ACT, {
 
 /* ---------- Department sharing: questions (and a test) with a colleague, by link or file ----------
    Each teacher keeps their own copy. A question you get remembers who shared it and what it said then (q.from),
-   so when they share again PhysGen can tell whose side changed. Nothing of yours is replaced without asking. */
+   so when they share again EZA Physics can tell whose side changed. Nothing of yours is replaced without asking. */
 const SHARE_SITE = 'https://nick4marino-pixel.github.io/physgen/';
 const shareBase = () => siteURL() || SHARE_SITE;
 const SHARE_SKIP = ['retired', 'draft', 'stats', 'usedIn', 'favorite', 'heatLock', 'importedFrom', 'from'];
@@ -257,7 +257,7 @@ async function shareDialog(){
   if (S.dirty) regen();
   const onDoc = [...new Set(S.gen[0] ? S.gen[0].sections.flatMap(s => s.items.map(it => it.id)) : [])].map(id => S.bank.find(q => q.id === id)).filter(Boolean);
   const pool0 = S.bank.filter(q => !q.retired), lvN = l => pool0.filter(q => (q.level || '') === l).length;
-  const r = await modal({title:'Share with a colleague', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Makes a link, or a file, with your questions. Your colleague gets their own copy: what they change never changes yours, and PhysGen asks them before anything of theirs is replaced. Grades and rosters are never included.</p>
+  const r = await modal({title:'Share with a colleague', wide:true, body:`<div class="grid gap-3"><p class="help m-0">Makes a link, or a file, with your questions. Your colleague gets their own copy: what they change never changes yours, and EZA Physics asks them before anything of theirs is replaced. Grades and rosters are never included.</p>
     <fieldset class="fld"><legend class="fld-l">What to share</legend><div class="grid gap-2">
       <label class="tog"><input type="radio" name="sh-src" value="test"${onDoc.length ? ' checked' : ' disabled'}><span>“${esc(S.config.title || 'This test')}”: its ${onDoc.length} questions and its setup, so they can open the same test</span></label>
       <label class="tog"><input type="radio" name="sh-src" value="units"${onDoc.length ? '' : ' checked'}><span>Questions from your bank, by unit</span></label></div></fieldset>
@@ -281,9 +281,9 @@ async function shareDialog(){
   const pay = {kind:'physgen-share', v:2, title:r.src === 'test' ? (S.config.title || 'Shared test') : r.ts.join(', '), by:r.by, tid:myTid(), at:new Date().toISOString(), questions:qs.map(shareOut), drawings:r.dr ? (S.diagrams || []).filter(d => dIds.has(d.id)) : []};
   if (r.src === 'test'){ const c = clone(effectiveCfg()); delete c.overrides; pay.config = c; }
   const code = await packPractice(pay), link = `${shareBase()}#share=${code}`;
-  await modal({title:'Your link is ready', wide:true, body:`<div class="grid gap-3"><p class="m-0"><b>${qs.length} question${qs.length === 1 ? '' : 's'}</b>${pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus the test setup' : ''}. Send this link by email or chat. When your colleague opens it, PhysGen shows them what’s new before adding anything.</p>
+  await modal({title:'Your link is ready', wide:true, body:`<div class="grid gap-3"><p class="m-0"><b>${qs.length} question${qs.length === 1 ? '' : 's'}</b>${pay.drawings.length ? ` and ${pay.drawings.length} drawing${pay.drawings.length === 1 ? '' : 's'}` : ''}${pay.config ? ', plus the test setup' : ''}. Send this link by email or chat. When your colleague opens it, EZA Physics shows them what’s new before adding anything.</p>
     <textarea class="inp mono" id="sh-link" readonly rows="4" style="font-size:12px">${esc(link)}</textarea>
-    <p class="help m-0">${link.length > 8000 ? 'This link is long, and some email programs cut long links. If it doesn’t open, send the file instead. ' : ''}They can open the file with Backup and share ▸ Import questions, or paste the link into Home ▸ “Open a link a colleague shared”. If you share again after changing questions, their copies update, except ones they changed themselves: PhysGen asks them about those.</p></div>`,
+    <p class="help m-0">${link.length > 8000 ? 'This link is long, and some email programs cut long links. If it doesn’t open, send the file instead. ' : ''}They can open the file with Backup and share ▸ Import questions, or paste the link into Home ▸ “Open a link a colleague shared”. If you share again after changing questions, their copies update, except ones they changed themselves: EZA Physics asks them about those.</p></div>`,
     onOpen:root => { const f = $('#sh-link', root); f.onfocus = () => f.select(); },
     actions:[{label:'Download as a file', value:'file'}, {label:'Copy link', kind:'primary', value:'copy'}]}).then(async v => {
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
@@ -303,7 +303,7 @@ function qDiffAreas(a, b){
 }
 /* For each shared question: find your copy of it, then sort it.
    new: you don't have it. same: yours says the same. kept: they didn't change it since, you did, so yours stays.
-   update: they changed it and you didn't, so it can update. both: the two differ and PhysGen can't tell whose is newer, so you choose. */
+   update: they changed it and you didn't, so it can update. both: the two differ and EZA Physics can't tell whose is newer, so you choose. */
 function mergePlan(pay){
   const me = myTid(), tid = String(pay.tid || ''), used = new Set(), rows = [], have = new Map();
   S.bank.forEach(q => { const h = qHash(q); if (!have.has(h)) have.set(h, q); });
@@ -419,11 +419,11 @@ async function shareReceive(code){
   return mergeReview(pay, {source:'link'});
 }
 async function shareOpenDialog(){
-  const r = await modal({title:'Open a shared link', body:`<div class="grid gap-2"><p class="help m-0">Paste the link a colleague sent you. PhysGen shows you what’s new before it adds anything.</p><textarea class="inp mono" id="so-l" rows="4" style="font-size:12px"></textarea></div>`,
+  const r = await modal({title:'Open a shared link', body:`<div class="grid gap-2"><p class="help m-0">Paste the link a colleague sent you. EZA Physics shows you what’s new before it adds anything.</p><textarea class="inp mono" id="so-l" rows="4" style="font-size:12px"></textarea></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Open', kind:'primary', run:root => $('#so-l', root).value.trim() || null}]});
   if (!r) return;
   if (/^\s*\{/.test(r)){ try { return shareReceive(JSON.parse(r)); } catch {} }
-  const m = /#share=([A-Za-z0-9_-]+)/.exec(r) || /^([A-Za-z0-9_-]{20,})$/.exec(r); if (!m){ toast('That doesn’t look like a PhysGen share link', 'error'); return; }
+  const m = /#share=([A-Za-z0-9_-]+)/.exec(r) || /^([A-Za-z0-9_-]{20,})$/.exec(r); if (!m){ toast('That doesn’t look like an EZA Physics share link', 'error'); return; }
   return shareReceive(m[1]);
 }
 if (/^#share=/.test(location.hash)){ const code = location.hash.slice(7); const wait = () => S.config && S.ui && S.ui.ws ? shareReceive(code) : setTimeout(wait, 250); setTimeout(wait, 600); }

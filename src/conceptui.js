@@ -1,8 +1,8 @@
 /* ---------- Videos and concept notes: the teacher's side.
    The question editor's "Videos and concept notes" card: video links on a question (q.videos: [{url, title, on:'q'|'sol'}]) and the
-   concept notes for its topics. Notes come with PhysGen (concepts.js). A teacher's own version of a note, a note for their own topic,
+   concept notes for its topics. Notes come with EZA Physics (concepts.js). A teacher's own version of a note, a note for their own topic,
    or a hidden note ({off:1}) is kept in S.meta.concepts by topic name, syncs with their other settings and goes in backups.
-   Videos are links only: PhysGen never stores a video file. The student side is in practice.js (pgVideoParse, pgOpenConcepts). ---------- */
+   Videos are links only: EZA Physics never stores a video file. The student side is in practice.js (pgVideoParse, pgOpenConcepts). ---------- */
 function conceptsOwn(){ if (!isObj(S.meta.concepts)) S.meta.concepts = {}; return S.meta.concepts; }
 // What a practice page carries: the teacher's own notes for the set's topics (always), and for a downloaded file (full), every note
 // the set needs plus each problem's topics and each unit's topic list, because a file doesn't have the rest of PhysGen.
@@ -24,14 +24,14 @@ function mediaCardHTML(q){
   const V = Array.isArray(q.videos) ? q.videos : [];
   let T = []; try { T = qTopics(q); } catch {}
   const own = conceptsOwn(), lib = conceptLib();
-  const tRow = t => { const o = own[t], b = lib[t], st = o && o.off ? 'Hidden from students' : o ? (b ? 'Your version' : 'Your note') : b ? 'Comes with PhysGen' : 'No note yet';
+  const tRow = t => { const o = own[t], b = lib[t], st = o && o.off ? 'Hidden from students' : o ? (b ? 'Your version' : 'Your note') : b ? 'Comes with EZA Physics' : 'No note yet';
     return `<div class="cx-row"><span class="cx-name">${esc(t)}</span><span class="chip${o && o.off ? '' : o || b ? ' chip-tp' : ''}">${st}</span><span class="flex gap-2 ml-auto">${(o && !o.off) || (!o && b) ? `<button class="btn sm" data-act="cx-view" data-t="${esc(t)}">Preview</button>` : ''}<button class="btn sm" data-act="cx-edit" data-t="${esc(t)}">${o || b ? 'Edit' : 'Write one'}</button></span></div>`; };
   return `<div class="card" id="media-card"><div class="card-h"><span>Videos and concept notes</span><button class="btn sm" data-act="vid-add">+ Video link</button></div><div class="card-b grid gap-3">
     ${V.length ? V.map((v, i) => `<div class="vid-row grid gap-2">
       <div class="grid sm:grid-cols-[1.4fr_1fr] gap-2">${I(`videos.${i}.url`, v.url || '', `data-rerender inputmode="url" spellcheck="false" aria-label="Video ${i + 1} link" placeholder="https://youtu.be/… or a Google Drive link"`)}${I(`videos.${i}.title`, v.title || '', `aria-label="Video ${i + 1} title" placeholder="Title students see (optional)"`)}</div>
       <div class="flex flex-wrap items-center gap-2">${SEL(`videos.${i}.on`, v.on === 'sol' ? 'sol' : 'q', VID_ON, `aria-label="When students see video ${i + 1}" style="max-width:20rem"`)}${(() => { const p = pgVideoParse(v.url); return p && p.kind !== 'link' ? `<button class="btn sm" data-act="vid-try" data-i="${i}">Play</button>` : ''; })()}${delBtn('vid-del', i, 'Remove this video')}</div>
       ${vidStatusHTML(v.url)}</div>`).join('') : '<p class="help m-0">No videos yet. Link a video that works an example, or record yourself teaching this problem.</p>'}
-    <details class="help"><summary>How to add your own video</summary><p class="m-0 mt-1">Record it (Screencastify and the Chromebook screen recorder both work), save it to your school Google Drive, set sharing to people at your school with the link, and paste the link here. YouTube links work too. PhysGen keeps only the link, never the video, so it stays small and nothing is uploaded.</p></details>
+    <details class="help"><summary>How to add your own video</summary><p class="m-0 mt-1">Record it (Screencastify and the Chromebook screen recorder both work), save it to your school Google Drive, set sharing to people at your school with the link, and paste the link here. YouTube links work too. EZA Physics keeps only the link, never the video, so it stays small and nothing is uploaded.</p></details>
     <div class="fld"><span class="fld-l">Concept notes students can open</span>${T.length ? `<div class="grid gap-1">${T.map(tRow).join('')}</div>` : '<p class="help m-0">Give this question a topic (Topics in this unit, above) and students get that topic’s concept note.</p>'}
     <span class="help">A short, textbook-style explainer: the big idea, key equations, a quick example and a common mistake. Students open it with the Concept notes button on practice pages.</span></div>
   </div></div>`;
@@ -51,16 +51,16 @@ async function conceptEditDialog(t){
   const pv = root => { const box = $('#cx-pv', root); if (box) box.innerHTML = pgConceptHTML(t, read(root)); };
   const actions = [{label:'Cancel', value:null}];
   if (b && !(own[t] && own[t].off)) actions.push({label:'Hide from students', value:'off'});
-  if (own[t] && b) actions.push({label:own[t].off ? 'Show the PhysGen note' : 'Go back to the PhysGen note', value:'reset'});
+  if (own[t] && b) actions.push({label:own[t].off ? 'Show the built-in note' : 'Go back to the built-in note', value:'reset'});
   actions.push({label:'Save', kind:'primary', run:root => read(root)});
   const r = await modal({title:'Concept note: ' + t, wide:true, body:`<div class="grid md:grid-cols-2 gap-4"><div class="grid gap-3">
-    ${own[t] && own[t].off ? '<p class="warn-box m-0">This note is hidden from students. Save to show your version, or show the PhysGen note.</p>' : ''}
+    ${own[t] && own[t].off ? '<p class="warn-box m-0">This note is hidden from students. Save to show your version, or show the built-in note.</p>' : ''}
     ${TA('cx-i', 'The big idea', c.i, 4, 'Plain sentences. Put math between dollar signs, like $F = ma$.')}
     ${TA('cx-e', 'Key equations (one per line)', (c.e || []).join('\n'), 3, 'LaTeX, like <code>v = v_0 + at</code> or <code>\\frac{1}{2}mv^2</code>.')}
     ${TA('cx-x', 'Quick example', c.x, 2)}
     ${TA('cx-w', 'Watch out (a common mistake)', c.w, 2)}
     <div class="grid sm:grid-cols-[1.4fr_1fr] gap-2"><label class="fld"><span class="fld-l">Video (optional)</span><input class="inp" id="cx-vu" inputmode="url" spellcheck="false" placeholder="YouTube or Google Drive link" value="${esc((c.v && c.v.url) || '')}"></label><label class="fld"><span class="fld-l">Video title</span><input class="inp" id="cx-vt" value="${esc((c.v && c.v.title) || '')}"></label></div>
-    <p class="help m-0">${b ? 'Your version replaces the one that comes with PhysGen, on every practice page and study hub you make from now on.' : 'Your note goes on every practice page and study hub you make from now on.'} Links you already shared keep the note they had.</p>
+    <p class="help m-0">${b ? 'Your version replaces the one that comes with EZA Physics, on every practice page and study hub you make from now on.' : 'Your note goes on every practice page and study hub you make from now on.'} Links you already shared keep the note they had.</p>
   </div><div><span class="fld-l">What students see</span><div class="cx-pv pr-cx-wrap" id="cx-pv">${pgConceptHTML(t, c)}</div></div></div>`,
     actions, onOpen:root => root.addEventListener('input', () => pv(root))});
   if (!r) return;
@@ -69,7 +69,7 @@ async function conceptEditDialog(t){
   else { const same = b && JSON.stringify({i:b.i, e:b.e, x:b.x, w:b.w}) === JSON.stringify({i:r.i, e:r.e, x:r.x, w:r.w}) && !r.v;
     if (same) delete own[t]; else if (!r.i && !r.e.length && !r.x && !r.w && !r.v){ if (b) own[t] = {off:1}; else delete own[t]; } else own[t] = r; }
   saveSoon(); const card = $('#media-card'), q = curQ(); if (card && q) card.outerHTML = mediaCardHTML(q);
-  toast(r === 'off' ? `The “${t}” note is hidden from students` : r === 'reset' ? `“${t}” uses the PhysGen note again` : `Saved the “${t}” note`, 'success');
+  toast(r === 'off' ? `The “${t}” note is hidden from students` : r === 'reset' ? `“${t}” uses the built-in note again` : `Saved the “${t}” note`, 'success');
 }
 // The teacher's app has no practice-page styles, so the dialogs and the editor's preview get the few they use
 const PG_MEDIA_BASE = `.pr-dmodal .pr-card,.cx-pv{background:#fff;border:1px solid #dfe5ef;border-radius:16px;padding:18px;display:grid;gap:12px;color:#14161b;font-family:Inter,system-ui,sans-serif}

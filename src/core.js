@@ -2127,7 +2127,7 @@ function texChain(p, inst, o = {}){
      any other line                a sentence between steps
    In sentences, $…$ is math (written like a formula). In formulas, {343 m/s} is a number with units and {1 mi/1.609 km}
    a conversion factor. A step can use the question's variables, earlier steps (in any part), and the constants in SOL_K.
-   The last step of a part has to give that part's answer. If it doesn't (say the teacher changed the formula), PhysGen
+   The last step of a part has to give that part's answer. If it doesn't (say the teacher changed the formula), EZA Physics
    shows the plain formula chain instead, so a solution never disagrees with the key. */
 const SOL_K = {G:[6.67e-11, 'N·m²/kg²'], k_C:[8.99e9, 'N·m²/C²', 'k'], c:[3.00e8, 'm/s', '', '3.00 × 10<sup>8</sup>'], q_e:[1.60e-19, 'C', 'e', '1.60 × 10<sup>−19</sup>'],
   h_P:[6.63e-34, 'J·s', 'h'], m_e:[9.11e-31, 'kg'], m_p:[1.67e-27, 'kg'], N_A:[6.02e23, 'mol⁻¹'], R_u:[8.31, 'J/(mol·K)', 'R'], k_B:[1.38e-23, 'J/K'],
@@ -2363,7 +2363,7 @@ function solPartSteps(inst, i, o = {}){
    q.boxKey (the master question) and cfg.boxKey[id] (this test only) hold the teacher's own key text:
    {<set>:{<slot>:{t:'key text', r:'what earns the points', none:true}}}. set is 'q' (boxes under the whole question)
    or 'p:<label>' (boxes under one part; a question with one part always uses 'q'). slot is the box's kind, with a count
-   when the kind repeats in the set ('work', 'work2'). Missing text means PhysGen fills the box in from the question. */
+   when the kind repeats in the set ('work', 'work2'). Missing text means EZA Physics fills the box in from the question. */
 const BK_SET_RE = /^(q|p:[A-Za-z0-9]{1,8})$/, BK_SLOT_RE = /^[a-z]{2,12}\d{0,2}$/;
 const bkObj = x => !!x && typeof x === 'object' && !Array.isArray(x);
 function boxKeyClean(m){
