@@ -1747,6 +1747,7 @@ function renderGrade(){
   h += `</tbody><tfoot id="g-foot">${gradeFootRows(v, bk, items)}</tfoot></table></div><div id="grade-analysis"></div>`;
   main.innerHTML = h; wireQuick(v, bk, items);
   renderAnalysis();
+  if (typeof gcAfter === 'function') gcAfter(side, main); // a test given in several periods is graded by class
 }
 function gradeInput(el){
   const v = gradeVer(), bk = gradeBook(), ri = +el.dataset.r, st = bk.students[ri]; if (!st) return;
@@ -2979,7 +2980,7 @@ const perKey = p => String(p || '').trim().replace(/^(period|per\.?|p)\s*(?=\d)/
 function rosterForPeriod(p){
   const k = perKey(p); if (!k) return null;
   const re = /^\d+[a-z]?$/.test(k) ? new RegExp('^(?:period|per\\.?|p)?\\s*' + k + '(?![0-9a-z])', 'i') : null;
-  return S.rosters.find(r => perKey(r.name) === k) || (re && S.rosters.find(r => re.test(String(r.name || '').trim()))) || null;
+  return S.rosters.find(r => r.period && perKey(r.period) === k) || S.rosters.find(r => !r.period && perKey(r.name) === k) || (re && S.rosters.find(r => re.test(String(r.name || '').trim()))) || null;
 }
 // A class renamed in Classes keeps its course. The period list in Courses I teach doesn't change: tests, period
 // questions and practice links are keyed by period, so a period is renamed only in Courses I teach.

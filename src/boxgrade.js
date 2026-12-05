@@ -152,7 +152,7 @@ function bxHas(st){ return !!(st && st.bx && Object.keys(st.bx).some(n => (st.bx
 function bxPapers(){
   const out = [];
   BX.groups.forEach(g => g.rows.forEach(r => { const k = `${g.cfg.seed}|${r.v.letter}`, bk = S.grades[k]; if (!bk) return;
-    bk.students.forEach((st, ri) => { if (String(st.name || '').trim() || bxHas(st)) out.push({g, v:r.v, code:r.code, bk, st, ri}); }); }));
+    bk.students.forEach((st, ri) => { if (bxHas(st) || (String(st.name || '').trim() && !(typeof gcEmpty === 'function' && gcEmpty(st)))) out.push({g, v:r.v, code:r.code, bk, st, ri}); }); })); // a name added with no version picked and nothing scored isn't a paper yet
   return out;
 }
 function bxFindCode(code){
@@ -397,11 +397,13 @@ function bxOpenPaper(){
   let st = bk.students.find(x => String(x.name || '').trim().toLowerCase() === key);
   if (!st){
     // the student was filed under another code: move them over if nothing is scored there yet
+    hit.g.rows.forEach(r => { const b = S.grades[`${hit.g.cfg.seed}|${r.v.letter}`]; if (b && b !== bk && typeof gcEmpty === 'function') b.students = b.students.filter(x => !(String(x.name || '').trim().toLowerCase() === key && gcEmpty(x))); }); // drop empty rows with this name left in other versions
     const other = bxPapers().find(x => String(x.st.name || '').trim().toLowerCase() === key && x.bk !== bk);
     if (other && !bxHas(other.st) && !Object.values(other.st.resp || {}).some(v => String(v).trim()) && !Object.keys(other.st.over || {}).length){ other.bk.students.splice(other.bk.students.indexOf(other.st), 1); }
     else if (other) toast(`${info.name} also has a paper under ${other.code}. Grading the ${hit.r.code} paper.`, '');
     st = {name:info.name, className:info.cls || '', sid:info.sid || '', resp:{}, over:{}, steps:{}}; bk.students.push(st); saveSoon();
   } else if (ro && !st.className){ st.className = ro.name; if (!st.sid) st.sid = (ro.ids || {})[key] || ''; saveSoon(); }
+  st.vset = 1; // the code on the paper says which version this student took
   BX.cur = {g:hit.g, v:hit.r.v, code:hit.r.code, st}; BX.num = (gradeItems(hit.r.v).find(it => !bxDone(st, it)) || gradeItems(hit.r.v)[0]).num;
   const r0 = bxGet(st, bxItem()); BX.box = Math.max(0, bxSteps(bxItem(), r0).findIndex((x, i) => !(r0 && r0.s[i] != null)));
   bxRender(); bxFocus();
