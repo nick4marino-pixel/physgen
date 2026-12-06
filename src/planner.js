@@ -45,7 +45,9 @@ const plOff = s => plData().cal.off[s] || '';
 const plSchool = s => !plWeekend(s) && !plOff(s);
 const PL_PRAC = ['res', 'hw']; // the rows a practice page can sit in
 const plPracOf = (d, f) => (d && Array.isArray(d[f + 'Prac']) ? d[f + 'Prac'] : []);
-const plEmpty = d => !d || PL_FIELDS.every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length) && !(Array.isArray(d.links) && d.links.length);
+// boxes only the daily lesson plan has (dayplan.js)
+const PL_DAY_EXTRA = ['name', 'purpose', 'rationale', 'ant', 'diff', 'close', 'assess', 'tech', 'refplan'];
+const plEmpty = d => !d || PL_FIELDS.concat(PL_DAY_EXTRA).every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length) && !(Array.isArray(d.links) && d.links.length);
 // This week, or next week on a Saturday or Sunday (that's the week being planned)
 const plThisWeek = () => { const d = new Date(); return plMonday(plAdd(plISO(d), d.getDay() === 6 ? 2 : d.getDay() === 0 ? 1 : 0)); };
 function plWeek(){ if (!plDate(S.ui.planWeek)) S.ui.planWeek = plThisWeek(); return S.ui.planWeek; }
@@ -116,6 +118,7 @@ function renderPlan(){
     if (off) return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${PL_DOW[i]} ${plMD(s)}</span></div></div>`;
     return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${PL_DOW[i]} ${plMD(s)}</span>
       <details class="menu menu-r"><summary class="btn sm" aria-haspopup="menu" aria-label="Options for ${PL_DOW[i]} ${plUS(s)}" title="Options for this day">⋯</summary><div class="menu-pop" role="menu">
+        <button role="menuitem" data-act="dp-open" data-d="${s}"><b>Daily lesson plan…</b><span class="help">This day in your daily template, to fill in and print</span></button>
         <button role="menuitem" data-act="ct-day" data-d="${s}"><b>Run the class timer</b><span class="help">This day’s lesson structure as a countdown for the board</span></button>
         <button role="menuitem" data-act="pl-bump" data-d="${s}"><b>Push plans forward a day</b><span class="help">This day and every later plan move one school day later</span></button>
         <button role="menuitem" data-act="pl-pull" data-d="${s}"><b>Pull plans back a day</b><span class="help">This day’s plan is removed and later plans move one school day earlier</span></button>
@@ -125,7 +128,8 @@ function renderPlan(){
         <button role="menuitem" data-act="pl-copyday" data-d="${s}"><b>Copy this day to…</b><span class="help">Another day, or the same day in another course</span></button>
         <button role="menuitem" data-act="pl-clearday" data-d="${s}"><b>Clear this day</b></button>
       </div></details></div>
-      <select class="inp" data-pl-type="${s}" aria-label="Kind of day, ${PL_DOW[i]}"><option value="">Kind of day…</option>${types.map(t => `<option value="${esc(t.k)}"${d.type === t.k ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select></div>`;
+      <select class="inp" data-pl-type="${s}" aria-label="Kind of day, ${PL_DOW[i]}"><option value="">Kind of day…</option>${types.map(t => `<option value="${esc(t.k)}"${d.type === t.k ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select>
+      <button class="btn sm pl-mini" data-act="dp-open" data-d="${s}" title="This day in your daily lesson plan template">Daily plan</button></div>`;
   }).join('');
   const rows = PL_ROWS.map(([f, label]) => `<div class="pl-rh">${esc(label)}</div>` + days.map((s, i) => {
     const off = plOff(s);
@@ -151,6 +155,7 @@ function renderPlan(){
   <div class="pl-foot">
     <button class="btn primary" data-act="pl-print">Print this week</button>
     <button class="btn" data-act="pl-print-range">Print several weeks…</button>
+    <button class="btn" data-act="dp-print" title="One page per day in your daily lesson plan template">Print daily plans…</button>
     <button class="btn" data-act="ct-today" title="Today’s lesson structure as a countdown for the board">Class timer</button>
     <button class="btn" data-act="uv-open" title="Every day of a unit on one screen: dates, topics covered, tests and what you hand out">Unit view</button>
     <button class="btn" data-act="pl-copy" title="Copy this week, a unit or any dates into another course, or to later dates">Copy plans…</button>
@@ -336,7 +341,7 @@ async function plCopyDayDialog(s){
 
 /* ---------- Copy a week, a unit or any dates to another course, or to other dates (next year, after a snow week) ----------
    School day i of the range lands on school day i from the start date, so days off on either side are skipped. */
-const PL_COPY_ROWS = PL_ROWS.map(r => r[0]); // which boxes travel; practice pages go with Resources and Homework
+const PL_COPY_ROWS = PL_ROWS.map(r => r[0]).concat(PL_DAY_EXTRA); // which boxes travel; practice pages go with Resources and Homework
 function plUnitRange(b, u){ const ds = Object.keys(b.days).filter(s => plSchool(s) && plUnitOf(b, s).u === u).sort(); return ds.length ? [ds[0], ds[ds.length - 1]] : null; }
 function plCopyPlans(o){
   const from = plBook(o.from), to = plBook(o.to), src = plSchoolDays(o.a, o.b);
