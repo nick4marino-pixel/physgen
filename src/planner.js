@@ -65,9 +65,11 @@ const plEmpty = d => !d || PL_FIELDS.concat(PL_DAY_EXTRA).every(f => !String(d[f
 const plThisWeek = () => { const d = new Date(); return plMonday(plAdd(plISO(d), d.getDay() === 6 ? 2 : d.getDay() === 0 ? 1 : 0)); };
 function plWeek(){ if (!plDate(S.ui.planWeek)) S.ui.planWeek = plThisWeek(); return S.ui.planWeek; }
 // The unit a day is in: its own, or the last unit written on an earlier school day (up to 10 weeks back)
+// the course a plan book belongs to, so its own class days are used (a book may not be the course on screen)
+function plKeyOf(b){ const P = plData(); return Object.keys(P.plans).find(k => P.plans[k] === b) || plCourse(); }
 function plUnitOf(b, s){
   const own = String(((b.days[s] || {}).unit) || '').trim(); if (own) return {u:own, own:true};
-  let t = s; for (let i = 0; i < 70; i++){ t = plAdd(t, -1); if (!plSchool(t)) continue; const u = String(((b.days[t] || {}).unit) || '').trim(); if (u) return {u, own:false}; }
+  const k = plKeyOf(b); let t = s; for (let i = 0; i < 70; i++){ t = plAdd(t, -1); if (!plClassDay(t, k)) continue; const u = String(((b.days[t] || {}).unit) || '').trim(); if (u) return {u, own:false}; }
   return {u:'', own:false};
 }
 const plUnitStd = (b, u) => u && b.units[u] ? String(b.units[u].std || '') : '';
@@ -239,8 +241,8 @@ document.addEventListener('change', e => {
 // Every plan on a school day from `from` on moves `n` school days (1 later, -1 earlier). Only the courses listed move.
 function plShift(from, n, courses){
   const end = plAdd(([plLastPlanned(), plData().cal.last, from].filter(Boolean).sort().pop()), 120);
-  const sd = plSchoolDays(from, end);
-  courses.forEach(k => { const b = plBook(k), arr = sd.map(s => b.days[s]);
+  // each course moves along its own class days (a Monday-Wednesday-Friday course skips Tuesday and Thursday)
+  courses.forEach(k => { const sd = plSchoolDays(from, end, k), b = plBook(k), arr = sd.map(s => b.days[s]);
     sd.forEach(s => delete b.days[s]);
     arr.forEach((d, i) => { const j = i + n; if (d && j >= 0 && j < sd.length) b.days[sd[j]] = d; }); });
 }
@@ -399,7 +401,10 @@ async function plCopyDayDialog(s){
   const cs = plCourses(), k = plCourse();
   const r = await modal({title:`Copy ${plUS(s)}`,
     body:`<div class="flex gap-3 flex-wrap">${F('To the day', `<input type="date" class="inp" id="pl-cp-d" value="${s}">`)}${cs.length > 1 ? F('In the course', `<select class="inp" id="pl-cp-k">${cs.map(c => `<option value="${c}"${c === k ? ' selected' : ''}>${esc(plCourseName(c))}</option>`).join('')}</select>`) : ''}</div><p class="help">The plan already on that day is replaced.</p>`,
-    actions:[{label:'Cancel', value:null}, {label:'Copy', kind:'primary', run:root => ({d:$('#pl-cp-d', root).value, k:cs.length > 1 ? $('#pl-cp-k', root).value : k})}]});
+    actions:[{label:'Cancel', value:null}, {label:'Copy', kind:'primary', run:root => { const o = {d:$('#pl-cp-d', root).value, k:cs.length > 1 ? $('#pl-cp-k', root).value : k};
+      // a plan on a weekend, a day off or a day the course doesn't meet would be saved where the week never shows it
+      if (plDate(o.d) && !plClassDay(o.d, o.k)){ toast(plWeekend(o.d) ? 'Pick a weekday' : plOff(o.d) ? `${plUS(o.d)} is ${plOff(o.d)}. Pick a school day.` : `${plCourseName(o.k)} doesn’t meet on ${plDowOf(o.d)}s. Pick one of its class days.`, 'error'); return false; }
+      return o; }}]});
   if (!r || !plDate(r.d)) return;
   if (r.d === s && r.k === k) return;
   const src = plBook(k).days[s]; const to = plBook(r.k);
@@ -410,17 +415,20 @@ async function plCopyDayDialog(s){
 /* ---------- Copy a week, a unit or any dates to another course, or to other dates (next year, after a snow week) ----------
    School day i of the range lands on school day i from the start date, so days off on either side are skipped. */
 const PL_COPY_ROWS = PL_ROWS.map(r => r[0]).concat(PL_DAY_EXTRA); // which boxes travel; practice pages go with Resources and Homework
-function plUnitRange(b, u){ const ds = Object.keys(b.days).filter(s => plSchool(s) && plUnitOf(b, s).u === u).sort(); return ds.length ? [ds[0], ds[ds.length - 1]] : null; }
+function plUnitRange(b, u){ const k = plKeyOf(b), ds = Object.keys(b.days).filter(s => plClassDay(s, k) && plUnitOf(b, s).u === u).sort(); return ds.length ? [ds[0], ds[ds.length - 1]] : null; }
 // the run of a unit around the week on screen: a unit copied to next year is a second run, and only one is copied
 const plCopyRange = (b, u) => typeof uvRange === 'function' ? uvRange(b, u, plWeek()) : plUnitRange(b, u);
 function plCopyPlans(o){
   const from = plBook(o.from), to = plBook(o.to), src = plSchoolDays(o.a, o.b, o.from);
   const dst = []; for (let t = o.start; dst.length < src.length; t = plAdd(t, 1)){ if (plClassDay(t, o.to)) dst.push(t); if (t > plAdd(o.start, 800)) break; }
   let n = 0, kept = 0, units = 0; const pairs = [];
-  src.forEach((s, i) => { const t = dst[i]; if (!t) return; const d0 = from.days[s]; if (plEmpty(d0) && i) return;
+  // read every source day (and its unit) before writing: copying a week a few days later in the same course
+  // writes onto days that are still to be read
+  const snap = src.map(s => ({d:from.days[s] ? clone(from.days[s]) : null, u:plUnitOf(from, s).u}));
+  src.forEach((s, i) => { const t = dst[i]; if (!t) return; const d0 = snap[i].d; if (plEmpty(d0) && i) return;
     const d = clone(d0 || {}), out = to.days[t] ? clone(to.days[t]) : {};
     // the first day writes the unit out, so the unit carries over in the course it lands in
-    if (i === 0 && o.rows.includes('unit') && !String(d.unit || '').trim()){ const u = plUnitOf(from, s).u; if (u) d.unit = u; }
+    if (i === 0 && o.rows.includes('unit') && !String(d.unit || '').trim()){ const u = snap[0].u; if (u) d.unit = u; }
     if (plEmpty(d)) return;
     let any = false;
     o.rows.forEach(f => { const v = String(d[f] || ''); if (!v.trim()) return; if (o.mode === 'fill' && String(out[f] || '').trim()){ kept++; return; } out[f] = v; any = true; { const ik = f === 'struct' ? 'steps' : f + 'Items'; if (Array.isArray(d[ik])) out[ik] = clone(d[ik]); else Reflect.deleteProperty(out, ik); } if (d[f + 'H']) out[f + 'H'] = clone(d[f + 'H']); else Reflect.deleteProperty(out, f + 'H');
@@ -433,7 +441,7 @@ function plCopyPlans(o){
     if (any){ to.days[t] = out; n++; pairs.push([s, t]); } });
   // Standards and files set for a whole unit live on the unit, not on its days: bring them along to the unit each day lands in
   const done = new Set();
-  pairs.forEach(([s, t]) => { const su = plUnitOf(from, s).u, tu = plUnitOf(to, t).u, sr = su && isObj(from.units[su]) ? from.units[su] : null;
+  pairs.forEach(([s, t]) => { const su = snap[src.indexOf(s)].u, tu = plUnitOf(to, t).u, sr = su && isObj(from.units[su]) ? from.units[su] : null;
     if (!sr || !tu || done.has(tu) || (o.from === o.to && su === tu)) return; done.add(tu);
     const tr = isObj(to.units[tu]) ? to.units[tu] : null;
     if (o.rows.includes('std') && String(sr.std || '').trim() && (o.mode !== 'fill' || !tr || !String(tr.std || '').trim())){ (to.units[tu] = tr || {}).std = sr.std; units++; }

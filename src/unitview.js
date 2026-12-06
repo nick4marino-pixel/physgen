@@ -14,12 +14,12 @@ function uvTopicHits(bankUnit, texts){
 // "Work and Energy" and "Work & Energy" are one unit when they match the same bank unit; the first name typed is shown
 const uvKey = u => (typeof homeBankUnit === 'function' && homeBankUnit(u)) || String(u || '').trim();
 function uvUnits(b){
-  const seen = [], keys = []; Object.keys(b.days).sort().forEach(s => { if (!plSchool(s)) return; const u = plUnitOf(b, s).u, key = uvKey(u); if (u && !keys.includes(key)){ keys.push(key); seen.push(u); } });
+  const seen = [], keys = []; const k = plKeyOf(b); Object.keys(b.days).sort().forEach(s => { if (!plClassDay(s, k)) return; const u = plUnitOf(b, s).u, key = uvKey(u); if (u && !keys.includes(key)){ keys.push(key); seen.push(u); } });
   return seen;
 }
 // a unit taught twice (this year and next, after Copy plans) is two blocks; a gap of over four weeks splits them
 function uvBlocks(b, u){
-  const ds = Object.keys(b.days).filter(s => plSchool(s) && uvKey(plUnitOf(b, s).u) === uvKey(u)).sort(), out = [];
+  const k = plKeyOf(b), ds = Object.keys(b.days).filter(s => plClassDay(s, k) && uvKey(plUnitOf(b, s).u) === uvKey(u)).sort(), out = [];
   ds.forEach(s => { const last = out[out.length - 1]; if (last && (plDate(s) - plDate(last[1])) / 864e5 <= 28) last[1] = s; else out.push([s, s]); });
   return out;
 }

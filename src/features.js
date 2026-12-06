@@ -512,7 +512,7 @@ async function reteachDayDialog(){
   const st = rtTopicStats();
   if (!st.n || !st.rows.length){ toast('Grade some papers on this test first', 'error'); return; }
   const cs = plCourses(), lv = S.config.courseLevel, k0 = cs.includes(lv) ? lv : cs.includes(homeCourse()) ? homeCourse() : cs[0];
-  let day = plAdd(plISO(new Date()), 1); for (let i = 0; i < 30 && !plSchool(day); i++) day = plAdd(day, 1);
+  let day = plAdd(plISO(new Date()), 1); for (let i = 0; i < 30 && !plClassDay(day, k0); i++) day = plAdd(day, 1);
   const pc = p => Math.round(p * 100) + '%';
   const r = await modal({title:'Plan a reteach day', wide:true,
     body:`<p class="help mt-0">From ${st.n} graded paper${st.n === 1 ? '' : 's'} of “${esc(S.config.title || 'this test')}”, lowest first. Ticked topics go into the plan.</p>
@@ -526,7 +526,7 @@ async function reteachDayDialog(){
       const d = $('#rtd-d', root).value; if (!plDate(d)){ toast('Pick a day', 'error'); return false; }
       return {ts, d, k:cs.length > 1 ? $('#rtd-k', root).value : k0, mode:($('input[name="rtd-m"]:checked', root) || {}).value}; }}]});
   if (!r) return;
-  let s = r.d; for (let i = 0; i < 30 && !plSchool(s); i++) s = plAdd(s, 1);
+  let s = r.d; for (let i = 0; i < 30 && !plClassDay(s, r.k); i++) s = plAdd(s, 1);
   const b = plBook(r.k), names = r.ts.map(o => o.t).join(', '), had = !plEmpty(b.days[s]);
   const note = `Reteach from “${S.config.title || 'test'}”: ${r.ts.map(o => `${o.t} ${pc(o.p)}`).join(', ')}`;
   if (had && r.mode === 'push') plShift(s, 1, [r.k]);
