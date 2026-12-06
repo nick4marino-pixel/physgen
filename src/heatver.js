@@ -760,7 +760,9 @@ async function perBuildDialog(opts){
   if (Ps.length < 2){ const go = await modal({title:'Build for all my periods', body:'<p class="m-0">First tell EZA Physics which periods take which course. It takes a minute, and every test after that is one step.</p>', actions:[{label:'Cancel', value:null}, {label:'Set up my periods', kind:'primary', value:true}]}); if (go) ACT.courses(); return; }
   // nothing to build yet, or Home's "Unit test for all my periods" on a homework set, review or study guide: fill a new test from a blueprint first.
   // The generator's own Build for all periods still builds the open homework or study guide for each period.
-  if (!(S.config.selected || []).length || (opts.testOnly && (S.config.docType || 'test') !== 'test')){ bpDialog({then:'per-build'}); return; }
+  // Home's button is for the unit picked on Home: when the open test is another unit's (or the untouched sample), start that unit's test from a blueprint
+  const hu = opts.testOnly && typeof teachUnit === 'function' ? teachUnit() : '', onTest = new Set((S.config.selected || []).map(id => (S.bank.find(q => q.id === id) || {}).topic || 'General'));
+  if (!(S.config.selected || []).length || (opts.testOnly && (S.config.docType || 'test') !== 'test') || (hu && (untouchedSample() || !onTest.has(hu)))){ bpDialog({then:'per-build', unit:hu}); return; }
   const c = S.config, skip = perSkipSet(c), o = perPrintOpts(), mode = c.perMode || 'scen', lv = perLv(c);
   const nv = P => verCount(Object.assign({}, c, {period:P.p}));
   let last = '';
@@ -832,6 +834,21 @@ const bpInPlace = () => { const c = S.config; if ((c.docType || 'test') !== 'tes
   return !(c.selected || []).length || !!(c.blueprint && c.blueprint.filled && c.blueprint.filled === bpKey(c.selected)); };
 const bpTitle = (bp, ids) => { const t = bp.unit || [...new Set((ids || []).map(id => (S.bank.find(q => q.id === id) || {}).topic).filter(Boolean))].join(' & ');
   return t && t !== 'General' && t.length <= 60 ? `${t} Unit Test` : 'Unit test'; };
+// A starting blueprint for a whole unit: one question from each of its topics, 10 points each. With 3 or more topics the mix is
+// 2 mild, 1 spicy and the rest medium: spicy goes to the topic with the most spicy questions, mild to the two with the most mild ones.
+function bpUnitRows(unit, courses){
+  const inU = S.bank.filter(q => !q.retired && !q.draft && (q.topic || 'General') === unit && (!courses.length || courses.some(k => levelHas(q.courseLevels, {key:k}))));
+  const ls = lessonsOf(unit, inU).filter(l => inU.some(q => qTopics(q).includes(l)));
+  const cnt = (l, h) => inU.filter(q => qTopics(q).includes(l) && heatLv(q) === h).length;
+  const rows = ls.map(l => ({std:'', lesson:l, n:1, pts:10, heat:{mild:0, medium:1, spicy:0}}));
+  if (rows.length >= 3){
+    const sp = rows.slice().sort((a, b) => cnt(b.lesson, 'spicy') - cnt(a.lesson, 'spicy'))[0];
+    if (cnt(sp.lesson, 'spicy')) sp.heat = {mild:0, medium:0, spicy:1};
+    rows.filter(r => r !== sp).sort((a, b) => cnt(b.lesson, 'mild') - cnt(a.lesson, 'mild')).slice(0, 2).forEach(r => { if (cnt(r.lesson, 'mild')) r.heat = {mild:1, medium:0, spicy:0}; });
+  }
+  if (!rows.length){ const st = [...new Set(inU.flatMap(bpStds))].sort(); if (st.length) rows.push({std:st[0], n:5, pts:50, heat:{mild:2, medium:2, spicy:1}}); }
+  return rows;
+}
 function bpFromTest(k){
   const c = S.config, L = k ? {key:k} : null, rows = new Map();
   const qs = (c.selected || []).map(id => S.bank.find(q => q.id === id)).filter(q => q && (!L || (levelHas(q.courseLevels, L) && levelHas((c.lvOnly || {})[q.id], L))));
@@ -916,9 +933,11 @@ async function bpDialog(opts){
   const units = [...new Set(S.bank.filter(q => !q.retired).map(q => q.topic || 'General'))].sort(unitSort);
   const unit0 = (S.bank.find(q => q.id === (c.selected || [])[0]) || {}).topic || '';
   const isTest = (c.docType || 'test') === 'test';
-  let bp = clone((isTest && c.blueprint) || {rows:[], courses:mine.slice(), unit:''}); delete bp.filled;
-  if (!bp.rows.length && isTest){ bp.rows = bpFromTest(mine[0] || ''); bp.unit = bp.unit || unit0; }
-  if (!bp.rows.length && !isTest){ bp.unit = unit0 || (typeof teachUnit === 'function' && teachUnit()) || ''; } // homework or a review: start from its unit, not its questions
+  const fresh = !!opts.unit; // Home's unit test: a blueprint for that unit, not one copied from the open test
+  let bp = clone((isTest && !fresh && c.blueprint) || {rows:[], courses:mine.slice(), unit:fresh ? opts.unit : ''}); delete bp.filled;
+  if (fresh) bp.rows = bpUnitRows(bp.unit, bp.courses);
+  if (!bp.rows.length && isTest && !fresh){ bp.rows = bpFromTest(mine[0] || ''); bp.unit = bp.unit || unit0; }
+  if (!bp.rows.length && !isTest && !fresh){ bp.unit = unit0 || (typeof teachUnit === 'function' && teachUnit()) || ''; } // homework or a review: start from its unit, not its questions
   if (!bp.courses || !bp.courses.length) bp.courses = mine.slice();
   const stds = () => [...new Set(S.bank.filter(q => !q.retired && (!bp.unit || (q.topic || 'General') === bp.unit)).flatMap(bpStds))].sort();
   if (!bp.rows.length && !isTest && stds().length) bp.rows = [{std:stds()[0], n:5, pts:50, heat:{mild:2, medium:2, spicy:1}}];
