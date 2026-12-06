@@ -4,6 +4,7 @@
    EZA Physics sends nothing itself. IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Topic mastery grid', x:'Data → Topics shows each class or student’s score on every topic of a unit, from graded tests, colored like Standards. It prints too.'},
   {d:'2026-12-06', t:'Absent and missing work', x:'Lesson plans: a day’s ⋯ menu → Who was absent, then Missing work lists what each student missed, practice not done and tests with no grade. Print it or copy it.'},
   {d:'2026-12-06', t:'Unit view', x:'Lesson plans → Unit view shows every day of a unit on one screen, with tests, days off and which topics your plans cover yet. It prints too.'},
   {d:'2026-12-06', t:'Link a day to a bell ringer, game or test', x:'Lesson plans → + Link under Lesson structure. Linked items show on Home, in the class timer and on sub plans.'},

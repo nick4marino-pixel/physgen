@@ -3499,15 +3499,15 @@ async function dupDialog(){
 }
 
 /* ---------- Workspace 5: question data ---------- */
-const DATA_VIEWS = [['q','Questions'],['ss','Student site'],['p','Progress'],['r','Ratings'],['f','Reports'],['t','Tests'],['s','Students'],['std','Standards'],['b','Races']];
+const DATA_VIEWS = [['q','Questions'],['ss','Student site'],['p','Progress'],['r','Ratings'],['f','Reports'],['t','Tests'],['s','Students'],['std','Standards'],['tp','Topics'],['b','Races']];
 function renderData(){
   if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q';
   const v = S.ui.dview || 'q';
-  if (v === 't') renderDataTests(); else if (v === 'r') renderDataRatings(); else if (v === 'f') renderDataReports(); else if (v === 'p') renderDataProgress(); else if (v === 'ss') renderDataSite(); else if (v === 's') renderDataStudents(); else if (v === 'std') renderDataStandards(); else if (v === 'b') renderDataRaces(); else renderDataQuestions();
+  if (v === 't') renderDataTests(); else if (v === 'r') renderDataRatings(); else if (v === 'f') renderDataReports(); else if (v === 'p') renderDataProgress(); else if (v === 'ss') renderDataSite(); else if (v === 's') renderDataStudents(); else if (v === 'std') renderDataStandards(); else if (v === 'tp') renderDataTopics(); else if (v === 'b') renderDataRaces(); else renderDataQuestions();
   const has = {r:() => heatURL() || S.bank.some(q => heatInfo(q).n), p:() => !!heatURL(), f:() => !!heatURL() || flagOpen().length > 0, b:() => gmList().some(g => g.mode === 'bus' && (g.races || []).length)};
   // Every view stays in the rail (recognition over recall), in two groups; a view with nothing in it yet is shown dimmed
   const lab = Object.fromEntries(DATA_VIEWS), btn = k => { const n = k === 'f' ? flagOpen().length : 0, empty = has[k] && k !== v && !has[k](); return `<button data-act="data-view" data-v="${k}" aria-pressed="${v === k}"${k === 't' ? ' class="adv"' : empty ? ' class="dv-empty" title="Nothing here yet"' : ''}${n ? ` aria-label="${lab[k]}, ${n} open"` : ''}>${lab[k]}${n ? `<span class="seg-n" aria-hidden="true">${n}</span>` : ''}</button>`; };
-  $('#data-side').insertAdjacentHTML('afterbegin', `<nav class="dv-rail" aria-label="Data views">${[['Tests and students', ['q', 't', 's', 'std']], ['Student site', ['ss', 'p', 'r', 'f', 'b']]].map(([h, ks]) => `<div class="dv-gh">${h}</div><div class="seg dv-seg" role="group" aria-label="${h}">${ks.map(btn).join('')}</div>`).join('')}</nav>`);
+  $('#data-side').insertAdjacentHTML('afterbegin', `<nav class="dv-rail" aria-label="Data views">${[['Tests and students', ['q', 't', 's', 'std', 'tp']], ['Student site', ['ss', 'p', 'r', 'f', 'b']]].map(([h, ks]) => `<div class="dv-gh">${h}</div><div class="seg dv-seg" role="group" aria-label="${h}">${ks.map(btn).join('')}</div>`).join('')}</nav>`);
 }
 const rpbChip = x => `<span class="stat ${x < 0.15 ? 'lo' : x >= 0.25 ? 'hi' : ''}" title="How well this question separates students who did well on the rest of the test from those who did not (−1 to 1)">${x < 0 ? 'Check key' : x < 0.15 ? 'Weak' : x < 0.25 ? 'OK' : 'Strong'} ${x.toFixed(2)}</span>`;
 function renderDataQuestions(){
