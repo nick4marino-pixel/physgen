@@ -26291,6 +26291,7 @@ Object.assign(ACT, {
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Focus timer for students', x:'The study hub has a Focus timer: students set a goal, focus for 10, 15 or 25 minutes, then take a short break (every 4th break is longer). After each round they say whether they reached the goal and what got in the way. The timer keeps running while they practice, and My habits shows their focus rounds for the week. Everything stays on the student’s device.'},
   {d:'2026-12-06', t:'Colleagues can get their own sign-in', x:'A teacher new to EZA Physics can now get a sign-in code without anyone making one: on the sign-in page, Get my own sign-in code walks them through making their own Google Sheet, which keeps their work and their students’ ratings. You can still invite colleagues from the cloud button at the top.'},
   {d:'2026-12-06', t:'Formatting in daily plans', x:'Lesson plans → Daily plan: bold, italics, underline, bulleted and numbered lists, from the buttons or Ctrl+B, Ctrl+I, Ctrl+U. Formatting pasted from Google Docs stays. The week grid shows it as **bold**, *italics*, __underline__ and - lists, and both printouts show the formatting.'},
   {d:'2026-12-06', t:'Unit files and reusing standards', x:'Lesson plans: + File → “Every day of the unit” puts a file such as a textbook chapter on every day of a unit (right-click to hide it on one day). Standards have Reuse (standards you have used before) and Whole unit (this day’s standards on every day of the unit).'},
@@ -27955,6 +27956,7 @@ const HUB_MS = [
     ['less', 'Used less help on a topic', 'Doing more of the thinking yourself gets you ready for the test.', 'On a later day, get problems in a topic right with fewer help steps.'],
     ['nm10', 'Named your mistake 10 times', 'Naming a mistake helps you catch it next time.', 'After a miss, tap what kind of mistake it was.'],
     ['pt1', 'Guessed your practice test score within 1', 'Knowing what you know shows you what to study next.', 'Guess your score before a practice test, answer at least 3, and get at least 1 right.'],
+    ['focus', 'Did 2 focus rounds in one day', 'Short, focused rounds with real breaks get more done than one long, distracted stretch.', 'Use the focus timer for two rounds of 10 minutes or more in one day.'],
     ['early', 'Finished an assigned set early', 'Finishing before the last day leaves time to review.', 'Finish an assigned set before the day it’s due.']];
 // A study hub record's signature (classRun signs each save with it; the teacher's Student site view checks handed-in progress files with it).
 // sid is the class id (with "pv" in front for a preview). Parts are only signed once they exist, so older records still check.
@@ -27962,7 +27964,7 @@ function hubSig(sid, o){
   const has = x => !!x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).length > 0;
   const plAny = Array.isArray(o.pl) && o.pl.length > 0 || has(o.ms) || has(o.pq), acAny = has(o.ac), rvAny = [o.rv, o.tr, o.mk].some(x => Array.isArray(x) && x.length);
   const snAny = has(o.sn), ptAny = Array.isArray(o.pt) && o.pt.length > 0 || has(o.sg);
-  return pgCertCode(sid, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny || o.rd ? [snAny ? o.sn : {}, o.rd || null] : []).concat(ptAny ? [o.pt || [], o.sg || {}] : []).concat(acAny ? [o.ac] : []).concat(plAny ? [o.pl || [], o.ms || {}, o.pq || {}] : [])), 0);
+  return pgCertCode(sid, 'hub', JSON.stringify([o.per || '', o.name || '', o.att || [], o.wu || [], o.wuDay || '', o.last || '', o.perLog || []].concat(Array.isArray(o.ex) && o.ex.length ? [o.ex] : []).concat(rvAny ? [o.rv || [], o.tr || [], o.mk || []] : []).concat(snAny || o.rd ? [snAny ? o.sn : {}, o.rd || null] : []).concat(ptAny ? [o.pt || [], o.sg || {}] : []).concat(acAny ? [o.ac] : []).concat(plAny ? [o.pl || [], o.ms || {}, o.pq || {}] : []).concat(Array.isArray(o.fc) && o.fc.length ? [o.fc] : [])), 0);
 }
 function classRun(m, root){
   if (m && m.sy) symStyleSet(m.sy);   // the teacher's force symbols (Settings → Symbols)
@@ -28005,11 +28007,11 @@ function classRun(m, root){
   const sigH = o => hubSig(SID, o);
   let H, note = '';
   function load(){ try { const o = JSON.parse(localStorage.getItem(HKEY) || '{}'); if (o && o.sig && o.sig !== sigH(o)){ note = 'Your saved study record was changed outside this page, so it was reset.'; return {per:o.per, name:o.name, perLog:o.perLog}; } return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
-  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex', 'rv', 'tr', 'mk', 'pt', 'pl'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); ['sn', 'sg', 'ac', 'ms', 'pq'].forEach(k => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); return o; };
+  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex', 'rv', 'tr', 'mk', 'pt', 'pl', 'fc'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); ['sn', 'sg', 'ac', 'ms', 'pq'].forEach(k => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); return o; };
   // Read the record again before each change, so two tabs of the hub never write over each other's work
   const fresh = () => { H = norm(load()); return H; };
   fresh();
-  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.ex = H.ex.slice(-500); H.pt = H.pt.slice(-30); H.pl = H.pl.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-PL_MAX); if (Array.isArray(H.pq.sn)) H.pq.sn = H.pq.sn.slice(-20); rvPrune(); msCheck(); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
+  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.ex = H.ex.slice(-500); H.pt = H.pt.slice(-30); H.fc = H.fc.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-300); H.pl = H.pl.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-PL_MAX); if (Array.isArray(H.pq.sn)) H.pq.sn = H.pq.sn.slice(-20); rvPrune(); msCheck(); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
   const logPer = p => { if (p) H.perLog.push({p:String(p).slice(0, 24), d:now()}); };
   const pst = code => { try { return JSON.parse(localStorage.getItem(SETK + code) || '{}') || {}; } catch { return {}; } };
   // Results: a question counts as done once it was right (first try or later) anywhere in the hub
@@ -28288,7 +28290,7 @@ function classRun(m, root){
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     const groups = units.map(u => ({u, ts:u.topics.filter(isOpen)})).filter(x => x.ts.length);
     return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? '<div class="pr-sm"><button class="pr-link" data-h="per">Change my period</button></div>' : '') + msNewHTML() + plHTML() + foHTML() + asCardHTML() + warm
-      + `<nav class="hb-tiles" aria-label="Study tools">${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems for everyone, with roles') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
+      + `<nav class="hb-tiles" aria-label="Study tools">${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems for everyone, with roles') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
       + `<section class="pr-card" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${unitTools(g.u, units.indexOf(g.u))}${g.ts.map(topicRow).join('')}</div>`).join('') + (groups.some(g => ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`
       + habitsHTML(false) + foot();
   }
@@ -28303,6 +28305,7 @@ function classRun(m, root){
   // ---- How to study: plain tips, each with the hub tool that does it ----
   const TIPS = [
     ['Plan, then look back', 'Take 10 seconds to pick what you’ll work on and for how long. At the end, say how it went and what you’ll do next time.', 'plan', 'Plan a session'],
+    ['Focus in short rounds', 'Set a goal, put your phone away, and work on just that until the timer rings. Then take a real 5-minute break. After each round, check: did you reach your goal?', 'fc', 'Start the focus timer'],
     ['Test yourself first', 'Before you reread notes, try to answer from memory. The effort of remembering is what makes it stick.', 'warm', 'Start a warm-up'],
     ['Space it out', 'Three 15-minute sessions on different days beat one 45-minute cram. Come back to a topic a few days later.', 'habits', 'See your study habits'],
     ['Mix your topics', 'Practice problems from different topics together. Then you learn to pick the right idea, like on a test.', 'mix', 'Mixed practice'],
@@ -28691,7 +28694,7 @@ function classRun(m, root){
     const E = st.E;
     if (st.k === 'on'){ const left = Math.ceil(((E.p || E.d) + plMin(E.m) * 60e3 - now()) / 60e3);
       return `<section class="pr-card hb-plan hb-plon" aria-label="Your plan"><p class="m0"><b>Your plan:</b> ${esc(E.fl || plLabel(E.f))} · ${plMin(E.m)} min. <span class="pr-sm">${left > 0 ? `About ${plural(left, 'minute')} left.` : 'Time’s up.'}</span></p>
-        <div class="pr-acts">${E.f !== 'own' && plValid(E.f) ? '<button type="button" class="pr-btn pr-go" data-h="plgo2">Go to it</button>' : ''}<button type="button" class="pr-btn" data-h="pldone">Done for now</button></div></section>`; }
+        <div class="pr-acts">${E.f !== 'own' && plValid(E.f) ? '<button type="button" class="pr-btn pr-go" data-h="plgo2">Go to it</button>' : ''}${fcGet() ? '' : '<button type="button" class="pr-btn" data-h="fc">Use the focus timer</button>'}<button type="button" class="pr-btn" data-h="pldone">Done for now</button></div></section>`; }
     if (st.k === 'look') return `<section class="pr-card hb-plan hb-plon" aria-label="Look back"><p class="m0">Done studying for now? <button type="button" class="pr-link" data-h="pldone">Look back in 10 seconds</button></p></section>`;
     if (st.k === 'rf2'){ const N = plNext();
       return `<section class="pr-card hb-plan" aria-labelledby="hb-plh"><h2 class="hb-h2" id="hb-plh" tabindex="-1">What will you do next time?</h2><p class="pr-sm m0">Saved: “${esc(plOL(E, E.rf.o))}”. Pick one or write your own. You’ll see it when you come back.</p>
@@ -28721,6 +28724,7 @@ function classRun(m, root){
     g.less = Object.values(byT).some(T => { const ks = Object.keys(T).map(Number).sort((a, b) => a - b).filter(k => T[k].length >= 2); if (ks.length < 2) return false; const a0 = avgL(T[ks[0]]); return a0 >= 1 && ks.slice(1).some(k => T[k].filter(a => a.r === 'f' || a.r === 'r').length >= 2 && T[k].every(a => a.r === 'f' || a.r === 'r') && avgL(T[k]) <= a0 - 1); });
     g.early = AS.some(a => { const R = H.ac[a.id]; if (!R || !(+R.d > 0)) return false; const due = asDue(a, R.p); if (!due) return false; return dnum(R.d) < dnum(due.getTime()) - (due.getHours() < 12 ? 1 : 0); });
     g.plan = H.pl.some(E => E && E.f && !E.sk && E.w && E.rf && E.rf.o);
+    const fd = {}; g.focus = H.fc.some(r => r && +r.m >= 10 && (fd[dnum(r.d)] = (fd[dnum(r.d)] || 0) + 1) >= 2);
     return g;
   }
   function msCheck(){ const g = msHas(); MS.forEach(([k]) => { if (g[k] && !(+H.ms[k] > 0)) H.ms[k] = now(); }); }
@@ -28739,8 +28743,17 @@ function classRun(m, root){
       <p class="m0">Habits you’ve built, not scores. Each one is a way of studying that works. Only you see this page.</p>
       ${got.length ? `<ul class="hb-msl">${got.map(([k, t, w]) => `<li class="hb-hab on" data-ms="${k}"><span class="hb-ic" aria-hidden="true">✓</span><span class="hb-tn"><b>${esc(t)}</b><small>${esc(w)} · ${esc(dshow(dnum(H.ms[k])))}</small></span></li>`).join('')}</ul>` : '<p class="m0">None yet. They come from how you study, like coming back to a topic on another day.</p>'}
       ${todo.length ? `<h3 class="hb-uh">Still ahead</h3><ul class="hb-msl">${todo.map(([k, t, w, how]) => `<li class="hb-hab" data-ms0="${k}"><span class="hb-ic" aria-hidden="true">○</span><span class="hb-tn"><b>${esc(t)}</b><small>${esc(how)} ${esc(w)}</small></span></li>`).join('')}</ul>` : ''}
+      ${fcWeekHTML()}
       ${S.length ? `<h3 class="hb-uh">My recent plans</h3><ul class="hb-msl">${S.map(row).join('')}</ul>` : ''}
       <p class="pr-sm m0">There are no streaks to lose. Any day you study counts. <button type="button" class="pr-link" data-h="${H.pq.off ? 'plon' : 'ploff'}">${H.pq.off ? 'Ask me to plan at the start' : 'Don’t ask me to plan at the start'}</button></p></main>` + foot();
+  }
+  // My habits: this week's focus rounds, and what got in the way most
+  function fcWeekHTML(){
+    const R = H.fc.filter(r => r && now() - r.d < 7 * DAY); if (!R.length) return '';
+    const mins = R.reduce((a, r) => a + (+r.m || 0), 0), said = R.filter(r => r.o === 'y' || r.o === 's' || r.o === 'n'), hit = said.filter(r => r.o === 'y').length;
+    const X = {}; R.forEach(r => { if (r.x && r.x !== 'none') X[r.x] = (X[r.x] || 0) + 1; }); const top = Object.keys(X).sort((a, b) => X[b] - X[a])[0];
+    const XL = {phone:'your phone', tabs:'other tabs or videos', people:'people around you', stuck:'getting stuck', tired:'being tired'};
+    return `<h3 class="hb-uh">My focus rounds this week</h3><p class="m0 hb-fcwk">${plural(R.length, 'round')}, ${plural(mins, 'minute')} of focused work${said.length ? `. You reached your goal in ${hit} of ${said.length}` : ''}.${top && XL[top] ? ` What got in the way most: ${XL[top]}.` : ''}</p>`;
   }
   // go to what the plan points to
   function plGo(k){ k = String(k || ''); const t = k.split(':')[0], v = k.slice(k.indexOf(':') + 1);
@@ -28774,6 +28787,149 @@ function classRun(m, root){
     if (h === 'myhabits'){ msFresh = []; view = 'myhabits'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } return true; }
     return false;
   }
+  // ---- Focus timer: focus rounds with short breaks (the Pomodoro method), a goal for each round, and a quick look back after it ----
+  // The running timer lives in its own key (FCK), so its ticking never rewrites the signed record, and it keeps going while the student
+  // practices, opens another tab or reloads. Each finished round goes in H.fc: {d start, m minutes, o reached the goal (y, s, n), x what got
+  // in the way}. The panel sits outside root (fixed, bottom right), so it stays on screen through every hub view. Nothing is sent anywhere.
+  // T (the timer): {ph focus|rf (round done)|break|next (break over)|sum (done for now), m round minutes, g goal, s phase start, e phase end,
+  //   pz ms left while paused, n rounds done this sitting, snd ring at the end}
+  const FCK = 'physgen-hubfc-' + SID, FC_MIN = [10, 15, 25], FC_LONG = 4;
+  const FC_O = {y:'Yes', s:'Partly', n:'Not yet'};
+  const FC_X = {none:'Nothing', phone:'My phone', tabs:'Other tabs or videos', people:'People around me', stuck:'I got stuck', tired:'I was tired'};
+  const FC_FIX = {phone:'Before you start, put your phone in another room or out of reach.', tabs:'Before you start, close every tab you don’t need.', people:'Try a quieter spot, or tell people you’re busy until the timer rings.', stuck:'When you get stuck, open one help step, then try again on your own.', tired:'Try a shorter round, or study earlier in the day.'};
+  const fcMin = m => FC_MIN.includes(+m) ? +m : 25;
+  const fcBrk = (m, n) => n > 0 && n % FC_LONG === 0 ? (m >= 25 ? 15 : m >= 15 ? 10 : 5) : (m >= 25 ? 5 : m >= 15 ? 3 : 2);   // every 4th break is longer
+  let fcEl = null, fcOpen = false, fcTick = null, fcAC = null, fcNodes = [], fcPick = {m:null, o:'', x:''}, fcTitle = '';
+  function fcGet(){
+    let T = null; try { T = JSON.parse(localStorage.getItem(FCK) || 'null'); } catch {}
+    if (!T || typeof T !== 'object' || !/^(focus|rf|break|next|sum)$/.test(T.ph) || !(+T.e > 0)) return null;
+    T.m = fcMin(T.m); T.n = Math.max(0, Math.min(99, Math.round(+T.n || 0))); T.g = String(T.g || '').slice(0, 80); T.pz = Math.max(0, +T.pz || 0);
+    // left for hours (the Chromebook slept, or they went home): start fresh next time
+    if (!T.pz && now() - T.e > 3 * 3600e3){ fcClear(); return null; }
+    return T;
+  }
+  const fcPut = T => { try { localStorage.setItem(FCK, JSON.stringify(T)); } catch {} };
+  function fcClear(){ try { localStorage.removeItem(FCK); } catch {} }
+  const fcRun = T => !!T && (T.ph === 'focus' || T.ph === 'break');
+  const fcLeft = T => T.pz ? T.pz : Math.max(0, T.e - now());
+  // the ring: a few soft notes, scheduled on the audio clock so it rings on time even when this tab is in the background
+  function fcAudio(){ try { if (!fcAC){ const A = window.AudioContext || window.webkitAudioContext; if (A) fcAC = new A(); } if (fcAC && fcAC.state === 'suspended') fcAC.resume(); } catch { fcAC = null; } return fcAC; }
+  function fcHush(){ fcNodes.forEach(o => { try { o.stop(); } catch {} }); fcNodes = []; }
+  function fcRing(T, inMs){
+    fcHush(); if (!T || !T.snd) return; const ac = fcAudio(); if (!ac) return;
+    const t0 = ac.currentTime + Math.max(0, inMs) / 1000, notes = T.ph === 'focus' ? [784, 988, 1175] : [1175, 988];
+    try { notes.forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = t0 + i * .32; o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.18, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + .9);
+      o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 1); fcNodes.push(o); }); } catch {}
+  }
+  function fcRecord(T, mins){ fresh(); H.fc.push({d:T.s, m:Math.max(1, Math.min(60, Math.round(mins))), o:'', x:''}); save(); }
+  function fcAnswer(T){ fresh(); const r = H.fc.filter(x => x && x.d === T.s).pop(); if (r){ if (FC_O[fcPick.o]) r.o = fcPick.o; if (FC_X[fcPick.x]) r.x = fcPick.x; } save(); }
+  // a phase ran out (or the round was ended early): ask how the round went, or say the break is over
+  function fcEnd(T, early){
+    if (T.ph === 'focus'){ const mins = early ? (T.m * 60e3 - fcLeft(T)) / 60e3 : T.m;
+      if (early && mins < 1){ fcClear(); fcOpen = true; fcDraw(); return; }   // under a minute: nothing to look back on
+      fcRecord(T, mins); Object.assign(T, {ph:'rf', n:T.n + 1, e:now(), pz:0}); fcPick.o = ''; fcPick.x = ''; }
+    else Object.assign(T, {ph:'next', e:now(), pz:0});
+    if (early) fcHush(); else if (!fcNodes.length) fcRing(Object.assign({}, T, {ph:T.ph === 'rf' ? 'focus' : 'break'}), 0);
+    fcPut(T); fcOpen = true; fcDraw(); fcFocus();
+  }
+  function fcStart(T0, g, m){
+    const T = {ph:'focus', m:fcMin(m), g:String(g || '').replace(/\s+/g, ' ').trim().slice(0, 80), s:now(), pz:0, n:T0 ? T0.n : 0, snd:T0 ? T0.snd : 1};
+    T.s0 = T0 && T0.s0 || T.s;   // when this sitting started (for "Done for now")
+    const snd = fcEl && fcEl.querySelector('#hb-fcs'); if (snd) T.snd = snd.checked ? 1 : 0;
+    T.e = T.s + T.m * 60e3; fcPut(T); fresh(); H.pq.fm = T.m; save(); fcAudio(); fcRing(T, T.e - now()); fcOpen = false; fcDraw(); fcFocus();
+  }
+  function fcBreak(T){ fcAnswer(T); const b = fcBrk(T.m, T.n); Object.assign(T, {ph:'break', b, s:now(), e:now() + b * 60e3, pz:0}); fcPut(T); fcAudio(); fcRing(T, b * 60e3); fcOpen = false; fcDraw(); fcFocus(); }
+  // the goal to suggest: the session's plan, else what they set last
+  function fcGoal(){ const E = plLast(); if (E && !E.c && E.f && E.f !== 'own') return E.fl || plLabel(E.f); return ''; }
+  const fcChips = (g, O, cur) => `<div class="pr-chips" role="group" data-g="${g}">${Object.keys(O).map(k => `<button type="button" class="pr-chip" data-fc="${g}" data-v="${k}" aria-pressed="${cur === k}">${esc(O[k])}</button>`).join('')}</div>`;
+  const fcClockH = T => `<p class="hb-fcbig" role="timer" aria-live="off"><b data-fc-clock>${clock(fcLeft(T) / 1000)}</b> <span class="pr-sm">${T.pz ? 'paused' : 'left'}</span></p>`;
+  function fcPanel(T){
+    const x = `<button type="button" class="hb-fcx" data-fc="${fcRun(T) ? 'hide' : 'close'}" aria-label="${fcRun(T) ? 'Make the timer small' : 'Close'}">${fcRun(T) ? '–' : '✕'}</button>`;
+    if (!T){ const m = fcPick.m || fcMin(H.pq.fm), g = fcGoal();
+      return `<div class="hb-fchd"><h2 class="hb-h2" id="hb-fch" tabindex="-1">Focus timer</h2>${x}</div>
+        <p class="m0">Work on one thing until the timer rings, then take a short break. A few focused rounds get more done than a long, distracted hour.</p>
+        <label for="hb-fcg"><b>Goal for this round</b></label><input class="pr-in" id="hb-fcg" maxlength="80" autocomplete="off" placeholder="Like: finish 3 energy problems" value="${esc(g)}">
+        <fieldset class="hb-fs"><legend><b>Focus for</b></legend><div class="pr-chips" data-g="fcm">${FC_MIN.map(n => `<button type="button" class="pr-chip" data-fc="fcm" data-v="${n}" aria-pressed="${m === n}">${n} min</button>`).join('')}</div></fieldset>
+        <p class="pr-sm m0" data-fc-brk>Then a ${fcBrk(m, 1)}-minute break. Every ${FC_LONG}th break is longer.</p>
+        <label class="hb-tog"><input type="checkbox" id="hb-fcs" checked> <span>Ring when time’s up</span></label>
+        <p class="pr-sm m0 hb-fctip"><b>Before you start:</b> put your phone away and close tabs you don’t need.</p>
+        <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-fc="start">Start focusing</button></div>`; }
+    const goal = T.g ? `<p class="m0 hb-fcgoal">Goal: <b>${esc(T.g)}</b></p>` : '';
+    if (T.ph === 'focus') return `<div class="hb-fchd"><h2 class="hb-h2" id="hb-fch" tabindex="-1">Round ${T.n + 1}: focus</h2>${x}</div>${fcClockH(T)}${goal}
+        <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-fc="pause">${T.pz ? 'Keep going' : 'Pause'}</button><button type="button" class="pr-btn" data-fc="endnow">End this round</button><button type="button" class="pr-btn" data-fc="stop">Stop the timer</button></div>`;
+    if (T.ph === 'break') return `<div class="hb-fchd"><h2 class="hb-h2" id="hb-fch" tabindex="-1">Break time</h2>${x}</div>${fcClockH(T)}
+        <p class="m0">Stand up, stretch and get some water. Look at something far away. Staying off your phone lets your brain really rest.</p>
+        <div class="pr-acts"><button type="button" class="pr-btn" data-fc="pause">${T.pz ? 'Keep going' : 'Pause'}</button><button type="button" class="pr-btn" data-fc="skipbrk">End the break</button><button type="button" class="pr-btn" data-fc="stop">Stop the timer</button></div>`;
+    if (T.ph === 'rf') return `<div class="hb-fchd"><h2 class="hb-h2" id="hb-fch" tabindex="-1">Round ${T.n} done. Nice work!</h2></div>
+        <fieldset class="hb-fs"><legend><b>${T.g ? `Did you reach your goal: “${esc(T.g)}”?` : 'Did you get done what you wanted?'}</b></legend>${fcChips('fco', FC_O, fcPick.o)}</fieldset>
+        <fieldset class="hb-fs"><legend><b>What got in the way?</b> <span class="pr-sm">(optional)</span></legend>${fcChips('fcx', FC_X, fcPick.x)}</fieldset>
+        <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-fc="brk">Start my ${fcBrk(T.m, T.n)}-minute break</button><button type="button" class="pr-btn" data-fc="done">Done for now</button></div>`;
+    if (T.ph === 'next') return `<div class="hb-fchd"><h2 class="hb-h2" id="hb-fch" tabindex="-1">Break’s over</h2></div>
+        <p class="m0">Ready for round ${T.n + 1}? Keep your goal or set a new one.</p>
+        <label for="hb-fcg"><b>Goal for this round</b></label><input class="pr-in" id="hb-fcg" maxlength="80" autocomplete="off" placeholder="Like: fix 2 missed problems" value="${esc(T.g)}">
+        <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-fc="again">Start round ${T.n + 1}</button><button type="button" class="pr-btn" data-fc="done">Done for now</button></div>`;
+    // done for now: what this sitting added up to, and one thing to try next time
+    const R = H.fc.filter(r => r && r.d >= (T.s0 || 0)), mins = R.reduce((a, r) => a + (+r.m || 0), 0), hit = R.filter(r => r.o === 'y').length, said = R.filter(r => FC_O[r.o]).length;
+    const X = {}; R.forEach(r => { if (FC_FIX[r.x]) X[r.x] = (X[r.x] || 0) + 1; }); const top = Object.keys(X).sort((a, b) => X[b] - X[a])[0];
+    const st = plState(), look = st && (st.k === 'look' || st.k === 'on') && plWork(st.E);
+    return `<div class="hb-fchd"><h2 class="hb-h2" id="hb-fch" tabindex="-1">Done for now</h2></div>
+      <p class="m0">You focused for <b>${plural(R.length, 'round')}</b> (${plural(mins, 'minute')})${said ? ` and reached your goal in <b>${hit} of ${said}</b>` : ''}.</p>
+      ${top ? `<p class="m0 hb-fctip"><b>Next time:</b> ${esc(FC_FIX[top])}</p>` : R.length ? '<p class="pr-sm m0">Coming back for another round on a different day helps it stick.</p>' : ''}
+      <div class="pr-acts">${look ? '<button type="button" class="pr-btn pr-go" data-fc="look">Look back on this session</button>' : ''}<button type="button" class="pr-btn${look ? '' : ' pr-go'}" data-fc="ok">OK</button></div>`;
+  }
+  function fcDraw(){
+    if (!root.isConnected){ fcGone(); return; }
+    const T = fcGet(), shut = !PV && closedNow();
+    if (!fcEl || !fcEl.isConnected){ fcEl = document.createElement('div'); fcEl.className = 'hb-fc'; fcEl.setAttribute('role', 'region'); fcEl.setAttribute('aria-label', 'Focus timer');
+      fcEl.addEventListener('click', e => { const b = e.target.closest('[data-fc]'); if (b) fcAct(b.dataset.fc, b); });
+      fcEl.addEventListener('keydown', e => { if (e.key === 'Escape' && fcOpen){ e.stopPropagation(); fcAct(fcRun(fcGet()) ? 'hide' : 'close', null); } }); document.body.appendChild(fcEl); }
+    if (T && !fcRun(T)) fcOpen = true;   // a round or break that ended always shows its question
+    const show = !shut && (T || fcOpen);
+    fcEl.hidden = !show; document.body.classList.toggle('hb-fcpad', !!show);
+    if (!show){ fcEl.innerHTML = ''; fcTitleSet(null); return fcTickSet(T); }
+    fcEl.className = 'hb-fc' + (fcOpen ? ' open' : '') + (T && T.ph === 'break' ? ' ph-break' : '');
+    fcEl.innerHTML = fcOpen ? `<div class="pr-card hb-fcp">${fcPanel(T)}</div>`
+      : `<div class="hb-fcpill"><button type="button" class="hb-fcopen" data-fc="open" aria-expanded="false"><span class="hb-fcdot" aria-hidden="true"></span><span>${T.ph === 'focus' ? 'Focus' : 'Break'}</span> <b data-fc-clock>${clock(fcLeft(T) / 1000)}</b>${T.pz ? ' <span class="pr-sm">paused</span>' : ''}</button><button type="button" class="hb-fcb" data-fc="pause" aria-label="${T.pz ? 'Keep going' : 'Pause'}">${T.pz ? '▶' : '❚❚'}</button></div>`;
+    fcTitleSet(T); fcTickSet(T);
+  }
+  // the tab's title shows the time left, so it can be seen from another tab
+  function fcTitleSet(T){ const base = fcTitle || document.title.replace(/^\d+:\d\d (Focus|Break) · /, ''); if (!fcTitle) fcTitle = base;
+    document.title = fcRun(T) ? `${clock(fcLeft(T) / 1000)} ${T.ph === 'focus' ? 'Focus' : 'Break'} · ${base}` : base; }
+  function fcTickSet(T){
+    if (fcTick){ clearInterval(fcTick); fcTick = null; } if (!fcRun(T) || T.pz) return;
+    fcTick = setInterval(() => { if (!root.isConnected) return fcGone(); const T2 = fcGet(); if (!fcRun(T2) || T2.pz){ fcDraw(); return; }
+      if (now() >= T2.e) return fcEnd(T2, false);
+      if (fcEl) fcEl.querySelectorAll('[data-fc-clock]').forEach(c => { c.textContent = clock(fcLeft(T2) / 1000); }); fcTitleSet(T2); }, 1000);
+  }
+  function fcGone(){ if (fcTick) clearInterval(fcTick); fcTick = null; fcHush(); if (fcEl) fcEl.remove(); fcEl = null; document.body.classList.remove('hb-fcpad'); if (fcTitle) document.title = fcTitle; }
+  function fcFocus(){ if (!fcEl) return; const t = fcOpen ? (fcEl.querySelector('#hb-fch')) : fcEl.querySelector('.hb-fcopen'); if (t) t.focus({preventScroll:true}); }
+  // open the panel (the hub's Focus timer tile and tip, and the plan card)
+  function fcShow(){ fcOpen = true; fcPick.m = null; fcDraw(); fcFocus(); }
+  function fcAct(a, b){
+    const v = b && b.dataset.v || '', T = fcGet();
+    if (a === 'fcm' || a === 'fco' || a === 'fcx'){ const k = a === 'fcm' ? 'm' : a === 'fco' ? 'o' : 'x'; fcPick[k] = a === 'fcm' ? +v : fcPick[k] === v ? '' : v;
+      fcEl.querySelectorAll(`[data-fc="${a}"]`).forEach(x => x.setAttribute('aria-pressed', String(a === 'fcm' ? x === b : x.dataset.v === fcPick[k])));
+      if (a === 'fcm'){ const p = fcEl.querySelector('[data-fc-brk]'); if (p) p.textContent = `Then a ${fcBrk(+v, 1)}-minute break. Every ${FC_LONG}th break is longer.`; } return; }
+    if (a === 'open'){ fcOpen = true; fcDraw(); fcFocus(); return; }
+    if (a === 'hide'){ fcOpen = false; fcDraw(); fcFocus(); return; }
+    if (a === 'close'){ fcOpen = false; if (T && T.ph === 'sum') fcClear(); fcDraw(); const t = document.querySelector('.hb-tile[data-h=fc]'); if (t) t.focus(); return; }
+    if (a === 'start'){ const g = (fcEl.querySelector('#hb-fcg') || {}).value || ''; fcStart(null, g, fcPick.m || fcMin(H.pq.fm)); return; }
+    if (!T){ fcDraw(); return; }
+    if (a === 'pause'){ if (!fcRun(T)) return; if (T.pz){ T.e = now() + T.pz; T.pz = 0; fcAudio(); fcRing(T, T.e - now()); } else { T.pz = Math.max(1000, T.e - now()); fcHush(); } fcPut(T); const was = fcOpen; fcDraw(); if (was){ const p = fcEl.querySelector('[data-fc=pause]'); if (p) p.focus(); } else { const p = fcEl.querySelector('.hb-fcb'); if (p) p.focus(); } return; }
+    if (a === 'endnow' && T.ph === 'focus') return fcEnd(T, true);
+    if (a === 'skipbrk' && T.ph === 'break') return fcEnd(T, true);
+    if (a === 'stop'){ fcHush(); if (T.ph === 'focus' && T.m * 60e3 - fcLeft(T) >= 60e3){ fcEnd(T, true); return; } if (T.n > 0){ Object.assign(T, {ph:'sum', e:now(), pz:0}); fcPut(T); } else fcClear(); fcOpen = !!fcGet(); fcDraw(); fcFocus(); return; }
+    if (a === 'brk' && T.ph === 'rf') return fcBreak(T);
+    if (a === 'again' && T.ph === 'next'){ const g = (fcEl.querySelector('#hb-fcg') || {}).value || ''; fcStart(T, g, T.m); return; }
+    if (a === 'done'){ if (T.ph === 'rf') fcAnswer(T); Object.assign(T, {ph:'sum', e:now(), pz:0}); fcPut(T); fcHush(); fcDraw(); fcFocus(); return; }
+    if (a === 'ok' || a === 'look'){ fcClear(); fcOpen = false; fcDraw();
+      if (a === 'look'){ sub = null; view = 'hub'; plRf = true; render(); window.scrollTo(0, 0); plFocusTop(); } else { const t = document.querySelector('.hb-tile[data-h=fc]'); if (t) t.focus(); } }
+  }
+  // the hub's tile: what the timer is doing now
+  const fcTileSub = () => { const T = fcGet(); return fcRun(T) ? `${T.ph === 'focus' ? 'Focusing' : 'On a break'} · ${clock(fcLeft(T) / 1000)} left` : `${fcMin(H.pq.fm)} min focus, then a break`; };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && fcEl && root.isConnected){ const T = fcGet(); if (fcRun(T) && !T.pz && now() >= T.e) fcEnd(T, false); } });
+  window.addEventListener('storage', e => { if (e.key === FCK && root.isConnected) fcDraw(); });   // another tab started or stopped it
   function ptOpen(ui){ const u = unitAt(ui); if (!u || !ptCan(u)){ view = 'hub'; render(); return; } ptU = ui; ptPred = null; ptCur = u.name; view = ptGet() ? 'ptrun' : 'pt'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
   function render(){
     if (view === 'run' && sub && sub.isConnected) return;
@@ -28850,6 +29006,7 @@ function classRun(m, root){
     const md = new Set(H.mk.map(x => x.d + '|' + x.q)); F.mk.forEach(x => { if (x && typeof x === 'object' && !md.has(x.d + '|' + x.q)) H.mk.push(x); }); H.mk.sort((a, b) => (a.d || 0) - (b.d || 0));
     // plans: one per session start; the copy that was looked back on wins. Milestones: the earliest. Plan settings stay this device's.
     F.pl.forEach(x => { if (!x || typeof x !== 'object' || !(+x.d > 0)) return; if (x.m != null) x.m = plMin(x.m); const i = H.pl.findIndex(y => y.d === x.d); if (i < 0) H.pl.push(x); else if (x.rf && !H.pl[i].rf || x.c && !H.pl[i].c) H.pl[i] = x; }); H.pl.sort((a, b) => a.d - b.d);
+    const fcd = new Set(H.fc.map(x => x && x.d)); F.fc.forEach(x => { if (x && typeof x === 'object' && +x.d > 0 && !fcd.has(x.d)) H.fc.push(x); }); H.fc.sort((a, b) => a.d - b.d);
     Object.keys(F.ms).forEach(k => { const t = +F.ms[k]; if (MS.some(x => x[0] === k) && t > 0 && (!(+H.ms[k] > 0) || t < H.ms[k])) H.ms[k] = t; });
     if (Array.isArray(F.pq.sn)) H.pq.sn = [...new Set((Array.isArray(H.pq.sn) ? H.pq.sn : []).concat(F.pq.sn.filter(k => MS.some(x => x[0] === k))))];
     if (!H.per && F.per) H.per = F.per; if (!H.name && F.name) H.name = F.name; if (F.wuDay && (!H.wuDay || F.wuDay > H.wuDay)) H.wuDay = F.wuDay; if (!H.last && F.last) H.last = F.last;
@@ -28908,6 +29065,7 @@ function classRun(m, root){
       if (t && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(() => say('Copied. Now paste it in Google Classroom.'), fb); else if (t) fb(); }
     else if (h === 'fx') practice('fx', b.dataset.q);
     else if (h === 'ft') practice('ft', b.dataset.t);
+    else if (h === 'fc') fcShow();
     else if (h === 'fohide'){ if (FO){ FO.x = 1; try { localStorage.setItem(WK, JSON.stringify(FO)); } catch {} } render(); const t = $('.hb-tile'); if (t) t.focus(); }
   });
   root._hub = () => ({H, save, fresh, msHas, plState, MS, plNext, plFocus, rvCount, rvBuild, dnum, ptPick, ptGet, mkInst, ptMark, sgOf, units, heatQ, ptCan, items, AS, FO, asProg, asCode});   // for tests
@@ -28917,6 +29075,7 @@ function classRun(m, root){
   // the test window can start or end while the page is open
   const tw = setInterval(() => { if (!root.isConnected){ clearInterval(tw); return; } if (view !== 'run'){ const c = !PV && closedNow(), shown = !!$('.hb-closed'); if (c !== shown) render(); } else if (view === 'run' && !PV && closedNow()){ view = 'hub'; sub = null; render(); } }, 30000);
   render();
+  if (fcGet()) fcDraw();   // a timer started earlier (before a reload, or in another tab) keeps going
 }
 // Videos and concept notes (pgVideoRowHTML, pgDialog, pgConceptHTML). Part of PRACTICE_CSS; the teacher's app adds PG_MEDIA_BASE too.
 const PG_MEDIA_CSS = `.pr-vids{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0}.pr-vids-l{font:600 13px Inter,system-ui,sans-serif;color:#4a5263;margin-right:2px}
@@ -29173,7 +29332,20 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-plan,.hb-msnew{margin-bottom:14px;display:grid;gap:10px;border-color:#b9cbff;background:#f6f9ff}.hb-plon{gap:6px;padding-block:10px}.hb-plon .pr-acts{margin:0}.hb-plon .pr-btn{padding:7px 12px;font-size:14px}
 .hb-plan .pr-chip{min-height:44px}.hb-plan .pr-link,.hb-myh .pr-link{display:inline-block;min-height:32px;padding:4px 2px}.hb-said{background:#fff;border:1px solid #d5e0fb;border-radius:10px;padding:6px 10px}.hb-plan .pr-in{max-width:420px}
 .hb-msnew{border-color:#cde9d6;background:#f4fbf6}.hb-hab{display:flex;gap:10px;align-items:center;border:1px solid #dfe5ef;border-radius:12px;padding:8px 12px;background:#fff}.hb-hab.on .hb-ic{background:#e6f6ec;color:#1c6b3a}.hb-hab small{display:block;line-height:1.4}
-.hb-myh{display:grid;gap:10px}.hb-myl{margin-bottom:6px}`;
+.hb-myh{display:grid;gap:10px}.hb-myl{margin-bottom:6px}
+.hb-fc{position:fixed;right:16px;bottom:16px;z-index:45;font-family:Inter,system-ui,sans-serif}.hb-fc[hidden]{display:none}.hb-fcpad{padding-bottom:76px}
+.hb-fcp{width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow-y:auto;gap:10px;padding:14px 16px;border-color:#b9cbff;box-shadow:0 8px 28px rgba(20,22,27,.18);zoom:1}
+.hb-fchd{display:flex;align-items:center;justify-content:space-between;gap:8px}.hb-fchd h2:focus{outline:none}
+.hb-fcx{flex:none;width:36px;height:36px;border-radius:10px;border:1px solid #dfe5ef;background:#fff;cursor:pointer;font:600 16px Inter,system-ui,sans-serif;color:#3b4252}.hb-fcx:hover{background:#f3f6fc}
+.hb-fcp .pr-chip{min-height:40px}.hb-fcp .pr-in{width:100%;box-sizing:border-box}.hb-fcp .pr-btn{padding:8px 13px;font-size:14px}
+.hb-fcbig{margin:0;display:flex;align-items:baseline;gap:8px}.hb-fcbig b{font:700 40px/1.1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.hb-fcgoal{background:#f6f9ff;border:1px solid #d5e0fb;border-radius:10px;padding:6px 10px;line-height:1.4}.hb-fctip{background:#fffaf0;border:1px solid #f1d27a;border-radius:10px;padding:6px 10px;line-height:1.4}
+.hb-fcpill{display:flex;align-items:center;background:#fff;border:1.5px solid #b9cbff;border-radius:99px;box-shadow:0 4px 16px rgba(20,22,27,.16);overflow:hidden}
+.hb-fcopen{display:flex;align-items:center;gap:8px;min-height:44px;padding:6px 10px 6px 14px;border:0;background:none;cursor:pointer;font:600 15px Inter,system-ui,sans-serif;color:#14161b}.hb-fcopen b{font-variant-numeric:tabular-nums;font-size:17px}
+.hb-fcb{min-width:44px;min-height:44px;border:0;border-left:1px solid #dfe5ef;background:none;cursor:pointer;font:600 13px Inter,system-ui,sans-serif;color:#1f3fb0}.hb-fcb:hover,.hb-fcopen:hover{background:#f3f6fc}
+.hb-fcopen:focus-visible,.hb-fcb:focus-visible,.hb-fcx:focus-visible{outline:3px solid #b9cbff;outline-offset:-3px}
+.hb-fcdot{width:10px;height:10px;border-radius:50%;background:#d4502a}.ph-break .hb-fcdot{background:#2f9e5b}.ph-break .hb-fcpill{border-color:#cde9d6}
+.hb-fcwk{line-height:1.45}`;
 /*STUDENT-END*/
 
 
