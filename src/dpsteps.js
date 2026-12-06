@@ -74,6 +74,28 @@ function dpItemsOf(d, f){
     return {t:p.n, m:p.sec ? Math.round(p.sec / 60) : old ? old.m : '', h:old ? old.h || '' : ''}; });
 }
 const dpStepsOf = d => dpItemsOf(d, 'struct');
+// A description without empty bullets or lines, and without a first line that only repeats the item's title
+// (plans moved over from one big Procedures box kept the title as the description's first line).
+function dpHClean(h, t){
+  h = String(h || ''); if (!h.trim() || typeof document === 'undefined') return h;
+  const box = document.createElement('div'); box.innerHTML = h;
+  const norm = v => String(v || '').replace(/[\u200b\u00a0]/g, ' ').replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+  const blank = el => !norm(el.textContent) && !el.querySelector('img,.rt-eq');
+  box.querySelectorAll('li,p,div').forEach(el => { if (blank(el)) el.remove(); });
+  box.querySelectorAll('ul,ol').forEach(el => { if (!el.children.length) el.remove(); });
+  const tt = norm(t);
+  if (tt){
+    // the first line: leading nodes up to the first <br> or block
+    const lead = []; let n = box.firstChild;
+    while (n && !(n.nodeType === 1 && /^(BR|UL|OL|P|DIV|LI)$/.test(n.nodeName))){ lead.push(n); n = n.nextSibling; }
+    const blk = !lead.some(x => norm(x.textContent)) && n && n.nodeType === 1 && /^(P|DIV)$/.test(n.nodeName) ? n : null;
+    if (lead.length && norm(lead.map(x => x.textContent).join('')) === tt){ lead.forEach(x => x.remove()); if (box.firstChild && box.firstChild.nodeName === 'BR') box.firstChild.remove(); }
+    else if (blk && norm(blk.textContent) === tt) blk.remove();
+  }
+  while (box.firstChild && (box.firstChild.nodeName === 'BR' || (box.firstChild.nodeType === 3 && !norm(box.firstChild.textContent)))) box.firstChild.remove();
+  while (box.lastChild && (box.lastChild.nodeName === 'BR' || (box.lastChild.nodeType === 3 && !norm(box.lastChild.textContent)))) box.lastChild.remove();
+  return box.innerHTML;
+}
 const dpHasTimed = d => !!d && DP_TIMED.some(f => (Array.isArray(d[dpItemsKey(f)]) && d[dpItemsKey(f)].length) || (f !== 'struct' && String(d[f] || '').trim()));
 // the day's plan with minutes, for the class timer and sub plans: anticipatory set, steps, closure
 function dpTimedText(d){
@@ -88,7 +110,7 @@ function dpStepRow(x, f){
     <input class="inp dp-st-t" value="${esc(x.t || '')}" placeholder="Title, ${esc(o.ph || '')}" aria-label="Title">
     ${o.min ? `<input class="inp dp-st-m" type="number" min="0" max="300" step="1" value="${esc(x.m === 0 ? '0' : x.m || '')}" aria-label="Minutes"><span class="help">min</span><span class="dp-clock help"></span>` : ''}
     <span class="dp-st-btns"><button type="button" class="btn sm" data-st="up" title="Move up" aria-label="Move up">↑</button><button type="button" class="btn sm" data-st="down" title="Move down" aria-label="Move down">↓</button><button type="button" class="btn sm" data-st="dup" title="Duplicate" aria-label="Duplicate">⧉</button><button type="button" class="btn sm" data-st="del" title="Remove" aria-label="Remove">✕</button></span></div>
-    <div class="inp rt-ed dp-st-h${String(x.h || '').trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Description" data-ph="${f === 'struct' ? 'What happens: what you do, what students do, questions to ask' : 'Description (optional)'}">${x.h || ''}</div></div>`;
+    <div class="inp rt-ed dp-st-h${dpHClean(x.h, x.t).trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Description" data-ph="${f === 'struct' ? 'What happens: what you do, what students do, questions to ask' : 'Description (optional)'}">${dpHClean(x.h, x.t)}</div></div>`;
 }
 // a section as a list: its label (with Reuse), the items, add buttons; the procedures also get the minutes bar
 function dpListHTML(d, s, f, label, shared, note){
@@ -160,11 +182,13 @@ function dpListPrint(b, s, f){
   if (o.min){
     let t = 0; for (const g of DP_TIMED){ if (g === f) break; t += dpItemsOf(d, g).reduce((a, x) => a + (+x.m || 0), 0); }
     const t0 = t, label = f === 'struct' ? 'Step' : 'Item';
-    return `<table class="dp-proc"><thead><tr><th style="width:6%">#</th><th>${label}</th><th style="width:13%">Minutes</th><th style="width:15%">From the start</th></tr></thead><tbody>${st.map((x, i) => { const m = +x.m || 0, from = m ? `${t}–${t + m}` : ''; t += m;
-      return `<tr><td>${i + 1}</td><td><b>${esc(x.t || label)}</b>${String(x.h || '').trim() ? `<div class="dp-proc-h">${x.h}</div>` : ''}</td><td>${m || ''}</td><td>${from}</td></tr>`; }).join('')}
+    const row = (x, i) => { const m = +x.m || 0, from = m ? `${t}–${t + m}` : ''; t += m; const h = dpHClean(x.h, x.t);
+      return `<tr><td>${i + 1}</td><td><b>${esc(x.t || label)}</b>${h.trim() ? `<div class="dp-proc-h">${h}</div>` : ''}</td><td>${m || ''}</td><td>${from}</td></tr>`; };
+    const body = st.slice(0, -1).map(row).join(''), last = row(st[st.length - 1], st.length - 1);
+    return `<table class="dp-proc"><thead class="dp-proc-hd"><tr><th style="width:6%">#</th><th>${label}</th><th style="width:13%">Minutes</th><th style="width:15%">From the start</th></tr></thead>${body ? `<tbody>${body}</tbody>` : ''}<tbody class="dp-proc-end">${last}
       ${t - t0 ? `<tr class="dp-proc-tot"><td></td><td>Total</td><td>${t - t0}</td><td>${f === 'close' ? `${t} of ${dpPeriod()}` : ''}</td></tr>` : ''}</tbody></table>`;
   }
-  return `<ol class="dp-items">${st.map(x => `<li><b>${esc(x.t || '')}</b>${String(x.h || '').trim() ? `<div class="dp-proc-h">${x.h}</div>` : ''}</li>`).join('')}</ol>`;
+  return `<ol class="dp-items">${st.map(x => { const h = dpHClean(x.h, x.t); return `<li><b>${esc(x.t || '')}</b>${h.trim() ? `<div class="dp-proc-h">${h}</div>` : ''}</li>`; }).join('')}</ol>`;
 }
 const dpStepsPrint = d => dpListPrint({days:{x:d}}, 'x', 'struct');
 

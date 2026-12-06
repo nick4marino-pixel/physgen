@@ -55,7 +55,7 @@ const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;bre
 .dp-b ul,.dp-b ol{margin:2px 0;padding-left:.3in}.dp-b ul{list-style:disc}.dp-b ol{list-style:decimal}.dp-b li{margin:1px 0}
 .dp-proc{width:100%;border-collapse:collapse;font-size:10.5pt}.dp-proc th,.dp-proc td{border:1px solid #000;padding:3px 6px;vertical-align:top;text-align:left}.dp-proc th{background:#eee}
 .dp-items{margin:2px 0;padding-left:.3in;list-style:decimal}.dp-items li{margin:2px 0}
-.dp-proc-h{margin-top:2px}.dp-proc-h ul,.dp-proc-h ol{margin:2px 0;padding-left:.25in}.dp-proc-h ul{list-style:disc}.dp-proc-h ol{list-style:decimal}.dp-proc-tot td{font-weight:700}`;
+.dp-proc-h{margin-top:2px}.dp-proc-h ul,.dp-proc-h ol{margin:2px 0;padding-left:.25in}.dp-proc-h ul{list-style:disc}.dp-proc-h ol{list-style:decimal}.dp-proc-tot td{font-weight:700}.dp-proc-hd{display:table-row-group}.dp-proc tr{break-inside:avoid;page-break-inside:avoid}.dp-proc-end{break-inside:avoid;page-break-inside:avoid}`;
 function dpPrint(k, days){
   if (!days.length){ toast('No school days to print', 'error'); return; }
   $('#page-style').textContent = '@page{size:letter portrait;margin:.6in}' + DP_CSS;
