@@ -1,7 +1,7 @@
 /* ---------- Diagram studio drawings (rendered with each version's numbers) ---------- */
 var DRAW_LIB = {}; // library drawings by id; the ui keeps this in sync
 const DRAW_TWO = ['line', 'spring', 'resistor', 'battery', 'capacitor', 'switch', 'dim', 'rope', 'ac', 'diode', 'mirror'];
-const DRAW_BOX = ['rect', 'ellipse', 'image', 'axes', 'cart', 'magnet', 'bfield', 'field'];
+const DRAW_BOX = ['rect', 'ellipse', 'image', 'axes', 'cart', 'magnet', 'bfield', 'field', 'meas'];
 const DRAW_R = ['dot', 'pulley', 'meter', 'bulb', 'charge', 'arc', 'wire', 'gnd'];
 const DRAW_MAG = ['magnet', 'bfield', 'wire', 'gnd', 'ac', 'diode', 'mirror'];
 const DRAW_INK = '#1e293b';
@@ -93,6 +93,7 @@ function drawElSVG(el, ctx){
   if (t === 'traj') return drawTrajSVG(el, ctx);
   if (t === 'axes' && el.nums) return drawAxesNumSVG(el, ctx, S, st);
   if (DRAW_MAG.includes(t)) return drawMagSVG(el, ctx);
+  if (t === 'meas') return drawMeasSVG(el, ctx);
   if (t === 'rect' || t === 'ellipse' || t === 'cart'){
     const {x, y, w, h:hh} = drawBox(el);
     if (t === 'ellipse') h += `<ellipse cx="${DR(x + w / 2)}" cy="${DR(y + hh / 2)}" rx="${DR(w / 2)}" ry="${DR(hh / 2)}" fill="${esc(fill)}" ${S}/>`;
@@ -225,7 +226,7 @@ function drawV(el, k, ctx, fb){ const v = drawExpr(el[k + 'Expr'], ctx, null); r
 // Parts can be limited to some class levels (el.levels), e.g. numbers for Regular and symbols for AP
 function drawLvlOk(e, ctx){ return !(ctx && ctx.level && Array.isArray(e.levels) && e.levels.length && typeof levelHas === 'function' && !levelHas(e.levels, ctx.level)); }
 // A plain-language description for screen readers, built from the parts
-const DRAW_SAY = {rect:'block', ellipse:'circle', cart:'cart', line:'line', vector:'arrow', text:'text', poly:'shape', pen:'freehand line', dot:'dot', image:'picture', optics:'ray diagram', field:'field lines', traj:'projectile path', axes:'axes', ground:'surface', incline:'ramp', pulley:'pulley', rope:'rope', spring:'spring', arc:'angle mark', dim:'length marker', battery:'battery', resistor:'resistor', capacitor:'capacitor', switch:'switch', bulb:'light bulb', meter:'meter', ac:'AC source', diode:'diode', gnd:'ground symbol', charge:'charge', wave:'wave', lens:'lens', mirror:'mirror', magnet:'bar magnet', bfield:'magnetic field', wire:'wire with current'};
+const DRAW_SAY = {meas:'measuring tool', rect:'block', ellipse:'circle', cart:'cart', line:'line', vector:'arrow', text:'text', poly:'shape', pen:'freehand line', dot:'dot', image:'picture', optics:'ray diagram', field:'field lines', traj:'projectile path', axes:'axes', ground:'surface', incline:'ramp', pulley:'pulley', rope:'rope', spring:'spring', arc:'angle mark', dim:'length marker', battery:'battery', resistor:'resistor', capacitor:'capacitor', switch:'switch', bulb:'light bulb', meter:'meter', ac:'AC source', diode:'diode', gnd:'ground symbol', charge:'charge', wave:'wave', lens:'lens', mirror:'mirror', magnet:'bar magnet', bfield:'magnetic field', wire:'wire with current'};
 function drawPlain(src, ctx){
   return String(src ?? '').replace(/\{=?([^}:]+)(?::\d+)?\}/g, (m, k) => { const v = drawExpr(k, ctx, null); return v != null ? String(+v.toPrecision(3)) : k.trim(); })
     .replace(/_\{([^}]*)\}|_(\w)/g, (m, a, b) => ' sub ' + (a || b)).replace(/\^\{([^}]*)\}|\^(\w)/g, (m, a, b) => ' to the ' + (a || b)).replace(/\s+/g, ' ').trim();
@@ -588,4 +589,54 @@ function drawMagSVG(el, ctx){
 function drawingFor(im){ return (im.drawId && DRAW_LIB[im.drawId]) || im.drawing || null; }
 // The EZA Physics mark (the same wave icon as the header), drawn inline so it works offline. h = height in px.
 function appMarkSVG(h){ h = h || 26; return `<svg class="app-mark" width="${h}" height="${h}" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#0071e3"/><path d="M5 18 Q9 4 13 13 T21 8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M17.5 6.5 21 8 19.6 11.5" stroke="#e8452c" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`; }
+/* Reading figures: a spring scale, ruler, graduated cylinder or thermometer showing a reading (el.val, or el.valExpr
+   from the question's numbers). Scale from el.min to el.max, numbered every el.major, el.minor small marks per major.
+   Black and white, so it prints cleanly. */
+function drawMeasSVG(el, ctx){
+  const n = drawNum, {x, y, w, h} = drawBox(el), st = el.stroke || DRAW_INK, kind = el.kind || 'scale';
+  const lo = n(el.min, kind === 'thermo' ? -10 : 0), hi = Math.max(lo + 1e-9, n(el.max, 10)), major = Math.max((hi - lo) / 40, n(el.major, (hi - lo) / 10)), sub = Math.max(1, Math.min(10, Math.round(n(el.minor, 5))));
+  let v = drawV(el, 'val', ctx, (lo + hi) / 2); v = Math.max(lo, Math.min(hi, v));
+  const fs = n(el.fs, 12), unit = el.unit || '', num = el.nums !== false, L = (a, b, c, d, sw = 1) => `<line x1="${DR(a)}" y1="${DR(b)}" x2="${DR(c)}" y2="${DR(d)}" stroke="${esc(st)}" stroke-width="${sw}"/>`;
+  const T = (tx, ty, s, anchor = 'middle', size = fs) => `<text x="${DR(tx)}" y="${DR(ty)}" text-anchor="${anchor}" font-size="${size}" fill="${esc(st)}" font-family="Arial,Helvetica,sans-serif">${esc(s)}</text>`;
+  const fmt = val => String(+val.toPrecision(6));
+  const steps = Math.round((hi - lo) / (major / sub)); const marks = []; for (let i = 0; i <= steps && i <= 400; i++) marks.push({v:lo + i * major / sub, big:i % sub === 0, mid:sub % 2 === 0 && i % sub === sub / 2});
+  let o = '';
+  if (kind === 'ruler'){ // a strip along the bottom, an object from the zero mark to the reading
+    const pad = Math.min(16, w * 0.05), x0 = x + pad, x1 = x + w - pad, rh = Math.min(h * 0.5, 46), ry = y + h - rh, P = val => x0 + (val - lo) / (hi - lo) * (x1 - x0);
+    o += `<rect x="${x}" y="${DR(ry)}" width="${w}" height="${DR(rh)}" fill="#ffffff" stroke="${esc(st)}" stroke-width="1.4"/>`;
+    marks.forEach(m => { const px = P(m.v); o += L(px, ry, px, ry + (m.big ? rh * 0.42 : m.mid ? rh * 0.3 : rh * 0.2), m.big ? 1.3 : 0.8); if (m.big && num) o += T(px, ry + rh * 0.42 + fs + 1, fmt(m.v)); });
+    if (unit) o += T(x1, y + h - 4, unit, 'end', fs * 0.9);
+    const oh = Math.min(h - rh - 6, 34), oy = ry - oh - 2;
+    o += `<rect x="${DR(P(lo))}" y="${DR(oy)}" width="${DR(P(v) - P(lo))}" height="${DR(oh)}" fill="#e5e7eb" stroke="${esc(st)}" stroke-width="1.4"/>` + L(P(v), oy, P(v), ry, 1) ;
+    return o + drawLabel(el, x + w / 2, oy - 6, ctx);
+  }
+  if (kind === 'cyl'){ // graduated cylinder: marks on the left, liquid up to the bottom of the meniscus
+    const tw = Math.min(w * 0.45, 70), tx = x + (w - tw) / 2 + 10, top = y + 10, bot = y + h - 14, y0 = bot - (bot - top) * 0.04, y1 = top + (bot - top) * 0.08, P = val => y0 - (val - lo) / (hi - lo) * (y0 - y1);
+    const lv = P(v), men = Math.min(8, tw * 0.12);
+    o += `<path d="M${DR(tx)},${DR(lv - men)} Q${DR(tx + tw / 2)},${DR(lv + men)} ${DR(tx + tw)},${DR(lv - men)} L${DR(tx + tw)},${DR(bot)} L${DR(tx)},${DR(bot)} Z" fill="#d1d5db" stroke="none"/>`;
+    o += `<path d="M${DR(tx)},${DR(lv - men)} Q${DR(tx + tw / 2)},${DR(lv + men)} ${DR(tx + tw)},${DR(lv - men)}" fill="none" stroke="${esc(st)}" stroke-width="1.2"/>`;
+    o += `<path d="M${DR(tx)},${DR(top)} L${DR(tx)},${DR(bot)} L${DR(tx + tw)},${DR(bot)} L${DR(tx + tw)},${DR(top)}" fill="none" stroke="${esc(st)}" stroke-width="1.8"/>` + L(tx - 14, bot, tx + tw + 14, bot, 2.4);
+    marks.forEach(m => { const py = P(m.v); o += L(tx, py, tx + (m.big ? tw * 0.42 : m.mid ? tw * 0.3 : tw * 0.18), py, m.big ? 1.2 : 0.8); if (m.big && num) o += T(tx - 5, py + fs * 0.35, fmt(m.v), 'end'); });
+    if (unit) o += T(tx + tw + 6, top + fs, unit, 'start', fs * 0.9);
+    return o + drawLabel(el, tx + tw / 2, y + h + 2, ctx);
+  }
+  if (kind === 'thermo'){ // thermometer: bulb at the bottom, column up to the reading
+    const tw = Math.min(16, w * 0.2), cx = x + w / 2 - 8, br = tw * 1.05, bot = y + h - br * 2, top = y + 6, y0 = bot - 10, y1 = top + 10, P = val => y0 - (val - lo) / (hi - lo) * (y0 - y1);
+    o += `<path d="M${DR(cx - tw / 2)},${DR(bot)} L${DR(cx - tw / 2)},${DR(top + tw / 2)} A${DR(tw / 2)},${DR(tw / 2)} 0 0 1 ${DR(cx + tw / 2)},${DR(top + tw / 2)} L${DR(cx + tw / 2)},${DR(bot)}" fill="#ffffff" stroke="${esc(st)}" stroke-width="1.6"/>`;
+    o += `<rect x="${DR(cx - tw * 0.2)}" y="${DR(P(v))}" width="${DR(tw * 0.4)}" height="${DR(bot - P(v) + 2)}" fill="#6b7280"/><circle cx="${DR(cx)}" cy="${DR(bot + br * 0.8)}" r="${DR(br)}" fill="#6b7280" stroke="${esc(st)}" stroke-width="1.6"/>`;
+    marks.forEach(m => { const py = P(m.v); o += L(cx + tw / 2, py, cx + tw / 2 + (m.big ? 12 : m.mid ? 9 : 6), py, m.big ? 1.2 : 0.8); if (m.big && num) o += T(cx + tw / 2 + 15, py + fs * 0.35, fmt(m.v), 'start'); });
+    if (unit) o += T(cx, top - 2 > y ? y + fs : top, unit, 'middle', fs * 0.9);
+    return o + drawLabel(el, cx, y + h + 14, ctx);
+  }
+  // spring scale (hanging): body with a slot, scale beside it, pointer at the reading, hook below
+  const bw = Math.min(w * 0.42, 56), bx = x + (w - bw) / 2, top = y + 14, bot = y + h - 36, y0 = top + (bot - top) * 0.08, y1 = bot - (bot - top) * 0.06, P = val => y0 + (val - lo) / (hi - lo) * (y1 - y0);
+  o += `<circle cx="${DR(bx + bw / 2)}" cy="${DR(y + 6)}" r="6" fill="none" stroke="${esc(st)}" stroke-width="1.6"/>` + L(bx + bw / 2, y + 12, bx + bw / 2, top, 1.6);
+  o += `<rect x="${DR(bx)}" y="${DR(top)}" width="${DR(bw)}" height="${DR(bot - top)}" rx="6" fill="#ffffff" stroke="${esc(st)}" stroke-width="1.8"/>`;
+  const sx = bx + bw * 0.62; o += `<rect x="${DR(sx - 2)}" y="${DR(y0 - 4)}" width="4" height="${DR(y1 - y0 + 8)}" fill="#e5e7eb" stroke="none"/>`;
+  marks.forEach(m => { const py = P(m.v); o += L(sx - (m.big ? bw * 0.36 : m.mid ? bw * 0.26 : bw * 0.16), py, sx - 3, py, m.big ? 1.2 : 0.8); if (m.big && num) o += T(bx + 4, py + fs * 0.35, fmt(m.v), 'start', Math.min(fs, bw * 0.24)); });
+  const py = P(v); o += `<path d="M${DR(sx - 3)},${DR(py)} L${DR(sx + bw * 0.3)},${DR(py - 5)} L${DR(sx + bw * 0.3)},${DR(py + 5)} Z" fill="${esc(st)}"/>` + L(sx, py, sx, bot, 1.4);
+  if (unit) o += T(bx + bw / 2, top + fs + 2 > y0 ? top - 3 : top + fs, unit, 'middle', fs * 0.9);
+  const hx = bx + bw / 2; o += L(hx, bot, hx, bot + 14, 1.6) + `<path d="M${DR(hx)},${DR(bot + 14)} q0,10 -7,10 q-7,0 -7,-7" fill="none" stroke="${esc(st)}" stroke-width="1.8"/>`;
+  return o + drawLabel(el, hx, y + h - 2, ctx);
+}
 /*CORE-END*/

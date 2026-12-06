@@ -26,6 +26,7 @@ const DG_PARTS = [
   ['field', 'Field lines: they follow the charges you place', 'Smart physics', {w:300, h:200, n:8, stroke:'#64748b', sw:1.4}],
   ['traj', 'Projectile path: from launch speed and angle', 'Smart physics', {v:14, ang:50, scale:12, vs:3, label:'v_0', stroke:'#64748b', sw:1.8}],
   ['graph', 'Graph: numbered axes, plot a formula or data', 'Smart physics', {w:260, h:180, nums:true, xmin:0, xmax:10, ymin:0, ymax:10, ticks:5, yticks:5, grid:true, xl:'t (s)', yl:'v (m/s)', sw:1.6}],
+  ['meas', 'Reading: a spring scale, ruler, graduated cylinder or thermometer at any value', 'Smart physics', {w:120, h:240, kind:'scale', val:3.4, min:0, max:10, major:1, minor:5, unit:'N'}],
   ['ground', 'Ground, wall or ceiling (rotate it)', 'Mechanics', {w:200}],
   ['incline', 'Inclined plane', 'Mechanics', {w:240, ang:30}],
   ['cart', 'Cart', 'Mechanics', {w:100, h:50, fill:'#e0e7ff'}],
@@ -54,10 +55,10 @@ const DG_PARTS = [
 ];
 const DG_KEYS = {v:'select', s:'sketch', r:'rect', e:'ellipse', l:'line', a:'arrow', f:'vector', t:'text', p:'poly', d:'pen'};
 const DG_TWO_TOOLS = ['line', 'arrow', 'rope', 'spring', 'resistor', 'battery', 'capacitor', 'switch', 'dim', 'ac', 'diode', 'mirror'];
-const DG_BOX_TOOLS = ['rect', 'ellipse', 'cart', 'axes', 'image', 'magnet', 'bfield', 'field', 'graph'];
+const DG_BOX_TOOLS = ['rect', 'ellipse', 'cart', 'axes', 'image', 'magnet', 'bfield', 'field', 'graph', 'meas'];
 const DG_NAMES = Object.fromEntries(DG_PARTS.map(p => [p[0], p[1].replace(/ \(.\)$/, '').replace(/:.*/, '')]));
 DG_NAMES.line = 'Line'; DG_NAMES.poly = 'Polygon'; DG_NAMES.sketch = 'Sketch';
-Object.assign(DG_NAMES, {optics:'Ray diagram', field:'Field lines', traj:'Projectile path', graph:'Graph', bfield:'Magnetic field', wire:'Wire with current'});
+Object.assign(DG_NAMES, {meas:'Reading', optics:'Ray diagram', field:'Field lines', traj:'Projectile path', graph:'Graph', bfield:'Magnetic field', wire:'Wire with current'});
 const DG_ALIAS = {arrow:'line', graph:'axes'};
 const dgKind = el => el.t === 'line' && el.a1 ? 'arrow' : el.t === 'axes' && el.nums ? 'graph' : el.t;
 const DG_HINTS = {optics:'drag the tip of the red object arrow to move it, or the round F handle to change the focal length', traj:'drag the tip of the launch arrow to change the speed and angle', field:'move the charges and the lines follow'};
@@ -73,8 +74,13 @@ function dgStarters(){
   const par = []; for (let x = 90; x <= 360; x += 15){ const dx = x - 90; par.push([x, DR(104 - Math.tan(35 * Math.PI / 180) * dx + 0.004321 * dx * dx)]); }
   const d = (unit, name, els, o) => Object.assign({name, unit, w:400, h:260, bg:'#ffffff', els}, o || {});
   const d2 = (...a) => Object.defineProperty(d(...a), 'v', {value:2}); // added in the smart-physics update
+  const d3 = (...a) => Object.defineProperty(d(...a), 'v', {value:3}); // added with the reading figures
   const Q = (x, y, sign, o) => Object.assign({t:'charge', x, y, r:15, sign, q:1}, o || {});
   return [
+    d3('Measurement & Units', 'Spring scale reading', [P('meas', {x:140, y:10, w:120, h:240, kind:'scale', val:3.4, min:0, max:5, major:1, minor:10, unit:'N'})]),
+    d3('Measurement & Units', 'Ruler reading', [P('meas', {x:20, y:110, w:360, h:110, kind:'ruler', val:7.35, min:0, max:10, major:1, minor:10, unit:'cm'})]),
+    d3('Measurement & Units', 'Graduated cylinder reading', [P('meas', {x:120, y:10, w:160, h:240, kind:'cyl', val:36, min:0, max:50, major:10, minor:5, unit:'mL'})]),
+    d3('Measurement & Units', 'Thermometer reading', [P('meas', {x:150, y:10, w:100, h:240, kind:'thermo', val:23.5, min:-10, max:50, major:10, minor:5, unit:'°C'})]),
     d('Kinematics', 'Car on a road', [G(20, 200, 360), P('cart', {x:60, y:150, w:110, h:50, fill:'#e0e7ff'}), V(115, 130, 90, 0, 'v_i'), P('dim', {x1:60, y1:232, x2:330, y2:232, label:'Δx', sw:1.5})]),
     d('Kinematics', 'Motion diagram: speeding up', [40, 62, 96, 142, 200, 270].map((x, i) => P('dot', {x, y:150, r:5})).concat([40, 62, 96, 142, 200].map((x, i) => V(x, 120, 12 + i * 12, 0, '', {sw:2, hs:8}))).concat([T(40, 190, 'Equal time between dots', {fs:14, fill:'#475569'})])),
     d('Kinematics', 'Position–time axes', [P('axes', {x:50, y:20, w:320, h:210, ticks:8, grid:true, xl:'t (s)', yl:'x (m)'})]),
@@ -109,10 +115,10 @@ function dgStarters(){
 }
 function dgSeed(){
   if (!Array.isArray(S.diagrams)) S.diagrams = [];
-  const was = +S.meta.dgSeeded || 0; if (was >= 2) return;
-  const now = new Date().toISOString(); // a first visit gets every starter; an earlier one gets only the new smart-physics ones
-  dgStarters().filter(d => !was || d.v === 2).forEach(d => S.diagrams.push(Object.assign(d, {id:dgId(), created:now, updated:now, starter:true})));
-  S.meta.dgSeeded = 2; drawSync(); saveSoon();
+  const was = +S.meta.dgSeeded || 0; if (was >= 3) return;
+  const now = new Date().toISOString(); // a first visit gets every starter; an earlier one gets only the starters added since
+  dgStarters().filter(d => !was || (d.v || 1) > was).forEach(d => S.diagrams.push(Object.assign(d, {id:dgId(), created:now, updated:now, starter:true})));
+  S.meta.dgSeeded = 3; drawSync(); saveSoon();
 }
 
 /* ---------- Library view ---------- */
@@ -188,6 +194,7 @@ const DG_ICONS = {
   optics:'<line x1="2" y1="25" x2="38" y2="25" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3 2"/><path d="M22 5Q29 20 22 37Q15 20 22 5Z" fill="#dbeafe" stroke="#1e293b" stroke-width="1.8"/><path d="M8 25V13" stroke="#dc2626" stroke-width="2.4"/><path d="M4.5 14L8 8L11.5 14Z" fill="#dc2626"/><path d="M8 11H22L37 33" fill="none" stroke="#e11d48" stroke-width="1.8"/>',
   field:'<circle cx="8" cy="20" r="5" fill="#fee2e2" stroke="#1e293b" stroke-width="1.6"/><circle cx="32" cy="20" r="5" fill="#dbeafe" stroke="#1e293b" stroke-width="1.6"/><path d="M13 20H27M11 15Q20 3 29 15M11 25Q20 37 29 25" fill="none" stroke="#64748b" stroke-width="1.7"/><path d="M17 16.5L22 20L17 23.5Z" fill="#64748b"/>',
   traj:'<path d="M3 34H37" stroke="#1e293b" stroke-width="1.6"/><path d="M6 33Q20 -4 35 33" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="3 2.5"/><circle cx="6" cy="33" r="3.2" fill="#f97316" stroke="#1e293b" stroke-width="1"/><path d="M6 33L13 21" stroke="#1d4ed8" stroke-width="2.2"/><path d="M10 19.5L16 16L15.5 23Z" fill="#1d4ed8"/>',
+  meas:'<rect x="13" y="4" width="14" height="26" rx="3" fill="#fff" stroke="#1e293b" stroke-width="2"/><path d="M15 9H20M15 13H18M15 17H20M15 21H18M15 25H20" stroke="#1e293b" stroke-width="1.3"/><path d="M22 17L27 15V19Z" fill="#1e293b"/><path d="M20 30V34Q20 38 16 37" fill="none" stroke="#1e293b" stroke-width="2"/>',
   graph:'<path d="M7 26H36M7 18H36M7 10H36M15 4V34M23 4V34M31 4V34" stroke="#cbd5e1" stroke-width="1"/><path d="M7 4V34H37" fill="none" stroke="#1e293b" stroke-width="2"/><path d="M7 31L35 8" stroke="#dc2626" stroke-width="2.4" stroke-linecap="round"/>',
   ac:'<path d="M2 20H9M31 20H38" stroke="#1e293b" stroke-width="2"/><circle cx="20" cy="20" r="11" fill="#fff" stroke="#1e293b" stroke-width="2"/><path d="M13 20Q16.5 12 20 20T27 20" fill="none" stroke="#1e293b" stroke-width="1.8"/>',
   diode:'<path d="M2 20H38" stroke="#1e293b" stroke-width="2"/><path d="M13 11V29L27 20Z" fill="#1e293b"/><path d="M27 11V29" stroke="#1e293b" stroke-width="2.4"/>',
@@ -952,6 +959,11 @@ function dgPanel(){
     gnd:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Y', 'num', el.y), dgField('r', 'Size', 'num', el.r ?? 12)),
     ac:el => F2(two(el), labelF(el)), diode:el => F2(two(el), labelF(el)),
     mirror:el => F2(two(el), dgField('flip', 'Shade the other side', 'bool', el.flip), labelF(el)),
+    meas:el => F2(dgField('kind', 'Tool', 'sel', el.kind || 'scale', [['scale', 'Spring scale'], ['ruler', 'Ruler'], ['cyl', 'Graduated cylinder'], ['thermo', 'Thermometer']]),
+      dgField('val', 'Reading', 'num', el.val ?? 3.4), dgField('unit', 'Unit', 'text', el.unit || '', ' placeholder="e.g. N, cm, mL, °C"'),
+      dgField('min', 'Scale starts at', 'num', el.min ?? 0), dgField('max', 'Scale ends at', 'num', el.max ?? 10), dgField('major', 'Number every', 'num', el.major ?? 1, ' min="0" step="any"'), dgField('minor', 'Small marks per number', 'num', el.minor ?? 5, ' min="1" max="10"'),
+      dgField('nums', 'Show the numbers', 'bool', el.nums !== false), dgField('fs', 'Number size', 'num', el.fs ?? 12, ' min="8" max="30"'), xywh(el), labelF(el),
+      `<details class="dg-more"${el.valExpr ? ' open' : ''}><summary>Follow the question’s numbers</summary><p class="help m-0">A variable or formula from the question, like <code>F</code> or <code>m*g</code>. Every version shows its own reading.</p>${F2(dgField('valExpr', 'Reading from', 'text', el.valExpr || '', ' placeholder="e.g. F"'))}</details>`),
     wave:el => F2(dgField('x', 'Start X', 'num', el.x), dgField('y', 'Center Y', 'num', el.y), dgField('w', 'Length', 'num', el.w), dgField('amp', 'Amplitude', 'num', el.amp), dgField('wl', 'Wavelength', 'num', el.wl), dgField('phase', 'Phase (°)', 'num', el.phase || 0), dgField('kind', 'Shape', 'sel', el.kind || '', [['', 'Sine'], ['square', 'Square'], ['triangle', 'Triangle']]), dgField('axis', 'Center line', 'bool', el.axis !== false), dgField('ampExpr', 'Amplitude from a variable', 'text', el.ampExpr, ' placeholder="optional"'), dgField('wlExpr', 'Wavelength from a variable', 'text', el.wlExpr, ' placeholder="optional, e.g. lambda"'), el.wlExpr ? dgField('wscale', 'Pixels per unit', 'num', el.wscale ?? 1) : ''),
     lens:el => F2(dgField('x', 'X', 'num', el.x), dgField('y', 'Axis Y', 'num', el.y), dgField('h', 'Height', 'num', el.h), dgField('kind', 'Type', 'sel', el.kind || '', [['', 'Converging'], ['diverging', 'Diverging']]), dgField('f', 'Focal length (px)', 'num', el.f || 0), dgField('fExpr', 'Focal length from', 'text', el.fExpr, ' placeholder="optional, e.g. f"'), dgField('scale', 'Pixels per unit', 'num', el.scale ?? 1), dgField('axis', 'Principal axis', 'bool', el.axis !== false), dgField('axisLen', 'Axis half-length', 'num', el.axisLen ?? 150), labelF(el)),
     image:el => F2(xywh(el), dgField('fit', 'Fit', 'sel', el.fit || '', [['', 'Keep shape'], ['stretch', 'Stretch']]), `<button class="btn sm wide" data-act="dg-img-replace">Replace picture…</button>`, dgTraceHTML(el)),
