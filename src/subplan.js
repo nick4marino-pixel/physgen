@@ -12,7 +12,7 @@ function spPageHTML(k, s, o){
   const b = plBook(k), d = b.days[s] || {}, u = plUnitOf(b, s).u, std = String(d.std || '').trim() || plUnitStd(b, u);
   const empty = plEmpty(d), sub = spData(), pers = typeof coursePeriods === 'function' && k !== 'mine' ? coursePeriods(k) : [];
   const day = `${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`;
-  const files = typeof plDayFiles === 'function' ? plDayFiles(d) : [];
+  const files = typeof plDayFiles === 'function' ? plDayFiles(d, undefined, b, s) : [];
   const urls = files.map(x => x.u).concat((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || []);
   const fileList = f => files.filter(x => x.f === f).length ? list(files.filter(x => x.f === f).map(x => x.name).join('\n')) : '';
   const pracs = typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(f => plPracOf(d, f).map(p => ({f, rec:plPracRec(p.sid), t:p.t}))) : [];

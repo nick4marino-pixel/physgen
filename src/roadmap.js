@@ -241,7 +241,7 @@ function homePlanHTML(){
   const empty = plEmpty(d), first = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
   // links in Resources and Homework become pills that open in a new tab
   // files show by name with their icon, like the chips in the planner
-  const files = typeof plDayFiles === 'function' ? plDayFiles(d) : [];
+  const files = typeof plDayFiles === 'function' ? plDayFiles(d, undefined, plBook(k), s) : [];
   const urls = [...new Set((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || [])].filter(u => !files.some(x => x.u === u)).slice(0, 6);
   const pill = u => { let host = u; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch {} return `<a class="hm-pill hm-plink" href="${esc(u)}" target="_blank" rel="noopener">${esc(host)}</a>`; };
   const fpill = x => `<a class="hm-pill hm-plink hm-file" href="${esc(x.u)}" target="_blank" rel="noopener" title="${esc(x.name)}">${plFileIcon(x.u, x.t)}<span>${esc(x.name)}</span></a>`;

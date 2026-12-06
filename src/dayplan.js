@@ -18,13 +18,13 @@ const dpDayName = s => `${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`;
 function dpVal(b, s, f){
   const d = b.days[s] || {}, own = String(d[f] || '');
   // files on the day always print with Resources (as Material/Equipment), after its own text
-  if (f === 'res' && own.trim()) return [own].concat(typeof plDayFiles === 'function' ? plDayFiles(d).map(x => x.name) : []).join('\n');
+  if (f === 'res' && own.trim()) return [own].concat(typeof plDayFiles === 'function' ? plDayFiles(d, undefined, b, s).map(x => x.name) : []).join('\n');
   if (own.trim()) return own;
   const D = dpDefaults();
   if (f === 'name') return String(d.topic || '').split('\n')[0];
   if (f === 'area' || f === 'grade' || f === 'dur') return String(D[f] || '');
   if (f === 'std') return plUnitStd(b, plUnitOf(b, s).u);
-  if (f === 'res'){ const extra = [].concat(typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(x => plPracOf(d, x).map(p => plPracName(p.t || 'Practice page'))) : [], typeof plLinksOf === 'function' ? plLinksOf(d).map(plLinkName) : [], typeof plDayFiles === 'function' ? plDayFiles(d).map(x => x.name) : []); return extra.join('\n'); }
+  if (f === 'res'){ const extra = [].concat(typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(x => plPracOf(d, x).map(p => plPracName(p.t || 'Practice page'))) : [], typeof plLinksOf === 'function' ? plLinksOf(d).map(plLinkName) : [], typeof plDayFiles === 'function' ? plDayFiles(d, undefined, b, s).map(x => x.name) : []); return extra.join('\n'); }
   return '';
 }
 function dpPageHTML(k, s){

@@ -218,7 +218,7 @@ async function ctOpen(s){
    Each part's name picks a tool by its words: a bell ringer for QOD or warm-up, a board problem for an example, the day's
    practice page (big QR code and link) for practice, a review game, and the day's links for notes, slides or a lab.
    The bell ringer, board and game open over the app; the timer keeps running in a small pill at the corner. */
-const ctFiles = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return typeof plDayFiles === 'function' ? plDayFiles(d) : []; };
+const ctFiles = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return typeof plDayFiles === 'function' ? plDayFiles(d, undefined, CTM && CTM.ctx && CTM.ctx.s ? plBook(CTM.ctx.k || plCourse()) : null, CTM && CTM.ctx && CTM.ctx.s) : []; };
 const ctUrls = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return [...new Set(ctFiles().map(x => x.u).concat((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || []))].slice(0, 8); };
 const ctPracs = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(f => plPracOf(d, f)).map(p => plPracRec(p.sid)).filter(Boolean) : []; };
 const ctHost = u => { const f = ctFiles().find(x => x.u === u); if (f) return f.name; try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };

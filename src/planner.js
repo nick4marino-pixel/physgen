@@ -49,7 +49,7 @@ const plPracOf = (d, f) => (d && Array.isArray(d[f + 'Prac']) ? d[f + 'Prac'] : 
 const plFilesOf = (d, f) => (d && Array.isArray(d[f + 'Files']) ? d[f + 'Files'] : []);
 // boxes only the daily lesson plan has (dayplan.js)
 const PL_DAY_EXTRA = ['name', 'purpose', 'rationale', 'ant', 'diff', 'close', 'assess', 'tech', 'refplan'];
-const plEmpty = d => !d || PL_FIELDS.concat(PL_DAY_EXTRA).every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length) && !(Array.isArray(d.links) && d.links.length) && PL_FIELDS.concat(PL_DAY_EXTRA).every(f => !plFilesOf(d, f).length);
+const plEmpty = d => !d || PL_FIELDS.concat(PL_DAY_EXTRA).every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length) && !(Array.isArray(d.links) && d.links.length) && PL_FIELDS.concat(PL_DAY_EXTRA).every(f => !plFilesOf(d, f).length) && !(Array.isArray(d.resHide) && d.resHide.length);
 // This week, or next week on a Saturday or Sunday (that's the week being planned)
 const plThisWeek = () => { const d = new Date(); return plMonday(plAdd(plISO(d), d.getDay() === 6 ? 2 : d.getDay() === 0 ? 1 : 0)); };
 function plWeek(){ if (!plDate(S.ui.planWeek)) S.ui.planWeek = plThisWeek(); return S.ui.planWeek; }
@@ -101,6 +101,10 @@ function plStyle(){
 .pl-files{padding-bottom:4px}
 a.pl-file{text-decoration:none;color:inherit;background:var(--panel,#fff)}
 .pl-fi{flex:none;display:block}
+a.pl-ufile{border-style:dashed}
+.pl-reuse{display:grid;grid-template-columns:1fr auto;gap:2px 8px;text-align:left;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel,#fff);color:inherit;font:inherit;cursor:pointer}
+.pl-reuse:hover{border-color:var(--accent,#0071e3)}
+.pl-reuse-t{grid-column:1/-1;font-size:12px;color:#5b6475;white-space:pre-wrap}
 .pl-pick{display:grid;gap:4px;max-height:46vh;overflow:auto}
 #print-root .pl-print{font:8.5pt/1.3 Arial,Helvetica,sans-serif;color:#000;break-after:page}
 #print-root .pl-print:last-child{break-after:auto}
@@ -145,7 +149,7 @@ function renderPlan(){
     if (f === 'unit'){ const u = plUnitOf(b, s); if (!u.own && u.u) ph = u.u; }
     if (f === 'std' && !v){ const u = plUnitOf(b, s).u, us = plUnitStd(b, u); if (us) ph = us; }
     let tools = '';
-    if (f === 'std') tools = `<div class="pl-tools"><button class="btn sm pl-mini" data-act="pl-std" data-d="${s}" title="Pick from the PA STEELS standards in EZA Physics">+ Standards</button></div>`;
+    if (f === 'std') tools = typeof plStdTools === 'function' ? plStdTools(d, s) : `<div class="pl-tools"><button class="btn sm pl-mini" data-act="pl-std" data-d="${s}" title="Pick from the PA STEELS standards in EZA Physics">+ Standards</button></div>`;
     if (PL_PRAC.includes(f)) tools = plPracTools(d, s, f, label);
     if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
     if (typeof plFileChips === 'function') tools = plFileChips(d, s, f) + tools;
@@ -176,7 +180,7 @@ function renderPlan(){
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>
-  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it.</p>`;
+  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it. Check “Every day of the unit” in + File for a file like a textbook chapter, and use <b>Reuse</b> or <b>Whole unit</b> under Standards to avoid retyping them.</p>`;
   $$('.pl-ta', root).forEach(plGrow);
 }
 function plGrow(t){ t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
@@ -237,7 +241,8 @@ function plWeekTable(k, mon, links){
       v += (v.trim() ? '\n' : '') + plPracName((rec && rec.title) || p.t || 'Practice page') + ln; });
     if (f === 'struct' && typeof plLinkName === 'function') plLinksOf(d).forEach(l => { v += (v.trim() ? '\n' : '') + plLinkName(l); });
     // files print by name; a copy for a sheet also carries each link
-    if (typeof plFileName === 'function') plFilesOf(d, f).forEach(x => { v += (v.trim() ? '\n' : '') + plFileName(x) + (links ? '\n' + x.u : ''); });
+    const fl = f === 'res' && typeof plUnitFilesOn === 'function' ? plUnitFilesOn(b, s).filter(x => !plFilesOf(d, f).some(y => y.u === x.u)).concat(plFilesOf(d, f)) : plFilesOf(d, f);
+    if (typeof plFileName === 'function') fl.forEach(x => { v += (v.trim() ? '\n' : '') + plFileName(x) + (links ? '\n' + x.u : ''); });
     return v; };
   return {days, head:days.map((s, i) => `${PL_DOW[i]} ${plUS(s)}`), rows:PL_ROWS.map(([f, label]) => [label].concat(days.map(s => plOff(s) || cell(s, f))))};
 }
@@ -314,16 +319,19 @@ async function plUnitsDialog(drafts){
   const k = plCourse(), b = plBook(k);
   const used = [...new Set(Object.keys(b.days).sort().map(s => plUnitOf(b, s).u).filter(Boolean).concat(Object.keys(b.units), Object.keys(drafts || {})))];
   const row = u => `<div class="pl-unit-row"><label class="fld"><span class="fld-l">${esc(u)}</span><textarea class="inp pl-u-s" rows="4" data-unit="${esc(u)}" placeholder="Standards for this unit, e.g. HS-PS2-1 and its text">${esc(drafts && u in drafts ? drafts[u] : plUnitStd(b, u))}</textarea></label>
-    <button class="btn sm pl-u-pick" type="button" data-unit="${esc(u)}" style="margin-top:4px">+ Pick PA STEELS standards…</button></div>`;
-  const r = await modal({title:`Unit standards, ${plCourseName(k)}`, wide:true,
-    body:`<p class="help mt-0">Write each unit’s standards once. Any day in that unit with an empty Standards box shows and prints them.</p>${used.length ? used.map(row).join('') : '<p>No units yet. Type a unit in the Unit row of a day first.</p>'}
+    <button class="btn sm pl-u-pick" type="button" data-unit="${esc(u)}" style="margin-top:4px">+ Pick PA STEELS standards…</button>
+    ${typeof plUnitFiles === 'function' && plUnitFiles(b, u).length ? `<div class="pl-hint" style="margin-top:6px">Files on every day of this unit (uncheck to take one off):</div>${plUnitFiles(b, u).map(x => `<label class="tog"><input type="checkbox" class="pl-u-f" data-unit="${esc(u)}" data-url="${esc(x.u)}" checked>${plFileIcon(x.u, x.t)} ${esc(plFileName(x))}</label>`).join('')}` : ''}</div>`;
+  const r = await modal({title:`Unit standards and files, ${plCourseName(k)}`, wide:true,
+    body:`<p class="help mt-0">Write each unit’s standards once. Any day in that unit with an empty Standards box shows and prints them. To put a file on every day of a unit, use <b>+ File</b> under Resources and check “every day of the unit”.</p>${used.length ? used.map(row).join('') : '<p>No units yet. Type a unit in the Unit row of a day first.</p>'}
       ${F('Another unit', '<input class="inp" id="pl-u-new" placeholder="Unit name" list="pl-units">')}`,
-    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => { const o = {}; $$('.pl-u-s', root).forEach(t => { o[t.dataset.unit] = t.value; }); const n = $('#pl-u-new', root).value.trim(); if (n && !(n in o)) o[n] = ''; return root.dataset.pick !== undefined ? {pick:root.dataset.pick, o} : o; }}],
+    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => { const o = {}; $$('.pl-u-s', root).forEach(t => { o[t.dataset.unit] = t.value; }); const n = $('#pl-u-new', root).value.trim(); if (n && !(n in o)) o[n] = ''; if (root.dataset.pick === undefined && typeof plUnitFilesSet === 'function') $$('.pl-u-f:not(:checked)', root).forEach(c => plUnitFilesSet(b, c.dataset.unit, plUnitFiles(b, c.dataset.unit).filter(x => x.u !== c.dataset.url)));
+      return root.dataset.pick !== undefined ? {pick:root.dataset.pick, o} : o; }}],
     // one dialog shows at a time: picking standards keeps what was typed, opens the standards list, then comes back here
     onOpen:root => { delete root.dataset.pick; $('.mbox', root).addEventListener('click', e => { const bt = e.target.closest('.pl-u-pick'); if (!bt) return; root.dataset.pick = bt.dataset.unit; $('[data-mi="1"]', root).click(); }); }});
   if (r && r.pick !== undefined){ const o = r.o; await stdBrowse({get:() => plStdCodes(o[r.pick]).join(', '), set:v => { o[r.pick] = plStdWrite(o[r.pick], splitStd(v)); }}); return plUnitsDialog(o); }
   if (!r) return;
-  Object.entries(r).forEach(([u, std]) => { if (String(std).trim()) b.units[u] = {std}; else if (b.units[u]) delete b.units[u]; else if (!used.includes(u)) b.units[u] = {std:''}; });
+  Object.entries(r).forEach(([u, std]) => { const rec = isObj(b.units[u]) ? b.units[u] : null, files = rec && Array.isArray(rec.files) && rec.files.length;
+    if (String(std).trim() || files) b.units[u] = Object.assign(rec || {}, {std}); else if (rec) delete b.units[u]; else if (!used.includes(u)) b.units[u] = {std:''}; });
   saveSoon(); renderPlan(); toast('Unit standards saved', 'success');
 }
 async function plPrintRange(){

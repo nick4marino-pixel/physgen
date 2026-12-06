@@ -69,10 +69,16 @@ function plFilesMigrate(){
   P.filesV = 1; saveSoon();
 }
 // a day's files in Resources and Homework (or other boxes), for Home, the class timer, sub plans and the daily plan
-const plDayFiles = (d, fs = ['res', 'hw']) => fs.flatMap(f => plFilesOf(d, f).map(x => ({u:x.u, t:x.t, f, name:plFileName(x)})));
+// with the plan book and date it also holds the unit's files (planreuse.js), first, as on the planner
+function plDayFiles(d, fs = ['res', 'hw'], b, s){
+  const own = fs.flatMap(f => plFilesOf(d, f).map(x => ({u:x.u, t:x.t, f, name:plFileName(x)})));
+  const un = b && s && fs.includes('res') && typeof plUnitFilesOn === 'function' ? plUnitFilesOn(b, s).filter(x => !own.some(y => y.u === x.u)).map(x => ({u:x.u, t:x.t, f:'res', name:plFileName(x), unit:true})) : [];
+  return un.concat(own);
+}
 function plFileChips(d, s, f){
-  const fs = plFilesOf(d, f); if (!fs.length) return '';
-  return `<div class="pl-tools pl-files">${fs.map((x, i) => `<a class="pl-chip pl-file" href="${esc(x.u)}" target="_blank" rel="noopener" data-pl-file="${i}" data-d="${s}" data-f="${f}" title="${esc(plFileName(x))}: click to open, right-click to rename or remove">${plFileIcon(x.u, x.t)}<span>${esc(plFileName(x))}</span></a>`).join('')}</div>`;
+  const fs = plFilesOf(d, f), un = f === 'res' && typeof plUnitChips === 'function' ? plUnitChips(plBook(), s) : '';
+  if (!fs.length) return un;
+  return un + `<div class="pl-tools pl-files">${fs.map((x, i) => `<a class="pl-chip pl-file" href="${esc(x.u)}" target="_blank" rel="noopener" data-pl-file="${i}" data-d="${s}" data-f="${f}" title="${esc(plFileName(x))}: click to open, right-click to rename or remove">${plFileIcon(x.u, x.t)}<span>${esc(plFileName(x))}</span></a>`).join('')}</div>`;
 }
 function plFilesSet(b, s, f, list){ const d = b.days[s] || (b.days[s] = {}); if (list.length) d[f + 'Files'] = list; else Reflect.deleteProperty(d, f + 'Files'); plDayDrop(b, s); saveSoon(); }
 function plFilesAdd(s, f, add){
@@ -113,26 +119,31 @@ async function plFileEdit(s, f, i){
   const b = plBook(), x = plFilesOf(b.days[s], f)[i]; if (!x) return;
   const r = await modal({title:plFileName(x),
     body:`${F('Name', `<input class="inp" id="pl-fe-n" value="${esc(x.t || '')}" placeholder="${esc(plFileKind(x.u).label)}" autofocus>`)}${F('Link', `<input class="inp mono" id="pl-fe-u" value="${esc(x.u)}" style="font-size:12px">`)}`,
-    actions:[{label:'Take it off', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-fe-n', root).value.trim(), u:$('#pl-fe-u', root).value.trim()})}]});
+    actions:[].concat(f === 'res' && typeof plFileToUnit === 'function' && plUnitOf(b, s).u ? [{label:'Every day of the unit', value:{unit:true}}] : [], {label:'Take it off', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-fe-n', root).value.trim(), u:$('#pl-fe-u', root).value.trim()})})});
   if (!r) return;
+  if (r.unit){ plFileToUnit(s, f, i); return; }
   const list = plFilesOf(b.days[s], f).slice();
   if (r.drop) list.splice(i, 1); else if (/^https?:\/\//.test(r.u)) list[i] = {u:r.u, t:r.t}; else { toast('A link starts with http:// or https://', 'error'); return; }
   plFilesSet(b, s, f, list); renderPlan();
 }
 async function plFileAddDialog(s, f){
-  const label = (PL_ROWS.find(r => r[0] === f) || [])[1] || '';
+  const label = (PL_ROWS.find(r => r[0] === f) || [])[1] || '', unit = f === 'res' && typeof plUnitFilesSet === 'function' ? plUnitOf(plBook(), s).u : '';
   let got = [];
   const r = await modal({title:`Add a file to ${label.toLowerCase()}, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`,
     body:`<p class="help mt-0">In Google Docs, Sheets or Drive, copy a file chip or the file’s link, then paste it here. A copied chip brings its name.</p>
       ${F('Link', '<input class="inp" id="pl-fa-u" placeholder="https://docs.google.com/…" autofocus>')}${F('Name', '<input class="inp" id="pl-fa-n" placeholder="The file’s name">')}
+      ${unit ? `<label class="tog"><input type="checkbox" id="pl-fa-unit"${plData().fileToUnit ? ' checked' : ''}>Every day of <b>${esc(unit)}</b>, like a textbook chapter (you can hide it on one day)</label>` : ''}
       <p class="pl-hint" id="pl-fa-more" role="status"></p>`,
     actions:[{label:'Cancel', value:null}, {label:'Add', kind:'primary', run:root => { const u = $('#pl-fa-u', root).value.trim(), t = $('#pl-fa-n', root).value.trim();
       const list = got.length > 1 ? got : /^https?:\/\//.test(u) ? [{u, t}] : [];
-      if (!list.length){ $('#pl-fa-more', root).textContent = 'Paste a link that starts with https://'; return false; } return list; }}],
+      if (!list.length){ $('#pl-fa-more', root).textContent = 'Paste a link that starts with https://'; return false; }
+      const toUnit = !!($('#pl-fa-unit', root) && $('#pl-fa-unit', root).checked); if (unit) plData().fileToUnit = toUnit; return toUnit ? {unit:list} : list; }}],
     onOpen:root => $('#pl-fa-u', root).addEventListener('paste', e => { const p = plPasteParts(e.clipboardData); if (!p.files.length) return; e.preventDefault(); got = p.files;
       $('#pl-fa-u', root).value = p.files[0].u; if (p.files[0].t) $('#pl-fa-n', root).value = p.files[0].t;
       $('#pl-fa-more', root).textContent = p.files.length > 1 ? `${p.files.length} files will be added: ${p.files.map(plFileName).join(', ')}` : ''; })});
   if (!r) return;
+  if (r.unit){ const b = plBook(), have = plUnitFiles(b, unit), fresh = r.unit.filter(x => !have.some(y => y.u === x.u)); if (fresh.length) plUnitFilesSet(b, unit, have.concat(fresh)); renderPlan();
+    toast(fresh.length ? `On every day of ${unit}` : 'Already on this unit', 'success'); return; }
   const n = plFilesAdd(s, f, r); renderPlan(); toast(n ? `${n === 1 ? 'File' : n + ' files'} added` : 'Already on this day', 'success');
 }
 Object.assign(ACT, {'pl-file-add':b => plFileAddDialog(b.dataset.d, b.dataset.f)});
