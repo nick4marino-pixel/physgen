@@ -377,8 +377,18 @@ function qItemHTML(q, g, srch){
     <span class="qt">${markHit(q.title || 'Untitled question', srch)}</span>${prev ? `<span class="qprev">${markHit(prev.length > 140 ? prev.slice(0, 140) + '…' : prev, srch)}</span>` : ''}
     <span class="qmeta">${g !== 'type' ? `<span class="chip t-${q.type}">${TYPE_LABEL[q.type]}</span>` : ''}${g !== 'topic' && q.topic ? `<span>${esc(q.topic)}</span>` : ''}${qTopicChips(q)}${g !== 'level' && heatOf(q) ? `<span class="heat" title="${LEVEL_LABEL[heatOf(q)]}${heatByStudents(q) ? ' (from student ratings)' : ''}" aria-label="${LEVEL_LABEL[heatOf(q)]}">${LEVEL_ICON[heatOf(q)]}</span>` : ''}${flags}<span class="pts">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</span></span></button>`;
 }
+// The list's rows skip layout while off screen (content-visibility), and a redrawn row forgets its measured height,
+// so the rows above the view change height on every redraw and the list would jump. Keep the top visible row in place.
+function qListAnchor(box){
+  if (!box || !box.scrollTop) return null; const top = box.getBoundingClientRect().top;
+  // a row, not a group heading: headings stick to the top while their group scrolls past
+  const el = $$('.qitem', box).find(x => x.offsetParent !== null && x.getBoundingClientRect().bottom > top + 1); if (!el) return null;
+  return {sel:`.qitem[data-id="${CSS.escape(el.dataset.id)}"]`, off:el.getBoundingClientRect().top - top};
+}
+function qListRestore(box, a){ const el = a && $(a.sel, box); if (!el) return; box.scrollTop += el.getBoundingClientRect().top - box.getBoundingClientRect().top - a.off; }
 function renderSidebar(){
   renderBulkBar();
+  const anchor = qListAnchor($('#q-list'));
   let list = filteredBank(); const g = S.ui.qgroup || 'topic', srch = (S.ui.search || '').toLowerCase().trim(), sort = S.ui.qsort || '';
   const nf = ['ftype', 'ftopic', 'ftpc', 'flevel', 'fuse'].filter(k => S.ui[k]).length; const fc = $('#q-fcount'); if (fc) fc.textContent = nf ? String(nf) : ''; const cl = $('#q-clear'); if (cl) cl.hidden = !nf;
   if (sort === 'title') list = list.slice().sort((a, b) => String(a.title).localeCompare(String(b.title)));
@@ -397,6 +407,7 @@ function renderSidebar(){
       return oth + `<button class="qgroup" data-act="q-group-toggle" data-k="${esc(ck)}" aria-expanded="${!!open}" aria-controls="${gid}"><span class="qg-car" aria-hidden="true">▾</span>${esc(k)}${(() => { if (g === 'use') return ''; const nt = groups.get(k).filter(qTest).length; return nt ? `<span class="qg-use" title="${nt} for tests only, ${groups.get(k).length - nt} for practice and tests">${nt} test · ${groups.get(k).length - nt} practice</span>` : ''; })()}<span class="qg-n">${groups.get(k).length}</span></button><div class="qgrp-body" id="${gid}"${open ? '' : ' hidden'}>${groups.get(k).map(q => qItemHTML(q, g, srch)).join('')}</div>`; }).join('');
   }
   if (!$('.qitem[tabindex="0"]', box)){ const f = $('.qgrp-body:not([hidden]) .qitem', box); if (f) f.tabIndex = 0; }
+  if (anchor) qListRestore(box, anchor);
   const cur = $('.qitem[aria-current=true]', box); if (cur && S.ui.qScrollSel){ S.ui.qScrollSel = false; cur.scrollIntoView({block:'nearest'}); }
 }
 const lvlChip = l => l ? `<span class="lvl lvl-${l}" title="${LEVEL_LABEL[l]}">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</span>` : '';
@@ -732,8 +743,15 @@ function addEditorJump(ed){
 }
 function visibleQs(){ return $$('#q-list .qitem').map(b => b.dataset.id); }
 function stepQ(d){ const ids = visibleQs().length ? visibleQs() : filteredBank().map(q => q.id); if (!ids.length) return; let i = ids.indexOf(S.ui.selId); i = i < 0 ? 0 : Math.max(0, Math.min(ids.length - 1, i + d)); if (ids[i] === S.ui.selId) return; selectQ(ids[i]); }
-function selectQ(id, focusList){ S.ui.selId = id; S.ui.qScrollSel = true; const q = curQ(); if (q){ const g = S.ui.qgroup || 'topic'; if (g !== 'none' && S.ui.qcol) delete S.ui.qcol[g + ':' + qGroupKey(q, g)]; }
-  renderSidebar(); renderEditor(); saveSoon(); if (focusList){ const b = $(`#q-list .qitem[data-id="${CSS.escape(id)}"]`); if (b) b.focus(); } }
+function selectQ(id, focusList){ S.ui.selId = id; S.ui.qScrollSel = true; const q = curQ(); let opened = false; if (q){ const g = S.ui.qgroup || 'topic', ck = g + ':' + qGroupKey(q, g); if (g !== 'none' && S.ui.qcol && S.ui.qcol[ck]){ delete S.ui.qcol[ck]; opened = true; } }
+  // when the question is already showing, only the highlight moves: no redraw of the whole list (faster, and nothing shifts)
+  const box = $('#q-list'), rows = box ? $$(`.qitem[data-id="${CSS.escape(id)}"]`, box) : [];
+  if (!opened && rows.length && rows.every(x => !x.closest('[hidden]'))){
+    $$('.qitem[aria-current="true"]', box).forEach(x => { x.setAttribute('aria-current', 'false'); x.tabIndex = -1; });
+    rows.forEach(x => { x.setAttribute('aria-current', 'true'); x.tabIndex = 0; });
+    S.ui.qScrollSel = false; rows[0].scrollIntoView({block:'nearest'});
+  } else renderSidebar();
+  renderEditor(); saveSoon(); if (focusList){ const b = $(`#q-list .qitem[data-id="${CSS.escape(id)}"]`); if (b) b.focus(); } }
 function renderSample(){
   const q = curQ(), box = $('#sample');
   $$('[data-act=sample-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.ui.sampleView || 'student')));
