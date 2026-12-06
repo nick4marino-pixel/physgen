@@ -28,11 +28,11 @@ function dpVal(b, s, f){
   return '';
 }
 function dpPageHTML(k, s){
-  const b = plBook(k), D = dpDefaults(), v = f => esc(dpVal(b, s, f));
+  const b = plBook(k), D = dpDefaults(), v = f => rtInline(dpVal(b, s, f)).replace(/\n/g, '<br>'), vb = f => rtToHTML(dpVal(b, s, f));
   return `<article class="dp-page">
     <div class="dp-top"><b>${esc(D.who || S.meta.me || '')}</b><span>${esc(plCourseName(k))} · ${esc(dpDayName(s))}</span></div>
     <h2>1.0 Details:</h2><div class="dp-det">${DP_DETAILS.map(([f, l]) => `<p><b>${esc(l)}:</b> ${v(f)}</p>`).join('')}</div>
-    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${v(f)}</div>`).join('')}
+    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${vb(f)}</div>`).join('')}
   </article>`;
 }
 const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;break-after:page;page-break-after:always}
@@ -40,7 +40,8 @@ const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;bre
 .dp-top{text-align:center;margin-bottom:12px}.dp-top b{display:block;font-size:12pt}.dp-top span{font-size:9pt;color:#333}
 .dp-page h2{font-size:11.5pt;font-weight:700;margin:14px 0 4px}
 .dp-det{margin-left:.3in}.dp-det p{margin:2px 0}
-.dp-b{margin-left:.3in;white-space:pre-wrap;overflow-wrap:anywhere;min-height:.35in}`;
+.dp-b{margin-left:.3in;overflow-wrap:anywhere;min-height:.35in}
+.dp-b ul,.dp-b ol{margin:2px 0;padding-left:.3in}.dp-b ul{list-style:disc}.dp-b ol{list-style:decimal}.dp-b li{margin:1px 0}`;
 function dpPrint(k, days){
   if (!days.length){ toast('No school days to print', 'error'); return; }
   $('#page-style').textContent = '@page{size:letter portrait;margin:.6in}' + DP_CSS;
@@ -53,11 +54,14 @@ async function dpDialog(s){
   const k = plCourse(), b = plBook(k), d = b.days[s] || {}, D = dpDefaults();
   const box = (f, label, rows, ph) => `<label class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}</span><textarea class="inp dp-f" data-f="${f}" rows="${rows}"${ph ? ` placeholder="${esc(ph)}"` : ''}>${esc(d[f] || '')}</textarea></label>`;
   const fill = f => String(d[f] || '').trim() ? '' : dpVal(b, s, f); // what is filled in shows as gray text
-  const read = (root, print) => ({print, f:Object.fromEntries($$('.dp-f', root).map(t => [t.dataset.f, t.value])),
+  // every box but the name edits formatting (richtext.js); the week grid shows it as **bold**, *italics*, __underline__ and - lists
+  const rich = (f, label, rows, ph) => `<div class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}</span>${rtEditor(f, d[f] || '', ph, rows)}</div>`;
+  rtStyle();
+  const read = (root, print) => ({print, f:Object.fromEntries($$('.dp-f', root).map(t => [t.dataset.f, t.classList.contains('rt-ed') ? rtFromHTML(t) : t.value])),
     D:{area:$('#dp-area', root).value.trim(), grade:$('#dp-grade', root).value.trim(), dur:$('#dp-dur', root).value.trim(), who:$('#dp-who', root).value.trim()}});
   const r = await modal({title:`Daily lesson plan, ${dpDayName(s)}`, wide:true,
     body:`<div class="grid gap-2">
-      <p class="help m-0">Your daily template. Boxes marked “same as” are the week grid’s boxes. Gray text is filled in for you and prints unless you type over it.</p>
+      <p class="help m-0">Your daily template. Boxes marked “same as” are the week grid’s boxes. Gray text is filled in for you and prints unless you type over it. Select text and use the buttons (or Ctrl+B, Ctrl+I, Ctrl+U) for bold, italics, underline and lists.</p>
       <h4 class="m-0">1.0 Details</h4>
       ${box('name', 'Name', 1, fill('name') || 'The lesson’s name (the topic if blank)')}
       <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
@@ -65,8 +69,8 @@ async function dpDialog(s){
         ${F('Subject/Grade Level <span class="help">(every day)</span>', `<input class="inp" id="dp-grade" value="${esc(D.grade || '')}" placeholder="For example 10th Grade">`)}
         ${F('Duration <span class="help">(every day)</span>', `<input class="inp" id="dp-dur" value="${esc(D.dur || '')}">`)}
         ${F('Your name <span class="help">(top of each page)</span>', `<input class="inp" id="dp-who" value="${esc(D.who || S.meta.me || '')}">`)}</div>
-      ${box('purpose', 'Purpose', 2, '')}${box('rationale', 'Rationale', 2, '')}
-      ${DP_SECS.map(([n, l, f]) => box(f, `${n} ${l}`, f === 'struct' ? 6 : 3, fill(f) || DP_HINT[f] || '')).join('')}
+      ${rich('purpose', 'Purpose', 2, '')}${rich('rationale', 'Rationale', 2, '')}
+      ${DP_SECS.map(([n, l, f]) => rich(f, `${n} ${l}`, f === 'struct' ? 6 : 3, fill(f) || DP_HINT[f] || '')).join('')}
     </div>`,
     actions:[{label:'Cancel', value:null}, {label:'Save and print', run:root => read(root, true)}, {label:'Save', kind:'primary', run:root => read(root, false)}]});
   if (!r) return;

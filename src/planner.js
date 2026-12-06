@@ -113,6 +113,7 @@ a.pl-ufile{border-style:dashed}
 #print-root .pl-print th,#print-root .pl-print td{border:1px solid #000;padding:3px 4px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}
 #print-root .pl-print thead th{background:#e6e6e6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #print-root .pl-print tbody th{width:13%;text-align:left;background:#f2f2f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+#print-root .pl-print ul,#print-root .pl-print ol{margin:0;padding-left:12px}#print-root .pl-print ul{list-style:disc}#print-root .pl-print ol{list-style:decimal}
 #print-root .pl-print td.off{text-align:center;vertical-align:middle;font-weight:700;color:#333}`;
   document.head.appendChild(st);
 }
@@ -249,7 +250,7 @@ function plWeekTable(k, mon, links){
 function plPrintHTML(k, mons){
   const who = S.meta.me ? ` · ${S.meta.me}` : '';
   return mons.map(mon => { const t = plWeekTable(k, mon);
-    return `<div class="pl-print"><h1>${esc(plCourseName(k))} lesson plans · Week of ${plUS(mon)}${esc(who)}</h1><table><thead><tr><th style="width:13%"></th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, j) => `<tr><th>${esc(r[0])}</th>${r.slice(1).map((v, i) => plOff(t.days[i]) ? (j ? '' : `<td class="off" rowspan="${t.rows.length}">${esc(v)}</td>`) : `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }).join('');
+    return `<div class="pl-print"><h1>${esc(plCourseName(k))} lesson plans · Week of ${plUS(mon)}${esc(who)}</h1><table><thead><tr><th style="width:13%"></th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, j) => `<tr><th>${esc(r[0])}</th>${r.slice(1).map((v, i) => plOff(t.days[i]) ? (j ? '' : `<td class="off" rowspan="${t.rows.length}">${esc(v)}</td>`) : `<td>${rtToHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }).join('');
 }
 function plPrint(mons){
   plStyle();
@@ -261,13 +262,13 @@ function plPrint(mons){
 // a sheet cell for the copied week: a name with its link on the next line pastes as a link with that name
 function plCellHTML(v){
   const ls = String(v).split('\n'), out = [];
-  ls.forEach((l, i) => { const u = l.trim(); if (/^https?:\/\/\S+$/.test(u) && out.length && !out[out.length - 1].startsWith('<a ')){ out[out.length - 1] = `<a href="${esc(u)}">${out[out.length - 1]}</a>`; return; } out.push(esc(l)); });
+  ls.forEach((l, i) => { const u = l.trim(); if (/^https?:\/\/\S+$/.test(u) && out.length && !out[out.length - 1].startsWith('<a ')){ out[out.length - 1] = `<a href="${esc(u)}">${out[out.length - 1]}</a>`; return; } out.push(rtInline(l)); });
   return out.join('<br>');
 }
 async function plCopyWeek(){
   const t = plWeekTable(plCourse(), plWeek(), true);
   const all = [[''].concat(t.head)].concat(t.rows);
-  const tsv = all.map(r => r.map(v => /[\t\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join('\t')).join('\n');
+  const tsv = all.map(r => r.map(rtPlain).map(v => /[\t\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join('\t')).join('\n');
   const html = `<table>${all.map((r, i) => `<tr>${r.map(v => `<${i ? 'td' : 'th'}>${plCellHTML(v)}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
   try { await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html], {type:'text/html'}), 'text/plain':new Blob([tsv], {type:'text/plain'})})]); toast('Week copied. Paste it into your sheet.', 'success'); }
   catch { const ok = await copyText(tsv); toast(ok ? 'Week copied. Paste it into your sheet.' : 'Copy failed here.', ok ? 'success' : 'error'); }

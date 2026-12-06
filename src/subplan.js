@@ -4,7 +4,7 @@
    is empty, the teacher's own emergency activity. With class rosters, each period gets an attendance list.
    The standing notes and the emergency activity are saved with the plans (S.meta.planner.sub). Nothing is written for the teacher. */
 function spData(){ const P = plData(); if (!isObj(P.sub)) P.sub = {notes:'', emergency:''}; return P.sub; }
-const spLines = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean);
+const spLines = t => String(t || '').split('\n').map(x => (typeof rtLine === 'function' ? rtLine(x) : x).trim()).filter(Boolean);
 const spHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 const spNoUrls = t => String(t || '').replace(/https?:\/\/\S+/g, m => spHost(m));
 function spRoster(p){ const ro = typeof rosterForPeriod === 'function' ? rosterForPeriod(p) : null; return ro ? (ro.students || []).map(x => typeof x === 'string' ? x : (x && x.name) || '').filter(Boolean) : []; }
