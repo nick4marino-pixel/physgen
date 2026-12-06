@@ -5,7 +5,8 @@
    the unit carried over from the day before).
    Data, in S.meta.planner (saved, synced and backed up with the rest of S.meta):
      cal:{first:'YYYY-MM-DD', last:'YYYY-MM-DD', off:{'YYYY-MM-DD':'OFF (Labor Day)'}}   one school calendar for every course
-     plans:{<course>:{days:{'YYYY-MM-DD':{type, unit, topic, obj, std, struct, res, hw, notes}}, units:{<unit name>:{std}}}}
+     plans:{<course>:{days:{'YYYY-MM-DD':{type, unit, topic, obj, std, struct, res, hw, notes, resPrac, hwPrac}}, units:{<unit name>:{std}}}}
+     resPrac/hwPrac:[{sid, t}]   practice pages (S.meta.practiceSets) handed out as a resource or as homework that day
      types:[{k, n, struct}]   day types, each with the lesson structure it starts with
    The course is one of the teacher's courses (Courses I teach), or 'mine' before any are set up. */
 const PL_ROWS = [['unit', 'Unit'], ['topic', 'Topic'], ['obj', 'Objectives'], ['std', 'Standards'], ['struct', 'Lesson structure'], ['res', 'Resources'], ['hw', 'Homework'], ['notes', 'Thoughts & reflection']];
@@ -42,7 +43,9 @@ function plCourse(){ const cs = plCourses(); if (!cs.includes(S.ui.planCourse)) 
 function plBook(k = plCourse()){ const P = plData(); if (!isObj(P.plans[k])) P.plans[k] = {}; const b = P.plans[k]; if (!isObj(b.days)) b.days = {}; if (!isObj(b.units)) b.units = {}; return b; }
 const plOff = s => plData().cal.off[s] || '';
 const plSchool = s => !plWeekend(s) && !plOff(s);
-const plEmpty = d => !d || PL_FIELDS.every(f => !String(d[f] || '').trim()) && !d.type;
+const PL_PRAC = ['res', 'hw']; // the rows a practice page can sit in
+const plPracOf = (d, f) => (d && Array.isArray(d[f + 'Prac']) ? d[f + 'Prac'] : []);
+const plEmpty = d => !d || PL_FIELDS.every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length);
 function plWeek(){ if (!plDate(S.ui.planWeek)) S.ui.planWeek = plMonday(plISO(new Date())); return S.ui.planWeek; }
 // The unit a day is in: its own, or the last unit written on an earlier school day (up to 10 weeks back)
 function plUnitOf(b, s){
@@ -83,6 +86,13 @@ function plStyle(){
 .pl-type-row{border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;display:grid;gap:6px}
 .pl-unit-row{margin-bottom:10px}
 .pl-hint{font-size:12px;color:#5b6475}
+.pl-tools{display:flex;flex-wrap:wrap;gap:4px;padding:0 6px 6px}
+.pl-mini{font-size:11.5px;min-height:24px;padding:1px 8px}
+.pl-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;font-size:12px;line-height:1.25;text-align:left;padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:inherit;cursor:pointer}
+.pl-chip:hover{border-color:var(--accent,#0071e3)}
+.pl-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-chip.gone{opacity:.6;text-decoration:line-through}
+.pl-pick{display:grid;gap:4px;max-height:46vh;overflow:auto}
 #print-root .pl-print{font:8.5pt/1.3 Arial,Helvetica,sans-serif;color:#000;break-after:page}
 #print-root .pl-print:last-child{break-after:auto}
 #print-root .pl-print h1{font-size:12pt;margin:0 0 6px}
@@ -119,7 +129,10 @@ function renderPlan(){
     let ph = '';
     if (f === 'unit'){ const u = plUnitOf(b, s); if (!u.own && u.u) ph = u.u; }
     if (f === 'std' && !v){ const u = plUnitOf(b, s).u, us = plUnitStd(b, u); if (us) ph = us; }
-    return `<div><textarea class="pl-ta" rows="1" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${PL_DOW[i]} ${plUS(s)}"${ph ? ` placeholder="${esc(ph)}"` : ''}${f === 'unit' ? ' list="pl-units"' : ''}>${esc(v)}</textarea></div>`;
+    let tools = '';
+    if (f === 'std') tools = `<div class="pl-tools"><button class="btn sm pl-mini" data-act="pl-std" data-d="${s}" title="Pick from the PA STEELS standards in EZA Physics">+ Standards</button></div>`;
+    if (PL_PRAC.includes(f)) tools = plPracTools(d, s, f, label);
+    return `<div><textarea class="pl-ta" rows="1" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${PL_DOW[i]} ${plUS(s)}"${ph ? ` placeholder="${esc(ph)}"` : ''}${f === 'unit' ? ' list="pl-units"' : ''}>${esc(v)}</textarea>${tools}</div>`;
   }).join('')).join('');
   // a grid cell is left out under a no-school day: its one cell spans every row
   root.innerHTML = `<div class="pl-top"><h2>Lesson plans</h2>
@@ -140,7 +153,7 @@ function renderPlan(){
       <button role="menuitem" data-act="pl-cal"><b>School calendar…</b><span class="help">Days off, half days and the school year</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>
-  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print.</p>`;
+  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages.</p>`;
   $$('.pl-ta', root).forEach(plGrow);
 }
 function plGrow(t){ t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
@@ -191,11 +204,14 @@ function plMakeOff(s, label, courses){
 }
 
 /* ---------- Printing and copying ---------- */
-function plWeekTable(k, mon){
+function plWeekTable(k, mon, links){
   const b = plBook(k), days = PL_DOW.map((_, i) => plAdd(mon, i));
   const cell = (s, f) => { const d = b.days[s] || {}; let v = String(d[f] || '');
     if (!v && f === 'unit') v = plUnitOf(b, s).u;
     if (!v && f === 'std') v = plUnitStd(b, plUnitOf(b, s).u);
+    // practice pages print by name; a copy for a sheet also carries each page's link
+    if (PL_PRAC.includes(f)) plPracOf(d, f).forEach(p => { const rec = plPracRec(p.sid), ln = links && rec && rec.link ? '\n' + rec.link : '';
+      v += (v.trim() ? '\n' : '') + plPracName((rec && rec.title) || p.t || 'Practice page') + ln; });
     return v; };
   return {days, head:days.map((s, i) => `${PL_DOW[i]} ${plUS(s)}`), rows:PL_ROWS.map(([f, label]) => [label].concat(days.map(s => plOff(s) || cell(s, f))))};
 }
@@ -212,7 +228,7 @@ function plPrint(mons){
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }
 async function plCopyWeek(){
-  const t = plWeekTable(plCourse(), plWeek());
+  const t = plWeekTable(plCourse(), plWeek(), true);
   const all = [[''].concat(t.head)].concat(t.rows);
   const tsv = all.map(r => r.map(v => /[\t\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join('\t')).join('\n');
   const html = `<table>${all.map((r, i) => `<tr>${r.map(v => `<${i ? 'td' : 'th'}>${esc(v).replace(/\n/g, '<br>')}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
@@ -262,20 +278,18 @@ async function plTypesDialog(){
   if (!r) return;
   P.types = r.length ? r : clone(PL_TYPES0); saveSoon(); renderPlan(); toast('Kinds of days saved', 'success');
 }
-// PA STEELS physics standards (3.2.9-12.I to X: forces, interactions, energy, waves) a teacher can add to a unit with one click
-const plSteels = () => (typeof STEELS !== 'undefined' ? STEELS : []).filter(r => /^3\.2\.9-12\.[I-X]$/.test(r[0]));
-async function plUnitsDialog(){
+async function plUnitsDialog(drafts){
   const k = plCourse(), b = plBook(k);
-  const used = [...new Set(Object.keys(b.days).sort().map(s => plUnitOf(b, s).u).filter(Boolean).concat(Object.keys(b.units)))];
-  const row = u => `<div class="pl-unit-row"><label class="fld"><span class="fld-l">${esc(u)}</span><textarea class="inp pl-u-s" rows="4" data-unit="${esc(u)}" placeholder="Standards for this unit, e.g. HS-PS2-1 and its text">${esc(plUnitStd(b, u))}</textarea></label>
-    <select class="inp pl-u-add" aria-label="Add a PA STEELS standard to ${esc(u)}" style="margin-top:4px"><option value="">Add a PA STEELS physical science standard…</option>${plSteels().map(r => `<option value="${esc(r[0])}">${esc(r[0] + (r[4] ? ' (' + r[4] + ')' : '') + ' ' + r[3].slice(0, 80) + (r[3].length > 80 ? '…' : ''))}</option>`).join('')}</select></div>`;
+  const used = [...new Set(Object.keys(b.days).sort().map(s => plUnitOf(b, s).u).filter(Boolean).concat(Object.keys(b.units), Object.keys(drafts || {})))];
+  const row = u => `<div class="pl-unit-row"><label class="fld"><span class="fld-l">${esc(u)}</span><textarea class="inp pl-u-s" rows="4" data-unit="${esc(u)}" placeholder="Standards for this unit, e.g. HS-PS2-1 and its text">${esc(drafts && u in drafts ? drafts[u] : plUnitStd(b, u))}</textarea></label>
+    <button class="btn sm pl-u-pick" type="button" data-unit="${esc(u)}" style="margin-top:4px">+ Pick PA STEELS standards…</button></div>`;
   const r = await modal({title:`Unit standards, ${plCourseName(k)}`, wide:true,
     body:`<p class="help mt-0">Write each unit’s standards once. Any day in that unit with an empty Standards box shows and prints them.</p>${used.length ? used.map(row).join('') : '<p>No units yet. Type a unit in the Unit row of a day first.</p>'}
       ${F('Another unit', '<input class="inp" id="pl-u-new" placeholder="Unit name" list="pl-units">')}`,
-    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => { const o = {}; $$('.pl-u-s', root).forEach(t => { o[t.dataset.unit] = t.value; }); const n = $('#pl-u-new', root).value.trim(); if (n && !(n in o)) o[n] = ''; return o; }}],
-    onOpen:root => $('.mbox', root).addEventListener('change', e => { const s = e.target.closest('.pl-u-add'); if (!s || !s.value) return;
-      const rw = plSteels().find(x => x[0] === s.value), ta = $('.pl-u-s', s.closest('.pl-unit-row'));
-      if (rw && ta){ ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + rw[0] + (rw[4] ? ' (' + rw[4] + ')' : '') + '\n' + rw[3]; } s.value = ''; })});
+    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => { const o = {}; $$('.pl-u-s', root).forEach(t => { o[t.dataset.unit] = t.value; }); const n = $('#pl-u-new', root).value.trim(); if (n && !(n in o)) o[n] = ''; return root.dataset.pick !== undefined ? {pick:root.dataset.pick, o} : o; }}],
+    // one dialog shows at a time: picking standards keeps what was typed, opens the standards list, then comes back here
+    onOpen:root => { delete root.dataset.pick; $('.mbox', root).addEventListener('click', e => { const bt = e.target.closest('.pl-u-pick'); if (!bt) return; root.dataset.pick = bt.dataset.unit; $('[data-mi="1"]', root).click(); }); }});
+  if (r && r.pick !== undefined){ const o = r.o; await stdBrowse({get:() => plStdCodes(o[r.pick]).join(', '), set:v => { o[r.pick] = plStdWrite(o[r.pick], splitStd(v)); }}); return plUnitsDialog(o); }
   if (!r) return;
   Object.entries(r).forEach(([u, std]) => { if (String(std).trim()) b.units[u] = {std}; else if (b.units[u]) delete b.units[u]; else if (!used.includes(u)) b.units[u] = {std:''}; });
   saveSoon(); renderPlan(); toast('Unit standards saved', 'success');
@@ -417,6 +431,80 @@ async function plImportDialog(){
   toast(`Imported ${n} day${n === 1 ? '' : 's'} of plans${kept ? `. ${kept} day${kept === 1 ? '' : 's'} that already had plans kept them` : ''}.`, 'success');
 }
 
+/* ---------- Standards from the site's PA STEELS list ----------
+   A Standards box holds plain text, as the teacher's sheet does: each picked standard is its code (with the aligned NGSS code)
+   on one line and its full text on the next. Picking again keeps anything else the teacher wrote in the box. */
+const PL_STD_RE = /3\.\d\.9-12\.?[A-Za-z]{1,2}\b/g;
+const plStdCodes = txt => [...new Set((String(txt || '').match(PL_STD_RE) || []).map(stdCanon).filter(c => stdInfo(c)))];
+const plStdBlock = c => { const r = stdInfo(c); return r ? `${r.code}${r.ngss ? ` (${r.ngss})` : ''}\n${r.text}` : c; };
+function plStdWrite(txt, codes){
+  const lines = String(txt || '').split('\n'), keep = [];
+  for (let i = 0; i < lines.length; i++){
+    const ln = lines[i].trim(), m = ln.match(/^3\.\d\.9-12\.?[A-Za-z]{1,2}\b/), r = m ? stdInfo(m[0]) : null;
+    if (r){ if (lines[i + 1] !== undefined && lines[i + 1].trim() === r.text) i++; continue; } // a picked standard's code line and its text line
+    if (ln && Object.values(STD).some(x => x.text === ln)) continue;
+    keep.push(lines[i]);
+  }
+  const own = keep.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return [own].concat(codes.filter(c => stdInfo(c)).map(plStdBlock)).filter(Boolean).join('\n');
+}
+function plDayDrop(b, s){ if (plEmpty(b.days[s])) Reflect.deleteProperty(b.days, s); }
+async function plStdPick(s){
+  const b = plBook(), had = String((b.days[s] || {}).std || '');
+  // an empty box starts from the unit's standards, the gray text it shows
+  const base = had.trim() ? had : plUnitStd(b, plUnitOf(b, s).u);
+  await stdBrowse({get:() => plStdCodes(base).join(', '), set:v => {
+    const d = b.days[s] || (b.days[s] = {}); d.std = plStdWrite(base, splitStd(v)); plDayDrop(b, s);
+    saveSoon(); renderPlan(); }});
+}
+
+/* ---------- Practice pages handed out on a day (as a resource or as homework) ---------- */
+const plPracName = t => /^practice\b/i.test(t) ? t : 'Practice: ' + t; // many page titles already start with "Practice:"
+const plPracRec = sid => (S.meta.practiceSets || []).find(x => x.sid === sid) || null;
+function plPracTools(d, s, f, label){
+  const chips = plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid), t = (rec && rec.title) || p.t || 'Practice page';
+    return `<button class="pl-chip${rec ? '' : ' gone'}" data-act="pl-prac-open" data-d="${s}" data-f="${f}" data-i="${i}" title="${esc(rec ? t + ': copy its link, try it or edit it' : t + ' was deleted from your practice pages')}"><span>${esc(plPracName(t))}</span></button>`; }).join('');
+  return `<div class="pl-tools">${chips}<button class="btn sm pl-mini" data-act="pl-prac" data-d="${s}" data-f="${f}" aria-label="Add a practice page to ${esc(label)}, ${plUS(s)}">+ Practice page</button></div>`;
+}
+// the practice page dialog starts on the day's unit when it is one of the bank's units
+function plBankUnit(u){ u = String(u || '').trim().toLowerCase(); if (!u) return null; const hit = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].find(t => t.toLowerCase() === u); return hit ? [hit] : null; }
+function plPracSet(b, s, f, list){ const d = b.days[s] || (b.days[s] = {}); if (list.length) d[f + 'Prac'] = list; else Reflect.deleteProperty(d, f + 'Prac'); plDayDrop(b, s); saveSoon(); renderPlan(); }
+async function plPracAdd(s, f){
+  const b = plBook(), label = (PL_ROWS.find(r => r[0] === f) || [])[1] || '', have = plPracOf(b.days[s], f).map(p => p.sid), sets = S.meta.practiceSets || [];
+  const day = iso => { const x = new Date(iso); return isNaN(x) ? '' : x.toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
+  const r = await modal({title:`Practice pages for ${label.toLowerCase()}, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`, wide:true,
+    body:`<p class="help mt-0">Pick practice pages you already made, or make a new one. They show on this day and print by name. <b>Copy week for Google Sheets</b> also copies their links.</p>
+      ${sets.length ? `<input class="inp mb-2" id="pl-pp-q" placeholder="Search your practice pages" aria-label="Search your practice pages"><div class="pl-pick" id="pl-pp-list">${sets.map(x => `<label class="tog items-start" data-t="${esc(String(x.title || '').toLowerCase())}"><input type="checkbox" class="pl-pp-c" value="${esc(x.sid)}"${have.includes(x.sid) ? ' checked' : ''}><span><b>${esc(x.title || 'Practice page')}</b><div class="help">${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'}${x.assign ? ', assignment with a certificate' : x.mode === 'set' ? ', practice set' : ''}${x.made ? `, made ${day(x.updated || x.made)}` : ''}</div></span></label>`).join('')}</div>` : '<p>You have no practice pages yet.</p>'}`,
+    actions:[{label:'Make a new practice page…', value:'__new', kind:sets.length ? '' : 'primary'}, {label:'Cancel', value:null}].concat(sets.length ? [{label:'Use these', kind:'primary', run:root => $$('.pl-pp-c', root).filter(x => x.checked).map(x => x.value)}] : []),
+    onOpen:root => { const q = $('#pl-pp-q', root); if (q) q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); $$('#pl-pp-list > label', root).forEach(l => { l.hidden = !!v && !l.dataset.t.includes(v); }); }); }});
+  if (!r) return;
+  let sel = r;
+  if (r === '__new'){
+    const before = new Set(sets.map(x => x.sid));
+    await practiceDialog(plBankUnit(plUnitOf(b, s).u));
+    const made = (S.meta.practiceSets || []).find(x => !before.has(x.sid));
+    if (!made){ renderPlan(); return; }
+    sel = have.concat(made.sid);
+  }
+  const old = plPracOf(b.days[s], f);
+  // pages already on the day keep their place; a deleted page stays until it is taken off
+  plPracSet(b, s, f, old.filter(p => sel.includes(p.sid) || !plPracRec(p.sid)).concat(sel.filter(id => !old.some(p => p.sid === id)).map(id => ({sid:id, t:(plPracRec(id) || {}).title || ''}))));
+}
+async function plPracOpen(s, f, i){
+  const b = plBook(), p = plPracOf(b.days[s], f)[i]; if (!p) return;
+  const rec = plPracRec(p.sid), t = (rec && rec.title) || p.t || 'Practice page';
+  const drop = () => plPracSet(b, s, f, plPracOf(b.days[s], f).filter((_, j) => j !== i));
+  if (!rec){ if (await confirmBox(`“${t}” was deleted`, 'This practice page is no longer in your practice pages. Take it off this day?', 'Take it off')) drop(); return; }
+  const link = rec.link || '';
+  const r = await modal({title:t, body:`<p class="help mt-0">${(rec.ids || []).length} problem${(rec.ids || []).length === 1 ? '' : 's'}${rec.assign ? ', an assignment with a certificate' : rec.mode === 'set' ? ', a practice set' : ''}.</p>
+      ${link ? `<textarea class="inp mono" readonly rows="3" style="font-size:12px" aria-label="Link">${esc(link)}</textarea>` : '<p class="m-0">EZA Physics doesn’t have this page’s link yet. Choose <b>Edit the practice page</b> and make it again. The link stays here after that.</p>'}`,
+    actions:[{label:'Take it off this day', value:'drop'}, {label:'Edit the practice page', value:'edit'}].concat(link ? [{label:'Try it', value:'try'}, {label:'Copy link', kind:'primary', value:'copy'}] : [{label:'Close', kind:'primary', value:null}])});
+  if (r === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
+  if (r === 'try') window.open(link, '_blank');
+  if (r === 'edit'){ await practiceDialog(null, rec); renderPlan(); }
+  if (r === 'drop') drop();
+}
+
 Object.assign(ACT, {
   'pl-course':b => { S.ui.planCourse = b.dataset.k; saveSoon(); renderPlan(); },
   'pl-week':b => { const n = +b.dataset.n; S.ui.planWeek = n ? plAdd(plWeek(), 7 * n) : plMonday(plISO(new Date())); saveSoon(); renderPlan(); },
@@ -427,6 +515,9 @@ Object.assign(ACT, {
   'pl-types':() => plTypesDialog(),
   'pl-units':() => plUnitsDialog(),
   'pl-import':() => plImportDialog(),
+  'pl-std':b => plStdPick(b.dataset.d),
+  'pl-prac':b => plPracAdd(b.dataset.d, b.dataset.f),
+  'pl-prac-open':b => plPracOpen(b.dataset.d, b.dataset.f, +b.dataset.i),
   'pl-bump':b => { plShift(b.dataset.d, 1, [plCourse()]); saveSoon(); renderPlan(); toast('Plans moved forward a school day', 'success'); },
   'pl-pull':async b => { const s = b.dataset.d, d = plBook().days[s];
     if (!plEmpty(d) && !await confirmBox('Pull plans back a day?', `The plan on ${plUS(s)} will be removed, and every later plan in ${plCourseName(plCourse())} moves one school day earlier.`, 'Pull back', true)) return;
