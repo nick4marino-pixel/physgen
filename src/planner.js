@@ -172,7 +172,8 @@ function renderPlan(){
     if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
     if (typeof plFileChips === 'function') tools = plFileChips(d, s, f) + tools;
     if (f !== 'unit') return `<div><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
-    return `<div><textarea class="pl-ta" rows="1" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"${ph ? ` placeholder="${esc(ph)}"` : ''}${f === 'unit' ? ' list="pl-units"' : ''}>${esc(v)}</textarea>${tools}</div>`;
+    // the unit is a one-line box, so it can suggest the units already named (a textarea can't use a list)
+    return `<div><input class="pl-ta" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"${ph ? ` placeholder="${esc(ph)}"` : ''} list="pl-units" autocomplete="off" value="${esc(v)}">${tools}</div>`;
   }).join('')).join('');
   // a grid cell is left out under a no-school day: its one cell spans every row
   root.innerHTML = `<div class="pl-top"><h2>Lesson plans</h2>
@@ -206,7 +207,7 @@ function renderPlan(){
   $$('.pl-ta.rt-ed', root).forEach(rtBind);
   $$('.pl-ta', root).forEach(plGrow);
 }
-function plGrow(t){ if (t.isContentEditable) return; t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
+function plGrow(t){ if (t.isContentEditable || t.tagName === 'INPUT') return; t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
 
 /* ---------- Editing ---------- */
 let plSaveT = 0;
@@ -222,7 +223,8 @@ function plRefreshPlaceholders(){
   $$('.pl-ta', root).forEach(t => { const s = t.dataset.plD, f = t.dataset.plF; let ph = '';
     if (f === 'unit'){ const u = plUnitOf(b, s); if (!u.own && u.u) ph = u.u; }
     if (f === 'std'){ const us = plUnitStd(b, plUnitOf(b, s).u); if (us) ph = us; }
-    if (f === 'unit' || f === 'std') t.placeholder = ph; });
+    // the standards box is a formatted box: its gray text is data-ph, shown while it is empty
+    if (f === 'unit') t.placeholder = ph; else if (f === 'std'){ if (t.isContentEditable) t.dataset.ph = ph; else t.placeholder = ph; } });
 }
 document.addEventListener('change', e => {
   const t = e.target; if (!t) return;
