@@ -119,6 +119,7 @@ function renderPlan(){
         <button role="menuitem" data-act="ct-day" data-d="${s}"><b>Run the class timer</b><span class="help">This day’s lesson structure as a countdown for the board</span></button>
         <button role="menuitem" data-act="pl-bump" data-d="${s}"><b>Push plans forward a day</b><span class="help">This day and every later plan move one school day later</span></button>
         <button role="menuitem" data-act="pl-pull" data-d="${s}"><b>Pull plans back a day</b><span class="help">This day’s plan is removed and later plans move one school day earlier</span></button>
+        <button role="menuitem" data-act="ab-day" data-d="${s}"><b>Who was absent…</b><span class="help">Tick names from your class lists</span></button>
         <button role="menuitem" data-act="pl-offday" data-d="${s}"><b>Mark as no school…</b><span class="help">A snow day, holiday or PD day, for every course</span></button>
         <button role="menuitem" data-act="sp-print" data-d="${s}"><b>Sub plans…</b><span class="help">A printed page for a substitute, from this day's plan</span></button>
         <button role="menuitem" data-act="pl-copyday" data-d="${s}"><b>Copy this day to…</b><span class="help">Another day, or the same day in another course</span></button>
@@ -153,6 +154,7 @@ function renderPlan(){
     <button class="btn" data-act="ct-today" title="Today’s lesson structure as a countdown for the board">Class timer</button>
     <button class="btn" data-act="uv-open" title="Every day of a unit on one screen: dates, topics covered, tests and what you hand out">Unit view</button>
     <button class="btn" data-act="pl-copy" title="Copy this week, a unit or any dates into another course, or to later dates">Copy plans…</button>
+    <button class="btn" data-act="ab-missing" title="Who was absent and what they missed, practice not done and tests with no grade">Missing work</button>
     <button class="btn" data-act="pl-copyweek" title="Copy this week as a table you can paste into Google Sheets, Docs or Word">Copy week for Google Sheets</button>
     <span class="grow" style="flex:1"></span>
     <details class="menu menu-r pl-setup"><summary class="btn" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
