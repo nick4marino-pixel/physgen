@@ -2890,7 +2890,7 @@ html.dk .crf-prev{background:#fff;color:#000}
 .hm-plan{display:grid;gap:6px;margin:12px 18px 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
 .hm-pl-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:14.5px}.hm-pl-t{font-weight:600}.hm-pl-next{margin-left:auto;font-size:13px;font-weight:600;color:var(--brand)}
 .hm-pl-r{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;font-size:13.5px;line-height:1.4}.hm-pl-r>span:first-child{color:var(--muted)}
-.hm-pl-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}.hm-plink{text-decoration:none;color:inherit}
+.hm-pl-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}.hm-plink{text-decoration:none;color:inherit}.hm-file{gap:5px;max-width:260px}.hm-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hm-file svg{flex:none}
 @media (max-width:640px){.hm-plan{margin:10px 12px 0}.hm-pl-next{margin-left:0}}
 @media (max-width:1023px){.hm-tasks{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.hm-tasks{grid-template-columns:1fr 1fr;padding:8px 12px 12px}.hm-t{min-height:0}.hm-t.main{grid-column:1/-1}.hm-ask{padding:14px 12px 2px}.hm-also{padding:10px 12px 12px}.hm-find kbd{display:none}}
@@ -24274,8 +24274,11 @@ function homePlanHTML(){
   const day = s === now ? 'Today' : s === plAdd(now, 1) ? 'Tomorrow' : PL_DOW[(plDate(s).getDay() + 6) % 7];
   const empty = plEmpty(d), first = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
   // links in Resources and Homework become pills that open in a new tab
-  const urls = [...new Set((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || [])].slice(0, 6);
+  // files show by name with their icon, like the chips in the planner
+  const files = typeof plDayFiles === 'function' ? plDayFiles(d) : [];
+  const urls = [...new Set((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || [])].filter(u => !files.some(x => x.u === u)).slice(0, 6);
   const pill = u => { let host = u; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch {} return `<a class="hm-pill hm-plink" href="${esc(u)}" target="_blank" rel="noopener">${esc(host)}</a>`; };
+  const fpill = x => `<a class="hm-pill hm-plink hm-file" href="${esc(x.u)}" target="_blank" rel="noopener" title="${esc(x.name)}">${plFileIcon(x.u, x.t)}<span>${esc(x.name)}</span></a>`;
   const bits = [h.type, h.u && (d.topic ? `${h.u}: ${first(d.topic)}` : h.u)].filter(Boolean);
   const line = (l, t) => t ? `<div class="hm-pl-r"><span>${l}</span><span>${esc(t)}</span></div>` : '';
   const nextTxt = next ? `${next.type === 'test' ? 'Test' : 'Quiz'} ${PL_DOW[(plDate(next.s).getDay() + 6) % 7]} ${plMD(next.s)}${next.n ? ` · ${next.n} school day${next.n === 1 ? '' : 's'} before it` : ''}` : '';
@@ -24284,7 +24287,7 @@ function homePlanHTML(){
     <div class="hm-pl-h"><b>${day} ${plMD(s)}</b>${myCourses().length > 1 ? `<span class="help">${esc(plCourseName(k))}</span>` : ''}${bits.length ? `<span class="hm-pl-t">${esc(bits.join(' · '))}</span>` : ''}${nextTxt ? `<span class="hm-pl-next">${esc(nextTxt)}</span>` : ''}</div>
     ${empty ? `<p class="help m-0">No plan for this day yet.</p>` : line('Objective', first(d.obj)) + line('Homework', first(d.hw))}
     ${unit && plTaught(unit) ? line('Taught so far', plTaught(unit).join(', ')) : ''}
-    <div class="hm-pl-a">${sw}${typeof plLinkPills === 'function' ? plLinkPills(k, s, d, 'hm-pill') : ''}${(typeof plPracOf === 'function' ? ['res', 'hw'] : []).flatMap(f => plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid); return rec ? `<button class="hm-pill" data-act="hm-plan-prac" data-k="${esc(k)}" data-d="${s}" data-f="${f}" data-i="${i}">${esc(plPracName(rec.title || p.t || 'Practice page'))}</button>` : ''; })).join('')}${urls.map(pill).join('')}${empty || typeof ctOpen !== 'function' ? '' : `<button class="hm-pill" data-act="hm-plan-class" data-k="${esc(k)}" data-d="${s}" title="The day’s lesson structure as a countdown, with its bell ringer, board problem, practice link and links one click away">Start class</button>`}<button class="hm-pill" data-act="hm-plan-open" data-k="${esc(k)}" data-d="${s}">${empty ? 'Plan it' : 'Open the plan'}</button></div></div>`;
+    <div class="hm-pl-a">${sw}${typeof plLinkPills === 'function' ? plLinkPills(k, s, d, 'hm-pill') : ''}${(typeof plPracOf === 'function' ? ['res', 'hw'] : []).flatMap(f => plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid); return rec ? `<button class="hm-pill" data-act="hm-plan-prac" data-k="${esc(k)}" data-d="${s}" data-f="${f}" data-i="${i}">${esc(plPracName(rec.title || p.t || 'Practice page'))}</button>` : ''; })).join('')}${files.slice(0, 8).map(fpill).join('')}${urls.map(pill).join('')}${empty || typeof ctOpen !== 'function' ? '' : `<button class="hm-pill" data-act="hm-plan-class" data-k="${esc(k)}" data-d="${s}" title="The day’s lesson structure as a countdown, with its bell ringer, board problem, practice link and links one click away">Start class</button>`}<button class="hm-pill" data-act="hm-plan-open" data-k="${esc(k)}" data-d="${s}">${empty ? 'Plan it' : 'Open the plan'}</button></div></div>`;
 }
 // Taught so far: the topics of the unit your plans are in today that a day's Topic box has named, up to today. A topic counts when the
 // box holds its name or one part of it ("Kinetic energy" for "Kinetic energy and the work-energy theorem"). null when the plans don't say.
@@ -24600,9 +24603,11 @@ const plOff = s => plData().cal.off[s] || '';
 const plSchool = s => !plWeekend(s) && !plOff(s);
 const PL_PRAC = ['res', 'hw']; // the rows a practice page can sit in
 const plPracOf = (d, f) => (d && Array.isArray(d[f + 'Prac']) ? d[f + 'Prac'] : []);
+// files shown as chips in a box (planfiles.js): d[<box> + 'Files'] = [{u, t}]
+const plFilesOf = (d, f) => (d && Array.isArray(d[f + 'Files']) ? d[f + 'Files'] : []);
 // boxes only the daily lesson plan has (dayplan.js)
 const PL_DAY_EXTRA = ['name', 'purpose', 'rationale', 'ant', 'diff', 'close', 'assess', 'tech', 'refplan'];
-const plEmpty = d => !d || PL_FIELDS.concat(PL_DAY_EXTRA).every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length) && !(Array.isArray(d.links) && d.links.length);
+const plEmpty = d => !d || PL_FIELDS.concat(PL_DAY_EXTRA).every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length) && !(Array.isArray(d.links) && d.links.length) && PL_FIELDS.concat(PL_DAY_EXTRA).every(f => !plFilesOf(d, f).length);
 // This week, or next week on a Saturday or Sunday (that's the week being planned)
 const plThisWeek = () => { const d = new Date(); return plMonday(plAdd(plISO(d), d.getDay() === 6 ? 2 : d.getDay() === 0 ? 1 : 0)); };
 function plWeek(){ if (!plDate(S.ui.planWeek)) S.ui.planWeek = plThisWeek(); return S.ui.planWeek; }
@@ -24651,6 +24656,9 @@ function plStyle(){
 .pl-chip:hover{border-color:var(--accent,#0071e3)}
 .pl-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl-chip.gone{opacity:.6;text-decoration:line-through}
+.pl-files{padding-bottom:4px}
+a.pl-file{text-decoration:none;color:inherit;background:var(--panel,#fff)}
+.pl-fi{flex:none;display:block}
 .pl-pick{display:grid;gap:4px;max-height:46vh;overflow:auto}
 #print-root .pl-print{font:8.5pt/1.3 Arial,Helvetica,sans-serif;color:#000;break-after:page}
 #print-root .pl-print:last-child{break-after:auto}
@@ -24665,6 +24673,7 @@ function plStyle(){
 function renderPlan(){
   const root = $('#plan-root'); if (!root) return;
   plStyle();
+  if (typeof plFilesMigrate === 'function') plFilesMigrate();
   const P = plData(), k = plCourse(), b = plBook(k), mon = plWeek(), days = PL_DOW.map((_, i) => plAdd(mon, i)), today = plISO(new Date());
   const cs = plCourses(), types = P.types;
   const unitsKnown = [...new Set([].concat(typeof courseUnits === 'function' && COURSES[k] ? courseUnits(k, S.meta) : [], Object.keys(b.units), Object.values(b.days).map(d => d && d.unit).filter(Boolean)))];
@@ -24697,6 +24706,7 @@ function renderPlan(){
     if (f === 'std') tools = `<div class="pl-tools"><button class="btn sm pl-mini" data-act="pl-std" data-d="${s}" title="Pick from the PA STEELS standards in EZA Physics">+ Standards</button></div>`;
     if (PL_PRAC.includes(f)) tools = plPracTools(d, s, f, label);
     if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
+    if (typeof plFileChips === 'function') tools = plFileChips(d, s, f) + tools;
     return `<div><textarea class="pl-ta" rows="1" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${PL_DOW[i]} ${plUS(s)}"${ph ? ` placeholder="${esc(ph)}"` : ''}${f === 'unit' ? ' list="pl-units"' : ''}>${esc(v)}</textarea>${tools}</div>`;
   }).join('')).join('');
   // a grid cell is left out under a no-school day: its one cell spans every row
@@ -24724,7 +24734,7 @@ function renderPlan(){
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>
-  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day.</p>`;
+  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it.</p>`;
   $$('.pl-ta', root).forEach(plGrow);
 }
 function plGrow(t){ t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
@@ -24784,6 +24794,8 @@ function plWeekTable(k, mon, links){
     if (PL_PRAC.includes(f)) plPracOf(d, f).forEach(p => { const rec = plPracRec(p.sid), ln = links && rec && rec.link ? '\n' + rec.link : '';
       v += (v.trim() ? '\n' : '') + plPracName((rec && rec.title) || p.t || 'Practice page') + ln; });
     if (f === 'struct' && typeof plLinkName === 'function') plLinksOf(d).forEach(l => { v += (v.trim() ? '\n' : '') + plLinkName(l); });
+    // files print by name; a copy for a sheet also carries each link
+    if (typeof plFileName === 'function') plFilesOf(d, f).forEach(x => { v += (v.trim() ? '\n' : '') + plFileName(x) + (links ? '\n' + x.u : ''); });
     return v; };
   return {days, head:days.map((s, i) => `${PL_DOW[i]} ${plUS(s)}`), rows:PL_ROWS.map(([f, label]) => [label].concat(days.map(s => plOff(s) || cell(s, f))))};
 }
@@ -24799,11 +24811,17 @@ function plPrint(mons){
   if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open EZA Physics in its own tab to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }
+// a sheet cell for the copied week: a name with its link on the next line pastes as a link with that name
+function plCellHTML(v){
+  const ls = String(v).split('\n'), out = [];
+  ls.forEach((l, i) => { const u = l.trim(); if (/^https?:\/\/\S+$/.test(u) && out.length && !out[out.length - 1].startsWith('<a ')){ out[out.length - 1] = `<a href="${esc(u)}">${out[out.length - 1]}</a>`; return; } out.push(esc(l)); });
+  return out.join('<br>');
+}
 async function plCopyWeek(){
   const t = plWeekTable(plCourse(), plWeek(), true);
   const all = [[''].concat(t.head)].concat(t.rows);
   const tsv = all.map(r => r.map(v => /[\t\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join('\t')).join('\n');
-  const html = `<table>${all.map((r, i) => `<tr>${r.map(v => `<${i ? 'td' : 'th'}>${esc(v).replace(/\n/g, '<br>')}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
+  const html = `<table>${all.map((r, i) => `<tr>${r.map(v => `<${i ? 'td' : 'th'}>${plCellHTML(v)}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
   try { await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html], {type:'text/html'}), 'text/plain':new Blob([tsv], {type:'text/plain'})})]); toast('Week copied. Paste it into your sheet.', 'success'); }
   catch { const ok = await copyText(tsv); toast(ok ? 'Week copied. Paste it into your sheet.' : 'Copy failed here.', ok ? 'success' : 'error'); }
 }
@@ -24911,6 +24929,7 @@ function plCopyPlans(o){
     o.rows.forEach(f => { const v = String(d[f] || ''); if (!v.trim()) return; if (o.mode === 'fill' && String(out[f] || '').trim()){ kept++; return; } out[f] = v; any = true;
       if (PL_PRAC.includes(f) && plPracOf(d, f).length && (o.mode !== 'fill' || !plPracOf(out, f).length)) out[f + 'Prac'] = clone(plPracOf(d, f)); });
     PL_PRAC.forEach(f => { if (o.rows.includes(f) && !String(d[f] || '').trim() && plPracOf(d, f).length && (o.mode !== 'fill' || !plPracOf(out, f).length)){ out[f + 'Prac'] = clone(plPracOf(d, f)); any = true; } });
+    o.rows.forEach(f => { if (plFilesOf(d, f).length && (o.mode !== 'fill' || !plFilesOf(out, f).length)){ out[f + 'Files'] = clone(plFilesOf(d, f)); any = true; } });
     if (o.rows.includes('struct') && Array.isArray(d.links) && d.links.length && (o.mode !== 'fill' || !(out.links || []).length)){ out.links = clone(d.links); any = true; }
     if (d.type && (o.mode !== 'fill' || !out.type)){ out.type = d.type; any = true; }
     if (any){ to.days[t] = out; n++; } });
@@ -25024,7 +25043,7 @@ function plParseGrids(grids){
     const vals = Object.values(d).map(x => x.trim()), first = vals[0];
     if (plWeekend(s)) return;
     if (vals.length && vals.every(x => x === first) && PL_OFF_RE.test(first)){ off[s] = first; return; }
-    plans[s] = d;
+    plans[s] = typeof plDayToFiles === 'function' ? plDayToFiles(d) : d;
   });
   return {plans, off};
 }
@@ -25092,7 +25111,7 @@ const plPracRec = sid => (S.meta.practiceSets || []).find(x => x.sid === sid) ||
 function plPracTools(d, s, f, label){
   const chips = plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid), t = (rec && rec.title) || p.t || 'Practice page';
     return `<button class="pl-chip${rec ? '' : ' gone'}" data-act="pl-prac-open" data-d="${s}" data-f="${f}" data-i="${i}" title="${esc(rec ? t + ': copy its link, try it or edit it' : t + ' was deleted from your practice pages')}"><span>${esc(plPracName(t))}</span></button>`; }).join('');
-  return `<div class="pl-tools">${chips}<button class="btn sm pl-mini" data-act="pl-prac" data-d="${s}" data-f="${f}" aria-label="Add a practice page to ${esc(label)}, ${plUS(s)}">+ Practice page</button></div>`;
+  return `<div class="pl-tools">${chips}<button class="btn sm pl-mini" data-act="pl-prac" data-d="${s}" data-f="${f}" aria-label="Add a practice page to ${esc(label)}, ${plUS(s)}">+ Practice page</button><button class="btn sm pl-mini" data-act="pl-file-add" data-d="${s}" data-f="${f}" aria-label="Add a Google Drive file or link to ${esc(label)}, ${plUS(s)}" title="Add a Google Drive file or other link as a chip">+ File</button></div>`;
 }
 // the practice page dialog starts on the day's unit when it is one of the bank's units
 // typed units match loosely ("Work and Energy" or "Energy" is Work & Energy), the same way Home reads them
@@ -25196,6 +25215,7 @@ function abMissed(k, s){
   const topic = first(d.topic) || plUnitOf(b, s).u; if (topic) out.push(topic);
   if (typeof plPracOf === 'function') PL_PRAC.forEach(f => plPracOf(d, f).forEach(p => { const rec = plPracRec(p.sid); out.push(plPracName((rec && rec.title) || p.t || 'Practice page') + (f === 'hw' ? ' (homework)' : '')); }));
   if (typeof plLinksOf === 'function') plLinksOf(d).forEach(l => out.push(plLinkName(l)));
+  if (typeof plDayFiles === 'function') plDayFiles(d).forEach(x => out.push(x.name + (x.f === 'hw' ? ' (homework)' : '')));
   if (first(d.hw)) out.push('Homework: ' + first(d.hw));
   return out;
 }
@@ -25307,7 +25327,7 @@ function uvData(k, u){
   const bu = typeof homeBankUnit === 'function' ? homeBankUnit(u) : '';
   const cov = uvTopicHits(bu, school.map(x => String(x.d.topic || '')));
   const handed = d => [].concat(typeof plPracOf === 'function' ? PL_PRAC.flatMap(f => plPracOf(d, f).map(p => plPracName(((plPracRec(p.sid) || {}).title) || p.t || 'Practice page'))) : [],
-    typeof plLinksOf === 'function' ? plLinksOf(d).map(plLinkName) : []);
+    typeof plLinksOf === 'function' ? plLinksOf(d).map(plLinkName) : [], typeof plDayFiles === 'function' ? plDayFiles(d).map(x => x.name) : []);
   return {b, r, rows, school, tests, bu, cov, tName, first, handed};
 }
 function uvBody(k, u){
@@ -25667,9 +25687,10 @@ async function ctOpen(s){
    Each part's name picks a tool by its words: a bell ringer for QOD or warm-up, a board problem for an example, the day's
    practice page (big QR code and link) for practice, a review game, and the day's links for notes, slides or a lab.
    The bell ringer, board and game open over the app; the timer keeps running in a small pill at the corner. */
-const ctUrls = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return [...new Set((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || [])].slice(0, 6); };
+const ctFiles = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return typeof plDayFiles === 'function' ? plDayFiles(d) : []; };
+const ctUrls = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return [...new Set(ctFiles().map(x => x.u).concat((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || []))].slice(0, 8); };
 const ctPracs = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(f => plPracOf(d, f)).map(p => plPracRec(p.sid)).filter(Boolean) : []; };
-const ctHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+const ctHost = u => { const f = ctFiles().find(x => x.u === u); if (f) return f.name; try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 function ctLinksHTML(){
   const us = ctUrls(), ps = ctPracs(), nl = typeof plLinksOf === 'function' && CTM && CTM.ctx ? plLinksOf(CTM.ctx.d).length : 0; if (!us.length && !ps.length && !nl) return '';
   const ls = typeof plLinkPills === 'function' && CTM && CTM.ctx ? plLinkPills(CTM.ctx.k || plCourse(), CTM.ctx.s, CTM.ctx.d, 'btn ct-link') : '';
@@ -25733,7 +25754,9 @@ function spPageHTML(k, s, o){
   const b = plBook(k), d = b.days[s] || {}, u = plUnitOf(b, s).u, std = String(d.std || '').trim() || plUnitStd(b, u);
   const empty = plEmpty(d), sub = spData(), pers = typeof coursePeriods === 'function' && k !== 'mine' ? coursePeriods(k) : [];
   const day = `${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`;
-  const urls = (String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || [];
+  const files = typeof plDayFiles === 'function' ? plDayFiles(d) : [];
+  const urls = files.map(x => x.u).concat((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || []);
+  const fileList = f => files.filter(x => x.f === f).length ? list(files.filter(x => x.f === f).map(x => x.name).join('\n')) : '';
   const pracs = typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(f => plPracOf(d, f).map(p => ({f, rec:plPracRec(p.sid), t:p.t}))) : [];
   const sec = (h, body) => body ? `<section class="sp-s"><h2>${h}</h2>${body}</section>` : '';
   const list = t => { const ls = spLines(t); return ls.length ? `<ul>${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''; };
@@ -25746,8 +25769,8 @@ function spPageHTML(k, s, o){
     ? sec('Today', sub.emergency.trim() ? list(sub.emergency) : '<p>There is no plan for this day.</p>')
     : sec('Today', `<p>${[u && `<b>Unit:</b> ${esc(u)}`, d.topic && `<b>Topic:</b> ${esc(spLines(d.topic).join('; '))}`].filter(Boolean).join(' &nbsp;·&nbsp; ')}</p>${d.obj ? `<p><b>Objectives:</b></p>${list(d.obj)}` : ''}${o.std && std ? `<p class="sp-std"><b>Standards:</b> ${esc(spLines(std).join('; '))}</p>` : ''}`)
       + sec('What to do', structLs.length ? steps(structLs) : sub.emergency.trim() ? `<p>No steps are planned for this day. Use this activity:</p>${steps(spLines(sub.emergency))}` : '')
-      + sec('Materials and links', (d.res ? list(spNoUrls(d.res)) : '') + prac + (typeof plLinksOf === 'function' && plLinksOf(d).length ? list(plLinksOf(d).map(plLinkName).join('\n')) : ''))
-      + sec('Homework', d.hw ? list(spNoUrls(d.hw)) : '');
+      + sec('Materials and links', (d.res ? list(spNoUrls(d.res)) : '') + fileList('res') + prac + (typeof plLinksOf === 'function' && plLinksOf(d).length ? list(plLinksOf(d).map(plLinkName).join('\n')) : ''))
+      + sec('Homework', (d.hw ? list(spNoUrls(d.hw)) : '') + fileList('hw'));
   return `<article class="sp-page">
     <header class="sp-h"><div><div class="sp-k">Substitute plan</div><h1>${esc(plCourseName(k))}${pers.length ? ` · ${esc(pers.join(', '))}` : ''}</h1></div><div class="sp-d">${esc(day)}${S.meta.me ? `<br>${esc(S.meta.me)}` : ''}</div></header>
     ${today}
@@ -25811,12 +25834,14 @@ const dpDayName = s => `${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`;
 // What a section shows: the day's own text, or what the planner fills in (the topic as the name, the unit's standards, the set values)
 function dpVal(b, s, f){
   const d = b.days[s] || {}, own = String(d[f] || '');
+  // files on the day always print with Resources (as Material/Equipment), after its own text
+  if (f === 'res' && own.trim()) return [own].concat(typeof plDayFiles === 'function' ? plDayFiles(d).map(x => x.name) : []).join('\n');
   if (own.trim()) return own;
   const D = dpDefaults();
   if (f === 'name') return String(d.topic || '').split('\n')[0];
   if (f === 'area' || f === 'grade' || f === 'dur') return String(D[f] || '');
   if (f === 'std') return plUnitStd(b, plUnitOf(b, s).u);
-  if (f === 'res'){ const extra = [].concat(typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(x => plPracOf(d, x).map(p => plPracName(p.t || 'Practice page'))) : [], typeof plLinksOf === 'function' ? plLinksOf(d).map(plLinkName) : []); return extra.join('\n'); }
+  if (f === 'res'){ const extra = [].concat(typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(x => plPracOf(d, x).map(p => plPracName(p.t || 'Practice page'))) : [], typeof plLinksOf === 'function' ? plLinksOf(d).map(plLinkName) : [], typeof plDayFiles === 'function' ? plDayFiles(d).map(x => x.name) : []); return extra.join('\n'); }
   return '';
 }
 function dpPageHTML(k, s){
@@ -25879,12 +25904,152 @@ async function dpPrintRange(){
 }
 Object.assign(ACT, {'dp-open':b => dpDialog(b.dataset.d), 'dp-print':() => dpPrintRange()});
 
+/* ---------- Files in lesson plans: Google Drive, Docs, Sheets, Slides and other links shown as named chips ----------
+   A link in a plan shows as a chip with a small icon and the file's name, like a smart chip in Google Docs, not as a long address.
+   Each box keeps its chips in d[<box> + 'Files'] = [{u, t}] (address and name). Chips come in four ways:
+   - pasting into a plan box: a chip copied from Google Docs, Sheets or Slides brings its name; a bare address becomes a chip too
+   - + File under Resources and Homework
+   - importing a spreadsheet: a cell's link becomes a chip named after the cell's text above it
+   - plans saved before chips existed: their addresses turn into chips once (plFilesMigrate)
+   Google gives no file names to a page without signing in, so a bare address is named for its kind ("Google Doc") until renamed. */
+const PL_FILE_KINDS = [
+  [/docs\.google\.com\/document\//, 'doc', 'Google Doc', '#4285F4'],
+  [/docs\.google\.com\/spreadsheets\//, 'sheet', 'Google Sheet', '#0F9D58'],
+  [/docs\.google\.com\/presentation\//, 'slides', 'Google Slides', '#F4B400'],
+  [/docs\.google\.com\/forms\/|forms\.gle\//, 'form', 'Google Form', '#7248B9'],
+  [/docs\.google\.com\/drawings\//, 'drawing', 'Google Drawing', '#DB4437'],
+  [/drive\.google\.com\/drive\/(u\/\d+\/)?folders\//, 'folder', 'Drive folder', '#5F6368'],
+  [/drive\.google\.com\//, 'file', 'Drive file', '#5F6368'],
+  [/classroom\.google\.com\//, 'classroom', 'Google Classroom', '#1E8E3E'],
+  [/(youtube\.com|youtu\.be)\//, 'video', 'YouTube video', '#FF0000'],
+  [/desmos\.com\//, 'link', 'Desmos', '#2F7D32'],
+  [/phet\.colorado\.edu\//, 'link', 'PhET simulation', '#5b6475']];
+const PL_URL_RE = /https?:\/\/[^\s<>"']+/g;
+function plFileKind(u, t){
+  const k = PL_FILE_KINDS.find(([re]) => re.test(u)) || [null, 'link', '', '#5b6475'];
+  let kind = k[1], color = k[3];
+  if (kind === 'file' && /\.pdf$/i.test(String(t || ''))){ kind = 'pdf'; color = '#DB4437'; }
+  let label = k[2]; if (!label){ try { label = new URL(u).hostname.replace(/^www\./, ''); } catch { label = 'Link'; } }
+  return {kind, label, color};
+}
+const PL_FILE_GLYPH = {doc:'<path d="M5 6h6M5 8.5h6M5 11h4" stroke="#fff" stroke-width="1.2"/>', sheet:'<path d="M4.5 6h7v5.5h-7zM4.5 8.7h7M8 6v5.5" stroke="#fff" stroke-width="1.1" fill="none"/>',
+  slides:'<rect x="4.5" y="6" width="7" height="5" rx=".6" stroke="#fff" stroke-width="1.2" fill="none"/>', form:'<circle cx="5.3" cy="6.5" r=".8" fill="#fff"/><circle cx="5.3" cy="9.5" r=".8" fill="#fff"/><path d="M7 6.5h4.5M7 9.5h4.5" stroke="#fff" stroke-width="1.2"/>',
+  drawing:'<path d="M5 11l4.5-4.5 1.5 1.5L6.5 12.5H5z" fill="#fff"/>', folder:'<path d="M4 6.2h3l1 1h4v4.3H4z" fill="#fff"/>', file:'<path d="M5.5 4.8h3.5l2 2v5h-5.5z" fill="#fff"/>', pdf:'<text x="8" y="10.8" font-size="5" font-family="Arial" font-weight="700" fill="#fff" text-anchor="middle">PDF</text>',
+  classroom:'<circle cx="8" cy="7.5" r="1.4" fill="#fff"/><path d="M5 11.5c.5-1.6 1.6-2.2 3-2.2s2.5.6 3 2.2" fill="#fff"/>', video:'<path d="M6.5 5.8l4 2.4-4 2.4z" fill="#fff"/>', link:'<path d="M6.8 9.2l2.4-2.4M7.6 5.9l.8-.8a1.7 1.7 0 012.4 2.4l-.8.8M8.4 10.1l-.8.8a1.7 1.7 0 01-2.4-2.4l.8-.8" stroke="#fff" stroke-width="1.1" fill="none"/>'};
+function plFileIcon(u, t){ const k = plFileKind(u, t); return `<svg class="pl-fi" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="${k.color}"/>${PL_FILE_GLYPH[k.kind] || PL_FILE_GLYPH.link}</svg>`; }
+const plFileName = x => String((x && x.t) || '').trim() || plFileKind((x && x.u) || '').label;
+const plIsUrl = l => /^https?:\/\/\S+$/.test(String(l || '').trim());
+// Text with addresses in it → the text without them, and a chip for each. A line just before an address names it
+// ("Chapter 2.pdf" then its link) when asked, which is how a spreadsheet cell with a link imports.
+function plSplitFiles(text, pairNames){
+  const lines = String(text || '').split('\n'), keep = [], files = [];
+  lines.forEach(l => {
+    const urls = l.match(PL_URL_RE);
+    if (!urls){ keep.push(l); return; }
+    const rest = l.replace(PL_URL_RE, '').replace(/\s{2,}/g, ' ').trim();
+    if (!rest && urls.length === 1 && pairNames && keep.length && keep[keep.length - 1].trim() && !plIsUrl(keep[keep.length - 1])){ files.push({u:urls[0], t:keep.pop().trim()}); return; }
+    // "Lab handout: <link>" names its link
+    if (urls.length === 1 && /^[^:]{1,80}\s*[:\-–]$/.test(rest)){ files.push({u:urls[0].replace(/[.,;)]+$/, ''), t:rest.replace(/\s*[:\-–]$/, '').trim()}); return; }
+    urls.forEach(u => files.push({u:u.replace(/[.,;)]+$/, ''), t:''}));
+    if (rest && rest !== ':' && rest !== '-') keep.push(rest.replace(/[:\-–]\s*$/, '').trim());
+  });
+  return {text:keep.join('\n').replace(/\n{3,}/g, '\n\n').trim(), files};
+}
+// every box of a day: addresses in the text become chips
+function plDayToFiles(d){
+  if (!d) return d;
+  PL_FIELDS.concat(typeof PL_DAY_EXTRA !== 'undefined' ? PL_DAY_EXTRA : []).forEach(f => {
+    const v = String(d[f] || ''); if (!PL_URL_RE.test(v)) return; PL_URL_RE.lastIndex = 0;
+    const r = plSplitFiles(v, f === 'res' || f === 'hw');
+    if (!r.files.length) return;
+    if (r.text) d[f] = r.text; else Reflect.deleteProperty(d, f);
+    d[f + 'Files'] = plFilesOf(d, f).concat(r.files.filter(x => !plFilesOf(d, f).some(y => y.u === x.u)));
+  });
+  PL_URL_RE.lastIndex = 0;
+  return d;
+}
+// plans written before chips: once per computer's data, their links turn into chips
+function plFilesMigrate(){
+  const P = plData(); if (P.filesV >= 1) return;
+  Object.values(P.plans || {}).forEach(bk => Object.values((bk && bk.days) || {}).forEach(plDayToFiles));
+  P.filesV = 1; saveSoon();
+}
+// a day's files in Resources and Homework (or other boxes), for Home, the class timer, sub plans and the daily plan
+const plDayFiles = (d, fs = ['res', 'hw']) => fs.flatMap(f => plFilesOf(d, f).map(x => ({u:x.u, t:x.t, f, name:plFileName(x)})));
+function plFileChips(d, s, f){
+  const fs = plFilesOf(d, f); if (!fs.length) return '';
+  return `<div class="pl-tools pl-files">${fs.map((x, i) => `<a class="pl-chip pl-file" href="${esc(x.u)}" target="_blank" rel="noopener" data-pl-file="${i}" data-d="${s}" data-f="${f}" title="${esc(plFileName(x))}: click to open, right-click to rename or remove">${plFileIcon(x.u, x.t)}<span>${esc(plFileName(x))}</span></a>`).join('')}</div>`;
+}
+function plFilesSet(b, s, f, list){ const d = b.days[s] || (b.days[s] = {}); if (list.length) d[f + 'Files'] = list; else Reflect.deleteProperty(d, f + 'Files'); plDayDrop(b, s); saveSoon(); }
+function plFilesAdd(s, f, add){
+  const b = plBook(), have = plFilesOf(b.days[s], f);
+  const fresh = add.filter(x => x.u && !have.some(y => y.u === x.u));
+  if (fresh.length) plFilesSet(b, s, f, have.concat(fresh));
+  return fresh.length;
+}
+// What a paste holds: links with their names (a chip copied from Google Docs or Sheets is a named link), and the rest as text
+function plPasteParts(dt){
+  const html = dt.getData('text/html'), txt = dt.getData('text/plain'), files = [];
+  if (html && /<a\s/i.test(html)){
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    $$('a[href]', doc.body).forEach(a => { const u = a.getAttribute('href'); if (!/^https?:\/\//.test(u)) return; const t = a.textContent.trim(); files.push({u, t:plIsUrl(t) || t === u ? '' : t}); a.remove(); });
+    if (files.length){ $$('br', doc.body).forEach(x => x.replaceWith('\n')); $$('p,div,li,tr', doc.body).forEach(x => x.append('\n'));
+      const rest = plSplitFiles(doc.body.textContent.replace(/ /g, ' '), false);
+      return {files:files.concat(rest.files), text:rest.text.replace(/\n{2,}/g, '\n').trim()}; }
+  }
+  if (!txt || !PL_URL_RE.test(txt)){ PL_URL_RE.lastIndex = 0; return {files:[], text:txt}; }
+  PL_URL_RE.lastIndex = 0;
+  return plSplitFiles(txt, false);
+}
+document.addEventListener('paste', e => {
+  const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-ta') || !e.clipboardData) return;
+  const p = plPasteParts(e.clipboardData); if (!p.files.length) return;
+  e.preventDefault();
+  const s = t.dataset.plD, f = t.dataset.plF;
+  if (p.text){ t.setRangeText(p.text, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input', {bubbles:true})); }
+  const b = plBook(), d = b.days[s] || (b.days[s] = {}); d[f] = t.value; // the text first, so the day is not dropped as empty
+  const n = plFilesAdd(s, f, p.files);
+  renderPlan(); const again = $(`.pl-ta[data-pl-d="${s}"][data-pl-f="${f}"]`); if (again) again.focus();
+  const unnamed = p.files.filter(x => !x.t).length;
+  toast(n ? `${n === 1 ? 'Added as a chip' : n + ' chips added'}${unnamed ? '. Right-click a chip to give it a name.' : ''}` : 'That link is already on this day', 'success');
+});
+// Right-click (or long-press) a chip: rename, copy its link or take it off. A plain click opens the file.
+document.addEventListener('contextmenu', e => { const a = e.target.closest && e.target.closest('a[data-pl-file]'); if (!a) return; e.preventDefault(); plFileEdit(a.dataset.d, a.dataset.f, +a.dataset.plFile); });
+async function plFileEdit(s, f, i){
+  const b = plBook(), x = plFilesOf(b.days[s], f)[i]; if (!x) return;
+  const r = await modal({title:plFileName(x),
+    body:`${F('Name', `<input class="inp" id="pl-fe-n" value="${esc(x.t || '')}" placeholder="${esc(plFileKind(x.u).label)}" autofocus>`)}${F('Link', `<input class="inp mono" id="pl-fe-u" value="${esc(x.u)}" style="font-size:12px">`)}`,
+    actions:[{label:'Take it off', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-fe-n', root).value.trim(), u:$('#pl-fe-u', root).value.trim()})}]});
+  if (!r) return;
+  const list = plFilesOf(b.days[s], f).slice();
+  if (r.drop) list.splice(i, 1); else if (/^https?:\/\//.test(r.u)) list[i] = {u:r.u, t:r.t}; else { toast('A link starts with http:// or https://', 'error'); return; }
+  plFilesSet(b, s, f, list); renderPlan();
+}
+async function plFileAddDialog(s, f){
+  const label = (PL_ROWS.find(r => r[0] === f) || [])[1] || '';
+  let got = [];
+  const r = await modal({title:`Add a file to ${label.toLowerCase()}, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`,
+    body:`<p class="help mt-0">In Google Docs, Sheets or Drive, copy a file chip or the file’s link, then paste it here. A copied chip brings its name.</p>
+      ${F('Link', '<input class="inp" id="pl-fa-u" placeholder="https://docs.google.com/…" autofocus>')}${F('Name', '<input class="inp" id="pl-fa-n" placeholder="The file’s name">')}
+      <p class="pl-hint" id="pl-fa-more" role="status"></p>`,
+    actions:[{label:'Cancel', value:null}, {label:'Add', kind:'primary', run:root => { const u = $('#pl-fa-u', root).value.trim(), t = $('#pl-fa-n', root).value.trim();
+      const list = got.length > 1 ? got : /^https?:\/\//.test(u) ? [{u, t}] : [];
+      if (!list.length){ $('#pl-fa-more', root).textContent = 'Paste a link that starts with https://'; return false; } return list; }}],
+    onOpen:root => $('#pl-fa-u', root).addEventListener('paste', e => { const p = plPasteParts(e.clipboardData); if (!p.files.length) return; e.preventDefault(); got = p.files;
+      $('#pl-fa-u', root).value = p.files[0].u; if (p.files[0].t) $('#pl-fa-n', root).value = p.files[0].t;
+      $('#pl-fa-more', root).textContent = p.files.length > 1 ? `${p.files.length} files will be added: ${p.files.map(plFileName).join(', ')}` : ''; })});
+  if (!r) return;
+  const n = plFilesAdd(s, f, r); renderPlan(); toast(n ? `${n === 1 ? 'File' : n + ' files'} added` : 'Already on this day', 'success');
+}
+Object.assign(ACT, {'pl-file-add':b => plFileAddDialog(b.dataset.d, b.dataset.f)});
+
 /* ---------- What's new, send an idea, and the "no AI inside" note (Help) ----------
    WN_LIST is a short, dated list of changes teachers would notice, newest first. When it has an entry the teacher
    hasn't opened yet, the Help button gets a dot. "Send an idea" writes an email the teacher sends from their own mail;
    EZA Physics sends nothing itself. IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Google Drive files as chips in lesson plans', x:'Lesson plans: paste a file chip or link from Google Docs, Sheets, Slides or Drive into any box and it shows as a named chip with an icon, not a long address. Resources and Homework also have + File. Right-click a chip to rename or remove it. Links already in your plans turned into chips.'},
   {d:'2026-12-06', t:'Daily lesson plans', x:'Lesson plans: each day has a Daily plan button that opens it in a daily template (1.0 Details through 2.1 Reflection on planning). Boxes the week grid has are shared, and Print daily plans prints one page per day.'},
   {d:'2026-12-06', t:'Topic mastery grid', x:'Data → Topics shows each class or student’s score on every topic of a unit, from graded tests, colored like Standards. It prints too.'},
   {d:'2026-12-06', t:'Absent and missing work', x:'Lesson plans: a day’s ⋯ menu → Who was absent, then Missing work lists what each student missed, practice not done and tests with no grade. Print it or copy it.'},

@@ -12,7 +12,9 @@ function spPageHTML(k, s, o){
   const b = plBook(k), d = b.days[s] || {}, u = plUnitOf(b, s).u, std = String(d.std || '').trim() || plUnitStd(b, u);
   const empty = plEmpty(d), sub = spData(), pers = typeof coursePeriods === 'function' && k !== 'mine' ? coursePeriods(k) : [];
   const day = `${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`;
-  const urls = (String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || [];
+  const files = typeof plDayFiles === 'function' ? plDayFiles(d) : [];
+  const urls = files.map(x => x.u).concat((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || []);
+  const fileList = f => files.filter(x => x.f === f).length ? list(files.filter(x => x.f === f).map(x => x.name).join('\n')) : '';
   const pracs = typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(f => plPracOf(d, f).map(p => ({f, rec:plPracRec(p.sid), t:p.t}))) : [];
   const sec = (h, body) => body ? `<section class="sp-s"><h2>${h}</h2>${body}</section>` : '';
   const list = t => { const ls = spLines(t); return ls.length ? `<ul>${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''; };
@@ -25,8 +27,8 @@ function spPageHTML(k, s, o){
     ? sec('Today', sub.emergency.trim() ? list(sub.emergency) : '<p>There is no plan for this day.</p>')
     : sec('Today', `<p>${[u && `<b>Unit:</b> ${esc(u)}`, d.topic && `<b>Topic:</b> ${esc(spLines(d.topic).join('; '))}`].filter(Boolean).join(' &nbsp;·&nbsp; ')}</p>${d.obj ? `<p><b>Objectives:</b></p>${list(d.obj)}` : ''}${o.std && std ? `<p class="sp-std"><b>Standards:</b> ${esc(spLines(std).join('; '))}</p>` : ''}`)
       + sec('What to do', structLs.length ? steps(structLs) : sub.emergency.trim() ? `<p>No steps are planned for this day. Use this activity:</p>${steps(spLines(sub.emergency))}` : '')
-      + sec('Materials and links', (d.res ? list(spNoUrls(d.res)) : '') + prac + (typeof plLinksOf === 'function' && plLinksOf(d).length ? list(plLinksOf(d).map(plLinkName).join('\n')) : ''))
-      + sec('Homework', d.hw ? list(spNoUrls(d.hw)) : '');
+      + sec('Materials and links', (d.res ? list(spNoUrls(d.res)) : '') + fileList('res') + prac + (typeof plLinksOf === 'function' && plLinksOf(d).length ? list(plLinksOf(d).map(plLinkName).join('\n')) : ''))
+      + sec('Homework', (d.hw ? list(spNoUrls(d.hw)) : '') + fileList('hw'));
   return `<article class="sp-page">
     <header class="sp-h"><div><div class="sp-k">Substitute plan</div><h1>${esc(plCourseName(k))}${pers.length ? ` · ${esc(pers.join(', '))}` : ''}</h1></div><div class="sp-d">${esc(day)}${S.meta.me ? `<br>${esc(S.meta.me)}` : ''}</div></header>
     ${today}

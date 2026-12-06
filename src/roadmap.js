@@ -240,8 +240,11 @@ function homePlanHTML(){
   const day = s === now ? 'Today' : s === plAdd(now, 1) ? 'Tomorrow' : PL_DOW[(plDate(s).getDay() + 6) % 7];
   const empty = plEmpty(d), first = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
   // links in Resources and Homework become pills that open in a new tab
-  const urls = [...new Set((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || [])].slice(0, 6);
+  // files show by name with their icon, like the chips in the planner
+  const files = typeof plDayFiles === 'function' ? plDayFiles(d) : [];
+  const urls = [...new Set((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || [])].filter(u => !files.some(x => x.u === u)).slice(0, 6);
   const pill = u => { let host = u; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch {} return `<a class="hm-pill hm-plink" href="${esc(u)}" target="_blank" rel="noopener">${esc(host)}</a>`; };
+  const fpill = x => `<a class="hm-pill hm-plink hm-file" href="${esc(x.u)}" target="_blank" rel="noopener" title="${esc(x.name)}">${plFileIcon(x.u, x.t)}<span>${esc(x.name)}</span></a>`;
   const bits = [h.type, h.u && (d.topic ? `${h.u}: ${first(d.topic)}` : h.u)].filter(Boolean);
   const line = (l, t) => t ? `<div class="hm-pl-r"><span>${l}</span><span>${esc(t)}</span></div>` : '';
   const nextTxt = next ? `${next.type === 'test' ? 'Test' : 'Quiz'} ${PL_DOW[(plDate(next.s).getDay() + 6) % 7]} ${plMD(next.s)}${next.n ? ` · ${next.n} school day${next.n === 1 ? '' : 's'} before it` : ''}` : '';
@@ -250,7 +253,7 @@ function homePlanHTML(){
     <div class="hm-pl-h"><b>${day} ${plMD(s)}</b>${myCourses().length > 1 ? `<span class="help">${esc(plCourseName(k))}</span>` : ''}${bits.length ? `<span class="hm-pl-t">${esc(bits.join(' · '))}</span>` : ''}${nextTxt ? `<span class="hm-pl-next">${esc(nextTxt)}</span>` : ''}</div>
     ${empty ? `<p class="help m-0">No plan for this day yet.</p>` : line('Objective', first(d.obj)) + line('Homework', first(d.hw))}
     ${unit && plTaught(unit) ? line('Taught so far', plTaught(unit).join(', ')) : ''}
-    <div class="hm-pl-a">${sw}${typeof plLinkPills === 'function' ? plLinkPills(k, s, d, 'hm-pill') : ''}${(typeof plPracOf === 'function' ? ['res', 'hw'] : []).flatMap(f => plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid); return rec ? `<button class="hm-pill" data-act="hm-plan-prac" data-k="${esc(k)}" data-d="${s}" data-f="${f}" data-i="${i}">${esc(plPracName(rec.title || p.t || 'Practice page'))}</button>` : ''; })).join('')}${urls.map(pill).join('')}${empty || typeof ctOpen !== 'function' ? '' : `<button class="hm-pill" data-act="hm-plan-class" data-k="${esc(k)}" data-d="${s}" title="The day’s lesson structure as a countdown, with its bell ringer, board problem, practice link and links one click away">Start class</button>`}<button class="hm-pill" data-act="hm-plan-open" data-k="${esc(k)}" data-d="${s}">${empty ? 'Plan it' : 'Open the plan'}</button></div></div>`;
+    <div class="hm-pl-a">${sw}${typeof plLinkPills === 'function' ? plLinkPills(k, s, d, 'hm-pill') : ''}${(typeof plPracOf === 'function' ? ['res', 'hw'] : []).flatMap(f => plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid); return rec ? `<button class="hm-pill" data-act="hm-plan-prac" data-k="${esc(k)}" data-d="${s}" data-f="${f}" data-i="${i}">${esc(plPracName(rec.title || p.t || 'Practice page'))}</button>` : ''; })).join('')}${files.slice(0, 8).map(fpill).join('')}${urls.map(pill).join('')}${empty || typeof ctOpen !== 'function' ? '' : `<button class="hm-pill" data-act="hm-plan-class" data-k="${esc(k)}" data-d="${s}" title="The day’s lesson structure as a countdown, with its bell ringer, board problem, practice link and links one click away">Start class</button>`}<button class="hm-pill" data-act="hm-plan-open" data-k="${esc(k)}" data-d="${s}">${empty ? 'Plan it' : 'Open the plan'}</button></div></div>`;
 }
 // Taught so far: the topics of the unit your plans are in today that a day's Topic box has named, up to today. A topic counts when the
 // box holds its name or one part of it ("Kinetic energy" for "Kinetic energy and the work-energy theorem"). null when the plans don't say.

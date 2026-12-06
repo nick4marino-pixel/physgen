@@ -1,0 +1,138 @@
+/* ---------- Files in lesson plans: Google Drive, Docs, Sheets, Slides and other links shown as named chips ----------
+   A link in a plan shows as a chip with a small icon and the file's name, like a smart chip in Google Docs, not as a long address.
+   Each box keeps its chips in d[<box> + 'Files'] = [{u, t}] (address and name). Chips come in four ways:
+   - pasting into a plan box: a chip copied from Google Docs, Sheets or Slides brings its name; a bare address becomes a chip too
+   - + File under Resources and Homework
+   - importing a spreadsheet: a cell's link becomes a chip named after the cell's text above it
+   - plans saved before chips existed: their addresses turn into chips once (plFilesMigrate)
+   Google gives no file names to a page without signing in, so a bare address is named for its kind ("Google Doc") until renamed. */
+const PL_FILE_KINDS = [
+  [/docs\.google\.com\/document\//, 'doc', 'Google Doc', '#4285F4'],
+  [/docs\.google\.com\/spreadsheets\//, 'sheet', 'Google Sheet', '#0F9D58'],
+  [/docs\.google\.com\/presentation\//, 'slides', 'Google Slides', '#F4B400'],
+  [/docs\.google\.com\/forms\/|forms\.gle\//, 'form', 'Google Form', '#7248B9'],
+  [/docs\.google\.com\/drawings\//, 'drawing', 'Google Drawing', '#DB4437'],
+  [/drive\.google\.com\/drive\/(u\/\d+\/)?folders\//, 'folder', 'Drive folder', '#5F6368'],
+  [/drive\.google\.com\//, 'file', 'Drive file', '#5F6368'],
+  [/classroom\.google\.com\//, 'classroom', 'Google Classroom', '#1E8E3E'],
+  [/(youtube\.com|youtu\.be)\//, 'video', 'YouTube video', '#FF0000'],
+  [/desmos\.com\//, 'link', 'Desmos', '#2F7D32'],
+  [/phet\.colorado\.edu\//, 'link', 'PhET simulation', '#5b6475']];
+const PL_URL_RE = /https?:\/\/[^\s<>"']+/g;
+function plFileKind(u, t){
+  const k = PL_FILE_KINDS.find(([re]) => re.test(u)) || [null, 'link', '', '#5b6475'];
+  let kind = k[1], color = k[3];
+  if (kind === 'file' && /\.pdf$/i.test(String(t || ''))){ kind = 'pdf'; color = '#DB4437'; }
+  let label = k[2]; if (!label){ try { label = new URL(u).hostname.replace(/^www\./, ''); } catch { label = 'Link'; } }
+  return {kind, label, color};
+}
+const PL_FILE_GLYPH = {doc:'<path d="M5 6h6M5 8.5h6M5 11h4" stroke="#fff" stroke-width="1.2"/>', sheet:'<path d="M4.5 6h7v5.5h-7zM4.5 8.7h7M8 6v5.5" stroke="#fff" stroke-width="1.1" fill="none"/>',
+  slides:'<rect x="4.5" y="6" width="7" height="5" rx=".6" stroke="#fff" stroke-width="1.2" fill="none"/>', form:'<circle cx="5.3" cy="6.5" r=".8" fill="#fff"/><circle cx="5.3" cy="9.5" r=".8" fill="#fff"/><path d="M7 6.5h4.5M7 9.5h4.5" stroke="#fff" stroke-width="1.2"/>',
+  drawing:'<path d="M5 11l4.5-4.5 1.5 1.5L6.5 12.5H5z" fill="#fff"/>', folder:'<path d="M4 6.2h3l1 1h4v4.3H4z" fill="#fff"/>', file:'<path d="M5.5 4.8h3.5l2 2v5h-5.5z" fill="#fff"/>', pdf:'<text x="8" y="10.8" font-size="5" font-family="Arial" font-weight="700" fill="#fff" text-anchor="middle">PDF</text>',
+  classroom:'<circle cx="8" cy="7.5" r="1.4" fill="#fff"/><path d="M5 11.5c.5-1.6 1.6-2.2 3-2.2s2.5.6 3 2.2" fill="#fff"/>', video:'<path d="M6.5 5.8l4 2.4-4 2.4z" fill="#fff"/>', link:'<path d="M6.8 9.2l2.4-2.4M7.6 5.9l.8-.8a1.7 1.7 0 012.4 2.4l-.8.8M8.4 10.1l-.8.8a1.7 1.7 0 01-2.4-2.4l.8-.8" stroke="#fff" stroke-width="1.1" fill="none"/>'};
+function plFileIcon(u, t){ const k = plFileKind(u, t); return `<svg class="pl-fi" viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="${k.color}"/>${PL_FILE_GLYPH[k.kind] || PL_FILE_GLYPH.link}</svg>`; }
+const plFileName = x => String((x && x.t) || '').trim() || plFileKind((x && x.u) || '').label;
+const plIsUrl = l => /^https?:\/\/\S+$/.test(String(l || '').trim());
+// Text with addresses in it → the text without them, and a chip for each. A line just before an address names it
+// ("Chapter 2.pdf" then its link) when asked, which is how a spreadsheet cell with a link imports.
+function plSplitFiles(text, pairNames){
+  const lines = String(text || '').split('\n'), keep = [], files = [];
+  lines.forEach(l => {
+    const urls = l.match(PL_URL_RE);
+    if (!urls){ keep.push(l); return; }
+    const rest = l.replace(PL_URL_RE, '').replace(/\s{2,}/g, ' ').trim();
+    if (!rest && urls.length === 1 && pairNames && keep.length && keep[keep.length - 1].trim() && !plIsUrl(keep[keep.length - 1])){ files.push({u:urls[0], t:keep.pop().trim()}); return; }
+    // "Lab handout: <link>" names its link
+    if (urls.length === 1 && /^[^:]{1,80}\s*[:\-–]$/.test(rest)){ files.push({u:urls[0].replace(/[.,;)]+$/, ''), t:rest.replace(/\s*[:\-–]$/, '').trim()}); return; }
+    urls.forEach(u => files.push({u:u.replace(/[.,;)]+$/, ''), t:''}));
+    if (rest && rest !== ':' && rest !== '-') keep.push(rest.replace(/[:\-–]\s*$/, '').trim());
+  });
+  return {text:keep.join('\n').replace(/\n{3,}/g, '\n\n').trim(), files};
+}
+// every box of a day: addresses in the text become chips
+function plDayToFiles(d){
+  if (!d) return d;
+  PL_FIELDS.concat(typeof PL_DAY_EXTRA !== 'undefined' ? PL_DAY_EXTRA : []).forEach(f => {
+    const v = String(d[f] || ''); if (!PL_URL_RE.test(v)) return; PL_URL_RE.lastIndex = 0;
+    const r = plSplitFiles(v, f === 'res' || f === 'hw');
+    if (!r.files.length) return;
+    if (r.text) d[f] = r.text; else Reflect.deleteProperty(d, f);
+    d[f + 'Files'] = plFilesOf(d, f).concat(r.files.filter(x => !plFilesOf(d, f).some(y => y.u === x.u)));
+  });
+  PL_URL_RE.lastIndex = 0;
+  return d;
+}
+// plans written before chips: once per computer's data, their links turn into chips
+function plFilesMigrate(){
+  const P = plData(); if (P.filesV >= 1) return;
+  Object.values(P.plans || {}).forEach(bk => Object.values((bk && bk.days) || {}).forEach(plDayToFiles));
+  P.filesV = 1; saveSoon();
+}
+// a day's files in Resources and Homework (or other boxes), for Home, the class timer, sub plans and the daily plan
+const plDayFiles = (d, fs = ['res', 'hw']) => fs.flatMap(f => plFilesOf(d, f).map(x => ({u:x.u, t:x.t, f, name:plFileName(x)})));
+function plFileChips(d, s, f){
+  const fs = plFilesOf(d, f); if (!fs.length) return '';
+  return `<div class="pl-tools pl-files">${fs.map((x, i) => `<a class="pl-chip pl-file" href="${esc(x.u)}" target="_blank" rel="noopener" data-pl-file="${i}" data-d="${s}" data-f="${f}" title="${esc(plFileName(x))}: click to open, right-click to rename or remove">${plFileIcon(x.u, x.t)}<span>${esc(plFileName(x))}</span></a>`).join('')}</div>`;
+}
+function plFilesSet(b, s, f, list){ const d = b.days[s] || (b.days[s] = {}); if (list.length) d[f + 'Files'] = list; else Reflect.deleteProperty(d, f + 'Files'); plDayDrop(b, s); saveSoon(); }
+function plFilesAdd(s, f, add){
+  const b = plBook(), have = plFilesOf(b.days[s], f);
+  const fresh = add.filter(x => x.u && !have.some(y => y.u === x.u));
+  if (fresh.length) plFilesSet(b, s, f, have.concat(fresh));
+  return fresh.length;
+}
+// What a paste holds: links with their names (a chip copied from Google Docs or Sheets is a named link), and the rest as text
+function plPasteParts(dt){
+  const html = dt.getData('text/html'), txt = dt.getData('text/plain'), files = [];
+  if (html && /<a\s/i.test(html)){
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    $$('a[href]', doc.body).forEach(a => { const u = a.getAttribute('href'); if (!/^https?:\/\//.test(u)) return; const t = a.textContent.trim(); files.push({u, t:plIsUrl(t) || t === u ? '' : t}); a.remove(); });
+    if (files.length){ $$('br', doc.body).forEach(x => x.replaceWith('\n')); $$('p,div,li,tr', doc.body).forEach(x => x.append('\n'));
+      const rest = plSplitFiles(doc.body.textContent.replace(/ /g, ' '), false);
+      return {files:files.concat(rest.files), text:rest.text.replace(/\n{2,}/g, '\n').trim()}; }
+  }
+  if (!txt || !PL_URL_RE.test(txt)){ PL_URL_RE.lastIndex = 0; return {files:[], text:txt}; }
+  PL_URL_RE.lastIndex = 0;
+  return plSplitFiles(txt, false);
+}
+document.addEventListener('paste', e => {
+  const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-ta') || !e.clipboardData) return;
+  const p = plPasteParts(e.clipboardData); if (!p.files.length) return;
+  e.preventDefault();
+  const s = t.dataset.plD, f = t.dataset.plF;
+  if (p.text){ t.setRangeText(p.text, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input', {bubbles:true})); }
+  const b = plBook(), d = b.days[s] || (b.days[s] = {}); d[f] = t.value; // the text first, so the day is not dropped as empty
+  const n = plFilesAdd(s, f, p.files);
+  renderPlan(); const again = $(`.pl-ta[data-pl-d="${s}"][data-pl-f="${f}"]`); if (again) again.focus();
+  const unnamed = p.files.filter(x => !x.t).length;
+  toast(n ? `${n === 1 ? 'Added as a chip' : n + ' chips added'}${unnamed ? '. Right-click a chip to give it a name.' : ''}` : 'That link is already on this day', 'success');
+});
+// Right-click (or long-press) a chip: rename, copy its link or take it off. A plain click opens the file.
+document.addEventListener('contextmenu', e => { const a = e.target.closest && e.target.closest('a[data-pl-file]'); if (!a) return; e.preventDefault(); plFileEdit(a.dataset.d, a.dataset.f, +a.dataset.plFile); });
+async function plFileEdit(s, f, i){
+  const b = plBook(), x = plFilesOf(b.days[s], f)[i]; if (!x) return;
+  const r = await modal({title:plFileName(x),
+    body:`${F('Name', `<input class="inp" id="pl-fe-n" value="${esc(x.t || '')}" placeholder="${esc(plFileKind(x.u).label)}" autofocus>`)}${F('Link', `<input class="inp mono" id="pl-fe-u" value="${esc(x.u)}" style="font-size:12px">`)}`,
+    actions:[{label:'Take it off', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-fe-n', root).value.trim(), u:$('#pl-fe-u', root).value.trim()})}]});
+  if (!r) return;
+  const list = plFilesOf(b.days[s], f).slice();
+  if (r.drop) list.splice(i, 1); else if (/^https?:\/\//.test(r.u)) list[i] = {u:r.u, t:r.t}; else { toast('A link starts with http:// or https://', 'error'); return; }
+  plFilesSet(b, s, f, list); renderPlan();
+}
+async function plFileAddDialog(s, f){
+  const label = (PL_ROWS.find(r => r[0] === f) || [])[1] || '';
+  let got = [];
+  const r = await modal({title:`Add a file to ${label.toLowerCase()}, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`,
+    body:`<p class="help mt-0">In Google Docs, Sheets or Drive, copy a file chip or the file’s link, then paste it here. A copied chip brings its name.</p>
+      ${F('Link', '<input class="inp" id="pl-fa-u" placeholder="https://docs.google.com/…" autofocus>')}${F('Name', '<input class="inp" id="pl-fa-n" placeholder="The file’s name">')}
+      <p class="pl-hint" id="pl-fa-more" role="status"></p>`,
+    actions:[{label:'Cancel', value:null}, {label:'Add', kind:'primary', run:root => { const u = $('#pl-fa-u', root).value.trim(), t = $('#pl-fa-n', root).value.trim();
+      const list = got.length > 1 ? got : /^https?:\/\//.test(u) ? [{u, t}] : [];
+      if (!list.length){ $('#pl-fa-more', root).textContent = 'Paste a link that starts with https://'; return false; } return list; }}],
+    onOpen:root => $('#pl-fa-u', root).addEventListener('paste', e => { const p = plPasteParts(e.clipboardData); if (!p.files.length) return; e.preventDefault(); got = p.files;
+      $('#pl-fa-u', root).value = p.files[0].u; if (p.files[0].t) $('#pl-fa-n', root).value = p.files[0].t;
+      $('#pl-fa-more', root).textContent = p.files.length > 1 ? `${p.files.length} files will be added: ${p.files.map(plFileName).join(', ')}` : ''; })});
+  if (!r) return;
+  const n = plFilesAdd(s, f, r); renderPlan(); toast(n ? `${n === 1 ? 'File' : n + ' files'} added` : 'Already on this day', 'success');
+}
+Object.assign(ACT, {'pl-file-add':b => plFileAddDialog(b.dataset.d, b.dataset.f)});

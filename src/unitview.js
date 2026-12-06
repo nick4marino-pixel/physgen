@@ -39,7 +39,7 @@ function uvData(k, u){
   const bu = typeof homeBankUnit === 'function' ? homeBankUnit(u) : '';
   const cov = uvTopicHits(bu, school.map(x => String(x.d.topic || '')));
   const handed = d => [].concat(typeof plPracOf === 'function' ? PL_PRAC.flatMap(f => plPracOf(d, f).map(p => plPracName(((plPracRec(p.sid) || {}).title) || p.t || 'Practice page'))) : [],
-    typeof plLinksOf === 'function' ? plLinksOf(d).map(plLinkName) : []);
+    typeof plLinksOf === 'function' ? plLinksOf(d).map(plLinkName) : [], typeof plDayFiles === 'function' ? plDayFiles(d).map(x => x.name) : []);
   return {b, r, rows, school, tests, bu, cov, tName, first, handed};
 }
 function uvBody(k, u){

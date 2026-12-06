@@ -36,6 +36,7 @@ function abMissed(k, s){
   const topic = first(d.topic) || plUnitOf(b, s).u; if (topic) out.push(topic);
   if (typeof plPracOf === 'function') PL_PRAC.forEach(f => plPracOf(d, f).forEach(p => { const rec = plPracRec(p.sid); out.push(plPracName((rec && rec.title) || p.t || 'Practice page') + (f === 'hw' ? ' (homework)' : '')); }));
   if (typeof plLinksOf === 'function') plLinksOf(d).forEach(l => out.push(plLinkName(l)));
+  if (typeof plDayFiles === 'function') plDayFiles(d).forEach(x => out.push(x.name + (x.f === 'hw' ? ' (homework)' : '')));
   if (first(d.hw)) out.push('Homework: ' + first(d.hw));
   return out;
 }
