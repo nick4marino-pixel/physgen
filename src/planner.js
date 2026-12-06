@@ -151,6 +151,7 @@ function renderPlan(){
     <button class="btn primary" data-act="pl-print">Print this week</button>
     <button class="btn" data-act="pl-print-range">Print several weeks…</button>
     <button class="btn" data-act="ct-today" title="Today’s lesson structure as a countdown for the board">Class timer</button>
+    <button class="btn" data-act="uv-open" title="Every day of a unit on one screen: dates, topics covered, tests and what you hand out">Unit view</button>
     <button class="btn" data-act="pl-copy" title="Copy this week, a unit or any dates into another course, or to later dates">Copy plans…</button>
     <button class="btn" data-act="pl-copyweek" title="Copy this week as a table you can paste into Google Sheets, Docs or Word">Copy week for Google Sheets</button>
     <span class="grow" style="flex:1"></span>
