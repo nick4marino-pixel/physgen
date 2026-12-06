@@ -116,6 +116,7 @@ function renderPlan(){
     if (off) return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${PL_DOW[i]} ${plMD(s)}</span></div></div>`;
     return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${PL_DOW[i]} ${plMD(s)}</span>
       <details class="menu menu-r"><summary class="btn sm" aria-haspopup="menu" aria-label="Options for ${PL_DOW[i]} ${plUS(s)}" title="Options for this day">⋯</summary><div class="menu-pop" role="menu">
+        <button role="menuitem" data-act="ct-day" data-d="${s}"><b>Run the class timer</b><span class="help">This day’s lesson structure as a countdown for the board</span></button>
         <button role="menuitem" data-act="pl-bump" data-d="${s}"><b>Push plans forward a day</b><span class="help">This day and every later plan move one school day later</span></button>
         <button role="menuitem" data-act="pl-pull" data-d="${s}"><b>Pull plans back a day</b><span class="help">This day’s plan is removed and later plans move one school day earlier</span></button>
         <button role="menuitem" data-act="pl-offday" data-d="${s}"><b>Mark as no school…</b><span class="help">A snow day, holiday or PD day, for every course</span></button>
@@ -147,6 +148,7 @@ function renderPlan(){
   <div class="pl-foot">
     <button class="btn primary" data-act="pl-print">Print this week</button>
     <button class="btn" data-act="pl-print-range">Print several weeks…</button>
+    <button class="btn" data-act="ct-today" title="Today’s lesson structure as a countdown for the board">Class timer</button>
     <button class="btn" data-act="pl-copyweek" title="Copy this week as a table you can paste into Google Sheets, Docs or Word">Copy week for Google Sheets</button>
     <span class="grow" style="flex:1"></span>
     <details class="menu menu-r pl-setup"><summary class="btn" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
