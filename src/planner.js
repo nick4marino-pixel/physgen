@@ -107,6 +107,7 @@ function plStyle(){
 .pl-ta{display:block;width:100%;border:0;resize:none;padding:6px 8px;font:13px/1.35 Inter,system-ui,sans-serif;background:transparent;color:inherit;min-height:34px;overflow:hidden}
 .pl-ta:focus{outline:2px solid var(--accent,#0071e3);outline-offset:-2px;background:#fff}
 .pl-ta::placeholder{color:#8a93a3}
+select.pl-ta{cursor:pointer;appearance:auto;padding:5px 4px;font-weight:600}select.pl-ta:has(option[value=""]:checked){color:#8a93a3;font-weight:400}
 .pl-ta.rt-ed{min-height:34px;line-height:1.4}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}
 .pl-top + datalist + .rtb-wrap{top:var(--hdr-h,0px)}
 .pl-off{background:repeating-linear-gradient(135deg,#f5f6f8 0 8px,#eceef2 8px 16px);color:#5b6475;font-weight:600;font-size:13px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
@@ -147,7 +148,7 @@ function renderPlan(){
   if (typeof plFilesMigrate === 'function') plFilesMigrate();
   const P = plData(), k = plCourse(), b = plBook(k), mon = plWeek(), days = plMeet(k).days.map(i => plAdd(mon, i)), today = plISO(new Date());
   const cs = plCourses(), types = P.types;
-  const unitsKnown = [...new Set([].concat(typeof courseUnits === 'function' && COURSES[k] ? courseUnits(k, S.meta) : [], Object.keys(b.units), Object.values(b.days).map(d => d && d.unit).filter(Boolean)))];
+  const unitsKnown = plUnitsKnown(k);
   const head = days.map((s, i) => {
     const off = plOff(s), d = b.days[s] || {};
     if (off) return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${plDowOf(s)} ${plMD(s)}</span></div></div>`;
@@ -179,9 +180,10 @@ function renderPlan(){
     if (f === 'res') tools = plTechHTML(d, s) + tools;
     if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
     if (typeof plFileChips === 'function') tools = plFileChips(d, s, f) + tools;
+    if (f === 'topic') return `<div>${plPickSelect('topic', `class="pl-ta pl-usel" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"`, v, '', plPickOpts('topic', k, s))}${tools}</div>`;
     if (f !== 'unit') return `<div><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
-    // the unit is a one-line box, so it can suggest the units already named (a textarea can't use a list)
-    return `<div><input class="pl-ta" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"${ph ? ` placeholder="${esc(ph)}"` : ''} list="pl-units" autocomplete="off" value="${esc(v)}">${tools}</div>`;
+    // the unit is a dropdown of the course's units and the ones already used, with "Type a new unit…"
+    return `<div>${plUnitSelect(`class="pl-ta pl-usel" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"`, v, ph, unitsKnown)}${tools}</div>`;
   }).join('')).join('');
   // a grid cell is left out under a no-school day: its one cell spans every row
   root.innerHTML = `<div class="pl-top"><h2>Lesson plans</h2>
@@ -218,10 +220,65 @@ function renderPlan(){
 }
 function plGrow(t){ if (t.isContentEditable || t.tagName === 'INPUT') return; t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
 
+// The units a course can pick: its units in EZA Physics, then units set up in the planner or typed on a day
+function plUnitsKnown(k){
+  k = k || plCourse(); const b = plBook(k);
+  return [...new Set([].concat(typeof courseUnits === 'function' && COURSES[k] ? courseUnits(k, S.meta) : [], Object.keys(b.units || {}), Object.values(b.days).map(d => d && String(d.unit || '').trim()).filter(Boolean)))];
+}
+// The topics a unit can pick: its topics in EZA Physics (Topics in each unit), then topics typed on that unit's days
+function plTopicsKnown(k, u){
+  k = k || plCourse(); const b = plBook(k); u = String(u || '').trim();
+  let base = []; if (u && typeof topicsOf === 'function'){ try { base = topicsOf(u, S.bank); } catch { base = []; } }
+  const typed = Object.keys(b.days).filter(s => b.days[s] && String(b.days[s].topic || '').trim() && (!u || plUnitOf(b, s).u === u)).map(s => String(b.days[s].topic).trim()).filter(t => !t.includes('\n'));
+  return [...new Set(base.concat(typed))];
+}
+// Unit and Topic are dropdowns. Blank keeps the unit from the day before (named in the first option);
+// "Type a new …" turns the dropdown into a text box for one entry.
+const PL_UNIT_NEW = '__new__';
+const plUnitBlank = carried => carried ? `Same as before: ${carried}` : 'Pick a unit';
+const plPickBlank = (f, carried) => f === 'topic' ? 'Pick a topic' : plUnitBlank(carried);
+const plPickOpts = (f, k, s, u) => f === 'topic' ? plTopicsKnown(k, u != null ? u : s ? plUnitOf(plBook(k), s).u : '') : plUnitsKnown(k);
+const plPickLabel = v => { const t = typeof rtPlain === 'function' ? rtPlain(v) : v; return String(t).split('\n').map(x => x.trim()).filter(Boolean).join(' · '); };
+function plPickSelect(f, attrs, v, carried, opts, blank){
+  v = String(v || ''); const vt = v.trim(), us = !vt || opts.includes(vt) ? opts : [v].concat(opts);
+  return `<select ${attrs}><option value="">${esc(blank || plPickBlank(f, carried))}</option>${us.map(u => `<option value="${esc(u)}"${u.trim() === vt && vt ? ' selected' : ''}>${esc(plPickLabel(u))}</option>`).join('')}<option value="${PL_UNIT_NEW}">${f === 'topic' ? 'Type a new topic…' : 'Type a new unit…'}</option></select>`;
+}
+const plUnitSelect = (attrs, v, carried, units, blank) => plPickSelect('unit', attrs, v, carried, units, blank);
+// "Type a new …": the dropdown becomes a text box; leaving it shows the dropdown again with the new entry
+function plPickType(sel){
+  const old = sel.dataset.was || '', f = sel.dataset.plF || sel.dataset.f, inp = document.createElement('input');
+  const ud = sel.dataset.plD || '', blank = sel.options[0] ? sel.options[0].textContent : ''; // no data-pl-d: the grid saves it on leaving, not per key
+  inp.className = sel.className.replace(/\bpl-usel\b/, 'pl-unew');
+  inp.setAttribute('aria-label', sel.getAttribute('aria-label') || f); inp.placeholder = f === 'topic' ? 'New topic' : 'New unit name'; inp.autocomplete = 'off'; inp.value = '';
+  sel.value = old; sel.replaceWith(inp); inp.focus();
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); inp.blur(); } if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); inp.value = ''; inp.blur(); } });
+  inp.addEventListener('blur', () => {
+    if (!inp.isConnected) return;
+    const v = inp.value.trim(), s2 = document.createElement('div'), list = [...sel.options].map(o => o.value).filter(x => x && x !== PL_UNIT_NEW);
+    const at = [...sel.attributes].filter(a => a.name !== 'data-was').map(a => `${a.name}="${esc(a.value)}"`).join(' ');
+    s2.innerHTML = plPickSelect(f, at, v || old, '', v && !list.includes(v) ? [v].concat(list) : list, blank);
+    const ns = s2.firstChild; inp.replaceWith(ns);
+    if (v && ud){ const b = plBook(), d = b.days[ud] || (b.days[ud] = {}); d[f] = v; Reflect.deleteProperty(d, f + 'H'); saveSoon(); if (f === 'unit') plUnitChanged(); else plRefreshPlaceholders(); }
+    else if (v) ns.dispatchEvent(new Event('change', {bubbles:true}));
+  });
+}
+// a new unit changes the topics the days can pick, and the unit carried into later days
+function plUnitChanged(){ clearTimeout(plSaveT); saveSoon(); const y = scrollY; renderPlan(); scrollTo(0, y); }
+document.addEventListener('focusin', e => { const t = e.target; if (t && t.classList && t.classList.contains('pl-usel')) t.dataset.was = t.value; });
+document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-usel')) return;
+  if (t.value === PL_UNIT_NEW){ plPickType(t); return; }
+  if (t.dataset.plD && t.dataset.plF === 'unit') setTimeout(plUnitChanged, 0);
+  // the daily plan: a new unit refreshes its topic list
+  if (!t.dataset.plD && t.dataset.f === 'unit'){ const ts = t.closest('.mback, dialog, form, body').querySelector('select.pl-usel[data-f="topic"]'); if (ts){ const v = ts.value;
+    const at = [...ts.attributes].filter(a => a.name !== 'data-was').map(a => `${a.name}="${esc(a.value)}"`).join(' '), box = document.createElement('div');
+    box.innerHTML = plPickSelect('topic', at, v, '', plPickOpts('topic', plCourse(), t.dataset.day, t.value || (t.dataset.day ? plUnitOf(plBook(), t.dataset.day).u : ''))); ts.replaceWith(box.firstChild); } }
+}, true);
+
 /* ---------- Editing ---------- */
 let plSaveT = 0;
 document.addEventListener('input', e => {
   const t = e.target; if (!t || !t.dataset || !t.dataset.plD) return;
+  if (t.value === PL_UNIT_NEW) return; // "Type a new unit…" opens a text box (plUnitType)
   const b = plBook(), s = t.dataset.plD, f = t.dataset.plF;
   const d = b.days[s] || (b.days[s] = {}); if (t.isContentEditable) rtSaveTo(d, f, t); else d[f] = t.value; if (plEmpty(d)) delete b.days[s];
   plGrow(t); clearTimeout(plSaveT); plSaveT = setTimeout(() => { saveSoon(); plRefreshPlaceholders(); }, 400);
@@ -233,7 +290,7 @@ function plRefreshPlaceholders(){
     if (f === 'unit'){ const u = plUnitOf(b, s); if (!u.own && u.u) ph = u.u; }
     if (f === 'std'){ const us = plUnitStd(b, plUnitOf(b, s).u); if (us) ph = us; }
     // the standards box is a formatted box: its gray text is data-ph, shown while it is empty
-    if (f === 'unit') t.placeholder = ph; else if (f === 'std'){ if (t.isContentEditable) t.dataset.ph = ph; else t.placeholder = ph; } });
+    if (f === 'unit'){ if (t.tagName === 'SELECT'){ if (t.options[0]) t.options[0].textContent = plUnitBlank(ph); } else t.placeholder = ph; } else if (f === 'std'){ if (t.isContentEditable) t.dataset.ph = ph; else t.placeholder = ph; } });
 }
 document.addEventListener('change', e => {
   const t = e.target; if (!t) return;
@@ -272,14 +329,15 @@ function plCaretEdge(t){
 function plCaretTo(t, atEnd){
   t.focus({preventScroll:true}); t.scrollIntoView({block:'nearest', inline:'nearest'});
   if (t.isContentEditable){ const r = document.createRange(); r.selectNodeContents(t); r.collapse(!atEnd); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
-  else { const n = atEnd ? t.value.length : 0; t.setSelectionRange(n, n); }
+  else if (t.tagName !== 'SELECT'){ const n = atEnd ? t.value.length : 0; t.setSelectionRange(n, n); }
 }
 document.addEventListener('keydown', e => {
   const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-ta') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
   const dir = {ArrowLeft:[0, -1], ArrowRight:[0, 1], ArrowUp:[-1, 0], ArrowDown:[1, 0]}[e.key]; if (!dir) return;
   if (t.list && dir[0] && t.value) return; // up and down pick from the unit suggestions while the box has text
+  if (t.tagName === 'SELECT' && dir[0]) return; // up and down pick a unit in the dropdown
   if ($('.rtb-pop:not([hidden]), .rtb-eq:not([hidden])')) return;
-  const back = dir[0] < 0 || dir[1] < 0, edge = plCaretEdge(t); if (!(dir[0] ? (back ? edge.top : edge.bottom) : (back ? edge.start : edge.end))) return;
+  const back = dir[0] < 0 || dir[1] < 0, edge = t.tagName === 'SELECT' ? {top:1, bottom:1, start:1, end:1} : plCaretEdge(t); if (!(dir[0] ? (back ? edge.top : edge.bottom) : (back ? edge.start : edge.end))) return;
   const root = t.closest('#plan-root'); if (!root) return;
   const boxes = $$('.pl-ta[data-pl-d][data-pl-f]', root), days = [...new Set(boxes.map(x => x.dataset.plD))], rows = PL_ROWS.map(r => r[0]);
   const at = (d, f) => boxes.find(x => x.dataset.plD === d && x.dataset.plF === f);

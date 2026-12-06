@@ -85,6 +85,8 @@ async function dpDialog(s){
       ${rtBar()}
       ${typeof dpCopyIn === 'function' ? `<div class="dp-tools"><span class="help">Start from another day’s plan:</span><input type="date" class="inp" id="dp-from" value="${dpNear(s, -1) || ''}" aria-label="Day to copy from" style="width:auto"><button type="button" class="btn sm" id="dp-copy">Copy into empty boxes</button></div>` : ''}
       <h4 class="m-0">1.0 Details</h4>
+      ${(() => { const cu = plUnitOf(b, s); return `<div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"><label class="fld"><span class="fld-l">Unit <span class="help">(same as in the week)</span></span>${plUnitSelect(`class="inp dp-f pl-usel" data-f="unit" data-day="${s}" aria-label="Unit"`, d.unit, !cu.own && cu.u ? cu.u : '', plUnitsKnown(k))}</label>
+        <label class="fld"><span class="fld-l">Topic <span class="help">(same as in the week)</span></span>${plPickSelect('topic', `class="inp dp-f pl-usel" data-f="topic" data-day="${s}" aria-label="Topic"`, d.topic, '', plPickOpts('topic', k, s))}</label></div>`; })()}
       ${box('name', 'Name', 1, fill('name') || 'The lesson’s name (the topic if blank)')}
       <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
         ${F('Curricular Area <span class="help">(every day)</span>', `<input class="inp" id="dp-area" value="${esc(D.area || '')}">`)}
@@ -101,7 +103,8 @@ async function dpDialog(s){
       [{label:'Save and print', run:root => read(root, true)}, {label:'Save', kind:'primary', run:root => read(root, false)}])});
   if (!r) return;
   const day = b.days[s] || (b.days[s] = {});
-  Object.entries(r.f).forEach(([f, v]) => { if (String(v.t).trim()) day[f] = v.t; else Reflect.deleteProperty(day, f); if (v.H) day[f + 'H'] = v.H; else Reflect.deleteProperty(day, f + 'H'); });
+  Object.entries(r.f).forEach(([f, v]) => { if ((f === 'unit' || f === 'topic') && String(v.t) === String(day[f] || '')) return; // an untouched dropdown keeps the box's formatting
+    if (String(v.t).trim()) day[f] = v.t; else Reflect.deleteProperty(day, f); if (v.H) day[f + 'H'] = v.H; else Reflect.deleteProperty(day, f + 'H'); });
   if (r.lists) Object.entries(r.lists).forEach(([f, items]) => dpListSave(day, f, items));
   const steps = r.lists && r.lists.struct;
   if (Array.isArray(steps)){ Reflect.deleteProperty(day, 'structH');
