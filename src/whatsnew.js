@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Copy plans to next week in a click', x:'Lesson plans → Copy plans: Next week and Next school year fill in the start date, right after the days you copy or on the same weekday a year later.'},
   {d:'2026-12-06', t:'Move around the week with arrow keys', x:'Lesson plans: at the start or end of a box’s text, the arrow keys go to the box beside it, above or below, so you can type a whole week without the mouse.'},
   {d:'2026-12-06', t:'Technology shows in the week', x:'Lesson plans: what you list under Technology in a daily plan shows in that day’s Resources in the week grid, and prints and copies with it.'},
   {d:'2026-12-06', t:'Copy plans: pick the course, and standards come along', x:'Lesson plans → Copy plans has From and Into at the top, so you choose which course to copy into. Unit standards and unit files now copy too, and so do the daily plan sections.'},
