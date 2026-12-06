@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'QR codes for practice pages', x:'Student practice page: when your page is ready, QR code shows a code for the board that students scan with a phone or Chromebook camera. Longer links get a code too, and the class timer offers a short link through your Google Sheet when one is still too long.'},
   {d:'2026-12-06', t:'Unit templates', x:'Lesson plans → Set up → Unit templates: save a unit you’ve planned, every class day in order with its standards and files. Use it next year or in another course: each day lands on the next class day, skipping days off.'},
   {d:'2026-12-06', t:'Copy plans to next week in a click', x:'Lesson plans → Copy plans: Next week and Next school year fill in the start date, right after the days you copy or on the same weekday a year later.'},
   {d:'2026-12-06', t:'Move around the week with arrow keys', x:'Lesson plans: at the start or end of a box’s text, the arrow keys go to the box beside it, above or below, so you can type a whole week without the mouse.'},

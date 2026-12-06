@@ -170,6 +170,7 @@ function ctClick(e){
   else if (a === 'link') window.open(b.dataset.u, '_blank', 'noopener');
   else if (a === 'prac') ctShowPrac(+b.dataset.i);
   else if (a === 'pp-copy'){ const x = b.closest('.ct-pp'); copyText(x.dataset.link).then(ok => toast(ok ? 'Link copied' : 'Copy failed', ok ? 'success' : 'error')); }
+  else if (a === 'pp-short') ctShortPrac(b);
   else if (a === 'pp-close'){ const x = $('#ct-root .ct-pp'); if (x) x.remove(); }
 }
 function ctFull(){ const el = $('#ct-root'); if (!el) return; if (document.fullscreenElement){ document.exitFullscreen().catch(() => {}); return; } if (el.requestFullscreen) el.requestFullscreen().catch(() => toast('Full screen isn’t available here', 'error')); }
@@ -249,11 +250,22 @@ function ctShowPrac(i){
   const x = $('.ct-pp', root); if (x) x.remove();
   const el = document.createElement('div'); el.className = 'ct-pp';
   // a QR code when the link is short enough for one; long links are for Google Classroom, so offer to copy it instead
-  const qr = typeof qrSVG === 'function' && r.link.length <= 600 ? qrSVG(r.link, 400) : '', short = r.link.length > 90 ? r.link.slice(0, 60) + '…' : r.link;
-  el.innerHTML = `<h2>${esc(plPracName(r.title || 'Practice page'))}</h2>${qr ? `<div class="ct-qr">${qr}</div>` : `<p class="ct-url" style="font-family:inherit">Open it from Google Classroom. The link is too long for a QR code.</p>`}<div class="ct-url">${esc(short)}</div>
-    <div style="display:flex;gap:10px"><button class="btn" data-ct="pp-copy">Copy link</button><button class="btn primary" data-ct="pp-close">Back to the timer</button></div>`;
-  el.dataset.link = r.link;
+  const qr = typeof qrSVG === 'function' ? qrSVG(r.link, 400) : '', short = r.link.length > 90 ? r.link.slice(0, 60) + '…' : r.link;
+  const canShort = !qr && typeof plShort === 'function' && /#(practice|class)=[^@]/.test(r.link);
+  el.innerHTML = `<h2>${esc(plPracName(r.title || 'Practice page'))}</h2>${qr ? `<div class="ct-qr">${qr}</div>` : `<p class="ct-url" style="font-family:inherit">Open it from Google Classroom. The link is too long for a QR code${canShort ? ', but a short link through your Google Sheet fits one' : ''}.</p>`}<div class="ct-url">${esc(short)}</div>
+    <div style="display:flex;gap:10px"><button class="btn" data-ct="pp-copy">Copy link</button>${canShort ? '<button class="btn" data-ct="pp-short">Make a short link</button>' : ''}<button class="btn primary" data-ct="pp-close">Back to the timer</button></div>`;
+  el.dataset.link = r.link; el.dataset.i = i;
   root.appendChild(el); $('[data-ct="pp-close"]', el).focus();
+}
+// the practice page's problems go in the teacher's own Google Sheet and the link only names them, so it fits a QR code;
+// the page remembers the short link, so next time the code shows at once
+async function ctShortPrac(b){
+  const x = b.closest('.ct-pp'), i = +x.dataset.i, r = ctPracs()[i], m = r && String(r.link).match(/^(.*?)#(practice|class)=([^@][\s\S]*)$/); if (!m) return;
+  b.disabled = true; b.textContent = 'Making a short link…';
+  let s = null; try { s = await plShort(m[3], r.title || 'Practice page', '', m[2], m[1]); } catch {}
+  if (s && s.link){ r.link = s.link; saveSoon(); ctShowPrac(i); toast('Short link ready. It works everywhere the long one did.', 'success'); return; }
+  b.disabled = false; b.textContent = 'Make a short link';
+  toast((s && s.err) || (s && s.need === 'setup' ? 'A short link needs your Google Sheet. Set it up from Student practice page, then try again.' : s && s.need ? 'Your Google Sheet needs an update first. Open Student practice page to update it.' : 'The short link didn’t save. Check the internet connection and try again.'), 'error');
 }
 function ctMinimize(){ if (!CTM) return; CTM.mini = true; const r = $('#ct-root'); if (r) r.hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); ctMini(); }
 function ctRestore(){ if (!CTM) return; CTM.mini = false; const r = $('#ct-root'); if (r) r.hidden = false; const mi = $('#ct-mini'); if (mi) mi.remove(); const g = $('#ct-go'); if (g) g.focus(); }

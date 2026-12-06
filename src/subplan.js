@@ -19,7 +19,7 @@ function spPageHTML(k, s, o){
   const sec = (h, body) => body ? `<section class="sp-s"><h2>${h}</h2>${body}</section>` : '';
   const list = t => { const ls = spLines(t); return ls.length ? `<ul>${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''; };
   const steps = ls => ls.length ? `<ol class="sp-steps">${ls.map(l => `<li><span class="sp-box"></span>${esc(l)}</li>`).join('')}</ol>` : '';
-  const prac = pracs.map(x => { const link = x.rec && x.rec.link, qr = link && link.length <= 600 && typeof qrSVG === 'function' ? qrSVG(link, 120) : '';
+  const prac = pracs.map(x => { const link = x.rec && x.rec.link, qr = link && typeof qrSVG === 'function' ? qrSVG(link, link.length > 300 ? 170 : 120) : ''; // longer links make denser codes, printed bigger so a phone can read them
     return `<div class="sp-pr">${qr ? `<div class="sp-qr">${qr}</div>` : ''}<div><b>${esc(plPracName((x.rec && x.rec.title) || x.t || 'Practice page'))}</b>${x.f === 'hw' ? ' (homework)' : ''}<br>${qr ? 'Students scan the code or open it from Google Classroom.' : 'Students open it from Google Classroom.'}</div></div>`; }).join('');
   const rosters = o.roster ? pers.map(p => [p, spRoster(p)]).filter(([, ns]) => ns.length) : [];
   const timed = typeof dpTimedText === 'function' ? dpTimedText(d) : d.struct;

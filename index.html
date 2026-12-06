@@ -22109,11 +22109,11 @@ const busLink = (id, url) => { const m = String(url).match(/^https:\/\/script\.g
 const busFromHash = h => { const m = String(h).match(/^#race=([a-z0-9]{6,24})~([\w-]+)(?:~([\w.-]+))?$/); if (!m) return null; return {id:m[1], url:'https://script.google.com/' + (m[3] ? 'a/macros/' + m[3] : 'macros') + '/s/' + m[2] + '/exec'}; };
 
 /* ---------- QR code (byte mode, error correction M), drawn as SVG ---------- */
-const QR_M = [[10,[[1,16]]],[16,[[1,28]]],[26,[[1,44]]],[18,[[2,32]]],[24,[[2,43]]],[16,[[4,27]]],[18,[[4,31]]],[22,[[2,38],[2,39]]],[22,[[3,36],[2,37]]],[26,[[4,43],[1,44]]],[30,[[1,50],[4,51]]],[22,[[6,36],[2,37]]],[22,[[8,37],[1,38]]],[24,[[4,40],[5,41]]],[24,[[5,41],[5,42]]]];
-const QR_AL = [[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70]];
+const QR_M = [[10,[[1,16]]],[16,[[1,28]]],[26,[[1,44]]],[18,[[2,32]]],[24,[[2,43]]],[16,[[4,27]]],[18,[[4,31]]],[22,[[2,38],[2,39]]],[22,[[3,36],[2,37]]],[26,[[4,43],[1,44]]],[30,[[1,50],[4,51]]],[22,[[6,36],[2,37]]],[22,[[8,37],[1,38]]],[24,[[4,40],[5,41]]],[24,[[5,41],[5,42]]],[28,[[7,45],[3,46]]],[28,[[10,46],[1,47]]],[26,[[9,43],[4,44]]],[26,[[3,44],[11,45]]],[26,[[3,41],[13,42]]]];
+const QR_AL = [[],[6,18],[6,22],[6,26],[6,30],[6,34],[6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62],[6,26,46,66],[6,26,48,70],[6,26,50,74],[6,30,54,78],[6,30,58,82],[6,30,62,86],[6,34,62,90]];
 function qrMatrix(text){
   const data = [...new TextEncoder().encode(text)];
-  let ver = 0; for (let v = 1; v <= 15; v++){ const cap = QR_M[v - 1][1].reduce((a, [n, k]) => a + n * k, 0); if (4 + (v < 10 ? 8 : 16) + data.length * 8 <= cap * 8){ ver = v; break; } }
+  let ver = 0; for (let v = 1; v <= QR_M.length; v++){ const cap = QR_M[v - 1][1].reduce((a, [n, k]) => a + n * k, 0); if (4 + (v < 10 ? 8 : 16) + data.length * 8 <= cap * 8){ ver = v; break; } }
   if (!ver) return null;
   const [ecn, blocks] = QR_M[ver - 1], cap = blocks.reduce((a, [n, k]) => a + n * k, 0);
   const bits = []; const put = (v, n) => { for (let i = n - 1; i >= 0; i--) bits.push((v >>> i) & 1); };
@@ -25801,6 +25801,7 @@ function ctClick(e){
   else if (a === 'link') window.open(b.dataset.u, '_blank', 'noopener');
   else if (a === 'prac') ctShowPrac(+b.dataset.i);
   else if (a === 'pp-copy'){ const x = b.closest('.ct-pp'); copyText(x.dataset.link).then(ok => toast(ok ? 'Link copied' : 'Copy failed', ok ? 'success' : 'error')); }
+  else if (a === 'pp-short') ctShortPrac(b);
   else if (a === 'pp-close'){ const x = $('#ct-root .ct-pp'); if (x) x.remove(); }
 }
 function ctFull(){ const el = $('#ct-root'); if (!el) return; if (document.fullscreenElement){ document.exitFullscreen().catch(() => {}); return; } if (el.requestFullscreen) el.requestFullscreen().catch(() => toast('Full screen isn’t available here', 'error')); }
@@ -25880,11 +25881,22 @@ function ctShowPrac(i){
   const x = $('.ct-pp', root); if (x) x.remove();
   const el = document.createElement('div'); el.className = 'ct-pp';
   // a QR code when the link is short enough for one; long links are for Google Classroom, so offer to copy it instead
-  const qr = typeof qrSVG === 'function' && r.link.length <= 600 ? qrSVG(r.link, 400) : '', short = r.link.length > 90 ? r.link.slice(0, 60) + '…' : r.link;
-  el.innerHTML = `<h2>${esc(plPracName(r.title || 'Practice page'))}</h2>${qr ? `<div class="ct-qr">${qr}</div>` : `<p class="ct-url" style="font-family:inherit">Open it from Google Classroom. The link is too long for a QR code.</p>`}<div class="ct-url">${esc(short)}</div>
-    <div style="display:flex;gap:10px"><button class="btn" data-ct="pp-copy">Copy link</button><button class="btn primary" data-ct="pp-close">Back to the timer</button></div>`;
-  el.dataset.link = r.link;
+  const qr = typeof qrSVG === 'function' ? qrSVG(r.link, 400) : '', short = r.link.length > 90 ? r.link.slice(0, 60) + '…' : r.link;
+  const canShort = !qr && typeof plShort === 'function' && /#(practice|class)=[^@]/.test(r.link);
+  el.innerHTML = `<h2>${esc(plPracName(r.title || 'Practice page'))}</h2>${qr ? `<div class="ct-qr">${qr}</div>` : `<p class="ct-url" style="font-family:inherit">Open it from Google Classroom. The link is too long for a QR code${canShort ? ', but a short link through your Google Sheet fits one' : ''}.</p>`}<div class="ct-url">${esc(short)}</div>
+    <div style="display:flex;gap:10px"><button class="btn" data-ct="pp-copy">Copy link</button>${canShort ? '<button class="btn" data-ct="pp-short">Make a short link</button>' : ''}<button class="btn primary" data-ct="pp-close">Back to the timer</button></div>`;
+  el.dataset.link = r.link; el.dataset.i = i;
   root.appendChild(el); $('[data-ct="pp-close"]', el).focus();
+}
+// the practice page's problems go in the teacher's own Google Sheet and the link only names them, so it fits a QR code;
+// the page remembers the short link, so next time the code shows at once
+async function ctShortPrac(b){
+  const x = b.closest('.ct-pp'), i = +x.dataset.i, r = ctPracs()[i], m = r && String(r.link).match(/^(.*?)#(practice|class)=([^@][\s\S]*)$/); if (!m) return;
+  b.disabled = true; b.textContent = 'Making a short link…';
+  let s = null; try { s = await plShort(m[3], r.title || 'Practice page', '', m[2], m[1]); } catch {}
+  if (s && s.link){ r.link = s.link; saveSoon(); ctShowPrac(i); toast('Short link ready. It works everywhere the long one did.', 'success'); return; }
+  b.disabled = false; b.textContent = 'Make a short link';
+  toast((s && s.err) || (s && s.need === 'setup' ? 'A short link needs your Google Sheet. Set it up from Student practice page, then try again.' : s && s.need ? 'Your Google Sheet needs an update first. Open Student practice page to update it.' : 'The short link didn’t save. Check the internet connection and try again.'), 'error');
 }
 function ctMinimize(){ if (!CTM) return; CTM.mini = true; const r = $('#ct-root'); if (r) r.hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); ctMini(); }
 function ctRestore(){ if (!CTM) return; CTM.mini = false; const r = $('#ct-root'); if (r) r.hidden = false; const mi = $('#ct-mini'); if (mi) mi.remove(); const g = $('#ct-go'); if (g) g.focus(); }
@@ -25924,7 +25936,7 @@ function spPageHTML(k, s, o){
   const sec = (h, body) => body ? `<section class="sp-s"><h2>${h}</h2>${body}</section>` : '';
   const list = t => { const ls = spLines(t); return ls.length ? `<ul>${ls.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : ''; };
   const steps = ls => ls.length ? `<ol class="sp-steps">${ls.map(l => `<li><span class="sp-box"></span>${esc(l)}</li>`).join('')}</ol>` : '';
-  const prac = pracs.map(x => { const link = x.rec && x.rec.link, qr = link && link.length <= 600 && typeof qrSVG === 'function' ? qrSVG(link, 120) : '';
+  const prac = pracs.map(x => { const link = x.rec && x.rec.link, qr = link && typeof qrSVG === 'function' ? qrSVG(link, link.length > 300 ? 170 : 120) : ''; // longer links make denser codes, printed bigger so a phone can read them
     return `<div class="sp-pr">${qr ? `<div class="sp-qr">${qr}</div>` : ''}<div><b>${esc(plPracName((x.rec && x.rec.title) || x.t || 'Practice page'))}</b>${x.f === 'hw' ? ' (homework)' : ''}<br>${qr ? 'Students scan the code or open it from Google Classroom.' : 'Students open it from Google Classroom.'}</div></div>`; }).join('');
   const rosters = o.roster ? pers.map(p => [p, spRoster(p)]).filter(([, ns]) => ns.length) : [];
   const timed = typeof dpTimedText === 'function' ? dpTimedText(d) : d.struct;
@@ -27193,6 +27205,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'QR codes for practice pages', x:'Student practice page: when your page is ready, QR code shows a code for the board that students scan with a phone or Chromebook camera. Longer links get a code too, and the class timer offers a short link through your Google Sheet when one is still too long.'},
   {d:'2026-12-06', t:'Unit templates', x:'Lesson plans → Set up → Unit templates: save a unit you’ve planned, every class day in order with its standards and files. Use it next year or in another course: each day lands on the next class day, skipping days off.'},
   {d:'2026-12-06', t:'Copy plans to next week in a click', x:'Lesson plans → Copy plans: Next week and Next school year fill in the start date, right after the days you copy or on the same weekday a year later.'},
   {d:'2026-12-06', t:'Move around the week with arrow keys', x:'Lesson plans: at the start or end of a box’s text, the arrow keys go to the box beside it, above or below, so you can type a whole week without the mouse.'},
@@ -30732,12 +30745,17 @@ async function practiceDialog(units, edit){
     ${r.group ? '<p class="m-0">Students choose <b>On my own</b> or <b>With a group</b>. A group types one shared code (the page can make one), and everyone in it gets the same problems with the same numbers.</p>' : ''}
     <p class="m-0"><b>${dataFile.items.length} questions</b> in ${new Set(dataFile.items.map(q => q.topic)).size} topic${new Set(dataFile.items.map(q => q.topic)).size === 1 ? '' : 's'}. Share it either way:</p>
     <div class="boxrow"><b>1. A link</b><span class="help">Post it in Google Classroom as Material, or send it by email. It opens EZA Physics in practice mode, and students never see your bank or grades.${link ? '' : ' It needs the web address you open EZA Physics at, because this copy can’t be shared.'}</span>
-      ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button></div>${short ? plNote(link.length) : link.length > GC_MAX ? gcLongNote(link.length, own) + plFixHTML(shortWhy) : gcFitNote(link.length) + (lo.dropped ? `<div class="warn-box pp-long"><b>${lo.dropped === 1 ? 'One picture is' : lo.dropped + ' pictures are'} too big for a link, so students won’t see ${lo.dropped === 1 ? 'it' : 'them'}.</b> A short link through your Google Sheet keeps every picture.</div>` + plFixHTML(shortWhy) : '')}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://website.eza-physics.workers.dev/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
+      ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button><button class="btn sm" data-mi-v="qr" aria-expanded="false">QR code</button></div><div class="pp-qr" hidden></div>${short ? plNote(link.length) : link.length > GC_MAX ? gcLongNote(link.length, own) + plFixHTML(shortWhy) : gcFitNote(link.length) + (lo.dropped ? `<div class="warn-box pp-long"><b>${lo.dropped === 1 ? 'One picture is' : lo.dropped + ' pictures are'} too big for a link, so students won’t see ${lo.dropped === 1 ? 'it' : 'them'}.</b> A short link through your Google Sheet keeps every picture.</div>` + plFixHTML(shortWhy) : '')}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://website.eza-physics.workers.dev/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
     ${r.assign && link ? `<div class="boxrow" id="pp-set-row"><b>Also: the same set with no certificate</b><span class="help">Same problems and settings, but no name or certificate. It goes through every problem once, then shows how the student did. Good for review before a test.</span><div class="flex flex-wrap items-center gap-2">${+r.opts.skips >= 0 ? `<label class="tog"><span>Skips</span><select class="inp" id="pp-set-skip" style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px"><option value="-1" selected>Unlimited</option><option value="same">Same as the assignment (${+r.opts.skips === 0 ? 'none' : +r.opts.skips})</option></select></label>` : ''}<button class="btn sm" data-mi-v="mkset">Make the no-certificate version</button></div></div>` : ''}
     <div class="boxrow"><b>2. A file</b><span class="help">One HTML file that works offline. Upload it to Google Drive or your LMS as an attachment students download and open in a browser.${framed ? ' Downloads are blocked in this preview; use the site itself to download.' : ''}</span><div><button class="btn sm" data-mi-v="file">Download ${esc(fname)}</button></div></div></div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = async () => { const v = b.dataset.miV;
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
       if (v === 'try') window.open(link, '_blank');
+      // a QR code to put on the board: students scan it with a phone or a Chromebook's camera
+      if (v === 'qr'){ const box = $('.pp-qr', root), open = box.hidden; box.hidden = !open; b.setAttribute('aria-expanded', open); if (!open) return;
+        const qr = typeof qrSVG === 'function' ? qrSVG(link, 260) : '';
+        box.innerHTML = qr ? `<div class="flex flex-wrap items-center gap-3">${qr}<span class="help" style="max-width:320px">Show this on the board. Students scan it with a phone or a Chromebook’s camera app to open the page.</span></div>`
+          : `<p class="help m-0">This link is too long for a QR code.${short ? '' : ' A short link through your Google Sheet fits: use <b>Make a short link</b> below, then show the code again.'}</p>`; }
       if (v === 'short'){ const w = shortWhy || {}; if (w.need === 'setup'){ if (!await heatSetupDialog()) return; } else if (w.need === 'update'){ await busUpdateDialog(w.url, w.v, PL_NEED, 'short practice links'); } else if (w.upd){ await flagUpdateDialog('key'); }
         b.disabled = true; b.textContent = 'Making the short link…'; const big = await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o))), s = await plShort(big, r.title); b.disabled = false; b.textContent = 'Make a short link';
         if (s.link){ link = s.link; short = true; keepLink(); const t = $('#pp-link', root); if (t) t.value = link; $$('#pp-link ~ .pp-fit', root).forEach(x => x.remove()); const ln = $('.pp-long', root), fx = $('.pp-fix', root); if (ln) ln.outerHTML = plNote(link.length); if (fx) fx.remove(); toast('Short link ready. It fits in Google Classroom.', 'success'); }
