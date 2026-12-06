@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Copy plans: pick the course, and standards come along', x:'Lesson plans → Copy plans has From and Into at the top, so you choose which course to copy into. Unit standards and unit files now copy too, and so do the daily plan sections.'},
   {d:'2026-12-06', t:'Class days and length', x:'Settings → Courses and classes → Class days and length (or Lesson plans → Set up): pick the weekdays each course meets and how long a class runs. The week in Lesson plans shows only those days, and the daily plan’s minutes bar uses the class length.'},
   {d:'2026-12-06', t:'Daily plan sections as lists', x:'Lesson plans → Daily plan: objectives, anticipatory set, differentiation, closure, assessments, materials, technology and reflections are lists like Procedures. Each item has a title and a description, quick-add buttons and Reuse. The anticipatory set and closure have minutes, which count toward your period with the procedures and run in the class timer. The week grid shows the titles.'},
   {d:'2026-12-06', t:'Equations in lesson plans', x:'Lesson plans: the π button on the formatting bar inserts an equation. Type LaTeX (for example KE = \\frac{1}{2}mv^2) or click the symbol buttons, and see it typeset before you insert it. Click an equation to change it. Equations show in the week grid and the daily plan, and print.'},

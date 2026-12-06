@@ -24993,10 +24993,12 @@ async function plCopyDayDialog(s){
    School day i of the range lands on school day i from the start date, so days off on either side are skipped. */
 const PL_COPY_ROWS = PL_ROWS.map(r => r[0]).concat(PL_DAY_EXTRA); // which boxes travel; practice pages go with Resources and Homework
 function plUnitRange(b, u){ const ds = Object.keys(b.days).filter(s => plSchool(s) && plUnitOf(b, s).u === u).sort(); return ds.length ? [ds[0], ds[ds.length - 1]] : null; }
+// the run of a unit around the week on screen: a unit copied to next year is a second run, and only one is copied
+const plCopyRange = (b, u) => typeof uvRange === 'function' ? uvRange(b, u, plWeek()) : plUnitRange(b, u);
 function plCopyPlans(o){
   const from = plBook(o.from), to = plBook(o.to), src = plSchoolDays(o.a, o.b, o.from);
   const dst = []; for (let t = o.start; dst.length < src.length; t = plAdd(t, 1)){ if (plClassDay(t, o.to)) dst.push(t); if (t > plAdd(o.start, 800)) break; }
-  let n = 0, kept = 0;
+  let n = 0, kept = 0, units = 0; const pairs = [];
   src.forEach((s, i) => { const t = dst[i]; if (!t) return; const d0 = from.days[s]; if (plEmpty(d0) && i) return;
     const d = clone(d0 || {}), out = to.days[t] ? clone(to.days[t]) : {};
     // the first day writes the unit out, so the unit carries over in the course it lands in
@@ -25008,42 +25010,58 @@ function plCopyPlans(o){
     PL_PRAC.forEach(f => { if (o.rows.includes(f) && !String(d[f] || '').trim() && plPracOf(d, f).length && (o.mode !== 'fill' || !plPracOf(out, f).length)){ out[f + 'Prac'] = clone(plPracOf(d, f)); any = true; } });
     o.rows.forEach(f => { if (plFilesOf(d, f).length && (o.mode !== 'fill' || !plFilesOf(out, f).length)){ out[f + 'Files'] = clone(plFilesOf(d, f)); any = true; } });
     if (o.rows.includes('struct') && Array.isArray(d.links) && d.links.length && (o.mode !== 'fill' || !(out.links || []).length)){ out.links = clone(d.links); any = true; }
+    if (o.rows.includes('res') && Array.isArray(d.resHide) && d.resHide.length && (o.mode !== 'fill' || !(out.resHide || []).length)) out.resHide = clone(d.resHide);
     if (d.type && (o.mode !== 'fill' || !out.type)){ out.type = d.type; any = true; }
-    if (any){ to.days[t] = out; n++; } });
-  return {n, kept, last:dst[src.length - 1] || ''};
+    if (any){ to.days[t] = out; n++; pairs.push([s, t]); } });
+  // Standards and files set for a whole unit live on the unit, not on its days: bring them along to the unit each day lands in
+  const done = new Set();
+  pairs.forEach(([s, t]) => { const su = plUnitOf(from, s).u, tu = plUnitOf(to, t).u, sr = su && isObj(from.units[su]) ? from.units[su] : null;
+    if (!sr || !tu || done.has(tu) || (o.from === o.to && su === tu)) return; done.add(tu);
+    const tr = isObj(to.units[tu]) ? to.units[tu] : null;
+    if (o.rows.includes('std') && String(sr.std || '').trim() && (o.mode !== 'fill' || !tr || !String(tr.std || '').trim())){ (to.units[tu] = tr || {}).std = sr.std; units++; }
+    if (o.rows.includes('res') && Array.isArray(sr.files) && sr.files.length){ const r = to.units[tu] = to.units[tu] || {std:''}, have = Array.isArray(r.files) ? r.files : [];
+      const add = sr.files.filter(x => !have.some(y => y.u === x.u)); if (add.length){ r.files = have.concat(clone(add)); units++; } } });
+  return {n, kept, units, last:dst[src.length - 1] || ''};
 }
+// the units a course's plans name, each with its dates, for the "A whole unit" list
+function plCopyUnitOpts(k, cur){ const b = plBook(k), units = [...new Set(Object.keys(b.days).sort().map(s => plUnitOf(b, s).u).filter(Boolean))];
+  return units.map(u => { const g = plCopyRange(b, u); return `<option value="${esc(u)}"${u === cur ? ' selected' : ''}>${esc(u)}${g ? ` (${plMD(g[0])} to ${plMD(g[1])})` : ''}</option>`; }).join(''); }
 async function plCopyDialog(){
-  const cs = plCourses(), k = plCourse(), b = plBook(k), mon = plWeek(), fri = plAdd(mon, 4);
-  const units = [...new Set(Object.keys(b.days).sort().map(s => plUnitOf(b, s).u).filter(Boolean))];
-  const cur = plUnitOf(b, mon).u || plUnitOf(b, fri).u || units[0] || '';
-  const other = cs.find(c => c !== k) || k;
-  const r = await modal({title:`Copy ${plCourseName(k)} plans`, wide:true,
+  const cs = plCourses(), k0 = plCourse(), mon = plWeek(), fri = plAdd(mon, 4);
+  const cur = plUnitOf(plBook(k0), mon).u || plUnitOf(plBook(k0), fri).u || '';
+  const other = cs.find(c => c !== k0) || k0;
+  const opts = sel => cs.map(c => `<option value="${c}"${c === sel ? ' selected' : ''}>${esc(plCourseName(c))}</option>`).join('');
+  const r = await modal({title:'Copy plans', wide:true,
     body:`<div class="grid gap-3">
+      <div class="flex gap-3 flex-wrap items-end">${F('From', `<select class="inp" id="pl-cf" style="width:auto">${opts(k0)}</select>`)}<span aria-hidden="true" style="padding-bottom:10px">→</span>${F('Into', `<select class="inp" id="pl-ck" style="width:auto">${opts(other)}</select>`)}
+        <span class="help" style="padding-bottom:10px">${cs.length > 1 ? 'Copy into another course, or into the same course on later dates.' : 'Add a second course in Settings → Courses to copy plans between courses.'}</span></div>
       <fieldset class="fld m-0"><legend class="fld-l">What to copy</legend>
         <label class="tog"><input type="radio" name="pl-cw" value="week" checked><span>This week, ${plMD(mon)} to ${plMD(fri)}</span></label>
-        ${units.length ? `<label class="tog"><input type="radio" name="pl-cw" value="unit"><span>A whole unit <select class="inp" id="pl-cu" style="width:auto;display:inline-block;margin-left:6px">${units.map(u => { const g = plUnitRange(b, u); return `<option value="${esc(u)}"${u === cur ? ' selected' : ''}>${esc(u)}${g ? ` (${plMD(g[0])} to ${plMD(g[1])})` : ''}</option>`; }).join('')}</select></span></label>` : ''}
+        <label class="tog" id="pl-cw-u"><input type="radio" name="pl-cw" value="unit"><span>A whole unit <select class="inp" id="pl-cu" style="width:auto;display:inline-block;margin-left:6px">${plCopyUnitOpts(k0, cur)}</select></span></label>
         <label class="tog"><input type="radio" name="pl-cw" value="dates"><span>These dates <input type="date" class="inp" id="pl-ca" value="${mon}" style="width:auto;display:inline-block"> to <input type="date" class="inp" id="pl-cb" value="${fri}" style="width:auto;display:inline-block"></span></label></fieldset>
       <div class="flex gap-3 flex-wrap items-end">
-        ${cs.length > 1 ? F('Into the course', `<select class="inp" id="pl-ck">${cs.map(c => `<option value="${c}"${c === other ? ' selected' : ''}>${esc(plCourseName(c))}</option>`).join('')}</select>`) : ''}
         ${F('Starting on', `<input type="date" class="inp" id="pl-cs" value="" aria-describedby="pl-cs-h" style="width:auto"><span class="help" id="pl-cs-h">Empty: the same dates. Pick a later date (or next school year) to move the plans there.</span>`)}</div>
-      <fieldset class="fld m-0"><legend class="fld-l">Boxes</legend><div class="flex flex-wrap gap-x-4 gap-y-1">${PL_ROWS.map(([f, l]) => `<label class="tog"><input type="checkbox" class="pl-cr" value="${f}"${f === 'notes' ? '' : ' checked'}><span>${esc(l)}</span></label>`).join('')}</div>
-        <span class="help">Practice pages go with Resources and Homework. The kind of day always comes along.</span></fieldset>
+      <fieldset class="fld m-0"><legend class="fld-l">Boxes</legend><div class="flex flex-wrap gap-x-4 gap-y-1">${PL_ROWS.map(([f, l]) => `<label class="tog"><input type="checkbox" class="pl-cr" value="${f}"${f === 'notes' ? '' : ' checked'}><span>${esc(l)}</span></label>`).join('')}<label class="tog"><input type="checkbox" class="pl-cr" value="__extra" checked><span>Daily plan sections</span></label></div>
+        <span class="help">Standards bring the unit’s standards too. Practice pages and files go with Resources and Homework. Daily plan sections are the rest of the daily plan (anticipatory set, differentiation, closure, assessments, technology…). The kind of day always comes along.</span></fieldset>
       <fieldset class="fld m-0"><legend class="fld-l">Days that already have plans</legend>
         <label class="tog"><input type="radio" name="pl-cm" value="fill" checked><span>Fill only the empty boxes</span></label>
         <label class="tog"><input type="radio" name="pl-cm" value="replace"><span>Replace what's there</span></label></fieldset></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Copy plans', kind:'primary', run:root => {
-      const w = ($('input[name="pl-cw"]:checked', root) || {}).value, rows = $$('.pl-cr', root).filter(x => x.checked).map(x => x.value);
+      const k = $('#pl-cf', root).value, b = plBook(k), w = ($('input[name="pl-cw"]:checked', root) || {}).value, rows = $$('.pl-cr', root).filter(x => x.checked).flatMap(x => x.value === '__extra' ? PL_DAY_EXTRA : [x.value]);
       let a = mon, z = fri;
-      if (w === 'unit'){ const g = plUnitRange(b, $('#pl-cu', root).value); if (!g){ toast('That unit has no planned days', 'error'); return false; } [a, z] = g; }
+      if (w === 'unit'){ const g = plCopyRange(b, $('#pl-cu', root).value); if (!g){ toast('That unit has no planned days', 'error'); return false; } [a, z] = g; }
       if (w === 'dates'){ a = $('#pl-ca', root).value; z = $('#pl-cb', root).value; if (!plDate(a) || !plDate(z) || z < a){ toast('Pick a start and an end date', 'error'); return false; } }
       if (!rows.length){ toast('Pick at least one box', 'error'); return false; }
-      const to = cs.length > 1 ? $('#pl-ck', root).value : k, start = $('#pl-cs', root).value || a;
-      if (to === k && start === a){ toast('Pick another course or a different start date', 'error'); return false; }
-      return {from:k, to, a, b:z, start, rows, mode:($('input[name="pl-cm"]:checked', root) || {}).value || 'fill'}; }}]});
+      const to = $('#pl-ck', root).value, start = $('#pl-cs', root).value || a;
+      if (to === k && start === a){ toast('Pick another course to copy into, or a different start date', 'error'); return false; }
+      return {from:k, to, a, b:z, start, rows, mode:($('input[name="pl-cm"]:checked', root) || {}).value || 'fill'}; }}],
+    onOpen:root => { const f = $('#pl-cf', root), t = $('#pl-ck', root), u = $('#pl-cu', root);
+      const sync = () => { u.innerHTML = plCopyUnitOpts(f.value, cur); $('#pl-cw-u', root).hidden = !u.options.length; };
+      f.addEventListener('change', () => { if (t.value === f.value){ const o = cs.find(c => c !== f.value); if (o) t.value = o; } sync(); }); sync(); }});
   if (!r) return;
   const res = plCopyPlans(r);
   saveSoon(); renderPlan();
-  toast(res.n ? `Copied ${res.n} day${res.n === 1 ? '' : 's'} into ${plCourseName(r.to)}${r.start !== r.a ? `, ${plMD(r.start)} to ${plMD(res.last)}` : ''}${res.kept ? `. ${res.kept} box${res.kept === 1 ? '' : 'es'} already filled stayed as they were` : ''}` : 'Nothing to copy: those days have no plans', res.n ? 'success' : '');
+  toast(res.n ? `Copied ${res.n} day${res.n === 1 ? '' : 's'} into ${plCourseName(r.to)}${r.start !== r.a ? `, ${plMD(r.start)} to ${plMD(res.last)}` : ''}${res.units ? ', plus the unit’s standards and files' : ''}${res.kept ? `. ${res.kept} box${res.kept === 1 ? '' : 'es'} already filled stayed as they were` : ''}` : 'Nothing to copy: those days have no plans', res.n ? 'success' : '');
 }
 
 /* ---------- Import from a spreadsheet (.xlsx, as Google Sheets downloads it) ----------
@@ -27025,6 +27043,7 @@ Object.assign(ACT, {'pl-xlsx':() => plXlsxDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Copy plans: pick the course, and standards come along', x:'Lesson plans → Copy plans has From and Into at the top, so you choose which course to copy into. Unit standards and unit files now copy too, and so do the daily plan sections.'},
   {d:'2026-12-06', t:'Class days and length', x:'Settings → Courses and classes → Class days and length (or Lesson plans → Set up): pick the weekdays each course meets and how long a class runs. The week in Lesson plans shows only those days, and the daily plan’s minutes bar uses the class length.'},
   {d:'2026-12-06', t:'Daily plan sections as lists', x:'Lesson plans → Daily plan: objectives, anticipatory set, differentiation, closure, assessments, materials, technology and reflections are lists like Procedures. Each item has a title and a description, quick-add buttons and Reuse. The anticipatory set and closure have minutes, which count toward your period with the procedures and run in the class timer. The week grid shows the titles.'},
   {d:'2026-12-06', t:'Equations in lesson plans', x:'Lesson plans: the π button on the formatting bar inserts an equation. Type LaTeX (for example KE = \\frac{1}{2}mv^2) or click the symbol buttons, and see it typeset before you insert it. Click an equation to change it. Equations show in the week grid and the daily plan, and print.'},
