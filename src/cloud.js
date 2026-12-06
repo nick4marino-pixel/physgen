@@ -396,6 +396,7 @@ function csShowGate(note){
       <p class="gate-msg help" id="gate-msg" role="status"></p>
     </form>
     <p class="help gate-stu">Students: open the link your teacher gave you for each practice page.</p>
+    <p class="help gate-stu">No AI inside: EZA Physics has no AI features, and nothing typed here is sent to an AI.</p>
     <div class="gate-foot" id="gate-foot"><span class="help">Checking this site’s sign-in…</span></div>
   </main>`;
   const code = $('#gate-code', root), msg = $('#gate-msg', root), go = $('#gate-go', root);

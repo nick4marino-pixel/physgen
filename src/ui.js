@@ -3384,10 +3384,11 @@ function notifDialog(){
       saveSoon(); checkBackupBanner(); toast('Notification settings saved', 'success'); });
 }
 function helpDialog(){
+  wnStyle();
   const [title, items] = HELP[S.ui.ws] || HELP.bank;
   return modal({title:`Help: ${title}`, wide:true, body:`<div class="hp-grid">${items.map(([h, t]) => `<div class="hp-card"><b>${esc(h)}</b><p class="m-0 help">${esc(lvlText(t))}</p></div>`).join('')}</div>
-    <div class="hp-note"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use EZA Physics on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>`,
-    actions:[{label:'Settings…', value:'settings'}, {label:'Tour this screen', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(tourHere()); if (r === 'settings') openSettings(); });
+    <div class="hp-note"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use EZA Physics on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>${typeof noAIHTML === 'function' ? noAIHTML() : ''}`,
+    actions:[{label:'Settings…', value:'settings'}, {label:'Tour this screen', value:'tour'}, {label:wnUnseen() ? 'What’s new •' : 'What’s new', value:'new'}, {label:'Send an idea…', value:'idea'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(tourHere()); if (r === 'settings') openSettings(); if (r === 'new') whatsNewDialog(); if (r === 'idea') ideaDialog(); });
 }
 function tourNudge(){
   if (S.meta.toured || (S.meta.quiet && S.meta.quiet.tour) || $('#tour-nudge')) return;
@@ -3964,7 +3965,7 @@ function init(){
   if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
   UNDO.last = undoSnap(); renderUndo();
   setupPanes();
-  applySimple(); tourNudge();
+  applySimple(); tourNudge(); wnStyle(); wnBadge();
   renderStorageMeter(); syncLoadHandle();
   checkBackupBanner();
   saveMark(savedText(), 'ok');
