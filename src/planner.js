@@ -86,7 +86,7 @@ function plStyle(){
 .pl-ta:focus{outline:2px solid var(--accent,#0071e3);outline-offset:-2px;background:#fff}
 .pl-ta::placeholder{color:#8a93a3}
 .pl-ta.rt-ed{min-height:34px;line-height:1.4}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}
-.pl-top + datalist + .rtb{margin-bottom:8px;top:var(--hdr-h,0px)}
+.pl-top + datalist + .rtb-wrap{top:var(--hdr-h,0px)}
 .pl-off{background:repeating-linear-gradient(135deg,#f5f6f8 0 8px,#eceef2 8px 16px);color:#5b6475;font-weight:600;font-size:13px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .pl-today{box-shadow:inset 0 3px 0 var(--accent,#0071e3)}
 .pl-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}

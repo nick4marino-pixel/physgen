@@ -113,43 +113,96 @@ function rtBind(el){
   Object.defineProperty(el, 'value', {configurable:true, get(){ return rtFromHTML(this); }, set(v){ this.innerHTML = rtToHTML(v); this.classList.toggle('rt-empty', rtIsEmpty(this)); }});
   Object.defineProperty(el, 'placeholder', {configurable:true, get(){ return this.dataset.ph || ''; }, set(v){ this.dataset.ph = v || ''; }});
 }
-const RT_FONTS = [['', 'Font'], ['Arial', 'Arial'], ['Calibri', 'Calibri'], ['Georgia', 'Georgia'], ['Times New Roman', 'Times New Roman'], ['Verdana', 'Verdana'], ['Courier New', 'Courier New'], ['Comic Sans MS', 'Comic Sans MS']];
-const RT_SIZES = [['', 'Size'], ['1', 'Tiny'], ['2', 'Small'], ['3', 'Normal'], ['4', 'Large'], ['5', 'Larger'], ['6', 'Huge']];
-const RT_BTNS = [['bold', '<b>B</b>', 'Bold (Ctrl+B)'], ['italic', '<i>I</i>', 'Italics (Ctrl+I)'], ['underline', '<u>U</u>', 'Underline (Ctrl+U)'], ['strikeThrough', '<s>S</s>', 'Strikethrough'],
-  ['subscript', 'x<sub>2</sub>', 'Subscript'], ['superscript', 'x<sup>2</sup>', 'Superscript'], '|',
-  ['justifyLeft', '⯇≡', 'Align left'], ['justifyCenter', '≡', 'Center'], ['justifyRight', '≡⯈', 'Align right'], '|',
-  ['insertUnorderedList', '• List', 'Bulleted list'], ['insertOrderedList', '1. List', 'Numbered list'], ['outdent', '⇤', 'Decrease indent'], ['indent', '⇥', 'Increase indent'], '|',
-  ['link', 'Link', 'Link the selected text'], ['removeFormat', 'Clear', 'Take the formatting off the selected text']];
+/* The formatting bar, laid out like Google Docs: undo and redo | style, font, size | bold … highlight | link |
+   alignment, lists, indents | clear | hide. Hiding it (or showing it again) is remembered for the planner (planner.barHidden). */
+const RT_ICON = {
+  undo:'M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z',
+  redo:'M18.4 10.6C16.55 8.99 14.15 8 11.5 8c-4.65 0-8.58 3.03-9.96 7.22L3.9 16c1.05-3.19 4.05-5.5 7.6-5.5 1.95 0 3.73.72 5.12 1.88L13 16h9V7l-3.6 3.6z',
+  bold:'M15.6 10.79c.97-.67 1.65-1.77 1.65-2.79 0-2.26-1.75-4-4-4H7v14h7.04c2.09 0 3.71-1.7 3.71-3.79 0-1.52-.86-2.82-2.15-3.42zM10 6.5h3c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5h-3v-3zm3.5 9H10v-3h3.5c.83 0 1.5.67 1.5 1.5s-.67 1.5-1.5 1.5z',
+  italic:'M10 4v3h2.21l-3.42 8H6v3h8v-3h-2.21l3.42-8H18V4z',
+  underline:'M12 17c3.31 0 6-2.69 6-6V3h-2.5v8c0 1.93-1.57 3.5-3.5 3.5S8.5 12.93 8.5 11V3H6v8c0 3.31 2.69 6 6 6zm-7 2v2h14v-2H5z',
+  strikeThrough:'M10 19h4v-3h-4v3zM5 4v3h5v3h4V7h5V4H5zM3 14h18v-2H3v2z',
+  foreColor:'M5.49 17h2.42l1.27-3.58h5.65L16.09 17h2.42L13.25 3h-2.5L5.49 17zm4.42-5.61 2.03-5.79h.12l2.03 5.79H9.91z',
+  hiliteColor:'M13.06 5.19l3.75 3.75L7.75 18H4v-3.75l9.06-9.06zm4.82 2.68-3.75-3.75 1.83-1.83c.39-.39 1.02-.39 1.41 0l2.34 2.34c.39.39.39 1.02 0 1.41l-1.83 1.83z',
+  link:'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
+  justifyLeft:'M15 15H3v2h12v-2zm0-8H3v2h12V7zM3 13h18v-2H3v2zm0 8h18v-2H3v2zM3 3v2h18V3H3z',
+  justifyCenter:'M7 15v2h10v-2H7zm-4 6h18v-2H3v2zm0-8h18v-2H3v2zm4-6v2h10V7H7zM3 3v2h18V3H3z',
+  justifyRight:'M3 21h18v-2H3v2zm6-4h12v-2H9v2zm-6-4h18v-2H3v2zm6-4h12V7H9v2zM3 3v2h18V3H3z',
+  justifyFull:'M3 21h18v-2H3v2zm0-4h18v-2H3v2zm0-4h18v-2H3v2zm0-4h18V7H3v2zm0-6v2h18V3H3z',
+  insertUnorderedList:'M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-6c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zm0 12c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zm0-8v2h14V5H7z',
+  insertOrderedList:'M2 17h2v.5H3v1h1v.5H2v1h3v-4H2v1zm1-9h1V4H2v1h1v3zm-1 3h1.8L2 13.1v.9h3v-1H3.2L5 10.9V10H2v1zm5-6v2h14V5H7zm0 14h14v-2H7v2zm0-6h14v-2H7v2z',
+  outdent:'M11 17h10v-2H11v2zm-8-5 4 4V8l-4 4zm0 9h18v-2H3v2zM3 3v2h18V3H3zm8 6h10V7H11v2zm0 4h10v-2H11v2z',
+  indent:'M3 21h18v-2H3v2zM3 8v8l4-4-4-4zm8 9h10v-2H11v2zM3 3v2h18V3H3zm8 6h10V7H11v2zm0 4h10v-2H11v2z',
+  removeFormat:'M3.27 5 2 6.27l6.97 6.97L6.5 19h3l1.57-3.66L16.73 21 18 19.73 3.55 5.27 3.27 5zM6 5v.18L8.82 8h2.4l-.72 1.68 2.1 2.1L14.21 8H20V5H6z',
+  hide:'M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z',
+  show:'M5 17v2h14v-2H5zm4.5-4.2h5l.9 2.2h2.1L12.75 4h-1.5L6.5 15h2.1l.9-2.2zM12 5.98 13.87 11h-3.74L12 5.98z',
+  caret:'M7 10l5 5 5-5z'};
+const rtSvg = (k, extra) => `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="${RT_ICON[k]}" fill="currentColor"/>${extra || ''}</svg>`;
+const RT_FONTS = ['Arial', 'Calibri', 'Cambria', 'Comic Sans MS', 'Courier New', 'Georgia', 'Inter', 'Times New Roman', 'Trebuchet MS', 'Verdana'];
+const RT_STYLES = [['div', 'Normal text'], ['h3', 'Heading'], ['h4', 'Subheading']];
+// Google Docs' standard palette: a gray row, a bright row, then lighter and darker shades
+const RT_PALETTE = ['#000000', '#434343', '#666666', '#999999', '#b7b7b7', '#cccccc', '#d9d9d9', '#efefef', '#f3f3f3', '#ffffff',
+  '#980000', '#ff0000', '#ff9900', '#ffff00', '#00ff00', '#00ffff', '#4a86e8', '#0000ff', '#9900ff', '#ff00ff',
+  '#e6b8af', '#f4cccc', '#fce5cd', '#fff2cc', '#d9ead3', '#d0e0e3', '#c9daf8', '#cfe2f3', '#d9d2e9', '#ead1dc',
+  '#dd7e6b', '#ea9999', '#f9cb9c', '#ffe599', '#b6d7a8', '#a2c4c9', '#a4c2f4', '#9fc5e8', '#b4a7d6', '#d5a6bd',
+  '#a61c00', '#cc0000', '#e69138', '#f1c232', '#6aa84f', '#45818e', '#3c78d8', '#3d85c6', '#674ea7', '#a64d79',
+  '#5b0f00', '#660000', '#783f04', '#7f6000', '#274e13', '#0c343d', '#1c4587', '#073763', '#20124d', '#4c1130'];
+const rtBarHidden = () => { try { return !!plData().barHidden; } catch { return false; } };
+const rtB = (cmd, tip, inner) => `<button type="button" class="rtb-b" data-rtb="${cmd}" title="${tip}" aria-label="${tip}">${inner || rtSvg(cmd)}</button>`;
+const rtSep = '<span class="rtb-sep" aria-hidden="true"></span>';
+function rtPop(cmd, tip, icon, bar){
+  return `<span class="rtb-dd"><button type="button" class="rtb-b rtb-ddb" data-pop="${cmd}" title="${tip}" aria-label="${tip}" aria-haspopup="true">${icon}<span class="rtb-bar" data-bar="${cmd}" style="background:${bar}"></span></button>
+    <div class="rtb-pop" data-for="${cmd}" hidden><button type="button" class="rtb-none" data-c="${cmd === 'hiliteColor' ? 'transparent' : 'inherit'}">${cmd === 'hiliteColor' ? 'None' : 'Reset'}</button>
+    <div class="rtb-sw">${RT_PALETTE.map(c => `<button type="button" class="rtb-swb" data-c="${c}" style="background:${c}" title="${c}" aria-label="${c}"></button>`).join('')}</div>
+    <label class="rtb-cus">Custom… <input type="color" data-cus="${cmd}" value="${bar}"></label></div></span>`;
+}
 function rtBar(){
   rtStyle();
-  const sel = (cmd, list, t) => `<select class="rtb-s" data-rtb="${cmd}" title="${t}" aria-label="${t}">${list.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>`;
-  return `<div class="rtb" role="toolbar" aria-label="Text formatting">
-    ${sel('formatBlock', [['div', 'Normal text'], ['h3', 'Heading'], ['h4', 'Subheading']], 'Paragraph style')}${sel('fontName', RT_FONTS, 'Font')}${sel('fontSize', RT_SIZES, 'Text size')}<span class="rtb-sep"></span>
-    ${RT_BTNS.slice(0, 6).map(rtBtn).join('')}<span class="rtb-sep"></span>
-    <label class="rtb-c" title="Text color"><span style="border-bottom:3px solid #c00000">A</span><input type="color" data-rtb="foreColor" value="#c00000" aria-label="Text color"></label>
-    <label class="rtb-c" title="Highlight"><span style="background:#fff59d;padding:0 3px">ab</span><input type="color" data-rtb="hiliteColor" value="#fff59d" aria-label="Highlight color"></label><span class="rtb-sep"></span>
-    ${RT_BTNS.slice(7).map(x => x === '|' ? '<span class="rtb-sep"></span>' : rtBtn(x)).join('')}
-    <span class="rtb-link" hidden><input class="inp" placeholder="https://…" aria-label="Link address"><button type="button" class="rtb-b rtb-go">Add link</button></span>
-    <span class="rtb-hint">Select text in a box, then pick formatting.</span></div>`;
+  const hid = rtBarHidden();
+  return `<div class="rtb-wrap${hid ? ' is-hidden' : ''}"><div class="rtb" role="toolbar" aria-label="Text formatting">
+    ${rtB('undo', 'Undo (Ctrl+Z)')}${rtB('redo', 'Redo (Ctrl+Y)')}${rtSep}
+    <select class="rtb-s rtb-style" data-rtb="formatBlock" title="Styles" aria-label="Styles">${RT_STYLES.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>${rtSep}
+    <select class="rtb-s rtb-font" data-rtb="fontName" title="Font" aria-label="Font"><option value="">Font</option>${RT_FONTS.map(f => `<option value="${f}" style="font-family:'${f}'">${f}</option>`).join('')}</select>${rtSep}
+    <span class="rtb-size"><button type="button" class="rtb-b rtb-sz" data-sz="-1" title="Decrease font size" aria-label="Decrease font size">−</button><input class="rtb-szn" inputmode="numeric" value="" placeholder="10" title="Font size (points)" aria-label="Font size in points"><button type="button" class="rtb-b rtb-sz" data-sz="1" title="Increase font size" aria-label="Increase font size">+</button></span>${rtSep}
+    ${rtB('bold', 'Bold (Ctrl+B)')}${rtB('italic', 'Italic (Ctrl+I)')}${rtB('underline', 'Underline (Ctrl+U)')}${rtB('strikeThrough', 'Strikethrough')}
+    ${rtB('subscript', 'Subscript', '<span class="rtb-t">x<sub>2</sub></span>')}${rtB('superscript', 'Superscript', '<span class="rtb-t">x<sup>2</sup></span>')}
+    ${rtPop('foreColor', 'Text color', rtSvg('foreColor'), '#000000')}${rtPop('hiliteColor', 'Highlight color', rtSvg('hiliteColor'), '#ffff00')}${rtSep}
+    ${rtB('link', 'Insert link')}${rtSep}
+    ${rtB('justifyLeft', 'Left align')}${rtB('justifyCenter', 'Center align')}${rtB('justifyRight', 'Right align')}${rtB('justifyFull', 'Justify')}${rtSep}
+    ${rtB('insertUnorderedList', 'Bulleted list')}${rtB('insertOrderedList', 'Numbered list')}${rtB('outdent', 'Decrease indent')}${rtB('indent', 'Increase indent')}${rtSep}
+    ${rtB('removeFormat', 'Clear formatting')}
+    ${rtSep}<button type="button" class="rtb-b rtb-toggle" data-bar-toggle="hide" title="Hide the formatting bar" aria-label="Hide the formatting bar">${rtSvg('hide')}</button>
+    <span class="rtb-link" hidden><input class="inp" placeholder="Paste or type a link" aria-label="Link address"><button type="button" class="rtb-go">Apply</button></span></div>
+    <button type="button" class="rtb-show" data-bar-toggle="show" title="Show the formatting bar">${rtSvg('show')}<span>Formatting</span></button></div>`;
 }
-const rtBtn = ([c, l, t]) => `<button type="button" class="rtb-b" data-rtb="${c}" title="${t}" aria-label="${t}">${l}</button>`;
-// the editor for the daily plan's boxes (the toolbar sits once at the top of the dialog)
-function rtEditor(f, html, ph, rows){
-  return `<div class="inp rt-ed dp-f dp-rt${String(html || '').replace(/<br>/g, '').trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-f="${f}" data-ph="${esc(ph || '')}" style="min-height:${1.5 * rows + .8}em">${html || ''}</div>`;
-}
-const RT_CSS = `.rtb{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:5px 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel,#fff);position:sticky;top:0;z-index:5}
-.rtb-b,.rtb-s{height:28px;min-width:30px;padding:0 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel,#fff);color:inherit;font:inherit;font-size:12.5px;cursor:pointer}
-.rtb-s{padding:0 4px;max-width:140px}.rtb-b:hover,.rtb-s:hover,.rtb-c:hover{border-color:var(--accent,#0071e3)}.rtb-b.on{background:var(--soft,#eef2f7);border-color:var(--accent,#0071e3)}
-.rtb-c{position:relative;display:inline-flex;align-items:center;justify-content:center;height:28px;min-width:32px;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-weight:700;font-size:13px}
-.rtb-c input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
-.rtb-sep{width:1px;height:20px;background:var(--line);margin:0 3px}.rtb-link{display:inline-flex;gap:4px}.rtb-link .inp{height:28px;width:220px;font-size:12.5px}
-.rtb-hint{font-size:11.5px;color:#5b6475;margin-left:4px}
+const RT_CSS = `.rtb-wrap{position:sticky;top:0;z-index:6;margin-bottom:8px}.rtb-wrap.is-hidden .rtb{display:none}.rtb-wrap:not(.is-hidden) .rtb-show{display:none}
+.rtb{display:flex;flex-wrap:wrap;align-items:center;gap:1px;width:fit-content;max-width:100%;box-sizing:border-box;padding:4px 8px;min-height:40px;border-radius:24px;background:#edf2fa;color:#444746;font:13px/1 Inter,Arial,sans-serif;box-shadow:0 1px 2px rgba(60,64,67,.12)}
+html.dk .rtb{background:#2a2d33;color:#e3e3e3}
+.rtb-b{display:inline-flex;align-items:center;justify-content:center;gap:2px;height:28px;min-width:28px;padding:0 4px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.rtb-b:hover{background:rgba(68,71,70,.08)}.rtb-b.on{background:#d3e3fd;color:#041e49}html.dk .rtb-b.on{background:#3c4a63;color:#fff}
+.rtb-b:focus-visible,.rtb-s:focus-visible,.rtb-szn:focus-visible{outline:2px solid #0b57d0;outline-offset:1px}
+.rtb-t{font:600 14px/1 Georgia,serif}.rtb-t sub,.rtb-t sup{font-size:9px}
+.rtb-sep{width:1px;height:20px;background:#c7c7c7;margin:0 6px}
+.rtb-s{height:28px;border:0;border-radius:4px;background:transparent;color:inherit;font:inherit;padding:0 4px;cursor:pointer}.rtb-s:hover{background:rgba(68,71,70,.08)}
+.rtb-style{width:118px}.rtb-font{width:120px}
+.rtb-size{display:inline-flex;align-items:center;gap:1px}.rtb-sz{font-size:17px;min-width:24px}
+.rtb-szn{width:34px;height:24px;border:1px solid #747775;border-radius:4px;text-align:center;font:inherit;background:transparent;color:inherit;padding:0}
+.rtb-dd{position:relative;display:inline-flex}.rtb-ddb{flex-direction:column;gap:0;padding-top:2px}.rtb-ddb svg{height:15px}
+.rtb-bar{display:block;width:16px;height:4px;border-radius:1px;border:1px solid rgba(0,0,0,.15);margin-top:1px}
+.rtb-pop{position:absolute;top:32px;left:0;z-index:20;background:#fff;color:#1f1f1f;border-radius:8px;box-shadow:0 2px 6px rgba(60,64,67,.3),0 1px 2px rgba(60,64,67,.2);padding:8px;width:228px}
+.rtb-none{width:100%;height:28px;border:0;border-radius:4px;background:transparent;text-align:left;padding:0 6px;cursor:pointer;font:inherit}.rtb-none:hover{background:#f1f3f4}
+.rtb-sw{display:grid;grid-template-columns:repeat(10,18px);gap:4px;margin:6px 0}
+.rtb-swb{width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.12);cursor:pointer;padding:0}.rtb-swb:hover{box-shadow:0 0 0 2px #fff,0 0 0 3px #747775}
+.rtb-cus{position:relative;display:block;padding:4px 6px;border-radius:4px;cursor:pointer}.rtb-cus:hover{background:#f1f3f4}.rtb-cus input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.rtb-grow{flex:1}
+.rtb-link{display:inline-flex;gap:4px;align-items:center;margin-left:6px}.rtb-link .inp{height:28px;width:240px;font-size:12.5px}.rtb-go{height:28px;padding:0 12px;border:0;border-radius:14px;background:#0b57d0;color:#fff;font:inherit;cursor:pointer}
+.rtb-show{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px 0 10px;border:0;border-radius:16px;background:#edf2fa;color:#444746;font:500 13px Inter,Arial,sans-serif;cursor:pointer;box-shadow:0 1px 2px rgba(60,64,67,.12)}.rtb-show:hover{background:#dfe6f3}
 .rt-ed{white-space:normal;overflow-wrap:anywhere;line-height:1.5;cursor:text;height:auto}
 .rt-ed ul,.rt-ed ol,.rt-rich ul,.rt-rich ol{margin:2px 0;padding-left:22px}.rt-ed ul,.rt-rich ul{list-style:disc}.rt-ed ol,.rt-rich ol{list-style:decimal}
 .rt-ed h3,.rt-rich h3{font-size:1.4em;font-weight:700;margin:2px 0}.rt-ed h4,.rt-rich h4{font-size:1.2em;font-weight:700;margin:2px 0}
-.rt-ed blockquote,.rt-rich blockquote{margin:0 0 0 24px}.rt-ed a,.rt-rich a{color:inherit;text-decoration:underline}
+.rt-ed blockquote,.rt-rich blockquote{margin:0 0 0 24px}.rt-ed a,.rt-rich a{color:#0b57d0;text-decoration:underline}
 .rt-ed.rt-empty::before{content:attr(data-ph);color:#8a93a3;white-space:pre-wrap;pointer-events:none}`;
-function rtStyle(){ if ($('#rt-style')) return; const st = document.createElement('style'); st.id = 'rt-style'; st.textContent = RT_CSS; document.head.appendChild(st); }
+function rtStyle(){ const old = $('#rt-style'); if (old && old.textContent === RT_CSS) return; if (old) old.remove(); const st = document.createElement('style'); st.id = 'rt-style'; st.textContent = RT_CSS; document.head.appendChild(st); }
 const rtIsEmpty = el => !el.textContent.trim() && !el.querySelector('li');
 // the box and selection the toolbar acts on
 let RT_LAST = null;
@@ -162,36 +215,79 @@ function rtBack(){
   if (!RT_LAST || !RT_LAST.ed.isConnected) return null;
   const ed = RT_LAST.ed; ed.focus(); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(RT_LAST.r); return ed;
 }
-function rtDo(cmd, val){
-  const ed = rtBack(); if (!ed){ toast('Click into a box first, then pick formatting.', ''); return; }
-  document.execCommand('styleWithCSS', false, !['bold', 'italic', 'underline'].includes(cmd));
-  document.execCommand(cmd, false, val == null ? null : val);
-  if (cmd === 'removeFormat'){ document.execCommand('unlink', false, null); document.execCommand('formatBlock', false, 'div'); }
-  if (cmd === 'createLink') $$('a[href]', ed).forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+function rtAfter(ed){
   ed.classList.toggle('rt-empty', rtIsEmpty(ed));
   ed.dispatchEvent(new Event('input', {bubbles:true}));
   const s = getSelection(); if (s.rangeCount) RT_LAST = {ed, r:s.getRangeAt(0).cloneRange()};
   rtMarkBars();
 }
-function rtMarkBars(){
-  $$('.rtb .rtb-b[data-rtb]').forEach(b => { let on = false; try { on = ['bold', 'italic', 'underline', 'strikeThrough', 'subscript', 'superscript', 'insertUnorderedList', 'insertOrderedList'].includes(b.dataset.rtb) && document.queryCommandState(b.dataset.rtb); } catch {} b.classList.toggle('on', on); });
+function rtDo(cmd, val){
+  const ed = rtBack(); if (!ed){ toast('Click into a box first, then pick formatting.', ''); return; }
+  document.execCommand('styleWithCSS', false, !['bold', 'italic', 'underline', 'undo', 'redo'].includes(cmd));
+  document.execCommand(cmd, false, val == null ? null : val);
+  if (cmd === 'removeFormat'){ document.execCommand('unlink', false, null); document.execCommand('formatBlock', false, 'div'); }
+  if (cmd === 'createLink') $$('a[href]', ed).forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+  rtAfter(ed);
 }
-// toolbar buttons keep the box's selection (mousedown), selects and colors put it back first
-document.addEventListener('mousedown', e => { const b = e.target.closest && e.target.closest('.rtb-b'); if (b && !b.classList.contains('rtb-go')) e.preventDefault(); });
+// a size in points, like Docs: the selection is wrapped at size 7, then each of those becomes the exact size
+function rtSize(pt){
+  pt = Math.max(6, Math.min(72, Math.round(+pt || 0))); if (!pt) return;
+  const ed = rtBack(); if (!ed){ toast('Click into a box first, then pick formatting.', ''); return; }
+  document.execCommand('styleWithCSS', false, false);
+  document.execCommand('fontSize', false, '7');
+  const made = $$('font[size="7"]', ed).map(f => { const sp = document.createElement('span'); sp.style.fontSize = pt + 'pt'; if (f.color) sp.style.color = f.color; if (f.face) sp.style.fontFamily = f.face; sp.append(...f.childNodes); f.replaceWith(sp); return sp; });
+  // keep the whole selection selected, so the next click (+, a color) applies to all of it
+  if (made.length){ const r = document.createRange(); r.setStart(made[0], 0); r.setEnd(made[made.length - 1], made[made.length - 1].childNodes.length); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  $$('span', ed).forEach(sp => { if (/xxx-large/.test(sp.style.fontSize)) sp.style.fontSize = pt + 'pt'; });
+  rtAfter(ed);
+}
+// the size, font and style of the text under the cursor show in the bar, and buttons light up
+function rtMarkBars(){
+  $$('.rtb .rtb-b[data-rtb]').forEach(b => { let on = false; try { on = ['bold', 'italic', 'underline', 'strikeThrough', 'subscript', 'superscript', 'insertUnorderedList', 'insertOrderedList', 'justifyCenter', 'justifyRight', 'justifyFull'].includes(b.dataset.rtb) && document.queryCommandState(b.dataset.rtb); } catch {} b.classList.toggle('on', on); });
+  if (!RT_LAST || !RT_LAST.ed.isConnected) return;
+  const n = RT_LAST.r.startContainer, el = n.nodeType === 1 ? n : n.parentElement; if (!el) return;
+  const cs = getComputedStyle(el), pt = Math.round(parseFloat(cs.fontSize) * .75), fam = (cs.fontFamily.split(',')[0] || '').replace(/["']/g, '').trim();
+  const blk = el.closest('h3,h4'), style = blk && RT_LAST.ed.contains(blk) ? blk.tagName.toLowerCase() : 'div';
+  $$('.rtb').forEach(bar => { const sz = $('.rtb-szn', bar); if (sz && document.activeElement !== sz) sz.value = pt || '';
+    const fs = $('.rtb-font', bar); if (fs) fs.value = RT_FONTS.includes(fam) ? fam : '';
+    const st = $('.rtb-style', bar); if (st) st.value = style; });
+}
+function rtPopsClose(but){ $$('.rtb-pop').forEach(p => { if (p !== but) p.hidden = true; }); }
+function rtBarShow(show){ try { plData().barHidden = !show; saveSoon(); } catch {} $$('.rtb-wrap').forEach(w => w.classList.toggle('is-hidden', !show)); }
+// toolbar buttons keep the box's selection (mousedown); selects, colors and the size box put it back first
+document.addEventListener('mousedown', e => { const b = e.target.closest && e.target.closest('.rtb-b,.rtb-swb,.rtb-none'); if (b) e.preventDefault(); });
 document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('.rtb-b'); if (!b) return;
-  const bar = b.closest('.rtb'), box = $('.rtb-link', bar);
-  if (b.classList.contains('rtb-go')){ const u = $('input', box).value.trim(); box.hidden = true; if (!u) return; rtDo('createLink', /^(https?:|mailto:)/i.test(u) ? u : 'https://' + u); return; }
-  if (b.dataset.rtb === 'link'){ box.hidden = !box.hidden; if (!box.hidden){ const i = $('input', box); i.value = ''; i.focus(); } return; }
+  const t = e.target.closest ? e.target : null; if (!t) return;
+  const tog = t.closest('[data-bar-toggle]'); if (tog){ rtBarShow(tog.dataset.barToggle === 'show'); return; }
+  const sw = t.closest('.rtb-swb,.rtb-none'); if (sw){ const pop = sw.closest('.rtb-pop'), cmd = pop.dataset.for, c = sw.dataset.c; pop.hidden = true;
+    if (c !== 'inherit' && c !== 'transparent') $$(`.rtb-bar[data-bar="${cmd}"]`).forEach(x => { x.style.background = c; });
+    rtDo(cmd, c === 'inherit' ? '#000000' : c); if (c === 'inherit' && RT_LAST) $$('span,font', RT_LAST.ed).forEach(x => { if (/^(rgb\(0, 0, 0\)|#000000)$/.test(x.style.color)) x.style.removeProperty('color'); }); return; }
+  const dd = t.closest('.rtb-ddb'); if (dd){ const pop = $(`.rtb-pop[data-for="${dd.dataset.pop}"]`, dd.closest('.rtb-dd')); rtPopsClose(pop); pop.hidden = !pop.hidden; return; }
+  if (!t.closest('.rtb-pop')) rtPopsClose();
+  const sz = t.closest('.rtb-sz'); if (sz){ const box = $('.rtb-szn', sz.closest('.rtb')); const cur = +box.value || 10; rtSize(cur + +sz.dataset.sz); box.value = Math.max(6, Math.min(72, cur + +sz.dataset.sz)); return; }
+  if (t.closest('.rtb-go')){ const box = t.closest('.rtb-link'), u = $('input', box).value.trim(); box.hidden = true; if (u) rtDo('createLink', /^(https?:|mailto:)/i.test(u) ? u : 'https://' + u); return; }
+  const b = t.closest('.rtb-b[data-rtb]'); if (!b) return;
+  if (b.dataset.rtb === 'link'){ const box = $('.rtb-link', b.closest('.rtb')); box.hidden = !box.hidden; if (!box.hidden){ const i = $('input', box); i.value = ''; i.focus(); } return; }
   rtDo(b.dataset.rtb);
 });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('.rtb-link')){ e.preventDefault(); $('.rtb-go', e.target.closest('.rtb-link')).click(); } });
-document.addEventListener('change', e => { const s = e.target; if (!s.classList || !s.classList.contains('rtb-s') || !s.value) return; rtDo(s.dataset.rtb, s.value); s.selectedIndex = 0; });
+document.addEventListener('keydown', e => {
+  const t = e.target; if (!t.closest) return;
+  if (e.key === 'Enter' && t.closest('.rtb-link')){ e.preventDefault(); $('.rtb-go', t.closest('.rtb-link')).click(); }
+  if (e.key === 'Enter' && t.classList.contains('rtb-szn')){ e.preventDefault(); rtSize(t.value); }
+  if (e.key === 'Escape' && t.closest('.rtb')) rtPopsClose();
+});
+document.addEventListener('change', e => { const s = e.target; if (!s.classList) return;
+  if (s.classList.contains('rtb-szn')) rtSize(s.value);
+  if (s.classList.contains('rtb-s') && s.value) rtDo(s.dataset.rtb, s.value); });
 document.addEventListener('input', e => {
   const t = e.target; if (!t.classList) return;
-  if (t.closest && t.closest('.rtb-c')){ rtDo(t.dataset.rtb, t.value); t.closest('.rtb-c').firstElementChild.style[t.dataset.rtb === 'foreColor' ? 'borderBottomColor' : 'background'] = t.value; return; }
+  if (t.dataset && t.dataset.cus){ $$(`.rtb-bar[data-bar="${t.dataset.cus}"]`).forEach(x => { x.style.background = t.value; }); rtDo(t.dataset.cus, t.value); return; }
   if (t.classList.contains('rt-ed')) t.classList.toggle('rt-empty', rtIsEmpty(t));
 });
+// the editor for the daily plan's boxes (the toolbar sits once at the top of the dialog)
+function rtEditor(f, html, ph, rows){
+  return `<div class="inp rt-ed dp-f dp-rt${String(html || '').replace(/<br>/g, '').trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-f="${f}" data-ph="${esc(ph || '')}" style="min-height:${1.5 * rows + .8}em">${html || ''}</div>`;
+}
 // a paste keeps its formatting (Google Docs too) but not its fonts and sizes. Links pasted into a plan box become file chips (planfiles.js)
 document.addEventListener('paste', e => {
   const t = e.target.closest && e.target.closest('.rt-ed'); if (!t || !e.clipboardData) return;
