@@ -31,7 +31,7 @@ function rtFromHTML(node){
   const lines = []; let cur = '';
   const nl = () => { lines.push(cur); cur = ''; };
   const walk = (n, fmt) => {
-    if (n.nodeType === 3){ cur += n.nodeValue.replace(/ /g, ' ').replace(/\n/g, ' '); return; }
+    if (n.nodeType === 3){ cur += n.nodeValue.replace(/\u200B/g, '').replace(/ /g, ' ').replace(/\n/g, ' '); return; }
     if (n.nodeType !== 1) return;
     const tag = n.tagName, st = n.getAttribute('style') || '';
     if (tag === 'BR'){ nl(); return; }
@@ -66,7 +66,7 @@ const RT_DROP = new Set(['STYLE', 'SCRIPT', 'META', 'TITLE', 'LINK', 'IMG', 'SVG
 const RT_STY = ['color', 'background-color', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-decoration-line', 'text-align', 'margin-left', 'padding-left', 'vertical-align'];
 // keep only formatting: allowed tags and styles, safe links. A paste also drops fonts and sizes (the planner's own look wins)
 function rtClean(html, paste){
-  const doc = new DOMParser().parseFromString(`<div>${String(html || '')}</div>`, 'text/html'), top = doc.body.firstElementChild;
+  const doc = new DOMParser().parseFromString(`<div>${String(html || '').replace(/\u200B/g, '')}</div>`, 'text/html'), top = doc.body.firstElementChild;
   if (!top) return '';
   const unwrap = el => { el.replaceWith(...el.childNodes); };
   const fix = el => {
@@ -203,7 +203,7 @@ html.dk .rtb{background:#2a2d33;color:#e3e3e3}
 .rt-ed blockquote,.rt-rich blockquote{margin:0 0 0 24px}.rt-ed a,.rt-rich a{color:#0b57d0;text-decoration:underline}
 .rt-ed.rt-empty::before{content:attr(data-ph);color:#8a93a3;white-space:pre-wrap;pointer-events:none}`;
 function rtStyle(){ const old = $('#rt-style'); if (old && old.textContent === RT_CSS) return; if (old) old.remove(); const st = document.createElement('style'); st.id = 'rt-style'; st.textContent = RT_CSS; document.head.appendChild(st); }
-const rtIsEmpty = el => !el.textContent.trim() && !el.querySelector('li');
+const rtIsEmpty = el => !el.textContent.replace(/\u200B/g, '').trim() && !el.querySelector('li');
 // the box and selection the toolbar acts on
 let RT_LAST = null;
 document.addEventListener('selectionchange', () => {
@@ -221,8 +221,32 @@ function rtAfter(ed){
   const s = getSelection(); if (s.rangeCount) RT_LAST = {ed, r:s.getRangeAt(0).cloneRange()};
   rtMarkBars();
 }
+/* With only a cursor (nothing selected), a style button turns the style on for what is typed next, like Google Docs:
+   an empty styled piece (holding a zero-width space, removed on save) goes in at the cursor and the cursor goes inside it.
+   Turning a style off at the cursor, and every command with a selection, uses the browser's own commands. */
+const RT_CARET = {bold:() => document.createElement('b'), italic:() => document.createElement('i'), underline:() => document.createElement('u'),
+  strikeThrough:() => rtSpan('textDecorationLine', 'line-through'), subscript:() => rtSpan('verticalAlign', 'sub'), superscript:() => rtSpan('verticalAlign', 'super'),
+  foreColor:v => rtSpan('color', v), hiliteColor:v => rtSpan('backgroundColor', v), fontName:v => rtSpan('fontFamily', v), fontSizePt:v => rtSpan('fontSize', v + 'pt')};
+function rtSpan(k, v){ const sp = document.createElement('span'); sp.style[k] = v; return sp; }
+function rtCaret(ed, cmd, val){
+  const sel = getSelection(); if (!sel.rangeCount || !sel.isCollapsed || !RT_CARET[cmd]) return false;
+  if (['bold', 'italic', 'underline', 'strikeThrough', 'subscript', 'superscript'].includes(cmd)){ let on = false; try { on = document.queryCommandState(cmd); } catch {} if (on) return false; }
+  const r = sel.getRangeAt(0); if (!ed.contains(r.startContainer)) return false;
+  // a styled piece still empty at the cursor takes the new style too, so color then bold both apply
+  const host = r.startContainer.nodeType === 3 ? r.startContainer.parentElement : r.startContainer;
+  if (host && host !== ed && ed.contains(host) && host.textContent === '\u200B' && host.closest('[data-rtc]')){
+    const inner = RT_CARET[cmd](val); if (inner.tagName === 'SPAN' && host.tagName === 'SPAN'){ host.style.cssText += ';' + inner.style.cssText; rtPutIn(host); return true; }
+    inner.setAttribute('data-rtc', ''); inner.textContent = '\u200B'; host.textContent = ''; host.appendChild(inner); rtPutIn(inner); return true; }
+  const el = RT_CARET[cmd](val); el.setAttribute('data-rtc', ''); el.textContent = '\u200B';
+  r.insertNode(el); rtPutIn(el); return true;
+}
+function rtPutIn(el){ const r = document.createRange(); r.setStart(el.firstChild, 1); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+// styled pieces left empty (the cursor moved on without typing) go away
+function rtCaretTidy(ed){ $$('[data-rtc]', ed).forEach(x => { if (x.textContent.replace(/\u200B/g, '') === '' && !x.contains(getSelection().anchorNode)) x.remove(); else if (x.textContent.replace(/\u200B/g, '') !== ''){ x.removeAttribute('data-rtc'); x.childNodes.forEach(n => { if (n.nodeType === 3 && /\u200B/.test(n.nodeValue) && n.nodeValue.replace(/\u200B/g, '')){ const sel = getSelection(), at = sel.anchorNode === n ? sel.anchorOffset : -1, cut = n.nodeValue.slice(0, Math.max(0, at)).split('\u200B').length - 1; n.nodeValue = n.nodeValue.replace(/\u200B/g, ''); if (at >= 0){ const r = document.createRange(); r.setStart(n, Math.max(0, at - cut)); r.collapse(true); sel.removeAllRanges(); sel.addRange(r); } } }); } }); }
+document.addEventListener('selectionchange', () => { if (RT_LAST && RT_LAST.ed.isConnected && RT_LAST.ed.querySelector('[data-rtc]')) rtCaretTidy(RT_LAST.ed); });
 function rtDo(cmd, val){
   const ed = rtBack(); if (!ed){ toast('Click into a box first, then pick formatting.', ''); return; }
+  if (rtCaret(ed, cmd, val)){ rtAfter(ed); return; }
   document.execCommand('styleWithCSS', false, !['bold', 'italic', 'underline', 'undo', 'redo'].includes(cmd));
   document.execCommand(cmd, false, val == null ? null : val);
   if (cmd === 'removeFormat'){ document.execCommand('unlink', false, null); document.execCommand('formatBlock', false, 'div'); }
@@ -233,6 +257,7 @@ function rtDo(cmd, val){
 function rtSize(pt){
   pt = Math.max(6, Math.min(72, Math.round(+pt || 0))); if (!pt) return;
   const ed = rtBack(); if (!ed){ toast('Click into a box first, then pick formatting.', ''); return; }
+  if (rtCaret(ed, 'fontSizePt', pt)){ rtAfter(ed); return; }
   document.execCommand('styleWithCSS', false, false);
   document.execCommand('fontSize', false, '7');
   const made = $$('font[size="7"]', ed).map(f => { const sp = document.createElement('span'); sp.style.fontSize = pt + 'pt'; if (f.color) sp.style.color = f.color; if (f.face) sp.style.fontFamily = f.face; sp.append(...f.childNodes); f.replaceWith(sp); return sp; });
