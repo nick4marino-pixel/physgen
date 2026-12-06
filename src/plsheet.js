@@ -13,6 +13,13 @@ function psParts(v){
   while (out.length && !out[out.length - 1].t.trim() && !out[out.length - 1].u) out.pop();
   return out;
 }
+// equations go to a sheet as plain text (v = (Δx)/(t)); a sheet can't show the typeset form
+function psEqPlain(h){
+  if (!/rt-eq/.test(h || '') || typeof rtEqPlain !== 'function') return h;
+  const box = document.createElement('div'); box.innerHTML = h;
+  box.querySelectorAll('.rt-eq').forEach(e => e.replaceWith(document.createTextNode(rtEqPlain(e.getAttribute('data-tex') || ''))));
+  return box.innerHTML;
+}
 function psWeek(k, mon){
   const t = plWeekTable(k, mon, true), si = PL_ROWS.findIndex(r => r[0] === 'struct');
   return {t, rows:PL_ROWS.map(([f, label], j) => ({f, label, cells:t.days.map((s, i) => {
@@ -20,7 +27,7 @@ function psWeek(k, mon){
     const v = t.rows[j][i + 1];
     // Lesson structure as plain lines with no formatting, so it reads cleanly
     if (j === si) return {parts:psParts(v).filter(p => p.t.trim() || p.u)};
-    return {parts:psParts(v), h:t.hrows[j][i + 1]}; })}))};
+    return {parts:psParts(v), h:psEqPlain(t.hrows[j][i + 1])}; })}))};
 }
 const PS_TD = 'border:1px solid #000000;overflow:hidden;padding:2px 3px 2px 3px;vertical-align:top;wrap-strategy:4;white-space:normal;word-wrap:break-word;font-family:Arial;font-size:10pt;';
 function psCellHTML(c){

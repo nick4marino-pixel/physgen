@@ -35,7 +35,7 @@ function dpPageHTML(k, s){
   return `<article class="dp-page">
     <div class="dp-top"><b>${esc(D.who || S.meta.me || '')}</b><span>${esc(plCourseName(k))} · ${esc(dpDayName(s))}</span></div>
     <h2>1.0 Details:</h2><div class="dp-det">${DP_DETAILS.map(([f, l]) => `<p><b>${esc(l)}:</b> ${v(f)}</p>`).join('')}</div>
-    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${(f === 'struct' && typeof dpStepsPrint === 'function' && dpStepsPrint(b.days[s] || {})) || vb(f)}</div>`).join('')}
+    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${(f === 'struct' && typeof dpStepsPrint === 'function' && dpStepsPrint(b.days[s] || {})) || (f === 'struct' && typeof dpSplit === 'function' && Object.keys(dpSplit(dpVal(b, s, f)).ac).length ? rtToHTML(dpSplit(dpVal(b, s, f)).rest.trim()) : vb(f))}</div>`).join('')}
   </article>`;
 }
 const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;break-after:page;page-break-after:always}

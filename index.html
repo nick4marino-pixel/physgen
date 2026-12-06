@@ -25854,10 +25854,13 @@ Object.assign(ACT, {'sp-print':b => subPlanDialog(b && b.dataset && b.dataset.d)
    and both printouts show the formatting. A lone * between letters (m*a) stays a star. */
 const RT_BUL = /^\s*[-•*]\s+/, RT_NUM = /^\s*(\d+)[.)]\s+/;
 function rtInline(t){
-  return esc(String(t || ''))
+  // equations, \( LaTeX \) (rteq.js), are set aside so the marks never reach inside them
+  const eqs = []; t = String(t || '').replace(/\\\((.+?)\\\)/g, (m, x) => { eqs.push(x); return `\uE010${eqs.length - 1}\uE011`; });
+  return esc(t)
     .replace(/\*\*(?=\S)([^*\n]+?)\*\*/g, '<b>$1</b>')
     .replace(/__(?=\S)([^_\n]+?)__/g, '<u>$1</u>')
-    .replace(/(^|[^\w*])\*(?=\S)([^*\n]+?)\*(?!\w)/g, '$1<i>$2</i>');
+    .replace(/(^|[^\w*])\*(?=\S)([^*\n]+?)\*(?!\w)/g, '$1<i>$2</i>')
+    .replace(/\uE010(\d+)\uE011/g, (m, n) => typeof rtEqHTML === 'function' ? rtEqHTML(eqs[+n]) : esc(eqs[+n]));
 }
 // a box's text → HTML: lines with <br>, bullet and number lines as lists (no newlines left, so pre-wrap cells are safe)
 function rtToHTML(t){
@@ -25872,7 +25875,7 @@ function rtToHTML(t){
   return out.join('').replace(/<br>$/, '');
 }
 // the marks taken out, for places that show plain text
-const rtPlain = t => String(t || '').replace(/\*\*(?=\S)([^*\n]+?)\*\*/g, '$1').replace(/__(?=\S)([^_\n]+?)__/g, '$1').replace(/(^|[^\w*])\*(?=\S)([^*\n]+?)\*(?!\w)/g, '$1$2');
+const rtPlain = t => (typeof rtEqToPlain === 'function' ? rtEqToPlain(t) : String(t || '')).replace(/\*\*(?=\S)([^*\n]+?)\*\*/g, '$1').replace(/__(?=\S)([^_\n]+?)__/g, '$1').replace(/(^|[^\w*])\*(?=\S)([^*\n]+?)\*(?!\w)/g, '$1$2');
 const rtLine = l => rtPlain(String(l || '').replace(/^\s*\*\*/.test(l) ? /^$/ : RT_BUL, '').replace(RT_NUM, ''));
 // an editor's (or a paste's) HTML → the box's text with marks
 function rtFromHTML(node){
@@ -25882,6 +25885,7 @@ function rtFromHTML(node){
     if (n.nodeType === 3){ cur += n.nodeValue.replace(/\u200B/g, '').replace(/ /g, ' ').replace(/\n/g, ' '); return; }
     if (n.nodeType !== 1) return;
     const tag = n.tagName, st = n.getAttribute('style') || '';
+    if (n.classList.contains('rt-eq')){ const x = String(n.getAttribute('data-tex') || '').replace(/\s*\n\s*/g, ' ').trim(); if (x) cur += `\\(${x}\\)`; return; }
     if (tag === 'BR'){ nl(); return; }
     if (tag === 'UL' || tag === 'OL'){ if (cur.trim()) nl(); let i = +(n.getAttribute('start') || 1);
       [...n.children].forEach(li => { cur = tag === 'UL' ? '- ' : `${i++}. `; [...li.childNodes].forEach(c => walk(c, fmt)); nl(); }); return; }
@@ -25916,6 +25920,8 @@ const RT_STY = ['color', 'background-color', 'font-family', 'font-size', 'font-w
 function rtClean(html, paste){
   const doc = new DOMParser().parseFromString(`<div>${String(html || '').replace(/\u200B/g, '')}</div>`, 'text/html'), top = doc.body.firstElementChild;
   if (!top) return '';
+  // an equation keeps only its LaTeX; it is typeset again from that
+  const eqs = []; [...top.querySelectorAll('.rt-eq')].forEach(el => { const x = String(el.getAttribute('data-tex') || '').trim(); el.replaceWith(doc.createTextNode(x ? `\uE010${eqs.push(x) - 1}\uE011` : '')); });
   const unwrap = el => { el.replaceWith(...el.childNodes); };
   const fix = el => {
     [...el.children].forEach(fix);
@@ -25944,7 +25950,7 @@ function rtClean(html, paste){
     if ((tag === 'SPAN' || tag === 'FONT') && !el.attributes.length) unwrap(el);
   };
   fix(top);
-  return top.innerHTML.replace(/(<br>)+$/, '').trim();
+  return top.innerHTML.replace(/(<br>)+$/, '').trim().replace(/\uE010(\d+)\uE011/g, (m, n) => typeof rtEqHTML === 'function' ? rtEqHTML(eqs[+n]) : esc(eqs[+n]));
 }
 // a box's formatted HTML: its own when still current, otherwise its text with marks
 const rtHOf = (d, f) => { const H = d && d[f + 'H']; return H && H.h && H.t === String(d[f] || '') ? H.h : ''; };
@@ -26015,12 +26021,13 @@ function rtBar(){
     ${rtB('bold', 'Bold (Ctrl+B)')}${rtB('italic', 'Italic (Ctrl+I)')}${rtB('underline', 'Underline (Ctrl+U)')}${rtB('strikeThrough', 'Strikethrough')}
     ${rtB('subscript', 'Subscript', '<span class="rtb-t">x<sub>2</sub></span>')}${rtB('superscript', 'Superscript', '<span class="rtb-t">x<sup>2</sup></span>')}
     ${rtPop('foreColor', 'Text color', rtSvg('foreColor'), '#000000')}${rtPop('hiliteColor', 'Highlight color', rtSvg('hiliteColor'), '#ffff00')}${rtSep}
-    ${rtB('link', 'Insert link')}${rtSep}
+    ${rtB('link', 'Insert link')}<button type="button" class="rtb-b rtb-eqb" title="Insert equation (LaTeX)" aria-label="Insert equation"><span class="rtb-t">π</span></button>${rtSep}
     ${rtB('justifyLeft', 'Left align')}${rtB('justifyCenter', 'Center align')}${rtB('justifyRight', 'Right align')}${rtB('justifyFull', 'Justify')}${rtSep}
     ${rtB('insertUnorderedList', 'Bulleted list')}${rtB('insertOrderedList', 'Numbered list')}${rtB('outdent', 'Decrease indent')}${rtB('indent', 'Increase indent')}${rtSep}
     ${rtB('removeFormat', 'Clear formatting')}
     ${rtSep}<button type="button" class="rtb-b rtb-toggle" data-bar-toggle="hide" title="Hide the formatting bar" aria-label="Hide the formatting bar">${rtSvg('hide')}</button>
     <span class="rtb-link" hidden><input class="inp" placeholder="Paste or type a link" aria-label="Link address"><button type="button" class="rtb-go">Apply</button></span></div>
+    ${typeof rtEqPanel === 'function' ? rtEqPanel() : ''}
     <button type="button" class="rtb-show" data-bar-toggle="show" title="Show the formatting bar">${rtSvg('show')}<span>Formatting</span></button></div>`;
 }
 const RT_CSS = `.rtb-wrap{position:sticky;top:0;z-index:6;margin-bottom:8px}.rtb-wrap.is-hidden .rtb{display:none}.rtb-wrap:not(.is-hidden) .rtb-show{display:none}
@@ -26050,7 +26057,7 @@ html.dk .rtb{background:#2a2d33;color:#e3e3e3}
 .rt-ed h3,.rt-rich h3{font-size:1.4em;font-weight:700;margin:2px 0}.rt-ed h4,.rt-rich h4{font-size:1.2em;font-weight:700;margin:2px 0}
 .rt-ed blockquote,.rt-rich blockquote{margin:0 0 0 24px}.rt-ed a,.rt-rich a{color:#0b57d0;text-decoration:underline}
 .rt-ed.rt-empty::before{content:attr(data-ph);color:#8a93a3;white-space:pre-wrap;pointer-events:none}`;
-function rtStyle(){ const old = $('#rt-style'); if (old && old.textContent === RT_CSS) return; if (old) old.remove(); const st = document.createElement('style'); st.id = 'rt-style'; st.textContent = RT_CSS; document.head.appendChild(st); }
+function rtStyle(){ const css = RT_CSS + (typeof rtEqCss === 'function' ? '\n' + rtEqCss() : ''), old = $('#rt-style'); if (old && old.textContent === css) return; if (old) old.remove(); const st = document.createElement('style'); st.id = 'rt-style'; st.textContent = css; document.head.appendChild(st); }
 const rtIsEmpty = el => !el.textContent.replace(/\u200B/g, '').trim() && !el.querySelector('li');
 // the box and selection the toolbar acts on
 let RT_LAST = null;
@@ -26171,6 +26178,98 @@ document.addEventListener('paste', e => {
   t.classList.toggle('rt-empty', rtIsEmpty(t));
 });
 
+/* ---------- Equations in lesson plans: type LaTeX, see it typeset ----------
+   The formatting bar's π button opens a small equation editor: type LaTeX (or click a symbol), see the equation as it
+   will look, then Insert. Click an equation in a box to change it. An equation is kept in the box's text as \( LaTeX \)
+   and shown with the same typesetter as the reference sheets (texLatex in core.js), on screen and in print. Places that
+   show plain text (the class timer, sub plans, a sheet) get a plain version such as v = (Δx)/(t) or x². */
+const RT_EQ_RE = /\\\((.+?)\\\)/g;
+function rtEqHTML(tex){ return `<span class="rt-eq" contenteditable="false" data-tex="${esc(tex)}">${texLatex(tex)}</span>`; }
+const RT_SUPS = {'0':'⁰', '1':'¹', '2':'²', '3':'³', '4':'⁴', '5':'⁵', '6':'⁶', '7':'⁷', '8':'⁸', '9':'⁹', '-':'⁻', '−':'⁻', '+':'⁺', n:'ⁿ'};
+const RT_SUBS = {'0':'₀', '1':'₁', '2':'₂', '3':'₃', '4':'₄', '5':'₅', '6':'₆', '7':'₇', '8':'₈', '9':'₉', '-':'₋', '+':'₊'};
+// the equation as plain text, read off the typeset version
+function rtEqPlain(tex){
+  if (typeof document === 'undefined' || typeof texLatex !== 'function') return String(tex);
+  const box = document.createElement('div'); box.innerHTML = texLatex(tex);
+  const wrap = t => t.length > 1 ? `(${t})` : t;
+  const walk = n => {
+    if (n.nodeType === 3) return n.nodeValue.replace(/\u00a0/g, ' ');
+    if (n.nodeType !== 1) return '';
+    const c = n.className || '', inner = () => [...n.childNodes].map(walk).join('');
+    if (/txl-ar/.test(c)) return '';
+    if (/txl-quad|txl-med|tx-th/.test(c)) return ' ';
+    if (/txl-fr/.test(c)){ const [a, b] = [...n.children].map(walk); return `${wrap((a || '').trim())}/${wrap((b || '').trim())}`; }
+    if (/tx-sqrt/.test(c)) return `√${wrap(inner().trim())}`;
+    if (/tx-r/.test(c)) return ` ${inner().trim()} `;
+    if (/tx-b/.test(c)) return ` ${inner().trim()} `;
+    if (n.tagName === 'SUP'){ const t = inner(); return [...t].every(x => RT_SUPS[x]) ? [...t].map(x => RT_SUPS[x]).join('') : `^${wrap(t)}`; }
+    if (n.tagName === 'SUB'){ const t = inner(); return [...t].every(x => RT_SUBS[x]) ? [...t].map(x => RT_SUBS[x]).join('') : `_${wrap(t)}`; }
+    return inner();
+  };
+  return walk(box).replace(/\s+/g, ' ').trim();
+}
+function rtEqToPlain(t){ return String(t || '').replace(/\\\((.+?)\\\)/g, (m, x) => rtEqPlain(x)); }
+// the bar's button and its editor
+const RT_EQ_SNIPS = [['\\frac{a}{b}', 'a/b', 'Fraction'], ['^{2}', 'x²', 'Exponent'], ['_{0}', 'x₀', 'Subscript'], ['\\sqrt{x}', '√x', 'Square root'], ['\\Delta ', 'Δ', 'Delta'], ['\\theta ', 'θ', 'theta'],
+  ['\\mu ', 'μ', 'mu'], ['\\omega ', 'ω', 'omega'], ['\\lambda ', 'λ', 'lambda'], ['\\Sigma ', 'Σ', 'Sigma'], ['\\pi ', 'π', 'pi'], ['\\cdot ', '·', 'Times dot'], ['\\times ', '×', 'Times'],
+  ['\\approx ', '≈', 'About equal'], ['\\vec{F}', 'F⃗', 'Vector'], ['\\sin\\theta ', 'sin θ', 'Sine'], ['\\cos\\theta ', 'cos θ', 'Cosine'], ['\\,\\mathrm{m/s^2}', 'm/s²', 'Units']];
+function rtEqPanel(){
+  return `<div class="rtb-eq" hidden role="dialog" aria-label="Equation">
+    <div class="rtb-eq-top"><b>Equation</b><span class="help">Type LaTeX, for example <code>v = v_0 + at</code> or <code>KE = \\frac{1}{2}mv^2</code></span></div>
+    <div class="rtb-eq-snips">${RT_EQ_SNIPS.map(([s, l, tip]) => `<button type="button" class="rtb-eq-s" data-ins="${esc(s)}" title="${esc(tip)}">${esc(l)}</button>`).join('')}</div>
+    <textarea class="inp rtb-eq-in" rows="2" spellcheck="false" aria-label="Equation in LaTeX" placeholder="F_{net} = ma"></textarea>
+    <div class="rtb-eq-pv" aria-live="polite"></div>
+    <div class="rtb-eq-act"><button type="button" class="btn sm rtb-eq-x">Cancel</button><button type="button" class="btn sm primary rtb-eq-go">Insert</button></div></div>`;
+}
+let RT_EQ_EDIT = null;
+function rtEqOpen(wrap, el){
+  const p = $('.rtb-eq', wrap); if (!p) return;
+  RT_EQ_EDIT = el || null;
+  const i = $('.rtb-eq-in', p); i.value = el ? el.dataset.tex || '' : ''; $('.rtb-eq-go', p).textContent = el ? 'Update' : 'Insert';
+  p.hidden = false; rtEqPreview(p); i.focus();
+}
+function rtEqPreview(p){ const v = $('.rtb-eq-in', p).value.trim(); $('.rtb-eq-pv', p).innerHTML = v ? texLatex(v) : '<span class="help">The equation shows here.</span>'; }
+function rtEqInsert(p){
+  const tex = $('.rtb-eq-in', p).value.replace(/\s*\n\s*/g, ' ').trim(); p.hidden = true;
+  const el = RT_EQ_EDIT; RT_EQ_EDIT = null;
+  if (el && el.isConnected){ const ed = el.closest('.rt-ed'); ed.focus(); const r = document.createRange(); r.selectNode(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    document.execCommand(tex ? 'insertHTML' : 'delete', false, tex ? rtEqHTML(tex).replace('<span class="rt-eq"', '<span class="rt-eq" data-rtnew="1"') : null); rtEqCaretAfter(ed); rtAfter(ed); return; }
+  if (!tex) return;
+  const ed = rtBack(); if (!ed){ toast('Click into a box first, then add the equation.', ''); return; }
+  document.execCommand('insertHTML', false, rtEqHTML(tex).replace('<span class="rt-eq"', '<span class="rt-eq" data-rtnew="1"') + '&nbsp;');
+  rtEqCaretAfter(ed); rtAfter(ed);
+}
+// the cursor goes just after the new equation (and its space), so typing carries on after it
+function rtEqCaretAfter(ed){
+  const el = $('.rt-eq[data-rtnew]', ed); if (!el) return; el.removeAttribute('data-rtnew');
+  const n = el.nextSibling, r = document.createRange();
+  if (n && n.nodeType === 3 && /^[\u00a0 ]/.test(n.nodeValue)) r.setStart(n, 1); else r.setStartAfter(el);
+  r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+}
+const rtEqWrap = el => { const scope = el.closest('#modal-root .modal, #modal-root') || document; return $('.rtb-wrap', scope) || $('.rtb-wrap'); };
+document.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.rtb-eqb,.rtb-eq-s')) e.preventDefault(); });
+document.addEventListener('click', e => {
+  const t = e.target; if (!t.closest) return;
+  if (t.closest('.rtb-eqb')){ const w = t.closest('.rtb-wrap'), p = $('.rtb-eq', w); if (p && !p.hidden){ p.hidden = true; return; } rtEqOpen(w); return; }
+  const eq = t.closest('.rt-ed .rt-eq'); if (eq){ e.preventDefault(); rtEqOpen(rtEqWrap(eq), eq); return; }
+  const p = t.closest('.rtb-eq'); if (!p) return;
+  const sn = t.closest('.rtb-eq-s'); if (sn){ const i = $('.rtb-eq-in', p), a = i.selectionStart, z = i.selectionEnd, s = sn.dataset.ins; i.value = i.value.slice(0, a) + s + i.value.slice(z); i.focus(); i.selectionStart = i.selectionEnd = a + s.length; rtEqPreview(p); return; }
+  if (t.closest('.rtb-eq-x')){ p.hidden = true; RT_EQ_EDIT = null; return; }
+  if (t.closest('.rtb-eq-go')) rtEqInsert(p);
+});
+document.addEventListener('input', e => { const p = e.target.closest && e.target.closest('.rtb-eq'); if (p) rtEqPreview(p); });
+window.addEventListener('keydown', e => { const p = e.target.closest && e.target.closest('.rtb-eq'); if (!p) return;
+  if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); rtEqInsert(p); }
+  if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); p.hidden = true; RT_EQ_EDIT = null; } }, true);
+function rtEqCss(){ return RT_EQ_CSS; }
+const RT_EQ_CSS = `.rtb-wrap{position:sticky}.rtb-eq{position:absolute;z-index:40;top:46px;left:0;width:min(460px,92vw);background:var(--panel,#fff);color:var(--ink,#1f1f1f);border:1px solid var(--line,#ccc);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.18);padding:10px;display:grid;gap:8px;font:13px/1.35 Inter,Arial,sans-serif}
+.rtb-eq[hidden]{display:none}.rtb-eq-top{display:grid;gap:2px}.rtb-eq-top code{font-size:12px}
+.rtb-eq-snips{display:flex;flex-wrap:wrap;gap:3px}.rtb-eq-s{height:26px;min-width:30px;padding:0 6px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit;font:13px/1 Georgia,serif;cursor:pointer}.rtb-eq-s:hover{background:rgba(68,71,70,.08)}
+.rtb-eq-in{font:13px/1.4 ui-monospace,Consolas,monospace}.rtb-eq-pv{min-height:2.4em;padding:6px 8px;border-radius:8px;background:var(--soft,#f4f6fa);font-size:16px;overflow-x:auto}
+.rtb-eq-act{display:flex;justify-content:flex-end;gap:6px}
+.rt-ed .rt-eq{cursor:pointer;border-radius:3px;padding:0 1px}.rt-ed .rt-eq:hover{background:rgba(11,87,208,.08);outline:1px dashed rgba(11,87,208,.4)}
+.rt-eq{white-space:nowrap}`;
+
 /* ---------- Daily lesson plan: one day's plan in the teacher's daily template ----------
    The week grid is the weekly overview. This is the daily plan, with numbered sections like a district daily template:
    1.0 Details (name, curricular area, subject/grade level, duration, purpose, rationale), 1.1 Learning outcomes, 1.2 Standards,
@@ -26208,7 +26307,7 @@ function dpPageHTML(k, s){
   return `<article class="dp-page">
     <div class="dp-top"><b>${esc(D.who || S.meta.me || '')}</b><span>${esc(plCourseName(k))} · ${esc(dpDayName(s))}</span></div>
     <h2>1.0 Details:</h2><div class="dp-det">${DP_DETAILS.map(([f, l]) => `<p><b>${esc(l)}:</b> ${v(f)}</p>`).join('')}</div>
-    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${(f === 'struct' && typeof dpStepsPrint === 'function' && dpStepsPrint(b.days[s] || {})) || vb(f)}</div>`).join('')}
+    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${(f === 'struct' && typeof dpStepsPrint === 'function' && dpStepsPrint(b.days[s] || {})) || (f === 'struct' && typeof dpSplit === 'function' && Object.keys(dpSplit(dpVal(b, s, f)).ac).length ? rtToHTML(dpSplit(dpVal(b, s, f)).rest.trim()) : vb(f))}</div>`).join('')}
   </article>`;
 }
 const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;break-after:page;page-break-after:always}
@@ -26707,6 +26806,13 @@ function psParts(v){
   while (out.length && !out[out.length - 1].t.trim() && !out[out.length - 1].u) out.pop();
   return out;
 }
+// equations go to a sheet as plain text (v = (Δx)/(t)); a sheet can't show the typeset form
+function psEqPlain(h){
+  if (!/rt-eq/.test(h || '') || typeof rtEqPlain !== 'function') return h;
+  const box = document.createElement('div'); box.innerHTML = h;
+  box.querySelectorAll('.rt-eq').forEach(e => e.replaceWith(document.createTextNode(rtEqPlain(e.getAttribute('data-tex') || ''))));
+  return box.innerHTML;
+}
 function psWeek(k, mon){
   const t = plWeekTable(k, mon, true), si = PL_ROWS.findIndex(r => r[0] === 'struct');
   return {t, rows:PL_ROWS.map(([f, label], j) => ({f, label, cells:t.days.map((s, i) => {
@@ -26714,7 +26820,7 @@ function psWeek(k, mon){
     const v = t.rows[j][i + 1];
     // Lesson structure as plain lines with no formatting, so it reads cleanly
     if (j === si) return {parts:psParts(v).filter(p => p.t.trim() || p.u)};
-    return {parts:psParts(v), h:t.hrows[j][i + 1]}; })}))};
+    return {parts:psParts(v), h:psEqPlain(t.hrows[j][i + 1])}; })}))};
 }
 const PS_TD = 'border:1px solid #000000;overflow:hidden;padding:2px 3px 2px 3px;vertical-align:top;wrap-strategy:4;white-space:normal;word-wrap:break-word;font-family:Arial;font-size:10pt;';
 function psCellHTML(c){
@@ -26809,6 +26915,7 @@ Object.assign(ACT, {'pl-xlsx':() => plXlsxDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Equations in lesson plans', x:'Lesson plans: the π button on the formatting bar inserts an equation. Type LaTeX (for example KE = \\frac{1}{2}mv^2) or click the symbol buttons, and see it typeset before you insert it. Click an equation to change it. Equations show in the week grid and the daily plan, and print.'},
   {d:'2026-12-06', t:'Lesson plans in a spreadsheet', x:'Lesson plans: Copy week for Google Sheets pastes a ready-to-read week with wide day columns, wrapped text, bold labels, borders and linked files. Download .xlsx saves one or more weeks as a spreadsheet to open in Google Sheets or Excel.'},
   {d:'2026-12-06', t:'Procedures as steps in daily plans', x:'Lesson plans → Daily plan: 1.4 Procedures is a list of steps, each with a title, minutes and a description. Drag or use the arrows to reorder, and the bar shows your total against the period. The week grid\u2019s Lesson structure lists the step titles between your anticipatory set and closure, and the class timer runs the steps with their minutes. Each section has a Reuse list of what you wrote on other days, you can copy another day\u2019s plan into empty boxes, and you can save and move to the previous or next day.'},
   {d:'2026-12-06', t:'A Google Docs style formatting bar', x:'Lesson plans: the formatting bar now looks and works like Google Docs, with undo and redo, styles, fonts, a point size you can step up and down, color and highlight palettes, alignment, lists and indents. Hide it with the arrow at its right end and bring it back with Formatting; EZA Physics remembers which you chose.'},

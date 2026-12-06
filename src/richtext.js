@@ -6,10 +6,13 @@
    and both printouts show the formatting. A lone * between letters (m*a) stays a star. */
 const RT_BUL = /^\s*[-•*]\s+/, RT_NUM = /^\s*(\d+)[.)]\s+/;
 function rtInline(t){
-  return esc(String(t || ''))
+  // equations, \( LaTeX \) (rteq.js), are set aside so the marks never reach inside them
+  const eqs = []; t = String(t || '').replace(/\\\((.+?)\\\)/g, (m, x) => { eqs.push(x); return `\uE010${eqs.length - 1}\uE011`; });
+  return esc(t)
     .replace(/\*\*(?=\S)([^*\n]+?)\*\*/g, '<b>$1</b>')
     .replace(/__(?=\S)([^_\n]+?)__/g, '<u>$1</u>')
-    .replace(/(^|[^\w*])\*(?=\S)([^*\n]+?)\*(?!\w)/g, '$1<i>$2</i>');
+    .replace(/(^|[^\w*])\*(?=\S)([^*\n]+?)\*(?!\w)/g, '$1<i>$2</i>')
+    .replace(/\uE010(\d+)\uE011/g, (m, n) => typeof rtEqHTML === 'function' ? rtEqHTML(eqs[+n]) : esc(eqs[+n]));
 }
 // a box's text → HTML: lines with <br>, bullet and number lines as lists (no newlines left, so pre-wrap cells are safe)
 function rtToHTML(t){
@@ -24,7 +27,7 @@ function rtToHTML(t){
   return out.join('').replace(/<br>$/, '');
 }
 // the marks taken out, for places that show plain text
-const rtPlain = t => String(t || '').replace(/\*\*(?=\S)([^*\n]+?)\*\*/g, '$1').replace(/__(?=\S)([^_\n]+?)__/g, '$1').replace(/(^|[^\w*])\*(?=\S)([^*\n]+?)\*(?!\w)/g, '$1$2');
+const rtPlain = t => (typeof rtEqToPlain === 'function' ? rtEqToPlain(t) : String(t || '')).replace(/\*\*(?=\S)([^*\n]+?)\*\*/g, '$1').replace(/__(?=\S)([^_\n]+?)__/g, '$1').replace(/(^|[^\w*])\*(?=\S)([^*\n]+?)\*(?!\w)/g, '$1$2');
 const rtLine = l => rtPlain(String(l || '').replace(/^\s*\*\*/.test(l) ? /^$/ : RT_BUL, '').replace(RT_NUM, ''));
 // an editor's (or a paste's) HTML → the box's text with marks
 function rtFromHTML(node){
@@ -34,6 +37,7 @@ function rtFromHTML(node){
     if (n.nodeType === 3){ cur += n.nodeValue.replace(/\u200B/g, '').replace(/ /g, ' ').replace(/\n/g, ' '); return; }
     if (n.nodeType !== 1) return;
     const tag = n.tagName, st = n.getAttribute('style') || '';
+    if (n.classList.contains('rt-eq')){ const x = String(n.getAttribute('data-tex') || '').replace(/\s*\n\s*/g, ' ').trim(); if (x) cur += `\\(${x}\\)`; return; }
     if (tag === 'BR'){ nl(); return; }
     if (tag === 'UL' || tag === 'OL'){ if (cur.trim()) nl(); let i = +(n.getAttribute('start') || 1);
       [...n.children].forEach(li => { cur = tag === 'UL' ? '- ' : `${i++}. `; [...li.childNodes].forEach(c => walk(c, fmt)); nl(); }); return; }
@@ -68,6 +72,8 @@ const RT_STY = ['color', 'background-color', 'font-family', 'font-size', 'font-w
 function rtClean(html, paste){
   const doc = new DOMParser().parseFromString(`<div>${String(html || '').replace(/\u200B/g, '')}</div>`, 'text/html'), top = doc.body.firstElementChild;
   if (!top) return '';
+  // an equation keeps only its LaTeX; it is typeset again from that
+  const eqs = []; [...top.querySelectorAll('.rt-eq')].forEach(el => { const x = String(el.getAttribute('data-tex') || '').trim(); el.replaceWith(doc.createTextNode(x ? `\uE010${eqs.push(x) - 1}\uE011` : '')); });
   const unwrap = el => { el.replaceWith(...el.childNodes); };
   const fix = el => {
     [...el.children].forEach(fix);
@@ -96,7 +102,7 @@ function rtClean(html, paste){
     if ((tag === 'SPAN' || tag === 'FONT') && !el.attributes.length) unwrap(el);
   };
   fix(top);
-  return top.innerHTML.replace(/(<br>)+$/, '').trim();
+  return top.innerHTML.replace(/(<br>)+$/, '').trim().replace(/\uE010(\d+)\uE011/g, (m, n) => typeof rtEqHTML === 'function' ? rtEqHTML(eqs[+n]) : esc(eqs[+n]));
 }
 // a box's formatted HTML: its own when still current, otherwise its text with marks
 const rtHOf = (d, f) => { const H = d && d[f + 'H']; return H && H.h && H.t === String(d[f] || '') ? H.h : ''; };
@@ -167,12 +173,13 @@ function rtBar(){
     ${rtB('bold', 'Bold (Ctrl+B)')}${rtB('italic', 'Italic (Ctrl+I)')}${rtB('underline', 'Underline (Ctrl+U)')}${rtB('strikeThrough', 'Strikethrough')}
     ${rtB('subscript', 'Subscript', '<span class="rtb-t">x<sub>2</sub></span>')}${rtB('superscript', 'Superscript', '<span class="rtb-t">x<sup>2</sup></span>')}
     ${rtPop('foreColor', 'Text color', rtSvg('foreColor'), '#000000')}${rtPop('hiliteColor', 'Highlight color', rtSvg('hiliteColor'), '#ffff00')}${rtSep}
-    ${rtB('link', 'Insert link')}${rtSep}
+    ${rtB('link', 'Insert link')}<button type="button" class="rtb-b rtb-eqb" title="Insert equation (LaTeX)" aria-label="Insert equation"><span class="rtb-t">π</span></button>${rtSep}
     ${rtB('justifyLeft', 'Left align')}${rtB('justifyCenter', 'Center align')}${rtB('justifyRight', 'Right align')}${rtB('justifyFull', 'Justify')}${rtSep}
     ${rtB('insertUnorderedList', 'Bulleted list')}${rtB('insertOrderedList', 'Numbered list')}${rtB('outdent', 'Decrease indent')}${rtB('indent', 'Increase indent')}${rtSep}
     ${rtB('removeFormat', 'Clear formatting')}
     ${rtSep}<button type="button" class="rtb-b rtb-toggle" data-bar-toggle="hide" title="Hide the formatting bar" aria-label="Hide the formatting bar">${rtSvg('hide')}</button>
     <span class="rtb-link" hidden><input class="inp" placeholder="Paste or type a link" aria-label="Link address"><button type="button" class="rtb-go">Apply</button></span></div>
+    ${typeof rtEqPanel === 'function' ? rtEqPanel() : ''}
     <button type="button" class="rtb-show" data-bar-toggle="show" title="Show the formatting bar">${rtSvg('show')}<span>Formatting</span></button></div>`;
 }
 const RT_CSS = `.rtb-wrap{position:sticky;top:0;z-index:6;margin-bottom:8px}.rtb-wrap.is-hidden .rtb{display:none}.rtb-wrap:not(.is-hidden) .rtb-show{display:none}
@@ -202,7 +209,7 @@ html.dk .rtb{background:#2a2d33;color:#e3e3e3}
 .rt-ed h3,.rt-rich h3{font-size:1.4em;font-weight:700;margin:2px 0}.rt-ed h4,.rt-rich h4{font-size:1.2em;font-weight:700;margin:2px 0}
 .rt-ed blockquote,.rt-rich blockquote{margin:0 0 0 24px}.rt-ed a,.rt-rich a{color:#0b57d0;text-decoration:underline}
 .rt-ed.rt-empty::before{content:attr(data-ph);color:#8a93a3;white-space:pre-wrap;pointer-events:none}`;
-function rtStyle(){ const old = $('#rt-style'); if (old && old.textContent === RT_CSS) return; if (old) old.remove(); const st = document.createElement('style'); st.id = 'rt-style'; st.textContent = RT_CSS; document.head.appendChild(st); }
+function rtStyle(){ const css = RT_CSS + (typeof rtEqCss === 'function' ? '\n' + rtEqCss() : ''), old = $('#rt-style'); if (old && old.textContent === css) return; if (old) old.remove(); const st = document.createElement('style'); st.id = 'rt-style'; st.textContent = css; document.head.appendChild(st); }
 const rtIsEmpty = el => !el.textContent.replace(/\u200B/g, '').trim() && !el.querySelector('li');
 // the box and selection the toolbar acts on
 let RT_LAST = null;
