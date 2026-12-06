@@ -192,7 +192,8 @@ function ctKey(e){
 
 // The parts a day starts with: its own Lesson structure, else its kind of day's structure
 function ctDayText(s){
-  const d = plBook().days[s] || {}; if (String(d.struct || '').trim()) return typeof rtLine === 'function' ? String(d.struct).split('\n').map(rtLine).join('\n') : d.struct;
+  const d = plBook().days[s] || {}; if (Array.isArray(d.steps) && d.steps.length && typeof dpTimedText === 'function') return dpTimedText(d);
+  if (String(d.struct || '').trim()){ const ls = String(d.struct).split('\n').map(l => typeof rtLine === 'function' ? rtLine(l) : l); return ls.filter(l => !(typeof dpAcOf === 'function' && dpAcOf(l) && !/\d\s*min/i.test(l))).join('\n'); }
   const ty = plData().types.find(t => t.k === d.type); return ty ? ty.struct || '' : '';
 }
 async function ctOpen(s){

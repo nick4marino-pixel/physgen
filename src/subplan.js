@@ -22,7 +22,8 @@ function spPageHTML(k, s, o){
   const prac = pracs.map(x => { const link = x.rec && x.rec.link, qr = link && link.length <= 600 && typeof qrSVG === 'function' ? qrSVG(link, 120) : '';
     return `<div class="sp-pr">${qr ? `<div class="sp-qr">${qr}</div>` : ''}<div><b>${esc(plPracName((x.rec && x.rec.title) || x.t || 'Practice page'))}</b>${x.f === 'hw' ? ' (homework)' : ''}<br>${qr ? 'Students scan the code or open it from Google Classroom.' : 'Students open it from Google Classroom.'}</div></div>`; }).join('');
   const rosters = o.roster ? pers.map(p => [p, spRoster(p)]).filter(([, ns]) => ns.length) : [];
-  const structLs = spLines(d.struct).length ? spLines(d.struct) : spLines((plData().types.find(t => t.k === d.type) || {}).struct);
+  const timed = typeof dpTimedText === 'function' ? dpTimedText(d, true) : d.struct;
+  const structLs = spLines(timed).length ? spLines(timed) : spLines((plData().types.find(t => t.k === d.type) || {}).struct);
   const today = empty
     ? sec('Today', sub.emergency.trim() ? list(sub.emergency) : '<p>There is no plan for this day.</p>')
     : sec('Today', `<p>${[u && `<b>Unit:</b> ${esc(u)}`, d.topic && `<b>Topic:</b> ${esc(spLines(d.topic).join('; '))}`].filter(Boolean).join(' &nbsp;·&nbsp; ')}</p>${d.obj ? `<p><b>Objectives:</b></p>${list(d.obj)}` : ''}${o.std && std ? `<p class="sp-std"><b>Standards:</b> ${esc(spLines(std).join('; '))}</p>` : ''}`)

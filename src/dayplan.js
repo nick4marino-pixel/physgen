@@ -10,7 +10,7 @@ const DP_DETAILS = [['name', 'Name'], ['area', 'Curricular Area'], ['grade', 'Su
 const DP_SECS = [['1.1', 'Learning Outcomes/Learning Objectives', 'obj'], ['1.2', 'Standards', 'std'], ['1.3', 'Anticipatory Set', 'ant'], ['1.4', 'Procedures', 'struct'],
   ['1.5', 'Differentiation', 'diff'], ['1.6', 'Closure', 'close'], ['1.7', 'Formative/Summative Assessments', 'assess'], ['1.8', 'Material/Equipment', 'res'],
   ['1.9', 'Technology', 'tech'], ['2.0', 'Reflection on Teaching', 'notes'], ['2.1', 'Reflection on Planning', 'refplan']];
-const DP_SHARED = {obj:'Objectives', std:'Standards', struct:'Lesson structure', res:'Resources', notes:'Thoughts & reflection'};
+const DP_SHARED = {obj:'Objectives', std:'Standards', struct:'Lesson structure', ant:'the first line of Lesson structure', close:'the last line of Lesson structure', res:'Resources', notes:'Thoughts & reflection'};
 const DP_HINT = {ant:'How the lesson opens, e.g. the QOD', diff:'Supports and extensions', close:'How the lesson ends, e.g. exit ticket or summary', assess:'How you check understanding', tech:'Chromebooks, Desmos, Google Sheets…', refplan:'', purpose:'', rationale:''};
 function dpDefaults(){ const P = plData(); if (!isObj(P.dayDefaults)) P.dayDefaults = {who:S.meta.me || '', area:'Physics', grade:'', dur:'50 minutes'}; return P.dayDefaults; }
 const dpDayName = s => `${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`;
@@ -28,13 +28,14 @@ function dpVal(b, s, f){
   return '';
 }
 function dpPageHTML(k, s){
+  if (typeof dpSyncAC === 'function') dpSyncAC(plBook(k).days[s]);
   const b = plBook(k), D = dpDefaults(), v = f => rtInline(dpVal(b, s, f)).replace(/\n/g, '<br>'), vb = f => { const d = b.days[s] || {}, h = rtHOf(d, f); if (!h) return rtToHTML(dpVal(b, s, f));
     // the box's own formatting, then the files and pages the planner adds to Resources
     const full = dpVal(b, s, f), own = String(d[f] || ''), extra = full.startsWith(own) ? full.slice(own.length).replace(/^\n/, '') : ''; return h + (extra ? '<br>' + rtToHTML(extra) : ''); };
   return `<article class="dp-page">
     <div class="dp-top"><b>${esc(D.who || S.meta.me || '')}</b><span>${esc(plCourseName(k))} · ${esc(dpDayName(s))}</span></div>
     <h2>1.0 Details:</h2><div class="dp-det">${DP_DETAILS.map(([f, l]) => `<p><b>${esc(l)}:</b> ${v(f)}</p>`).join('')}</div>
-    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${vb(f)}</div>`).join('')}
+    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${(f === 'struct' && typeof dpStepsPrint === 'function' && dpStepsPrint(b.days[s] || {})) || vb(f)}</div>`).join('')}
   </article>`;
 }
 const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;break-after:page;page-break-after:always}
@@ -43,7 +44,9 @@ const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;bre
 .dp-page h2{font-size:11.5pt;font-weight:700;margin:14px 0 4px}
 .dp-det{margin-left:.3in}.dp-det p{margin:2px 0}
 .dp-b{margin-left:.3in;overflow-wrap:anywhere;min-height:.35in}.dp-b h3{font-size:12.5pt;margin:2px 0}.dp-b h4{font-size:11.5pt;margin:2px 0}.dp-b blockquote{margin:0 0 0 .3in}.dp-b a{color:inherit}
-.dp-b ul,.dp-b ol{margin:2px 0;padding-left:.3in}.dp-b ul{list-style:disc}.dp-b ol{list-style:decimal}.dp-b li{margin:1px 0}`;
+.dp-b ul,.dp-b ol{margin:2px 0;padding-left:.3in}.dp-b ul{list-style:disc}.dp-b ol{list-style:decimal}.dp-b li{margin:1px 0}
+.dp-proc{width:100%;border-collapse:collapse;font-size:10.5pt}.dp-proc th,.dp-proc td{border:1px solid #000;padding:3px 6px;vertical-align:top;text-align:left}.dp-proc th{background:#eee}
+.dp-proc-h{margin-top:2px}.dp-proc-h ul,.dp-proc-h ol{margin:2px 0;padding-left:.25in}.dp-proc-h ul{list-style:disc}.dp-proc-h ol{list-style:decimal}.dp-proc-tot td{font-weight:700}`;
 function dpPrint(k, days){
   if (!days.length){ toast('No school days to print', 'error'); return; }
   $('#page-style').textContent = '@page{size:letter portrait;margin:.6in}' + DP_CSS;
@@ -53,18 +56,20 @@ function dpPrint(k, days){
 }
 async function dpDialog(s){
   if (!plDate(s) || !plSchool(s)) return;
-  const k = plCourse(), b = plBook(k), d = b.days[s] || {}, D = dpDefaults();
+  const k0 = plCourse(); if (typeof dpSyncAC === 'function') dpSyncAC(plBook(k0).days[s]);
+  const k = k0, b = plBook(k), d = b.days[s] || {}, D = dpDefaults(), prev = dpNear(s, -1), next = dpNear(s, 1);
   const box = (f, label, rows, ph) => `<label class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}</span><textarea class="inp dp-f" data-f="${f}" rows="${rows}"${ph ? ` placeholder="${esc(ph)}"` : ''}>${esc(d[f] || '')}</textarea></label>`;
   const fill = f => String(d[f] || '').trim() ? '' : dpVal(b, s, f); // what is filled in shows as gray text
   // every box but the name edits formatting (richtext.js); the week grid shows it as **bold**, *italics*, __underline__ and - lists
-  const rich = (f, label, rows, ph) => `<div class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}</span>${rtEditor(f, rtHTMLOf(d, f), ph, rows)}</div>`;
+  const rich = (f, label, rows, ph) => `<div class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}${typeof dpReuseBtn === 'function' ? dpReuseBtn(f, s) : ''}</span>${rtEditor(f, rtHTMLOf(d, f), ph, rows)}</div>`;
   rtStyle();
-  const read = (root, print) => ({print, f:Object.fromEntries($$('.dp-f', root).map(t => { if (!t.classList.contains('rt-ed')) return [t.dataset.f, {t:t.value}]; const o = {}; rtSaveTo(o, 'x', t); return [t.dataset.f, {t:o.x || '', H:o.xH}]; })),
+  const read = (root, print, go) => ({print, go, steps:typeof dpStepsRead === 'function' ? dpStepsRead(root) : null, f:Object.fromEntries($$('.dp-f', root).map(t => { if (!t.classList.contains('rt-ed')) return [t.dataset.f, {t:t.value}]; const o = {}; rtSaveTo(o, 'x', t); return [t.dataset.f, {t:o.x || '', H:o.xH}]; })),
     D:{area:$('#dp-area', root).value.trim(), grade:$('#dp-grade', root).value.trim(), dur:$('#dp-dur', root).value.trim(), who:$('#dp-who', root).value.trim()}});
   const r = await modal({title:`Daily lesson plan, ${dpDayName(s)}`, wide:true,
     body:`<div class="grid gap-2">
       <p class="help m-0">Your daily template. Boxes marked “same as” are the week grid’s boxes. Gray text is filled in for you and prints unless you type over it. Select text in any box and use the toolbar for fonts, sizes, colors, highlight, lists, alignment and links (Ctrl+B, Ctrl+I, Ctrl+U work too).</p>
       ${rtBar()}
+      ${typeof dpCopyIn === 'function' ? `<div class="dp-tools"><span class="help">Start from another day’s plan:</span><input type="date" class="inp" id="dp-from" value="${dpNear(s, -1) || ''}" aria-label="Day to copy from" style="width:auto"><button type="button" class="btn sm" id="dp-copy">Copy into empty boxes</button></div>` : ''}
       <h4 class="m-0">1.0 Details</h4>
       ${box('name', 'Name', 1, fill('name') || 'The lesson’s name (the topic if blank)')}
       <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
@@ -73,17 +78,28 @@ async function dpDialog(s){
         ${F('Duration <span class="help">(every day)</span>', `<input class="inp" id="dp-dur" value="${esc(D.dur || '')}">`)}
         ${F('Your name <span class="help">(top of each page)</span>', `<input class="inp" id="dp-who" value="${esc(D.who || S.meta.me || '')}">`)}</div>
       ${rich('purpose', 'Purpose', 2, '')}${rich('rationale', 'Rationale', 2, '')}
-      ${DP_SECS.map(([n, l, f]) => rich(f, `${n} ${l}`, f === 'struct' ? 6 : 3, fill(f) || DP_HINT[f] || '')).join('')}
+      ${DP_SECS.map(([n, l, f]) => f === 'struct' && typeof dpStepsHTML === 'function' ? dpStepsHTML(d, s) : rich(f, `${n} ${l}`, f === 'struct' ? 6 : 3, fill(f) || DP_HINT[f] || '')).join('')}
     </div>`,
-    actions:[{label:'Cancel', value:null}, {label:'Save and print', run:root => read(root, true)}, {label:'Save', kind:'primary', run:root => read(root, false)}]});
+    onOpen:root => { if (typeof DP_STEPS_CSS === 'string' && !$('#dp-steps-style')){ const st = document.createElement('style'); st.id = 'dp-steps-style'; st.textContent = DP_STEPS_CSS; document.head.appendChild(st); }
+      if (typeof dpStepsWire === 'function') dpStepsWire(root, d); if (typeof dpReuseWire === 'function') dpReuseWire(root, s);
+      const cp = $('#dp-copy', root); if (cp) cp.onclick = () => { const v = $('#dp-from', root).value; if (plDate(v)) dpCopyIn(root, v, k); }; },
+    actions:[{label:'Cancel', value:null}].concat(prev ? [{label:'← Save, previous day', run:root => read(root, false, prev)}] : [], next ? [{label:'Save, next day →', run:root => read(root, false, next)}] : [],
+      [{label:'Save and print', run:root => read(root, true)}, {label:'Save', kind:'primary', run:root => read(root, false)}])});
   if (!r) return;
   const day = b.days[s] || (b.days[s] = {});
   Object.entries(r.f).forEach(([f, v]) => { if (String(v.t).trim()) day[f] = v.t; else Reflect.deleteProperty(day, f); if (v.H) day[f + 'H'] = v.H; else Reflect.deleteProperty(day, f + 'H'); });
+  if (Array.isArray(r.steps)){ Reflect.deleteProperty(day, 'structH');
+    const st = dpStructText(r.steps, day);
+    if (r.steps.length) day.steps = r.steps; else Reflect.deleteProperty(day, 'steps');
+    if (st.text) day.struct = st.text; else Reflect.deleteProperty(day, 'struct');
+    if (st.ac.length) day.structAC = st.ac; else Reflect.deleteProperty(day, 'structAC'); }
   plDayDrop(b, s);
   Object.assign(dpDefaults(), r.D);
   saveSoon(); if (S.ui.ws === 'plan') renderPlan();
-  if (r.print) dpPrint(k, [s]); else toast('Daily plan saved', 'success');
+  if (r.print) dpPrint(k, [s]); else if (r.go) dpDialog(r.go); else toast('Daily plan saved', 'success');
 }
+// the school day before (dir -1) or after (dir 1), within six weeks
+function dpNear(s, dir){ for (let i = 1; i <= 42; i++){ const x = plAdd(s, dir * i); if (plSchool(x)) return x; } return ''; }
 async function dpPrintRange(){
   const mon = plWeek();
   const r = await modal({title:'Print daily lesson plans',
