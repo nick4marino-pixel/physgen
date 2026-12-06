@@ -192,11 +192,11 @@ function modal({title, body, actions = [{label:'OK', kind:'primary', value:true}
     document.addEventListener('keydown', kd, true);
     $$('[data-mi]', root).forEach(b => b.onclick = async () => {
       const a = actions[+b.dataset.mi];
-      if (a.run){ const r = await a.run(root); if (r === false) return; close(r === undefined ? a.value : r); }
+      if (a.run){ const r = await a.run($('.mback', root) || root); if (r === false) return; close(r === undefined ? a.value : r); }
       else close(a.value);
     });
     $('.mback', root).addEventListener('mousedown', e => { if (e.target.classList.contains('mback')) close(null); });
-    if (onOpen) onOpen(root);
+    if (onOpen) onOpen($('.mback', root)); // the dialog's own element: listeners added there go away with it (#modal-root stays, and would collect them)
     const f = $('[autofocus]', root) || $('.btn.primary', root) || $('.btn', root); if (f) f.focus({preventScroll:true}); // a dialog opens at its top even when its first primary button is further down
   });
 }

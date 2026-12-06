@@ -42,6 +42,9 @@ const plCourseName = k => k === 'mine' ? 'My classes' : (typeof courseName === '
 function plCourse(){ const cs = plCourses(); if (!cs.includes(S.ui.planCourse)) S.ui.planCourse = (typeof homeCourse === 'function' && cs.includes(homeCourse())) ? homeCourse() : cs[0]; return S.ui.planCourse; }
 function plBook(k = plCourse()){ const P = plData(); if (!isObj(P.plans[k])) P.plans[k] = {}; const b = P.plans[k]; if (!isObj(b.days)) b.days = {}; if (!isObj(b.units)) b.units = {}; return b; }
 const plOff = s => plData().cal.off[s] || '';
+// the daily plan's Technology items (dpsteps.js), which the week shows under Resources
+const plTechOf = d => String((d && d.tech) || '').split('\n').map(l => (typeof rtLine === 'function' ? rtLine(l) : l).trim()).filter(Boolean);
+const plTechHTML = (d, s) => { const ts = plTechOf(d); return ts.length ? `<div class="pl-tech" title="From the daily plan’s Technology. Change it there."><button type="button" class="pl-tech-l" data-act="dp-open" data-d="${s}">Technology</button>${ts.map(t => `<span>${esc(t)}</span>`).join('')}</div>` : ''; };
 /* Class days and length (Settings → Courses and classes, or Lesson plans → Set up): which weekdays each course meets
    (0 = Monday … 4 = Friday) and how long a class runs, in plData().meet[course] = {days, min}. Unset: every weekday,
    and the daily plan's Duration. The week shows only a course's class days, and "school days" (moving plans, the daily
@@ -83,6 +86,7 @@ function plStyle(){
 .pl-top .grow{flex:1}
 .pl-weeknav{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .pl-weeknav b{min-width:150px;text-align:center}
+.pl-tech{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;margin:2px 0 4px;font-size:12.5px}.pl-tech span{padding:1px 7px;border-radius:99px;background:var(--soft,#eef2f7)}.pl-tech-l{border:0;background:none;padding:0;font:inherit;font-weight:600;color:#5b6475;cursor:pointer}
 .pl-grid{display:grid;grid-template-columns:130px repeat(5,minmax(170px,1fr));border:1px solid var(--line);border-radius:10px;overflow:auto;background:#fff}
 .pl-grid>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}
 .pl-rh{background:var(--soft);font-weight:700;font-size:13px;padding:8px;position:sticky;left:0;z-index:1}
@@ -162,6 +166,7 @@ function renderPlan(){
     let tools = '';
     if (f === 'std') tools = typeof plStdTools === 'function' ? plStdTools(d, s) : `<div class="pl-tools"><button class="btn sm pl-mini" data-act="pl-std" data-d="${s}" title="Pick from the PA STEELS standards in EZA Physics">+ Standards</button></div>`;
     if (PL_PRAC.includes(f)) tools = plPracTools(d, s, f, label);
+    if (f === 'res') tools = plTechHTML(d, s) + tools;
     if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
     if (typeof plFileChips === 'function') tools = plFileChips(d, s, f) + tools;
     if (f !== 'unit') return `<div><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
@@ -253,6 +258,8 @@ function plWeekTable(k, mon, links){
     if (!v && f === 'unit') v = plUnitOf(b, s).u;
     if (!v && f === 'std') v = plUnitStd(b, plUnitOf(b, s).u);
     const own = v, ownH = rtHOf(d, f);
+    // the daily plan's Technology items go with Resources in the week
+    if (f === 'res') plTechOf(d).forEach(t => { v += (v.trim() ? '\n' : '') + t; });
     // practice pages print by name; a copy for a sheet also carries each page's link
     if (PL_PRAC.includes(f)) plPracOf(d, f).forEach(p => { const rec = plPracRec(p.sid), ln = links && rec && rec.link ? '\n' + rec.link : '';
       v += (v.trim() ? '\n' : '') + plPracName((rec && rec.title) || p.t || 'Practice page') + ln; });
