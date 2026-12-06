@@ -586,6 +586,6 @@ function drawMagSVG(el, ctx){
   return '';
 }
 function drawingFor(im){ return (im.drawId && DRAW_LIB[im.drawId]) || im.drawing || null; }
-// The EZA Education logo (ezaeducation.com), drawn inline so it works offline and prints. h = height in px.
-function ezaLogoSVG(h){ return `<svg class="eza-logo" viewBox="0 0 77 34" height="${h || 22}" width="${Math.round((h || 22) * 77 / 34)}" role="img" aria-label="EZA Education"><title>EZA Education</title><g fill="currentColor"><path d="M0 2h20v6.5H7.5v4H18V19H7.5v3.5H20V29H0z"/><path d="M24 2h22v6L33.6 22.5H46V29H24v-6L36.4 8.5H24z"/><path d="M57.5 2h8.6L76 29h-8l-1.6-4.6h-9.2L55.6 29h-8zm1.7 16.2h5.2l-2.6-7.6z"/></g><path d="M0 22.5h7.5V29H0z" fill="#38d4c2"/><path d="M24 22.5h9.6V29H24z" fill="#fcac51"/><path d="M66.4 24.4l-1.5-4.4h7.3l1.6 4.4L76 29h-8z" fill="#ef556f"/><text x=".5" y="33.6" font-family="Comfortaa,Montserrat,Arial,sans-serif" font-size="5.6" font-weight="600" fill="currentColor">education</text></svg>`; }
+// The EZA Physics mark (the same wave icon as the header), drawn inline so it works offline. h = height in px.
+function appMarkSVG(h){ h = h || 26; return `<svg class="app-mark" width="${h}" height="${h}" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#0071e3"/><path d="M5 18 Q9 4 13 13 T21 8" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M17.5 6.5 21 8 19.6 11.5" stroke="#e8452c" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`; }
 /*CORE-END*/

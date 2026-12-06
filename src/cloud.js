@@ -379,12 +379,12 @@ function csTouch(){
 function csIdleCheck(){ const s = csSession(); if (CS.on && s && s.keep === false && Date.now() - (+s.seen || 0) > CS_IDLE) csSignOut(true); }
 
 /* ---------- the sign-in screen ---------- */
-const csLogo = ezaLogoSVG(34);
+const csLogo = appMarkSVG(34);
 function csShowGate(note){
   document.documentElement.classList.add('gate-on');
   const root = $('#gate-root'); if (!root) return;
   root.innerHTML = `<main class="gate-card" aria-labelledby="gate-h">
-    <div class="gate-logo">${csLogo}<span>Physics</span></div>
+    <div class="gate-logo">${csLogo}<span>EZA Physics</span></div>
     <h1 id="gate-h">Teacher sign-in</h1>
     ${note ? `<p class="gate-note" role="alert">${esc(note)}</p>` : ''}
     <form id="gate-form" class="grid gap-3" autocomplete="off">

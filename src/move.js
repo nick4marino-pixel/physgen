@@ -12,7 +12,7 @@ const pgOnOld = () => location.origin === PG_OLD_ORIGIN;
 function pgMoveOverlay(html){
   let el = document.getElementById('pg-move-root');
   if (!el){ el = document.createElement('div'); el.id = 'pg-move-root'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'pg-move-h'); document.body.appendChild(el); }
-  el.innerHTML = `<div class="pgm-card">${ezaLogoSVG(30)}${html}</div>`;
+  el.innerHTML = `<div class="pgm-card">${appMarkSVG(30)}${html}</div>`;
   return el;
 }
 
