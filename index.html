@@ -5233,8 +5233,11 @@ function texRm(t){ return esc(String(t)).replace(/ +/g, '&nbsp;').replace(/\^\{(
 const texIsLatex = s => { s = String(s || ''); return /\\[A-Za-z,;!]|[_^]\{|\^[0-9A-Za-z]/.test(s) || /_/.test(s) && !/[^\x00-\x7f]/.test(s); };
 function refLineHTML(s){ s = String(s ?? '');
   // words with $math$ inside, like a note: "Use $g = 9.8\,\mathrm{m/s^2}$ unless told otherwise."
-  if (/\$[^$]+\$/.test(s)) return `<span class="tx tx-t">${s.split(/(\$[^$]+\$)/).map(t => /^\$[^$]+\$$/.test(t) ? texLatex(t.slice(1, -1)) : esc(t)).join('')}</span>`;
-  if (texIsLatex(s)) return texLatex(s); const h = texText(refLine(s)); return h.startsWith('<span class="tx') ? h : `<span class="tx tx-t">${h}</span>`; }
+  // the teacher's symbols (Settings → Symbols) apply here too
+  if (/\$[^$]+\$/.test(s)) return `<span class="tx tx-t">${s.split(/(\$[^$]+\$)/).map(t => /^\$[^$]+\$$/.test(t) ? texLatex(symLatex(t.slice(1, -1))) : esc(t)).join('')}</span>`;
+  if (texIsLatex(s)) return texLatex(symLatex(s));
+  if (SYM_STY && !/[^\x00-\x7f]/.test(s)){ const l = symLatex(s); if (l !== s) return texLatex(l); }   // a plain line like V = IR reads as LaTeX too
+  const h = texText(SYM_STY ? symText(esc(s)).replace(/_\{([^}]+)\}|_([A-Za-z0-9]+)/g, (m, a, b) => `<sub>${a || b}</sub>`) : refLine(s)); return h.startsWith('<span class="tx') ? h : `<span class="tx tx-t">${h}</span>`; }
 
 const refLine = s => esc(s).replace(/_\{([^}]+)\}|_([A-Za-z0-9]+)/g, (m, a, b) => `<sub>${a || b}</sub>`);
 // One equation turned off: off[blockKey] lists the lines (as written) to leave off the sheet
@@ -5958,15 +5961,25 @@ const SYM_UNI = {'₀':'0', '₁':'1', '₂':'2', '₃':'3', '₄':'4', '₅':'5
 function symText(h, tex){
   if (!SYM_STY || !h) return h;
   const s = String(h), grav = !/\bG ?[mM(*·⋅]|\bGm|G\s*\\frac|\\frac\{G/.test(s), unit = /fric|μ|\\mu|mu_/i.test(s) ? 'N' : '';
-  return s.replace(SYM_TXT_RE, (all, pre, base, sub, uni) => {
+  const keep = [], put = l => { keep.push(tex ? (/^[A-Za-z]+(?:_(?:\{[^{}]*\}|[A-Za-z0-9]))?$/.test(l) ? l : `{${l}}`) : texLatex(l)); return `\u0001${keep.length - 1}\u0002`; };   // a swapped symbol isn't read again
+  const lat = (name, u) => { const t = symTok(name, u).split('|'), k = t[0].slice(1); return k && !(k === 'grav' && !grav) ? symLatexFor(k, t[1]) : ''; };
+  let out = s;
+  // LaTeX (equation sheets, concept notes) also writes some quantities without a subscript: \Delta x, \Sigma F, KE, f = \mu F_N, V = IR
+  if (tex){
+    const one = (re, name, u) => { out = out.replace(re, (all, ...g) => { const pre = typeof g[0] === 'string' ? g[0] : '', l = lat(name(all.slice(pre.length)), u); return l ? pre + put(l) : all; }); };
+    one(/\\Delta\s*[xyt](?![A-Za-z_])/g, m => 'd' + m.slice(-1));
+    one(/\\Sigma\s*F(?![A-Za-z_])/g, () => 'F_net');
+    one(/(^|[^A-Za-z\\{_])KE(?![A-Za-z_])/g, () => 'KE');
+    one(/(^|[^A-Za-z\\{_])f(?=\s*(?:=|\\le|\\leq|≤)\s*\\mu)/g, () => 'f', 'N');
+    if (/(^|[^A-Za-z\\])I(?![A-Za-z])|IR|IV/.test(out)) one(/(?<!\\Delta\s*)(^|[^A-Za-z\\{_]|I)V(?![A-Za-z_])/g, () => 'V', 'V');   // V beside a current is a voltage (not a volume)
+  }
+  out = out.replace(SYM_TXT_RE, (all, pre, base, sub, uni) => {
     const sb = sub ? sub.replace(/^\{|\}$/g, '').replace(/\\(?:text|mathrm)\{([^{}]*)\}/g, '$1') : [...uni].map(c => SYM_UNI[c]).join('');
     if (/[^A-Za-z0-9,]/.test(sb)) return all;
-    const t = symTok(base + '_' + sb, unit).split('|'), k = t[0].slice(1);
-    let l = k && !(k === 'grav' && !grav) ? symLatexFor(k, t[1]) : '';
-    if (!l) l = SYM_R[base + '_' + sb] || '';
-    if (!l) return all;
-    return pre + (tex ? `{${l}}` : texLatex(l));
+    const l = lat(base + '_' + sb, unit) || SYM_R[base + '_' + sb] || '';
+    return l ? pre + put(l) : all;
   });
+  return keep.length ? out.replace(/\u0001(\d+)\u0002/g, (m, i) => keep[+i]) : out;
 }
 const symLatex = src => symText(src, true);
 // A diagram arrow's label: the whole label is one quantity. On a force arrow a letter alone counts (an arrow labeled T is a tension).
