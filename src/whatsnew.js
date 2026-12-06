@@ -4,6 +4,10 @@
    EZA Physics sends nothing itself. IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Reteach day', x:'Grading → Item analysis → Plan a reteach day writes your weakest topics into a lesson plan, moving later plans a day if you want.'},
+  {d:'2026-12-06', t:'Sub plans', x:'Lesson plans → Set up → Sub plans (or a day’s ⋯ menu) prints a page per course for a substitute from that day’s plan, with your standing notes, an emergency plan and attendance lists.'},
+  {d:'2026-12-06', t:'Today mode', x:'The class timer gives each part its materials: a bell ringer for QOD, a board problem for the example, the practice link and your slides. Home → Start class opens it.'},
+  {d:'2026-12-06', t:'Copy plans', x:'Lesson plans → Copy plans copies a week or a whole unit into your other course, or onto next year’s dates.'},
   {d:'2026-12-06', t:'Answer circuit', x:'Games → Answer circuit prints a worksheet that checks itself: each answer points to the next problem, and right answers loop back to the start.'},
   {d:'2026-12-06', t:'Reading figures', x:'Diagrams: a spring scale, ruler, graduated cylinder or thermometer at any reading, or at the question’s own number on each version.'},
   {d:'2026-12-06', t:'Challenger round', x:'Games → Challenger round: one student answers against the class with three lifelines. A miss passes the seat on, so nobody is out.'},
