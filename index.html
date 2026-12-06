@@ -3848,6 +3848,23 @@ body[data-ws]:not([data-ws="home"]) #backup-banner:not(.danger){display:none!imp
 .bank-split:not(.sample-hidden) .ed-show-sample{display:none}
 /* Lesson plans: setup choices in one menu */
 .pl-foot .menu-pop{min-width:260px}
+/* Top bar, decluttered (Nick, 2026-12-05): one-word tabs in groups, no gray tray, a quiet saved check */
+@media (min-width:640px){#ws-nav .wsbtn .ws-l,#ws-nav .wsbtn .ws-s{display:none!important}#ws-nav .wsbtn .ws-m{display:inline!important}}
+#ws-nav{background:transparent!important;padding:0!important;gap:2px!important;align-items:center}
+#ws-nav .wsbtn{padding:5px 11px;min-height:32px;font-weight:500;color:#3a3a3c;border-radius:8px}
+#ws-nav .wsbtn:hover{background:rgba(97,64,153,.07)}
+#ws-nav .wsbtn[aria-pressed=true],#ws-nav .wsbtn[aria-current=page]{background:#f1ebfa;color:#4b2f7a;font-weight:600;box-shadow:none}
+.ws-sep{flex:none;width:1px;height:18px;margin:0 7px;background:#d9d9de}
+html.dk #ws-nav .wsbtn{color:#d1d1d6}
+html.dk #ws-nav .wsbtn:hover{background:rgba(255,255,255,.06)}
+html.dk #ws-nav .wsbtn[aria-pressed=true],html.dk #ws-nav .wsbtn[aria-current=page]{background:rgba(187,163,226,.18);color:#e4d6fb;box-shadow:none}
+html.dk .ws-sep{background:#3a3a3c}html.dk #ws-nav{background:transparent!important}
+@media (max-width:1023px){.ws-sep{display:none}}
+#save-state[data-st=ok]{font-size:0;display:inline-grid;place-items:center;width:22px;height:22px}
+#save-state[data-st=ok]::before{content:"";width:14px;height:14px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 12.5l5 5L19.5 7'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 12.5l5 5L19.5 7'/%3E%3C/svg%3E") center/contain no-repeat}
+#save-state[data-st=bad]{color:#d70015!important;font-weight:600}
+/* Live sample header: the buttons wrap instead of overlapping on narrower screens */
+.sample-pane .card-h{flex-wrap:wrap;row-gap:8px}.sample-pane .card-h>span:first-child{white-space:nowrap}.sample-pane .card-h>span:last-child{flex-wrap:wrap;justify-content:flex-end}
 /* Backup and share: a Settings-style grouped list */
 .hb-list{background:#f2f2f7;margin:-4px -4px 0;padding:2px 14px 16px;border-radius:14px}
 .hb-list .st-gh{margin:14px 0 6px}
@@ -3891,13 +3908,17 @@ html.dk #pg-move-banner{background:#251d33;border-color:#3d3150;color:#eee8f8}
   </div>
   <nav id="ws-nav" class="flex gap-1 rounded-[10px] p-1" style="background:rgba(255,255,255,.12)" aria-label="Workspaces">
     <button class="wsbtn" data-act="ws" data-ws="home" id="ws-btn-home" aria-label="Home"><span class="ws-l" aria-hidden="true">Home</span><span class="ws-m" aria-hidden="true">Home</span><span class="ws-s" aria-hidden="true">Home</span></button>
+    <span class="ws-sep" aria-hidden="true"></span>
     <button class="wsbtn" data-act="ws" data-ws="bank" id="ws-btn-bank" aria-label="Question bank"><span class="ws-l" aria-hidden="true">Question bank</span><span class="ws-m" aria-hidden="true">Questions</span><span class="ws-s" aria-hidden="true">Bank</span></button>
+    <button class="wsbtn" data-act="ws" data-ws="draw" id="ws-btn-draw" aria-label="Diagrams"><span class="ws-l" aria-hidden="true">Diagrams</span><span class="ws-m" aria-hidden="true">Diagrams</span><span class="ws-s" aria-hidden="true">Draw</span></button>
+    <span class="ws-sep" aria-hidden="true"></span>
     <button class="wsbtn" data-act="ws" data-ws="gen" id="ws-btn-gen" aria-label="Test generator"><span class="ws-l" aria-hidden="true">Test generator</span><span class="ws-m" aria-hidden="true">Generator</span><span class="ws-s" aria-hidden="true">Make</span></button>
+    <button class="wsbtn" data-act="ws" data-ws="lib" id="ws-btn-lib" aria-label="Test library"><span class="ws-l" aria-hidden="true">Test library</span><span class="ws-m" aria-hidden="true">Library</span><span class="ws-s" aria-hidden="true">Library</span></button>
+    <button class="wsbtn" data-act="ws" data-ws="grade" id="ws-btn-grade" aria-label="Grading"><span class="ws-l" aria-hidden="true">Grading</span><span class="ws-m" aria-hidden="true">Grading</span><span class="ws-s" aria-hidden="true">Grade</span></button>
+    <span class="ws-sep" aria-hidden="true"></span>
     <button class="wsbtn" data-act="ws" data-ws="plan" id="ws-btn-plan" aria-label="Lesson plans"><span class="ws-l" aria-hidden="true">Lesson plans</span><span class="ws-m" aria-hidden="true">Plans</span><span class="ws-s" aria-hidden="true">Plans</span></button>
     <button class="wsbtn" data-act="ws" data-ws="games" id="ws-btn-games" aria-label="Review games"><span class="ws-l" aria-hidden="true">Review games</span><span class="ws-m" aria-hidden="true">Games</span><span class="ws-s" aria-hidden="true">Games</span></button>
-    <button class="wsbtn" data-act="ws" data-ws="grade" id="ws-btn-grade" aria-label="Grading"><span class="ws-l" aria-hidden="true">Grading</span><span class="ws-m" aria-hidden="true">Grading</span><span class="ws-s" aria-hidden="true">Grade</span></button>
-    <button class="wsbtn" data-act="ws" data-ws="lib" id="ws-btn-lib" aria-label="Test library"><span class="ws-l" aria-hidden="true">Test library</span><span class="ws-m" aria-hidden="true">Library</span><span class="ws-s" aria-hidden="true">Library</span></button>
-    <button class="wsbtn" data-act="ws" data-ws="draw" id="ws-btn-draw" aria-label="Diagrams"><span class="ws-l" aria-hidden="true">Diagrams</span><span class="ws-m" aria-hidden="true">Diagrams</span><span class="ws-s" aria-hidden="true">Draw</span></button>
+    <span class="ws-sep" aria-hidden="true"></span>
     <button class="wsbtn" data-act="ws" data-ws="data" id="ws-btn-data" aria-label="Data"><span class="ws-l" aria-hidden="true">Data</span><span class="ws-m" aria-hidden="true">Data</span><span class="ws-s" aria-hidden="true">Data</span></button>
   </nav>
   <div id="hdr-tools" class="ml-auto flex items-center gap-2">
@@ -13474,9 +13495,10 @@ async function storageInit(){
 }
 async function storageQuota(){ try { if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); DB.quota = e.quota || 0; } } catch {} }
 function load(k, fb){ try { const s = DB.mem[k]; return s ? JSON.parse(s) : fb; } catch { return fb; } }
+function saveMark(t, st){ const el = $('#save-state'); if (!el) return; el.textContent = t; el.dataset.st = st; el.title = st === 'ok' ? `${t}. Everything is saved in this browser. Use Backup to keep a copy somewhere safe.` : t; }
 const savedText = () => DB.mode === 'idb' ? 'Saved' : 'Saved (small store)';
 let storageOk = true;
-function storeFail(){ if (storageOk) toast('Could not save to this browser’s storage. It may be full (large images use the most room) or blocked.', 'error'); storageOk = false; const el = $('#save-state'); if (el) el.textContent = 'Not saved'; }
+function storeFail(){ if (storageOk) toast('Could not save to this browser’s storage. It may be full (large images use the most room) or blocked.', 'error'); storageOk = false; const el = $('#save-state'); if (el){ el.textContent = 'Not saved'; el.dataset.st = 'bad'; } }
 function store(k, v){
   const str = JSON.stringify(v);
   if (DB.mem[k] === str) return storageOk;
@@ -13638,7 +13660,7 @@ const unitsOf = pool => [...new Set(pool.map(q => q.topic || 'General'))].sort(u
 let saveT = null;
 function saveSoon(){
   if (window.__pgOut) return;
-  $('#save-state').textContent = 'Saving…'; S.meta.savedAt = new Date().toISOString();
+  saveMark('Saving…', 'busy'); S.meta.savedAt = new Date().toISOString();
   clearTimeout(saveT);
   saveT = setTimeout(saveNow, 300);
 }
@@ -13649,7 +13671,7 @@ function saveNow(){
   {
     const ok = store(LS.bank, S.bank) & store(LS.config, S.config) & store(LS.presets, S.presets) & store(LS.ui, S.ui) & store(LS.history, S.history) & store(LS.grades, S.grades) & store(LS.headers, S.headers) & store(LS.house, S.house) & store(LS.rosters, S.rosters) & store(LS.meta, S.meta) & store(LS.adj, S.adj) & store(LS.curves, S.curves) & store(LS.diagrams, S.diagrams) & store(LS.games, S.games);
     S.statsDirty = true; renderStorageMeter(); checkBackupBanner(); syncSoon(); csSoon(); undoTrack(); tabsSend();
-    $('#save-state').textContent = ok ? savedText() : 'Not saved';
+    saveMark(ok ? savedText() : 'Not saved', ok ? 'ok' : 'bad');
   }
 }
 window.addEventListener('pagehide', () => { if (saveT) saveNow(); if (DB.flushT){ clearTimeout(DB.flushT); flushStore(); } });
@@ -17345,7 +17367,7 @@ function init(){
   applySimple(); tourNudge();
   renderStorageMeter(); syncLoadHandle();
   checkBackupBanner();
-  $('#save-state').textContent = savedText();
+  saveMark(savedText(), 'ok');
   if (DB.moved) setTimeout(() => toast('EZA Physics moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
   setTimeout(() => snapTake(), 2500);
   bankWarmSoon();

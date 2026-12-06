@@ -64,9 +64,10 @@ async function storageInit(){
 }
 async function storageQuota(){ try { if (navigator.storage && navigator.storage.estimate){ const e = await navigator.storage.estimate(); DB.quota = e.quota || 0; } } catch {} }
 function load(k, fb){ try { const s = DB.mem[k]; return s ? JSON.parse(s) : fb; } catch { return fb; } }
+function saveMark(t, st){ const el = $('#save-state'); if (!el) return; el.textContent = t; el.dataset.st = st; el.title = st === 'ok' ? `${t}. Everything is saved in this browser. Use Backup to keep a copy somewhere safe.` : t; }
 const savedText = () => DB.mode === 'idb' ? 'Saved' : 'Saved (small store)';
 let storageOk = true;
-function storeFail(){ if (storageOk) toast('Could not save to this browser’s storage. It may be full (large images use the most room) or blocked.', 'error'); storageOk = false; const el = $('#save-state'); if (el) el.textContent = 'Not saved'; }
+function storeFail(){ if (storageOk) toast('Could not save to this browser’s storage. It may be full (large images use the most room) or blocked.', 'error'); storageOk = false; const el = $('#save-state'); if (el){ el.textContent = 'Not saved'; el.dataset.st = 'bad'; } }
 function store(k, v){
   const str = JSON.stringify(v);
   if (DB.mem[k] === str) return storageOk;
@@ -228,7 +229,7 @@ const unitsOf = pool => [...new Set(pool.map(q => q.topic || 'General'))].sort(u
 let saveT = null;
 function saveSoon(){
   if (window.__pgOut) return;
-  $('#save-state').textContent = 'Saving…'; S.meta.savedAt = new Date().toISOString();
+  saveMark('Saving…', 'busy'); S.meta.savedAt = new Date().toISOString();
   clearTimeout(saveT);
   saveT = setTimeout(saveNow, 300);
 }
@@ -239,7 +240,7 @@ function saveNow(){
   {
     const ok = store(LS.bank, S.bank) & store(LS.config, S.config) & store(LS.presets, S.presets) & store(LS.ui, S.ui) & store(LS.history, S.history) & store(LS.grades, S.grades) & store(LS.headers, S.headers) & store(LS.house, S.house) & store(LS.rosters, S.rosters) & store(LS.meta, S.meta) & store(LS.adj, S.adj) & store(LS.curves, S.curves) & store(LS.diagrams, S.diagrams) & store(LS.games, S.games);
     S.statsDirty = true; renderStorageMeter(); checkBackupBanner(); syncSoon(); csSoon(); undoTrack(); tabsSend();
-    $('#save-state').textContent = ok ? savedText() : 'Not saved';
+    saveMark(ok ? savedText() : 'Not saved', ok ? 'ok' : 'bad');
   }
 }
 window.addEventListener('pagehide', () => { if (saveT) saveNow(); if (DB.flushT){ clearTimeout(DB.flushT); flushStore(); } });
@@ -3935,7 +3936,7 @@ function init(){
   applySimple(); tourNudge();
   renderStorageMeter(); syncLoadHandle();
   checkBackupBanner();
-  $('#save-state').textContent = savedText();
+  saveMark(savedText(), 'ok');
   if (DB.moved) setTimeout(() => toast('EZA Physics moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
   setTimeout(() => snapTake(), 2500);
   bankWarmSoon();
