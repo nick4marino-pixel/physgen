@@ -203,7 +203,7 @@ function renderPlan(){
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>
-  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Format text with the toolbar above the week (fonts, sizes, colors, highlight, lists, alignment and more). Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it. Check “Every day of the unit” in + File for a file like a textbook chapter, and use <b>Reuse</b> or <b>Whole unit</b> under Standards to avoid retyping them.</p>`;
+  <p class="pl-hint">Type straight into the boxes; plans save as you go. At the start or end of a box, the arrow keys go to the next box. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Format text with the toolbar above the week (fonts, sizes, colors, highlight, lists, alignment and more). Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it. Check “Every day of the unit” in + File for a file like a textbook chapter, and use <b>Reuse</b> or <b>Whole unit</b> under Standards to avoid retyping them.</p>`;
   $$('.pl-ta.rt-ed', root).forEach(rtBind);
   $$('.pl-ta', root).forEach(plGrow);
 }
@@ -237,6 +237,48 @@ document.addEventListener('change', e => {
     saveSoon(); return;
   }
   if (t.id === 'pl-goto' && plDate(t.value)){ S.ui.planWeek = plMonday(t.value); saveSoon(); renderPlan(); }
+});
+
+/* ---------- Arrow keys move between the week's boxes, like a spreadsheet ----------
+   An arrow key at the edge of a box’s text (← at its start, → at its end, ↑ on its first line, ↓ on its last) goes to the box beside it, so a
+   week can be typed across a row or down a day without the mouse. Inside the text, arrows move the cursor as usual. */
+function plCaretEdge(t){
+  if (t.isContentEditable){
+    const sel = getSelection(); if (!sel.rangeCount || !sel.isCollapsed) return {};
+    const r = sel.getRangeAt(0), a = document.createRange(), z = document.createRange();
+    a.selectNodeContents(t); a.setEnd(r.startContainer, r.startOffset);
+    z.selectNodeContents(t); z.setStart(r.endContainer, r.endOffset);
+    const text = rg => rg.toString().replace(/​/g, ''), start = !text(a).length, end = !text(z).length;
+    // up and down leave from the first and last line, not only the very start and end
+    const box = x => { const rs = x.getClientRects(); return rs.length ? rs[rs.length - 1] : null; }, c = box(r);
+    const tw = document.createTreeWalker(t, NodeFilter.SHOW_TEXT, {acceptNode:n => n.nodeValue.replace(/​/g, '').trim() ? 1 : 3}), first = tw.nextNode(); let last = first; for (let n = first; n; n = tw.nextNode()) last = n;
+    const at = (n, i) => { if (!n) return null; const x = document.createRange(); x.setStart(n, i); x.collapse(true); return box(x); };
+    const sr = at(first, 0), er = at(last, last ? last.nodeValue.length : 0), lh = parseFloat(getComputedStyle(t).lineHeight) || 18;
+    return {start, end, top:start || !!(c && sr && c.top - sr.top < lh / 2), bottom:end || !!(c && er && er.bottom - c.bottom < lh / 2)};
+  }
+  if (t.selectionStart !== t.selectionEnd) return {};
+  const v = t.value, a = t.selectionStart;
+  return {start:a === 0, end:a === v.length, top:!v.slice(0, a).includes('\n'), bottom:!v.slice(a).includes('\n')};
+}
+function plCaretTo(t, atEnd){
+  t.focus({preventScroll:true}); t.scrollIntoView({block:'nearest', inline:'nearest'});
+  if (t.isContentEditable){ const r = document.createRange(); r.selectNodeContents(t); r.collapse(!atEnd); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  else { const n = atEnd ? t.value.length : 0; t.setSelectionRange(n, n); }
+}
+document.addEventListener('keydown', e => {
+  const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-ta') || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing) return;
+  const dir = {ArrowLeft:[0, -1], ArrowRight:[0, 1], ArrowUp:[-1, 0], ArrowDown:[1, 0]}[e.key]; if (!dir) return;
+  if (t.list && dir[0] && t.value) return; // up and down pick from the unit suggestions while the box has text
+  if ($('.rtb-pop:not([hidden]), .rtb-eq:not([hidden])')) return;
+  const back = dir[0] < 0 || dir[1] < 0, edge = plCaretEdge(t); if (!(dir[0] ? (back ? edge.top : edge.bottom) : (back ? edge.start : edge.end))) return;
+  const root = t.closest('#plan-root'); if (!root) return;
+  const boxes = $$('.pl-ta[data-pl-d][data-pl-f]', root), days = [...new Set(boxes.map(x => x.dataset.plD))], rows = PL_ROWS.map(r => r[0]);
+  const at = (d, f) => boxes.find(x => x.dataset.plD === d && x.dataset.plF === f);
+  let di = days.indexOf(t.dataset.plD), ri = rows.indexOf(t.dataset.plF), next = null;
+  if (di < 0 || ri < 0) return;
+  for (let i = 0; i < 12 && !next; i++){ di += dir[1]; ri += dir[0]; if (di < 0 || ri < 0 || di >= days.length || ri >= rows.length) return; next = at(days[di], rows[ri]); }
+  if (!next) return;
+  e.preventDefault(); plCaretTo(next, dir[1] < 0); // left lands at the end of the box, every other way at its start
 });
 
 /* ---------- Moving plans when the calendar changes ---------- */
