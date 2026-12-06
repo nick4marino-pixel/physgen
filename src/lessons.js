@@ -637,7 +637,9 @@ function lessonPickHTML(unit, pool, cls){
   inU.forEach(q => { const L = qTopics(q); if (!L.length) none++; L.forEach(t => cnt.set(t, (cnt.get(t) || 0) + 1)); });
   const ls = topicsOf(unit, inU).filter(t => cnt.has(t));
   if (!ls.length) return '';
-  return `<div class="lsn-pick" role="group" aria-label="Topics in ${esc(unit)}">${ls.concat(none ? [''] : []).map(l => `<label class="tog sm"><input type="checkbox" class="${cls}-l" data-unit="${esc(unit)}" value="${esc(l)}" checked><span>${l ? esc(l) : 'No topic'} <span class="help">${l ? cnt.get(l) : none}</span></span></label>`).join('')}</div>`;
+  // the unit you're teaching now starts with only the topics your lesson plans have reached (unchecked ones are one click away)
+  const tt = typeof plTaught === 'function' ? plTaught(unit) : null, on = l => !tt || !l || tt.includes(l);
+  return `<div class="lsn-pick" role="group" aria-label="Topics in ${esc(unit)}">${ls.concat(none ? [''] : []).map(l => `<label class="tog sm"><input type="checkbox" class="${cls}-l" data-unit="${esc(unit)}" value="${esc(l)}"${on(l) ? ' checked' : ''}><span>${l ? esc(l) : 'No topic'} <span class="help">${l ? cnt.get(l) : none}</span></span></label>`).join('')}</div>`;
 }
 // Which topics were ticked, for the units where some were left out: {unit: [topics]} ('' is "No topic")
 function lessonPickRead(root, cls){

@@ -177,6 +177,7 @@ function renderHome(){
   const box = $('#home-main'); if (!box) return;
   box.classList.add('hm');
   if (S.dirty) regen();
+  homePlanUnit();
   const g = S.gen[0] || {count:0}, lib = libById(S.ui.libId), u = teachUnit(), units = homeUnits(), du = u ? ` data-unit="${esc(u)}"` : '';
   const graded = seed => Object.keys(S.grades).some(k => k.startsWith(seed + '|') && ((S.grades[k] || {}).students || []).length);
   // tests (not homework or study guides) given or saved in the last 30 days that have no grades yet
@@ -194,6 +195,7 @@ function renderHome(){
   box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} · ${homeBackup()}</p></div><button class="hm-find" data-act="search" aria-keyshortcuts="Control+K"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Find anything: a test, a question, a student, a setting</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl'} K</kbd></button></header>
     <section class="hm-week" aria-labelledby="hm-wk">
       <div class="hm-wh"><h2 id="hm-wk">Teaching</h2>${homeCoursesHTML()}<select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${homeUnitOpts(units, u)}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span>${myCourses().length ? '' : `<button class="hm-chip hm-setc" data-act="courses">${homeIc('gear')}Set up your courses</button>`}</div>
+      ${homePlanHTML()}
       <h3 class="hm-ask">What do you want to do?</h3>
       <div class="hm-tasks">
         ${T('mt-new', 'test', 'Make a test', 'Blank, from a past test, or a ready-made one', du, true)}
@@ -214,6 +216,65 @@ function renderHome(){
   const sel = $('#hm-unit', box);
   if (sel) sel.onchange = () => { setTeachUnit(sel.value); renderHome(); const s = $('#hm-unit'); if (s) s.focus(); };
 }
+/* ---------- Today's plan on Home: the lesson plan for the course picked on Home, today or the next school day ---------- */
+// A plan's unit is typed text ("Work and Energy", "Energy"); find the bank unit it means
+function homeBankUnit(t){ const n = x => String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim(), want = n(t); if (!want) return '';
+  const us = homeUnits(); return us.find(u => n(u) === want) || us.find(u => n(u).startsWith(want) || want.startsWith(n(u))) || us.find(u => n(u).includes(want)) || ''; }
+// The day Home shows: today until 3 PM on a school day, else the next school day (Friday evening shows Monday)
+function homePlanDay(){ if (typeof plSchool !== 'function') return ''; const now = new Date(); let s = plISO(now);
+  if (!plSchool(s) || now.getHours() >= 15) { s = plAdd(s, 1); for (let i = 0; i < 21 && !plSchool(s); i++) s = plAdd(s, 1); }
+  return plSchool(s) ? s : ''; }
+function homePlan(){
+  if (typeof plData !== 'function') return null;
+  const cs = plCourses(), k = cs.includes(homeCourse()) ? homeCourse() : cs[0], P = plData(), b = P.plans[k];
+  if (!b || !isObj(b.days) || !Object.keys(b.days).length) return null;
+  const s = homePlanDay(); if (!s) return null;
+  const d = b.days[s] || {}, uu = plUnitOf(b, s), unit = homeBankUnit(uu.u);
+  // the next test or quiz in this unit, up to 8 weeks ahead
+  let next = null; for (const t of plSchoolDays(s, plAdd(s, 56))){ const x = b.days[t]; if (t === s && x && x.type === 'test') continue; if (x && (x.type === 'test' || x.type === 'quiz')){ const tu = plUnitOf(b, t).u; if (!uu.u || !tu || tu === uu.u){ next = {s:t, type:x.type, n:plSchoolDays(s, t).length - 1}; } break; } }
+  return {k, s, d, u:uu.u, unit, next, type:(P.types.find(t => t.k === d.type) || {}).n || ''};
+}
+function homePlanHTML(){
+  const h = homePlan(); if (!h) return '';
+  const {k, s, d, unit, next} = h, now = plISO(new Date());
+  const day = s === now ? 'Today' : s === plAdd(now, 1) ? 'Tomorrow' : PL_DOW[(plDate(s).getDay() + 6) % 7];
+  const empty = plEmpty(d), first = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
+  // links in Resources and Homework become pills that open in a new tab
+  const urls = [...new Set((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || [])].slice(0, 6);
+  const pill = u => { let host = u; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch {} return `<a class="hm-pill hm-plink" href="${esc(u)}" target="_blank" rel="noopener">${esc(host)}</a>`; };
+  const bits = [h.type, h.u && (d.topic ? `${h.u}: ${first(d.topic)}` : h.u)].filter(Boolean);
+  const line = (l, t) => t ? `<div class="hm-pl-r"><span>${l}</span><span>${esc(t)}</span></div>` : '';
+  const nextTxt = next ? `${next.type === 'test' ? 'Test' : 'Quiz'} ${PL_DOW[(plDate(next.s).getDay() + 6) % 7]} ${plMD(next.s)}${next.n ? ` · ${next.n} school day${next.n === 1 ? '' : 's'} before it` : ''}` : '';
+  const sw = unit && unit !== teachUnit() ? `<button class="hm-pill" data-act="hm-plan-unit" data-u="${esc(unit)}">Use ${esc(unit)}</button>` : '';
+  return `<div class="hm-plan" aria-label="${day}’s plan">
+    <div class="hm-pl-h"><b>${day} ${plMD(s)}</b>${myCourses().length > 1 ? `<span class="help">${esc(plCourseName(k))}</span>` : ''}${bits.length ? `<span class="hm-pl-t">${esc(bits.join(' · '))}</span>` : ''}${nextTxt ? `<span class="hm-pl-next">${esc(nextTxt)}</span>` : ''}</div>
+    ${empty ? `<p class="help m-0">No plan for this day yet.</p>` : line('Objective', first(d.obj)) + line('Homework', first(d.hw))}
+    ${unit && plTaught(unit) ? line('Taught so far', plTaught(unit).join(', ')) : ''}
+    <div class="hm-pl-a">${sw}${(typeof plPracOf === 'function' ? ['res', 'hw'] : []).flatMap(f => plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid); return rec ? `<button class="hm-pill" data-act="hm-plan-prac" data-k="${esc(k)}" data-d="${s}" data-f="${f}" data-i="${i}">${esc(plPracName(rec.title || p.t || 'Practice page'))}</button>` : ''; })).join('')}${urls.map(pill).join('')}<button class="hm-pill" data-act="hm-plan-open" data-k="${esc(k)}" data-d="${s}">${empty ? 'Plan it' : 'Open the plan'}</button></div></div>`;
+}
+// Taught so far: the topics of the unit your plans are in today that a day's Topic box has named, up to today. A topic counts when the
+// box holds its name or one part of it ("Kinetic energy" for "Kinetic energy and the work-energy theorem"). null when the plans don't say.
+function plTaught(unit){
+  if (typeof plData !== 'function' || !unit) return null;
+  const cs = plCourses(), k = cs.includes(homeCourse()) ? homeCourse() : cs[0], b = plData().plans[k];
+  if (!b || !isObj(b.days)) return null;
+  const today = plISO(new Date());
+  if (homeBankUnit(plUnitOf(b, today).u) !== unit) return null; // only the unit being taught now; past units keep every topic
+  const n = x => ' ' + String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  const said = Object.keys(b.days).filter(s => s <= today && String(b.days[s].topic || '').trim() && homeBankUnit(plUnitOf(b, s).u) === unit).map(s => n(b.days[s].topic));
+  if (!said.length) return null;
+  const parts = t => n(t).split(/ and |,/).map(x => x.replace(/^\s*the\s+/, ' ').trim()).filter(x => x.length > 2);
+  const hit = topicsOf(unit, S.bank.filter(q => !q.retired && (q.topic || 'General') === unit)).filter(t => parts(t).some(p => said.some(x => x.includes(' ' + p + ' '))));
+  return hit.length ? hit : null;
+}
+// When Home shows a new day's plan, the unit in that plan becomes the one every button starts with (once a day, so picking another unit sticks)
+function homePlanUnit(){ const h = homePlan(); if (!h || !h.unit) return; const key = h.k + '|' + h.s; if (S.meta.hmPlanDay === key) return;
+  S.meta.hmPlanDay = key; if (h.unit !== teachUnit()) setTeachUnit(h.unit); else saveSoon(); }
+Object.assign(ACT, {
+  'hm-plan-unit':b => { setTeachUnit(b.dataset.u); renderHome(); },
+  'hm-plan-prac':b => { S.ui.planCourse = b.dataset.k; plPracOpen(b.dataset.d, b.dataset.f, +b.dataset.i); },
+  'hm-plan-open':b => { S.ui.planCourse = b.dataset.k; S.ui.planWeek = plMonday(b.dataset.d); setWs('plan'); },
+});
 function setTeachUnit(u){
   S.meta.unit = u || '';
   const hc = homeCourse(); if (hc){ S.meta.unitBy = Object.assign({}, S.meta.unitBy, {[hc]:u || ''}); }

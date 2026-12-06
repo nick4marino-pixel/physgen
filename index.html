@@ -2887,6 +2887,11 @@ html.dk .crf-prev{background:#fff;color:#000}
 .hm-also-h{font-size:13px;color:var(--muted);margin-right:2px}
 .hm-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:inherit;font:inherit;font-size:13.5px;cursor:pointer}
 .hm-chip:hover{border-color:var(--brand);color:var(--brand)}.hm-chip .hm-ic{color:var(--brand)}
+.hm-plan{display:grid;gap:6px;margin:12px 18px 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}
+.hm-pl-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;font-size:14.5px}.hm-pl-t{font-weight:600}.hm-pl-next{margin-left:auto;font-size:13px;font-weight:600;color:var(--brand)}
+.hm-pl-r{display:grid;grid-template-columns:86px minmax(0,1fr);gap:10px;font-size:13.5px;line-height:1.4}.hm-pl-r>span:first-child{color:var(--muted)}
+.hm-pl-a{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}.hm-plink{text-decoration:none;color:inherit}
+@media (max-width:640px){.hm-plan{margin:10px 12px 0}.hm-pl-next{margin-left:0}}
 @media (max-width:1023px){.hm-tasks{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.hm-tasks{grid-template-columns:1fr 1fr;padding:8px 12px 12px}.hm-t{min-height:0}.hm-t.main{grid-column:1/-1}.hm-ask{padding:14px 12px 2px}.hm-also{padding:10px 12px 12px}.hm-find kbd{display:none}}
 .hm-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
@@ -8299,7 +8304,9 @@ function lessonPickHTML(unit, pool, cls){
   inU.forEach(q => { const L = qTopics(q); if (!L.length) none++; L.forEach(t => cnt.set(t, (cnt.get(t) || 0) + 1)); });
   const ls = topicsOf(unit, inU).filter(t => cnt.has(t));
   if (!ls.length) return '';
-  return `<div class="lsn-pick" role="group" aria-label="Topics in ${esc(unit)}">${ls.concat(none ? [''] : []).map(l => `<label class="tog sm"><input type="checkbox" class="${cls}-l" data-unit="${esc(unit)}" value="${esc(l)}" checked><span>${l ? esc(l) : 'No topic'} <span class="help">${l ? cnt.get(l) : none}</span></span></label>`).join('')}</div>`;
+  // the unit you're teaching now starts with only the topics your lesson plans have reached (unchecked ones are one click away)
+  const tt = typeof plTaught === 'function' ? plTaught(unit) : null, on = l => !tt || !l || tt.includes(l);
+  return `<div class="lsn-pick" role="group" aria-label="Topics in ${esc(unit)}">${ls.concat(none ? [''] : []).map(l => `<label class="tog sm"><input type="checkbox" class="${cls}-l" data-unit="${esc(unit)}" value="${esc(l)}"${on(l) ? ' checked' : ''}><span>${l ? esc(l) : 'No topic'} <span class="help">${l ? cnt.get(l) : none}</span></span></label>`).join('')}</div>`;
 }
 // Which topics were ticked, for the units where some were left out: {unit: [topics]} ('' is "No topic")
 function lessonPickRead(root, cls){
@@ -23748,6 +23755,7 @@ function renderHome(){
   const box = $('#home-main'); if (!box) return;
   box.classList.add('hm');
   if (S.dirty) regen();
+  homePlanUnit();
   const g = S.gen[0] || {count:0}, lib = libById(S.ui.libId), u = teachUnit(), units = homeUnits(), du = u ? ` data-unit="${esc(u)}"` : '';
   const graded = seed => Object.keys(S.grades).some(k => k.startsWith(seed + '|') && ((S.grades[k] || {}).students || []).length);
   // tests (not homework or study guides) given or saved in the last 30 days that have no grades yet
@@ -23765,6 +23773,7 @@ function renderHome(){
   box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} · ${homeBackup()}</p></div><button class="hm-find" data-act="search" aria-keyshortcuts="Control+K"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Find anything: a test, a question, a student, a setting</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl'} K</kbd></button></header>
     <section class="hm-week" aria-labelledby="hm-wk">
       <div class="hm-wh"><h2 id="hm-wk">Teaching</h2>${homeCoursesHTML()}<select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${homeUnitOpts(units, u)}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span>${myCourses().length ? '' : `<button class="hm-chip hm-setc" data-act="courses">${homeIc('gear')}Set up your courses</button>`}</div>
+      ${homePlanHTML()}
       <h3 class="hm-ask">What do you want to do?</h3>
       <div class="hm-tasks">
         ${T('mt-new', 'test', 'Make a test', 'Blank, from a past test, or a ready-made one', du, true)}
@@ -23785,6 +23794,65 @@ function renderHome(){
   const sel = $('#hm-unit', box);
   if (sel) sel.onchange = () => { setTeachUnit(sel.value); renderHome(); const s = $('#hm-unit'); if (s) s.focus(); };
 }
+/* ---------- Today's plan on Home: the lesson plan for the course picked on Home, today or the next school day ---------- */
+// A plan's unit is typed text ("Work and Energy", "Energy"); find the bank unit it means
+function homeBankUnit(t){ const n = x => String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim(), want = n(t); if (!want) return '';
+  const us = homeUnits(); return us.find(u => n(u) === want) || us.find(u => n(u).startsWith(want) || want.startsWith(n(u))) || us.find(u => n(u).includes(want)) || ''; }
+// The day Home shows: today until 3 PM on a school day, else the next school day (Friday evening shows Monday)
+function homePlanDay(){ if (typeof plSchool !== 'function') return ''; const now = new Date(); let s = plISO(now);
+  if (!plSchool(s) || now.getHours() >= 15) { s = plAdd(s, 1); for (let i = 0; i < 21 && !plSchool(s); i++) s = plAdd(s, 1); }
+  return plSchool(s) ? s : ''; }
+function homePlan(){
+  if (typeof plData !== 'function') return null;
+  const cs = plCourses(), k = cs.includes(homeCourse()) ? homeCourse() : cs[0], P = plData(), b = P.plans[k];
+  if (!b || !isObj(b.days) || !Object.keys(b.days).length) return null;
+  const s = homePlanDay(); if (!s) return null;
+  const d = b.days[s] || {}, uu = plUnitOf(b, s), unit = homeBankUnit(uu.u);
+  // the next test or quiz in this unit, up to 8 weeks ahead
+  let next = null; for (const t of plSchoolDays(s, plAdd(s, 56))){ const x = b.days[t]; if (t === s && x && x.type === 'test') continue; if (x && (x.type === 'test' || x.type === 'quiz')){ const tu = plUnitOf(b, t).u; if (!uu.u || !tu || tu === uu.u){ next = {s:t, type:x.type, n:plSchoolDays(s, t).length - 1}; } break; } }
+  return {k, s, d, u:uu.u, unit, next, type:(P.types.find(t => t.k === d.type) || {}).n || ''};
+}
+function homePlanHTML(){
+  const h = homePlan(); if (!h) return '';
+  const {k, s, d, unit, next} = h, now = plISO(new Date());
+  const day = s === now ? 'Today' : s === plAdd(now, 1) ? 'Tomorrow' : PL_DOW[(plDate(s).getDay() + 6) % 7];
+  const empty = plEmpty(d), first = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
+  // links in Resources and Homework become pills that open in a new tab
+  const urls = [...new Set((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || [])].slice(0, 6);
+  const pill = u => { let host = u; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch {} return `<a class="hm-pill hm-plink" href="${esc(u)}" target="_blank" rel="noopener">${esc(host)}</a>`; };
+  const bits = [h.type, h.u && (d.topic ? `${h.u}: ${first(d.topic)}` : h.u)].filter(Boolean);
+  const line = (l, t) => t ? `<div class="hm-pl-r"><span>${l}</span><span>${esc(t)}</span></div>` : '';
+  const nextTxt = next ? `${next.type === 'test' ? 'Test' : 'Quiz'} ${PL_DOW[(plDate(next.s).getDay() + 6) % 7]} ${plMD(next.s)}${next.n ? ` · ${next.n} school day${next.n === 1 ? '' : 's'} before it` : ''}` : '';
+  const sw = unit && unit !== teachUnit() ? `<button class="hm-pill" data-act="hm-plan-unit" data-u="${esc(unit)}">Use ${esc(unit)}</button>` : '';
+  return `<div class="hm-plan" aria-label="${day}’s plan">
+    <div class="hm-pl-h"><b>${day} ${plMD(s)}</b>${myCourses().length > 1 ? `<span class="help">${esc(plCourseName(k))}</span>` : ''}${bits.length ? `<span class="hm-pl-t">${esc(bits.join(' · '))}</span>` : ''}${nextTxt ? `<span class="hm-pl-next">${esc(nextTxt)}</span>` : ''}</div>
+    ${empty ? `<p class="help m-0">No plan for this day yet.</p>` : line('Objective', first(d.obj)) + line('Homework', first(d.hw))}
+    ${unit && plTaught(unit) ? line('Taught so far', plTaught(unit).join(', ')) : ''}
+    <div class="hm-pl-a">${sw}${(typeof plPracOf === 'function' ? ['res', 'hw'] : []).flatMap(f => plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid); return rec ? `<button class="hm-pill" data-act="hm-plan-prac" data-k="${esc(k)}" data-d="${s}" data-f="${f}" data-i="${i}">${esc(plPracName(rec.title || p.t || 'Practice page'))}</button>` : ''; })).join('')}${urls.map(pill).join('')}<button class="hm-pill" data-act="hm-plan-open" data-k="${esc(k)}" data-d="${s}">${empty ? 'Plan it' : 'Open the plan'}</button></div></div>`;
+}
+// Taught so far: the topics of the unit your plans are in today that a day's Topic box has named, up to today. A topic counts when the
+// box holds its name or one part of it ("Kinetic energy" for "Kinetic energy and the work-energy theorem"). null when the plans don't say.
+function plTaught(unit){
+  if (typeof plData !== 'function' || !unit) return null;
+  const cs = plCourses(), k = cs.includes(homeCourse()) ? homeCourse() : cs[0], b = plData().plans[k];
+  if (!b || !isObj(b.days)) return null;
+  const today = plISO(new Date());
+  if (homeBankUnit(plUnitOf(b, today).u) !== unit) return null; // only the unit being taught now; past units keep every topic
+  const n = x => ' ' + String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  const said = Object.keys(b.days).filter(s => s <= today && String(b.days[s].topic || '').trim() && homeBankUnit(plUnitOf(b, s).u) === unit).map(s => n(b.days[s].topic));
+  if (!said.length) return null;
+  const parts = t => n(t).split(/ and |,/).map(x => x.replace(/^\s*the\s+/, ' ').trim()).filter(x => x.length > 2);
+  const hit = topicsOf(unit, S.bank.filter(q => !q.retired && (q.topic || 'General') === unit)).filter(t => parts(t).some(p => said.some(x => x.includes(' ' + p + ' '))));
+  return hit.length ? hit : null;
+}
+// When Home shows a new day's plan, the unit in that plan becomes the one every button starts with (once a day, so picking another unit sticks)
+function homePlanUnit(){ const h = homePlan(); if (!h || !h.unit) return; const key = h.k + '|' + h.s; if (S.meta.hmPlanDay === key) return;
+  S.meta.hmPlanDay = key; if (h.unit !== teachUnit()) setTeachUnit(h.unit); else saveSoon(); }
+Object.assign(ACT, {
+  'hm-plan-unit':b => { setTeachUnit(b.dataset.u); renderHome(); },
+  'hm-plan-prac':b => { S.ui.planCourse = b.dataset.k; plPracOpen(b.dataset.d, b.dataset.f, +b.dataset.i); },
+  'hm-plan-open':b => { S.ui.planCourse = b.dataset.k; S.ui.planWeek = plMonday(b.dataset.d); setWs('plan'); },
+});
 function setTeachUnit(u){
   S.meta.unit = u || '';
   const hc = homeCourse(); if (hc){ S.meta.unitBy = Object.assign({}, S.meta.unitBy, {[hc]:u || ''}); }
@@ -24076,7 +24144,9 @@ const plSchool = s => !plWeekend(s) && !plOff(s);
 const PL_PRAC = ['res', 'hw']; // the rows a practice page can sit in
 const plPracOf = (d, f) => (d && Array.isArray(d[f + 'Prac']) ? d[f + 'Prac'] : []);
 const plEmpty = d => !d || PL_FIELDS.every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length);
-function plWeek(){ if (!plDate(S.ui.planWeek)) S.ui.planWeek = plMonday(plISO(new Date())); return S.ui.planWeek; }
+// This week, or next week on a Saturday or Sunday (that's the week being planned)
+const plThisWeek = () => { const d = new Date(); return plMonday(plAdd(plISO(d), d.getDay() === 6 ? 2 : d.getDay() === 0 ? 1 : 0)); };
+function plWeek(){ if (!plDate(S.ui.planWeek)) S.ui.planWeek = plThisWeek(); return S.ui.planWeek; }
 // The unit a day is in: its own, or the last unit written on an earlier school day (up to 10 weeks back)
 function plUnitOf(b, s){
   const own = String(((b.days[s] || {}).unit) || '').trim(); if (own) return {u:own, own:true};
@@ -24497,7 +24567,8 @@ function plPracTools(d, s, f, label){
   return `<div class="pl-tools">${chips}<button class="btn sm pl-mini" data-act="pl-prac" data-d="${s}" data-f="${f}" aria-label="Add a practice page to ${esc(label)}, ${plUS(s)}">+ Practice page</button></div>`;
 }
 // the practice page dialog starts on the day's unit when it is one of the bank's units
-function plBankUnit(u){ u = String(u || '').trim().toLowerCase(); if (!u) return null; const hit = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].find(t => t.toLowerCase() === u); return hit ? [hit] : null; }
+// typed units match loosely ("Work and Energy" or "Energy" is Work & Energy), the same way Home reads them
+function plBankUnit(u){ const hit = typeof homeBankUnit === 'function' ? homeBankUnit(u) : ''; return hit ? [hit] : null; }
 function plPracSet(b, s, f, list){ const d = b.days[s] || (b.days[s] = {}); if (list.length) d[f + 'Prac'] = list; else Reflect.deleteProperty(d, f + 'Prac'); plDayDrop(b, s); saveSoon(); renderPlan(); }
 async function plPracAdd(s, f){
   const b = plBook(), label = (PL_ROWS.find(r => r[0] === f) || [])[1] || '', have = plPracOf(b.days[s], f).map(p => p.sid), sets = S.meta.practiceSets || [];
@@ -24537,7 +24608,7 @@ async function plPracOpen(s, f, i){
 
 Object.assign(ACT, {
   'pl-course':b => { S.ui.planCourse = b.dataset.k; saveSoon(); renderPlan(); },
-  'pl-week':b => { const n = +b.dataset.n; S.ui.planWeek = n ? plAdd(plWeek(), 7 * n) : plMonday(plISO(new Date())); saveSoon(); renderPlan(); },
+  'pl-week':b => { const n = +b.dataset.n; S.ui.planWeek = n ? plAdd(plWeek(), 7 * n) : plThisWeek(); saveSoon(); renderPlan(); },
   'pl-print':() => plPrint([plWeek()]),
   'pl-print-range':() => plPrintRange(),
   'pl-copyweek':() => plCopyWeek(),

@@ -46,7 +46,9 @@ const plSchool = s => !plWeekend(s) && !plOff(s);
 const PL_PRAC = ['res', 'hw']; // the rows a practice page can sit in
 const plPracOf = (d, f) => (d && Array.isArray(d[f + 'Prac']) ? d[f + 'Prac'] : []);
 const plEmpty = d => !d || PL_FIELDS.every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length);
-function plWeek(){ if (!plDate(S.ui.planWeek)) S.ui.planWeek = plMonday(plISO(new Date())); return S.ui.planWeek; }
+// This week, or next week on a Saturday or Sunday (that's the week being planned)
+const plThisWeek = () => { const d = new Date(); return plMonday(plAdd(plISO(d), d.getDay() === 6 ? 2 : d.getDay() === 0 ? 1 : 0)); };
+function plWeek(){ if (!plDate(S.ui.planWeek)) S.ui.planWeek = plThisWeek(); return S.ui.planWeek; }
 // The unit a day is in: its own, or the last unit written on an earlier school day (up to 10 weeks back)
 function plUnitOf(b, s){
   const own = String(((b.days[s] || {}).unit) || '').trim(); if (own) return {u:own, own:true};
@@ -467,7 +469,8 @@ function plPracTools(d, s, f, label){
   return `<div class="pl-tools">${chips}<button class="btn sm pl-mini" data-act="pl-prac" data-d="${s}" data-f="${f}" aria-label="Add a practice page to ${esc(label)}, ${plUS(s)}">+ Practice page</button></div>`;
 }
 // the practice page dialog starts on the day's unit when it is one of the bank's units
-function plBankUnit(u){ u = String(u || '').trim().toLowerCase(); if (!u) return null; const hit = [...new Set(S.bank.map(q => q.topic).filter(Boolean))].find(t => t.toLowerCase() === u); return hit ? [hit] : null; }
+// typed units match loosely ("Work and Energy" or "Energy" is Work & Energy), the same way Home reads them
+function plBankUnit(u){ const hit = typeof homeBankUnit === 'function' ? homeBankUnit(u) : ''; return hit ? [hit] : null; }
 function plPracSet(b, s, f, list){ const d = b.days[s] || (b.days[s] = {}); if (list.length) d[f + 'Prac'] = list; else Reflect.deleteProperty(d, f + 'Prac'); plDayDrop(b, s); saveSoon(); renderPlan(); }
 async function plPracAdd(s, f){
   const b = plBook(), label = (PL_ROWS.find(r => r[0] === f) || [])[1] || '', have = plPracOf(b.days[s], f).map(p => p.sid), sets = S.meta.practiceSets || [];
@@ -507,7 +510,7 @@ async function plPracOpen(s, f, i){
 
 Object.assign(ACT, {
   'pl-course':b => { S.ui.planCourse = b.dataset.k; saveSoon(); renderPlan(); },
-  'pl-week':b => { const n = +b.dataset.n; S.ui.planWeek = n ? plAdd(plWeek(), 7 * n) : plMonday(plISO(new Date())); saveSoon(); renderPlan(); },
+  'pl-week':b => { const n = +b.dataset.n; S.ui.planWeek = n ? plAdd(plWeek(), 7 * n) : plThisWeek(); saveSoon(); renderPlan(); },
   'pl-print':() => plPrint([plWeek()]),
   'pl-print-range':() => plPrintRange(),
   'pl-copyweek':() => plCopyWeek(),
