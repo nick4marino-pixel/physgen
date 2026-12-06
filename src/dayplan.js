@@ -22,6 +22,7 @@ function dpVal(b, s, f){
   if (own.trim()) return own;
   const D = dpDefaults();
   if (f === 'name') return String(d.topic || '').split('\n')[0];
+  if (f === 'dur' && typeof plMeet === 'function' && plMeet().min) return `${plMeet().min} minutes`;
   if (f === 'area' || f === 'grade' || f === 'dur') return String(D[f] || '');
   if (f === 'std') return plUnitStd(b, plUnitOf(b, s).u);
   if (f === 'res'){ const extra = [].concat(typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(x => plPracOf(d, x).map(p => plPracName(p.t || 'Practice page'))) : [], typeof plLinksOf === 'function' ? plLinksOf(d).map(plLinkName) : [], typeof plDayFiles === 'function' ? plDayFiles(d, undefined, b, s).map(x => x.name) : []); return extra.join('\n'); }
@@ -71,6 +72,7 @@ async function dpDialog(s){
   // every box but the name edits formatting (richtext.js); the week grid shows it as **bold**, *italics*, __underline__ and - lists
   const rich = (f, label, rows, ph) => `<div class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}${typeof dpReuseBtn === 'function' ? dpReuseBtn(f, s) : ''}</span>${rtEditor(f, rtHTMLOf(d, f), ph, rows)}</div>`;
   rtStyle();
+  const durNow = plMeet(k).min ? `${plMeet(k).min} minutes` : String(D.dur || '');
   // files and practice pages on the day print with Materials; the list shows them as a note
   const extraRes = (() => { const full = dpVal(b, s, 'res'), own = String(d.res || ''); return own.trim() ? (full.startsWith(own) ? full.slice(own.length).replace(/^\n/, '') : '') : full; })();
   const read = (root, print, go) => ({print, go, lists:typeof dpListsRead === 'function' ? dpListsRead(root) : null, f:Object.fromEntries($$('.dp-f', root).map(t => { if (!t.classList.contains('rt-ed')) return [t.dataset.f, {t:t.value}]; const o = {}; rtSaveTo(o, 'x', t); return [t.dataset.f, {t:o.x || '', H:o.xH}]; })),
@@ -85,7 +87,7 @@ async function dpDialog(s){
       <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
         ${F('Curricular Area <span class="help">(every day)</span>', `<input class="inp" id="dp-area" value="${esc(D.area || '')}">`)}
         ${F('Subject/Grade Level <span class="help">(every day)</span>', `<input class="inp" id="dp-grade" value="${esc(D.grade || '')}" placeholder="For example 10th Grade">`)}
-        ${F('Duration <span class="help">(every day)</span>', `<input class="inp" id="dp-dur" value="${esc(D.dur || '')}">`)}
+        ${F('Duration <span class="help">(this course, every day)</span>', `<input class="inp" id="dp-dur" value="${esc(durNow)}">`)}
         ${F('Your name <span class="help">(top of each page)</span>', `<input class="inp" id="dp-who" value="${esc(D.who || S.meta.me || '')}">`)}</div>
       ${rich('purpose', 'Purpose', 2, '')}${rich('rationale', 'Rationale', 2, '')}
       ${DP_SECS.map(([n, l, f]) => typeof dpListHTML === 'function' && DP_LISTS[f] ? dpListHTML(d, s, f, `${n} ${l}`, DP_SHARED[f] ? `same as ${DP_SHARED[f]} in the week` : '', f === 'res' && extraRes ? `Also printed with this section: ${esc(extraRes.split('\n').join(', '))}` : '') : rich(f, `${n} ${l}`, f === 'struct' ? 6 : 3, fill(f) || DP_HINT[f] || '')).join('')}
@@ -106,6 +108,9 @@ async function dpDialog(s){
     if (st.text) day.struct = st.text; else Reflect.deleteProperty(day, 'struct');
     if (st.ac.length) day.structAC = st.ac; else Reflect.deleteProperty(day, 'structAC'); }
   plDayDrop(b, s);
+  // a new Duration sets this course's class length (Settings → Class days and length)
+  if (r.D.dur !== durNow){ const n = +(String(r.D.dur).match(/\d+/) || [0])[0], P = plData(); if (n >= 10 && n <= 240){ if (!isObj(P.meet)) P.meet = {}; P.meet[k] = Object.assign({days:plMeet(k).days}, P.meet[k], {min:n}); } }
+  if (r.D.dur === durNow) Reflect.deleteProperty(r.D, 'dur');
   Object.assign(dpDefaults(), r.D);
   saveSoon(); if (S.ui.ws === 'plan') renderPlan();
   if (r.print) dpPrint(k, [s]); else if (r.go) dpDialog(r.go); else toast('Daily plan saved', 'success');

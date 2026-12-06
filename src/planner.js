@@ -42,7 +42,15 @@ const plCourseName = k => k === 'mine' ? 'My classes' : (typeof courseName === '
 function plCourse(){ const cs = plCourses(); if (!cs.includes(S.ui.planCourse)) S.ui.planCourse = (typeof homeCourse === 'function' && cs.includes(homeCourse())) ? homeCourse() : cs[0]; return S.ui.planCourse; }
 function plBook(k = plCourse()){ const P = plData(); if (!isObj(P.plans[k])) P.plans[k] = {}; const b = P.plans[k]; if (!isObj(b.days)) b.days = {}; if (!isObj(b.units)) b.units = {}; return b; }
 const plOff = s => plData().cal.off[s] || '';
-const plSchool = s => !plWeekend(s) && !plOff(s);
+/* Class days and length (Settings → Courses and classes, or Lesson plans → Set up): which weekdays each course meets
+   (0 = Monday … 4 = Friday) and how long a class runs, in plData().meet[course] = {days, min}. Unset: every weekday,
+   and the daily plan's Duration. The week shows only a course's class days, and "school days" (moving plans, the daily
+   plan's previous/next day, printing a range) count only them. */
+function plMeet(k = plCourse()){ const m = (plData().meet || {})[k] || {}; const days = Array.isArray(m.days) ? m.days.filter(i => i >= 0 && i <= 4).sort() : []; return {days:days.length ? days : [0, 1, 2, 3, 4], min:Math.max(0, Math.round(+m.min || 0))}; }
+const plDowI = s => (plDate(s).getDay() + 6) % 7;
+const plDowOf = s => PL_DOW[plDowI(s)];
+const plClassDay = (s, k = plCourse()) => !plWeekend(s) && !plOff(s) && plMeet(k).days.includes(plDowI(s));
+const plSchool = s => plClassDay(s);
 const PL_PRAC = ['res', 'hw']; // the rows a practice page can sit in
 const plPracOf = (d, f) => (d && Array.isArray(d[f + 'Prac']) ? d[f + 'Prac'] : []);
 // files shown as chips in a box (planfiles.js): d[<box> + 'Files'] = [{u, t}]
@@ -61,7 +69,7 @@ function plUnitOf(b, s){
 }
 const plUnitStd = (b, u) => u && b.units[u] ? String(b.units[u].std || '') : '';
 // School days from a to b, both included
-function plSchoolDays(a, b){ const out = []; for (let s = a; s <= b; s = plAdd(s, 1)) if (plSchool(s)) out.push(s); return out; }
+function plSchoolDays(a, b, k){ const out = []; for (let s = a; s <= b; s = plAdd(s, 1)) if (k ? plClassDay(s, k) : plSchool(s)) out.push(s); return out; }
 function plLastPlanned(){ let last = ''; Object.values(plData().plans).forEach(bk => Object.keys((bk && bk.days) || {}).forEach(s => { if (s > last) last = s; })); return last; }
 
 /* ---------- Drawing ---------- */
@@ -123,14 +131,14 @@ function renderPlan(){
   const root = $('#plan-root'); if (!root) return;
   plStyle();
   if (typeof plFilesMigrate === 'function') plFilesMigrate();
-  const P = plData(), k = plCourse(), b = plBook(k), mon = plWeek(), days = PL_DOW.map((_, i) => plAdd(mon, i)), today = plISO(new Date());
+  const P = plData(), k = plCourse(), b = plBook(k), mon = plWeek(), days = plMeet(k).days.map(i => plAdd(mon, i)), today = plISO(new Date());
   const cs = plCourses(), types = P.types;
   const unitsKnown = [...new Set([].concat(typeof courseUnits === 'function' && COURSES[k] ? courseUnits(k, S.meta) : [], Object.keys(b.units), Object.values(b.days).map(d => d && d.unit).filter(Boolean)))];
   const head = days.map((s, i) => {
     const off = plOff(s), d = b.days[s] || {};
-    if (off) return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${PL_DOW[i]} ${plMD(s)}</span></div></div>`;
-    return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${PL_DOW[i]} ${plMD(s)}</span>
-      <details class="menu menu-r"><summary class="btn sm" aria-haspopup="menu" aria-label="Options for ${PL_DOW[i]} ${plUS(s)}" title="Options for this day">⋯</summary><div class="menu-pop" role="menu">
+    if (off) return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${plDowOf(s)} ${plMD(s)}</span></div></div>`;
+    return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${plDowOf(s)} ${plMD(s)}</span>
+      <details class="menu menu-r"><summary class="btn sm" aria-haspopup="menu" aria-label="Options for ${plDowOf(s)} ${plUS(s)}" title="Options for this day">⋯</summary><div class="menu-pop" role="menu">
         <button role="menuitem" data-act="dp-open" data-d="${s}"><b>Daily lesson plan…</b><span class="help">This day in your daily template, to fill in and print</span></button>
         <button role="menuitem" data-act="ct-day" data-d="${s}"><b>Run the class timer</b><span class="help">This day’s lesson structure as a countdown for the board</span></button>
         <button role="menuitem" data-act="pl-bump" data-d="${s}"><b>Push plans forward a day</b><span class="help">This day and every later plan move one school day later</span></button>
@@ -141,7 +149,7 @@ function renderPlan(){
         <button role="menuitem" data-act="pl-copyday" data-d="${s}"><b>Copy this day to…</b><span class="help">Another day, or the same day in another course</span></button>
         <button role="menuitem" data-act="pl-clearday" data-d="${s}"><b>Clear this day</b></button>
       </div></details></div>
-      <select class="inp" data-pl-type="${s}" aria-label="Kind of day, ${PL_DOW[i]}"><option value="">Kind of day…</option>${types.map(t => `<option value="${esc(t.k)}"${d.type === t.k ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select>
+      <select class="inp" data-pl-type="${s}" aria-label="Kind of day, ${plDowOf(s)}"><option value="">Kind of day…</option>${types.map(t => `<option value="${esc(t.k)}"${d.type === t.k ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select>
       <button class="btn sm pl-mini" data-act="dp-open" data-d="${s}" title="This day in your daily lesson plan template">Daily plan</button></div>`;
   }).join('');
   const rows = PL_ROWS.map(([f, label]) => `<div class="pl-rh">${esc(label)}</div>` + days.map((s, i) => {
@@ -156,8 +164,8 @@ function renderPlan(){
     if (PL_PRAC.includes(f)) tools = plPracTools(d, s, f, label);
     if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
     if (typeof plFileChips === 'function') tools = plFileChips(d, s, f) + tools;
-    if (f !== 'unit') return `<div><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${PL_DOW[i]} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
-    return `<div><textarea class="pl-ta" rows="1" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${PL_DOW[i]} ${plUS(s)}"${ph ? ` placeholder="${esc(ph)}"` : ''}${f === 'unit' ? ' list="pl-units"' : ''}>${esc(v)}</textarea>${tools}</div>`;
+    if (f !== 'unit') return `<div><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
+    return `<div><textarea class="pl-ta" rows="1" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"${ph ? ` placeholder="${esc(ph)}"` : ''}${f === 'unit' ? ' list="pl-units"' : ''}>${esc(v)}</textarea>${tools}</div>`;
   }).join('')).join('');
   // a grid cell is left out under a no-school day: its one cell spans every row
   root.innerHTML = `<div class="pl-top"><h2>Lesson plans</h2>
@@ -167,7 +175,7 @@ function renderPlan(){
       <button class="btn sm" data-act="pl-week" data-n="0">This week</button><input type="date" class="inp" id="pl-goto" value="${mon}" aria-label="Go to a week" style="width:auto"></div></div>
   <datalist id="pl-units">${unitsKnown.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
   ${rtBar()}
-  <div class="pl-grid" role="group" aria-label="Plans for the week of ${plUS(mon)}"><div class="pl-rh">${esc(plCourseName(k))}</div>${head}${rows}</div>
+  <div class="pl-grid" style="grid-template-columns:130px repeat(${days.length},minmax(170px,1fr))" role="group" aria-label="Plans for the week of ${plUS(mon)}"><div class="pl-rh">${esc(plCourseName(k))}</div>${head}${rows}</div>
   <div class="pl-foot">
     <button class="btn primary" data-act="pl-print">Print this week</button>
     <button class="btn" data-act="pl-print-range">Print several weeks…</button>
@@ -182,6 +190,7 @@ function renderPlan(){
     <details class="menu menu-r pl-setup"><summary class="btn" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
       <button role="menuitem" data-act="pl-units"><b>Unit standards…</b><span class="help">The standards each unit covers</span></button>
       <button role="menuitem" data-act="pl-types"><b>Kinds of days…</b><span class="help">Lab, test, review and your own</span></button>
+      <button role="menuitem" data-act="pl-meet"><b>Class days and length…</b><span class="help">Which days each course meets, and for how long</span></button>
       <button role="menuitem" data-act="pl-cal"><b>School calendar…</b><span class="help">Days off, half days and the school year</span></button>
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
@@ -239,7 +248,7 @@ function plMakeOff(s, label, courses){
 
 /* ---------- Printing and copying ---------- */
 function plWeekTable(k, mon, links){
-  const b = plBook(k), days = PL_DOW.map((_, i) => plAdd(mon, i));
+  const b = plBook(k), days = plMeet(k).days.map(i => plAdd(mon, i));
   const cell = (s, f) => { const d = b.days[s] || {}; let v = String(d[f] || '');
     if (!v && f === 'unit') v = plUnitOf(b, s).u;
     if (!v && f === 'std') v = plUnitStd(b, plUnitOf(b, s).u);
@@ -255,7 +264,7 @@ function plWeekTable(k, mon, links){
     const extra = v.slice(own.length).replace(/^\n/, ''), h = (ownH || rtToHTML(own)) + (extra ? (own.trim() ? '<br>' : '') + (links ? plCellHTML(extra) : rtToHTML(extra)) : '');
     return [v, h]; };
   const cells = PL_ROWS.map(([f, label]) => [label].concat(days.map(s => plOff(s) ? [plOff(s), esc(plOff(s))] : cell(s, f))));
-  return {days, head:days.map((s, i) => `${PL_DOW[i]} ${plUS(s)}`), rows:cells.map(r => [r[0]].concat(r.slice(1).map(c => c[0]))), hrows:cells.map(r => [esc(r[0])].concat(r.slice(1).map(c => c[1])))};
+  return {days, head:days.map(s => `${plDowOf(s)} ${plUS(s)}`), rows:cells.map(r => [r[0]].concat(r.slice(1).map(c => c[0]))), hrows:cells.map(r => [esc(r[0])].concat(r.slice(1).map(c => c[1])))};
 }
 function plPrintHTML(k, mons){
   const who = S.meta.me ? ` · ${S.meta.me}` : '';
@@ -277,6 +286,32 @@ function plCellHTML(v){
 }
 
 /* ---------- Dialogs ---------- */
+const PL_DOW3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+function plMeetSummary(){
+  const cs = plCourses(), one = k => { const m = plMeet(k), d = m.days.length === 5 ? 'Every day' : m.days.map(i => PL_DOW3[i]).join(', '); return `${d}, ${m.min || (typeof dpPeriod === 'function' ? dpPeriod() : 50)} min`; };
+  return cs.length === 1 ? one(cs[0]) : cs.map(k => `${typeof courseName === 'function' && k !== 'mine' && typeof COURSES !== 'undefined' && COURSES[k] ? COURSES[k].short : plCourseName(k)}: ${one(k)}`).join(' · ');
+}
+async function plMeetDialog(){
+  const cs = plCourses(), P = plData(); if (!isObj(P.meet)) P.meet = {};
+  const def = (() => { const m = String(dpDefaults().dur || '').match(/\d+/); return m ? +m[0] : 50; })();
+  const row = k => { const m = plMeet(k); return `<div class="pl-meet" data-k="${esc(k)}"><b>${esc(plCourseName(k))}</b>
+    <span class="pl-meet-d" role="group" aria-label="Days ${esc(plCourseName(k))} meets">${PL_DOW3.map((d, i) => `<label><input type="checkbox" value="${i}"${m.days.includes(i) ? ' checked' : ''}> ${d}</label>`).join('')}</span>
+    <label class="pl-meet-m"><input class="inp" type="number" min="10" max="240" step="1" value="${m.min || def}" aria-label="Minutes per class"> min</label></div>`; };
+  const r = await modal({title:'Class days and length',
+    body:`<p class="help mt-0">Which weekdays each course meets and how long a class runs. The week in Lesson plans shows only those days, and the daily plan’s minutes bar uses the class length.</p>
+      <div class="grid gap-2">${cs.map(row).join('')}</div>
+      <style>.pl-meet{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}.pl-meet b{min-width:130px}.pl-meet-d{display:inline-flex;gap:10px;flex-wrap:wrap}.pl-meet-d label{display:inline-flex;gap:4px;align-items:center}.pl-meet-m{display:inline-flex;align-items:center;gap:6px}.pl-meet-m .inp{width:76px}</style>`,
+    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => {
+      const out = {}; for (const el of $$('.pl-meet', root)){ const days = $$('.pl-meet-d input:checked', el).map(x => +x.value), min = Math.round(+$('.pl-meet-m input', el).value || 0);
+        if (!days.length){ toast(`Pick at least one day for ${plCourseName(el.dataset.k)}`, 'error'); return false; }
+        if (min < 10 || min > 240){ toast('A class runs 10 to 240 minutes', 'error'); return false; }
+        out[el.dataset.k] = {days, min}; }
+      return out; }}]});
+  if (!r) return;
+  Object.entries(r).forEach(([k, m]) => { if (m.days.length === 5 && m.min === def) Reflect.deleteProperty(P.meet, k); else P.meet[k] = m; });
+  saveSoon(); if (S.ui.ws === 'plan') renderPlan();
+  toast('Class days saved', 'success');
+}
 async function plCalDialog(){
   const P = plData(), c = P.cal;
   const row = (s, l) => `<div class="pl-cal-row"><input type="date" class="inp pl-c-d" value="${esc(s || '')}" aria-label="Date"><input class="inp pl-c-l" value="${esc(l || '')}" placeholder="What it is, e.g. OFF (Labor Day) or PD Day" aria-label="What the day is"><button class="btn sm pl-c-x" type="button" aria-label="Remove this day">×</button></div>`;
@@ -370,8 +405,8 @@ async function plCopyDayDialog(s){
 const PL_COPY_ROWS = PL_ROWS.map(r => r[0]).concat(PL_DAY_EXTRA); // which boxes travel; practice pages go with Resources and Homework
 function plUnitRange(b, u){ const ds = Object.keys(b.days).filter(s => plSchool(s) && plUnitOf(b, s).u === u).sort(); return ds.length ? [ds[0], ds[ds.length - 1]] : null; }
 function plCopyPlans(o){
-  const from = plBook(o.from), to = plBook(o.to), src = plSchoolDays(o.a, o.b);
-  const dst = []; for (let t = o.start; dst.length < src.length; t = plAdd(t, 1)){ if (plSchool(t)) dst.push(t); if (t > plAdd(o.start, 800)) break; }
+  const from = plBook(o.from), to = plBook(o.to), src = plSchoolDays(o.a, o.b, o.from);
+  const dst = []; for (let t = o.start; dst.length < src.length; t = plAdd(t, 1)){ if (plClassDay(t, o.to)) dst.push(t); if (t > plAdd(o.start, 800)) break; }
   let n = 0, kept = 0;
   src.forEach((s, i) => { const t = dst[i]; if (!t) return; const d0 = from.days[s]; if (plEmpty(d0) && i) return;
     const d = clone(d0 || {}), out = to.days[t] ? clone(to.days[t]) : {};
@@ -612,6 +647,7 @@ Object.assign(ACT, {
   'pl-print':() => plPrint([plWeek()]),
   'pl-print-range':() => plPrintRange(),
   'pl-copyweek':() => plCopyWeek(),
+  'pl-meet':() => plMeetDialog(),
   'pl-copy':() => plCopyDialog(),
   'pl-cal':() => plCalDialog(),
   'pl-types':() => plTypesDialog(),

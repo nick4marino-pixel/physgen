@@ -67,7 +67,7 @@ function dpTimedText(d){
   if (!d || !(Array.isArray(d.steps) && d.steps.length || DP_AC.some(([f]) => Array.isArray(d[dpItemsKey(f)]) && d[dpItemsKey(f)].length))) return String((d && d.struct) || '');
   return DP_TIMED.flatMap(f => dpItemsOf(d, f).map(dpTimedLine)).join('\n');
 }
-const dpPeriod = () => { const m = String(dpDefaults().dur || '').match(/\d+/); return m ? +m[0] : 50; };
+const dpPeriod = () => { const c = typeof plMeet === 'function' ? plMeet().min : 0; if (c) return c; const m = String(dpDefaults().dur || '').match(/\d+/); return m ? +m[0] : 50; };
 function dpStepRow(x, f){
   const o = DP_LISTS[f] || DP_LISTS.struct, one = o.one || 'item';
   return `<div class="dp-step"><div class="dp-st-top">

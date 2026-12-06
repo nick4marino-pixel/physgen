@@ -28,6 +28,7 @@ function stVal(k){
   try {
     if (k === 'cloud') return CS.on ? (CS.err ? 'Not syncing' : 'On') : 'Off';
     if (k === 'courses'){ const m = myCourses(); return m.length ? m.map(c => COURSES[c].short).join(', ') : 'Not set'; }
+    if (k === 'classdays') return typeof plMeetSummary === 'function' ? plMeetSummary() : '';
     if (k === 'rosters'){ const n = (S.rosters || []).length; return n ? `${n} class${n === 1 ? '' : 'es'}` : 'None yet'; }
     if (k === 'theme') return window.__theme ? THEME_L[window.__theme()] : '';
     if (k === 'simple') return S.ui.simple ? 'On' : 'Off';
@@ -49,7 +50,8 @@ function stPages(){
       ['Colleagues', [['invite', 'Invite a colleague', 'Make a sign-in code for another teacher', 'open', () => stAct('invite'), 'colleague invite teacher code'],
         ['team', 'Team space', 'Tests your physics team shares', 'open', () => stAct('team'), 'team department shared']]]]},
     {k:'classes', name:'Courses and classes', sub:'Courses you teach, periods, rosters, student site', groups:[
-      ['', [['courses', 'Courses I teach', 'Your courses, the units each covers, and which periods take it', 'open', () => stAct('courses'), 'courses periods honors regular ap units levels']]],
+      ['', [['courses', 'Courses I teach', 'Your courses, the units each covers, and which periods take it', 'open', () => stAct('courses'), 'courses periods honors regular ap units levels'],
+        ['classdays', 'Class days and length', 'Which weekdays each course meets and how long a class runs, for lesson plans', 'open', () => stAct('pl-meet'), 'class days week schedule meets minutes period length duration block lesson plans']]],
       ['Students', [['rosters', 'Classes and rosters', 'Student names for grading and bubble sheets', 'open', () => stAct('rosters'), 'roster students names classes sis'],
         ['student-site', 'Student site', 'One class link per course: open topics, help, test windows', 'open', () => stAct('student-site'), 'student site class link classroom']]],
       ['Equation sheets', [['refsheet', 'Reference sheet for each course', 'The equations each course gets on tests and practice', 'open', () => courseRefDialog(), 'reference equation formula sheet']]]]},
