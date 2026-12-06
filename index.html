@@ -24284,7 +24284,7 @@ function homePlanHTML(){
     <div class="hm-pl-h"><b>${day} ${plMD(s)}</b>${myCourses().length > 1 ? `<span class="help">${esc(plCourseName(k))}</span>` : ''}${bits.length ? `<span class="hm-pl-t">${esc(bits.join(' · '))}</span>` : ''}${nextTxt ? `<span class="hm-pl-next">${esc(nextTxt)}</span>` : ''}</div>
     ${empty ? `<p class="help m-0">No plan for this day yet.</p>` : line('Objective', first(d.obj)) + line('Homework', first(d.hw))}
     ${unit && plTaught(unit) ? line('Taught so far', plTaught(unit).join(', ')) : ''}
-    <div class="hm-pl-a">${sw}${(typeof plPracOf === 'function' ? ['res', 'hw'] : []).flatMap(f => plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid); return rec ? `<button class="hm-pill" data-act="hm-plan-prac" data-k="${esc(k)}" data-d="${s}" data-f="${f}" data-i="${i}">${esc(plPracName(rec.title || p.t || 'Practice page'))}</button>` : ''; })).join('')}${urls.map(pill).join('')}${empty || typeof ctOpen !== 'function' ? '' : `<button class="hm-pill" data-act="hm-plan-class" data-k="${esc(k)}" data-d="${s}" title="The day’s lesson structure as a countdown, with its bell ringer, board problem, practice link and links one click away">Start class</button>`}<button class="hm-pill" data-act="hm-plan-open" data-k="${esc(k)}" data-d="${s}">${empty ? 'Plan it' : 'Open the plan'}</button></div></div>`;
+    <div class="hm-pl-a">${sw}${typeof plLinkPills === 'function' ? plLinkPills(k, s, d, 'hm-pill') : ''}${(typeof plPracOf === 'function' ? ['res', 'hw'] : []).flatMap(f => plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid); return rec ? `<button class="hm-pill" data-act="hm-plan-prac" data-k="${esc(k)}" data-d="${s}" data-f="${f}" data-i="${i}">${esc(plPracName(rec.title || p.t || 'Practice page'))}</button>` : ''; })).join('')}${urls.map(pill).join('')}${empty || typeof ctOpen !== 'function' ? '' : `<button class="hm-pill" data-act="hm-plan-class" data-k="${esc(k)}" data-d="${s}" title="The day’s lesson structure as a countdown, with its bell ringer, board problem, practice link and links one click away">Start class</button>`}<button class="hm-pill" data-act="hm-plan-open" data-k="${esc(k)}" data-d="${s}">${empty ? 'Plan it' : 'Open the plan'}</button></div></div>`;
 }
 // Taught so far: the topics of the unit your plans are in today that a day's Topic box has named, up to today. A topic counts when the
 // box holds its name or one part of it ("Kinetic energy" for "Kinetic energy and the work-energy theorem"). null when the plans don't say.
@@ -24600,7 +24600,7 @@ const plOff = s => plData().cal.off[s] || '';
 const plSchool = s => !plWeekend(s) && !plOff(s);
 const PL_PRAC = ['res', 'hw']; // the rows a practice page can sit in
 const plPracOf = (d, f) => (d && Array.isArray(d[f + 'Prac']) ? d[f + 'Prac'] : []);
-const plEmpty = d => !d || PL_FIELDS.every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length);
+const plEmpty = d => !d || PL_FIELDS.every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length) && !(Array.isArray(d.links) && d.links.length);
 // This week, or next week on a Saturday or Sunday (that's the week being planned)
 const plThisWeek = () => { const d = new Date(); return plMonday(plAdd(plISO(d), d.getDay() === 6 ? 2 : d.getDay() === 0 ? 1 : 0)); };
 function plWeek(){ if (!plDate(S.ui.planWeek)) S.ui.planWeek = plThisWeek(); return S.ui.planWeek; }
@@ -24691,6 +24691,7 @@ function renderPlan(){
     let tools = '';
     if (f === 'std') tools = `<div class="pl-tools"><button class="btn sm pl-mini" data-act="pl-std" data-d="${s}" title="Pick from the PA STEELS standards in EZA Physics">+ Standards</button></div>`;
     if (PL_PRAC.includes(f)) tools = plPracTools(d, s, f, label);
+    if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
     return `<div><textarea class="pl-ta" rows="1" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${PL_DOW[i]} ${plUS(s)}"${ph ? ` placeholder="${esc(ph)}"` : ''}${f === 'unit' ? ' list="pl-units"' : ''}>${esc(v)}</textarea>${tools}</div>`;
   }).join('')).join('');
   // a grid cell is left out under a no-school day: its one cell spans every row
@@ -24715,7 +24716,7 @@ function renderPlan(){
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>
-  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages.</p>`;
+  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day.</p>`;
   $$('.pl-ta', root).forEach(plGrow);
 }
 function plGrow(t){ t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
@@ -24774,6 +24775,7 @@ function plWeekTable(k, mon, links){
     // practice pages print by name; a copy for a sheet also carries each page's link
     if (PL_PRAC.includes(f)) plPracOf(d, f).forEach(p => { const rec = plPracRec(p.sid), ln = links && rec && rec.link ? '\n' + rec.link : '';
       v += (v.trim() ? '\n' : '') + plPracName((rec && rec.title) || p.t || 'Practice page') + ln; });
+    if (f === 'struct' && typeof plLinkName === 'function') plLinksOf(d).forEach(l => { v += (v.trim() ? '\n' : '') + plLinkName(l); });
     return v; };
   return {days, head:days.map((s, i) => `${PL_DOW[i]} ${plUS(s)}`), rows:PL_ROWS.map(([f, label]) => [label].concat(days.map(s => plOff(s) || cell(s, f))))};
 }
@@ -24901,6 +24903,7 @@ function plCopyPlans(o){
     o.rows.forEach(f => { const v = String(d[f] || ''); if (!v.trim()) return; if (o.mode === 'fill' && String(out[f] || '').trim()){ kept++; return; } out[f] = v; any = true;
       if (PL_PRAC.includes(f) && plPracOf(d, f).length && (o.mode !== 'fill' || !plPracOf(out, f).length)) out[f + 'Prac'] = clone(plPracOf(d, f)); });
     PL_PRAC.forEach(f => { if (o.rows.includes(f) && !String(d[f] || '').trim() && plPracOf(d, f).length && (o.mode !== 'fill' || !plPracOf(out, f).length)){ out[f + 'Prac'] = clone(plPracOf(d, f)); any = true; } });
+    if (o.rows.includes('struct') && Array.isArray(d.links) && d.links.length && (o.mode !== 'fill' || !(out.links || []).length)){ out.links = clone(d.links); any = true; }
     if (d.type && (o.mode !== 'fill' || !out.type)){ out.type = d.type; any = true; }
     if (any){ to.days[t] = out; n++; } });
   return {n, kept, last:dst[src.length - 1] || ''};
@@ -25147,6 +25150,89 @@ Object.assign(ACT, {
   'pl-clearday':async b => { const s = b.dataset.d; if (plEmpty(plBook().days[s])) return; if (!await confirmBox('Clear this day?', `Everything planned on ${plUS(s)} in ${plCourseName(plCourse())} will be removed.`, 'Clear', true)) return; delete plBook().days[s]; saveSoon(); renderPlan(); }
 });
 
+/* ---------- Plan days linked to a bell ringer, a review game or a test ----------
+   A day's Lesson structure box gets "+ Link": the teacher picks a bell ringer on a unit, one of their saved games, or a
+   test from their library. The links sit on the day as d.links = [{k:'bell'|'game'|'test', id, t}] (id is the unit for a
+   bell ringer). They show as chips on the plan, on Home's plan card, in the class timer's Today mode and on sub plans,
+   and they print by name. Nothing is made for the teacher: a link only points at something they already have. */
+const PL_LINK_K = {bell:'Bell ringer', game:'Game', test:'Test'};
+const plLinksOf = d => (d && Array.isArray(d.links) ? d.links : []);
+const plTestById = id => S.history.find(h => h.id === id && h.config) || null;
+// what a link points at now, or null when the game or test was deleted
+function plLinkRec(l){
+  if (!l) return null;
+  if (l.k === 'bell') return {name:l.id ? `Bell ringer: ${l.id}` : 'Bell ringer'};
+  if (l.k === 'game'){ const g = typeof gmById === 'function' ? gmById(l.id) : null; return g ? {name:`Game: ${g.name || 'Untitled game'}`, g} : null; }
+  if (l.k === 'test'){ const e = plTestById(l.id); return e ? {name:`Test: ${e.title || 'Untitled test'}`, e} : null; }
+  return null;
+}
+const plLinkName = l => { const r = plLinkRec(l); return r ? r.name : `${PL_LINK_K[l.k] || 'Link'}: ${l.t || 'deleted'}`; };
+function plLinkTools(d, s){
+  const chips = plLinksOf(d).map((l, i) => { const ok = !!plLinkRec(l);
+    return `<button class="pl-chip${ok ? '' : ' gone'}" data-act="pl-link-open" data-d="${s}" data-i="${i}" title="${esc(ok ? plLinkName(l) + ': open it or take it off' : plLinkName(l) + ' was deleted')}"><span>${esc(plLinkName(l))}</span></button>`; }).join('');
+  return `<div class="pl-tools">${chips}<button class="btn sm pl-mini" data-act="pl-link" data-d="${s}" aria-label="Link a bell ringer, game or test to ${plUS(s)}">+ Link</button></div>`;
+}
+function plLinkSet(b, s, list){ const d = b.days[s] || (b.days[s] = {}); if (list.length) d.links = list; else Reflect.deleteProperty(d, 'links'); plDayDrop(b, s); saveSoon(); renderPlan(); }
+const plGameUnits = g => [...new Set((g.cats || []).map(c => c.topic).filter(Boolean))];
+async function plLinkAdd(s){
+  const b = plBook(), d = b.days[s] || {}, have = plLinksOf(d), unit = (typeof homeBankUnit === 'function' && homeBankUnit(plUnitOf(b, s).u)) || '';
+  const units = typeof topicList === 'function' ? topicList(S.bank.filter(q => !q.retired)) : [];
+  const games = (typeof gmList === 'function' ? gmList() : []).slice().sort((a, x) => (plGameUnits(x).includes(unit) ? 1 : 0) - (plGameUnits(a).includes(unit) ? 1 : 0));
+  const tests = S.history.filter(e => e.config);
+  const hasL = (k, id) => have.some(l => l.k === k && l.id === id);
+  const bellU = (have.find(l => l.k === 'bell') || {}).id || unit;
+  const when = iso => { const x = new Date(iso); return isNaN(x) ? '' : x.toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}); };
+  const row = (k, id, title, sub) => `<label class="tog items-start" data-t="${esc(String(title).toLowerCase())}"><input type="checkbox" class="pl-ln-c" data-k="${k}" value="${esc(id)}"${hasL(k, id) ? ' checked' : ''}><span><b>${esc(title)}</b>${sub ? `<div class="help">${esc(sub)}</div>` : ''}</span></label>`;
+  const r = await modal({title:`Link to ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`, wide:true,
+    body:`<p class="help mt-0">Links show on this day, on Home and in the class timer, so the bell ringer, game or test is one click away in class. They also print by name.</p>
+      <fieldset class="grid gap-2 mb-3"><legend class="font-semibold">Bell ringer</legend>
+        <label class="tog"><input type="checkbox" id="pl-ln-bell"${have.some(l => l.k === 'bell') ? ' checked' : ''}><span>A bell ringer on</span></label>
+        <select class="inp" id="pl-ln-bu" aria-label="Bell ringer unit" style="max-width:22rem">${units.map(u => `<option${u === bellU ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select>
+        <span class="help">Fresh numbers each time, from that unit and the ones before it.</span></fieldset>
+      <input class="inp mb-2" id="pl-ln-q" placeholder="Search your games and tests" aria-label="Search your games and tests">
+      <fieldset class="mb-3"><legend class="font-semibold">Games</legend><div class="pl-pick" id="pl-ln-g">${games.length ? games.map(g => row('game', g.id, g.name || 'Untitled game', plGameUnits(g).join(', '))).join('') : '<p class="help m-0">No saved games yet. Make one in Games.</p>'}</div></fieldset>
+      <fieldset><legend class="font-semibold">Tests and quizzes</legend><div class="pl-pick" id="pl-ln-t">${tests.length ? tests.map(e => row('test', e.id, e.title || 'Untitled test', [e.className, e.date && when(e.date)].filter(Boolean).join(' · '))).join('') : '<p class="help m-0">No tests in your library yet.</p>'}</div></fieldset>`,
+    actions:[{label:'Cancel', value:null}, {label:'Use these', kind:'primary', run:root => ({
+      bell:$('#pl-ln-bell', root).checked ? $('#pl-ln-bu', root).value : null,
+      picks:$$('.pl-ln-c', root).filter(x => x.checked).map(x => ({k:x.dataset.k, id:x.value}))})}],
+    onOpen:root => { const q = $('#pl-ln-q', root); q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); $$('.pl-pick > label', root).forEach(l => { l.hidden = !!v && !l.dataset.t.includes(v); }); });
+      $('#pl-ln-bu', root).addEventListener('change', () => { $('#pl-ln-bell', root).checked = true; }); }});
+  if (!r) return;
+  // links already on the day keep their place; a deleted game or test stays until it is taken off
+  const keep = have.filter(l => l.k !== 'bell' && (r.picks.some(p => p.k === l.k && p.id === l.id) || !plLinkRec(l)));
+  const add = r.picks.filter(p => !have.some(l => l.k === p.k && l.id === p.id)).map(p => ({k:p.k, id:p.id, t:(plLinkRec(p) || {}).name ? plLinkRec(p).name.replace(/^[^:]+:\s*/, '') : ''}));
+  plLinkSet(b, s, (r.bell ? [{k:'bell', id:r.bell, t:r.bell}] : []).concat(keep, add));
+}
+// open what a link points at: a bell ringer dialog, the game (play or edit) or the test in the library
+async function plLinkGo(l, how){
+  const rec = plLinkRec(l); if (!rec) return false;
+  if (l.k === 'bell'){ bellDialog(l.id ? [l.id] : null); return true; }
+  if (l.k === 'game'){ if (how === 'play') gpOpen(rec.g); else { S.ui.gameId = l.id; saveSoon(); setWs('games'); } return true; }
+  if (l.k === 'test'){ setWs('lib'); ACT['lib-sel']({dataset:{id:l.id}}); return true; }
+  return false;
+}
+async function plLinkOpen(s, i){
+  const b = plBook(), l = plLinksOf(b.days[s])[i]; if (!l) return;
+  const drop = () => plLinkSet(b, s, plLinksOf(b.days[s]).filter((_, j) => j !== i));
+  if (!plLinkRec(l)){ if (await confirmBox(`${plLinkName(l)} was deleted`, 'It is no longer in EZA Physics. Take it off this day?', 'Take it off')) drop(); return; }
+  const acts = l.k === 'game' ? [{label:'Edit the game', value:'edit'}, {label:'Play it', kind:'primary', value:'play'}]
+    : l.k === 'test' ? [{label:'Open in the library', kind:'primary', value:'open'}] : [{label:'Show a bell ringer', kind:'primary', value:'open'}];
+  const r = await modal({title:plLinkName(l), body:`<p class="help mt-0">Linked to ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}.</p>`, actions:[{label:'Take it off this day', value:'drop'}].concat(acts)});
+  if (r === 'drop') drop(); else if (r) plLinkGo(l, r);
+}
+// Home's plan card and the class timer: one button per link
+function plLinkPills(k, s, d, cls){
+  return plLinksOf(d).map((l, i) => plLinkRec(l) ? `<button class="${cls}" data-act="pl-link-go" data-k="${esc(k)}" data-d="${s}" data-i="${i}">${esc(plLinkName(l))}</button>` : '').join('');
+}
+
+Object.assign(ACT, {
+  'pl-link':b => plLinkAdd(b.dataset.d),
+  'pl-link-open':b => plLinkOpen(b.dataset.d, +b.dataset.i),
+  'pl-link-go':b => { const k = b.dataset.k || plCourse(), l = plLinksOf(plBook(k).days[b.dataset.d])[+b.dataset.i]; if (!l) return;
+    if (typeof CTM !== 'undefined' && CTM && !CTM.mini && $('#ct-root')) ctMinimize();
+    plLinkGo(l, 'play'); },
+});
+
 /* ---------- Class timer: a day's lesson structure as a projector countdown ----------
    Reads the teacher's own Lesson structure lines ("QOD (5 min)", "Notes 15 min", "Practice - 20 minutes") and shows
    one big countdown per part, with the whole period as a bar along the bottom. A line with no minutes is an open part
@@ -25350,7 +25436,7 @@ async function ctOpen(s){
   const title = (s === today ? 'Today' : PL_DOW[(plDate(s).getDay() + 6) % 7] + ' ' + plMD(s)) + (name ? ' · ' + name : '');
   let text = ctDayText(s);
   const parts = ctParse(text);
-  const ctx = {s, d, unit:typeof homeBankUnit === 'function' ? homeBankUnit(plUnitOf(plBook(), s).u) : ''};
+  const ctx = {s, d, k:plCourse(), unit:typeof homeBankUnit === 'function' ? homeBankUnit(plUnitOf(plBook(), s).u) : ''};
   if (parts.some(p => p.sec)) return classTimer(parts, title, ctx);
   // nothing timed yet: let the teacher type the parts (this doesn't change the plan)
   const start = text.trim() || (plData().types.find(t => t.k === 'lesson') || PL_TYPES0[0]).struct;
@@ -25371,12 +25457,17 @@ const ctUrls = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return [..
 const ctPracs = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(f => plPracOf(d, f)).map(p => plPracRec(p.sid)).filter(Boolean) : []; };
 const ctHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 function ctLinksHTML(){
-  const us = ctUrls(), ps = ctPracs(); if (!us.length && !ps.length) return '';
-  return `<div class="ct-links">${ps.map((r, i) => `<button class="btn ct-link" data-ct="prac" data-i="${i}">${esc(plPracName(r.title || 'Practice page'))}</button>`).join('')}${us.map(u => `<button class="btn ct-link" data-ct="link" data-u="${esc(u)}" title="${esc(u)}">${esc(ctHost(u))}</button>`).join('')}</div>`;
+  const us = ctUrls(), ps = ctPracs(), nl = typeof plLinksOf === 'function' && CTM && CTM.ctx ? plLinksOf(CTM.ctx.d).length : 0; if (!us.length && !ps.length && !nl) return '';
+  const ls = typeof plLinkPills === 'function' && CTM && CTM.ctx ? plLinkPills(CTM.ctx.k || plCourse(), CTM.ctx.s, CTM.ctx.d, 'btn ct-link') : '';
+  return `<div class="ct-links">${ls}${ps.map((r, i) => `<button class="btn ct-link" data-ct="prac" data-i="${i}">${esc(plPracName(r.title || 'Practice page'))}</button>`).join('')}${us.map(u => `<button class="btn ct-link" data-ct="link" data-u="${esc(u)}" title="${esc(u)}">${esc(ctHost(u))}</button>`).join('')}</div>`;
 }
 function ctTool(name){
   const n = String(name || '').toLowerCase(), unit = CTM && CTM.ctx && CTM.ctx.unit, us = ctUrls(), ps = ctPracs();
   const away = f => () => { ctMinimize(); f(); };
+  const lk = typeof plLinksOf === 'function' ? plLinksOf((CTM && CTM.ctx && CTM.ctx.d) || {}).filter(l => plLinkRec(l)) : [], has = k => lk.find(l => l.k === k);
+  if (/\b(game|relay|race|jeopardy)\b/.test(n) || /^review\b(?!.*problem)/.test(n)) { const l = has('game'); if (l) return {label:'Play ' + plLinkRec(l).g.name, run:away(() => plLinkGo(l, 'play'))}; }
+  if (/\b(qod|question of the day|bell ?ringer|warm[- ]?up|do now|starter|entry)\b/.test(n) && has('bell')) return {label:'Show a bell ringer', run:away(() => bellDialog([has('bell').id]))};
+  if (/\b(test|quiz|exam|assessment)\b/.test(n) && has('test')) return {label:'Open ' + plLinkRec(has('test')).e.title, run:away(() => plLinkGo(has('test')))};
   if (/\b(qod|question of the day|bell ?ringer|warm[- ]?up|do now|starter|entry)\b/.test(n)) return {label:'Show a bell ringer', run:away(() => bellDialog(unit ? [unit] : null))};
   if (/\b(example|board problem|we do|guided|model)/.test(n)) return {label:'Show a board problem', run:away(() => boardOpen())};
   if (/\b(game|relay|race|jeopardy)\b/.test(n) || /^review\b(?!.*problem)/.test(n)) return {label:'Start a review game', run:away(() => ACT['gm-new']({dataset:unit ? {unit} : {}}))};
@@ -25441,7 +25532,7 @@ function spPageHTML(k, s, o){
     ? sec('Today', sub.emergency.trim() ? list(sub.emergency) : '<p>There is no plan for this day.</p>')
     : sec('Today', `<p>${[u && `<b>Unit:</b> ${esc(u)}`, d.topic && `<b>Topic:</b> ${esc(spLines(d.topic).join('; '))}`].filter(Boolean).join(' &nbsp;·&nbsp; ')}</p>${d.obj ? `<p><b>Objectives:</b></p>${list(d.obj)}` : ''}${o.std && std ? `<p class="sp-std"><b>Standards:</b> ${esc(spLines(std).join('; '))}</p>` : ''}`)
       + sec('What to do', structLs.length ? steps(structLs) : sub.emergency.trim() ? `<p>No steps are planned for this day. Use this activity:</p>${steps(spLines(sub.emergency))}` : '')
-      + sec('Materials and links', (d.res ? list(spNoUrls(d.res)) : '') + prac)
+      + sec('Materials and links', (d.res ? list(spNoUrls(d.res)) : '') + prac + (typeof plLinksOf === 'function' && plLinksOf(d).length ? list(plLinksOf(d).map(plLinkName).join('\n')) : ''))
       + sec('Homework', d.hw ? list(spNoUrls(d.hw)) : '');
   return `<article class="sp-page">
     <header class="sp-h"><div><div class="sp-k">Substitute plan</div><h1>${esc(plCourseName(k))}${pers.length ? ` · ${esc(pers.join(', '))}` : ''}</h1></div><div class="sp-d">${esc(day)}${S.meta.me ? `<br>${esc(S.meta.me)}` : ''}</div></header>
@@ -25493,6 +25584,7 @@ Object.assign(ACT, {'sp-print':b => subPlanDialog(b && b.dataset && b.dataset.d)
    EZA Physics sends nothing itself. IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Link a day to a bell ringer, game or test', x:'Lesson plans → + Link under Lesson structure. Linked items show on Home, in the class timer and on sub plans.'},
   {d:'2026-12-06', t:'Reteach day', x:'Grading → Item analysis → Plan a reteach day writes your weakest topics into a lesson plan, moving later plans a day if you want.'},
   {d:'2026-12-06', t:'Sub plans', x:'Lesson plans → Set up → Sub plans (or a day’s ⋯ menu) prints a page per course for a substitute from that day’s plan, with your standing notes, an emergency plan and attendance lists.'},
   {d:'2026-12-06', t:'Today mode', x:'The class timer gives each part its materials: a bell ringer for QOD, a board problem for the example, the practice link and your slides. Home → Start class opens it.'},

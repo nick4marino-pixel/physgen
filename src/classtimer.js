@@ -201,7 +201,7 @@ async function ctOpen(s){
   const title = (s === today ? 'Today' : PL_DOW[(plDate(s).getDay() + 6) % 7] + ' ' + plMD(s)) + (name ? ' · ' + name : '');
   let text = ctDayText(s);
   const parts = ctParse(text);
-  const ctx = {s, d, unit:typeof homeBankUnit === 'function' ? homeBankUnit(plUnitOf(plBook(), s).u) : ''};
+  const ctx = {s, d, k:plCourse(), unit:typeof homeBankUnit === 'function' ? homeBankUnit(plUnitOf(plBook(), s).u) : ''};
   if (parts.some(p => p.sec)) return classTimer(parts, title, ctx);
   // nothing timed yet: let the teacher type the parts (this doesn't change the plan)
   const start = text.trim() || (plData().types.find(t => t.k === 'lesson') || PL_TYPES0[0]).struct;
@@ -222,12 +222,17 @@ const ctUrls = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return [..
 const ctPracs = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(f => plPracOf(d, f)).map(p => plPracRec(p.sid)).filter(Boolean) : []; };
 const ctHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
 function ctLinksHTML(){
-  const us = ctUrls(), ps = ctPracs(); if (!us.length && !ps.length) return '';
-  return `<div class="ct-links">${ps.map((r, i) => `<button class="btn ct-link" data-ct="prac" data-i="${i}">${esc(plPracName(r.title || 'Practice page'))}</button>`).join('')}${us.map(u => `<button class="btn ct-link" data-ct="link" data-u="${esc(u)}" title="${esc(u)}">${esc(ctHost(u))}</button>`).join('')}</div>`;
+  const us = ctUrls(), ps = ctPracs(), nl = typeof plLinksOf === 'function' && CTM && CTM.ctx ? plLinksOf(CTM.ctx.d).length : 0; if (!us.length && !ps.length && !nl) return '';
+  const ls = typeof plLinkPills === 'function' && CTM && CTM.ctx ? plLinkPills(CTM.ctx.k || plCourse(), CTM.ctx.s, CTM.ctx.d, 'btn ct-link') : '';
+  return `<div class="ct-links">${ls}${ps.map((r, i) => `<button class="btn ct-link" data-ct="prac" data-i="${i}">${esc(plPracName(r.title || 'Practice page'))}</button>`).join('')}${us.map(u => `<button class="btn ct-link" data-ct="link" data-u="${esc(u)}" title="${esc(u)}">${esc(ctHost(u))}</button>`).join('')}</div>`;
 }
 function ctTool(name){
   const n = String(name || '').toLowerCase(), unit = CTM && CTM.ctx && CTM.ctx.unit, us = ctUrls(), ps = ctPracs();
   const away = f => () => { ctMinimize(); f(); };
+  const lk = typeof plLinksOf === 'function' ? plLinksOf((CTM && CTM.ctx && CTM.ctx.d) || {}).filter(l => plLinkRec(l)) : [], has = k => lk.find(l => l.k === k);
+  if (/\b(game|relay|race|jeopardy)\b/.test(n) || /^review\b(?!.*problem)/.test(n)) { const l = has('game'); if (l) return {label:'Play ' + plLinkRec(l).g.name, run:away(() => plLinkGo(l, 'play'))}; }
+  if (/\b(qod|question of the day|bell ?ringer|warm[- ]?up|do now|starter|entry)\b/.test(n) && has('bell')) return {label:'Show a bell ringer', run:away(() => bellDialog([has('bell').id]))};
+  if (/\b(test|quiz|exam|assessment)\b/.test(n) && has('test')) return {label:'Open ' + plLinkRec(has('test')).e.title, run:away(() => plLinkGo(has('test')))};
   if (/\b(qod|question of the day|bell ?ringer|warm[- ]?up|do now|starter|entry)\b/.test(n)) return {label:'Show a bell ringer', run:away(() => bellDialog(unit ? [unit] : null))};
   if (/\b(example|board problem|we do|guided|model)/.test(n)) return {label:'Show a board problem', run:away(() => boardOpen())};
   if (/\b(game|relay|race|jeopardy)\b/.test(n) || /^review\b(?!.*problem)/.test(n)) return {label:'Start a review game', run:away(() => ACT['gm-new']({dataset:unit ? {unit} : {}}))};
