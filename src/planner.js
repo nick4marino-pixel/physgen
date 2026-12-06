@@ -85,6 +85,8 @@ function plStyle(){
 .pl-ta{display:block;width:100%;border:0;resize:none;padding:6px 8px;font:13px/1.35 Inter,system-ui,sans-serif;background:transparent;color:inherit;min-height:34px;overflow:hidden}
 .pl-ta:focus{outline:2px solid var(--accent,#0071e3);outline-offset:-2px;background:#fff}
 .pl-ta::placeholder{color:#8a93a3}
+.pl-ta.rt-ed{min-height:34px;line-height:1.4}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}
+.pl-top + datalist + .rtb{margin-bottom:8px;top:var(--hdr-h,0px)}
 .pl-off{background:repeating-linear-gradient(135deg,#f5f6f8 0 8px,#eceef2 8px 16px);color:#5b6475;font-weight:600;font-size:13px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .pl-today{box-shadow:inset 0 3px 0 var(--accent,#0071e3)}
 .pl-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
@@ -113,7 +115,7 @@ a.pl-ufile{border-style:dashed}
 #print-root .pl-print th,#print-root .pl-print td{border:1px solid #000;padding:3px 4px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}
 #print-root .pl-print thead th{background:#e6e6e6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #print-root .pl-print tbody th{width:13%;text-align:left;background:#f2f2f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-#print-root .pl-print ul,#print-root .pl-print ol{margin:0;padding-left:12px}#print-root .pl-print ul{list-style:disc}#print-root .pl-print ol{list-style:decimal}
+#print-root .pl-print ul,#print-root .pl-print ol{margin:0;padding-left:12px}#print-root .pl-print td.rt-rich{white-space:normal}#print-root .pl-print h3{font-size:10pt;margin:0}#print-root .pl-print h4{font-size:9pt;margin:0}#print-root .pl-print blockquote{margin:0 0 0 10px}#print-root .pl-print ul{list-style:disc}#print-root .pl-print ol{list-style:decimal}
 #print-root .pl-print td.off{text-align:center;vertical-align:middle;font-weight:700;color:#333}`;
   document.head.appendChild(st);
 }
@@ -154,6 +156,7 @@ function renderPlan(){
     if (PL_PRAC.includes(f)) tools = plPracTools(d, s, f, label);
     if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
     if (typeof plFileChips === 'function') tools = plFileChips(d, s, f) + tools;
+    if (f !== 'unit') return `<div><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${PL_DOW[i]} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
     return `<div><textarea class="pl-ta" rows="1" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${PL_DOW[i]} ${plUS(s)}"${ph ? ` placeholder="${esc(ph)}"` : ''}${f === 'unit' ? ' list="pl-units"' : ''}>${esc(v)}</textarea>${tools}</div>`;
   }).join('')).join('');
   // a grid cell is left out under a no-school day: its one cell spans every row
@@ -163,6 +166,7 @@ function renderPlan(){
     <div class="pl-weeknav"><button class="btn sm" data-act="pl-week" data-n="-1" aria-label="Previous week">‹</button><b>Week of ${plUS(mon)}</b><button class="btn sm" data-act="pl-week" data-n="1" aria-label="Next week">›</button>
       <button class="btn sm" data-act="pl-week" data-n="0">This week</button><input type="date" class="inp" id="pl-goto" value="${mon}" aria-label="Go to a week" style="width:auto"></div></div>
   <datalist id="pl-units">${unitsKnown.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
+  ${rtBar()}
   <div class="pl-grid" role="group" aria-label="Plans for the week of ${plUS(mon)}"><div class="pl-rh">${esc(plCourseName(k))}</div>${head}${rows}</div>
   <div class="pl-foot">
     <button class="btn primary" data-act="pl-print">Print this week</button>
@@ -181,17 +185,18 @@ function renderPlan(){
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>
-  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it. Check “Every day of the unit” in + File for a file like a textbook chapter, and use <b>Reuse</b> or <b>Whole unit</b> under Standards to avoid retyping them.</p>`;
+  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Format text with the toolbar above the week (fonts, sizes, colors, highlight, lists, alignment and more). Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it. Check “Every day of the unit” in + File for a file like a textbook chapter, and use <b>Reuse</b> or <b>Whole unit</b> under Standards to avoid retyping them.</p>`;
+  $$('.pl-ta.rt-ed', root).forEach(rtBind);
   $$('.pl-ta', root).forEach(plGrow);
 }
-function plGrow(t){ t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
+function plGrow(t){ if (t.isContentEditable) return; t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
 
 /* ---------- Editing ---------- */
 let plSaveT = 0;
 document.addEventListener('input', e => {
   const t = e.target; if (!t || !t.dataset || !t.dataset.plD) return;
   const b = plBook(), s = t.dataset.plD, f = t.dataset.plF;
-  const d = b.days[s] || (b.days[s] = {}); d[f] = t.value; if (plEmpty(d)) delete b.days[s];
+  const d = b.days[s] || (b.days[s] = {}); if (t.isContentEditable) rtSaveTo(d, f, t); else d[f] = t.value; if (plEmpty(d)) delete b.days[s];
   plGrow(t); clearTimeout(plSaveT); plSaveT = setTimeout(() => { saveSoon(); plRefreshPlaceholders(); }, 400);
 });
 // the unit carried into later days and the unit standards shown in their boxes follow a change to a unit
@@ -237,6 +242,7 @@ function plWeekTable(k, mon, links){
   const cell = (s, f) => { const d = b.days[s] || {}; let v = String(d[f] || '');
     if (!v && f === 'unit') v = plUnitOf(b, s).u;
     if (!v && f === 'std') v = plUnitStd(b, plUnitOf(b, s).u);
+    const own = v, ownH = rtHOf(d, f);
     // practice pages print by name; a copy for a sheet also carries each page's link
     if (PL_PRAC.includes(f)) plPracOf(d, f).forEach(p => { const rec = plPracRec(p.sid), ln = links && rec && rec.link ? '\n' + rec.link : '';
       v += (v.trim() ? '\n' : '') + plPracName((rec && rec.title) || p.t || 'Practice page') + ln; });
@@ -244,13 +250,16 @@ function plWeekTable(k, mon, links){
     // files print by name; a copy for a sheet also carries each link
     const fl = f === 'res' && typeof plUnitFilesOn === 'function' ? plUnitFilesOn(b, s).filter(x => !plFilesOf(d, f).some(y => y.u === x.u)).concat(plFilesOf(d, f)) : plFilesOf(d, f);
     if (typeof plFileName === 'function') fl.forEach(x => { v += (v.trim() ? '\n' : '') + plFileName(x) + (links ? '\n' + x.u : ''); });
-    return v; };
-  return {days, head:days.map((s, i) => `${PL_DOW[i]} ${plUS(s)}`), rows:PL_ROWS.map(([f, label]) => [label].concat(days.map(s => plOff(s) || cell(s, f))))};
+    // the box's own formatting, then what the planner adds (practice pages, links, files) as plain lines
+    const extra = v.slice(own.length).replace(/^\n/, ''), h = (ownH || rtToHTML(own)) + (extra ? (own.trim() ? '<br>' : '') + (links ? plCellHTML(extra) : rtToHTML(extra)) : '');
+    return [v, h]; };
+  const cells = PL_ROWS.map(([f, label]) => [label].concat(days.map(s => plOff(s) ? [plOff(s), esc(plOff(s))] : cell(s, f))));
+  return {days, head:days.map((s, i) => `${PL_DOW[i]} ${plUS(s)}`), rows:cells.map(r => [r[0]].concat(r.slice(1).map(c => c[0]))), hrows:cells.map(r => [esc(r[0])].concat(r.slice(1).map(c => c[1])))};
 }
 function plPrintHTML(k, mons){
   const who = S.meta.me ? ` · ${S.meta.me}` : '';
   return mons.map(mon => { const t = plWeekTable(k, mon);
-    return `<div class="pl-print"><h1>${esc(plCourseName(k))} lesson plans · Week of ${plUS(mon)}${esc(who)}</h1><table><thead><tr><th style="width:13%"></th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, j) => `<tr><th>${esc(r[0])}</th>${r.slice(1).map((v, i) => plOff(t.days[i]) ? (j ? '' : `<td class="off" rowspan="${t.rows.length}">${esc(v)}</td>`) : `<td>${rtToHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }).join('');
+    return `<div class="pl-print"><h1>${esc(plCourseName(k))} lesson plans · Week of ${plUS(mon)}${esc(who)}</h1><table><thead><tr><th style="width:13%"></th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, j) => `<tr><th>${esc(r[0])}</th>${r.slice(1).map((v, i) => plOff(t.days[i]) ? (j ? '' : `<td class="off" rowspan="${t.rows.length}">${esc(v)}</td>`) : `<td class="rt-rich">${t.hrows[j][i + 1]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }).join('');
 }
 function plPrint(mons){
   plStyle();
@@ -269,7 +278,8 @@ async function plCopyWeek(){
   const t = plWeekTable(plCourse(), plWeek(), true);
   const all = [[''].concat(t.head)].concat(t.rows);
   const tsv = all.map(r => r.map(rtPlain).map(v => /[\t\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join('\t')).join('\n');
-  const html = `<table>${all.map((r, i) => `<tr>${r.map(v => `<${i ? 'td' : 'th'}>${plCellHTML(v)}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
+  const hall = [[''].concat(t.head).map(esc)].concat(t.hrows);
+  const html = `<table>${hall.map((r, i) => `<tr>${r.map(v => `<${i ? 'td' : 'th'}>${v}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
   try { await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html], {type:'text/html'}), 'text/plain':new Blob([tsv], {type:'text/plain'})})]); toast('Week copied. Paste it into your sheet.', 'success'); }
   catch { const ok = await copyText(tsv); toast(ok ? 'Week copied. Paste it into your sheet.' : 'Copy failed here.', ok ? 'success' : 'error'); }
 }
@@ -377,7 +387,7 @@ function plCopyPlans(o){
     if (i === 0 && o.rows.includes('unit') && !String(d.unit || '').trim()){ const u = plUnitOf(from, s).u; if (u) d.unit = u; }
     if (plEmpty(d)) return;
     let any = false;
-    o.rows.forEach(f => { const v = String(d[f] || ''); if (!v.trim()) return; if (o.mode === 'fill' && String(out[f] || '').trim()){ kept++; return; } out[f] = v; any = true;
+    o.rows.forEach(f => { const v = String(d[f] || ''); if (!v.trim()) return; if (o.mode === 'fill' && String(out[f] || '').trim()){ kept++; return; } out[f] = v; any = true; if (d[f + 'H']) out[f + 'H'] = clone(d[f + 'H']); else Reflect.deleteProperty(out, f + 'H');
       if (PL_PRAC.includes(f) && plPracOf(d, f).length && (o.mode !== 'fill' || !plPracOf(out, f).length)) out[f + 'Prac'] = clone(plPracOf(d, f)); });
     PL_PRAC.forEach(f => { if (o.rows.includes(f) && !String(d[f] || '').trim() && plPracOf(d, f).length && (o.mode !== 'fill' || !plPracOf(out, f).length)){ out[f + 'Prac'] = clone(plPracOf(d, f)); any = true; } });
     o.rows.forEach(f => { if (plFilesOf(d, f).length && (o.mode !== 'fill' || !plFilesOf(out, f).length)){ out[f + 'Files'] = clone(plFilesOf(d, f)); any = true; } });

@@ -28,7 +28,9 @@ function dpVal(b, s, f){
   return '';
 }
 function dpPageHTML(k, s){
-  const b = plBook(k), D = dpDefaults(), v = f => rtInline(dpVal(b, s, f)).replace(/\n/g, '<br>'), vb = f => rtToHTML(dpVal(b, s, f));
+  const b = plBook(k), D = dpDefaults(), v = f => rtInline(dpVal(b, s, f)).replace(/\n/g, '<br>'), vb = f => { const d = b.days[s] || {}, h = rtHOf(d, f); if (!h) return rtToHTML(dpVal(b, s, f));
+    // the box's own formatting, then the files and pages the planner adds to Resources
+    const full = dpVal(b, s, f), own = String(d[f] || ''), extra = full.startsWith(own) ? full.slice(own.length).replace(/^\n/, '') : ''; return h + (extra ? '<br>' + rtToHTML(extra) : ''); };
   return `<article class="dp-page">
     <div class="dp-top"><b>${esc(D.who || S.meta.me || '')}</b><span>${esc(plCourseName(k))} · ${esc(dpDayName(s))}</span></div>
     <h2>1.0 Details:</h2><div class="dp-det">${DP_DETAILS.map(([f, l]) => `<p><b>${esc(l)}:</b> ${v(f)}</p>`).join('')}</div>
@@ -40,7 +42,7 @@ const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;bre
 .dp-top{text-align:center;margin-bottom:12px}.dp-top b{display:block;font-size:12pt}.dp-top span{font-size:9pt;color:#333}
 .dp-page h2{font-size:11.5pt;font-weight:700;margin:14px 0 4px}
 .dp-det{margin-left:.3in}.dp-det p{margin:2px 0}
-.dp-b{margin-left:.3in;overflow-wrap:anywhere;min-height:.35in}
+.dp-b{margin-left:.3in;overflow-wrap:anywhere;min-height:.35in}.dp-b h3{font-size:12.5pt;margin:2px 0}.dp-b h4{font-size:11.5pt;margin:2px 0}.dp-b blockquote{margin:0 0 0 .3in}.dp-b a{color:inherit}
 .dp-b ul,.dp-b ol{margin:2px 0;padding-left:.3in}.dp-b ul{list-style:disc}.dp-b ol{list-style:decimal}.dp-b li{margin:1px 0}`;
 function dpPrint(k, days){
   if (!days.length){ toast('No school days to print', 'error'); return; }
@@ -55,13 +57,14 @@ async function dpDialog(s){
   const box = (f, label, rows, ph) => `<label class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}</span><textarea class="inp dp-f" data-f="${f}" rows="${rows}"${ph ? ` placeholder="${esc(ph)}"` : ''}>${esc(d[f] || '')}</textarea></label>`;
   const fill = f => String(d[f] || '').trim() ? '' : dpVal(b, s, f); // what is filled in shows as gray text
   // every box but the name edits formatting (richtext.js); the week grid shows it as **bold**, *italics*, __underline__ and - lists
-  const rich = (f, label, rows, ph) => `<div class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}</span>${rtEditor(f, d[f] || '', ph, rows)}</div>`;
+  const rich = (f, label, rows, ph) => `<div class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}</span>${rtEditor(f, rtHTMLOf(d, f), ph, rows)}</div>`;
   rtStyle();
-  const read = (root, print) => ({print, f:Object.fromEntries($$('.dp-f', root).map(t => [t.dataset.f, t.classList.contains('rt-ed') ? rtFromHTML(t) : t.value])),
+  const read = (root, print) => ({print, f:Object.fromEntries($$('.dp-f', root).map(t => { if (!t.classList.contains('rt-ed')) return [t.dataset.f, {t:t.value}]; const o = {}; rtSaveTo(o, 'x', t); return [t.dataset.f, {t:o.x || '', H:o.xH}]; })),
     D:{area:$('#dp-area', root).value.trim(), grade:$('#dp-grade', root).value.trim(), dur:$('#dp-dur', root).value.trim(), who:$('#dp-who', root).value.trim()}});
   const r = await modal({title:`Daily lesson plan, ${dpDayName(s)}`, wide:true,
     body:`<div class="grid gap-2">
-      <p class="help m-0">Your daily template. Boxes marked “same as” are the week grid’s boxes. Gray text is filled in for you and prints unless you type over it. Select text and use the buttons (or Ctrl+B, Ctrl+I, Ctrl+U) for bold, italics, underline and lists.</p>
+      <p class="help m-0">Your daily template. Boxes marked “same as” are the week grid’s boxes. Gray text is filled in for you and prints unless you type over it. Select text in any box and use the toolbar for fonts, sizes, colors, highlight, lists, alignment and links (Ctrl+B, Ctrl+I, Ctrl+U work too).</p>
+      ${rtBar()}
       <h4 class="m-0">1.0 Details</h4>
       ${box('name', 'Name', 1, fill('name') || 'The lesson’s name (the topic if blank)')}
       <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
@@ -75,7 +78,7 @@ async function dpDialog(s){
     actions:[{label:'Cancel', value:null}, {label:'Save and print', run:root => read(root, true)}, {label:'Save', kind:'primary', run:root => read(root, false)}]});
   if (!r) return;
   const day = b.days[s] || (b.days[s] = {});
-  Object.entries(r.f).forEach(([f, v]) => { if (String(v).trim()) day[f] = v; else Reflect.deleteProperty(day, f); });
+  Object.entries(r.f).forEach(([f, v]) => { if (String(v.t).trim()) day[f] = v.t; else Reflect.deleteProperty(day, f); if (v.H) day[f + 'H'] = v.H; else Reflect.deleteProperty(day, f + 'H'); });
   plDayDrop(b, s);
   Object.assign(dpDefaults(), r.D);
   saveSoon(); if (S.ui.ws === 'plan') renderPlan();

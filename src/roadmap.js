@@ -238,7 +238,7 @@ function homePlanHTML(){
   const h = homePlan(); if (!h) return '';
   const {k, s, d, unit, next} = h, now = plISO(new Date());
   const day = s === now ? 'Today' : s === plAdd(now, 1) ? 'Tomorrow' : PL_DOW[(plDate(s).getDay() + 6) % 7];
-  const empty = plEmpty(d), first = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
+  const empty = plEmpty(d), first = t => String(t || '').split('\n').map(x => (typeof rtLine === 'function' ? rtLine(x) : x).trim()).filter(Boolean)[0] || '';
   // links in Resources and Homework become pills that open in a new tab
   // files show by name with their icon, like the chips in the planner
   const files = typeof plDayFiles === 'function' ? plDayFiles(d, undefined, plBook(k), s) : [];

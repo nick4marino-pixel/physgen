@@ -102,12 +102,12 @@ function plPasteParts(dt){
   return plSplitFiles(txt, false);
 }
 document.addEventListener('paste', e => {
-  const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-ta') || !e.clipboardData) return;
+  const t = e.target && e.target.closest ? e.target.closest('.pl-ta') : null; if (!t || !e.clipboardData) return;
   const p = plPasteParts(e.clipboardData); if (!p.files.length) return;
   e.preventDefault();
   const s = t.dataset.plD, f = t.dataset.plF;
-  if (p.text){ t.setRangeText(p.text, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input', {bubbles:true})); }
-  const b = plBook(), d = b.days[s] || (b.days[s] = {}); d[f] = t.value; // the text first, so the day is not dropped as empty
+  if (p.text){ if (t.isContentEditable) document.execCommand('insertText', false, p.text); else t.setRangeText(p.text, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input', {bubbles:true})); }
+  const b = plBook(), d = b.days[s] || (b.days[s] = {}); if (t.isContentEditable) rtSaveTo(d, f, t); else d[f] = t.value; // the text first, so the day is not dropped as empty
   const n = plFilesAdd(s, f, p.files);
   renderPlan(); const again = $(`.pl-ta[data-pl-d="${s}"][data-pl-f="${f}"]`); if (again) again.focus();
   const unnamed = p.files.filter(x => !x.t).length;

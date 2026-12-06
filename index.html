@@ -24290,7 +24290,7 @@ function homePlanHTML(){
   const h = homePlan(); if (!h) return '';
   const {k, s, d, unit, next} = h, now = plISO(new Date());
   const day = s === now ? 'Today' : s === plAdd(now, 1) ? 'Tomorrow' : PL_DOW[(plDate(s).getDay() + 6) % 7];
-  const empty = plEmpty(d), first = t => String(t || '').split('\n').map(x => x.trim()).filter(Boolean)[0] || '';
+  const empty = plEmpty(d), first = t => String(t || '').split('\n').map(x => (typeof rtLine === 'function' ? rtLine(x) : x).trim()).filter(Boolean)[0] || '';
   // links in Resources and Homework become pills that open in a new tab
   // files show by name with their icon, like the chips in the planner
   const files = typeof plDayFiles === 'function' ? plDayFiles(d, undefined, plBook(k), s) : [];
@@ -24661,6 +24661,8 @@ function plStyle(){
 .pl-ta{display:block;width:100%;border:0;resize:none;padding:6px 8px;font:13px/1.35 Inter,system-ui,sans-serif;background:transparent;color:inherit;min-height:34px;overflow:hidden}
 .pl-ta:focus{outline:2px solid var(--accent,#0071e3);outline-offset:-2px;background:#fff}
 .pl-ta::placeholder{color:#8a93a3}
+.pl-ta.rt-ed{min-height:34px;line-height:1.4}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}
+.pl-top + datalist + .rtb{margin-bottom:8px;top:var(--hdr-h,0px)}
 .pl-off{background:repeating-linear-gradient(135deg,#f5f6f8 0 8px,#eceef2 8px 16px);color:#5b6475;font-weight:600;font-size:13px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .pl-today{box-shadow:inset 0 3px 0 var(--accent,#0071e3)}
 .pl-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
@@ -24689,7 +24691,7 @@ a.pl-ufile{border-style:dashed}
 #print-root .pl-print th,#print-root .pl-print td{border:1px solid #000;padding:3px 4px;vertical-align:top;white-space:pre-wrap;overflow-wrap:anywhere}
 #print-root .pl-print thead th{background:#e6e6e6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #print-root .pl-print tbody th{width:13%;text-align:left;background:#f2f2f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-#print-root .pl-print ul,#print-root .pl-print ol{margin:0;padding-left:12px}#print-root .pl-print ul{list-style:disc}#print-root .pl-print ol{list-style:decimal}
+#print-root .pl-print ul,#print-root .pl-print ol{margin:0;padding-left:12px}#print-root .pl-print td.rt-rich{white-space:normal}#print-root .pl-print h3{font-size:10pt;margin:0}#print-root .pl-print h4{font-size:9pt;margin:0}#print-root .pl-print blockquote{margin:0 0 0 10px}#print-root .pl-print ul{list-style:disc}#print-root .pl-print ol{list-style:decimal}
 #print-root .pl-print td.off{text-align:center;vertical-align:middle;font-weight:700;color:#333}`;
   document.head.appendChild(st);
 }
@@ -24730,6 +24732,7 @@ function renderPlan(){
     if (PL_PRAC.includes(f)) tools = plPracTools(d, s, f, label);
     if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
     if (typeof plFileChips === 'function') tools = plFileChips(d, s, f) + tools;
+    if (f !== 'unit') return `<div><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${PL_DOW[i]} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
     return `<div><textarea class="pl-ta" rows="1" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${PL_DOW[i]} ${plUS(s)}"${ph ? ` placeholder="${esc(ph)}"` : ''}${f === 'unit' ? ' list="pl-units"' : ''}>${esc(v)}</textarea>${tools}</div>`;
   }).join('')).join('');
   // a grid cell is left out under a no-school day: its one cell spans every row
@@ -24739,6 +24742,7 @@ function renderPlan(){
     <div class="pl-weeknav"><button class="btn sm" data-act="pl-week" data-n="-1" aria-label="Previous week">‹</button><b>Week of ${plUS(mon)}</b><button class="btn sm" data-act="pl-week" data-n="1" aria-label="Next week">›</button>
       <button class="btn sm" data-act="pl-week" data-n="0">This week</button><input type="date" class="inp" id="pl-goto" value="${mon}" aria-label="Go to a week" style="width:auto"></div></div>
   <datalist id="pl-units">${unitsKnown.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
+  ${rtBar()}
   <div class="pl-grid" role="group" aria-label="Plans for the week of ${plUS(mon)}"><div class="pl-rh">${esc(plCourseName(k))}</div>${head}${rows}</div>
   <div class="pl-foot">
     <button class="btn primary" data-act="pl-print">Print this week</button>
@@ -24757,17 +24761,18 @@ function renderPlan(){
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>
-  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it. Check “Every day of the unit” in + File for a file like a textbook chapter, and use <b>Reuse</b> or <b>Whole unit</b> under Standards to avoid retyping them.</p>`;
+  <p class="pl-hint">Type straight into the boxes; plans save as you go. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Format text with the toolbar above the week (fonts, sizes, colors, highlight, lists, alignment and more). Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it. Check “Every day of the unit” in + File for a file like a textbook chapter, and use <b>Reuse</b> or <b>Whole unit</b> under Standards to avoid retyping them.</p>`;
+  $$('.pl-ta.rt-ed', root).forEach(rtBind);
   $$('.pl-ta', root).forEach(plGrow);
 }
-function plGrow(t){ t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
+function plGrow(t){ if (t.isContentEditable) return; t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
 
 /* ---------- Editing ---------- */
 let plSaveT = 0;
 document.addEventListener('input', e => {
   const t = e.target; if (!t || !t.dataset || !t.dataset.plD) return;
   const b = plBook(), s = t.dataset.plD, f = t.dataset.plF;
-  const d = b.days[s] || (b.days[s] = {}); d[f] = t.value; if (plEmpty(d)) delete b.days[s];
+  const d = b.days[s] || (b.days[s] = {}); if (t.isContentEditable) rtSaveTo(d, f, t); else d[f] = t.value; if (plEmpty(d)) delete b.days[s];
   plGrow(t); clearTimeout(plSaveT); plSaveT = setTimeout(() => { saveSoon(); plRefreshPlaceholders(); }, 400);
 });
 // the unit carried into later days and the unit standards shown in their boxes follow a change to a unit
@@ -24813,6 +24818,7 @@ function plWeekTable(k, mon, links){
   const cell = (s, f) => { const d = b.days[s] || {}; let v = String(d[f] || '');
     if (!v && f === 'unit') v = plUnitOf(b, s).u;
     if (!v && f === 'std') v = plUnitStd(b, plUnitOf(b, s).u);
+    const own = v, ownH = rtHOf(d, f);
     // practice pages print by name; a copy for a sheet also carries each page's link
     if (PL_PRAC.includes(f)) plPracOf(d, f).forEach(p => { const rec = plPracRec(p.sid), ln = links && rec && rec.link ? '\n' + rec.link : '';
       v += (v.trim() ? '\n' : '') + plPracName((rec && rec.title) || p.t || 'Practice page') + ln; });
@@ -24820,13 +24826,16 @@ function plWeekTable(k, mon, links){
     // files print by name; a copy for a sheet also carries each link
     const fl = f === 'res' && typeof plUnitFilesOn === 'function' ? plUnitFilesOn(b, s).filter(x => !plFilesOf(d, f).some(y => y.u === x.u)).concat(plFilesOf(d, f)) : plFilesOf(d, f);
     if (typeof plFileName === 'function') fl.forEach(x => { v += (v.trim() ? '\n' : '') + plFileName(x) + (links ? '\n' + x.u : ''); });
-    return v; };
-  return {days, head:days.map((s, i) => `${PL_DOW[i]} ${plUS(s)}`), rows:PL_ROWS.map(([f, label]) => [label].concat(days.map(s => plOff(s) || cell(s, f))))};
+    // the box's own formatting, then what the planner adds (practice pages, links, files) as plain lines
+    const extra = v.slice(own.length).replace(/^\n/, ''), h = (ownH || rtToHTML(own)) + (extra ? (own.trim() ? '<br>' : '') + (links ? plCellHTML(extra) : rtToHTML(extra)) : '');
+    return [v, h]; };
+  const cells = PL_ROWS.map(([f, label]) => [label].concat(days.map(s => plOff(s) ? [plOff(s), esc(plOff(s))] : cell(s, f))));
+  return {days, head:days.map((s, i) => `${PL_DOW[i]} ${plUS(s)}`), rows:cells.map(r => [r[0]].concat(r.slice(1).map(c => c[0]))), hrows:cells.map(r => [esc(r[0])].concat(r.slice(1).map(c => c[1])))};
 }
 function plPrintHTML(k, mons){
   const who = S.meta.me ? ` · ${S.meta.me}` : '';
   return mons.map(mon => { const t = plWeekTable(k, mon);
-    return `<div class="pl-print"><h1>${esc(plCourseName(k))} lesson plans · Week of ${plUS(mon)}${esc(who)}</h1><table><thead><tr><th style="width:13%"></th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, j) => `<tr><th>${esc(r[0])}</th>${r.slice(1).map((v, i) => plOff(t.days[i]) ? (j ? '' : `<td class="off" rowspan="${t.rows.length}">${esc(v)}</td>`) : `<td>${rtToHTML(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }).join('');
+    return `<div class="pl-print"><h1>${esc(plCourseName(k))} lesson plans · Week of ${plUS(mon)}${esc(who)}</h1><table><thead><tr><th style="width:13%"></th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, j) => `<tr><th>${esc(r[0])}</th>${r.slice(1).map((v, i) => plOff(t.days[i]) ? (j ? '' : `<td class="off" rowspan="${t.rows.length}">${esc(v)}</td>`) : `<td class="rt-rich">${t.hrows[j][i + 1]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }).join('');
 }
 function plPrint(mons){
   plStyle();
@@ -24845,7 +24854,8 @@ async function plCopyWeek(){
   const t = plWeekTable(plCourse(), plWeek(), true);
   const all = [[''].concat(t.head)].concat(t.rows);
   const tsv = all.map(r => r.map(rtPlain).map(v => /[\t\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join('\t')).join('\n');
-  const html = `<table>${all.map((r, i) => `<tr>${r.map(v => `<${i ? 'td' : 'th'}>${plCellHTML(v)}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
+  const hall = [[''].concat(t.head).map(esc)].concat(t.hrows);
+  const html = `<table>${hall.map((r, i) => `<tr>${r.map(v => `<${i ? 'td' : 'th'}>${v}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
   try { await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html], {type:'text/html'}), 'text/plain':new Blob([tsv], {type:'text/plain'})})]); toast('Week copied. Paste it into your sheet.', 'success'); }
   catch { const ok = await copyText(tsv); toast(ok ? 'Week copied. Paste it into your sheet.' : 'Copy failed here.', ok ? 'success' : 'error'); }
 }
@@ -24953,7 +24963,7 @@ function plCopyPlans(o){
     if (i === 0 && o.rows.includes('unit') && !String(d.unit || '').trim()){ const u = plUnitOf(from, s).u; if (u) d.unit = u; }
     if (plEmpty(d)) return;
     let any = false;
-    o.rows.forEach(f => { const v = String(d[f] || ''); if (!v.trim()) return; if (o.mode === 'fill' && String(out[f] || '').trim()){ kept++; return; } out[f] = v; any = true;
+    o.rows.forEach(f => { const v = String(d[f] || ''); if (!v.trim()) return; if (o.mode === 'fill' && String(out[f] || '').trim()){ kept++; return; } out[f] = v; any = true; if (d[f + 'H']) out[f + 'H'] = clone(d[f + 'H']); else Reflect.deleteProperty(out, f + 'H');
       if (PL_PRAC.includes(f) && plPracOf(d, f).length && (o.mode !== 'fill' || !plPracOf(out, f).length)) out[f + 'Prac'] = clone(plPracOf(d, f)); });
     PL_PRAC.forEach(f => { if (o.rows.includes(f) && !String(d[f] || '').trim() && plPracOf(d, f).length && (o.mode !== 'fill' || !plPracOf(out, f).length)){ out[f + 'Prac'] = clone(plPracOf(d, f)); any = true; } });
     o.rows.forEach(f => { if (plFilesOf(d, f).length && (o.mode !== 'fill' || !plFilesOf(out, f).length)){ out[f + 'Files'] = clone(plFilesOf(d, f)); any = true; } });
@@ -25688,7 +25698,7 @@ function ctKey(e){
 
 // The parts a day starts with: its own Lesson structure, else its kind of day's structure
 function ctDayText(s){
-  const d = plBook().days[s] || {}; if (String(d.struct || '').trim()) return d.struct;
+  const d = plBook().days[s] || {}; if (String(d.struct || '').trim()) return typeof rtLine === 'function' ? String(d.struct).split('\n').map(rtLine).join('\n') : d.struct;
   const ty = plData().types.find(t => t.k === d.type); return ty ? ty.struct || '' : '';
 }
 async function ctOpen(s){
@@ -25900,44 +25910,149 @@ function rtFromHTML(node){
   if (cur) nl();
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\s+$/, '');
 }
-// The editor: a toolbar and a box that edits the formatting directly
-const RT_TOOLS = [['bold', '<b>B</b>', 'Bold (Ctrl+B)'], ['italic', '<i>I</i>', 'Italics (Ctrl+I)'], ['underline', '<u>U</u>', 'Underline (Ctrl+U)'],
-  ['insertUnorderedList', '• List', 'Bulleted list'], ['insertOrderedList', '1. List', 'Numbered list'], ['removeFormat', 'Clear', 'Take the formatting off the selected text']];
-function rtEditor(f, text, ph, rows){
-  return `<div class="rt-wrap"><div class="rt-bar" role="toolbar" aria-label="Formatting">${RT_TOOLS.map(([c, l, t]) => `<button type="button" class="rt-b" data-rt="${c}" title="${t}" aria-label="${t}">${l}</button>`).join('')}</div>
-    <div class="inp rt-ed dp-f dp-rt${String(text || '').trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-f="${f}" data-ph="${esc(ph || '')}" style="min-height:${1.5 * rows + .8}em">${rtToHTML(text)}</div></div>`;
+/* ---------- The editors: the week grid's boxes and the daily plan's boxes ----------
+   Each box keeps two things: its text with marks (d[f], which everything else reads: Home, sub plans, the class timer,
+   standards, copying to a sheet) and, when it has formatting the marks can't hold, its formatted HTML in d[f + 'H'] =
+   {h, t}. The HTML is used only while t still matches the text, so a change made elsewhere (a standards pick, an import)
+   wins over old formatting. One toolbar serves every box on the screen: it acts on the box last typed in. */
+const RT_TAGS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SUB', 'SUP', 'UL', 'OL', 'LI', 'BR', 'DIV', 'P', 'SPAN', 'FONT', 'A', 'H3', 'H4', 'BLOCKQUOTE']);
+const RT_DROP = new Set(['STYLE', 'SCRIPT', 'META', 'TITLE', 'LINK', 'IMG', 'SVG', 'IFRAME', 'OBJECT', 'VIDEO', 'AUDIO', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'NOSCRIPT', 'TEMPLATE']);
+const RT_STY = ['color', 'background-color', 'font-family', 'font-size', 'font-weight', 'font-style', 'text-decoration-line', 'text-align', 'margin-left', 'padding-left', 'vertical-align'];
+// keep only formatting: allowed tags and styles, safe links. A paste also drops fonts and sizes (the planner's own look wins)
+function rtClean(html, paste){
+  const doc = new DOMParser().parseFromString(`<div>${String(html || '')}</div>`, 'text/html'), top = doc.body.firstElementChild;
+  if (!top) return '';
+  const unwrap = el => { el.replaceWith(...el.childNodes); };
+  const fix = el => {
+    [...el.children].forEach(fix);
+    if (el === top) return;
+    let tag = el.tagName;
+    if (RT_DROP.has(tag)){ el.remove(); return; }
+    if (/^H[12]$/.test(tag) || /^H[56]$/.test(tag)){ const h = doc.createElement(/^H[12]$/.test(tag) ? 'h3' : 'h4'); h.append(...el.childNodes); el.replaceWith(h); el = h; tag = h.tagName; }
+    if (!RT_TAGS.has(tag)){ if (/^(TR|TABLE|TBODY|SECTION|ARTICLE|HEADER|FOOTER)$/.test(tag)){ const dv = doc.createElement('div'); dv.append(...el.childNodes); el.replaceWith(dv); } else unwrap(el); return; }
+    const keep = {};
+    RT_STY.forEach(p => { const v = el.style.getPropertyValue(p); if (v && !/^(inherit|initial|unset|revert)$/.test(v)) keep[p] = v; });
+    const td = el.style.getPropertyValue('text-decoration'); if (!keep['text-decoration-line'] && /underline|line-through/.test(td)) keep['text-decoration-line'] = td.match(/underline|line-through/g).join(' ');
+    if (paste){ Reflect.deleteProperty(keep, 'font-family'); Reflect.deleteProperty(keep, 'font-size'); Reflect.deleteProperty(keep, 'margin-left'); Reflect.deleteProperty(keep, 'padding-left');
+      if (/^(#000000|#000|black|rgb\(0, 0, 0\))$/i.test(keep.color || '')) Reflect.deleteProperty(keep, 'color');
+      if (/^(transparent|#ffffff|#fff|white|rgb\(255, 255, 255\)|rgba\(0, 0, 0, 0\))$/i.test(keep['background-color'] || '')) Reflect.deleteProperty(keep, 'background-color');
+      if (/^(normal|400)$/.test(keep['font-weight'] || '')) Reflect.deleteProperty(keep, 'font-weight');
+      if (keep['font-style'] === 'normal') Reflect.deleteProperty(keep, 'font-style');
+      if (/^(left|start)$/.test(keep['text-align'] || '')) Reflect.deleteProperty(keep, 'text-align');
+      if (/^(baseline)$/.test(keep['vertical-align'] || '')) Reflect.deleteProperty(keep, 'vertical-align'); }
+    // Google Docs wraps a whole copy in <b style="font-weight:normal">
+    if ((tag === 'B' || tag === 'STRONG') && /normal|[1-5]00/.test(el.style.fontWeight || '')){ unwrap(el); return; }
+    const href = tag === 'A' ? el.getAttribute('href') || '' : '', font = tag === 'FONT' ? {color:el.getAttribute('color'), face:paste ? null : el.getAttribute('face'), size:paste ? null : el.getAttribute('size')} : null;
+    [...el.attributes].forEach(a => el.removeAttribute(a.name));
+    const css = Object.entries(keep).map(([p, v]) => `${p}:${v}`).join(';'); if (css) el.setAttribute('style', css);
+    if (tag === 'A'){ if (/^(https?:|mailto:)/i.test(href)){ el.setAttribute('href', href); el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener'); } else { unwrap(el); return; } }
+    if (font) Object.entries(font).forEach(([k2, v]) => { if (v && /^[#\w\s,'-]{1,60}$/.test(v)) el.setAttribute(k2, v); });
+    if ((tag === 'SPAN' || tag === 'FONT') && !el.attributes.length) unwrap(el);
+  };
+  fix(top);
+  return top.innerHTML.replace(/(<br>)+$/, '').trim();
 }
-const RT_CSS = `.rt-wrap{display:grid;gap:3px}.rt-bar{display:flex;flex-wrap:wrap;gap:3px}
-.rt-b{min-width:30px;height:26px;padding:0 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel,#fff);color:inherit;font:inherit;font-size:12.5px;cursor:pointer}
-.rt-b:hover{border-color:var(--accent,#0071e3)}.rt-b.on{background:var(--soft,#eef2f7);border-color:var(--accent,#0071e3)}
+// a box's formatted HTML: its own when still current, otherwise its text with marks
+const rtHOf = (d, f) => { const H = d && d[f + 'H']; return H && H.h && H.t === String(d[f] || '') ? H.h : ''; };
+const rtHTMLOf = (d, f) => rtHOf(d, f) || rtToHTML(d && d[f]);
+// save an editor into a day: the text with marks, plus the formatted HTML when the marks lose something
+function rtSaveTo(d, f, ed){
+  const t = rtFromHTML(ed), h = rtClean(ed.innerHTML);
+  if (String(t).trim()) d[f] = t; else Reflect.deleteProperty(d, f);
+  if (String(t).trim() && h && h !== rtToHTML(t)) d[f + 'H'] = {h, t}; else Reflect.deleteProperty(d, f + 'H');
+}
+// a grid box behaves like the textarea it replaced: .value is its text with marks, .placeholder its gray text
+function rtBind(el){
+  if (el.__rt) return; el.__rt = 1;
+  Object.defineProperty(el, 'value', {configurable:true, get(){ return rtFromHTML(this); }, set(v){ this.innerHTML = rtToHTML(v); this.classList.toggle('rt-empty', rtIsEmpty(this)); }});
+  Object.defineProperty(el, 'placeholder', {configurable:true, get(){ return this.dataset.ph || ''; }, set(v){ this.dataset.ph = v || ''; }});
+}
+const RT_FONTS = [['', 'Font'], ['Arial', 'Arial'], ['Calibri', 'Calibri'], ['Georgia', 'Georgia'], ['Times New Roman', 'Times New Roman'], ['Verdana', 'Verdana'], ['Courier New', 'Courier New'], ['Comic Sans MS', 'Comic Sans MS']];
+const RT_SIZES = [['', 'Size'], ['1', 'Tiny'], ['2', 'Small'], ['3', 'Normal'], ['4', 'Large'], ['5', 'Larger'], ['6', 'Huge']];
+const RT_BTNS = [['bold', '<b>B</b>', 'Bold (Ctrl+B)'], ['italic', '<i>I</i>', 'Italics (Ctrl+I)'], ['underline', '<u>U</u>', 'Underline (Ctrl+U)'], ['strikeThrough', '<s>S</s>', 'Strikethrough'],
+  ['subscript', 'x<sub>2</sub>', 'Subscript'], ['superscript', 'x<sup>2</sup>', 'Superscript'], '|',
+  ['justifyLeft', '⯇≡', 'Align left'], ['justifyCenter', '≡', 'Center'], ['justifyRight', '≡⯈', 'Align right'], '|',
+  ['insertUnorderedList', '• List', 'Bulleted list'], ['insertOrderedList', '1. List', 'Numbered list'], ['outdent', '⇤', 'Decrease indent'], ['indent', '⇥', 'Increase indent'], '|',
+  ['link', 'Link', 'Link the selected text'], ['removeFormat', 'Clear', 'Take the formatting off the selected text']];
+function rtBar(){
+  rtStyle();
+  const sel = (cmd, list, t) => `<select class="rtb-s" data-rtb="${cmd}" title="${t}" aria-label="${t}">${list.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('')}</select>`;
+  return `<div class="rtb" role="toolbar" aria-label="Text formatting">
+    ${sel('formatBlock', [['div', 'Normal text'], ['h3', 'Heading'], ['h4', 'Subheading']], 'Paragraph style')}${sel('fontName', RT_FONTS, 'Font')}${sel('fontSize', RT_SIZES, 'Text size')}<span class="rtb-sep"></span>
+    ${RT_BTNS.slice(0, 6).map(rtBtn).join('')}<span class="rtb-sep"></span>
+    <label class="rtb-c" title="Text color"><span style="border-bottom:3px solid #c00000">A</span><input type="color" data-rtb="foreColor" value="#c00000" aria-label="Text color"></label>
+    <label class="rtb-c" title="Highlight"><span style="background:#fff59d;padding:0 3px">ab</span><input type="color" data-rtb="hiliteColor" value="#fff59d" aria-label="Highlight color"></label><span class="rtb-sep"></span>
+    ${RT_BTNS.slice(7).map(x => x === '|' ? '<span class="rtb-sep"></span>' : rtBtn(x)).join('')}
+    <span class="rtb-link" hidden><input class="inp" placeholder="https://…" aria-label="Link address"><button type="button" class="rtb-b rtb-go">Add link</button></span>
+    <span class="rtb-hint">Select text in a box, then pick formatting.</span></div>`;
+}
+const rtBtn = ([c, l, t]) => `<button type="button" class="rtb-b" data-rtb="${c}" title="${t}" aria-label="${t}">${l}</button>`;
+// the editor for the daily plan's boxes (the toolbar sits once at the top of the dialog)
+function rtEditor(f, html, ph, rows){
+  return `<div class="inp rt-ed dp-f dp-rt${String(html || '').replace(/<br>/g, '').trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-f="${f}" data-ph="${esc(ph || '')}" style="min-height:${1.5 * rows + .8}em">${html || ''}</div>`;
+}
+const RT_CSS = `.rtb{display:flex;flex-wrap:wrap;align-items:center;gap:3px;padding:5px 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel,#fff);position:sticky;top:0;z-index:5}
+.rtb-b,.rtb-s{height:28px;min-width:30px;padding:0 7px;border:1px solid var(--line);border-radius:6px;background:var(--panel,#fff);color:inherit;font:inherit;font-size:12.5px;cursor:pointer}
+.rtb-s{padding:0 4px;max-width:140px}.rtb-b:hover,.rtb-s:hover,.rtb-c:hover{border-color:var(--accent,#0071e3)}.rtb-b.on{background:var(--soft,#eef2f7);border-color:var(--accent,#0071e3)}
+.rtb-c{position:relative;display:inline-flex;align-items:center;justify-content:center;height:28px;min-width:32px;border:1px solid var(--line);border-radius:6px;cursor:pointer;font-weight:700;font-size:13px}
+.rtb-c input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.rtb-sep{width:1px;height:20px;background:var(--line);margin:0 3px}.rtb-link{display:inline-flex;gap:4px}.rtb-link .inp{height:28px;width:220px;font-size:12.5px}
+.rtb-hint{font-size:11.5px;color:#5b6475;margin-left:4px}
 .rt-ed{white-space:normal;overflow-wrap:anywhere;line-height:1.5;cursor:text;height:auto}
-.rt-ed ul,.rt-ed ol{margin:2px 0;padding-left:22px}.rt-ed ul{list-style:disc}.rt-ed ol{list-style:decimal}
+.rt-ed ul,.rt-ed ol,.rt-rich ul,.rt-rich ol{margin:2px 0;padding-left:22px}.rt-ed ul,.rt-rich ul{list-style:disc}.rt-ed ol,.rt-rich ol{list-style:decimal}
+.rt-ed h3,.rt-rich h3{font-size:1.4em;font-weight:700;margin:2px 0}.rt-ed h4,.rt-rich h4{font-size:1.2em;font-weight:700;margin:2px 0}
+.rt-ed blockquote,.rt-rich blockquote{margin:0 0 0 24px}.rt-ed a,.rt-rich a{color:inherit;text-decoration:underline}
 .rt-ed.rt-empty::before{content:attr(data-ph);color:#8a93a3;white-space:pre-wrap;pointer-events:none}`;
 function rtStyle(){ if ($('#rt-style')) return; const st = document.createElement('style'); st.id = 'rt-style'; st.textContent = RT_CSS; document.head.appendChild(st); }
 const rtIsEmpty = el => !el.textContent.trim() && !el.querySelector('li');
-// the toolbar keeps the selection (mousedown), and its buttons light up for the formatting under the cursor
-document.addEventListener('mousedown', e => { const b = e.target.closest && e.target.closest('.rt-b'); if (b) e.preventDefault(); });
-document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('.rt-b'); if (!b) return;
-  const ed = $('.rt-ed', b.closest('.rt-wrap')); if (!ed) return;
-  if (document.activeElement !== ed) ed.focus();
-  document.execCommand('styleWithCSS', false, false);
-  document.execCommand(b.dataset.rt, false, null);
-  if (b.dataset.rt === 'removeFormat'){ document.execCommand('unlink', false, null); }
-  ed.classList.toggle('rt-empty', rtIsEmpty(ed)); rtMarkBar(ed);
+// the box and selection the toolbar acts on
+let RT_LAST = null;
+document.addEventListener('selectionchange', () => {
+  const sel = getSelection(); if (!sel || !sel.rangeCount) return;
+  const n = sel.anchorNode, el = n && (n.nodeType === 1 ? n : n.parentElement), ed = el && el.closest('.rt-ed');
+  if (ed){ RT_LAST = {ed, r:sel.getRangeAt(0).cloneRange()}; rtMarkBars(); }
 });
-function rtMarkBar(ed){ const bar = ed && $('.rt-bar', ed.closest('.rt-wrap')); if (!bar) return;
-  $$('.rt-b', bar).forEach(b => { let on = false; try { on = ['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList'].includes(b.dataset.rt) && document.queryCommandState(b.dataset.rt); } catch {} b.classList.toggle('on', on); }); }
-document.addEventListener('selectionchange', () => { const a = document.activeElement; if (a && a.classList && a.classList.contains('rt-ed')) rtMarkBar(a); });
-document.addEventListener('input', e => { const t = e.target; if (t.classList && t.classList.contains('rt-ed')) t.classList.toggle('rt-empty', rtIsEmpty(t)); });
-// a paste keeps bold, italics, underline and lists (from Google Docs too) and drops fonts, colors and sizes
+function rtBack(){
+  if (!RT_LAST || !RT_LAST.ed.isConnected) return null;
+  const ed = RT_LAST.ed; ed.focus(); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(RT_LAST.r); return ed;
+}
+function rtDo(cmd, val){
+  const ed = rtBack(); if (!ed){ toast('Click into a box first, then pick formatting.', ''); return; }
+  document.execCommand('styleWithCSS', false, !['bold', 'italic', 'underline'].includes(cmd));
+  document.execCommand(cmd, false, val == null ? null : val);
+  if (cmd === 'removeFormat'){ document.execCommand('unlink', false, null); document.execCommand('formatBlock', false, 'div'); }
+  if (cmd === 'createLink') $$('a[href]', ed).forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
+  ed.classList.toggle('rt-empty', rtIsEmpty(ed));
+  ed.dispatchEvent(new Event('input', {bubbles:true}));
+  const s = getSelection(); if (s.rangeCount) RT_LAST = {ed, r:s.getRangeAt(0).cloneRange()};
+  rtMarkBars();
+}
+function rtMarkBars(){
+  $$('.rtb .rtb-b[data-rtb]').forEach(b => { let on = false; try { on = ['bold', 'italic', 'underline', 'strikeThrough', 'subscript', 'superscript', 'insertUnorderedList', 'insertOrderedList'].includes(b.dataset.rtb) && document.queryCommandState(b.dataset.rtb); } catch {} b.classList.toggle('on', on); });
+}
+// toolbar buttons keep the box's selection (mousedown), selects and colors put it back first
+document.addEventListener('mousedown', e => { const b = e.target.closest && e.target.closest('.rtb-b'); if (b && !b.classList.contains('rtb-go')) e.preventDefault(); });
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.rtb-b'); if (!b) return;
+  const bar = b.closest('.rtb'), box = $('.rtb-link', bar);
+  if (b.classList.contains('rtb-go')){ const u = $('input', box).value.trim(); box.hidden = true; if (!u) return; rtDo('createLink', /^(https?:|mailto:)/i.test(u) ? u : 'https://' + u); return; }
+  if (b.dataset.rtb === 'link'){ box.hidden = !box.hidden; if (!box.hidden){ const i = $('input', box); i.value = ''; i.focus(); } return; }
+  rtDo(b.dataset.rtb);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('.rtb-link')){ e.preventDefault(); $('.rtb-go', e.target.closest('.rtb-link')).click(); } });
+document.addEventListener('change', e => { const s = e.target; if (!s.classList || !s.classList.contains('rtb-s') || !s.value) return; rtDo(s.dataset.rtb, s.value); s.selectedIndex = 0; });
+document.addEventListener('input', e => {
+  const t = e.target; if (!t.classList) return;
+  if (t.closest && t.closest('.rtb-c')){ rtDo(t.dataset.rtb, t.value); t.closest('.rtb-c').firstElementChild.style[t.dataset.rtb === 'foreColor' ? 'borderBottomColor' : 'background'] = t.value; return; }
+  if (t.classList.contains('rt-ed')) t.classList.toggle('rt-empty', rtIsEmpty(t));
+});
+// a paste keeps its formatting (Google Docs too) but not its fonts and sizes. Links pasted into a plan box become file chips (planfiles.js)
 document.addEventListener('paste', e => {
   const t = e.target.closest && e.target.closest('.rt-ed'); if (!t || !e.clipboardData) return;
+  if (t.dataset.plD && typeof plPasteParts === 'function' && plPasteParts(e.clipboardData).files.length) return;
   e.preventDefault();
   const html = e.clipboardData.getData('text/html'), txt = e.clipboardData.getData('text/plain');
-  let md = txt;
-  if (html){ const doc = new DOMParser().parseFromString(html, 'text/html'); $$('style,script,meta,title', doc).forEach(x => x.remove()); md = rtFromHTML(doc.body); }
-  document.execCommand('insertHTML', false, rtToHTML(md));
+  document.execCommand('insertHTML', false, html ? rtClean(html, true) : rtToHTML(txt));
   t.classList.toggle('rt-empty', rtIsEmpty(t));
 });
 
@@ -25971,7 +26086,9 @@ function dpVal(b, s, f){
   return '';
 }
 function dpPageHTML(k, s){
-  const b = plBook(k), D = dpDefaults(), v = f => rtInline(dpVal(b, s, f)).replace(/\n/g, '<br>'), vb = f => rtToHTML(dpVal(b, s, f));
+  const b = plBook(k), D = dpDefaults(), v = f => rtInline(dpVal(b, s, f)).replace(/\n/g, '<br>'), vb = f => { const d = b.days[s] || {}, h = rtHOf(d, f); if (!h) return rtToHTML(dpVal(b, s, f));
+    // the box's own formatting, then the files and pages the planner adds to Resources
+    const full = dpVal(b, s, f), own = String(d[f] || ''), extra = full.startsWith(own) ? full.slice(own.length).replace(/^\n/, '') : ''; return h + (extra ? '<br>' + rtToHTML(extra) : ''); };
   return `<article class="dp-page">
     <div class="dp-top"><b>${esc(D.who || S.meta.me || '')}</b><span>${esc(plCourseName(k))} · ${esc(dpDayName(s))}</span></div>
     <h2>1.0 Details:</h2><div class="dp-det">${DP_DETAILS.map(([f, l]) => `<p><b>${esc(l)}:</b> ${v(f)}</p>`).join('')}</div>
@@ -25983,7 +26100,7 @@ const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;bre
 .dp-top{text-align:center;margin-bottom:12px}.dp-top b{display:block;font-size:12pt}.dp-top span{font-size:9pt;color:#333}
 .dp-page h2{font-size:11.5pt;font-weight:700;margin:14px 0 4px}
 .dp-det{margin-left:.3in}.dp-det p{margin:2px 0}
-.dp-b{margin-left:.3in;overflow-wrap:anywhere;min-height:.35in}
+.dp-b{margin-left:.3in;overflow-wrap:anywhere;min-height:.35in}.dp-b h3{font-size:12.5pt;margin:2px 0}.dp-b h4{font-size:11.5pt;margin:2px 0}.dp-b blockquote{margin:0 0 0 .3in}.dp-b a{color:inherit}
 .dp-b ul,.dp-b ol{margin:2px 0;padding-left:.3in}.dp-b ul{list-style:disc}.dp-b ol{list-style:decimal}.dp-b li{margin:1px 0}`;
 function dpPrint(k, days){
   if (!days.length){ toast('No school days to print', 'error'); return; }
@@ -25998,13 +26115,14 @@ async function dpDialog(s){
   const box = (f, label, rows, ph) => `<label class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}</span><textarea class="inp dp-f" data-f="${f}" rows="${rows}"${ph ? ` placeholder="${esc(ph)}"` : ''}>${esc(d[f] || '')}</textarea></label>`;
   const fill = f => String(d[f] || '').trim() ? '' : dpVal(b, s, f); // what is filled in shows as gray text
   // every box but the name edits formatting (richtext.js); the week grid shows it as **bold**, *italics*, __underline__ and - lists
-  const rich = (f, label, rows, ph) => `<div class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}</span>${rtEditor(f, d[f] || '', ph, rows)}</div>`;
+  const rich = (f, label, rows, ph) => `<div class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}</span>${rtEditor(f, rtHTMLOf(d, f), ph, rows)}</div>`;
   rtStyle();
-  const read = (root, print) => ({print, f:Object.fromEntries($$('.dp-f', root).map(t => [t.dataset.f, t.classList.contains('rt-ed') ? rtFromHTML(t) : t.value])),
+  const read = (root, print) => ({print, f:Object.fromEntries($$('.dp-f', root).map(t => { if (!t.classList.contains('rt-ed')) return [t.dataset.f, {t:t.value}]; const o = {}; rtSaveTo(o, 'x', t); return [t.dataset.f, {t:o.x || '', H:o.xH}]; })),
     D:{area:$('#dp-area', root).value.trim(), grade:$('#dp-grade', root).value.trim(), dur:$('#dp-dur', root).value.trim(), who:$('#dp-who', root).value.trim()}});
   const r = await modal({title:`Daily lesson plan, ${dpDayName(s)}`, wide:true,
     body:`<div class="grid gap-2">
-      <p class="help m-0">Your daily template. Boxes marked “same as” are the week grid’s boxes. Gray text is filled in for you and prints unless you type over it. Select text and use the buttons (or Ctrl+B, Ctrl+I, Ctrl+U) for bold, italics, underline and lists.</p>
+      <p class="help m-0">Your daily template. Boxes marked “same as” are the week grid’s boxes. Gray text is filled in for you and prints unless you type over it. Select text in any box and use the toolbar for fonts, sizes, colors, highlight, lists, alignment and links (Ctrl+B, Ctrl+I, Ctrl+U work too).</p>
+      ${rtBar()}
       <h4 class="m-0">1.0 Details</h4>
       ${box('name', 'Name', 1, fill('name') || 'The lesson’s name (the topic if blank)')}
       <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
@@ -26018,7 +26136,7 @@ async function dpDialog(s){
     actions:[{label:'Cancel', value:null}, {label:'Save and print', run:root => read(root, true)}, {label:'Save', kind:'primary', run:root => read(root, false)}]});
   if (!r) return;
   const day = b.days[s] || (b.days[s] = {});
-  Object.entries(r.f).forEach(([f, v]) => { if (String(v).trim()) day[f] = v; else Reflect.deleteProperty(day, f); });
+  Object.entries(r.f).forEach(([f, v]) => { if (String(v.t).trim()) day[f] = v.t; else Reflect.deleteProperty(day, f); if (v.H) day[f + 'H'] = v.H; else Reflect.deleteProperty(day, f + 'H'); });
   plDayDrop(b, s);
   Object.assign(dpDefaults(), r.D);
   saveSoon(); if (S.ui.ws === 'plan') renderPlan();
@@ -26138,12 +26256,12 @@ function plPasteParts(dt){
   return plSplitFiles(txt, false);
 }
 document.addEventListener('paste', e => {
-  const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-ta') || !e.clipboardData) return;
+  const t = e.target && e.target.closest ? e.target.closest('.pl-ta') : null; if (!t || !e.clipboardData) return;
   const p = plPasteParts(e.clipboardData); if (!p.files.length) return;
   e.preventDefault();
   const s = t.dataset.plD, f = t.dataset.plF;
-  if (p.text){ t.setRangeText(p.text, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input', {bubbles:true})); }
-  const b = plBook(), d = b.days[s] || (b.days[s] = {}); d[f] = t.value; // the text first, so the day is not dropped as empty
+  if (p.text){ if (t.isContentEditable) document.execCommand('insertText', false, p.text); else t.setRangeText(p.text, t.selectionStart, t.selectionEnd, 'end'); t.dispatchEvent(new Event('input', {bubbles:true})); }
+  const b = plBook(), d = b.days[s] || (b.days[s] = {}); if (t.isContentEditable) rtSaveTo(d, f, t); else d[f] = t.value; // the text first, so the day is not dropped as empty
   const n = plFilesAdd(s, f, p.files);
   renderPlan(); const again = $(`.pl-ta[data-pl-d="${s}"][data-pl-f="${f}"]`); if (again) again.focus();
   const unnamed = p.files.filter(x => !x.t).length;
@@ -26291,6 +26409,7 @@ Object.assign(ACT, {
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Full text formatting in lesson plans', x:'Lesson plans: the week grid and the daily plan have a formatting toolbar: headings, fonts, sizes, bold, italics, underline, strikethrough, subscript and superscript, text color, highlight, alignment, lists, indents and links. Formatting shows in both printouts, and pastes from Google Docs keep it.'},
   {d:'2026-12-06', t:'Focus timer for students', x:'The study hub has a Focus timer: students set a goal, focus for 10, 15 or 25 minutes, then take a short break (every 4th break is longer). After each round they say whether they reached the goal and what got in the way. The timer keeps running while they practice, and My habits shows their focus rounds for the week. Everything stays on the student’s device.'},
   {d:'2026-12-06', t:'Colleagues can get their own sign-in', x:'A teacher new to EZA Physics can now get a sign-in code without anyone making one: on the sign-in page, Get my own sign-in code walks them through making their own Google Sheet, which keeps their work and their students’ ratings. You can still invite colleagues from the cloud button at the top.'},
   {d:'2026-12-06', t:'Formatting in daily plans', x:'Lesson plans → Daily plan: bold, italics, underline, bulleted and numbered lists, from the buttons or Ctrl+B, Ctrl+I, Ctrl+U. Formatting pasted from Google Docs stays. The week grid shows it as **bold**, *italics*, __underline__ and - lists, and both printouts show the formatting.'},

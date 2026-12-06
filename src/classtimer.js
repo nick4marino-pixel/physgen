@@ -192,7 +192,7 @@ function ctKey(e){
 
 // The parts a day starts with: its own Lesson structure, else its kind of day's structure
 function ctDayText(s){
-  const d = plBook().days[s] || {}; if (String(d.struct || '').trim()) return d.struct;
+  const d = plBook().days[s] || {}; if (String(d.struct || '').trim()) return typeof rtLine === 'function' ? String(d.struct).split('\n').map(rtLine).join('\n') : d.struct;
   const ty = plData().types.find(t => t.k === d.type); return ty ? ty.struct || '' : '';
 }
 async function ctOpen(s){
