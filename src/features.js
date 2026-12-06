@@ -495,3 +495,50 @@ setTimeout(themeLabel, 0);
   document.addEventListener('focusin', e => { const el = target(e); if (el && el.matches(':focus-visible')) timer = setTimeout(() => show(el), 250); }, true);
   document.addEventListener('focusout', hide, true);
 })();
+
+/* ---------- Reteach day: the topics students did worst on in this test, written into a lesson plan ----------
+   Topic scores come from every graded paper of the test (all versions and periods). The plan gets a review day whose
+   topic names the weak topics, a lesson structure of bell ringer, reteach, practice and exit check, and the scores in
+   Thoughts & reflection. Plans on that day and after can move one school day later. */
+function rtTopicStats(){
+  const src = retakeSrc(), recs = retakeGraded(src.groups), by = new Map();
+  recs.forEach(st => st.per.forEach(x => { const q = src.bank.find(b => b.id === x.sid) || src.bank.find(b => b.id === x.id); if (!q) return;
+    const ts = qTopics(q); (ts.length ? ts : [q.topic || 'General']).forEach(t => { const o = by.get(t) || {t, unit:q.topic || 'General', pts:0, max:0}; o.pts += x.pts; o.max += x.max; by.set(t, o); }); }));
+  return {n:recs.length, rows:[...by.values()].filter(o => o.max > 0).map(o => Object.assign(o, {p:o.pts / o.max})).sort((a, b) => a.p - b.p)};
+}
+async function reteachDayDialog(){
+  if (typeof plData !== 'function') return;
+  if (S.dirty) regen();
+  const st = rtTopicStats();
+  if (!st.n || !st.rows.length){ toast('Grade some papers on this test first', 'error'); return; }
+  const cs = plCourses(), lv = S.config.courseLevel, k0 = cs.includes(lv) ? lv : cs.includes(homeCourse()) ? homeCourse() : cs[0];
+  let day = plAdd(plISO(new Date()), 1); for (let i = 0; i < 30 && !plSchool(day); i++) day = plAdd(day, 1);
+  const pc = p => Math.round(p * 100) + '%';
+  const r = await modal({title:'Plan a reteach day', wide:true,
+    body:`<p class="help mt-0">From ${st.n} graded paper${st.n === 1 ? '' : 's'} of “${esc(S.config.title || 'this test')}”, lowest first. Ticked topics go into the plan.</p>
+      <div class="grid gap-1 mb-3">${st.rows.slice(0, 12).map((o, i) => `<label class="tog"><input type="checkbox" class="rtd-t" value="${i}"${o.p < 0.7 && i < 3 ? ' checked' : ''}><span>${esc(o.t)} <span class="help">· ${pc(o.p)} of the points</span></span></label>`).join('')}</div>
+      <div class="flex gap-3 flex-wrap items-end">${cs.length > 1 ? F('Course', `<select class="inp" id="rtd-k">${cs.map(c => `<option value="${c}"${c === k0 ? ' selected' : ''}>${esc(plCourseName(c))}</option>`).join('')}</select>`) : ''}${F('Day', `<input type="date" class="inp" id="rtd-d" value="${day}" style="width:auto">`)}</div>
+      <fieldset class="fld m-0 mt-2"><legend class="fld-l">If that day already has a plan</legend>
+        <label class="tog"><input type="radio" name="rtd-m" value="push" checked><span>Move it and every later plan one school day later</span></label>
+        <label class="tog"><input type="radio" name="rtd-m" value="add"><span>Add the reteach to that day's plan</span></label></fieldset>`,
+    actions:[{label:'Cancel', value:null}, {label:'Add to my plans', kind:'primary', run:root => {
+      const ts = $$('.rtd-t', root).filter(x => x.checked).map(x => st.rows[+x.value]); if (!ts.length){ toast('Pick at least one topic', 'error'); return false; }
+      const d = $('#rtd-d', root).value; if (!plDate(d)){ toast('Pick a day', 'error'); return false; }
+      return {ts, d, k:cs.length > 1 ? $('#rtd-k', root).value : k0, mode:($('input[name="rtd-m"]:checked', root) || {}).value}; }}]});
+  if (!r) return;
+  let s = r.d; for (let i = 0; i < 30 && !plSchool(s); i++) s = plAdd(s, 1);
+  const b = plBook(r.k), names = r.ts.map(o => o.t).join(', '), had = !plEmpty(b.days[s]);
+  const note = `Reteach from “${S.config.title || 'test'}”: ${r.ts.map(o => `${o.t} ${pc(o.p)}`).join(', ')}`;
+  if (had && r.mode === 'push') plShift(s, 1, [r.k]);
+  const cur = b.days[s] || {};
+  if (had && r.mode === 'add'){
+    cur.struct = [String(cur.struct || '').trim(), `Reteach ${names} (15 min)`].filter(Boolean).join('\n');
+    cur.notes = [String(cur.notes || '').trim(), note].filter(Boolean).join('\n');
+  } else {
+    Object.assign(cur, {type:'review', topic:`Reteach: ${names}`, struct:`Bell ringer on ${names} (5 min)\nReteach ${names} (15 min)\nPractice (25 min)\nExit check (5 min)`, notes:note});
+    const u = r.ts[0].unit, pu = plUnitOf(b, s).u; if (u && u !== pu && (typeof homeBankUnit !== 'function' || homeBankUnit(pu) !== u)) cur.unit = u;
+  }
+  b.days[s] = cur; saveSoon();
+  toast(`Reteach day on ${plUS(s)} in ${plCourseName(r.k)}${had && r.mode === 'push' ? '; later plans moved a school day' : ''}`, 'success', {label:'Open the plan', run:() => { S.ui.planCourse = r.k; S.ui.planWeek = plMonday(s); setWs('plan'); }});
+}
+ACT['rt-day'] = () => reteachDayDialog();
