@@ -1,8 +1,8 @@
 /* ---------- What's new, send an idea, and the "no AI inside" note (Help) ----------
    WN_LIST is a short, dated list of changes teachers would notice, newest first. When it has an entry the teacher
    hasn't opened yet, the Help button gets a dot. "Send an idea" writes an email the teacher sends from their own mail;
-   EZA Physics sends nothing itself. Set IDEA_TO to the address ideas should go to ('' leaves the To line empty). */
-const IDEA_TO = '';
+   EZA Physics sends nothing itself. IDEA_TO is the address ideas go to ('' leaves the To line empty). */
+const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
   {d:'2026-12-06', t:'Answer circuit', x:'Games → Answer circuit prints a worksheet that checks itself: each answer points to the next problem, and right answers loop back to the start.'},
   {d:'2026-12-06', t:'Reading figures', x:'Diagrams: a spring scale, ruler, graduated cylinder or thermometer at any reading, or at the question’s own number on each version.'},
