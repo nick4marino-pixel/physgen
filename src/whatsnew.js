@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Make practice from a day’s unit and topic', x:'Lesson plans: Make practice (under Resources and Homework) picks practice problems from your question bank for the day’s unit and topic, at your course’s level. Set how many and how hard, uncheck any you don’t want, and it makes a practice page and puts it on the day. Test-only questions are never used. The Topic list is the same one you tag questions with, and a topic you type in a plan joins it.'},
   {d:'2026-12-06', t:'Pick the unit and topic from a list', x:'Lesson plans: Unit and Topic are dropdowns in the week and the daily plan. Units come from your courses and the units you’ve used; topics come from the chosen unit’s topics. Pick “Type a new unit…” or “Type a new topic…” to add your own.'},
   {d:'2026-12-06', t:'Cleaner Procedures in daily plan printouts', x:'When the Procedures table runs onto a new page, its header no longer repeats, and the Total stays with the last step. Descriptions drop empty bullets and a first line that only repeats the step’s title.'},
   {d:'2026-12-06', t:'Printouts save with the right name', x:'When you print or save as PDF, the file name now matches what you print, for example “Daily plans - Honors Physics - Dec 7-11, 2026”. This covers lesson plans, sub plans, the unit view, games and reports. Older daily plans that start Procedures with a QOD or warm-up now show it under Anticipatory set.'},

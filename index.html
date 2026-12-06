@@ -24836,12 +24836,17 @@ function plUnitsKnown(k){
   k = k || plCourse(); const b = plBook(k);
   return [...new Set([].concat(typeof courseUnits === 'function' && COURSES[k] ? courseUnits(k, S.meta) : [], Object.keys(b.units || {}), Object.values(b.days).map(d => d && String(d.unit || '').trim()).filter(Boolean)))];
 }
-// The topics a unit can pick: its topics in EZA Physics (Topics in each unit), then topics typed on that unit's days
+// The topics a unit can pick: the same list teachers tag questions with (Topics in each unit). A planner unit
+// that names a bank unit loosely ("Work and Energy") uses that unit's list.
+function plTopicUnit(u){ u = String(u || '').trim(); if (!u) return ''; if (typeof S !== 'undefined' && S.bank.some(q => (q.topic || 'General') === u)) return u; const m = plBankUnit(u); return m ? m[0] : u; }
 function plTopicsKnown(k, u){
-  k = k || plCourse(); const b = plBook(k); u = String(u || '').trim();
-  let base = []; if (u && typeof topicsOf === 'function'){ try { base = topicsOf(u, S.bank); } catch { base = []; } }
-  const typed = Object.keys(b.days).filter(s => b.days[s] && String(b.days[s].topic || '').trim() && (!u || plUnitOf(b, s).u === u)).map(s => String(b.days[s].topic).trim()).filter(t => !t.includes('\n'));
-  return [...new Set(base.concat(typed))];
+  const tu = plTopicUnit(u); if (!tu || typeof topicsOf !== 'function') return [];
+  try { return topicsOf(tu, S.bank); } catch { return []; }
+}
+// a topic typed in the planner joins that unit's topic list, so questions can be tagged with it too
+function plTopicJoin(u, name){
+  const tu = plTopicUnit(u); name = String(name || '').trim(); if (!tu || !name || typeof topicAdd !== 'function') return name;
+  const t = topicCanon(tu, name, S.bank); if (!topicsOf(tu, S.bank).includes(t) && topicAdd(tu, t, S.bank)){ S.dirty = true; saveSoon(); } return t;
 }
 // Unit and Topic are dropdowns. Blank keeps the unit from the day before (named in the first option);
 // "Type a new …" turns the dropdown into a text box for one entry.
@@ -24865,7 +24870,10 @@ function plPickType(sel){
   inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); inp.blur(); } if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); inp.value = ''; inp.blur(); } });
   inp.addEventListener('blur', () => {
     if (!inp.isConnected) return;
-    const v = inp.value.trim(), s2 = document.createElement('div'), list = [...sel.options].map(o => o.value).filter(x => x && x !== PL_UNIT_NEW);
+    let v = inp.value.trim();
+    if (v && f === 'topic'){ const us = ud ? null : (inp.closest('.mback, dialog, form') || document).querySelector('select.pl-usel[data-f="unit"]'), day = ud || sel.dataset.day || '';
+      v = plTopicJoin(us && us.value ? us.value : day ? plUnitOf(plBook(), day).u : '', v); }
+    const s2 = document.createElement('div'), list = [...sel.options].map(o => o.value).filter(x => x && x !== PL_UNIT_NEW);
     const at = [...sel.attributes].filter(a => a.name !== 'data-was').map(a => `${a.name}="${esc(a.value)}"`).join(' ');
     s2.innerHTML = plPickSelect(f, at, v || old, '', v && !list.includes(v) ? [v].concat(list) : list, blank);
     const ns = s2.firstChild; inp.replaceWith(ns);
@@ -25362,7 +25370,7 @@ const plPracRec = sid => (S.meta.practiceSets || []).find(x => x.sid === sid) ||
 function plPracTools(d, s, f, label){
   const chips = plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid), t = (rec && rec.title) || p.t || 'Practice page';
     return `<button class="pl-chip${rec ? '' : ' gone'}" data-act="pl-prac-open" data-d="${s}" data-f="${f}" data-i="${i}" title="${esc(rec ? t + ': copy its link, try it or edit it' : t + ' was deleted from your practice pages')}"><span>${esc(plPracName(t))}</span></button>`; }).join('');
-  return `<div class="pl-tools">${chips}<button class="btn sm pl-mini" data-act="pl-prac" data-d="${s}" data-f="${f}" aria-label="Add a practice page to ${esc(label)}, ${plUS(s)}">+ Practice page</button><button class="btn sm pl-mini" data-act="pl-file-add" data-d="${s}" data-f="${f}" aria-label="Add a Google Drive file or link to ${esc(label)}, ${plUS(s)}" title="Add a Google Drive file or other link as a chip">+ File</button></div>`;
+  return `<div class="pl-tools">${chips}<button class="btn sm pl-mini" data-act="pl-prac" data-d="${s}" data-f="${f}" aria-label="Add a practice page to ${esc(label)}, ${plUS(s)}">+ Practice page</button><button class="btn sm pl-mini" data-act="pl-prac-make" data-d="${s}" data-f="${f}" title="Make a practice page from this day’s unit and topic" aria-label="Make practice from the unit and topic, ${plUS(s)}">Make practice</button><button class="btn sm pl-mini" data-act="pl-file-add" data-d="${s}" data-f="${f}" aria-label="Add a Google Drive file or link to ${esc(label)}, ${plUS(s)}" title="Add a Google Drive file or other link as a chip">+ File</button></div>`;
 }
 // the practice page dialog starts on the day's unit when it is one of the bank's units
 // typed units match loosely ("Work and Energy" or "Energy" is Work & Energy), the same way Home reads them
@@ -27132,6 +27140,94 @@ Object.assign(ACT, {
   'pl-std-unit':bt => plStdToUnit(bt.dataset.d),
   'pl-ufile-show':bt => { const b = plBook(), d = b.days[bt.dataset.d]; if (d){ Reflect.deleteProperty(d, 'resHide'); plDayDrop(b, bt.dataset.d); saveSoon(); } renderPlan(); }});
 
+/* ---------- Make practice: a practice page from a day's unit and topic (rule-based picking, no AI) ----------
+   The pool is the bank's practice questions (never test-only ones) in the day's unit, narrowed to its topic and
+   the course's level. The teacher sets how many and how hard, can re-pick or uncheck problems, then saves: the page
+   joins Your practice pages (a practice set, no certificate) and goes on the day's Homework or Resources. */
+const PP_DIFF = [['mix', 'Easy to hard (a mix)'], ['mild', 'Mostly mild'], ['medium', 'Mostly medium'], ['spicy', 'Mostly spicy']];
+const ppHeat = q => { const h = typeof heatOf === 'function' ? heatOf(q) : (q.level || ''); return ['mild', 'medium', 'spicy'].includes(h) ? h : 'medium'; };
+const ppHeatN = h => ({mild:0, medium:1, spicy:2})[h];
+// the bank unit a planner unit names: the same name, else a loose match ("Work and Energy" is Work & Energy)
+function ppBankUnit(u){ const t = plTopicUnit(u); return t && S.bank.some(q => (q.topic || 'General') === t) ? t : ''; }
+function ppPool(unit, topic, k){
+  const LV = typeof levelOf === 'function' && k ? levelOf({courseLevel:k, levelSet:S.config.levelSet}) : null;
+  const all = S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type) && (q.topic || 'General') === unit && (!LV || levelHas(q.courseLevels, LV)));
+  const tk = topic ? topicKey(topic) : '';
+  const onTopic = tk ? all.filter(q => qTopics(q).some(t => topicKey(t) === tk)) : all;
+  return {all, onTopic};
+}
+// Pick n problems: favor the chosen difficulty, never repeat, and order them easy to hard
+function ppPick(pool, n, diff, seed){
+  let r = seed || 1; const rnd = () => { r = (r * 1103515245 + 12345) % 2147483648; return r / 2147483648; };
+  const sh = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const by = {mild:sh(pool.filter(q => ppHeat(q) === 'mild')), medium:sh(pool.filter(q => ppHeat(q) === 'medium')), spicy:sh(pool.filter(q => ppHeat(q) === 'spicy'))};
+  // a mix takes 1 mild : 2 medium : 1 spicy; "mostly X" takes 3 of X for each 1 of the others
+  const w = diff === 'mix' ? {mild:1, medium:2, spicy:1} : Object.assign({mild:0.5, medium:0.5, spicy:0.5}, {[diff]:3});
+  const out = [], take = {mild:0, medium:0, spicy:0};
+  while (out.length < n){
+    const lv = ['mild', 'medium', 'spicy'].filter(l => by[l].length).sort((a, b) => take[a] / w[a] - take[b] / w[b] || w[b] - w[a] || ppHeatN(a) - ppHeatN(b))[0];
+    if (!lv) break; out.push(by[lv].shift()); take[lv]++;
+  }
+  return out.sort((a, b) => ppHeatN(ppHeat(a)) - ppHeatN(ppHeat(b)));
+}
+async function plPracMake(s, f){
+  const k = plCourse(), b = plBook(k), d = b.days[s] || {}, u0 = plUnitOf(b, s).u, t0 = String(d.topic || '').split('\n')[0].trim();
+  const units = [...new Set(S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type)).map(q => q.topic || 'General'))].sort((a, c) => (UNIT_ORDER.indexOf(a) + 1 || 999) - (UNIT_ORDER.indexOf(c) + 1 || 999) || a.localeCompare(c));
+  let unit = ppBankUnit(u0) || '', seed = Date.now() % 100000 + 1, picked = [];
+  const st = {n:8, diff:'mix', topic:t0, to:f === 'res' ? 'res' : 'hw'};
+  const topicOpts = un => plTopicsKnown(k, un);
+  const body = `<div class="grid gap-3">
+    <p class="help m-0">EZA Physics picks practice problems from your question bank: the day’s unit and topic, for this course’s level. Test-only questions are never used. Change anything, then make the page. It joins <b>Your practice pages</b> and goes on this day.</p>
+    <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+      ${F('Unit', `<select class="inp" id="pm-u"><option value="">Pick a unit</option>${units.map(x => `<option${x === unit ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`)}
+      ${F('Topic', '<select class="inp" id="pm-t"></select>')}
+      ${F('Problems', `<input class="inp" type="number" id="pm-n" min="1" max="40" value="${st.n}">`)}
+      ${F('Difficulty', `<select class="inp" id="pm-d">${PP_DIFF.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select>`)}
+      ${F('Put it in', `<select class="inp" id="pm-to"><option value="hw"${st.to === 'hw' ? ' selected' : ''}>Homework</option><option value="res"${st.to === 'res' ? ' selected' : ''}>Resources</option></select>`)}
+    </div>
+    ${F('Title', `<input class="inp" id="pm-title">`)}
+    <div class="flex items-center gap-2"><b>Problems</b><span class="help" id="pm-sum" role="status"></span><button type="button" class="btn sm ml-auto" id="pm-re">Pick others</button></div>
+    <div class="pm-list" id="pm-list"></div>
+  </div>`;
+  const draw = root => {
+    unit = $('#pm-u', root).value; st.topic = $('#pm-t', root).value; st.n = Math.max(1, Math.min(40, +$('#pm-n', root).value || 8)); st.diff = $('#pm-d', root).value;
+    const P = unit ? ppPool(unit, st.topic, k) : {all:[], onTopic:[]}, pool = st.topic ? P.onTopic : P.all;
+    picked = ppPick(pool, st.n, st.diff, seed);
+    const tt = $('#pm-title', root); if (!tt.dataset.own) tt.value = 'Practice: ' + (st.topic || unit || 'Physics');
+    $('#pm-sum', root).textContent = !unit ? 'Pick a unit.' : !pool.length ? (st.topic ? `No practice questions are tagged “${st.topic}” for this course yet. Pick “Whole unit” or another topic.` : 'No practice questions in this unit for this course yet.')
+      : `${picked.length} of ${pool.length} that fit${picked.length < st.n ? ' (that’s all of them)' : ''}. Uncheck any you don’t want.`;
+    $('#pm-list', root).innerHTML = picked.map(q => `<label class="tog items-start"><input type="checkbox" class="pm-c" value="${esc(q.id)}" checked><span><b>${esc(q.title || 'Problem')}</b> <span class="help">${esc(ppHeat(q))}${qTopics(q).length ? ' · ' + esc(qTopics(q).join(', ')) : ''}</span></span></label>`).join('');
+  };
+  const fillTopics = (root, keep) => { const ts = topicOpts($('#pm-u', root).value), sel = $('#pm-t', root), want = keep != null ? keep : sel.value;
+    const hit = ts.find(x => topicKey(x) === topicKey(want)) || '';
+    sel.innerHTML = `<option value="">Whole unit</option>${ts.map(x => `<option${x === hit ? ' selected' : ''}>${esc(x)}</option>`).join('')}`; };
+  const r = await modal({title:`Make practice, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`, wide:true, body,
+    onOpen:root => { fillTopics(root, st.topic); draw(root);
+      $('#pm-u', root).addEventListener('change', () => { fillTopics(root, ''); draw(root); });
+      ['#pm-t', '#pm-n', '#pm-d'].forEach(id => $(id, root).addEventListener('change', () => draw(root)));
+      $('#pm-title', root).addEventListener('input', e => { e.target.dataset.own = '1'; });
+      $('#pm-re', root).addEventListener('click', () => { seed = seed * 7 % 99991 + 3; draw(root); }); },
+    actions:[{label:'Cancel', value:null}, {label:'Make practice page', kind:'primary', run:root => {
+      const ids = $$('.pm-c', root).filter(c => c.checked).map(c => c.value);
+      if (!ids.length){ toast('Pick at least one problem', 'error'); return false; }
+      return {ids, title:$('#pm-title', root).value.trim() || 'Practice', to:$('#pm-to', root).value}; }}]});
+  if (!r) return;
+  const qs = r.ids.map(id => S.bank.find(q => q.id === id)).filter(Boolean), now = new Date().toISOString();
+  const LV = levelOf({courseLevel:k, levelSet:S.config.levelSet}), level = LV ? k : '';
+  const opts = {attempts:3, hints:'button', hintCost:true, example:true, exampleAfter:2, reveal:'auto', revealAfter:3, order:'seq', skips:-1, skip:true, aiGuard:'decoy', redo:false, eqStep:true, eqs:true, v:2};
+  const o = {id:hashStr(r.title + '|' + qs.map(q => q.id).join(',') + '|set'), title:r.title, mode:'set', level, opts};
+  const rec = {sid:uid(), title:r.title, made:now, updated:now, ids:qs.map(q => q.id), kinds:[...new Set(qs.map(q => q.type))], opts, mode:'set', level, group:true, rt:false, flag:true, live:false};
+  S.meta.practiceSets = [rec].concat(S.meta.practiceSets || []).slice(0, 40);
+  toast('Making the practice page…');
+  let link = '';
+  try { const L = await pracLinkFor(qs, o); link = L.link || ''; } catch { link = ''; }
+  rec.link = link && link.length <= 6000 ? link : '';
+  const list = plPracOf(b.days[s], r.to);
+  plPracSet(b, s, r.to, list.concat([{sid:rec.sid, t:rec.title}]));
+  toast(rec.link ? `“${rec.title}” is on ${r.to === 'hw' ? 'Homework' : 'Resources'}. Click it to copy the link.` : `“${rec.title}” is on ${r.to === 'hw' ? 'Homework' : 'Resources'}. Set your site address in Settings to get its link.`, 'success');
+}
+Object.assign(ACT, {'pl-prac-make':b => plPracMake(b.dataset.d, b.dataset.f)});
+
 /* ---------- The week in a spreadsheet: Copy week for Google Sheets, and a ready-made .xlsx ----------
    Both come out ready to read with nothing to fix by hand: a wide column per day, wrapped text at the top of each cell,
    bold row labels, borders, a shaded header and days off in gray. Lesson structure goes as plain lines (the step titles,
@@ -27340,6 +27436,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Make practice from a day’s unit and topic', x:'Lesson plans: Make practice (under Resources and Homework) picks practice problems from your question bank for the day’s unit and topic, at your course’s level. Set how many and how hard, uncheck any you don’t want, and it makes a practice page and puts it on the day. Test-only questions are never used. The Topic list is the same one you tag questions with, and a topic you type in a plan joins it.'},
   {d:'2026-12-06', t:'Pick the unit and topic from a list', x:'Lesson plans: Unit and Topic are dropdowns in the week and the daily plan. Units come from your courses and the units you’ve used; topics come from the chosen unit’s topics. Pick “Type a new unit…” or “Type a new topic…” to add your own.'},
   {d:'2026-12-06', t:'Cleaner Procedures in daily plan printouts', x:'When the Procedures table runs onto a new page, its header no longer repeats, and the Total stays with the last step. Descriptions drop empty bullets and a first line that only repeats the step’s title.'},
   {d:'2026-12-06', t:'Printouts save with the right name', x:'When you print or save as PDF, the file name now matches what you print, for example “Daily plans - Honors Physics - Dec 7-11, 2026”. This covers lesson plans, sub plans, the unit view, games and reports. Older daily plans that start Procedures with a QOD or warm-up now show it under Anticipatory set.'},

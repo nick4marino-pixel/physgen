@@ -225,12 +225,17 @@ function plUnitsKnown(k){
   k = k || plCourse(); const b = plBook(k);
   return [...new Set([].concat(typeof courseUnits === 'function' && COURSES[k] ? courseUnits(k, S.meta) : [], Object.keys(b.units || {}), Object.values(b.days).map(d => d && String(d.unit || '').trim()).filter(Boolean)))];
 }
-// The topics a unit can pick: its topics in EZA Physics (Topics in each unit), then topics typed on that unit's days
+// The topics a unit can pick: the same list teachers tag questions with (Topics in each unit). A planner unit
+// that names a bank unit loosely ("Work and Energy") uses that unit's list.
+function plTopicUnit(u){ u = String(u || '').trim(); if (!u) return ''; if (typeof S !== 'undefined' && S.bank.some(q => (q.topic || 'General') === u)) return u; const m = plBankUnit(u); return m ? m[0] : u; }
 function plTopicsKnown(k, u){
-  k = k || plCourse(); const b = plBook(k); u = String(u || '').trim();
-  let base = []; if (u && typeof topicsOf === 'function'){ try { base = topicsOf(u, S.bank); } catch { base = []; } }
-  const typed = Object.keys(b.days).filter(s => b.days[s] && String(b.days[s].topic || '').trim() && (!u || plUnitOf(b, s).u === u)).map(s => String(b.days[s].topic).trim()).filter(t => !t.includes('\n'));
-  return [...new Set(base.concat(typed))];
+  const tu = plTopicUnit(u); if (!tu || typeof topicsOf !== 'function') return [];
+  try { return topicsOf(tu, S.bank); } catch { return []; }
+}
+// a topic typed in the planner joins that unit's topic list, so questions can be tagged with it too
+function plTopicJoin(u, name){
+  const tu = plTopicUnit(u); name = String(name || '').trim(); if (!tu || !name || typeof topicAdd !== 'function') return name;
+  const t = topicCanon(tu, name, S.bank); if (!topicsOf(tu, S.bank).includes(t) && topicAdd(tu, t, S.bank)){ S.dirty = true; saveSoon(); } return t;
 }
 // Unit and Topic are dropdowns. Blank keeps the unit from the day before (named in the first option);
 // "Type a new …" turns the dropdown into a text box for one entry.
@@ -254,7 +259,10 @@ function plPickType(sel){
   inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); inp.blur(); } if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); inp.value = ''; inp.blur(); } });
   inp.addEventListener('blur', () => {
     if (!inp.isConnected) return;
-    const v = inp.value.trim(), s2 = document.createElement('div'), list = [...sel.options].map(o => o.value).filter(x => x && x !== PL_UNIT_NEW);
+    let v = inp.value.trim();
+    if (v && f === 'topic'){ const us = ud ? null : (inp.closest('.mback, dialog, form') || document).querySelector('select.pl-usel[data-f="unit"]'), day = ud || sel.dataset.day || '';
+      v = plTopicJoin(us && us.value ? us.value : day ? plUnitOf(plBook(), day).u : '', v); }
+    const s2 = document.createElement('div'), list = [...sel.options].map(o => o.value).filter(x => x && x !== PL_UNIT_NEW);
     const at = [...sel.attributes].filter(a => a.name !== 'data-was').map(a => `${a.name}="${esc(a.value)}"`).join(' ');
     s2.innerHTML = plPickSelect(f, at, v || old, '', v && !list.includes(v) ? [v].concat(list) : list, blank);
     const ns = s2.firstChild; inp.replaceWith(ns);
@@ -751,7 +759,7 @@ const plPracRec = sid => (S.meta.practiceSets || []).find(x => x.sid === sid) ||
 function plPracTools(d, s, f, label){
   const chips = plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid), t = (rec && rec.title) || p.t || 'Practice page';
     return `<button class="pl-chip${rec ? '' : ' gone'}" data-act="pl-prac-open" data-d="${s}" data-f="${f}" data-i="${i}" title="${esc(rec ? t + ': copy its link, try it or edit it' : t + ' was deleted from your practice pages')}"><span>${esc(plPracName(t))}</span></button>`; }).join('');
-  return `<div class="pl-tools">${chips}<button class="btn sm pl-mini" data-act="pl-prac" data-d="${s}" data-f="${f}" aria-label="Add a practice page to ${esc(label)}, ${plUS(s)}">+ Practice page</button><button class="btn sm pl-mini" data-act="pl-file-add" data-d="${s}" data-f="${f}" aria-label="Add a Google Drive file or link to ${esc(label)}, ${plUS(s)}" title="Add a Google Drive file or other link as a chip">+ File</button></div>`;
+  return `<div class="pl-tools">${chips}<button class="btn sm pl-mini" data-act="pl-prac" data-d="${s}" data-f="${f}" aria-label="Add a practice page to ${esc(label)}, ${plUS(s)}">+ Practice page</button><button class="btn sm pl-mini" data-act="pl-prac-make" data-d="${s}" data-f="${f}" title="Make a practice page from this day’s unit and topic" aria-label="Make practice from the unit and topic, ${plUS(s)}">Make practice</button><button class="btn sm pl-mini" data-act="pl-file-add" data-d="${s}" data-f="${f}" aria-label="Add a Google Drive file or link to ${esc(label)}, ${plUS(s)}" title="Add a Google Drive file or other link as a chip">+ File</button></div>`;
 }
 // the practice page dialog starts on the day's unit when it is one of the bank's units
 // typed units match loosely ("Work and Energy" or "Energy" is Work & Energy), the same way Home reads them
