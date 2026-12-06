@@ -5,7 +5,8 @@
    computer, so the sheet never sees a code or anyone's work. Signing in on the smartboard brings the same work there,
    and changes made on either computer reach the other within about a minute.
    Codes: only the person who pasted the sheet's script (it carries a setup key) can make the first code. After that,
-   a signed-in teacher makes codes for colleagues by typing their own code again. */
+   a signed-in teacher makes codes for colleagues by typing their own code again. A new teacher can also get their own
+   code without anyone's help: they make their own sheet (csSelfSetup), and their sign-in link points EZA Physics at it. */
 const CS_HOME = 'https://script.google.com/macros/s/AKfycbxW62UOQzBv6hPx_o9hvR1rBCt53EWGktLfPdtDZIrYxk0Ew8O_jm6c3mvr2QuXGFe8IQ/exec';
 const CS_SES = 'physgen.session', CS_ST = 'physgen.cloud', CS_SETUP = 'physgen.setup';
 const CS_IDLE = 2 * 3600e3; // "don't keep me signed in": signed out after this long without use
@@ -37,6 +38,16 @@ function csSheetURL(){
   const own = csLS.get('physgen.sheet'); if (typeof own === 'string' && HEAT_URL_RE.test(own)) return own;
   if (HEAT_URL_RE.test(CS_HOME)) return CS_HOME;
   try { const m = S.meta && S.meta.heat ? S.meta : JSON.parse(DB.mem[LS.meta] || '{}'); const u = String(((m || {}).heat || {}).url || '').trim(); return HEAT_URL_RE.test(u) ? u : ''; } catch { return ''; }
+}
+// A teacher who made their own sign-in signs in through their own sheet. Their sign-in link carries the sheet's address
+// (never the code), so on a new computer it points EZA Physics at their sheet before they type the code.
+const CS_SCRIPT = 'https://script.google.com/';
+function csOwnSheet(){ const own = csLS.get('physgen.sheet'); return typeof own === 'string' && HEAT_URL_RE.test(own) && own !== CS_HOME ? own : ''; }
+const csSignInLink = url => HEAT_URL_RE.test(url || '') ? SHARE_SITE + '#signin=' + url.slice(CS_SCRIPT.length).replace(/\/exec$/, '') : '';
+function csLinkSheet(){
+  const m = /^#signin=([\w./-]{10,200})$/.exec(location.hash || ''); if (!m) return;
+  try { history.replaceState(null, '', location.href.split('#')[0]); } catch {}
+  const u = CS_SCRIPT + m[1] + '/exec'; if (HEAT_URL_RE.test(u) && !csSession()) csLS.set('physgen.sheet', u);
 }
 const csCanCrypto = () => !!(window.crypto && crypto.subtle && window.TextEncoder);
 
@@ -347,7 +358,7 @@ function csGone(){
 // Signed in: say so before PhysGen draws its first screen
 function csPre(ses){ if (ses && !CS_PREVIEW && csCanCrypto()){ CS.kid = ses.kid; CS.url = ses.url; CS.on = true; } }
 function csGate(run){
-  CS.run = run;
+  CS.run = run; csLinkSheet();
   if (!document.documentElement.classList.contains('gate-on')){ const s0 = csSession(); csPre(s0); run(); CS.started = true; csBoot(s0); return; }
   const ses = csSession();
   if (ses && !(ses.keep === false && Date.now() - (+ses.seen || 0) > CS_IDLE)){ csUnlock(); csPre(ses); run(); CS.started = true; csBoot(ses); return; }
@@ -421,11 +432,14 @@ async function csGateFoot(){
   foot.innerHTML = !csCanCrypto() ? '<span class="help tx-bad">This browser can’t do the locked sign-in EZA Physics uses. Open EZA Physics in an up-to-date Chrome, Edge, Safari or Firefox.</span>'
     : !st ? `<span class="help">${url ? 'EZA Physics couldn’t reach this site’s sign-in sheet. Check the internet connection.' : 'Sign-in isn’t set up for this copy of EZA Physics.'}</span><button class="gate-link" type="button" data-gate="retry">Try again</button>${url ? '' : '<button class="gate-link" type="button" data-gate="setup">Set up sign-in for this site</button>'}`
     : open ? `<span class="help"><b>Sign-in isn’t set up on this site yet.</b> The teacher who runs EZA Physics sets it up once, from their own computer.</span><button class="gate-link" type="button" data-gate="setup">Set up sign-in for this site</button>${had ? '<button class="gate-link" type="button" data-gate="later">Keep using EZA Physics on this computer for now</button>' : ''}`
-    : '<span class="help">No code yet? Ask the teacher who set up EZA Physics at your school to make you one.</span>';
+    : csOwnSheet() ? `<span class="help">This computer signs in through your own sheet (…${esc(csOwnSheet().replace(/\/exec$/, '').slice(-6))}).</span><button class="gate-link" type="button" data-gate="main">Use the main sign-in instead</button>`
+    : '<span class="help"><b>New to EZA Physics?</b> Get your own sign-in code in about 5 minutes. No one needs to make it for you.</span><button class="gate-link" type="button" data-gate="own">Get my own sign-in code</button><span class="help">Made your own sign-in before? Open your sign-in link, or paste your sheet’s web address in the box above.</span>';
   $$('[data-gate]', foot).forEach(b => b.onclick = () => {
     const v = b.dataset.gate;
     if (v === 'retry'){ foot.innerHTML = '<span class="help">Checking this site’s sign-in…</span>'; csGateFoot(); }
     else if (v === 'setup') csOwnerSetup(true);
+    else if (v === 'own') csSelfSetup();
+    else if (v === 'main'){ csLS.set('physgen.sheet', null); foot.innerHTML = '<span class="help">Checking this site’s sign-in…</span>'; csGateFoot(); }
     else if (v === 'later'){ CS.grace = true; csUnlock(); CS.run(); CS.started = true; csBoot(null); setTimeout(() => toast('Anyone who opens EZA Physics on this computer can use it until you set up sign-in (the cloud button at the top).'), 900); }
   });
 }
@@ -445,7 +459,7 @@ async function csSignIn(code, keep, say){
   const K = await csDerive(norm);
   let m; try { m = await csGet(url, {a:'s', k:K.kid, m:'1'}); } catch { say('EZA Physics couldn’t reach the sign-in sheet. Check the internet connection and try again.', 'bad'); return false; }
   if ((+m.v || 0) < 3){ say('Sign-in isn’t set up on this site yet. The teacher who runs EZA Physics sets it up from their computer.', 'bad'); return false; }
-  if (!m.has){ if (++CS.tries >= 5){ CS.tries = 0; CS.waitUntil = Date.now() + 30000; } say('That code doesn’t match. Check the spelling and try again.', 'bad'); return false; }
+  if (!m.has){ if (++CS.tries >= 5){ CS.tries = 0; CS.waitUntil = Date.now() + 30000; } say(csOwnSheet() ? 'That code doesn’t match your sheet. Check the spelling and try again.' : 'That code doesn’t match. Check the spelling and try again. If you made your own sign-in, open your sign-in link first.', 'bad'); return false; }
   CS.tries = 0;
   let R = null;
   if (m.parts > 0){
@@ -511,17 +525,59 @@ async function csOwnerSetup(fromGate){
   if (r !== 'go') return false;
   return csMakeMyCode(url, setup, fromGate);
 }
-async function csMakeMyCode(url, setup, fromGate){
+/* ---------- a new teacher gets their own sign-in ----------
+   No one has to make a code for them, and the site's sheet takes no sign-ups: the new teacher makes their own Google Sheet
+   (in their school account), and their code, work and students' ratings live there. */
+async function csSelfSetup(){
+  const setup = csSetupKey(), code = heatScript(setup);
+  if (!setup){ toast('This browser blocks the storage EZA Physics needs to set up sign-in.', 'error'); return false; }
+  let url = '';
+  const r = await modal({title:'Get your own sign-in code', wide:true, body:`<div class="grid gap-3">
+    <p class="m-0">EZA Physics is free for teachers. You make a Google Sheet that keeps your work, locked with a sign-in code only you have, so you can sign in on the smartboard or any computer. Your students’ ratings and progress go to the same sheet. It takes about 5 minutes, once.</p>
+    <p class="help m-0">Use your school Google account, so student information stays in a school account. If your school doesn’t allow sharing a web app with “Anyone”, ask your school’s tech office. This is for teachers: students use the links their teacher gives them.</p>
+    <ol class="heat-steps">
+      <li><b>Make a new Google Sheet.</b> <a href="https://sheets.new" target="_blank" rel="noopener">Open sheets.new</a> and name it something like “EZA Physics”.</li>
+      <li><b>Add the script.</b> In the sheet choose <b>Extensions → Apps Script</b>. Delete what’s there, paste this code and press <b>Save</b>. It’s made for this computer, so copy it from here.
+        <div class="heat-code"><textarea class="inp mono" readonly rows="5" id="ss-code" aria-label="Apps Script code">${esc(code)}</textarea><button class="btn sm" type="button" id="ss-copy">Copy code</button></div></li>
+      <li><b>Deploy it.</b> Choose <b>Deploy → New deployment</b>. Click the gear and pick <b>Web app</b>. Set <b>Execute as: Me</b> and <b>Who has access: Anyone</b>, then press <b>Deploy</b> and allow access. Google warns that the app isn’t verified because it’s your own script; choose <b>Advanced → Go to (your project)</b>.</li>
+      <li><b>Paste the Web app URL here.</b> It ends in <span class="mono">/exec</span>.
+        <div class="mt-1"><input class="inp mono" id="ss-url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false"></div></li>
+      <li><b>Make your sign-in code.</b> Press the button below. EZA Physics checks your sheet first.</li>
+    </ol><p class="help m-0" id="ss-msg" role="status"></p></div>`,
+    actions:[{label:'Cancel', value:null}, {label:'Make my sign-in code', kind:'primary', run:async root => {
+      const m = $('#ss-msg', root), u = heatNormURL($('#ss-url', root).value);
+      if (/\/dev$/.test(u)){ m.innerHTML = '<span class="tx-bad">That’s the test address (it ends in /dev). Use the Web app URL from Deploy → Manage deployments, which ends in /exec.</span>'; return false; }
+      if (!HEAT_URL_RE.test(u)){ m.innerHTML = '<span class="tx-bad">Paste the Web app URL first. It starts with https://script.google.com/ and ends in /exec.</span>'; return false; }
+      if (u === CS_HOME){ m.innerHTML = '<span class="tx-bad">That’s the main EZA Physics sheet. Make a sheet of your own and paste its address.</span>'; return false; }
+      m.textContent = 'Checking your sheet…';
+      let j; try { j = await csGet(u, {a:'v'}); } catch { m.innerHTML = '<span class="tx-bad">EZA Physics couldn’t reach your sheet. Check that you chose Who has access: Anyone and copied the /exec address.</span>'; return false; }
+      if ((+j.v || 0) < 3){ m.innerHTML = '<span class="tx-bad">That sheet runs an older script. Paste the code above into Apps Script, press Save, then in Deploy → Manage deployments edit the deployment, pick New version and press Deploy.</span>'; return false; }
+      if (j.acct){ m.innerHTML = '<span class="tx-bad">That sheet already has a sign-in. Sign in with its code, or make a new sheet.</span>'; return false; }
+      url = u; return 'go'; }}],
+    onOpen:root => { $('#ss-copy', root).onclick = async () => { toast(await copyText(code) ? 'Code copied' : 'Copy failed. Select the code and copy it.', 'success'); }; }});
+  if (r !== 'go' || !url) return false;
+  csLS.set('physgen.sheet', url);
+  const ok = await csMakeMyCode(url, setup, true, true);
+  if (!ok){ csLS.set('physgen.sheet', null); return false; }
+  // The same sheet takes this teacher's student ratings, mistake reports and progress
+  const wait = (n) => { if (S.meta && S.ui && S.ui.ws){ const h = heatCfg(); if (!heatURL()){ h.url = url; h.err = ''; saveSoon(); } } else if (n < 120) setTimeout(() => wait(n + 1), 250); };
+  wait(0);
+  return true;
+}
+async function csMakeMyCode(url, setup, fromGate, own){
   let code = csNewCode();
+  const link = own ? csSignInLink(url) : '';
   const r = await modal({title:'Your sign-in code', body:`<div class="grid gap-3">
     <p class="m-0">This is your code. Write it down somewhere safe (not where students can see it). You’ll type it on the smartboard and on any other computer.</p>
     <div class="cs-code" id="mc-code">${esc(code)}</div>
     <div class="flex gap-2 flex-wrap"><button class="btn sm" type="button" id="mc-copy">Copy</button><button class="btn sm ghost" type="button" id="mc-new">Make a different code</button></div>
+    ${link ? `<p class="m-0"><b>Your sign-in link.</b> On a new computer, open this link and then type your code. Save it with your code (email it to yourself or bookmark it). It holds no code, so it’s safe to keep in your email.</p>
+    <div class="flex gap-2 flex-wrap items-center"><span class="mono help" style="word-break:break-all">${esc(link)}</span><button class="btn sm" type="button" id="mc-link">Copy link</button></div>` : ''}
     <label class="tog"><input type="checkbox" id="mc-rem" checked><span>Remember my code on this computer, so I can look it up here later</span></label>
-    <label class="tog"><input type="checkbox" id="mc-ok"><span><b>I wrote my code down</b></span></label>
+    <label class="tog"><input type="checkbox" id="mc-ok"><span><b>I wrote my code down${link ? ' and saved my sign-in link' : ''}</b></span></label>
     <p class="help m-0" id="mc-msg" role="status">Without the code, your synced work can’t be opened, not even by EZA Physics.</p></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Finish setup', kind:'primary', run:async root => {
-      const m = $('#mc-msg', root); if (!$('#mc-ok', root).checked){ m.innerHTML = '<span class="tx-bad">Write your code down, then check “I wrote my code down”.</span>'; return false; }
+      const m = $('#mc-msg', root); if (!$('#mc-ok', root).checked){ m.innerHTML = `<span class="tx-bad">Write your code down${link ? ' and save your sign-in link' : ''}, then check the box.</span>`; return false; }
       m.textContent = 'Saving your work to your sheet…'; $$('.mact .btn', root).forEach(b => { b.disabled = true; });
       const res = await csCreate(url, code, {setup}, fromGate, $('#mc-rem', root).checked);
       $$('.mact .btn', root).forEach(b => { b.disabled = false; });
@@ -529,10 +585,11 @@ async function csMakeMyCode(url, setup, fromGate){
       return 'done'; }}],
     onOpen:root => {
       $('#mc-copy', root).onclick = async () => { toast(await copyText(code) ? 'Code copied' : 'Copy failed', 'success'); };
+      const lb = $('#mc-link', root); if (lb) lb.onclick = async () => { toast(await copyText(link) ? 'Link copied' : 'Copy failed', 'success'); };
       $('#mc-new', root).onclick = () => { code = csNewCode(); $('#mc-code', root).textContent = code; };
     }});
   if (r !== 'done') return false;
-  toast('Sign-in is set up. On the smartboard, open EZA Physics and type your code.', 'success');
+  toast(link ? 'You’re signed in. On the smartboard, open your sign-in link and type your code.' : 'Sign-in is set up. On the smartboard, open EZA Physics and type your code.', 'success');
   if (fromGate) csEnter(); else csBoot(csSession());
   return true;
 }
@@ -567,11 +624,12 @@ function csPaint(){
 }
 async function csAccountDialog(){
   if (!CS.on) return CS.grace ? csOwnerSetup(false) : null;
-  const ses = csSession() || {}, team = Array.isArray(S.meta.team) ? S.meta.team : [];
+  const ses = csSession() || {}, team = Array.isArray(S.meta.team) ? S.meta.team : [], own = !!ses.url && ses.url !== CS_HOME;
   const status = () => CS.busy ? 'Syncing now…' : CS.err ? (CS_ERRS[CS.err] || CS_ERRS.net) : CS.at ? `Everything is synced. Last checked ${esc(csTime(CS.at))}.` : 'Checking for changes…';
   const r = await modal({title:'Sign-in and sync', wide:true, body:`<div class="grid gap-3">
     <div class="boxrow"><b>Your work follows you</b><span class="help">EZA Physics keeps your work in your ratings sheet, locked with your sign-in code, and brings in changes from your other computers about once a minute. <span id="ac-st">${status()}</span></span><div class="flex gap-2 flex-wrap"><button class="btn primary" type="button" id="ac-sync">Sync now</button>${CS.err === 'old' ? '<button class="btn" type="button" data-mi-v="update">Update the sheet…</button>' : ''}</div></div>
-    <div class="boxrow"><b>Your code</b>${ses.code ? `<span class="help">Your code is remembered on this computer.</span><div class="flex gap-2 flex-wrap items-center"><button class="btn sm" type="button" id="ac-show">Show my code</button><span class="cs-code sm" id="ac-code" hidden></span></div>` : '<span class="help">Your code isn’t saved on this computer. If you lose it, the teacher who set up EZA Physics can make you a new one, and your work on this computer joins it when you sign in.</span>'}</div>
+    <div class="boxrow"><b>Your code</b>${ses.code ? `<span class="help">Your code is remembered on this computer.</span><div class="flex gap-2 flex-wrap items-center"><button class="btn sm" type="button" id="ac-show">Show my code</button><span class="cs-code sm" id="ac-code" hidden></span></div>` : (own ? '<span class="help">Your code isn’t saved on this computer. Keep it somewhere safe: without it, your synced work can’t be opened.</span>' : '<span class="help">Your code isn’t saved on this computer. If you lose it, the teacher who set up EZA Physics can make you a new one, and your work on this computer joins it when you sign in.</span>')}</div>
+    ${own ? `<div class="boxrow"><b>Your sign-in link</b><span class="help">You made your own sign-in, so on a new computer open this link first, then type your code. It holds no code.</span><div class="flex gap-2 flex-wrap items-center"><span class="mono help" style="word-break:break-all">${esc(csSignInLink(ses.url))}</span><button class="btn sm" type="button" id="ac-link">Copy link</button></div></div>` : ''}
     <div class="boxrow"><b>Invite colleagues</b><span class="help">Invite another teacher with their own sign-in. They get their own EZA Physics work, separate from yours.</span>
       ${team.length ? `<div class="grid gap-1">${team.map((t, i) => `<div class="flex items-center gap-2 flex-wrap"><span class="flex-1"><b>${esc(t.name || 'A colleague')}</b> <span class="help">since ${esc(fmtDate(t.made || Date.now()))}</span></span><button class="btn sm ghost" type="button" data-ac-del="${i}">Remove their sign-in…</button></div>`).join('')}</div>` : ''}
       <div><button class="btn" type="button" data-mi-v="add">Invite a colleague…</button></div></div>
@@ -581,6 +639,7 @@ async function csAccountDialog(){
       $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="0"]', root).click(); });
       $$('[data-ac-del]', root).forEach(b => b.onclick = () => { root.dataset.pick = 'del:' + b.dataset.acDel; $('.mbox [data-mi="0"]', root).click(); });
       const sb = $('#ac-sync', root); sb.onclick = async () => { sb.disabled = true; $('#ac-st', root).textContent = 'Syncing now…'; await csSync(true); sb.disabled = false; const el = $('#ac-st', root); if (el) el.innerHTML = status(); };
+      const al = $('#ac-link', root); if (al) al.onclick = async () => { toast(await copyText(csSignInLink(ses.url)) ? 'Link copied' : 'Copy failed', 'success'); };
       const sh = $('#ac-show', root); if (sh) sh.onclick = () => { const c = $('#ac-code', root), show = c.hidden; c.textContent = show ? ses.code : ''; c.hidden = !show; sh.textContent = show ? 'Hide my code' : 'Show my code'; };
     },
     actions:[{label:'Close', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
@@ -624,7 +683,7 @@ function csInviteText(made){
 
 ${me ? me + ' is inviting' : 'I’m inviting'} you to EZA Physics, the physics test and practice maker I use. You get your own copy, with the whole question bank, and your work stays separate from mine.
 
-1. Open EZA Physics: ${SHARE_SITE}
+1. Open EZA Physics: ${CS.url && CS.url !== CS_HOME ? csSignInLink(CS.url) : SHARE_SITE}
 2. Type this sign-in code: ${made.code}
 
 The code is your sign-in, so keep it private and don’t share it with students. Use it on any computer to get your work back.${me ? `

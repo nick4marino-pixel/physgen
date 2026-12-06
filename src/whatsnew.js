@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Colleagues can get their own sign-in', x:'A teacher new to EZA Physics can now get a sign-in code without anyone making one: on the sign-in page, Get my own sign-in code walks them through making their own Google Sheet, which keeps their work and their students’ ratings. You can still invite colleagues from the cloud button at the top.'},
   {d:'2026-12-06', t:'Formatting in daily plans', x:'Lesson plans → Daily plan: bold, italics, underline, bulleted and numbered lists, from the buttons or Ctrl+B, Ctrl+I, Ctrl+U. Formatting pasted from Google Docs stays. The week grid shows it as **bold**, *italics*, __underline__ and - lists, and both printouts show the formatting.'},
   {d:'2026-12-06', t:'Unit files and reusing standards', x:'Lesson plans: + File → “Every day of the unit” puts a file such as a textbook chapter on every day of a unit (right-click to hide it on one day). Standards have Reuse (standards you have used before) and Whole unit (this day’s standards on every day of the unit).'},
   {d:'2026-12-06', t:'Google Drive files as chips in lesson plans', x:'Lesson plans: paste a file chip or link from Google Docs, Sheets, Slides or Drive into any box and it shows as a named chip with an icon, not a long address. Resources and Homework also have + File. Right-click a chip to rename or remove it.'},
