@@ -267,7 +267,7 @@ function rlPrintKey(g){
   gmNorm(g); const cfg = gmCfg(g), rows = [];
   g.relay.items.forEach((x, i) => { const inst = rlInst(g, i); if (inst) rows.push(`<section class="rl-kq"><h3>${rows.length + 1}. ${esc(inst.title || 'Problem')}</h3>${questionHTML(inst, cfg, 'exam')}<div class="rl-ksol">${rlSolHTML(inst, true)}</div></section>`); });
   if (!rows.length){ toast('Add some problems first', 'error'); return; }
-  doPrint(`<div class="paper rl-key-paper" style="${rlPaperVars()}"><header class="rl-kh"><h2>${esc(g.name)}: answer key</h2><p>Numbers set ${g.relay.set} · ${rows.length} problem${rows.length === 1 ? '' : 's'} · Printed ${esc(new Date().toLocaleDateString())}</p></header>${rows.join('')}</div>`, []);
+  doPrint(`<div class="paper rl-key-paper" style="${rlPaperVars()}"><header class="rl-kh"><h2>${esc(g.name)}: answer key</h2><p>Numbers set ${g.relay.set} · ${rows.length} problem${rows.length === 1 ? '' : 's'} · Printed ${esc(new Date().toLocaleDateString())}</p></header>${rows.join('')}</div>`, [], [], g.name + ' answer key');
 }
 
 /* ---------- Editor ---------- */

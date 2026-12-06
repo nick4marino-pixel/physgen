@@ -14561,9 +14561,13 @@ function setPageStyle(vers){
   });
   $('#page-style').textContent = css;
 }
-// While printing, the page title is the test's library name, so Save as PDF suggests that as the file name
+// While printing, the page title names what is printed, so Save as PDF suggests it as the file name.
+// printAs(name) sets it for one print (lesson plans, games, reports); without one it is the test's library name.
 const PRINT_T0 = document.title;
-const printTitle = () => { const n = String(libName(S.config) || '').replace(/[\\/:*?"<>|]+/g, ' ').trim(); if (n) document.title = n; };
+let printName = '';
+const printClean = n => String(n || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+function printAs(n){ printName = printClean(n); if (printName) document.title = printName; }
+const printTitle = () => { const n = printName || printClean(libName(S.config)); if (n) document.title = n; };
 // A problem taller than a page may break between its parts when printed; everything else stays whole
 function markTallForPrint(){
   const root = $('#print-root'); if (!root || !root.innerHTML.trim()) return;
@@ -14764,16 +14768,16 @@ function printReady(root){
   return Promise.race([Promise.all(imgs.concat(fonts)), new Promise(r => setTimeout(r, 4000))]);
 }
 let printJob = 0;
-async function doPrint(html, vers){
+async function doPrint(html, vers, name){
   const job = ++printJob, root = $('#print-root');
-  setPageStyle(vers); root.innerHTML = html; printTitle(); // before any wait: some callers swap S.config only around this call
+  printName = printClean(name); setPageStyle(vers); root.innerHTML = html; printTitle(); // before any wait: some callers swap S.config only around this call
   if (root.querySelector('img')) await printReady(root);
   if (job !== printJob) return; // a newer print took over
   markTallForPrint();
   if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open the HTML file in your browser to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here. Open the HTML file directly in your browser.', 'error'); } }, 60);
 }
-window.addEventListener('afterprint', () => { $('#print-root').innerHTML = ''; document.title = PRINT_T0; });
+window.addEventListener('afterprint', () => { $('#print-root').innerHTML = ''; printName = ''; document.title = PRINT_T0; });
 window.addEventListener('beforeprint', () => { printTitle(); if (!$('#print-root').innerHTML.trim()){ if (S.dirty) regen(); const v = curVer(); if (!v) return; setPageStyle([v]); $('#print-root').innerHTML = viewHTML(v, S.ui.view, false); markTallForPrint(); } });
 
 /* ---------- images ---------- */
@@ -17356,7 +17360,7 @@ async function reteachDialog(){
   S.config = cfg; S.ui.libId = null; S.dirty = true; regen(); saveSoon(); setWs('gen'); toast(`Built a ${picked.size}-question reteach quiz. Save it to the library when it’s ready.`, 'success');
 }
 Object.assign(ACT, {
-  'health-print':() => doPrint(healthHTML(), []),
+  'health-print':() => doPrint(healthHTML(), [], 'Question bank health'),
   'dtest-open':b => { S.ui.dtest = b.dataset.id; saveSoon(); renderData(); },
   'dtest-close':() => { S.ui.dtest = ''; saveSoon(); renderData(); },
 });
@@ -17364,8 +17368,8 @@ Object.assign(ACT, {
   'data-view':b => { S.ui.dview = b.dataset.v; saveSoon(); renderData(); },
   'stu-open':b => { S.ui.dstu = b.dataset.id; saveSoon(); renderData(); $('#data-main').scrollIntoView({block:'start'}); },
   'stu-close':() => { S.ui.dstu = ''; saveSoon(); renderData(); },
-  'rep-one':() => { const x = studentSummaries().find(s => s.sid === S.ui.dstu); if (x) doPrint(dataReportHTML(x), []); },
-  'rep-all':() => { const l = studentSummaries(); if (l.length) doPrint(l.map(x => dataReportHTML(x)).join(''), []); },
+  'rep-one':() => { const x = studentSummaries().find(s => s.sid === S.ui.dstu); if (x) doPrint(dataReportHTML(x), [], 'Student report - ' + (x.name || 'student')); },
+  'rep-all':() => { const l = studentSummaries(); if (l.length) doPrint(l.map(x => dataReportHTML(x)).join(''), [], 'Student reports'); },
   'stu-csv':() => { const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`; const rows = [['Student','Class','Tests','Average %','Latest %','Weakest standard'].map(q).join(',')];
     studentSummaries().forEach(x => rows.push([x.name, x.cls, x.tl.length, Math.round(x.avg * 100), x.latest ? Math.round(x.latest.f * 100) : '', x.stdL[0] ? x.stdL[0].sd : ''].map(q).join(',')));
     exportModal('Students', 'physgen-students.csv', rows.join('\r\n'), 'text/csv'); },
@@ -21525,7 +21529,7 @@ function rlPrintKey(g){
   gmNorm(g); const cfg = gmCfg(g), rows = [];
   g.relay.items.forEach((x, i) => { const inst = rlInst(g, i); if (inst) rows.push(`<section class="rl-kq"><h3>${rows.length + 1}. ${esc(inst.title || 'Problem')}</h3>${questionHTML(inst, cfg, 'exam')}<div class="rl-ksol">${rlSolHTML(inst, true)}</div></section>`); });
   if (!rows.length){ toast('Add some problems first', 'error'); return; }
-  doPrint(`<div class="paper rl-key-paper" style="${rlPaperVars()}"><header class="rl-kh"><h2>${esc(g.name)}: answer key</h2><p>Numbers set ${g.relay.set} · ${rows.length} problem${rows.length === 1 ? '' : 's'} · Printed ${esc(new Date().toLocaleDateString())}</p></header>${rows.join('')}</div>`, []);
+  doPrint(`<div class="paper rl-key-paper" style="${rlPaperVars()}"><header class="rl-kh"><h2>${esc(g.name)}: answer key</h2><p>Numbers set ${g.relay.set} · ${rows.length} problem${rows.length === 1 ? '' : 's'} · Printed ${esc(new Date().toLocaleDateString())}</p></header>${rows.join('')}</div>`, [], [], g.name + ' answer key');
 }
 
 /* ---------- Editor ---------- */
@@ -22857,7 +22861,7 @@ async function crSetup(){
     sheets.push(made.sheet + (Math.ceil(r.n / 6) % 2 ? '<div class="cr-blank" aria-hidden="true"></div>' : '')); keys.push(made.key);
   }
   crStyle();
-  doPrint(sheets.concat(keys).join(''));
+  doPrint(sheets.concat(keys).join(''), [], 'Answer circuit - ' + r.topic);
 }
 // One copy: problems in a cycle, boxes laid out in a shuffled order and lettered A, B, C…
 function crMake(topic, n, copy){
@@ -23196,7 +23200,7 @@ function lkPrint(key){
   const insts = L.qids.map((_, i) => lkInst(L, i)).filter(Boolean), cfg = gmCfg();
   const rows = insts.map((inst, i) => { const p = inst.parts[0];
     return `<section><h3>Lock ${i + 1}</h3>${questionHTML(inst, cfg, 'exam')}${key ? `<div class="lk-key">Code: ${texWrap(texQty(p.display, p.units))}</div>` : `<div class="lk-line">Lock ${i + 1} code: ______________ ${lkUnits(p)}</div>`}</section>`; }).join('');
-  doPrint(`<div class="paper lk-sheet" style="${typeof rlPaperVars === 'function' ? rlPaperVars() : ''}"><h2>${esc(L.topic)}: lock code${key ? ' · answer key' : ''}</h2><p class="lk-sub">${key ? 'Answers within 2% open each lock.' : 'Name ____________________  Solve each problem. Your answer is the code for that lock. Show your work.'}</p>${rows}</div>`);
+  doPrint(`<div class="paper lk-sheet" style="${typeof rlPaperVars === 'function' ? rlPaperVars() : ''}"><h2>${esc(L.topic)}: lock code${key ? ' · answer key' : ''}</h2><p class="lk-sub">${key ? 'Answers within 2% open each lock.' : 'Name ____________________  Solve each problem. Your answer is the code for that lock. Show your work.'}</p>${rows}</div>`, [], `${L.topic} lock code${key ? ' answer key' : ''}`);
 }
 function lkClick(e){
   const b = e.target.closest('[data-lk-a]'); if (!b) return; const a = b.dataset.lkA;
@@ -23954,7 +23958,7 @@ async function bdSlipsDialog(){
   const strip = s => String(s).replace(/ \(±[^)]*\)/g, '');
   h += `<div class="slips-key"><h2>Exit ticket key: ${esc(q.title)}</h2><table class="ktab"><thead><tr><th class="kn">#</th><th>Answer</th></tr></thead><tbody>${insts.map(it => `<tr><td class="kn">${it.num}</td><td>${strip(keyAnswer(it))}${r.k === 'worked' && it.type === 'numerical' ? it.parts.map(p => `<div class="kdet">${esc(p.label)}) ${esc(p.raw.expr)} = ${esc(p.subst)}</div>`).join('') : ''}</td></tr>`).join('')}</tbody></table></div>`;
   const P = S.config.preview || {};
-  doPrint(`<div class="paper slip-paper" style="--pf:${FONTS[P.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.4;--sf:1;--acc:${ACCENTS[P.accent] || ACCENTS.cobalt}">${h}</div>`, []);
+  doPrint(`<div class="paper slip-paper" style="--pf:${FONTS[P.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.4;--sf:1;--acc:${ACCENTS[P.accent] || ACCENTS.cobalt}">${h}</div>`, [], 'Exit ticket - ' + (q.title || 'question'));
 }
 Object.assign(ACT, {
   'bd-tally':() => { if (!BD.cur) return; BD.tallyOn = !BD.tallyOn; bdRender(); bdSay(BD.tallyOn ? 'Class tally shown' : 'Class tally hidden'); },
@@ -24633,6 +24637,14 @@ const plAdd = (s, n) => { const d = plDate(s); d.setDate(d.getDate() + n); retur
 const plMonday = s => { const d = plDate(s) || new Date(); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return plISO(d); };
 const plUS = s => { const d = plDate(s); return d ? `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}` : ''; };
 const plMD = s => { const d = plDate(s); return d ? `${d.getMonth() + 1}/${d.getDate()}` : ''; };
+// File-name dates (no slashes): "Dec 7, 2026", "Dec 7-11, 2026", "Nov 30-Dec 4, 2026", "Dec 28, 2026-Jan 1, 2027"
+function plSpan(a, b){
+  const A = plDate(a), B = plDate(b || a); if (!A || !B) return '';
+  const m = d => d.toLocaleDateString('en-US', {month:'short'});
+  if (+A === +B) return `${m(A)} ${A.getDate()}, ${A.getFullYear()}`;
+  if (A.getFullYear() !== B.getFullYear()) return `${m(A)} ${A.getDate()}, ${A.getFullYear()}-${m(B)} ${B.getDate()}, ${B.getFullYear()}`;
+  return `${m(A)} ${A.getDate()}-${A.getMonth() === B.getMonth() ? '' : m(B) + ' '}${B.getDate()}, ${B.getFullYear()}`;
+}
 const plWeekend = s => { const d = plDate(s); return !d || d.getDay() === 0 || d.getDay() === 6; };
 
 function plData(){
@@ -24936,6 +24948,8 @@ function plPrint(mons){
   plStyle();
   $('#page-style').textContent = '@page{size:letter landscape;margin:.4in}';
   $('#print-root').innerHTML = plPrintHTML(plCourse(), mons);
+  const ms = mons.slice().sort(), fri = s => { const d = plDate(s); d.setDate(d.getDate() + 4); return plISO(d); };
+  printAs(`Lesson plans - ${plCourseName(plCourse())} - ${ms.length > 1 ? plSpan(ms[0], fri(ms[ms.length - 1])) : 'Week of ' + plSpan(ms[0])}`);
   if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open EZA Physics in its own tab to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }
@@ -25458,6 +25472,7 @@ async function missingDialog(){
   if (r === 'print'){
     $('#page-style').textContent = '@page{size:letter portrait;margin:.5in}' + AB_CSS;
     $('#print-root').innerHTML = `<div style="font:11pt/1.35 Inter,system-ui,sans-serif;color:#000"><h1 style="font-size:15pt;margin:0 0 8px">Absent and missing work · ${plMD(o.from)} to ${plMD(o.to)}${o.p ? ' · ' + esc((cls.find(c => c.p === o.p) || {}).name || o.p) : ''}</h1>${abHTML(o.rows || [], o)}</div>`;
+    printAs(`Absent and missing work - ${plSpan(o.from, o.to)}`);
     setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
   }
 }
@@ -25560,6 +25575,7 @@ function uvGo(root, s){ S.ui.planWeek = plMonday(s); saveSoon(); const c = [...$
 function uvPrint(k, u){
   $('#page-style').textContent = '@page{size:letter landscape;margin:.5in}' + UV_CSS;
   $('#print-root').innerHTML = `<div style="font:11pt/1.35 Inter,system-ui,sans-serif;color:#000"><h1 style="font-size:16pt;margin:0 0 6px">${esc(plCourseName(k))} · ${esc(u)}${S.meta.me ? ` · ${esc(S.meta.me)}` : ''}</h1>${uvBody(k, u)}</div>`;
+  printAs(`Unit plan - ${plCourseName(k)} - ${u}`);
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }
 Object.assign(ACT, {'uv-open':b => unitViewDialog(b && b.dataset && b.dataset.u)});
@@ -26004,6 +26020,7 @@ async function subPlanDialog(s){
   if (!plDate(r.d) || !r.ks.length){ toast('Pick a day and a course', 'error'); return; }
   $('#page-style').textContent = '@page{size:letter portrait;margin:.5in}' + SP_CSS;
   $('#print-root').innerHTML = r.ks.map(k => spPageHTML(k, r.d, r)).join('');
+  printAs(`Sub plans - ${r.ks.length === 1 ? plCourseName(r.ks[0]) + ' - ' : ''}${plSpan(r.d)}`);
   if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open EZA Physics in its own tab to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }
@@ -26495,6 +26512,8 @@ function dpPrint(k, days){
   if (!days.length){ toast('No school days to print', 'error'); return; }
   $('#page-style').textContent = '@page{size:letter portrait;margin:.6in}' + DP_CSS;
   $('#print-root').innerHTML = days.map(s => dpPageHTML(k, s)).join('');
+  const ds = days.slice().sort();
+  printAs(`${ds.length > 1 ? 'Daily plans' : 'Daily plan'} - ${plCourseName(k)} - ${plSpan(ds[0], ds[ds.length - 1])}`);
   if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open it in its own tab to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }
@@ -26603,11 +26622,24 @@ function dpSplit(txt){ const ac = {}, rest = []; String(txt || '').split('\n').f
 // the grid's lines win: they fill the sections (one item per "; " part), or clear a section whose line was deleted
 function dpSyncAC(d){
   if (!d || !String(d.struct || '').trim()) return;
+  dpQodMove(d);
   const {ac} = dpSplit(d.struct), had = Array.isArray(d.structAC) ? d.structAC : [];
   DP_AC.forEach(([f]) => {
     if (f in ac){ if (ac[f] !== dpFlat(d[f])){ const v = ac[f].split(/\s*;\s*/).filter(Boolean).join('\n'); if (v) d[f] = v; else Reflect.deleteProperty(d, f); Reflect.deleteProperty(d, f + 'H'); } }
     else if (had.includes(f)){ Reflect.deleteProperty(d, f); Reflect.deleteProperty(d, f + 'H'); Reflect.deleteProperty(d, dpItemsKey(f)); } });
   d.structAC = DP_AC.map(([f]) => f).filter(f => f in ac); if (!d.structAC.length) Reflect.deleteProperty(d, 'structAC');
+}
+// Plans written before the anticipatory set had its own line kept the opener (QOD, warm-up, bell ringer, do now)
+// as the first procedure. Once per day, move it to the anticipatory set when that is empty.
+const DP_OPENER = /^(qod|q\.o\.d\.?|question of the day|warm[- ]?up|bell[- ]?ringer|do[- ]now|starter)\b/i;
+function dpQodMove(d){
+  if (d.acMv) return; d.acMv = 1;
+  if (String(d.ant || '').trim() || (Array.isArray(d.structAC) && d.structAC.includes('ant'))) return;
+  const st = dpStepsOf(d); if (st.length < 2 || !DP_OPENER.test(dpTitle(st[0]))) return;
+  const [x, ...rest] = st;
+  d.antItems = [{t:dpTitle(x), h:x.h || '', m:x.m || ''}]; d.ant = dpTitle(x); Reflect.deleteProperty(d, 'antH');
+  d.steps = rest; const r = dpStructText(rest, d); d.struct = r.text; Reflect.deleteProperty(d, 'structH');
+  if (r.ac.length) d.structAC = r.ac;
 }
 // the Lesson structure for a day: anticipatory set, the steps, closure
 function dpStructText(st, d){
@@ -27223,6 +27255,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-06', t:'Printouts save with the right name', x:'When you print or save as PDF, the file name now matches what you print, for example “Daily plans - Honors Physics - Dec 7-11, 2026”. This covers lesson plans, sub plans, the unit view, games and reports. Older daily plans that start Procedures with a QOD or warm-up now show it under Anticipatory set.'},
   {d:'2026-12-06', t:'QR codes for practice pages', x:'Student practice page: when your page is ready, QR code shows a code for the board that students scan with a phone or Chromebook camera. Longer links get a code too, and the class timer offers a short link through your Google Sheet when one is still too long.'},
   {d:'2026-12-06', t:'Unit templates', x:'Lesson plans → Set up → Unit templates: save a unit you’ve planned, every class day in order with its standards and files. Use it next year or in another course: each day lands on the next class day, skipping days off.'},
   {d:'2026-12-06', t:'Copy plans to next week in a click', x:'Lesson plans → Copy plans: Next week and Next school year fill in the start date, right after the days you copy or on the same weekday a year later.'},
@@ -31636,7 +31669,7 @@ function tvPrintHTML(k){
 }
 function tvPrint(){
   const {k} = tvCur(); if (!k){ toast('Set up the Student site first', 'error'); return; }
-  doPrint(tvPrintHTML(k), []);
+  doPrint(tvPrintHTML(k), [], 'Student site report - ' + plCourseName(k));
   $('#page-style').textContent = '@page{size:letter portrait;margin:0.5in}';
 }
 
@@ -32604,6 +32637,7 @@ function tgPrint(){
   const d = tgData(); if (!d.n) return;
   $('#page-style').textContent = `@page{size:letter ${d.tps.length > 6 ? 'landscape' : 'portrait'};margin:.5in}`;
   $('#print-root').innerHTML = `<div style="font:10pt/1.3 Inter,system-ui,sans-serif;color:#000"><h1 style="font-size:14pt;margin:0 0 6px">${esc(d.unit)} by topic${S.ui.dclass ? ' · ' + esc(S.ui.dclass) : ''}</h1><p style="margin:0 0 8px">80%+ mastered, 60–79% developing, below 60% needs support.</p>${tgTable(d, true)}</div>`;
+  printAs(`${d.unit} by topic${S.ui.dclass ? ' - ' + S.ui.dclass : ''}`);
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }
 ACT['tg-print'] = () => tgPrint();

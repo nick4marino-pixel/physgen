@@ -99,6 +99,7 @@ async function missingDialog(){
   if (r === 'print'){
     $('#page-style').textContent = '@page{size:letter portrait;margin:.5in}' + AB_CSS;
     $('#print-root').innerHTML = `<div style="font:11pt/1.35 Inter,system-ui,sans-serif;color:#000"><h1 style="font-size:15pt;margin:0 0 8px">Absent and missing work · ${plMD(o.from)} to ${plMD(o.to)}${o.p ? ' · ' + esc((cls.find(c => c.p === o.p) || {}).name || o.p) : ''}</h1>${abHTML(o.rows || [], o)}</div>`;
+    printAs(`Absent and missing work - ${plSpan(o.from, o.to)}`);
     setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
   }
 }

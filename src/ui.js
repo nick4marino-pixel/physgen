@@ -1066,9 +1066,13 @@ function setPageStyle(vers){
   });
   $('#page-style').textContent = css;
 }
-// While printing, the page title is the test's library name, so Save as PDF suggests that as the file name
+// While printing, the page title names what is printed, so Save as PDF suggests it as the file name.
+// printAs(name) sets it for one print (lesson plans, games, reports); without one it is the test's library name.
 const PRINT_T0 = document.title;
-const printTitle = () => { const n = String(libName(S.config) || '').replace(/[\\/:*?"<>|]+/g, ' ').trim(); if (n) document.title = n; };
+let printName = '';
+const printClean = n => String(n || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim();
+function printAs(n){ printName = printClean(n); if (printName) document.title = printName; }
+const printTitle = () => { const n = printName || printClean(libName(S.config)); if (n) document.title = n; };
 // A problem taller than a page may break between its parts when printed; everything else stays whole
 function markTallForPrint(){
   const root = $('#print-root'); if (!root || !root.innerHTML.trim()) return;
@@ -1269,16 +1273,16 @@ function printReady(root){
   return Promise.race([Promise.all(imgs.concat(fonts)), new Promise(r => setTimeout(r, 4000))]);
 }
 let printJob = 0;
-async function doPrint(html, vers){
+async function doPrint(html, vers, name){
   const job = ++printJob, root = $('#print-root');
-  setPageStyle(vers); root.innerHTML = html; printTitle(); // before any wait: some callers swap S.config only around this call
+  printName = printClean(name); setPageStyle(vers); root.innerHTML = html; printTitle(); // before any wait: some callers swap S.config only around this call
   if (root.querySelector('img')) await printReady(root);
   if (job !== printJob) return; // a newer print took over
   markTallForPrint();
   if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open the HTML file in your browser to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here. Open the HTML file directly in your browser.', 'error'); } }, 60);
 }
-window.addEventListener('afterprint', () => { $('#print-root').innerHTML = ''; document.title = PRINT_T0; });
+window.addEventListener('afterprint', () => { $('#print-root').innerHTML = ''; printName = ''; document.title = PRINT_T0; });
 window.addEventListener('beforeprint', () => { printTitle(); if (!$('#print-root').innerHTML.trim()){ if (S.dirty) regen(); const v = curVer(); if (!v) return; setPageStyle([v]); $('#print-root').innerHTML = viewHTML(v, S.ui.view, false); markTallForPrint(); } });
 
 /* ---------- images ---------- */
@@ -3861,7 +3865,7 @@ async function reteachDialog(){
   S.config = cfg; S.ui.libId = null; S.dirty = true; regen(); saveSoon(); setWs('gen'); toast(`Built a ${picked.size}-question reteach quiz. Save it to the library when it’s ready.`, 'success');
 }
 Object.assign(ACT, {
-  'health-print':() => doPrint(healthHTML(), []),
+  'health-print':() => doPrint(healthHTML(), [], 'Question bank health'),
   'dtest-open':b => { S.ui.dtest = b.dataset.id; saveSoon(); renderData(); },
   'dtest-close':() => { S.ui.dtest = ''; saveSoon(); renderData(); },
 });
@@ -3869,8 +3873,8 @@ Object.assign(ACT, {
   'data-view':b => { S.ui.dview = b.dataset.v; saveSoon(); renderData(); },
   'stu-open':b => { S.ui.dstu = b.dataset.id; saveSoon(); renderData(); $('#data-main').scrollIntoView({block:'start'}); },
   'stu-close':() => { S.ui.dstu = ''; saveSoon(); renderData(); },
-  'rep-one':() => { const x = studentSummaries().find(s => s.sid === S.ui.dstu); if (x) doPrint(dataReportHTML(x), []); },
-  'rep-all':() => { const l = studentSummaries(); if (l.length) doPrint(l.map(x => dataReportHTML(x)).join(''), []); },
+  'rep-one':() => { const x = studentSummaries().find(s => s.sid === S.ui.dstu); if (x) doPrint(dataReportHTML(x), [], 'Student report - ' + (x.name || 'student')); },
+  'rep-all':() => { const l = studentSummaries(); if (l.length) doPrint(l.map(x => dataReportHTML(x)).join(''), [], 'Student reports'); },
   'stu-csv':() => { const q = x => `"${String(x ?? '').replace(/"/g, '""')}"`; const rows = [['Student','Class','Tests','Average %','Latest %','Weakest standard'].map(q).join(',')];
     studentSummaries().forEach(x => rows.push([x.name, x.cls, x.tl.length, Math.round(x.avg * 100), x.latest ? Math.round(x.latest.f * 100) : '', x.stdL[0] ? x.stdL[0].sd : ''].map(q).join(',')));
     exportModal('Students', 'physgen-students.csv', rows.join('\r\n'), 'text/csv'); },

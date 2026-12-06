@@ -340,7 +340,7 @@ function tvPrintHTML(k){
 }
 function tvPrint(){
   const {k} = tvCur(); if (!k){ toast('Set up the Student site first', 'error'); return; }
-  doPrint(tvPrintHTML(k), []);
+  doPrint(tvPrintHTML(k), [], 'Student site report - ' + plCourseName(k));
   $('#page-style').textContent = '@page{size:letter portrait;margin:0.5in}';
 }
 

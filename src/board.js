@@ -408,7 +408,7 @@ async function bdSlipsDialog(){
   const strip = s => String(s).replace(/ \(±[^)]*\)/g, '');
   h += `<div class="slips-key"><h2>Exit ticket key: ${esc(q.title)}</h2><table class="ktab"><thead><tr><th class="kn">#</th><th>Answer</th></tr></thead><tbody>${insts.map(it => `<tr><td class="kn">${it.num}</td><td>${strip(keyAnswer(it))}${r.k === 'worked' && it.type === 'numerical' ? it.parts.map(p => `<div class="kdet">${esc(p.label)}) ${esc(p.raw.expr)} = ${esc(p.subst)}</div>`).join('') : ''}</td></tr>`).join('')}</tbody></table></div>`;
   const P = S.config.preview || {};
-  doPrint(`<div class="paper slip-paper" style="--pf:${FONTS[P.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.4;--sf:1;--acc:${ACCENTS[P.accent] || ACCENTS.cobalt}">${h}</div>`, []);
+  doPrint(`<div class="paper slip-paper" style="--pf:${FONTS[P.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.4;--sf:1;--acc:${ACCENTS[P.accent] || ACCENTS.cobalt}">${h}</div>`, [], 'Exit ticket - ' + (q.title || 'question'));
 }
 Object.assign(ACT, {
   'bd-tally':() => { if (!BD.cur) return; BD.tallyOn = !BD.tallyOn; bdRender(); bdSay(BD.tallyOn ? 'Class tally shown' : 'Class tally hidden'); },

@@ -26,6 +26,14 @@ const plAdd = (s, n) => { const d = plDate(s); d.setDate(d.getDate() + n); retur
 const plMonday = s => { const d = plDate(s) || new Date(); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return plISO(d); };
 const plUS = s => { const d = plDate(s); return d ? `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}` : ''; };
 const plMD = s => { const d = plDate(s); return d ? `${d.getMonth() + 1}/${d.getDate()}` : ''; };
+// File-name dates (no slashes): "Dec 7, 2026", "Dec 7-11, 2026", "Nov 30-Dec 4, 2026", "Dec 28, 2026-Jan 1, 2027"
+function plSpan(a, b){
+  const A = plDate(a), B = plDate(b || a); if (!A || !B) return '';
+  const m = d => d.toLocaleDateString('en-US', {month:'short'});
+  if (+A === +B) return `${m(A)} ${A.getDate()}, ${A.getFullYear()}`;
+  if (A.getFullYear() !== B.getFullYear()) return `${m(A)} ${A.getDate()}, ${A.getFullYear()}-${m(B)} ${B.getDate()}, ${B.getFullYear()}`;
+  return `${m(A)} ${A.getDate()}-${A.getMonth() === B.getMonth() ? '' : m(B) + ' '}${B.getDate()}, ${B.getFullYear()}`;
+}
 const plWeekend = s => { const d = plDate(s); return !d || d.getDay() === 0 || d.getDay() === 6; };
 
 function plData(){
@@ -329,6 +337,8 @@ function plPrint(mons){
   plStyle();
   $('#page-style').textContent = '@page{size:letter landscape;margin:.4in}';
   $('#print-root').innerHTML = plPrintHTML(plCourse(), mons);
+  const ms = mons.slice().sort(), fri = s => { const d = plDate(s); d.setDate(d.getDate() + 4); return plISO(d); };
+  printAs(`Lesson plans - ${plCourseName(plCourse())} - ${ms.length > 1 ? plSpan(ms[0], fri(ms[ms.length - 1])) : 'Week of ' + plSpan(ms[0])}`);
   if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open EZA Physics in its own tab to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }

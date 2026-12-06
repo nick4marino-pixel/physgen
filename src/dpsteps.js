@@ -39,11 +39,24 @@ function dpSplit(txt){ const ac = {}, rest = []; String(txt || '').split('\n').f
 // the grid's lines win: they fill the sections (one item per "; " part), or clear a section whose line was deleted
 function dpSyncAC(d){
   if (!d || !String(d.struct || '').trim()) return;
+  dpQodMove(d);
   const {ac} = dpSplit(d.struct), had = Array.isArray(d.structAC) ? d.structAC : [];
   DP_AC.forEach(([f]) => {
     if (f in ac){ if (ac[f] !== dpFlat(d[f])){ const v = ac[f].split(/\s*;\s*/).filter(Boolean).join('\n'); if (v) d[f] = v; else Reflect.deleteProperty(d, f); Reflect.deleteProperty(d, f + 'H'); } }
     else if (had.includes(f)){ Reflect.deleteProperty(d, f); Reflect.deleteProperty(d, f + 'H'); Reflect.deleteProperty(d, dpItemsKey(f)); } });
   d.structAC = DP_AC.map(([f]) => f).filter(f => f in ac); if (!d.structAC.length) Reflect.deleteProperty(d, 'structAC');
+}
+// Plans written before the anticipatory set had its own line kept the opener (QOD, warm-up, bell ringer, do now)
+// as the first procedure. Once per day, move it to the anticipatory set when that is empty.
+const DP_OPENER = /^(qod|q\.o\.d\.?|question of the day|warm[- ]?up|bell[- ]?ringer|do[- ]now|starter)\b/i;
+function dpQodMove(d){
+  if (d.acMv) return; d.acMv = 1;
+  if (String(d.ant || '').trim() || (Array.isArray(d.structAC) && d.structAC.includes('ant'))) return;
+  const st = dpStepsOf(d); if (st.length < 2 || !DP_OPENER.test(dpTitle(st[0]))) return;
+  const [x, ...rest] = st;
+  d.antItems = [{t:dpTitle(x), h:x.h || '', m:x.m || ''}]; d.ant = dpTitle(x); Reflect.deleteProperty(d, 'antH');
+  d.steps = rest; const r = dpStructText(rest, d); d.struct = r.text; Reflect.deleteProperty(d, 'structH');
+  if (r.ac.length) d.structAC = r.ac;
 }
 // the Lesson structure for a day: anticipatory set, the steps, closure
 function dpStructText(st, d){

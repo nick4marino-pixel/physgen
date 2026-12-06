@@ -136,7 +136,7 @@ function lkPrint(key){
   const insts = L.qids.map((_, i) => lkInst(L, i)).filter(Boolean), cfg = gmCfg();
   const rows = insts.map((inst, i) => { const p = inst.parts[0];
     return `<section><h3>Lock ${i + 1}</h3>${questionHTML(inst, cfg, 'exam')}${key ? `<div class="lk-key">Code: ${texWrap(texQty(p.display, p.units))}</div>` : `<div class="lk-line">Lock ${i + 1} code: ______________ ${lkUnits(p)}</div>`}</section>`; }).join('');
-  doPrint(`<div class="paper lk-sheet" style="${typeof rlPaperVars === 'function' ? rlPaperVars() : ''}"><h2>${esc(L.topic)}: lock code${key ? ' · answer key' : ''}</h2><p class="lk-sub">${key ? 'Answers within 2% open each lock.' : 'Name ____________________  Solve each problem. Your answer is the code for that lock. Show your work.'}</p>${rows}</div>`);
+  doPrint(`<div class="paper lk-sheet" style="${typeof rlPaperVars === 'function' ? rlPaperVars() : ''}"><h2>${esc(L.topic)}: lock code${key ? ' · answer key' : ''}</h2><p class="lk-sub">${key ? 'Answers within 2% open each lock.' : 'Name ____________________  Solve each problem. Your answer is the code for that lock. Show your work.'}</p>${rows}</div>`, [], `${L.topic} lock code${key ? ' answer key' : ''}`);
 }
 function lkClick(e){
   const b = e.target.closest('[data-lk-a]'); if (!b) return; const a = b.dataset.lkA;

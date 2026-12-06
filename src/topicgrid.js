@@ -43,6 +43,7 @@ function tgPrint(){
   const d = tgData(); if (!d.n) return;
   $('#page-style').textContent = `@page{size:letter ${d.tps.length > 6 ? 'landscape' : 'portrait'};margin:.5in}`;
   $('#print-root').innerHTML = `<div style="font:10pt/1.3 Inter,system-ui,sans-serif;color:#000"><h1 style="font-size:14pt;margin:0 0 6px">${esc(d.unit)} by topic${S.ui.dclass ? ' · ' + esc(S.ui.dclass) : ''}</h1><p style="margin:0 0 8px">80%+ mastered, 60–79% developing, below 60% needs support.</p>${tgTable(d, true)}</div>`;
+  printAs(`${d.unit} by topic${S.ui.dclass ? ' - ' + S.ui.dclass : ''}`);
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }
 ACT['tg-print'] = () => tgPrint();

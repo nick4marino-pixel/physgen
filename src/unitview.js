@@ -92,6 +92,7 @@ function uvGo(root, s){ S.ui.planWeek = plMonday(s); saveSoon(); const c = [...$
 function uvPrint(k, u){
   $('#page-style').textContent = '@page{size:letter landscape;margin:.5in}' + UV_CSS;
   $('#print-root').innerHTML = `<div style="font:11pt/1.35 Inter,system-ui,sans-serif;color:#000"><h1 style="font-size:16pt;margin:0 0 6px">${esc(plCourseName(k))} · ${esc(u)}${S.meta.me ? ` · ${esc(S.meta.me)}` : ''}</h1>${uvBody(k, u)}</div>`;
+  printAs(`Unit plan - ${plCourseName(k)} - ${u}`);
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }
 Object.assign(ACT, {'uv-open':b => unitViewDialog(b && b.dataset && b.dataset.u)});

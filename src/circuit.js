@@ -28,7 +28,7 @@ async function crSetup(){
     sheets.push(made.sheet + (Math.ceil(r.n / 6) % 2 ? '<div class="cr-blank" aria-hidden="true"></div>' : '')); keys.push(made.key);
   }
   crStyle();
-  doPrint(sheets.concat(keys).join(''));
+  doPrint(sheets.concat(keys).join(''), [], 'Answer circuit - ' + r.topic);
 }
 // One copy: problems in a cycle, boxes laid out in a shuffled order and lettered A, B, C…
 function crMake(topic, n, copy){

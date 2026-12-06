@@ -60,6 +60,8 @@ function dpPrint(k, days){
   if (!days.length){ toast('No school days to print', 'error'); return; }
   $('#page-style').textContent = '@page{size:letter portrait;margin:.6in}' + DP_CSS;
   $('#print-root').innerHTML = days.map(s => dpPageHTML(k, s)).join('');
+  const ds = days.slice().sort();
+  printAs(`${ds.length > 1 ? 'Daily plans' : 'Daily plan'} - ${plCourseName(k)} - ${plSpan(ds[0], ds[ds.length - 1])}`);
   if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open it in its own tab to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }

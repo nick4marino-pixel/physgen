@@ -69,6 +69,7 @@ async function subPlanDialog(s){
   if (!plDate(r.d) || !r.ks.length){ toast('Pick a day and a course', 'error'); return; }
   $('#page-style').textContent = '@page{size:letter portrait;margin:.5in}' + SP_CSS;
   $('#print-root').innerHTML = r.ks.map(k => spPageHTML(k, r.d, r)).join('');
+  printAs(`Sub plans - ${r.ks.length === 1 ? plCourseName(r.ks[0]) + ' - ' : ''}${plSpan(r.d)}`);
   if (framed) toast('If no print dialog opens, this preview frame is blocking it. Open EZA Physics in its own tab to print.', '');
   setTimeout(() => { try { window.print(); } catch { toast('Printing is blocked here.', 'error'); } }, 60);
 }
