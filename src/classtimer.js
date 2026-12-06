@@ -46,18 +46,29 @@ function ctStyle(){
 #ct-root .ct-foot label{display:flex;align-items:center;gap:6px;color:rgba(255,255,255,.8);font-size:15px}
 #ct-root .ct-flash{animation:ctFlash 1s ease 3}
 @keyframes ctFlash{50%{background:#3a1d1d}}
-@media (prefers-reduced-motion:reduce){#ct-root .ct-flash{animation:none}}`;
+@media (prefers-reduced-motion:reduce){#ct-root .ct-flash{animation:none}}
+#ct-root .ct-links{display:flex;flex-wrap:wrap;gap:8px;padding:0 20px 6px}
+#ct-root .ct-link{min-height:36px;padding:6px 14px;font-size:15px;font-weight:500}
+#ct-root .ct-tool{margin-top:2.5vh}
+#ct-root .ct-pp{position:absolute;inset:0;z-index:2;background:#14171c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.5vh;padding:4vh 4vw;text-align:center}
+#ct-root .ct-pp h2{font-size:clamp(26px,5vh,54px);margin:0;font-weight:700}
+#ct-root .ct-qr{background:#fff;border-radius:16px;padding:14px;width:min(46vh,60vw);height:min(46vh,60vw)}
+#ct-root .ct-qr svg{width:100%;height:100%;display:block}
+#ct-root .ct-url{font-size:clamp(16px,2.6vh,26px);color:rgba(255,255,255,.85);overflow-wrap:anywhere;max-width:90vw;font-family:ui-monospace,Menlo,monospace}
+#ct-mini{position:fixed;right:16px;bottom:16px;z-index:5000;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:#14171c;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.35);font:600 16px/1.2 inherit}
+#ct-mini .t{font-variant-numeric:tabular-nums;font-size:20px}#ct-mini .t.over{color:#ff453a}
+#ct-mini button{min-height:38px;padding:6px 14px;border-radius:999px;border:0;background:#0a84ff;color:#fff;font:600 15px inherit;cursor:pointer}`;
   document.head.appendChild(st);
 }
 
 const ctOpts = () => { if (!isObj(S.ui.ct)) S.ui.ct = {auto:false, sound:true}; return S.ui.ct; };
 const ctPartSec = p => p.sec || 0;
 
-function classTimer(parts, title){
+function classTimer(parts, title, ctx){
   parts = (parts || []).filter(p => p && p.n);
   if (!parts.length) return;
   ctClose(true); ctStyle();
-  CTM = {title:title || 'Class timer', parts, i:0, left:ctPartSec(parts[0]), over:0, running:false, last:0, tick:null, lock:null, prevFocus:document.activeElement};
+  CTM = {title:title || 'Class timer', parts, i:0, left:ctPartSec(parts[0]), over:0, running:false, last:0, tick:null, lock:null, prevFocus:document.activeElement, ctx:ctx || null, mini:false};
   const root = document.createElement('div'); root.id = 'ct-root'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', CTM.title);
   document.body.appendChild(root);
   document.addEventListener('keydown', ctKey, true);
@@ -79,12 +90,15 @@ function ctRender(full){
     root.innerHTML = `<div class="ct-top"><b>${esc(P.title)}</b><span>· ${P.parts.length} part${P.parts.length === 1 ? '' : 's'}${total ? ' · ' + Math.round(total / 60) + ' min planned' : ''}</span><span class="ct-grow"></span>
       <button class="btn" data-ct="full" title="Full screen (F)">Full screen</button><button class="btn" data-ct="close" title="Close (Esc)">Close</button></div>
     <div class="ct-main"><svg class="ct-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" stroke="rgba(255,255,255,.12)"/><circle id="ct-arc" cx="50" cy="50" r="44" transform="rotate(-90 50 50)" stroke-linecap="round" pathLength="100"/></svg>
-      <div class="ct-side"><div class="ct-now" id="ct-now"></div><div class="ct-time" id="ct-time" role="timer" aria-live="off"></div><div class="ct-next" id="ct-next"></div></div></div>
+      <div class="ct-side"><div class="ct-now" id="ct-now"></div><div class="ct-time" id="ct-time" role="timer" aria-live="off"></div><div class="ct-next" id="ct-next"></div><div class="ct-tool" id="ct-tool"></div></div></div>
+    ${ctLinksHTML()}
     <div class="ct-bar" id="ct-bar">${P.parts.map((q, i) => `<button class="ct-seg" data-ct="jump" data-i="${i}" style="flex:${Math.max(q.sec || 0, 180)} 1 0" title="${esc(q.n)}${q.sec ? ' · ' + ctFmt(q.sec) : ''}" aria-label="Go to ${esc(q.n)}"><i style="background:${CT_COLORS[i % CT_COLORS.length]}"></i><span>${esc(q.n)}</span></button>`).join('')}</div>
     <div class="ct-foot"><button class="btn" data-ct="prev" title="Back a part (←)">‹ Back</button><button class="btn primary" data-ct="go" id="ct-go" title="Start or pause (Space)"></button><button class="btn" data-ct="next" title="Next part (→)">Next ›</button>
       <button class="btn" data-ct="minus" title="One minute less (−)">−1 min</button><button class="btn" data-ct="plus" title="One minute more (+)">+1 min</button><span class="ct-grow"></span>
       <label><input type="checkbox" id="ct-auto"${o.auto ? ' checked' : ''}>Move on by itself</label><label><input type="checkbox" id="ct-sound"${o.sound ? ' checked' : ''}>Chime</label></div>`;
   }
+  if (full || P.toolFor !== P.i){ P.toolFor = P.i; const tl = ctTool(p.n); $('#ct-tool').innerHTML = tl ? `<button class="btn" data-ct="tool">${esc(tl.label)}</button>` : ''; }
+  ctMini();
   $('#ct-now').textContent = p.n;
   $('#ct-now').style.color = color;
   const t = $('#ct-time'); t.textContent = (over ? '+' : '') + ctFmt(shown); t.classList.toggle('over', over);
@@ -137,7 +151,7 @@ function ctAdd(min){
 function ctClose(quiet){
   if (!CTM) return; clearInterval(CTM.tick); if (CTM.lock) try { CTM.lock.release(); } catch {}
   document.removeEventListener('keydown', ctKey, true);
-  const r = $('#ct-root'); if (r) r.remove();
+  const r = $('#ct-root'); if (r) r.remove(); const mi = $('#ct-mini'); if (mi) mi.remove();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   const pf = CTM.prevFocus; CTM = null; if (!quiet && pf && pf.focus) pf.focus();
 }
@@ -152,9 +166,15 @@ function ctClick(e){
   else if (a === 'minus') ctAdd(-1);
   else if (a === 'close') ctClose();
   else if (a === 'full') ctFull();
+  else if (a === 'tool'){ const tl = ctTool(CTM.parts[CTM.i].n); if (tl) tl.run(); }
+  else if (a === 'link') window.open(b.dataset.u, '_blank', 'noopener');
+  else if (a === 'prac') ctShowPrac(+b.dataset.i);
+  else if (a === 'pp-copy'){ const x = b.closest('.ct-pp'); copyText(x.dataset.link).then(ok => toast(ok ? 'Link copied' : 'Copy failed', ok ? 'success' : 'error')); }
+  else if (a === 'pp-close'){ const x = $('#ct-root .ct-pp'); if (x) x.remove(); }
 }
 function ctFull(){ const el = $('#ct-root'); if (!el) return; if (document.fullscreenElement){ document.exitFullscreen().catch(() => {}); return; } if (el.requestFullscreen) el.requestFullscreen().catch(() => toast('Full screen isn’t available here', 'error')); }
 function ctKey(e){
+  if (CTM && CTM.mini) return;
   if (!CTM || e.target.closest && e.target.closest('input[type=checkbox]') && e.key === ' ') return;
   const k = e.key; let used = true;
   if (k === ' ' || k === 'Spacebar'){ if (e.target.closest && e.target.closest('#ct-root .btn') && e.target.dataset.ct !== 'go') used = false; else ctRun(!CTM.running); }
@@ -181,7 +201,8 @@ async function ctOpen(s){
   const title = (s === today ? 'Today' : PL_DOW[(plDate(s).getDay() + 6) % 7] + ' ' + plMD(s)) + (name ? ' · ' + name : '');
   let text = ctDayText(s);
   const parts = ctParse(text);
-  if (parts.some(p => p.sec)) return classTimer(parts, title);
+  const ctx = {s, d, unit:typeof homeBankUnit === 'function' ? homeBankUnit(plUnitOf(plBook(), s).u) : ''};
+  if (parts.some(p => p.sec)) return classTimer(parts, title, ctx);
   // nothing timed yet: let the teacher type the parts (this doesn't change the plan)
   const start = text.trim() || (plData().types.find(t => t.k === 'lesson') || PL_TYPES0[0]).struct;
   const r = await modal({title:'Class timer',
@@ -190,7 +211,53 @@ async function ctOpen(s){
     actions:[{label:'Cancel', value:null}, {label:'Start the timer', kind:'primary', run:root => $('#ct-parts', root).value}]});
   if (r == null) return;
   const p2 = ctParse(r); if (!p2.length){ toast('Type at least one part', 'error'); return; }
-  classTimer(p2, title);
+  classTimer(p2, title, ctx);
+}
+
+/* ---------- Today mode: the day's own materials, one click from the part that uses them ----------
+   Each part's name picks a tool by its words: a bell ringer for QOD or warm-up, a board problem for an example, the day's
+   practice page (big QR code and link) for practice, a review game, and the day's links for notes, slides or a lab.
+   The bell ringer, board and game open over the app; the timer keeps running in a small pill at the corner. */
+const ctUrls = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return [...new Set((String(d.res || '') + '\n' + String(d.hw || '')).match(/https?:\/\/[^\s<>"')]+/g) || [])].slice(0, 6); };
+const ctPracs = () => { const d = (CTM && CTM.ctx && CTM.ctx.d) || {}; return typeof plPracOf === 'function' ? ['res', 'hw'].flatMap(f => plPracOf(d, f)).map(p => plPracRec(p.sid)).filter(Boolean) : []; };
+const ctHost = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+function ctLinksHTML(){
+  const us = ctUrls(), ps = ctPracs(); if (!us.length && !ps.length) return '';
+  return `<div class="ct-links">${ps.map((r, i) => `<button class="btn ct-link" data-ct="prac" data-i="${i}">${esc(plPracName(r.title || 'Practice page'))}</button>`).join('')}${us.map(u => `<button class="btn ct-link" data-ct="link" data-u="${esc(u)}" title="${esc(u)}">${esc(ctHost(u))}</button>`).join('')}</div>`;
+}
+function ctTool(name){
+  const n = String(name || '').toLowerCase(), unit = CTM && CTM.ctx && CTM.ctx.unit, us = ctUrls(), ps = ctPracs();
+  const away = f => () => { ctMinimize(); f(); };
+  if (/\b(qod|question of the day|bell ?ringer|warm[- ]?up|do now|starter|entry)\b/.test(n)) return {label:'Show a bell ringer', run:away(() => bellDialog(unit ? [unit] : null))};
+  if (/\b(example|board problem|we do|guided|model)/.test(n)) return {label:'Show a board problem', run:away(() => boardOpen())};
+  if (/\b(game|relay|race|jeopardy)\b/.test(n) || /^review\b(?!.*problem)/.test(n)) return {label:'Start a review game', run:away(() => ACT['gm-new']({dataset:unit ? {unit} : {}}))};
+  if (/\b(practice|problems?|work time|you do|homework|exit)\b/.test(n) && ps.length) return {label:'Show the practice link', run:() => ctShowPrac(0)};
+  if (/\b(notes|slides?|lecture|intro|lab|demo|video|reading)/.test(n) && us.length) return {label:`Open ${ctHost(us[0])}`, run:() => window.open(us[0], '_blank', 'noopener')};
+  return null;
+}
+// the practice page, big enough for the back row: title, QR code and link
+function ctShowPrac(i){
+  const r = ctPracs()[i], root = $('#ct-root'); if (!r || !root) return;
+  if (!r.link){ toast('This practice page has no link yet. Make it again from Lesson plans to get one.', 'error'); return; }
+  const x = $('.ct-pp', root); if (x) x.remove();
+  const el = document.createElement('div'); el.className = 'ct-pp';
+  // a QR code when the link is short enough for one; long links are for Google Classroom, so offer to copy it instead
+  const qr = typeof qrSVG === 'function' && r.link.length <= 600 ? qrSVG(r.link, 400) : '', short = r.link.length > 90 ? r.link.slice(0, 60) + '…' : r.link;
+  el.innerHTML = `<h2>${esc(plPracName(r.title || 'Practice page'))}</h2>${qr ? `<div class="ct-qr">${qr}</div>` : `<p class="ct-url" style="font-family:inherit">Open it from Google Classroom. The link is too long for a QR code.</p>`}<div class="ct-url">${esc(short)}</div>
+    <div style="display:flex;gap:10px"><button class="btn" data-ct="pp-copy">Copy link</button><button class="btn primary" data-ct="pp-close">Back to the timer</button></div>`;
+  el.dataset.link = r.link;
+  root.appendChild(el); $('[data-ct="pp-close"]', el).focus();
+}
+function ctMinimize(){ if (!CTM) return; CTM.mini = true; const r = $('#ct-root'); if (r) r.hidden = true; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); ctMini(); }
+function ctRestore(){ if (!CTM) return; CTM.mini = false; const r = $('#ct-root'); if (r) r.hidden = false; const mi = $('#ct-mini'); if (mi) mi.remove(); const g = $('#ct-go'); if (g) g.focus(); }
+function ctMini(){
+  if (!CTM || !CTM.mini) return;
+  let el = $('#ct-mini');
+  if (!el){ el = document.createElement('div'); el.id = 'ct-mini'; el.setAttribute('role', 'status');
+    el.innerHTML = `<span class="n"></span><span class="t"></span><button type="button">Back to the timer</button>`; document.body.appendChild(el);
+    $('button', el).addEventListener('click', ctRestore); }
+  const p = CTM.parts[CTM.i], over = p.sec > 0 && CTM.left <= 0, t = $('.t', el);
+  $('.n', el).textContent = p.n; t.textContent = (over ? '+' : '') + ctFmt(p.sec > 0 ? (CTM.left > 0 ? CTM.left : CTM.over) : CTM.over); t.classList.toggle('over', over);
 }
 
 Object.assign(ACT, {
