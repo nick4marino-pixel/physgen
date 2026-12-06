@@ -197,6 +197,7 @@ function renderPlan(){
     <span class="grow" style="flex:1"></span>
     <details class="menu menu-r pl-setup"><summary class="btn" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
       <button role="menuitem" data-act="pl-units"><b>Unit standards…</b><span class="help">The standards each unit covers</span></button>
+      <button role="menuitem" data-act="pt-open"><b>Unit templates…</b><span class="help">Save a planned unit, then drop it on any start date</span></button>
       <button role="menuitem" data-act="pl-types"><b>Kinds of days…</b><span class="help">Lab, test, review and your own</span></button>
       <button role="menuitem" data-act="pl-meet"><b>Class days and length…</b><span class="help">Which days each course meets, and for how long</span></button>
       <button role="menuitem" data-act="pl-cal"><b>School calendar…</b><span class="help">Days off, half days and the school year</span></button>
