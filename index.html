@@ -16686,7 +16686,7 @@ function renderStorageMeter(){
 async function storageDialog(){
   const u = storageUsage(), row = (l, n, help) => `<tr><td>${l}${help ? `<div class="help">${help}</div>` : ''}</td><td class="text-right whitespace-nowrap">${fmtKB(n)}</td><td class="text-right">${Math.round(n / storeLimit() * 100)}%</td></tr>`;
   const r = await modal({title:'Browser storage', wide:true,
-    body:`<p class="m-0 mb-2"><b>${fmtKB(u.used)} of ${limitText()} used (${Math.round(u.pct * 100)}%).</b> ${DB.mode === 'idb' ? 'EZA Physics saves in this browser’s database, which has far more room than the old 5 MB limit. Keep backups anyway: clearing browser data still erases it.' : 'This browser blocked the larger database, so EZA Physics is using the small 5 MB store. When it is full, new changes cannot be saved, so keep a backup and trim when you pass 75%.'}</p>
+    body:`<p class="m-0 mb-2"><b>${fmtKB(u.used)} of ${limitText()} used (${Math.round(u.pct * 100)}%).</b> ${DB.mode === 'idb' ? 'EZA Physics saves in this browser’s database, which has plenty of room for years of tests. Keep backups anyway: clearing browser data still erases it.' : 'This browser blocked the larger database, so EZA Physics is using the small 5 MB store. When it is full, new changes cannot be saved, so keep a backup and trim when you pass 75%.'}</p>
       <div class="bar${u.pct >= 0.75 ? ' lo' : ''} mb-3" style="height:12px"><span style="width:${Math.min(100, u.pct * 100)}%"></span></div>
       <table class="gtab w-full"><thead><tr><th>What</th><th class="text-right">Size</th><th class="text-right">Share</th></tr></thead><tbody>
       ${row('Question bank', u.parts.bank, u.imgBank ? `${fmtKB(u.imgBank)} of this is uploaded pictures` : '')}${row('Test library', u.parts.history, u.imgLib ? `${fmtKB(u.imgLib)} of this is pictures copied into saved tests` : 'Each saved test keeps a copy of its questions')}${row('Grades', u.parts.grades)}${row('Classes, presets, headers and settings', u.used - u.parts.bank - u.parts.history - u.parts.grades)}</tbody></table>
@@ -16762,15 +16762,15 @@ const HELP = {
     ['What’s here', 'Home is built around the unit you’re teaching. Pick it next to “Teaching” and every button starts with that unit: bell ringer, board problem, homework, practice page, review game, study guide and new test. Below that is the test you’re working on, tests waiting for grades, and questions your results say to fix.'],
     ['Review game for one unit', 'Pick a single unit and the game’s categories become kinds of questions (calculations, concepts, true or false) instead of units.'],
     ['Backup status', 'The line under the greeting and the dot on the Backup button show when you last backed up. Green means a backup in the last two weeks, a linked sync file, or sign-in sync that’s working. Orange means it’s time.'],
-    ['Signing in', 'EZA Physics opens only for teachers with a sign-in code. Students can open only the practice links you give them. Your work is kept in your ratings sheet, locked with your code, so when you sign in on the smartboard or another computer, everything is there, and changes on one reach the other in about a minute. The cloud button at the top shows whether you’re synced. Click it to sync now, see your code (on the computer that remembers it), make a code for a colleague, or sign out. Sign out on a shared computer when you’re done: it takes your work off that computer, and it stays safe in your sheet.'],
+    ['Signing in', 'EZA Physics opens only for teachers with a sign-in code. Students can open only the practice links you give them. Your work is kept in your own Google Sheet (the ratings sheet the sign-in setup makes), locked with your code, so when you sign in on the smartboard or another computer, everything is there, and changes on one reach the other in about a minute. The cloud button at the top shows whether you’re synced. Click it to sync now, see your code (on the computer that remembers it), make a code for a colleague, or sign out. Sign out on a shared computer when you’re done: it takes your work off that computer, and it stays safe in your sheet.'],
     ['Two computers at once', 'If you change different things on two computers, both changes are kept. If you change the same question, test or game on both before they sync, EZA Physics keeps the newer one and saves a restore point of the other first (Backup → Restore points).'],
     ['Board problem', 'Click Board problem (or press Ctrl+B) to put a random problem with new numbers on the projector, with a timer, a class tally and the answer.'],
     ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and a count of how many they’ve done and got right on the first try. Make it an assignment with a certificate, or a practice set with no certificate that goes through every problem once. Students can also study with a group: everyone who types the same group code gets the same problems with the same numbers.'],
     ['Choosing the problems', 'Under “Problems in the set”, uncheck any problem to take it out, or search to add one from anywhere in your bank. Every page you make is saved under “Your practice pages” at the top of the window. Pick one to add or remove problems or change its settings, then update it and post the new link. Students who open the new link keep their progress, and the old link keeps working with the old problems.'],
     ['What students see', 'Students can tap “All problems” to scroll or search every problem in the set and jump to the one they want, with a mark for each one they’ve done. Leaving a problem they haven’t finished counts as a skip, so the skip limit you set still holds.'],
-    ['Live progress', 'Turn on “Show me each student’s progress live” when you make a practice page. Students type their name when they start, and Data → Progress shows each one: how many they’ve done, right on the first try, answers shown, skips, time, when they were last active and the problem they’re on, plus the problems the class is missing most. It refreshes every 20 seconds while it’s open. It goes through your ratings sheet, so it needs one (a sheet set up before December 2026 needs a one-time update). Progress only shows for links made with it turned on. To see one class period at a time, list your class periods under it (for example 1, 2, 4, 6, 7): students pick theirs when they type their name, and Data → Progress gets a Class period menu.'],
+    ['Live progress', 'Turn on “Show me each student’s progress live” when you make a practice page. Students type their name when they start, and Data → Progress shows each one: how many they’ve done, right on the first try, answers shown, skips, time, when they were last active and the problem they’re on, plus the problems the class is missing most. It refreshes every 20 seconds while it’s open. It goes through your ratings sheet (Data → Ratings sets one up), so it needs one. Progress only shows for links made with it turned on. To see one class period at a time, list your class periods under it (for example 1, 2, 4, 6, 7): students pick theirs when they type their name, and Data → Progress gets a Class period menu.'],
     ['Mistake reports from students', 'Each problem on a practice page has a Report a mistake link. Students say whether the mistake is in the problem or in its answer or solution, and you see their reports in Data → Reports. You can turn it off for a page under “Ratings and mistake reports”.'],
-    ['Posting the link in Google Classroom', 'Google Classroom takes links up to 2,024 characters. Problems that come with EZA Physics travel in the link as a short code, so even the biggest unit fits, and so do two units together. When you edit one of those, only your changes travel, so a small fix to the wording or a diagram adds just a little. Your own problems travel in full, about 250 characters each and more with a diagram, so a set with many of them can run over. EZA Physics tells you when a link is too long for Classroom. Then take some problems out, split the set into two pages, or share the file instead. Links you made before this change are long; open the page under Your practice pages and update it to get a short link, and students keep their progress.'],
+    ['Posting the link in Google Classroom', 'Google Classroom takes links up to 2,024 characters. Problems that come with EZA Physics travel in the link as a short code, so even the biggest unit fits, and so do two units together. When you edit one of those, only your changes travel, so a small fix to the wording or a diagram adds just a little. Your own problems travel in full, about 250 characters each and more with a diagram, so a set with many of them can run over. EZA Physics tells you when a link is too long for Classroom. Then take some problems out, split the set into two pages, or share the file instead.'],
     ['Sharing with colleagues', 'Share with a colleague sends questions or a whole test as a link or a file. When a colleague’s copy comes in, EZA Physics shows what’s new, what’s updated and what changed on both sides, and you keep yours, theirs or both. Nothing of yours is replaced without asking, and Undo puts everything back.'],
   ]],
   bank:['Question bank', [
@@ -16812,7 +16812,24 @@ const HELP = {
     ['Reliability', 'In the Tests view: 0.7 or higher is solid for a unit test. It shows which questions pull it down.'],
     ['Acting on it', 'From a question’s card: fix scoring, retire it, or set its heat level to how students actually performed.'],
     ['Live progress', 'Data → Progress shows each student on a practice page as they work, for pages made with live progress turned on. Pick the page at the left; it refreshes every 20 seconds while it’s open. The table below it lists the problems the class is missing most, so you can stop and go over one. On a page that asked for class periods, pick one under Class period to see just that class; the numbers and the missing problems follow it.'],
-    ['Mistake reports', 'On a practice page, students can tap Report a mistake on any problem and say whether the mistake is in the problem or in its answer or solution. Each report comes with the numbers the student had and the answer they gave. Reports go to your ratings sheet, and Data → Reports lists them by problem; See their version shows the problem with the student’s exact numbers and the answer key for them. A flag in the bank and a note in the editor mark problems with open reports. When you’ve fixed one, press Mark fixed. A ratings sheet set up before December 2026 needs a one-time update to take reports (Data → Reports walks you through it, and its web address stays the same). Without a sheet that takes reports, students copy their report and send it to you, for example as a private comment in Google Classroom.']]],
+    ['Mistake reports', 'On a practice page, students can tap Report a mistake on any problem and say whether the mistake is in the problem or in its answer or solution. Each report comes with the numbers the student had and the answer they gave. Reports go to your ratings sheet, and Data → Reports lists them by problem; See their version shows the problem with the student’s exact numbers and the answer key for them. A flag in the bank and a note in the editor mark problems with open reports. When you’ve fixed one, press Mark fixed. Without a sheet that takes reports, students copy their report and send it to you, for example as a private comment in Google Classroom.']]],
+  plan:['Lesson plans', [
+    ['The week grid', 'One column per school day for the course you pick at the top. Type straight into the boxes; plans save as you go. A blank unit box carries over the unit from the day before.'],
+    ['School calendar and kinds of days', 'Set up → School calendar sets the school year, days off and half days, and Set up → Kinds of days adds your own kinds, like lab or review. A day’s Kind of day marks it. Each day’s ⋯ menu pushes later plans forward a school day, pulls them back, copies the day or marks who was absent.'],
+    ['Standards, practice and links', '+ Standards picks PA STEELS standards for a day (left blank, the unit’s standards show in gray). + Practice page hands out one of your practice pages, and + Link ties a bell ringer, game or test to the day so it shows on Home and in the class timer.'],
+    ['Files from Google Drive', 'Paste a Google Docs, Sheets, Slides or Drive link into any box and it shows as a named chip. + File under Resources and Homework adds one too. Right-click a chip to rename or remove it.'],
+    ['Daily plans', 'A day’s Daily plan button opens that day in a daily template with numbered sections. Boxes it shares with the week grid stay in step, and Print daily plans prints one page per day.'],
+    ['Unit view and copying', 'Unit view shows every day of a unit on one screen, with tests, days off and the topics your plans cover. Copy plans copies a week or a whole unit into another course or onto next year’s dates.'],
+    ['Class timer', 'Class timer runs a day’s lesson structure (for example QOD 5 min, Notes 15 min) as a big countdown on the board, with each part’s bell ringer, board problem or slides one click away. Home → Start class opens it for today.'],
+    ['Sub plans', 'Set up → Sub plans, or a day’s ⋯ menu, prints a page per course for a substitute from that day’s plan, with your standing notes, an emergency plan and attendance lists.'],
+    ['Printing and Google Sheets', 'Print this week or several weeks, or Copy week for Google Sheets to paste it into Sheets, Docs or Word. Set up → Import from a spreadsheet brings in plans you already have.']]],
+  draw:['Diagrams', [
+    ['Drawing', 'Pick a tool on the left and drag on the canvas: blocks, ramps, pulleys, springs, carts, circuit parts, lenses, magnets and more. V selects, and arrow keys nudge what’s selected. Ctrl+D duplicates and Del deletes.'],
+    ['Forces', 'The force tool (F) draws a vector with a direction in degrees (0 is right, 90 is up). Add a set of forces in one step for a free body diagram, and Show x and y parts to draw its components.'],
+    ['Numbers from a question', 'Use on a question puts the diagram on a problem. Labels can use the question’s variables, so each version shows its own numbers; New numbers and See 5 versions side by side check them.'],
+    ['Answer key only or blank for students', 'Mark a label or arrow Answer key only to leave it off the student copy, or turn on Blank for students to hide a label on the test while the key still shows it, for example on a free body diagram students label themselves.'],
+    ['Tracing a picture', 'The picture tool places a photo or scan to trace over, or opens a diagram file a colleague sent. Remove the picture when you’re done and the parts you traced stay.'],
+    ['Tidy, check and share', 'The sparkle button above the canvas tidies the layout, checks whether the forces balance, solves a circuit, and turns a photo or hand sketch into clean parts. Download saves the diagram as a PNG or SVG picture, or as a file to share with a colleague.']]],
   games:['Review games', [
     ['Making a game', 'New game picks questions from the units you choose and lays them out easy to hard by heat level. Or make one from the test you’re building. Click any tile to swap its question or write your own clue.'],
     ['Three ways to play', 'Category board: teams pick a category and a value, harder questions are worth more. Speed quiz: every team answers each question. Team race: right answers move a team toward the finish line.'],
@@ -16860,6 +16877,7 @@ function notifDialog(){
     ${row('backup', 'Backup reminders', 'A bar at the top when you haven’t backed up in two weeks.')}
     ${row('storage', 'Storage warnings', 'A bar when browser storage passes 75%. If you turn this off, you’ll still be warned at 95%, when saving could start to fail.')}
     ${row('tour', 'Tour suggestion', 'The “New here?” bar that offers the tour.')}
+    ${row('whatsnew', 'What’s new', 'A short note, once, when EZA Physics adds something you’d notice.')}
     ${row('toasts', 'Confirmation pop-ups', 'Short messages in the corner like “Saved” or “Question added”.')}</div>`,
     actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => { const n = {}; $$('[data-nq]', root).forEach(c => { if (!c.checked) n[c.dataset.nq] = true; }); return n; }}]}).then(r => {
       if (!r) return; S.meta.quiet = r; if (r.tour){ const nb = $('#tour-nudge'); if (nb) nb.remove(); } else if (!S.meta.toured) tourNudge();
@@ -16870,12 +16888,12 @@ function helpDialog(){
   const [title, items] = HELP[S.ui.ws] || HELP.bank;
   return modal({title:`Help: ${title}`, wide:true, body:`<div class="hp-grid">${items.map(([h, t]) => `<div class="hp-card"><b>${esc(h)}</b><p class="m-0 help">${esc(lvlText(t))}</p></div>`).join('')}</div>
     <div class="hp-note"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use EZA Physics on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>${typeof noAIHTML === 'function' ? noAIHTML() : ''}`,
-    actions:[{label:'Settings…', value:'settings'}, {label:'Tour this screen', value:'tour'}, {label:wnUnseen() ? 'What’s new •' : 'What’s new', value:'new'}, {label:'Send an idea…', value:'idea'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(tourHere()); if (r === 'settings') openSettings(); if (r === 'new') whatsNewDialog(); if (r === 'idea') ideaDialog(); });
+    actions:[{label:'Settings…', value:'settings'}, {label:'Tour this screen', value:'tour'}, {label:'Send an idea…', value:'idea'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(tourHere()); if (r === 'settings') openSettings(); if (r === 'idea') ideaDialog(); });
 }
 function tourNudge(){
   if (S.meta.toured || (S.meta.quiet && S.meta.quiet.tour) || $('#tour-nudge')) return;
   if (S.meta.firstUse && (Date.now() - Date.parse(S.meta.firstUse)) / 864e5 > 7) return;
-  $('#backup-banner').insertAdjacentHTML('afterend', `<div id="tour-nudge" class="tour-nudge" role="status"><b>New here, or want to see what’s new?</b><span>A 3-minute tour lights up each part of the real screens.</span><button class="btn sm primary" data-act="tour">Take the tour</button><button class="btn sm ghost" data-act="tour-skip">No thanks</button><button class="banner-x" data-act="tour-skip" aria-label="Dismiss" title="Dismiss">✕</button></div>`);
+  $('#backup-banner').insertAdjacentHTML('afterend', `<div id="tour-nudge" class="tour-nudge" role="status"><b>New here?</b><span>A 3-minute tour shows you around, lighting up each part of the screen as it goes.</span><button class="btn sm primary" data-act="tour">Take the tour</button><button class="btn sm ghost" data-act="tour-skip">No thanks</button><button class="banner-x" data-act="tour-skip" aria-label="Dismiss" title="Dismiss">✕</button></div>`);
 }
 Object.assign(ACT, {simple:() => { S.ui.simple = !S.ui.simple; saveSoon(); applySimple(); if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q'; setWs(S.ui.ws); toast(S.ui.simple ? 'Simple mode on: advanced options are hidden' : 'Simple mode off: every option is showing'); },
   'sample-toggle':() => { const st = paneState('sample'); st.hide = !st.hide; applyPanes(); saveSoon(); },
@@ -17447,7 +17465,7 @@ function init(){
   if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
   UNDO.last = undoSnap(); renderUndo();
   setupPanes();
-  applySimple(); tourNudge(); wnStyle(); wnBadge();
+  applySimple(); tourNudge(); wnBoot(firstRun);
   renderStorageMeter(); syncLoadHandle();
   checkBackupBanner();
   saveMark(savedText(), 'ok');
@@ -26043,13 +26061,16 @@ async function plFileAddDialog(s, f){
 }
 Object.assign(ACT, {'pl-file-add':b => plFileAddDialog(b.dataset.d, b.dataset.f)});
 
-/* ---------- What's new, send an idea, and the "no AI inside" note (Help) ----------
-   WN_LIST is a short, dated list of changes teachers would notice, newest first. When it has an entry the teacher
-   hasn't opened yet, the Help button gets a dot. "Send an idea" writes an email the teacher sends from their own mail;
-   EZA Physics sends nothing itself. IDEA_TO is the address ideas go to ('' leaves the To line empty). */
+/* ---------- What's new pop-up, send an idea, and the "no AI inside" note (Help) ----------
+   WN_LIST is a short, dated list of changes teachers would notice, newest first. Each entry pops up once, a few seconds after
+   EZA Physics opens, for a teacher who has used it before the entry's date. A brand-new teacher never sees the backlog: on first
+   run everything already listed counts as seen. Write each entry for someone who has never seen an earlier version: say what the
+   feature does and where to find it, not what changed. Settings → Notifications can turn the pop-up off.
+   "Send an idea" writes an email the teacher sends from their own mail; EZA Physics sends nothing itself.
+   IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
-  {d:'2026-12-06', t:'Google Drive files as chips in lesson plans', x:'Lesson plans: paste a file chip or link from Google Docs, Sheets, Slides or Drive into any box and it shows as a named chip with an icon, not a long address. Resources and Homework also have + File. Right-click a chip to rename or remove it. Links already in your plans turned into chips.'},
+  {d:'2026-12-06', t:'Google Drive files as chips in lesson plans', x:'Lesson plans: paste a file chip or link from Google Docs, Sheets, Slides or Drive into any box and it shows as a named chip with an icon, not a long address. Resources and Homework also have + File. Right-click a chip to rename or remove it.'},
   {d:'2026-12-06', t:'Daily lesson plans', x:'Lesson plans: each day has a Daily plan button that opens it in a daily template (1.0 Details through 2.1 Reflection on planning). Boxes the week grid has are shared, and Print daily plans prints one page per day.'},
   {d:'2026-12-06', t:'Topic mastery grid', x:'Data → Topics shows each class or student’s score on every topic of a unit, from graded tests, colored like Standards. It prints too.'},
   {d:'2026-12-06', t:'Absent and missing work', x:'Lesson plans: a day’s ⋯ menu → Who was absent, then Missing work lists what each student missed, practice not done and tests with no grade. Print it or copy it.'},
@@ -26064,39 +26085,47 @@ const WN_LIST = [
   {d:'2026-12-06', t:'Challenger round', x:'Games → Challenger round: one student answers against the class with three lifelines. A miss passes the seat on, so nobody is out.'},
   {d:'2026-12-06', t:'Lock code', x:'Games → Lock code: students solve a few problems, and each right answer opens a lock on the board.'},
   {d:'2026-12-06', t:'Class timer', x:'Lesson plans → Class timer runs a day’s lesson structure (QOD 5 min, Notes 15 min…) as a big countdown on the board.'},
-  {d:'2026-12-06', t:'Today’s plan on Home', x:'Home shows today’s lesson plan, and question pickers start with the topics taught so far.'},
-  {d:'2026-12-06', t:'Guided tour', x:'The tour now lights up each part of the real screens. Replay any chapter from Help.'},
+  {d:'2026-12-06', t:'Today’s plan on Home', x:'Home shows today’s lesson plan, and question pickers start with the topics you’ve taught so far.'},
+  {d:'2026-12-06', t:'Guided tour', x:'The tour lights up each part of the real screens as it explains them. Replay any chapter from Help → Tour this screen.'},
   {d:'2026-12-06', t:'Standards and practice pages in plans', x:'+ Standards picks from the PA STEELS list, and + Practice page hands out a student practice page on a day.'},
   {d:'2026-12-05', t:'Weekly lesson planner', x:'A plan grid like a lesson plan sheet, with a school calendar, kinds of days, printing and import from Google Sheets.'},
   {d:'2026-12-05', t:'Your own symbols', x:'Settings → Symbols: type in LaTeX how each quantity looks (v_0 or v_i, F_net or ΣF), and everything follows.'},
   {d:'2026-12-05', t:'Step-by-step solutions', x:'Solutions teach the method one step at a time, answer last, on tests, games and student pages.'},
   {d:'2026-12-05', t:'Videos and concept notes', x:'Add a video link to a problem or solution, and give students a short concept note for each topic.'},
   {d:'2026-12-05', t:'Light student page', x:'Class links open a fast student page that works on Chromebooks and keeps working offline.'}];
-const wnUnseen = () => WN_LIST.filter(w => !S.meta.wnSeen || w.d > S.meta.wnSeen).length;
-function wnBadge(){ const b = $('[data-act="help"]'); if (!b) return; const n = wnUnseen(); b.classList.toggle('wn-dot', n > 0); b.setAttribute('aria-label', n ? 'Help (something new)' : 'Help'); }
+const wnUnseen = () => S.meta.wnSeen ? WN_LIST.filter(w => w.d > S.meta.wnSeen) : [];
 function wnStyle(){
   if ($('#wn-style')) return;
   const st = document.createElement('style'); st.id = 'wn-style';
-  st.textContent = `[data-act="help"].wn-dot{position:relative}
-[data-act="help"].wn-dot::after{content:'';position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--hot,#ff3b30);box-shadow:0 0 0 2px var(--panel,#fff)}
-.wn-list{display:grid;gap:10px;margin:0;padding:0;list-style:none}
-.wn-list li{display:grid;grid-template-columns:5.5em 1fr;gap:10px;padding:10px 12px;border-radius:12px;background:var(--soft)}
-.wn-list time{font-size:13px;color:var(--muted);padding-top:1px}
-.wn-list li.new b::after{content:'New';margin-left:8px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;background:var(--brand,#0071e3);color:#fff;vertical-align:1px}
+  st.textContent = `.wn-list{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.wn-list li{padding:10px 12px;border-radius:12px;background:var(--soft)}
+.wn-more{margin:10px 0 0}
 .noai{display:flex;gap:10px;align-items:flex-start}
 .noai svg{flex:none;margin-top:2px}`;
   document.head.appendChild(st);
 }
+/* Called once at startup. A first run marks the whole list seen. A teacher from before the pop-up existed (no wnSeen yet) gets
+   only the newest day's entries, once. After that, each new entry pops up once. */
+function wnBoot(firstRun){
+  if (!WN_LIST.length) return;
+  if (firstRun){ S.meta.wnSeen = WN_LIST[0].d; saveSoon(); return; }
+  if (!S.meta.wnSeen){ const d = WN_LIST[0].d; S.meta.wnSeen = WN_LIST.filter(w => w.d < d).map(w => w.d)[0] || ''; if (!S.meta.wnSeen){ S.meta.wnSeen = d; saveSoon(); return; } }
+  if (wnUnseen().length) setTimeout(whatsNewPop, 2500);
+}
+async function whatsNewPop(tries = 0){
+  if (window.__noWelcome || (S.meta.quiet && S.meta.quiet.whatsnew)){ wnMarkSeen(); return; }
+  const list = wnUnseen(); if (!list.length) return;
+  if ($('#modal-root').innerHTML || $('#tour-root')){ if (tries < 60) setTimeout(() => whatsNewPop(tries + 1), 1500); return; }
+  wnStyle(); wnMarkSeen();
+  const show = list.slice(0, 6), more = list.length - show.length;
+  const r = await modal({title:'New in EZA Physics', wide:true,
+    body:`<ul class="wn-list">${show.map(w => `<li><b>${esc(w.t)}</b><span class="help" style="display:block">${esc(w.x)}</span></li>`).join('')}</ul>${more ? `<p class="help wn-more">And ${more} more small addition${more === 1 ? '' : 's'}. Help on each screen explains them.</p>` : ''}`,
+    actions:[{label:'Send an idea…', value:'idea'}, {label:'Got it', kind:'primary', value:null}]});
+  if (r === 'idea') ideaDialog();
+}
+function wnMarkSeen(){ if (WN_LIST.length && S.meta.wnSeen !== WN_LIST[0].d){ S.meta.wnSeen = WN_LIST[0].d; saveSoon(); } }
 const NOAI_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>';
 const noAIHTML = () => `<div class="hp-note noai">${NOAI_SVG}<span><b>No AI inside</b><span class="help" style="display:block">EZA Physics has no AI features. Questions, keys and plans come from you and the built-in bank, and nothing you or your students type is sent to an AI.</span></span></div>`;
-const wnDate = s => { const d = new Date(s + 'T12:00:00'); return isNaN(d) ? s : d.toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
-async function whatsNewDialog(){
-  wnStyle();
-  const seen = S.meta.wnSeen || '';
-  await modal({title:'What’s new', wide:true, body:`<ul class="wn-list">${WN_LIST.map(w => `<li class="${!seen || w.d > seen ? 'new' : ''}"><time datetime="${w.d}">${esc(wnDate(w.d))}</time><span><b>${esc(w.t)}</b><span class="help" style="display:block">${esc(w.x)}</span></span></li>`).join('')}</ul>`,
-    actions:[{label:'Send an idea…', value:'idea'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'idea') ideaDialog(); });
-  S.meta.wnSeen = WN_LIST[0].d; saveSoon(); wnBadge();
-}
 async function ideaDialog(){
   const WS = {home:'Home', bank:'Questions', draw:'Diagrams', gen:'Test generator', lib:'Test library', grade:'Grading', plan:'Lesson plans', games:'Review games', data:'Data'};
   const r = await modal({title:'Send an idea', wide:true,
@@ -26112,7 +26141,7 @@ function ideaText(root){
   const t = $('#idea-t', root).value.trim(); if (!t){ toast('Type your idea first', 'error'); $('#idea-t', root).focus(); return false; }
   return `${t}\n\nWhere: ${$('#idea-w', root).value}`;
 }
-Object.assign(ACT, {'wn-open':() => whatsNewDialog(), 'idea-open':() => ideaDialog()});
+Object.assign(ACT, {'idea-open':() => ideaDialog()});
 
 /* ---------- Student practice page: self-checking, new versions, worked example, mastery ---------- */
 /*STUDENT-START*/ // build.py copies each STUDENT-START..STUDENT-END piece of this file (in order) into the light student page, student.html
@@ -29392,8 +29421,8 @@ async function practiceDialog(units, edit){
     ${r.live && r.rt ? `<div class="ok-box flex flex-wrap items-center gap-2"><span class="flex-1"><b>Live progress is on.</b> ${r.per && r.per.length ? `Students type their name and pick their class period (${esc(r.per.join(', '))}) when they open the page, and you see how each one is doing in Data → Progress, one period at a time if you like.` : 'Students type their name when they open the page, and you see how each one is doing in Data → Progress.'}${+(S.meta.heat || {}).v === 1 ? ' Update your ratings sheet once first; Data → Progress shows how.' : ''}</span><button class="btn sm" data-mi-v="live">Watch it live</button></div>` : ''}
     ${r.group ? '<p class="m-0">Students choose <b>On my own</b> or <b>With a group</b>. A group types one shared code (the page can make one), and everyone in it gets the same problems with the same numbers.</p>' : ''}
     <p class="m-0"><b>${dataFile.items.length} questions</b> in ${new Set(dataFile.items.map(q => q.topic)).size} topic${new Set(dataFile.items.map(q => q.topic)).size === 1 ? '' : 's'}. Share it either way:</p>
-    <div class="boxrow"><b>1. A link</b><span class="help">Post it in Google Classroom as Material, or send it by email. It opens EZA Physics in practice mode, and students never see your bank or grades.${link ? '' : ' It needs your site’s web address (for example your GitHub Pages address), because this preview can’t be shared.'}</span>
-      ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button></div>${short ? plNote(link.length) : link.length > GC_MAX ? gcLongNote(link.length, own) + plFixHTML(shortWhy) : gcFitNote(link.length) + (lo.dropped ? `<div class="warn-box pp-long"><b>${lo.dropped === 1 ? 'One picture is' : lo.dropped + ' pictures are'} too big for a link, so students won’t see ${lo.dropped === 1 ? 'it' : 'them'}.</b> A short link through your Google Sheet keeps every picture.</div>` + plFixHTML(shortWhy) : '')}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://yourname.github.io/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
+    <div class="boxrow"><b>1. A link</b><span class="help">Post it in Google Classroom as Material, or send it by email. It opens EZA Physics in practice mode, and students never see your bank or grades.${link ? '' : ' It needs the web address you open EZA Physics at, because this copy can’t be shared.'}</span>
+      ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button></div>${short ? plNote(link.length) : link.length > GC_MAX ? gcLongNote(link.length, own) + plFixHTML(shortWhy) : gcFitNote(link.length) + (lo.dropped ? `<div class="warn-box pp-long"><b>${lo.dropped === 1 ? 'One picture is' : lo.dropped + ' pictures are'} too big for a link, so students won’t see ${lo.dropped === 1 ? 'it' : 'them'}.</b> A short link through your Google Sheet keeps every picture.</div>` + plFixHTML(shortWhy) : '')}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://website.eza-physics.workers.dev/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
     ${r.assign && link ? `<div class="boxrow" id="pp-set-row"><b>Also: the same set with no certificate</b><span class="help">Same problems and settings, but no name or certificate. It goes through every problem once, then shows how the student did. Good for review before a test.</span><div class="flex flex-wrap items-center gap-2">${+r.opts.skips >= 0 ? `<label class="tog"><span>Skips</span><select class="inp" id="pp-set-skip" style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px"><option value="-1" selected>Unlimited</option><option value="same">Same as the assignment (${+r.opts.skips === 0 ? 'none' : +r.opts.skips})</option></select></label>` : ''}<button class="btn sm" data-mi-v="mkset">Make the no-certificate version</button></div></div>` : ''}
     <div class="boxrow"><b>2. A file</b><span class="help">One HTML file that works offline. Upload it to Google Drive or your LMS as an attachment students download and open in a browser.${framed ? ' Downloads are blocked in this preview; use the site itself to download.' : ''}</span><div><button class="btn sm" data-mi-v="file">Download ${esc(fname)}</button></div></div></div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = async () => { const v = b.dataset.miV;

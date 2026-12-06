@@ -1,10 +1,13 @@
-/* ---------- What's new, send an idea, and the "no AI inside" note (Help) ----------
-   WN_LIST is a short, dated list of changes teachers would notice, newest first. When it has an entry the teacher
-   hasn't opened yet, the Help button gets a dot. "Send an idea" writes an email the teacher sends from their own mail;
-   EZA Physics sends nothing itself. IDEA_TO is the address ideas go to ('' leaves the To line empty). */
+/* ---------- What's new pop-up, send an idea, and the "no AI inside" note (Help) ----------
+   WN_LIST is a short, dated list of changes teachers would notice, newest first. Each entry pops up once, a few seconds after
+   EZA Physics opens, for a teacher who has used it before the entry's date. A brand-new teacher never sees the backlog: on first
+   run everything already listed counts as seen. Write each entry for someone who has never seen an earlier version: say what the
+   feature does and where to find it, not what changed. Settings → Notifications can turn the pop-up off.
+   "Send an idea" writes an email the teacher sends from their own mail; EZA Physics sends nothing itself.
+   IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
-  {d:'2026-12-06', t:'Google Drive files as chips in lesson plans', x:'Lesson plans: paste a file chip or link from Google Docs, Sheets, Slides or Drive into any box and it shows as a named chip with an icon, not a long address. Resources and Homework also have + File. Right-click a chip to rename or remove it. Links already in your plans turned into chips.'},
+  {d:'2026-12-06', t:'Google Drive files as chips in lesson plans', x:'Lesson plans: paste a file chip or link from Google Docs, Sheets, Slides or Drive into any box and it shows as a named chip with an icon, not a long address. Resources and Homework also have + File. Right-click a chip to rename or remove it.'},
   {d:'2026-12-06', t:'Daily lesson plans', x:'Lesson plans: each day has a Daily plan button that opens it in a daily template (1.0 Details through 2.1 Reflection on planning). Boxes the week grid has are shared, and Print daily plans prints one page per day.'},
   {d:'2026-12-06', t:'Topic mastery grid', x:'Data → Topics shows each class or student’s score on every topic of a unit, from graded tests, colored like Standards. It prints too.'},
   {d:'2026-12-06', t:'Absent and missing work', x:'Lesson plans: a day’s ⋯ menu → Who was absent, then Missing work lists what each student missed, practice not done and tests with no grade. Print it or copy it.'},
@@ -19,39 +22,47 @@ const WN_LIST = [
   {d:'2026-12-06', t:'Challenger round', x:'Games → Challenger round: one student answers against the class with three lifelines. A miss passes the seat on, so nobody is out.'},
   {d:'2026-12-06', t:'Lock code', x:'Games → Lock code: students solve a few problems, and each right answer opens a lock on the board.'},
   {d:'2026-12-06', t:'Class timer', x:'Lesson plans → Class timer runs a day’s lesson structure (QOD 5 min, Notes 15 min…) as a big countdown on the board.'},
-  {d:'2026-12-06', t:'Today’s plan on Home', x:'Home shows today’s lesson plan, and question pickers start with the topics taught so far.'},
-  {d:'2026-12-06', t:'Guided tour', x:'The tour now lights up each part of the real screens. Replay any chapter from Help.'},
+  {d:'2026-12-06', t:'Today’s plan on Home', x:'Home shows today’s lesson plan, and question pickers start with the topics you’ve taught so far.'},
+  {d:'2026-12-06', t:'Guided tour', x:'The tour lights up each part of the real screens as it explains them. Replay any chapter from Help → Tour this screen.'},
   {d:'2026-12-06', t:'Standards and practice pages in plans', x:'+ Standards picks from the PA STEELS list, and + Practice page hands out a student practice page on a day.'},
   {d:'2026-12-05', t:'Weekly lesson planner', x:'A plan grid like a lesson plan sheet, with a school calendar, kinds of days, printing and import from Google Sheets.'},
   {d:'2026-12-05', t:'Your own symbols', x:'Settings → Symbols: type in LaTeX how each quantity looks (v_0 or v_i, F_net or ΣF), and everything follows.'},
   {d:'2026-12-05', t:'Step-by-step solutions', x:'Solutions teach the method one step at a time, answer last, on tests, games and student pages.'},
   {d:'2026-12-05', t:'Videos and concept notes', x:'Add a video link to a problem or solution, and give students a short concept note for each topic.'},
   {d:'2026-12-05', t:'Light student page', x:'Class links open a fast student page that works on Chromebooks and keeps working offline.'}];
-const wnUnseen = () => WN_LIST.filter(w => !S.meta.wnSeen || w.d > S.meta.wnSeen).length;
-function wnBadge(){ const b = $('[data-act="help"]'); if (!b) return; const n = wnUnseen(); b.classList.toggle('wn-dot', n > 0); b.setAttribute('aria-label', n ? 'Help (something new)' : 'Help'); }
+const wnUnseen = () => S.meta.wnSeen ? WN_LIST.filter(w => w.d > S.meta.wnSeen) : [];
 function wnStyle(){
   if ($('#wn-style')) return;
   const st = document.createElement('style'); st.id = 'wn-style';
-  st.textContent = `[data-act="help"].wn-dot{position:relative}
-[data-act="help"].wn-dot::after{content:'';position:absolute;top:3px;right:3px;width:8px;height:8px;border-radius:50%;background:var(--hot,#ff3b30);box-shadow:0 0 0 2px var(--panel,#fff)}
-.wn-list{display:grid;gap:10px;margin:0;padding:0;list-style:none}
-.wn-list li{display:grid;grid-template-columns:5.5em 1fr;gap:10px;padding:10px 12px;border-radius:12px;background:var(--soft)}
-.wn-list time{font-size:13px;color:var(--muted);padding-top:1px}
-.wn-list li.new b::after{content:'New';margin-left:8px;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:600;background:var(--brand,#0071e3);color:#fff;vertical-align:1px}
+  st.textContent = `.wn-list{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.wn-list li{padding:10px 12px;border-radius:12px;background:var(--soft)}
+.wn-more{margin:10px 0 0}
 .noai{display:flex;gap:10px;align-items:flex-start}
 .noai svg{flex:none;margin-top:2px}`;
   document.head.appendChild(st);
 }
+/* Called once at startup. A first run marks the whole list seen. A teacher from before the pop-up existed (no wnSeen yet) gets
+   only the newest day's entries, once. After that, each new entry pops up once. */
+function wnBoot(firstRun){
+  if (!WN_LIST.length) return;
+  if (firstRun){ S.meta.wnSeen = WN_LIST[0].d; saveSoon(); return; }
+  if (!S.meta.wnSeen){ const d = WN_LIST[0].d; S.meta.wnSeen = WN_LIST.filter(w => w.d < d).map(w => w.d)[0] || ''; if (!S.meta.wnSeen){ S.meta.wnSeen = d; saveSoon(); return; } }
+  if (wnUnseen().length) setTimeout(whatsNewPop, 2500);
+}
+async function whatsNewPop(tries = 0){
+  if (window.__noWelcome || (S.meta.quiet && S.meta.quiet.whatsnew)){ wnMarkSeen(); return; }
+  const list = wnUnseen(); if (!list.length) return;
+  if ($('#modal-root').innerHTML || $('#tour-root')){ if (tries < 60) setTimeout(() => whatsNewPop(tries + 1), 1500); return; }
+  wnStyle(); wnMarkSeen();
+  const show = list.slice(0, 6), more = list.length - show.length;
+  const r = await modal({title:'New in EZA Physics', wide:true,
+    body:`<ul class="wn-list">${show.map(w => `<li><b>${esc(w.t)}</b><span class="help" style="display:block">${esc(w.x)}</span></li>`).join('')}</ul>${more ? `<p class="help wn-more">And ${more} more small addition${more === 1 ? '' : 's'}. Help on each screen explains them.</p>` : ''}`,
+    actions:[{label:'Send an idea…', value:'idea'}, {label:'Got it', kind:'primary', value:null}]});
+  if (r === 'idea') ideaDialog();
+}
+function wnMarkSeen(){ if (WN_LIST.length && S.meta.wnSeen !== WN_LIST[0].d){ S.meta.wnSeen = WN_LIST[0].d; saveSoon(); } }
 const NOAI_SVG = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg>';
 const noAIHTML = () => `<div class="hp-note noai">${NOAI_SVG}<span><b>No AI inside</b><span class="help" style="display:block">EZA Physics has no AI features. Questions, keys and plans come from you and the built-in bank, and nothing you or your students type is sent to an AI.</span></span></div>`;
-const wnDate = s => { const d = new Date(s + 'T12:00:00'); return isNaN(d) ? s : d.toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
-async function whatsNewDialog(){
-  wnStyle();
-  const seen = S.meta.wnSeen || '';
-  await modal({title:'What’s new', wide:true, body:`<ul class="wn-list">${WN_LIST.map(w => `<li class="${!seen || w.d > seen ? 'new' : ''}"><time datetime="${w.d}">${esc(wnDate(w.d))}</time><span><b>${esc(w.t)}</b><span class="help" style="display:block">${esc(w.x)}</span></span></li>`).join('')}</ul>`,
-    actions:[{label:'Send an idea…', value:'idea'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'idea') ideaDialog(); });
-  S.meta.wnSeen = WN_LIST[0].d; saveSoon(); wnBadge();
-}
 async function ideaDialog(){
   const WS = {home:'Home', bank:'Questions', draw:'Diagrams', gen:'Test generator', lib:'Test library', grade:'Grading', plan:'Lesson plans', games:'Review games', data:'Data'};
   const r = await modal({title:'Send an idea', wide:true,
@@ -67,4 +78,4 @@ function ideaText(root){
   const t = $('#idea-t', root).value.trim(); if (!t){ toast('Type your idea first', 'error'); $('#idea-t', root).focus(); return false; }
   return `${t}\n\nWhere: ${$('#idea-w', root).value}`;
 }
-Object.assign(ACT, {'wn-open':() => whatsNewDialog(), 'idea-open':() => ideaDialog()});
+Object.assign(ACT, {'idea-open':() => ideaDialog()});
