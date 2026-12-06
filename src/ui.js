@@ -3273,24 +3273,7 @@ Object.assign(ACT, {'sync-link':() => syncLink(), 'sync-reconnect':() => syncRec
 /* ---------- Simple mode, quick-start tour and help ---------- */
 function applySimple(){ document.body.classList.toggle('simple', !!S.ui.simple); const b = $('#simple-btn'); if (b){ b.setAttribute('aria-pressed', !!S.ui.simple); b.innerHTML = `<b>Simple mode: ${S.ui.simple ? 'on' : 'off'}</b><span class="help">${S.ui.simple ? 'Advanced options are hidden. Click to show everything.' : 'Hide advanced options until you need them'}</span>`; } }
 const lvlText = t => String(t).replace(/Regular, Honors or AP/g, lvlWords()).replace(/Regular, Honors and AP/g, lvlWords('and'));
-const TOUR = [
-  ['Welcome to EZA Physics', 'EZA Physics builds randomized physics exams, grades them, and tells you which questions work. Everything is saved in this browser, so keep a backup (top right). This tour takes about a minute.', null],
-  ['Your courses', 'Settings → Courses and classes → Courses I teach: pick Regular, Honors, AP Physics 1, 2 or C (as many as you teach), the units each one covers and which periods take it. Level menus, unit lists, Home, games and the AP equation sheet all follow your courses.'],
-  ['1. Question bank', 'Write questions once. Use {x} for numbers that change between versions and {=expr} for calculated answers. Give each one a topic, a heat level (mild, medium or spicy) and standards so you can filter and report later. One click makes a milder or spicier version of a problem.', 'bank'],
-  ['2. Test generator', 'Pick questions, set the number of versions and a seed, and print exams, keys, rubrics and answer sheets. Choose Regular, Honors or AP above the preview, and each level prints the version of each problem that fits it. Add modified versions for IEP and 504 students. Click “Save to library” when you give the test.', 'gen'],
-  ['3. Grading', 'Add a class, then use Quick entry: type a student’s answers in one line (BTCA 12.5 …) and press Enter. You can also import Google Forms or LMS results, and export straight to your gradebook.', 'grade'],
-  ['4. Test library', 'Every saved test lives here with its grades. Reopen it, make a retake from unused questions, or print it again later.', 'lib'],
-  ['5. Data', 'See how each question performs over time, by class and by year. Each question gets a verdict (Keep, Revise or Replace). If a key was wrong, “Fix scoring” regrades every past test at once.', 'data'],
-  ['6. Diagrams', 'Build the pictures for your questions from ready-made parts, or sketch one by hand and EZA Physics turns it into a clean diagram.', 'draw'],
-  ['You’re set', 'Share questions or a whole test with a colleague from Home: they see what’s new or changed before anything is added. Turn on Simple mode (top right) to hide advanced options until you need them. The ? button opens help for whatever screen you’re on.', null]];
-async function tourDialog(i = 0){
-  const [title, text0, ws] = TOUR[i], text = lvlText(text0); if (ws) setWs(ws);
-  const r = await modal({title, body:`<p class="m-0">${esc(text)}</p><div class="flex gap-1 mt-4" aria-hidden="true">${TOUR.map((_, j) => `<span style="width:22px;height:5px;border-radius:3px;background:${j <= i ? 'var(--acc)' : 'var(--line)'}"></span>`).join('')}</div>`,
-    actions:[{label:i ? 'Back' : 'Skip tour', value:i ? 'back' : 'skip'}, {label:i === TOUR.length - 1 ? 'Done' : 'Next', kind:'primary', value:'next'}]});
-  S.meta.toured = true; saveSoon(); $('#tour-nudge') && $('#tour-nudge').remove();
-  if (r === 'next' && i < TOUR.length - 1) return tourDialog(i + 1);
-  if (r === 'back') return tourDialog(i - 1);
-}
+/* The guided tour (TOUR, tourDialog) lives in tour.js */
 const HELP = {
   home:['Home', [
     ['Courses I teach', 'Settings → Courses and classes → Courses I teach. Pick every course you teach, change the units each one covers, and say which period takes which course. Your courses become the class levels everywhere, your units come first in every list, and Home gets a button for each course that remembers its own unit.'],
@@ -3404,12 +3387,12 @@ function helpDialog(){
   const [title, items] = HELP[S.ui.ws] || HELP.bank;
   return modal({title:`Help: ${title}`, wide:true, body:`<div class="hp-grid">${items.map(([h, t]) => `<div class="hp-card"><b>${esc(h)}</b><p class="m-0 help">${esc(lvlText(t))}</p></div>`).join('')}</div>
     <div class="hp-note"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use EZA Physics on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>`,
-    actions:[{label:'Settings…', value:'settings'}, {label:'Take the tour', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(0); if (r === 'settings') openSettings(); });
+    actions:[{label:'Settings…', value:'settings'}, {label:'Tour this screen', value:'tour'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(tourHere()); if (r === 'settings') openSettings(); });
 }
 function tourNudge(){
   if (S.meta.toured || (S.meta.quiet && S.meta.quiet.tour) || $('#tour-nudge')) return;
   if (S.meta.firstUse && (Date.now() - Date.parse(S.meta.firstUse)) / 864e5 > 7) return;
-  $('#backup-banner').insertAdjacentHTML('afterend', `<div id="tour-nudge" class="tour-nudge" role="status"><b>New here, or want to see what’s new?</b><span>A one-minute tour shows where everything is.</span><button class="btn sm primary" data-act="tour">Take the tour</button><button class="btn sm ghost" data-act="tour-skip">No thanks</button><button class="banner-x" data-act="tour-skip" aria-label="Dismiss" title="Dismiss">✕</button></div>`);
+  $('#backup-banner').insertAdjacentHTML('afterend', `<div id="tour-nudge" class="tour-nudge" role="status"><b>New here, or want to see what’s new?</b><span>A 3-minute tour lights up each part of the real screens.</span><button class="btn sm primary" data-act="tour">Take the tour</button><button class="btn sm ghost" data-act="tour-skip">No thanks</button><button class="banner-x" data-act="tour-skip" aria-label="Dismiss" title="Dismiss">✕</button></div>`);
 }
 Object.assign(ACT, {simple:() => { S.ui.simple = !S.ui.simple; saveSoon(); applySimple(); if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q'; setWs(S.ui.ws); toast(S.ui.simple ? 'Simple mode on: advanced options are hidden' : 'Simple mode off: every option is showing'); },
   'sample-toggle':() => { const st = paneState('sample'); st.hide = !st.hide; applyPanes(); saveSoon(); },

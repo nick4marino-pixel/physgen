@@ -85,7 +85,7 @@ function stPages(){
       ['', [['backup', 'Backup and restore', 'Save a copy of everything, or bring one back', 'open', () => backupDialog(), 'backup restore save copy file']]],
       ['Browser storage', [['storage', 'Browser storage', '', 'inline', null, 'storage space full meter browser']]]]},
     {k:'help', name:'Help', sub:'Tour and keyboard shortcuts', groups:[
-      ['', [['tour', 'Take the tour', 'A one-minute walk through EZA Physics', 'open', () => tourDialog(0), 'tour guide new'],
+      ['', [['tour', 'Take the tour', 'A short walk through the real screens, one chapter at a time', 'open', () => tourDialog(0), 'tour guide new'],
         ['keys', 'Keyboard shortcuts', 'Ctrl+K to search, Ctrl+B for a board problem and more', 'open', () => shortcutsDialog(), 'keyboard shortcuts keys hotkeys']]]]}
   ];
 }
