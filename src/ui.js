@@ -2470,12 +2470,13 @@ document.addEventListener('keydown', e => {
 });
 /* ---------- Keyboard shortcuts sheet (press ?) ---------- */
 function shortcutsDialog(){
-  const K = k => k.split(/\+(?=\S)/).map(x => `<kbd>${esc(x)}</kbd>`).join('<span class="kplus">+</span>'), mod = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl';
-  const groups = [['Anywhere', [[mod + '+K', 'Search questions, tests and commands'], [mod + '+B', 'Put a board problem on the projector'], [mod + '+Z', 'Undo'], [mod + '+Y', 'Redo'], ['?', 'This list'], ['Esc', 'Close a dialog or menu']]],
+  // On a Mac, macKeys (below) turns Ctrl into ⌘ and Alt into ⌥ in this list, the same as everywhere else
+  const K = k => k.split(/\+(?=\S)/).map(x => `<kbd>${esc(x)}</kbd>`).join('<span class="kplus">+</span>');
+  const groups = [['Anywhere', [['Ctrl+K', 'Search questions, tests and commands'], ['Ctrl+B', 'Put a board problem on the projector'], ['Ctrl+Z', 'Undo'], isMac() ? ['Shift+Ctrl+Z', 'Redo'] : ['Ctrl+Y', 'Redo'], ['?', 'This list'], ['Esc', 'Close a dialog or menu']]],
     ['Question bank', [['Alt+↓', 'Next question'], ['Alt+↑', 'Previous question'], ['↑ ↓', 'Move through the list'], ['Home', 'First question'], ['End', 'Last question']]],
     ['Panels', [['Click a divider', 'Hide that panel'], ['Enter', 'Hide the panel (on a divider)'], ['← →', 'Resize (on a divider)'], ['Home', 'Reset the size (on a divider)']]],
     ['Board problem', [['A', 'Show the answer'], ['S', 'Next solution step'], ['N', 'Next problem'], ['R', 'New numbers'], ['P', 'Start or pause the timer'], ['T', 'Class tally'], ['F', 'Full screen'], ['+ −', 'Text size']]],
-    ['Video lab', [['→', 'Next frame'], ['←', 'Previous frame'], [mod + '+Z', 'Undo the last mark']]],
+    ['Video lab', [['→', 'Next frame'], ['←', 'Previous frame'], ['Ctrl+Z', 'Undo the last mark']]],
     ['Diagrams', [['?', 'The diagram editor has its own list: press ? while editing']]]];
   modal({title:'Keyboard shortcuts', wide:true, body:`<div class="kb-grid">${groups.map(([h, rows]) => `<section><h4>${esc(h)}</h4><table class="kb-tab"><tbody>${rows.map(([k, d]) => `<tr><td>${k.includes('divider') || k.includes(' ') && !k.includes('+') && k.length > 3 ? esc(k) : K(k)}</td><td>${esc(d)}</td></tr>`).join('')}</tbody></table></section>`).join('')}</div>`});
 }
@@ -2486,6 +2487,53 @@ document.addEventListener('keydown', e => {
   if (typeof BD !== 'undefined' && BD.open) return;
   e.preventDefault(); shortcutsDialog();
 });
+/* ---------- Mac keyboard names ----------
+   Source text writes shortcuts the PC way (Ctrl+K, Ctrl + Z, Alt+drag). The handlers already accept ⌘ for Ctrl,
+   so on a Mac every hint, tooltip, menu and shortcut list shows the Mac keys instead: ⌘K, ⇧⌘Z for redo (⌘Y opens
+   History in Chrome on a Mac), ⌘Return, ⌥ for Alt. A watcher rewrites text as it appears, so new hints need nothing
+   extra. Typed content (fields, editable text) is never touched. */
+function isMac(){ return /mac|iphone|ipad/i.test((navigator.platform || '') + ' ' + ((navigator.userAgentData && navigator.userAgentData.platform) || '')); }
+function macKeyText(t){
+  return t.replace(/\s*\(⌘K on a Mac\)/g, '')
+    .replace(/\bShift\+Ctrl\+/g, '⇧⌘').replace(/\bCtrl\s*\+\s*Shift\s*\+\s*/g, '⇧⌘')
+    .replace(/\bCtrl\s*\+\s*Y\b/g, '⇧⌘Z')
+    .replace(/\bCtrl\s*\+\s*Enter\b/g, '⌘Return')
+    .replace(/\bCtrl\s*\+\s*scroll\b/g, 'pinch or ⌘+scroll')
+    .replace(/\b([Hh]old) Ctrl\b/g, '$1 ⌘')
+    .replace(/\bCtrl\s*\+\s*(?!Cmd)/g, '⌘')
+    .replace(/\bAlt\s*\+\s*/g, '⌥');
+}
+const MAC_ATTRS = ['title', 'aria-label', 'placeholder', 'data-tip'];
+function macKeyNode(n){
+  if (n.nodeType === 3){
+    const p = n.parentNode, v = n.nodeValue;
+    if (!p || !/Ctrl|Alt/.test(v) || p.isContentEditable || /^(TEXTAREA|SCRIPT|STYLE)$/.test(p.nodeName)) return;
+    let w = macKeyText(v); if (p.nodeName === 'KBD') w = w.replace(/^\s*Ctrl\s*$/, '⌘').replace(/^\s*Alt\s*$/, '⌥').replace(/^\s*Shift\s*$/, '⇧');
+    if (w !== v) n.nodeValue = w; return;
+  }
+  if (n.nodeType !== 1) return;
+  const els = n.querySelectorAll ? [n, ...n.querySelectorAll('[title],[aria-label],[placeholder],[data-tip],[aria-keyshortcuts]')] : [n];
+  for (const el of els){
+    if (!el.getAttribute) continue;
+    for (const a of MAC_ATTRS){ const v = el.getAttribute(a); if (v && /Ctrl|Alt/.test(v)){ const w = macKeyText(v); if (w !== v) el.setAttribute(a, w); } }
+    const ks = el.getAttribute('aria-keyshortcuts'); if (ks && ks.includes('Control+')) el.setAttribute('aria-keyshortcuts', ks.replace(/Control\+/g, 'Meta+'));
+  }
+  if (n.isContentEditable) return;
+  const tw = document.createTreeWalker(n, NodeFilter.SHOW_TEXT, {acceptNode:t => /Ctrl|Alt/.test(t.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT});
+  const list = []; while (tw.nextNode()) list.push(tw.currentNode);
+  list.forEach(macKeyNode);
+}
+function macKeys(){
+  if (!isMac() || macKeys.on) return; macKeys.on = true;
+  document.documentElement.classList.add('mac');
+  macKeyNode(document.body);
+  new MutationObserver(ms => { for (const m of ms){
+    if (m.type === 'childList') m.addedNodes.forEach(macKeyNode);
+    else if (m.type === 'characterData') macKeyNode(m.target);
+    else if (m.type === 'attributes') macKeyNode(m.target);
+  } }).observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:MAC_ATTRS.concat('aria-keyshortcuts')});
+}
+macKeys();
 /* ---------- Import class rosters from a SIS export ---------- */
 function sisPick(head, re, not){ return head.findIndex(h => re.test(h) && !(not && not.test(h))); }
 async function sisImportDialog(){

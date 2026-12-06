@@ -759,6 +759,7 @@ function dgEditor(root){
   stage.addEventListener('pointerdown', dgDown); stage.addEventListener('dblclick', dgDbl);
   stage.addEventListener('contextmenu', dgContext);
   stage.addEventListener('wheel', dgWheel, {passive:false});
+  dgGesture(stage);
   stage.addEventListener('pointermove', e => { const svg = $('#dg-svg'); if (!svg) return; const p = dgPt(e), xy = $('#dg-xy'); if (xy) xy.textContent = p[0] >= 0 && p[1] >= 0 && p[0] <= d.w && p[1] <= d.h ? `${Math.round(p[0])}, ${Math.round(p[1])}` : ''; });
   root.querySelector('.dge-top').addEventListener('change', dgTopChange);
   root.querySelector('.dge-top').addEventListener('input', e => { if (e.target.dataset.dd === 'name'){ d.name = e.target.value; dgSave(false); } });
@@ -829,11 +830,24 @@ function dgGuideSnap(orig, dx, dy){
 }
 function dgWheel(e){
   if (!(e.ctrlKey || e.metaKey)) return;
-  e.preventDefault();
-  const svg = $('#dg-svg'); if (!svg) return; const before = dgPt(e), stage = $('#dg-stage');
-  DG.zoom = Math.max(0.25, Math.min(5, Math.round(DG.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12) * 100) / 100));
-  $('#dg-zl').textContent = Math.round(DG.zoom * 100) + '%'; dgCanvas();
-  const r = $('#dg-svg').getBoundingClientRect(); stage.scrollLeft += r.left + before[0] * DG.zoom - e.clientX; stage.scrollTop += r.top + before[1] * DG.zoom - e.clientY;
+  e.preventDefault(); if (DG.gest) return; // Safari zooms through its gesture events below
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  // A mouse wheel click is about 100 px: one 12% step. A trackpad pinch (Chrome sends it as Ctrl+wheel) is many small deltas: follow the fingers smoothly.
+  dgZoomQ(Math.abs(dy) >= 50 ? (dy < 0 ? 1.12 : 1 / 1.12) : Math.exp(-dy * 0.01), e.clientX, e.clientY);
+}
+// Zoom by factor f around a screen point, at most once per frame (a pinch sends dozens of events a second)
+function dgZoomQ(f, x, y){
+  const q = DG.zq || (DG.zq = {f:1}); q.f *= f; q.x = x; q.y = y; if (q.raf) return;
+  q.raf = requestAnimationFrame(() => { DG.zq = null; const svg = $('#dg-svg'), stage = $('#dg-stage'); if (!svg || !stage) return;
+    const before = dgPt({clientX:q.x, clientY:q.y}); DG.zoom = Math.max(0.25, Math.min(5, Math.round(DG.zoom * q.f * 1000) / 1000));
+    $('#dg-zl').textContent = Math.round(DG.zoom * 100) + '%'; dgCanvas();
+    const r = $('#dg-svg').getBoundingClientRect(); stage.scrollLeft += r.left + before[0] * DG.zoom - q.x; stage.scrollTop += r.top + before[1] * DG.zoom - q.y; });
+}
+// Safari on a Mac sends a trackpad pinch as gesture events, not Ctrl+wheel. Without these it zooms the whole page.
+function dgGesture(stage){
+  stage.addEventListener('gesturestart', e => { e.preventDefault(); DG.gest = {s:1}; });
+  stage.addEventListener('gesturechange', e => { e.preventDefault(); if (!DG.gest || !e.scale) return; const f = e.scale / DG.gest.s; DG.gest.s = e.scale; dgZoomQ(f, e.clientX, e.clientY); });
+  stage.addEventListener('gestureend', e => { e.preventDefault(); DG.gest = null; });
 }
 function dgContext(e){
   e.preventDefault();
@@ -864,8 +878,8 @@ function dgInlineEdit(el){
 }
 function dgShortcuts(){
   const row = (k, t) => `<tr><td><kbd>${k.split(' + ').join('</kbd> + <kbd>')}</kbd></td><td>${t}</td></tr>`;
-  modal({title:'Keyboard shortcuts', wide:true, body:`<div class="grid sm:grid-cols-2 gap-4 dg-keys"><table><tbody>${[['V', 'Select'], ['S', 'Sketch by hand, cleaned up when you pause'], ['R', 'Rectangle or block'], ['E', 'Circle'], ['L', 'Line'], ['A', 'Arrow'], ['F', 'Force or vector'], ['T', 'Text'], ['P', 'Polygon'], ['D', 'Freehand pen'], ['G', 'Snap on or off'], ['Space + drag', 'Pan'], ['Ctrl + scroll', 'Zoom'], ['Shift + 1', 'Fit to window']].map(([a, b]) => row(a, b)).join('')}</tbody></table>
-    <table><tbody>${[['Enter', 'Edit the selected text or label'], ['Ctrl + Z', 'Undo'], ['Ctrl + Y', 'Redo'], ['Ctrl + D', 'Duplicate'], ['Ctrl + C', 'Copy'], ['Ctrl + V', 'Paste'], ['Ctrl + A', 'Select all'], ['Delete', 'Delete'], ['Arrows', 'Nudge (Shift: 10)'], [']  /  [', 'Forward / backward'], ['Ctrl + ]', 'Bring to front'], ['Shift + drag', 'Straight lines, squares, 45°'], ['Alt + drag', 'Copy while you move it'], ['Hold Ctrl while dragging', 'No snapping'], ['Ctrl + Shift + C', 'Copy the diagram as a picture'], ['Esc', 'Stop the tool, then deselect']].map(([a, b]) => row(a, b)).join('')}</tbody></table></div>`, actions:[{label:'Got it', kind:'primary', value:true}]});
+  modal({title:'Keyboard shortcuts', wide:true, body:`<div class="grid sm:grid-cols-2 gap-4 dg-keys"><table><tbody>${[['V', 'Select'], ['S', 'Sketch by hand, cleaned up when you pause'], ['R', 'Rectangle or block'], ['E', 'Circle'], ['L', 'Line'], ['A', 'Arrow'], ['F', 'Force or vector'], ['T', 'Text'], ['P', 'Polygon'], ['D', 'Freehand pen'], ['G', 'Snap on or off'], ['Space + drag', 'Pan'], ['Ctrl + scroll', 'Zoom (or pinch the trackpad)'], ['Shift + 1', 'Fit to window']].map(([a, b]) => row(a, b)).join('')}</tbody></table>
+    <table><tbody>${[['Enter', 'Edit the selected text or label'], ['Ctrl + Z', 'Undo'], [isMac() ? 'Shift + Ctrl + Z' : 'Ctrl + Y', 'Redo'], ['Ctrl + D', 'Duplicate'], ['Ctrl + C', 'Copy'], ['Ctrl + V', 'Paste'], ['Ctrl + A', 'Select all'], ['Delete', 'Delete'], ['Arrows', 'Nudge (Shift: 10)'], [']  /  [', 'Forward / backward'], ['Ctrl + ]', 'Bring to front'], ['Shift + drag', 'Straight lines, squares, 45°'], ['Alt + drag', 'Copy while you move it'], ['Hold Ctrl while dragging', 'No snapping'], ['Ctrl + Shift + C', 'Copy the diagram as a picture'], ['Esc', 'Stop the tool, then deselect']].map(([a, b]) => row(a, b)).join('')}</tbody></table></div>`, actions:[{label:'Got it', kind:'primary', value:true}]});
 }
 
 /* ---------- Properties panel ---------- */

@@ -964,7 +964,7 @@ header :focus-visible{outline-color:#fff}
 .split-grip:focus-visible{outline:2px solid var(--brand);outline-offset:-2px;border-radius:4px}
 .split-btn{position:sticky;top:10px;margin-top:10px;height:44px;width:16px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--muted);font-size:12px;line-height:1;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08);z-index:2}
 .split-btn:hover{color:var(--brand);border-color:var(--brand)}
-body.resizing{cursor:col-resize !important;user-select:none}
+body.resizing{cursor:col-resize !important;-webkit-user-select:none;user-select:none}
 body.resizing iframe,body.resizing .paper{pointer-events:none}
 /* Question list */
 .qfilters > summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);padding:2px 0}
@@ -1072,7 +1072,7 @@ header .menu > summary{width:auto}
 .dg-stage{overflow:auto;background:#e5e7eb;display:flex;padding:30px;outline:none}
 .dg-paper{margin:auto;box-shadow:0 2px 10px rgba(15,23,42,.18);background:#fff;flex:none}
 .dg-stage[data-tool]:not([data-tool=select]) svg{cursor:crosshair}
-#dg-svg{display:block;touch-action:none;user-select:none}
+#dg-svg{display:block;touch-action:none;-webkit-user-select:none;user-select:none}
 #dg-svg [data-eid]{cursor:move}
 .dg-h{fill:#fff;stroke:#2563eb;cursor:pointer}
 .dg-h.alt{fill:#fde68a}
@@ -1251,7 +1251,7 @@ header .menu > summary{width:auto}
 .dgp-ib[data-danger]:hover{background:#fef2f2;color:#dc2626}
 .dgp-acts .dgp-ib[data-danger]{margin-left:auto}
 .dgp-sec{border-bottom:1px solid #eef1f6}
-.dgp-sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;padding:11px 14px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#475569;user-select:none}
+.dgp-sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;padding:11px 14px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#475569;-webkit-user-select:none;user-select:none}
 .dgp-sec>summary::-webkit-details-marker{display:none}
 .dgp-sec>summary::after{content:'';margin-left:auto;width:7px;height:7px;border-right:1.6px solid #94a3b8;border-bottom:1.6px solid #94a3b8;transform:rotate(-45deg);transition:transform .15s}
 .dgp-sec[open]>summary::after{transform:rotate(45deg)}
@@ -1452,6 +1452,10 @@ body>main:not([hidden]){animation:ws-in .28s var(--ease)}
 
 @media (prefers-reduced-motion:reduce){body>main:not([hidden]),.mbox,.mback,.menu-pop,.toast,.home-act{animation:none!important;transition:none!important}}
 @media (max-width:1023px){#toast-root{bottom:14px}.home-h{font-size:28px}#home-main{padding-top:20px!important}}
+/* MacBooks and other trackpads: a sideways two-finger swipe at the edge of a wide table or the plan grid scrolls, it never goes Back a page */
+html,body{overscroll-behavior-x:none}
+/* Big MacBook Pro screens (16-inch and up): Home uses more of the width */
+@media (min-width:1600px){html body #home-main,html body #home-main.hm{max-width:1200px!important}}
 body>main>aside .seg{display:flex}body>main>aside .seg button{flex:1 1 auto}
 .btn.primary:hover,#backup-btn:hover{background:#0066cc!important}
 .help code{color:#424245}
@@ -2066,7 +2070,7 @@ html.dk .ansref{color:#a1a1a6}html.dk .paper .ansref{color:#475467}
 .pk-none b{color:var(--ink)}
 .pk-more-btn{align-self:center;margin-top:8px}
 /* dragging */
-body.pk-dragging,body.pk-dragging *{cursor:grabbing!important;user-select:none!important}
+body.pk-dragging,body.pk-dragging *{cursor:grabbing!important;-webkit-user-select:none!important;user-select:none!important}
 .pk-src{opacity:.45}
 .pk-ghost{position:fixed;left:0;top:0;z-index:9999;pointer-events:none;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:9px;align-items:center;max-width:300px;padding:9px 13px 9px 9px;border-radius:12px;background:var(--panel);border:1px solid #9fb6f5;box-shadow:0 18px 40px rgba(16,19,26,.22),0 2px 6px rgba(16,19,26,.12);transform-origin:0 0;rotate:-1.5deg;transition:opacity .12s}
 .pk-ghost-b{grid-row:span 2;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--brand);color:#fff}
@@ -3150,7 +3154,7 @@ figure.fig-ed figcaption[contenteditable]:empty::before{content:'Type a caption,
 .fig-addcap{display:block;margin:.3em auto 0;font:600 12px Inter,system-ui,sans-serif;color:var(--brand,#1f4fd8);background:#fff;border:1px dashed currentColor;border-radius:6px;padding:3px 9px;cursor:pointer;opacity:0;transition:opacity .15s}
 .pv-q:hover .fig-addcap,.fig-addcap:focus-visible{opacity:1}
 @media (hover:none){.pv-q .fig-rs{opacity:.6}.pv-q .fig-addcap{opacity:.8}}
-body.fig-resizing,body.fig-resizing *{cursor:nwse-resize!important;user-select:none!important}
+body.fig-resizing,body.fig-resizing *{cursor:nwse-resize!important;-webkit-user-select:none!important;user-select:none!important}
 @media print{.fig-rs,.fig-addcap,.fig-lin{display:none!important}figure.fig-ed figcaption{box-shadow:none!important;background:none!important}}
 /* Points on the preview: the worth chip in the question tools, the points panel, and points on work boxes */
 .pv-b.pv-pts{font-variant-numeric:tabular-nums}.pv-b.pv-pts.on{background:#eef3ff;border-color:#9db4f5;color:#1f3fa8}
@@ -15887,12 +15891,13 @@ document.addEventListener('keydown', e => {
 });
 /* ---------- Keyboard shortcuts sheet (press ?) ---------- */
 function shortcutsDialog(){
-  const K = k => k.split(/\+(?=\S)/).map(x => `<kbd>${esc(x)}</kbd>`).join('<span class="kplus">+</span>'), mod = /Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl';
-  const groups = [['Anywhere', [[mod + '+K', 'Search questions, tests and commands'], [mod + '+B', 'Put a board problem on the projector'], [mod + '+Z', 'Undo'], [mod + '+Y', 'Redo'], ['?', 'This list'], ['Esc', 'Close a dialog or menu']]],
+  // On a Mac, macKeys (below) turns Ctrl into ⌘ and Alt into ⌥ in this list, the same as everywhere else
+  const K = k => k.split(/\+(?=\S)/).map(x => `<kbd>${esc(x)}</kbd>`).join('<span class="kplus">+</span>');
+  const groups = [['Anywhere', [['Ctrl+K', 'Search questions, tests and commands'], ['Ctrl+B', 'Put a board problem on the projector'], ['Ctrl+Z', 'Undo'], isMac() ? ['Shift+Ctrl+Z', 'Redo'] : ['Ctrl+Y', 'Redo'], ['?', 'This list'], ['Esc', 'Close a dialog or menu']]],
     ['Question bank', [['Alt+↓', 'Next question'], ['Alt+↑', 'Previous question'], ['↑ ↓', 'Move through the list'], ['Home', 'First question'], ['End', 'Last question']]],
     ['Panels', [['Click a divider', 'Hide that panel'], ['Enter', 'Hide the panel (on a divider)'], ['← →', 'Resize (on a divider)'], ['Home', 'Reset the size (on a divider)']]],
     ['Board problem', [['A', 'Show the answer'], ['S', 'Next solution step'], ['N', 'Next problem'], ['R', 'New numbers'], ['P', 'Start or pause the timer'], ['T', 'Class tally'], ['F', 'Full screen'], ['+ −', 'Text size']]],
-    ['Video lab', [['→', 'Next frame'], ['←', 'Previous frame'], [mod + '+Z', 'Undo the last mark']]],
+    ['Video lab', [['→', 'Next frame'], ['←', 'Previous frame'], ['Ctrl+Z', 'Undo the last mark']]],
     ['Diagrams', [['?', 'The diagram editor has its own list: press ? while editing']]]];
   modal({title:'Keyboard shortcuts', wide:true, body:`<div class="kb-grid">${groups.map(([h, rows]) => `<section><h4>${esc(h)}</h4><table class="kb-tab"><tbody>${rows.map(([k, d]) => `<tr><td>${k.includes('divider') || k.includes(' ') && !k.includes('+') && k.length > 3 ? esc(k) : K(k)}</td><td>${esc(d)}</td></tr>`).join('')}</tbody></table></section>`).join('')}</div>`});
 }
@@ -15903,6 +15908,53 @@ document.addEventListener('keydown', e => {
   if (typeof BD !== 'undefined' && BD.open) return;
   e.preventDefault(); shortcutsDialog();
 });
+/* ---------- Mac keyboard names ----------
+   Source text writes shortcuts the PC way (Ctrl+K, Ctrl + Z, Alt+drag). The handlers already accept ⌘ for Ctrl,
+   so on a Mac every hint, tooltip, menu and shortcut list shows the Mac keys instead: ⌘K, ⇧⌘Z for redo (⌘Y opens
+   History in Chrome on a Mac), ⌘Return, ⌥ for Alt. A watcher rewrites text as it appears, so new hints need nothing
+   extra. Typed content (fields, editable text) is never touched. */
+function isMac(){ return /mac|iphone|ipad/i.test((navigator.platform || '') + ' ' + ((navigator.userAgentData && navigator.userAgentData.platform) || '')); }
+function macKeyText(t){
+  return t.replace(/\s*\(⌘K on a Mac\)/g, '')
+    .replace(/\bShift\+Ctrl\+/g, '⇧⌘').replace(/\bCtrl\s*\+\s*Shift\s*\+\s*/g, '⇧⌘')
+    .replace(/\bCtrl\s*\+\s*Y\b/g, '⇧⌘Z')
+    .replace(/\bCtrl\s*\+\s*Enter\b/g, '⌘Return')
+    .replace(/\bCtrl\s*\+\s*scroll\b/g, 'pinch or ⌘+scroll')
+    .replace(/\b([Hh]old) Ctrl\b/g, '$1 ⌘')
+    .replace(/\bCtrl\s*\+\s*(?!Cmd)/g, '⌘')
+    .replace(/\bAlt\s*\+\s*/g, '⌥');
+}
+const MAC_ATTRS = ['title', 'aria-label', 'placeholder', 'data-tip'];
+function macKeyNode(n){
+  if (n.nodeType === 3){
+    const p = n.parentNode, v = n.nodeValue;
+    if (!p || !/Ctrl|Alt/.test(v) || p.isContentEditable || /^(TEXTAREA|SCRIPT|STYLE)$/.test(p.nodeName)) return;
+    let w = macKeyText(v); if (p.nodeName === 'KBD') w = w.replace(/^\s*Ctrl\s*$/, '⌘').replace(/^\s*Alt\s*$/, '⌥').replace(/^\s*Shift\s*$/, '⇧');
+    if (w !== v) n.nodeValue = w; return;
+  }
+  if (n.nodeType !== 1) return;
+  const els = n.querySelectorAll ? [n, ...n.querySelectorAll('[title],[aria-label],[placeholder],[data-tip],[aria-keyshortcuts]')] : [n];
+  for (const el of els){
+    if (!el.getAttribute) continue;
+    for (const a of MAC_ATTRS){ const v = el.getAttribute(a); if (v && /Ctrl|Alt/.test(v)){ const w = macKeyText(v); if (w !== v) el.setAttribute(a, w); } }
+    const ks = el.getAttribute('aria-keyshortcuts'); if (ks && ks.includes('Control+')) el.setAttribute('aria-keyshortcuts', ks.replace(/Control\+/g, 'Meta+'));
+  }
+  if (n.isContentEditable) return;
+  const tw = document.createTreeWalker(n, NodeFilter.SHOW_TEXT, {acceptNode:t => /Ctrl|Alt/.test(t.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT});
+  const list = []; while (tw.nextNode()) list.push(tw.currentNode);
+  list.forEach(macKeyNode);
+}
+function macKeys(){
+  if (!isMac() || macKeys.on) return; macKeys.on = true;
+  document.documentElement.classList.add('mac');
+  macKeyNode(document.body);
+  new MutationObserver(ms => { for (const m of ms){
+    if (m.type === 'childList') m.addedNodes.forEach(macKeyNode);
+    else if (m.type === 'characterData') macKeyNode(m.target);
+    else if (m.type === 'attributes') macKeyNode(m.target);
+  } }).observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:MAC_ATTRS.concat('aria-keyshortcuts')});
+}
+macKeys();
 /* ---------- Import class rosters from a SIS export ---------- */
 function sisPick(head, re, not){ return head.findIndex(h => re.test(h) && !(not && not.test(h))); }
 async function sisImportDialog(){
@@ -33774,6 +33826,7 @@ function dgEditor(root){
   stage.addEventListener('pointerdown', dgDown); stage.addEventListener('dblclick', dgDbl);
   stage.addEventListener('contextmenu', dgContext);
   stage.addEventListener('wheel', dgWheel, {passive:false});
+  dgGesture(stage);
   stage.addEventListener('pointermove', e => { const svg = $('#dg-svg'); if (!svg) return; const p = dgPt(e), xy = $('#dg-xy'); if (xy) xy.textContent = p[0] >= 0 && p[1] >= 0 && p[0] <= d.w && p[1] <= d.h ? `${Math.round(p[0])}, ${Math.round(p[1])}` : ''; });
   root.querySelector('.dge-top').addEventListener('change', dgTopChange);
   root.querySelector('.dge-top').addEventListener('input', e => { if (e.target.dataset.dd === 'name'){ d.name = e.target.value; dgSave(false); } });
@@ -33844,11 +33897,24 @@ function dgGuideSnap(orig, dx, dy){
 }
 function dgWheel(e){
   if (!(e.ctrlKey || e.metaKey)) return;
-  e.preventDefault();
-  const svg = $('#dg-svg'); if (!svg) return; const before = dgPt(e), stage = $('#dg-stage');
-  DG.zoom = Math.max(0.25, Math.min(5, Math.round(DG.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12) * 100) / 100));
-  $('#dg-zl').textContent = Math.round(DG.zoom * 100) + '%'; dgCanvas();
-  const r = $('#dg-svg').getBoundingClientRect(); stage.scrollLeft += r.left + before[0] * DG.zoom - e.clientX; stage.scrollTop += r.top + before[1] * DG.zoom - e.clientY;
+  e.preventDefault(); if (DG.gest) return; // Safari zooms through its gesture events below
+  const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+  // A mouse wheel click is about 100 px: one 12% step. A trackpad pinch (Chrome sends it as Ctrl+wheel) is many small deltas: follow the fingers smoothly.
+  dgZoomQ(Math.abs(dy) >= 50 ? (dy < 0 ? 1.12 : 1 / 1.12) : Math.exp(-dy * 0.01), e.clientX, e.clientY);
+}
+// Zoom by factor f around a screen point, at most once per frame (a pinch sends dozens of events a second)
+function dgZoomQ(f, x, y){
+  const q = DG.zq || (DG.zq = {f:1}); q.f *= f; q.x = x; q.y = y; if (q.raf) return;
+  q.raf = requestAnimationFrame(() => { DG.zq = null; const svg = $('#dg-svg'), stage = $('#dg-stage'); if (!svg || !stage) return;
+    const before = dgPt({clientX:q.x, clientY:q.y}); DG.zoom = Math.max(0.25, Math.min(5, Math.round(DG.zoom * q.f * 1000) / 1000));
+    $('#dg-zl').textContent = Math.round(DG.zoom * 100) + '%'; dgCanvas();
+    const r = $('#dg-svg').getBoundingClientRect(); stage.scrollLeft += r.left + before[0] * DG.zoom - q.x; stage.scrollTop += r.top + before[1] * DG.zoom - q.y; });
+}
+// Safari on a Mac sends a trackpad pinch as gesture events, not Ctrl+wheel. Without these it zooms the whole page.
+function dgGesture(stage){
+  stage.addEventListener('gesturestart', e => { e.preventDefault(); DG.gest = {s:1}; });
+  stage.addEventListener('gesturechange', e => { e.preventDefault(); if (!DG.gest || !e.scale) return; const f = e.scale / DG.gest.s; DG.gest.s = e.scale; dgZoomQ(f, e.clientX, e.clientY); });
+  stage.addEventListener('gestureend', e => { e.preventDefault(); DG.gest = null; });
 }
 function dgContext(e){
   e.preventDefault();
@@ -33879,8 +33945,8 @@ function dgInlineEdit(el){
 }
 function dgShortcuts(){
   const row = (k, t) => `<tr><td><kbd>${k.split(' + ').join('</kbd> + <kbd>')}</kbd></td><td>${t}</td></tr>`;
-  modal({title:'Keyboard shortcuts', wide:true, body:`<div class="grid sm:grid-cols-2 gap-4 dg-keys"><table><tbody>${[['V', 'Select'], ['S', 'Sketch by hand, cleaned up when you pause'], ['R', 'Rectangle or block'], ['E', 'Circle'], ['L', 'Line'], ['A', 'Arrow'], ['F', 'Force or vector'], ['T', 'Text'], ['P', 'Polygon'], ['D', 'Freehand pen'], ['G', 'Snap on or off'], ['Space + drag', 'Pan'], ['Ctrl + scroll', 'Zoom'], ['Shift + 1', 'Fit to window']].map(([a, b]) => row(a, b)).join('')}</tbody></table>
-    <table><tbody>${[['Enter', 'Edit the selected text or label'], ['Ctrl + Z', 'Undo'], ['Ctrl + Y', 'Redo'], ['Ctrl + D', 'Duplicate'], ['Ctrl + C', 'Copy'], ['Ctrl + V', 'Paste'], ['Ctrl + A', 'Select all'], ['Delete', 'Delete'], ['Arrows', 'Nudge (Shift: 10)'], [']  /  [', 'Forward / backward'], ['Ctrl + ]', 'Bring to front'], ['Shift + drag', 'Straight lines, squares, 45°'], ['Alt + drag', 'Copy while you move it'], ['Hold Ctrl while dragging', 'No snapping'], ['Ctrl + Shift + C', 'Copy the diagram as a picture'], ['Esc', 'Stop the tool, then deselect']].map(([a, b]) => row(a, b)).join('')}</tbody></table></div>`, actions:[{label:'Got it', kind:'primary', value:true}]});
+  modal({title:'Keyboard shortcuts', wide:true, body:`<div class="grid sm:grid-cols-2 gap-4 dg-keys"><table><tbody>${[['V', 'Select'], ['S', 'Sketch by hand, cleaned up when you pause'], ['R', 'Rectangle or block'], ['E', 'Circle'], ['L', 'Line'], ['A', 'Arrow'], ['F', 'Force or vector'], ['T', 'Text'], ['P', 'Polygon'], ['D', 'Freehand pen'], ['G', 'Snap on or off'], ['Space + drag', 'Pan'], ['Ctrl + scroll', 'Zoom (or pinch the trackpad)'], ['Shift + 1', 'Fit to window']].map(([a, b]) => row(a, b)).join('')}</tbody></table>
+    <table><tbody>${[['Enter', 'Edit the selected text or label'], ['Ctrl + Z', 'Undo'], [isMac() ? 'Shift + Ctrl + Z' : 'Ctrl + Y', 'Redo'], ['Ctrl + D', 'Duplicate'], ['Ctrl + C', 'Copy'], ['Ctrl + V', 'Paste'], ['Ctrl + A', 'Select all'], ['Delete', 'Delete'], ['Arrows', 'Nudge (Shift: 10)'], [']  /  [', 'Forward / backward'], ['Ctrl + ]', 'Bring to front'], ['Shift + drag', 'Straight lines, squares, 45°'], ['Alt + drag', 'Copy while you move it'], ['Hold Ctrl while dragging', 'No snapping'], ['Ctrl + Shift + C', 'Copy the diagram as a picture'], ['Esc', 'Stop the tool, then deselect']].map(([a, b]) => row(a, b)).join('')}</tbody></table></div>`, actions:[{label:'Got it', kind:'primary', value:true}]});
 }
 
 /* ---------- Properties panel ---------- */

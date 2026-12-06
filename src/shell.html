@@ -964,7 +964,7 @@ header :focus-visible{outline-color:#fff}
 .split-grip:focus-visible{outline:2px solid var(--brand);outline-offset:-2px;border-radius:4px}
 .split-btn{position:sticky;top:10px;margin-top:10px;height:44px;width:16px;padding:0;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--muted);font-size:12px;line-height:1;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.08);z-index:2}
 .split-btn:hover{color:var(--brand);border-color:var(--brand)}
-body.resizing{cursor:col-resize !important;user-select:none}
+body.resizing{cursor:col-resize !important;-webkit-user-select:none;user-select:none}
 body.resizing iframe,body.resizing .paper{pointer-events:none}
 /* Question list */
 .qfilters > summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);padding:2px 0}
@@ -1072,7 +1072,7 @@ header .menu > summary{width:auto}
 .dg-stage{overflow:auto;background:#e5e7eb;display:flex;padding:30px;outline:none}
 .dg-paper{margin:auto;box-shadow:0 2px 10px rgba(15,23,42,.18);background:#fff;flex:none}
 .dg-stage[data-tool]:not([data-tool=select]) svg{cursor:crosshair}
-#dg-svg{display:block;touch-action:none;user-select:none}
+#dg-svg{display:block;touch-action:none;-webkit-user-select:none;user-select:none}
 #dg-svg [data-eid]{cursor:move}
 .dg-h{fill:#fff;stroke:#2563eb;cursor:pointer}
 .dg-h.alt{fill:#fde68a}
@@ -1251,7 +1251,7 @@ header .menu > summary{width:auto}
 .dgp-ib[data-danger]:hover{background:#fef2f2;color:#dc2626}
 .dgp-acts .dgp-ib[data-danger]{margin-left:auto}
 .dgp-sec{border-bottom:1px solid #eef1f6}
-.dgp-sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;padding:11px 14px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#475569;user-select:none}
+.dgp-sec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;padding:11px 14px;font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#475569;-webkit-user-select:none;user-select:none}
 .dgp-sec>summary::-webkit-details-marker{display:none}
 .dgp-sec>summary::after{content:'';margin-left:auto;width:7px;height:7px;border-right:1.6px solid #94a3b8;border-bottom:1.6px solid #94a3b8;transform:rotate(-45deg);transition:transform .15s}
 .dgp-sec[open]>summary::after{transform:rotate(45deg)}
@@ -1452,6 +1452,10 @@ body>main:not([hidden]){animation:ws-in .28s var(--ease)}
 
 @media (prefers-reduced-motion:reduce){body>main:not([hidden]),.mbox,.mback,.menu-pop,.toast,.home-act{animation:none!important;transition:none!important}}
 @media (max-width:1023px){#toast-root{bottom:14px}.home-h{font-size:28px}#home-main{padding-top:20px!important}}
+/* MacBooks and other trackpads: a sideways two-finger swipe at the edge of a wide table or the plan grid scrolls, it never goes Back a page */
+html,body{overscroll-behavior-x:none}
+/* Big MacBook Pro screens (16-inch and up): Home uses more of the width */
+@media (min-width:1600px){html body #home-main,html body #home-main.hm{max-width:1200px!important}}
 body>main>aside .seg{display:flex}body>main>aside .seg button{flex:1 1 auto}
 .btn.primary:hover,#backup-btn:hover{background:#0066cc!important}
 .help code{color:#424245}
@@ -2066,7 +2070,7 @@ html.dk .ansref{color:#a1a1a6}html.dk .paper .ansref{color:#475467}
 .pk-none b{color:var(--ink)}
 .pk-more-btn{align-self:center;margin-top:8px}
 /* dragging */
-body.pk-dragging,body.pk-dragging *{cursor:grabbing!important;user-select:none!important}
+body.pk-dragging,body.pk-dragging *{cursor:grabbing!important;-webkit-user-select:none!important;user-select:none!important}
 .pk-src{opacity:.45}
 .pk-ghost{position:fixed;left:0;top:0;z-index:9999;pointer-events:none;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:9px;align-items:center;max-width:300px;padding:9px 13px 9px 9px;border-radius:12px;background:var(--panel);border:1px solid #9fb6f5;box-shadow:0 18px 40px rgba(16,19,26,.22),0 2px 6px rgba(16,19,26,.12);transform-origin:0 0;rotate:-1.5deg;transition:opacity .12s}
 .pk-ghost-b{grid-row:span 2;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--brand);color:#fff}
@@ -3150,7 +3154,7 @@ figure.fig-ed figcaption[contenteditable]:empty::before{content:'Type a caption,
 .fig-addcap{display:block;margin:.3em auto 0;font:600 12px Inter,system-ui,sans-serif;color:var(--brand,#1f4fd8);background:#fff;border:1px dashed currentColor;border-radius:6px;padding:3px 9px;cursor:pointer;opacity:0;transition:opacity .15s}
 .pv-q:hover .fig-addcap,.fig-addcap:focus-visible{opacity:1}
 @media (hover:none){.pv-q .fig-rs{opacity:.6}.pv-q .fig-addcap{opacity:.8}}
-body.fig-resizing,body.fig-resizing *{cursor:nwse-resize!important;user-select:none!important}
+body.fig-resizing,body.fig-resizing *{cursor:nwse-resize!important;-webkit-user-select:none!important;user-select:none!important}
 @media print{.fig-rs,.fig-addcap,.fig-lin{display:none!important}figure.fig-ed figcaption{box-shadow:none!important;background:none!important}}
 /* Points on the preview: the worth chip in the question tools, the points panel, and points on work boxes */
 .pv-b.pv-pts{font-variant-numeric:tabular-nums}.pv-b.pv-pts.on{background:#eef3ff;border-color:#9db4f5;color:#1f3fa8}
