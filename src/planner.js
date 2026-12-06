@@ -177,6 +177,7 @@ function renderPlan(){
     <button class="btn" data-act="pl-copy" title="Copy this week, a unit or any dates into another course, or to later dates">Copy plans…</button>
     <button class="btn" data-act="ab-missing" title="Who was absent and what they missed, practice not done and tests with no grade">Missing work</button>
     <button class="btn" data-act="pl-copyweek" title="Copy this week as a table you can paste into Google Sheets, Docs or Word">Copy week for Google Sheets</button>
+    <button class="btn" data-act="pl-xlsx" title="Download one or more weeks as a ready-made spreadsheet for Google Sheets or Excel">Download .xlsx…</button>
     <span class="grow" style="flex:1"></span>
     <details class="menu menu-r pl-setup"><summary class="btn" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
       <button role="menuitem" data-act="pl-units"><b>Unit standards…</b><span class="help">The standards each unit covers</span></button>
@@ -273,15 +274,6 @@ function plCellHTML(v){
   const ls = String(v).split('\n'), out = [];
   ls.forEach((l, i) => { const u = l.trim(); if (/^https?:\/\/\S+$/.test(u) && out.length && !out[out.length - 1].startsWith('<a ')){ out[out.length - 1] = `<a href="${esc(u)}">${out[out.length - 1]}</a>`; return; } out.push(rtInline(l)); });
   return out.join('<br>');
-}
-async function plCopyWeek(){
-  const t = plWeekTable(plCourse(), plWeek(), true);
-  const all = [[''].concat(t.head)].concat(t.rows);
-  const tsv = all.map(r => r.map(rtPlain).map(v => /[\t\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join('\t')).join('\n');
-  const hall = [[''].concat(t.head).map(esc)].concat(t.hrows);
-  const html = `<table>${hall.map((r, i) => `<tr>${r.map(v => `<${i ? 'td' : 'th'}>${v}</${i ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>`;
-  try { await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html], {type:'text/html'}), 'text/plain':new Blob([tsv], {type:'text/plain'})})]); toast('Week copied. Paste it into your sheet.', 'success'); }
-  catch { const ok = await copyText(tsv); toast(ok ? 'Week copied. Paste it into your sheet.' : 'Copy failed here.', ok ? 'success' : 'error'); }
 }
 
 /* ---------- Dialogs ---------- */
