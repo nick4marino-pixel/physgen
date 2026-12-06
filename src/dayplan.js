@@ -35,8 +35,15 @@ function dpPageHTML(k, s){
   return `<article class="dp-page">
     <div class="dp-top"><b>${esc(D.who || S.meta.me || '')}</b><span>${esc(plCourseName(k))} · ${esc(dpDayName(s))}</span></div>
     <h2>1.0 Details:</h2><div class="dp-det">${DP_DETAILS.map(([f, l]) => `<p><b>${esc(l)}:</b> ${v(f)}</p>`).join('')}</div>
-    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${(f === 'struct' && typeof dpStepsPrint === 'function' && dpStepsPrint(b.days[s] || {})) || (f === 'struct' && typeof dpSplit === 'function' && Object.keys(dpSplit(dpVal(b, s, f)).ac).length ? rtToHTML(dpSplit(dpVal(b, s, f)).rest.trim()) : vb(f))}</div>`).join('')}
+    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${dpSecPrint(b, s, f, vb)}</div>`).join('')}
   </article>`;
+}
+// one section on the printed plan: a list's titles and descriptions (with minutes for timed ones), else the box
+function dpSecPrint(b, s, f, vb){
+  const lp = typeof dpListPrint === 'function' && typeof DP_LISTS !== 'undefined' && DP_LISTS[f] ? dpListPrint(b, s, f) : '';
+  if (lp){ if (f !== 'res') return lp; const d = b.days[s] || {}, full = dpVal(b, s, f), own = String(d[f] || ''), extra = full.startsWith(own) ? full.slice(own.length).replace(/^\n/, '') : ''; return lp + (extra ? rtToHTML(extra) : ''); }
+  if (f === 'struct' && typeof dpSplit === 'function' && Object.keys(dpSplit(dpVal(b, s, f)).ac).length) return rtToHTML(dpSplit(dpVal(b, s, f)).rest.trim());
+  return vb(f);
 }
 const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;break-after:page;page-break-after:always}
 .dp-page:last-child{break-after:auto;page-break-after:auto}
@@ -46,6 +53,7 @@ const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;bre
 .dp-b{margin-left:.3in;overflow-wrap:anywhere;min-height:.35in}.dp-b h3{font-size:12.5pt;margin:2px 0}.dp-b h4{font-size:11.5pt;margin:2px 0}.dp-b blockquote{margin:0 0 0 .3in}.dp-b a{color:inherit}
 .dp-b ul,.dp-b ol{margin:2px 0;padding-left:.3in}.dp-b ul{list-style:disc}.dp-b ol{list-style:decimal}.dp-b li{margin:1px 0}
 .dp-proc{width:100%;border-collapse:collapse;font-size:10.5pt}.dp-proc th,.dp-proc td{border:1px solid #000;padding:3px 6px;vertical-align:top;text-align:left}.dp-proc th{background:#eee}
+.dp-items{margin:2px 0;padding-left:.3in;list-style:decimal}.dp-items li{margin:2px 0}
 .dp-proc-h{margin-top:2px}.dp-proc-h ul,.dp-proc-h ol{margin:2px 0;padding-left:.25in}.dp-proc-h ul{list-style:disc}.dp-proc-h ol{list-style:decimal}.dp-proc-tot td{font-weight:700}`;
 function dpPrint(k, days){
   if (!days.length){ toast('No school days to print', 'error'); return; }
@@ -63,11 +71,13 @@ async function dpDialog(s){
   // every box but the name edits formatting (richtext.js); the week grid shows it as **bold**, *italics*, __underline__ and - lists
   const rich = (f, label, rows, ph) => `<div class="fld"><span class="fld-l">${esc(label)}${DP_SHARED[f] ? ` <span class="help">(same as ${esc(DP_SHARED[f])} in the week)</span>` : ''}${typeof dpReuseBtn === 'function' ? dpReuseBtn(f, s) : ''}</span>${rtEditor(f, rtHTMLOf(d, f), ph, rows)}</div>`;
   rtStyle();
-  const read = (root, print, go) => ({print, go, steps:typeof dpStepsRead === 'function' ? dpStepsRead(root) : null, f:Object.fromEntries($$('.dp-f', root).map(t => { if (!t.classList.contains('rt-ed')) return [t.dataset.f, {t:t.value}]; const o = {}; rtSaveTo(o, 'x', t); return [t.dataset.f, {t:o.x || '', H:o.xH}]; })),
+  // files and practice pages on the day print with Materials; the list shows them as a note
+  const extraRes = (() => { const full = dpVal(b, s, 'res'), own = String(d.res || ''); return own.trim() ? (full.startsWith(own) ? full.slice(own.length).replace(/^\n/, '') : '') : full; })();
+  const read = (root, print, go) => ({print, go, lists:typeof dpListsRead === 'function' ? dpListsRead(root) : null, f:Object.fromEntries($$('.dp-f', root).map(t => { if (!t.classList.contains('rt-ed')) return [t.dataset.f, {t:t.value}]; const o = {}; rtSaveTo(o, 'x', t); return [t.dataset.f, {t:o.x || '', H:o.xH}]; })),
     D:{area:$('#dp-area', root).value.trim(), grade:$('#dp-grade', root).value.trim(), dur:$('#dp-dur', root).value.trim(), who:$('#dp-who', root).value.trim()}});
   const r = await modal({title:`Daily lesson plan, ${dpDayName(s)}`, wide:true,
     body:`<div class="grid gap-2">
-      <p class="help m-0">Your daily template. Boxes marked “same as” are the week grid’s boxes. Gray text is filled in for you and prints unless you type over it. Select text in any box and use the toolbar for fonts, sizes, colors, highlight, lists, alignment and links (Ctrl+B, Ctrl+I, Ctrl+U work too).</p>
+      <p class="help m-0">Your daily template. Each section is a list: give each item a title and, if you like, a description. The week grid shows the titles; sections marked “same as” are the week grid’s boxes. The anticipatory set, procedures and closure have minutes, which add up against your period. Select text in a description and use the toolbar for fonts, sizes, colors, lists and links.</p>
       ${rtBar()}
       ${typeof dpCopyIn === 'function' ? `<div class="dp-tools"><span class="help">Start from another day’s plan:</span><input type="date" class="inp" id="dp-from" value="${dpNear(s, -1) || ''}" aria-label="Day to copy from" style="width:auto"><button type="button" class="btn sm" id="dp-copy">Copy into empty boxes</button></div>` : ''}
       <h4 class="m-0">1.0 Details</h4>
@@ -78,7 +88,7 @@ async function dpDialog(s){
         ${F('Duration <span class="help">(every day)</span>', `<input class="inp" id="dp-dur" value="${esc(D.dur || '')}">`)}
         ${F('Your name <span class="help">(top of each page)</span>', `<input class="inp" id="dp-who" value="${esc(D.who || S.meta.me || '')}">`)}</div>
       ${rich('purpose', 'Purpose', 2, '')}${rich('rationale', 'Rationale', 2, '')}
-      ${DP_SECS.map(([n, l, f]) => f === 'struct' && typeof dpStepsHTML === 'function' ? dpStepsHTML(d, s) : rich(f, `${n} ${l}`, f === 'struct' ? 6 : 3, fill(f) || DP_HINT[f] || '')).join('')}
+      ${DP_SECS.map(([n, l, f]) => typeof dpListHTML === 'function' && DP_LISTS[f] ? dpListHTML(d, s, f, `${n} ${l}`, DP_SHARED[f] ? `same as ${DP_SHARED[f]} in the week` : '', f === 'res' && extraRes ? `Also printed with this section: ${esc(extraRes.split('\n').join(', '))}` : '') : rich(f, `${n} ${l}`, f === 'struct' ? 6 : 3, fill(f) || DP_HINT[f] || '')).join('')}
     </div>`,
     onOpen:root => { if (typeof DP_STEPS_CSS === 'string' && !$('#dp-steps-style')){ const st = document.createElement('style'); st.id = 'dp-steps-style'; st.textContent = DP_STEPS_CSS; document.head.appendChild(st); }
       if (typeof dpStepsWire === 'function') dpStepsWire(root, d); if (typeof dpReuseWire === 'function') dpReuseWire(root, s);
@@ -88,9 +98,11 @@ async function dpDialog(s){
   if (!r) return;
   const day = b.days[s] || (b.days[s] = {});
   Object.entries(r.f).forEach(([f, v]) => { if (String(v.t).trim()) day[f] = v.t; else Reflect.deleteProperty(day, f); if (v.H) day[f + 'H'] = v.H; else Reflect.deleteProperty(day, f + 'H'); });
-  if (Array.isArray(r.steps)){ Reflect.deleteProperty(day, 'structH');
-    const st = dpStructText(r.steps, day);
-    if (r.steps.length) day.steps = r.steps; else Reflect.deleteProperty(day, 'steps');
+  if (r.lists) Object.entries(r.lists).forEach(([f, items]) => dpListSave(day, f, items));
+  const steps = r.lists && r.lists.struct;
+  if (Array.isArray(steps)){ Reflect.deleteProperty(day, 'structH');
+    const st = dpStructText(steps, day);
+    if (steps.length) day.steps = steps; else Reflect.deleteProperty(day, 'steps');
     if (st.text) day.struct = st.text; else Reflect.deleteProperty(day, 'struct');
     if (st.ac.length) day.structAC = st.ac; else Reflect.deleteProperty(day, 'structAC'); }
   plDayDrop(b, s);

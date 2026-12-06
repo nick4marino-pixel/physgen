@@ -22,7 +22,7 @@ function spPageHTML(k, s, o){
   const prac = pracs.map(x => { const link = x.rec && x.rec.link, qr = link && link.length <= 600 && typeof qrSVG === 'function' ? qrSVG(link, 120) : '';
     return `<div class="sp-pr">${qr ? `<div class="sp-qr">${qr}</div>` : ''}<div><b>${esc(plPracName((x.rec && x.rec.title) || x.t || 'Practice page'))}</b>${x.f === 'hw' ? ' (homework)' : ''}<br>${qr ? 'Students scan the code or open it from Google Classroom.' : 'Students open it from Google Classroom.'}</div></div>`; }).join('');
   const rosters = o.roster ? pers.map(p => [p, spRoster(p)]).filter(([, ns]) => ns.length) : [];
-  const timed = typeof dpTimedText === 'function' ? dpTimedText(d, true) : d.struct;
+  const timed = typeof dpTimedText === 'function' ? dpTimedText(d) : d.struct;
   const structLs = spLines(timed).length ? spLines(timed) : spLines((plData().types.find(t => t.k === d.type) || {}).struct);
   const today = empty
     ? sec('Today', sub.emergency.trim() ? list(sub.emergency) : '<p>There is no plan for this day.</p>')

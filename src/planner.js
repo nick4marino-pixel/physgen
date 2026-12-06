@@ -379,7 +379,7 @@ function plCopyPlans(o){
     if (i === 0 && o.rows.includes('unit') && !String(d.unit || '').trim()){ const u = plUnitOf(from, s).u; if (u) d.unit = u; }
     if (plEmpty(d)) return;
     let any = false;
-    o.rows.forEach(f => { const v = String(d[f] || ''); if (!v.trim()) return; if (o.mode === 'fill' && String(out[f] || '').trim()){ kept++; return; } out[f] = v; any = true; if (f === 'struct'){ if (Array.isArray(d.steps)) out.steps = clone(d.steps); else Reflect.deleteProperty(out, 'steps'); } if (d[f + 'H']) out[f + 'H'] = clone(d[f + 'H']); else Reflect.deleteProperty(out, f + 'H');
+    o.rows.forEach(f => { const v = String(d[f] || ''); if (!v.trim()) return; if (o.mode === 'fill' && String(out[f] || '').trim()){ kept++; return; } out[f] = v; any = true; { const ik = f === 'struct' ? 'steps' : f + 'Items'; if (Array.isArray(d[ik])) out[ik] = clone(d[ik]); else Reflect.deleteProperty(out, ik); } if (d[f + 'H']) out[f + 'H'] = clone(d[f + 'H']); else Reflect.deleteProperty(out, f + 'H');
       if (PL_PRAC.includes(f) && plPracOf(d, f).length && (o.mode !== 'fill' || !plPracOf(out, f).length)) out[f + 'Prac'] = clone(plPracOf(d, f)); });
     PL_PRAC.forEach(f => { if (o.rows.includes(f) && !String(d[f] || '').trim() && plPracOf(d, f).length && (o.mode !== 'fill' || !plPracOf(out, f).length)){ out[f + 'Prac'] = clone(plPracOf(d, f)); any = true; } });
     o.rows.forEach(f => { if (plFilesOf(d, f).length && (o.mode !== 'fill' || !plFilesOf(out, f).length)){ out[f + 'Files'] = clone(plFilesOf(d, f)); any = true; } });
