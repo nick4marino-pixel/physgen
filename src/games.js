@@ -13,6 +13,7 @@ const GM_MODE_IC = {
   board:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M9 4v16M15 4v16M3 14.5h18"/></svg>',
   quiz:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.8h5M12 2.8V5"/></svg>',
   race:'<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20V4M4 5h12l-2.5 3.5L16 12H4"/><path d="M19 20h-9"/></svg>'};
+const GM_LOCK_IC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5"/></svg>';
 const GM_HEAT_ROWS = {3:['mild', 'medium', 'spicy'], 4:['mild', 'medium', 'medium', 'spicy'], 5:['mild', 'mild', 'medium', 'spicy', 'spicy'], 6:['mild', 'mild', 'medium', 'medium', 'spicy', 'spicy']};
 const GM_TYPES = ['multiple-choice', 'true-false', 'multi-select', 'numerical', 'fill-blank', 'short-answer'];
 // A one-unit game splits the unit into categories by kind of question
@@ -106,7 +107,8 @@ function gmMini(g){
 function gmKinds(){
   return GM_MODES.map(([k, n, d]) => ({act:'gm-new', mode:k, ic:`<span class="gm-mode-ic gm-ic-${k}">${GM_MODE_IC[k]}</span>`, n, d, s:GM_MODE_SHORT[k] || d}))
     .concat([{act:'rl-new', ic:`<span class="gm-mode-ic gm-ic-relay">${RL_IC}</span>`, n:'Newton’s Relay', d:'Groups pass one whiteboard around, one job each. Points go by the order they finish.', s:'Groups pass a whiteboard, one job each.'},
-      {act:'bus-new', ic:`<span class="gm-mode-ic gm-ic-bus">${BUS_IC}</span>`, n:'Bus race', d:'Students answer on their computers. Every right answer moves their group’s bus on the smartboard.', s:'Students answer on their computers.'}]);
+      {act:'bus-new', ic:`<span class="gm-mode-ic gm-ic-bus">${BUS_IC}</span>`, n:'Bus race', d:'Students answer on their computers. Every right answer moves their group’s bus on the smartboard.', s:'Students answer on their computers.'},
+      {act:'lk-new', ic:`<span class="gm-mode-ic gm-ic-lock">${GM_LOCK_IC}</span>`, n:'Lock code', d:'Students solve a few problems. Each right answer opens a lock on the board, and the last one springs the padlock.', s:'Answers open a padlock.'}]);
 }
 function gmHomeHTML(){
   const gs = gmList();
