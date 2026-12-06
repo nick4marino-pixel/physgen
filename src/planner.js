@@ -69,7 +69,7 @@ function plStyle(){
   if ($('#pl-style')) return;
   const st = document.createElement('style'); st.id = 'pl-style';
   st.textContent = `
-#plan-root{max-width:1500px;margin:0 auto;padding:16px}
+#plan-root{width:100%;min-width:0;box-sizing:border-box;max-width:1500px;margin:0 auto;padding:16px}
 .pl-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
 .pl-top h2{margin:0 12px 0 0;font-size:20px}
 .pl-top .grow{flex:1}
