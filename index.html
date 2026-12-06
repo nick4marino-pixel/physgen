@@ -26905,14 +26905,14 @@ Object.assign(ACT, {
    Both come out ready to read with nothing to fix by hand: a wide column per day, wrapped text at the top of each cell,
    bold row labels, borders, a shaded header and days off in gray. Lesson structure goes as plain lines (the step titles,
    with the anticipatory set first and closure last); other boxes keep bold, italics and lists. Files and practice pages
-   are links by name. The copy uses the table format Google Sheets itself puts on the clipboard, so widths and wrapping
-   survive the paste. */
+   are links by name, which Google Sheets turns into file chips. The copy is a plain HTML table (no Sheets-only markup:
+   with it, Sheets drops line breaks and links), one line per item with <br> inside a cell. */
 const PS_W = {label:120, day:230};
 // one cell of the week for a sheet: plain lines, links found as "name, then its URL on the next line"
 function psParts(v){
   const out = []; String(v || '').split('\n').forEach(l => { const u = l.trim();
     if (/^https?:\/\/\S+$/.test(u) && out.length && !out[out.length - 1].u){ out[out.length - 1].u = u; return; }
-    out.push({t:rtPlain(l).replace(/^(\s*)[-*] /, '$1• ')}); });
+    out.push({t:rtPlain(l).replace(/^\s*[-*•] /, '')}); });
   while (out.length && !out[out.length - 1].t.trim() && !out[out.length - 1].u) out.pop();
   return out;
 }
@@ -26939,15 +26939,15 @@ function psCellHTML(c){
   let h = c.h != null && /<(b|strong|i|em|ul|ol|li|span|font)\b/i.test(c.h) && !c.parts.some(p => p.u) ? c.h : c.parts.map(p => p.u ? `<a href="${esc(p.u)}">${esc(p.t)}</a>` : esc(p.t)).join('<br>');
   h = h.replace(/<\/?u>/gi, '').replace(/text-decoration[^;"]*;?/gi, '');
   // lists become plain lines with bullets, which a sheet keeps
-  h = h.replace(/<ol[^>]*>([\s\S]*?)<\/ol>/gi, (m, x) => { let n = 0; return x.replace(/<li[^>]*>/gi, () => `${++n}. `).replace(/<\/li>/gi, '<br>'); }).replace(/<\/?ul[^>]*>/gi, '').replace(/<li[^>]*>/gi, '• ').replace(/<\/li>/gi, '<br>').replace(/(<br>)+$/i, '');
+  h = h.replace(/<ol[^>]*>([\s\S]*?)<\/ol>/gi, (m, x) => { let n = 0; return x.replace(/<li[^>]*>/gi, () => `${++n}. `).replace(/<\/li>/gi, '<br>'); }).replace(/<\/?ul[^>]*>/gi, '').replace(/<li[^>]*>/gi, '').replace(/<\/li>/gi, '<br>').replace(/(<br>)+$/i, '');
   h = h.replace(/<\/?(div|p|h3|h4|blockquote)[^>]*>/gi, m => /^<\//.test(m) ? '<br>' : '').replace(/(<br>\s*)+$/i, '');
   return `<td style="${PS_TD}">${h}</td>`;
 }
 async function plCopyWeek(){
   const k = plCourse(), mon = plWeek(), w = psWeek(k, mon);
-  const head = [`<td style="${PS_TD}background-color:#f3f3f3;font-weight:bold;">${esc(plUS(mon))}</td>`].concat(w.t.head.map(h => `<td style="${PS_TD}background-color:#f3f3f3;font-weight:bold;text-align:center;">${esc(h)}</td>`));
+  const head = [`<td width="${PS_W.label}" style="${PS_TD}width:${PS_W.label}px;background-color:#f3f3f3;font-weight:bold;">${esc(plUS(mon))}</td>`].concat(w.t.head.map(h => `<td width="${PS_W.day}" style="${PS_TD}width:${PS_W.day}px;background-color:#f3f3f3;font-weight:bold;text-align:center;">${esc(h)}</td>`));
   const body = w.rows.map(r => `<tr><td style="${PS_TD}font-weight:bold;">${esc(r.label)}</td>${r.cells.map(psCellHTML).join('')}</tr>`);
-  const html = `<meta charset="utf-8"><google-sheets-html-origin><style type="text/css"><!--td {border: 1px solid #000000;}br {mso-data-placement:same-cell;}--></style>`
+  const html = `<meta charset="utf-8"><style type="text/css"><!--td {border: 1px solid #000000;}br {mso-data-placement:same-cell;}--></style>`
     + `<table xmlns="http://www.w3.org/1999/xhtml" cellspacing="0" cellpadding="0" dir="ltr" border="1" style="table-layout:fixed;font-size:10pt;font-family:Arial;width:0px;border-collapse:collapse;border:none">`
     + `<colgroup><col width="${PS_W.label}"/>${w.t.days.map(() => `<col width="${PS_W.day}"/>`).join('')}</colgroup><tbody><tr>${head.join('')}</tr>${body.join('')}</tbody></table>`;
   const plain = c => c.off || c.parts.map(p => p.t).join('\n');
