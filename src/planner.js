@@ -289,6 +289,7 @@ function renderPlan(){
     <details class="menu"><summary class="btn sm" aria-haspopup="menu">Tools <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
       <button role="menuitem" data-act="uv-open"><b>Unit view</b><span class="help">Every day of a unit on one screen: dates, topics covered, tests and what you hand out</span></button>
       <button role="menuitem" data-act="ct-today"><b>Class timer</b><span class="help">Today’s lesson structure as a countdown for the board</span></button>
+      <button role="menuitem" data-act="sp-check"><b>Sub plan check-up</b><span class="help">Could a substitute run your coming days? What a sub would be missing</span></button>
       <button role="menuitem" data-act="ab-missing"><b>Missing work</b><span class="help">Who was absent and what they missed, practice not done and tests with no grade</span></button>
       <button role="menuitem" data-act="pl-copy"><b>Copy plans…</b><span class="help">Copy this week, a unit or any dates into another course, or to later dates</span></button>
       <div class="menu-h">Help</div>
