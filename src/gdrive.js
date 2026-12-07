@@ -9,7 +9,7 @@
    so later uses reconnect in a click with no questions.
    GD_SITE holds the site's own Google Cloud client ID and browser API key. Both are public by design (they ship in every
    page; the key is locked to this site's addresses). While they are empty, a teacher can paste their own in the Drive dialog. */
-const GD_SITE = {clientId:'', apiKey:''};
+const GD_SITE = {clientId:'885372199847-gjj7aivro01ol6l4hl4pitqra6vf44fn.apps.googleusercontent.com', apiKey:'AIzaSyA9LeyfeX1Uw9ZrRdetZwmUbUG9VQ4w3jI'};
 const GD_LS = 'physgen.gdrive';
 const GD_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const GD_API = 'https://www.googleapis.com/drive/v3/', GD_UP = 'https://www.googleapis.com/upload/drive/v3/files';
