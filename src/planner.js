@@ -134,10 +134,13 @@ function plStyle(){
 .pl-wk .pl-wkb{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;font-size:14px;font-weight:600;min-width:190px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .pl-wkb svg{color:var(--muted);flex:none}
 #pl-goto{position:absolute;left:0;right:0;bottom:0;height:100%;width:100%;opacity:0;pointer-events:none;border:0;padding:0}
-.pl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
-.pl-acts .pl-sep{width:1px;align-self:stretch;margin:4px 4px;background:var(--line)}
+.pl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0}
+.pl-acts>details>summary.btn{min-height:34px}
+.pl-acts>.btn{min-height:34px}
+/* a hidden formatting bar leaves no empty row: its Show button sits with the tools */
+#plan-root .rtb-wrap.is-hidden{display:none}
+#plan-root .pl-fmt{display:none}#plan-root:has(.rtb-wrap.is-hidden) .pl-fmt{display:inline-flex}
 .pl-acts .menu-pop{min-width:240px}
-.pl-acts .pl-tip{min-width:30px;padding:3px 0;border-radius:99px;font-weight:600}
 .pl-tech{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;margin:2px 0 4px;padding:0 10px;font-size:12px}.pl-tech span{padding:1px 8px;border-radius:99px;background:var(--soft,#eef2f7)}.pl-tech-l{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
 .pl-grid{display:grid;grid-template-columns:132px repeat(5,minmax(170px,1fr));border:1px solid var(--line);border-width:1px 0 0 1px;border-radius:12px;overflow:auto;background:var(--panel,#fff);box-shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.04)}
 .pl-grid>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0;position:relative}
@@ -273,22 +276,24 @@ function renderPlan(){
     <span class="grow"></span>
     <div class="pl-weeknav"><button class="btn sm" data-act="pl-week" data-n="0">This week</button><div class="pl-wk"><button data-act="pl-week" data-n="-1" aria-label="Previous week" title="Previous week">‹</button><span class="pl-wkd"><button class="pl-wkb" data-act="pl-pick" title="Pick a week on the calendar" aria-label="Week of ${plUS(mon)}. Pick a week on the calendar"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.75" y="2.75" width="12.5" height="11.5" rx="2.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M1.75 6.5h12.5M5 1v3M11 1v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>${plWeekSpan(days.length ? days : [mon])}</button><input type="date" id="pl-goto" value="${mon}" tabindex="-1" aria-hidden="true"></span><button data-act="pl-week" data-n="1" aria-label="Next week" title="Next week">›</button></div></div>
   <div class="pl-acts" role="toolbar" aria-label="Lesson plan tools">
-    <button class="btn sm primary" data-act="pl-print">Print this week</button>
-    <details class="menu"><summary class="btn sm" aria-haspopup="menu">More printing <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+    <details class="menu"><summary class="btn sm" aria-haspopup="menu">Print &amp; export <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+      <div class="menu-h">Print</div>
+      <button role="menuitem" data-act="pl-print"><b>This week</b><span class="help">The week on one landscape page</span></button>
       <button role="menuitem" data-act="pl-print-range"><b>Several weeks…</b><span class="help">Each week on its own landscape page</span></button>
       <button role="menuitem" data-act="dp-print"><b>Daily plans…</b><span class="help">One page per day in your daily lesson plan template</span></button>
-      <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button></div></details>
-    <details class="menu"><summary class="btn sm" aria-haspopup="menu">Export <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+      <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
+      <div class="menu-h">Export</div>
       <button role="menuitem" data-act="pl-copyweek"><b>Copy week for Google Sheets</b><span class="help">A table you can paste into Google Sheets, Docs or Word</span></button>
       <button role="menuitem" data-act="pl-xlsx"><b>Download .xlsx…</b><span class="help">One or more weeks as a spreadsheet for Google Sheets or Excel</span></button></div></details>
-    <button class="btn sm" data-act="pl-copy" title="Copy this week, a unit or any dates into another course, or to later dates">Copy plans…</button>
-    <span class="pl-sep" aria-hidden="true"></span>
-    <button class="btn sm" data-act="ct-today" title="Today’s lesson structure as a countdown for the board">Class timer</button>
-    <button class="btn sm" data-act="uv-open" title="Every day of a unit on one screen: dates, topics covered, tests and what you hand out">Unit view</button>
-    <button class="btn sm" data-act="ab-missing" title="Who was absent and what they missed, practice not done and tests with no grade">Missing work</button>
-    <span class="grow" style="flex:1"></span>
-    <button class="btn sm pl-tip" data-act="pl-tips" aria-label="Tips for lesson plans" title="Tips for lesson plans">?</button>
-    <details class="menu menu-r pl-setup"><summary class="btn sm" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+    <details class="menu"><summary class="btn sm" aria-haspopup="menu">Tools <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+      <button role="menuitem" data-act="uv-open"><b>Unit view</b><span class="help">Every day of a unit on one screen: dates, topics covered, tests and what you hand out</span></button>
+      <button role="menuitem" data-act="ct-today"><b>Class timer</b><span class="help">Today’s lesson structure as a countdown for the board</span></button>
+      <button role="menuitem" data-act="ab-missing"><b>Missing work</b><span class="help">Who was absent and what they missed, practice not done and tests with no grade</span></button>
+      <button role="menuitem" data-act="pl-copy"><b>Copy plans…</b><span class="help">Copy this week, a unit or any dates into another course, or to later dates</span></button>
+      <div class="menu-h">Help</div>
+      <button role="menuitem" data-act="pl-tips"><b>Tips for lesson plans</b></button></div></details>
+    <button type="button" class="btn sm pl-fmt" data-bar-toggle="show" title="Show the formatting bar">Formatting</button>
+    <details class="menu pl-setup"><summary class="btn sm" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
       <div class="menu-h">Layout</div>
       <button role="menuitem" data-act="pl-rows"><b>Rows…</b><span class="help">Rename, reorder, delete or add rows</span></button>
       <div class="menu-h">Units</div>
@@ -301,7 +306,7 @@ function renderPlan(){
       <div class="menu-h">Other</div>
       <button role="menuitem" data-act="pl-chk"><b>Plan check…</b><span class="help">Boxes every plan needs before it prints</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
-  </div>
+  </div></div>
   <datalist id="pl-units">${unitsKnown.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
   ${rtBar()}
   <div class="pl-grid" style="grid-template-columns:132px repeat(${days.length},minmax(170px,1fr))" role="group" aria-label="Plans for the week of ${plUS(mon)}"><div class="pl-rh pl-corner">${esc(plCourseName(k))}</div>${head}${rows}<div class="pl-rfoot"><button type="button" class="pl-addrow" data-act="pl-rows" data-new="1" title="Add a row of your own, or rename, move and delete rows">+ Add a row</button></div></div>`;
