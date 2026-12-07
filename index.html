@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-9sCCX65Ht3408wzZpsYxW8cXIRe229YubYfld6ryMGk=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-4SYmmANqyYTQZZ/5ixlZW2L4cqrO/KN/vO++OfpFVyE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -1542,8 +1542,6 @@ body>main:not([hidden]){animation:ws-in .28s var(--ease)}
 @media (max-width:1023px){#toast-root{bottom:14px}.home-h{font-size:28px}#home-main{padding-top:20px!important}}
 /* MacBooks and other trackpads: a sideways two-finger swipe at the edge of a wide table or the plan grid scrolls, it never goes Back a page */
 html,body{overscroll-behavior-x:none}
-/* Big MacBook Pro screens (16-inch and up): Home uses more of the width */
-@media (min-width:1600px){html body #home-main,html body #home-main.hm{max-width:1200px!important}}
 body>main>aside .seg{display:flex}body>main>aside .seg button{flex:1 1 auto}
 .btn.primary:hover,#backup-btn:hover{background:#0066cc!important}
 .help code{color:#424245}
@@ -2361,7 +2359,7 @@ body.wb-resizing,body.wb-resizing *{cursor:ns-resize!important;-webkit-user-sele
 /* ===================== Review games ===================== */
 #ws-games{background:var(--bg)}
 #games-root{flex:1 1 auto;min-width:0}
-.gm-wrap{max-width:1160px;margin:0 auto;padding:28px 24px 72px;display:grid;gap:28px;align-content:start}
+.gm-wrap{max-width:1560px;margin:0 auto;padding:28px 24px 72px;display:grid;gap:28px;align-content:start}
 .gm-hero{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:28px;align-items:center;padding:40px 40px 40px 44px;border-radius:28px;color:#f5f5f7;background:#0b0b10;box-shadow:0 30px 60px -30px rgba(0,0,0,.45)}
 .gm-hero::before{content:'';position:absolute;inset:-30%;z-index:-1;background:radial-gradient(32% 42% at 18% 22%,rgba(10,132,255,.55),transparent 70%),radial-gradient(30% 40% at 82% 18%,rgba(191,90,242,.45),transparent 70%),radial-gradient(36% 46% at 62% 100%,rgba(255,107,61,.38),transparent 70%);filter:blur(10px);animation:gm-drift 22s ease-in-out infinite alternate}
 .gm-hero::after{content:'';position:absolute;inset:0;z-index:-1;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:radial-gradient(70% 80% at 50% 40%,#000,transparent);mask-image:radial-gradient(70% 80% at 50% 40%,#000,transparent)}
@@ -2912,6 +2910,22 @@ html.dk .gw-pop{background-color:#1c1c1e;border-color:#3a3a3c}
 @media print{.gw{display:none!important}}
 /* ---------- Home: your unit and your week ---------- */
 #home-main.hm{max-width:1040px!important;padding-top:26px!important;gap:18px!important}
+/* Home fills the window: the main column keeps its size and a side column holds "Pick up where you left off" and the student site */
+.hm-body{display:flex;flex-direction:column;gap:18px;min-width:0}
+.hm-mainc,.hm-rail{display:contents}
+.hm-week{order:0}.hm-rail>*{order:1}.hm-tools{order:2}
+@media (min-width:1200px){
+  #home-main.hm{max-width:1720px!important;padding-left:32px!important;padding-right:32px!important}
+  .hm-top{grid-template-columns:minmax(0,1fr) minmax(320px,560px);align-items:end;column-gap:24px}
+  .hm-find{max-width:none}
+  .hm-body{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,420px);align-items:start;gap:22px}
+  .hm-mainc,.hm-rail{display:grid;gap:18px;align-content:start;min-width:0}
+  .hm-rail .hm-cols{grid-template-columns:1fr;gap:12px}
+  .hm-mainc .hm-tgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hm-rail .hm-site{margin-top:0}.hm-rail .hm-site .help{white-space:normal}
+  .hm-rail .hm-h2{margin-top:2px}
+}
+@media (min-width:1900px){.hm-tasks{gap:14px}.hm-t{min-height:128px}}
 .hm .home-h{font-size:28px}
 .hm-stat{margin:4px 0 0;font-size:14px;color:var(--muted);line-height:1.6}
 .hm-stat .linkbtn{font-size:14px;margin-left:2px}
@@ -24941,6 +24955,7 @@ function renderHome(){
   const recent = S.history.filter(e => e.config && e.id !== S.ui.libId).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 2 : 3);
   const more = (n, ws) => n > 0 ? `<button class="hm-pill hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
   box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'} · ${homeBackup()}</p></div><button class="hm-find" data-act="search" aria-keyshortcuts="Control+K"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span>Find anything: a test, a question, a student, a setting</span><kbd>${/Mac|iPhone|iPad/.test(navigator.platform || '') ? '⌘' : 'Ctrl'} K</kbd></button></header>
+    <div class="hm-body"><div class="hm-mainc">
     <section class="hm-week" aria-labelledby="hm-wk">
       <div class="hm-wh"><h2 id="hm-wk">Teaching</h2>${homeCoursesHTML()}<select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${homeUnitOpts(units, u)}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span>${myCourses().length ? '' : `<button class="hm-chip hm-setc" data-act="courses">${homeIc('gear')}Set up your courses</button>`}</div>
       ${homePlanHTML()}
@@ -24954,13 +24969,15 @@ function renderHome(){
       </div>
       <div class="hm-also"><span class="hm-also-h">Also for ${u ? esc(u) : 'your unit'}:</span>${[['bell', 'bell', 'Bell ringer', du], ['board', 'board', 'Board problem', ''], ['doc-new', 'hw', 'Homework set', ' data-t="homework"' + du], ['study-guide', 'guide', 'Study guide', du]].concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'test', 'Unit test for all my periods', ' data-test-only="1"']] : []).concat(hasRes ? [['reteach', 'reteach', 'Reteach quiz', '']] : []).concat(typeof CS !== 'undefined' && CS.on ? [['team', 'test', 'Team tests', '']] : []).map(([act, ic, l, ex]) => `<button class="hm-chip" data-act="${act}"${ex}>${homeIc(ic)}${l}</button>`).join('')}</div>
     </section>
-    <section aria-labelledby="hm-pk"><h2 class="hm-h2" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">
+    <section class="hm-tools" aria-labelledby="hm-tl"><h2 class="hm-h2" id="hm-tl">Share and keep your work safe</h2><div class="hm-tgrid">${[['doc-import', 'imp', 'Import questions', 'From slides, docs, tests or a file'], ['invite', 'invite', 'Invite a colleague', 'Make them a sign-in code'], ['share', 'share', 'Share with a colleague', 'Send a test or questions'], ['share-open', 'link', 'Open a shared link', 'See what a colleague sent'], ['backup', 'backup', 'Backup and restore', 'Save a copy of everything'], ['settings', 'gear', 'All settings', 'Courses, appearance, notifications']].map(([a, ic, l, sub]) => `<button class="hm-tool" data-act="${a}"><span class="hm-tool-ic">${homeIc(ic)}</span><span><b>${l}</b><small>${sub}</small></span></button>`).join('')}</div></section>
+    </div><aside class="hm-rail">
+    <section class="hm-pick" aria-labelledby="hm-pk"><h2 class="hm-h2" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">
       <div class="hm-card"><h3 class="hm-ch">Working on</h3>${g.count ? `<div class="hm-li hm-cur"><span class="min-w-0"><b class="block">${esc(S.config.title || 'Untitled')}</b><span class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'}${(S.config.docType || 'test') === 'test' ? ` · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}` : ''}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved' : 'not saved yet'}</span></span><span class="hm-btns"><button class="btn sm primary" data-act="ws" data-ws="gen">Open</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="give-test">Give it</button>' : ''}</span></div>` : ''}${recent.map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">saved ${esc(fmtDate(e.updated || e.date))}</span></span><button class="btn sm" data-act="home-open" data-id="${esc(e.id)}">Open</button></div>`).join('')}${!g.count && !recent.length ? '<p class="hm-empty">Nothing yet. Your current test and recent saved tests show up here.</p>' : ''}${more(S.history.filter(e => e.config && e.id !== S.ui.libId).length - recent.length, 'lib')}</div>
       <div class="hm-card"><h3 class="hm-ch">Waiting to be graded</h3>${waiting.length ? waiting.slice(0, 3).map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">${e.className ? esc(e.className) + ' · ' : ''}${e.given ? 'given ' + esc(fmtDate(e.given)) : 'saved ' + esc(fmtDate(e.date))}</span></span><button class="btn sm" data-act="home-grade" data-id="${esc(e.id)}">Grade</button></div>`).join('') + more(waiting.length - 3, 'grade') : '<p class="hm-empty">Nothing waiting. Tests you give show up here until their answers are in.</p>'}</div>
       <div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${fix.length ? fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data') : '<p class="hm-empty">After you grade a test, questions that confused students show up here.</p>'}</div>
     </div></section>
     ${typeof ssHomeHTML === 'function' ? ssHomeHTML() : ''}
-    <section class="hm-tools" aria-labelledby="hm-tl"><h2 class="hm-h2" id="hm-tl">Share and keep your work safe</h2><div class="hm-tgrid">${[['doc-import', 'imp', 'Import questions', 'From slides, docs, tests or a file'], ['invite', 'invite', 'Invite a colleague', 'Make them a sign-in code'], ['share', 'share', 'Share with a colleague', 'Send a test or questions'], ['share-open', 'link', 'Open a shared link', 'See what a colleague sent'], ['backup', 'backup', 'Backup and restore', 'Save a copy of everything'], ['settings', 'gear', 'All settings', 'Courses, appearance, notifications']].map(([a, ic, l, sub]) => `<button class="hm-tool" data-act="${a}"><span class="hm-tool-ic">${homeIc(ic)}</span><span><b>${l}</b><small>${sub}</small></span></button>`).join('')}</div></section>`;
+    </aside></div>`;
   const sel = $('#hm-unit', box);
   if (sel) sel.onchange = () => { setTeachUnit(sel.value); renderHome(); const s = $('#hm-unit'); if (s) s.focus(); };
 }
@@ -28559,6 +28576,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Home uses the whole screen', x:'On a laptop or bigger screen, Home spreads across the full width: your unit and buttons on the left, and “Pick up where you left off” and your student site in a column on the right, so it all fits without scrolling. Games also use the full width.'},
   {d:'2026-12-07', t:'Make the lesson plan rows your own', x:'In Lesson plans, choose Edit rows (top left of the week) or Set up › Rows to rename rows to match your school’s template, hide rows you don’t use, change their order, keep a row off printouts, or add your own rows such as Vocabulary or Accommodations. Your own rows also appear in the daily plan.'},
   {d:'2026-12-07', t:'A cleaner week of lesson plans', x:'Plans shows each week as a clean grid. Point at a box and choose + to add standards, a practice page, a file or a link. Printing and export sit in menus at the top, and ? lists tips.'},
   {d:'2026-12-07', t:'Cleaner drop-down lists and Grade papers page', x:'Every drop-down list and name list now opens a light menu that matches the page (dark in dark mode). Type to narrow it down, use ↑ ↓ to move, and Enter to pick. Grading → Grade papers starts with one card: type the name and the code on the paper, then grade.'},
