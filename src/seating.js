@@ -29,7 +29,32 @@ function seatCls(id){
   if (!Array.isArray(c.charts)) c.charts = [];
   return c;
 }
-function seatRoom(c){ const d = seatData(); return d.rooms.find(r => r.id === (c && c.room)) || d.rooms.find(r => r.id === S.ui.seatRoom) || d.rooms[0] || null; }
+function seatBase(c){ const d = seatData(); return d.rooms.find(r => r.id === (c && c.room)) || d.rooms.find(r => r.id === S.ui.seatRoom) || d.rooms[0] || null; }
+/* A class bigger than its room gets extra seats at some tables, for that class only: {tableId: seats added}. The room itself
+   doesn't change, so a class of 32 and a class of 33 share it. Each chart keeps the extra seats it was made with. */
+function seatEff(room, extra){
+  if (!room || !isObj(extra) || !Object.keys(extra).some(k => extra[k] > 0)) return room;
+  return Object.assign({}, room, {tables:room.tables.map(t => extra[t.id] > 0 ? Object.assign({}, t, {n:Math.max(1, t.n | 0) + extra[t.id], extra:extra[t.id]}) : t)});
+}
+function seatFixedExtra(c, b){ const o = c.opts; return o.extra === 'fixed' && b && b.tables.some(t => t.id === o.extraAt) ? {[o.extraAt]:Math.max(1, Math.min(4, o.extraN | 0 || 1))} : {}; }
+function seatRoomOfChart(c, ch){ const b = seatData().rooms.find(r => r.id === (ch && ch.room)) || seatBase(c); return seatEff(b, ch && ch.extra); }
+// The room as the screen shows it: while editing, the room itself; otherwise with the extra seats of the chart on show
+function seatRoom(c){
+  const b = seatBase(c); if (SEAT.edit || !b || !c || !c.opts) return b;
+  const sh = seatShown(c); return sh && sh.ch.room === b.id && sh.ch.src !== 'import' ? seatEff(b, sh.ch.extra) : seatEff(b, seatFixedExtra(c, b));
+}
+// Where extra seats go when the generator picks: one table at a time, trying each and keeping the one whose chart scores best,
+// so the bigger group lands where it keeps past partners apart (and moves around from chart to chart). One extra per table first.
+function seatPickExtra(c, ro, base, need){
+  const ex = {}, multi = base.tables.filter(t => (t.n | 0) > 1), pool = multi.length ? multi : base.tables;
+  const last = seatLatest(c), was = (last && last.room === base.id && last.extra) || {}; // the bigger table moves around: last chart's costs a little more
+  for (let k = 0; k < need && pool.length; k++){
+    const low = Math.min(...pool.map(t => ex[t.id] || 0)); let best = null;
+    pool.filter(t => (ex[t.id] || 0) === low).forEach(t => { const tr = Object.assign({}, ex, {[t.id]:(ex[t.id] || 0) + 1}); seatSolve(c, ro, seatEff(base, tr), 1, 0.35); const v = SEAT.lastCost + (was[t.id] ? 40 : 0); if (!best || v < best.cost) best = {cost:v, id:t.id}; });
+    ex[best.id] = (ex[best.id] || 0) + 1;
+  }
+  return ex;
+}
 const seatNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’.]/g, '').replace(/[^a-z0-9 -]+/g, ' ').replace(/\s+/g, ' ').trim();
 const seatPK = (a, b) => { const x = seatNorm(a), y = seatNorm(b); return x < y ? x + '|' + y : y + '|' + x; };
 function seatNames(ro){ const seen = new Set(), out = []; ((ro && ro.students) || []).forEach(n => { n = String(n || '').trim(); const k = seatNorm(n); if (n && k && !seen.has(k)){ seen.add(k); out.push(n); } }); return out; }
@@ -44,9 +69,15 @@ const seatFmt = s => { const d = s && new Date(s + 'T12:00:00'); return d && !is
 /* --- room geometry: a table's seats sit one seat-width apart; x grows to the right, y grows away from the board --- */
 function seatTW(t){ const n = Math.max(1, t.n | 0); if (t.shape === 'block' && n > 1){ const c = Math.ceil(n / 2); return t.rot ? [2, c] : [c, 2]; } return t.rot ? [1, n] : [n, 1]; }
 function seatPos(t, i){ const n = Math.max(1, t.n | 0); if (t.shape === 'block' && n > 1){ const c = Math.ceil(n / 2); return t.rot ? [t.x + Math.floor(i / c), t.y + i % c] : [t.x + i % c, t.y + Math.floor(i / c)]; } return t.rot ? [t.x, t.y + i] : [t.x + i, t.y]; }
+// A table's turn in degrees (clockwise, any angle); its seats turn with it about the table's centre
+const seatAng = t => (((+t.ang || 0) % 360) + 360) % 360;
+function seatCenter(t, i){ const [w, h] = seatTW(t), [sx, sy] = seatPos(t, i), cx = t.x + w / 2, cy = t.y + h / 2, a = seatAng(t) * Math.PI / 180, dx = sx + 0.5 - cx, dy = sy + 0.5 - cy;
+  return [cx + dx * Math.cos(a) - dy * Math.sin(a), cy + dx * Math.sin(a) + dy * Math.cos(a)]; }
+function seatTBox(t){ const [w, h] = seatTW(t), cx = t.x + w / 2, cy = t.y + h / 2, a = seatAng(t) * Math.PI / 180, ex = (Math.abs(w * Math.cos(a)) + Math.abs(h * Math.sin(a))) / 2, ey = (Math.abs(w * Math.sin(a)) + Math.abs(h * Math.cos(a))) / 2;
+  return [cx - ex, cy - ey, cx + ex, cy + ey]; }
 function seatModel(room){
   const tables = ((room && room.tables) || []).slice().sort((a, b) => a.y - b.y || a.x - b.x), seats = [], idx = new Map(), tno = {};
-  tables.forEach((t, ti) => { tno[t.id] = ti + 1; for (let i = 0; i < Math.max(1, t.n | 0); i++){ const [x, y] = seatPos(t, i); idx.set(t.id + '.' + i, seats.length); seats.push({k:t.id + '.' + i, t:t.id, tn:ti + 1, x, y, size:Math.max(1, t.n | 0)}); } });
+  tables.forEach((t, ti) => { tno[t.id] = ti + 1; for (let i = 0; i < Math.max(1, t.n | 0); i++){ const [cx, cy] = seatCenter(t, i); idx.set(t.id + '.' + i, seats.length); seats.push({k:t.id + '.' + i, t:t.id, tn:ti + 1, x:cx - 0.5, y:cy - 0.5, ang:seatAng(t), size:Math.max(1, t.n | 0)}); } });
   const N = seats.length, rel = new Uint8Array(N * N), rels = [];
   for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++){
     const a = seats[i], b = seats[j]; let k = 0;
@@ -54,7 +85,7 @@ function seatModel(room){
     if (k){ rel[i * N + j] = rel[j * N + i] = k; rels.push([i, j, k]); } }
   const minY = N ? Math.min(...seats.map(s => s.y)) : 0, maxY = N ? Math.max(...seats.map(s => s.y)) : 0;
   const front = seats.map(s => Math.max(0, s.y - minY - 1.1));
-  let bx = [0, 0, 1, 1]; if (tables.length){ bx = [Infinity, Infinity, -Infinity, -Infinity]; tables.forEach(t => { const [w, h] = seatTW(t); bx[0] = Math.min(bx[0], t.x); bx[1] = Math.min(bx[1], t.y); bx[2] = Math.max(bx[2], t.x + w); bx[3] = Math.max(bx[3], t.y + h); }); }
+  let bx = [0, 0, 1, 1]; if (tables.length){ bx = [Infinity, Infinity, -Infinity, -Infinity]; tables.forEach(t => { const b = seatTBox(t); bx[0] = Math.min(bx[0], b[0]); bx[1] = Math.min(bx[1], b[1]); bx[2] = Math.max(bx[2], b[2]); bx[3] = Math.max(bx[3], b[3]); }); }
   return {tables, seats, idx, tno, N, rel, rels, front, minY, maxY, box:bx};
 }
 // Which students were partners (same table) and neighbors (next to each other at different tables) in a chart
@@ -72,39 +103,70 @@ const SEAT_TPL = [
   ['rows', 'Rows of desks', 'Single desks in rows'],
   ['pods6', 'Tables of 6', 'Bigger groups'],
   ['horse', 'Horseshoe', 'A U of single desks facing the board']];
+// Each layout's starting numbers: rows of tables, tables in each row, seats at a table, seats facing each other
+const SEAT_TPL_DEF = {pods:{rows:3, per:3, seats:4, face:true}, benches:{rows:4, per:2, seats:3, face:false}, pairs:{rows:4, per:3, seats:2, face:false}, rows:{rows:5, per:6, seats:1, face:false}, pods6:{rows:2, per:3, seats:6, face:true}, horse:{total:24}};
+const SEAT_GAP = {narrow:[1, 0.5], normal:[1.5, 0.6], wide:[2.2, 1]}; // space between tables: [beside and between grouped tables, between rows of long tables]
 function seatTplTables(kind, o){
   const T = [], add = (x, y, n, shape = 'line', rot = 0) => T.push({id:'t' + Math.random().toString(36).slice(2, 8), x, y, n, shape, rot});
-  const rows = Math.max(1, Math.min(12, o.rows | 0 || 1)), per = Math.max(1, Math.min(12, o.per | 0 || 1));
-  if (kind === 'rows') for (let r = 0; r < rows; r++) for (let c = 0; c < per; c++) add(c * 1.5, r * 1.5, 1);
-  if (kind === 'pairs') for (let r = 0; r < rows; r++) for (let c = 0; c < per; c++) add(c * 3, r * 1.6, 2);
-  if (kind === 'pods' || kind === 'pods6'){ const n = kind === 'pods' ? 4 : 6, w = n / 2; for (let r = 0; r < rows; r++) for (let c = 0; c < per; c++) add(c * (w + 1.5), r * 3.5, n, 'block'); }
-  if (kind === 'benches'){ const n = Math.max(2, Math.min(4, o.seats | 0 || 3)); for (let r = 0; r < rows; r++) for (let c = 0; c < per; c++) add(c * (n + 1.5), r * 2, n); }
-  if (kind === 'horse'){ const N = Math.max(6, Math.min(40, o.total | 0 || 24)), side = Math.max(2, Math.round(N / 3.2)), back = Math.max(2, N - 2 * side);
-    for (let i = 0; i < side; i++){ add(0, i * 1.5, 1); add((back + 1) * 1.5, i * 1.5, 1); }
-    for (let i = 0; i < back; i++) add((i + 1) * 1.5, side * 1.5, 1); }
+  o = Object.assign({gap:'normal'}, SEAT_TPL_DEF[kind] || SEAT_TPL_DEF.pods, o || {});
+  const cl = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(+v) || lo)), G = SEAT_GAP[o.gap] || SEAT_GAP.normal;
+  if (kind === 'horse'){ const N = cl(o.total, 6, 40), side = Math.max(2, Math.round(N / 3.2)), back = Math.max(2, N - 2 * side), s = 1 + G[0] / 3;
+    for (let i = 0; i < side; i++){ add(0, i * s, 1); add((back + 1) * s, i * s, 1); }
+    for (let i = 0; i < back; i++) add((i + 1) * s, side * s, 1);
+    return T; }
+  const rows = cl(o.rows, 1, 12), per = cl(o.per, 1, 12), n = kind === 'rows' ? 1 : cl(o.seats, 1, 10), face = n > 2 && !!o.face, shape = face ? 'block' : 'line';
+  const [w, h] = seatTW({n, shape}), gx = n === 1 ? G[0] / 3 : G[0], gy = n === 1 ? G[0] / 3 : face ? G[0] : G[1];
+  for (let r = 0; r < rows; r++) for (let c = 0; c < per; c++) add(c * (w + gx), r * (h + gy), n, shape);
   return T;
 }
+// The layout dialog: pick a layout, change its numbers with − and +, or drag across the grid; the room is drawn as it changes
 async function seatTplDialog(kind, room){
-  kind = kind || 'pods';
+  kind = SEAT_TPL_DEF[kind] ? kind : 'pods';
+  const st = Object.assign({kind, gap:'normal'}, SEAT_TPL_DEF[kind]);
   const r = await modal({title:room ? 'Start this room over from a layout' : 'Set up your room', wide:true,
-    body:`<div class="grid gap-3"><p class="help m-0">Pick the layout closest to your room. You can drag tables, add seats and rotate them after.</p>
-      <div class="seat-tpls">${SEAT_TPL.map(([k, l, h]) => `<label class="seat-tpl"><input type="radio" name="seat-tpl" value="${k}"${k === kind ? ' checked' : ''}><b>${l}</b><small>${h}</small></label>`).join('')}</div>
-      <div class="flex gap-3 flex-wrap items-end" id="seat-tpl-n"></div><p class="help m-0" id="seat-tpl-c"></p>
-      ${room ? '' : F('Room name', '<input class="inp" id="seat-rn" value="My room" style="max-width:260px">')}</div>`,
+    body:`<div class="seat-tplw"><div class="grid gap-3 content-start">
+      <div class="seat-tpls">${SEAT_TPL.map(([k, l, h]) => `<button type="button" class="seat-tpl" data-k="${k}" aria-pressed="${k === kind}"><b>${l}</b><small>${h}</small></button>`).join('')}</div>
+      <div id="seat-tpl-n" class="grid gap-2"></div>
+      ${room ? '' : F('Room name', '<input class="inp" id="seat-rn" value="My room" style="max-width:260px">')}</div>
+      <div class="seat-tplp"><div id="seat-tpl-v" class="seat-tplv" aria-label="Preview of the room"></div><p class="m-0 font-semibold" id="seat-tpl-c" aria-live="polite"></p>
+        <div id="seat-tpl-g"></div></div></div>`,
     onOpen:root => {
-      const draw = () => { const k = ($('input[name=seat-tpl]:checked', root) || {}).value || 'pods', box = $('#seat-tpl-n', root);
-        const num = (id, l, v, mx) => F(l, `<input type="number" class="inp" id="${id}" min="1" max="${mx}" value="${v}" style="width:90px">`);
-        box.innerHTML = k === 'horse' ? num('seat-tt', 'Desks', 24, 40) : num('seat-tr', k === 'rows' || k === 'pairs' ? 'Rows' : 'Rows of tables', k === 'rows' ? 5 : k === 'pairs' ? 4 : 3, 12) + num('seat-tp', k === 'rows' ? 'Desks in each row' : 'Tables in each row', k === 'rows' ? 6 : k === 'pairs' ? 3 : k === 'benches' ? 2 : 3, 12) + (k === 'benches' ? F('Students at each bench', `<select class="inp" id="seat-ts" style="width:auto">${[2, 3, 4].map(n => `<option${n === 3 ? ' selected' : ''}>${n}</option>`).join('')}</select>`) : '');
-        count(); };
-      const count = () => { const T = seatTplTables(($('input[name=seat-tpl]:checked', root) || {}).value, seatTplRead(root)); $('#seat-tpl-c', root).textContent = `${T.reduce((s, t) => s + t.n, 0)} seats at ${T.length} ${T.length === 1 ? 'table' : 'tables'}`; };
-      root.addEventListener('change', e => { if (e.target.name === 'seat-tpl') draw(); else count(); }); root.addEventListener('input', count); draw(); },
-    actions:[{label:'Cancel', value:null}, {label:room ? 'Use this layout' : 'Make the room', kind:'primary', run:root => ({kind:($('input[name=seat-tpl]:checked', root) || {}).value || 'pods', o:seatTplRead(root), name:(($('#seat-rn', root) || {}).value || '').trim()})}]});
+      const step = (k, l, v, lo, hi) => `<div class="seat-step" data-k="${k}" data-lo="${lo}" data-hi="${hi}"><span>${l}</span><button type="button" class="btn sm" data-d="-1" aria-label="${l}: one fewer"${v <= lo ? ' disabled' : ''}>−</button><b>${v}</b><button type="button" class="btn sm" data-d="1" aria-label="${l}: one more"${v >= hi ? ' disabled' : ''}>+</button></div>`;
+      const ctl = () => { const k = st.kind;
+        $('#seat-tpl-n', root).innerHTML = k === 'horse' ? step('total', 'Desks', st.total, 6, 40) :
+          step('rows', k === 'rows' ? 'Rows' : 'Rows of tables', st.rows, 1, 12) + step('per', k === 'rows' ? 'Desks in each row' : 'Tables in each row', st.per, 1, 12)
+          + (k === 'rows' ? '' : step('seats', 'Seats at each table', st.seats, 1, 10))
+          + (k !== 'rows' && st.seats > 2 ? `<label class="tog"><input type="checkbox" id="seat-tpl-face"${st.face ? ' checked' : ''}><span>Seats facing each other (two sides of the table)</span></label>` : '')
+          + `<div class="seat-step gap"><span>Space between tables</span><span class="seg">${[['narrow', 'Narrow'], ['normal', 'Normal'], ['wide', 'Wide']].map(([v, l]) => `<button type="button" data-gap="${v}" aria-pressed="${st.gap === v}">${l}</button>`).join('')}</span></div>`; };
+      const pick = () => { const g = $('#seat-tpl-g', root); if (st.kind === 'horse'){ g.innerHTML = ''; return; }
+        g.innerHTML = `<p class="help m-0 mb-1">Or drag across the grid: rows down, ${st.kind === 'rows' ? 'desks' : 'tables'} across.</p><div class="seat-gp" role="grid" aria-label="Rows and ${st.kind === 'rows' ? 'desks' : 'tables'} in each row">${Array.from({length:10}, (_, rr) => Array.from({length:12}, (_, cc) => `<i data-r="${rr + 1}" data-c="${cc + 1}"${rr < st.rows && cc < st.per ? ' class="on"' : ''}></i>`).join('')).join('')}</div>`; };
+      const draw = () => { const T = seatTplTables(st.kind, st), M = seatModel({tables:T}), [x0, y0, x1, y1] = M.box, bw = Math.max(1, x1 - x0), bh = Math.max(1, y1 - y0);
+        const W = 440, H = 300, U = Math.min((W - 20) / bw, (H - 44) / bh, 46), ox = (W - bw * U) / 2, oy = 34;
+        let s = `<svg viewBox="0 0 ${W} ${oy + bh * U + 10}" width="100%" role="img" aria-label="${M.N} seats"><rect x="${ox}" y="6" width="${bw * U}" height="16" rx="4" class="b"/><text x="${W / 2}" y="18" text-anchor="middle">BOARD</text>`;
+        T.forEach(t => { const [w, h] = seatTW(t), p = Math.min(U * 0.12, 4); s += `<rect x="${ox + (t.x - x0) * U - p}" y="${oy + (t.y - y0) * U - p}" width="${w * U + 2 * p}" height="${h * U + 2 * p}" rx="${Math.min(6, U * 0.15)}" class="${t.n > 1 ? 't' : 'o'}"/>`; });
+        M.seats.forEach(q => { s += `<rect x="${ox + (q.x - x0) * U + U * 0.08}" y="${oy + (q.y - y0) * U + U * 0.08}" width="${U * 0.84}" height="${U * 0.84}" rx="${Math.min(4, U * 0.12)}" class="s"/>`; });
+        $('#seat-tpl-v', root).innerHTML = s + '</svg>';
+        $('#seat-tpl-c', root).textContent = `${M.N} seats at ${T.length} ${T.length === 1 ? 'table' : T.length && T[0].n === 1 ? 'desks' : 'tables'}`.replace(/(\d+) seats at \1 desks/, '$1 desks');
+        $$('.seat-gp i', root).forEach(i => i.classList.toggle('on', +i.dataset.r <= st.rows && +i.dataset.c <= st.per)); };
+      const all = () => { ctl(); pick(); draw(); };
+      root.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+        if (b.classList.contains('seat-tpl')){ Object.assign(st, SEAT_TPL_DEF[b.dataset.k], {kind:b.dataset.k}); $$('.seat-tpl', root).forEach(x => x.setAttribute('aria-pressed', x === b)); all(); return; }
+        if (b.dataset.gap){ st.gap = b.dataset.gap; ctl(); draw(); return; }
+        const sp = b.closest('.seat-step'); if (sp && b.dataset.d){ const k = sp.dataset.k; st[k] = Math.max(+sp.dataset.lo, Math.min(+sp.dataset.hi, (+st[k] || 0) + +b.dataset.d)); ctl(); draw(); const nb = $(`.seat-step[data-k="${k}"] [data-d="${b.dataset.d}"]`, root); if (nb && !nb.disabled) nb.focus(); } });
+      root.addEventListener('change', e => { if (e.target.id === 'seat-tpl-face'){ st.face = e.target.checked; draw(); } });
+      // drag across the small grid to set rows × tables at once
+      let down = false; const at = e => { const i = e.target.closest && e.target.closest('.seat-gp i'); if (!i) { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.closest && el.closest('.seat-gp i'); } return i; };
+      const setTo = i => { if (!i) return; const rr = +i.dataset.r, cc = +i.dataset.c; if (rr === st.rows && cc === st.per) return; st.rows = rr; st.per = cc; ctl(); draw(); };
+      root.addEventListener('pointerdown', e => { const i = e.target.closest('.seat-gp i'); if (!i) return; e.preventDefault(); down = true; try { e.target.closest('.seat-gp').setPointerCapture(e.pointerId); } catch {} setTo(i); });
+      root.addEventListener('pointermove', e => { if (down) setTo(at(e)); });
+      root.addEventListener('pointerup', () => { down = false; }); root.addEventListener('pointercancel', () => { down = false; });
+      all(); },
+    actions:[{label:'Cancel', value:null}, {label:room ? 'Use this layout' : 'Make the room', kind:'primary', run:root => ({kind:st.kind, o:Object.assign({}, st), name:(($('#seat-rn', root) || {}).value || '').trim()})}]});
   if (!r) return null;
   const tables = seatTplTables(r.kind, r.o);
   if (room){ room.tables = tables; saveSoon(); return room; }
   const nr = {id:uid(), name:r.name || 'My room', tables}; seatData().rooms.push(nr); saveSoon(); return nr;
 }
-function seatTplRead(root){ const v = id => +(($('#' + id, root) || {}).value || 0); return {rows:v('seat-tr'), per:v('seat-tp'), seats:v('seat-ts'), total:v('seat-tt')}; }
 
 /* --- making a chart --- */
 // Partner history: for each pair, how strongly recent charts put them together (newest chart counts most)
@@ -117,7 +179,7 @@ function seatHist(c, skipId){
   });
   return H;
 }
-function seatSolve(c, ro, room, tries = 4){
+function seatSolve(c, ro, room, tries = 4, speed = 1){
   const M = seatModel(room), names = seatStudents(c, ro), P = names.length, N = M.N;
   const pIdx = new Map(names.map((n, i) => [seatNorm(n), i])), H = seatHist(c, '');
   const apart = new Set(c.rules.apart.map(([a, b]) => seatPK(a, b)));
@@ -151,7 +213,7 @@ function seatSolve(c, ro, room, tries = 4){
     const order = shuffle(names.map((_, p) => p).filter(p => lockSeat[p] < 0), Math.random), fs = shuffle(free.slice(), Math.random);
     order.forEach((p, i) => { if (i < fs.length){ A[fs[i]] = p; pos[p] = fs[i]; } });
     let cur = cost(A, pos);
-    const F = free.length, iters = F < 2 ? 0 : 30000 + 800 * F; let T = 60;
+    const F = free.length, iters = F < 2 ? 0 : Math.round((30000 + 800 * F) * speed); let T = 60;
     const cool = Math.pow(0.3 / 60, 1 / Math.max(1, iters));
     for (let it = 0; it < iters; it++, T *= cool){
       const i = free[(Math.random() * F) | 0], j = free[(Math.random() * F) | 0]; if (i === j) continue;
@@ -163,6 +225,7 @@ function seatSolve(c, ro, room, tries = 4){
     }
     if (!best || cur < best.cost) best = {cost:cur, A:Array.from(A)};
   }
+  SEAT.lastCost = best ? best.cost : 0;
   const seats = {}; if (best) best.A.forEach((p, s) => { if (p >= 0) seats[M.seats[s].k] = names[p]; });
   return seats;
 }
@@ -242,20 +305,23 @@ function seatDrawStage(){
   if (!seatRosters().length){ st.innerHTML = `<div class="seat-empty"><h3>Add your classes first</h3><p>Seating charts use the class lists in Classes. Paste each period’s names, one per line, or import them from your SIS.</p><p><button class="btn primary" data-act="rosters">Add classes…</button></p></div>`; return; }
   if (!room){ st.innerHTML = `<div class="seat-empty"><h3>What does your room look like?</h3><p>Pick the closest layout. You can drag tables, add seats and rotate them after. Every class can use the same room.</p><div class="seat-tplgrid">${SEAT_TPL.map(([k, l, h]) => `<button class="seat-tplb" data-act="seat-tpl" data-k="${k}"><b>${l}</b><small>${h}</small></button>`).join('')}</div></div>`; return; }
   const M = seatModel(room), sh = SEAT.edit ? null : seatShown(c), seats = sh ? sh.ch.seats || {} : {};
+  if (SEAT.freeze) M.box = SEAT.freeze; // while a table is being turned, the room keeps its size on screen
   if (!SEAT.edit && sh && sh.ch.src === 'import'){ st.innerHTML = seatGridView(sh.ch); return; }
   const rep = !SEAT.edit && sh ? seatReport(c, ro, room, sh.ch) : null;
   const [x0, y0, x1, y1] = M.box, bw = Math.max(1, x1 - x0), bh = Math.max(1, y1 - y0);
   const W = st.clientWidth - 40, Hh = st.clientHeight - (SEAT.proj ? 70 : 84), U = Math.max(22, Math.min(W / (bw + 0.3), Hh / (bh + 0.3), SEAT.proj ? 220 : 150));
-  const flip = !!S.ui.seatFlip, ox = (W - bw * U) / 2 + 20, oy = (SEAT.proj ? 52 : 60) + Math.max(0, (Hh - bh * U) / 2);
+  const flip = !!S.ui.seatFlip, ox = (W - bw * U) / 2 + 20, oy = (flip ? 20 : SEAT.proj ? 52 : 60) + Math.max(0, (Hh - bh * U) / 2);
   const X = (x, w) => ox + (flip ? (x1 - x - w) : (x - x0)) * U, Y = (y, h) => oy + (flip ? (y1 - y - h) : (y - y0)) * U;
   const fs = Math.max(10, Math.min(U * (SEAT.proj ? 0.23 : 0.17), SEAT.proj ? 40 : 20)), lk = c ? c.rules.lock : {};
   const lockAt = {}; Object.entries(lk).forEach(([n, k]) => { lockAt[k] = n; });
   let h = `<div class="seat-board${flip ? ' bot' : ''}" style="left:${ox}px;width:${bw * U}px;${flip ? `top:${oy + bh * U + 14}px` : `top:${oy - 40}px`}">Board · front of the room</div>`;
   M.tables.forEach(t => { const [w, hh] = seatTW(t), pad = U * 0.1;
-    h += `<div class="seat-tb${t.n > 1 ? '' : ' one'}${SEAT.edit && SEAT.selT === t.id ? ' sel' : ''}" data-t="${esc(t.id)}" style="left:${X(t.x, w) - pad}px;top:${Y(t.y, hh) - pad}px;width:${w * U + 2 * pad}px;height:${hh * U + 2 * pad}px">${t.n > 1 || SEAT.edit ? `<span class="seat-tn">${M.tno[t.id]}</span>` : ''}</div>`; });
+    const a = seatAng(t), tf = a ? `rotate(${a}deg)` : '', sel = SEAT.edit && SEAT.selT === t.id;
+    h += `<div class="seat-tb${t.n > 1 ? '' : ' one'}${sel ? ' sel' : ''}" data-t="${esc(t.id)}" data-tf="${tf}" style="left:${X(t.x, w) - pad}px;top:${Y(t.y, hh) - pad}px;width:${w * U + 2 * pad}px;height:${hh * U + 2 * pad}px;${tf ? 'transform:' + tf : ''}">${t.n > 1 || SEAT.edit ? `<span class="seat-tn" style="${tf ? `transform:rotate(${-a}deg)` : ''}"${t.extra ? ` title="${t.extra} extra seat${t.extra === 1 ? '' : 's'} for this class"` : ''}>${M.tno[t.id]}${t.extra ? ` · +${t.extra}` : ''}</span>` : ''}${sel ? `<i class="seat-rh" title="Drag to turn the table (hold Alt for any angle)" aria-hidden="true"></i>` : ''}</div>`; });
   M.seats.forEach(s => { const n = seats[s.k] || '', f = rep && rep.flag[s.k], locked = !SEAT.edit && lockAt[s.k] && n && seatNorm(lockAt[s.k]) === seatNorm(n);
     const parts = String(n).trim().split(/\s+/), nm = parts.length > 1 ? `${esc(parts[0])}<br><span>${esc(parts.slice(1).join(' '))}</span>` : esc(n);
-    h += `<div class="seat-s${n ? '' : ' open'}${f ? ' ' + f : ''}${!SEAT.edit && SEAT.selK === s.k ? ' sel' : ''}" data-k="${esc(s.k)}"${n ? ` data-n="${esc(n)}" title="${esc(n)}${locked ? ' (locked in this seat)' : ''}"` : ''} style="left:${X(s.x, 1) + U * 0.05}px;top:${Y(s.y, 1) + U * 0.05}px;width:${U * 0.9}px;height:${U * 0.9}px;font-size:${fs}px" ${SEAT.edit ? '' : 'tabindex="0"'}>${SEAT.edit ? '' : nm}${locked ? `<i class="seat-lk" aria-label="locked">${ico('lock', Math.max(10, fs * 0.7))}</i>` : ''}</div>`; });
+    const tf = s.ang ? `rotate(${s.ang}deg)` : '', sf = s.ang % 90 ? 0.9 : 1;
+    h += `<div class="seat-s${n ? '' : ' open'}${f ? ' ' + f : ''}${!SEAT.edit && SEAT.selK === s.k ? ' sel' : ''}" data-k="${esc(s.k)}"${n ? ` data-n="${esc(n)}" title="${esc(n)}${locked ? ' (locked in this seat)' : ''}"` : ''} style="left:${X(s.x, 1) + U * 0.05}px;top:${Y(s.y, 1) + U * 0.05}px;width:${U * 0.9}px;height:${U * 0.9}px;font-size:${fs * sf}px;${tf ? 'transform:' + tf : ''}" data-tf="${tf}" ${SEAT.edit ? '' : 'tabindex="0"'}>${SEAT.edit || !n ? '' : `<div class="seat-in"${tf ? ` style="transform:rotate(${-s.ang}deg)"` : ''}>${nm}</div>`}${locked ? `<i class="seat-lk" aria-label="locked">${ico('lock', Math.max(10, fs * 0.7))}</i>` : ''}</div>`; });
   if (SEAT.edit && !M.tables.length) h += `<div class="seat-empty" style="position:absolute;inset:0"><p>This room has no tables. Add some on the right.</p></div>`;
   if (!SEAT.edit && !sh) h += `<div class="seat-hint">${c && c.charts.length ? '' : 'No chart for this class yet. '}Press <b>New chart</b> to seat everyone.</div>`;
   st.innerHTML = h;
@@ -303,7 +369,8 @@ function seatChartHTML(c, ro, room){
   if (c.rules.together.length) h += ok(!R.together.length, R.together.length ? 'Not next to each other: ' + R.together.map(two).join('; ') : 'Sit-together rules kept');
   if (c.rules.front.length) h += ok(!R.front.length, R.front.length ? 'Not near the board: ' + R.front.map(esc).join(', ') : 'Front-seat students are up front');
   if (sh.kind !== 'saved' && seatLatest(c) && c.opts.move !== false) h += ok(R.same === 0, R.same ? `${R.same} student${R.same === 1 ? ' keeps the same seat' : 's keep the same seat'}` : 'Everyone moves to a new seat');
-  if (R.unseated.length) h += ok(false, `${R.unseated.length} without a seat${seatModel(room).N < seatStudents(c, ro).length ? ': the room has fewer seats than students' : ''}`);
+  if (R.unseated.length) h += ok(false, `${R.unseated.length} without a seat${seatModel(room).N < seatStudents(c, ro).length ? ': the room has fewer seats than students' : ''}`) + (seatModel(room).N < seatStudents(c, ro).length ? `<li class="sub"><span><button class="btn sm" data-act="seat-extra-auto">Add the extra seats and make a new chart</button></span></li>` : '');
+  if (ch.extra && Object.keys(ch.extra).length){ const M0 = seatModel(room), ex = Object.entries(ch.extra).filter(([, v]) => v > 0); h += `<li class="ok">+ <span>${ex.map(([id, v]) => `Table ${M0.tno[id] || '?'} has ${v} extra seat${v === 1 ? '' : 's'}`).join('; ')} for this class</span></li>`; }
   if (R.gone.length) h += ok(false, `${R.gone.length} sat at tables no longer in this room`);
   h += `</ul></div>`;
   h += seatSelHTML(c, ro, room, ch);
@@ -339,13 +406,24 @@ function seatRulesHTML(c, ro){
   return seatPairList(c, 'apart', 'Keep apart') + seatPairList(c, 'together', 'Seat near each other')
     + seatNameList(c, 'front', 'Near the board', 'Vision, hearing, focus or a plan that calls for it.')
     + seatNameList(c, 'skip', 'Not seated', 'Students who are out for a while. They stay on the class list.')
-    + `<div class="seat-sec"><h3>Locked seats</h3><p class="help m-0">${nLock ? `${nLock} student${nLock === 1 ? ' stays' : 's stay'} in the same seat on every new chart.` : 'Click a name on the chart, then Lock in this seat.'}</p>${nLock ? '<button class="btn sm mt-1" data-act="seat-unlock-all">Unlock everyone</button>' : ''}</div>
+    + seatExtraHTML(c, ro) + `<div class="seat-sec"><h3>Locked seats</h3><p class="help m-0">${nLock ? `${nLock} student${nLock === 1 ? ' stays' : 's stay'} in the same seat on every new chart.` : 'Click a name on the chart, then Lock in this seat.'}</p>${nLock ? '<button class="btn sm mt-1" data-act="seat-unlock-all">Unlock everyone</button>' : ''}</div>
     <div class="seat-sec"><h3>Mix groups</h3><label class="tog"><input type="checkbox" id="seat-mix"${c.opts.mix ? ' checked' : ''}><span>Spread each group across the tables</span></label><p class="help m-0">Give students a group (a level, a language, anything). ${nTag ? `${nTag} student${nTag === 1 ? ' has' : 's have'} a group.` : ''}</p><button class="btn sm mt-1" data-act="seat-tags">Set groups…</button></div>
     <div class="seat-sec"><h3>New charts</h3>
       <label class="fld"><span class="fld-l">Avoid partners from</span><select class="inp" id="seat-look">${[[0, 'All past charts'], [1, 'The last chart'], [2, 'The last 2 charts'], [3, 'The last 3 charts'], [5, 'The last 5 charts'], [10, 'The last 10 charts']].map(([v, l]) => `<option value="${v}"${(+c.opts.look || 0) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="fld mt-2"><span class="fld-l">Empty seats</span><select class="inp" id="seat-emptyo"><option value="back"${c.opts.empty !== 'any' ? ' selected' : ''}>At the back</option><option value="any"${c.opts.empty === 'any' ? ' selected' : ''}>Anywhere</option></select></label>
       <label class="tog mt-2"><input type="checkbox" id="seat-move"${c.opts.move !== false ? ' checked' : ''}><span>Everyone moves to a new seat and table</span></label>
       <p class="help m-0 mt-1">Recent charts count most. A partner from the last chart is avoided hardest.</p></div>`;
+}
+// More students than seats: extra seats for this class only
+function seatExtraHTML(c, ro){
+  const b = seatBase(c); if (!b) return ''; const M = seatModel(b), n = seatStudents(c, ro).length, mode = c.opts.extra || 'auto', short = n - M.N;
+  const tabs = M.tables.map(t => `<option value="${esc(t.id)}"${c.opts.extraAt === t.id ? ' selected' : ''}>Table ${M.tno[t.id]} (${t.n} seat${t.n === 1 ? '' : 's'})</option>`).join('');
+  return `<div class="seat-sec"><h3>More students than seats</h3><p class="m-0 ${short > 0 ? 'seat-warn' : 'help'}">${n} student${n === 1 ? '' : 's'} · ${M.N} seats in ${esc(b.name)}${short > 0 ? ` · ${short} short` : ''}</p>
+    <div class="grid gap-1 mt-1"><label class="tog"><input type="radio" name="seat-ex" value="auto"${mode === 'auto' ? ' checked' : ''}><span>When the class is bigger, each new chart adds a seat where it fits best (one per table, so a table of 4 becomes 5)</span></label>
+    <label class="tog"><input type="radio" name="seat-ex" value="fixed"${mode === 'fixed' ? ' checked' : ''}><span>Always add extra seats at one table</span></label>
+    ${mode === 'fixed' ? `<div class="flex gap-1 items-center ml-6"><select class="inp" id="seat-exat" style="width:auto;font-size:13px;padding:3px 6px"><option value="">Pick a table…</option>${tabs}</select><span>+</span><select class="inp" id="seat-exn" style="width:auto;font-size:13px;padding:3px 6px">${[1, 2, 3, 4].map(v => `<option${(c.opts.extraN || 1) === v ? ' selected' : ''}>${v}</option>`).join('')}</select></div>` : ''}
+    <label class="tog"><input type="radio" name="seat-ex" value="off"${mode === 'off' ? ' checked' : ''}><span>Don’t add seats (extra students wait under the chart)</span></label></div>
+    <p class="help m-0 mt-1">Extra seats belong to this class only. The room stays the same for your other classes.</p></div>`;
 }
 function seatPastHTML(c){
   const L = c.charts.map((x, i) => [x, i]).sort((a, b) => String(b[0].at || '').localeCompare(String(a[0].at || '')) || b[1] - a[1]).map(([x]) => x);
@@ -359,9 +437,10 @@ function seatEditSide(room){
   return `<div class="seat-sec"><label class="fld"><span class="fld-l">Room name</span><input class="inp" id="seat-rname" value="${esc(room.name)}"></label><p class="help m-0 mt-1">${M.N} seats at ${M.tables.length} table${M.tables.length === 1 ? '' : 's'}. The board is at the top.</p></div>
     <div class="seat-sec"><h3>Add</h3><div class="seat-addt">${[[1, 'line', 'Desk'], [2, 'line', 'Pair'], [4, 'block', 'Table of 4'], [6, 'block', 'Table of 6'], [3, 'line', 'Bench of 3'], [4, 'line', 'Bench of 4']].map(([n, s, l]) => `<button class="btn sm" data-act="seat-addt" data-n="${n}" data-s="${s}">+ ${l}</button>`).join('')}</div></div>
     <div class="seat-sec"><h3>${t ? 'Table ' + M.tno[t.id] : 'Selected table'}</h3>${t ? `<div class="flex items-center gap-2"><span>Seats</span><button class="btn sm" data-act="seat-tn" data-d="-1" aria-label="One seat fewer">−</button><b>${t.n}</b><button class="btn sm" data-act="seat-tn" data-d="1" aria-label="One seat more">+</button></div>
-      <div class="flex gap-1 flex-wrap mt-2">${t.n > 2 ? `<button class="btn sm" data-act="seat-tshape">${t.shape === 'block' ? 'Seats in one row' : 'Seats facing each other'}</button>` : ''}<button class="btn sm" data-act="seat-trot">⟳ Rotate</button><button class="btn sm" data-act="seat-tdup">Duplicate</button><button class="btn sm danger" data-act="seat-tdel">Delete</button></div><p class="help m-0 mt-1">Arrow keys nudge it. Drag to move.</p>` : '<p class="help m-0">Click a table to change it. Drag tables to move them.</p>'}</div>
+      <div class="flex gap-1 flex-wrap mt-2">${t.n > 2 ? `<button class="btn sm" data-act="seat-tshape">${t.shape === 'block' ? 'Seats in one row' : 'Seats facing each other'}</button>` : ''}<button class="btn sm" data-act="seat-tdup">Duplicate</button><button class="btn sm danger" data-act="seat-tdel">Delete</button></div><div class="flex items-center gap-1 flex-wrap mt-2"><span>Turn</span><button class="btn sm" data-act="seat-tturn" data-d="-45" title="Turn 45° to the left">↺ 45°</button><button class="btn sm" data-act="seat-tturn" data-d="-5" title="Turn 5° to the left">↺ 5°</button><input type="number" class="inp" id="seat-tang" value="${seatAng(t)}" step="5" min="-360" max="360" style="width:72px;padding:3px 6px" aria-label="Angle in degrees"><span>°</span><button class="btn sm" data-act="seat-tturn" data-d="5" title="Turn 5° to the right">↻ 5°</button><button class="btn sm" data-act="seat-tturn" data-d="45" title="Turn 45° to the right">↻ 45°</button>${seatAng(t) % 90 ? '<button class="btn sm" data-act="seat-tturn" data-d="0">Straighten</button>' : ''}</div>
+      <p class="help m-0 mt-1">Drag to move. Drag the round handle to turn it. Arrow keys nudge it.</p>` : '<p class="help m-0">Click a table to change it. Drag tables to move them.</p>'}</div>
     <div class="seat-sec"><h3>Room</h3><div class="flex gap-1 flex-wrap"><button class="btn sm" data-act="seat-tpl-over">Start over from a layout…</button><button class="btn sm" data-act="seat-room-copy">Copy room</button>${seatData().rooms.length > 1 ? '<button class="btn sm danger" data-act="seat-room-del">Delete room</button>' : ''}</div>
-      <p class="help m-0 mt-1">Students at the same table count as partners. Desks next to each other count as neighbors.</p></div>
+      <p class="help m-0 mt-1">Students at the same table count as partners. Desks next to each other count as neighbors. A class bigger than the room gets extra seats on its own (Rules → More students than seats).</p></div>
     <button class="btn primary w-full" data-act="seat-edit">Done with room</button>`;
 }
 
@@ -374,14 +453,24 @@ function seatDown(e){
     const tb = e.target.closest('.seat-tb, .seat-s'), sEl = tb && tb.classList.contains('seat-s') ? tb : null;
     const id = sEl ? sEl.dataset.k.split('.')[0] : tb && tb.dataset.t; const t = (room.tables || []).find(x => x.id === id);
     if (!t){ SEAT.selT = ''; seatDrawStage(); seatDrawSide(); return; }
-    e.preventDefault(); SEAT.selT = t.id; const M = seatModel(room), [x0, y0, x1, y1] = M.box;
+    e.preventDefault(); SEAT.selT = t.id;
+    if (e.target.closest('.seat-rh')){ // turn the table by dragging its handle: 5° steps, snapping to 45°; Alt turns it freely
+      const el = e.target.closest('.seat-tb'), r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      SEAT.freeze = seatModel(room).box.slice(); stage.setPointerCapture(e.pointerId);
+      const mv = ev => { let a = Math.atan2(ev.clientY - cy, ev.clientX - cx) * 180 / Math.PI + 90;
+        if (!ev.altKey){ a = Math.round(a / 5) * 5; const q = Math.round(a / 45) * 45; if (Math.abs(a - q) <= 5) a = q; } else a = Math.round(a);
+        t.ang = ((a % 360) + 360) % 360; seatDrawStage(); const lab = $('#seat-tang'); if (lab) lab.value = t.ang; };
+      const up = () => { stage.removeEventListener('pointermove', mv); stage.removeEventListener('pointerup', up); stage.removeEventListener('pointercancel', up); SEAT.freeze = null; saveSoon(); seatDrawStage(); seatDrawSide(); };
+      stage.addEventListener('pointermove', mv); stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up); return;
+    }
+    const M = seatModel(room), [x0, y0, x1, y1] = M.box;
     const U = (() => { const s = $('.seat-s', stage); return s ? s.offsetWidth / 0.9 : 40; })(), sx = e.clientX, sy = e.clientY, ox = t.x, oy = t.y, flip = S.ui.seatFlip ? -1 : 1;
     let moved = false; stage.setPointerCapture(e.pointerId);
     const mv = ev => { const dx = (ev.clientX - sx) / U * flip, dy = (ev.clientY - sy) / U * flip; if (!moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) < 4) return; moved = true;
       t.x = Math.round((ox + dx) * 2) / 2; t.y = Math.round((oy + dy) * 2) / 2;
       // move the drawn table and its seats without a full redraw (the room's box stays as it was until the drop)
       const ddx = (t.x - ox) * U * flip, ddy = (t.y - oy) * U * flip;
-      $$(`.seat-tb[data-t="${CSS.escape(t.id)}"], .seat-s[data-k^="${CSS.escape(t.id)}."]`, stage).forEach(el => { el.style.transform = `translate(${ddx}px,${ddy}px)`; }); };
+      $$(`.seat-tb[data-t="${CSS.escape(t.id)}"], .seat-s[data-k^="${CSS.escape(t.id)}."]`, stage).forEach(el => { el.style.transform = `translate(${ddx}px,${ddy}px) ${el.dataset.tf || ''}`; }); };
     const up = () => { stage.removeEventListener('pointermove', mv); stage.removeEventListener('pointerup', up); stage.removeEventListener('pointercancel', up);
       if (moved) saveSoon(); seatDrawStage(); seatDrawSide(); };
     stage.addEventListener('pointermove', mv); stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
@@ -413,7 +502,7 @@ function seatMove(c, sh, name, fromK, toK){
   seatRepair(c, ch); SEAT.selK = toK; saveSoon(); seatRender(); seatSay(other && toK ? `Swapped ${name} and ${other}` : toK ? `Moved ${name}` : `${name} has no seat`);
 }
 // A saved chart's partner lists follow its seats
-function seatRepair(c, ch){ if (!ch || ch.src === 'import' || ch === c.draft) return; const room = seatData().rooms.find(r => r.id === ch.room) || seatRoom(c); if (!room) return; Object.assign(ch, seatPairsOf(seatModel(room), ch.seats)); }
+function seatRepair(c, ch){ if (!ch || ch.src === 'import' || ch === c.draft) return; const room = seatRoomOfChart(c, ch); if (!room) return; Object.assign(ch, seatPairsOf(seatModel(room), ch.seats)); }
 function seatUndo(){
   const ro = seatRoster(), c = ro ? seatCls(ro.id) : null; const u = SEAT.undo.pop(); if (!c || !u) return;
   const ch = u.kind === 'draft' ? c.draft : c.charts.find(x => x.id === u.id); if (!ch){ return; }
@@ -440,6 +529,9 @@ function seatChange(e){
     if (c){ c.room = t.value; } S.ui.seatRoom = t.value; SEAT.selT = ''; saveSoon(); seatRender(); return; }
   if (!c) return;
   if (t.dataset.seatUse){ const x = c.charts.find(y => y.id === t.dataset.seatUse); if (x){ x.use = t.checked; saveSoon(); seatDrawSide(); } return; }
+  if (t.name === 'seat-ex'){ c.opts.extra = t.value; if (t.value === 'fixed' && !c.opts.extraAt){ const b = seatBase(c), M = b && seatModel(b); if (M && M.tables.length) c.opts.extraAt = M.tables[M.tables.length - 1].id; } saveSoon(); seatRender(); return; }
+  if (t.id === 'seat-exat'){ c.opts.extraAt = t.value; saveSoon(); seatRender(); return; }
+  if (t.id === 'seat-exn'){ c.opts.extraN = +t.value; saveSoon(); seatRender(); return; }
   if (t.id === 'seat-look'){ c.opts.look = +t.value; saveSoon(); return; }
   if (t.id === 'seat-emptyo'){ c.opts.empty = t.value; saveSoon(); return; }
   if (t.id === 'seat-move'){ c.opts.move = t.checked; saveSoon(); return; }
@@ -447,7 +539,9 @@ function seatChange(e){
   if (t.classList.contains('seat-addn') && t.value){ const L = c.rules[t.dataset.k]; if (!L.some(x => seatNorm(x) === seatNorm(t.value))) L.push(t.value); saveSoon(); seatRender(); return; }
   if (t.id === 'seat-apart-w' && t.value){ const sh = seatShown(c), n = sh && sh.ch.seats[SEAT.selK]; if (n) seatAddPair(c, 'apart', n, t.value); return; }
 }
-function seatInput(e){ const t = e.target; if (t.id === 'seat-rname'){ const room = seatRoom(seatCls()); if (room){ room.name = t.value.trim() || 'My room'; saveSoon(); const o = $(`#seat-room option[value="${CSS.escape(room.id)}"]`); if (o) o.textContent = room.name; } } }
+function seatInput(e){ const t = e.target;
+  if (t.id === 'seat-tang'){ const room = seatRoom(seatCls()), tb = room && room.tables.find(x => x.id === SEAT.selT), v = parseFloat(t.value); if (tb && isFinite(v)){ tb.ang = ((v % 360) + 360) % 360; saveSoon(); seatDrawStage(); } return; }
+  if (t.id === 'seat-rname'){ const room = seatRoom(seatCls()); if (room){ room.name = t.value.trim() || 'My room'; saveSoon(); const o = $(`#seat-room option[value="${CSS.escape(room.id)}"]`); if (o) o.textContent = room.name; } } }
 function seatAddPair(c, k, a, b){
   if (!a || !b || seatNorm(a) === seatNorm(b)){ toast('Pick two different students', 'error'); return; }
   const key = seatPK(a, b), other = k === 'apart' ? 'together' : 'apart';
@@ -470,11 +564,13 @@ Object.assign(ACT, {
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     seatRender(); },
   'seat-new':() => {
-    const ro = seatRoster(), c = ro ? seatCls(ro.id) : null, room = seatRoom(c); if (!c || !room) return;
+    const ro = seatRoster(), c = ro ? seatCls(ro.id) : null, base = seatBase(c); if (!c || !base) return;
     const n = seatStudents(c, ro).length; if (!n){ toast('This class has no names yet. Add them in Classes.', 'error'); return; }
-    if (!seatModel(room).N){ toast('This room has no seats yet. Edit the room first.', 'error'); return; }
+    const Nb = seatModel(base).N; if (!Nb){ toast('This room has no seats yet. Edit the room first.', 'error'); return; }
     if (c.draft) { SEAT.undo.push({id:'', kind:'draft', seats:Object.assign({}, c.draft.seats)}); }
-    c.room = room.id; c.draft = {id:uid(), room:room.id, seats:seatSolve(c, ro, room), at:seatToday(), src:'made'};
+    const mode = c.opts.extra || 'auto', extra = mode === 'fixed' ? seatFixedExtra(c, base) : mode === 'auto' && n > Nb ? seatPickExtra(c, ro, base, n - Nb) : {};
+    const room = seatEff(base, extra);
+    c.room = base.id; c.draft = {id:uid(), room:base.id, extra, seats:seatSolve(c, ro, room), at:seatToday(), src:'made'};
     SEAT.viewId = ''; SEAT.selK = ''; S.ui.seatTab = 'chart'; saveSoon(); seatRender(); seatSay('New chart made');
   },
   'seat-use':async () => {
@@ -482,9 +578,10 @@ Object.assign(ACT, {
     const r = await modal({title:'Use this chart', body:`<div class="grid gap-3">${F('Starting', `<input type="date" class="inp" id="seat-ud" value="${seatToday()}" style="width:auto">`)}${F('Name (optional)', '<input class="inp" id="seat-ul" placeholder="e.g. Unit 4: Forces">')}<p class="help m-0">It joins Past charts, so the next chart keeps these partners apart.</p></div>`,
       actions:[{label:'Cancel', value:null}, {label:'Use this chart', kind:'primary', run:root => ({at:$('#seat-ud', root).value || seatToday(), label:$('#seat-ul', root).value.trim()})}]});
     if (!r) return;
-    const room = seatData().rooms.find(x => x.id === c.draft.room) || seatRoom(c), ch = Object.assign({}, c.draft, {at:r.at, label:r.label, use:true}, seatPairsOf(seatModel(room), c.draft.seats));
+    const room = seatRoomOfChart(c, c.draft), ch = Object.assign({}, c.draft, {at:r.at, label:r.label, use:true}, seatPairsOf(seatModel(room), c.draft.seats));
     c.charts.push(ch); delete c.draft; SEAT.undo = []; saveSoon(); seatRender(); toast('Chart saved. It is now the one in use.', 'success');
   },
+  'seat-extra-auto':() => { const c = seatCls(); if (!c) return; c.opts.extra = 'auto'; ACT['seat-new'](); },
   'seat-drop':() => { const c = seatCls(); if (!c) return; delete c.draft; SEAT.undo = []; saveSoon(); seatRender(); },
   'seat-view':b => { SEAT.viewId = b.dataset.id || ''; SEAT.selK = ''; S.ui.seatTab = SEAT.viewId ? S.ui.seatTab : 'chart'; seatRender(); },
   'seat-del':async b => { const c = seatCls(); if (!c) return; const x = c.charts.find(y => y.id === b.dataset.id); if (!x) return;
@@ -512,7 +609,8 @@ Object.assign(ACT, {
     room.tables.push(t); SEAT.selT = t.id; saveSoon(); seatRender(); },
   'seat-tn':b => { const room = seatRoom(seatCls()), t = room && room.tables.find(x => x.id === SEAT.selT); if (!t) return; t.n = Math.max(1, Math.min(10, t.n + +b.dataset.d)); if (t.n < 3 && t.shape === 'block' && t.n < 2) t.shape = 'line'; saveSoon(); seatRender(); },
   'seat-tshape':() => { const room = seatRoom(seatCls()), t = room && room.tables.find(x => x.id === SEAT.selT); if (!t) return; t.shape = t.shape === 'block' ? 'line' : 'block'; saveSoon(); seatRender(); },
-  'seat-trot':() => { const room = seatRoom(seatCls()), t = room && room.tables.find(x => x.id === SEAT.selT); if (!t) return; t.rot = t.rot ? 0 : 1; saveSoon(); seatRender(); },
+  'seat-tturn':b => { const room = seatRoom(seatCls()), t = room && room.tables.find(x => x.id === SEAT.selT); if (!t) return; const d = +b.dataset.d;
+    t.ang = d ? ((seatAng(t) + d) % 360 + 360) % 360 : Math.round(seatAng(t) / 90) * 90 % 360; saveSoon(); seatRender(); },
   'seat-tdup':() => { const room = seatRoom(seatCls()), t = room && room.tables.find(x => x.id === SEAT.selT); if (!t) return; const [w] = seatTW(t), n = Object.assign({}, t, {id:'t' + Math.random().toString(36).slice(2, 8), x:t.x + w + 1}); room.tables.push(n); SEAT.selT = n.id; saveSoon(); seatRender(); },
   'seat-tdel':() => { const room = seatRoom(seatCls()); if (!room) return; room.tables = room.tables.filter(x => x.id !== SEAT.selT); SEAT.selT = ''; saveSoon(); seatRender(); },
   'seat-room-copy':() => { const room = seatRoom(seatCls()); if (!room) return; const r = {id:uid(), name:room.name + ' (copy)', tables:clone(room.tables).map(t => Object.assign(t, {id:'t' + Math.random().toString(36).slice(2, 8)}))}; seatData().rooms.push(r); const c = seatCls(); if (c) c.room = r.id; saveSoon(); seatRender(); toast('Room copied. Changes now go to the copy.', 'success'); },
@@ -778,12 +876,12 @@ const SEAT_PRINT_CSS = `.spp{page-break-after:always;break-after:page;font-famil
 .sps{position:absolute;border:1pt solid #000;border-radius:3pt;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;font-weight:600;overflow:hidden;padding:1pt}.sps.e{border-style:dashed}
 .spl{columns:3;column-gap:.3in;font-size:11pt;margin-top:.1in}.spl div{break-inside:avoid;padding:2pt 0;border-bottom:.5pt solid #999;display:flex;justify-content:space-between;gap:8pt}`;
 function seatPrintPage(ro, c, ch, o){
-  const room = seatData().rooms.find(x => x.id === ch.room) || seatRoom(c), M = seatModel(room), [x0, y0, x1, y1] = M.box, bw = Math.max(1, x1 - x0), bh = Math.max(1, y1 - y0);
+  const room = seatRoomOfChart(c, ch), M = seatModel(room), [x0, y0, x1, y1] = M.box, bw = Math.max(1, x1 - x0), bh = Math.max(1, y1 - y0);
   const top = 0.45, U = Math.min(10.2 / (bw + 0.2), (6.7 - top - 0.1) / (bh + 0.2), 1.5), ox = (10.2 - bw * U) / 2, oy = o.flip ? 0.1 : top;
   const X = (x, w) => ox + (o.flip ? x1 - x - w : x - x0) * U, Y = (y, h) => oy + (o.flip ? y1 - y - h : y - y0) * U, pt = Math.max(7, Math.min(U * 72 * 0.19, 16));
   let h = `<div class="spb" style="left:${ox}in;width:${bw * U}in;top:${o.flip ? oy + bh * U + 0.12 : 0.05}in">Board · front of the room</div>`;
-  M.tables.forEach(t => { const [w, hh] = seatTW(t), p = U * 0.08; h += `<div class="spt" style="left:${X(t.x, w) - p}in;top:${Y(t.y, hh) - p}in;width:${w * U + 2 * p}in;height:${hh * U + 2 * p}in">${t.n > 1 ? `<i>${M.tno[t.id]}</i>` : ''}</div>`; });
-  M.seats.forEach(s => { const n = ch.seats[s.k] || ''; h += `<div class="sps${n ? '' : ' e'}" style="left:${X(s.x, 1) + U * 0.06}in;top:${Y(s.y, 1) + U * 0.06}in;width:${U * 0.88}in;height:${U * 0.88}in;font-size:${pt}pt">${esc(n)}</div>`; });
+  M.tables.forEach(t => { const [w, hh] = seatTW(t), p = U * 0.08, a = seatAng(t); h += `<div class="spt" style="left:${X(t.x, w) - p}in;top:${Y(t.y, hh) - p}in;width:${w * U + 2 * p}in;height:${hh * U + 2 * p}in${a ? `;transform:rotate(${a}deg)` : ''}">${t.n > 1 ? `<i${a ? ` style="transform:rotate(${-a}deg)"` : ''}>${M.tno[t.id]}</i>` : ''}</div>`; });
+  M.seats.forEach(s => { const n = ch.seats[s.k] || ''; h += `<div class="sps${n ? '' : ' e'}" style="left:${X(s.x, 1) + U * 0.06}in;top:${Y(s.y, 1) + U * 0.06}in;width:${U * 0.88}in;height:${U * 0.88}in;font-size:${pt * (s.ang % 90 ? 0.9 : 1)}pt${s.ang ? `;transform:rotate(${s.ang}deg)` : ''}"><span${s.ang ? ` style="transform:rotate(${-s.ang}deg)"` : ''}>${esc(n)}</span></div>`; });
   const list = o.list ? Object.entries(ch.seats).filter(([k]) => M.idx.has(k)).map(([k, n]) => { const s = M.seats[M.idx.get(k)]; return [n, s.size > 1 ? `Table ${s.tn}` : `Desk ${s.tn}`]; }).sort((a, b) => a[0].localeCompare(b[0])) : [];
   return `<section class="spp"><div class="sph"><h1>${esc(ro.name)} seating chart</h1><span class="spd">${esc(ch.label ? ch.label + ' · ' : '')}${esc(seatFmt(ch.at))}</span></div><div class="spr">${h}</div></section>`
     + (list.length ? `<section class="spp"><div class="sph"><h1>${esc(ro.name)}: where each student sits</h1><span class="spd">${esc(seatFmt(ch.at))}</span></div><div class="spl">${list.map(([n, t]) => `<div><span>${esc(n)}</span><b>${t}</b></div>`).join('')}</div></section>` : '');
