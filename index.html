@@ -24728,6 +24728,10 @@ function plStyle(){
 .pl-ta{display:block;width:100%;border:0;resize:none;padding:6px 8px;font:13px/1.35 Inter,system-ui,sans-serif;background:transparent;color:inherit;min-height:34px;overflow:hidden}
 .pl-ta:focus{outline:2px solid var(--accent,#0071e3);outline-offset:-2px;background:#fff}
 .pl-ta::placeholder{color:#8a93a3}
+.pl-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 6px;min-height:34px}
+.pl-tag{display:inline-flex;align-items:center;gap:2px;background:var(--soft,#eef1f6);border:1px solid var(--line,#d8dde6);border-radius:999px;padding:1px 4px 1px 9px;font:600 12px/1.4 Inter,system-ui,sans-serif}
+.pl-tag-x{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:#5b6475;border-radius:999px}.pl-tag-x:hover{background:#dde2ea;color:#000}
+.pl-tag-add,.pl-tag-new{font:12px/1.3 Inter,system-ui,sans-serif;border:1px dashed var(--line,#c9cfd9);border-radius:999px;padding:2px 6px;background:transparent;color:#5b6475;max-width:100%;cursor:pointer}.pl-tag-new{cursor:text;border-style:solid;color:inherit}
 select.pl-ta{cursor:pointer;appearance:auto;padding:5px 4px;font-weight:600}select.pl-ta:has(option[value=""]:checked){color:#8a93a3;font-weight:400}
 .pl-ta.rt-ed{min-height:34px;line-height:1.4}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}
 .pl-top + datalist + .rtb-wrap{top:var(--hdr-h,0px)}
@@ -24801,7 +24805,7 @@ function renderPlan(){
     if (f === 'res') tools = plTechHTML(d, s) + tools;
     if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
     if (typeof plFileChips === 'function') tools = plFileChips(d, s, f) + tools;
-    if (f === 'topic') return `<div>${plPickSelect('topic', `class="pl-ta pl-usel" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"`, v, '', plPickOpts('topic', k, s))}${tools}</div>`;
+    if (f === 'topic') return `<div>${plTagsHTML(s, v, plPickOpts('topic', k, s), true, `${label}, ${plDowOf(s)} ${plUS(s)}`)}${tools}</div>`;
     if (f !== 'unit') return `<div><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
     // the unit is a dropdown of the course's units and the ones already used, with "Type a new unit…"
     return `<div>${plUnitSelect(`class="pl-ta pl-usel" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"`, v, ph, unitsKnown)}${tools}</div>`;
@@ -24893,16 +24897,49 @@ function plPickType(sel){
     else if (v) ns.dispatchEvent(new Event('change', {bubbles:true}));
   });
 }
+// Topics are tags: a lesson can have several, picked from the unit's topic list (the one questions are tagged with).
+// They are stored one per line in d.topic. In the week grid a change saves at once; in the daily plan a hidden
+// .dp-f box holds the lines until Save.
+const plTopicList = v => [...new Set(String(v || '').split('\n').map(x => (typeof rtPlain === 'function' ? rtPlain(x) : x).trim()).filter(Boolean))];
+function plTagsHTML(s, v, opts, grid, label){
+  const have = plTopicList(v), left = opts.filter(t => !have.some(h => topicKey(h) === topicKey(t)));
+  return `<div class="pl-tags" data-day="${s}"${grid ? ` data-grid="1"` : ''}>${grid ? '' : `<input type="hidden" class="dp-f" data-f="topic" value="${esc(have.join('\n'))}">`}
+    ${have.map((t, i) => `<span class="pl-tag"><span>${esc(t)}</span><button type="button" class="pl-tag-x" data-i="${i}" title="Take off ${esc(t)}" aria-label="Take off ${esc(t)}">×</button></span>`).join('')}
+    <select class="pl-tag-add" aria-label="Add a topic${label ? ', ' + esc(label) : ''}"><option value="">${have.length ? '+ Topic' : 'Pick topics'}</option>${left.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}<option value="${PL_UNIT_NEW}">Type a new topic…</option></select></div>`;
+}
+// the unit a tag box's topics come from: the daily plan's Unit dropdown while it is open, else the day's unit
+function plTagsUnit(box){ const us = box.dataset.grid ? null : (box.closest('.mback, dialog, form') || document).querySelector('select.pl-usel[data-f="unit"]'), s = box.dataset.day;
+  return us && us.value ? us.value : s ? plUnitOf(plBook(), s).u : ''; }
+function plTagsGet(box){ if (box.dataset.grid){ const d = plBook().days[box.dataset.day] || {}; return plTopicList(d.topic); } const h = box.querySelector('input.dp-f'); return plTopicList(h ? h.value : ''); }
+function plTagsSet(box, list){
+  const s = box.dataset.day, grid = !!box.dataset.grid;
+  if (grid){ const b = plBook(), d = b.days[s] || (b.days[s] = {}); if (list.length) d.topic = list.join('\n'); else Reflect.deleteProperty(d, 'topic'); Reflect.deleteProperty(d, 'topicH'); plDayDrop(b, s); saveSoon(); }
+  plTagsRedraw(box, list);
+}
+function plTagsRedraw(box, list){
+  const w = document.createElement('div'); w.innerHTML = plTagsHTML(box.dataset.day, (list || plTagsGet(box)).join('\n'), plPickOpts('topic', plCourse(), null, plTagsUnit(box)), !!box.dataset.grid);
+  const nb = w.firstElementChild; box.replaceWith(nb); return nb;
+}
+document.addEventListener('click', e => { const x = e.target.closest && e.target.closest('.pl-tag-x'); if (!x) return; const box = x.closest('.pl-tags'); if (!box) return;
+  e.preventDefault(); e.stopPropagation(); const L = plTagsGet(box); L.splice(+x.dataset.i, 1); plTagsSet(box, L); }, true);
+document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-tag-add')) return; const box = t.closest('.pl-tags'); if (!box) return;
+  e.stopPropagation(); const v = t.value; if (!v) return;
+  if (v !== PL_UNIT_NEW){ plTagsSet(box, plTagsGet(box).concat(v)); const nb = $(`.pl-tags[data-day="${box.dataset.day}"]${box.dataset.grid ? '[data-grid]' : ':not([data-grid])'} .pl-tag-add`); if (nb) nb.focus(); return; }
+  // a new topic: a text box in place of the list; Enter or leaving adds it (and adds it to the unit's topics), Escape cancels
+  const inp = document.createElement('input'); inp.className = 'pl-tag-new'; inp.placeholder = 'New topic'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'New topic');
+  t.replaceWith(inp); inp.focus(); let done = false;
+  const fin = keep => { if (done) return; done = true; const n = inp.value.trim(); if (keep && n){ const nt = plTopicJoin(plTagsUnit(box), n); plTagsSet(box, plTagsGet(box).concat(nt)); } else plTagsRedraw(box); };
+  inp.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); fin(true); } if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); fin(false); } });
+  inp.addEventListener('blur', () => fin(true));
+}, true);
 // a new unit changes the topics the days can pick, and the unit carried into later days
 function plUnitChanged(){ clearTimeout(plSaveT); saveSoon(); const y = scrollY; renderPlan(); scrollTo(0, y); }
 document.addEventListener('focusin', e => { const t = e.target; if (t && t.classList && t.classList.contains('pl-usel')) t.dataset.was = t.value; });
 document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-usel')) return;
   if (t.value === PL_UNIT_NEW){ plPickType(t); return; }
   if (t.dataset.plD && t.dataset.plF === 'unit') setTimeout(plUnitChanged, 0);
-  // the daily plan: a new unit refreshes its topic list
-  if (!t.dataset.plD && t.dataset.f === 'unit'){ const ts = t.closest('.mback, dialog, form, body').querySelector('select.pl-usel[data-f="topic"]'); if (ts){ const v = ts.value;
-    const at = [...ts.attributes].filter(a => a.name !== 'data-was').map(a => `${a.name}="${esc(a.value)}"`).join(' '), box = document.createElement('div');
-    box.innerHTML = plPickSelect('topic', at, v, '', plPickOpts('topic', plCourse(), t.dataset.day, t.value || (t.dataset.day ? plUnitOf(plBook(), t.dataset.day).u : ''))); ts.replaceWith(box.firstChild); } }
+  // the daily plan: a new unit refreshes its topic choices
+  if (!t.dataset.plD && t.dataset.f === 'unit'){ const tb = (t.closest('.mback, dialog, form') || document).querySelector('.pl-tags:not([data-grid])'); if (tb) plTagsRedraw(tb); }
 }, true);
 
 /* ---------- Editing ---------- */
@@ -26616,7 +26653,7 @@ async function dpDialog(s){
       ${typeof dpCopyIn === 'function' ? `<div class="dp-tools"><span class="help">Start from another day’s plan:</span><input type="date" class="inp" id="dp-from" value="${dpNear(s, -1) || ''}" aria-label="Day to copy from" style="width:auto"><button type="button" class="btn sm" id="dp-copy">Copy into empty boxes</button></div>` : ''}
       <h4 class="m-0">1.0 Details</h4>
       ${(() => { const cu = plUnitOf(b, s); return `<div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"><label class="fld"><span class="fld-l">Unit <span class="help">(same as in the week)</span></span>${plUnitSelect(`class="inp dp-f pl-usel" data-f="unit" data-day="${s}" aria-label="Unit"`, d.unit, !cu.own && cu.u ? cu.u : '', plUnitsKnown(k))}</label>
-        <label class="fld"><span class="fld-l">Topic <span class="help">(same as in the week)</span></span>${plPickSelect('topic', `class="inp dp-f pl-usel" data-f="topic" data-day="${s}" aria-label="Topic"`, d.topic, '', plPickOpts('topic', k, s))}</label></div>`; })()}
+        <div class="fld"><span class="fld-l">Topics <span class="help">(same as in the week)</span></span>${plTagsHTML(s, d.topic, plPickOpts('topic', k, s), false)}</div></div>`; })()}
       ${box('name', 'Name', 1, fill('name') || 'The lesson’s name (the topic if blank)')}
       <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
         ${F('Curricular Area <span class="help">(every day)</span>', `<input class="inp" id="dp-area" value="${esc(D.area || '')}">`)}
@@ -27161,11 +27198,11 @@ const ppHeat = q => { const h = typeof heatOf === 'function' ? heatOf(q) : (q.le
 const ppHeatN = h => ({mild:0, medium:1, spicy:2})[h];
 // the bank unit a planner unit names: the same name, else a loose match ("Work and Energy" is Work & Energy)
 function ppBankUnit(u){ const t = plTopicUnit(u); return t && S.bank.some(q => (q.topic || 'General') === t) ? t : ''; }
-function ppPool(unit, topic, k){
+function ppPool(unit, topics, k){
   const LV = typeof levelOf === 'function' && k ? levelOf({courseLevel:k, levelSet:S.config.levelSet}) : null;
   const all = S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type) && (q.topic || 'General') === unit && (!LV || levelHas(q.courseLevels, LV)));
-  const tk = topic ? topicKey(topic) : '';
-  const onTopic = tk ? all.filter(q => qTopics(q).some(t => topicKey(t) === tk)) : all;
+  const tks = (topics || []).map(topicKey).filter(Boolean);
+  const onTopic = tks.length ? all.filter(q => qTopics(q).some(t => tks.includes(topicKey(t)))) : all;
   return {all, onTopic};
 }
 // Pick n problems: favor the chosen difficulty, never repeat, and order them easy to hard
@@ -27183,40 +27220,40 @@ function ppPick(pool, n, diff, seed){
   return out.sort((a, b) => ppHeatN(ppHeat(a)) - ppHeatN(ppHeat(b)));
 }
 async function plPracMake(s, f){
-  const k = plCourse(), b = plBook(k), d = b.days[s] || {}, u0 = plUnitOf(b, s).u, t0 = String(d.topic || '').split('\n')[0].trim();
+  const k = plCourse(), b = plBook(k), d = b.days[s] || {}, u0 = plUnitOf(b, s).u, t0 = plTopicList(d.topic);
   const units = [...new Set(S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type)).map(q => q.topic || 'General'))].sort((a, c) => (UNIT_ORDER.indexOf(a) + 1 || 999) - (UNIT_ORDER.indexOf(c) + 1 || 999) || a.localeCompare(c));
   let unit = ppBankUnit(u0) || '', seed = Date.now() % 100000 + 1, picked = [];
-  const st = {n:8, diff:'mix', topic:t0, to:f === 'res' ? 'res' : 'hw'};
+  const st = {n:8, diff:'mix', topics:t0, to:f === 'res' ? 'res' : 'hw'};
   const topicOpts = un => plTopicsKnown(k, un);
   const body = `<div class="grid gap-3">
-    <p class="help m-0">EZA Physics picks practice problems from your question bank: the day’s unit and topic, for this course’s level. Test-only questions are never used. Change anything, then make the page. It joins <b>Your practice pages</b> and goes on this day.</p>
+    <p class="help m-0">EZA Physics picks practice problems from your question bank: the day’s unit and topics, for this course’s level. Test-only questions are never used. Change anything, then make the page. It joins <b>Your practice pages</b> and goes on this day.</p>
     <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
       ${F('Unit', `<select class="inp" id="pm-u"><option value="">Pick a unit</option>${units.map(x => `<option${x === unit ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select>`)}
-      ${F('Topic', '<select class="inp" id="pm-t"></select>')}
       ${F('Problems', `<input class="inp" type="number" id="pm-n" min="1" max="40" value="${st.n}">`)}
       ${F('Difficulty', `<select class="inp" id="pm-d">${PP_DIFF.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select>`)}
       ${F('Put it in', `<select class="inp" id="pm-to"><option value="hw"${st.to === 'hw' ? ' selected' : ''}>Homework</option><option value="res"${st.to === 'res' ? ' selected' : ''}>Resources</option></select>`)}
     </div>
+    <div class="fld"><span class="fld-l">Topics <span class="help">(none checked: the whole unit)</span></span><div class="flex flex-wrap gap-x-4 gap-y-1" id="pm-t"></div></div>
     ${F('Title', `<input class="inp" id="pm-title">`)}
     <div class="flex items-center gap-2"><b>Problems</b><span class="help" id="pm-sum" role="status"></span><button type="button" class="btn sm ml-auto" id="pm-re">Pick others</button></div>
     <div class="pm-list" id="pm-list"></div>
   </div>`;
   const draw = root => {
-    unit = $('#pm-u', root).value; st.topic = $('#pm-t', root).value; st.n = Math.max(1, Math.min(40, +$('#pm-n', root).value || 8)); st.diff = $('#pm-d', root).value;
-    const P = unit ? ppPool(unit, st.topic, k) : {all:[], onTopic:[]}, pool = st.topic ? P.onTopic : P.all;
+    unit = $('#pm-u', root).value; st.topics = $$('.pm-tc', root).filter(c => c.checked).map(c => c.value); st.n = Math.max(1, Math.min(40, +$('#pm-n', root).value || 8)); st.diff = $('#pm-d', root).value;
+    const P = unit ? ppPool(unit, st.topics, k) : {all:[], onTopic:[]}, pool = st.topics.length ? P.onTopic : P.all;
     picked = ppPick(pool, st.n, st.diff, seed);
-    const tt = $('#pm-title', root); if (!tt.dataset.own) tt.value = 'Practice: ' + (st.topic || unit || 'Physics');
-    $('#pm-sum', root).textContent = !unit ? 'Pick a unit.' : !pool.length ? (st.topic ? `No practice questions are tagged “${st.topic}” for this course yet. Pick “Whole unit” or another topic.` : 'No practice questions in this unit for this course yet.')
+    const tt = $('#pm-title', root); if (!tt.dataset.own) tt.value = 'Practice: ' + (st.topics.length ? (st.topics.length > 2 ? st.topics.slice(0, 2).join(', ') + ' and more' : st.topics.join(' and ')) : unit || 'Physics');
+    $('#pm-sum', root).textContent = !unit ? 'Pick a unit.' : !pool.length ? (st.topics.length ? `No practice questions have ${st.topics.length > 1 ? 'these topics' : `the topic “${st.topics[0]}”`} for this course yet. Uncheck topics for the whole unit, or check others.` : 'No practice questions in this unit for this course yet.')
       : `${picked.length} of ${pool.length} that fit${picked.length < st.n ? ' (that’s all of them)' : ''}. Uncheck any you don’t want.`;
     $('#pm-list', root).innerHTML = picked.map(q => `<label class="tog items-start"><input type="checkbox" class="pm-c" value="${esc(q.id)}" checked><span><b>${esc(q.title || 'Problem')}</b> <span class="help">${esc(ppHeat(q))}${qTopics(q).length ? ' · ' + esc(qTopics(q).join(', ')) : ''}</span></span></label>`).join('');
   };
-  const fillTopics = (root, keep) => { const ts = topicOpts($('#pm-u', root).value), sel = $('#pm-t', root), want = keep != null ? keep : sel.value;
-    const hit = ts.find(x => topicKey(x) === topicKey(want)) || '';
-    sel.innerHTML = `<option value="">Whole unit</option>${ts.map(x => `<option${x === hit ? ' selected' : ''}>${esc(x)}</option>`).join('')}`; };
+  const fillTopics = (root, want) => { const ts = topicOpts($('#pm-u', root).value), wk = (want || []).map(topicKey);
+    $('#pm-t', root).innerHTML = ts.length ? ts.map(x => `<label class="tog"><input type="checkbox" class="pm-tc" value="${esc(x)}"${wk.includes(topicKey(x)) ? ' checked' : ''}><span>${esc(x)}</span></label>`).join('') : '<span class="help">This unit has no topics yet.</span>'; };
   const r = await modal({title:`Make practice, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`, wide:true, body,
-    onOpen:root => { fillTopics(root, st.topic); draw(root);
-      $('#pm-u', root).addEventListener('change', () => { fillTopics(root, ''); draw(root); });
-      ['#pm-t', '#pm-n', '#pm-d'].forEach(id => $(id, root).addEventListener('change', () => draw(root)));
+    onOpen:root => { fillTopics(root, st.topics); draw(root);
+      $('#pm-u', root).addEventListener('change', () => { fillTopics(root, []); draw(root); });
+      $('#pm-t', root).addEventListener('change', () => draw(root));
+      ['#pm-n', '#pm-d'].forEach(id => $(id, root).addEventListener('change', () => draw(root)));
       $('#pm-title', root).addEventListener('input', e => { e.target.dataset.own = '1'; });
       $('#pm-re', root).addEventListener('click', () => { seed = seed * 7 % 99991 + 3; draw(root); }); },
     actions:[{label:'Cancel', value:null}, {label:'Make practice page', kind:'primary', run:root => {
@@ -27448,6 +27485,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Several topics on one lesson', x:'Lesson plans: Topic works like tags. Pick as many topics as a lesson covers from the unit’s topic list (the one you tag questions with), take one off with its ×, or type a new one. Make practice uses all of the day’s topics.'},
   {d:'2026-12-07', t:'Work reports replace certificates', x:'Students start practice pages and the study hub without typing a name or period, and nothing about them is sent anywhere. When they finish an assignment, they type their name and print a work report (or save it as a PDF) for Google Classroom: each problem with their own numbers, their answer and how it went, plus a report code. Check it with Check a work report (Practice page) or Paste report codes (Data → Student site). Two reports made from the same student’s work are flagged as “Same work”. Ratings and mistake reports still work, with no names.'},
   {d:'2026-12-07', t:'Whole-unit standards and files follow the unit', x:'Lesson plans: standards and files set for a whole unit show on every day of that unit, even when the unit’s name is spelled a little differently on some days (“Work and Energy” and “Work & Energy” are one unit).'},
   {d:'2026-12-06', t:'Make practice from a day’s unit and topic', x:'Lesson plans: Make practice (under Resources and Homework) picks practice problems from your question bank for the day’s unit and topic, at your course’s level. Set how many and how hard, uncheck any you don’t want, and it makes a practice page and puts it on the day. Test-only questions are never used. The Topic list is the same one you tag questions with, and a topic you type in a plan joins it.'},

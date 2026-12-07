@@ -86,7 +86,7 @@ async function dpDialog(s){
       ${typeof dpCopyIn === 'function' ? `<div class="dp-tools"><span class="help">Start from another day’s plan:</span><input type="date" class="inp" id="dp-from" value="${dpNear(s, -1) || ''}" aria-label="Day to copy from" style="width:auto"><button type="button" class="btn sm" id="dp-copy">Copy into empty boxes</button></div>` : ''}
       <h4 class="m-0">1.0 Details</h4>
       ${(() => { const cu = plUnitOf(b, s); return `<div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"><label class="fld"><span class="fld-l">Unit <span class="help">(same as in the week)</span></span>${plUnitSelect(`class="inp dp-f pl-usel" data-f="unit" data-day="${s}" aria-label="Unit"`, d.unit, !cu.own && cu.u ? cu.u : '', plUnitsKnown(k))}</label>
-        <label class="fld"><span class="fld-l">Topic <span class="help">(same as in the week)</span></span>${plPickSelect('topic', `class="inp dp-f pl-usel" data-f="topic" data-day="${s}" aria-label="Topic"`, d.topic, '', plPickOpts('topic', k, s))}</label></div>`; })()}
+        <div class="fld"><span class="fld-l">Topics <span class="help">(same as in the week)</span></span>${plTagsHTML(s, d.topic, plPickOpts('topic', k, s), false)}</div></div>`; })()}
       ${box('name', 'Name', 1, fill('name') || 'The lesson’s name (the topic if blank)')}
       <div class="grid gap-2" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
         ${F('Curricular Area <span class="help">(every day)</span>', `<input class="inp" id="dp-area" value="${esc(D.area || '')}">`)}

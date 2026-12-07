@@ -117,6 +117,10 @@ function plStyle(){
 .pl-ta{display:block;width:100%;border:0;resize:none;padding:6px 8px;font:13px/1.35 Inter,system-ui,sans-serif;background:transparent;color:inherit;min-height:34px;overflow:hidden}
 .pl-ta:focus{outline:2px solid var(--accent,#0071e3);outline-offset:-2px;background:#fff}
 .pl-ta::placeholder{color:#8a93a3}
+.pl-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 6px;min-height:34px}
+.pl-tag{display:inline-flex;align-items:center;gap:2px;background:var(--soft,#eef1f6);border:1px solid var(--line,#d8dde6);border-radius:999px;padding:1px 4px 1px 9px;font:600 12px/1.4 Inter,system-ui,sans-serif}
+.pl-tag-x{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:#5b6475;border-radius:999px}.pl-tag-x:hover{background:#dde2ea;color:#000}
+.pl-tag-add,.pl-tag-new{font:12px/1.3 Inter,system-ui,sans-serif;border:1px dashed var(--line,#c9cfd9);border-radius:999px;padding:2px 6px;background:transparent;color:#5b6475;max-width:100%;cursor:pointer}.pl-tag-new{cursor:text;border-style:solid;color:inherit}
 select.pl-ta{cursor:pointer;appearance:auto;padding:5px 4px;font-weight:600}select.pl-ta:has(option[value=""]:checked){color:#8a93a3;font-weight:400}
 .pl-ta.rt-ed{min-height:34px;line-height:1.4}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}
 .pl-top + datalist + .rtb-wrap{top:var(--hdr-h,0px)}
@@ -190,7 +194,7 @@ function renderPlan(){
     if (f === 'res') tools = plTechHTML(d, s) + tools;
     if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
     if (typeof plFileChips === 'function') tools = plFileChips(d, s, f) + tools;
-    if (f === 'topic') return `<div>${plPickSelect('topic', `class="pl-ta pl-usel" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"`, v, '', plPickOpts('topic', k, s))}${tools}</div>`;
+    if (f === 'topic') return `<div>${plTagsHTML(s, v, plPickOpts('topic', k, s), true, `${label}, ${plDowOf(s)} ${plUS(s)}`)}${tools}</div>`;
     if (f !== 'unit') return `<div><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
     // the unit is a dropdown of the course's units and the ones already used, with "Type a new unit…"
     return `<div>${plUnitSelect(`class="pl-ta pl-usel" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"`, v, ph, unitsKnown)}${tools}</div>`;
@@ -282,16 +286,49 @@ function plPickType(sel){
     else if (v) ns.dispatchEvent(new Event('change', {bubbles:true}));
   });
 }
+// Topics are tags: a lesson can have several, picked from the unit's topic list (the one questions are tagged with).
+// They are stored one per line in d.topic. In the week grid a change saves at once; in the daily plan a hidden
+// .dp-f box holds the lines until Save.
+const plTopicList = v => [...new Set(String(v || '').split('\n').map(x => (typeof rtPlain === 'function' ? rtPlain(x) : x).trim()).filter(Boolean))];
+function plTagsHTML(s, v, opts, grid, label){
+  const have = plTopicList(v), left = opts.filter(t => !have.some(h => topicKey(h) === topicKey(t)));
+  return `<div class="pl-tags" data-day="${s}"${grid ? ` data-grid="1"` : ''}>${grid ? '' : `<input type="hidden" class="dp-f" data-f="topic" value="${esc(have.join('\n'))}">`}
+    ${have.map((t, i) => `<span class="pl-tag"><span>${esc(t)}</span><button type="button" class="pl-tag-x" data-i="${i}" title="Take off ${esc(t)}" aria-label="Take off ${esc(t)}">×</button></span>`).join('')}
+    <select class="pl-tag-add" aria-label="Add a topic${label ? ', ' + esc(label) : ''}"><option value="">${have.length ? '+ Topic' : 'Pick topics'}</option>${left.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}<option value="${PL_UNIT_NEW}">Type a new topic…</option></select></div>`;
+}
+// the unit a tag box's topics come from: the daily plan's Unit dropdown while it is open, else the day's unit
+function plTagsUnit(box){ const us = box.dataset.grid ? null : (box.closest('.mback, dialog, form') || document).querySelector('select.pl-usel[data-f="unit"]'), s = box.dataset.day;
+  return us && us.value ? us.value : s ? plUnitOf(plBook(), s).u : ''; }
+function plTagsGet(box){ if (box.dataset.grid){ const d = plBook().days[box.dataset.day] || {}; return plTopicList(d.topic); } const h = box.querySelector('input.dp-f'); return plTopicList(h ? h.value : ''); }
+function plTagsSet(box, list){
+  const s = box.dataset.day, grid = !!box.dataset.grid;
+  if (grid){ const b = plBook(), d = b.days[s] || (b.days[s] = {}); if (list.length) d.topic = list.join('\n'); else Reflect.deleteProperty(d, 'topic'); Reflect.deleteProperty(d, 'topicH'); plDayDrop(b, s); saveSoon(); }
+  plTagsRedraw(box, list);
+}
+function plTagsRedraw(box, list){
+  const w = document.createElement('div'); w.innerHTML = plTagsHTML(box.dataset.day, (list || plTagsGet(box)).join('\n'), plPickOpts('topic', plCourse(), null, plTagsUnit(box)), !!box.dataset.grid);
+  const nb = w.firstElementChild; box.replaceWith(nb); return nb;
+}
+document.addEventListener('click', e => { const x = e.target.closest && e.target.closest('.pl-tag-x'); if (!x) return; const box = x.closest('.pl-tags'); if (!box) return;
+  e.preventDefault(); e.stopPropagation(); const L = plTagsGet(box); L.splice(+x.dataset.i, 1); plTagsSet(box, L); }, true);
+document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-tag-add')) return; const box = t.closest('.pl-tags'); if (!box) return;
+  e.stopPropagation(); const v = t.value; if (!v) return;
+  if (v !== PL_UNIT_NEW){ plTagsSet(box, plTagsGet(box).concat(v)); const nb = $(`.pl-tags[data-day="${box.dataset.day}"]${box.dataset.grid ? '[data-grid]' : ':not([data-grid])'} .pl-tag-add`); if (nb) nb.focus(); return; }
+  // a new topic: a text box in place of the list; Enter or leaving adds it (and adds it to the unit's topics), Escape cancels
+  const inp = document.createElement('input'); inp.className = 'pl-tag-new'; inp.placeholder = 'New topic'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'New topic');
+  t.replaceWith(inp); inp.focus(); let done = false;
+  const fin = keep => { if (done) return; done = true; const n = inp.value.trim(); if (keep && n){ const nt = plTopicJoin(plTagsUnit(box), n); plTagsSet(box, plTagsGet(box).concat(nt)); } else plTagsRedraw(box); };
+  inp.addEventListener('keydown', ev => { if (ev.key === 'Enter'){ ev.preventDefault(); fin(true); } if (ev.key === 'Escape'){ ev.preventDefault(); ev.stopPropagation(); fin(false); } });
+  inp.addEventListener('blur', () => fin(true));
+}, true);
 // a new unit changes the topics the days can pick, and the unit carried into later days
 function plUnitChanged(){ clearTimeout(plSaveT); saveSoon(); const y = scrollY; renderPlan(); scrollTo(0, y); }
 document.addEventListener('focusin', e => { const t = e.target; if (t && t.classList && t.classList.contains('pl-usel')) t.dataset.was = t.value; });
 document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-usel')) return;
   if (t.value === PL_UNIT_NEW){ plPickType(t); return; }
   if (t.dataset.plD && t.dataset.plF === 'unit') setTimeout(plUnitChanged, 0);
-  // the daily plan: a new unit refreshes its topic list
-  if (!t.dataset.plD && t.dataset.f === 'unit'){ const ts = t.closest('.mback, dialog, form, body').querySelector('select.pl-usel[data-f="topic"]'); if (ts){ const v = ts.value;
-    const at = [...ts.attributes].filter(a => a.name !== 'data-was').map(a => `${a.name}="${esc(a.value)}"`).join(' '), box = document.createElement('div');
-    box.innerHTML = plPickSelect('topic', at, v, '', plPickOpts('topic', plCourse(), t.dataset.day, t.value || (t.dataset.day ? plUnitOf(plBook(), t.dataset.day).u : ''))); ts.replaceWith(box.firstChild); } }
+  // the daily plan: a new unit refreshes its topic choices
+  if (!t.dataset.plD && t.dataset.f === 'unit'){ const tb = (t.closest('.mback, dialog, form') || document).querySelector('.pl-tags:not([data-grid])'); if (tb) plTagsRedraw(tb); }
 }, true);
 
 /* ---------- Editing ---------- */
