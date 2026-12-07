@@ -3027,7 +3027,7 @@ html.dk .gw-pop{background-color:#1c1c1e;border-color:#3a3a3c}
   .hm-body{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,420px);align-items:start;gap:22px}
   .hm-mainc,.hm-rail{display:grid;gap:18px;align-content:start;min-width:0}
   .hm-rail .hm-cols{grid-template-columns:1fr;gap:12px}
-  .hm-mainc .hm-tgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hm-mainc .hm-tgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .hm-rail .hm-site{margin-top:0}.hm-rail .hm-site .help{white-space:normal}
   .hm-rail .hm-h2{margin-top:2px}
 }
@@ -4057,6 +4057,25 @@ body:has(#modal-root .mback) #toast-root{bottom:auto;top:16px}
 html.dk .ed-jump .ej-nav{background:linear-gradient(90deg,transparent,var(--bg,#363638) 22px)}
 @media print{:is(.linkbtn,.linkish,button.underline){border:0!important;padding:0!important;background:none!important;color:inherit!important}}
 @media (prefers-reduced-motion:reduce){body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline){transition:none}}
+/* Quiet pills: dark text, never blue. Blue is kept for the one main button on a screen. */
+body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,summary.underline),#modal-root a[href^="http"]:not(.btn),.heat-steps a,.hm-pill{color:var(--ink,#1d1d1f)!important}
+html.dk body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,summary.underline),html.dk #modal-root a[href^="http"]:not(.btn),html.dk .heat-steps a,html.dk .hm-pill{color:var(--ink,#f5f5f7)!important}
+.pk-more,.pk-addsec{color:var(--ink,#1d1d1f)}
+.pk-more{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-weight:500;background:var(--panel)}.pk-more:hover{border-color:var(--brand)}
+.wb-add,.ie-add,.fig-addcap{color:var(--ink,#1d1d1f)!important;border-color:var(--line,#d9dde5)!important;border-style:dashed}
+.tour-nudge .btn:not(.primary){color:inherit}
+/* Home: one menu for the unit's other materials, beside the question it answers */
+.hm-askr{display:flex;align-items:center;gap:10px;padding:16px 18px 4px}.hm-askr .hm-ask{padding:0;flex:1}
+.hm-pl-h{align-items:center}.hm-pl-btns{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}.hm-pl-next+.hm-pl-btns{margin-left:0}
+@media (max-width:640px){.hm-askr{padding:14px 12px 2px}.hm-pl-btns{margin-left:0}}
+/* Student site card: Open sits by the title, the lines take the full width */
+/* Grading side: the sig-figs card opens like the menus above it */
+#grade-side .g-checks>summary{font-size:14px;padding:9px 14px}#grade-side .g-checks>summary b{font-weight:500}
+#grade-side .g-checks>summary::after{content:'';width:6px;height:6px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);opacity:.7;margin-right:4px}
+#grade-side .g-checks[open]>summary::after{content:'';transform:rotate(-135deg)}
+/* Generator: the period row under the toolbar */
+.tbar-per{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.tbar-l{font-size:13px;color:var(--muted)}
+.hm-site .hm-ssh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.hm-site .hm-ssh .hm-ch{margin:0}
 </style>
 <style id="ui-review">
 /* One banner at a time, and only where it matters: the backup reminder shows on Home (the orange dot on Backup and share

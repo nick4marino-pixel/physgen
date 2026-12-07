@@ -180,7 +180,7 @@ function ssCounts(k, W){ const C = ssOf(W, k), pool = ssPool(k); let open = 0, l
 function ssHomeHTML(){
   const W = isObj(S.meta.studentSite) ? S.meta.studentSite : null, ks = ssCourses();
   const line = k => { if (!W || !W.c || !W.c[k]) return `<span class="help">${esc(courseName(k))}: not set up</span>`; const n = ssCounts(k, W); const na = ssAsList(W.c[k]).length; return `<span class="help">${esc(courseName(k))}: ${n.open} topic${n.open === 1 ? '' : 's'} open${n.later ? ` · ${n.later} later` : ''}${n.ended ? ` · ${n.ended} ended` : ''}${na ? ` · ${na} assigned set${na === 1 ? '' : 's'}` : ''}</span>`; };
-  return `<section class="hm-card hm-site" aria-labelledby="hm-ss"><h3 class="hm-ch" id="hm-ss">Student site</h3><div class="hm-li"><span class="min-w-0 grid">${ks.map(line).join('')}<span class="help">One link per course for Google Classroom. Students study the topics you open, with no sign-in.</span></span><button class="btn sm" data-act="student-site">Open</button></div></section>`;
+  return `<section class="hm-card hm-site" aria-labelledby="hm-ss"><div class="hm-ssh"><h3 class="hm-ch" id="hm-ss">Student site</h3><button class="btn sm" data-act="student-site">Open</button></div><div class="grid">${ks.map(line).join('')}<span class="help">One link per course for Google Classroom. Students study the topics you open, with no sign-in.</span></div></section>`;
 }
 async function studentSiteDialog(k0){
   if (S.dirty) regen();

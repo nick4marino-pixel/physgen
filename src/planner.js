@@ -153,7 +153,7 @@ function plStyle(){
 .pl-today .pl-day .pl-dn small{color:#fff;background:var(--brand,#0071e3);border-radius:99px;padding:1px 8px;font-weight:600}
 .pl-ch .pl-day summary.btn{min-height:28px;min-width:28px;padding:0 6px;border-color:transparent;background:transparent;color:var(--muted)}
 .pl-ch .pl-day summary.btn:hover,.pl-ch .pl-day details[open] summary.btn{background:var(--soft);color:inherit}
-.pl-ch .pl-dp{flex:none;min-height:28px;padding:2px 10px;font-size:12.5px;border-radius:8px}
+.pl-ch .pl-day .pl-dp{flex:none;min-height:28px;min-width:28px;padding:0 6px;border-color:transparent;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}.pl-ch .pl-day .pl-dp:hover{background:var(--soft);color:inherit}
 .pl-kindrow{display:flex;gap:6px;align-items:center}
 .pl-ch select.pl-kind{font-size:12.5px;min-height:28px;height:28px;padding:2px 8px;border-radius:8px;flex:1;min-width:0;width:auto}
 .pl-ch .pl-dn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -237,6 +237,7 @@ function renderPlan(){
     // the day's name is the handle for dragging its plan to another day (plandrag.js); ← → move it from the keyboard
     const dh = `<span class="pl-dn pl-dh" data-drag-day="${s}" tabindex="0" role="button" aria-label="${plDowOf(s)} ${plUS(s)}. Drag to move this plan to another day, or press left or right arrow" title="Drag to move this day’s plan. Hold Alt to copy it.">${typeof PLD_GRIP === 'string' ? PLD_GRIP : ''}${plDowOf(s)} <small${tod ? ' title="Today"' : ''}>${plMDy(s)}</small></span>`;
     return `<div class="pl-ch${tod}" data-col="${s}"><div class="pl-day">${dh}
+      <button class="btn sm pl-dp" data-act="dp-open" data-d="${s}" title="Daily plan: this day in your daily lesson plan template" aria-label="Daily plan for ${plDowOf(s)} ${plUS(s)}">${ico('test', 15)}</button>
       <details class="menu menu-r"><summary class="btn sm" aria-haspopup="menu" aria-label="Options for ${plDowOf(s)} ${plUS(s)}" title="Options for this day">⋯</summary><div class="menu-pop" role="menu">
         <div class="menu-h">This day</div>
         <button role="menuitem" data-act="ct-day" data-d="${s}"><b>Run the class timer</b><span class="help">This day’s lesson structure as a countdown for the board</span></button>
@@ -249,8 +250,7 @@ function renderPlan(){
         <button role="menuitem" data-act="pl-copyday" data-d="${s}"><b>Copy this day to…</b><span class="help">Another day, or the same day in another course</span></button>
         <button role="menuitem" data-act="pl-clearday" data-d="${s}"><b>Clear this day</b></button>
       </div></details></div>
-      <div class="pl-kindrow"><select class="inp pl-kind" data-pl-type="${s}" aria-label="Kind of day, ${plDowOf(s)}"><option value="">Kind of day…</option>${types.map(t => `<option value="${esc(t.k)}"${d.type === t.k ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select>
-      <button class="btn sm pl-dp" data-act="dp-open" data-d="${s}" title="This day in your daily lesson plan template">Daily plan</button></div></div>`;
+      <div class="pl-kindrow"><select class="inp pl-kind" data-pl-type="${s}" aria-label="Kind of day, ${plDowOf(s)}"><option value="">Kind of day…</option>${types.map(t => `<option value="${esc(t.k)}"${d.type === t.k ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select></div></div>`;
   }).join('');
   const vis = plRows();
   const rows = vis.map(([f, label], ri) => `<div class="pl-rh"><button type="button" class="pl-rh-b" data-act="pl-rows" data-k="${esc(f)}" title="Rename, move or delete this row"><span>${esc(label)}</span>${PL_RH_PEN}</button></div>` + days.map((s, i) => {
