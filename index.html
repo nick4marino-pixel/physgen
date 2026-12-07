@@ -27485,6 +27485,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Study hub progress stays on students’ devices', x:'The study hub no longer has Hand in my progress, so students never send a file with their name and study record. To see who finished an assigned set, use the work report codes: Data → Student site → Paste report codes.'},
   {d:'2026-12-07', t:'Several topics on one lesson', x:'Lesson plans: Topic works like tags. Pick as many topics as a lesson covers from the unit’s topic list (the one you tag questions with), take one off with its ×, or type a new one. Make practice uses all of the day’s topics.'},
   {d:'2026-12-07', t:'Work reports replace certificates', x:'Students start practice pages and the study hub without typing a name or period, and nothing about them is sent anywhere. When they finish an assignment, they type their name and print a work report (or save it as a PDF) for Google Classroom: each problem with their own numbers, their answer and how it went, plus a report code. Check it with Check a work report (Practice page) or Paste report codes (Data → Student site). Two reports made from the same student’s work are flagged as “Same work”. Ratings and mistake reports still work, with no names.'},
   {d:'2026-12-07', t:'Whole-unit standards and files follow the unit', x:'Lesson plans: standards and files set for a whole unit show on every day of that unit, even when the unit’s name is spelled a little differently on some days (“Work and Energy” and “Work & Energy” are one unit).'},
@@ -29384,7 +29385,7 @@ function classRun(m, root){
   const privacy = () => REP ? 'Your teacher sees your first name, last initial, period and how many problems you have done in each topic. Your answers, warm-ups and study habits stay on this device.' : 'Everything you do here stays on this device. Nothing is sent to your teacher or anyone else.';
   const head = (sub2) => `<header class="pr-head hb-head"><div class="pr-hrow"><h1>${esc(m.title || 'Physics study hub')}</h1>${H.per && PERS.includes(H.per) ? `<span class="pr-who">${esc(perLabel(H.per))}${REP && H.name ? ' · ' + esc(H.name) : ''}</span>` : ''}</div>${m.cn ? `<div class="pr-sm">${esc(m.cn)}</div>` : ''}${sub2 || ''}</header>`;
   const pvBar = () => PV ? '<div class="hb-pv" role="note"><b>Preview.</b> This is what students see. Your clicks here are saved only in this browser, apart from students’ progress.</div>' : '';
-  const foot = () => `<footer class="pr-foot pr-sm hb-foot"><div><button class="pr-link" data-h="savefile">Save my progress to a file</button> <button class="pr-link" data-h="loadfile">Load a progress file</button> <button class="pr-link" data-h="handin">Hand in my progress</button><input type="file" class="hb-file" hidden></div><div>Progress saves on this device. To use another device, save a file (you can keep it in Google Drive) and load it there.</div><div class="hb-priv">${esc(privacy())}</div><div class="pr-made"><span>EZA Physics</span></div></footer>`;
+  const foot = () => `<footer class="pr-foot pr-sm hb-foot"><div><button class="pr-link" data-h="savefile">Save my progress to a file</button> <button class="pr-link" data-h="loadfile">Load a progress file</button><input type="file" class="hb-file" hidden></div><div>Progress saves on this device. To use another device, save a file (you can keep it in Google Drive) and load it there.</div><div class="hb-priv">${esc(privacy())}</div><div class="pr-made"><span>EZA Physics</span></div></footer>`;
   const back = label => `<div><button type="button" class="pr-btn pr-hubback" data-h="hub">← ${esc(label || 'Back to hub')}</button></div>`;
   const bar = (n, of) => `<span class="hb-bar" role="img" aria-label="${n} of ${of} done"><span style="width:${of ? Math.round(n / of * 100) : 0}%"></span></span>`;
   // ---- First visit: period, and name only when the teacher's sheet gets progress ----
@@ -30208,7 +30209,7 @@ function classRun(m, root){
     if (view !== 'hub') msFresh = [];
     else { let ch = plTidy(); const sn = Array.isArray(H.pq.sn) ? H.pq.sn : [], nw = MS.map(x => x[0]).filter(k => +H.ms[k] > 0 && !sn.includes(k)); if (nw.length){ msFresh = msFresh.concat(nw.filter(k => !msFresh.includes(k))); H.pq.sn = sn.concat(nw); ch = true; } if (ch) save(); }
     if (myAs().filter(asCheck).length) save();
-    root.innerHTML = view === 'ascert' ? asCertHTML() : view === 'handin' ? handinHTML() : view === 'progress' ? progressHTML() : view === 'myhabits' ? myHabitsHTML() : view === 'howto' ? howtoHTML() : view === 'missed' ? missedHTML() : view === 'pt' && unitAt(ptU) ? ptIntroHTML() : view === 'ptrun' ? ptRunHTML() : view === 'ptres' ? ptResHTML() : view === 'sg' && unitAt(sgU) ? sgHTML() : hubHTML();
+    root.innerHTML = view === 'ascert' ? asCertHTML() : view === 'progress' ? progressHTML() : view === 'myhabits' ? myHabitsHTML() : view === 'howto' ? howtoHTML() : view === 'missed' ? missedHTML() : view === 'pt' && unitAt(ptU) ? ptIntroHTML() : view === 'ptrun' ? ptRunHTML() : view === 'ptres' ? ptResHTML() : view === 'sg' && unitAt(sgU) ? sgHTML() : hubHTML();
     if (view === 'ptrun'){ const P = ptGet(); ptFill(P.a || {}); ptTimerOn(); }
     if (view === 'habits'){ const hb = $('.hb-habits'); if (hb){ hb.scrollIntoView({block:'start'}); hb.tabIndex = -1; hb.focus({preventScroll:true}); } view = 'hub'; }
     if (view === 'topics'){ const th = $('#hb-th'); if (th){ th.scrollIntoView({block:'start'}); const b = $('.hb-topic'); if (b) b.focus({preventScroll:true}); } view = 'hub'; }
@@ -30219,40 +30220,11 @@ function classRun(m, root){
     save(); const o = {app:'physgen-hub', v:1, id:SID, saved:new Date().toISOString(), hub:H, sets};
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o)], {type:'application/json'})); a.download = `physics-progress-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
   }
-  // ---- Hand in my progress: a file for the teacher's Student site view (attach it in Google Classroom) ----
-  // It has what the teacher's class view uses, signed like the record. The student's own words (look-back notes) and the practice
-  // test answers stay off it, and habit milestones go only when the student ticks the box.
-  function handinHTML(){
-    return pvBar() + head(back()) + `<main class="pr-card hb-hand"><form class="pr-name" data-f="handin"><h2 class="hb-h2" tabindex="-1">Hand in my progress</h2>
-      <p class="m0">The file has your name and period, and for each problem you tried: the topic, the day, whether you got it right on the first try, and how many help steps you used. It also has your practice test scores and guesses, the kinds of mistakes you named, the sets you finished, and whether you planned and looked back. Your teacher uses it to plan class. It isn’t a grade.</p>
-      <label for="hb-hn"><b>Your name</b> <span class="pr-sm">First name and last initial, like Maya R.</span></label><input class="pr-in" id="hb-hn" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(H.name || '')}">
-      <label class="hb-hck"><input type="checkbox" id="hb-hms"> <span>Also show my teacher my habit milestones (${msGot()} of ${MS.length} built)</span></label>
-      <p class="pr-sm m0">Your notes, your answers and how sure you felt stay on this device. Your milestones stay private unless you tick the box.</p>
-      <p class="pr-warn m0" id="hb-hnerr" role="alert"></p>
-      <div class="pr-acts"><button class="pr-btn pr-go" type="submit">Save the file</button><span class="pr-sm" id="hb-hnok" role="status"></span></div>
-      <ol class="pr-steps"><li>Click <b>Save the file</b>.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b>, then <b>File</b>, and pick the file.</li><li>Click <b>Turn in</b>.</li></ol></form></main>` + foot();
-  }
-  function handinFile(nm, ms){
-    fresh(); if (!H.name) H.name = nm; save();
-    // Only what the teacher's class view uses, signed again: no confidence taps, notes, answers, numbers seen or study-guide marks.
-    const ob = x => x && typeof x === 'object', pick = (x, ks) => { const y = {}; ks.forEach(k => { if (x[k] != null) y[k] = x[k]; }); return y; };
-    const o = {per:H.per || '', name:nm,
-      att:H.att.filter(ob).map(a => pick(a, ['q', 't', 'd', 'r', 'b', 'rv', 'l', 'pt'])),
-      wu:H.wu.filter(ob).map(w => pick(w, ['d'])),
-      mk:H.mk.filter(ob).map(x => pick(x, ['d', 'k', 'g'])),
-      pt:H.pt.filter(ob).map(x => Object.assign(pick(x, ['d', 'e', 'p', 's', 'n']), {q:(Array.isArray(x.q) ? x.q : []).filter(ob).map(y => pick(y, ['q', 'r']))})),
-      ac:JSON.parse(JSON.stringify(H.ac || {})),
-      pl:H.pl.filter(ob).map(E => Object.assign(pick(E, ['d', 'f']), ob(E.rf) && E.rf.o ? {rf:{o:E.rf.o}} : {})),
-      ms:ms ? JSON.parse(JSON.stringify(H.ms || {})) : {}};
-    o.sig = hubSig(SID, o);
-    const f = {app:'physgen-hub', v:1, kind:'handin', id:SID, saved:new Date().toISOString(), hub:o, to:{ms:ms ? 1 : 0}};
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(f)], {type:'application/json'})); a.download = `physics-progress-${nm.replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${today()}.json`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-  }
   function loadFile(text){
     let o; try { o = JSON.parse(text); } catch { o = null; }
     if (!o || o.app !== 'physgen-hub' || typeof o.hub !== 'object' || !o.hub){ alert('That isn’t an EZA Physics progress file.'); return; }
     if (o.id !== SID){ alert('That progress file is from a different class link.'); return; }
-    if (o.kind === 'handin'){ alert('That file is the one you hand in to your teacher. To move your progress, use a file from Save my progress.'); return; }
+    if (o.kind === 'handin'){ alert('That file can’t load your progress. To move your progress, use a file from Save my progress.'); return; }
     if (!o.hub.sig || o.hub.sig !== sigH(o.hub)){ alert('That progress file was changed, so it can’t be loaded.'); return; }
     if (!confirm('Load this progress file? It is added to the progress already on this device for this class.')) return;
     // Combine, never replace: attempts and warm-ups are joined, and each practice set keeps the copy with more done
@@ -30283,8 +30255,6 @@ function classRun(m, root){
   }
   root.addEventListener('submit', e => { e.preventDefault();
     if (e.target.dataset.f === 'pt'){ ptUseTimer = !!($('#hb-ptt') || {}).checked; if (ptPred == null){ const e2 = $('#hb-pterr'); if (e2) e2.textContent = 'First guess how many you’ll get right.'; const c = $('[data-ptp]'); if (c) c.focus(); return; } ptStart(); return; }
-    if (e.target.dataset.f === 'handin'){ const v = nameFix(($('#hb-hn') || {}).value), e2 = $('#hb-hnerr'); if (!v){ if (e2) e2.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-hn').focus(); return; }
-      if (e2) e2.textContent = ''; handinFile(v, !!($('#hb-hms') || {}).checked); const ok = $('#hb-hnok'); if (ok) ok.textContent = 'Saved. Now attach the file in Google Classroom.'; return; }
     if (e.target.dataset.f === 'asname'){ const v = nameFix(($('#hb-cn') || {}).value), e2 = $('#hb-cnerr'); if (!v){ if (e2) e2.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-cn').focus(); return; }
       fresh(); const a = AS.find(x => x.id === asSel), R = H.ac[asSel]; if (R && !R.n){ R.n = v; if (a) R.c = asCode(a, R); } if (!H.name) H.name = v; asFix = false; save(); render(); const c = $('[data-h=asprint]'); if (c) c.focus(); return; }
     if (e.target.dataset.f !== 'first') return;
@@ -30325,7 +30295,6 @@ function classRun(m, root){
     else if (h === 'per'){ fresh(); logPer(H.per); save(); perAsk = true; render(); const c = $('.pr-chip[aria-pressed=true]') || $('.pr-chip'); if (c) c.focus(); }
     else if (h === 'perno'){ fresh(); perAsk = false; render(); }
     else if (h === 'savefile') saveFile();
-    else if (h === 'handin'){ view = 'handin'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t) t.focus({preventScroll:true}); }
     else if (h === 'loadfile'){ const f = $('.hb-file'); if (f) f.click(); }
     else if (h === 'as') practice('as', b.dataset.a);
     else if (h === 'asprint'){ const a = AS.find(x => x.id === asSel), R = a && H.ac[a.id]; if (R && R.n){ if (!R.c){ fresh(); const R2 = H.ac[a.id]; R2.c = asCode(a, R2); save(); } pgRptPrint(asRpt(a, H.ac[a.id])); } }
@@ -31882,7 +31851,7 @@ function tvMainHTML(){
   if (!k) return emptyState('users', 'Set up the Student site first', 'Open Student site, open topics for each course, and post the class link in Google Classroom. Then come back here to see how your class is doing.', '<button class="btn primary" data-act="student-site">Open Student site…</button>', tint);
   const sets = tvSetRows(k), sts = tvStudents(k), files = sts.filter(s => s.file), topics = tvTopicRows(k, sts), MK = tvMistakes(sts), HB = tvHabits(sts), rep = tvRep();
   const perTxt = TV.per ? `Period ${esc(TV.per)}` : 'All periods';
-  const fileHow = 'Ask students to click <b>Hand in my progress</b> at the bottom of the study hub and attach the file to an assignment in Google Classroom. Download the files from Classroom, then drop them here (or click Add progress files).';
+  const fileHow = 'Students’ study progress stays on their own devices, so this shows only progress files added here before. Work report codes (Paste report codes) show who finished each assigned set.';
   // assigned sets
   const nm = L => L.map(x => esc(x.lab || x.n)).join(', ');
   const setCard = R => { const a = R.a, total = R.roster ? R.done.length + R.notYet.length : R.done.length;

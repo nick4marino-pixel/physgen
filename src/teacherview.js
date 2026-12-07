@@ -234,7 +234,7 @@ function tvMainHTML(){
   if (!k) return emptyState('users', 'Set up the Student site first', 'Open Student site, open topics for each course, and post the class link in Google Classroom. Then come back here to see how your class is doing.', '<button class="btn primary" data-act="student-site">Open Student site…</button>', tint);
   const sets = tvSetRows(k), sts = tvStudents(k), files = sts.filter(s => s.file), topics = tvTopicRows(k, sts), MK = tvMistakes(sts), HB = tvHabits(sts), rep = tvRep();
   const perTxt = TV.per ? `Period ${esc(TV.per)}` : 'All periods';
-  const fileHow = 'Ask students to click <b>Hand in my progress</b> at the bottom of the study hub and attach the file to an assignment in Google Classroom. Download the files from Classroom, then drop them here (or click Add progress files).';
+  const fileHow = 'Students’ study progress stays on their own devices, so this shows only progress files added here before. Work report codes (Paste report codes) show who finished each assigned set.';
   // assigned sets
   const nm = L => L.map(x => esc(x.lab || x.n)).join(', ');
   const setCard = R => { const a = R.a, total = R.roster ? R.done.length + R.notYet.length : R.done.length;
