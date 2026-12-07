@@ -47,7 +47,9 @@ const csSignInLink = url => HEAT_URL_RE.test(url || '') ? SHARE_SITE + '#signin=
 function csLinkSheet(){
   const m = /^#signin=([\w./-]{10,200})$/.exec(location.hash || ''); if (!m) return;
   try { history.replaceState(null, '', location.href.split('#')[0]); } catch {}
-  const u = CS_SCRIPT + m[1] + '/exec'; if (HEAT_URL_RE.test(u) && !csSession()) csLS.set('physgen.sheet', u);
+  // Anyone can make a sign-in link, so it only takes effect once the teacher says it's theirs (csGateFoot asks).
+  // Otherwise a link a student made could send a teacher's sign-in to the student's own sheet.
+  const u = CS_SCRIPT + m[1] + '/exec'; if (HEAT_URL_RE.test(u) && !csSession() && u !== csOwnSheet()) CS.pend = u;
 }
 const csCanCrypto = () => !!(window.crypto && crypto.subtle && window.TextEncoder);
 
@@ -429,6 +431,11 @@ async function csGateFoot(){
   let st = null; if (url && csCanCrypto()) try { const j = await csGet(url, {a:'v'}); st = {v:+j.v || 0, acct:!!j.acct}; } catch {}
   if (!$('#gate-foot')) return;
   const open = st && (st.v < 3 || !st.acct);
+  if (CS.pend){
+    foot.innerHTML = `<span class="help"><b>This link signs this computer in through a teacher’s own sheet</b> (…${esc(CS.pend.replace(/\/exec$/, '').slice(-6))}). Use it only if you made your own sign-in and this is your sign-in link.</span><button class="gate-link" type="button" data-gate="pend-yes">It’s my link: use my own sheet</button><button class="gate-link" type="button" data-gate="pend-no">Use the main sign-in</button>`;
+    $$('[data-gate]', foot).forEach(b => b.onclick = () => { if (b.dataset.gate === 'pend-yes') csLS.set('physgen.sheet', CS.pend); CS.pend = ''; foot.innerHTML = '<span class="help">Checking this site’s sign-in…</span>'; csGateFoot(); });
+    return;
+  }
   foot.innerHTML = !csCanCrypto() ? '<span class="help tx-bad">This browser can’t do the locked sign-in EZA Physics uses. Open EZA Physics in an up-to-date Chrome, Edge, Safari or Firefox.</span>'
     : !st ? `<span class="help">${url ? 'EZA Physics couldn’t reach this site’s sign-in sheet. Check the internet connection.' : 'Sign-in isn’t set up for this copy of EZA Physics.'}</span><button class="gate-link" type="button" data-gate="retry">Try again</button>${url ? '' : '<button class="gate-link" type="button" data-gate="setup">Set up sign-in for this site</button>'}`
     : open ? `<span class="help"><b>Sign-in isn’t set up on this site yet.</b> The teacher who runs EZA Physics sets it up once, from their own computer.</span><button class="gate-link" type="button" data-gate="setup">Set up sign-in for this site</button>${had ? '<button class="gate-link" type="button" data-gate="later">Keep using EZA Physics on this computer for now</button>' : ''}`

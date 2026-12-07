@@ -1783,7 +1783,7 @@ function renderGrade(){
   const saved = S.history.filter(e => e.config), cur = libById(S.ui.libId);
   if (!S.rosters.some(r => r.id === S.ui.groster) && S.config.period){ const ro = rosterForPeriod(S.config.period); if (ro) S.ui.groster = ro.id; } // a period's test starts on that period's class
   side.innerHTML = `<label class="fld"><span class="fld-l">Test</span><select class="inp" id="g-test" aria-label="Test to grade" title="${esc(cur ? cur.title : (S.config.title || 'Untitled test'))}">${cur ? '' : `<option value="" selected>${esc(S.config.title || 'Untitled test')} (in the generator, not saved)</option>`}${saved.map(e => `<option value="${esc(e.id)}"${cur && cur.id === e.id ? ' selected' : ''}>${esc(e.title)}${e.className ? ' · ' + esc(e.className) : ''}${e.given || e.date ? ' · ' + esc(fmtDate(e.given || e.date)) : ''}</option>`).join('')}</select></label>
-    ${typeof perList === 'function' && perList().length > 1 ? `<div class="fld"><label class="fld-l" for="g-code">Code on the paper</label><div class="flex gap-2"><input class="inp" id="g-code" placeholder="For example ${esc(perSlug(perList()[0].p))}-B" autocomplete="off" style="text-transform:uppercase" value="${S.config.period ? esc(perSlug(S.config.period) + '-' + v.letter) : ''}" onkeydown="if(event.key==='Enter'){event.preventDefault();ACT['g-code']();}"><button class="btn" data-act="g-code">Open</button></div></div>` : ''}
+    ${typeof perList === 'function' && perList().length > 1 ? `<div class="fld"><label class="fld-l" for="g-code">Code on the paper</label><div class="flex gap-2"><input class="inp" id="g-code" placeholder="For example ${esc(perSlug(perList()[0].p))}-B" autocomplete="off" style="text-transform:uppercase" value="${S.config.period ? esc(perSlug(S.config.period) + '-' + v.letter) : ''}" data-enter-act="g-code"><button class="btn" data-act="g-code">Open</button></div></div>` : ''}
     <div class="fld"><span class="fld-l">Version</span><div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="g-ver" data-v="${g.letter}" aria-pressed="${g.letter === v.letter}">${S.gen.length > 3 ? '' : 'Version '}${g.letter}</button>`).join('')}</div></div>
     <div class="card card-b grid gap-2 bx-cta"><button class="btn primary w-full" data-act="bx-open">Grade papers box by box</button><span class="help">Find a student, type the code on their paper, and score each work box with partial credit. <button class="underline" data-act="bx-report">Where points were lost</button></span></div>
     <div class="card card-b grid gap-2"><button class="btn w-full" data-act="g-curve">Curve scores…</button>${curveOf(S.config.seed) ? `<span class="chip crv-chip" title="Raw scores are kept">${esc(curveChip(curveOf(S.config.seed)))}</span>${curveStaleHere() ? '<span class="help crv-stale" style="color:#b45309">Scores changed since this curve was set. Open Curve scores and press Apply to recalculate.</span>' : ''}` : '<span class="help">Raise every score after a hard test. Raw scores are kept.</span>'}</div>
@@ -4093,5 +4093,16 @@ function courseTagFill(){
   if (n){ S.dirty = true; saveSoon(); } else if (seen.size !== was) saveSoon();
   return n;
 }
+// "All / none" buttons and Enter-to-run boxes, wired here rather than with onclick="" attributes: the page's
+// Content-Security-Policy (build.py) blocks every inline handler, so HTML slipped into a link or file can't run code.
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-allnone]'); if (!b) return;
+  const box = b.closest('fieldset') || b.parentElement, cs = box ? [...box.querySelectorAll(b.dataset.allnone)] : [], on = cs.some(c => !c.checked);
+  cs.forEach(c => { c.checked = on; if (b.dataset.allnoneEv) c.dispatchEvent(new Event('change', {bubbles:true})); });
+});
+document.addEventListener('keydown', e => {
+  const t = e.target; if (e.key !== 'Enter' || !t || !t.dataset || !t.dataset.enterAct) return;
+  const f = ACT[t.dataset.enterAct]; if (typeof f === 'function'){ e.preventDefault(); f(); }
+});
 storageInit().then(init);
 }
