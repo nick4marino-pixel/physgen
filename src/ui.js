@@ -831,7 +831,7 @@ function renderCfg(){
       ${CCHK('skipReplace', !!c.skipReplace, 'Leave out questions the data says to replace')}${S.bank.some(q => q.retired) ? `<p class="help m-0 -mt-1">${S.bank.filter(q => q.retired).length} retired question${S.bank.filter(q => q.retired).length === 1 ? ' is' : 's are'} always left out.</p>` : ''}
       <div class="card"><div class="card-h py-2"><span>Test library</span><span class="flex gap-1"><button class="btn sm primary" data-act="hist-record">${S.history.some(h => h.id === S.ui.libId) ? 'Update in library' : 'Save to library'}</button><button class="btn sm" data-act="ws" data-ws="lib">Open library</button></span></div><div class="card-b grid gap-2">
         ${CCHK('avoidUsed', c.avoidUsed, 'Leave out questions used on recorded tests')}
-        ${S.history.length ? S.history.slice(0, 8).map((h, i) => `<div class="flex items-center gap-2"><div class="flex-1 min-w-0"><div class="font-semibold truncate">${esc(h.title)}</div><div class="help">${esc(new Date(h.date).toLocaleDateString())} · ${h.ids.length} questions · ${h.versions} version${h.versions === 1 ? '' : 's'}</div></div><button class="btn sm" data-act="hist-retake" data-i="${i}" title="Select fresh questions on the same topics">Make retake</button>${delBtn('hist-del', i, 'Forget this test')}</div>`).join('') : '<p class="help m-0">Nothing saved yet. Save a test to keep it exactly as printed, with its versions, keys and grades, and the bank will show which questions students have seen.</p>'}
+        ${S.history.length ? '' : '<p class="help m-0">Nothing saved yet. Save a test to keep it exactly as printed, with its versions, keys and grades, and the bank will show which questions students have seen.</p>'}
       </div></div>
       <div class="card"><div class="card-h py-2"><span>Questions</span><button class="btn sm primary" data-act="cfg-tab" data-tab="questions">Choose questions</button></div><div class="card-b grid gap-1">
       <p class="help m-0">${chosen.length} of ${S.bank.length} problems picked · ${fmtNum(chosen.reduce((a, q) => a + questionPoints(q), 0))} pts before section draws. Open <b>Questions</b> to preview problems, drag them onto the test and put them in order.</p>
@@ -1794,7 +1794,7 @@ function renderGrade(){
     <div class="phone-only card card-b"><b>Scanning sheets on this phone?</b><p class="help m-0 my-1">The phone scanner reads bubble sheets here and makes short codes to paste into EZA Physics on your computer.</p><button class="btn primary w-full" data-act="phone-scan">Open the phone scanner</button></div>
     <div class="card card-b grid gap-2"><label class="fld"><span class="fld-l">Class</span><select class="inp w-full" id="g-roster"><option value="">${S.rosters.length ? 'Choose a class…' : 'No classes yet'}</option>${S.rosters.map(r => `<option value="${esc(r.id)}"${S.ui.groster === r.id ? ' selected' : ''}>${esc(r.name)} (${r.students.length})</option>`).join('')}</select></label>
       ${S.rosters.length ? `<button class="btn${bk.students.length ? '' : ' primary'}" data-act="g-fill" title="Add a row for every student in the class">Add the class’s names</button>` : `<button class="btn" data-act="rosters">Add a class…</button>`}
-      <div class="flex gap-3 text-[13px]"><button class="underline" data-act="rosters">Manage classes</button><button class="underline" data-act="sis-import">Import from SIS</button></div></div>
+      <div class="flex gap-3 text-[13px]">${S.rosters.length ? '<button class="underline" data-act="rosters">Manage classes</button>' : ''}<button class="underline" data-act="sis-import">Import from SIS</button></div></div>
     <div class="grid gap-2">
       ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']].concat(bk.students.length ? [['-', 'Start over'], ['g-clear', 'Clear this version…', 'Remove every student’s answers for this version']] : []))}
       <div class="g-menus">${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['bx-feedback', 'Feedback pages, box by box', 'One page per student: every box, the points earned and why'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}
@@ -3111,7 +3111,7 @@ async function rosterDialog(){
   if (r === 'sis') return sisImportDialog();
   const was = new Map(S.rosters.map(x => [x.id, x.name]));
   S.rosters = r.map(x => Object.assign(x, {name:x.name || 'Untitled class'}));
-  S.rosters.forEach(x => { if (was.has(x.id)) rosterRenamed(was.get(x.id), x.name); }); saveSoon(); if (S.ui.ws === 'grade') renderGrade(); toast(`Saved ${S.rosters.length} class${S.rosters.length === 1 ? '' : 'es'}`, 'success');
+  S.rosters.forEach(x => { if (was.has(x.id)) rosterRenamed(was.get(x.id), x.name); }); saveSoon(); if (S.ui.ws === 'grade') renderGrade(); if (typeof SEAT !== 'undefined' && SEAT.open && typeof seatRender === 'function') seatRender(); toast(`Saved ${S.rosters.length} class${S.rosters.length === 1 ? '' : 'es'}`, 'success');
 }
 function rosterParse(text){ const students = [], ids = {};
   String(text).split(/\r?\n/).forEach(line => { let l = line.trim(); if (!l) return; let id = '';
@@ -3435,7 +3435,7 @@ function helpDialog(){
   const [title, items] = HELP[S.ui.ws] || HELP.bank;
   return modal({title:`Help: ${title}`, wide:true, body:`<div class="hp-grid">${items.map(([h, t]) => `<details class="hp-card"><summary><b>${esc(h)}</b></summary><p class="m-0 help">${esc(lvlText(t))}</p></details>`).join('')}</div>
     <div class="hp-note"><b>Everything is saved in this browser</b><span class="help">Use Backup often, or link a sync file in Google Drive or OneDrive to use EZA Physics on two computers. The storage meter in the top bar warns you before the browser runs out of room.</span></div>${typeof noAIHTML === 'function' ? noAIHTML() : ''}`,
-    actions:[{label:'Settings…', value:'settings'}, {label:'Tour this screen', value:'tour'}, {label:'Send an idea…', value:'idea'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(tourHere()); if (r === 'settings') openSettings(); if (r === 'idea') ideaDialog(); });
+    actions:[{label:'Tour this screen', value:'tour'}, {label:'Send an idea…', value:'idea'}, {label:'Close', kind:'primary', value:null}]}).then(r => { if (r === 'tour') tourDialog(tourHere()); if (r === 'settings') openSettings(); if (r === 'idea') ideaDialog(); });
 }
 function tourNudge(){
   if (S.meta.toured || (S.meta.quiet && S.meta.quiet.tour) || $('#tour-nudge')) return;

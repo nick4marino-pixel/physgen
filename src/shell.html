@@ -1301,6 +1301,8 @@ header .menu > summary{width:auto}
 .dgl-search:focus-within{border-color:var(--brand,#1f4fd8);box-shadow:0 0 0 3px rgba(31,79,216,.22)}
 .dgl-search input{border:0;outline:none;background:none;font-size:14px;width:170px;color:var(--ink)}
 .dgl-sort,.dgl-unit{height:38px;width:auto;border-radius:10px}
+/* the + beside each unit heading shows when you point at that unit (New diagram is in the header) */
+.dgl-group .dgl-gadd{opacity:0}.dgl-group:hover .dgl-gadd,.dgl-group .dgl-gadd:focus-visible{opacity:1}@media (hover:none){.dgl-group .dgl-gadd{opacity:1}}
 .dgl-group{margin-bottom:30px}
 .dgl-gh{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .dgl-gh h2{font-size:15px;font-weight:650;margin:0;color:#1e293b}
