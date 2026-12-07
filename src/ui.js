@@ -2130,20 +2130,7 @@ Object.assign(ACT, {
   'std-browse':() => { const q = curQ(); if (!q) return; stdBrowse({get:() => q.standards, set:v => setQStd(q, v)}); },
   'std-sec':b => { const i = +b.dataset.i, sec = S.config.sections[i]; if (!sec) return; stdBrowse({get:() => sec.standards, set:v => { sec.standards = v; afterCfgChange(true); }}); }
 });
-/* Coverage: every Physical Science standard, how many bank questions and graded responses touch it */
-function coverageHTML(){
-  const {recs} = collectResponses(), keep = dataFilter(), rs = recs.filter(keep);
-  const area = S.ui.covArea || 'physics';
-  const list = area === 'physics' ? STEELS.filter(r => r[1] === 'Physical Science' && r[0].split('.').pop() >= 'H') : STEELS.filter(r => r[1] === area);
-  let last = '';
-  const rows = list.map(([c, a, st, t]) => { const qs = S.bank.filter(q => !q.retired && splitStd(q.standards).map(stdCanon).includes(c)), rr = rs.filter(r => r.std.map(stdCanon).includes(c)), o = summarize(rr);
-    const tested = new Set(rr.map(r => r.seed)).size, g = st || a, head = g !== last ? `<tr><td colspan="5" class="font-semibold" style="background:var(--soft)">${esc(g)}</td></tr>` : ''; last = g;
-    const nd = draftsFor(c).filter(d => !S.bank.some(q => q.id === d.id)).length;
-    const status = !qs.length ? `<span class="stat lo">No questions</span>${nd ? ` <button class="btn sm" style="min-height:24px;padding:0 8px" data-act="draft-dialog" data-c="${c}">+ ${nd} draft${nd === 1 ? '' : 's'}</button>` : ''}` : !rr.length ? '<span class="stat">Not tested yet</span>' : `<span class="stat ${MASTERY(o.avg)[1] === 'mid' ? '' : MASTERY(o.avg)[1]}">${MASTERY(o.avg)[0]}</span>`;
-    return head + `<tr><td><span class="mono" title="${esc(t)}">${c}</span><div class="help" style="max-width:520px">${esc(t)}</div></td><td>${qs.length ? `<button class="underline" data-act="cov-filter" data-c="${c}">${qs.length}</button>` : '0'}</td><td>${tested}</td><td>${o.n ? pctTxt(o.avg) + ` <span class="help">(${o.n})</span>` : '—'}</td><td>${status}</td></tr>`; }).join('');
-  const none = list.filter(([c]) => !S.bank.some(q => splitStd(q.standards).map(stdCanon).includes(c))).length;
-  return `<div class="card"><div class="card-h py-2"><span>PA STEELS coverage</span><select class="inp" data-d="covArea" aria-label="Which standards" style="width:auto;min-height:30px;padding:2px 8px;font-size:13px"><option value="physics"${area === 'physics' ? ' selected' : ''}>Physics (3.2.9-12.H–X)</option>${STD_AREAS.map(a => `<option${a === area ? ' selected' : ''}>${esc(a)}</option>`).join('')}</select></div><div class="card-b grid gap-2"><div class="flex flex-wrap items-center gap-2"><p class="help m-0 flex-1">${list.length - none} of ${list.length} standards have questions in your bank. Click a count to see those questions.</p><button class="btn sm" data-act="draft-dialog">Starter drafts for every standard…</button></div><div style="overflow:auto"><table class="gtab w-full"><thead><tr><th>Standard</th><th>Questions</th><th>Tests</th><th>Average</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table></div></div></div>`;
-}
+/* Coverage (Data → Standards): coverageHTML() in stdcover.js shows each standard planned, taught and tested */
 ACT['cov-filter'] = b => { S.ui.search = b.dataset.c; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; S.ui.flevel = ''; setWs('bank'); };
 /* ---------- Undo / redo: the question bank and the test being built ----------
    Every save records what changed, so Undo can bring back a question edit, a style change, new numbers or anything else on the test. */
@@ -3832,7 +3819,7 @@ function renderDataStandards(){
   const side = $('#data-side'), main = $('#data-main'), d = masteryData();
   side.innerHTML = `<p class="help m-0">Average score on questions tagged with each standard. 80%+ is mastered, 60–79% developing, below 60% needs support.</p>${dataSideFilters(`<label class="fld"><span class="fld-l">Rows</span><select class="inp" data-d="dmrows"><option value="class">Classes</option><option value="student"${d.mode === 'student' ? ' selected' : ''}>Students</option></select></label>`)}
     <button class="btn" data-act="mastery-print"${d.n ? '' : ' disabled'}>Print this report</button><button class="btn primary" data-act="reteach"${d.n ? '' : ' disabled'}>Plan a reteach quiz…</button>`;
-  if (!d.n){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No standards results yet.</b> Tag questions with PA STEELS standards in the editor, then grade a test. Coverage of your bank is below.</p></div>` + coverageHTML(); return; }
+  if (!d.n){ main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No standards results yet.</b> Tag questions with PA STEELS standards in the editor, then grade a test. Below, see which standards your lesson plans, saved tests and bank cover.</p></div>` + coverageHTML(); return; }
   const weak = d.stds.map((sd, i) => ({sd, o:d.overall[i]})).filter(x => x.o.avg < 0.7).sort((a, b) => a.o.avg - b.o.avg);
   main.innerHTML = `<div class="card"><div class="card-h py-2"><span>Standards mastery</span><span class="flex gap-2 text-[12px]"><span class="mc m-hi px-2">Mastered</span><span class="mc m-mid px-2">Developing</span><span class="mc m-lo px-2">Needs support</span></span></div><div class="card-b" style="overflow:auto">${masteryTable(d)}</div></div>${stdKeyHTML(d.stds)}
     ${weak.length ? `<div class="warn-box"><b>Weakest standards:</b> ${weak.slice(0, 5).map(x => `<span class="mono" title="${esc(stdTip(x.sd))}">${esc(x.sd)}</span>${stdName(x.sd) ? ` (${esc(stdName(x.sd))})` : ''} ${pctTxt(x.o.avg)}`).join(', ')}. Use “Plan a reteach quiz” to build practice on these.</div>` : '<div class="ok-box">Every standard averages 70% or better.</div>'}` + coverageHTML();
