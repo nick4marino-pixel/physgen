@@ -342,6 +342,7 @@ function dgReadHTML(el){
 }
 function dgReadSync(){ const r = $('#dg-panel .dgp-read'), s = dgSelEls(); if (r && s.length === 1) r.innerHTML = dgReadHTML(s[0]); }
 function dgDown(e){
+  if (e.target.closest && e.target.closest('.dg-float, .dg-inline')) return; // the quick style bar and the text box on the canvas handle their own clicks
   if (DG.space || e.button === 1){ e.preventDefault(); const st = $('#dg-stage'); DG.drag = {kind:'pan', cx:e.clientX, cy:e.clientY, sl:st.scrollLeft, st:st.scrollTop}; return; }
   if (e.button > 0) return;
   const d = dgCur(); if (!d || !$('#dg-svg')) return;
@@ -372,6 +373,9 @@ function dgDown(e){
   if (hEl){ e.preventDefault(); const el = dgEl(hEl.dataset.eid); if (!el) return; DG.drag = {kind:'handle', h:hEl.dataset.h, el, orig:clone(el), c:dgCenter(el), p0:raw}; $('#dg-stage').setPointerCapture(e.pointerId); return; }
   if (gEl && !e.target.closest('#dg-ov')){
     const id = gEl.dataset.eid, el = dgEl(id);
+    // a second press on the same part soon after the first is a double-click (the browser's own dblclick is lost because the canvas redraws under the pointer)
+    const lt = DG.lastTap, now = Date.now(); DG.lastTap = {id, t:now, x:e.clientX, y:e.clientY};
+    if (lt && lt.id === id && now - lt.t < 450 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 8 && !e.shiftKey && el && !el.lock && !el.hidden){ e.preventDefault(); DG.lastTap = null; DG.sel = [id]; dgInlineEdit(el); return; }
     if (e.shiftKey || e.ctrlKey || e.metaKey){ DG.sel = DG.sel.includes(id) ? DG.sel.filter(x => x !== id) : DG.sel.concat(id); dgCanvas(); dgPanel(); return; }
     if (!DG.sel.includes(id)){ DG.sel = [id]; dgPanel(); }
     if (el && el.lock){ dgCanvas(); return; }
@@ -504,6 +508,9 @@ function dgField(k, label, kind, val, extra){
   return '';
 }
 document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('#dg-panel') && /INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== 'color' && e.target.type !== 'checkbox') DG.lastField = e.target; });
+// Pointing at a layer outlines that part on the canvas
+function dgLayerHover(id){ $$('#dg-svg g.dg-hov').forEach(g => g.classList.remove('dg-hov')); if (id) $$('#dg-svg g[data-eid]').forEach(g => { if (g.dataset.eid === id) g.classList.add('dg-hov'); }); }
+document.addEventListener('pointerover', e => { const r = e.target.closest && e.target.closest('#dg-panel .dg-ly'); if (r || $('#dg-svg g.dg-hov')) dgLayerHover(r ? r.dataset.lyid : ''); });
 function dgPanelInput(e, commit){
   const t = e.target, d = dgCur(); if (!d) return;
   if (t.dataset.dd2){ const k = t.dataset.dd2; d[k] = t.type === 'checkbox' ? t.checked : ['w', 'h', 'grid'].includes(k) ? Math.max(+t.min || 1, +t.value || 0) : t.value; if (commit) dgCommit(); dgCanvas(); return; }
@@ -614,7 +621,7 @@ Object.assign(ACT, {
   'dg-zoom':b => { const z = +b.dataset.z; if (!z){ DG.fit = true; renderDraw(); return; } DG.zoom = Math.max(0.25, Math.min(4, Math.round((DG.zoom + z * (DG.zoom >= 1 ? 0.25 : 0.1)) * 100) / 100)); $('#dg-zl').textContent = Math.round(DG.zoom * 100) + '%'; dgCanvas(); },
   'dg-reroll':() => { DG.prevRoll++; dgCanvas(); },
   'dg-forces':() => dgForces(),
-  'dg-sel':b => { DG.sel = [b.dataset.id]; dgCanvas(); dgPanel(); },
+  'dg-sel':(b, e) => { const id = b.dataset.id; DG.sel = e && (e.shiftKey || e.ctrlKey || e.metaKey) ? (DG.sel.includes(id) ? DG.sel.filter(x => x !== id) : DG.sel.concat(id)) : [id]; dgCanvas(); dgPanel(); },
   'dg-vis':b => { const el = dgEl(b.dataset.id); if (!el) return; el.hidden = !el.hidden; if (el.hidden) DG.sel = DG.sel.filter(x => x !== el.id); dgCommit(); dgCanvas(); dgPanel(); },
   'dg-lk':b => { const el = dgEl(b.dataset.id); if (!el) return; el.lock = !el.lock; dgCommit(); dgCanvas(); dgPanel(); },
   'dg-lock':() => { const s = dgSelEls(), on = !s.every(e => e.lock); s.forEach(e => { e.lock = on; }); dgCommit(); dgCanvas(); dgPanel(); },
@@ -995,10 +1002,18 @@ function dgPanel(){
       <div class="dgp-tips"><b>Tips</b><ul><li>Labels: <code>F_g</code> subscript, <code>m/s^2</code> superscript, <code>{m}</code> a question’s number.</li><li>Double-click text to type on the canvas.</li><li>Right-click anything for more.</li><li>Press <kbd>?</kbd> for every shortcut.</li></ul></div>`;
   }
   h += dgPanelExtra(d, s, sec);
-  const layers = (d.els || []).slice().reverse();
-  h += `<details class="dgp-sec dg-layers" data-sec="Layers"${(secOpen.Layers ?? true) ? ' open' : ''}><summary>Layers <span class="dgp-n">${layers.length}</span></summary><div class="dg-lyr">${layers.map(el => { const tk = dgKind(el), nm = DG_NAMES[tk] || el.t, tx = String(el.text || el.label || '').slice(0, 22);
-    return `<div class="dg-ly${DG.sel.includes(el.id) ? ' on' : ''}${el.hidden ? ' off' : ''}"><button class="dg-ly-n" data-act="dg-sel" data-id="${el.id}"><span class="dg-ly-i">${dgIcon(tk)}</span><span class="dg-ly-t">${esc(tx || nm)}${tx ? `<small>${esc(nm)}</small>` : ''}</span>${el.show === 'key' ? '<span class="dg-key">key</span>' : ''}</button><button class="dg-ly-b${el.hidden ? ' act' : ''}" data-act="dg-vis" data-id="${el.id}" aria-label="${el.hidden ? 'Show' : 'Hide'} ${esc(nm)}" title="${el.hidden ? 'Show' : 'Hide'}">${dgI(el.hidden ? 'eyeoff' : 'eye', 15)}</button><button class="dg-ly-b${el.lock ? ' act' : ''}" data-act="dg-lk" data-id="${el.id}" aria-label="${el.lock ? 'Unlock' : 'Lock'} ${esc(nm)}" title="${el.lock ? 'Unlock' : 'Lock'}">${dgI(el.lock ? 'lock' : 'unlock', 15)}</button></div>`; }).join('') || '<p class="help m-0">Nothing drawn yet.</p>'}</div></details>`;
-  box.innerHTML = h;
+  const layers = (d.els || []).slice().reverse(), lyName = el => DG_NAMES[dgKind(el)] || el.t, lyText = el => String(el.text || el.label || '').trim();
+  const nmAll = {}, nmNo = {}; (d.els || []).forEach(el => { if (!lyText(el)){ const k = lyName(el); nmAll[k] = (nmAll[k] || 0) + 1; nmNo[el.id] = nmAll[k]; } });
+  const lyRow = (el, i) => { const tk = dgKind(el), nm = lyName(el), tx = lyText(el), on = DG.sel.includes(el.id), one = on && DG.sel.length === 1;
+    const title = tx || (nmAll[nm] > 1 ? `${nm} ${nmNo[el.id]}` : nm);
+    const ord = one ? `<button class="dg-ly-b" data-act="dg-order" data-o="up" aria-label="Move forward" title="Move forward (])"${i === 0 ? ' disabled' : ''}>${ico('up', 15)}</button><button class="dg-ly-b" data-act="dg-order" data-o="down" aria-label="Move backward" title="Move backward ([)"${i === layers.length - 1 ? ' disabled' : ''}>${ico('down', 15)}</button>` : '';
+    return `<div class="dg-ly${on ? ' on' : ''}${el.hidden ? ' off' : ''}" data-lyid="${esc(el.id)}"><button class="dg-ly-n" data-act="dg-sel" data-id="${el.id}" title="Click to select. Shift-click to add more."><span class="dg-ly-i">${dgIcon(tk)}</span><span class="dg-ly-t">${esc(title)}${tx ? `<small>${esc(nm)}</small>` : ''}</span>${el.show === 'key' ? '<span class="dg-key">key</span>' : ''}</button>${ord}<button class="dg-ly-b${el.hidden ? ' act' : ''}" data-act="dg-vis" data-id="${el.id}" aria-label="${el.hidden ? 'Show' : 'Hide'} ${esc(title)}" title="${el.hidden ? 'Hidden. Click to show' : 'Hide'}">${dgI(el.hidden ? 'eyeoff' : 'eye', 15)}</button><button class="dg-ly-b${el.lock ? ' act' : ''}" data-act="dg-lk" data-id="${el.id}" aria-label="${el.lock ? 'Unlock' : 'Lock'} ${esc(title)}" title="${el.lock ? 'Locked. Click to unlock' : 'Lock in place'}">${dgI(el.lock ? 'lock' : 'unlock', 15)}</button></div>`; };
+  const lyHTML = `<details class="dgp-sec dg-layers" data-sec="Layers"${(secOpen.Layers ?? true) ? ' open' : ''}><summary>Layers <span class="dgp-n">${layers.length}</span></summary>${layers.length ? '<p class="dg-ly-hint">Top of the list is in front.</p>' : ''}<div class="dg-lyr">${layers.map(lyRow).join('') || '<p class="help m-0">Nothing drawn yet.</p>'}</div></details>`;
+  // Properties scroll on their own; Layers stay docked at the bottom so they never scroll out of reach
+  const selKey = DG.sel.join(','), same = box.dataset.sel === selKey, op = $('.dgp-props', box), ol = $('.dg-lyr', box), keepP = same && op ? op.scrollTop : 0, keepL = ol ? ol.scrollTop : 0;
+  box.innerHTML = `<div class="dgp-props">${h}</div>${lyHTML}`; box.dataset.sel = selKey;
+  const np = $('.dgp-props', box), nl = $('.dg-lyr', box); if (np) np.scrollTop = keepP;
+  if (nl){ nl.scrollTop = keepL; const r = !same && $('.dg-ly.on', nl); if (r){ if (r.offsetTop < nl.scrollTop) nl.scrollTop = r.offsetTop; else if (r.offsetTop + r.offsetHeight > nl.scrollTop + nl.clientHeight) nl.scrollTop = r.offsetTop + r.offsetHeight - nl.clientHeight; } }
   $$('.dgp-sec', box).forEach(x => x.addEventListener('toggle', () => { S.ui.dgSec = Object.assign({}, S.ui.dgSec, {[x.dataset.sec]:x.open}); saveSoon(); }));
 }
 Object.assign(ACT, {
