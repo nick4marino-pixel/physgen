@@ -57,7 +57,7 @@ function ctStyle(){
 #ct-root .ct-url{font-size:clamp(16px,2.6vh,26px);color:rgba(255,255,255,.85);overflow-wrap:anywhere;max-width:90vw;font-family:ui-monospace,Menlo,monospace}
 #ct-mini{position:fixed;right:16px;bottom:16px;z-index:5000;display:flex;align-items:center;gap:10px;padding:8px 8px 8px 16px;border-radius:999px;background:#14171c;color:#fff;box-shadow:0 6px 24px rgba(0,0,0,.35);font:600 16px/1.2 inherit}
 #ct-mini .t{font-variant-numeric:tabular-nums;font-size:20px}#ct-mini .t.over{color:#ff453a}
-#ct-mini button{min-height:38px;padding:6px 14px;border-radius:999px;border:0;background:#0a84ff;color:#fff;font:600 15px inherit;cursor:pointer}`;
+#ct-mini button{min-height:38px;padding:6px 14px;border-radius:999px;border:0;background:#0a84ff;color:#fff;font-family:inherit;font-weight:600;font-size:15px;cursor:pointer}`;
   document.head.appendChild(st);
 }
 
@@ -88,7 +88,7 @@ function ctRender(full){
     const o = ctOpts();
     const total = P.parts.reduce((a, q) => a + (q.sec || 0), 0);
     root.innerHTML = `<div class="ct-top"><b>${esc(P.title)}</b><span>· ${P.parts.length} part${P.parts.length === 1 ? '' : 's'}${total ? ' · ' + Math.round(total / 60) + ' min planned' : ''}</span><span class="ct-grow"></span>
-      <button class="btn" data-ct="full" title="Full screen (F)">Full screen</button><button class="btn" data-ct="close" title="Close (Esc)">Close</button></div>
+      <button class="btn" data-ct="tools" title="Group leaders, random groups, work mode sign and noise meter">Board tools</button><button class="btn" data-ct="full" title="Full screen (F)">Full screen</button><button class="btn" data-ct="close" title="Close (Esc)">Close</button></div>
     <div class="ct-main"><svg class="ct-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" stroke="rgba(255,255,255,.12)"/><circle id="ct-arc" cx="50" cy="50" r="44" transform="rotate(-90 50 50)" stroke-linecap="round" pathLength="100"/></svg>
       <div class="ct-side"><div class="ct-now" id="ct-now"></div><div class="ct-time" id="ct-time" role="timer" aria-live="off"></div><div class="ct-next" id="ct-next"></div><div class="ct-tool" id="ct-tool"></div></div></div>
     ${ctLinksHTML()}
@@ -166,6 +166,7 @@ function ctClick(e){
   else if (a === 'minus') ctAdd(-1);
   else if (a === 'close') ctClose();
   else if (a === 'full') ctFull();
+  else if (a === 'tools'){ ctMinimize(); if (typeof ctlOpen === 'function') ctlOpen(); }
   else if (a === 'tool'){ const tl = ctTool(CTM.parts[CTM.i].n); if (tl) tl.run(); }
   else if (a === 'link') window.open(b.dataset.u, '_blank', 'noopener');
   else if (a === 'prac') ctShowPrac(+b.dataset.i);
@@ -240,6 +241,7 @@ function ctTool(name){
   if (/\b(example|board problem|we do|guided|model)/.test(n)) return {label:'Show a board problem', run:away(() => boardOpen())};
   if (/\b(game|relay|race|jeopardy)\b/.test(n) || /^review\b(?!.*problem)/.test(n)) return {label:'Start a review game', run:away(() => ACT['gm-new']({dataset:unit ? {unit} : {}}))};
   if (/\b(practice|problems?|work time|you do|homework|exit)\b/.test(n) && ps.length) return {label:'Show the practice link', run:() => ctShowPrac(0)};
+  if (/\b(groups?|group work|teams?|stations?)\b/.test(n) && typeof ctlOpen === 'function') return {label:'Show group leaders', run:away(() => ctlOpen('lead'))};
   if (/\b(notes|slides?|lecture|intro|lab|demo|video|reading)/.test(n) && us.length) return {label:`Open ${ctHost(us[0])}`, run:() => window.open(us[0], '_blank', 'noopener')};
   return null;
 }
