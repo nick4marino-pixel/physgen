@@ -253,22 +253,44 @@ function homePlanHTML(){
     <div class="hm-pl-h"><b>${day} ${plMD(s)}</b>${myCourses().length > 1 ? `<span class="help">${esc(plCourseName(k))}</span>` : ''}${bits.length ? `<span class="hm-pl-t">${esc(bits.join(' · '))}</span>` : ''}${nextTxt ? `<span class="hm-pl-next">${esc(nextTxt)}</span>` : ''}</div>
     ${empty ? `<p class="help m-0">No plan for this day yet.</p>` : line('Objective', first(d.obj)) + line('Homework', first(d.hw))}
     ${unit && plTaught(unit) ? line('Taught so far', plTaught(unit).join(', ')) : ''}
-    <div class="hm-pl-a">${sw}${typeof plLinkPills === 'function' ? plLinkPills(k, s, d, 'hm-pill') : ''}${(typeof plPracOf === 'function' ? ['res', 'hw'] : []).flatMap(f => plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid); return rec ? `<button class="hm-pill" data-act="hm-plan-prac" data-k="${esc(k)}" data-d="${s}" data-f="${f}" data-i="${i}">${esc(plPracName(rec.title || p.t || 'Practice page'))}</button>` : ''; })).join('')}${files.slice(0, 8).map(fpill).join('')}${urls.map(pill).join('')}${empty || typeof ctOpen !== 'function' ? '' : `<button class="hm-pill" data-act="hm-plan-class" data-k="${esc(k)}" data-d="${s}" title="The day’s lesson structure as a countdown, with its bell ringer, board problem, practice link and links one click away">Start class</button>`}<button class="hm-pill" data-act="hm-plan-open" data-k="${esc(k)}" data-d="${s}">${empty ? 'Plan it' : 'Open the plan'}</button></div></div>`;
+    <div class="hm-pl-a">${sw}${unit && plTaught(unit) ? `<button class="hm-pill" data-act="hm-plan-quiz" data-k="${esc(k)}" title="A quiz on the topics your plans name since the last test or quiz, filled for each course">Quiz on what I taught</button>` : ''}${typeof plLinkPills === 'function' ? plLinkPills(k, s, d, 'hm-pill') : ''}${(typeof plPracOf === 'function' ? ['res', 'hw'] : []).flatMap(f => plPracOf(d, f).map((p, i) => { const rec = plPracRec(p.sid); return rec ? `<button class="hm-pill" data-act="hm-plan-prac" data-k="${esc(k)}" data-d="${s}" data-f="${f}" data-i="${i}">${esc(plPracName(rec.title || p.t || 'Practice page'))}</button>` : ''; })).join('')}${files.slice(0, 8).map(fpill).join('')}${urls.map(pill).join('')}${empty || typeof ctOpen !== 'function' ? '' : `<button class="hm-pill" data-act="hm-plan-class" data-k="${esc(k)}" data-d="${s}" title="The day’s lesson structure as a countdown, with its bell ringer, board problem, practice link and links one click away">Start class</button>`}<button class="hm-pill" data-act="hm-plan-open" data-k="${esc(k)}" data-d="${s}">${empty ? 'Plan it' : 'Open the plan'}</button></div></div>`;
 }
-// Taught so far: the topics of the unit your plans are in today that a day's Topic box has named, up to today. A topic counts when the
-// box holds its name or one part of it ("Kinetic energy" for "Kinetic energy and the work-energy theorem"). null when the plans don't say.
+// A day's Topic box names a bank topic when it holds the topic's name or one part of it ("Kinetic energy" for
+// "Kinetic energy and the work-energy theorem"). Shared by "Taught so far" and "Quiz from what I taught".
+const plTNorm = x => ' ' + String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+const plTParts = t => plTNorm(t).split(/ and |,/).map(x => x.replace(/^\s*the\s+/, ' ').trim()).filter(x => x.length > 2);
+const plTNamed = (unit, said) => topicsOf(unit, S.bank.filter(q => !q.retired && (q.topic || 'General') === unit)).filter(t => plTParts(t).some(p => said.some(x => x.includes(' ' + p + ' '))));
+// Taught so far: the topics of the unit your plans are in today that a day's Topic box has named, up to today. null when the plans don't say.
 function plTaught(unit){
   if (typeof plData !== 'function' || !unit) return null;
   const cs = plCourses(), k = cs.includes(homeCourse()) ? homeCourse() : cs[0], b = plData().plans[k];
   if (!b || !isObj(b.days)) return null;
   const today = plISO(new Date());
   if (homeBankUnit(plUnitOf(b, today).u) !== unit) return null; // only the unit being taught now; past units keep every topic
-  const n = x => ' ' + String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
-  const said = Object.keys(b.days).filter(s => s <= today && String(b.days[s].topic || '').trim() && homeBankUnit(plUnitOf(b, s).u) === unit).map(s => n(b.days[s].topic));
+  const said = Object.keys(b.days).filter(s => s <= today && String(b.days[s].topic || '').trim() && homeBankUnit(plUnitOf(b, s).u) === unit).map(s => plTNorm(b.days[s].topic));
   if (!said.length) return null;
-  const parts = t => n(t).split(/ and |,/).map(x => x.replace(/^\s*the\s+/, ' ').trim()).filter(x => x.length > 2);
-  const hit = topicsOf(unit, S.bank.filter(q => !q.retired && (q.topic || 'General') === unit)).filter(t => parts(t).some(p => said.some(x => x.includes(' ' + p + ' '))));
+  const hit = plTNamed(unit, said);
   return hit.length ? hit : null;
+}
+// Quiz from what I taught: the bank topics one course's plans name from one date to another (both included), in the order they were
+// first taught, each with its bank unit: [{unit, topic, s}]. Days of several units give topics from each.
+function plTaughtRange(k, from, to){
+  if (typeof plData !== 'function' || !from || !to) return [];
+  const b = plData().plans[k]; if (!b || !isObj(b.days)) return [];
+  const out = [], seen = new Set();
+  Object.keys(b.days).filter(s => s >= from && s <= to && String(b.days[s].topic || '').trim()).sort().forEach(s => {
+    const unit = homeBankUnit(plUnitOf(b, s).u); if (!unit) return;
+    plTNamed(unit, [plTNorm(b.days[s].topic)]).forEach(t => { const key = unit + '|' + t; if (!seen.has(key)){ seen.add(key); out.push({unit, topic:t, s}); } }); });
+  return out;
+}
+// The days a quiz on what was taught covers by default: from the day after the last test or quiz in that course's plans
+// (up to 12 weeks back) to the newest day up to today that names a topic. Without an earlier test or quiz, the 4 weeks before.
+function plTaughtSpan(k){
+  const today = plISO(new Date()), b = typeof plData === 'function' ? plData().plans[k] : null, days = b && isObj(b.days) ? b.days : {};
+  let from = plAdd(today, -28);
+  for (let s = plAdd(today, -1), i = 0; i < 84; i++, s = plAdd(s, -1)){ const t = (days[s] || {}).type; if (t === 'test' || t === 'quiz'){ from = plAdd(s, 1); break; } }
+  const named = Object.keys(days).filter(s => s >= from && s <= today && String(days[s].topic || '').trim()).sort();
+  return {from, to:named.length ? named[named.length - 1] : today};
 }
 // When Home shows a new day's plan, the unit in that plan becomes the one every button starts with (once a day, so picking another unit sticks)
 function homePlanUnit(){ const h = homePlan(); if (!h || !h.unit) return; const key = h.k + '|' + h.s; if (S.meta.hmPlanDay === key) return;
@@ -277,6 +299,7 @@ Object.assign(ACT, {
   'hm-plan-unit':b => { setTeachUnit(b.dataset.u); renderHome(); },
   'hm-plan-prac':b => { S.ui.planCourse = b.dataset.k; plPracOpen(b.dataset.d, b.dataset.f, +b.dataset.i); },
   'hm-plan-class':b => { S.ui.planCourse = b.dataset.k; ctOpen(b.dataset.d); },
+  'hm-plan-quiz':b => bpDialog({taught:b.dataset.k}),
   'hm-plan-open':b => { S.ui.planCourse = b.dataset.k; S.ui.planWeek = plMonday(b.dataset.d); setWs('plan'); },
 });
 function setTeachUnit(u){
