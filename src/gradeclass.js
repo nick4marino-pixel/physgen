@@ -84,7 +84,7 @@ function gcSideHTML(ro){
 }
 function gcMainHTML(ro){
   const per = gcPerOf(ro);
-  if (!ro) return `<div class="card card-b gc-start"><h2>Grade a class</h2><p>Choose the class on the left. Each class is one period, and each student’s version is the letter in the code at the bottom of their paper (P4-C is Version C).</p>${S.rosters.length ? '' : '<p><button class="btn primary" data-act="rosters">Add a class…</button></p>'}<p class="help">Or go straight to <button class="underline" data-act="bx-open">Grade papers box by box</button>: type a name and the code on the paper.</p></div>`;
+  if (!ro) return `<div class="card card-b gc-start"><h2>Grade a class</h2><p>Choose the class on the left. Each class is one period, and each student’s version is the letter in the code at the bottom of their paper (P4-C is Version C).</p>${S.rosters.length ? '' : '<p><button class="btn primary" data-act="rosters">Add a class…</button></p>'}<p class="help">Or go straight to <button class="underline" data-act="bx-open">Grade papers box by box</button>: type a name and pick the version.</p></div>`;
   if (!per) return `<div class="card card-b gc-start"><h2>${esc(ro.name)}</h2><p><b>Which period is this class?</b> Pick it on the left. Each period printed its own numbers.</p></div>`;
   if (S.config.period !== per) return `<div class="card card-b gc-start"><p>Opening ${esc(per)}…</p></div>`;
   const rows = gcRows(ro), letters = S.gen.map(v => v.letter), items0 = gradeItems(S.gen[0]);

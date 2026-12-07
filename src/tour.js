@@ -39,7 +39,7 @@ const TOUR = [
   {ch:'plan', ws:'plan', t:'[data-act="pl-prac"]', title:'Hand out a practice page', text:'+ Practice page puts one of your practice pages on that day, as class work or homework.'},
   {ch:'plan', ws:'plan', t:'[data-act="pl-print"]', title:'Print or copy the week', text:'Print one week or several, or copy the week into Google Sheets.'},
   {ch:'grade', ws:'grade', t:tourUp('#gq-in', '.card'), title:'Quick entry', text:'Type one student’s answers on one line, like 12.5 2 CADB, and press Enter. Scores and item analysis fill in as you go.'},
-  {ch:'grade', ws:'grade', t:'[data-act="bx-open"]', title:'Grade papers box by box', text:'Find a student by the code on their paper and score each work box with partial credit. You’ll see where points were lost.'},
+  {ch:'grade', ws:'grade', t:'[data-act="bx-open"]', title:'Grade papers box by box', text:'Type a student’s name, pick the version they took, and type the points each work box lost. The score and what each question lost stay on screen to copy onto the paper.'},
   {ch:'grade', ws:'grade', t:tourUp('#g-roster', '.card'), title:'Your classes', text:'Add each period’s names once. Then results split by class, and exports go straight to your gradebook.'},
   {ch:'data', ws:'lib', t:tourEl('#side-lib', '#lib-main'), title:'Test library', text:'Every test you give is kept with its versions, keys and grades. Reprint it exactly, or make a retake from questions students haven’t seen.'},
   {ch:'data', ws:'data', t:tourEl('#side-data', '#data-main'), title:'Which questions work', text:'After grading, each question gets a verdict: keep, revise or replace. Follow classes, standards and students across tests and years.', tip:'If a key was wrong, Fix scoring regrades every past test at once.'},
