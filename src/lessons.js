@@ -44,7 +44,7 @@ function builtinUnitTopics(){
 }
 // {unit: {topic: [question ids]}}. An id may be listed under several topics of its unit.
 function builtinTopicLists(){
-  return {
+  const B = {
     'Measurement & Units':{
       'SI units and prefixes':['s-match-units', 'tb-units-5', 'tb-units-11', 'tb-units-12', 'wk-1-2a', 'wk-1-2b', 'xb-units-biggest-length'],
       'Unit conversions':['tb-units-1', 'tb-units-2', 'tb-units-7', 'tb-units-8', 'tb-units-13', 'wk-1-2a', 'wk-1-5a', 'wk-1-5b', 'wk-1-5c', 'xb-units-race-distance-in-miles',
@@ -339,6 +339,9 @@ function builtinTopicLists(){
       'Relativistic energy':['tb-relat-5', 'xb-relat-rest-energy-of-an-electron', 'xb-relat-kinetic-energy-near-light-speed'],
     },
   };
+  // the state-test style questions (morebank7.js) carry their own topic tags
+  if (typeof stBankTopics === 'function'){ const X = stBankTopics(); Object.keys(X).forEach(u => { B[u] = B[u] || {}; Object.keys(X[u]).forEach(t => { B[u][t] = (B[u][t] || []).concat(X[u][t]); }); }); }
+  return B;
 }
 // Words that suggest a topic, by topic name in lower case (any unit). A topic's own name also counts, minus words of its unit's name.
 function topicKeywords(){
