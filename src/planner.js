@@ -136,7 +136,7 @@ function plStyle(){
 .pl-ta{display:block;width:100%;border:0;resize:none;padding:8px 12px;font:13px/1.45 Inter,system-ui,sans-serif;background:transparent;color:inherit;min-height:36px;overflow:hidden}
 .pl-ta:focus{outline:2px solid var(--brand,#0071e3);outline-offset:-2px;background:var(--panel,#fff)}
 .pl-ta::placeholder{color:#8a93a3}
-.pl-grid>div:hover>.pl-ta.rt-ed:not(:focus){background:rgba(118,118,128,.05)}
+.pl-grid>div:not(.pl-rh):not(.pl-ch):not(.pl-off):hover{background:rgba(118,118,128,.035)}
 .pl-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 10px;min-height:36px}
 .pl-tag{display:inline-flex;align-items:center;gap:2px;background:var(--soft,#eef1f6);border:0;border-radius:999px;padding:2px 3px 2px 10px;font:600 12px/1.4 Inter,system-ui,sans-serif}
 .pl-tag-x{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:var(--muted);border-radius:999px}.pl-tag-x:hover{background:rgba(118,118,128,.2);color:inherit}
@@ -144,14 +144,16 @@ function plStyle(){
 .pl-grid .pl-tag-add{opacity:.75;width:96px}.pl-grid>div:hover .pl-tag-add,.pl-grid .pl-tag-add:focus{opacity:1}
 select.pl-ta{cursor:pointer;appearance:auto;padding:7px 8px;font-weight:600}select.pl-ta:has(option[value=""]:checked){color:#8a93a3;font-weight:400}
 .pl-ta.rt-ed{min-height:36px;line-height:1.45}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}
-.pl-tooled .pl-ta.rt-ed{padding-right:34px}
+.pl-tooled .pl-ta.rt-ed{padding-right:38px}
 .pl-clip:not(:focus){max-height:calc(1.45em * 6 + 16px);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent);cursor:text}
-.pl-add{position:absolute;top:5px;right:5px;z-index:3}
-.pl-add>summary{list-style:none;width:26px;height:26px;min-height:0;padding:0;border-radius:99px;display:grid;place-items:center;font-size:17px;line-height:1;font-weight:500;color:var(--muted);border:1px solid var(--line);background:var(--panel,#fff);cursor:pointer;opacity:0;transition:opacity .12s}
+.pl-add{position:absolute;top:6px;right:8px;z-index:3}
+.pl-add>summary{list-style:none;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:7px;display:grid;place-items:center;color:var(--muted);background:rgba(118,118,128,.12);cursor:pointer;opacity:0;transition:opacity .15s,background .15s,color .15s}
+.pl-add>summary svg{display:block}
 .pl-add>summary::-webkit-details-marker{display:none}
 .pl-grid>div:hover>.pl-add>summary,.pl-grid>div:focus-within>.pl-add>summary,.pl-add[open]>summary,.pl-add>summary:focus-visible{opacity:1}
-.pl-add>summary:hover,.pl-add[open]>summary{color:var(--brand,#0071e3);border-color:var(--brand,#0071e3)}
-@media (hover:none){.pl-add>summary{opacity:.7}}
+.pl-add>summary:hover,.pl-add[open]>summary{color:#fff;background:var(--brand,#0071e3)}
+.pl-add>summary:focus-visible{outline:2px solid var(--brand,#0071e3);outline-offset:2px}
+@media (hover:none){.pl-add>summary{opacity:.8}}
 .pl-add .menu-pop{min-width:230px;top:calc(100% + 4px)}
 .pl-add.pl-up .menu-pop{top:auto;bottom:calc(100% + 4px)}
 .pl-off{background:repeating-linear-gradient(135deg,rgba(118,118,128,.06) 0 8px,rgba(118,118,128,.12) 8px 16px);color:var(--muted);font-weight:600;font-size:13px;padding:24px 12px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}
@@ -292,7 +294,7 @@ function plAddMenus(root){
     const bs = $$('.pl-tools>button.pl-mini[data-act]', cell).filter(x => PL_ADD_NAMES[x.dataset.act]); if (!bs.length) return;
     const box = $('.pl-ta[data-pl-f]', cell), f = box ? box.dataset.plF : '', lab = box ? box.getAttribute('aria-label') : '';
     const m = document.createElement('details'); m.className = 'menu menu-r pl-add' + (['hw', 'book', 'notes'].includes(f) ? ' pl-up' : '');
-    m.innerHTML = `<summary aria-haspopup="menu" aria-label="Add to ${esc(lab)}" title="Add">+</summary><div class="menu-pop" role="menu"><div class="menu-h">Add</div></div>`;
+    m.innerHTML = `<summary aria-haspopup="menu" aria-label="Add to ${esc(lab)}" title="Add"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M6 1.5v9M1.5 6h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></summary><div class="menu-pop" role="menu"><div class="menu-h">Add</div></div>`;
     const pop = $('.menu-pop', m);
     bs.forEach(x => { const t = x.title; x.className = ''; x.setAttribute('role', 'menuitem'); x.innerHTML = `<b>${esc(PL_ADD_NAMES[x.dataset.act])}</b>`; if (t) x.title = t; pop.appendChild(x); });
     $$('.pl-tools', cell).forEach(t => { if (!t.children.length) t.remove(); });

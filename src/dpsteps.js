@@ -117,11 +117,12 @@ function dpStepRow(x, f){
 // a section as a list: its label (with Reuse), the items, add buttons; the procedures also get the minutes bar
 function dpListHTML(d, s, f, label, shared, note){
   const o = DP_LISTS[f], ty = f === 'struct' ? (plData().types.find(t => t.k === d.type) || {}) : {};
-  return `<div class="fld dp-sec" data-sec="${f}"><span class="fld-l">${esc(label)}${shared ? ` <span class="help">(${esc(shared)})</span>` : ''}${typeof dpReuseBtn === 'function' && f !== 'struct' ? dpReuseBtn(f, s) : ''}</span>
+  // label null: the dialog's section card already shows the name, the week link and Reuse
+  return `<div class="fld dp-sec" data-sec="${f}">${label === null ? '' : `<span class="fld-l">${esc(label)}${shared ? ` <span class="help">(${esc(shared)})</span>` : ''}${typeof dpReuseBtn === 'function' && f !== 'struct' ? dpReuseBtn(f, s) : ''}</span>`}
     <div class="dp-steps" data-list="${f}">${dpItemsOf(d, f).map(x => dpStepRow(x, f)).join('')}</div>
-    <div class="dp-st-add"><button type="button" class="btn sm primary" data-st="add">+ Add ${esc(o.one || 'item')}</button>
-      ${(o.quick || []).map(([t, m]) => `<button type="button" class="btn sm" data-st="quick" data-t="${esc(t)}" data-m="${m}">+ ${esc(t)}</button>`).join('')}
-      ${ty.struct ? `<button type="button" class="btn sm" data-st="kind" title="Add the steps of this kind of day: ${esc(ty.n)}">+ ${esc(ty.n)} steps</button>` : ''}</div>
+    <div class="dp-st-add"><button type="button" class="btn sm dp-add1" data-st="add">+ Add ${esc(o.one || 'item')}</button>
+      ${(o.quick || []).map(([t, m]) => `<button type="button" class="btn sm dp-qk" data-st="quick" data-t="${esc(t)}" data-m="${m}">+ ${esc(t)}</button>`).join('')}
+      ${ty.struct ? `<button type="button" class="btn sm dp-qk" data-st="kind" title="Add the steps of this kind of day: ${esc(ty.n)}">+ ${esc(ty.n)} steps</button>` : ''}</div>
     ${note ? `<p class="help m-0 mt-1">${note}</p>` : ''}
     ${f === 'struct' ? '<div class="dp-tot"><div class="dp-totbar"><i></i></div><span class="dp-tot-t"></span></div>' : ''}</div>`;
 }
@@ -230,14 +231,23 @@ function dpCopyIn(root, from, k){
   dpStepsSync(root);
   toast(n ? `Copied ${n} section${n === 1 ? '' : 's'} from ${dpDayName(from)}. Sections you had written stay.` : 'Nothing to copy: the sections here are already written, or that day’s are empty.', n ? 'success' : '');
 }
-const DP_STEPS_CSS = `.dp-steps{display:grid;gap:8px}
-.dp-step{border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--panel,#fff);display:grid;gap:6px}.dp-step.drag{opacity:.5}
-.dp-st-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dp-grip{cursor:grab;color:#8a93a3;font-size:16px;padding:0 2px;user-select:none}.dp-num{min-width:22px}
-.dp-st-t{flex:1;min-width:180px;font-weight:600}.dp-st-m{width:64px}.dp-clock{min-width:78px}.dp-st-btns{display:inline-flex;gap:2px}.dp-st-btns .btn{min-width:30px;padding:0 6px}
-.dp-st-h{min-height:2.4em;font-size:14px}
-.dp-st-add{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
-.dp-tot{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:13px}.dp-totbar{flex:0 0 220px;height:8px;border-radius:99px;background:var(--soft,#eef2f7);overflow:hidden}.dp-totbar i{display:block;height:100%;background:#2e7d32;border-radius:99px}
-.dp-tot.under .dp-totbar i{background:#0b57d0}.dp-tot.over .dp-totbar i{background:#c62828}.dp-tot.over .dp-tot-t{color:#c62828;font-weight:600}
-.dp-ru{position:relative;display:inline-block;margin-left:4px}.dp-ru-pop{position:absolute;z-index:30;top:28px;left:0;width:380px;max-height:300px;overflow:auto;background:var(--panel,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;display:grid;gap:4px;font-weight:400}
+const DP_STEPS_CSS = `.dp-steps{display:grid;gap:6px}
+.dp-step{border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 4px;background:var(--panel,#fff);display:grid;gap:0;transition:border-color .12s,box-shadow .12s}.dp-step.drag{opacity:.5}
+.dp-step:hover{border-color:rgba(118,118,128,.35)}.dp-step:focus-within{border-color:var(--brand,#0071e3);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
+.dp-st-top{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.dp-grip{cursor:grab;color:#a1a7b3;font-size:15px;padding:0 2px;user-select:none;opacity:0;transition:opacity .12s}.dp-step:hover .dp-grip{opacity:1}
+.dp-num{min-width:20px;text-align:right;font-size:13px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.dp-st-t{flex:1;min-width:180px;font-weight:600;border-color:transparent!important;background:transparent!important;box-shadow:none!important;min-height:34px;padding:4px 8px}
+.dp-st-m{width:58px;min-height:30px;padding:2px 6px;text-align:right;font-variant-numeric:tabular-nums}.dp-clock{min-width:78px;font-variant-numeric:tabular-nums}
+.dp-st-btns{display:inline-flex;gap:0;opacity:0;transition:opacity .12s}.dp-step:hover .dp-st-btns,.dp-step:focus-within .dp-st-btns{opacity:1}
+.dp-st-btns .btn{min-width:28px;min-height:28px;padding:0 6px;border-color:transparent;background:transparent;color:var(--muted)}.dp-st-btns .btn:hover{background:rgba(118,118,128,.12);color:inherit}
+@media (hover:none){.dp-grip,.dp-st-btns{opacity:1}}
+.dp-st-h{min-height:0;font-size:13.5px;border-color:transparent!important;background:transparent!important;box-shadow:none!important;padding:0 8px 6px 34px;color:inherit}
+.dp-st-h.rt-empty:not(:focus)::before{color:#a1a7b3}
+.dp-st-add{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}
+.dp-st-add .dp-add1{font-weight:600;color:var(--brand,#0071e3);border-color:transparent;background:rgba(0,113,227,.08)}.dp-st-add .dp-add1:hover{background:rgba(0,113,227,.14)}
+.dp-st-add .dp-qk{border-radius:99px;font-size:12.5px;min-height:28px;padding:2px 10px;color:var(--muted);background:transparent}.dp-st-add .dp-qk:hover{color:inherit;border-color:rgba(118,118,128,.45)}
+.dp-tot{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:13px;color:var(--muted)}.dp-totbar{flex:0 0 220px;height:6px;border-radius:99px;background:rgba(118,118,128,.16);overflow:hidden}.dp-totbar i{display:block;height:100%;background:#34c759;border-radius:99px}
+.dp-tot.under .dp-totbar i{background:var(--brand,#0071e3)}.dp-tot.over .dp-totbar i{background:#ff3b30}.dp-tot.over .dp-tot-t{color:#d70015;font-weight:600}
+.dp-ru{position:relative;display:inline-block;margin-left:4px}.dp-card-h .dp-ru-pop{left:auto;right:0}.dp-ru-pop{position:absolute;z-index:30;top:28px;left:0;width:380px;max-height:300px;overflow:auto;background:var(--panel,#fff);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;display:grid;gap:4px;font-weight:400}
 .dp-ru-i{display:flex;justify-content:space-between;gap:8px;text-align:left;border:0;background:transparent;border-radius:6px;padding:6px 8px;cursor:pointer;font:inherit;font-size:13px;color:inherit}.dp-ru-i:hover{background:var(--soft,#eef2f7)}.dp-ru-i i{font-style:normal;color:#5b6475;white-space:nowrap}
 .dp-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}`;
