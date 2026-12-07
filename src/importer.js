@@ -377,70 +377,16 @@ function makeVars(q){
   return n;
 }
 
-/* --- Google Drive --- */
-const GDRIVE_DEFAULT = {clientId:'', apiKey:'', appId:''};
-const gcfg = () => { const c = Object.assign({}, GDRIVE_DEFAULT, S.meta.gdrive || {}); return c.clientId && c.apiKey ? c : null; };
-const loadScript = src => new Promise((res, rej) => { if ($(`script[src="${src}"]`)) return res(); const s = document.createElement('script'); s.src = src; s.async = true; s.onload = res; s.onerror = () => rej(new Error('Could not reach Google. Check your connection; Google sign-in does not work inside the Claude preview.')); document.head.appendChild(s); });
-let gToken = null;
-async function drivePick(){
-  const c = gcfg(); if (!c){ await driveSetupDialog(); return null; }
-  await Promise.all([loadScript('https://accounts.google.com/gsi/client'), loadScript('https://apis.google.com/js/api.js')]);
-  await new Promise(r => gapi.load('picker', r));
-  if (!gToken || gToken.exp < Date.now()) gToken = await new Promise((res, rej) => {
-    const tc = google.accounts.oauth2.initTokenClient({client_id:c.clientId, scope:'https://www.googleapis.com/auth/drive.file',
-      callback:r => r.error ? rej(new Error(r.error_description || r.error)) : res({tok:r.access_token, exp:Date.now() + (r.expires_in - 60) * 1000}),
-      error_callback:e => rej(new Error(e.type === 'popup_closed' ? 'Google sign-in was closed' : (e.message || 'Google sign-in failed')))});
-    tc.requestAccessToken({prompt:''});
-  });
-  const picked = await new Promise(res => {
-    const P = google.picker;
-    const view = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(false).setMode(P.DocsViewMode.LIST)
-      .setMimeTypes([IMP_MIME.gdoc, IMP_MIME.gslides, IMP_MIME.docx, IMP_MIME.pptx, 'application/pdf', 'text/plain'].join(','));
-    let b = new P.PickerBuilder().addView(view).enableFeature(P.Feature.MULTISELECT_ENABLED).setOAuthToken(gToken.tok).setDeveloperKey(c.apiKey).setTitle('Choose slides, problem sets or tests')
-      .setCallback(d => { if (d.action === P.Action.PICKED) res(d.docs); else if (d.action === P.Action.CANCEL) res([]); });
-    if (c.appId) b = b.setAppId(c.appId);
-    b.build().setVisible(true);
-  });
-  const out = [];
-  for (const d of picked){
-    const id = d.id, mt = d.mimeType, H = {Authorization:'Bearer ' + gToken.tok};
-    let url = `https://www.googleapis.com/drive/v3/files/${id}?alt=media`, name = d.name, type = mt;
-    if (mt === IMP_MIME.gdoc){ url = `https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=${encodeURIComponent(IMP_MIME.docx)}`; name += '.docx'; type = IMP_MIME.docx; }
-    if (mt === IMP_MIME.gslides){ url = `https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=${encodeURIComponent(IMP_MIME.pptx)}`; name += '.pptx'; type = IMP_MIME.pptx; }
-    const r = await fetch(url, {headers:H});
-    if (!r.ok){ const msg = r.status === 403 ? 'Google said no (it may be too large to export, or your school blocks this app)' : 'Google Drive error ' + r.status; toast(`${d.name}: ${msg}`, 'error'); continue; }
-    out.push(new File([await r.blob()], name, {type}));
-  }
-  return out;
-}
-function driveSetupDialog(){
-  const c = Object.assign({}, GDRIVE_DEFAULT, S.meta.gdrive || {});
-  const origin = /^https?:/.test(location.origin) ? location.origin : 'https://nick4marino-pixel.github.io';
-  return modal({title:'Connect Google Drive', wide:true, body:`<p class="help" style="font-size:14px;margin-top:0">This is a one-time setup, about 10 minutes. Google needs to know EZA Physics is allowed to open the files you pick. EZA Physics can only see files you choose in Google’s picker.</p>
-    <ol class="help" style="font-size:13.5px;line-height:1.55;padding-left:22px;list-style:decimal">
-      <li>Go to <b>console.cloud.google.com</b> and create a project (any name, like “EZA Physics”).</li>
-      <li>In <b>APIs &amp; Services → Library</b>, turn on <b>Google Drive API</b> and <b>Google Picker API</b>.</li>
-      <li>In <b>OAuth consent screen</b> (or “Google Auth Platform”), choose <b>External</b> (or Internal if offered), fill in the app name and your email, and add yourself as a test user.</li>
-      <li>In <b>Credentials → Create credentials → OAuth client ID</b>, pick <b>Web application</b>, and add <span class="mono">${esc(origin)}</span> under Authorized JavaScript origins. Copy the <b>Client ID</b>.</li>
-      <li>In <b>Credentials → Create credentials → API key</b>. Copy the key.</li>
-      <li>The <b>project number</b> is on the project’s Dashboard (Cloud overview).</li></ol>
-    <div class="grid gap-2"><label class="fld"><span class="fld-l">Client ID</span><input class="inp mono" id="gd-cid" value="${esc(c.clientId)}" placeholder="1234…apps.googleusercontent.com"></label>
-    <label class="fld"><span class="fld-l">API key</span><input class="inp mono" id="gd-key" value="${esc(c.apiKey)}" placeholder="AIza…"></label>
-    <label class="fld"><span class="fld-l">Project number</span><input class="inp mono" id="gd-app" value="${esc(c.appId)}" placeholder="123456789012"></label></div>
-    <p class="help">Saved in this browser with your other EZA Physics data. On a school Google account, your IT admin may need to allow the app.</p>`,
-    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => { const g = {clientId:$('#gd-cid', root).value.trim(), apiKey:$('#gd-key', root).value.trim(), appId:$('#gd-app', root).value.trim()}; if (g.clientId && !/\.apps\.googleusercontent\.com$/.test(g.clientId)){ toast('The client ID should end in .apps.googleusercontent.com', 'error'); return false; } return g; }}]})
-    .then(g => { if (!g) return null; S.meta.gdrive = g; gToken = null; saveSoon(); toast(g.clientId ? 'Google Drive is set up' : 'Google Drive turned off', 'success'); return g; });
-}
-
+/* --- Google Drive: the connection, picker and downloads live in gdrive.js --- */
 /* --- the dialogs --- */
 async function docImportDialog(){
-  const hasDrive = !!gcfg();
+  const hasDrive = !!gdUser() && !!gdCfg();
   let files = [], pasted = null;
   const r = await modal({title:'Import from slides, problem sets or tests', wide:true,
     body:`<p class="help" style="font-size:14px;margin-top:0">EZA Physics finds the numbered problems, answer choices and answers, then shows you everything to check before it’s added. Works best when problems are numbered (1. 2. 3.) and choices are lettered (A. B. C.).</p>
       <div class="grid gap-3">
         <div class="boxrow"><b>Google Drive</b><span class="help">Google Docs, Slides, and Word, PowerPoint or PDF files in your Drive.</span>
-          <div class="flex gap-2 flex-wrap"><button class="btn primary" data-mi-v="drive">${hasDrive ? 'Choose from Google Drive…' : 'Set up Google Drive…'}</button>${hasDrive ? '<button class="btn sm" data-mi-v="drive-setup" style="align-self:center">Drive settings</button>' : ''}</div></div>
+          <div class="flex gap-2 flex-wrap"><button class="btn primary" data-mi-v="drive">${hasDrive ? 'Choose from Google Drive…' : 'Connect and choose from Google Drive…'}</button>${hasDrive ? `<span class="help" style="align-self:center">${esc(gdUser())}</span>` : ''}</div></div>
         <div class="boxrow"><b>Files on this computer</b><span class="help">.docx, .pptx, .pdf or .txt. Choose several at once, or drop them here. In Google, use File → Download → Microsoft Word or PowerPoint.</span>
           <div><input type="file" id="di-file" aria-label="Choose files to import" multiple accept=".docx,.pptx,.pdf,.txt,.md,.html,${IMP_MIME.docx},${IMP_MIME.pptx},application/pdf,text/plain"></div><div id="di-flist" class="help"></div></div>
         <div class="boxrow"><b>Paste</b><span class="help">Copy problems from a Google Doc, slide, website or email and paste them here.</span>
@@ -449,6 +395,7 @@ async function docImportDialog(){
       <div class="grid grid-cols-2 gap-2 mt-3"><label class="fld"><span class="fld-l">Topic for these questions</span><input class="inp" id="di-topic" list="di-topics" placeholder="Name of the file"><datalist id="di-topics">${[...new Set(S.bank.map(q => q.topic))].map(t => `<option value="${esc(t)}">`).join('')}</datalist></label>
         <label class="tog" style="align-self:end;padding-bottom:8px"><input type="checkbox" id="di-vars"${S.ui.impVars ? ' checked' : ''}><span>Turn numbers into random variables <span class="help">(you then write each answer formula)</span></span></label></div>`,
     onOpen:root => {
+      gdPreload();
       $$('[data-mi-v]', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.miV; $('.mbox [data-mi="1"]', root).click(); });
       const show = () => { $('#di-flist', root).textContent = files.length ? files.map(f => f.name).join(', ') : ''; };
       $('#di-file', root).addEventListener('change', e => { files = [...e.target.files]; show(); });
@@ -467,11 +414,12 @@ async function docImportDialog(){
         return {pick, topic, vars, files, paste};
       }}]});
   if (!r) return;
-  if (r.pick === 'drive-setup'){ await driveSetupDialog(); return docImportDialog(); }
   let list = r.files.slice();
   if (r.pick === 'drive'){
-    if (!gcfg()){ const g = await driveSetupDialog(); if (g && g.clientId) return docImportDialog(); return; }
-    try { const got = await drivePick(); if (!got || !got.length) return; list = got; } catch (e){ toast(e.message, 'error'); return; }
+    if (!gdCfg()){ await gdDriveDialog(); if (gdCfg() && gdUser()) return docImportDialog(); return; }
+    const picked = await gdPick('import'); if (!picked.length) return; list = [];
+    for (const d of picked){ try { toast(`Getting ${d.name} from Google Drive…`); list.push(await gdDownload(d)); } catch (e){ toast(`${d.name}: ${e.message}`, 'error'); } }
+    if (!list.length) return;
   }
   const out = [];
   for (const f of list){
@@ -533,4 +481,3 @@ async function docImportReview(items){
   toast(`Added ${r.length} question${r.length === 1 ? '' : 's'} under “${r[0].q.topic}”.${need ? ` ${need} need an answer or a quick fix.` : ''}`, 'success');
 }
 ACT['doc-import'] = () => docImportDialog();
-ACT['drive-setup'] = () => driveSetupDialog();

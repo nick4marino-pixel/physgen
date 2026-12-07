@@ -12,7 +12,15 @@ function heatClean(o){
   Object.keys(o).slice(0, 20000).forEach(k => { const c = o[k]; if (k.length > 120 || !Array.isArray(c)) return; const v = [0, 1, 2].map(i => Math.max(0, Math.floor(+c[i] || 0))); if (v[0] + v[1] + v[2]) out[k] = v; });
   return out;
 }
-function heatNormURL(u){ u = String(u || '').trim().replace(/[?#].*$/, ''); return u; }
+// Whatever was pasted (the Web app URL, the whole "New deployment" box, or just the deployment ID) → the /exec address
+function heatNormURL(u){
+  u = String(u || '').trim();
+  const m = u.match(/https:\/\/script\.google\.com\/[^\s"'<>]+?\/(exec|dev)\b/);
+  if (m) return m[0];
+  if (/^AKfy[\w-]{30,}$/.test(u)) return `https://script.google.com/macros/s/${u}/exec`;
+  const id = /deployment id/i.test(u) && u.match(/\bAKfy[\w-]{30,}\b/); if (id) return `https://script.google.com/macros/s/${id[0]}/exec`;
+  return u.replace(/[?#].*$/, '');
+}
 function heatScript(setup){ const SK = /^[a-f0-9]{32,64}$/.test(String(setup || '')) ? String(setup) : '', RK = heatMakeKey(); return `// PhysGen: student heat ratings, mistake reports, live progress, teacher sign-in, bus races and short practice links, version 6
 // A new sheet:
 // 1. Paste this into Extensions > Apps Script in a new Google Sheet (replace what is there) and save.
@@ -378,6 +386,7 @@ async function heatSetupDialog(){
       return u; }}]),
     onOpen:root => {
       $('#hs-copy', root).onclick = async () => { toast(await copyText(code) ? 'Code copied' : 'Copy failed. Select the code and copy it.', 'success'); };
+      $('#hs-url', root).addEventListener('paste', () => setTimeout(() => { const i = $('#hs-url', root), u = heatNormURL(i.value); if (HEAT_URL_RE.test(u)){ i.value = u; $('#hs-test', root).click(); } }, 0));
       $('#hs-test', root).onclick = async () => { const u = heatNormURL($('#hs-url', root).value), m = $('#hs-msg', root);
         if (!HEAT_URL_RE.test(u)){ m.innerHTML = '<span class="tx-bad">Paste the Web app URL first. It ends in /exec.</span>'; return; }
         m.textContent = 'Testing…';

@@ -82,7 +82,7 @@ function stPages(){
         ['share-open', 'Open a link a colleague shared', 'Paste the link to see what’s in it first', 'open', () => stAct('share-open'), 'open shared link colleague']]],
       ['Importing', [['hub', 'Share or import questions', 'Export your bank or load a file', 'open', () => hubDialog(), 'import export json file pack'],
         ['doc-import', 'Import from slides, docs or tests', 'Google Drive, Word, PowerPoint, PDF or pasted text', 'open', () => stAct('doc-import'), 'import slides docs word pdf powerpoint']]],
-      ['Connections', [['drive', 'Google Drive', 'Connect Drive to import slides and tests', 'open', () => stAct('drive-setup'), 'google drive connect']]]]},
+      ['Connections', [['drive', 'Google Drive', `${typeof gdStatus === 'function' ? gdStatus() + '. ' : ''}Lesson plan files, backups and importing`, 'open', () => stAct('drive-setup'), 'google drive connect account backup files lesson plan']]]]},
     {k:'backup', name:'Backup and storage', sub:'Backups, restore and browser space', groups:[
       ['', [['backup', 'Backup and restore', 'Save a copy of everything, or bring one back', 'open', () => backupDialog(), 'backup restore save copy file']]],
       ['Browser storage', [['storage', 'Browser storage', '', 'inline', null, 'storage space full meter browser']]]]},

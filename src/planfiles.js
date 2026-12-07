@@ -113,6 +113,14 @@ document.addEventListener('paste', e => {
   const unnamed = p.files.filter(x => !x.t).length;
   toast(n ? `${n === 1 ? 'Added as a chip' : n + ' chips added'}${unnamed ? '. Right-click a chip to give it a name.' : ''}` : 'That link is already on this day', 'success');
 });
+// Dropping a link (dragged from a Drive tab, the address bar or a document) on a plan box adds it like a paste
+document.addEventListener('dragover', e => { const t = e.target && e.target.closest ? e.target.closest('.pl-ta') : null; if (!t || !e.dataTransfer || !e.dataTransfer.types.includes('text/uri-list')) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+document.addEventListener('drop', e => {
+  const t = e.target && e.target.closest ? e.target.closest('.pl-ta') : null; if (!t || !e.dataTransfer || !e.dataTransfer.types.includes('text/uri-list')) return;
+  const p = plPasteParts(e.dataTransfer); if (!p.files.length) return;
+  e.preventDefault(); const s = t.dataset.plD, f = t.dataset.plF, n = plFilesAdd(s, f, p.files); renderPlan();
+  toast(n ? `${n === 1 ? 'Added as a chip' : n + ' chips added'}` : 'That link is already on this day', 'success');
+});
 // Right-click (or long-press) a chip: rename, copy its link or take it off. A plain click opens the file.
 document.addEventListener('contextmenu', e => { const a = e.target.closest && e.target.closest('a[data-pl-file]'); if (!a) return; e.preventDefault(); plFileEdit(a.dataset.d, a.dataset.f, +a.dataset.plFile); });
 async function plFileEdit(s, f, i){
@@ -128,20 +136,30 @@ async function plFileEdit(s, f, i){
 }
 async function plFileAddDialog(s, f){
   const label = plRowName(f), unit = f === 'res' && typeof plUnitFilesSet === 'function' ? plUnitOf(plBook(), s).u : '';
-  let got = [];
-  const r = await modal({title:`Add a file to ${label.toLowerCase()}, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`,
-    body:`<p class="help mt-0">In Google Docs, Sheets or Drive, copy a file chip or the file’s link, then paste it here. A copied chip brings its name.</p>
+  let got = [], r;
+  r = await modal({title:`Add a file to ${label.toLowerCase()}, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`,
+    body:`<div class="pl-fa-drive"><button class="btn primary" type="button" id="pl-fa-gd">Choose from Google Drive…</button><span class="help" data-gd-status>${esc(gdStatus())}</span></div>
+      <p class="help mt-0">Or paste a link, or a file chip copied from Google Docs, Sheets or Slides (it brings its name). Several links at once work too.</p>
       ${F('Link', '<input class="inp" id="pl-fa-u" placeholder="https://docs.google.com/…" autofocus>')}${F('Name', '<input class="inp" id="pl-fa-n" placeholder="The file’s name">')}
       ${unit ? `<label class="tog"><input type="checkbox" id="pl-fa-unit"${plData().fileToUnit ? ' checked' : ''}>Every day of <b>${esc(unit)}</b>, like a textbook chapter (you can hide it on one day)</label>` : ''}
       <p class="pl-hint" id="pl-fa-more" role="status"></p>`,
     actions:[{label:'Cancel', value:null}, {label:'Add', kind:'primary', run:root => { const u = $('#pl-fa-u', root).value.trim(), t = $('#pl-fa-n', root).value.trim();
+      if (root.dataset.pick === 'drive'){ delete root.dataset.pick; const toU = !!($('#pl-fa-unit', root) && $('#pl-fa-unit', root).checked); if (unit) plData().fileToUnit = toU; return {drive:true, toUnit:toU}; }
       const list = got.length > 1 ? got : /^https?:\/\//.test(u) ? [{u, t}] : [];
       if (!list.length){ $('#pl-fa-more', root).textContent = 'Paste a link that starts with https://'; return false; }
       const toUnit = !!($('#pl-fa-unit', root) && $('#pl-fa-unit', root).checked); if (unit) plData().fileToUnit = toUnit; return toUnit ? {unit:list} : list; }}],
-    onOpen:root => $('#pl-fa-u', root).addEventListener('paste', e => { const p = plPasteParts(e.clipboardData); if (!p.files.length) return; e.preventDefault(); got = p.files;
+    onOpen:root => { gdPreload();
+      $('#pl-fa-gd', root).addEventListener('click', () => { root.dataset.pick = 'drive'; $('.mbox [data-mi="1"]', root).click(); });
+      // a pasted chip, or text with several links in it (a list copied from a doc or a sheet column)
+      $('#pl-fa-u', root).addEventListener('paste', e => { const p = plPasteParts(e.clipboardData); if (!p.files.length) return; e.preventDefault(); got = p.files;
       $('#pl-fa-u', root).value = p.files[0].u; if (p.files[0].t) $('#pl-fa-n', root).value = p.files[0].t;
-      $('#pl-fa-more', root).textContent = p.files.length > 1 ? `${p.files.length} files will be added: ${p.files.map(plFileName).join(', ')}` : ''; })});
+      $('#pl-fa-more', root).textContent = p.files.length > 1 ? `${p.files.length} files will be added: ${p.files.map(plFileName).join(', ')}` : ''; }); }});
   if (!r) return;
+  if (r.drive){
+    const picked = await gdPick('plan'); if (!picked.length) return;
+    const list = picked.map(d => ({u:d.url || `https://drive.google.com/open?id=${encodeURIComponent(d.id)}`, t:d.name}));
+    if (r.toUnit) r = {unit:list}; else { const n = plFilesAdd(s, f, list); renderPlan(); toast(n ? `${n === 1 ? list[0].t : n + ' files'} added` : 'Already on this day', 'success'); return; }
+  }
   if (r.unit){ const b = plBook(), have = plUnitFiles(b, unit), fresh = r.unit.filter(x => !have.some(y => y.u === x.u)); if (fresh.length) plUnitFilesSet(b, unit, have.concat(fresh)); renderPlan();
     toast(fresh.length ? `On every day of ${unit}` : 'Already on this unit', 'success'); return; }
   const n = plFilesAdd(s, f, r); renderPlan(); toast(n ? `${n === 1 ? 'File' : n + ' files'} added` : 'Already on this day', 'success');

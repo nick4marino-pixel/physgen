@@ -3145,19 +3145,31 @@ async function snapTake(label){
   } catch { return false; }
 }
 async function snapGet(key){ try { const rec = await idbGet('snaps', key); if (rec && !rec.data && rec.json) rec.data = JSON.parse(rec.json); return rec || null; } catch { return null; } }
+// The line under "Make a backup": where Drive backups go and when the last one was saved
+function bkDriveNote(){
+  const m = typeof gdMem !== 'undefined' ? gdMem.get() : {};
+  const last = m.lastBk ? ` Last saved to Drive ${fmtDate(m.lastBk)}.${m.link ? ` <a class="btn sm ghost" href="${esc(m.link)}" target="_blank" rel="noopener">Open in Drive</a>` : ''}` : '';
+  return `Saves one file with everything. <b>Save to Google Drive</b> puts it in an “${GD_FOLDER}” folder in your school Drive (one file a day).${last}`;
+}
 function markBackedUp(){ S.meta.lastBackup = new Date().toISOString(); saveSoon(); }
 async function backupDialog(){
   const last = S.meta.lastBackup ? `Last backup: ${fmtDate(S.meta.lastBackup)}.` : 'You have not made a backup yet.';
   const r = await modal({title:'Backup and restore', wide:true,
     body:`<p class="m-0 mb-2"><b>${last}</b> Everything (question bank, test library, grades, classes, presets, header styles and house style) is stored only in this browser. Clearing browser data, or switching computers, loses it unless you keep a backup file.</p>
-      <div class="boxrow mb-3"><b>Make a backup</b><span class="help">Saves one JSON file with everything. Keep it in Google Drive or email it to yourself.</span><div class="flex gap-2"><button class="btn primary" id="bk-dl">Download backup</button><button class="btn" id="bk-copy">Copy backup text</button></div></div>
+      <div class="boxrow mb-3"><b>Make a backup</b><span class="help" id="bk-gd-note">${bkDriveNote()}</span><div class="flex gap-2 flex-wrap"><button class="btn primary" id="bk-gd">Save to Google Drive</button><button class="btn" id="bk-dl">Download backup</button><button class="btn" id="bk-copy">Copy backup text</button></div></div>
       <div class="boxrow mb-3" id="sync-box">${syncBoxHTML()}</div>
       <div class="boxrow mb-3"><b>Restore points</b><span class="help">${DB.mode === 'idb' ? `EZA Physics saves a copy of everything once a day, the first time you open it (the last ${SNAP_KEEP}), and another just before you delete, clear or replace something (the last ${SNAP_AUTO}). They live in this browser, so they help with mistakes but are not a replacement for a backup file.` : 'Restore points need the browser database, which this browser has blocked here. Use backup files instead.'}</span><div id="snap-list" class="grid gap-1"></div>${DB.mode === 'idb' ? '<div><button class="btn sm" id="snap-now">Make a restore point now</button></div>' : ''}</div>
-      <div class="boxrow"><b>Restore from a backup</b><span class="help">Replaces everything in this browser with the backup.</span><input type="file" accept=".json,application/json" id="bk-file" aria-label="Backup file"><textarea class="inp mono" id="bk-text" rows="4" placeholder="…or paste the backup text" aria-label="Backup text"></textarea></div>`,
+      <div class="boxrow"><b>Restore from a backup</b><span class="help">Replaces everything in this browser with the backup.</span><div class="flex gap-2 flex-wrap items-center"><button class="btn sm" id="bk-gd-open">Choose from Google Drive…</button><input type="file" accept=".json,application/json" id="bk-file" aria-label="Backup file"></div><textarea class="inp mono" id="bk-text" rows="4" placeholder="…or paste the backup text" aria-label="Backup text"></textarea></div>`,
     onOpen:root => {
       const text = () => JSON.stringify(backupData());
       $('#bk-dl', root).onclick = () => { download(`physgen-backup-${new Date().toISOString().slice(0, 10)}.json`, text(), 'application/json'); markBackedUp(); toast(framed ? 'If nothing downloaded, use Copy backup text instead' : 'Backup downloaded', 'success'); };
       $('#bk-copy', root).onclick = async () => { const ok = await copyText(text()); if (ok) markBackedUp(); toast(ok ? 'Backup copied. Paste it into a file or a note and keep it safe.' : 'Copy failed', ok ? 'success' : 'error'); };
+      gdPreload();
+      $('#bk-gd', root).onclick = async e => { const b = e.currentTarget; b.disabled = true; b.textContent = 'Saving to Google Drive…';
+        try { const f = await gdSaveBackup(text()); if (f){ markBackedUp(); toast(`Backup saved in Google Drive, in “${GD_FOLDER}”`, 'success'); } }
+        catch (er){ toast(er.message, 'error'); }
+        b.disabled = false; b.textContent = 'Save to Google Drive'; $('#bk-gd-note', root).innerHTML = bkDriveNote(); };
+      $('#bk-gd-open', root).onclick = async () => { try { const f = await gdOpenBackup(); if (!f) return; $('#bk-text', root).value = f.text; toast(`${f.name} is ready. Press Restore to use it.`, 'success'); } catch (er){ toast(er.message, 'error'); } };
       $('#bk-file', root).addEventListener('change', async e => { const f = e.target.files[0]; if (f) $('#bk-text', root).value = await readFileText(f); });
       const drawSnaps = async () => { const box = $('#snap-list', root); if (!box) return; const list = await snapList();
         box.innerHTML = list.length ? list.map(x => `<div class="flex items-center gap-2 flex-wrap"><span class="flex-1"><b>${esc(new Date(x.created).toLocaleString([], {weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit'}))}</b> <span class="help">${esc(x.label)} · ${x.questions} questions · ${x.tests} saved tests · ${fmtKB(x.size || 0)}</span></span><button class="btn sm" data-snap="${esc(x.key)}">Restore…</button></div>`).join('') : (DB.mode === 'idb' ? '<span class="help">No restore points yet.</span>' : '');
@@ -3341,7 +3353,7 @@ const HELP = {
     ['The week grid', 'One column per school day for the course you pick at the top. Type straight into the boxes; plans save as you go. A blank unit box carries over the unit from the day before.'],
     ['School calendar and kinds of days', 'Set up → School calendar sets the school year, days off and half days, and Set up → Kinds of days adds your own kinds, like lab or review. A day’s Kind of day marks it. Each day’s ⋯ menu pushes later plans forward a school day, pulls them back, copies the day or marks who was absent.'],
     ['Standards, practice and links', '+ Standards picks PA STEELS standards for a day (left blank, the unit’s standards show in gray). + Practice page hands out one of your practice pages, and + Link ties a bell ringer, game or test to the day so it shows on Home and in the class timer.'],
-    ['Files from Google Drive', 'Paste a Google Docs, Sheets, Slides or Drive link into any box and it shows as a named chip. + File under Resources and Homework adds one too. Right-click a chip to rename or remove it.'],
+    ['Files from Google Drive', 'Under Resources or Homework, + File → Choose from Google Drive adds files with their real names (connect Drive once, in one click). You can also paste or drag a Google Docs, Sheets, Slides or Drive link into any box, and it shows as a named chip. Right-click a chip to rename or remove it.'],
     ['Daily plans', 'A day’s Daily plan button opens that day in a daily template with numbered sections. Boxes it shares with the week grid stay in step, and Print daily plans prints one page per day.'],
     ['Unit view and copying', 'Unit view shows every day of a unit on one screen, with tests, days off and the topics your plans cover. Copy plans copies a week or a whole unit into another course or onto next year’s dates.'],
     ['Class timer', 'Class timer runs a day’s lesson structure (for example QOD 5 min, Notes 15 min) as a big countdown on the board, with each part’s bell ringer, board problem or slides one click away. Home → Start class opens it for today.'],
