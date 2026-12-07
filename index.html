@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-jsapLvb8PcYjhCo5ftdbjOB9pVXN7BT07Ny7khA4tUs=' 'sha256-Od8VMe8MYuNDN7oZGoU28elxXcCniVgzjkLmyAL7AxE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-jsapLvb8PcYjhCo5ftdbjOB9pVXN7BT07Ny7khA4tUs=' 'sha256-NvyKGErNpskgisFN89SFGx44CzHV/IQutlW+rFmKlhw=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -27954,6 +27954,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'A roomier study hub for students', x:'On a Chromebook or bigger screen, the study hub shows the day’s work on the left (plan, assigned sets, warm-up, open topics) and the study tools on the right, one line each under Practice and Look back, with a short This week card. In a calculation, the help steps, reading tools and worked solution sit beside the problem, so students never scroll away from the question to get help. Phones still get one column.'},
   {d:'2026-12-07', t:'A simpler Print', x:'In the Generator and the Library, Print opens one short dialog: pick all versions or just one, tick any mix of papers (exams, keys, answer sheets, rubrics, master key, solutions), and set double-sided. Your choices are remembered. Sharing and the answer key spreadsheet moved to the Share menu, and menus everywhere now show one line per item, with details when you point at one.'},
   {d:'2026-12-07', t:'Big picture problems stay with their headers', x:'When the first problem on a test, retake, key or rubric has a big picture and work boxes, it no longer jumps to page 2 and leaves the header alone on page 1. The question and picture print under the header, and the parts and their boxes continue on the next page.'},
   {d:'2026-12-07', t:'Built-in diagrams match their numbers', x:'Ramp pictures are drawn at the question’s angle, lens pictures are to scale with F and 2F marked, and spring pictures show the block pulled past equilibrium. In answer-key free body diagrams, forces that balance are drawn the same length and the bigger force is drawn longer. A flipped copy of a question keeps its graphs and bar charts the right way around.'},
@@ -28862,7 +28863,11 @@ function practiceRun(data, root, hooks){
   // an answer changed after its fingerprint was shown: the old one no longer matches
   function gFpStale(){ if (!cur || !cur.gfp || !G()) return; const a = gAnswer(); if (a === cur.gfp.a) return; cur.gfp = null; const o = $('.pr-gfpo'); if (o) o.innerHTML = 'Your answer changed. Show the fingerprint again.'; }
   const gMakeCode = () => ['ORBIT', 'COMET', 'PRISM', 'NOVA', 'QUARK', 'LASER', 'ATOM', 'VOLT', 'FORCE', 'WAVE', 'PULSE', 'PHOTON', 'VECTOR', 'TORQUE', 'MAGNET', 'ROCKET'][Math.floor(Math.random() * 16)] + '-' + (10 + Math.floor(Math.random() * 90));
-  const gJoinHTML = () => `<main class="pr-card"><form class="pr-name pr-gjoin" data-f="group"><label for="pr-gc"><b>Group code</b> <span class="pr-sm">Everyone in your group types the same code on their own device. You all get the same problems with the same numbers, in the same order, so you can work them out together and compare answers.</span></label><input class="pr-in pr-gin" id="pr-gc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="e.g. ORBIT-27" value="${esc(st.gshow || '')}"><div class="pr-gwho"><label for="pr-gsz">People in your group</label><select class="pr-gpick" id="pr-gsz">${[2, 3, 4].map(n => `<option value="${n}"${n === gSz() ? ' selected' : ''}>${n}</option>`).join('')}</select><label for="pr-gme">I am</label><select class="pr-gpick" id="pr-gme">${[1, 2, 3, 4].map(n => `<option value="${n}"${n === gMe() ? ' selected' : ''}>person ${n}</option>`).join('')}<option value="0"${gMe() ? '' : ' selected'}>We share this device</option></select></div><p class="pr-sm m0">Each problem gives everyone a role (reader, solver, checker), and the roles move on for the next one. Everyone picks the same group size and a different person number.</p><p class="pr-warn m0" id="pr-gerr" role="alert"></p><div class="pr-acts"><button class="pr-btn pr-go" type="submit">Join the group</button><button class="pr-btn" type="button" data-a="gnew">Make a new code</button></div>${A ? '<p class="pr-sm m0">Group problems are for studying together, so they don’t count toward your assignment. Switch back to <b>On my own</b> to work on it.</p>' : ''}</form></main>`;
+  // Joining a group: the code (with Make a new code right beside it), then two labeled choices side by side, then Join. Ids stay the same.
+  const gJoinHTML = () => `<main class="pr-card"><form class="pr-name pr-gjoin" data-f="group"><p class="m0">Everyone in your group gets the same problems with the same numbers, in the same order. Work them out together and compare answers.</p>
+    <div class="pr-gf"><label for="pr-gc"><b>Group code</b> <span class="pr-sm">Everyone types the same code on their own device.</span></label><div class="pr-gcrow"><input class="pr-in pr-gin" id="pr-gc" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="e.g. ORBIT-27" value="${esc(st.gshow || '')}"><button class="pr-btn" type="button" data-a="gnew">Make a new code</button></div></div>
+    <div class="pr-gwho"><div class="pr-gf"><label for="pr-gsz"><b>People in your group</b></label><select class="pr-in pr-gpick" id="pr-gsz">${[2, 3, 4].map(n => `<option value="${n}"${n === gSz() ? ' selected' : ''}>${n}</option>`).join('')}</select></div><div class="pr-gf"><label for="pr-gme"><b>Who are you?</b></label><select class="pr-in pr-gpick" id="pr-gme">${[1, 2, 3, 4].map(n => `<option value="${n}"${n === gMe() ? ' selected' : ''}>Person ${n}</option>`).join('')}<option value="0"${gMe() ? '' : ' selected'}>We share this device</option></select></div></div>
+    <p class="pr-sm m0">Each problem gives everyone a role (reader, solver, checker), and the roles move on for the next one. Everyone picks the same group size and a different person number.</p><p class="pr-warn m0" id="pr-gerr" role="alert"></p><div class="pr-acts"><button class="pr-btn pr-go" type="submit">Join the group</button></div>${A ? '<p class="pr-sm m0">Group problems are for studying together, so they don’t count toward your assignment. Switch back to <b>On my own</b> to work on it.</p>' : ''}</form></main>`;
   function gNavHTML(){
     const n = items.length, k = cur.gk, round = Math.floor(k / n), R = gRec();
     const opts = items.map((_, i) => { const kk = round * n + i, m = R.marks[kk]; return `<option value="${kk}"${kk === k ? ' selected' : ''}>${i + 1}${m === 'ok' ? ' ✓' : m === 'shown' ? ' (answer shown)' : ''}</option>`; }).join('');
@@ -29400,20 +29405,25 @@ function practiceRun(data, root, hooks){
     const canEx = O.example && !lad && !done && !cur.example && cur.tries >= (+O.exampleAfter || 2);
     const canReveal = !done && O.reveal !== 'never' && (!limited() ? cur.tries >= (+O.revealAfter || 3) : O.reveal === 'button' && cur.tries >= (+O.revealAfter || 3));
     const left = limited() ? Math.max(0, +O.attempts - cur.tries) : null;
-    root.innerHTML = header() + `<main class="pr-card">${G() ? gNavHTML() + gRolesHTML(cur.gk) : ''}${toolsHTML()}<div class="pr-topic">${HUB.noChips ? 'Review' : esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
+    // Wide screens (a Chromebook and up): the problem and its answer on the left, reading tools, help steps and looking back in a column on the right,
+    // so a student never scrolls away from the question to use help. Only calculations with help steps (pr-two) get the second column, for the whole problem,
+    // so the layout never jumps on Check. Other problems, and narrow screens: one column in the same order as always (CSS order puts the tools first).
+    root.innerHTML = header() + `<main class="pr-card pr-run${ldOK(it) ? ' pr-two' : ''}"><div class="pr-runl">${G() ? gNavHTML() + gRolesHTML(cur.gk) : ''}<div class="pr-topic">${HUB.noChips ? 'Review' : esc(cur.q.topic || 'General')}${limited() && !done ? `<span class="pr-att">${multiPart(it) && it.parts.length > 1 ? `${+O.attempts} attempt${+O.attempts === 1 ? '' : 's'} per part` : `${left} attempt${left === 1 ? '' : 's'} left`}</span>` : ''}</div>${paperOpen(cfg, 'pr-paper', null)}${questionHTML(it, cfg, 'exam')}</div>
       <form class="pr-form${done || cur.sa ? ' pr-locked' : ''}" autocomplete="off">${inputsHTML(it)}${done || cur.sa ? '' : `${HUB.sure && !cur.tries && !G() ? `<div class="pr-sure" role="group" aria-label="Before you check: how sure are you?"><span class="pr-sm">How sure are you?</span><button type="button" class="pr-chip" data-a="sure" data-v="y" aria-pressed="${cur.sure === 'y'}">Sure</button><button type="button" class="pr-chip" data-a="sure" data-v="n" aria-pressed="${cur.sure === 'n'}">Not sure</button></div>` : ''}${G() ? gFpBox() : ''}<div class="pr-acts"><button class="pr-btn pr-go" type="submit">${multiPart(it) && it.parts.length > 1 ? 'Check all parts' : 'Check'}</button>${canHint ? '<button class="pr-btn" type="button" data-a="hint">Show a hint</button>' : ''}</div>`}</form>
       ${sketchHTML()}
-      ${pgVideoRowHTML(vidsOf(cur.q, 'q'), done ? 'Videos' : 'Stuck? Watch')}
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
-      ${wwHTML()}${cur.solved ? seHTML() : ''}${lad ? ldHTML() : ''}
+      ${wwHTML()}
+      <div class="pr-acts pr-endacts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</div>
+      <aside class="pr-runr" aria-label="Tools and help">${toolsHTML()}
+      ${pgVideoRowHTML(vidsOf(cur.q, 'q'), done ? 'Videos' : 'Stuck? Watch')}
+      ${cur.solved ? seHTML() : ''}${lad ? ldHTML() : ''}
       ${cur.shown ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}
       ${cur.solved && !cur.shown ? `<div class="pr-acts pr-solx"><button type="button" class="pr-btn" data-a="solx" aria-expanded="${!!cur.solx}">${cur.solx ? 'Hide the steps' : 'Compare with the step-by-step solution'}</button></div>${cur.solx ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}` : ''}
       ${done ? pgVideoRowHTML(vidsOf(cur.q, 'sol'), 'Watch the solution') : ''}
       ${done ? mkHTML() : ''}
       ${done ? rateHTML() : ''}
-      ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}
-      <div class="pr-acts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</main>
+      ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}</aside></main>
       ${foot()}`;
     restore(); skDraw(); if (G() && cur.gfp && !done) gFpStale();
   }
@@ -29860,7 +29870,8 @@ function classRun(m, root){
   const head = (sub2) => `<header class="pr-head hb-head"><div class="pr-hrow"><h1>${esc(m.title || 'Physics study hub')}</h1>${H.per && PERS.includes(H.per) ? `<span class="pr-who">${esc(perLabel(H.per))}${REP && H.name ? ' · ' + esc(H.name) : ''}</span>` : ''}</div>${m.cn ? `<div class="pr-sm">${esc(m.cn)}</div>` : ''}${sub2 || ''}</header>`;
   const pvBar = () => PV ? '<div class="hb-pv" role="note"><b>Preview.</b> This is what students see. Your clicks here are saved only in this browser, apart from students’ progress.</div>' : '';
   const foot = () => `<footer class="pr-foot pr-sm hb-foot"><div><button class="pr-link" data-h="savefile">Save my progress to a file</button> <button class="pr-link" data-h="loadfile">Load a progress file</button><input type="file" class="hb-file" hidden></div><div>Progress saves on this device. To use another device, save a file (you can keep it in Google Drive) and load it there.</div><div class="hb-priv">${esc(privacy())}</div><div class="pr-made"><span>EZA Physics</span></div></footer>`;
-  const back = label => `<div><button type="button" class="pr-btn pr-hubback" data-h="hub">← ${esc(label || 'Back to hub')}</button></div>`;
+  // Every page under the hub starts the same way: Back on the left, the hub's name small beside it (one row, so the page itself starts high)
+  const subHead = () => `<header class="pr-head hb-head hb-subtop"><div class="hb-subrow"><button type="button" class="pr-btn pr-hubback" data-h="hub">← Back to hub</button><span class="pr-sm hb-subname">${esc(m.title || 'Physics study hub')}${m.cn ? ' · ' + esc(m.cn) : ''}${H.per && PERS.includes(H.per) ? ' · ' + esc(perLabel(H.per)) : ''}</span></div></header>`;
   const bar = (n, of) => `<span class="hb-bar" role="img" aria-label="${n} of ${of} done"><span style="width:${of ? Math.round(n / of * 100) : 0}%"></span></span>`;
   // ---- First visit: period, and name only when the teacher's sheet gets progress ----
   function firstHTML(){
@@ -29913,7 +29924,7 @@ function classRun(m, root){
     if (!h.pt && h.tested >= 5 && units.some(ptCan)) tips.push('Before your test, take a practice test and guess your score first.');
     if (h.pt && h.pt.off[h.pt.off.length - 1] >= 2) tips.push('Your practice test guess was off by 2 or more. Before the next one, look at which problems you missed and why.');
     return `<section class="pr-card hb-habits" aria-labelledby="hb-hh"><h2 class="hb-h2" id="hb-hh">Your study habits this week</h2>
-      <p class="pr-sm m0 hb-myl"><b>My habits:</b> <span data-hb="ms">${msGot()}</span> of ${MS.length} built. <button type="button" class="pr-link" data-h="myhabits">See them</button></p>
+      ${full ? '' : `<p class="pr-sm m0 hb-myl"><b>My habits:</b> <span data-hb="ms">${msGot()}</span> of ${MS.length} built. <button type="button" class="pr-link" data-h="myhabits">See them</button></p>`}
       <div class="hb-days" role="img" aria-label="Studied on ${plural(h.nDays, 'day')} of the last 7">${h.days.map(d => `<span class="hb-day${d.on ? ' on' : ''}" title="${esc(d.d.toLocaleDateString(undefined, {weekday:'long'}))}">${esc(d.d.toLocaleDateString(undefined, {weekday:'narrow'}))}</span>`).join('')}<span class="pr-sm"><b class="hb-n" data-hb="days">${h.nDays}</b> of 7 days</span></div>
       <ul class="hb-list">
         <li><b>Testing yourself:</b> you worked <b data-hb="tested">${h.tested}</b> problem${h.tested === 1 ? '' : 's'} yourself and got <b data-hb="right">${h.right}</b> right${h.read ? `. You pressed “Show the answer” <b data-hb="read">${h.read}</b> time${h.read === 1 ? '' : 's'}` : ''}.${h.tested > h.right ? ' Misses count too: trying is how you learn.' : ''}</li>
@@ -29927,6 +29938,15 @@ function classRun(m, root){
       </ul>
       ${tips.length ? `<p class="pr-sm m0"><b>Next week:</b> ${esc(tips.slice(0, full ? 4 : 2).join(' '))}</p>` : h.nDays ? '<p class="pr-sm m0">Great habits. Keep it up.</p>' : '<p class="pr-sm m0">Nothing yet this week. A warm-up takes 2 minutes.</p>'}
       <p class="pr-sm m0">Only you see this. It’s worked out on this device.</p></section>`;
+  }
+  // ---- This week, on the hub's side rail: the days studied, two numbers and the one tip that matters most. The whole list is on My habits. ----
+  function weekHTML(){
+    const h = habits(), tip = h.rv.due ? `Do your Review today (${h.rv.due}). A few minutes on the right day beats a long cram.` : h.nDays < 3 ? 'Short sessions on 3 or more days beat one long one.' : h.topics && h.spaced < h.topics ? 'Come back to a topic on another day.' : h.read && h.read * 2 >= h.tested ? 'Before you press Show the answer, take a hint or try once more.' : '';
+    return `<section class="pr-card hb-week" aria-labelledby="hb-wkh"><h2 class="hb-sh" id="hb-wkh">This week</h2>
+      <div class="hb-days" role="img" aria-label="Studied on ${plural(h.nDays, 'day')} of the last 7">${h.days.map(d => `<span class="hb-day${d.on ? ' on' : ''}" title="${esc(d.d.toLocaleDateString(undefined, {weekday:'long'}))}">${esc(d.d.toLocaleDateString(undefined, {weekday:'narrow'}))}</span>`).join('')}</div>
+      <p class="pr-sm m0"><b class="hb-n" data-hb="days">${h.nDays}</b> of 7 days · <b data-hb="tested">${h.tested}</b> problem${h.tested === 1 ? '' : 's'} tried · <b data-hb="right">${h.right}</b> right</p>
+      ${tip ? `<p class="pr-sm m0 hb-why"><b>Next:</b> ${esc(tip)}</p>` : h.nDays ? '<p class="pr-sm m0">Great habits. Keep it up.</p>' : '<p class="pr-sm m0">Nothing yet this week. A warm-up takes 2 minutes.</p>'}
+      <button type="button" class="pr-btn hb-wkb" data-h="habits">See all my study habits</button></section>`;
   }
   // ---- Review today tile: the count due, or a quiet "All caught up" ----
   function rvTile(){
@@ -29945,7 +29965,7 @@ function classRun(m, root){
       return `<li class="hb-ms" data-q="${esc(x.q)}"><span class="hb-tn"><b>${esc(q.title || 'Problem')}</b><small>${x.r === 'h' ? 'Right after help' : x.r === 'r' ? 'Right on a later try' : x.r === 'n' ? 'Marked “not yet”' : 'Missed'} ${esc(when)}${x.n > 1 ? ` · ${x.n} times` : ''}${K ? ` · ${esc(K[1].toLowerCase())}${x.kg ? ' (guess)' : ''}` : ''}</small></span>${st2}${op ? `<button type="button" class="pr-btn" data-h="one" data-q="${esc(x.q)}">Try it with new numbers</button>` : '<span class="pr-sm">Topic not open</span>'}</li>`; };
     const groups = units.map(u => ({u, ts:u.topics.map(t => ({t, xs:L.filter(x => (x.t || topicOfQ(x.q)) === t.code).sort((a, b) => (b.m || 0) - (a.m || 0))})).filter(g => g.xs.length)})).filter(g => g.ts.length);
     const loose = L.filter(x => !allT.some(t => t.code === (x.t || topicOfQ(x.q))));
-    return pvBar() + head(back()) + `<main class="pr-card"><h2 class="hb-h2">My missed list</h2>
+    return pvBar() + subHead() + `<main class="pr-card"><h2 class="hb-h2">My missed list</h2>
       <p class="m0">Every problem you missed, got right only after help, or marked “not yet” on a study guide. Each one comes back in <b>Review today</b> with new numbers 1, 3, 7 and 14 days later. Right on the first try, with no help, moves it to the next step; a miss starts it over. After the 14-day one, it’s learned.</p>
       ${T.n ? `<div class="hb-mkt"><p class="m0">${T.top ? `<b>${esc(T.line)}</b> ${esc(MK_TIP[T.top])}` : `<b>What went wrong so far.</b> Keep naming it, and a pattern will show what to work on.`}</p><ul class="hb-mkl">${MK_TYPES.filter(([k]) => T.c[k]).map(([k, l]) => `<li><span>${esc(l)}</span><b>${T.c[k]}</b></li>`).join('')}</ul></div>` : ''}
       ${groups.length || loose.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${g.ts.map(x => `<h4 class="hb-th4">${esc(x.t.name)}</h4><ul class="hb-msl">${x.xs.map(row).join('')}</ul>`).join('')}</div>`).join('') + (loose.length ? `<ul class="hb-msl">${loose.map(row).join('')}</ul>` : '') : '<p class="m0">Nothing here yet. When you miss a problem, it shows up here so you can learn from it.</p>'}
@@ -30005,10 +30025,10 @@ function classRun(m, root){
   }
   function asCertHTML(){
     const a = AS.find(x => x.id === asSel), R = a && H.ac[a.id]; if (!R) return hubHTML();
-    if (!R.n) return pvBar() + head(back()) + `<main class="pr-card"><form class="pr-name" data-f="asname"><h2 class="hb-h2">You finished “${esc(a.name)}”</h2><label for="hb-cn"><b>Your name for your work report</b> <span class="pr-sm">First name and last initial, like Maya R. It is printed on the report and stays on this device. Check it: it can’t be changed later.</span></label><input class="pr-in" id="hb-cn" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(H.name || '')}"><p class="pr-warn m0" id="hb-cnerr" role="alert"></p><div class="pr-acts"><button class="pr-btn pr-go" type="submit">Make my work report</button></div></form></main>` + foot();
+    if (!R.n) return pvBar() + subHead() + `<main class="pr-card"><form class="pr-name" data-f="asname"><h2 class="hb-h2">You finished “${esc(a.name)}”</h2><label for="hb-cn"><b>Your name for your work report</b> <span class="pr-sm">First name and last initial, like Maya R. It is printed on the report and stays on this device. Check it: it can’t be changed later.</span></label><input class="pr-in" id="hb-cn" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(H.name || '')}"><p class="pr-warn m0" id="hb-cnerr" role="alert"></p><div class="pr-acts"><button class="pr-btn pr-go" type="submit">Make my work report</button></div></form></main>` + foot();
     const rd = asRpt(a, R), code = rd.code, pp = PERS.length ? R.p || H.per || '' : '', late = asLate(a, R.d, R.p), day = new Date(R.d).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'});
     const txt = `${rd.name} finished “${a.name}”${m.cn ? ` (${m.cn}${pp ? ', ' + perLabel(pp) : ''})` : ''} on ${day}${late ? ', after the due date' : ''}. Report code: ${code}`;
-    return pvBar() + head(back()) + `<main class="pr-card hb-cert"><h2 class="hb-h2">Assignment complete</h2><p class="m0">Nice work, ${esc(rd.name.replace(/\.$/, ''))}. Print your work report or save it as a PDF, and turn it in on Google Classroom.</p>
+    return pvBar() + subHead() + `<main class="pr-card hb-cert"><h2 class="hb-h2">Assignment complete</h2><p class="m0">Nice work, ${esc(rd.name.replace(/\.$/, ''))}. Print your work report or save it as a PDF, and turn it in on Google Classroom.</p>
       <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="asprint">Print or save as PDF</button><button type="button" class="pr-btn" data-h="ascopy">Copy the code for Google Classroom</button><span class="pr-sm" id="hb-cpd" role="status"></span></div>
       <ol class="pr-steps"><li>Click <b>Print or save as PDF</b>. To get a file, pick <b>Save as PDF</b> as the printer.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b> › <b>File</b>, and pick the PDF. You can also paste the code in a private comment.</li><li>Click <b>Turn in</b>.</li></ol>
       <label class="pr-sm" for="hb-ctxt">The code to paste</label><textarea class="pr-in hb-ctxt" id="hb-ctxt" readonly rows="3">${esc(txt)}</textarea>
@@ -30029,19 +30049,25 @@ function classRun(m, root){
   // ---- Hub home ----
   function hubHTML(){
     const D = doneIds(), ot = openT(), last = H.last && tByCode(H.last), cont = last && isOpen(last) ? last : null;
-    const tile = (h, ic, title, sub2, extra = '') => `<button type="button" class="hb-tile" data-h="${h}"${extra}><span class="hb-ic" aria-hidden="true">${ic}</span><span><b>${title}</b><small>${sub2}</small></span></button>`;
+    // the side rail: one line per tool (a short note under it), grouped under headings, so each is easy to find
+    const tile = (h, ic, title, sub2, extra = '') => `<button type="button" class="hb-tile hb-row" data-h="${h}"${extra}><span class="hb-ic" aria-hidden="true">${ic}</span><span><b>${title}</b><small>${sub2}</small></span></button>`;
     const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     const groups = units.map(u => ({u, ts:u.topics.filter(isOpen)})).filter(x => x.ts.length);
-    return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? `<div class="pr-sm"><button class="pr-link" data-h="per">${PERS.includes(H.per) ? 'Change my period' : 'Pick my period for due dates'}</button></div>` : '') + msNewHTML() + plHTML() + foHTML() + asCardHTML() + warm
-      + `<nav class="hb-tiles" aria-label="Study tools">${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems for everyone, with roles') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
-      + `<section class="pr-card" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${unitTools(g.u, units.indexOf(g.u))}${g.ts.map(topicRow).join('')}</div>`).join('') + (groups.some(g => ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`
-      + habitsHTML(false) + foot();
+    const per = PERS.length && !PV ? `<button type="button" class="pr-chip hb-perb" data-h="per" aria-label="${PERS.includes(H.per) ? esc(perLabel(H.per)) + '. Change my period' : 'Pick my period for due dates'}">${PERS.includes(H.per) ? esc(perLabel(H.per)) + ' <span class="pr-sm">· Change</span>' : 'Pick my period'}</button>` : '';
+    const top = `<header class="pr-head hb-head hb-top"><div class="hb-toprow"><div><h1>${esc(m.title || 'Physics study hub')}</h1>${m.cn ? `<div class="pr-sm">${esc(m.cn)}</div>` : ''}</div>${per}</div></header>`;
+    const topics = `<section class="pr-card hb-topics" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${unitTools(g.u, units.indexOf(g.u))}${g.ts.map(topicRow).join('')}</div>`).join('') + (groups.some(g => ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`;
+    const side = `<aside class="hb-side" aria-label="Study tools">
+      <nav class="pr-card hb-tools" aria-labelledby="hb-tph"><h2 class="hb-sh" id="hb-tph">Practice</h2>${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'All your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems, with roles') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}
+        <h2 class="hb-sh">Look back</h2>${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('myhabits', '✓', 'My habits', `${msGot()} of ${MS.length} built`)}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>
+      ${weekHTML()}</aside>`;
+    return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + top
+      + `<div class="hb-layout"><div class="hb-main">${msNewHTML() + plHTML() + foHTML() + asCardHTML() + warm + topics}</div>${side}</div>` + foot();
   }
   // ---- My progress: every topic, open or not ----
   function progressHTML(){
     const D = doneIds();
-    return pvBar() + head(back()) + `<main class="pr-card"><h2 class="hb-h2">My progress</h2>
+    return pvBar() + subHead() + `<main class="pr-card"><h2 class="hb-h2">My progress</h2>
       <div class="hb-legend">${Object.keys(ST_LABEL).map(k => `<span class="hb-st st-${k}">${ST_LABEL[k]}</span>`).join('')}</div>
       ${units.map(u => `<div class="hb-unit"><h3 class="hb-uh">${esc(u.name)}</h3><div class="hb-grid">${u.topics.map(t => { const s = tStatus(t), op = isOpen(t), n = tDone(t, D); return `<${op ? 'button type="button" data-h="topic" data-t="' + esc(t.code) + '"' : 'div'} class="hb-cell st-${s}${op ? '' : ' closed'}"><b>${esc(t.name)}</b><small>${ST_LABEL[s]} · ${n} of ${t.qs.length} done${op ? '' : ' · not open'}</small></${op ? 'button' : 'div'}>`; }).join('')}</div></div>`).join('') || '<p class="m0">No topics yet.</p>'}
       <p class="pr-sm m0"><b>How it decides.</b> Solid: you got 3 different problems right on the first try, and your last one was right. Needs review: you missed 2 of your last 3, or it has been more than a week. Practicing: anything in between.</p></main>` + foot();
@@ -30061,7 +30087,7 @@ function classRun(m, root){
     ['Take a practice test', 'A few days before the test, take a practice test with no notes and no help. Testing yourself beats rereading, and it shows what to study next.', 'topics', 'Find a practice test'],
     ['Guess your score, then check', 'Before a practice test, guess how many you’ll get right. If you guessed too high, you need more practice than it feels like. Close guesses mean you know what you know.', 'topics', 'Find a practice test']];
   function howtoHTML(){
-    return pvBar() + head(back()) + `<main class="pr-card"><h2 class="hb-h2">How to study</h2><p class="m0">These habits are backed by research on how people learn. Try one today. <button type="button" class="pr-link" data-h="myhabits">See the habits you’ve built</button></p>
+    return pvBar() + subHead() + `<main class="pr-card"><h2 class="hb-h2">How to study</h2><p class="m0">These habits are backed by research on how people learn. Try one today. <button type="button" class="pr-link" data-h="myhabits">See the habits you’ve built</button></p>
       <ol class="hb-tips">${TIPS.map(([t, d, h, l]) => `<li><b>${esc(t)}</b><span>${esc(d)}</span><button type="button" class="pr-btn" data-h="${h}">${esc(l)} →</button></li>`).join('')}</ol></main>` + foot();
   }
   function closedHTML(){
@@ -30222,7 +30248,7 @@ function classRun(m, root){
   // ---- Practice test: the start page (why, the prediction, the timer) ----
   function ptIntroHTML(){
     const u = unitAt(ptU), last = ptLast(u), cur0 = ptGet(u.name), mins = ptMin(u);
-    return pvBar() + head(back()) + `<main class="pr-card hb-pt"><h2 class="hb-h2">Practice test: ${esc(u.name)}</h2>
+    return pvBar() + subHead() + `<main class="pr-card hb-pt"><h2 class="hb-h2">Practice test: ${esc(u.name)}</h2>
       <p class="m0">Like the real test: <b>5 problems</b> (2 mild, 2 medium, 1 spicy) from your open ${esc(u.name)} topics, with new numbers. No hints, no help steps, and nothing is checked until you hand it in.</p>
       <p class="pr-sm m0 hb-why"><b>Why?</b> Testing yourself beats rereading. It shows what you really know, so you study the right things.</p>
       ${cur0 ? `<div class="pr-hint" role="status"><b>You have a practice test in progress.</b> <button type="button" class="pr-btn pr-go" data-h="ptresume">Go back to it</button></div>` : ''}
@@ -30272,7 +30298,7 @@ function classRun(m, root){
   function ptResHTML(){
     const R = H.pt[ptRes]; if (!R) return hubHTML();
     const miss = R.q.filter(x => x.r !== 'f').length, used = Math.round(R.sec / 60);
-    return pvBar() + head(back()) + `<main class="pr-card hb-pt"><h2 class="hb-h2">Practice test: ${esc(R.u)}</h2>
+    return pvBar() + subHead() + `<main class="pr-card hb-pt"><h2 class="hb-h2">Practice test: ${esc(R.u)}</h2>
       <div class="hb-cal" role="group" aria-label="Your guess and your score"><div><small>You guessed</small><b data-pt="pred">${R.p}</b></div><div><small>You got</small><b data-pt="score">${R.s} of ${R.n}</b></div></div>
       <p class="m0 hb-calline" data-pt="cal"><b>${esc(calLine(R.p, R.s))}</b>${H.pt.length > 1 ? ' ' + esc(calTrend()) : ''}</p>
       <p class="pr-sm m0">${used ? `You took ${plural(used, 'minute')}${R.tm ? ` of ${R.tm}${R.late ? ', past the time' : ''}${R.off ? ' (you turned the timer off)' : ''}` : ''}.` : ''}${R.lv ? ' You left the test partway. If you looked anything up, the real test may go differently.' : ''} ${miss ? `${plural(miss, 'problem')} you missed ${miss === 1 ? 'is' : 'are'} on <button type="button" class="pr-link" data-h="missed">My missed list</button> and will come back in Review today with new numbers.` : 'All right. Nice work.'} This is practice: it doesn’t go to your teacher.</p>
@@ -30305,7 +30331,7 @@ function classRun(m, root){
       const st2 = !a ? 'Not tried yet' : a.r === 'f' ? 'Right on the first try' : a.r === 'r' ? 'Right after another try or help' : 'Missed last time';
       return `<li class="hb-sgi" data-q="${esc(x.q.id)}"><span class="hb-tn"><b>${num}. ${esc(x.q.title || 'Problem')}</b><small>${t ? esc(t.name) + ' · ' : ''}${st2}${v === 'y' && a && a.r === 's' ? ' · <b class="tx-warn">You marked this, but you missed it last time.</b>' : ''}</small></span>
         <span class="hb-sga"><button type="button" class="pr-btn" data-h="sgtry" data-q="${esc(x.q.id)}">Try it</button><span class="pr-chips" role="group" aria-label="Can you do problem ${num}?"><button type="button" class="pr-chip" data-h="sgmark" data-v="y" data-q="${esc(x.q.id)}" aria-pressed="${v === 'y'}">I can do this</button><button type="button" class="pr-chip" data-h="sgmark" data-v="n" data-q="${esc(x.q.id)}" aria-pressed="${v === 'n'}">Not yet</button></span></span></li>`; };
-    return pvBar() + head(back()) + `<main class="pr-card hb-sg"><h2 class="hb-h2">${esc(G.title)}</h2>
+    return pvBar() + subHead() + `<main class="pr-card hb-sg"><h2 class="hb-h2">${esc(G.title)}</h2>
       <p class="m0">${G.mine ? 'Your teacher’s study guide, online.' : `Made from your open ${esc(u.name)} topics.`} Try each problem with new numbers (help steps are there if you need them). Then be honest: <b>I can do this</b>, or <b>Not yet</b>. “Not yet” problems come back in Review today.</p>
       <p class="pr-sm m0" data-sg="sum"><b>${y}</b> of ${all.length} marked “I can do this” · <b>${n}</b> not yet</p>
       ${G.secs.map(s => `<h3 class="hb-uh">${LEVEL_ICON_TXT(s.h)}${HEAT_L[s.h]}${s.k && s.k < s.list.length ? ` (Choose ${s.k})` : ''}</h3>${s.k && s.k < s.list.length ? `<p class="pr-sm m0">Do any ${s.k} of these ${s.list.length}.</p>` : ''}<ul class="hb-msl">${s.list.map(row).join('')}</ul>`).join('')}
@@ -30431,8 +30457,8 @@ function classRun(m, root){
       return `<section class="pr-card hb-plan" aria-labelledby="hb-plh"><h2 class="hb-h2" id="hb-plh">Plan this session</h2>
         ${R ? `<p class="m0 hb-said">Last time you said: <b>“${esc(R.t || R.nl)}”</b></p>` : ''}
         <fieldset class="hb-fs"><legend><b>What will you work on?</b></legend><div class="pr-chips" data-g="plf">${F.concat([{k:'own', l:'Something else'}]).map(x => `<button type="button" class="pr-chip" data-h="plf" data-v="${esc(x.k)}" aria-pressed="${plF === x.k}">${esc(x.l)}${x.s ? ` <span class="pr-sm">· ${esc(x.s)}</span>` : ''}</button>`).join('')}</div></fieldset>
-        <fieldset class="hb-fs"><legend><b>For how long?</b></legend><div class="pr-chips" data-g="plm">${PL_MIN.map(n => `<button type="button" class="pr-chip" data-h="plm" data-v="${n}" aria-pressed="${plM === n}">${n} min</button>`).join('')}</div></fieldset>
-        <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="plgo">Start</button><button type="button" class="pr-btn" data-h="plskip">Skip</button></div>
+        <div class="hb-plrow"><fieldset class="hb-fs"><legend><b>For how long?</b></legend><div class="pr-chips" data-g="plm">${PL_MIN.map(n => `<button type="button" class="pr-chip" data-h="plm" data-v="${n}" aria-pressed="${plM === n}">${n} min</button>`).join('')}</div></fieldset>
+        <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="plgo">Start</button><button type="button" class="pr-btn" data-h="plskip">Skip</button></div></div>
         <p class="pr-sm m0">A 10-second plan helps you use your time well. <button type="button" class="pr-link" data-h="ploff">Don’t ask me at the start</button></p></section>`;
     }
     const E = st.E;
@@ -30483,7 +30509,7 @@ function classRun(m, root){
     const got = MS.filter(([k]) => +H.ms[k] > 0).sort((a, b) => H.ms[a[0]] - H.ms[b[0]]), todo = MS.filter(([k]) => !(+H.ms[k] > 0));
     const S = H.pl.filter(E => E && (E.f || E.rf)).slice(-5).reverse();
     const row = E => `<li class="hb-hab"><span class="hb-tn"><b>${esc(dshow(dnum(E.d)))}: ${E.f ? `planned ${esc(/^(rv|mix|own|mk:)/.test(E.f) ? low1(E.fl || plLabel(E.f)) : E.fl || plLabel(E.f))}, ${plMin(E.m)} min` : 'no plan'}</b><small>${E.rf && E.rf.o ? esc(plOL(E, E.rf.o)) + '.' : E.c ? 'No look back.' : 'In progress.'}${E.rf && (E.rf.t || E.rf.nl) ? ` Next time: “${esc(E.rf.t || E.rf.nl)}”` : ''}</small></span></li>`;
-    return pvBar() + head(back()) + `<main class="pr-card hb-myh"><h2 class="hb-h2">My habits</h2>
+    return pvBar() + subHead() + habitsHTML(true) + `<main class="pr-card hb-myh"><h2 class="hb-h2">Habits I’ve built</h2>
       <p class="m0">Habits you’ve built, not scores. Each one is a way of studying that works. Only you see this page.</p>
       ${got.length ? `<ul class="hb-msl">${got.map(([k, t, w]) => `<li class="hb-hab on" data-ms="${k}"><span class="hb-ic" aria-hidden="true">✓</span><span class="hb-tn"><b>${esc(t)}</b><small>${esc(w)} · ${esc(dshow(dnum(H.ms[k])))}</small></span></li>`).join('')}</ul>` : '<p class="m0">None yet. They come from how you study, like coming back to a topic on another day.</p>'}
       ${todo.length ? `<h3 class="hb-uh">Still ahead</h3><ul class="hb-msl">${todo.map(([k, t, w, how]) => `<li class="hb-hab" data-ms0="${k}"><span class="hb-ic" aria-hidden="true">○</span><span class="hb-tn"><b>${esc(t)}</b><small>${esc(how)} ${esc(w)}</small></span></li>`).join('')}</ul>` : ''}
@@ -30765,7 +30791,8 @@ function classRun(m, root){
     else if (h === 'sgtry') practice('sgq', b.dataset.q);
     else if (h === 'sgmark') sgMark(b.dataset.q, b.dataset.v);
     else if (h === 'progress' || h === 'howto' || h === 'missed'){ view = h; render(); window.scrollTo(0, 0); const t = $('.hb-h2', root); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
-    else if (h === 'habits' || h === 'topics'){ view = h; render(); }
+    else if (h === 'habits'){ msFresh = []; view = 'myhabits'; render(); window.scrollTo(0, 0); const t = $('#hb-hh'); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
+    else if (h === 'topics'){ view = h; render(); }
     else if (h === 'per'){ fresh(); logPer(H.per); save(); perAsk = true; render(); const c = $('.pr-chip[aria-pressed=true]') || $('.pr-chip'); if (c) c.focus(); }
     else if (h === 'perno'){ fresh(); perAsk = false; render(); }
     else if (h === 'savefile') saveFile();
@@ -30825,6 +30852,11 @@ const PRACTICE_CSS = `body.pr-body{margin:0;background:#f4f6fb;font-family:Inter
 html:has(> body.pr-body){height:auto!important;overflow-y:auto!important}
 body.pr-body{display:block!important;height:auto!important;min-height:100vh;min-height:100dvh;overflow:visible!important}
 #pr-root{max-width:860px;margin:0 auto;padding:16px}
+/* The root is a size container: wide layouts follow the page's own width (it can sit in a narrower frame than the screen) */
+#pr-root{container-type:inline-size}#pr-root:has(.pr-two){max-width:1180px}
+/* A problem: one column on narrow screens (reading tools first, Next/Skip last). From 940px wide: the problem on the left, tools, help and looking back on the right. */
+.pr-runl,.pr-runr{display:contents}.pr-run .pr-tools{order:-1}.pr-run .pr-endacts,.pr-run .pr-flagrow{order:2}
+@container (min-width:940px){.pr-two{grid-template-columns:minmax(0,1fr) 340px;align-items:start;column-gap:22px}.pr-two>.pr-runl,.pr-two>.pr-runr{display:grid;gap:14px;min-width:0;align-content:start}.pr-two>.pr-runl{grid-column:1;grid-row:1}.pr-two>.pr-runr{grid-column:2;grid-row:1;border-left:1px solid #e3e8f2;padding-left:20px}.pr-two .pr-tools{justify-content:flex-start;margin:0}.pr-two .pr-tools,.pr-two .pr-endacts,.pr-two .pr-flagrow{order:0}.pr-two .pr-ld{margin:0}}
 .pr-head{display:grid;gap:12px;margin-bottom:14px}.pr-head h1{font-size:22px;margin:0 0 6px}
 .pr-prog{height:10px;background:#e3e8f2;border-radius:99px;overflow:hidden;max-width:420px}.pr-prog span{display:block;height:100%;background:#2f9e5b}
 .pr-sm{font-size:13px;color:#5b6475}
@@ -30897,7 +30929,7 @@ ${PG_RPT_CSS}
 .pr-gnav{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding-bottom:12px;border-bottom:1px solid #e6eaf2}.pr-gsel{justify-self:center;flex-wrap:wrap;justify-content:center}
 .pr-gnav .pr-btn{padding:8px 14px}.pr-gnav .pr-btn:disabled{opacity:.45;cursor:default}
 .pr-gsel{font:600 15px Inter,system-ui,sans-serif;display:inline-flex;align-items:center;gap:8px}
-.pr-gwho{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:10px 0 4px}.pr-gwho label{font-weight:600}.pr-gpick{font:inherit;min-height:44px;padding:6px 10px;border:1px solid #c9d1e0;border-radius:10px;background:#fff;color:inherit}
+.pr-gjoin{max-width:560px}.pr-gf{display:grid;gap:6px;min-width:0}.pr-gcrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pr-gcrow .pr-gin{flex:1 1 200px;min-width:0}.pr-gwho{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.pr-gwho .pr-gpick{width:100%}.pr-gpick{font:inherit;min-height:44px;padding:6px 10px;border:1px solid #c9d1e0;border-radius:10px;background:#fff;color:inherit}
 .pr-groles{margin:12px 0 4px;padding:10px 14px;border:1px solid #dbe3f4;border-left:4px solid #3f5fd0;border-radius:10px;background:#f6f8ff;display:grid;gap:4px}.pr-grl{margin:4px 0;padding-left:20px;display:grid;gap:4px}
 .pr-gfp{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:10px 0;padding:10px 12px;border:1px dashed #b9c4dc;border-radius:10px}.pr-gfp p{flex-basis:100%}.pr-gfpo{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
 .pr-fp{display:inline-flex;gap:6px;font-size:28px;line-height:1;padding:4px 10px;background:#fff;border:1px solid #d5dbe8;border-radius:10px}
@@ -31059,7 +31091,22 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-fcb{min-width:44px;min-height:44px;border:0;border-left:1px solid #dfe5ef;background:none;cursor:pointer;font:600 13px Inter,system-ui,sans-serif;color:#1f3fb0}.hb-fcb:hover,.hb-fcopen:hover{background:#f3f6fc}
 .hb-fcopen:focus-visible,.hb-fcb:focus-visible,.hb-fcx:focus-visible{outline:3px solid #b9cbff;outline-offset:-3px}
 .hb-fcdot{width:10px;height:10px;border-radius:50%;background:#d4502a}.ph-break .hb-fcdot{background:#2f9e5b}.ph-break .hb-fcpill{border-color:#cde9d6}
-.hb-fcwk{line-height:1.45}`;
+.hb-fcwk{line-height:1.45}
+/* Hub home: the day's work on the left, the study tools in a side rail (one line each, under headings). One column on narrow screens, tools before the topic list. */
+.hb-toprow{display:flex;justify-content:space-between;align-items:flex-start;gap:10px 16px;flex-wrap:wrap}.hb-top h1{margin:0 0 2px}.hb-perb{min-height:40px;flex:none}
+.hb-subtop{margin-bottom:12px}.hb-subrow{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}.hb-subname{min-width:0}
+.hb-layout{display:grid;gap:14px}.hb-main{display:contents}.hb-main>.pr-card{margin:0}.hb-topics{order:2}.hb-side{order:1;display:grid;gap:14px;align-content:start;min-width:0}
+.hb-tools{display:grid;gap:2px;padding:10px}.hb-sh{font:700 12px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475;margin:10px 8px 4px}.hb-tools .hb-sh:first-child{margin-top:4px}
+.hb-row{min-height:50px;padding:7px 10px;border-color:transparent;box-shadow:none;border-radius:10px;gap:10px}.hb-row:hover{background:#f3f6fc;border-color:#dfe5ef}.hb-row>span:last-child{min-width:0}
+.hb-row small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hb-row .hb-ic{width:30px;height:30px}
+.hb-tools .hb-rvt{border-color:#b9cbff;background:#f6f9ff}.hb-tools .hb-quiet{border-color:transparent;background:none}
+.hb-week{gap:8px;padding:14px}.hb-week .hb-sh{margin:0}.hb-week .hb-days{gap:5px}.hb-wkb{justify-self:start;padding:7px 12px;font-size:14px}
+@media (max-width:560px){.hb-tile.hb-row{flex-direction:row;align-items:center;gap:10px}}
+.hb-plrow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 28px}.hb-plrow .pr-acts{margin:0}
+.hb-subtop+.hb-habits{margin-top:0}.hb-habits+.hb-myh{margin-top:14px}
+#pr-root:has(>.hb-layout){max-width:1180px}
+@container (min-width:600px) and (max-width:939px){.hb-tools{grid-template-columns:1fr 1fr;column-gap:6px}.hb-tools .hb-sh{grid-column:1/-1}}
+@container (min-width:940px){.hb-layout{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.hb-main{display:grid;gap:14px;min-width:0}.hb-topics,.hb-side{order:0}}`;
 /*STUDENT-END*/
 
 
