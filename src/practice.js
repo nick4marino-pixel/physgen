@@ -2046,7 +2046,7 @@ function classRun(m, root){
     const topics = `<section class="pr-card hb-topics" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">${groups.some(g => g.ul || g.ts.some(t => !isOpen(t))) ? 'Topics' : 'Open topics'}</h2>${groups.length ? groups.map(unitHTML).join('') + (groups.some(g => !g.ul && g.ts.some(isOpen) && ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`;
     const side = `<aside class="hb-side" aria-label="Study tools">
       <nav class="pr-card hb-tools" aria-labelledby="hb-tph"><h2 class="hb-sh" id="hb-tph">Practice</h2>${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'All your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems, with roles') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}
-        <h2 class="hb-sh">Look back</h2>${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('myhabits', '✓', 'My habits', `${msGot()} of ${MS.length} built`)}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>
+        <h2 class="hb-sh">Look back</h2>${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('myhabits', '✓', 'My habits', `${msGot()} of ${MS.length} built`)}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}<h2 class="hb-sh">Labs</h2>${typeof vlOpen === 'function' ? tile('vlab', '▷', 'Video lab', 'Measure motion in a video') : ''}</nav>
       ${weekHTML()}</aside>`;
     return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + top
       + `<div class="hb-layout"><div class="hb-main">${msNewHTML() + plw + foHTML() + asCardHTML() + (plw.includes('id="hb-plh"') ? '' : warm) + topics}</div>${side}</div>` + foot();
@@ -2797,6 +2797,7 @@ function classRun(m, root){
     else if (h === 'fx') practice('fx', b.dataset.q);
     else if (h === 'ft') practice('ft', b.dataset.t);
     else if (h === 'fc') fcShow();
+    else if (h === 'vlab' && typeof vlOpen === 'function') vlOpen();
     else if (h === 'fohide'){ if (FO){ FO.x = 1; try { localStorage.setItem(WK, JSON.stringify(FO)); } catch {} } render(); const t = $('.hb-tile'); if (t) t.focus(); }
   });
   root._hub = () => ({H, save, fresh, msHas, plState, MS, plNext, plFocus, rvCount, rvBuild, dnum, ptPick, ptGet, mkInst, ptMark, sgOf, units, heatQ, ptCan, items, AS, FO, asProg, asCode});   // for tests

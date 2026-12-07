@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-O97Wk4JG6VSflMV0szAS9aQ4Uulb+CZlDPGkh2az+DE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-2l0gREk77VWmdHeef+z38yLqX/qVpYMBcncfJO6mLoQ=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -30216,6 +30216,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'A full video lab: graphs you can work with, and a fix for wide-lens bend', x:'Games → Video lab. Mark a moving object frame by frame or let Auto-track follow it, with a zoom circle for exact clicks and up to four objects. Graphs have numbered axes and show big or full screen; tap a point to read it, see the slope there, drag across a range for the area under the curve, or fit a line or quadratic. A phone’s ultra wide lens bends straight lines: click along a straight edge and the lab measures the bend and corrects every mark. Students can open it from their study hub too. Try the sample video.'},
   {d:'2026-12-07', t:'Each thing in its place', x:'Home keeps the unit’s extra materials (bell ringer, board problem, homework, study guide) in one More menu beside What do you want to do, shows each test only once in the right column, and shows a backup note only when one is due. Today’s plan has its buttons in its header and its files as chips. In the test generator, class periods get their own row under the toolbar with a Periods menu for building or comparing them. In Lesson plans, each day’s Daily plan is the page icon beside its ⋯ menu.'},
   {d:'2026-12-07', t:'Periods in number order', x:'Class periods are listed by number everywhere (P1, P2, P4 and so on), in the test generator, Compare periods, Build for all periods, grading and class lists, whichever course each one takes.'},
   {d:'2026-12-07', t:'One place for each action', x:'Buttons that did the same thing in two places now live in one. Backup, sharing and importing are under Backup & share in the top bar. The day menu in Lesson plans no longer repeats Daily plan, and This week shows only when you are looking at another week. Seating charts opens room setup in one step and shows a new class as soon as you add it.'},
@@ -32390,7 +32391,7 @@ function classRun(m, root){
     const topics = `<section class="pr-card hb-topics" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">${groups.some(g => g.ul || g.ts.some(t => !isOpen(t))) ? 'Topics' : 'Open topics'}</h2>${groups.length ? groups.map(unitHTML).join('') + (groups.some(g => !g.ul && g.ts.some(isOpen) && ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`;
     const side = `<aside class="hb-side" aria-label="Study tools">
       <nav class="pr-card hb-tools" aria-labelledby="hb-tph"><h2 class="hb-sh" id="hb-tph">Practice</h2>${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'All your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems, with roles') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}
-        <h2 class="hb-sh">Look back</h2>${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('myhabits', '✓', 'My habits', `${msGot()} of ${MS.length} built`)}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>
+        <h2 class="hb-sh">Look back</h2>${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('myhabits', '✓', 'My habits', `${msGot()} of ${MS.length} built`)}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}<h2 class="hb-sh">Labs</h2>${typeof vlOpen === 'function' ? tile('vlab', '▷', 'Video lab', 'Measure motion in a video') : ''}</nav>
       ${weekHTML()}</aside>`;
     return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + top
       + `<div class="hb-layout"><div class="hb-main">${msNewHTML() + plw + foHTML() + asCardHTML() + (plw.includes('id="hb-plh"') ? '' : warm) + topics}</div>${side}</div>` + foot();
@@ -33141,6 +33142,7 @@ function classRun(m, root){
     else if (h === 'fx') practice('fx', b.dataset.q);
     else if (h === 'ft') practice('ft', b.dataset.t);
     else if (h === 'fc') fcShow();
+    else if (h === 'vlab' && typeof vlOpen === 'function') vlOpen();
     else if (h === 'fohide'){ if (FO){ FO.x = 1; try { localStorage.setItem(WK, JSON.stringify(FO)); } catch {} } render(); const t = $('.hb-tile'); if (t) t.focus(); }
   });
   root._hub = () => ({H, save, fresh, msHas, plState, MS, plNext, plFocus, rvCount, rvBuild, dnum, ptPick, ptGet, mkInst, ptMark, sgOf, units, heatQ, ptCan, items, AS, FO, asProg, asCode});   // for tests
@@ -41712,96 +41714,726 @@ Object.assign(ACT, {
 });
 document.addEventListener('change', e => { if (e.target.classList && e.target.classList.contains('dge-lvl')){ DG.lvl = e.target.value; DG.sel = []; dgCanvas(); dgPanel(); } });
 
+/* ---------- Lab graph: a canvas graph with numbered axes, examine, slope, area, fits, zoom and pan ----------
+   Used by the video lab (teacher app and the student study hub), so it needs nothing but the browser.
+   new VLGraph(host, {onPick, onView}) draws into host. g.set({series:[{xs, ys, color, name}], xl, xu, yl, yu, key}) gives it data.
+   Tools: 'examine' (tap a point for its values; drag pans), 'slope' (tangent at the nearest point; drag pans),
+   'area' (drag across a range for the area under the curve), 'fit' (drag a range, or use every point; linear, quadratic or proportional).
+   Wheel or pinch zooms (over an axis: that axis only); double-click fits everything again; arrow keys step the examined point. */
+const VG_MINUS = '−';
+function vgNum(v, d){ if (!isFinite(v)) return '—'; const s = Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(2).replace(/e([+-])(\d+)/, (m, g, e) => ` × 10${(g === '-' ? '⁻' : '') + [...e].map(c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]).join('')}`) : v.toFixed(Math.max(0, d)); return s.replace(/^-/, VG_MINUS); }
+// 3 significant figures, the way a lab report gives them
+function vgSig(v, n = 3){ if (!isFinite(v)) return '—'; if (v === 0) return '0'; const d = Math.max(0, n - 1 - Math.floor(Math.log10(Math.abs(v)))); return vgNum(v, Math.min(d, 6)); }
+function vgNice(range, n){ const raw = Math.max(range, 1e-12) / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
+// units of a slope (y per x) and of an area (y times x), written the way students write them
+function vgUnitDiv(yu, xu){ if (!xu) return yu; if (yu === xu) return 'no unit'; const m = {'m|s':'m/s', 'm/s|s':'m/s²', 'm/s²|s':'m/s³', 'px|s':'px/s', 'px/s|s':'px/s²', 'px/s²|s':'px/s³'}; return m[yu + '|' + xu] || `${yu}/${xu}`; }
+function vgUnitMul(yu, xu){ const m = {'m/s|s':'m', 'm/s²|s':'m/s', 'px/s|s':'px', 'px/s²|s':'px/s', 'm|s':'m·s', 'px|s':'px·s'}; return m[yu + '|' + xu] || `${yu}·${xu}`; }
+// least squares: 'lin' y = Ax + B, 'prop' y = Ax, 'quad' y = Ax² + Bx + C
+function vgFit(X, Y, type){
+  const n = X.length; if (n < (type === 'quad' ? 3 : type === 'lin' ? 2 : 1)) return null;
+  let c;
+  if (type === 'prop'){ let sxy = 0, sxx = 0; for (let i = 0; i < n; i++){ sxy += X[i] * Y[i]; sxx += X[i] * X[i]; } if (!sxx) return null; c = [sxy / sxx]; }
+  else { const k = type === 'quad' ? 3 : 2, M = Array.from({length:k}, () => new Array(k + 1).fill(0));
+    // center x for numerical safety, then expand back
+    const mx = X.reduce((a, b) => a + b, 0) / n;
+    for (let i = 0; i < n; i++){ const x = X[i] - mx, row = k === 3 ? [x * x, x, 1] : [x, 1]; for (let r = 0; r < k; r++){ for (let s = 0; s < k; s++) M[r][s] += row[r] * row[s]; M[r][k] += row[r] * Y[i]; } }
+    for (let r = 0; r < k; r++){ let p = r; for (let q = r + 1; q < k; q++) if (Math.abs(M[q][r]) > Math.abs(M[p][r])) p = q; [M[r], M[p]] = [M[p], M[r]]; if (Math.abs(M[r][r]) < 1e-14) return null;
+      for (let q = 0; q < k; q++) if (q !== r){ const f = M[q][r] / M[r][r]; for (let s = r; s <= k; s++) M[q][s] -= f * M[r][s]; } }
+    const s = M.map((row, r) => row[k] / row[r]);
+    c = k === 3 ? [s[0], s[1] - 2 * s[0] * mx, s[0] * mx * mx - s[1] * mx + s[2]] : [s[0], s[1] - s[0] * mx]; }
+  const f = x => type === 'prop' ? c[0] * x : type === 'lin' ? c[0] * x + c[1] : c[0] * x * x + c[1] * x + c[2];
+  const my = Y.reduce((a, b) => a + b, 0) / n; let ssr = 0, sst = 0; for (let i = 0; i < n; i++){ ssr += (Y[i] - f(X[i])) ** 2; sst += (Y[i] - my) ** 2; }
+  return {type, c, f, r2:sst ? 1 - ssr / sst : 1, rmse:Math.sqrt(ssr / n), n};
+}
+// area under y(x) from a to b by trapezoids, with the ends found by straight-line interpolation
+function vgArea(X, Y, a, b){
+  if (a > b) [a, b] = [b, a]; const P = []; const at = x => { for (let i = 1; i < X.length; i++) if (x <= X[i]) return Y[i - 1] + (Y[i] - Y[i - 1]) * (x - X[i - 1]) / (X[i] - X[i - 1] || 1); return Y[Y.length - 1]; };
+  if (X.length < 2) return null; a = Math.max(a, X[0]); b = Math.min(b, X[X.length - 1]); if (b <= a) return null;
+  P.push([a, at(a)]); X.forEach((x, i) => { if (x > a && x < b) P.push([x, Y[i]]); }); P.push([b, at(b)]);
+  let s = 0; for (let i = 1; i < P.length; i++) s += (P[i][0] - P[i - 1][0]) * (P[i][1] + P[i - 1][1]) / 2; return {area:s, a, b, P};
+}
+// slope at point i from a straight-line fit through it and up to 2 neighbors each side (what a ruler laid along the curve gives)
+function vgSlopeAt(X, Y, i){ const lo = Math.max(0, i - 2), hi = Math.min(X.length - 1, i + 2); if (hi - lo < 1) return null; const f = vgFit(X.slice(lo, hi + 1), Y.slice(lo, hi + 1), 'lin'); return f ? f.c[0] : null; }
+
+class VLGraph {
+  constructor(host, o = {}){
+    this.o = o; this.host = host; this.tool = 'examine'; this.fitType = 'quad'; this.sel = null; this.pick = null; this.view = null; this.cursorX = null; this.active = 0; this.big = false;
+    host.classList.add('vg'); host.innerHTML = '<div class="vg-plot"><canvas tabindex="0" role="img"></canvas></div><div class="vg-read" aria-live="polite"></div>';
+    this.cv = host.querySelector('canvas'); this.rd = host.querySelector('.vg-read'); this.ptr = new Map();
+    this.ro = new ResizeObserver(() => this.draw()); this.ro.observe(host.querySelector('.vg-plot'));
+    const cv = this.cv;
+    cv.addEventListener('pointerdown', e => this.down(e)); cv.addEventListener('pointermove', e => this.move(e)); cv.addEventListener('pointerup', e => this.up(e)); cv.addEventListener('pointercancel', e => this.up(e));
+    cv.addEventListener('pointerleave', () => { if (!this.ptr.size){ this.hov = null; this.draw(); } });
+    cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, L = this.lay; const ax = L && y > L.b ? 'x' : L && x < L.l ? 'y' : 'xy';
+      this.zoom(Math.exp(Math.max(-1, Math.min(1, e.deltaY / (e.deltaMode ? 3 : 120))) * 0.2), x, y, ax); }, {passive:false});
+    cv.addEventListener('dblclick', () => this.fitAll());
+    cv.addEventListener('keydown', e => { const S = this.s && this.s.series[this.active]; if (!S) return;
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ e.preventDefault(); e.stopPropagation(); const n = S.xs.length; let i = this.pick && this.pick.s === this.active ? this.pick.i : -1; i = Math.max(0, Math.min(n - 1, i + (e.key === 'ArrowRight' ? 1 : -1))); this.setPick(this.active, i, true); }
+      else if (e.key === '+' || e.key === '='){ e.preventDefault(); this.zoom(0.8); } else if (e.key === '-' || e.key === '_'){ e.preventDefault(); this.zoom(1.25); } else if (e.key === '0'){ e.preventDefault(); this.fitAll(); } });
+  }
+  destroy(){ this.ro.disconnect(); }
+  set(s){ const same = this.s && this.s.key === s.key; this.s = s; if (!same){ this.view = null; this.pick = null; this.sel = null; } else if (this.pick && !(s.series[this.pick.s] && s.series[this.pick.s].xs.length > this.pick.i)) this.pick = null;
+    if (!this.view || this.autoView) this.view = this.dataBox(); this.draw(); }
+  dataBox(){ let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; (this.s ? this.s.series : []).forEach(S => S.xs.forEach((x, i) => { const y = S.ys[i]; if (!isFinite(x) || !isFinite(y)) return; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }));
+    if (!isFinite(x0)) return {x0:0, x1:1, y0:0, y1:1, auto:true};
+    if (this.s && this.s.xl === 't') x0 = Math.min(x0, 0);
+    // keep zero in view when the data is near it, so students see where the axis is
+    if (y0 > 0 && y0 < (y1 - y0) * 0.6) y0 = 0; if (y1 < 0 && -y1 < (y1 - y0) * 0.6) y1 = 0;
+    let dx = x1 - x0, dy = y1 - y0; if (dx < 1e-9) dx = Math.abs(x0) || 1; if (dy < 1e-9) dy = Math.abs(y0) || 1;
+    return {x0:x0 - dx * 0.04, x1:x1 + dx * 0.04, y0:y0 - dy * 0.08, y1:y1 + dy * 0.08}; }
+  fitAll(){ this.autoView = true; this.view = this.dataBox(); this.draw(); this.o.onView && this.o.onView(); }
+  zoom(f, px, py, ax = 'xy'){ const V = this.view, L = this.lay; if (!V || !L) return; this.autoView = false;
+    const cx = px == null ? (V.x0 + V.x1) / 2 : this.ix(px), cy = py == null ? (V.y0 + V.y1) / 2 : this.iy(py);
+    if (ax.includes('x')){ V.x0 = cx - (cx - V.x0) * f; V.x1 = cx + (V.x1 - cx) * f; } if (ax.includes('y')){ V.y0 = cy - (cy - V.y0) * f; V.y1 = cy + (V.y1 - cy) * f; } this.draw(); }
+  // screen <-> data
+  sx(x){ const L = this.lay, V = this.view; return L.l + (x - V.x0) / (V.x1 - V.x0) * (L.r - L.l); }
+  sy(y){ const L = this.lay, V = this.view; return L.b - (y - V.y0) / (V.y1 - V.y0) * (L.b - L.t); }
+  ix(px){ const L = this.lay, V = this.view; return V.x0 + (px - L.l) / (L.r - L.l) * (V.x1 - V.x0); }
+  iy(py){ const L = this.lay, V = this.view; return V.y0 + (L.b - py) / (L.b - L.t) * (V.y1 - V.y0); }
+  nearest(px, py, only){ let best = null; (this.s ? this.s.series : []).forEach((S, s) => { if (only != null && s !== only) return; S.xs.forEach((x, i) => { const d = Math.hypot(this.sx(x) - px, this.sy(S.ys[i]) - py); if (!best || d < best.d) best = {s, i, d}; }); }); return best; }
+  nearestX(px, s){ const S = this.s && this.s.series[s]; if (!S || !S.xs.length) return null; let b = 0; S.xs.forEach((x, i) => { if (Math.abs(this.sx(x) - px) < Math.abs(this.sx(S.xs[b]) - px)) b = i; }); return {s, i:b}; }
+  setPick(s, i, tell){ this.pick = {s, i}; this.draw(); if (tell && this.o.onPick) this.o.onPick(s, i); }
+  pos(e){ const r = this.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+  down(e){ if (!this.lay) return; this.cv.setPointerCapture(e.pointerId); const p = this.pos(e); this.ptr.set(e.pointerId, p);
+    if (this.ptr.size === 2){ const [a, b] = [...this.ptr.values()]; this.pinch = {d:Math.hypot(a[0] - b[0], a[1] - b[1]), v:Object.assign({}, this.view), m:[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]}; this.drag = null; return; }
+    this.drag = {p0:p, v:Object.assign({}, this.view), moved:false, sel:this.tool === 'area' || this.tool === 'fit'}; }
+  move(e){ const p = this.pos(e);
+    if (this.ptr.has(e.pointerId)) this.ptr.set(e.pointerId, p);
+    if (this.pinch && this.ptr.size === 2){ const [a, b] = [...this.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), f = this.pinch.d / Math.max(d, 1), V0 = this.pinch.v, m = this.pinch.m;
+      this.view = Object.assign({}, V0); const cx = this.ix(m[0]), cy = this.iy(m[1]); this.view = {x0:cx - (cx - V0.x0) * f, x1:cx + (V0.x1 - cx) * f, y0:cy - (cy - V0.y0) * f, y1:cy + (V0.y1 - cy) * f}; this.autoView = false; this.draw(); return; }
+    const D = this.drag;
+    if (D){ const dx = p[0] - D.p0[0], dy = p[1] - D.p0[1]; if (Math.hypot(dx, dy) > 4) D.moved = true; if (!D.moved) return;
+      if (D.sel){ const a = this.ix(D.p0[0]), b = this.ix(p[0]); this.sel = {a:Math.min(a, b), b:Math.max(a, b)}; this.draw(); return; }
+      const V = D.v, L = this.lay, kx = (V.x1 - V.x0) / (L.r - L.l), ky = (V.y1 - V.y0) / (L.b - L.t); this.view = {x0:V.x0 - dx * kx, x1:V.x1 - dx * kx, y0:V.y0 + dy * ky, y1:V.y1 + dy * ky}; this.autoView = false; this.draw(); return; }
+    if (e.pointerType === 'mouse'){ this.hov = this.tool === 'slope' ? this.nearestX(p[0], this.active) : (() => { const n = this.nearest(p[0], p[1]); return n && n.d < 40 ? n : null; })(); this.draw(); }
+  }
+  up(e){ const D = this.drag, p = this.pos(e); this.ptr.delete(e.pointerId); if (this.ptr.size < 2) this.pinch = null; if (!D) return; this.drag = null;
+    if (D.moved){ if (D.sel) this.o.onView && this.o.onView(); return; }
+    // a tap: pick the nearest point (slope: the nearest in time on the active object); in area/fit a tap on empty space clears the range
+    const n = this.tool === 'slope' ? this.nearestX(p[0], this.active) : this.nearest(p[0], p[1]);
+    if (n && (this.tool === 'slope' || n.d < 40)){ if (this.tool !== 'slope') this.active = n.s; this.setPick(n.s, n.i, true); }
+    else if (D.sel){ this.sel = null; this.draw(); this.o.onView && this.o.onView(); }
+  }
+  colors(){ const cs = getComputedStyle(this.host); const g = (n, d) => (cs.getPropertyValue(n) || '').trim() || d; return {ink:g('--ink', '#10131a'), mut:g('--muted', '#5b6474'), line:g('--line', '#dde2ea'), bg:g('--panel', '#fff'), acc:g('--brand', '#1f4fd8')}; }
+  draw(){
+    const cv = this.cv, box = cv.parentElement, W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
+    const dpr = window.devicePixelRatio || 1; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const C = this.colors(), fs = this.big ? 15 : 12.5, S = this.s; c.font = `${fs}px Inter, system-ui, sans-serif`;
+    if (!S || !this.view){ this.rd.textContent = ''; return; }
+    if (this.emptyMsg){ c.fillStyle = C.mut; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(this.emptyMsg, W / 2, H / 2); this.rd.textContent = ''; this.lay = null; return; }
+    if (!this.view.x1 || this.view.x1 === this.view.x0) this.view = this.dataBox();
+    const V = this.view;
+    // y tick labels set the left margin
+    const yStepN = Math.max(2, Math.round(H / 56)), ys = vgNice(V.y1 - V.y0, yStepN), yd = Math.max(0, -Math.floor(Math.log10(ys) + 1e-9));
+    const yt = []; for (let v = Math.ceil(V.y0 / ys) * ys; v <= V.y1 + ys * 1e-6; v += ys) yt.push(Math.abs(v) < ys * 1e-6 ? 0 : v);
+    const ylw = Math.max(...yt.map(v => c.measureText(vgNum(v, yd)).width), 10);
+    this.lay = {l:Math.round(ylw + fs * 2.6), r:W - 12, t:fs + 10, b:H - fs * 2.9};
+    const L = this.lay; if (L.r - L.l < 40 || L.b - L.t < 30) return;
+    const xs = vgNice(V.x1 - V.x0, Math.max(2, Math.round((L.r - L.l) / 84))), xd = Math.max(0, -Math.floor(Math.log10(xs) + 1e-9));
+    // grid
+    c.lineWidth = 1; c.strokeStyle = C.line; c.beginPath();
+    for (let v = Math.ceil(V.x0 / xs) * xs; v <= V.x1 + xs * 1e-6; v += xs){ const x = Math.round(this.sx(v)) + 0.5; c.moveTo(x, L.t); c.lineTo(x, L.b); }
+    yt.forEach(v => { const y = Math.round(this.sy(v)) + 0.5; c.moveTo(L.l, y); c.lineTo(L.r, y); }); c.stroke();
+    // zero lines and the frame
+    c.strokeStyle = C.mut; c.lineWidth = 1.2; c.beginPath(); if (V.y0 < 0 && V.y1 > 0){ const y = Math.round(this.sy(0)) + 0.5; c.moveTo(L.l, y); c.lineTo(L.r, y); } if (V.x0 < 0 && V.x1 > 0){ const x = Math.round(this.sx(0)) + 0.5; c.moveTo(x, L.t); c.lineTo(x, L.b); } c.stroke();
+    c.strokeStyle = C.line; c.strokeRect(L.l + 0.5, L.t + 0.5, L.r - L.l - 1, L.b - L.t - 1);
+    // numbers
+    c.fillStyle = C.mut; c.textBaseline = 'middle'; c.textAlign = 'right'; yt.forEach(v => c.fillText(vgNum(v, yd), L.l - 6, this.sy(v)));
+    c.textAlign = 'center'; c.textBaseline = 'top'; for (let v = Math.ceil(V.x0 / xs) * xs; v <= V.x1 + xs * 1e-6; v += xs){ const x = this.sx(v); if (x > L.l - 2 && x < L.r + 2) c.fillText(vgNum(Math.abs(v) < xs * 1e-6 ? 0 : v, xd), x, L.b + 5); }
+    // axis titles
+    c.fillStyle = C.ink; c.font = `600 ${fs}px Inter, system-ui, sans-serif`; c.textBaseline = 'bottom'; c.textAlign = 'center'; c.fillText(`${S.xl} (${S.xu})`, (L.l + L.r) / 2, H - 2);
+    c.save(); c.translate(fs * 0.2, (L.t + L.b) / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'top'; c.fillText(`${S.yl} (${S.yu})`, 0, 0); c.restore(); c.font = `${fs}px Inter, system-ui, sans-serif`;
+    c.save(); c.beginPath(); c.rect(L.l, L.t, L.r - L.l, L.b - L.t); c.clip();
+    const A = S.series[this.active] || S.series[0];
+    // selected range
+    if (this.sel && (this.tool === 'area' || this.tool === 'fit')){ c.fillStyle = 'rgba(120,130,150,.12)'; c.fillRect(this.sx(this.sel.a), L.t, this.sx(this.sel.b) - this.sx(this.sel.a), L.b - L.t); }
+    let info = '';
+    if (this.tool === 'area' && this.sel && A){ const r = vgArea(A.xs, A.ys, this.sel.a, this.sel.b);
+      if (r){ c.beginPath(); c.moveTo(this.sx(r.a), this.sy(0)); r.P.forEach(p => c.lineTo(this.sx(p[0]), this.sy(p[1]))); c.lineTo(this.sx(r.b), this.sy(0)); c.closePath(); c.fillStyle = this.alpha(A.color, 0.22); c.fill();
+        info = `<b>Area</b> from ${S.xl} = ${vgSig(r.a)} to ${vgSig(r.b)} ${S.xu}: <b>${vgSig(r.area)} ${vgUnitMul(S.yu, S.xu)}</b> <span class="vg-sm">(below the axis counts as negative)</span>`; } }
+    // the video's current time
+    if (this.cursorX != null && S.xl === 't'){ const x = this.sx(this.cursorX); c.strokeStyle = C.acc; c.globalAlpha = 0.5; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(x, L.t); c.lineTo(x, L.b); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+    // data: a light line through the points, then the points
+    S.series.forEach((s, k) => { c.strokeStyle = this.alpha(s.color, k === this.active ? 0.45 : 0.25); c.lineWidth = 1.4; c.beginPath(); let on = false; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y)){ on = false; return; } const X = this.sx(x), Y = this.sy(y); on ? c.lineTo(X, Y) : c.moveTo(X, Y); on = true; }); c.stroke();
+      const r = this.big ? 4.2 : 3.4; c.fillStyle = s.color; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y)) return; c.beginPath(); c.arc(this.sx(x), this.sy(y), r, 0, 7); c.fill(); }); });
+    // fit
+    if (this.tool === 'fit' && A){ const ix = A.xs.map((x, i) => i).filter(i => isFinite(A.ys[i]) && (!this.sel || (A.xs[i] >= this.sel.a && A.xs[i] <= this.sel.b)));
+      const F = vgFit(ix.map(i => A.xs[i]), ix.map(i => A.ys[i]), this.fitType); this.lastFit = F;
+      if (F){ const a = this.sel ? this.sel.a : V.x0, b = this.sel ? this.sel.b : V.x1; c.strokeStyle = '#e8590c'; c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); for (let k = 0; k <= 80; k++){ const x = a + (b - a) * k / 80, X = this.sx(x), Y = this.sy(F.f(x)); k ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.stroke(); c.setLineDash([]);
+        info = this.fitText(F, S); } else info = `Pick at least ${this.fitType === 'quad' ? 3 : 2} points for a fit.`; }
+    // slope (tangent) at the picked or hovered point
+    const P = (this.tool === 'slope' && this.hov) || this.pick;
+    if (this.tool === 'slope' && P && S.series[P.s]){ const s = S.series[P.s], m = vgSlopeAt(s.xs, s.ys, P.i);
+      if (m != null){ const x = s.xs[P.i], y = s.ys[P.i], w = (V.x1 - V.x0) * 0.18; c.strokeStyle = '#e8590c'; c.lineWidth = 2; c.beginPath(); c.moveTo(this.sx(x - w), this.sy(y - m * w)); c.lineTo(this.sx(x + w), this.sy(y + m * w)); c.stroke();
+        info = `<b>Slope</b> at ${S.xl} = ${vgSig(x)} ${S.xu}: <b>${vgSig(m)} ${vgUnitDiv(S.yu, S.xu)}</b>${S.slopeName ? ` <span class="vg-sm">(the ${S.slopeName})</span>` : ''}`; } }
+    // picked / hovered point
+    [this.hov, this.pick].forEach((p, k) => { if (!p || !S.series[p.s]) return; const s = S.series[p.s], X = this.sx(s.xs[p.i]), Y = this.sy(s.ys[p.i]); c.strokeStyle = s.color; c.lineWidth = 2; c.fillStyle = C.bg; c.beginPath(); c.arc(X, Y, k ? 7 : 6, 0, 7); c.fill(); c.stroke(); c.fillStyle = s.color; c.beginPath(); c.arc(X, Y, 3, 0, 7); c.fill(); });
+    c.restore();
+    // the value label beside the picked (or hovered) point
+    const Q = this.hov || this.pick;
+    if (Q && S.series[Q.s] && this.tool !== 'slope'){ const s = S.series[Q.s], x = s.xs[Q.i], y = s.ys[Q.i], X = this.sx(x), Y = this.sy(y);
+      if (X >= L.l && X <= L.r && Y >= L.t && Y <= L.b){ const t = `${S.xl} = ${vgSig(x)} ${S.xu}, ${S.yl} = ${vgSig(y)} ${S.yu}`; c.font = `600 ${fs}px Inter, system-ui, sans-serif`; const w = c.measureText(t).width + 14, h = fs + 12;
+        let bx = X + 12, by = Y - h - 8; if (bx + w > L.r) bx = X - w - 12; if (by < L.t) by = Y + 10;
+        c.fillStyle = C.bg; c.strokeStyle = C.line; c.beginPath(); c.roundRect ? c.roundRect(bx, by, w, h, 7) : c.rect(bx, by, w, h); c.fill(); c.stroke(); c.fillStyle = C.ink; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(t, bx + 7, by + h / 2); }
+      if (!info && this.tool === 'examine') info = `${s.name ? `<span class="vg-dot" style="background:${s.color}"></span>${s.name}: ` : ''}${S.xl} = <b>${vgSig(x)} ${S.xu}</b>, ${S.yl} = <b>${vgSig(y)} ${S.yu}</b>`; }
+    if (!info) info = {examine:'Tap a point to read it. Drag to move the graph; scroll or pinch to zoom.', slope:'Point at the graph to see the slope there. Tap to keep it.', area:'Drag across the graph to pick a range.', fit:''}[this.tool] || '';
+    this.rd.innerHTML = info;
+    this.cv.setAttribute('aria-label', `Graph of ${S.yl} against ${S.xl}`);
+  }
+  fitText(F, S){ const xu = S.xu, yu = S.yu, x = S.xl, y = S.yl, A = F.c[0];
+    const term = (v, s) => (v < 0 ? ` ${VG_MINUS} ` : ' + ') + vgSig(Math.abs(v)) + s;
+    const eq = F.type === 'prop' ? `${y} = ${vgSig(A)}${x}` : F.type === 'lin' ? `${y} = ${vgSig(A)}${x}${term(F.c[1], '')}` : `${y} = ${vgSig(A)}${x}²${term(F.c[1], x)}${term(F.c[2], '')}`;
+    const u2 = yu === xu ? `1/${xu}` : vgUnitDiv(vgUnitDiv(yu, xu), xu), u1 = vgUnitDiv(yu, xu);
+    const co = F.type === 'quad' ? `A = ${vgSig(A)} ${u2}, B = ${vgSig(F.c[1])} ${u1}, C = ${vgSig(F.c[2])} ${yu}` : F.type === 'lin' ? `slope = ${vgSig(A)} ${u1}, intercept = ${vgSig(F.c[1])} ${yu}` : `slope = ${vgSig(A)} ${u1}`;
+    const phys = S.xl === 't' && F.type === 'quad' && /^(x|y)$/.test(S.key) ? ` · acceleration = 2A = <b>${vgSig(2 * A)} ${u2}</b>` : S.xl === 't' && F.type !== 'quad' && S.slopeName ? ` · ${S.slopeName} = <b>${vgSig(A)} ${u1}</b>` : '';
+    return `<b>${eq}</b> <span class="vg-sm">${co} · r² = ${F.r2.toFixed(4)} · ${F.n} points${this.sel ? ' in the range' : ''}</span>${phys}`; }
+  alpha(col, a){ const m = /^#([0-9a-f]{6})$/i.exec(col); if (!m) return col; const n = parseInt(m[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
+  png(){ return new Promise(res => { const c2 = document.createElement('canvas'), cv = this.cv; c2.width = cv.width; c2.height = cv.height; const x = c2.getContext('2d'); x.fillStyle = this.colors().bg; x.fillRect(0, 0, c2.width, c2.height); x.drawImage(cv, 0, 0); c2.toBlob(res, 'image/png'); }); }
+}
+
 /* ---------- Video lab: measure motion from a video, frame by frame ----------
-   The teacher (or a student) opens a video file from their computer. It never leaves the browser.
-   1. Set the scale: click both ends of something of known length and type its length.
-   2. Set the origin (optional): click where x = 0, y = 0.
-   3. Track: click the object in each frame; the video steps forward on each click.
-   The table and graphs update as you go, and the data copies out as a table or CSV. */
-const VL = {open:false, pts:[], scale:null, origin:null, step:'scale', fps:30, every:1, tmp:[], url:'', name:'', axis:'x'};
+   Teachers open it from Games; students open it from the study hub (student.html), so it needs only esc() from core.js and the browser.
+   The video opens from the device and never leaves it. Nothing is saved anywhere except files the user downloads.
+   Set up: scale (two clicks on a known length), axes (origin and tilt), lens (fix wide-lens bend), then mark the object frame by frame
+   (or auto-track it by plain template matching: no AI). Graphs (vlgraph.js) and a table update as you go.
+   Coordinates: clicks are stored in raw video pixels. A point becomes meters by: lens fix (vlUndist) -> origin and tilt -> +y up -> scale.
+   Lens model (the standard radial one): r_image = r_true (1 + k1 r² + k2 r⁴), r from the picture's center in half-diagonals. */
+const VL_COLORS = ['#1f6fe5', '#e8590c', '#0f9d58', '#a23fd1'];
+const VL_KEYS = {x:['x', 'pos'], y:['y', 'pos'], vx:['vx', 'vel'], vy:['vy', 'vel'], speed:['speed', 'vel'], ax:['ax', 'acc'], ay:['ay', 'acc']};
+const VL_HTMLK = {x:'x', y:'y', vx:'v<sub>x</sub>', vy:'v<sub>y</sub>', speed:'speed', ax:'a<sub>x</sub>', ay:'a<sub>y</sub>', path:'y vs x'};
+const VL_SLOPE = {x:'x-velocity', y:'y-velocity', vx:'x-acceleration', vy:'y-acceleration'};
+const VL_LENS = {
+  main:['Main (1×)', 'The 1× lens bends straight lines very little. Usually no fix is needed. If the motion reaches the edges of the picture, check with the straight-line fix.'],
+  uw:['Ultra wide (0.5×)', 'The 0.5× lens bends lines near the edges a lot, so distances there come out short. Use the straight-line fix below, or film again on the 1× lens from farther back.'],
+  tele:['Telephoto (2× to 5×)', 'Telephoto lenses barely bend lines and have the least perspective error. Best choice when there is room to stand back.'],
+  other:['Other camera', 'Webcams and Chromebook cameras vary. Check with the straight-line fix.']};
+let VL = {open:false};
+function vlFresh(){ return {tracks:[{name:'A', color:VL_COLORS[0], pts:{}}], cur:0, scale:null, axes:{o:null, ang:0}, lens:{k1:0, k2:0, id:'main'}, lines:[]}; }
 function vlOpen(){
-  if (VL.open) return; VL.open = true;
+  if (VL.open) return;
+  VL = Object.assign({open:true, url:'', name:'', W:0, H:0, ffps:30, fps:30, n:0, f:0, every:1, mode:'scale', tmp:[], view:'split', tab:'graph', corr:false, grid:false,
+    g:[{key:'x'}, {key:'vx'}], gn:2, rad:16, hist:[], redo:[], busy:false, auto:false, fpsGuess:null, lensMsg:''}, vlFresh());
+  if (!document.getElementById('vl-css')){ const st = document.createElement('style'); st.id = 'vl-css'; st.textContent = VL_CSS; document.head.appendChild(st); }
   const el = document.createElement('div'); el.id = 'vl'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'vl-h');
-  el.innerHTML = `<div class="vl-top"><h2 id="vl-h">Video lab</h2><span class="vl-file" id="vl-file"></span><span class="ml-auto"></span><label class="btn sm">Open a video…<input type="file" accept="video/*" id="vl-in" hidden></label><button class="btn sm ghost" data-vl="close" aria-label="Close the video lab">✕</button></div>
-    <div class="vl-body"><div class="vl-left"><div class="vl-stage" id="vl-stage"><video id="vl-v" playsinline muted preload="auto"></video><svg id="vl-o" class="vl-ov" aria-hidden="true"></svg><div class="vl-empty" id="vl-empty"><b>Open a video of something moving</b><span>A phone video works well: hold the camera still, side on to the motion, with a meter stick or other known length in view. The video stays on this computer.</span></div></div>
-      <div class="vl-ctl"><button class="btn sm" data-vl="back" aria-label="Back one frame">◀ Frame</button><button class="btn sm" data-vl="play">Play</button><button class="btn sm" data-vl="fwd" aria-label="Forward one frame">Frame ▶</button><span class="vl-t" id="vl-t">0.000 s</span><input type="range" id="vl-seek" min="0" max="1000" value="0" aria-label="Position in the video"><label class="vl-sm">Frames per second <input class="inp vl-num" id="vl-fps" type="number" min="1" max="1000" value="30"></label><label class="vl-sm">Mark every <select class="inp vl-num" id="vl-every"><option>1</option><option selected>2</option><option>3</option><option>5</option><option>10</option></select> frames</label></div></div>
-      <div class="vl-right"><ol class="vl-steps" id="vl-steps"></ol><div id="vl-res"></div></div></div>`;
-  document.body.appendChild(el);
-  const v = $('#vl-v'), prev = document.activeElement;
-  const close = () => { if (VL.url) URL.revokeObjectURL(VL.url); el.remove(); VL.open = false; document.removeEventListener('keydown', kd, true); if (prev && prev.focus) prev.focus(); };
-  const kd = e => { if (e.key === 'Escape'){ e.preventDefault(); close(); return; } const t = e.target; if (t && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
-    if (e.key === 'ArrowRight' || e.key === '.'){ e.preventDefault(); vlStep(1); } else if (e.key === 'ArrowLeft' || e.key === ','){ e.preventDefault(); vlStep(-1); } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'){ e.preventDefault(); vlUndo(); } };
-  document.addEventListener('keydown', kd, true);
-  $('#vl-in').onchange = e => { const f = e.target.files && e.target.files[0]; if (!f) return; if (VL.url) URL.revokeObjectURL(VL.url); VL.url = URL.createObjectURL(f); VL.name = f.name; v.src = VL.url; Object.assign(VL, {pts:[], scale:null, origin:null, step:'scale', tmp:[]}); $('#vl-file').textContent = f.name; $('#vl-empty').hidden = true; };
-  v.addEventListener('loadedmetadata', () => { v.currentTime = 0; vlPaint(); });
-  v.addEventListener('timeupdate', () => vlTime());
-  v.addEventListener('seeked', () => { vlTime(); vlPaint(); });
-  $('#vl-seek').oninput = e => { if (v.duration) v.currentTime = +e.target.value / 1000 * v.duration; };
-  $('#vl-fps').onchange = e => { VL.fps = Math.max(1, Math.min(1000, +e.target.value || 30)); vlRes(); };
-  $('#vl-every').onchange = e => { VL.every = +e.target.value || 1; };
-  VL.every = 2;
-  el.addEventListener('click', e => { const b = e.target.closest('[data-vl]'); if (!b) return; const a = b.dataset.vl;
-    if (a === 'close') close(); else if (a === 'back') vlStep(-1); else if (a === 'fwd') vlStep(1);
-    else if (a === 'play'){ if (v.paused){ v.play(); b.textContent = 'Pause'; } else { v.pause(); b.textContent = 'Play'; } }
-    else if (a === 'undo') vlUndo(); else if (a === 'redo-scale'){ VL.scale = null; VL.step = 'scale'; VL.tmp = []; vlPaint(); }
-    else if (a === 'origin'){ VL.step = 'origin'; vlPaint(); } else if (a === 'skip-origin'){ VL.step = 'track'; vlPaint(); }
-    else if (a === 'axis'){ VL.axis = b.dataset.ax; vlRes(); }
-    else if (a === 'copy'){ copyText(vlTable('\t')).then(ok => toast(ok ? 'Copied. Paste into a spreadsheet' : 'Copy failed', 'success')); }
-    else if (a === 'csv') download('video-lab.csv', vlTable(','), 'text/csv');
-    else if (a === 'clear'){ VL.pts = []; vlPaint(); } });
-  $('#vl-stage').addEventListener('click', e => vlClick(e));
-  vlPaint(); const ob = $('#vl-in').closest('label'); if (ob) ob.focus();
+  el.innerHTML = `<header class="vl-top"><h2 id="vl-h">Video lab</h2><span class="vl-file" id="vl-file"></span><span class="vl-sp"></span>
+      <div class="vl-seg" role="group" aria-label="Layout">${[['video', 'Video'], ['split', 'Both'], ['graph', 'Big graphs']].map(([k, l]) => `<button type="button" data-vl="view" data-v="${k}">${l}</button>`).join('')}</div>
+      <button type="button" class="vl-b" data-vl="fs" title="Full screen (F)">⤢<span class="vl-hide-s"> Full screen</span></button>
+      <label class="vl-b vl-pri" title="Open a video from this device">Open a video…<input type="file" accept="video/*,.mov,.mp4,.m4v,.webm" id="vl-in" hidden></label>
+      <button type="button" class="vl-b vl-ic" data-vl="file-menu" aria-label="Save, open and export" title="Save, open and export">⋯</button>
+      <button type="button" class="vl-b vl-ic" data-vl="help" aria-label="Help and filming tips" title="Help and filming tips">?</button>
+      <button type="button" class="vl-b vl-ic" data-vl="close" aria-label="Close the video lab" title="Close (Esc)">✕</button></header>
+    <div class="vl-body"><section class="vl-left" aria-label="Video">
+      <nav class="vl-steps" id="vl-steps" aria-label="Setup steps"></nav>
+      <div class="vl-stage" id="vl-stage"><video id="vl-v" playsinline muted preload="auto"></video><canvas id="vl-gl" hidden></canvas><svg id="vl-o" class="vl-ov" aria-hidden="true"></svg>
+        <canvas id="vl-loupe" class="vl-loupe" hidden></canvas><div class="vl-hint" id="vl-hint" hidden></div>
+        <div class="vl-empty" id="vl-empty"><b>Open a video of something moving</b><span>Film with the phone held still and square to the motion, with a meter stick in the same plane as the motion. The video stays on this device.</span>
+          <div class="vl-eb"><label class="vl-b vl-pri vl-lg">Open a video…<input type="file" accept="video/*,.mov,.mp4,.m4v,.webm" class="vl-in2" hidden></label><button type="button" class="vl-b vl-lg" data-vl="sample">Try a sample video</button></div><small>Or drop a video file here.</small></div></div>
+      <div class="vl-ctl" id="vl-ctl"></div></section>
+      <section class="vl-right" aria-label="Results"><div class="vl-tabs" role="tablist">${[['graph', 'Graphs'], ['table', 'Table'], ['lens', 'Lens']].map(([k, l]) => `<button type="button" role="tab" data-vl="tab" data-t="${k}" id="vl-tab-${k}">${l}</button>`).join('')}</div>
+        <div class="vl-pane" id="vl-p-graph" role="tabpanel" aria-labelledby="vl-tab-graph"><div class="vl-gbar" id="vl-gbar"></div><div class="vl-fbar" id="vl-fbar"></div><div class="vl-graphs" id="vl-graphs"></div></div>
+        <div class="vl-pane" id="vl-p-table" role="tabpanel" aria-labelledby="vl-tab-table" hidden></div>
+        <div class="vl-pane" id="vl-p-lens" role="tabpanel" aria-labelledby="vl-tab-lens" hidden></div></section></div>`;
+  document.body.appendChild(el); VL.el = el; VL.prev = document.activeElement;
+  const v = VL.v = el.querySelector('#vl-v');
+  const pick = f => { if (f) vlLoad(f); };
+  el.querySelector('#vl-in').addEventListener('change', e => { pick(e.target.files && e.target.files[0]); e.target.value = ''; });
+  el.querySelector('.vl-in2').addEventListener('change', e => { pick(e.target.files && e.target.files[0]); e.target.value = ''; });
+  const stg = el.querySelector('#vl-stage');
+  stg.addEventListener('dragover', e => { e.preventDefault(); stg.classList.add('drop'); }); stg.addEventListener('dragleave', () => stg.classList.remove('drop'));
+  stg.addEventListener('drop', e => { e.preventDefault(); stg.classList.remove('drop'); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f && /^video\//.test(f.type || 'video/')) vlLoad(f); });
+  v.addEventListener('loadedmetadata', () => vlMeta());
+  v.addEventListener('error', () => vlBad());
+  v.addEventListener('seeked', () => { vlFrameShown(); });
+  v.addEventListener('pause', () => vlCtl());
+  ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerleave'].forEach(t => stg.addEventListener(t, e => vlPtr(e)));
+  el.addEventListener('click', e => vlAct(e));
+  VL.kd = e => vlKey(e); document.addEventListener('keydown', VL.kd, true);
+  VL.fsc = () => vlLayout(); document.addEventListener('fullscreenchange', VL.fsc);
+  VL.ro = new ResizeObserver(() => { vlPaint(); }); VL.ro.observe(stg);
+  VL.graphs = [];
+  vlLayout(); vlPaint();
+  const ob = el.querySelector('.vl-in2'); if (ob) ob.closest('label').focus();
 }
-function vlStep(n){ const v = $('#vl-v'); if (!v || !v.duration) return; v.pause(); v.currentTime = Math.max(0, Math.min(v.duration, v.currentTime + n / VL.fps)); }
-function vlTime(){ const v = $('#vl-v'); if (!v) return; $('#vl-t').textContent = v.currentTime.toFixed(3) + ' s'; if (v.duration) $('#vl-seek').value = Math.round(v.currentTime / v.duration * 1000); }
-// a click in video pixels (the video keeps its own aspect ratio inside the stage)
-function vlAt(e){ const v = $('#vl-v'), r = v.getBoundingClientRect(), W = v.videoWidth || 1, H = v.videoHeight || 1, s = Math.min(r.width / W, r.height / H), ox = r.left + (r.width - W * s) / 2, oy = r.top + (r.height - H * s) / 2;
-  const x = (e.clientX - ox) / s, y = (e.clientY - oy) / s; return x < 0 || y < 0 || x > W || y > H ? null : [x, y]; }
-async function vlClick(e){
-  const v = $('#vl-v'); if (!v || !v.videoWidth) return; const p = vlAt(e); if (!p) return;
-  if (VL.step === 'scale'){ VL.tmp.push(p); if (VL.tmp.length < 2){ vlPaint(); return; }
-    const r = await modal({title:'How long is that?', body:`<label class="fld"><span class="fld-l">Real length between the two points</span><div class="flex gap-2"><input class="inp" id="vl-len" type="number" step="any" min="0" value="1" autofocus><select class="inp" id="vl-u"><option value="1">m</option><option value="0.01">cm</option></select></div></label>`, actions:[{label:'Cancel', value:null}, {label:'Set scale', kind:'primary', run:root => (+$('#vl-len', root).value || 0) * +$('#vl-u', root).value}]});
-    if (!r || r <= 0){ VL.tmp = []; vlPaint(); return; }
-    const [a, b] = VL.tmp, px = Math.hypot(b[0] - a[0], b[1] - a[1]); VL.scale = {a, b, m:r / px}; VL.tmp = []; VL.step = 'origin'; vlPaint(); return; }
-  if (VL.step === 'origin'){ VL.origin = p; VL.step = 'track'; vlPaint(); return; }
-  const t = v.currentTime, i = VL.pts.findIndex(q => Math.abs(q.t - t) < 0.5 / VL.fps); const pt = {t, p};
-  if (i >= 0) VL.pts[i] = pt; else { VL.pts.push(pt); VL.pts.sort((a, b) => a.t - b.t); }
-  vlPaint(); vlStep(VL.every);
+function vlClose(force){
+  if (!force && vlCount() > 2){ vlAsk('Close the video lab?', '<p>Your marks will be lost. To keep them, choose ⋯ → Save analysis first.</p>', 'Close', true).then(ok => { if (ok) vlClose(true); }); return; }
+  if (VL.url && VL.url.startsWith('blob:')) URL.revokeObjectURL(VL.url);
+  (VL.graphs || []).forEach(g => g.destroy()); if (VL.ro) VL.ro.disconnect();
+  document.removeEventListener('keydown', VL.kd, true); document.removeEventListener('fullscreenchange', VL.fsc);
+  if (document.fullscreenElement === VL.el) document.exitFullscreen().catch(() => {});
+  VL.el.remove(); const p = VL.prev; VL = {open:false}; if (p && p.focus) p.focus();
 }
-function vlUndo(){ if (VL.step === 'track' && VL.pts.length){ VL.pts.pop(); vlPaint(); } else if (VL.tmp.length){ VL.tmp.pop(); vlPaint(); } }
-const vlXY = p => { const o = VL.origin || (VL.pts[0] && VL.pts[0].p) || [0, 0], m = VL.scale ? VL.scale.m : 1; return [(p[0] - o[0]) * m, -(p[1] - o[1]) * m]; };
-function vlData(){ const t0 = VL.pts.length ? VL.pts[0].t : 0; return VL.pts.map(q => { const [x, y] = vlXY(q.p); return {t:q.t - t0, x, y}; }); }
-function vlTable(sep){ const u = VL.scale ? 'm' : 'px', d = vlData(); return [['t (s)', `x (${u})`, `y (${u})`].join(sep)].concat(d.map(r => [r.t.toFixed(3), r.x.toFixed(4), r.y.toFixed(4)].join(sep))).join('\n'); }
+const vlQ = s => VL.el && VL.el.querySelector(s);
+const vlCount = () => VL.tracks ? VL.tracks.reduce((a, t) => a + Object.keys(t.pts).length, 0) : 0;
+function vlToast(msg){ let t = vlQ('#vl-toast'); if (!t){ t = document.createElement('div'); t.id = 'vl-toast'; t.className = 'vl-toast'; t.setAttribute('role', 'status'); VL.el.appendChild(t); } t.textContent = msg; t.classList.add('on'); clearTimeout(VL.tt); VL.tt = setTimeout(() => t.classList.remove('on'), 3200); }
+function vlSave(name, data, mime){ const b = data instanceof Blob ? data : new Blob([data], {type:mime}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }
+// a small dialog inside the lab (the study hub has no app dialogs)
+function vlAsk(title, body, ok = 'OK', danger = false, onOpen){
+  return new Promise(res => { const w = document.createElement('div'); w.className = 'vl-dlgw';
+    w.innerHTML = `<form class="vl-dlg" role="dialog" aria-modal="true" aria-labelledby="vl-dh"><h3 id="vl-dh">${esc(title)}</h3><div class="vl-dlgb">${body}</div><div class="vl-dlga"><button type="button" class="vl-b" data-x="no">Cancel</button><button type="submit" class="vl-b ${danger ? 'vl-dng' : 'vl-pri'}">${esc(ok)}</button></div></form>`;
+    VL.el.appendChild(w); const f = w.querySelector('form'), prev = document.activeElement;
+    const end = v => { w.remove(); VL.dlg = null; if (prev && prev.focus) prev.focus(); res(v); };
+    VL.dlg = () => end(null);
+    f.addEventListener('submit', e => { e.preventDefault(); end(onOpen && onOpen.read ? onOpen.read(f) : true); });
+    w.querySelector('[data-x="no"]').addEventListener('click', () => end(null)); w.addEventListener('pointerdown', e => { if (e.target === w) end(null); });
+    if (onOpen && onOpen.init) onOpen.init(f); (f.querySelector('input') || f.querySelector('[type=submit]')).focus(); });
+}
+// a small menu or panel under a button
+function vlPop(btn, html, onPick){
+  vlPopClose(); const p = document.createElement('div'); p.className = 'vl-pop'; p.innerHTML = html; VL.el.appendChild(p);
+  const r = btn.getBoundingClientRect(), R = VL.el.getBoundingClientRect(); p.style.top = (r.bottom - R.top + 6) + 'px';
+  const left = Math.min(r.left - R.left, R.width - p.offsetWidth - 8); p.style.left = Math.max(8, left) + 'px';
+  if (r.bottom + p.offsetHeight + 10 > window.innerHeight) p.style.top = Math.max(8, r.top - R.top - p.offsetHeight - 6) + 'px';
+  VL.pop = p; VL.popBtn = btn; btn.setAttribute('aria-expanded', 'true');
+  p.addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b){ e.stopPropagation(); const keep = onPick(b.dataset.p, b, p); if (!keep) vlPopClose(); } });
+  setTimeout(() => { VL.popOut = e => { if (!p.contains(e.target) && !btn.contains(e.target)) vlPopClose(); }; document.addEventListener('pointerdown', VL.popOut, true); });
+  const first = p.querySelector('button,input'); if (first) first.focus();
+}
+function vlPopClose(){ if (VL.pop){ VL.pop.remove(); VL.pop = null; if (VL.popBtn){ VL.popBtn.setAttribute('aria-expanded', 'false'); } } if (VL.popOut){ document.removeEventListener('pointerdown', VL.popOut, true); VL.popOut = null; } }
+
+/* ---------- loading a video ---------- */
+function vlLoad(f, url){
+  if (VL.url && VL.url.startsWith('blob:')) URL.revokeObjectURL(VL.url);
+  VL.url = url || URL.createObjectURL(f); VL.name = f ? f.name : 'Sample: ball thrown across a tiled wall';
+  Object.assign(VL, vlFresh(), {mode:'scale', tmp:[], hist:[], redo:[], f:0, W:0, H:0, fpsGuess:null});
+  VL.v.src = VL.url; vlQ('#vl-file').textContent = VL.name; vlQ('#vl-empty').hidden = true; vlPaint();
+}
+function vlBad(){ if (!VL.v || !VL.v.getAttribute('src')) return; vlQ('#vl-empty').hidden = false;
+  vlQ('#vl-empty').innerHTML = `<b>This video won't play in this browser</b><span>iPhones save video as HEVC by default, and some Chromebooks can't play it. On the iPhone, open Settings → Camera → Formats and choose Most Compatible, then film again. Or open the video on a computer that plays it and save it as MP4.</span><div class="vl-eb"><label class="vl-b vl-pri vl-lg">Open another video…<input type="file" accept="video/*,.mov,.mp4,.m4v,.webm" class="vl-in3" hidden></label></div>`;
+  vlQ('.vl-in3').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) vlLoad(f); }); }
+async function vlMeta(){
+  const v = VL.v; if (!v.videoWidth){ vlBad(); return; }
+  VL.W = v.videoWidth; VL.H = v.videoHeight;
+  const g = await vlDetectFps(v); VL.fpsGuess = g; if (g){ VL.ffps = g; VL.fps = g; }
+  VL.n = Math.max(1, Math.round(v.duration * VL.ffps)); VL.f = 0;
+  vlGL(); vlGo(0); vlLayout(); vlPaint();
+  if (VL.loadAfter){ const a = VL.loadAfter; VL.loadAfter = null; vlApplyFile(a); }
+}
+// the frame rate the file plays at: let it play a moment at quarter speed and read each frame's time
+function vlDetectFps(v){
+  if (!v.requestVideoFrameCallback) return Promise.resolve(null);
+  return new Promise(res => { const ts = []; let done = false;
+    const fin = () => { if (done) return; done = true; v.pause(); v.playbackRate = 1;
+      const d = []; for (let i = 1; i < ts.length; i++){ const x = ts[i] - ts[i - 1]; if (x > 1e-4) d.push(x); } d.sort((a, b) => a - b);
+      if (d.length < 3) return res(null); const one = d.filter(x => x < d[0] * 1.6), dt = one.reduce((a, b) => a + b, 0) / one.length, f = 1 / dt; // gaps of one frame (files round times to the millisecond)
+      const std = [23.976, 24, 25, 29.97, 30, 48, 50, 59.94, 60, 100, 119.88, 120, 239.76, 240];
+      const near = std.filter(s => Math.abs(s - f) / s < 0.03).sort((a, b) => Math.abs(a - f) - Math.abs(b - f))[0]; res(near ? Math.round(near * 1000) / 1000 : Math.round(f * 10) / 10); };
+    const cb = (now, m) => { ts.push(m.mediaTime); if (ts.length >= 16) fin(); else if (!done) v.requestVideoFrameCallback(cb); };
+    v.requestVideoFrameCallback(cb); v.playbackRate = 0.25; v.play().catch(fin); setTimeout(fin, 2500); });
+}
+const vlT = f => f / VL.fps;                                  // time of a frame, from the rate it was filmed at
+function vlGo(f){ const v = VL.v; if (!v || !VL.n) return; f = Math.max(0, Math.min(VL.n - 1, Math.round(f))); VL.f = f; v.pause();
+  const t = (f + 0.5) / VL.ffps; if (Math.abs(v.currentTime - t) > 1e-4) v.currentTime = Math.min(t, Math.max(0, v.duration - 1e-3)); else vlFrameShown(); vlCtl(); vlSyncGraphs(); }
+function vlFrameShown(){ if (!VL.v || VL.v.paused === false) return; vlRender(); vlPaint(); vlZoomLoupe(); }
+function vlPlay(){ const v = VL.v; if (!v || !VL.n) return; if (!v.paused){ v.pause(); return; }
+  if (VL.f >= VL.n - 1) vlGo(0); v.play(); vlCtl();
+  const tick = (now, m) => { if (v.paused || !VL.open) return; VL.f = Math.max(0, Math.min(VL.n - 1, Math.floor(m.mediaTime * VL.ffps + 0.01))); vlRender(); vlPaint(); vlCtlTime(); vlSyncGraphs(); v.requestVideoFrameCallback(tick); };
+  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(tick); }
+
+/* ---------- lens model ---------- */
+function vlLensDist(p, k1 = VL.lens.k1, k2 = VL.lens.k2){ const R = Math.hypot(VL.W, VL.H) / 2, cx = VL.W / 2, cy = VL.H / 2, u = (p[0] - cx) / R, v = (p[1] - cy) / R, r2 = u * u + v * v, f = 1 + k1 * r2 + k2 * r2 * r2; return [cx + u * f * R, cy + v * f * R]; }
+function vlUndist(p, k1 = VL.lens.k1, k2 = VL.lens.k2){ if (!k1 && !k2) return p; const R = Math.hypot(VL.W, VL.H) / 2, cx = VL.W / 2, cy = VL.H / 2, u = (p[0] - cx) / R, v = (p[1] - cy) / R, rd = Math.hypot(u, v); if (rd < 1e-9) return p;
+  let r = rd; for (let i = 0; i < 25; i++){ const r2 = r * r, g = r * (1 + k1 * r2 + k2 * r2 * r2) - rd, d = 1 + 3 * k1 * r2 + 5 * k2 * r2 * r2; if (Math.abs(d) < 1e-6) break; const n = r - g / d; if (!isFinite(n) || n < 0) break; if (Math.abs(n - r) < 1e-12){ r = n; break; } r = n; }
+  const s = r / rd; return [cx + u * s * R, cy + v * s * R]; }
+// what's on screen: the raw frame, or the straightened one
+const vlDisp = p => VL.corr ? vlUndist(p) : p;
+const vlFromDisp = p => VL.corr ? vlLensDist(p) : p;
+// the corrected picture, drawn by the graphics card: each output pixel looks up where the lens put it
+function vlGL(){
+  const cv = vlQ('#vl-gl'); if (!cv || !VL.W) return; const s = Math.min(1, 1600 / Math.max(VL.W, VL.H)); cv.width = Math.round(VL.W * s); cv.height = Math.round(VL.H * s); VL.glS = s;
+  const gl = cv.getContext('webgl', {preserveDrawingBuffer:true}) || null; VL.gl = gl; if (!gl) return;
+  const sh = (t, src) => { const o = gl.createShader(t); gl.shaderSource(o, src); gl.compileShader(o); return o; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 q;void main(){q=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}'));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision highp float;varying vec2 q;uniform sampler2D T;uniform vec2 S;uniform float k1,k2;void main(){vec2 p=(q-.5)*S;float R=length(S)*.5;vec2 u=p/R;float r2=dot(u,u);vec2 w=u*(1.+k1*r2+k2*r2*r2)*R/S+.5;if(w.x<0.||w.y<0.||w.x>1.||w.y>1.)gl_FragColor=vec4(.04,.05,.07,1.);else gl_FragColor=texture2D(T,w);}'));
+  gl.linkProgram(pr); gl.useProgram(pr); const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const a = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+  const tx = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tx); [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE)); [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
+  VL.glu = {S:gl.getUniformLocation(pr, 'S'), k1:gl.getUniformLocation(pr, 'k1'), k2:gl.getUniformLocation(pr, 'k2')};
+}
+function vlRender(){ const cv = vlQ('#vl-gl'); if (!cv) return; const on = VL.corr && VL.gl && VL.W; cv.hidden = !on; VL.v.style.visibility = on ? 'hidden' : ''; if (!on) return;
+  const gl = VL.gl; try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, VL.v); } catch (e){ return; }
+  gl.viewport(0, 0, cv.width, cv.height); gl.uniform2f(VL.glu.S, VL.W, VL.H); gl.uniform1f(VL.glu.k1, VL.lens.k1); gl.uniform1f(VL.glu.k2, VL.lens.k2); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+
+/* ---------- from clicks to meters ---------- */
+function vlOrigin(){ if (VL.axes.o) return VL.axes.o; for (const T of VL.tracks){ const k = Object.keys(T.pts).map(Number).sort((a, b) => a - b)[0]; if (k != null) return T.pts[k]; } return [VL.W / 2, VL.H / 2]; }
+function vlMPerPx(){ const s = VL.scale; if (!s) return null; const a = vlUndist(s.a), b = vlUndist(s.b), d = Math.hypot(b[0] - a[0], b[1] - a[1]); return d > 0 ? s.len / d : null; }
+function vlWorld(p){ const q = vlUndist(p), o = vlUndist(vlOrigin()), m = vlMPerPx() || 1, dx = q[0] - o[0], dy = -(q[1] - o[1]), c = Math.cos(VL.axes.ang), s = Math.sin(VL.axes.ang); return [(dx * c + dy * s) * m, (-dx * s + dy * c) * m]; }
+const vlU = () => vlMPerPx() ? 'm' : 'px';
+// every object's data: t, x, y, and velocities and accelerations from centered differences: (value after − value before) ÷ (time between).
+// The first and last points have no point on one side, so they get no velocity (and the first and last two, no acceleration).
+function vlData(){
+  let f0 = Infinity; VL.tracks.forEach(T => Object.keys(T.pts).forEach(k => { f0 = Math.min(f0, +k); }));
+  const d1 = (t, y) => y.map((_, i) => i > 0 && i < y.length - 1 && isFinite(y[i - 1]) && isFinite(y[i + 1]) ? (y[i + 1] - y[i - 1]) / (t[i + 1] - t[i - 1]) : NaN);
+  return VL.tracks.map(T => { const fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b), t = fr.map(f => vlT(f - f0)), P = fr.map(f => vlWorld(T.pts[f])), x = P.map(p => p[0]), y = P.map(p => p[1]);
+    const vx = d1(t, x), vy = d1(t, y), ax = d1(t, vx), ay = d1(t, vy); return {T, fr, t, x, y, vx, vy, ax, ay, speed:vx.map((v, i) => Math.hypot(v, vy[i]))}; });
+}
+function vlUnit(kind){ const u = vlU(); return kind === 'pos' ? u : kind === 'vel' ? `${u}/s` : `${u}/s²`; }
+
+/* ---------- pointer on the video ---------- */
+function vlAt(e){ const r = VL.v.getBoundingClientRect(), W = VL.W || 1, H = VL.H || 1, s = Math.min(r.width / W, r.height / H), ox = r.left + (r.width - W * s) / 2, oy = r.top + (r.height - H * s) / 2;
+  return {d:[(e.clientX - ox) / s, (e.clientY - oy) / s], s, ox, oy}; }
+function vlHandles(){ // things that can be dragged in the current step, in screen-space video pixels
+  const H = []; if (VL.mode === 'scale' && VL.scale){ H.push(['sa', vlDisp(VL.scale.a)], ['sb', vlDisp(VL.scale.b)]); }
+  if (VL.mode === 'axes'){ const o = vlDisp(vlOrigin()), L = Math.max(VL.W, VL.H) * 0.14; H.push(['o', o], ['rot', [o[0] + L * Math.cos(VL.axes.ang), o[1] - L * Math.sin(VL.axes.ang)]]); }
+  return H; }
+function vlPtr(e){
+  if (!VL.W || VL.busy) return; const A = vlAt(e), p = A.d, inside = p[0] >= 0 && p[1] >= 0 && p[0] <= VL.W && p[1] <= VL.H, grab = 14 / A.s;
+  if (e.type === 'pointerleave'){ if (!VL.aim) vlLoupe(null); return; }
+  if (e.type === 'pointerdown'){ if (!inside || e.button > 0) return; vlPopClose(); e.preventDefault(); VL.el.querySelector('#vl-stage').setPointerCapture(e.pointerId);
+    const h = vlHandles().find(x => Math.hypot(x[1][0] - p[0], x[1][1] - p[1]) < grab); VL.aim = {id:e.pointerId, h:h && h[0], p, touch:e.pointerType !== 'mouse', moved:false}; if (h) vlSnap();
+    vlLoupe(A, VL.aim.touch); return; }
+  if (e.type === 'pointermove'){ const a = VL.aim;
+    if (a && a.id === e.pointerId){ a.moved = a.moved || Math.hypot(p[0] - a.p[0], p[1] - a.p[1]) * A.s > 3; a.p = p;
+      if (a.h){ const raw = vlFromDisp(p); if (a.h === 'sa') VL.scale.a = raw; else if (a.h === 'sb') VL.scale.b = raw; else if (a.h === 'o') VL.axes.o = raw;
+        else if (a.h === 'rot'){ const o = vlDisp(vlOrigin()); let ang = Math.atan2(-(p[1] - o[1]), p[0] - o[0]); if (Math.abs(ang) < 0.035) ang = 0; VL.axes.ang = ang; } vlPaint(); } }
+    vlLoupe(inside ? A : null, a && a.touch); return; }
+  if (e.type === 'pointerup' || e.type === 'pointercancel'){ const a = VL.aim; VL.aim = null; if (!a || a.id !== e.pointerId) return; if (e.pointerType !== 'mouse') vlLoupe(null);
+    if (a.h){ vlPaint(); vlRes(); return; } if (e.type === 'pointercancel' || !inside) return; vlClick(vlFromDisp(p)); }
+}
+function vlLoupe(A, touch){ const c = vlQ('#vl-loupe'); if (!c) return; const mk = VL.mode === 'track' || VL.mode === 'scale' || VL.mode === 'axes' || VL.mode === 'line';
+  if (!A || !mk){ c.hidden = true; VL.lp = null; return; } VL.lp = {A, touch}; c.hidden = false; vlZoomLoupe(); }
+function vlZoomLoupe(){ const c = vlQ('#vl-loupe'); if (!c || !VL.lp || c.hidden) return; const {A, touch} = VL.lp, p = A.d, Z = 3, S = 132, dpr = window.devicePixelRatio || 1;
+  if (c.width !== S * dpr){ c.width = c.height = S * dpr; c.style.width = c.style.height = S + 'px'; }
+  const st = vlQ('#vl-stage').getBoundingClientRect(); let x = A.ox + p[0] * A.s - st.left, y = A.oy + p[1] * A.s - st.top;
+  let lx = x + 22, ly = touch ? y - S - 40 : y - S - 22; if (lx + S > st.width) lx = x - S - 22; if (ly < 4) ly = y + 26; c.style.left = lx + 'px'; c.style.top = ly + 'px';
+  const g = c.getContext('2d'), src = VL.corr && VL.gl ? vlQ('#vl-gl') : VL.v, k = VL.corr && VL.gl ? VL.glS : 1, w = S / Z / A.s * k;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.imageSmoothingEnabled = false;
+  try { g.drawImage(src, p[0] * k - w / 2, p[1] * k - w / 2, w, w, 0, 0, S, S); } catch (e){}
+  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1; g.beginPath(); g.moveTo(S / 2, 8); g.lineTo(S / 2, S / 2 - 6); g.moveTo(S / 2, S / 2 + 6); g.lineTo(S / 2, S - 8); g.moveTo(8, S / 2); g.lineTo(S / 2 - 6, S / 2); g.moveTo(S / 2 + 6, S / 2); g.lineTo(S - 8, S / 2); g.stroke();
+  g.strokeStyle = 'rgba(0,0,0,.5)'; g.strokeRect(S / 2 - 6.5, S / 2 - 6.5, 13, 13); }
+function vlSnap(){ VL.hist.push(JSON.stringify({tracks:VL.tracks, scale:VL.scale, axes:VL.axes, lens:VL.lens, lines:VL.lines})); if (VL.hist.length > 200) VL.hist.shift(); VL.redo = []; }
+function vlRestore(from, to){ if (!from.length) return; to.push(JSON.stringify({tracks:VL.tracks, scale:VL.scale, axes:VL.axes, lens:VL.lens, lines:VL.lines})); Object.assign(VL, JSON.parse(from.pop())); VL.cur = Math.min(VL.cur, VL.tracks.length - 1); vlRender(); vlLayout(); vlPaint(); }
+async function vlClick(p){
+  if (VL.mode === 'scale'){ VL.tmp.push(p); vlPaint(); if (VL.tmp.length < 2) return; await vlScaleLen(); return; }
+  if (VL.mode === 'axes'){ vlSnap(); VL.axes.o = p; vlPaint(); vlRes(); return; }
+  if (VL.mode === 'line'){ vlSnap(); if (!VL.lines.length) VL.lines.push([]); VL.lines[VL.lines.length - 1].push(p); vlSolveLines(); vlPaint(); vlLensPane(); return; }
+  if (VL.mode !== 'track') return;
+  vlSnap(); VL.tracks[VL.cur].pts[VL.f] = p; vlPaint(); vlRes(); vlGo(VL.f + VL.every);
+}
+async function vlScaleLen(){
+    const len = await vlAsk('How long is that?', `<label class="vl-fl">Real length between the two points<span class="vl-row"><input class="vl-inp" id="vl-len" type="number" step="any" min="0" value="${VL.scale ? VL.scale.uv : 1}" inputmode="decimal"><span class="vl-seg vl-useg" role="group" aria-label="Unit"><button type="button" data-u="1" aria-pressed="${!VL.scale || VL.scale.uu !== 0.01}">m</button><button type="button" data-u="0.01" aria-pressed="${!!VL.scale && VL.scale.uu === 0.01}">cm</button></span></span></label><p class="vl-sm">Tip: a meter stick in the same plane as the motion. Something closer to the camera than the motion makes every distance come out too small.</p>`, 'Set scale', false,
+      {init:f => f.querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', () => f.querySelectorAll('[data-u]').forEach(x => x.setAttribute('aria-pressed', x === b)))), read:f => { const u = +f.querySelector('[data-u][aria-pressed="true"]').dataset.u, v = +f.querySelector('#vl-len').value; return v > 0 ? {len:v * u, uv:v, uu:u} : null; }});
+    if (!len){ VL.tmp = []; vlPaint(); return; }
+    const re = !!VL.scale; vlSnap(); VL.scale = {a:VL.tmp[0], b:VL.tmp[1], len:len.len, uv:len.uv, uu:len.uu}; VL.tmp = []; if (!re) VL.mode = VL.axes.o ? 'track' : 'axes'; vlLayout(); vlPaint();
+}
+/* ---------- auto-tracking: plain template matching (normalized cross-correlation), no AI ---------- */
+async function vlAuto(){
+  if (VL.auto){ VL.auto = false; return; }
+  const T = VL.tracks[VL.cur], p0 = T.pts[VL.f]; if (!p0){ vlToast('Click the object once in this frame first, then press Auto-track.'); return; }
+  const v = VL.v, k = Math.min(1, 640 / Math.max(VL.W, VL.H)), w = Math.round(VL.W * k), h = Math.round(VL.H * k), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', {willReadFrequently:true});
+  const grab = () => { g.drawImage(v, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
+  const seek = f => new Promise(res => { const t = (f + 0.5) / VL.ffps; VL.f = f; const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); v.currentTime = t; setTimeout(done, 1500); });
+  const r = Math.max(4, Math.round(VL.rad * k)), n = (2 * r + 1) ** 2;
+  const patch = (D, cx, cy) => { const o = new Float32Array(n * 3); let i = 0; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++){ const X = Math.min(w - 1, Math.max(0, cx + x)), Y = Math.min(h - 1, Math.max(0, cy + y)), j = (Y * w + X) * 4; o[i++] = D[j]; o[i++] = D[j + 1]; o[i++] = D[j + 2]; } return o; };
+  const norm = a => { let m = 0; for (let i = 0; i < a.length; i++) m += a[i]; m /= a.length; let s = 0; const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++){ o[i] = a[i] - m; s += o[i] * o[i]; } const q = Math.sqrt(s) || 1; for (let i = 0; i < o.length; i++) o[i] /= q; return o; };
+  // mean color and contrast of a patch: matching shapes isn't enough once the object leaves the picture
+  const stats = a => { const m = [0, 0, 0]; for (let i = 0; i < a.length; i++) m[i % 3] += a[i]; m.forEach((v, i) => { m[i] = v / (a.length / 3); }); let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - m[i % 3]) ** 2; return {m, sd:Math.sqrt(s / a.length)}; };
+  VL.auto = true; VL.busy = true; vlLayout();
+  await seek(VL.f); let D = grab(), tpl = patch(D, Math.round(p0[0] * k), Math.round(p0[1] * k)), tn = norm(tpl); const t0 = tn, st0 = stats(tpl); // t0, st0: how it looked when clicked, so the template can't drift onto the background
+  let last = [p0[0] * k, p0[1] * k], prev = null, f = VL.f, got = 0, why = '';
+  while (VL.auto && VL.open){
+    const nf = f + VL.every; if (nf >= VL.n){ why = 'Reached the end of the video.'; break; }
+    await seek(nf); if (!VL.open) return; D = grab(); f = nf;
+    const pred = prev ? [2 * last[0] - prev[0], 2 * last[1] - prev[1]] : last, sp = prev ? Math.hypot(last[0] - prev[0], last[1] - prev[1]) : 0, S = Math.round(Math.min(90, r * 1.5 + sp * 0.8 + 6));
+    let best = -2, bx = 0, by = 0; const sc = {};
+    for (let y = -S; y <= S; y++) for (let x = -S; x <= S; x++){ const cx = Math.round(pred[0]) + x, cy = Math.round(pred[1]) + y; if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
+      const pn = norm(patch(D, cx, cy)); let c = 0; for (let i = 0; i < pn.length; i++) c += pn[i] * tn[i]; sc[cx + ',' + cy] = c; if (c > best){ best = c; bx = cx; by = cy; } }
+    const bp = patch(D, bx, by), bs = stats(bp); let c0 = 0; { const pn = norm(bp); for (let i = 0; i < pn.length; i++) c0 += pn[i] * t0[i]; }
+    const colOff = Math.hypot(bs.m[0] - st0.m[0], bs.m[1] - st0.m[1], bs.m[2] - st0.m[2]), conR = bs.sd / Math.max(1, st0.sd);
+    if (best < 0.65 || c0 < 0.5 || colOff > 45 || conR < 0.5 || conR > 2){ why = `Lost the object at frame ${f + 1}. Click it there, then press Auto-track to go on.`; VL.f = f; break; }
+    // sub-pixel: a parabola through the scores on each side
+    const sub = (a, b, c) => { const d = a - 2 * b + c; return Math.abs(d) < 1e-9 ? 0 : Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / d)); };
+    const at = (x, y) => sc[x + ',' + y] != null ? sc[x + ',' + y] : best;
+    const px = bx + sub(at(bx - 1, by), best, at(bx + 1, by)), py = by + sub(at(bx, by - 1), best, at(bx, by + 1));
+    if (got === 0) vlSnap();
+    T.pts[f] = [px / k, py / k]; got++; prev = last; last = [px, py];
+    // let the template follow slow changes in how the object looks (20% each frame)
+    const np = patch(D, bx, by); for (let i = 0; i < tpl.length; i++) tpl[i] = tpl[i] * 0.8 + np[i] * 0.2; tn = norm(tpl);
+    vlRender(); vlPaint(); vlCtl(); if (got % 3 === 0) vlRes();
+  }
+  VL.auto = false; VL.busy = false; vlGo(VL.f); vlLayout(); vlRes(); vlToast(why || `Marked ${got} frame${got === 1 ? '' : 's'}.`);
+}
+
+/* ---------- the straight-line fix: find k1 (and k2) that make the clicked edges straight ---------- */
+function vlLineErr(k1, k2){ let e = 0, used = 0;
+  VL.lines.forEach(L => { if (L.length < 3) return; const P = L.map(p => vlUndist(p, k1, k2)), n = P.length, mx = P.reduce((a, p) => a + p[0], 0) / n, my = P.reduce((a, p) => a + p[1], 0) / n;
+    let sxx = 0, syy = 0, sxy = 0; P.forEach(p => { const x = p[0] - mx, y = p[1] - my; sxx += x * x; syy += y * y; sxy += x * y; });
+    const tr = sxx + syy, dt = sxx * syy - sxy * sxy, l1 = tr / 2 + Math.sqrt(Math.max(0, tr * tr / 4 - dt)), l2 = tr - l1; e += l2 / Math.max(l1, 1e-9); used++; });
+  return used ? e : null; }
+function vlLineRms(k1, k2){ let s = 0, n = 0; VL.lines.forEach(L => { if (L.length < 3) return; const P = L.map(p => vlUndist(p, k1, k2)), m = P.length, mx = P.reduce((a, p) => a + p[0], 0) / m, my = P.reduce((a, p) => a + p[1], 0) / m;
+  let sxx = 0, syy = 0, sxy = 0; P.forEach(p => { const x = p[0] - mx, y = p[1] - my; sxx += x * x; syy += y * y; sxy += x * y; }); const tr = sxx + syy, dt = sxx * syy - sxy * sxy; s += tr / 2 - Math.sqrt(Math.max(0, tr * tr / 4 - dt)); n += m; }); return n ? Math.sqrt(Math.max(0, s) / n) : null; }
+function vlSolveLines(){
+  const pts = VL.lines.reduce((a, L) => a + (L.length >= 3 ? L.length : 0), 0); if (vlLineErr(0, 0) == null){ VL.lensMsg = ''; return; }
+  const useK2 = VL.lines.filter(L => L.length >= 4).length >= 2 && pts >= 10;
+  let best = [0, 0, vlLineErr(0, 0)];
+  for (let i = 0; i <= 120; i++){ const k1 = -0.6 + i * 0.01, e = vlLineErr(k1, 0); if (e < best[2]) best = [k1, 0, e]; }
+  let st1 = 0.01, st2 = 0.02; for (let it = 0; it < 60; it++){ let moved = false;
+    for (const [d1, d2] of [[st1, 0], [-st1, 0], [0, st2], [0, -st2]]){ if (d2 && !useK2) continue; const a = best[0] + d1, b = best[1] + d2, e = vlLineErr(a, b); if (e < best[2] - 1e-15){ best = [a, b, e]; moved = true; } }
+    if (!moved){ st1 /= 2; st2 /= 2; if (st1 < 1e-5) break; } }
+  VL.lens.k1 = Math.round(best[0] * 10000) / 10000; VL.lens.k2 = useK2 ? Math.round(best[1] * 10000) / 10000 : 0;
+  const before = vlLineRms(0, 0), after = vlLineRms(VL.lens.k1, VL.lens.k2);
+  const px = v => v < 0.1 ? 'less than 0.1 px' : `${vgSig(v, 2)} px`;
+  VL.lensMsg = `Before the fix, the points sit ${px(before)} off a straight line on average. After: ${px(after)}.`; vlRender(); vlRes(); }
+
+/* ---------- drawing the overlay, steps and controls ---------- */
 function vlPaint(){
-  const v = $('#vl-v'), o = $('#vl-o'); if (!v || !o) return; const W = v.videoWidth || 1, H = v.videoHeight || 1;
-  o.setAttribute('viewBox', `0 0 ${W} ${H}`); o.setAttribute('preserveAspectRatio', 'xMidYMid meet'); const s = Math.max(W, H) / 400;
-  let g = '';
-  if (VL.scale){ const [a, b] = [VL.scale.a, VL.scale.b]; g += `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#22c55e" stroke-width="${2 * s}"/><circle cx="${a[0]}" cy="${a[1]}" r="${3 * s}" fill="#22c55e"/><circle cx="${b[0]}" cy="${b[1]}" r="${3 * s}" fill="#22c55e"/>`; }
-  VL.tmp.forEach(p => { g += `<circle cx="${p[0]}" cy="${p[1]}" r="${3.5 * s}" fill="#22c55e"/>`; });
-  if (VL.origin){ const [x, y] = VL.origin; g += `<path d="M${x - 14 * s} ${y}H${x + 14 * s}M${x} ${y - 14 * s}V${y + 14 * s}" stroke="#f59e0b" stroke-width="${1.6 * s}"/>`; }
-  VL.pts.forEach((q, i) => { g += `<circle cx="${q.p[0]}" cy="${q.p[1]}" r="${3 * s}" fill="${i === VL.pts.length - 1 ? '#ef4444' : '#3b82f6'}" stroke="#fff" stroke-width="${0.8 * s}"/>`; });
+  if (!VL.open) return; const o = vlQ('#vl-o'), W = VL.W || 1, H = VL.H || 1; if (!o) return;
+  o.setAttribute('viewBox', `0 0 ${W} ${H}`); o.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  const r = vlQ('#vl-stage').getBoundingClientRect(), s = 1 / Math.max(1e-6, Math.min(r.width / W, r.height / H)); // one screen pixel in video pixels
+  const P = q => vlDisp(q), f2 = v => v.toFixed(1); let g = '';
+  if (VL.grid && VL.W){ // lines that are straight in the real world, drawn the way this lens shows them
+    let d = ''; const N = 8; for (let i = 0; i <= N; i++){ const a = [], b = []; for (let j = 0; j <= 40; j++){ a.push(vlLensDist([W * i / N, H * j / 40])); b.push(vlLensDist([W * j / 40, H * i / N])); }
+      [a, b].forEach(L => { d += 'M' + L.map(q => { const z = VL.corr ? vlUndist(q) : q; return f2(z[0]) + ' ' + f2(z[1]); }).join('L'); }); }
+    g += `<path d="${d}" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="${1.2 * s}"/>`; }
+  VL.lines.forEach((L, li) => { if (!L.length) return; const Q = L.map(P); g += `<polyline points="${Q.map(q => f2(q[0]) + ',' + f2(q[1])).join(' ')}" fill="none" stroke="#f59f00" stroke-width="${1.6 * s}" stroke-dasharray="${5 * s} ${4 * s}"/>` + Q.map(q => `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${4 * s}" fill="#f59f00" stroke="#000" stroke-width="${0.8 * s}"/>`).join(''); });
+  if (VL.scale){ const a = P(VL.scale.a), b = P(VL.scale.b), on = VL.mode === 'scale', mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    g += `<line x1="${f2(a[0])}" y1="${f2(a[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" stroke="#12b886" stroke-width="${3 * s}"/>` + [a, b].map(q => `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${(on ? 8 : 5) * s}" fill="${on ? '#fff' : '#12b886'}" stroke="#12b886" stroke-width="${2.5 * s}"/>`).join('')
+      + `<text x="${f2(mx)}" y="${f2(my - 12 * s)}" font-size="${14 * s}" text-anchor="middle" fill="#fff" stroke="#000" stroke-width="${3 * s}" paint-order="stroke" font-weight="600">${esc(vlLenTxt())}</text>`; }
+  VL.tmp.forEach(q => { const z = P(q); g += `<circle cx="${f2(z[0])}" cy="${f2(z[1])}" r="${5 * s}" fill="#12b886" stroke="#fff" stroke-width="${1.5 * s}"/>`; });
+  if (VL.W && (VL.axes.o || VL.mode === 'axes' || vlCount())){ const o = P(vlOrigin()), L = Math.max(W, H) * 0.14, c = Math.cos(VL.axes.ang), sn = Math.sin(VL.axes.ang), ex = [o[0] + L * c, o[1] - L * sn], ey = [o[0] - L * sn, o[1] - L * c], on = VL.mode === 'axes';
+    const arrow = (e, lab) => { const dx = e[0] - o[0], dy = e[1] - o[1], m = Math.hypot(dx, dy), ux = dx / m, uy = dy / m, hs = 10 * s; return `<line x1="${f2(o[0])}" y1="${f2(o[1])}" x2="${f2(e[0])}" y2="${f2(e[1])}" stroke="#fab005" stroke-width="${2.2 * s}"/><path d="M${f2(e[0])} ${f2(e[1])}L${f2(e[0] - ux * hs - uy * hs * 0.5)} ${f2(e[1] - uy * hs + ux * hs * 0.5)}L${f2(e[0] - ux * hs + uy * hs * 0.5)} ${f2(e[1] - uy * hs - ux * hs * 0.5)}Z" fill="#fab005"/><text x="${f2(e[0] + ux * 14 * s)}" y="${f2(e[1] + uy * 14 * s + 5 * s)}" font-size="${15 * s}" text-anchor="middle" fill="#fab005" stroke="#000" stroke-width="${3 * s}" paint-order="stroke" font-weight="700" font-style="italic">${lab}</text>`; };
+    g += `<g opacity="${on || !vlCount() ? 1 : 0.7}">${arrow(ex, 'x')}${arrow(ey, 'y')}<circle cx="${f2(o[0])}" cy="${f2(o[1])}" r="${(on ? 7 : 4) * s}" fill="${on ? '#fff' : '#fab005'}" stroke="#fab005" stroke-width="${2.2 * s}"/>${on ? `<circle cx="${f2(ex[0])}" cy="${f2(ex[1])}" r="${9 * s}" fill="#fff" fill-opacity=".9" stroke="#fab005" stroke-width="${2.2 * s}"/>` : ''}</g>`; }
+  VL.tracks.forEach((T, ti) => { const fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b); if (!fr.length) return; const Q = fr.map(f => P(T.pts[f])), cur = ti === VL.cur;
+    if (Q.length > 1) g += `<polyline points="${Q.map(q => f2(q[0]) + ',' + f2(q[1])).join(' ')}" fill="none" stroke="${T.color}" stroke-opacity=".5" stroke-width="${1.4 * s}"/>`;
+    g += Q.map((q, i) => { const now = fr[i] === VL.f; return `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${(now ? 6 : 3.6) * s}" fill="${now ? 'none' : T.color}" stroke="${now ? T.color : '#fff'}" stroke-width="${(now ? 2.6 : 1) * s}"/>`; }).join('');
+    if (cur && VL.mode === 'track' && T.pts[VL.f]){ const q = P(T.pts[VL.f]); g += `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${VL.rad}" fill="none" stroke="${T.color}" stroke-dasharray="${4 * s} ${3 * s}" stroke-width="${1.2 * s}" opacity=".8"/>`; } });
   o.innerHTML = g;
-  const step = (k, n, txt, extra) => `<li class="${VL.step === k ? 'on' : (k === 'scale' && VL.scale) || (k === 'origin' && (VL.origin || VL.step === 'track')) ? 'done' : ''}"><b>${n}. ${txt}</b>${extra || ''}</li>`;
-  $('#vl-steps').innerHTML = !v.videoWidth ? '<li class="on"><b>Open a video to start.</b></li>'
-    : step('scale', 1, VL.scale ? `Scale set: 1 m = ${Math.round(1 / VL.scale.m)} px` : `Click both ends of something you know the length of${VL.tmp.length ? ' (one more)' : ''}`, VL.scale ? ' <button class="linkbtn" data-vl="redo-scale">Redo</button>' : '')
-      + step('origin', 2, VL.origin ? 'Origin set' : VL.step === 'track' ? 'Origin: the first mark' : 'Click where x = 0, y = 0', VL.step === 'origin' ? ' <button class="linkbtn" data-vl="skip-origin">Skip: start at the first mark</button>' : VL.step === 'track' ? ' <button class="linkbtn" data-vl="origin">Move it</button>' : '')
-      + step('track', 3, `Click the object in each frame${VL.pts.length ? ` (${VL.pts.length} marked)` : ''}`, VL.step === 'track' ? '<span class="vl-sm">The video steps forward after each click. Ctrl+Z undoes a mark; arrow keys step frames.</span>' : '');
-  vlRes();
+  // the hint over the video
+  const hint = vlQ('#vl-hint'), msg = !VL.W ? '' : VL.busy ? 'Auto-tracking… press Stop or Esc to stop.' : {scale:VL.tmp.length ? 'Now click the other end.' : VL.scale ? 'Drag an end to adjust, or click two new points.' : 'Click both ends of something you know the length of.', axes:'Click where x = 0, y = 0. Drag the x arrow to tilt the axes (for a ramp).', line:'Click 4 or more points along an edge that is straight in real life.', track:`Click ${VL.tracks.length > 1 ? `object ${VL.tracks[VL.cur].name}` : 'the object'} in this frame. The video steps on after each click.`}[VL.mode];
+  hint.hidden = !msg; hint.textContent = msg || '';
+  vlSteps();
 }
-function vlRes(){
-  const box = $('#vl-res'); if (!box) return; const d = vlData(); if (d.length < 2){ box.innerHTML = ''; return; }
-  const u = VL.scale ? 'm' : 'px', ax = VL.axis, ys = d.map(r => r[ax]), ts = d.map(r => r.t), vs = d.slice(1).map((r, i) => ({t:(r.t + d[i].t) / 2, v:(r[ax] - d[i][ax]) / (r.t - d[i].t || 1e-9)}));
-  const fit = (X, Y) => { const n = X.length, mx = X.reduce((a, b) => a + b, 0) / n, my = Y.reduce((a, b) => a + b, 0) / n, sxx = X.reduce((a, x) => a + (x - mx) ** 2, 0), sxy = X.reduce((a, x, i) => a + (x - mx) * (Y[i] - my), 0); const m = sxx ? sxy / sxx : 0; return {m, b:my - m * mx}; };
-  const vf = vs.length >= 2 ? fit(vs.map(x => x.t), vs.map(x => x.v)) : null, pf = fit(ts, ys);
-  const plot = (X, Y, yl, line) => { const W = 300, H = 150, P = 30, x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(0, ...Y), y1 = Math.max(0, ...Y), sx = x => P + (x - x0) / (x1 - x0 || 1) * (W - P - 8), sy = y => H - 18 - (y - y0) / (y1 - y0 || 1) * (H - 28);
-    return `<svg viewBox="0 0 ${W} ${H}" class="vl-plot" role="img" aria-label="${esc(yl)} against time"><line x1="${P}" y1="${sy(0)}" x2="${W - 8}" y2="${sy(0)}" stroke="#c7ced9"/><line x1="${P}" y1="10" x2="${P}" y2="${H - 18}" stroke="#c7ced9"/>${line ? `<line x1="${sx(x0)}" y1="${sy(line.m * x0 + line.b)}" x2="${sx(x1)}" y2="${sy(line.m * x1 + line.b)}" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="4 3"/>` : ''}${X.map((x, i) => `<circle cx="${sx(x)}" cy="${sy(Y[i])}" r="2.6" fill="#1f4fd8"/>`).join('')}<text x="${P + 4}" y="12" font-size="10" fill="#5b6474">${esc(yl)}</text><text x="${W - 8}" y="${H - 4}" font-size="10" fill="#5b6474" text-anchor="end">t (s)</text></svg>`; };
-  box.innerHTML = `<div class="vl-seg" role="group" aria-label="Graph direction"><button class="btn sm${ax === 'x' ? ' primary' : ''}" data-vl="axis" data-ax="x" aria-pressed="${ax === 'x'}">Horizontal (x)</button><button class="btn sm${ax === 'y' ? ' primary' : ''}" data-vl="axis" data-ax="y" aria-pressed="${ax === 'y'}">Vertical (y)</button></div>
-    ${plot(ts, ys, `${ax} (${u})`, null)}${vs.length >= 2 ? plot(vs.map(x => x.t), vs.map(x => x.v), `v${ax} (${u}/s)`, vf) : ''}
-    <p class="vl-sm m-0">${vf ? `Best-fit acceleration: <b>${fmtNum(Math.abs(vf.m) < 1e-6 ? 0 : vf.m, 3, true)} ${u}/s²</b> · ` : ''}average velocity: <b>${fmtNum(pf.m, 3, true)} ${u}/s</b>${VL.scale ? '' : ' (set a scale for meters)'}</p>
-    <div class="vl-tw"><table class="vl-tab"><thead><tr><th scope="col">t (s)</th><th scope="col">x (${u})</th><th scope="col">y (${u})</th></tr></thead><tbody>${d.map(r => `<tr><td>${r.t.toFixed(3)}</td><td>${r.x.toFixed(3)}</td><td>${r.y.toFixed(3)}</td></tr>`).join('')}</tbody></table></div>
-    <div class="flex gap-2 flex-wrap"><button class="btn sm" data-vl="copy">Copy table</button><button class="btn sm" data-vl="csv">Download CSV</button><button class="btn sm ghost" data-vl="clear">Clear marks</button></div>`;
+function vlLenTxt(){ const s = VL.scale; if (!s) return ''; return s.uu === 0.01 ? `${vgSig(s.uv)} cm` : `${vgSig(s.uv)} m`; }
+function vlSteps(){
+  const el = vlQ('#vl-steps'); if (!el) return; if (!VL.W){ el.innerHTML = ''; return; }
+  const st = (k, n, t, done, sub) => `<button type="button" class="vl-st${VL.mode === k || (k === 'lens' && VL.tab === 'lens') ? ' on' : ''}${done ? ' done' : ''}" data-vl="mode" data-m="${k}" aria-pressed="${VL.mode === k}"><span class="vl-stn">${done && VL.mode !== k ? '✓' : n}</span><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
+  const lensOn = VL.lens.k1 || VL.lens.k2;
+  el.innerHTML = `<div class="vl-strow">${st('scale', 1, 'Scale', !!VL.scale, VL.scale ? `${vlLenTxt()} · 1 m = ${Math.round(1 / vlMPerPx())} px` : 'Not set')}${st('axes', 2, 'Axes', !!VL.axes.o, VL.axes.o ? (VL.axes.ang ? `Tilted ${vgSig(VL.axes.ang * 180 / Math.PI, 2)}°` : 'Origin set') : 'Origin: first mark')}${st('lens', 3, 'Lens', !!lensOn, lensOn ? 'Corrected' : 'Optional')}${st('track', 4, 'Mark', vlCount() > 1, `${vlCount()} mark${vlCount() === 1 ? '' : 's'}`)}</div>`
+    + (VL.mode === 'track' ? `<div class="vl-trow"><span class="vl-sm">Object</span>${VL.tracks.map((T, i) => `<button type="button" class="vl-chip${i === VL.cur ? ' on' : ''}" data-vl="obj" data-i="${i}" aria-pressed="${i === VL.cur}"><i style="background:${T.color}"></i>${esc(T.name)}<small>${Object.keys(T.pts).length}</small></button>`).join('')}${VL.tracks.length < 4 ? '<button type="button" class="vl-chip" data-vl="obj-add" title="Track a second object (a collision, for example)">+ Object</button>' : ''}
+      <span class="vl-sp"></span><button type="button" class="vl-b${VL.auto ? ' vl-dng' : ''}" data-vl="auto" title="Finds the object in each next frame by matching how it looks. Click it once first.">${VL.auto ? 'Stop' : 'Auto-track'}</button><button type="button" class="vl-b" data-vl="size" title="How big the object is, for auto-tracking" aria-haspopup="true">Size ${VL.rad * 2} px</button>
+      <button type="button" class="vl-b" data-vl="del" title="Remove this frame's mark (Delete)">Remove mark</button></div>` : '')
+    + (VL.mode === 'axes' && VL.axes.o ? `<div class="vl-trow"><span class="vl-sm">Tilt</span><button type="button" class="vl-b" data-vl="tilt" data-d="-1" aria-label="Tilt 1 degree clockwise">↻ 1°</button><span class="vl-num">${vgNum(VL.axes.ang * 180 / Math.PI, 1)}°</span><button type="button" class="vl-b" data-vl="tilt" data-d="1" aria-label="Tilt 1 degree counterclockwise">↺ 1°</button><button type="button" class="vl-b" data-vl="tilt0">Level</button><span class="vl-sp"></span><button type="button" class="vl-b vl-pri" data-vl="mode" data-m="track">Done: start marking</button></div>` : '')
+    + (VL.mode === 'scale' && VL.scale ? `<div class="vl-trow"><span class="vl-sp"></span><button type="button" class="vl-b" data-vl="scale-len">Change length…</button><button type="button" class="vl-b vl-pri" data-vl="mode" data-m="${VL.axes.o ? 'track' : 'axes'}">Next</button></div>` : '');
 }
-Object.assign(ACT, {'video-lab':() => vlOpen()});
+function vlCtlTime(){ const t = vlQ('#vl-ft'); if (t) t.innerHTML = `Frame <b>${VL.f + 1}</b> of ${VL.n} · <b>${vgNum(vlT(VL.f), 3)} s</b>`; const s = vlQ('#vl-seek'); if (s) s.value = VL.f; }
+function vlCtl(){
+  const el = vlQ('#vl-ctl'); if (!el) return; if (!VL.W){ el.innerHTML = ''; return; } const pl = VL.v && !VL.v.paused;
+  el.innerHTML = `<button type="button" class="vl-b vl-ic" data-vl="step" data-d="-1" aria-label="Back one frame" title="Back one frame (←)">◀</button><button type="button" class="vl-b vl-play" data-vl="play" title="Play or pause (Space)">${pl ? 'Pause' : 'Play'}</button><button type="button" class="vl-b vl-ic" data-vl="step" data-d="1" aria-label="Forward one frame" title="Forward one frame (→)">▶</button>
+    <span class="vl-ft" id="vl-ft"></span><input type="range" id="vl-seek" min="0" max="${VL.n - 1}" step="1" value="${VL.f}" aria-label="Frame">
+    <button type="button" class="vl-b" data-vl="fps" aria-haspopup="true" title="The frame rate it was filmed at sets the time between frames">${vgNum(VL.fps, VL.fps % 1 ? 2 : 0)} fps${VL.fps !== VL.ffps ? ' · slow-mo' : ''}</button>
+    <button type="button" class="vl-b" data-vl="every" aria-haspopup="true" title="How many frames the video steps after each mark">Step ${VL.every}</button>`;
+  vlCtlTime(); const s = vlQ('#vl-seek'); s.addEventListener('input', () => vlGo(+s.value));
+}
+function vlLayout(){
+  if (!VL.el) return; const el = VL.el, fs = document.fullscreenElement === el;
+  el.dataset.view = VL.view; el.classList.toggle('vl-fs', fs);
+  el.querySelectorAll('[data-vl="view"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === VL.view));
+  el.querySelectorAll('[data-vl="tab"]').forEach(b => { const on = b.dataset.t === VL.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
+  ['graph', 'table', 'lens'].forEach(k => { vlQ('#vl-p-' + k).hidden = k !== VL.tab; });
+  vlCtl(); vlPaint(); vlRes();
+}
+function vlSyncGraphs(){ const d = VL.graphs; if (!d) return; d.forEach(g => { g.cursorX = vlCount() ? vlT(VL.f - vlF0()) : null; g.draw(); }); }
+const vlF0 = () => { let f0 = Infinity; VL.tracks.forEach(T => Object.keys(T.pts).forEach(k => { f0 = Math.min(f0, +k); })); return isFinite(f0) ? f0 : 0; };
+
+/* ---------- results: graphs, table, lens ---------- */
+function vlRes(){ if (!VL.open) return; if (VL.tab === 'graph') vlGraphs(); else if (VL.tab === 'table') vlTable(); else vlLensPane(); }
+function vlSeries(key, D){
+  const u = vlU();
+  if (key === 'path') return {key, xl:'x', xu:u, yl:'y', yu:u, series:D.filter(d => d.fr.length).map(d => ({xs:d.x, ys:d.y, fr:d.fr, color:d.T.color, name:VL.tracks.length > 1 ? `Object ${d.T.name}` : ''}))};
+  const [lab, kind] = VL_KEYS[key];
+  return {key, xl:'t', xu:'s', yl:lab, yu:vlUnit(kind), slopeName:VL_SLOPE[key], series:D.filter(d => d.fr.length).map(d => { const ok = d[key].map(isFinite), k = (a) => a.filter((_, i) => ok[i]); return {xs:k(d.t), ys:k(d[key]), fr:k(d.fr), color:d.T.color, name:VL.tracks.length > 1 ? `Object ${d.T.name}` : ''}; })};
+}
+function vlGraphs(){
+  const bar = vlQ('#vl-gbar'), box = vlQ('#vl-graphs'); if (!bar) return; const D = vlData(), n = vlCount(), G0 = VL.graphs[0];
+  const tool = G0 ? G0.tool : 'examine', fitT = G0 ? G0.fitType : 'quad';
+  bar.innerHTML = `<div class="vl-seg" role="group" aria-label="Graph tool">${[['examine', 'Examine', 'Tap a point to read its values'], ['slope', 'Slope', 'Tangent line and slope at a point'], ['area', 'Area', 'Drag across a range for the area under the curve'], ['fit', 'Fit', 'Fit a line or curve to all points, or drag a range']].map(([k, l, t]) => `<button type="button" data-vl="tool" data-k="${k}" aria-pressed="${tool === k}" title="${t}">${l}</button>`).join('')}</div>
+    <span class="vl-sp"></span><div class="vl-seg" role="group" aria-label="Number of graphs"><button type="button" data-vl="gn" data-k="1" aria-pressed="${VL.gn === 1}" title="One graph">1 graph</button><button type="button" data-vl="gn" data-k="2" aria-pressed="${VL.gn === 2}" title="Two graphs">2 graphs</button></div>`;
+  const fb = vlQ('#vl-fbar'); fb.hidden = tool !== 'fit'; fb.innerHTML = tool === 'fit' ? `<span class="vl-sm">Fit a</span><div class="vl-seg" role="group" aria-label="Fit type">${[['lin', 'Line'], ['quad', 'Quadratic'], ['prop', 'Line through 0']].map(([k, l]) => `<button type="button" data-vl="fitt" data-k="${k}" aria-pressed="${fitT === k}">${l}</button>`).join('')}</div><span class="vl-sm">to every point, or drag across a graph to fit a range.</span>` : '';
+  // keep one VLGraph per slot so zoom and picks survive updates
+  while (VL.graphs.length > VL.gn){ const g = VL.graphs.pop(); g.destroy(); g.slot.remove(); }
+  while (VL.graphs.length < VL.gn){ const i = VL.graphs.length, slot = document.createElement('div'); slot.className = 'vl-gslot'; slot.innerHTML = `<div class="vl-gh"><button type="button" class="vl-gpick" data-vl="gvar" data-i="${i}" aria-haspopup="true"></button><span class="vl-sp"></span><button type="button" class="vl-b vl-ic vl-q" data-vl="zoom" data-i="${i}" data-k="out" aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" class="vl-b vl-ic vl-q" data-vl="zoom" data-i="${i}" data-k="in" aria-label="Zoom in" title="Zoom in (+)">+</button><button type="button" class="vl-b vl-ic vl-q" data-vl="zoom" data-i="${i}" data-k="fit" aria-label="Show every point" title="Show every point (0, or double-click the graph)">⤢</button><button type="button" class="vl-b vl-ic vl-q" data-vl="gpng" data-i="${i}" aria-label="Download this graph as a picture" title="Download as a picture">⤓</button></div><div class="vl-gc"></div>`; box.appendChild(slot);
+    const g = new VLGraph(slot.querySelector('.vl-gc'), {onPick:(s, j) => { const S = g.s.series[s]; if (S && S.fr) vlGo(S.fr[j]); VL.graphs.forEach(o => { if (o !== g && o.s && o.s.series[s] && o.s.series[s].fr[j] === S.fr[j] && o.s.key !== 'path'){ o.pick = {s, i:j}; o.draw(); } }); }, onView:() => {}});
+    g.slot = slot; g.tool = tool; g.fitType = fitT; VL.graphs.push(g); }
+  box.dataset.n = VL.gn;
+  VL.graphs.forEach((g, i) => { const k = VL.g[i].key; g.slot.querySelector('.vl-gpick').innerHTML = `${k === 'path' ? 'y against x (the path)' : `${VL_HTMLK[k]} against t`} <span aria-hidden="true">▾</span>`; g.big = VL.view === 'graph' || document.fullscreenElement === VL.el; g.emptyMsg = n < 2 ? (VL.W ? 'Mark the object in two or more frames to see a graph.' : 'Open a video to start.') : ''; g.active = Math.min(VL.cur, VL.tracks.length - 1); g.set(vlSeries(k, D)); });
+
+  vlSyncGraphs();
+}
+function vlTable(){
+  const box = vlQ('#vl-p-table'); if (!box) return; const D = vlData().filter(d => d.fr.length), u = vlU(), v = u + '/s', a = u + '/s²';
+  if (!D.length){ box.innerHTML = `<p class="vl-sm vl-pad">${VL.W ? 'Marks show up here as you click.' : 'Open a video to start.'}</p>`; return; }
+  const m = u === 'm', n2 = (x, d) => isFinite(x) ? vgNum(x, m ? d : 1) : '—'; // meters: mm for positions, 0.01 for rates
+  box.innerHTML = `<div class="vl-tbar"><button type="button" class="vl-b" data-vl="copy">Copy table</button><button type="button" class="vl-b" data-vl="csv">Download CSV</button><span class="vl-sp"></span><span class="vl-sm">Velocity and acceleration use the points before and after each one.</span></div>`
+    + D.map(d => `${D.length > 1 ? `<h4 class="vl-th"><i style="background:${d.T.color}"></i>Object ${esc(d.T.name)}</h4>` : ''}<div class="vl-tw"><table class="vl-tab"><thead><tr><th scope="col">t (s)</th><th scope="col">x (${u})</th><th scope="col">y (${u})</th><th scope="col">v<sub>x</sub> (${v})</th><th scope="col">v<sub>y</sub> (${v})</th><th scope="col">a<sub>x</sub> (${a})</th><th scope="col">a<sub>y</sub> (${a})</th></tr></thead><tbody>${d.fr.map((f, i) => `<tr data-vl="row" data-f="${f}"${f === VL.f ? ' class="on"' : ''}><td>${vgNum(d.t[i], 3)}</td><td>${n2(d.x[i], 3)}</td><td>${n2(d.y[i], 3)}</td><td>${n2(d.vx[i], 2)}</td><td>${n2(d.vy[i], 2)}</td><td>${n2(d.ax[i], 2)}</td><td>${n2(d.ay[i], 2)}</td></tr>`).join('')}</tbody></table></div>`).join('');
+}
+function vlTSV(sep){ const D = vlData().filter(d => d.fr.length), u = vlU(); const rows = [];
+  D.forEach(d => { if (D.length > 1) rows.push(`Object ${d.T.name}`); rows.push(['t (s)', `x (${u})`, `y (${u})`, `vx (${u}/s)`, `vy (${u}/s)`, `ax (${u}/s^2)`, `ay (${u}/s^2)`].join(sep));
+    d.fr.forEach((f, i) => rows.push([d.t[i].toFixed(4), d.x[i].toFixed(5), d.y[i].toFixed(5), d.vx[i].toFixed(5), d.vy[i].toFixed(5), d.ax[i].toFixed(5), d.ay[i].toFixed(5)].join(sep))); });
+  return rows.join('\n'); }
+function vlLensPane(){
+  const box = vlQ('#vl-p-lens'); if (!box) return; const L = VL.lens, saved = vlLensSaved(), lines = VL.lines.filter(x => x.length).length;
+  box.innerHTML = `<div class="vl-pad vl-lens">
+    <h3 class="vl-h3">Which lens filmed it?</h3><div class="vl-seg vl-wrap" role="group" aria-label="Lens">${Object.keys(VL_LENS).map(k => `<button type="button" data-vl="lensid" data-k="${k}" aria-pressed="${L.id === k}">${VL_LENS[k][0]}</button>`).join('')}</div>
+    <p class="vl-sm">${VL_LENS[L.id][1]}</p>
+    <div class="vl-card"><div class="vl-ch"><b>Straight-line fix</b><span class="vl-sp"></span>${VL.mode === 'line' ? `<button type="button" class="vl-b" data-vl="line-new"${VL.lines.length && VL.lines[VL.lines.length - 1].length >= 3 ? '' : ' disabled'}>Next line</button><button type="button" class="vl-b vl-pri" data-vl="line-done">Done</button>` : `<button type="button" class="vl-b vl-pri" data-vl="line-go">${lines ? 'Add points' : 'Start'}</button>`}</div>
+      <p class="vl-sm">Find an edge that is straight in real life, near the side, top or bottom of the picture (not through the middle): a door frame, a tile line, a meter stick. Click 4 or more points along it. Two or more lines, far apart, also fix the outer edges.</p>
+      ${VL.lensMsg ? `<p class="vl-ok">${esc(VL.lensMsg)}</p>` : ''}${lines ? `<p class="vl-sm">${lines} line${lines === 1 ? '' : 's'} · ${VL.lines.reduce((a, x) => a + x.length, 0)} points <button type="button" class="vl-b vl-q" data-vl="line-clear">Clear lines</button></p>` : ''}</div>
+    <div class="vl-card"><div class="vl-ch"><b>Bend</b><span class="vl-sp"></span><span class="vl-num">k<sub>1</sub> = ${vgNum(L.k1, 3)}</span></div>
+      <input type="range" class="vl-rng" data-vl-k="k1" min="-0.5" max="0.3" step="0.002" value="${L.k1}" aria-label="Lens bend, k1"><div class="vl-rl"><span>Barrel (wide lens)</span><span>None</span><span>Pincushion</span></div>
+      <details${L.k2 ? ' open' : ''}><summary class="vl-sm">Edges (k<sub>2</sub> = ${vgNum(L.k2, 3)})</summary><input type="range" class="vl-rng" data-vl-k="k2" min="-0.3" max="0.3" step="0.002" value="${L.k2}" aria-label="Lens bend at the edges, k2"></details></div>
+    <div class="vl-card"><label class="vl-tg"><input type="checkbox" data-vl-c="corr"${VL.corr ? ' checked' : ''}${VL.gl ? '' : ' disabled'}> Show the corrected video${VL.gl ? '' : ' (this device can’t)'}</label><label class="vl-tg"><input type="checkbox" data-vl-c="grid"${VL.grid ? ' checked' : ''}> Show a grid of real-world straight lines</label>
+      <p class="vl-sm">Marks are always corrected before they become meters, whether or not the corrected video shows. Changing the fix updates every number.</p></div>
+    <div class="vl-card"><div class="vl-ch"><b>My lenses</b><span class="vl-sp"></span><button type="button" class="vl-b" data-vl="lens-save"${L.k1 || L.k2 ? '' : ' disabled'}>Save this fix…</button><button type="button" class="vl-b" data-vl="lens-reset"${L.k1 || L.k2 ? '' : ' disabled'}>No fix</button></div>
+      ${saved.length ? `<div class="vl-seg vl-wrap">${saved.map((s, i) => `<button type="button" data-vl="lens-use" data-i="${i}" title="k1 = ${s.k1}, k2 = ${s.k2}">${esc(s.name)}</button>`).join('')}</div>` : '<p class="vl-sm">Film a printed checkerboard or a tiled wall once with each phone lens, fix it here, and save it. It stays on this device for the next video from the same lens.</p>'}</div>
+  </div>`;
+  box.querySelectorAll('[data-vl-k]').forEach(r => { r.addEventListener('pointerdown', () => vlSnap(), {once:true}); r.addEventListener('input', () => { VL.lens[r.dataset.vlK] = +r.value; VL.lensMsg = ''; const s = r.closest('.vl-card').querySelector('.vl-num'); if (s && r.dataset.vlK === 'k1') s.innerHTML = `k<sub>1</sub> = ${vgNum(+r.value, 3)}`; vlRender(); vlPaint(); }); r.addEventListener('change', () => { vlLensPane(); vlSteps(); }); });
+  box.querySelectorAll('[data-vl-c]').forEach(c => c.addEventListener('change', () => { VL[c.dataset.vlC] = c.checked; vlRender(); vlPaint(); }));
+}
+function vlLensSaved(){ try { return JSON.parse(localStorage.getItem('vl-lenses') || '[]'); } catch (e){ return []; } }
+
+/* ---------- actions ---------- */
+async function vlAct(e){
+  const b = e.target.closest('[data-vl]'); if (!b || !VL.el.contains(b) || b.disabled) return; const a = b.dataset.vl;
+  if (a === 'close') vlClose(); else if (a === 'step') vlGo(VL.f + +b.dataset.d); else if (a === 'play') vlPlay();
+  else if (a === 'sample'){ VL.v.crossOrigin = 'anonymous'; vlLoad(null, 'media/vl-sample.webm'); VL.v.addEventListener('error', () => { vlQ('#vl-empty').hidden = false; vlToast('The sample video isn’t available here.'); }, {once:true}); }
+  else if (a === 'view'){ VL.view = b.dataset.v; vlLayout(); }
+  else if (a === 'fs'){ if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else (VL.el.requestFullscreen ? VL.el.requestFullscreen() : Promise.reject()).catch(() => vlToast('Full screen isn’t available here.')); }
+  else if (a === 'tab'){ VL.tab = b.dataset.t; if (VL.tab !== 'lens' && VL.mode === 'line') vlLineDone(); vlLayout(); }
+  else if (a === 'mode'){ const m = b.dataset.m; if (m === 'lens'){ VL.tab = 'lens'; vlLayout(); return; } if (!VL.W) return; VL.mode = m; VL.tmp = []; if (m === 'track' && VL.tab === 'lens') VL.tab = 'graph'; vlLayout(); }
+  else if (a === 'obj'){ VL.cur = +b.dataset.i; vlPaint(); vlRes(); }
+  else if (a === 'obj-add'){ vlSnap(); const i = VL.tracks.length; VL.tracks.push({name:'ABCD'[i], color:VL_COLORS[i], pts:{}}); VL.cur = i; const f0 = vlF0(); if (vlCount()) vlGo(f0); vlPaint(); vlRes(); vlToast(`Now marking object ${'ABCD'[i]}. Start at the same frame as A.`); }
+  else if (a === 'del'){ const T = VL.tracks[VL.cur]; if (T.pts[VL.f]){ vlSnap(); delete T.pts[VL.f]; vlPaint(); vlRes(); } else vlToast('No mark on this frame.'); }
+  else if (a === 'auto') vlAuto();
+  else if (a === 'size') vlPop(b, `<div class="vl-menu" role="menu">${[8, 12, 16, 24, 32, 48].map(r => `<button type="button" role="menuitemradio" aria-checked="${VL.rad === r}" data-p="${r}">${r * 2} px${r === 16 ? ' (most balls)' : ''}</button>`).join('')}</div>`, v => { VL.rad = +v; vlPaint(); });
+  else if (a === 'tilt'){ vlSnap(); VL.axes.ang += +b.dataset.d * Math.PI / 180; vlPaint(); vlRes(); }
+  else if (a === 'tilt0'){ vlSnap(); VL.axes.ang = 0; vlPaint(); vlRes(); }
+  else if (a === 'scale-len'){ VL.tmp = [VL.scale.a, VL.scale.b]; vlScaleLen(); }
+  else if (a === 'fps') vlPop(b, `<div class="vl-menu vl-fpsm"><p class="vl-sm">Filmed at (frames per second)</p><div class="vl-seg vl-wrap">${[24, 25, 30, 60, 120, 240].map(r => `<button type="button" data-p="${r}" aria-pressed="${VL.fps === r}">${r}</button>`).join('')}</div>
+      <label class="vl-sm vl-row">Other <input class="vl-inp vl-n" type="number" min="1" max="2000" step="any" value="${VL.fps}" id="vl-fpsin"><button type="button" class="vl-b" data-p="in">Set</button></label>
+      <p class="vl-sm">${VL.fpsGuess ? `The file plays at ${vgNum(VL.fpsGuess, VL.fpsGuess % 1 ? 2 : 0)} fps.` : 'This browser couldn’t read the file’s frame rate; 30 is a guess.'} A slow-motion clip was filmed faster than it plays (often 120 or 240). Pick the rate it was filmed at, or times come out too long.</p></div>`,
+      (v, btn, pop) => { const r = v === 'in' ? +pop.querySelector('#vl-fpsin').value : +v; if (!(r > 0)) return true; vlSnap(); VL.fps = r; vlCtl(); vlRes(); return false; })
+  else if (a === 'every') vlPop(b, `<div class="vl-menu" role="menu">${[1, 2, 3, 4, 5, 10].map(r => `<button type="button" role="menuitemradio" aria-checked="${VL.every === r}" data-p="${r}">Every ${r === 1 ? 'frame' : r + ' frames'}</button>`).join('')}</div>`, v => { VL.every = +v; vlCtl(); })
+  else if (a === 'tool'){ VL.graphs.forEach(g => { g.tool = b.dataset.k; g.hov = null; }); vlGraphs(); }
+  else if (a === 'fitt'){ VL.graphs.forEach(g => { g.fitType = b.dataset.k; }); vlGraphs(); }
+  else if (a === 'gn'){ VL.gn = +b.dataset.k; vlGraphs(); }
+  else if (a === 'zoom'){ const g = VL.graphs[+b.dataset.i]; if (g){ if (b.dataset.k === 'fit') g.fitAll(); else g.zoom(b.dataset.k === 'in' ? 0.8 : 1.25); } }
+  else if (a === 'gvar'){ const i = +b.dataset.i; vlPop(b, `<div class="vl-menu" role="menu">${['x', 'y', 'vx', 'vy', 'speed', 'ax', 'ay', 'path'].map(k => `<button type="button" role="menuitemradio" aria-checked="${VL.g[i].key === k}" data-p="${k}">${k === 'path' ? 'y against x (the path)' : `${VL_HTMLK[k]} against t`}</button>`).join('')}</div>`, k => { VL.g[i].key = k; vlGraphs(); }); }
+  else if (a === 'gpng'){ const g = VL.graphs[+b.dataset.i]; if (g) g.png().then(bl => vlSave(`video-lab-${g.s.key}.png`, bl)); }
+  else if (a === 'row') vlGo(+b.dataset.f);
+  else if (a === 'copy'){ try { await navigator.clipboard.writeText(vlTSV('\t')); vlToast('Copied. Paste it into a spreadsheet.'); } catch (err){ vlToast('Copy didn’t work here. Use Download CSV.'); } }
+  else if (a === 'csv') vlSave('video-lab.csv', vlTSV(','), 'text/csv');
+  else if (a === 'lensid'){ VL.lens.id = b.dataset.k; vlLensPane(); }
+  else if (a === 'line-go'){ if (!VL.W) return; VL.mode = 'line'; if (!VL.lines.length || VL.lines[VL.lines.length - 1].length >= 3) VL.lines.push([]); vlLensPane(); vlPaint(); }
+  else if (a === 'line-new'){ VL.lines.push([]); vlLensPane(); }
+  else if (a === 'line-done') vlLineDone();
+  else if (a === 'line-clear'){ vlSnap(); VL.lines = []; VL.lensMsg = ''; vlLensPane(); vlPaint(); }
+  else if (a === 'lens-reset'){ vlSnap(); VL.lens.k1 = 0; VL.lens.k2 = 0; VL.lensMsg = ''; vlRender(); vlLensPane(); vlPaint(); }
+  else if (a === 'lens-use'){ const s = vlLensSaved()[+b.dataset.i]; if (s){ vlSnap(); VL.lens.k1 = s.k1; VL.lens.k2 = s.k2; VL.lensMsg = `Using “${s.name}”.`; vlRender(); vlLensPane(); vlPaint(); } }
+  else if (a === 'lens-save'){ const name = await vlAsk('Save this lens fix', `<label class="vl-fl">Name<input class="vl-inp" id="vl-ln" maxlength="40" placeholder="My phone, 0.5× lens"></label><p class="vl-sm">It stays in this browser on this device.</p>`, 'Save', false, {read:f => (f.querySelector('#vl-ln').value || '').trim() || null});
+    if (name){ const s = vlLensSaved().filter(x => x.name !== name); s.push({name, k1:VL.lens.k1, k2:VL.lens.k2}); try { localStorage.setItem('vl-lenses', JSON.stringify(s.slice(-12))); vlToast('Saved on this device.'); } catch (err){ vlToast('This browser won’t save it.'); } vlLensPane(); } }
+  else if (a === 'file-menu') vlPop(b, `<div class="vl-menu" role="menu"><button type="button" role="menuitem" data-p="save"${vlCount() ? '' : ' disabled'}>Save analysis…</button><button type="button" role="menuitem" data-p="open">Open an analysis…</button><hr><button type="button" role="menuitem" data-p="copy"${vlCount() ? '' : ' disabled'}>Copy table</button><button type="button" role="menuitem" data-p="csv"${vlCount() ? '' : ' disabled'}>Download CSV</button><hr><button type="button" role="menuitem" data-p="clear"${vlCount() ? '' : ' disabled'}>Clear all marks</button></div>`, async k => {
+      if (k === 'save') vlSave((VL.name || 'video').replace(/\.[^.]+$/, '') + '.videolab.json', JSON.stringify({kind:'eza-video-lab', v:1, video:VL.name, W:VL.W, H:VL.H, fps:VL.fps, ffps:VL.ffps, every:VL.every, tracks:VL.tracks, scale:VL.scale, axes:VL.axes, lens:VL.lens, lines:VL.lines}), 'application/json');
+      else if (k === 'open'){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.addEventListener('change', async () => { const f = i.files && i.files[0]; if (!f) return; try { const o = JSON.parse(await f.text()); if (o.kind !== 'eza-video-lab') throw 0; if (!VL.W){ VL.loadAfter = o; vlToast(`Now open the video: ${o.video || 'the same one'}.`); vlQ('#vl-in').click(); } else vlApplyFile(o); } catch (err){ vlToast('That isn’t a video lab file.'); } }); i.click(); }
+      else if (k === 'csv') vlSave('video-lab.csv', vlTSV(','), 'text/csv');
+      else if (k === 'copy') navigator.clipboard.writeText(vlTSV('\t')).then(() => vlToast('Copied. Paste it into a spreadsheet.'), () => vlToast('Copy didn’t work here. Use Download CSV.'));
+      else if (k === 'clear'){ if (await vlAsk('Clear all marks?', '<p>Every object’s marks go. Ctrl+Z brings them back.</p>', 'Clear', true)){ vlSnap(); VL.tracks.forEach(T => { T.pts = {}; }); vlPaint(); vlRes(); } } });
+  else if (a === 'help') vlPop(b, `<div class="vl-menu vl-help"><b>Film it well</b><ol><li>Use the 1× or 2× lens, not 0.5×. Stand back 3 m or more.</li><li>Hold the phone still and square to the motion (a tripod or a stack of books).</li><li>Put a meter stick in the same plane as the motion.</li><li>Keep the motion in the middle of the picture.</li><li>On iPhones, Settings → Camera → Formats → Most Compatible plays on every Chromebook.</li></ol>
+      <b>Keys</b><ul><li>← → step a frame (Shift: 10 frames), Space plays</li><li>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes this frame’s mark</li><li>On a graph: ← → move along the points, + − zoom, 0 fits all</li><li>F full screen, Esc closes</li></ul><p class="vl-sm">Velocity is (x after − x before) ÷ (time between them), so you can check any row by hand.</p></div>`, () => false);
+}
+function vlLineDone(){ VL.lines = VL.lines.filter(x => x.length); VL.mode = VL.scale ? 'track' : 'scale'; vlLensPane(); vlPaint(); }
+function vlApplyFile(o){ vlSnap(); Object.assign(VL, {tracks:o.tracks || vlFresh().tracks, scale:o.scale || null, axes:o.axes || {o:null, ang:0}, lens:Object.assign({k1:0, k2:0, id:'main'}, o.lens), lines:o.lines || [], fps:+o.fps || VL.fps, every:+o.every || 1, cur:0, mode:'track'});
+  if (o.W && (o.W !== VL.W || o.H !== VL.H)) vlToast('This video is a different size from the one the analysis was made with.'); else vlToast('Analysis opened.'); vlRender(); vlLayout(); }
+function vlKey(e){
+  if (!VL.open) return; const t = e.target, typing = t && (/^(INPUT|TEXTAREA)$/.test(t.tagName) && !/^(range|checkbox)$/.test(t.type));
+  if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); if (VL.dlg) VL.dlg(); else if (VL.pop) vlPopClose(); else if (VL.auto) VL.auto = false; else if (VL.mode === 'line') vlLineDone(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else vlClose(); return; }
+  if (VL.dlg || typing) return;
+  const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), inGraph = t && t.closest && t.closest('.vg');
+  if (ctrl && k === 'z'){ e.preventDefault(); if (e.shiftKey) vlRestore(VL.redo, VL.hist); else vlRestore(VL.hist, VL.redo); return; }
+  if (ctrl && k === 'y'){ e.preventDefault(); vlRestore(VL.redo, VL.hist); return; }
+  if (ctrl || e.altKey || inGraph) return;
+  if (e.key === 'ArrowRight' || e.key === '.'){ e.preventDefault(); vlGo(VL.f + (e.shiftKey ? 10 : 1)); }
+  else if (e.key === 'ArrowLeft' || e.key === ','){ e.preventDefault(); vlGo(VL.f - (e.shiftKey ? 10 : 1)); }
+  else if (e.key === ' ' && !(t && /^(BUTTON|SUMMARY)$/.test(t.tagName))){ e.preventDefault(); vlPlay(); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && VL.mode === 'track'){ e.preventDefault(); vlAct({target:vlQ('[data-vl="del"]') || document.body}); }
+  else if (k === 'f' && VL.W){ e.preventDefault(); vlAct({target:vlQ('[data-vl="fs"]')}); }
+}
+try { if (typeof ACT !== 'undefined') Object.assign(ACT, {'video-lab':() => vlOpen()}); } catch (e){}
+
+const VL_CSS = `
+#vl{position:fixed;inset:0;z-index:58;background:var(--bg,#eef0f4);color:var(--ink,#10131a);display:flex;flex-direction:column;font:14px/1.45 Inter,system-ui,-apple-system,sans-serif;--vlr:10px}
+#vl *{box-sizing:border-box}#vl sub{font-size:.72em;line-height:0}
+.vl-top{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line,#dde2ea);background:var(--panel,#fff);min-height:52px}
+.vl-top h2{font-size:17px;font-weight:650;margin:0;white-space:nowrap}.vl-file{color:var(--muted,#5b6474);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:30ch}
+.vl-sp{flex:1}
+.vl-b{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:5px 12px;border:1px solid var(--line,#dde2ea);background:var(--panel,#fff);color:inherit;border-radius:999px;font:500 13.5px/1.2 inherit;font-family:inherit;cursor:pointer;white-space:nowrap;user-select:none}
+.vl-b:hover{background:var(--soft,#eef3ff)}.vl-b:disabled{opacity:.45;cursor:default}.vl-b:focus-visible,#vl button:focus-visible,#vl input:focus-visible,#vl label:focus-within{outline:2px solid var(--brand,#1f4fd8);outline-offset:2px}
+.vl-pri{background:var(--brand,#1f4fd8);border-color:var(--brand,#1f4fd8);color:#fff}.vl-pri:hover{background:var(--brand-d,#163aa3)}
+.vl-dng{background:#e03131;border-color:#e03131;color:#fff}.vl-dng:hover{background:#c92a2a}
+.vl-ic{width:34px;padding:0;font-size:15px}.vl-lg{min-height:44px;padding:8px 18px;font-size:15px}.vl-q{border-color:transparent;background:transparent}
+.vl-seg{display:inline-flex;padding:2px;border-radius:999px;background:var(--bg,#eef0f4);border:1px solid var(--line,#dde2ea);gap:2px}
+.vl-seg button{border:0;background:transparent;color:inherit;font:500 13px/1 inherit;font-family:inherit;padding:7px 11px;border-radius:999px;cursor:pointer;white-space:nowrap;min-height:30px}
+.vl-seg button[aria-pressed="true"]{background:var(--panel,#fff);box-shadow:0 1px 2px rgba(0,0,0,.16);font-weight:600}.vl-seg.vl-wrap{flex-wrap:wrap;border-radius:14px}
+.vl-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,40%)}
+#vl[data-view="video"] .vl-body{grid-template-columns:minmax(0,1fr) 0}#vl[data-view="video"] .vl-right{display:none}
+#vl[data-view="graph"] .vl-body{grid-template-columns:minmax(300px,30%) minmax(0,1fr)}
+.vl-left{display:flex;flex-direction:column;min-height:0;min-width:0;padding:10px 12px;gap:8px}
+.vl-steps{display:grid;gap:6px}.vl-strow{display:flex;gap:6px;flex-wrap:wrap}
+.vl-st{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line,#dde2ea);background:var(--panel,#fff);color:inherit;border-radius:var(--vlr);padding:5px 10px 5px 6px;cursor:pointer;font:inherit}
+.vl-st b{display:block;font-size:13px;font-weight:600}.vl-st small{display:block;font-size:11.5px;color:var(--muted,#5b6474);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vl-st>span:last-child{min-width:0}
+.vl-stn{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--bg,#eef0f4);color:var(--muted,#5b6474)}
+.vl-st.on{border-color:var(--brand,#1f4fd8);box-shadow:0 0 0 1px var(--brand,#1f4fd8) inset}.vl-st.on .vl-stn{background:var(--brand,#1f4fd8);color:#fff}.vl-st.done .vl-stn{background:#d3f9d8;color:#2b8a3e}.vl-st.on.done .vl-stn{background:var(--brand,#1f4fd8);color:#fff}
+.vl-trow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.vl-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:3px 10px;border:1px solid var(--line,#dde2ea);border-radius:999px;background:var(--panel,#fff);color:inherit;font:500 13px inherit;font-family:inherit;cursor:pointer}
+.vl-chip i{width:10px;height:10px;border-radius:50%}.vl-chip small{color:var(--muted,#5b6474)}.vl-chip.on{border-color:var(--brand,#1f4fd8);box-shadow:0 0 0 1px var(--brand,#1f4fd8) inset;font-weight:600}
+.vl-stage{position:relative;flex:1;min-height:200px;background:#0b0d12;border-radius:12px;overflow:hidden;cursor:crosshair;touch-action:none;user-select:none}
+.vl-stage.drop{box-shadow:0 0 0 3px var(--brand,#1f4fd8) inset}
+.vl-stage video,.vl-stage #vl-gl,.vl-ov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.vl-ov{pointer-events:none;overflow:visible}
+.vl-loupe{position:absolute;border-radius:50%;box-shadow:0 0 0 2px #fff,0 6px 20px rgba(0,0,0,.45);pointer-events:none;z-index:2}
+.vl-hint{position:absolute;left:10px;top:10px;max-width:calc(100% - 20px);background:rgba(10,12,18,.78);color:#fff;font-size:13px;padding:6px 11px;border-radius:999px;pointer-events:none}
+.vl-empty{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;color:#c9d1de;padding:30px;max-width:560px;margin:auto;cursor:default}.vl-empty b{color:#fff;font-size:18px}.vl-empty small{color:#98a2b3}
+.vl-eb{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px}.vl-empty .vl-b:not(.vl-pri){background:#1d222c;border-color:#343b48;color:#fff}
+.vl-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.vl-play{min-width:72px}
+.vl-ft{font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap;min-width:13.5em}#vl-seek{flex:1;min-width:120px;accent-color:var(--brand,#1f4fd8);height:30px}
+.vl-sm{font-size:12.5px;color:var(--muted,#5b6474)}.vl-num{font-variant-numeric:tabular-nums;font-size:13px;min-width:3.5em;text-align:center;white-space:nowrap}
+.vl-fbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 10px 8px}.vl-fbar[hidden]{display:none}
+#vl[data-view="graph"] .vl-strow{display:grid;grid-template-columns:1fr 1fr}
+.vl-right{border-left:1px solid var(--line,#dde2ea);background:var(--panel,#fff);display:flex;flex-direction:column;min-height:0;min-width:0}
+.vl-tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line,#dde2ea)}
+.vl-tabs button{border:0;background:transparent;color:var(--muted,#5b6474);font:600 13.5px inherit;font-family:inherit;padding:8px 14px;border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}
+.vl-tabs button[aria-selected="true"]{color:var(--ink,#10131a);border-bottom-color:var(--brand,#1f4fd8)}
+.vl-pane{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}.vl-pane[hidden]{display:none}
+.vl-gbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px}
+.vl-graphs{flex:1;min-height:0;display:grid;grid-template-rows:repeat(var(--n,1),minmax(150px,1fr));gap:4px;padding:0 10px 10px}.vl-graphs[data-n="2"]{--n:2}
+.vl-gslot{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line,#dde2ea);border-radius:var(--vlr);padding:4px 6px 6px}
+.vl-gh{display:flex;align-items:center;gap:6px}.vl-gpick{border:0;background:transparent;color:inherit;font:600 13.5px inherit;font-family:inherit;padding:5px 8px;border-radius:8px;cursor:pointer}.vl-gpick:hover{background:var(--soft,#eef3ff)}
+.vl-gc{flex:1;min-height:0;display:flex;flex-direction:column}
+.vg{--x:0}.vg-plot{position:relative;flex:1;min-height:110px}.vg-plot canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;border-radius:6px}
+.vg-read{min-height:22px;font-size:13px;padding:3px 4px 0;font-variant-numeric:tabular-nums}.vg-sm{color:var(--muted,#5b6474);font-size:12px}.vg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+#vl[data-view="graph"] .vg-read,#vl.vl-fs .vg-read{font-size:15px}
+.vl-pad{padding:12px 14px}.vl-tbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 12px}
+.vl-th{margin:6px 12px 4px;font-size:13px;display:flex;align-items:center;gap:6px}.vl-th i{width:10px;height:10px;border-radius:50%}
+.vl-tw{margin:0 12px 12px;border:1px solid var(--line,#dde2ea);border-radius:8px;overflow:auto;max-height:60vh}
+.vl-tab{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}.vl-tab th,.vl-tab td{padding:4px 8px;text-align:right;border-bottom:1px solid var(--line,#dde2ea);white-space:nowrap}
+.vl-tab thead th{position:sticky;top:0;background:var(--panel,#fff);font-weight:600}.vl-tab tbody tr{cursor:pointer}.vl-tab tbody tr:hover,.vl-tab tr.on{background:var(--soft,#eef3ff)}
+.vl-lens{display:grid;gap:12px}.vl-h3{margin:0;font-size:15px}.vl-lens p{margin:0}
+.vl-card{border:1px solid var(--line,#dde2ea);border-radius:var(--vlr);padding:10px 12px;display:grid;gap:8px}.vl-ch{display:flex;align-items:center;gap:6px}
+.vl-ok{color:#2b8a3e;font-weight:600;font-size:13px}.vl-rng{width:100%;accent-color:var(--brand,#1f4fd8)}.vl-rl{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted,#5b6474)}
+.vl-tg{display:flex;gap:8px;align-items:center;font-size:13.5px;cursor:pointer}.vl-tg input{width:18px;height:18px;accent-color:var(--brand,#1f4fd8)}
+.vl-pop{position:absolute;z-index:70;background:var(--panel,#fff);color:var(--ink,#10131a);border:1px solid var(--line,#dde2ea);border-radius:12px;box-shadow:0 12px 32px rgba(15,23,42,.22);padding:6px;max-width:min(380px,calc(100vw - 16px))}
+.vl-menu{display:grid;gap:1px;min-width:180px}.vl-menu>button{text-align:left;border:0;background:transparent;color:inherit;font:inherit;padding:8px 10px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.vl-menu>button:hover:not(:disabled){background:var(--soft,#eef3ff)}.vl-menu>button:disabled{opacity:.45;cursor:default}.vl-menu>button[aria-checked="true"]{font-weight:650}.vl-menu>button[aria-checked="true"]::after{content:" ✓";color:var(--brand,#1f4fd8)}
+.vl-menu hr{border:0;border-top:1px solid var(--line,#dde2ea);margin:4px 0}.vl-fpsm,.vl-help{padding:6px 8px;gap:8px;white-space:normal}.vl-fpsm p,.vl-help p{margin:0}
+.vl-help ol,.vl-help ul{margin:2px 0 8px;padding-left:20px;font-size:13px}.vl-help ol{list-style:decimal}.vl-help ul{list-style:disc}.vl-help li{margin:2px 0}
+.vl-row{display:flex;gap:8px;align-items:center}.vl-inp{border:1px solid var(--line,#dde2ea);border-radius:8px;padding:7px 9px;font:inherit;font-size:15px;background:var(--panel,#fff);color:inherit;min-width:0}.vl-n{width:6em}
+.vl-dlgw{position:absolute;inset:0;background:rgba(10,12,18,.42);display:grid;place-items:center;z-index:80}
+.vl-dlg{background:var(--panel,#fff);color:var(--ink,#10131a);border-radius:14px;padding:18px;width:min(420px,calc(100vw - 24px));box-shadow:0 20px 50px rgba(0,0,0,.3);display:grid;gap:12px}
+.vl-dlg h3{margin:0;font-size:17px}.vl-dlgb{display:grid;gap:8px}.vl-dlgb p{margin:0}.vl-dlga{display:flex;justify-content:flex-end;gap:8px}.vl-fl{display:grid;gap:6px;font-weight:500}.vl-fl .vl-inp{flex:1}
+.vl-toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,20px);background:#1d222c;color:#fff;padding:9px 16px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:90;max-width:calc(100vw - 30px)}.vl-toast.on{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.vl-toast{transition:none}}
+@media (max-width:1100px){.vl-hide-s{display:none}.vl-file{display:none}}
+@media (max-width:900px){.vl-body{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(320px,58vh) auto;overflow:auto}#vl .vl-right{display:flex;border-left:0;border-top:1px solid var(--line,#dde2ea);min-height:420px}.vl-top .vl-seg{display:none}}
+html.dk #vl .vl-st.done .vl-stn{background:#1e3a26;color:#8ce99a}`;
 
 /* ---------- Moving to the EZA address ----------
    EZA Physics used to live at nick4marino-pixel.github.io/physgen and now lives at website.eza-physics.workers.dev/physgen.
