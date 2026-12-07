@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'A cleaner week of lesson plans', x:'Plans shows each week as a clean grid. Point at a box and choose + to add standards, a practice page, a file or a link. Printing and export sit in menus at the top, and ? lists tips.'},
   {d:'2026-12-07', t:'Cleaner drop-down lists and Grade papers page', x:'Every drop-down list and name list now opens a light menu that matches the page (dark in dark mode). Type to narrow it down, use ↑ ↓ to move, and Enter to pick. Grading → Grade papers starts with one card: type the name and the code on the paper, then grade.'},
   {d:'2026-12-07', t:'Unlock study hub work by date or in order', x:'Home → Student site: give a unit or an assigned set an “Opens on” day, or have a unit, topic or set wait until students finish the one above it. An assigned set can also open its questions one at a time, in order. Students see locked items greyed out, with when they open.'},
   {d:'2026-12-07', t:'Midterm or final from your plans', x:'A test’s level menu → Midterm or final from my plans… makes a blueprint row for each unit your lesson plans covered this year, 4 questions each. Rows can be whole units now, and it can leave out questions on tests you gave since a date.'},

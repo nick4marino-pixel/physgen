@@ -103,40 +103,69 @@ function plStyle(){
   const st = document.createElement('style'); st.id = 'pl-style';
   st.textContent = `
 #plan-root{width:100%;min-width:0;box-sizing:border-box;max-width:1500px;margin:0 auto;padding:16px}
-.pl-top{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
-.pl-top h2{margin:0 12px 0 0;font-size:20px}
+.pl-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:10px}
+.pl-top h2{margin:0;font-size:22px;font-weight:700;letter-spacing:-.01em}
 .pl-top .grow{flex:1}
-.pl-weeknav{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-.pl-weeknav b{min-width:150px;text-align:center}
-.pl-tech{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;margin:2px 0 4px;font-size:12.5px}.pl-tech span{padding:1px 7px;border-radius:99px;background:var(--soft,#eef2f7)}.pl-tech-l{border:0;background:none;padding:0;font:inherit;font-weight:600;color:#5b6475;cursor:pointer}
-.pl-grid{display:grid;grid-template-columns:130px repeat(5,minmax(170px,1fr));border:1px solid var(--line);border-radius:10px;overflow:auto;background:#fff}
-.pl-grid>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0}
-.pl-rh{background:var(--soft);font-weight:700;font-size:13px;padding:8px;position:sticky;left:0;z-index:1}
-.pl-ch{background:var(--soft);padding:6px 8px;display:flex;flex-direction:column;gap:4px}
-.pl-ch .pl-day{display:flex;align-items:center;gap:4px;font-weight:700;font-size:13px}
-.pl-ch .pl-day span{flex:1}
-.pl-ch select{font-size:12px;padding:2px 4px;height:auto}
-.pl-ta{display:block;width:100%;border:0;resize:none;padding:6px 8px;font:13px/1.35 Inter,system-ui,sans-serif;background:transparent;color:inherit;min-height:34px;overflow:hidden}
-.pl-ta:focus{outline:2px solid var(--accent,#0071e3);outline-offset:-2px;background:#fff}
+.pl-weeknav{display:flex;align-items:center;gap:8px}
+.pl-wk{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:9px;background:var(--panel,#fff);overflow:hidden}
+.pl-wk button{border:0;background:transparent;min-width:32px;min-height:32px;font-size:16px;line-height:1;cursor:pointer;color:inherit}
+.pl-wk button:hover{background:var(--soft)}
+.pl-wk b{padding:0 10px;font-size:14px;font-weight:600;min-width:178px;text-align:center;white-space:nowrap;border-left:1px solid var(--line);border-right:1px solid var(--line);line-height:32px;font-variant-numeric:tabular-nums}
+.pl-weeknav #pl-goto{width:auto;min-height:34px;padding:3px 8px;font-size:13px}
+.pl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
+.pl-acts .pl-sep{width:1px;align-self:stretch;margin:4px 4px;background:var(--line)}
+.pl-acts .menu-pop{min-width:240px}
+.pl-acts .pl-tip{min-width:30px;padding:3px 0;border-radius:99px;font-weight:600}
+.pl-tech{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:center;margin:2px 0 4px;padding:0 10px;font-size:12px}.pl-tech span{padding:1px 8px;border-radius:99px;background:var(--soft,#eef2f7)}.pl-tech-l{border:0;background:none;padding:0;font:inherit;font-weight:600;color:var(--muted);cursor:pointer}
+.pl-grid{display:grid;grid-template-columns:132px repeat(5,minmax(170px,1fr));border:1px solid var(--line);border-width:1px 0 0 1px;border-radius:12px;overflow:auto;background:var(--panel,#fff);box-shadow:0 1px 2px rgba(15,23,42,.04),0 4px 16px rgba(15,23,42,.04)}
+.pl-grid>div{border-right:1px solid var(--line);border-bottom:1px solid var(--line);min-width:0;position:relative}
+.pl-rh{background:var(--panel,#fff);font-weight:600;font-size:12.5px;color:var(--muted);padding:10px 12px;position:sticky;left:0;z-index:2;line-height:1.3}
+.pl-ch{background:var(--panel,#fff);padding:10px 10px 8px;display:flex;flex-direction:column;gap:6px;border-bottom:1px solid var(--line)!important;box-shadow:0 1px 0 var(--line)}
+.pl-rh.pl-corner{display:flex;align-items:flex-end;color:inherit;font-size:13px;font-weight:600;box-shadow:0 1px 0 var(--line)}
+.pl-ch .pl-day{display:flex;align-items:center;gap:6px;min-height:30px}
+.pl-ch .pl-day .pl-dn{flex:1;display:flex;align-items:baseline;gap:6px;min-width:0;font-size:15px;font-weight:650;letter-spacing:-.005em}
+.pl-ch .pl-day .pl-dn small{font-size:13px;font-weight:500;color:var(--muted)}
+.pl-today .pl-day .pl-dn small{color:#fff;background:var(--brand,#0071e3);border-radius:99px;padding:1px 8px;font-weight:600}
+.pl-ch .pl-day summary.btn{min-height:28px;min-width:28px;padding:0 6px;border-color:transparent;background:transparent;color:var(--muted)}
+.pl-ch .pl-day summary.btn:hover,.pl-ch .pl-day details[open] summary.btn{background:var(--soft);color:inherit}
+.pl-ch .pl-dp{flex:none;min-height:28px;padding:2px 10px;font-size:12.5px;border-radius:8px}
+.pl-kindrow{display:flex;gap:6px;align-items:center}
+.pl-ch select.pl-kind{font-size:12.5px;min-height:28px;height:28px;padding:2px 8px;border-radius:8px;flex:1;min-width:0;width:auto}
+.pl-ch .pl-dn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pl-ch.pl-offh .pl-dn{color:var(--muted)}
+.pl-ta{display:block;width:100%;border:0;resize:none;padding:8px 12px;font:13px/1.45 Inter,system-ui,sans-serif;background:transparent;color:inherit;min-height:36px;overflow:hidden}
+.pl-ta:focus{outline:2px solid var(--brand,#0071e3);outline-offset:-2px;background:var(--panel,#fff)}
 .pl-ta::placeholder{color:#8a93a3}
-.pl-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 6px;min-height:34px}
-.pl-tag{display:inline-flex;align-items:center;gap:2px;background:var(--soft,#eef1f6);border:1px solid var(--line,#d8dde6);border-radius:999px;padding:1px 4px 1px 9px;font:600 12px/1.4 Inter,system-ui,sans-serif}
-.pl-tag-x{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:#5b6475;border-radius:999px}.pl-tag-x:hover{background:#dde2ea;color:#000}
-.pl-tag-add,.pl-tag-new{font:12px/1.3 Inter,system-ui,sans-serif;border:1px dashed var(--line,#c9cfd9);border-radius:999px;padding:2px 6px;background:transparent;color:#5b6475;max-width:100%;cursor:pointer}.pl-tag-new{cursor:text;border-style:solid;color:inherit}
-select.pl-ta{cursor:pointer;appearance:auto;padding:5px 4px;font-weight:600}select.pl-ta:has(option[value=""]:checked){color:#8a93a3;font-weight:400}
-.pl-ta.rt-ed{min-height:34px;line-height:1.4}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}
-.pl-top + datalist + .rtb-wrap{top:var(--hdr-h,0px)}
-.pl-off{background:repeating-linear-gradient(135deg,#f5f6f8 0 8px,#eceef2 8px 16px);color:#5b6475;font-weight:600;font-size:13px;padding:8px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
-.pl-today{box-shadow:inset 0 3px 0 var(--accent,#0071e3)}
+.pl-grid>div:hover>.pl-ta.rt-ed:not(:focus){background:rgba(118,118,128,.05)}
+.pl-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 10px;min-height:36px}
+.pl-tag{display:inline-flex;align-items:center;gap:2px;background:var(--soft,#eef1f6);border:0;border-radius:999px;padding:2px 3px 2px 10px;font:600 12px/1.4 Inter,system-ui,sans-serif}
+.pl-tag-x{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:var(--muted);border-radius:999px}.pl-tag-x:hover{background:rgba(118,118,128,.2);color:inherit}
+.pl-tag-add,.pl-tag-new{font:12px/1.3 Inter,system-ui,sans-serif;border:1px dashed var(--line,#c9cfd9);border-radius:999px;padding:2px 8px;background:transparent;color:var(--muted);max-width:100%;width:auto;cursor:pointer}.pl-tag-new{cursor:text;border-style:solid;color:inherit}
+.pl-grid .pl-tag-add{opacity:.75;width:96px}.pl-grid>div:hover .pl-tag-add,.pl-grid .pl-tag-add:focus{opacity:1}
+select.pl-ta{cursor:pointer;appearance:auto;padding:7px 8px;font-weight:600}select.pl-ta:has(option[value=""]:checked){color:#8a93a3;font-weight:400}
+.pl-ta.rt-ed{min-height:36px;line-height:1.45}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}
+.pl-tooled .pl-ta.rt-ed{padding-right:34px}
+.pl-clip:not(:focus){max-height:calc(1.45em * 6 + 16px);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent);cursor:text}
+.pl-add{position:absolute;top:5px;right:5px;z-index:3}
+.pl-add>summary{list-style:none;width:26px;height:26px;min-height:0;padding:0;border-radius:99px;display:grid;place-items:center;font-size:17px;line-height:1;font-weight:500;color:var(--muted);border:1px solid var(--line);background:var(--panel,#fff);cursor:pointer;opacity:0;transition:opacity .12s}
+.pl-add>summary::-webkit-details-marker{display:none}
+.pl-grid>div:hover>.pl-add>summary,.pl-grid>div:focus-within>.pl-add>summary,.pl-add[open]>summary,.pl-add>summary:focus-visible{opacity:1}
+.pl-add>summary:hover,.pl-add[open]>summary{color:var(--brand,#0071e3);border-color:var(--brand,#0071e3)}
+@media (hover:none){.pl-add>summary{opacity:.7}}
+.pl-add .menu-pop{min-width:230px;top:calc(100% + 4px)}
+.pl-add.pl-up .menu-pop{top:auto;bottom:calc(100% + 4px)}
+.pl-off{background:repeating-linear-gradient(135deg,rgba(118,118,128,.06) 0 8px,rgba(118,118,128,.12) 8px 16px);color:var(--muted);font-weight:600;font-size:13px;padding:24px 12px;display:flex;flex-direction:column;gap:10px;align-items:center;text-align:center}
+.pl-off>span{font-size:14px;color:inherit;background:var(--panel,#fff);border:1px solid var(--line);border-radius:99px;padding:4px 14px}
+.pl-off .btn{font-size:12.5px;min-height:28px;background:transparent}
 .pl-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .pl-cal-row{display:grid;grid-template-columns:150px 1fr auto;gap:6px;margin-bottom:6px}
 .pl-type-row{border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:8px;display:grid;gap:6px}
 .pl-unit-row{margin-bottom:10px}
 .pl-hint{font-size:12px;color:#5b6475}
-.pl-tools{display:flex;flex-wrap:wrap;gap:4px;padding:0 6px 6px}
+.pl-tools{display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 8px}
 .pl-mini{font-size:11.5px;min-height:24px;padding:1px 8px}
-.pl-chip{display:inline-flex;align-items:center;gap:4px;max-width:100%;font-size:12px;line-height:1.25;text-align:left;padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:inherit;cursor:pointer}
-.pl-chip:hover{border-color:var(--accent,#0071e3)}
+.pl-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;font-size:12px;line-height:1.25;text-align:left;padding:4px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel,#fff);color:inherit;cursor:pointer}
+.pl-chip:hover{border-color:var(--brand,#0071e3)}
 .pl-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pl-chip.gone{opacity:.6;text-decoration:line-through}
 .pl-files{padding-bottom:4px}
@@ -167,9 +196,9 @@ function renderPlan(){
   const cs = plCourses(), types = P.types;
   const unitsKnown = plUnitsKnown(k);
   const head = days.map((s, i) => {
-    const off = plOff(s), d = b.days[s] || {};
-    if (off) return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${plDowOf(s)} ${plMD(s)}</span></div></div>`;
-    return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${plDowOf(s)} ${plMD(s)}</span>
+    const off = plOff(s), d = b.days[s] || {}, tod = s === today ? ' pl-today' : '', dn = `<span class="pl-dn">${plDowOf(s)} <small${tod ? ' title="Today"' : ''}>${plMDy(s)}</small></span>`;
+    if (off) return `<div class="pl-ch pl-offh${tod}"><div class="pl-day">${dn}</div></div>`;
+    return `<div class="pl-ch${tod}"><div class="pl-day">${dn}
       <details class="menu menu-r"><summary class="btn sm" aria-haspopup="menu" aria-label="Options for ${plDowOf(s)} ${plUS(s)}" title="Options for this day">⋯</summary><div class="menu-pop" role="menu">
         <div class="menu-h">This day</div>
         <button role="menuitem" data-act="dp-open" data-d="${s}"><b>Daily lesson plan…</b><span class="help">This day in your daily template, to fill in and print</span></button>
@@ -183,8 +212,8 @@ function renderPlan(){
         <button role="menuitem" data-act="pl-copyday" data-d="${s}"><b>Copy this day to…</b><span class="help">Another day, or the same day in another course</span></button>
         <button role="menuitem" data-act="pl-clearday" data-d="${s}"><b>Clear this day</b></button>
       </div></details></div>
-      <select class="inp" data-pl-type="${s}" aria-label="Kind of day, ${plDowOf(s)}"><option value="">Kind of day…</option>${types.map(t => `<option value="${esc(t.k)}"${d.type === t.k ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select>
-      <button class="btn sm pl-mini" data-act="dp-open" data-d="${s}" title="This day in your daily lesson plan template">Daily plan</button></div>`;
+      <div class="pl-kindrow"><select class="inp pl-kind" data-pl-type="${s}" aria-label="Kind of day, ${plDowOf(s)}"><option value="">Kind of day…</option>${types.map(t => `<option value="${esc(t.k)}"${d.type === t.k ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select>
+      <button class="btn sm pl-dp" data-act="dp-open" data-d="${s}" title="This day in your daily lesson plan template">Daily plan</button></div></div>`;
   }).join('');
   const rows = PL_ROWS.map(([f, label]) => `<div class="pl-rh">${esc(label)}</div>` + days.map((s, i) => {
     const off = plOff(s);
@@ -208,23 +237,25 @@ function renderPlan(){
   root.innerHTML = `<div class="pl-top"><h2>Lesson plans</h2>
     ${cs.length > 1 ? `<div class="seg" role="group" aria-label="Course">${cs.map(c => `<button data-act="pl-course" data-k="${c}" aria-pressed="${c === k}">${esc(plCourseName(c))}</button>`).join('')}</div>` : `<span class="help">${esc(plCourseName(k))}</span>`}
     <span class="grow"></span>
-    <div class="pl-weeknav"><button class="btn sm" data-act="pl-week" data-n="-1" aria-label="Previous week">‹</button><b>Week of ${plUS(mon)}</b><button class="btn sm" data-act="pl-week" data-n="1" aria-label="Next week">›</button>
-      <button class="btn sm" data-act="pl-week" data-n="0">This week</button><input type="date" class="inp" id="pl-goto" value="${mon}" aria-label="Go to a week" style="width:auto"></div></div>
-  <datalist id="pl-units">${unitsKnown.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
-  ${rtBar()}
-  <div class="pl-grid" style="grid-template-columns:130px repeat(${days.length},minmax(170px,1fr))" role="group" aria-label="Plans for the week of ${plUS(mon)}"><div class="pl-rh">${esc(plCourseName(k))}</div>${head}${rows}</div>
-  <div class="pl-foot">
-    <button class="btn primary" data-act="pl-print">Print this week</button>
-    <button class="btn" data-act="pl-print-range">Print several weeks…</button>
-    <button class="btn" data-act="dp-print" title="One page per day in your daily lesson plan template">Print daily plans…</button>
-    <button class="btn" data-act="ct-today" title="Today’s lesson structure as a countdown for the board">Class timer</button>
-    <button class="btn" data-act="uv-open" title="Every day of a unit on one screen: dates, topics covered, tests and what you hand out">Unit view</button>
-    <button class="btn" data-act="pl-copy" title="Copy this week, a unit or any dates into another course, or to later dates">Copy plans…</button>
-    <button class="btn" data-act="ab-missing" title="Who was absent and what they missed, practice not done and tests with no grade">Missing work</button>
-    <button class="btn" data-act="pl-copyweek" title="Copy this week as a table you can paste into Google Sheets, Docs or Word">Copy week for Google Sheets</button>
-    <button class="btn" data-act="pl-xlsx" title="Download one or more weeks as a ready-made spreadsheet for Google Sheets or Excel">Download .xlsx…</button>
+    <div class="pl-weeknav"><div class="pl-wk"><button data-act="pl-week" data-n="-1" aria-label="Previous week" title="Previous week">‹</button><b>${plWeekSpan(days.length ? days : [mon])}</b><button data-act="pl-week" data-n="1" aria-label="Next week" title="Next week">›</button></div>
+      <button class="btn sm" data-act="pl-week" data-n="0">This week</button><input type="date" class="inp" id="pl-goto" value="${mon}" aria-label="Go to a week" title="Go to a week"></div></div>
+  <div class="pl-acts" role="toolbar" aria-label="Lesson plan tools">
+    <button class="btn sm primary" data-act="pl-print">Print this week</button>
+    <details class="menu"><summary class="btn sm" aria-haspopup="menu">More printing <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+      <button role="menuitem" data-act="pl-print-range"><b>Several weeks…</b><span class="help">Each week on its own landscape page</span></button>
+      <button role="menuitem" data-act="dp-print"><b>Daily plans…</b><span class="help">One page per day in your daily lesson plan template</span></button>
+      <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button></div></details>
+    <details class="menu"><summary class="btn sm" aria-haspopup="menu">Export <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+      <button role="menuitem" data-act="pl-copyweek"><b>Copy week for Google Sheets</b><span class="help">A table you can paste into Google Sheets, Docs or Word</span></button>
+      <button role="menuitem" data-act="pl-xlsx"><b>Download .xlsx…</b><span class="help">One or more weeks as a spreadsheet for Google Sheets or Excel</span></button></div></details>
+    <button class="btn sm" data-act="pl-copy" title="Copy this week, a unit or any dates into another course, or to later dates">Copy plans…</button>
+    <span class="pl-sep" aria-hidden="true"></span>
+    <button class="btn sm" data-act="ct-today" title="Today’s lesson structure as a countdown for the board">Class timer</button>
+    <button class="btn sm" data-act="uv-open" title="Every day of a unit on one screen: dates, topics covered, tests and what you hand out">Unit view</button>
+    <button class="btn sm" data-act="ab-missing" title="Who was absent and what they missed, practice not done and tests with no grade">Missing work</button>
     <span class="grow" style="flex:1"></span>
-    <details class="menu menu-r pl-setup"><summary class="btn" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+    <button class="btn sm pl-tip" data-act="pl-tips" aria-label="Tips for lesson plans" title="Tips for lesson plans">?</button>
+    <details class="menu menu-r pl-setup"><summary class="btn sm" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
       <div class="menu-h">Units</div>
       <button role="menuitem" data-act="pl-units"><b>Unit standards…</b><span class="help">The standards each unit covers</span></button>
       <button role="menuitem" data-act="pt-open"><b>Unit templates…</b><span class="help">Save a planned unit, then drop it on any start date</span></button>
@@ -234,12 +265,52 @@ function renderPlan(){
       <button role="menuitem" data-act="pl-cal"><b>School calendar…</b><span class="help">Days off, half days and the school year</span></button>
       <div class="menu-h">Other</div>
       <button role="menuitem" data-act="pl-chk"><b>Plan check…</b><span class="help">Boxes every plan needs before it prints</span></button>
-      <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>
-  <p class="pl-hint">Type straight into the boxes; plans save as you go. At the start or end of a box, the arrow keys go to the next box. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Format text with the toolbar above the week (fonts, sizes, colors, highlight, lists, alignment and more). Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it. Strategies and Textbook pages are there for districts that require them; before plans print, a check lists days missing a required box (<b>Set up › Plan check</b>). Check “Every day of the unit” in + File for a file like a textbook chapter, and use <b>Reuse</b> or <b>Whole unit</b> under Standards to avoid retyping them.</p>`;
+  <datalist id="pl-units">${unitsKnown.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
+  ${rtBar()}
+  <div class="pl-grid" style="grid-template-columns:132px repeat(${days.length},minmax(170px,1fr))" role="group" aria-label="Plans for the week of ${plUS(mon)}"><div class="pl-rh pl-corner">${esc(plCourseName(k))}</div>${head}${rows}</div>`;
+  plAddMenus(root);
+  requestAnimationFrame(() => plClipLong(root));
   $$('.pl-ta.rt-ed', root).forEach(rtBind);
   $$('.pl-ta', root).forEach(plGrow);
+}
+// "Dec 7" and "Dec 7 – 11, 2026" for the day headers and the week switcher
+const PL_MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function plMDy(s){ const d = plDate(s); return d ? `${PL_MON3[d.getMonth()]} ${d.getDate()}` : ''; }
+function plWeekSpan(list){
+  const a = plDate(list[0]), z = plDate(list[list.length - 1]); if (!a || !z) return '';
+  if (a.getTime() === z.getTime()) return `${PL_MON3[a.getMonth()]} ${a.getDate()}, ${a.getFullYear()}`;
+  const end = a.getMonth() === z.getMonth() ? `${z.getDate()}` : `${PL_MON3[z.getMonth()]} ${z.getDate()}`;
+  return `${PL_MON3[a.getMonth()]} ${a.getDate()} – ${end}, ${z.getFullYear()}`;
+}
+// Each box's add buttons (+ Standards, + Practice page, + File, + Link…) go into one small "+" menu in the box's corner,
+// shown on hover or focus, so the week reads like a plan instead of rows of buttons. The buttons keep their data-act.
+const PL_ADD_NAMES = {'pl-std':'Pick standards…', 'pl-std-reuse':'Reuse standards…', 'pl-std-unit':'Use on every day of the unit', 'pl-prac':'Practice page…', 'pl-prac-make':'Make a practice page…', 'pl-file-add':'Google Drive file or link…', 'pl-link':'Bell ringer, game or test…'};
+function plAddMenus(root){
+  $$('.pl-grid>div', root).forEach(cell => {
+    const bs = $$('.pl-tools>button.pl-mini[data-act]', cell).filter(x => PL_ADD_NAMES[x.dataset.act]); if (!bs.length) return;
+    const box = $('.pl-ta[data-pl-f]', cell), f = box ? box.dataset.plF : '', lab = box ? box.getAttribute('aria-label') : '';
+    const m = document.createElement('details'); m.className = 'menu menu-r pl-add' + (['hw', 'book', 'notes'].includes(f) ? ' pl-up' : '');
+    m.innerHTML = `<summary aria-haspopup="menu" aria-label="Add to ${esc(lab)}" title="Add">+</summary><div class="menu-pop" role="menu"><div class="menu-h">Add</div></div>`;
+    const pop = $('.menu-pop', m);
+    bs.forEach(x => { const t = x.title; x.className = ''; x.setAttribute('role', 'menuitem'); x.innerHTML = `<b>${esc(PL_ADD_NAMES[x.dataset.act])}</b>`; if (t) x.title = t; pop.appendChild(x); });
+    $$('.pl-tools', cell).forEach(t => { if (!t.children.length) t.remove(); });
+    cell.classList.add('pl-tooled'); cell.appendChild(m);
+  });
+}
+// long standards text shows six lines and fades; clicking into the box shows all of it
+function plClipLong(root){ $$('.pl-ta.rt-ed[data-pl-f="std"]', root).forEach(t => { t.classList.remove('pl-clip'); if (t.scrollHeight > t.clientHeight + 4 || t.offsetHeight > 6 * 13 * 1.45 + 24) t.classList.add('pl-clip'); }); }
+async function plTips(){
+  await modal({title:'Tips for lesson plans', body:`<ul class="pl-tips">
+    <li>Type straight into the boxes. Plans save as you go, and the arrow keys move to the next box at the start or end of one.</li>
+    <li>A blank unit carries over from the day before. A blank Standards box uses the unit’s standards (gray text), which also print.</li>
+    <li>Point at a box and choose <b>+</b> to add standards, a practice page, a file, or a bell ringer, game or test.</li>
+    <li>Paste a Google Drive file or link into any box and it shows as a named chip. Right-click a chip to rename it.</li>
+    <li>For a file like a textbook chapter, tick “Every day of the unit” when you add it.</li>
+    <li>Format text with the toolbar above the week.</li>
+    <li>Before plans print, a check lists days missing a required box (<b>Set up › Plan check</b>).</li></ul>
+    <style>.pl-tips{margin:0;padding-left:18px;list-style:disc;display:grid;gap:8px;line-height:1.45}</style>`, actions:[{label:'Done', kind:'primary', value:true}]});
 }
 function plGrow(t){ if (t.isContentEditable || t.tagName === 'INPUT') return; t.style.height = 'auto'; t.style.height = Math.max(34, t.scrollHeight + 2) + 'px'; }
 
@@ -907,6 +978,7 @@ Object.assign(ACT, {
   'pl-course':b => { S.ui.planCourse = b.dataset.k; saveSoon(); renderPlan(); },
   'pl-week':b => { const n = +b.dataset.n; S.ui.planWeek = n ? plAdd(plWeek(), 7 * n) : plThisWeek(); saveSoon(); renderPlan(); },
   'pl-print':() => plPrint([plWeek()]),
+  'pl-tips':() => plTips(),
   'pl-print-range':() => plPrintRange(),
   'pl-chk':() => plChkDialog(),
   'pl-copyweek':() => plCopyWeek(),
