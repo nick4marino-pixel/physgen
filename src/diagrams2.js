@@ -261,8 +261,8 @@ function dgToolsMenu(b){
   dgMenu(b, [
     {label:'Tidy up', icon:'tidy', hint:'Snap to the grid, straighten wires, join arrow tails', run:dgTidy},
     {label:S.meta.dgFcol ? 'Force colors: on' : 'Color forces by type', icon:'sparkle', hint:'Gravity red, normal blue, friction orange, tension green', run:() => { S.meta.dgFcol = true; saveSoon(); dgColorForces(d); dgCommit(); dgCanvas(); dgPanel(); }},
-    ...(has('vector') ? [{label:'Check the forces', icon:'forces', hint:'Are they balanced? What is the net force?', run:() => { DG.sel = d.els.filter(e => e.t === 'vector' && !e.hidden).map(e => e.id); S.ui.dgSec = Object.assign({}, S.ui.dgSec, {'Force check':true}); dgCanvas(); dgPanel(); const x = $('#dg-panel [data-sec="Force check"]'); if (x) x.scrollIntoView({block:'nearest'}); }}] : []),
-    ...(has('battery') ? [{label:'Solve the circuit', icon:'bolt', hint:'Currents, voltages and meter readings', run:() => { DG.sel = []; S.ui.dgSec = Object.assign({}, S.ui.dgSec, {Circuit:true}); dgCanvas(); dgPanel(); const x = $('#dg-panel [data-sec="Circuit"]'); if (x) x.scrollIntoView({block:'nearest'}); }}] : []),
+    ...(has('vector') ? [{label:'Check the forces', icon:'forces', hint:'Are they balanced? What is the net force?', run:() => { DG.sel = d.els.filter(e => e.t === 'vector' && !e.hidden).map(e => e.id); S.ui.dgSec = Object.assign({}, S.ui.dgSec, {'Force check':true}); S.ui.dgTab = ''; dgCanvas(); dgPanel(); const x = $('#dg-panel [data-sec="Force check"]'); if (x) x.scrollIntoView({block:'nearest'}); }}] : []),
+    ...(has('battery') ? [{label:'Solve the circuit', icon:'bolt', hint:'Currents, voltages and meter readings', run:() => { DG.sel = []; S.ui.dgSec = Object.assign({}, S.ui.dgSec, {Circuit:true}); S.ui.dgTab = ''; dgCanvas(); dgPanel(); const x = $('#dg-panel [data-sec="Circuit"]'); if (x) x.scrollIntoView({block:'nearest'}); }}] : []),
     '-',
     {label:'Photo to diagram…', icon:'photo', hint:'Trace a photo or a hand sketch into clean parts', run:dgPhotoNew},
     '-',

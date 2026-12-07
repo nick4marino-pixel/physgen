@@ -621,6 +621,7 @@ Object.assign(ACT, {
   'dg-zoom':b => { const z = +b.dataset.z; if (!z){ DG.fit = true; renderDraw(); return; } DG.zoom = Math.max(0.25, Math.min(4, Math.round((DG.zoom + z * (DG.zoom >= 1 ? 0.25 : 0.1)) * 100) / 100)); $('#dg-zl').textContent = Math.round(DG.zoom * 100) + '%'; dgCanvas(); },
   'dg-reroll':() => { DG.prevRoll++; dgCanvas(); },
   'dg-forces':() => dgForces(),
+  'dg-tab':b => { S.ui.dgTab = b.dataset.v === 'layers' ? 'layers' : ''; saveSoon(); dgPanel(); },
   'dg-sel':(b, e) => { const id = b.dataset.id; DG.sel = e && (e.shiftKey || e.ctrlKey || e.metaKey) ? (DG.sel.includes(id) ? DG.sel.filter(x => x !== id) : DG.sel.concat(id)) : [id]; dgCanvas(); dgPanel(); },
   'dg-vis':b => { const el = dgEl(b.dataset.id); if (!el) return; el.hidden = !el.hidden; if (el.hidden) DG.sel = DG.sel.filter(x => x !== el.id); dgCommit(); dgCanvas(); dgPanel(); },
   'dg-lk':b => { const el = dgEl(b.dataset.id); if (!el) return; el.lock = !el.lock; dgCommit(); dgCanvas(); dgPanel(); },
@@ -1008,12 +1009,14 @@ function dgPanel(){
     const title = tx || (nmAll[nm] > 1 ? `${nm} ${nmNo[el.id]}` : nm);
     const ord = one ? `<button class="dg-ly-b" data-act="dg-order" data-o="up" aria-label="Move forward" title="Move forward (])"${i === 0 ? ' disabled' : ''}>${ico('up', 15)}</button><button class="dg-ly-b" data-act="dg-order" data-o="down" aria-label="Move backward" title="Move backward ([)"${i === layers.length - 1 ? ' disabled' : ''}>${ico('down', 15)}</button>` : '';
     return `<div class="dg-ly${on ? ' on' : ''}${el.hidden ? ' off' : ''}" data-lyid="${esc(el.id)}"><button class="dg-ly-n" data-act="dg-sel" data-id="${el.id}" title="Click to select. Shift-click to add more."><span class="dg-ly-i">${dgIcon(tk)}</span><span class="dg-ly-t">${esc(title)}${tx ? `<small>${esc(nm)}</small>` : ''}</span>${el.show === 'key' ? '<span class="dg-key">key</span>' : ''}</button>${ord}<button class="dg-ly-b${el.hidden ? ' act' : ''}" data-act="dg-vis" data-id="${el.id}" aria-label="${el.hidden ? 'Show' : 'Hide'} ${esc(title)}" title="${el.hidden ? 'Hidden. Click to show' : 'Hide'}">${dgI(el.hidden ? 'eyeoff' : 'eye', 15)}</button><button class="dg-ly-b${el.lock ? ' act' : ''}" data-act="dg-lk" data-id="${el.id}" aria-label="${el.lock ? 'Unlock' : 'Lock'} ${esc(title)}" title="${el.lock ? 'Locked. Click to unlock' : 'Lock in place'}">${dgI(el.lock ? 'lock' : 'unlock', 15)}</button></div>`; };
-  const lyHTML = `<details class="dgp-sec dg-layers" data-sec="Layers"${(secOpen.Layers ?? true) ? ' open' : ''}><summary>Layers <span class="dgp-n">${layers.length}</span></summary>${layers.length ? '<p class="dg-ly-hint">Top of the list is in front.</p>' : ''}<div class="dg-lyr">${layers.map(lyRow).join('') || '<p class="help m-0">Nothing drawn yet.</p>'}</div></details>`;
-  // Properties scroll on their own; Layers stay docked at the bottom so they never scroll out of reach
-  const selKey = DG.sel.join(','), same = box.dataset.sel === selKey, op = $('.dgp-props', box), ol = $('.dg-lyr', box), keepP = same && op ? op.scrollTop : 0, keepL = ol ? ol.scrollTop : 0;
-  box.innerHTML = `<div class="dgp-props">${h}</div>${lyHTML}`; box.dataset.sel = selKey;
-  const np = $('.dgp-props', box), nl = $('.dg-lyr', box); if (np) np.scrollTop = keepP;
-  if (nl){ nl.scrollTop = keepL; const r = !same && $('.dg-ly.on', nl); if (r){ if (r.offsetTop < nl.scrollTop) nl.scrollTop = r.offsetTop; else if (r.offsetTop + r.offsetHeight > nl.scrollTop + nl.clientHeight) nl.scrollTop = r.offsetTop + r.offsetHeight - nl.clientHeight; } }
+  // Properties and Layers are two tabs at the top of the panel: each fills the panel and scrolls on its own, so neither covers the other
+  const lyTab = S.ui.dgTab === 'layers';
+  const tabs = `<div class="dgp-tabs" role="tablist" aria-label="Panel">${[['props', 'Properties', ''], ['layers', 'Layers', `<span class="dgp-n">${layers.length}</span>`]].map(([v, l, n]) => `<button role="tab" data-act="dg-tab" data-v="${v}" aria-selected="${(v === 'layers') === lyTab}">${l}${n}</button>`).join('')}</div>`;
+  const lyHTML = `<div class="dgp-lyrs" role="tabpanel" aria-label="Layers"${lyTab ? '' : ' hidden'}>${layers.length ? '<p class="dg-ly-hint">Top of the list is in front. Shift-click to pick several.</p>' : ''}<div class="dg-lyr">${layers.map(lyRow).join('') || '<p class="help m-0 dg-ly-hint">Nothing drawn yet.</p>'}</div></div>`;
+  const selKey = DG.sel.join(','), same = box.dataset.sel === selKey, op = $('.dgp-props', box), ol = $('.dgp-lyrs', box), keepP = same && op ? op.scrollTop : 0, keepL = ol ? ol.scrollTop : 0;
+  box.innerHTML = `${tabs}<div class="dgp-props" role="tabpanel" aria-label="Properties"${lyTab ? ' hidden' : ''}>${h}</div>${lyHTML}`; box.dataset.sel = selKey;
+  const np = $('.dgp-props', box), nl = $('.dgp-lyrs', box); if (np) np.scrollTop = keepP;
+  if (nl){ nl.scrollTop = keepL; const r = !same && lyTab && $('.dg-ly.on', nl); if (r){ const rb = r.getBoundingClientRect(), lb = nl.getBoundingClientRect(); if (rb.top < lb.top) nl.scrollTop -= lb.top - rb.top; else if (rb.bottom > lb.bottom) nl.scrollTop += rb.bottom - lb.bottom; } }
   $$('.dgp-sec', box).forEach(x => x.addEventListener('toggle', () => { S.ui.dgSec = Object.assign({}, S.ui.dgSec, {[x.dataset.sec]:x.open}); saveSoon(); }));
 }
 Object.assign(ACT, {

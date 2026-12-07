@@ -1313,19 +1313,23 @@ header .menu > summary{width:auto}
 .dg-ly:hover .dg-ly-b,.dg-ly-b.act{opacity:1}
 .dg-ly-b:hover{background:#eef2f7}
 .dg-ly-b.act{color:var(--brand)}
-/* Properties scroll on their own; Layers are docked at the bottom of the panel */
+/* Properties and Layers are tabs at the top of the panel; each scrolls on its own */
 .dg-panel{overflow:hidden}
-.dgp-props{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-.dg-panel>.dg-layers{flex:none;border-top:1px solid var(--line);border-bottom:0;box-shadow:0 -8px 14px -12px rgba(15,23,42,.35)}
-.dg-panel>.dg-layers .dg-lyr{max-height:26vh;position:relative}
-.dg-ly-hint{margin:-4px 14px 4px;font-size:11.5px;color:#64748b}
+.dgp-tabs{flex:none;display:flex;gap:4px;margin:10px 12px 2px;padding:3px;background:#f1f5f9;border-radius:10px}
+.dgp-tabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;border:0;background:none;border-radius:8px;padding:6px 8px;font-size:13px;font-weight:600;color:#475569;cursor:pointer}
+.dgp-tabs button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(15,23,42,.15)}
+.dgp-props,.dgp-lyrs{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.dgp-props[hidden],.dgp-lyrs[hidden]{display:none}
+.dgp-lyrs .dg-lyr{max-height:none;overflow:visible;padding:0 8px 12px;position:relative}
+.dg-ly-hint{margin:8px 14px 6px;font-size:11.5px;color:#64748b}
 .dg-ly-b{opacity:1;width:28px;height:28px;flex:none;color:#64748b}
 .dg-ly-b:disabled{opacity:.3;cursor:default}
 .dg-ly.off .dg-ly-b.act{color:#b45309}
 #dg-svg g.dg-hov{filter:drop-shadow(0 0 2px #3b82f6) drop-shadow(0 0 1px #3b82f6)}
-@media (max-width:1023px){.dg-panel>.dg-layers .dg-lyr{max-height:18vh}}
 html.dk .dg-ly-hint{color:#a1a1a6}
-html.dk .dg-panel>.dg-layers{border-top-color:#3a3a3c}
+html.dk .dgp-tabs{background:#2c2c2e}
+html.dk .dgp-tabs button{color:#a1a1a6}
+html.dk .dgp-tabs button[aria-selected=true]{background:#3a3a3c;color:#f5f5f7}
 .dg-keys table{width:100%;border-collapse:collapse;font-size:13px}
 .dg-keys td{padding:5px 4px;border-bottom:1px solid #f1f5f9}
 .dg-keys td:first-child{white-space:nowrap;width:1%;padding-right:14px}
