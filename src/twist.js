@@ -74,7 +74,7 @@ function twTitle(t, kind){ return String(t || 'Untitled question').replace(/\s*\
 function twMirror(q){
   const root = twRoot(q), n = twBase(q), swapped = twWalk({stem:n.stem, explanation:n.explanation, hint:n.hint, modelAnswer:n.modelAnswer, parts:n.parts, options:n.options, rubric:n.rubric, pairs:n.pairs, items:n.items, vars:n.vars, image:n.image, mistakes:n.mistakes}, twSwapLR);
   Object.keys(swapped).forEach(k => { if (swapped[k] !== undefined) n[k] = swapped[k]; });
-  if (n.image && n.image.mode && n.image.mode !== 'none') n.image = Object.assign({}, n.image, {mirror:!(q.image && q.image.mirror)});
+  if (n.image && (n.image.mode === 'drawing' || n.image.mode === 'template')) n.image = Object.assign({}, n.image, {mirror:!(q.image && q.image.mirror)}); // a graph or bar chart is not mirrored
   return normalizeQuestion(Object.assign(n, {id:uid(), title:twTitle(q.title, 'mirror'), twistOf:root, twist:'mirror'}));
 }
 // Which tweaks fit a question, best first. "why" says what PhysGen saw.
@@ -140,7 +140,7 @@ async function twDialog(shown){
     return twReview(q, [{q:x, kept:true}], per, src); }
   const made = [];
   for (const k of r.k){
-    if (k === 'mirror'){ made.push({q:twMirror(q), changes:'Left and right swapped, and the picture mirrored.', flags:[]}); continue; }
+    if (k === 'mirror'){ made.push({q:twMirror(q), changes:q.image && ['drawing', 'template'].includes(q.image.mode) ? 'Left and right swapped, and the picture mirrored.' : 'Left and right swapped.', flags:[]}); continue; }
     const x = twLibFor(q, true).find(y => y.e.k === k);
     if (x){ const nq = twLibQ(q, x); made.push({q:nq, changes:`Built into EZA Physics. ${TW_KINDS[k].d}`, flags:twCheck(q, nq)}); continue; }
   }
