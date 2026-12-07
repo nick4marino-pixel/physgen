@@ -1,6 +1,6 @@
 /* ---------- Daily plan: every section is a list of items (title and description) ----------
-   1.1 Objectives, 1.3 Anticipatory set, 1.4 Procedures, 1.5 Differentiation, 1.6 Closure, 1.7 Assessments,
-   1.8 Materials, 1.9 Technology, 2.0 and 2.1 Reflections are lists. Each item has a title and a description (formatted
+   1.1 Objectives, 1.3 Anticipatory set, 1.4 Procedures, Instructional strategies, 1.5 Differentiation, 1.6 Closure, 1.7 Assessments,
+   1.8 Materials, Textbook pages, 1.9 Technology, 2.0 and 2.1 Reflections are lists. Each item has a title and a description (formatted
    text); the anticipatory set, procedures and closure also have minutes, which add up against the period and run in the
    class timer. Standards keep their picker, and Purpose and Rationale stay short text boxes.
    A day keeps the items in d[f + 'Items'] (procedures: d.steps) = [{t, h, m}], and the section's box (d[f], the week
@@ -19,10 +19,12 @@ const DP_LISTS = {
   obj:{one:'objective', ph:'e.g. SWBAT solve for the work done on a system'},
   ant:{min:true, one:'item', ph:'e.g. QOD', quick:[['QOD', 5], ['Warm-up', 5], ['Demo', 5], ['Video', 5]]},
   struct:{min:true, one:'step', ph:'e.g. Notes on work', quick:DP_QUICK, kind:true},
+  strat:{one:'strategy', ph:'e.g. Think-pair-share', quick:[['Direct instruction', ''], ['Modeling', ''], ['Guided practice', ''], ['Think-pair-share', ''], ['Whiteboarding', ''], ['Inquiry lab', ''], ['Small groups', '']]},
   diff:{one:'item', ph:'e.g. Guided notes for students who need them', quick:[['Support', ''], ['Extension', '']]},
   close:{min:true, one:'item', ph:'e.g. Exit ticket', quick:[['Exit ticket', 5], ['Summary', 3], ['Reflection', 5]]},
   assess:{one:'item', ph:'e.g. Exit ticket on work', quick:[['Exit ticket', ''], ['Whiteboard check', ''], ['Practice problems', ''], ['Quiz', '']]},
   res:{one:'item', ph:'e.g. Notebook', quick:[['Notebook', ''], ['Pencil', ''], ['Chromebook', ''], ['Calculator', ''], ['Mini-whiteboards', '']]},
+  book:{one:'reference', ph:'e.g. Chapter 4, pages 124–130'},
   tech:{one:'item', ph:'e.g. Chromebooks', quick:[['Chromebooks', ''], ['Desmos', ''], ['Google Sheets', ''], ['Projector', '']]},
   notes:{one:'note', ph:'e.g. What worked'},
   refplan:{one:'note', ph:'e.g. Plan more time for practice'},
@@ -193,7 +195,7 @@ function dpListPrint(b, s, f){
 const dpStepsPrint = d => dpListPrint({days:{x:d}}, 'x', 'struct');
 
 /* ---------- Reuse: what a section had on other days ---------- */
-const DP_REUSE = ['purpose', 'rationale', 'obj', 'ant', 'diff', 'close', 'assess', 'res', 'tech', 'refplan'];
+const DP_REUSE = ['purpose', 'rationale', 'obj', 'ant', 'strat', 'diff', 'close', 'assess', 'res', 'book', 'tech', 'refplan'];
 function dpPast(f, skip){
   const m = new Map();
   Object.values(plData().plans || {}).forEach(bk => Object.entries((bk && bk.days) || {}).forEach(([s, d]) => {

@@ -1,17 +1,19 @@
 /* ---------- Daily lesson plan: one day's plan in the teacher's daily template ----------
    The week grid is the weekly overview. This is the daily plan, with numbered sections like a district daily template:
    1.0 Details (name, curricular area, subject/grade level, duration, purpose, rationale), 1.1 Learning outcomes, 1.2 Standards,
-   1.3 Anticipatory set, 1.4 Procedures, 1.5 Differentiation, 1.6 Closure, 1.7 Assessments, 1.8 Materials, 1.9 Technology,
+   1.3 Anticipatory set, 1.4 Procedures (then Instructional strategies, unnumbered), 1.5 Differentiation, 1.6 Closure, 1.7 Assessments, 1.8 Materials (then Textbook pages, unnumbered), 1.9 Technology,
    2.0 Reflection on teaching, 2.1 Reflection on planning.
    Sections the week grid already has are the same boxes (objectives, standards, lesson structure, resources, reflection), so
    writing in either place fills both. The rest are saved on the day (PL_DAY_EXTRA). Area, grade level, duration and the name
    at the top of each page are written once (S.meta.planner.dayDefaults). Nothing is written for the teacher. */
 const DP_DETAILS = [['name', 'Name'], ['area', 'Curricular Area'], ['grade', 'Subject/Grade Level'], ['dur', 'Duration'], ['purpose', 'Purpose'], ['rationale', 'Rationale']];
-const DP_SECS = [['1.1', 'Learning Outcomes/Learning Objectives', 'obj'], ['1.2', 'Standards', 'std'], ['1.3', 'Anticipatory Set', 'ant'], ['1.4', 'Procedures', 'struct'],
-  ['1.5', 'Differentiation', 'diff'], ['1.6', 'Closure', 'close'], ['1.7', 'Formative/Summative Assessments', 'assess'], ['1.8', 'Material/Equipment', 'res'],
+const DP_SECS = [['1.1', 'Learning Outcomes/Learning Objectives', 'obj'], ['1.2', 'Standards', 'std'], ['1.3', 'Anticipatory Set', 'ant'], ['1.4', 'Procedures', 'struct'], ['', 'Instructional Strategies', 'strat'],
+  ['1.5', 'Differentiation', 'diff'], ['1.6', 'Closure', 'close'], ['1.7', 'Formative/Summative Assessments', 'assess'], ['1.8', 'Material/Equipment', 'res'], ['', 'Textbook Pages', 'book'],
   ['1.9', 'Technology', 'tech'], ['2.0', 'Reflection on Teaching', 'notes'], ['2.1', 'Reflection on Planning', 'refplan']];
-const DP_SHARED = {obj:'Objectives', std:'Standards', struct:'Lesson structure', ant:'the first line of Lesson structure', close:'the last line of Lesson structure', res:'Resources', notes:'Thoughts & reflection'};
+const DP_SHARED = {obj:'Objectives', std:'Standards', struct:'Lesson structure', ant:'the first line of Lesson structure', close:'the last line of Lesson structure', strat:'Strategies', res:'Resources', book:'Textbook pages', notes:'Thoughts & reflection'};
 const DP_HINT = {ant:'How the lesson opens, e.g. the QOD', diff:'Supports and extensions', close:'How the lesson ends, e.g. exit ticket or summary', assess:'How you check understanding', tech:'Chromebooks, Desmos, Google Sheets…', refplan:'', purpose:'', rationale:''};
+// a section's heading: its number (if it has one) and name
+const dpSecName = (n, l, html) => { const t = [n, l].filter(Boolean).join(' '); return html ? esc(t) : t; };
 function dpDefaults(){ const P = plData(); if (!isObj(P.dayDefaults)) P.dayDefaults = {who:S.meta.me || '', area:'Physics', grade:'', dur:'50 minutes'}; return P.dayDefaults; }
 const dpDayName = s => `${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`;
 // What a section shows: the day's own text, or what the planner fills in (the topic as the name, the unit's standards, the set values)
@@ -36,7 +38,7 @@ function dpPageHTML(k, s){
   return `<article class="dp-page">
     <div class="dp-top"><b>${esc(D.who || S.meta.me || '')}</b><span>${esc(plCourseName(k))} · ${esc(dpDayName(s))}</span></div>
     <h2>1.0 Details:</h2><div class="dp-det">${DP_DETAILS.map(([f, l]) => `<p><b>${esc(l)}:</b> ${v(f)}</p>`).join('')}</div>
-    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${dpSecPrint(b, s, f, vb)}</div>`).join('')}
+    ${DP_SECS.map(([n, l, f]) => `<h2>${dpSecName(n, l, true)}:</h2><div class="dp-b">${dpSecPrint(b, s, f, vb)}</div>`).join('')}
   </article>`;
 }
 // one section on the printed plan: a list's titles and descriptions (with minutes for timed ones), else the box
@@ -56,8 +58,9 @@ const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;bre
 .dp-proc{width:100%;border-collapse:collapse;font-size:10.5pt}.dp-proc th,.dp-proc td{border:1px solid #000;padding:3px 6px;vertical-align:top;text-align:left}.dp-proc th{background:#eee}
 .dp-items{margin:2px 0;padding-left:.3in;list-style:decimal}.dp-items li{margin:2px 0}
 .dp-proc-h{margin-top:2px}.dp-proc-h ul,.dp-proc-h ol{margin:2px 0;padding-left:.25in}.dp-proc-h ul{list-style:disc}.dp-proc-h ol{list-style:decimal}.dp-proc-tot td{font-weight:700}.dp-proc-hd{display:table-row-group}.dp-proc tr{break-inside:avoid;page-break-inside:avoid}.dp-proc-end{break-inside:avoid;page-break-inside:avoid}`;
-function dpPrint(k, days){
+async function dpPrint(k, days){
   if (!days.length){ toast('No school days to print', 'error'); return; }
+  if (typeof plChkGate === 'function' && !await plChkGate(k, days)) return;
   $('#page-style').textContent = '@page{size:letter portrait;margin:.6in}' + DP_CSS;
   $('#print-root').innerHTML = days.map(s => dpPageHTML(k, s)).join('');
   const ds = days.slice().sort();
@@ -94,7 +97,7 @@ async function dpDialog(s){
         ${F('Duration <span class="help">(this course, every day)</span>', `<input class="inp" id="dp-dur" value="${esc(durNow)}">`)}
         ${F('Your name <span class="help">(top of each page)</span>', `<input class="inp" id="dp-who" value="${esc(D.who || S.meta.me || '')}">`)}</div>
       ${rich('purpose', 'Purpose', 2, '')}${rich('rationale', 'Rationale', 2, '')}
-      ${DP_SECS.map(([n, l, f]) => typeof dpListHTML === 'function' && DP_LISTS[f] ? dpListHTML(d, s, f, `${n} ${l}`, DP_SHARED[f] ? `same as ${DP_SHARED[f]} in the week` : '', f === 'res' && extraRes ? `Also printed with this section: ${esc(extraRes.split('\n').join(', '))}` : '') : rich(f, `${n} ${l}`, f === 'struct' ? 6 : 3, fill(f) || DP_HINT[f] || '')).join('')}
+      ${DP_SECS.map(([n, l, f]) => typeof dpListHTML === 'function' && DP_LISTS[f] ? dpListHTML(d, s, f, dpSecName(n, l), DP_SHARED[f] ? `same as ${DP_SHARED[f]} in the week` : '', f === 'res' && extraRes ? `Also printed with this section: ${esc(extraRes.split('\n').join(', '))}` : '') : rich(f, dpSecName(n, l), f === 'struct' ? 6 : 3, fill(f) || DP_HINT[f] || '')).join('')}
     </div>`,
     onOpen:root => { if (typeof DP_STEPS_CSS === 'string' && !$('#dp-steps-style')){ const st = document.createElement('style'); st.id = 'dp-steps-style'; st.textContent = DP_STEPS_CSS; document.head.appendChild(st); }
       if (typeof dpStepsWire === 'function') dpStepsWire(root, d); if (typeof dpReuseWire === 'function') dpReuseWire(root, s);

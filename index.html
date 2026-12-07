@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-jsapLvb8PcYjhCo5ftdbjOB9pVXN7BT07Ny7khA4tUs=' 'sha256-+t6kivTlAvZ+PsdAkGsWOynmRT1fnAeCPXgR0Fmj2eM=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-jsapLvb8PcYjhCo5ftdbjOB9pVXN7BT07Ny7khA4tUs=' 'sha256-SZrrlDEw9mOzEHE2KzuaNSfq/FbRr0TdtO5GDFB2FqA=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -25062,16 +25062,18 @@ ACT['every-course'] = () => everyCourseDialog();
 
 /* ---------- Lesson plans: a weekly planner laid out like a teacher's lesson plan sheet ----------
    One week on screen, Monday to Friday, with the rows most weekly plans ask for (Unit, Topic, Objectives, Standards,
-   Lesson structure, Resources, Homework, Thoughts & reflection). Everything in it is the teacher's own writing: EZA Physics
+   Lesson structure, Strategies, Resources, Textbook pages, Homework, Thoughts & reflection). Strategies and Textbook pages
+   are there because district plan rules (e.g. Philadelphia Policy 111) ask for them; a check before printing names the
+   days missing a required box (plChk). Everything in it is the teacher's own writing: EZA Physics
    adds no lesson content. It only fills in what the teacher already set up (a day type's structure, a unit's standards,
    the unit carried over from the day before).
    Data, in S.meta.planner (saved, synced and backed up with the rest of S.meta):
      cal:{first:'YYYY-MM-DD', last:'YYYY-MM-DD', off:{'YYYY-MM-DD':'OFF (Labor Day)'}}   one school calendar for every course
-     plans:{<course>:{days:{'YYYY-MM-DD':{type, unit, topic, obj, std, struct, res, hw, notes, resPrac, hwPrac}}, units:{<unit name>:{std}}}}
+     plans:{<course>:{days:{'YYYY-MM-DD':{type, unit, topic, obj, std, struct, strat, res, book, hw, notes, resPrac, hwPrac}}, units:{<unit name>:{std}}}}
      resPrac/hwPrac:[{sid, t}]   practice pages (S.meta.practiceSets) handed out as a resource or as homework that day
      types:[{k, n, struct}]   day types, each with the lesson structure it starts with
    The course is one of the teacher's courses (Courses I teach), or 'mine' before any are set up. */
-const PL_ROWS = [['unit', 'Unit'], ['topic', 'Topic'], ['obj', 'Objectives'], ['std', 'Standards'], ['struct', 'Lesson structure'], ['res', 'Resources'], ['hw', 'Homework'], ['notes', 'Thoughts & reflection']];
+const PL_ROWS = [['unit', 'Unit'], ['topic', 'Topic'], ['obj', 'Objectives'], ['std', 'Standards'], ['struct', 'Lesson structure'], ['strat', 'Strategies'], ['res', 'Resources'], ['book', 'Textbook pages'], ['hw', 'Homework'], ['notes', 'Thoughts & reflection']];
 const PL_FIELDS = PL_ROWS.map(r => r[0]);
 const PL_TYPES0 = [
   {k:'lesson', n:'Lesson', struct:'QOD (5 min)\nNotes (15 min)\nExample problem (10 min)\nPractice (20 min)'},
@@ -25215,6 +25217,7 @@ a.pl-ufile{border-style:dashed}
 #print-root .pl-print thead th{background:#e6e6e6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #print-root .pl-print tbody th{width:13%;text-align:left;background:#f2f2f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #print-root .pl-print ul,#print-root .pl-print ol{margin:0;padding-left:12px}#print-root .pl-print td.rt-rich{white-space:normal}#print-root .pl-print h3{font-size:10pt;margin:0}#print-root .pl-print h4{font-size:9pt;margin:0}#print-root .pl-print blockquote{margin:0 0 0 10px}#print-root .pl-print ul{list-style:disc}#print-root .pl-print ol{list-style:decimal}
+#plan-root .pl-chk,.pl-chk{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}.pl-chk li{display:flex;gap:8px;align-items:baseline}
 #print-root .pl-print td.off{text-align:center;vertical-align:middle;font-weight:700;color:#333}`;
   document.head.appendChild(st);
 }
@@ -25292,10 +25295,11 @@ function renderPlan(){
       <button role="menuitem" data-act="pl-meet"><b>Class days and length…</b><span class="help">Which days each course meets, and for how long</span></button>
       <button role="menuitem" data-act="pl-cal"><b>School calendar…</b><span class="help">Days off, half days and the school year</span></button>
       <div class="menu-h">Other</div>
+      <button role="menuitem" data-act="pl-chk"><b>Plan check…</b><span class="help">Boxes every plan needs before it prints</span></button>
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>
-  <p class="pl-hint">Type straight into the boxes; plans save as you go. At the start or end of a box, the arrow keys go to the next box. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Format text with the toolbar above the week (fonts, sizes, colors, highlight, lists, alignment and more). Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it. Check “Every day of the unit” in + File for a file like a textbook chapter, and use <b>Reuse</b> or <b>Whole unit</b> under Standards to avoid retyping them.</p>`;
+  <p class="pl-hint">Type straight into the boxes; plans save as you go. At the start or end of a box, the arrow keys go to the next box. A blank unit carries over from the day before, and a blank standards box uses the unit’s standards (gray text), which also print. <b>+ Standards</b> picks from the PA STEELS list, and <b>+ Practice page</b> hands out one of your student practice pages, and <b>+ Link</b> puts a bell ringer, game or test on the day. Format text with the toolbar above the week (fonts, sizes, colors, highlight, lists, alignment and more). Paste a Google Drive file chip or link into any box (or use <b>+ File</b>) and it shows as a named chip; right-click a chip to rename it. Strategies and Textbook pages are there for districts that require them; before plans print, a check lists days missing a required box (<b>Set up › Plan check</b>). Check “Every day of the unit” in + File for a file like a textbook chapter, and use <b>Reuse</b> or <b>Whole unit</b> under Standards to avoid retyping them.</p>`;
   $$('.pl-ta.rt-ed', root).forEach(rtBind);
   $$('.pl-ta', root).forEach(plGrow);
 }
@@ -25515,7 +25519,51 @@ function plPrintHTML(k, mons){
   return mons.map(mon => { const t = plWeekTable(k, mon);
     return `<div class="pl-print"><h1>${esc(plCourseName(k))} lesson plans · Week of ${plUS(mon)}${esc(who)}</h1><table><thead><tr><th style="width:13%"></th>${t.head.map(h => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, j) => `<tr><th>${esc(r[0])}</th>${r.slice(1).map((v, i) => plOff(t.days[i]) ? (j ? '' : `<td class="off" rowspan="${t.rows.length}">${esc(v)}</td>`) : `<td class="rt-rich">${t.hrows[j][i + 1]}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }).join('');
 }
-function plPrint(mons){
+/* ---------- Check before printing: the boxes a district's lesson plan rules ask for ----------
+   Philadelphia's Policy 111, for one, asks for each day's topic, goals, strategies, resources/materials and textbook
+   references. Before plans print, plChkGate lists the class days missing one of the boxes the teacher marked as required
+   (plData().chk = {off, f:[box keys]}), with a link to each day. "Print anyway" prints as before. */
+const PL_CHK0 = ['topic', 'obj', 'strat', 'res', 'book'];
+function plChkSet(){ const P = plData(), c = isObj(P.chk) ? P.chk : {}; return {off:!!c.off, f:Array.isArray(c.f) ? c.f.filter(f => PL_FIELDS.includes(f)) : PL_CHK0.slice()}; }
+// the class days in a list missing a required box: [{s, miss:[labels]}]. A box counts as filled by what prints in it
+// (a unit's standards, files, practice pages and technology count too).
+function plChkMissing(k, days){
+  const need = plChkSet().f, tabs = {}, out = []; if (!need.length) return out;
+  days.forEach(s => { if (!plClassDay(s, k)) return;
+    const mon = plMonday(s), t = tabs[mon] || (tabs[mon] = plWeekTable(k, mon)), i = t.days.indexOf(s); if (i < 0) return;
+    const d = plBook(k).days[s];
+    if (plEmpty(d)){ out.push({s, miss:['No plan yet']}); return; }
+    const miss = need.filter(f => { const j = PL_ROWS.findIndex(r => r[0] === f); return j >= 0 && !rtPlain(String(t.rows[j][i + 1] || '')).trim(); }).map(f => PL_ROWS.find(r => r[0] === f)[1]);
+    if (miss.length) out.push({s, miss}); });
+  return out;
+}
+// true: go ahead and print. Days with nothing missing (or the check turned off) print right away.
+async function plChkGate(k, days){
+  const c = plChkSet(); if (c.off) return true;
+  const miss = plChkMissing(k, days); if (!miss.length) return true;
+  let go = '';
+  const n = days.filter(s => plClassDay(s, k)).length;
+  const r = await modal({title:'Before you print: missing plan boxes', wide:true,
+    body:`<p class="help mt-0">${miss.length === n ? (n === 1 ? 'This day is' : `All ${n} days are`) : `${miss.length} of ${n} days are`} missing a box your lesson plans need (${esc(c.f.map(f => PL_ROWS.find(r => r[0] === f)[1].toLowerCase()).join(', '))}). Click a day to fill it in.</p>
+      <ul class="pl-chk">${miss.map(x => `<li><button type="button" class="btn sm" data-chk-go="${x.s}">${plDowOf(x.s).slice(0, 3)} ${plUS(x.s)}</button> <span>${esc(x.miss.join(', '))}</span></li>`).join('')}</ul>
+      <p class="help m-0">Choose which boxes are required in <b>Set up › Plan check</b>.</p>`,
+    onOpen:root => root.addEventListener('click', e => { const b = e.target.closest('[data-chk-go]'); if (!b) return; go = b.dataset.chkGo; const x = $('[data-mi="0"]', root); if (x) x.click(); }),
+    actions:[{label:'Go back', value:null}, {label:'Print anyway', kind:'primary', value:true}]});
+  if (go){ S.ui.planWeek = plMonday(go); saveSoon(); if (S.ui.ws === 'plan') renderPlan(); if (typeof dpDialog === 'function') dpDialog(go); }
+  return !!r;
+}
+async function plChkDialog(){
+  const c = plChkSet();
+  const r = await modal({title:'Plan check before printing',
+    body:`<p class="help mt-0">Many districts require certain parts in every lesson plan (Philadelphia’s Policy 111 asks for the topic, goals, strategies, materials and textbook pages). Before plans print, EZA Physics lists the days missing a required box.</p>
+      <label class="tog mb-2"><input type="checkbox" id="pl-chk-on"${c.off ? '' : ' checked'}><span>Check plans before printing</span></label>
+      <fieldset class="fld m-0"><legend class="fld-l">Required boxes</legend><div class="flex flex-wrap gap-x-4 gap-y-1">${PL_ROWS.map(([f, l]) => `<label class="tog"><input type="checkbox" class="pl-chk-f" value="${f}"${c.f.includes(f) ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div></fieldset>`,
+    actions:[{label:'Reset', run:root => { $$('.pl-chk-f', root).forEach(x => { x.checked = PL_CHK0.includes(x.value); }); $('#pl-chk-on', root).checked = true; return false; }}, {label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => ({off:!$('#pl-chk-on', root).checked, f:$$('.pl-chk-f', root).filter(x => x.checked).map(x => x.value)})}]});
+  if (!r) return;
+  plData().chk = r; saveSoon(); toast(r.off ? 'Plans print without a check' : 'Plan check saved', 'success');
+}
+async function plPrint(mons){
+  const k0 = plCourse(); if (!await plChkGate(k0, mons.flatMap(m => plMeet(k0).days.map(i => plAdd(m, i))))) return;
   plStyle();
   $('#page-style').textContent = '@page{size:letter landscape;margin:.4in}';
   $('#print-root').innerHTML = plPrintHTML(plCourse(), mons);
@@ -25738,7 +25786,7 @@ async function plCopyDialog(){
    after the first, then rows named in the first column (Unit, Topic, Objectives, …). Several weeks may sit in one sheet
    and in several sheets. A day whose every box says the same "OFF …", "PD Day", "Conferences …" and the like becomes a
    no-school day on the calendar. */
-const PL_LABELS = [[/^unit/i, 'unit'], [/^topic/i, 'topic'], [/^(objective|swbat|goal)/i, 'obj'], [/^standard/i, 'std'], [/^(lesson\s*structure|structure|procedure|activities|agenda|lesson)/i, 'struct'], [/^(resource|material)/i, 'res'], [/^home\s*work|^hw\b/i, 'hw'], [/^(thought|reflection|notes?)\b/i, 'notes']];
+const PL_LABELS = [[/^unit/i, 'unit'], [/^topic/i, 'topic'], [/^(objective|swbat|goal)/i, 'obj'], [/^standard/i, 'std'], [/^(lesson\s*structure|structure|procedure|activities|agenda|lesson)/i, 'struct'], [/^(instructional\s*)?(strateg|method)/i, 'strat'], [/^(resource|material)/i, 'res'], [/^(text\s*book|reading|book\b|pages?\b)/i, 'book'], [/^home\s*work|^hw\b/i, 'hw'], [/^(thought|reflection|notes?)\b/i, 'notes']];
 const PL_OFF_RE = /^(off\b|no school|pd\b|pd day|professional development|sel day|conferences?\b|benchmark|career day|holiday|snow day|in-?service|early dismissal)/i;
 async function plUnzip(buf){
   const u8 = new Uint8Array(buf), dv = new DataView(buf), files = {};
@@ -25815,7 +25863,7 @@ async function plImportDialog(){
   const cs = plCourses(), k = plCourse();
   let parsed = null;
   const r = await modal({title:'Import lesson plans from a spreadsheet', wide:true,
-    body:`<p class="help mt-0">In Google Sheets choose <b>File › Download › Microsoft Excel (.xlsx)</b>, then pick that file here. EZA Physics reads weeks laid out with dated day headers and rows named Unit, Topic, Objectives, Standards, Lesson structure, Resources, Homework and Thoughts & reflection. The file stays on this computer.</p>
+    body:`<p class="help mt-0">In Google Sheets choose <b>File › Download › Microsoft Excel (.xlsx)</b>, then pick that file here. EZA Physics reads weeks laid out with dated day headers and rows named Unit, Topic, Objectives, Standards, Lesson structure, Strategies, Resources, Textbook pages, Homework and Thoughts & reflection. The file stays on this computer.</p>
       ${F('Spreadsheet (.xlsx)', '<input type="file" class="inp" id="pl-im-f" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">')}
       ${cs.length > 1 ? F('Into the course', `<select class="inp" id="pl-im-k">${cs.map(c => `<option value="${c}"${c === k ? ' selected' : ''}>${esc(plCourseName(c))}</option>`).join('')}</select>`) : ''}
       <label class="tog"><input type="checkbox" id="pl-im-off" checked>Add its days off (OFF, PD Day, Conferences…) to the school calendar</label>
@@ -25922,6 +25970,7 @@ Object.assign(ACT, {
   'pl-week':b => { const n = +b.dataset.n; S.ui.planWeek = n ? plAdd(plWeek(), 7 * n) : plThisWeek(); saveSoon(); renderPlan(); },
   'pl-print':() => plPrint([plWeek()]),
   'pl-print-range':() => plPrintRange(),
+  'pl-chk':() => plChkDialog(),
   'pl-copyweek':() => plCopyWeek(),
   'pl-meet':() => plMeetDialog(),
   'pl-copy':() => plCopyDialog(),
@@ -26550,7 +26599,7 @@ function spPageHTML(k, s, o){
     ? sec('Today', sub.emergency.trim() ? list(sub.emergency) : '<p>There is no plan for this day.</p>')
     : sec('Today', `<p>${[u && `<b>Unit:</b> ${esc(u)}`, d.topic && `<b>Topic:</b> ${esc(spLines(d.topic).join('; '))}`].filter(Boolean).join(' &nbsp;·&nbsp; ')}</p>${d.obj ? `<p><b>Objectives:</b></p>${list(d.obj)}` : ''}${o.std && std ? `<p class="sp-std"><b>Standards:</b> ${esc(spLines(std).join('; '))}</p>` : ''}`)
       + sec('What to do', structLs.length ? steps(structLs) : sub.emergency.trim() ? `<p>No steps are planned for this day. Use this activity:</p>${steps(spLines(sub.emergency))}` : '')
-      + sec('Materials and links', (d.res ? list(spNoUrls(d.res)) : '') + fileList('res') + prac + (typeof plLinksOf === 'function' && plLinksOf(d).length ? list(plLinksOf(d).map(plLinkName).join('\n')) : ''))
+      + sec('Materials and links', (d.res ? list(spNoUrls(d.res)) : '') + fileList('res') + (d.book ? `<p><b>Textbook pages:</b></p>${list(spNoUrls(d.book))}` : '') + prac + (typeof plLinksOf === 'function' && plLinksOf(d).length ? list(plLinksOf(d).map(plLinkName).join('\n')) : ''))
       + sec('Homework', (d.hw ? list(spNoUrls(d.hw)) : '') + fileList('hw'));
   return `<article class="sp-page">
     <header class="sp-h"><div><div class="sp-k">Substitute plan</div><h1>${esc(plCourseName(k))}${pers.length ? ` · ${esc(pers.join(', '))}` : ''}</h1></div><div class="sp-d">${esc(day)}${S.meta.me ? `<br>${esc(S.meta.me)}` : ''}</div></header>
@@ -27024,17 +27073,19 @@ const RT_EQ_CSS = `.rtb-wrap{position:sticky}.rtb-eq{position:absolute;z-index:4
 /* ---------- Daily lesson plan: one day's plan in the teacher's daily template ----------
    The week grid is the weekly overview. This is the daily plan, with numbered sections like a district daily template:
    1.0 Details (name, curricular area, subject/grade level, duration, purpose, rationale), 1.1 Learning outcomes, 1.2 Standards,
-   1.3 Anticipatory set, 1.4 Procedures, 1.5 Differentiation, 1.6 Closure, 1.7 Assessments, 1.8 Materials, 1.9 Technology,
+   1.3 Anticipatory set, 1.4 Procedures (then Instructional strategies, unnumbered), 1.5 Differentiation, 1.6 Closure, 1.7 Assessments, 1.8 Materials (then Textbook pages, unnumbered), 1.9 Technology,
    2.0 Reflection on teaching, 2.1 Reflection on planning.
    Sections the week grid already has are the same boxes (objectives, standards, lesson structure, resources, reflection), so
    writing in either place fills both. The rest are saved on the day (PL_DAY_EXTRA). Area, grade level, duration and the name
    at the top of each page are written once (S.meta.planner.dayDefaults). Nothing is written for the teacher. */
 const DP_DETAILS = [['name', 'Name'], ['area', 'Curricular Area'], ['grade', 'Subject/Grade Level'], ['dur', 'Duration'], ['purpose', 'Purpose'], ['rationale', 'Rationale']];
-const DP_SECS = [['1.1', 'Learning Outcomes/Learning Objectives', 'obj'], ['1.2', 'Standards', 'std'], ['1.3', 'Anticipatory Set', 'ant'], ['1.4', 'Procedures', 'struct'],
-  ['1.5', 'Differentiation', 'diff'], ['1.6', 'Closure', 'close'], ['1.7', 'Formative/Summative Assessments', 'assess'], ['1.8', 'Material/Equipment', 'res'],
+const DP_SECS = [['1.1', 'Learning Outcomes/Learning Objectives', 'obj'], ['1.2', 'Standards', 'std'], ['1.3', 'Anticipatory Set', 'ant'], ['1.4', 'Procedures', 'struct'], ['', 'Instructional Strategies', 'strat'],
+  ['1.5', 'Differentiation', 'diff'], ['1.6', 'Closure', 'close'], ['1.7', 'Formative/Summative Assessments', 'assess'], ['1.8', 'Material/Equipment', 'res'], ['', 'Textbook Pages', 'book'],
   ['1.9', 'Technology', 'tech'], ['2.0', 'Reflection on Teaching', 'notes'], ['2.1', 'Reflection on Planning', 'refplan']];
-const DP_SHARED = {obj:'Objectives', std:'Standards', struct:'Lesson structure', ant:'the first line of Lesson structure', close:'the last line of Lesson structure', res:'Resources', notes:'Thoughts & reflection'};
+const DP_SHARED = {obj:'Objectives', std:'Standards', struct:'Lesson structure', ant:'the first line of Lesson structure', close:'the last line of Lesson structure', strat:'Strategies', res:'Resources', book:'Textbook pages', notes:'Thoughts & reflection'};
 const DP_HINT = {ant:'How the lesson opens, e.g. the QOD', diff:'Supports and extensions', close:'How the lesson ends, e.g. exit ticket or summary', assess:'How you check understanding', tech:'Chromebooks, Desmos, Google Sheets…', refplan:'', purpose:'', rationale:''};
+// a section's heading: its number (if it has one) and name
+const dpSecName = (n, l, html) => { const t = [n, l].filter(Boolean).join(' '); return html ? esc(t) : t; };
 function dpDefaults(){ const P = plData(); if (!isObj(P.dayDefaults)) P.dayDefaults = {who:S.meta.me || '', area:'Physics', grade:'', dur:'50 minutes'}; return P.dayDefaults; }
 const dpDayName = s => `${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`;
 // What a section shows: the day's own text, or what the planner fills in (the topic as the name, the unit's standards, the set values)
@@ -27059,7 +27110,7 @@ function dpPageHTML(k, s){
   return `<article class="dp-page">
     <div class="dp-top"><b>${esc(D.who || S.meta.me || '')}</b><span>${esc(plCourseName(k))} · ${esc(dpDayName(s))}</span></div>
     <h2>1.0 Details:</h2><div class="dp-det">${DP_DETAILS.map(([f, l]) => `<p><b>${esc(l)}:</b> ${v(f)}</p>`).join('')}</div>
-    ${DP_SECS.map(([n, l, f]) => `<h2>${n} ${esc(l)}:</h2><div class="dp-b">${dpSecPrint(b, s, f, vb)}</div>`).join('')}
+    ${DP_SECS.map(([n, l, f]) => `<h2>${dpSecName(n, l, true)}:</h2><div class="dp-b">${dpSecPrint(b, s, f, vb)}</div>`).join('')}
   </article>`;
 }
 // one section on the printed plan: a list's titles and descriptions (with minutes for timed ones), else the box
@@ -27079,8 +27130,9 @@ const DP_CSS = `.dp-page{font:11pt/1.4 Arial,Helvetica,sans-serif;color:#000;bre
 .dp-proc{width:100%;border-collapse:collapse;font-size:10.5pt}.dp-proc th,.dp-proc td{border:1px solid #000;padding:3px 6px;vertical-align:top;text-align:left}.dp-proc th{background:#eee}
 .dp-items{margin:2px 0;padding-left:.3in;list-style:decimal}.dp-items li{margin:2px 0}
 .dp-proc-h{margin-top:2px}.dp-proc-h ul,.dp-proc-h ol{margin:2px 0;padding-left:.25in}.dp-proc-h ul{list-style:disc}.dp-proc-h ol{list-style:decimal}.dp-proc-tot td{font-weight:700}.dp-proc-hd{display:table-row-group}.dp-proc tr{break-inside:avoid;page-break-inside:avoid}.dp-proc-end{break-inside:avoid;page-break-inside:avoid}`;
-function dpPrint(k, days){
+async function dpPrint(k, days){
   if (!days.length){ toast('No school days to print', 'error'); return; }
+  if (typeof plChkGate === 'function' && !await plChkGate(k, days)) return;
   $('#page-style').textContent = '@page{size:letter portrait;margin:.6in}' + DP_CSS;
   $('#print-root').innerHTML = days.map(s => dpPageHTML(k, s)).join('');
   const ds = days.slice().sort();
@@ -27117,7 +27169,7 @@ async function dpDialog(s){
         ${F('Duration <span class="help">(this course, every day)</span>', `<input class="inp" id="dp-dur" value="${esc(durNow)}">`)}
         ${F('Your name <span class="help">(top of each page)</span>', `<input class="inp" id="dp-who" value="${esc(D.who || S.meta.me || '')}">`)}</div>
       ${rich('purpose', 'Purpose', 2, '')}${rich('rationale', 'Rationale', 2, '')}
-      ${DP_SECS.map(([n, l, f]) => typeof dpListHTML === 'function' && DP_LISTS[f] ? dpListHTML(d, s, f, `${n} ${l}`, DP_SHARED[f] ? `same as ${DP_SHARED[f]} in the week` : '', f === 'res' && extraRes ? `Also printed with this section: ${esc(extraRes.split('\n').join(', '))}` : '') : rich(f, `${n} ${l}`, f === 'struct' ? 6 : 3, fill(f) || DP_HINT[f] || '')).join('')}
+      ${DP_SECS.map(([n, l, f]) => typeof dpListHTML === 'function' && DP_LISTS[f] ? dpListHTML(d, s, f, dpSecName(n, l), DP_SHARED[f] ? `same as ${DP_SHARED[f]} in the week` : '', f === 'res' && extraRes ? `Also printed with this section: ${esc(extraRes.split('\n').join(', '))}` : '') : rich(f, dpSecName(n, l), f === 'struct' ? 6 : 3, fill(f) || DP_HINT[f] || '')).join('')}
     </div>`,
     onOpen:root => { if (typeof DP_STEPS_CSS === 'string' && !$('#dp-steps-style')){ const st = document.createElement('style'); st.id = 'dp-steps-style'; st.textContent = DP_STEPS_CSS; document.head.appendChild(st); }
       if (typeof dpStepsWire === 'function') dpStepsWire(root, d); if (typeof dpReuseWire === 'function') dpReuseWire(root, s);
@@ -27156,8 +27208,8 @@ async function dpPrintRange(){
 Object.assign(ACT, {'dp-open':b => dpDialog(b.dataset.d), 'dp-print':() => dpPrintRange()});
 
 /* ---------- Daily plan: every section is a list of items (title and description) ----------
-   1.1 Objectives, 1.3 Anticipatory set, 1.4 Procedures, 1.5 Differentiation, 1.6 Closure, 1.7 Assessments,
-   1.8 Materials, 1.9 Technology, 2.0 and 2.1 Reflections are lists. Each item has a title and a description (formatted
+   1.1 Objectives, 1.3 Anticipatory set, 1.4 Procedures, Instructional strategies, 1.5 Differentiation, 1.6 Closure, 1.7 Assessments,
+   1.8 Materials, Textbook pages, 1.9 Technology, 2.0 and 2.1 Reflections are lists. Each item has a title and a description (formatted
    text); the anticipatory set, procedures and closure also have minutes, which add up against the period and run in the
    class timer. Standards keep their picker, and Purpose and Rationale stay short text boxes.
    A day keeps the items in d[f + 'Items'] (procedures: d.steps) = [{t, h, m}], and the section's box (d[f], the week
@@ -27176,10 +27228,12 @@ const DP_LISTS = {
   obj:{one:'objective', ph:'e.g. SWBAT solve for the work done on a system'},
   ant:{min:true, one:'item', ph:'e.g. QOD', quick:[['QOD', 5], ['Warm-up', 5], ['Demo', 5], ['Video', 5]]},
   struct:{min:true, one:'step', ph:'e.g. Notes on work', quick:DP_QUICK, kind:true},
+  strat:{one:'strategy', ph:'e.g. Think-pair-share', quick:[['Direct instruction', ''], ['Modeling', ''], ['Guided practice', ''], ['Think-pair-share', ''], ['Whiteboarding', ''], ['Inquiry lab', ''], ['Small groups', '']]},
   diff:{one:'item', ph:'e.g. Guided notes for students who need them', quick:[['Support', ''], ['Extension', '']]},
   close:{min:true, one:'item', ph:'e.g. Exit ticket', quick:[['Exit ticket', 5], ['Summary', 3], ['Reflection', 5]]},
   assess:{one:'item', ph:'e.g. Exit ticket on work', quick:[['Exit ticket', ''], ['Whiteboard check', ''], ['Practice problems', ''], ['Quiz', '']]},
   res:{one:'item', ph:'e.g. Notebook', quick:[['Notebook', ''], ['Pencil', ''], ['Chromebook', ''], ['Calculator', ''], ['Mini-whiteboards', '']]},
+  book:{one:'reference', ph:'e.g. Chapter 4, pages 124–130'},
   tech:{one:'item', ph:'e.g. Chromebooks', quick:[['Chromebooks', ''], ['Desmos', ''], ['Google Sheets', ''], ['Projector', '']]},
   notes:{one:'note', ph:'e.g. What worked'},
   refplan:{one:'note', ph:'e.g. Plan more time for practice'},
@@ -27350,7 +27404,7 @@ function dpListPrint(b, s, f){
 const dpStepsPrint = d => dpListPrint({days:{x:d}}, 'x', 'struct');
 
 /* ---------- Reuse: what a section had on other days ---------- */
-const DP_REUSE = ['purpose', 'rationale', 'obj', 'ant', 'diff', 'close', 'assess', 'res', 'tech', 'refplan'];
+const DP_REUSE = ['purpose', 'rationale', 'obj', 'ant', 'strat', 'diff', 'close', 'assess', 'res', 'book', 'tech', 'refplan'];
 function dpPast(f, skip){
   const m = new Map();
   Object.values(plData().plans || {}).forEach(bk => Object.entries((bk && bk.days) || {}).forEach(([s, d]) => {
@@ -28029,6 +28083,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Strategies, textbook pages and a plan check', x:'Lesson plans have Strategies and Textbook pages rows in the week and matching sections in the daily plan, and both print. Before plans print, a check lists any day missing a box your district requires, with a link to fill it in. Pick the required boxes, or turn the check off, in Lesson plans › Set up › Plan check.'},
   {d:'2026-12-07', t:'See each standard planned, taught and tested', x:'Data → Standards now lists every PA STEELS standard with the class days your lesson plans cover it (still to come and taught so far), the saved tests that include it, your bank questions and how students did. Show only standards taught but not yet tested, or ones missing from your plans, click a date to open that plan, and print the table.'},
   {d:'2026-12-07', t:'A roomier study hub for students', x:'On a Chromebook or bigger screen, the study hub shows the day’s work on the left (plan, assigned sets, warm-up, open topics) and the study tools on the right, one line each under Practice and Look back, with a short This week card. In a calculation, the help steps, reading tools and worked solution sit beside the problem, so students never scroll away from the question to get help. Phones still get one column.'},
   {d:'2026-12-07', t:'A simpler Print', x:'In the Generator and the Library, Print opens one short dialog: pick all versions or just one, tick any mix of papers (exams, keys, answer sheets, rubrics, master key, solutions), and set double-sided. Your choices are remembered. Sharing and the answer key spreadsheet moved to the Share menu, and menus everywhere now show one line per item, with details when you point at one.'},
