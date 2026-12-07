@@ -13,6 +13,20 @@ const DP_SECS = [['1.1', 'Learning Outcomes/Learning Objectives', 'obj'], ['1.2'
 const DP_SHARED = {obj:'Objectives', std:'Standards', struct:'Lesson structure', ant:'the first line of Lesson structure', close:'the last line of Lesson structure', strat:'Strategies', res:'Resources', book:'Textbook pages', notes:'Thoughts & reflection'};
 const DP_HINT = {ant:'How the lesson opens, e.g. the QOD', diff:'Supports and extensions', close:'How the lesson ends, e.g. exit ticket or summary', assess:'How you check understanding', tech:'Chromebooks, Desmos, Google Sheets…', refplan:'', purpose:'', rationale:''};
 // a section's heading: its number (if it has one) and name
+// the sections on screen and on paper: the template's, less Strategies or Textbook pages when hidden in the week
+// (Set up › Rows), then the teacher's own rows, unnumbered, at the end
+function dpSecs(){
+  const own = typeof plRowCfg === 'function' ? plRowCfg() : [];
+  return DP_SECS.filter(([, , f]) => !((f === 'strat' || f === 'book') && own.some(r => r.k === f && r.hide)))
+    .concat(own.filter(r => r.custom && !r.hide).map(r => ['', r.n, r.k]));
+}
+// the week row a section shares its box with, by the name the teacher gave it ('' when it has none or the row is hidden)
+function dpShared(f){
+  const own = typeof plRowCfg === 'function' ? plRowCfg() : [], r = own.find(x => x.k === f);
+  if (r) return r.hide ? '' : r.n;
+  if (f === 'ant' || f === 'close'){ const st = own.find(x => x.k === 'struct'); return st && st.hide ? '' : DP_SHARED[f].replace('Lesson structure', st ? st.n : 'Lesson structure'); }
+  return DP_SHARED[f] || '';
+}
 const dpSecName = (n, l, html) => { const t = [n, l].filter(Boolean).join(' '); return html ? esc(t) : t; };
 function dpDefaults(){ const P = plData(); if (!isObj(P.dayDefaults)) P.dayDefaults = {who:S.meta.me || '', area:'Physics', grade:'', dur:'50 minutes'}; return P.dayDefaults; }
 const dpDayName = s => `${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`;
@@ -38,7 +52,7 @@ function dpPageHTML(k, s){
   return `<article class="dp-page">
     <div class="dp-top"><b>${esc(D.who || S.meta.me || '')}</b><span>${esc(plCourseName(k))} · ${esc(dpDayName(s))}</span></div>
     <h2>1.0 Details:</h2><div class="dp-det">${DP_DETAILS.map(([f, l]) => `<p><b>${esc(l)}:</b> ${v(f)}</p>`).join('')}</div>
-    ${DP_SECS.map(([n, l, f]) => `<h2>${dpSecName(n, l, true)}:</h2><div class="dp-b">${dpSecPrint(b, s, f, vb)}</div>`).join('')}
+    ${dpSecs().map(([n, l, f]) => `<h2>${dpSecName(n, l, true)}:</h2><div class="dp-b">${dpSecPrint(b, s, f, vb)}</div>`).join('')}
   </article>`;
 }
 // one section on the printed plan: a list's titles and descriptions (with minutes for timed ones), else the box
@@ -81,7 +95,7 @@ async function dpDialog(s){
     D:{area:$('#dp-area', root).value.trim(), grade:$('#dp-grade', root).value.trim(), dur:$('#dp-dur', root).value.trim(), who:$('#dp-who', root).value.trim()}});
   // the dialog: a rail of numbered sections on the left (a dot when one has something in it), each section a card on the right
   const DP_SHORT = {obj:'Learning outcomes', strat:'Strategies', assess:'Assessments', res:'Materials', notes:'Teaching reflection', refplan:'Planning reflection'};
-  const wk = f => DP_SHARED[f] ? `<span class="dp-wk" title="Same as ${esc(DP_SHARED[f])} in the week grid. Writing in either place fills both.">In week</span>` : '';
+  const wk = f => dpShared(f) ? `<span class="dp-wk" title="Same as ${esc(dpShared(f))} in the week grid. Writing in either place fills both.">In week</span>` : '';
   const ru = f => typeof dpReuseBtn === 'function' ? dpReuseBtn(f, s) : '';
   const card = (f, n, l, inner, extra) => `<section class="dp-card" id="dp-s-${f}" data-s="${f}"><div class="dp-card-h"><h4>${n ? `<span class="dp-n">${esc(n)}</span>` : ''}${esc(l)}</h4>${wk(f)}<span class="grow"></span>${extra || ''}</div>${inner}</section>`;
   const sub = (f, label) => `<div class="dp-subf"><div class="dp-subf-h"><span class="fld-l">${esc(label)}</span>${ru(f)}</div>${rtEditor(f, rtHTMLOf(d, f), '', 2)}</div>`;
@@ -97,12 +111,13 @@ async function dpDialog(s){
       ${F('Your name', `<input class="inp" id="dp-who" value="${esc(D.who || S.meta.me || '')}" title="At the top of each printed page">`)}</div>
     <p class="help m-0">Area, grade level, duration and your name are the same on every day.</p>
     ${sub('purpose', 'Purpose')}${sub('rationale', 'Rationale')}`, wk('unit'));
-  const cards = DP_SECS.map(([n, l, f]) => {
+  const secs = dpSecs();
+  const cards = secs.map(([n, l, f]) => {
     const isList = typeof dpListHTML === 'function' && DP_LISTS[f];
     const inner = isList ? dpListHTML(d, s, f, null, '', f === 'res' && extraRes ? `Also printed with this section: ${esc(extraRes.split('\n').join(', '))}` : '')
       : rtEditor(f, rtHTMLOf(d, f), fill(f) || DP_HINT[f] || '', f === 'struct' ? 6 : 3);
     return card(f, n, l, inner, f === 'struct' && isList ? '' : ru(f)); }).join('');
-  const rail = [['det', '1.0', 'Details']].concat(DP_SECS.map(([n, l, f]) => [f, n, DP_SHORT[f] || l])).map(([f, n, l]) => `<button type="button" class="dp-go" data-go="${f}"><span class="dp-gn">${esc(n)}</span><span class="dp-gl">${esc(l)}</span><i class="dp-dot" aria-hidden="true"></i></button>`).join('');
+  const rail = [['det', '1.0', 'Details']].concat(secs.map(([n, l, f]) => [f, n, DP_SHORT[f] || l])).map(([f, n, l]) => `<button type="button" class="dp-go" data-go="${f}"><span class="dp-gn">${esc(n)}</span><span class="dp-gl">${esc(l)}</span><i class="dp-dot" aria-hidden="true"></i></button>`).join('');
   const unitNow = d.unit || cu.u || '';
   const r = await modal({title:`${PL_DOW[(plDate(s).getDay() + 6) % 7]}, ${plMDy(s)} · Daily lesson plan`, wide:true,
     body:`<div class="dp-wrap">

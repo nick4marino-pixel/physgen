@@ -21,8 +21,8 @@ function psEqPlain(h){
   return box.innerHTML;
 }
 function psWeek(k, mon){
-  const t = plWeekTable(k, mon, true), si = PL_ROWS.findIndex(r => r[0] === 'struct');
-  return {t, rows:PL_ROWS.map(([f, label], j) => ({f, label, cells:t.days.map((s, i) => {
+  const t = plWeekTable(k, mon, true), si = t.keys.indexOf('struct');
+  return {t, rows:t.keys.map((f, j) => [f, t.rows[j][0]]).map(([f, label], j) => ({f, label, cells:t.days.map((s, i) => {
     if (plOff(s)) return {off:plOff(s)};
     const v = t.rows[j][i + 1];
     // Lesson structure as plain lines with no formatting, so it reads cleanly

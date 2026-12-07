@@ -13,6 +13,25 @@
    The course is one of the teacher's courses (Courses I teach), or 'mine' before any are set up. */
 const PL_ROWS = [['unit', 'Unit'], ['topic', 'Topic'], ['obj', 'Objectives'], ['std', 'Standards'], ['struct', 'Lesson structure'], ['strat', 'Strategies'], ['res', 'Resources'], ['book', 'Textbook pages'], ['hw', 'Homework'], ['notes', 'Thoughts & reflection']];
 const PL_FIELDS = PL_ROWS.map(r => r[0]);
+/* Rows the teacher set up (Set up › Rows), in plData().rows = [{k, n, hide, noPrint, custom}], in order. A row can be
+   renamed (n), hidden from the week, the daily plan and prints (hide), kept off prints and copies only (noPrint), and
+   teachers can add their own rows (custom, key 'x…', saved on each day as d[key] like any box). Built-in rows keep what
+   they do (the unit dropdown, + Standards, practice pages) whatever they are called. A built-in row missing from the saved
+   list (one added in a later version) goes in its usual place. */
+function plRowCfg(){
+  const P = plData(), saved = Array.isArray(P.rows) ? P.rows : [], out = [], seen = new Set();
+  saved.forEach(r => { if (!r || !r.k || seen.has(r.k)) return; const base = PL_ROWS.find(x => x[0] === r.k); if (!base && !/^x[a-z0-9]+$/.test(r.k)) return;
+    seen.add(r.k); out.push({k:r.k, n:String(r.n || '').trim() || (base ? base[1] : 'My row'), def:base ? base[1] : '', hide:!!r.hide, noPrint:!!r.noPrint, custom:!base}); });
+  PL_ROWS.forEach(([k, n], i) => { if (seen.has(k)) return; const prev = PL_ROWS.slice(0, i).map(x => x[0]).reverse().find(x => seen.has(x));
+    out.splice(prev ? out.findIndex(r => r.k === prev) + 1 : 0, 0, {k, n, def:n, hide:false, noPrint:false, custom:false}); seen.add(k); });
+  return out;
+}
+// [[key, name]] of the rows on screen; {print:true} leaves out rows kept off prints; {all:true} lists hidden rows too
+const plRows = (o = {}) => plRowCfg().filter(r => o.all || (!r.hide && !(o.print && r.noPrint))).map(r => [r.k, r.n]);
+// every box a day can have in the week, the teacher's own rows included
+const plFields = () => plRowCfg().map(r => r.k);
+const plRowName = f => (plRowCfg().find(r => r.k === f) || {}).n || (PL_ROWS.find(r => r[0] === f) || [])[1] || '';
+const plRowHidden = f => !!(plRowCfg().find(r => r.k === f) || {}).hide;
 const PL_TYPES0 = [
   {k:'lesson', n:'Lesson', struct:'QOD (5 min)\nNotes (15 min)\nExample problem (10 min)\nPractice (20 min)'},
   {k:'practice', n:'Practice day', struct:'QOD (5 min)\nPractice problems (45 min)'},
@@ -70,7 +89,7 @@ const plPracOf = (d, f) => (d && Array.isArray(d[f + 'Prac']) ? d[f + 'Prac'] : 
 const plFilesOf = (d, f) => (d && Array.isArray(d[f + 'Files']) ? d[f + 'Files'] : []);
 // boxes only the daily lesson plan has (dayplan.js)
 const PL_DAY_EXTRA = ['name', 'purpose', 'rationale', 'ant', 'diff', 'close', 'assess', 'tech', 'refplan'];
-const plEmpty = d => !d || PL_FIELDS.concat(PL_DAY_EXTRA).every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length) && !(Array.isArray(d.links) && d.links.length) && PL_FIELDS.concat(PL_DAY_EXTRA).every(f => !plFilesOf(d, f).length) && !(Array.isArray(d.resHide) && d.resHide.length);
+const plEmpty = d => !d || plFields().concat(PL_DAY_EXTRA).every(f => !String(d[f] || '').trim()) && !d.type && PL_PRAC.every(f => !plPracOf(d, f).length) && !(Array.isArray(d.links) && d.links.length) && plFields().concat(PL_DAY_EXTRA).every(f => !plFilesOf(d, f).length) && !(Array.isArray(d.resHide) && d.resHide.length);
 // This week, or next week on a Saturday or Sunday (that's the week being planned)
 const plThisWeek = () => { const d = new Date(); return plMonday(plAdd(plISO(d), d.getDay() === 6 ? 2 : d.getDay() === 0 ? 1 : 0)); };
 function plWeek(){ if (!plDate(S.ui.planWeek)) S.ui.planWeek = plThisWeek(); return S.ui.planWeek; }
@@ -190,6 +209,8 @@ a.pl-ufile{border-style:dashed}
 #print-root .pl-print tbody th{width:13%;text-align:left;background:#f2f2f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #print-root .pl-print ul,#print-root .pl-print ol{margin:0;padding-left:12px}#print-root .pl-print td.rt-rich{white-space:normal}#print-root .pl-print h3{font-size:10pt;margin:0}#print-root .pl-print h4{font-size:9pt;margin:0}#print-root .pl-print blockquote{margin:0 0 0 10px}#print-root .pl-print ul{list-style:disc}#print-root .pl-print ol{list-style:decimal}
 #plan-root .pl-chk,.pl-chk{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}.pl-chk li{display:flex;gap:8px;align-items:baseline}
+.pl-rh.pl-corner{flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:6px}.pl-rows-btn{font-weight:400}
+.pl-rc-list{display:grid;gap:6px;margin-bottom:8px}.pl-row-cfg{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pl-row-cfg .pl-rc-n{flex:1 1 180px;min-width:140px}.pl-rc-mv{display:flex;gap:2px}.pl-rc-def,.pl-row-cfg [data-rc=del]{width:30px;flex:none}
 #print-root .pl-print td.off{text-align:center;vertical-align:middle;font-weight:700;color:#333}`;
   document.head.appendChild(st);
 }
@@ -220,9 +241,10 @@ function renderPlan(){
       <div class="pl-kindrow"><select class="inp pl-kind" data-pl-type="${s}" aria-label="Kind of day, ${plDowOf(s)}"><option value="">Kind of day…</option>${types.map(t => `<option value="${esc(t.k)}"${d.type === t.k ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select>
       <button class="btn sm pl-dp" data-act="dp-open" data-d="${s}" title="This day in your daily lesson plan template">Daily plan</button></div></div>`;
   }).join('');
-  const rows = PL_ROWS.map(([f, label]) => `<div class="pl-rh">${esc(label)}</div>` + days.map((s, i) => {
+  const vis = plRows();
+  const rows = vis.map(([f, label], ri) => `<div class="pl-rh">${esc(label)}</div>` + days.map((s, i) => {
     const off = plOff(s);
-    if (off){ if (f !== 'unit') return ''; return `<div class="pl-off" style="grid-row:span ${PL_ROWS.length}"><span>${esc(off)}</span><button class="btn sm" data-act="pl-onday" data-d="${s}">Make it a school day</button></div>`; }
+    if (off){ if (ri) return ''; return `<div class="pl-off" style="grid-row:span ${vis.length}"><span>${esc(off)}</span><button class="btn sm" data-act="pl-onday" data-d="${s}">Make it a school day</button></div>`; }
     const d = b.days[s] || {}, v = String(d[f] || '');
     let ph = '';
     if (f === 'unit'){ const u = plUnitOf(b, s); if (!u.own && u.u) ph = u.u; }
@@ -260,6 +282,8 @@ function renderPlan(){
     <span class="grow" style="flex:1"></span>
     <button class="btn sm pl-tip" data-act="pl-tips" aria-label="Tips for lesson plans" title="Tips for lesson plans">?</button>
     <details class="menu menu-r pl-setup"><summary class="btn sm" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+      <div class="menu-h">Layout</div>
+      <button role="menuitem" data-act="pl-rows"><b>Rows…</b><span class="help">Rename, hide, reorder or add rows</span></button>
       <div class="menu-h">Units</div>
       <button role="menuitem" data-act="pl-units"><b>Unit standards…</b><span class="help">The standards each unit covers</span></button>
       <button role="menuitem" data-act="pt-open"><b>Unit templates…</b><span class="help">Save a planned unit, then drop it on any start date</span></button>
@@ -273,7 +297,7 @@ function renderPlan(){
   </div>
   <datalist id="pl-units">${unitsKnown.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
   ${rtBar()}
-  <div class="pl-grid" style="grid-template-columns:132px repeat(${days.length},minmax(170px,1fr))" role="group" aria-label="Plans for the week of ${plUS(mon)}"><div class="pl-rh pl-corner">${esc(plCourseName(k))}</div>${head}${rows}</div>`;
+  <div class="pl-grid" style="grid-template-columns:132px repeat(${days.length},minmax(170px,1fr))" role="group" aria-label="Plans for the week of ${plUS(mon)}"><div class="pl-rh pl-corner"><span>${esc(plCourseName(k))}</span><button class="btn sm pl-mini pl-rows-btn" data-act="pl-rows" title="Rename, hide, reorder or add rows">Edit rows</button></div>${head}${rows}</div>`;
   plAddMenus(root);
   requestAnimationFrame(() => plClipLong(root));
   $$('.pl-ta.rt-ed', root).forEach(rtBind);
@@ -480,7 +504,7 @@ document.addEventListener('keydown', e => {
   if ($('.rtb-pop:not([hidden]), .rtb-eq:not([hidden])')) return;
   const back = dir[0] < 0 || dir[1] < 0, edge = t.tagName === 'SELECT' ? {top:1, bottom:1, start:1, end:1} : plCaretEdge(t); if (!(dir[0] ? (back ? edge.top : edge.bottom) : (back ? edge.start : edge.end))) return;
   const root = t.closest('#plan-root'); if (!root) return;
-  const boxes = $$('.pl-ta[data-pl-d][data-pl-f]', root), days = [...new Set(boxes.map(x => x.dataset.plD))], rows = PL_ROWS.map(r => r[0]);
+  const boxes = $$('.pl-ta[data-pl-d][data-pl-f]', root), days = [...new Set(boxes.map(x => x.dataset.plD))], rows = plRows().map(r => r[0]);
   const at = (d, f) => boxes.find(x => x.dataset.plD === d && x.dataset.plF === f);
   let di = days.indexOf(t.dataset.plD), ri = rows.indexOf(t.dataset.plF), next = null;
   if (di < 0 || ri < 0) return;
@@ -506,7 +530,8 @@ function plMakeOff(s, label, courses){
 }
 
 /* ---------- Printing and copying ---------- */
-function plWeekTable(k, mon, links){
+// rows: the [[key, name]] to include (the printed rows unless given)
+function plWeekTable(k, mon, links, rows = plRows({print:true})){
   const b = plBook(k), days = plMeet(k).days.map(i => plAdd(mon, i));
   const cell = (s, f) => { const d = b.days[s] || {}; let v = String(d[f] || '');
     if (!v && f === 'unit') v = plUnitOf(b, s).u;
@@ -524,8 +549,8 @@ function plWeekTable(k, mon, links){
     // the box's own formatting, then what the planner adds (practice pages, links, files) as plain lines
     const extra = v.slice(own.length).replace(/^\n/, ''), h = (ownH || rtToHTML(own)) + (extra ? (own.trim() ? '<br>' : '') + (links ? plCellHTML(extra) : rtToHTML(extra)) : '');
     return [v, h]; };
-  const cells = PL_ROWS.map(([f, label]) => [label].concat(days.map(s => plOff(s) ? [plOff(s), esc(plOff(s))] : cell(s, f))));
-  return {days, head:days.map(s => `${plDowOf(s)} ${plUS(s)}`), rows:cells.map(r => [r[0]].concat(r.slice(1).map(c => c[0]))), hrows:cells.map(r => [esc(r[0])].concat(r.slice(1).map(c => c[1])))};
+  const cells = rows.map(([f, label]) => [label].concat(days.map(s => plOff(s) ? [plOff(s), esc(plOff(s))] : cell(s, f))));
+  return {days, keys:rows.map(r => r[0]), head:days.map(s => `${plDowOf(s)} ${plUS(s)}`), rows:cells.map(r => [r[0]].concat(r.slice(1).map(c => c[0]))), hrows:cells.map(r => [esc(r[0])].concat(r.slice(1).map(c => c[1])))};
 }
 function plPrintHTML(k, mons){
   const who = S.meta.me ? ` · ${S.meta.me}` : '';
@@ -537,16 +562,16 @@ function plPrintHTML(k, mons){
    references. Before plans print, plChkGate lists the class days missing one of the boxes the teacher marked as required
    (plData().chk = {off, f:[box keys]}), with a link to each day. "Print anyway" prints as before. */
 const PL_CHK0 = ['topic', 'obj', 'strat', 'res', 'book'];
-function plChkSet(){ const P = plData(), c = isObj(P.chk) ? P.chk : {}; return {off:!!c.off, f:Array.isArray(c.f) ? c.f.filter(f => PL_FIELDS.includes(f)) : PL_CHK0.slice()}; }
+function plChkSet(){ const P = plData(), c = isObj(P.chk) ? P.chk : {}; return {off:!!c.off, f:(Array.isArray(c.f) ? c.f : PL_CHK0).filter(f => plFields().includes(f) && !plRowHidden(f))}; }
 // the class days in a list missing a required box: [{s, miss:[labels]}]. A box counts as filled by what prints in it
 // (a unit's standards, files, practice pages and technology count too).
 function plChkMissing(k, days){
   const need = plChkSet().f, tabs = {}, out = []; if (!need.length) return out;
   days.forEach(s => { if (!plClassDay(s, k)) return;
-    const mon = plMonday(s), t = tabs[mon] || (tabs[mon] = plWeekTable(k, mon)), i = t.days.indexOf(s); if (i < 0) return;
+    const mon = plMonday(s), t = tabs[mon] || (tabs[mon] = plWeekTable(k, mon, false, plRows())), i = t.days.indexOf(s); if (i < 0) return;
     const d = plBook(k).days[s];
     if (plEmpty(d)){ out.push({s, miss:['No plan yet']}); return; }
-    const miss = need.filter(f => { const j = PL_ROWS.findIndex(r => r[0] === f); return j >= 0 && !rtPlain(String(t.rows[j][i + 1] || '')).trim(); }).map(f => PL_ROWS.find(r => r[0] === f)[1]);
+    const miss = need.filter(f => { const j = t.keys.indexOf(f); return j >= 0 && !rtPlain(String(t.rows[j][i + 1] || '')).trim(); }).map(plRowName);
     if (miss.length) out.push({s, miss}); });
   return out;
 }
@@ -557,7 +582,7 @@ async function plChkGate(k, days){
   let go = '';
   const n = days.filter(s => plClassDay(s, k)).length;
   const r = await modal({title:'Before you print: missing plan boxes', wide:true,
-    body:`<p class="help mt-0">${miss.length === n ? (n === 1 ? 'This day is' : `All ${n} days are`) : `${miss.length} of ${n} days are`} missing a box your lesson plans need (${esc(c.f.map(f => PL_ROWS.find(r => r[0] === f)[1].toLowerCase()).join(', '))}). Click a day to fill it in.</p>
+    body:`<p class="help mt-0">${miss.length === n ? (n === 1 ? 'This day is' : `All ${n} days are`) : `${miss.length} of ${n} days are`} missing a box your lesson plans need (${esc(c.f.map(f => plRowName(f)).join(', '))}). Click a day to fill it in.</p>
       <ul class="pl-chk">${miss.map(x => `<li><button type="button" class="btn sm" data-chk-go="${x.s}">${plDowOf(x.s).slice(0, 3)} ${plUS(x.s)}</button> <span>${esc(x.miss.join(', '))}</span></li>`).join('')}</ul>
       <p class="help m-0">Choose which boxes are required in <b>Set up › Plan check</b>.</p>`,
     onOpen:root => root.addEventListener('click', e => { const b = e.target.closest('[data-chk-go]'); if (!b) return; go = b.dataset.chkGo; const x = $('[data-mi="0"]', root); if (x) x.click(); }),
@@ -565,12 +590,44 @@ async function plChkGate(k, days){
   if (go){ S.ui.planWeek = plMonday(go); saveSoon(); if (S.ui.ws === 'plan') renderPlan(); if (typeof dpDialog === 'function') dpDialog(go); }
   return !!r;
 }
+/* ---------- Set up › Rows: rename, hide, reorder and add the week's rows ---------- */
+async function plRowsDialog(){
+  const cfg = plRowCfg();
+  const row = r => `<div class="pl-row-cfg" data-k="${esc(r.k)}" data-def="${esc(r.def || '')}">
+    <span class="pl-rc-mv"><button type="button" class="btn sm" data-rc="up" aria-label="Move up" title="Move up">↑</button><button type="button" class="btn sm" data-rc="down" aria-label="Move down" title="Move down">↓</button></span>
+    <input class="inp pl-rc-n" value="${esc(r.n)}" placeholder="${esc(r.def || 'Row name')}" aria-label="Row name${r.def ? `, normally ${esc(r.def)}` : ''}">
+    <label class="tog"><input type="checkbox" class="pl-rc-show"${r.hide ? '' : ' checked'}><span>Show</span></label>
+    <label class="tog"><input type="checkbox" class="pl-rc-print"${r.noPrint ? '' : ' checked'}><span>Print</span></label>
+    ${r.custom ? '<button type="button" class="btn sm" data-rc="del" aria-label="Remove this row" title="Remove this row">×</button>' : `<span class="pl-rc-def" aria-hidden="true"></span>`}</div>`;
+  const r = await modal({title:'Rows in the week', wide:true,
+    body:`<p class="help mt-0">Rename rows to match your school’s template, hide the ones you don’t use, change the order, or add your own (for example Vocabulary, Accommodations or Exit ticket). <b>Print</b> off keeps a row on screen but out of printouts and copies for Google Sheets. Hiding a row keeps what you wrote in it; show it again to see it. Your own rows also appear at the end of the daily plan.</p>
+      <div id="pl-rc-list" class="pl-rc-list">${cfg.map(row).join('')}</div>
+      <button type="button" class="btn sm" id="pl-rc-add">+ Add a row</button>`,
+    actions:[{label:'Reset to the starting rows', run:root => { $('#pl-rc-list', root).innerHTML = PL_ROWS.map(([k, n]) => row({k, n, def:n})).join('') + cfg.filter(x => x.custom).map(x => row(Object.assign({}, x, {hide:true}))).join(''); return false; }},
+      {label:'Cancel', value:null},
+      {label:'Save', kind:'primary', run:root => { const out = $$('.pl-row-cfg', root).map(el => { const def = el.dataset.def, n = $('.pl-rc-n', el).value.trim(), o = {k:el.dataset.k};
+          if (n && n !== def) o.n = n; else if (!def) o.n = n || 'My row';
+          if (!$('.pl-rc-show', el).checked) o.hide = true; if (!$('.pl-rc-print', el).checked) o.noPrint = true; return o; });
+        if (!out.some(o => !o.hide)){ toast('Show at least one row', 'error'); return false; } return out; }}],
+    onOpen:root => {
+      const list = $('#pl-rc-list', root);
+      $('#pl-rc-add', root).addEventListener('click', () => { list.insertAdjacentHTML('beforeend', row({k:'x' + Math.random().toString(36).slice(2, 9), n:'', def:'', custom:true})); const ins = $$('.pl-rc-n', list); ins[ins.length - 1].focus(); });
+      list.addEventListener('click', e => { const b = e.target.closest('[data-rc]'); if (!b) return; const el = b.closest('.pl-row-cfg');
+        if (b.dataset.rc === 'up' && el.previousElementSibling) el.previousElementSibling.before(el);
+        if (b.dataset.rc === 'down' && el.nextElementSibling) el.nextElementSibling.after(el);
+        if (b.dataset.rc === 'del'){ const k = el.dataset.k, used = Object.values(plData().plans).some(bk => Object.values(bk.days || {}).some(d => d && String(d[k] || '').trim()));
+          if (used){ $('.pl-rc-show', el).checked = false; toast('This row has plans in it, so it is hidden instead. Clear it on those days to remove it.', ''); } else el.remove(); }
+        if (b.dataset.rc !== 'del') b.focus(); }); }});
+  if (!r) return;
+  // a removed row of the teacher's own: what was written in it stays on the days (it shows again if a row with that key returns)
+  plData().rows = r; saveSoon(); renderPlan(); toast('Rows saved', 'success');
+}
 async function plChkDialog(){
   const c = plChkSet();
   const r = await modal({title:'Plan check before printing',
     body:`<p class="help mt-0">Many districts require certain parts in every lesson plan (Philadelphia’s Policy 111 asks for the topic, goals, strategies, materials and textbook pages). Before plans print, EZA Physics lists the days missing a required box.</p>
       <label class="tog mb-2"><input type="checkbox" id="pl-chk-on"${c.off ? '' : ' checked'}><span>Check plans before printing</span></label>
-      <fieldset class="fld m-0"><legend class="fld-l">Required boxes</legend><div class="flex flex-wrap gap-x-4 gap-y-1">${PL_ROWS.map(([f, l]) => `<label class="tog"><input type="checkbox" class="pl-chk-f" value="${f}"${c.f.includes(f) ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div></fieldset>`,
+      <fieldset class="fld m-0"><legend class="fld-l">Required boxes</legend><div class="flex flex-wrap gap-x-4 gap-y-1">${plRows().map(([f, l]) => `<label class="tog"><input type="checkbox" class="pl-chk-f" value="${f}"${c.f.includes(f) ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div></fieldset>`,
     actions:[{label:'Reset', run:root => { $$('.pl-chk-f', root).forEach(x => { x.checked = PL_CHK0.includes(x.value); }); $('#pl-chk-on', root).checked = true; return false; }}, {label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => ({off:!$('#pl-chk-on', root).checked, f:$$('.pl-chk-f', root).filter(x => x.checked).map(x => x.value)})}]});
   if (!r) return;
   plData().chk = r; saveSoon(); toast(r.off ? 'Plans print without a check' : 'Plan check saved', 'success');
@@ -712,7 +769,6 @@ async function plCopyDayDialog(s){
 
 /* ---------- Copy a week, a unit or any dates to another course, or to other dates (next year, after a snow week) ----------
    School day i of the range lands on school day i from the start date, so days off on either side are skipped. */
-const PL_COPY_ROWS = PL_ROWS.map(r => r[0]).concat(PL_DAY_EXTRA); // which boxes travel; practice pages go with Resources and Homework
 function plUnitRange(b, u){ const k = plKeyOf(b), ds = Object.keys(b.days).filter(s => plClassDay(s, k) && plUnitOf(b, s).u === u).sort(); return ds.length ? [ds[0], ds[ds.length - 1]] : null; }
 // the run of a unit around the week on screen: a unit copied to next year is a second run, and only one is copied
 const plCopyRange = (b, u) => typeof uvRange === 'function' ? uvRange(b, u, plWeek()) : plUnitRange(b, u);
@@ -770,7 +826,7 @@ async function plCopyDialog(){
         <label class="tog"><input type="radio" name="pl-cw" value="dates"><span>These dates <input type="date" class="inp" id="pl-ca" value="${mon}" style="width:auto;display:inline-block"> to <input type="date" class="inp" id="pl-cb" value="${fri}" style="width:auto;display:inline-block"></span></label></fieldset>
       <div class="flex gap-3 flex-wrap items-end">
         ${F('Starting on', `<span class="flex gap-2 flex-wrap items-center"><input type="date" class="inp" id="pl-cs" value="" aria-describedby="pl-cs-h" style="width:auto"><button type="button" class="btn sm" data-cs="next" title="The Monday after the days you copy">Next week</button><button type="button" class="btn sm" data-cs="year" title="The same weekday, 52 weeks later">Next school year</button><button type="button" class="btn sm" data-cs="same">Same dates</button></span><span class="help" id="pl-cs-h">Same dates copies into another course. Pick a later date to move the plans there.</span>`)}</div>
-      <fieldset class="fld m-0"><legend class="fld-l">Boxes</legend><div class="flex flex-wrap gap-x-4 gap-y-1">${PL_ROWS.map(([f, l]) => `<label class="tog"><input type="checkbox" class="pl-cr" value="${f}"${f === 'notes' ? '' : ' checked'}><span>${esc(l)}</span></label>`).join('')}<label class="tog"><input type="checkbox" class="pl-cr" value="__extra" checked><span>Daily plan sections</span></label></div>
+      <fieldset class="fld m-0"><legend class="fld-l">Boxes</legend><div class="flex flex-wrap gap-x-4 gap-y-1">${plRows({all:true}).map(([f, l]) => `<label class="tog"><input type="checkbox" class="pl-cr" value="${f}"${f === 'notes' ? '' : ' checked'}><span>${esc(l)}</span></label>`).join('')}<label class="tog"><input type="checkbox" class="pl-cr" value="__extra" checked><span>Daily plan sections</span></label></div>
         <span class="help">Standards bring the unit’s standards too. Practice pages and files go with Resources and Homework. Daily plan sections are the rest of the daily plan (anticipatory set, differentiation, closure, assessments, technology…). The kind of day always comes along.</span></fieldset>
       <fieldset class="fld m-0"><legend class="fld-l">Days that already have plans</legend>
         <label class="tog"><input type="radio" name="pl-cm" value="fill" checked><span>Fill only the empty boxes</span></label>
@@ -857,7 +913,8 @@ function plParseGrids(grids){
     Object.keys(grid).map(Number).sort((a, b) => a - b).forEach(r => {
       const row = grid[r], lab = String(row[1] || '').trim();
       const dated = Object.keys(row).map(Number).filter(c => c > 1 && plCellDate(row[c]));
-      const field = (PL_LABELS.find(([re]) => re.test(lab)) || [])[1];
+      // a row named like one of the teacher's rows (renamed or their own) goes there first
+      const field = (plRowCfg().find(x => x.n.trim().toLowerCase() === String(lab).trim().toLowerCase().replace(/:$/, '')) || {}).k || (PL_LABELS.find(([re]) => re.test(lab)) || [])[1];
       if (dated.length >= 2 && !field){ cols = {}; dated.forEach(c => { cols[c] = plCellDate(row[c]); }); return; }
       if (!field) return;
       Object.entries(cols).forEach(([c, s]) => { const v = String(row[c] || '').trim(); if (!v) return; (days[s] || (days[s] = {}))[field] = v; });
@@ -943,7 +1000,7 @@ function plPracTools(d, s, f, label){
 function plBankUnit(u){ const hit = typeof homeBankUnit === 'function' ? homeBankUnit(u) : ''; return hit ? [hit] : null; }
 function plPracSet(b, s, f, list){ const d = b.days[s] || (b.days[s] = {}); if (list.length) d[f + 'Prac'] = list; else Reflect.deleteProperty(d, f + 'Prac'); plDayDrop(b, s); saveSoon(); renderPlan(); }
 async function plPracAdd(s, f){
-  const b = plBook(), label = (PL_ROWS.find(r => r[0] === f) || [])[1] || '', have = plPracOf(b.days[s], f).map(p => p.sid), sets = S.meta.practiceSets || [];
+  const b = plBook(), label = plRowName(f), have = plPracOf(b.days[s], f).map(p => p.sid), sets = S.meta.practiceSets || [];
   const day = iso => { const x = new Date(iso); return isNaN(x) ? '' : x.toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
   const r = await modal({title:`Practice pages for ${label.toLowerCase()}, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`, wide:true,
     body:`<p class="help mt-0">Pick practice pages you already made, or make a new one. They show on this day and print by name. <b>Copy week for Google Sheets</b> also copies their links.</p>
@@ -986,6 +1043,7 @@ Object.assign(ACT, {
   'pl-pick':() => { const i = $('#pl-goto'); if (!i) return; try { i.showPicker(); } catch { i.style.pointerEvents = 'auto'; i.focus(); i.click(); i.style.pointerEvents = ''; } },
   'pl-print-range':() => plPrintRange(),
   'pl-chk':() => plChkDialog(),
+  'pl-rows':() => plRowsDialog(),
   'pl-copyweek':() => plCopyWeek(),
   'pl-meet':() => plMeetDialog(),
   'pl-copy':() => plCopyDialog(),

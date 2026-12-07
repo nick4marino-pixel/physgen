@@ -52,7 +52,7 @@ function plSplitFiles(text, pairNames){
 // every box of a day: addresses in the text become chips
 function plDayToFiles(d){
   if (!d) return d;
-  PL_FIELDS.concat(typeof PL_DAY_EXTRA !== 'undefined' ? PL_DAY_EXTRA : []).forEach(f => {
+  plFields().concat(typeof PL_DAY_EXTRA !== 'undefined' ? PL_DAY_EXTRA : []).forEach(f => {
     const v = String(d[f] || ''); if (!PL_URL_RE.test(v)) return; PL_URL_RE.lastIndex = 0;
     const r = plSplitFiles(v, f === 'res' || f === 'hw');
     if (!r.files.length) return;
@@ -127,7 +127,7 @@ async function plFileEdit(s, f, i){
   plFilesSet(b, s, f, list); renderPlan();
 }
 async function plFileAddDialog(s, f){
-  const label = (PL_ROWS.find(r => r[0] === f) || [])[1] || '', unit = f === 'res' && typeof plUnitFilesSet === 'function' ? plUnitOf(plBook(), s).u : '';
+  const label = plRowName(f), unit = f === 'res' && typeof plUnitFilesSet === 'function' ? plUnitOf(plBook(), s).u : '';
   let got = [];
   const r = await modal({title:`Add a file to ${label.toLowerCase()}, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`,
     body:`<p class="help mt-0">In Google Docs, Sheets or Drive, copy a file chip or the file’s link, then paste it here. A copied chip brings its name.</p>
