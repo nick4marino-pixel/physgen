@@ -3055,7 +3055,7 @@ function renderLib(){
   renderLibSide();
   const e = libEntry(), main = $('#lib-main');
   if (!e){ main.innerHTML = S.history.length ? emptyState('archive', 'Pick a test', 'Choose a saved test on the left to reprint it, see its grades, or open it in the generator.', '', ['#5e5ce6', '#4240c4']) : emptyState('archive', 'Your saved tests live here', 'Each one keeps its full setup, so it reprints exactly: same versions, numbers and keys. Its grades and item analysis stay attached.', '<button class="btn primary" data-act="hist-record">Save the current test</button><button class="btn" data-act="ws" data-ws="gen">Go to the test generator</button>', ['#5e5ce6', '#4240c4']); return; }
-  const classes = [...new Set(S.rosters.map(r => r.name).concat(S.history.map(h => h.className)).filter(Boolean))].sort();
+  const classes = [...new Set(S.rosters.map(r => r.name).concat(S.history.map(h => h.className)).filter(Boolean))].sort(perNumCmp);
   let h = `<div class="card"><div class="card-b grid gap-3">
     <div class="grid sm:grid-cols-[1.6fr_1fr] gap-3">${F('Title', `<input class="inp" data-l="title" value="${esc(e.title)}">`)}${F('Class', `<input class="inp" data-l="className" list="lib-classes" value="${esc(e.className || '')}" placeholder="e.g. Period 3"><datalist id="lib-classes">${classes.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}</div>
     <div class="grid sm:grid-cols-[180px_1fr] gap-3 items-end">${F('Date given', `<input class="inp" type="date" data-l="given" value="${esc((e.given || e.date || '').slice(0, 10))}">`)}<p class="help m-0 pb-2">Used to sort results into school years (August to July) in Data.</p></div>
@@ -3100,7 +3100,7 @@ function rosterRenamed(old, nu){
 }
 async function rosterDialog(){
   // every period in Courses I teach with no class yet gets a box, named for the period
-  const pre = ppPers(S.meta.periods).map(p => 'Period ' + p).filter(l => !rosterForPeriod(l)).map(name => ({id:'', name, students:[], pre:true}));
+  const pre = ppPers(S.meta.periods).sort(perNumCmp).map(p => 'Period ' + p).filter(l => !rosterForPeriod(l)).map(name => ({id:'', name, students:[], pre:true}));
   const boxes = S.rosters.concat(pre);
   const r = await modal({title:'Classes', wide:true,
     body:`<p class="help">One class per box: the class name, then one student per line. Names can be pasted from a spreadsheet column.${pre.length ? ' Your class periods from Courses I teach are filled in.' : ''}</p><div id="ro-list" class="grid gap-3">${(boxes.length ? boxes : [{id:'', name:'', students:[]}]).map(rosterBox).join('')}</div><button class="btn sm mt-3" id="ro-add">+ Class</button>`,

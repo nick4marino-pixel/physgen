@@ -3277,6 +3277,8 @@ const PRAC_BASE = new Map(), pracBase = id => { if (!PRAC_BASE.has(id)) PRAC_BAS
 // Settings the practice page already assumes are left out of a link (it fills them back in)
 const PRAC_OPT_DEF = {attempts:3, reveal:'auto', revealAfter:3, hints:'button', hintCost:true, example:true, exampleAfter:2, skip:true, order:'random'};
 // "1, 2, 4, 6" or "Period 1; Period 2" or "Block A, Block B" → a clean list of class periods
+// Class periods in number order (1, 2, 4, 6, 7, then any named ones), whatever order they were typed or which course they take
+function perNumCmp(a, b){ const n = x => { const m = String(x).match(/\d+/); return m ? +m[0] : 1e9; }; return n(a) - n(b) || String(a).localeCompare(String(b), undefined, {numeric:true, sensitivity:'base'}); }
 const ppPers = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\n]+/)).map(x => String(x).trim().replace(/^(period|per\.?|p)\s*(?=\d)/i, '').trim().slice(0, 24)).filter(Boolean))].slice(0, 20);
 function pracSlim(d){
   const o = Object.assign({}, d);

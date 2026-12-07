@@ -12,7 +12,7 @@ function ssOf(W, k){ const c = ssAll(W).c; if (!isObj(c[k])) c[k] = {}; const C 
   if (!/^[a-z0-9]{12}$/.test(C.id || '')) C.id = ssNewId(); if (!isObj(C.open)) C.open = {}; if (!isObj(C.uo)) C.uo = {}; C.opts = Object.assign(ssOptDef(k), isObj(C.opts) ? C.opts : {}); if (!isObj(C.tw)) C.tw = {}; return C; }
 // The courses the dialog offers: the teacher's own (Courses I teach), else Regular and Honors
 const ssCourses = () => { const m = myCourses(); return m.length ? m : ['regular', 'honors']; };
-const ssPers = k => { const pc = S.meta.perCourse || {}; return ppPers(S.meta.periods).filter(p => pc['Period ' + p] === k || pc[p] === k); };
+const ssPers = k => { const pc = S.meta.perCourse || {}; return ppPers(S.meta.periods).filter(p => pc['Period ' + p] === k || pc[p] === k).sort(perNumCmp); };
 // Questions a course's students may get: not retired, not test-only, a kind the practice page checks, and right for the course's level
 function ssPool(k){ const L = levelOf({courseLevel:k, levelSet:S.config.levelSet}); return S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type) && levelHas(q.courseLevels, L)); }
 function ssUnits(k, pool){ const have = new Set(pool.map(q => q.topic || 'General')), cu = courseUnits(k, S.meta).filter(u => have.has(u)); return {mine:cu, more:[...have].filter(u => !cu.includes(u)).sort(unitSort)}; }

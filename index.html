@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-rkEAN2FXXepARUEe2Qk1UsIUvgK61f3twT+H0ojaqBA=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-qFORhcd4tj0NvHk32d389o2GpA4rgEO+CBekOvTwr24=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -17275,7 +17275,7 @@ function renderLib(){
   renderLibSide();
   const e = libEntry(), main = $('#lib-main');
   if (!e){ main.innerHTML = S.history.length ? emptyState('archive', 'Pick a test', 'Choose a saved test on the left to reprint it, see its grades, or open it in the generator.', '', ['#5e5ce6', '#4240c4']) : emptyState('archive', 'Your saved tests live here', 'Each one keeps its full setup, so it reprints exactly: same versions, numbers and keys. Its grades and item analysis stay attached.', '<button class="btn primary" data-act="hist-record">Save the current test</button><button class="btn" data-act="ws" data-ws="gen">Go to the test generator</button>', ['#5e5ce6', '#4240c4']); return; }
-  const classes = [...new Set(S.rosters.map(r => r.name).concat(S.history.map(h => h.className)).filter(Boolean))].sort();
+  const classes = [...new Set(S.rosters.map(r => r.name).concat(S.history.map(h => h.className)).filter(Boolean))].sort(perNumCmp);
   let h = `<div class="card"><div class="card-b grid gap-3">
     <div class="grid sm:grid-cols-[1.6fr_1fr] gap-3">${F('Title', `<input class="inp" data-l="title" value="${esc(e.title)}">`)}${F('Class', `<input class="inp" data-l="className" list="lib-classes" value="${esc(e.className || '')}" placeholder="e.g. Period 3"><datalist id="lib-classes">${classes.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}</div>
     <div class="grid sm:grid-cols-[180px_1fr] gap-3 items-end">${F('Date given', `<input class="inp" type="date" data-l="given" value="${esc((e.given || e.date || '').slice(0, 10))}">`)}<p class="help m-0 pb-2">Used to sort results into school years (August to July) in Data.</p></div>
@@ -17320,7 +17320,7 @@ function rosterRenamed(old, nu){
 }
 async function rosterDialog(){
   // every period in Courses I teach with no class yet gets a box, named for the period
-  const pre = ppPers(S.meta.periods).map(p => 'Period ' + p).filter(l => !rosterForPeriod(l)).map(name => ({id:'', name, students:[], pre:true}));
+  const pre = ppPers(S.meta.periods).sort(perNumCmp).map(p => 'Period ' + p).filter(l => !rosterForPeriod(l)).map(name => ({id:'', name, students:[], pre:true}));
   const boxes = S.rosters.concat(pre);
   const r = await modal({title:'Classes', wide:true,
     body:`<p class="help">One class per box: the class name, then one student per line. Names can be pasted from a spreadsheet column.${pre.length ? ' Your class periods from Courses I teach are filled in.' : ''}</p><div id="ro-list" class="grid gap-3">${(boxes.length ? boxes : [{id:'', name:'', students:[]}]).map(rosterBox).join('')}</div><button class="btn sm mt-3" id="ro-add">+ Class</button>`,
@@ -30192,6 +30192,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Periods in number order', x:'Class periods are listed by number everywhere (P1, P2, P4 and so on), in the test generator, Compare periods, Build for all periods, grading and class lists, whichever course each one takes.'},
   {d:'2026-12-07', t:'One place for each action', x:'Buttons that did the same thing in two places now live in one. Backup, sharing and importing are under Backup & share in the top bar. The day menu in Lesson plans no longer repeats Daily plan, and This week shows only when you are looking at another week. Seating charts opens room setup in one step and shows a new class as soon as you add it.'},
   {d:'2026-12-07', t:'Drag days in lesson plans', x:'In Lesson plans, drag a day by its name onto another day to move its plan. A day that already has a plan swaps with it. Hold Alt (Option on a Mac) while you drop to copy instead, or hold over the ‹ › week buttons to move a plan to another week. Undo appears right after each move.'},
   {d:'2026-12-07', t:'Calmer, tidier screens', x:'Each screen now shows what you need first and keeps the rest close by. Home hides cards until they have something in them, Grading shows curves, links and export once a student has answers, the question editor keeps standards and textbook chapter under More details, and the lesson plan formatting bar opens from its Formatting button. The top bar is grouped into making, teaching and results. Every shortcut works as before.'},
@@ -33595,6 +33596,8 @@ const PRAC_BASE = new Map(), pracBase = id => { if (!PRAC_BASE.has(id)) PRAC_BAS
 // Settings the practice page already assumes are left out of a link (it fills them back in)
 const PRAC_OPT_DEF = {attempts:3, reveal:'auto', revealAfter:3, hints:'button', hintCost:true, example:true, exampleAfter:2, skip:true, order:'random'};
 // "1, 2, 4, 6" or "Period 1; Period 2" or "Block A, Block B" → a clean list of class periods
+// Class periods in number order (1, 2, 4, 6, 7, then any named ones), whatever order they were typed or which course they take
+function perNumCmp(a, b){ const n = x => { const m = String(x).match(/\d+/); return m ? +m[0] : 1e9; }; return n(a) - n(b) || String(a).localeCompare(String(b), undefined, {numeric:true, sensitivity:'base'}); }
 const ppPers = v => [...new Set((Array.isArray(v) ? v : String(v || '').split(/[,;\n]+/)).map(x => String(x).trim().replace(/^(period|per\.?|p)\s*(?=\d)/i, '').trim().slice(0, 24)).filter(Boolean))].slice(0, 20);
 function pracSlim(d){
   const o = Object.assign({}, d);
@@ -34081,7 +34084,7 @@ function ssOf(W, k){ const c = ssAll(W).c; if (!isObj(c[k])) c[k] = {}; const C 
   if (!/^[a-z0-9]{12}$/.test(C.id || '')) C.id = ssNewId(); if (!isObj(C.open)) C.open = {}; if (!isObj(C.uo)) C.uo = {}; C.opts = Object.assign(ssOptDef(k), isObj(C.opts) ? C.opts : {}); if (!isObj(C.tw)) C.tw = {}; return C; }
 // The courses the dialog offers: the teacher's own (Courses I teach), else Regular and Honors
 const ssCourses = () => { const m = myCourses(); return m.length ? m : ['regular', 'honors']; };
-const ssPers = k => { const pc = S.meta.perCourse || {}; return ppPers(S.meta.periods).filter(p => pc['Period ' + p] === k || pc[p] === k); };
+const ssPers = k => { const pc = S.meta.perCourse || {}; return ppPers(S.meta.periods).filter(p => pc['Period ' + p] === k || pc[p] === k).sort(perNumCmp); };
 // Questions a course's students may get: not retired, not test-only, a kind the practice page checks, and right for the course's level
 function ssPool(k){ const L = levelOf({courseLevel:k, levelSet:S.config.levelSet}); return S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type) && levelHas(q.courseLevels, L)); }
 function ssUnits(k, pool){ const have = new Set(pool.map(q => q.topic || 'General')), cu = courseUnits(k, S.meta).filter(u => have.has(u)); return {mine:cu, more:[...have].filter(u => !cu.includes(u)).sort(unitSort)}; }
@@ -37433,12 +37436,10 @@ window.addEventListener('keydown', e => {
    cfg.perPin[period][question on the test] = the question that period prints in that spot instead. */
 const perTab = p => /^Period\s+/i.test(p) ? 'P' + p.replace(/^Period\s+/i, '') : p;
 const perSlug = p => perTab(p).replace(/[^A-Za-z0-9]+/g, '').toUpperCase().slice(0, 12) || 'P';
-// The periods that take one of the teacher's courses, course by course: [{p:'Period 1', k:'honors', tab:'P1'}]
+// The periods that take one of the teacher's courses, in number order: [{p:'Period 1', k:'honors', tab:'P1'}]
 function perList(){
-  const pc = (S.meta && S.meta.perCourse) || {}, order = ppPers(S.meta && S.meta.periods);
-  const rank = p => { const i = order.indexOf(p.replace(/^Period\s+/i, '')); return i < 0 ? 999 : i; };
-  return myCourses().flatMap(k => Object.keys(pc).filter(p => pc[p] === k && LEVEL_SEED[k])
-    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, undefined, {numeric:true})).map(p => ({p, k, tab:perTab(p)})));
+  const pc = (S.meta && S.meta.perCourse) || {}, mine = new Set(myCourses());
+  return Object.keys(pc).filter(p => mine.has(pc[p]) && LEVEL_SEED[pc[p]]).sort(perNumCmp).map(p => ({p, k:pc[p], tab:perTab(p)}));
 }
 function perFind(p){ return perList().find(x => x.p === p) || null; }
 // The periods a test is built for. A test set to one level starts with that course's periods (All levels: every period);

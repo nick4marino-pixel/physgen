@@ -441,12 +441,10 @@ window.addEventListener('keydown', e => {
    cfg.perPin[period][question on the test] = the question that period prints in that spot instead. */
 const perTab = p => /^Period\s+/i.test(p) ? 'P' + p.replace(/^Period\s+/i, '') : p;
 const perSlug = p => perTab(p).replace(/[^A-Za-z0-9]+/g, '').toUpperCase().slice(0, 12) || 'P';
-// The periods that take one of the teacher's courses, course by course: [{p:'Period 1', k:'honors', tab:'P1'}]
+// The periods that take one of the teacher's courses, in number order: [{p:'Period 1', k:'honors', tab:'P1'}]
 function perList(){
-  const pc = (S.meta && S.meta.perCourse) || {}, order = ppPers(S.meta && S.meta.periods);
-  const rank = p => { const i = order.indexOf(p.replace(/^Period\s+/i, '')); return i < 0 ? 999 : i; };
-  return myCourses().flatMap(k => Object.keys(pc).filter(p => pc[p] === k && LEVEL_SEED[k])
-    .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, undefined, {numeric:true})).map(p => ({p, k, tab:perTab(p)})));
+  const pc = (S.meta && S.meta.perCourse) || {}, mine = new Set(myCourses());
+  return Object.keys(pc).filter(p => mine.has(pc[p]) && LEVEL_SEED[pc[p]]).sort(perNumCmp).map(p => ({p, k:pc[p], tab:perTab(p)}));
 }
 function perFind(p){ return perList().find(x => x.p === p) || null; }
 // The periods a test is built for. A test set to one level starts with that course's periods (All levels: every period);
