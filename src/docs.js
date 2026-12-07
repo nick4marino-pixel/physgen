@@ -230,35 +230,11 @@ function draftCopyOpen(cfg, title, fresh){
   toast(fresh ? `Ready for ${schoolYear(new Date())}: new numbers${swaps.length ? `, and ${swaps.length} question${swaps.length === 1 ? '' : 's'} your data said to replace ${swaps.length === 1 ? 'was' : 'were'} swapped` : ''}. The original is unchanged.` : 'Copy ready, with new numbers. The original is unchanged.', 'success');
 }
 
-// Done with a test: save it to the library (marked given today, unless it already has a date), take it off the tabs,
-// and open the next test in progress, or a blank one. It opens again from My tests or the Library.
-async function draftPutAway(id){
-  const back = id && id !== S.meta.draftId && draftsList().some(d => d.id === id) ? S.meta.draftId : null;
-  if (back){ const d = draftsList().find(x => x.id === id); draftStash(); S.meta.drafts = draftsList().filter(x => x.id !== id); draftLoad(d.config, d.id, d.libId); }
-  if (S.dirty) regen();
-  const title = draftTitle(S.config);
-  if (draftCount(S.config)){
-    const grp = typeof perBuilt === 'function' && perBuilt();
-    const same = () => grp ? perSavedSame() : (e => e && e.config && JSON.stringify(e.config) === JSON.stringify(clone(effectiveCfg())))(libById(S.ui.libId));
-    if (!same()){ if (grp) await perSaveToLibrary(); else await saveToLibrary(); }
-    if (!same()){ if (back) draftOpen(back); return; } // the teacher kept the saved copy as it was: nothing is put away
-    const E = grp ? perSaved(S.config).filter(x => perOn().some(P => P.p === x.config.period)) : [libById(S.ui.libId)].filter(Boolean);
-    E.forEach(x => { if (!x.given) x.given = localDay(); }); S.statsDirty = true;
-  }
-  S.meta.drafts = draftsList().filter(x => x.id !== S.meta.draftId);
-  const next = (back && draftsList().find(x => x.id === back)) || draftsList()[0];
-  if (next){ S.meta.drafts = draftsList().filter(x => x.id !== next.id); draftLoad(next.config, next.id, next.libId); }
-  else { S.meta.draftId = uid(); startDoc({title:'Untitled test', subtitle:'', docType:'test', versions:2, seed:rollSeedWord(), selected:[], assign:{}, overrides:{}, mods:[], target:'', courseLevel:'', period:'', perPin:{}, perVer:{}, sections:[], manualOrder:true, keepOrder:true}); S.ui.tab = 'questions'; }
-  saveSoon(); renderCfg(); renderToolbar();
-  toast(`Put “${title}” away. Open it again any time from My tests or the Library.`, 'success');
-}
-
 /* ----- The strip of tests in progress above the preview ----- */
 function draftStripHTML(){
   const L = draftsList(); if (!L.length && !draftWorthKeeping()) return '';
-  const x = (id, t) => `<button class="ds-x" data-act="ds-away" data-id="${esc(id)}" title="Done with “${esc(t)}”: save it to the library as given and take it off these tabs" aria-label="Put “${esc(t)}” away">×</button>`;
-  const cur = `<span class="ds-tw on"><span class="ds-tab on" aria-current="true" title="${esc(draftTitle(S.config))}">${esc(draftTitle(S.config))}</span>${draftWorthKeeping() ? x(draftCur(), draftTitle(S.config)) : ''}</span>`;
-  const others = L.slice(0, 4).map(d => `<span class="ds-tw"><button class="ds-tab" data-act="ds-open" data-id="${esc(d.id)}" title="Open “${esc(draftTitle(d.config))}”. This test stays in My tests.">${esc(draftTitle(d.config))}</button>${x(d.id, draftTitle(d.config))}</span>`).join('');
+  const cur = `<span class="ds-tab on" aria-current="true" title="${esc(draftTitle(S.config))}">${esc(draftTitle(S.config))}</span>`;
+  const others = L.slice(0, 4).map(d => `<button class="ds-tab" data-act="ds-open" data-id="${esc(d.id)}" title="Open “${esc(draftTitle(d.config))}”. This test stays in My tests.">${esc(draftTitle(d.config))}</button>`).join('');
   return `<div class="ds-strip" role="group" aria-label="Tests in progress">${cur}${others}${L.length > 4 ? `<button class="ds-more" data-act="my-tests">+${L.length - 4} more</button>` : ''}<button class="ds-new" data-act="mt-new" title="Start a new test. This one stays in My tests.">+ New</button><button class="ds-all" data-act="my-tests">My tests</button></div>`;
 }
 
@@ -274,7 +250,7 @@ function myTestsHTML(){
   const B = (act, l, id, x = '') => `<button class="btn sm${act === 'mt-open' || act === 'ds-open' ? ' primary' : ''}" data-act="${act}" data-id="${esc(id)}"${x}>${l}</button>`;
   const draftCards = [], tmOn = typeof tmSpace === 'function' && !!tmSpace() && CS.on;
   if (draftWorthKeeping()) draftCards.push({cur:true, title:draftTitle(S.config), meta:`${draftCount(S.config)} questions · in the generator`, units:draftUnits(S.config).join(', '),
-    btns:B('mt-go', 'Go to it', 'cur') + B('ds-away', 'Done, put away', draftCur(), ' title="Save it to the library as given and take it off the generator’s tabs"') + B('mt-copy-cur', 'Make a copy', 'cur') + B('mt-ren-cur', 'Rename', 'cur') + (tmOn ? B('tm-share', 'Share with team', 'cur') : '')});
+    btns:B('mt-go', 'Go to it', 'cur') + B('mt-copy-cur', 'Make a copy', 'cur') + B('mt-ren-cur', 'Rename', 'cur') + (tmOn ? B('tm-share', 'Share with team', 'cur') : '')});
   draftsList().forEach(d => draftCards.push({title:draftTitle(d.config), meta:`${draftCount(d.config)} questions · edited ${ago(d.at)}`, units:draftUnits(d.config).join(', '),
     btns:B('ds-open', 'Open', d.id) + B('mt-copy-d', 'Make a copy', d.id) + B('mt-ren-d', 'Rename', d.id) + B('mt-del-d', 'Remove', d.id)}));
   const dc = draftCards.filter(o => hit(o.title + ' ' + o.units));
@@ -328,7 +304,6 @@ Object.assign(ACT, {
   'my-tests':() => myTestsOpen(),
   'mt-new':() => { mtExit(); newTestDialog(); },
   'ds-open':b => { mtExit(); draftOpen(b.dataset.id); },
-  'ds-away':b => { mtExit(); draftPutAway(b.dataset.id); },
   'mt-go':() => { mtExit(); setWs('gen'); },
   'mt-open':async b => { mtExit(); const e = libById(b.dataset.id); if (!e) return; draftStash(); S.meta.draftId = uid(); openFromLibrary(e, 'open'); },
   'mt-copy':b => { const e = libById(b.dataset.id); if (!e) return; mtExit(); libBank(e).forEach(q => { if (!S.bank.some(x => x.id === q.id)) S.bank.push(normalizeQuestion(clone(q))); }); draftCopyOpen(e.config, e.title, false); },

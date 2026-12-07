@@ -2973,7 +2973,6 @@ async function giveTestDialog(){
         <button class="boxrow gv-opt" data-v="sheets"><b>Print bubble sheets</b><span class="help">With each student’s name and scan code when you choose a class.</span></button>
         <button class="boxrow gv-opt" data-v="classroom"><b>Give it online in Google Classroom</b><span class="help">Makes a Google Forms quiz with the same numbers, to attach to a Quiz assignment.</span></button>
         <button class="boxrow gv-opt" data-v="game"><b>Make a review game from it</b><span class="help">The same units for review day, played on the projector with fresh numbers.</span></button>
-        <button class="boxrow gv-opt" data-v="away"><b>Done: put it away</b><span class="help">Takes it off the generator’s tabs. It stays in the library, ready to print, grade or open again.</span></button>
         <button class="boxrow gv-opt" data-v="grade"><b>Start grading</b><span class="help">${grp ? 'Opens Grading. Type the code from a paper to get its period and key.' : `Opens Grading for this test${S.rosters.length ? ' with the class list filled in' : ''}.`}</span></button></div>`,
     onOpen:root => { $$('.gv-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="0"]', root).click(); }); },
     actions:[{label:'Done', value:null, run:root => { const v = root.dataset.pick || 'done'; delete root.dataset.pick; return {v, cls:$('#gv-class', root).value, date:$('#gv-date', root).value}; }}]});
@@ -2988,7 +2987,6 @@ async function giveTestDialog(){
   else if (r.v === 'classroom') classroomDialog();
   else if (r.v === 'game') ACT['gm-from-test']();
   else if (r.v === 'grade' && grp){ if (!Ps.some(P => P.p === S.config.period)) setPeriod(Ps[0].p); setWs('grade'); }
-  else if (r.v === 'away') draftPutAway();
   else if (r.v === 'grade'){ setWs('grade'); const bk = gradeBook(); if (cls && !bk.students.length) ACT['g-fill'](); }
   else toast('Ready. Print or grade it any time from the library.', 'success');
 }
