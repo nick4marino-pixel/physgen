@@ -111,7 +111,7 @@ async function dpDialog(s){
       <div class="dp-main">
         <p class="dp-sub">${esc(plCourseName(k))}${unitNow ? ` · ${esc(unitNow)}` : ''} · ${esc(plUS(s))}<span class="help"> · Sections marked <span class="dp-wk">In week</span> are the same boxes as the week grid.</span></p>
         ${rtBar()}
-        ${details}${cards}
+        <div class="dp-doc">${details}${cards}</div>
       </div></div>`,
     onOpen:root => { if (typeof DP_STEPS_CSS === 'string' && !$('#dp-steps-style')){ const st = document.createElement('style'); st.id = 'dp-steps-style'; st.textContent = DP_STEPS_CSS; document.head.appendChild(st); }
       dpSheetStyle(); dpSheetWire(root);
@@ -154,7 +154,8 @@ function dpSheetStyle(){
 .dp-from{display:grid;gap:6px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.dp-from .inp{min-height:32px;font-size:13px;padding:3px 8px}.dp-from .btn{justify-content:center}
 .dp-main{display:grid;gap:14px;padding:2px 0 22px;min-width:0}
 .dp-sub{margin:0;font-size:14px;font-weight:600;color:var(--muted)}.dp-sub .help{font-weight:400}
-.dp-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;background:var(--panel,#fff);display:grid;gap:10px;scroll-margin-top:110px}
+.dp-doc{border:1px solid var(--line);border-radius:14px;background:var(--panel,#fff);padding:0 22px}
+.dp-card{padding:18px 0 20px;display:grid;gap:10px;scroll-margin-top:110px;border-top:1px solid var(--line)}.dp-card:first-child{border-top:0}
 .dp-card-h{display:flex;align-items:center;gap:8px;min-height:28px}.dp-card-h .grow{flex:1}
 .dp-card-h h4{margin:0;font-size:15px;font-weight:650;display:flex;align-items:baseline;gap:8px;letter-spacing:-.005em}
 .dp-n{font-size:12.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;min-width:22px}

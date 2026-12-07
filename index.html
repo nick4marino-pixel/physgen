@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-lRK59DT80DalTJztSy/WqtbWk9nLhDZcbaqhXm6yyQY=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-8/jqANis3kTj6IfKwUi2mitqEojfSPaU/S1OyKndb1Q=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -27503,7 +27503,7 @@ async function dpDialog(s){
       <div class="dp-main">
         <p class="dp-sub">${esc(plCourseName(k))}${unitNow ? ` · ${esc(unitNow)}` : ''} · ${esc(plUS(s))}<span class="help"> · Sections marked <span class="dp-wk">In week</span> are the same boxes as the week grid.</span></p>
         ${rtBar()}
-        ${details}${cards}
+        <div class="dp-doc">${details}${cards}</div>
       </div></div>`,
     onOpen:root => { if (typeof DP_STEPS_CSS === 'string' && !$('#dp-steps-style')){ const st = document.createElement('style'); st.id = 'dp-steps-style'; st.textContent = DP_STEPS_CSS; document.head.appendChild(st); }
       dpSheetStyle(); dpSheetWire(root);
@@ -27546,7 +27546,8 @@ function dpSheetStyle(){
 .dp-from{display:grid;gap:6px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}.dp-from .inp{min-height:32px;font-size:13px;padding:3px 8px}.dp-from .btn{justify-content:center}
 .dp-main{display:grid;gap:14px;padding:2px 0 22px;min-width:0}
 .dp-sub{margin:0;font-size:14px;font-weight:600;color:var(--muted)}.dp-sub .help{font-weight:400}
-.dp-card{border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;background:var(--panel,#fff);display:grid;gap:10px;scroll-margin-top:110px}
+.dp-doc{border:1px solid var(--line);border-radius:14px;background:var(--panel,#fff);padding:0 22px}
+.dp-card{padding:18px 0 20px;display:grid;gap:10px;scroll-margin-top:110px;border-top:1px solid var(--line)}.dp-card:first-child{border-top:0}
 .dp-card-h{display:flex;align-items:center;gap:8px;min-height:28px}.dp-card-h .grow{flex:1}
 .dp-card-h h4{margin:0;font-size:15px;font-weight:650;display:flex;align-items:baseline;gap:8px;letter-spacing:-.005em}
 .dp-n{font-size:12.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums;min-width:22px}
