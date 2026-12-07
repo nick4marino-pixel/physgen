@@ -24691,7 +24691,17 @@ function plUnitOf(b, s){
   const k = plKeyOf(b); let t = s; for (let i = 0; i < 70; i++){ t = plAdd(t, -1); if (!plClassDay(t, k)) continue; const u = String(((b.days[t] || {}).unit) || '').trim(); if (u) return {u, own:false}; }
   return {u:'', own:false};
 }
-const plUnitStd = (b, u) => u && b.units[u] ? String(b.units[u].std || '') : '';
+// A unit's record (standards, files) is found by name, loosely: "Work and Energy", "work & energy" and "Work & Energy "
+// are one unit, so a day whose unit is spelled a little differently still shows the unit's standards and files.
+const plUnitNorm = u => String(u || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+function plUnitKey(b, u){
+  u = String(u || '').trim(); if (!u || !isObj(b.units)) return u;
+  const has = k => isObj(b.units[k]) && (String(b.units[k].std || '').trim() || (Array.isArray(b.units[k].files) && b.units[k].files.length));
+  if (has(u)) return u;
+  const n = plUnitNorm(u), like = Object.keys(b.units).filter(k => k !== u && plUnitNorm(k) === n);
+  return like.find(has) || (isObj(b.units[u]) ? u : like[0] || u);
+}
+const plUnitStd = (b, u) => { const k = plUnitKey(b, u); return k && isObj(b.units[k]) ? String(b.units[k].std || '') : ''; };
 // School days from a to b, both included
 function plSchoolDays(a, b, k){ const out = []; for (let s = a; s <= b; s = plAdd(s, 1)) if (k ? plClassDay(s, k) : plSchool(s)) out.push(s); return out; }
 function plLastPlanned(){ let last = ''; Object.values(plData().plans).forEach(bk => Object.keys((bk && bk.days) || {}).forEach(s => { if (s > last) last = s; })); return last; }
@@ -24834,7 +24844,9 @@ function plGrow(t){ if (t.isContentEditable || t.tagName === 'INPUT') return; t.
 // The units a course can pick: its units in EZA Physics, then units set up in the planner or typed on a day
 function plUnitsKnown(k){
   k = k || plCourse(); const b = plBook(k);
-  return [...new Set([].concat(typeof courseUnits === 'function' && COURSES[k] ? courseUnits(k, S.meta) : [], Object.keys(b.units || {}), Object.values(b.days).map(d => d && String(d.unit || '').trim()).filter(Boolean)))];
+  const all = [].concat(typeof courseUnits === 'function' && COURSES[k] ? courseUnits(k, S.meta) : [], Object.keys(b.units || {}), Object.values(b.days).map(d => d && String(d.unit || '').trim()).filter(Boolean)), seen = new Set();
+  // one entry per unit: names that differ only in "&"/"and", capitals or spaces are the same unit
+  return all.filter(u => { const n = plUnitNorm(u); if (!n || seen.has(n)) return false; seen.add(n); return true; });
 }
 // The topics a unit can pick: the same list teachers tag questions with (Topics in each unit). A planner unit
 // that names a bank unit loosely ("Work and Energy") uses that unit's list.
@@ -27048,13 +27060,13 @@ Object.assign(ACT, {'pl-file-add':b => plFileAddDialog(b.dataset.d, b.dataset.f)
    Reusing standards: + Standards → Reuse lists every set of standards already written in any course's plans or unit
    standards, most used first. One click puts a set on the day, or on the whole unit. "Use for the whole unit" moves a
    day's standards up to its unit, so every day of the unit shows them (gray) without copying. */
-const plUnitRec = (b, u) => (u && isObj(b.units[u]) ? b.units[u] : null);
+const plUnitRec = (b, u) => { const k = plUnitKey(b, u); return k && isObj(b.units[k]) ? b.units[k] : null; };
 const plUnitFiles = (b, u) => { const r = plUnitRec(b, u); return r && Array.isArray(r.files) ? r.files : []; };
 const plResHide = d => (d && Array.isArray(d.resHide) ? d.resHide : []);
 // the unit's files that show on day s
 function plUnitFilesOn(b, s){ const u = plUnitOf(b, s).u, hide = plResHide(b.days[s]); return plUnitFiles(b, u).filter(x => !hide.includes(x.u)); }
 function plUnitFilesSet(b, u, list){
-  const r = b.units[u] = isObj(b.units[u]) ? b.units[u] : {std:''};
+  const k = plUnitKey(b, u), r = b.units[k] = isObj(b.units[k]) ? b.units[k] : {std:''};
   if (list.length) r.files = list; else Reflect.deleteProperty(r, 'files');
   saveSoon();
 }
@@ -27118,7 +27130,7 @@ async function plStdReuse(s){
   if (!r) return;
   const toUnit = r.unit; plData().stdToUnit = toUnit;
   const t = sets[r.i].t;
-  if (toUnit && u){ const rec = b.units[u] = isObj(b.units[u]) ? b.units[u] : {}; rec.std = t; const d = b.days[s]; if (d && plStdKey(d.std) === plStdKey(t)) Reflect.deleteProperty(d, 'std'); if (d && !String(d.std || '').trim()) Reflect.deleteProperty(d, 'std'); plDayDrop(b, s); toast(`Every day of ${u} now shows these standards`, 'success'); }
+  if (toUnit && u){ const uk = plUnitKey(b, u), rec = b.units[uk] = isObj(b.units[uk]) ? b.units[uk] : {}; rec.std = t; const d = b.days[s]; if (d && plStdKey(d.std) === plStdKey(t)) Reflect.deleteProperty(d, 'std'); if (d && !String(d.std || '').trim()) Reflect.deleteProperty(d, 'std'); plDayDrop(b, s); toast(`Every day of ${u} now shows these standards`, 'success'); }
   else { const d = b.days[s] || (b.days[s] = {}); d.std = t; toast('Standards added to this day', 'success'); }
   saveSoon(); renderPlan();
 }
@@ -27126,8 +27138,8 @@ async function plStdReuse(s){
 function plStdToUnit(s){
   const b = plBook(), u = plUnitOf(b, s).u, ta = $(`.pl-ta[data-pl-d="${s}"][data-pl-f="std"]`), t = String((ta ? ta.value : (b.days[s] || {}).std) || '').trim(); if (!u) return;
   if (!t){ toast(plUnitStd(b, u) ? `This day already shows the standards of ${u} (gray text).` : 'Write or pick standards on this day first, then use them for the whole unit.', ''); return; }
-  const rec = b.units[u] = isObj(b.units[u]) ? b.units[u] : {}; rec.std = t;
-  let n = 0; Object.keys(b.days).forEach(x => { const d = b.days[x]; if (d && plUnitOf(b, x).u === u && plStdKey(d.std) === plStdKey(t)){ Reflect.deleteProperty(d, 'std'); plDayDrop(b, x); n++; } });
+  const uk = plUnitKey(b, u), rec = b.units[uk] = isObj(b.units[uk]) ? b.units[uk] : {}; rec.std = t;
+  let n = 0; Object.keys(b.days).forEach(x => { const d = b.days[x]; if (d && plUnitNorm(plUnitOf(b, x).u) === plUnitNorm(u) && plStdKey(d.std) === plStdKey(t)){ Reflect.deleteProperty(d, 'std'); plDayDrop(b, x); n++; } });
   saveSoon(); renderPlan(); toast(`These are now the standards for every day of ${u}. Days with their own standards keep them.`, 'success');
 }
 function plStdTools(d, s){
@@ -27436,6 +27448,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Whole-unit standards and files follow the unit', x:'Lesson plans: standards and files set for a whole unit show on every day of that unit, even when the unit’s name is spelled a little differently on some days (“Work and Energy” and “Work & Energy” are one unit).'},
   {d:'2026-12-06', t:'Make practice from a day’s unit and topic', x:'Lesson plans: Make practice (under Resources and Homework) picks practice problems from your question bank for the day’s unit and topic, at your course’s level. Set how many and how hard, uncheck any you don’t want, and it makes a practice page and puts it on the day. Test-only questions are never used. The Topic list is the same one you tag questions with, and a topic you type in a plan joins it.'},
   {d:'2026-12-06', t:'Pick the unit and topic from a list', x:'Lesson plans: Unit and Topic are dropdowns in the week and the daily plan. Units come from your courses and the units you’ve used; topics come from the chosen unit’s topics. Pick “Type a new unit…” or “Type a new topic…” to add your own.'},
   {d:'2026-12-06', t:'Cleaner Procedures in daily plan printouts', x:'When the Procedures table runs onto a new page, its header no longer repeats, and the Total stays with the last step. Descriptions drop empty bullets and a first line that only repeats the step’s title.'},

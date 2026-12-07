@@ -80,7 +80,17 @@ function plUnitOf(b, s){
   const k = plKeyOf(b); let t = s; for (let i = 0; i < 70; i++){ t = plAdd(t, -1); if (!plClassDay(t, k)) continue; const u = String(((b.days[t] || {}).unit) || '').trim(); if (u) return {u, own:false}; }
   return {u:'', own:false};
 }
-const plUnitStd = (b, u) => u && b.units[u] ? String(b.units[u].std || '') : '';
+// A unit's record (standards, files) is found by name, loosely: "Work and Energy", "work & energy" and "Work & Energy "
+// are one unit, so a day whose unit is spelled a little differently still shows the unit's standards and files.
+const plUnitNorm = u => String(u || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
+function plUnitKey(b, u){
+  u = String(u || '').trim(); if (!u || !isObj(b.units)) return u;
+  const has = k => isObj(b.units[k]) && (String(b.units[k].std || '').trim() || (Array.isArray(b.units[k].files) && b.units[k].files.length));
+  if (has(u)) return u;
+  const n = plUnitNorm(u), like = Object.keys(b.units).filter(k => k !== u && plUnitNorm(k) === n);
+  return like.find(has) || (isObj(b.units[u]) ? u : like[0] || u);
+}
+const plUnitStd = (b, u) => { const k = plUnitKey(b, u); return k && isObj(b.units[k]) ? String(b.units[k].std || '') : ''; };
 // School days from a to b, both included
 function plSchoolDays(a, b, k){ const out = []; for (let s = a; s <= b; s = plAdd(s, 1)) if (k ? plClassDay(s, k) : plSchool(s)) out.push(s); return out; }
 function plLastPlanned(){ let last = ''; Object.values(plData().plans).forEach(bk => Object.keys((bk && bk.days) || {}).forEach(s => { if (s > last) last = s; })); return last; }
@@ -223,7 +233,9 @@ function plGrow(t){ if (t.isContentEditable || t.tagName === 'INPUT') return; t.
 // The units a course can pick: its units in EZA Physics, then units set up in the planner or typed on a day
 function plUnitsKnown(k){
   k = k || plCourse(); const b = plBook(k);
-  return [...new Set([].concat(typeof courseUnits === 'function' && COURSES[k] ? courseUnits(k, S.meta) : [], Object.keys(b.units || {}), Object.values(b.days).map(d => d && String(d.unit || '').trim()).filter(Boolean)))];
+  const all = [].concat(typeof courseUnits === 'function' && COURSES[k] ? courseUnits(k, S.meta) : [], Object.keys(b.units || {}), Object.values(b.days).map(d => d && String(d.unit || '').trim()).filter(Boolean)), seen = new Set();
+  // one entry per unit: names that differ only in "&"/"and", capitals or spaces are the same unit
+  return all.filter(u => { const n = plUnitNorm(u); if (!n || seen.has(n)) return false; seen.add(n); return true; });
 }
 // The topics a unit can pick: the same list teachers tag questions with (Topics in each unit). A planner unit
 // that names a bank unit loosely ("Work and Energy") uses that unit's list.
