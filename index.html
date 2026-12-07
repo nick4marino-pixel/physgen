@@ -16800,7 +16800,7 @@ const HELP = {
     ['Signing in', 'EZA Physics opens only for teachers with a sign-in code. Students can open only the practice links you give them. Your work is kept in your own Google Sheet (the ratings sheet the sign-in setup makes), locked with your code, so when you sign in on the smartboard or another computer, everything is there, and changes on one reach the other in about a minute. The cloud button at the top shows whether you’re synced. Click it to sync now, see your code (on the computer that remembers it), make a code for a colleague, or sign out. Sign out on a shared computer when you’re done: it takes your work off that computer, and it stays safe in your sheet.'],
     ['Two computers at once', 'If you change different things on two computers, both changes are kept. If you change the same question, test or game on both before they sync, EZA Physics keeps the newer one and saves a restore point of the other first (Backup → Restore points).'],
     ['Board problem', 'Click Board problem (or press Ctrl+B) to put a random problem with new numbers on the projector, with a timer, a class tally and the answer.'],
-    ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and a count of how many they’ve done and got right on the first try. Make it an assignment with a certificate, or a practice set with no certificate that goes through every problem once. Students can also study with a group: everyone who types the same group code gets the same problems with the same numbers.'],
+    ['Practice pages', 'Student practice page makes a self-checking page you share as a link or a file. Students get new numbers each try, a worked example after two misses, and a count of how many they’ve done and got right on the first try. Students start right away, with no name or period. Make it an assignment with a work report (each problem with the student’s own numbers, their answer and a code you check), or a practice set that goes through every problem once. Nothing about students is sent anywhere. Students can also study with a group: everyone who types the same group code gets the same problems with the same numbers.'],
     ['Choosing the problems', 'Under “Problems in the set”, uncheck any problem to take it out, or search to add one from anywhere in your bank. Every page you make is saved under “Your practice pages” at the top of the window. Pick one to add or remove problems or change its settings, then update it and post the new link. Students who open the new link keep their progress, and the old link keeps working with the old problems.'],
     ['What students see', 'Students can tap “All problems” to scroll or search every problem in the set and jump to the one they want, with a mark for each one they’ve done. Leaving a problem they haven’t finished counts as a skip, so the skip limit you set still holds.'],
     ['Live progress', 'Turn on “Show me each student’s progress live” when you make a practice page. Students type their name when they start, and Data → Progress shows each one: how many they’ve done, right on the first try, answers shown, skips, time, when they were last active and the problem they’re on, plus the problems the class is missing most. It refreshes every 20 seconds while it’s open. It goes through your ratings sheet (Data → Ratings sets one up), so it needs one. Progress only shows for links made with it turned on. To see one class period at a time, list your class periods under it (for example 1, 2, 4, 6, 7): students pick theirs when they type their name, and Data → Progress gets a Class period menu.'],
@@ -25393,7 +25393,7 @@ async function plPracAdd(s, f){
   const day = iso => { const x = new Date(iso); return isNaN(x) ? '' : x.toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
   const r = await modal({title:`Practice pages for ${label.toLowerCase()}, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`, wide:true,
     body:`<p class="help mt-0">Pick practice pages you already made, or make a new one. They show on this day and print by name. <b>Copy week for Google Sheets</b> also copies their links.</p>
-      ${sets.length ? `<input class="inp mb-2" id="pl-pp-q" placeholder="Search your practice pages" aria-label="Search your practice pages"><div class="pl-pick" id="pl-pp-list">${sets.map(x => `<label class="tog items-start" data-t="${esc(String(x.title || '').toLowerCase())}"><input type="checkbox" class="pl-pp-c" value="${esc(x.sid)}"${have.includes(x.sid) ? ' checked' : ''}><span><b>${esc(x.title || 'Practice page')}</b><div class="help">${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'}${x.assign ? ', assignment with a certificate' : x.mode === 'set' ? ', practice set' : ''}${x.made ? `, made ${day(x.updated || x.made)}` : ''}</div></span></label>`).join('')}</div>` : '<p>You have no practice pages yet.</p>'}`,
+      ${sets.length ? `<input class="inp mb-2" id="pl-pp-q" placeholder="Search your practice pages" aria-label="Search your practice pages"><div class="pl-pick" id="pl-pp-list">${sets.map(x => `<label class="tog items-start" data-t="${esc(String(x.title || '').toLowerCase())}"><input type="checkbox" class="pl-pp-c" value="${esc(x.sid)}"${have.includes(x.sid) ? ' checked' : ''}><span><b>${esc(x.title || 'Practice page')}</b><div class="help">${(x.ids || []).length} problem${(x.ids || []).length === 1 ? '' : 's'}${x.assign ? ', assignment with a work report' : x.mode === 'set' ? ', practice set' : ''}${x.made ? `, made ${day(x.updated || x.made)}` : ''}</div></span></label>`).join('')}</div>` : '<p>You have no practice pages yet.</p>'}`,
     actions:[{label:'Make a new practice page…', value:'__new', kind:sets.length ? '' : 'primary'}, {label:'Cancel', value:null}].concat(sets.length ? [{label:'Use these', kind:'primary', run:root => $$('.pl-pp-c', root).filter(x => x.checked).map(x => x.value)}] : []),
     onOpen:root => { const q = $('#pl-pp-q', root); if (q) q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); $$('#pl-pp-list > label', root).forEach(l => { l.hidden = !!v && !l.dataset.t.includes(v); }); }); }});
   if (!r) return;
@@ -25415,7 +25415,7 @@ async function plPracOpen(s, f, i){
   const drop = () => plPracSet(b, s, f, plPracOf(b.days[s], f).filter((_, j) => j !== i));
   if (!rec){ if (await confirmBox(`“${t}” was deleted`, 'This practice page is no longer in your practice pages. Take it off this day?', 'Take it off')) drop(); return; }
   const link = rec.link || '';
-  const r = await modal({title:t, body:`<p class="help mt-0">${(rec.ids || []).length} problem${(rec.ids || []).length === 1 ? '' : 's'}${rec.assign ? ', an assignment with a certificate' : rec.mode === 'set' ? ', a practice set' : ''}.</p>
+  const r = await modal({title:t, body:`<p class="help mt-0">${(rec.ids || []).length} problem${(rec.ids || []).length === 1 ? '' : 's'}${rec.assign ? ', an assignment with a work report' : rec.mode === 'set' ? ', a practice set' : ''}.</p>
       ${link ? `<textarea class="inp mono" readonly rows="3" style="font-size:12px" aria-label="Link">${esc(link)}</textarea>` : '<p class="m-0">EZA Physics doesn’t have this page’s link yet. Choose <b>Edit the practice page</b> and make it again. The link stays here after that.</p>'}`,
     actions:[{label:'Take it off this day', value:'drop'}, {label:'Edit the practice page', value:'edit'}].concat(link ? [{label:'Try it', value:'try'}, {label:'Copy link', kind:'primary', value:'copy'}] : [{label:'Close', kind:'primary', value:null}])});
   if (r === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
@@ -27448,6 +27448,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Work reports replace certificates', x:'Students start practice pages and the study hub without typing a name or period, and nothing about them is sent anywhere. When they finish an assignment, they type their name and print a work report (or save it as a PDF) for Google Classroom: each problem with their own numbers, their answer and how it went, plus a report code. Check it with Check a work report (Practice page) or Paste report codes (Data → Student site). Two reports made from the same student’s work are flagged as “Same work”. Ratings and mistake reports still work, with no names.'},
   {d:'2026-12-07', t:'Whole-unit standards and files follow the unit', x:'Lesson plans: standards and files set for a whole unit show on every day of that unit, even when the unit’s name is spelled a little differently on some days (“Work and Energy” and “Work & Energy” are one unit).'},
   {d:'2026-12-06', t:'Make practice from a day’s unit and topic', x:'Lesson plans: Make practice (under Resources and Homework) picks practice problems from your question bank for the day’s unit and topic, at your course’s level. Set how many and how hard, uncheck any you don’t want, and it makes a practice page and puts it on the day. Test-only questions are never used. The Topic list is the same one you tag questions with, and a topic you type in a plan joins it.'},
   {d:'2026-12-06', t:'Pick the unit and topic from a list', x:'Lesson plans: Unit and Topic are dropdowns in the week and the daily plan. Units come from your courses and the units you’ve used; topics come from the chosen unit’s topics. Pick “Type a new unit…” or “Type a new topic…” to add your own.'},
@@ -27546,12 +27547,54 @@ Object.assign(ACT, {'idea-open':() => ideaDialog()});
 /* ---------- Student practice page: self-checking, new versions, worked example, mastery ---------- */
 /*STUDENT-START*/ // build.py copies each STUDENT-START..STUDENT-END piece of this file (in order) into the light student page, student.html
 /*PRAC-HELPERS-START*/
-// Verification code printed on a completion certificate. The teacher's copy of PhysGen recomputes it to check a certificate.
+// Verification code (work reports, older certificates and completion codes). The teacher's copy of EZA Physics recomputes it to check one.
 function pgCertCode(id, key, name, day, extra){
   const t = `${id}|${key || ''}|${String(name).toLowerCase().replace(/[^a-z0-9]/g, '')}|${day}` + (extra ? '|' + extra : '');
   let h1 = 2166136261, h2 = 5381; for (let i = 0; i < t.length; i++){ const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 33) ^ c) | 0; }
   const s = ((h1 >>> 0).toString(36) + (h2 >>> 0).toString(36)).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[O0]/g, '8').replace(/[I1L]/g, '7').padEnd(8, 'X');
   return s.slice(0, 4) + '-' + s.slice(4, 8);
+}
+/* ---------- Work reports: what a student did on an assignment, printed and turned in (nothing is sent anywhere) ----------
+   The report ID (4 characters) is made once per student's progress and travels with it, so two reports with the same ID come
+   from one student's work moved to another device. The code is ID-AAAA-BBBB: AAAA checks the set, name, day and ID; BBBB also
+   checks the extra marks (skips and copied numbers, or the hub's period and late mark). The teacher's copy recomputes both. */
+function pgWid(){
+  const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = new Uint32Array(4);
+  try { crypto.getRandomValues(r); } catch { for (let i = 0; i < 4; i++) r[i] = Math.floor(Math.random() * 4294967296); }
+  return [...r].map(x => abc[x % abc.length]).join('');
+}
+function pgRptCode(id, key, name, day, wid, extra){
+  const h = x => pgCertCode(id, key, name, day, x).replace('-', '').slice(0, 4);
+  return wid + '-' + h('w' + wid) + '-' + h('w' + wid + '|' + (extra || ''));
+}
+// one finished problem, as the report shows its result
+function pgRptResult(w){
+  const n = +w.n || 0, how = w.v === 'f' ? 'Right on the first try' : w.v === 'r' ? `Right after ${n} ${n === 1 ? 'try' : 'tries'}` : w.v === 's' ? (n ? `Answer shown after ${n} ${n === 1 ? 'try' : 'tries'}` : 'Answer shown') : 'Skipped';
+  const help = [w.h ? `help step ${w.h}` : '', w.x ? 'worked example' : ''].filter(Boolean);
+  return how + (help.length && w.v !== 'k' ? ` (used ${help.join(' and ')})` : '');
+}
+// The report as HTML, for the screen and for printing (black and white, letter paper). o: {title, course, name, finished, due, stats:[...], code, rows:[work entries], note}
+const PG_RPT_CSS = `.wr{font:14px/1.45 Helvetica,Arial,sans-serif;color:#111;background:#fff;text-align:left}.wr h1{font-size:21px;margin:0 0 2px}.wr .wr-k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#555;margin:0}
+.wr .wr-top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:10px;flex-wrap:wrap}.wr .wr-who{font-size:18px;font-weight:700;margin:6px 0 0}
+.wr .wr-code{border:2px solid #111;border-radius:8px;padding:6px 12px;text-align:center;min-width:170px}.wr .wr-code b{display:block;font:700 20px Menlo,Consolas,monospace;letter-spacing:.04em}
+.wr .wr-stats{margin:0 0 10px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px}.wr table{width:100%;border-collapse:collapse;font-size:13px}.wr th,.wr td{border:1px solid #999;padding:5px 7px;vertical-align:top;text-align:left}
+.wr thead th{background:#eee;font-size:12px}.wr tr{break-inside:avoid}.wr .wr-p{color:#222}.wr .wr-t{font-weight:700;display:block}.wr .wr-ans{word-break:break-word}.wr .wr-note{font-size:11.5px;color:#444;margin:10px 0 0}
+.wr .wr-none{color:#666;font-style:italic}`;
+function pgRptBody(o){
+  const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+  const rows = (o.rows || []).map((w, i) => `<tr><td>${i + 1}</td><td class="wr-p"><span class="wr-t">${e(w.t || 'Problem')}${w.tp ? ` <span style="font-weight:400;color:#555">· ${e(w.tp)}</span>` : ''}</span>${e(w.p || '')}</td><td class="wr-ans">${w.a ? e(w.a) : '<span class="wr-none">none</span>'}</td><td>${e(pgRptResult(w))}</td></tr>`).join('');
+  return `<div class="wr"><div class="wr-top"><div><p class="wr-k">Work report${o.course ? ' · ' + e(o.course) : ''}</p><h1>${e(o.title || 'Practice')}</h1><p class="wr-who">${e(o.name || '')}</p><p style="margin:2px 0 0">${e(o.finished || '')}${o.due ? ' · ' + e(o.due) : ''}</p></div>
+    <div class="wr-code"><span class="wr-k">Report code</span><b>${e(o.code || '')}</b></div></div>
+    <ul class="wr-stats">${(o.stats || []).map(s => `<li>${e(s)}</li>`).join('')}</ul>
+    ${rows ? `<table><thead><tr><th scope="col" style="width:28px">#</th><th scope="col">Problem, with this student’s numbers</th><th scope="col" style="width:22%">Answer entered</th><th scope="col" style="width:20%">Result</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="wr-none">No problems are listed on this report.</p>'}
+    <p class="wr-note">${e(o.note || 'Every student gets different numbers. The teacher checks the name and report code in EZA Physics. Nothing from this page was sent anywhere: it was made on the student’s device.')}</p></div>`;
+}
+// Print the report from a hidden frame (no pop-up to allow). Chrome's print dialog also saves it as a PDF.
+function pgRptPrint(o){
+  const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  const d = f.contentDocument; d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${String(o.file || 'Work report').replace(/[<>&]/g, '')}</title><style>@page{size:letter;margin:0.5in}body{margin:0}${PG_RPT_CSS}</style></head><body>${pgRptBody(o)}</body></html>`); d.close();
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch {} setTimeout(() => f.remove(), 60000); }, 150);
 }
 // The numbers (and words) in one version of a problem, as plain text. A mistake report carries them, so the teacher sees what the student saw.
 function pgFlagNums(it){ return ((it && it.vars) || []).map(v => `${v.name} = ${v.word !== undefined ? v.word : fmtNum(v.value, v.d, true) + (v.unit ? (v.unit === '°' ? '' : ' ') + v.unit : '')}`).join(', '); }
@@ -28004,7 +28047,7 @@ function practiceRun(data, root, hooks){
   const topics = [...new Set(items.map(q => q.topic || 'General'))];
   let st; try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { st = {}; }
   // progress is signed so that editing it (in the browser or in a progress code) is caught
-  const sigOf = o => pgCertCode(data.id, (data.assign && data.assign.key) || 'p', JSON.stringify([o.name || '', o.solved || 0, o.first || 0, o.skips || 0, o.flags || 0, o.completedAt || '', o.code || '', Object.keys(o.topics || {}).sort().map(t => [t, !!o.topics[t].done, o.topics[t].streak || 0])]) + (o.ps && Object.keys(o.ps).length ? '|' + JSON.stringify(Object.keys(o.ps).sort().map(k => [k, o.ps[k]])) : ''), 0);
+  const sigOf = o => pgCertCode(data.id, (data.assign && data.assign.key) || 'p', JSON.stringify([o.name || '', o.solved || 0, o.first || 0, o.skips || 0, o.flags || 0, o.completedAt || '', o.code || '', Object.keys(o.topics || {}).sort().map(t => [t, !!o.topics[t].done, o.topics[t].streak || 0])]) + (o.ps && Object.keys(o.ps).length ? '|' + JSON.stringify(Object.keys(o.ps).sort().map(k => [k, o.ps[k]])) : '') + (o.wid ? '|w' + o.wid : '') + (Array.isArray(o.wk) && o.wk.length ? '|' + JSON.stringify(o.wk) : ''), 0);
   const MAXK = 'physgen-practice-max-' + data.id;
   const sticky = () => { try { return JSON.parse(localStorage.getItem(MAXK) || '{}'); } catch { return {}; } };
   let tampered = false;
@@ -28012,6 +28055,8 @@ function practiceRun(data, root, hooks){
   { const m = sticky(); st.skips = Math.max(st.skips || 0, m.s || 0); st.flags = Math.max(st.flags || 0, m.f || 0); }
   if (tampered){ st.sig = sigOf(st); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
   if (HUB.name) st.name = String(HUB.name).slice(0, 60); if (HUB.per) st.per = String(HUB.per).slice(0, 24);
+  // the report ID: made once, and moved with the progress (see pgWid)
+  if (!/^[A-Z2-9]{4}$/.test(st.wid || '')) st.wid = pgWid();
   st.topics = st.topics || {}; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; });
   const A = data.assign || null;
   // How the set runs. Old links keep "right in a row" mastery; new ones show progress instead.
@@ -28026,7 +28071,22 @@ function practiceRun(data, root, hooks){
     const lad = cur && cur.q === q && ldOK(cur.inst) && v !== 'k' ? (cur.ldMax || 0) : null; if (lad != null) ldRecord(q, v, lad);
     const here = !!cur && cur.q === q, guess = here && (v === 'r' || v === 's') ? mkGuess() : '';
     if (here && (v === 'r' || v === 's') && typeof HUB.mistake === 'function' && !G()) cur.mkAsk = {g:guess, k:guess, done:false};
+    if (here && !G()) try { wkLog(q, v); } catch {}
     if (typeof HUB.attempt === 'function') try { HUB.attempt(Object.assign({id:q.id, v, sure:here ? cur.sure || '' : '', tries:here ? cur.tries || 0 : 0, btn:!!(here && cur.btnShow)}, lad != null ? {l:lad} : {}, here ? {h:numKey(cur.inst)} : {}, v === 'r' || v === 's' ? {mk:guess} : {})); } catch {} }
+  // The work report's list: each finished problem with the student's own numbers, the answer they entered and how it went
+  function wkLog(q, v){
+    const c = cur, it = c.inst; let p = '';
+    const ch = {};   // choice letter → its text
+    try { const d = document.createElement('div'); d.innerHTML = questionHTML(it, cfg, 'exam');
+      d.querySelectorAll('.q-num, figure, svg, canvas, img, style, script, .wbox-grid, .katex-mathml, [aria-hidden="true"], [hidden]').forEach(x => x.remove());
+      d.querySelectorAll('.bubble').forEach(x => { const t = x.textContent.trim(), li = x.parentElement; x.textContent = t + ') '; if (li) ch[t] = li.textContent.replace(/\s+/g, ' ').trim().slice(t.length + 2); });
+      d.querySelectorAll('div, p, li, ol, ul, br, table, tr').forEach(x => x.after(document.createTextNode(' ')));
+      p = d.textContent.replace(/\s+/g, ' ').trim(); } catch {}
+    let a = v === 'k' ? '' : flagAnswer(); if (/^[A-Z](, [A-Z])*$/.test(a) && a.split(', ').every(x => ch[x])) a = a.split(', ').map(x => x + ') ' + ch[x]).join('; ');
+    const W = Array.isArray(st.wk) ? st.wk : (st.wk = []);
+    W.push({q:String(q.id), t:String(q.title || '').slice(0, 90), tp:String(q.topic || '').slice(0, 60), p:p.slice(0, 500), a:a.slice(0, 200), v, n:c.tries || 0, h:c.ldMax || 0, x:c.example ? 1 : 0, d:Date.now()});
+    if (W.length > 60) st.wk = W.slice(-60);
+  }
   // Learning from mistakes: after a miss (or a right answer that needed help), the student names the kind of mistake in one tap.
   // The page picks the likely one when it can tell from what it already noticed (the slip notes, numbers from a copied problem, help before any try).
   function slipNote(t){ const k = mkSlipKind(t); if (k && cur){ cur.slips = cur.slips || {}; cur.slips[k] = 1; } }
@@ -28057,10 +28117,11 @@ function practiceRun(data, root, hooks){
   const RT = typeof data.rt === 'string' && /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(data.rt) ? data.rt : '';
   const RK = 'physgen-rates', RQ = 'physgen-rate-q', DK = 'physgen-dev', RATE_OK = !!RT && data.rate !== false;
   // Live progress: the teacher sees each student's progress as they work, so the page asks for a name first
-  const LIVE = !!RT && !!data.live;
+  // Student pages send no student data, so live progress is off (an older link's setting is ignored) and no page asks for a name to start
+  const LIVE = false;
   // Class periods: when the teacher lists theirs, each student picks one, so Data → Progress can show one period at a time
   const PERS = LIVE && Array.isArray(data.per) ? [...new Set(data.per.map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 20) : [], perLabel = x => /^\d{1,2}[A-Za-z]?$/.test(x) ? 'Period ' + x : x;
-  const NONAME = () => (!!A || LIVE) && (!st.name || PERS.length > 0 && !PERS.includes(st.per));
+  const NONAME = () => false;
   // the period rides along at the end of the name, so the teacher's sheet needs no new column
   const liveName = () => { const t = PERS.length && PERS.includes(st.per) ? ` [${perLabel(st.per)}]` : ''; return String(st.name || '').slice(0, 60 - t.length) + t; };
   let liveAt = 0, liveSig = '', liveT = 0, sheetOK = 0;
@@ -28171,8 +28232,7 @@ function practiceRun(data, root, hooks){
         <label class="pr-fopt"><input type="radio" name="pr-fw" value="problem"><span><b>In the problem</b><span class="pr-sm">The wording, the numbers or the diagram</span></span></label>
         <label class="pr-fopt"><input type="radio" name="pr-fw" value="solution"><span><b>In the answer or the solution</b><span class="pr-sm">The answer it checks against, the steps or the explanation</span></span></label></fieldset>
       <label class="pr-fl" for="pr-fnote"><span><b>What looks wrong?</b> <span class="pr-sm">(optional)</span></span><textarea class="pr-in pr-ta pr-fnote" id="pr-fnote" rows="3" maxlength="500" placeholder="For example: it says the box slides up the ramp, but the picture shows it sliding down"></textarea></label>
-      <label class="pr-fl" for="pr-fname"><span><b>Your name</b> <span class="pr-sm">(optional)</span></span><input class="pr-in pr-fname" id="pr-fname" maxlength="60" autocomplete="name" value="${esc(st.name || '')}"></label>
-      <p class="pr-sm m0">Your teacher also sees the numbers you got and the answer you entered.</p>
+      <p class="pr-sm m0">Your teacher also sees the numbers you got and the answer you entered, but not your name.</p>
       <p class="pr-warn m0 pr-ferr" role="alert"></p>
       <div class="pr-acts"><button class="pr-btn pr-go" type="submit">${RT ? 'Send to my teacher' : 'Next'}</button><button class="pr-btn" type="button" data-fx="close">Cancel</button></div></form>`;
     document.body.appendChild(FL); root.inert = true; document.documentElement.classList.add('pr-lock');
@@ -28192,7 +28252,7 @@ function practiceRun(data, root, hooks){
     FL.querySelector('form').addEventListener('submit', async e => { e.preventDefault(); if (busy) return;
       const fm = e.target, w = (fm.querySelector('[name=pr-fw]:checked') || {}).value, err = fm.querySelector('.pr-ferr');
       if (!w){ err.textContent = 'Pick where the mistake is: in the problem, or in the answer or solution.'; fm.querySelector('[name=pr-fw]').focus(); return; }
-      const r = {id:Math.random().toString(36).slice(2, 10), u:RT, ti:String(data.title || '').slice(0, 120), q:String(c.q.id), t:String(c.q.title || '').slice(0, 120), w, n:fm.querySelector('.pr-fnote').value.trim().slice(0, 500), x:pgFlagNums(c.inst).slice(0, 400), a:ans.slice(0, 300), o:how, nm:fm.querySelector('.pr-fname').value.trim().replace(/\s+/g, ' ').slice(0, 60), v:ver};
+      const r = {id:Math.random().toString(36).slice(2, 10), u:RT, ti:String(data.title || '').slice(0, 120), q:String(c.q.id), t:String(c.q.title || '').slice(0, 120), w, n:fm.querySelector('.pr-fnote').value.trim().slice(0, 500), x:pgFlagNums(c.inst).slice(0, 400), a:ans.slice(0, 300), o:how, nm:'', v:ver};
       busy = true; const sb = fm.querySelector('[type=submit]'); sb.disabled = true; if (RT) sb.textContent = 'Sending…';
       const v = RT ? await sheetVersion() : 0;
       if (!FL) return;
@@ -28205,41 +28265,25 @@ function practiceRun(data, root, hooks){
   const tick = setInterval(() => { if (!root.isConnected){ clearInterval(tick); return; } if (!document.hidden && Date.now() - lastAct < 120000 && !st.completedAt){ st.time = (st.time || 0) + 10000; save(); } }, 10000);
   function complete(){
     if (!A || st.completedAt || goalDone() < goalN()) return false;
-    st.completedAt = new Date().toISOString(); st.certX = O.v >= 2 ? `s${st.skips || 0}f${st.flags || 0}` : ''; st.code = pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt)) + (st.certX ? '-' + pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt), st.certX).replace('-', '').slice(0, 4) : ''); save(); view = 'cert'; return true;
+    st.completedAt = new Date().toISOString(); st.certX = O.v >= 2 ? `s${st.skips || 0}f${st.flags || 0}` : ''; st.code = st.name ? rptCode() : ''; save(); view = 'cert'; return true;
   }
+  // the report code, from the name the student types for the report (it stays on this device)
+  const rptCode = () => pgRptCode(data.id, A.key, st.name || '', dayNum(st.completedAt), st.wid, st.certX || '');
   function certStats(){
     const tp = topics.filter(t => st.topics[t].done).length, pct = st.solved ? Math.round(st.first / st.solved * 100) : 0;
     return [`${st.solved} problem${st.solved === 1 ? '' : 's'} solved`, `${pct}% right on the first try`, ALL ? `all ${items.length} problems solved` : MAST && (A && A.goal !== 'count' || tp) ? `${tp} of ${topics.length} topic${topics.length === 1 ? '' : 's'} mastered` : '', `${mins()} minute${mins() === 1 ? '' : 's'} of practice`, O.v >= 2 ? `${st.skips || 0} skipped` : '', O.v >= 2 && st.flags ? `${st.flags} answer${st.flags === 1 ? '' : 's'} matched copied numbers` : ''].filter(Boolean);
   }
-  function certPNG(){
-    const W = 1650, H = 1275, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-    const acc = '#0b57d0', ink = '#1d1d1f', mut = '#5f6368';
-    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
-    const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#eef4ff'); g.addColorStop(1, '#f7f0ff'); c.fillStyle = g; c.fillRect(40, 40, W - 80, H - 80);
-    c.strokeStyle = acc; c.lineWidth = 6; c.strokeRect(70, 70, W - 140, H - 140); c.lineWidth = 1.5; c.strokeRect(90, 90, W - 180, H - 180);
-    c.textAlign = 'center'; const T = (txt, y, font, col) => { c.font = font; c.fillStyle = col; c.fillText(txt, W / 2, y); };
-    const fit = (txt, max, size, fam, weight = '') => { let s = size; do { c.font = `${weight} ${s}px ${fam}`; s -= 2; } while (c.measureText(txt).width > max && s > 20); return c.font; };
-    T('CERTIFICATE OF COMPLETION', 230, '600 40px Helvetica, Arial, sans-serif', acc);
-    T('This certifies that', 330, 'italic 36px Georgia, serif', mut);
-    const nm = st.name || 'Student'; T(nm, 450, fit(nm, W - 360, 104, 'Georgia, serif', 'bold'), ink);
-    c.strokeStyle = '#c7cdd8'; c.lineWidth = 2; c.beginPath(); c.moveTo(W / 2 - 420, 485); c.lineTo(W / 2 + 420, 485); c.stroke();
-    T('completed the assignment', 560, 'italic 36px Georgia, serif', mut);
-    const ti = data.title || 'Practice'; T(ti, 650, fit(ti, W - 360, 60, 'Helvetica, Arial, sans-serif', '600'), ink);
-    if (A && ownCourse(A.course)) T(ownCourse(A.course), 710, '32px Helvetica, Arial, sans-serif', mut);
-    T(certStats().join('  ·  '), 800, fit(certStats().join('  ·  '), W - 300, 32, 'Helvetica, Arial, sans-serif'), ink);
-    T('Completed ' + fmtWhen(st.completedAt), 870, '30px Helvetica, Arial, sans-serif', ink);
-    if (A && A.due) T(late() ? `Turned in after the due date (${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {month:'long', day:'numeric'})})` : `On time · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {month:'long', day:'numeric'})}`, 918, '26px Helvetica, Arial, sans-serif', late() ? '#b3261e' : '#137333');
-    c.fillStyle = '#fff'; c.strokeStyle = acc; c.lineWidth = 2; const bx = W / 2 - 260, by = 990; c.beginPath(); c.roundRect ? c.roundRect(bx, by, 520, 110, 18) : c.rect(bx, by, 520, 110); c.fill(); c.stroke();
-    T('VERIFICATION CODE', by + 40, '600 22px Helvetica, Arial, sans-serif', mut); T(st.code || '', by + 88, 'bold 44px Menlo, Consolas, monospace', acc);
-    T('Made with EZA Physics', H - 125, '22px Helvetica, Arial, sans-serif', mut);
-    return cv;
-  }
-  function dl(name, blob){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+  const shortDay = d => new Date(d + 'T12:00').toLocaleDateString(undefined, {month:'long', day:'numeric'});
+  const rptData = () => ({title:data.title || 'Practice', course:A && ownCourse(A.course) || '', name:st.name || '', finished:'Finished ' + fmtWhen(st.completedAt), due:A && A.due ? (late() ? `after the due date (${shortDay(A.due)})` : `on time, due ${shortDay(A.due)}`) : '', stats:certStats(), code:st.code || '', rows:Array.isArray(st.wk) ? st.wk : [],
+    file:`Work report - ${(data.title || 'Practice').replace(/[^\w\- ]+/g, '')} - ${(st.name || 'Student').replace(/[^\w\- ]+/g, '')}`});
   function certHTML(){
-    return `<main class="pr-card pr-cert-card"><div class="pr-confetti" aria-hidden="true">🎉</div><h2 class="pr-cert-h">Assignment complete!</h2><p class="pr-cert-p">Nice work, ${esc(st.name || '')}. Save your certificate and turn it in on Google Classroom.</p>
-      <div class="pr-cert-img"><img alt="Certificate of completion for ${esc(st.name || '')}" src="${certPNG().toDataURL('image/png')}"></div>
-      <div class="pr-acts pr-center"><button class="pr-btn pr-go" data-a="dlcert">Save certificate (picture)</button><button class="pr-btn" data-a="printcert">Print or save as PDF</button><button class="pr-btn" data-a="keep">Keep practicing</button></div>
-      <ol class="pr-steps"><li>Click <b>Save certificate</b>. It downloads as a picture.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b> › <b>File</b>, and pick the picture.</li><li>Click <b>Turn in</b>.</li></ol></main>`;
+    // the name goes only on the printed report; once the report has a code, the name can't change
+    if (!st.name || !st.code) return `<main class="pr-card pr-cert-card"><div class="pr-confetti" aria-hidden="true">🎉</div><h2 class="pr-cert-h">Assignment complete!</h2>
+      <form class="pr-name" data-f="rptname"><label for="pr-rn"><b>Your name for your work report</b> <span class="pr-sm">First and last name, as in Google Classroom. It is printed on the report and stays on this device. Check the spelling: it can’t be changed later.</span></label><input class="pr-in" id="pr-rn" autocomplete="name" required maxlength="60" placeholder="First and last name" value="${esc(st.name || '')}"><p class="pr-warn m0" id="pr-rnerr" role="alert"></p><button class="pr-btn pr-go" type="submit">Make my work report</button></form></main>`;
+    return `<main class="pr-card pr-cert-card"><h2 class="pr-cert-h">Assignment complete!</h2><p class="pr-cert-p">Nice work, ${esc(st.name)}. Print your work report or save it as a PDF, and turn it in on Google Classroom.</p>
+      <div class="pr-acts pr-center"><button class="pr-btn pr-go" data-a="printcert">Print or save as PDF</button><button class="pr-btn" data-a="keep">Keep practicing</button></div>
+      <ol class="pr-steps"><li>Click <b>Print or save as PDF</b>. To get a file, pick <b>Save as PDF</b> as the printer.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b> › <b>File</b>, and pick the PDF.</li><li>Click <b>Turn in</b>.</li></ol>
+      <div class="pr-rpt">${pgRptBody(rptData())}</div></main>`;
   }
   const save = () => { try { st.sig = sigOf(st); localStorage.setItem(KEY, JSON.stringify(st)); const m = sticky(); localStorage.setItem(MAXK, JSON.stringify({s:Math.max(m.s || 0, st.skips || 0), f:Math.max(m.f || 0, st.flags || 0)})); } catch {} if (LIVE) try { liveSend(); } catch {} };
   const cfg = {g:data.g, courseLevel:data.level || '', boxes:[], vis:{}, layout:{}, preview:Object.assign({font:'Crimson Pro', accent:'cobalt'}, data.preview || {}, {scale:100, contrast:false})};
@@ -28825,7 +28869,7 @@ function practiceRun(data, root, hooks){
   function header(){
     const done = SET ? workedN() : goalDone(), N = SET ? items.length : goalN(), grp = G(), gs = grp ? Object.values(gRec().marks).filter(x => x === 'ok').length : 0;
     const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${PTS ? `<b>${score()} points</b>` : `${firstN()} right on the first try`}${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
-    return `<header class="pr-head">${typeof HUB.back === 'function' ? `<div><button type="button" class="pr-btn pr-hubback" data-a="hub">← ${esc(HUB.backLabel || 'Back')}</button></div>` : ''}<div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && ownCourse(A.course) ? `<div class="pr-sm">${esc(ownCourse(A.course))}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
+    return `<header class="pr-head">${typeof HUB.back === 'function' ? `<div><button type="button" class="pr-btn pr-hubback" data-a="hub">← ${esc(HUB.backLabel || 'Back')}</button></div>` : ''}<div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && ownCourse(A.course) ? `<div class="pr-sm">${esc(ownCourse(A.course))}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View my work report</button>' : ''}</div>`}</div>
       ${GROUP_OK && view !== 'cert' && !NONAME() ? `<div class="pr-mode" role="group" aria-label="How are you studying?">${HUB.group ? '' : `<button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>`}${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
       ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK || typeof HUB.back === 'function' && (topics.length < 2 || HUB.noChips) ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
@@ -29011,6 +29055,7 @@ function practiceRun(data, root, hooks){
     if (e.target.dataset.f === 'ld'){ ldCheck(+e.target.dataset.r); return; }
     if (e.target.dataset.f === 'group'){ const raw = $('#pr-gc').value.trim().toUpperCase().replace(/\s+/g, ' '), c = gNorm(raw); if (c.length < 3){ $('#pr-gerr').textContent = 'Use at least 3 letters or numbers, the same ones everyone in your group types.'; $('#pr-gc').focus(); return; } const sz = $('#pr-gsz') ? +$('#pr-gsz').value : 3, me = $('#pr-gme') ? +$('#pr-gme').value : 0; if (me > sz){ $('#pr-gerr').textContent = `Pick person 1 to ${sz}, or “We share this device”.`; $('#pr-gme').focus(); return; }
       st.gcode = c; st.gshow = raw.slice(0, 24); st.gsz = sz; st.gme = me; st.mode = 'group'; save(); gOpen(gRec().k); return; }
+    if (e.target.dataset.f === 'rptname'){ if (!A || !st.completedAt || st.code) return; const v = $('#pr-rn').value.trim().replace(/\s+/g, ' ').slice(0, 60), er = $('#pr-rnerr'); if (v.length < 2 || !/[A-Za-z]/.test(v)){ if (er) er.textContent = 'Type your first and last name.'; $('#pr-rn').focus(); return; } st.name = v; st.code = rptCode(); save(); render(); window.scrollTo(0, 0); return; }
     if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '), pe = $('#pr-per'); if (v.length < 2) return; if (pe && !PERS.includes(pe.value)){ pe.focus(); return; } st.name = v; if (pe) st.per = pe.value; st.started = st.started || new Date().toISOString(); save();
       // one press starts work: go straight to the first problem (or the open one) instead of a second start screen
       if (view || cur || GROUP_OK && st.mode === 'group' || !items.length) render(); else { next(false); if (!cur) render(); } return; }
@@ -29057,8 +29102,7 @@ function practiceRun(data, root, hooks){
     else if (a === 'saok' || a === 'sano'){ shortDone(a === 'saok'); }
     else if (a === 'cert'){ view = 'cert'; render(); window.scrollTo(0, 0); }
     else if (a === 'keep'){ view = ''; next(false); }
-    else if (a === 'dlcert'){ certPNG().toBlob(bl => dl(`Certificate - ${(data.title || 'Practice').replace(/[^\w\- ]+/g, '')} - ${(st.name || 'Student').replace(/[^\w\- ]+/g, '')}.png`, bl), 'image/png'); }
-    else if (a === 'printcert'){ const w = window.open('', '_blank'); if (!w){ alert('Allow pop-ups to print, or use Save certificate instead.'); return; } w.document.write(`<title>Certificate</title><style>@page{size:letter landscape;margin:0}body{margin:0}img{width:100%;display:block}</style><img src="${certPNG().toDataURL('image/png')}" onload="setTimeout(()=>print(),200)">`); w.document.close(); }
+    else if (a === 'printcert'){ if (st.code) pgRptPrint(rptData()); }
     else if (a === 'savecode'){ const code = btoa(unescape(encodeURIComponent(JSON.stringify({id:data.id, st})))); const box = document.createElement('div'); box.className = 'pr-modal'; box.innerHTML = `<div class="pr-card"><b>Your progress code</b><p class="pr-sm m0">Copy it, then open this same link on the other device and choose <b>Load progress</b>.</p><textarea class="pr-in pr-code" readonly rows="4">${code}</textarea><div class="pr-acts"><button class="pr-btn pr-go" data-x="copy">Copy code</button><button class="pr-btn" data-x="close">Close</button></div></div>`; document.body.appendChild(box); const ta = box.querySelector('textarea'); ta.select();
       box.addEventListener('click', async ev => { const x = ev.target.dataset.x; if (x === 'copy'){ try { await navigator.clipboard.writeText(code); ev.target.textContent = 'Copied'; } catch { ta.select(); document.execCommand('copy'); ev.target.textContent = 'Copied'; } } if (x === 'close' || ev.target === box) box.remove(); }); }
     else if (a === 'loadcode'){ const code = prompt('Paste your progress code:'); if (!code) return; try { const o = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (o.id !== data.id){ alert('That code is for a different assignment.'); return; } if (!o.st || (o.st.sig && o.st.sig !== sigOf(o.st)) || (!o.st.sig && O.v >= 2)){ alert('That progress code was changed, so it can’t be loaded.'); return; } const sk = Math.max(st.skips || 0, o.st.skips || 0), fl = Math.max(st.flags || 0, o.st.flags || 0); st = o.st; st.skips = sk; st.flags = fl; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; }); save(); cur = null; view = st.completedAt ? 'cert' : ''; render(); } catch { alert('That code didn’t work. Copy the whole code and try again.'); } }
@@ -29161,7 +29205,8 @@ function classRun(m, root){
   if (FO) FO.items.forEach(q => { if (q && q.id && !items.some(x => x && x.id === q.id)) items.push(q); });
   const foIds = () => FO && !FO.x ? new Set(FO.p.map(x => x.id).concat(...FO.t.map(t => t.ids))) : new Set();
   const RT = typeof m.rt === 'string' && /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(m.rt) ? m.rt : '';
-  const REP = !PV && !!m.rep && !!RT;
+  // Nothing about a student leaves the device: an older link's reporting setting (m.rep) is ignored
+  const REP = false;
   const PERS = (Array.isArray(m.pp) ? m.pp : []).map(x => String(x).trim().slice(0, 24)).filter(Boolean).slice(0, 20);
   const perLabel = x => /^\d{1,2}[A-Za-z]?$/.test(x) ? 'Period ' + x : x;
   const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -29174,7 +29219,8 @@ function classRun(m, root){
   const tByCode = c => allT.find(t => t.code === c);
   // ---- Assigned sets (m.as): [[id, name, due (or {period: due}), goal (0: finish every question, N: N right on the first try), [items], key]] ----
   const AS = (Array.isArray(m.as) ? m.as : []).map(a => Array.isArray(a) ? {id:String(a[0] || '').replace(/\W/g, '').slice(0, 12), name:String(a[1] || 'Assigned set').slice(0, 80), due:a[2] && typeof a[2] === 'object' ? a[2] : String(a[2] || ''), goal:Math.max(0, Math.min(50, Math.round(+a[3] || 0))), qs:(Array.isArray(a[4]) ? a[4] : []).map(i => items[i]).filter(Boolean), key:String(a[5] || '')} : null).filter(a => a && a.id && a.qs.length);
-  const asDueS = (a, per) => typeof a.due === 'object' ? (PV ? Object.values(a.due).sort()[0] : a.due[per || H.per]) : a.due;
+  // a set with a due date per period: the student's period's date, or the earliest one when they haven't picked a period
+  const asDueS = (a, per) => typeof a.due === 'object' ? (PV || !(per || H.per) || !PERS.includes(per || H.per) ? Object.values(a.due).filter(Boolean).sort()[0] : a.due[per || H.per]) : a.due;
   const asDue = (a, per) => { const v = asDueS(a, per), t = v ? new Date(v) : null; return t && !isNaN(t) ? t : null; };
   const myAs = () => AS.filter(a => asDue(a));
   const topicOfQ = id => (openT().find(t => t.qs.some(q => q.id === id)) || allT.find(t => t.qs.some(q => q.id === id)) || {}).code || '';
@@ -29288,10 +29334,13 @@ function classRun(m, root){
   const winOn = p => { const w = winOf(p); return !!w && now() >= w.a.getTime() && now() <= w.b.getTime(); };
   // Closed when the test window is on for this student's period, or for any period they picked in the last 2 weeks
   // (so changing period doesn't open the hub during their own test)
-  const closedPer = () => [H.per].concat(H.perLog.filter(x => now() - x.d < 14 * DAY).map(x => x.p)).find(p => p && PERS.includes(p) && winOn(p)) || '';
+  // (with no period picked, while any period's test window is on)
+  const closedPer = () => !PV && PERS.length && !PERS.includes(H.per) ? PERS.find(winOn) || '' : [H.per].concat(H.perLog.filter(x => now() - x.d < 14 * DAY).map(x => x.p)).find(p => p && PERS.includes(p) && winOn(p)) || '';
   const closedNow = () => !!closedPer();
   let view = 'hub', sub = null;
-  const needFirst = () => !PV && (PERS.length > 0 && !PERS.includes(H.per) || REP && !H.name);
+  // Picking a period is optional (it sets due dates and test windows). It is asked only when the student opens it.
+  let perAsk = false;
+  const needFirst = () => !PV && perAsk && PERS.length > 0;
   // First name and last initial: "maya rodriguez" → "Maya R."
   const nameFix = v => { const w = String(v || '').trim().replace(/\s+/g, ' ').split(' ').filter(Boolean); if (w.length < 2) return ''; const cap = x => x.charAt(0).toUpperCase() + x.slice(1); return cap(w[0].slice(0, 20)) + ' ' + w[w.length - 1].charAt(0).toUpperCase() + '.'; };
   const privacy = () => REP ? 'Your teacher sees your first name, last initial, period and how many problems you have done in each topic. Your answers, warm-ups and study habits stay on this device.' : 'Everything you do here stays on this device. Nothing is sent to your teacher or anyone else.';
@@ -29304,9 +29353,10 @@ function classRun(m, root){
   function firstHTML(){
     return pvBar() + head() + `<main class="pr-card"><form class="pr-name hb-first" data-f="first">
       ${PERS.length ? `<fieldset class="hb-fs"><legend><b>What period are you in?</b></legend><div class="pr-chips">${PERS.map(p => `<button type="button" class="pr-chip" data-per="${esc(p)}" aria-pressed="${H.per === p}">${esc(perLabel(p))}</button>`).join('')}</div></fieldset>` : ''}
+      <p class="pr-sm m0">Your period sets your due dates. It stays on this device.</p>
       ${REP ? `<label for="hb-nm"><b>Your name for your teacher</b> <span class="pr-sm">First name and last initial, like Maya R.</span></label><input class="pr-in" id="hb-nm" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(H.name || '')}">` : ''}
       <p class="pr-warn m0" id="hb-err" role="alert"></p>
-      <div class="pr-acts"><button class="pr-btn pr-go" type="submit">Go to the study hub</button></div>
+      <div class="pr-acts"><button class="pr-btn pr-go" type="submit">Save</button><button class="pr-btn" type="button" data-h="perno">Cancel</button></div>
       <p class="pr-sm m0">${esc(privacy())}</p></form></main>`;
   }
   // ---- The warm-up: 3 questions from open topics, ones seen before first (the longest ago first) ----
@@ -29425,25 +29475,31 @@ function classRun(m, root){
       return `<div class="hb-asr${done ? ' done' : late ? ' late' : ''}" data-a="${esc(a.id)}"><div class="hb-ash"><span class="hb-tn"><b>${esc(a.name)}</b><small>${when}</small></span>${st2}</div>
         <div class="hb-asp">${bar(p.n, p.of)}<span class="pr-sm">${a.goal ? `${p.n} of ${p.of} right on the first try` : `${p.n} of ${p.of} done`}</span></div>
         ${done ? '' : `<p class="pr-sm m0 hb-asn">${asPlan(a, p)}</p>`}
-        <div class="pr-acts">${done ? `<button type="button" class="pr-btn pr-go" data-h="ascert" data-a="${esc(a.id)}" aria-label="Get my completion code for ${esc(a.name)}">Get my completion code</button><button type="button" class="pr-btn" data-h="as" data-a="${esc(a.id)}" aria-label="Keep practicing ${esc(a.name)}">Keep practicing</button>` : `<button type="button" class="pr-btn pr-go" data-h="as" data-a="${esc(a.id)}" aria-label="${p.started ? 'Keep going on' : 'Start'} ${esc(a.name)}">${p.started ? 'Keep going' : 'Start'}</button>`}</div></div>`; };
+        <div class="pr-acts">${done ? `<button type="button" class="pr-btn pr-go" data-h="ascert" data-a="${esc(a.id)}" aria-label="Get my work report for ${esc(a.name)}">Get my work report</button><button type="button" class="pr-btn" data-h="as" data-a="${esc(a.id)}" aria-label="Keep practicing ${esc(a.name)}">Keep practicing</button>` : `<button type="button" class="pr-btn pr-go" data-h="as" data-a="${esc(a.id)}" aria-label="${p.started ? 'Keep going on' : 'Start'} ${esc(a.name)}">${p.started ? 'Keep going' : 'Start'}</button>`}</div></div>`; };
     return `<section class="pr-card hb-as" aria-labelledby="hb-ah"><h2 class="hb-h2" id="hb-ah">Assigned</h2>${L.map(row).join('')}
       <p class="pr-sm m0 hb-why"><b>Plan ahead.</b> Do a few on 2–3 different days before it’s due. Spacing it out helps it stick. ${L.some(x => x.a.goal) ? 'Right on the first try means no answer shown and no help past step 4. Each problem counts once a day.' : ''}</p></section>`;
   }
-  // ---- Completion code: the student pastes it in Google Classroom; the teacher checks it in PhysGen (Check a certificate) ----
+  // ---- Work report: the student prints it (or saves a PDF) and turns it in, and can paste its code in Google Classroom; the teacher checks it in EZA Physics ----
   let asSel = '', asFix = false;
-  // the day is the student's own calendar day, and "|L" marks finished after the due date, so the teacher's check says what the student's page says
-  const asCode = (a, R) => { const p = PERS.length ? R.p || H.per : ''; return pgCertCode('hub-' + ID + '-' + a.id, a.key, R.n || '', dnum(R.d), (p ? 'p' + p : '') + (asLate(a, R.d, R.p) ? '|L' : '')); };
+  // the day is the student's own calendar day, and "|L" marks finished after the due date, so the teacher's check says what the student's page says.
+  // The code is made once and kept (R.c), so it never changes after the student has turned it in.
+  const asCode = (a, R) => { if (R.c) return R.c; const p = PERS.length ? R.p || H.per || '' : '', ex = (p ? 'p' + p : '') + (asLate(a, R.d, R.p) ? '|L' : ''), w = pst('as:' + a.id).wid, id = 'hub-' + ID + '-' + a.id;
+    return /^[A-Z2-9]{4}$/.test(w || '') ? pgRptCode(id, a.key, R.n || '', dnum(R.d), w, ex) : pgCertCode(id, a.key, R.n || '', dnum(R.d), ex); };
+  function asRpt(a, R){
+    const P = pst('as:' + a.id), nm = R.n || H.name || '', pp = PERS.length ? R.p || H.per || '' : '', late = asLate(a, R.d, R.p), mn = Math.max(1, Math.round((+P.time || 0) / 60000)), sv = +P.solved || 0, fs = +P.first || 0;
+    return {title:a.name, course:[m.cn || '', pp ? perLabel(pp) : ''].filter(Boolean).join(' · '), name:nm, finished:'Finished ' + new Date(R.d).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'}), due:asDue(a, R.p) ? (late ? 'after the due date' : 'by the due date') : '',
+      stats:[`${sv} problem${sv === 1 ? '' : 's'} solved`, `${sv ? Math.round(fs / sv * 100) : 0}% right on the first try`, `${+P.skips || 0} skipped`, `${mn} minute${mn === 1 ? '' : 's'} of practice`], code:asCode(a, R), rows:Array.isArray(P.wk) ? P.wk : [], file:`Work report - ${a.name.replace(/[^\w\- ]+/g, '')} - ${nm.replace(/[^\w\- ]+/g, '')}`};
+  }
   function asCertHTML(){
     const a = AS.find(x => x.id === asSel), R = a && H.ac[a.id]; if (!R) return hubHTML();
-    if (asFix || !R.n && !H.name) return pvBar() + head(back()) + `<main class="pr-card"><form class="pr-name" data-f="asname"><h2 class="hb-h2">You finished “${esc(a.name)}”</h2><label for="hb-cn"><b>Your name for the completion code</b> <span class="pr-sm">First name and last initial, like Maya R. It stays on this device.</span></label><input class="pr-in" id="hb-cn" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(asFix ? R.n || H.name || '' : '')}"><p class="pr-warn m0" id="hb-cnerr" role="alert"></p><div class="pr-acts"><button class="pr-btn pr-go" type="submit">Show my code</button></div></form></main>` + foot();
-    const nm = R.n || H.name, code = asCode(a, Object.assign({}, R, {n:nm})), day = new Date(R.d).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'}), late = asLate(a, R.d, R.p);
-    const pp = PERS.length ? R.p || H.per : '', txt = `${nm} finished “${a.name}”${m.cn ? ` (${m.cn}${pp ? ', ' + perLabel(pp) : ''})` : ''} on ${day}${late ? ', after the due date' : ''}. Completion code: ${code}`;
-    return pvBar() + head(back()) + `<main class="pr-card hb-cert"><h2 class="hb-h2">Assignment complete</h2><p class="m0">Nice work, ${esc(nm.replace(/\.$/, ''))}. Turn in this code on Google Classroom. <button type="button" class="pr-link" data-h="asname">Not your name?</button></p>
-      <div class="hb-certbox"><span class="pr-sm">${esc(m.cn || 'Physics')}${pp ? ' · ' + esc(perLabel(pp)) : ''}</span><b class="hb-certn">${esc(a.name)}</b><span>${esc(nm)} · finished ${esc(day)}${late ? ' (after the due date)' : ''}</span><span class="hb-code">Code <b data-code>${esc(code)}</b></span></div>
-      <label class="pr-sm" for="hb-ctxt">What to paste</label><textarea class="pr-in hb-ctxt" id="hb-ctxt" readonly rows="4">${esc(txt)}</textarea>
-      <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="ascopy">Copy for Google Classroom</button><span class="pr-sm" id="hb-cpd" role="status"></span></div>
-      <ol class="pr-steps"><li>Click <b>Copy for Google Classroom</b>.</li><li>In Google Classroom, open the assignment and paste it in a private comment.</li><li>Click <b>Turn in</b>.</li></ol>
-      <p class="pr-sm m0">This counts for finishing, not for a score. Your teacher checks the code in EZA Physics.</p></main>` + foot();
+    if (!R.n) return pvBar() + head(back()) + `<main class="pr-card"><form class="pr-name" data-f="asname"><h2 class="hb-h2">You finished “${esc(a.name)}”</h2><label for="hb-cn"><b>Your name for your work report</b> <span class="pr-sm">First name and last initial, like Maya R. It is printed on the report and stays on this device. Check it: it can’t be changed later.</span></label><input class="pr-in" id="hb-cn" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(H.name || '')}"><p class="pr-warn m0" id="hb-cnerr" role="alert"></p><div class="pr-acts"><button class="pr-btn pr-go" type="submit">Make my work report</button></div></form></main>` + foot();
+    const rd = asRpt(a, R), code = rd.code, pp = PERS.length ? R.p || H.per || '' : '', late = asLate(a, R.d, R.p), day = new Date(R.d).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'});
+    const txt = `${rd.name} finished “${a.name}”${m.cn ? ` (${m.cn}${pp ? ', ' + perLabel(pp) : ''})` : ''} on ${day}${late ? ', after the due date' : ''}. Report code: ${code}`;
+    return pvBar() + head(back()) + `<main class="pr-card hb-cert"><h2 class="hb-h2">Assignment complete</h2><p class="m0">Nice work, ${esc(rd.name.replace(/\.$/, ''))}. Print your work report or save it as a PDF, and turn it in on Google Classroom.</p>
+      <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="asprint">Print or save as PDF</button><button type="button" class="pr-btn" data-h="ascopy">Copy the code for Google Classroom</button><span class="pr-sm" id="hb-cpd" role="status"></span></div>
+      <ol class="pr-steps"><li>Click <b>Print or save as PDF</b>. To get a file, pick <b>Save as PDF</b> as the printer.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b> › <b>File</b>, and pick the PDF. You can also paste the code in a private comment.</li><li>Click <b>Turn in</b>.</li></ol>
+      <label class="pr-sm" for="hb-ctxt">The code to paste</label><textarea class="pr-in hb-ctxt" id="hb-ctxt" readonly rows="3">${esc(txt)}</textarea>
+      <div class="pr-rpt">${pgRptBody(rd)}</div></main>` + foot();
   }
   // ---- "Here's what to work on" (a teacher's study link from a test, a retake or corrections) ----
   function foHTML(){
@@ -29464,7 +29520,7 @@ function classRun(m, root){
     const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     const groups = units.map(u => ({u, ts:u.topics.filter(isOpen)})).filter(x => x.ts.length);
-    return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? '<div class="pr-sm"><button class="pr-link" data-h="per">Change my period</button></div>' : '') + msNewHTML() + plHTML() + foHTML() + asCardHTML() + warm
+    return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? `<div class="pr-sm"><button class="pr-link" data-h="per">${PERS.includes(H.per) ? 'Change my period' : 'Pick my period for due dates'}</button></div>` : '') + msNewHTML() + plHTML() + foHTML() + asCardHTML() + warm
       + `<nav class="hb-tiles" aria-label="Study tools">${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems for everyone, with roles') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
       + `<section class="pr-card" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${unitTools(g.u, units.indexOf(g.u))}${g.ts.map(topicRow).join('')}</div>`).join('') + (groups.some(g => ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`
       + habitsHTML(false) + foot();
@@ -29530,7 +29586,7 @@ function classRun(m, root){
     view = 'run'; root.innerHTML = '';
     if (kind === 'rv'){ const nu = new Set(qs.map(q => unitOf(slotT(q.id)))).size, nt = new Set(qs.map(q => slotT(q.id))).size; root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Review today:</b> ${plural(qs.length, 'problem')} with new numbers${nt > 1 ? `, from ${plural(nt, 'topic')}${nu > 1 ? ` in ${nu} units` : ''}, mixed` : ''}. ${nt > 1 ? 'Mixing topics helps you pick the right idea on a test.' : 'Remembering the method on a new day is what makes it stick.'} Before each one, tap Sure or Not sure.</p>`); }
     const asA = kind === 'as' ? AS.find(x => x.id === code) : null; let asJust = false;
-    const asNote = () => { const p = asProg(asA), done = H.ac[asA.id]; return `<b>${esc(asA.name)}:</b> ${asA.goal ? `${p.n} of ${p.of} right on the first try` : `${p.n} of ${p.of} done`}. ${done ? `<b>Done!</b> <button type="button" class="pr-link" data-h="ascert" data-a="${esc(asA.id)}">Get my completion code</button>` : `Due ${esc(fmtDue(asDue(asA)))}.${asA.goal ? ' Help steps 1–4 are free; step 5 or later, or showing the answer, doesn’t count as first try. Each problem counts once a day.' : ''}`}`; };
+    const asNote = () => { const p = asProg(asA), done = H.ac[asA.id]; return `<b>${esc(asA.name)}:</b> ${asA.goal ? `${p.n} of ${p.of} right on the first try` : `${p.n} of ${p.of} done`}. ${done ? `<b>Done!</b> <button type="button" class="pr-link" data-h="ascert" data-a="${esc(asA.id)}">Get my work report</button>` : `Due ${esc(fmtDue(asDue(asA)))}.${asA.goal ? ' Help steps 1–4 are free; step 5 or later, or showing the answer, doesn’t count as first try. Each problem counts once a day.' : ''}`}`; };
     if (asA) root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" id="hb-asnote" role="status">${asNote()}</p>`);
     if (kind === 'fx' || kind === 'ft') root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Fixing mistakes is how you learn the most.</b> ${kind === 'fx' ? 'Same problem, new numbers. Stuck? Open one help step, then try on your own.' : 'Try each one before you look at help.'}</p>`);
     sub = document.createElement('div'); sub.className = 'hb-run'; root.appendChild(sub);
@@ -30192,13 +30248,13 @@ function classRun(m, root){
     if (e.target.dataset.f === 'handin'){ const v = nameFix(($('#hb-hn') || {}).value), e2 = $('#hb-hnerr'); if (!v){ if (e2) e2.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-hn').focus(); return; }
       if (e2) e2.textContent = ''; handinFile(v, !!($('#hb-hms') || {}).checked); const ok = $('#hb-hnok'); if (ok) ok.textContent = 'Saved. Now attach the file in Google Classroom.'; return; }
     if (e.target.dataset.f === 'asname'){ const v = nameFix(($('#hb-cn') || {}).value), e2 = $('#hb-cnerr'); if (!v){ if (e2) e2.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-cn').focus(); return; }
-      fresh(); const R = H.ac[asSel]; if (R) R.n = v; if (!H.name || asFix) H.name = v; asFix = false; save(); render(); const c = $('[data-h=ascopy]'); if (c) c.focus(); return; }
+      fresh(); const a = AS.find(x => x.id === asSel), R = H.ac[asSel]; if (R && !R.n){ R.n = v; if (a) R.c = asCode(a, R); } if (!H.name) H.name = v; asFix = false; save(); render(); const c = $('[data-h=asprint]'); if (c) c.focus(); return; }
     if (e.target.dataset.f !== 'first') return;
     const err = $('#hb-err');
     const pk = H.per, nm = $('#hb-nm') ? $('#hb-nm').value : ''; fresh(); H.per = pk;
     if (PERS.length && !PERS.includes(H.per)){ err.textContent = 'Pick your period.'; const c = $('.pr-chip'); if (c) c.focus(); return; }
     if (REP){ const v = nameFix(nm); if (!v){ err.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-nm').focus(); return; } H.name = v; }
-    logPer(H.per); save(); view = 'hub'; render(); window.scrollTo(0, 0); });
+    logPer(H.per); save(); perAsk = false; view = 'hub'; render(); window.scrollTo(0, 0); });
   const ptKeep = e => { if (view !== 'ptrun' || !e.target.closest || !e.target.closest('.hb-ptf')) return; const P = ptGet(); if (P){ P.a = ptRead(); ptPut(P); } };
   root.addEventListener('input', ptKeep); root.addEventListener('change', ptKeep);
   root.addEventListener('change', e => { const f = e.target.closest && e.target.closest('.hb-file'); if (!f || !f.files || !f.files[0]) return; const rd = new FileReader(); rd.onload = () => loadFile(String(rd.result || '')); rd.readAsText(f.files[0]); f.value = ''; });
@@ -30228,13 +30284,14 @@ function classRun(m, root){
     else if (h === 'sgmark') sgMark(b.dataset.q, b.dataset.v);
     else if (h === 'progress' || h === 'howto' || h === 'missed'){ view = h; render(); window.scrollTo(0, 0); const t = $('.hb-h2', root); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
     else if (h === 'habits' || h === 'topics'){ view = h; render(); }
-    else if (h === 'per'){ fresh(); logPer(H.per); H.per = ''; save(); render(); }
+    else if (h === 'per'){ fresh(); logPer(H.per); save(); perAsk = true; render(); const c = $('.pr-chip[aria-pressed=true]') || $('.pr-chip'); if (c) c.focus(); }
+    else if (h === 'perno'){ fresh(); perAsk = false; render(); }
     else if (h === 'savefile') saveFile();
     else if (h === 'handin'){ view = 'handin'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t) t.focus({preventScroll:true}); }
     else if (h === 'loadfile'){ const f = $('.hb-file'); if (f) f.click(); }
     else if (h === 'as') practice('as', b.dataset.a);
-    else if (h === 'asname'){ asFix = true; render(); const c = $('#hb-cn'); if (c){ c.focus(); c.select(); } }
-    else if (h === 'ascert'){ asSel = b.dataset.a; asFix = false; fresh(); const R = H.ac[asSel]; if (R && !R.n && H.name){ R.n = H.name; save(); } view = 'ascert'; render(); window.scrollTo(0, 0); const t = $('.hb-h2') || $('#hb-cn'); if (t){ t.tabIndex = t.tabIndex < 0 ? -1 : t.tabIndex; t.focus({preventScroll:true}); } }
+    else if (h === 'asprint'){ const a = AS.find(x => x.id === asSel), R = a && H.ac[a.id]; if (R && R.n){ if (!R.c){ fresh(); const R2 = H.ac[a.id]; R2.c = asCode(a, R2); save(); } pgRptPrint(asRpt(a, H.ac[a.id])); } }
+    else if (h === 'ascert'){ asSel = b.dataset.a; asFix = false; fresh(); const R = H.ac[asSel], a = AS.find(x => x.id === asSel); if (R && !R.c && R.n && a){ R.c = asCode(a, R); save(); } view = 'ascert'; render(); window.scrollTo(0, 0); const t = $('.hb-h2') || $('#hb-cn'); if (t){ t.tabIndex = t.tabIndex < 0 ? -1 : t.tabIndex; t.focus({preventScroll:true}); } }
     else if (h === 'ascopy'){ const t = $('#hb-ctxt'), say = x => { const c = $('#hb-cpd'); if (c) c.textContent = x; };
       const fb = () => { try { t.select(); say(document.execCommand('copy') ? 'Copied. Now paste it in Google Classroom.' : 'Select the text above and copy it.'); } catch { say('Select the text above and copy it.'); } };
       if (t && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(() => say('Copied. Now paste it in Google Classroom.'), fb); else if (t) fb(); }
@@ -30349,7 +30406,8 @@ ${ST_CSS}
 .pr-hrow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.pr-who{font:600 14px Inter,system-ui,sans-serif;color:#1d1d1f;background:#e8eefc;border-radius:99px;padding:3px 12px}
 .pr-name{display:grid;gap:10px;max-width:440px}#pr-per{background:#fff}.pr-perl{white-space:nowrap}.pr-persel{font:inherit;padding:1px 4px;border:1px solid #cdd5e3;border-radius:7px;background:#fff;color:#1d2433}.pr-name label{font-size:16px;line-height:1.5}.m0{margin:0}
 .pr-cert-card{text-align:center;justify-items:center}.pr-confetti{font-size:44px;line-height:1}.pr-cert-h{font-size:26px;margin:0}.pr-cert-p{margin:0;color:#3c4043;font-size:16px}
-.pr-cert-img{width:100%;max-width:720px;border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.12)}.pr-cert-img img{width:100%;display:block}
+.pr-rpt{width:100%;max-width:820px;border:1px solid #d5d9e2;border-radius:12px;padding:18px;background:#fff;box-sizing:border-box;overflow-x:auto}.pr-cert-card .pr-name{text-align:left;width:100%;max-width:520px}
+${PG_RPT_CSS}
 .pr-center{justify-content:center}.pr-steps{text-align:left;max-width:560px;margin:0;color:#3c4043;font-size:15px;line-height:1.6}
 .pr-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:grid;align-items:start;justify-items:center;padding:16px;z-index:50;overflow-y:auto;overscroll-behavior:contain}.pr-modal>*{margin-block:auto}.pr-modal .pr-card{max-width:520px;width:100%}.pr-code{font:12px ui-monospace,monospace;width:100%;resize:vertical}.pr-link{background:none;border:0;color:#1f4fd8;text-decoration:underline;cursor:pointer;font:inherit}
 .pr-mode{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
@@ -30846,10 +30904,10 @@ async function practiceDialog(units, edit){
         ${row('pp-cx', 'Students can open concept notes', 'A short explainer for each problem’s topic. Edit them from a question’s Videos and concept notes card.', true)}
         ${row('pp-vids', 'Show the videos you added to problems', '', true)}
       </div>`)}
-    ${sec('pp-s-f', 4, 'How students finish', 'An assignment with a certificate, or a practice set.', `
+    ${sec('pp-s-f', 4, 'How students finish', 'An assignment with a work report, or a practice set.', `
       <div class="pp2-srcs pp2-kinds2" role="radiogroup" aria-label="How students finish">
-        <label class="pp2-src"><input type="radio" name="pp-kind" value="cert" id="pp-on" checked><span class="pp2-src-t"><b>Assignment with a certificate</b><span class="help">Students type their name, and when they finish they save a certificate to turn in on Google Classroom.</span></span></label>
-        <label class="pp2-src"><input type="radio" name="pp-kind" value="set" id="pp-set"><span class="pp2-src-t"><b>Practice set, no certificate</b><span class="help"><span class="pp-nn">No name needed.</span> It goes through every problem once. At the end students see how they did and can redo the ones they missed.</span></span></label>
+        <label class="pp2-src"><input type="radio" name="pp-kind" value="cert" id="pp-on" checked><span class="pp2-src-t"><b>Assignment with a work report</b><span class="help">When students finish, they type their name and print a report of their work (or save it as a PDF) to turn in on Google Classroom. It lists each problem with their own numbers, their answer and how it went, and has a code you can check. Nothing is sent anywhere.</span></span></label>
+        <label class="pp2-src"><input type="radio" name="pp-kind" value="set" id="pp-set"><span class="pp2-src-t"><b>Practice set, no report</b><span class="help"><span class="pp-nn">No name needed.</span> It goes through every problem once. At the end students see how they did and can redo the ones they missed.</span></span></label>
       </div>
       <div class="pp2-grid3 pp-asg-b">
         ${F2('Finished when', `<select class="inp" id="pp-goal"><option value="count">A number of problems are solved</option><option value="all">Every problem is solved</option></select>`)}
@@ -30859,12 +30917,12 @@ async function practiceDialog(units, edit){
       </div>`)}
     ${sec('pp-s-g', 5, 'Groups and live progress', 'Study groups, live progress, ratings and mistake reports.', `
       <div class="pp2-rows">
-        ${row('pp-grp', 'Let students study in a group, too', 'Students pick “On my own” or “With a group”. Everyone who types the same group code gets the same problems with the same numbers. Group problems don’t count toward a student’s own progress or the certificate.', true)}
-        ${heatURL() ? row('pp-live', 'Show me each student’s progress live', `Students type their name when they start. You see how many each one has done, how many were right on the first try, and which problems the class is missing, in Data → Progress.${+(S.meta.heat || {}).v === 1 ? ' Your ratings sheet needs a one-time update first; Data → Progress shows how.' : ''}`, true) + `<div class="pp-per-b"><label class="fld m-0"><span class="fld-l">Your class periods <span class="help">(optional)</span></span><input class="inp" id="pp-per" autocomplete="off" maxlength="300" placeholder="For example: 1, 2, 4, 6, 7" value="${esc(ppPers(S.meta.periods).join(', '))}"></label><span class="help">Students pick theirs when they type their name, so you can see one period at a time. Leave it blank to skip that question.</span></div>` + row('pp-rt', 'Ask students how spicy each problem felt', 'After each problem they can tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names attached, and you see them in Data → Ratings.', true) : `<div class="pp2-setup"><span class="help">Connect a ratings sheet to watch students’ progress live and to let them rate each problem mild, medium or spicy. It’s a one-time, 3-minute setup.</span><button class="btn sm" type="button" id="pp-heat">Set up the sheet…</button></div>`}
+        ${row('pp-grp', 'Let students study in a group, too', 'Students pick “On my own” or “With a group”. Everyone who types the same group code gets the same problems with the same numbers. Group problems don’t count toward a student’s own progress or the work report.', true)}
+        ${heatURL() ? row('pp-rt', 'Ask students how spicy each problem felt', 'After each problem they can tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names attached, and you see them in Data → Ratings.', true) : `<div class="pp2-setup"><span class="help">Connect a ratings sheet to let students rate each problem mild, medium or spicy, with no names attached. It’s a one-time, 3-minute setup.</span><button class="btn sm" type="button" id="pp-heat">Set up the sheet…</button></div>`}
         ${row('pp-fl', 'Let students report a mistake', flagPracticeNote(), true)}
       </div>`)}
     </div></div>`,
-    actions:[{label:'Check a certificate…', value:'__cc'}].concat(heatURL() ? [{label:'Live progress…', value:'__live'}] : []).concat([{label:'Cancel', value:null}]).concat(edit ? [{label:'Save as a new page', run:root => { const x = mainRun(root); return x && Object.assign(x, {asNew:true}); }}] : []).concat([{label:edit ? 'Update practice page' : 'Make practice page', kind:'primary', run:mainRun = root => { const src = ($('[name=pp-src]:checked', root) || {}).value; const ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
+    actions:[{label:'Check a work report…', value:'__cc'}].concat([{label:'Cancel', value:null}]).concat(edit ? [{label:'Save as a new page', run:root => { const x = mainRun(root); return x && Object.assign(x, {asNew:true}); }}] : []).concat([{label:edit ? 'Update practice page' : 'Make practice page', kind:'primary', run:mainRun = root => { const src = ($('[name=pp-src]:checked', root) || {}).value; const ts = $$('.pp-t', root).filter(c => c.checked).map(c => c.value);
       const kinds = $$('.pp-k', root).filter(c => c.checked).map(c => c.value);
       const noLsn = src === 'units' ? lessonPickEmpty(lessonPickRead(root, 'pp-t'), ts) : '';
       if (noLsn){ toast(`Pick at least one topic in ${noLsn}`, 'error'); return false; }
@@ -30874,7 +30932,7 @@ async function practiceDialog(units, edit){
       const opts = {attempts:+$('#pp-att', root).value, hints:$('#pp-hint', root).value, hintCost:$('#pp-hc', root).checked, example:ex > 0, exampleAfter:ex || 2, reveal:$('#pp-rev', root).value, revealAfter:+$('#pp-reva', root).value, order:$('#pp-ord', root).value, skips:+$('#pp-skip', root).value, aiGuard:$('#pp-ai', root).value, redo:$('#pp-redo', root).checked, eqStep:$('#pp-eqst', root).checked, eqs:$('#pp-eqs', root).checked, v:2}; if (!$('#pp-cx', root).checked) opts.cx = false; if (!$('#pp-vids', root).checked) opts.vids = false; if ($('#pp-lad', root).checked && opts.hints !== 'off') opts.ladder = true;
       opts.skip = opts.skips !== 0;
       if (opts.reveal === 'never' && opts.attempts > 0) opts.reveal = 'auto';
-      const rate = !!($('#pp-rt', root) && $('#pp-rt', root).checked), flag = $('#pp-fl', root).checked, live = !!($('#pp-live', root) && $('#pp-live', root).checked);
+      const rate = !!($('#pp-rt', root) && $('#pp-rt', root).checked), flag = $('#pp-fl', root).checked, live = false; // student pages send no student data
       const perIn = $('#pp-per', root), per = perIn ? ppPers(perIn.value) : []; if (perIn){ S.meta.periods = per; S.dirty = true; }
       return {opts, src, ts, ids:PP.final.map(q => q.id), rt:rate || flag || live ? heatURL() : '', rate, flag, live, per:live ? per : [], title:$('#pp-title', root).value.trim() || 'Practice', group:$('#pp-grp', root).checked, mastery:0, kinds, mode:on ? '' : 'set', level:$('#pp-l', root).value,
         assign:on ? {goal:$('#pp-goal', root).value, n:Math.max(1, Math.min(100, +$('#pp-n', root).value || 10)), firstTry:$('#pp-first', root).checked, due:$('#pp-due', root).value || '', course:$('#pp-l', root).value ? courseName($('#pp-l', root).value) : '', key:Math.random().toString(36).slice(2, 10)} : null}; }}, {label:'Set up ratings', kind:'hidden', value:'__heat'}, {label:'Edit', kind:'hidden', run:() => ({__edit:PP.pick})}]),
@@ -30925,8 +30983,8 @@ async function practiceDialog(units, edit){
       $$('[data-tpall]', root).forEach(b => b.onclick = () => { const cs = $$('.pp-t-l', b.closest('.pp2-tp')), all = cs.every(c => c.checked); cs.forEach(c => { c.checked = !all; }); cs[0].dispatchEvent(new Event('change', {bubbles:true})); });
       uSync();
       const navSum = () => { if (!$('#pp-on', root)) return; const n = PP.final.length, on = $('#pp-on', root).checked, at = +$('#pp-att', root).value, ls = $('#pp-l', root), ln = ls.options[ls.selectedIndex] ? ls.options[ls.selectedIndex].text : '', ck = id => !!($(id, root) && $(id, root).checked);
-        const fin = on ? ($('#pp-goal', root).value === 'all' ? 'Certificate, solve all' : `Certificate, solve ${Math.max(1, Math.min(100, +$('#pp-n', root).value || 10))}`) : 'Practice set';
-        const s = {'pp-s-q':`${n} problem${n === 1 ? '' : 's'}`, 'pp-s-c':ln, 'pp-s-e':`${at ? `${at} ${at === 1 ? 'try' : 'tries'}` : 'Unlimited tries'} · ${$('#pp-hint', root).value === 'off' ? 'no hints' : 'hints'}`, 'pp-s-f':fin, 'pp-s-g':[ck('#pp-grp') && 'Groups', ck('#pp-live') && 'Live', ck('#pp-rt') && 'Ratings', ck('#pp-fl') && 'Reports'].filter(Boolean).join(' · ') || 'All off'};
+        const fin = on ? ($('#pp-goal', root).value === 'all' ? 'Work report, solve all' : `Work report, solve ${Math.max(1, Math.min(100, +$('#pp-n', root).value || 10))}`) : 'Practice set';
+        const s = {'pp-s-q':`${n} problem${n === 1 ? '' : 's'}`, 'pp-s-c':ln, 'pp-s-e':`${at ? `${at} ${at === 1 ? 'try' : 'tries'}` : 'Unlimited tries'} · ${$('#pp-hint', root).value === 'off' ? 'no hints' : 'hints'}`, 'pp-s-f':fin, 'pp-s-g':[ck('#pp-grp') && 'Groups', ck('#pp-rt') && 'Ratings', ck('#pp-fl') && 'Reports'].filter(Boolean).join(' · ') || 'All off'};
         $$('[data-ns]', root).forEach(x => { x.textContent = s[x.dataset.ns] || ''; });
         $$('.pp-k', root).forEach(c => { const k = $(`[data-kc="${c.value}"]`, root); c.closest('.tog').classList.toggle('zero', !!k && k.textContent === '(0)'); });
         const f = $('#pp2-foot', root); if (f) f.innerHTML = `<b>${n} problem${n === 1 ? '' : 's'}</b><span>${esc(fin)}</span><span>${esc(ln)}</span>`; };
@@ -30987,14 +31045,13 @@ async function practiceDialog(units, edit){
   const fname = r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) + '.html';
   await modal({title:upd ? 'Your practice page is updated' : 'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
     ${upd ? `<div class="ok-box"><b>Post this new link in place of the old one.</b> ${keep ? 'Students who already started keep their progress when they open it.' : 'You switched between an assignment and a practice set, so students start fresh on the new link.'} The old link still works, with the old problems. You can edit this page again any time from <b>Your practice pages</b>.</div>` : ''}
-    ${r.mode === 'set' ? `<div class="ok-box"><b>Practice set, no certificate:</b> students go through all ${dataFile.items.length} problems once, can stop any time, ${+r.opts.skips < 0 ? 'can skip as many as they like' : +r.opts.skips === 0 ? 'can’t skip a problem' : `can skip ${+r.opts.skips} problem${+r.opts.skips === 1 ? '' : 's'}`}, and see how they did at the end, with a button to redo the ones they missed.</div>` : ''}
-    ${r.assign ? `<div class="ok-box"><b>Assignment:</b> ${r.assign.goal === 'count' ? `solve ${r.assign.n} problem${r.assign.n === 1 ? '' : 's'}${r.assign.firstTry ? ' right on the first try' : ''}` : r.assign.goal === 'all' ? `solve all ${dataFile.items.length} problems (one they miss comes back later with new numbers)` : 'master every topic'}${r.assign.due ? `, due ${esc(r.assign.due)}` : ''}. Students save a certificate with a verification code; check one any time with <b>Check a certificate</b> on the Student practice page window.</div>` : ''}
-    ${r.live && r.rt ? `<div class="ok-box flex flex-wrap items-center gap-2"><span class="flex-1"><b>Live progress is on.</b> ${r.per && r.per.length ? `Students type their name and pick their class period (${esc(r.per.join(', '))}) when they open the page, and you see how each one is doing in Data → Progress, one period at a time if you like.` : 'Students type their name when they open the page, and you see how each one is doing in Data → Progress.'}${+(S.meta.heat || {}).v === 1 ? ' Update your ratings sheet once first; Data → Progress shows how.' : ''}</span><button class="btn sm" data-mi-v="live">Watch it live</button></div>` : ''}
+    ${r.mode === 'set' ? `<div class="ok-box"><b>Practice set, no report:</b> students go through all ${dataFile.items.length} problems once, can stop any time, ${+r.opts.skips < 0 ? 'can skip as many as they like' : +r.opts.skips === 0 ? 'can’t skip a problem' : `can skip ${+r.opts.skips} problem${+r.opts.skips === 1 ? '' : 's'}`}, and see how they did at the end, with a button to redo the ones they missed.</div>` : ''}
+    ${r.assign ? `<div class="ok-box"><b>Assignment:</b> ${r.assign.goal === 'count' ? `solve ${r.assign.n} problem${r.assign.n === 1 ? '' : 's'}${r.assign.firstTry ? ' right on the first try' : ''}` : r.assign.goal === 'all' ? `solve all ${dataFile.items.length} problems (one they miss comes back later with new numbers)` : 'master every topic'}${r.assign.due ? `, due ${esc(r.assign.due)}` : ''}. When they finish, students type their name and print a work report with a report code; check one any time with <b>Check a work report</b> on the Student practice page window.</div>` : ''}
     ${r.group ? '<p class="m-0">Students choose <b>On my own</b> or <b>With a group</b>. A group types one shared code (the page can make one), and everyone in it gets the same problems with the same numbers.</p>' : ''}
     <p class="m-0"><b>${dataFile.items.length} questions</b> in ${new Set(dataFile.items.map(q => q.topic)).size} topic${new Set(dataFile.items.map(q => q.topic)).size === 1 ? '' : 's'}. Share it either way:</p>
     <div class="boxrow"><b>1. A link</b><span class="help">Post it in Google Classroom as Material, or send it by email. It opens EZA Physics in practice mode, and students never see your bank or grades.${link ? '' : ' It needs the web address you open EZA Physics at, because this copy can’t be shared.'}</span>
       ${link ? `<textarea class="inp mono" id="pp-link" readonly rows="3" style="font-size:12px">${esc(link)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-mi-v="copy">Copy link</button><button class="btn sm" data-mi-v="gc">Share to Google Classroom</button><button class="btn sm" data-mi-v="try">Try it</button><button class="btn sm" data-mi-v="qr" aria-expanded="false">QR code</button></div><div class="pp-qr" hidden></div>${short ? plNote(link.length) : link.length > GC_MAX ? gcLongNote(link.length, own) + plFixHTML(shortWhy) : gcFitNote(link.length) + (lo.dropped ? `<div class="warn-box pp-long"><b>${lo.dropped === 1 ? 'One picture is' : lo.dropped + ' pictures are'} too big for a link, so students won’t see ${lo.dropped === 1 ? 'it' : 'them'}.</b> A short link through your Google Sheet keeps every picture.</div>` + plFixHTML(shortWhy) : '')}` : `<div class="flex gap-2"><input class="inp" id="pp-site" placeholder="https://website.eza-physics.workers.dev/physgen/"><button class="btn sm" data-mi-v="site">Save address</button></div>`}</div>
-    ${r.assign && link ? `<div class="boxrow" id="pp-set-row"><b>Also: the same set with no certificate</b><span class="help">Same problems and settings, but no name or certificate. It goes through every problem once, then shows how the student did. Good for review before a test.</span><div class="flex flex-wrap items-center gap-2">${+r.opts.skips >= 0 ? `<label class="tog"><span>Skips</span><select class="inp" id="pp-set-skip" style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px"><option value="-1" selected>Unlimited</option><option value="same">Same as the assignment (${+r.opts.skips === 0 ? 'none' : +r.opts.skips})</option></select></label>` : ''}<button class="btn sm" data-mi-v="mkset">Make the no-certificate version</button></div></div>` : ''}
+    ${r.assign && link ? `<div class="boxrow" id="pp-set-row"><b>Also: the same set with no report</b><span class="help">Same problems and settings, but no report. It goes through every problem once, then shows how the student did. Good for review before a test.</span><div class="flex flex-wrap items-center gap-2">${+r.opts.skips >= 0 ? `<label class="tog"><span>Skips</span><select class="inp" id="pp-set-skip" style="width:auto;min-height:32px;padding:3px 28px 3px 10px;font-size:13px"><option value="-1" selected>Unlimited</option><option value="same">Same as the assignment (${+r.opts.skips === 0 ? 'none' : +r.opts.skips})</option></select></label>` : ''}<button class="btn sm" data-mi-v="mkset">Make the no-certificate version</button></div></div>` : ''}
     <div class="boxrow"><b>2. A file</b><span class="help">One HTML file that works offline. Upload it to Google Drive or your LMS as an attachment students download and open in a browser.${framed ? ' Downloads are blocked in this preview; use the site itself to download.' : ''}</span><div><button class="btn sm" data-mi-v="file">Download ${esc(fname)}</button></div></div></div>`,
     onOpen:root => { $$('[data-mi-v]', root).forEach(b => b.onclick = async () => { const v = b.dataset.miV;
       if (v === 'copy') toast(await copyText(link) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
@@ -31013,7 +31070,7 @@ async function practiceDialog(units, edit){
       if (v === 'file'){ if (!download(fname, practiceFileHTML(dataFile), 'text/html')) toast('Download blocked here', 'error'); }
       if (v === 'mkset'){ const skS = $('#pp-set-skip', root), unl = !skS || skS.value === '-1', o2 = Object.assign({}, o, {assign:null, mode:'set', id:hashStr(o.id + '|set' + (unl ? '' : '|same')), opts:Object.assign({}, o.opts, unl ? {skips:-1, skip:true} : {})}); let link2 = `${base}#practice=${await packPractice(practiceData(qs, Object.assign({forLink:true}, o2)))}`, row = $('#pp-set-row', root);
         let short2 = false; if (link2.length > GC_MAX){ const s2 = await plShort(await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o2))), r.title + ' (review)'); if (s2.link){ link2 = s2.link; short2 = true; } }
-        if (row){ row.innerHTML = `<b>Also: the same set with no certificate</b><span class="help">Post this one as Material for review. No name or certificate; it goes through every problem once${unl ? ', and students can skip as many as they like' : ''}.</span><textarea class="inp mono" id="pp-link2" readonly rows="3" style="font-size:12px">${esc(link2)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-x="c2">Copy link</button><button class="btn sm" data-x="t2">Try it</button><button class="btn sm" data-x="f2">Download as a file</button></div>${short2 ? plNote(link2.length) : link2.length > GC_MAX ? gcLongNote(link2.length, own) : gcFitNote(link2.length)}`;
+        if (row){ row.innerHTML = `<b>Also: the same set with no report</b><span class="help">Post this one as Material for review. No report; it goes through every problem once${unl ? ', and students can skip as many as they like' : ''}.</span><textarea class="inp mono" id="pp-link2" readonly rows="3" style="font-size:12px">${esc(link2)}</textarea><div class="flex gap-2"><button class="btn primary sm" data-x="c2">Copy link</button><button class="btn sm" data-x="t2">Try it</button><button class="btn sm" data-x="f2">Download as a file</button></div>${short2 ? plNote(link2.length) : link2.length > GC_MAX ? gcLongNote(link2.length, own) : gcFitNote(link2.length)}`;
           row.querySelector('[data-x=c2]').onclick = async () => toast(await copyText(link2) ? 'Link copied' : 'Copy failed. Select the link and copy it.', 'success');
           row.querySelector('[data-x=t2]').onclick = () => window.open(link2, '_blank');
           row.querySelector('[data-x=f2]').onclick = () => { if (!download(fname.replace(/\.html$/, '-review.html'), practiceFileHTML(practiceData(qs, o2)), 'text/html')) toast('Download blocked here', 'error'); };
@@ -31067,35 +31124,61 @@ async function missedPracticeDialog(v, sts){
     actions:[{label:'Copy all (name and link)', run:async () => { toast(await copyText(tsv) ? 'Copied. Paste into a spreadsheet for two columns' : 'Copy failed', 'success'); return false; }}, {label:'Done', kind:'primary', value:true}],
     onOpen:root => root.addEventListener('click', async e => { const b = e.target.closest('[data-mpl]'); if (!b) return; const r = need[+b.dataset.mpl]; if (await copyText(r.link)){ b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 1400); } })});
 }
-// A study hub completion code (step 4c): the assigned set, period, day (the student's calendar day as a UTC day number) and
-// whether it was finished after the due time (L). Checks every hub set Check a certificate knows. Null when nothing matches.
+// Work report codes (pgRptCode): ID-AAAA-BBBB. Older completion codes (ABCD-EFGH, and ABCD-EFGH-JKLM from practice pages) still check.
+const rptSplit = code => { const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return c.length === 12 && /^[A-Z2-9]{4}$/.test(c.slice(0, 4)) ? {w:c.slice(0, 4), a:c.slice(4, 8), b:c.slice(8, 12)} : null; };
+const rptH = (id, key, n, d, x) => pgCertCode(id, key, n, d, x).replace('-', '').slice(0, 4);
+// A study hub's assigned set: the set, period, day (the student's calendar day as a UTC day number) and whether it was finished
+// after the due time (L). Checks every hub set Check a work report knows. Null when nothing matches. w: the report ID (new codes).
 function certHubFind(name, code, list){
   const c = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''), n = String(name || '').trim(); if (c.length < 8 || !n) return null;
-  const want = c.slice(0, 4) + '-' + c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1;
+  const R = rptSplit(c), want = c.slice(0, 4) + '-' + c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1;
   for (const a of (list || S.meta.assignments || []).slice().reverse()){ if (!a || !a.hub) continue; const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
-    for (const p of a.pd && typeof a.pd === 'object' && Object.keys(a.pd).length ? Object.keys(a.pd) : [''])
-    for (const L of ['', '|L'])
-    for (let d = isFinite(from) ? from : today - 120; d <= today + 1; d++) if (pgCertCode(a.id, a.key, n, d, (p ? 'p' + p : '') + L) === want) return {a, p, d, L:!!L}; }
+    // a period is optional on the hub, so a code may have none
+    const pers = [''].concat(a.pd && typeof a.pd === 'object' ? Object.keys(a.pd) : []);
+    for (let d = isFinite(from) ? from : today - 120; d <= today + 1; d++){
+      if (R && rptH(a.id, a.key, n, d, 'w' + R.w) === R.a){
+        for (const p of pers) for (const L of ['', '|L']) if (rptH(a.id, a.key, n, d, 'w' + R.w + '|' + (p ? 'p' + p : '') + L) === R.b) return {a, p, d, L:!!L, w:R.w};
+      }
+      if (c.length === 8) for (const p of pers) for (const L of ['', '|L']) if (pgCertCode(a.id, a.key, n, d, (p ? 'p' + p : '') + L) === want) return {a, p, d, L:!!L};
+    } }
   return null;
 }
+// Two reports with one report ID (for the same set) are one student's work: the teacher's copy remembers each report it checked.
+// Returns the name on the earlier report when it is someone else's.
+function rptSeen(setId, w, name){
+  if (!w) return '';
+  const M = S.meta.rptSeen = S.meta.rptSeen && typeof S.meta.rptSeen === 'object' ? S.meta.rptSeen : {}, k = setId + '|' + w, key = x => { const w = String(x || '').replace(/,/g, ' ').toLowerCase().replace(/[^a-z0-9 ]/g, '').split(/\s+/).filter(Boolean); return w.length < 2 ? w.join('') : /,/.test(String(x)) ? w[1] + w[0].charAt(0) : w[0] + w[w.length - 1].charAt(0); }; // "Maya Rivera", "Maya R." and "Rivera, Maya" are one name
+  const was = M[k]; if (was && key(was.n) !== key(name)) return was.n;
+  if (!was){ M[k] = {n:String(name).slice(0, 60), at:Date.now()}; const ks = Object.keys(M); if (ks.length > 4000) ks.sort((x, y) => M[x].at - M[y].at).slice(0, ks.length - 4000).forEach(x => delete M[x]); if (typeof saveSoon === 'function') saveSoon(); }
+  return '';
+}
+const rptDupHTML = was => was ? `<div class="err-box mt-2"><b>Same work as ${esc(was)}’s report.</b> Both reports have the same report ID, so they come from one student’s practice, moved to another device. Talk with both students.</div>` : '';
 async function certCheckDialog(){
   const list = S.meta.assignments || [];
   if (!list.length){ toast('No assignments yet. Make a practice page with “Make it an assignment” turned on.', 'error'); return; }
-  const r = await modal({title:'Check a completion certificate', body:`<div class="grid gap-3"><p class="help m-0">Type the student’s name exactly as it is on the certificate, and the verification code.</p>
-    ${F('Student name', '<input class="inp" id="cc-n" autocomplete="off">')}${F('Verification code', '<input class="inp mono" id="cc-c" placeholder="ABCD-EFGH-JKLM" autocomplete="off" style="text-transform:uppercase">')}</div>`,
+  const r = await modal({title:'Check a work report', body:`<div class="grid gap-3"><p class="help m-0">Type the student’s name exactly as it is on the report, and the report code.</p>
+    ${F('Student name', '<input class="inp" id="cc-n" autocomplete="off">')}${F('Report code', '<input class="inp mono" id="cc-c" placeholder="ABCD-EFGH-JKLM" autocomplete="off" style="text-transform:uppercase">')}</div>`,
     actions:[{label:'Cancel', value:null}, {label:'Check', kind:'primary', run:root => ({n:$('#cc-n', root).value.trim(), c:$('#cc-c', root).value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '')})}]});
   if (!r || !r.n || !r.c) return;
-  const want = r.c.slice(0, 4) + '-' + r.c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1;
+  const want = r.c.slice(0, 4) + '-' + r.c.slice(4, 8), today = Math.floor(Date.now() / 864e5) + 1, RC = rptSplit(r.c);
   // A study hub's assigned set (a.hub): certHubFind checks every period, day and "late" mark
   const hub = certHubFind(r.n, r.c, list);
   if (hub){ const a = hub.a, p = hub.p, due = p ? a.pd[p] : a.due, day = new Date(hub.d * 864e5).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric', timeZone:'UTC'});
-    await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b>${p ? ` (Period ${esc(p)})` : ''} finished <b>${esc(a.title)}</b> on ${esc(day)}${due ? hub.L ? ' (after the due date)' : ' (by the due date)' : ''}.</div><p class="help m-0 mt-2">Completion credit: the code shows the set was finished, not a score.</p>`, actions:[{label:'Done', kind:'primary', value:true}]}); return; }
+    await modal({title:'Report is real', body:`<div class="ok-box"><b>${esc(r.n)}</b>${p ? ` (Period ${esc(p)})` : ''} finished <b>${esc(a.title)}</b> on ${esc(day)}${due ? hub.L ? ' (after the due date)' : ' (by the due date)' : ''}.</div>${rptDupHTML(rptSeen(a.id, hub.w, r.n))}<p class="help m-0 mt-2">Completion credit: the code shows the set was finished, not a score. The problems and answers on the printout aren’t in the code.</p>`, actions:[{label:'Done', kind:'primary', value:true}]}); return; }
+  const say = async (a, d, ex, w) => { const day = new Date(d * 864e5 + 43200000).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
+    await modal({title:'Report is real', body:`<div class="ok-box"><b>${esc(r.n)}</b> completed <b>${esc(a.title)}</b> on ${esc(day)}${a.due && new Date(d * 864e5) > new Date(a.due + 'T23:59:59') ? ' (after the due date)' : ''}.</div>${rptDupHTML(rptSeen(a.id, w, r.n))}${ex === false ? '<p class="m-0 mt-2 tx-warn"><b>The last part of the code doesn’t match.</b> The skip or copy counts on this report may have been changed.</p>' : ''}${ex ? `<p class="m-0 mt-2">Skipped <b>${ex.k}</b> problem${ex.k === 1 ? '' : 's'}. ${ex.f ? `<b class="tx-warn">${ex.f} answer${ex.f === 1 ? '' : 's'} matched the numbers from a copied problem</b>. It can mean the student pasted it into an AI tool or another site, but it isn’t proof: talk with the student before deciding.` : 'No answers matched copied problem numbers.'}</p>` : ''}`, actions:[{label:'Done', kind:'primary', value:true}]}); };
   for (const a of list.slice().reverse()){ if (a.hub) continue; const from = Math.floor(new Date(a.made).getTime() / 864e5) - 1;
-    for (let d = from; d <= today + 1; d++){ let ex = ''; if (pgCertCode(a.id, a.key, r.n, d) !== want) continue; const tag = r.c.slice(8, 12);
+    for (let d = from; d <= today + 1; d++){
+      // a work report: ID-AAAA-BBBB, where BBBB also checks the skip and copy counts
+      if (RC && rptH(a.id, a.key, r.n, d, 'w' + RC.w) === RC.a){ let ex = false;
+        if (rptH(a.id, a.key, r.n, d, 'w' + RC.w + '|') === RC.b) ex = null;
+        else find: for (let f = 0; f <= 60; f++) for (let k = 0; k <= 500; k++) if (rptH(a.id, a.key, r.n, d, `w${RC.w}|s${k}f${f}`) === RC.b){ ex = {k, f}; break find; }
+        await say(a, d, ex, RC.w); return; }
+      // an older certificate
+      let ex = ''; if (pgCertCode(a.id, a.key, r.n, d) !== want) continue; const tag = r.c.slice(8, 12);
       if (tag){ ex = false; find: for (let f = 0; f <= 60; f++) for (let k = 0; k <= 500; k++) if (pgCertCode(a.id, a.key, r.n, d, `s${k}f${f}`).replace('-', '').slice(0, 4) === tag){ ex = {k, f}; break find; } }
-      const day = new Date(d * 864e5 + 43200000).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
-      await modal({title:'Certificate is real', body:`<div class="ok-box"><b>${esc(r.n)}</b> completed <b>${esc(a.title)}</b> on ${esc(day)}${a.due && new Date(d * 864e5) > new Date(a.due + 'T23:59:59') ? ' (after the due date)' : ''}.</div>${ex === false ? '<p class="m-0 mt-2 tx-warn"><b>The last part of the code doesn’t match.</b> The skip or copy counts on this certificate may have been changed.</p>' : ''}${ex ? `<p class="m-0 mt-2">Skipped <b>${ex.k}</b> problem${ex.k === 1 ? '' : 's'}. ${ex.f ? `<b class="tx-warn">${ex.f} answer${ex.f === 1 ? '' : 's'} matched the numbers from a copied problem</b>. It can mean the student pasted it into an AI tool or another site, but it isn’t proof: talk with the student before deciding.` : 'No answers matched copied problem numbers.'}</p>` : ''}`, actions:[{label:'Done', kind:'primary', value:true}]}); return; } }
-  await modal({title:'Code doesn’t match', body:`<div class="err-box">No assignment matches that name and code. Check the spelling of the name (capitals and spaces don’t matter) and the code. Certificates from practice pages made on another computer can only be checked there.</div>`, actions:[{label:'OK', kind:'primary', value:true}]});
+      await say(a, d, ex, ''); return; } }
+  await modal({title:'Code doesn’t match', body:`<div class="err-box">No assignment matches that name and code. Check the spelling of the name (capitals and spaces don’t matter) and the code. Reports from practice pages made on another computer can only be checked there.</div>`, actions:[{label:'OK', kind:'primary', value:true}]});
 }
 ACT['cert-check'] = () => certCheckDialog();
 // Opened from a #practice= link: show only the practice page
@@ -31187,7 +31270,8 @@ function ssManifest(k, W, o){
       const idx = t.qs.map(q => { if (!at.has(q.id)){ at.set(q.id, list.length); list.push(q); } return at.get(q.id); });
       ts.push([t.name, ssCode(unit, t.key, s), s.from || '', s.to || '', idx]); });
     if (ts.length) u.push([unit, ts]); });
-  const rep = !!W.report && !!heatURL() && !o.preview, per = ssPers(k), lo = {forLink:true, keepImg:!!o.keepImg, id:C.id, title:'Physics study hub', level:k, opts:Object.assign({v:2, skips:-1, skip:true}, C.opts, {revealAfter:+C.opts.attempts > 1 ? +C.opts.attempts - 1 : 3}), per, mastery:0, mode:'', rt:rep ? heatURL() : ''};
+  const rep = false, // students' progress never leaves their devices
+    per = ssPers(k), lo = {forLink:true, keepImg:!!o.keepImg, id:C.id, title:'Physics study hub', level:k, opts:Object.assign({v:2, skips:-1, skip:true}, C.opts, {revealAfter:+C.opts.attempts > 1 ? +C.opts.attempts - 1 : 3}), per, mastery:0, mode:'', rt:rep ? heatURL() : ''};
   // Assigned sets (step 4c): their questions go in too (only ones this course's students may get), each with its due date for each period
   const asg = ssAsMan(C, pool, per, q => { if (!at.has(q.id)){ at.set(q.id, list.length); list.push(q); } return at.get(q.id); });
   const d = practiceData(list, lo), tw = {};
@@ -31330,7 +31414,7 @@ async function studentSiteDialog(k0){
       edH = `<div class="ss-aed boxrow" role="group" aria-label="${ed.i < 0 ? 'New assigned set' : 'Edit assigned set'}">
         <label class="fld"><span class="fld-l">Name students see</span><input class="inp" id="ssa-name" maxlength="60" placeholder="Like “Work and power practice”" value="${esc(a.name || '')}"></label>
         <div class="fld"><span class="fld-l">Questions <span class="help" id="ssa-n">${a.qs.length} picked</span></span><span class="help">Tick a topic for all its questions, or open “Pick questions”. Test-only questions are never listed.</span><div class="ss-tree">${U.mine.map(unitH).join('')}${U.more.length ? `<details class="ss-more"${U.more.some(uOpen) ? ' open' : ''}><summary class="help">Other units in your bank (${U.more.length})</summary>${U.more.map(unitH).join('')}</details>` : ''}</div></div>
-        <div class="fld"><span class="fld-l">Goal</span><div class="flex flex-wrap items-center gap-2"><select class="inp" id="ssa-goal" style="width:auto"><option value="0"${+a.goal ? '' : ' selected'}>Finish every question</option><option value="n"${+a.goal ? ' selected' : ''}>Get a number right on the first try</option></select><label class="flex items-center gap-1"${+a.goal ? '' : ' hidden'} id="ssa-gnl"><input type="number" class="inp" id="ssa-gn" min="1" max="50" value="${+a.goal || Math.min(5, Math.max(1, a.qs.length || 5))}"${+a.goal ? ' data-t="1"' : ''} style="width:5em"> right on the first try</label></div><span class="help">Credit is for finishing. Students get a completion code to paste in Google Classroom, and you check it with Check a certificate.</span></div>
+        <div class="fld"><span class="fld-l">Goal</span><div class="flex flex-wrap items-center gap-2"><select class="inp" id="ssa-goal" style="width:auto"><option value="0"${+a.goal ? '' : ' selected'}>Finish every question</option><option value="n"${+a.goal ? ' selected' : ''}>Get a number right on the first try</option></select><label class="flex items-center gap-1"${+a.goal ? '' : ' hidden'} id="ssa-gnl"><input type="number" class="inp" id="ssa-gn" min="1" max="50" value="${+a.goal || Math.min(5, Math.max(1, a.qs.length || 5))}"${+a.goal ? ' data-t="1"' : ''} style="width:5em"> right on the first try</label></div><span class="help">Credit is for finishing. Students print a work report (or paste its code in Google Classroom), and you check it with Paste report codes in Data → Student site.</span></div>
         <div class="fld"><span class="fld-l">${per.length ? 'Periods and due dates' : 'Due'}</span>${per.length ? `<div class="grid gap-1">${per.map(p => { const on = isObj(a.pd) && p in a.pd; return `<div class="ssa-p flex flex-wrap items-center gap-2" data-p="${esc(p)}"><label class="tog"><input type="checkbox" class="ssa-pon"${on ? ' checked' : ''}><span>Period ${esc(p)}</span></label><input type="datetime-local" class="inp ssa-pd" value="${esc(on ? a.pd[p] || '' : '')}"${on ? '' : ' disabled'} aria-label="Period ${esc(p)} due"></div>`; }).join('')}<button type="button" class="linkbtn" data-asame="1" style="justify-self:start">Use the first due date for every ticked period</button></div>` : `<input type="datetime-local" class="inp" id="ssa-due" value="${esc(a.due || '')}" style="width:auto">`}</div>
         <p class="tx-warn m-0" id="ssa-err" role="alert"></p>
         <div class="flex gap-2"><button type="button" class="btn primary sm" data-asave="1">${ed.i < 0 ? 'Add this set' : 'Done'}</button><button type="button" class="btn sm" data-acancel="1">Cancel</button></div></div>`; }
@@ -31356,7 +31440,7 @@ async function studentSiteDialog(k0){
         <label class="tog"><input type="checkbox" checked disabled><span>Hold back test-only questions <span class="help">Questions marked “test only” never go to students.</span></span></label>
         <p class="help m-0">Each unit with enough open questions also gets a <b>practice test</b> (5 problems: 2 mild, 2 medium, 1 spicy, new numbers, no help, checked at the end) and an online <b>study guide</b> (your latest study guide for this course and unit, or one made from the open topics). Results stay on students’ devices.</p></section>
       ${SS2(4, 'tw', 'Test windows', 'The hub is closed for that period during its test.')}${per.length ? `<div class="grid gap-2">${per.map(p => { const w = C.tw[p] || []; return `<div class="ss-tw" data-p="${esc(p)}"><b>Period ${esc(p)}</b><label>From <input type="datetime-local" class="inp ss-tw0" value="${esc(w[0] || '')}"></label><label>to <input type="datetime-local" class="inp ss-tw1" value="${esc(w[1] || '')}"></label><button type="button" class="linkbtn" data-twx="${esc(p)}"${w[0] || w[1] ? '' : ' hidden'}>Clear</button><span class="ss-twbad tx-warn" role="alert">${esc(ssTwBad(w))}</span></div>`; }).join('')}</div>` : `<p class="help m-0">Set your periods for ${esc(courseName(k))} in <button type="button" class="linkbtn" data-act="courses">Courses I teach</button> so students can pick theirs and you can close the hub during a test.</p>`}</section>
-      ${SS2(5, 'rp', 'Progress reporting and your link')}<label class="tog"><input type="checkbox" id="ss-rep"${W.report ? ' checked' : ''}${sheet ? '' : ' disabled'}><span><b>Send topic progress to my Google Sheet</b> <span class="help">Off: nothing leaves students’ devices, and they don’t type a name. On: students type their first name and last initial, and you see how many problems each one did in each topic. ${sheet ? '' : 'It needs your Google Sheet. '}Before you turn it on, move the sheet to your school Google account, so student names stay in school systems.</span></span></label><span class="help">This switch is for both courses.</span>
+      ${SS2(5, 'rp', 'Your link')}<p class="help m-0">Nothing leaves students’ devices. Students don’t type a name or period to start. They can pick their period to see its due dates, and they type their name only on a work report they print.</p>
       <div class="ss-acts flex flex-wrap gap-2"><button type="button" class="btn" id="ss-pv">Preview as a ${esc(courseName(k))} student</button><button type="button" class="btn primary" id="ss-copy">Save and copy link for Classroom</button></div><span class="help">Copying the link also saves your changes.</span><div id="ss-out" role="status"></div></section></div></div>`;
   };
   const r = await modal({title:'Student site', wide:true, body:`<div class="grid gap-3"><div class="ss-tabs" role="tablist" aria-label="Course">${ks.map(x => `<button type="button" role="tab" class="ss-tab" data-k="${x}" aria-selected="${x === k}">${esc(courseName(x))}</button>`).join('')}</div><div id="ss-body" class="grid gap-3" role="tabpanel">${tabHTML()}</div></div>`,
@@ -31550,7 +31634,7 @@ const tvSite = () => isObj(S.meta.studentSite) && isObj(S.meta.studentSite.c) ? 
 // courses with a Student site (a class id students' files and codes carry)
 function tvCourses(){ const W = tvSite(); return W ? ssCourses().filter(k => isObj(W.c[k]) && /^[a-z0-9]{12}$/.test(W.c[k].id || '')) : []; }
 const tvC = k => ssOf(tvSite(), k);
-const tvRep = () => { const W = tvSite(); return !!(W && W.report && heatURL()); };
+const tvRep = () => false; // the hub no longer sends progress to the sheet
 function tvCur(){ const ks = tvCourses(); if (!ks.includes(TV.k)) TV.k = ks.includes(homeCourse()) ? homeCourse() : ks[0] || ''; const P = TV.k ? ssPers(TV.k) : []; if (TV.per && !P.includes(TV.per)) TV.per = ''; return {k:TV.k, ks, P}; }
 const tvPerOk = p => !TV.per || perKey(p) === perKey(TV.per);
 // every topic the course has (open or not), by the code students' pages use
@@ -31607,10 +31691,11 @@ async function tvAddFiles(files){
 function tvParseCodes(text){
   const out = [];
   String(text || '').split(/\r?\n/).forEach(line => { const L = line.trim(); if (!L) return;
-    let m = L.match(/^(.*?)\s+finished\s+[“"](.*?)[”"].*?code:?\s*([A-Z0-9]{4})-?([A-Z0-9]{4})\b/i);
-    if (m){ out.push({n:m[1].trim(), set:m[2], code:(m[3] + m[4]).toUpperCase(), line:L}); return; }
-    m = L.match(/^(.*?)[\s,;:|\t-]+([A-Z0-9]{4})-([A-Z0-9]{4})(?![A-Z0-9])/i);
-    if (m && /[A-Za-z]/.test(m[1])){ out.push({n:m[1].replace(/[\s,;:|\t-]+$/, '').trim(), code:(m[2] + m[3]).toUpperCase(), line:L}); return; }
+    // a work report code has three groups (ABCD-EFGH-JKLM); an older completion code has two
+    let m = L.match(/^(.*?)\s+finished\s+[“"](.*?)[”"].*?code:?\s*([A-Z0-9]{4})-?([A-Z0-9]{4})(?:-?([A-Z0-9]{4}))?\b/i);
+    if (m){ out.push({n:m[1].trim(), set:m[2], code:(m[3] + m[4] + (m[5] || '')).toUpperCase(), line:L}); return; }
+    m = L.match(/^(.*?)[\s,;:|\t-]+([A-Z0-9]{4})-([A-Z0-9]{4})(?:-([A-Z0-9]{4}))?(?![A-Z0-9])/i);
+    if (m && /[A-Za-z]/.test(m[1])){ out.push({n:m[1].replace(/[\s,;:|\t-]+$/, '').trim(), code:(m[2] + m[3] + (m[4] || '')).toUpperCase(), line:L}); return; }
     if (/[A-Z0-9]{4}-[A-Z0-9]{4}/i.test(L)) out.push({n:'', code:'', line:L, why:'no name'}); });
   return out;
 }
@@ -31623,25 +31708,26 @@ function tvCheckCodes(list){
     const h = certHubFind(x.n, x.code) || (tvShow(x.n) && tvShow(x.n) !== x.n.trim() ? certHubFind(tvShow(x.n), x.code) : null); if (!h){ res.push(Object.assign({ok:false, why:'name or code doesn’t match'}, x)); return; }
     const e = {c:h.a.id, n:tvShow(x.n), p:h.p, dn:h.d, L:h.L ? 1 : 0, at:Date.now()}, i = T.codes.findIndex(y => y.c === e.c && tvPK(y.p) === tvPK(e.p) && tvKey(y.n) === tvKey(e.n));
     if (i < 0) T.codes.push(e); else if (e.dn < T.codes[i].dn) T.codes[i] = e;
-    res.push(Object.assign({ok:true, a:h.a, p:h.p, dn:h.d, L:h.L, dup:i >= 0}, x)); });
+    res.push(Object.assign({ok:true, a:h.a, p:h.p, dn:h.d, L:h.L, dup:i >= 0, same:rptSeen(h.a.id, h.w, e.n)}, x)); });
   if (T.codes.length > 3000) T.codes = T.codes.slice(-3000);
   saveSoon(); return res;
 }
 async function tvCodesDialog(){
-  const r = await modal({title:'Paste completion codes', wide:true, body:`<div class="grid gap-3"><p class="m-0">In Google Classroom, copy the private comments students pasted (as many as you like), then paste them all here. Each line is checked the same way as Check a certificate.</p>
-    <textarea class="inp mono tv-paste" id="tv-paste" rows="10" placeholder="Maya R. finished “Energy set” (Regular, Period 4) on Saturday, December 5. Completion code: ABCD-EFGH&#10;Ben T.  WXYZ-2345" aria-label="Completion codes"></textarea>
-    <p class="help m-0">A line can also be a name and a code, like Maya R. ABCD-EFGH or Rivera, Maya, ABCD-EFGH. Capitals and spaces don’t matter.</p></div>`,
+  const r = await modal({title:'Paste report codes', wide:true, body:`<div class="grid gap-3"><p class="m-0">In Google Classroom, copy the private comments students pasted (as many as you like), then paste them all here. Each line is checked the same way as Check a work report.</p>
+    <textarea class="inp mono tv-paste" id="tv-paste" rows="10" placeholder="Maya R. finished “Energy set” (Regular, Period 4) on Saturday, December 5. Report code: ABCD-EFGH-JKLM&#10;Ben T.  WXYZ-2345-6789" aria-label="Report codes"></textarea>
+    <p class="help m-0">A line can also be a name and a code, like Maya R. ABCD-EFGH-JKLM or Rivera, Maya, ABCD-EFGH-JKLM. Capitals and spaces don’t matter.</p></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Check codes', kind:'primary', run:root => $('#tv-paste', root).value}]});
   if (!r || !r.trim()) return;
-  const list = tvParseCodes(r); if (!list.length){ toast('No codes found. Each line needs a name and a code like ABCD-EFGH.', 'error'); return; }
+  const list = tvParseCodes(r); if (!list.length){ toast('No codes found. Each line needs a name and a code like ABCD-EFGH-JKLM.', 'error'); return; }
   toast('Checking ' + tvPl(list.length, 'code') + '…');
   await new Promise(f => setTimeout(f, 30));
   const res = tvCheckCodes(list), ok = res.filter(x => x.ok), late = ok.filter(x => x.L), bad = res.filter(x => !x.ok);
   renderData();
   await modal({title:'Codes checked', wide:true, body:`<div class="grid gap-3"><p class="m-0" role="status"><b>${ok.length} of ${res.length}</b> matched: ${ok.length - late.length} on time, ${late.length} late.${bad.length ? ` <b class="tx-warn">${bad.length} didn’t match.</b>` : ''}</p>
-    <div class="mpl-wrap"><table class="mpl"><thead><tr><th scope="col">Student</th><th scope="col">Set</th><th scope="col">Period</th><th scope="col">Finished</th><th scope="col">Result</th></tr></thead><tbody>${res.map(x => `<tr><th scope="row">${esc(x.n ? tvShow(x.n) : '—')}</th><td>${x.ok ? esc(String(x.a.title || '').replace(/ \([^()]*study hub\)$/, '')) : esc(x.set || '')}</td><td>${x.ok && x.p ? esc(x.p) : ''}</td><td>${x.ok ? esc(tvDay(x.dn)) : ''}</td><td>${x.ok ? (x.L ? '<b>Late</b>' : 'On time') + (x.dup ? ' <span class="help">(already in)</span>' : '') : `<span class="tx-warn">Not checked: ${esc(x.why || 'no match')}</span>`}</td></tr>`).join('')}</tbody></table></div>
+    <div class="mpl-wrap"><table class="mpl"><thead><tr><th scope="col">Student</th><th scope="col">Set</th><th scope="col">Period</th><th scope="col">Finished</th><th scope="col">Result</th></tr></thead><tbody>${res.map(x => `<tr><th scope="row">${esc(x.n ? tvShow(x.n) : '—')}</th><td>${x.ok ? esc(String(x.a.title || '').replace(/ \([^()]*study hub\)$/, '')) : esc(x.set || '')}</td><td>${x.ok && x.p ? esc(x.p) : ''}</td><td>${x.ok ? esc(tvDay(x.dn)) : ''}</td><td>${x.ok ? (x.L ? '<b>Late</b>' : 'On time') + (x.dup ? ' <span class="help">(already in)</span>' : '') + (x.same ? ` <b class="tx-warn">Same work as ${esc(tvShow(x.same))}’s report</b>` : '') : `<span class="tx-warn">Not checked: ${esc(x.why || 'no match')}</span>`}</td></tr>`).join('')}</tbody></table></div>
+    ${res.some(x => x.same) ? '<p class="help m-0"><b>Same work</b> means two reports have one report ID: one student’s practice was moved to another device. Talk with both students.</p>' : ''}
     ${bad.length ? '<p class="help m-0">A code that doesn’t match usually has the name spelled differently from the student’s page. Ask the student to show you their code page.</p>' : ''}
-    <p class="help m-0">Completion credit only: codes are made on the student’s device.</p></div>`, actions:[{label:'Done', kind:'primary', value:true}]});
+    <p class="help m-0">Completion credit only: codes are made on the student’s device. Same work means two reports share one report ID.</p></div>`, actions:[{label:'Done', kind:'primary', value:true}]});
 }
 
 /* ---- Who finished each assigned set: codes first, then handed-in files ---- */
@@ -31745,7 +31831,7 @@ function tvSideHTML(){
     ${ks.length > 1 ? `<div class="seg" role="group" aria-label="Course">${ks.map(x => `<button data-act="tv-k" data-v="${esc(x)}" aria-pressed="${x === k}">${esc(courseName(x))}</button>`).join('')}</div>` : ''}
     ${P.length ? `<label class="fld"><span class="fld-l">Class period</span><select class="inp" id="tv-per"><option value="">All periods</option>${P.map(p => `<option value="${esc(p)}"${perKey(TV.per) === perKey(p) ? ' selected' : ''}>Period ${esc(p)}</option>`).join('')}</select></label>` : ''}
     <div class="grid gap-2"><span class="fld-l">Add what students turned in</span>
-      <button class="btn" data-act="tv-codes">Paste completion codes…</button>
+      <button class="btn" data-act="tv-codes">Paste report codes…</button>
       <button class="btn" data-act="tv-files">Add progress files…</button><input type="file" id="tv-file" accept=".json,application/json" multiple hidden>
       <span class="help">You can also drop several files on this page.</span></div>
     <div class="grid gap-2"><span class="fld-l">Share and act</span>
@@ -31770,8 +31856,8 @@ function tvMainHTML(){
       ${R.off.length ? `<div class="warn-box tv-off"><b>Not on your class list:</b> ${nm(R.off)}. A nickname or a different spelling? Match them so the right student gets credit. Until then they are left out of the ID and email gradebook files. <button class="btn sm" data-act="tv-match" data-a="${esc(a.id)}">Match names…</button></div>` : ''}
       ${!R.done.length ? '<p class="help m-0">No codes yet. Ask students to paste their code into Classroom, then paste them here.</p>' : ''}${!R.roster ? '<p class="help m-0">To see who hasn’t finished, add your class list for this period in Classes.</p>' : ''}
       <div class="flex flex-wrap gap-2"><button class="btn sm" data-act="tv-gb" data-a="${esc(a.id)}">Export for gradebook…</button></div></div>`; };
-  const setsH = sets.length ? sets.map(setCard).join('') : emptyState('check', 'No assigned sets yet', 'In Student site, add an assigned set with a due date for each period. Students finish it on the hub and get a completion code to paste in Classroom.', `<button class="btn primary" data-act="student-site" data-k="${esc(k)}">Open Student site…</button>`, tint);
-  const noCodes = sets.length && !sets.some(R => R.done.length) ? `<div class="tv-empty" role="note"><b>No completion codes yet.</b> Ask students to paste their code into Classroom, then paste them here. <button class="btn sm primary" data-act="tv-codes">Paste completion codes…</button></div>` : '';
+  const setsH = sets.length ? sets.map(setCard).join('') : emptyState('check', 'No assigned sets yet', 'In Student site, add an assigned set with a due date for each period. Students finish it on the hub and get a work report with a code to paste in Classroom.', `<button class="btn primary" data-act="student-site" data-k="${esc(k)}">Open Student site…</button>`, tint);
+  const noCodes = sets.length && !sets.some(R => R.done.length) ? `<div class="tv-empty" role="note"><b>No report codes yet.</b> Ask students to paste their code into Classroom, then paste them here. <button class="btn sm primary" data-act="tv-codes">Paste report codes…</button></div>` : '';
   // topics
   const topicsH = topics.length ? `<div class="card" style="overflow:auto"><table class="gtab w-full tv-tab"><thead><tr><th scope="col">Topic</th><th scope="col">Students</th><th scope="col">Problems tried</th><th scope="col">Right on the first try</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>${topics.map(x => `<tr${x.weak ? ' class="tv-weak"' : ''}><th scope="row">${esc(x.t.name)}<span class="help tv-u">${esc(x.t.unit)}${x.weak ? ' · <b>struggling</b>' : ''}</span></th><td>${x.st}</td><td>${x.n}</td><td>${tvBar(x.f, x.n, `${tvPct(x.f, x.n)}% right on the first try`)}<span class="help">${tvPct(x.f, x.n)}% (${x.f} of ${x.n})</span></td><td><button class="btn sm" data-act="tv-link" data-t="${esc(x.code)}" aria-label="Make a study link for ${esc(x.t.name)}">Study link</button></td></tr>`).join('')}</tbody></table></div>
     <p class="help m-0">From ${[files.length ? tvPl(files.length, 'progress file') : '', sts.some(s => s.sheet) ? 'your sheet' : ''].filter(Boolean).join(' and ')}. Struggling: under 60% right on the first try. A study link opens the hub with “Here’s what to work on”.</p>`
@@ -31860,7 +31946,7 @@ function tvPrintHTML(k){
   const tT = topics.length ? `<table class="tvp-t"><thead><tr><th>Topic</th><th>Students</th><th>Tried</th><th>Right on first try</th></tr></thead><tbody>${topics.slice(0, 6).map(x => `<tr><td>${esc(x.t.name)}${x.weak ? ' <b>(struggling)</b>' : ''}</td><td>${x.st}</td><td>${x.n}</td><td>${tvPct(x.f, x.n)}%</td></tr>`).join('')}</tbody></table>${topics.length > 6 ? `<p class="tvp-s">${topics.length - 6} more topics on screen.</p>` : ''}` : '<p>No topic data yet.</p>';
   const mT = MK.n ? `<p>${MK.list.slice(0, 4).map(x => `${esc(cap1tv(MK_SHORT[x.k]))}: ${x.c} (${tvPct(x.c, MK.n)}%)`).join(' · ')}</p><p><b>Teach next:</b> ${esc(MK_TIP[MK.list[0].k])}</p>` : '<p>No mistake types yet.</p>';
   const hT = HB.N ? `<table class="tvp-t tvp-hab"><thead><tr><th>Habit</th><th>Students</th><th>What to teach next</th></tr></thead><tbody>${HB.rows.map(x => `<tr><td>${esc(x.l)}</td><td>${x.of ? `${x.a} of ${x.of}` : '—'}</td><td>${esc(x.tip)}</td></tr>`).join('')}</tbody></table>` : '<p>No progress files yet.</p>';
-  return `<div class="tvp"><header class="tvp-h"><h1>${esc(courseName(k))} · ${TV.per ? 'Period ' + esc(TV.per) : 'All periods'}: Student site summary</h1><p>${esc(new Date().toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'}))} · ${tvPl(sts.length, 'student')} with data · from completion codes${files ? ` and ${tvPl(files, 'progress file')}` : ''}${sts.some(s => s.sheet) ? ' and your sheet' : ''}</p></header>
+  return `<div class="tvp"><header class="tvp-h"><h1>${esc(courseName(k))} · ${TV.per ? 'Period ' + esc(TV.per) : 'All periods'}: Student site summary</h1><p>${esc(new Date().toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'}))} · ${tvPl(sts.length, 'student')} with data · from report codes${files ? ` and ${tvPl(files, 'progress file')}` : ''}${sts.some(s => s.sheet) ? ' and your sheet' : ''}</p></header>
     <h2>Assigned sets (completion credit)</h2>${setT}<h2>Topics: lowest first</h2>${tT}<h2>Most common mistake types</h2>${mT}<h2>Class study habits</h2>${hT}
     <p class="tvp-s">Codes and files are made on students’ devices: good for completion credit, not proof. Milestones stay private to each student.</p></div>`;
 }

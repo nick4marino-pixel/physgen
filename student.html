@@ -17,7 +17,7 @@ window.__pgPre = (function(){
     var m = /^#class=([\w-]+)/.exec(location.hash); if (!m || !window.DecompressionStream) return null;
     var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json().then(function(d){
-      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=dc5c976423').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
+      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=81caec1ec4').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
       return o; }).catch(function(){ return null; });
   } catch (e){ return null; }
 })();
@@ -3475,12 +3475,54 @@ async function busGet(base, q){
 
  // build.py copies each STUDENT-START..STUDENT-END piece of this file (in order) into the light student page, student.html
 /*PRAC-HELPERS-START*/
-// Verification code printed on a completion certificate. The teacher's copy of PhysGen recomputes it to check a certificate.
+// Verification code (work reports, older certificates and completion codes). The teacher's copy of EZA Physics recomputes it to check one.
 function pgCertCode(id, key, name, day, extra){
   const t = `${id}|${key || ''}|${String(name).toLowerCase().replace(/[^a-z0-9]/g, '')}|${day}` + (extra ? '|' + extra : '');
   let h1 = 2166136261, h2 = 5381; for (let i = 0; i < t.length; i++){ const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 33) ^ c) | 0; }
   const s = ((h1 >>> 0).toString(36) + (h2 >>> 0).toString(36)).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/[O0]/g, '8').replace(/[I1L]/g, '7').padEnd(8, 'X');
   return s.slice(0, 4) + '-' + s.slice(4, 8);
+}
+/* ---------- Work reports: what a student did on an assignment, printed and turned in (nothing is sent anywhere) ----------
+   The report ID (4 characters) is made once per student's progress and travels with it, so two reports with the same ID come
+   from one student's work moved to another device. The code is ID-AAAA-BBBB: AAAA checks the set, name, day and ID; BBBB also
+   checks the extra marks (skips and copied numbers, or the hub's period and late mark). The teacher's copy recomputes both. */
+function pgWid(){
+  const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', r = new Uint32Array(4);
+  try { crypto.getRandomValues(r); } catch { for (let i = 0; i < 4; i++) r[i] = Math.floor(Math.random() * 4294967296); }
+  return [...r].map(x => abc[x % abc.length]).join('');
+}
+function pgRptCode(id, key, name, day, wid, extra){
+  const h = x => pgCertCode(id, key, name, day, x).replace('-', '').slice(0, 4);
+  return wid + '-' + h('w' + wid) + '-' + h('w' + wid + '|' + (extra || ''));
+}
+// one finished problem, as the report shows its result
+function pgRptResult(w){
+  const n = +w.n || 0, how = w.v === 'f' ? 'Right on the first try' : w.v === 'r' ? `Right after ${n} ${n === 1 ? 'try' : 'tries'}` : w.v === 's' ? (n ? `Answer shown after ${n} ${n === 1 ? 'try' : 'tries'}` : 'Answer shown') : 'Skipped';
+  const help = [w.h ? `help step ${w.h}` : '', w.x ? 'worked example' : ''].filter(Boolean);
+  return how + (help.length && w.v !== 'k' ? ` (used ${help.join(' and ')})` : '');
+}
+// The report as HTML, for the screen and for printing (black and white, letter paper). o: {title, course, name, finished, due, stats:[...], code, rows:[work entries], note}
+const PG_RPT_CSS = `.wr{font:14px/1.45 Helvetica,Arial,sans-serif;color:#111;background:#fff;text-align:left}.wr h1{font-size:21px;margin:0 0 2px}.wr .wr-k{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#555;margin:0}
+.wr .wr-top{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;border-bottom:2px solid #111;padding-bottom:10px;margin-bottom:10px;flex-wrap:wrap}.wr .wr-who{font-size:18px;font-weight:700;margin:6px 0 0}
+.wr .wr-code{border:2px solid #111;border-radius:8px;padding:6px 12px;text-align:center;min-width:170px}.wr .wr-code b{display:block;font:700 20px Menlo,Consolas,monospace;letter-spacing:.04em}
+.wr .wr-stats{margin:0 0 10px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:4px 18px}.wr table{width:100%;border-collapse:collapse;font-size:13px}.wr th,.wr td{border:1px solid #999;padding:5px 7px;vertical-align:top;text-align:left}
+.wr thead th{background:#eee;font-size:12px}.wr tr{break-inside:avoid}.wr .wr-p{color:#222}.wr .wr-t{font-weight:700;display:block}.wr .wr-ans{word-break:break-word}.wr .wr-note{font-size:11.5px;color:#444;margin:10px 0 0}
+.wr .wr-none{color:#666;font-style:italic}`;
+function pgRptBody(o){
+  const e = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+  const rows = (o.rows || []).map((w, i) => `<tr><td>${i + 1}</td><td class="wr-p"><span class="wr-t">${e(w.t || 'Problem')}${w.tp ? ` <span style="font-weight:400;color:#555">· ${e(w.tp)}</span>` : ''}</span>${e(w.p || '')}</td><td class="wr-ans">${w.a ? e(w.a) : '<span class="wr-none">none</span>'}</td><td>${e(pgRptResult(w))}</td></tr>`).join('');
+  return `<div class="wr"><div class="wr-top"><div><p class="wr-k">Work report${o.course ? ' · ' + e(o.course) : ''}</p><h1>${e(o.title || 'Practice')}</h1><p class="wr-who">${e(o.name || '')}</p><p style="margin:2px 0 0">${e(o.finished || '')}${o.due ? ' · ' + e(o.due) : ''}</p></div>
+    <div class="wr-code"><span class="wr-k">Report code</span><b>${e(o.code || '')}</b></div></div>
+    <ul class="wr-stats">${(o.stats || []).map(s => `<li>${e(s)}</li>`).join('')}</ul>
+    ${rows ? `<table><thead><tr><th scope="col" style="width:28px">#</th><th scope="col">Problem, with this student’s numbers</th><th scope="col" style="width:22%">Answer entered</th><th scope="col" style="width:20%">Result</th></tr></thead><tbody>${rows}</tbody></table>` : '<p class="wr-none">No problems are listed on this report.</p>'}
+    <p class="wr-note">${e(o.note || 'Every student gets different numbers. The teacher checks the name and report code in EZA Physics. Nothing from this page was sent anywhere: it was made on the student’s device.')}</p></div>`;
+}
+// Print the report from a hidden frame (no pop-up to allow). Chrome's print dialog also saves it as a PDF.
+function pgRptPrint(o){
+  const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
+  document.body.appendChild(f);
+  const d = f.contentDocument; d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${String(o.file || 'Work report').replace(/[<>&]/g, '')}</title><style>@page{size:letter;margin:0.5in}body{margin:0}${PG_RPT_CSS}</style></head><body>${pgRptBody(o)}</body></html>`); d.close();
+  setTimeout(() => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch {} setTimeout(() => f.remove(), 60000); }, 150);
 }
 // The numbers (and words) in one version of a problem, as plain text. A mistake report carries them, so the teacher sees what the student saw.
 function pgFlagNums(it){ return ((it && it.vars) || []).map(v => `${v.name} = ${v.word !== undefined ? v.word : fmtNum(v.value, v.d, true) + (v.unit ? (v.unit === '°' ? '' : ' ') + v.unit : '')}`).join(', '); }
@@ -3933,7 +3975,7 @@ function practiceRun(data, root, hooks){
   const topics = [...new Set(items.map(q => q.topic || 'General'))];
   let st; try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { st = {}; }
   // progress is signed so that editing it (in the browser or in a progress code) is caught
-  const sigOf = o => pgCertCode(data.id, (data.assign && data.assign.key) || 'p', JSON.stringify([o.name || '', o.solved || 0, o.first || 0, o.skips || 0, o.flags || 0, o.completedAt || '', o.code || '', Object.keys(o.topics || {}).sort().map(t => [t, !!o.topics[t].done, o.topics[t].streak || 0])]) + (o.ps && Object.keys(o.ps).length ? '|' + JSON.stringify(Object.keys(o.ps).sort().map(k => [k, o.ps[k]])) : ''), 0);
+  const sigOf = o => pgCertCode(data.id, (data.assign && data.assign.key) || 'p', JSON.stringify([o.name || '', o.solved || 0, o.first || 0, o.skips || 0, o.flags || 0, o.completedAt || '', o.code || '', Object.keys(o.topics || {}).sort().map(t => [t, !!o.topics[t].done, o.topics[t].streak || 0])]) + (o.ps && Object.keys(o.ps).length ? '|' + JSON.stringify(Object.keys(o.ps).sort().map(k => [k, o.ps[k]])) : '') + (o.wid ? '|w' + o.wid : '') + (Array.isArray(o.wk) && o.wk.length ? '|' + JSON.stringify(o.wk) : ''), 0);
   const MAXK = 'physgen-practice-max-' + data.id;
   const sticky = () => { try { return JSON.parse(localStorage.getItem(MAXK) || '{}'); } catch { return {}; } };
   let tampered = false;
@@ -3941,6 +3983,8 @@ function practiceRun(data, root, hooks){
   { const m = sticky(); st.skips = Math.max(st.skips || 0, m.s || 0); st.flags = Math.max(st.flags || 0, m.f || 0); }
   if (tampered){ st.sig = sigOf(st); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
   if (HUB.name) st.name = String(HUB.name).slice(0, 60); if (HUB.per) st.per = String(HUB.per).slice(0, 24);
+  // the report ID: made once, and moved with the progress (see pgWid)
+  if (!/^[A-Z2-9]{4}$/.test(st.wid || '')) st.wid = pgWid();
   st.topics = st.topics || {}; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; });
   const A = data.assign || null;
   // How the set runs. Old links keep "right in a row" mastery; new ones show progress instead.
@@ -3955,7 +3999,22 @@ function practiceRun(data, root, hooks){
     const lad = cur && cur.q === q && ldOK(cur.inst) && v !== 'k' ? (cur.ldMax || 0) : null; if (lad != null) ldRecord(q, v, lad);
     const here = !!cur && cur.q === q, guess = here && (v === 'r' || v === 's') ? mkGuess() : '';
     if (here && (v === 'r' || v === 's') && typeof HUB.mistake === 'function' && !G()) cur.mkAsk = {g:guess, k:guess, done:false};
+    if (here && !G()) try { wkLog(q, v); } catch {}
     if (typeof HUB.attempt === 'function') try { HUB.attempt(Object.assign({id:q.id, v, sure:here ? cur.sure || '' : '', tries:here ? cur.tries || 0 : 0, btn:!!(here && cur.btnShow)}, lad != null ? {l:lad} : {}, here ? {h:numKey(cur.inst)} : {}, v === 'r' || v === 's' ? {mk:guess} : {})); } catch {} }
+  // The work report's list: each finished problem with the student's own numbers, the answer they entered and how it went
+  function wkLog(q, v){
+    const c = cur, it = c.inst; let p = '';
+    const ch = {};   // choice letter → its text
+    try { const d = document.createElement('div'); d.innerHTML = questionHTML(it, cfg, 'exam');
+      d.querySelectorAll('.q-num, figure, svg, canvas, img, style, script, .wbox-grid, .katex-mathml, [aria-hidden="true"], [hidden]').forEach(x => x.remove());
+      d.querySelectorAll('.bubble').forEach(x => { const t = x.textContent.trim(), li = x.parentElement; x.textContent = t + ') '; if (li) ch[t] = li.textContent.replace(/\s+/g, ' ').trim().slice(t.length + 2); });
+      d.querySelectorAll('div, p, li, ol, ul, br, table, tr').forEach(x => x.after(document.createTextNode(' ')));
+      p = d.textContent.replace(/\s+/g, ' ').trim(); } catch {}
+    let a = v === 'k' ? '' : flagAnswer(); if (/^[A-Z](, [A-Z])*$/.test(a) && a.split(', ').every(x => ch[x])) a = a.split(', ').map(x => x + ') ' + ch[x]).join('; ');
+    const W = Array.isArray(st.wk) ? st.wk : (st.wk = []);
+    W.push({q:String(q.id), t:String(q.title || '').slice(0, 90), tp:String(q.topic || '').slice(0, 60), p:p.slice(0, 500), a:a.slice(0, 200), v, n:c.tries || 0, h:c.ldMax || 0, x:c.example ? 1 : 0, d:Date.now()});
+    if (W.length > 60) st.wk = W.slice(-60);
+  }
   // Learning from mistakes: after a miss (or a right answer that needed help), the student names the kind of mistake in one tap.
   // The page picks the likely one when it can tell from what it already noticed (the slip notes, numbers from a copied problem, help before any try).
   function slipNote(t){ const k = mkSlipKind(t); if (k && cur){ cur.slips = cur.slips || {}; cur.slips[k] = 1; } }
@@ -3986,10 +4045,11 @@ function practiceRun(data, root, hooks){
   const RT = typeof data.rt === 'string' && /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(data.rt) ? data.rt : '';
   const RK = 'physgen-rates', RQ = 'physgen-rate-q', DK = 'physgen-dev', RATE_OK = !!RT && data.rate !== false;
   // Live progress: the teacher sees each student's progress as they work, so the page asks for a name first
-  const LIVE = !!RT && !!data.live;
+  // Student pages send no student data, so live progress is off (an older link's setting is ignored) and no page asks for a name to start
+  const LIVE = false;
   // Class periods: when the teacher lists theirs, each student picks one, so Data → Progress can show one period at a time
   const PERS = LIVE && Array.isArray(data.per) ? [...new Set(data.per.map(x => String(x).trim().slice(0, 24)).filter(Boolean))].slice(0, 20) : [], perLabel = x => /^\d{1,2}[A-Za-z]?$/.test(x) ? 'Period ' + x : x;
-  const NONAME = () => (!!A || LIVE) && (!st.name || PERS.length > 0 && !PERS.includes(st.per));
+  const NONAME = () => false;
   // the period rides along at the end of the name, so the teacher's sheet needs no new column
   const liveName = () => { const t = PERS.length && PERS.includes(st.per) ? ` [${perLabel(st.per)}]` : ''; return String(st.name || '').slice(0, 60 - t.length) + t; };
   let liveAt = 0, liveSig = '', liveT = 0, sheetOK = 0;
@@ -4100,8 +4160,7 @@ function practiceRun(data, root, hooks){
         <label class="pr-fopt"><input type="radio" name="pr-fw" value="problem"><span><b>In the problem</b><span class="pr-sm">The wording, the numbers or the diagram</span></span></label>
         <label class="pr-fopt"><input type="radio" name="pr-fw" value="solution"><span><b>In the answer or the solution</b><span class="pr-sm">The answer it checks against, the steps or the explanation</span></span></label></fieldset>
       <label class="pr-fl" for="pr-fnote"><span><b>What looks wrong?</b> <span class="pr-sm">(optional)</span></span><textarea class="pr-in pr-ta pr-fnote" id="pr-fnote" rows="3" maxlength="500" placeholder="For example: it says the box slides up the ramp, but the picture shows it sliding down"></textarea></label>
-      <label class="pr-fl" for="pr-fname"><span><b>Your name</b> <span class="pr-sm">(optional)</span></span><input class="pr-in pr-fname" id="pr-fname" maxlength="60" autocomplete="name" value="${esc(st.name || '')}"></label>
-      <p class="pr-sm m0">Your teacher also sees the numbers you got and the answer you entered.</p>
+      <p class="pr-sm m0">Your teacher also sees the numbers you got and the answer you entered, but not your name.</p>
       <p class="pr-warn m0 pr-ferr" role="alert"></p>
       <div class="pr-acts"><button class="pr-btn pr-go" type="submit">${RT ? 'Send to my teacher' : 'Next'}</button><button class="pr-btn" type="button" data-fx="close">Cancel</button></div></form>`;
     document.body.appendChild(FL); root.inert = true; document.documentElement.classList.add('pr-lock');
@@ -4121,7 +4180,7 @@ function practiceRun(data, root, hooks){
     FL.querySelector('form').addEventListener('submit', async e => { e.preventDefault(); if (busy) return;
       const fm = e.target, w = (fm.querySelector('[name=pr-fw]:checked') || {}).value, err = fm.querySelector('.pr-ferr');
       if (!w){ err.textContent = 'Pick where the mistake is: in the problem, or in the answer or solution.'; fm.querySelector('[name=pr-fw]').focus(); return; }
-      const r = {id:Math.random().toString(36).slice(2, 10), u:RT, ti:String(data.title || '').slice(0, 120), q:String(c.q.id), t:String(c.q.title || '').slice(0, 120), w, n:fm.querySelector('.pr-fnote').value.trim().slice(0, 500), x:pgFlagNums(c.inst).slice(0, 400), a:ans.slice(0, 300), o:how, nm:fm.querySelector('.pr-fname').value.trim().replace(/\s+/g, ' ').slice(0, 60), v:ver};
+      const r = {id:Math.random().toString(36).slice(2, 10), u:RT, ti:String(data.title || '').slice(0, 120), q:String(c.q.id), t:String(c.q.title || '').slice(0, 120), w, n:fm.querySelector('.pr-fnote').value.trim().slice(0, 500), x:pgFlagNums(c.inst).slice(0, 400), a:ans.slice(0, 300), o:how, nm:'', v:ver};
       busy = true; const sb = fm.querySelector('[type=submit]'); sb.disabled = true; if (RT) sb.textContent = 'Sending…';
       const v = RT ? await sheetVersion() : 0;
       if (!FL) return;
@@ -4134,41 +4193,25 @@ function practiceRun(data, root, hooks){
   const tick = setInterval(() => { if (!root.isConnected){ clearInterval(tick); return; } if (!document.hidden && Date.now() - lastAct < 120000 && !st.completedAt){ st.time = (st.time || 0) + 10000; save(); } }, 10000);
   function complete(){
     if (!A || st.completedAt || goalDone() < goalN()) return false;
-    st.completedAt = new Date().toISOString(); st.certX = O.v >= 2 ? `s${st.skips || 0}f${st.flags || 0}` : ''; st.code = pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt)) + (st.certX ? '-' + pgCertCode(data.id, A.key, st.name || '', dayNum(st.completedAt), st.certX).replace('-', '').slice(0, 4) : ''); save(); view = 'cert'; return true;
+    st.completedAt = new Date().toISOString(); st.certX = O.v >= 2 ? `s${st.skips || 0}f${st.flags || 0}` : ''; st.code = st.name ? rptCode() : ''; save(); view = 'cert'; return true;
   }
+  // the report code, from the name the student types for the report (it stays on this device)
+  const rptCode = () => pgRptCode(data.id, A.key, st.name || '', dayNum(st.completedAt), st.wid, st.certX || '');
   function certStats(){
     const tp = topics.filter(t => st.topics[t].done).length, pct = st.solved ? Math.round(st.first / st.solved * 100) : 0;
     return [`${st.solved} problem${st.solved === 1 ? '' : 's'} solved`, `${pct}% right on the first try`, ALL ? `all ${items.length} problems solved` : MAST && (A && A.goal !== 'count' || tp) ? `${tp} of ${topics.length} topic${topics.length === 1 ? '' : 's'} mastered` : '', `${mins()} minute${mins() === 1 ? '' : 's'} of practice`, O.v >= 2 ? `${st.skips || 0} skipped` : '', O.v >= 2 && st.flags ? `${st.flags} answer${st.flags === 1 ? '' : 's'} matched copied numbers` : ''].filter(Boolean);
   }
-  function certPNG(){
-    const W = 1650, H = 1275, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const c = cv.getContext('2d');
-    const acc = '#0b57d0', ink = '#1d1d1f', mut = '#5f6368';
-    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
-    const g = c.createLinearGradient(0, 0, W, H); g.addColorStop(0, '#eef4ff'); g.addColorStop(1, '#f7f0ff'); c.fillStyle = g; c.fillRect(40, 40, W - 80, H - 80);
-    c.strokeStyle = acc; c.lineWidth = 6; c.strokeRect(70, 70, W - 140, H - 140); c.lineWidth = 1.5; c.strokeRect(90, 90, W - 180, H - 180);
-    c.textAlign = 'center'; const T = (txt, y, font, col) => { c.font = font; c.fillStyle = col; c.fillText(txt, W / 2, y); };
-    const fit = (txt, max, size, fam, weight = '') => { let s = size; do { c.font = `${weight} ${s}px ${fam}`; s -= 2; } while (c.measureText(txt).width > max && s > 20); return c.font; };
-    T('CERTIFICATE OF COMPLETION', 230, '600 40px Helvetica, Arial, sans-serif', acc);
-    T('This certifies that', 330, 'italic 36px Georgia, serif', mut);
-    const nm = st.name || 'Student'; T(nm, 450, fit(nm, W - 360, 104, 'Georgia, serif', 'bold'), ink);
-    c.strokeStyle = '#c7cdd8'; c.lineWidth = 2; c.beginPath(); c.moveTo(W / 2 - 420, 485); c.lineTo(W / 2 + 420, 485); c.stroke();
-    T('completed the assignment', 560, 'italic 36px Georgia, serif', mut);
-    const ti = data.title || 'Practice'; T(ti, 650, fit(ti, W - 360, 60, 'Helvetica, Arial, sans-serif', '600'), ink);
-    if (A && ownCourse(A.course)) T(ownCourse(A.course), 710, '32px Helvetica, Arial, sans-serif', mut);
-    T(certStats().join('  ·  '), 800, fit(certStats().join('  ·  '), W - 300, 32, 'Helvetica, Arial, sans-serif'), ink);
-    T('Completed ' + fmtWhen(st.completedAt), 870, '30px Helvetica, Arial, sans-serif', ink);
-    if (A && A.due) T(late() ? `Turned in after the due date (${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {month:'long', day:'numeric'})})` : `On time · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {month:'long', day:'numeric'})}`, 918, '26px Helvetica, Arial, sans-serif', late() ? '#b3261e' : '#137333');
-    c.fillStyle = '#fff'; c.strokeStyle = acc; c.lineWidth = 2; const bx = W / 2 - 260, by = 990; c.beginPath(); c.roundRect ? c.roundRect(bx, by, 520, 110, 18) : c.rect(bx, by, 520, 110); c.fill(); c.stroke();
-    T('VERIFICATION CODE', by + 40, '600 22px Helvetica, Arial, sans-serif', mut); T(st.code || '', by + 88, 'bold 44px Menlo, Consolas, monospace', acc);
-    T('Made with EZA Physics', H - 125, '22px Helvetica, Arial, sans-serif', mut);
-    return cv;
-  }
-  function dl(name, blob){ const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+  const shortDay = d => new Date(d + 'T12:00').toLocaleDateString(undefined, {month:'long', day:'numeric'});
+  const rptData = () => ({title:data.title || 'Practice', course:A && ownCourse(A.course) || '', name:st.name || '', finished:'Finished ' + fmtWhen(st.completedAt), due:A && A.due ? (late() ? `after the due date (${shortDay(A.due)})` : `on time, due ${shortDay(A.due)}`) : '', stats:certStats(), code:st.code || '', rows:Array.isArray(st.wk) ? st.wk : [],
+    file:`Work report - ${(data.title || 'Practice').replace(/[^\w\- ]+/g, '')} - ${(st.name || 'Student').replace(/[^\w\- ]+/g, '')}`});
   function certHTML(){
-    return `<main class="pr-card pr-cert-card"><div class="pr-confetti" aria-hidden="true">🎉</div><h2 class="pr-cert-h">Assignment complete!</h2><p class="pr-cert-p">Nice work, ${esc(st.name || '')}. Save your certificate and turn it in on Google Classroom.</p>
-      <div class="pr-cert-img"><img alt="Certificate of completion for ${esc(st.name || '')}" src="${certPNG().toDataURL('image/png')}"></div>
-      <div class="pr-acts pr-center"><button class="pr-btn pr-go" data-a="dlcert">Save certificate (picture)</button><button class="pr-btn" data-a="printcert">Print or save as PDF</button><button class="pr-btn" data-a="keep">Keep practicing</button></div>
-      <ol class="pr-steps"><li>Click <b>Save certificate</b>. It downloads as a picture.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b> › <b>File</b>, and pick the picture.</li><li>Click <b>Turn in</b>.</li></ol></main>`;
+    // the name goes only on the printed report; once the report has a code, the name can't change
+    if (!st.name || !st.code) return `<main class="pr-card pr-cert-card"><div class="pr-confetti" aria-hidden="true">🎉</div><h2 class="pr-cert-h">Assignment complete!</h2>
+      <form class="pr-name" data-f="rptname"><label for="pr-rn"><b>Your name for your work report</b> <span class="pr-sm">First and last name, as in Google Classroom. It is printed on the report and stays on this device. Check the spelling: it can’t be changed later.</span></label><input class="pr-in" id="pr-rn" autocomplete="name" required maxlength="60" placeholder="First and last name" value="${esc(st.name || '')}"><p class="pr-warn m0" id="pr-rnerr" role="alert"></p><button class="pr-btn pr-go" type="submit">Make my work report</button></form></main>`;
+    return `<main class="pr-card pr-cert-card"><h2 class="pr-cert-h">Assignment complete!</h2><p class="pr-cert-p">Nice work, ${esc(st.name)}. Print your work report or save it as a PDF, and turn it in on Google Classroom.</p>
+      <div class="pr-acts pr-center"><button class="pr-btn pr-go" data-a="printcert">Print or save as PDF</button><button class="pr-btn" data-a="keep">Keep practicing</button></div>
+      <ol class="pr-steps"><li>Click <b>Print or save as PDF</b>. To get a file, pick <b>Save as PDF</b> as the printer.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b> › <b>File</b>, and pick the PDF.</li><li>Click <b>Turn in</b>.</li></ol>
+      <div class="pr-rpt">${pgRptBody(rptData())}</div></main>`;
   }
   const save = () => { try { st.sig = sigOf(st); localStorage.setItem(KEY, JSON.stringify(st)); const m = sticky(); localStorage.setItem(MAXK, JSON.stringify({s:Math.max(m.s || 0, st.skips || 0), f:Math.max(m.f || 0, st.flags || 0)})); } catch {} if (LIVE) try { liveSend(); } catch {} };
   const cfg = {g:data.g, courseLevel:data.level || '', boxes:[], vis:{}, layout:{}, preview:Object.assign({font:'Crimson Pro', accent:'cobalt'}, data.preview || {}, {scale:100, contrast:false})};
@@ -4754,7 +4797,7 @@ function practiceRun(data, root, hooks){
   function header(){
     const done = SET ? workedN() : goalDone(), N = SET ? items.length : goalN(), grp = G(), gs = grp ? Object.values(gRec().marks).filter(x => x === 'ok').length : 0;
     const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${PTS ? `<b>${score()} points</b>` : `${firstN()} right on the first try`}${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
-    return `<header class="pr-head">${typeof HUB.back === 'function' ? `<div><button type="button" class="pr-btn pr-hubback" data-a="hub">← ${esc(HUB.backLabel || 'Back')}</button></div>` : ''}<div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && ownCourse(A.course) ? `<div class="pr-sm">${esc(ownCourse(A.course))}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View certificate</button>' : ''}</div>`}</div>
+    return `<header class="pr-head">${typeof HUB.back === 'function' ? `<div><button type="button" class="pr-btn pr-hubback" data-a="hub">← ${esc(HUB.backLabel || 'Back')}</button></div>` : ''}<div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && ownCourse(A.course) ? `<div class="pr-sm">${esc(ownCourse(A.course))}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View my work report</button>' : ''}</div>`}</div>
       ${GROUP_OK && view !== 'cert' && !NONAME() ? `<div class="pr-mode" role="group" aria-label="How are you studying?">${HUB.group ? '' : `<button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>`}${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
       ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK || typeof HUB.back === 'function' && (topics.length < 2 || HUB.noChips) ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
@@ -4940,6 +4983,7 @@ function practiceRun(data, root, hooks){
     if (e.target.dataset.f === 'ld'){ ldCheck(+e.target.dataset.r); return; }
     if (e.target.dataset.f === 'group'){ const raw = $('#pr-gc').value.trim().toUpperCase().replace(/\s+/g, ' '), c = gNorm(raw); if (c.length < 3){ $('#pr-gerr').textContent = 'Use at least 3 letters or numbers, the same ones everyone in your group types.'; $('#pr-gc').focus(); return; } const sz = $('#pr-gsz') ? +$('#pr-gsz').value : 3, me = $('#pr-gme') ? +$('#pr-gme').value : 0; if (me > sz){ $('#pr-gerr').textContent = `Pick person 1 to ${sz}, or “We share this device”.`; $('#pr-gme').focus(); return; }
       st.gcode = c; st.gshow = raw.slice(0, 24); st.gsz = sz; st.gme = me; st.mode = 'group'; save(); gOpen(gRec().k); return; }
+    if (e.target.dataset.f === 'rptname'){ if (!A || !st.completedAt || st.code) return; const v = $('#pr-rn').value.trim().replace(/\s+/g, ' ').slice(0, 60), er = $('#pr-rnerr'); if (v.length < 2 || !/[A-Za-z]/.test(v)){ if (er) er.textContent = 'Type your first and last name.'; $('#pr-rn').focus(); return; } st.name = v; st.code = rptCode(); save(); render(); window.scrollTo(0, 0); return; }
     if (e.target.dataset.f === 'name'){ const v = $('#pr-nm').value.trim().replace(/\s+/g, ' '), pe = $('#pr-per'); if (v.length < 2) return; if (pe && !PERS.includes(pe.value)){ pe.focus(); return; } st.name = v; if (pe) st.per = pe.value; st.started = st.started || new Date().toISOString(); save();
       // one press starts work: go straight to the first problem (or the open one) instead of a second start screen
       if (view || cur || GROUP_OK && st.mode === 'group' || !items.length) render(); else { next(false); if (!cur) render(); } return; }
@@ -4986,8 +5030,7 @@ function practiceRun(data, root, hooks){
     else if (a === 'saok' || a === 'sano'){ shortDone(a === 'saok'); }
     else if (a === 'cert'){ view = 'cert'; render(); window.scrollTo(0, 0); }
     else if (a === 'keep'){ view = ''; next(false); }
-    else if (a === 'dlcert'){ certPNG().toBlob(bl => dl(`Certificate - ${(data.title || 'Practice').replace(/[^\w\- ]+/g, '')} - ${(st.name || 'Student').replace(/[^\w\- ]+/g, '')}.png`, bl), 'image/png'); }
-    else if (a === 'printcert'){ const w = window.open('', '_blank'); if (!w){ alert('Allow pop-ups to print, or use Save certificate instead.'); return; } w.document.write(`<title>Certificate</title><style>@page{size:letter landscape;margin:0}body{margin:0}img{width:100%;display:block}</style><img src="${certPNG().toDataURL('image/png')}" onload="setTimeout(()=>print(),200)">`); w.document.close(); }
+    else if (a === 'printcert'){ if (st.code) pgRptPrint(rptData()); }
     else if (a === 'savecode'){ const code = btoa(unescape(encodeURIComponent(JSON.stringify({id:data.id, st})))); const box = document.createElement('div'); box.className = 'pr-modal'; box.innerHTML = `<div class="pr-card"><b>Your progress code</b><p class="pr-sm m0">Copy it, then open this same link on the other device and choose <b>Load progress</b>.</p><textarea class="pr-in pr-code" readonly rows="4">${code}</textarea><div class="pr-acts"><button class="pr-btn pr-go" data-x="copy">Copy code</button><button class="pr-btn" data-x="close">Close</button></div></div>`; document.body.appendChild(box); const ta = box.querySelector('textarea'); ta.select();
       box.addEventListener('click', async ev => { const x = ev.target.dataset.x; if (x === 'copy'){ try { await navigator.clipboard.writeText(code); ev.target.textContent = 'Copied'; } catch { ta.select(); document.execCommand('copy'); ev.target.textContent = 'Copied'; } } if (x === 'close' || ev.target === box) box.remove(); }); }
     else if (a === 'loadcode'){ const code = prompt('Paste your progress code:'); if (!code) return; try { const o = JSON.parse(decodeURIComponent(escape(atob(code.trim())))); if (o.id !== data.id){ alert('That code is for a different assignment.'); return; } if (!o.st || (o.st.sig && o.st.sig !== sigOf(o.st)) || (!o.st.sig && O.v >= 2)){ alert('That progress code was changed, so it can’t be loaded.'); return; } const sk = Math.max(st.skips || 0, o.st.skips || 0), fl = Math.max(st.flags || 0, o.st.flags || 0); st = o.st; st.skips = sk; st.flags = fl; topics.forEach(t => { st.topics[t] = st.topics[t] || {streak:0, done:false, right:0, tried:0}; }); save(); cur = null; view = st.completedAt ? 'cert' : ''; render(); } catch { alert('That code didn’t work. Copy the whole code and try again.'); } }
@@ -5090,7 +5133,8 @@ function classRun(m, root){
   if (FO) FO.items.forEach(q => { if (q && q.id && !items.some(x => x && x.id === q.id)) items.push(q); });
   const foIds = () => FO && !FO.x ? new Set(FO.p.map(x => x.id).concat(...FO.t.map(t => t.ids))) : new Set();
   const RT = typeof m.rt === 'string' && /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(m.rt) ? m.rt : '';
-  const REP = !PV && !!m.rep && !!RT;
+  // Nothing about a student leaves the device: an older link's reporting setting (m.rep) is ignored
+  const REP = false;
   const PERS = (Array.isArray(m.pp) ? m.pp : []).map(x => String(x).trim().slice(0, 24)).filter(Boolean).slice(0, 20);
   const perLabel = x => /^\d{1,2}[A-Za-z]?$/.test(x) ? 'Period ' + x : x;
   const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
@@ -5103,7 +5147,8 @@ function classRun(m, root){
   const tByCode = c => allT.find(t => t.code === c);
   // ---- Assigned sets (m.as): [[id, name, due (or {period: due}), goal (0: finish every question, N: N right on the first try), [items], key]] ----
   const AS = (Array.isArray(m.as) ? m.as : []).map(a => Array.isArray(a) ? {id:String(a[0] || '').replace(/\W/g, '').slice(0, 12), name:String(a[1] || 'Assigned set').slice(0, 80), due:a[2] && typeof a[2] === 'object' ? a[2] : String(a[2] || ''), goal:Math.max(0, Math.min(50, Math.round(+a[3] || 0))), qs:(Array.isArray(a[4]) ? a[4] : []).map(i => items[i]).filter(Boolean), key:String(a[5] || '')} : null).filter(a => a && a.id && a.qs.length);
-  const asDueS = (a, per) => typeof a.due === 'object' ? (PV ? Object.values(a.due).sort()[0] : a.due[per || H.per]) : a.due;
+  // a set with a due date per period: the student's period's date, or the earliest one when they haven't picked a period
+  const asDueS = (a, per) => typeof a.due === 'object' ? (PV || !(per || H.per) || !PERS.includes(per || H.per) ? Object.values(a.due).filter(Boolean).sort()[0] : a.due[per || H.per]) : a.due;
   const asDue = (a, per) => { const v = asDueS(a, per), t = v ? new Date(v) : null; return t && !isNaN(t) ? t : null; };
   const myAs = () => AS.filter(a => asDue(a));
   const topicOfQ = id => (openT().find(t => t.qs.some(q => q.id === id)) || allT.find(t => t.qs.some(q => q.id === id)) || {}).code || '';
@@ -5217,10 +5262,13 @@ function classRun(m, root){
   const winOn = p => { const w = winOf(p); return !!w && now() >= w.a.getTime() && now() <= w.b.getTime(); };
   // Closed when the test window is on for this student's period, or for any period they picked in the last 2 weeks
   // (so changing period doesn't open the hub during their own test)
-  const closedPer = () => [H.per].concat(H.perLog.filter(x => now() - x.d < 14 * DAY).map(x => x.p)).find(p => p && PERS.includes(p) && winOn(p)) || '';
+  // (with no period picked, while any period's test window is on)
+  const closedPer = () => !PV && PERS.length && !PERS.includes(H.per) ? PERS.find(winOn) || '' : [H.per].concat(H.perLog.filter(x => now() - x.d < 14 * DAY).map(x => x.p)).find(p => p && PERS.includes(p) && winOn(p)) || '';
   const closedNow = () => !!closedPer();
   let view = 'hub', sub = null;
-  const needFirst = () => !PV && (PERS.length > 0 && !PERS.includes(H.per) || REP && !H.name);
+  // Picking a period is optional (it sets due dates and test windows). It is asked only when the student opens it.
+  let perAsk = false;
+  const needFirst = () => !PV && perAsk && PERS.length > 0;
   // First name and last initial: "maya rodriguez" → "Maya R."
   const nameFix = v => { const w = String(v || '').trim().replace(/\s+/g, ' ').split(' ').filter(Boolean); if (w.length < 2) return ''; const cap = x => x.charAt(0).toUpperCase() + x.slice(1); return cap(w[0].slice(0, 20)) + ' ' + w[w.length - 1].charAt(0).toUpperCase() + '.'; };
   const privacy = () => REP ? 'Your teacher sees your first name, last initial, period and how many problems you have done in each topic. Your answers, warm-ups and study habits stay on this device.' : 'Everything you do here stays on this device. Nothing is sent to your teacher or anyone else.';
@@ -5233,9 +5281,10 @@ function classRun(m, root){
   function firstHTML(){
     return pvBar() + head() + `<main class="pr-card"><form class="pr-name hb-first" data-f="first">
       ${PERS.length ? `<fieldset class="hb-fs"><legend><b>What period are you in?</b></legend><div class="pr-chips">${PERS.map(p => `<button type="button" class="pr-chip" data-per="${esc(p)}" aria-pressed="${H.per === p}">${esc(perLabel(p))}</button>`).join('')}</div></fieldset>` : ''}
+      <p class="pr-sm m0">Your period sets your due dates. It stays on this device.</p>
       ${REP ? `<label for="hb-nm"><b>Your name for your teacher</b> <span class="pr-sm">First name and last initial, like Maya R.</span></label><input class="pr-in" id="hb-nm" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(H.name || '')}">` : ''}
       <p class="pr-warn m0" id="hb-err" role="alert"></p>
-      <div class="pr-acts"><button class="pr-btn pr-go" type="submit">Go to the study hub</button></div>
+      <div class="pr-acts"><button class="pr-btn pr-go" type="submit">Save</button><button class="pr-btn" type="button" data-h="perno">Cancel</button></div>
       <p class="pr-sm m0">${esc(privacy())}</p></form></main>`;
   }
   // ---- The warm-up: 3 questions from open topics, ones seen before first (the longest ago first) ----
@@ -5354,25 +5403,31 @@ function classRun(m, root){
       return `<div class="hb-asr${done ? ' done' : late ? ' late' : ''}" data-a="${esc(a.id)}"><div class="hb-ash"><span class="hb-tn"><b>${esc(a.name)}</b><small>${when}</small></span>${st2}</div>
         <div class="hb-asp">${bar(p.n, p.of)}<span class="pr-sm">${a.goal ? `${p.n} of ${p.of} right on the first try` : `${p.n} of ${p.of} done`}</span></div>
         ${done ? '' : `<p class="pr-sm m0 hb-asn">${asPlan(a, p)}</p>`}
-        <div class="pr-acts">${done ? `<button type="button" class="pr-btn pr-go" data-h="ascert" data-a="${esc(a.id)}" aria-label="Get my completion code for ${esc(a.name)}">Get my completion code</button><button type="button" class="pr-btn" data-h="as" data-a="${esc(a.id)}" aria-label="Keep practicing ${esc(a.name)}">Keep practicing</button>` : `<button type="button" class="pr-btn pr-go" data-h="as" data-a="${esc(a.id)}" aria-label="${p.started ? 'Keep going on' : 'Start'} ${esc(a.name)}">${p.started ? 'Keep going' : 'Start'}</button>`}</div></div>`; };
+        <div class="pr-acts">${done ? `<button type="button" class="pr-btn pr-go" data-h="ascert" data-a="${esc(a.id)}" aria-label="Get my work report for ${esc(a.name)}">Get my work report</button><button type="button" class="pr-btn" data-h="as" data-a="${esc(a.id)}" aria-label="Keep practicing ${esc(a.name)}">Keep practicing</button>` : `<button type="button" class="pr-btn pr-go" data-h="as" data-a="${esc(a.id)}" aria-label="${p.started ? 'Keep going on' : 'Start'} ${esc(a.name)}">${p.started ? 'Keep going' : 'Start'}</button>`}</div></div>`; };
     return `<section class="pr-card hb-as" aria-labelledby="hb-ah"><h2 class="hb-h2" id="hb-ah">Assigned</h2>${L.map(row).join('')}
       <p class="pr-sm m0 hb-why"><b>Plan ahead.</b> Do a few on 2–3 different days before it’s due. Spacing it out helps it stick. ${L.some(x => x.a.goal) ? 'Right on the first try means no answer shown and no help past step 4. Each problem counts once a day.' : ''}</p></section>`;
   }
-  // ---- Completion code: the student pastes it in Google Classroom; the teacher checks it in PhysGen (Check a certificate) ----
+  // ---- Work report: the student prints it (or saves a PDF) and turns it in, and can paste its code in Google Classroom; the teacher checks it in EZA Physics ----
   let asSel = '', asFix = false;
-  // the day is the student's own calendar day, and "|L" marks finished after the due date, so the teacher's check says what the student's page says
-  const asCode = (a, R) => { const p = PERS.length ? R.p || H.per : ''; return pgCertCode('hub-' + ID + '-' + a.id, a.key, R.n || '', dnum(R.d), (p ? 'p' + p : '') + (asLate(a, R.d, R.p) ? '|L' : '')); };
+  // the day is the student's own calendar day, and "|L" marks finished after the due date, so the teacher's check says what the student's page says.
+  // The code is made once and kept (R.c), so it never changes after the student has turned it in.
+  const asCode = (a, R) => { if (R.c) return R.c; const p = PERS.length ? R.p || H.per || '' : '', ex = (p ? 'p' + p : '') + (asLate(a, R.d, R.p) ? '|L' : ''), w = pst('as:' + a.id).wid, id = 'hub-' + ID + '-' + a.id;
+    return /^[A-Z2-9]{4}$/.test(w || '') ? pgRptCode(id, a.key, R.n || '', dnum(R.d), w, ex) : pgCertCode(id, a.key, R.n || '', dnum(R.d), ex); };
+  function asRpt(a, R){
+    const P = pst('as:' + a.id), nm = R.n || H.name || '', pp = PERS.length ? R.p || H.per || '' : '', late = asLate(a, R.d, R.p), mn = Math.max(1, Math.round((+P.time || 0) / 60000)), sv = +P.solved || 0, fs = +P.first || 0;
+    return {title:a.name, course:[m.cn || '', pp ? perLabel(pp) : ''].filter(Boolean).join(' · '), name:nm, finished:'Finished ' + new Date(R.d).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'}), due:asDue(a, R.p) ? (late ? 'after the due date' : 'by the due date') : '',
+      stats:[`${sv} problem${sv === 1 ? '' : 's'} solved`, `${sv ? Math.round(fs / sv * 100) : 0}% right on the first try`, `${+P.skips || 0} skipped`, `${mn} minute${mn === 1 ? '' : 's'} of practice`], code:asCode(a, R), rows:Array.isArray(P.wk) ? P.wk : [], file:`Work report - ${a.name.replace(/[^\w\- ]+/g, '')} - ${nm.replace(/[^\w\- ]+/g, '')}`};
+  }
   function asCertHTML(){
     const a = AS.find(x => x.id === asSel), R = a && H.ac[a.id]; if (!R) return hubHTML();
-    if (asFix || !R.n && !H.name) return pvBar() + head(back()) + `<main class="pr-card"><form class="pr-name" data-f="asname"><h2 class="hb-h2">You finished “${esc(a.name)}”</h2><label for="hb-cn"><b>Your name for the completion code</b> <span class="pr-sm">First name and last initial, like Maya R. It stays on this device.</span></label><input class="pr-in" id="hb-cn" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(asFix ? R.n || H.name || '' : '')}"><p class="pr-warn m0" id="hb-cnerr" role="alert"></p><div class="pr-acts"><button class="pr-btn pr-go" type="submit">Show my code</button></div></form></main>` + foot();
-    const nm = R.n || H.name, code = asCode(a, Object.assign({}, R, {n:nm})), day = new Date(R.d).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'}), late = asLate(a, R.d, R.p);
-    const pp = PERS.length ? R.p || H.per : '', txt = `${nm} finished “${a.name}”${m.cn ? ` (${m.cn}${pp ? ', ' + perLabel(pp) : ''})` : ''} on ${day}${late ? ', after the due date' : ''}. Completion code: ${code}`;
-    return pvBar() + head(back()) + `<main class="pr-card hb-cert"><h2 class="hb-h2">Assignment complete</h2><p class="m0">Nice work, ${esc(nm.replace(/\.$/, ''))}. Turn in this code on Google Classroom. <button type="button" class="pr-link" data-h="asname">Not your name?</button></p>
-      <div class="hb-certbox"><span class="pr-sm">${esc(m.cn || 'Physics')}${pp ? ' · ' + esc(perLabel(pp)) : ''}</span><b class="hb-certn">${esc(a.name)}</b><span>${esc(nm)} · finished ${esc(day)}${late ? ' (after the due date)' : ''}</span><span class="hb-code">Code <b data-code>${esc(code)}</b></span></div>
-      <label class="pr-sm" for="hb-ctxt">What to paste</label><textarea class="pr-in hb-ctxt" id="hb-ctxt" readonly rows="4">${esc(txt)}</textarea>
-      <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="ascopy">Copy for Google Classroom</button><span class="pr-sm" id="hb-cpd" role="status"></span></div>
-      <ol class="pr-steps"><li>Click <b>Copy for Google Classroom</b>.</li><li>In Google Classroom, open the assignment and paste it in a private comment.</li><li>Click <b>Turn in</b>.</li></ol>
-      <p class="pr-sm m0">This counts for finishing, not for a score. Your teacher checks the code in EZA Physics.</p></main>` + foot();
+    if (!R.n) return pvBar() + head(back()) + `<main class="pr-card"><form class="pr-name" data-f="asname"><h2 class="hb-h2">You finished “${esc(a.name)}”</h2><label for="hb-cn"><b>Your name for your work report</b> <span class="pr-sm">First name and last initial, like Maya R. It is printed on the report and stays on this device. Check it: it can’t be changed later.</span></label><input class="pr-in" id="hb-cn" autocomplete="off" maxlength="40" placeholder="First name and last initial" value="${esc(H.name || '')}"><p class="pr-warn m0" id="hb-cnerr" role="alert"></p><div class="pr-acts"><button class="pr-btn pr-go" type="submit">Make my work report</button></div></form></main>` + foot();
+    const rd = asRpt(a, R), code = rd.code, pp = PERS.length ? R.p || H.per || '' : '', late = asLate(a, R.d, R.p), day = new Date(R.d).toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric'});
+    const txt = `${rd.name} finished “${a.name}”${m.cn ? ` (${m.cn}${pp ? ', ' + perLabel(pp) : ''})` : ''} on ${day}${late ? ', after the due date' : ''}. Report code: ${code}`;
+    return pvBar() + head(back()) + `<main class="pr-card hb-cert"><h2 class="hb-h2">Assignment complete</h2><p class="m0">Nice work, ${esc(rd.name.replace(/\.$/, ''))}. Print your work report or save it as a PDF, and turn it in on Google Classroom.</p>
+      <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="asprint">Print or save as PDF</button><button type="button" class="pr-btn" data-h="ascopy">Copy the code for Google Classroom</button><span class="pr-sm" id="hb-cpd" role="status"></span></div>
+      <ol class="pr-steps"><li>Click <b>Print or save as PDF</b>. To get a file, pick <b>Save as PDF</b> as the printer.</li><li>In Google Classroom, open the assignment, click <b>Add or create</b> › <b>File</b>, and pick the PDF. You can also paste the code in a private comment.</li><li>Click <b>Turn in</b>.</li></ol>
+      <label class="pr-sm" for="hb-ctxt">The code to paste</label><textarea class="pr-in hb-ctxt" id="hb-ctxt" readonly rows="3">${esc(txt)}</textarea>
+      <div class="pr-rpt">${pgRptBody(rd)}</div></main>` + foot();
   }
   // ---- "Here's what to work on" (a teacher's study link from a test, a retake or corrections) ----
   function foHTML(){
@@ -5393,7 +5448,7 @@ function classRun(m, root){
     const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     const groups = units.map(u => ({u, ts:u.topics.filter(isOpen)})).filter(x => x.ts.length);
-    return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? '<div class="pr-sm"><button class="pr-link" data-h="per">Change my period</button></div>' : '') + msNewHTML() + plHTML() + foHTML() + asCardHTML() + warm
+    return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + head(PERS.length && !PV ? `<div class="pr-sm"><button class="pr-link" data-h="per">${PERS.includes(H.per) ? 'Change my period' : 'Pick my period for due dates'}</button></div>` : '') + msNewHTML() + plHTML() + foHTML() + asCardHTML() + warm
       + `<nav class="hb-tiles" aria-label="Study tools">${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'Problems from all your open topics') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems for everyone, with roles') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>`
       + `<section class="pr-card" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${unitTools(g.u, units.indexOf(g.u))}${g.ts.map(topicRow).join('')}</div>`).join('') + (groups.some(g => ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`
       + habitsHTML(false) + foot();
@@ -5459,7 +5514,7 @@ function classRun(m, root){
     view = 'run'; root.innerHTML = '';
     if (kind === 'rv'){ const nu = new Set(qs.map(q => unitOf(slotT(q.id)))).size, nt = new Set(qs.map(q => slotT(q.id))).size; root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Review today:</b> ${plural(qs.length, 'problem')} with new numbers${nt > 1 ? `, from ${plural(nt, 'topic')}${nu > 1 ? ` in ${nu} units` : ''}, mixed` : ''}. ${nt > 1 ? 'Mixing topics helps you pick the right idea on a test.' : 'Remembering the method on a new day is what makes it stick.'} Before each one, tap Sure or Not sure.</p>`); }
     const asA = kind === 'as' ? AS.find(x => x.id === code) : null; let asJust = false;
-    const asNote = () => { const p = asProg(asA), done = H.ac[asA.id]; return `<b>${esc(asA.name)}:</b> ${asA.goal ? `${p.n} of ${p.of} right on the first try` : `${p.n} of ${p.of} done`}. ${done ? `<b>Done!</b> <button type="button" class="pr-link" data-h="ascert" data-a="${esc(asA.id)}">Get my completion code</button>` : `Due ${esc(fmtDue(asDue(asA)))}.${asA.goal ? ' Help steps 1–4 are free; step 5 or later, or showing the answer, doesn’t count as first try. Each problem counts once a day.' : ''}`}`; };
+    const asNote = () => { const p = asProg(asA), done = H.ac[asA.id]; return `<b>${esc(asA.name)}:</b> ${asA.goal ? `${p.n} of ${p.of} right on the first try` : `${p.n} of ${p.of} done`}. ${done ? `<b>Done!</b> <button type="button" class="pr-link" data-h="ascert" data-a="${esc(asA.id)}">Get my work report</button>` : `Due ${esc(fmtDue(asDue(asA)))}.${asA.goal ? ' Help steps 1–4 are free; step 5 or later, or showing the answer, doesn’t count as first try. Each problem counts once a day.' : ''}`}`; };
     if (asA) root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" id="hb-asnote" role="status">${asNote()}</p>`);
     if (kind === 'fx' || kind === 'ft') root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Fixing mistakes is how you learn the most.</b> ${kind === 'fx' ? 'Same problem, new numbers. Stuck? Open one help step, then try on your own.' : 'Try each one before you look at help.'}</p>`);
     sub = document.createElement('div'); sub.className = 'hb-run'; root.appendChild(sub);
@@ -6121,13 +6176,13 @@ function classRun(m, root){
     if (e.target.dataset.f === 'handin'){ const v = nameFix(($('#hb-hn') || {}).value), e2 = $('#hb-hnerr'); if (!v){ if (e2) e2.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-hn').focus(); return; }
       if (e2) e2.textContent = ''; handinFile(v, !!($('#hb-hms') || {}).checked); const ok = $('#hb-hnok'); if (ok) ok.textContent = 'Saved. Now attach the file in Google Classroom.'; return; }
     if (e.target.dataset.f === 'asname'){ const v = nameFix(($('#hb-cn') || {}).value), e2 = $('#hb-cnerr'); if (!v){ if (e2) e2.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-cn').focus(); return; }
-      fresh(); const R = H.ac[asSel]; if (R) R.n = v; if (!H.name || asFix) H.name = v; asFix = false; save(); render(); const c = $('[data-h=ascopy]'); if (c) c.focus(); return; }
+      fresh(); const a = AS.find(x => x.id === asSel), R = H.ac[asSel]; if (R && !R.n){ R.n = v; if (a) R.c = asCode(a, R); } if (!H.name) H.name = v; asFix = false; save(); render(); const c = $('[data-h=asprint]'); if (c) c.focus(); return; }
     if (e.target.dataset.f !== 'first') return;
     const err = $('#hb-err');
     const pk = H.per, nm = $('#hb-nm') ? $('#hb-nm').value : ''; fresh(); H.per = pk;
     if (PERS.length && !PERS.includes(H.per)){ err.textContent = 'Pick your period.'; const c = $('.pr-chip'); if (c) c.focus(); return; }
     if (REP){ const v = nameFix(nm); if (!v){ err.textContent = 'Type your first name and last initial, like Maya R.'; $('#hb-nm').focus(); return; } H.name = v; }
-    logPer(H.per); save(); view = 'hub'; render(); window.scrollTo(0, 0); });
+    logPer(H.per); save(); perAsk = false; view = 'hub'; render(); window.scrollTo(0, 0); });
   const ptKeep = e => { if (view !== 'ptrun' || !e.target.closest || !e.target.closest('.hb-ptf')) return; const P = ptGet(); if (P){ P.a = ptRead(); ptPut(P); } };
   root.addEventListener('input', ptKeep); root.addEventListener('change', ptKeep);
   root.addEventListener('change', e => { const f = e.target.closest && e.target.closest('.hb-file'); if (!f || !f.files || !f.files[0]) return; const rd = new FileReader(); rd.onload = () => loadFile(String(rd.result || '')); rd.readAsText(f.files[0]); f.value = ''; });
@@ -6157,13 +6212,14 @@ function classRun(m, root){
     else if (h === 'sgmark') sgMark(b.dataset.q, b.dataset.v);
     else if (h === 'progress' || h === 'howto' || h === 'missed'){ view = h; render(); window.scrollTo(0, 0); const t = $('.hb-h2', root); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
     else if (h === 'habits' || h === 'topics'){ view = h; render(); }
-    else if (h === 'per'){ fresh(); logPer(H.per); H.per = ''; save(); render(); }
+    else if (h === 'per'){ fresh(); logPer(H.per); save(); perAsk = true; render(); const c = $('.pr-chip[aria-pressed=true]') || $('.pr-chip'); if (c) c.focus(); }
+    else if (h === 'perno'){ fresh(); perAsk = false; render(); }
     else if (h === 'savefile') saveFile();
     else if (h === 'handin'){ view = 'handin'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t) t.focus({preventScroll:true}); }
     else if (h === 'loadfile'){ const f = $('.hb-file'); if (f) f.click(); }
     else if (h === 'as') practice('as', b.dataset.a);
-    else if (h === 'asname'){ asFix = true; render(); const c = $('#hb-cn'); if (c){ c.focus(); c.select(); } }
-    else if (h === 'ascert'){ asSel = b.dataset.a; asFix = false; fresh(); const R = H.ac[asSel]; if (R && !R.n && H.name){ R.n = H.name; save(); } view = 'ascert'; render(); window.scrollTo(0, 0); const t = $('.hb-h2') || $('#hb-cn'); if (t){ t.tabIndex = t.tabIndex < 0 ? -1 : t.tabIndex; t.focus({preventScroll:true}); } }
+    else if (h === 'asprint'){ const a = AS.find(x => x.id === asSel), R = a && H.ac[a.id]; if (R && R.n){ if (!R.c){ fresh(); const R2 = H.ac[a.id]; R2.c = asCode(a, R2); save(); } pgRptPrint(asRpt(a, H.ac[a.id])); } }
+    else if (h === 'ascert'){ asSel = b.dataset.a; asFix = false; fresh(); const R = H.ac[asSel], a = AS.find(x => x.id === asSel); if (R && !R.c && R.n && a){ R.c = asCode(a, R); save(); } view = 'ascert'; render(); window.scrollTo(0, 0); const t = $('.hb-h2') || $('#hb-cn'); if (t){ t.tabIndex = t.tabIndex < 0 ? -1 : t.tabIndex; t.focus({preventScroll:true}); } }
     else if (h === 'ascopy'){ const t = $('#hb-ctxt'), say = x => { const c = $('#hb-cpd'); if (c) c.textContent = x; };
       const fb = () => { try { t.select(); say(document.execCommand('copy') ? 'Copied. Now paste it in Google Classroom.' : 'Select the text above and copy it.'); } catch { say('Select the text above and copy it.'); } };
       if (t && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(() => say('Copied. Now paste it in Google Classroom.'), fb); else if (t) fb(); }
@@ -6278,7 +6334,8 @@ ${ST_CSS}
 .pr-hrow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}.pr-who{font:600 14px Inter,system-ui,sans-serif;color:#1d1d1f;background:#e8eefc;border-radius:99px;padding:3px 12px}
 .pr-name{display:grid;gap:10px;max-width:440px}#pr-per{background:#fff}.pr-perl{white-space:nowrap}.pr-persel{font:inherit;padding:1px 4px;border:1px solid #cdd5e3;border-radius:7px;background:#fff;color:#1d2433}.pr-name label{font-size:16px;line-height:1.5}.m0{margin:0}
 .pr-cert-card{text-align:center;justify-items:center}.pr-confetti{font-size:44px;line-height:1}.pr-cert-h{font-size:26px;margin:0}.pr-cert-p{margin:0;color:#3c4043;font-size:16px}
-.pr-cert-img{width:100%;max-width:720px;border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.12)}.pr-cert-img img{width:100%;display:block}
+.pr-rpt{width:100%;max-width:820px;border:1px solid #d5d9e2;border-radius:12px;padding:18px;background:#fff;box-sizing:border-box;overflow-x:auto}.pr-cert-card .pr-name{text-align:left;width:100%;max-width:520px}
+${PG_RPT_CSS}
 .pr-center{justify-content:center}.pr-steps{text-align:left;max-width:560px;margin:0;color:#3c4043;font-size:15px;line-height:1.6}
 .pr-modal{position:fixed;inset:0;background:rgba(0,0,0,.35);display:grid;align-items:start;justify-items:center;padding:16px;z-index:50;overflow-y:auto;overscroll-behavior:contain}.pr-modal>*{margin-block:auto}.pr-modal .pr-card{max-width:520px;width:100%}.pr-code{font:12px ui-monospace,monospace;width:100%;resize:vertical}.pr-link{background:none;border:0;color:#1f4fd8;text-decoration:underline;cursor:pointer;font:inherit}
 .pr-mode{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
@@ -6582,7 +6639,7 @@ async function unpackPractice(s){
    A short link's settings come from the teacher's sheet; the last copy is kept on this device, so the hub opens at once and offline.
    Anything this page can't open goes to the full app (index.html), which runs every link. */
 const clone = o => JSON.parse(JSON.stringify(o));
-const PG_BUILD = 'dc5c976423'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
+const PG_BUILD = '81caec1ec4'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
 (function(){
   const rootEl = document.getElementById('pr-root');
   const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);

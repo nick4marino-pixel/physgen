@@ -24,7 +24,7 @@ const tvSite = () => isObj(S.meta.studentSite) && isObj(S.meta.studentSite.c) ? 
 // courses with a Student site (a class id students' files and codes carry)
 function tvCourses(){ const W = tvSite(); return W ? ssCourses().filter(k => isObj(W.c[k]) && /^[a-z0-9]{12}$/.test(W.c[k].id || '')) : []; }
 const tvC = k => ssOf(tvSite(), k);
-const tvRep = () => { const W = tvSite(); return !!(W && W.report && heatURL()); };
+const tvRep = () => false; // the hub no longer sends progress to the sheet
 function tvCur(){ const ks = tvCourses(); if (!ks.includes(TV.k)) TV.k = ks.includes(homeCourse()) ? homeCourse() : ks[0] || ''; const P = TV.k ? ssPers(TV.k) : []; if (TV.per && !P.includes(TV.per)) TV.per = ''; return {k:TV.k, ks, P}; }
 const tvPerOk = p => !TV.per || perKey(p) === perKey(TV.per);
 // every topic the course has (open or not), by the code students' pages use
@@ -81,10 +81,11 @@ async function tvAddFiles(files){
 function tvParseCodes(text){
   const out = [];
   String(text || '').split(/\r?\n/).forEach(line => { const L = line.trim(); if (!L) return;
-    let m = L.match(/^(.*?)\s+finished\s+[“"](.*?)[”"].*?code:?\s*([A-Z0-9]{4})-?([A-Z0-9]{4})\b/i);
-    if (m){ out.push({n:m[1].trim(), set:m[2], code:(m[3] + m[4]).toUpperCase(), line:L}); return; }
-    m = L.match(/^(.*?)[\s,;:|\t-]+([A-Z0-9]{4})-([A-Z0-9]{4})(?![A-Z0-9])/i);
-    if (m && /[A-Za-z]/.test(m[1])){ out.push({n:m[1].replace(/[\s,;:|\t-]+$/, '').trim(), code:(m[2] + m[3]).toUpperCase(), line:L}); return; }
+    // a work report code has three groups (ABCD-EFGH-JKLM); an older completion code has two
+    let m = L.match(/^(.*?)\s+finished\s+[“"](.*?)[”"].*?code:?\s*([A-Z0-9]{4})-?([A-Z0-9]{4})(?:-?([A-Z0-9]{4}))?\b/i);
+    if (m){ out.push({n:m[1].trim(), set:m[2], code:(m[3] + m[4] + (m[5] || '')).toUpperCase(), line:L}); return; }
+    m = L.match(/^(.*?)[\s,;:|\t-]+([A-Z0-9]{4})-([A-Z0-9]{4})(?:-([A-Z0-9]{4}))?(?![A-Z0-9])/i);
+    if (m && /[A-Za-z]/.test(m[1])){ out.push({n:m[1].replace(/[\s,;:|\t-]+$/, '').trim(), code:(m[2] + m[3] + (m[4] || '')).toUpperCase(), line:L}); return; }
     if (/[A-Z0-9]{4}-[A-Z0-9]{4}/i.test(L)) out.push({n:'', code:'', line:L, why:'no name'}); });
   return out;
 }
@@ -97,25 +98,26 @@ function tvCheckCodes(list){
     const h = certHubFind(x.n, x.code) || (tvShow(x.n) && tvShow(x.n) !== x.n.trim() ? certHubFind(tvShow(x.n), x.code) : null); if (!h){ res.push(Object.assign({ok:false, why:'name or code doesn’t match'}, x)); return; }
     const e = {c:h.a.id, n:tvShow(x.n), p:h.p, dn:h.d, L:h.L ? 1 : 0, at:Date.now()}, i = T.codes.findIndex(y => y.c === e.c && tvPK(y.p) === tvPK(e.p) && tvKey(y.n) === tvKey(e.n));
     if (i < 0) T.codes.push(e); else if (e.dn < T.codes[i].dn) T.codes[i] = e;
-    res.push(Object.assign({ok:true, a:h.a, p:h.p, dn:h.d, L:h.L, dup:i >= 0}, x)); });
+    res.push(Object.assign({ok:true, a:h.a, p:h.p, dn:h.d, L:h.L, dup:i >= 0, same:rptSeen(h.a.id, h.w, e.n)}, x)); });
   if (T.codes.length > 3000) T.codes = T.codes.slice(-3000);
   saveSoon(); return res;
 }
 async function tvCodesDialog(){
-  const r = await modal({title:'Paste completion codes', wide:true, body:`<div class="grid gap-3"><p class="m-0">In Google Classroom, copy the private comments students pasted (as many as you like), then paste them all here. Each line is checked the same way as Check a certificate.</p>
-    <textarea class="inp mono tv-paste" id="tv-paste" rows="10" placeholder="Maya R. finished “Energy set” (Regular, Period 4) on Saturday, December 5. Completion code: ABCD-EFGH&#10;Ben T.  WXYZ-2345" aria-label="Completion codes"></textarea>
-    <p class="help m-0">A line can also be a name and a code, like Maya R. ABCD-EFGH or Rivera, Maya, ABCD-EFGH. Capitals and spaces don’t matter.</p></div>`,
+  const r = await modal({title:'Paste report codes', wide:true, body:`<div class="grid gap-3"><p class="m-0">In Google Classroom, copy the private comments students pasted (as many as you like), then paste them all here. Each line is checked the same way as Check a work report.</p>
+    <textarea class="inp mono tv-paste" id="tv-paste" rows="10" placeholder="Maya R. finished “Energy set” (Regular, Period 4) on Saturday, December 5. Report code: ABCD-EFGH-JKLM&#10;Ben T.  WXYZ-2345-6789" aria-label="Report codes"></textarea>
+    <p class="help m-0">A line can also be a name and a code, like Maya R. ABCD-EFGH-JKLM or Rivera, Maya, ABCD-EFGH-JKLM. Capitals and spaces don’t matter.</p></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Check codes', kind:'primary', run:root => $('#tv-paste', root).value}]});
   if (!r || !r.trim()) return;
-  const list = tvParseCodes(r); if (!list.length){ toast('No codes found. Each line needs a name and a code like ABCD-EFGH.', 'error'); return; }
+  const list = tvParseCodes(r); if (!list.length){ toast('No codes found. Each line needs a name and a code like ABCD-EFGH-JKLM.', 'error'); return; }
   toast('Checking ' + tvPl(list.length, 'code') + '…');
   await new Promise(f => setTimeout(f, 30));
   const res = tvCheckCodes(list), ok = res.filter(x => x.ok), late = ok.filter(x => x.L), bad = res.filter(x => !x.ok);
   renderData();
   await modal({title:'Codes checked', wide:true, body:`<div class="grid gap-3"><p class="m-0" role="status"><b>${ok.length} of ${res.length}</b> matched: ${ok.length - late.length} on time, ${late.length} late.${bad.length ? ` <b class="tx-warn">${bad.length} didn’t match.</b>` : ''}</p>
-    <div class="mpl-wrap"><table class="mpl"><thead><tr><th scope="col">Student</th><th scope="col">Set</th><th scope="col">Period</th><th scope="col">Finished</th><th scope="col">Result</th></tr></thead><tbody>${res.map(x => `<tr><th scope="row">${esc(x.n ? tvShow(x.n) : '—')}</th><td>${x.ok ? esc(String(x.a.title || '').replace(/ \([^()]*study hub\)$/, '')) : esc(x.set || '')}</td><td>${x.ok && x.p ? esc(x.p) : ''}</td><td>${x.ok ? esc(tvDay(x.dn)) : ''}</td><td>${x.ok ? (x.L ? '<b>Late</b>' : 'On time') + (x.dup ? ' <span class="help">(already in)</span>' : '') : `<span class="tx-warn">Not checked: ${esc(x.why || 'no match')}</span>`}</td></tr>`).join('')}</tbody></table></div>
+    <div class="mpl-wrap"><table class="mpl"><thead><tr><th scope="col">Student</th><th scope="col">Set</th><th scope="col">Period</th><th scope="col">Finished</th><th scope="col">Result</th></tr></thead><tbody>${res.map(x => `<tr><th scope="row">${esc(x.n ? tvShow(x.n) : '—')}</th><td>${x.ok ? esc(String(x.a.title || '').replace(/ \([^()]*study hub\)$/, '')) : esc(x.set || '')}</td><td>${x.ok && x.p ? esc(x.p) : ''}</td><td>${x.ok ? esc(tvDay(x.dn)) : ''}</td><td>${x.ok ? (x.L ? '<b>Late</b>' : 'On time') + (x.dup ? ' <span class="help">(already in)</span>' : '') + (x.same ? ` <b class="tx-warn">Same work as ${esc(tvShow(x.same))}’s report</b>` : '') : `<span class="tx-warn">Not checked: ${esc(x.why || 'no match')}</span>`}</td></tr>`).join('')}</tbody></table></div>
+    ${res.some(x => x.same) ? '<p class="help m-0"><b>Same work</b> means two reports have one report ID: one student’s practice was moved to another device. Talk with both students.</p>' : ''}
     ${bad.length ? '<p class="help m-0">A code that doesn’t match usually has the name spelled differently from the student’s page. Ask the student to show you their code page.</p>' : ''}
-    <p class="help m-0">Completion credit only: codes are made on the student’s device.</p></div>`, actions:[{label:'Done', kind:'primary', value:true}]});
+    <p class="help m-0">Completion credit only: codes are made on the student’s device. Same work means two reports share one report ID.</p></div>`, actions:[{label:'Done', kind:'primary', value:true}]});
 }
 
 /* ---- Who finished each assigned set: codes first, then handed-in files ---- */
@@ -219,7 +221,7 @@ function tvSideHTML(){
     ${ks.length > 1 ? `<div class="seg" role="group" aria-label="Course">${ks.map(x => `<button data-act="tv-k" data-v="${esc(x)}" aria-pressed="${x === k}">${esc(courseName(x))}</button>`).join('')}</div>` : ''}
     ${P.length ? `<label class="fld"><span class="fld-l">Class period</span><select class="inp" id="tv-per"><option value="">All periods</option>${P.map(p => `<option value="${esc(p)}"${perKey(TV.per) === perKey(p) ? ' selected' : ''}>Period ${esc(p)}</option>`).join('')}</select></label>` : ''}
     <div class="grid gap-2"><span class="fld-l">Add what students turned in</span>
-      <button class="btn" data-act="tv-codes">Paste completion codes…</button>
+      <button class="btn" data-act="tv-codes">Paste report codes…</button>
       <button class="btn" data-act="tv-files">Add progress files…</button><input type="file" id="tv-file" accept=".json,application/json" multiple hidden>
       <span class="help">You can also drop several files on this page.</span></div>
     <div class="grid gap-2"><span class="fld-l">Share and act</span>
@@ -244,8 +246,8 @@ function tvMainHTML(){
       ${R.off.length ? `<div class="warn-box tv-off"><b>Not on your class list:</b> ${nm(R.off)}. A nickname or a different spelling? Match them so the right student gets credit. Until then they are left out of the ID and email gradebook files. <button class="btn sm" data-act="tv-match" data-a="${esc(a.id)}">Match names…</button></div>` : ''}
       ${!R.done.length ? '<p class="help m-0">No codes yet. Ask students to paste their code into Classroom, then paste them here.</p>' : ''}${!R.roster ? '<p class="help m-0">To see who hasn’t finished, add your class list for this period in Classes.</p>' : ''}
       <div class="flex flex-wrap gap-2"><button class="btn sm" data-act="tv-gb" data-a="${esc(a.id)}">Export for gradebook…</button></div></div>`; };
-  const setsH = sets.length ? sets.map(setCard).join('') : emptyState('check', 'No assigned sets yet', 'In Student site, add an assigned set with a due date for each period. Students finish it on the hub and get a completion code to paste in Classroom.', `<button class="btn primary" data-act="student-site" data-k="${esc(k)}">Open Student site…</button>`, tint);
-  const noCodes = sets.length && !sets.some(R => R.done.length) ? `<div class="tv-empty" role="note"><b>No completion codes yet.</b> Ask students to paste their code into Classroom, then paste them here. <button class="btn sm primary" data-act="tv-codes">Paste completion codes…</button></div>` : '';
+  const setsH = sets.length ? sets.map(setCard).join('') : emptyState('check', 'No assigned sets yet', 'In Student site, add an assigned set with a due date for each period. Students finish it on the hub and get a work report with a code to paste in Classroom.', `<button class="btn primary" data-act="student-site" data-k="${esc(k)}">Open Student site…</button>`, tint);
+  const noCodes = sets.length && !sets.some(R => R.done.length) ? `<div class="tv-empty" role="note"><b>No report codes yet.</b> Ask students to paste their code into Classroom, then paste them here. <button class="btn sm primary" data-act="tv-codes">Paste report codes…</button></div>` : '';
   // topics
   const topicsH = topics.length ? `<div class="card" style="overflow:auto"><table class="gtab w-full tv-tab"><thead><tr><th scope="col">Topic</th><th scope="col">Students</th><th scope="col">Problems tried</th><th scope="col">Right on the first try</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>${topics.map(x => `<tr${x.weak ? ' class="tv-weak"' : ''}><th scope="row">${esc(x.t.name)}<span class="help tv-u">${esc(x.t.unit)}${x.weak ? ' · <b>struggling</b>' : ''}</span></th><td>${x.st}</td><td>${x.n}</td><td>${tvBar(x.f, x.n, `${tvPct(x.f, x.n)}% right on the first try`)}<span class="help">${tvPct(x.f, x.n)}% (${x.f} of ${x.n})</span></td><td><button class="btn sm" data-act="tv-link" data-t="${esc(x.code)}" aria-label="Make a study link for ${esc(x.t.name)}">Study link</button></td></tr>`).join('')}</tbody></table></div>
     <p class="help m-0">From ${[files.length ? tvPl(files.length, 'progress file') : '', sts.some(s => s.sheet) ? 'your sheet' : ''].filter(Boolean).join(' and ')}. Struggling: under 60% right on the first try. A study link opens the hub with “Here’s what to work on”.</p>`
@@ -334,7 +336,7 @@ function tvPrintHTML(k){
   const tT = topics.length ? `<table class="tvp-t"><thead><tr><th>Topic</th><th>Students</th><th>Tried</th><th>Right on first try</th></tr></thead><tbody>${topics.slice(0, 6).map(x => `<tr><td>${esc(x.t.name)}${x.weak ? ' <b>(struggling)</b>' : ''}</td><td>${x.st}</td><td>${x.n}</td><td>${tvPct(x.f, x.n)}%</td></tr>`).join('')}</tbody></table>${topics.length > 6 ? `<p class="tvp-s">${topics.length - 6} more topics on screen.</p>` : ''}` : '<p>No topic data yet.</p>';
   const mT = MK.n ? `<p>${MK.list.slice(0, 4).map(x => `${esc(cap1tv(MK_SHORT[x.k]))}: ${x.c} (${tvPct(x.c, MK.n)}%)`).join(' · ')}</p><p><b>Teach next:</b> ${esc(MK_TIP[MK.list[0].k])}</p>` : '<p>No mistake types yet.</p>';
   const hT = HB.N ? `<table class="tvp-t tvp-hab"><thead><tr><th>Habit</th><th>Students</th><th>What to teach next</th></tr></thead><tbody>${HB.rows.map(x => `<tr><td>${esc(x.l)}</td><td>${x.of ? `${x.a} of ${x.of}` : '—'}</td><td>${esc(x.tip)}</td></tr>`).join('')}</tbody></table>` : '<p>No progress files yet.</p>';
-  return `<div class="tvp"><header class="tvp-h"><h1>${esc(courseName(k))} · ${TV.per ? 'Period ' + esc(TV.per) : 'All periods'}: Student site summary</h1><p>${esc(new Date().toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'}))} · ${tvPl(sts.length, 'student')} with data · from completion codes${files ? ` and ${tvPl(files, 'progress file')}` : ''}${sts.some(s => s.sheet) ? ' and your sheet' : ''}</p></header>
+  return `<div class="tvp"><header class="tvp-h"><h1>${esc(courseName(k))} · ${TV.per ? 'Period ' + esc(TV.per) : 'All periods'}: Student site summary</h1><p>${esc(new Date().toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'}))} · ${tvPl(sts.length, 'student')} with data · from report codes${files ? ` and ${tvPl(files, 'progress file')}` : ''}${sts.some(s => s.sheet) ? ' and your sheet' : ''}</p></header>
     <h2>Assigned sets (completion credit)</h2>${setT}<h2>Topics: lowest first</h2>${tT}<h2>Most common mistake types</h2>${mT}<h2>Class study habits</h2>${hT}
     <p class="tvp-s">Codes and files are made on students’ devices: good for completion credit, not proof. Milestones stay private to each student.</p></div>`;
 }
