@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-sOLYb3aFARO/DBsFZJIh6FaQ0wP8qbKUmVV/q+8zDXE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-GOzTErp5C7hWpwckY1GVQDmOc996HA3fsXOAb8hJ0ng=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -30311,6 +30311,7 @@ const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
   {d:'2026-12-07', t:'Put a test away when you’re done', x:'In the test generator, the × on a test’s tab (or Done: put it away in Give this test) saves it to the library as given and takes it off the tabs. Open it again any time from My tests or the Library.'},
   {d:'2026-12-07', t:'Simpler student site setup', x:'Home → Student site now opens with what students see today, what’s coming up, and the class link. Turn a whole unit or one topic on with its switch, tap a topic’s date pill to schedule it, find any topic by name, or open everything your lesson plans say you’ve taught in one click.'},
+  {d:'2026-12-07', t:'Video lab: a simple three-step guide', x:'The video lab now walks through three steps: set the scale, mark the object, read the graphs. Each step gives one plain instruction and its main button. Your first click on the object becomes 0, 0, and “Let the computer follow it” picks up from your last click. Moving the origin, tilting the axes and the wide-lens fix are under Adjust.'},
   {d:'2026-12-07', t:'Video lab graphs: up to four at once, each with its own settings', x:'Show 1 to 4 graphs (four sit in a 2 × 2 grid). For up-and-down motion the lab picks position, velocity and acceleration in y; for sideways motion, in x. Each graph’s ⚙ sets dots or lines, gridlines or graph paper, axis ranges and a title; ⛶ enlarges one graph. Graph options add smoothing, object colors, and a mass for energy and momentum graphs. Closing now offers Save and close, and marks stay in this browser so the same video picks up where you left off.'},
   {d:'2026-12-07', t:'A full video lab: graphs you can work with, and a fix for wide-lens bend', x:'Games → Video lab. Mark a moving object frame by frame or let Auto-track follow it, with a zoom circle for exact clicks and up to four objects. Graphs have numbered axes and show big or full screen; tap a point to read it, see the slope there, drag across a range for the area under the curve, or fit a line or quadratic. A phone’s ultra wide lens bends straight lines: click along a straight edge and the lab measures the bend and corrects every mark. Students can open it from their study hub too. Try the sample video.'},
   {d:'2026-12-07', t:'Each thing in its place', x:'Home keeps the unit’s extra materials (bell ringer, board problem, homework, study guide) in one More menu beside What do you want to do, shows each test only once in the right column, and shows a backup note only when one is due. Today’s plan has its buttons in its header and its files as chips. In the test generator, class periods get their own row under the toolbar with a Periods menu for building or comparing them. In Lesson plans, each day’s Daily plan is the page icon beside its ⋯ menu.'},
@@ -42260,7 +42261,7 @@ function vlPopClose(){ if (VL.pop){ VL.pop.remove(); VL.pop = null; if (VL.popBt
 function vlLoad(f, url){
   if (VL.url && VL.url.startsWith('blob:')) URL.revokeObjectURL(VL.url);
   VL.url = url || URL.createObjectURL(f); VL.name = f ? f.name : 'Sample: ball thrown across a tiled wall';
-  Object.assign(VL, vlFresh(), {mode:'scale', tmp:[], hist:[], redo:[], f:0, W:0, H:0, fpsGuess:null, gUser:false, vid:''});
+  Object.assign(VL, vlFresh(), {mode:'scale', tmp:[], hist:[], redo:[], f:0, W:0, H:0, fpsGuess:null, gUser:false, vid:'', doneMark:false});
   VL.v.src = VL.url; vlQ('#vl-file').textContent = VL.name; vlQ('#vl-empty').hidden = true; vlPaint();
 }
 function vlBad(){ if (!VL.v || !VL.v.getAttribute('src')) return; vlQ('#vl-empty').hidden = false;
@@ -42413,12 +42414,13 @@ async function vlScaleLen(){
     const len = await vlAsk('How long is that?', `<label class="vl-fl">Real length between the two points<span class="vl-row"><input class="vl-inp" id="vl-len" type="number" step="any" min="0" value="${VL.scale ? VL.scale.uv : 1}" inputmode="decimal"><span class="vl-seg vl-useg" role="group" aria-label="Unit"><button type="button" data-u="1" aria-pressed="${!VL.scale || VL.scale.uu !== 0.01}">m</button><button type="button" data-u="0.01" aria-pressed="${!!VL.scale && VL.scale.uu === 0.01}">cm</button></span></span></label><p class="vl-sm">Tip: a meter stick in the same plane as the motion. Something closer to the camera than the motion makes every distance come out too small.</p>`, 'Set scale', false,
       {init:f => f.querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', () => f.querySelectorAll('[data-u]').forEach(x => x.setAttribute('aria-pressed', x === b)))), read:f => { const u = +f.querySelector('[data-u][aria-pressed="true"]').dataset.u, v = +f.querySelector('#vl-len').value; return v > 0 ? {len:v * u, uv:v, uu:u} : null; }});
     if (!len){ VL.tmp = []; vlPaint(); return; }
-    const re = !!VL.scale; vlSnap(); VL.scale = {a:VL.tmp[0], b:VL.tmp[1], len:len.len, uv:len.uv, uu:len.uu}; VL.tmp = []; if (!re) VL.mode = VL.axes.o ? 'track' : 'axes'; vlLayout(); vlPaint();
+    const re = !!VL.scale; vlSnap(); VL.scale = {a:VL.tmp[0], b:VL.tmp[1], len:len.len, uv:len.uv, uu:len.uu}; VL.tmp = []; if (!re) VL.mode = 'track'; vlLayout(); vlPaint();
 }
 /* ---------- auto-tracking: plain template matching (normalized cross-correlation), no AI ---------- */
 async function vlAuto(){
   if (VL.auto){ VL.auto = false; return; }
-  const T = VL.tracks[VL.cur], p0 = T.pts[VL.f]; if (!p0){ vlToast('Click the object once in this frame first, then press Auto-track.'); return; }
+  const T = VL.tracks[VL.cur]; if (!T.pts[VL.f]){ const back = Object.keys(T.pts).map(Number).filter(f => f < VL.f).sort((a, b) => b - a)[0]; if (back == null){ vlToast('Click the object once first, then let the computer follow it.'); return; } VL.f = back; }
+  const p0 = T.pts[VL.f];
   const v = VL.v, k = Math.min(1, 640 / Math.max(VL.W, VL.H)), w = Math.round(VL.W * k), h = Math.round(VL.H * k), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', {willReadFrequently:true});
   const grab = () => { g.drawImage(v, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
   const seek = f => new Promise(res => { const t = (f + 0.5) / VL.ffps; VL.f = f; const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); v.currentTime = t; setTimeout(done, 1500); });
@@ -42439,7 +42441,7 @@ async function vlAuto(){
       const pn = norm(patch(D, cx, cy)); let c = 0; for (let i = 0; i < pn.length; i++) c += pn[i] * tn[i]; sc[cx + ',' + cy] = c; if (c > best){ best = c; bx = cx; by = cy; } }
     const bp = patch(D, bx, by), bs = stats(bp); let c0 = 0; { const pn = norm(bp); for (let i = 0; i < pn.length; i++) c0 += pn[i] * t0[i]; }
     const colOff = Math.hypot(bs.m[0] - st0.m[0], bs.m[1] - st0.m[1], bs.m[2] - st0.m[2]), conR = bs.sd / Math.max(1, st0.sd);
-    if (best < 0.65 || c0 < 0.5 || colOff > 45 || conR < 0.5 || conR > 2){ why = `Lost the object at frame ${f + 1}. Click it there, then press Auto-track to go on.`; VL.f = f; break; }
+    if (best < 0.65 || c0 < 0.5 || colOff > 45 || conR < 0.5 || conR > 2){ why = `Lost the object at frame ${f + 1}. If the motion goes on, click the object there and let the computer follow it again.`; VL.f = f; break; }
     // sub-pixel: a parabola through the scores on each side
     const sub = (a, b, c) => { const d = a - 2 * b + c; return Math.abs(d) < 1e-9 ? 0 : Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / d)); };
     const at = (x, y) => sc[x + ',' + y] != null ? sc[x + ',' + y] : best;
@@ -42498,21 +42500,40 @@ function vlPaint(){
     if (cur && VL.mode === 'track' && T.pts[VL.f]){ const q = P(T.pts[VL.f]); g += `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${VL.rad}" fill="none" stroke="${T.color}" stroke-dasharray="${4 * s} ${3 * s}" stroke-width="${1.2 * s}" opacity=".8"/>`; } });
   o.innerHTML = g;
   // the hint over the video
-  const hint = vlQ('#vl-hint'), msg = !VL.W ? '' : VL.busy ? 'Auto-tracking… press Stop or Esc to stop.' : {scale:VL.tmp.length ? 'Now click the other end.' : VL.scale ? 'Drag an end to adjust, or click two new points.' : 'Click both ends of something you know the length of.', axes:'Click where x = 0, y = 0. Drag the x arrow to tilt the axes (for a ramp).', line:'Click 4 or more points along an edge that is straight in real life.', track:`Click ${VL.tracks.length > 1 ? `object ${VL.tracks[VL.cur].name}` : 'the object'} in this frame. The video steps on after each click.`}[VL.mode];
+  // the label over the video: only in-the-moment messages; the guide above the video carries the steps
+  const hint = vlQ('#vl-hint'), msg = !VL.W ? '' : VL.busy ? 'Following the object… press Stop or Esc to stop.' : VL.mode === 'scale' && VL.tmp.length ? 'Now click the other end.' : VL.mode === 'track' && !vlCount() && !VL.doneMark ? 'Click the object' : '';
   hint.hidden = !msg; hint.textContent = msg || '';
   vlSteps();
 }
 function vlLenTxt(){ const s = VL.scale; if (!s) return ''; return s.uu === 0.01 ? `${vgSig(s.uv)} cm` : `${vgSig(s.uv)} m`; }
+// the guide above the video: three steps (scale, mark, graphs), one instruction and the one or two buttons that step needs.
+// Origin, tilt, lens fix and object size wait under Adjust, so a first-timer sees only what the next click needs.
+function vlStage(){ if (VL.mode === 'axes' || VL.mode === 'line') return 0; if (VL.mode === 'scale' || !VL.scale) return 1; return VL.doneMark && vlCount() >= 2 ? 3 : 2; }
 function vlSteps(){
   const el = vlQ('#vl-steps'); if (!el) return; if (!VL.W){ el.innerHTML = ''; return; }
-  const st = (k, n, t, done, sub) => `<button type="button" class="vl-st${VL.mode === k || (k === 'lens' && VL.tab === 'lens') ? ' on' : ''}${done ? ' done' : ''}" data-vl="mode" data-m="${k}" aria-pressed="${VL.mode === k}"><span class="vl-stn">${done && VL.mode !== k ? '✓' : n}</span><span><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</span></button>`;
-  const lensOn = VL.lens.k1 || VL.lens.k2;
-  el.innerHTML = `<div class="vl-strow">${st('scale', 1, 'Scale', !!VL.scale, VL.scale ? `${vlLenTxt()} · 1 m = ${Math.round(1 / vlMPerPx())} px` : 'Not set')}${st('axes', 2, 'Axes', !!VL.axes.o, VL.axes.o ? (VL.axes.ang ? `Tilted ${vgSig(VL.axes.ang * 180 / Math.PI, 2)}°` : 'Origin set') : 'Origin: first mark')}${st('lens', 3, 'Lens', !!lensOn, lensOn ? 'Corrected' : 'Optional')}${st('track', 4, 'Mark', vlCount() > 1, `${vlCount()} mark${vlCount() === 1 ? '' : 's'}`)}</div>`
-    + (VL.mode === 'track' ? `<div class="vl-trow"><span class="vl-sm">Object</span>${VL.tracks.map((T, i) => `<button type="button" class="vl-chip${i === VL.cur ? ' on' : ''}" data-vl="obj" data-i="${i}" aria-pressed="${i === VL.cur}"><i style="background:${T.color}"></i>${esc(T.name)}<small>${Object.keys(T.pts).length}</small></button>`).join('')}${VL.tracks.length < 4 ? '<button type="button" class="vl-chip" data-vl="obj-add" title="Track a second object (a collision, for example)">+ Object</button>' : ''}
-      <span class="vl-sp"></span><button type="button" class="vl-b${VL.auto ? ' vl-dng' : ''}" data-vl="auto" title="Finds the object in each next frame by matching how it looks. Click it once first.">${VL.auto ? 'Stop' : 'Auto-track'}</button><button type="button" class="vl-b" data-vl="size" title="How big the object is, for auto-tracking" aria-haspopup="true">Size ${VL.rad * 2} px</button>
-      <button type="button" class="vl-b" data-vl="del" title="Remove this frame's mark (Delete)">Remove mark</button></div>` : '')
-    + (VL.mode === 'axes' && VL.axes.o ? `<div class="vl-trow"><span class="vl-sm">Tilt</span><button type="button" class="vl-b" data-vl="tilt" data-d="-1" aria-label="Tilt 1 degree clockwise">↻ 1°</button><span class="vl-num">${vgNum(VL.axes.ang * 180 / Math.PI, 1)}°</span><button type="button" class="vl-b" data-vl="tilt" data-d="1" aria-label="Tilt 1 degree counterclockwise">↺ 1°</button><button type="button" class="vl-b" data-vl="tilt0">Level</button><span class="vl-sp"></span><button type="button" class="vl-b vl-pri" data-vl="mode" data-m="track">Done: start marking</button></div>` : '')
-    + (VL.mode === 'scale' && VL.scale ? `<div class="vl-trow"><span class="vl-sp"></span><button type="button" class="vl-b" data-vl="scale-len">Change length…</button><button type="button" class="vl-b vl-pri" data-vl="mode" data-m="${VL.axes.o ? 'track' : 'axes'}">Next</button></div>` : '');
+  const stg = vlStage(), tot = vlCount(), T = VL.tracks[VL.cur], n = Object.keys(T.pts).length, multi = VL.tracks.length > 1, obj = multi ? `object ${esc(T.name)}` : 'the object';
+  const pill = (i, t, done) => `<button type="button" class="vl-pill${stg === i ? ' on' : ''}${done ? ' done' : ''}" data-vl="go-step" data-k="${i}"${stg === i ? ' aria-current="step"' : ''}><span class="vl-stn">${done && stg !== i ? '✓' : i}</span>${t}</button>`;
+  const B = (a, t, cls = '', more = '') => `<button type="button" class="vl-b ${cls}" data-vl="${a}"${more}>${t}</button>`;
+  let h = '', p = '', act = '';
+  if (stg === 1){ h = VL.scale ? `Scale set: ${vlLenTxt()}` : VL.tmp.length ? 'Now click the other end' : 'Click both ends of your meter stick';
+    p = VL.scale ? 'Drag an end to adjust it, or go on to marking.' : VL.tmp.length ? 'Zoom in with + if the end is hard to see.' : 'Or anything else in the video whose length you know. Zoom in with + for exact clicks.';
+    act = VL.scale ? B('go-step', 'Next: mark the object', 'vl-pri', ' data-k="2"') + B('scale-len', 'Change length…') : ''; }
+  else if (stg === 2){ const auto = VL.auto;
+    const many = n >= 5;
+    h = auto ? `Following ${obj}…` : many ? `${n} marks on ${obj}` : n ? `Click ${obj} again · ${n} mark${n === 1 ? '' : 's'}` : `Click ${obj}`;
+    p = auto ? 'Press Stop if it loses the object, then click it yourself.' : many ? 'Step back with ◀ to check the dots sit on the object; click the right spot to fix one. Keep going to the end of the motion, then press Done.' : n ? 'The video stepped forward a frame. Keep clicking, or let the computer follow it from here.' : `First find the frame where the motion starts (◀ ▶ or the slider), then click the middle of ${obj}. ${tot ? '' : 'That first click becomes 0, 0.'}`;
+    act = auto ? B('auto', 'Stop', 'vl-dng') : (n ? B('auto', 'Let the computer follow it', !many ? 'vl-pri' : '', ' title="Finds the object in each next frame by matching how it looks (no AI)"') : '')
+      + (T.pts[VL.f] ? B('del', 'Remove this mark', 'vl-q') : '') + (tot >= 2 && !auto ? B('go-step', 'Done: see the graphs', many ? 'vl-pri' : '', ' data-k="3"') : ''); }
+  else if (stg === 3){ h = 'Read the graphs';
+    p = 'Tap a point on a graph to read it. Slope on the position graph gives the velocity; Fit (Quadratic) gives the acceleration.';
+    act = (VL.view !== 'graph' ? B('view', 'Big graphs', 'vl-pri', ' data-v="graph"') : B('view', 'Show the video too', '', ' data-v="split"')) + B('go-step', 'Mark more', '', ' data-k="2"') + (VL.tracks.length < 4 ? B('obj-add', '+ Another object') : ''); }
+  else if (VL.mode === 'axes'){ h = 'Move the origin or tilt the axes'; p = 'Click where x = 0, y = 0 should be. For a ramp, drag the x arrow (or use the buttons) to tilt the axes along it.';
+    act = `<button type="button" class="vl-b" data-vl="tilt" data-d="-1" aria-label="Tilt 1 degree clockwise">↻ 1°</button><span class="vl-num">${vgNum(VL.axes.ang * 180 / Math.PI, 1)}°</span><button type="button" class="vl-b" data-vl="tilt" data-d="1" aria-label="Tilt 1 degree counterclockwise">↺ 1°</button><button type="button" class="vl-b" data-vl="tilt0">Level</button>${VL.axes.o ? B('axes-reset', 'Origin at first mark', 'vl-q') : ''}<span class="vl-sp"></span>` + B('mode', 'Done', 'vl-pri', ' data-m="track"'); }
+  else { h = 'Fix wide-lens bend'; p = 'Click points along a straight edge, as the Lens tab says. Press Done there when finished.'; }
+  el.innerHTML = `<div class="vl-prog">${pill(1, 'Scale', !!VL.scale)}<i class="vl-pl" aria-hidden="true"></i>${pill(2, 'Mark', tot >= 2)}<i class="vl-pl" aria-hidden="true"></i>${pill(3, 'Graphs', stg === 3)}<span class="vl-sp"></span>`
+    + (multi ? `<span class="vl-objs">${VL.tracks.map((Q, i) => `<button type="button" class="vl-chip${i === VL.cur ? ' on' : ''}" data-vl="obj" data-i="${i}" aria-pressed="${i === VL.cur}" title="Mark object ${esc(Q.name)}"><i style="background:${Q.color}"></i>${esc(Q.name)}<small>${Object.keys(Q.pts).length}</small></button>`).join('')}</span>` : '')
+    + `<button type="button" class="vl-b vl-q" data-vl="adjust" aria-haspopup="true" title="Origin and tilt, wide-lens fix, object size, more objects">Adjust ▾</button></div>
+    <div class="vl-coach" aria-live="polite"><div class="vl-ch1">${h}</div><div class="vl-ch2">${p}</div>${act ? `<div class="vl-trow">${act}</div>` : ''}</div>`;
 }
 function vlCtlTime(){ const t = vlQ('#vl-ft'); if (t) t.innerHTML = `Frame <b>${VL.f + 1}</b> of ${VL.n} · <b>${vgNum(vlT(VL.f), 3)} s</b>`; const s = vlQ('#vl-seek'); if (s && +s.value !== VL.f) s.value = VL.f; const pct = VL.n > 1 ? VL.f / (VL.n - 1) * 100 : 0; if (s) s.style.setProperty('--p', pct + '%'); }
 function vlCtl(){
@@ -42523,7 +42544,7 @@ function vlCtl(){
   el.innerHTML = `<button type="button" class="vl-b vl-ic" data-vl="step" data-d="-1" aria-label="Back one frame" title="Back one frame (←)">◀</button><button type="button" class="vl-b vl-play" data-vl="play" title="Play or pause (Space)">${pl ? 'Pause' : 'Play'}</button><button type="button" class="vl-b vl-ic" data-vl="step" data-d="1" aria-label="Forward one frame" title="Forward one frame (→)">▶</button>
     <span class="vl-ft" id="vl-ft"></span><input type="range" id="vl-seek" min="0" max="${VL.n - 1}" step="1" value="${VL.f}" aria-label="Frame">
     <button type="button" class="vl-b" data-vl="fps" aria-haspopup="true" title="The frame rate it was filmed at sets the time between frames">${vgNum(VL.fps, VL.fps % 1 ? 2 : 0)} fps${VL.fps !== VL.ffps ? ' · slow-mo' : ''}</button>
-    <button type="button" class="vl-b" data-vl="every" aria-haspopup="true" title="How many frames the video steps after each mark">Step ${VL.every}</button>`;
+    <button type="button" class="vl-b" data-vl="every" aria-haspopup="true" title="How many frames the video steps after each mark">${VL.every === 1 ? 'Every frame' : `Every ${VL.every} frames`}</button>`;
   vlCtlTime(); const s = vlQ('#vl-seek');
   s.addEventListener('pointerdown', () => { VL.scrub = true; }); s.addEventListener('input', () => vlGo(+s.value));
   s.addEventListener('change', () => { VL.scrub = false; vlGo(+s.value); });
@@ -42675,10 +42696,14 @@ async function vlAct(e){
   else if (a === 'tab'){ VL.tab = b.dataset.t; if (VL.tab !== 'lens' && VL.mode === 'line') vlLineDone(); vlLayout(); }
   else if (a === 'mode'){ const m = b.dataset.m; if (m === 'lens'){ VL.tab = 'lens'; vlLayout(); return; } if (!VL.W) return; VL.mode = m; VL.tmp = []; if (m === 'track' && VL.tab === 'lens') VL.tab = 'graph'; vlLayout(); }
   else if (a === 'obj'){ VL.cur = +b.dataset.i; vlPaint(); vlRes(); }
-  else if (a === 'obj-add'){ vlSnap(); const i = VL.tracks.length; VL.tracks.push({name:'ABCD'[i], color:VL_COLORS[i], pts:{}}); VL.cur = i; const f0 = vlF0(); if (vlCount()) vlGo(f0); vlPaint(); vlRes(); vlToast(`Now marking object ${'ABCD'[i]}. Start at the same frame as A.`); }
+  else if (a === 'obj-add') vlObjAdd();
   else if (a === 'del'){ const T = VL.tracks[VL.cur]; if (T.pts[VL.f]){ vlSnap(); delete T.pts[VL.f]; vlPaint(); vlRes(); } else vlToast('No mark on this frame.'); }
   else if (a === 'auto') vlAuto();
-  else if (a === 'size') vlPop(b, `<div class="vl-menu" role="menu">${[8, 12, 16, 24, 32, 48].map(r => `<button type="button" role="menuitemradio" aria-checked="${VL.rad === r}" data-p="${r}">${r * 2} px${r === 16 ? ' (most balls)' : ''}</button>`).join('')}</div>`, v => { VL.rad = +v; vlPaint(); });
+  else if (a === 'go-step'){ const k = +b.dataset.k; if (k === 1){ VL.mode = 'scale'; VL.doneMark = false; } else if (!VL.scale){ vlToast('Set the scale first: click both ends of the meter stick.'); return; } else if (k === 2){ VL.mode = 'track'; VL.doneMark = false; } else { if (vlCount() < 2){ vlToast('Mark the object in two or more frames first.'); return; } VL.mode = 'track'; VL.doneMark = true; VL.tab = 'graph'; } VL.tmp = []; vlLayout(); }
+  else if (a === 'axes-reset'){ vlSnap(); VL.axes.o = null; vlPaint(); vlRes(); }
+  else if (a === 'adjust') vlPop(b, `<div class="vl-menu" role="menu"><button type="button" role="menuitem" data-p="axes"${VL.W ? '' : ' disabled'}>Move the origin or tilt the axes</button><button type="button" role="menuitem" data-p="lens">Fix wide-lens bend</button><button type="button" role="menuitem" data-p="scale"${VL.scale ? '' : ' disabled'}>Change the scale</button><hr><button type="button" role="menuitem" data-p="size">Object size for following: ${VL.rad * 2} px</button>${VL.tracks.length < 4 ? '<button type="button" role="menuitem" data-p="obj">Mark another object (for a collision)</button>' : ''}</div>`,
+      k => { if (k === 'axes'){ VL.mode = 'axes'; VL.tmp = []; vlLayout(); } else if (k === 'lens'){ VL.tab = 'lens'; vlLayout(); } else if (k === 'scale'){ VL.mode = 'scale'; VL.tmp = []; vlLayout(); } else if (k === 'obj') vlObjAdd(); else if (k === 'size') setTimeout(() => vlSizePop(vlQ('[data-vl="adjust"]')), 0); });
+  else if (a === 'size') vlSizePop(b);
   else if (a === 'tilt'){ vlSnap(); VL.axes.ang += +b.dataset.d * Math.PI / 180; vlPaint(); vlRes(); }
   else if (a === 'tilt0'){ vlSnap(); VL.axes.ang = 0; vlPaint(); vlRes(); }
   else if (a === 'scale-len'){ VL.tmp = [VL.scale.a, VL.scale.b]; vlScaleLen(); }
@@ -42717,6 +42742,8 @@ async function vlAct(e){
   else if (a === 'help') vlPop(b, `<div class="vl-menu vl-help"><b>Film it well</b><ol><li>Use the 1× or 2× lens, not 0.5×. Stand back 3 m or more.</li><li>Hold the phone still and square to the motion (a tripod or a stack of books).</li><li>Put a meter stick in the same plane as the motion.</li><li>Keep the motion in the middle of the picture.</li><li>On iPhones, Settings → Camera → Formats → Most Compatible plays on every Chromebook.</li></ol>
       <b>Keys</b><ul><li>← → step a frame (Shift: 10 frames), Space plays</li><li>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes this frame’s mark</li><li>On a graph: ← → move along the points, + − zoom, 0 fits all</li><li>F full screen, Esc closes</li></ul><p class="vl-sm">Velocity is (x after − x before) ÷ (time between them), so you can check any row by hand.</p></div>`, () => false);
 }
+function vlObjAdd(){ vlSnap(); VL.mode = 'track'; VL.doneMark = false; const i = VL.tracks.length; VL.tracks.push({name:'ABCD'[i], color:VL_COLORS[i], pts:{}}); VL.cur = i; const f0 = vlF0(); if (vlCount()) vlGo(f0); vlPaint(); vlRes(); vlLayout(); vlToast(`Now marking object ${'ABCD'[i]}. Start at the same frame as A.`); }
+function vlSizePop(b){ vlPop(b, `<div class="vl-menu" role="menu">${[8, 12, 16, 24, 32, 48].map(r => `<button type="button" role="menuitemradio" aria-checked="${VL.rad === r}" data-p="${r}">${r * 2} px${r === 16 ? ' (most balls)' : ''}</button>`).join('')}</div>`, v => { VL.rad = +v; vlPaint(); }); }
 function vlLineDone(){ VL.lines = VL.lines.filter(x => x.length); VL.mode = VL.scale ? 'track' : 'scale'; vlLensPane(); vlPaint(); }
 function vlApplyFile(o, msg){ vlSnap(); Object.assign(VL, {tracks:o.tracks || vlFresh().tracks, scale:o.scale || null, axes:o.axes || {o:null, ang:0}, lens:Object.assign({k1:0, k2:0, id:'main'}, o.lens), lines:o.lines || [], fps:+o.fps || VL.fps, every:+o.every || 1, cur:0, mode:o.scale ? 'track' : 'scale'});
   const G = o.graphs; if (G && Array.isArray(G.g)){ VL.g = [0, 1, 2, 3].map(i => Object.assign(vlGOpt(['x', 'vx', 'ax', 'y'][i]), G.g[i] || {})); VL.gn = Math.max(1, Math.min(4, +G.gn || 2)); VL.smooth = +G.smooth || 0; VL.link = G.link !== false; VL.gUser = !!G.gUser; }
@@ -42758,11 +42785,13 @@ const VL_CSS = `
 #vl[data-view="video"] .vl-body{grid-template-columns:minmax(0,1fr) 0}#vl[data-view="video"] .vl-right{display:none}
 #vl[data-view="graph"] .vl-body{grid-template-columns:minmax(300px,30%) minmax(0,1fr)}
 .vl-left{display:flex;flex-direction:column;min-height:0;min-width:0;padding:10px 12px;gap:8px}
-.vl-steps{display:grid;gap:6px}.vl-strow{display:flex;gap:6px;flex-wrap:wrap}
-.vl-st{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;border:1px solid var(--line,#dde2ea);background:var(--panel,#fff);color:inherit;border-radius:var(--vlr);padding:5px 10px 5px 6px;cursor:pointer;font:inherit}
-.vl-st b{display:block;font-size:13px;font-weight:600}.vl-st small{display:block;font-size:11.5px;color:var(--muted,#5b6474);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.vl-st>span:last-child{min-width:0}
+.vl-steps{display:grid;gap:8px}
+.vl-prog{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.vl-pl{width:14px;height:2px;background:var(--line,#dde2ea);border-radius:2px}
+.vl-pill{display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;background:transparent;color:var(--muted,#5b6474);font:600 13.5px inherit;font-family:inherit;padding:4px 10px 4px 4px;border-radius:999px;cursor:pointer}
+.vl-pill:hover{background:var(--panel,#fff)}.vl-pill.on{background:var(--panel,#fff);color:var(--ink,#10131a);border-color:var(--brand,#1f4fd8)}.vl-pill.on .vl-stn{background:var(--brand,#1f4fd8);color:#fff}.vl-pill.done .vl-stn{background:#d3f9d8;color:#2b8a3e}
+.vl-objs{display:inline-flex;gap:4px;margin-right:4px}
+.vl-coach{background:var(--panel,#fff);border:1px solid var(--line,#dde2ea);border-radius:var(--vlr);padding:10px 12px;display:grid;gap:4px}.vl-ch1{font-weight:650;font-size:15.5px}.vl-ch2{font-size:13px;color:var(--muted,#5b6474)}.vl-coach .vl-trow{margin-top:4px}.vl-strow{display:flex;gap:6px;flex-wrap:wrap}
 .vl-stn{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--bg,#eef0f4);color:var(--muted,#5b6474)}
-.vl-st.on{border-color:var(--brand,#1f4fd8);box-shadow:0 0 0 1px var(--brand,#1f4fd8) inset}.vl-st.on .vl-stn{background:var(--brand,#1f4fd8);color:#fff}.vl-st.done .vl-stn{background:#d3f9d8;color:#2b8a3e}.vl-st.on.done .vl-stn{background:var(--brand,#1f4fd8);color:#fff}
 .vl-trow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .vl-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:3px 10px;border:1px solid var(--line,#dde2ea);border-radius:999px;background:var(--panel,#fff);color:inherit;font:500 13px inherit;font-family:inherit;cursor:pointer}
 .vl-chip i{width:10px;height:10px;border-radius:50%}.vl-chip small{color:var(--muted,#5b6474)}.vl-chip.on{border-color:var(--brand,#1f4fd8);box-shadow:0 0 0 1px var(--brand,#1f4fd8) inset;font-weight:600}
@@ -42784,7 +42813,6 @@ const VL_CSS = `
 #vl-seek::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid var(--brand,#1f4fd8);cursor:grab}#vl-seek:active::-webkit-slider-thumb{cursor:grabbing;transform:scale(1.1)}
 .vl-sm{font-size:12.5px;color:var(--muted,#5b6474)}.vl-num{font-variant-numeric:tabular-nums;font-size:13px;min-width:3.5em;text-align:center;white-space:nowrap}
 .vl-fbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 10px 8px}.vl-fbar[hidden]{display:none}
-#vl[data-view="graph"] .vl-strow{display:grid;grid-template-columns:1fr 1fr}
 .vl-right{border-left:1px solid var(--line,#dde2ea);background:var(--panel,#fff);display:flex;flex-direction:column;min-height:0;min-width:0}
 .vl-tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line,#dde2ea)}
 .vl-tabs button{border:0;background:transparent;color:var(--muted,#5b6474);font:600 13.5px inherit;font-family:inherit;padding:8px 14px;border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}
@@ -42832,7 +42860,7 @@ const VL_CSS = `
 @media (prefers-reduced-motion:reduce){.vl-toast{transition:none}}
 @media (max-width:1100px){.vl-hide-s{display:none}.vl-file{display:none}}
 @media (max-width:900px){.vl-body{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(320px,58vh) auto;overflow:auto}#vl .vl-right{display:flex;border-left:0;border-top:1px solid var(--line,#dde2ea);min-height:420px}.vl-top .vl-seg{display:none}}
-html.dk #vl .vl-st.done .vl-stn{background:#1e3a26;color:#8ce99a}`;
+html.dk #vl .vl-pill.done .vl-stn{background:#1e3a26;color:#8ce99a}`;
 
 /* ---------- Moving to the EZA address ----------
    EZA Physics used to live at nick4marino-pixel.github.io/physgen and now lives at website.eza-physics.workers.dev/physgen.
