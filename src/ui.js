@@ -1822,14 +1822,15 @@ function gradeInput(el){
 }
 function renderAnalysis(){
   const v = gradeVer(), bk = gradeBook(), box = $('#grade-analysis'); if (!box) return;
+  const pl = typeof poolAnalysis === 'function' ? poolAnalysis(box) : {bar:''}; if (pl === true) return; // every version and period pooled (gradeclass.js)
   const items = gradeItems(v), sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
-  if (!sts.length){ box.innerHTML = emptyState('chart', 'Item analysis', 'Once you enter answers above, you’ll see which questions were hardest, which wrong answers were popular, and which questions separate strong from weak.', '', ['#64d2ff', '#1aa5e0']); return; }
+  if (!sts.length){ box.innerHTML = pl.bar + emptyState('chart', 'Item analysis', 'Once you enter answers above, you’ll see which questions were hardest, which wrong answers were popular, and which questions separate strong from weak.', '', ['#64d2ff', '#1aa5e0']); return; }
   const scores = sts.map(st => studentScore(v, st)), tot = scores.map(x => x.pts).sort((a, b) => a - b);
   const avg = tot.reduce((a, b) => a + b, 0) / tot.length, med = tot.length % 2 ? tot[(tot.length - 1) / 2] : (tot[tot.length / 2 - 1] + tot[tot.length / 2]) / 2;
   const vt = gTotal(v), pc = x => vt ? Math.round(x / vt * 100) : 0;
   const cv = curveOf(S.config.seed), cps = cv ? sts.map(st => curvedScore(v, st).cpct) : [], cvAvg = cps.length ? cps.reduce((a, b) => a + b, 0) / cps.length : 0;
   const cvSub = {Average:cv ? `Curved ${cvPctTxt(cvAvg)}` : '', Range:cv ? `Curved ${cvPctTxt(Math.min(...cps))} to ${cvPctTxt(Math.max(...cps))}` : ''};
-  let h = `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${[['Students', sts.length], ['Average', `${fmtNum(Math.round(avg * 10) / 10)} (${pc(avg)}%)`], ['Median', `${fmtNum(med)} (${pc(med)}%)`], ['Range', `${fmtNum(tot[0])} to ${fmtNum(tot[tot.length - 1])}`]].map(([l, x]) => `<div class="card card-b"><div class="help flex items-center gap-2">${l}${l === 'Average' ? ` <button class="btn sm" style="min-height:24px;padding:0 8px" data-act="g-curve" title="Curve scores">Curve…</button>` : ''}</div><div class="text-[20px] font-bold">${x}</div>${cvSub[l] ? `<div class="help crv-sub" title="${esc(curveLabel(cv))}">${cvSub[l]}</div>` : ''}</div>`).join('')}</div>`;
+  let h = pl.bar + `<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${[['Students', sts.length], ['Average', `${fmtNum(Math.round(avg * 10) / 10)} (${pc(avg)}%)`], ['Median', `${fmtNum(med)} (${pc(med)}%)`], ['Range', `${fmtNum(tot[0])} to ${fmtNum(tot[tot.length - 1])}`]].map(([l, x]) => `<div class="card card-b"><div class="help flex items-center gap-2">${l}${l === 'Average' ? ` <button class="btn sm" style="min-height:24px;padding:0 8px" data-act="g-curve" title="Curve scores">Curve…</button>` : ''}</div><div class="text-[20px] font-bold">${x}</div>${cvSub[l] ? `<div class="help crv-sub" title="${esc(curveLabel(cv))}">${cvSub[l]}</div>` : ''}</div>`).join('')}</div>`;
   const rows = items.map((it, j) => {
     const per = scores.map(sc => sc.per[j]), earned = per.reduce((a, r) => a + r.pts, 0), p = it.points ? earned / (it.points * per.length) : 0;
     let dist = '';
