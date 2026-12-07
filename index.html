@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-jsapLvb8PcYjhCo5ftdbjOB9pVXN7BT07Ny7khA4tUs=' 'sha256-rqvzatZe7abZkE5nX1IpomfD7wuAMSBGId0cuiCz2xw=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-uB6UW3IRKsW7Eq3VDGYs1MumqXKdOlE2ePjeY2PtKB8=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -616,13 +616,29 @@ select.inp{padding-right:28px}
 .su{font-size:.85em;min-width:2em}
 /* Grade papers box by box */
 html.bx-on{overflow:hidden}
-#bx-root .bx{position:fixed;inset:0;z-index:58;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-size:15px}
+#bx-root .bx{position:fixed;inset:0;margin:0;z-index:58;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-size:15px}
 #bx-root .bx-top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
 #bx-root .bx-t{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
 #bx-root .bx-prog{font-size:13px;color:var(--muted)}
 #bx-root .bx-sp{flex:1}
 #bx-root .bx-x{min-width:40px;font-size:16px}
-#bx-root .bx-pick{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;padding:12px 18px;background:var(--panel);border-bottom:1px solid var(--line)}
+#bx-root .bx-pick{padding:10px 18px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+#bx-root .bx-pin{max-width:1048px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px}
+#bx-root .bx-pin .bx-nav{margin-left:auto}
+#bx-root .bx-fq{flex:0 1 200px;min-width:160px}
+#bx-root .bx-prog{display:inline-flex;align-items:center;gap:8px}
+#bx-root .bx-meter{width:64px;height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+#bx-root .bx-meter i{display:block;height:100%;border-radius:99px;background:#34c759}
+#bx-root .bx-start{max-width:600px;margin:7vh auto 40px;padding:28px 32px 26px;box-shadow:0 1px 2px rgba(0,0,0,.04),0 10px 30px rgba(0,0,0,.05)}
+#bx-root .bx-start h3{margin:0 0 4px;font-size:22px;font-weight:700;letter-spacing:-.015em}
+#bx-root .bx-start .bx-lead{color:var(--muted);margin:0 0 18px}
+#bx-root .bx-form{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:12px;align-items:end}
+#bx-root .bx-form .bx-f{min-width:0}
+#bx-root .bx-form .bx-go{min-height:38px}
+#bx-root .bx-how{list-style:none;margin:22px 0 14px;padding:16px 0 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:10px 18px;font-size:14px}
+#bx-root .bx-how li{display:flex;align-items:center;gap:10px}
+#bx-root .bx-how li>span{flex:none;min-width:74px;display:flex;gap:3px}
+@media (max-width:640px){#bx-root .bx-form{grid-template-columns:1fr}#bx-root .bx-how{grid-template-columns:1fr}#bx-root .bx-start{padding:20px}}
 #bx-root .bx-f{min-width:220px;flex:0 1 300px}
 #bx-root .bx-fc{flex:0 1 160px;min-width:130px}
 #bx-root .bx-nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -1418,6 +1434,29 @@ header :focus-visible{outline-color:rgba(0,113,227,.5)}
 .inp:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(0,113,227,.16)}
 .inp::placeholder{color:#8e8e93}
 select.inp{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%236e6e73' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+/* Dropdown menus drawn by the site (combo.js), in place of the browser's own lists */
+input.cb-in{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%236e6e73' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:30px}
+input.cb-in.cb-open,select.cb-open{border-color:var(--brand,#0071e3)}
+.cb-menu{position:fixed;z-index:10000;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;padding:5px;border-radius:12px;background:var(--panel,#fff);color:var(--ink,#1d1d1f);border:.5px solid rgba(0,0,0,.14);box-shadow:0 12px 32px rgba(0,0,0,.16),0 2px 6px rgba(0,0,0,.08);font-family:var(--sf,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif);line-height:1.3;letter-spacing:-.005em;animation:cbIn .12s ease-out;transform-origin:top center}
+.cb-menu.up{transform-origin:bottom center}
+@keyframes cbIn{from{opacity:0;transform:scale(.98) translateY(-2px)}to{opacity:1;transform:none}}
+.cb-o{display:flex;align-items:center;gap:6px;padding:6px 10px 6px 6px;border-radius:7px;cursor:default;-webkit-user-select:none;user-select:none;min-height:30px;box-sizing:border-box}
+.cb-o .cb-ck{flex:none;width:16px;display:grid;place-items:center;color:var(--brand,#0071e3)}
+.cb-o .cb-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cb-o .cb-t small{margin-left:8px;color:var(--muted,#6e6e73);font-size:.85em}
+.cb-o.act{background:var(--brand,#0071e3);color:#fff}
+.cb-o.act .cb-ck,.cb-o.act .cb-t small{color:#fff}
+.cb-o.on{font-weight:600}
+.cb-o.dis{opacity:.4}
+.cb-h{padding:8px 10px 3px 28px;font-size:.78em;font-weight:600;color:var(--muted,#6e6e73);letter-spacing:.01em}
+.cb-h:first-child{padding-top:4px}
+.cb-q{position:sticky;top:-5px;margin:-5px -5px 4px;padding:8px 12px 7px 34px;background:var(--panel,#fff);border-bottom:.5px solid var(--line,#e5e5ea);font-weight:600;z-index:1;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%238e8e93' stroke-width='2.4' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:13px center}
+.cb-q.cb-q0{font-weight:400;color:var(--muted,#8e8e93)}
+.cb-none{padding:8px 12px;color:var(--muted,#6e6e73)}
+html.dk .cb-menu{background:#2c2c2e;border-color:rgba(255,255,255,.12);box-shadow:0 14px 40px rgba(0,0,0,.55),0 0 0 .5px rgba(0,0,0,.6)}
+html.dk .cb-q{background:#2c2c2e}
+html.dk input.cb-in{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%23a1a1a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+@media (prefers-reduced-motion:reduce){.cb-menu{animation:none}}
 .tog input{accent-color:var(--brand)}
 .fld-l{color:#424245;font-weight:600;letter-spacing:-.005em}
 
@@ -6878,6 +6917,168 @@ const DATA_LABS = {
   pendulum:{title:'Graph: finding g with a pendulum', topic:'Waves', stem:'A student times a pendulum at several lengths. Complete the T² row, plot T² against length, and draw a best-fit line.', name:'Pendulum (graph T² vs L)', data:{xName:'Length L', xUnit:'m', xStart:0.2, xStep:0.15, n:6, yName:'Period T', yUnit:'s', y:'2*pi*sqrt(L/g)', fit:'origin', gx:'id', gy:'sq', noise:2}, vars:[['g', 3.5, 12, 0.1, 'm/s²', 1]], part:['Use the slope of your T² vs L graph to find g where the experiment was done.', '4*pi^2/slope', 'm/s²']},
   light:{title:'Graph: bulb power from intensity data', topic:'Light & Mirrors', stem:'A light meter measures the intensity of a small bulb at several distances. Complete the 1/r² row, plot intensity against 1/r², and draw a best-fit line.', name:'Light intensity (graph I vs 1/r²)', data:{xName:'Distance r', xUnit:'m', xStart:0.5, xStep:0.25, n:6, yName:'Intensity I', yUnit:'W/m²', y:'P/(4*pi*r^2)', fit:'origin', gx:'invsq', gy:'id'}, vars:[['P', 20, 100, 5, 'W', 0]], part:['Use the slope of your graph to find the power of the bulb.', '4*pi*slope', 'W']},
 };
+
+/* ---------- Dropdown menus in the site's own style ----------
+   The browser draws its own pop-up for a <select> and for a text box with suggestions (<input list>): a dark or grey system
+   list that follows the computer's theme, not the page's, with a black ▼ on suggestion boxes. Every one of them opens this
+   menu instead. The real <select> / <input> stays the source of truth: picking sets its value and fires input + change,
+   so the code that reads them doesn't change. Phones and tablets keep their own wheel pickers for <select>.
+   Keys: ↓ ↑ move, Enter or Space picks, Esc closes, typing filters (a <select> shows what's typed at the top of the menu). */
+(function(){
+  if (typeof document === 'undefined' || typeof window === 'undefined' || typeof MutationObserver === 'undefined' || !document.documentElement || window.__cbOn) return; window.__cbOn = 1;
+  const mm = q => !!(window.matchMedia && window.matchMedia(q).matches);
+  const fine = () => mm('(hover: hover) and (pointer: fine)') || !mm('(pointer: coarse)');
+  const CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+  let M = null, uid = 0, quiet = false;
+
+  /* Text boxes with suggestions: take the list away from the browser (no ▼, no system pop-up) and remember it */
+  function adopt(inp){
+    const id = inp.getAttribute('list'); if (!id) return;
+    inp.dataset.cbList = id; inp.removeAttribute('list'); inp.classList.add('cb-in');
+    inp.setAttribute('autocomplete', 'off'); inp.setAttribute('role', 'combobox'); inp.setAttribute('aria-autocomplete', 'list'); inp.setAttribute('aria-expanded', 'false');
+  }
+  const scan = root => { if (root.nodeType !== 1) return; if (root.matches('input[list]')) adopt(root); else if (root.firstElementChild) root.querySelectorAll('input[list]').forEach(adopt); };
+  const start = () => { scan(document.documentElement); new MutationObserver(ms => { for (const m of ms){ if (m.type === 'attributes'){ if (m.target.matches && m.target.matches('input[list]')) adopt(m.target); } else m.addedNodes.forEach(scan); } if (M && !M.ctl.isConnected) close(); })
+    .observe(document.documentElement, {childList:true, subtree:true, attributes:true, attributeFilter:['list']}); };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  /* What the menu lists */
+  function itemsOf(ctl){
+    const out = [];
+    if (ctl.tagName === 'SELECT'){
+      const add = (o, grp) => { if (o.hidden || o.style.display === 'none') return; out.push({v:o.value, t:o.label || o.textContent, idx:o.index, dis:o.disabled || !!(grp && grp.disabled), on:o.selected, grp:grp ? grp.label : ''}); };
+      [...ctl.children].forEach(c => { if (c.tagName === 'OPTGROUP') [...c.children].forEach(o => o.tagName === 'OPTION' && add(o, c)); else if (c.tagName === 'OPTION') add(c); });
+    } else {
+      const dl = document.getElementById(ctl.dataset.cbList || ''), v = ctl.value.trim().toLowerCase();
+      if (dl) [...dl.querySelectorAll('option')].forEach(o => { const val = o.value, t = o.label && o.label !== val ? o.label : val; if (val || t) out.push({v:val, t, sub:o.label && o.label !== val ? val : '', on:v !== '' && val.toLowerCase() === v}); });
+    }
+    return out;
+  }
+  function filtered(){
+    const q = (M.kind === 'sel' ? M.q : M.ctl.value).trim().toLowerCase();
+    if (!q || (M.kind === 'inp' && M.all.some(x => x.on) && !M.typed)) return M.all;
+    const hit = x => (x.t + ' ' + (x.sub || '')).toLowerCase();
+    const a = M.all.filter(x => hit(x).startsWith(q)), b = M.all.filter(x => !hit(x).startsWith(q) && hit(x).includes(q));
+    return a.concat(b);
+  }
+
+  /* Drawing */
+  function draw(){
+    const L = M.list = filtered(), el = M.el;
+    let h = M.kind === 'sel' && (M.q || M.all.length > 12) ? `<div class="cb-q${M.q ? '' : ' cb-q0'}" aria-hidden="true">${M.q ? esc(M.q) : 'Type to search'}</div>` : '', g = null;
+    if (!L.length) h += `<div class="cb-none">No matches</div>`;
+    L.forEach((x, i) => { if (M.kind === 'sel' && !M.q && x.grp !== g){ g = x.grp; if (g) h += `<div class="cb-h" role="presentation">${esc(g)}</div>`; }
+      h += `<div class="cb-o${x.on ? ' on' : ''}${i === M.act ? ' act' : ''}${x.dis ? ' dis' : ''}" role="option" id="cb-o${M.id}-${i}" data-i="${i}" aria-selected="${x.on}"${x.dis ? ' aria-disabled="true"' : ''}><span class="cb-ck">${x.on ? CHECK : ''}</span><span class="cb-t">${esc(x.t)}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</span></div>`; });
+    el.innerHTML = h;
+    if (M.kind === 'inp' && !L.length && !M.all.length) return close();
+    mark(); place();
+  }
+  function mark(){
+    M.el.querySelectorAll('.cb-o').forEach(o => o.classList.toggle('act', +o.dataset.i === M.act));
+    const a = M.el.querySelector('.cb-o.act');
+    if (a){ M.ctl.setAttribute('aria-activedescendant', a.id); const r = a.getBoundingClientRect(), b = M.el.getBoundingClientRect(); if (r.top < b.top + 4 || r.bottom > b.bottom - 4) a.scrollIntoView({block:'nearest'}); }
+    else M.ctl.removeAttribute('aria-activedescendant');
+  }
+  function place(){
+    const r = M.ctl.getBoundingClientRect(), el = M.el, vw = window.innerWidth, vh = window.innerHeight;
+    if (r.bottom < 0 || r.top > vh || (!r.width && !r.height)) return close();
+    el.style.minWidth = Math.max(160, r.width) + 'px'; el.style.maxWidth = Math.max(r.width, Math.min(440, vw - 16)) + 'px';
+    const below = vh - r.bottom - 10, above = r.top - 10, want = Math.min(el.scrollHeight, 340), up = below < Math.min(want, 200) && above > below;
+    el.style.maxHeight = Math.max(120, Math.min(360, up ? above : below)) + 'px';
+    const w = el.offsetWidth, h = el.offsetHeight;
+    el.style.left = Math.max(8, Math.min(r.left, vw - w - 8)) + 'px';
+    el.style.top = (up ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+    el.classList.toggle('up', up);
+  }
+
+  /* Opening, moving, picking */
+  function open(ctl, kind){
+    if (M && M.ctl === ctl) return;
+    close();
+    const all = itemsOf(ctl); if (kind === 'inp' && !all.length) return;
+    const el = document.createElement('div'); el.className = 'cb-menu'; el.setAttribute('role', 'listbox'); el.id = 'cb-menu-' + (++uid);
+    const lab = ctl.getAttribute('aria-label') || (ctl.labels && ctl.labels[0] ? ctl.labels[0].textContent.trim() : ''); if (lab) el.setAttribute('aria-label', lab.slice(0, 80));
+    M = {ctl, kind, el, all, q:'', typed:false, id:uid, act:-1, list:[]};
+    const cs = getComputedStyle(ctl); el.style.fontSize = Math.max(13, Math.min(17, parseFloat(cs.fontSize) || 14)) + 'px';
+    document.body.appendChild(el);
+    ctl.setAttribute('aria-expanded', 'true'); ctl.setAttribute('aria-controls', el.id); ctl.classList.add('cb-open');
+    draw();
+    const on = M.list.findIndex(x => x.on); M.act = on >= 0 ? on : (kind === 'sel' ? M.list.findIndex(x => !x.dis) : -1); mark();
+    if (on >= 0){ const a = el.querySelector('.cb-o.act'); if (a) el.scrollTop = Math.max(0, a.offsetTop - el.clientHeight / 2 + a.offsetHeight / 2); }
+    el.addEventListener('mousedown', e => e.preventDefault()); // keep the focus in the box
+    el.addEventListener('click', e => { const o = e.target.closest('.cb-o'); if (o && !o.classList.contains('dis')) pick(+o.dataset.i); });
+    el.addEventListener('mousemove', e => { const o = e.target.closest('.cb-o'); if (o && +o.dataset.i !== M.act && !o.classList.contains('dis')){ M.act = +o.dataset.i; M.el.querySelectorAll('.cb-o').forEach(x => x.classList.toggle('act', x === o)); M.ctl.setAttribute('aria-activedescendant', o.id); } });
+  }
+  function close(){
+    if (!M) return; const m = M; M = null;
+    m.el.remove(); m.ctl.setAttribute('aria-expanded', 'false'); m.ctl.removeAttribute('aria-activedescendant'); m.ctl.removeAttribute('aria-controls'); m.ctl.classList.remove('cb-open');
+  }
+  function move(d){
+    const L = M.list; if (!L.length) return; let i = M.act;
+    for (let n = 0; n < L.length; n++){ i = i < 0 ? (d > 0 ? 0 : L.length - 1) : Math.max(0, Math.min(L.length - 1, i + d)); if (!L[i].dis) break; if ((i === 0 && d < 0) || (i === L.length - 1 && d > 0)) break; }
+    if (!L[i].dis){ M.act = i; mark(); }
+  }
+  const fire = (ctl, t) => ctl.dispatchEvent(new Event(t, {bubbles:true}));
+  function pick(i){
+    const x = M.list[i]; if (!x || x.dis) return; const ctl = M.ctl, kind = M.kind; close();
+    if (kind === 'sel'){ if (ctl.selectedIndex !== x.idx){ ctl.selectedIndex = x.idx; fire(ctl, 'input'); fire(ctl, 'change'); } }
+    else if (ctl.value !== x.v){ quiet = true; ctl.value = x.v; try { fire(ctl, 'input'); } finally { quiet = false; } fire(ctl, 'change'); }
+    if (ctl.isConnected && document.activeElement !== ctl) ctl.focus({preventScroll:true});
+  }
+
+  /* <select>: a click or the keys that open the system list open this menu (mouse and trackpad only) */
+  const usable = s => s && s.tagName === 'SELECT' && !s.multiple && !(s.size > 1) && !s.disabled && !s.closest('[data-cb-off]') && fine();
+  document.addEventListener('mousedown', e => {
+    if (M && !M.el.contains(e.target) && e.target !== M.ctl) close();
+    const s = e.target.closest && e.target.closest('select');
+    if (e.button !== 0 || !usable(s)) return;
+    e.preventDefault(); if (document.activeElement !== s) s.focus({preventScroll:true});
+    if (M && M.ctl === s) close(); else open(s, 'sel');
+  }, true);
+  document.addEventListener('pointerdown', e => { if (M && e.pointerType !== 'mouse' && !M.el.contains(e.target) && e.target !== M.ctl) close(); }, true);
+  // window capture runs before every other key handler (dialogs close on Esc, the grader moves on Enter), so the menu gets its keys first
+  window.addEventListener('keydown', e => {
+    const t = e.target, k = e.key;
+    if (M && t === M.ctl){
+      const stop = () => { e.preventDefault(); e.stopPropagation(); };
+      if (k === 'Escape'){ stop(); close(); return; }
+      if (k === 'ArrowDown' || k === 'ArrowUp'){ stop(); if (e.altKey && k === 'ArrowUp' && M.act >= 0) return pick(M.act); move(k === 'ArrowDown' ? 1 : -1); return; }
+      if (k === 'PageDown' || k === 'PageUp'){ stop(); move(k === 'PageDown' ? 8 : -8); return; }
+      if (M.kind === 'sel' && (k === 'Home' || k === 'End')){ stop(); M.act = -1; move(k === 'Home' ? 1 : -1); return; }
+      if (k === 'Enter' || (k === ' ' && M.kind === 'sel' && !M.q)){ if (M.act >= 0){ if (M.kind === 'sel') stop(); pick(M.act); } else if (M.kind === 'sel'){ stop(); close(); } else close(); return; }
+      // (a suggestion box passes Enter on after picking, so the form's own Enter, like moving to the next box or Add, still runs)
+      if (k === 'Tab'){ if (M.kind === 'sel' && M.act >= 0 && M.q) pick(M.act); else close(); return; }
+      if (M.kind === 'sel' && !e.metaKey && !e.ctrlKey && !e.altKey){
+        if (k === 'Backspace'){ stop(); M.q = M.q.slice(0, -1); M.act = 0; draw(); M.act = M.list.findIndex(x => !x.dis); mark(); return; }
+        if (k.length === 1){ stop(); M.q += k; draw(); M.act = M.list.findIndex(x => !x.dis); mark(); return; }
+      }
+      return;
+    }
+    if (usable(t) && !e.metaKey && !e.ctrlKey && (k === ' ' || k === 'Enter' || k === 'F4' || k === 'ArrowDown' || k === 'ArrowUp')){
+      if (k === 'Enter' && t.form && !e.altKey) return; // Enter in a form still submits it
+      e.preventDefault(); e.stopPropagation(); open(t, 'sel'); return;
+    }
+    if (t && t.classList && t.classList.contains('cb-in') && !M && (k === 'ArrowDown' || (e.altKey && k === 'ArrowDown'))){ e.preventDefault(); e.stopPropagation(); open(t, 'inp'); }
+  }, true);
+
+  /* Text boxes with suggestions: typing filters the list, a click shows it */
+  document.addEventListener('input', e => {
+    const t = e.target; if (quiet || !t.classList || !t.classList.contains('cb-in')) return;
+    if (!M || M.ctl !== t){ if (!t.value.trim()) return; open(t, 'inp'); if (!M) return; }
+    M.typed = true; M.all = itemsOf(t); M.act = -1; draw();
+    if (M){ const q = t.value.trim().toLowerCase(); if (q && M.list.length && M.list[0].t.toLowerCase().startsWith(q)){ M.act = 0; mark(); } if (!M.list.length) close(); }
+  }, true);
+  document.addEventListener('click', e => {
+    const t = e.target; if (!t.classList || !t.classList.contains('cb-in')) return;
+    if (M && M.ctl === t){ const r = t.getBoundingClientRect(); if (e.clientX > r.right - 34) close(); return; }
+    open(t, 'inp');
+  });
+  document.addEventListener('focusout', e => { if (M && e.target === M.ctl) setTimeout(() => { if (M && document.activeElement !== M.ctl) close(); }, 0); });
+  window.addEventListener('scroll', e => { if (M && !(e.target instanceof Node && M.el.contains(e.target))) place(); }, true);
+  window.addEventListener('resize', () => close());
+  window.addEventListener('blur', () => close());
+})();
 
 /* ---------- Diagram studio drawings (rendered with each version's numbers) ---------- */
 var DRAW_LIB = {}; // library drawings by id; the ui keeps this in sync
@@ -28128,6 +28329,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Cleaner drop-down lists and Grade papers page', x:'Every drop-down list and name list now opens a light menu that matches the page (dark in dark mode). Type to narrow it down, use ↑ ↓ to move, and Enter to pick. Grading → Grade papers starts with one card: type the name and the code on the paper, then grade.'},
   {d:'2026-12-07', t:'Unlock study hub work by date or in order', x:'Home → Student site: give a unit or an assigned set an “Opens on” day, or have a unit, topic or set wait until students finish the one above it. An assigned set can also open its questions one at a time, in order. Students see locked items greyed out, with when they open.'},
   {d:'2026-12-07', t:'Midterm or final from your plans', x:'A test’s level menu → Midterm or final from my plans… makes a blueprint row for each unit your lesson plans covered this year, 4 questions each. Rows can be whole units now, and it can leave out questions on tests you gave since a date.'},
   {d:'2026-12-07', t:'Edit a practice page and keep its link', x:'Open Student practice page, pick a page under Your practice pages, change it, and press Update practice page. With your Google Sheet set up, the link you already posted opens the new version, and students keep their progress. There’s nothing new to post.'},
@@ -36386,26 +36588,27 @@ function bxRender(){
     <h2 id="bx-title" class="bx-t">Grade papers</h2>
     <div class="seg bx-mode" role="group" aria-label="Grade by"><button data-bx="mode" data-v="paper" aria-pressed="${BX.mode === 'paper'}">By paper</button><button data-bx="mode" data-v="question" aria-pressed="${BX.mode === 'question'}">By question</button></div>
     <label class="tog bx-hide"><input type="checkbox" data-bx="hide"${BX.hide ? ' checked' : ''}>Hide names</label>
-    <span class="bx-prog">${done} of ${papers.length} paper${papers.length === 1 ? '' : 's'} done</span>
+    <span class="bx-prog"${papers.length ? '' : ' hidden'}><span class="bx-meter" aria-hidden="true"><i style="width:${papers.length ? Math.round(100 * done / papers.length) : 0}%"></i></span>${done} of ${papers.length} paper${papers.length === 1 ? '' : 's'} done</span>
     <span class="bx-sp"></span>
     <button class="btn sm" data-bx="report">Where points were lost</button>
     <button class="btn sm" data-bx="feedback">Print feedback pages</button>
     <button class="btn sm bx-x" data-bx="close" aria-label="Close the grader" title="Close (Esc)">✕</button>
-  </div>
-  <div class="bx-pick">`;
-  if (BX.mode === 'paper'){
-    h += `<label class="fld bx-f"><span class="fld-l">Student</span><input class="inp" id="bx-name" list="bx-names" autocomplete="off" placeholder="Type a name" value="${BX.cur && !BX.hide ? esc(BX.cur.st.name || '') : ''}"><datalist id="bx-names">${nameOpts}</datalist></label>
+  </div>`;
+  // Paper mode with no paper open: the name and code sit in the middle of the page, in the card that says what to do
+  const fields = `<label class="fld bx-f"><span class="fld-l">Student</span><input class="inp" id="bx-name" list="bx-names" autocomplete="off" placeholder="Type a name" value="${BX.cur && !BX.hide ? esc(BX.cur.st.name || '') : ''}"><datalist id="bx-names">${nameOpts}</datalist></label>
       <label class="fld bx-f bx-fc"><span class="fld-l">Code on the paper</span><input class="inp" id="bx-code" autocomplete="off" placeholder="${esc((BX.groups[0] && BX.groups[0].rows[0] || {}).code || 'A')}" value="${BX.cur ? esc(BX.cur.code) : ''}" style="text-transform:uppercase"></label>
       <button class="btn primary bx-go" data-bx="open">Open paper</button>`;
-  } else {
-    h += `<label class="fld bx-f"><span class="fld-l">Question</span><select class="inp" data-bx="q">${Array.from({length:qMax}, (_, i) => `<option value="${i + 1}"${BX.num === i + 1 ? ' selected' : ''}>Question ${i + 1}</option>`).join('')}</select></label>
-      <div class="bx-nav"><button class="btn sm" data-bx="pprev"${idx <= 0 ? ' disabled' : ''}>← Previous paper</button><span class="bx-who">${idx >= 0 ? `${esc(bxNameOf(BX.cur.st, idx))} · ${esc(BX.cur.code)} · paper ${idx + 1} of ${papers.length}` : papers.length ? 'Pick a paper' : 'No papers yet'}</span><button class="btn sm" data-bx="pnext"${idx < 0 || idx >= papers.length - 1 ? ' disabled' : ''}>Next paper →</button></div>`;
-  }
-  h += `</div><div class="bx-body">`;
+  if (BX.mode === 'paper' && BX.cur) h += `<div class="bx-pick"><div class="bx-pin">${fields}</div></div>`;
+  else if (BX.mode === 'question') h += `<div class="bx-pick"><div class="bx-pin"><label class="fld bx-f bx-fq"><span class="fld-l">Question</span><select class="inp" data-bx="q">${Array.from({length:qMax}, (_, i) => `<option value="${i + 1}"${BX.num === i + 1 ? ' selected' : ''}>Question ${i + 1}</option>`).join('')}</select></label>
+      <div class="bx-nav"><button class="btn sm" data-bx="pprev"${idx <= 0 ? ' disabled' : ''}>← Previous paper</button><span class="bx-who">${idx >= 0 ? `${esc(bxNameOf(BX.cur.st, idx))} · ${esc(BX.cur.code)} · paper ${idx + 1} of ${papers.length}` : papers.length ? 'Pick a paper' : 'No papers yet'}</span><button class="btn sm" data-bx="pnext"${idx < 0 || idx >= papers.length - 1 ? ' disabled' : ''}>Next paper →</button></div></div></div>`;
+  h += `<div class="bx-body">`;
   if (!BX.cur){
-    h += `<div class="bx-empty">${BX.mode === 'paper'
-      ? `<p><b>Type the student’s name and the code at the bottom of their paper</b>, then press Enter.</p><p class="help">Then score each box: <kbd>F</kbd> full credit, <kbd>H</kbd> half, or type the points and press <kbd>Enter</kbd> (<kbd>0</kbd> <kbd>Enter</kbd> for none). For a final answer, type the student’s number instead and EZA Physics checks it, using their own earlier answers if they carried a mistake forward.</p>`
-      : `<p><b>No papers yet.</b> Grade by paper first, or add the class’s names in Grading, so there are papers to step through.</p>`}</div>`;
+    h += BX.mode === 'paper'
+      ? `<div class="bx-empty bx-start"><h3>Open a paper</h3><p class="bx-lead">Type the student’s name and the code at the bottom of their paper, then press <kbd>Enter</kbd>.</p>
+        <div class="bx-form">${fields}</div>
+        <ul class="bx-how"><li><span><kbd>F</kbd></span>Full credit for a box</li><li><span><kbd>H</kbd></span>Half credit</li><li><span><kbd>2</kbd> <kbd>Enter</kbd></span>Type the points (<kbd>0</kbd> for none)</li><li><span><kbd>↑</kbd> <kbd>↓</kbd></span>Move between boxes</li></ul>
+        <p class="help m-0">For a final answer, type the student’s number and EZA Physics checks it, using their own earlier answers if they carried a mistake forward.</p></div>`
+      : `<div class="bx-empty"><p><b>No papers yet.</b> Grade by paper first, or add the class’s names in Grading, so there are papers to step through.</p></div>`;
   } else {
     const st = BX.cur.st, nm = bxNameOf(st, Math.max(0, idx));
     h += `<nav class="bx-qs" aria-label="Questions">${items.map(q => { const r = sc.per[items.indexOf(q)], dn = bxDone(st, q);
@@ -36413,7 +36616,8 @@ function bxRender(){
       <div class="bx-tot"><span>${esc(nm)}</span><b>${fmtNum(sc.pts)} / ${fmtNum(sc.total)}</b><small>${esc(BX.cur.code)}</small></div></nav>`;
     h += bxQuestionHTML(st, it);
   }
-  h += `</div><div class="bx-keys" aria-hidden="true"><span><kbd>F</kbd> full</span><span><kbd>H</kbd> half</span><span>points <kbd>Enter</kbd></span><span><kbd>↑</kbd><kbd>↓</kbd> boxes</span><span><kbd>PgUp</kbd><kbd>PgDn</kbd> questions</span><span><kbd>Esc</kbd> close</span></div></div>`;
+  const keys = `<div class="bx-keys" aria-hidden="true"><span><kbd>F</kbd> full</span><span><kbd>H</kbd> half</span><span>points <kbd>Enter</kbd></span><span><kbd>↑</kbd><kbd>↓</kbd> boxes</span><span><kbd>PgUp</kbd><kbd>PgDn</kbd> questions</span><span><kbd>Esc</kbd> close</span></div>`;
+  h += `</div>${BX.cur ? keys : ''}</div>`;
   BX.drawing = true; try { root.innerHTML = h; } finally { BX.drawing = false; }
   const cur = $('#bx-root .bx-cur'); if (cur && cur.scrollIntoView) cur.scrollIntoView({block:'nearest'});
 }
@@ -36451,7 +36655,7 @@ function bxQuestionHTML(st, it){
     });
     h += `</section>`;
   });
-  return h + `<footer class="bx-qf"><button class="btn" data-bx="qprev"${it.num <= 1 ? ' disabled' : ''}>← Question ${it.num - 1 || ''}</button><span class="bx-sp"></span>${BX.mode === 'paper'
+  return h + `<footer class="bx-qf"><button class="btn" data-bx="qprev"${it.num <= 1 ? ' disabled' : ''}>← ${it.num > 1 ? `Question ${it.num - 1}` : 'Back'}</button><span class="bx-sp"></span>${BX.mode === 'paper'
     ? `<button class="btn primary" data-bx="qnext">${it.num < bxItems().length ? `Question ${it.num + 1} →` : 'Done: next paper'}</button>`
     : `<button class="btn primary" data-bx="pnext">Next paper →</button>`}</footer></article>`;
 }

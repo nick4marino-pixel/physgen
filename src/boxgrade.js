@@ -268,26 +268,27 @@ function bxRender(){
     <h2 id="bx-title" class="bx-t">Grade papers</h2>
     <div class="seg bx-mode" role="group" aria-label="Grade by"><button data-bx="mode" data-v="paper" aria-pressed="${BX.mode === 'paper'}">By paper</button><button data-bx="mode" data-v="question" aria-pressed="${BX.mode === 'question'}">By question</button></div>
     <label class="tog bx-hide"><input type="checkbox" data-bx="hide"${BX.hide ? ' checked' : ''}>Hide names</label>
-    <span class="bx-prog">${done} of ${papers.length} paper${papers.length === 1 ? '' : 's'} done</span>
+    <span class="bx-prog"${papers.length ? '' : ' hidden'}><span class="bx-meter" aria-hidden="true"><i style="width:${papers.length ? Math.round(100 * done / papers.length) : 0}%"></i></span>${done} of ${papers.length} paper${papers.length === 1 ? '' : 's'} done</span>
     <span class="bx-sp"></span>
     <button class="btn sm" data-bx="report">Where points were lost</button>
     <button class="btn sm" data-bx="feedback">Print feedback pages</button>
     <button class="btn sm bx-x" data-bx="close" aria-label="Close the grader" title="Close (Esc)">✕</button>
-  </div>
-  <div class="bx-pick">`;
-  if (BX.mode === 'paper'){
-    h += `<label class="fld bx-f"><span class="fld-l">Student</span><input class="inp" id="bx-name" list="bx-names" autocomplete="off" placeholder="Type a name" value="${BX.cur && !BX.hide ? esc(BX.cur.st.name || '') : ''}"><datalist id="bx-names">${nameOpts}</datalist></label>
+  </div>`;
+  // Paper mode with no paper open: the name and code sit in the middle of the page, in the card that says what to do
+  const fields = `<label class="fld bx-f"><span class="fld-l">Student</span><input class="inp" id="bx-name" list="bx-names" autocomplete="off" placeholder="Type a name" value="${BX.cur && !BX.hide ? esc(BX.cur.st.name || '') : ''}"><datalist id="bx-names">${nameOpts}</datalist></label>
       <label class="fld bx-f bx-fc"><span class="fld-l">Code on the paper</span><input class="inp" id="bx-code" autocomplete="off" placeholder="${esc((BX.groups[0] && BX.groups[0].rows[0] || {}).code || 'A')}" value="${BX.cur ? esc(BX.cur.code) : ''}" style="text-transform:uppercase"></label>
       <button class="btn primary bx-go" data-bx="open">Open paper</button>`;
-  } else {
-    h += `<label class="fld bx-f"><span class="fld-l">Question</span><select class="inp" data-bx="q">${Array.from({length:qMax}, (_, i) => `<option value="${i + 1}"${BX.num === i + 1 ? ' selected' : ''}>Question ${i + 1}</option>`).join('')}</select></label>
-      <div class="bx-nav"><button class="btn sm" data-bx="pprev"${idx <= 0 ? ' disabled' : ''}>← Previous paper</button><span class="bx-who">${idx >= 0 ? `${esc(bxNameOf(BX.cur.st, idx))} · ${esc(BX.cur.code)} · paper ${idx + 1} of ${papers.length}` : papers.length ? 'Pick a paper' : 'No papers yet'}</span><button class="btn sm" data-bx="pnext"${idx < 0 || idx >= papers.length - 1 ? ' disabled' : ''}>Next paper →</button></div>`;
-  }
-  h += `</div><div class="bx-body">`;
+  if (BX.mode === 'paper' && BX.cur) h += `<div class="bx-pick"><div class="bx-pin">${fields}</div></div>`;
+  else if (BX.mode === 'question') h += `<div class="bx-pick"><div class="bx-pin"><label class="fld bx-f bx-fq"><span class="fld-l">Question</span><select class="inp" data-bx="q">${Array.from({length:qMax}, (_, i) => `<option value="${i + 1}"${BX.num === i + 1 ? ' selected' : ''}>Question ${i + 1}</option>`).join('')}</select></label>
+      <div class="bx-nav"><button class="btn sm" data-bx="pprev"${idx <= 0 ? ' disabled' : ''}>← Previous paper</button><span class="bx-who">${idx >= 0 ? `${esc(bxNameOf(BX.cur.st, idx))} · ${esc(BX.cur.code)} · paper ${idx + 1} of ${papers.length}` : papers.length ? 'Pick a paper' : 'No papers yet'}</span><button class="btn sm" data-bx="pnext"${idx < 0 || idx >= papers.length - 1 ? ' disabled' : ''}>Next paper →</button></div></div></div>`;
+  h += `<div class="bx-body">`;
   if (!BX.cur){
-    h += `<div class="bx-empty">${BX.mode === 'paper'
-      ? `<p><b>Type the student’s name and the code at the bottom of their paper</b>, then press Enter.</p><p class="help">Then score each box: <kbd>F</kbd> full credit, <kbd>H</kbd> half, or type the points and press <kbd>Enter</kbd> (<kbd>0</kbd> <kbd>Enter</kbd> for none). For a final answer, type the student’s number instead and EZA Physics checks it, using their own earlier answers if they carried a mistake forward.</p>`
-      : `<p><b>No papers yet.</b> Grade by paper first, or add the class’s names in Grading, so there are papers to step through.</p>`}</div>`;
+    h += BX.mode === 'paper'
+      ? `<div class="bx-empty bx-start"><h3>Open a paper</h3><p class="bx-lead">Type the student’s name and the code at the bottom of their paper, then press <kbd>Enter</kbd>.</p>
+        <div class="bx-form">${fields}</div>
+        <ul class="bx-how"><li><span><kbd>F</kbd></span>Full credit for a box</li><li><span><kbd>H</kbd></span>Half credit</li><li><span><kbd>2</kbd> <kbd>Enter</kbd></span>Type the points (<kbd>0</kbd> for none)</li><li><span><kbd>↑</kbd> <kbd>↓</kbd></span>Move between boxes</li></ul>
+        <p class="help m-0">For a final answer, type the student’s number and EZA Physics checks it, using their own earlier answers if they carried a mistake forward.</p></div>`
+      : `<div class="bx-empty"><p><b>No papers yet.</b> Grade by paper first, or add the class’s names in Grading, so there are papers to step through.</p></div>`;
   } else {
     const st = BX.cur.st, nm = bxNameOf(st, Math.max(0, idx));
     h += `<nav class="bx-qs" aria-label="Questions">${items.map(q => { const r = sc.per[items.indexOf(q)], dn = bxDone(st, q);
@@ -295,7 +296,8 @@ function bxRender(){
       <div class="bx-tot"><span>${esc(nm)}</span><b>${fmtNum(sc.pts)} / ${fmtNum(sc.total)}</b><small>${esc(BX.cur.code)}</small></div></nav>`;
     h += bxQuestionHTML(st, it);
   }
-  h += `</div><div class="bx-keys" aria-hidden="true"><span><kbd>F</kbd> full</span><span><kbd>H</kbd> half</span><span>points <kbd>Enter</kbd></span><span><kbd>↑</kbd><kbd>↓</kbd> boxes</span><span><kbd>PgUp</kbd><kbd>PgDn</kbd> questions</span><span><kbd>Esc</kbd> close</span></div></div>`;
+  const keys = `<div class="bx-keys" aria-hidden="true"><span><kbd>F</kbd> full</span><span><kbd>H</kbd> half</span><span>points <kbd>Enter</kbd></span><span><kbd>↑</kbd><kbd>↓</kbd> boxes</span><span><kbd>PgUp</kbd><kbd>PgDn</kbd> questions</span><span><kbd>Esc</kbd> close</span></div>`;
+  h += `</div>${BX.cur ? keys : ''}</div>`;
   BX.drawing = true; try { root.innerHTML = h; } finally { BX.drawing = false; }
   const cur = $('#bx-root .bx-cur'); if (cur && cur.scrollIntoView) cur.scrollIntoView({block:'nearest'});
 }
@@ -333,7 +335,7 @@ function bxQuestionHTML(st, it){
     });
     h += `</section>`;
   });
-  return h + `<footer class="bx-qf"><button class="btn" data-bx="qprev"${it.num <= 1 ? ' disabled' : ''}>← Question ${it.num - 1 || ''}</button><span class="bx-sp"></span>${BX.mode === 'paper'
+  return h + `<footer class="bx-qf"><button class="btn" data-bx="qprev"${it.num <= 1 ? ' disabled' : ''}>← ${it.num > 1 ? `Question ${it.num - 1}` : 'Back'}</button><span class="bx-sp"></span>${BX.mode === 'paper'
     ? `<button class="btn primary" data-bx="qnext">${it.num < bxItems().length ? `Question ${it.num + 1} →` : 'Done: next paper'}</button>`
     : `<button class="btn primary" data-bx="pnext">Next paper →</button>`}</footer></article>`;
 }
