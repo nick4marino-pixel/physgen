@@ -226,15 +226,17 @@ a.pl-ufile{border-style:dashed}
 const PL_RH_PEN = '<svg class="pl-rh-pen" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M8.2 1.8l2 2L4.3 9.7 1.8 10.2l.5-2.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 function renderPlan(){
   const root = $('#plan-root'); if (!root) return;
-  plStyle();
+  plStyle(); if (typeof plDragStyle === 'function') plDragStyle();
   if (typeof plFilesMigrate === 'function') plFilesMigrate();
   const P = plData(), k = plCourse(), b = plBook(k), mon = plWeek(), days = plMeet(k).days.map(i => plAdd(mon, i)), today = plISO(new Date());
   const cs = plCourses(), types = P.types;
   const unitsKnown = plUnitsKnown(k);
   const head = days.map((s, i) => {
     const off = plOff(s), d = b.days[s] || {}, tod = s === today ? ' pl-today' : '', dn = `<span class="pl-dn">${plDowOf(s)} <small${tod ? ' title="Today"' : ''}>${plMDy(s)}</small></span>`;
-    if (off) return `<div class="pl-ch pl-offh${tod}"><div class="pl-day">${dn}</div></div>`;
-    return `<div class="pl-ch${tod}"><div class="pl-day">${dn}
+    if (off) return `<div class="pl-ch pl-offh${tod}" data-col="${s}"><div class="pl-day">${dn}</div></div>`;
+    // the day's name is the handle for dragging its plan to another day (plandrag.js); ← → move it from the keyboard
+    const dh = `<span class="pl-dn pl-dh" data-drag-day="${s}" tabindex="0" role="button" aria-label="${plDowOf(s)} ${plUS(s)}. Drag to move this plan to another day, or press left or right arrow" title="Drag to move this day’s plan. Hold Alt to copy it.">${typeof PLD_GRIP === 'string' ? PLD_GRIP : ''}${plDowOf(s)} <small${tod ? ' title="Today"' : ''}>${plMDy(s)}</small></span>`;
+    return `<div class="pl-ch${tod}" data-col="${s}"><div class="pl-day">${dh}
       <details class="menu menu-r"><summary class="btn sm" aria-haspopup="menu" aria-label="Options for ${plDowOf(s)} ${plUS(s)}" title="Options for this day">⋯</summary><div class="menu-pop" role="menu">
         <div class="menu-h">This day</div>
         <button role="menuitem" data-act="dp-open" data-d="${s}"><b>Daily lesson plan…</b><span class="help">This day in your daily template, to fill in and print</span></button>
@@ -254,7 +256,7 @@ function renderPlan(){
   const vis = plRows();
   const rows = vis.map(([f, label], ri) => `<div class="pl-rh"><button type="button" class="pl-rh-b" data-act="pl-rows" data-k="${esc(f)}" title="Rename, move or delete this row"><span>${esc(label)}</span>${PL_RH_PEN}</button></div>` + days.map((s, i) => {
     const off = plOff(s);
-    if (off){ if (ri) return ''; return `<div class="pl-off" style="grid-row:span ${vis.length}"><span>${esc(off)}</span><button class="btn sm" data-act="pl-onday" data-d="${s}">Make it a school day</button></div>`; }
+    if (off){ if (ri) return ''; return `<div class="pl-off" data-col="${s}" style="grid-row:span ${vis.length}"><span>${esc(off)}</span><button class="btn sm" data-act="pl-onday" data-d="${s}">Make it a school day</button></div>`; }
     const d = b.days[s] || {}, v = String(d[f] || '');
     let ph = '';
     if (f === 'unit'){ const u = plUnitOf(b, s); if (!u.own && u.u) ph = u.u; }
@@ -265,10 +267,10 @@ function renderPlan(){
     if (f === 'res') tools = plTechHTML(d, s) + tools;
     if (f === 'struct' && typeof plLinkTools === 'function') tools = plLinkTools(d, s);
     if (typeof plFileChips === 'function') tools = plFileChips(d, s, f) + tools;
-    if (f === 'topic') return `<div>${plTagsHTML(s, v, plPickOpts('topic', k, s), true, `${label}, ${plDowOf(s)} ${plUS(s)}`)}${tools}</div>`;
-    if (f !== 'unit') return `<div><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
+    if (f === 'topic') return `<div data-col="${s}">${plTagsHTML(s, v, plPickOpts('topic', k, s), true, `${label}, ${plDowOf(s)} ${plUS(s)}`)}${tools}</div>`;
+    if (f !== 'unit') return `<div data-col="${s}"><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
     // the unit is a dropdown of the course's units and the ones already used, with "Type a new unit…"
-    return `<div>${plUnitSelect(`class="pl-ta pl-usel" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"`, v, ph, unitsKnown)}${tools}</div>`;
+    return `<div data-col="${s}">${plUnitSelect(`class="pl-ta pl-usel" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"`, v, ph, unitsKnown)}${tools}</div>`;
   }).join('')).join('');
   // a grid cell is left out under a no-school day: its one cell spans every row
   root.innerHTML = `<div class="pl-top"><h2>Lesson plans</h2>
@@ -348,6 +350,7 @@ async function plTips(){
     <li>Point at a box and choose <b>+</b> to add standards, a practice page, a file, or a bell ringer, game or test.</li>
     <li>+ File → Choose from Google Drive adds files with their names. You can also paste or drag a Drive link into any box. Right-click a chip to rename it.</li>
     <li>For a file like a textbook chapter, tick “Every day of the unit” when you add it.</li>
+    <li>Drag a day by its name onto another day to move its plan there. A day that already has a plan swaps with it. Hold Alt while you drop to copy instead, hold over ‹ or › to reach another week, and press Esc to cancel. Undo appears right after.</li>
     <li>Format text with the toolbar above the week.</li>
     <li>Before plans print, a check lists days missing a required box (<b>Set up › Plan check</b>).</li></ul>
     <style>.pl-tips{margin:0;padding-left:18px;list-style:disc;display:grid;gap:8px;line-height:1.45}</style>`, actions:[{label:'Done', kind:'primary', value:true}]});
