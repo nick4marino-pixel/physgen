@@ -283,6 +283,19 @@ function plTaughtRange(k, from, to){
     plTNamed(unit, [plTNorm(b.days[s].topic)]).forEach(t => { const key = unit + '|' + t; if (!seen.has(key)){ seen.add(key); out.push({unit, topic:t, s}); } }); });
   return out;
 }
+// Midterm or final: the bank units one course's plans are in from one date to another, in the order they were taught
+function plUnitsRange(k, from, to){
+  if (typeof plData !== 'function' || !from || !to) return [];
+  const b = plData().plans[k]; if (!b || !isObj(b.days)) return [];
+  const out = []; plSchoolDays(from, to, k).forEach(s => { if (!b.days[s] || plEmpty(b.days[s])) return; const u = homeBankUnit(plUnitOf(b, s).u); if (u && !out.includes(u)) out.push(u); });
+  return out;
+}
+// The first planned day of the school year a course is in (school years start in July), for a final's default span
+function plYearStart(k){
+  const today = plISO(new Date()), y = +today.slice(0, 4) - (+today.slice(5, 7) < 7 ? 1 : 0), start = y + '-07-01';
+  const b = typeof plData === 'function' ? plData().plans[k] : null, ds = b && isObj(b.days) ? Object.keys(b.days).filter(s => s >= start && s <= today && !plEmpty(b.days[s])).sort() : [];
+  return ds[0] || start;
+}
 // The days a quiz on what was taught covers by default: from the day after the last test or quiz in that course's plans
 // (up to 12 weeks back) to the newest day up to today that names a topic. Without an earlier test or quiz, the 4 weeks before.
 function plTaughtSpan(k){

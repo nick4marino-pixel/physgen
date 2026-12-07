@@ -815,8 +815,8 @@ ACT['g-code'] = () => { const i = $('#g-code'); if (!i) return; const m = String
 const BP_HEATS = ['mild', 'medium', 'spicy'];
 const bpStds = q => splitStd(q && q.standards).map(stdCanon);
 // A row is a standard ({std}) or a topic ({lesson}); a question fits the row when it has that standard or that topic (one of its topics)
-const bpHas = (q, r) => r.lesson ? qTopics(q).includes(topicNorm(r.lesson)) : bpStds(q).includes(stdCanon(r.std));
-const bpName = r => r.lesson || r.std;
+const bpHas = (q, r) => r.unit ? (q.topic || 'General') === r.unit : r.lesson ? qTopics(q).includes(topicNorm(r.lesson)) : bpStds(q).includes(stdCanon(r.std));
+const bpName = r => r.unit || r.lesson || r.std;
 // Two questions that are really one problem: the same family, a tweak of the same problem, the same title (case, spaces, hyphens and punctuation aside), or the same stem with other numbers
 const bpTitleKey = q => String((q && q.title) || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const bpStemKey = q => String((q && q.stem) || '').toLowerCase().replace(/\{[^{}]*\}|<[^>]+>/g, ' ').replace(/\d+(\.\d+)?/g, ' ').replace(/[^a-z]+/g, '');
@@ -827,6 +827,7 @@ const bpKey = ids => [...(ids || [])].sort().join('|');
 const bpInPlace = () => { const c = S.config; if ((c.docType || 'test') !== 'test' || untouchedSample()) return false;
   return !(c.selected || []).length || !!(c.blueprint && c.blueprint.filled && c.blueprint.filled === bpKey(c.selected)); };
 const bpTitle = (bp, ids) => { const t = bp.unit || [...new Set((ids || []).map(id => (S.bank.find(q => q.id === id) || {}).topic).filter(Boolean))].join(' & ');
+  if (bp.cumul) return 'Cumulative Exam';
   return bp.taught ? (t && t !== 'General' && t.length <= 60 ? `${t} Quiz` : 'Quiz') : t && t !== 'General' && t.length <= 60 ? `${t} Unit Test` : 'Unit test'; };
 // Quiz from what I taught: one row per topic the plans name in the span, about 6 questions in all (1 to 3 a topic, 10 points each).
 // The unit is the topics' unit when they share one, else Any unit.
@@ -835,6 +836,12 @@ function bpTaughtRows(list){
   const within = list.map(x => topicNorm(x.topic));
   return list.map(x => ({std:'', lesson:x.topic, n, pts:10 * n, heat:Object.assign({}, mix), within}));
 }
+// Midterm or final: one row per unit the plans name, 4 questions each (1 mild, 2 medium, 1 spicy), 10 points a question
+const bpExamRows = units => units.map(u => ({std:'', unit:u, n:4, pts:40, heat:{mild:1, medium:2, spicy:1}}));
+// Questions to leave out: those on recorded tests when the test says so, and those on tests saved since the blueprint's "skip since" day
+const bpAvoid = bp => { const c = S.config, out = new Set(c.avoidUsed ? usedIds() : []);
+  if (bp && bp.skipSince) S.history.filter(h => h.id !== S.ui.libId && String(h.date || '').slice(0, 10) >= bp.skipSince).forEach(h => (h.ids || []).forEach(id => out.add(id)));
+  return [...out]; };
 const bpTaughtUnit = list => { const us = [...new Set(list.map(x => x.unit))]; return us.length === 1 ? us[0] : ''; };
 // A starting blueprint for a whole unit: one question from each of its topics, 10 points each. With 3 or more topics the mix is
 // 2 mild, 1 spicy and the rest medium: spicy goes to the topic with the most spicy questions, mild to the two with the most mild ones.
@@ -897,7 +904,7 @@ function bpShare(total, w){
 }
 function bpApply(bp, salt){
   const c = S.config, rng = mulberry32(seedHash((c.seed || 'bp') + '|bp|' + (salt || 0))), res = {}, picks = {};
-  const ids = [], lv = {}, avoid = c.avoidUsed ? [...usedIds()] : [];
+  const ids = [], lv = {}, avoid = bpAvoid(bp);
   bp.courses.forEach(k => { const p = picks[k] = bpPick(bp.rows, k, bp.unit, rng, avoid);
     p.qs.forEach(q => { if (!ids.includes(q.id)) ids.push(q.id); (lv[q.id] = lv[q.id] || []).push(k); }); });
   // points: every row adds to its points on every course. A question both courses share is worth the same on both.
@@ -937,13 +944,15 @@ async function bpDialog(opts){
   const units = [...new Set(S.bank.filter(q => !q.retired).map(q => q.topic || 'General'))].sort(unitSort);
   const unit0 = (S.bank.find(q => q.id === (c.selected || [])[0]) || {}).topic || '';
   const isTest = (c.docType || 'test') === 'test';
-  const fresh = !!opts.unit || !!opts.taught; // Home's unit test: a blueprint for that unit, not one copied from the open test
+  const fresh = !!opts.unit || !!opts.taught || !!opts.cumul; // Home's unit test: a blueprint for that unit, not one copied from the open test
   let bp = clone((isTest && !fresh && c.blueprint) || {rows:[], courses:mine.slice(), unit:fresh ? opts.unit : ''}); delete bp.filled;
   if (opts.unit) bp.rows = bpUnitRows(bp.unit, bp.courses);
   // Quiz from what I taught (Home's plan card or the menu): rows from the plans' topics since the last test or quiz
-  const plK = typeof plCourses === 'function' ? (plCourses().includes(opts.taught) ? opts.taught : plCourses().includes(homeCourse()) ? homeCourse() : plCourses()[0]) : '';
+  const plK = typeof plCourses === 'function' ? (plCourses().includes(opts.taught || opts.cumul) ? (opts.taught || opts.cumul) : plCourses().includes(homeCourse()) ? homeCourse() : plCourses()[0]) : '';
   let tsp = plK && typeof plTaughtSpan === 'function' ? Object.assign({k:plK}, plTaughtSpan(plK)) : null;
   if (opts.taught && tsp){ const list = plTaughtRange(tsp.k, tsp.from, tsp.to); bp = {rows:bpTaughtRows(list), courses:mine.slice(), unit:bpTaughtUnit(list), taught:clone(tsp)}; }
+  if (opts.cumul && tsp){ tsp.from = plYearStart(tsp.k); tsp.to = plISO(new Date()); const us = plUnitsRange(tsp.k, tsp.from, tsp.to);
+    bp = {rows:bpExamRows(us), courses:mine.slice(), unit:'', cumul:true, taught:clone(tsp), skipSince:''}; }
   if (bp.taught && tsp) tsp = Object.assign(tsp, bp.taught);
   if (opts.taught && tsp && !bp.rows.length) setTimeout(() => toast(`Your ${plCourseName(tsp.k)} plans from ${plMD(tsp.from)} to ${plMD(tsp.to)} don’t name a topic from the question bank yet. Change the days, or add rows yourself.`), 300);
   if (!bp.rows.length && isTest && !fresh){ bp.rows = bpFromTest(mine[0] || ''); bp.unit = bp.unit || unit0; }
@@ -955,7 +964,8 @@ async function bpDialog(opts){
   const have = (r, k) => S.bank.filter(q => !q.retired && !q.draft && levelHas(q.courseLevels, {key:k}) && bpHas(q, r) && (!bp.unit || (q.topic || 'General') === bp.unit)).length;
   const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
   const rowSel = r => { const ls = lessons().concat(r.lesson && !lessons().includes(r.lesson) ? [r.lesson] : []), ss = stds().concat(r.std && !stds().includes(r.std) ? [r.std] : []);
-    return `<select class="inp bp-std" aria-label="Standard or topic">${ls.length ? `<optgroup label="Topics">${ls.map(l => opt('L:' + l, l, r.lesson === l)).join('')}</optgroup><optgroup label="Standards">` : ''}${ss.map(x => opt(x, x, !r.lesson && x === r.std)).join('')}${ls.length ? '</optgroup>' : ''}</select>`; };
+    const us = bp.unit ? [] : units.concat(r.unit && !units.includes(r.unit) ? [r.unit] : []);
+    return `<select class="inp bp-std" aria-label="Unit, standard or topic">${us.length ? `<optgroup label="Whole units">${us.map(u => opt('U:' + u, u, r.unit === u)).join('')}</optgroup>` : ''}${ls.length ? `<optgroup label="Topics">${ls.map(l => opt('L:' + l, l, !r.unit && r.lesson === l)).join('')}</optgroup><optgroup label="Standards">` : ''}${ss.map(x => opt(x, x, !r.lesson && !r.unit && x === r.std)).join('')}${ls.length ? '</optgroup>' : ''}</select>`; };
   const rowHTML = (r, i) => `<tr data-i="${i}"><td>${rowSel(r)}<span class="help block">${bp.courses.map(k => `${esc(COURSES[k].short)}: ${have(r, k)} in bank`).join(' · ')}</span></td>
     <td><input class="inp bp-n" type="number" min="1" max="12" value="${r.n}" aria-label="Questions"></td><td><input class="inp bp-p" type="number" min="1" max="200" value="${r.pts}" aria-label="Points"></td>
     ${BP_HEATS.map(h => `<td><input class="inp bp-h" data-h="${h}" type="number" min="0" max="12" value="${+r.heat[h] || 0}" aria-label="${LEVEL_LABEL[h]} questions"></td>`).join('')}<td><button type="button" class="btn sm ghost" data-bp-del="${i}" aria-label="Remove this row">✕</button></td></tr>`;
@@ -963,32 +973,38 @@ async function bpDialog(opts){
     return `${bp.rows.reduce((a, r) => a + Math.max(+r.n || 0, BP_HEATS.reduce((s, h) => s + (+r.heat[h] || 0), 0)), 0)} questions · ${bp.rows.reduce((a, r) => a + (+r.pts || 0), 0)} points${off.length ? ` · row ${off.map(([i]) => i + 1).join(', ')}: the heat mix doesn’t add to the questions` : ''}`; };
   const where = inPlace ? '' : `<p class="help m-0">This fills a new test${draftWorthKeeping() ? `. “${esc(draftTitle(c))}” stays as it is in My tests` : ''}.</p>`;
   const bodyHTML = () => `<div class="grid gap-3">
-    <p class="m-0">${bp.taught ? 'A quiz on the topics your lesson plans name on these days. EZA Physics fills it for each course from that course’s own questions, so every course is quizzed on the same topics with the same points.' : 'Set what the test covers once. EZA Physics fills it for each course from that course’s own questions, so Honors and Regular cover the same standards (or topics) with the same points.'}</p>${where}
+    <p class="m-0">${bp.cumul ? 'A cumulative exam with a row for each unit your lesson plans cover on these days. EZA Physics fills it for each course from that course’s own questions, so every course covers the same units with the same points.' : bp.taught ? 'A quiz on the topics your lesson plans name on these days. EZA Physics fills it for each course from that course’s own questions, so every course is quizzed on the same topics with the same points.' : 'Set what the test covers once. EZA Physics fills it for each course from that course’s own questions, so Honors and Regular cover the same standards (or topics) with the same points.'}</p>${where}
     <div class="flex flex-wrap gap-3 items-end"><label class="fld m-0"><span class="fld-l">Unit</span><select class="inp" id="bp-unit" style="width:auto"><option value="">Any unit</option>${units.map(u => `<option value="${esc(u)}"${u === bp.unit ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
       <fieldset class="fld m-0"><legend class="fld-l">Courses</legend><div class="flex gap-3">${mine.map(k => `<label class="tog"><input type="checkbox" class="bp-k" value="${k}"${bp.courses.includes(k) ? ' checked' : ''}><span>${esc(COURSES[k].name)}</span></label>`).join('') || '<span class="help">Set your courses in Courses I teach</span>'}</div></fieldset>
       ${mine.length && isTest && (c.selected || []).length ? `<label class="fld m-0"><span class="fld-l">Start from this test</span><select class="inp" id="bp-from" style="width:auto"><option value="">Choose…</option>${mine.map(k => `<option value="${k}">Its ${esc(COURSES[k].short)} questions</option>`).join('')}</select></label>` : ''}</div>
-    ${tsp ? `<div class="flex flex-wrap gap-3 items-end bp-taught"><span class="fld-l w-full m-0">Quiz from what I taught: one row for each topic your plans name on these days</span>${plCourses().length > 1 ? `<label class="fld m-0"><span class="fld-l">Plans for</span><select class="inp" id="bp-tk" style="width:auto">${plCourses().map(k => `<option value="${esc(k)}"${k === tsp.k ? ' selected' : ''}>${esc(plCourseName(k))}</option>`).join('')}</select></label>` : ''}
+    ${tsp ? `<div class="flex flex-wrap gap-3 items-end bp-taught"><span class="fld-l w-full m-0">From my lesson plans: a quiz on the topics, or a midterm or final on the units, your plans name on these days</span>${plCourses().length > 1 ? `<label class="fld m-0"><span class="fld-l">Plans for</span><select class="inp" id="bp-tk" style="width:auto">${plCourses().map(k => `<option value="${esc(k)}"${k === tsp.k ? ' selected' : ''}>${esc(plCourseName(k))}</option>`).join('')}</select></label>` : ''}
       <label class="fld m-0"><span class="fld-l">From</span><input class="inp" type="date" id="bp-tf" value="${esc(tsp.from)}"></label><label class="fld m-0"><span class="fld-l">To</span><input class="inp" type="date" id="bp-tt" value="${esc(tsp.to)}"></label>
-      <button type="button" class="btn sm" id="bp-tgo">Use these days</button></div>` : ''}
-    <div class="per-wrap"><table class="bp-tab"><thead><tr><th>Standard or topic</th><th>Questions</th><th>Points</th>${BP_HEATS.map(h => `<th>${LEVEL_LABEL[h]}</th>`).join('')}<th></th></tr></thead><tbody>${bp.rows.map(rowHTML).join('')}</tbody></table></div>
+      <button type="button" class="btn sm" id="bp-tgo" title="One row for each topic the days name">Topics on these days</button><button type="button" class="btn sm" id="bp-ugo" title="One row for each unit the days are in, 4 questions each">Units on these days</button>
+      <label class="tog w-full"><input type="checkbox" id="bp-skip"${bp.skipSince ? ' checked' : ''}><span>Leave out questions on tests saved since <span id="bp-skipd">${esc(plMD(bp.skipSince || tsp.from))}</span></span></label></div>` : ''}
+    <div class="per-wrap"><table class="bp-tab"><thead><tr><th>${bp.unit ? 'Standard or topic' : 'Unit, standard or topic'}</th><th>Questions</th><th>Points</th>${BP_HEATS.map(h => `<th>${LEVEL_LABEL[h]}</th>`).join('')}<th></th></tr></thead><tbody>${bp.rows.map(rowHTML).join('')}</tbody></table></div>
     <div class="flex justify-between items-center"><button type="button" class="btn sm" id="bp-add">+ Add a row</button><b id="bp-sum">${sum()}</b></div></div>`;
-  const r = await modal({title:bp.taught ? 'Quiz from what I taught' : 'Test blueprint', wide:true, body:`<div id="bp-root">${bodyHTML()}</div>`,
+  const r = await modal({title:bp.cumul ? 'Midterm or final from my plans' : bp.taught ? 'Quiz from what I taught' : 'Test blueprint', wide:true, body:`<div id="bp-root">${bodyHTML()}</div>`,
     onOpen:root => { const box = $('#bp-root', root);
-      const read = () => { if (tsp){ const v = id => ($(id, box) || {}).value; tsp.k = v('#bp-tk') || tsp.k; tsp.from = v('#bp-tf') || tsp.from; tsp.to = v('#bp-tt') || tsp.to; } bp.unit = ($('#bp-unit', box) || {}).value || ''; bp.courses = $$('.bp-k', box).filter(x => x.checked).map(x => x.value);
-        $$('tbody tr', box).forEach(tr => { const r0 = bp.rows[+tr.dataset.i]; if (!r0) return; const sv = $('.bp-std', tr).value; if (/^L:/.test(sv)){ r0.lesson = sv.slice(2); r0.std = ''; } else { r0.std = sv; delete r0.lesson; } r0.n = Math.max(1, +$('.bp-n', tr).value || 1); r0.pts = Math.max(1, +$('.bp-p', tr).value || 1); $$('.bp-h', tr).forEach(x => { r0.heat[x.dataset.h] = Math.max(0, +x.value || 0); }); }); };
+      const read = () => { if (tsp){ const v = id => ($(id, box) || {}).value; tsp.k = v('#bp-tk') || tsp.k; tsp.from = v('#bp-tf') || tsp.from; tsp.to = v('#bp-tt') || tsp.to; const sk = $('#bp-skip', box); if (sk) bp.skipSince = sk.checked ? tsp.from : ''; const sd = $('#bp-skipd', box); if (sd) sd.textContent = plMD(tsp.from); } bp.unit = ($('#bp-unit', box) || {}).value || ''; bp.courses = $$('.bp-k', box).filter(x => x.checked).map(x => x.value);
+        $$('tbody tr', box).forEach(tr => { const r0 = bp.rows[+tr.dataset.i]; if (!r0) return; const sv = $('.bp-std', tr).value; if (/^U:/.test(sv)){ r0.unit = sv.slice(2); r0.std = ''; delete r0.lesson; } else if (/^L:/.test(sv)){ r0.lesson = sv.slice(2); r0.std = ''; delete r0.unit; } else { r0.std = sv; delete r0.lesson; delete r0.unit; } r0.n = Math.max(1, +$('.bp-n', tr).value || 1); r0.pts = Math.max(1, +$('.bp-p', tr).value || 1); $$('.bp-h', tr).forEach(x => { r0.heat[x.dataset.h] = Math.max(0, +x.value || 0); }); }); };
       const draw = () => { box.innerHTML = bodyHTML(); };
       const tally = () => { const s0 = $('#bp-sum', box); if (s0) s0.textContent = sum(); };
       // numbers only update the total; redrawing would pull the box out from under the cursor
       box.addEventListener('change', e => { read(); if (!e.target.matches('#bp-unit, .bp-k, #bp-from, .bp-std')){ tally(); return; } if (e.target.id === 'bp-from' && e.target.value){ bp.rows = bpFromTest(e.target.value); }
         // a new unit: drop the rows whose standard or lesson that unit has no questions for, and start one row when none is left
-        if (e.target.id === 'bp-unit'){ const ok = stds(); const okL = lessons(); bp.rows = bp.rows.filter(r0 => r0.lesson ? okL.includes(r0.lesson) : ok.includes(stdCanon(r0.std))); if (!bp.rows.length && ok.length) bp.rows = [{std:ok[0], n:5, pts:50, heat:{mild:2, medium:2, spicy:1}}]; }
+        if (e.target.id === 'bp-unit'){ const ok = stds(); const okL = lessons(); bp.rows = bp.rows.filter(r0 => r0.unit ? !bp.unit : r0.lesson ? okL.includes(r0.lesson) : ok.includes(stdCanon(r0.std))); if (!bp.rows.length && ok.length) bp.rows = [{std:ok[0], n:5, pts:50, heat:{mild:2, medium:2, spicy:1}}]; }
         draw(); });
       box.addEventListener('input', e => { if (e.target.matches('.bp-n, .bp-p, .bp-h')){ read(); tally(); } });
       box.addEventListener('click', e => { const d = e.target.closest('[data-bp-del]'); if (d){ read(); bp.rows.splice(+d.dataset.bpDel, 1); draw(); return; }
+        if (e.target.id === 'bp-ugo'){ read(); if (tsp.from > tsp.to){ toast('“From” comes after “To”', 'error'); return; }
+          const us = plUnitsRange(tsp.k, tsp.from, tsp.to);
+          if (!us.length){ toast(`Your ${plCourseName(tsp.k)} plans from ${plMD(tsp.from)} to ${plMD(tsp.to)} don’t name a unit from the question bank.`, 'error'); return; }
+          bp.rows = bpExamRows(us); bp.unit = ''; bp.cumul = true; bp.taught = clone(tsp); draw();
+          toast(`${us.length} unit${us.length === 1 ? '' : 's'} from ${plMD(tsp.from)} to ${plMD(tsp.to)}: ${us.join(', ')}`, 'success'); return; }
         if (e.target.id === 'bp-tgo'){ read(); if (tsp.from > tsp.to){ toast('“From” comes after “To”', 'error'); return; }
           const list = plTaughtRange(tsp.k, tsp.from, tsp.to);
           if (!list.length){ toast(`Your ${plCourseName(tsp.k)} plans from ${plMD(tsp.from)} to ${plMD(tsp.to)} don’t name a topic from the question bank. Pick topics in each day’s Topic box, or add rows here.`, 'error'); return; }
-          bp.rows = bpTaughtRows(list); bp.unit = bpTaughtUnit(list); bp.taught = clone(tsp); draw();
+          bp.rows = bpTaughtRows(list); bp.unit = bpTaughtUnit(list); bp.taught = clone(tsp); delete bp.cumul; draw();
           toast(`${list.length} topic${list.length === 1 ? '' : 's'} from ${plMD(tsp.from)} to ${plMD(tsp.to)}: ${list.map(x => x.topic).join(', ')}`, 'success'); return; }
         if (e.target.id === 'bp-add'){ read(); const l0 = lessons().find(l => !bp.rows.some(x => x.lesson === l)); bp.rows.push(Object.assign(l0 && bp.rows.some(x => x.lesson) ? {std:'', lesson:l0} : {std:stds()[0] || ''}, {n:1, pts:10, heat:{mild:0, medium:1, spicy:0}})); draw(); } });
       root.__bpRead = read; },
@@ -996,7 +1012,7 @@ async function bpDialog(opts){
       .concat([{label:inPlace ? 'Fill the test' : 'Fill a new test', kind:'primary', run:root => { root.__bpRead(); if (!bp.rows.length || !bp.courses.length){ toast('Add a row and pick a course first', 'error'); return false; } return 'fill'; }}])});
   if (!r) return;
   if (r === 'save'){ c.blueprint = Object.assign(clone(bp), c.blueprint && c.blueprint.filled ? {filled:c.blueprint.filled} : {}); saveSoon(); toast('Blueprint saved with this test', 'success'); return; }
-  { const avoid = c.avoidUsed ? [...usedIds()] : [], rng = mulberry32(seedHash('bp-dry'));
+  { const avoid = bpAvoid(bp), rng = mulberry32(seedHash('bp-dry'));
     if (!bp.courses.some(k => bpPick(bp.rows, k, bp.unit, rng, avoid).qs.length)){
       toast(`The bank has no ${bp.unit ? bp.unit + ' ' : ''}questions for ${[...new Set(bp.rows.map(bpName))].join(', ')} on these courses, so nothing changed. Pick standards or topics from this unit.`, 'error'); return; } }
   const kept = inPlace ? '' : bpNewTest(bp);
@@ -1024,6 +1040,7 @@ function perExpect(items){
     if (p == null) p = BP_GUESS[heatLv(q)] || 0.68; tot += pts; got += pts * p; });
   return {pct:tot ? got / tot * 100 : 0, known, n:items.length};
 }
+ACT['bp-cumul'] = () => { const x = $('#modal-root [data-mi="0"]'); if (x){ x.click(); setTimeout(() => bpDialog({cumul:'any'}), 60); } else bpDialog({cumul:'any'}); };
 ACT['bp-taught'] = () => { const x = $('#modal-root [data-mi="0"]'); if (x){ x.click(); setTimeout(() => bpDialog({taught:'any'}), 60); } else bpDialog({taught:'any'}); };
 ACT['bp-open'] = () => { const x = $('#modal-root [data-mi="0"]'), fromPb = !!$('#modal-root .pb'); if (x){ x.click(); setTimeout(() => bpDialog({then:fromPb ? 'per-build' : ''}), 60); } else bpDialog(); };
 
