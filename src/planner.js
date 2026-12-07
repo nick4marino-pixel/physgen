@@ -283,6 +283,7 @@ function renderPlan(){
       <button role="menuitem" data-act="pl-print-range"><b>Several weeks…</b><span class="help">Each week on its own landscape page</span></button>
       <button role="menuitem" data-act="dp-print"><b>Daily plans…</b><span class="help">One page per day in your daily lesson plan template</span></button>
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
+      <button role="menuitem" data-act="sy-open" data-k="${esc(k)}"><b>Syllabus…</b><span class="help">A course syllabus with your units, dates and policies</span></button>
       <div class="menu-h">Export</div>
       <button role="menuitem" data-act="pl-copyweek"><b>Copy week for Google Sheets</b><span class="help">A table you can paste into Google Sheets, Docs or Word</span></button>
       <button role="menuitem" data-act="pl-xlsx"><b>Download .xlsx…</b><span class="help">One or more weeks as a spreadsheet for Google Sheets or Excel</span></button></div></details>

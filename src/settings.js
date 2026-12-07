@@ -54,6 +54,7 @@ function stPages(){
         ['classdays', 'Class days and length', 'Which weekdays each course meets and how long a class runs, for lesson plans', 'open', () => stAct('pl-meet'), 'class days week schedule meets minutes period length duration block lesson plans']]],
       ['Students', [['rosters', 'Classes and rosters', 'Student names for grading and bubble sheets', 'open', () => stAct('rosters'), 'roster students names classes sis'],
         ['seating', 'Seating charts', 'Room layout, rules and past charts for each class', 'open', () => seatOpen(), 'seating chart seats desks tables partners room'],
+        ['syllabus', 'Syllabus', 'A printed syllabus for each course, from your plans and your own writing', 'open', () => stAct('sy-open'), 'syllabus course outline policies grading print first day'],
         ['student-site', 'Student site', 'One class link per course: open topics, help, test windows', 'open', () => stAct('student-site'), 'student site class link classroom']]],
       ['Equation sheets', [['refsheet', 'Reference sheet for each course', 'The equations each course gets on tests and practice', 'open', () => courseRefDialog(), 'reference equation formula sheet']]]]},
     {k:'house', name:'House style', sub:'Your usual look for tests: fonts, header and logo, work space, margins and footer. New and reset tests start with it.', groups:HS_GROUPS.map(([h, rows]) => [h, rows.map(r => ['hs-' + r[0], r[1], r[2] || '', 'inline', null, 'house style ' + (r[4] || '') + ' ' + r[1].toLowerCase()])])},
