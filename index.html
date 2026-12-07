@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-8/jqANis3kTj6IfKwUi2mitqEojfSPaU/S1OyKndb1Q=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-GfG0G9/+z9q3SEQ6cQakSuS06QfnMn38Aofa2gBmPYM=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -25418,8 +25418,11 @@ function plStyle(){
 .pl-wk{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:9px;background:var(--panel,#fff);overflow:hidden}
 .pl-wk button{border:0;background:transparent;min-width:32px;min-height:32px;font-size:16px;line-height:1;cursor:pointer;color:inherit}
 .pl-wk button:hover{background:var(--soft)}
-.pl-wk b{padding:0 10px;font-size:14px;font-weight:600;min-width:178px;text-align:center;white-space:nowrap;border-left:1px solid var(--line);border-right:1px solid var(--line);line-height:32px;font-variant-numeric:tabular-nums}
-.pl-weeknav #pl-goto{width:auto;min-height:34px;padding:3px 8px;font-size:13px}
+.pl-weeknav>.btn{min-height:34px}
+.pl-wkd{position:relative;display:inline-flex;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.pl-wk .pl-wkb{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;font-size:14px;font-weight:600;min-width:190px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pl-wkb svg{color:var(--muted);flex:none}
+#pl-goto{position:absolute;left:0;right:0;bottom:0;height:100%;width:100%;opacity:0;pointer-events:none;border:0;padding:0}
 .pl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
 .pl-acts .pl-sep{width:1px;align-self:stretch;margin:4px 4px;background:var(--line)}
 .pl-acts .menu-pop{min-width:240px}
@@ -25455,7 +25458,7 @@ select.pl-ta{cursor:pointer;appearance:auto;padding:7px 8px;font-weight:600}sele
 .pl-tooled .pl-ta.rt-ed{padding-right:38px}
 .pl-clip:not(:focus){max-height:calc(1.45em * 6 + 16px);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent);cursor:text}
 .pl-add{position:absolute;top:6px;right:8px;z-index:3}
-.pl-add>summary{list-style:none;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:7px;display:grid;place-items:center;color:var(--muted);background:rgba(118,118,128,.12);cursor:pointer;opacity:0;transition:opacity .15s,background .15s,color .15s}
+.pl-add>summary{list-style:none;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--muted);background:rgba(118,118,128,.12);cursor:pointer;opacity:0;transition:opacity .15s,background .15s,color .15s}
 .pl-add>summary svg{display:block}
 .pl-add>summary::-webkit-details-marker{display:none}
 .pl-grid>div:hover>.pl-add>summary,.pl-grid>div:focus-within>.pl-add>summary,.pl-add[open]>summary,.pl-add>summary:focus-visible{opacity:1}
@@ -25547,8 +25550,7 @@ function renderPlan(){
   root.innerHTML = `<div class="pl-top"><h2>Lesson plans</h2>
     ${cs.length > 1 ? `<div class="seg" role="group" aria-label="Course">${cs.map(c => `<button data-act="pl-course" data-k="${c}" aria-pressed="${c === k}">${esc(plCourseName(c))}</button>`).join('')}</div>` : `<span class="help">${esc(plCourseName(k))}</span>`}
     <span class="grow"></span>
-    <div class="pl-weeknav"><div class="pl-wk"><button data-act="pl-week" data-n="-1" aria-label="Previous week" title="Previous week">‹</button><b>${plWeekSpan(days.length ? days : [mon])}</b><button data-act="pl-week" data-n="1" aria-label="Next week" title="Next week">›</button></div>
-      <button class="btn sm" data-act="pl-week" data-n="0">This week</button><input type="date" class="inp" id="pl-goto" value="${mon}" aria-label="Go to a week" title="Go to a week"></div></div>
+    <div class="pl-weeknav"><button class="btn sm" data-act="pl-week" data-n="0">This week</button><div class="pl-wk"><button data-act="pl-week" data-n="-1" aria-label="Previous week" title="Previous week">‹</button><span class="pl-wkd"><button class="pl-wkb" data-act="pl-pick" title="Pick a week on the calendar" aria-label="Week of ${plUS(mon)}. Pick a week on the calendar"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.75" y="2.75" width="12.5" height="11.5" rx="2.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M1.75 6.5h12.5M5 1v3M11 1v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>${plWeekSpan(days.length ? days : [mon])}</button><input type="date" id="pl-goto" value="${mon}" tabindex="-1" aria-hidden="true"></span><button data-act="pl-week" data-n="1" aria-label="Next week" title="Next week">›</button></div></div>
   <div class="pl-acts" role="toolbar" aria-label="Lesson plan tools">
     <button class="btn sm primary" data-act="pl-print">Print this week</button>
     <details class="menu"><summary class="btn sm" aria-haspopup="menu">More printing <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
@@ -26289,6 +26291,7 @@ Object.assign(ACT, {
   'pl-week':b => { const n = +b.dataset.n; S.ui.planWeek = n ? plAdd(plWeek(), 7 * n) : plThisWeek(); saveSoon(); renderPlan(); },
   'pl-print':() => plPrint([plWeek()]),
   'pl-tips':() => plTips(),
+  'pl-pick':() => { const i = $('#pl-goto'); if (!i) return; try { i.showPicker(); } catch { i.style.pointerEvents = 'auto'; i.focus(); i.click(); i.style.pointerEvents = ''; } },
   'pl-print-range':() => plPrintRange(),
   'pl-chk':() => plChkDialog(),
   'pl-copyweek':() => plCopyWeek(),
@@ -27561,6 +27564,7 @@ function dpSheetStyle(){
 .dp-sheet .mact{align-items:center}.dp-sheet .mact .dp-cancel{margin-left:auto}
 .dp-sheet .mact .dp-nav{border-color:transparent;background:transparent;color:var(--muted)}.dp-sheet .mact .dp-nav:hover{background:rgba(118,118,128,.12);color:inherit}
 .dp-sheet .rtb-wrap{margin:0}
+.dp-scrolling .dp-main{pointer-events:none}
 @media (max-width:860px){.dp-wrap{grid-template-columns:1fr}.dp-rail{display:none}.dp-sheet .mbody{padding:0 14px}}`;
   document.head.appendChild(st);
 }
@@ -27569,13 +27573,20 @@ function dpSheetWire(root){
   box.classList.add('dp-sheet');
   const has = sec => $$('.dp-st-t, textarea.dp-f, .rt-ed', sec).some(x => String(x.isContentEditable ? x.textContent : x.value).trim()) || !!$('.pl-tag', sec) || ($('select.pl-usel', sec) || {}).value;
   const marks = () => $$('.dp-go', root).forEach(g => { const sec = $('#dp-s-' + g.dataset.go, root); g.classList.toggle('has', !!(sec && has(sec))); });
-  const spy = () => { const top = body.getBoundingClientRect().top + 130; let cur = ''; $$('.dp-card', root).forEach(c => { if (c.getBoundingClientRect().top <= top) cur = c.dataset.s; });
-    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4){ const all = $$('.dp-card', root); cur = all[all.length - 1].dataset.s; }
-    $$('.dp-go', root).forEach(g => g.classList.toggle('on', g.dataset.go === (cur || 'det'))); };
+  // the rail follows the scroll with an observer (no layout reads while scrolling)
+  const seen = new Map(), cards = $$('.dp-card', root); let lock = '', lockT = 0;
+  const pick = () => { let cur = lock;
+    if (!lock){ for (const c of cards){ const r = seen.get(c); if (r && r.top <= r.root + 130) cur = c.dataset.s; }
+    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4 && cards.length) cur = cards[cards.length - 1].dataset.s; }
+    $$('.dp-go', root).forEach(g => { const on = g.dataset.go === (cur || 'det'); if (g.classList.contains('on') !== on) g.classList.toggle('on', on); }); };
+  if ('IntersectionObserver' in window){ const io = new IntersectionObserver(es => { const rt = body.getBoundingClientRect().top; es.forEach(e => seen.set(e.target, {top:e.boundingClientRect.top, root:rt})); pick(); }, {root:body, threshold:[0, 1], rootMargin:'0px 0px -60% 0px'});
+    cards.forEach(c => io.observe(c)); }
+  // while the page scrolls, the pointer doesn't light up items it passes over (hover restyling made scrolling choppy)
+  let st = 0; const spy = () => { if (!box.classList.contains('dp-scrolling')) box.classList.add('dp-scrolling'); clearTimeout(st); st = setTimeout(() => { box.classList.remove('dp-scrolling'); if (!('IntersectionObserver' in window)) return; pick(); }, 140); };
   let t = 0; const later = () => { cancelAnimationFrame(t); t = requestAnimationFrame(marks); };
   root.addEventListener('input', later); root.addEventListener('change', later); root.addEventListener('click', e => { later();
-    const g = e.target.closest('.dp-go'); if (!g) return; const sec = $('#dp-s-' + g.dataset.go, root); if (sec){ sec.scrollIntoView({block:'start', behavior:'smooth'}); const f = $('input:not([type=hidden]), .rt-ed, textarea, select', sec); if (f) setTimeout(() => f.focus({preventScroll:true}), 350); } });
-  body.addEventListener('scroll', spy, {passive:true}); marks(); spy();
+    const g = e.target.closest('.dp-go'); if (!g) return; lock = g.dataset.go; clearTimeout(lockT); lockT = setTimeout(() => { lock = ''; }, 1500); pick(); const sec = $('#dp-s-' + g.dataset.go, root); if (sec){ sec.scrollIntoView({block:'start', behavior:'smooth'}); const f = $('input:not([type=hidden]), .rt-ed, textarea, select', sec); if (f) setTimeout(() => f.focus({preventScroll:true}), 350); } });
+  body.addEventListener('scroll', spy, {passive:true}); body.addEventListener('wheel', () => { if (lock){ lock = ''; clearTimeout(lockT); } }, {passive:true}); marks();
 }
 // the school day before (dir -1) or after (dir 1), within six weeks
 function dpNear(s, dir){ for (let i = 1; i <= 42; i++){ const x = plAdd(s, dir * i); if (plSchool(x)) return x; } return ''; }
@@ -27823,13 +27834,13 @@ function dpCopyIn(root, from, k){
   toast(n ? `Copied ${n} section${n === 1 ? '' : 's'} from ${dpDayName(from)}. Sections you had written stay.` : 'Nothing to copy: the sections here are already written, or that day’s are empty.', n ? 'success' : '');
 }
 const DP_STEPS_CSS = `.dp-steps{display:grid;gap:6px}
-.dp-step{border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 4px;background:var(--panel,#fff);display:grid;gap:0;transition:border-color .12s,box-shadow .12s}.dp-step.drag{opacity:.5}
+.dp-step{border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 4px;background:var(--panel,#fff);display:grid;gap:0}.dp-step.drag{opacity:.5}
 .dp-step:hover{border-color:rgba(118,118,128,.35)}.dp-step:focus-within{border-color:var(--brand,#0071e3);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
-.dp-st-top{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.dp-grip{cursor:grab;color:#a1a7b3;font-size:15px;padding:0 2px;user-select:none;opacity:0;transition:opacity .12s}.dp-step:hover .dp-grip{opacity:1}
+.dp-st-top{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.dp-grip{cursor:grab;color:#a1a7b3;font-size:15px;padding:0 2px;user-select:none;opacity:0}.dp-step:hover .dp-grip{opacity:1}
 .dp-num{min-width:20px;text-align:right;font-size:13px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 .dp-st-t{flex:1;min-width:180px;font-weight:600;border-color:transparent!important;background:transparent!important;box-shadow:none!important;min-height:34px;padding:4px 8px}
 .dp-st-m{width:58px;min-height:30px;padding:2px 6px;text-align:right;font-variant-numeric:tabular-nums}.dp-clock{min-width:78px;font-variant-numeric:tabular-nums}
-.dp-st-btns{display:inline-flex;gap:0;opacity:0;transition:opacity .12s}.dp-step:hover .dp-st-btns,.dp-step:focus-within .dp-st-btns{opacity:1}
+.dp-st-btns{display:inline-flex;gap:0;opacity:0}.dp-step:hover .dp-st-btns,.dp-step:focus-within .dp-st-btns{opacity:1}
 .dp-st-btns .btn{min-width:28px;min-height:28px;padding:0 6px;border-color:transparent;background:transparent;color:var(--muted)}.dp-st-btns .btn:hover{background:rgba(118,118,128,.12);color:inherit}
 @media (hover:none){.dp-grip,.dp-st-btns{opacity:1}}
 .dp-st-h{min-height:0;font-size:13.5px;border-color:transparent!important;background:transparent!important;box-shadow:none!important;padding:0 8px 6px 34px;color:inherit}

@@ -232,13 +232,13 @@ function dpCopyIn(root, from, k){
   toast(n ? `Copied ${n} section${n === 1 ? '' : 's'} from ${dpDayName(from)}. Sections you had written stay.` : 'Nothing to copy: the sections here are already written, or that day’s are empty.', n ? 'success' : '');
 }
 const DP_STEPS_CSS = `.dp-steps{display:grid;gap:6px}
-.dp-step{border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 4px;background:var(--panel,#fff);display:grid;gap:0;transition:border-color .12s,box-shadow .12s}.dp-step.drag{opacity:.5}
+.dp-step{border:1px solid var(--line);border-radius:10px;padding:4px 6px 4px 4px;background:var(--panel,#fff);display:grid;gap:0}.dp-step.drag{opacity:.5}
 .dp-step:hover{border-color:rgba(118,118,128,.35)}.dp-step:focus-within{border-color:var(--brand,#0071e3);box-shadow:0 0 0 3px rgba(0,113,227,.12)}
-.dp-st-top{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.dp-grip{cursor:grab;color:#a1a7b3;font-size:15px;padding:0 2px;user-select:none;opacity:0;transition:opacity .12s}.dp-step:hover .dp-grip{opacity:1}
+.dp-st-top{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.dp-grip{cursor:grab;color:#a1a7b3;font-size:15px;padding:0 2px;user-select:none;opacity:0}.dp-step:hover .dp-grip{opacity:1}
 .dp-num{min-width:20px;text-align:right;font-size:13px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
 .dp-st-t{flex:1;min-width:180px;font-weight:600;border-color:transparent!important;background:transparent!important;box-shadow:none!important;min-height:34px;padding:4px 8px}
 .dp-st-m{width:58px;min-height:30px;padding:2px 6px;text-align:right;font-variant-numeric:tabular-nums}.dp-clock{min-width:78px;font-variant-numeric:tabular-nums}
-.dp-st-btns{display:inline-flex;gap:0;opacity:0;transition:opacity .12s}.dp-step:hover .dp-st-btns,.dp-step:focus-within .dp-st-btns{opacity:1}
+.dp-st-btns{display:inline-flex;gap:0;opacity:0}.dp-step:hover .dp-st-btns,.dp-step:focus-within .dp-st-btns{opacity:1}
 .dp-st-btns .btn{min-width:28px;min-height:28px;padding:0 6px;border-color:transparent;background:transparent;color:var(--muted)}.dp-st-btns .btn:hover{background:rgba(118,118,128,.12);color:inherit}
 @media (hover:none){.dp-grip,.dp-st-btns{opacity:1}}
 .dp-st-h{min-height:0;font-size:13.5px;border-color:transparent!important;background:transparent!important;box-shadow:none!important;padding:0 8px 6px 34px;color:inherit}

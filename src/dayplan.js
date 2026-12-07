@@ -169,6 +169,7 @@ function dpSheetStyle(){
 .dp-sheet .mact{align-items:center}.dp-sheet .mact .dp-cancel{margin-left:auto}
 .dp-sheet .mact .dp-nav{border-color:transparent;background:transparent;color:var(--muted)}.dp-sheet .mact .dp-nav:hover{background:rgba(118,118,128,.12);color:inherit}
 .dp-sheet .rtb-wrap{margin:0}
+.dp-scrolling .dp-main{pointer-events:none}
 @media (max-width:860px){.dp-wrap{grid-template-columns:1fr}.dp-rail{display:none}.dp-sheet .mbody{padding:0 14px}}`;
   document.head.appendChild(st);
 }
@@ -177,13 +178,20 @@ function dpSheetWire(root){
   box.classList.add('dp-sheet');
   const has = sec => $$('.dp-st-t, textarea.dp-f, .rt-ed', sec).some(x => String(x.isContentEditable ? x.textContent : x.value).trim()) || !!$('.pl-tag', sec) || ($('select.pl-usel', sec) || {}).value;
   const marks = () => $$('.dp-go', root).forEach(g => { const sec = $('#dp-s-' + g.dataset.go, root); g.classList.toggle('has', !!(sec && has(sec))); });
-  const spy = () => { const top = body.getBoundingClientRect().top + 130; let cur = ''; $$('.dp-card', root).forEach(c => { if (c.getBoundingClientRect().top <= top) cur = c.dataset.s; });
-    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4){ const all = $$('.dp-card', root); cur = all[all.length - 1].dataset.s; }
-    $$('.dp-go', root).forEach(g => g.classList.toggle('on', g.dataset.go === (cur || 'det'))); };
+  // the rail follows the scroll with an observer (no layout reads while scrolling)
+  const seen = new Map(), cards = $$('.dp-card', root); let lock = '', lockT = 0;
+  const pick = () => { let cur = lock;
+    if (!lock){ for (const c of cards){ const r = seen.get(c); if (r && r.top <= r.root + 130) cur = c.dataset.s; }
+    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 4 && cards.length) cur = cards[cards.length - 1].dataset.s; }
+    $$('.dp-go', root).forEach(g => { const on = g.dataset.go === (cur || 'det'); if (g.classList.contains('on') !== on) g.classList.toggle('on', on); }); };
+  if ('IntersectionObserver' in window){ const io = new IntersectionObserver(es => { const rt = body.getBoundingClientRect().top; es.forEach(e => seen.set(e.target, {top:e.boundingClientRect.top, root:rt})); pick(); }, {root:body, threshold:[0, 1], rootMargin:'0px 0px -60% 0px'});
+    cards.forEach(c => io.observe(c)); }
+  // while the page scrolls, the pointer doesn't light up items it passes over (hover restyling made scrolling choppy)
+  let st = 0; const spy = () => { if (!box.classList.contains('dp-scrolling')) box.classList.add('dp-scrolling'); clearTimeout(st); st = setTimeout(() => { box.classList.remove('dp-scrolling'); if (!('IntersectionObserver' in window)) return; pick(); }, 140); };
   let t = 0; const later = () => { cancelAnimationFrame(t); t = requestAnimationFrame(marks); };
   root.addEventListener('input', later); root.addEventListener('change', later); root.addEventListener('click', e => { later();
-    const g = e.target.closest('.dp-go'); if (!g) return; const sec = $('#dp-s-' + g.dataset.go, root); if (sec){ sec.scrollIntoView({block:'start', behavior:'smooth'}); const f = $('input:not([type=hidden]), .rt-ed, textarea, select', sec); if (f) setTimeout(() => f.focus({preventScroll:true}), 350); } });
-  body.addEventListener('scroll', spy, {passive:true}); marks(); spy();
+    const g = e.target.closest('.dp-go'); if (!g) return; lock = g.dataset.go; clearTimeout(lockT); lockT = setTimeout(() => { lock = ''; }, 1500); pick(); const sec = $('#dp-s-' + g.dataset.go, root); if (sec){ sec.scrollIntoView({block:'start', behavior:'smooth'}); const f = $('input:not([type=hidden]), .rt-ed, textarea, select', sec); if (f) setTimeout(() => f.focus({preventScroll:true}), 350); } });
+  body.addEventListener('scroll', spy, {passive:true}); body.addEventListener('wheel', () => { if (lock){ lock = ''; clearTimeout(lockT); } }, {passive:true}); marks();
 }
 // the school day before (dir -1) or after (dir 1), within six weeks
 function dpNear(s, dir){ for (let i = 1; i <= 42; i++){ const x = plAdd(s, dir * i); if (plSchool(x)) return x; } return ''; }

@@ -110,8 +110,11 @@ function plStyle(){
 .pl-wk{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:9px;background:var(--panel,#fff);overflow:hidden}
 .pl-wk button{border:0;background:transparent;min-width:32px;min-height:32px;font-size:16px;line-height:1;cursor:pointer;color:inherit}
 .pl-wk button:hover{background:var(--soft)}
-.pl-wk b{padding:0 10px;font-size:14px;font-weight:600;min-width:178px;text-align:center;white-space:nowrap;border-left:1px solid var(--line);border-right:1px solid var(--line);line-height:32px;font-variant-numeric:tabular-nums}
-.pl-weeknav #pl-goto{width:auto;min-height:34px;padding:3px 8px;font-size:13px}
+.pl-weeknav>.btn{min-height:34px}
+.pl-wkd{position:relative;display:inline-flex;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.pl-wk .pl-wkb{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 12px;font-size:14px;font-weight:600;min-width:190px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pl-wkb svg{color:var(--muted);flex:none}
+#pl-goto{position:absolute;left:0;right:0;bottom:0;height:100%;width:100%;opacity:0;pointer-events:none;border:0;padding:0}
 .pl-acts{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px}
 .pl-acts .pl-sep{width:1px;align-self:stretch;margin:4px 4px;background:var(--line)}
 .pl-acts .menu-pop{min-width:240px}
@@ -147,7 +150,7 @@ select.pl-ta{cursor:pointer;appearance:auto;padding:7px 8px;font-weight:600}sele
 .pl-tooled .pl-ta.rt-ed{padding-right:38px}
 .pl-clip:not(:focus){max-height:calc(1.45em * 6 + 16px);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent);cursor:text}
 .pl-add{position:absolute;top:6px;right:8px;z-index:3}
-.pl-add>summary{list-style:none;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:7px;display:grid;place-items:center;color:var(--muted);background:rgba(118,118,128,.12);cursor:pointer;opacity:0;transition:opacity .15s,background .15s,color .15s}
+.pl-add>summary{list-style:none;width:24px;height:24px;min-height:0;padding:0;border:0;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--muted);background:rgba(118,118,128,.12);cursor:pointer;opacity:0;transition:opacity .15s,background .15s,color .15s}
 .pl-add>summary svg{display:block}
 .pl-add>summary::-webkit-details-marker{display:none}
 .pl-grid>div:hover>.pl-add>summary,.pl-grid>div:focus-within>.pl-add>summary,.pl-add[open]>summary,.pl-add>summary:focus-visible{opacity:1}
@@ -239,8 +242,7 @@ function renderPlan(){
   root.innerHTML = `<div class="pl-top"><h2>Lesson plans</h2>
     ${cs.length > 1 ? `<div class="seg" role="group" aria-label="Course">${cs.map(c => `<button data-act="pl-course" data-k="${c}" aria-pressed="${c === k}">${esc(plCourseName(c))}</button>`).join('')}</div>` : `<span class="help">${esc(plCourseName(k))}</span>`}
     <span class="grow"></span>
-    <div class="pl-weeknav"><div class="pl-wk"><button data-act="pl-week" data-n="-1" aria-label="Previous week" title="Previous week">‹</button><b>${plWeekSpan(days.length ? days : [mon])}</b><button data-act="pl-week" data-n="1" aria-label="Next week" title="Next week">›</button></div>
-      <button class="btn sm" data-act="pl-week" data-n="0">This week</button><input type="date" class="inp" id="pl-goto" value="${mon}" aria-label="Go to a week" title="Go to a week"></div></div>
+    <div class="pl-weeknav"><button class="btn sm" data-act="pl-week" data-n="0">This week</button><div class="pl-wk"><button data-act="pl-week" data-n="-1" aria-label="Previous week" title="Previous week">‹</button><span class="pl-wkd"><button class="pl-wkb" data-act="pl-pick" title="Pick a week on the calendar" aria-label="Week of ${plUS(mon)}. Pick a week on the calendar"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.75" y="2.75" width="12.5" height="11.5" rx="2.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M1.75 6.5h12.5M5 1v3M11 1v3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>${plWeekSpan(days.length ? days : [mon])}</button><input type="date" id="pl-goto" value="${mon}" tabindex="-1" aria-hidden="true"></span><button data-act="pl-week" data-n="1" aria-label="Next week" title="Next week">›</button></div></div>
   <div class="pl-acts" role="toolbar" aria-label="Lesson plan tools">
     <button class="btn sm primary" data-act="pl-print">Print this week</button>
     <details class="menu"><summary class="btn sm" aria-haspopup="menu">More printing <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
@@ -981,6 +983,7 @@ Object.assign(ACT, {
   'pl-week':b => { const n = +b.dataset.n; S.ui.planWeek = n ? plAdd(plWeek(), 7 * n) : plThisWeek(); saveSoon(); renderPlan(); },
   'pl-print':() => plPrint([plWeek()]),
   'pl-tips':() => plTips(),
+  'pl-pick':() => { const i = $('#pl-goto'); if (!i) return; try { i.showPicker(); } catch { i.style.pointerEvents = 'auto'; i.focus(); i.click(); i.style.pointerEvents = ''; } },
   'pl-print-range':() => plPrintRange(),
   'pl-chk':() => plChkDialog(),
   'pl-copyweek':() => plCopyWeek(),
