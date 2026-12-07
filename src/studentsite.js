@@ -62,7 +62,7 @@ function ssManifest(k, W, o){
     const uo = ssUo(C, unit), ul = Object.assign({}, ssDayOk(uo.from) ? {f:uo.from} : {}, uo.seq && u.length ? {q:1} : {});
     if (ts.length) u.push(Object.keys(ul).length ? [unit, ts, ul] : [unit, ts]); });
   const rep = false, // students' progress never leaves their devices
-    per = ssPers(k), lo = {forLink:true, keepImg:!!o.keepImg, id:C.id, title:'Physics study hub', level:k, opts:Object.assign({v:2, skips:-1, skip:true}, C.opts, {revealAfter:+C.opts.attempts > 1 ? +C.opts.attempts - 1 : 3}), per, mastery:0, mode:'', rt:rep ? heatURL() : ''};
+    per = ssPers(k), lo = {forLink:true, keepImg:!!o.keepImg, id:C.id, title:'Physics study hub', level:k, opts:Object.assign({v:2, skips:-1, skip:true}, C.opts, {revealAfter:+C.opts.attempts > 1 ? +C.opts.attempts - 1 : 3}), per, mastery:0, mode:'', rt:heatURL()}; // rt: anonymous mild/medium/spicy ratings go to the teacher's ratings sheet
   // Assigned sets (step 4c): their questions go in too (only ones this course's students may get), each with its due date for each period
   const asg = ssAsMan(C, pool, per, q => { if (!at.has(q.id)){ at.set(q.id, list.length); list.push(q); } return at.get(q.id); });
   const d = practiceData(list, lo), tw = {};
@@ -169,6 +169,12 @@ async function ssLink(k, W, o){
   return {link:packed, len:packed.length, m};
 }
 // After a save: courses whose short link is already out get their row in the sheet replaced, so students see the change
+// Once: class links already out get the ratings sheet address, so students in the study hub are asked how spicy each problem was
+async function ssRatingsOnce(){
+  const W = isObj(S.meta.studentSite) ? S.meta.studentSite : null;
+  if (!W || W.rt1 || !heatURL() || !W.c || !Object.values(W.c).some(C => C && C.sent)) return;
+  try { const n = await ssPush(W); if (n >= 0){ W.rt1 = 1; saveSoon(); } } catch {}
+}
 async function ssPush(W, skip){
   if (!heatURL()) return 0; let n = 0;
   for (const k of Object.keys(W.c || {})){ const C = W.c[k]; if (!C || !C.sent || k === skip) continue;
@@ -308,7 +314,8 @@ async function studentSiteDialog(k0){
         ${F2('Show the answer and solution', opt('reveal', C.opts.reveal, [['auto', 'When attempts run out'], ['button', +C.opts.attempts > 1 ? `Also a button after ${+C.opts.attempts - 1} miss${+C.opts.attempts === 2 ? '' : 'es'}` : +C.opts.attempts === 0 ? 'Also a button after 3 misses' : 'Also a button (not with 1 try)']]))}</div>
         <label class="tog"><input type="checkbox" data-ob="ladder"${C.opts.ladder === false ? '' : ' checked'}${C.opts.hints === 'off' ? ' disabled' : ''}><span>Step-by-step help on calculations <span class="help">Students pick the unknown, list the givens, choose the big idea and check their equation before seeing a worked example with other numbers. A problem solved after the worked example counts as right after help, not first try.</span></span></label>
         <label class="tog"><input type="checkbox" data-ob="vlFollow"${C.opts.vlFollow === false ? '' : ' checked'}><span>Video lab: “Let the computer follow it” <span class="help">The computer marks the moving object frame by frame after one click. Turn it off to have students click the object in every frame themselves.</span></span></label>
-        <p class="help m-0">Questions marked “test only” never go to students. Each unit with enough open questions also gets a practice test (2 mild, 2 medium, 1 spicy, no help) and an online study guide.</p></section>
+        <p class="help m-0">Questions marked “test only” never go to students. Each unit with enough open questions also gets a practice test (2 mild, 2 medium, 1 spicy, no help) and an online study guide.</p>
+        <p class="help m-0">${sheet ? 'After each problem, students tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names, and you see them in Data → Ratings.' : 'Connect a ratings sheet (Data → Ratings) to ask students how spicy each problem was, with no names attached.'}</p></section>
       ${SS2(4, 'tw', 'Test windows', 'The hub closes for a period during its test.')}${per.length ? `<div class="grid gap-2">${per.map(p => { const w = C.tw[p] || []; return `<div class="ss-tw" data-p="${esc(p)}"><b>Period ${esc(p)}</b><label>From <input type="datetime-local" class="inp ss-tw0" value="${esc(w[0] || '')}"></label><label>to <input type="datetime-local" class="inp ss-tw1" value="${esc(w[1] || '')}"></label><button type="button" class="btn sm ghost" data-twx="${esc(p)}"${w[0] || w[1] ? '' : ' hidden'}>Clear</button><span class="ss-twbad tx-warn" role="alert">${esc(ssTwBad(w))}</span></div>`; }).join('')}</div>` : `<div class="flex flex-wrap items-center gap-3"><span class="help">Add your class periods so students can pick theirs and you can close the hub during a test.</span><button type="button" class="btn sm" data-act="courses">Courses I teach</button></div>`}</section>
       ${SS2(5, 'rp', 'Share the link', sheet ? 'One link per course. It never changes, so post it once and save your changes here.' : 'The link holds these settings, so after a change, copy a new link and post it in place of the old one.')}
       <div class="ss-linkbox ss-linkbox2"><div class="flex flex-wrap gap-2"><button type="button" class="btn primary ss-copy">Copy link for Classroom</button><button type="button" class="btn ss-pv">Preview as a student</button></div><div class="ss-out" role="status"></div></div>

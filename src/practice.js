@@ -1355,6 +1355,7 @@ function practiceRun(data, root, hooks){
       ${sketchHTML()}
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
+      ${done ? rateHTML() : ''}
       ${wwHTML()}
       <div class="pr-acts pr-endacts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</div>
       <aside class="pr-runr" aria-label="Tools and help">${toolsHTML()}
@@ -1364,7 +1365,6 @@ function practiceRun(data, root, hooks){
       ${cur.solved && !cur.shown ? `<div class="pr-acts pr-solx"><button type="button" class="pr-btn" data-a="solx" aria-expanded="${!!cur.solx}">${cur.solx ? 'Hide the steps' : 'Compare with the step-by-step solution'}</button></div>${cur.solx ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}` : ''}
       ${done ? pgVideoRowHTML(vidsOf(cur.q, 'sol'), 'Watch the solution') : ''}
       ${done ? mkHTML() : ''}
-      ${done ? rateHTML() : ''}
       ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}</aside></main>
       ${foot()}`;
     restore(); skDraw(); if (G() && cur.gfp && !done) gFpStale();
@@ -1670,7 +1670,8 @@ function classRun(m, root){
   if (FO) FO.items.forEach(q => { if (q && q.id && !items.some(x => x && x.id === q.id)) items.push(q); });
   const foIds = () => FO && !FO.x ? new Set(FO.p.map(x => x.id).concat(...FO.t.map(t => t.ids))) : new Set();
   const RT = typeof m.rt === 'string' && /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(m.rt) ? m.rt : '';
-  // Nothing about a student leaves the device: an older link's reporting setting (m.rep) is ignored
+  // Nothing about a student leaves the device: an older link's reporting setting (m.rep) is ignored.
+  // The one exception is the anonymous "How spicy was this problem?" rating (no name, period or progress), which goes to the teacher's ratings sheet (RT).
   const REP = false;
   const PERS = (Array.isArray(m.pp) ? m.pp : []).map(x => String(x).trim().slice(0, 24)).filter(Boolean).slice(0, 20);
   const perLabel = x => /^\d{1,2}[A-Za-z]?$/.test(x) ? 'Period ' + x : x;
@@ -2109,7 +2110,7 @@ function classRun(m, root){
       opts = Object.assign({}, opts, {attempts:1, hints:'off', example:false, reveal:'auto', skips:-1, skip:true, redo:false}); extra = {mode:'set'}; }
     // the help ladder: in an assigned set, step 5 or later gives up first-try credit; a correction always has it
     if (kind !== 'wu') opts.ladder = kind === 'fx' ? 'study' : opts.ladder === false || opts.ladder === 'off' ? 'off' : kind === 'as' ? 'assign' : 'study';
-    const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:kind === 'grp', opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd, cx:m.cx, ut:m.ut, qt:m.qt}, extra);
+    const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:kind === 'grp', opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rt:RT, rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd, cx:m.cx, ut:m.ut, qt:m.qt}, extra);
     const tcode = kind === 'topic' || kind === 'ft' ? code : '', slotT = qid => { const rd = kind === 'rv' && rdToday(), x = rd && rd.list.find(y => y.q === qid); return x ? x.t : ''; };
     view = 'run'; root.innerHTML = '';
     if (kind === 'rv'){ const nu = new Set(qs.map(q => unitOf(slotT(q.id)))).size, nt = new Set(qs.map(q => slotT(q.id))).size; root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Review today:</b> ${plural(qs.length, 'problem')} with new numbers${nt > 1 ? `, from ${plural(nt, 'topic')}${nu > 1 ? ` in ${nu} units` : ''}, mixed` : ''}. ${nt > 1 ? 'Mixing topics helps you pick the right idea on a test.' : 'Remembering the method on a new day is what makes it stick.'} Before each one, tap Sure or Not sure.</p>`); }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-ioCtRtvYiaHSEER4Lnf23C02g1SXTx6tylt5SatnURs=' 'sha256-X6Zf5Tw6wYlmANX9kKLds1SnDpL6E8sChJkeDBIS2VQ=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-ioCtRtvYiaHSEER4Lnf23C02g1SXTx6tylt5SatnURs=' 'sha256-eubjkBEdsEHxutdYr154RjKIEkk3XFUEPQAoCcCGGdk=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -21196,7 +21196,7 @@ document.addEventListener('change', e => {
   const h = heatCfg(); if (id === 'heat-use') h.use = e.target.checked; else h.min = +e.target.value; heatAfter();
 });
 // Check for new ratings when PhysGen opens (at most every 20 minutes)
-function heatAutoSync(){ setTimeout(() => { try { const h = S.meta.heat; if (heatURL() && (!h.at || !h.v || Date.now() - new Date(h.at).getTime() > 20 * 60000)) heatSync(true); } catch {} try { flagBadge(); } catch {} }, 2500); }
+function heatAutoSync(){ setTimeout(() => { try { const h = S.meta.heat; if (heatURL() && (!h.at || !h.v || Date.now() - new Date(h.at).getTime() > 20 * 60000)) heatSync(true); } catch {} try { flagBadge(); } catch {} try { ssRatingsOnce(); } catch {} }, 2500); }
 
 /* ---------- Mistake reports ----------
    On a practice page a student can report a mistake in a problem, or in its answer or solution. Reports go to the same sheet as
@@ -33147,6 +33147,7 @@ function practiceRun(data, root, hooks){
       ${sketchHTML()}
       ${cur.hint && hint ? `<div class="pr-hint"><b>Hint</b> ${hint}</div>` : ''}
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
+      ${done ? rateHTML() : ''}
       ${wwHTML()}
       <div class="pr-acts pr-endacts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</div>
       <aside class="pr-runr" aria-label="Tools and help">${toolsHTML()}
@@ -33156,7 +33157,6 @@ function practiceRun(data, root, hooks){
       ${cur.solved && !cur.shown ? `<div class="pr-acts pr-solx"><button type="button" class="pr-btn" data-a="solx" aria-expanded="${!!cur.solx}">${cur.solx ? 'Hide the steps' : 'Compare with the step-by-step solution'}</button></div>${cur.solx ? `<div class="pr-ex pr-sol">${worked(it)}</div>` : ''}` : ''}
       ${done ? pgVideoRowHTML(vidsOf(cur.q, 'sol'), 'Watch the solution') : ''}
       ${done ? mkHTML() : ''}
-      ${done ? rateHTML() : ''}
       ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}</aside></main>
       ${foot()}`;
     restore(); skDraw(); if (G() && cur.gfp && !done) gFpStale();
@@ -33462,7 +33462,8 @@ function classRun(m, root){
   if (FO) FO.items.forEach(q => { if (q && q.id && !items.some(x => x && x.id === q.id)) items.push(q); });
   const foIds = () => FO && !FO.x ? new Set(FO.p.map(x => x.id).concat(...FO.t.map(t => t.ids))) : new Set();
   const RT = typeof m.rt === 'string' && /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(m.rt) ? m.rt : '';
-  // Nothing about a student leaves the device: an older link's reporting setting (m.rep) is ignored
+  // Nothing about a student leaves the device: an older link's reporting setting (m.rep) is ignored.
+  // The one exception is the anonymous "How spicy was this problem?" rating (no name, period or progress), which goes to the teacher's ratings sheet (RT).
   const REP = false;
   const PERS = (Array.isArray(m.pp) ? m.pp : []).map(x => String(x).trim().slice(0, 24)).filter(Boolean).slice(0, 20);
   const perLabel = x => /^\d{1,2}[A-Za-z]?$/.test(x) ? 'Period ' + x : x;
@@ -33901,7 +33902,7 @@ function classRun(m, root){
       opts = Object.assign({}, opts, {attempts:1, hints:'off', example:false, reveal:'auto', skips:-1, skip:true, redo:false}); extra = {mode:'set'}; }
     // the help ladder: in an assigned set, step 5 or later gives up first-try credit; a correction always has it
     if (kind !== 'wu') opts.ladder = kind === 'fx' ? 'study' : opts.ladder === false || opts.ladder === 'off' ? 'off' : kind === 'as' ? 'assign' : 'study';
-    const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:kind === 'grp', opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd, cx:m.cx, ut:m.ut, qt:m.qt}, extra);
+    const data = Object.assign({v:1, id, title, g:m.g, level:m.level || '', mastery:0, mode:'', group:kind === 'grp', opts:Object.assign({skips:-1, skip:true, v:2}, opts), preview:m.preview || null, items:qs.map(q => q), rt:RT, rk:m.rk, rs:m.rs, pc:m.pc, rd:m.rd, cx:m.cx, ut:m.ut, qt:m.qt}, extra);
     const tcode = kind === 'topic' || kind === 'ft' ? code : '', slotT = qid => { const rd = kind === 'rv' && rdToday(), x = rd && rd.list.find(y => y.q === qid); return x ? x.t : ''; };
     view = 'run'; root.innerHTML = '';
     if (kind === 'rv'){ const nu = new Set(qs.map(q => unitOf(slotT(q.id)))).size, nt = new Set(qs.map(q => slotT(q.id))).size; root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Review today:</b> ${plural(qs.length, 'problem')} with new numbers${nt > 1 ? `, from ${plural(nt, 'topic')}${nu > 1 ? ` in ${nu} units` : ''}, mixed` : ''}. ${nt > 1 ? 'Mixing topics helps you pick the right idea on a test.' : 'Remembering the method on a new day is what makes it stick.'} Before each one, tap Sure or Not sure.</p>`); }
@@ -35608,7 +35609,7 @@ function ssManifest(k, W, o){
     const uo = ssUo(C, unit), ul = Object.assign({}, ssDayOk(uo.from) ? {f:uo.from} : {}, uo.seq && u.length ? {q:1} : {});
     if (ts.length) u.push(Object.keys(ul).length ? [unit, ts, ul] : [unit, ts]); });
   const rep = false, // students' progress never leaves their devices
-    per = ssPers(k), lo = {forLink:true, keepImg:!!o.keepImg, id:C.id, title:'Physics study hub', level:k, opts:Object.assign({v:2, skips:-1, skip:true}, C.opts, {revealAfter:+C.opts.attempts > 1 ? +C.opts.attempts - 1 : 3}), per, mastery:0, mode:'', rt:rep ? heatURL() : ''};
+    per = ssPers(k), lo = {forLink:true, keepImg:!!o.keepImg, id:C.id, title:'Physics study hub', level:k, opts:Object.assign({v:2, skips:-1, skip:true}, C.opts, {revealAfter:+C.opts.attempts > 1 ? +C.opts.attempts - 1 : 3}), per, mastery:0, mode:'', rt:heatURL()}; // rt: anonymous mild/medium/spicy ratings go to the teacher's ratings sheet
   // Assigned sets (step 4c): their questions go in too (only ones this course's students may get), each with its due date for each period
   const asg = ssAsMan(C, pool, per, q => { if (!at.has(q.id)){ at.set(q.id, list.length); list.push(q); } return at.get(q.id); });
   const d = practiceData(list, lo), tw = {};
@@ -35715,6 +35716,12 @@ async function ssLink(k, W, o){
   return {link:packed, len:packed.length, m};
 }
 // After a save: courses whose short link is already out get their row in the sheet replaced, so students see the change
+// Once: class links already out get the ratings sheet address, so students in the study hub are asked how spicy each problem was
+async function ssRatingsOnce(){
+  const W = isObj(S.meta.studentSite) ? S.meta.studentSite : null;
+  if (!W || W.rt1 || !heatURL() || !W.c || !Object.values(W.c).some(C => C && C.sent)) return;
+  try { const n = await ssPush(W); if (n >= 0){ W.rt1 = 1; saveSoon(); } } catch {}
+}
 async function ssPush(W, skip){
   if (!heatURL()) return 0; let n = 0;
   for (const k of Object.keys(W.c || {})){ const C = W.c[k]; if (!C || !C.sent || k === skip) continue;
@@ -35854,7 +35861,8 @@ async function studentSiteDialog(k0){
         ${F2('Show the answer and solution', opt('reveal', C.opts.reveal, [['auto', 'When attempts run out'], ['button', +C.opts.attempts > 1 ? `Also a button after ${+C.opts.attempts - 1} miss${+C.opts.attempts === 2 ? '' : 'es'}` : +C.opts.attempts === 0 ? 'Also a button after 3 misses' : 'Also a button (not with 1 try)']]))}</div>
         <label class="tog"><input type="checkbox" data-ob="ladder"${C.opts.ladder === false ? '' : ' checked'}${C.opts.hints === 'off' ? ' disabled' : ''}><span>Step-by-step help on calculations <span class="help">Students pick the unknown, list the givens, choose the big idea and check their equation before seeing a worked example with other numbers. A problem solved after the worked example counts as right after help, not first try.</span></span></label>
         <label class="tog"><input type="checkbox" data-ob="vlFollow"${C.opts.vlFollow === false ? '' : ' checked'}><span>Video lab: “Let the computer follow it” <span class="help">The computer marks the moving object frame by frame after one click. Turn it off to have students click the object in every frame themselves.</span></span></label>
-        <p class="help m-0">Questions marked “test only” never go to students. Each unit with enough open questions also gets a practice test (2 mild, 2 medium, 1 spicy, no help) and an online study guide.</p></section>
+        <p class="help m-0">Questions marked “test only” never go to students. Each unit with enough open questions also gets a practice test (2 mild, 2 medium, 1 spicy, no help) and an online study guide.</p>
+        <p class="help m-0">${sheet ? 'After each problem, students tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names, and you see them in Data → Ratings.' : 'Connect a ratings sheet (Data → Ratings) to ask students how spicy each problem was, with no names attached.'}</p></section>
       ${SS2(4, 'tw', 'Test windows', 'The hub closes for a period during its test.')}${per.length ? `<div class="grid gap-2">${per.map(p => { const w = C.tw[p] || []; return `<div class="ss-tw" data-p="${esc(p)}"><b>Period ${esc(p)}</b><label>From <input type="datetime-local" class="inp ss-tw0" value="${esc(w[0] || '')}"></label><label>to <input type="datetime-local" class="inp ss-tw1" value="${esc(w[1] || '')}"></label><button type="button" class="btn sm ghost" data-twx="${esc(p)}"${w[0] || w[1] ? '' : ' hidden'}>Clear</button><span class="ss-twbad tx-warn" role="alert">${esc(ssTwBad(w))}</span></div>`; }).join('')}</div>` : `<div class="flex flex-wrap items-center gap-3"><span class="help">Add your class periods so students can pick theirs and you can close the hub during a test.</span><button type="button" class="btn sm" data-act="courses">Courses I teach</button></div>`}</section>
       ${SS2(5, 'rp', 'Share the link', sheet ? 'One link per course. It never changes, so post it once and save your changes here.' : 'The link holds these settings, so after a change, copy a new link and post it in place of the old one.')}
       <div class="ss-linkbox ss-linkbox2"><div class="flex flex-wrap gap-2"><button type="button" class="btn primary ss-copy">Copy link for Classroom</button><button type="button" class="btn ss-pv">Preview as a student</button></div><div class="ss-out" role="status"></div></div>

@@ -465,7 +465,7 @@ document.addEventListener('change', e => {
   const h = heatCfg(); if (id === 'heat-use') h.use = e.target.checked; else h.min = +e.target.value; heatAfter();
 });
 // Check for new ratings when PhysGen opens (at most every 20 minutes)
-function heatAutoSync(){ setTimeout(() => { try { const h = S.meta.heat; if (heatURL() && (!h.at || !h.v || Date.now() - new Date(h.at).getTime() > 20 * 60000)) heatSync(true); } catch {} try { flagBadge(); } catch {} }, 2500); }
+function heatAutoSync(){ setTimeout(() => { try { const h = S.meta.heat; if (heatURL() && (!h.at || !h.v || Date.now() - new Date(h.at).getTime() > 20 * 60000)) heatSync(true); } catch {} try { flagBadge(); } catch {} try { ssRatingsOnce(); } catch {} }, 2500); }
 
 /* ---------- Mistake reports ----------
    On a practice page a student can report a mistake in a problem, or in its answer or solution. Reports go to the same sheet as
