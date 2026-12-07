@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-jsapLvb8PcYjhCo5ftdbjOB9pVXN7BT07Ny7khA4tUs=' 'sha256-koy0p3galR+3FlYOCzagRG4dMRfUnsEAI4G3tj4zI6o=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-jsapLvb8PcYjhCo5ftdbjOB9pVXN7BT07Ny7khA4tUs=' 'sha256-S+8a1xLgkpxNjoY96Xa+Bw5/+BNIXigsqNra1jMI8qg=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -14918,7 +14918,7 @@ function markTallForPrint(){
       // (the classes only change where pages break, not the layout on screen), so the page is laid out once, not once per problem.
       if (H > 150) $$('.q', paper).map(q => { const r = q.getBoundingClientRect(), p0 = q.querySelector(':scope > .q-body > .qpart'); return {q, h:r.height, top:r.top, p0b:p0 ? p0.getBoundingClientRect().bottom : null}; })
         .forEach(({q, h, top, p0b}) => { if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) { q.classList.add('q-tall'); if (p0b != null && p0b - top > H - 12) q.classList.add('q-free0'); } });
-      const q1 = H > 150 && paper.parentElement === root && paper.querySelector('.q'); if (q1 && !q1.classList.contains('q-tall') && splitQ(q1, H)) split.push(paper); // its first problem may start on page 1 (splitTallForPrint)
+      const q1 = H > 150 && paper.parentElement === root && paper.querySelector('.q'); if (q1 && !q1.classList.contains('q-free0') && splitQ(q1, H)) split.push(paper); // its first problem may start on page 1 (splitTallForPrint), a tall one too: its question and part (a) kept together would leave the header alone on page 1
       paper.classList.remove('measuring'); if (!had) paper.classList.remove('sheet'); });
     split.forEach(splitTallForPrint);
     const papers = $$(':scope > .paper', root), counts = duplexOn() && papers.length > 1 ? papers.map(p => [p, pinPageBreaks(p)]) : [];
@@ -14934,21 +14934,23 @@ function markTallForPrint(){
 // the page counts are taken.
 function splitTallForPrint(paper){
   const m = pageColumns(paper); if (!m) return;
-  let ok = false;
+  let ok = false; const tq = paper.querySelector('.q').classList.contains('q-tall'); // a tall problem's section heading may stay on page 1 without it
+  const unit = q => q && (!tq && q.parentElement.classList.contains('keep') ? q.parentElement : q);
   try { const H = parseFloat(m.copy.style.height), top = m.copy.getBoundingClientRect().top, q = m.copy.querySelector('.q');
-    const u = q && (q.parentElement.classList.contains('keep') ? q.parentElement : q), k = u && m.cols(u); // with the section heading kept above it
+    const u = unit(q), k = u && m.cols(u); // with the section heading kept above it
     if (k && Math.min(...k) === 1){ let bot = 0; // how far down page 1 the header reaches
       for (const e of m.copy.querySelectorAll('*')){ if (e === u) break; if (e.contains(u) || /absolute|fixed/.test(getComputedStyle(e).position)) continue;
         for (const r of e.getClientRects()) if (r.height > 0.5 && m.col(r) === 0) bot = Math.max(bot, r.bottom - top); }
       ok = H - bot > H * SPLIT_GAP; }
   } finally { m.copy.remove(); }
   if (!ok) return;
-  const real = paper.querySelector('.q'); real.classList.add('q-split');
+  const real = paper.querySelector('.q'), tall = ['q-tall', 'q-free0'].filter(c => real.classList.contains(c));
+  real.classList.remove(...tall); real.classList.add('q-split'); // .q-tall keeps part (a) with the question; here it may start page 2
   const m2 = pageColumns(paper); let at = -1;
-  try { const q = m2 && m2.copy.querySelector('.q'), u = q && (q.parentElement.classList.contains('keep') ? q.parentElement : q), k = u && m2.cols(u);
+  try { const q = m2 && m2.copy.querySelector('.q'), u = unit(q), k = u && m2.cols(u);
     if (k && Math.min(...k) < 1) at = [...q.querySelector(':scope > .q-body').children].findIndex((x, j) => { const kx = j && m2.cols(x); return kx && Math.min(...kx) >= 1; }); } // the first piece the printer moves to page 2
   finally { if (m2) m2.copy.remove(); }
-  real.classList.remove('q-split');
+  real.classList.remove('q-split'); real.classList.add(...tall);
   if (at > 0) cutQ(real, at, true); // two plain blocks (as the preview shows them), so pinPageBreaks can fix the break
 }
 // Each student copy numbers its own pages from 1, so a page number can't tell two versions apart.
@@ -27831,6 +27833,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Big picture problems stay with their headers', x:'When the first problem on a test, retake, key or rubric has a big picture and work boxes, it no longer jumps to page 2 and leaves the header alone on page 1. The question and picture print under the header, and the parts and their boxes continue on the next page.'},
   {d:'2026-12-07', t:'Built-in diagrams match their numbers', x:'Ramp pictures are drawn at the question’s angle, lens pictures are to scale with F and 2F marked, and spring pictures show the block pulled past equilibrium. In answer-key free body diagrams, forces that balance are drawn the same length and the bigger force is drawn longer. A flipped copy of a question keeps its graphs and bar charts the right way around.'},
   {d:'2026-12-07', t:'75 new questions in state-test styles', x:'Your question bank has 75 new questions written in the styles of state physics exams and research-based tasks: ranking tasks, “which student is right?”, “what, if anything, is wrong?”, “what situation fits the equation?”, claim-and-evidence short answers and multi-part problems. They cover kinematics through nuclear physics, each with topics, an explanation, and new numbers on every version. Find them in Questions with the rest of each unit.'},
   {d:'2026-12-07', t:'Layers stay in view while you draw', x:'Diagrams: the Layers list sits at the bottom of the right-hand panel and stays there while you edit. Point at a layer to outline it on the canvas, Shift-click to pick several, and use the arrows on the selected layer to move it forward or back. The quick color bar above a selected part works with one click, and double-clicking text types on the canvas.'},
@@ -32656,8 +32659,8 @@ function paginatePaper(paper, cut){
   // The copy's first problem moved whole to page 2, leaving page 1 over SPLIT_GAP empty: cut it before the last piece
   // that still fits on page 1 (as splitTallForPrint does), then lay the paper out again with the real pieces.
   const q1 = !cut && paper.querySelector('.q');
-  if (q1 && !tallQ(q1) && splitQ(q1, H)){
-    const u = q1.parentElement.classList.contains('keep') ? q1.parentElement : q1, ub = blocks.find(b => b.el === u), p = ub ? pages.findIndex(pg => pg.includes(ub)) : -1;
+  if (q1 && splitQ(q1, H)){ // a tall one too (cut into its pieces above): its question and part (a), kept together, left the header alone on page 1
+    const u = q1.parentElement.classList.contains('keep') ? q1.parentElement : q1, ub = blocks.find(b => b.el === u || (b.h && u.contains(b.el))), p = ub ? pages.findIndex(pg => pg.includes(ub)) : -1; // a tall one is in pieces: its first (the section heading kept above it, or its number)
     const on = pg => pg.filter(x => x.h), prev = p === 1 ? on(pages[0]) : [];
     if (prev.length && on(pages[1])[0] === ub){
       const t0 = prev[0].top, used = Math.max(...prev.map(x => x.bot)) - t0;

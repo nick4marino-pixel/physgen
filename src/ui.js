@@ -1088,7 +1088,7 @@ function markTallForPrint(){
       // (the classes only change where pages break, not the layout on screen), so the page is laid out once, not once per problem.
       if (H > 150) $$('.q', paper).map(q => { const r = q.getBoundingClientRect(), p0 = q.querySelector(':scope > .q-body > .qpart'); return {q, h:r.height, top:r.top, p0b:p0 ? p0.getBoundingClientRect().bottom : null}; })
         .forEach(({q, h, top, p0b}) => { if (!q.closest('.sec-cols') && (h > H + 1 || (h > H * 0.5 && $$(':scope > .q-body > .qpart', q).length > 1))) { q.classList.add('q-tall'); if (p0b != null && p0b - top > H - 12) q.classList.add('q-free0'); } });
-      const q1 = H > 150 && paper.parentElement === root && paper.querySelector('.q'); if (q1 && !q1.classList.contains('q-tall') && splitQ(q1, H)) split.push(paper); // its first problem may start on page 1 (splitTallForPrint)
+      const q1 = H > 150 && paper.parentElement === root && paper.querySelector('.q'); if (q1 && !q1.classList.contains('q-free0') && splitQ(q1, H)) split.push(paper); // its first problem may start on page 1 (splitTallForPrint), a tall one too: its question and part (a) kept together would leave the header alone on page 1
       paper.classList.remove('measuring'); if (!had) paper.classList.remove('sheet'); });
     split.forEach(splitTallForPrint);
     const papers = $$(':scope > .paper', root), counts = duplexOn() && papers.length > 1 ? papers.map(p => [p, pinPageBreaks(p)]) : [];
@@ -1104,21 +1104,23 @@ function markTallForPrint(){
 // the page counts are taken.
 function splitTallForPrint(paper){
   const m = pageColumns(paper); if (!m) return;
-  let ok = false;
+  let ok = false; const tq = paper.querySelector('.q').classList.contains('q-tall'); // a tall problem's section heading may stay on page 1 without it
+  const unit = q => q && (!tq && q.parentElement.classList.contains('keep') ? q.parentElement : q);
   try { const H = parseFloat(m.copy.style.height), top = m.copy.getBoundingClientRect().top, q = m.copy.querySelector('.q');
-    const u = q && (q.parentElement.classList.contains('keep') ? q.parentElement : q), k = u && m.cols(u); // with the section heading kept above it
+    const u = unit(q), k = u && m.cols(u); // with the section heading kept above it
     if (k && Math.min(...k) === 1){ let bot = 0; // how far down page 1 the header reaches
       for (const e of m.copy.querySelectorAll('*')){ if (e === u) break; if (e.contains(u) || /absolute|fixed/.test(getComputedStyle(e).position)) continue;
         for (const r of e.getClientRects()) if (r.height > 0.5 && m.col(r) === 0) bot = Math.max(bot, r.bottom - top); }
       ok = H - bot > H * SPLIT_GAP; }
   } finally { m.copy.remove(); }
   if (!ok) return;
-  const real = paper.querySelector('.q'); real.classList.add('q-split');
+  const real = paper.querySelector('.q'), tall = ['q-tall', 'q-free0'].filter(c => real.classList.contains(c));
+  real.classList.remove(...tall); real.classList.add('q-split'); // .q-tall keeps part (a) with the question; here it may start page 2
   const m2 = pageColumns(paper); let at = -1;
-  try { const q = m2 && m2.copy.querySelector('.q'), u = q && (q.parentElement.classList.contains('keep') ? q.parentElement : q), k = u && m2.cols(u);
+  try { const q = m2 && m2.copy.querySelector('.q'), u = unit(q), k = u && m2.cols(u);
     if (k && Math.min(...k) < 1) at = [...q.querySelector(':scope > .q-body').children].findIndex((x, j) => { const kx = j && m2.cols(x); return kx && Math.min(...kx) >= 1; }); } // the first piece the printer moves to page 2
   finally { if (m2) m2.copy.remove(); }
-  real.classList.remove('q-split');
+  real.classList.remove('q-split'); real.classList.add(...tall);
   if (at > 0) cutQ(real, at, true); // two plain blocks (as the preview shows them), so pinPageBreaks can fix the break
 }
 // Each student copy numbers its own pages from 1, so a page number can't tell two versions apart.

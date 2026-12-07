@@ -86,8 +86,8 @@ function paginatePaper(paper, cut){
   // The copy's first problem moved whole to page 2, leaving page 1 over SPLIT_GAP empty: cut it before the last piece
   // that still fits on page 1 (as splitTallForPrint does), then lay the paper out again with the real pieces.
   const q1 = !cut && paper.querySelector('.q');
-  if (q1 && !tallQ(q1) && splitQ(q1, H)){
-    const u = q1.parentElement.classList.contains('keep') ? q1.parentElement : q1, ub = blocks.find(b => b.el === u), p = ub ? pages.findIndex(pg => pg.includes(ub)) : -1;
+  if (q1 && splitQ(q1, H)){ // a tall one too (cut into its pieces above): its question and part (a), kept together, left the header alone on page 1
+    const u = q1.parentElement.classList.contains('keep') ? q1.parentElement : q1, ub = blocks.find(b => b.el === u || (b.h && u.contains(b.el))), p = ub ? pages.findIndex(pg => pg.includes(ub)) : -1; // a tall one is in pieces: its first (the section heading kept above it, or its number)
     const on = pg => pg.filter(x => x.h), prev = p === 1 ? on(pages[0]) : [];
     if (prev.length && on(pages[1])[0] === ub){
       const t0 = prev[0].top, used = Math.max(...prev.map(x => x.bot)) - t0;
