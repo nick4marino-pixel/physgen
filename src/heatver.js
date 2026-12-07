@@ -622,16 +622,10 @@ function perPrintAll(opts){
   if (S.dirty) regen();
   const o = Object.assign(perPrintOpts(), opts || {});
   const Ps = perOn(); if (!Ps.length){ toast('Set your periods and their courses first, in Courses I teach.', 'error'); return; }
-  const legacy = !opts && !S.config.perPrint, sc = S.ui.printScope || 'exams+keys', base = clone(effectiveCfg()); let h = '', keys = '', G = [];
+  const legacy = !opts && !S.config.perPrint, base = clone(effectiveCfg()); let h = '', keys = '', G = [];
   Ps.forEach(P => { const cfg = perApply(clone(base), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`; const g = generateAll(S.bank, cfg);
     g.forEach(v => { v.code = perCode(P, v); const t = footerText(v, cfg); v.foot = verLastOn(cfg) ? t : (t ? t + ' · ' : '') + v.code; }); G = G.concat(g);
-    if (legacy){ // the Print menu's own choice of what to print
-      if (sc.startsWith('exams')) h += g.map(v => examHTML(v, cfg)).join('');
-      if (sc === 'exams+keys' || sc === 'keys') h += g.map(v => keyHTML(v, cfg)).join('');
-      if (sc === 'exams+rubrics' || sc === 'rubrics') h += g.map(v => rubricHTML(v, cfg)).join('');
-      if (sc === 'exams+sheets' || sc === 'sheets') h += g.map(v => answerSheetHTML(v, cfg, false)).join('');
-      if (sc === 'sheetkeys') h += g.map(v => answerSheetHTML(v, cfg, true)).join('');
-      return; }
+    if (legacy){ h += prPapersHTML(g, cfg, prInc(), {skip:['master']}); return; } // the Print dialog's papers
     if (o.cover) h += perCoverHTML(P, g, cfg);
     h += g.map(v => examHTML(v, cfg)).join('');
     if (o.sheets) h += g.map(v => answerSheetHTML(v, cfg, false)).join('');

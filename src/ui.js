@@ -961,7 +961,7 @@ function tbLevelHTML(){
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:S.config.keyStyle === 'table' ? 'compact key' : 'answer key', master:'master key for every version', rubric:'worked rubric', sols:'step-by-step solutions'}[S.ui.view] || 'exam';
-  const dx = duplexOn(), printItems = [['print-duplex', `${dx ? '✓ ' : ''}Double-sided printing`, dx ? 'On: each copy and cover starts on the front of a sheet' : 'Off: no blank backs between copies'], ['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, /^(exams\+)?(keys|rubrics)$/.test(k) && S.config.keyStyle !== 'table' ? 'Filled in: a full copy of the test per version' : '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Each student’s missed questions, or ones you pick, with new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]).concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []);
+  const shareItems = [['practice', 'Student practice page…', 'Self-checking link or file'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']].concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []).concat([['-', 'Export'], ['export-csv', 'Answer key spreadsheet (CSV)', 'Every version, for your gradebook or LMS']]);
   $('#toolbar').innerHTML = `${typeof draftStripHTML === 'function' ? draftStripHTML() : ''}<div class="flex flex-wrap gap-2 items-center tbar">
     <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
@@ -975,7 +975,8 @@ function renderToolbar(){
       <button class="btn sm${hidden ? '' : ' icon'}" data-act="gen-focus" aria-pressed="${hidden}" title="${hidden ? 'Show the settings panel' : 'Full preview: hide the settings panel so the preview fills the screen'}" aria-label="${hidden ? 'Show settings' : 'Full preview'}">${hidden ? 'Show settings' : ico('expand', 16)}</button>
       <span class="gw" id="gen-warn"></span>
       <span class="tb-pages" id="tb-pages" aria-live="polite"></span>
-      ${menuHTML('Print', printItems, false, {right:true, sm:true})}
+      ${menuHTML('Share', shareItems, false, {right:true, sm:true})}
+      <button class="btn sm" data-act="print-dialog" title="Pick versions and papers, then print">Print…</button>
       <button class="btn sm primary" data-act="give-test" title="Save it, print it, and set up grading in one step">Give this ${esc(docName(S.config).toLowerCase())}…</button>
     </span></div>`;
   genWarnUI();
@@ -1242,7 +1243,7 @@ function pinPageBreaks(paper){
   } finally { if (m) m.copy.remove(); els.forEach(e => { delete e.dataset.bpi; }); }
   return printedPages(paper); // counted again with the breaks in place, at the page's full height, as the printer lays it out
 }
-// Double-sided printing (on unless the teacher turns it off in the Print menu): every paper in a print job
+// Double-sided printing (on unless the teacher turns it off in the Print dialog): every paper in a print job
 // (a student copy, a period's cover sheet, a key, an answer sheet) starts on the front of a new sheet.
 // Why the fronts line up: the job's first paper starts on page 1, and every paper starts on a new page
 // (.paper breaks after itself). A paper that prints on an odd number of pages gets one blank page after it,
@@ -1501,15 +1502,7 @@ const ACT = {
   view:b => { S.ui.view = b.dataset.v; saveSoon(); renderToolbar(); renderPreview(); },
   'export-csv':() => { if (S.dirty) regen(); exportModal('Export answer key (all versions)', 'physgen-answer-key.csv', csvForVersions(S.gen), 'text/csv'); },
   'print-view':() => { if (S.dirty) regen(); const v = curVer(); if (v) doPrint(viewHTML(v, S.ui.view, false), [v]); },
-  'print-all':() => { if (S.dirty) regen(); const sc = S.ui.printScope || 'exams+keys', G = S.gen, cfg = S.config; let h = '';
-    if (sc.startsWith('exams')) h += G.map(v => examHTML(v, cfg)).join('');
-    if (sc === 'exams+keys' || sc === 'keys') h += G.map(v => keyHTML(v, cfg)).join('');
-    if (sc === 'exams+rubrics' || sc === 'rubrics') h += G.map(v => rubricHTML(v, cfg)).join('');
-    if (sc === 'exams+sheets' || sc === 'sheets') h += G.map(v => answerSheetHTML(v, cfg, false)).join('');
-    if (sc === 'sheetkeys') h += G.map(v => answerSheetHTML(v, cfg, true)).join('');
-    if (sc === 'master' || sc === 'exams+master') h += masterKeyHTML();
-    if (sc === 'sols') h += G.map(v => solutionsHTML(v, cfg)).join('');
-    doPrint(h, G); },
+  'print-all':() => { if (S.dirty) regen(); doPrint(prPapersHTML(S.gen, S.config, PR_SCOPE[S.ui.printScope] || PR_SCOPE['exams+keys']), S.gen); },
 };
 async function importDialog(){
   const r = await modal({title:'Import questions', wide:true,
@@ -1795,7 +1788,9 @@ function renderGrade(){
       <div class="flex gap-3 text-[13px]"><button class="underline" data-act="rosters">Manage classes</button><button class="underline" data-act="sis-import">Import from SIS</button></div></div>
     <div class="grid gap-2">
       ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']].concat(bk.students.length ? [['-', 'Start over'], ['g-clear', 'Clear this version…', 'Remove every student’s answers for this version']] : []))}
-      ${menuHTML('Export or print', [['-', 'Export'], ['g-gradebook', 'Export to gradebook…', 'Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question'], ['-', 'Print'], ['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['bx-feedback', 'Feedback pages, box by box', 'One page per student: every box, the points earned and why'], ['g-mpl', 'Practice links for missed questions…', 'One link per student, with new numbers, for Google Classroom'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice'], ['-', 'Study links'], ['g-study', 'Make a study link for this…', 'Opens the study hub on the topics each student (or the class) missed'], ['g-cstudy', 'Correction links…', 'Redo each missed problem with new numbers and step-by-step help']])}</div>
+      <div class="g-menus">${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['bx-feedback', 'Feedback pages, box by box', 'One page per student: every box, the points earned and why'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}
+      ${menuHTML('Student links', [['g-mpl', 'Practice links for missed questions…', 'One link per student, with new numbers, for Google Classroom'], ['g-cstudy', 'Correction links…', 'Redo each missed problem with new numbers and step-by-step help'], ['g-study', 'Study link for this test…', 'Opens the study hub on the topics each student (or the class) missed']])}
+      <button class="btn" data-act="g-gradebook" title="Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question">Export to gradebook…</button></div></div>
     <details class="card card-b g-checks"${GRADE_OPTS.units || GRADE_OPTS.sig ? ' open' : ''}><summary><b>Check units and sig figs</b>${GRADE_OPTS.units || GRADE_OPTS.sig ? ' <span class="chip">on</span>' : ''}</summary><div class="grid gap-2 mt-2"><span class="help">For typed number answers like “12.4 m/s”. A right number with a problem keeps partial credit, and the cell shows why when you point at it.</span>
       <label class="tog"><input type="checkbox" data-gc="units"${GRADE_OPTS.units ? ' checked' : ''}>Units must match the key</label><label class="fld"><span class="fld-l">Take off for missing or wrong units</span><select class="inp" data-gc="unitPen">${[10, 25, 50, 100].map(n => `<option value="${n}"${+GRADE_OPTS.unitPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label>
       <label class="tog"><input type="checkbox" data-gc="sig"${GRADE_OPTS.sig ? ' checked' : ''}>Significant figures (answers keyed by sig figs)</label><label class="fld"><span class="fld-l">Allowed difference</span><select class="inp" data-gc="sigTol"><option value="0"${+GRADE_OPTS.sigTol === 0 ? ' selected' : ''}>Must match exactly</option><option value="1"${+GRADE_OPTS.sigTol === 1 ? ' selected' : ''}>Within one sig fig</option></select></label><label class="fld"><span class="fld-l">Take off for sig figs</span><select class="inp" data-gc="sigPen">${[5, 10, 25, 50].map(n => `<option value="${n}"${+GRADE_OPTS.sigPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label></div></details>
@@ -2885,6 +2880,9 @@ ACT['g-scan'] = () => scanDialog();
 const menuHTML = (label, items, primary, opts = {}) => `<details class="menu${opts.right ? ' menu-r' : ''}"><summary class="btn${opts.sm ? ' sm' : ''}${primary ? ' primary' : ''}" aria-haspopup="menu">${esc(label)} <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">${items.map(([act, l, help, extra]) => act === '-' ? `<div class="menu-h">${esc(l)}</div>` : `<button role="menuitem" data-act="${act}"${extra || ''}><b>${esc(l)}</b>${help ? `<span class="help">${esc(help)}</span>` : ''}</button>`).join('')}</div></details>`;
 document.addEventListener('click', e => { $$('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-pop button')) d.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('details.menu[open]').forEach(d => { d.open = false; const s = $('summary', d); if (s) s.focus(); }); });
+// Menu items show one line; the longer description becomes the item's tooltip
+document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.matches || !d.matches('details.menu') || !d.open) return;
+  $$('.menu-pop button', d).forEach(b => { const h = $(':scope > .help', b); if (h && !b.title) b.title = h.textContent.trim(); }); }, true);
 // Fit an opened menu on screen: open it upward when there is more room above, and let it scroll when it is taller than the room it has
 document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.matches || !d.matches('details.menu') || !d.open) return; const pop = $('.menu-pop', d), sm = $('summary', d); if (!pop || !sm) return;
   pop.classList.remove('menu-up'); pop.style.maxHeight = pop.style.left = pop.style.right = '';
@@ -3068,7 +3066,7 @@ function renderLib(){
     main.innerHTML = h; return;
   }
   h += `<div class="flex gap-2 flex-wrap items-center"><button class="btn primary" data-act="lib-open">Open in generator</button><button class="btn" data-act="lib-copy">Edit a copy</button><button class="btn" data-act="lib-grade">Grade</button><button class="btn" data-act="hist-retake" data-i="${S.history.indexOf(e)}">Make a retake</button>
-    <span class="flex gap-2 items-center ml-auto"><select class="inp" id="lib-print-scope" style="min-height:34px;padding:3px 8px;font-size:13.5px;width:auto">${[['exams+keys','Exams + keys'],['exams+sheets','Exams + answer sheets'],['exams','Exams'],['keys','Keys'],['rubrics','Rubrics'],['sheets','Answer sheets']].map(([k, l]) => `<option value="${k}"${(S.ui.libScope || 'exams+keys') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><label class="tog help" title="Each copy starts on the front of a sheet. Blank backs are added where needed. Compact (table) keys print back to back."><input type="checkbox" id="lib-duplex"${duplexOn() ? ' checked' : ''}> Double-sided</label><button class="btn" data-act="lib-print">Print</button><button class="btn icon ghost del-ico" data-act="hist-del" data-i="${S.history.indexOf(e)}" aria-label="Delete this test from the library" title="Delete this test">${ico('trash', 16)}</button></span></div></div></div>`;
+    <span class="flex gap-2 items-center ml-auto"><button class="btn" data-act="lib-print" title="Pick versions and papers, then print">Print…</button><button class="btn icon ghost del-ico" data-act="hist-del" data-i="${S.history.indexOf(e)}" aria-label="Delete this test from the library" title="Delete this test">${ico('trash', 16)}</button></span></div></div></div>`;
   const gs = libGradeSummary(e);
   h += `<div class="card"><div class="card-h py-2"><span>Grades</span>${gs.length ? '<button class="btn sm" data-act="lib-grade">Open in Grading</button>' : ''}</div><div class="card-b">${gs.length ? `<div class="grid sm:grid-cols-3 gap-2">${gs.map(g => `<div class="boxrow"><b>Version ${g.letter}</b><span>${g.n} student${g.n === 1 ? '' : 's'} · average ${fmtNum(Math.round(g.avg * 10) / 10)} / ${fmtNum(g.total)} (${g.total ? Math.round(g.avg / g.total * 100) : 0}%)${g.cavg != null ? ` · curved ${cvPctTxt(g.cavg)}` : ''}</span></div>`).join('')}</div>` : '<p class="help m-0">No grades yet. Use Grade to enter student answers; they stay attached to this test.</p>'}</div></div>`;
   const gens = libGens(e), pv = gens.find(v => v.letter === S.ui.libVer) || gens[0];
@@ -3081,12 +3079,6 @@ Object.assign(ACT, {
   'lib-open':() => openLibSafe(libEntry(), 'open'),
   'lib-copy':() => openLibSafe(libEntry(), 'copy'),
   'lib-grade':() => openLibSafe(libEntry(), 'grade'),
-  'lib-print':() => { const e = libEntry(); if (!e) return; const G = typeof perCodeVers === 'function' ? perCodeVers(libGens(e).map(v => Object.assign({}, v)), e.config) : libGens(e), cfg = e.config, sc = S.ui.libScope || 'exams+keys'; let h = '';
-    if (sc.startsWith('exams')) h += G.map(v => examHTML(v, cfg)).join('');
-    if (sc === 'exams+keys' || sc === 'keys') h += G.map(v => keyHTML(v, cfg)).join('');
-    if (sc === 'rubrics') h += G.map(v => rubricHTML(v, cfg)).join('');
-    if (sc === 'exams+sheets' || sc === 'sheets') h += G.map(v => answerSheetHTML(v, cfg, false)).join('');
-    const keep = S.config; S.config = cfg; doPrint(h, G); S.config = keep; },
 });
 
 /* ---------- Class rosters ---------- */

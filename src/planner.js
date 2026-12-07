@@ -168,13 +168,15 @@ function renderPlan(){
     if (off) return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${plDowOf(s)} ${plMD(s)}</span></div></div>`;
     return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${plDowOf(s)} ${plMD(s)}</span>
       <details class="menu menu-r"><summary class="btn sm" aria-haspopup="menu" aria-label="Options for ${plDowOf(s)} ${plUS(s)}" title="Options for this day">⋯</summary><div class="menu-pop" role="menu">
+        <div class="menu-h">This day</div>
         <button role="menuitem" data-act="dp-open" data-d="${s}"><b>Daily lesson plan…</b><span class="help">This day in your daily template, to fill in and print</span></button>
         <button role="menuitem" data-act="ct-day" data-d="${s}"><b>Run the class timer</b><span class="help">This day’s lesson structure as a countdown for the board</span></button>
+        <button role="menuitem" data-act="ab-day" data-d="${s}"><b>Who was absent…</b><span class="help">Tick names from your class lists</span></button>
+        <button role="menuitem" data-act="sp-print" data-d="${s}"><b>Sub plans…</b><span class="help">A printed page for a substitute, from this day's plan</span></button>
+        <div class="menu-h">Move or change plans</div>
         <button role="menuitem" data-act="pl-bump" data-d="${s}"><b>Push plans forward a day</b><span class="help">This day and every later plan move one school day later</span></button>
         <button role="menuitem" data-act="pl-pull" data-d="${s}"><b>Pull plans back a day</b><span class="help">This day’s plan is removed and later plans move one school day earlier</span></button>
-        <button role="menuitem" data-act="ab-day" data-d="${s}"><b>Who was absent…</b><span class="help">Tick names from your class lists</span></button>
         <button role="menuitem" data-act="pl-offday" data-d="${s}"><b>Mark as no school…</b><span class="help">A snow day, holiday or PD day, for every course</span></button>
-        <button role="menuitem" data-act="sp-print" data-d="${s}"><b>Sub plans…</b><span class="help">A printed page for a substitute, from this day's plan</span></button>
         <button role="menuitem" data-act="pl-copyday" data-d="${s}"><b>Copy this day to…</b><span class="help">Another day, or the same day in another course</span></button>
         <button role="menuitem" data-act="pl-clearday" data-d="${s}"><b>Clear this day</b></button>
       </div></details></div>
@@ -220,11 +222,14 @@ function renderPlan(){
     <button class="btn" data-act="pl-xlsx" title="Download one or more weeks as a ready-made spreadsheet for Google Sheets or Excel">Download .xlsx…</button>
     <span class="grow" style="flex:1"></span>
     <details class="menu menu-r pl-setup"><summary class="btn" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+      <div class="menu-h">Units</div>
       <button role="menuitem" data-act="pl-units"><b>Unit standards…</b><span class="help">The standards each unit covers</span></button>
       <button role="menuitem" data-act="pt-open"><b>Unit templates…</b><span class="help">Save a planned unit, then drop it on any start date</span></button>
+      <div class="menu-h">Calendar</div>
       <button role="menuitem" data-act="pl-types"><b>Kinds of days…</b><span class="help">Lab, test, review and your own</span></button>
       <button role="menuitem" data-act="pl-meet"><b>Class days and length…</b><span class="help">Which days each course meets, and for how long</span></button>
       <button role="menuitem" data-act="pl-cal"><b>School calendar…</b><span class="help">Days off, half days and the school year</span></button>
+      <div class="menu-h">Other</div>
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>

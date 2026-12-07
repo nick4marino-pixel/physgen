@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-jsapLvb8PcYjhCo5ftdbjOB9pVXN7BT07Ny7khA4tUs=' 'sha256-S+8a1xLgkpxNjoY96Xa+Bw5/+BNIXigsqNra1jMI8qg=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-jsapLvb8PcYjhCo5ftdbjOB9pVXN7BT07Ny7khA4tUs=' 'sha256-irwu+JkqgZXELPcJIUSGtQm4gJXpsKFEJhImpgp3i1s=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -1024,6 +1024,31 @@ body.resizing iframe,body.resizing .paper{pointer-events:none}
 .banner-x:hover{opacity:1;background:rgba(0,0,0,.06)}
 .menu-r .menu-pop{right:0;left:auto}
 .menu-h{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 12px 2px}
+/* Menus list one-line actions; each item's longer description shows as its tooltip (set in ui.js), so a menu stays short enough to scan */
+.menu-pop>button>.help,.menu-pop [role=menuitem]>.help,.menu-pop [role=menuitemradio]>.help{display:none}
+.menu-pop>button,.menu-pop [role=menuitem],.menu-pop [role=menuitemradio]{padding:7px 12px}
+.menu-pop>button b,.menu-pop [role=menuitem] b,.menu-pop [role=menuitemradio] b{font-weight:500}
+.g-menus{display:flex;flex-wrap:wrap;gap:8px}.g-menus>*{flex:1 1 auto}
+.menu-pop>.menu-h:not(:first-child){border-top:1px solid var(--line);margin-top:4px;padding-top:9px}
+/* Print dialog (printdlg.js): versions, papers to tick, double-sided, other printouts */
+.prd{display:grid;gap:14px}
+.prd-sec{display:grid;gap:8px}
+.prd-h{margin:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:flex;gap:8px;align-items:baseline}
+.prd-hint{text-transform:none;letter-spacing:0;font-weight:500}
+.prd-seg{display:flex;flex-wrap:wrap;width:100%}.prd-seg button{flex:1 1 auto}
+.prd-seg button[aria-checked=true]{background:var(--soft);font-weight:600}
+.prd-whelp{min-height:1.2em}
+.prd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.prd-pap,.prd-dx{display:flex;gap:10px;align-items:flex-start;padding:8px 11px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:#fff}
+.prd-pap input,.prd-dx input{margin-top:3px;width:16px;height:16px;accent-color:var(--brand);flex:none}
+.prd-pap>span,.prd-dx>span{display:grid;gap:1px;min-width:0}.prd-pap .help,.prd-dx .help{margin:0;font-size:12.5px}
+.prd-pap:has(input:checked){border-color:var(--brand);background:#f6f8ff}
+.prd-pap.off{opacity:.45;cursor:default}
+.prd-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}.prd-row .prd-dx{flex:1 1 260px}
+.prd-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.prd-sum{margin:0 auto 0 0;align-self:center;font-weight:500;font-size:14px;flex:1 1 220px}
+html.dk .prd-pap,html.dk .prd-dx{background-color:#1c1c1e;border-color:#38383a}
+html.dk .prd-pap:has(input:checked){background-color:#25324a}
 button.boxrow{text-align:left;cursor:pointer;width:100%;font:inherit;color:inherit}
 button.boxrow:hover,button.boxrow:focus-visible{border-color:var(--brand);background:#f6f8ff}
 .g-help > summary{cursor:pointer;list-style:none}
@@ -3955,13 +3980,16 @@ html.dk #pg-move-banner{background:#1b2333;border-color:#2e3a52;color:#e8eefb}
     <div class="p-3 flex flex-col gap-2 border-b" style="border-color:var(--line)">
       <div class="flex gap-2"><button class="btn primary sm flex-1" data-act="add-q">+ Add question</button>
         <details class="menu"><summary class="btn sm" aria-haspopup="menu">More <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu" style="right:0;left:auto">
+          <div class="menu-h">Add questions</div>
           <button role="menuitem" data-act="ap-new"><b>New AP-style question…</b><span class="help">Free response with a point rubric, or A to D choice</span></button>
           <button role="menuitem" data-act="add-graph-q"><b>New graphing question</b><span class="help">A lab data table, graph paper and a best-fit key</span></button>
           <button role="menuitem" data-act="doc-import"><b>Import from slides, docs or tests…</b><span class="help">Google Drive, Word, PowerPoint, PDF or pasted text</span></button>
-          <button role="menuitem" data-act="hub"><b>Share or import questions…</b><span class="help">Send questions to a colleague or load a file</span></button>
-          <button role="menuitem" data-act="practice"><b>Student practice page…</b><span class="help">A self-checking page with new numbers each try</span></button>
           <button role="menuitem" data-act="textbook-dialog"><b>Questions by textbook chapter…</b><span class="help">Original questions following Holt and Walker</span></button>
           <button role="menuitem" data-act="draft-dialog"><b>Starter drafts by standard…</b><span class="help">Ready-made questions for PA STEELS standards</span></button>
+          <div class="menu-h">Share</div>
+          <button role="menuitem" data-act="hub"><b>Share or import questions…</b><span class="help">Send questions to a colleague or load a file</span></button>
+          <button role="menuitem" data-act="practice"><b>Student practice page…</b><span class="help">A self-checking page with new numbers each try</span></button>
+          <div class="menu-h">Organize</div>
           <button role="menuitem" data-act="topics-manage"><b>Topics in each unit…</b><span class="help">Add, rename, reorder, merge or delete topics</span></button>
           <button role="menuitem" class="adv" data-act="find-dups"><b>Find duplicates</b><span class="help">Questions that look the same</span></button>
           <button role="menuitem" data-act="q-collapse-all"><b>Collapse or expand all groups</b></button></div></details></div>
@@ -14791,7 +14819,7 @@ function tbLevelHTML(){
 function renderToolbar(){
   const cv = curVer() || {}, hidden = !!paneState('gen').hide;
   const viewName = {exam:'exam', sheet:'answer sheet', key:S.config.keyStyle === 'table' ? 'compact key' : 'answer key', master:'master key for every version', rubric:'worked rubric', sols:'step-by-step solutions'}[S.ui.view] || 'exam';
-  const dx = duplexOn(), printItems = [['print-duplex', `${dx ? '✓ ' : ''}Double-sided printing`, dx ? 'On: each copy and cover starts on the front of a sheet' : 'Off: no blank backs between copies'], ['print-view', `This view only`, `Version ${cv.letter || 'A'}, ${viewName}`], ['-', 'Every version']].concat(PRINT_SCOPES.map(([k, l]) => ['print-scope', l, /^(exams\+)?(keys|rubrics)$/.test(k) && S.config.keyStyle !== 'table' ? 'Filled in: a full copy of the test per version' : '', ` data-scope="${k}"`])).concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'Build for all my periods…', 'Versions, scenarios, cover sheets and keys in bell order'], ['print-periods', 'Every period…', 'Each class period’s versions, one after another'], ['per-makeup', 'Makeup copy…', 'For an absent student: questions their period didn’t see']] : []).concat([['-', 'Other'], ['retake', 'Retake pages…', 'Each student’s missed questions, or ones you pick, with new numbers'], ['export-csv', 'Answer key as a spreadsheet (CSV)', 'Every version, for your gradebook or LMS'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['practice', 'Student practice page…', 'Self-checking link or file'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']]).concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []);
+  const shareItems = [['practice', 'Student practice page…', 'Self-checking link or file'], ['classroom-quiz', 'Google Classroom quiz…', 'A Google Forms quiz with the same numbers'], ['share', 'Share with a colleague…', 'A link with these questions and this setup']].concat(typeof tmSpace === 'function' && tmSpace() ? [['tm-share', 'Share with my team…', 'Teammates see it in Team and can give it or copy it', ' data-id="cur"']] : []).concat([['-', 'Export'], ['export-csv', 'Answer key spreadsheet (CSV)', 'Every version, for your gradebook or LMS']]);
   $('#toolbar').innerHTML = `${typeof draftStripHTML === 'function' ? draftStripHTML() : ''}<div class="flex flex-wrap gap-2 items-center tbar">
     <span class="undo-bar flex gap-1" role="group" aria-label="Undo and redo" data-cls="btn sm">${undoBtnsHTML('btn sm')}</span>
     <div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="ver" data-v="${g.letter}" aria-pressed="${g.letter === cv.letter}"${g.modified ? ' title="Modified version (IEP / 504)"' : ''}>${g.letter}</button>`).join('')}</div>
@@ -14805,7 +14833,8 @@ function renderToolbar(){
       <button class="btn sm${hidden ? '' : ' icon'}" data-act="gen-focus" aria-pressed="${hidden}" title="${hidden ? 'Show the settings panel' : 'Full preview: hide the settings panel so the preview fills the screen'}" aria-label="${hidden ? 'Show settings' : 'Full preview'}">${hidden ? 'Show settings' : ico('expand', 16)}</button>
       <span class="gw" id="gen-warn"></span>
       <span class="tb-pages" id="tb-pages" aria-live="polite"></span>
-      ${menuHTML('Print', printItems, false, {right:true, sm:true})}
+      ${menuHTML('Share', shareItems, false, {right:true, sm:true})}
+      <button class="btn sm" data-act="print-dialog" title="Pick versions and papers, then print">Print…</button>
       <button class="btn sm primary" data-act="give-test" title="Save it, print it, and set up grading in one step">Give this ${esc(docName(S.config).toLowerCase())}…</button>
     </span></div>`;
   genWarnUI();
@@ -15072,7 +15101,7 @@ function pinPageBreaks(paper){
   } finally { if (m) m.copy.remove(); els.forEach(e => { delete e.dataset.bpi; }); }
   return printedPages(paper); // counted again with the breaks in place, at the page's full height, as the printer lays it out
 }
-// Double-sided printing (on unless the teacher turns it off in the Print menu): every paper in a print job
+// Double-sided printing (on unless the teacher turns it off in the Print dialog): every paper in a print job
 // (a student copy, a period's cover sheet, a key, an answer sheet) starts on the front of a new sheet.
 // Why the fronts line up: the job's first paper starts on page 1, and every paper starts on a new page
 // (.paper breaks after itself). A paper that prints on an odd number of pages gets one blank page after it,
@@ -15331,15 +15360,7 @@ const ACT = {
   view:b => { S.ui.view = b.dataset.v; saveSoon(); renderToolbar(); renderPreview(); },
   'export-csv':() => { if (S.dirty) regen(); exportModal('Export answer key (all versions)', 'physgen-answer-key.csv', csvForVersions(S.gen), 'text/csv'); },
   'print-view':() => { if (S.dirty) regen(); const v = curVer(); if (v) doPrint(viewHTML(v, S.ui.view, false), [v]); },
-  'print-all':() => { if (S.dirty) regen(); const sc = S.ui.printScope || 'exams+keys', G = S.gen, cfg = S.config; let h = '';
-    if (sc.startsWith('exams')) h += G.map(v => examHTML(v, cfg)).join('');
-    if (sc === 'exams+keys' || sc === 'keys') h += G.map(v => keyHTML(v, cfg)).join('');
-    if (sc === 'exams+rubrics' || sc === 'rubrics') h += G.map(v => rubricHTML(v, cfg)).join('');
-    if (sc === 'exams+sheets' || sc === 'sheets') h += G.map(v => answerSheetHTML(v, cfg, false)).join('');
-    if (sc === 'sheetkeys') h += G.map(v => answerSheetHTML(v, cfg, true)).join('');
-    if (sc === 'master' || sc === 'exams+master') h += masterKeyHTML();
-    if (sc === 'sols') h += G.map(v => solutionsHTML(v, cfg)).join('');
-    doPrint(h, G); },
+  'print-all':() => { if (S.dirty) regen(); doPrint(prPapersHTML(S.gen, S.config, PR_SCOPE[S.ui.printScope] || PR_SCOPE['exams+keys']), S.gen); },
 };
 async function importDialog(){
   const r = await modal({title:'Import questions', wide:true,
@@ -15625,7 +15646,9 @@ function renderGrade(){
       <div class="flex gap-3 text-[13px]"><button class="underline" data-act="rosters">Manage classes</button><button class="underline" data-act="sis-import">Import from SIS</button></div></div>
     <div class="grid gap-2">
       ${menuHTML('Enter answers', [['g-add', '+ Add a student row', 'Type answers in the table or use Quick entry above it'], ['g-scan', 'Scan bubble sheets…', 'Photos from a scanner, webcam or this device'], ['g-phone', 'Paste phone scans…', 'Scan with your phone, then paste the codes here'], ['g-import', 'Import Google Forms / LMS results…', 'A CSV with one row per student']].concat(bk.students.length ? [['-', 'Start over'], ['g-clear', 'Clear this version…', 'Remove every student’s answers for this version']] : []))}
-      ${menuHTML('Export or print', [['-', 'Export'], ['g-gradebook', 'Export to gradebook…', 'Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question'], ['-', 'Print'], ['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['bx-feedback', 'Feedback pages, box by box', 'One page per student: every box, the points earned and why'], ['g-mpl', 'Practice links for missed questions…', 'One link per student, with new numbers, for Google Classroom'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice'], ['-', 'Study links'], ['g-study', 'Make a study link for this…', 'Opens the study hub on the topics each student (or the class) missed'], ['g-cstudy', 'Correction links…', 'Redo each missed problem with new numbers and step-by-step help']])}</div>
+      <div class="g-menus">${menuHTML('Print', [['g-scan', 'Bubble sheets…', 'Blank, or one per student with names'], ['g-corr', 'Corrections handouts', 'One page per student with the questions they missed'], ['bx-feedback', 'Feedback pages, box by box', 'One page per student: every box, the points earned and why'], ['g-report', 'Student progress reports', 'One page each: score by standard and unit, what to practice']])}
+      ${menuHTML('Student links', [['g-mpl', 'Practice links for missed questions…', 'One link per student, with new numbers, for Google Classroom'], ['g-cstudy', 'Correction links…', 'Redo each missed problem with new numbers and step-by-step help'], ['g-study', 'Study link for this test…', 'Opens the study hub on the topics each student (or the class) missed']])}
+      <button class="btn" data-act="g-gradebook" title="Google Classroom, PowerSchool, Infinite Campus, Skyward, or every question">Export to gradebook…</button></div></div>
     <details class="card card-b g-checks"${GRADE_OPTS.units || GRADE_OPTS.sig ? ' open' : ''}><summary><b>Check units and sig figs</b>${GRADE_OPTS.units || GRADE_OPTS.sig ? ' <span class="chip">on</span>' : ''}</summary><div class="grid gap-2 mt-2"><span class="help">For typed number answers like “12.4 m/s”. A right number with a problem keeps partial credit, and the cell shows why when you point at it.</span>
       <label class="tog"><input type="checkbox" data-gc="units"${GRADE_OPTS.units ? ' checked' : ''}>Units must match the key</label><label class="fld"><span class="fld-l">Take off for missing or wrong units</span><select class="inp" data-gc="unitPen">${[10, 25, 50, 100].map(n => `<option value="${n}"${+GRADE_OPTS.unitPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label>
       <label class="tog"><input type="checkbox" data-gc="sig"${GRADE_OPTS.sig ? ' checked' : ''}>Significant figures (answers keyed by sig figs)</label><label class="fld"><span class="fld-l">Allowed difference</span><select class="inp" data-gc="sigTol"><option value="0"${+GRADE_OPTS.sigTol === 0 ? ' selected' : ''}>Must match exactly</option><option value="1"${+GRADE_OPTS.sigTol === 1 ? ' selected' : ''}>Within one sig fig</option></select></label><label class="fld"><span class="fld-l">Take off for sig figs</span><select class="inp" data-gc="sigPen">${[5, 10, 25, 50].map(n => `<option value="${n}"${+GRADE_OPTS.sigPen === n ? ' selected' : ''}>${n}% of that part</option>`).join('')}</select></label></div></details>
@@ -16715,6 +16738,9 @@ ACT['g-scan'] = () => scanDialog();
 const menuHTML = (label, items, primary, opts = {}) => `<details class="menu${opts.right ? ' menu-r' : ''}"><summary class="btn${opts.sm ? ' sm' : ''}${primary ? ' primary' : ''}" aria-haspopup="menu">${esc(label)} <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">${items.map(([act, l, help, extra]) => act === '-' ? `<div class="menu-h">${esc(l)}</div>` : `<button role="menuitem" data-act="${act}"${extra || ''}><b>${esc(l)}</b>${help ? `<span class="help">${esc(help)}</span>` : ''}</button>`).join('')}</div></details>`;
 document.addEventListener('click', e => { $$('details.menu[open]').forEach(d => { if (!d.contains(e.target) || e.target.closest('.menu-pop button')) d.open = false; }); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') $$('details.menu[open]').forEach(d => { d.open = false; const s = $('summary', d); if (s) s.focus(); }); });
+// Menu items show one line; the longer description becomes the item's tooltip
+document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.matches || !d.matches('details.menu') || !d.open) return;
+  $$('.menu-pop button', d).forEach(b => { const h = $(':scope > .help', b); if (h && !b.title) b.title = h.textContent.trim(); }); }, true);
 // Fit an opened menu on screen: open it upward when there is more room above, and let it scroll when it is taller than the room it has
 document.addEventListener('toggle', e => { const d = e.target; if (!d || !d.matches || !d.matches('details.menu') || !d.open) return; const pop = $('.menu-pop', d), sm = $('summary', d); if (!pop || !sm) return;
   pop.classList.remove('menu-up'); pop.style.maxHeight = pop.style.left = pop.style.right = '';
@@ -16898,7 +16924,7 @@ function renderLib(){
     main.innerHTML = h; return;
   }
   h += `<div class="flex gap-2 flex-wrap items-center"><button class="btn primary" data-act="lib-open">Open in generator</button><button class="btn" data-act="lib-copy">Edit a copy</button><button class="btn" data-act="lib-grade">Grade</button><button class="btn" data-act="hist-retake" data-i="${S.history.indexOf(e)}">Make a retake</button>
-    <span class="flex gap-2 items-center ml-auto"><select class="inp" id="lib-print-scope" style="min-height:34px;padding:3px 8px;font-size:13.5px;width:auto">${[['exams+keys','Exams + keys'],['exams+sheets','Exams + answer sheets'],['exams','Exams'],['keys','Keys'],['rubrics','Rubrics'],['sheets','Answer sheets']].map(([k, l]) => `<option value="${k}"${(S.ui.libScope || 'exams+keys') === k ? ' selected' : ''}>${l}</option>`).join('')}</select><label class="tog help" title="Each copy starts on the front of a sheet. Blank backs are added where needed. Compact (table) keys print back to back."><input type="checkbox" id="lib-duplex"${duplexOn() ? ' checked' : ''}> Double-sided</label><button class="btn" data-act="lib-print">Print</button><button class="btn icon ghost del-ico" data-act="hist-del" data-i="${S.history.indexOf(e)}" aria-label="Delete this test from the library" title="Delete this test">${ico('trash', 16)}</button></span></div></div></div>`;
+    <span class="flex gap-2 items-center ml-auto"><button class="btn" data-act="lib-print" title="Pick versions and papers, then print">Print…</button><button class="btn icon ghost del-ico" data-act="hist-del" data-i="${S.history.indexOf(e)}" aria-label="Delete this test from the library" title="Delete this test">${ico('trash', 16)}</button></span></div></div></div>`;
   const gs = libGradeSummary(e);
   h += `<div class="card"><div class="card-h py-2"><span>Grades</span>${gs.length ? '<button class="btn sm" data-act="lib-grade">Open in Grading</button>' : ''}</div><div class="card-b">${gs.length ? `<div class="grid sm:grid-cols-3 gap-2">${gs.map(g => `<div class="boxrow"><b>Version ${g.letter}</b><span>${g.n} student${g.n === 1 ? '' : 's'} · average ${fmtNum(Math.round(g.avg * 10) / 10)} / ${fmtNum(g.total)} (${g.total ? Math.round(g.avg / g.total * 100) : 0}%)${g.cavg != null ? ` · curved ${cvPctTxt(g.cavg)}` : ''}</span></div>`).join('')}</div>` : '<p class="help m-0">No grades yet. Use Grade to enter student answers; they stay attached to this test.</p>'}</div></div>`;
   const gens = libGens(e), pv = gens.find(v => v.letter === S.ui.libVer) || gens[0];
@@ -16911,12 +16937,6 @@ Object.assign(ACT, {
   'lib-open':() => openLibSafe(libEntry(), 'open'),
   'lib-copy':() => openLibSafe(libEntry(), 'copy'),
   'lib-grade':() => openLibSafe(libEntry(), 'grade'),
-  'lib-print':() => { const e = libEntry(); if (!e) return; const G = typeof perCodeVers === 'function' ? perCodeVers(libGens(e).map(v => Object.assign({}, v)), e.config) : libGens(e), cfg = e.config, sc = S.ui.libScope || 'exams+keys'; let h = '';
-    if (sc.startsWith('exams')) h += G.map(v => examHTML(v, cfg)).join('');
-    if (sc === 'exams+keys' || sc === 'keys') h += G.map(v => keyHTML(v, cfg)).join('');
-    if (sc === 'rubrics') h += G.map(v => rubricHTML(v, cfg)).join('');
-    if (sc === 'exams+sheets' || sc === 'sheets') h += G.map(v => answerSheetHTML(v, cfg, false)).join('');
-    const keep = S.config; S.config = cfg; doPrint(h, G); S.config = keep; },
 });
 
 /* ---------- Class rosters ---------- */
@@ -24433,6 +24453,98 @@ document.addEventListener('keydown', e => {
   if (m){ e.preventDefault(); e.stopPropagation(); m(); }
 }, true);
 
+/* ---------- Print dialog ----------
+   One dialog for every print of a test: which versions, which papers (tick any mix), and double-sided.
+   It replaces the long Print menu, where every mix of papers was its own item and settings sat among the actions.
+   The teacher's last choices are remembered (S.ui.printInc, S.ui.printWhich), so most prints are one click on Print. */
+const PR_PAPERS = [
+  ['exams', 'Exams', 'What students write on'],
+  ['sheets', 'Answer sheets', 'Bubble sheet students fill in'],
+  ['keys', 'Answer keys', ''],
+  ['sheetkeys', 'Answer-sheet keys', 'The bubble sheet, filled in'],
+  ['rubrics', 'Worked rubrics', 'Points for each step'],
+  ['master', 'Master key', 'Every version on one key'],
+  ['sols', 'Step-by-step solutions', 'To hand back after the test']];
+// The old one-pick scopes, still used by Give this test and older saved choices
+const PR_SCOPE = {'exams+keys':['exams', 'keys'], exams:['exams'], 'exams+sheets':['exams', 'sheets'], 'exams+rubrics':['exams', 'rubrics'], keys:['keys'], master:['master'], 'exams+master':['exams', 'master'], rubrics:['rubrics'], sheets:['sheets'], sheetkeys:['sheetkeys'], sols:['sols']};
+function prInc(){
+  const a = Array.isArray(S.ui.printInc) ? S.ui.printInc.filter(k => PR_PAPERS.some(p => p[0] === k)) : null;
+  return a && a.length ? a : (PR_SCOPE[S.ui.printScope] || PR_SCOPE['exams+keys']).slice();
+}
+// Every paper the teacher ticked, in handing-out order: student papers first, then the teacher's
+function prPapersHTML(G, cfg, inc, opts = {}){
+  const on = k => inc.includes(k) && !(opts.skip || []).includes(k); let h = '';
+  if (on('exams')) h += G.map(v => examHTML(v, cfg)).join('');
+  if (on('sheets')) h += G.map(v => answerSheetHTML(v, cfg, false)).join('');
+  if (on('keys')) h += G.map(v => keyHTML(v, cfg)).join('');
+  if (on('sheetkeys')) h += G.map(v => answerSheetHTML(v, cfg, true)).join('');
+  if (on('rubrics')) h += G.map(v => rubricHTML(v, cfg)).join('');
+  if (on('master')) h += masterKeyHTML();
+  if (on('sols')) h += G.map(v => solutionsHTML(v, cfg)).join('');
+  return h;
+}
+const PR_ONE = {exams:'exam', sheets:'answer sheet', keys:'answer key', sheetkeys:'answer-sheet key', rubrics:'worked rubric', master:'master key', sols:'set of step-by-step solutions'};
+const PR_MANY = {exams:'exams', sheets:'answer sheets', keys:'answer keys', sheetkeys:'answer-sheet keys', rubrics:'worked rubrics', master:'master keys', sols:'sets of step-by-step solutions'};
+// "2 exams, 2 answer keys and 1 master key": what Print will make, in words
+const prCount = (inc, nVer, which) => PR_PAPERS.filter(p => inc.includes(p[0])).map(([k]) => { const n = k === 'master' ? 1 : which === 'cur' ? 1 : nVer;
+  return which === 'periods' && k !== 'master' ? PR_MANY[k] + ' for each period' : `${n} ${n === 1 ? PR_ONE[k] : PR_MANY[k]}`; });
+// src: 'gen' (the test being built) or 'lib' (a saved test in the library)
+async function printDialog(src = 'gen'){
+  const lib = src === 'lib', e = lib ? libEntry() : null; if (lib && !e) return;
+  if (!lib && S.dirty) regen();
+  const G0 = lib ? libGens(e) : S.gen, cfg = lib ? e.config : S.config;
+  if (!G0.length) { toast('Add questions to the test first', 'error'); return; }
+  const cur = lib ? (G0.find(v => v.letter === S.ui.libVer) || G0[0]) : (curVer() || G0[0]);
+  const pers = !lib && typeof perList === 'function' && perList().length > 1;
+  let which = S.ui.printWhich === 'cur' || (S.ui.printWhich === 'periods' && pers) ? S.ui.printWhich : 'all';
+  let inc = prInc(); const dx0 = duplexOn();
+  const nV = G0.length, letters = nV === 1 ? 'Version A' : `All ${nV} versions (A–${G0[nV - 1].letter})`;
+  const keyHelp = (cfg.keyStyle === 'table') ? 'One table of answers per version' : 'The test with each answer in its box';
+  const whichSeg = [['all', letters], ['cur', `Only version ${cur.letter}`]].concat(pers ? [['periods', 'Every class period']] : []);
+  const other = [['retake', 'Retake pages…']].concat(pers ? [['per-makeup', 'Makeup copy…']] : []);
+  const body = `<div class="prd">
+    <section class="prd-sec"><h4 class="prd-h">Versions</h4><div class="seg prd-seg" role="radiogroup" aria-label="Which versions">${whichSeg.map(([k, l]) => `<button type="button" role="radio" data-prw="${k}" aria-checked="${which === k}" aria-pressed="${which === k}">${esc(l)}</button>`).join('')}</div>
+      <p class="help m-0 prd-whelp" id="prd-whelp"></p></section>
+    <section class="prd-sec"><h4 class="prd-h">Papers <span class="prd-hint">Tick any mix</span></h4><div class="prd-grid">${PR_PAPERS.map(([k, l, h]) => `<label class="prd-pap" data-k="${k}"><input type="checkbox" data-prp="${k}"${inc.includes(k) ? ' checked' : ''}><span><b>${esc(l)}</b><span class="help">${esc(k === 'keys' ? keyHelp : h)}</span></span></label>`).join('')}</div></section>
+    <section class="prd-row"><label class="prd-dx"><input type="checkbox" role="switch" id="prd-dx"${dx0 ? ' checked' : ''}><span><b>Double-sided</b><span class="help" id="prd-dxh"></span></span></label>
+      <div class="prd-pills"><span class="prd-h">Also</span>${other.map(([a, l]) => `<button type="button" class="btn sm" data-pro="${a}">${esc(l)}</button>`).join('')}</div></section>
+    <p class="prd-sum" id="prd-sum" aria-live="polite"></p></div>`;
+  const r = await modal({title:lib ? `Print “${e.title || 'Test'}”` : 'Print', body,
+    onOpen:root => {
+      const upd = () => {
+        $$('[data-prw]', root).forEach(b => { const on = b.dataset.prw === which; b.setAttribute('aria-checked', on); b.setAttribute('aria-pressed', on); });
+        const perBuild = which === 'periods' && S.config.perPrint;
+        // A master key covers every version, and the library can't rebuild one; a saved Build for all periods setup decides its own papers
+        $$('.prd-pap', root).forEach(l => { const k = l.dataset.k, off = !!perBuild || (k === 'master' && (lib || which !== 'all')); l.classList.toggle('off', off); $('input', l).disabled = off; });
+        $('#prd-whelp', root).textContent = which === 'cur' ? `Just version ${cur.letter}, the one on screen.` : which === 'periods' ? (perBuild ? 'Each period’s versions in bell order, with the papers you chose in Build for all periods.' : 'Each class period’s versions, one period after another.') : 'Every version, one after another.';
+        $('#prd-dxh', root).textContent = $('#prd-dx', root).checked ? 'Each copy starts on the front of a sheet.' : 'Copies follow one another, no blank pages.';
+        const live = perBuild ? ['x'] : inc.filter(k => !(k === 'master' && (lib || which !== 'all')));
+        const sum = $('#prd-sum', root), go = $('.mact .btn.primary', root);
+        sum.textContent = perBuild ? 'Ready to print every period.' : live.length ? 'Prints ' + prCount(live, nV, which).join(', ').replace(/, ([^,]*)$/, ' and $1') + '.' : 'Tick at least one paper.';
+        if (go) go.disabled = !live.length;
+      };
+      root.addEventListener('click', ev => {
+        const w = ev.target.closest('[data-prw]'); if (w){ which = w.dataset.prw; upd(); return; }
+        const o = ev.target.closest('[data-pro]'); if (o){ root.dataset.other = o.dataset.pro; $('.mact [data-mi="0"]', root).click(); }
+      });
+      root.addEventListener('change', ev => { const c = ev.target.closest('[data-prp]'); if (c){ inc = PR_PAPERS.map(p => p[0]).filter(k => $(`[data-prp="${k}"]`, root).checked); } upd(); });
+      const act = $('.mact', root), sm = $('#prd-sum', root); if (act && sm) act.prepend(sm); // the summary sits beside the Print button
+      upd();
+    },
+    actions:[{label:'Cancel', value:null, run:root => root.dataset.other ? {other:root.dataset.other} : null},
+      {label:'Print', kind:'primary', run:root => ({dx:$('#prd-dx', root).checked})}]});
+  if (!r) return;
+  if (r.other){ setTimeout(() => ACT[r.other] && ACT[r.other](), 30); return; }
+  S.ui.printInc = inc; S.ui.printWhich = which; S.ui.duplex = r.dx; saveSoon();
+  if (lib){ const all = typeof perCodeVers === 'function' ? perCodeVers(G0.map(v => Object.assign({}, v)), cfg) : G0, G = which === 'cur' ? all.filter(v => v.letter === cur.letter) : all;
+    const keep = S.config; S.config = cfg; doPrint(prPapersHTML(G, cfg, inc, {skip:['master']}), G); S.config = keep; return; }
+  if (which === 'periods'){ perPrintCheck(); return; }
+  const G = which === 'cur' ? [cur] : S.gen;
+  doPrint(prPapersHTML(G, S.config, inc, which === 'cur' ? {skip:['master']} : {}), G);
+}
+ACT['print-dialog'] = () => printDialog('gen');
+ACT['lib-print'] = () => printDialog('lib');
+
 /* ---------- Grading table: class % correct per question ---------- */
 function gradeFootRows(v, bk, items){
   const sts = bk.students.filter(st => Object.values(st.resp).some(x => String(x).trim()) || Object.keys(st.over).length);
@@ -25127,13 +25239,15 @@ function renderPlan(){
     if (off) return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${plDowOf(s)} ${plMD(s)}</span></div></div>`;
     return `<div class="pl-ch${s === today ? ' pl-today' : ''}"><div class="pl-day"><span>${plDowOf(s)} ${plMD(s)}</span>
       <details class="menu menu-r"><summary class="btn sm" aria-haspopup="menu" aria-label="Options for ${plDowOf(s)} ${plUS(s)}" title="Options for this day">⋯</summary><div class="menu-pop" role="menu">
+        <div class="menu-h">This day</div>
         <button role="menuitem" data-act="dp-open" data-d="${s}"><b>Daily lesson plan…</b><span class="help">This day in your daily template, to fill in and print</span></button>
         <button role="menuitem" data-act="ct-day" data-d="${s}"><b>Run the class timer</b><span class="help">This day’s lesson structure as a countdown for the board</span></button>
+        <button role="menuitem" data-act="ab-day" data-d="${s}"><b>Who was absent…</b><span class="help">Tick names from your class lists</span></button>
+        <button role="menuitem" data-act="sp-print" data-d="${s}"><b>Sub plans…</b><span class="help">A printed page for a substitute, from this day's plan</span></button>
+        <div class="menu-h">Move or change plans</div>
         <button role="menuitem" data-act="pl-bump" data-d="${s}"><b>Push plans forward a day</b><span class="help">This day and every later plan move one school day later</span></button>
         <button role="menuitem" data-act="pl-pull" data-d="${s}"><b>Pull plans back a day</b><span class="help">This day’s plan is removed and later plans move one school day earlier</span></button>
-        <button role="menuitem" data-act="ab-day" data-d="${s}"><b>Who was absent…</b><span class="help">Tick names from your class lists</span></button>
         <button role="menuitem" data-act="pl-offday" data-d="${s}"><b>Mark as no school…</b><span class="help">A snow day, holiday or PD day, for every course</span></button>
-        <button role="menuitem" data-act="sp-print" data-d="${s}"><b>Sub plans…</b><span class="help">A printed page for a substitute, from this day's plan</span></button>
         <button role="menuitem" data-act="pl-copyday" data-d="${s}"><b>Copy this day to…</b><span class="help">Another day, or the same day in another course</span></button>
         <button role="menuitem" data-act="pl-clearday" data-d="${s}"><b>Clear this day</b></button>
       </div></details></div>
@@ -25179,11 +25293,14 @@ function renderPlan(){
     <button class="btn" data-act="pl-xlsx" title="Download one or more weeks as a ready-made spreadsheet for Google Sheets or Excel">Download .xlsx…</button>
     <span class="grow" style="flex:1"></span>
     <details class="menu menu-r pl-setup"><summary class="btn" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
+      <div class="menu-h">Units</div>
       <button role="menuitem" data-act="pl-units"><b>Unit standards…</b><span class="help">The standards each unit covers</span></button>
       <button role="menuitem" data-act="pt-open"><b>Unit templates…</b><span class="help">Save a planned unit, then drop it on any start date</span></button>
+      <div class="menu-h">Calendar</div>
       <button role="menuitem" data-act="pl-types"><b>Kinds of days…</b><span class="help">Lab, test, review and your own</span></button>
       <button role="menuitem" data-act="pl-meet"><b>Class days and length…</b><span class="help">Which days each course meets, and for how long</span></button>
       <button role="menuitem" data-act="pl-cal"><b>School calendar…</b><span class="help">Days off, half days and the school year</span></button>
+      <div class="menu-h">Other</div>
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>
   </div>
@@ -27833,6 +27950,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'A simpler Print', x:'In the Generator and the Library, Print opens one short dialog: pick all versions or just one, tick any mix of papers (exams, keys, answer sheets, rubrics, master key, solutions), and set double-sided. Your choices are remembered. Sharing and the answer key spreadsheet moved to the Share menu, and menus everywhere now show one line per item, with details when you point at one.'},
   {d:'2026-12-07', t:'Big picture problems stay with their headers', x:'When the first problem on a test, retake, key or rubric has a big picture and work boxes, it no longer jumps to page 2 and leaves the header alone on page 1. The question and picture print under the header, and the parts and their boxes continue on the next page.'},
   {d:'2026-12-07', t:'Built-in diagrams match their numbers', x:'Ramp pictures are drawn at the question’s angle, lens pictures are to scale with F and 2F marked, and spring pictures show the block pulled past equilibrium. In answer-key free body diagrams, forces that balance are drawn the same length and the bigger force is drawn longer. A flipped copy of a question keeps its graphs and bar charts the right way around.'},
   {d:'2026-12-07', t:'75 new questions in state-test styles', x:'Your question bank has 75 new questions written in the styles of state physics exams and research-based tasks: ranking tasks, “which student is right?”, “what, if anything, is wrong?”, “what situation fits the equation?”, claim-and-evidence short answers and multi-part problems. They cover kinematics through nuclear physics, each with topics, an explanation, and new numbers on every version. Find them in Questions with the rest of each unit.'},
@@ -35087,16 +35205,10 @@ function perPrintAll(opts){
   if (S.dirty) regen();
   const o = Object.assign(perPrintOpts(), opts || {});
   const Ps = perOn(); if (!Ps.length){ toast('Set your periods and their courses first, in Courses I teach.', 'error'); return; }
-  const legacy = !opts && !S.config.perPrint, sc = S.ui.printScope || 'exams+keys', base = clone(effectiveCfg()); let h = '', keys = '', G = [];
+  const legacy = !opts && !S.config.perPrint, base = clone(effectiveCfg()); let h = '', keys = '', G = [];
   Ps.forEach(P => { const cfg = perApply(clone(base), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`; const g = generateAll(S.bank, cfg);
     g.forEach(v => { v.code = perCode(P, v); const t = footerText(v, cfg); v.foot = verLastOn(cfg) ? t : (t ? t + ' · ' : '') + v.code; }); G = G.concat(g);
-    if (legacy){ // the Print menu's own choice of what to print
-      if (sc.startsWith('exams')) h += g.map(v => examHTML(v, cfg)).join('');
-      if (sc === 'exams+keys' || sc === 'keys') h += g.map(v => keyHTML(v, cfg)).join('');
-      if (sc === 'exams+rubrics' || sc === 'rubrics') h += g.map(v => rubricHTML(v, cfg)).join('');
-      if (sc === 'exams+sheets' || sc === 'sheets') h += g.map(v => answerSheetHTML(v, cfg, false)).join('');
-      if (sc === 'sheetkeys') h += g.map(v => answerSheetHTML(v, cfg, true)).join('');
-      return; }
+    if (legacy){ h += prPapersHTML(g, cfg, prInc(), {skip:['master']}); return; } // the Print dialog's papers
     if (o.cover) h += perCoverHTML(P, g, cfg);
     h += g.map(v => examHTML(v, cfg)).join('');
     if (o.sheets) h += g.map(v => answerSheetHTML(v, cfg, false)).join('');

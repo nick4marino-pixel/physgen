@@ -1023,6 +1023,31 @@ body.resizing iframe,body.resizing .paper{pointer-events:none}
 .banner-x:hover{opacity:1;background:rgba(0,0,0,.06)}
 .menu-r .menu-pop{right:0;left:auto}
 .menu-h{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);padding:8px 12px 2px}
+/* Menus list one-line actions; each item's longer description shows as its tooltip (set in ui.js), so a menu stays short enough to scan */
+.menu-pop>button>.help,.menu-pop [role=menuitem]>.help,.menu-pop [role=menuitemradio]>.help{display:none}
+.menu-pop>button,.menu-pop [role=menuitem],.menu-pop [role=menuitemradio]{padding:7px 12px}
+.menu-pop>button b,.menu-pop [role=menuitem] b,.menu-pop [role=menuitemradio] b{font-weight:500}
+.g-menus{display:flex;flex-wrap:wrap;gap:8px}.g-menus>*{flex:1 1 auto}
+.menu-pop>.menu-h:not(:first-child){border-top:1px solid var(--line);margin-top:4px;padding-top:9px}
+/* Print dialog (printdlg.js): versions, papers to tick, double-sided, other printouts */
+.prd{display:grid;gap:14px}
+.prd-sec{display:grid;gap:8px}
+.prd-h{margin:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:flex;gap:8px;align-items:baseline}
+.prd-hint{text-transform:none;letter-spacing:0;font-weight:500}
+.prd-seg{display:flex;flex-wrap:wrap;width:100%}.prd-seg button{flex:1 1 auto}
+.prd-seg button[aria-checked=true]{background:var(--soft);font-weight:600}
+.prd-whelp{min-height:1.2em}
+.prd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.prd-pap,.prd-dx{display:flex;gap:10px;align-items:flex-start;padding:8px 11px;border:1px solid var(--line);border-radius:10px;cursor:pointer;background:#fff}
+.prd-pap input,.prd-dx input{margin-top:3px;width:16px;height:16px;accent-color:var(--brand);flex:none}
+.prd-pap>span,.prd-dx>span{display:grid;gap:1px;min-width:0}.prd-pap .help,.prd-dx .help{margin:0;font-size:12.5px}
+.prd-pap:has(input:checked){border-color:var(--brand);background:#f6f8ff}
+.prd-pap.off{opacity:.45;cursor:default}
+.prd-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}.prd-row .prd-dx{flex:1 1 260px}
+.prd-pills{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.prd-sum{margin:0 auto 0 0;align-self:center;font-weight:500;font-size:14px;flex:1 1 220px}
+html.dk .prd-pap,html.dk .prd-dx{background-color:#1c1c1e;border-color:#38383a}
+html.dk .prd-pap:has(input:checked){background-color:#25324a}
 button.boxrow{text-align:left;cursor:pointer;width:100%;font:inherit;color:inherit}
 button.boxrow:hover,button.boxrow:focus-visible{border-color:var(--brand);background:#f6f8ff}
 .g-help > summary{cursor:pointer;list-style:none}
@@ -3954,13 +3979,16 @@ html.dk #pg-move-banner{background:#1b2333;border-color:#2e3a52;color:#e8eefb}
     <div class="p-3 flex flex-col gap-2 border-b" style="border-color:var(--line)">
       <div class="flex gap-2"><button class="btn primary sm flex-1" data-act="add-q">+ Add question</button>
         <details class="menu"><summary class="btn sm" aria-haspopup="menu">More <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu" style="right:0;left:auto">
+          <div class="menu-h">Add questions</div>
           <button role="menuitem" data-act="ap-new"><b>New AP-style question…</b><span class="help">Free response with a point rubric, or A to D choice</span></button>
           <button role="menuitem" data-act="add-graph-q"><b>New graphing question</b><span class="help">A lab data table, graph paper and a best-fit key</span></button>
           <button role="menuitem" data-act="doc-import"><b>Import from slides, docs or tests…</b><span class="help">Google Drive, Word, PowerPoint, PDF or pasted text</span></button>
-          <button role="menuitem" data-act="hub"><b>Share or import questions…</b><span class="help">Send questions to a colleague or load a file</span></button>
-          <button role="menuitem" data-act="practice"><b>Student practice page…</b><span class="help">A self-checking page with new numbers each try</span></button>
           <button role="menuitem" data-act="textbook-dialog"><b>Questions by textbook chapter…</b><span class="help">Original questions following Holt and Walker</span></button>
           <button role="menuitem" data-act="draft-dialog"><b>Starter drafts by standard…</b><span class="help">Ready-made questions for PA STEELS standards</span></button>
+          <div class="menu-h">Share</div>
+          <button role="menuitem" data-act="hub"><b>Share or import questions…</b><span class="help">Send questions to a colleague or load a file</span></button>
+          <button role="menuitem" data-act="practice"><b>Student practice page…</b><span class="help">A self-checking page with new numbers each try</span></button>
+          <div class="menu-h">Organize</div>
           <button role="menuitem" data-act="topics-manage"><b>Topics in each unit…</b><span class="help">Add, rename, reorder, merge or delete topics</span></button>
           <button role="menuitem" class="adv" data-act="find-dups"><b>Find duplicates</b><span class="help">Questions that look the same</span></button>
           <button role="menuitem" data-act="q-collapse-all"><b>Collapse or expand all groups</b></button></div></details></div>
