@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-ZGSKe1MC8e2wvA5EyQMq+wnjn3yeXeIzE3hy0gK9oiI=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-7GrGxZ2OGRAVy2vU8wLyyz2BsHlDti4JCOKfmAEiE38=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -2386,7 +2386,7 @@ body.wb-resizing,body.wb-resizing *{cursor:ns-resize!important;-webkit-user-sele
 .gm-n{display:inline-grid;place-items:center;min-width:26px;height:22px;padding:0 8px;border-radius:999px;background:rgba(118,118,128,.14);font-size:13px;font-weight:600;color:var(--muted)}
 .gm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:18px}
 .gm-card{display:flex;flex-direction:column;background:var(--panel);border-radius:20px;overflow:hidden;box-shadow:var(--sh2);transition:transform .3s var(--spring),box-shadow .3s var(--ease)}
-.gm-card:hover{transform:translateY(-3px);box-shadow:0 6px 14px rgba(0,0,0,.05),0 20px 44px rgba(0,0,0,.1)}
+.gm-card:hover{box-shadow:0 6px 14px rgba(0,0,0,.05),0 20px 44px rgba(0,0,0,.1)}
 .gm-card-art{display:grid;place-items:center;aspect-ratio:16/8.5;width:100%;border:0;cursor:pointer;background:radial-gradient(60% 90% at 20% 0%,rgba(10,132,255,.45),transparent 70%),radial-gradient(60% 90% at 100% 100%,rgba(191,90,242,.35),transparent 70%),#0d0e14}
 .gm-card-art:focus-visible{outline:3px solid rgba(0,113,227,.6);outline-offset:-3px}
 .gm-mini{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:4px;width:min(72%,260px)}
@@ -3648,9 +3648,24 @@ html.dk .use-box.on{border-color:#7f1d1d;background:rgba(127,29,29,.14)}
 .use-twin{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 
 /* games page: a row of every kind of game, cards that say when a game was last played */
-.gm-newrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
-.gm-nk{align-items:center;min-height:64px}
-.gm-nk b{font-size:14px}
+/* Games page with saved games: header, a tidy grid of game kinds, then the saved games */
+.gm-top{align-items:flex-end}.gm-top>div:first-child{flex:1 1 420px;min-width:0}
+.gm-top-btns{display:flex;flex-wrap:wrap;gap:8px}
+.gm-new{display:grid;gap:12px}
+.gm-new h3,.gm-sec h3{display:flex;align-items:center;gap:10px;margin:0;font-size:17px;font-weight:650;letter-spacing:-.01em}
+.gm-sec{display:grid;gap:12px}
+.gm-newrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:10px}
+@media (max-width:1100px){.gm-newrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.gm-newrow{grid-template-columns:1fr}}
+.gm-nk{grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;min-height:72px;padding:12px 14px;box-shadow:var(--sh1,0 1px 2px rgba(0,0,0,.04))}
+.gm-nk .gm-mode-ic{width:40px;height:40px;border-radius:11px}
+.gm-nk b{font-size:14.5px}
+.gm-nk:hover{border-color:var(--brand);background:var(--soft)}
+.gm-nk:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.gm-cards{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-items:stretch}
+.gm-card{height:100%}
+.gm-card-b{flex:1;align-content:start;grid-template-rows:auto auto auto 1fr}
+.gm-card-btns{align-self:end}
 .gm-hero-pick{margin:22px 0 0;font-size:15px;color:rgba(255,255,255,.72)}
 .gm-hero-btns{margin-top:12px}
 .gm-card-b p.gm-when{font-size:12.5px;margin-top:2px}
@@ -3720,6 +3735,7 @@ body>main:not([hidden]){animation:ws-quick .14s ease-out}
 /* the question list lays out only the groups on screen, so the bank opens faster with hundreds of questions */
 #q-list .qgrp-body{content-visibility:auto;contain-intrinsic-size:auto 800px}
 @media (prefers-reduced-motion:reduce){body>main:not([hidden]),.ws-in,.mbox,.mback{animation:none!important}}
+</style>
 <style id="bus-css">
 /* ---------- Bus race ---------- */
 .gm-ic-bus{background:linear-gradient(160deg,#d6262f,#1f4fbf)}
@@ -21249,8 +21265,8 @@ function gmHomeHTML(){
   const gs = gmList();
   if (gs.length) return `<div class="gm-wrap">
     <section class="gm-top"><div><h2>Review games</h2><p class="help m-0">Play on the projector with fresh numbers every time, or export to Kahoot, Blooket or Gimkit.</p></div>
-      <button class="btn" data-act="gm-from-test" title="A category board with a category for each unit on the test you’re building">Make one from the current test</button><button class="btn" data-act="video-lab" title="Open a video and click the object frame by frame to get position, velocity and acceleration">Video lab</button></section>
-    <section class="gm-newrow" aria-labelledby="gm-new-h"><h3 id="gm-new-h" class="sr-only">Start a new game</h3>${gmKinds().map(m => `<button class="gm-mp gm-nk" data-act="${m.act}"${m.mode ? ` data-mode="${m.mode}"` : ''} title="${esc(m.d)}">${m.ic}<span><b>+ ${esc(m.n)}</b><span>${esc(m.s)}</span></span></button>`).join('')}</section>
+      <div class="gm-top-btns"><button class="btn" data-act="gm-from-test" title="A category board with a category for each unit on the test you’re building">Make one from the current test</button><button class="btn" data-act="video-lab" title="Open a video and click the object frame by frame to get position, velocity and acceleration">Video lab</button></div></section>
+    <section class="gm-new" aria-labelledby="gm-new-h"><h3 id="gm-new-h">Start a new game</h3><div class="gm-newrow">${gmKinds().map(m => `<button class="gm-mp gm-nk" data-act="${m.act}"${m.mode ? ` data-mode="${m.mode}"` : ''} title="${esc(m.d)}">${m.ic}<span><b>${esc(m.n)}</b><span>${esc(m.s)}</span></span></button>`).join('')}</div></section>
     <section class="gm-sec"><h3>Your games <span class="gm-n">${gs.length}</span></h3>${gmCardsHTML(gs)}</section></div>`;
   return `<div class="gm-wrap">
     <section class="gm-hero">
@@ -28603,6 +28619,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'A tidier Games page', x:'Games lists every kind of game in an even grid under Start a new game, with your saved games below it as matching cards.'},
   {d:'2026-12-07', t:'Home uses the whole screen', x:'On a laptop or bigger screen, Home spreads across the full width: your unit and buttons on the left, and “Pick up where you left off” and your student site in a column on the right, so it all fits without scrolling. Games also use the full width.'},
   {d:'2026-12-07', t:'Make the lesson plan rows your own', x:'In Lesson plans, click a row’s name (or + Add a row under the week) to rename rows to match your school’s template, drag them into a new order, delete rows you don’t use, keep a row off printouts, or add your own rows such as Vocabulary or Accommodations. A deleted row keeps what you wrote, so Restore brings it back. Your own rows also appear in the daily plan.'},
   {d:'2026-12-07', t:'A cleaner week of lesson plans', x:'Plans shows each week as a clean grid. Point at a box and choose + to add standards, a practice page, a file or a link. Printing and export sit in menus at the top, and ? lists tips.'},

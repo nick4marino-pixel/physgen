@@ -118,8 +118,8 @@ function gmHomeHTML(){
   const gs = gmList();
   if (gs.length) return `<div class="gm-wrap">
     <section class="gm-top"><div><h2>Review games</h2><p class="help m-0">Play on the projector with fresh numbers every time, or export to Kahoot, Blooket or Gimkit.</p></div>
-      <button class="btn" data-act="gm-from-test" title="A category board with a category for each unit on the test you’re building">Make one from the current test</button><button class="btn" data-act="video-lab" title="Open a video and click the object frame by frame to get position, velocity and acceleration">Video lab</button></section>
-    <section class="gm-newrow" aria-labelledby="gm-new-h"><h3 id="gm-new-h" class="sr-only">Start a new game</h3>${gmKinds().map(m => `<button class="gm-mp gm-nk" data-act="${m.act}"${m.mode ? ` data-mode="${m.mode}"` : ''} title="${esc(m.d)}">${m.ic}<span><b>+ ${esc(m.n)}</b><span>${esc(m.s)}</span></span></button>`).join('')}</section>
+      <div class="gm-top-btns"><button class="btn" data-act="gm-from-test" title="A category board with a category for each unit on the test you’re building">Make one from the current test</button><button class="btn" data-act="video-lab" title="Open a video and click the object frame by frame to get position, velocity and acceleration">Video lab</button></div></section>
+    <section class="gm-new" aria-labelledby="gm-new-h"><h3 id="gm-new-h">Start a new game</h3><div class="gm-newrow">${gmKinds().map(m => `<button class="gm-mp gm-nk" data-act="${m.act}"${m.mode ? ` data-mode="${m.mode}"` : ''} title="${esc(m.d)}">${m.ic}<span><b>${esc(m.n)}</b><span>${esc(m.s)}</span></span></button>`).join('')}</div></section>
     <section class="gm-sec"><h3>Your games <span class="gm-n">${gs.length}</span></h3>${gmCardsHTML(gs)}</section></div>`;
   return `<div class="gm-wrap">
     <section class="gm-hero">

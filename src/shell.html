@@ -2385,7 +2385,7 @@ body.wb-resizing,body.wb-resizing *{cursor:ns-resize!important;-webkit-user-sele
 .gm-n{display:inline-grid;place-items:center;min-width:26px;height:22px;padding:0 8px;border-radius:999px;background:rgba(118,118,128,.14);font-size:13px;font-weight:600;color:var(--muted)}
 .gm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:18px}
 .gm-card{display:flex;flex-direction:column;background:var(--panel);border-radius:20px;overflow:hidden;box-shadow:var(--sh2);transition:transform .3s var(--spring),box-shadow .3s var(--ease)}
-.gm-card:hover{transform:translateY(-3px);box-shadow:0 6px 14px rgba(0,0,0,.05),0 20px 44px rgba(0,0,0,.1)}
+.gm-card:hover{box-shadow:0 6px 14px rgba(0,0,0,.05),0 20px 44px rgba(0,0,0,.1)}
 .gm-card-art{display:grid;place-items:center;aspect-ratio:16/8.5;width:100%;border:0;cursor:pointer;background:radial-gradient(60% 90% at 20% 0%,rgba(10,132,255,.45),transparent 70%),radial-gradient(60% 90% at 100% 100%,rgba(191,90,242,.35),transparent 70%),#0d0e14}
 .gm-card-art:focus-visible{outline:3px solid rgba(0,113,227,.6);outline-offset:-3px}
 .gm-mini{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:4px;width:min(72%,260px)}
@@ -3647,9 +3647,24 @@ html.dk .use-box.on{border-color:#7f1d1d;background:rgba(127,29,29,.14)}
 .use-twin{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 
 /* games page: a row of every kind of game, cards that say when a game was last played */
-.gm-newrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
-.gm-nk{align-items:center;min-height:64px}
-.gm-nk b{font-size:14px}
+/* Games page with saved games: header, a tidy grid of game kinds, then the saved games */
+.gm-top{align-items:flex-end}.gm-top>div:first-child{flex:1 1 420px;min-width:0}
+.gm-top-btns{display:flex;flex-wrap:wrap;gap:8px}
+.gm-new{display:grid;gap:12px}
+.gm-new h3,.gm-sec h3{display:flex;align-items:center;gap:10px;margin:0;font-size:17px;font-weight:650;letter-spacing:-.01em}
+.gm-sec{display:grid;gap:12px}
+.gm-newrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:10px}
+@media (max-width:1100px){.gm-newrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.gm-newrow{grid-template-columns:1fr}}
+.gm-nk{grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;min-height:72px;padding:12px 14px;box-shadow:var(--sh1,0 1px 2px rgba(0,0,0,.04))}
+.gm-nk .gm-mode-ic{width:40px;height:40px;border-radius:11px}
+.gm-nk b{font-size:14.5px}
+.gm-nk:hover{border-color:var(--brand);background:var(--soft)}
+.gm-nk:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.gm-cards{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-items:stretch}
+.gm-card{height:100%}
+.gm-card-b{flex:1;align-content:start;grid-template-rows:auto auto auto 1fr}
+.gm-card-btns{align-self:end}
 .gm-hero-pick{margin:22px 0 0;font-size:15px;color:rgba(255,255,255,.72)}
 .gm-hero-btns{margin-top:12px}
 .gm-card-b p.gm-when{font-size:12.5px;margin-top:2px}
@@ -3719,6 +3734,7 @@ body>main:not([hidden]){animation:ws-quick .14s ease-out}
 /* the question list lays out only the groups on screen, so the bank opens faster with hundreds of questions */
 #q-list .qgrp-body{content-visibility:auto;contain-intrinsic-size:auto 800px}
 @media (prefers-reduced-motion:reduce){body>main:not([hidden]),.ws-in,.mbox,.mback{animation:none!important}}
+</style>
 <style id="bus-css">
 /* ---------- Bus race ---------- */
 .gm-ic-bus{background:linear-gradient(160deg,#d6262f,#1f4fbf)}

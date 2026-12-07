@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'A tidier Games page', x:'Games lists every kind of game in an even grid under Start a new game, with your saved games below it as matching cards.'},
   {d:'2026-12-07', t:'Home uses the whole screen', x:'On a laptop or bigger screen, Home spreads across the full width: your unit and buttons on the left, and “Pick up where you left off” and your student site in a column on the right, so it all fits without scrolling. Games also use the full width.'},
   {d:'2026-12-07', t:'Make the lesson plan rows your own', x:'In Lesson plans, click a row’s name (or + Add a row under the week) to rename rows to match your school’s template, drag them into a new order, delete rows you don’t use, keep a row off printouts, or add your own rows such as Vocabulary or Accommodations. A deleted row keeps what you wrote, so Restore brings it back. Your own rows also appear in the daily plan.'},
   {d:'2026-12-07', t:'A cleaner week of lesson plans', x:'Plans shows each week as a clean grid. Point at a box and choose + to add standards, a practice page, a file or a link. Printing and export sit in menus at the top, and ? lists tips.'},
