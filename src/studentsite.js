@@ -70,7 +70,9 @@ function ssManifest(k, W, o){
   delete d.per; delete d.live;
   const st = ssStudyData(k, list, u.map(x => x[0]));
   // bf: the light student page's bank files (one per unit) that hold this link's built-in problems
-  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, lo.bank && lo.bank.size ? {bf:[...lo.bank].sort()} : {}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, asg.length ? {as:asg} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
+  let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {}
+  // tz: the teacher's time zone, so "opens on" days start at the teacher's midnight on every student's device
+  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, tz ? {tz} : {}, lo.bank && lo.bank.size ? {bf:[...lo.bank].sort()} : {}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, asg.length ? {as:asg} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
 }
 /* ---------- Assigned sets (step 4c) ----------
    C.as: [{id, key, name, qs:[question ids], goal:0 (finish every question) or N (N right on the first try), pd:{period:due}, due (no periods), made,

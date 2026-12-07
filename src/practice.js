@@ -1690,12 +1690,23 @@ function classRun(m, root){
   const uFin = (u, D) => u.topics.filter(t => t.qs.length).every(t => tFin(t, D));
   const finMark = () => { let D = null; allT.forEach(t => { if (!H.fin[t.code] && t.qs.length && tFinNow(t, D || (D = doneIds()))) H.fin[t.code] = dnum(now()); }); };
   // Why a unit or topic is still locked: {d: the day it opens} or {after: what to finish first}; null when it isn't
-  function uLock(u, D){ const d = today(); if (u.lk.f && d < u.lk.f) return {d:u.lk.f};
+  // Dates that unlock work follow the web server's clock, not the device's, so changing the computer's clock can't open anything early.
+  // The day is the teacher's (m.tz). Offline, it's the last day the server gave (H.tt, in the signed record); with none, dated items stay locked.
+  const TZ = typeof m.tz === 'string' && /^[\w+\-/]{1,60}$/.test(m.tz) ? m.tz : '';
+  const dayIn = t => { if (TZ) try { const v = new Date(t).toLocaleDateString('en-CA', {timeZone:TZ}); if (DAYRX.test(v)) return v; } catch {} return dayKey(t); };
+  let SRV = null;   // {s: the server's time, p: performance.now() then}; performance.now() keeps counting the same when the clock is changed
+  const srvNow = () => SRV ? SRV.s + (performance.now() - SRV.p) : null;
+  const lockDay = () => { const t = srvNow(); return t != null ? dayIn(t) : +H.tt > 0 ? dayIn(+H.tt) : ''; };
+  async function srvSync(){
+    try { const t0 = performance.now(), r = await fetch(location.href.split('#')[0], {method:'HEAD', cache:'no-store'}), t1 = performance.now(), d = Date.parse(r.headers.get('date') || '');
+      if (isNaN(d) || !root.isConnected) return; SRV = {s:d + 500, p:(t0 + t1) / 2}; fresh(); save(); if (view !== 'run' && view !== 'ptrun') render(); } catch {}
+  }
+  function uLock(u, D){ const d = lockDay(); if (u.lk.f && d < u.lk.f) return {d:u.lk.f};
     const i = units.indexOf(u), prev = i > 0 ? units[i - 1] : null; if (u.lk.q && prev && !uFin(prev, D)) return {after:prev.name, unit:1}; return null; }
-  function tLock(t, D){ const ul = uLock(t.u, D); if (ul) return ul; if (t.from && today() < t.from) return {d:t.from};
+  function tLock(t, D){ const ul = uLock(t.u, D); if (ul) return ul; if (t.from && lockDay() < t.from) return {d:t.from};
     const ts = t.u.topics, i = ts.indexOf(t), prev = i > 0 ? ts[i - 1] : null; if (t.q && prev && !tFin(prev, D)) return {after:prev.name}; return null; }
   const LOCK_ICO = '<svg class="hb-lki" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
-  const lockTxt = L => !L ? '' : L.d ? `Opens ${dayShow(L.d)}` : `Opens after you finish ${L.unit ? 'the ' : ''}“${L.after}”${L.unit ? ' unit' : ''}`;
+  const lockTxt = L => !L ? '' : L.d ? `Opens ${dayShow(L.d)}${!SRV && today() >= L.d ? '. Connect to the internet to open it' : ''}` : `Opens after you finish ${L.unit ? 'the ' : ''}“${L.after}”${L.unit ? ' unit' : ''}`;
   const isOpen = t => { const d = today(); return t.qs.length > 0 && (!t.to || d <= t.to) && !tLock(t); };
   // shown on the hub with a lock: not open yet, and not past its end date
   const isLater = t => t.qs.length > 0 && (!t.to || today() <= t.to) && !!tLock(t);
@@ -1704,7 +1715,7 @@ function classRun(m, root){
   // ---- Assigned sets (m.as): [[id, name, due (or {period: due}), goal (0: finish every question, N: N right on the first try), [items], key]] ----
   const AS = (Array.isArray(m.as) ? m.as : []).map(a => Array.isArray(a) ? {id:String(a[0] || '').replace(/\W/g, '').slice(0, 12), name:String(a[1] || 'Assigned set').slice(0, 80), due:a[2] && typeof a[2] === 'object' ? a[2] : String(a[2] || ''), goal:Math.max(0, Math.min(50, Math.round(+a[3] || 0))), qs:(Array.isArray(a[4]) ? a[4] : []).map(i => items[i]).filter(Boolean), key:String(a[5] || ''), lk:lockO(a[6])} : null).filter(a => a && a.id && a.qs.length);
   // a set that opens on a day, or after the set before it (in the teacher's order) is finished
-  const asLock = a => { if (a.lk.f && today() < a.lk.f) return {d:a.lk.f}; const i = AS.indexOf(a), prev = i > 0 ? AS[i - 1] : null; if (a.lk.q && prev && !H.ac[prev.id]) return {after:prev.name}; return null; };
+  const asLock = a => { if (a.lk.f && lockDay() < a.lk.f) return {d:a.lk.f}; const i = AS.indexOf(a), prev = i > 0 ? AS[i - 1] : null; if (a.lk.q && prev && !H.ac[prev.id]) return {after:prev.name}; return null; };
   // a set with a due date per period: the student's period's date, or the earliest one when they haven't picked a period
   const asDueS = (a, per) => typeof a.due === 'object' ? (PV || !(per || H.per) || !PERS.includes(per || H.per) ? Object.values(a.due).filter(Boolean).sort()[0] : a.due[per || H.per]) : a.due;
   const asDue = (a, per) => { const v = asDueS(a, per), t = v ? new Date(v) : null; return t && !isNaN(t) ? t : null; };
@@ -1719,7 +1730,7 @@ function classRun(m, root){
   let DC = null;   // doneIds, worked out once per change (the unlock checks ask for it often)
   const fresh = () => { DC = null; H = norm(load()); return H; };
   fresh();
-  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.ex = H.ex.slice(-500); H.pt = H.pt.slice(-30); H.fc = H.fc.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-300); H.pl = H.pl.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-PL_MAX); if (Array.isArray(H.pq.sn)) H.pq.sn = H.pq.sn.slice(-20); DC = null; rvPrune(); msCheck(); finMark(); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
+  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.ex = H.ex.slice(-500); H.pt = H.pt.slice(-30); H.fc = H.fc.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-300); H.pl = H.pl.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-PL_MAX); if (Array.isArray(H.pq.sn)) H.pq.sn = H.pq.sn.slice(-20); DC = null; if (SRV) H.tt = Math.max(+H.tt || 0, Math.round(srvNow())); rvPrune(); msCheck(); finMark(); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
   const logPer = p => { if (p) H.perLog.push({p:String(p).slice(0, 24), d:now()}); };
   const pst = code => { try { return JSON.parse(localStorage.getItem(SETK + code) || '{}') || {}; } catch { return {}; } };
   // Results: a question counts as done once it was right (first try or later) anywhere in the hub
@@ -1819,7 +1830,8 @@ function classRun(m, root){
     return {c, n, top, line:top ? (c[top] * 2 > n ? `Most of your trouble was ${MK_SHORT[top]}` : `Your most common trouble: ${MK_SHORT[top]}`) + ` (${c[top]} of ${n}).` : ''}; }
   // The test window for this student's period
   const winOf = p => { const w = m.tw && p && m.tw[p]; if (!Array.isArray(w) || !w[0] || !w[1]) return null; const a = new Date(w[0]), b = new Date(w[1]); return isNaN(a) || isNaN(b) ? null : {a, b}; };
-  const winOn = p => { const w = winOf(p); return !!w && now() >= w.a.getTime() && now() <= w.b.getTime(); };
+  // the server's clock when the page has it, so a changed computer clock doesn't skip a test window
+  const winOn = p => { const w = winOf(p), t = srvNow() != null ? srvNow() : now(); return !!w && t >= w.a.getTime() && t <= w.b.getTime(); };
   // Closed when the test window is on for this student's period, or for any period they picked in the last 2 weeks
   // (so changing period doesn't open the hub during their own test)
   // (with no period picked, while any period's test window is on)
@@ -2791,6 +2803,7 @@ function classRun(m, root){
   // the test window can start or end while the page is open
   const tw = setInterval(() => { if (!root.isConnected){ clearInterval(tw); return; } if (view !== 'run'){ const c = !PV && closedNow(), shown = !!$('.hb-closed'); if (c !== shown) render(); } else if (view === 'run' && !PV && closedNow()){ view = 'hub'; sub = null; render(); } }, 30000);
   render();
+  srvSync(); window.addEventListener('online', () => { if (root.isConnected) srvSync(); });
   if (fcGet()) fcDraw();   // a timer started earlier (before a reload, or in another tab) keeps going
 }
 // Videos and concept notes (pgVideoRowHTML, pgDialog, pgConceptHTML). Part of PRACTICE_CSS; the teacher's app adds PG_MEDIA_BASE too.
