@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-Gp4VTtts+3Cp4+0yfnhECqiE7Z/d/t+NJKJNOTwZppo=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-mBg/n565Ux+VAYV+Z/+HaV+Q74eNVvFzt/ytIop60YQ=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -4142,6 +4142,10 @@ html.dk body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,sum
 #grade-side .g-checks[open]>summary::after{content:'';transform:rotate(-135deg)}
 /* Generator: the period row under the toolbar */
 .tbar-per{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.tbar-l{font-size:13px;color:var(--muted)}
+/* Home opens on the work: no greeting row. A backup or sync problem shows as one slim line above it. */
+.hm-alert{margin:0 0 12px;font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hm-pl-next{color:var(--muted)!important}
+.hm-rail .hm-li b.truncate{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .hm-site .hm-ssh{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.hm-site .hm-ssh .hm-ch{margin:0}
 </style>
 <style id="ui-review">
@@ -25366,15 +25370,15 @@ function renderHome(){
   const waiting = S.history.filter(e => e.config && ((e.config.docType || 'test') === 'test') && (e.given || e.date) && (Date.now() - Date.parse(e.given || e.date)) / 864e5 <= 30 && !graded(e.config.seed)).sort((a, b) => String(b.given || b.date).localeCompare(String(a.given || a.date)));
   let fix = []; try { fix = S.bank.filter(q => !q.retired).map(q => ({q, r:quality(q.id)})).filter(x => x.r.verdict === 'replace' || x.r.verdict === 'revise').sort((a, b) => (a.r.verdict === 'replace' ? 0 : 1) - (b.r.verdict === 'replace' ? 0 : 1)); } catch {}
   let hasRes = false; try { hasRes = Object.values(S.grades).some(x => x && (x.students || []).length) && masteryData().n > 0; } catch {}
-  const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
-  const nQ = S.bank.filter(q => !q.retired).length;
   const A = (act, ic, label, sub, extra = '') => `<button class="hm-a" data-act="${act}"${extra}>${homeIc(ic)}<span><b>${label}</b><small>${sub}</small></span></button>`;
   const nMine = S.history.filter(e => e.config && !e.archived).length + ((S.meta.drafts || []).length);
   const T = (act, ic, label, sub, extra = '', main = false) => `<button class="hm-t${main ? ' main' : ''}" data-act="${act}"${extra}><span class="hm-t-ic">${homeIc(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
   const more = (n, ws) => n > 0 ? `<button class="hm-pill hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
   const step = (n, name, body, cls = '') => `<div class="hm-step${cls}"><h3 class="hm-sh"><span class="hm-n" aria-hidden="true">${n}</span>${name}</h3>${body}</div>`;
   const waitIds = new Set(waiting.map(e => e.id)), recent = S.history.filter(e => e.config && e.id !== S.ui.libId && !waitIds.has(e.id)).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 2 : 3);
-  box.innerHTML = `<header class="hm-top"><div><h1 class="home-h">${hello}</h1><p class="hm-stat">${nQ} questions in your bank · ${S.history.length} saved test${S.history.length === 1 ? '' : 's'}${(bk => bk ? ' · ' + bk : '')(homeBackup())}</p></div></header>
+  // No greeting or counts: the page opens on the work. A backup or sync problem is the only thing above it.
+  const bk = homeBackup();
+  box.innerHTML = `<h1 class="sr-only">Home</h1>${bk ? `<p class="hm-alert">${bk}</p>` : ''}
     <div class="hm-body"><div class="hm-mainc">
     <section class="hm-week" aria-labelledby="hm-wk">
       <div class="hm-wh"><h2 id="hm-wk">Teaching</h2>${homeCoursesHTML()}<select class="inp hm-unit" id="hm-unit" aria-label="The unit you are teaching"><option value="">All units</option>${homeUnitOpts(units, u)}</select><span class="hm-uinfo">${u ? esc(homeUnitInfo(u)) : 'Pick your unit and every button below starts with it.'}</span>${myCourses().length ? '' : `<button class="hm-chip hm-setc" data-act="courses">${homeIc('gear')}Set up your courses</button>`}</div>
@@ -25390,7 +25394,7 @@ function renderHome(){
     </section>
     <section class="hm-tools hm-room" aria-labelledby="hm-rm"><h2 class="hm-h2" id="hm-rm">Your classroom</h2><div class="hm-tgrid">${[['seating', 'seat', 'Seating charts', 'New charts that avoid past partners'], ['rosters', 'roster', 'Classes', 'Class lists for each period']].map(([a, ic, l, sub]) => `<button class="hm-tool" data-act="${a}"><span class="hm-tool-ic">${homeIc(ic)}</span><span><b>${l}</b><small>${sub}</small></span></button>`).join('')}</div></section>
     </div><aside class="hm-rail">
-    ${g.count || recent.length || waiting.length || fix.length ? `<section class="hm-pick" aria-labelledby="hm-pk"><h2 class="hm-h2" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">
+    ${g.count || recent.length || waiting.length || fix.length ? `<section class="hm-pick" aria-labelledby="hm-pk"><h2 class="sr-only" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">
       ${g.count || recent.length ? `<div class="hm-card"><h3 class="hm-ch">Working on</h3>${g.count ? `<div class="hm-li hm-cur"><span class="min-w-0"><b class="block">${esc(S.config.title || 'Untitled')}</b><span class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'}${(S.config.docType || 'test') === 'test' ? ` · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}` : ''}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved' : 'not saved yet'}</span></span><span class="hm-btns"><button class="btn sm primary" data-act="ws" data-ws="gen">Open</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="give-test">Give it</button>' : ''}</span></div>` : ''}${recent.map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">saved ${esc(fmtDate(e.updated || e.date))}</span></span><button class="btn sm" data-act="home-open" data-id="${esc(e.id)}">Open</button></div>`).join('')}</div>` : ''}
       ${waiting.length ? `<div class="hm-card"><h3 class="hm-ch">Waiting to be graded</h3>${ waiting.slice(0, 3).map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">${e.className ? esc(e.className) + ' · ' : ''}${e.given ? 'given ' + esc(fmtDate(e.given)) : 'saved ' + esc(fmtDate(e.date))}</span></span><button class="btn sm" data-act="home-grade" data-id="${esc(e.id)}">Grade</button></div>`).join('') + more(waiting.length - 3, 'grade')}</div>` : ''}
       ${fix.length ? `<div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${ fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data')}</div>` : ''}
