@@ -306,6 +306,7 @@ function renderPlan(){
       <button role="menuitem" data-act="pl-types"><b>Kinds of days…</b><span class="help">Lab, test, review and your own</span></button>
       <button role="menuitem" data-act="pl-meet"><b>Class days and length…</b><span class="help">Which days each course meets, and for how long</span></button>
       <button role="menuitem" data-act="pl-cal"><b>School calendar…</b><span class="help">Days off, half days and the school year</span></button>
+      <button role="menuitem" data-act="ny-open"><b>New school year…</b><span class="help">A checklist for setting up next year</span></button>
       <div class="menu-h">Other</div>
       <button role="menuitem" data-act="pl-chk"><b>Plan check…</b><span class="help">Boxes every plan needs before it prints</span></button>
       <button role="menuitem" data-act="pl-import"><b>Import from a spreadsheet…</b><span class="help">Paste plans you already have</span></button></div></details>

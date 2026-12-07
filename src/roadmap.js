@@ -217,6 +217,7 @@ function renderHome(){
       ${waiting.length ? `<div class="hm-card"><h3 class="hm-ch">Waiting to be graded</h3>${ waiting.slice(0, 3).map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">${e.className ? esc(e.className) + ' · ' : ''}${e.given ? 'given ' + esc(fmtDate(e.given)) : 'saved ' + esc(fmtDate(e.date))}</span></span><button class="btn sm" data-act="home-grade" data-id="${esc(e.id)}">Grade</button></div>`).join('') + more(waiting.length - 3, 'grade')}</div>` : ''}
       ${fix.length ? `<div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${ fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data')}</div>` : ''}
     </div></section>` : ''}
+    ${typeof nyHomeHTML === 'function' ? nyHomeHTML() : ''}
     ${typeof ssHomeHTML === 'function' ? ssHomeHTML() : ''}
     </aside></div>`;
   const sel = $('#hm-unit', box);

@@ -56,6 +56,7 @@ function stPages(){
         ['seating', 'Seating charts', 'Room layout, rules and past charts for each class', 'open', () => seatOpen(), 'seating chart seats desks tables partners room'],
         ['syllabus', 'Syllabus', 'A printed syllabus for each course, from your plans and your own writing', 'open', () => stAct('sy-open'), 'syllabus course outline policies grading print first day'],
         ['student-site', 'Student site', 'One class link per course: open topics, help, test windows', 'open', () => stAct('student-site'), 'student site class link classroom']]],
+      ['New school year', [['newyear', 'New school year checklist', 'Calendar, classes, plans and the student site, step by step', 'open', () => stAct('ny-open'), 'new school year checklist rollover august summer start setup next year']]],
       ['Equation sheets', [['refsheet', 'Reference sheet for each course', 'The equations each course gets on tests and practice', 'open', () => courseRefDialog(), 'reference equation formula sheet']]]]},
     {k:'house', name:'House style', sub:'Your usual look for tests: fonts, header and logo, work space, margins and footer. New and reset tests start with it.', groups:HS_GROUPS.map(([h, rows]) => [h, rows.map(r => ['hs-' + r[0], r[1], r[2] || '', 'inline', null, 'house style ' + (r[4] || '') + ' ' + r[1].toLowerCase()])])},
     {k:'tests', name:'Tests and printing', sub:'Edits on the preview', groups:[

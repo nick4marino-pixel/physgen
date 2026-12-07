@@ -2397,6 +2397,7 @@ const CMDS = [
   ['Share this test with my team', 'share team colleagues department teammates send exam set', () => ACT['tm-share']({dataset:{id:'cur'}})],
   ['Compare periods', 'periods period versions class compare fairness leak', () => ACT['per-grid']()],
   ['Courses I teach and class periods', 'courses periods honors regular ap units classes teach', () => ACT.courses()],
+  ['New school year checklist', 'new school year checklist rollover august summer start setup next year', () => ACT['ny-open']()],
   ['Syllabus', 'syllabus course outline policies grading expectations print', () => ACT['sy-open']()],
   ['Student site (class link)', 'student site class link hub study students classroom topics open', () => ACT['student-site']()],
   ['Bell ringer', 'warm up bell ringer starter do now', () => ACT.bell({dataset:{}})],
