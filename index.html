@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-XrpR1igNX56fUbaQgANSqacc96p2ez6NQ59JmMpKsjw=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-d/BQWliJgQNYzSQJkKMNk/x7WmT2N4zVBSTpOt6w55k=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -99,8 +99,12 @@
 /* My tests and the strip of tests in progress */
 .ds-strip{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
 .ds-tab{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer;color:var(--ink)}
-.ds-tab.on{background:var(--soft);border-color:var(--brand);color:var(--brand);font-weight:600;cursor:default}.ds-tab:not(.on):hover{border-color:var(--brand)}
-.ds-new,.ds-all,.ds-more{border:1px dashed var(--line);background:transparent;border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer;color:var(--brand)}.ds-all{border-style:solid;margin-left:auto}
+.ds-tab.on{background:var(--soft);border-color:var(--brand);color:var(--ink);font-weight:600;cursor:default}.ds-tab:not(.on):hover{border-color:var(--brand)}
+.ds-tw{display:inline-flex;align-items:center;position:relative}.ds-tw .ds-tab{padding-right:26px}
+.ds-x{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:20px;height:20px;border:0;border-radius:5px;background:transparent;color:var(--muted);font-size:15px;line-height:1;cursor:pointer;opacity:.55}
+.ds-tw:hover .ds-x,.ds-x:focus-visible{opacity:1}.ds-x:hover{background:var(--line);color:var(--ink)}
+@media (hover:none){.ds-x{opacity:1}}
+.ds-new,.ds-all,.ds-more{border:1px dashed var(--line);background:transparent;border-radius:8px;padding:4px 10px;font-size:13px;cursor:pointer;color:var(--ink)}.ds-all{border-style:solid;margin-left:auto}
 .mt-h{font-size:15px;font-weight:700;margin:0 0 8px}
 .mt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .mt-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:4px;align-content:start}.mt-card.cur{border-color:var(--brand);background:var(--soft)}
@@ -17274,6 +17278,7 @@ async function giveTestDialog(){
         <button class="boxrow gv-opt" data-v="sheets"><b>Print bubble sheets</b><span class="help">With each student’s name and scan code when you choose a class.</span></button>
         <button class="boxrow gv-opt" data-v="classroom"><b>Give it online in Google Classroom</b><span class="help">Makes a Google Forms quiz with the same numbers, to attach to a Quiz assignment.</span></button>
         <button class="boxrow gv-opt" data-v="game"><b>Make a review game from it</b><span class="help">The same units for review day, played on the projector with fresh numbers.</span></button>
+        <button class="boxrow gv-opt" data-v="away"><b>Done: put it away</b><span class="help">Takes it off the generator’s tabs. It stays in the library, ready to print, grade or open again.</span></button>
         <button class="boxrow gv-opt" data-v="grade"><b>Start grading</b><span class="help">${grp ? 'Opens Grading. Type the code from a paper to get its period and key.' : `Opens Grading for this test${S.rosters.length ? ' with the class list filled in' : ''}.`}</span></button></div>`,
     onOpen:root => { $$('.gv-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="0"]', root).click(); }); },
     actions:[{label:'Done', value:null, run:root => { const v = root.dataset.pick || 'done'; delete root.dataset.pick; return {v, cls:$('#gv-class', root).value, date:$('#gv-date', root).value}; }}]});
@@ -17288,6 +17293,7 @@ async function giveTestDialog(){
   else if (r.v === 'classroom') classroomDialog();
   else if (r.v === 'game') ACT['gm-from-test']();
   else if (r.v === 'grade' && grp){ if (!Ps.some(P => P.p === S.config.period)) setPeriod(Ps[0].p); setWs('grade'); }
+  else if (r.v === 'away') draftPutAway();
   else if (r.v === 'grade'){ setWs('grade'); const bk = gradeBook(); if (cls && !bk.students.length) ACT['g-fill'](); }
   else toast('Ready. Print or grade it any time from the library.', 'success');
 }
@@ -24427,11 +24433,35 @@ function draftCopyOpen(cfg, title, fresh){
   toast(fresh ? `Ready for ${schoolYear(new Date())}: new numbers${swaps.length ? `, and ${swaps.length} question${swaps.length === 1 ? '' : 's'} your data said to replace ${swaps.length === 1 ? 'was' : 'were'} swapped` : ''}. The original is unchanged.` : 'Copy ready, with new numbers. The original is unchanged.', 'success');
 }
 
+// Done with a test: save it to the library (marked given today, unless it already has a date), take it off the tabs,
+// and open the next test in progress, or a blank one. It opens again from My tests or the Library.
+async function draftPutAway(id){
+  const back = id && id !== S.meta.draftId && draftsList().some(d => d.id === id) ? S.meta.draftId : null;
+  if (back){ const d = draftsList().find(x => x.id === id); draftStash(); S.meta.drafts = draftsList().filter(x => x.id !== id); draftLoad(d.config, d.id, d.libId); }
+  if (S.dirty) regen();
+  const title = draftTitle(S.config);
+  if (draftCount(S.config)){
+    const grp = typeof perBuilt === 'function' && perBuilt();
+    const same = () => grp ? perSavedSame() : (e => e && e.config && JSON.stringify(e.config) === JSON.stringify(clone(effectiveCfg())))(libById(S.ui.libId));
+    if (!same()){ if (grp) await perSaveToLibrary(); else await saveToLibrary(); }
+    if (!same()){ if (back) draftOpen(back); return; } // the teacher kept the saved copy as it was: nothing is put away
+    const E = grp ? perSaved(S.config).filter(x => perOn().some(P => P.p === x.config.period)) : [libById(S.ui.libId)].filter(Boolean);
+    E.forEach(x => { if (!x.given) x.given = localDay(); }); S.statsDirty = true;
+  }
+  S.meta.drafts = draftsList().filter(x => x.id !== S.meta.draftId);
+  const next = (back && draftsList().find(x => x.id === back)) || draftsList()[0];
+  if (next){ S.meta.drafts = draftsList().filter(x => x.id !== next.id); draftLoad(next.config, next.id, next.libId); }
+  else { S.meta.draftId = uid(); startDoc({title:'Untitled test', subtitle:'', docType:'test', versions:2, seed:rollSeedWord(), selected:[], assign:{}, overrides:{}, mods:[], target:'', courseLevel:'', period:'', perPin:{}, perVer:{}, sections:[], manualOrder:true, keepOrder:true}); S.ui.tab = 'questions'; }
+  saveSoon(); renderCfg(); renderToolbar();
+  toast(`Put “${title}” away. Open it again any time from My tests or the Library.`, 'success');
+}
+
 /* ----- The strip of tests in progress above the preview ----- */
 function draftStripHTML(){
   const L = draftsList(); if (!L.length && !draftWorthKeeping()) return '';
-  const cur = `<span class="ds-tab on" aria-current="true" title="${esc(draftTitle(S.config))}">${esc(draftTitle(S.config))}</span>`;
-  const others = L.slice(0, 4).map(d => `<button class="ds-tab" data-act="ds-open" data-id="${esc(d.id)}" title="Open “${esc(draftTitle(d.config))}”. This test stays in My tests.">${esc(draftTitle(d.config))}</button>`).join('');
+  const x = (id, t) => `<button class="ds-x" data-act="ds-away" data-id="${esc(id)}" title="Done with “${esc(t)}”: save it to the library as given and take it off these tabs" aria-label="Put “${esc(t)}” away">×</button>`;
+  const cur = `<span class="ds-tw on"><span class="ds-tab on" aria-current="true" title="${esc(draftTitle(S.config))}">${esc(draftTitle(S.config))}</span>${draftWorthKeeping() ? x(draftCur(), draftTitle(S.config)) : ''}</span>`;
+  const others = L.slice(0, 4).map(d => `<span class="ds-tw"><button class="ds-tab" data-act="ds-open" data-id="${esc(d.id)}" title="Open “${esc(draftTitle(d.config))}”. This test stays in My tests.">${esc(draftTitle(d.config))}</button>${x(d.id, draftTitle(d.config))}</span>`).join('');
   return `<div class="ds-strip" role="group" aria-label="Tests in progress">${cur}${others}${L.length > 4 ? `<button class="ds-more" data-act="my-tests">+${L.length - 4} more</button>` : ''}<button class="ds-new" data-act="mt-new" title="Start a new test. This one stays in My tests.">+ New</button><button class="ds-all" data-act="my-tests">My tests</button></div>`;
 }
 
@@ -24447,7 +24477,7 @@ function myTestsHTML(){
   const B = (act, l, id, x = '') => `<button class="btn sm${act === 'mt-open' || act === 'ds-open' ? ' primary' : ''}" data-act="${act}" data-id="${esc(id)}"${x}>${l}</button>`;
   const draftCards = [], tmOn = typeof tmSpace === 'function' && !!tmSpace() && CS.on;
   if (draftWorthKeeping()) draftCards.push({cur:true, title:draftTitle(S.config), meta:`${draftCount(S.config)} questions · in the generator`, units:draftUnits(S.config).join(', '),
-    btns:B('mt-go', 'Go to it', 'cur') + B('mt-copy-cur', 'Make a copy', 'cur') + B('mt-ren-cur', 'Rename', 'cur') + (tmOn ? B('tm-share', 'Share with team', 'cur') : '')});
+    btns:B('mt-go', 'Go to it', 'cur') + B('ds-away', 'Done, put away', draftCur(), ' title="Save it to the library as given and take it off the generator’s tabs"') + B('mt-copy-cur', 'Make a copy', 'cur') + B('mt-ren-cur', 'Rename', 'cur') + (tmOn ? B('tm-share', 'Share with team', 'cur') : '')});
   draftsList().forEach(d => draftCards.push({title:draftTitle(d.config), meta:`${draftCount(d.config)} questions · edited ${ago(d.at)}`, units:draftUnits(d.config).join(', '),
     btns:B('ds-open', 'Open', d.id) + B('mt-copy-d', 'Make a copy', d.id) + B('mt-ren-d', 'Rename', d.id) + B('mt-del-d', 'Remove', d.id)}));
   const dc = draftCards.filter(o => hit(o.title + ' ' + o.units));
@@ -24501,6 +24531,7 @@ Object.assign(ACT, {
   'my-tests':() => myTestsOpen(),
   'mt-new':() => { mtExit(); newTestDialog(); },
   'ds-open':b => { mtExit(); draftOpen(b.dataset.id); },
+  'ds-away':b => { mtExit(); draftPutAway(b.dataset.id); },
   'mt-go':() => { mtExit(); setWs('gen'); },
   'mt-open':async b => { mtExit(); const e = libById(b.dataset.id); if (!e) return; draftStash(); S.meta.draftId = uid(); openFromLibrary(e, 'open'); },
   'mt-copy':b => { const e = libById(b.dataset.id); if (!e) return; mtExit(); libBank(e).forEach(q => { if (!S.bank.some(x => x.id === q.id)) S.bank.push(normalizeQuestion(clone(q))); }); draftCopyOpen(e.config, e.title, false); },
@@ -30278,7 +30309,9 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Put a test away when you’re done', x:'In the test generator, the × on a test’s tab (or Done: put it away in Give this test) saves it to the library as given and takes it off the tabs. Open it again any time from My tests or the Library.'},
   {d:'2026-12-07', t:'Simpler student site setup', x:'Home → Student site now opens with what students see today, what’s coming up, and the class link. Turn a whole unit or one topic on with its switch, tap a topic’s date pill to schedule it, find any topic by name, or open everything your lesson plans say you’ve taught in one click.'},
+  {d:'2026-12-07', t:'Video lab graphs: up to four at once, each with its own settings', x:'Show 1 to 4 graphs (four sit in a 2 × 2 grid). For up-and-down motion the lab picks position, velocity and acceleration in y; for sideways motion, in x. Each graph’s ⚙ sets dots or lines, gridlines or graph paper, axis ranges and a title; ⛶ enlarges one graph. Graph options add smoothing, object colors, and a mass for energy and momentum graphs. Closing now offers Save and close, and marks stay in this browser so the same video picks up where you left off.'},
   {d:'2026-12-07', t:'A full video lab: graphs you can work with, and a fix for wide-lens bend', x:'Games → Video lab. Mark a moving object frame by frame or let Auto-track follow it, with a zoom circle for exact clicks and up to four objects. Graphs have numbered axes and show big or full screen; tap a point to read it, see the slope there, drag across a range for the area under the curve, or fit a line or quadratic. A phone’s ultra wide lens bends straight lines: click along a straight edge and the lab measures the bend and corrects every mark. Students can open it from their study hub too. Try the sample video.'},
   {d:'2026-12-07', t:'Each thing in its place', x:'Home keeps the unit’s extra materials (bell ringer, board problem, homework, study guide) in one More menu beside What do you want to do, shows each test only once in the right column, and shows a backup note only when one is due. Today’s plan has its buttons in its header and its files as chips. In the test generator, class periods get their own row under the toolbar with a Periods menu for building or comparing them. In Lesson plans, each day’s Daily plan is the page icon beside its ⋯ menu.'},
   {d:'2026-12-07', t:'Periods in number order', x:'Class periods are listed by number everywhere (P1, P2, P4 and so on), in the test generator, Compare periods, Build for all periods, grading and class lists, whichever course each one takes.'},
@@ -41877,7 +41910,7 @@ function vgNum(v, d){ if (!isFinite(v)) return '—'; const s = Math.abs(v) >= 1
 function vgSig(v, n = 3){ if (!isFinite(v)) return '—'; if (v === 0) return '0'; const d = Math.max(0, n - 1 - Math.floor(Math.log10(Math.abs(v)))); return vgNum(v, Math.min(d, 6)); }
 function vgNice(range, n){ const raw = Math.max(range, 1e-12) / Math.max(1, n), p = Math.pow(10, Math.floor(Math.log10(raw))), f = raw / p; return (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p; }
 // units of a slope (y per x) and of an area (y times x), written the way students write them
-function vgUnitDiv(yu, xu){ if (!xu) return yu; if (yu === xu) return 'no unit'; const m = {'m|s':'m/s', 'm/s|s':'m/s²', 'm/s²|s':'m/s³', 'px|s':'px/s', 'px/s|s':'px/s²', 'px/s²|s':'px/s³'}; return m[yu + '|' + xu] || `${yu}/${xu}`; }
+function vgUnitDiv(yu, xu){ if (!xu) return yu; if (yu === xu) return 'no unit'; const m = {'m|s':'m/s', 'm/s|s':'m/s²', 'm/s²|s':'m/s³', 'px|s':'px/s', 'px/s|s':'px/s²', 'px/s²|s':'px/s³', 'm/s³|s':'m/s⁴', 'J|s':'W', 'kg·m/s|s':'N'}; return m[yu + '|' + xu] || `${yu}/${xu}`; }
 function vgUnitMul(yu, xu){ const m = {'m/s|s':'m', 'm/s²|s':'m/s', 'px/s|s':'px', 'px/s²|s':'px/s', 'm|s':'m·s', 'px|s':'px·s'}; return m[yu + '|' + xu] || `${yu}·${xu}`; }
 // least squares: 'lin' y = Ax + B, 'prop' y = Ax, 'quad' y = Ax² + Bx + C
 function vgFit(X, Y, type){
@@ -41906,9 +41939,12 @@ function vgArea(X, Y, a, b){
 // slope at point i from a straight-line fit through it and up to 2 neighbors each side (what a ruler laid along the curve gives)
 function vgSlopeAt(X, Y, i){ const lo = Math.max(0, i - 2), hi = Math.min(X.length - 1, i + 2); if (hi - lo < 1) return null; const f = vgFit(X.slice(lo, hi + 1), Y.slice(lo, hi + 1), 'lin'); return f ? f.c[0] : null; }
 
+// a label written with "_" for subscripts ("v_x") as HTML
+const vgH = s => String(s).replace(/_([A-Za-z0-9]+)/g, '<sub>$1</sub>');
+
 class VLGraph {
   constructor(host, o = {}){
-    this.o = o; this.host = host; this.tool = 'examine'; this.fitType = 'quad'; this.sel = null; this.pick = null; this.view = null; this.cursorX = null; this.active = 0; this.big = false;
+    this.o = o; this.host = host; this.tool = 'examine'; this.fitType = 'quad'; this.sel = null; this.pick = null; this.view = null; this.autoView = true; this.cursorX = null; this.active = 0; this.big = false;
     host.classList.add('vg'); host.innerHTML = '<div class="vg-plot"><canvas tabindex="0" role="img"></canvas></div><div class="vg-read" aria-live="polite"></div>';
     this.cv = host.querySelector('canvas'); this.rd = host.querySelector('.vg-read'); this.ptr = new Map();
     this.ro = new ResizeObserver(() => this.draw()); this.ro.observe(host.querySelector('.vg-plot'));
@@ -41923,19 +41959,36 @@ class VLGraph {
       else if (e.key === '+' || e.key === '='){ e.preventDefault(); this.zoom(0.8); } else if (e.key === '-' || e.key === '_'){ e.preventDefault(); this.zoom(1.25); } else if (e.key === '0'){ e.preventDefault(); this.fitAll(); } });
   }
   destroy(){ this.ro.disconnect(); }
-  set(s){ const same = this.s && this.s.key === s.key; this.s = s; if (!same){ this.view = null; this.pick = null; this.sel = null; } else if (this.pick && !(s.series[this.pick.s] && s.series[this.pick.s].xs.length > this.pick.i)) this.pick = null;
+  // s: {key, xl, xu, yl, yu, slopeName, series:[{xs, ys, color, name}], opt:{style, grid, xr, yr, eq, equal}}
+  set(s){ const same = this.s && this.s.key === s.key, rk = JSON.stringify([(s.opt || {}).xr, (s.opt || {}).yr, (s.opt || {}).equal]);
+    this.s = s; if (!same){ this.view = null; this.pick = null; this.sel = null; this.autoView = true; } else if (this.pick && !(s.series[this.pick.s] && s.series[this.pick.s].xs.length > this.pick.i)) this.pick = null;
+    if (rk !== this.rk){ this.rk = rk; this.autoView = true; }
     if (!this.view || this.autoView) this.view = this.dataBox(); this.draw(); }
-  dataBox(){ let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; (this.s ? this.s.series : []).forEach(S => S.xs.forEach((x, i) => { const y = S.ys[i]; if (!isFinite(x) || !isFinite(y)) return; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }));
-    if (!isFinite(x0)) return {x0:0, x1:1, y0:0, y1:1, auto:true};
-    if (this.s && this.s.xl === 't') x0 = Math.min(x0, 0);
+  dataBox(){ let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity; const S = this.s, O = (S && S.opt) || {}, xr = O.xr || {}, yr = O.yr || {};
+    (S ? S.series : []).forEach(T => T.xs.forEach((x, i) => { const y = T.ys[i]; if (!isFinite(x) || !isFinite(y)) return; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }));
+    if (!isFinite(x0)){ x0 = 0; x1 = 1; y0 = 0; y1 = 1; }
+    if (S && S.xl === 't') x0 = Math.min(x0, 0);
+    if (xr.m === 'zero'){ x0 = Math.min(x0, 0); x1 = Math.max(x1, 0); }
+    if (yr.m === 'zero'){ y0 = Math.min(y0, 0); y1 = Math.max(y1, 0); }
     // keep zero in view when the data is near it, so students see where the axis is
-    if (y0 > 0 && y0 < (y1 - y0) * 0.6) y0 = 0; if (y1 < 0 && -y1 < (y1 - y0) * 0.6) y1 = 0;
+    else if (!O.equal){ if (y0 > 0 && y0 < (y1 - y0) * 0.6) y0 = 0; if (y1 < 0 && -y1 < (y1 - y0) * 0.6) y1 = 0; }
     let dx = x1 - x0, dy = y1 - y0; if (dx < 1e-9) dx = Math.abs(x0) || 1; if (dy < 1e-9) dy = Math.abs(y0) || 1;
-    return {x0:x0 - dx * 0.04, x1:x1 + dx * 0.04, y0:y0 - dy * 0.08, y1:y1 + dy * 0.08}; }
-  fitAll(){ this.autoView = true; this.view = this.dataBox(); this.draw(); this.o.onView && this.o.onView(); }
+    // x: a little room at each end; y: out to round numbers (like graph paper), plus room for the dots
+    const V = {x0:x0 - (x0 === 0 && S && S.xl === 't' ? 0 : dx * 0.03), x1:x1 + dx * 0.03};
+    const st = vgNice(dy, 10); let a = Math.floor(y0 / st - 1e-9) * st, b = Math.ceil(y1 / st + 1e-9) * st; if (y0 - a < dy * 0.02 && y0 !== 0) a -= st / 2; if (b - y1 < dy * 0.02 && y1 !== 0) b += st / 2;
+    if (y0 === 0) a = -dy * 0.02; if (y1 === 0) b = dy * 0.02; V.y0 = a; V.y1 = b;
+    if (V.x0 === 0 && S && S.xl === 't') V.x0 = -dx * 0.015;
+    if (xr.m === 'fix' && isFinite(xr.lo) && isFinite(xr.hi) && xr.hi > xr.lo){ V.x0 = xr.lo; V.x1 = xr.hi; }
+    if (yr.m === 'fix' && isFinite(yr.lo) && isFinite(yr.hi) && yr.hi > yr.lo){ V.y0 = yr.lo; V.y1 = yr.hi; }
+    return V; }
+  view0(){ return Object.assign({}, this.view); }
+  told(kind){ if (this.o.onView) this.o.onView(this, kind); }
+  fitAll(quiet){ this.autoView = true; this.view = this.dataBox(); this.draw(); if (!quiet) this.told('fit'); }
   zoom(f, px, py, ax = 'xy'){ const V = this.view, L = this.lay; if (!V || !L) return; this.autoView = false;
     const cx = px == null ? (V.x0 + V.x1) / 2 : this.ix(px), cy = py == null ? (V.y0 + V.y1) / 2 : this.iy(py);
-    if (ax.includes('x')){ V.x0 = cx - (cx - V.x0) * f; V.x1 = cx + (V.x1 - cx) * f; } if (ax.includes('y')){ V.y0 = cy - (cy - V.y0) * f; V.y1 = cy + (V.y1 - cy) * f; } this.draw(); }
+    if (ax.includes('x')){ V.x0 = cx - (cx - V.x0) * f; V.x1 = cx + (V.x1 - cx) * f; } if (ax.includes('y')){ V.y0 = cy - (cy - V.y0) * f; V.y1 = cy + (V.y1 - cy) * f; } this.draw(); this.told('view'); }
+  // another graph's time axis (linked graphs)
+  setX(x0, x1){ if (!this.view) return; this.autoView = false; this.view.x0 = x0; this.view.x1 = x1; this.draw(); }
   // screen <-> data
   sx(x){ const L = this.lay, V = this.view; return L.l + (x - V.x0) / (V.x1 - V.x0) * (L.r - L.l); }
   sy(y){ const L = this.lay, V = this.view; return L.b - (y - V.y0) / (V.y1 - V.y0) * (L.b - L.t); }
@@ -41946,101 +41999,150 @@ class VLGraph {
   setPick(s, i, tell){ this.pick = {s, i}; this.draw(); if (tell && this.o.onPick) this.o.onPick(s, i); }
   pos(e){ const r = this.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
   down(e){ if (!this.lay) return; this.cv.setPointerCapture(e.pointerId); const p = this.pos(e); this.ptr.set(e.pointerId, p);
-    if (this.ptr.size === 2){ const [a, b] = [...this.ptr.values()]; this.pinch = {d:Math.hypot(a[0] - b[0], a[1] - b[1]), v:Object.assign({}, this.view), m:[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]}; this.drag = null; return; }
-    this.drag = {p0:p, v:Object.assign({}, this.view), moved:false, sel:this.tool === 'area' || this.tool === 'fit'}; }
+    if (this.ptr.size === 2){ const [a, b] = [...this.ptr.values()]; this.pinch = {d:Math.hypot(a[0] - b[0], a[1] - b[1]), v:this.view0(), m:[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]}; this.drag = null; return; }
+    this.drag = {p0:p, v:this.view0(), moved:false, sel:this.tool === 'area' || this.tool === 'fit'}; }
   move(e){ const p = this.pos(e);
     if (this.ptr.has(e.pointerId)) this.ptr.set(e.pointerId, p);
     if (this.pinch && this.ptr.size === 2){ const [a, b] = [...this.ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), f = this.pinch.d / Math.max(d, 1), V0 = this.pinch.v, m = this.pinch.m;
-      this.view = Object.assign({}, V0); const cx = this.ix(m[0]), cy = this.iy(m[1]); this.view = {x0:cx - (cx - V0.x0) * f, x1:cx + (V0.x1 - cx) * f, y0:cy - (cy - V0.y0) * f, y1:cy + (V0.y1 - cy) * f}; this.autoView = false; this.draw(); return; }
+      this.view = Object.assign({}, V0); const cx = this.ix(m[0]), cy = this.iy(m[1]); this.view = {x0:cx - (cx - V0.x0) * f, x1:cx + (V0.x1 - cx) * f, y0:cy - (cy - V0.y0) * f, y1:cy + (V0.y1 - cy) * f}; this.autoView = false; this.draw(); this.told('view'); return; }
     const D = this.drag;
     if (D){ const dx = p[0] - D.p0[0], dy = p[1] - D.p0[1]; if (Math.hypot(dx, dy) > 4) D.moved = true; if (!D.moved) return;
       if (D.sel){ const a = this.ix(D.p0[0]), b = this.ix(p[0]); this.sel = {a:Math.min(a, b), b:Math.max(a, b)}; this.draw(); return; }
-      const V = D.v, L = this.lay, kx = (V.x1 - V.x0) / (L.r - L.l), ky = (V.y1 - V.y0) / (L.b - L.t); this.view = {x0:V.x0 - dx * kx, x1:V.x1 - dx * kx, y0:V.y0 + dy * ky, y1:V.y1 + dy * ky}; this.autoView = false; this.draw(); return; }
+      const V = D.v, L = this.lay, kx = (V.x1 - V.x0) / (L.r - L.l), ky = (V.y1 - V.y0) / (L.b - L.t); this.view = {x0:V.x0 - dx * kx, x1:V.x1 - dx * kx, y0:V.y0 + dy * ky, y1:V.y1 + dy * ky}; this.autoView = false; this.draw(); this.told('view'); return; }
     if (e.pointerType === 'mouse'){ this.hov = this.tool === 'slope' ? this.nearestX(p[0], this.active) : (() => { const n = this.nearest(p[0], p[1]); return n && n.d < 40 ? n : null; })(); this.draw(); }
   }
   up(e){ const D = this.drag, p = this.pos(e); this.ptr.delete(e.pointerId); if (this.ptr.size < 2) this.pinch = null; if (!D) return; this.drag = null;
-    if (D.moved){ if (D.sel) this.o.onView && this.o.onView(); return; }
+    if (D.moved){ if (D.sel) this.told('sel'); return; }
     // a tap: pick the nearest point (slope: the nearest in time on the active object); in area/fit a tap on empty space clears the range
     const n = this.tool === 'slope' ? this.nearestX(p[0], this.active) : this.nearest(p[0], p[1]);
     if (n && (this.tool === 'slope' || n.d < 40)){ if (this.tool !== 'slope') this.active = n.s; this.setPick(n.s, n.i, true); }
-    else if (D.sel){ this.sel = null; this.draw(); this.o.onView && this.o.onView(); }
+    else if (D.sel){ this.sel = null; this.draw(); this.told('sel'); }
   }
   colors(){ const cs = getComputedStyle(this.host); const g = (n, d) => (cs.getPropertyValue(n) || '').trim() || d; return {ink:g('--ink', '#10131a'), mut:g('--muted', '#5b6474'), line:g('--line', '#dde2ea'), bg:g('--panel', '#fff'), acc:g('--brand', '#1f4fd8')}; }
+  font(w, z){ return `${w} ${z}px Inter, system-ui, -apple-system, "Segoe UI", sans-serif`; }
+  // text where "_x" is a subscript ("v_x"); returns the width. measure: only measure.
+  tx(c, s, x, y, al = 'left', measure){
+    const f0 = c.font, m = /(\d+(?:\.\d+)?)px/.exec(f0), z = m ? +m[1] : 12, fsub = f0.replace(/(\d+(?:\.\d+)?)px/, (z * 0.74).toFixed(1) + 'px');
+    const segs = String(s).split(/(_[A-Za-z0-9]+)/).filter(Boolean).map(p => p[0] === '_' && p.length > 1 ? {t:p.slice(1), sub:true} : {t:p, sub:false});
+    let w = 0; segs.forEach(g => { c.font = g.sub ? fsub : f0; g.w = c.measureText(g.t).width; w += g.w; }); c.font = f0; if (measure) return w;
+    let X = al === 'center' ? x - w / 2 : al === 'right' ? x - w : x; const ta = c.textAlign; c.textAlign = 'left';
+    segs.forEach(g => { c.font = g.sub ? fsub : f0; c.fillText(g.t, X, y + (g.sub ? z * 0.3 : 0)); X += g.w; }); c.font = f0; c.textAlign = ta; return w; }
+  rr(c, x, y, w, h, r){ c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
+  // a label card in the plot corner with the fewest points under it (the fit equation, the slope, the area)
+  card(c, C, lines, fs){
+    const L = this.lay, pad = 8, lh = fs + 7; c.textBaseline = 'middle';
+    const ws = lines.map((t, k) => { c.font = this.font(k ? 500 : 650, k ? fs - 1 : fs); return this.tx(c, t, 0, 0, 'left', true); }), w = Math.max(...ws) + pad * 2, h = lines.length * lh + pad;
+    if (w > L.r - L.l - 8) return;
+    const spots = [[L.l + 8, L.t + 6], [L.r - w - 8, L.t + 6], [L.l + 8, L.b - h - 6], [L.r - w - 8, L.b - h - 6]];
+    const under = ([x, y]) => { let n = 0; (this.s ? this.s.series : []).forEach(S => S.xs.forEach((xx, i) => { const X = this.sx(xx), Y = this.sy(S.ys[i]); if (X > x - 6 && X < x + w + 6 && Y > y - 6 && Y < y + h + 6) n++; })); return n; };
+    let best = spots[0], bn = under(best); spots.slice(1).forEach(s => { const n = under(s); if (n < bn){ best = s; bn = n; } });
+    const [x, y] = best; c.save(); c.shadowColor = 'rgba(15,23,42,.12)'; c.shadowBlur = 10; c.shadowOffsetY = 2; c.fillStyle = C.bg; this.rr(c, x, y, w, h, 8); c.fill(); c.restore();
+    c.strokeStyle = C.line; c.lineWidth = 1; this.rr(c, x + 0.5, y + 0.5, w - 1, h - 1, 8); c.stroke();
+    lines.forEach((t, k) => { c.font = this.font(k ? 500 : 650, k ? fs - 1 : fs); c.fillStyle = k ? C.mut : C.ink; this.tx(c, t, x + pad, y + pad / 2 + lh * k + lh / 2, 'left'); });
+  }
   draw(){
     const cv = this.cv, box = cv.parentElement, W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
     const dpr = window.devicePixelRatio || 1; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    const C = this.colors(), fs = this.big ? 15 : 12.5, S = this.s; c.font = `${fs}px Inter, system-ui, sans-serif`;
+    const C = this.colors(), fs = this.big ? 14 : 12, S = this.s, O = (S && S.opt) || {}, F = w => this.font(w, fs); c.font = F(400);
     if (!S || !this.view){ this.rd.textContent = ''; return; }
     if (this.emptyMsg){ c.fillStyle = C.mut; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(this.emptyMsg, W / 2, H / 2); this.rd.textContent = ''; this.lay = null; return; }
-    if (!this.view.x1 || this.view.x1 === this.view.x0) this.view = this.dataBox();
-    const V = this.view;
-    // y tick labels set the left margin
-    const yStepN = Math.max(2, Math.round(H / 56)), ys = vgNice(V.y1 - V.y0, yStepN), yd = Math.max(0, -Math.floor(Math.log10(ys) + 1e-9));
-    const yt = []; for (let v = Math.ceil(V.y0 / ys) * ys; v <= V.y1 + ys * 1e-6; v += ys) yt.push(Math.abs(v) < ys * 1e-6 ? 0 : v);
-    const ylw = Math.max(...yt.map(v => c.measureText(vgNum(v, yd)).width), 10);
-    this.lay = {l:Math.round(ylw + fs * 2.6), r:W - 12, t:fs + 10, b:H - fs * 2.9};
-    const L = this.lay; if (L.r - L.l < 40 || L.b - L.t < 30) return;
-    const xs = vgNice(V.x1 - V.x0, Math.max(2, Math.round((L.r - L.l) / 84))), xd = Math.max(0, -Math.floor(Math.log10(xs) + 1e-9));
-    // grid
-    c.lineWidth = 1; c.strokeStyle = C.line; c.beginPath();
-    for (let v = Math.ceil(V.x0 / xs) * xs; v <= V.x1 + xs * 1e-6; v += xs){ const x = Math.round(this.sx(v)) + 0.5; c.moveTo(x, L.t); c.lineTo(x, L.b); }
-    yt.forEach(v => { const y = Math.round(this.sy(v)) + 0.5; c.moveTo(L.l, y); c.lineTo(L.r, y); }); c.stroke();
-    // zero lines and the frame
-    c.strokeStyle = C.mut; c.lineWidth = 1.2; c.beginPath(); if (V.y0 < 0 && V.y1 > 0){ const y = Math.round(this.sy(0)) + 0.5; c.moveTo(L.l, y); c.lineTo(L.r, y); } if (V.x0 < 0 && V.x1 > 0){ const x = Math.round(this.sx(0)) + 0.5; c.moveTo(x, L.t); c.lineTo(x, L.b); } c.stroke();
-    c.strokeStyle = C.line; c.strokeRect(L.l + 0.5, L.t + 0.5, L.r - L.l - 1, L.b - L.t - 1);
-    // numbers
-    c.fillStyle = C.mut; c.textBaseline = 'middle'; c.textAlign = 'right'; yt.forEach(v => c.fillText(vgNum(v, yd), L.l - 6, this.sy(v)));
-    c.textAlign = 'center'; c.textBaseline = 'top'; for (let v = Math.ceil(V.x0 / xs) * xs; v <= V.x1 + xs * 1e-6; v += xs){ const x = this.sx(v); if (x > L.l - 2 && x < L.r + 2) c.fillText(vgNum(Math.abs(v) < xs * 1e-6 ? 0 : v, xd), x, L.b + 5); }
-    // axis titles
-    c.fillStyle = C.ink; c.font = `600 ${fs}px Inter, system-ui, sans-serif`; c.textBaseline = 'bottom'; c.textAlign = 'center'; c.fillText(`${S.xl} (${S.xu})`, (L.l + L.r) / 2, H - 2);
-    c.save(); c.translate(fs * 0.2, (L.t + L.b) / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'top'; c.fillText(`${S.yl} (${S.yu})`, 0, 0); c.restore(); c.font = `${fs}px Inter, system-ui, sans-serif`;
-    c.save(); c.beginPath(); c.rect(L.l, L.t, L.r - L.l, L.b - L.t); c.clip();
+    if (!(this.view.x1 > this.view.x0) || !(this.view.y1 > this.view.y0)) this.view = this.dataBox();
+    const yTicks = V => { const n = Math.max(2, Math.round((H - 60) / (this.big ? 58 : 46))), st = vgNice(V.y1 - V.y0, n), d = Math.max(0, -Math.floor(Math.log10(st) + 1e-9)), t = [];
+      for (let v = Math.ceil(V.y0 / st - 1e-9) * st; v <= V.y1 + st * 1e-6; v += st) t.push(Math.abs(v) < st * 1e-6 ? 0 : v); return {st, d, t}; };
+    const lay = Y => { const lw = Math.max(...Y.t.map(v => c.measureText(vgNum(v, Y.d)).width), 14); return {l:Math.round(lw + 18), r:W - 16, t:Math.round(fs * 2.4 + 6), b:Math.round(H - fs * 2.9 - 6)}; };
+    let Y = yTicks(this.view); this.lay = lay(Y); let L = this.lay; if (L.r - L.l < 40 || L.b - L.t < 30) return;
+    // same scale on both axes (the path of the object keeps its true shape)
+    if (O.equal && this.autoView){ const V = this.view, kx = (V.x1 - V.x0) / (L.r - L.l), ky = (V.y1 - V.y0) / (L.b - L.t);
+      if (kx > ky){ const m = (V.y0 + V.y1) / 2, h = kx * (L.b - L.t) / 2; V.y0 = m - h; V.y1 = m + h; } else { const m = (V.x0 + V.x1) / 2, h = ky * (L.r - L.l) / 2; V.x0 = m - h; V.x1 = m + h; }
+      Y = yTicks(V); this.lay = lay(Y); L = this.lay; }
+    const V = this.view, xst = vgNice(V.x1 - V.x0, Math.max(2, Math.round((L.r - L.l) / (this.big ? 96 : 80)))), xd = Math.max(0, -Math.floor(Math.log10(xst) + 1e-9));
+    const xt = []; for (let v = Math.ceil(V.x0 / xst - 1e-9) * xst; v <= V.x1 + xst * 1e-6; v += xst) xt.push(Math.abs(v) < xst * 1e-6 ? 0 : v);
+    const grid = O.grid || 'major';
+    // fine grid: 5 (or 4) small squares in each big one, like graph paper
+    if (grid === 'fine'){ const sub = st => st / (Math.round(st / Math.pow(10, Math.floor(Math.log10(st) + 1e-9))) === 2 ? 4 : 5);
+      c.strokeStyle = C.line; c.globalAlpha = 0.45; c.lineWidth = 1; c.beginPath(); const xs2 = sub(xst), ys2 = sub(Y.st);
+      for (let v = Math.ceil(V.x0 / xs2) * xs2; v <= V.x1; v += xs2){ const x = Math.round(this.sx(v)) + 0.5; c.moveTo(x, L.t); c.lineTo(x, L.b); }
+      for (let v = Math.ceil(V.y0 / ys2) * ys2; v <= V.y1; v += ys2){ const y = Math.round(this.sy(v)) + 0.5; c.moveTo(L.l, y); c.lineTo(L.r, y); } c.stroke(); c.globalAlpha = 1; }
+    if (grid !== 'none'){ c.strokeStyle = C.line; c.lineWidth = 1; c.beginPath();
+      xt.forEach(v => { const x = Math.round(this.sx(v)) + 0.5; if (x > L.l + 1) { c.moveTo(x, L.t); c.lineTo(x, L.b); } });
+      Y.t.forEach(v => { const y = Math.round(this.sy(v)) + 0.5; if (y < L.b - 1){ c.moveTo(L.l, y); c.lineTo(L.r, y); } }); c.stroke(); }
+    // axes: left and bottom, plus a zero line where zero is inside the graph
+    c.strokeStyle = C.mut; c.globalAlpha = 0.55; c.lineWidth = 1; c.beginPath(); c.moveTo(L.l + 0.5, L.t); c.lineTo(L.l + 0.5, L.b + 0.5); c.lineTo(L.r, L.b + 0.5);
+    xt.forEach(v => { const x = Math.round(this.sx(v)) + 0.5; if (x >= L.l && x <= L.r){ c.moveTo(x, L.b); c.lineTo(x, L.b + 4); } }); Y.t.forEach(v => { const y = Math.round(this.sy(v)) + 0.5; if (y >= L.t && y <= L.b){ c.moveTo(L.l - 4, y); c.lineTo(L.l, y); } }); c.stroke();
+    c.globalAlpha = 0.8; c.lineWidth = 1.25; c.beginPath(); if (V.y0 < 0 && V.y1 > 0){ const y = Math.round(this.sy(0)) + 0.5; c.moveTo(L.l, y); c.lineTo(L.r, y); } if (V.x0 < 0 && V.x1 > 0 && S.xl !== 't'){ const x = Math.round(this.sx(0)) + 0.5; c.moveTo(x, L.t); c.lineTo(x, L.b); } c.stroke(); c.globalAlpha = 1;
+    // numbers on the axes
+    c.font = F(400); c.fillStyle = C.mut; c.textBaseline = 'middle'; c.textAlign = 'right'; Y.t.forEach(v => { const y = this.sy(v); if (y >= L.t - 1 && y <= L.b + 1) c.fillText(vgNum(v, Y.d), L.l - 8, y); });
+    c.textAlign = 'center'; c.textBaseline = 'top'; xt.forEach(v => { const x = this.sx(v); if (x > L.l - 2 && x < L.r + 2) c.fillText(vgNum(v, xd), x, L.b + 8); });
+    // axis titles: the vertical one sits above its axis, reading across; the horizontal one under its numbers
+    c.font = F(600); c.fillStyle = C.ink; c.textBaseline = 'middle'; const yT = `${S.yl} (${S.yu})`; this.tx(c, yT, 6, fs * 0.9 + 2, 'left');
+    c.textBaseline = 'alphabetic'; this.tx(c, `${S.xl} (${S.xu})`, (L.l + L.r) / 2, H - 6, 'center');
+    // legend, top right, when there is more than one object
+    if (S.series.length > 1){ c.font = F(500); let x = W - 10; c.textBaseline = 'middle'; const y = fs * 0.9 + 2;
+      [...S.series].reverse().forEach(s => { const t = s.name || ''; const w = c.measureText(t).width; c.fillStyle = C.ink; c.textAlign = 'right'; c.fillText(t, x, y); x -= w + 7; c.fillStyle = s.color; c.beginPath(); c.arc(x - 4, y, 4.5, 0, 7); c.fill(); x -= 22; }); }
+    c.font = F(400);
+    c.save(); c.beginPath(); c.rect(L.l + 1, L.t - 6, L.r - L.l + 6, L.b - L.t + 6); c.clip();
     const A = S.series[this.active] || S.series[0];
-    // selected range
-    if (this.sel && (this.tool === 'area' || this.tool === 'fit')){ c.fillStyle = 'rgba(120,130,150,.12)'; c.fillRect(this.sx(this.sel.a), L.t, this.sx(this.sel.b) - this.sx(this.sel.a), L.b - L.t); }
-    let info = '';
+    // the selected range
+    if (this.sel && (this.tool === 'area' || this.tool === 'fit')){ const a = this.sx(this.sel.a), b = this.sx(this.sel.b); c.fillStyle = C.mut; c.globalAlpha = 0.09; c.fillRect(a, L.t, b - a, L.b - L.t); c.globalAlpha = 0.6; c.strokeStyle = C.mut; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(Math.round(a) + 0.5, L.t); c.lineTo(Math.round(a) + 0.5, L.b); c.moveTo(Math.round(b) + 0.5, L.t); c.lineTo(Math.round(b) + 0.5, L.b); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+    let info = '', card = null;
     if (this.tool === 'area' && this.sel && A){ const r = vgArea(A.xs, A.ys, this.sel.a, this.sel.b);
-      if (r){ c.beginPath(); c.moveTo(this.sx(r.a), this.sy(0)); r.P.forEach(p => c.lineTo(this.sx(p[0]), this.sy(p[1]))); c.lineTo(this.sx(r.b), this.sy(0)); c.closePath(); c.fillStyle = this.alpha(A.color, 0.22); c.fill();
-        info = `<b>Area</b> from ${S.xl} = ${vgSig(r.a)} to ${vgSig(r.b)} ${S.xu}: <b>${vgSig(r.area)} ${vgUnitMul(S.yu, S.xu)}</b> <span class="vg-sm">(below the axis counts as negative)</span>`; } }
+      if (r){ c.beginPath(); c.moveTo(this.sx(r.a), this.sy(0)); r.P.forEach(p => c.lineTo(this.sx(p[0]), this.sy(p[1]))); c.lineTo(this.sx(r.b), this.sy(0)); c.closePath(); c.fillStyle = this.alpha(A.color, 0.2); c.fill();
+        const u = vgUnitMul(S.yu, S.xu); card = [`Area = ${vgSig(r.area)} ${u}`, `${S.xl} from ${vgSig(r.a)} to ${vgSig(r.b)} ${S.xu}`];
+        info = `<div class="vg-r1">Area = ${vgSig(r.area)} ${u}</div><div class="vg-r2"><span class="vg-chip">${vgH(S.xl)} from ${vgSig(r.a)} to ${vgSig(r.b)} ${S.xu}</span><span class="vg-chip">${A.xs.filter(x => x >= r.a && x <= r.b).length} points</span><span class="vg-sm vg-co">Below the axis counts as negative.</span></div>`; } }
     // the video's current time
-    if (this.cursorX != null && S.xl === 't'){ const x = this.sx(this.cursorX); c.strokeStyle = C.acc; c.globalAlpha = 0.5; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(x, L.t); c.lineTo(x, L.b); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
-    // data: a light line through the points, then the points
-    S.series.forEach((s, k) => { c.strokeStyle = this.alpha(s.color, k === this.active ? 0.45 : 0.25); c.lineWidth = 1.4; c.beginPath(); let on = false; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y)){ on = false; return; } const X = this.sx(x), Y = this.sy(y); on ? c.lineTo(X, Y) : c.moveTo(X, Y); on = true; }); c.stroke();
-      const r = this.big ? 4.2 : 3.4; c.fillStyle = s.color; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y)) return; c.beginPath(); c.arc(this.sx(x), this.sy(y), r, 0, 7); c.fill(); }); });
+    if (this.cursorX != null && S.xl === 't'){ const x = Math.round(this.sx(this.cursorX)) + 0.5; c.strokeStyle = C.acc; c.globalAlpha = 0.55; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, L.t); c.lineTo(x, L.b); c.stroke(); c.globalAlpha = 1; }
+    // hover guide (time graphs)
+    if (this.hov && S.series[this.hov.s] && this.tool !== 'slope'){ const s = S.series[this.hov.s], X = Math.round(this.sx(s.xs[this.hov.i])) + 0.5, Yp = Math.round(this.sy(s.ys[this.hov.i])) + 0.5; c.strokeStyle = C.mut; c.globalAlpha = 0.45; c.lineWidth = 1; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(X, L.t); c.lineTo(X, L.b); c.moveTo(L.l, Yp); c.lineTo(L.r, Yp); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
+    // data: lines, then dots with a ring of the background so they stay apart
+    const style = O.style || 'both', many = S.series.reduce((a, s) => a + s.xs.length, 0) > 160, r = (this.big ? 4.6 : 4) * (many && style === 'both' ? 0.8 : 1);
+    S.series.forEach(s => {
+      if (style !== 'dots'){ c.strokeStyle = s.color; c.globalAlpha = style === 'both' ? 0.55 : 1; c.lineWidth = style === 'both' ? 1.5 : 2.25; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); let on = false; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y)){ on = false; return; } const X = this.sx(x), Yp = this.sy(y); on ? c.lineTo(X, Yp) : c.moveTo(X, Yp); on = true; }); c.stroke(); c.globalAlpha = 1; }
+      if (style !== 'line'){ c.lineWidth = 1.5; c.strokeStyle = C.bg; c.fillStyle = s.color; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y)) return; c.beginPath(); c.arc(this.sx(x), this.sy(y), r, 0, 7); c.fill(); c.stroke(); }); } });
     // fit
     if (this.tool === 'fit' && A){ const ix = A.xs.map((x, i) => i).filter(i => isFinite(A.ys[i]) && (!this.sel || (A.xs[i] >= this.sel.a && A.xs[i] <= this.sel.b)));
-      const F = vgFit(ix.map(i => A.xs[i]), ix.map(i => A.ys[i]), this.fitType); this.lastFit = F;
-      if (F){ const a = this.sel ? this.sel.a : V.x0, b = this.sel ? this.sel.b : V.x1; c.strokeStyle = '#e8590c'; c.lineWidth = 2; c.setLineDash([6, 4]); c.beginPath(); for (let k = 0; k <= 80; k++){ const x = a + (b - a) * k / 80, X = this.sx(x), Y = this.sy(F.f(x)); k ? c.lineTo(X, Y) : c.moveTo(X, Y); } c.stroke(); c.setLineDash([]);
-        info = this.fitText(F, S); } else info = `Pick at least ${this.fitType === 'quad' ? 3 : 2} points for a fit.`; }
+      const Fi = vgFit(ix.map(i => A.xs[i]), ix.map(i => A.ys[i]), this.fitType); this.lastFit = Fi;
+      if (Fi){ const a = this.sel ? this.sel.a : V.x0, b = this.sel ? this.sel.b : V.x1; c.strokeStyle = C.ink; c.globalAlpha = 0.85; c.lineWidth = 2; c.setLineDash([7, 5]); c.beginPath(); for (let k = 0; k <= 120; k++){ const x = a + (b - a) * k / 120, X = this.sx(x), Yp = this.sy(Fi.f(x)); k ? c.lineTo(X, Yp) : c.moveTo(X, Yp); } c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+        const T = this.fitText(Fi, S); info = T.html; card = T.card; } else info = `<div class="vg-r2"><span class="vg-sm">Pick at least ${this.fitType === 'quad' ? 3 : 2} points for a fit.</span></div>`; }
     // slope (tangent) at the picked or hovered point
     const P = (this.tool === 'slope' && this.hov) || this.pick;
     if (this.tool === 'slope' && P && S.series[P.s]){ const s = S.series[P.s], m = vgSlopeAt(s.xs, s.ys, P.i);
-      if (m != null){ const x = s.xs[P.i], y = s.ys[P.i], w = (V.x1 - V.x0) * 0.18; c.strokeStyle = '#e8590c'; c.lineWidth = 2; c.beginPath(); c.moveTo(this.sx(x - w), this.sy(y - m * w)); c.lineTo(this.sx(x + w), this.sy(y + m * w)); c.stroke();
-        info = `<b>Slope</b> at ${S.xl} = ${vgSig(x)} ${S.xu}: <b>${vgSig(m)} ${vgUnitDiv(S.yu, S.xu)}</b>${S.slopeName ? ` <span class="vg-sm">(the ${S.slopeName})</span>` : ''}`; } }
+      if (m != null){ const x = s.xs[P.i], y = s.ys[P.i], w = (V.x1 - V.x0) * 0.18; c.strokeStyle = C.ink; c.lineWidth = 2; c.beginPath(); c.moveTo(this.sx(x - w), this.sy(y - m * w)); c.lineTo(this.sx(x + w), this.sy(y + m * w)); c.stroke();
+        const u = vgUnitDiv(S.yu, S.xu); card = [`Slope = ${vgSig(m)} ${u}`, `at ${S.xl} = ${vgSig(x)} ${S.xu}`];
+        info = `<div class="vg-r1">Slope = ${vgSig(m)} ${u}</div><div class="vg-r2"><span class="vg-chip">at ${vgH(S.xl)} = ${vgSig(x)} ${S.xu}</span>${S.slopeName ? `<span class="vg-chip vg-key">${S.slopeName} = ${vgSig(m)} ${u}</span>` : ''}<span class="vg-sm vg-co">From a line through the point and two on each side.</span></div>`; } }
     // picked / hovered point
-    [this.hov, this.pick].forEach((p, k) => { if (!p || !S.series[p.s]) return; const s = S.series[p.s], X = this.sx(s.xs[p.i]), Y = this.sy(s.ys[p.i]); c.strokeStyle = s.color; c.lineWidth = 2; c.fillStyle = C.bg; c.beginPath(); c.arc(X, Y, k ? 7 : 6, 0, 7); c.fill(); c.stroke(); c.fillStyle = s.color; c.beginPath(); c.arc(X, Y, 3, 0, 7); c.fill(); });
+    [this.pick, this.hov].forEach(p => { if (!p || !S.series[p.s]) return; const s = S.series[p.s], X = this.sx(s.xs[p.i]), Yp = this.sy(s.ys[p.i]); c.fillStyle = C.bg; c.beginPath(); c.arc(X, Yp, r + 4, 0, 7); c.fill(); c.strokeStyle = s.color; c.lineWidth = 2.5; c.beginPath(); c.arc(X, Yp, r + 3, 0, 7); c.stroke(); c.fillStyle = s.color; c.beginPath(); c.arc(X, Yp, r - 0.5, 0, 7); c.fill(); });
     c.restore();
-    // the value label beside the picked (or hovered) point
+    // results go on the graph when there is room for them (and so into its picture); the line under the graph then skips the repeat
+    const onG = card && O.eq !== false && L.r - L.l >= 340 && L.b - L.t >= 160; if (onG){ this.card(c, C, card, fs); info = info.replace(/<div class="vg-r1">[\s\S]*?<\/div>/, ''); }
+    // the value card beside the hovered (or picked) point
     const Q = this.hov || this.pick;
-    if (Q && S.series[Q.s] && this.tool !== 'slope'){ const s = S.series[Q.s], x = s.xs[Q.i], y = s.ys[Q.i], X = this.sx(x), Y = this.sy(y);
-      if (X >= L.l && X <= L.r && Y >= L.t && Y <= L.b){ const t = `${S.xl} = ${vgSig(x)} ${S.xu}, ${S.yl} = ${vgSig(y)} ${S.yu}`; c.font = `600 ${fs}px Inter, system-ui, sans-serif`; const w = c.measureText(t).width + 14, h = fs + 12;
-        let bx = X + 12, by = Y - h - 8; if (bx + w > L.r) bx = X - w - 12; if (by < L.t) by = Y + 10;
-        c.fillStyle = C.bg; c.strokeStyle = C.line; c.beginPath(); c.roundRect ? c.roundRect(bx, by, w, h, 7) : c.rect(bx, by, w, h); c.fill(); c.stroke(); c.fillStyle = C.ink; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(t, bx + 7, by + h / 2); }
-      if (!info && this.tool === 'examine') info = `${s.name ? `<span class="vg-dot" style="background:${s.color}"></span>${s.name}: ` : ''}${S.xl} = <b>${vgSig(x)} ${S.xu}</b>, ${S.yl} = <b>${vgSig(y)} ${S.yu}</b>`; }
-    if (!info) info = {examine:'Tap a point to read it. Drag to move the graph; scroll or pinch to zoom.', slope:'Point at the graph to see the slope there. Tap to keep it.', area:'Drag across the graph to pick a range.', fit:''}[this.tool] || '';
-    this.rd.innerHTML = info;
-    this.cv.setAttribute('aria-label', `Graph of ${S.yl} against ${S.xl}`);
+    if (Q && S.series[Q.s] && this.tool !== 'slope'){ const s = S.series[Q.s], x = s.xs[Q.i], y = s.ys[Q.i], X = this.sx(x), Yp = this.sy(y);
+      if (X >= L.l && X <= L.r && Yp >= L.t && Yp <= L.b){ const rows = [[S.xl, `${vgSig(x)} ${S.xu}`], [S.yl, `${vgSig(y)} ${S.yu}`]]; c.textBaseline = 'middle';
+        c.font = F(500); const lw = Math.max(...rows.map(q => this.tx(c, q[0], 0, 0, 'left', true))); c.font = F(650); const vw = Math.max(...rows.map(q => c.measureText(q[1]).width));
+        const head = s.name || '', hw = head ? (c.font = F(600), c.measureText(head).width + 16) : 0, w = Math.max(lw + vw + 30, hw + 16), lh = fs + 7, h = (rows.length + (head ? 1 : 0)) * lh + 10;
+        let bx = X + 14, by = Yp - h - 10; if (bx + w > W - 4) bx = X - w - 14; if (by < 4) by = Yp + 14; if (by + h > H - 4) by = H - h - 4;
+        c.save(); c.shadowColor = 'rgba(15,23,42,.16)'; c.shadowBlur = 12; c.shadowOffsetY = 3; c.fillStyle = C.bg; this.rr(c, bx, by, w, h, 8); c.fill(); c.restore(); c.strokeStyle = C.line; c.lineWidth = 1; this.rr(c, bx + 0.5, by + 0.5, w - 1, h - 1, 8); c.stroke();
+        let yy = by + 5 + lh / 2; if (head){ c.fillStyle = s.color; c.beginPath(); c.arc(bx + 12, yy, 4.5, 0, 7); c.fill(); c.font = F(600); c.fillStyle = C.ink; c.textAlign = 'left'; c.fillText(head, bx + 22, yy); yy += lh; }
+        rows.forEach(q => { c.font = F(500); c.fillStyle = C.mut; this.tx(c, q[0], bx + 10, yy, 'left'); c.font = F(650); c.fillStyle = C.ink; c.textAlign = 'right'; c.fillText(q[1], bx + w - 10, yy); c.textAlign = 'left'; yy += lh; }); }
+      if (!info && this.tool === 'examine'){ const Pk = this.pick && S.series[this.pick.s] ? this.pick : Q, sp = S.series[Pk.s]; info = `<div class="vg-r1">${sp.name ? `<span class="vg-dot" style="background:${sp.color}"></span>${sp.name}: ` : ''}${vgH(S.xl)} = ${vgSig(sp.xs[Pk.i])} ${S.xu}, ${vgH(S.yl)} = ${vgSig(sp.ys[Pk.i])} ${S.yu}</div>`; } }
+    if (!info && this.hint !== false) info = `<div class="vg-r2"><span class="vg-sm vg-co">${{examine:'Tap a point to read it. Drag to move the graph; scroll or pinch to zoom.', slope:'Point at the graph to see the slope there. Tap to keep it.', area:'Drag across the graph to pick a range.', fit:''}[this.tool] || ''}</span></div>`;
+    if (this.rd.innerHTML !== info) this.rd.innerHTML = info;
+    this.cv.setAttribute('aria-label', `Graph of ${S.yl.replace('_', '')} against ${S.xl}`);
   }
   fitText(F, S){ const xu = S.xu, yu = S.yu, x = S.xl, y = S.yl, A = F.c[0];
     const term = (v, s) => (v < 0 ? ` ${VG_MINUS} ` : ' + ') + vgSig(Math.abs(v)) + s;
     const eq = F.type === 'prop' ? `${y} = ${vgSig(A)}${x}` : F.type === 'lin' ? `${y} = ${vgSig(A)}${x}${term(F.c[1], '')}` : `${y} = ${vgSig(A)}${x}²${term(F.c[1], x)}${term(F.c[2], '')}`;
     const u2 = yu === xu ? `1/${xu}` : vgUnitDiv(vgUnitDiv(yu, xu), xu), u1 = vgUnitDiv(yu, xu);
-    const co = F.type === 'quad' ? `A = ${vgSig(A)} ${u2}, B = ${vgSig(F.c[1])} ${u1}, C = ${vgSig(F.c[2])} ${yu}` : F.type === 'lin' ? `slope = ${vgSig(A)} ${u1}, intercept = ${vgSig(F.c[1])} ${yu}` : `slope = ${vgSig(A)} ${u1}`;
-    const phys = S.xl === 't' && F.type === 'quad' && /^(x|y)$/.test(S.key) ? ` · acceleration = 2A = <b>${vgSig(2 * A)} ${u2}</b>` : S.xl === 't' && F.type !== 'quad' && S.slopeName ? ` · ${S.slopeName} = <b>${vgSig(A)} ${u1}</b>` : '';
-    return `<b>${eq}</b> <span class="vg-sm">${co} · r² = ${F.r2.toFixed(4)} · ${F.n} points${this.sel ? ' in the range' : ''}</span>${phys}`; }
+    const co = F.type === 'quad' ? [`A = ${vgSig(A)} ${u2}`, `B = ${vgSig(F.c[1])} ${u1}`, `C = ${vgSig(F.c[2])} ${yu}`] : F.type === 'lin' ? [`slope = ${vgSig(A)} ${u1}`, `intercept = ${vgSig(F.c[1])} ${yu}`] : [`slope = ${vgSig(A)} ${u1}`];
+    const phys = S.xl === 't' && F.type === 'quad' && /^(x|y)$/.test(S.key) ? `acceleration = 2A = ${vgSig(2 * A)} ${u2}` : S.xl === 't' && F.type !== 'quad' && S.slopeName ? `${S.slopeName} = ${vgSig(A)} ${u1}` : '';
+    const r2 = `r² = ${F.r2.toFixed(4)}`;
+    return {card:[eq, [r2, phys].filter(Boolean).join('   ·   ')],
+      html:`<div class="vg-r1">${vgH(eq)}</div><div class="vg-r2">${phys ? `<span class="vg-chip vg-key">${phys}</span>` : ''}${co.map(t => `<span class="vg-chip vg-co">${t}</span>`).join('')}<span class="vg-chip">${r2}</span><span class="vg-sm vg-co">${F.n} points${this.sel ? ' in the range' : ''}</span></div>`}; }
   alpha(col, a){ const m = /^#([0-9a-f]{6})$/i.exec(col); if (!m) return col; const n = parseInt(m[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
-  png(){ return new Promise(res => { const c2 = document.createElement('canvas'), cv = this.cv; c2.width = cv.width; c2.height = cv.height; const x = c2.getContext('2d'); x.fillStyle = this.colors().bg; x.fillRect(0, 0, c2.width, c2.height); x.drawImage(cv, 0, 0); c2.toBlob(res, 'image/png'); }); }
+  // a picture of the graph, with its title on top
+  png(title){ return new Promise(res => { const cv = this.cv, d = cv.width / Math.max(1, cv.clientWidth), C = this.colors(), band = title ? Math.round(40 * d) : 0, c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height + band;
+    const x = c2.getContext('2d'); x.fillStyle = C.bg; x.fillRect(0, 0, c2.width, c2.height); if (title){ x.fillStyle = C.ink; x.font = this.font(650, 17 * d); x.textBaseline = 'middle'; x.fillText(title, 14 * d, band / 2 + 4 * d); } x.drawImage(cv, 0, band); c2.toBlob(res, 'image/png'); }); }
 }
 
 /* ---------- Video lab: measure motion from a video, frame by frame ----------
@@ -42051,9 +42153,14 @@ class VLGraph {
    Coordinates: clicks are stored in raw video pixels. A point becomes meters by: lens fix (vlUndist) -> origin and tilt -> +y up -> scale.
    Lens model (the standard radial one): r_image = r_true (1 + k1 r² + k2 r⁴), r from the picture's center in half-diagonals. */
 const VL_COLORS = ['#1f6fe5', '#e8590c', '#0f9d58', '#a23fd1'];
-const VL_KEYS = {x:['x', 'pos'], y:['y', 'pos'], vx:['vx', 'vel'], vy:['vy', 'vel'], speed:['speed', 'vel'], ax:['ax', 'acc'], ay:['ay', 'acc']};
-const VL_HTMLK = {x:'x', y:'y', vx:'v<sub>x</sub>', vy:'v<sub>y</sub>', speed:'speed', ax:'a<sub>x</sub>', ay:'a<sub>y</sub>', path:'y vs x'};
-const VL_SLOPE = {x:'x-velocity', y:'y-velocity', vx:'x-acceleration', vy:'y-acceleration'};
+const VL_KEYS = {x:['x', 'pos'], y:['y', 'pos'], vx:['v_x', 'vel'], vy:['v_y', 'vel'], speed:['speed', 'vel'], ax:['a_x', 'acc'], ay:['a_y', 'acc'], ke:['KE', 'J'], pe:['PE', 'J'], e:['KE + PE', 'J'], px:['p_x', 'mom'], py:['p_y', 'mom']};
+const VL_HTMLK = {x:'x', y:'y', vx:'v<sub>x</sub>', vy:'v<sub>y</sub>', speed:'speed', ax:'a<sub>x</sub>', ay:'a<sub>y</sub>', path:'y vs x', ke:'KE', pe:'PE', e:'KE + PE', px:'p<sub>x</sub>', py:'p<sub>y</sub>'};
+const VL_SLOPE = {x:'x-velocity', y:'y-velocity', vx:'x-acceleration', vy:'y-acceleration', px:'net x-force', py:'net y-force', ke:'power'};
+// the quantity menu, in groups
+const VL_QMENU = [['Motion', [['x', 'Position x'], ['y', 'Position y'], ['vx', 'Velocity v<sub>x</sub>'], ['vy', 'Velocity v<sub>y</sub>'], ['speed', 'Speed'], ['ax', 'Acceleration a<sub>x</sub>'], ['ay', 'Acceleration a<sub>y</sub>'], ['path', 'Path: y against x']]],
+  ['Energy and momentum (needs the mass)', [['ke', 'Kinetic energy, ½mv²'], ['pe', 'Potential energy, mgy'], ['e', 'Total, KE + PE'], ['px', 'Momentum p<sub>x</sub>'], ['py', 'Momentum p<sub>y</sub>']]]];
+const VL_SWATCH = ['#1f6fe5', '#e8590c', '#0f9d58', '#a23fd1', '#d6336c', '#0b7285', '#8a6d00', '#10131a'];
+const vlGOpt = key => ({key, style:'both', grid:'major', yr:{m:'auto'}, xr:{m:'auto'}, eq:true, equal:true, title:''});
 const VL_LENS = {
   main:['Main (1×)', 'The 1× lens bends straight lines very little. Usually no fix is needed. If the motion reaches the edges of the picture, check with the straight-line fix.'],
   uw:['Ultra wide (0.5×)', 'The 0.5× lens bends lines near the edges a lot, so distances there come out short. Use the straight-line fix below, or film again on the 1× lens from farther back.'],
@@ -42064,7 +42171,7 @@ function vlFresh(){ return {tracks:[{name:'A', color:VL_COLORS[0], pts:{}}], cur
 function vlOpen(){
   if (VL.open) return;
   VL = Object.assign({open:true, url:'', name:'', W:0, H:0, ffps:30, fps:30, n:0, f:0, every:1, mode:'scale', tmp:[], view:'split', tab:'graph', corr:false, grid:false,
-    g:[{key:'x'}, {key:'vx'}], gn:2, rad:16, hist:[], redo:[], busy:false, auto:false, fpsGuess:null, lensMsg:''}, vlFresh());
+    g:['x', 'vx', 'ax', 'y'].map(vlGOpt), gn:2, gUser:false, smooth:0, link:true, focus:null, zm:{s:1, x:0, y:0}, touches:new Map(), rad:16, hist:[], redo:[], busy:false, auto:false, fpsGuess:null, lensMsg:''}, vlFresh());
   if (!document.getElementById('vl-css')){ const st = document.createElement('style'); st.id = 'vl-css'; st.textContent = VL_CSS; document.head.appendChild(st); }
   const el = document.createElement('div'); el.id = 'vl'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'vl-h');
   el.innerHTML = `<header class="vl-top"><h2 id="vl-h">Video lab</h2><span class="vl-file" id="vl-file"></span><span class="vl-sp"></span>
@@ -42076,7 +42183,8 @@ function vlOpen(){
       <button type="button" class="vl-b vl-ic" data-vl="close" aria-label="Close the video lab" title="Close (Esc)">✕</button></header>
     <div class="vl-body"><section class="vl-left" aria-label="Video">
       <nav class="vl-steps" id="vl-steps" aria-label="Setup steps"></nav>
-      <div class="vl-stage" id="vl-stage"><video id="vl-v" playsinline muted preload="auto"></video><canvas id="vl-gl" hidden></canvas><svg id="vl-o" class="vl-ov" aria-hidden="true"></svg>
+      <div class="vl-stage" id="vl-stage"><div class="vl-view" id="vl-view"><video id="vl-v" playsinline muted preload="auto"></video><canvas id="vl-gl" hidden></canvas><svg id="vl-o" class="vl-ov" aria-hidden="true"></svg></div>
+        <div class="vl-zm" id="vl-zm" hidden><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="out" aria-label="Zoom out of the video" title="Zoom out (−)">−</button><span id="vl-zp">100%</span><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="in" aria-label="Zoom into the video" title="Zoom in (+). Pinch or Ctrl+scroll also zooms; scroll moves around.">+</button><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="fit" aria-label="Show the whole video" title="Show the whole video (0)">⤢</button></div>
         <canvas id="vl-loupe" class="vl-loupe" hidden></canvas><div class="vl-hint" id="vl-hint" hidden></div>
         <div class="vl-empty" id="vl-empty"><b>Open a video of something moving</b><span>Film with the phone held still and square to the motion, with a meter stick in the same plane as the motion. The video stays on this device.</span>
           <div class="vl-eb"><label class="vl-b vl-pri vl-lg">Open a video…<input type="file" accept="video/*,.mov,.mp4,.m4v,.webm" class="vl-in2" hidden></label><button type="button" class="vl-b vl-lg" data-vl="sample">Try a sample video</button></div><small>Or drop a video file here.</small></div></div>
@@ -42095,9 +42203,12 @@ function vlOpen(){
   stg.addEventListener('drop', e => { e.preventDefault(); stg.classList.remove('drop'); const f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f && /^video\//.test(f.type || 'video/')) vlLoad(f); });
   v.addEventListener('loadedmetadata', () => vlMeta());
   v.addEventListener('error', () => vlBad());
-  v.addEventListener('seeked', () => { vlFrameShown(); });
+  v.addEventListener('seeked', () => { if (VL.pendF != null && !VL.busy){ const f = VL.pendF; VL.pendF = null; vlGo(f); return; } vlFrameShown(); });
   v.addEventListener('pause', () => vlCtl());
   ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerleave'].forEach(t => stg.addEventListener(t, e => vlPtr(e)));
+  stg.addEventListener('wheel', e => { if (!VL.W) return; const r = stg.getBoundingClientRect();
+    if (e.ctrlKey || e.metaKey){ e.preventDefault(); vlZoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)), e.clientX - r.left, e.clientY - r.top); }
+    else if (VL.zm.s > 1){ e.preventDefault(); VL.zm.x -= e.deltaX; VL.zm.y -= e.deltaY; vlZoom(1); } }, {passive:false});
   el.addEventListener('click', e => vlAct(e));
   VL.kd = e => vlKey(e); document.addEventListener('keydown', VL.kd, true);
   VL.fsc = () => vlLayout(); document.addEventListener('fullscreenchange', VL.fsc);
@@ -42107,7 +42218,9 @@ function vlOpen(){
   const ob = el.querySelector('.vl-in2'); if (ob) ob.closest('label').focus();
 }
 function vlClose(force){
-  if (!force && vlCount() > 2){ vlAsk('Close the video lab?', '<p>Your marks will be lost. To keep them, choose ⋯ → Save analysis first.</p>', 'Close', true).then(ok => { if (ok) vlClose(true); }); return; }
+  if (!force && vlCount() > 2){ vlAsk('Close the video lab?', '<p>Save the analysis as a file to open it again on any computer. Your marks also stay in this browser, so opening this video here again offers to pick up where you left off.</p>', 'Save and close', false, {alt:'Close without saving'}).then(ok => {
+    if (ok === true){ vlSaveFile(); vlKeep(true); setTimeout(() => vlClose(true), 300); } else if (ok === 'alt'){ vlForget(); vlClose(true); } }); return; }
+  if (!force) vlKeep(true);
   if (VL.url && VL.url.startsWith('blob:')) URL.revokeObjectURL(VL.url);
   (VL.graphs || []).forEach(g => g.destroy()); if (VL.ro) VL.ro.disconnect();
   document.removeEventListener('keydown', VL.kd, true); document.removeEventListener('fullscreenchange', VL.fsc);
@@ -42121,12 +42234,12 @@ function vlSave(name, data, mime){ const b = data instanceof Blob ? data : new B
 // a small dialog inside the lab (the study hub has no app dialogs)
 function vlAsk(title, body, ok = 'OK', danger = false, onOpen){
   return new Promise(res => { const w = document.createElement('div'); w.className = 'vl-dlgw';
-    w.innerHTML = `<form class="vl-dlg" role="dialog" aria-modal="true" aria-labelledby="vl-dh"><h3 id="vl-dh">${esc(title)}</h3><div class="vl-dlgb">${body}</div><div class="vl-dlga"><button type="button" class="vl-b" data-x="no">Cancel</button><button type="submit" class="vl-b ${danger ? 'vl-dng' : 'vl-pri'}">${esc(ok)}</button></div></form>`;
+    w.innerHTML = `<form class="vl-dlg" role="dialog" aria-modal="true" aria-labelledby="vl-dh"><h3 id="vl-dh">${esc(title)}</h3><div class="vl-dlgb">${body}</div><div class="vl-dlga">${onOpen && onOpen.alt ? `<button type="button" class="vl-b" data-x="alt">${esc(onOpen.alt)}</button><span class="vl-sp"></span>` : ''}<button type="button" class="vl-b" data-x="no"${onOpen && onOpen.noCancel ? ' hidden' : ''}>Cancel</button><button type="submit" class="vl-b ${danger ? 'vl-dng' : 'vl-pri'}">${esc(ok)}</button></div></form>`;
     VL.el.appendChild(w); const f = w.querySelector('form'), prev = document.activeElement;
     const end = v => { w.remove(); VL.dlg = null; if (prev && prev.focus) prev.focus(); res(v); };
     VL.dlg = () => end(null);
     f.addEventListener('submit', e => { e.preventDefault(); end(onOpen && onOpen.read ? onOpen.read(f) : true); });
-    w.querySelector('[data-x="no"]').addEventListener('click', () => end(null)); w.addEventListener('pointerdown', e => { if (e.target === w) end(null); });
+    w.querySelector('[data-x="no"]').addEventListener('click', () => end(null)); const al = w.querySelector('[data-x="alt"]'); if (al) al.addEventListener('click', () => end('alt')); w.addEventListener('pointerdown', e => { if (e.target === w) end(null); });
     if (onOpen && onOpen.init) onOpen.init(f); (f.querySelector('input') || f.querySelector('[type=submit]')).focus(); });
 }
 // a small menu or panel under a button
@@ -42146,7 +42259,7 @@ function vlPopClose(){ if (VL.pop){ VL.pop.remove(); VL.pop = null; if (VL.popBt
 function vlLoad(f, url){
   if (VL.url && VL.url.startsWith('blob:')) URL.revokeObjectURL(VL.url);
   VL.url = url || URL.createObjectURL(f); VL.name = f ? f.name : 'Sample: ball thrown across a tiled wall';
-  Object.assign(VL, vlFresh(), {mode:'scale', tmp:[], hist:[], redo:[], f:0, W:0, H:0, fpsGuess:null});
+  Object.assign(VL, vlFresh(), {mode:'scale', tmp:[], hist:[], redo:[], f:0, W:0, H:0, fpsGuess:null, gUser:false, vid:''});
   VL.v.src = VL.url; vlQ('#vl-file').textContent = VL.name; vlQ('#vl-empty').hidden = true; vlPaint();
 }
 function vlBad(){ if (!VL.v || !VL.v.getAttribute('src')) return; vlQ('#vl-empty').hidden = false;
@@ -42154,12 +42267,23 @@ function vlBad(){ if (!VL.v || !VL.v.getAttribute('src')) return; vlQ('#vl-empty
   vlQ('.vl-in3').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) vlLoad(f); }); }
 async function vlMeta(){
   const v = VL.v; if (!v.videoWidth){ vlBad(); return; }
-  VL.W = v.videoWidth; VL.H = v.videoHeight;
+  VL.W = v.videoWidth; VL.H = v.videoHeight; VL.el.dataset.tall = VL.H > VL.W ? '1' : ''; vlQ('#vl-zm').hidden = false; VL.zm = {s:1, x:0, y:0}; vlZoom(1);
   const g = await vlDetectFps(v); VL.fpsGuess = g; if (g){ VL.ffps = g; VL.fps = g; }
   VL.n = Math.max(1, Math.round(v.duration * VL.ffps)); VL.f = 0;
   vlGL(); vlGo(0); vlLayout(); vlPaint();
-  if (VL.loadAfter){ const a = VL.loadAfter; VL.loadAfter = null; vlApplyFile(a); }
+  VL.vid = [VL.name, VL.W, VL.H, Math.round(v.duration * 100)].join('|');
+  if (VL.loadAfter){ const a = VL.loadAfter; VL.loadAfter = null; vlApplyFile(a); return; }
+  // marks kept on this device from the last time this video was open
+  const k = vlKept().find(x => x.id === VL.vid);
+  if (k && !vlCount() && await vlAsk('Pick up where you left off?', `<p>This video was marked on this device ${vlAgo(k.at)}. Pick up those marks, or start over.</p>`, 'Pick up', false, {alt:'Start over', noCancel:true}) === true) vlApplyFile(k.data, 'Picked up where you left off.');
 }
+/* ---------- keeping the marks on this device (never sent anywhere), so closing by accident loses nothing ---------- */
+function vlKept(){ try { return JSON.parse(localStorage.getItem('vl-kept') || '[]'); } catch (e){ return []; } }
+function vlAnalysis(){ return {kind:'eza-video-lab', v:1, video:VL.name, W:VL.W, H:VL.H, fps:VL.fps, ffps:VL.ffps, every:VL.every, tracks:VL.tracks, scale:VL.scale, axes:VL.axes, lens:VL.lens, lines:VL.lines, graphs:{g:VL.g, gn:VL.gn, smooth:VL.smooth, link:VL.link, gUser:VL.gUser}}; }
+function vlKeep(now){ clearTimeout(VL.keepT); if (!VL.vid || VL.name.startsWith('Sample')) return; const go = () => { try { const L = vlKept().filter(x => x.id !== VL.vid); if (vlCount() || VL.scale) L.push({id:VL.vid, at:Date.now(), data:vlAnalysis()}); localStorage.setItem('vl-kept', JSON.stringify(L.slice(-6))); } catch (e){} }; if (now) go(); else VL.keepT = setTimeout(go, 1200); }
+function vlForget(){ clearTimeout(VL.keepT); try { localStorage.setItem('vl-kept', JSON.stringify(vlKept().filter(x => x.id !== VL.vid))); } catch (e){} }
+function vlAgo(t){ const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'a moment ago' : m < 90 ? `${m} minutes ago` : m < 36 * 60 ? `${Math.round(m / 60)} hours ago` : `on ${new Date(t).toLocaleDateString()}`; }
+function vlSaveFile(){ vlSave((VL.name || 'video').replace(/\.[^.]+$/, '') + '.videolab.json', JSON.stringify(vlAnalysis()), 'application/json'); }
 // the frame rate the file plays at: let it play a moment at quarter speed and read each frame's time
 function vlDetectFps(v){
   if (!v.requestVideoFrameCallback) return Promise.resolve(null);
@@ -42173,8 +42297,11 @@ function vlDetectFps(v){
     v.requestVideoFrameCallback(cb); v.playbackRate = 0.25; v.play().catch(fin); setTimeout(fin, 2500); });
 }
 const vlT = f => f / VL.fps;                                  // time of a frame, from the rate it was filmed at
-function vlGo(f){ const v = VL.v; if (!v || !VL.n) return; f = Math.max(0, Math.min(VL.n - 1, Math.round(f))); VL.f = f; v.pause();
-  const t = (f + 0.5) / VL.ffps; if (Math.abs(v.currentTime - t) > 1e-4) v.currentTime = Math.min(t, Math.max(0, v.duration - 1e-3)); else vlFrameShown(); vlCtl(); vlSyncGraphs(); }
+// go to a frame: the middle of its time on screen, so the browser shows that exact frame. While a seek is still running
+// (dragging the slider fires many), keep only the newest frame and go there when it lands, so the picture follows the drag.
+function vlGo(f){ const v = VL.v; if (!v || !VL.n) return; f = Math.max(0, Math.min(VL.n - 1, Math.round(f))); VL.f = f; if (!v.paused) v.pause();
+  vlCtl(); vlSyncGraphs(); if (v.seeking){ VL.pendF = f; return; } VL.pendF = null;
+  const t = (f + 0.5) / VL.ffps; if (Math.abs(v.currentTime - t) > 1e-4) v.currentTime = Math.min(t, Math.max(0, v.duration - 1e-3)); else vlFrameShown(); }
 function vlFrameShown(){ if (!VL.v || VL.v.paused === false) return; vlRender(); vlPaint(); vlZoomLoupe(); }
 function vlPlay(){ const v = VL.v; if (!v || !VL.n) return; if (!v.paused){ v.pause(); return; }
   if (VL.f >= VL.n - 1) vlGo(0); v.play(); vlCtl();
@@ -42216,20 +42343,39 @@ const vlU = () => vlMPerPx() ? 'm' : 'px';
 function vlData(){
   let f0 = Infinity; VL.tracks.forEach(T => Object.keys(T.pts).forEach(k => { f0 = Math.min(f0, +k); }));
   const d1 = (t, y) => y.map((_, i) => i > 0 && i < y.length - 1 && isFinite(y[i - 1]) && isFinite(y[i + 1]) ? (y[i + 1] - y[i - 1]) / (t[i + 1] - t[i - 1]) : NaN);
+  // smoothing: a parabola through 2h + 1 points around each one; its slope is the velocity there, twice its x² number the acceleration
+  const sg = (t, y, h) => { const v = y.map(() => NaN), a = y.map(() => NaN);
+    for (let i = h; i < y.length - h; i++){ const X = [], Y = []; for (let j = i - h; j <= i + h; j++) if (isFinite(y[j])){ X.push(t[j] - t[i]); Y.push(y[j]); } if (X.length < 2 * h + 1) continue; const F = vgFit(X, Y, 'quad'); if (F){ v[i] = F.c[1]; a[i] = 2 * F.c[0]; } } return [v, a]; };
+  const h = VL.smooth || 0, m = vlU() === 'm';
   return VL.tracks.map(T => { const fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b), t = fr.map(f => vlT(f - f0)), P = fr.map(f => vlWorld(T.pts[f])), x = P.map(p => p[0]), y = P.map(p => p[1]);
-    const vx = d1(t, x), vy = d1(t, y), ax = d1(t, vx), ay = d1(t, vy); return {T, fr, t, x, y, vx, vy, ax, ay, speed:vx.map((v, i) => Math.hypot(v, vy[i]))}; });
+    let vx, vy, ax, ay; if (h){ [vx, ax] = sg(t, x, h); [vy, ay] = sg(t, y, h); } else { vx = d1(t, x); vy = d1(t, y); ax = d1(t, vx); ay = d1(t, vy); }
+    const speed = vx.map((v, i) => Math.hypot(v, vy[i])), M = m && T.m > 0 ? T.m : NaN, ke = speed.map(v => 0.5 * M * v * v), pe = y.map(q => M * 9.8 * q);
+    return {T, fr, t, x, y, vx, vy, ax, ay, speed, ke, pe, e:ke.map((k, i) => k + pe[i]), px:vx.map(v => M * v), py:vy.map(v => M * v)}; });
 }
-function vlUnit(kind){ const u = vlU(); return kind === 'pos' ? u : kind === 'vel' ? `${u}/s` : `${u}/s²`; }
+function vlUnit(kind){ const u = vlU(); return kind === 'J' ? 'J' : kind === 'mom' ? 'kg·m/s' : kind === 'pos' ? u : kind === 'vel' ? `${u}/s` : `${u}/s²`; }
+const VL_NEEDM = {ke:1, pe:1, e:1, px:1, py:1};
 
 /* ---------- pointer on the video ---------- */
 function vlAt(e){ const r = VL.v.getBoundingClientRect(), W = VL.W || 1, H = VL.H || 1, s = Math.min(r.width / W, r.height / H), ox = r.left + (r.width - W * s) / 2, oy = r.top + (r.height - H * s) / 2;
   return {d:[(e.clientX - ox) / s, (e.clientY - oy) / s], s, ox, oy}; }
+// zoom the video around a point of the stage (in stage pixels), keeping the picture covering the stage
+function vlZoom(f, px, py){ const st = vlQ('#vl-stage'), z = VL.zm; if (!st) return; const W = st.clientWidth, H = st.clientHeight;
+  if (px == null){ px = W / 2; py = H / 2; } const s = Math.max(1, Math.min(8, z.s * f)); z.x = px - (px - z.x) * s / z.s; z.y = py - (py - z.y) * s / z.s; z.s = s;
+  z.x = Math.min(0, Math.max(W - W * s, z.x)); z.y = Math.min(0, Math.max(H - H * s, z.y)); if (s === 1){ z.x = 0; z.y = 0; }
+  vlQ('#vl-view').style.transform = s === 1 ? '' : `translate(${z.x}px,${z.y}px) scale(${s})`; vlQ('#vl-zp').textContent = Math.round(s * 100) + '%'; vlPaint(); }
 function vlHandles(){ // things that can be dragged in the current step, in screen-space video pixels
   const H = []; if (VL.mode === 'scale' && VL.scale){ H.push(['sa', vlDisp(VL.scale.a)], ['sb', vlDisp(VL.scale.b)]); }
   if (VL.mode === 'axes'){ const o = vlDisp(vlOrigin()), L = Math.max(VL.W, VL.H) * 0.14; H.push(['o', o], ['rot', [o[0] + L * Math.cos(VL.axes.ang), o[1] - L * Math.sin(VL.axes.ang)]]); }
   return H; }
 function vlPtr(e){
-  if (!VL.W || VL.busy) return; const A = vlAt(e), p = A.d, inside = p[0] >= 0 && p[1] >= 0 && p[0] <= VL.W && p[1] <= VL.H, grab = 14 / A.s;
+  if (!VL.W || VL.busy || (e.target.closest && e.target.closest('.vl-zm'))) return;
+  if (e.pointerType === 'touch'){ const T = VL.touches;
+    if (e.type === 'pointerdown') T.set(e.pointerId, [e.clientX, e.clientY]); else if (e.type === 'pointermove' && T.has(e.pointerId)) T.set(e.pointerId, [e.clientX, e.clientY]); else if (e.type !== 'pointermove') T.delete(e.pointerId);
+    if (T.size >= 2){ const [a, b] = [...T.values()], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d = Math.hypot(a[0] - b[0], a[1] - b[1]), r = vlQ('#vl-stage').getBoundingClientRect();
+      if (VL.pinch){ VL.zm.x += m[0] - VL.pinch.m[0]; VL.zm.y += m[1] - VL.pinch.m[1]; vlZoom(d / Math.max(1, VL.pinch.d), m[0] - r.left, m[1] - r.top); }
+      VL.pinch = {m, d}; VL.aim = null; vlLoupe(null); return; }
+    if (VL.pinch){ if (!T.size) VL.pinch = null; return; } }
+  const A = vlAt(e), p = A.d, inside = p[0] >= 0 && p[1] >= 0 && p[0] <= VL.W && p[1] <= VL.H, grab = 14 / A.s;
   if (e.type === 'pointerleave'){ if (!VL.aim) vlLoupe(null); return; }
   if (e.type === 'pointerdown'){ if (!inside || e.button > 0) return; vlPopClose(); e.preventDefault(); VL.el.querySelector('#vl-stage').setPointerCapture(e.pointerId);
     const h = vlHandles().find(x => Math.hypot(x[1][0] - p[0], x[1][1] - p[1]) < grab); VL.aim = {id:e.pointerId, h:h && h[0], p, touch:e.pointerType !== 'mouse', moved:false}; if (h) vlSnap();
@@ -42331,7 +42477,7 @@ function vlSolveLines(){
 function vlPaint(){
   if (!VL.open) return; const o = vlQ('#vl-o'), W = VL.W || 1, H = VL.H || 1; if (!o) return;
   o.setAttribute('viewBox', `0 0 ${W} ${H}`); o.setAttribute('preserveAspectRatio', 'xMidYMid meet');
-  const r = vlQ('#vl-stage').getBoundingClientRect(), s = 1 / Math.max(1e-6, Math.min(r.width / W, r.height / H)); // one screen pixel in video pixels
+  const r = VL.v.getBoundingClientRect(), s = 1 / Math.max(1e-6, Math.min(r.width / W, r.height / H)); // one screen pixel in video pixels (zoom included)
   const P = q => vlDisp(q), f2 = v => v.toFixed(1); let g = '';
   if (VL.grid && VL.W){ // lines that are straight in the real world, drawn the way this lens shows them
     let d = ''; const N = 8; for (let i = 0; i <= N; i++){ const a = [], b = []; for (let j = 0; j <= 40; j++){ a.push(vlLensDist([W * i / N, H * j / 40])); b.push(vlLensDist([W * j / 40, H * i / N])); }
@@ -42367,14 +42513,19 @@ function vlSteps(){
     + (VL.mode === 'axes' && VL.axes.o ? `<div class="vl-trow"><span class="vl-sm">Tilt</span><button type="button" class="vl-b" data-vl="tilt" data-d="-1" aria-label="Tilt 1 degree clockwise">↻ 1°</button><span class="vl-num">${vgNum(VL.axes.ang * 180 / Math.PI, 1)}°</span><button type="button" class="vl-b" data-vl="tilt" data-d="1" aria-label="Tilt 1 degree counterclockwise">↺ 1°</button><button type="button" class="vl-b" data-vl="tilt0">Level</button><span class="vl-sp"></span><button type="button" class="vl-b vl-pri" data-vl="mode" data-m="track">Done: start marking</button></div>` : '')
     + (VL.mode === 'scale' && VL.scale ? `<div class="vl-trow"><span class="vl-sp"></span><button type="button" class="vl-b" data-vl="scale-len">Change length…</button><button type="button" class="vl-b vl-pri" data-vl="mode" data-m="${VL.axes.o ? 'track' : 'axes'}">Next</button></div>` : '');
 }
-function vlCtlTime(){ const t = vlQ('#vl-ft'); if (t) t.innerHTML = `Frame <b>${VL.f + 1}</b> of ${VL.n} · <b>${vgNum(vlT(VL.f), 3)} s</b>`; const s = vlQ('#vl-seek'); if (s) s.value = VL.f; }
+function vlCtlTime(){ const t = vlQ('#vl-ft'); if (t) t.innerHTML = `Frame <b>${VL.f + 1}</b> of ${VL.n} · <b>${vgNum(vlT(VL.f), 3)} s</b>`; const s = vlQ('#vl-seek'); if (s && +s.value !== VL.f) s.value = VL.f; const pct = VL.n > 1 ? VL.f / (VL.n - 1) * 100 : 0; if (s) s.style.setProperty('--p', pct + '%'); }
 function vlCtl(){
-  const el = vlQ('#vl-ctl'); if (!el) return; if (!VL.W){ el.innerHTML = ''; return; } const pl = VL.v && !VL.v.paused;
+  const el = vlQ('#vl-ctl'); if (!el) return; if (!VL.W){ el.innerHTML = ''; VL.ctlKey = ''; return; } const pl = VL.v && !VL.v.paused;
+  const key = [VL.n, VL.fps, VL.ffps, VL.every].join('|'); // rebuilt only when these change; otherwise just updated
+  if (VL.ctlKey === key){ const b = vlQ('[data-vl="play"]'); if (b) b.textContent = pl ? 'Pause' : 'Play'; vlCtlTime(); return; }
+  VL.ctlKey = key;
   el.innerHTML = `<button type="button" class="vl-b vl-ic" data-vl="step" data-d="-1" aria-label="Back one frame" title="Back one frame (←)">◀</button><button type="button" class="vl-b vl-play" data-vl="play" title="Play or pause (Space)">${pl ? 'Pause' : 'Play'}</button><button type="button" class="vl-b vl-ic" data-vl="step" data-d="1" aria-label="Forward one frame" title="Forward one frame (→)">▶</button>
     <span class="vl-ft" id="vl-ft"></span><input type="range" id="vl-seek" min="0" max="${VL.n - 1}" step="1" value="${VL.f}" aria-label="Frame">
     <button type="button" class="vl-b" data-vl="fps" aria-haspopup="true" title="The frame rate it was filmed at sets the time between frames">${vgNum(VL.fps, VL.fps % 1 ? 2 : 0)} fps${VL.fps !== VL.ffps ? ' · slow-mo' : ''}</button>
     <button type="button" class="vl-b" data-vl="every" aria-haspopup="true" title="How many frames the video steps after each mark">Step ${VL.every}</button>`;
-  vlCtlTime(); const s = vlQ('#vl-seek'); s.addEventListener('input', () => vlGo(+s.value));
+  vlCtlTime(); const s = vlQ('#vl-seek');
+  s.addEventListener('pointerdown', () => { VL.scrub = true; }); s.addEventListener('input', () => vlGo(+s.value));
+  s.addEventListener('change', () => { VL.scrub = false; vlGo(+s.value); });
 }
 function vlLayout(){
   if (!VL.el) return; const el = VL.el, fs = document.fullscreenElement === el;
@@ -42388,34 +42539,92 @@ function vlSyncGraphs(){ const d = VL.graphs; if (!d) return; d.forEach(g => { g
 const vlF0 = () => { let f0 = Infinity; VL.tracks.forEach(T => Object.keys(T.pts).forEach(k => { f0 = Math.min(f0, +k); })); return isFinite(f0) ? f0 : 0; };
 
 /* ---------- results: graphs, table, lens ---------- */
-function vlRes(){ if (!VL.open) return; if (VL.tab === 'graph') vlGraphs(); else if (VL.tab === 'table') vlTable(); else vlLensPane(); }
-function vlSeries(key, D){
-  const u = vlU();
-  if (key === 'path') return {key, xl:'x', xu:u, yl:'y', yu:u, series:D.filter(d => d.fr.length).map(d => ({xs:d.x, ys:d.y, fr:d.fr, color:d.T.color, name:VL.tracks.length > 1 ? `Object ${d.T.name}` : ''}))};
+function vlRes(){ if (!VL.open) return; vlKeep(); if (VL.tab === 'graph') vlGraphs(); else if (VL.tab === 'table') vlTable(); else vlLensPane(); }
+function vlSeries(G, D){
+  const u = vlU(), key = G.key, opt = {style:G.style, grid:G.grid, xr:G.xr, yr:G.yr, eq:G.eq, equal:key === 'path' && G.equal !== false}, nm = d => VL.tracks.length > 1 ? `Object ${d.T.name}` : '';
+  if (key === 'path') return {key, opt, xl:'x', xu:u, yl:'y', yu:u, series:D.filter(d => d.fr.length).map(d => ({xs:d.x, ys:d.y, fr:d.fr, color:d.T.color, name:nm(d)}))};
   const [lab, kind] = VL_KEYS[key];
-  return {key, xl:'t', xu:'s', yl:lab, yu:vlUnit(kind), slopeName:VL_SLOPE[key], series:D.filter(d => d.fr.length).map(d => { const ok = d[key].map(isFinite), k = (a) => a.filter((_, i) => ok[i]); return {xs:k(d.t), ys:k(d[key]), fr:k(d.fr), color:d.T.color, name:VL.tracks.length > 1 ? `Object ${d.T.name}` : ''}; })};
+  return {key, opt, xl:'t', xu:'s', yl:lab, yu:vlUnit(kind), slopeName:VL_SLOPE[key], series:D.filter(d => d.fr.length).map(d => { const ok = d[key].map(isFinite), k = (a) => a.filter((_, i) => ok[i]); return {xs:k(d.t), ys:k(d[key]), fr:k(d.fr), color:d.T.color, name:nm(d)}; }).filter(S => S.xs.length || !VL_NEEDM[key])};
 }
+const vlGName = G => G.key === 'path' ? 'y against x (the path)' : `${VL_HTMLK[G.key]} against t`;
+const vlGTitle = G => G.title ? esc(G.title) : vlGName(G);
+// which graphs fit the motion: up and down → y, v_y, a_y; sideways → x, v_x, a_x; both → x, y, v_x, v_y. Stops once the user picks a graph.
+function vlPickKeys(D){ if (VL.gUser) return; const d = (D[VL.cur] && D[VL.cur].fr.length > 2) ? D[VL.cur] : D.find(q => q.fr.length > 2); if (!d) return;
+  const rng = a => { const f = a.filter(isFinite); return f.length ? Math.max(...f) - Math.min(...f) : 0; }, rx = rng(d.x), ry = rng(d.y);
+  const ks = ry > 2 * rx ? ['y', 'vy', 'ay', 'x'] : rx > 2 * ry ? ['x', 'vx', 'ax', 'y'] : ['x', 'y', 'vx', 'vy']; ks.forEach((k, i) => { VL.g[i].key = k; }); }
 function vlGraphs(){
   const bar = vlQ('#vl-gbar'), box = vlQ('#vl-graphs'); if (!bar) return; const D = vlData(), n = vlCount(), G0 = VL.graphs[0];
-  const tool = G0 ? G0.tool : 'examine', fitT = G0 ? G0.fitType : 'quad';
+  const tool = G0 ? G0.tool : 'examine', fitT = G0 ? G0.fitType : 'quad'; vlPickKeys(D);
   bar.innerHTML = `<div class="vl-seg" role="group" aria-label="Graph tool">${[['examine', 'Examine', 'Tap a point to read its values'], ['slope', 'Slope', 'Tangent line and slope at a point'], ['area', 'Area', 'Drag across a range for the area under the curve'], ['fit', 'Fit', 'Fit a line or curve to all points, or drag a range']].map(([k, l, t]) => `<button type="button" data-vl="tool" data-k="${k}" aria-pressed="${tool === k}" title="${t}">${l}</button>`).join('')}</div>
-    <span class="vl-sp"></span><div class="vl-seg" role="group" aria-label="Number of graphs"><button type="button" data-vl="gn" data-k="1" aria-pressed="${VL.gn === 1}" title="One graph">1 graph</button><button type="button" data-vl="gn" data-k="2" aria-pressed="${VL.gn === 2}" title="Two graphs">2 graphs</button></div>`;
+    <span class="vl-sp"></span><div class="vl-seg vl-gnum" role="group" aria-label="How many graphs">${[1, 2, 3, 4].map(k => `<button type="button" data-vl="gn" data-k="${k}" aria-pressed="${VL.gn === k}" title="${k} graph${k > 1 ? 's' : ''}${k === 4 ? ' (2 × 2 when there is room)' : ''}" aria-label="${k} graph${k > 1 ? 's' : ''}"><span class="vl-gi vl-gi${k}" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>`).join('')}</div>
+    <button type="button" class="vl-b vl-ic" data-vl="gopts" aria-label="Graph options" title="Graph options: smoothing, linked time axes, object colors and masses">⚙</button>`;
   const fb = vlQ('#vl-fbar'); fb.hidden = tool !== 'fit'; fb.innerHTML = tool === 'fit' ? `<span class="vl-sm">Fit a</span><div class="vl-seg" role="group" aria-label="Fit type">${[['lin', 'Line'], ['quad', 'Quadratic'], ['prop', 'Line through 0']].map(([k, l]) => `<button type="button" data-vl="fitt" data-k="${k}" aria-pressed="${fitT === k}">${l}</button>`).join('')}</div><span class="vl-sm">to every point, or drag across a graph to fit a range.</span>` : '';
   // keep one VLGraph per slot so zoom and picks survive updates
   while (VL.graphs.length > VL.gn){ const g = VL.graphs.pop(); g.destroy(); g.slot.remove(); }
-  while (VL.graphs.length < VL.gn){ const i = VL.graphs.length, slot = document.createElement('div'); slot.className = 'vl-gslot'; slot.innerHTML = `<div class="vl-gh"><button type="button" class="vl-gpick" data-vl="gvar" data-i="${i}" aria-haspopup="true"></button><span class="vl-sp"></span><button type="button" class="vl-b vl-ic vl-q" data-vl="zoom" data-i="${i}" data-k="out" aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" class="vl-b vl-ic vl-q" data-vl="zoom" data-i="${i}" data-k="in" aria-label="Zoom in" title="Zoom in (+)">+</button><button type="button" class="vl-b vl-ic vl-q" data-vl="zoom" data-i="${i}" data-k="fit" aria-label="Show every point" title="Show every point (0, or double-click the graph)">⤢</button><button type="button" class="vl-b vl-ic vl-q" data-vl="gpng" data-i="${i}" aria-label="Download this graph as a picture" title="Download as a picture">⤓</button></div><div class="vl-gc"></div>`; box.appendChild(slot);
-    const g = new VLGraph(slot.querySelector('.vl-gc'), {onPick:(s, j) => { const S = g.s.series[s]; if (S && S.fr) vlGo(S.fr[j]); VL.graphs.forEach(o => { if (o !== g && o.s && o.s.series[s] && o.s.series[s].fr[j] === S.fr[j] && o.s.key !== 'path'){ o.pick = {s, i:j}; o.draw(); } }); }, onView:() => {}});
+  while (VL.graphs.length < VL.gn){ const i = VL.graphs.length, slot = document.createElement('div'); slot.className = 'vl-gslot';
+    slot.innerHTML = `<div class="vl-gh"><button type="button" class="vl-gpick" data-vl="gvar" data-i="${i}" aria-haspopup="true" title="Pick what this graph shows"></button><span class="vl-sp"></span><span class="vl-zq"><button type="button" class="vl-b vl-ic vl-q" data-vl="zoom" data-i="${i}" data-k="out" aria-label="Zoom out" title="Zoom out (−)">−</button><button type="button" class="vl-b vl-ic vl-q" data-vl="zoom" data-i="${i}" data-k="in" aria-label="Zoom in" title="Zoom in (+)">+</button></span><button type="button" class="vl-b vl-ic vl-q" data-vl="zoom" data-i="${i}" data-k="fit" aria-label="Show every point" title="Show every point (0, or double-click the graph)">⤢</button><button type="button" class="vl-b vl-ic vl-q" data-vl="gset" data-i="${i}" aria-label="Graph settings" title="Settings for this graph: dots or lines, gridlines, axis ranges, title">⚙</button><button type="button" class="vl-b vl-ic vl-q vl-gfoc" data-vl="gfocus" data-i="${i}" aria-label="Enlarge this graph" title="Enlarge this graph">⛶</button><button type="button" class="vl-b vl-ic vl-q" data-vl="gpng" data-i="${i}" aria-label="Download this graph as a picture" title="Download as a picture">⤓</button></div><div class="vl-gc"></div>`; box.appendChild(slot);
+    const g = new VLGraph(slot.querySelector('.vl-gc'), {onPick:(s, j) => { const S = g.s.series[s]; if (S && S.fr) vlGo(S.fr[j]); VL.graphs.forEach(o => { if (o !== g && o.s && o.s.series[s] && o.s.series[s].fr && o.s.series[s].fr.indexOf(S.fr[j]) >= 0){ o.pick = {s, i:o.s.series[s].fr.indexOf(S.fr[j])}; o.draw(); } }); },
+      // linked time axes: zooming or moving one time graph moves the others the same way
+      onView:(src, kind) => { if (!VL.link || !src.s || src.s.xl !== 't' || kind === 'sel') return; VL.graphs.forEach(o => { if (o === src || !o.s || o.s.xl !== 't' || o.emptyMsg) return; if (kind === 'fit') o.fitAll(true); else o.setX(src.view.x0, src.view.x1); }); }});
     g.slot = slot; g.tool = tool; g.fitType = fitT; VL.graphs.push(g); }
-  box.dataset.n = VL.gn;
-  VL.graphs.forEach((g, i) => { const k = VL.g[i].key; g.slot.querySelector('.vl-gpick').innerHTML = `${k === 'path' ? 'y against x (the path)' : `${VL_HTMLK[k]} against t`} <span aria-hidden="true">▾</span>`; g.big = VL.view === 'graph' || document.fullscreenElement === VL.el; g.emptyMsg = n < 2 ? (VL.W ? 'Mark the object in two or more frames to see a graph.' : 'Open a video to start.') : ''; g.active = Math.min(VL.cur, VL.tracks.length - 1); g.set(vlSeries(k, D)); });
-
+  if (VL.focus != null && VL.focus >= VL.gn) VL.focus = null;
+  box.dataset.n = VL.gn; if (VL.focus != null) box.dataset.focus = VL.focus; else delete box.dataset.focus;
+  const big = VL.view === 'graph' || document.fullscreenElement === VL.el || VL.focus != null;
+  VL.graphs.forEach((g, i) => { const G = VL.g[i], k = G.key; g.slot.classList.toggle('vl-on', VL.focus === i);
+    g.slot.querySelector('.vl-gpick').innerHTML = `${vlGTitle(G)} <span aria-hidden="true" class="vl-car">▾</span>`;
+    const fb2 = g.slot.querySelector('.vl-gfoc'); fb2.setAttribute('aria-pressed', VL.focus === i); fb2.title = VL.focus === i ? 'Show all the graphs again' : 'Enlarge this graph'; fb2.hidden = VL.gn === 1;
+    g.big = big; const needM = VL_NEEDM[k] && (vlU() !== 'm' ? 'Set the scale first: energy and momentum need meters.' : !VL.tracks.some(T => T.m > 0) ? 'Add the mass in Graph options (⚙ above) to see this graph.' : '');
+    g.emptyMsg = n < 2 ? (VL.W ? 'Mark the object in two or more frames to see a graph.' : 'Open a video to start.') : needM || '';
+    g.hint = i === 0; g.active = Math.min(VL.cur, VL.tracks.length - 1); g.set(vlSeries(G, D)); });
   vlSyncGraphs();
+}
+// settings for one graph, in a panel under its ⚙
+function vlGsetHTML(i){ const G = VL.g[i], g = VL.graphs[i], V = g && g.view, n3 = v => isFinite(v) ? +vgSig(v, 3).replace('−', '-') : '';
+  const seg = (lab, p, cur, opts) => `<div class="vl-gsr"><span class="vl-gsl">${lab}</span><div class="vl-seg" role="group" aria-label="${lab}">${opts.map(([k, l]) => `<button type="button" data-p="${p}:${k}" aria-pressed="${cur === k}">${l}</button>`).join('')}</div></div>`;
+  const rng = (lab, p, R, lo, hi, zero) => `${seg(lab, p, R.m, [['auto', 'Fit the data'], ...(zero ? [['zero', 'Include 0']] : []), ['fix', 'Set']])}${R.m === 'fix' ? `<div class="vl-gsr vl-gsi"><label>From <input class="vl-inp vl-n" type="number" step="any" data-in="${p}lo" value="${isFinite(R.lo) ? R.lo : n3(lo)}"></label><label>to <input class="vl-inp vl-n" type="number" step="any" data-in="${p}hi" value="${isFinite(R.hi) ? R.hi : n3(hi)}"></label></div>` : ''}`;
+  const path = G.key === 'path';
+  return `<div class="vl-gset"><div class="vl-gsh"><b>Graph settings</b><span class="vl-sp"></span><button type="button" class="vl-b vl-q" data-p="reset">Reset</button></div>
+    <label class="vl-gsr"><span class="vl-gsl">Title</span><input class="vl-inp" data-in="title" maxlength="60" placeholder="${path ? 'y against x (the path)' : `${VL_KEYS[G.key][0].replace('_', '')} against t`}" value="${esc(G.title || '')}"></label>
+    ${seg('Show', 'st', G.style, [['dots', 'Dots'], ['line', 'Line'], ['both', 'Both']])}
+    ${seg('Gridlines', 'gr', G.grid, [['none', 'None'], ['major', 'Lines'], ['fine', 'Graph paper']])}
+    ${rng(path ? 'Across (x)' : 'Time axis', 'xr', G.xr, V && V.x0, V && V.x1, path)}
+    ${rng(path ? 'Up (y)' : 'Vertical axis', 'yr', G.yr, V && V.y0, V && V.y1, true)}
+    ${path ? `<label class="vl-tg"><input type="checkbox" data-in="equal"${G.equal !== false ? ' checked' : ''}> Same scale both ways (the path keeps its true shape)</label>` : ''}
+    <label class="vl-tg"><input type="checkbox" data-in="eq"${G.eq !== false ? ' checked' : ''}> Show fit, slope and area results on the graph</label>
+    <p class="vl-sm">Results on the graph also show in its downloaded picture.</p></div>`; }
+function vlGset(b){ const i = +b.dataset.i, G = VL.g[i]; const redraw = pop => { vlGraphs(); pop.innerHTML = vlGsetHTML(i); };
+  vlPop(b, vlGsetHTML(i), (v, btn, pop) => { const [k, x] = v.split(':');
+    if (k === 'reset') Object.assign(G, vlGOpt(G.key)); else if (k === 'st') G.style = x; else if (k === 'gr') G.grid = x;
+    else if (k === 'xr' || k === 'yr'){ const V = VL.graphs[i] && VL.graphs[i].view; G[k] = {m:x}; if (x === 'fix' && V){ G[k].lo = +vgSig(k === 'xr' ? V.x0 : V.y0, 3).replace('−', '-'); G[k].hi = +vgSig(k === 'xr' ? V.x1 : V.y1, 3).replace('−', '-'); } }
+    redraw(pop); return true; });
+  const pop = VL.pop; if (!pop) return;
+  pop.addEventListener('change', e => { const t = e.target.closest('[data-in]'); if (!t) return; const k = t.dataset.in;
+    if (k === 'title') G.title = t.value.trim(); else if (k === 'eq' || k === 'equal') G[k] = t.checked;
+    else { const R = G[k.slice(0, 2)], lo = k.endsWith('lo'), v = parseFloat(t.value); if (isFinite(v)) R[lo ? 'lo' : 'hi'] = v; if (!(R.hi > R.lo)) return; }
+    vlGraphs(); });
+}
+// options for every graph: smoothing, linked time axes, each object's color and mass
+function vlGoptsHTML(){
+  return `<div class="vl-gset"><b>Graph options</b>
+    <div class="vl-gsr vl-gsc"><span class="vl-gsl">Velocity and acceleration from</span><div class="vl-seg" role="group">${[[0, 'Neighbors'], [2, '5 points'], [4, '9 points']].map(([k, l]) => `<button type="button" data-p="sm:${k}" aria-pressed="${VL.smooth === k}">${l}</button>`).join('')}</div>
+      <span class="vl-sm">${VL.smooth ? `Each value comes from a curve through ${VL.smooth * 2 + 1} points around it. Smoother, but the first and last ${VL.smooth} points get none.` : 'Each value uses only the points just before and after it, so you can check it by hand. Shaky marks make jumpy graphs: try 5 points.'}</span></div>
+    <label class="vl-tg"><input type="checkbox" data-in="link"${VL.link ? ' checked' : ''}> Line up time axes (zoom one, zoom all)</label>
+    <div class="vl-gsc"><span class="vl-gsl">Objects</span>${VL.tracks.map((T, i) => `<div class="vl-gobj"><b>${esc(T.name)}</b><div class="vl-sws" role="group" aria-label="Color for object ${esc(T.name)}">${VL_SWATCH.map(c => `<button type="button" class="vl-sw" data-p="col:${i}:${c}" style="background:${c}" aria-pressed="${T.color === c}" aria-label="Color ${c}"></button>`).join('')}</div>
+      <label class="vl-sm vl-row">Mass <input class="vl-inp vl-n" type="number" min="0" step="any" data-in="m${i}" value="${T.m > 0 ? T.m : ''}" placeholder="kg"> kg</label></div>`).join('')}
+      <span class="vl-sm">The mass is only for energy and momentum graphs. Potential energy uses g = 9.8 m/s² and is zero at the origin.</span></div></div>`; }
+function vlGopts(b){ vlPop(b, vlGoptsHTML(), (v, btn, pop) => { const q = v.split(':');
+    if (q[0] === 'sm') VL.smooth = +q[1]; else if (q[0] === 'col'){ vlSnap(); VL.tracks[+q[1]].color = q[2]; vlPaint(); vlSteps(); }
+    vlGraphs(); if (VL.tab === 'table') vlTable(); pop.innerHTML = vlGoptsHTML(); return true; });
+  const pop = VL.pop; if (!pop) return;
+  pop.addEventListener('change', e => { const t = e.target.closest('[data-in]'); if (!t) return; const k = t.dataset.in;
+    if (k === 'link') VL.link = t.checked; else if (k[0] === 'm'){ const T = VL.tracks[+k.slice(1)], v = parseFloat(t.value); if (T){ vlSnap(); T.m = v > 0 ? v : 0; } }
+    vlGraphs(); });
 }
 function vlTable(){
   const box = vlQ('#vl-p-table'); if (!box) return; const D = vlData().filter(d => d.fr.length), u = vlU(), v = u + '/s', a = u + '/s²';
   if (!D.length){ box.innerHTML = `<p class="vl-sm vl-pad">${VL.W ? 'Marks show up here as you click.' : 'Open a video to start.'}</p>`; return; }
   const m = u === 'm', n2 = (x, d) => isFinite(x) ? vgNum(x, m ? d : 1) : '—'; // meters: mm for positions, 0.01 for rates
-  box.innerHTML = `<div class="vl-tbar"><button type="button" class="vl-b" data-vl="copy">Copy table</button><button type="button" class="vl-b" data-vl="csv">Download CSV</button><span class="vl-sp"></span><span class="vl-sm">Velocity and acceleration use the points before and after each one.</span></div>`
+  box.innerHTML = `<div class="vl-tbar"><button type="button" class="vl-b" data-vl="copy">Copy table</button><button type="button" class="vl-b" data-vl="csv">Download CSV</button><span class="vl-sp"></span><span class="vl-sm">${VL.smooth ? `Velocity and acceleration come from a curve through ${VL.smooth * 2 + 1} points around each one (Graph options).` : 'Velocity and acceleration use the points before and after each one.'}</span></div>`
     + D.map(d => `${D.length > 1 ? `<h4 class="vl-th"><i style="background:${d.T.color}"></i>Object ${esc(d.T.name)}</h4>` : ''}<div class="vl-tw"><table class="vl-tab"><thead><tr><th scope="col">t (s)</th><th scope="col">x (${u})</th><th scope="col">y (${u})</th><th scope="col">v<sub>x</sub> (${v})</th><th scope="col">v<sub>y</sub> (${v})</th><th scope="col">a<sub>x</sub> (${a})</th><th scope="col">a<sub>y</sub> (${a})</th></tr></thead><tbody>${d.fr.map((f, i) => `<tr data-vl="row" data-f="${f}"${f === VL.f ? ' class="on"' : ''}><td>${vgNum(d.t[i], 3)}</td><td>${n2(d.x[i], 3)}</td><td>${n2(d.y[i], 3)}</td><td>${n2(d.vx[i], 2)}</td><td>${n2(d.vy[i], 2)}</td><td>${n2(d.ax[i], 2)}</td><td>${n2(d.ay[i], 2)}</td></tr>`).join('')}</tbody></table></div>`).join('');
 }
 function vlTSV(sep){ const D = vlData().filter(d => d.fr.length), u = vlU(); const rows = [];
@@ -42448,6 +42657,7 @@ async function vlAct(e){
   const b = e.target.closest('[data-vl]'); if (!b || !VL.el.contains(b) || b.disabled) return; const a = b.dataset.vl;
   if (a === 'close') vlClose(); else if (a === 'step') vlGo(VL.f + +b.dataset.d); else if (a === 'play') vlPlay();
   else if (a === 'sample'){ VL.v.crossOrigin = 'anonymous'; vlLoad(null, 'media/vl-sample.webm'); VL.v.addEventListener('error', () => { vlQ('#vl-empty').hidden = false; vlToast('The sample video isn’t available here.'); }, {once:true}); }
+  else if (a === 'vzoom'){ if (b.dataset.k === 'fit'){ VL.zm = {s:1, x:0, y:0}; vlZoom(1); } else vlZoom(b.dataset.k === 'in' ? 1.5 : 1 / 1.5); }
   else if (a === 'view'){ VL.view = b.dataset.v; vlLayout(); }
   else if (a === 'fs'){ if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else (VL.el.requestFullscreen ? VL.el.requestFullscreen() : Promise.reject()).catch(() => vlToast('Full screen isn’t available here.')); }
   else if (a === 'tab'){ VL.tab = b.dataset.t; if (VL.tab !== 'lens' && VL.mode === 'line') vlLineDone(); vlLayout(); }
@@ -42467,10 +42677,13 @@ async function vlAct(e){
   else if (a === 'every') vlPop(b, `<div class="vl-menu" role="menu">${[1, 2, 3, 4, 5, 10].map(r => `<button type="button" role="menuitemradio" aria-checked="${VL.every === r}" data-p="${r}">Every ${r === 1 ? 'frame' : r + ' frames'}</button>`).join('')}</div>`, v => { VL.every = +v; vlCtl(); })
   else if (a === 'tool'){ VL.graphs.forEach(g => { g.tool = b.dataset.k; g.hov = null; }); vlGraphs(); }
   else if (a === 'fitt'){ VL.graphs.forEach(g => { g.fitType = b.dataset.k; }); vlGraphs(); }
-  else if (a === 'gn'){ VL.gn = +b.dataset.k; vlGraphs(); }
+  else if (a === 'gn'){ VL.gn = +b.dataset.k; VL.focus = null; vlGraphs(); }
+  else if (a === 'gset') vlGset(b);
+  else if (a === 'gopts') vlGopts(b);
+  else if (a === 'gfocus'){ const i = +b.dataset.i; VL.focus = VL.focus === i ? null : i; vlGraphs(); }
   else if (a === 'zoom'){ const g = VL.graphs[+b.dataset.i]; if (g){ if (b.dataset.k === 'fit') g.fitAll(); else g.zoom(b.dataset.k === 'in' ? 0.8 : 1.25); } }
-  else if (a === 'gvar'){ const i = +b.dataset.i; vlPop(b, `<div class="vl-menu" role="menu">${['x', 'y', 'vx', 'vy', 'speed', 'ax', 'ay', 'path'].map(k => `<button type="button" role="menuitemradio" aria-checked="${VL.g[i].key === k}" data-p="${k}">${k === 'path' ? 'y against x (the path)' : `${VL_HTMLK[k]} against t`}</button>`).join('')}</div>`, k => { VL.g[i].key = k; vlGraphs(); }); }
-  else if (a === 'gpng'){ const g = VL.graphs[+b.dataset.i]; if (g) g.png().then(bl => vlSave(`video-lab-${g.s.key}.png`, bl)); }
+  else if (a === 'gvar'){ const i = +b.dataset.i; vlPop(b, `<div class="vl-menu vl-qm" role="menu">${VL_QMENU.map(([h, L]) => `<div class="vl-mh">${h}</div>${L.map(([k, l]) => `<button type="button" role="menuitemradio" aria-checked="${VL.g[i].key === k}" data-p="${k}">${l}</button>`).join('')}`).join('')}</div>`, k => { VL.g[i].key = k; VL.g[i].xr = {m:'auto'}; VL.g[i].yr = {m:'auto'}; VL.gUser = true; vlGraphs(); }); }
+  else if (a === 'gpng'){ const i = +b.dataset.i, g = VL.graphs[i]; if (g && g.s){ const G = VL.g[i], t = G.title || (G.key === 'path' ? 'y against x' : `${VL_KEYS[G.key][0].replace('_', '')} against t`); g.png(t).then(bl => vlSave(`video-lab-${(G.title || g.s.key).replace(/[^\w-]+/g, '-').toLowerCase()}.png`, bl)); } }
   else if (a === 'row') vlGo(+b.dataset.f);
   else if (a === 'copy'){ try { await navigator.clipboard.writeText(vlTSV('\t')); vlToast('Copied. Paste it into a spreadsheet.'); } catch (err){ vlToast('Copy didn’t work here. Use Download CSV.'); } }
   else if (a === 'csv') vlSave('video-lab.csv', vlTSV(','), 'text/csv');
@@ -42484,7 +42697,7 @@ async function vlAct(e){
   else if (a === 'lens-save'){ const name = await vlAsk('Save this lens fix', `<label class="vl-fl">Name<input class="vl-inp" id="vl-ln" maxlength="40" placeholder="My phone, 0.5× lens"></label><p class="vl-sm">It stays in this browser on this device.</p>`, 'Save', false, {read:f => (f.querySelector('#vl-ln').value || '').trim() || null});
     if (name){ const s = vlLensSaved().filter(x => x.name !== name); s.push({name, k1:VL.lens.k1, k2:VL.lens.k2}); try { localStorage.setItem('vl-lenses', JSON.stringify(s.slice(-12))); vlToast('Saved on this device.'); } catch (err){ vlToast('This browser won’t save it.'); } vlLensPane(); } }
   else if (a === 'file-menu') vlPop(b, `<div class="vl-menu" role="menu"><button type="button" role="menuitem" data-p="save"${vlCount() ? '' : ' disabled'}>Save analysis…</button><button type="button" role="menuitem" data-p="open">Open an analysis…</button><hr><button type="button" role="menuitem" data-p="copy"${vlCount() ? '' : ' disabled'}>Copy table</button><button type="button" role="menuitem" data-p="csv"${vlCount() ? '' : ' disabled'}>Download CSV</button><hr><button type="button" role="menuitem" data-p="clear"${vlCount() ? '' : ' disabled'}>Clear all marks</button></div>`, async k => {
-      if (k === 'save') vlSave((VL.name || 'video').replace(/\.[^.]+$/, '') + '.videolab.json', JSON.stringify({kind:'eza-video-lab', v:1, video:VL.name, W:VL.W, H:VL.H, fps:VL.fps, ffps:VL.ffps, every:VL.every, tracks:VL.tracks, scale:VL.scale, axes:VL.axes, lens:VL.lens, lines:VL.lines}), 'application/json');
+      if (k === 'save') vlSaveFile();
       else if (k === 'open'){ const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.addEventListener('change', async () => { const f = i.files && i.files[0]; if (!f) return; try { const o = JSON.parse(await f.text()); if (o.kind !== 'eza-video-lab') throw 0; if (!VL.W){ VL.loadAfter = o; vlToast(`Now open the video: ${o.video || 'the same one'}.`); vlQ('#vl-in').click(); } else vlApplyFile(o); } catch (err){ vlToast('That isn’t a video lab file.'); } }); i.click(); }
       else if (k === 'csv') vlSave('video-lab.csv', vlTSV(','), 'text/csv');
       else if (k === 'copy') navigator.clipboard.writeText(vlTSV('\t')).then(() => vlToast('Copied. Paste it into a spreadsheet.'), () => vlToast('Copy didn’t work here. Use Download CSV.'));
@@ -42493,8 +42706,9 @@ async function vlAct(e){
       <b>Keys</b><ul><li>← → step a frame (Shift: 10 frames), Space plays</li><li>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes this frame’s mark</li><li>On a graph: ← → move along the points, + − zoom, 0 fits all</li><li>F full screen, Esc closes</li></ul><p class="vl-sm">Velocity is (x after − x before) ÷ (time between them), so you can check any row by hand.</p></div>`, () => false);
 }
 function vlLineDone(){ VL.lines = VL.lines.filter(x => x.length); VL.mode = VL.scale ? 'track' : 'scale'; vlLensPane(); vlPaint(); }
-function vlApplyFile(o){ vlSnap(); Object.assign(VL, {tracks:o.tracks || vlFresh().tracks, scale:o.scale || null, axes:o.axes || {o:null, ang:0}, lens:Object.assign({k1:0, k2:0, id:'main'}, o.lens), lines:o.lines || [], fps:+o.fps || VL.fps, every:+o.every || 1, cur:0, mode:'track'});
-  if (o.W && (o.W !== VL.W || o.H !== VL.H)) vlToast('This video is a different size from the one the analysis was made with.'); else vlToast('Analysis opened.'); vlRender(); vlLayout(); }
+function vlApplyFile(o, msg){ vlSnap(); Object.assign(VL, {tracks:o.tracks || vlFresh().tracks, scale:o.scale || null, axes:o.axes || {o:null, ang:0}, lens:Object.assign({k1:0, k2:0, id:'main'}, o.lens), lines:o.lines || [], fps:+o.fps || VL.fps, every:+o.every || 1, cur:0, mode:o.scale ? 'track' : 'scale'});
+  const G = o.graphs; if (G && Array.isArray(G.g)){ VL.g = [0, 1, 2, 3].map(i => Object.assign(vlGOpt(['x', 'vx', 'ax', 'y'][i]), G.g[i] || {})); VL.gn = Math.max(1, Math.min(4, +G.gn || 2)); VL.smooth = +G.smooth || 0; VL.link = G.link !== false; VL.gUser = !!G.gUser; }
+  if (o.W && (o.W !== VL.W || o.H !== VL.H)) vlToast('This video is a different size from the one the analysis was made with.'); else vlToast(msg || 'Analysis opened.'); vlRender(); vlLayout(); }
 function vlKey(e){
   if (!VL.open) return; const t = e.target, typing = t && (/^(INPUT|TEXTAREA)$/.test(t.tagName) && !/^(range|checkbox)$/.test(t.type));
   if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); if (VL.dlg) VL.dlg(); else if (VL.pop) vlPopClose(); else if (VL.auto) VL.auto = false; else if (VL.mode === 'line') vlLineDone(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else vlClose(); return; }
@@ -42507,6 +42721,9 @@ function vlKey(e){
   else if (e.key === 'ArrowLeft' || e.key === ','){ e.preventDefault(); vlGo(VL.f - (e.shiftKey ? 10 : 1)); }
   else if (e.key === ' ' && !(t && /^(BUTTON|SUMMARY)$/.test(t.tagName))){ e.preventDefault(); vlPlay(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && VL.mode === 'track'){ e.preventDefault(); vlAct({target:vlQ('[data-vl="del"]') || document.body}); }
+  else if ((e.key === '+' || e.key === '=') && VL.W){ e.preventDefault(); vlZoom(1.5); }
+  else if ((e.key === '-' || e.key === '_') && VL.W){ e.preventDefault(); vlZoom(1 / 1.5); }
+  else if (e.key === '0' && VL.W){ e.preventDefault(); VL.zm = {s:1, x:0, y:0}; vlZoom(1); }
   else if (k === 'f' && VL.W){ e.preventDefault(); vlAct({target:vlQ('[data-vl="fs"]')}); }
 }
 try { if (typeof ACT !== 'undefined') Object.assign(ACT, {'video-lab':() => vlOpen()}); } catch (e){}
@@ -42539,13 +42756,20 @@ const VL_CSS = `
 .vl-chip i{width:10px;height:10px;border-radius:50%}.vl-chip small{color:var(--muted,#5b6474)}.vl-chip.on{border-color:var(--brand,#1f4fd8);box-shadow:0 0 0 1px var(--brand,#1f4fd8) inset;font-weight:600}
 .vl-stage{position:relative;flex:1;min-height:200px;background:#0b0d12;border-radius:12px;overflow:hidden;cursor:crosshair;touch-action:none;user-select:none}
 .vl-stage.drop{box-shadow:0 0 0 3px var(--brand,#1f4fd8) inset}
-.vl-stage video,.vl-stage #vl-gl,.vl-ov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.vl-ov{pointer-events:none;overflow:visible}
+.vl-view{position:absolute;inset:0;transform-origin:0 0}.vl-stage video,.vl-stage #vl-gl,.vl-ov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.vl-zm{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:4px;background:rgba(10,12,18,.72);border-radius:999px;padding:3px;color:#fff;font-size:12px;z-index:3}.vl-zm[hidden]{display:none}
+.vl-zm .vl-b{background:transparent;border-color:transparent;color:#fff;width:30px;min-height:30px}.vl-zm .vl-b:hover{background:rgba(255,255,255,.16)}#vl-zp{min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}
+#vl[data-tall="1"][data-view="split"] .vl-body{grid-template-columns:minmax(560px,44%) minmax(0,1fr)}.vl-ov{pointer-events:none;overflow:visible}
 .vl-loupe{position:absolute;border-radius:50%;box-shadow:0 0 0 2px #fff,0 6px 20px rgba(0,0,0,.45);pointer-events:none;z-index:2}
 .vl-hint{position:absolute;left:10px;top:10px;max-width:calc(100% - 20px);background:rgba(10,12,18,.78);color:#fff;font-size:13px;padding:6px 11px;border-radius:999px;pointer-events:none}
 .vl-empty{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;color:#c9d1de;padding:30px;max-width:560px;margin:auto;cursor:default}.vl-empty b{color:#fff;font-size:18px}.vl-empty small{color:#98a2b3}
 .vl-eb{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px}.vl-empty .vl-b:not(.vl-pri){background:#1d222c;border-color:#343b48;color:#fff}
 .vl-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.vl-play{min-width:72px}
-.vl-ft{font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap;min-width:13.5em}#vl-seek{flex:1;min-width:120px;accent-color:var(--brand,#1f4fd8);height:30px}
+.vl-ft{font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap;min-width:13.5em}#vl-seek{flex:1;min-width:120px;height:30px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;touch-action:none;--p:0%}
+#vl-seek::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--brand,#1f4fd8) var(--p),var(--line,#dde2ea) var(--p))}
+#vl-seek::-moz-range-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--brand,#1f4fd8) var(--p),var(--line,#dde2ea) var(--p))}
+#vl-seek::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-7px;border-radius:50%;background:#fff;border:2px solid var(--brand,#1f4fd8);box-shadow:0 1px 4px rgba(0,0,0,.25);cursor:grab}
+#vl-seek::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid var(--brand,#1f4fd8);cursor:grab}#vl-seek:active::-webkit-slider-thumb{cursor:grabbing;transform:scale(1.1)}
 .vl-sm{font-size:12.5px;color:var(--muted,#5b6474)}.vl-num{font-variant-numeric:tabular-nums;font-size:13px;min-width:3.5em;text-align:center;white-space:nowrap}
 .vl-fbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 10px 8px}.vl-fbar[hidden]{display:none}
 #vl[data-view="graph"] .vl-strow{display:grid;grid-template-columns:1fr 1fr}
@@ -42555,13 +42779,27 @@ const VL_CSS = `
 .vl-tabs button[aria-selected="true"]{color:var(--ink,#10131a);border-bottom-color:var(--brand,#1f4fd8)}
 .vl-pane{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}.vl-pane[hidden]{display:none}
 .vl-gbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px}
-.vl-graphs{flex:1;min-height:0;display:grid;grid-template-rows:repeat(var(--n,1),minmax(150px,1fr));gap:4px;padding:0 10px 10px}.vl-graphs[data-n="2"]{--n:2}
-.vl-gslot{display:flex;flex-direction:column;min-height:0;border:1px solid var(--line,#dde2ea);border-radius:var(--vlr);padding:4px 6px 6px}
-.vl-gh{display:flex;align-items:center;gap:6px}.vl-gpick{border:0;background:transparent;color:inherit;font:600 13.5px inherit;font-family:inherit;padding:5px 8px;border-radius:8px;cursor:pointer}.vl-gpick:hover{background:var(--soft,#eef3ff)}
+#vl-p-graph{container:vlg/inline-size}
+.vl-graphs{flex:1;min-height:0;display:grid;grid-template-rows:repeat(var(--n,1),minmax(170px,1fr));gap:8px;padding:0 10px 10px}.vl-graphs[data-n="2"]{--n:2}.vl-graphs[data-n="3"]{--n:3}.vl-graphs[data-n="4"]{--n:4}
+@container vlg (min-width:460px){.vl-graphs[data-n="4"]{--n:2;grid-template-columns:1fr 1fr}}
+.vl-graphs[data-focus]{--n:1;grid-template-columns:1fr}.vl-graphs[data-focus] .vl-gslot:not(.vl-on){display:none}
+.vl-gslot{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--panel,#fff);border:1px solid var(--line,#dde2ea);border-radius:12px;padding:4px 8px 8px;container:vls/inline-size}
+.vl-gh{display:flex;align-items:center;gap:2px;min-width:0}.vl-gh .vl-q{color:var(--muted,#5b6474)}.vl-gh .vl-q:hover{color:var(--ink,#10131a)}.vl-gh [hidden]{display:none}.vl-zq{display:inline-flex;gap:2px}
+.vl-gpick{border:0;background:transparent;color:inherit;font:650 14px inherit;font-family:inherit;padding:6px 8px;border-radius:8px;cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.vl-gpick:hover{background:var(--soft,#eef3ff)}.vl-car{color:var(--muted,#5b6474);font-size:11px}
+@container vls (max-width:380px){.vl-zq{display:none}.vl-gpick{font-size:13px}}@container vls (max-width:470px){.vg-co{display:none}}
 .vl-gc{flex:1;min-height:0;display:flex;flex-direction:column}
 .vg{--x:0}.vg-plot{position:relative;flex:1;min-height:110px}.vg-plot canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;border-radius:6px}
-.vg-read{min-height:22px;font-size:13px;padding:3px 4px 0;font-variant-numeric:tabular-nums}.vg-sm{color:var(--muted,#5b6474);font-size:12px}.vg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
-#vl[data-view="graph"] .vg-read,#vl.vl-fs .vg-read{font-size:15px}
+.vg-read{min-height:0;font-size:13px;padding:4px 4px 0;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.vg-r1{font-weight:650;font-size:14px}.vg-r2{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.vl-graphs[data-n="3"] .vg-co,.vl-graphs[data-n="4"] .vg-co{display:none}.vl-graphs[data-focus] .vg-co{display:inline-flex}
+.vg-chip{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--line,#dde2ea);border-radius:999px;font-size:12.5px;white-space:nowrap}.vg-key{background:var(--soft,#eef3ff);border-color:transparent;font-weight:650}
+.vg-sm{color:var(--muted,#5b6474);font-size:12px}.vg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.vl-gnum button{padding:6px 8px}.vl-gi{display:grid;width:16px;height:14px;gap:2px}.vl-gi i{background:currentColor;opacity:.55;border-radius:2px}.vl-gi1 i:nth-child(n+2),.vl-gi2 i:nth-child(n+3),.vl-gi3 i:nth-child(n+4){display:none}
+.vl-gi2{grid-template-rows:1fr 1fr}.vl-gi3{grid-template-rows:1fr 1fr 1fr;gap:1.5px}.vl-gi4{grid-template:1fr 1fr/1fr 1fr}[aria-pressed="true"]>.vl-gi i{opacity:1}
+.vl-gset{display:grid;gap:10px;padding:8px;width:min(360px,calc(100vw - 32px))}.vl-gsh{display:flex;align-items:center}.vl-gsr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.vl-gsl{font-size:12.5px;color:var(--muted,#5b6474);min-width:84px}
+.vl-gsr .vl-inp{flex:1}.vl-gsi{padding-left:92px;flex-wrap:nowrap}.vl-gsi label{display:flex;gap:5px;align-items:center;font-size:13px}.vl-gsi .vl-inp{flex:none;width:5.6em}.vl-gsc{display:grid;gap:6px}.vl-gsc .vl-gsl{min-width:0}
+.vl-gobj{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.vl-sws{display:flex;gap:4px}.vl-sw{width:22px;height:22px;border-radius:50%;border:2px solid var(--panel,#fff);box-shadow:0 0 0 1px var(--line,#dde2ea);cursor:pointer;padding:0}.vl-sw[aria-pressed="true"]{box-shadow:0 0 0 2px var(--ink,#10131a)}
+.vl-qm .vl-mh{font-size:11.5px;font-weight:650;color:var(--muted,#5b6474);padding:8px 10px 2px;text-transform:none}
+#vl[data-view="graph"] .vg-read,#vl.vl-fs .vg-read,.vl-graphs[data-focus] .vg-read{font-size:15px}#vl[data-view="graph"] .vg-r1,#vl.vl-fs .vg-r1,.vl-graphs[data-focus] .vg-r1{font-size:16px}
 .vl-pad{padding:12px 14px}.vl-tbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:10px 12px}
 .vl-th{margin:6px 12px 4px;font-size:13px;display:flex;align-items:center;gap:6px}.vl-th i{width:10px;height:10px;border-radius:50%}
 .vl-tw{margin:0 12px 12px;border:1px solid var(--line,#dde2ea);border-radius:8px;overflow:auto;max-height:60vh}
@@ -42578,8 +42816,8 @@ const VL_CSS = `
 .vl-help ol,.vl-help ul{margin:2px 0 8px;padding-left:20px;font-size:13px}.vl-help ol{list-style:decimal}.vl-help ul{list-style:disc}.vl-help li{margin:2px 0}
 .vl-row{display:flex;gap:8px;align-items:center}.vl-inp{border:1px solid var(--line,#dde2ea);border-radius:8px;padding:7px 9px;font:inherit;font-size:15px;background:var(--panel,#fff);color:inherit;min-width:0}.vl-n{width:6em}
 .vl-dlgw{position:absolute;inset:0;background:rgba(10,12,18,.42);display:grid;place-items:center;z-index:80}
-.vl-dlg{background:var(--panel,#fff);color:var(--ink,#10131a);border-radius:14px;padding:18px;width:min(420px,calc(100vw - 24px));box-shadow:0 20px 50px rgba(0,0,0,.3);display:grid;gap:12px}
-.vl-dlg h3{margin:0;font-size:17px}.vl-dlgb{display:grid;gap:8px}.vl-dlgb p{margin:0}.vl-dlga{display:flex;justify-content:flex-end;gap:8px}.vl-fl{display:grid;gap:6px;font-weight:500}.vl-fl .vl-inp{flex:1}
+.vl-dlg{background:var(--panel,#fff);color:var(--ink,#10131a);border-radius:14px;padding:18px;width:min(460px,calc(100vw - 24px));box-shadow:0 20px 50px rgba(0,0,0,.3);display:grid;gap:12px}
+.vl-dlg h3{margin:0;font-size:17px}.vl-dlgb{display:grid;gap:8px}.vl-dlgb p{margin:0}.vl-dlga{display:flex;justify-content:flex-end;gap:8px}.vl-dlga [hidden]{display:none}.vl-fl{display:grid;gap:6px;font-weight:500}.vl-fl .vl-inp{flex:1}
 .vl-toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,20px);background:#1d222c;color:#fff;padding:9px 16px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:90;max-width:calc(100vw - 30px)}.vl-toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){.vl-toast{transition:none}}
 @media (max-width:1100px){.vl-hide-s{display:none}.vl-file{display:none}}
