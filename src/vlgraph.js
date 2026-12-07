@@ -44,7 +44,7 @@ const vgH = s => String(s).replace(/_([A-Za-z0-9]+)/g, '<sub>$1</sub>');
 
 class VLGraph {
   constructor(host, o = {}){
-    this.o = o; this.host = host; this.tool = 'examine'; this.fitType = 'quad'; this.sel = null; this.pick = null; this.view = null; this.autoView = true; this.cursorX = null; this.active = 0; this.big = false;
+    this.o = o; this.host = host; this.tool = 'examine'; this.fitType = 'auto'; this.sel = null; this.pick = null; this.view = null; this.autoView = true; this.cursorX = null; this.active = 0; this.big = false;
     host.classList.add('vg'); host.innerHTML = '<div class="vg-plot"><canvas tabindex="0" role="img"></canvas></div><div class="vg-read" aria-live="polite"></div>';
     this.cv = host.querySelector('canvas'); this.rd = host.querySelector('.vg-read'); this.ptr = new Map();
     this.ro = new ResizeObserver(() => this.draw()); this.ro.observe(host.querySelector('.vg-plot'));
@@ -198,13 +198,15 @@ class VLGraph {
     // data: lines, then dots with a ring of the background so they stay apart
     const style = O.style || 'both', many = S.series.reduce((a, s) => a + s.xs.length, 0) > 160, r = (this.big ? 4.6 : 4) * (many && style === 'both' ? 0.8 : 1);
     S.series.forEach(s => {
-      if (style !== 'dots'){ c.strokeStyle = s.color; c.globalAlpha = style === 'both' ? 0.55 : 1; c.lineWidth = style === 'both' ? 1.5 : 2.25; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); let on = false; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y)){ on = false; return; } const X = this.sx(x), Yp = this.sy(y); on ? c.lineTo(X, Yp) : c.moveTo(X, Yp); on = true; }); c.stroke(); c.globalAlpha = 1; }
+      // the line breaks where points were skipped (more than 3.5 times the usual spacing), so it never joins a stray point to the rest
+      const gx = S.xl === 't' && s.xs.length > 2 ? (() => { const d = s.xs.slice(1).map((x, i) => x - s.xs[i]).sort((a, b) => a - b); return d[Math.floor(d.length / 2)] * 3.5; })() : Infinity;
+      if (style !== 'dots'){ c.strokeStyle = s.color; c.globalAlpha = style === 'both' ? 0.55 : 1; c.lineWidth = style === 'both' ? 1.5 : 2.25; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); let on = false; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y) || (i && x - s.xs[i - 1] > gx)){ on = false; } if (!isFinite(y)) return; const X = this.sx(x), Yp = this.sy(y); on ? c.lineTo(X, Yp) : c.moveTo(X, Yp); on = true; }); c.stroke(); c.globalAlpha = 1; }
       if (style !== 'line'){ c.lineWidth = 1.5; c.strokeStyle = C.bg; c.fillStyle = s.color; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y)) return; c.beginPath(); c.arc(this.sx(x), this.sy(y), r, 0, 7); c.fill(); c.stroke(); }); } });
     // fit
     if (this.tool === 'fit' && A){ const ix = A.xs.map((x, i) => i).filter(i => isFinite(A.ys[i]) && (!this.sel || (A.xs[i] >= this.sel.a && A.xs[i] <= this.sel.b)));
-      const Fi = vgFit(ix.map(i => A.xs[i]), ix.map(i => A.ys[i]), this.fitType); this.lastFit = Fi;
-      if (Fi){ const a = this.sel ? this.sel.a : V.x0, b = this.sel ? this.sel.b : V.x1; c.strokeStyle = C.ink; c.globalAlpha = 0.85; c.lineWidth = 2; c.setLineDash([7, 5]); c.beginPath(); for (let k = 0; k <= 120; k++){ const x = a + (b - a) * k / 120, X = this.sx(x), Yp = this.sy(Fi.f(x)); k ? c.lineTo(X, Yp) : c.moveTo(X, Yp); } c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
-        const T = this.fitText(Fi, S); info = T.html; card = T.card; } else info = `<div class="vg-r2"><span class="vg-sm">Pick at least ${this.fitType === 'quad' ? 3 : 2} points for a fit.</span></div>`; }
+      const ft = this.fitType === 'auto' ? S.fitAuto || 'lin' : this.fitType, Fi = vgFit(ix.map(i => A.xs[i]), ix.map(i => A.ys[i]), ft); this.lastFit = Fi;
+      if (Fi){ const xs = ix.map(i => A.xs[i]), a = this.sel ? this.sel.a : Math.min(...xs), b = this.sel ? this.sel.b : Math.max(...xs); c.strokeStyle = C.ink; c.globalAlpha = 0.85; c.lineWidth = 2; c.setLineDash([7, 5]); c.beginPath(); for (let k = 0; k <= 120; k++){ const x = a + (b - a) * k / 120, X = this.sx(x), Yp = this.sy(Fi.f(x)); k ? c.lineTo(X, Yp) : c.moveTo(X, Yp); } c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+        const T = this.fitText(Fi, S); info = T.html; card = T.card; } else info = `<div class="vg-r2"><span class="vg-sm">Pick at least ${ft === 'quad' ? 3 : 2} points for a fit.</span></div>`; }
     // slope (tangent) at the picked or hovered point
     const P = (this.tool === 'slope' && this.hov) || this.pick;
     if (this.tool === 'slope' && P && S.series[P.s]){ const s = S.series[P.s], m = vgSlopeAt(s.xs, s.ys, P.i);

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-GOzTErp5C7hWpwckY1GVQDmOc996HA3fsXOAb8hJ0ng=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-Gp4VTtts+3Cp4+0yfnhECqiE7Z/d/t+NJKJNOTwZppo=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -30311,6 +30311,7 @@ const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
   {d:'2026-12-07', t:'Put a test away when you’re done', x:'In the test generator, the × on a test’s tab (or Done: put it away in Give this test) saves it to the library as given and takes it off the tabs. Open it again any time from My tests or the Library.'},
   {d:'2026-12-07', t:'Simpler student site setup', x:'Home → Student site now opens with what students see today, what’s coming up, and the class link. Turn a whole unit or one topic on with its switch, tap a topic’s date pill to schedule it, find any topic by name, or open everything your lesson plans say you’ve taught in one click.'},
+  {d:'2026-12-07', t:'Video lab: smarter auto-follow, stray marks caught, and a switch for students', x:'“Let the computer follow it” predicts a falling or thrown object’s path, looks wider before giving up, stops when the object comes to rest, rings marks it isn’t sure of in orange, and can be undone in one tap. A mark far from the others (a click by mistake) is flagged with a Remove button, and graphs no longer join it to the rest. Fit has a new “Best for each graph” choice. Student site settings can turn auto-follow off for students.'},
   {d:'2026-12-07', t:'Video lab: a simple three-step guide', x:'The video lab now walks through three steps: set the scale, mark the object, read the graphs. Each step gives one plain instruction and its main button. Your first click on the object becomes 0, 0, and “Let the computer follow it” picks up from your last click. Moving the origin, tilting the axes and the wide-lens fix are under Adjust.'},
   {d:'2026-12-07', t:'Video lab graphs: up to four at once, each with its own settings', x:'Show 1 to 4 graphs (four sit in a 2 × 2 grid). For up-and-down motion the lab picks position, velocity and acceleration in y; for sideways motion, in x. Each graph’s ⚙ sets dots or lines, gridlines or graph paper, axis ranges and a title; ⛶ enlarges one graph. Graph options add smoothing, object colors, and a mass for energy and momentum graphs. Closing now offers Save and close, and marks stay in this browser so the same video picks up where you left off.'},
   {d:'2026-12-07', t:'A full video lab: graphs you can work with, and a fix for wide-lens bend', x:'Games → Video lab. Mark a moving object frame by frame or let Auto-track follow it, with a zoom circle for exact clicks and up to four objects. Graphs have numbered axes and show big or full screen; tap a point to read it, see the slope there, drag across a range for the area under the curve, or fit a line or quadratic. A phone’s ultra wide lens bends straight lines: click along a straight edge and the lab measures the bend and corrects every mark. Students can open it from their study hub too. Try the sample video.'},
@@ -33239,7 +33240,7 @@ function classRun(m, root){
     else if (h === 'fx') practice('fx', b.dataset.q);
     else if (h === 'ft') practice('ft', b.dataset.t);
     else if (h === 'fc') fcShow();
-    else if (h === 'vlab' && typeof vlOpen === 'function') vlOpen();
+    else if (h === 'vlab' && typeof vlOpen === 'function') vlOpen({follow:!(m.opts && m.opts.vlFollow === false)});
     else if (h === 'fohide'){ if (FO){ FO.x = 1; try { localStorage.setItem(WK, JSON.stringify(FO)); } catch {} } render(); const t = $('.hb-tile'); if (t) t.focus(); }
   });
   root._hub = () => ({H, save, fresh, msHas, plState, MS, plNext, plFocus, rvCount, rvBuild, dnum, ptPick, ptGet, mkInst, ptMark, sgOf, units, heatQ, ptCan, items, AS, FO, asProg, asCode});   // for tests
@@ -34503,6 +34504,7 @@ async function studentSiteDialog(k0){
         ${F2('Worked example', opt('example', C.opts.example === false ? 0 : C.opts.exampleAfter, [[1, 'After 1 miss'], [2, 'After 2 misses'], [3, 'After 3 misses'], [0, 'Never']]))}
         ${F2('Show the answer and solution', opt('reveal', C.opts.reveal, [['auto', 'When attempts run out'], ['button', +C.opts.attempts > 1 ? `Also a button after ${+C.opts.attempts - 1} miss${+C.opts.attempts === 2 ? '' : 'es'}` : +C.opts.attempts === 0 ? 'Also a button after 3 misses' : 'Also a button (not with 1 try)']]))}</div>
         <label class="tog"><input type="checkbox" data-ob="ladder"${C.opts.ladder === false ? '' : ' checked'}${C.opts.hints === 'off' ? ' disabled' : ''}><span>Step-by-step help on calculations <span class="help">Students pick the unknown, list the givens, choose the big idea and check their equation before seeing a worked example with other numbers. A problem solved after the worked example counts as right after help, not first try.</span></span></label>
+        <label class="tog"><input type="checkbox" data-ob="vlFollow"${C.opts.vlFollow === false ? '' : ' checked'}><span>Video lab: “Let the computer follow it” <span class="help">The computer marks the moving object frame by frame after one click. Turn it off to have students click the object in every frame themselves.</span></span></label>
         <p class="help m-0">Questions marked “test only” never go to students. Each unit with enough open questions also gets a practice test (2 mild, 2 medium, 1 spicy, no help) and an online study guide.</p></section>
       ${SS2(4, 'tw', 'Test windows', 'The hub closes for a period during its test.')}${per.length ? `<div class="grid gap-2">${per.map(p => { const w = C.tw[p] || []; return `<div class="ss-tw" data-p="${esc(p)}"><b>Period ${esc(p)}</b><label>From <input type="datetime-local" class="inp ss-tw0" value="${esc(w[0] || '')}"></label><label>to <input type="datetime-local" class="inp ss-tw1" value="${esc(w[1] || '')}"></label><button type="button" class="btn sm ghost" data-twx="${esc(p)}"${w[0] || w[1] ? '' : ' hidden'}>Clear</button><span class="ss-twbad tx-warn" role="alert">${esc(ssTwBad(w))}</span></div>`; }).join('')}</div>` : `<div class="flex flex-wrap items-center gap-3"><span class="help">Add your class periods so students can pick theirs and you can close the hub during a test.</span><button type="button" class="btn sm" data-act="courses">Courses I teach</button></div>`}</section>
       ${SS2(5, 'rp', 'Share the link', sheet ? 'One link per course. It never changes, so post it once and save your changes here.' : 'The link holds these settings, so after a change, copy a new link and post it in place of the old one.')}
@@ -41945,7 +41947,7 @@ const vgH = s => String(s).replace(/_([A-Za-z0-9]+)/g, '<sub>$1</sub>');
 
 class VLGraph {
   constructor(host, o = {}){
-    this.o = o; this.host = host; this.tool = 'examine'; this.fitType = 'quad'; this.sel = null; this.pick = null; this.view = null; this.autoView = true; this.cursorX = null; this.active = 0; this.big = false;
+    this.o = o; this.host = host; this.tool = 'examine'; this.fitType = 'auto'; this.sel = null; this.pick = null; this.view = null; this.autoView = true; this.cursorX = null; this.active = 0; this.big = false;
     host.classList.add('vg'); host.innerHTML = '<div class="vg-plot"><canvas tabindex="0" role="img"></canvas></div><div class="vg-read" aria-live="polite"></div>';
     this.cv = host.querySelector('canvas'); this.rd = host.querySelector('.vg-read'); this.ptr = new Map();
     this.ro = new ResizeObserver(() => this.draw()); this.ro.observe(host.querySelector('.vg-plot'));
@@ -42099,13 +42101,15 @@ class VLGraph {
     // data: lines, then dots with a ring of the background so they stay apart
     const style = O.style || 'both', many = S.series.reduce((a, s) => a + s.xs.length, 0) > 160, r = (this.big ? 4.6 : 4) * (many && style === 'both' ? 0.8 : 1);
     S.series.forEach(s => {
-      if (style !== 'dots'){ c.strokeStyle = s.color; c.globalAlpha = style === 'both' ? 0.55 : 1; c.lineWidth = style === 'both' ? 1.5 : 2.25; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); let on = false; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y)){ on = false; return; } const X = this.sx(x), Yp = this.sy(y); on ? c.lineTo(X, Yp) : c.moveTo(X, Yp); on = true; }); c.stroke(); c.globalAlpha = 1; }
+      // the line breaks where points were skipped (more than 3.5 times the usual spacing), so it never joins a stray point to the rest
+      const gx = S.xl === 't' && s.xs.length > 2 ? (() => { const d = s.xs.slice(1).map((x, i) => x - s.xs[i]).sort((a, b) => a - b); return d[Math.floor(d.length / 2)] * 3.5; })() : Infinity;
+      if (style !== 'dots'){ c.strokeStyle = s.color; c.globalAlpha = style === 'both' ? 0.55 : 1; c.lineWidth = style === 'both' ? 1.5 : 2.25; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); let on = false; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y) || (i && x - s.xs[i - 1] > gx)){ on = false; } if (!isFinite(y)) return; const X = this.sx(x), Yp = this.sy(y); on ? c.lineTo(X, Yp) : c.moveTo(X, Yp); on = true; }); c.stroke(); c.globalAlpha = 1; }
       if (style !== 'line'){ c.lineWidth = 1.5; c.strokeStyle = C.bg; c.fillStyle = s.color; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y)) return; c.beginPath(); c.arc(this.sx(x), this.sy(y), r, 0, 7); c.fill(); c.stroke(); }); } });
     // fit
     if (this.tool === 'fit' && A){ const ix = A.xs.map((x, i) => i).filter(i => isFinite(A.ys[i]) && (!this.sel || (A.xs[i] >= this.sel.a && A.xs[i] <= this.sel.b)));
-      const Fi = vgFit(ix.map(i => A.xs[i]), ix.map(i => A.ys[i]), this.fitType); this.lastFit = Fi;
-      if (Fi){ const a = this.sel ? this.sel.a : V.x0, b = this.sel ? this.sel.b : V.x1; c.strokeStyle = C.ink; c.globalAlpha = 0.85; c.lineWidth = 2; c.setLineDash([7, 5]); c.beginPath(); for (let k = 0; k <= 120; k++){ const x = a + (b - a) * k / 120, X = this.sx(x), Yp = this.sy(Fi.f(x)); k ? c.lineTo(X, Yp) : c.moveTo(X, Yp); } c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
-        const T = this.fitText(Fi, S); info = T.html; card = T.card; } else info = `<div class="vg-r2"><span class="vg-sm">Pick at least ${this.fitType === 'quad' ? 3 : 2} points for a fit.</span></div>`; }
+      const ft = this.fitType === 'auto' ? S.fitAuto || 'lin' : this.fitType, Fi = vgFit(ix.map(i => A.xs[i]), ix.map(i => A.ys[i]), ft); this.lastFit = Fi;
+      if (Fi){ const xs = ix.map(i => A.xs[i]), a = this.sel ? this.sel.a : Math.min(...xs), b = this.sel ? this.sel.b : Math.max(...xs); c.strokeStyle = C.ink; c.globalAlpha = 0.85; c.lineWidth = 2; c.setLineDash([7, 5]); c.beginPath(); for (let k = 0; k <= 120; k++){ const x = a + (b - a) * k / 120, X = this.sx(x), Yp = this.sy(Fi.f(x)); k ? c.lineTo(X, Yp) : c.moveTo(X, Yp); } c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+        const T = this.fitText(Fi, S); info = T.html; card = T.card; } else info = `<div class="vg-r2"><span class="vg-sm">Pick at least ${ft === 'quad' ? 3 : 2} points for a fit.</span></div>`; }
     // slope (tangent) at the picked or hovered point
     const P = (this.tool === 'slope' && this.hov) || this.pick;
     if (this.tool === 'slope' && P && S.series[P.s]){ const s = S.series[P.s], m = vgSlopeAt(s.xs, s.ys, P.i);
@@ -42161,6 +42165,7 @@ const VL_SLOPE = {x:'x-velocity', y:'y-velocity', vx:'x-acceleration', vy:'y-acc
 // the quantity menu, in groups
 const VL_QMENU = [['Motion', [['x', 'Position x'], ['y', 'Position y'], ['vx', 'Velocity v<sub>x</sub>'], ['vy', 'Velocity v<sub>y</sub>'], ['speed', 'Speed'], ['ax', 'Acceleration a<sub>x</sub>'], ['ay', 'Acceleration a<sub>y</sub>'], ['path', 'Path: y against x']]],
   ['Energy and momentum (needs the mass)', [['ke', 'Kinetic energy, ½mv²'], ['pe', 'Potential energy, mgy'], ['e', 'Total, KE + PE'], ['px', 'Momentum p<sub>x</sub>'], ['py', 'Momentum p<sub>y</sub>']]]];
+const VL_SURE = 0.82; // auto-follow marks scoring below this (out of 1) are flagged for a check
 const VL_SWATCH = ['#1f6fe5', '#e8590c', '#0f9d58', '#a23fd1', '#d6336c', '#0b7285', '#8a6d00', '#10131a'];
 const vlGOpt = key => ({key, style:'both', grid:'major', yr:{m:'auto'}, xr:{m:'auto'}, eq:true, equal:true, title:''});
 const VL_LENS = {
@@ -42170,10 +42175,12 @@ const VL_LENS = {
   other:['Other camera', 'Webcams and Chromebook cameras vary. Check with the straight-line fix.']};
 let VL = {open:false};
 function vlFresh(){ return {tracks:[{name:'A', color:VL_COLORS[0], pts:{}}], cur:0, scale:null, axes:{o:null, ang:0}, lens:{k1:0, k2:0, id:'main'}, lines:[]}; }
-function vlOpen(){
+// o.follow === false: the teacher turned off "Let the computer follow it" (study hub setting)
+function vlOpen(o){
   if (VL.open) return;
   VL = Object.assign({open:true, url:'', name:'', W:0, H:0, ffps:30, fps:30, n:0, f:0, every:1, mode:'scale', tmp:[], view:'split', tab:'graph', corr:false, grid:false,
     g:['x', 'vx', 'ax', 'y'].map(vlGOpt), gn:2, gUser:false, smooth:0, link:true, focus:null, zm:{s:1, x:0, y:0}, touches:new Map(), rad:16, hist:[], redo:[], busy:false, auto:false, fpsGuess:null, lensMsg:''}, vlFresh());
+  VL.noFollow = !!(o && o.follow === false);
   if (!document.getElementById('vl-css')){ const st = document.createElement('style'); st.id = 'vl-css'; st.textContent = VL_CSS; document.head.appendChild(st); }
   const el = document.createElement('div'); el.id = 'vl'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'vl-h');
   el.innerHTML = `<header class="vl-top"><h2 id="vl-h">Video lab</h2><span class="vl-file" id="vl-file"></span><span class="vl-sp"></span>
@@ -42230,6 +42237,12 @@ function vlClose(force){
   VL.el.remove(); const p = VL.prev; VL = {open:false}; if (p && p.focus) p.focus();
 }
 const vlQ = s => VL.el && VL.el.querySelector(s);
+// a track's marks split where frames were skipped (more than 3 times the usual step): a lone mark far from the rest is
+// usually a click by mistake (often on the first frame), and lines must not join across the gap
+function vlRuns(fr){ if (fr.length < 2) return [fr]; const d = fr.slice(1).map((f, i) => f - fr[i]).sort((a, b) => a - b), med = d[Math.floor(d.length / 2)], lim = Math.max(3 * med, 4 * (VL.every || 1));
+  const out = [[fr[0]]]; for (let i = 1; i < fr.length; i++){ if (fr[i] - fr[i - 1] > lim) out.push([]); out[out.length - 1].push(fr[i]); } return out; }
+const vlUnsure = ti => { const T = VL.tracks[ti]; return T ? Object.keys(T.pts).map(Number).filter(f => T.pts[f][2] != null && T.pts[f][2] < VL_SURE).sort((a, b) => a - b) : []; };
+function vlStrays(){ const out = []; VL.tracks.forEach((T, ti) => { const fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b); if (fr.length < 5) return; const R = vlRuns(fr), big = Math.max(...R.map(r => r.length)); if (big < 4) return; R.forEach(r => { if (r.length <= 2 && r.length < big) r.forEach(f => out.push({ti, f})); }); }); return out; }
 const vlCount = () => VL.tracks ? VL.tracks.reduce((a, t) => a + Object.keys(t.pts).length, 0) : 0;
 function vlToast(msg){ let t = vlQ('#vl-toast'); if (!t){ t = document.createElement('div'); t.id = 'vl-toast'; t.className = 'vl-toast'; t.setAttribute('role', 'status'); VL.el.appendChild(t); } t.textContent = msg; t.classList.add('on'); clearTimeout(VL.tt); VL.tt = setTimeout(() => t.classList.remove('on'), 3200); }
 function vlSave(name, data, mime){ const b = data instanceof Blob ? data : new Blob([data], {type:mime}), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 800); }
@@ -42344,12 +42357,14 @@ const vlU = () => vlMPerPx() ? 'm' : 'px';
 // The first and last points have no point on one side, so they get no velocity (and the first and last two, no acceleration).
 function vlData(){
   let f0 = Infinity; VL.tracks.forEach(T => Object.keys(T.pts).forEach(k => { f0 = Math.min(f0, +k); }));
-  const d1 = (t, y) => y.map((_, i) => i > 0 && i < y.length - 1 && isFinite(y[i - 1]) && isFinite(y[i + 1]) ? (y[i + 1] - y[i - 1]) / (t[i + 1] - t[i - 1]) : NaN);
+  // rates never reach across skipped frames (a stray mark far from the rest would give a huge made-up velocity): g[i] is the stretch point i belongs to
+  let G = [];
+  const d1 = (t, y) => y.map((_, i) => i > 0 && i < y.length - 1 && G[i - 1] === G[i] && G[i + 1] === G[i] && isFinite(y[i - 1]) && isFinite(y[i + 1]) ? (y[i + 1] - y[i - 1]) / (t[i + 1] - t[i - 1]) : NaN);
   // smoothing: a parabola through 2h + 1 points around each one; its slope is the velocity there, twice its x² number the acceleration
   const sg = (t, y, h) => { const v = y.map(() => NaN), a = y.map(() => NaN);
-    for (let i = h; i < y.length - h; i++){ const X = [], Y = []; for (let j = i - h; j <= i + h; j++) if (isFinite(y[j])){ X.push(t[j] - t[i]); Y.push(y[j]); } if (X.length < 2 * h + 1) continue; const F = vgFit(X, Y, 'quad'); if (F){ v[i] = F.c[1]; a[i] = 2 * F.c[0]; } } return [v, a]; };
+    for (let i = h; i < y.length - h; i++){ if (G[i - h] !== G[i] || G[i + h] !== G[i]) continue; const X = [], Y = []; for (let j = i - h; j <= i + h; j++) if (isFinite(y[j])){ X.push(t[j] - t[i]); Y.push(y[j]); } if (X.length < 2 * h + 1) continue; const F = vgFit(X, Y, 'quad'); if (F){ v[i] = F.c[1]; a[i] = 2 * F.c[0]; } } return [v, a]; };
   const h = VL.smooth || 0, m = vlU() === 'm';
-  return VL.tracks.map(T => { const fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b), t = fr.map(f => vlT(f - f0)), P = fr.map(f => vlWorld(T.pts[f])), x = P.map(p => p[0]), y = P.map(p => p[1]);
+  return VL.tracks.map(T => { const fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b); G = []; vlRuns(fr).forEach((r, k) => r.forEach(() => G.push(k))); const t = fr.map(f => vlT(f - f0)), P = fr.map(f => vlWorld(T.pts[f])), x = P.map(p => p[0]), y = P.map(p => p[1]);
     let vx, vy, ax, ay; if (h){ [vx, ax] = sg(t, x, h); [vy, ay] = sg(t, y, h); } else { vx = d1(t, x); vy = d1(t, y); ax = d1(t, vx); ay = d1(t, vy); }
     const speed = vx.map((v, i) => Math.hypot(v, vy[i])), M = m && T.m > 0 ? T.m : NaN, ke = speed.map(v => 0.5 * M * v * v), pe = y.map(q => M * 9.8 * q);
     return {T, fr, t, x, y, vx, vy, ax, ay, speed, ke, pe, e:ke.map((k, i) => k + pe[i]), px:vx.map(v => M * v), py:vy.map(v => M * v)}; });
@@ -42419,6 +42434,7 @@ async function vlScaleLen(){
 /* ---------- auto-tracking: plain template matching (normalized cross-correlation), no AI ---------- */
 async function vlAuto(){
   if (VL.auto){ VL.auto = false; return; }
+  if (VL.noFollow) return;
   const T = VL.tracks[VL.cur]; if (!T.pts[VL.f]){ const back = Object.keys(T.pts).map(Number).filter(f => f < VL.f).sort((a, b) => b - a)[0]; if (back == null){ vlToast('Click the object once first, then let the computer follow it.'); return; } VL.f = back; }
   const p0 = T.pts[VL.f];
   const v = VL.v, k = Math.min(1, 640 / Math.max(VL.W, VL.H)), w = Math.round(VL.W * k), h = Math.round(VL.H * k), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', {willReadFrequently:true});
@@ -42431,27 +42447,40 @@ async function vlAuto(){
   const stats = a => { const m = [0, 0, 0]; for (let i = 0; i < a.length; i++) m[i % 3] += a[i]; m.forEach((v, i) => { m[i] = v / (a.length / 3); }); let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - m[i % 3]) ** 2; return {m, sd:Math.sqrt(s / a.length)}; };
   VL.auto = true; VL.busy = true; vlLayout();
   await seek(VL.f); let D = grab(), tpl = patch(D, Math.round(p0[0] * k), Math.round(p0[1] * k)), tn = norm(tpl); const t0 = tn, st0 = stats(tpl); // t0, st0: how it looked when clicked, so the template can't drift onto the background
-  let last = [p0[0] * k, p0[1] * k], prev = null, f = VL.f, got = 0, why = '';
-  while (VL.auto && VL.open){
-    const nf = f + VL.every; if (nf >= VL.n){ why = 'Reached the end of the video.'; break; }
-    await seek(nf); if (!VL.open) return; D = grab(); f = nf;
-    const pred = prev ? [2 * last[0] - prev[0], 2 * last[1] - prev[1]] : last, sp = prev ? Math.hypot(last[0] - prev[0], last[1] - prev[1]) : 0, S = Math.round(Math.min(90, r * 1.5 + sp * 0.8 + 6));
-    let best = -2, bx = 0, by = 0; const sc = {};
-    for (let y = -S; y <= S; y++) for (let x = -S; x <= S; x++){ const cx = Math.round(pred[0]) + x, cy = Math.round(pred[1]) + y; if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
+  let last = [p0[0] * k, p0[1] * k], prev = null, prev2 = null, f = VL.f, got = 0, why = '', still = 0, moved = 0; const added = [], rest = [];
+  // score every spot in a square around a guess; returns the best spot, its score and the scores (for sub-pixel)
+  const search = (pc, S) => { let best = -2, bx = 0, by = 0; const sc = {};
+    for (let y = -S; y <= S; y++) for (let x = -S; x <= S; x++){ const cx = Math.round(pc[0]) + x, cy = Math.round(pc[1]) + y; if (cx < 0 || cy < 0 || cx >= w || cy >= h) continue;
       const pn = norm(patch(D, cx, cy)); let c = 0; for (let i = 0; i < pn.length; i++) c += pn[i] * tn[i]; sc[cx + ',' + cy] = c; if (c > best){ best = c; bx = cx; by = cy; } }
     const bp = patch(D, bx, by), bs = stats(bp); let c0 = 0; { const pn = norm(bp); for (let i = 0; i < pn.length; i++) c0 += pn[i] * t0[i]; }
     const colOff = Math.hypot(bs.m[0] - st0.m[0], bs.m[1] - st0.m[1], bs.m[2] - st0.m[2]), conR = bs.sd / Math.max(1, st0.sd);
-    if (best < 0.65 || c0 < 0.5 || colOff > 45 || conR < 0.5 || conR > 2){ why = `Lost the object at frame ${f + 1}. If the motion goes on, click the object there and let the computer follow it again.`; VL.f = f; break; }
+    return {best, bx, by, sc, ok:!(best < 0.65 || c0 < 0.5 || colOff > 45 || conR < 0.5 || conR > 2), conf:Math.min(best, c0 + 0.25)}; };
+  while (VL.auto && VL.open){
+    const nf = f + VL.every; if (nf >= VL.n){ why = 'Reached the end of the video.'; break; }
+    await seek(nf); if (!VL.open) return; D = grab(); f = nf;
+    // guess where it is now: steady acceleration from the last three spots (a thrown or falling object), else steady speed
+    const pred = prev2 ? [3 * last[0] - 3 * prev[0] + prev2[0], 3 * last[1] - 3 * prev[1] + prev2[1]] : prev ? [2 * last[0] - prev[0], 2 * last[1] - prev[1]] : last;
+    const sp = prev ? Math.hypot(last[0] - prev[0], last[1] - prev[1]) : 0, S = Math.round(Math.min(90, r * 1.5 + sp * 0.8 + 6));
+    let m = search(pred, S), retried = false;
+    // lost it? look again over a wider area, around the guess and around the last spot, before giving up
+    if (!m.ok){ retried = true; const m2 = search(pred, Math.min(140, S * 2)); if (m2.ok) m = m2; else { const m3 = search(last, Math.min(140, S * 2)); if (m3.ok) m = m3; } }
+    if (!m.ok){ why = `Lost the object at frame ${f + 1}. If the motion goes on, click the object there and let the computer follow it again.`; VL.f = f; break; }
     // sub-pixel: a parabola through the scores on each side
     const sub = (a, b, c) => { const d = a - 2 * b + c; return Math.abs(d) < 1e-9 ? 0 : Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / d)); };
-    const at = (x, y) => sc[x + ',' + y] != null ? sc[x + ',' + y] : best;
-    const px = bx + sub(at(bx - 1, by), best, at(bx + 1, by)), py = by + sub(at(bx, by - 1), best, at(bx, by + 1));
+    const at = (x, y) => m.sc[x + ',' + y] != null ? m.sc[x + ',' + y] : m.best;
+    const px = m.bx + sub(at(m.bx - 1, m.by), m.best, at(m.bx + 1, m.by)), py = m.by + sub(at(m.bx, m.by - 1), m.best, at(m.bx, m.by + 1));
     if (got === 0) vlSnap();
-    T.pts[f] = [px / k, py / k]; got++; prev = last; last = [px, py];
+    const conf = Math.round((retried ? Math.min(m.conf, VL_SURE - 0.01) : m.conf) * 100) / 100;
+    T.pts[f] = [px / k, py / k, conf]; got++; added.push(f);
+    // stop once the object has come to rest (on the floor, at the end of a ramp): keep the first resting mark only
+    const step = Math.hypot(px - last[0], py - last[1]); if (step > 2) moved++; if (moved >= 3 && step < 0.6 * (VL.every || 1)){ still++; rest.push(f); } else { still = 0; rest.length = 0; }
+    prev2 = prev; prev = last; last = [px, py];
+    if (still >= 6){ rest.slice(1).forEach(q => { delete T.pts[q]; added.splice(added.indexOf(q), 1); }); got = added.length; VL.f = rest[0]; why = `It stopped moving at frame ${rest[0] + 1}, so the computer stopped there.`; break; }
     // let the template follow slow changes in how the object looks (20% each frame)
-    const np = patch(D, bx, by); for (let i = 0; i < tpl.length; i++) tpl[i] = tpl[i] * 0.8 + np[i] * 0.2; tn = norm(tpl);
+    const np = patch(D, m.bx, m.by); for (let i = 0; i < tpl.length; i++) tpl[i] = tpl[i] * 0.8 + np[i] * 0.2; tn = norm(tpl);
     vlRender(); vlPaint(); vlCtl(); if (got % 3 === 0) vlRes();
   }
+  VL.lastAuto = got ? {ti:VL.tracks.indexOf(T), fr:added.slice()} : null;
   VL.auto = false; VL.busy = false; vlGo(VL.f); vlLayout(); vlRes(); vlToast(why || `Marked ${got} frame${got === 1 ? '' : 's'}.`);
 }
 
@@ -42495,8 +42524,9 @@ function vlPaint(){
     const arrow = (e, lab) => { const dx = e[0] - o[0], dy = e[1] - o[1], m = Math.hypot(dx, dy), ux = dx / m, uy = dy / m, hs = 10 * s; return `<line x1="${f2(o[0])}" y1="${f2(o[1])}" x2="${f2(e[0])}" y2="${f2(e[1])}" stroke="#fab005" stroke-width="${2.2 * s}"/><path d="M${f2(e[0])} ${f2(e[1])}L${f2(e[0] - ux * hs - uy * hs * 0.5)} ${f2(e[1] - uy * hs + ux * hs * 0.5)}L${f2(e[0] - ux * hs + uy * hs * 0.5)} ${f2(e[1] - uy * hs - ux * hs * 0.5)}Z" fill="#fab005"/><text x="${f2(e[0] + ux * 14 * s)}" y="${f2(e[1] + uy * 14 * s + 5 * s)}" font-size="${15 * s}" text-anchor="middle" fill="#fab005" stroke="#000" stroke-width="${3 * s}" paint-order="stroke" font-weight="700" font-style="italic">${lab}</text>`; };
     g += `<g opacity="${on || !vlCount() ? 1 : 0.7}">${arrow(ex, 'x')}${arrow(ey, 'y')}<circle cx="${f2(o[0])}" cy="${f2(o[1])}" r="${(on ? 7 : 4) * s}" fill="${on ? '#fff' : '#fab005'}" stroke="#fab005" stroke-width="${2.2 * s}"/>${on ? `<circle cx="${f2(ex[0])}" cy="${f2(ex[1])}" r="${9 * s}" fill="#fff" fill-opacity=".9" stroke="#fab005" stroke-width="${2.2 * s}"/>` : ''}</g>`; }
   VL.tracks.forEach((T, ti) => { const fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b); if (!fr.length) return; const Q = fr.map(f => P(T.pts[f])), cur = ti === VL.cur;
-    if (Q.length > 1) g += `<polyline points="${Q.map(q => f2(q[0]) + ',' + f2(q[1])).join(' ')}" fill="none" stroke="${T.color}" stroke-opacity=".5" stroke-width="${1.4 * s}"/>`;
-    g += Q.map((q, i) => { const now = fr[i] === VL.f; return `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${(now ? 6 : 3.6) * s}" fill="${now ? 'none' : T.color}" stroke="${now ? T.color : '#fff'}" stroke-width="${(now ? 2.6 : 1) * s}"/>`; }).join('');
+    vlRuns(fr).forEach(run => { if (run.length > 1) g += `<polyline points="${run.map(f => P(T.pts[f])).map(q => f2(q[0]) + ',' + f2(q[1])).join(' ')}" fill="none" stroke="${T.color}" stroke-opacity=".5" stroke-width="${1.4 * s}"/>`; });
+    // marks the computer wasn't sure of get an orange ring until someone checks them (clicking a mark replaces it)
+    g += Q.map((q, i) => { const now = fr[i] === VL.f, un = T.pts[fr[i]][2] != null && T.pts[fr[i]][2] < VL_SURE; return `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${(now ? 6 : un ? 4.6 : 3.6) * s}" fill="${now ? 'none' : T.color}" stroke="${now ? T.color : un ? '#f76707' : '#fff'}" stroke-width="${(now ? 2.6 : un ? 2.2 : 1) * s}"/>`; }).join('');
     if (cur && VL.mode === 'track' && T.pts[VL.f]){ const q = P(T.pts[VL.f]); g += `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${VL.rad}" fill="none" stroke="${T.color}" stroke-dasharray="${4 * s} ${3 * s}" stroke-width="${1.2 * s}" opacity=".8"/>`; } });
   o.innerHTML = g;
   // the hint over the video
@@ -42521,19 +42551,23 @@ function vlSteps(){
   else if (stg === 2){ const auto = VL.auto;
     const many = n >= 5;
     h = auto ? `Following ${obj}…` : many ? `${n} marks on ${obj}` : n ? `Click ${obj} again · ${n} mark${n === 1 ? '' : 's'}` : `Click ${obj}`;
-    p = auto ? 'Press Stop if it loses the object, then click it yourself.' : many ? 'Step back with ◀ to check the dots sit on the object; click the right spot to fix one. Keep going to the end of the motion, then press Done.' : n ? 'The video stepped forward a frame. Keep clicking, or let the computer follow it from here.' : `First find the frame where the motion starts (◀ ▶ or the slider), then click the middle of ${obj}. ${tot ? '' : 'That first click becomes 0, 0.'}`;
-    act = auto ? B('auto', 'Stop', 'vl-dng') : (n ? B('auto', 'Let the computer follow it', !many ? 'vl-pri' : '', ' title="Finds the object in each next frame by matching how it looks (no AI)"') : '')
-      + (T.pts[VL.f] ? B('del', 'Remove this mark', 'vl-q') : '') + (tot >= 2 && !auto ? B('go-step', 'Done: see the graphs', many ? 'vl-pri' : '', ' data-k="3"') : ''); }
+    const LA = !auto && VL.lastAuto && VL.lastAuto.ti === VL.cur ? VL.lastAuto.fr.filter(f => T.pts[f]) : [], un = vlUnsure(VL.cur);
+    p = auto ? 'Press Stop if it loses the object, then click it yourself.' : LA.length ? `The computer marked ${LA.length} frame${LA.length === 1 ? '' : 's'}.${un.length ? ` ${un.length} look${un.length === 1 ? 's' : ''} unsure (orange ring): go to ${un.length === 1 ? 'it' : 'each'} and click the right spot.` : ' Step back with ◀ to check the dots sit on the object.'} If the motion goes on, keep going; then press Done.` : many ? 'Step back with ◀ to check the dots sit on the object; click the right spot to fix one. Keep going to the end of the motion, then press Done.' : n ? (VL.noFollow ? 'The video stepped forward a frame. Keep clicking the object in each frame.' : 'The video stepped forward a frame. Keep clicking, or let the computer follow it from here.') : `First find the frame where the motion starts (◀ ▶ or the slider), then click the middle of ${obj}. ${tot ? '' : 'That first click becomes 0, 0.'}`;
+    act = auto ? B('auto', 'Stop', 'vl-dng') : (n && !VL.noFollow ? B('auto', 'Let the computer follow it', !many ? 'vl-pri' : '', ' title="Finds the object in each next frame by matching how it looks (no AI)"') : '')
+      + (un.length ? B('unsure-go', un.length > 1 ? 'Next unsure mark' : 'Go to the unsure mark') : '') + (LA.length ? B('auto-undo', 'Undo the computer’s marks', 'vl-q') : '')
+      + (T.pts[VL.f] && !LA.length ? B('del', 'Remove this mark', 'vl-q') : '') + (tot >= 2 && !auto ? B('go-step', 'Done: see the graphs', many ? 'vl-pri' : '', ' data-k="3"') : ''); }
   else if (stg === 3){ h = 'Read the graphs';
     p = 'Tap a point on a graph to read it. Slope on the position graph gives the velocity; Fit (Quadratic) gives the acceleration.';
     act = (VL.view !== 'graph' ? B('view', 'Big graphs', 'vl-pri', ' data-v="graph"') : B('view', 'Show the video too', '', ' data-v="split"')) + B('go-step', 'Mark more', '', ' data-k="2"') + (VL.tracks.length < 4 ? B('obj-add', '+ Another object') : ''); }
   else if (VL.mode === 'axes'){ h = 'Move the origin or tilt the axes'; p = 'Click where x = 0, y = 0 should be. For a ramp, drag the x arrow (or use the buttons) to tilt the axes along it.';
     act = `<button type="button" class="vl-b" data-vl="tilt" data-d="-1" aria-label="Tilt 1 degree clockwise">↻ 1°</button><span class="vl-num">${vgNum(VL.axes.ang * 180 / Math.PI, 1)}°</span><button type="button" class="vl-b" data-vl="tilt" data-d="1" aria-label="Tilt 1 degree counterclockwise">↺ 1°</button><button type="button" class="vl-b" data-vl="tilt0">Level</button>${VL.axes.o ? B('axes-reset', 'Origin at first mark', 'vl-q') : ''}<span class="vl-sp"></span>` + B('mode', 'Done', 'vl-pri', ' data-m="track"'); }
   else { h = 'Fix wide-lens bend'; p = 'Click points along a straight edge, as the Lens tab says. Press Done there when finished.'; }
+  const sv = stg >= 2 ? vlStrays() : [];
+  let warn = ''; if (sv.length) warn = `<div class="vl-warn" role="status"><b>${sv.length === 1 ? `The mark at frame ${sv[0].f + 1} is far from the others.` : `${sv.length} marks sit far from the others.`}</b> It may be a stray click, and it stretches the time axis and spoils fits. <span class="vl-trow">${B('stray-del', sv.length === 1 ? 'Remove it' : 'Remove them', 'vl-pri')}${B('stray-go', 'Show me')}</span></div>`;
   el.innerHTML = `<div class="vl-prog">${pill(1, 'Scale', !!VL.scale)}<i class="vl-pl" aria-hidden="true"></i>${pill(2, 'Mark', tot >= 2)}<i class="vl-pl" aria-hidden="true"></i>${pill(3, 'Graphs', stg === 3)}<span class="vl-sp"></span>`
     + (multi ? `<span class="vl-objs">${VL.tracks.map((Q, i) => `<button type="button" class="vl-chip${i === VL.cur ? ' on' : ''}" data-vl="obj" data-i="${i}" aria-pressed="${i === VL.cur}" title="Mark object ${esc(Q.name)}"><i style="background:${Q.color}"></i>${esc(Q.name)}<small>${Object.keys(Q.pts).length}</small></button>`).join('')}</span>` : '')
     + `<button type="button" class="vl-b vl-q" data-vl="adjust" aria-haspopup="true" title="Origin and tilt, wide-lens fix, object size, more objects">Adjust ▾</button></div>
-    <div class="vl-coach" aria-live="polite"><div class="vl-ch1">${h}</div><div class="vl-ch2">${p}</div>${act ? `<div class="vl-trow">${act}</div>` : ''}</div>`;
+    <div class="vl-coach" aria-live="polite"><div class="vl-ch1">${h}</div>${warn || `<div class="vl-ch2">${p}</div>`}${act ? `<div class="vl-trow">${act}</div>` : ''}</div>`;
 }
 function vlCtlTime(){ const t = vlQ('#vl-ft'); if (t) t.innerHTML = `Frame <b>${VL.f + 1}</b> of ${VL.n} · <b>${vgNum(vlT(VL.f), 3)} s</b>`; const s = vlQ('#vl-seek'); if (s && +s.value !== VL.f) s.value = VL.f; const pct = VL.n > 1 ? VL.f / (VL.n - 1) * 100 : 0; if (s) s.style.setProperty('--p', pct + '%'); }
 function vlCtl(){
@@ -42564,9 +42598,9 @@ const vlF0 = () => { let f0 = Infinity; VL.tracks.forEach(T => Object.keys(T.pts
 function vlRes(){ if (!VL.open) return; vlKeep(); if (VL.tab === 'graph') vlGraphs(); else if (VL.tab === 'table') vlTable(); else vlLensPane(); }
 function vlSeries(G, D){
   const u = vlU(), key = G.key, opt = {style:G.style, grid:G.grid, xr:G.xr, yr:G.yr, eq:G.eq, equal:key === 'path' && G.equal !== false}, nm = d => VL.tracks.length > 1 ? `Object ${d.T.name}` : '';
-  if (key === 'path') return {key, opt, xl:'x', xu:u, yl:'y', yu:u, series:D.filter(d => d.fr.length).map(d => ({xs:d.x, ys:d.y, fr:d.fr, color:d.T.color, name:nm(d)}))};
+  if (key === 'path') return {key, opt, fitAuto:'quad', xl:'x', xu:u, yl:'y', yu:u, series:D.filter(d => d.fr.length).map(d => ({xs:d.x, ys:d.y, fr:d.fr, color:d.T.color, name:nm(d)}))};
   const [lab, kind] = VL_KEYS[key];
-  return {key, opt, xl:'t', xu:'s', yl:lab, yu:vlUnit(kind), slopeName:VL_SLOPE[key], series:D.filter(d => d.fr.length).map(d => { const ok = d[key].map(isFinite), k = (a) => a.filter((_, i) => ok[i]); return {xs:k(d.t), ys:k(d[key]), fr:k(d.fr), color:d.T.color, name:nm(d)}; }).filter(S => S.xs.length || !VL_NEEDM[key])};
+  return {key, opt, fitAuto:/^(x|y)$/.test(key) ? 'quad' : 'lin', xl:'t', xu:'s', yl:lab, yu:vlUnit(kind), slopeName:VL_SLOPE[key], series:D.filter(d => d.fr.length).map(d => { const ok = d[key].map(isFinite), k = (a) => a.filter((_, i) => ok[i]); return {xs:k(d.t), ys:k(d[key]), fr:k(d.fr), color:d.T.color, name:nm(d)}; }).filter(S => S.xs.length || !VL_NEEDM[key])};
 }
 const vlGName = G => G.key === 'path' ? 'y against x (the path)' : `${VL_HTMLK[G.key]} against t`;
 const vlGTitle = G => G.title ? esc(G.title) : vlGName(G);
@@ -42576,11 +42610,11 @@ function vlPickKeys(D){ if (VL.gUser) return; const d = (D[VL.cur] && D[VL.cur].
   const ks = ry > 2 * rx ? ['y', 'vy', 'ay', 'x'] : rx > 2 * ry ? ['x', 'vx', 'ax', 'y'] : ['x', 'y', 'vx', 'vy']; ks.forEach((k, i) => { VL.g[i].key = k; }); }
 function vlGraphs(){
   const bar = vlQ('#vl-gbar'), box = vlQ('#vl-graphs'); if (!bar) return; const D = vlData(), n = vlCount(), G0 = VL.graphs[0];
-  const tool = G0 ? G0.tool : 'examine', fitT = G0 ? G0.fitType : 'quad'; vlPickKeys(D);
+  const tool = G0 ? G0.tool : 'examine', fitT = G0 ? G0.fitType : 'auto'; vlPickKeys(D);
   bar.innerHTML = `<div class="vl-seg" role="group" aria-label="Graph tool">${[['examine', 'Examine', 'Tap a point to read its values'], ['slope', 'Slope', 'Tangent line and slope at a point'], ['area', 'Area', 'Drag across a range for the area under the curve'], ['fit', 'Fit', 'Fit a line or curve to all points, or drag a range']].map(([k, l, t]) => `<button type="button" data-vl="tool" data-k="${k}" aria-pressed="${tool === k}" title="${t}">${l}</button>`).join('')}</div>
     <span class="vl-sp"></span><span class="vl-sm vl-hide-s">Graphs</span><div class="vl-seg vl-gnum" role="group" aria-label="How many graphs">${[1, 2, 3, 4].map(k => `<button type="button" data-vl="gn" data-k="${k}" aria-pressed="${VL.gn === k}" title="Show ${k} graph${k > 1 ? 's' : ''}" aria-label="${k} graph${k > 1 ? 's' : ''}">${k}</button>`).join('')}</div>
     <button type="button" class="vl-b vl-ic" data-vl="gopts" aria-label="Graph options" title="Graph options: smoothing, linked time axes, object colors and masses">⚙</button>`;
-  const fb = vlQ('#vl-fbar'); fb.hidden = tool !== 'fit'; fb.innerHTML = tool === 'fit' ? `<span class="vl-sm">Fit a</span><div class="vl-seg" role="group" aria-label="Fit type">${[['lin', 'Line'], ['quad', 'Quadratic'], ['prop', 'Line through 0']].map(([k, l]) => `<button type="button" data-vl="fitt" data-k="${k}" aria-pressed="${fitT === k}">${l}</button>`).join('')}</div><span class="vl-sm">to every point, or drag across a graph to fit a range.</span>` : '';
+  const fb = vlQ('#vl-fbar'); fb.hidden = tool !== 'fit'; fb.innerHTML = tool === 'fit' ? `<span class="vl-sm">Fit a</span><div class="vl-seg" role="group" aria-label="Fit type">${[['auto', 'Best for each graph', 'A curve (quadratic) for position, a line for velocity and the rest'], ['lin', 'Line', ''], ['quad', 'Quadratic', ''], ['prop', 'Line through 0', '']].map(([k, l, t]) => `<button type="button" data-vl="fitt" data-k="${k}" aria-pressed="${fitT === k}"${t ? ` title="${t}"` : ''}>${l}</button>`).join('')}</div><span class="vl-sm">to every point, or drag across a graph to fit just a part.</span>` : '';
   // keep one VLGraph per slot so zoom and picks survive updates
   while (VL.graphs.length > VL.gn){ const g = VL.graphs.pop(); g.destroy(); g.slot.remove(); }
   while (VL.graphs.length < VL.gn){ const i = VL.graphs.length, slot = document.createElement('div'); slot.className = 'vl-gslot';
@@ -42700,6 +42734,10 @@ async function vlAct(e){
   else if (a === 'del'){ const T = VL.tracks[VL.cur]; if (T.pts[VL.f]){ vlSnap(); delete T.pts[VL.f]; vlPaint(); vlRes(); } else vlToast('No mark on this frame.'); }
   else if (a === 'auto') vlAuto();
   else if (a === 'go-step'){ const k = +b.dataset.k; if (k === 1){ VL.mode = 'scale'; VL.doneMark = false; } else if (!VL.scale){ vlToast('Set the scale first: click both ends of the meter stick.'); return; } else if (k === 2){ VL.mode = 'track'; VL.doneMark = false; } else { if (vlCount() < 2){ vlToast('Mark the object in two or more frames first.'); return; } VL.mode = 'track'; VL.doneMark = true; VL.tab = 'graph'; } VL.tmp = []; vlLayout(); }
+  else if (a === 'stray-del'){ const sv = vlStrays(); if (sv.length){ vlSnap(); sv.forEach(x => { delete VL.tracks[x.ti].pts[x.f]; }); vlPaint(); vlRes(); vlLayout(); vlToast(`Removed ${sv.length} stray mark${sv.length === 1 ? '' : 's'}. Ctrl+Z brings ${sv.length === 1 ? 'it' : 'them'} back.`); } }
+  else if (a === 'stray-go'){ const sv = vlStrays(); if (sv.length){ VL.cur = sv[0].ti; vlGo(sv[0].f); vlLayout(); } }
+  else if (a === 'unsure-go'){ const un = vlUnsure(VL.cur); if (un.length){ vlGo(un.find(f => f > VL.f) ?? un[0]); } }
+  else if (a === 'auto-undo'){ const L = VL.lastAuto; if (L){ vlSnap(); L.fr.forEach(f => { delete VL.tracks[L.ti].pts[f]; }); VL.lastAuto = null; const left = Object.keys(VL.tracks[L.ti].pts).map(Number).sort((x, y) => x - y); if (left.length) vlGo(left[left.length - 1]); vlPaint(); vlRes(); vlLayout(); vlToast('Removed the computer’s marks.'); } }
   else if (a === 'axes-reset'){ vlSnap(); VL.axes.o = null; vlPaint(); vlRes(); }
   else if (a === 'adjust') vlPop(b, `<div class="vl-menu" role="menu"><button type="button" role="menuitem" data-p="axes"${VL.W ? '' : ' disabled'}>Move the origin or tilt the axes</button><button type="button" role="menuitem" data-p="lens">Fix wide-lens bend</button><button type="button" role="menuitem" data-p="scale"${VL.scale ? '' : ' disabled'}>Change the scale</button><hr><button type="button" role="menuitem" data-p="size">Object size for following: ${VL.rad * 2} px</button>${VL.tracks.length < 4 ? '<button type="button" role="menuitem" data-p="obj">Mark another object (for a collision)</button>' : ''}</div>`,
       k => { if (k === 'axes'){ VL.mode = 'axes'; VL.tmp = []; vlLayout(); } else if (k === 'lens'){ VL.tab = 'lens'; vlLayout(); } else if (k === 'scale'){ VL.mode = 'scale'; VL.tmp = []; vlLayout(); } else if (k === 'obj') vlObjAdd(); else if (k === 'size') setTimeout(() => vlSizePop(vlQ('[data-vl="adjust"]')), 0); });
@@ -42790,7 +42828,10 @@ const VL_CSS = `
 .vl-pill{display:inline-flex;align-items:center;gap:7px;border:1px solid transparent;background:transparent;color:var(--muted,#5b6474);font:600 13.5px inherit;font-family:inherit;padding:4px 10px 4px 4px;border-radius:999px;cursor:pointer}
 .vl-pill:hover{background:var(--panel,#fff)}.vl-pill.on{background:var(--panel,#fff);color:var(--ink,#10131a);border-color:var(--brand,#1f4fd8)}.vl-pill.on .vl-stn{background:var(--brand,#1f4fd8);color:#fff}.vl-pill.done .vl-stn{background:#d3f9d8;color:#2b8a3e}
 .vl-objs{display:inline-flex;gap:4px;margin-right:4px}
-.vl-coach{background:var(--panel,#fff);border:1px solid var(--line,#dde2ea);border-radius:var(--vlr);padding:10px 12px;display:grid;gap:4px}.vl-ch1{font-weight:650;font-size:15.5px}.vl-ch2{font-size:13px;color:var(--muted,#5b6474)}.vl-coach .vl-trow{margin-top:4px}.vl-strow{display:flex;gap:6px;flex-wrap:wrap}
+.vl-warn{margin-top:2px;padding:7px 10px;border-radius:8px;background:#fff4e6;color:#7a3b00;font-size:13px;display:grid;gap:6px}.vl-warn .vl-trow{margin:0}
+html.dk #vl .vl-warn{background:#3a2410;color:#ffd8a8}
+.vl-coach{background:var(--panel,#fff);border:1px solid var(--line,#dde2ea);border-radius:var(--vlr);padding:8px 12px;display:grid;gap:3px}.vl-ch1{font-weight:650;font-size:15px}.vl-ch2{font-size:13px;color:var(--muted,#5b6474)}.vl-coach .vl-trow{margin-top:3px}.vl-coach .vl-b{min-height:30px;padding:4px 11px}
+@media (max-height:760px){.vl-ch2{font-size:12.5px;line-height:1.35}.vl-left{gap:6px;padding-top:8px}}.vl-strow{display:flex;gap:6px;flex-wrap:wrap}
 .vl-stn{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--bg,#eef0f4);color:var(--muted,#5b6474)}
 .vl-trow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .vl-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:3px 10px;border:1px solid var(--line,#dde2ea);border-radius:999px;background:var(--panel,#fff);color:inherit;font:500 13px inherit;font-family:inherit;cursor:pointer}
