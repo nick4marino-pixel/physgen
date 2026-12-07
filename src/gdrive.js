@@ -82,12 +82,12 @@ async function gdPick(kind = 'plan'){
   if (!gdUser()) gdFetch(GD_API + 'about?fields=user(emailAddress,displayName)').then(r => r.json()).then(j => { const u = j.user || {}; gdMem.set(Object.assign(gdMem.get(), {email:u.emailAddress || '', name:u.displayName || '', at:new Date().toISOString()})); gdAfter(); }).catch(() => {});
   await new Promise(r => gapi.load('picker', r));
   const P = google.picker, M = typeof IMP_MIME !== 'undefined' ? IMP_MIME : {};
-  const mimes = kind === 'import' ? [M.gdoc, M.gslides, M.docx, M.pptx, 'application/pdf', 'text/plain'].filter(Boolean).join(',') : kind === 'backup' ? 'application/json' : '';
+  const mimes = kind === 'sheet' ? ['application/vnd.google-apps.spreadsheet', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'application/pdf'].join(',') : kind === 'import' ? [M.gdoc, M.gslides, M.docx, M.pptx, 'application/pdf', 'text/plain'].filter(Boolean).join(',') : kind === 'backup' ? 'application/json' : '';
   const mk = () => { let v = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMode(P.DocsViewMode.LIST).setSelectFolderEnabled(kind === 'plan'); if (mimes) v = v.setMimeTypes(mimes); return v; };
   const shared = () => mk().setEnableDrives(true);
   return new Promise(res => {
     let b = new P.PickerBuilder().addView(mk()).addView(shared()).setOAuthToken(tok).setDeveloperKey(c.apiKey).enableFeature(P.Feature.SUPPORT_DRIVES)
-      .setTitle(kind === 'import' ? 'Choose slides, problem sets or tests' : kind === 'backup' ? 'Choose a backup' : 'Choose files for this lesson')
+      .setTitle(kind === 'sheet' ? 'Choose seating charts' : kind === 'import' ? 'Choose slides, problem sets or tests' : kind === 'backup' ? 'Choose a backup' : 'Choose files for this lesson')
       .setCallback(d => { if (d.action === P.Action.PICKED) res((d.docs || []).map(x => ({id:x.id, name:x.name || '', url:x.url || '', mimeType:x.mimeType || ''}))); else if (d.action === P.Action.CANCEL) res([]); });
     if (kind !== 'backup') b = b.enableFeature(P.Feature.MULTISELECT_ENABLED);
     if (c.appId) b = b.setAppId(c.appId);
@@ -100,6 +100,7 @@ async function gdDownload(d){
   const M = typeof IMP_MIME !== 'undefined' ? IMP_MIME : {};
   let url = `${GD_API}files/${encodeURIComponent(d.id)}?alt=media&supportsAllDrives=true`, name = d.name, type = d.mimeType;
   if (d.mimeType === M.gdoc){ url = `${GD_API}files/${encodeURIComponent(d.id)}/export?mimeType=${encodeURIComponent(M.docx)}`; name += '.docx'; type = M.docx; }
+  if (d.mimeType === 'application/vnd.google-apps.spreadsheet'){ url = `${GD_API}files/${encodeURIComponent(d.id)}/export?mimeType=${encodeURIComponent('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}`; name += '.xlsx'; type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'; }
   if (d.mimeType === M.gslides){ url = `${GD_API}files/${encodeURIComponent(d.id)}/export?mimeType=${encodeURIComponent(M.pptx)}`; name += '.pptx'; type = M.pptx; }
   return new File([await (await gdFetch(url)).blob()], name, {type});
 }

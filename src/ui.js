@@ -2410,6 +2410,7 @@ const CMDS = [
   ['Phone scanner (use this on your phone)', 'phone camera scan bubble mobile', () => phoneScanner()],
   ['Paste phone scans', 'phone codes scan bubble', () => { setWs('grade'); phonePasteDialog(); }],
   ['Classes and rosters', 'roster students sis', () => ACT.rosters()],
+  ['Seating charts', 'seating chart seats partners desks tables room layout groups', () => seatOpen()],
   ['Browser storage', 'space full meter', () => storageDialog()],
   ['Questions by textbook chapter (Holt / Walker)', 'textbook holt walker pearson chapter question set', () => textbookDialog()],
   ['New homework set', 'homework problem set assignment practice', () => docNewDialog('homework')],
@@ -3127,7 +3128,7 @@ Object.assign(ACT, {
 });
 
 /* ---------- Full backup ---------- */
-function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), topicSets:S.meta.topicSets || {}, concepts:S.meta.concepts || {}, studentSite:S.meta.studentSite || {}, planner:S.meta.planner || {}, bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, curves:S.curves, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}}; }
+function backupData(){ return {app:'PhysGen', kind:'physgen-backup', version:5, created:new Date().toISOString(), savedAt:S.meta.savedAt || new Date().toISOString(), topicSets:S.meta.topicSets || {}, concepts:S.meta.concepts || {}, studentSite:S.meta.studentSite || {}, planner:S.meta.planner || {}, seating:S.meta.seating || {}, bank:S.bank, config:S.config, presets:S.presets, library:S.history, grades:S.grades, rosters:S.rosters, headers:S.headers, house:S.house, adj:S.adj, curves:S.curves, diagrams:S.diagrams, games:S.games, me:{tid:S.meta.tid || '', name:S.meta.me || ''}}; }
 /* Restore points, kept in the browser database: one a day (the last 14), plus one just before each big change (the last 10, see bigPoint) */
 const SNAP_KEEP = 14;
 const localDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -3197,6 +3198,7 @@ function applyBackup(r){
   if (isObj(r.topicSets)) S.meta.topicSets = clone(r.topicSets);
   if (isObj(r.concepts)) S.meta.concepts = clone(r.concepts);
   if (isObj(r.planner) && Object.keys(r.planner).length) S.meta.planner = clone(r.planner);
+  if (isObj(r.seating) && Object.keys(r.seating).length) S.meta.seating = clone(r.seating);
   if (isObj(r.studentSite) && Object.keys(r.studentSite).length) S.meta.studentSite = clone(r.studentSite);
   S.ui.selId = S.bank[0] && S.bank[0].id; S.ui.libSel = ''; S.ui.libId = null; S.dirty = true; regen(); markBackedUp(); renderStorageMeter(); setWs(S.ui.ws); 
 }

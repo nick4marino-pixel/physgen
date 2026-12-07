@@ -144,7 +144,9 @@ const HOME_IC = {
   guide:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5M9 7h6"/>',
   grade:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/>',
   reteach:'<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4v4h4"/>',
-  test:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>'};
+  test:'<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4M10 12h5M10 16h5"/>',
+  seat:'<rect x="3.5" y="9" width="7" height="5" rx="1.2"/><rect x="13.5" y="9" width="7" height="5" rx="1.2"/><path d="M5 14v3M9 14v3M15 14v3M19 14v3M7 3.5h10"/>',
+  roster:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><path d="M16 6h5M16 10h5M17 14h4"/>'};
 const homeIc = k => `<svg class="hm-ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${HOME_IC[k] || ''}</svg>`;
 // The unit you're teaching: the default for every unit picker (new test, homework, study guide, practice page, review game, board)
 const homeUnits = () => unitsOf(S.bank.filter(q => !q.retired));
@@ -207,6 +209,7 @@ function renderHome(){
       </div>
       <div class="hm-also"><span class="hm-also-h">Also for ${u ? esc(u) : 'your unit'}:</span>${[['bell', 'bell', 'Bell ringer', du], ['board', 'board', 'Board problem', ''], ['doc-new', 'hw', 'Homework set', ' data-t="homework"' + du], ['study-guide', 'guide', 'Study guide', du]].concat(typeof perList === 'function' && perList().length > 1 ? [['per-build', 'test', 'Unit test for all my periods', ' data-test-only="1"']] : []).concat(hasRes ? [['reteach', 'reteach', 'Reteach quiz', '']] : []).concat(typeof CS !== 'undefined' && CS.on ? [['team', 'test', 'Team tests', '']] : []).map(([act, ic, l, ex]) => `<button class="hm-chip" data-act="${act}"${ex}>${homeIc(ic)}${l}</button>`).join('')}</div>
     </section>
+    <section class="hm-tools hm-room" aria-labelledby="hm-rm"><h2 class="hm-h2" id="hm-rm">Your classroom</h2><div class="hm-tgrid">${[['seating', 'seat', 'Seating charts', 'New charts that avoid past partners'], ['rosters', 'roster', 'Classes', 'Class lists for each period']].map(([a, ic, l, sub]) => `<button class="hm-tool" data-act="${a}"><span class="hm-tool-ic">${homeIc(ic)}</span><span><b>${l}</b><small>${sub}</small></span></button>`).join('')}</div></section>
     <section class="hm-tools" aria-labelledby="hm-tl"><h2 class="hm-h2" id="hm-tl">Share and keep your work safe</h2><div class="hm-tgrid">${[['doc-import', 'imp', 'Import questions', 'From slides, docs, tests or a file'], ['invite', 'invite', 'Invite a colleague', 'Make them a sign-in code'], ['share', 'share', 'Share with a colleague', 'Send a test or questions'], ['share-open', 'link', 'Open a shared link', 'See what a colleague sent'], ['backup', 'backup', 'Backup and restore', 'Save a copy of everything'], ['settings', 'gear', 'All settings', 'Courses, appearance, notifications']].map(([a, ic, l, sub]) => `<button class="hm-tool" data-act="${a}"><span class="hm-tool-ic">${homeIc(ic)}</span><span><b>${l}</b><small>${sub}</small></span></button>`).join('')}</div></section>
     </div><aside class="hm-rail">
     <section class="hm-pick" aria-labelledby="hm-pk"><h2 class="hm-h2" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">

@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Seating charts', x:'Home → Seating charts sets up your room (tables, lab benches, rows or a horseshoe) and makes a chart for each class. Import the charts you used before from a spreadsheet, Word or PDF file, and each new chart avoids putting students with partners they already had. Add rules to keep students apart, seat some near the board, or lock a seat, then print or show it on the projector.'},
   {d:'2026-12-07', t:'Google Drive in one click', x:'Connect Google Drive once (Settings → Sharing and importing → Google Drive) and pick your school account. Then + File in Lesson plans has Choose from Google Drive, which adds files with their real names, and Backup has Save to Google Drive and Restore from Google Drive. You can also drag a link onto a plan box.'},
   {d:'2026-12-07', t:'A tidier Games page', x:'Games lists every kind of game in an even grid under Start a new game, with your saved games below it as matching cards.'},
   {d:'2026-12-07', t:'Home uses the whole screen', x:'On a laptop or bigger screen, Home spreads across the full width: your unit and buttons on the left, and “Pick up where you left off” and your student site in a column on the right, so it all fits without scrolling. Games also use the full width.'},
