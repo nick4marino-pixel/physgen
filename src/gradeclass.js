@@ -209,7 +209,7 @@ function poolData(P){
         let dk, lab, ok;
         if (!raw){ dk = '—'; lab = 'Blank'; ok = false; }
         else if (it.type === 'true-false'){ const t = raw === 'T'; dk = it.id + ':' + raw; lab = t ? 'True' : 'False'; ok = t === !!ik.answer; }
-        else { const o = ik.options.find(o => o.letter === raw); dk = o ? it.id + ':' + o.ri : it.id + ':?' + raw; lab = o ? String(o.plain || '').trim() : raw; ok = !!(o && o.correct); }
+        else { const o = ik.options.find(o => o.letter === raw); dk = o ? (o.mk && !o.correct ? 'mk:' + o.mk : it.id + ':' + o.ri) : it.id + ':?' + raw; lab = o ? (o.mk && !o.correct ? o.mk : String(o.plain || '').trim()) : raw; ok = !!(o && o.correct); } // a choice made from a common mistake counts under that mistake, whatever its letter or number in each version
         const d = s.dist.get(dk) || {lab, ok, n:0}; d.n++; s.dist.set(dk, d);
       } }); });
   // number each question as it printed on this period's version being graded (or its first version)
@@ -231,7 +231,7 @@ function poolHTML(P){
     const tag = d < -0.05 ? ' · <b class="tx-bad">weaker students did better: check the key</b>' : d < 0.1 ? ' · doesn’t separate strong from weak' : '';
     return `<div class="help pl-sep" title="Students ranked by their score on the whole test">Top third ${poolPct(a)} · bottom third ${poolPct(b)}${tag}</div>`; };
   const distHTML = s => { if (!s.dist.size) return ''; const L = [...s.dist.values()].sort((a, b) => b.n - a.n).slice(0, 6);
-    return `<div class="dist">${L.map(d => `<span class="${d.ok ? 'ok' : ''}" title="${d.ok ? 'Right answer' : 'Wrong answer'}">${esc(d.lab.length > 28 ? d.lab.slice(0, 27) + '…' : d.lab)}: ${d.n}</span>`).join('')}</div>`; };
+    return `<div class="dist">${L.map(d => `<span class="${d.ok ? 'ok' : ''}" title="${d.ok ? 'Right answer' : 'Wrong answer: ' + esc(d.lab)}">${esc(d.lab.length > 28 ? d.lab.slice(0, 27) + '…' : d.lab)}: ${d.n}</span>`).join('')}</div>`; };
   const byHTML = s => { if (!byOn) return ''; const L = [...s.by.values()].sort((a, b) => D.groups.indexOf(a.g) - D.groups.indexOf(b.g) || a.v.letter.localeCompare(b.v.letter));
     return `<div class="pl-by">${L.map(b => { const p = b.max ? b.pts / b.max : 0; return `<span class="pl-b${p < 0.5 ? ' lo' : ''}" title="${esc((b.g.label ? b.g.label + ', ' : '') + 'Version ' + b.v.letter)}: question ${b.num}, ${b.n} student${b.n === 1 ? '' : 's'}${b.tw ? ', ' + b.tw + ' copy' : ''}">${multiPer && b.g.tab ? esc(b.g.tab) + ' ' : ''}${esc(b.v.letter)}<i>Q${b.num}</i> <b>${poolPct(p)}</b> <i>(${b.n})</i>${b.tw ? ` <em>${b.tw}</em>` : ''}</span>`; }).join('')}</div>`; };
   h += `<div class="card"><div class="card-h py-2"><span>Item analysis</span><span class="seg"><button data-act="g-sort" data-v="num" aria-pressed="${S.ui.gsort !== 'hard'}">By number</button><button data-act="g-sort" data-v="hard" aria-pressed="${S.ui.gsort === 'hard'}">Hardest first</button></span></div><div class="card-b grid gap-2">`;

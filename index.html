@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-t7fY9UFtv/1LL2uMpAlrKrr8r4nLZAbAMZmtImGB5Ac=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-ioCtRtvYiaHSEER4Lnf23C02g1SXTx6tylt5SatnURs=' 'sha256-Kg2bab0EJ9vscdv30tNChyX2IMvsVjDyI+FqssBr/uM=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -582,6 +582,9 @@ select.inp{padding-right:28px}
 @media screen{.paper .wspace{outline:1px dashed #d3d9e3;outline-offset:-1px}.paper .wspace.ws-0,.paper .wspace.ws-new{outline:0}}
 .opts{list-style:none;padding:0;margin:.45em 0 0;display:grid;gap:.3em 1.2em}
 .opts.two{grid-template-columns:1fr 1fr}
+.mk-key{display:block;font-size:.8em;font-style:italic;font-weight:400;color:#555} /* answer key: the mistake a wrong choice stands for */
+.mcm-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:baseline;padding:5px 8px;border:1px solid var(--line);border-radius:8px}
+.mcm-f{display:block;font-size:12px;overflow-wrap:anywhere}.mcm-v{white-space:nowrap}
 .opts li,.rank-items li{display:flex;align-items:baseline;gap:.45em}
 .bubble{display:inline-grid;place-items:center;width:1.5em;height:1.5em;border:1.2px solid #333;border-radius:50%;font-size:.78em;font-weight:700;flex:none;font-family:Inter,system-ui,sans-serif;transform:translateY(-.1em)}
 .bubble.sq{border-radius:4px}
@@ -4765,9 +4768,9 @@ function tpl(text, ctx, plain){
     let rep = null;
     try {
       if (m[1] === '='){
-        let ex = m[2], d = null; const mm = /^([\s\S]*?):\s*(\d+)$/.exec(ex);
-        if (mm){ ex = mm[1]; d = +mm[2]; }
-        rep = fmtNum(Expr.evaluate(ex, ctx.scope), d, plain);
+        let ex = m[2], d = null, sig = false; const mm = /^([\s\S]*?):\s*(\d+)(s?)$/.exec(ex); // {=expr:2} two decimals, {=expr:3s} three sig figs
+        if (mm){ ex = mm[1]; d = +mm[2]; sig = !!mm[3]; }
+        rep = sig ? fmtSig(Expr.evaluate(ex, ctx.scope), d, plain) : fmtNum(Expr.evaluate(ex, ctx.scope), d, plain);
       } else if (hasOwn(ctx.scope, m[2])) rep = ctx.fmt && ctx.fmt[m[2]] ? ctx.fmt[m[2]](plain) : fmtNum(ctx.scope[m[2]], ctx.dec[m[2]], plain);
       else if (m[2] === 'g') rep = gStr(G == null ? G_DEFAULT : G);
     } catch (e){ ctx.errors && ctx.errors.push(`{${m[1]}${m[2]}}: ${e.message}`); }
@@ -5072,6 +5075,18 @@ function usedNames(q){
   return [...names].filter(n => !/^ans_/.test(n) && !(dn && dn.has(n)));
 }
 
+// A multiple-choice question with q.choices set shows that many choices; the wrong ones after that are spares. A wrong choice is
+// skipped when, with this version's numbers, it reads the same as the answer or an earlier choice, is within 2% of the answer,
+// or its formula can't be worked out (—); the next spare takes its place. Choices made from common mistakes rely on this.
+function mcSpares(o2, n){
+  const right = o2.filter(o => o.correct), seen = new Set(right.map(o => o.plain.trim())), rv = right.map(o => parseNum(o.plain)).filter(isFinite), keep = new Set(right);
+  let room = n - right.length;
+  for (const o of o2){ if (o.correct || room <= 0) continue; const t = o.plain.trim(), x = parseNum(t);
+    if (!t || seen.has(t) || (o.calc && (/—|NaN|Infinity/.test(t) || !isFinite(x)))) continue;
+    if (o.calc && rv.some(c => Math.abs(x - c) <= 0.02 * Math.max(Math.abs(x), Math.abs(c)) || (x === 0 && c !== 0))) continue; // a choice that rounds to 0 gives itself away
+    seen.add(t); keep.add(o); room--; }
+  return o2.filter(o => keep.has(o));
+}
 function instantiate(q, rng, cfg, opts){
   cfg = cfg || {}; opts = opts || {};
   const G = gOf(cfg); Expr.setG(G);
@@ -5145,7 +5160,8 @@ function instantiate(q, rng, cfg, opts){
   }
   if (q.type === 'multiple-choice' || q.type === 'multi-select'){
     const multi = q.type === 'multi-select';
-    let o2 = (q.options || []).map((o, ri) => ({o, ri})).filter(({o}) => String(o.text ?? '').trim() !== '').map(({o, ri}) => ({ri, html:tpl(o.text, ctx), plain:tpl(o.text, ctx, true), correct:String(o.correctIf || '').trim() ? (() => { try { return !!Expr.evaluate(o.correctIf, scope); } catch (e){ errors.push(`Option “${String(o.text).slice(0, 20)}” rule: ${e.message}`); return false; } })() : !!o.correct, pin:!!o.pin, why:String(o.why || '').trim() ? tpl(o.why, ctx) : ''}));
+    let o2 = (q.options || []).map((o, ri) => ({o, ri})).filter(({o}) => String(o.text ?? '').trim() !== '').map(({o, ri}) => ({ri, html:tpl(o.text, ctx), plain:tpl(o.text, ctx, true), correct:String(o.correctIf || '').trim() ? (() => { try { return !!Expr.evaluate(o.correctIf, scope); } catch (e){ errors.push(`Option “${String(o.text).slice(0, 20)}” rule: ${e.message}`); return false; } })() : !!o.correct, pin:!!o.pin, why:String(o.why || '').trim() ? tpl(o.why, ctx) : '', mk:String(o.mk || '').trim(), calc:/\{=/.test(String(o.text))}));
+    if (!multi && +q.choices >= 2) o2 = mcSpares(o2, +q.choices);
     if (!o2.some(o => o.correct)) errors.push('No option is marked correct.');
     if (o2.length < 2) errors.push('Add at least two options.');
     if (new Set(o2.map(o => o.plain.trim())).size < o2.length) warnings.push('Two options look identical for this roll of the variables.');
@@ -5799,7 +5815,7 @@ function questionHTML(inst, cfg, mode, extraCls){
   switch (inst.type){
     case 'numerical': {
       const partX = p => p.kind === 'short' ? (fill ? `<div class="part-x${p.model ? ' wk-stack wk-sa' : ''}"><div class="salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>${p.model ? fkOver(p.model) : ''}</div>` : key ? `<div class="part-x model"><b>Model answer:</b> ${p.model || '<i>Graded by hand.</i>'}</div>` : `<div class="part-x salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>`)
-        : p.kind === 'choice' ? `<ol class="part-x opts">${p.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>` : '';
+        : p.kind === 'choice' ? `<ol class="part-x opts">${p.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}${key && !o.correct && o.mk ? `<span class="mk-key">${esc(o.mk)}</span>` : ''}</span></li>`).join('')}</ol>` : '';
       const ansTxt = p => `${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}`, noPu = (cfg.vis || {}).noUnits !== false;
       const partAns = p => fill ? ((cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline fk-has">${fkIn(`<span class="ans">${noPu ? ansTxt(p) : p.display}</span>`)}</span><span class="pu">${esc(p.units)}</span></span>` : bkAnsInBox(inst, inst.parts.indexOf(p), cfg) || bkAnsInSpace(inst, inst.parts.indexOf(p), cfg) ? '' : `<span class="ans-u"><span class="ans-box"><span class="ans">${ansTxt(p)}</span></span></span>`)
         : key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${ansTxt(p)}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : '';
@@ -5823,7 +5839,7 @@ function questionHTML(inst, cfg, mode, extraCls){
       body += `<div class="lbl-ans">${inst.labels.map(l => `<div class="mrow"><span class="mn">${l.n}.</span><span class="ansline lbl-line${fill ? ' fk-has' : ''}">${fill ? fkIn(`<span class="ans">${esc(l.term)}</span>`) : key ? `<span class="ans">${esc(l.term)}</span>` : ''}</span></div>`).join('')}</div>`;
       break;
     case 'multiple-choice':
-      body += `<ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>`;
+      body += `<ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}${key && !o.correct && o.mk ? `<span class="mk-key">${esc(o.mk)}</span>` : ''}</span></li>`).join('')}</ol>`;
       if (inst.explainChoice && ws) body += wkStack(explainLines('Explain your choice:', 3), fill && whyOf(inst), 'Explain your choice:');
       break;
     case 'true-false':
@@ -14925,8 +14941,8 @@ function editorCardsHTML(q, inline){
   if (q.type === 'multiple-choice' || q.type === 'multi-select'){
     h += `<div class="card"><div class="card-h"><span>Options${q.type === 'multi-select' ? ' (mark every correct one)' : ''}</span><button class="btn sm" data-act="add-opt">+ Option</button></div><div class="card-b grid gap-2">`;
     h += `<div class="rowgrid rowhead" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px"><span>Option text</span><span>Correct</span><span>Pin</span><span></span></div>`;
-    h += q.options.map((o, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px">${I(`options.${i}.text`, o.text, `aria-label="Choice ${i + 1} text"`)}<label class="tog justify-center"><input type="checkbox" data-q="options.${i}.correct" data-kind="bool"${o.correct ? ' checked' : ''} aria-label="Correct"></label><label class="tog justify-center"><input type="checkbox" data-q="options.${i}.pin" data-kind="bool"${o.pin ? ' checked' : ''} aria-label="Keep in place"></label>${delBtn('del-opt', i, 'Remove option')}</div><div class="-mt-1 mb-1">${(q.vars || []).some(v => v.kind === 'word') ? I(`options.${i}.correctIf`, o.correctIf, 'class="inp mono" spellcheck="false" placeholder="Correct when… (optional rule using word variables, e.g. change == 1)" style="margin-bottom:4px"') : ''}${I(`options.${i}.why`, o.why, `placeholder="Why ${o.correct ? 'this is right' : 'a student might pick this, and why it is wrong'} (optional, shows in the rubric)" aria-label="Explanation for option ${i + 1}" style="min-height:30px;padding:3px 9px;font-size:13px"`)}</div>`).join('');
-    h += `<div class="flex flex-wrap gap-x-5 items-end">${CHK('shuffle', q.shuffle !== false, 'Shuffle options in each version')}${CHK('explainChoice', q.explainChoice, q.type === 'multi-select' ? 'Add “Explain your choices” lines' : 'Add “Explain your choice” lines')}${F('Layout', SEL('cols', q.cols ?? 'auto', [['auto','Automatic'],['1','One column'],['2','Two columns']]))}${q.type === 'multi-select' ? F('Scoring', SEL('scoring', q.scoring || 'partial', [['partial','Partial credit (right minus wrong)'],['all','All or nothing']])) : ''}</div><p class="help m-0">Pinned options (like “None of the above”) keep their position when shuffling. Options can use <code>{=expr}</code> for calculated distractors. Version M keeps the answer and two distractors.</p></div></div>`;
+    h += q.options.map((o, i) => `<div class="rowgrid" style="grid-template-columns:minmax(0,1fr) 72px 60px 32px">${I(`options.${i}.text`, o.text, `aria-label="Choice ${i + 1} text"`)}<label class="tog justify-center"><input type="checkbox" data-q="options.${i}.correct" data-kind="bool"${o.correct ? ' checked' : ''} aria-label="Correct"></label><label class="tog justify-center"><input type="checkbox" data-q="options.${i}.pin" data-kind="bool"${o.pin ? ' checked' : ''} aria-label="Keep in place"></label>${delBtn('del-opt', i, 'Remove option')}</div><div class="-mt-1 mb-1">${(q.vars || []).some(v => v.kind === 'word') ? I(`options.${i}.correctIf`, o.correctIf, 'class="inp mono" spellcheck="false" placeholder="Correct when… (optional rule using word variables, e.g. change == 1)" style="margin-bottom:4px"') : ''}${!o.correct && q.type === 'multiple-choice' ? I(`options.${i}.mk`, o.mk, `placeholder="Mistake this choice stands for (optional, shows in the key and item analysis)" aria-label="Mistake for option ${i + 1}" style="min-height:30px;padding:3px 9px;font-size:13px;margin-bottom:4px"`) : ''}${I(`options.${i}.why`, o.why, `placeholder="Why ${o.correct ? 'this is right' : 'a student might pick this, and why it is wrong'} (optional, shows in the rubric)" aria-label="Explanation for option ${i + 1}" style="min-height:30px;padding:3px 9px;font-size:13px"`)}</div>`).join('');
+    h += `<div class="flex flex-wrap gap-x-5 items-end">${CHK('shuffle', q.shuffle !== false, 'Shuffle options in each version')}${CHK('explainChoice', q.explainChoice, q.type === 'multi-select' ? 'Add “Explain your choices” lines' : 'Add “Explain your choice” lines')}${F('Layout', SEL('cols', q.cols ?? 'auto', [['auto','Automatic'],['1','One column'],['2','Two columns']]))}${q.type === 'multiple-choice' ? F('Choices to show', SEL('choices', q.choices || '', [['','All of them'],['3','3'],['4','4'],['5','5']])) : ''}${q.type === 'multi-select' ? F('Scoring', SEL('scoring', q.scoring || 'partial', [['partial','Partial credit (right minus wrong)'],['all','All or nothing']])) : ''}</div><p class="help m-0">Pinned options (like “None of the above”) keep their position when shuffling. Options can use <code>{=expr}</code> for calculated distractors. Version M keeps the answer and two distractors.${q.type === 'multiple-choice' ? ' With fewer choices to show than you wrote, the extra wrong ones are spares: a version skips a choice that, with its numbers, matches the answer or another choice.' : ''}</p></div></div>`;
   }
   if (q.type === 'short-answer'){
     h += `<div class="card"><div class="card-h"><span>Short answer</span></div><div class="card-b grid gap-3">${F('Lines for the answer', N('lines', q.lines, 'min="1" max="30"'))}${F('Model answer (shown in the key and rubric; can use {variables})', T('modelAnswer', q.modelAnswer, 3))}<p class="help m-0">Short answers are graded by hand. In Grading, type the points earned or tick the rubric steps.</p></div></div>`;
@@ -16157,7 +16173,8 @@ function renderAnalysis(){
     if (['multiple-choice','true-false','multi-select'].includes(it.type)){
       const cnt = {}; sts.forEach(st => { const k = String(st.resp[it.num] ?? '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, it.type === 'true-false' ? 1 : 8) || '—'; cnt[k] = (cnt[k] || 0) + 1; });
       const ik = adjItem(it, adjOf(S.config.seed, it.id)), right = ik.type === 'true-false' ? (ik.answer ? 'T' : 'F') : ik.options.filter(o => o.correct).map(o => o.letter).join('');
-      dist = `<div class="dist">${Object.keys(cnt).sort().map(k => `<span class="${k === right ? 'ok' : ''}">${esc(k)}: ${cnt[k]}</span>`).join('')}</div>`;
+      const mkOf = k => { const o = ik.type === 'multiple-choice' && k.length === 1 ? ik.options.find(x => x.letter === k) : null; return o && !o.correct && o.mk ? o.mk : ''; };
+      dist = `<div class="dist">${Object.keys(cnt).sort().map(k => `<span class="${k === right ? 'ok' : ''}"${mkOf(k) ? ` title="Choice ${esc(k)}: ${esc(mkOf(k))}"` : ''}>${esc(k)}: ${cnt[k]}${mkOf(k) ? ` · ${esc(mkOf(k))}` : ''}</span>`).join('')}</div>`;
     }
     dist += gradeGroupsHTML(v, it, sts, j);
     return {it, p, dist, right:per.filter(r => r.state === 'right').length, n:per.length, dropped:per.length && per[0].state === 'dropped'};
@@ -25247,7 +25264,7 @@ ACT['range-test'] = () => rangeTestDialog();
 /* ---------- Common mistakes on a question (editor) ---------- */
 function mistakesEditorHTML(q){
   const parts = q.parts || [], ms = q.mistakes || [];
-  let h = `<div class="grid gap-2 p-3 rounded-[10px]" style="border:1px dashed var(--line)"><div class="flex items-center justify-between gap-2"><b class="text-[14px]">Common mistakes <span class="help" style="font-weight:400">(optional)</span></b><button class="btn sm" data-act="add-mistake">+ Mistake</button></div>
+  let h = `<div class="grid gap-2 p-3 rounded-[10px]" style="border:1px dashed var(--line)"><div class="flex items-center justify-between gap-2"><b class="text-[14px]">Common mistakes <span class="help" style="font-weight:400">(optional)</span></b><span class="flex flex-wrap gap-1"><button class="btn sm" data-act="suggest-mistakes" title="Add the typical slips for these formulas: forgot to square, sin for cos, left out g, a skipped unit change and more">Suggest mistakes</button><button class="btn sm" data-act="mc-from-calc" title="Make a multiple-choice copy whose wrong choices are these mistakes, worked out with each version’s numbers">Make multiple choice…</button><button class="btn sm" data-act="add-mistake">+ Mistake</button></span></div>
     <p class="help m-0">Write the formula a student gets when they make a typical error, like <code>m*v</code> for forgetting to square v. Grading counts how many students made each one, and practice pages and the board give the hint.</p>`;
   h += ms.map((m, i) => `<div class="grid grid-cols-[70px_minmax(0,1fr)_minmax(0,1.2fr)_32px] gap-2 items-end">${F('Part', SEL(`mistakes.${i}.part`, m.part || (parts[0] || {}).label, parts.map(p => [p.label, p.label])))}${F('Wrong formula', I(`mistakes.${i}.expr`, m.expr, 'class="inp mono" spellcheck="false" placeholder="e.g. 0.5*m*v"'))}${F('What went wrong (shown to students)', I(`mistakes.${i}.label`, m.label, 'placeholder="e.g. Forgot to square the speed"'))}<button class="btn icon ghost mb-1" data-act="del-mistake" data-i="${i}" aria-label="Remove mistake ${i + 1}">✕</button></div>`).join('');
   const q1 = ms.length ? (() => { try { const it = instantiate(q, rngFor('sample', S.ui.roll || 1, q.id), S.config), sc = instScope(it); return ms.map(m => { if (!String(m.expr || '').trim()) return ''; try { const val = Expr.evaluate(m.expr, sc), p = it.parts.find(x => x.label === (m.part || it.parts[0].label)); return `<span class="chip mono">${esc(m.label || m.expr)} → ${fmtNum(val, p ? p.d : null)}${p && withinTol(p, val) ? ' <b style="color:var(--hot)">same as the right answer</b>' : ''}</span>`; } catch (e){ return `<span class="chip" style="color:var(--hot)">${esc(m.expr)}: ${esc(e.message)}</span>`; } }).join(' '); } catch { return ''; } })() : '';
@@ -25751,6 +25768,230 @@ async function everyCourseDialog(){
   toast(made.length ? `Saved ${made.length} ${dn}${made.length === 1 ? '' : 's'} to the library: ${made.join(', ')}` : 'Nothing to save', made.length ? 'success' : 'error');
 }
 ACT['every-course'] = () => everyCourseDialog();
+
+/* ---------- Multiple choice from common mistakes ----------
+   Turns a calculation (one part of a numerical question) into a multiple-choice question whose wrong choices are the numbers
+   students get when they make a typical mistake: forgot to square, sin for cos, mass instead of weight, a skipped unit
+   conversion, subtracting the wrong way, and so on. Rule-based only: each rule rewrites the part's own answer formula, so every
+   wrong choice is a formula ({=…}) and changes with the numbers in each version and period. Each wrong choice keeps the name of
+   its mistake (option.mk), which the printed key and the item analysis show. The question keeps a few spare wrong choices and
+   sets q.choices: when a version's numbers make a mistake land on the answer or on another choice, instantiate() skips it and
+   uses the next one (see core.js).
+   The same rules fill "Suggest mistakes" in the Common mistakes box of the question editor. */
+const MCM_CONV = [ // conversion factors a formula may carry, and the units each one usually converts
+  [100, [['cm', 'm']]], [1000, [['g', 'kg'], ['km', 'm'], ['mm', 'm'], ['ms', 's'], ['kJ', 'J'], ['kW', 'W'], ['mA', 'A'], ['kN', 'N'], ['kPa', 'Pa'], ['mL', 'L'], ['kV', 'V'], ['kΩ', 'Ω']]],
+  [1e6, [['μC', 'C'], ['µC', 'C'], ['μF', 'F'], ['µF', 'F'], ['MJ', 'J'], ['MW', 'W'], ['MHz', 'Hz'], ['μm', 'm'], ['µm', 'm'], ['MΩ', 'Ω']]],
+  [1e9, [['nC', 'C'], ['nm', 'm'], ['GHz', 'Hz'], ['nF', 'F']]], [1e12, [['pF', 'F'], ['pC', 'C']]],
+  [3.6, [['km/h', 'm/s']]], [60, [['min', 's'], ['rpm', 'rev/s']]], [3600, [['h', 's'], ['hr', 's']]]];
+const mcmConvOf = v => { if (!(v > 0)) return null; const f = v >= 1 ? v : 1 / v; return MCM_CONV.find(([k]) => Math.abs(f - k) <= k * 1e-9) || null; };
+// a variable name the way students see it: v0 → v₀, theta → θ, m_2 → m₂
+function mcmNice(name){
+  if (GREEK[name]) return GREEK[name];
+  const m = /^([A-Za-z]+?)_?(\d+)$/.exec(name); if (!m) return name;
+  return (GREEK[m[1]] || m[1]) + [...m[2]].map(c => '₀₁₂₃₄₅₆₇₈₉'[+c]).join('');
+}
+const mcmIsG = n => n && (n.t === 'g' || (n.t === 'var' && n.n === 'g'));
+const mcmIsNum = (n, v) => n && n.t === 'num' && Math.abs(n.v - v) < 1e-12;
+const mcmIsHalf = n => mcmIsNum(n, 0.5) || (n && n.t === 'bin' && n.op === '/' && mcmIsNum(n.a, 1) && mcmIsNum(n.b, 2));
+const mcmSimple = n => n && (n.t === 'var' || mcmIsG(n));
+const mcmName = n => n && n.t === 'var' ? mcmNice(n.n) : mcmIsG(n) ? 'g' : '';
+const mcmHasMass = n => { let hit = false; const w = x => { if (!x) return; if (x.t === 'var' && /^(m|M|mass)(_?\d+|[A-Za-z]?)$/.test(x.n)) hit = true; w(x.a); w(x.b); (x.args || []).forEach(w); }; w(n); return hit; };
+// formula text from a parsed formula (Expr.compile), with only the brackets it needs
+const MCM_PREC = {'||':1, '&&':2, '<':3, '>':3, '<=':3, '>=':3, '==':3, '!=':3, '+':4, '-':4, '*':5, '/':5, '%':5, '^':7};
+const mcmPrec = n => n.t === 'bin' ? MCM_PREC[n.op] : n.t === 'neg' || n.t === 'not' ? 6 : 9;
+function mcmStr(n){
+  switch (n.t){
+    case 'num': return n.raw != null ? String(n.raw) : String(+(+n.v).toPrecision(12));
+    case 'g': return String(n.lit);
+    case 'var': return n.n;
+    case 'call': return `${n.n}(${n.args.map(mcmStr).join(', ')})`;
+    case 'neg': return '-' + (mcmPrec(n.a) < 6 ? `(${mcmStr(n.a)})` : mcmStr(n.a));
+    case 'not': return '!' + (mcmPrec(n.a) < 6 ? `(${mcmStr(n.a)})` : mcmStr(n.a));
+    case 'bin': { const P = MCM_PREC[n.op], pa = mcmPrec(n.a), pb = mcmPrec(n.b);
+      const L = (n.op === '^' ? pa <= P : pa < P) ? `(${mcmStr(n.a)})` : mcmStr(n.a);
+      const R = (pb < P || (n.op !== '^' && pb === P && (n.op === '-' || n.op === '/' || n.op === '%' || n.b.op !== n.op))) ? `(${mcmStr(n.b)})` : mcmStr(n.b);
+      return `${L}${n.op === '*' || n.op === '/' || n.op === '^' ? n.op : ` ${n.op} `}${R}`; }
+  }
+  throw new Error('Unknown formula piece');
+}
+// the formula of one part with earlier answers (ans_a…) written out, so it stands on its own
+function mcmInline(q, expr, depth){
+  depth = depth || 0; if (depth > 8) throw new Error('Earlier answers refer to each other');
+  const parts = q.parts || [], ast = clone(Expr.compile(expr));
+  const sub = n => { if (!n) return n;
+    if (n.t === 'var' && /^ans_/.test(n.n)){ const p = parts.find(x => 'ans_' + x.label === n.n); if (!p || !String(p.expr || '').trim()) throw new Error(`No part ${n.n.slice(4)}`); return mcmInline(q, p.expr, depth + 1); }
+    if (n.a) n.a = sub(n.a); if (n.b) n.b = sub(n.b); if (n.args) n.args = n.args.map(sub); return n; };
+  return sub(ast);
+}
+// every wrong formula the rules can make from a formula: [{ast, label, rank}], rank 1 = most typical
+function mcmRules(ast, q){
+  const out = [], add = (a, label, rank) => out.push({ast:a, label, rank});
+  const walk = (n, path) => { if (!n || typeof n !== 'object') return; mcmRule(n, path, ast, add, q);
+    if (n.a) walk(n.a, path.concat('a')); if (n.b) walk(n.b, path.concat('b')); if (n.args) n.args.forEach((x, i) => walk(x, path.concat('args', i))); };
+  walk(ast, []);
+  add({t:'neg', a:clone(ast)}, 'Wrong sign', 4);
+  return out;
+}
+function mcmAt(root, path, nn){ if (!path.length) return clone(nn); const r = clone(root); let o = r; path.slice(0, -1).forEach(k => { o = o[k]; }); o[path[path.length - 1]] = clone(nn); return r; }
+function mcmConvLabel(v, q){
+  const c = mcmConvOf(v); if (!c) return '';
+  const us = (q.vars || []).map(x => String(x.unit || '').trim()).filter(Boolean), hit = c[1].find(([u]) => us.includes(u));
+  return hit ? `Forgot to change ${hit[0]} to ${hit[1]}` : 'Forgot to convert the units';
+}
+function mcmRule(n, path, root, add, q){
+  const R = nn => mcmAt(root, path, nn);
+  if (n.t === 'call'){
+    const a0 = n.args[0], swap = {sind:'cosd', cosd:'sind', asind:'acosd', acosd:'asind'}, nm = {sind:'sin', cosd:'cos', tand:'tan', asind:'inverse sin', acosd:'inverse cos', atand:'inverse tan'};
+    if (n.n === 'sqrt' && n.args.length === 1) add(R(a0), 'Forgot the square root', 1);
+    if (swap[n.n]) add(R({t:'call', n:swap[n.n], args:n.args}), `Used ${nm[swap[n.n]]} instead of ${nm[n.n]}`, n.n[0] === 'a' ? 2 : 1);
+    if (/^(sin|cos|tan)d$/.test(n.n)) add(R({t:'call', n:n.n.slice(0, -1), args:n.args}), 'Calculator in radian mode', 3);
+    if (/^a(sin|cos|tan)d$/.test(n.n)) add(R({t:'call', n:n.n.slice(0, -1), args:n.args}), 'Calculator in radian mode', 3);
+    return;
+  }
+  if (n.t !== 'bin') return;
+  const {a, b, op} = n;
+  if (op === '^' && b.t === 'num'){
+    if (b.v === 2) add(R(a), `Forgot to square${mcmName(a) ? ' ' + mcmName(a) : ''}`, 1);
+    else if (b.v === 3) add(R(a), `Forgot to cube${mcmName(a) ? ' ' + mcmName(a) : ''}`, 1);
+    else if (b.v === 0.5) add(R(a), 'Forgot the square root', 1);
+    return;
+  }
+  if (op === '*'){
+    let special = false;
+    [[a, b], [b, a]].forEach(([x, y]) => {
+      if (mcmIsHalf(x)){ add(R(y), 'Left out the ½', 1); special = true; }
+      else if (mcmIsNum(x, 2)){ add(R(y), 'Left out the 2', 2); special = true; }
+      else if (mcmIsG(x)){ add(R(y), mcmHasMass(y) ? 'Used mass instead of weight (left out g)' : 'Left out g', 1); special = true; }
+      else if (x.t === 'num' && mcmConvOf(x.v)){ add(R(y), mcmConvLabel(x.v, q), 1); special = true; }
+    });
+    if (!special && a.t !== 'num' && b.t !== 'num') add(R({t:'bin', op:'/', a, b}), 'Divided instead of multiplying', 3);
+    return;
+  }
+  if (op === '/'){
+    if (mcmIsNum(b, 2)){ add(R(a), 'Left out the ½', 1); return; }
+    if (mcmIsG(b)){ add(R(a), 'Forgot to divide by g', 1); return; }
+    if (b.t === 'num' && mcmConvOf(b.v)){ add(R(a), mcmConvLabel(b.v, q), 1); return; }
+    if (a.t === 'num') return; // 1/x and the like: flipping it is not a typical slip
+    add(R({t:'bin', op:'/', a:b, b:a}), 'Divided the wrong way', 1);
+    add(R({t:'bin', op:'*', a, b}), 'Multiplied instead of dividing', 2);
+    return;
+  }
+  if (op === '-'){
+    add(R({t:'bin', op:'-', a:b, b:a}), 'Subtracted in the wrong order', 2);
+    add(R({t:'bin', op:'+', a, b}), 'Added instead of subtracting', 2);
+    if (mcmSimple(b)) add(R(a), `Left out ${mcmName(b)}`, 2);
+    return;
+  }
+  if (op === '+'){
+    if (mcmSimple(b)) add(R(a), `Left out ${mcmName(b)}`, 2);
+    if (mcmSimple(a)) add(R(b), `Left out ${mcmName(a)}`, 2);
+    add(R({t:'bin', op:'-', a, b}), 'Subtracted instead of adding', 3);
+  }
+}
+const MCM_GENERIC = [['*10', 'Off by a power of ten (×10)'], ['/10', 'Off by a power of ten (÷10)'], ['*2', 'Off by a factor of 2 (×2)'], ['/2', 'Off by a factor of 2 (÷2)']];
+// The wrong choices for one calculation part: the teacher's own mistakes first, then the rules, then plain slips as spares.
+// Each is tried on many rolls of the numbers; ones that often land on the answer, often fail, or copy an earlier one are dropped.
+function mcmCandidates(q, partLabel, opts){
+  opts = opts || {};
+  const p = (q.parts || []).find(x => x.label === partLabel); if (!p || p.kind || !String(p.expr || '').trim()) return {err:'Pick a calculation part.'};
+  let base; try { base = mcmInline(q, p.expr); } catch (e){ return {err:`The answer formula has a problem: ${e.message}`}; }
+  const right = mcmStr(base), list = [];
+  (q.mistakes || []).filter(m => m && String(m.expr || '').trim() && String(m.part || (q.parts[0] || {}).label) === p.label).forEach(m => { try { list.push({expr:mcmStr(mcmInline(q, m.expr)), label:String(m.label || '').trim() || 'A common mistake', rank:0, own:true}); } catch {} });
+  mcmRules(base, q).forEach(c => list.push({expr:mcmStr(c.ast), label:c.label, rank:c.rank}));
+  if (!opts.noGeneric) MCM_GENERIC.forEach(([s, l]) => list.push({expr:`(${right})${s}`, label:l, rank:9}));
+  // sample rolls of the numbers
+  const fmt = v => fmtOptNum(v, p), rolls = [];
+  for (let k = 1; rolls.length < 40 && k <= 80; k++){ let inst; try { inst = instantiate(q, rngFor('mcm', k, q.id), S.config); } catch { continue; } if (!inst || (inst.errors && inst.errors.length)) continue; const sc = instScope(inst); let rv; try { rv = Expr.evaluate(right, sc); } catch { continue; } if (isFinite(rv)) rolls.push({sc, rv}); }
+  if (!rolls.length) return {err:'Couldn’t work out the answer with this question’s numbers. Check the formula and the variables.'};
+  const kept = [], seenExpr = new Set([right.replace(/\s+/g, '')]);
+  list.forEach(c => { const key = c.expr.replace(/\s+/g, ''); if (seenExpr.has(key)) return; seenExpr.add(key);
+    let bad = 0; const vals = rolls.map(r => { let v; try { v = Expr.evaluate(c.expr, r.sc); } catch { v = NaN; } if (!isFinite(v) || mcmSame(v, r.rv, fmt) || (+parseNum(fmt(v)) === 0 && r.rv !== 0)) bad++; return v; });
+    if (bad > rolls.length * 0.3) return;
+    if (kept.some(k => k.vals.filter((v, i) => mcmSame(v, vals[i], fmt)).length > rolls.length * 0.7)) return;
+    kept.push(Object.assign(c, {vals}));
+  });
+  kept.sort((x, y) => x.rank - y.rank);
+  return {part:p, right, rolls, list:kept, fmt};
+}
+// the number style of a part's answer (decimals or sig figs), plain text
+const fmtOptNum = (v, p) => p.roundMode === 'sig' ? fmtSig(v, p.decimals === '' || p.decimals == null ? 3 : +p.decimals, true) : fmtNum(v, p.decimals === '' || p.decimals == null ? null : +p.decimals, true);
+// two numbers that would read as the same choice: same printed text, or within 2% of each other
+const mcmSame = (x, y, fmt) => isFinite(x) && isFinite(y) && (fmt(x) === fmt(y) || Math.abs(x - y) <= 0.02 * Math.max(Math.abs(x), Math.abs(y)));
+// the {=…} template of a choice in the part's number style
+function mcmTpl(expr, p){
+  const d = p.decimals === '' || p.decimals == null ? (p.roundMode === 'sig' ? 3 : null) : +p.decimals;
+  return `{=${expr}${d == null ? '' : ':' + d + (p.roundMode === 'sig' ? 's' : '')}}${p.units ? ' ' + p.units : ''}`;
+}
+
+/* ---- Suggest mistakes (the Common mistakes box) ---- */
+ACT['suggest-mistakes'] = () => {
+  const q = curQ(); if (!q || q.type !== 'numerical') return;
+  q.mistakes = q.mistakes || []; let n = 0;
+  (q.parts || []).filter(p => !p.kind && String(p.expr || '').trim()).forEach(p => {
+    const r = mcmCandidates(q, p.label, {noGeneric:true}); if (r.err) return;
+    r.list.filter(c => !c.own && c.rank <= 2).slice(0, 4).forEach(c => { q.mistakes.push({part:p.label, expr:c.expr, label:c.label}); n++; });
+  });
+  if (!n){ toast('No new mistakes to suggest for these formulas'); return; }
+  afterBankChange(true); toast(`Added ${n} common mistake${n === 1 ? '' : 's'}. Check that each one fits, and delete any that don’t.`, 'success');
+};
+
+/* ---- Make a multiple-choice copy ---- */
+async function mcmDialog(){
+  const q0 = curQ(); if (!q0 || q0.type !== 'numerical') return;
+  const q = clone(q0), calc = (q.parts || []).filter(p => !p.kind && String(p.expr || '').trim());
+  if (!calc.length){ toast('Add an answer formula first', 'error'); return; }
+  const st = {part:calc[calc.length - 1].label, n:4, on:null};
+  const inTest = S.config.selected.includes(q0.id) && !ED.q;
+  const listHTML = () => {
+    const r = mcmCandidates(q, st.part); if (r.err) return `<p class="warn-box m-0">${esc(r.err)}</p>`;
+    if (!st.on || st.on.part !== st.part){ const main = r.list.filter(c => c.rank < 9).slice(0, st.n + 2), more = r.list.filter(c => c.rank >= 9).slice(0, Math.max(0, st.n + 1 - main.length)); st.on = {part:st.part, set:new Set(main.concat(more).map(c => c.expr))}; }
+    const show = r.rolls.slice(0, 3), f = v => isFinite(v) ? r.fmt(v) : '—', u = r.part.units ? ' ' + esc(r.part.units) : '';
+    st.r = r;
+    return `<p class="m-0"><b>Right answer:</b> <span class="mono">${esc(r.right)}</span> <span class="help">→ ${show.map(x => esc(f(x.rv)) + u).join(', ')} <i>(three sample versions)</i></span></p>
+      <div class="grid gap-1 mcm-list" role="group" aria-label="Wrong choices">${r.list.map((c, i) => `<label class="mcm-row"><input type="checkbox" class="mcm-on" data-i="${i}"${st.on.set.has(c.expr) ? ' checked' : ''}><span><b>${esc(c.label)}</b>${c.own ? ' <span class="chip">yours</span>' : ''}<span class="help mono mcm-f">${esc(c.expr)}</span></span><span class="help mcm-v">${show.map((x, j) => esc(f(c.vals[j]))).join(', ')}</span></label>`).join('')}</div>`;
+  };
+  const body = () => `<div class="grid gap-3">
+    <p class="m-0">Each wrong choice is the answer a student gets after a common mistake, worked out from this question’s own numbers. Every version and period gets new numbers, and the key and item analysis name the mistake behind each wrong choice.</p>
+    <div class="flex flex-wrap gap-3 items-end">${calc.length > 1 ? F('Part to ask', `<select class="inp" id="mcm-part">${calc.map(p => `<option value="${esc(p.label)}"${p.label === st.part ? ' selected' : ''}>(${esc(p.label)}) ${esc(htmlPlain(p.prompt || '').slice(0, 60))}</option>`).join('')}</select>`) : ''}${F('Choices on the test', `<select class="inp" id="mcm-n">${[3, 4, 5].map(n => `<option${n === st.n ? ' selected' : ''}>${n}</option>`).join('')}</select>`)}</div>
+    <div id="mcm-box">${listHTML()}</div>
+    <p class="help m-0">Tick more wrong choices than the test needs: if one version’s numbers make a mistake land on the answer or on another choice, that version uses the next one you ticked.</p>
+    ${inTest ? '<label class="tog"><input type="checkbox" id="mcm-swap" checked><span>Use it in this test instead of the calculation</span></label>' : ''}</div>`;
+  const keep = root => { st.on.set = new Set($$('.mcm-on', root).filter(x => x.checked).map(x => st.r.list[+x.dataset.i].expr)); };
+  const res = await modal({title:`Multiple choice from common mistakes: ${q0.title}`, wide:true, body:body(),
+    onOpen:root => { root.addEventListener('change', e => {
+      if (e.target.id === 'mcm-part'){ st.part = e.target.value; $('#mcm-box', root).innerHTML = listHTML(); }
+      else if (e.target.id === 'mcm-n'){ st.n = +e.target.value; }
+      else if (e.target.classList.contains('mcm-on')) keep(root); }); },
+    actions:[{label:'Cancel', value:null}, {label:'Make the question', kind:'primary', run:root => { if (!st.r){ toast('Pick a calculation part', 'error'); return false; } keep(root);
+      const pick = st.r.list.filter(c => st.on.set.has(c.expr)); if (pick.length < st.n - 1){ toast(`Tick at least ${st.n - 1} wrong choices`, 'error'); return false; }
+      return {pick, swap:!!($('#mcm-swap', root) || {}).checked}; }}]});
+  if (!res) return;
+  const p = st.r.part, c = mcmMake(q0, p, st.r.right, res.pick, st.n);
+  const at = S.bank.findIndex(x => x.id === q0.id); S.bank.splice(at < 0 ? S.bank.length : at + 1, 0, c);
+  if (res.swap){ const i = S.config.selected.indexOf(q0.id); if (i >= 0) S.config.selected.splice(i, 1, c.id); S.dirty = true; }
+  if (ED.q){ S.dirty = true; saveSoon(); toast(`Added “${c.title}” to your questions`, 'success'); return; }
+  S.ui.selId = c.id; afterBankChange(true); toast(`Made “${c.title}”. Check the choices, then use it like any question.`, 'success');
+}
+function mcmMake(q0, p, right, pick, n){
+  const c = clone(q0); c.id = uid();
+  ['from', 'family', 'twistOf', 'twist', 'parts', 'mistakes', 'rubric', 'boxKey', 'solution', 'sol', 'hintSteps'].forEach(k => delete c[k]);
+  if (!qTopicsOwn(q0) && qTopics(q0).length) qSetTopics(c, qTopics(q0));
+  const ask = String(p.prompt || '').trim();
+  Object.assign(c, {type:'multiple-choice', title:`${q0.title} (multiple choice)`, stem:[String(q0.stem || '').trim(), ask].filter(Boolean).join('\n\n'),
+    points:+p.points > 0 ? +p.points : 2, shuffle:true, cols:'auto', choices:n, explainChoice:false, boxes:{mode:'default', list:[]},
+    options:[{text:mcmTpl(right, p), correct:true}].concat(pick.map(x => ({text:mcmTpl(x.expr, p), correct:false, mk:x.label, why:`That’s the answer if you ${mcmWhy(x.label)}.`})))});
+  return normalizeQuestion(c);
+}
+// "Forgot to square v" → "forgot to square v"; "Wrong sign" → "get the sign wrong"
+function mcmWhy(label){
+  const s = String(label || '').trim(), W = {'Wrong sign':'get the sign wrong', 'Calculator in radian mode':'leave your calculator in radian mode', 'A common mistake':'make a common mistake'};
+  if (W[s]) return W[s];
+  if (/^Off by a power of ten/.test(s)) return 'slip by a power of ten';
+  if (/^Off by a factor of 2/.test(s)) return 'slip by a factor of 2';
+  const t = s.charAt(0).toLowerCase() + s.slice(1);
+  return /^(forgot|left|used|divided|multiplied|added|subtracted)\b/.test(t) ? t.replace(/^forgot\b/, 'forget').replace(/^left out\b/, 'leave out').replace(/^used\b/, 'use').replace(/^divided\b/, 'divide').replace(/^multiplied\b/, 'multiply').replace(/^added\b/, 'add').replace(/^subtracted\b/, 'subtract') : 'make this mistake: ' + t;
+}
+ACT['mc-from-calc'] = () => mcmDialog();
 
 /* ---------- Lesson plans: a weekly planner laid out like a teacher's lesson plan sheet ----------
    One week on screen, Monday to Friday, with the rows most weekly plans ask for (Unit, Topic, Objectives, Standards,
@@ -30934,6 +31175,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Multiple choice from common mistakes', x:'In a calculation question, Common mistakes → Make multiple choice… makes a multiple-choice copy whose wrong choices are the answers students get after typical slips: forgot to square, sin for cos, left out g, a skipped unit change, subtracting the wrong way. The choices are worked out from each version’s own numbers, and the answer key and item analysis name the mistake behind each wrong choice. Suggest mistakes fills the Common mistakes list the same way.'},
   {d:'2026-12-07', t:'Board tools for the projector', x:'Home → Board tools shows today’s group leader at each table of a class’s seating chart (everyone gets a turn before anyone leads twice, and absent students are skipped), makes random groups, puts up a big work mode sign like Silent or Partner talk, runs a timer, and shows a noise meter. The noise meter only measures loudness on your computer: nothing is recorded or sent.'},
   {d:'2026-12-07', t:'Sub plan check-up', x:'Lesson plans → Tools → Sub plan check-up looks at your next 5, 10 or 20 class days and lists what a substitute would be missing: days with no steps, steps that need you (notes, a demo, a lab), practice pages with no student link, no materials listed, “TBD” left in, plus your sub notes, emergency plan, class lists and seating charts. Each item has a button to fix it. Sub plans can now print each period’s seating chart too.'},
   {d:'2026-12-07', t:'Put a test away when you’re done', x:'In the test generator, the × on a test’s tab (or Done: put it away in Give this test) saves it to the library as given and takes it off the tabs. Open it again any time from My tests or the Library.'},
@@ -39869,7 +40111,7 @@ function poolData(P){
         let dk, lab, ok;
         if (!raw){ dk = '—'; lab = 'Blank'; ok = false; }
         else if (it.type === 'true-false'){ const t = raw === 'T'; dk = it.id + ':' + raw; lab = t ? 'True' : 'False'; ok = t === !!ik.answer; }
-        else { const o = ik.options.find(o => o.letter === raw); dk = o ? it.id + ':' + o.ri : it.id + ':?' + raw; lab = o ? String(o.plain || '').trim() : raw; ok = !!(o && o.correct); }
+        else { const o = ik.options.find(o => o.letter === raw); dk = o ? (o.mk && !o.correct ? 'mk:' + o.mk : it.id + ':' + o.ri) : it.id + ':?' + raw; lab = o ? (o.mk && !o.correct ? o.mk : String(o.plain || '').trim()) : raw; ok = !!(o && o.correct); } // a choice made from a common mistake counts under that mistake, whatever its letter or number in each version
         const d = s.dist.get(dk) || {lab, ok, n:0}; d.n++; s.dist.set(dk, d);
       } }); });
   // number each question as it printed on this period's version being graded (or its first version)
@@ -39891,7 +40133,7 @@ function poolHTML(P){
     const tag = d < -0.05 ? ' · <b class="tx-bad">weaker students did better: check the key</b>' : d < 0.1 ? ' · doesn’t separate strong from weak' : '';
     return `<div class="help pl-sep" title="Students ranked by their score on the whole test">Top third ${poolPct(a)} · bottom third ${poolPct(b)}${tag}</div>`; };
   const distHTML = s => { if (!s.dist.size) return ''; const L = [...s.dist.values()].sort((a, b) => b.n - a.n).slice(0, 6);
-    return `<div class="dist">${L.map(d => `<span class="${d.ok ? 'ok' : ''}" title="${d.ok ? 'Right answer' : 'Wrong answer'}">${esc(d.lab.length > 28 ? d.lab.slice(0, 27) + '…' : d.lab)}: ${d.n}</span>`).join('')}</div>`; };
+    return `<div class="dist">${L.map(d => `<span class="${d.ok ? 'ok' : ''}" title="${d.ok ? 'Right answer' : 'Wrong answer: ' + esc(d.lab)}">${esc(d.lab.length > 28 ? d.lab.slice(0, 27) + '…' : d.lab)}: ${d.n}</span>`).join('')}</div>`; };
   const byHTML = s => { if (!byOn) return ''; const L = [...s.by.values()].sort((a, b) => D.groups.indexOf(a.g) - D.groups.indexOf(b.g) || a.v.letter.localeCompare(b.v.letter));
     return `<div class="pl-by">${L.map(b => { const p = b.max ? b.pts / b.max : 0; return `<span class="pl-b${p < 0.5 ? ' lo' : ''}" title="${esc((b.g.label ? b.g.label + ', ' : '') + 'Version ' + b.v.letter)}: question ${b.num}, ${b.n} student${b.n === 1 ? '' : 's'}${b.tw ? ', ' + b.tw + ' copy' : ''}">${multiPer && b.g.tab ? esc(b.g.tab) + ' ' : ''}${esc(b.v.letter)}<i>Q${b.num}</i> <b>${poolPct(p)}</b> <i>(${b.n})</i>${b.tw ? ` <em>${b.tw}</em>` : ''}</span>`; }).join('')}</div>`; };
   h += `<div class="card"><div class="card-h py-2"><span>Item analysis</span><span class="seg"><button data-act="g-sort" data-v="num" aria-pressed="${S.ui.gsort !== 'hard'}">By number</button><button data-act="g-sort" data-v="hard" aria-pressed="${S.ui.gsort === 'hard'}">Hardest first</button></span></div><div class="card-b grid gap-2">`;

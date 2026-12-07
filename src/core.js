@@ -394,9 +394,9 @@ function tpl(text, ctx, plain){
     let rep = null;
     try {
       if (m[1] === '='){
-        let ex = m[2], d = null; const mm = /^([\s\S]*?):\s*(\d+)$/.exec(ex);
-        if (mm){ ex = mm[1]; d = +mm[2]; }
-        rep = fmtNum(Expr.evaluate(ex, ctx.scope), d, plain);
+        let ex = m[2], d = null, sig = false; const mm = /^([\s\S]*?):\s*(\d+)(s?)$/.exec(ex); // {=expr:2} two decimals, {=expr:3s} three sig figs
+        if (mm){ ex = mm[1]; d = +mm[2]; sig = !!mm[3]; }
+        rep = sig ? fmtSig(Expr.evaluate(ex, ctx.scope), d, plain) : fmtNum(Expr.evaluate(ex, ctx.scope), d, plain);
       } else if (hasOwn(ctx.scope, m[2])) rep = ctx.fmt && ctx.fmt[m[2]] ? ctx.fmt[m[2]](plain) : fmtNum(ctx.scope[m[2]], ctx.dec[m[2]], plain);
       else if (m[2] === 'g') rep = gStr(G == null ? G_DEFAULT : G);
     } catch (e){ ctx.errors && ctx.errors.push(`{${m[1]}${m[2]}}: ${e.message}`); }
@@ -701,6 +701,18 @@ function usedNames(q){
   return [...names].filter(n => !/^ans_/.test(n) && !(dn && dn.has(n)));
 }
 
+// A multiple-choice question with q.choices set shows that many choices; the wrong ones after that are spares. A wrong choice is
+// skipped when, with this version's numbers, it reads the same as the answer or an earlier choice, is within 2% of the answer,
+// or its formula can't be worked out (—); the next spare takes its place. Choices made from common mistakes rely on this.
+function mcSpares(o2, n){
+  const right = o2.filter(o => o.correct), seen = new Set(right.map(o => o.plain.trim())), rv = right.map(o => parseNum(o.plain)).filter(isFinite), keep = new Set(right);
+  let room = n - right.length;
+  for (const o of o2){ if (o.correct || room <= 0) continue; const t = o.plain.trim(), x = parseNum(t);
+    if (!t || seen.has(t) || (o.calc && (/—|NaN|Infinity/.test(t) || !isFinite(x)))) continue;
+    if (o.calc && rv.some(c => Math.abs(x - c) <= 0.02 * Math.max(Math.abs(x), Math.abs(c)) || (x === 0 && c !== 0))) continue; // a choice that rounds to 0 gives itself away
+    seen.add(t); keep.add(o); room--; }
+  return o2.filter(o => keep.has(o));
+}
 function instantiate(q, rng, cfg, opts){
   cfg = cfg || {}; opts = opts || {};
   const G = gOf(cfg); Expr.setG(G);
@@ -774,7 +786,8 @@ function instantiate(q, rng, cfg, opts){
   }
   if (q.type === 'multiple-choice' || q.type === 'multi-select'){
     const multi = q.type === 'multi-select';
-    let o2 = (q.options || []).map((o, ri) => ({o, ri})).filter(({o}) => String(o.text ?? '').trim() !== '').map(({o, ri}) => ({ri, html:tpl(o.text, ctx), plain:tpl(o.text, ctx, true), correct:String(o.correctIf || '').trim() ? (() => { try { return !!Expr.evaluate(o.correctIf, scope); } catch (e){ errors.push(`Option “${String(o.text).slice(0, 20)}” rule: ${e.message}`); return false; } })() : !!o.correct, pin:!!o.pin, why:String(o.why || '').trim() ? tpl(o.why, ctx) : ''}));
+    let o2 = (q.options || []).map((o, ri) => ({o, ri})).filter(({o}) => String(o.text ?? '').trim() !== '').map(({o, ri}) => ({ri, html:tpl(o.text, ctx), plain:tpl(o.text, ctx, true), correct:String(o.correctIf || '').trim() ? (() => { try { return !!Expr.evaluate(o.correctIf, scope); } catch (e){ errors.push(`Option “${String(o.text).slice(0, 20)}” rule: ${e.message}`); return false; } })() : !!o.correct, pin:!!o.pin, why:String(o.why || '').trim() ? tpl(o.why, ctx) : '', mk:String(o.mk || '').trim(), calc:/\{=/.test(String(o.text))}));
+    if (!multi && +q.choices >= 2) o2 = mcSpares(o2, +q.choices);
     if (!o2.some(o => o.correct)) errors.push('No option is marked correct.');
     if (o2.length < 2) errors.push('Add at least two options.');
     if (new Set(o2.map(o => o.plain.trim())).size < o2.length) warnings.push('Two options look identical for this roll of the variables.');
@@ -1428,7 +1441,7 @@ function questionHTML(inst, cfg, mode, extraCls){
   switch (inst.type){
     case 'numerical': {
       const partX = p => p.kind === 'short' ? (fill ? `<div class="part-x${p.model ? ' wk-stack wk-sa' : ''}"><div class="salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>${p.model ? fkOver(p.model) : ''}</div>` : key ? `<div class="part-x model"><b>Model answer:</b> ${p.model || '<i>Graded by hand.</i>'}</div>` : `<div class="part-x salines">${'<div class="saline"></div>'.repeat(p.lines)}</div>`)
-        : p.kind === 'choice' ? `<ol class="part-x opts">${p.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>` : '';
+        : p.kind === 'choice' ? `<ol class="part-x opts">${p.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}${key && !o.correct && o.mk ? `<span class="mk-key">${esc(o.mk)}</span>` : ''}</span></li>`).join('')}</ol>` : '';
       const ansTxt = p => `${p.display}${p.units ? (p.units === '°' ? '°' : '&nbsp;' + esc(p.units)) : ''}`, noPu = (cfg.vis || {}).noUnits !== false;
       const partAns = p => fill ? ((cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline fk-has">${fkIn(`<span class="ans">${noPu ? ansTxt(p) : p.display}</span>`)}</span><span class="pu">${esc(p.units)}</span></span>` : bkAnsInBox(inst, inst.parts.indexOf(p), cfg) || bkAnsInSpace(inst, inst.parts.indexOf(p), cfg) ? '' : `<span class="ans-u"><span class="ans-box"><span class="ans">${ansTxt(p)}</span></span></span>`)
         : key ? `<span class="ans-u"><span class="ans-box"><span class="ans">${ansTxt(p)}</span></span></span>` : (cfg.vis || {}).ansLines ? `<span class="ans-u"><span class="ansline"></span><span class="pu">${esc(p.units)}</span></span>` : '';
@@ -1452,7 +1465,7 @@ function questionHTML(inst, cfg, mode, extraCls){
       body += `<div class="lbl-ans">${inst.labels.map(l => `<div class="mrow"><span class="mn">${l.n}.</span><span class="ansline lbl-line${fill ? ' fk-has' : ''}">${fill ? fkIn(`<span class="ans">${esc(l.term)}</span>`) : key ? `<span class="ans">${esc(l.term)}</span>` : ''}</span></div>`).join('')}</div>`;
       break;
     case 'multiple-choice':
-      body += `<ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}</span></li>`).join('')}</ol>`;
+      body += `<ol class="opts${inst.twoCol ? ' two' : ''}">${inst.options.map(o => `<li class="${key && o.correct ? 'is-correct' : ''}"><span class="bubble">${o.letter}</span><span>${o.html}${key && !o.correct && o.mk ? `<span class="mk-key">${esc(o.mk)}</span>` : ''}</span></li>`).join('')}</ol>`;
       if (inst.explainChoice && ws) body += wkStack(explainLines('Explain your choice:', 3), fill && whyOf(inst), 'Explain your choice:');
       break;
     case 'true-false':
