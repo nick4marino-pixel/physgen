@@ -1,5 +1,7 @@
 /* ---------- Student site: one class link per course that opens a study hub (classRun in practice.js) ----------
-   Settings live in S.meta.studentSite: {report, c:{course:{id, open:{unit:{topic:{on, from, to}}}, opts, tw:{period:[from, to]}, sent}}}.
+   Settings live in S.meta.studentSite: {report, c:{course:{id, open:{unit:{topic:{on, from, to, seq}}}, uo:{unit:{from, seq}}, opts, tw:{period:[from, to]}, sent}}}.
+   Unlocking: from is a day it opens; seq waits until students finish the one before it on the hub (topic: the open topic above it in its unit;
+   unit: the unit above it; set: the set above it). Finishing is worked out on the student's device (a topic: Solid or every problem done).
    The link is #class=@<id>~<script> when the teacher's sheet keeps the settings (one short-link row, replaced on each save, so the
    link never changes), else #class=<packed settings>, which is fixed: a change needs a new link. Test-only questions never go in. */
 const SS_OTHER = '*'; // the topic key for a unit's questions with no topic
@@ -7,7 +9,7 @@ const ssNewId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b =
 const ssOptDef = k => ({attempts:3, hints:k === 'honors' ? 'after1' : 'button', example:true, exampleAfter:2, reveal:'auto', revealAfter:3, hintCost:true, eqStep:true, eqs:true, aiGuard:'decoy', ladder:true});
 function ssAll(W){ W = W || (S.meta.studentSite = isObj(S.meta.studentSite) ? S.meta.studentSite : {}); if (!isObj(W.c)) W.c = {}; return W; }
 function ssOf(W, k){ const c = ssAll(W).c; if (!isObj(c[k])) c[k] = {}; const C = c[k];
-  if (!/^[a-z0-9]{12}$/.test(C.id || '')) C.id = ssNewId(); if (!isObj(C.open)) C.open = {}; C.opts = Object.assign(ssOptDef(k), isObj(C.opts) ? C.opts : {}); if (!isObj(C.tw)) C.tw = {}; return C; }
+  if (!/^[a-z0-9]{12}$/.test(C.id || '')) C.id = ssNewId(); if (!isObj(C.open)) C.open = {}; if (!isObj(C.uo)) C.uo = {}; C.opts = Object.assign(ssOptDef(k), isObj(C.opts) ? C.opts : {}); if (!isObj(C.tw)) C.tw = {}; return C; }
 // The courses the dialog offers: the teacher's own (Courses I teach), else Regular and Honors
 const ssCourses = () => { const m = myCourses(); return m.length ? m : ['regular', 'honors']; };
 const ssPers = k => { const pc = S.meta.perCourse || {}; return ppPers(S.meta.periods).filter(p => pc['Period ' + p] === k || pc[p] === k); };
@@ -23,6 +25,16 @@ function ssTopics(unit, pool){
 const ssDay = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const ssOpenNow = o => !!o && !!o.on && (!o.from || ssDay() >= o.from) && (!o.to || ssDay() <= o.to);
 const ssEnded = o => !!o && !!o.on && !!o.to && ssDay() > o.to;
+const ssDayTxt = v => new Date(v + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
+const LOCK_SVG = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true" style="vertical-align:-1px;margin-right:4px"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const ssDayOk = v => typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v);
+// A unit's own unlock rule ({from, seq}), and whether it holds a topic back today (so it isn't counted as open now)
+const ssUo = (C, unit) => C && isObj(C.uo) && isObj(C.uo[unit]) ? C.uo[unit] : {};
+const ssUWait = (C, unit) => { const u = ssUo(C, unit); return !!u.seq || ssDayOk(u.from) && ssDay() < u.from; };
+// The units and topics in the link, in the hub's order: what "the one before it" means on students' pages
+function ssLinkOrder(C, k, pool){ const U = ssUnits(k, pool), out = [];
+  U.mine.concat(U.more).forEach(unit => { const O = C.open[unit] || {}, ts = ssTopics(unit, pool).filter(t => O[t.key] && O[t.key].on && !ssEnded(O[t.key])); if (ts.length) out.push({unit, ts}); });
+  return out; }
 // A topic's code on students' pages. It is fixed the first time the topic is opened (c), so a renamed topic keeps students' progress.
 const ssCode = (unit, key, s) => s && /^[a-z0-9]{6}$/.test(s.c || '') ? s.c : pracCode(unit + '|' + key);
 // The topics page renamed or merged a topic: its open/close settings (and code) follow it, in every course
@@ -46,8 +58,9 @@ function ssManifest(k, W, o){
   U.mine.concat(U.more).forEach(unit => { const O = C.open[unit] || {}, ts = [];
     ssTopics(unit, pool).forEach(t => { const s = O[t.key]; if (!s || !s.on || ssEnded(s)) return;
       const idx = t.qs.map(q => { if (!at.has(q.id)){ at.set(q.id, list.length); list.push(q); } return at.get(q.id); });
-      ts.push([t.name, ssCode(unit, t.key, s), s.from || '', s.to || '', idx]); });
-    if (ts.length) u.push([unit, ts]); });
+      ts.push([t.name, ssCode(unit, t.key, s), s.from || '', s.to || '', idx].concat(s.seq && ts.length ? [1] : [])); });
+    const uo = ssUo(C, unit), ul = Object.assign({}, ssDayOk(uo.from) ? {f:uo.from} : {}, uo.seq && u.length ? {q:1} : {});
+    if (ts.length) u.push(Object.keys(ul).length ? [unit, ts, ul] : [unit, ts]); });
   const rep = false, // students' progress never leaves their devices
     per = ssPers(k), lo = {forLink:true, keepImg:!!o.keepImg, id:C.id, title:'Physics study hub', level:k, opts:Object.assign({v:2, skips:-1, skip:true}, C.opts, {revealAfter:+C.opts.attempts > 1 ? +C.opts.attempts - 1 : 3}), per, mastery:0, mode:'', rt:rep ? heatURL() : ''};
   // Assigned sets (step 4c): their questions go in too (only ones this course's students may get), each with its due date for each period
@@ -60,7 +73,8 @@ function ssManifest(k, W, o){
   return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, lo.bank && lo.bank.size ? {bf:[...lo.bank].sort()} : {}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, asg.length ? {as:asg} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
 }
 /* ---------- Assigned sets (step 4c) ----------
-   C.as: [{id, key, name, qs:[question ids], goal:0 (finish every question) or N (N right on the first try), pd:{period:due}, due (no periods), made}].
+   C.as: [{id, key, name, qs:[question ids], goal:0 (finish every question) or N (N right on the first try), pd:{period:due}, due (no periods), made,
+   from (the day it opens), seq (opens once students finish the set above it), ord (questions open one at a time, in order)}].
    A due is a local date and time, "2026-12-08T15:00". In the link: as:[[id, name, due or {period:due}, goal, [item indexes], key]].
    Students finish with a completion code (pgCertCode of "hub-<class id>-<set id>", the set's key, their name, the day, and "p<period>"),
    which Check a certificate verifies. Completion credit only: the code is worked out in the student's browser. */
@@ -75,7 +89,8 @@ function ssAsMan(C, pool, per, idxOf){
   const inP = new Map(pool.map(q => [q.id, q])), old = Date.now() - 30 * 864e5;
   return ssAsList(C).map(a => { const qs = a.qs.map(id => inP.get(id)).filter(Boolean), dues = ssAsDues(a, per); if (!qs.length || !dues.length || dues.every(v => new Date(v).getTime() < old)) return null;
     const due = per.length ? Object.fromEntries(per.filter(p => isObj(a.pd) && ssDueOk(a.pd[p])).map(p => [p, a.pd[p]])) : a.due;
-    return [a.id, String(a.name || 'Assigned set').slice(0, 80), due, Math.max(0, Math.min(50, +a.goal || 0)), qs.map(idxOf), a.key]; }).filter(Boolean);
+    const lk = Object.assign({}, ssDayOk(a.from) ? {f:a.from} : {}, a.seq ? {q:1} : {}, a.ord ? {o:1} : {});
+    return [a.id, String(a.name || 'Assigned set').slice(0, 80), due, Math.max(0, Math.min(50, +a.goal || 0)), qs.map(idxOf), a.key].concat(Object.keys(lk).length ? [lk] : []); }).filter(Boolean);
 }
 // So Check a certificate knows each set: one entry in S.meta.assignments per set and course (kept after a set is deleted, so codes still check)
 function ssAsRegister(W){
@@ -94,6 +109,7 @@ function ssAsBad(a, per){
   if (!a.qs.length) return 'Pick at least one question.';
   if (per.length){ const on = per.filter(p => isObj(a.pd) && p in a.pd); if (!on.length) return 'Pick at least one period.'; const miss = on.find(p => !ssDueOk(a.pd[p])); if (miss) return `Set the due date and time for Period ${miss}.`; }
   else if (!ssDueOk(a.due)) return 'Set the due date and time.';
+  if (ssDayOk(a.from) && ssAsDues(a, per).some(v => v.slice(0, 10) < a.from)) return 'It opens after it’s due. Change the “Opens on” day or the due date.';
   if (+a.goal < 0 || +a.goal > 50) return 'The goal must be between 1 and 50.';
   if (+a.goal > a.qs.length) return `The goal can’t be more than the ${a.qs.length} question${a.qs.length === 1 ? '' : 's'} picked. Each problem counts once a day.`;
   return '';
@@ -157,7 +173,7 @@ async function ssPush(W, skip){
     const s = await plShort(await packPractice(ssManifest(k, W, {keepImg:true})), courseName(k) + ' study hub', C.id, 'class'); if (s.link){ C.sent = new Date().toISOString(); n++; } else return -1; }
   return n;
 }
-function ssCounts(k, W){ const C = ssOf(W, k), pool = ssPool(k); let open = 0, later = 0, ended = 0; Object.keys(C.open).forEach(u => ssTopics(u, pool).forEach(t => { const s = C.open[u][t.key]; if (s && s.on){ if (ssOpenNow(s)) open++; else if (ssEnded(s)) ended++; else later++; } })); return {open, later, ended}; }
+function ssCounts(k, W){ const C = ssOf(W, k), pool = ssPool(k); let open = 0, later = 0, ended = 0; Object.keys(C.open).forEach(u => ssTopics(u, pool).forEach(t => { const s = C.open[u][t.key]; if (s && s.on){ if (ssOpenNow(s) && !(ssDayOk(ssUo(C, u).from) && ssDay() < ssUo(C, u).from)) open++; else if (ssEnded(s)) ended++; else later++; } })); return {open, later, ended}; }
 // Home: a small card that says what's open for each course
 function ssHomeHTML(){
   const W = isObj(S.meta.studentSite) ? S.meta.studentSite : null, ks = ssCourses();
@@ -179,8 +195,9 @@ async function studentSiteDialog(k0){
   const asHTML = () => {
     const C = ssOf(W, k), pool = ssPool(k), per = ssPers(k), inP = new Set(pool.map(q => q.id)), L = ssAsList(C);
     const dueLine = a => per.length ? per.filter(p => isObj(a.pd) && ssDueOk(a.pd[p])).map(p => `Period ${esc(p)}: ${esc(ssDueTxt(a.pd[p]))}`).join(' · ') || 'no period picked' : esc(ssDueTxt(a.due)) || 'no due date';
-    const rows = L.map((a, i) => { const n = a.qs.filter(id => inP.has(id)).length, gone = a.qs.length - n;
-      return `<div class="ss-a"><span class="min-w-0 grid"><b>${esc(a.name || 'Assigned set')}</b><span class="help">${n} question${n === 1 ? '' : 's'} · goal: ${esc(ssAsGoalTxt(a, n))} · due ${dueLine(a)}</span>${gone ? `<span class="help tx-warn">${gone} question${gone === 1 ? ' is' : 's are'} left out (test-only, retired or not for this course).</span>` : ''}</span><span class="flex gap-1"><button type="button" class="btn sm" data-ae="${i}"${ed ? ' disabled' : ''}>Edit</button><button type="button" class="btn sm ghost" data-ax="${i}"${ed ? ' disabled' : ''}>Delete</button></span></div>`; }).join('');
+    const lockLine = (a, i) => [ssDayOk(a.from) ? `opens ${esc(ssDayTxt(a.from))}` : '', a.seq && i > 0 ? `after “${esc(L[i - 1].name || 'Assigned set')}”` : '', a.ord ? 'questions in order' : ''].filter(Boolean).join(' · ');
+    const rows = L.map((a, i) => { const n = a.qs.filter(id => inP.has(id)).length, gone = a.qs.length - n, lk = lockLine(a, i);
+      return `<div class="ss-a"><span class="min-w-0 grid"><b>${esc(a.name || 'Assigned set')}</b><span class="help">${n} question${n === 1 ? '' : 's'} · goal: ${esc(ssAsGoalTxt(a, n))} · due ${dueLine(a)}</span>${lk ? `<span class="help">${LOCK_SVG}${lk}</span>` : ''}${gone ? `<span class="help tx-warn">${gone} question${gone === 1 ? ' is' : 's are'} left out (test-only, retired or not for this course).</span>` : ''}</span><span class="flex gap-1">${i ? `<button type="button" class="btn sm ghost" data-aup="${i}"${ed ? ' disabled' : ''} aria-label="Move “${esc(a.name || 'Assigned set')}” up" title="Move up">↑</button>` : ''}<button type="button" class="btn sm" data-ae="${i}"${ed ? ' disabled' : ''}>Edit</button><button type="button" class="btn sm ghost" data-ax="${i}"${ed ? ' disabled' : ''}>Delete</button></span></div>`; }).join('');
     let edH = '';
     if (ed){ const a = ed.a, U = ssUnits(k, pool), picked = new Set(a.qs);
       // a unit starts open when it has picked questions or topics open on the hub
@@ -194,20 +211,28 @@ async function studentSiteDialog(k0){
         <div class="fld"><span class="fld-l">Questions <span class="help" id="ssa-n">${a.qs.length} picked</span></span><span class="help">Tick a topic for all its questions, or open “Pick questions”. Test-only questions are never listed.</span><div class="ss-tree">${U.mine.map(unitH).join('')}${U.more.length ? `<details class="ss-more"${U.more.some(uOpen) ? ' open' : ''}><summary class="help">Other units in your bank (${U.more.length})</summary>${U.more.map(unitH).join('')}</details>` : ''}</div></div>
         <div class="fld"><span class="fld-l">Goal</span><div class="flex flex-wrap items-center gap-2"><select class="inp" id="ssa-goal" style="width:auto"><option value="0"${+a.goal ? '' : ' selected'}>Finish every question</option><option value="n"${+a.goal ? ' selected' : ''}>Get a number right on the first try</option></select><label class="flex items-center gap-1"${+a.goal ? '' : ' hidden'} id="ssa-gnl"><input type="number" class="inp" id="ssa-gn" min="1" max="50" value="${+a.goal || Math.min(5, Math.max(1, a.qs.length || 5))}"${+a.goal ? ' data-t="1"' : ''} style="width:5em"> right on the first try</label></div><span class="help">Credit is for finishing. Students print a work report (or paste its code in Google Classroom), and you check it with Paste report codes in Data → Student site.</span></div>
         <div class="fld"><span class="fld-l">${per.length ? 'Periods and due dates' : 'Due'}</span>${per.length ? `<div class="grid gap-1">${per.map(p => { const on = isObj(a.pd) && p in a.pd; return `<div class="ssa-p flex flex-wrap items-center gap-2" data-p="${esc(p)}"><label class="tog"><input type="checkbox" class="ssa-pon"${on ? ' checked' : ''}><span>Period ${esc(p)}</span></label><input type="datetime-local" class="inp ssa-pd" value="${esc(on ? a.pd[p] || '' : '')}"${on ? '' : ' disabled'} aria-label="Period ${esc(p)} due"></div>`; }).join('')}<button type="button" class="linkbtn" data-asame="1" style="justify-self:start">Use the first due date for every ticked period</button></div>` : `<input type="datetime-local" class="inp" id="ssa-due" value="${esc(a.due || '')}" style="width:auto">`}</div>
+        <div class="fld"><span class="fld-l">Unlock</span><div class="flex flex-wrap items-center gap-2"><label class="flex items-center gap-1">Opens on <input type="date" class="inp" id="ssa-from" value="${esc(a.from || '')}" style="width:auto"></label><span class="help">Blank opens it now.</span></div>
+          ${ed.i !== 0 && L.length && !(ed.i < 0 && !L.length) ? `<label class="tog"><input type="checkbox" id="ssa-seq"${a.seq ? ' checked' : ''}><span>Only after students finish “${esc((ed.i < 0 ? L[L.length - 1] : L[ed.i - 1]).name || 'Assigned set')}” <span class="help">the set above it</span></span></label>` : ''}
+          <label class="tog"><input type="checkbox" id="ssa-ord"${a.ord ? ' checked' : ''}><span>Questions open one at a time, in order <span class="help">Each one opens once the one before it is right, in the order listed above. No skipping or picking from a list.</span></span></label></div>
         <p class="tx-warn m-0" id="ssa-err" role="alert"></p>
         <div class="flex gap-2"><button type="button" class="btn primary sm" data-asave="1">${ed.i < 0 ? 'Add this set' : 'Done'}</button><button type="button" class="btn sm" data-acancel="1">Cancel</button></div></div>`; }
     return `${SS2(2, 'as', 'Assigned sets', 'Students see them on the hub with the due date and their progress.')}<div class="grid gap-2">${rows || (ed ? '' : '<p class="help m-0">None yet. An assigned set is a group of questions with a due date and a goal, for one or more periods.</p>')}${edH}${ed ? '' : '<button type="button" class="btn sm" data-an="1" style="justify-self:start">+ Add an assigned set</button>'}</div></section>`;
   };
   const tabHTML = () => {
-    const C = ssOf(W, k), pool = ssPool(k), U = ssUnits(k, pool), per = ssPers(k), o = C.opts, sheet = !!heatURL();
+    const C = ssOf(W, k), pool = ssPool(k), U = ssUnits(k, pool), per = ssPers(k), o = C.opts, sheet = !!heatURL(), LO = ssLinkOrder(C, k, pool);
+    // the unit or topic just before this one on students' hub (only open ones count), for "Only after students finish …"
+    const prevU = unit => { const i = LO.findIndex(x => x.unit === unit); return i > 0 ? LO[i - 1].unit : ''; };
+    const prevT = (unit, key) => { const x = LO.find(y => y.unit === unit), i = x ? x.ts.findIndex(t => t.key === key) : -1; return i > 0 ? x.ts[i - 1].name : ''; };
+    const unitLockHTML = unit => { const uo = ssUo(C, unit), pu = prevU(unit);
+      return `<div class="ss-ulk" data-u="${esc(unit)}"><label>Unit opens on <input type="date" class="inp ss-uf" value="${esc(uo.from || '')}" aria-label="${esc(unit)} opens on"></label>${pu ? `<label class="tog"><input type="checkbox" class="ss-uq"${uo.seq ? ' checked' : ''}><span>Only after students finish “${esc(pu)}”</span></label>` : ''}</div>`; };
     const unitHTML = unit => { const ts = ssTopics(unit, pool), O = C.open[unit] || {}, on = ts.filter(t => O[t.key] && O[t.key].on).length;
       return `<details class="ss-u"${on ? ' open' : ''}><summary><b>${esc(unit)}</b> <span class="help">${on ? `${on} of ${ts.length} topic${ts.length === 1 ? '' : 's'} open` : `${ts.length} topic${ts.length === 1 ? '' : 's'}`}</span></summary>
-        <div class="ss-ts"><div class="ss-uall"><button type="button" class="linkbtn" data-all="${esc(unit)}">Open all</button> · <button type="button" class="linkbtn" data-none="${esc(unit)}">Close all</button></div>${ts.map(t => { const s = O[t.key] || {}, n = t.qs.length;
+        <div class="ss-ts"><div class="ss-uall"><button type="button" class="linkbtn" data-all="${esc(unit)}">Open all</button> · <button type="button" class="linkbtn" data-none="${esc(unit)}">Close all</button></div>${on ? unitLockHTML(unit) : ''}${ts.map(t => { const s = O[t.key] || {}, n = t.qs.length, pt = s.on ? prevT(unit, t.key) : '';
           return `<div class="ss-t${s.on ? ' on' : ''}" data-u="${esc(unit)}" data-t="${esc(t.key)}"><label class="tog"><input type="checkbox" class="ss-on"${s.on ? ' checked' : ''}><span>${esc(t.name)} <span class="help">${n} question${n === 1 ? '' : 's'}</span></span></label>
-            <span class="ss-dates"><label>From <input type="date" class="inp ss-from" value="${esc(s.from || '')}"${s.on ? '' : ' disabled'}></label><label>until <input type="date" class="inp ss-to" value="${esc(s.to || '')}"${s.on ? '' : ' disabled'}></label></span>
+            <span class="ss-dates"><label>From <input type="date" class="inp ss-from" value="${esc(s.from || '')}"${s.on ? '' : ' disabled'}></label><label>until <input type="date" class="inp ss-to" value="${esc(s.to || '')}"${s.on ? '' : ' disabled'}></label></span>${pt ? `<label class="tog ss-tq"><input type="checkbox" class="ss-seq"${s.seq ? ' checked' : ''}><span>Only after students finish “${esc(pt)}”</span></label>` : ''}
             ${s.on && n < 4 ? `<span class="ss-low tx-warn">Only ${n} at this level. Students will see repeats; add a few more.</span>` : ''}<span class="ss-bad tx-warn" role="alert">${s.on && s.from && s.to && s.to < s.from ? 'The “until” date is before the “from” date.' : ssEnded(s) ? 'This topic has ended, so it’s left out of the link.' : ''}</span></div>`; }).join('')}</div></details>`; };
     return `<div class="pp2 ss2"><nav class="pp2-nav" aria-label="Sections">${ss2Nav()}</nav><div class="pp2-main"><p class="m-0 ss2-intro">One link for <b>${esc(courseName(k))}</b>. Students tap it, pick their period${per.length ? ` (${esc(per.join(', '))})` : ''}, and study the topics you open. ${sheet ? 'Your Google Sheet keeps these settings, so the link stays the same when you change what’s open.' : 'Without your Google Sheet the settings ride in the link, so after a change you post a new link.'}</p>
-      ${SS2(1, 'tp', 'Topics students can practice', `${pool.length} questions fit ${esc(courseName(k))}. Open a topic, and give it dates if it should open or close on its own.`)}<div class="ss-tree">${U.mine.map(unitHTML).join('')}${U.more.length ? `<details class="ss-more"><summary class="help">Other units in your bank (${U.more.length})</summary>${U.more.map(unitHTML).join('')}</details>` : ''}${!U.mine.length && !U.more.length ? '<p class="help m-0">No questions fit this course yet.</p>' : ''}</div></section>
+      ${SS2(1, 'tp', 'Topics students can practice', `${pool.length} questions fit ${esc(courseName(k))}. Open a topic, and give it dates if it should open or close on its own.`)}<p class="help m-0">Units, topics and assigned sets can also wait until students finish the one above them. A topic counts as finished when it’s Solid or every problem is done. Students see locked ones greyed out, with when they open.</p><div class="ss-tree">${U.mine.map(unitHTML).join('')}${U.more.length ? `<details class="ss-more"><summary class="help">Other units in your bank (${U.more.length})</summary>${U.more.map(unitHTML).join('')}</details>` : ''}${!U.mine.length && !U.more.length ? '<p class="help m-0">No questions fit this course yet.</p>' : ''}</div></section>
       ${asHTML()}
       ${SS2(3, 'hp', 'Help on each problem')}<div class="grid sm:grid-cols-2 gap-3">
         ${F2('Attempts', opt('attempts', o.attempts, [[1, '1 try'], [2, '2 tries'], [3, '3 tries'], [5, '5 tries'], [0, 'Unlimited']]))}
@@ -252,10 +277,14 @@ async function studentSiteDialog(k0){
           if (x.checked){ a.pd[p] = inp.value || Object.values(a.pd).find(ssDueOk) || ssDueDefault(); inp.value = a.pd[p]; inp.disabled = false; } else { delete a.pd[p]; inp.value = ''; inp.disabled = true; } return; }
         if (x.classList.contains('ssa-pd')){ a.pd = isObj(a.pd) ? a.pd : {}; a.pd[x.closest('.ssa-p').dataset.p] = x.value; return; }
         if (x.id === 'ssa-due'){ a.due = x.value; return; }
+        if (x.id === 'ssa-from'){ if (x.value) a.from = x.value; else delete a.from; return; }
+        if (x.id === 'ssa-seq'){ a.seq = x.checked; return; }
+        if (x.id === 'ssa-ord'){ a.ord = x.checked; return; }
         if (x.id === 'ssa-name') a.name = x.value; };
       const asClick = b => { const C = ssOf(W, k), per = ssPers(k);
         if (b.dataset.an){ ed = {i:-1, a:{id:ssAsNewId(), key:ssAsNewId(8), name:'', qs:[], goal:0, made:new Date().toISOString()}}; if (per.length) ed.a.pd = Object.fromEntries(per.map(p => [p, ssDueDefault()])); else ed.a.due = ssDueDefault(); redraw(); const n = $('#ssa-name', body); if (n){ n.scrollIntoView({block:'center'}); n.focus(); } return true; }
         if (b.dataset.ae != null){ const a = ssAsList(C)[+b.dataset.ae]; if (!a) return true; ed = {i:C.as.indexOf(a), a:clone(a)}; redraw(); const n = $('#ssa-name', body); if (n){ n.scrollIntoView({block:'center'}); n.focus(); } return true; }
+        if (b.dataset.aup != null){ const L = ssAsList(C), i = +b.dataset.aup, a = L[i], p = L[i - 1]; if (a && p){ const j = C.as.indexOf(a), h = C.as.indexOf(p); C.as[j] = p; C.as[h] = a; } redraw(); const n = $$('[data-aup]', body).find(x => +x.dataset.aup === Math.max(1, i - 1)); if (n) n.focus(); return true; }
         if (b.dataset.ax != null){ const a = ssAsList(C)[+b.dataset.ax]; if (a){ C.as = C.as.filter(x => x !== a); toast(`Removed “${a.name || 'Assigned set'}”. Press Cancel to keep it.`); } redraw(); return true; }
         if (b.dataset.asame){ const box = b.closest('.ss-aed'), on = $$('.ssa-p', box).filter(r => $('.ssa-pon', r).checked), v = on.length ? $('.ssa-pd', on[0]).value : ''; if (!ssDueOk(v)) return true; on.forEach(r => { $('.ssa-pd', r).value = v; ed.a.pd[r.dataset.p] = v; }); return true; }
         if (b.dataset.acancel){ ed = null; redraw(); return true; }
@@ -263,6 +292,9 @@ async function studentSiteDialog(k0){
           if (per.length){ a.pd = {}; $$('.ssa-p', box).forEach(r => { if ($('.ssa-pon', r).checked) a.pd[r.dataset.p] = $('.ssa-pd', r).value; }); } else a.due = $('#ssa-due', box).value;
           a.goal = $('#ssa-goal', box).value === 'n' ? Math.max(1, Math.min(50, Math.round(+$('#ssa-gn', box).value || 1))) : 0;
           a.name = $('#ssa-name', box).value.trim().slice(0, 60);
+          { const f = $('#ssa-from', box), sq = $('#ssa-seq', box), od = $('#ssa-ord', box); if (f && f.value) a.from = f.value; else delete a.from; a.seq = !!(sq && sq.checked); a.ord = !!(od && od.checked); if (!a.seq) delete a.seq; if (!a.ord) delete a.ord; }
+          // in order: the order the questions are listed in the editor
+          if (a.ord){ const at = new Map(); $$('.ssa-q', box).forEach(c => { if (!at.has(c.value)) at.set(c.value, at.size); }); a.qs.sort((x, y) => (at.has(x) ? at.get(x) : 1e9) - (at.has(y) ? at.get(y) : 1e9)); }
           if (!a.name){ const pk = new Set(a.qs), names = []; ssUnits(k, pool).mine.concat(ssUnits(k, pool).more).forEach(u => ssTopics(u, pool).forEach(t => { if (t.qs.some(q => pk.has(q.id)) && !names.includes(t.name)) names.push(t.name); })); a.name = (!names.length ? 'Practice set' : names.length === 1 ? names[0] + ' practice' : names.length === 2 ? names.join(' and ') : names[0] + ', ' + names[1] + ' and more').slice(0, 60).trim(); }
           const bad = ssAsBad(a, per); if (bad){ const e = $('#ssa-err', box); e.textContent = bad; return true; }
           C.as = ssAsList(C); if (ed.i < 0) C.as.push(a); else C.as[ed.i] = a; ed = null; redraw(); const r = $$('.ss-a', body).pop(); if (r) r.scrollIntoView({block:'nearest'}); return true; }
@@ -271,8 +303,12 @@ async function studentSiteDialog(k0){
       $('.ss-tabs', root).addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (!b || b.dataset.k === k) return; if (ed){ toast('Finish or cancel the assigned set first', 'error'); return; } k = b.dataset.k; $$('.ss-tab', root).forEach(x => x.setAttribute('aria-selected', String(x === b))); body.innerHTML = tabHTML(); });
       body.addEventListener('change', e => { const x = e.target, row = x.closest('.ss-t'), C = ssOf(W, k);
         if (ed && x.closest('.ss-aed')){ asChange(x); return; }
+        const ulk = x.closest('.ss-ulk'); if (ulk){ const uo = C.uo[ulk.dataset.u] = isObj(C.uo[ulk.dataset.u]) ? C.uo[ulk.dataset.u] : {};
+          if (x.classList.contains('ss-uf')){ if (x.value) uo.from = x.value; else delete uo.from; } if (x.classList.contains('ss-uq')) uo.seq = x.checked;
+          if (!uo.from && !uo.seq) delete C.uo[ulk.dataset.u]; return; }
+        if (row && x.classList.contains('ss-seq')){ tset(row.dataset.u, row.dataset.t).seq = x.checked; return; }
         if (row){ const s = tset(row.dataset.u, row.dataset.t);
-          if (x.classList.contains('ss-on')){ s.on = x.checked; if (!s.on){ delete s.from; delete s.to; } redraw(); const n = $$('.ss-t', body).find(y => y.dataset.u === row.dataset.u && y.dataset.t === row.dataset.t); if (n) $('.ss-on', n).focus(); return; }
+          if (x.classList.contains('ss-on')){ s.on = x.checked; if (!s.on){ delete s.from; delete s.to; delete s.seq; } redraw(); const n = $$('.ss-t', body).find(y => y.dataset.u === row.dataset.u && y.dataset.t === row.dataset.t); if (n) $('.ss-on', n).focus(); return; }
           if (x.classList.contains('ss-from')) s.from = x.value; if (x.classList.contains('ss-to')) s.to = x.value;
           const bad = $('.ss-bad', row); if (bad) bad.textContent = s.from && s.to && s.to < s.from ? 'The “until” date is before the “from” date.' : ssEnded(s) ? 'This topic has ended, so it’s left out of the link.' : ''; return; }
         const tw = x.closest('.ss-tw'); if (tw){ const w = C.tw[tw.dataset.p] = (C.tw[tw.dataset.p] || ['', '']).slice(0, 2); w[x.classList.contains('ss-tw0') ? 0 : 1] = x.value; if (!w[0] && !w[1]) delete C.tw[tw.dataset.p]; const bad = $('.ss-twbad', tw); if (bad) bad.textContent = ssTwBad(w); const cx = $('[data-twx]', tw); if (cx) cx.hidden = !w[0] && !w[1]; return; }
@@ -324,7 +360,7 @@ function ssFocusFor(k, miss, redo){
   const pool = ssPool(k), C = ssOf(ssAll(), k), inP = new Map(pool.map(q => [q.id, q])), T = new Map(), roots = new Set(miss.map(x => ssRoot(x.q)));
   miss.forEach(x => { const q = x.q, unit = q.topic || 'General', tl = ssTopics(unit, pool), own = qTopics(q);
     let hit = tl.filter(t => own.includes(t.key)); if (!hit.length) hit = tl.filter(t => t.qs.some(y => y.id === q.id || ssRoot(y) === ssRoot(q))); if (!hit.length && !own.length) hit = tl.filter(t => t.key === SS_OTHER);
-    hit.slice(0, 2).forEach(t => { const s = (C.open[unit] || {})[t.key], code = ssCode(unit, t.key, s), e = T.get(code) || {name:t.name, code, n:0, open:ssOpenNow(s), qs:t.qs}; e.n += x.n || 1; T.set(code, e); }); });
+    hit.slice(0, 2).forEach(t => { const s = (C.open[unit] || {})[t.key], code = ssCode(unit, t.key, s), e = T.get(code) || {name:t.name, code, n:0, open:ssOpenNow(s) && !(s && s.seq) && !ssUWait(C, unit), qs:t.qs}; e.n += x.n || 1; T.set(code, e); }); });
   const topics = [...T.values()].sort((a, b) => b.n - a.n).slice(0, 4);
   topics.forEach(t => { t.pick = t.open ? [] : t.qs.slice().sort((a, b) => (roots.has(ssRoot(b)) ? 1 : 0) - (roots.has(ssRoot(a)) ? 1 : 0)).slice(0, 6); });
   const fix = [];

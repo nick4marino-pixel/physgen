@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Unlock study hub work by date or in order', x:'Home → Student site: give a unit or an assigned set an “Opens on” day, or have a unit, topic or set wait until students finish the one above it. An assigned set can also open its questions one at a time, in order. Students see locked items greyed out, with when they open.'},
   {d:'2026-12-07', t:'Midterm or final from your plans', x:'A test’s level menu → Midterm or final from my plans… makes a blueprint row for each unit your lesson plans covered this year, 4 questions each. Rows can be whole units now, and it can leave out questions on tests you gave since a date.'},
   {d:'2026-12-07', t:'Edit a practice page and keep its link', x:'Open Student practice page, pick a page under Your practice pages, change it, and press Update practice page. With your Google Sheet set up, the link you already posted opens the new version, and students keep their progress. There’s nothing new to post.'},
   {d:'2026-12-07', t:'Quiz from what I taught', x:'Home’s plan card → Quiz on what I taught (or a test’s level menu → Quiz from what I taught…) fills a quiz with the topics your lesson plans name since the last test or quiz. Change the days and it fills again, for each course from its own questions.'},

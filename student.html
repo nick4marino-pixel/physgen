@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-nl8iTw6jeUqeAPyf4I0M8CmspF1d7mFKmbgtk2umlRE=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-17+JTYzDI++nY+4iixd1nQ8/RIdaeShIkZhPQb25v5U=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-vfbpdwVOIYTVHLCkraknbQnGSRsr+Br7dbnjmhAQIjo=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-7N+CkQcL951SNkglCHXH6w+lqnP++fs2lCAqKaxnuJY=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Study hub</title>
 <script>
@@ -18,7 +18,7 @@ window.__pgPre = (function(){
     var m = /^#class=([\w-]+)/.exec(location.hash); if (!m || !window.DecompressionStream) return null;
     var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json().then(function(d){
-      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=bf8eae26f0').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
+      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=74be7e2e61').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
       return o; }).catch(function(){ return null; });
   } catch (e){ return null; }
 })();
@@ -4324,6 +4324,8 @@ function practiceRun(data, root, hooks){
     if (speaking && TTS){ speechSynthesis.cancel(); speaking = false; }
     let q = sameQ && cur ? cur.q : null;
     if (!q && O.redo && !SET && st.owe){ const ow = Object.keys(st.owe).filter(id => st.owe[id] > 0 && byId(id) && id !== (cur && cur.q.id)); st.oweTick = (st.oweTick || 0) + 1; if (ow.length && st.oweTick % 2 === 0) q = byId(ow[0]); }
+    // in order (a hub set that unlocks one question at a time): the first problem not solved yet, until all are
+    if (!q && O.order === 'lock'){ const nx = items.find(x => !isSolved(x.id)); if (nx) q = nx; }
     if (!q && DECK && !(ALL && st.completedAt)){
       const d = deck(), want = id => byId(id) && (SET ? !isWorked(id) : !isSolved(id)), inPick = id => !pick || qTopic(byId(id)) === pick;
       const i0 = d.indexOf(st.atId), order = d.slice(i0 + 1).concat(d.slice(0, i0 + 1)), now = cur && cur.q.id;
@@ -4368,7 +4370,7 @@ function practiceRun(data, root, hooks){
   }
   // a short preview of each problem, with sample numbers (the real ones are new each time it opens)
   const snipOf = q => { if (!SNIP.has(q.id)){ let t = ''; try { const it = mk(q, seedHash('list|' + q.id) >>> 0); t = snipText(it.stemHtml, 190) || snipText(((it.parts || [])[0] || {}).promptHtml, 190); } catch {} SNIP.set(q.id, t); } return SNIP.get(q.id); };
-  const canBrowse = () => items.length > 1 && !HUB.noChips && view !== 'cert' && !NONAME() && !(GROUP_OK && st.mode === 'group' && !st.gcode);
+  const canBrowse = () => items.length > 1 && !HUB.noChips && O.order !== 'lock' && view !== 'cert' && !NONAME() && !(GROUP_OK && st.mode === 'group' && !st.gcode);
   const lockOut = () => !G() && isOpen() && +O.skips >= 0 && skipsLeft() <= 0;
   const BADGE = {f:['ok', '✓ Right on the first try'], r:['ok', '✓ Right'], g:['ok', '✓ Solved together'], s:['sh', 'Answer shown'], k:['sk', 'Skipped']};
   let BR = null, brFilter = 'all', brQuery = '';
@@ -4821,7 +4823,7 @@ function practiceRun(data, root, hooks){
     const sub = SET ? `${done} of ${N} problem${N === 1 ? '' : 's'} done · ${PTS ? `<b>${score()} points</b>` : `${firstN()} right on the first try`}${view !== 'done' && done ? ' · <button class="pr-link" data-a="stop">Stop and see how I did</button>' : ''}` : A ? (A.goal === 'count' ? `${done} of ${N} problems${A.firstTry ? ' right on the first try' : ' solved'}` : ALL ? `${done} of ${N} problems solved` : `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · ${need} right in a row masters a topic`) + (A.due ? ` · due ${new Date(A.due + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'})}` : '') : MAST ? `${done} of ${N} topic${N === 1 ? '' : 's'} mastered · get ${need} right in a row to master a topic` : `${solvedN()} of ${items.length} problems solved · ${firstN()} right on the first try`;
     return `<header class="pr-head">${typeof HUB.back === 'function' ? `<div><button type="button" class="pr-btn pr-hubback" data-a="hub">← ${esc(HUB.backLabel || 'Back')}</button></div>` : ''}<div><div class="pr-hrow"><h1>${esc(data.title || 'Practice')}</h1>${(A || LIVE) && st.name ? `<span class="pr-who">${esc(st.name)}</span>` : ''}${canBrowse() ? `<button type="button" class="pr-btn pr-browse" data-a="browse" aria-haspopup="dialog">${ico('list', 16)}All problems</button>` : ''}</div>${A && ownCourse(A.course) ? `<div class="pr-sm">${esc(ownCourse(A.course))}</div>` : ''}${grp ? `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${Math.min(gs, items.length)}" aria-label="Problems solved with your group"><span style="width:${Math.min(100, Math.round(gs / items.length * 100))}%"></span></div><div class="pr-sm">${gs} of ${items.length} problem${items.length === 1 ? '' : 's'} solved with your group${A ? ' · group problems don’t count toward the assignment' : ''}</div>` : `<div class="pr-prog" role="progressbar" aria-valuemin="0" aria-valuemax="${N}" aria-valuenow="${done}" aria-label="${SET ? 'Problems done' : A ? 'Assignment progress' : MAST ? 'Topics mastered' : 'Problems solved'}"><span style="width:${Math.round((SET || A || MAST ? done / (N || 1) : solvedN() / (items.length || 1)) * 100)}%"></span></div><div class="pr-sm">${sub}${st.completedAt ? ' · <b class="pr-ok">Complete</b> <button class="pr-link" data-a="cert">View my work report</button>' : ''}</div>`}</div>
       ${GROUP_OK && view !== 'cert' && !NONAME() ? `<div class="pr-mode" role="group" aria-label="How are you studying?">${HUB.group ? '' : `<button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>`}${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
-      ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK || typeof HUB.back === 'function' && (topics.length < 2 || HUB.noChips) ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
+      ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK || typeof HUB.back === 'function' && (topics.length < 2 || HUB.noChips || O.order === 'lock') ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
   const foot = () => `<footer class="pr-foot pr-sm">Your progress saves on this device automatically.<br><button class="pr-link" data-a="savecode">Move my progress to another device</button> <button class="pr-link" data-a="loadcode">Load progress</button>${st.completedAt ? '' : ' <button class="pr-link" data-a="reset">Start over</button>'}${LIVE ? `<div>Your teacher can see your progress on this page.${!A && st.name ? ' <button class="pr-link" data-a="rename">Not you? Change the name</button>' : ''}${PERS.length && PERS.includes(st.per) ? ` · <label class="pr-perl">Class period <select class="pr-persel">${PERS.map(x => `<option value="${esc(x)}"${st.per === x ? ' selected' : ''}>${esc(perLabel(x))}</option>`).join('')}</select></label>` : ''}</div>` : ''}<div class="pr-made"><span>EZA Physics</span></div></footer>`;
   function render(){
@@ -5167,13 +5169,34 @@ function classRun(m, root){
   const dayKey = t => { const d = new Date(t); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const today = () => dayKey(now());
   const plural = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + 's')}`;
-  const units = (Array.isArray(m.u) ? m.u : []).map(([name, ts]) => ({name:String(name), topics:(Array.isArray(ts) ? ts : []).map(([t, code, from, to, idx]) => ({unit:String(name), name:String(t), code:String(code), from:from || '', to:to || '', qs:(Array.isArray(idx) ? idx : []).map(i => items[i]).filter(Boolean)}))}));
+  // Unlock rules from the teacher (uo: {f: opens on a day, q: after the unit before it is finished}; a topic's 6th item: after the topic above it)
+  const DAYRX = /^\d{4}-\d\d-\d\d$/, lockO = o => o && typeof o === 'object' && !Array.isArray(o) ? {f:DAYRX.test(o.f || '') ? o.f : '', q:!!o.q, o:!!o.o} : {f:'', q:false, o:false};
+  const units = (Array.isArray(m.u) ? m.u : []).map(([name, ts, uo]) => ({name:String(name), lk:lockO(uo), topics:(Array.isArray(ts) ? ts : []).map(([t, code, from, to, idx, q]) => ({unit:String(name), name:String(t), code:String(code), from:from || '', to:to || '', q:!!q, qs:(Array.isArray(idx) ? idx : []).map(i => items[i]).filter(Boolean)}))}));
+  units.forEach(u => u.topics.forEach(t => { t.u = u; }));
   const allT = units.flatMap(u => u.topics);
-  const isOpen = t => { const d = today(); return t.qs.length > 0 && (!t.from || d >= t.from) && (!t.to || d <= t.to); };
+  const dayShow = v => new Date(v + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
+  // Finished, for unlocking what comes after: a topic once it's Solid or every problem in it is done (kept in H.fin, so it never locks again),
+  // a unit once all its topics are, a set once its goal is reached (H.ac)
+  const tFinNow = (t, D) => t.qs.length > 0 && (tStatus(t) === 'solid' || tDone(t, D || doneIds()) >= t.qs.length);
+  const tFin = (t, D) => !!(H.fin && H.fin[t.code]) || tFinNow(t, D);
+  const uFin = (u, D) => u.topics.filter(t => t.qs.length).every(t => tFin(t, D));
+  const finMark = () => { let D = null; allT.forEach(t => { if (!H.fin[t.code] && t.qs.length && tFinNow(t, D || (D = doneIds()))) H.fin[t.code] = dnum(now()); }); };
+  // Why a unit or topic is still locked: {d: the day it opens} or {after: what to finish first}; null when it isn't
+  function uLock(u, D){ const d = today(); if (u.lk.f && d < u.lk.f) return {d:u.lk.f};
+    const i = units.indexOf(u), prev = i > 0 ? units[i - 1] : null; if (u.lk.q && prev && !uFin(prev, D)) return {after:prev.name, unit:1}; return null; }
+  function tLock(t, D){ const ul = uLock(t.u, D); if (ul) return ul; if (t.from && today() < t.from) return {d:t.from};
+    const ts = t.u.topics, i = ts.indexOf(t), prev = i > 0 ? ts[i - 1] : null; if (t.q && prev && !tFin(prev, D)) return {after:prev.name}; return null; }
+  const LOCK_ICO = '<svg class="hb-lki" viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+  const lockTxt = L => !L ? '' : L.d ? `Opens ${dayShow(L.d)}` : `Opens after you finish ${L.unit ? 'the ' : ''}“${L.after}”${L.unit ? ' unit' : ''}`;
+  const isOpen = t => { const d = today(); return t.qs.length > 0 && (!t.to || d <= t.to) && !tLock(t); };
+  // shown on the hub with a lock: not open yet, and not past its end date
+  const isLater = t => t.qs.length > 0 && (!t.to || today() <= t.to) && !!tLock(t);
   const openT = () => allT.filter(isOpen);
   const tByCode = c => allT.find(t => t.code === c);
   // ---- Assigned sets (m.as): [[id, name, due (or {period: due}), goal (0: finish every question, N: N right on the first try), [items], key]] ----
-  const AS = (Array.isArray(m.as) ? m.as : []).map(a => Array.isArray(a) ? {id:String(a[0] || '').replace(/\W/g, '').slice(0, 12), name:String(a[1] || 'Assigned set').slice(0, 80), due:a[2] && typeof a[2] === 'object' ? a[2] : String(a[2] || ''), goal:Math.max(0, Math.min(50, Math.round(+a[3] || 0))), qs:(Array.isArray(a[4]) ? a[4] : []).map(i => items[i]).filter(Boolean), key:String(a[5] || '')} : null).filter(a => a && a.id && a.qs.length);
+  const AS = (Array.isArray(m.as) ? m.as : []).map(a => Array.isArray(a) ? {id:String(a[0] || '').replace(/\W/g, '').slice(0, 12), name:String(a[1] || 'Assigned set').slice(0, 80), due:a[2] && typeof a[2] === 'object' ? a[2] : String(a[2] || ''), goal:Math.max(0, Math.min(50, Math.round(+a[3] || 0))), qs:(Array.isArray(a[4]) ? a[4] : []).map(i => items[i]).filter(Boolean), key:String(a[5] || ''), lk:lockO(a[6])} : null).filter(a => a && a.id && a.qs.length);
+  // a set that opens on a day, or after the set before it (in the teacher's order) is finished
+  const asLock = a => { if (a.lk.f && today() < a.lk.f) return {d:a.lk.f}; const i = AS.indexOf(a), prev = i > 0 ? AS[i - 1] : null; if (a.lk.q && prev && !H.ac[prev.id]) return {after:prev.name}; return null; };
   // a set with a due date per period: the student's period's date, or the earliest one when they haven't picked a period
   const asDueS = (a, per) => typeof a.due === 'object' ? (PV || !(per || H.per) || !PERS.includes(per || H.per) ? Object.values(a.due).filter(Boolean).sort()[0] : a.due[per || H.per]) : a.due;
   const asDue = (a, per) => { const v = asDueS(a, per), t = v ? new Date(v) : null; return t && !isNaN(t) ? t : null; };
@@ -5183,15 +5206,17 @@ function classRun(m, root){
   const sigH = o => hubSig(SID, o);
   let H, note = '';
   function load(){ try { const o = JSON.parse(localStorage.getItem(HKEY) || '{}'); if (o && o.sig && o.sig !== sigH(o)){ note = 'Your saved study record was changed outside this page, so it was reset.'; return {per:o.per, name:o.name, perLog:o.perLog}; } return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
-  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex', 'rv', 'tr', 'mk', 'pt', 'pl', 'fc'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); ['sn', 'sg', 'ac', 'ms', 'pq'].forEach(k => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); return o; };
+  const norm = o => { o = o && typeof o === 'object' ? o : {}; ['att', 'wu', 'perLog', 'ex', 'rv', 'tr', 'mk', 'pt', 'pl', 'fc'].forEach(k => { if (!Array.isArray(o[k])) o[k] = []; }); ['sn', 'sg', 'ac', 'ms', 'pq', 'fin'].forEach(k => { if (!o[k] || typeof o[k] !== 'object' || Array.isArray(o[k])) o[k] = {}; }); return o; };
   // Read the record again before each change, so two tabs of the hub never write over each other's work
-  const fresh = () => { H = norm(load()); return H; };
+  let DC = null;   // doneIds, worked out once per change (the unlock checks ask for it often)
+  const fresh = () => { DC = null; H = norm(load()); return H; };
   fresh();
-  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.ex = H.ex.slice(-500); H.pt = H.pt.slice(-30); H.fc = H.fc.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-300); H.pl = H.pl.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-PL_MAX); if (Array.isArray(H.pq.sn)) H.pq.sn = H.pq.sn.slice(-20); rvPrune(); msCheck(); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
+  const save = () => { H.att = H.att.slice(-1500); H.wu = H.wu.slice(-200); H.perLog = H.perLog.slice(-10); H.ex = H.ex.slice(-500); H.pt = H.pt.slice(-30); H.fc = H.fc.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-300); H.pl = H.pl.filter(x => x && typeof x === 'object' && +x.d > 0).slice(-PL_MAX); if (Array.isArray(H.pq.sn)) H.pq.sn = H.pq.sn.slice(-20); DC = null; rvPrune(); msCheck(); finMark(); H.sig = sigH(H); try { localStorage.setItem(HKEY, JSON.stringify(H)); } catch {} };
   const logPer = p => { if (p) H.perLog.push({p:String(p).slice(0, 24), d:now()}); };
   const pst = code => { try { return JSON.parse(localStorage.getItem(SETK + code) || '{}') || {}; } catch { return {}; } };
   // Results: a question counts as done once it was right (first try or later) anywhere in the hub
-  const doneIds = () => { const s = new Set(H.att.filter(a => a.r === 'f' || a.r === 'r').map(a => a.q)); allT.forEach(t => { const ps = pst(t.code).ps || {}; Object.keys(ps).forEach(id => { if (/^[fr]$/.test(ps[id])) s.add(id); }); }); return s; };
+  const doneIds = () => DC || (DC = doneIdsNow());
+  const doneIdsNow = () => { const s = new Set(H.att.filter(a => a.r === 'f' || a.r === 'r').map(a => a.q)); allT.forEach(t => { const ps = pst(t.code).ps || {}; Object.keys(ps).forEach(id => { if (/^[fr]$/.test(ps[id])) s.add(id); }); }); return s; };
   const tDone = (t, D) => t.qs.filter(q => D.has(q.id)).length;
   // A topic's status, from this device's attempts in it
   function tStatus(t){
@@ -5212,7 +5237,7 @@ function classRun(m, root){
   const dshow = n => new Date(n * DAY).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric', timeZone:'UTC'});
   const qById = id => items.find(q => q.id === id);
   // open: in an open topic, an assigned set, or the teacher's study link
-  const qOpen = id => openT().some(t => t.qs.some(q => q.id === id)) || myAs().some(a => a.qs.some(q => q.id === id)) || foIds().has(id);
+  const qOpen = id => openT().some(t => t.qs.some(q => q.id === id)) || myAs().filter(a => H.ac[a.id] || !asLock(a)).some(a => a.qs.some(q => q.id === id)) || foIds().has(id);
   const unitOf = code => { const t = tByCode(code); return t ? t.unit : ''; };
   function rvPrune(){
     const d = dnum(now()), codes = new Set(allT.map(t => t.code));
@@ -5433,13 +5458,16 @@ function classRun(m, root){
   function asCardHTML(){
     const L = myAs().map(a => ({a, due:asDue(a), p:asProg(a), done:H.ac[a.id]})).filter(x => !(x.done && now() - Math.max(x.done.d, x.due.getTime()) > 14 * DAY));
     if (!L.length) return '';
-    L.sort((x, y) => (!!x.done - !!y.done) || x.due - y.due);
-    const row = ({a, due, p, done}) => { const late = !done && asLate(a), dLeft = dnum(due.getTime()) - dnum(now());
+    // done last, locked after the ones they can work on, then by due date (sets that unlock in order keep the teacher's order)
+    const lkd = x => !x.done && !!asLock(x.a); L.sort((x, y) => (!!x.done - !!y.done) || (lkd(x) - lkd(y)) || (x.a.lk.q || y.a.lk.q ? AS.indexOf(x.a) - AS.indexOf(y.a) : 0) || x.due - y.due);
+    const row = ({a, due, p, done}) => { const lk = !done && asLock(a);
+      if (lk) return `<div class="hb-asr hb-lock" data-a="${esc(a.id)}"><div class="hb-ash"><span class="hb-tn"><b>${esc(a.name)}</b><small>${esc(lockTxt(lk))} · due ${esc(fmtDue(due))}</small></span><span class="hb-st">${LOCK_ICO}Locked</span></div></div>`;
+      const late = !done && asLate(a), dLeft = dnum(due.getTime()) - dnum(now());
       const when = done ? `Finished ${esc(new Date(done.d).toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'}))}${asLate(a, done.d, done.p) ? ' (after the due date)' : ''}` : `Due ${esc(fmtDue(due))}${late ? '' : dLeft === 0 ? ' · today' : dLeft === 1 ? ' · tomorrow' : ` · in ${dLeft} days`}`;
       const st2 = done ? '<span class="hb-st st-solid">Done</span>' : late ? '<span class="hb-st st-late">Past due</span>' : dLeft <= 1 ? '<span class="hb-st st-review">Due soon</span>' : p.started ? '<span class="hb-st st-going">Started</span>' : '<span class="hb-st">Not started</span>';
       return `<div class="hb-asr${done ? ' done' : late ? ' late' : ''}" data-a="${esc(a.id)}"><div class="hb-ash"><span class="hb-tn"><b>${esc(a.name)}</b><small>${when}</small></span>${st2}</div>
         <div class="hb-asp">${bar(p.n, p.of)}<span class="pr-sm">${a.goal ? `${p.n} of ${p.of} right on the first try` : `${p.n} of ${p.of} done`}</span></div>
-        ${done ? '' : `<p class="pr-sm m0 hb-asn">${asPlan(a, p)}</p>`}
+        ${done ? '' : `<p class="pr-sm m0 hb-asn">${asPlan(a, p)}${a.lk.o ? ' Its questions open one at a time, in order.' : ''}</p>`}
         <div class="pr-acts">${done ? `<button type="button" class="pr-btn pr-go" data-h="ascert" data-a="${esc(a.id)}" aria-label="Get my work report for ${esc(a.name)}">Get my work report</button><button type="button" class="pr-btn" data-h="as" data-a="${esc(a.id)}" aria-label="Keep practicing ${esc(a.name)}">Keep practicing</button>` : `<button type="button" class="pr-btn pr-go" data-h="as" data-a="${esc(a.id)}" aria-label="${p.started ? 'Keep going on' : 'Start'} ${esc(a.name)}">${p.started ? 'Keep going' : 'Start'}</button>`}</div></div>`; };
     return `<section class="pr-card hb-as" aria-labelledby="hb-ah"><h2 class="hb-h2" id="hb-ah">Assigned</h2>${L.map(row).join('')}
       <p class="pr-sm m0 hb-why"><b>Plan ahead.</b> Do a few on 2–3 different days before it’s due. Spacing it out helps it stick. ${L.some(x => x.a.goal) ? 'Right on the first try means no answer shown and no help past step 4. Each problem counts once a day.' : ''}</p></section>`;
@@ -5485,10 +5513,14 @@ function classRun(m, root){
     const tile = (h, ic, title, sub2, extra = '') => `<button type="button" class="hb-tile hb-row" data-h="${h}"${extra}><span class="hb-ic" aria-hidden="true">${ic}</span><span><b>${title}</b><small>${sub2}</small></span></button>`;
     const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
-    const groups = units.map(u => ({u, ts:u.topics.filter(isOpen)})).filter(x => x.ts.length);
+    // locked topics show too (greyed, with when they open), so students see what's coming
+    const lockRow = t => `<div class="hb-topic hb-lock" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${esc(lockTxt(tLock(t, D)))}</small></span><span></span><span class="hb-st">${LOCK_ICO}Locked</span></div>`;
+    const groups = units.map(u => ({u, ul:uLock(u, D), ts:u.topics.filter(t => isOpen(t) || isLater(t))})).filter(x => x.ts.length);
+    const unitHTML = g => g.ul ? `<div class="hb-unit hb-ulock"><h3 class="hb-uh">${esc(g.u.name)}</h3><div class="hb-topic hb-lock"><span class="hb-tn"><b>${plural(g.ts.length, 'topic')}</b><small>${esc(lockTxt(g.ul))}</small></span><span></span><span class="hb-st">${LOCK_ICO}Locked</span></div></div>`
+      : `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${g.ts.some(isOpen) ? unitTools(g.u, units.indexOf(g.u)) : ''}${g.ts.map(t => isOpen(t) ? topicRow(t) : lockRow(t)).join('')}</div>`;
     const per = PERS.length && !PV ? `<button type="button" class="pr-chip hb-perb" data-h="per" aria-label="${PERS.includes(H.per) ? esc(perLabel(H.per)) + '. Change my period' : 'Pick my period for due dates'}">${PERS.includes(H.per) ? esc(perLabel(H.per)) + ' <span class="pr-sm">· Change</span>' : 'Pick my period'}</button>` : '';
     const top = `<header class="pr-head hb-head hb-top"><div class="hb-toprow"><div><h1>${esc(m.title || 'Physics study hub')}</h1>${m.cn ? `<div class="pr-sm">${esc(m.cn)}</div>` : ''}</div>${per}</div></header>`;
-    const topics = `<section class="pr-card hb-topics" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">Open topics</h2>${groups.length ? groups.map(g => `<div class="hb-unit"><h3 class="hb-uh">${esc(g.u.name)}</h3>${unitTools(g.u, units.indexOf(g.u))}${g.ts.map(topicRow).join('')}</div>`).join('') + (groups.some(g => ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`;
+    const topics = `<section class="pr-card hb-topics" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">${groups.some(g => g.ul || g.ts.some(t => !isOpen(t))) ? 'Topics' : 'Open topics'}</h2>${groups.length ? groups.map(unitHTML).join('') + (groups.some(g => !g.ul && g.ts.some(isOpen) && ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`;
     const side = `<aside class="hb-side" aria-label="Study tools">
       <nav class="pr-card hb-tools" aria-labelledby="hb-tph"><h2 class="hb-sh" id="hb-tph">Practice</h2>${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'All your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems, with roles') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}
         <h2 class="hb-sh">Look back</h2>${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('myhabits', '✓', 'My habits', `${msGot()} of ${MS.length} built`)}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>
@@ -5501,7 +5533,7 @@ function classRun(m, root){
     const D = doneIds();
     return pvBar() + subHead() + `<main class="pr-card"><h2 class="hb-h2">My progress</h2>
       <div class="hb-legend">${Object.keys(ST_LABEL).map(k => `<span class="hb-st st-${k}">${ST_LABEL[k]}</span>`).join('')}</div>
-      ${units.map(u => `<div class="hb-unit"><h3 class="hb-uh">${esc(u.name)}</h3><div class="hb-grid">${u.topics.map(t => { const s = tStatus(t), op = isOpen(t), n = tDone(t, D); return `<${op ? 'button type="button" data-h="topic" data-t="' + esc(t.code) + '"' : 'div'} class="hb-cell st-${s}${op ? '' : ' closed'}"><b>${esc(t.name)}</b><small>${ST_LABEL[s]} · ${n} of ${t.qs.length} done${op ? '' : ' · not open'}</small></${op ? 'button' : 'div'}>`; }).join('')}</div></div>`).join('') || '<p class="m0">No topics yet.</p>'}
+      ${units.map(u => `<div class="hb-unit"><h3 class="hb-uh">${esc(u.name)}</h3><div class="hb-grid">${u.topics.map(t => { const s = tStatus(t), op = isOpen(t), n = tDone(t, D); return `<${op ? 'button type="button" data-h="topic" data-t="' + esc(t.code) + '"' : 'div'} class="hb-cell st-${s}${op ? '' : ' closed'}"><b>${esc(t.name)}</b><small>${ST_LABEL[s]} · ${n} of ${t.qs.length} done${op ? '' : ' · ' + esc(isLater(t) ? lockTxt(tLock(t, D)) : 'not open')}</small></${op ? 'button' : 'div'}>`; }).join('')}</div></div>`).join('') || '<p class="m0">No topics yet.</p>'}
       <p class="pr-sm m0"><b>How it decides.</b> Solid: you got 3 different problems right on the first try, and your last one was right. Needs review: you missed 2 of your last 3, or it has been more than a week. Practicing: anything in between.</p></main>` + foot();
   }
   // ---- How to study: plain tips, each with the hub tool that does it ----
@@ -5543,7 +5575,9 @@ function classRun(m, root){
       opts = Object.assign({}, opts, {redo:false}); extra = {mode:'set'}; }
     else if (kind === 'one'){ const q = qById(code); if (!q || !qOpen(code)) return render(); qs = [q]; id = 'hub:' + SID + ':one'; title = 'Try it again: ' + (q.title || 'a missed problem'); try { localStorage.removeItem(SETK + 'one'); } catch {}
       opts = Object.assign({}, opts, {redo:false}); extra = {mode:'set'}; }
-    else if (kind === 'as'){ const a = myAs().find(x => x.id === code); if (!a) return render(); qs = a.qs; id = 'hub:' + SID + ':as:' + a.id; title = a.name; if (REP) extra = {rt:RT, live:true, per:PERS}; }
+    else if (kind === 'as'){ const a = myAs().find(x => x.id === code); if (!a || !H.ac[a.id] && asLock(a)) return render(); qs = a.qs;
+      // questions in order: each one opens once the one before is right, so no list to pick from and no skipping
+      if (a.lk.o && !H.ac[a.id]) opts = Object.assign({}, opts, {order:'lock', skips:0}); id = 'hub:' + SID + ':as:' + a.id; title = a.name; if (REP) extra = {rt:RT, live:true, per:PERS}; }
     else if (kind === 'ft'){ const T = tByCode(code); if (T && isOpen(T)) return practice('topic', code); const t = FO && FO.t.find(x => x.code === code); qs = t ? t.ids.map(qById).filter(Boolean) : []; if (!qs.length) return render(); id = 'hub:' + SID + ':ft:' + code; title = t.name; }
     else if (kind === 'fx'){ const q = qById(code); if (!q || !foIds().has(code)) return render(); qs = [q]; id = 'hub:' + SID + ':fx'; title = 'Fix it: ' + (q.title || 'a missed problem'); try { localStorage.removeItem(SETK + 'fx'); } catch {}
       opts = Object.assign({}, opts, {redo:false, hints:opts.hints === 'off' ? 'button' : opts.hints}); extra = {mode:'set'}; }
@@ -5557,7 +5591,7 @@ function classRun(m, root){
     view = 'run'; root.innerHTML = '';
     if (kind === 'rv'){ const nu = new Set(qs.map(q => unitOf(slotT(q.id)))).size, nt = new Set(qs.map(q => slotT(q.id))).size; root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Review today:</b> ${plural(qs.length, 'problem')} with new numbers${nt > 1 ? `, from ${plural(nt, 'topic')}${nu > 1 ? ` in ${nu} units` : ''}, mixed` : ''}. ${nt > 1 ? 'Mixing topics helps you pick the right idea on a test.' : 'Remembering the method on a new day is what makes it stick.'} Before each one, tap Sure or Not sure.</p>`); }
     const asA = kind === 'as' ? AS.find(x => x.id === code) : null; let asJust = false;
-    const asNote = () => { const p = asProg(asA), done = H.ac[asA.id]; return `<b>${esc(asA.name)}:</b> ${asA.goal ? `${p.n} of ${p.of} right on the first try` : `${p.n} of ${p.of} done`}. ${done ? `<b>Done!</b> <button type="button" class="pr-link" data-h="ascert" data-a="${esc(asA.id)}">Get my work report</button>` : `Due ${esc(fmtDue(asDue(asA)))}.${asA.goal ? ' Help steps 1–4 are free; step 5 or later, or showing the answer, doesn’t count as first try. Each problem counts once a day.' : ''}`}`; };
+    const asNote = () => { const p = asProg(asA), done = H.ac[asA.id]; return `<b>${esc(asA.name)}:</b> ${asA.goal ? `${p.n} of ${p.of} right on the first try` : `${p.n} of ${p.of} done`}. ${done ? `<b>Done!</b> <button type="button" class="pr-link" data-h="ascert" data-a="${esc(asA.id)}">Get my work report</button>` : `Due ${esc(fmtDue(asDue(asA)))}.${asA.lk.o ? ' Each question opens once you get the one before it right.' : ''}${asA.goal ? ' Help steps 1–4 are free; step 5 or later, or showing the answer, doesn’t count as first try. Each problem counts once a day.' : ''}`}`; };
     if (asA) root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" id="hb-asnote" role="status">${asNote()}</p>`);
     if (kind === 'fx' || kind === 'ft') root.insertAdjacentHTML('beforeend', `<p class="hb-rvnote pr-sm" role="note"><b>Fixing mistakes is how you learn the most.</b> ${kind === 'fx' ? 'Same problem, new numbers. Stuck? Open one help step, then try on your own.' : 'Try each one before you look at help.'}</p>`);
     sub = document.createElement('div'); sub.className = 'hb-run'; root.appendChild(sub);
@@ -5818,7 +5852,7 @@ function classRun(m, root){
   function plValid(k){ k = String(k || ''); const [t, v] = [k.split(':')[0], k.slice(k.indexOf(':') + 1)];
     if (k === 'fo') return foLeft() > 0;
     if (k === 'rv') return rvCount() > 0; if (k === 'mix') return openT().length > 1; if (k === 'own') return true;
-    if (t === 'as'){ const a = myAs().find(x => x.id === v); return !!a && !H.ac[a.id]; }
+    if (t === 'as'){ const a = myAs().find(x => x.id === v); return !!a && !H.ac[a.id] && !asLock(a); }
     if (t === 'pt'){ const i = uIdx(v); return i >= 0 && ptCan(units[i]); }
     if (t === 'tp'){ const T = tByCode(v); return !!T && isOpen(T); }
     if (t === 'mk') return !!MK_PLAN[v] && H.rv.some(x => !x.x && x.k === v && qById(x.q) && qOpen(x.q));
@@ -6134,6 +6168,7 @@ function classRun(m, root){
   window.addEventListener('storage', e => { if (e.key === FCK && root.isConnected) fcDraw(); });   // another tab started or stopped it
   function ptOpen(ui){ const u = unitAt(ui); if (!u || !ptCan(u)){ view = 'hub'; render(); return; } ptU = ui; ptPred = null; ptCur = u.name; view = ptGet() ? 'ptrun' : 'pt'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
   function render(){
+    DC = null;
     if (view === 'run' && sub && sub.isConnected) return;
     if (!PV && closedNow()){ root.innerHTML = closedHTML(); return; }
     if (needFirst()){ root.innerHTML = firstHTML(); const c = $('.pr-chip[aria-pressed=true]') || $('.pr-chip') || $('#hb-nm'); if (c) c.focus(); return; }
@@ -6172,6 +6207,7 @@ function classRun(m, root){
     H.perLog = H.perLog.concat(F.perLog).sort((a, b) => (a.d || 0) - (b.d || 0));
     const newer = (here, there, key) => { there.forEach(x => { if (!x || typeof x !== 'object' || !x[key]) return; const i = here.findIndex(y => y[key] === x[key]); if (i < 0) here.push(x); else if ((x.u || 0) > (here[i].u || 0)) here[i] = x; }); };
     newer(H.rv, F.rv, 'q'); newer(H.tr, F.tr, 't');
+    Object.keys(F.fin).forEach(c => { if (!H.fin[c] && +F.fin[c] > 0) H.fin[c] = +F.fin[c]; });
     const pd = new Set(H.pt.map(x => x && x.d)); F.pt.forEach(x => { if (x && typeof x === 'object' && Array.isArray(x.q) && !pd.has(x.d)) H.pt.push(x); }); H.pt.sort((a, b) => (a.d || 0) - (b.d || 0));
     Object.keys(F.sg).forEach(u => { const b = F.sg[u]; if (!b || typeof b !== 'object') return; const a = H.sg[u] = Object.assign({}, H.sg[u] || {}); Object.keys(b).forEach(q => { if (!a[q] && (b[q] === 'y' || b[q] === 'n')) a[q] = b[q]; }); });
     Object.keys(F.sn).forEach(q => { const b = F.sn[q]; if (!Array.isArray(b)) return; const a = Array.isArray(H.sn[q]) ? H.sn[q] : []; delete H.sn[q]; H.sn[q] = a.concat(b.filter(h => typeof h === 'string' && !a.includes(h)).map(h => h.slice(0, 12))).slice(-4); });
@@ -6465,7 +6501,7 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-tile:focus-visible,.hb-topic:focus-visible,.hb-cell:focus-visible{outline:3px solid #b9cbff;outline-offset:2px}
 .hb-unit{display:grid;gap:6px}.hb-uh{font:700 12px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475;margin:6px 0 0}
 .hb-topic{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:10px;align-items:center;text-align:left;background:#fff;border:1px solid #dfe5ef;border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;color:#14161b;min-height:52px}
-.hb-topic:hover{border-color:#1f4fd8}.hb-tn b{display:block;font-size:15px}.hb-tn small{font-size:13px;color:#5b6475}
+.hb-topic:hover{border-color:#1f4fd8}.hb-topic.hb-lock{cursor:default;background:#f6f7fa;border-style:dashed;color:#5b6475}.hb-topic.hb-lock:hover{border-color:#dfe5ef}.hb-asr.hb-lock{background:#f6f7fa;border-style:dashed}.hb-lock .hb-tn b{color:#3b4252}.hb-lki{vertical-align:-1px;margin-right:4px;flex:none}.hb-lock .hb-st{display:inline-flex;align-items:center;flex:none;justify-self:end;align-self:start}.hb-tn b{display:block;font-size:15px}.hb-tn small{font-size:13px;color:#5b6475}
 .hb-bar{display:block;height:8px;background:#e3e8f2;border-radius:99px;overflow:hidden}.hb-bar span{display:block;height:100%;background:#2f9e5b}
 .hb-st{font:600 12px Inter,system-ui,sans-serif;border-radius:99px;padding:2px 9px;white-space:nowrap;background:#eef1f6;color:#3b4252}
 .st-going{background:#e8eefc;color:#1f3fb0}.st-solid{background:#e6f6ec;color:#1c6b3a}.st-review{background:#fff1e0;color:#8a4b00}
@@ -6671,7 +6707,7 @@ async function unpackPractice(s){
    A short link's settings come from the teacher's sheet; the last copy is kept on this device, so the hub opens at once and offline.
    Anything this page can't open goes to the full app (index.html), which runs every link. */
 const clone = o => JSON.parse(JSON.stringify(o));
-const PG_BUILD = 'bf8eae26f0'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
+const PG_BUILD = '74be7e2e61'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
 (function(){
   const rootEl = document.getElementById('pr-root');
   const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);
