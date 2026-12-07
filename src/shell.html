@@ -1278,7 +1278,7 @@ header .menu > summary{width:auto}
 
 /* Library */
 #draw-root{flex:1;min-width:0}
-.dgl{display:grid;grid-template-columns:236px 1fr;height:100%;min-height:0;background:#f6f7fb}
+.dgl{display:grid;grid-template-columns:1fr;height:100%;min-height:0;background:#f6f7fb}
 .dgl-side{background:#fff;border-right:1px solid var(--line);padding:18px 12px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;min-height:0}
 .dgl-brand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;padding:0 8px;color:var(--ink)}
 .dgl-brand .dgi{color:var(--brand)}
@@ -1300,7 +1300,7 @@ header .menu > summary{width:auto}
 .dgl-search{display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:0 10px;height:38px;color:#64748b;transition:border-color .15s,box-shadow .15s}
 .dgl-search:focus-within{border-color:var(--brand,#1f4fd8);box-shadow:0 0 0 3px rgba(31,79,216,.22)}
 .dgl-search input{border:0;outline:none;background:none;font-size:14px;width:170px;color:var(--ink)}
-.dgl-sort{height:38px;width:auto;border-radius:10px}
+.dgl-sort,.dgl-unit{height:38px;width:auto;border-radius:10px}
 .dgl-group{margin-bottom:30px}
 .dgl-gh{display:flex;align-items:center;gap:8px;margin-bottom:12px}
 .dgl-gh h2{font-size:15px;font-weight:650;margin:0;color:#1e293b}
@@ -4060,6 +4060,7 @@ html.dk .ed-jump .ej-nav{background:linear-gradient(90deg,transparent,var(--bg,#
 /* One banner at a time, and only where it matters: the backup reminder shows on Home (the orange dot on Backup and share
    carries it everywhere else), so work screens keep their height on 768px Chromebooks. A storage warning still shows everywhere. */
 body[data-ws]:not([data-ws="home"]) #backup-banner:not(.danger){display:none!important}
+body[data-ws]:not([data-ws="home"]) #tour-nudge{display:none!important}
 /* Data: every view in the rail, in two labeled groups */
 .dv-rail{display:grid;gap:4px}
 .dv-gh{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 12px 0}
@@ -4097,6 +4098,13 @@ html.dk .hb-list{background:#000}
 .hp-grid{columns:2 300px;column-gap:10px}
 .hp-card{display:grid;gap:4px;break-inside:avoid;margin:0 0 10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .hp-card b{font-size:14.5px;font-weight:600}.hp-card .help{font-size:13.5px;line-height:1.45}
+/* help topics open one at a time: just the questions show until one is opened */
+.ed-more{border:1px solid var(--line);border-radius:10px;background:var(--panel)}.ed-more>summary{display:flex;align-items:baseline;gap:10px;padding:9px 12px;cursor:pointer;list-style:none}.ed-more>summary::-webkit-details-marker{display:none}
+.ed-more>summary::before{content:'';flex:none;width:6px;height:6px;border-right:1.8px solid var(--muted);border-bottom:1.8px solid var(--muted);transform:rotate(-45deg) translateY(-1px);transition:transform .15s}.ed-more[open]>summary::before{transform:rotate(45deg) translateY(-2px)}
+.ed-more>summary b{font-size:13.5px;font-weight:600}.ed-more>summary .help{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ed-more>div{padding:2px 12px 12px}
+details.hp-card{padding:0}details.hp-card>summary{display:flex;align-items:center;gap:8px;padding:11px 14px;cursor:pointer;list-style:none}details.hp-card>summary::-webkit-details-marker{display:none}
+details.hp-card>summary::after{content:'';margin-left:auto;width:7px;height:7px;border-right:1.8px solid var(--muted);border-bottom:1.8px solid var(--muted);transform:rotate(-45deg);transition:transform .15s}
+details.hp-card[open]>summary::after{transform:rotate(45deg)}details.hp-card>summary:hover{background:var(--soft);border-radius:12px}details.hp-card>p{padding:0 14px 12px}
 .hp-note{display:grid;gap:2px;margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--soft)}
 .hp-note .help{font-size:13.5px}
 /* Student site dialog: same layout as the practice-page dialog */
@@ -4139,14 +4147,13 @@ html.dk #pg-move-banner{background:#1b2333;border-color:#2e3a52;color:#e8eefb}
     <span class="ws-sep" aria-hidden="true"></span>
     <button class="wsbtn" data-act="ws" data-ws="bank" id="ws-btn-bank" aria-label="Question bank"><span class="ws-l" aria-hidden="true">Question bank</span><span class="ws-m" aria-hidden="true">Questions</span><span class="ws-s" aria-hidden="true">Bank</span></button>
     <button class="wsbtn" data-act="ws" data-ws="draw" id="ws-btn-draw" aria-label="Diagrams"><span class="ws-l" aria-hidden="true">Diagrams</span><span class="ws-m" aria-hidden="true">Diagrams</span><span class="ws-s" aria-hidden="true">Draw</span></button>
-    <span class="ws-sep" aria-hidden="true"></span>
     <button class="wsbtn" data-act="ws" data-ws="gen" id="ws-btn-gen" aria-label="Test generator"><span class="ws-l" aria-hidden="true">Test generator</span><span class="ws-m" aria-hidden="true">Generator</span><span class="ws-s" aria-hidden="true">Make</span></button>
     <button class="wsbtn" data-act="ws" data-ws="lib" id="ws-btn-lib" aria-label="Test library"><span class="ws-l" aria-hidden="true">Test library</span><span class="ws-m" aria-hidden="true">Library</span><span class="ws-s" aria-hidden="true">Library</span></button>
-    <button class="wsbtn" data-act="ws" data-ws="grade" id="ws-btn-grade" aria-label="Grading"><span class="ws-l" aria-hidden="true">Grading</span><span class="ws-m" aria-hidden="true">Grading</span><span class="ws-s" aria-hidden="true">Grade</span></button>
     <span class="ws-sep" aria-hidden="true"></span>
     <button class="wsbtn" data-act="ws" data-ws="plan" id="ws-btn-plan" aria-label="Lesson plans"><span class="ws-l" aria-hidden="true">Lesson plans</span><span class="ws-m" aria-hidden="true">Plans</span><span class="ws-s" aria-hidden="true">Plans</span></button>
     <button class="wsbtn" data-act="ws" data-ws="games" id="ws-btn-games" aria-label="Review games"><span class="ws-l" aria-hidden="true">Review games</span><span class="ws-m" aria-hidden="true">Games</span><span class="ws-s" aria-hidden="true">Games</span></button>
     <span class="ws-sep" aria-hidden="true"></span>
+    <button class="wsbtn" data-act="ws" data-ws="grade" id="ws-btn-grade" aria-label="Grading"><span class="ws-l" aria-hidden="true">Grading</span><span class="ws-m" aria-hidden="true">Grading</span><span class="ws-s" aria-hidden="true">Grade</span></button>
     <button class="wsbtn" data-act="ws" data-ws="data" id="ws-btn-data" aria-label="Data"><span class="ws-l" aria-hidden="true">Data</span><span class="ws-m" aria-hidden="true">Data</span><span class="ws-s" aria-hidden="true">Data</span></button>
   </nav>
   <div id="hdr-tools" class="ml-auto flex items-center gap-2">

@@ -28,7 +28,7 @@ function rrMenuHTML(cv){
   if (rrUndo.length || rrHas()) items.push(['-', 'Undo']);
   if (rrUndo.length) items.push(['rr-undo', 'Undo the last new numbers', '']);
   if (rrHas()) items.push(['rr-reset', 'Back to the original numbers', 'Every question uses the numbers it started with']);
-  return menuHTML('↻ New numbers', items, false, {right:true, sm:true});
+  return menuHTML('New numbers', items, false, {right:true, sm:true, tip:'New numbers', html:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline;vertical-align:-2px"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>'});
 }
 function rrDecorateSections(wrap){
   if (S.ui.view !== 'exam') return; const v = curVer(); if (!v) return;

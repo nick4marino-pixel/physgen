@@ -2032,6 +2032,9 @@ function classRun(m, root){
     // the side rail: one line per tool (a short note under it), grouped under headings, so each is easy to find
     const tile = (h, ic, title, sub2, extra = '') => `<button type="button" class="hb-tile hb-row" data-h="${h}"${extra}><span class="hb-ic" aria-hidden="true">${ic}</span><span><b>${title}</b><small>${sub2}</small></span></button>`;
     const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
+    // When the session plan is asking, the warm-up rides in the same card as one line, so open topics stay on the first screen
+    let plw = plHTML();
+    if (warm && plw.includes('id="hb-plh"')) plw = plw.replace(/<\/section>$/, `<div class="hb-wrow"><p class="m0"><b>Warm up first?</b> 3 quick questions from memory. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></div></section>`);
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     // locked topics show too (greyed, with when they open), so students see what's coming
     const lockRow = t => `<div class="hb-topic hb-lock" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${esc(lockTxt(tLock(t, D)))}</small></span><span></span><span class="hb-st">${LOCK_ICO}Locked</span></div>`;
@@ -2046,7 +2049,7 @@ function classRun(m, root){
         <h2 class="hb-sh">Look back</h2>${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('myhabits', '✓', 'My habits', `${msGot()} of ${MS.length} built`)}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}</nav>
       ${weekHTML()}</aside>`;
     return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + top
-      + `<div class="hb-layout"><div class="hb-main">${msNewHTML() + plHTML() + foHTML() + asCardHTML() + warm + topics}</div>${side}</div>` + foot();
+      + `<div class="hb-layout"><div class="hb-main">${msNewHTML() + plw + foHTML() + asCardHTML() + (plw.includes('id="hb-plh"') ? '' : warm) + topics}</div>${side}</div>` + foot();
   }
   // ---- My progress: every topic, open or not ----
   function progressHTML(){
@@ -3065,6 +3068,7 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-hand form{display:grid;gap:10px}.hb-hck{display:flex;gap:8px;align-items:flex-start;min-height:32px;cursor:pointer}.hb-hck input{width:20px;height:20px;flex:none;margin-top:2px}.hb-cert{display:grid;gap:10px}.hb-certbox{display:grid;gap:4px;justify-items:center;text-align:center;border:2px solid #1c6b3a;border-radius:14px;padding:16px;background:#f4fbf6}.hb-certn{font-size:20px}.hb-code{font-size:15px}.hb-code b{font:700 24px ui-monospace,Menlo,monospace;letter-spacing:.06em}
 .hb-ctxt{width:100%;font-size:14px;resize:vertical}
 .hb-plan,.hb-msnew{margin-bottom:14px;display:grid;gap:10px;border-color:#b9cbff;background:#f6f9ff}.hb-plon{gap:6px;padding-block:10px}.hb-plon .pr-acts{margin:0}.hb-plon .pr-btn{padding:7px 12px;font-size:14px}
+.hb-wrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;border-top:1px solid #d5e0fb;padding-top:12px}.hb-wrow p{flex:1 1 300px}.hb-wrow .pr-acts{margin:0}
 .hb-plan .pr-chip{min-height:44px}.hb-plan .pr-link,.hb-myh .pr-link{display:inline-block;min-height:32px;padding:4px 2px}.hb-said{background:#fff;border:1px solid #d5e0fb;border-radius:10px;padding:6px 10px}.hb-plan .pr-in{max-width:420px}
 .hb-msnew{border-color:#cde9d6;background:#f4fbf6}.hb-hab{display:flex;gap:10px;align-items:center;border:1px solid #dfe5ef;border-radius:12px;padding:8px 12px;background:#fff}.hb-hab.on .hb-ic{background:#e6f6ec;color:#1c6b3a}.hb-hab small{display:block;line-height:1.4}
 .hb-myh{display:grid;gap:10px}.hb-myl{margin-bottom:6px}

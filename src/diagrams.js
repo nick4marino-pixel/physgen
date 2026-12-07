@@ -710,17 +710,15 @@ function renderDraw(){
   else body = grid(list);
   const title = sel === '__recent' ? 'Recently edited' : sel || 'All diagrams';
   root.innerHTML = `<div class="dgl">
-    <aside class="dgl-side" aria-label="Units"><div class="dgl-brand">${dgI('layers', 18)} Diagram studio</div>
-      <nav class="dgl-nav"><button class="dgl-u${!sel ? ' on' : ''}" data-act="dg-unit" data-u="">All diagrams<span>${all.length}</span></button><button class="dgl-u${sel === '__recent' ? ' on' : ''}" data-act="dg-unit" data-u="__recent">Recently edited</button>
-      <div class="dgl-cap">${MY_UNITS.size ? 'Your courses' : 'Units'}</div>${used.map((u, i) => `${MY_UNITS.size && !dgMine(u) && (i === 0 || dgMine(used[i - 1])) ? '<div class="dgl-cap">Other units</div>' : ''}<button class="dgl-u${sel === u ? ' on' : ''}" data-act="dg-unit" data-u="${esc(u)}">${esc(u)}<span>${cnt(u)}</span></button>`).join('')}</nav>
-      <div class="dgl-tip"><b>Tip</b> Labels like <code>{m} kg</code> show each version’s numbers. Arrows set to “answer key only” print on the key but not the test.</div></aside>
     <section class="dgl-main">
       <header class="dgl-head"><div><h1>${esc(title)}</h1><p>${list.length} diagram${list.length === 1 ? '' : 's'}${sel && sel !== '__recent' ? '' : ' · reference images and free body diagrams, sorted by unit'}</p></div>
         <div class="dgl-tools"><label class="dgl-search">${dgI('search', 16)}<input type="search" id="dg-search" placeholder="Search" aria-label="Search diagrams" value="${esc(S.ui.dgSearch || '')}"></label>
+        <select class="inp dgl-unit" aria-label="Show"><option value=""${!sel ? ' selected' : ''}>All units (${all.length})</option><option value="__recent"${sel === '__recent' ? ' selected' : ''}>Recently edited</option>${used.map(u => `<option value="${esc(u)}"${sel === u ? ' selected' : ''}>${esc(u)} (${cnt(u)})</option>`).join('')}</select>
         <select class="inp dgl-sort" aria-label="Sort" data-act-change="dg-sort"><option value="unit"${sort === 'unit' ? ' selected' : ''}>By unit</option><option value="recent"${sort === 'recent' ? ' selected' : ''}>Recently edited</option><option value="name"${sort === 'name' ? ' selected' : ''}>Name</option></select>
         <button class="btn" data-act="dg-import" title="A picture to trace over, or a diagram file a colleague sent">${dgI('upload', 16)} Import</button><button class="btn" data-act="dg-build" title="Free body diagrams and pulley setups from a few choices">${dgI('sparkle', 16)} Quick build</button><button class="btn primary" data-act="dg-new"${sel && sel !== '__recent' ? ` data-u="${esc(sel)}"` : ''}>${dgI('plus', 16)} New diagram</button></div></header>
       ${body}</section></div>`;
   const s = $('#dg-search'); if (s) s.oninput = () => { S.ui.dgSearch = s.value; const pos = s.selectionStart; renderDraw(); const n = $('#dg-search'); n.focus(); n.setSelectionRange(pos, pos); };
+  const su = $('.dgl-unit', root); if (su) su.onchange = () => { S.ui.dgUnit = su.value; saveSoon(); renderDraw(); };
   const so = $('.dgl-sort', root); if (so) so.onchange = () => { S.ui.dgSort = so.value; saveSoon(); renderDraw(); };
   $$('.dgc', root).forEach(c => c.addEventListener('contextmenu', e => { e.preventDefault(); dgCardMenu(c.dataset.dgid, [e.clientX, e.clientY]); }));
 }

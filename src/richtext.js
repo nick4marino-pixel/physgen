@@ -153,7 +153,8 @@ const RT_PALETTE = ['#000000', '#434343', '#666666', '#999999', '#b7b7b7', '#ccc
   '#dd7e6b', '#ea9999', '#f9cb9c', '#ffe599', '#b6d7a8', '#a2c4c9', '#a4c2f4', '#9fc5e8', '#b4a7d6', '#d5a6bd',
   '#a61c00', '#cc0000', '#e69138', '#f1c232', '#6aa84f', '#45818e', '#3c78d8', '#3d85c6', '#674ea7', '#a64d79',
   '#5b0f00', '#660000', '#783f04', '#7f6000', '#274e13', '#0c343d', '#1c4587', '#073763', '#20124d', '#4c1130'];
-const rtBarHidden = () => { try { return !!plData().barHidden; } catch { return false; } };
+// The formatting bar starts tucked away (a "Formatting" button shows it); once a teacher shows or hides it, that choice sticks
+const rtBarHidden = () => { try { const b = plData().barHidden; return b === undefined ? true : !!b; } catch { return false; } };
 const rtB = (cmd, tip, inner) => `<button type="button" class="rtb-b" data-rtb="${cmd}" title="${tip}" aria-label="${tip}">${inner || rtSvg(cmd)}</button>`;
 const rtSep = '<span class="rtb-sep" aria-hidden="true"></span>';
 function rtPop(cmd, tip, icon, bar){
