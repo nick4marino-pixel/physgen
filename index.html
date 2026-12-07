@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-jsapLvb8PcYjhCo5ftdbjOB9pVXN7BT07Ny7khA4tUs=' 'sha256-i1Vb1eyChtElpiRQOzQF3RQgOUR9HgaR4I54zMWLtn4=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-jsapLvb8PcYjhCo5ftdbjOB9pVXN7BT07Ny7khA4tUs=' 'sha256-cseEGPpjPWipFCstSkJa0LCK02YL38wdsdm3vbi41/Y=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -28113,6 +28113,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-07', t:'Edit a practice page and keep its link', x:'Open Student practice page, pick a page under Your practice pages, change it, and press Update practice page. With your Google Sheet set up, the link you already posted opens the new version, and students keep their progress. There’s nothing new to post.'},
   {d:'2026-12-07', t:'Quiz from what I taught', x:'Home’s plan card → Quiz on what I taught (or a test’s level menu → Quiz from what I taught…) fills a quiz with the topics your lesson plans name since the last test or quiz. Change the days and it fills again, for each course from its own questions.'},
   {d:'2026-12-07', t:'Item analysis for every version and period', x:'Grading → Item analysis counts each question once across Versions A to E and every period, even when it printed as a different number or as a tweaked or flipped copy. Pick Version only, All versions or All periods above it, and Show each version to compare how each version and period did on that question. Grading by class now shows the analysis under the class table.'},
   {d:'2026-12-07', t:'Strategies, textbook pages and a plan check', x:'Lesson plans have Strategies and Textbook pages rows in the week and matching sections in the daily plan, and both print. Before plans print, a check lists any day missing a box your district requires, with a link to fill it in. Pick the required boxes, or turn the check off, in Lesson plans › Set up › Plan check.'},
@@ -31311,6 +31312,8 @@ function plink_(p){
 }
 `;
 const PL_NEED = 5;
+// a lasting random id for a practice page's short link, kept with the page so editing it keeps the same link
+const plNewId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
 const plId = code => (pracCode(code) + pracCode(code.slice(code.length >> 1)) + pracCode(String(code.length))).slice(0, 16);
 function plLink(id, url, kind, at){ const m = String(url).match(/^https:\/\/script\.google\.com\/(?:a\/macros\/([\w.-]+)|macros)\/s\/([\w-]+)\/exec$/), base = at || siteURL(); if (!m || !base) return ''; return base + '#' + (kind || 'practice') + '=@' + id + '~' + m[2] + (m[1] ? '~' + m[1] : ''); }
 // Keep the page in the sheet and give back the short link, or {need:'setup'|'update', v} when the sheet isn't ready.
@@ -31730,12 +31733,18 @@ async function practiceDialog(units, edit){
   const lo = Object.assign({forLink:true}, o), dataFile = practiceData(qs, o), dataLink = practiceData(qs, lo);
   if (!dataFile.items.length){ toast('None of those questions can be practiced online', 'error'); return; }
   const code = await packPractice(dataLink), base = siteURL(), own = lo.big || []; let link = base ? `${base}#practice=${code}` : '', short = false, shortWhy = null;
-  if (link.length > GC_MAX || lo.dropped){ toast('Making a short link through your Google Sheet…'); const big = await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o))), s = await plShort(big, r.title); if (s.link){ link = s.link; short = true; } else shortWhy = s; }
+  // With a Google Sheet, the link is a short one with a lasting id (rec.pid), so editing the page later keeps the same link:
+  // the link already posted opens the new version. Without a sheet (or if it can't save), a full link, as before.
+  const pid = upd && edit.pid ? edit.pid : plNewId(), hadPid = upd && !!edit.pid;
+  if (heatURL() || link.length > GC_MAX || lo.dropped){ toast(hadPid ? 'Updating your page…' : 'Making a short link through your Google Sheet…'); const big = await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o))), s = await plShort(big, r.title, pid); if (s.link){ link = s.link; short = true; rec.pid = pid; } else if (link.length > GC_MAX || lo.dropped) shortWhy = s; }
+  const same = short && hadPid;
   // the page remembers its link (when it is short enough to keep), so a lesson plan can hand it out again
   const keepLink = () => { rec.link = link && link.length <= 6000 ? link : ''; saveSoon(); }; keepLink();
   const fname = r.title.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase().slice(0, 50) + '.html';
   await modal({title:upd ? 'Your practice page is updated' : 'Your practice page is ready', wide:true, body:`<div class="grid gap-3">
-    ${upd ? `<div class="ok-box"><b>Post this new link in place of the old one.</b> ${keep ? 'Students who already started keep their progress when they open it.' : 'You switched between an assignment and a practice set, so students start fresh on the new link.'} The old link still works, with the old problems. You can edit this page again any time from <b>Your practice pages</b>.</div>` : ''}
+    ${same ? `<div class="ok-box"><b>No new link needed.</b> The link you already posted now opens the updated page. ${keep ? 'Students who already started keep their progress.' : 'You switched between an assignment and a practice set, so students start fresh.'} Students with the page open see the change the next time they open the link.</div>`
+      : upd ? `<div class="ok-box"><b>Post this new link in place of the old one.</b> ${keep ? 'Students who already started keep their progress when they open it.' : 'You switched between an assignment and a practice set, so students start fresh on the new link.'} The old link still works, with the old problems.${short ? ' From now on, editing this page keeps this link.' : ''} You can edit this page again any time from <b>Your practice pages</b>.</div>`
+      : short && !shortWhy ? '<p class="m-0 help">To change this page later, open <b>Student practice page</b> and pick it under <b>Your practice pages</b>. The same link then opens the new version, so you never post it again.</p>' : ''}
     ${r.mode === 'set' ? `<div class="ok-box"><b>Practice set, no report:</b> students go through all ${dataFile.items.length} problems once, can stop any time, ${+r.opts.skips < 0 ? 'can skip as many as they like' : +r.opts.skips === 0 ? 'can’t skip a problem' : `can skip ${+r.opts.skips} problem${+r.opts.skips === 1 ? '' : 's'}`}, and see how they did at the end, with a button to redo the ones they missed.</div>` : ''}
     ${r.assign ? `<div class="ok-box"><b>Assignment:</b> ${r.assign.goal === 'count' ? `solve ${r.assign.n} problem${r.assign.n === 1 ? '' : 's'}${r.assign.firstTry ? ' right on the first try' : ''}` : r.assign.goal === 'all' ? `solve all ${dataFile.items.length} problems (one they miss comes back later with new numbers)` : 'master every topic'}${r.assign.due ? `, due ${esc(r.assign.due)}` : ''}. When they finish, students type their name and print a work report with a report code; check one any time with <b>Check a work report</b> on the Student practice page window.</div>` : ''}
     ${r.group ? '<p class="m-0">Students choose <b>On my own</b> or <b>With a group</b>. A group types one shared code (the page can make one), and everyone in it gets the same problems with the same numbers.</p>' : ''}
@@ -31753,8 +31762,8 @@ async function practiceDialog(units, edit){
         box.innerHTML = qr ? `<div class="flex flex-wrap items-center gap-3">${qr}<span class="help" style="max-width:320px">Show this on the board. Students scan it with a phone or a Chromebook’s camera app to open the page.</span></div>`
           : `<p class="help m-0">This link is too long for a QR code.${short ? '' : ' A short link through your Google Sheet fits: use <b>Make a short link</b> below, then show the code again.'}</p>`; }
       if (v === 'short'){ const w = shortWhy || {}; if (w.need === 'setup'){ if (!await heatSetupDialog()) return; } else if (w.need === 'update'){ await busUpdateDialog(w.url, w.v, PL_NEED, 'short practice links'); } else if (w.upd){ await flagUpdateDialog('key'); }
-        b.disabled = true; b.textContent = 'Making the short link…'; const big = await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o))), s = await plShort(big, r.title); b.disabled = false; b.textContent = 'Make a short link';
-        if (s.link){ link = s.link; short = true; keepLink(); const t = $('#pp-link', root); if (t) t.value = link; $$('#pp-link ~ .pp-fit', root).forEach(x => x.remove()); const ln = $('.pp-long', root), fx = $('.pp-fix', root); if (ln) ln.outerHTML = plNote(link.length); if (fx) fx.remove(); toast('Short link ready. It fits in Google Classroom.', 'success'); }
+        b.disabled = true; b.textContent = 'Making the short link…'; const big = await packPractice(practiceData(qs, Object.assign({forLink:true, keepImg:true}, o))), s = await plShort(big, r.title, pid); b.disabled = false; b.textContent = 'Make a short link';
+        if (s.link){ link = s.link; short = true; rec.pid = pid; keepLink(); const t = $('#pp-link', root); if (t) t.value = link; $$('#pp-link ~ .pp-fit', root).forEach(x => x.remove()); const ln = $('.pp-long', root), fx = $('.pp-fix', root); if (ln) ln.outerHTML = plNote(link.length); if (fx) fx.remove(); toast('Short link ready. It fits in Google Classroom.', 'success'); }
         else { shortWhy = s; toast(s.err || (s.need === 'update' ? 'The sheet still needs the update. Follow the steps, then try again.' : 'Set up your Google Sheet first'), 'error'); } }
       if (v === 'live'){ const d = $('[data-mi="0"]', root); if (d) d.click(); setTimeout(() => progGo(o.id), 60); }
       if (v === 'gc'){ if (link.length > GC_MAX){ const w = $('.pp-long', root); if (w) w.scrollIntoView({block:'center', behavior:'smooth'}); toast('This link is too long for Google Classroom. The note under it says what to do.', 'error'); } else window.open('https://classroom.google.com/share?url=' + encodeURIComponent(link), '_blank', 'noopener'); }
