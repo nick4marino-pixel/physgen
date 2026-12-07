@@ -2,7 +2,7 @@
    It only answers for student.html and the bank files (bank/<unit>.json) that page opens; every other request (the teacher's app, the
    teacher's sheet, fonts) goes to the network as usual. student.html registers it with the scope "student", so it never controls index.html.
    A new build has a new version, so it gets a new cache, and the old one is deleted once the new one is ready. */
-const V = '10f95a913e', CN = 'physgen-student-' + V, PAGE = new URL('student.html', self.location).href;
+const V = 'ca03690032', CN = 'physgen-student-' + V, PAGE = new URL('student.html', self.location).href;
 // a newer build's worker deletes this cache when it takes over: never bring it back (an old worker can still be finishing a request)
 const box = async () => (await caches.has(CN)) ? caches.open(CN) : null;
 const isBank = u => /\/bank\/[\w-]+\.json$/.test(u.pathname), ours = u => u.searchParams.get('v') === V; // a bank file of this build

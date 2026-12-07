@@ -7,7 +7,7 @@ function bxState(){ return BX; } // for tests
 const BX = {open:false, mode:'paper', hide:false, groups:[], cur:null, num:1, box:0, qi:0, prev:null, ro:'', pick:{per:'', ver:''}, last:null, recent:[]};
 // Type the points a box lost (what goes on the paper) or the points it earned. Lost is the default.
 const bxSh = () => typeof isMac === 'function' && isMac() ? '⇧' : 'Shift';
-const bxLost = () => !(S.ui && S.ui.bxLost === false);
+const bxLost = () => false; // points are typed as earned (a minus sign means lost); what each box lost still shows beside it
 /* Quick reasons for lost points, by the question's unit. The teacher can edit each list (Edit… on any box). */
 const BX_REASON_SETS = {
   energy:{name:'Work & Energy', list:[
@@ -265,7 +265,7 @@ const bxNameOf = (st, i) => BX.hide && !(BX.cur && st === BX.cur.st && bxPaperDo
 function bxRender(){
   const root = $('#bx-root'); if (!root || !BX.open) return;
   const papers = bxPapers(), idx = BX.cur ? papers.findIndex(x => x.st === BX.cur.st) : -1;
-  const items = bxItems(), it = bxItem(), lost = bxLost();
+  const items = bxItems(), it = bxItem();
   const sc = BX.cur ? studentScore(BX.cur.v, BX.cur.st, BX.cur.g.cfg.seed) : null;
   const qMax = Math.max(1, ...BX.groups.flatMap(g => g.rows.map(r => gradeItems(r.v).length)));
   const done = papers.filter(x => bxPaperDone(x.v, x.st)).length;
@@ -275,7 +275,6 @@ function bxRender(){
   <div class="bx-top">
     <h2 id="bx-title" class="bx-t">Grade papers</h2>
     <div class="seg bx-mode" role="group" aria-label="Grade by"><button data-bx="mode" data-v="paper" aria-pressed="${BX.mode === 'paper'}">By paper</button><button data-bx="mode" data-v="question" aria-pressed="${BX.mode === 'question'}">By question</button></div>
-    <div class="seg bx-mode" role="group" aria-label="Type the points"><button data-bx="lost" data-v="1" aria-pressed="${lost}" title="Type what each box lost, as you write it on the paper. Enter alone means nothing lost.">Points lost</button><button data-bx="lost" data-v="0" aria-pressed="${!lost}" title="Type what each box earned">Points earned</button></div>
     <label class="tog bx-hide"><input type="checkbox" data-bx="hide"${BX.hide ? ' checked' : ''}>Hide names</label>
     <span class="bx-prog"${papers.length ? '' : ' hidden'}><span class="bx-meter" aria-hidden="true"><i style="width:${papers.length ? Math.round(100 * done / papers.length) : 0}%"></i></span>${done} of ${papers.length} paper${papers.length === 1 ? '' : 's'} done</span>
     <span class="bx-sp"></span>
@@ -292,26 +291,48 @@ function bxRender(){
     h += BX.mode === 'paper'
       ? `<div class="bx-start-wrap">${bxLastHTML()}<div class="bx-empty bx-start"><h3>Open a paper</h3><p class="bx-lead">Type the student’s name and press <kbd>Enter</kbd>, then pick the version they took (or press its letter).</p>
         <div class="bx-form">${bxPickHTML()}</div>
-        <ul class="bx-how">${lost
-          ? `<li><span><kbd>Enter</kbd></span>Nothing lost in a box</li><li><span><kbd>1</kbd> <kbd>Enter</kbd></span>Type the points lost</li><li><span><kbd>${bxSh()}</kbd>+<kbd>1</kbd></span>Take off a common mistake</li><li><span><kbd>${bxSh()}</kbd>+<kbd>Enter</kbd></span>Back a box to fix it</li>`
-          : `<li><span><kbd>F</kbd></span>Full credit for a box</li><li><span><kbd>H</kbd></span>Half credit</li><li><span><kbd>2</kbd> <kbd>Enter</kbd></span>Type the points (<kbd>0</kbd> for none)</li><li><span><kbd>${bxSh()}</kbd>+<kbd>Enter</kbd></span>Back a box to fix it</li>`}</ul>
+        <ul class="bx-how"><li><span><kbd>Enter</kbd></span>All the points for a box</li><li><span><kbd>1</kbd> <kbd>Enter</kbd></span>Type the points earned</li><li><span><kbd>${bxSh()}</kbd>+<kbd>1</kbd></span>Take off a common mistake</li><li><span><kbd>${bxSh()}</kbd>+<kbd>Enter</kbd></span>Back a box to fix it</li></ul>
         <p class="help m-0">When a paper is done, its score and the points lost in each question stay on screen while you open the next one, so you can write them on the paper.</p></div></div>`
       : `<div class="bx-empty"><p><b>No papers yet.</b> Grade by paper first, or add the class’s names in Grading, so there are papers to step through.</p></div>`;
   } else {
     const st = BX.cur.st, nm = bxNameOf(st, Math.max(0, idx));
     h += `<nav class="bx-qs" aria-label="Questions">${items.map(q => { const r = sc.per[items.indexOf(q)], dn = bxDone(st, q), any = bxGet(st, q), lq = any ? bxR2(bxSteps(q, any).reduce((a, x, i) => a + (any.s[i] != null ? x.pts - any.s[i] : 0), 0)) : 0;
-      return `<button data-bx="num" data-n="${q.num}" aria-current="${q.num === it.num}" class="${dn ? 'is-done' : ''}"><span>${q.num}</span><small>${r.state === 'dropped' ? 'dropped' : lost ? (any && any.s.some(z => z != null) ? (lq > 0 ? `−${fmtNum(lq)}` : 'none lost') : `${fmtNum(q.points)} pts`) : `${fmtNum(r.pts)}/${fmtNum(q.points)}`}</small></button>`; }).join('')}
+      return `<button data-bx="num" data-n="${q.num}" aria-current="${q.num === it.num}" class="${dn ? 'is-done' : ''}"><span>${q.num}</span><small>${r.state === 'dropped' ? 'dropped' : any && any.s.some(z => z != null) ? (lq > 0 ? `−${fmtNum(lq)}` : 'none lost') : `${fmtNum(q.points)} pts`}</small></button>`; }).join('')}
       <div class="bx-tot"><span>${esc(nm)}</span><b>${fmtNum(sc.pts)} / ${fmtNum(sc.total)}</b><small>${esc(bxCodeTxt(BX.cur))}</small></div></nav>`;
     h += bxQuestionHTML(st, it);
   }
-  const keys = `<div class="bx-keys" aria-hidden="true">${lost
-    ? `<span><kbd>Enter</kbd> nothing lost</span><span>points lost <kbd>Enter</kbd></span><span><kbd>${bxSh()}</kbd>+<kbd>1</kbd>… mistakes</span><span><kbd>H</kbd> half</span>`
-    : `<span><kbd>F</kbd> or <kbd>Enter</kbd> full</span><span><kbd>H</kbd> half</span><span>points <kbd>Enter</kbd></span><span><kbd>${bxSh()}</kbd>+<kbd>1</kbd>… mistakes</span>`}<span><kbd>↑</kbd><kbd>↓</kbd> boxes</span><span><kbd>${bxSh()}</kbd>+<kbd>Enter</kbd> back</span><span><kbd>PgUp</kbd><kbd>PgDn</kbd> ${BX.mode === 'question' ? 'papers' : 'questions'}</span><span><kbd>/</kbd> ${BX.mode === 'question' ? 'go to a paper' : 'open another paper'}</span><span><kbd>Esc</kbd> close</span></div>`;
+  const keys = `<div class="bx-keys" aria-hidden="true"><span><kbd>Enter</kbd> all points</span><span>points <kbd>Enter</kbd></span><span><kbd>H</kbd> half</span><span><kbd>${bxSh()}</kbd>+<kbd>1</kbd>… mistakes</span><span><kbd>↑</kbd><kbd>↓</kbd> boxes</span><span><kbd>${bxSh()}</kbd>+<kbd>Enter</kbd> back</span><span><kbd>PgUp</kbd><kbd>PgDn</kbd> ${BX.mode === 'question' ? 'papers' : 'questions'}</span><span><kbd>/</kbd> ${BX.mode === 'question' ? 'go to a paper' : 'open another paper'}</span><span><kbd>Esc</kbd> close</span></div>`;
   h += `</div>${BX.cur ? keys : ''}</div>`;
-  BX.drawing = true; try { root.innerHTML = h; } finally { BX.drawing = false; }
+  BX.drawing = true;
+  try {
+    // the same paper and question: change only what changed, so the page never flashes or moves under the teacher
+    if (!(BX.place === place && place && bxPatch(root, h))){
+      root.innerHTML = h;
+      const q = $('#bx-root .bx-q'); if (q && BX.place !== place && BX.place) q.classList.add('bx-in'); // a new question or paper slides in gently
+      const body = $('#bx-root .bx-body'); if (body) body.scrollTop = top0;
+    }
+  } finally { BX.drawing = false; }
   BX.place = place;
-  const body = $('#bx-root .bx-body'); if (body && top0) body.scrollTop = top0;
-  const cur = $('#bx-root .bx-cur'); if (cur && cur.scrollIntoView) cur.scrollIntoView({block:'nearest'});
+}
+/* Swap in only the parts of the grader whose HTML changed: the bars, the question list, and each box on its own.
+   Returns false when the layout itself changed (other boxes, a part added), so the caller draws everything. */
+function bxPatch(root, h){
+  const tmp = document.createElement('div'); tmp.innerHTML = h;
+  const kids = el => el ? [...el.children] : [];
+  const shape = el => kids(el).map(c => c.tagName + '.' + [...c.classList].filter(k => !/^(bx-cur|is-|bx-in)/.test(k)).join('.') + '/' + c.children.length).join('|');
+  const A = $('.bx', root), B = $('.bx', tmp); if (!A || !B || shape(A) !== shape(B)) return false;
+  const qa = $('.bx-q', A), qb = $('.bx-q', B); if (!!qa !== !!qb || (qa && shape(qa) !== shape(qb))) return false;
+  if (qa && kids(qa).some((c, i) => c.matches('.bx-part') && shape(c) !== shape(qb.children[i]))) return false;
+  const swap = (a, b) => { if (a.outerHTML !== b.outerHTML) a.replaceWith(b); };
+  // the new nodes are listed before any is moved: moving one out of tmp would shift the ones after it
+  const pairs = (a, b) => { const x = kids(a), y = kids(b); return x.length === y.length ? x.map((c, i) => [c, y[i]]) : null; };
+  const top = pairs(A, B); if (!top) return false;
+  for (const [a, b] of top){ if (!a.matches('.bx-body')){ swap(a, b); continue; }
+    const mid = pairs(a, b); if (!mid) return false;
+    for (const [x, y] of mid){ if (!x.matches('.bx-q')){ swap(x, y); continue; }
+      const inn = pairs(x, y); if (!inn) return false;
+      for (const [u, w] of inn){ if (!u.matches('.bx-part')){ swap(u, w); continue; } const L = pairs(u, w); if (!L) return false; L.forEach(([m, n]) => swap(m, n)); } } }
+  return true;
 }
 // "P4 · Version B" (or "Version B" with no periods)
 const bxCodeTxt = x => `${x.g.cfg.period ? perTab(x.g.cfg.period) + ' · ' : ''}Version ${x.v.letter}`;
@@ -357,8 +378,8 @@ function bxQuestionHTML(st, it){
   const r = bxRec(st, it), steps = bxSteps(it, r), a = adjOf(BX.cur.g.cfg.seed, it.id);
   const groups = []; steps.forEach((x, i) => { const k = x.pi; let gp = groups.find(g => g.pi === k); if (!gp){ gp = {pi:k, rows:[]}; groups.push(gp); } gp.rows.push(i); });
   groups.sort((x, y) => (x.pi < 0 ? 999 : x.pi) - (y.pi < 0 ? 999 : y.pi));
-  const got = bxR2(steps.reduce((s, x, i) => s + (+r.s[i] || 0), 0)), lost = bxLost();
-  let h = `<article class="bx-q"><header class="bx-qh"><h3>Question ${it.num} <span>${esc(it.title || '')}</span></h3><span class="bx-sp"></span>${bxSteps(it).some(x => x.work) ? `<button class="btn sm" data-bx="split" title="Change how the points are shared across the work steps">Step points…</button>` : ''}<b>${fmtNum(got)} / ${fmtNum(it.points)}</b></header>`;
+  const got = bxR2(steps.reduce((s, x, i) => s + (+r.s[i] || 0), 0));
+  let h = `<article class="bx-q"><header class="bx-qh"><h3>Question ${it.num} <span>${esc(it.title || '')}</span></h3><span class="bx-sp"></span><span class="bx-where">${steps[BX.box] ? `Box ${BX.box + 1} of ${steps.length} · ${esc(steps[BX.box].label)}` : ''}</span>${bxSteps(it).some(x => x.work) ? `<button class="btn sm" data-bx="split" title="Change how the points are shared across the work steps">Step points…</button>` : ''}<b>${fmtNum(got)} / ${fmtNum(it.points)}</b></header>`;
   if (a && a.mode) h += `<p class="bx-adj">${esc(ADJ_LABEL[a.mode] || '')} for this question.</p>`;
   if (bxOldParts(r, it).length) h += `<p class="bx-adj">Scored before work steps counted, so only the answer has a score. <button class="btn sm" data-bx="tosteps">Score the work steps</button></p>`;
   h += `<details class="bx-stem"${S.ui.bxStem === false ? '' : ' open'}><summary>Question</summary><div>${it.stemHtml || ''}</div></details>`;
@@ -380,8 +401,8 @@ function bxQuestionHTML(st, it){
       const x = steps[i], s = r.s[i], why = r.why[i] || [], cur = i === BX.box, L = s != null ? bxR2(x.pts - s) : null;
       h += `<div class="bx-box${cur ? ' bx-cur' : ''}${s != null ? (s >= x.pts - 1e-9 ? ' is-full' : s > 0 ? ' is-part' : ' is-zero') : ''}" data-i="${i}">
         <div class="bx-bl"><span>${esc(x.label)}</span><small>${fmtNum(x.pts)} pt${x.pts === 1 ? '' : 's'}</small>${why.map(t => `<em class="bx-wt">${esc(t)}</em>`).join('')}</div>
-        <div class="bx-bb"><button data-bx="full" data-i="${i}" aria-pressed="${s != null && s >= x.pts - 1e-9}" title="${lost ? 'Nothing lost' : 'Full credit'}">${lost ? 'None' : 'Full'}</button><button data-bx="half" data-i="${i}" aria-pressed="${s != null && Math.abs(s - x.pts / 2) < 1e-9 && x.pts > 0}">Half</button><button data-bx="zero" data-i="${i}" aria-pressed="${s === 0}" title="${lost ? 'Lost all of it' : 'No credit'}">${lost ? 'All' : '0'}</button>
-          <input class="inp bx-in bx-p" data-i="${i}" inputmode="decimal" autocomplete="off" value="${s != null ? esc(fmtNum(lost ? L : s)) : ''}" placeholder="${lost ? 'lost' : '–'}" aria-label="${lost ? 'Points lost' : 'Points'} for ${esc(x.label)}, out of ${fmtNum(x.pts)}"><span class="bx-lb${L > 0 ? ' is-lost' : ''}" aria-hidden="true">${s == null ? '' : L > 0 ? `−${fmtNum(L)}` : '✓'}</span></div>${bxKeyText(it, x)}
+        <div class="bx-bb"><button data-bx="full" data-i="${i}" aria-pressed="${s != null && s >= x.pts - 1e-9}" title="All the points (F or Enter)">All</button><button data-bx="half" data-i="${i}" aria-pressed="${s != null && Math.abs(s - x.pts / 2) < 1e-9 && x.pts > 0}">Half</button><button data-bx="zero" data-i="${i}" aria-pressed="${s === 0}" title="No points">None</button>
+          <input class="inp bx-in bx-p" data-i="${i}" inputmode="decimal" autocomplete="off" value="${s != null ? esc(fmtNum(s)) : ''}" placeholder="–" aria-label="Points for ${esc(x.label)}, out of ${fmtNum(x.pts)}"><span class="bx-lb${L > 0 ? ' is-lost' : ''}" aria-hidden="true">${s == null ? '' : L > 0 ? `−${fmtNum(L)}` : '✓'}</span></div>${bxKeyText(it, x)}
       </div>`;
     });
     h += `</section>`;
@@ -410,14 +431,31 @@ function bxKeyText(it, x){
   return html || rub ? `<div class="bx-kt">${html ? `<div class="wk">${html}</div>` : ''}${rub ? `<div class="bx-kr">${rub}</div>` : ''}</div>` : '';
 }
 /* ----- Moving around ----- */
+/* The box being scored stays on one line of the screen: where the question's first box sits, so the question stays in view
+   for the first box and every later box glides up to the same spot instead of creeping down and jumping. */
+function bxScrollTo(box){
+  const body = $('#bx-root .bx-body'), first = $('#bx-root .bx-box'); if (!body || !box || !first) return;
+  if (body.scrollHeight <= body.clientHeight + 1){ if (box.scrollIntoView) box.scrollIntoView({block:'nearest', behavior:'smooth'}); return; } // phones: the whole grader scrolls
+  const br = body.getBoundingClientRect(), top = body.scrollTop;
+  const line = Math.max(90, Math.min(br.height * 0.42, first.getBoundingClientRect().top - br.top + top));
+  const want = Math.max(0, Math.round(top + box.getBoundingClientRect().top - br.top - line));
+  if (Math.abs(want - top) < 3) return;
+  const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  body.scrollTo({top:want, behavior:calm ? 'auto' : 'smooth'});
+}
+// "Box 3 of 7 · Givens" in the question's header, which stays at the top while the boxes move
+function bxWhereFill(){
+  const w = $('#bx-root .bx-where'), it = bxItem(); if (!w || !it || !BX.cur) return;
+  const steps = bxCurSteps(it), x = steps[BX.box]; w.textContent = x ? `Box ${BX.box + 1} of ${steps.length} · ${x.label}` : '';
+}
 function bxFocus(){
   const box = $(`#bx-root .bx-box[data-i="${BX.box}"]`); if (!box) return;
   $$('#bx-root .bx-box').forEach(b => b.classList.toggle('bx-cur', b === box));
   const it = bxItem(), x = bxCurSteps(it)[BX.box];
-  const a = x && x.fin && !bxLost() ? $(`#bx-root .bx-a[data-pi="${x.pi}"]`) : null, f = a || $('.bx-p', box);
+  const f = $('.bx-p', box); // always the points box: typing a number there is the points earned (Their answer stays a click away)
   if (f){ f.focus({preventScroll:true}); if (f.select) f.select(); }
-  if (box.scrollIntoView) box.scrollIntoView({block:'nearest'});
-  bxDockFill();
+  bxScrollTo(box);
+  bxDockFill(); bxWhereFill();
 }
 function bxNextBox(){
   const it = bxItem(), n = bxCurSteps(it).length;
@@ -637,7 +675,6 @@ document.addEventListener('click', e => {
   const a = b.dataset.bx, i = +b.dataset.i, it = bxItem(), x = it && BX.cur ? bxCurSteps(it)[i] : null;
   if (a === 'close') return bxClose();
   if (a === 'mode'){ BX.mode = S.ui.bxMode = b.dataset.v; saveSoon(); if (BX.mode === 'question' && !BX.cur){ const L = bxPapers(); if (L.length) bxGo(L[0]); } bxRender(); if (BX.mode === 'paper' && !BX.cur) $('#bx-name').focus(); else bxFocus(); return; }
-  if (a === 'lost'){ S.ui.bxLost = b.dataset.v === '1'; saveSoon(); bxRender(); if (BX.cur) bxFocus(); else { const n = $('#bx-name'); if (n) n.focus(); } return; }
   if (a === 'per'){ const nm = ($('#bx-name') || {}).value || '', key = nm.trim().toLowerCase(); BX.pick.per = b.dataset.v;
     const had = key && bxPapers().find(x => String(x.st.name || '').trim().toLowerCase() === key && x.g.cfg.period === BX.pick.per); BX.pick.ver = had ? had.v.letter : '';
     bxRender(); const n = $('#bx-name'); if (n) n.value = nm; const v = key && ($('#bx-root [data-bx="ver"][aria-pressed="true"]') || $('#bx-root [data-bx="ver"]')); (v || n).focus(); return; }
@@ -679,7 +716,7 @@ document.addEventListener('change', e => {
   if (t.matches('#bx-root .bx-p')){ const it = bxItem(), x = bxCurSteps(it)[+t.dataset.i]; if (!x) return; const n = bxParse(t.value, x); if (Number.isNaN(n)) return; bxSet(BX.cur.st, it, +t.dataset.i, n); if (!BX.drawing) setTimeout(() => { if (BX.open){ const f = document.activeElement, fi = f && f.matches && f.matches('#bx-root .bx-p') ? f.dataset.i : null; bxRender(); if (fi != null){ const g = $(`#bx-root .bx-p[data-i="${fi}"]`); if (g) g.focus({preventScroll:true}); } } }, 0); return; }
 });
 document.addEventListener('toggle', e => { if (BX.open && e.target.matches && e.target.matches('#bx-root .bx-stem')) S.ui.bxStem = e.target.open; }, true);
-document.addEventListener('focusin', e => { if (!BX.open) return; const box = e.target.closest && e.target.closest('#bx-root .bx-box'); if (box && +box.dataset.i !== BX.box){ BX.box = +box.dataset.i; $$('#bx-root .bx-box').forEach(b => b.classList.toggle('bx-cur', b === box)); bxDockFill(); } });
+document.addEventListener('focusin', e => { if (!BX.open) return; const box = e.target.closest && e.target.closest('#bx-root .bx-box'); if (box && +box.dataset.i !== BX.box){ BX.box = +box.dataset.i; $$('#bx-root .bx-box').forEach(b => b.classList.toggle('bx-cur', b === box)); bxDockFill(); bxWhereFill(); } });
 document.addEventListener('keydown', e => {
   if (!BX.open || $('#modal-root .mback')) return;
   const t = e.target, k = e.key;
@@ -715,7 +752,7 @@ document.addEventListener('keydown', e => {
     if (t.classList.contains('bx-a')){ if (v !== '' || r.ans[+t.dataset.pi] != null){ bxAuto(+t.dataset.pi, v); BX.box = i; bxNextBox(); } else bxScore(i, r.s[i] != null ? r.s[i] : x.pts); return; }
     // Enter alone: nothing lost (full credit). A box already scored keeps its score.
     if (v === ''){ bxScore(i, x.pts); return; }
-    const n = bxParse(v, x); if (!Number.isFinite(n)){ toast(bxLost() ? 'Type the points lost as a number, or press Enter for none lost' : 'Type the points as a number, or F for full and H for half', 'error'); return; }
+    const n = bxParse(v, x); if (!Number.isFinite(n)){ toast('Type the points as a number, or press Enter for all of them', 'error'); return; }
     if (n < -1e-9) toast(`That box is worth ${fmtNum(x.pts)}. It lost all ${fmtNum(x.pts)}.`, '');
     else if (n > x.pts + 1e-9) toast(`That box is worth ${fmtNum(x.pts)}. Gave ${fmtNum(x.pts)}.`, '');
     // the same number again keeps the mistakes picked for it
