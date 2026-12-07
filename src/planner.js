@@ -209,11 +209,18 @@ a.pl-ufile{border-style:dashed}
 #print-root .pl-print tbody th{width:13%;text-align:left;background:#f2f2f2;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #print-root .pl-print ul,#print-root .pl-print ol{margin:0;padding-left:12px}#print-root .pl-print td.rt-rich{white-space:normal}#print-root .pl-print h3{font-size:10pt;margin:0}#print-root .pl-print h4{font-size:9pt;margin:0}#print-root .pl-print blockquote{margin:0 0 0 10px}#print-root .pl-print ul{list-style:disc}#print-root .pl-print ol{list-style:decimal}
 #plan-root .pl-chk,.pl-chk{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}.pl-chk li{display:flex;gap:8px;align-items:baseline}
-.pl-rh.pl-corner{flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:6px}.pl-rows-btn{font-weight:400}
-.pl-rc-list{display:grid;gap:6px;margin-bottom:8px}.pl-row-cfg{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.pl-row-cfg .pl-rc-n{flex:1 1 180px;min-width:140px}.pl-rc-mv{display:flex;gap:2px}.pl-rc-def,.pl-row-cfg [data-rc=del]{width:30px;flex:none}
+.pl-rh-b{all:unset;box-sizing:border-box;display:flex;align-items:flex-start;gap:6px;width:100%;cursor:pointer;border-radius:4px}.pl-rh-b:focus-visible{outline:2px solid var(--accent,#2563eb);outline-offset:2px}
+.pl-rh-pen{flex:none;margin-top:2px;opacity:0}.pl-rh:hover .pl-rh-pen,.pl-rh-b:focus-visible .pl-rh-pen{opacity:.7}.pl-rh-b:hover span{color:var(--ink,#111)}
+.pl-rfoot{grid-column:1/-1;padding:6px 8px;background:var(--panel,#fff);border-top:1px solid var(--line)}.pl-addrow{all:unset;cursor:pointer;font-size:12.5px;font-weight:500;color:var(--muted);padding:4px 6px;border-radius:6px}.pl-addrow:hover{background:rgba(118,118,128,.08);color:var(--ink,#111)}.pl-addrow:focus-visible{outline:2px solid var(--accent,#2563eb)}
+.pl-rc-list{display:grid;gap:4px;margin-bottom:8px}.pl-row-cfg{display:grid;grid-template-columns:22px 1fr auto 30px;gap:8px;align-items:center;padding:3px 4px 3px 2px;border-radius:8px;background:var(--panel,#fff)}.pl-row-cfg[hidden]{display:none}
+.pl-row-cfg .pl-rc-n{padding:5px 9px;min-height:0;font-size:14px}.pl-rc-h{all:unset;cursor:grab;display:flex;align-items:center;justify-content:center;height:28px;color:var(--muted);border-radius:4px;touch-action:none}.pl-rc-h:focus-visible{outline:2px solid var(--accent,#2563eb)}
+.pl-rc-drag{box-shadow:0 4px 14px rgba(0,0,0,.16);position:relative;z-index:2}.pl-rc-drag .pl-rc-h{cursor:grabbing}.pl-rc-p{font-size:13px;margin:0}
+.pl-rc-x{all:unset;cursor:pointer;display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:6px;color:var(--muted)}.pl-rc-x:hover{background:rgba(220,38,38,.1);color:#b91c1c}.pl-rc-x:focus-visible{outline:2px solid var(--accent,#2563eb)}
+.pl-rc-hi{display:inline-flex;vertical-align:middle;color:var(--muted)}.pl-rc-gbox{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}.pl-rc-gl{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.pl-rc-chip{display:inline-flex;align-items:center;gap:6px;padding:2px 2px 2px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px}
 #print-root .pl-print td.off{text-align:center;vertical-align:middle;font-weight:700;color:#333}`;
   document.head.appendChild(st);
 }
+const PL_RH_PEN = '<svg class="pl-rh-pen" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false"><path d="M8.2 1.8l2 2L4.3 9.7 1.8 10.2l.5-2.5z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>';
 function renderPlan(){
   const root = $('#plan-root'); if (!root) return;
   plStyle();
@@ -242,7 +249,7 @@ function renderPlan(){
       <button class="btn sm pl-dp" data-act="dp-open" data-d="${s}" title="This day in your daily lesson plan template">Daily plan</button></div></div>`;
   }).join('');
   const vis = plRows();
-  const rows = vis.map(([f, label], ri) => `<div class="pl-rh">${esc(label)}</div>` + days.map((s, i) => {
+  const rows = vis.map(([f, label], ri) => `<div class="pl-rh"><button type="button" class="pl-rh-b" data-act="pl-rows" data-k="${esc(f)}" title="Rename, move or delete this row"><span>${esc(label)}</span>${PL_RH_PEN}</button></div>` + days.map((s, i) => {
     const off = plOff(s);
     if (off){ if (ri) return ''; return `<div class="pl-off" style="grid-row:span ${vis.length}"><span>${esc(off)}</span><button class="btn sm" data-act="pl-onday" data-d="${s}">Make it a school day</button></div>`; }
     const d = b.days[s] || {}, v = String(d[f] || '');
@@ -283,7 +290,7 @@ function renderPlan(){
     <button class="btn sm pl-tip" data-act="pl-tips" aria-label="Tips for lesson plans" title="Tips for lesson plans">?</button>
     <details class="menu menu-r pl-setup"><summary class="btn sm" aria-haspopup="menu">Set up <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
       <div class="menu-h">Layout</div>
-      <button role="menuitem" data-act="pl-rows"><b>Rows…</b><span class="help">Rename, hide, reorder or add rows</span></button>
+      <button role="menuitem" data-act="pl-rows"><b>Rows…</b><span class="help">Rename, reorder, delete or add rows</span></button>
       <div class="menu-h">Units</div>
       <button role="menuitem" data-act="pl-units"><b>Unit standards…</b><span class="help">The standards each unit covers</span></button>
       <button role="menuitem" data-act="pt-open"><b>Unit templates…</b><span class="help">Save a planned unit, then drop it on any start date</span></button>
@@ -297,7 +304,7 @@ function renderPlan(){
   </div>
   <datalist id="pl-units">${unitsKnown.map(u => `<option value="${esc(u)}">`).join('')}</datalist>
   ${rtBar()}
-  <div class="pl-grid" style="grid-template-columns:132px repeat(${days.length},minmax(170px,1fr))" role="group" aria-label="Plans for the week of ${plUS(mon)}"><div class="pl-rh pl-corner"><span>${esc(plCourseName(k))}</span><button class="btn sm pl-mini pl-rows-btn" data-act="pl-rows" title="Rename, hide, reorder or add rows">Edit rows</button></div>${head}${rows}</div>`;
+  <div class="pl-grid" style="grid-template-columns:132px repeat(${days.length},minmax(170px,1fr))" role="group" aria-label="Plans for the week of ${plUS(mon)}"><div class="pl-rh pl-corner">${esc(plCourseName(k))}</div>${head}${rows}<div class="pl-rfoot"><button type="button" class="pl-addrow" data-act="pl-rows" data-new="1" title="Add a row of your own, or rename, move and delete rows">+ Add a row</button></div></div>`;
   plAddMenus(root);
   requestAnimationFrame(() => plClipLong(root));
   $$('.pl-ta.rt-ed', root).forEach(rtBind);
@@ -590,36 +597,56 @@ async function plChkGate(k, days){
   if (go){ S.ui.planWeek = plMonday(go); saveSoon(); if (S.ui.ws === 'plan') renderPlan(); if (typeof dpDialog === 'function') dpDialog(go); }
   return !!r;
 }
-/* ---------- Set up › Rows: rename, hide, reorder and add the week's rows ---------- */
-async function plRowsDialog(){
+/* ---------- Rows: rename, reorder, delete and add the week's rows (click a row's name, + Add a row, or Set up › Rows) ----------
+   A deleted row only leaves the week, prints and the daily plan: what was written in it stays on the days (saved as
+   hide:true), so "Restore" brings it all back. A teacher's own row that was never used is dropped for good. */
+const PL_RC_TRASH = '<svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v4M9.2 7v4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PL_RC_GRIP = '<svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true" focusable="false"><g fill="currentColor"><circle cx="3" cy="4" r="1.2"/><circle cx="7" cy="4" r="1.2"/><circle cx="3" cy="8" r="1.2"/><circle cx="7" cy="8" r="1.2"/><circle cx="3" cy="12" r="1.2"/><circle cx="7" cy="12" r="1.2"/></g></svg>';
+const plRowUsed = k => Object.values(plData().plans || {}).some(bk => Object.values(bk.days || {}).some(d => d && (String(d[k] || '').trim() || plFilesOf(d, k).length)));
+async function plRowsDialog(o = {}){
   const cfg = plRowCfg();
-  const row = r => `<div class="pl-row-cfg" data-k="${esc(r.k)}" data-def="${esc(r.def || '')}">
-    <span class="pl-rc-mv"><button type="button" class="btn sm" data-rc="up" aria-label="Move up" title="Move up">↑</button><button type="button" class="btn sm" data-rc="down" aria-label="Move down" title="Move down">↓</button></span>
-    <input class="inp pl-rc-n" value="${esc(r.n)}" placeholder="${esc(r.def || 'Row name')}" aria-label="Row name${r.def ? `, normally ${esc(r.def)}` : ''}">
-    <label class="tog"><input type="checkbox" class="pl-rc-show"${r.hide ? '' : ' checked'}><span>Show</span></label>
-    <label class="tog"><input type="checkbox" class="pl-rc-print"${r.noPrint ? '' : ' checked'}><span>Print</span></label>
-    ${r.custom ? '<button type="button" class="btn sm" data-rc="del" aria-label="Remove this row" title="Remove this row">×</button>' : `<span class="pl-rc-def" aria-hidden="true"></span>`}</div>`;
-  const r = await modal({title:'Rows in the week', wide:true,
-    body:`<p class="help mt-0">Rename rows to match your school’s template, hide the ones you don’t use, change the order, or add your own (for example Vocabulary, Accommodations or Exit ticket). <b>Print</b> off keeps a row on screen but out of printouts and copies for Google Sheets. Hiding a row keeps what you wrote in it; show it again to see it. Your own rows also appear at the end of the daily plan.</p>
+  const row = r => `<div class="pl-row-cfg${r.hide ? ' pl-rc-gone' : ''}" data-k="${esc(r.k)}" data-def="${esc(r.def || '')}"${r.hide ? ' hidden' : ''}>
+    <button type="button" class="pl-rc-h" aria-label="Move ${esc(r.n || 'this row')} (arrow keys or drag)" title="Drag to move">${PL_RC_GRIP}</button>
+    <input class="inp pl-rc-n" value="${esc(r.n)}" placeholder="${esc(r.def || 'Row name, e.g. Vocabulary')}" aria-label="Row name${r.def ? `, normally ${esc(r.def)}` : ''}">
+    <label class="tog pl-rc-p" title="Off keeps this row on screen but out of printouts and copies for Google Sheets"><input type="checkbox" class="pl-rc-print"${r.noPrint ? '' : ' checked'}><span>Print</span></label>
+    <button type="button" class="pl-rc-x" data-rc="del" aria-label="Delete ${esc(r.n || 'this row')}" title="Delete this row">${PL_RC_TRASH}</button></div>`;
+  const gone = root => { const g = $$('.pl-rc-gone', root), box = $('#pl-rc-gone', root);
+    box.hidden = !g.length;
+    $('.pl-rc-gl', box).innerHTML = g.map(el => `<span class="pl-rc-chip">${esc($('.pl-rc-n', el).value.trim() || el.dataset.def || 'My row')}<button type="button" class="btn sm" data-rc="back" data-k="${esc(el.dataset.k)}">Restore</button></span>`).join(''); };
+  const r = await modal({title:'Rows in the week',
+    body:`<p class="help mt-0">Rename a row to match your school’s template, drag <span class="pl-rc-hi">${PL_RC_GRIP}</span> to change the order, or add your own (for example Vocabulary or Accommodations). Your own rows also appear at the end of the daily plan.</p>
       <div id="pl-rc-list" class="pl-rc-list">${cfg.map(row).join('')}</div>
-      <button type="button" class="btn sm" id="pl-rc-add">+ Add a row</button>`,
-    actions:[{label:'Reset to the starting rows', run:root => { $('#pl-rc-list', root).innerHTML = PL_ROWS.map(([k, n]) => row({k, n, def:n})).join('') + cfg.filter(x => x.custom).map(x => row(Object.assign({}, x, {hide:true}))).join(''); return false; }},
+      <button type="button" class="btn sm" id="pl-rc-add">+ Add a row</button>
+      <div id="pl-rc-gone" class="pl-rc-gbox" hidden><div class="fld-l">Deleted rows</div><div class="pl-rc-gl"></div><p class="help m-0">What you wrote in a deleted row is kept. Restore it to see it again.</p></div>`,
+    actions:[{label:'Reset to the starting rows', run:root => { const list = $('#pl-rc-list', root);
+        list.innerHTML = PL_ROWS.map(([k, n]) => row({k, n, def:n})).join('') + cfg.filter(x => x.custom).map(x => row(Object.assign({}, x, {hide:true}))).join(''); gone(root); return false; }},
       {label:'Cancel', value:null},
-      {label:'Save', kind:'primary', run:root => { const out = $$('.pl-row-cfg', root).map(el => { const def = el.dataset.def, n = $('.pl-rc-n', el).value.trim(), o = {k:el.dataset.k};
-          if (n && n !== def) o.n = n; else if (!def) o.n = n || 'My row';
-          if (!$('.pl-rc-show', el).checked) o.hide = true; if (!$('.pl-rc-print', el).checked) o.noPrint = true; return o; });
-        if (!out.some(o => !o.hide)){ toast('Show at least one row', 'error'); return false; } return out; }}],
+      {label:'Save', kind:'primary', run:root => { const out = $$('.pl-row-cfg', root).map(el => { const def = el.dataset.def, n = $('.pl-rc-n', el).value.trim(), x = {k:el.dataset.k}, del = el.classList.contains('pl-rc-gone');
+          if (!def && (del || !n) && !plRowUsed(x.k)) return null; // an unused row of the teacher's own (deleted, or never named) goes for good
+          if (n && n !== def) x.n = n; else if (!def) x.n = n || 'My row';
+          if (del) x.hide = true; if (!$('.pl-rc-print', el).checked) x.noPrint = true; return x; }).filter(Boolean);
+        if (!out.some(x => !x.hide)){ toast('Keep at least one row', 'error'); return false; } return out; }}],
     onOpen:root => {
-      const list = $('#pl-rc-list', root);
-      $('#pl-rc-add', root).addEventListener('click', () => { list.insertAdjacentHTML('beforeend', row({k:'x' + Math.random().toString(36).slice(2, 9), n:'', def:'', custom:true})); const ins = $$('.pl-rc-n', list); ins[ins.length - 1].focus(); });
-      list.addEventListener('click', e => { const b = e.target.closest('[data-rc]'); if (!b) return; const el = b.closest('.pl-row-cfg');
-        if (b.dataset.rc === 'up' && el.previousElementSibling) el.previousElementSibling.before(el);
-        if (b.dataset.rc === 'down' && el.nextElementSibling) el.nextElementSibling.after(el);
-        if (b.dataset.rc === 'del'){ const k = el.dataset.k, used = Object.values(plData().plans).some(bk => Object.values(bk.days || {}).some(d => d && String(d[k] || '').trim()));
-          if (used){ $('.pl-rc-show', el).checked = false; toast('This row has plans in it, so it is hidden instead. Clear it on those days to remove it.', ''); } else el.remove(); }
-        if (b.dataset.rc !== 'del') b.focus(); }); }});
+      const list = $('#pl-rc-list', root), live = () => $$('.pl-row-cfg:not(.pl-rc-gone)', list);
+      const add = () => { list.insertAdjacentHTML('beforeend', row({k:'x' + Math.random().toString(36).slice(2, 9), n:'', def:'', custom:true})); const ins = $$('.pl-rc-n', list), n = ins[ins.length - 1]; n.setAttribute('autofocus', ''); n.focus(); };
+      $('#pl-rc-add', root).addEventListener('click', add);
+      root.addEventListener('click', e => { const b = e.target.closest('[data-rc]'); if (!b) return;
+        if (b.dataset.rc === 'del'){ const el = b.closest('.pl-row-cfg'), nx = live()[live().indexOf(el) + 1] || live()[live().indexOf(el) - 1]; el.classList.add('pl-rc-gone'); el.hidden = true; gone(root); const f = nx && $('.pl-rc-x', nx); if (f) f.focus(); }
+        if (b.dataset.rc === 'back'){ const el = $$('.pl-row-cfg', list).find(x => x.dataset.k === b.dataset.k); if (el){ el.classList.remove('pl-rc-gone'); el.hidden = false; gone(root); $('.pl-rc-n', el).focus(); } } });
+      // reorder: drag the grip, or focus it and use the arrow keys
+      list.addEventListener('keydown', e => { const h = e.target.closest('.pl-rc-h'); if (!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return; e.preventDefault();
+        const el = h.closest('.pl-row-cfg'), L = live(), i = L.indexOf(el), t = L[i + (e.key === 'ArrowUp' ? -1 : 1)]; if (!t) return;
+        if (e.key === 'ArrowUp') t.before(el); else t.after(el); h.focus(); });
+      list.addEventListener('pointerdown', e => { const h = e.target.closest('.pl-rc-h'); if (!h || e.button) return; e.preventDefault();
+        const el = h.closest('.pl-row-cfg'); el.classList.add('pl-rc-drag'); // moving the row in the page drops pointer capture, so the window listens
+        const mv = ev => { const t = live().filter(x => x !== el).find(x => { const r = x.getBoundingClientRect(); return ev.clientY < r.top + r.height / 2; });
+          if (t){ if (t.previousElementSibling !== el) t.before(el); } else { const L = live().filter(x => x !== el); if (L.length && L[L.length - 1].nextElementSibling !== el) L[L.length - 1].after(el); } };
+        const up = () => { el.classList.remove('pl-rc-drag'); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); h.focus(); };
+        window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); });
+      gone(root);
+      if (o.add) add();
+      else if (o.k){ const el = $$('.pl-row-cfg', list).find(x => x.dataset.k === o.k); if (el){ const n = $('.pl-rc-n', el); n.setAttribute('autofocus', ''); n.focus(); } } }});
   if (!r) return;
-  // a removed row of the teacher's own: what was written in it stays on the days (it shows again if a row with that key returns)
   plData().rows = r; saveSoon(); renderPlan(); toast('Rows saved', 'success');
 }
 async function plChkDialog(){
@@ -1043,7 +1070,7 @@ Object.assign(ACT, {
   'pl-pick':() => { const i = $('#pl-goto'); if (!i) return; try { i.showPicker(); } catch { i.style.pointerEvents = 'auto'; i.focus(); i.click(); i.style.pointerEvents = ''; } },
   'pl-print-range':() => plPrintRange(),
   'pl-chk':() => plChkDialog(),
-  'pl-rows':() => plRowsDialog(),
+  'pl-rows':b => plRowsDialog({k:b.dataset.k || '', add:!!b.dataset.new}),
   'pl-copyweek':() => plCopyWeek(),
   'pl-meet':() => plMeetDialog(),
   'pl-copy':() => plCopyDialog(),
