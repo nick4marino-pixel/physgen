@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-d/BQWliJgQNYzSQJkKMNk/x7WmT2N4zVBSTpOt6w55k=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xIk9HQzR4Kj6YW00tzVC8iHkGzBpkZnlOacee0IP/eg=' 'sha256-sOLYb3aFARO/DBsFZJIh6FaQ0wP8qbKUmVV/q+8zDXE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -42050,8 +42050,9 @@ class VLGraph {
     if (!(this.view.x1 > this.view.x0) || !(this.view.y1 > this.view.y0)) this.view = this.dataBox();
     const yTicks = V => { const n = Math.max(2, Math.round((H - 60) / (this.big ? 58 : 46))), st = vgNice(V.y1 - V.y0, n), d = Math.max(0, -Math.floor(Math.log10(st) + 1e-9)), t = [];
       for (let v = Math.ceil(V.y0 / st - 1e-9) * st; v <= V.y1 + st * 1e-6; v += st) t.push(Math.abs(v) < st * 1e-6 ? 0 : v); return {st, d, t}; };
-    const lay = Y => { const lw = Math.max(...Y.t.map(v => c.measureText(vgNum(v, Y.d)).width), 14); return {l:Math.round(lw + 18), r:W - 16, t:Math.round(fs * 2.4 + 6), b:Math.round(H - fs * 2.9 - 6)}; };
-    let Y = yTicks(this.view); this.lay = lay(Y); let L = this.lay; if (L.r - L.l < 40 || L.b - L.t < 30) return;
+    // a short graph drops the time-axis title (its header already says "against t") to keep room for the data
+    const tight = H < 200; c.font = F(600); const xtw = c.measureText(`${S.xl} (${S.xu})`).width; c.font = F(400); const lay = Y => { const lw = Math.max(...Y.t.map(v => c.measureText(vgNum(v, Y.d)).width), 14); return {l:Math.round(lw + 18), r:W - 16 - (tight ? xtw + 10 : 0), t:Math.round(fs * 2.4 + 6), b:Math.round(H - (tight ? fs + 12 : fs * 2.9 + 6))}; };
+    let Y = yTicks(this.view); this.lay = lay(Y); let L = this.lay; if (L.r - L.l < 40 || L.b - L.t < 24){ this.lay = null; this.rd.innerHTML = '<span class="vg-sm">Too small to draw: make the window taller or show fewer graphs.</span>'; return; }
     // same scale on both axes (the path of the object keeps its true shape)
     if (O.equal && this.autoView){ const V = this.view, kx = (V.x1 - V.x0) / (L.r - L.l), ky = (V.y1 - V.y0) / (L.b - L.t);
       if (kx > ky){ const m = (V.y0 + V.y1) / 2, h = kx * (L.b - L.t) / 2; V.y0 = m - h; V.y1 = m + h; } else { const m = (V.x0 + V.x1) / 2, h = ky * (L.r - L.l) / 2; V.x0 = m - h; V.x1 = m + h; }
@@ -42076,7 +42077,7 @@ class VLGraph {
     c.textAlign = 'center'; c.textBaseline = 'top'; xt.forEach(v => { const x = this.sx(v); if (x > L.l - 2 && x < L.r + 2) c.fillText(vgNum(v, xd), x, L.b + 8); });
     // axis titles: the vertical one sits above its axis, reading across; the horizontal one under its numbers
     c.font = F(600); c.fillStyle = C.ink; c.textBaseline = 'middle'; const yT = `${S.yl} (${S.yu})`; this.tx(c, yT, 6, fs * 0.9 + 2, 'left');
-    c.textBaseline = 'alphabetic'; this.tx(c, `${S.xl} (${S.xu})`, (L.l + L.r) / 2, H - 6, 'center');
+    c.textBaseline = 'alphabetic'; if (!tight) this.tx(c, `${S.xl} (${S.xu})`, (L.l + L.r) / 2, H - 6, 'center'); else { c.font = F(600); c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(`${S.xl} (${S.xu})`, L.r + 10, L.b + 8); }
     // legend, top right, when there is more than one object
     if (S.series.length > 1){ c.font = F(500); let x = W - 10; c.textBaseline = 'middle'; const y = fs * 0.9 + 2;
       [...S.series].reverse().forEach(s => { const t = s.name || ''; const w = c.measureText(t).width; c.fillStyle = C.ink; c.textAlign = 'right'; c.fillText(t, x, y); x -= w + 7; c.fillStyle = s.color; c.beginPath(); c.arc(x - 4, y, 4.5, 0, 7); c.fill(); x -= 22; }); }
@@ -42222,7 +42223,7 @@ function vlClose(force){
     if (ok === true){ vlSaveFile(); vlKeep(true); setTimeout(() => vlClose(true), 300); } else if (ok === 'alt'){ vlForget(); vlClose(true); } }); return; }
   if (!force) vlKeep(true);
   if (VL.url && VL.url.startsWith('blob:')) URL.revokeObjectURL(VL.url);
-  (VL.graphs || []).forEach(g => g.destroy()); if (VL.ro) VL.ro.disconnect();
+  (VL.graphs || []).forEach(g => g.destroy()); if (VL.ro) VL.ro.disconnect(); if (VL.gro) VL.gro.disconnect();
   document.removeEventListener('keydown', VL.kd, true); document.removeEventListener('fullscreenchange', VL.fsc);
   if (document.fullscreenElement === VL.el) document.exitFullscreen().catch(() => {});
   VL.el.remove(); const p = VL.prev; VL = {open:false}; if (p && p.focus) p.focus();
@@ -42556,7 +42557,7 @@ function vlGraphs(){
   const bar = vlQ('#vl-gbar'), box = vlQ('#vl-graphs'); if (!bar) return; const D = vlData(), n = vlCount(), G0 = VL.graphs[0];
   const tool = G0 ? G0.tool : 'examine', fitT = G0 ? G0.fitType : 'quad'; vlPickKeys(D);
   bar.innerHTML = `<div class="vl-seg" role="group" aria-label="Graph tool">${[['examine', 'Examine', 'Tap a point to read its values'], ['slope', 'Slope', 'Tangent line and slope at a point'], ['area', 'Area', 'Drag across a range for the area under the curve'], ['fit', 'Fit', 'Fit a line or curve to all points, or drag a range']].map(([k, l, t]) => `<button type="button" data-vl="tool" data-k="${k}" aria-pressed="${tool === k}" title="${t}">${l}</button>`).join('')}</div>
-    <span class="vl-sp"></span><div class="vl-seg vl-gnum" role="group" aria-label="How many graphs">${[1, 2, 3, 4].map(k => `<button type="button" data-vl="gn" data-k="${k}" aria-pressed="${VL.gn === k}" title="${k} graph${k > 1 ? 's' : ''}${k === 4 ? ' (2 × 2 when there is room)' : ''}" aria-label="${k} graph${k > 1 ? 's' : ''}"><span class="vl-gi vl-gi${k}" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>`).join('')}</div>
+    <span class="vl-sp"></span><span class="vl-sm vl-hide-s">Graphs</span><div class="vl-seg vl-gnum" role="group" aria-label="How many graphs">${[1, 2, 3, 4].map(k => `<button type="button" data-vl="gn" data-k="${k}" aria-pressed="${VL.gn === k}" title="Show ${k} graph${k > 1 ? 's' : ''}" aria-label="${k} graph${k > 1 ? 's' : ''}">${k}</button>`).join('')}</div>
     <button type="button" class="vl-b vl-ic" data-vl="gopts" aria-label="Graph options" title="Graph options: smoothing, linked time axes, object colors and masses">⚙</button>`;
   const fb = vlQ('#vl-fbar'); fb.hidden = tool !== 'fit'; fb.innerHTML = tool === 'fit' ? `<span class="vl-sm">Fit a</span><div class="vl-seg" role="group" aria-label="Fit type">${[['lin', 'Line'], ['quad', 'Quadratic'], ['prop', 'Line through 0']].map(([k, l]) => `<button type="button" data-vl="fitt" data-k="${k}" aria-pressed="${fitT === k}">${l}</button>`).join('')}</div><span class="vl-sm">to every point, or drag across a graph to fit a range.</span>` : '';
   // keep one VLGraph per slot so zoom and picks survive updates
@@ -42568,6 +42569,7 @@ function vlGraphs(){
       onView:(src, kind) => { if (!VL.link || !src.s || src.s.xl !== 't' || kind === 'sel') return; VL.graphs.forEach(o => { if (o === src || !o.s || o.s.xl !== 't' || o.emptyMsg) return; if (kind === 'fit') o.fitAll(true); else o.setX(src.view.x0, src.view.x1); }); }});
     g.slot = slot; g.tool = tool; g.fitType = fitT; VL.graphs.push(g); }
   if (VL.focus != null && VL.focus >= VL.gn) VL.focus = null;
+  if (!VL.gro){ VL.gro = new ResizeObserver(() => vlGridFit()); VL.gro.observe(box); }
   box.dataset.n = VL.gn; if (VL.focus != null) box.dataset.focus = VL.focus; else delete box.dataset.focus;
   const big = VL.view === 'graph' || document.fullscreenElement === VL.el || VL.focus != null;
   VL.graphs.forEach((g, i) => { const G = VL.g[i], k = G.key; g.slot.classList.toggle('vl-on', VL.focus === i);
@@ -42576,7 +42578,17 @@ function vlGraphs(){
     g.big = big; const needM = VL_NEEDM[k] && (vlU() !== 'm' ? 'Set the scale first: energy and momentum need meters.' : !VL.tracks.some(T => T.m > 0) ? 'Add the mass in Graph options (⚙ above) to see this graph.' : '');
     g.emptyMsg = n < 2 ? (VL.W ? 'Mark the object in two or more frames to see a graph.' : 'Open a video to start.') : needM || '';
     g.hint = i === 0; g.active = Math.min(VL.cur, VL.tracks.length - 1); g.set(vlSeries(G, D)); });
-  vlSyncGraphs();
+  vlGridFit(); vlSyncGraphs();
+}
+// lay the graphs out to fit the space: the number of columns that gives each graph the most room to read
+// (a plot wants to be about 1.5 times as wide as tall). If even that is too short, the panel scrolls.
+function vlGridFit(){
+  const box = vlQ('#vl-graphs'); if (!box || !VL.graphs || !VL.graphs.length || !box.clientWidth) return;
+  const W = box.clientWidth - 20, H = box.clientHeight - 10, gap = 8, n = VL.focus != null ? 1 : VL.graphs.length; let best = null;
+  for (let c = 1; c <= n; c++){ const r = Math.ceil(n / c), cw = (W - gap * (c - 1)) / c, ch = (H - gap * (r - 1)) / r, sc = Math.min((cw - 70) / 1.5, ch - 90); if (cw < 240 && c > 1) break; if (!best || sc > best.sc + 6) best = {c, r, sc}; }
+  const k = `${best.c}/${best.r}/${n}`; if (box.dataset.grid === k) return; box.dataset.grid = k;
+  box.style.gridTemplateColumns = `repeat(${best.c},minmax(0,1fr))`; box.style.gridTemplateRows = `repeat(${best.r},minmax(190px,1fr))`;
+  const left = n % best.c; VL.graphs.forEach((g, i) => { g.slot.style.gridColumn = left && VL.focus == null && i === n - 1 ? `span ${best.c - left + 1}` : ''; });
 }
 // settings for one graph, in a panel under its ⚙
 function vlGsetHTML(i){ const G = VL.g[i], g = VL.graphs[i], V = g && g.view, n3 = v => isFinite(v) ? +vgSig(v, 3).replace('−', '-') : '';
@@ -42779,10 +42791,8 @@ const VL_CSS = `
 .vl-tabs button[aria-selected="true"]{color:var(--ink,#10131a);border-bottom-color:var(--brand,#1f4fd8)}
 .vl-pane{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}.vl-pane[hidden]{display:none}
 .vl-gbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px}
-#vl-p-graph{container:vlg/inline-size}
-.vl-graphs{flex:1;min-height:0;display:grid;grid-template-rows:repeat(var(--n,1),minmax(170px,1fr));gap:8px;padding:0 10px 10px}.vl-graphs[data-n="2"]{--n:2}.vl-graphs[data-n="3"]{--n:3}.vl-graphs[data-n="4"]{--n:4}
-@container vlg (min-width:460px){.vl-graphs[data-n="4"]{--n:2;grid-template-columns:1fr 1fr}}
-.vl-graphs[data-focus]{--n:1;grid-template-columns:1fr}.vl-graphs[data-focus] .vl-gslot:not(.vl-on){display:none}
+.vl-graphs{flex:1;min-height:0;display:grid;grid-template-rows:minmax(190px,1fr);gap:8px;padding:0 10px 10px}
+.vl-graphs[data-focus] .vl-gslot:not(.vl-on){display:none}
 .vl-gslot{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--panel,#fff);border:1px solid var(--line,#dde2ea);border-radius:12px;padding:4px 8px 8px;container:vls/inline-size}
 .vl-gh{display:flex;align-items:center;gap:2px;min-width:0}.vl-gh .vl-q{color:var(--muted,#5b6474)}.vl-gh .vl-q:hover{color:var(--ink,#10131a)}.vl-gh [hidden]{display:none}.vl-zq{display:inline-flex;gap:2px}
 .vl-gpick{border:0;background:transparent;color:inherit;font:650 14px inherit;font-family:inherit;padding:6px 8px;border-radius:8px;cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.vl-gpick:hover{background:var(--soft,#eef3ff)}.vl-car{color:var(--muted,#5b6474);font-size:11px}
@@ -42793,7 +42803,7 @@ const VL_CSS = `
 .vl-graphs[data-n="3"] .vg-co,.vl-graphs[data-n="4"] .vg-co{display:none}.vl-graphs[data-focus] .vg-co{display:inline-flex}
 .vg-chip{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--line,#dde2ea);border-radius:999px;font-size:12.5px;white-space:nowrap}.vg-key{background:var(--soft,#eef3ff);border-color:transparent;font-weight:650}
 .vg-sm{color:var(--muted,#5b6474);font-size:12px}.vg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
-.vl-gnum button{padding:6px 8px}.vl-gi{display:grid;width:16px;height:14px;gap:2px}.vl-gi i{background:currentColor;opacity:.55;border-radius:2px}.vl-gi1 i:nth-child(n+2),.vl-gi2 i:nth-child(n+3),.vl-gi3 i:nth-child(n+4){display:none}
+.vl-gnum button{padding:6px 0;min-width:30px;font-variant-numeric:tabular-nums}.vl-gi{display:grid;width:16px;height:14px;gap:2px}.vl-gi i{background:currentColor;opacity:.55;border-radius:2px}.vl-gi1 i:nth-child(n+2),.vl-gi2 i:nth-child(n+3),.vl-gi3 i:nth-child(n+4){display:none}
 .vl-gi2{grid-template-rows:1fr 1fr}.vl-gi3{grid-template-rows:1fr 1fr 1fr;gap:1.5px}.vl-gi4{grid-template:1fr 1fr/1fr 1fr}[aria-pressed="true"]>.vl-gi i{opacity:1}
 .vl-gset{display:grid;gap:10px;padding:8px;width:min(360px,calc(100vw - 32px))}.vl-gsh{display:flex;align-items:center}.vl-gsr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.vl-gsl{font-size:12.5px;color:var(--muted,#5b6474);min-width:84px}
 .vl-gsr .vl-inp{flex:1}.vl-gsi{padding-left:92px;flex-wrap:nowrap}.vl-gsi label{display:flex;gap:5px;align-items:center;font-size:13px}.vl-gsi .vl-inp{flex:none;width:5.6em}.vl-gsc{display:grid;gap:6px}.vl-gsc .vl-gsl{min-width:0}

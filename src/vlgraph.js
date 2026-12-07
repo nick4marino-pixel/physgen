@@ -150,8 +150,9 @@ class VLGraph {
     if (!(this.view.x1 > this.view.x0) || !(this.view.y1 > this.view.y0)) this.view = this.dataBox();
     const yTicks = V => { const n = Math.max(2, Math.round((H - 60) / (this.big ? 58 : 46))), st = vgNice(V.y1 - V.y0, n), d = Math.max(0, -Math.floor(Math.log10(st) + 1e-9)), t = [];
       for (let v = Math.ceil(V.y0 / st - 1e-9) * st; v <= V.y1 + st * 1e-6; v += st) t.push(Math.abs(v) < st * 1e-6 ? 0 : v); return {st, d, t}; };
-    const lay = Y => { const lw = Math.max(...Y.t.map(v => c.measureText(vgNum(v, Y.d)).width), 14); return {l:Math.round(lw + 18), r:W - 16, t:Math.round(fs * 2.4 + 6), b:Math.round(H - fs * 2.9 - 6)}; };
-    let Y = yTicks(this.view); this.lay = lay(Y); let L = this.lay; if (L.r - L.l < 40 || L.b - L.t < 30) return;
+    // a short graph drops the time-axis title (its header already says "against t") to keep room for the data
+    const tight = H < 200; c.font = F(600); const xtw = c.measureText(`${S.xl} (${S.xu})`).width; c.font = F(400); const lay = Y => { const lw = Math.max(...Y.t.map(v => c.measureText(vgNum(v, Y.d)).width), 14); return {l:Math.round(lw + 18), r:W - 16 - (tight ? xtw + 10 : 0), t:Math.round(fs * 2.4 + 6), b:Math.round(H - (tight ? fs + 12 : fs * 2.9 + 6))}; };
+    let Y = yTicks(this.view); this.lay = lay(Y); let L = this.lay; if (L.r - L.l < 40 || L.b - L.t < 24){ this.lay = null; this.rd.innerHTML = '<span class="vg-sm">Too small to draw: make the window taller or show fewer graphs.</span>'; return; }
     // same scale on both axes (the path of the object keeps its true shape)
     if (O.equal && this.autoView){ const V = this.view, kx = (V.x1 - V.x0) / (L.r - L.l), ky = (V.y1 - V.y0) / (L.b - L.t);
       if (kx > ky){ const m = (V.y0 + V.y1) / 2, h = kx * (L.b - L.t) / 2; V.y0 = m - h; V.y1 = m + h; } else { const m = (V.x0 + V.x1) / 2, h = ky * (L.r - L.l) / 2; V.x0 = m - h; V.x1 = m + h; }
@@ -176,7 +177,7 @@ class VLGraph {
     c.textAlign = 'center'; c.textBaseline = 'top'; xt.forEach(v => { const x = this.sx(v); if (x > L.l - 2 && x < L.r + 2) c.fillText(vgNum(v, xd), x, L.b + 8); });
     // axis titles: the vertical one sits above its axis, reading across; the horizontal one under its numbers
     c.font = F(600); c.fillStyle = C.ink; c.textBaseline = 'middle'; const yT = `${S.yl} (${S.yu})`; this.tx(c, yT, 6, fs * 0.9 + 2, 'left');
-    c.textBaseline = 'alphabetic'; this.tx(c, `${S.xl} (${S.xu})`, (L.l + L.r) / 2, H - 6, 'center');
+    c.textBaseline = 'alphabetic'; if (!tight) this.tx(c, `${S.xl} (${S.xu})`, (L.l + L.r) / 2, H - 6, 'center'); else { c.font = F(600); c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(`${S.xl} (${S.xu})`, L.r + 10, L.b + 8); }
     // legend, top right, when there is more than one object
     if (S.series.length > 1){ c.font = F(500); let x = W - 10; c.textBaseline = 'middle'; const y = fs * 0.9 + 2;
       [...S.series].reverse().forEach(s => { const t = s.name || ''; const w = c.measureText(t).width; c.fillStyle = C.ink; c.textAlign = 'right'; c.fillText(t, x, y); x -= w + 7; c.fillStyle = s.color; c.beginPath(); c.arc(x - 4, y, 4.5, 0, 7); c.fill(); x -= 22; }); }

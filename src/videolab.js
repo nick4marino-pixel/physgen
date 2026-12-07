@@ -75,7 +75,7 @@ function vlClose(force){
     if (ok === true){ vlSaveFile(); vlKeep(true); setTimeout(() => vlClose(true), 300); } else if (ok === 'alt'){ vlForget(); vlClose(true); } }); return; }
   if (!force) vlKeep(true);
   if (VL.url && VL.url.startsWith('blob:')) URL.revokeObjectURL(VL.url);
-  (VL.graphs || []).forEach(g => g.destroy()); if (VL.ro) VL.ro.disconnect();
+  (VL.graphs || []).forEach(g => g.destroy()); if (VL.ro) VL.ro.disconnect(); if (VL.gro) VL.gro.disconnect();
   document.removeEventListener('keydown', VL.kd, true); document.removeEventListener('fullscreenchange', VL.fsc);
   if (document.fullscreenElement === VL.el) document.exitFullscreen().catch(() => {});
   VL.el.remove(); const p = VL.prev; VL = {open:false}; if (p && p.focus) p.focus();
@@ -409,7 +409,7 @@ function vlGraphs(){
   const bar = vlQ('#vl-gbar'), box = vlQ('#vl-graphs'); if (!bar) return; const D = vlData(), n = vlCount(), G0 = VL.graphs[0];
   const tool = G0 ? G0.tool : 'examine', fitT = G0 ? G0.fitType : 'quad'; vlPickKeys(D);
   bar.innerHTML = `<div class="vl-seg" role="group" aria-label="Graph tool">${[['examine', 'Examine', 'Tap a point to read its values'], ['slope', 'Slope', 'Tangent line and slope at a point'], ['area', 'Area', 'Drag across a range for the area under the curve'], ['fit', 'Fit', 'Fit a line or curve to all points, or drag a range']].map(([k, l, t]) => `<button type="button" data-vl="tool" data-k="${k}" aria-pressed="${tool === k}" title="${t}">${l}</button>`).join('')}</div>
-    <span class="vl-sp"></span><div class="vl-seg vl-gnum" role="group" aria-label="How many graphs">${[1, 2, 3, 4].map(k => `<button type="button" data-vl="gn" data-k="${k}" aria-pressed="${VL.gn === k}" title="${k} graph${k > 1 ? 's' : ''}${k === 4 ? ' (2 × 2 when there is room)' : ''}" aria-label="${k} graph${k > 1 ? 's' : ''}"><span class="vl-gi vl-gi${k}" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>`).join('')}</div>
+    <span class="vl-sp"></span><span class="vl-sm vl-hide-s">Graphs</span><div class="vl-seg vl-gnum" role="group" aria-label="How many graphs">${[1, 2, 3, 4].map(k => `<button type="button" data-vl="gn" data-k="${k}" aria-pressed="${VL.gn === k}" title="Show ${k} graph${k > 1 ? 's' : ''}" aria-label="${k} graph${k > 1 ? 's' : ''}">${k}</button>`).join('')}</div>
     <button type="button" class="vl-b vl-ic" data-vl="gopts" aria-label="Graph options" title="Graph options: smoothing, linked time axes, object colors and masses">⚙</button>`;
   const fb = vlQ('#vl-fbar'); fb.hidden = tool !== 'fit'; fb.innerHTML = tool === 'fit' ? `<span class="vl-sm">Fit a</span><div class="vl-seg" role="group" aria-label="Fit type">${[['lin', 'Line'], ['quad', 'Quadratic'], ['prop', 'Line through 0']].map(([k, l]) => `<button type="button" data-vl="fitt" data-k="${k}" aria-pressed="${fitT === k}">${l}</button>`).join('')}</div><span class="vl-sm">to every point, or drag across a graph to fit a range.</span>` : '';
   // keep one VLGraph per slot so zoom and picks survive updates
@@ -421,6 +421,7 @@ function vlGraphs(){
       onView:(src, kind) => { if (!VL.link || !src.s || src.s.xl !== 't' || kind === 'sel') return; VL.graphs.forEach(o => { if (o === src || !o.s || o.s.xl !== 't' || o.emptyMsg) return; if (kind === 'fit') o.fitAll(true); else o.setX(src.view.x0, src.view.x1); }); }});
     g.slot = slot; g.tool = tool; g.fitType = fitT; VL.graphs.push(g); }
   if (VL.focus != null && VL.focus >= VL.gn) VL.focus = null;
+  if (!VL.gro){ VL.gro = new ResizeObserver(() => vlGridFit()); VL.gro.observe(box); }
   box.dataset.n = VL.gn; if (VL.focus != null) box.dataset.focus = VL.focus; else delete box.dataset.focus;
   const big = VL.view === 'graph' || document.fullscreenElement === VL.el || VL.focus != null;
   VL.graphs.forEach((g, i) => { const G = VL.g[i], k = G.key; g.slot.classList.toggle('vl-on', VL.focus === i);
@@ -429,7 +430,17 @@ function vlGraphs(){
     g.big = big; const needM = VL_NEEDM[k] && (vlU() !== 'm' ? 'Set the scale first: energy and momentum need meters.' : !VL.tracks.some(T => T.m > 0) ? 'Add the mass in Graph options (⚙ above) to see this graph.' : '');
     g.emptyMsg = n < 2 ? (VL.W ? 'Mark the object in two or more frames to see a graph.' : 'Open a video to start.') : needM || '';
     g.hint = i === 0; g.active = Math.min(VL.cur, VL.tracks.length - 1); g.set(vlSeries(G, D)); });
-  vlSyncGraphs();
+  vlGridFit(); vlSyncGraphs();
+}
+// lay the graphs out to fit the space: the number of columns that gives each graph the most room to read
+// (a plot wants to be about 1.5 times as wide as tall). If even that is too short, the panel scrolls.
+function vlGridFit(){
+  const box = vlQ('#vl-graphs'); if (!box || !VL.graphs || !VL.graphs.length || !box.clientWidth) return;
+  const W = box.clientWidth - 20, H = box.clientHeight - 10, gap = 8, n = VL.focus != null ? 1 : VL.graphs.length; let best = null;
+  for (let c = 1; c <= n; c++){ const r = Math.ceil(n / c), cw = (W - gap * (c - 1)) / c, ch = (H - gap * (r - 1)) / r, sc = Math.min((cw - 70) / 1.5, ch - 90); if (cw < 240 && c > 1) break; if (!best || sc > best.sc + 6) best = {c, r, sc}; }
+  const k = `${best.c}/${best.r}/${n}`; if (box.dataset.grid === k) return; box.dataset.grid = k;
+  box.style.gridTemplateColumns = `repeat(${best.c},minmax(0,1fr))`; box.style.gridTemplateRows = `repeat(${best.r},minmax(190px,1fr))`;
+  const left = n % best.c; VL.graphs.forEach((g, i) => { g.slot.style.gridColumn = left && VL.focus == null && i === n - 1 ? `span ${best.c - left + 1}` : ''; });
 }
 // settings for one graph, in a panel under its ⚙
 function vlGsetHTML(i){ const G = VL.g[i], g = VL.graphs[i], V = g && g.view, n3 = v => isFinite(v) ? +vgSig(v, 3).replace('−', '-') : '';
@@ -632,10 +643,8 @@ const VL_CSS = `
 .vl-tabs button[aria-selected="true"]{color:var(--ink,#10131a);border-bottom-color:var(--brand,#1f4fd8)}
 .vl-pane{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}.vl-pane[hidden]{display:none}
 .vl-gbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px}
-#vl-p-graph{container:vlg/inline-size}
-.vl-graphs{flex:1;min-height:0;display:grid;grid-template-rows:repeat(var(--n,1),minmax(170px,1fr));gap:8px;padding:0 10px 10px}.vl-graphs[data-n="2"]{--n:2}.vl-graphs[data-n="3"]{--n:3}.vl-graphs[data-n="4"]{--n:4}
-@container vlg (min-width:460px){.vl-graphs[data-n="4"]{--n:2;grid-template-columns:1fr 1fr}}
-.vl-graphs[data-focus]{--n:1;grid-template-columns:1fr}.vl-graphs[data-focus] .vl-gslot:not(.vl-on){display:none}
+.vl-graphs{flex:1;min-height:0;display:grid;grid-template-rows:minmax(190px,1fr);gap:8px;padding:0 10px 10px}
+.vl-graphs[data-focus] .vl-gslot:not(.vl-on){display:none}
 .vl-gslot{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--panel,#fff);border:1px solid var(--line,#dde2ea);border-radius:12px;padding:4px 8px 8px;container:vls/inline-size}
 .vl-gh{display:flex;align-items:center;gap:2px;min-width:0}.vl-gh .vl-q{color:var(--muted,#5b6474)}.vl-gh .vl-q:hover{color:var(--ink,#10131a)}.vl-gh [hidden]{display:none}.vl-zq{display:inline-flex;gap:2px}
 .vl-gpick{border:0;background:transparent;color:inherit;font:650 14px inherit;font-family:inherit;padding:6px 8px;border-radius:8px;cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.vl-gpick:hover{background:var(--soft,#eef3ff)}.vl-car{color:var(--muted,#5b6474);font-size:11px}
@@ -646,7 +655,7 @@ const VL_CSS = `
 .vl-graphs[data-n="3"] .vg-co,.vl-graphs[data-n="4"] .vg-co{display:none}.vl-graphs[data-focus] .vg-co{display:inline-flex}
 .vg-chip{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--line,#dde2ea);border-radius:999px;font-size:12.5px;white-space:nowrap}.vg-key{background:var(--soft,#eef3ff);border-color:transparent;font-weight:650}
 .vg-sm{color:var(--muted,#5b6474);font-size:12px}.vg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
-.vl-gnum button{padding:6px 8px}.vl-gi{display:grid;width:16px;height:14px;gap:2px}.vl-gi i{background:currentColor;opacity:.55;border-radius:2px}.vl-gi1 i:nth-child(n+2),.vl-gi2 i:nth-child(n+3),.vl-gi3 i:nth-child(n+4){display:none}
+.vl-gnum button{padding:6px 0;min-width:30px;font-variant-numeric:tabular-nums}.vl-gi{display:grid;width:16px;height:14px;gap:2px}.vl-gi i{background:currentColor;opacity:.55;border-radius:2px}.vl-gi1 i:nth-child(n+2),.vl-gi2 i:nth-child(n+3),.vl-gi3 i:nth-child(n+4){display:none}
 .vl-gi2{grid-template-rows:1fr 1fr}.vl-gi3{grid-template-rows:1fr 1fr 1fr;gap:1.5px}.vl-gi4{grid-template:1fr 1fr/1fr 1fr}[aria-pressed="true"]>.vl-gi i{opacity:1}
 .vl-gset{display:grid;gap:10px;padding:8px;width:min(360px,calc(100vw - 32px))}.vl-gsh{display:flex;align-items:center}.vl-gsr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.vl-gsl{font-size:12.5px;color:var(--muted,#5b6474);min-width:84px}
 .vl-gsr .vl-inp{flex:1}.vl-gsi{padding-left:92px;flex-wrap:nowrap}.vl-gsi label{display:flex;gap:5px;align-items:center;font-size:13px}.vl-gsi .vl-inp{flex:none;width:5.6em}.vl-gsc{display:grid;gap:6px}.vl-gsc .vl-gsl{min-width:0}
