@@ -3584,7 +3584,7 @@ const HELP = {
     ['Class levels on a question', 'Under “Use this question for”, turn a level off to keep the question off that level. On a problem with parts, the small buttons next to each part choose which levels see it. Compare levels shows every level side by side.'],
     ['AP-style questions', 'More → New AP-style question starts a free-response question (mathematical routines, translation between representations, experimental design, or qualitative and quantitative reasoning) with a point rubric, or an A to D multiple choice question. When you teach an AP course, the editor shows the AP unit for each topic, and you can group the bank by AP unit.'],
     ['Symbols and formatting', 'Click into any text box in the editor and a small bar pops up right above it with bold, italic, subscripts, variables like {m}, blanks and physics symbols. More opens the full set.'],
-    ['Resize and hide panels', 'Drag the thin divider next to any sidebar to make it wider or narrower. Click the divider once to hide the panel, and click the › tab that stays on the side to bring it back. In the bank the divider between the editor and Live sample works the same way. With the divider selected, Home resets its size. Sizes are remembered.'],
+    ['Resize and hide panels', 'Drag the thin divider next to any sidebar to make it wider or narrower. Click the divider once to hide the panel, and click the › tab that stays on the side to bring it back. In the bank the divider between the editor and Live sample works the same way. With the divider selected, Home resets its size. Press Esc during a drag to put the size back. Sizes are remembered.'],
     ['Finding questions', 'The list is grouped by topic; click a group heading to fold it. Use Filters to narrow by type, topic or heat, or to change the grouping and sort order. Arrow keys move through the list, and Alt+↑/↓ moves to the previous or next question from anywhere. The chips above the editor jump to each part of the question.'],
     ['Search everything', 'Press Ctrl+K (⌘K on a Mac), or use Search at the top, to jump to any question, saved test, student, standard or command.'],
     ['Variables', 'Type {m} in the question and add a variable named m with a range. Each version gets its own value. {=m*9.8} shows a calculated value; answer parts use the same math.'],
@@ -4181,6 +4181,7 @@ function applyPanes(){
     const sp = $('.split-sample', bs), b = sp && $('.split-btn', sp); if (b){ b.textContent = sm.hide ? '‹' : '›'; b.title = sm.hide ? 'Show the live sample' : 'Hide the live sample'; b.setAttribute('aria-label', b.title); b.setAttribute('aria-expanded', !sm.hide); const gr = $('.split-grip', sp); gr.setAttribute('aria-valuenow', Math.round(f * 100)); gr.setAttribute('aria-valuemin', 30); gr.setAttribute('aria-valuemax', 78); gr.tabIndex = sm.hide ? -1 : 0; } }
   if (typeof placeFieldbar === 'function') placeFieldbar();
 }
+const PANE_DRAG = {end:null};
 function setupPanes(){
   Object.keys(PANE_DEF).forEach(ws => {
     const m = $('#ws-' + ws), aside = m && $(':scope > aside', m); if (!aside || $(':scope > .splitter', m)) return;
@@ -4194,19 +4195,33 @@ function setupPanes(){
     $('.split-btn', sp).addEventListener('click', e => { e.stopPropagation(); const st = paneState(ws); st.hide = !st.hide; applyPanes(); save(); if (ws === 'gen') renderToolbar(); });
     $('.split-btn', sp).addEventListener('pointerdown', e => e.stopPropagation());
     sp.addEventListener('pointerdown', e => {
-      const st = paneState(ws); if (e.button !== 0) return; e.preventDefault();
+      const st = paneState(ws); if (e.button !== 0 || e.ctrlKey) return; e.preventDefault();
+      if (PANE_DRAG.end) PANE_DRAG.end(); // a drag the browser never finished
       if (st.hide){ st.hide = false; applyPanes(); save(); if (ws === 'gen') renderToolbar(); return; }
-      const x0 = e.clientX, t0 = Date.now(); let dragged = false;
-      sp.setPointerCapture(e.pointerId); sp.classList.add('dragging'); document.body.classList.add('resizing');
+      const x0 = e.clientX, t0 = Date.now(), f0 = st.f, w0 = st.w; let dragged = false, done = false;
+      try { sp.setPointerCapture(e.pointerId); } catch (err) {}
+      sp.classList.add('dragging'); document.body.classList.add('resizing');
+      // A drag always ends: on release, when the browser drops the pointer (context menu, another window, an iframe), on Esc, on a click anywhere, or when a move arrives with no button held
+      const end = (ev, cancel) => { if (done) return; done = true; PANE_DRAG.end = null;
+        sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up); sp.removeEventListener('lostpointercapture', up);
+        window.removeEventListener('pointermove', stray, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointerdown', up, true); window.removeEventListener('blur', up); window.removeEventListener('contextmenu', up, true); document.removeEventListener('keydown', esc, true);
+        try { if (sp.hasPointerCapture(e.pointerId)) sp.releasePointerCapture(e.pointerId); } catch (err) {}
+        sp.classList.remove('dragging'); document.body.classList.remove('resizing');
+        if (cancel){ st.f = f0; st.w = w0; applyPanes(); return; }
+        if (!dragged && ev && ev.type === 'pointerup' && Date.now() - t0 < 600){ st.hide = true; applyPanes(); if (ws === 'gen') renderToolbar(); const b = $('.split-btn', sp); if (b) b.focus({preventScroll:true}); }
+        save(); };
       const move = ev => {
+        if (ev.pointerType === 'mouse' && !(ev.buttons & 1)) return end(ev);
         if (!dragged && Math.abs(ev.clientX - x0) < 4) return; dragged = true;
         if (isSample){ const g = sp.parentElement.getBoundingClientRect(); st.f = Math.max(0.3, Math.min(0.78, (ev.clientX - g.left) / g.width)); }
         else { const a = sp.previousElementSibling.getBoundingClientRect(); st.w = clampW(ev.clientX - a.left); }
         applyPanes(); };
-      const up = ev => { sp.removeEventListener('pointermove', move); sp.removeEventListener('pointerup', up); sp.removeEventListener('pointercancel', up); sp.classList.remove('dragging'); document.body.classList.remove('resizing');
-        if (!dragged && ev.type === 'pointerup' && Date.now() - t0 < 600){ st.hide = true; applyPanes(); if (ws === 'gen') renderToolbar(); const b = $('.split-btn', sp); if (b) b.focus({preventScroll:true}); }
-        save(); };
-      sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up);
+      const up = ev => end(ev);
+      const stray = ev => { if (ev.pointerType === 'mouse' && !(ev.buttons & 1)) end(ev); };
+      const esc = ev => { if (ev.key !== 'Escape') return; ev.preventDefault(); ev.stopPropagation(); end(ev, dragged); };
+      sp.addEventListener('pointermove', move); sp.addEventListener('pointerup', up); sp.addEventListener('pointercancel', up); sp.addEventListener('lostpointercapture', up);
+      window.addEventListener('pointermove', stray, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointerdown', up, true); window.addEventListener('blur', up); window.addEventListener('contextmenu', up, true); document.addEventListener('keydown', esc, true);
+      PANE_DRAG.end = () => end(null);
     });
     $('.split-grip', sp).addEventListener('keydown', e => {
       const st = paneState(ws); if (st.hide) return; const step = e.shiftKey ? 80 : 20;
