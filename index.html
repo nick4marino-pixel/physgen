@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-7af56v/SUxn6xV+tgvdrAOyFFnD6rKpvazt/Lym0cMo=' 'sha256-e7es1OwgYOK6HkQyeN7kzeARdOsEiBv2O6AHh7k07pY=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-2F77L1SmU0TUebzmdS0XOgR73AVONvwL6fTmAtRD3F4=' 'sha256-q+YduHbYenNzDZ1b/9MBF6GLxr5Zl1lbvt6yb1cg2Bk=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -4298,6 +4298,15 @@ html.dk #pg-move-banner{background:#1b2333;border-color:#2e3a52;color:#e8eefb}
 .pl-nm{display:flex;gap:6px;align-items:center}.pl-nm .inp{flex:1;min-width:0}.pl-nm-get{flex:none;white-space:nowrap}
 .pl-fa-unit{display:flex;margin-top:12px}.pl-fa-unit span{flex:1;min-width:0}
 html.dk .pl-fa-gd:hover{border-color:#4a4a4e}
+/* Color only means difficulty (Dec 2026 design research): question-type tags are neutral gray, so the heat chilis are the only color in a
+   question row. Red-orange MC tags sat beside red chilis and read like a warning. */
+.chip[class*=" t-"],.pk-type[class*=" t-"]{background:#eef0f4!important;color:#3a4355!important}
+html.dk .chip[class*=" t-"],html.dk .pk-type[class*=" t-"]{background:#2c2c2e!important;color:#c7c7cc!important}
+.pk-card[class*=" t-"]::before{background:#c7ccd6!important}html.dk .pk-card[class*=" t-"]::before{background:#48484a!important}
+.tp-add{border-color:#c5cbd6!important;color:var(--ink,#1d1d1f)!important}.tp-add.sug{border-color:#8a93a3!important}.tp-add:hover,.tp-add:focus-visible{background:#f2f3f6!important}
+.tp-more{border:0;background:none;color:#6e6e73;font-size:12.5px;padding:3px 6px;min-height:28px;cursor:pointer;border-radius:99px}.tp-more:hover,.tp-more:focus-visible{background:#f2f3f6;color:var(--ink,#1d1d1f)}
+.tp-rest{display:none}
+html.dk .tp-add{background:transparent!important;border-color:#48484a!important;color:#e5e5ea!important}html.dk .tp-add:hover,html.dk .tp-more:hover{background:#2c2c2e!important}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){try{if(location.origin==="https://nick4marino-pixel.github.io"&&!location.hash&&!/[?&]stay\b/.test(location.search)&&localStorage.getItem("pg-moved-to"))location.replace("https://website.eza-physics.workers.dev/physgen/"+location.search)}catch(e){}})();</script>
@@ -9019,10 +9028,12 @@ function lessonPickEmpty(by, topics){ return (topics || []).find(t => by && by[t
 function topicChipsHTML(q, bank){
   const have = qTopics(q), all = topicsOf(q.topic || 'General', bank || []), sug = topicSuggest(q, bank || [], 3), rest = all.filter(t => !have.includes(t) && !sug.includes(t));
   const id = 'topic-dl-' + Math.random().toString(36).slice(2, 7);
+  // Unit topics that aren't suggestions fold behind one button once the question has a topic or a suggestion
+  const fold = rest.length > 0 && (have.length > 0 || sug.length > 0) && !topicChipsHTML.open; // .open: the teacher asked for the full list (until the next question)
   const chip = t => `<span class="tp-chip">${esc(t)}<button type="button" class="tp-x" data-act="q-topic-del" data-t="${esc(t)}" aria-label="Remove topic ${esc(t)}">×</button></span>`;
   const add = (t, s) => `<button type="button" class="tp-add${s ? ' sug' : ''}" data-act="q-topic-add" data-t="${esc(t)}"${s ? ' title="Suggested from the question’s words"' : ''}>+ ${esc(t)}</button>`;
   return `<div class="tp-ed" id="tp-ed"><div class="tp-row">${have.length ? have.map(chip).join('') : '<span class="help">No topic yet</span>'}</div>
-    ${sug.length || rest.length ? `<div class="tp-row">${sug.map(t => add(t, 1)).join('')}${rest.map(t => add(t, 0)).join('')}</div>` : ''}
+    ${sug.length || rest.length ? `<div class="tp-row">${sug.map(t => add(t, 1)).join('')}${fold ? `<button type="button" class="tp-more" data-act="tp-more" aria-expanded="false">${sug.length ? 'More topics' : 'Add a topic'} (${rest.length})</button><span class="tp-rest">` : ''}${rest.map(t => add(t, 0)).join('')}${fold ? '</span>' : ''}</div>` : ''}
     <div class="tp-new"><input class="inp" id="tp-new" list="${id}" placeholder="New topic, e.g. ${esc(all[0] || 'Hooke’s law')}" autocomplete="off" aria-label="New topic"><datalist id="${id}">${all.filter(t => !have.includes(t)).map(t => `<option value="${esc(t)}">`).join('')}</datalist><button type="button" class="btn sm" data-act="q-topic-add">Add</button><button type="button" class="btn sm ghost" data-act="topics-manage" data-unit="${esc(q.topic || 'General')}">Edit the topic list…</button></div></div>`;
 }
 // Older name
@@ -15174,7 +15185,7 @@ function addEditorJump(ed){
 }
 function visibleQs(){ return $$('#q-list .qitem').map(b => b.dataset.id); }
 function stepQ(d){ const ids = visibleQs().length ? visibleQs() : filteredBank().map(q => q.id); if (!ids.length) return; let i = ids.indexOf(S.ui.selId); i = i < 0 ? 0 : Math.max(0, Math.min(ids.length - 1, i + d)); if (ids[i] === S.ui.selId) return; selectQ(ids[i]); }
-function selectQ(id, focusList){ S.ui.selId = id; S.ui.qScrollSel = true; const q = curQ(); let opened = false; if (q){ const g = S.ui.qgroup || 'topic', ck = g + ':' + qGroupKey(q, g); if (g !== 'none' && S.ui.qcol && S.ui.qcol[ck]){ delete S.ui.qcol[ck]; opened = true; } }
+function selectQ(id, focusList){ topicChipsHTML.open = false; S.ui.selId = id; S.ui.qScrollSel = true; const q = curQ(); let opened = false; if (q){ const g = S.ui.qgroup || 'topic', ck = g + ':' + qGroupKey(q, g); if (g !== 'none' && S.ui.qcol && S.ui.qcol[ck]){ delete S.ui.qcol[ck]; opened = true; } }
   // when the question is already showing, only the highlight moves: no redraw of the whole list (faster, and nothing shifts)
   const box = $('#q-list'), rows = box ? $$(`.qitem[data-id="${CSS.escape(id)}"]`, box) : [];
   if (!opened && rows.length && rows.every(x => !x.closest('[hidden]'))){
@@ -17838,6 +17849,7 @@ async function welcomeDialog(){
       <button class="boxrow wl-opt" data-v="empty"><b>Start with an empty bank</b><span class="help">For writing your own questions, or loading a file a colleague shared. You can still add ready-made drafts by standard at any time.</span></button></div>`,
     onOpen:root => { $$('.wl-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="0"]', root).click(); }); },
     actions:[{label:'Decide later', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
+  tourNudge(); // offer the tour only after the welcome choice
   if (!r) return;
   S.meta.startChosen = r;
   if (r === 'empty') removeSamples(true); else saveSoon();
@@ -18454,7 +18466,7 @@ function init(){
   if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
   UNDO.last = undoSnap(); renderUndo();
   setupPanes();
-  applySimple(); tourNudge(); wnBoot(firstRun);
+  applySimple(); if (!(firstRun && !S.meta.startChosen)) tourNudge(); wnBoot(firstRun);
   renderStorageMeter(); syncLoadHandle();
   checkBackupBanner();
   saveMark(savedText(), 'ok');
@@ -26282,6 +26294,8 @@ function plStyle(){
 .pl-ta:focus{outline:2px solid var(--brand,#0071e3);outline-offset:-2px;background:var(--panel,#fff)}
 .pl-ta::placeholder{color:#8a93a3}
 .pl-grid>div:not(.pl-rh):not(.pl-ch):not(.pl-off):hover{background:rgba(118,118,128,.035)}
+.pl-rh.pl-rh-e{font-weight:500;color:#a1a1a6}.pl-rh.pl-rh-e:hover{color:var(--muted)}
+.pl-grid>div:hover>.pl-ta.rt-empty[data-ph=""]:not(:focus)::before{content:'+';color:#a1a1a6;font-size:15px;line-height:1}
 .pl-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 10px;min-height:36px}
 .pl-tag{display:inline-flex;align-items:center;gap:2px;background:var(--soft,#eef1f6);border:0;border-radius:999px;padding:2px 3px 2px 10px;font:600 12px/1.4 Inter,system-ui,sans-serif}
 .pl-tag-x{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:var(--muted);border-radius:999px}.pl-tag-x:hover{background:rgba(118,118,128,.2);color:inherit}
@@ -26374,7 +26388,9 @@ function renderPlan(){
       <div class="pl-kindrow"><select class="inp pl-kind" data-pl-type="${s}" aria-label="Kind of day, ${plDowOf(s)}"><option value="">Kind of day…</option>${types.map(t => `<option value="${esc(t.k)}"${d.type === t.k ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select></div></div>`;
   }).join('');
   const vis = plRows();
-  const rows = vis.map(([f, label], ri) => `<div class="pl-rh"><button type="button" class="pl-rh-b" data-act="pl-rows" data-k="${esc(f)}" title="Rename, move or delete this row"><span>${esc(label)}</span>${PL_RH_PEN}</button></div>` + days.map((s, i) => {
+  // a row with nothing in it all week gets a lighter label, so filled rows stand out
+  const rowEmpty = f => days.every(s => { const d = b.days[s]; return plOff(s) || !d || !String(d[f] || '').trim() && !(PL_PRAC.includes(f) && plPracOf(d, f).length) && !(typeof plFilesOf === 'function' && plFilesOf(d, f).length); });
+  const rows = vis.map(([f, label], ri) => `<div class="pl-rh${rowEmpty(f) ? ' pl-rh-e' : ''}"><button type="button" class="pl-rh-b" data-act="pl-rows" data-k="${esc(f)}" title="Rename, move or delete this row"><span>${esc(label)}</span>${PL_RH_PEN}</button></div>` + days.map((s, i) => {
     const off = plOff(s);
     if (off){ if (ri) return ''; return `<div class="pl-off" data-col="${s}" style="grid-row:span ${vis.length}"><span>${esc(off)}</span><button class="btn sm" data-act="pl-onday" data-d="${s}">Make it a school day</button></div>`; }
     const d = b.days[s] || {}, v = String(d[f] || '');
@@ -31828,6 +31844,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Quieter screens', x:'Question-type tags are gray, so only difficulty has color. In the question editor, the unit’s other topics sit behind a More topics button once a topic is chosen or suggested. In Plans, rows that are empty all week have lighter labels, and an empty box shows a + when you point at it.'},
   {d:'2026-12-08', t:'Tidier Home', x:'On Home, copies of one test for different periods share one row under Waiting to be graded, with a Grade button for each period. A backup reminder shows once, at the top.'},
   {d:'2026-12-08', t:'A calmer study hub', x:'On the study hub, open topics sit in a grid you can take in at a glance, with each one’s progress bar. Blue now marks only the button to press, like Start, and the open tab in the top bar is plain gray.'},
   {d:'2026-12-08', t:'The same points everywhere', x:'A question is worth the same points in every class period’s copy of a test: points or box points you set on one period’s tab count for all of them. In Grading’s class table, a question column shows its points when every version agrees, and each cell shows its own points when versions order the questions differently. Rubric steps print scaled to the question’s points, and the Library shows each saved test’s points from its versions.'},
@@ -33303,7 +33320,8 @@ function practiceRun(data, root, hooks){
       ${GROUP_OK && view !== 'cert' && !NONAME() ? `<div class="pr-mode" role="group" aria-label="How are you studying?">${HUB.group ? '' : `<button class="pr-chip" data-mode="solo" aria-pressed="${st.mode !== 'group'}">On my own</button><button class="pr-chip" data-mode="group" aria-pressed="${st.mode === 'group'}">With a group</button>`}${grp ? `<span class="pr-gbar">Group code <b class="pr-gcode">${esc(st.gshow || st.gcode)}</b><button class="pr-link" data-a="gleave">Change</button></span>` : ''}</div>` : ''}
       ${view === 'cert' || view === 'done' || NONAME() || st.mode === 'group' && GROUP_OK || typeof HUB.back === 'function' && (topics.length < 2 || HUB.noChips || O.order === 'lock') ? '' : `<div class="pr-chips" role="group" aria-label="Topic"><button class="pr-chip" data-pick=""${!pick ? ' aria-pressed="true"' : ' aria-pressed="false"'}>Mix</button>${topics.map(t => { const T = st.topics[t]; if (!MAST){ const P = tProg(t), c = SET ? P.w : P.ok, full = c >= P.n; return `<button class="pr-chip${full ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${full ? '✓ ' : ''}${esc(t)} <span class="pr-sm">${c}/${P.n}</span></button>`; } return `<button class="pr-chip${T.done ? ' done' : ''}" data-pick="${esc(t)}" aria-pressed="${pick === t}">${T.done ? '✓ ' : ''}${esc(t)}${!T.done && T.streak ? ` <span class="pr-sm">${T.streak}/${need}</span>` : ''}</button>`; }).join('')}</div>`}</header>`;
   }
-  const foot = () => `<footer class="pr-foot pr-sm">Your progress saves on this device automatically.<br><button class="pr-link" data-a="savecode">Move my progress to another device</button> <button class="pr-link" data-a="loadcode">Load progress</button>${st.completedAt ? '' : ' <button class="pr-link" data-a="reset">Start over</button>'}${LIVE ? `<div>Your teacher can see your progress on this page.${!A && st.name ? ' <button class="pr-link" data-a="rename">Not you? Change the name</button>' : ''}${PERS.length && PERS.includes(st.per) ? ` · <label class="pr-perl">Class period <select class="pr-persel">${PERS.map(x => `<option value="${esc(x)}"${st.per === x ? ' selected' : ''}>${esc(perLabel(x))}</option>`).join('')}</select></label>` : ''}</div>` : ''}<div class="pr-made"><span>EZA Physics</span></div></footer>`;
+  // lite: on a problem, only the save note; moving, loading or clearing progress lives on the set's start page
+  const foot = lite => `<footer class="pr-foot pr-sm">Your progress saves on this device automatically.${lite ? '' : `<br><button class="pr-link" data-a="savecode">Move my progress to another device</button> <button class="pr-link" data-a="loadcode">Load progress</button>${st.completedAt ? '' : ' <button class="pr-link" data-a="reset">Start over</button>'}`}${LIVE ? `<div>Your teacher can see your progress on this page.${!A && st.name ? ' <button class="pr-link" data-a="rename">Not you? Change the name</button>' : ''}${PERS.length && PERS.includes(st.per) ? ` · <label class="pr-perl">Class period <select class="pr-persel">${PERS.map(x => `<option value="${esc(x)}"${st.per === x ? ' selected' : ''}>${esc(perLabel(x))}</option>`).join('')}</select></label>` : ''}</div>` : ''}<div class="pr-made"><span>EZA Physics</span></div></footer>`;
   function render(){
     if (NONAME()){ root.innerHTML = header() + `<main class="pr-card"><form class="pr-name" data-f="name"><label for="pr-nm"><b>Your name</b> <span class="pr-sm">as it appears in Google Classroom. ${A && LIVE ? 'It goes on your certificate, and your teacher sees your progress on this page as you work.' : A ? 'It goes on your certificate.' : 'Your teacher sees your progress on this page as you work.'}</span></label><input class="pr-in" id="pr-nm" autocomplete="name" required maxlength="60" placeholder="First and last name" value="${esc(st.name || '')}"${A && st.name ? ' readonly' : ''}>${PERS.length ? `<label for="pr-per"><b>Class period</b></label><select class="pr-in" id="pr-per" required><option value="">Pick your class period</option>${PERS.map(x => `<option value="${esc(x)}"${st.per === x ? ' selected' : ''}>${esc(perLabel(x))}</option>`).join('')}</select>` : ''}<button class="pr-btn pr-go" type="submit">${A ? 'Start the assignment' : 'Start'}</button></form>
       <p class="pr-sm m0">${A ? `${A.goal === 'count' ? `Finish ${goalN()} problem${goalN() === 1 ? '' : 's'}${A.firstTry ? ' right on the first try' : ''}` : ALL ? `Solve all ${items.length} problem${items.length === 1 ? '' : 's'}. One you miss comes back later with new numbers` : `Master all ${topics.length} topic${topics.length === 1 ? '' : 's'} (${need} right in a row each)`}. Every problem has new numbers, and your answers are checked right away.` : SET ? `${items.length} problem${items.length === 1 ? '' : 's'}. You’ll go through each one once, with your own numbers, and see how you did at the end.` : `${items.length} practice problem${items.length === 1 ? '' : 's'}. Every time you start one you get new numbers, and your answers are checked right away.`}</p></main>` + foot(); const n = st.name && $('#pr-per') ? $('#pr-per') : $('#pr-nm'); if (n) n.focus(); return; }
@@ -33336,7 +33354,7 @@ function practiceRun(data, root, hooks){
       ${done ? pgVideoRowHTML(vidsOf(cur.q, 'sol'), 'Watch the solution') : ''}
       ${done ? mkHTML() : ''}
       ${cur.example && !done ? `<div class="pr-ex"><div class="pr-sub">Worked example: the same problem with different numbers</div>${paperOpen(cfg, 'pr-paper pr-mini', null)}${questionHTML(cur.example, cfg, 'exam')}</div>${worked(cur.example)}<p class="pr-sm">Now try yours the same way.</p></div>` : ''}</aside></main>
-      ${foot()}`;
+      ${foot(true)}`;
     restore(); skDraw(); if (G() && cur.gfp && !done) gFpStale();
   }
   function snap(){ const f = $('.pr-form'); if (!f) return; cur.vals = {v:$$('.pr-in', f).map(x => x.value), sel:$$('input[name=pr-o]', f).map(x => x.checked), m:$$('.pr-mark', f).map(x => x.textContent), cls:$$('.pr-in', f).map(x => x.className), ps:$$('input[name^="pr-o-"]', f).map(x => x.checked)}; }
@@ -38091,6 +38109,7 @@ Object.assign(ACT, {
     const u = q.topic || 'General'; t = topicCanon(u, t, S.bank); if (!topicsOf(u, S.bank).includes(t)) topicAdd(u, t, S.bank);
     topicTag([q], t, true); topicChipsRefresh(); afterBankChange(false); const i = $('#tp-new'); if (i && !(b && b.dataset && b.dataset.t)) i.focus(); },
   'q-topic-del':b => { const q = curQ(); if (!q) return; topicTag([q], b.dataset.t, false); topicChipsRefresh(); afterBankChange(false); const n = $('#tp-new'); if (n) n.focus(); },
+  'tp-more':() => { topicChipsHTML.open = true; topicChipsRefresh(); const b = $('#tp-ed .tp-add:not(.sug)'); if (b) b.focus(); },
   'topics-manage':b => topicsManager(b && b.dataset && b.dataset.unit),
   'bsel-on':() => { BSEL = new Set(); renderSidebar(); const f = $('#q-bulk button'); if (f) f.focus(); },
   'bsel-off':() => { BSEL = null; renderSidebar(); const b = $('#bsel-btn'); if (b) b.focus(); },

@@ -162,6 +162,8 @@ function plStyle(){
 .pl-ta:focus{outline:2px solid var(--brand,#0071e3);outline-offset:-2px;background:var(--panel,#fff)}
 .pl-ta::placeholder{color:#8a93a3}
 .pl-grid>div:not(.pl-rh):not(.pl-ch):not(.pl-off):hover{background:rgba(118,118,128,.035)}
+.pl-rh.pl-rh-e{font-weight:500;color:#a1a1a6}.pl-rh.pl-rh-e:hover{color:var(--muted)}
+.pl-grid>div:hover>.pl-ta.rt-empty[data-ph=""]:not(:focus)::before{content:'+';color:#a1a1a6;font-size:15px;line-height:1}
 .pl-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 10px;min-height:36px}
 .pl-tag{display:inline-flex;align-items:center;gap:2px;background:var(--soft,#eef1f6);border:0;border-radius:999px;padding:2px 3px 2px 10px;font:600 12px/1.4 Inter,system-ui,sans-serif}
 .pl-tag-x{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:var(--muted);border-radius:999px}.pl-tag-x:hover{background:rgba(118,118,128,.2);color:inherit}
@@ -254,7 +256,9 @@ function renderPlan(){
       <div class="pl-kindrow"><select class="inp pl-kind" data-pl-type="${s}" aria-label="Kind of day, ${plDowOf(s)}"><option value="">Kind of day…</option>${types.map(t => `<option value="${esc(t.k)}"${d.type === t.k ? ' selected' : ''}>${esc(t.n)}</option>`).join('')}</select></div></div>`;
   }).join('');
   const vis = plRows();
-  const rows = vis.map(([f, label], ri) => `<div class="pl-rh"><button type="button" class="pl-rh-b" data-act="pl-rows" data-k="${esc(f)}" title="Rename, move or delete this row"><span>${esc(label)}</span>${PL_RH_PEN}</button></div>` + days.map((s, i) => {
+  // a row with nothing in it all week gets a lighter label, so filled rows stand out
+  const rowEmpty = f => days.every(s => { const d = b.days[s]; return plOff(s) || !d || !String(d[f] || '').trim() && !(PL_PRAC.includes(f) && plPracOf(d, f).length) && !(typeof plFilesOf === 'function' && plFilesOf(d, f).length); });
+  const rows = vis.map(([f, label], ri) => `<div class="pl-rh${rowEmpty(f) ? ' pl-rh-e' : ''}"><button type="button" class="pl-rh-b" data-act="pl-rows" data-k="${esc(f)}" title="Rename, move or delete this row"><span>${esc(label)}</span>${PL_RH_PEN}</button></div>` + days.map((s, i) => {
     const off = plOff(s);
     if (off){ if (ri) return ''; return `<div class="pl-off" data-col="${s}" style="grid-row:span ${vis.length}"><span>${esc(off)}</span><button class="btn sm" data-act="pl-onday" data-d="${s}">Make it a school day</button></div>`; }
     const d = b.days[s] || {}, v = String(d[f] || '');

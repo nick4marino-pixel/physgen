@@ -748,7 +748,7 @@ function addEditorJump(ed){
 }
 function visibleQs(){ return $$('#q-list .qitem').map(b => b.dataset.id); }
 function stepQ(d){ const ids = visibleQs().length ? visibleQs() : filteredBank().map(q => q.id); if (!ids.length) return; let i = ids.indexOf(S.ui.selId); i = i < 0 ? 0 : Math.max(0, Math.min(ids.length - 1, i + d)); if (ids[i] === S.ui.selId) return; selectQ(ids[i]); }
-function selectQ(id, focusList){ S.ui.selId = id; S.ui.qScrollSel = true; const q = curQ(); let opened = false; if (q){ const g = S.ui.qgroup || 'topic', ck = g + ':' + qGroupKey(q, g); if (g !== 'none' && S.ui.qcol && S.ui.qcol[ck]){ delete S.ui.qcol[ck]; opened = true; } }
+function selectQ(id, focusList){ topicChipsHTML.open = false; S.ui.selId = id; S.ui.qScrollSel = true; const q = curQ(); let opened = false; if (q){ const g = S.ui.qgroup || 'topic', ck = g + ':' + qGroupKey(q, g); if (g !== 'none' && S.ui.qcol && S.ui.qcol[ck]){ delete S.ui.qcol[ck]; opened = true; } }
   // when the question is already showing, only the highlight moves: no redraw of the whole list (faster, and nothing shifts)
   const box = $('#q-list'), rows = box ? $$(`.qitem[data-id="${CSS.escape(id)}"]`, box) : [];
   if (!opened && rows.length && rows.every(x => !x.closest('[hidden]'))){
@@ -3412,6 +3412,7 @@ async function welcomeDialog(){
       <button class="boxrow wl-opt" data-v="empty"><b>Start with an empty bank</b><span class="help">For writing your own questions, or loading a file a colleague shared. You can still add ready-made drafts by standard at any time.</span></button></div>`,
     onOpen:root => { $$('.wl-opt', root).forEach(b => b.onclick = () => { root.dataset.pick = b.dataset.v; $('.mbox [data-mi="0"]', root).click(); }); },
     actions:[{label:'Decide later', value:null, run:root => { const v = root.dataset.pick || null; delete root.dataset.pick; return v; }}]});
+  tourNudge(); // offer the tour only after the welcome choice
   if (!r) return;
   S.meta.startChosen = r;
   if (r === 'empty') removeSamples(true); else saveSoon();
@@ -4028,7 +4029,7 @@ function init(){
   if (!S.meta.steels){ const n = migrateSteels(); S.meta.steels = 1; saveSoon(); if (n) setTimeout(() => toast(`Switched ${n} NGSS standard tag${n === 1 ? '' : 's'} to the matching PA STEELS codes (for example HS-PS2-1 → 3.2.9-12.I)`, 'success'), 600); }
   UNDO.last = undoSnap(); renderUndo();
   setupPanes();
-  applySimple(); tourNudge(); wnBoot(firstRun);
+  applySimple(); if (!(firstRun && !S.meta.startChosen)) tourNudge(); wnBoot(firstRun);
   renderStorageMeter(); syncLoadHandle();
   checkBackupBanner();
   saveMark(savedText(), 'ok');

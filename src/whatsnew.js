@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Quieter screens', x:'Question-type tags are gray, so only difficulty has color. In the question editor, the unit’s other topics sit behind a More topics button once a topic is chosen or suggested. In Plans, rows that are empty all week have lighter labels, and an empty box shows a + when you point at it.'},
   {d:'2026-12-08', t:'Tidier Home', x:'On Home, copies of one test for different periods share one row under Waiting to be graded, with a Grade button for each period. A backup reminder shows once, at the top.'},
   {d:'2026-12-08', t:'A calmer study hub', x:'On the study hub, open topics sit in a grid you can take in at a glance, with each one’s progress bar. Blue now marks only the button to press, like Start, and the open tab in the top bar is plain gray.'},
   {d:'2026-12-08', t:'The same points everywhere', x:'A question is worth the same points in every class period’s copy of a test: points or box points you set on one period’s tab count for all of them. In Grading’s class table, a question column shows its points when every version agrees, and each cell shows its own points when versions order the questions differently. Rubric steps print scaled to the question’s points, and the Library shows each saved test’s points from its versions.'},

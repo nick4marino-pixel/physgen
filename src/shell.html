@@ -4297,6 +4297,15 @@ html.dk #pg-move-banner{background:#1b2333;border-color:#2e3a52;color:#e8eefb}
 .pl-nm{display:flex;gap:6px;align-items:center}.pl-nm .inp{flex:1;min-width:0}.pl-nm-get{flex:none;white-space:nowrap}
 .pl-fa-unit{display:flex;margin-top:12px}.pl-fa-unit span{flex:1;min-width:0}
 html.dk .pl-fa-gd:hover{border-color:#4a4a4e}
+/* Color only means difficulty (Dec 2026 design research): question-type tags are neutral gray, so the heat chilis are the only color in a
+   question row. Red-orange MC tags sat beside red chilis and read like a warning. */
+.chip[class*=" t-"],.pk-type[class*=" t-"]{background:#eef0f4!important;color:#3a4355!important}
+html.dk .chip[class*=" t-"],html.dk .pk-type[class*=" t-"]{background:#2c2c2e!important;color:#c7c7cc!important}
+.pk-card[class*=" t-"]::before{background:#c7ccd6!important}html.dk .pk-card[class*=" t-"]::before{background:#48484a!important}
+.tp-add{border-color:#c5cbd6!important;color:var(--ink,#1d1d1f)!important}.tp-add.sug{border-color:#8a93a3!important}.tp-add:hover,.tp-add:focus-visible{background:#f2f3f6!important}
+.tp-more{border:0;background:none;color:#6e6e73;font-size:12.5px;padding:3px 6px;min-height:28px;cursor:pointer;border-radius:99px}.tp-more:hover,.tp-more:focus-visible{background:#f2f3f6;color:var(--ink,#1d1d1f)}
+.tp-rest{display:none}
+html.dk .tp-add{background:transparent!important;border-color:#48484a!important;color:#e5e5ea!important}html.dk .tp-add:hover,html.dk .tp-more:hover{background:#2c2c2e!important}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){try{if(location.origin==="https://nick4marino-pixel.github.io"&&!location.hash&&!/[?&]stay\b/.test(location.search)&&localStorage.getItem("pg-moved-to"))location.replace("https://website.eza-physics.workers.dev/physgen/"+location.search)}catch(e){}})();</script>

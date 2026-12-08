@@ -120,6 +120,7 @@ Object.assign(ACT, {
     const u = q.topic || 'General'; t = topicCanon(u, t, S.bank); if (!topicsOf(u, S.bank).includes(t)) topicAdd(u, t, S.bank);
     topicTag([q], t, true); topicChipsRefresh(); afterBankChange(false); const i = $('#tp-new'); if (i && !(b && b.dataset && b.dataset.t)) i.focus(); },
   'q-topic-del':b => { const q = curQ(); if (!q) return; topicTag([q], b.dataset.t, false); topicChipsRefresh(); afterBankChange(false); const n = $('#tp-new'); if (n) n.focus(); },
+  'tp-more':() => { topicChipsHTML.open = true; topicChipsRefresh(); const b = $('#tp-ed .tp-add:not(.sug)'); if (b) b.focus(); },
   'topics-manage':b => topicsManager(b && b.dataset && b.dataset.unit),
   'bsel-on':() => { BSEL = new Set(); renderSidebar(); const f = $('#q-bulk button'); if (f) f.focus(); },
   'bsel-off':() => { BSEL = null; renderSidebar(); const b = $('#bsel-btn'); if (b) b.focus(); },
