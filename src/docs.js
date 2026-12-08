@@ -362,7 +362,7 @@ function mtBtns(b){
 function myTestsHTML(){
   const qy = String(S.ui.mtq || '').toLowerCase(), arch = !!S.ui.mtArch, hit = s => !qy || s.toLowerCase().includes(qy);
   const ago = iso => fmtDate(iso);
-  const B = (act, l, id, x = '') => `<button class="btn sm${act === 'mt-open' || act === 'ds-open' ? ' primary' : ''}" data-act="${act}" data-id="${esc(id)}"${x}>${l}</button>`;
+  const B = (act, l, id, x = '') => `<button class="btn sm" data-act="${act}" data-id="${esc(id)}"${x}>${l}</button>`;
   const draftCards = [], tmOn = typeof tmSpace === 'function' && !!tmSpace() && CS.on;
   if (draftWorthKeeping()) draftCards.push({cur:true, title:draftTitle(S.config), meta:`${draftCount(S.config)} questions · in the generator`, units:draftUnits(S.config).join(', '),
     btns:[B('mt-go', 'Go to it', 'cur'), B('ds-away', 'Done, put away', draftCur(), ' title="Save it to the library as given and take it off the generator’s tabs"'), B('mt-copy-cur', 'Make a copy', 'cur'), B('mt-ren-cur', 'Rename', 'cur')].concat(tmOn ? [B('tm-share', 'Share with team', 'cur')] : [])});
@@ -373,7 +373,7 @@ function myTestsHTML(){
   const lc = libs.map(h => ({title:h.title, meta:`${h.ids.length} questions · ${libPtsTxt(h) ? libPtsTxt(h) + ' pts · ' : ''}${typeof perSetTxt === 'function' && perSetTxt(h.config) ? perSetTxt(h.config).slice(3) + ' · ' : ''}${h.className ? h.className + ' · ' : ''}saved ${ago(h.given || h.date)}`, units:draftUnits(h.config).join(', '),
     btns:[B('mt-open', 'Open', h.id), B('mt-copy', 'Make a copy', h.id), B('mt-fresh', 'Copy for next year', h.id, ' title="New numbers, this school year in the name, and questions your data says to replace swapped for similar ones"'), B('mt-ren', 'Rename', h.id)].concat(tmOn ? [B('tm-share', 'Share with team', 'h:' + h.id)] : [], [B('mt-arch', arch ? 'Unarchive' : 'Archive', h.id)])}));
   const nArch = S.history.filter(h => h.config && h.archived).length;
-  return `<div class="grid gap-3"><div class="flex gap-2 items-center flex-wrap"><button class="btn primary" data-act="mt-new">+ New test</button><input class="inp mt-q" type="search" placeholder="Search by title, unit or class" value="${esc(S.ui.mtq || '')}" aria-label="Search my tests" style="max-width:320px"></div>
+  return `<div class="grid gap-3"><div class="flex gap-2 items-center flex-wrap"><button class="btn primary" data-act="mt-new">+ New test</button>${qy || draftCards.length + S.history.filter(h => h.config).length > 6 ? `<input class="inp mt-q" type="search" placeholder="Search by title, unit or class" value="${esc(S.ui.mtq || '')}" aria-label="Search my tests" style="max-width:320px">` : ''}</div>
     <section><h3 class="mt-h">In progress <span class="help">(${dc.length})</span></h3>${dc.length ? `<div class="mt-grid">${dc.map(mtCardHTML).join('')}</div>` : '<p class="help m-0">Nothing in progress. Start a new test, or copy one below.</p>'}</section>
     <section><h3 class="mt-h">${arch ? 'Archived' : 'Saved and given'} <span class="help">(${lc.length})</span>${nArch || arch ? ` <button class="linkbtn" data-act="mt-arch-tog">${arch ? 'Back to saved tests' : `Show archived (${nArch})`}</button>` : ''}</h3>${lc.length ? `<div class="mt-grid">${lc.map(mtCardHTML).join('')}</div>` : `<p class="help m-0">${arch ? 'Nothing archived.' : 'Tests you save or give show up here, with their grades.'}</p>`}</section></div>`;
 }

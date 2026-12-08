@@ -198,9 +198,34 @@ function modal({title, body, actions = [{label:'OK', kind:'primary', value:true}
       else close(a.value);
     });
     $('.mback', root).addEventListener('mousedown', e => { if (e.target.classList.contains('mback')) close(null); });
-    if (onOpen) onOpen($('.mback', root)); // the dialog's own element: listeners added there go away with it (#modal-root stays, and would collect them)
+    $$('[data-mi]', root).forEach(b => { const a = actions[+b.dataset.mi]; if (!a.run && /^(Close|Done|OK|Got it)$/.test(a.label)) b.classList.add('m-close'); });
+    if (onOpen) onOpen($('.mback', root));
+    mFit($('.mbox', root)); // the dialog's own element: listeners added there go away with it (#modal-root stays, and would collect them)
     const f = $('[autofocus]', root) || $('.btn.primary', root) || $('.btn', root); if (f) f.focus({preventScroll:true}); // a dialog opens at its top even when its first primary button is further down
   });
+}
+/* Every dialog: one blue button, and text boxes no taller than what's in them.
+   A dialog's own blue Save/Make in the footer wins over blue buttons inside it; a blue Close gives way to a blue button inside.
+   Text boxes start at their content's height (2 lines when empty) and grow while typing or pasting, up to the size they asked for. */
+function mOneBlue(box){
+  const foot = $$('.mact .btn.primary', box).filter(b => !b.classList.contains('m-close')), inner = $$('.mbody .btn.primary', box);
+  if (foot.length) inner.forEach(b => b.classList.remove('primary'));
+  else if (inner.length) $$('.mact .btn.primary.m-close', box).forEach(b => b.classList.remove('primary'));
+}
+function taFit(ta){
+  if (!ta.dataset.rowsMax) ta.dataset.rowsMax = ta.rows || 2;
+  const max = +ta.dataset.rowsMax; if (max <= 2) return;
+  const lines = Math.max(String(ta.value).split('\n').length, ta.value ? 0 : Math.min(3, String(ta.placeholder || '').split('\n').length));
+  let r = Math.max(2, Math.min(max, lines + (ta.value ? 1 : 0))); ta.rows = r;
+  while (r < max && ta.scrollHeight > ta.clientHeight + 2){ r++; ta.rows = r; } // long lines that wrap
+}
+function mFit(box){
+  if (!box) return;
+  const fitAll = () => $$('.mbody textarea:not([readonly]):not(.no-fit)', box).forEach(ta => { if (!ta.dataset.rowsMax) taFit(ta); });
+  mOneBlue(box); fitAll();
+  box.addEventListener('input', e => { if (e.target.matches && e.target.matches('textarea[data-rows-max]')) taFit(e.target); });
+  // parts of a dialog redraw (search, tabs, adding a row): keep the rules
+  new MutationObserver(() => { mOneBlue(box); fitAll(); }).observe($('.mbody', box) || box, {childList:true, subtree:true});
 }
 const confirmBox = (title, msg, ok = 'Confirm', danger = false) => modal({title, body:`<p class="m-0">${esc(msg)}</p>`, actions:[{label:'Cancel', value:false}, {label:ok, kind:danger ? 'danger' : 'primary', value:true}]});
 async function copyText(text){
@@ -3552,8 +3577,9 @@ async function rosterDialog(){
   const pre = ppPers(S.meta.periods).sort(perNumCmp).map(p => 'Period ' + p).filter(l => !rosterForPeriod(l)).map(name => ({id:'', name, students:[], pre:true}));
   const boxes = S.rosters.concat(pre);
   const r = await modal({title:'Classes', wide:true,
-    body:`<p class="help">One class per box: the class name, then one student per line. Names can be pasted from a spreadsheet column.${pre.length ? ' Your class periods from Courses I teach are filled in.' : ''}</p><div id="ro-list" class="grid gap-3">${(boxes.length ? boxes : [{id:'', name:'', students:[]}]).map(rosterBox).join('')}</div><button class="btn sm mt-3" id="ro-add">+ Class</button>`,
-    onOpen:root => { $('#ro-add', root).onclick = () => $('#ro-list', root).insertAdjacentHTML('beforeend', rosterBox({id:'', name:'', students:[]})); root.addEventListener('click', ev => { const d = ev.target.closest('.ro-del'); if (d) d.closest('.ro-box').remove(); }); },
+    body:`<p class="help m-0 mb-2">One student per line, pasted from a spreadsheet column if you like. Add an ID or email after a comma.</p><div id="ro-list" class="grid gap-3 ro-list">${(boxes.length ? boxes : [{id:'', name:'', students:[]}]).map(rosterBox).join('')}</div><button class="btn sm mt-3" id="ro-add">+ Class</button>`,
+    onOpen:root => { $('#ro-add', root).onclick = () => $('#ro-list', root).insertAdjacentHTML('beforeend', rosterBox({id:'', name:'', students:[]})); root.addEventListener('click', ev => { const d = ev.target.closest('.ro-del'); if (d) d.closest('.ro-box').remove(); });
+      root.addEventListener('input', ev => { if (!ev.target.classList.contains('ro-st')) return; const b = ev.target.closest('.ro-box'); $('.ro-n', b).textContent = roCount(rosterParse(ev.target.value).students.length); }); },
     // a period's box left with no students isn't saved, so it shows again next time
     actions:[{label:'Import from SIS export…', value:'sis'}, {label:'Cancel', value:null}, {label:'Save classes', kind:'primary', run:root => $$('.ro-box', root).map(b => ({id:b.dataset.id || uid(), name:$('.ro-name', b).value.trim(), pre:b.dataset.pre === '1', ...rosterParse($('.ro-st', b).value)})).filter(x => (x.name || x.students.length) && !(x.pre && !x.students.length)).map(x => { delete x.pre; return x; })}]});
   if (!r) return;
@@ -3568,7 +3594,8 @@ function rosterParse(text){ const students = [], ids = {};
     else { const m = l.match(/^(.*?)[,;]\s*([^,;\s]*(@[^,;\s]+|\d{3,}[^,;\s]*))$/); if (m){ l = m[1].trim(); id = m[2].trim(); } }
     if (!l) return; students.push(l); if (id) ids[l.toLowerCase()] = id; });
   return {students, ids}; }
-const rosterBox = r => `<div class="ro-box boxrow" data-id="${esc(r.id)}"${r.pre ? ' data-pre="1"' : ''}><div class="flex gap-2 items-end"><label class="fld flex-1"><span class="fld-l">Class name</span><input class="inp ro-name" value="${esc(r.name)}" placeholder="e.g. Period 3"></label><button class="btn icon ghost ro-del" aria-label="Delete class" title="Delete class">✕</button></div><label class="fld"><span class="fld-l">Students (one per line; add an ID or email after a comma if you like)</span><textarea class="inp ro-st" rows="5" placeholder="Ava Chen, 104233">${esc(r.students.map(n => { const id = (r.ids || {})[n.toLowerCase()]; return id ? `${n}, ${id}` : n; }).join('\n'))}</textarea></label></div>`;
+const rosterBox = r => `<div class="ro-box boxrow" data-id="${esc(r.id)}"${r.pre ? ' data-pre="1"' : ''}><div class="flex gap-2 items-center"><input class="inp ro-name" value="${esc(r.name)}" placeholder="Class name, like Period 3" aria-label="Class name"><span class="help ro-n">${roCount(r.students.length)}</span><button class="btn icon ghost ro-del" aria-label="Delete class" title="Delete class">✕</button></div><textarea class="inp ro-st" rows="10" aria-label="Students, one per line" placeholder="Type or paste students, one per line">${esc(r.students.map(n => { const id = (r.ids || {})[n.toLowerCase()]; return id ? `${n}, ${id}` : n; }).join('\n'))}</textarea></div>`;
+const roCount = n => n ? `${n} student${n === 1 ? '' : 's'}` : '';
 const gHowtoHTML = () => `<div class="grid gap-1 mt-2"><span class="help">Multiple choice: a letter. Multiple select: letters (AC). True/false: T or F. Numbers: the value, with parts separated by “;”. Fill-in and labels: words separated by “;”. Matching and ranking: letters in order. Short answer: points earned.</span><span class="help">In Quick entry, separate answers with spaces. Letters for multiple choice and true/false can run together (BTCA). Use “;” inside one answer (12;5 or ampere;27.5).</span><span class="help">Cells turn green (right), yellow (partial) or red (wrong). The ✓ button opens the rubric so you can tick the steps a student earned.</span></div>`;
 Object.assign(ACT, {
   'g-howto':() => modal({title:'How to type answers', wide:true, body:gHowtoHTML(), actions:[{label:'Close', kind:'primary', value:null}]}),
