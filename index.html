@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-za2kU6oapNSQjL0QIkz/HguqWa08fO8Kg+TE9xnvb4E=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-4kUjs3HgC/WN/5qZz+XlaS5f7Dpy8r9v1nEQr7Ikqls=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -41178,6 +41178,11 @@ function bxItem(){ return bxItems().find(it => it.num === BX.num) || bxItems()[0
 const bxNameOf = (st, i) => BX.hide && !(BX.cur && st === BX.cur.st && bxPaperDone(BX.cur.v, st)) ? `Paper ${i + 1}` : (String(st.name || '').trim() || `Paper ${i + 1}`);
 
 /* ----- Drawing ----- */
+// A question with some boxes still to grade: never "none lost" yet (audit 12/8). Shows the points lost so far, or how many boxes are done.
+function bxPartLbl(q, r, lq){
+  const n = bxSteps(q, r).length, k = r.s.filter((z, i) => i < n && z != null).length;
+  return lq > 0 ? `−${fmtNum(lq)} so far` : `${k} of ${n} boxes`;
+}
 function bxRender(){
   const root = $('#bx-root'); if (!root || !BX.open) return;
   const papers = bxPapers(), idx = BX.cur ? papers.findIndex(x => x.st === BX.cur.st) : -1;
@@ -41213,7 +41218,7 @@ function bxRender(){
   } else {
     const st = BX.cur.st, nm = bxNameOf(st, Math.max(0, idx));
     h += `<nav class="bx-qs" aria-label="Questions">${items.map(q => { const r = sc.per[items.indexOf(q)], dn = bxDone(st, q), any = bxGet(st, q), lq = any ? bxR2(bxSteps(q, any).reduce((a, x, i) => a + (any.s[i] != null ? x.pts - any.s[i] : 0), 0)) : 0;
-      return `<button data-bx="num" data-n="${q.num}" aria-current="${q.num === it.num}" class="${dn ? 'is-done' : ''}"><span>${q.num}</span><small>${r.state === 'dropped' ? 'dropped' : any && any.s.some(z => z != null) ? (lq > 0 ? `−${fmtNum(lq)}` : 'none lost') : `${fmtNum(q.points)} pts`}</small></button>`; }).join('')}
+      return `<button data-bx="num" data-n="${q.num}" aria-current="${q.num === it.num}" class="${dn ? 'is-done' : ''}"><span>${q.num}</span><small>${r.state === 'dropped' ? 'dropped' : any && any.s.some(z => z != null) ? (dn ? (lq > 0 ? `−${fmtNum(lq)}` : 'none lost') : bxPartLbl(q, any, lq)) : `${fmtNum(q.points)} pts`}</small></button>`; }).join('')}
       <div class="bx-tot"><span>${esc(nm)}</span><b>${fmtNum(sc.pts)} / ${fmtNum(sc.total)}</b><small>${esc(bxCodeTxt(BX.cur))}</small></div></nav>`;
     h += bxQuestionHTML(st, it);
   }

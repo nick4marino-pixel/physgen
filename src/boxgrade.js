@@ -262,6 +262,11 @@ function bxItem(){ return bxItems().find(it => it.num === BX.num) || bxItems()[0
 const bxNameOf = (st, i) => BX.hide && !(BX.cur && st === BX.cur.st && bxPaperDone(BX.cur.v, st)) ? `Paper ${i + 1}` : (String(st.name || '').trim() || `Paper ${i + 1}`);
 
 /* ----- Drawing ----- */
+// A question with some boxes still to grade: never "none lost" yet (audit 12/8). Shows the points lost so far, or how many boxes are done.
+function bxPartLbl(q, r, lq){
+  const n = bxSteps(q, r).length, k = r.s.filter((z, i) => i < n && z != null).length;
+  return lq > 0 ? `−${fmtNum(lq)} so far` : `${k} of ${n} boxes`;
+}
 function bxRender(){
   const root = $('#bx-root'); if (!root || !BX.open) return;
   const papers = bxPapers(), idx = BX.cur ? papers.findIndex(x => x.st === BX.cur.st) : -1;
@@ -297,7 +302,7 @@ function bxRender(){
   } else {
     const st = BX.cur.st, nm = bxNameOf(st, Math.max(0, idx));
     h += `<nav class="bx-qs" aria-label="Questions">${items.map(q => { const r = sc.per[items.indexOf(q)], dn = bxDone(st, q), any = bxGet(st, q), lq = any ? bxR2(bxSteps(q, any).reduce((a, x, i) => a + (any.s[i] != null ? x.pts - any.s[i] : 0), 0)) : 0;
-      return `<button data-bx="num" data-n="${q.num}" aria-current="${q.num === it.num}" class="${dn ? 'is-done' : ''}"><span>${q.num}</span><small>${r.state === 'dropped' ? 'dropped' : any && any.s.some(z => z != null) ? (lq > 0 ? `−${fmtNum(lq)}` : 'none lost') : `${fmtNum(q.points)} pts`}</small></button>`; }).join('')}
+      return `<button data-bx="num" data-n="${q.num}" aria-current="${q.num === it.num}" class="${dn ? 'is-done' : ''}"><span>${q.num}</span><small>${r.state === 'dropped' ? 'dropped' : any && any.s.some(z => z != null) ? (dn ? (lq > 0 ? `−${fmtNum(lq)}` : 'none lost') : bxPartLbl(q, any, lq)) : `${fmtNum(q.points)} pts`}</small></button>`; }).join('')}
       <div class="bx-tot"><span>${esc(nm)}</span><b>${fmtNum(sc.pts)} / ${fmtNum(sc.total)}</b><small>${esc(bxCodeTxt(BX.cur))}</small></div></nav>`;
     h += bxQuestionHTML(st, it);
   }
