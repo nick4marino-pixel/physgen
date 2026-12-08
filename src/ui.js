@@ -3603,7 +3603,7 @@ function helpDialog(){
 function tourNudge(){
   if (S.meta.toured || (S.meta.quiet && S.meta.quiet.tour) || $('#tour-nudge')) return;
   if (S.meta.firstUse && (Date.now() - Date.parse(S.meta.firstUse)) / 864e5 > 7) return;
-  $('#backup-banner').insertAdjacentHTML('afterend', `<div id="tour-nudge" class="tour-nudge" role="status"><b>New here?</b><span>A 3-minute tour shows you around, lighting up each part of the screen as it goes.</span><button class="btn sm primary" data-act="tour">Take the tour</button><button class="btn sm" data-act="tour-skip">No thanks</button></div>`);
+  $('#backup-banner').insertAdjacentHTML('afterend', `<div id="tour-nudge" class="tour-nudge" role="status"><b>New here?</b><span>A 3-minute tour shows you around, lighting up each part of the screen as it goes.</span><button class="btn sm" data-act="tour">Take the tour</button><button class="btn sm" data-act="tour-skip">No thanks</button></div>`);
 }
 Object.assign(ACT, {simple:() => { S.ui.simple = !S.ui.simple; saveSoon(); applySimple(); if (S.ui.simple && S.ui.dview === 't') S.ui.dview = 'q'; setWs(S.ui.ws); toast(S.ui.simple ? 'Simple mode on: advanced options are hidden' : 'Simple mode off: every option is showing'); },
   'sample-toggle':() => { const st = paneState('sample'); st.hide = !st.hide; applyPanes(); saveSoon(); },
