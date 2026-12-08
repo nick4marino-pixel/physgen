@@ -783,7 +783,7 @@ async function perBuildDialog(opts){
             <label class="tog"><input type="checkbox" id="pb-sheets"${o.sheets ? ' checked' : ''}><span>Bubble answer sheets</span></label>
             <label class="fld m-0"><span class="help">Makeup copies for each course</span><select class="inp" id="pb-mu" style="width:auto">${[0, 1, 2, 3].map(n => `<option value="${n}"${+o.makeups === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
             <label class="tog"><input type="checkbox" id="pb-duplex"${S.ui.duplex !== false ? ' checked' : ''}><span>Double-sided <span class="help">Each test and cover starts on the front of a sheet</span></span></label>
-            <span class="help">Every page carries a code like ${esc(perSlug(Ps[0].p))}-B, so you always know which key to use.</span></fieldset>
+            <span class="help">${verLastOn(c) ? `The last page has a small code like ${esc(perSlug(Ps[0].p))}-B at the bottom left` : `Every page carries a code like ${esc(perSlug(Ps[0].p))}-B`}, so you always know which key to use.</span></fieldset>
         </div></div></div>`,
     onOpen:root => { root.addEventListener('click', e => { const b = e.target.closest('[data-all]'); if (b) $$('.pb-v', root).forEach(x => { x.value = b.dataset.all; }); }); },
     actions:[{label:'Cancel', value:null}, {label:'Build and check', value:'check'}, {label:'Build and print', kind:'primary', value:'print'}].map(a => a.value ? Object.assign(a, {run:root => ({go:a.value,

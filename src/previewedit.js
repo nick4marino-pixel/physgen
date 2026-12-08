@@ -899,16 +899,21 @@ function swapCands(q){
   return S.bank.filter(x => x.id !== q.id && !sel.has(x.id) && !x.retired && !(q.family && x.family === q.family) && !onTest.has(twRoot(x))
       && (SWAP.all || (x.topic || 'General') === (q.topic || 'General'))
       && (SWAP.kind !== 'same' || x.type === q.type)
-      && (!SWAP.heat || (x.level || 'medium') === SWAP.heat)
+      && (!SWAP.heat || (heatOf(x) || 'medium') === SWAP.heat)
       && (!t || [x.title, x.stem, x.topic, x.standards].join(' ').toLowerCase().includes(t)))
     .map(x => ({x, fit:typeof perFit === 'function' ? perFit(q, x) : {ok:true, diffs:[]}}))
     .sort((a, b) => a.fit.diffs.length - b.fit.diffs.length || String(a.x.title).localeCompare(String(b.x.title))).slice(0, 150);
 }
+// Only the same kind matches nothing (often with a heat picked): show every kind rather than an empty list
+function swapCandsWide(q){
+  let L = swapCands(q); if (L.length || SWAP.kind !== 'same') return {L, wide:false};
+  SWAP.kind = 'any'; L = swapCands(q); SWAP.kind = 'same'; return {L, wide:L.length > 0};
+}
 function swapListHTML(q){
-  const L = swapCands(q);
-  if (!L.length) return `<p class="help m-0">No questions match. Try another unit, any kind, or a different search.</p>`;
-  const snip = x => esc(stripRich(String(x.stem || '')).replace(/\{=?[^}]*\}/g, '…').replace(/\s+/g, ' ').slice(0, 150));
-  return L.map(({x, fit}) => `<label class="per-opt"><input type="radio" name="sw-q" value="${esc(x.id)}"><span><b>${esc(x.title || 'Untitled')}</b><span class="help block">${esc(x.topic || 'General')} · ${esc((TYPE_LABEL[x.type] || x.type))} · ${questionPoints(x)} pts · ${LEVEL_LABEL[x.level || 'medium'] || ''}</span><span class="sw-snip">${snip(x)}</span>${fit.ok ? '<span class="per-ok">Matches: same points, parts and heat</span>' : `<span class="per-warn">${esc(fit.diffs.join(', '))}</span>`}</span></label>`).join('');
+  const {L, wide} = swapCandsWide(q);
+  if (!L.length) return `<p class="help m-0">No questions match. Try every unit or a different search.</p>`;
+  const snip = x => esc(stripRich(String(x.stem || '').replace(/<br\s*\/?>/gi, ' ')).replace(/\{=?[^}]*\}/g, '…').replace(/\s+/g, ' ').slice(0, 150));
+  return (wide ? `<p class="help m-0">No other ${esc((TYPE_LABEL[q.type] || q.type).toLowerCase())} questions match, so these are every kind.</p>` : '') + L.map(({x, fit}) => `<label class="per-opt"><input type="radio" name="sw-q" value="${esc(x.id)}"><span><b>${esc(x.title || 'Untitled')}</b><span class="help block">${esc(x.topic || 'General')} · ${esc((TYPE_LABEL[x.type] || x.type))} · ${questionPoints(x)} pts · ${LEVEL_LABEL[heatOf(x) || 'medium'] || ''}</span><span class="sw-snip">${snip(x)}</span>${fit.ok ? '<span class="per-ok">Matches: same points, parts and heat</span>' : `<span class="per-warn">${esc(fit.diffs.join(', '))}</span>`}</span></label>`).join('');
 }
 async function swapDialog(id){
   const q = pvQ(id); if (!q) return;
@@ -929,7 +934,7 @@ async function swapDialog(id){
     actions:[{label:'Cancel', value:null}, {label:'Surprise me', value:'random'}, {label:'Swap it in', kind:'primary', run:root => { const c = $('input[name="sw-q"]:checked', root); if (!c){ toast('Pick a question first', 'error'); return false; } return c.value; }}]});
   if (!r) return;
   let nid = r;
-  if (r === 'random'){ const L = swapCands(q); const top = L.filter(o => o.fit.ok); const pool = (top.length ? top : L); if (!pool.length){ toast('No questions match to pick from', 'error'); return; } nid = pool[Math.floor(Math.random() * pool.length)].x.id; }
+  if (r === 'random'){ const L = swapCandsWide(q).L; const top = L.filter(o => o.fit.ok); const pool = (top.length ? top : L); if (!pool.length){ toast('No questions match to pick from', 'error'); return; } nid = pool[Math.floor(Math.random() * pool.length)].x.id; }
   const n = S.bank.find(x => x.id === nid); if (!n) return;
   S.config.selected = (S.config.selected || []).map(x => x === id ? n.id : x);
   [S.config.assign, S.config.ptsQ].forEach(m => { if (m && m[id] != null){ m[n.id] = m[id]; delete m[id]; } });

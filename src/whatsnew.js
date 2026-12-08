@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Swap always shows choices', x:'On the test preview, ⋯ More → Swap… now shows questions of every kind when none of the same kind match the heat you pick, instead of an empty list.'},
   {d:'2026-12-08', t:'Unticked topics stay off new tests', x:'When you make a test, homework, practice page or game and untick a topic (like Inclined planes), questions that touch that topic are left out, even when they are also tagged with a topic you kept.'},
   {d:'2026-12-08', t:'Pick the heat mix for a new test', x:'Make a test → Let EZA Physics pick now has a Heat mix row. Type how many mild, medium and spicy problems you want, like 2, 2 and 1, and the test is built with exactly that mix. It remembers your mix for next time.'},
   {d:'2026-12-08', t:'Answer units fill themselves in', x:'In a calculation part, once the numbers in the formula have SI units, the Units box fills in from the formula: (v2 − v1)/t with m/s and s gives m/s², and m·a gives N. Type your own units and they stay.'},

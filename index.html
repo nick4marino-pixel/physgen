@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-vXnXnh+to9sHasg58RGUiYGv0MOq8Yl/VUFIfby7DqU=' 'sha256-nohc5O9g93WTW/1nXQQzHOaO9Qkn60UsJE7tF/iwR9Y=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-vXnXnh+to9sHasg58RGUiYGv0MOq8Yl/VUFIfby7DqU=' 'sha256-88B/Dn3VPLsRjQ3tCt6UaLKC8eqIMLv3z4UNcUtGBC4=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -17881,7 +17881,7 @@ async function giveTestDialog(){
         <label class="fld"><span class="fld-l">Date given</span><input class="inp" type="date" id="gv-date" value="${esc((e.given || today).slice(0, 10))}"></label></div>
       ${(() => { const g = giveDefaults(), dx = duplexOn();
         const tick = (id, on, t, h) => `<label class="gv-row"><input type="checkbox" class="ss-sw" id="${id}"${on ? ' checked' : ''}><span class="gv-t"><b>${t}</b>${h ? `<span class="help">${h}</span>` : ''}</span></label>`;
-        return `<div class="gv-list">${tick('gv-print', g.print, grp ? `Print every version for ${esc(perNames(Ps))}` : `Print every version (${S.gen.length})`, grp ? 'In bell order. Each page has a code like ' + esc(perCode(Ps[0], {letter:'B'})) + '.' : '')}
+        return `<div class="gv-list">${tick('gv-print', g.print, grp ? `Print every version for ${esc(perNames(Ps))}` : `Print every version (${S.gen.length})`, grp ? 'In bell order. ' + (verLastOn(S.config) ? 'The last page has a small code like ' : 'Each page has a code like ') + esc(perCode(Ps[0], {letter:'B'})) + '.' : '')}
           ${tick('gv-keys', g.keys, 'Answer keys too', 'After the tests')}
           ${tick('gv-dx', dx, 'Double-sided', 'Each version starts on the front of a sheet')}
           ${tick('gv-away', g.away, 'Put it away', 'Takes it off the generator’s tabs. It stays in the library to reprint, grade or open again.')}</div>
@@ -20806,16 +20806,21 @@ function swapCands(q){
   return S.bank.filter(x => x.id !== q.id && !sel.has(x.id) && !x.retired && !(q.family && x.family === q.family) && !onTest.has(twRoot(x))
       && (SWAP.all || (x.topic || 'General') === (q.topic || 'General'))
       && (SWAP.kind !== 'same' || x.type === q.type)
-      && (!SWAP.heat || (x.level || 'medium') === SWAP.heat)
+      && (!SWAP.heat || (heatOf(x) || 'medium') === SWAP.heat)
       && (!t || [x.title, x.stem, x.topic, x.standards].join(' ').toLowerCase().includes(t)))
     .map(x => ({x, fit:typeof perFit === 'function' ? perFit(q, x) : {ok:true, diffs:[]}}))
     .sort((a, b) => a.fit.diffs.length - b.fit.diffs.length || String(a.x.title).localeCompare(String(b.x.title))).slice(0, 150);
 }
+// Only the same kind matches nothing (often with a heat picked): show every kind rather than an empty list
+function swapCandsWide(q){
+  let L = swapCands(q); if (L.length || SWAP.kind !== 'same') return {L, wide:false};
+  SWAP.kind = 'any'; L = swapCands(q); SWAP.kind = 'same'; return {L, wide:L.length > 0};
+}
 function swapListHTML(q){
-  const L = swapCands(q);
-  if (!L.length) return `<p class="help m-0">No questions match. Try another unit, any kind, or a different search.</p>`;
-  const snip = x => esc(stripRich(String(x.stem || '')).replace(/\{=?[^}]*\}/g, '…').replace(/\s+/g, ' ').slice(0, 150));
-  return L.map(({x, fit}) => `<label class="per-opt"><input type="radio" name="sw-q" value="${esc(x.id)}"><span><b>${esc(x.title || 'Untitled')}</b><span class="help block">${esc(x.topic || 'General')} · ${esc((TYPE_LABEL[x.type] || x.type))} · ${questionPoints(x)} pts · ${LEVEL_LABEL[x.level || 'medium'] || ''}</span><span class="sw-snip">${snip(x)}</span>${fit.ok ? '<span class="per-ok">Matches: same points, parts and heat</span>' : `<span class="per-warn">${esc(fit.diffs.join(', '))}</span>`}</span></label>`).join('');
+  const {L, wide} = swapCandsWide(q);
+  if (!L.length) return `<p class="help m-0">No questions match. Try every unit or a different search.</p>`;
+  const snip = x => esc(stripRich(String(x.stem || '').replace(/<br\s*\/?>/gi, ' ')).replace(/\{=?[^}]*\}/g, '…').replace(/\s+/g, ' ').slice(0, 150));
+  return (wide ? `<p class="help m-0">No other ${esc((TYPE_LABEL[q.type] || q.type).toLowerCase())} questions match, so these are every kind.</p>` : '') + L.map(({x, fit}) => `<label class="per-opt"><input type="radio" name="sw-q" value="${esc(x.id)}"><span><b>${esc(x.title || 'Untitled')}</b><span class="help block">${esc(x.topic || 'General')} · ${esc((TYPE_LABEL[x.type] || x.type))} · ${questionPoints(x)} pts · ${LEVEL_LABEL[heatOf(x) || 'medium'] || ''}</span><span class="sw-snip">${snip(x)}</span>${fit.ok ? '<span class="per-ok">Matches: same points, parts and heat</span>' : `<span class="per-warn">${esc(fit.diffs.join(', '))}</span>`}</span></label>`).join('');
 }
 async function swapDialog(id){
   const q = pvQ(id); if (!q) return;
@@ -20836,7 +20841,7 @@ async function swapDialog(id){
     actions:[{label:'Cancel', value:null}, {label:'Surprise me', value:'random'}, {label:'Swap it in', kind:'primary', run:root => { const c = $('input[name="sw-q"]:checked', root); if (!c){ toast('Pick a question first', 'error'); return false; } return c.value; }}]});
   if (!r) return;
   let nid = r;
-  if (r === 'random'){ const L = swapCands(q); const top = L.filter(o => o.fit.ok); const pool = (top.length ? top : L); if (!pool.length){ toast('No questions match to pick from', 'error'); return; } nid = pool[Math.floor(Math.random() * pool.length)].x.id; }
+  if (r === 'random'){ const L = swapCandsWide(q).L; const top = L.filter(o => o.fit.ok); const pool = (top.length ? top : L); if (!pool.length){ toast('No questions match to pick from', 'error'); return; } nid = pool[Math.floor(Math.random() * pool.length)].x.id; }
   const n = S.bank.find(x => x.id === nid); if (!n) return;
   S.config.selected = (S.config.selected || []).map(x => x === id ? n.id : x);
   [S.config.assign, S.config.ptsQ].forEach(m => { if (m && m[id] != null){ m[n.id] = m[id]; delete m[id]; } });
@@ -33072,6 +33077,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Swap always shows choices', x:'On the test preview, ⋯ More → Swap… now shows questions of every kind when none of the same kind match the heat you pick, instead of an empty list.'},
   {d:'2026-12-08', t:'Unticked topics stay off new tests', x:'When you make a test, homework, practice page or game and untick a topic (like Inclined planes), questions that touch that topic are left out, even when they are also tagged with a topic you kept.'},
   {d:'2026-12-08', t:'Pick the heat mix for a new test', x:'Make a test → Let EZA Physics pick now has a Heat mix row. Type how many mild, medium and spicy problems you want, like 2, 2 and 1, and the test is built with exactly that mix. It remembers your mix for next time.'},
   {d:'2026-12-08', t:'Answer units fill themselves in', x:'In a calculation part, once the numbers in the formula have SI units, the Units box fills in from the formula: (v2 − v1)/t with m/s and s gives m/s², and m·a gives N. Type your own units and they stay.'},
@@ -40984,7 +40990,7 @@ async function perBuildDialog(opts){
             <label class="tog"><input type="checkbox" id="pb-sheets"${o.sheets ? ' checked' : ''}><span>Bubble answer sheets</span></label>
             <label class="fld m-0"><span class="help">Makeup copies for each course</span><select class="inp" id="pb-mu" style="width:auto">${[0, 1, 2, 3].map(n => `<option value="${n}"${+o.makeups === n ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
             <label class="tog"><input type="checkbox" id="pb-duplex"${S.ui.duplex !== false ? ' checked' : ''}><span>Double-sided <span class="help">Each test and cover starts on the front of a sheet</span></span></label>
-            <span class="help">Every page carries a code like ${esc(perSlug(Ps[0].p))}-B, so you always know which key to use.</span></fieldset>
+            <span class="help">${verLastOn(c) ? `The last page has a small code like ${esc(perSlug(Ps[0].p))}-B at the bottom left` : `Every page carries a code like ${esc(perSlug(Ps[0].p))}-B`}, so you always know which key to use.</span></fieldset>
         </div></div></div>`,
     onOpen:root => { root.addEventListener('click', e => { const b = e.target.closest('[data-all]'); if (b) $$('.pb-v', root).forEach(x => { x.value = b.dataset.all; }); }); },
     actions:[{label:'Cancel', value:null}, {label:'Build and check', value:'check'}, {label:'Build and print', kind:'primary', value:'print'}].map(a => a.value ? Object.assign(a, {run:root => ({go:a.value,

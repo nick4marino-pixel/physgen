@@ -3205,7 +3205,7 @@ async function giveTestDialog(){
         <label class="fld"><span class="fld-l">Date given</span><input class="inp" type="date" id="gv-date" value="${esc((e.given || today).slice(0, 10))}"></label></div>
       ${(() => { const g = giveDefaults(), dx = duplexOn();
         const tick = (id, on, t, h) => `<label class="gv-row"><input type="checkbox" class="ss-sw" id="${id}"${on ? ' checked' : ''}><span class="gv-t"><b>${t}</b>${h ? `<span class="help">${h}</span>` : ''}</span></label>`;
-        return `<div class="gv-list">${tick('gv-print', g.print, grp ? `Print every version for ${esc(perNames(Ps))}` : `Print every version (${S.gen.length})`, grp ? 'In bell order. Each page has a code like ' + esc(perCode(Ps[0], {letter:'B'})) + '.' : '')}
+        return `<div class="gv-list">${tick('gv-print', g.print, grp ? `Print every version for ${esc(perNames(Ps))}` : `Print every version (${S.gen.length})`, grp ? 'In bell order. ' + (verLastOn(S.config) ? 'The last page has a small code like ' : 'Each page has a code like ') + esc(perCode(Ps[0], {letter:'B'})) + '.' : '')}
           ${tick('gv-keys', g.keys, 'Answer keys too', 'After the tests')}
           ${tick('gv-dx', dx, 'Double-sided', 'Each version starts on the front of a sheet')}
           ${tick('gv-away', g.away, 'Put it away', 'Takes it off the generator’s tabs. It stays in the library to reprint, grade or open again.')}</div>
