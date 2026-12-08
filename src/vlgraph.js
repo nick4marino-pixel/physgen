@@ -14,6 +14,7 @@ function vgUnitDiv(yu, xu){ if (!xu) return yu; if (yu === xu) return 'no unit';
 function vgUnitMul(yu, xu){ const m = {'m/s|s':'m', 'm/s²|s':'m/s', 'px/s|s':'px', 'px/s²|s':'px/s', 'm|s':'m·s', 'px|s':'px·s'}; return m[yu + '|' + xu] || `${yu}·${xu}`; }
 // least squares: 'lin' y = Ax + B, 'prop' y = Ax, 'quad' y = Ax² + Bx + C
 function vgFit(X, Y, type){
+  if (type === 'sin') return vgFitSin(X, Y);
   const n = X.length; if (n < (type === 'quad' ? 3 : type === 'lin' ? 2 : 1)) return null;
   let c;
   if (type === 'prop'){ let sxy = 0, sxx = 0; for (let i = 0; i < n; i++){ sxy += X[i] * Y[i]; sxx += X[i] * X[i]; } if (!sxx) return null; c = [sxy / sxx]; }
@@ -29,6 +30,27 @@ function vgFit(X, Y, type){
   const my = Y.reduce((a, b) => a + b, 0) / n; let ssr = 0, sst = 0; for (let i = 0; i < n; i++){ ssr += (Y[i] - f(X[i])) ** 2; sst += (Y[i] - my) ** 2; }
   return {type, c, f, r2:sst ? 1 - ssr / sst : 1, rmse:Math.sqrt(ssr / n), n};
 }
+// a sine wave, for springs and pendulums: y = A·sin(2πx/T + φ) + C. For one period T this is a straight least-squares problem
+// (y = a·sin ωx + b·cos ωx + C), so every period from two point-gaps to twice the time span is tried and the best one is
+// narrowed down (golden-section search). No AI: classical fitting. c = [A, T, φ, C]; se from the 4×4 Jacobian at the answer.
+function vgFitSin(X, Y){
+  const n = X.length; if (n < 5) return null; const x0 = Math.min(...X), span = Math.max(...X) - x0; if (!(span > 0)) return null;
+  const gaps = X.slice(1).map((x, i) => Math.abs(x - X[i])).filter(g => g > 0).sort((a, b) => a - b), gap = gaps[Math.floor(gaps.length / 2)] || span / n;
+  const lin = w => { const M = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]; for (let i = 0; i < n; i++){ const t = X[i] - x0, r = [Math.sin(w * t), Math.cos(w * t), 1]; for (let a = 0; a < 3; a++){ for (let b = 0; b < 3; b++) M[a][b] += r[a] * r[b]; M[a][3] += r[a] * Y[i]; } }
+    for (let r = 0; r < 3; r++){ let p = r; for (let q = r + 1; q < 3; q++) if (Math.abs(M[q][r]) > Math.abs(M[p][r])) p = q; [M[r], M[p]] = [M[p], M[r]]; if (Math.abs(M[r][r]) < 1e-12) return null; for (let q = 0; q < 3; q++) if (q !== r){ const f = M[q][r] / M[r][r]; for (let k = r; k < 4; k++) M[q][k] -= f * M[r][k]; } }
+    const c = M.map((row, r) => row[3] / row[r]); let ss = 0; for (let i = 0; i < n; i++){ const t = X[i] - x0; ss += (Y[i] - c[0] * Math.sin(w * t) - c[1] * Math.cos(w * t) - c[2]) ** 2; } return {c, ss}; };
+  const T0 = 2.5 * gap, T1 = 2 * span, N = 500; let best = null;
+  for (let k = 0; k <= N; k++){ const T = T0 * Math.pow(T1 / T0, k / N), L = lin(2 * Math.PI / T); if (L && (!best || L.ss < best.ss)) best = {T, ss:L.ss}; }
+  if (!best) return null; let lo = best.T * Math.pow(T1 / T0, -1 / N), hi = best.T * Math.pow(T1 / T0, 1 / N); const g = (Math.sqrt(5) - 1) / 2, ssT = T => { const L = lin(2 * Math.PI / T); return L ? L.ss : Infinity; };
+  for (let it = 0; it < 60; it++){ const a = hi - g * (hi - lo), b = lo + g * (hi - lo); if (ssT(a) < ssT(b)) hi = b; else lo = a; }
+  const T = (lo + hi) / 2, w = 2 * Math.PI / T, L = lin(w); if (!L) return null; const [sa, cb, C] = L.c, A = Math.hypot(sa, cb), ph = Math.atan2(cb, sa) - w * x0;
+  const f = x => A * Math.sin(w * x + ph) + C, my = Y.reduce((a, b) => a + b, 0) / n; let sst = 0; Y.forEach(v => { sst += (v - my) ** 2; });
+  // give-or-take: s² (JᵀJ)⁻¹ with J the change of y with each of A, T, φ, C
+  const P = [A, T, ph, C], fp = (q, x) => q[0] * Math.sin(2 * Math.PI / q[1] * x + q[2]) + q[3], J = X.map(x => P.map((v, j) => { const h = Math.max(Math.abs(v), 1e-3) * 1e-6, q = P.slice(); q[j] += h; return (fp(q, x) - fp(P, x)) / h; }));
+  const M = P.map((_, a) => P.map((_, b) => J.reduce((s, r) => s + r[a] * r[b], 0))), s2 = L.ss / Math.max(1, n - 4);
+  const se = P.map((_, c) => { const Q = M.map((r, i) => [...r, i === c ? 1 : 0]); for (let q = 0; q < 4; q++){ let p = q; for (let i = q + 1; i < 4; i++) if (Math.abs(Q[i][q]) > Math.abs(Q[p][q])) p = i; [Q[q], Q[p]] = [Q[p], Q[q]]; if (Math.abs(Q[q][q]) < 1e-300) return NaN; for (let i = 0; i < 4; i++) if (i !== q){ const k = Q[i][q] / Q[q][q]; for (let j = q; j <= 4; j++) Q[i][j] -= k * Q[q][j]; } } const v = Q[c][4] / Q[c][c] * s2; return v >= 0 ? Math.sqrt(v) : NaN; });
+  return {type:'sin', c:[A, T, ph, C], f, r2:sst ? 1 - L.ss / sst : 1, rmse:Math.sqrt(L.ss / n), n, se0:se, cycles:span / T};
+}
 // a fit that leaves out marks far from the rest (one bad click shouldn't move the answer): fit, then drop the points that miss
 // the fit by more than 5 times the typical miss (from the median, so bad points can't hide themselves), at most 1 in 10, and fit again.
 function vgFitR(X, Y, type){ let F = vgFit(X, Y, type); if (!F || X.length < 8) return F && Object.assign(F, {out:[]});
@@ -38,7 +60,7 @@ function vgFitR(X, Y, type){ let F = vgFit(X, Y, type); if (!F || X.length < 8) 
     if (!bad.length) break; bad.forEach(q => out.push(q[0])); keep = keep.filter(i => !out.includes(i)); const G = vgFit(keep.map(i => X[i]), keep.map(i => Y[i]), type); if (!G) break; F = G; }
   F.out = out.sort((a, b) => a - b); return F; }
 // the give-or-take on each number of a fit (one standard error, from the scatter of the dots about it): s² (XᵀX)⁻¹
-function vgSE(X, F){ const k = F.c.length, n = X.length; if (n <= k) return F.c.map(() => NaN); const row = x => F.type === 'quad' ? [x * x, x, 1] : F.type === 'lin' ? [x, 1] : [x];
+function vgSE(X, F){ if (F.se0) return F.se0; const k = F.c.length, n = X.length; if (n <= k) return F.c.map(() => NaN); const row = x => F.type === 'quad' ? [x * x, x, 1] : F.type === 'lin' ? [x, 1] : [x];
   const mx = X.reduce((a, b) => a + b, 0) / n, M = Array.from({length:k}, () => new Array(k).fill(0)); X.forEach(x => { const r = row(x); for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) M[a][b] += r[a] * r[b]; });
   const inv = M.map((_, c) => { const A = M.map((r, i) => [...r, i === c ? 1 : 0]); for (let q = 0; q < k; q++){ let p = q; for (let i = q + 1; i < k; i++) if (Math.abs(A[i][q]) > Math.abs(A[p][q])) p = i; [A[q], A[p]] = [A[p], A[q]]; if (Math.abs(A[q][q]) < 1e-300) return null; for (let i = 0; i < k; i++) if (i !== q){ const f = A[i][q] / A[q][q]; for (let j = q; j <= k; j++) A[i][j] -= f * A[q][j]; } } return A[c][k] / A[c][c]; });
   const s2 = F.rmse * F.rmse * n / (n - k); void mx; return inv.map(v => v == null || v < 0 ? NaN : Math.sqrt(v * s2)); }
@@ -237,7 +259,7 @@ class VLGraph {
     if (hitL.length){ c.font = this.font(500, fs - 2); c.textAlign = 'left'; c.textBaseline = 'top'; c.lineJoin = 'round'; hitL.forEach(([lb, x]) => { c.strokeStyle = C.bg; c.lineWidth = 3; c.strokeText(lb, x, L.t + 2); c.fillStyle = C.mut; c.fillText(lb, x, L.t + 2); }); c.font = F(400); }
     // fit: to the range the student dragged across, or else to each piece of the data on its own (a bounce splits the data)
     let nb = 1;
-    if (this.tool === 'fit' && A){ const ft = this.fitType === 'auto' ? S.fitAuto || 'lin' : this.fitType, need = (ft === 'quad' ? 3 : ft === 'lin' ? 2 : 1) + (this.sel ? 0 : 1);
+    if (this.tool === 'fit' && A){ const ft = this.fitType === 'auto' ? S.fitAuto || 'lin' : this.fitType, need = (ft === 'sin' ? 5 : ft === 'quad' ? 3 : ft === 'lin' ? 2 : 1) + (this.sel ? 0 : 1);
       const ok = A.xs.map((x, i) => i).filter(i => isFinite(A.ys[i]) && (!this.sel || (A.xs[i] >= this.sel.a && A.xs[i] <= this.sel.b))), groups = [];
       if (this.sel || !A.pc) groups.push({ix:ok, name:''}); else { const m = new Map(); ok.forEach(i => { const k = A.pc[i]; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); m.forEach((ix, k) => groups.push({ix, name:(A.parts && A.parts[k]) || ''})); }
       if (groups.length === 1) groups[0].name = '';
@@ -291,17 +313,18 @@ class VLGraph {
   // "v_x = 1.20 m/s" for a line on a position graph. The equation, what each number in it means, and r² go under "Details".
   fitText(fits, S, A){ const xu = S.xu, yu = S.yu, x = S.xl, y = S.yl, k = S.key || '', isT = x === 't', ax = /x$/.test(k) ? 'x' : /y$/.test(k) ? 'y' : '';
     const u1 = vgUnitDiv(yu, xu), u2 = yu === xu ? `1/${xu}` : vgUnitDiv(u1, xu), term = (v, s) => (v < 0 ? ` ${VG_MINUS} ` : ' + ') + vgSig(Math.abs(v)) + s;
-    const main = F => isT && ax && F.type === 'quad' && /^(x|y)$/.test(k) ? {sym:`a_${ax}`, v:2 * F.c[0], u:u2, what:'acc'} : isT && ax && F.type !== 'quad' && /^v(x|y)$/.test(k) ? {sym:`a_${ax}`, v:F.c[0], u:u1, what:'acc'} : isT && ax && F.type !== 'quad' && /^(x|y)$/.test(k) ? {sym:`v_${ax}`, v:F.c[0], u:u1, what:'vel'} : null;
+    const main = F => F.type === 'sin' ? null : isT && ax && F.type === 'quad' && /^(x|y)$/.test(k) ? {sym:`a_${ax}`, v:2 * F.c[0], u:u2, what:'acc'} : isT && ax && F.type !== 'quad' && /^v(x|y)$/.test(k) ? {sym:`a_${ax}`, v:F.c[0], u:u1, what:'acc'} : isT && ax && F.type !== 'quad' && /^(x|y)$/.test(k) ? {sym:`v_${ax}`, v:F.c[0], u:u1, what:'vel'} : null;
     // ± only where the dots are independent (position): on velocity graphs neighbors share marks, so a ± from their scatter misleads
     const pm = F => { const M = main(F); if (!M || !/^(x|y)$/.test(k) || !F.se) return ''; const e = F.type === 'quad' ? 2 * F.se[0] : F.se[0]; return isFinite(e) && e >= 1e-3 ? ` ± ${vgSig(e, 1)}` : ''; };
-    const lead = F => { const M = main(F); if (M) return `${M.sym} = ${vgSig(M.v)}${pm(F)} ${M.u}`; if (F.type !== 'quad' && S.slopeName) return `${S.slopeName} = ${vgSig(F.c[0])} ${u1}`; return eqOf(F); };
-    const eqOf = F => F.type === 'prop' ? `${y} = ${vgSig(F.c[0])}${x}` : F.type === 'lin' ? `${y} = ${vgSig(F.c[0])}${x}${term(F.c[1], '')}` : `${y} = ${vgSig(F.c[0])}${x}²${term(F.c[1], x)}${term(F.c[2], '')}`;
+    const lead = F => { if (F.type === 'sin'){ const e = F.se[1], d = /^(x|y)$/.test(k) && isFinite(e) && e >= 1e-4 ? Math.min(4, Math.max(0, -Math.floor(Math.log10(e)))) : -1; return `Period T = ${d < 0 ? vgSig(F.c[1], 3) : `${F.c[1].toFixed(d)} ± ${Math.max(e, Math.pow(10, -d)).toFixed(d)}`} ${xu}`; } const M = main(F); if (M) return `${M.sym} = ${vgSig(M.v)}${pm(F)} ${M.u}`; if (F.type !== 'quad' && S.slopeName) return `${S.slopeName} = ${vgSig(F.c[0])} ${u1}`; return eqOf(F); };
+    const eqOf = F => F.type === 'sin' ? `${y} = ${vgSig(F.c[0])} sin(2π${x}/${vgSig(F.c[1], 3)}${term(F.c[2], '')})${term(F.c[3], '')}` : F.type === 'prop' ? `${y} = ${vgSig(F.c[0])}${x}` : F.type === 'lin' ? `${y} = ${vgSig(F.c[0])}${x}${term(F.c[1], '')}` : `${y} = ${vgSig(F.c[0])}${x}²${term(F.c[1], x)}${term(F.c[2], '')}`;
     const at0 = isT ? ' at t = 0' : ` at ${x} = 0`;
-    const co = F => F.type === 'quad' ? [`${vgSig(F.c[0])} ${u2}: the ${x}² number${isT && main(F) ? ', half the acceleration' : ''}`, `${vgSig(F.c[1])} ${u1}: the slope${at0}${isT && main(F) ? ' (the velocity then)' : ''}`, `${vgSig(F.c[2])} ${yu}: the value${at0}`]
+    const co = F => F.type === 'sin' ? [`period ${vgSig(F.c[1], 3)} ${xu}: the time for one full swing`, `amplitude ${vgSig(F.c[0])} ${yu}: how far it goes from the middle`, `middle ${vgSig(F.c[3])} ${yu}`, `frequency ${vgSig(1 / F.c[1], 3)} ${xu === 's' ? 'Hz' : `1/${xu}`}: swings each ${xu === 's' ? 'second' : xu}`] : F.type === 'quad' ? [`${vgSig(F.c[0])} ${u2}: the ${x}² number${isT && main(F) ? ', half the acceleration' : ''}`, `${vgSig(F.c[1])} ${u1}: the slope${at0}${isT && main(F) ? ' (the velocity then)' : ''}`, `${vgSig(F.c[2])} ${yu}: the value${at0}`]
       : F.type === 'lin' ? [`slope ${vgSig(F.c[0])} ${u1}${S.slopeName && isT ? ` = ${S.slopeName}` : ''}`, `${vgSig(F.c[1])} ${yu}: the value${at0}`] : [`slope ${vgSig(F.c[0])} ${u1}${S.slopeName && isT ? ` = ${S.slopeName}` : ''}`];
     const M0 = main(fits[0].F), m = /^m/.test(yu);
     // what the sign means, and how it compares with free fall
     const note = M0 ? (ax === 'y' ? `Negative means downward.${M0.what === 'acc' && m ? ' Falling freely: −9.8 m/s².' : ''}` : 'Negative means to the left.') + (M0.what === 'acc' && /^v/.test(k) ? ` For the most exact number, fit a curve on the ${ax} graph: its dots scatter less.` : '') : '';
+    const sw = fits.find(q => q.F.type === 'sin'), swN = sw ? (sw.F.cycles < 1 ? `Less than one full swing is marked, so the period is a rough guess: mark more of the motion.` : `Amplitude ${vgSig(sw.F.c[0], 2)} ${yu}, ${vgSig(sw.F.cycles, 2)} swings marked.`) : '';
     const nOut = fits.reduce((a, q) => a + q.F.out.length, 0), outH = nOut ? `<span class="vg-warn">Left out ${nOut} point${nOut > 1 ? 's' : ''} far from the rest (orange ring).</span><button type="button" class="vg-btn" data-vg="all">Use every point</button>` : this.keepAll ? '<button type="button" class="vg-btn" data-vg="all">Leave out points far from the rest</button>' : '';
     const nm = q => q.name ? `${q.name}: ` : '';
     // a fall: what its own marks say about any difference from 9.8 (the page works it out; see vlWhy)
@@ -309,7 +332,7 @@ class VLGraph {
     const why = A && A.why && Mb && Mb.what === 'acc' && ax === 'y' ? A.why(this.sel ? this.sel.a : Math.min(...qt), this.sel ? this.sel.b : Math.max(...qt), Mb.v) : '';
     const lines = fits.map(q => nm(q) + lead(q.F)), cross = this.sel && A && A.hits && A.hits.some(t => t > this.sel.a && t < this.sel.b);
     const det = fits.map(q => `<div class="vg-r2">${q.name ? `<b class="vg-pn">${q.name}</b>` : ''}<span class="vg-chip">${vgH(eqOf(q.F))}</span>${co(q.F).map(t => `<span class="vg-chip vg-co">${vgH(t)}</span>`).join('')}<span class="vg-chip" title="How close the dots are to the fit: 1 means every dot is on it">r² = ${q.F.r2.toFixed(4)}</span><span class="vg-sm">${q.F.n} points${this.sel ? ' in the range' : ''}${q.F.out.length ? `, ${q.F.out.length} left out` : ''}</span></div>`).join('');
-    const html = lines.map(t => `<div class="vg-r1">${vgH(t)}</div>`).join('') + `<div class="vg-r2">${cross ? `<span class="vg-warn">This range crosses a ${(A.hitW && A.hitW[0]) || 'bounce'}, so the fit mixes two motions. Drag over one side of it.</span>` : ''}${outH}${note ? `<span class="vg-sm">${note}</span>` : ''}<details class="vg-det" data-k="det"><summary>Details</summary><div class="vg-dp">${det}<p class="vg-sm">r² tells how close the dots are to the fit: 1 means every dot is on it. The ± is the give-or-take from how much the dots scatter about the fit (one standard error).</p></div></details>${why}</div>`.replace(/<details class="vg-det" data-k="(\w+)"/g, (m, k) => this.detOpen[k] ? m + ' open' : m);
+    const html = lines.map(t => `<div class="vg-r1">${vgH(t)}</div>`).join('') + `<div class="vg-r2">${cross ? `<span class="vg-warn">This range crosses a ${(A.hitW && A.hitW[0]) || 'bounce'}, so the fit mixes two motions. Drag over one side of it.</span>` : ''}${outH}${note ? `<span class="vg-sm">${note}</span>` : ''}${swN ? `<span class="vg-sm">${swN}</span>` : ''}<details class="vg-det" data-k="det"><summary>Details</summary><div class="vg-dp">${det}<p class="vg-sm">r² tells how close the dots are to the fit: 1 means every dot is on it. The ± is the give-or-take from how much the dots scatter about the fit (one standard error).</p></div></details>${why}</div>`.replace(/<details class="vg-det" data-k="(\w+)"/g, (m, k) => this.detOpen[k] ? m + ' open' : m);
     return {card:lines, nb:lines.length, html}; }
   alpha(col, a){ const m = /^#([0-9a-f]{6})$/i.exec(col); if (!m) return col; const n = parseInt(m[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
   // a picture of the graph, with its title on top

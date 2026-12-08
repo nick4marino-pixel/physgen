@@ -853,7 +853,7 @@ function vlTotals(G, D, opt, lab, kind){
 const VL_TOOLS = [['examine', 'Examine', 'Read one dot', 'Where was it, and when? Point at a dot to read it and see that moment in the video.'],
   ['slope', 'Slope', 'How steep the graph is at one moment', 'How fast is it changing right now? Slope of position = velocity; slope of velocity = acceleration.'],
   ['area', 'Area', 'The area under the graph over a stretch', 'How much did it change over a stretch? Drag across a graph. Area under velocity = how far it moved.'],
-  ['fit', 'Fit', 'A line or curve through the dots', 'One number for a steady velocity or acceleration.'],
+  ['fit', 'Fit', 'A line or curve through the dots', 'One number for a steady velocity or acceleration, or the time for one swing.'],
   ['model', 'Model', 'Predict the motion and compare', 'Can you predict it? Type a start and an acceleration, then match the dots.']];
 const VL_MAX = {x:['x', 0], vx:['x', 1], ax:['x', 2], y:['y', 0], vy:['y', 1], ay:['y', 2]};
 function vlModelStart(ax, D){ const d = D[Math.min(VL.cur, D.length - 1)]; if (!d || !d.fr.length) return {p0:0, v0:0, a:0, t0:0};
@@ -880,7 +880,7 @@ function vlGraphs(){
   bar.hidden = n < 2; // the tools wait until there is something to use them on
   // under the tools: the question the picked tool answers, so a student knows which one to reach for
   const fb = vlQ('#vl-fbar'), tq = VL_TOOLS.find(q => q[0] === tool) || VL_TOOLS[0], ask = `<span class="vl-tq"><b>${tq[1]}:</b> ${tq[3]}</span>`; fb.hidden = n < 2;
-  fb.innerHTML = tool === 'model' ? ask + vlModelBar(D) : tool === 'fit' ? `${ask}<div class="vl-seg" role="group" aria-label="Fit type">${[['auto', 'Best fit', 'A curve (quadratic) for position, a line for velocity and the rest'], ['lin', 'Line', 'A straight line'], ['quad', 'Curve', 'A quadratic curve, y = At² + Bt + C'], ['prop', 'Line through 0', 'A straight line through the origin']].map(([k, l, t]) => `<button type="button" data-vl="fitt" data-k="${k}" aria-pressed="${fitT === k}" title="${t}">${l}</button>`).join('')}</div><span class="vl-sm">Drag across a graph to fit part of it.</span>` : ask;
+  fb.innerHTML = tool === 'model' ? ask + vlModelBar(D) : tool === 'fit' ? `${ask}<div class="vl-seg" role="group" aria-label="Fit type">${[['auto', 'Best fit', 'A curve (quadratic) for position, a line for velocity and the rest'], ['lin', 'Line', 'A straight line'], ['quad', 'Curve', 'A quadratic curve, y = At² + Bt + C'], ['prop', 'Line through 0', 'A straight line through the origin'], ['sin', 'Wave', 'A sine wave, for springs and pendulums: gives the time for one swing (the period)']].map(([k, l, t]) => `<button type="button" data-vl="fitt" data-k="${k}" aria-pressed="${fitT === k}" title="${t}">${l}</button>`).join('')}</div><span class="vl-sm">Drag across a graph to fit part of it.</span>` : ask;
   // keep one VLGraph per slot so zoom and picks survive updates
   while (VL.graphs.length > VL.gn){ const g = VL.graphs.pop(); g.destroy(); g.slot.remove(); }
   while (VL.graphs.length < VL.gn){ const i = VL.graphs.length, slot = document.createElement('div'); slot.className = 'vl-gslot';
