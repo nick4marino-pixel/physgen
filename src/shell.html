@@ -4336,6 +4336,39 @@ html.dk .chip[class*=" t-"],html.dk .pk-type[class*=" t-"]{background:#2c2c2e!im
 .tp-more{border:0;background:none;color:#6e6e73;font-size:12.5px;padding:3px 6px;min-height:28px;cursor:pointer;border-radius:99px}.tp-more:hover,.tp-more:focus-visible{background:#f2f3f6;color:var(--ink,#1d1d1f)}
 .tp-rest{display:none}
 html.dk .tp-add{background:transparent!important;border-color:#48484a!important;color:#e5e5ea!important}html.dk .tp-add:hover,html.dk .tp-more:hover{background:#2c2c2e!important}
+/* Student site → assigned set editor (Dec 2026): Settings-style label column, one line per topic, Choose opens single questions, no inner scroll */
+.ss2 .ss-aed,.ss-aed{display:grid;gap:0;border:1px solid var(--line);border-radius:14px;padding:0;background:var(--panel,#fff);box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.ssa-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:14px 18px 12px;border-bottom:1px solid var(--line)}.ssa-head b{font-size:15px;font-weight:650}
+.ssa-pk{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ssa-row{display:grid;grid-template-columns:112px minmax(0,1fr);gap:6px 16px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.ssa-l{font-size:13.5px;font-weight:600;padding-top:7px}.ssa-l label{cursor:pointer}
+.ssa-c{display:grid;gap:8px;min-width:0;align-content:start}
+.ssa-c>.help{font-size:12.5px}
+@container (max-width:560px){.ssa-row{grid-template-columns:1fr}.ssa-l{padding-top:0}}
+.ss2 .ss-aed .ss-tree,.ss-aed .ss-tree{max-height:none;overflow:visible;padding:0;gap:6px}
+.ssa-u{border:1px solid var(--line);border-radius:10px;background:var(--panel,#fff)}
+.ssa-u>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:9px 12px;cursor:pointer;border-radius:10px;font-size:14px}.ssa-u>summary::-webkit-details-marker{display:none}
+.ssa-u>summary:hover{background:rgba(118,118,128,.06)}.ssa-u>summary:focus-visible{outline:2px solid var(--brand,#0071e3);outline-offset:-2px}
+.ssa-u>summary .ss-chev,.ssa-qb .ss-chev{flex:none;color:var(--muted);transition:transform .15s}.ssa-u[open]>summary .ss-chev{transform:rotate(90deg)}
+.ssa-u>summary b{font-weight:600;flex:1;min-width:0}
+.ssa-un{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.ssa-u .ss-ts{display:grid;gap:0;padding:0 6px 6px 30px}
+.ssa-t{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:0 10px;padding:1px 0;border-top:1px solid rgba(118,118,128,.12)}.ssa-t:first-child{border-top:0}
+.ssa-t>.tog{min-height:34px;font-size:13.5px}
+.ssa-tn{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:3.5em;text-align:right}
+.ssa-qb{display:inline-flex;align-items:center;gap:2px;border:0;background:none;border-radius:99px;padding:4px 6px 4px 10px;font:500 12.5px Inter,system-ui,sans-serif;color:var(--muted);cursor:pointer;min-height:28px}
+.ssa-qb:hover,.ssa-qb[aria-expanded=true]{background:rgba(118,118,128,.1);color:var(--ink,#1d1d1f)}.ssa-qb[aria-expanded=true] .ss-chev{transform:rotate(90deg)}
+.ssa-qb:focus-visible{outline:2px solid var(--brand,#0071e3);outline-offset:1px}
+.ssa-t>.ssa-ql{grid-column:1/-1;display:grid;gap:0;margin:0 0 8px 26px;padding:4px 10px;background:rgba(118,118,128,.06);border-radius:8px}.ssa-t>.ssa-ql[hidden]{display:none}
+.ssa-ql .tog{min-height:30px;font-size:13px}
+.ss-aed .ss-more>summary{margin-top:4px}
+.ssa-ps{display:grid;gap:6px;justify-items:start}
+.ss-aed .ss-more>summary{list-style:none;display:inline-flex;align-items:center;gap:6px;padding:6px 4px;cursor:pointer}.ss-aed .ss-more>summary::-webkit-details-marker{display:none}.ss-aed .ss-more>summary::before{content:'›';font-size:16px;line-height:1;transition:transform .15s}.ss-aed .ss-more[open]>summary::before{transform:rotate(90deg)}.ss-aed .ss-more{display:grid;gap:6px}
+.ssa-p{display:flex;align-items:center;gap:8px}.ssa-p .tog{min-width:86px}.ssa-p .inp{width:auto;min-height:32px;padding:2px 8px;font-size:13px}
+.ssa-foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px}
+#ssa-err:empty{display:none}#ssa-err{padding:10px 18px 0}
+html.dk .ss-aed,html.dk .ssa-u{background:#1c1c1e}
+.ss2 .ss-a{border-radius:12px;padding:12px 14px;flex-wrap:nowrap;align-items:flex-start;background:var(--panel,#fff)}.ss2 .ss-a>.grid{gap:2px}.ss2 .ss-a>.flex{flex:none}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){try{if(location.origin==="https://nick4marino-pixel.github.io"&&!location.hash&&!/[?&]stay\b/.test(location.search)&&localStorage.getItem("pg-moved-to"))location.replace("https://website.eza-physics.workers.dev/physgen/"+location.search)}catch(e){}})();</script>
