@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Lesson plans stay put on two computers', x:'When EZA Physics is open in two tabs, or on two signed-in computers, lesson plans now combine day by day, so a day planned on one never replaces days planned on the other. To get back days you lost, open Lesson plans → Tools → Bring back plans…, pick a restore point and tick the days.'},
   {d:'2026-12-08', t:'Fewest students at a table', x:'In Seating charts → Rules → Chart options, pick Fewest students at a table so no one sits alone or in a tiny group. A table may stay empty, and How this chart does says if a table falls short.'},
   {d:'2026-12-08', t:'Delete key in seating charts', x:'In Seating charts → Edit room, click a table or part of the room and press Delete to remove it. On a chart, click a student and press Delete to take them off their seat. Ctrl+Z undoes either one.'},
   {d:'2026-12-08', t:'Edit a unit’s topics from your lesson plans', x:'In Lesson plans, open a day’s Topic menu and choose Edit topic list… to rename, reorder (drag), delete or add the unit’s topics right there. A rename reaches every question, lesson plan day and student page with that topic. Deleting a topic that’s in use asks first.'},

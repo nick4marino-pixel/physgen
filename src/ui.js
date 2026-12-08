@@ -2333,9 +2333,11 @@ const STAMP = 'physgen.v3.stamp';
 const TABS = {id:Math.random().toString(36).slice(2), ch:null, inbox:{}, out:{}, n:0, seen:0, redraw:0, t:0};
 const TAB_KEYS = {}; BIG_KEYS.forEach(k => { TAB_KEYS[LS[k]] = k; }); TAB_KEYS[LS.meta] = 'meta';
 function tabsOut(k, str){ if (TAB_KEYS[k]) TABS.out[k] = str; }
+// Lesson plans, practice pages, seating charts and other settings live in S.meta, so a save that changed only S.meta
+// must reach the other tabs too, or their next save writes the older copy back over it.
 function tabsSend(){
   const out = TABS.out; TABS.out = {};
-  if (!Object.keys(out).some(k => TAB_KEYS[k] !== 'meta')) return;
+  if (!Object.keys(out).length) return;
   const at = Date.now(); store(STAMP, {id:TABS.id, at});
   if (TABS.ch) try { TABS.ch.postMessage({t:'saved', id:TABS.id, at, data:out}); } catch {}
 }
@@ -2346,14 +2348,40 @@ function tabsInit(){
     if (document.visibilityState === 'visible'){ clearTimeout(TABS.t); TABS.t = setTimeout(() => tabsPull(false), 500); } }; } } catch { TABS.ch = null; }
   document.addEventListener('visibilitychange', tabsFocus); window.addEventListener('focus', tabsFocus);
 }
+/* Three-way merge of S.meta: base is what this tab last saved or took in, mine is this tab now, theirs is what another tab
+   (or computer) saved. Each side's changes are kept; settings are combined key by key, and lesson plans day by day
+   (META_LEAF), so two tabs editing different days both keep their work. When both changed the same thing, mine wins
+   (it is on this screen and is saved right after), except that something is never dropped for nothing. */
+const META_LEAF = p => p.length >= 5; // planner › plans › course › days › one day (or units › one unit)
+const metaQuiet = m => { const o = Object.assign({}, m); delete o.savedAt; return o; };
+function metaMerge3(base, mine, theirs, path = []){
+  const J = v => v === undefined ? '\u0000' : csJ(v), jb = J(base), jm = J(mine), jt = J(theirs);
+  if (jm === jt || jt === jb) return mine;
+  if (jm === jb) return theirs;
+  if (isObj(mine) && isObj(theirs) && !META_LEAF(path)){
+    const o = {}, b = isObj(base) ? base : {};
+    new Set([...Object.keys(mine), ...Object.keys(theirs)]).forEach(k => { const v = metaMerge3(b[k], mine[k], theirs[k], path.concat(k)); if (v !== undefined) o[k] = v; });
+    return o;
+  }
+  return mine === undefined ? theirs : mine;
+}
 // Take in what another tab saved. force: before this tab saves, even with a dialog open.
 function tabsPull(force){
   const ks = Object.keys(TABS.inbox).filter(k => TAB_KEYS[k]);
   if (!ks.length){ if (TABS.redraw && !force) tabsRedraw(); return false; }
   if (!force && $('#modal-root').innerHTML) return false; // a dialog is open; wait until it closes
   const inbox = TABS.inbox; TABS.inbox = {}; const got = [];
-  ks.forEach(lk => { const k = TAB_KEYS[lk], str = inbox[lk]; if (str == null || str === DB.mem[lk]) return; DB.mem[lk] = str; delete DB.pending[lk];
-    const v = bigParse(str); if (k === 'meta'){ if (isObj(v)) S.meta = v; return; } BIG_SET[k](v); got.push(k); });
+  ks.forEach(lk => { const k = TAB_KEYS[lk], str = inbox[lk], was = DB.mem[lk]; if (str == null || str === was) return; DB.mem[lk] = str; delete DB.pending[lk];
+    const v = bigParse(str);
+    if (k === 'meta'){ if (!isObj(v)) return;
+      // combine part by part with this tab's own changes not saved yet, instead of replacing them
+      const mine = S.meta, m = metaMerge3(bigParse(was), mine, v);
+      S.meta = isObj(m) ? m : v;
+      if (mine.savedAt || v.savedAt) S.meta.savedAt = String(mine.savedAt || '') > String(v.savedAt || '') ? mine.savedAt : v.savedAt;
+      if (csJ(metaQuiet(S.meta)) !== csJ(metaQuiet(mine))) got.push('meta');
+      if (csJ(metaQuiet(S.meta)) !== csJ(metaQuiet(v))) setTimeout(saveSoon, 0); // this tab had changes of its own: save the combined copy
+      return; }
+    BIG_SET[k](v); got.push(k); });
   if (!got.length) return false;
   TABS.n++;
   if (BIG.last && got.some(k => BIG.last.changed.includes(k))){ BIG.last = null; if (BIG.el){ BIG.el.remove(); BIG.el = null; } }
@@ -2365,6 +2393,8 @@ function tabsPull(force){
 }
 function tabsRedraw(){
   if (!TABS.redraw) return; if ($('#modal-root').innerHTML) return; // redrawn when the dialog closes
+  // typing in a box here: redraw once the box is left, so the caret and the words being typed stay put
+  if (csTyping()){ if (!TABS.waitBlur){ TABS.waitBlur = 1; document.addEventListener('focusout', () => { TABS.waitBlur = 0; setTimeout(tabsRedraw, 0); }, {once:true}); } return; }
   TABS.redraw = 0;
   if (S.ui.ws === 'draw' && S.ui.drawId && !dgCur()) S.ui.drawId = '';
   setWs(S.ui.ws); renderUndo();

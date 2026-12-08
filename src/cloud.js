@@ -174,7 +174,32 @@ function csUnits(D){
     if (CS_ARR.includes(s) && csKeyed(v)){ u['#'] = csHash(v.map(csIdOf).join('\u0001')); v.forEach(x => { u['i:' + csIdOf(x)] = csHash(csJ(x)); }); }
     else if (CS_OBJ.includes(s) && isObj(v)) Object.keys(v).forEach(k => { u['k:' + k] = csHash(csJ(v[k])); });
     else u['*'] = csHash(csJ(v)); });
+  if (isObj(D.meta)) CS_DEEP.forEach(k => { if (isObj(D.meta[k])) csDeepUnits(D.meta[k], [k], U.meta); });
   return U;
+}
+/* Lesson plans are one setting in S.meta, but two computers often change different days of them (a teacher on one, a
+   helper tab on another). So they get a fingerprint for every part down to one day (META_LEAF in ui.js), and a sync
+   combines them day by day: only a day changed on both sides counts as changed on both. */
+const CS_DEEP = ['planner'];
+const csPath = p => 'p:' + p.join('\u0001');
+function csDeepUnits(v, path, u){
+  u[csPath(path)] = csHash(csJ(v));
+  if (isObj(v) && !META_LEAF(path)) Object.keys(v).forEach(k => csDeepUnits(v[k], path.concat(k), u));
+}
+function csDeep(l, r, b, path, out, preferR){
+  const hb = b[csPath(path)] !== undefined ? b[csPath(path)] : path.length === 1 ? b['k:' + path[0]] : undefined;
+  if (l === undefined && r === undefined) return undefined;
+  const hl = l === undefined ? undefined : csHash(csJ(l)), hr = r === undefined ? undefined : csHash(csJ(r));
+  if (l === undefined) return hb === undefined || hr !== hb ? r : undefined;   // added there, or changed there after this side removed it
+  if (r === undefined) return hb === undefined || hl !== hb ? l : undefined;
+  if (hl === hr || hr === hb) return l;
+  if (hl === hb) return r;
+  if (isObj(l) && isObj(r) && !META_LEAF(path)){
+    const o = {};
+    new Set([...Object.keys(l), ...Object.keys(r)]).forEach(k => { const v = csDeep(l[k], r[k], b, path.concat(k), out, preferR); if (v !== undefined) o[k] = v; });
+    return o;
+  }
+  out.conflicts.push(['meta', path.join(' › ')]); return preferR ? r : l;
 }
 function csUEq(A, B){
   return CS_SECS.every(s => { const x = (A && A[s]) || {}, y = (B && B[s]) || {}, kx = Object.keys(x); return kx.length === Object.keys(y).length && kx.every(k => x[k] === y[k]); });
@@ -207,7 +232,8 @@ function csMerge(L, R, B, preferR){
       new Set([...Object.keys(lv), ...Object.keys(rv)]).forEach(k => { const l = lv[k], r = rv[k];
         if (s === 'meta' && CS_UNION.includes(k) && (Array.isArray(l) || Array.isArray(r))){ o[k] = [...new Set([...(Array.isArray(l) ? l : []), ...(Array.isArray(r) ? r : [])])]; return; }
         if (s === 'meta' && CS_MAX.includes(k) && (l !== undefined || r !== undefined)){ o[k] = Math.max(+l || 0, +r || 0); return; }
-        let v = pick(l, r, l === undefined ? undefined : csHash(csJ(l)), r === undefined ? undefined : csHash(csJ(r)), b['k:' + k], [s, k]);
+        let v = s === 'meta' && CS_DEEP.includes(k) && isObj(l) && isObj(r) ? csDeep(l, r, b, [k], out, preferR)
+          : pick(l, r, l === undefined ? undefined : csHash(csJ(l)), r === undefined ? undefined : csHash(csJ(r)), b['k:' + k], [s, k]);
         if (s === 'meta' && k === 'heat' && isObj(v)) v = csHeatKey(v, l, r);
         if (v !== undefined) o[k] = v; });
       M[s] = o;
@@ -333,6 +359,7 @@ async function csSnap(label, D){
   if (DB.mode !== 'idb' || !D) return false;
   const now = new Date(), key = `${localDay()} ${now.toTimeString().slice(0, 8)}.${now.getMilliseconds()}s`;
   const data = {app:'PhysGen', kind:'physgen-backup', version:5, created:now.toISOString(), savedAt:now.toISOString(), bank:D.bank, config:D.config, presets:D.presets, library:D.library, grades:D.grades, rosters:D.rosters, headers:D.headers, house:D.house, adj:D.adj, curves:D.curves, diagrams:D.diagrams, games:D.games, me:D.me};
+  const m = isObj(D.meta) ? D.meta : {}; ['topicSets', 'concepts', 'studentSite', 'planner', 'seating'].forEach(k => { if (isObj(m[k])) data[k] = m[k]; });
   const rec = {created:now.toISOString(), label, questions:(D.bank || []).length, tests:(D.library || []).length, graded:0, size:JSON.stringify(data).length, data:clone(data)};
   try { await idbWrite('snaps', st => st.put(rec, key)); return true; } catch { return false; }
 }

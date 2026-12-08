@@ -298,6 +298,7 @@ function renderPlan(){
       <button role="menuitem" data-act="sp-check"><b>Sub plan check-up</b><span class="help">Could a substitute run your coming days? What a sub would be missing</span></button>
       <button role="menuitem" data-act="ab-missing"><b>Missing work</b><span class="help">Who was absent and what they missed, practice not done and tests with no grade</span></button>
       <button role="menuitem" data-act="pl-copy"><b>Copy plans…</b><span class="help">Copy this week, a unit or any dates into another course, or to later dates</span></button>
+      <button role="menuitem" data-act="plr-open"><b>Bring back plans…</b><span class="help">Days from a restore point, without undoing anything else</span></button>
       <div class="menu-h">Help</div>
       <button role="menuitem" data-act="pl-tips"><b>Tips for lesson plans</b></button></div></details>
     <button type="button" class="btn sm pl-fmt" data-bar-toggle="show" title="Show the formatting bar">Formatting</button>
