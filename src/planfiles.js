@@ -123,11 +123,45 @@ document.addEventListener('drop', e => {
 });
 // Right-click (or long-press) a chip: rename, copy its link or take it off. A plain click opens the file.
 document.addEventListener('contextmenu', e => { const a = e.target.closest && e.target.closest('a[data-pl-file]'); if (!a) return; e.preventDefault(); plFileEdit(a.dataset.d, a.dataset.f, +a.dataset.plFile); });
+// A chip's name box: while it's empty (or was filled here), a Google file's real name fills it by itself when Google
+// shares it quietly (gdNameQuiet); otherwise a "Get name" button asks Drive once (gdNameAsk).
+function plNameWire(root, uSel, nSel){
+  const U = $(uSel, root), N = $(nSel, root); if (!U || !N) return;
+  const box = document.createElement('span'); box.className = 'pl-nm'; N.replaceWith(box); box.appendChild(N);
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn sm pl-nm-get'; btn.textContent = 'Get name'; btn.title = 'Show the file’s name from Google Drive'; btn.hidden = true; box.appendChild(btn);
+  let auto = !N.value.trim(), seq = 0, tm = 0;
+  N.addEventListener('input', () => { auto = !N.value.trim(); if (!auto) btn.hidden = true; });
+  const look = async () => { const u = U.value.trim(), my = ++seq; btn.hidden = true;
+    if (!auto || !gdIdOf(u)) return;
+    const n = await gdNameQuiet(u); if (my !== seq || !auto) return;
+    N.value = n; btn.hidden = !!n || !gdCfg(); };
+  U.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(look, 300); });
+  U.addEventListener('paste', () => setTimeout(look, 0));
+  btn.addEventListener('click', async e => { e.preventDefault(); e.stopPropagation(); const was = root.style.visibility; root.style.visibility = 'hidden';
+    let n = ''; try { n = await gdNameAsk(U.value.trim()); } finally { root.style.visibility = was; }
+    if (n){ N.value = n; auto = true; btn.hidden = true; } else N.focus(); });
+  look();
+}
+// Chips with no name anywhere in the plans get their file's name when Google shares it quietly (public files, or files
+// EZA Physics can open), once per file per visit. Runs after each redraw of the planner.
+let plNmBusy = false;
+async function plFileNamesSoon(){
+  if (plNmBusy || typeof gdCfg !== 'function' || !gdCfg()) return; plNmBusy = true;
+  try {
+    const want = new Map(), take = xs => (Array.isArray(xs) ? xs : []).forEach(x => { if (x && !x.t && gdIdOf(x.u)){ if (!want.has(x.u)) want.set(x.u, []); want.get(x.u).push(x); } });
+    Object.values(plData().plans || {}).forEach(bk => { if (!isObj(bk)) return;
+      Object.values(bk.days || {}).forEach(d => { if (isObj(d)) Object.keys(d).forEach(k => { if (/Files$/.test(k)) take(d[k]); }); });
+      Object.values(bk.units || {}).forEach(r => { if (isObj(r)) take(r.files); }); });
+    let got = 0;
+    for (const [u, xs] of want){ const n = await gdNameQuiet(u); if (n){ xs.forEach(x => { x.t = n; }); got++; } }
+    if (got){ saveSoon(); if ($('#plan-root')) renderPlan(); }
+  } finally { plNmBusy = false; }
+}
 async function plFileEdit(s, f, i){
   const b = plBook(), x = plFilesOf(b.days[s], f)[i]; if (!x) return;
   const r = await modal({title:plFileName(x),
     body:`${F('Name', `<input class="inp" id="pl-fe-n" value="${esc(x.t || '')}" placeholder="${esc(plFileKind(x.u).label)}" autofocus>`)}${F('Link', `<input class="inp mono" id="pl-fe-u" value="${esc(x.u)}" style="font-size:12px">`)}`,
-    actions:[].concat(f === 'res' && typeof plFileToUnit === 'function' && plUnitOf(b, s).u ? [{label:'Every day of the unit', value:{unit:true}}] : [], {label:'Take it off', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-fe-n', root).value.trim(), u:$('#pl-fe-u', root).value.trim()})})});
+    actions:[].concat(f === 'res' && typeof plFileToUnit === 'function' && plUnitOf(b, s).u ? [{label:'Every day of the unit', value:{unit:true}}] : [], {label:'Take it off', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-fe-n', root).value.trim(), u:$('#pl-fe-u', root).value.trim()})}), onOpen:root => { gdPreload(); plNameWire(root, '#pl-fe-u', '#pl-fe-n'); }});
   if (!r) return;
   if (r.unit){ plFileToUnit(s, f, i); return; }
   const list = plFilesOf(b.days[s], f).slice();
@@ -145,12 +179,13 @@ async function plFileAddDialog(s, f){
       <div class="pl-fa-fields">${F('Link', '<input class="inp" id="pl-fa-u" placeholder="https://docs.google.com/…" autofocus title="A chip copied from Google Docs brings its name. Several links at once work too.">')}${F('Name', '<input class="inp" id="pl-fa-n" placeholder="Optional">')}</div>
       ${unit ? `<label class="tog pl-fa-unit" title="Good for a textbook chapter. You can still hide it on one day."><input type="checkbox" id="pl-fa-unit"${plData().fileToUnit ? ' checked' : ''}><span>Show on every day of <b>${esc(unit)}</b></span></label>` : ''}
       <p class="pl-hint" id="pl-fa-more" role="status"></p>`,
-    actions:[{label:'Cancel', value:null}, {label:'Add', kind:'primary', run:root => { const u = $('#pl-fa-u', root).value.trim(), t = $('#pl-fa-n', root).value.trim();
+    actions:[{label:'Cancel', value:null}, {label:'Add', kind:'primary', run:async root => { const u = $('#pl-fa-u', root).value.trim();
       if (root.dataset.pick === 'drive'){ delete root.dataset.pick; const toU = !!($('#pl-fa-unit', root) && $('#pl-fa-unit', root).checked); if (unit) plData().fileToUnit = toU; return {drive:true, toUnit:toU}; }
+      const t = $('#pl-fa-n', root).value.trim() || (got.length > 1 ? '' : await gdNameQuiet(u));
       const list = got.length > 1 ? got : /^https?:\/\//.test(u) ? [{u, t}] : [];
       if (!list.length){ $('#pl-fa-more', root).textContent = 'Paste a link that starts with https://'; return false; }
       const toUnit = !!($('#pl-fa-unit', root) && $('#pl-fa-unit', root).checked); if (unit) plData().fileToUnit = toUnit; return toUnit ? {unit:list} : list; }}],
-    onOpen:root => { gdPreload();
+    onOpen:root => { gdPreload(); plNameWire(root, '#pl-fa-u', '#pl-fa-n');
       $('#pl-fa-gd', root).addEventListener('click', () => { root.dataset.pick = 'drive'; $('.mbox [data-mi="1"]', root).click(); });
       // the name box shows what the chip will be called if left empty ("Google Slides")
       $('#pl-fa-u', root).addEventListener('input', e => { const u = e.target.value.trim(); got = []; $('#pl-fa-more', root).textContent = ''; $('#pl-fa-n', root).placeholder = /^https?:\/\/\S/.test(u) ? plFileKind(u).label : 'Optional'; });

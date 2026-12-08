@@ -25,7 +25,7 @@ async function plUnitFileEdit(s, url){
   const b = plBook(), u = plUnitOf(b, s).u, list = plUnitFiles(b, u).slice(), i = list.findIndex(x => x.u === url), x = list[i]; if (!x) return;
   const r = await modal({title:plFileName(x),
     body:`<p class="help mt-0">This file is on every day of <b>${esc(u)}</b>. A new name or link changes it on every day.</p>${F('Name', `<input class="inp" id="pl-ue-n" value="${esc(x.t || '')}" placeholder="${esc(plFileKind(x.u).label)}">`)}${F('Link', `<input class="inp mono" id="pl-ue-u" value="${esc(x.u)}" style="font-size:12px">`)}`,
-    actions:[{label:'Hide on this day', value:{hide:true}}, {label:'Take it off the unit', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-ue-n', root).value.trim(), u:$('#pl-ue-u', root).value.trim()})}]});
+    actions:[{label:'Hide on this day', value:{hide:true}}, {label:'Take it off the unit', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-ue-n', root).value.trim(), u:$('#pl-ue-u', root).value.trim()})}], onOpen:root => { gdPreload(); plNameWire(root, '#pl-ue-u', '#pl-ue-n'); }});
   if (!r) return;
   if (r.hide){ const d = b.days[s] || (b.days[s] = {}); d.resHide = plResHide(d).concat(x.u); saveSoon(); renderPlan(); toast('Hidden on this day', 'success'); return; }
   if (r.drop){ list.splice(i, 1); plUnitFilesSet(b, u, list); renderPlan(); toast(`Taken off ${u}`, 'success'); return; }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-7af56v/SUxn6xV+tgvdrAOyFFnD6rKpvazt/Lym0cMo=' 'sha256-C0kpQqib0Mi08SPasNIXJcO/v0b+FYDLuJRHc1ihV1I=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-7af56v/SUxn6xV+tgvdrAOyFFnD6rKpvazt/Lym0cMo=' 'sha256-e7es1OwgYOK6HkQyeN7kzeARdOsEiBv2O6AHh7k07pY=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -4295,6 +4295,7 @@ html.dk #pg-move-banner{background:#1b2333;border-color:#2e3a52;color:#e8eefb}
 .pl-fa-gdt small{font-size:12.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl-fa-chev{font-size:22px;line-height:1;color:var(--muted)}
 .pl-fa-or{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font-size:12.5px;color:var(--muted)}.pl-fa-or::before,.pl-fa-or::after{content:"";flex:1;height:1px;background:var(--line)}
 .pl-fa-fields{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px}@media (max-width:560px){.pl-fa-fields{grid-template-columns:1fr}}
+.pl-nm{display:flex;gap:6px;align-items:center}.pl-nm .inp{flex:1;min-width:0}.pl-nm-get{flex:none;white-space:nowrap}
 .pl-fa-unit{display:flex;margin-top:12px}.pl-fa-unit span{flex:1;min-width:0}
 html.dk .pl-fa-gd:hover{border-color:#4a4a4e}
 </style>
@@ -19113,7 +19114,7 @@ function gdDisconnect(){
 // redraw whatever shows the connection
 function gdAfter(){ $$('[data-gd-status]').forEach(el => { el.textContent = gdStatus(); }); if (typeof stRender === 'function' && $('#settings-root')) try { stRender(); } catch {} }
 // Google's picker. kind: 'plan' (any file or folder), 'import' (docs, slides, Word, PowerPoint, PDF, text), 'backup' (JSON backups)
-async function gdPick(kind = 'plan'){
+async function gdPick(kind = 'plan', ids = ''){
   if (!gdCfg()){ await gdDriveDialog(); if (!gdCfg()) return []; }
   const c = gdCfg(); let tok;
   try { tok = await gdToken(); } catch (e){ if (e.message !== 'setup') toast(e.message, 'error'); return []; }
@@ -19121,13 +19122,14 @@ async function gdPick(kind = 'plan'){
   await new Promise(r => gapi.load('picker', r));
   const P = google.picker, M = typeof IMP_MIME !== 'undefined' ? IMP_MIME : {};
   const mimes = kind === 'sheet' ? ['application/vnd.google-apps.spreadsheet', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'application/pdf'].join(',') : kind === 'import' ? [M.gdoc, M.gslides, M.docx, M.pptx, 'application/pdf', 'text/plain'].filter(Boolean).join(',') : kind === 'backup' ? 'application/json' : '';
-  const mk = () => { let v = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMode(P.DocsViewMode.LIST).setSelectFolderEnabled(kind === 'plan'); if (mimes) v = v.setMimeTypes(mimes); return v; };
+  const mk = () => { let v = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMode(P.DocsViewMode.LIST).setSelectFolderEnabled(kind === 'plan'); if (mimes) v = v.setMimeTypes(mimes); if (ids) v = v.setFileIds(ids); return v; };
   const shared = () => mk().setEnableDrives(true);
   return new Promise(res => {
-    let b = new P.PickerBuilder().addView(mk()).addView(shared()).setOAuthToken(tok).setDeveloperKey(c.apiKey).enableFeature(P.Feature.SUPPORT_DRIVES)
-      .setTitle(kind === 'sheet' ? 'Choose seating charts' : kind === 'import' ? 'Choose slides, problem sets or tests' : kind === 'backup' ? 'Choose a backup' : 'Choose files for this lesson')
+    let b = new P.PickerBuilder().addView(mk()).setOAuthToken(tok).setDeveloperKey(c.apiKey).enableFeature(P.Feature.SUPPORT_DRIVES);
+    if (!ids) b = b.addView(shared());
+    b = b.setTitle(ids ? 'Select the file to show its name' : kind === 'sheet' ? 'Choose seating charts' : kind === 'import' ? 'Choose slides, problem sets or tests' : kind === 'backup' ? 'Choose a backup' : 'Choose files for this lesson')
       .setCallback(d => { if (d.action === P.Action.PICKED) res((d.docs || []).map(x => ({id:x.id, name:x.name || '', url:x.url || '', mimeType:x.mimeType || ''}))); else if (d.action === P.Action.CANCEL) res([]); });
-    if (kind !== 'backup') b = b.enableFeature(P.Feature.MULTISELECT_ENABLED);
+    if (kind !== 'backup' && !ids) b = b.enableFeature(P.Feature.MULTISELECT_ENABLED);
     if (c.appId) b = b.setAppId(c.appId);
     if (gdUser()) try { b = b.setAuthUser(gdUser()); } catch {}
     b.build().setVisible(true);
@@ -19172,6 +19174,24 @@ async function gdOpenBackup(){
   const got = await gdPick('backup'); if (!got.length) return null;
   const r = await gdFetch(`${GD_API}files/${encodeURIComponent(got[0].id)}?alt=media&supportsAllDrives=true`);
   return {name:got[0].name, text:await r.text()};
+}
+// A file's real name from its link (Docs, Sheets, Slides, Drive files and folders), for lesson plan chips.
+// gdNameQuiet asks nothing: it sees files shared with anyone who has the link, and files EZA Physics may already open.
+// gdNameAsk opens Google's picker showing just that file; choosing it lets EZA Physics read its name (drive.file scope).
+function gdIdOf(u){ u = String(u || ''); if (!/^https:\/\/(docs|drive)\.google\.com\//.test(u)) return ''; const m = /\/(?:d|folders)\/([\w-]{20,})/.exec(u) || /[?&]id=([\w-]{20,})/.exec(u); return m ? m[1] : ''; }
+const GD_NAMES = {}; // id → {n:name or '', tok:whether a sign-in was tried}
+async function gdNameQuiet(u){
+  const id = gdIdOf(u), c = gdCfg(); if (!id || !c || framed) return '';
+  const had = GD_NAMES[id]; if (had && (had.n || had.tok || !gdLive())) return had.n;
+  const q = `${GD_API}files/${encodeURIComponent(id)}?fields=name&supportsAllDrives=true`, get = async o => { try { const r = await fetch(q + (o ? '' : '&key=' + encodeURIComponent(c.apiKey)), o); return r.ok ? String((await r.json()).name || '') : ''; } catch { return ''; } };
+  let n = had ? '' : await get(null), tok = false;
+  if (!n && gdLive()){ tok = true; n = await get({headers:{Authorization:'Bearer ' + GD.tok}}); }
+  GD_NAMES[id] = {n, tok}; return n;
+}
+async function gdNameAsk(u){
+  const id = gdIdOf(u); if (!id) return '';
+  const d = (await gdPick('plan', id))[0]; if (!d || !d.name) return '';
+  GD_NAMES[id] = {n:d.name, tok:true}; return d.name;
 }
 // Anything pasted from Google Cloud (the client JSON file, a credentials page, or the two values) → client ID and API key
 function gdParseKeys(t){
@@ -26328,6 +26348,7 @@ function renderPlan(){
   const root = $('#plan-root'); if (!root) return;
   plStyle(); if (typeof plDragStyle === 'function') plDragStyle();
   if (typeof plFilesMigrate === 'function') plFilesMigrate();
+  if (typeof plFileNamesSoon === 'function') setTimeout(plFileNamesSoon, 0);
   const P = plData(), k = plCourse(), b = plBook(k), mon = plWeek(), days = plMeet(k).days.map(i => plAdd(mon, i)), today = plISO(new Date());
   const cs = plCourses(), types = P.types;
   const unitsKnown = plUnitsKnown(k);
@@ -31243,11 +31264,45 @@ document.addEventListener('drop', e => {
 });
 // Right-click (or long-press) a chip: rename, copy its link or take it off. A plain click opens the file.
 document.addEventListener('contextmenu', e => { const a = e.target.closest && e.target.closest('a[data-pl-file]'); if (!a) return; e.preventDefault(); plFileEdit(a.dataset.d, a.dataset.f, +a.dataset.plFile); });
+// A chip's name box: while it's empty (or was filled here), a Google file's real name fills it by itself when Google
+// shares it quietly (gdNameQuiet); otherwise a "Get name" button asks Drive once (gdNameAsk).
+function plNameWire(root, uSel, nSel){
+  const U = $(uSel, root), N = $(nSel, root); if (!U || !N) return;
+  const box = document.createElement('span'); box.className = 'pl-nm'; N.replaceWith(box); box.appendChild(N);
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'btn sm pl-nm-get'; btn.textContent = 'Get name'; btn.title = 'Show the file’s name from Google Drive'; btn.hidden = true; box.appendChild(btn);
+  let auto = !N.value.trim(), seq = 0, tm = 0;
+  N.addEventListener('input', () => { auto = !N.value.trim(); if (!auto) btn.hidden = true; });
+  const look = async () => { const u = U.value.trim(), my = ++seq; btn.hidden = true;
+    if (!auto || !gdIdOf(u)) return;
+    const n = await gdNameQuiet(u); if (my !== seq || !auto) return;
+    N.value = n; btn.hidden = !!n || !gdCfg(); };
+  U.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(look, 300); });
+  U.addEventListener('paste', () => setTimeout(look, 0));
+  btn.addEventListener('click', async e => { e.preventDefault(); e.stopPropagation(); const was = root.style.visibility; root.style.visibility = 'hidden';
+    let n = ''; try { n = await gdNameAsk(U.value.trim()); } finally { root.style.visibility = was; }
+    if (n){ N.value = n; auto = true; btn.hidden = true; } else N.focus(); });
+  look();
+}
+// Chips with no name anywhere in the plans get their file's name when Google shares it quietly (public files, or files
+// EZA Physics can open), once per file per visit. Runs after each redraw of the planner.
+let plNmBusy = false;
+async function plFileNamesSoon(){
+  if (plNmBusy || typeof gdCfg !== 'function' || !gdCfg()) return; plNmBusy = true;
+  try {
+    const want = new Map(), take = xs => (Array.isArray(xs) ? xs : []).forEach(x => { if (x && !x.t && gdIdOf(x.u)){ if (!want.has(x.u)) want.set(x.u, []); want.get(x.u).push(x); } });
+    Object.values(plData().plans || {}).forEach(bk => { if (!isObj(bk)) return;
+      Object.values(bk.days || {}).forEach(d => { if (isObj(d)) Object.keys(d).forEach(k => { if (/Files$/.test(k)) take(d[k]); }); });
+      Object.values(bk.units || {}).forEach(r => { if (isObj(r)) take(r.files); }); });
+    let got = 0;
+    for (const [u, xs] of want){ const n = await gdNameQuiet(u); if (n){ xs.forEach(x => { x.t = n; }); got++; } }
+    if (got){ saveSoon(); if ($('#plan-root')) renderPlan(); }
+  } finally { plNmBusy = false; }
+}
 async function plFileEdit(s, f, i){
   const b = plBook(), x = plFilesOf(b.days[s], f)[i]; if (!x) return;
   const r = await modal({title:plFileName(x),
     body:`${F('Name', `<input class="inp" id="pl-fe-n" value="${esc(x.t || '')}" placeholder="${esc(plFileKind(x.u).label)}" autofocus>`)}${F('Link', `<input class="inp mono" id="pl-fe-u" value="${esc(x.u)}" style="font-size:12px">`)}`,
-    actions:[].concat(f === 'res' && typeof plFileToUnit === 'function' && plUnitOf(b, s).u ? [{label:'Every day of the unit', value:{unit:true}}] : [], {label:'Take it off', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-fe-n', root).value.trim(), u:$('#pl-fe-u', root).value.trim()})})});
+    actions:[].concat(f === 'res' && typeof plFileToUnit === 'function' && plUnitOf(b, s).u ? [{label:'Every day of the unit', value:{unit:true}}] : [], {label:'Take it off', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-fe-n', root).value.trim(), u:$('#pl-fe-u', root).value.trim()})}), onOpen:root => { gdPreload(); plNameWire(root, '#pl-fe-u', '#pl-fe-n'); }});
   if (!r) return;
   if (r.unit){ plFileToUnit(s, f, i); return; }
   const list = plFilesOf(b.days[s], f).slice();
@@ -31265,12 +31320,13 @@ async function plFileAddDialog(s, f){
       <div class="pl-fa-fields">${F('Link', '<input class="inp" id="pl-fa-u" placeholder="https://docs.google.com/…" autofocus title="A chip copied from Google Docs brings its name. Several links at once work too.">')}${F('Name', '<input class="inp" id="pl-fa-n" placeholder="Optional">')}</div>
       ${unit ? `<label class="tog pl-fa-unit" title="Good for a textbook chapter. You can still hide it on one day."><input type="checkbox" id="pl-fa-unit"${plData().fileToUnit ? ' checked' : ''}><span>Show on every day of <b>${esc(unit)}</b></span></label>` : ''}
       <p class="pl-hint" id="pl-fa-more" role="status"></p>`,
-    actions:[{label:'Cancel', value:null}, {label:'Add', kind:'primary', run:root => { const u = $('#pl-fa-u', root).value.trim(), t = $('#pl-fa-n', root).value.trim();
+    actions:[{label:'Cancel', value:null}, {label:'Add', kind:'primary', run:async root => { const u = $('#pl-fa-u', root).value.trim();
       if (root.dataset.pick === 'drive'){ delete root.dataset.pick; const toU = !!($('#pl-fa-unit', root) && $('#pl-fa-unit', root).checked); if (unit) plData().fileToUnit = toU; return {drive:true, toUnit:toU}; }
+      const t = $('#pl-fa-n', root).value.trim() || (got.length > 1 ? '' : await gdNameQuiet(u));
       const list = got.length > 1 ? got : /^https?:\/\//.test(u) ? [{u, t}] : [];
       if (!list.length){ $('#pl-fa-more', root).textContent = 'Paste a link that starts with https://'; return false; }
       const toUnit = !!($('#pl-fa-unit', root) && $('#pl-fa-unit', root).checked); if (unit) plData().fileToUnit = toUnit; return toUnit ? {unit:list} : list; }}],
-    onOpen:root => { gdPreload();
+    onOpen:root => { gdPreload(); plNameWire(root, '#pl-fa-u', '#pl-fa-n');
       $('#pl-fa-gd', root).addEventListener('click', () => { root.dataset.pick = 'drive'; $('.mbox [data-mi="1"]', root).click(); });
       // the name box shows what the chip will be called if left empty ("Google Slides")
       $('#pl-fa-u', root).addEventListener('input', e => { const u = e.target.value.trim(); got = []; $('#pl-fa-more', root).textContent = ''; $('#pl-fa-n', root).placeholder = /^https?:\/\/\S/.test(u) ? plFileKind(u).label : 'Optional'; });
@@ -31317,7 +31373,7 @@ async function plUnitFileEdit(s, url){
   const b = plBook(), u = plUnitOf(b, s).u, list = plUnitFiles(b, u).slice(), i = list.findIndex(x => x.u === url), x = list[i]; if (!x) return;
   const r = await modal({title:plFileName(x),
     body:`<p class="help mt-0">This file is on every day of <b>${esc(u)}</b>. A new name or link changes it on every day.</p>${F('Name', `<input class="inp" id="pl-ue-n" value="${esc(x.t || '')}" placeholder="${esc(plFileKind(x.u).label)}">`)}${F('Link', `<input class="inp mono" id="pl-ue-u" value="${esc(x.u)}" style="font-size:12px">`)}`,
-    actions:[{label:'Hide on this day', value:{hide:true}}, {label:'Take it off the unit', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-ue-n', root).value.trim(), u:$('#pl-ue-u', root).value.trim()})}]});
+    actions:[{label:'Hide on this day', value:{hide:true}}, {label:'Take it off the unit', value:{drop:true}}, {label:'Copy link', run:async () => { toast(await copyText(x.u) ? 'Link copied' : 'Copy failed', 'success'); return false; }}, {label:'Save', kind:'primary', run:root => ({t:$('#pl-ue-n', root).value.trim(), u:$('#pl-ue-u', root).value.trim()})}], onOpen:root => { gdPreload(); plNameWire(root, '#pl-ue-u', '#pl-ue-n'); }});
   if (!r) return;
   if (r.hide){ const d = b.days[s] || (b.days[s] = {}); d.resHide = plResHide(d).concat(x.u); saveSoon(); renderPlan(); toast('Hidden on this day', 'success'); return; }
   if (r.drop){ list.splice(i, 1); plUnitFilesSet(b, u, list); renderPlan(); toast(`Taken off ${u}`, 'success'); return; }

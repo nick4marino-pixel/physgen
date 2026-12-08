@@ -75,7 +75,7 @@ function gdDisconnect(){
 // redraw whatever shows the connection
 function gdAfter(){ $$('[data-gd-status]').forEach(el => { el.textContent = gdStatus(); }); if (typeof stRender === 'function' && $('#settings-root')) try { stRender(); } catch {} }
 // Google's picker. kind: 'plan' (any file or folder), 'import' (docs, slides, Word, PowerPoint, PDF, text), 'backup' (JSON backups)
-async function gdPick(kind = 'plan'){
+async function gdPick(kind = 'plan', ids = ''){
   if (!gdCfg()){ await gdDriveDialog(); if (!gdCfg()) return []; }
   const c = gdCfg(); let tok;
   try { tok = await gdToken(); } catch (e){ if (e.message !== 'setup') toast(e.message, 'error'); return []; }
@@ -83,13 +83,14 @@ async function gdPick(kind = 'plan'){
   await new Promise(r => gapi.load('picker', r));
   const P = google.picker, M = typeof IMP_MIME !== 'undefined' ? IMP_MIME : {};
   const mimes = kind === 'sheet' ? ['application/vnd.google-apps.spreadsheet', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'application/pdf'].join(',') : kind === 'import' ? [M.gdoc, M.gslides, M.docx, M.pptx, 'application/pdf', 'text/plain'].filter(Boolean).join(',') : kind === 'backup' ? 'application/json' : '';
-  const mk = () => { let v = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMode(P.DocsViewMode.LIST).setSelectFolderEnabled(kind === 'plan'); if (mimes) v = v.setMimeTypes(mimes); return v; };
+  const mk = () => { let v = new P.DocsView(P.ViewId.DOCS).setIncludeFolders(true).setMode(P.DocsViewMode.LIST).setSelectFolderEnabled(kind === 'plan'); if (mimes) v = v.setMimeTypes(mimes); if (ids) v = v.setFileIds(ids); return v; };
   const shared = () => mk().setEnableDrives(true);
   return new Promise(res => {
-    let b = new P.PickerBuilder().addView(mk()).addView(shared()).setOAuthToken(tok).setDeveloperKey(c.apiKey).enableFeature(P.Feature.SUPPORT_DRIVES)
-      .setTitle(kind === 'sheet' ? 'Choose seating charts' : kind === 'import' ? 'Choose slides, problem sets or tests' : kind === 'backup' ? 'Choose a backup' : 'Choose files for this lesson')
+    let b = new P.PickerBuilder().addView(mk()).setOAuthToken(tok).setDeveloperKey(c.apiKey).enableFeature(P.Feature.SUPPORT_DRIVES);
+    if (!ids) b = b.addView(shared());
+    b = b.setTitle(ids ? 'Select the file to show its name' : kind === 'sheet' ? 'Choose seating charts' : kind === 'import' ? 'Choose slides, problem sets or tests' : kind === 'backup' ? 'Choose a backup' : 'Choose files for this lesson')
       .setCallback(d => { if (d.action === P.Action.PICKED) res((d.docs || []).map(x => ({id:x.id, name:x.name || '', url:x.url || '', mimeType:x.mimeType || ''}))); else if (d.action === P.Action.CANCEL) res([]); });
-    if (kind !== 'backup') b = b.enableFeature(P.Feature.MULTISELECT_ENABLED);
+    if (kind !== 'backup' && !ids) b = b.enableFeature(P.Feature.MULTISELECT_ENABLED);
     if (c.appId) b = b.setAppId(c.appId);
     if (gdUser()) try { b = b.setAuthUser(gdUser()); } catch {}
     b.build().setVisible(true);
@@ -134,6 +135,24 @@ async function gdOpenBackup(){
   const got = await gdPick('backup'); if (!got.length) return null;
   const r = await gdFetch(`${GD_API}files/${encodeURIComponent(got[0].id)}?alt=media&supportsAllDrives=true`);
   return {name:got[0].name, text:await r.text()};
+}
+// A file's real name from its link (Docs, Sheets, Slides, Drive files and folders), for lesson plan chips.
+// gdNameQuiet asks nothing: it sees files shared with anyone who has the link, and files EZA Physics may already open.
+// gdNameAsk opens Google's picker showing just that file; choosing it lets EZA Physics read its name (drive.file scope).
+function gdIdOf(u){ u = String(u || ''); if (!/^https:\/\/(docs|drive)\.google\.com\//.test(u)) return ''; const m = /\/(?:d|folders)\/([\w-]{20,})/.exec(u) || /[?&]id=([\w-]{20,})/.exec(u); return m ? m[1] : ''; }
+const GD_NAMES = {}; // id → {n:name or '', tok:whether a sign-in was tried}
+async function gdNameQuiet(u){
+  const id = gdIdOf(u), c = gdCfg(); if (!id || !c || framed) return '';
+  const had = GD_NAMES[id]; if (had && (had.n || had.tok || !gdLive())) return had.n;
+  const q = `${GD_API}files/${encodeURIComponent(id)}?fields=name&supportsAllDrives=true`, get = async o => { try { const r = await fetch(q + (o ? '' : '&key=' + encodeURIComponent(c.apiKey)), o); return r.ok ? String((await r.json()).name || '') : ''; } catch { return ''; } };
+  let n = had ? '' : await get(null), tok = false;
+  if (!n && gdLive()){ tok = true; n = await get({headers:{Authorization:'Bearer ' + GD.tok}}); }
+  GD_NAMES[id] = {n, tok}; return n;
+}
+async function gdNameAsk(u){
+  const id = gdIdOf(u); if (!id) return '';
+  const d = (await gdPick('plan', id))[0]; if (!d || !d.name) return '';
+  GD_NAMES[id] = {n:d.name, tok:true}; return d.name;
 }
 // Anything pasted from Google Cloud (the client JSON file, a credentials page, or the two values) → client ID and API key
 function gdParseKeys(t){

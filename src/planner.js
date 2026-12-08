@@ -228,6 +228,7 @@ function renderPlan(){
   const root = $('#plan-root'); if (!root) return;
   plStyle(); if (typeof plDragStyle === 'function') plDragStyle();
   if (typeof plFilesMigrate === 'function') plFilesMigrate();
+  if (typeof plFileNamesSoon === 'function') setTimeout(plFileNamesSoon, 0);
   const P = plData(), k = plCourse(), b = plBook(k), mon = plWeek(), days = plMeet(k).days.map(i => plAdd(mon, i)), today = plISO(new Date());
   const cs = plCourses(), types = P.types;
   const unitsKnown = plUnitsKnown(k);
