@@ -71,14 +71,17 @@ function gcGradeAt(name, num, ro){
 }
 
 /* ----- Drawing: the side panel's top and the class table ----- */
+// A class named for its period ("Period 4") doesn't need the period again
+const gcSameName = (name, per) => !!per && String(name || '').trim().toLowerCase() === String(per).trim().toLowerCase();
 function gcSideHTML(ro){
   const ex = gcExams(), curKey = perBase(S.config), mine = ex.find(g => g.key === curKey);
   const per = gcPerOf(ro), P = per ? perFind(per) : null;
   const perOpts = perList().map(P => `<option value="${esc(P.p)}"${per === P.p ? ' selected' : ''}>${esc(P.p)} · ${esc(COURSES[P.k].name)}</option>`).join('');
   return `<div class="gc-side">
     <label class="fld"><span class="fld-l">Test</span><select class="inp" id="gc-test" aria-label="Test to grade">${mine ? '' : `<option value="" selected>${esc(S.config.title || 'Untitled test')} (not saved yet)</option>`}${ex.map(g => `<option value="${esc(g.key)}"${g.key === curKey ? ' selected' : ''}>${esc(g.title)}${g.pers > 1 ? ' · all periods' : ''}${g.when ? ' · ' + esc(fmtDate(g.when)) : ''}</option>`).join('')}</select></label>
-    <label class="fld"><span class="fld-l">Class</span><select class="inp" id="gc-class" aria-label="Class to grade"><option value="">${S.rosters.length ? 'Choose a class…' : 'No classes yet'}</option>${S.rosters.map(r => { const p = gcPerOf(r); return `<option value="${esc(r.id)}"${ro && ro.id === r.id ? ' selected' : ''}>${esc(r.name)}${p ? ' · ' + esc(p) : ''}</option>`; }).join('')}</select></label>
-    ${ro ? `<label class="fld${per ? '' : ' gc-need'}"><span class="fld-l">${per ? 'Period' : 'Which period is this class?'}</span><select class="inp" id="gc-per" aria-label="Period for ${esc(ro.name)}">${per ? '' : '<option value="" selected>Choose its period…</option>'}${perOpts}</select>${per ? '' : '<span class="help">Each period printed its own numbers, so EZA Physics needs to know which one this class is. You only pick it once.</span>'}</label>` : ''}
+    <label class="fld"><span class="fld-l">Class</span><select class="inp" id="gc-class" aria-label="Class to grade"><option value="">${S.rosters.length ? 'Choose a class…' : 'No classes yet'}</option>${S.rosters.map(r => { const p = gcPerOf(r); return `<option value="${esc(r.id)}"${ro && ro.id === r.id ? ' selected' : ''}>${esc(r.name)}${p && !gcSameName(r.name, p) ? ' · ' + esc(p) : ''}</option>`; }).join('')}</select></label>
+    ${ro && per ? `<details class="gc-perch"><summary><span>${gcSameName(ro.name, per) ? '' : esc(per) + ' · '}${P ? esc(COURSES[P.k].name) : ''}</span><span class="underline">Change period</span></summary><label class="fld"><span class="fld-l">Period</span><select class="inp" id="gc-per" aria-label="Period for ${esc(ro.name)}">${perOpts}</select></label></details>` : ''}
+    ${ro && !per ? `<label class="fld gc-need"><span class="fld-l">Which period is this class?</span><select class="inp" id="gc-per" aria-label="Period for ${esc(ro.name)}"><option value="" selected>Choose its period…</option>${perOpts}</select><span class="help">Each period printed its own numbers, so EZA Physics needs to know which one this class is. You only pick it once.</span></label>` : ''}
     <div class="flex gap-3 text-[13px]">${S.rosters.length ? '<button class="underline" data-act="rosters">Manage classes</button>' : ''}<button class="underline" data-act="sis-import">Import from SIS</button></div>
   </div>`;
 }
@@ -95,7 +98,7 @@ function gcMainHTML(ro){
   const colPts = items0.map((it, j) => { const p = [...new Set(S.gen.map(v => (gradeItems(v)[j] || {}).points))]; return p.length === 1 ? p[0] : null; });
   const avg = scored.length ? scored.reduce((a, o) => a + o.sc.pts, 0) / scored.length : 0, avgPct = scored.length ? scored.reduce((a, o) => a + (o.sc.total ? o.sc.pts / o.sc.total : 0), 0) / scored.length * 100 : 0;
   const avgTxt = tot != null ? `average ${fmtNum(Math.round(avg * 10) / 10)} of ${fmtNum(tot)} (${Math.round(avgPct)}%)` : `average ${Math.round(avgPct)}%`;
-  let h = `<div class="card gc-head"><div class="gc-hl"><h2>${esc(ro.name)} <span>${esc(per)} · ${esc(S.config.title || '')}</span></h2>
+  let h = `<div class="card gc-head"><div class="gc-hl"><h2>${esc(ro.name)} <span>${gcSameName(ro.name, per) ? '' : esc(per) + ' · '}${esc(S.config.title || '')}</span></h2>
       <p class="help m-0">${rows.length} student${rows.length === 1 ? '' : 's'} · ${done} fully graded${scored.length ? ' · ' + avgTxt : ''}</p></div>
     <button class="btn primary gc-go" data-act="bx-open">Grade papers box by box</button></div>
     <p class="help gc-how"><b>1.</b> Set each student’s <b>Version</b> from the code on their paper (${esc(perSlug(per))}-C is Version C). <b>2.</b> Click a student’s name to grade their paper box by box, or a question to start at that question.</p>

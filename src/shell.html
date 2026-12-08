@@ -4240,6 +4240,12 @@ summary.linkbtn{list-style:none}summary.linkbtn::-webkit-details-marker{display:
 html.dk body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,summary.underline),html.dk #modal-root a[href^="http"]:not(.btn),html.dk .heat-steps a{background:#1c1c1e;border-color:#38383a!important;color:#64a8ff!important}
 html.dk body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,summary.underline):hover{background:#2c2c2e;border-color:#64a8ff!important}
 .gate-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* Grading: once a class's period is known it is one quiet line, with the picker behind Change period (audit 12/8) */
+.gc-perch>summary{list-style:none;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:13px;color:var(--muted);cursor:pointer}
+.gc-perch>summary::-webkit-details-marker{display:none}
+.gc-perch>summary .underline{color:inherit}
+.gc-perch[open]>summary .underline{display:none}
+.gc-perch>.fld{margin-top:6px}
 /* Toasts sit above an open dialog, not on top of its buttons */
 /* ...and beside it in the top-right corner, so they never cover its title (audit 12/8). Width = the space right of the dialog (560 px, or 820 px when wide). */
 body:has(#modal-root .mback) #toast-root{bottom:auto;top:16px;right:16px;transform:none;align-items:flex-end;max-width:min(380px,max(220px,calc(50vw - 300px)))}
