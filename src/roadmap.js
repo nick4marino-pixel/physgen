@@ -197,7 +197,9 @@ function renderHome(){
   let fix = []; try { fix = S.bank.filter(q => !q.retired).map(q => ({q, r:quality(q.id)})).filter(x => x.r.verdict === 'replace' || x.r.verdict === 'revise').sort((a, b) => (a.r.verdict === 'replace' ? 0 : 1) - (b.r.verdict === 'replace' ? 0 : 1)); } catch {}
   let hasRes = false; try { hasRes = Object.values(S.grades).some(x => x && (x.students || []).length) && masteryData().n > 0; } catch {}
   const A = (act, ic, label, sub, extra = '') => `<button class="hm-a" data-act="${act}"${extra}>${homeIc(ic)}<span><b>${label}</b><small>${sub}</small></span></button>`;
-  const nMine = S.history.filter(e => e.config && !e.archived).length + ((S.meta.drafts || []).length);
+  // count tests the way the library lists them: one test given to five periods is one test with five copies, not five tests
+  const fams = l => typeof libFamilies === 'function' ? libFamilies(l).length : l.length;
+  const nMine = fams(S.history.filter(e => e.config && !e.archived)) + ((S.meta.drafts || []).length), nWait = fams(waiting);
   const T = (act, ic, label, sub, extra = '', main = false) => `<button class="hm-t${main ? ' main' : ''}" data-act="${act}"${extra}><span class="hm-t-ic">${homeIc(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
   const more = (n, ws) => n > 0 ? `<button class="hm-pill hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
   const step = (n, name, body, cls = '') => `<div class="hm-step${cls}"><h3 class="hm-sh"><span class="hm-n" aria-hidden="true">${n}</span>${name}</h3>${body}</div>`;
@@ -215,7 +217,7 @@ function renderHome(){
         ${T('my-tests', 'guide', 'Reuse a past test', nMine ? `${nMine} test${nMine === 1 ? '' : 's'}: copy with new numbers or for next year` : 'Copy one with new numbers or for next year')}
         ${T('practice', 'practice', 'Practice for tonight', 'A page students open on any device', du)}
         ${T('gm-new', 'game', 'Run a review game', 'Board, relay or race on the projector', du)}
-        ${T('ws', 'grade', 'Grade a stack', waiting.length ? `${waiting.length} test${waiting.length === 1 ? '' : 's'} waiting: type, scan or import` : 'Type, scan or import scores', ' data-ws="grade"')}
+        ${T('ws', 'grade', 'Grade a stack', waiting.length ? `${nWait} test${nWait === 1 ? '' : 's'} waiting: type, scan or import` : 'Type, scan or import scores', ' data-ws="grade"')}
       </div>
     </section>
     <section class="hm-tools hm-room" aria-labelledby="hm-rm"><h2 class="hm-h2" id="hm-rm">Your classroom</h2><div class="hm-tgrid">${[['seating', 'seat', 'Seating charts', 'New charts that avoid past partners'], ['class-tools', 'board', 'Board tools', 'Group leaders, random groups, timer, noise meter'], ['rosters', 'roster', 'Classes', 'Class lists for each period']].map(([a, ic, l, sub]) => `<button class="hm-tool" data-act="${a}"><span class="hm-tool-ic">${homeIc(ic)}</span><span><b>${l}</b><small>${sub}</small></span></button>`).join('')}</div></section>
