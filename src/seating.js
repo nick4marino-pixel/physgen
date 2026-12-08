@@ -311,14 +311,14 @@ function seatOpen(cid){
   window.addEventListener('keydown', seatZoomKey, true);
   $('#seat-tray').addEventListener('pointerdown', seatDown);
   root.addEventListener('pointermove', () => { if (!SEAT.proj) return; const el = $('#seat-root .seat'); if (!el) return; el.classList.add('seat-mv'); clearTimeout(SEAT.mvT); SEAT.mvT = setTimeout(() => el.classList.remove('seat-mv'), 2500); });
-  root.addEventListener('keydown', seatKey); root.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('seat-opts')) SEAT.optsOpen = e.target.open; }, true); root.addEventListener('change', seatChange); root.addEventListener('input', seatInput);
+  window.addEventListener('keydown', seatKey, true); window.addEventListener('keydown', seatEsc); root.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('seat-opts')) SEAT.optsOpen = e.target.open; }, true); root.addEventListener('change', seatChange); root.addEventListener('input', seatInput);
   if (typeof ResizeObserver !== 'undefined'){ SEAT.ro = new ResizeObserver(() => { cancelAnimationFrame(SEAT.raf); SEAT.raf = requestAnimationFrame(seatDrawStage); }); SEAT.ro.observe(st); }
   seatRender();
   const f = $('.seat-top .btn.primary') || $('.seat-top .btn'); if (f) f.focus();
 }
 function seatClose(){
   if (!SEAT.open) return; SEAT.open = false; SEAT.proj = false;
-  if (SEAT.ro){ SEAT.ro.disconnect(); SEAT.ro = null; } window.removeEventListener('keydown', seatZoomKey, true);
+  if (SEAT.ro){ SEAT.ro.disconnect(); SEAT.ro = null; } window.removeEventListener('keydown', seatZoomKey, true); window.removeEventListener('keydown', seatKey, true); window.removeEventListener('keydown', seatEsc);
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   const root = $('#seat-root'); if (root) root.remove();
   SEAT.bg.forEach(x => x.removeAttribute('inert')); document.body.classList.remove('seat-on');
@@ -704,7 +704,7 @@ function seatEditSide(room){
       ${t.n > 1 ? `<div class="seat-step mt-1"><span class="seat-fl">Shape</span><span class="seg seat-shp">${[['block', 'Facing', t.n > 2], ['line', 'One row', true], ['round', 'Round', t.n > 2]].filter(x => x[2]).map(([k, l]) => `<button type="button" data-act="seat-tshape" data-s="${k}" aria-pressed="${shp === k}">${l}</button>`).join('')}</span></div>` : ''}
       <label class="seat-step mt-1"><span class="seat-fl">Name</span><input class="inp seat-tlab" id="seat-tlab" value="${esc(t.label || '')}" placeholder="Table ${M.tno[t.id]}" maxlength="24"></label>
       ${seatTurnHTML(seatAng(t))}<div class="flex gap-1 flex-wrap mt-2"><button class="btn sm" data-act="seat-tdup">Duplicate</button><button class="btn sm danger" data-act="seat-tdel">Delete</button></div>
-      <p class="help m-0 mt-1">Drag to move. Drag the round handle to turn it. Arrow keys nudge it.</p></div>`; }
+      <p class="help m-0 mt-1">Drag to move. Drag the round handle to turn it. Arrow keys nudge it; Delete removes it.</p></div>`; }
   else if (it) sel = `<div class="seat-sec seat-selp"><h3>${esc(SEAT_ITEM[it.k] ? SEAT_ITEM[it.k].l : 'Part of the room')}</h3><label class="fld"><span class="fld-l">Label on the map</span><input class="inp" id="seat-ilab" value="${esc(it.label || '')}" placeholder="${esc((SEAT_ITEM[it.k] || SEAT_ITEM.label).l)}"></label>
       <div class="grid gap-1 mt-2">${stepper('w', it.k === 'walls' ? 'Width' : 'Length', it.w)}${stepper('h', 'Depth', it.h)}</div>
       ${it.k === 'walls' ? '' : `<div class="seat-step mt-2"><span class="seat-fl">Color</span>${swatches('seat-icol', it.color, SEAT_COLORS)}</div>`}
@@ -830,6 +830,12 @@ function seatMove(c, sh, name, fromK, toK){
 }
 // A saved chart's partner lists follow its seats
 function seatRepair(c, ch){ if (!ch || ch.src === 'import' || ch === c.draft) return; const room = seatRoomOfChart(c, ch); if (!room) return; Object.assign(ch, seatPairsOf(seatModel(room), ch.seats)); }
+// Edit room: deleting a table or a part can be undone (Ctrl+Z)
+function seatRoomSnap(room){ SEAT.rundo = SEAT.rundo || []; SEAT.rundo.push({id:room.id, tables:JSON.parse(JSON.stringify(room.tables || [])), items:room.items ? JSON.parse(JSON.stringify(room.items)) : null}); if (SEAT.rundo.length > 40) SEAT.rundo.shift(); }
+function seatRoomUndo(){
+  const u = (SEAT.rundo || []).pop(); if (!u) return; const room = seatData().rooms.find(r => r.id === u.id); if (!room) return;
+  room.tables = u.tables; if (u.items) room.items = u.items; else delete room.items; SEAT.selT = ''; SEAT.selI = ''; saveSoon(); seatRender(); seatSay('Undone');
+}
 function seatUndo(){
   const ro = seatRoster(), c = ro ? seatCls(ro.id) : null; const u = SEAT.undo.pop(); if (!c || !u) return;
   const ch = u.kind === 'draft' ? c.draft : c.charts.find(x => x.id === u.id); if (!ch){ return; }
@@ -837,15 +843,24 @@ function seatUndo(){
 }
 
 /* --- keyboard and form controls --- */
+// Escape leaves the projector, then Edit room, then the seating charts (heard last, so open menus and boxes close first)
+function seatEsc(e){
+  if (!SEAT.open || e.key !== 'Escape' || e.defaultPrevented || $('#modal-root').innerHTML.trim()) return;
+  e.preventDefault(); e.stopPropagation(); if (SEAT.proj) ACT['seat-proj'](); else if (SEAT.edit) ACT['seat-edit'](); else seatClose();
+}
 function seatKey(e){
+  if (!SEAT.open) return; const mr = $('#modal-root'); if (mr && (mr.contains(e.target) || mr.innerHTML.trim()) && e.key !== 'Escape') return;
+  if (e.target !== document.body && e.target !== document.documentElement && !(e.target.closest && e.target.closest('#seat-root'))) return;
   const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-  if (e.key === 'Escape'){ if ($('#modal-root').innerHTML.trim()) return; e.preventDefault(); e.stopPropagation(); if (SEAT.proj) ACT['seat-proj'](); else if (SEAT.edit) ACT['seat-edit'](); else seatClose(); return; }
+  if (e.key === 'Escape') return; // handled by seatEsc, after menus and the name box have had it
   if (typing) return;
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey){ e.preventDefault(); e.stopPropagation(); seatUndo(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey){ e.preventDefault(); e.stopPropagation(); if (SEAT.edit) seatRoomUndo(); else seatUndo(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (SEAT.edit && (SEAT.selT || SEAT.selI) && /^Arrow/.test(e.key)){ const room = seatRoom(seatCls()); if (!room) return; if (SEAT.selI) seatItemsMat(room); const tb = seatSelObj(room); if (!tb) return; e.preventDefault();
     const f = S.ui.seatFlip ? -1 : 1, d = (SEAT.selI ? 0.25 : 0.5) * f * (e.shiftKey ? 4 : 1); if (e.key === 'ArrowLeft') tb.x -= d; if (e.key === 'ArrowRight') tb.x += d; if (e.key === 'ArrowUp') tb.y -= d; if (e.key === 'ArrowDown') tb.y += d; saveSoon(); seatDrawStage(); return; }
   if (SEAT.edit && (SEAT.selT || SEAT.selI) && (e.key === 'Delete' || e.key === 'Backspace')){ e.preventDefault(); ACT[SEAT.selI ? 'seat-idel' : 'seat-tdel'](); return; }
+  if (!SEAT.edit && SEAT.selK && (e.key === 'Delete' || e.key === 'Backspace')){ const c = seatCls(), sh = c && seatShown(c), n = sh && sh.ch.src !== 'import' && (sh.ch.seats || {})[SEAT.selK];
+    if (n){ e.preventDefault(); const k = SEAT.selK; seatMove(c, sh, n, k, ''); SEAT.selK = ''; seatDrawStage(); seatDrawSide(); toast(`${seatShow(c, n)} is off the chart. Ctrl+Z puts them back.`); } return; }
   if (!SEAT.edit && e.key.toLowerCase() === 'n' && $('[data-act="seat-new"]')){ e.preventDefault(); ACT['seat-new'](); return; }
   if (!SEAT.edit && e.key === 'F2' && t.classList && t.classList.contains('seat-s') && t.dataset.n){ e.preventDefault(); seatNameEdit(t.dataset.k); return; }
   if (!SEAT.edit && (e.key === 'Enter' || e.key === ' ') && t.classList && t.classList.contains('seat-s')){ e.preventDefault(); if (SEAT.selK === t.dataset.k && t.dataset.n){ seatNameEdit(t.dataset.k); return; } SEAT.selK = t.dataset.k; seatDrawStage(); seatDrawSide(); const el = $(`.seat-s[data-k="${CSS.escape(t.dataset.k)}"]`); if (el) el.focus(); }
@@ -982,9 +997,9 @@ Object.assign(ACT, {
   'seat-isz':b => { const room = seatRoom(seatCls()); if (!room) return; seatItemsMat(room); const it = seatSelObj(room); if (!it || SEAT.selT) return; const k = b.dataset.k;
     it[k] = Math.max(k === 'w' ? 0.5 : 0.2, Math.round((it[k] + +b.dataset.d) * 4) / 4); saveSoon(); seatRender(); },
   'seat-idup':() => { const room = seatRoom(seatCls()); if (!room) return; const L = seatItemsMat(room), it = L.find(x => x.id === SEAT.selI); if (!it) return; const n = Object.assign({}, it, {id:'i' + Math.random().toString(36).slice(2, 8), x:it.x + 1, y:it.y + 1}); L.push(n); SEAT.selI = n.id; saveSoon(); seatRender(); },
-  'seat-idel':() => { const room = seatRoom(seatCls()); if (!room) return; room.items = seatItemsMat(room).filter(x => x.id !== SEAT.selI); SEAT.selI = ''; saveSoon(); seatRender(); },
+  'seat-idel':() => { const room = seatRoom(seatCls()); if (!room) return; seatRoomSnap(room); toast('Deleted. Ctrl+Z brings it back.'); room.items = seatItemsMat(room).filter(x => x.id !== SEAT.selI); SEAT.selI = ''; saveSoon(); seatRender(); },
   'seat-tdup':() => { const room = seatRoom(seatCls()), t = room && room.tables.find(x => x.id === SEAT.selT); if (!t) return; const [w] = seatTW(t), n = Object.assign({}, t, {id:'t' + Math.random().toString(36).slice(2, 8), x:t.x + w + 1}); room.tables.push(n); SEAT.selT = n.id; saveSoon(); seatRender(); },
-  'seat-tdel':() => { const room = seatRoom(seatCls()); if (!room) return; room.tables = room.tables.filter(x => x.id !== SEAT.selT); SEAT.selT = ''; saveSoon(); seatRender(); },
+  'seat-tdel':() => { const room = seatRoom(seatCls()); if (!room) return; seatRoomSnap(room); toast('Table deleted. Ctrl+Z brings it back.'); room.tables = room.tables.filter(x => x.id !== SEAT.selT); SEAT.selT = ''; saveSoon(); seatRender(); },
   'seat-room-copy':() => { const room = seatRoom(seatCls()); if (!room) return; const r = {id:uid(), name:room.name + ' (copy)', tables:clone(room.tables).map(t => Object.assign(t, {id:'t' + Math.random().toString(36).slice(2, 8)}))}; if (Array.isArray(room.items)) r.items = clone(room.items); seatData().rooms.push(r); const c = seatCls(); if (c) c.room = r.id; saveSoon(); seatRender(); toast('Room copied. Changes now go to the copy.', 'success'); },
   'seat-room-del':async () => { const d = seatData(), room = seatRoom(seatCls()); if (!room || d.rooms.length < 2) return;
     if (!await confirmBox('Delete this room?', `“${room.name}” is removed. Classes that used it switch to another room. Past charts stay in each class’s history.`, 'Delete', true)) return;

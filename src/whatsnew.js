@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Delete key in seating charts', x:'In Seating charts → Edit room, click a table or part of the room and press Delete to remove it. On a chart, click a student and press Delete to take them off their seat. Ctrl+Z undoes either one.'},
   {d:'2026-12-08', t:'Edit a unit’s topics from your lesson plans', x:'In Lesson plans, open a day’s Topic menu and choose Edit topic list… to rename, reorder (drag), delete or add the unit’s topics right there. A rename reaches every question, lesson plan day and student page with that topic. Deleting a topic that’s in use asks first.'},
   {d:'2026-12-08', t:'Simpler seating rules', x:'In Seating charts → Rules, each rule is one short row that names its students; click a row to change it. Add rules with + Add a rule, or click a student’s name on the chart to lock their seat, seat them near the board, keep them apart from someone or seat them together. Settings for new charts are under Chart options.'},
   {d:'2026-12-08', t:'Nicknames on seating charts', x:'In Seating charts, click a student’s name, then click it again to type the name they go by: a nickname or a corrected spelling. It shows on that class’s charts and printouts, and the class list stays the same. The same box is under the student’s name on the right.'},
