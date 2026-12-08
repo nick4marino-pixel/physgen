@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-2F77L1SmU0TUebzmdS0XOgR73AVONvwL6fTmAtRD3F4=' 'sha256-xNDt4nKbYvGu6sUKwyg3btjKzATIoszu6ClAvAlyl84=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-2F77L1SmU0TUebzmdS0XOgR73AVONvwL6fTmAtRD3F4=' 'sha256-/kwG5gr9AOg0v4DCC4YBRjfh7H6DtphUeDdOq7nSoNo=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -431,6 +431,16 @@ html.dk .k-cart .seat-iti,html.dk .k-bin .seat-iti{background:#2a2e35}html.dk .k
 .seat-sw button[aria-pressed=true]{outline:2px solid var(--brand);outline-offset:2px}.seat-sw .c-none{background:linear-gradient(135deg,var(--panel) 45%,#c3cad6 45% 55%,var(--panel) 55%)}
 .seat-sw .c-gray{background:#dfe3e9}.seat-sw .c-wood{background:#ead9bf}.seat-sw .c-blue{background:#dbe9fb}.seat-sw .c-green{background:#dcf1e0}.seat-sw .c-yellow{background:#fff3c4}.seat-sw .c-red{background:#fde2e1}.seat-sw .c-purple{background:#ece3fa}.seat-sw .c-dark{background:#2f3238}.seat-sw .c-white{background:#fff}
 .seat-ig{margin:10px 0 4px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.seat-tlab{flex:1;min-width:0;max-width:170px}
+.seat-nmed{position:absolute;z-index:6;height:34px;font-size:15px;font-weight:650;text-align:center;box-shadow:0 4px 16px rgba(16,24,40,.18);border:2px solid var(--brand)!important}#seat-shown{flex:1;min-width:0}
+.seat-rules{display:grid;gap:6px;margin-top:10px}.seat-rule{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.seat-rh2{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;background:none;border:0;text-align:left;cursor:pointer;color:inherit;font:inherit}.seat-rh2:hover{background:var(--soft)}
+.seat-rh2 b{display:block;font-size:13.5px}.seat-rsum{display:block;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat-ric{width:26px;height:26px;border-radius:8px;background:var(--soft);display:grid;place-items:center;font-size:13px;flex:none;color:var(--ink)}
+.seat-chev{font-size:18px;color:var(--muted);transform:rotate(90deg);transition:transform .15s;flex:none;line-height:1}.seat-rule.open .seat-chev{transform:rotate(-90deg)}.seat-rule.open{border-color:#b9c7de}
+.seat-rbody{padding:2px 12px 12px;border-top:1px solid var(--line)}.seat-rbody .seat-chips{margin-top:8px}
+.seat-rwarn{width:18px;height:18px;border-radius:50%;background:#d08a00;color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;flex:none}
+.seat-opts{padding-top:12px}.seat-opts>summary{cursor:pointer;list-style:none;display:block}.seat-opts>summary::-webkit-details-marker{display:none}.seat-opts>summary b{font-size:14px}.seat-opts>summary::before{content:'›';display:inline-block;margin-right:6px;transition:transform .15s}.seat-opts[open]>summary::before{transform:rotate(90deg)}
+.seat-opts .seat-sec{border:0;padding:12px 0 0;margin:0}.seat-radd .menu-pop{right:0;left:auto;min-width:250px}.seat-radd .menu-pop button{white-space:nowrap}
 .seat-steps{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13.5px}
 .seat-addt{display:flex;flex-wrap:wrap;gap:4px}
 .seat-gridv{padding:20px;overflow:auto;height:100%}.seat-gt,.seat-mini{border-collapse:collapse}.seat-gt td{border:1px solid var(--line);padding:6px 8px;min-width:70px;height:34px;font-size:14px}.seat-gt td.on,.seat-mini td.on{background:var(--soft);font-weight:600}
@@ -29529,7 +29539,7 @@ function seatOpen(cid){
   window.addEventListener('keydown', seatZoomKey, true);
   $('#seat-tray').addEventListener('pointerdown', seatDown);
   root.addEventListener('pointermove', () => { if (!SEAT.proj) return; const el = $('#seat-root .seat'); if (!el) return; el.classList.add('seat-mv'); clearTimeout(SEAT.mvT); SEAT.mvT = setTimeout(() => el.classList.remove('seat-mv'), 2500); });
-  root.addEventListener('keydown', seatKey); root.addEventListener('change', seatChange); root.addEventListener('input', seatInput);
+  root.addEventListener('keydown', seatKey); root.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('seat-opts')) SEAT.optsOpen = e.target.open; }, true); root.addEventListener('change', seatChange); root.addEventListener('input', seatInput);
   if (typeof ResizeObserver !== 'undefined'){ SEAT.ro = new ResizeObserver(() => { cancelAnimationFrame(SEAT.raf); SEAT.raf = requestAnimationFrame(seatDrawStage); }); SEAT.ro.observe(st); }
   seatRender();
   const f = $('.seat-top .btn.primary') || $('.seat-top .btn'); if (f) f.focus();
@@ -29609,6 +29619,11 @@ function seatNameParts(n, style, dup){
   const ini = rest.charAt(0).toUpperCase() + '.';
   return style === 'first' ? [dup && dup.has(seatNorm(f)) ? `${f} ${ini}` : f, ''] : [`${f} ${ini}`, ''];
 }
+// The name a class's charts show for a student: their class-list name, or the one the teacher typed on the chart
+// (a nickname or a corrected spelling). Kept per class in c.nick by the class-list name; charts keep the class-list name.
+function seatShow(c, n){ return (n && c && isObj(c.nick) && c.nick[seatNorm(n)]) || n; }
+function seatSetShow(c, n, v){ if (!c || !n) return; if (!isObj(c.nick)) c.nick = {}; v = String(v || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  if (!v || v === n) delete c.nick[seatNorm(n)]; else c.nick[seatNorm(n)] = v; }
 function seatDupFirst(ro){ const c = {}; seatNames(ro).forEach(n => { const f = seatNorm(n.split(/\s+/)[0]); c[f] = (c[f] || 0) + 1; }); return new Set(Object.keys(c).filter(k => c[k] > 1)); }
 const seatNameStyle = () => ['full', 'initial', 'first'].includes(S.ui.seatNames) ? S.ui.seatNames : 'full';
 // Shrink names that don't fit their seat (never break a name in the middle)
@@ -29701,7 +29716,8 @@ function seatDrawStage(){
   const rep = !SEAT.edit && sh ? seatReport(c, ro, room, sh.ch) : null, V = SEAT.view = seatViewFor(st, M);
   const fs = Math.max(11, Math.min(V.uy * 0.3, V.ux * 0.26, SEAT.proj ? 44 : 22)), lk = c ? c.rules.lock : {}, style = seatNameStyle(), dup = seatDupFirst(ro), q = seatNorm(SEAT.find || '');
   const lockAt = {}; Object.entries(lk).forEach(([n, k]) => { lockAt[k] = n; }); const TB = Object.fromEntries(M.tables.map(t => [t.id, t]));
-  const CARD = SEAT.edit ? null : seatCards(M, V, seats, style, dup, fs, st);
+  const SH = {}; Object.entries(seats).forEach(([k, n]) => { SH[k] = seatShow(c, n); });
+  const CARD = SEAT.edit ? null : seatCards(M, V, SH, style, dup, fs, st);
   let h = '';
   V.grid = room.grid !== false; h = `<div class="seat-cv"${room.tcolor ? ` data-tc="${esc(room.tcolor)}"` : ''} style="width:${V.cw}px;height:${V.chh}px">`;
   const lay = it => it.k === 'walls' ? 0 : it.k === 'rug' ? 1 : 2;
@@ -29709,9 +29725,9 @@ function seatDrawStage(){
   M.tables.forEach(t => { const [w, hh] = seatTW(t), a = seatAng(t), R = seatRect(V, t.x + w / 2, t.y + hh / 2, w + 0.2, hh + 0.2, a), sel = SEAT.edit && SEAT.selT === t.id;
     h += `<div class="seat-tb${t.n > 1 ? '' : ' one'}${t.shape === 'round' && t.n > 1 ? ' round' : ''}${sel ? ' sel' : ''}" data-t="${esc(t.id)}" data-tf="${R.tf}" style="${seatBoxCss(R)}">${t.n > 1 || SEAT.edit ? `<span class="seat-tn" style="${R.rot ? `transform:rotate(${-a}deg)` : ''}"${t.extra ? ` title="${t.extra} extra seat${t.extra === 1 ? '' : 's'} for this class"` : ''}>${esc(t.label || String(M.tno[t.id]))}${t.extra ? `<i class="seat-tx">+${t.extra} seat${t.extra === 1 ? '' : 's'}</i>` : ''}</span>` : ''}${sel ? `<i class="seat-rh" title="Drag to turn the table (hold Alt for any angle)" aria-hidden="true"></i>` : ''}</div>`; });
   M.seats.forEach(s => { const n = seats[s.k] || '', f = rep && rep.flag[s.k], locked = !SEAT.edit && lockAt[s.k] && n && seatNorm(lockAt[s.k]) === seatNorm(n);
-    const [a1, a2] = seatNameParts(n, style, dup), nm = `<b>${esc(a1)}</b>${a2 ? `<span>${esc(a2)}</span>` : ''}`, R = (CARD && CARD[s.k]) || seatRect(V, s.x + 0.5, s.y + 0.5, 0.9, 0.9, s.ang);
-    const hit = q && n ? (seatNorm(n).includes(q) ? ' hit' : ' dim') : '', bk = CARD ? seatBackCard(TB[s.t], s, R, V) : seatBack(TB[s.t], +s.k.split('.')[1], R.rot, V.flip);
-    h += `<div class="seat-s bk-${bk}${n ? '' : ' open'}${f ? ' ' + f : ''}${hit}${!SEAT.edit && SEAT.selK === s.k ? ' sel' : ''}" data-k="${esc(s.k)}"${n ? ` data-n="${esc(n)}" title="${esc(n)}${locked ? ' (locked in this seat)' : ''}"` : ''} style="${seatBoxCss(R)};font-size:${fs}px" data-tf="${R.tf}" ${SEAT.edit ? '' : 'tabindex="0"'}>${SEAT.edit || !n ? '' : `<div class="seat-in"${R.rot ? ` style="transform:rotate(${-s.ang}deg)"` : ''}>${nm}</div>`}${locked ? `<i class="seat-lk" aria-label="locked">${ico('lock', Math.max(10, fs * 0.6))}</i>` : ''}</div>`; });
+    const shn = seatShow(c, n), [a1, a2] = seatNameParts(shn, style, dup), nm = `<b>${esc(a1)}</b>${a2 ? `<span>${esc(a2)}</span>` : ''}`, R = (CARD && CARD[s.k]) || seatRect(V, s.x + 0.5, s.y + 0.5, 0.9, 0.9, s.ang);
+    const hit = q && n ? (seatNorm(n).includes(q) || seatNorm(shn).includes(q) ? ' hit' : ' dim') : '', bk = CARD ? seatBackCard(TB[s.t], s, R, V) : seatBack(TB[s.t], +s.k.split('.')[1], R.rot, V.flip);
+    h += `<div class="seat-s bk-${bk}${n ? '' : ' open'}${f ? ' ' + f : ''}${hit}${!SEAT.edit && SEAT.selK === s.k ? ' sel' : ''}" data-k="${esc(s.k)}"${n ? ` data-n="${esc(n)}" title="${esc(shn !== n ? `${shn} (${n} on the class list)` : n)}${locked ? ' (locked in this seat)' : ''}${!SEAT.edit ? '. Click again to change the name shown' : ''}"` : ''} style="${seatBoxCss(R)};font-size:${fs}px" data-tf="${R.tf}" ${SEAT.edit ? '' : 'tabindex="0"'}>${SEAT.edit || !n ? '' : `<div class="seat-in"${R.rot ? ` style="transform:rotate(${-s.ang}deg)"` : ''}>${nm}</div>`}${locked ? `<i class="seat-lk" aria-label="locked">${ico('lock', Math.max(10, fs * 0.6))}</i>` : ''}</div>`; });
   h += '</div>';
   if (SEAT.edit && !M.tables.length) h += `<div class="seat-empty" style="position:absolute;inset:0;pointer-events:none"><p>This room has no tables. Add some on the right.</p></div>`;
   st.innerHTML = h; seatFitNames(st);
@@ -29747,8 +29763,8 @@ function seatWheel(e){
 }
 // Light up the seats whose names match the search, dim the rest; scroll the first match into view
 function seatFindApply(){
-  const q = seatNorm(SEAT.find || ''); let first = null;
-  $$('#seat-stage .seat-s').forEach(el => { const n = el.dataset.n, on = !!(q && n && seatNorm(n).includes(q)); el.classList.toggle('hit', on); el.classList.toggle('dim', !!(q && n && !on)); if (on && !first) first = el; });
+  const q = seatNorm(SEAT.find || ''), c = seatCls(); let first = null;
+  $$('#seat-stage .seat-s').forEach(el => { const n = el.dataset.n, on = !!(q && n && (seatNorm(n).includes(q) || seatNorm(seatShow(c, n)).includes(q))); el.classList.toggle('hit', on); el.classList.toggle('dim', !!(q && n && !on)); if (on && !first) first = el; });
   if (first) first.scrollIntoView({block:'nearest', inline:'nearest'});
 }
 // An imported chart is shown the way its file had it, as a grid of names
@@ -29802,6 +29818,19 @@ function seatChartHTML(c, ro, room){
   h += seatSelHTML(c, ro, room, ch);
   return h;
 }
+// Type the name a student goes by right on their bubble (Enter or clicking away saves, Escape cancels)
+function seatNameEdit(k){
+  const ro = seatRoster(), c = ro ? seatCls(ro.id) : null, sh = c && seatShown(c), n = sh && (sh.ch.seats || {})[k], el = $(`#seat-stage .seat-s[data-k="${CSS.escape(k)}"]`);
+  if (!n || !el) return; SEAT.selK = k; seatDrawSide();
+  const r = el.getBoundingClientRect(), st = $('#seat-stage'), sr = st.getBoundingClientRect(), inp = document.createElement('input'), w = Math.max(150, r.width + 40);
+  inp.className = 'inp seat-nmed'; inp.value = seatShow(c, n); inp.setAttribute('aria-label', `Name shown for ${n}`); inp.placeholder = n; inp.maxLength = 60;
+  Object.assign(inp.style, {left:(r.left + r.width / 2 - w / 2 - sr.left + st.scrollLeft) + 'px', top:(r.top + r.height / 2 - 17 - sr.top + st.scrollTop) + 'px', width:w + 'px'});
+  st.appendChild(inp); inp.focus(); inp.select();
+  let done = false; const fin = save => { if (done) return; done = true; if (save){ const was = seatShow(c, n); seatSetShow(c, n, inp.value); const now = seatShow(c, n); if (now !== was){ saveSoon(); seatSay(now === n ? `${n} shows by their class-list name` : `${n} shows as ${now}`); } }
+    inp.remove(); seatDrawStage(); seatDrawSide(); const b = $(`#seat-stage .seat-s[data-k="${CSS.escape(k)}"]`); if (b) b.focus(); };
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter'){ e.preventDefault(); fin(true); } else if (e.key === 'Escape'){ e.preventDefault(); fin(false); } });
+  inp.addEventListener('pointerdown', e => e.stopPropagation()); inp.addEventListener('blur', () => fin(true));
+}
 // The student picked on the chart: who they sat with before, and quick rules
 function seatSelHTML(c, ro, room, ch){
   const n = SEAT.selK && (ch.seats || {})[SEAT.selK]; if (!n) return `<p class="help">Click a name to see who that student sat with before, or to lock them in their seat.</p>`;
@@ -29811,42 +29840,62 @@ function seatSelHTML(c, ro, room, ch){
   mine.sort((a, b) => b[1] - a[1] || String(b[2]).localeCompare(String(a[2])));
   const locked = c.rules.lock[key] === SEAT.selK, front = c.rules.front.some(x => seatNorm(x) === key);
   const others = seatStudents(c, ro).filter(x => seatNorm(x) !== key);
-  return `<div class="seat-sec seat-selbox"><h3>${esc(n)}</h3>
+  const shn = seatShow(c, n);
+  return `<div class="seat-sec seat-selbox"><h3>${esc(shn)}</h3>${shn !== n ? `<p class="help m-0">${esc(n)} on the class list</p>` : ''}
+    <div class="flex gap-1 items-center mt-2"><label class="seat-fl" for="seat-shown">Name shown</label><input class="inp" id="seat-shown" value="${esc(shn)}" placeholder="${esc(n)}" maxlength="60">${shn !== n ? `<button class="btn sm" data-act="seat-shown-reset">Reset</button>` : ''}</div>
+    <p class="help m-0 mt-1 mb-2">A nickname or corrected spelling for this class’s charts. The class list stays the same.</p>
     <p class="help m-0">${mine.length ? 'Partners before: ' + mine.slice(0, 10).map(([x, k]) => `${esc(real(x))}${k > 1 ? ' ×' + k : ''}`).join(', ') : 'No partners on past charts.'}</p>
     <div class="flex gap-1 flex-wrap mt-2"><button class="btn sm" data-act="seat-lock" aria-pressed="${locked}">${ico('lock', 14)} ${locked ? 'Unlock seat' : 'Lock in this seat'}</button><button class="btn sm" data-act="seat-front" aria-pressed="${front}">${front ? 'Not a front seat' : 'Needs a front seat'}</button></div>
-    <div class="flex gap-1 items-center mt-2"><select class="inp" id="seat-apart-w" aria-label="Keep apart from"><option value="">Keep apart from…</option>${others.map(x => `<option>${esc(x)}</option>`).join('')}</select></div></div>`;
+    <div class="grid gap-1 mt-2"><select class="inp" id="seat-apart-w" aria-label="Keep apart from"><option value="">Keep apart from…</option>${others.map(x => `<option value="${esc(x)}">${esc(seatShow(c, x))}</option>`).join('')}</select>
+    <select class="inp" id="seat-tog-w" aria-label="Seat together with"><option value="">Seat together with…</option>${others.map(x => `<option value="${esc(x)}">${esc(seatShow(c, x))}</option>`).join('')}</select></div>
+    <button class="btn sm mt-2" data-act="seat-skipme">Not seated for now</button></div>`;
 }
 // Keep-apart or sit-together groups: each group is a card of names with its own add list
-function seatGroupList(c, k){
-  const L = c.rules.groups.filter(g => g.k === k), ro = seatRoster(), all = seatNames(ro), base = seatBase(c), nT = base ? seatModel(base).tables.length : 0;
-  const head = k === 'apart' ? ['Keep apart', 'No two students in a group sit at the same table. Groups can have any number of students.'] : ['Sit together', 'Students in a group sit at the same table when it fits, or next to each other.'];
-  return `<div class="seat-sec"><h3>${head[0]}</h3><p class="help m-0">${head[1]}</p>${L.map((g, gi) => {
-    const big = k === 'apart' && nT && g.names.length > nT, fit = k === 'together' && base && g.names.length > Math.max(...seatModel(base).tables.map(t => t.n | 0));
-    return `<div class="seat-grp" data-g="${esc(g.id)}"><div class="seat-grph"><b>${k === 'apart' ? 'Group' : 'Together'} ${gi + 1}</b><span class="help">${g.names.length} student${g.names.length === 1 ? '' : 's'}</span><button class="btn icon ghost sm ml-auto" data-act="seat-gdel" data-g="${esc(g.id)}" aria-label="Delete this group" title="Delete this group">✕</button></div>
-      <div class="seat-chips">${g.names.map((n, i) => `<span class="seat-tag">${esc(n)}<button data-act="seat-grm" data-g="${esc(g.id)}" data-i="${i}" aria-label="Remove ${esc(n)}">✕</button></span>`).join('')}</div>
-      <select class="inp seat-gadd" data-g="${esc(g.id)}" aria-label="Add a student to this group"><option value="">Add a student…</option>${all.filter(n => !g.names.some(x => seatNorm(x) === seatNorm(n))).map(n => `<option>${esc(n)}</option>`).join('')}</select>
-      ${k === 'apart' ? `<label class="tog mt-1"><input type="checkbox" class="seat-gnear" data-g="${esc(g.id)}"${g.near !== false ? ' checked' : ''}><span>Not at tables next to each other either</span></label>` : ''}
-      ${big ? `<p class="seat-warn m-0 mt-1">The room has ${nT} tables, so some of these ${g.names.length} must share one.</p>` : fit ? `<p class="seat-warn m-0 mt-1">No table seats ${g.names.length}, so they sit at tables next to each other.</p>` : ''}</div>`; }).join('')}
-    <button class="btn sm mt-2" data-act="seat-gnew" data-k="${k}">+ New ${k === 'apart' ? 'keep-apart' : 'sit-together'} group</button></div>`;
+// Rules: one short row per rule (who, and what it does); a row opens to edit it. New rules come from one menu
+// or from a student's name on the chart. Settings for every new chart sit folded under "Chart options".
+function seatRuleRow(id, icon, title, sum, body, warn){
+  const open = SEAT.ruleOpen === id;
+  return `<div class="seat-rule${open ? ' open' : ''}" data-r="${esc(id)}"><button class="seat-rh2" data-act="seat-ropen" data-r="${esc(id)}" aria-expanded="${open}"><span class="seat-ric" aria-hidden="true">${icon}</span><span class="min-w-0 flex-1"><b>${esc(title)}</b><span class="seat-rsum">${sum}</span></span>${warn ? '<span class="seat-rwarn" title="Check this rule">!</span>' : ''}<span class="seat-chev" aria-hidden="true">›</span></button>${open ? `<div class="seat-rbody">${body}</div>` : ''}</div>`;
 }
-const seatOpts = c => seatNames(seatRoster()).map(n => `<option>${esc(n)}</option>`).join('');
-function seatNameList(c, k, label, help){
-  const L = c.rules[k];
-  return `<div class="seat-sec"><h3>${label}</h3><p class="help m-0">${help}</p><div class="seat-chips">${L.map((n, i) => `<span class="seat-tag">${esc(n)}<button data-act="seat-rmn" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(n)}">✕</button></span>`).join('')}</div>
-    <select class="inp seat-addn" data-k="${k}" aria-label="${esc(label)}: add a student"><option value="">Add a student…</option>${seatNames(seatRoster()).filter(n => !L.some(x => seatNorm(x) === seatNorm(n))).map(n => `<option>${esc(n)}</option>`).join('')}</select></div>`;
+const seatWho = (L, c) => L.length ? esc(L.map(n => seatShow(c, n).split(/\s+/)[0]).join(', ')) : '<i>No students yet</i>';
+function seatGroupRow(c, g, all, nT, base){
+  const k = g.k, big = k === 'apart' && nT && g.names.length > nT, fit = k === 'together' && base && g.names.length > Math.max(...seatModel(base).tables.map(t => t.n | 0));
+  const body = `<div class="seat-chips">${g.names.map((n, i) => `<span class="seat-tag">${esc(seatShow(c, n))}<button data-act="seat-grm" data-g="${esc(g.id)}" data-i="${i}" aria-label="Remove ${esc(n)}">✕</button></span>`).join('')}</div>
+      <select class="inp seat-gadd" data-g="${esc(g.id)}" aria-label="Add a student to this group"><option value="">Add a student…</option>${all.filter(n => !g.names.some(x => seatNorm(x) === seatNorm(n))).map(n => `<option value="${esc(n)}">${esc(seatShow(c, n))}</option>`).join('')}</select>
+      ${k === 'apart' ? `<label class="tog mt-1"><input type="checkbox" class="seat-gnear" data-g="${esc(g.id)}"${g.near !== false ? ' checked' : ''}><span>Not at tables next to each other either</span></label>` : ''}
+      ${big ? `<p class="seat-warn m-0 mt-1">The room has ${nT} tables, so some of these ${g.names.length} must share one.</p>` : fit ? `<p class="seat-warn m-0 mt-1">No table seats ${g.names.length}, so they sit at tables next to each other.</p>` : ''}
+      <div class="flex mt-2"><button class="btn sm danger ml-auto" data-act="seat-gdel" data-g="${esc(g.id)}">Delete rule</button></div>`;
+  return seatRuleRow(g.id, k === 'apart' ? '↔' : '●', k === 'apart' ? 'Keep apart' : 'Sit together', seatWho(g.names, c), body, big || fit);
+}
+function seatListRow(c, k, all){
+  const L = c.rules[k], title = k === 'front' ? 'Near the board' : 'Not seated for now';
+  const body = `${k === 'front' ? '<p class="help m-0">Vision, hearing, focus or a plan that calls for it.</p>' : '<p class="help m-0">Out for a while. They stay on the class list.</p>'}<div class="seat-chips">${L.map((n, i) => `<span class="seat-tag">${esc(seatShow(c, n))}<button data-act="seat-rmn" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(n)}">✕</button></span>`).join('')}</div>
+    <select class="inp seat-addn" data-k="${k}" aria-label="${esc(title)}: add a student"><option value="">Add a student…</option>${all.filter(n => !L.some(x => seatNorm(x) === seatNorm(n))).map(n => `<option value="${esc(n)}">${esc(seatShow(c, n))}</option>`).join('')}</select>
+    ${L.length ? `<div class="flex mt-2"><button class="btn sm danger ml-auto" data-act="seat-rclear" data-k="${k}">Clear</button></div>` : ''}`;
+  return seatRuleRow(k, k === 'front' ? '▲' : '–', title, seatWho(L, c), body);
 }
 function seatRulesHTML(c, ro){
-  const nTag = Object.values(c.rules.tags).filter(Boolean).length, nLock = Object.keys(c.rules.lock).length;
-  return seatGroupList(c, 'apart') + seatGroupList(c, 'together')
-    + seatNameList(c, 'front', 'Near the board', 'Vision, hearing, focus or a plan that calls for it.')
-    + seatNameList(c, 'skip', 'Not seated', 'Students who are out for a while. They stay on the class list.')
-    + seatExtraHTML(c, ro) + `<div class="seat-sec"><h3>Locked seats</h3><p class="help m-0">${nLock ? `${nLock} student${nLock === 1 ? ' stays' : 's stay'} in the same seat on every new chart.` : 'Click a name on the chart, then Lock in this seat.'}</p>${nLock ? '<button class="btn sm mt-1" data-act="seat-unlock-all">Unlock everyone</button>' : ''}</div>
-    <div class="seat-sec"><h3>Mix groups</h3><label class="tog"><input type="checkbox" id="seat-mix"${c.opts.mix ? ' checked' : ''}><span>Spread each group across the tables</span></label><p class="help m-0">Give students a group (a level, a language, anything). ${nTag ? `${nTag} student${nTag === 1 ? ' has' : 's have'} a group.` : ''}</p><button class="btn sm mt-1" data-act="seat-tags">Set groups…</button></div>
-    <div class="seat-sec"><h3>New charts</h3>
-      <label class="fld"><span class="fld-l">Avoid partners from</span><select class="inp" id="seat-look">${[[0, 'All past charts'], [1, 'The last chart'], [2, 'The last 2 charts'], [3, 'The last 3 charts'], [5, 'The last 5 charts'], [10, 'The last 10 charts']].map(([v, l]) => `<option value="${v}"${(+c.opts.look || 0) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+  const nTag = Object.values(c.rules.tags).filter(Boolean).length, nLock = Object.keys(c.rules.lock).length, all = seatNames(ro), base = seatBase(c), nT = base ? seatModel(base).tables.length : 0;
+  const rows = c.rules.groups.map(g => seatGroupRow(c, g, all, nT, base))
+    .concat(['front', 'skip'].filter(k => c.rules[k].length || SEAT.ruleOpen === k).map(k => seatListRow(c, k, all)));
+  if (nLock) rows.push(seatRuleRow('lock', '🔒︎', 'Locked seats', `${nLock} student${nLock === 1 ? '' : 's'}: ${seatWho(Object.keys(c.rules.lock).map(x => all.find(n => seatNorm(n) === x) || x), c)}`, `<p class="help m-0">They stay in the same seat on every new chart. To unlock one, click their name on the chart.</p><div class="flex mt-2"><button class="btn sm danger ml-auto" data-act="seat-unlock-all">Unlock everyone</button></div>`));
+  const look = [[0, 'All past charts'], [1, 'The last chart'], [2, 'The last 2 charts'], [3, 'The last 3 charts'], [5, 'The last 5 charts'], [10, 'The last 10 charts']], lk = look.find(x => x[0] === (+c.opts.look || 0)) || look[0];
+  const M = base && seatModel(base), short = M && c.opts.extra === 'off' ? seatStudents(c, ro).length - M.N : 0;
+  const optSum = [`avoids partners from ${lk[1].toLowerCase()}`, c.opts.move !== false ? 'everyone moves' : '', c.opts.mix ? 'mixes groups' : ''].filter(Boolean).join(' · ');
+  return `<div class="seat-sec seat-rtop"><div class="flex items-center gap-2"><h3 class="m-0 flex-1">Rules for this class</h3>
+      <details class="menu seat-radd"><summary class="btn sm">+ Add a rule</summary><div class="menu-pop">
+        <button data-act="seat-gnew" data-k="apart">↔ Keep students apart</button><button data-act="seat-gnew" data-k="together">● Seat students together</button>
+        <button data-act="seat-radd" data-k="front">▲ Seat near the board</button><button data-act="seat-radd" data-k="skip">– Not seated for now</button>
+        <div class="menu-h">From the chart</div><p class="help m-0 px-3 pb-2">Click a student’s name to lock their seat or keep them apart from someone.</p></div></details></div>
+    ${rows.length ? `<div class="seat-rules">${rows.join('')}</div>` : `<p class="help m-0 mt-2">No rules yet. New charts already keep past partners apart.</p>`}
+    ${short > 0 ? `<p class="seat-warn m-0 mt-2">${short} more student${short === 1 ? '' : 's'} than seats. See Chart options.</p>` : ''}</div>
+    <details class="seat-sec seat-opts"${SEAT.optsOpen ? ' open' : ''}><summary><b>Chart options</b><span class="seat-rsum">${esc(optSum)}</span></summary>
+      <label class="fld mt-2"><span class="fld-l">Avoid partners from</span><select class="inp" id="seat-look">${look.map(([v, l]) => `<option value="${v}"${lk[0] === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="fld mt-2"><span class="fld-l">Empty seats</span><select class="inp" id="seat-emptyo"><option value="back"${c.opts.empty !== 'any' ? ' selected' : ''}>At the back</option><option value="any"${c.opts.empty === 'any' ? ' selected' : ''}>Anywhere</option></select></label>
       <label class="tog mt-2"><input type="checkbox" id="seat-move"${c.opts.move !== false ? ' checked' : ''}><span>Everyone moves to a new seat and table</span></label>
-      <p class="help m-0 mt-1">Recent charts count most. A partner from the last chart is avoided hardest.</p></div>`;
+      <label class="tog mt-1"><input type="checkbox" id="seat-mix"${c.opts.mix ? ' checked' : ''}><span>Spread student groups across the tables</span></label>
+      <p class="help m-0 ml-6">${nTag ? `${nTag} student${nTag === 1 ? ' has' : 's have'} a group.` : 'A group can be a level, a language, anything.'} <button class="btn sm" data-act="seat-tags">Set groups…</button></p>
+      ${seatExtraHTML(c, ro)}</details>`;
 }
 // More students than seats: extra seats for this class only
 function seatExtraHTML(c, ro){
@@ -29991,7 +30040,7 @@ function seatDown(e){
     $$('.seat-s.drop').forEach(x => x.classList.remove('drop')); const over = document.elementFromPoint(ev.clientX, ev.clientY), tgt = over && over.closest('.seat-s'); if (tgt && tgt !== src) tgt.classList.add('drop'); };
   const up = ev => { host.removeEventListener('pointermove', mv); host.removeEventListener('pointerup', up); host.removeEventListener('pointercancel', up);
     $$('.seat-s.drop').forEach(x => x.classList.remove('drop'));
-    if (!ghost){ if (fromK){ SEAT.selK = SEAT.selK === fromK ? '' : fromK; seatDrawStage(); seatDrawSide(); } return; }
+    if (!ghost){ if (fromK){ if (SEAT.selK === fromK) seatNameEdit(fromK); else { SEAT.selK = fromK; S.ui.seatTab = 'chart'; seatDrawStage(); seatDrawSide(); } } return; }
     ghost.remove(); src.classList.remove('dragging');
     const over = document.elementFromPoint(ev.clientX, ev.clientY), tgt = over && over.closest('.seat-s'), toTray = over && over.closest('#seat-tray');
     if (tgt && tgt.dataset.k !== fromK) seatMove(c, sh, name, fromK, tgt.dataset.k);
@@ -30026,7 +30075,8 @@ function seatKey(e){
     const f = S.ui.seatFlip ? -1 : 1, d = (SEAT.selI ? 0.25 : 0.5) * f * (e.shiftKey ? 4 : 1); if (e.key === 'ArrowLeft') tb.x -= d; if (e.key === 'ArrowRight') tb.x += d; if (e.key === 'ArrowUp') tb.y -= d; if (e.key === 'ArrowDown') tb.y += d; saveSoon(); seatDrawStage(); return; }
   if (SEAT.edit && (SEAT.selT || SEAT.selI) && (e.key === 'Delete' || e.key === 'Backspace')){ e.preventDefault(); ACT[SEAT.selI ? 'seat-idel' : 'seat-tdel'](); return; }
   if (!SEAT.edit && e.key.toLowerCase() === 'n' && $('[data-act="seat-new"]')){ e.preventDefault(); ACT['seat-new'](); return; }
-  if (!SEAT.edit && (e.key === 'Enter' || e.key === ' ') && t.classList && t.classList.contains('seat-s')){ e.preventDefault(); SEAT.selK = SEAT.selK === t.dataset.k ? '' : t.dataset.k; seatDrawStage(); seatDrawSide(); const el = $(`.seat-s[data-k="${CSS.escape(t.dataset.k)}"]`); if (el) el.focus(); }
+  if (!SEAT.edit && e.key === 'F2' && t.classList && t.classList.contains('seat-s') && t.dataset.n){ e.preventDefault(); seatNameEdit(t.dataset.k); return; }
+  if (!SEAT.edit && (e.key === 'Enter' || e.key === ' ') && t.classList && t.classList.contains('seat-s')){ e.preventDefault(); if (SEAT.selK === t.dataset.k && t.dataset.n){ seatNameEdit(t.dataset.k); return; } SEAT.selK = t.dataset.k; seatDrawStage(); seatDrawSide(); const el = $(`.seat-s[data-k="${CSS.escape(t.dataset.k)}"]`); if (el) el.focus(); }
 }
 function seatChange(e){
   const t = e.target, ro = seatRoster(), c = ro ? seatCls(ro.id) : null;
@@ -30035,6 +30085,7 @@ function seatChange(e){
     if (c){ c.room = t.value; } S.ui.seatRoom = t.value; SEAT.selT = ''; saveSoon(); seatRender(); return; }
   if (t.id === 'seat-grid'){ const room = seatRoom(c); if (room){ if (t.checked) delete room.grid; else room.grid = false; saveSoon(); seatDrawStage(); } return; }
   if (!c) return;
+  if (t.id === 'seat-shown'){ const sh = seatShown(c), n = sh && (sh.ch.seats || {})[SEAT.selK]; if (n){ seatSetShow(c, n, t.value); saveSoon(); seatDrawStage(); seatDrawSide(); } return; }
   if (t.dataset.seatUse){ const x = c.charts.find(y => y.id === t.dataset.seatUse); if (x){ x.use = t.checked; saveSoon(); seatDrawSide(); } return; }
   if (t.name === 'seat-ex'){ c.opts.extra = t.value; if (t.value === 'fixed' && !c.opts.extraAt){ const b = seatBase(c), M = b && seatModel(b); if (M && M.tables.length) c.opts.extraAt = M.tables[M.tables.length - 1].id; } saveSoon(); seatRender(); return; }
   if (t.id === 'seat-exat'){ c.opts.extraAt = t.value; saveSoon(); seatRender(); return; }
@@ -30049,6 +30100,7 @@ function seatChange(e){
       if (other){ toast(`${t.value} is in a ${other.k === 'apart' ? 'keep-apart' : 'sit-together'} group with someone here. Remove them there first.`, 'error'); seatDrawSide(); return; }
       g.names.push(t.value); saveSoon(); seatRender(); const sel = $(`.seat-gadd[data-g="${CSS.escape(g.id)}"]`); if (sel) sel.focus(); } return; }
   if (t.classList.contains('seat-gnear')){ const g = c.rules.groups.find(x => x.id === t.dataset.g); if (g){ g.near = t.checked; saveSoon(); seatRender(); } return; }
+  if (t.id === 'seat-tog-w' && t.value){ const sh = seatShown(c), n = sh && sh.ch.seats[SEAT.selK]; if (n) seatAddPair(c, 'together', n, t.value); return; }
   if (t.id === 'seat-apart-w' && t.value){ const sh = seatShown(c), n = sh && sh.ch.seats[SEAT.selK]; if (n) seatAddPair(c, 'apart', n, t.value); return; }
 }
 function seatInput(e){ const t = e.target;
@@ -30104,15 +30156,20 @@ Object.assign(ACT, {
   'seat-del':async b => { const c = seatCls(); if (!c) return; const x = c.charts.find(y => y.id === b.dataset.id); if (!x) return;
     if (!await confirmBox('Delete this chart?', `“${x.label || seatFmt(x.at)}” is removed, and new charts stop avoiding its partners.`, 'Delete', true)) return;
     c.charts = c.charts.filter(y => y !== x); if (SEAT.viewId === x.id) SEAT.viewId = ''; saveSoon(); seatRender(); },
-  'seat-gnew':b => { const c = seatCls(); if (!c) return; const g = {id:uid(), k:b.dataset.k, names:[], near:true}; c.rules.groups.push(g); saveSoon(); seatDrawSide();
+  'seat-ropen':b => { SEAT.ruleOpen = SEAT.ruleOpen === b.dataset.r ? '' : b.dataset.r; seatDrawSide(); },
+  'seat-radd':b => { SEAT.ruleOpen = b.dataset.k; S.ui.seatTab = 'rules'; seatDrawSide(); const sel = $(`.seat-addn[data-k="${CSS.escape(b.dataset.k)}"]`); if (sel){ sel.scrollIntoView({block:'nearest'}); sel.focus(); } },
+  'seat-rclear':b => { const c = seatCls(); if (!c) return; c.rules[b.dataset.k] = []; SEAT.ruleOpen = ''; saveSoon(); seatRender(); },
+  'seat-gnew':b => { const c = seatCls(); if (!c) return; const g = {id:uid(), k:b.dataset.k, names:[], near:true}; c.rules.groups.push(g); SEAT.ruleOpen = g.id; S.ui.seatTab = 'rules'; saveSoon(); seatDrawSide();
     const sel = $(`.seat-gadd[data-g="${CSS.escape(g.id)}"]`); if (sel){ sel.scrollIntoView({block:'nearest'}); sel.focus(); } },
   'seat-gdel':b => { const c = seatCls(); if (!c) return; c.rules.groups = c.rules.groups.filter(g => g.id !== b.dataset.g); saveSoon(); seatRender(); },
   'seat-grm':b => { const c = seatCls(), g = c && c.rules.groups.find(x => x.id === b.dataset.g); if (!g) return; g.names.splice(+b.dataset.i, 1); saveSoon(); seatRender(); },
   'seat-rm':b => { const c = seatCls(); if (!c) return; c.rules[b.dataset.k].splice(+b.dataset.i, 1); saveSoon(); seatRender(); },
   'seat-rmn':b => { const c = seatCls(); if (!c) return; c.rules[b.dataset.k].splice(+b.dataset.i, 1); saveSoon(); seatRender(); },
+  'seat-shown-reset':() => { const c = seatCls(), sh = c && seatShown(c), n = sh && (sh.ch.seats || {})[SEAT.selK]; if (!n) return; seatSetShow(c, n, ''); saveSoon(); seatDrawStage(); seatDrawSide(); },
   'seat-lock':() => { const c = seatCls(), sh = seatShown(c), n = sh && sh.ch.seats[SEAT.selK]; if (!n) return; const k = seatNorm(n);
     if (c.rules.lock[k] === SEAT.selK) delete c.rules.lock[k]; else c.rules.lock[k] = SEAT.selK; saveSoon(); seatRender(); },
   'seat-unlock-all':() => { const c = seatCls(); if (!c) return; c.rules.lock = {}; saveSoon(); seatRender(); },
+  'seat-skipme':() => { const c = seatCls(), sh = seatShown(c), n = sh && sh.ch.seats[SEAT.selK]; if (!n) return; if (!c.rules.skip.some(x => seatNorm(x) === seatNorm(n))) c.rules.skip.push(n); saveSoon(); seatRender(); seatSay(`${seatShow(c, n)} won’t get a seat on new charts. Undo it under Rules.`); },
   'seat-front':() => { const c = seatCls(), sh = seatShown(c), n = sh && sh.ch.seats[SEAT.selK]; if (!n) return; const i = c.rules.front.findIndex(x => seatNorm(x) === seatNorm(n));
     if (i >= 0) c.rules.front.splice(i, 1); else c.rules.front.push(n); saveSoon(); seatRender(); },
   'seat-tags':() => seatTagsDialog(),
@@ -30436,11 +30493,12 @@ function seatPrintPage(ro, c, ch, o){
   M.tables.forEach(t => { const [w, hh] = seatTW(t), p = U * 0.08, a = seatAng(t); h += `<div class="spt" style="left:${X(t.x, w) - p}in;top:${Y(t.y, hh) - p}in;width:${w * U + 2 * p}in;height:${hh * U + 2 * p}in${t.shape === 'round' ? ';border-radius:50%' : ''}${a ? `;transform:rotate(${a}deg)` : ''}">${t.n > 1 || t.label ? `<i${a ? ` style="transform:rotate(${-a}deg)"` : ''}>${esc(t.label || String(M.tno[t.id]))}</i>` : ''}</div>`; });
   const style = o.names || seatNameStyle(), dup = seatDupFirst(ro);
   // the same upright name cards as on screen, measured in points: long names grow into free floor, never break mid-word
-  const CARD = seatCards(M, {ux:U * 72, uy:U * 72, square:true, X:x => X(x, 0) * 72, Y:y => Y(y, 0) * 72}, ch.seats || {}, style, dup, pt, 'Inter, Arial, sans-serif');
-  M.seats.forEach(s => { const n = ch.seats[s.k] || '', [a1, a2] = seatNameParts(n, style, dup), C = CARD[s.k];
+  const SH = {}; Object.entries(ch.seats || {}).forEach(([k, n]) => { SH[k] = seatShow(c, n); });
+  const CARD = seatCards(M, {ux:U * 72, uy:U * 72, square:true, X:x => X(x, 0) * 72, Y:y => Y(y, 0) * 72}, SH, style, dup, pt, 'Inter, Arial, sans-serif');
+  M.seats.forEach(s => { const n = SH[s.k] || '', [a1, a2] = seatNameParts(n, style, dup), C = CARD[s.k];
     const f = Math.max(5.5, Math.min(pt, pt * (C.w - 5) / C.nw, (C.h - 3) / (a2 ? 2.15 : 1.15)));
     h += `<div class="sps${n ? '' : ' e'}" style="left:${C.l / 72}in;top:${C.t / 72}in;width:${C.w / 72}in;height:${C.h / 72}in;font-size:${f.toFixed(2)}pt"><span><b>${esc(a1)}</b>${a2 ? `<small>${esc(a2)}</small>` : ''}</span></div>`; });
-  const list = o.list ? Object.entries(ch.seats).filter(([k]) => M.idx.has(k)).map(([k, n]) => { const s = M.seats[M.idx.get(k)]; const tl = (M.tables.find(t => t.id === s.t) || {}).label; return [n, tl || (s.size > 1 ? `Table ${s.tn}` : `Desk ${s.tn}`)]; }).sort((a, b) => a[0].localeCompare(b[0])) : [];
+  const list = o.list ? Object.entries(ch.seats).filter(([k]) => M.idx.has(k)).map(([k, n]) => { const s = M.seats[M.idx.get(k)]; const tl = (M.tables.find(t => t.id === s.t) || {}).label; return [seatShow(c, n), tl || (s.size > 1 ? `Table ${s.tn}` : `Desk ${s.tn}`)]; }).sort((a, b) => a[0].localeCompare(b[0])) : [];
   return `<section class="spp${o.port ? ' port' : ''}"><div class="sph"><h1>${esc(ro.name)} seating chart</h1><span class="spd">${esc(ch.label ? ch.label + ' · ' : '')}${esc(seatFmt(ch.at))}</span></div><div class="spr">${h}</div></section>`
     + (list.length ? `<section class="spp"><div class="sph"><h1>${esc(ro.name)}: where each student sits</h1><span class="spd">${esc(seatFmt(ch.at))}</span></div><div class="spl">${list.map(([n, t]) => `<div><span>${esc(n)}</span><b>${t}</b></div>`).join('')}</div></section>` : '');
 }
@@ -32035,6 +32093,8 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Simpler seating rules', x:'In Seating charts → Rules, each rule is one short row that names its students; click a row to change it. Add rules with + Add a rule, or click a student’s name on the chart to lock their seat, seat them near the board, keep them apart from someone or seat them together. Settings for new charts are under Chart options.'},
+  {d:'2026-12-08', t:'Nicknames on seating charts', x:'In Seating charts, click a student’s name, then click it again to type the name they go by: a nickname or a corrected spelling. It shows on that class’s charts and printouts, and the class list stays the same. The same box is under the student’s name on the right.'},
   {d:'2026-12-08', t:'Draw your real classroom', x:'Seating charts → Edit room: add walls and set the room’s width and depth in feet over a 2 ft floor grid. Doors, windows and the board snap onto the walls. Tables can be round, get a name and a color, and chairs show which way students face. Add a safety shower, eyewash, fume hood, extinguisher, cart, bins, rug, pillar and more, each in its own color.'},
   {d:'2026-12-08', t:'Quieter screens', x:'Question-type tags are gray, so only difficulty has color. In the question editor, the unit’s other topics sit behind a More topics button once a topic is chosen or suggested. In Plans, rows that are empty all week have lighter labels, and an empty box shows a + when you point at it.'},
   {d:'2026-12-08', t:'Easier assigned sets', x:'In Student site → Assigned sets, each topic is one line with a Choose button for single questions, the goal is a two-way switch, and periods with the same due date share one line in the list.'},
