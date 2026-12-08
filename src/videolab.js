@@ -43,7 +43,7 @@ function vlOpen(o){
     <div class="vl-body"><section class="vl-left" aria-label="Video">
       <nav class="vl-steps" id="vl-steps" aria-label="Setup steps"></nav>
       <div class="vl-stage" id="vl-stage"><div class="vl-view" id="vl-view"><video id="vl-v" playsinline muted preload="auto"></video><canvas id="vl-gl" hidden></canvas><svg id="vl-o" class="vl-ov" aria-hidden="true"></svg></div>
-        <div class="vl-zm" id="vl-zm" hidden><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="out" aria-label="Zoom out of the video" title="Zoom out (−)">−</button><span id="vl-zp">100%</span><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="in" aria-label="Zoom into the video" title="Zoom in (+). Pinch or Ctrl+scroll also zooms; scroll moves around.">+</button><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="fit" aria-label="Show the whole video" title="Show the whole video (0)">⤢</button></div>
+        <div class="vl-zm" id="vl-zm" hidden><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="out" aria-label="Zoom out of the video" title="Zoom out (−)">−</button><span id="vl-zp">100%</span><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="in" aria-label="Zoom into the video" title="Zoom in (+). Pinch or Ctrl+scroll also zooms; scroll moves around.">+</button><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="fit" id="vl-zfit" aria-label="Fill the screen with the video" title="Fill the screen with the video">⤢</button></div>
         <canvas id="vl-loupe" class="vl-loupe" hidden></canvas><div class="vl-hint" id="vl-hint" hidden></div>
         <div class="vl-empty" id="vl-empty"><b>Open a video of something moving</b><span>Film with the phone held still and square to the motion, with a meter stick in the same plane as the motion. The video stays on this device.</span>
           <div class="vl-eb"><label class="vl-b vl-pri vl-lg">Open a video…<input type="file" accept="video/*,.mov,.mp4,.m4v,.webm" class="vl-in2" hidden></label><button type="button" class="vl-b vl-lg" data-vl="sample">Try a sample video</button></div><small>Or drop a video file here.</small>${VL.sets.length ? `<div class="vlq-es"><span>Your teacher’s labs, with questions:</span><div class="vl-eb">${VL.sets.map((s, i) => `<button type="button" class="vl-b" data-vl="q-use" data-i="${i}">${esc(s.t)}</button>`).join('')}</div></div>` : ''}</div></div>
@@ -74,7 +74,7 @@ function vlOpen(o){
   ['input', 'change'].forEach(ev => el.addEventListener(ev, e => vlqInput(e)));
   el.addEventListener('input', e => { const t = e.target.closest('[data-mod]'); if (!t) return; const [ax, k] = t.dataset.mod.split(':'), v = parseFloat(t.value); if (!isFinite(v) || !VL.model[ax]) return; VL.model[ax][k] = v; VL.graphs.forEach(g => g.draw()); vlKeep(); });
   VL.kd = e => vlKey(e); document.addEventListener('keydown', VL.kd, true);
-  VL.fsc = () => vlLayout(); document.addEventListener('fullscreenchange', VL.fsc);
+  VL.fsc = () => { if (!document.fullscreenElement && VL.bigPrev){ VL.view = VL.bigPrev; VL.bigPrev = null; } vlLayout(); vlZmBtn(); }; document.addEventListener('fullscreenchange', VL.fsc);
   VL.ro = new ResizeObserver(() => { vlPaint(); }); VL.ro.observe(stg);
   VL.rro = new ResizeObserver(() => { if (VL.qs && !!vlqDock() !== (VL.el.dataset.qdock === '1')) vlLayout(); }); VL.rro.observe(el.querySelector('.vl-right'));
   VL.graphs = [];
@@ -131,7 +131,7 @@ function vlPopClose(){ if (VL.pop){ VL.pop.remove(); VL.pop = null; if (VL.popBt
 function vlLoad(f, url){
   if (VL.url && VL.url.startsWith('blob:')) URL.revokeObjectURL(VL.url);
   VL.url = url || URL.createObjectURL(f); VL.name = f ? f.name : 'Sample: ball thrown across a tiled wall';
-  Object.assign(VL, vlFresh(), {mode:'scale', tmp:[], hist:[], redo:[], f:0, W:0, H:0, fpsGuess:null, gUser:false, vid:'', doneMark:false});
+  Object.assign(VL, vlFresh(), {mode:'scale', tmp:[], hist:[], redo:[], f:0, W:0, H:0, fpsGuess:null, gUser:false, vid:'', doneMark:false, refs:{}, fc:null, fcBad:false, snapC:null});
   VL.v.src = VL.url; vlQ('#vl-file').textContent = VL.name; vlQ('#vl-empty').hidden = true; vlPaint();
 }
 function vlBad(){ if (!VL.v || !VL.v.getAttribute('src')) return; vlQ('#vl-empty').hidden = false;
@@ -236,7 +236,11 @@ function vlAt(e){ const r = VL.v.getBoundingClientRect(), W = VL.W || 1, H = VL.
 function vlZoom(f, px, py){ const st = vlQ('#vl-stage'), z = VL.zm; if (!st) return; const W = st.clientWidth, H = st.clientHeight;
   if (px == null){ px = W / 2; py = H / 2; } const s = Math.max(1, Math.min(8, z.s * f)); z.x = px - (px - z.x) * s / z.s; z.y = py - (py - z.y) * s / z.s; z.s = s;
   z.x = Math.min(0, Math.max(W - W * s, z.x)); z.y = Math.min(0, Math.max(H - H * s, z.y)); if (s === 1){ z.x = 0; z.y = 0; }
-  vlQ('#vl-view').style.transform = s === 1 ? '' : `translate(${z.x}px,${z.y}px) scale(${s})`; vlQ('#vl-zp').textContent = Math.round(s * 100) + '%'; vlPaint(); }
+  vlQ('#vl-view').style.transform = s === 1 ? '' : `translate(${z.x}px,${z.y}px) scale(${s})`; vlQ('#vl-zp').textContent = Math.round(s * 100) + '%'; vlZmBtn(); vlPaint(); }
+// the button beside the zoom: zoomed in, it shows the whole video again; at 100 %, it fills the screen with the video (and back)
+function vlZmBtn(){ const b = vlQ('#vl-zfit'); if (!b) return; const z = VL.zm.s > 1, big = !!document.fullscreenElement;
+  const [t, l] = z ? ['⤡', 'Show the whole video (0)'] : big ? ['⤡', 'Leave full screen (Esc)'] : ['⤢', 'Fill the screen with the video'];
+  b.textContent = t; if (b.hasAttribute('data-tip')) b.dataset.tip = l; else b.title = l; b.setAttribute('aria-label', l.replace(/ \(.*\)$/, '')); }
 function vlHandles(){ // things that can be dragged in the current step, in screen-space video pixels
   const H = []; if (VL.mode === 'scale' && VL.scale){ H.push(['sa', vlDisp(VL.scale.a)], ['sb', vlDisp(VL.scale.b)]); }
   if (VL.mode === 'axes'){ const o = vlDisp(vlOrigin()), L = Math.max(VL.W, VL.H) * 0.14; H.push(['o', o], ['rot', [o[0] + L * Math.cos(VL.axes.ang), o[1] - L * Math.sin(VL.axes.ang)]]); }
@@ -253,10 +257,13 @@ function vlPtr(e){
   if (e.type === 'pointerleave'){ if (!VL.aim) vlLoupe(null); if (VL.hovMk != null && !VL.aim){ VL.hovMk = null; stg0().classList.remove('vl-grab'); vlPaint(); } return; }
   if (e.type === 'pointerdown'){ if (!inside || e.button > 0) return; vlPopClose(); e.preventDefault(); VL.el.querySelector('#vl-stage').setPointerCapture(e.pointerId);
     const h = vlHandles().find(x => Math.hypot(x[1][0] - p[0], x[1][1] - p[1]) < grab), mk = h ? null : vlMarkAt(p, e.pointerType === 'mouse' ? grab : grab * 1.6);
-    VL.aim = {id:e.pointerId, h:h && h[0], p, p0:p, mk, touch:e.pointerType !== 'mouse', moved:false}; if (h) vlSnap();
+    // fine aim: pressing on an empty spot and sliding moves the aim slower than the pointer, about one magnifier pixel for each
+    // pointer pixel, so the magnifier can put it on an exact spot; letting go places it there. Arrow keys nudge it meanwhile.
+    VL.aim = {id:e.pointerId, h:h && h[0], p, p0:p, c0:[e.clientX, e.clientY], mk, touch:e.pointerType !== 'mouse', moved:false, fine:!h && mk == null, nud:[0, 0]}; if (h) vlSnap();
     vlLoupe(A, VL.aim.touch); return; }
   if (e.type === 'pointermove'){ const a = VL.aim;
-    if (a && a.id === e.pointerId){ a.moved = a.moved || Math.hypot(p[0] - a.p[0], p[1] - a.p[1]) * A.s > 3; a.p = p;
+    if (a && a.id === e.pointerId){ if (a.fine){ const f = vlFineK(A); p[0] = a.p0[0] + ((e.clientX - a.c0[0]) * f) / A.s + a.nud[0]; p[1] = a.p0[1] + ((e.clientY - a.c0[1]) * f) / A.s + a.nud[1]; }
+      a.moved = a.moved || Math.hypot(p[0] - a.p0[0], p[1] - a.p0[1]) * A.s > 1.5; a.p = p; A.d = p;
       // dragging a dot moves that mark (a few pixels of wobble is still a click, which marks this frame as usual)
       if (a.mk != null && !a.drag && Math.hypot(p[0] - a.p0[0], p[1] - a.p0[1]) * A.s > (a.touch ? 10 : 6)){ a.drag = true; vlSnap(); vlQ('#vl-stage').classList.add('vl-grabbing'); if (a.mk !== VL.f) vlGo(a.mk); }
       if (a.drag){ const T = VL.tracks[VL.cur]; if (T) T.pts[a.mk] = vlFromDisp(p); VL.hovMk = a.mk; vlPaint(); vlLoupe(inside ? A : null, a.touch); return; }
@@ -265,8 +272,11 @@ function vlPtr(e){
     if (!a && e.pointerType === 'mouse'){ const hm = inside ? vlMarkAt(p, grab) : null; if (hm !== VL.hovMk){ VL.hovMk = hm; vlQ('#vl-stage').classList.toggle('vl-grab', hm != null); vlPaint(); } }
     vlLoupe(inside ? A : null, a && a.touch); return; }
   if (e.type === 'pointerup' || e.type === 'pointercancel'){ const a = VL.aim; VL.aim = null; if (!a || a.id !== e.pointerId) return; if (e.pointerType !== 'mouse') vlLoupe(null);
-    if (a.drag){ vlQ('#vl-stage').classList.remove('vl-grabbing'); VL.lastMk = null; vlPaint(); vlRes(); return; }
-    if (a.h){ vlPaint(); vlRes(); return; } if (e.type === 'pointercancel' || !inside) return; vlClick(vlFromDisp(p)); }
+    if (a.drag){ vlQ('#vl-stage').classList.remove('vl-grabbing'); VL.lastMk = null; const R = (VL.refs || {})[VL.cur];
+      if (R && R.f === a.mk && VL.f === a.mk) vlRefSet(VL.cur, VL.tracks[VL.cur].pts[a.mk]); // moved the first mark: its new spot is the pattern
+      vlPaint(); vlRes(); return; }
+    if (a.h){ vlPaint(); vlRes(); return; } if (e.type === 'pointercancel') return; const q = a.fine ? a.p : p; vlAimMark(null);
+    if (!(q[0] >= 0 && q[1] >= 0 && q[0] <= VL.W && q[1] <= VL.H)) return; vlClick(vlFromDisp(q)); }
 }
 // the current object's mark near a point (video pixels as shown): the one on this frame wins, else the nearest
 function vlMarkAt(p, grab){ const T = VL.tracks[VL.cur]; if (!T || VL.mode !== 'track' || VL.busy || VL.auto) return null; const d = k => { const q = vlDisp(T.pts[k]); return Math.hypot(q[0] - p[0], q[1] - p[1]); };
@@ -280,17 +290,42 @@ function vlMarkMenu(e){ if (!VL.W) return; const A = vlAt(e), f = vlMarkAt(A.d, 
 // Delete or Backspace: the mark on this frame, or else the one just placed (the video has already stepped past it)
 function vlDelMark(){ const T = VL.tracks[VL.cur]; if (!T) return; const L = VL.lastMk, f = T.pts[VL.f] ? VL.f : (L && L.ti === VL.cur && T.pts[L.f] ? L.f : null);
   if (f == null){ vlToast('No mark on this frame.'); return; } vlSnap(); delete T.pts[f]; VL.lastMk = null; VL.hovMk = null; if (f !== VL.f) vlGo(f); vlPaint(); vlRes(); }
+// the magnifier beside the pointer. Pointer moves only note where it is; the drawing waits for the screen's next frame, so a fast
+// mouse never queues more drawing than the screen shows. It moves by transform (no page layout) and flips sides only when it must.
 function vlLoupe(A, touch){ const c = vlQ('#vl-loupe'); if (!c) return; const mk = VL.mode === 'track' || VL.mode === 'scale' || VL.mode === 'axes' || VL.mode === 'line';
-  if (!A || !mk){ c.hidden = true; VL.lp = null; return; } VL.lp = {A, touch}; c.hidden = false; vlZoomLoupe(); }
-function vlZoomLoupe(){ const c = vlQ('#vl-loupe'); if (!c || !VL.lp || c.hidden) return; const {A, touch} = VL.lp, p = A.d, Z = 3, S = 132, dpr = window.devicePixelRatio || 1;
-  if (c.width !== S * dpr){ c.width = c.height = S * dpr; c.style.width = c.style.height = S + 'px'; }
-  const st = vlQ('#vl-stage').getBoundingClientRect(); let x = A.ox + p[0] * A.s - st.left, y = A.oy + p[1] * A.s - st.top;
-  let lx = x + 22, ly = touch ? y - S - 40 : y - S - 22; if (lx + S > st.width) lx = x - S - 22; if (ly < 4) ly = y + 26; c.style.left = lx + 'px'; c.style.top = ly + 'px';
-  const g = c.getContext('2d'), src = VL.corr && VL.gl ? vlQ('#vl-gl') : VL.v, k = VL.corr && VL.gl ? VL.glS : 1, w = S / Z / A.s * k;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.imageSmoothingEnabled = false;
-  try { g.drawImage(src, p[0] * k - w / 2, p[1] * k - w / 2, w, w, 0, 0, S, S); } catch (e){}
-  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1; g.beginPath(); g.moveTo(S / 2, 8); g.lineTo(S / 2, S / 2 - 6); g.moveTo(S / 2, S / 2 + 6); g.lineTo(S / 2, S - 8); g.moveTo(8, S / 2); g.lineTo(S / 2 - 6, S / 2); g.moveTo(S / 2 + 6, S / 2); g.lineTo(S - 8, S / 2); g.stroke();
-  g.strokeStyle = 'rgba(0,0,0,.5)'; g.strokeRect(S / 2 - 6.5, S / 2 - 6.5, 13, 13); }
+  if (!A || !mk){ c.hidden = true; VL.lp = null; vlAimMark(null); return; } VL.lp = {A, touch};
+  if (!VL.lpRaf) VL.lpRaf = requestAnimationFrame(() => { VL.lpRaf = 0; vlZoomLoupe(); }); }
+// how much the magnifier enlarges: enough that one video pixel is about 4 screen pixels in it, between 3× and 6×
+const vlLoupeZ = A => Math.max(3, Math.min(6, 4 / Math.max(0.05, A.s)));
+// fine aim speed: about one magnifier pixel per pointer pixel, never slower than a quarter
+const vlFineK = A => Math.max(0.25, Math.min(1, 1.2 / vlLoupeZ(A)));
+function vlZoomLoupe(){ const c = vlQ('#vl-loupe'); if (!c || !VL.lp || !VL.W) return; const {A, touch} = VL.lp, p = A.d, Z = vlLoupeZ(A), S = touch ? 164 : 150, dpr = window.devicePixelRatio || 1;
+  const cs = Math.round(S * dpr); if (c.width !== cs || c.height !== cs || c.style.width !== S + 'px'){ c.width = c.height = cs; c.style.width = c.style.height = S + 'px'; } // a new canvas is 300 × 150: check both sides
+  const st = vlQ('#vl-stage').getBoundingClientRect(), x = A.ox + p[0] * A.s - st.left, y = A.oy + p[1] * A.s - st.top;
+  // above and to the right of the point; the other side only when it would leave the video (and back only with room to spare)
+  const sd = VL.lpSide || (VL.lpSide = {l:false, d:false}), gap = touch ? 44 : 26;
+  if (!sd.l && x + gap + S > st.width - 4) sd.l = true; else if (sd.l && x + gap + S < st.width - 40) sd.l = false;
+  if (!sd.d && y - gap - S < 4) sd.d = true; else if (sd.d && y - gap - S > 40) sd.d = false;
+  const lx = sd.l ? x - gap - S : x + gap, ly = sd.d ? y + gap : y - gap - S;
+  c.style.transform = `translate3d(${Math.round(lx)}px,${Math.round(ly)}px,0)`; c.hidden = false;
+  const g = c.getContext('2d'), src = VL.corr && VL.gl ? vlQ('#vl-gl') : VL.v, k = VL.corr && VL.gl ? VL.glS : 1, w = S / (Z * A.s); // w: video pixels across
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  try { g.drawImage(src, (p[0] - w / 2) * k, (p[1] - w / 2) * k, w * k, w * k, 0, 0, S, S); } catch (e){}
+  const m = S / 2, px = Z * A.s; // magnifier pixels per video pixel
+  // where a click here would snap to: a green ring (the click lands there, on the same spot as the first mark)
+  const sn = VL.mode === 'track' && !(VL.aim && (VL.aim.drag || VL.aim.h)) ? vlSnapAt(vlFromDisp(p)) : null;
+  if (sn){ const q = vlDisp(sn.p), sx = m + (q[0] - p[0]) * px, sy = m + (q[1] - p[1]) * px;
+    g.lineWidth = 2.5; g.strokeStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(sx, sy, 7, 0, 7); g.stroke(); g.lineWidth = 1.6; g.strokeStyle = '#40c057'; g.beginPath(); g.arc(sx, sy, 7, 0, 7); g.stroke();
+    g.fillStyle = '#40c057'; g.beginPath(); g.arc(sx, sy, 1.6, 0, 7); g.fill(); }
+  // crosshair: thin lines with a gap, dark edge so it shows on light and dark pictures, and a one-pixel dot at the exact spot
+  const ln = (x0, y0, x1, y1) => { g.moveTo(x0, y0); g.lineTo(x1, y1); };
+  g.beginPath(); ln(m, 8, m, m - 5); ln(m, m + 5, m, S - 8); ln(8, m, m - 5, m); ln(m + 5, m, S - 8, m); g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.45)'; g.stroke(); g.lineWidth = 1; g.strokeStyle = '#fff'; g.stroke();
+  g.fillStyle = '#ff2d55'; g.fillRect(m - 1, m - 1, 2, 2);
+  vlAimMark(VL.aim && VL.aim.fine && VL.aim.moved ? [x, y] : null); }
+// a small cross on the video at the fine aim (the pointer itself drifts away from it while aiming finely)
+function vlAimMark(xy){ let d = vlQ('#vl-aim'); if (!xy){ if (d) d.hidden = true; return; }
+  if (!d){ d = document.createElement('div'); d.id = 'vl-aim'; d.className = 'vl-aim'; vlQ('#vl-stage').appendChild(d); }
+  d.hidden = false; d.style.transform = `translate3d(${xy[0] - 9}px,${xy[1] - 9}px,0)`; }
 function vlSnap(){ VL.hist.push(JSON.stringify({tracks:VL.tracks, scale:VL.scale, axes:VL.axes, lens:VL.lens, lines:VL.lines})); if (VL.hist.length > 200) VL.hist.shift(); VL.redo = []; }
 function vlRestore(from, to){ if (!from.length) return; to.push(JSON.stringify({tracks:VL.tracks, scale:VL.scale, axes:VL.axes, lens:VL.lens, lines:VL.lines})); Object.assign(VL, JSON.parse(from.pop())); VL.cur = Math.min(VL.cur, VL.tracks.length - 1); vlRender(); vlLayout(); vlPaint(); }
 async function vlClick(p){
@@ -298,7 +333,11 @@ async function vlClick(p){
   if (VL.mode === 'axes'){ vlSnap(); VL.axes.o = p; vlPaint(); vlRes(); return; }
   if (VL.mode === 'line'){ vlSnap(); if (!VL.lines.length) VL.lines.push([]); VL.lines[VL.lines.length - 1].push(p); vlSolveLines(); vlPaint(); vlLensPane(); return; }
   if (VL.mode !== 'track') return;
-  vlSnap(); VL.tracks[VL.cur].pts[VL.f] = p; VL.lastMk = {ti:VL.cur, f:VL.f}; vlPaint(); vlRes(); vlGo(VL.f + VL.every);
+  // the same spot on the object as its first mark, when the picture shows it clearly near the click
+  const sn = vlSnapAt(p); if (sn) p = sn.p;
+  vlSnap(); VL.tracks[VL.cur].pts[VL.f] = p; VL.lastMk = {ti:VL.cur, f:VL.f}; if (!vlRef()) vlRefSet(VL.cur, p);
+  if (sn && !VL.snapTold){ VL.snapTold = true; vlToast('Your click moved to the same spot on the object as your first mark. Drag a dot to put it anywhere; turn snapping off under Adjust.'); }
+  vlPaint(); vlRes(); vlGo(VL.f + VL.every);
 }
 async function vlScaleLen(){
     const len = await vlAsk('How long is that?', `<label class="vl-fl">Real length between the two points<span class="vl-row"><input class="vl-inp" id="vl-len" type="number" step="any" min="0" value="${VL.scale ? VL.scale.uv : 1}" inputmode="decimal"><span class="vl-seg vl-useg" role="group" aria-label="Unit"><button type="button" data-u="1" aria-pressed="${!VL.scale || VL.scale.uu !== 0.01}">m</button><button type="button" data-u="0.01" aria-pressed="${!!VL.scale && VL.scale.uu === 0.01}">cm</button></span></span></label><p class="vl-sm">Tip: a meter stick in the same plane as the motion. Something closer to the camera than the motion makes every distance come out too small.</p>`, 'Set scale', false,
@@ -306,6 +345,64 @@ async function vlScaleLen(){
     if (!len){ VL.tmp = []; vlPaint(); return; }
     const re = !!VL.scale; vlSnap(); VL.scale = {a:VL.tmp[0], b:VL.tmp[1], len:len.len, uv:len.uv, uu:len.uu}; VL.tmp = []; if (!re) VL.mode = 'track'; vlLayout(); vlPaint();
 }
+/* ---------- matching how a small square of picture looks (normalized cross-correlation): plain image arithmetic, no AI.
+   Auto-follow and snapping a click to the same spot both use these. D: RGBA pixels of a w×h picture. ---------- */
+// the RGB values of the (2r+1)² square around (cx, cy); a fractional center is read between pixels (bilinear)
+function vlPatch(D, w, h, cx, cy, r){ const o = new Float32Array((2 * r + 1) ** 2 * 3); let i = 0;
+  if (cx === Math.round(cx) && cy === Math.round(cy)){ for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++){ const X = Math.min(w - 1, Math.max(0, cx + x)), Y = Math.min(h - 1, Math.max(0, cy + y)), j = (Y * w + X) * 4; o[i++] = D[j]; o[i++] = D[j + 1]; o[i++] = D[j + 2]; } return o; }
+  const at = (X, Y, c) => D[(Math.min(h - 1, Math.max(0, Y)) * w + Math.min(w - 1, Math.max(0, X))) * 4 + c];
+  for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++){ const fx = cx + x, fy = cy + y, x0 = Math.floor(fx), y0 = Math.floor(fy), ax = fx - x0, ay = fy - y0;
+    for (let c = 0; c < 3; c++) o[i++] = (at(x0, y0, c) * (1 - ax) + at(x0 + 1, y0, c) * ax) * (1 - ay) + (at(x0, y0 + 1, c) * (1 - ax) + at(x0 + 1, y0 + 1, c) * ax) * ay; }
+  return o; }
+// minus the mean, divided by the size: two squares' dot product is then their match score, from −1 to 1
+function vlNorm(a){ let m = 0; for (let i = 0; i < a.length; i++) m += a[i]; m /= a.length; let s = 0; const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++){ o[i] = a[i] - m; s += o[i] * o[i]; } const q = Math.sqrt(s) || 1; for (let i = 0; i < o.length; i++) o[i] /= q; return o; }
+// mean color and contrast of a square: matching shapes isn't enough once the object leaves the picture
+function vlStats(a){ const m = [0, 0, 0]; for (let i = 0; i < a.length; i++) m[i % 3] += a[i]; m.forEach((v, i) => { m[i] = v / (a.length / 3); }); let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - m[i % 3]) ** 2; return {m, sd:Math.sqrt(s / a.length)}; }
+const vlDot = (a, b) => { let c = 0; for (let i = 0; i < a.length; i++) c += a[i] * b[i]; return c; };
+// the match score of the square around whole pixel (x, y) with a normalized pattern tn, read straight from the picture (no copies):
+// tn sums to zero, so tn·x = tn·(x − mean), and the score is that over the size of (x − mean)
+function vlNccAt(F, x, y, r, tn){ if (x < r || y < r || x >= F.w - r || y >= F.h - r) return vlDot(vlNorm(vlPatch(F.D, F.w, F.h, x, y, r)), tn);
+  const D = F.D, w = F.w; let i = 0, d = 0, s = 0, q = 0;
+  for (let yy = y - r; yy <= y + r; yy++){ let j = (yy * w + x - r) * 4; for (let xx = -r; xx <= r; xx++, j += 4){ const a = D[j], b = D[j + 1], c = D[j + 2]; d += tn[i] * a + tn[i + 1] * b + tn[i + 2] * c; s += a + b + c; q += a * a + b * b + c * c; i += 3; } }
+  const v = q - s * s / i; return v > 1e-6 ? d / Math.sqrt(v) : 0; }
+// sub-pixel: the peak of a parabola through three scores in a row
+const vlSub = (a, b, c) => { const d = a - 2 * b + c; return Math.abs(d) < 1e-9 ? 0 : Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / d)); };
+
+/* ---------- snapping a click to the same spot on the object: the first mark of each object is the pattern; a later click
+   moves to the nearby spot that looks most like it (within about the object's size), so every mark sits on the same point of
+   the object. Only a clear match moves the click. Off when the teacher turned off computer following, or under Adjust. ---------- */
+const VL_SNAPPX = 960;  // frames are read at most this many pixels across for matching (fast on a Chromebook, still sub-pixel)
+const VL_SNAPOK = 0.72; // the least match score (out of 1) that moves a click
+// the shown frame at matching size, read once per frame
+function vlFrameImg(){ const v = VL.v; if (!v || !VL.W || v.seeking || !v.paused || v.readyState < 2 || VL.fcBad) return null;
+  if (VL.fc && VL.fc.f === VL.f && VL.fc.t === v.currentTime) return VL.fc;
+  const k = Math.min(1, VL_SNAPPX / Math.max(VL.W, VL.H)), w = Math.round(VL.W * k), h = Math.round(VL.H * k), c = VL.fcv || (VL.fcv = document.createElement('canvas'));
+  if (c.width !== w || c.height !== h){ c.width = w; c.height = h; }
+  try { const g = c.getContext('2d', {willReadFrequently:true}); g.drawImage(v, 0, 0, w, h); VL.fc = {f:VL.f, t:v.currentTime, k, w, h, D:g.getImageData(0, 0, w, h).data}; } catch (e){ VL.fc = null; VL.fcBad = true; }
+  VL.snapC = null; return VL.fc; }
+const vlSnapOn = () => VL.mode === 'track' && !VL.noFollow && !VL.snapOff;
+// the current object's pattern, if its first mark is still where it was taken
+function vlRef(ti = VL.cur){ const R = (VL.refs || {})[ti], T = VL.tracks[ti]; if (!R || !T) return null; const q = T.pts[R.f];
+  if (!q || Math.hypot(q[0] - R.p[0], q[1] - R.p[1]) > 0.01 || R.rad !== VL.rad){ delete VL.refs[ti]; return null; } return R; }
+function vlRefSet(ti, p){ const F = vlFrameImg(); if (!F) return; const r = Math.max(5, Math.round(VL.rad * F.k)), t = vlPatch(F.D, F.w, F.h, p[0] * F.k, p[1] * F.k, r);
+  if (vlStats(t).sd < 4) return; // a blank patch (plain wall) matches everywhere: no pattern
+  (VL.refs || (VL.refs = {}))[ti] = {f:VL.f, p:[p[0], p[1]], k:F.k, r, rad:VL.rad, tn:vlNorm(t), st:vlStats(t)}; }
+// where a click at p (raw video pixels) would land: {p, c} for a clear match, else null
+function vlSnapAt(p){
+  if (!vlSnapOn()) return null; const R = vlRef(); if (!R || R.f === VL.f) return null; const F = vlFrameImg(); if (!F || F.k !== R.k) return null;
+  const r = R.r, S = Math.round(r * 0.8) + 2, cx = Math.round(p[0] * F.k), cy = Math.round(p[1] * F.k), key = cx + ',' + cy;
+  if (VL.snapC && VL.snapC.key === key && VL.snapC.f === VL.f) return VL.snapC.out;
+  const N = 2 * S + 1, sc = new Float32Array(N * N).fill(-2); let best = -2, bi = -1, bj = -1;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const x = cx - S + i, y = cy - S + j; if (x < 0 || y < 0 || x >= F.w || y >= F.h) continue;
+    const c = vlNccAt(F, x, y, r, R.tn); sc[j * N + i] = c; if (c > best){ best = c; bi = i; bj = j; } }
+  let out = null;
+  // a clear match only: a high score, a peak inside the searched square (not still climbing at its edge), and the same color and contrast
+  if (best >= VL_SNAPOK && bi > 0 && bj > 0 && bi < N - 1 && bj < N - 1){ const bs = vlStats(vlPatch(F.D, F.w, F.h, cx - S + bi, cy - S + bj, r)), off = Math.hypot(bs.m[0] - R.st.m[0], bs.m[1] - R.st.m[1], bs.m[2] - R.st.m[2]), con = bs.sd / Math.max(1, R.st.sd);
+    if (off <= 45 && con >= 0.5 && con <= 2){ const at = (i, j) => sc[j * N + i] > -2 ? sc[j * N + i] : best;
+      const x = cx - S + bi + vlSub(at(bi - 1, bj), best, at(bi + 1, bj)), y = cy - S + bj + vlSub(at(bi, bj - 1), best, at(bi, bj + 1));
+      out = {p:[x / F.k, y / F.k], c:best}; } }
+  VL.snapC = {key, f:VL.f, out}; return out; }
+
 /* ---------- auto-tracking: plain template matching (normalized cross-correlation), no AI ---------- */
 async function vlAuto(){
   if (VL.auto){ VL.auto = false; return; }
@@ -315,11 +412,7 @@ async function vlAuto(){
   const v = VL.v, k = Math.min(1, 640 / Math.max(VL.W, VL.H)), w = Math.round(VL.W * k), h = Math.round(VL.H * k), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', {willReadFrequently:true});
   const grab = () => { g.drawImage(v, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
   const seek = f => new Promise(res => { const t = (f + 0.5) / VL.ffps; VL.f = f; const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); v.currentTime = t; setTimeout(done, 1500); });
-  const r = Math.max(4, Math.round(VL.rad * k)), n = (2 * r + 1) ** 2;
-  const patch = (D, cx, cy) => { const o = new Float32Array(n * 3); let i = 0; for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++){ const X = Math.min(w - 1, Math.max(0, cx + x)), Y = Math.min(h - 1, Math.max(0, cy + y)), j = (Y * w + X) * 4; o[i++] = D[j]; o[i++] = D[j + 1]; o[i++] = D[j + 2]; } return o; };
-  const norm = a => { let m = 0; for (let i = 0; i < a.length; i++) m += a[i]; m /= a.length; let s = 0; const o = new Float32Array(a.length); for (let i = 0; i < a.length; i++){ o[i] = a[i] - m; s += o[i] * o[i]; } const q = Math.sqrt(s) || 1; for (let i = 0; i < o.length; i++) o[i] /= q; return o; };
-  // mean color and contrast of a patch: matching shapes isn't enough once the object leaves the picture
-  const stats = a => { const m = [0, 0, 0]; for (let i = 0; i < a.length; i++) m[i % 3] += a[i]; m.forEach((v, i) => { m[i] = v / (a.length / 3); }); let s = 0; for (let i = 0; i < a.length; i++) s += (a[i] - m[i % 3]) ** 2; return {m, sd:Math.sqrt(s / a.length)}; };
+  const r = Math.max(4, Math.round(VL.rad * k)), patch = (D, cx, cy) => vlPatch(D, w, h, cx, cy, r), norm = vlNorm, stats = vlStats;
   VL.auto = true; VL.busy = true; vlLayout();
   await seek(VL.f); let D = grab(), tpl = patch(D, Math.round(p0[0] * k), Math.round(p0[1] * k)), tn = norm(tpl); const t0 = tn, st0 = stats(tpl); // t0, st0: how it looked when clicked, so the template can't drift onto the background
   let last = [p0[0] * k, p0[1] * k], prev = null, prev2 = null, f = VL.f, got = 0, why = '', still = 0, moved = 0; const added = [], rest = [];
@@ -341,7 +434,7 @@ async function vlAuto(){
     if (!m.ok){ retried = true; const m2 = search(pred, Math.min(140, S * 2)); if (m2.ok) m = m2; else { const m3 = search(last, Math.min(140, S * 2)); if (m3.ok) m = m3; } }
     if (!m.ok){ why = `The computer stopped at frame ${f + 1}: the object left the picture, hid, or changed how it looks. If it is still moving there, click it and let the computer follow it again.`; VL.f = f; break; }
     // sub-pixel: a parabola through the scores on each side
-    const sub = (a, b, c) => { const d = a - 2 * b + c; return Math.abs(d) < 1e-9 ? 0 : Math.max(-0.5, Math.min(0.5, 0.5 * (a - c) / d)); };
+    const sub = vlSub;
     const at = (x, y) => m.sc[x + ',' + y] != null ? m.sc[x + ',' + y] : m.best;
     const px = m.bx + sub(at(m.bx - 1, m.by), m.best, at(m.bx + 1, m.by)), py = m.by + sub(at(m.bx, m.by - 1), m.best, at(m.bx, m.by + 1));
     if (got === 0) vlSnap();
@@ -422,7 +515,7 @@ function vlSteps(){
   const B = (a, t, cls = '', more = '') => `<button type="button" class="vl-b ${cls}" data-vl="${a}"${more}>${t}</button>`;
   let h = '', p = '', act = '';
   if (stg === 1){ h = VL.scale ? `Scale set: ${vlLenTxt()}` : VL.tmp.length ? 'Now click the other end' : 'Click both ends of your meter stick';
-    p = VL.scale ? 'Drag an end to adjust it, or go on to marking.' : VL.tmp.length ? 'Zoom in with + if the end is hard to see.' : 'Or anything else in the video whose length you know. Zoom in with + for exact clicks.';
+    p = VL.scale ? 'Drag an end to adjust it, or go on to marking.' : VL.tmp.length ? 'For an exact spot, hold the click down and slide: the magnifier aims finely. Let go to place it.' : 'Or anything else in the video whose length you know. For an exact spot, hold the click down and slide to aim in the magnifier, then let go.';
     act = VL.scale ? B('go-step', 'Next: mark the object', 'vl-pri', ' data-k="2"') + B('scale-len', 'Change length…') : ''; }
   else if (stg === 2){ const auto = VL.auto, preQ = VL.qs && !tot ? VL.qs.q.filter((q, i) => q.pre && !String(vlqAns(i).v).trim()).length : 0;
     const many = n >= 5;
@@ -756,7 +849,8 @@ async function vlAct(e){
   if (a === 'close') vlClose(); else if (a === 'step') vlGo(VL.f + +b.dataset.d); else if (a === 'play' || a === 'watch') vlPlay();
   else if (a === 'sample') vlSample();
   else if (a.startsWith('q-')) vlqAct(a, b);
-  else if (a === 'vzoom'){ if (b.dataset.k === 'fit'){ VL.zm = {s:1, x:0, y:0}; vlZoom(1); } else vlZoom(b.dataset.k === 'in' ? 1.5 : 1 / 1.5); }
+  else if (a === 'vzoom'){ if (b.dataset.k === 'fit'){ if (VL.zm.s > 1){ VL.zm = {s:1, x:0, y:0}; vlZoom(1); } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else { VL.bigPrev = VL.view; VL.view = 'video'; vlLayout(); (VL.el.requestFullscreen ? VL.el.requestFullscreen() : Promise.reject()).catch(() => vlToast('Full screen isn’t available here, so the video now has the whole window. Press Both to see the graphs again.')); } } else vlZoom(b.dataset.k === 'in' ? 1.5 : 1 / 1.5); }
   else if (a === 'view'){ VL.view = b.dataset.v; vlLayout(); }
   else if (a === 'fs'){ if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else (VL.el.requestFullscreen ? VL.el.requestFullscreen() : Promise.reject()).catch(() => vlToast('Full screen isn’t available here.')); }
   else if (a === 'tab'){ VL.tab = b.dataset.t; if (VL.tab !== 'lens' && VL.mode === 'line') vlLineDone(); vlLayout(); }
@@ -775,8 +869,8 @@ async function vlAct(e){
   else if (a === 'unsure-go'){ const un = vlUnsure(VL.cur); if (un.length){ vlGo(un.find(f => f > VL.f) ?? un[0]); } }
   else if (a === 'auto-undo'){ const L = VL.lastAuto; if (L){ vlSnap(); L.fr.forEach(f => { delete VL.tracks[L.ti].pts[f]; }); VL.lastAuto = null; const left = Object.keys(VL.tracks[L.ti].pts).map(Number).sort((x, y) => x - y); if (left.length) vlGo(left[left.length - 1]); vlPaint(); vlRes(); vlLayout(); vlToast('Removed the computer’s marks.'); } }
   else if (a === 'axes-reset'){ vlSnap(); VL.axes.o = null; vlPaint(); vlRes(); }
-  else if (a === 'adjust') vlPop(b, `<div class="vl-menu" role="menu"><button type="button" role="menuitem" data-p="axes"${VL.W ? '' : ' disabled'}>Move the origin or tilt the axes</button><button type="button" role="menuitem" data-p="lens">Fix wide-lens bend</button><button type="button" role="menuitem" data-p="scale"${VL.scale ? '' : ' disabled'}>Change the scale</button><hr><button type="button" role="menuitem" data-p="size">Object size for following: ${VL.rad * 2} px</button>${VL.tracks.length < 4 ? '<button type="button" role="menuitem" data-p="obj">Mark another object (for a collision)</button>' : ''}<hr><button type="button" role="menuitem" data-p="clear"${vlCount() ? '' : ' disabled'}>Clear all marks…</button></div>`,
-      k => { if (k === 'axes'){ VL.mode = 'axes'; VL.tmp = []; vlLayout(); } else if (k === 'lens'){ VL.tab = 'lens'; vlLayout(); } else if (k === 'scale'){ VL.mode = 'scale'; VL.tmp = []; vlLayout(); } else if (k === 'obj') vlObjAdd(); else if (k === 'clear') vlClearAll(); else if (k === 'size') setTimeout(() => vlSizePop(vlQ('[data-vl="adjust"]')), 0); });
+  else if (a === 'adjust') vlPop(b, `<div class="vl-menu" role="menu"><button type="button" role="menuitem" data-p="axes"${VL.W ? '' : ' disabled'}>Move the origin or tilt the axes</button><button type="button" role="menuitem" data-p="lens">Fix wide-lens bend</button><button type="button" role="menuitem" data-p="scale"${VL.scale ? '' : ' disabled'}>Change the scale</button><hr><button type="button" role="menuitem" data-p="size">Object size for following: ${VL.rad * 2} px</button>${VL.noFollow ? '' : `<button type="button" role="menuitemcheckbox" aria-checked="${!VL.snapOff}" data-p="snap">Snap clicks to the same spot on the object</button>`}${VL.tracks.length < 4 ? '<button type="button" role="menuitem" data-p="obj">Mark another object (for a collision)</button>' : ''}<hr><button type="button" role="menuitem" data-p="clear"${vlCount() ? '' : ' disabled'}>Clear all marks…</button></div>`,
+      k => { if (k === 'axes'){ VL.mode = 'axes'; VL.tmp = []; vlLayout(); } else if (k === 'lens'){ VL.tab = 'lens'; vlLayout(); } else if (k === 'scale'){ VL.mode = 'scale'; VL.tmp = []; vlLayout(); } else if (k === 'obj') vlObjAdd(); else if (k === 'clear') vlClearAll(); else if (k === 'snap'){ VL.snapOff = !VL.snapOff; VL.snapC = null; vlToast(VL.snapOff ? 'Snapping is off: marks go exactly where you click.' : 'Snapping is on: clicks move to the same spot on the object as its first mark.'); } else if (k === 'size') setTimeout(() => vlSizePop(vlQ('[data-vl="adjust"]')), 0); });
   else if (a === 'size') vlSizePop(b);
   else if (a === 'tilt'){ vlSnap(); VL.axes.ang += +b.dataset.d * Math.PI / 180; vlPaint(); vlRes(); }
   else if (a === 'tilt0'){ vlSnap(); VL.axes.ang = 0; vlPaint(); vlRes(); }
@@ -841,6 +935,9 @@ function vlKey(e){
   if (ctrl && k === 'z'){ e.preventDefault(); if (e.shiftKey) vlRestore(VL.redo, VL.hist); else vlRestore(VL.hist, VL.redo); return; }
   if (ctrl && k === 'y'){ e.preventDefault(); vlRestore(VL.redo, VL.hist); return; }
   if (ctrl || e.altKey || inGraph) return;
+  // while the button is held down to aim, arrow keys nudge the aim (half a video pixel; with Shift, 3)
+  const nk = {ArrowLeft:[-1, 0], ArrowRight:[1, 0], ArrowUp:[0, -1], ArrowDown:[0, 1]}[e.key], a = VL.aim;
+  if (nk && a && a.fine && VL.lp){ e.preventDefault(); const d = e.shiftKey ? 3 : 0.5; a.nud[0] += nk[0] * d; a.nud[1] += nk[1] * d; a.p = [a.p[0] + nk[0] * d, a.p[1] + nk[1] * d]; a.moved = true; VL.lp.A.d = a.p; vlLoupe(VL.lp.A, VL.lp.touch); return; }
   if (e.key === 'ArrowRight' || e.key === '.'){ e.preventDefault(); vlGo(VL.f + (e.shiftKey ? 10 : 1)); }
   else if (e.key === 'ArrowLeft' || e.key === ','){ e.preventDefault(); vlGo(VL.f - (e.shiftKey ? 10 : 1)); }
   else if (e.key === ' ' && !(t && /^(BUTTON|SUMMARY)$/.test(t.tagName))){ e.preventDefault(); vlPlay(); }
@@ -906,7 +1003,8 @@ html.dk #vl .vl-coach.vl-cwarn{background:#3a2410;color:#ffd8a8;border-color:#7a
 .vl-zm{position:absolute;right:10px;top:10px;transition:opacity .15s;display:flex;align-items:center;gap:4px;background:rgba(10,12,18,.72);border-radius:999px;padding:3px;color:#fff;font-size:12px;z-index:3}.vl-zm[hidden]{display:none}
 .vl-zm .vl-b{background:transparent;border-color:transparent;color:#fff;width:30px;min-height:30px}.vl-zm .vl-b:hover{background:rgba(255,255,255,.16)}#vl-zp{min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}
 #vl[data-tall="1"][data-view="split"] .vl-body{grid-template-columns:minmax(560px,44%) minmax(0,1fr)}.vl-ov{pointer-events:none;overflow:visible}
-.vl-loupe{position:absolute;border-radius:50%;box-shadow:0 0 0 2px #fff,0 6px 20px rgba(0,0,0,.45);pointer-events:none;z-index:2}
+.vl-loupe{position:absolute;left:0;top:0;will-change:transform;border-radius:50%;box-shadow:0 0 0 2px #fff,0 6px 20px rgba(0,0,0,.45);pointer-events:none;z-index:2}
+.vl-aim{position:absolute;left:0;top:0;width:18px;height:18px;pointer-events:none;z-index:2;will-change:transform;background:linear-gradient(#fff,#fff) center/1.5px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 1.5px no-repeat;filter:drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000)}.vl-aim[hidden]{display:none}
 .vl-hint{position:absolute;left:10px;top:10px;max-width:calc(100% - 190px);background:rgba(10,12,18,.78);color:#fff;font-size:13px;padding:6px 11px;border-radius:999px;pointer-events:none}
 .vl-empty{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;color:#c9d1de;padding:30px;max-width:560px;margin:auto;cursor:default}.vl-empty b{color:#fff;font-size:18px}.vl-empty small{color:#98a2b3}
 .vl-eb{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px}.vl-empty .vl-b:not(.vl-pri){background:#1d222c;border-color:#343b48;color:#fff}
