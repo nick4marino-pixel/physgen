@@ -130,7 +130,7 @@ function pkBrowseHTML(){
     <div class="pk-search">${PK_IC.search}<input id="pk-search" type="search" class="inp" placeholder="Search ${S.bank.length} problems" value="${esc(u.q || '')}" aria-label="Search problems" autocomplete="off"></div>
     <div class="pk-filters">${sel('pk-topic', u.topic || '', [['', 'All units']].concat(topics.map(t => [t, t])), 'Unit')}${sel('pk-type', u.type || '', [['', 'All kinds']].concat(TYPES.map(t => [t, TYPE_LABEL[t]]), [['graph', 'Graphing (lab data)']]), 'Kind of question')}${sel('pk-level', u.level || '', [['', 'Any heat']].concat(LEVELS.map(l => [l, LEVEL_LABEL[l]])), 'Heat level')}</div>
     <label class="tog pk-hide"><input type="checkbox" id="pk-hide"${u.hide ? ' checked' : ''}>Hide problems already on the test</label>
-    <div class="pk-pull" id="pk-pull">${pkPullHTML()}</div>
+    <div id="pk-pull">${pkPullHTML()}</div>
     <div id="pk-results">${pkResultsHTML()}</div></section>`;
 }
 // "Keep my order": one switch for the whole test. On, every version prints the list's order. Off, sections mix their order.
@@ -152,9 +152,11 @@ function pkPullHTML(){
   cand.forEach(q => { const l = heatOf(q); if (have[l] != null) have[l]++; });
   const tot = LEVELS.reduce((a, l) => a + Math.min(have[l], Math.max(0, Math.floor(+want[l] || 0))), 0);
   const scope = [pkUI().topic, pkUI().type && TYPE_LABEL[pkUI().type], pkUI().q && `“${pkUI().q}”`].filter(Boolean).join(' · ');
-  return `<div class="pk-pull-h"><b>Pull by heat</b><span class="pk-sub">At random from ${scope ? esc(scope) : 'every unit'}, skipping problems already on the test</span></div>
-    <div class="pk-pull-r">${LEVELS.map(l => `<label class="pk-step"><span class="pk-ht pk-ht-${l}">${LEVEL_ICON[l]}${LEVEL_LABEL[l]}</span><input type="number" class="inp" id="pk-pull-${l}" data-l="${l}" min="0" max="99" value="${Math.max(0, Math.floor(+want[l] || 0))}" aria-label="How many ${LEVEL_LABEL[l].toLowerCase()} problems"><span class="pk-of">of ${have[l]}</span></label>`).join('')}
-    <button class="btn primary sm pk-pull-go" data-act="pk-pull"${tot ? '' : ' disabled'}>${PK_IC.plus}Add ${tot}</button></div>`;
+  // closed (the default): one slim row that opens it; it stays the way the teacher left it
+  if (!u.pullOpen) return `<button type="button" class="pk-pull-tog" data-act="pk-pull-tog" aria-expanded="false" title="Add a set number of mild, medium and spicy problems at random">${LEVEL_ICON.spicy}<span>Pull by heat</span><span class="pk-pull-sum">${LEVELS.map(l => Math.max(0, Math.floor(+want[l] || 0))).join(' · ')}</span><span class="pk-pull-chev" aria-hidden="true">›</span></button>`;
+  return `<div class="pk-pull"><div class="pk-pull-h"><b>Pull by heat</b><span class="pk-sub">At random from ${scope ? esc(scope) : 'every unit'}</span><button type="button" class="pk-pull-x" data-act="pk-pull-tog" aria-expanded="true" aria-label="Close Pull by heat" title="Close">×</button></div>
+    <div class="pk-pull-r">${LEVELS.map(l => `<label class="pk-step" title="${have[l]} ${LEVEL_LABEL[l].toLowerCase()} problems match, not counting ones on the test"><span class="pk-ht pk-ht-${l}">${LEVEL_ICON[l]}${LEVEL_LABEL[l]}</span><input type="number" class="inp" id="pk-pull-${l}" data-l="${l}" min="0" max="99" value="${Math.max(0, Math.floor(+want[l] || 0))}" aria-label="How many ${LEVEL_LABEL[l].toLowerCase()} problems (${have[l]} match)"></label>`).join('')}
+    <button class="btn sm pk-pull-go" data-act="pk-pull"${tot ? '' : ' disabled'}>${PK_IC.plus}Add ${tot}</button></div></div>`;
 }
 function pkAddMany(ids){
   const c = S.config, by = new Map(S.bank.map(q => [q.id, q])), have = new Set(c.selected || []);
@@ -221,6 +223,7 @@ Object.assign(ACT, {
   'pk-ans':b => { const id = b.dataset.id; if (PK.ans.has(id)) PK.ans.delete(id); else PK.ans.add(id); pkCard(id); const x = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"] [data-act=pk-ans]`); if (x) x.focus({preventScroll:true}); },
   'pk-roll':b => { const id = b.dataset.id; PK.roll[id] = (PK.roll[id] || 0) + 1; pkCard(id); const x = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"] [data-act=pk-roll]`); if (x) x.focus({preventScroll:true}); },
   'pk-more':() => { PK.limit += 40; pkRenderResults(); },
+  'pk-pull-tog':() => { const u = pkUI(); u.pullOpen = !u.pullOpen; const pl = $('#pk-pull'); if (pl){ pl.innerHTML = pkPullHTML(); const f = u.pullOpen ? $('#pk-pull-mild') : $('.pk-pull-tog'); if (f) f.focus(); } saveSoon(); },
   'pk-pull':() => {
     const u = pkUI(), want = isObj(u.pull) ? u.pull : {}, sel = new Set(S.config.selected || []), famOn = pkFamOn();
     const cand = pkMatches().filter(q => !pkOnTest(q, sel, famOn) && !q.retired), picked = [], got = [], short = [];
