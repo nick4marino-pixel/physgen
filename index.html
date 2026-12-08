@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-mwceVQxccSsO4/2oQbdszEsccLBQI9k5PXf8NZRckag=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-eurCH2HKDXWrsWa7sbyBqtdA0UAC98z631CYtpTupD8=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -17670,6 +17670,35 @@ function libFamMissing(G){ if (typeof perList !== 'function') return '';
   const ks = new Set(per.map(e => e.config.courseLevel)), have = new Set(per.map(e => e.config.period));
   const miss = perList().filter(P => ks.has(P.k) && !have.has(P.p)); if (!miss.length) return '';
   return `<p class="help m-0">No copy for ${esc(perAnd(miss.map(P => P.tab)))}: ${miss.length === 1 ? 'that period wasn’t' : 'those periods weren’t'} in the test when it was saved.</p>`; }
+/* ----- Which copy is this paper? Numbers typed from a paper, matched against every copy's versions as printed ----- */
+const libNumsOf = t => (String(t || '').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/[−–]/g, '-').match(/-?\d+(?:\.\d+)?/g) || []).map(x => +x).filter(x => isFinite(x));
+const libNumKey = x => String(+Math.abs(x).toPrecision(6));
+function libPaperIndex(G){
+  return G.es.filter(e => e.config).flatMap(e => libGens(e).map(v => { let txt = ''; try { txt = new DOMParser().parseFromString(examHTML(v, e.config), 'text/html').body.textContent; } catch {}
+    return {e, v, have:new Set(libNumsOf(txt).map(libNumKey))}; }));
+}
+function libPaperMatch(idx, q){
+  const want = [...new Set(libNumsOf(q).map(libNumKey))]; if (!want.length) return {want, rows:[]};
+  const rows = idx.map(x => ({x, hit:want.filter(k => x.have.has(k)).length})).filter(r => r.hit).sort((a, b) => b.hit - a.hit);
+  return {want, rows};
+}
+function libPaperHTML(m){
+  if (!m.want.length) return '<p class="help m-0">Type numbers from the paper’s questions, like a mass, force or speed (3 or 4 numbers is plenty).</p>';
+  if (!m.rows.length) return '<p class="help m-0">No copy has those numbers. Check them against the paper.</p>';
+  const top = m.rows[0].hit, best = m.rows.filter(r => r.hit === top);
+  const line = r => `<li><b>${esc(libCopyLab(r.x.e))}, Version ${esc(r.x.v.letter)}</b> <span class="help">${r.hit} of ${m.want.length} numbers match</span></li>`;
+  const verdict = top === m.want.length && best.length === 1 ? `<div class="ok-box">This paper is the <b>${esc(libCopyLab(best[0].x.e))}</b> copy, <b>Version ${esc(best[0].x.v.letter)}</b>. Grade it there.</div>`
+    : best.length > 1 ? `<p class="help m-0">More than one copy has ${top === m.want.length ? 'all of' : 'the most of'} these numbers. Add another number from a different question.</p>` : `<p class="help m-0">No copy has all of these numbers. The closest is below; check the numbers against the paper.</p>`;
+  return verdict + `<ul class="m-0 mt-2 pl-5">${m.rows.slice(0, 6).map(line).join('')}</ul>`;
+}
+async function libFindPaper(){
+  const G = libFamOf(libEntry()); if (!G) return; const idx = libPaperIndex(G);
+  const r = await modal({title:'Which copy is this paper?', body:`<label class="fld m-0"><span class="fld-l">Numbers from the paper</span><input class="inp" id="lfp-q" placeholder="e.g. 12 kg, 35 N, 4.2 m/s²" autocomplete="off"></label><div id="lfp-r" class="mt-3">${libPaperHTML({want:[], rows:[]})}</div>`,
+    onOpen:root => { const i = $('#lfp-q', root), out = $('#lfp-r', root); i.oninput = () => { const m = libPaperMatch(idx, i.value); out.innerHTML = libPaperHTML(m); root.dataset.go = m.rows.length && m.rows[0].hit === m.want.length && m.rows.filter(x => x.hit === m.rows[0].hit).length === 1 ? m.rows[0].x.e.id + '|' + m.rows[0].x.v.letter : ''; }; setTimeout(() => i.focus(), 30); },
+    actions:[{label:'Close', value:null}, {label:'Show that copy', kind:'primary', run:root => root.dataset.go || null}]});
+  if (!r) return; const [id, L] = r.split('|'); S.ui.libSel = id; S.ui.libVer = L; saveSoon(); renderLib();
+}
+ACT['lib-find-paper'] = () => libFindPaper();
 function libFamHTML(G, e){
   const F2 = libFamGrades(G), pc = x => `${Math.round(x)}%`;
   const tabs = `<div class="seg lib-copies" role="group" aria-label="Copy of this test">${G.es.map(x => `<button data-act="lib-sel" data-id="${esc(x.id)}" aria-pressed="${x.id === e.id}" title="${esc(x.title)} · saved ${fmtDate(x.date)}">${esc(libCopyLab(x))}</button>`).join('')}</div>`;
@@ -17680,7 +17709,7 @@ function libFamHTML(G, e){
       ${byK.map(x => row(`${esc(x.lab)} total`, x, true)).join('')}${row('Whole test', F2, true)}</tbody></table>` : '<p class="help m-0">No grades on any copy yet.</p>';
   return `<div class="card"><div class="card-b grid gap-3">
     <div><div class="text-lg font-semibold leading-tight">${esc(G.title)}</div><p class="help m-0 mt-1">One test, saved as ${G.es.length} copies: ${esc(libFamSummary(G))}. Each period’s copy has its own numbers, answer keys and grades. Pick a copy to print, grade or open it.</p></div>
-    ${tabs}${table}${libFamMissing(G)}</div></div>`;
+    ${tabs}${table}${libFamMissing(G)}<div><button class="btn sm" data-act="lib-find-paper">Which copy is this paper?</button> <span class="help">Type a few numbers from a student’s paper to find its copy and version.</span></div></div></div>`;
 }
 function renderLibSide(){
   const qy = (S.ui.libq || '').toLowerCase(), cls = S.ui.libclass || '';
