@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-LD38hS5FSlPsv+BRukEU6C6uDxAf+rSlVJhoJmWPGaA=' 'sha256-1j0nX+j94yzt/hNdrEqzGg5qslT2vrfQCEVSzgqwhxk=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-vXnXnh+to9sHasg58RGUiYGv0MOq8Yl/VUFIfby7DqU=' 'sha256-nohc5O9g93WTW/1nXQQzHOaO9Qkn60UsJE7tF/iwR9Y=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -9261,7 +9261,8 @@ function lessonPickRead(root, cls){
   Object.keys(all).forEach(u => { if (all[u].some(c => !c.checked)) by[u] = all[u].filter(c => c.checked).map(c => c.value); });
   return by;
 }
-function lessonPass(q, by){ const L = by && by[q.topic || 'General']; if (!L) return true; const T = qTopics(q); return T.length ? T.some(t => L.includes(t)) : L.includes(''); }
+// An unticked topic means the class hasn't covered it: a question on it stays out, even when its other topics are ticked
+function lessonPass(q, by){ const L = by && by[q.topic || 'General']; if (!L) return true; const T = qTopics(q); return T.length ? T.every(t => L.includes(t)) : L.includes(''); }
 // A ticked unit whose topics are all unticked ('' when none)
 function lessonPickEmpty(by, topics){ return (topics || []).find(t => by && by[t] && !by[t].length) || ''; }
 // The question editor's topic chips: remove with ×, add from the unit's list, by suggestion, or by typing a new one
@@ -33071,6 +33072,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Unticked topics stay off new tests', x:'When you make a test, homework, practice page or game and untick a topic (like Inclined planes), questions that touch that topic are left out, even when they are also tagged with a topic you kept.'},
   {d:'2026-12-08', t:'Pick the heat mix for a new test', x:'Make a test → Let EZA Physics pick now has a Heat mix row. Type how many mild, medium and spicy problems you want, like 2, 2 and 1, and the test is built with exactly that mix. It remembers your mix for next time.'},
   {d:'2026-12-08', t:'Answer units fill themselves in', x:'In a calculation part, once the numbers in the formula have SI units, the Units box fills in from the formula: (v2 − v1)/t with m/s and s gives m/s², and m·a gives N. Type your own units and they stay.'},
   {d:'2026-12-08', t:'Video lab: Wave fit for springs and pendulums', x:'In the video lab, Fit has a new choice, Wave. It fits a sine wave through the dots and gives the period (the time for one full swing) with its ± on position graphs, plus the amplitude and frequency under Details. If less than one swing is marked, it says the period is only a rough guess.'},

@@ -652,7 +652,8 @@ function lessonPickRead(root, cls){
   Object.keys(all).forEach(u => { if (all[u].some(c => !c.checked)) by[u] = all[u].filter(c => c.checked).map(c => c.value); });
   return by;
 }
-function lessonPass(q, by){ const L = by && by[q.topic || 'General']; if (!L) return true; const T = qTopics(q); return T.length ? T.some(t => L.includes(t)) : L.includes(''); }
+// An unticked topic means the class hasn't covered it: a question on it stays out, even when its other topics are ticked
+function lessonPass(q, by){ const L = by && by[q.topic || 'General']; if (!L) return true; const T = qTopics(q); return T.length ? T.every(t => L.includes(t)) : L.includes(''); }
 // A ticked unit whose topics are all unticked ('' when none)
 function lessonPickEmpty(by, topics){ return (topics || []).find(t => by && by[t] && !by[t].length) || ''; }
 // The question editor's topic chips: remove with ×, add from the unit's list, by suggestion, or by typing a new one
