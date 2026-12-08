@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xKvXeNX9JJJZuR5L/l2Nmb325iyscNQN722QDMVaH/A=' 'sha256-MWuJtc/DZ1lBiWSr41n9Ni/CVjLl7EsPwmNw9T/ZmFg=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xKvXeNX9JJJZuR5L/l2Nmb325iyscNQN722QDMVaH/A=' 'sha256-++e/RQ1y5JCPD9RzqtfUWSP9BbrtBFqTTfcpZbfeS7c=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -26682,7 +26682,7 @@ function plStyle(){
 .pl-ch .pl-day summary.btn:hover,.pl-ch .pl-day details[open] summary.btn{background:var(--soft);color:inherit}
 .pl-ch .pl-day .pl-dp{flex:none;min-height:28px;min-width:28px;padding:0 6px;border-color:transparent;background:transparent;color:var(--muted);display:inline-flex;align-items:center;justify-content:center}.pl-ch .pl-day .pl-dp:hover{background:var(--soft);color:inherit}
 .pl-kindrow{display:flex;gap:6px;align-items:center}
-.pl-ch select.pl-kind{font-size:12.5px;min-height:28px;height:28px;padding:2px 8px;border-radius:8px;flex:1;min-width:0;width:auto}
+.pl-ch select.pl-kind{font-size:12.5px;min-height:28px;height:28px;padding:2px 8px;border-radius:8px;flex:1;min-width:0;width:auto}.pl-ch select.pl-kind:has(option[value=""]:checked){border-color:transparent;background-color:transparent;color:#8a93a3}.pl-ch:hover select.pl-kind,.pl-ch select.pl-kind:focus{border-color:var(--line,#d9dee7)}
 .pl-ch .pl-dn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pl-ch.pl-offh .pl-dn{color:var(--muted)}
 .pl-ta{display:block;width:100%;border:0;resize:none;padding:8px 12px;font:13px/1.45 Inter,system-ui,sans-serif;background:transparent;color:inherit;min-height:36px;overflow:hidden}
@@ -26801,7 +26801,7 @@ function renderPlan(){
     if (f === 'topic') return `<div data-col="${s}">${plTagsHTML(s, v, plPickOpts('topic', k, s), true, `${label}, ${plDowOf(s)} ${plUS(s)}`)}${tools}</div>`;
     if (f !== 'unit') return `<div data-col="${s}"><div class="pl-ta rt-ed${v.trim() ? '' : ' rt-empty'}" contenteditable="true" role="textbox" aria-multiline="true" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}" data-ph="${esc(ph)}">${rtHTMLOf(d, f)}</div>${tools}</div>`;
     // the unit is a dropdown of the course's units and the ones already used, with "Type a new unit…"
-    return `<div data-col="${s}">${plUnitSelect(`class="pl-ta pl-usel" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"`, v, ph, unitsKnown)}${tools}</div>`;
+    return `<div data-col="${s}">${plUnitSelect(`class="pl-ta pl-usel" data-pl-d="${s}" data-pl-f="${f}" aria-label="${esc(label)}, ${plDowOf(s)} ${plUS(s)}"${ph ? ' title="Same unit as the day before"' : ''}`, v, ph, unitsKnown, plGridUnitBlank(ph))}${tools}</div>`;
   }).join('')).join('');
   // a grid cell is left out under a no-school day: its one cell spans every row
   root.innerHTML = `<div class="pl-top"><h2>Lesson plans</h2>
@@ -26915,6 +26915,8 @@ function plTopicJoin(u, name){
 // "Type a new …" turns the dropdown into a text box for one entry.
 const PL_UNIT_NEW = '__new__';
 const plUnitBlank = carried => carried ? `Same as before: ${carried}` : 'Pick a unit';
+// the week grid names a carried unit once, in gray, with no "Same as before:" on every day
+const plGridUnitBlank = carried => carried || 'Pick a unit';
 const plPickBlank = (f, carried) => f === 'topic' ? 'Pick a topic' : plUnitBlank(carried);
 const plPickOpts = (f, k, s, u) => f === 'topic' ? plTopicsKnown(k, u != null ? u : s ? plUnitOf(plBook(k), s).u : '') : plUnitsKnown(k);
 const plPickLabel = v => { const t = typeof rtPlain === 'function' ? rtPlain(v) : v; return String(t).split('\n').map(x => x.trim()).filter(Boolean).join(' · '); };
@@ -27006,7 +27008,7 @@ function plRefreshPlaceholders(){
     if (f === 'unit'){ const u = plUnitOf(b, s); if (!u.own && u.u) ph = u.u; }
     if (f === 'std'){ const us = plUnitStd(b, plUnitOf(b, s).u); if (us) ph = us; }
     // the standards box is a formatted box: its gray text is data-ph, shown while it is empty
-    if (f === 'unit'){ if (t.tagName === 'SELECT'){ if (t.options[0]) t.options[0].textContent = plUnitBlank(ph); } else t.placeholder = ph; } else if (f === 'std'){ if (t.isContentEditable) t.dataset.ph = ph; else t.placeholder = ph; } });
+    if (f === 'unit'){ if (t.tagName === 'SELECT'){ if (t.options[0]) t.options[0].textContent = plGridUnitBlank(ph); if (ph) t.title = 'Same unit as the day before'; else t.removeAttribute('title'); } else t.placeholder = ph; } else if (f === 'std'){ if (t.isContentEditable) t.dataset.ph = ph; else t.placeholder = ph; } });
 }
 document.addEventListener('change', e => {
   const t = e.target; if (!t) return;
