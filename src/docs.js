@@ -266,7 +266,13 @@ function draftStripHTML(){
 function mtCardHTML(o){
   return `<div class="mt-card${o.cur ? ' cur' : ''}"><div class="mt-t">${esc(o.title)}${o.cur ? ' <span class="chip" style="background:var(--soft);color:var(--brand)">open now</span>' : ''}</div>
     <div class="help">${esc(o.meta)}</div>${o.units ? `<div class="mt-u">${esc(o.units)}</div>` : ''}
-    <div class="mt-b">${o.btns}</div></div>`;
+    <div class="mt-b">${mtBtns(o.btns)}</div></div>`;
+}
+// A card shows its main action; the rest (copy, rename, archive…) sit in one ⋯ menu
+function mtBtns(b){
+  if (!Array.isArray(b)) return b;
+  const [first, ...rest] = b;
+  return first + (rest.length ? `<details class="menu mt-more"><summary class="btn sm" aria-haspopup="menu" aria-label="More for this test" title="Copy, rename and more">⋯</summary><div class="menu-pop" role="menu">${rest.map(x => x.replace('class="btn sm"', 'role="menuitem"')).join('')}</div></details>` : '');
 }
 function myTestsHTML(){
   const qy = String(S.ui.mtq || '').toLowerCase(), arch = !!S.ui.mtArch, hit = s => !qy || s.toLowerCase().includes(qy);
@@ -274,13 +280,13 @@ function myTestsHTML(){
   const B = (act, l, id, x = '') => `<button class="btn sm${act === 'mt-open' || act === 'ds-open' ? ' primary' : ''}" data-act="${act}" data-id="${esc(id)}"${x}>${l}</button>`;
   const draftCards = [], tmOn = typeof tmSpace === 'function' && !!tmSpace() && CS.on;
   if (draftWorthKeeping()) draftCards.push({cur:true, title:draftTitle(S.config), meta:`${draftCount(S.config)} questions · in the generator`, units:draftUnits(S.config).join(', '),
-    btns:B('mt-go', 'Go to it', 'cur') + B('ds-away', 'Done, put away', draftCur(), ' title="Save it to the library as given and take it off the generator’s tabs"') + B('mt-copy-cur', 'Make a copy', 'cur') + B('mt-ren-cur', 'Rename', 'cur') + (tmOn ? B('tm-share', 'Share with team', 'cur') : '')});
+    btns:[B('mt-go', 'Go to it', 'cur'), B('ds-away', 'Done, put away', draftCur(), ' title="Save it to the library as given and take it off the generator’s tabs"'), B('mt-copy-cur', 'Make a copy', 'cur'), B('mt-ren-cur', 'Rename', 'cur')].concat(tmOn ? [B('tm-share', 'Share with team', 'cur')] : [])});
   draftsList().forEach(d => draftCards.push({title:draftTitle(d.config), meta:`${draftCount(d.config)} questions · edited ${ago(d.at)}`, units:draftUnits(d.config).join(', '),
-    btns:B('ds-open', 'Open', d.id) + B('mt-copy-d', 'Make a copy', d.id) + B('mt-ren-d', 'Rename', d.id) + B('mt-del-d', 'Remove', d.id)}));
+    btns:[B('ds-open', 'Open', d.id), B('mt-copy-d', 'Make a copy', d.id), B('mt-ren-d', 'Rename', d.id), B('mt-del-d', 'Remove', d.id)]}));
   const dc = draftCards.filter(o => hit(o.title + ' ' + o.units));
   const libs = S.history.filter(h => h.config && !!h.archived === arch).filter(h => hit([h.title, h.className, h.notes].join(' ') + ' ' + draftUnits(h.config).join(' ')));
   const lc = libs.map(h => ({title:h.title, meta:`${h.ids.length} questions · ${libPtsTxt(h) ? libPtsTxt(h) + ' pts · ' : ''}${typeof perSetTxt === 'function' && perSetTxt(h.config) ? perSetTxt(h.config).slice(3) + ' · ' : ''}${h.className ? h.className + ' · ' : ''}saved ${ago(h.given || h.date)}`, units:draftUnits(h.config).join(', '),
-    btns:B('mt-open', 'Open', h.id) + B('mt-copy', 'Make a copy', h.id) + B('mt-fresh', 'Copy for next year', h.id, ' title="New numbers, this school year in the name, and questions your data says to replace swapped for similar ones"') + B('mt-ren', 'Rename', h.id) + (tmOn ? B('tm-share', 'Share with team', 'h:' + h.id) : '') + B('mt-arch', arch ? 'Unarchive' : 'Archive', h.id)}));
+    btns:[B('mt-open', 'Open', h.id), B('mt-copy', 'Make a copy', h.id), B('mt-fresh', 'Copy for next year', h.id, ' title="New numbers, this school year in the name, and questions your data says to replace swapped for similar ones"'), B('mt-ren', 'Rename', h.id)].concat(tmOn ? [B('tm-share', 'Share with team', 'h:' + h.id)] : [], [B('mt-arch', arch ? 'Unarchive' : 'Archive', h.id)])}));
   const nArch = S.history.filter(h => h.config && h.archived).length;
   return `<div class="grid gap-3"><div class="flex gap-2 items-center flex-wrap"><button class="btn primary" data-act="mt-new">+ New test</button><input class="inp mt-q" type="search" placeholder="Search by title, unit or class" value="${esc(S.ui.mtq || '')}" aria-label="Search my tests" style="max-width:320px"></div>
     <section><h3 class="mt-h">In progress <span class="help">(${dc.length})</span></h3>${dc.length ? `<div class="mt-grid">${dc.map(mtCardHTML).join('')}</div>` : '<p class="help m-0">Nothing in progress. Start a new test, or copy one below.</p>'}</section>

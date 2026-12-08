@@ -344,7 +344,7 @@ async function studentSiteDialog(k0){
     return `<div class="pp2 ss2"><nav class="pp2-nav" aria-label="Sections">${ss2Nav()}</nav><div class="pp2-main">${nowHTML(C, pool, U)}
       ${SS2(1, 'tp', 'Topics', `Turn on what students can practice. ${pool.length.toLocaleString()} questions fit ${esc(courseName(k))}.`)}
       <div class="ss-tbar"><input type="search" class="inp ss-q" placeholder="Find a unit or topic" aria-label="Find a unit or topic" value="${esc(qry)}"><div class="seg" role="group" aria-label="Show"><button type="button" data-flt="all" aria-pressed="${flt === 'all'}">All units</button><button type="button" data-flt="on" aria-pressed="${flt === 'on'}">Turned on${nOn ? ` (${nOn})` : ''}</button></div>
-        <span class="ss-tbar-a"><button type="button" class="btn sm ghost" data-xall="1">Expand all</button><button type="button" class="btn sm ghost" data-xnone="1">Collapse all</button></span></div>
+        <span class="ss-tbar-a"><button type="button" class="btn sm ghost" data-xflip="1">Expand all</button></span></div>
       <div class="ss-ul">${mine.map(unitHTML).join('')}${U.more.length ? `<button type="button" class="ss-more-b" data-more="1" aria-expanded="${showMore || !!qry || flt === 'on'}">${CHEV}Other units in your bank <span class="help">${U.more.length}</span></button><div class="ss-ul ss-more-l"${showMore || qry || flt === 'on' ? '' : ' hidden'}>${more.map(unitHTML).join('')}</div>` : ''}
         ${!U.mine.length && !U.more.length ? '<p class="help m-0">No questions fit this course yet.</p>' : flt === 'on' && !nOn ? '<p class="help m-0">Nothing is turned on yet. Switch to All units and turn on a unit or a topic.</p>' : ''}<p class="help m-0 ss-none" hidden>No unit or topic matches.</p></div>
       <p class="help m-0">Dates are optional. Students see a locked topic grayed out, with the day it opens.</p></section>
@@ -374,7 +374,8 @@ async function studentSiteDialog(k0){
           ts.forEach(t => { t.hidden = !!q && !um && !t.dataset.n.includes(q); });
           const ub = $('.ss-ub', c), ex = exp && exp.has(c.dataset.u) || !!q && !um && tm.length > 0; if (ub) ub.hidden = !ex; const x = $('.ss-ux', c); if (x) x.setAttribute('aria-expanded', String(ex)); c.classList.toggle('ex', ex); });
         const ml = $('.ss-more-l', body), mb = $('.ss-more-b', body); if (ml){ const on = showMore || !!q || flt === 'on'; ml.hidden = !on; if (mb) mb.setAttribute('aria-expanded', String(on)); }
-        const nn = $('.ss-none', body); if (nn) nn.hidden = !q || any; };
+        const nn = $('.ss-none', body); if (nn) nn.hidden = !q || any;
+        const xf = $('[data-xflip]', body); if (xf){ const vis = $$('.ss-uc', body).filter(c => !c.hidden); xf.textContent = vis.length && vis.every(c => c.classList.contains('ex')) ? 'Collapse all' : 'Expand all'; } };
       some();
       { const mbx = $('.mbox', root); if (mbx) mbx.classList.add('pp2-box'); }
       const MB = body.closest('.mbody') || body;
@@ -456,7 +457,7 @@ async function studentSiteDialog(k0){
         if (b.dataset.ux){ const u = b.closest('.ss-uc').dataset.u; if (exp.has(u)) exp.delete(u); else exp.add(u); applyQ(); return; }
         if (b.dataset.dt){ const r = b.closest('.ss-t'), key = r.dataset.u + '|' + r.dataset.t; if (dOpen.has(key)) dOpen.delete(key); else dOpen.add(key); redraw(); const n = $$('.ss-t', body).find(y => y.dataset.u === r.dataset.u && y.dataset.t === r.dataset.t); const f = n && ($('.ss-from', n) || $('.ss-dp', n)); if (f) f.focus(); return; }
         if (b.dataset.flt){ flt = b.dataset.flt; redraw(); return; }
-        if (b.dataset.xall || b.dataset.xnone){ $$('.ss-uc', body).forEach(c => { if (c.hidden) return; if (b.dataset.xall) exp.add(c.dataset.u); else exp.delete(c.dataset.u); }); if (b.dataset.xall && $('.ss-more-l', body) && !qry) showMore = true; applyQ(); return; }
+        if (b.dataset.xflip){ const all = b.textContent.trim() === 'Expand all'; $$('.ss-uc', body).forEach(c => { if (c.hidden) return; if (all) exp.add(c.dataset.u); else exp.delete(c.dataset.u); }); if (all && $('.ss-more-l', body) && !qry) showMore = true; applyQ(); return; }
         if (b.dataset.more){ showMore = !showMore; applyQ(); return; }
         if (b.dataset.qa){ const pool = ssPool(k); let n = 0; const turn = (u, key) => { const s = tset(u, key); if (!s.on){ s.on = true; n++; } exp.add(u); };
           if (b.dataset.qa === 'taught') ssTaughtList(k, pool).forEach(x => turn(x.unit, x.topic)); else ssTopics(b.dataset.u, pool).forEach(t => turn(b.dataset.u, t.key));

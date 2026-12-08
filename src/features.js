@@ -133,13 +133,14 @@ async function studyGuideDialog(units){
   const pool0 = S.bank.filter(q => !q.retired && qPrac(q));
   let cur = units && units.length ? new Set(units) : new Set(S.gen[0] && S.gen[0].count ? S.gen[0].sections.flatMap(s => s.items.map(it => it.topic || 'General')) : []);
   if (!cur.size && teachUnit()) cur = new Set([teachUnit()]);
-  const lv = (l, n, k) => `<div class="grid grid-cols-[90px_1fr_1fr] gap-2 items-end"><b class="pb-2">${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</b>${F('Problems', `<input class="inp" type="number" min="0" max="30" id="sg-n-${l}" value="${n}">`)}${F('Students choose', `<input class="inp" type="number" min="0" max="30" id="sg-k-${l}" value="${k}">`)}</div>`;
+  // one header row for the two columns, not a label on every box
+  const lv = (l, n, k) => `<div class="grid grid-cols-[90px_1fr_1fr] gap-2 items-center"><b>${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</b><input class="inp" type="number" min="0" max="30" id="sg-n-${l}" value="${n}" aria-label="${LEVEL_LABEL[l]} problems"><input class="inp" type="number" min="0" max="30" id="sg-k-${l}" value="${k}" aria-label="${LEVEL_LABEL[l]}: students choose"></div>`;
   const r = await modal({title:'New study guide', wide:true,
     body:`<div class="grid gap-3">
       ${F('Title', `<input class="inp" id="sg-title" value="Study guide: ${cur.size && cur.size <= 2 ? esc([...cur].sort(unitSort).join(' and ')) : ''}">`)}
       ${courseSelHTML('sg-lv', courseFor([...cur]))}
       ${topicPickHTML(pool0, 'sg-t', cur)}
-      <fieldset class="fld"><legend class="fld-l">Heat levels</legend><div class="grid gap-1">${lv('mild', 5, 3)}${lv('medium', 6, 4)}${lv('spicy', 2, 1)}</div><p class="help m-0">“Students choose” goes in each section title, like “Mild (Choose 3)”. Leave it at 0 to have them do every problem.</p></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Heat levels</legend><div class="grid gap-1"><div class="grid grid-cols-[90px_1fr_1fr] gap-2" aria-hidden="true"><span></span><span class="fld-l">Problems</span><span class="fld-l">Students choose</span></div>${lv('mild', 5, 3)}${lv('medium', 6, 4)}${lv('spicy', 2, 1)}</div><p class="help m-0">“Students choose” goes in each section title, like “Mild (Choose 3)”. Leave it at 0 to have them do every problem.</p></fieldset>
       <fieldset class="fld"><legend class="fld-l">Kinds of questions</legend><div class="flex flex-wrap gap-x-3">${[['numerical', 'Calculations', 1], ['short-answer', 'Short answer', 1], ['multiple-choice', 'Multiple choice', 0], ['ranking', 'Ranking', 0]].map(([v, l, on]) => `<label class="tog"><input type="checkbox" class="sg-ty" value="${v}"${on ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
       ${F('Requirements (printed at the top)', `<textarea class="inp" id="sg-req" rows="6">${esc(STUDY_REQ)}</textarea>`)}
       ${F('Answers at the back', `<select class="inp" id="sg-ans"><option value="answers">Final answers only</option><option value="worked">Answers with worked solutions</option><option value="none">No answers</option></select>`)}

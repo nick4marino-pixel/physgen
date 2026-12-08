@@ -657,15 +657,13 @@ function lessonPass(q, by){ const L = by && by[q.topic || 'General']; if (!L) re
 function lessonPickEmpty(by, topics){ return (topics || []).find(t => by && by[t] && !by[t].length) || ''; }
 // The question editor's topic chips: remove with ×, add from the unit's list, by suggestion, or by typing a new one
 function topicChipsHTML(q, bank){
-  const have = qTopics(q), all = topicsOf(q.topic || 'General', bank || []), sug = topicSuggest(q, bank || [], 3), rest = all.filter(t => !have.includes(t) && !sug.includes(t));
+  const have = qTopics(q), all = topicsOf(q.topic || 'General', bank || []), sug = topicSuggest(q, bank || [], 3);
   const id = 'topic-dl-' + Math.random().toString(36).slice(2, 7);
-  // Unit topics that aren't suggestions fold behind one button once the question has a topic or a suggestion
-  const fold = rest.length > 0 && (have.length > 0 || sug.length > 0) && !topicChipsHTML.open; // .open: the teacher asked for the full list (until the next question)
+  // One tag box: the question's topics, then a box to add one (the unit's other topics are its drop-down list). Suggestions from the question's words sit under it.
   const chip = t => `<span class="tp-chip">${esc(t)}<button type="button" class="tp-x" data-act="q-topic-del" data-t="${esc(t)}" aria-label="Remove topic ${esc(t)}">×</button></span>`;
-  const add = (t, s) => `<button type="button" class="tp-add${s ? ' sug' : ''}" data-act="q-topic-add" data-t="${esc(t)}"${s ? ' title="Suggested from the question’s words"' : ''}>+ ${esc(t)}</button>`;
-  return `<div class="tp-ed" id="tp-ed"><div class="tp-row">${have.length ? have.map(chip).join('') : '<span class="help">No topic yet</span>'}</div>
-    ${sug.length || rest.length ? `<div class="tp-row">${sug.map(t => add(t, 1)).join('')}${fold ? `<button type="button" class="tp-more" data-act="tp-more" aria-expanded="false">${sug.length ? 'More topics' : 'Add a topic'} (${rest.length})</button><span class="tp-rest">` : ''}${rest.map(t => add(t, 0)).join('')}${fold ? '</span>' : ''}</div>` : ''}
-    <div class="tp-new"><input class="inp" id="tp-new" list="${id}" placeholder="New topic, e.g. ${esc(all[0] || 'Hooke’s law')}" autocomplete="off" aria-label="New topic"><datalist id="${id}">${all.filter(t => !have.includes(t)).map(t => `<option value="${esc(t)}">`).join('')}</datalist><button type="button" class="btn sm" data-act="q-topic-add">Add</button><button type="button" class="btn sm ghost" data-act="topics-manage" data-unit="${esc(q.topic || 'General')}">Edit the topic list…</button></div></div>`;
+  const add = t => `<button type="button" class="tp-add sug" data-act="q-topic-add" data-t="${esc(t)}" title="Suggested from the question’s words">+ ${esc(t)}</button>`;
+  return `<div class="tp-ed" id="tp-ed"><div class="tp-box">${have.map(chip).join('')}<input class="tp-in" id="tp-new" list="${id}" placeholder="${have.length ? 'Add a topic' : 'Add a topic, e.g. ' + esc(all[0] || 'Hooke’s law')}" autocomplete="off" aria-label="Add a topic"><datalist id="${id}">${all.filter(t => !have.includes(t)).map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
+    <div class="tp-foot">${sug.length ? `<span class="tp-sl">Suggested</span>${sug.map(add).join('')}` : ''}<button type="button" class="tp-edit" data-act="topics-manage" data-unit="${esc(q.topic || 'General')}">Edit the topic list…</button></div></div>`;
 }
 // Older name
 function lessonInputHTML(q, bank){ return topicChipsHTML(q, bank); }

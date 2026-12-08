@@ -84,7 +84,7 @@ function pkTrayHTML(){
   const draw = pkDrawMode(), u = pkUI(), by = new Map(S.bank.map(q => [q.id, q]));
   const onTest = v ? v.count : 0, pts = v ? v.total : 0, nv = verCount(c);
   let h = `<section class="pk-tray" id="pk-tray" aria-label="Questions on this test">
-    <div class="pk-tray-h items-center"><div class="pk-kicker">Your ${esc(docName(c).toLowerCase())}</div><span class="flex gap-1 justify-end"><button class="btn sm" data-act="mt-new" title="Blank, from a past test, from a preset, or let EZA Physics pick. This test stays in My tests.">+ New test</button><button class="btn sm" data-act="my-tests" title="Every test in progress and every saved test: open, copy, rename, archive">My tests</button></span></div>
+    <div class="pk-tray-h items-center"><div class="pk-kicker">Your ${esc(docName(c).toLowerCase())}</div>${typeof draftStripHTML === 'function' && draftStripHTML() ? '' : `<span class="flex gap-1 justify-end"><button class="btn sm" data-act="mt-new" title="Blank, from a past test, from a preset, or let EZA Physics pick. This test stays in My tests.">+ New test</button><button class="btn sm" data-act="my-tests" title="Every test in progress and every saved test: open, copy, rename, archive">My tests</button></span>`}</div>
     <div class="min-w-0 px-1 -mt-2">
       <div class="pk-big">${onTest} question${onTest === 1 ? '' : 's'}<span class="pk-dot">·</span>${fmtNum(pts)} pt${pts === 1 ? '' : 's'}</div>
       <div class="pk-sub">${draw ? `Each version draws at random from the ${n} below` : nv > 1 ? `${nv} versions, each with its own numbers` : 'Drag to reorder'}</div>${pkMixHTML(v)}</div>`;

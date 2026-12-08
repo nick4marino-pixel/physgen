@@ -3080,7 +3080,6 @@ html.dk .gp-m-relay .bd-chip{background-color:#f2f2f6}html.dk .gp-m-relay .bd-bo
 @media (forced-colors:active){.gp-tile,.gp-team,.gp-opt,.gm-tile{border:1px solid CanvasText}.gp-opt.right{outline:3px solid Highlight}}
 /* ---------- weekly flow: setup, links, print ---------- */
 .setup-top{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-@media (min-width:1500px){.setup-top{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
 .setup-top .seg button{min-width:44px}
 .linkbtn{background:none;border:0;padding:0 1px;color:#0066cc;text-decoration:underline;text-underline-offset:2px;font:inherit;cursor:pointer;min-height:24px;display:inline-flex;align-items:center}
 .linkbtn:hover{color:#004f9e}
@@ -4440,6 +4439,45 @@ html.dk .ss-aed,html.dk .ssa-u{background:#1c1c1e}
 .ss2 .ss-linkbox2{padding:0;border:0;background:none}
 html.dk .ss2 .ss-now,html.dk .ss2 .ss-now.first{background:#2c2c2e}html.dk .ss2 .pp2-sh .pp2-num{background:#3a3a3c;color:#f2f2f7}
 html.dk .ss-opt,html.dk .ss2 .ss-tw{background:#1c1c1e}html.dk .ss-opts,html.dk .ss-tws,html.dk .ss-opt+.ss-opt,html.dk .ss2 .ss-tw+.ss-tw{border-color:#38383a}
+/* Calmer generator and question bank (Dec 2026, Nick: "still busy"):
+   generator: neutral test card, ink heading, quiet row tags; bank list: one plain meta line; editor jump bar: text tabs */
+.pk-tray{background:var(--panel,#fff)!important}
+.pk-kicker{color:var(--ink,#1d1d1f)!important;font-weight:650}
+.pk-row .pk-type{display:none}
+.pk-row .pk-chip:not(.pk-per){background:none;padding:0 2px;font-weight:500;color:var(--muted)}
+.pk-row-t:hover{color:var(--ink,#1d1d1f);text-decoration:underline;text-decoration-color:#c7c7cc;text-underline-offset:3px}
+.tb-more>summary{min-height:30px}
+.qitem .qmeta{flex-wrap:nowrap;gap:0;min-width:0;overflow:hidden}
+.qitem .qmeta>*{flex:none}
+.qitem .qmeta .chip[class*=" t-"],.qitem .qmeta .chip.chip-tp{background:none!important;color:var(--muted)!important;padding:0!important;font-size:12px!important;font-weight:500;border-radius:0}
+.qitem .qmeta .chip.chip-tp{flex:0 1 auto;min-width:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qitem .qmeta .chip[class*=" t-"]~.chip-tp::before,.qitem .qmeta .chip[class*=" t-"]~span:not(.chip):not(.heat):not(.pts)::before,.qitem .qmeta .chip-tp~.chip-tp::before{content:'·';margin:0 5px;color:#c7c7cc}
+.qitem .qmeta .heat{margin-left:8px}
+.qitem .qmeta .chip:not([class*=" t-"]):not(.chip-tp){margin-left:6px}
+.qitem .qmeta .pts{padding-left:10px}
+.ed-jump{gap:2px;box-shadow:none;border-bottom:1px solid var(--line)}
+.ed-jump button{border:0!important;background:transparent!important;color:var(--muted)!important;padding:4px 10px;border-radius:8px;font-weight:500}
+.ed-jump button:hover,.ed-jump button:focus-visible{background:rgba(118,118,128,.12)!important;color:var(--ink,#1d1d1f)!important}
+html.dk .pk-tray{background:#1c1c1e!important}html.dk .pk-kicker{color:#f2f2f7!important}
+.ds-acts{display:flex;align-items:center;gap:8px;margin-left:10px}
+.qitem .qmeta .chip.chip-tp{display:block}
+.hdr-word{white-space:nowrap}
+.ds-tab.on{background:#e8e8ed!important;border-color:transparent!important}.ds-tab:not(.on):hover{border-color:#c7c7cc!important}html.dk .ds-tab.on{background:rgba(255,255,255,.14)!important}
+.ok-line{font-size:12.5px;color:var(--muted);padding:2px 2px 6px}.ok-line>span>span{color:#34a853;font-weight:700;margin-right:2px}.ok-line .btn{min-height:28px}
+.tp-box{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-height:42px;padding:5px 8px;border:1px solid var(--line);border-radius:10px;background:var(--panel,#fff);cursor:text}
+.tp-box:focus-within{border-color:var(--brand,#0071e3);box-shadow:0 0 0 3px rgba(0,113,227,.15)}
+.tp-box .tp-chip{background:#e8e8ed!important;color:var(--ink,#1d1d1f)!important}
+.tp-in{flex:1 1 160px;min-width:120px;border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;font:inherit;font-size:14px;padding:4px 2px!important;min-height:0!important}
+.tp-box .cb-wrap,.tp-box [class*=cb-]{flex:1 1 160px;min-width:120px}
+.tp-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:12.5px}.tp-sl{color:var(--muted)}
+.tp-edit{margin-left:auto;border:0;background:none;color:var(--muted);font:inherit;font-size:12.5px;padding:3px 6px;border-radius:6px;cursor:pointer}.tp-edit:hover,.tp-edit:focus-visible{background:rgba(118,118,128,.12);color:var(--ink,#1d1d1f)}
+html.dk .tp-box{background:#1c1c1e;border-color:#38383a}html.dk .tp-box .tp-chip{background:#3a3a3c!important;color:#f2f2f7!important}
+.gv-list{display:grid;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:4px}
+.gv-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 14px;cursor:pointer;flex-direction:row-reverse;background:var(--panel,#fff)}.gv-row+.gv-row{border-top:1px solid var(--line)}
+.gv-t{display:grid;gap:1px;flex:1;min-width:0}.gv-t b{font-weight:550;font-size:14px}.gv-t .help{font-size:12.5px}
+.gv-row.off{opacity:.5;cursor:default}
+.gv-also{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:14px}.gv-also .help{margin-right:4px}
+html.dk .gv-row{background:#1c1c1e}html.dk .gv-list,html.dk .gv-row+.gv-row{border-color:#38383a}
 /* Tap targets (WCAG 2.2, 2.5.8): everything you click or tap is at least 24 x 24 px. Small drag handles keep their look:
    a transparent border widens what you can grab, and the pill is drawn inside it (background-clip, drop-shadow instead of box-shadow). */
 .wb-rs,.ws-rs:not(.ws-new .ws-rs){width:57px;height:24px;border:5.5px solid transparent;background-clip:padding-box;border-radius:12.5px;bottom:-12.5px;box-shadow:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.28))}
@@ -4455,6 +4493,30 @@ html.dk .ss-opt,html.dk .ss2 .ss-tw{background:#1c1c1e}html.dk .ss-opts,html.dk 
 .ds-x{width:24px;height:24px;right:1px}.ds-tw .ds-tab{padding-right:28px}
 .ss-sw{width:40px;height:24px;border-radius:24px}.ss-sw::before{width:20px;height:20px}.ss-sw:checked::before{transform:translateX(16px)}.ss-sw:indeterminate::before{transform:translateX(8px)}
 .ss-tn{min-height:24px}
+
+/* Combined fields: a number and its unit menu read as one control */
+.ig{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:10px;background:var(--card,#fff);overflow:hidden;min-width:0}
+.ig:focus-within{border-color:var(--ink);box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+.ig > input, .ig > select, .ig .cb-btn{border:0!important;box-shadow:none!important;border-radius:0!important;background:transparent!important;min-width:0}
+.ig > input{flex:1 1 3.5em;width:3.5em;padding-right:4px}
+.ig > select, .ig .cb-btn{flex:0 1 auto;border-left:1px solid var(--line)!important;color:var(--muted)}
+.ig-pm{display:flex;align-items:center;padding-left:10px;color:var(--muted)}
+.ig-pm + input{padding-left:4px}
+.setup-top .seg button{white-space:nowrap}
+.part-nums{grid-template-columns:minmax(0,1.15fr) minmax(0,1.4fr) minmax(0,1fr) minmax(0,.7fr)}
+@media (max-width:640px){.part-nums{grid-template-columns:1fr 1fr}}
+.ig > input{flex:0 1 3em;width:3em}
+.ig > select{flex:1 1 auto;padding-left:8px;padding-right:22px;background-position:right 6px center!important}
+html.dk .ig{background:transparent}
+
+/* New diagram: Quick build and Import sit with the other ways to start */
+button.dg-pick{background:none;font:inherit;color:inherit;text-align:left;appearance:none}
+button.dg-pick:hover .dg-thumb{border-color:#c7cbd4}
+.dg-go .dg-thumb{display:flex;align-items:center;justify-content:center;color:var(--muted);min-height:96px}
+.dg-thumb.blank:empty{min-height:96px}
+/* My tests: one main button and a ⋯ menu per card */
+.mt-b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mt-more summary{min-width:32px;justify-content:center;font-weight:700;letter-spacing:.05em}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){try{if(location.origin==="https://nick4marino-pixel.github.io"&&!location.hash&&!/[?&]stay\b/.test(location.search)&&localStorage.getItem("pg-moved-to"))location.replace("https://website.eza-physics.workers.dev/physgen/"+location.search)}catch(e){}})();</script>

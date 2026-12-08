@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-UxYnpcjDyhwf5J1dq8pPeseNHauHvQlGps0DJOC2uEs=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-4w0ckSNRYea09N6tXcKspht9E+HAOmTicHYJuZqBiHE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-jMB4mnajlnczOUvqBU38257ankvxE2xiIhT/PRQ82Sc=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-sf3MVmO09nkgNSbSFu6g8LonPgVWwR4p6Quu6j2YO38=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Study hub</title>
 <script>
@@ -18,7 +18,7 @@ window.__pgPre = (function(){
     var m = /^#class=([\w-]+)/.exec(location.hash); if (!m || !window.DecompressionStream) return null;
     var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json().then(function(d){
-      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=7d671ffe74').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
+      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=806a558008').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
       return o; }).catch(function(){ return null; });
   } catch (e){ return null; }
 })();
@@ -5798,7 +5798,8 @@ function classRun(m, root){
     const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
     // When the session plan is asking, the warm-up rides in the same card as one line, so open topics stay on the first screen
     let plw = plHTML();
-    if (warm && plw.includes('id="hb-plh"')) plw = plw.replace(/<\/section>$/, `<div class="hb-wrow"><p class="m0"><b>Warm up first?</b> 3 quick questions from memory. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></div></section>`);
+    // one Start for both: a tick decides whether the session opens with the warm-up
+    if (warm && plw.includes('id="hb-plh"')) plw = plw.replace('<div class="hb-plrow">', `<label class="hb-wtick"><input type="checkbox" id="hb-wu" checked> <span><b>Warm up first</b>: 3 quick questions from memory. Trying to remember is what makes it stick.</span></label><div class="hb-plrow">`);
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     // locked topics show too (greyed, with when they open), so students see what's coming
     const lockRow = t => `<div class="hb-topic hb-lock" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${esc(lockTxt(tLock(t, D)))}</small></span><span></span><span class="hb-st">${LOCK_ICO}Locked</span></div>`;
@@ -6293,7 +6294,9 @@ function classRun(m, root){
     if (h === 'plgo'){ fresh(); plTidy(); const f = plF || 'own', E0 = plLast(), o = {f, fl:plLabel(f).slice(0, 80), m:PL_MIN.includes(plM) ? plM : 20, p:now(), sk:0};
       if (E0 && !E0.c && !plAtt(E0).length && !plPts(E0).length){ Object.assign(E0, o); delete E0.i; }   // nothing done yet: this is the plan's session
       else { let d = now(); if (E0 && !E0.c){ d = Math.max(d, plLastAct(E0) + 1); E0.c = d - 1; } H.pl.push(Object.assign({d}, o, {p:d})); }   // work before the plan doesn't count toward it
-      H.pq.m = o.m; plForce = false; plF = null; save(); plGo(f); return true; }
+      H.pq.m = o.m; plForce = false; plF = null;
+      const wu = $('#hb-wu'); if (wu && !wu.checked) H.wuDay = today();
+      save(); if (wu && wu.checked && openT().length) practice('wu'); else plGo(f); return true; }
     if (h === 'plgo2'){ const E = plLast(); if (E) plGo(E.f); return true; }
     if (h === 'plskip' || h === 'ploff'){ fresh(); plTidy(); const E = plLast(); if (!E || E.c) H.pl.push({d:now(), f:'', sk:1}); if (h === 'ploff') H.pq.off = 1; plForce = false; save(); render(); const t = $('.hb-tile'); if (view === 'hub' && t) t.focus(); else if (h === 'ploff'){ const x = $('[data-h=plon]'); if (x) x.focus(); } return true; }
     if (h === 'plon'){ fresh(); delete H.pq.off; save(); render(); const x = $('[data-h=ploff]'); if (x) x.focus(); return true; }
@@ -6850,6 +6853,7 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-ctxt{width:100%;font-size:14px;resize:vertical}
 .hb-plan,.hb-msnew{margin-bottom:14px;display:grid;gap:10px;border-color:#b9cbff;background:#f6f9ff}.hb-plon{gap:6px;padding-block:10px}.hb-plon .pr-acts{margin:0}.hb-plon .pr-btn{padding:7px 12px;font-size:14px}
 .hb-wrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;border-top:1px solid #d5e0fb;padding-top:12px}.hb-wrow p{flex:1 1 300px}.hb-wrow .pr-acts{margin:0}
+.hb-wtick{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.4;cursor:pointer}.hb-wtick input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:#1f2937}
 .hb-plan .pr-chip{min-height:44px}.hb-plan .pr-link,.hb-myh .pr-link{display:inline-block;min-height:32px;padding:4px 2px}.hb-said{background:#fff;border:1px solid #d5e0fb;border-radius:10px;padding:6px 10px}.hb-plan .pr-in{max-width:420px}
 .hb-msnew{border-color:#cde9d6;background:#f4fbf6}.hb-hab{display:flex;gap:10px;align-items:center;border:1px solid #dfe5ef;border-radius:12px;padding:8px 12px;background:#fff}.hb-hab.on .hb-ic{background:#e6f6ec;color:#1c6b3a}.hb-hab small{display:block;line-height:1.4}
 .hb-myh{display:grid;gap:10px}.hb-myl{margin-bottom:6px}
@@ -8488,7 +8492,7 @@ html.dk #vl .vlq-q.ok{border-color:#2b8a3e}html.dk #vl .vlq-m-ok{color:#8ce99a}h
    A short link's settings come from the teacher's sheet; the last copy is kept on this device, so the hub opens at once and offline.
    Anything this page can't open goes to the full app (index.html), which runs every link. */
 const clone = o => JSON.parse(JSON.stringify(o));
-const PG_BUILD = '7d671ffe74'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
+const PG_BUILD = '806a558008'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
 (function(){
   const rootEl = document.getElementById('pr-root');
   const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);

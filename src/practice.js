@@ -2112,7 +2112,8 @@ function classRun(m, root){
     const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
     // When the session plan is asking, the warm-up rides in the same card as one line, so open topics stay on the first screen
     let plw = plHTML();
-    if (warm && plw.includes('id="hb-plh"')) plw = plw.replace(/<\/section>$/, `<div class="hb-wrow"><p class="m0"><b>Warm up first?</b> 3 quick questions from memory. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></div></section>`);
+    // one Start for both: a tick decides whether the session opens with the warm-up
+    if (warm && plw.includes('id="hb-plh"')) plw = plw.replace('<div class="hb-plrow">', `<label class="hb-wtick"><input type="checkbox" id="hb-wu" checked> <span><b>Warm up first</b>: 3 quick questions from memory. Trying to remember is what makes it stick.</span></label><div class="hb-plrow">`);
     const topicRow = t => { const n = tDone(t, D), s = tStatus(t); return `<button type="button" class="hb-topic" data-h="topic" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${n} of ${t.qs.length} done${t.to ? ` · open until ${esc(new Date(t.to + 'T12:00').toLocaleDateString(undefined, {month:'short', day:'numeric'}))}` : ''}</small></span>${bar(n, t.qs.length)}<span class="hb-st st-${s}">${ST_LABEL[s]}</span></button>`; };
     // locked topics show too (greyed, with when they open), so students see what's coming
     const lockRow = t => `<div class="hb-topic hb-lock" data-t="${esc(t.code)}"><span class="hb-tn"><b>${esc(t.name)}</b><small>${esc(lockTxt(tLock(t, D)))}</small></span><span></span><span class="hb-st">${LOCK_ICO}Locked</span></div>`;
@@ -2607,7 +2608,9 @@ function classRun(m, root){
     if (h === 'plgo'){ fresh(); plTidy(); const f = plF || 'own', E0 = plLast(), o = {f, fl:plLabel(f).slice(0, 80), m:PL_MIN.includes(plM) ? plM : 20, p:now(), sk:0};
       if (E0 && !E0.c && !plAtt(E0).length && !plPts(E0).length){ Object.assign(E0, o); delete E0.i; }   // nothing done yet: this is the plan's session
       else { let d = now(); if (E0 && !E0.c){ d = Math.max(d, plLastAct(E0) + 1); E0.c = d - 1; } H.pl.push(Object.assign({d}, o, {p:d})); }   // work before the plan doesn't count toward it
-      H.pq.m = o.m; plForce = false; plF = null; save(); plGo(f); return true; }
+      H.pq.m = o.m; plForce = false; plF = null;
+      const wu = $('#hb-wu'); if (wu && !wu.checked) H.wuDay = today();
+      save(); if (wu && wu.checked && openT().length) practice('wu'); else plGo(f); return true; }
     if (h === 'plgo2'){ const E = plLast(); if (E) plGo(E.f); return true; }
     if (h === 'plskip' || h === 'ploff'){ fresh(); plTidy(); const E = plLast(); if (!E || E.c) H.pl.push({d:now(), f:'', sk:1}); if (h === 'ploff') H.pq.off = 1; plForce = false; save(); render(); const t = $('.hb-tile'); if (view === 'hub' && t) t.focus(); else if (h === 'ploff'){ const x = $('[data-h=plon]'); if (x) x.focus(); } return true; }
     if (h === 'plon'){ fresh(); delete H.pq.off; save(); render(); const x = $('[data-h=ploff]'); if (x) x.focus(); return true; }
@@ -3164,6 +3167,7 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-ctxt{width:100%;font-size:14px;resize:vertical}
 .hb-plan,.hb-msnew{margin-bottom:14px;display:grid;gap:10px;border-color:#b9cbff;background:#f6f9ff}.hb-plon{gap:6px;padding-block:10px}.hb-plon .pr-acts{margin:0}.hb-plon .pr-btn{padding:7px 12px;font-size:14px}
 .hb-wrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;border-top:1px solid #d5e0fb;padding-top:12px}.hb-wrow p{flex:1 1 300px}.hb-wrow .pr-acts{margin:0}
+.hb-wtick{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.4;cursor:pointer}.hb-wtick input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:#1f2937}
 .hb-plan .pr-chip{min-height:44px}.hb-plan .pr-link,.hb-myh .pr-link{display:inline-block;min-height:32px;padding:4px 2px}.hb-said{background:#fff;border:1px solid #d5e0fb;border-radius:10px;padding:6px 10px}.hb-plan .pr-in{max-width:420px}
 .hb-msnew{border-color:#cde9d6;background:#f4fbf6}.hb-hab{display:flex;gap:10px;align-items:center;border:1px solid #dfe5ef;border-radius:12px;padding:8px 12px;background:#fff}.hb-hab.on .hb-ic{background:#e6f6ec;color:#1c6b3a}.hb-hab small{display:block;line-height:1.4}
 .hb-myh{display:grid;gap:10px}.hb-myl{margin-bottom:6px}
@@ -3525,7 +3529,7 @@ async function practiceDialog(units, edit){
         <div class="pp2-tps" id="pp-tps">${topicsAll.map(t => { const h = lessonPickHTML(t, pracPool, 'pp-t'); return h ? `<div class="pp2-tp" data-tpu="${esc(t)}" hidden><div class="pp2-tph"><b>${esc(t)}</b><span class="help" data-tpn></span><button type="button" class="btn sm" data-tpall>All topics</button></div>${h}</div>` : ''; }).join('')}</div>
       </div>
       <div class="pp-kinds"><span class="fld-l">Kinds of questions</span><div class="pp2-chips">${PP_KINDS.map(([k, l]) => `<label class="tog"><input type="checkbox" class="pp-k" value="${k}" checked><span>${l} <span class="help" data-kc="${k}"></span></span></label>`).join('')}</div></div>
-      <div class="pp-pick"><div class="pp-pick-h"><span class="fld-l">Problems in the set</span><span class="help" id="pp-kn" role="status"></span><span class="pp-pick-a"><button type="button" class="btn sm" id="pp-all">Include all</button><button type="button" class="btn sm" id="pp-none">Remove all</button></span></div>
+      <div class="pp-pick"><div class="pp-pick-h"><span class="fld-l">Problems in the set</span><span class="help" id="pp-kn" role="status"></span><span class="pp-pick-a"><button type="button" class="btn sm" id="pp-all">Include all</button></span></div>
       <input class="inp" type="search" id="pp-find" autocomplete="off" spellcheck="false" placeholder="Search to find or add a problem" aria-label="Find a problem in the set, or search your whole bank to add one">
       <div class="pp-list" id="pp-list" aria-label="Problems in the set"></div></div>
       <p class="help m-0">Calculation, multiple-choice, true/false and fill-in questions are included. Matching, ranking, labeling and short answer stay on paper.</p>`)}
@@ -3602,6 +3606,7 @@ async function practiceDialog(units, edit){
         const n = PP.final.length, rm = list.length - n, ad = PP.final.filter(q => !baseIds.has(q.id)).length;
         $('#pp-kn', root).textContent = PP.noUnits && !list.length ? 'Pick at least one unit above, or search to add problems.' : `${n} problem${n === 1 ? '' : 's'}${rm ? ` · ${rm} taken out` : ''}${ad ? ` · ${ad} added` : ''}`; };
       const ppRender = () => {
+        { const pa = $("#pp-all", root); if (pa) pa.textContent = PP.removed.size ? "Include all" : "Remove all"; }
         const list = ppList(), words = ($('#pp-find', root).value || '').toLowerCase().split(/\s+/).filter(Boolean), hit = q => words.every(w => txt(q).includes(w));
         const shown = words.length ? list.filter(hit) : list, inIds = new Set(list.map(q => q.id)), baseIds = new Set(PP.base.map(q => q.id));
         const others = words.length ? S.bank.filter(q => !q.retired && qPrac(q) && PRACTICE_TYPES.includes(q.type) && !inIds.has(q.id) && hit(q)).slice(0, 12) : [];
@@ -3650,8 +3655,8 @@ async function practiceDialog(units, edit){
         const c = [...LS.querySelectorAll('.pp-c')].find(x => x.value === id); if (c){ const rw = c.closest('.pp-row'); rw.classList.add('pp-new'); rw.scrollIntoView({block:'nearest'}); c.focus(); } });
       $('#pp-find', root).addEventListener('input', ppRender);
       $('#pp-lvc', root).onclick = () => lvcOpen({ids:$$('#pp-list .pp-c', root).filter(c => c.checked).map(c => c.value), noun:'practice pages', title:$('#pp-title', root).value || 'Practice page'});
-      $('#pp-all', root).onclick = () => { PP.removed.clear(); ppRender(); };
-      $('#pp-none', root).onclick = () => { ppList().forEach(q => PP.removed.add(q.id)); ppRender(); };
+      // one button: Include all while some are left out, Remove all once every one is in
+      $('#pp-all', root).onclick = () => { if (PP.removed.size) PP.removed.clear(); else ppList().forEach(q => PP.removed.add(q.id)); ppRender(); };
       const note = () => { const at = +$('#pp-att', root).value, rv = $('#pp-rev', root).value; $('#pp-reva', root).disabled = !(rv === 'button' || (at === 0 && rv !== 'never')); const nv = $('#pp-rev', root).querySelector('[value=never]'); nv.disabled = at > 0; if (at > 0 && rv === 'never') $('#pp-rev', root).value = 'auto';
         const sk = +$('#pp-skip', root).value, ai = $('#pp-ai', root).value, skTxt = (sk < 0 ? ' They can skip as many problems as they like.' : sk === 0 ? ' They can’t skip a problem.' : ` They can skip ${sk} problem${sk === 1 ? '' : 's'} in the whole set.`) + (ai === 'decoy' ? ' If they copy a problem (say, into an AI chatbot), the copy has different numbers, and an answer worked from it is counted on the certificate.' : ai === 'block' ? ' Copying problem text is blocked.' : '');
         $('#pp-exp-note', root).textContent = (at > 0 ? `Students get ${at} ${at === 1 ? 'try' : 'tries'}. After the last one they see the correct answer with the steps and explanation, then go on to a new problem.` : `Students can keep trying until they get it${$('#pp-rev', root).value === 'never' ? '. The answer is never shown' : `, and can show the answer after ${$('#pp-reva', root).value} miss${$('#pp-reva', root).value === '1' ? '' : 'es'}`}.`) + skTxt; };

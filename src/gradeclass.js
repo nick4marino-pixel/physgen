@@ -79,10 +79,9 @@ function gcSideHTML(ro){
   const perOpts = perList().map(P => `<option value="${esc(P.p)}"${per === P.p ? ' selected' : ''}>${esc(P.p)} · ${esc(COURSES[P.k].name)}</option>`).join('');
   return `<div class="gc-side">
     <label class="fld"><span class="fld-l">Test</span><select class="inp" id="gc-test" aria-label="Test to grade">${mine ? '' : `<option value="" selected>${esc(S.config.title || 'Untitled test')} (not saved yet)</option>`}${ex.map(g => `<option value="${esc(g.key)}"${g.key === curKey ? ' selected' : ''}>${esc(g.title)}${g.pers > 1 ? ' · all periods' : ''}${g.when ? ' · ' + esc(fmtDate(g.when)) : ''}</option>`).join('')}</select></label>
-    <label class="fld"><span class="fld-l">Class</span><select class="inp" id="gc-class" aria-label="Class to grade"><option value="">${S.rosters.length ? 'Choose a class…' : 'No classes yet'}</option>${S.rosters.map(r => { const p = gcPerOf(r); return `<option value="${esc(r.id)}"${ro && ro.id === r.id ? ' selected' : ''}>${esc(r.name)}${p && !gcSameName(r.name, p) ? ' · ' + esc(p) : ''}</option>`; }).join('')}</select></label>
+    <label class="fld"><span class="fld-l">Class</span><select class="inp" id="gc-class" aria-label="Class to grade"><option value="">${S.rosters.length ? 'Choose a class…' : 'No classes yet'}</option>${S.rosters.map(r => { const p = gcPerOf(r); return `<option value="${esc(r.id)}"${ro && ro.id === r.id ? ' selected' : ''}>${esc(r.name)}${p && !gcSameName(r.name, p) ? ' · ' + esc(p) : ''}</option>`; }).join('')}<option value="__rosters">${S.rosters.length ? 'Add or edit classes…' : 'Add a class…'}</option></select></label>
     ${ro && per ? `<details class="gc-perch"><summary><span>${gcSameName(ro.name, per) ? '' : esc(per) + ' · '}${P ? esc(COURSES[P.k].name) : ''}</span><span class="underline">Change period</span></summary><label class="fld"><span class="fld-l">Period</span><select class="inp" id="gc-per" aria-label="Period for ${esc(ro.name)}">${perOpts}</select></label></details>` : ''}
     ${ro && !per ? `<label class="fld gc-need"><span class="fld-l">Which period is this class?</span><select class="inp" id="gc-per" aria-label="Period for ${esc(ro.name)}"><option value="" selected>Choose its period…</option>${perOpts}</select><span class="help">Each period printed its own numbers, so EZA Physics needs to know which one this class is. You only pick it once.</span></label>` : ''}
-    <div class="flex gap-3 text-[13px]">${S.rosters.length ? '<button class="underline" data-act="rosters">Manage classes</button>' : ''}<button class="underline" data-act="sis-import">Import from SIS</button></div>
   </div>`;
 }
 function gcMainHTML(ro){
@@ -133,6 +132,7 @@ document.addEventListener('change', async e => {
   const t = e.target; if (!t || !t.id && !t.dataset.gcVer) return;
   if (t.id === 'gc-test'){ const g = gcExams().find(x => x.key === t.value); if (!g || g.key === perBase(S.config)) return;
     const per = S.config.period; await switchGradeTest(g.latest.id); if (per && perFind(per) && S.config.period !== per && g.entries.some(x => x.config.period === per)) setPeriod(per); return; }
+  if (t.id === 'gc-class' && t.value === '__rosters'){ t.value = S.ui.groster || ''; return ACT.rosters(); }
   if (t.id === 'gc-class'){ S.ui.groster = t.value; saveSoon(); renderGrade(); return; }
   if (t.id === 'gc-per'){ const ro = S.rosters.find(r => r.id === S.ui.groster); if (!ro || !t.value) return;
     S.rosters.forEach(r => { if (r !== ro && r.period === t.value) delete r.period; }); ro.period = t.value; saveSoon(); setPeriod(t.value); renderGrade(); return; }
