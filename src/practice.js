@@ -1365,6 +1365,19 @@ function practiceRun(data, root, hooks){
   function wwPick(k){ const w = cur.ww; if (!w || w.picked || !w.opts[k]) return; w.picked = {[k]:1}; const o = w.opts[k]; if (!o.gen) seRecord('wrong', o.ok); // a general reason can't be checked, so it isn't counted as explaining
     w.msg = o.gen ? `<span class="pr-ok">Good.</span> Naming the mistake helps you not make it again.${w.note ? ` Here’s the note on ${esc(w.L)}: ${w.note}` : ''} Now pick again.` : o.ok ? '<span class="pr-ok">✓ Yes, that’s why.</span> Now pick again.' : `<span class="pr-bad">That note is about a different question.</span> ${esc(w.L)} is wrong because: ${w.note} Now pick again.`;
     snap(); render(); const f = firstField(); if (f) f.focus(); }
+  // A tap on a printed choice ("B  Positive, equal to mgd") picks it, like the letter buttons under the problem
+  function pickChoice(t){
+    const li = t && t.closest && t.closest('ol.opts > li'); if (!li || !root.contains(li) || t.closest('a, button, input, label')) return false;
+    const L = ((li.querySelector('.bubble') || {}).textContent || '').trim(); if (!L) return false;
+    const part = li.parentElement.classList.contains('part-x') && li.parentElement.closest('li[data-p]');
+    const pl = part ? ((part.querySelector('.pl') || {}).textContent || '').replace(/[)]\s*$/, '').trim() : '';
+    const all = [...root.querySelectorAll(part ? 'input[name^="pr-o-"]' : 'input[name="pr-o"]')];
+    const inp = all.find(x => x.value === L && (!part || (x.getAttribute('aria-label') || '').startsWith('Part ' + pl + ', choice')));
+    if (!inp || inp.disabled) return false;
+    inp.checked = inp.type === 'checkbox' ? !inp.checked : true; inp.focus({preventScroll:true});
+    inp.dispatchEvent(new Event('change', {bubbles:true})); inp.dispatchEvent(new Event('input', {bubbles:true}));
+    return true;
+  }
   function inputsHTML(it){
     if (multiPart(it) && cur && it === cur.inst){ const pt = partState(), many = it.parts.length > 1; return it.parts.map((p, i) => { const S1 = pt[i], lock = S1.ok || S1.out || cur.solved || cur.shown, pl = esc(p.label);
       const btn = lock || !many ? '<span></span>' : `<button type="button" class="pr-btn pr-pchk" data-a="checkpart" data-i="${i}">${p.kind === 'short' ? `Done with ${pl}` : `Check ${pl}`}</button>`, fb = `<div class="pr-pfb" data-pf="${i}" role="status" aria-live="polite">${S1.fb || ''}</div>`;
@@ -1593,6 +1606,7 @@ function practiceRun(data, root, hooks){
   root.addEventListener('toggle', e => { if (cur && e.target && e.target.classList && e.target.classList.contains('pr-ld')) cur.ldOpen = e.target.open; }, true);
   root.addEventListener('change', e => { const t = e.target; if (t && t.closest && t.closest('.pr-form')) gFpStale(); if (t && t.matches && t.matches('[data-gk]') && G()) gOpen(+t.value); if (t && t.classList && t.classList.contains('pr-persel') && PERS.includes(t.value)){ st.per = t.value; save(); } });
   root.addEventListener('click', e => {
+    if (pickChoice(e.target)) return;
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.a === 'flag'){ openFlag(); return; }
     if (b.dataset.rate){ rate(b.dataset.rate); const box = b.closest('.pr-rate'); if (box){ box.outerHTML = rateHTML(); const nb = $(`.pr-rate [data-rate="${b.dataset.rate}"]`); if (nb) nb.focus(); } return; }
@@ -2954,6 +2968,7 @@ body.pr-body{display:block!important;height:auto!important;min-height:100vh;min-
 .pr-mark{font-weight:700}
 .pr-opts{display:flex;flex-wrap:wrap;gap:8px}.pr-opt{display:flex;gap:8px;align-items:center;border:1.5px solid #cdd5e3;border-radius:10px;padding:8px 14px;font-size:16px;cursor:pointer}
 .pr-opt input{width:18px;height:18px}
+ol.opts>li{cursor:pointer}ol.opts>li:hover .bubble{background:#e3ebfa}
 .pr-acts{display:flex;flex-wrap:wrap;gap:8px}
 .pr-btn{font:600 15px Inter,system-ui,sans-serif;padding:10px 16px;border-radius:10px;border:1px solid #cdd5e3;background:#fff;color:#14161b;cursor:pointer}
 .pr-btn:hover{background:#f3f6fc}.pr-go{background:#1f4fd8;border-color:#1f4fd8;color:#fff}.pr-go:hover{background:#1a43b8}
