@@ -13,7 +13,7 @@ function topicList(pool){
 }
 function topicPickHTML(pool, cls, checked){
   const cnt = t => pool.filter(q => (q.topic || 'General') === t).length;
-  return `<fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" data-allnone=".${cls}">All / none</button></legend><div class="grid sm:grid-cols-2 gap-x-3 gap-y-1" style="max-height:30vh;overflow:auto">${topicList(pool).map(t => `<div class="lsn-u"><label class="tog"><input type="checkbox" class="${cls}" value="${esc(t)}"${checked && checked.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">${cnt(t)}</span></span></label>${lessonPickHTML(t, pool, cls)}</div>`).join('')}</div></fieldset>`;
+  return `<fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" data-allnone=".${cls}">All / none</button></legend><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-x-3 gap-y-1" style="max-height:30vh;overflow:auto">${topicList(pool).map(t => `<div class="lsn-u"><label class="tog"><input type="checkbox" class="${cls}" value="${esc(t)}"${checked && checked.has(t) ? ' checked' : ''}><span>${esc(t)} <span class="help">${cnt(t)}</span></span></label>${lessonPickHTML(t, pool, cls)}</div>`).join('')}</div></fieldset>`;
 }
 
 /* Retakes: each chosen question becomes its own page with new numbers.
@@ -134,17 +134,18 @@ async function studyGuideDialog(units){
   let cur = units && units.length ? new Set(units) : new Set(S.gen[0] && S.gen[0].count ? S.gen[0].sections.flatMap(s => s.items.map(it => it.topic || 'General')) : []);
   if (!cur.size && teachUnit()) cur = new Set([teachUnit()]);
   // one header row for the two columns, not a label on every box
-  const lv = (l, n, k) => `<div class="grid grid-cols-[90px_1fr_1fr] gap-2 items-center"><b>${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</b><input class="inp" type="number" min="0" max="30" id="sg-n-${l}" value="${n}" aria-label="${LEVEL_LABEL[l]} problems"><input class="inp" type="number" min="0" max="30" id="sg-k-${l}" value="${k}" aria-label="${LEVEL_LABEL[l]}: students choose"></div>`;
+  const lv = (l, n, k) => `<div class="sg-h"><b>${LEVEL_ICON[l]} ${LEVEL_LABEL[l]}</b><input class="inp" type="number" min="0" max="30" id="sg-n-${l}" value="${n}" aria-label="${LEVEL_LABEL[l]} problems"><span class="help">choose</span><input class="inp" type="number" min="0" max="30" id="sg-k-${l}" value="${k}" aria-label="${LEVEL_LABEL[l]}: students choose"></div>`;
   const r = await modal({title:'New study guide', wide:true,
     body:`<div class="grid gap-3">
-      ${F('Title', `<input class="inp" id="sg-title" value="Study guide: ${cur.size && cur.size <= 2 ? esc([...cur].sort(unitSort).join(' and ')) : ''}">`)}
-      ${courseSelHTML('sg-lv', courseFor([...cur]))}
+      <div class="grid sm:grid-cols-2 gap-3">${F('Title', `<input class="inp" id="sg-title" value="Study guide: ${cur.size && cur.size <= 2 ? esc([...cur].sort(unitSort).join(' and ')) : ''}">`)}
+      ${courseSelHTML('sg-lv', courseFor([...cur]))}</div>
       ${topicPickHTML(pool0, 'sg-t', cur)}
-      <fieldset class="fld"><legend class="fld-l">Heat levels</legend><div class="grid gap-1"><div class="grid grid-cols-[90px_1fr_1fr] gap-2" aria-hidden="true"><span></span><span class="fld-l">Problems</span><span class="fld-l">Students choose</span></div>${lv('mild', 5, 3)}${lv('medium', 6, 4)}${lv('spicy', 2, 1)}</div><p class="help m-0">“Students choose” goes in each section title, like “Mild (Choose 3)”. Leave it at 0 to have them do every problem.</p></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Problems at each heat</legend><div class="sg-hs">${lv('mild', 5, 3)}${lv('medium', 6, 4)}${lv('spicy', 2, 1)}</div><p class="help m-0">Students choose goes in the section title, like “Mild (Choose 3)”. 0 means do them all.</p></fieldset>
+      <details class="dn-more"><summary>More options: kinds of questions, requirements, answers at the back</summary><div class="grid gap-3 pt-2">
       <fieldset class="fld"><legend class="fld-l">Kinds of questions</legend><div class="flex flex-wrap gap-x-3">${[['numerical', 'Calculations', 1], ['short-answer', 'Short answer', 1], ['multiple-choice', 'Multiple choice', 0], ['ranking', 'Ranking', 0]].map(([v, l, on]) => `<label class="tog"><input type="checkbox" class="sg-ty" value="${v}"${on ? ' checked' : ''}><span>${l}</span></label>`).join('')}</div></fieldset>
       ${F('Requirements (printed at the top)', `<textarea class="inp" id="sg-req" rows="6">${esc(STUDY_REQ)}</textarea>`)}
       ${F('Answers at the back', `<select class="inp" id="sg-ans"><option value="answers">Final answers only</option><option value="worked">Answers with worked solutions</option><option value="none">No answers</option></select>`)}
-      <p class="help m-0">Questions without a heat level count as medium.</p></div>`,
+      <p class="help m-0">Questions without a heat level count as medium.</p></div></details></div>`,
     actions:[{label:'Cancel', value:null}, {label:'Make study guide', kind:'primary', run:root => {
       const o = {title:$('#sg-title', root).value.trim().replace(/:\s*$/, '') || 'Study guide', topics:$$('.sg-t', root).filter(c => c.checked).map(c => c.value), types:$$('.sg-ty', root).filter(c => c.checked).map(c => c.value), req:$('#sg-req', root).value.trim(), ans:$('#sg-ans', root).value, level:($('#sg-lv', root) || {}).value || '', lv:{}, lessons:lessonPickRead(root, 'sg-t')};
       LEVELS.forEach(l => { o.lv[l] = {n:Math.max(0, +$('#sg-n-' + l, root).value || 0), k:Math.max(0, +$('#sg-k-' + l, root).value || 0)}; });

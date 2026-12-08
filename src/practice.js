@@ -3538,10 +3538,12 @@ async function practiceDialog(units, edit){
       <div class="pp2-grid3">
         ${F2('Attempts', `<select class="inp" id="pp-att">${[[1, '1 try'], [2, '2 tries'], [3, '3 tries'], [4, '4 tries'], [5, '5 tries'], [0, 'Unlimited']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
         ${F2('Hints', `<select class="inp" id="pp-hint"><option value="button">A “Show a hint” button</option><option value="after1">Offered after the first miss</option><option value="off">No hints</option></select>`)}
+        ${F2('Problem order', `<select class="inp" id="pp-ord"><option value="random">Random</option><option value="seq">In order</option></select>`)}
+      </div>
+      <details class="dn-more pp2-more"><summary>More: worked example, showing the answer, copying, skips, and help students can open</summary><div class="grid gap-3 pt-2"><div class="pp2-grid3">
         ${F2('Worked example', `<select class="inp" id="pp-ex"><option value="1">After 1 miss</option><option value="2" selected>After 2 misses</option><option value="3">After 3 misses</option><option value="0">Never</option></select>`)}
         ${F2('Show the answer', `<select class="inp" id="pp-rev"><option value="auto">When attempts run out</option><option value="button">Also a button after misses</option><option value="never">Never (unlimited attempts only)</option></select>`)}
         ${F2('Reveal button after', `<select class="inp" id="pp-reva"><option value="1">1 miss</option><option value="2">2 misses</option><option value="3" selected>3 misses</option><option value="5">5 misses</option></select>`)}
-        ${F2('Problem order', `<select class="inp" id="pp-ord"><option value="random">Random</option><option value="seq">In order</option></select>`)}
         ${F2('Copying a problem', `<select class="inp" id="pp-ai" title="What happens when a student copies a problem, for example to paste it into an AI chatbot"><option value="decoy" selected>Copies get different numbers</option><option value="block">Blocked</option><option value="off">Allowed</option></select>`)}
         ${F2('Skips allowed', `<select class="inp" id="pp-skip" title="How many problems a student can skip without solving them">${[[-1, 'Unlimited'], [0, 'None'], [1, '1 skip'], [2, '2 skips'], [3, '3 skips'], [5, '5 skips'], [10, '10 skips']].map(([v, l]) => `<option value="${v}"${v === 3 ? ' selected' : ''}>${l}</option>`).join('')}</select>`)}
       </div>
@@ -3554,10 +3556,10 @@ async function practiceDialog(units, edit){
         ${row('pp-eqs', 'Students can open an equation sheet', 'Each period sees its course’s sheet.', true)}
         ${row('pp-cx', 'Students can open concept notes', 'A short explainer for each problem’s topic. Edit them from a question’s Videos and concept notes card.', true)}
         ${row('pp-vids', 'Show the videos you added to problems', '', true)}
-      </div>`)}
+      </div></div></details>`)}
     ${sec('pp-s-f', 4, 'How students finish', 'An assignment with a work report, or a practice set.', `
       <div class="pp2-srcs pp2-kinds2" role="radiogroup" aria-label="How students finish">
-        <label class="pp2-src"><input type="radio" name="pp-kind" value="cert" id="pp-on" checked><span class="pp2-src-t"><b>Assignment with a work report</b><span class="help">When students finish, they type their name and print a report of their work (or save it as a PDF) to turn in on Google Classroom. It lists each problem with their own numbers, their answer and how it went, and has a code you can check. Nothing is sent anywhere.</span></span></label>
+        <label class="pp2-src"><input type="radio" name="pp-kind" value="cert" id="pp-on" checked><span class="pp2-src-t"><b>Assignment with a work report</b><span class="help">Students type their name and print (or save as PDF) a report of their work to turn in. It has a code you can check. Nothing is sent anywhere.</span></span></label>
         <label class="pp2-src"><input type="radio" name="pp-kind" value="set" id="pp-set"><span class="pp2-src-t"><b>Practice set, no report</b><span class="help"><span class="pp-nn">No name needed.</span> It goes through every problem once. At the end students see how they did and can redo the ones they missed.</span></span></label>
       </div>
       <div class="pp2-grid3 pp-asg-b">

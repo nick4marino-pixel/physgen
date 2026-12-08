@@ -3135,7 +3135,10 @@ html.dk .linkbtn{color:#64a8ff}
 .tpm-ed{border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:6px;background:#fafbfd}
 .tps-list{display:grid;gap:8px;max-height:55vh;overflow:auto}.tps-row{border-bottom:1px solid var(--line);padding-bottom:6px}.tps-q{font-size:13.5px;margin-bottom:2px}
 .lsn-pick{display:flex;flex-direction:column;padding-left:25px;margin:-2px 0 4px}.lsn-pick .tog{min-height:26px}
-.lsn-u:not(:has(> label input:checked)) > .lsn-pick{display:none}
+.lsn-u:not(:has(> label input:checked)) > .lsn-fold{display:none}
+.sg-hs{display:flex;flex-wrap:wrap;gap:8px 18px}.sg-h{display:flex;align-items:center;gap:6px}.sg-h .inp{width:64px}.sg-h b{white-space:nowrap}
+.lsn-fold>summary{padding-left:25px;font-size:12.5px;color:var(--muted);cursor:pointer;list-style:none;min-height:22px;display:flex;align-items:center;gap:4px;width:max-content}.lsn-fold>summary::-webkit-details-marker{display:none}
+.lsn-fold>summary::after{content:'›';font-size:14px;transition:transform .12s}.lsn-fold[open]>summary::after{transform:rotate(90deg)}.lsn-fold>summary:hover{color:var(--ink)}
 .pp-stem{display:block;font-size:12.5px;color:var(--muted,#64748b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (min-width:900px){.dn-units{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .dn-u{align-items:flex-start;min-height:30px;padding:3px 0;font-size:13.5px;line-height:1.3}
@@ -3158,6 +3161,7 @@ html.dk .dn-cs-c[aria-pressed="true"]{background:#2a2d33}
 .dn-hd{width:9px;height:9px;border-radius:50%;display:inline-block}
 .dn-hd-mild{background:#3fb37a}.dn-hd-medium{background:#f0b23e}.dn-hd-spicy{background:#e8603f}
 .dn-more>summary{cursor:pointer;font-size:13.5px;color:var(--muted);min-height:28px;display:flex;align-items:center}
+.dn-more>summary{list-style:none;gap:6px}.dn-more>summary::-webkit-details-marker{display:none}.dn-more>summary::before{content:'›';font-size:16px;line-height:1;transition:transform .12s}.dn-more[open]>summary::before{transform:rotate(90deg)}.dn-more>summary:hover{color:var(--ink)}
 .dn-more[open]>summary{color:var(--ink)}
 .tb-pages{font-size:12.5px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .tb-pages:empty{display:none}

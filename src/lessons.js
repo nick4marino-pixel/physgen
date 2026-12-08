@@ -643,8 +643,12 @@ function lessonPickHTML(unit, pool, cls){
   if (!ls.length) return '';
   // the unit you're teaching now starts with only the topics your lesson plans have reached (unchecked ones are one click away)
   const tt = typeof plTaught === 'function' ? plTaught(unit) : null, on = l => !tt || !l || tt.includes(l);
-  return `<div class="lsn-pick" role="group" aria-label="Topics in ${esc(unit)}">${ls.concat(none ? [''] : []).map(l => `<label class="tog sm"><input type="checkbox" class="${cls}-l" data-unit="${esc(unit)}" value="${esc(l)}"${on(l) ? ' checked' : ''}><span>${l ? esc(l) : 'No topic'} <span class="help">${l ? cnt.get(l) : none}</span></span></label>`).join('')}</div>`;
+  // folded to one line ("All 6 topics") until the teacher wants to leave some out; open when some start unticked
+  const all = ls.concat(none ? [''] : []), nOn = all.filter(on).length;
+  return `<details class="lsn-fold"${nOn < all.length ? ' open' : ''}><summary>${lsnSumText(nOn, all.length)}</summary><div class="lsn-pick" role="group" aria-label="Topics in ${esc(unit)}">${all.map(l => `<label class="tog sm"><input type="checkbox" class="${cls}-l" data-unit="${esc(unit)}" value="${esc(l)}"${on(l) ? ' checked' : ''}><span>${l ? esc(l) : 'No topic'} <span class="help">${l ? cnt.get(l) : none}</span></span></label>`).join('')}</div></details>`;
 }
+const lsnSumText = (n, of) => n === of ? `All ${of} topics` : `${n} of ${of} topics`;
+document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('.lsn-fold'); if (!f) return; const c = [...f.querySelectorAll('.lsn-pick input')]; f.querySelector('summary').textContent = lsnSumText(c.filter(x => x.checked).length, c.length); });
 // Which topics were ticked, for the units where some were left out: {unit: [topics]} ('' is "No topic")
 function lessonPickRead(root, cls){
   const by = {}, all = {};
