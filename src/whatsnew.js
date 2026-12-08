@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Edit a unit’s topics from your lesson plans', x:'In Lesson plans, open a day’s Topic menu and choose Edit topic list… to rename, reorder (drag), delete or add the unit’s topics right there. A rename reaches every question, lesson plan day and student page with that topic. Deleting a topic that’s in use asks first.'},
   {d:'2026-12-08', t:'Simpler seating rules', x:'In Seating charts → Rules, each rule is one short row that names its students; click a row to change it. Add rules with + Add a rule, or click a student’s name on the chart to lock their seat, seat them near the board, keep them apart from someone or seat them together. Settings for new charts are under Chart options.'},
   {d:'2026-12-08', t:'Nicknames on seating charts', x:'In Seating charts, click a student’s name, then click it again to type the name they go by: a nickname or a corrected spelling. It shows on that class’s charts and printouts, and the class list stays the same. The same box is under the student’s name on the right.'},
   {d:'2026-12-08', t:'Draw your real classroom', x:'Seating charts → Edit room: add walls and set the room’s width and depth in feet over a 2 ft floor grid. Doors, windows and the board snap onto the walls. Tables can be round, get a name and a color, and chairs show which way students face. Add a safety shower, eyewash, fume hood, extinguisher, cart, bins, rug, pillar and more, each in its own color.'},

@@ -574,6 +574,7 @@ function topicRename(unit, from, to, pool){
     if (qTopicsOwn(q)) qSetTopics(q, L.map(t => t === from ? to : t)); });
   topicBuiltinNames(unit).forEach(b => { if (topicRen(unit, b) === from) s.ren[b] = to; });
   const i = s.order.indexOf(from); if (i >= 0){ if (s.order.includes(to)) s.order.splice(i, 1); else s.order[i] = to; } else if (!s.order.includes(to)) s.order.push(to);
+  if (typeof plTopicRenamed === 'function') plTopicRenamed(unit, from, to); // lesson plan days that list it follow
   if (typeof ssTopicRenamed === 'function') ssTopicRenamed(unit, from, to); // the student site keeps the topic open, with students' progress
   return n;
 }

@@ -424,7 +424,7 @@ function plTagsHTML(s, v, opts, grid, label){
   const have = plTopicList(v), left = opts.filter(t => !have.some(h => topicKey(h) === topicKey(t)));
   return `<div class="pl-tags" data-day="${s}"${grid ? ` data-grid="1"` : ''}>${grid ? '' : `<input type="hidden" class="dp-f" data-f="topic" value="${esc(have.join('\n'))}">`}
     ${have.map((t, i) => `<span class="pl-tag"><span>${esc(t)}</span><button type="button" class="pl-tag-x" data-i="${i}" title="Take off ${esc(t)}" aria-label="Take off ${esc(t)}">×</button></span>`).join('')}
-    <select class="pl-tag-add" aria-label="Add a topic${label ? ', ' + esc(label) : ''}"><option value="">${have.length ? '+ Topic' : 'Pick topics'}</option>${left.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}<option value="${PL_UNIT_NEW}">Type a new topic…</option></select></div>`;
+    <select class="pl-tag-add" aria-label="Add a topic${label ? ', ' + esc(label) : ''}"><option value="">${have.length ? '+ Topic' : 'Pick topics'}</option>${left.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}<option value="${PL_UNIT_NEW}">Type a new topic…</option><option value="__edit__">Edit topic list…</option></select></div>`;
 }
 // the unit a tag box's topics come from: the daily plan's Unit dropdown while it is open, else the day's unit
 function plTagsUnit(box){ const us = box.dataset.grid ? null : (box.closest('.mback, dialog, form') || document).querySelector('select.pl-usel[data-f="unit"]'), s = box.dataset.day;
@@ -443,6 +443,7 @@ document.addEventListener('click', e => { const x = e.target.closest && e.target
   e.preventDefault(); e.stopPropagation(); const L = plTagsGet(box); L.splice(+x.dataset.i, 1); plTagsSet(box, L); }, true);
 document.addEventListener('change', e => { const t = e.target; if (!t || !t.classList || !t.classList.contains('pl-tag-add')) return; const box = t.closest('.pl-tags'); if (!box) return;
   e.stopPropagation(); const v = t.value; if (!v) return;
+  if (v === '__edit__'){ t.value = ''; plTopicsEdit(box); return; } // edit the unit's topic list in a panel beside the menu (pltopics.js)
   if (v !== PL_UNIT_NEW){ plTagsSet(box, plTagsGet(box).concat(v)); const nb = $(`.pl-tags[data-day="${box.dataset.day}"]${box.dataset.grid ? '[data-grid]' : ':not([data-grid])'} .pl-tag-add`); if (nb) nb.focus(); return; }
   // a new topic: a text box in place of the list; Enter or leaving adds it (and adds it to the unit's topics), Escape cancels
   const inp = document.createElement('input'); inp.className = 'pl-tag-new'; inp.placeholder = 'New topic'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'New topic');
