@@ -1440,7 +1440,8 @@ const ACT = {
   'mod-add':() => { const c = S.config; c.mods = c.mods || []; const taken = new Set(modsOf(c).map(m => m.code)); const code = ['M','M2','M3','L','L2','N'].find(x => !taken.has(x)) || 'M' + (c.mods.length + 1); c.mods.push(defaultMod(code, c.mods.length ? 'Accommodations ' + (c.mods.length + 1) : 'IEP / 504')); afterCfgChange(true); },
   'mod-del':b => { S.config.mods.splice(+b.dataset.i, 1); afterCfgChange(true); },
   'hist-record':() => saveToLibrary(),
-  'hist-del':async b => { const h = S.history[+b.dataset.i]; if (!await confirmBox('Forget this test?', `“${h.title}” will be removed from the history. Its questions will count as unused.`, 'Forget', true)) return; S.history.splice(+b.dataset.i, 1); if (S.ui.ws === 'lib') { saveSoon(); renderLib(); } else afterCfgChange(true); },
+  'hist-del':async b => { const h = S.history[+b.dataset.i], fam = typeof libFamOf === 'function' && libFamOf(h), many = fam && fam.es.length > 1;
+    if (!await confirmBox(many ? 'Delete this copy?' : 'Forget this test?', many ? `Only the ${libCopyLab(h)} copy of “${fam.title}” will be removed. The other ${fam.es.length - 1} cop${fam.es.length === 2 ? 'y stays' : 'ies stay'}, with their grades.` : `“${h.title}” will be removed from the history. Its questions will count as unused.`, many ? 'Delete copy' : 'Forget', true)) return; S.history.splice(+b.dataset.i, 1); if (S.ui.ws === 'lib') { saveSoon(); renderLib(); } else afterCfgChange(true); },
   'hist-retake':async b => { const h = S.history[+b.dataset.i];
     // Graded test: offer packets of each student's missed questions, or fresh questions on the same topics
     if (h && h.config && libGradeSummary(h).length){ const how = await modal({title:'Make a retake', body:`<p class="m-0">“${esc(h.title)}” has grades. How should the retake be made?</p>`,
@@ -3084,16 +3085,80 @@ function openFromLibrary(e, mode){
   if (changed && mode !== 'copy') toast(`${changed} question${changed === 1 ? ' has' : 's have'} been edited since this test was saved. The generator uses your current versions; the library prints the originals.`, '');
   setWs(mode === 'grade' ? 'grade' : 'gen');
 }
+/* ----- One library entry per test. Saving a test built for several periods keeps one copy per period (each has its own numbers,
+   keys and grades, filed under its own seed), and a test saved for a course keeps a copy per course. Copies of one test share a
+   seed base (KELVIN-736 in KELVIN-736-HON-P1), so the library lists them as one test with the copies inside. Nothing is merged
+   or moved: each copy keeps its own record and grades. */
+const libTagRe = /\((?:P|Period|Per\.?) ?\d+(?: makeup)?\)$|\((?:Regular|Honors|AP[^)]*)\)$/i;
+const libBaseTitle = t => String(t || 'Untitled').trim().replace(libTagRe, '').trim() || 'Untitled';
+function libFamKey(e){ const c = e && e.config; if (!c) return 'id:' + e.id;
+  const b = typeof perBase === 'function' ? perBase(c) : (c.seedBase || c.seed); return b ? `${c.docType || 'test'}|${b}` : 'id:' + e.id; }
+// The short name of a copy: P1, P1 makeup, Regular, Honors, or All levels
+function libCopyLab(e){ const c = e.config || {};
+  if (c.period){ const mu = /-MU\d+$/.test(c.seed || ''); return (typeof perTab === 'function' ? perTab(c.period) : c.period) + (mu ? ' makeup' : ''); }
+  const L = levelOf(c); return L ? L.name : 'All levels'; }
+// Periods in bell order first (makeups after their period), then course copies, then the rest
+function libCopyOrd(e){ const c = e.config || {};
+  if (c.period){ const b = typeof perBell === 'function' ? perBell(c.period) : 50; return b * 10 + (/-MU\d+$/.test(c.seed || '') ? 1 : 0); }
+  return levelOf(c) ? 10000 + Object.keys(LEVEL_SEED).indexOf(c.courseLevel) : 20000; }
+// [{key, es:[copies in order], title}] in the order of the library list
+function libFamilies(list){
+  const by = new Map(), out = [];
+  list.forEach(e => { const k = libFamKey(e); let G = by.get(k); if (!G){ G = {key:k, es:[]}; by.set(k, G); out.push(G); } G.es.push(e); });
+  out.forEach(G => { if (G.es.length > 1) G.es.sort((a, b) => libCopyOrd(a) - libCopyOrd(b) || String(a.date).localeCompare(String(b.date)));
+    G.title = G.es.length > 1 ? libBaseTitle((G.es.find(e => e.config && e.config.period) || G.es[0]).title) : G.es[0].title;
+    G.date = G.es.map(e => String(e.date || '')).sort().pop(); });
+  return out;
+}
+const libFamOf = e => e ? libFamilies(S.history).find(G => G.es.includes(e)) : null;
+// "Honors: P1, P2 · Regular: P7 · also saved for Regular, Honors"
+function libFamSummary(G){
+  const per = G.es.filter(e => e.config && e.config.period), crs = G.es.filter(e => e.config && !e.config.period);
+  const ks = [...new Set(per.map(e => e.config.courseLevel || ''))];
+  const p = ks.map(k => { const L = levelOf({courseLevel:k}), tabs = per.filter(e => (e.config.courseLevel || '') === k).map(libCopyLab).join(', '); return L ? `${L.name}: ${tabs}` : tabs; }).join(' · ');
+  return [p, crs.length ? (per.length ? 'also ' : '') + crs.map(libCopyLab).join(', ') : ''].filter(Boolean).join(' · ');
+}
+// Grades of every copy, each copy's row and the whole test's (percent, since courses can have different totals)
+function libFamGrades(G){
+  const rows = G.es.filter(e => e.config).map(e => { const gs = libGradeSummary(e), n = gs.reduce((a, g) => a + g.n, 0);
+    const pts = gs.reduce((a, g) => a + g.avg * g.n, 0), pct = gs.reduce((a, g) => a + (g.total ? g.avg / g.total : 0) * g.n, 0);
+    const tots = [...new Set(gs.map(g => g.total))];
+    return {e, lab:libCopyLab(e), k:e.config.courseLevel || '', n, avg:n ? pts / n : 0, total:tots.length === 1 ? tots[0] : null, pct:n ? pct / n * 100 : 0, gs}; });
+  const graded = rows.filter(r => r.n), n = graded.reduce((a, r) => a + r.n, 0);
+  return {rows, graded, n, pct:n ? graded.reduce((a, r) => a + r.pct * r.n, 0) / n : 0};
+}
+// Periods of the same courses with no copy yet (a period set to a course after the test was saved)
+function libFamMissing(G){ if (typeof perList !== 'function') return '';
+  const per = G.es.filter(e => e.config && e.config.period); if (!per.length) return '';
+  const ks = new Set(per.map(e => e.config.courseLevel)), have = new Set(per.map(e => e.config.period));
+  const miss = perList().filter(P => ks.has(P.k) && !have.has(P.p)); if (!miss.length) return '';
+  return `<p class="help m-0">No copy for ${esc(perAnd(miss.map(P => P.tab)))}: ${miss.length === 1 ? 'that period wasn’t' : 'those periods weren’t'} in the test when it was saved.</p>`; }
+function libFamHTML(G, e){
+  const F2 = libFamGrades(G), pc = x => `${Math.round(x)}%`;
+  const tabs = `<div class="seg lib-copies" role="group" aria-label="Copy of this test">${G.es.map(x => `<button data-act="lib-sel" data-id="${esc(x.id)}" aria-pressed="${x.id === e.id}" title="${esc(x.title)} · saved ${fmtDate(x.date)}">${esc(libCopyLab(x))}</button>`).join('')}</div>`;
+  const ks = [...new Set(F2.graded.map(r => r.k))], byK = ks.length > 1 ? ks.map(k => { const R = F2.graded.filter(r => r.k === k), n = R.reduce((a, r) => a + r.n, 0); return {lab:(levelOf({courseLevel:k}) || {name:'All levels'}).name, n, pct:R.reduce((a, r) => a + r.pct * r.n, 0) / n}; }) : [];
+  const row = (lab, r, b) => `<tr${b ? ' class="font-semibold"' : ''}><td>${lab}</td><td class="text-right">${r.n}</td><td class="text-right">${r.total != null && r.n ? `${fmtNum(Math.round(r.avg * 10) / 10)} / ${fmtNum(r.total)}` : ''}</td><td class="text-right">${r.n ? pc(r.pct) : '–'}</td></tr>`;
+  const table = F2.n ? `<table class="lib-fam-t"><thead><tr><th>Copy</th><th class="text-right">Students</th><th class="text-right">Average</th><th class="text-right">Percent</th></tr></thead><tbody>
+      ${F2.rows.map(r => r.n ? row(`<button class="lib-fam-a" data-act="lib-sel" data-id="${esc(r.e.id)}">${esc(r.lab)}</button>`, r) : `<tr class="help"><td><button class="lib-fam-a" data-act="lib-sel" data-id="${esc(r.e.id)}">${esc(r.lab)}</button></td><td class="text-right">0</td><td></td><td class="text-right">no grades</td></tr>`).join('')}
+      ${byK.map(x => row(`${esc(x.lab)} total`, x, true)).join('')}${row('Whole test', F2, true)}</tbody></table>` : '<p class="help m-0">No grades on any copy yet.</p>';
+  return `<div class="card"><div class="card-b grid gap-3">
+    <div><div class="text-lg font-semibold leading-tight">${esc(G.title)}</div><p class="help m-0 mt-1">One test, saved as ${G.es.length} copies: ${esc(libFamSummary(G))}. Each period’s copy has its own numbers, answer keys and grades. Pick a copy to print, grade or open it.</p></div>
+    ${tabs}${table}${libFamMissing(G)}</div></div>`;
+}
 function renderLibSide(){
   const qy = (S.ui.libq || '').toLowerCase(), cls = S.ui.libclass || '';
   const classes = [...new Set(S.history.map(h => h.className).filter(Boolean))].sort();
   const list = S.history.filter(h => (!cls || h.className === cls) && (!qy || [h.title, h.className, h.notes].join(' ').toLowerCase().includes(qy)));
-  if (S.ui.libSort === 'title') list.sort((a, b) => a.title.localeCompare(b.title)); else list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  // copies of one test (one per period or course) show as one test; a search or class that matches any copy shows the test
+  const fams = libFamilies(S.history), show = new Set(list), L = fams.filter(G => G.es.some(e => show.has(e)));
+  if (S.ui.libSort === 'title') L.sort((a, b) => a.title.localeCompare(b.title)); else L.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const cur = libEntry();
   $('#lib-side').innerHTML = `<button class="btn primary" data-act="hist-record"${S.history.length ? '' : ' hidden'}>Save the current test</button>
     <input class="inp" type="search" placeholder="Search tests" data-u="libq" value="${esc(S.ui.libq || '')}" aria-label="Search tests">
     <div class="grid grid-cols-2 gap-2"><select class="inp" data-u="libclass" aria-label="Filter by class"><option value="">All classes</option>${classes.map(c => `<option${c === cls ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><select class="inp" data-u="libSort" aria-label="Sort"><option value="date">Newest first</option><option value="title"${S.ui.libSort === 'title' ? ' selected' : ''}>By title</option></select></div>
-    <div class="help px-1">${list.length} of ${S.history.length} tests</div>
-    ${list.map(h => `<button class="libitem" data-act="lib-sel" data-id="${esc(h.id)}" aria-current="${h.id === S.ui.libSel}"><span class="font-semibold block leading-tight">${esc(h.title)}</span><span class="flex gap-1 flex-wrap mt-1 items-center"><span class="help">${fmtDate(h.date)}</span>${h.className ? `<span class="chip">${esc(h.className)}</span>` : ''}${h.config ? `<span class="chip">${h.versions} version${h.versions === 1 ? '' : 's'}</span>` : '<span class="chip">question list only</span>'}${h.id === S.ui.libId ? '<span class="chip" style="background:var(--soft);color:var(--brand)">in generator</span>' : ''}</span></button>`).join('') || ((S.history || []).length ? '<p class="help p-2">No tests match. Clear the search or change the class.</p>' : '')}`;
+    <div class="help px-1">${L.length} of ${fams.length} test${fams.length === 1 ? '' : 's'}</div>
+    ${L.map(G => { const one = G.es.length === 1, h = one ? G.es[0] : (G.es.includes(cur) ? cur : G.es[0]), vs = [...new Set(G.es.map(e => e.versions))];
+      return `<button class="libitem" data-act="lib-sel" data-id="${esc(h.id)}" aria-current="${G.es.includes(cur)}"><span class="font-semibold block leading-tight">${esc(G.title)}</span><span class="flex gap-1 flex-wrap mt-1 items-center"><span class="help">${fmtDate(G.date)}</span>${one && h.className ? `<span class="chip">${esc(h.className)}</span>` : ''}${h.config ? `<span class="chip">${vs.length === 1 ? `${vs[0]} version${vs[0] === 1 ? '' : 's'}${one ? '' : ' each'}` : 'versions vary'}</span>` : '<span class="chip">question list only</span>'}${G.es.some(e => e.id === S.ui.libId) ? '<span class="chip" style="background:var(--soft);color:var(--brand)">in generator</span>' : ''}</span>${one ? '' : `<span class="help block mt-1">${G.es.length} copies: ${esc(G.es.map(libCopyLab).join(', '))}</span>`}</button>`; }).join('') || ((S.history || []).length ? '<p class="help p-2">No tests match. Clear the search or change the class.</p>' : '')}`;
 }
 function renderLib(){
   if (!libEntry() && S.history.length) S.ui.libSel = S.history[0].id;
@@ -3101,7 +3166,8 @@ function renderLib(){
   const e = libEntry(), main = $('#lib-main');
   if (!e){ main.innerHTML = S.history.length ? emptyState('archive', 'Pick a test', 'Choose a saved test on the left to reprint it, see its grades, or open it in the generator.', '', ['#5e5ce6', '#4240c4']) : emptyState('archive', 'Your saved tests live here', 'Each one keeps its full setup, so it reprints exactly: same versions, numbers and keys. Its grades and item analysis stay attached.', '<button class="btn primary" data-act="hist-record">Save the current test</button><button class="btn" data-act="ws" data-ws="gen">Go to the test generator</button>', ['#5e5ce6', '#4240c4']); return; }
   const classes = [...new Set(S.rosters.map(r => r.name).concat(S.history.map(h => h.className)).filter(Boolean))].sort(perNumCmp);
-  let h = `<div class="card"><div class="card-b grid gap-3">
+  const fam = libFamOf(e);
+  let h = (fam && fam.es.length > 1 ? libFamHTML(fam, e) : '') + `<div class="card">${fam && fam.es.length > 1 ? `<div class="card-h py-2"><span>Copy: ${esc(libCopyLab(e))}</span></div>` : ''}<div class="card-b grid gap-3">
     <div class="grid sm:grid-cols-[1.6fr_1fr] gap-3">${F('Title', `<input class="inp" data-l="title" value="${esc(e.title)}">`)}${F('Class', `<input class="inp" data-l="className" list="lib-classes" value="${esc(e.className || '')}" placeholder="e.g. Period 3"><datalist id="lib-classes">${classes.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}</div>
     <div class="grid sm:grid-cols-[180px_1fr] gap-3 items-end">${F('Date given', `<input class="inp" type="date" data-l="given" value="${esc((e.given || e.date || '').slice(0, 10))}">`)}<p class="help m-0 pb-2">Used to sort results into school years (August to July) in Data.</p></div>
     ${F('Notes', `<textarea class="inp" rows="2" data-l="notes" placeholder="e.g. Given Dec 4. Q7 confused students; reword next year.">${esc(e.notes || '')}</textarea>`)}
