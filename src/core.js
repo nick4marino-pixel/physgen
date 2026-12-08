@@ -881,7 +881,8 @@ function instantiate(q, rng, cfg, opts){
     inst.boxes = [];
   }
   else if (blank.q != null && blank.q !== 'rest' && (bm.mode || 'default') === 'default' && q.type === 'numerical' && splitParts(inst, cfg)){ blank.p = inst.parts.map(p => p.kind === 'calc' ? blank.q : null); blank.q = null; } // like boxes: after each calculation
-  const be = cfg.boxEdit && cfg.boxEdit[q.id];
+  // a class period's tweak of a question uses the boxes (and box points) set for the question it stands in for, unless it has its own
+  const beK = slotBoxKey(q, cfg, opts), be = beK ? cfg.boxEdit[beK] : null; if (beK) inst.beKey = beK;
   if (be && typeof be === 'object'){ // boxes added, removed or renamed on the test preview, for this test only
     const fit = l => (Array.isArray(l) ? l : []).map(normBox).map(b => M && M.space ? Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}) : b);
     const multi = q.type === 'numerical' && inst.parts && inst.parts.length;
@@ -900,6 +901,13 @@ function instantiate(q, rng, cfg, opts){
   inst.boxKeyIn = boxKeyIn(q, cfg, ctx, warnings); // answer key text the teacher typed for each box, with this version's numbers
   if (im.mode === 'drawing' && drawingFor(im)) inst.keyForces = keyForcesOf(drawingFor(im), Object.assign({}, ctx, {level:L, errors:null}), !!im.mirror);
   return inst;
+}
+// Which saved box edits a question uses on this test: its own, else (a period's tweak) its slot's when the two have the same shape
+function slotBoxKey(q, cfg, opts){
+  const m = cfg && cfg.boxEdit; if (!m || typeof m !== 'object') return '';
+  if (m[q.id] && typeof m[q.id] === 'object') return q.id;
+  const sq = opts && opts.slotQ; if (!sq || sq.id === q.id || !m[sq.id] || typeof m[sq.id] !== 'object' || sq.type !== q.type) return '';
+  return (q.parts || []).length === (sq.parts || []).length ? sq.id : '';
 }
 // Work boxes go under each part when the Style says so, or when a question mixes calculations with written or choice parts
 function splitParts(inst, cfg){ return inst.type === 'numerical' && Array.isArray(inst.parts) && inst.parts.length > 1 && (((cfg || {}).layout || {}).multipart === 'split' || inst.parts.some(p => p.kind && p.kind !== 'calc')); }
@@ -947,11 +955,22 @@ function ptsFit(old, total, w){
   const ww = w.map(x => +x || 0), W = ww.reduce((a, x) => a + x, 0);
   return ww.map(x => Math.round((W > 0 ? x * total / W : total / ww.length) * 100) / 100);
 }
+/* The key a question's points on this test are kept under: for a class period's tweak, the question it stands in for (its slot),
+   so every period of a course gives that question the same points. Older tests kept points typed on a tweak under its own id.
+   A course level's own version of a question (Regular vs Honors) keeps its own points, falling back to the test's question. */
+const ptsKey = inst => inst.slotId || inst.id;
+function ptsQOf(cfg, inst){
+  const m = cfg && cfg.ptsQ; if (!m) return null;
+  const v = m[ptsKey(inst)] ?? m[inst.id] ?? (inst.srcId ? m[inst.srcId] : undefined);
+  return v !== '' && v != null && isFinite(+v) && +v >= 0 ? Math.round(+v * 100) / 100 : null;
+}
 // A question's points set for this test: box points win, then points typed on the preview, then the section's points. Its parts show their share.
+// A class period's tweak is worth what the question it stands in for is worth, so every period's test has the same points.
 function ptsSet(inst, cfg, sec){
   if (cfg && cfg.ptsR === 0) inst.ptsOld = true;
+  if (inst.slotPts != null && inst.slotPts > 0) inst.points = inst.slotPts;
   if (sec && sec.pts !== '' && sec.pts != null && +sec.pts > 0) inst.points = +sec.pts;
-  const pq = cfg && cfg.ptsQ && (cfg.ptsQ[inst.id] ?? (inst.srcId ? cfg.ptsQ[inst.srcId] : undefined)); if (pq !== '' && pq != null && isFinite(+pq) && +pq >= 0) inst.points = Math.round(+pq * 100) / 100;
+  const pq = ptsQOf(cfg, inst); if (pq != null) inst.points = pq;
   if (inst.boxRubric) inst.points = inst.boxRubric.total;
   if (inst.type !== 'numerical' || !inst.parts || !inst.parts.length) return inst;
   if (inst.boxRubric && inst.boxRubric.byPart){ inst.parts.forEach((p, i) => { p.points = inst.boxRubric.byPart[i]; }); return inst; }
@@ -1014,7 +1033,8 @@ function generateVersion(bank, cfg, letter, used, modified){
   const onLv = q => levelHas(q.courseLevels, LV) && levelHas((cfg.lvOnly || {})[q.id], LV); // the question's own levels, and this test's choice
   const srcOf = new Map(), seenV = new Set(); // the version a level prints, and the question on the test it stands for
   const perPick = q => { const id = PP && PP[q.id], x = id && byId.get(id); return x && !x.retired && !excl.has(x.id) ? x : null; };
-  const verOf = qs => !LV && !PP ? qs : qs.map(q => { const v = perPick(q) || (LV ? heatPickFor(q, LV, cfg, fams, excl, byId) : q); if (v !== q) srcOf.set(v.id, q.id); return v; }).filter(q => !seenV.has(q.id) && !!seenV.add(q.id));
+  const perSlot = new Map(); // a period's tweak → the test's own question (same course, so it is worth the same)
+  const verOf = qs => !LV && !PP ? qs : qs.map(q => { const pp = perPick(q), v = pp || (LV ? heatPickFor(q, LV, cfg, fams, excl, byId) : q); if (v !== q) srcOf.set(v.id, q.id); if (pp && pp !== q) perSlot.set(pp.id, LV ? heatPickFor(q, LV, cfg, fams, excl, byId) : q); return v; }).filter(q => !seenV.has(q.id) && !!seenV.add(q.id));
   let pool = bank.filter(q => sel.has(q.id) && !excl.has(q.id));
   if (cfg.manualOrder){ const ix = new Map((cfg.selected || []).map((id, i) => [id, i])); pool = pool.slice().sort((a, b) => ix.get(a.id) - ix.get(b.id)); } // the teacher's own order
   const notes = [];
@@ -1036,8 +1056,10 @@ function generateVersion(bank, cfg, letter, used, modified){
   const build = (sec, qs) => qs.map(q => {
     used[q.id] = used[q.id] || new Set();
     const rQ = +((cfg.rerolls || {})[letter + ':' + q.id]) || 0; // "new numbers" asked for on the preview
-    const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', q.id, 'r', rQ) : rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified});
+    const slotQ = perSlot.get(q.id) || null; // a class period's tweak: the question on the test it stands in for
+    const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', q.id, 'r', rQ) : rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified, slotQ});
     if (srcOf.has(q.id)) inst.srcId = srcOf.get(q.id);
+    if (slotQ){ inst.slotId = slotQ.id; inst.slotPts = questionPoints(slotQ); }
     return ptsSet(inst, cfg, sec);
   });
   for (const sec of secs){
@@ -1590,6 +1612,11 @@ function keyTableHTML(ver, cfg){
 }
 // o.fill: under a question on the filled-in rubric. The box points and box solutions are in the boxes, so this keeps
 // only the teacher's own steps, the choice notes and the note (and the worked solution when the question printed no boxes).
+// A rubric's step points as they print and grade: when the question's points on this test changed, the steps scale to add to it
+function rubricPts(it){
+  const raw = (it.rubric || []).map(x => x.pts === '' || x.pts == null ? 0 : +x.pts || 0), sum = raw.reduce((a, x) => a + x, 0);
+  return sum > 0 && Math.abs(sum - it.points) > 1e-9 ? ptsFit(it.ptsOld, it.points, raw) : raw;
+}
 function rubricBlock(it, o = {}){
   let rub = '';
   const fill = !!o.fill, boxes = fill && boxRowsOf(it, o.cfg || {}).length > 0;
@@ -1602,7 +1629,7 @@ function rubricBlock(it, o = {}){
       main += `<ol class="rub-steps">${it.parts.map((p, i) => { const st = solPartHTML(it, i); return `<li><span class="rchk"></span><span class="rub-tx">${st ? `<div class="tx-al"><span class="tx-lab">(${esc(p.label)})</span><div class="sol-col">${p.kind && p.kind !== 'calc' ? `<div class="sol-eq sol-fin"><span class="sol-ans">${partAnsHTML(p)}</span></div>` : ''}${st}</div></div>` : texChain(p, it, {label:'(' + esc(p.label) + ')'})}<span class="rub-meta">${tolText(p)} <span class="unr">unrounded ${isFinite(p.value) ? +p.value.toPrecision(6) : '—'}</span></span></span>${p.points !== '' ? `<span class="rub-pts">${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}</span>` : ''}</li>`; }).join('')}</ol>`;
     }
   } else {
-    if (it.rubric.length) main += `<div class="rub-h">${fill ? 'Rubric steps' : 'Worked solution'}</div><ol class="rub-steps">${it.rubric.map(st => `<li><span class="rchk"></span><span>${texText(st.html)}</span>${st.pts !== '' ? `<span class="rub-pts">${fmtNum(st.pts)} pt${st.pts === 1 ? '' : 's'}</span>` : ''}</li>`).join('')}</ol>`;
+    if (it.rubric.length){ const rp = rubricPts(it); main += `<div class="rub-h">${fill ? 'Rubric steps' : 'Worked solution'}</div><ol class="rub-steps">${it.rubric.map((st, i) => `<li><span class="rchk"></span><span>${texText(st.html)}</span>${st.pts !== '' ? `<span class="rub-pts">${fmtNum(rp[i])} pt${rp[i] === 1 ? '' : 's'}</span>` : ''}</li>`).join('')}</ol>`; }
     else if (!fill) main += `<div class="rub-h">Worked solution</div><p class="rub-ans">Answer: ${keyAnswer(it)}</p>`;
   }
   if (it.options && it.options.some(o => o.why)) main += `<ul class="why">${it.options.filter(o => o.why).map(o => `<li><b>${o.letter}</b>${o.correct ? ' (correct)' : ''}: ${o.why}</li>`).join('')}</ul>`;
@@ -1711,7 +1738,7 @@ function scoreItem(it, resp, over){
       if (it.scoring === 'all') return frac(right === c.size && !wrong ? 1 : 0);
       return frac((right - wrong) / (c.size || 1)); }
     case 'true-false': { const t = /^t/i.test(r) ? true : /^f/i.test(r) ? false : null; return frac(t === it.answer ? 1 : 0); }
-    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partShare(it); let pts = 0, hand = false; const notes = [];
+    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partPts(it); let pts = 0, hand = false; const notes = [];
       it.parts.forEach((p, i) => { const v = String(vals[i] ?? '').trim();
         if (p.kind === 'choice'){ if (p.options.some(o => o.correct && o.letter === lettersIn(v)[0])) pts += sh[i]; return; }
         if (p.kind === 'short'){ const n = /^[\d.]+$/.test(v) ? +v : NaN; if (isFinite(n)) pts += Math.max(0, Math.min(sh[i], n)); else if (v) hand = true; return; }

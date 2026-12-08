@@ -3005,7 +3005,7 @@ async function saveToLibrary(){
   if (typeof perBuilt === 'function' && perBuilt()){ await perSaveToLibrary(); return; } // built for several periods: one entry for each
   const ids = [...new Set(S.gen.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))];
   if (!ids.length){ toast('This exam has no questions yet', 'error'); return; }
-  const cfg = clone(effectiveCfg()), sel = new Set(cfg.selected || []);
+  const cfg = clone(effectiveCfg()), sel = new Set((cfg.selected || []).concat(ids)); // a period's tweaks and a level's versions too, so the library builds the same test
   const snap = {date:new Date().toISOString(), title:libName(S.config), seed:S.config.seed, versions:S.gen.length, ids, total:S.gen[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))};
   let cur = libById(S.ui.libId); if (cur && cur.config && cur.config.period && cur.config.period !== S.config.period) cur = null; // another period's copy stays as it is
   if (cur && cur.config){
@@ -3016,7 +3016,13 @@ async function saveToLibrary(){
   }
   saveSoon(); if (S.ui.ws === 'gen') renderCfg(); else renderLib();
 }
-function libBank(e){ return (e.bank || []).map(q => { const im = q.image || {}; if (im.src !== '@bank') return q; const b = S.bank.find(x => x.id === q.id), src = b && b.image ? b.image.src : ''; return Object.assign({}, q, {image:Object.assign({}, im, {src, mode:src ? im.mode : 'none'})}); }); }
+// Tests saved before the library kept a period's tweaks: take those questions from the bank, so the library builds what was printed
+function libBankAll(e){ const b = e.bank || [], have = new Set(b.map(q => q.id)), want = new Set((e.ids || []).concat(Object.values((e.config && e.config.perPin) || {}).flatMap(m => Object.values(m || {}))));
+  return b.concat(S.bank.filter(q => want.has(q.id) && !have.has(q.id))); }
+function libBank(e){ return libBankAll(e).map(q => { const im = q.image || {}; if (im.src !== '@bank') return q; const b = S.bank.find(x => x.id === q.id), src = b && b.image ? b.image.src : ''; return Object.assign({}, q, {image:Object.assign({}, im, {src, mode:src ? im.mode : 'none'})}); }); }
+// A saved test's points, from its own versions (the same numbers its papers, keys and grades use); versions that differ show a range
+function libPtsOf(e){ const t = libGens(e).map(v => Math.round(v.total * 100) / 100); return t.length ? t : e.total != null ? [e.total] : []; }
+function libPtsTxt(e){ const t = libPtsOf(e); if (!t.length) return ''; const lo = Math.min(...t), hi = Math.max(...t); return lo === hi ? fmtNum(lo) : `${fmtNum(lo)}–${fmtNum(hi)}`; }
 /* Generated versions are cached by their exact inputs, so past tests are built once, not on every change. */
 const GEN_CACHE = new Map();
 function hashStr(t){ let h = 2166136261; for (let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length.toString(36); }
@@ -3069,7 +3075,7 @@ function renderLib(){
     <div class="grid sm:grid-cols-[1.6fr_1fr] gap-3">${F('Title', `<input class="inp" data-l="title" value="${esc(e.title)}">`)}${F('Class', `<input class="inp" data-l="className" list="lib-classes" value="${esc(e.className || '')}" placeholder="e.g. Period 3"><datalist id="lib-classes">${classes.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}</div>
     <div class="grid sm:grid-cols-[180px_1fr] gap-3 items-end">${F('Date given', `<input class="inp" type="date" data-l="given" value="${esc((e.given || e.date || '').slice(0, 10))}">`)}<p class="help m-0 pb-2">Used to sort results into school years (August to July) in Data.</p></div>
     ${F('Notes', `<textarea class="inp" rows="2" data-l="notes" placeholder="e.g. Given Dec 4. Q7 confused students; reword next year.">${esc(e.notes || '')}</textarea>`)}
-    <div class="flex flex-wrap gap-2 items-center"><span class="chip">Saved ${fmtDate(e.date)}${e.updated ? ', updated ' + fmtDate(e.updated) : ''}</span><span class="chip">${e.ids.length} questions</span>${e.total != null ? `<span class="chip">${fmtNum(e.total)} points</span>` : ''}${e.seed ? `<span class="chip mono">seed ${esc(e.seed)}</span>` : ''}</div>`;
+    <div class="flex flex-wrap gap-2 items-center"><span class="chip">Saved ${fmtDate(e.date)}${e.updated ? ', updated ' + fmtDate(e.updated) : ''}</span><span class="chip">${e.ids.length} questions</span>${libPtsTxt(e) ? `<span class="chip">${libPtsTxt(e)} points</span>` : ''}${e.seed ? `<span class="chip mono">seed ${esc(e.seed)}</span>` : ''}</div>`;
   if (!e.config){
     h += `<div class="warn-box">This test was recorded before the library existed, so only its question list was kept. You can still make a retake from it.</div><div class="flex gap-2 flex-wrap"><button class="btn" data-act="hist-retake" data-i="${S.history.indexOf(e)}">Make a retake</button><button class="btn icon ghost del-ico" data-act="hist-del" data-i="${S.history.indexOf(e)}" aria-label="Delete this test from the library" title="Delete this test">${ico('trash', 16)}</button></div></div></div>`;
     main.innerHTML = h; return;
@@ -3504,7 +3510,7 @@ function collectResponses(){
         if (it.type === 'true-false') choice = /^t/i.test(raw) ? 'T' : /^f/i.test(raw) ? 'F' : raw ? '?' : '';
         else if (it.type === 'multiple-choice' || it.type === 'multi-select'){ // store the option text, since letters change between versions
           const ls = lettersIn(raw); choice = ls.map(l => { const o = it.options.find(o => o.letter === l); return o ? o.plain : '?'; }).sort().join(' + '); }
-        const parts = it.type === 'numerical' && it.parts.length > 1 && st.over[it.num] == null ? (() => { const vals = raw.split(/[;|\n]/), sh = partShare(it); return it.parts.map((p, i) => ({label:p.label, ok:p.kind === 'choice' ? p.options.some(o => o.correct && o.letter === lettersIn(vals[i] || '')[0]) : p.kind === 'short' ? parseNum(vals[i]) >= sh[i] - 1e-9 : withinTol(p, parseNum(vals[i]))})); })() : null;
+        const parts = it.type === 'numerical' && it.parts.length > 1 && st.over[it.num] == null ? (() => { const vals = raw.split(/[;|\n]/), sh = partPts(it); return it.parts.map((p, i) => ({label:p.label, ok:p.kind === 'choice' ? p.options.some(o => o.correct && o.letter === lettersIn(vals[i] || '')[0]) : p.kind === 'short' ? parseNum(vals[i]) >= sh[i] - 1e-9 : withinTol(p, parseNum(vals[i]))})); })() : null;
         const sname = String(st.name || '').trim() || 'Unnamed student', scls = st.className || src.cls || 'No class';
         recs.push({parts, type:it.type, pts:r.pts, max:it.points, std:String(it.standards || '').split(',').map(x => x.trim()).filter(Boolean), topic:it.topic, sid:sname.toLowerCase() + '|' + scls, skey:`${src.cfg.seed}|${v.letter}|${sname.toLowerCase()}`, qid:it.id, frac:it.points ? r.pts / it.points : 0, full:r.state === 'right', choice, correct:ik.type === 'true-false' ? (ik.answer ? 'T' : 'F') : (ik.options || []).filter(o => o.correct).map(o => o.plain).sort().join(' + '), adj:adj ? adj.mode : '',
           date:src.date, year:schoolYear(src.date), cls:st.className || src.cls || 'No class', test:src.title, seed:src.cfg.seed, lib:src.lib, ver:v.letter, student:st.name});

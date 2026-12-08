@@ -496,8 +496,7 @@ function perTabsHTML(){
 const perParts = q => q && q.type === 'numerical' ? (q.parts || []).length : 1;
 function perFit(orig, q){
   if (!orig || !q || orig.id === q.id) return {ok:true, diffs:[]};
-  const d = [], po = questionPoints(orig), pq = questionPoints(q);
-  if (po !== pq) d.push(`${pq} points, not ${po}`);
+  const d = []; // points can differ: on the test a period's tweak is worth what the question it stands in for is worth (ptsSet)
   if (perParts(orig) !== perParts(q)) d.push(`${perParts(q)} part${perParts(q) === 1 ? '' : 's'}, not ${perParts(orig)}`);
   if (heatLv(orig) !== heatLv(q)) d.push(`${LEVEL_LABEL[heatLv(q)].toLowerCase()}, not ${LEVEL_LABEL[heatLv(orig)].toLowerCase()}`);
   if (orig.type !== q.type) d.push(`${(TYPE_LABEL[q.type] || q.type).toLowerCase()}, not ${(TYPE_LABEL[orig.type] || orig.type).toLowerCase()}`);
@@ -528,10 +527,10 @@ async function perSwapDialog(shown){
   const P = perFind(S.config.period); if (!P) return;
   const src = selIdOf(shown), q0 = S.bank.find(x => x.id === src); if (!q0) return;
   const cur = perPins(S.config, P.p)[src] || '', list = perCands(src, P);
-  const fitTxt = f => f.ok ? '<span class="per-ok">Matches: same points, parts and heat</span>' : `<span class="per-warn">${esc(f.diffs.join(', '))}</span>`;
+  const fitTxt = f => f.ok ? '<span class="per-ok">Matches: same parts and heat</span>' : `<span class="per-warn">${esc(f.diffs.join(', '))}</span>`;
   const row = (id, title, sub, f, checked) => `<label class="per-opt"><input type="radio" name="per-q" value="${esc(id)}"${checked ? ' checked' : ''}><span><b>${esc(title || 'Untitled')}</b><span class="help block">${sub}</span>${f ? fitTxt(f) : ''}</span></label>`;
   const body = `<div class="grid gap-3"><p class="m-0">${esc(P.p)} (${esc(COURSES[P.k].name)}) gets this question in place of “${esc(q0.title)}”. The other periods keep theirs. Every period has its own numbers either way.</p>
-    <div class="per-list">${row('', q0.title, 'The test’s own question', null, !cur)}${list.map(({q, fit}) => { const u = perUsedBy(q.id, P); return row(q.id, q.title, `${questionPoints(q)} pts · ${perParts(q)} part${perParts(q) === 1 ? '' : 's'} · ${LEVEL_LABEL[heatLv(q)]}${u.length ? ` · ${esc(u.join(', '))} uses it too` : ''}`, fit, cur === q.id); }).join('')}</div>
+    <div class="per-list">${row('', q0.title, 'The test’s own question', null, !cur)}${list.map(({q, fit}) => { const u = perUsedBy(q.id, P); return row(q.id, q.title, `${fmtNum(questionPoints(q0))} pts on this test · ${perParts(q)} part${perParts(q) === 1 ? '' : 's'} · ${LEVEL_LABEL[heatLv(q)]}${u.length ? ` · ${esc(u.join(', '))} uses it too` : ''}`, fit, cur === q.id); }).join('')}</div>
     ${list.length ? '' : `<p class="help m-0">No other ${esc(q0.topic || 'General')} questions are free. Write one in the bank (try Make a practice twin), then come back.</p>`}</div>`;
   const r = await modal({title:`A different question for ${P.p}`, wide:true, body, onOpen:root => qpvAttach(root, $('.per-list', root), {first:cur || '', find:id => S.bank.find(x => x.id === (id || q0.id)), lead:(x, id) => !id ? 'The test’s own:' : ''}), actions:[{label:'Cancel', value:null}, {label:'Use it', kind:'primary', run:root => ({v:($('input[name="per-q"]:checked', root) || {}).value || ''})}]});
   if (!r) return;

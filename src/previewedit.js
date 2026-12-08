@@ -14,7 +14,7 @@ function pvBarHTML(id){
     fig && ['fig-master', 'Keep these diagram changes in the bank', 'The question in your bank gets this size, these labels and this caption'],
     fig && ['fig-reset', '↺ Diagram back to standard', 'Undo the size, label and caption changes on this test']
   ].filter(Boolean);
-  const it = wbInst(id), pts = it ? it.points : 0, ptsMine = it && (it.boxRubric || (S.config.ptsQ || {})[id] != null);
+  const it = wbInst(id), pts = it ? it.points : 0, ptsMine = it && (it.boxRubric || ptsQOf({ptsQ:S.config.ptsQ}, it) != null);
   return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span>` : ''}${it ? `<button class="pv-b pv-pts${ptsMine ? ' on' : ''}" data-act="pts-open" data-id="${e}" aria-haspopup="dialog" title="Points for this question on this test, and points for each work box">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${it.boxRubric ? ' · by box' : ''}</button>` : ''}<button class="pv-b" data-act="pv-edit" data-id="${e}" title="Edit everything about this question right here (or double-click it)">✎ Edit</button>${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${e}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b pk-grip pv-drag" data-pk-drag="test" data-id="${e}" title="Drag to move it on the test" aria-label="Move this question (drag)">⠿ Move</button><details class="menu menu-r pv-more"><summary class="pv-b" aria-haspopup="menu" aria-label="More for this question" title="Swap, remove${ov ? ', update the master' : ''} and more">⋯ More</summary><div class="menu-pop" role="menu">${more.map(([a, l, h, x, ic]) => `<button role="menuitem" data-act="${a}" data-id="${e}"${x || ''}><b>${ic ? `<span class="mi-ic">${ic}</span>` : ''}${esc(l)}</b><span class="help">${esc(h)}</span></button>`).join('')}</div></details></div>`;
 }
 /* The editor on the preview is the full question editor, card for card, shown as tabs above a live copy of the question */
@@ -36,8 +36,10 @@ function pvLiveInst(){
   cfg = secCfg(cfg, sec);
   if (d.boxes && ['boxEdit'].concat(WB_MAPS).some(mk => (cfg[mk] || {})[d.id])){ cfg = Object.assign({}, cfg); ['boxEdit'].concat(WB_MAPS).forEach(mk => { cfg[mk] = Object.assign({}, cfg[mk]); delete cfg[mk][d.id]; }); }
   const rQ = +((S.config.rerolls || {})[letter + ':' + d.id]) || 0, seed = String(S.config.seed ?? '');
-  const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', d.id, 'r', rQ) : rngFor(seed, letter, 'q', d.id), cfg, {modified:v && v.modified ? v.mod : false});
+  const slotQ = it && it.slotId && !d.boxes ? (applyOverrides(S.bank, S.config).find(x => x.id === it.slotId) || null) : null;
+  const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', d.id, 'r', rQ) : rngFor(seed, letter, 'q', d.id), cfg, {modified:v && v.modified ? v.mod : false, slotQ});
   inst.num = it ? it.num : 1;
+  if (it){ ['srcId', 'slotId', 'slotPts'].forEach(k => { if (it[k] != null) inst[k] = it[k]; }); }
   ptsSet(inst, cfg, sec);
   return {inst, cfg};
 }
@@ -259,15 +261,17 @@ function wbSet(id, bk, inches){
 }
 /* ---------- Add, delete, rename work boxes on the preview (saved in S.config.boxEdit for this test) ---------- */
 function wbInst(id){ const v = typeof curVer === 'function' ? curVer() : null; if (!v) return null; for (const s of v.sections) for (const it of s.items) if (it.id === id) return it; return null; }
+// The question's saved box edits on this test: a period's tweak shares its slot's (see slotBoxKey), so edits there reach every period
+const wbKey = id => { const it = wbInst(id); return it && it.beKey || id; };
 function wbList(id, k){
-  const be = S.config.boxEdit && S.config.boxEdit[id];
+  const be = S.config.boxEdit && S.config.boxEdit[wbKey(id)];
   if (be && Array.isArray(be[k])) return clone(be[k]);
   const it = wbInst(id); if (!it) return [];
   const l = k === 'q' ? it.boxes : it.partBoxes ? it.partBoxes[+k.slice(1)] : it.boxes;
   return clone(l || []).map(normBox);
 }
 function wbStore(id, k, list){
-  const c = S.config; c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[id] = isObj(c.boxEdit[id]) ? c.boxEdit[id] : {};
+  id = wbKey(id); const c = S.config; c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[id] = isObj(c.boxEdit[id]) ? c.boxEdit[id] : {};
   c.boxEdit[id][k] = list.map(normBox); afterCfgChange(false);
 }
 const WB_MAPS = ['boxSize', 'boxWidth', 'spaceEdit']; // saved heights (inches) and widths (percent of the row), keyed by box; blank space heights (inches), keyed 'q' or by part
@@ -439,6 +443,7 @@ const PTP = {id:null, el:null};
 function ptsBase(id){ // what the question is worth without changes made on the preview
   const v = curVer(), hit = v && v.sections.find(x => x.items.some(it => it.id === id)), sec = hit && hit.sec;
   if (sec && sec.pts !== '' && sec.pts != null && +sec.pts > 0) return +sec.pts;
+  const it = wbInst(id); if (it && it.slotPts > 0) return it.slotPts; // a period's tweak: what the question it stands in for is worth
   const ov = (S.config.overrides || {})[id], q = ov ? normalizeQuestion(Object.assign({}, ov, {id})) : pvQ(id);
   return q ? questionPoints(q) : 0;
 }
@@ -458,18 +463,20 @@ function ptsScale(vals, total){ // keep each box's share of the points, in whole
 function ptsBoxesPut(id, vals){ // vals[i]: points for box row i, or '' for none; one redraw at the end
   const lists = {};
   ptsRows(id).forEach((r, i) => { const d = r.k.lastIndexOf('.'), k = r.k.slice(0, d), j = +r.k.slice(d + 1), l = lists[k] = lists[k] || wbList(id, k); if (!l[j]) return; if (vals[i] === '' || vals[i] == null) delete l[j].pts; else l[j].pts = vals[i]; });
-  const c = S.config; c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[id] = isObj(c.boxEdit[id]) ? c.boxEdit[id] : {};
-  Object.keys(lists).forEach(k => { c.boxEdit[id][k] = lists[k].map(normBox); });
+  const c = S.config, bk = wbKey(id); c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[bk] = isObj(c.boxEdit[bk]) ? c.boxEdit[bk] : {};
+  Object.keys(lists).forEach(k => { c.boxEdit[bk][k] = lists[k].map(normBox); });
   afterCfgChange(false); pkTrayRefresh();
 }
+// Points typed for a question are kept under its slot (ptsKey), so every class period's copy of the test gets them
+function ptsQClear(id){ const c = S.config, it = wbInst(id); if (!c.ptsQ) return; delete c.ptsQ[id]; if (it) delete c.ptsQ[ptsKey(it)]; if (!Object.keys(c.ptsQ).length) delete c.ptsQ; }
 function ptsTotalSet(id, v){
-  const base = ptsBase(id), c = S.config;
-  if (v === base){ if (c.ptsQ){ delete c.ptsQ[id]; if (!Object.keys(c.ptsQ).length) delete c.ptsQ; } }
-  else { c.ptsQ = isObj(c.ptsQ) ? c.ptsQ : {}; c.ptsQ[id] = v; }
+  const base = ptsBase(id), c = S.config, it = wbInst(id);
+  ptsQClear(id);
+  if (v !== base){ c.ptsQ = isObj(c.ptsQ) ? c.ptsQ : {}; c.ptsQ[it ? ptsKey(it) : id] = v; }
 }
 function ptpHTML(){
   const id = PTP.id, it = wbInst(id); if (!it) return '';
-  const base = ptsBase(id), pq = (S.config.ptsQ || {})[id], br = it.boxRubric, rows = ptsRows(id), n = x => `${fmtNum(x)} pt${x === 1 ? '' : 's'}`;
+  const base = ptsBase(id), pq = ptsQOf(S.config, it), br = it.boxRubric, rows = ptsRows(id), n = x => `${fmtNum(x)} pt${x === 1 ? '' : 's'}`;
   let h = `<div class="wbp-h"><b>Points for question ${it.num}</b><button type="button" class="wbp-x" data-act="ptp-close" aria-label="Close points">✕</button></div>
     <label class="wbp-row"><span>Worth</span><span class="ptp-in"><input class="inp ptp-n" type="number" min="0" step="any" inputmode="decimal" data-ptp="total" value="${it.points}" aria-label="Points for question ${it.num}"><span class="help">${br ? 'the total of its boxes' : 'points'}</span></span></label>`;
   if (!br && pq != null) h += `<button type="button" class="btn sm ghost ptp-own" data-act="ptp-own">↺ Back to ${n(base)} (the question’s own)</button>`;
@@ -554,7 +561,7 @@ Object.assign(ACT, {
     wbSizeTidy(id); saveSoon(); renderPreview(); wbpDraw(`[data-act="wbp-all"][data-d="${d}"]`); },
   'pts-open':b => { const id = b.dataset.id; if (PTP.id === id){ ptpClose(true); return; } wbpClose(); PTP.id = id; ptpDraw(); },
   'ptp-close':() => ptpClose(true),
-  'ptp-own':() => { const id = PTP.id; if (!id) return; if (S.config.ptsQ){ delete S.config.ptsQ[id]; if (!Object.keys(S.config.ptsQ).length) delete S.config.ptsQ; } afterCfgChange(false); pkTrayRefresh(); ptpDraw(); wbSay('Back to the question’s own points'); },
+  'ptp-own':() => { const id = PTP.id; if (!id) return; ptsQClear(id); afterCfgChange(false); pkTrayRefresh(); ptpDraw(); wbSay('Back to the question’s own points'); },
   'ptp-split':() => { const id = PTP.id, it = wbInst(id), rows = ptsRows(id); if (!it || !rows.length) return; ptsBoxesPut(id, ptsSplit(it.points, rows.length)); ptpDraw('[data-act="ptp-split"]'); toast(`${fmtNum(it.points)} points split across ${rows.length} box${rows.length === 1 ? '' : 'es'}`, 'success'); },
   'ptp-clear':() => { const id = PTP.id, rows = ptsRows(id); if (!rows.length) return; ptsBoxesPut(id, rows.map(() => '')); ptpDraw('[data-act="ptp-split"]'); wbSay('Box points cleared'); }
 });

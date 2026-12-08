@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-ioCtRtvYiaHSEER4Lnf23C02g1SXTx6tylt5SatnURs=' 'sha256-pxfojYxxoZ735TcyOELLfvrE99F20Inb9JRlKpPtrcg=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-7af56v/SUxn6xV+tgvdrAOyFFnD6rKpvazt/Lym0cMo=' 'sha256-Wh7KqsWvxJBs48tvHKChK8dxoZgsHXPwPD03IHwGifE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -910,6 +910,7 @@ html.dk #bx-root .bx-tot{background:rgba(10,132,255,.14)}
 .gc-tab tr.gc-nover .gc-ver{border-color:#e0a100;background:#fff8e6}
 .gc-tab .gc-q{min-width:58px;min-height:30px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:inherit;font-weight:600;font-variant-numeric:tabular-nums;padding:2px 8px}
 .gc-tab .gc-q:hover:not(:disabled){border-color:var(--brand)}
+.gc-tab .gc-of{font-weight:500;color:var(--muted);font-size:11px}
 .gc-tab .gc-q:disabled{color:var(--muted);background:transparent;cursor:default}
 .gc-tab .gc-q.is-done{border-left:4px solid #1a8a3a}
 .gc-tab .gc-q.is-part{border-left:4px solid #e0a100}
@@ -5297,7 +5298,8 @@ function instantiate(q, rng, cfg, opts){
     inst.boxes = [];
   }
   else if (blank.q != null && blank.q !== 'rest' && (bm.mode || 'default') === 'default' && q.type === 'numerical' && splitParts(inst, cfg)){ blank.p = inst.parts.map(p => p.kind === 'calc' ? blank.q : null); blank.q = null; } // like boxes: after each calculation
-  const be = cfg.boxEdit && cfg.boxEdit[q.id];
+  // a class period's tweak of a question uses the boxes (and box points) set for the question it stands in for, unless it has its own
+  const beK = slotBoxKey(q, cfg, opts), be = beK ? cfg.boxEdit[beK] : null; if (beK) inst.beKey = beK;
   if (be && typeof be === 'object'){ // boxes added, removed or renamed on the test preview, for this test only
     const fit = l => (Array.isArray(l) ? l : []).map(normBox).map(b => M && M.space ? Object.assign({}, b, {height:b.height === 'compact' ? 'standard' : b.height === 'standard' ? 'large' : b.height}) : b);
     const multi = q.type === 'numerical' && inst.parts && inst.parts.length;
@@ -5316,6 +5318,13 @@ function instantiate(q, rng, cfg, opts){
   inst.boxKeyIn = boxKeyIn(q, cfg, ctx, warnings); // answer key text the teacher typed for each box, with this version's numbers
   if (im.mode === 'drawing' && drawingFor(im)) inst.keyForces = keyForcesOf(drawingFor(im), Object.assign({}, ctx, {level:L, errors:null}), !!im.mirror);
   return inst;
+}
+// Which saved box edits a question uses on this test: its own, else (a period's tweak) its slot's when the two have the same shape
+function slotBoxKey(q, cfg, opts){
+  const m = cfg && cfg.boxEdit; if (!m || typeof m !== 'object') return '';
+  if (m[q.id] && typeof m[q.id] === 'object') return q.id;
+  const sq = opts && opts.slotQ; if (!sq || sq.id === q.id || !m[sq.id] || typeof m[sq.id] !== 'object' || sq.type !== q.type) return '';
+  return (q.parts || []).length === (sq.parts || []).length ? sq.id : '';
 }
 // Work boxes go under each part when the Style says so, or when a question mixes calculations with written or choice parts
 function splitParts(inst, cfg){ return inst.type === 'numerical' && Array.isArray(inst.parts) && inst.parts.length > 1 && (((cfg || {}).layout || {}).multipart === 'split' || inst.parts.some(p => p.kind && p.kind !== 'calc')); }
@@ -5363,11 +5372,22 @@ function ptsFit(old, total, w){
   const ww = w.map(x => +x || 0), W = ww.reduce((a, x) => a + x, 0);
   return ww.map(x => Math.round((W > 0 ? x * total / W : total / ww.length) * 100) / 100);
 }
+/* The key a question's points on this test are kept under: for a class period's tweak, the question it stands in for (its slot),
+   so every period of a course gives that question the same points. Older tests kept points typed on a tweak under its own id.
+   A course level's own version of a question (Regular vs Honors) keeps its own points, falling back to the test's question. */
+const ptsKey = inst => inst.slotId || inst.id;
+function ptsQOf(cfg, inst){
+  const m = cfg && cfg.ptsQ; if (!m) return null;
+  const v = m[ptsKey(inst)] ?? m[inst.id] ?? (inst.srcId ? m[inst.srcId] : undefined);
+  return v !== '' && v != null && isFinite(+v) && +v >= 0 ? Math.round(+v * 100) / 100 : null;
+}
 // A question's points set for this test: box points win, then points typed on the preview, then the section's points. Its parts show their share.
+// A class period's tweak is worth what the question it stands in for is worth, so every period's test has the same points.
 function ptsSet(inst, cfg, sec){
   if (cfg && cfg.ptsR === 0) inst.ptsOld = true;
+  if (inst.slotPts != null && inst.slotPts > 0) inst.points = inst.slotPts;
   if (sec && sec.pts !== '' && sec.pts != null && +sec.pts > 0) inst.points = +sec.pts;
-  const pq = cfg && cfg.ptsQ && (cfg.ptsQ[inst.id] ?? (inst.srcId ? cfg.ptsQ[inst.srcId] : undefined)); if (pq !== '' && pq != null && isFinite(+pq) && +pq >= 0) inst.points = Math.round(+pq * 100) / 100;
+  const pq = ptsQOf(cfg, inst); if (pq != null) inst.points = pq;
   if (inst.boxRubric) inst.points = inst.boxRubric.total;
   if (inst.type !== 'numerical' || !inst.parts || !inst.parts.length) return inst;
   if (inst.boxRubric && inst.boxRubric.byPart){ inst.parts.forEach((p, i) => { p.points = inst.boxRubric.byPart[i]; }); return inst; }
@@ -5430,7 +5450,8 @@ function generateVersion(bank, cfg, letter, used, modified){
   const onLv = q => levelHas(q.courseLevels, LV) && levelHas((cfg.lvOnly || {})[q.id], LV); // the question's own levels, and this test's choice
   const srcOf = new Map(), seenV = new Set(); // the version a level prints, and the question on the test it stands for
   const perPick = q => { const id = PP && PP[q.id], x = id && byId.get(id); return x && !x.retired && !excl.has(x.id) ? x : null; };
-  const verOf = qs => !LV && !PP ? qs : qs.map(q => { const v = perPick(q) || (LV ? heatPickFor(q, LV, cfg, fams, excl, byId) : q); if (v !== q) srcOf.set(v.id, q.id); return v; }).filter(q => !seenV.has(q.id) && !!seenV.add(q.id));
+  const perSlot = new Map(); // a period's tweak → the test's own question (same course, so it is worth the same)
+  const verOf = qs => !LV && !PP ? qs : qs.map(q => { const pp = perPick(q), v = pp || (LV ? heatPickFor(q, LV, cfg, fams, excl, byId) : q); if (v !== q) srcOf.set(v.id, q.id); if (pp && pp !== q) perSlot.set(pp.id, LV ? heatPickFor(q, LV, cfg, fams, excl, byId) : q); return v; }).filter(q => !seenV.has(q.id) && !!seenV.add(q.id));
   let pool = bank.filter(q => sel.has(q.id) && !excl.has(q.id));
   if (cfg.manualOrder){ const ix = new Map((cfg.selected || []).map((id, i) => [id, i])); pool = pool.slice().sort((a, b) => ix.get(a.id) - ix.get(b.id)); } // the teacher's own order
   const notes = [];
@@ -5452,8 +5473,10 @@ function generateVersion(bank, cfg, letter, used, modified){
   const build = (sec, qs) => qs.map(q => {
     used[q.id] = used[q.id] || new Set();
     const rQ = +((cfg.rerolls || {})[letter + ':' + q.id]) || 0; // "new numbers" asked for on the preview
-    const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', q.id, 'r', rQ) : rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified});
+    const slotQ = perSlot.get(q.id) || null; // a class period's tweak: the question on the test it stands in for
+    const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', q.id, 'r', rQ) : rngFor(seed, letter, 'q', q.id), scfgFor(sec), {used:used[q.id], modified, slotQ});
     if (srcOf.has(q.id)) inst.srcId = srcOf.get(q.id);
+    if (slotQ){ inst.slotId = slotQ.id; inst.slotPts = questionPoints(slotQ); }
     return ptsSet(inst, cfg, sec);
   });
   for (const sec of secs){
@@ -6006,6 +6029,11 @@ function keyTableHTML(ver, cfg){
 }
 // o.fill: under a question on the filled-in rubric. The box points and box solutions are in the boxes, so this keeps
 // only the teacher's own steps, the choice notes and the note (and the worked solution when the question printed no boxes).
+// A rubric's step points as they print and grade: when the question's points on this test changed, the steps scale to add to it
+function rubricPts(it){
+  const raw = (it.rubric || []).map(x => x.pts === '' || x.pts == null ? 0 : +x.pts || 0), sum = raw.reduce((a, x) => a + x, 0);
+  return sum > 0 && Math.abs(sum - it.points) > 1e-9 ? ptsFit(it.ptsOld, it.points, raw) : raw;
+}
 function rubricBlock(it, o = {}){
   let rub = '';
   const fill = !!o.fill, boxes = fill && boxRowsOf(it, o.cfg || {}).length > 0;
@@ -6018,7 +6046,7 @@ function rubricBlock(it, o = {}){
       main += `<ol class="rub-steps">${it.parts.map((p, i) => { const st = solPartHTML(it, i); return `<li><span class="rchk"></span><span class="rub-tx">${st ? `<div class="tx-al"><span class="tx-lab">(${esc(p.label)})</span><div class="sol-col">${p.kind && p.kind !== 'calc' ? `<div class="sol-eq sol-fin"><span class="sol-ans">${partAnsHTML(p)}</span></div>` : ''}${st}</div></div>` : texChain(p, it, {label:'(' + esc(p.label) + ')'})}<span class="rub-meta">${tolText(p)} <span class="unr">unrounded ${isFinite(p.value) ? +p.value.toPrecision(6) : '—'}</span></span></span>${p.points !== '' ? `<span class="rub-pts">${fmtNum(p.points)} pt${p.points === 1 ? '' : 's'}</span>` : ''}</li>`; }).join('')}</ol>`;
     }
   } else {
-    if (it.rubric.length) main += `<div class="rub-h">${fill ? 'Rubric steps' : 'Worked solution'}</div><ol class="rub-steps">${it.rubric.map(st => `<li><span class="rchk"></span><span>${texText(st.html)}</span>${st.pts !== '' ? `<span class="rub-pts">${fmtNum(st.pts)} pt${st.pts === 1 ? '' : 's'}</span>` : ''}</li>`).join('')}</ol>`;
+    if (it.rubric.length){ const rp = rubricPts(it); main += `<div class="rub-h">${fill ? 'Rubric steps' : 'Worked solution'}</div><ol class="rub-steps">${it.rubric.map((st, i) => `<li><span class="rchk"></span><span>${texText(st.html)}</span>${st.pts !== '' ? `<span class="rub-pts">${fmtNum(rp[i])} pt${rp[i] === 1 ? '' : 's'}</span>` : ''}</li>`).join('')}</ol>`; }
     else if (!fill) main += `<div class="rub-h">Worked solution</div><p class="rub-ans">Answer: ${keyAnswer(it)}</p>`;
   }
   if (it.options && it.options.some(o => o.why)) main += `<ul class="why">${it.options.filter(o => o.why).map(o => `<li><b>${o.letter}</b>${o.correct ? ' (correct)' : ''}: ${o.why}</li>`).join('')}</ul>`;
@@ -6127,7 +6155,7 @@ function scoreItem(it, resp, over){
       if (it.scoring === 'all') return frac(right === c.size && !wrong ? 1 : 0);
       return frac((right - wrong) / (c.size || 1)); }
     case 'true-false': { const t = /^t/i.test(r) ? true : /^f/i.test(r) ? false : null; return frac(t === it.answer ? 1 : 0); }
-    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partShare(it); let pts = 0, hand = false; const notes = [];
+    case 'numerical': { const vals = r.split(/[;|\n]/), sh = partPts(it); let pts = 0, hand = false; const notes = [];
       it.parts.forEach((p, i) => { const v = String(vals[i] ?? '').trim();
         if (p.kind === 'choice'){ if (p.options.some(o => o.correct && o.letter === lettersIn(v)[0])) pts += sh[i]; return; }
         if (p.kind === 'short'){ const n = /^[\d.]+$/.test(v) ? +v : NaN; if (isFinite(n)) pts += Math.max(0, Math.min(sh[i], n)); else if (v) hand = true; return; }
@@ -17372,7 +17400,7 @@ async function saveToLibrary(){
   if (typeof perBuilt === 'function' && perBuilt()){ await perSaveToLibrary(); return; } // built for several periods: one entry for each
   const ids = [...new Set(S.gen.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))];
   if (!ids.length){ toast('This exam has no questions yet', 'error'); return; }
-  const cfg = clone(effectiveCfg()), sel = new Set(cfg.selected || []);
+  const cfg = clone(effectiveCfg()), sel = new Set((cfg.selected || []).concat(ids)); // a period's tweaks and a level's versions too, so the library builds the same test
   const snap = {date:new Date().toISOString(), title:libName(S.config), seed:S.config.seed, versions:S.gen.length, ids, total:S.gen[0].total, config:cfg, bank:clone(S.bank.filter(q => sel.has(q.id)))};
   let cur = libById(S.ui.libId); if (cur && cur.config && cur.config.period && cur.config.period !== S.config.period) cur = null; // another period's copy stays as it is
   if (cur && cur.config){
@@ -17383,7 +17411,13 @@ async function saveToLibrary(){
   }
   saveSoon(); if (S.ui.ws === 'gen') renderCfg(); else renderLib();
 }
-function libBank(e){ return (e.bank || []).map(q => { const im = q.image || {}; if (im.src !== '@bank') return q; const b = S.bank.find(x => x.id === q.id), src = b && b.image ? b.image.src : ''; return Object.assign({}, q, {image:Object.assign({}, im, {src, mode:src ? im.mode : 'none'})}); }); }
+// Tests saved before the library kept a period's tweaks: take those questions from the bank, so the library builds what was printed
+function libBankAll(e){ const b = e.bank || [], have = new Set(b.map(q => q.id)), want = new Set((e.ids || []).concat(Object.values((e.config && e.config.perPin) || {}).flatMap(m => Object.values(m || {}))));
+  return b.concat(S.bank.filter(q => want.has(q.id) && !have.has(q.id))); }
+function libBank(e){ return libBankAll(e).map(q => { const im = q.image || {}; if (im.src !== '@bank') return q; const b = S.bank.find(x => x.id === q.id), src = b && b.image ? b.image.src : ''; return Object.assign({}, q, {image:Object.assign({}, im, {src, mode:src ? im.mode : 'none'})}); }); }
+// A saved test's points, from its own versions (the same numbers its papers, keys and grades use); versions that differ show a range
+function libPtsOf(e){ const t = libGens(e).map(v => Math.round(v.total * 100) / 100); return t.length ? t : e.total != null ? [e.total] : []; }
+function libPtsTxt(e){ const t = libPtsOf(e); if (!t.length) return ''; const lo = Math.min(...t), hi = Math.max(...t); return lo === hi ? fmtNum(lo) : `${fmtNum(lo)}–${fmtNum(hi)}`; }
 /* Generated versions are cached by their exact inputs, so past tests are built once, not on every change. */
 const GEN_CACHE = new Map();
 function hashStr(t){ let h = 2166136261; for (let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length.toString(36); }
@@ -17436,7 +17470,7 @@ function renderLib(){
     <div class="grid sm:grid-cols-[1.6fr_1fr] gap-3">${F('Title', `<input class="inp" data-l="title" value="${esc(e.title)}">`)}${F('Class', `<input class="inp" data-l="className" list="lib-classes" value="${esc(e.className || '')}" placeholder="e.g. Period 3"><datalist id="lib-classes">${classes.map(c => `<option value="${esc(c)}">`).join('')}</datalist>`)}</div>
     <div class="grid sm:grid-cols-[180px_1fr] gap-3 items-end">${F('Date given', `<input class="inp" type="date" data-l="given" value="${esc((e.given || e.date || '').slice(0, 10))}">`)}<p class="help m-0 pb-2">Used to sort results into school years (August to July) in Data.</p></div>
     ${F('Notes', `<textarea class="inp" rows="2" data-l="notes" placeholder="e.g. Given Dec 4. Q7 confused students; reword next year.">${esc(e.notes || '')}</textarea>`)}
-    <div class="flex flex-wrap gap-2 items-center"><span class="chip">Saved ${fmtDate(e.date)}${e.updated ? ', updated ' + fmtDate(e.updated) : ''}</span><span class="chip">${e.ids.length} questions</span>${e.total != null ? `<span class="chip">${fmtNum(e.total)} points</span>` : ''}${e.seed ? `<span class="chip mono">seed ${esc(e.seed)}</span>` : ''}</div>`;
+    <div class="flex flex-wrap gap-2 items-center"><span class="chip">Saved ${fmtDate(e.date)}${e.updated ? ', updated ' + fmtDate(e.updated) : ''}</span><span class="chip">${e.ids.length} questions</span>${libPtsTxt(e) ? `<span class="chip">${libPtsTxt(e)} points</span>` : ''}${e.seed ? `<span class="chip mono">seed ${esc(e.seed)}</span>` : ''}</div>`;
   if (!e.config){
     h += `<div class="warn-box">This test was recorded before the library existed, so only its question list was kept. You can still make a retake from it.</div><div class="flex gap-2 flex-wrap"><button class="btn" data-act="hist-retake" data-i="${S.history.indexOf(e)}">Make a retake</button><button class="btn icon ghost del-ico" data-act="hist-del" data-i="${S.history.indexOf(e)}" aria-label="Delete this test from the library" title="Delete this test">${ico('trash', 16)}</button></div></div></div>`;
     main.innerHTML = h; return;
@@ -17871,7 +17905,7 @@ function collectResponses(){
         if (it.type === 'true-false') choice = /^t/i.test(raw) ? 'T' : /^f/i.test(raw) ? 'F' : raw ? '?' : '';
         else if (it.type === 'multiple-choice' || it.type === 'multi-select'){ // store the option text, since letters change between versions
           const ls = lettersIn(raw); choice = ls.map(l => { const o = it.options.find(o => o.letter === l); return o ? o.plain : '?'; }).sort().join(' + '); }
-        const parts = it.type === 'numerical' && it.parts.length > 1 && st.over[it.num] == null ? (() => { const vals = raw.split(/[;|\n]/), sh = partShare(it); return it.parts.map((p, i) => ({label:p.label, ok:p.kind === 'choice' ? p.options.some(o => o.correct && o.letter === lettersIn(vals[i] || '')[0]) : p.kind === 'short' ? parseNum(vals[i]) >= sh[i] - 1e-9 : withinTol(p, parseNum(vals[i]))})); })() : null;
+        const parts = it.type === 'numerical' && it.parts.length > 1 && st.over[it.num] == null ? (() => { const vals = raw.split(/[;|\n]/), sh = partPts(it); return it.parts.map((p, i) => ({label:p.label, ok:p.kind === 'choice' ? p.options.some(o => o.correct && o.letter === lettersIn(vals[i] || '')[0]) : p.kind === 'short' ? parseNum(vals[i]) >= sh[i] - 1e-9 : withinTol(p, parseNum(vals[i]))})); })() : null;
         const sname = String(st.name || '').trim() || 'Unnamed student', scls = st.className || src.cls || 'No class';
         recs.push({parts, type:it.type, pts:r.pts, max:it.points, std:String(it.standards || '').split(',').map(x => x.trim()).filter(Boolean), topic:it.topic, sid:sname.toLowerCase() + '|' + scls, skey:`${src.cfg.seed}|${v.letter}|${sname.toLowerCase()}`, qid:it.id, frac:it.points ? r.pts / it.points : 0, full:r.state === 'right', choice, correct:ik.type === 'true-false' ? (ik.answer ? 'T' : 'F') : (ik.options || []).filter(o => o.correct).map(o => o.plain).sort().join(' + '), adj:adj ? adj.mode : '',
           date:src.date, year:schoolYear(src.date), cls:st.className || src.cls || 'No class', test:src.title, seed:src.cfg.seed, lib:src.lib, ver:v.letter, student:st.name});
@@ -19174,7 +19208,7 @@ function pvBarHTML(id){
     fig && ['fig-master', 'Keep these diagram changes in the bank', 'The question in your bank gets this size, these labels and this caption'],
     fig && ['fig-reset', '↺ Diagram back to standard', 'Undo the size, label and caption changes on this test']
   ].filter(Boolean);
-  const it = wbInst(id), pts = it ? it.points : 0, ptsMine = it && (it.boxRubric || (S.config.ptsQ || {})[id] != null);
+  const it = wbInst(id), pts = it ? it.points : 0, ptsMine = it && (it.boxRubric || ptsQOf({ptsQ:S.config.ptsQ}, it) != null);
   return `<div class="pv-qbar" role="toolbar" aria-label="Question tools">${ov ? `<span class="pv-tag" title="This test uses its own edited copy. The master question in your bank is unchanged.">Edited for this test</span>` : ''}${it ? `<button class="pv-b pv-pts${ptsMine ? ' on' : ''}" data-act="pts-open" data-id="${e}" aria-haspopup="dialog" title="Points for this question on this test, and points for each work box">${fmtNum(pts)} pt${pts === 1 ? '' : 's'}${it.boxRubric ? ' · by box' : ''}</button>` : ''}<button class="pv-b" data-act="pv-edit" data-id="${e}" title="Edit everything about this question right here (or double-click it)">✎ Edit</button>${rrCan(q) ? `<button class="pv-b" data-act="rr-q" data-id="${e}" title="Roll new values for this question on this version">↻ New numbers</button>` : ''}<button class="pv-b pk-grip pv-drag" data-pk-drag="test" data-id="${e}" title="Drag to move it on the test" aria-label="Move this question (drag)">⠿ Move</button><details class="menu menu-r pv-more"><summary class="pv-b" aria-haspopup="menu" aria-label="More for this question" title="Swap, remove${ov ? ', update the master' : ''} and more">⋯ More</summary><div class="menu-pop" role="menu">${more.map(([a, l, h, x, ic]) => `<button role="menuitem" data-act="${a}" data-id="${e}"${x || ''}><b>${ic ? `<span class="mi-ic">${ic}</span>` : ''}${esc(l)}</b><span class="help">${esc(h)}</span></button>`).join('')}</div></details></div>`;
 }
 /* The editor on the preview is the full question editor, card for card, shown as tabs above a live copy of the question */
@@ -19196,8 +19230,10 @@ function pvLiveInst(){
   cfg = secCfg(cfg, sec);
   if (d.boxes && ['boxEdit'].concat(WB_MAPS).some(mk => (cfg[mk] || {})[d.id])){ cfg = Object.assign({}, cfg); ['boxEdit'].concat(WB_MAPS).forEach(mk => { cfg[mk] = Object.assign({}, cfg[mk]); delete cfg[mk][d.id]; }); }
   const rQ = +((S.config.rerolls || {})[letter + ':' + d.id]) || 0, seed = String(S.config.seed ?? '');
-  const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', d.id, 'r', rQ) : rngFor(seed, letter, 'q', d.id), cfg, {modified:v && v.modified ? v.mod : false});
+  const slotQ = it && it.slotId && !d.boxes ? (applyOverrides(S.bank, S.config).find(x => x.id === it.slotId) || null) : null;
+  const inst = instantiate(q, rQ ? rngFor(seed, letter, 'q', d.id, 'r', rQ) : rngFor(seed, letter, 'q', d.id), cfg, {modified:v && v.modified ? v.mod : false, slotQ});
   inst.num = it ? it.num : 1;
+  if (it){ ['srcId', 'slotId', 'slotPts'].forEach(k => { if (it[k] != null) inst[k] = it[k]; }); }
   ptsSet(inst, cfg, sec);
   return {inst, cfg};
 }
@@ -19419,15 +19455,17 @@ function wbSet(id, bk, inches){
 }
 /* ---------- Add, delete, rename work boxes on the preview (saved in S.config.boxEdit for this test) ---------- */
 function wbInst(id){ const v = typeof curVer === 'function' ? curVer() : null; if (!v) return null; for (const s of v.sections) for (const it of s.items) if (it.id === id) return it; return null; }
+// The question's saved box edits on this test: a period's tweak shares its slot's (see slotBoxKey), so edits there reach every period
+const wbKey = id => { const it = wbInst(id); return it && it.beKey || id; };
 function wbList(id, k){
-  const be = S.config.boxEdit && S.config.boxEdit[id];
+  const be = S.config.boxEdit && S.config.boxEdit[wbKey(id)];
   if (be && Array.isArray(be[k])) return clone(be[k]);
   const it = wbInst(id); if (!it) return [];
   const l = k === 'q' ? it.boxes : it.partBoxes ? it.partBoxes[+k.slice(1)] : it.boxes;
   return clone(l || []).map(normBox);
 }
 function wbStore(id, k, list){
-  const c = S.config; c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[id] = isObj(c.boxEdit[id]) ? c.boxEdit[id] : {};
+  id = wbKey(id); const c = S.config; c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[id] = isObj(c.boxEdit[id]) ? c.boxEdit[id] : {};
   c.boxEdit[id][k] = list.map(normBox); afterCfgChange(false);
 }
 const WB_MAPS = ['boxSize', 'boxWidth', 'spaceEdit']; // saved heights (inches) and widths (percent of the row), keyed by box; blank space heights (inches), keyed 'q' or by part
@@ -19599,6 +19637,7 @@ const PTP = {id:null, el:null};
 function ptsBase(id){ // what the question is worth without changes made on the preview
   const v = curVer(), hit = v && v.sections.find(x => x.items.some(it => it.id === id)), sec = hit && hit.sec;
   if (sec && sec.pts !== '' && sec.pts != null && +sec.pts > 0) return +sec.pts;
+  const it = wbInst(id); if (it && it.slotPts > 0) return it.slotPts; // a period's tweak: what the question it stands in for is worth
   const ov = (S.config.overrides || {})[id], q = ov ? normalizeQuestion(Object.assign({}, ov, {id})) : pvQ(id);
   return q ? questionPoints(q) : 0;
 }
@@ -19618,18 +19657,20 @@ function ptsScale(vals, total){ // keep each box's share of the points, in whole
 function ptsBoxesPut(id, vals){ // vals[i]: points for box row i, or '' for none; one redraw at the end
   const lists = {};
   ptsRows(id).forEach((r, i) => { const d = r.k.lastIndexOf('.'), k = r.k.slice(0, d), j = +r.k.slice(d + 1), l = lists[k] = lists[k] || wbList(id, k); if (!l[j]) return; if (vals[i] === '' || vals[i] == null) delete l[j].pts; else l[j].pts = vals[i]; });
-  const c = S.config; c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[id] = isObj(c.boxEdit[id]) ? c.boxEdit[id] : {};
-  Object.keys(lists).forEach(k => { c.boxEdit[id][k] = lists[k].map(normBox); });
+  const c = S.config, bk = wbKey(id); c.boxEdit = isObj(c.boxEdit) ? c.boxEdit : {}; c.boxEdit[bk] = isObj(c.boxEdit[bk]) ? c.boxEdit[bk] : {};
+  Object.keys(lists).forEach(k => { c.boxEdit[bk][k] = lists[k].map(normBox); });
   afterCfgChange(false); pkTrayRefresh();
 }
+// Points typed for a question are kept under its slot (ptsKey), so every class period's copy of the test gets them
+function ptsQClear(id){ const c = S.config, it = wbInst(id); if (!c.ptsQ) return; delete c.ptsQ[id]; if (it) delete c.ptsQ[ptsKey(it)]; if (!Object.keys(c.ptsQ).length) delete c.ptsQ; }
 function ptsTotalSet(id, v){
-  const base = ptsBase(id), c = S.config;
-  if (v === base){ if (c.ptsQ){ delete c.ptsQ[id]; if (!Object.keys(c.ptsQ).length) delete c.ptsQ; } }
-  else { c.ptsQ = isObj(c.ptsQ) ? c.ptsQ : {}; c.ptsQ[id] = v; }
+  const base = ptsBase(id), c = S.config, it = wbInst(id);
+  ptsQClear(id);
+  if (v !== base){ c.ptsQ = isObj(c.ptsQ) ? c.ptsQ : {}; c.ptsQ[it ? ptsKey(it) : id] = v; }
 }
 function ptpHTML(){
   const id = PTP.id, it = wbInst(id); if (!it) return '';
-  const base = ptsBase(id), pq = (S.config.ptsQ || {})[id], br = it.boxRubric, rows = ptsRows(id), n = x => `${fmtNum(x)} pt${x === 1 ? '' : 's'}`;
+  const base = ptsBase(id), pq = ptsQOf(S.config, it), br = it.boxRubric, rows = ptsRows(id), n = x => `${fmtNum(x)} pt${x === 1 ? '' : 's'}`;
   let h = `<div class="wbp-h"><b>Points for question ${it.num}</b><button type="button" class="wbp-x" data-act="ptp-close" aria-label="Close points">✕</button></div>
     <label class="wbp-row"><span>Worth</span><span class="ptp-in"><input class="inp ptp-n" type="number" min="0" step="any" inputmode="decimal" data-ptp="total" value="${it.points}" aria-label="Points for question ${it.num}"><span class="help">${br ? 'the total of its boxes' : 'points'}</span></span></label>`;
   if (!br && pq != null) h += `<button type="button" class="btn sm ghost ptp-own" data-act="ptp-own">↺ Back to ${n(base)} (the question’s own)</button>`;
@@ -19714,7 +19755,7 @@ Object.assign(ACT, {
     wbSizeTidy(id); saveSoon(); renderPreview(); wbpDraw(`[data-act="wbp-all"][data-d="${d}"]`); },
   'pts-open':b => { const id = b.dataset.id; if (PTP.id === id){ ptpClose(true); return; } wbpClose(); PTP.id = id; ptpDraw(); },
   'ptp-close':() => ptpClose(true),
-  'ptp-own':() => { const id = PTP.id; if (!id) return; if (S.config.ptsQ){ delete S.config.ptsQ[id]; if (!Object.keys(S.config.ptsQ).length) delete S.config.ptsQ; } afterCfgChange(false); pkTrayRefresh(); ptpDraw(); wbSay('Back to the question’s own points'); },
+  'ptp-own':() => { const id = PTP.id; if (!id) return; ptsQClear(id); afterCfgChange(false); pkTrayRefresh(); ptpDraw(); wbSay('Back to the question’s own points'); },
   'ptp-split':() => { const id = PTP.id, it = wbInst(id), rows = ptsRows(id); if (!it || !rows.length) return; ptsBoxesPut(id, ptsSplit(it.points, rows.length)); ptpDraw('[data-act="ptp-split"]'); toast(`${fmtNum(it.points)} points split across ${rows.length} box${rows.length === 1 ? '' : 'es'}`, 'success'); },
   'ptp-clear':() => { const id = PTP.id, rows = ptsRows(id); if (!rows.length) return; ptsBoxesPut(id, rows.map(() => '')); ptpDraw('[data-act="ptp-split"]'); wbSay('Box points cleared'); }
 });
@@ -24530,7 +24571,7 @@ function myTestsHTML(){
     btns:B('ds-open', 'Open', d.id) + B('mt-copy-d', 'Make a copy', d.id) + B('mt-ren-d', 'Rename', d.id) + B('mt-del-d', 'Remove', d.id)}));
   const dc = draftCards.filter(o => hit(o.title + ' ' + o.units));
   const libs = S.history.filter(h => h.config && !!h.archived === arch).filter(h => hit([h.title, h.className, h.notes].join(' ') + ' ' + draftUnits(h.config).join(' ')));
-  const lc = libs.map(h => ({title:h.title, meta:`${h.ids.length} questions · ${h.total != null ? fmtNum(h.total) + ' pts · ' : ''}${typeof perSetTxt === 'function' && perSetTxt(h.config) ? perSetTxt(h.config).slice(3) + ' · ' : ''}${h.className ? h.className + ' · ' : ''}saved ${ago(h.given || h.date)}`, units:draftUnits(h.config).join(', '),
+  const lc = libs.map(h => ({title:h.title, meta:`${h.ids.length} questions · ${libPtsTxt(h) ? libPtsTxt(h) + ' pts · ' : ''}${typeof perSetTxt === 'function' && perSetTxt(h.config) ? perSetTxt(h.config).slice(3) + ' · ' : ''}${h.className ? h.className + ' · ' : ''}saved ${ago(h.given || h.date)}`, units:draftUnits(h.config).join(', '),
     btns:B('mt-open', 'Open', h.id) + B('mt-copy', 'Make a copy', h.id) + B('mt-fresh', 'Copy for next year', h.id, ' title="New numbers, this school year in the name, and questions your data says to replace swapped for similar ones"') + B('mt-ren', 'Rename', h.id) + (tmOn ? B('tm-share', 'Share with team', 'h:' + h.id) : '') + B('mt-arch', arch ? 'Unarchive' : 'Archive', h.id)}));
   const nArch = S.history.filter(h => h.config && h.archived).length;
   return `<div class="grid gap-3"><div class="flex gap-2 items-center flex-wrap"><button class="btn primary" data-act="mt-new">+ New test</button><input class="inp mt-q" type="search" placeholder="Search by title, unit or class" value="${esc(S.ui.mtq || '')}" aria-label="Search my tests" style="max-width:320px"></div>
@@ -31674,6 +31715,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'The same points everywhere', x:'A question is worth the same points in every class period’s copy of a test: points or box points you set on one period’s tab count for all of them. In Grading’s class table, a question column shows its points when every version agrees, and each cell shows its own points when versions order the questions differently. Rubric steps print scaled to the question’s points, and the Library shows each saved test’s points from its versions.'},
   {d:'2026-12-08', t:'Click a name to grade that paper', x:'In Grading, click a student’s name in the class table to open their paper box by box at the first question not finished. If their version isn’t set yet, it asks which version they took and saves it for the table.'},
   {d:'2026-12-07', t:'Faster grading box by box', x:'Grading → Grade papers box by box: type a student’s name, press Enter, and press the letter of the version they took (their period comes from the class list). Type the points each box earned, or press Enter for all of them; what each box lost shows beside it. Shift+1, Shift+2… takes off a common mistake. When a paper is done, its score and what each question lost stay on screen while you open the next one, so you can write them on the paper, and Fix a score opens it again. The box you’re on stays in one spot on the screen.'},
   {d:'2026-12-07', t:'A checklist for a new school year', x:'Settings → Courses and classes → New school year (or Lesson plans → Set up) lists everything to set up for next year in order: a backup, the school calendar, courses and periods, class days, class lists, seating charts, copying plans onto the new dates, closing the student site’s topics, tests and the syllabus. Each step opens its tool, and steps EZA Physics can check tick themselves. From July to September it shows on Home.'},
@@ -36931,7 +36973,7 @@ function buildRetakePackets(r, src, papers){
     const base = clone(p.g.cfg), numOf = new Map(miss.map(x => [x.id, x.num]));
     const cfg = retakeCfg(base, r, {selected:miss.map(x => x.id), seed:`${base.seed || 'R'}-R${S.ui.retakeN}-${i}`,
       sections:[newSection({id:'rt', title:miss.length === 1 ? `Retake of question ${miss[0].num}` : 'Retake of the questions you missed', instructions:r.req, types:[], count:0, shuffle:false})]});
-    miss.forEach(x => { const pq = cfg.ptsQ || {}; if (x.id !== x.sid && pq[x.id] == null && pq[x.sid] != null) cfg.ptsQ = Object.assign({}, pq, {[x.id]:pq[x.sid]}); }); // a period's tweak keeps the points its slot had on the test
+    miss.forEach(x => { const pq = cfg.ptsQ || {}; if (x.id !== x.sid && pq[x.id] == null && (pq[x.sid] != null || x.max > 0)) cfg.ptsQ = Object.assign({}, pq, {[x.id]:pq[x.sid] ?? x.max}); }); // a period's tweak keeps the points its slot had on the test
     const ver = generateAll(src.bank, cfg)[0]; if (!ver || !ver.count) return;
     ver.letter = 'R' + (out.length + 1); delete ver.code;
     ver.sections.forEach(s => { s.items.forEach(it => { if (numOf.has(it.id)) it.num = numOf.get(it.id); }); s.items.sort((a, b) => a.num - b.num); });
@@ -39085,8 +39127,7 @@ function perTabsHTML(){
 const perParts = q => q && q.type === 'numerical' ? (q.parts || []).length : 1;
 function perFit(orig, q){
   if (!orig || !q || orig.id === q.id) return {ok:true, diffs:[]};
-  const d = [], po = questionPoints(orig), pq = questionPoints(q);
-  if (po !== pq) d.push(`${pq} points, not ${po}`);
+  const d = []; // points can differ: on the test a period's tweak is worth what the question it stands in for is worth (ptsSet)
   if (perParts(orig) !== perParts(q)) d.push(`${perParts(q)} part${perParts(q) === 1 ? '' : 's'}, not ${perParts(orig)}`);
   if (heatLv(orig) !== heatLv(q)) d.push(`${LEVEL_LABEL[heatLv(q)].toLowerCase()}, not ${LEVEL_LABEL[heatLv(orig)].toLowerCase()}`);
   if (orig.type !== q.type) d.push(`${(TYPE_LABEL[q.type] || q.type).toLowerCase()}, not ${(TYPE_LABEL[orig.type] || orig.type).toLowerCase()}`);
@@ -39117,10 +39158,10 @@ async function perSwapDialog(shown){
   const P = perFind(S.config.period); if (!P) return;
   const src = selIdOf(shown), q0 = S.bank.find(x => x.id === src); if (!q0) return;
   const cur = perPins(S.config, P.p)[src] || '', list = perCands(src, P);
-  const fitTxt = f => f.ok ? '<span class="per-ok">Matches: same points, parts and heat</span>' : `<span class="per-warn">${esc(f.diffs.join(', '))}</span>`;
+  const fitTxt = f => f.ok ? '<span class="per-ok">Matches: same parts and heat</span>' : `<span class="per-warn">${esc(f.diffs.join(', '))}</span>`;
   const row = (id, title, sub, f, checked) => `<label class="per-opt"><input type="radio" name="per-q" value="${esc(id)}"${checked ? ' checked' : ''}><span><b>${esc(title || 'Untitled')}</b><span class="help block">${sub}</span>${f ? fitTxt(f) : ''}</span></label>`;
   const body = `<div class="grid gap-3"><p class="m-0">${esc(P.p)} (${esc(COURSES[P.k].name)}) gets this question in place of “${esc(q0.title)}”. The other periods keep theirs. Every period has its own numbers either way.</p>
-    <div class="per-list">${row('', q0.title, 'The test’s own question', null, !cur)}${list.map(({q, fit}) => { const u = perUsedBy(q.id, P); return row(q.id, q.title, `${questionPoints(q)} pts · ${perParts(q)} part${perParts(q) === 1 ? '' : 's'} · ${LEVEL_LABEL[heatLv(q)]}${u.length ? ` · ${esc(u.join(', '))} uses it too` : ''}`, fit, cur === q.id); }).join('')}</div>
+    <div class="per-list">${row('', q0.title, 'The test’s own question', null, !cur)}${list.map(({q, fit}) => { const u = perUsedBy(q.id, P); return row(q.id, q.title, `${fmtNum(questionPoints(q0))} pts on this test · ${perParts(q)} part${perParts(q) === 1 ? '' : 's'} · ${LEVEL_LABEL[heatLv(q)]}${u.length ? ` · ${esc(u.join(', '))} uses it too` : ''}`, fit, cur === q.id); }).join('')}</div>
     ${list.length ? '' : `<p class="help m-0">No other ${esc(q0.topic || 'General')} questions are free. Write one in the bank (try Make a practice twin), then come back.</p>`}</div>`;
   const r = await modal({title:`A different question for ${P.p}`, wide:true, body, onOpen:root => qpvAttach(root, $('.per-list', root), {first:cur || '', find:id => S.bank.find(x => x.id === (id || q0.id)), lead:(x, id) => !id ? 'The test’s own:' : ''}), actions:[{label:'Cancel', value:null}, {label:'Use it', kind:'primary', run:root => ({v:($('input[name="per-q"]:checked', root) || {}).value || ''})}]});
   if (!r) return;
@@ -40665,20 +40706,24 @@ function gcMainHTML(ro){
   if (S.config.period !== per) return `<div class="card card-b gc-start"><p>Opening ${esc(per)}…</p></div>`;
   const rows = gcRows(ro), letters = S.gen.map(v => v.letter), items0 = gradeItems(S.gen[0]);
   const sd = S.config.seed, done = rows.filter(x => x.hit && gradeItems(x.hit.v).every(it => bxDone(x.hit.st, it) || (x.hit.st.over || {})[it.num] != null)).length;
-  const scored = rows.filter(x => x.hit && gcAny(x.hit.st)).map(x => ({x, sc:studentScore(x.hit.v, x.hit.st, sd)})), tot = gTotal(S.gen[0], sd);
-  const avg = scored.length ? scored.reduce((a, o) => a + o.sc.pts, 0) / scored.length : 0;
+  const scored = rows.filter(x => x.hit && gcAny(x.hit.st)).map(x => ({x, sc:studentScore(x.hit.v, x.hit.st, sd)}));
+  // Versions can put questions in a different order, so a column's points (and the total) are shown only when every version agrees
+  const totals = [...new Set(S.gen.map(v => gTotal(v, sd)))], tot = totals.length === 1 ? totals[0] : null;
+  const colPts = items0.map((it, j) => { const p = [...new Set(S.gen.map(v => (gradeItems(v)[j] || {}).points))]; return p.length === 1 ? p[0] : null; });
+  const avg = scored.length ? scored.reduce((a, o) => a + o.sc.pts, 0) / scored.length : 0, avgPct = scored.length ? scored.reduce((a, o) => a + (o.sc.total ? o.sc.pts / o.sc.total : 0), 0) / scored.length * 100 : 0;
+  const avgTxt = tot != null ? `average ${fmtNum(Math.round(avg * 10) / 10)} of ${fmtNum(tot)} (${Math.round(avgPct)}%)` : `average ${Math.round(avgPct)}%`;
   let h = `<div class="card gc-head"><div class="gc-hl"><h2>${esc(ro.name)} <span>${esc(per)} · ${esc(S.config.title || '')}</span></h2>
-      <p class="help m-0">${rows.length} student${rows.length === 1 ? '' : 's'} · ${done} fully graded${scored.length ? ` · average ${fmtNum(Math.round(avg * 10) / 10)} of ${fmtNum(tot)} (${tot ? Math.round(avg / tot * 100) : 0}%)` : ''}</p></div>
+      <p class="help m-0">${rows.length} student${rows.length === 1 ? '' : 's'} · ${done} fully graded${scored.length ? ' · ' + avgTxt : ''}</p></div>
     <button class="btn primary gc-go" data-act="bx-open">Grade papers box by box</button></div>
     <p class="help gc-how"><b>1.</b> Set each student’s <b>Version</b> from the code on their paper (${esc(perSlug(per))}-C is Version C). <b>2.</b> Click a student’s name to grade their paper box by box, or a question to start at that question.</p>
-    <div class="card gc-wrap" tabindex="0" role="region" aria-label="Class scores"><table class="gtab gc-tab"><thead><tr><th class="gname">Student</th><th>Version</th>${items0.map(it => `<th title="${esc(it.title)}">${it.num}<div class="help" style="font-weight:500;white-space:nowrap">${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}</div></th>`).join('')}<th>Total / ${fmtNum(tot)}</th><th>%</th></tr></thead><tbody>`;
+    <div class="card gc-wrap" tabindex="0" role="region" aria-label="Class scores"><table class="gtab gc-tab"><thead><tr><th class="gname">Student</th><th>Version</th>${items0.map((it, j) => `<th title="${colPts[j] != null ? esc(it.title) : 'Its points depend on the version: each version orders the questions its own way'}">${it.num}<div class="help" style="font-weight:500;white-space:nowrap">${colPts[j] != null ? `${fmtNum(colPts[j])} pt${colPts[j] === 1 ? '' : 's'}` : 'by version'}</div></th>`).join('')}<th>${tot != null ? `Total / ${fmtNum(tot)}` : 'Total'}</th><th>%</th></tr></thead><tbody>`;
   h += rows.map(x => { const k = gcKey(x.name), v = x.hit && x.hit.v, sc = v ? studentScore(v, x.hit.st, sd) : null;
     return `<tr class="${v ? '' : 'gc-nover'}"><td class="gname"><button class="gc-nm" data-act="gc-name" data-name="${esc(x.name)}" title="Grade ${esc(x.name)}’s paper box by box">${esc(x.name)}</button>${x.extra ? ' <span class="help" title="Graded in this period but not on this class list">not on the list</span>' : ''}</td>
       <td><select class="inp gc-ver" data-gc-ver="${esc(k)}" data-name="${esc(x.name)}" aria-label="${esc(x.name)}’s version">${v ? '' : '<option value="" selected>Pick…</option>'}${letters.map(L => `<option value="${L}"${v && v.letter === L ? ' selected' : ''}>${L}</option>`).join('')}</select></td>
       ${gradeItems(v || S.gen[0]).map((it, j) => { const r = sc ? sc.per[j] : null, bd = v && bxDone(x.hit.st, it), rec = v && bxGet(x.hit.st, it), has = !!(rec && rec.s.some(z => z != null)) || (v && (x.hit.st.over || {})[it.num] != null) || (v && String((x.hit.st.resp || {})[it.num] ?? '').trim() !== ''), part = has && !bd;
-        return `<td><button class="gc-q${r ? ' s-' + r.state : ''}${bd ? ' is-done' : part ? ' is-part' : ''}" data-act="gc-q" data-name="${esc(x.name)}" data-n="${it.num}"${v ? '' : ' disabled'} title="${v ? `Grade question ${it.num} for ${esc(x.name)}` : 'Pick the version first'}">${r && has ? fmtNum(r.pts) : v ? 'Grade' : '–'}</button></td>`; }).join('')}
-      <td class="font-semibold">${sc && gcAny(x.hit.st) ? fmtNum(sc.pts) : ''}</td><td>${sc && sc.total && gcAny(x.hit.st) ? Math.round(sc.pts / sc.total * 100) + '%' : ''}</td></tr>`; }).join('') || `<tr><td colspan="${items0.length + 4}" class="help">${esc(ro.name)} has no students yet. Add them in Manage classes.</td></tr>`;
-  if (scored.length) h += `</tbody><tfoot><tr><td class="gname help">Class average</td><td></td>${items0.map((it, j) => { const L = scored.map(o => o.sc.per[j]).filter(r => r && r.state !== 'dropped'); const a = L.length ? L.reduce((s, r) => s + r.pts, 0) / L.length : 0; return `<td class="help">${L.length ? fmtNum(Math.round(a * 10) / 10) : ''}</td>`; }).join('')}<td class="help">${fmtNum(Math.round(avg * 10) / 10)}</td><td class="help">${tot ? Math.round(avg / tot * 100) + '%' : ''}</td></tr></tfoot>`;
+        return `<td><button class="gc-q${r ? ' s-' + r.state : ''}${bd ? ' is-done' : part ? ' is-part' : ''}" data-act="gc-q" data-name="${esc(x.name)}" data-n="${it.num}"${v ? '' : ' disabled'} title="${v ? `Grade question ${it.num} for ${esc(x.name)} (${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'})` : 'Pick the version first'}">${r && has ? fmtNum(r.pts) : v ? 'Grade' : '–'}${v && colPts[j] == null ? `<small class="gc-of"> / ${fmtNum(it.points)}</small>` : ''}</button></td>`; }).join('')}
+      <td class="font-semibold">${sc && gcAny(x.hit.st) ? fmtNum(sc.pts) + (tot == null ? `<small class="gc-of"> / ${fmtNum(sc.total)}</small>` : '') : ''}</td><td>${sc && sc.total && gcAny(x.hit.st) ? Math.round(sc.pts / sc.total * 100) + '%' : ''}</td></tr>`; }).join('') || `<tr><td colspan="${items0.length + 4}" class="help">${esc(ro.name)} has no students yet. Add them in Manage classes.</td></tr>`;
+  if (scored.length) h += `</tbody><tfoot><tr><td class="gname help">Class average</td><td></td>${items0.map((it, j) => { const L = scored.map(o => o.sc.per[j]).filter(r => r && r.state !== 'dropped'); const a = L.length ? L.reduce((s, r) => s + r.pts, 0) / L.length : 0; return `<td class="help">${L.length && colPts[j] != null ? fmtNum(Math.round(a * 10) / 10) : ''}</td>`; }).join('')}<td class="help">${tot != null ? fmtNum(Math.round(avg * 10) / 10) : ''}</td><td class="help">${Math.round(avgPct)}%</td></tr></tfoot>`;
   else h += `</tbody>`;
   h += `</table></div><p class="help gc-old">Typing multiple-choice answers or scanning bubble sheets? <button class="underline" data-act="gc-old">Use the version tables</button></p>`;
   return h;

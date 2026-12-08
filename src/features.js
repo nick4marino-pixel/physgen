@@ -119,7 +119,7 @@ function buildRetakePackets(r, src, papers){
     const base = clone(p.g.cfg), numOf = new Map(miss.map(x => [x.id, x.num]));
     const cfg = retakeCfg(base, r, {selected:miss.map(x => x.id), seed:`${base.seed || 'R'}-R${S.ui.retakeN}-${i}`,
       sections:[newSection({id:'rt', title:miss.length === 1 ? `Retake of question ${miss[0].num}` : 'Retake of the questions you missed', instructions:r.req, types:[], count:0, shuffle:false})]});
-    miss.forEach(x => { const pq = cfg.ptsQ || {}; if (x.id !== x.sid && pq[x.id] == null && pq[x.sid] != null) cfg.ptsQ = Object.assign({}, pq, {[x.id]:pq[x.sid]}); }); // a period's tweak keeps the points its slot had on the test
+    miss.forEach(x => { const pq = cfg.ptsQ || {}; if (x.id !== x.sid && pq[x.id] == null && (pq[x.sid] != null || x.max > 0)) cfg.ptsQ = Object.assign({}, pq, {[x.id]:pq[x.sid] ?? x.max}); }); // a period's tweak keeps the points its slot had on the test
     const ver = generateAll(src.bank, cfg)[0]; if (!ver || !ver.count) return;
     ver.letter = 'R' + (out.length + 1); delete ver.code;
     ver.sections.forEach(s => { s.items.forEach(it => { if (numOf.has(it.id)) it.num = numOf.get(it.id); }); s.items.sort((a, b) => a.num - b.num); });
