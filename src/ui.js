@@ -569,6 +569,7 @@ function editorCardsHTML(q, inline){
     ${F('Textbook chapter', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}</div>`)}
     <datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4, `placeholder="${esc(stemPH(q.type))}"`))}
+    ${varyLineHTML(q)}
     ${useHTML(q)}
     ${lvlHintHTML(q)}
     ${stemHelpHTML(q)}
@@ -742,6 +743,74 @@ function lvlHintHTML(q){
       ${F('Hint (shown to levels with hints turned on, like Regular homework)', T('hint', q.hint || '', 2), '')}
     </div></details>`;
 }
+/* ---------- Vary the numbers typed in a question ----------
+   A teacher writes "A runner speeds up from 3 m/s to 7 m/s in 4 s." The line under the stem offers "3 m/s · 7 m/s · 4 s".
+   One click turns each into a variable: a name from its unit (v, t, m, F, theta…), a range of about half to one and a half
+   times the number in round steps, the decimals as typed, and the unit. Plain rules, nothing guessed from the meaning. */
+const VARY_UNITS = [ // longest first so m/s² wins over m/s and m
+  ['kg·m/s', 'p'], ['kg*m/s', 'p'], ['m/s²', 'a'], ['m/s^2', 'a'], ['m/s2', 'a'], ['km/h', 'v'], ['m/s', 'v'], ['rad/s', 'w'], ['N·m', 'tau'], ['N/m', 'k'], ['N/C', 'E'], ['kg/m³', 'rho'], ['g/cm³', 'rho'],
+  ['m³', 'vol'], ['m²', 'A'], ['cm²', 'A'], ['°C', 'T'], ['kWh', 'E'], ['kJ', 'E'], ['kW', 'P'], ['kPa', 'P'], ['kHz', 'f'], ['kΩ', 'R'], ['mA', 'I'], ['µC', 'q'], ['μC', 'q'], ['nC', 'q'], ['mm', 'd'], ['cm', 'd'], ['km', 'd'],
+  ['kg', 'm'], ['Hz', 'f'], ['Pa', 'P'], ['Ω', 'R'], ['°', 'theta'], ['K', 'T'], ['N', 'F'], ['J', 'E'], ['W', 'P'], ['V', 'V'], ['A', 'I'], ['C', 'q'], ['L', 'vol'], ['g', 'm'], ['m', 'd'], ['s', 't']];
+const VARY_RX = (() => { const u = VARY_UNITS.map(x => x[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  // a number not inside {…} or a word, then a unit (not followed by more letters); or "= number" for a quantity with no unit (μ = 0.20)
+  return new RegExp(`(^|[\\s(=≈~:,–-])(−|-)?(\\d+(?:\\.\\d+)?)(?:\\s?(${u})(?![A-Za-zΑ-ω]))?`, 'g'); })();
+// The numbers in a stem that could vary: [{at, len, text, num, dec, unit, base}]
+function varyFind(stem){
+  const s = String(stem || ''), out = [], skip = [];
+  s.replace(/\{[^{}]*\}|<[^>]*>/g, (m, i) => { skip.push([i, i + m.length]); return m; });
+  let m; VARY_RX.lastIndex = 0;
+  while ((m = VARY_RX.exec(s))){
+    const at = m.index + m[1].length, txt = m[0].slice(m[1].length), unit = m[4] || '';
+    if (skip.some(([a, b]) => at >= a && at < b)) continue;
+    const eq = /=\s*$/.test(s.slice(Math.max(0, at - 3), at)) || /[=:]$/.test(m[1]);
+    if (!unit && !eq) continue; // a bare number ("Cart 2", "part 1") stays as written
+    const num = +m[3] * (m[2] ? -1 : 1); if (!num) continue;
+    out.push({at, len:txt.length, text:txt.trim(), num, dec:(m[3].split('.')[1] || '').length, unit, base:unit ? VARY_UNITS.find(x => x[0] === unit)[1] : (/(μ|mu)\s*[_k s]*=\s*$/i.test(s.slice(Math.max(0, at - 8), at)) ? 'mu' : 'x')});
+  }
+  return out;
+}
+// A round range around a typed number: about ½× to 1½×, in steps that keep the number's own precision
+function varyRange(n){
+  const x = Math.abs(n.num), deg = n.unit === '°';
+  let step = n.dec ? Math.pow(10, -n.dec) : x >= 100 ? Math.pow(10, Math.floor(Math.log10(x)) - 1) : 1;
+  if (deg && !n.dec && x >= 10) step = 5;
+  const r = v => Math.round(Math.round(v / step) * step * 1e6) / 1e6;
+  let lo = Math.max(step, r(x * 0.5)), hi = r(x * 1.5);
+  if (deg) hi = Math.min(hi, 85);
+  if (hi <= lo) hi = r(lo + step * 4);
+  return n.num < 0 ? {min:-hi, max:-lo, step} : {min:lo, max:hi, step};
+}
+// Turn the chosen numbers (indexes into varyFind) into variables in the stem
+function varyApply(q, which){
+  const found = varyFind(q.stem); if (!found.length) return [];
+  const pick = which == null ? found.map((_, i) => i) : [which];
+  const taken = new Set((q.vars || []).map(v => v.name).concat(usedNames(q)));
+  const count = {}; found.forEach(f => { count[f.base] = (count[f.base] || 0) + 1; });
+  const made = [];
+  pick.map(i => found[i]).forEach(f => { // name: v, or v1, v2… when the same kind of number appears more than once
+    let k = count[f.base] > 1 ? 1 : 0, name; do { name = k ? f.base + k : f.base; k++; } while (taken.has(name));
+    taken.add(name); f.name = name;
+    const g = varyRange(f); made.push(f);
+    q.vars.push({name, min:g.min, max:g.max, step:g.step, decimals:f.dec, unit:f.unit});
+  });
+  let s = String(q.stem); // replace from the end so earlier positions stay right
+  made.slice().sort((a, b) => b.at - a.at).forEach(f => { s = s.slice(0, f.at) + `{${f.name}}` + (f.unit ? (/\s/.test(f.text) ? ' ' : '') + f.unit : '') + s.slice(f.at + f.len); });
+  q.stem = s;
+  return made;
+}
+function varyLineHTML(q){
+  if (q.type !== 'numerical' && q.type !== 'true-false' && q.type !== 'multiple-choice' && q.type !== 'short-answer') return '<div id="vary-line" hidden></div>';
+  const f = varyFind(q.stem);
+  if (!f.length) return '<div id="vary-line" hidden></div>';
+  return `<div id="vary-line" class="vary-line"><span class="help">Change these numbers in each version:</span>${f.map((n, i) => `<button class="btn sm" data-act="vary-one" data-i="${i}" title="Make ${esc(n.text)} a number that changes">${esc(n.text)}</button>`).join('')}${f.length > 1 ? `<button class="btn sm" data-act="vary-all">All ${f.length}</button>` : ''}</div>`;
+}
+function varyRefresh(){ const q = curQ(), el = $('#vary-line'); if (q && el) el.outerHTML = varyLineHTML(q); }
+function varyDo(i){
+  const q = curQ(); if (!q) return; const made = varyApply(q, i); if (!made.length) return;
+  afterBankChange(true);
+  toast(made.length === 1 ? `${made[0].text} now changes in each version (${fmtNum(varyRange(made[0]).min)} to ${fmtNum(varyRange(made[0]).max)} ${made[0].unit}).` : `${made.length} numbers now change in each version. Their ranges are under Randomized variables.`, 'success');
+  const st = $('#editor [data-q="stem"]'); if (st) st.focus();
+}
 // Grey example text in an empty stem, by type
 function stemPH(type){
   return {numerical:'e.g. A runner speeds up from 3 m/s to 7 m/s in 4 s.', 'multiple-choice':'e.g. Which force keeps a car moving in a circle?', 'multi-select':'e.g. Which of these are vector quantities? Choose all that apply.', 'true-false':'e.g. A heavier object always falls faster.', 'fill-blank':'e.g. The unit of force is the [[newton]].', 'short-answer':'e.g. Explain why a passenger lurches forward when a bus stops.', ranking:'e.g. Rank the carts by momentum.', matching:'e.g. Match each quantity with its unit.', 'label-diagram':'e.g. Label the forces on the block.'}[type] || '';
@@ -770,6 +839,7 @@ function basicsInlineHTML(q, topics, partPts){
     ${topicFieldHTML(q)}
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>${apUnitLine(q)}<datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
     ${heatNoteHTML(q)}
+    ${varyLineHTML(q)}
     ${useHTML(q)}
     ${lvlHintHTML(q)}
     ${stemHelpHTML(q)}
@@ -1479,6 +1549,8 @@ const ACT = {
   'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); if (q.twistOf && typeof twGoneNote === 'function') twGoneNote([q.id], true); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
   'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
   'add-wordvar':() => listOp('vars', 'add', 0, n => ({name:'w' + (n + 1), kind:'word', words:'larger | smaller', follows:'', min:'', max:'', step:'', decimals:'', unit:''})),
+  'vary-one':b => varyDo(+b.dataset.i),
+  'vary-all':() => varyDo(null),
   'add-missing':() => { const q = curQ(); if (!q) return; const miss = missingVars(q); miss.forEach(n => q.vars.push({name:n, min:1, max:10, step:1, decimals:'', unit:''})); afterBankChange(true); toast(`Added ${miss.join(', ')}. Set their ranges.`); },
   'del-var':b => listOp('vars', 'del', +b.dataset.i),
   'add-part':() => listOp('parts', 'add', 0, n => ({label:String.fromCharCode(97 + n), prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''})),
@@ -1695,6 +1767,7 @@ document.addEventListener('input', e => {
     boxKindSync(q, el.dataset.q, el.value);
     setPath(q, el.dataset.q, readVal(el));
     if (el.dataset.q === 'title') delete q.autoTitle;
+    if (el.dataset.q === 'stem'){ clearTimeout(S.vyT); S.vyT = setTimeout(varyRefresh, 250); }
     if (el.dataset.q === 'stem' && q.autoTitle){ q.title = stemTitle(q.stem); const ti = $('#ed-title'); if (ti && ti !== el) ti.value = q.title; }
     if (/\.inches$/.test(el.dataset.q)) blankNoteSync(el);
     if (el.dataset.q === 'type' || /^parts\.\d+\.kind$/.test(el.dataset.q)) ensureTypeFields(q);
