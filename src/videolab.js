@@ -43,7 +43,7 @@ function vlOpen(o){
     <div class="vl-body"><section class="vl-left" aria-label="Video">
       <nav class="vl-steps" id="vl-steps" aria-label="Setup steps"></nav>
       <div class="vl-stage" id="vl-stage"><div class="vl-view" id="vl-view"><video id="vl-v" playsinline muted preload="auto"></video><canvas id="vl-gl" hidden></canvas><svg id="vl-o" class="vl-ov" aria-hidden="true"></svg></div>
-        <div class="vl-zm" id="vl-zm" hidden><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="out" aria-label="Zoom out of the video" title="Zoom out (−)">−</button><span id="vl-zp">100%</span><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="in" aria-label="Zoom into the video" title="Zoom in on the object (+). Pinch or Ctrl+scroll zooms where you point; scroll moves around.">+</button><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="fit" id="vl-zfit" aria-label="Fill the screen with the video" title="Fill the screen with the video">⤢</button></div>
+        <div class="vl-zm" id="vl-zm" hidden><button type="button" class="vl-b vl-vecb" data-vl="vec" id="vl-vecb" aria-haspopup="true" aria-expanded="false" hidden title="Show velocity and acceleration as arrows on the video">→ Arrows</button><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="out" aria-label="Zoom out of the video" title="Zoom out (−)">−</button><span id="vl-zp">100%</span><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="in" aria-label="Zoom into the video" title="Zoom in on the object (+). Pinch or Ctrl+scroll zooms where you point; scroll moves around.">+</button><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="fit" id="vl-zfit" aria-label="Fill the screen with the video" title="Fill the screen with the video">⤢</button></div>
         <canvas id="vl-loupe" class="vl-loupe" hidden></canvas><div class="vl-hint" id="vl-hint" hidden></div>
         <div class="vl-empty" id="vl-empty"><b>Open a video of something moving</b><span>Film with the phone held still and square to the motion, with a meter stick in the same plane as the motion. The video stays on this device.</span>
           <div class="vl-eb"><label class="vl-b vl-pri vl-lg">Open a video…<input type="file" accept="video/*,.mov,.mp4,.m4v,.webm" class="vl-in2" hidden></label><button type="button" class="vl-b vl-lg" data-vl="sample">Try a sample video</button></div><small>Or drop a video file here.</small>${VL.sets.length ? `<div class="vlq-es"><span>Your teacher’s labs, with questions:</span><div class="vl-eb">${VL.sets.map((s, i) => `<button type="button" class="vl-b" data-vl="q-use" data-i="${i}">${esc(s.t)}</button>`).join('')}</div></div>` : ''}</div></div>
@@ -624,12 +624,53 @@ function vlPaint(){
     g += Q.map((q, i) => { const now = fr[i] === VL.f, un = T.pts[fr[i]][2] != null && T.pts[fr[i]][2] < VL_SURE; return `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${(now ? 6 : un ? 4.6 : 3.6) * s}" fill="${now ? 'none' : T.color}" stroke="${now ? T.color : un ? '#f76707' : '#fff'}" stroke-width="${(now ? 2.6 : un ? 2.2 : 1) * s}"/>`; }).join('');
     if (cur && VL.hovMk != null && T.pts[VL.hovMk]){ const q = P(T.pts[VL.hovMk]); g += `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${11 * s}" fill="${T.color}" fill-opacity=".18" stroke="#fff" stroke-width="${2 * s}"/><circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${5 * s}" fill="${T.color}" stroke="#fff" stroke-width="${1.6 * s}"/>`; }
     if (cur && VL.mode === 'track' && T.pts[VL.f]){ const q = P(T.pts[VL.f]); g += `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${VL.rad}" fill="none" stroke="${T.color}" stroke-dasharray="${4 * s} ${3 * s}" stroke-width="${1.2 * s}" opacity=".8"/>`; } });
+  g += vlVecSVG(s); const vb = vlQ('#vl-vecb'); if (vb){ vb.hidden = vlCount() < 3; vb.classList.toggle('on', !!VL.vec); }
   o.innerHTML = g;
   // the hint over the video
   // the label over the video: only in-the-moment messages; the guide above the video carries the steps
   const hint = vlQ('#vl-hint'), msg = !VL.W ? '' : VL.busy ? 'Following the object… press Stop or Esc to stop.' : VL.hovMk != null && VL.tracks[VL.cur].pts[VL.hovMk] ? (VL.aim && VL.aim.drag ? `Moving the mark at frame ${VL.hovMk + 1}` : `Frame ${VL.hovMk + 1} · drag to move · right-click to remove`) : VL.mode === 'scale' && VL.tmp.length ? 'Now click the other end.' : VL.mode === 'track' && !vlCount() && !VL.doneMark ? 'Click the object' : '';
   hint.hidden = !msg; hint.textContent = msg || '';
   vlSteps(); vlEditBar(); vlTicks();
+}
+// Arrows on the video (as in Tracker and Vernier Video Analysis): velocity and acceleration drawn from the object, one fixed
+// scale for the whole video so a longer arrow always means a bigger value, with a key showing what a round value looks like.
+// VL.vec: '' off, 'v' velocity, 'va' velocity and acceleration. VL.vecAll: on every mark, not only the frame shown.
+// v is the graphs' own velocity at that mark; a is the curve fit through the marks within about 0.1 s each side (same piece of
+// the motion only, so never across a bounce), because a from differences of differences jumps around too much to draw.
+function vlVecData(){
+  const key = [VL.hist.length, VL.redo.length, vlCount(), JSON.stringify(VL.scale), VL.axes.ang, JSON.stringify(VL.axes.o), VL.smooth, VL.fps, VL.every].join('|');
+  if (VL.vecC && VL.vecC.key === key) return VL.vecC;
+  const D = vlData().map(d => { const n = d.t.length, ax = d.t.map(() => NaN), ay = ax.slice(), dt = n > 1 ? (d.t[n - 1] - d.t[0]) / (n - 1) : 1, h = Math.max(2, Math.round(0.1 / Math.max(dt, 1e-6)));
+    for (let i = 0; i < n; i++){ const X = [], Px = [], Py = []; for (let j = Math.max(0, i - h); j <= Math.min(n - 1, i + h); j++) if (d.pc[j] === d.pc[i]){ X.push(d.t[j] - d.t[i]); Px.push(d.x[j]); Py.push(d.y[j]); }
+      if (X.length < 5) continue; const Fx = vgFit(X, Px, 'quad'), Fy = vgFit(X, Py, 'quad'); if (Fx && Fy){ ax[i] = 2 * Fx.c[0]; ay[i] = 2 * Fy.c[0]; } }
+    return {d, ax, ay}; });
+  // one scale per quantity: the 90th-percentile size becomes about a fifth of the picture (a rare bad value can't shrink every arrow)
+  const big = A => { const m = A.filter(isFinite).sort((a, b) => a - b); return m.length ? m[Math.min(m.length - 1, Math.floor(m.length * 0.9))] : 0; };
+  const vs = [], as = []; D.forEach(({d, ax, ay}) => d.t.forEach((_, i) => { const v = Math.hypot(d.vx[i], d.vy[i]), a = Math.hypot(ax[i], ay[i]); if (isFinite(v)) vs.push(v); if (isFinite(a)) as.push(a); }));
+  const L = 0.2 * Math.min(VL.W || 1, VL.H || 1), vb = big(vs), ab = big(as);
+  VL.vecC = {key, D, kv:vb > 0 ? L / vb : 0, ka:ab > 0 ? L / ab : 0, vb, ab}; // k: video pixels per unit (m/s or m/s²)
+  return VL.vecC;
+}
+// a round number (1, 2 or 5 × a power of ten) close to half of x, for the arrow key
+const vlRound = x => { if (!(x > 0)) return 0; const e = Math.pow(10, Math.floor(Math.log10(x / 2))), f = x / 2 / e; return (f < 1.5 ? 1 : f < 3.5 ? 2 : 5) * e; };
+function vlVecSVG(s){
+  if (!VL.vec || !VL.W || vlCount() < 3) return ''; const C = vlVecData(), f2 = v => v.toFixed(1), c = Math.cos(VL.axes.ang), sn = Math.sin(VL.axes.ang), u = vlU();
+  // a world vector (x right, y up, along the tilted axes) as a video-picture vector (y down)
+  const pic = (X, Y, k) => [(X * c - Y * sn) * k, -(X * sn + Y * c) * k];
+  const arrow = (p, d, col, w, lab) => { const L = Math.hypot(d[0], d[1]); if (!(L > 2 * s)) return ''; const ux = d[0] / L, uy = d[1] / L, hs = Math.min(L * 0.45, (w > 2 ? 11 : 8) * s), e = [p[0] + d[0], p[1] + d[1]], b = [e[0] - ux * hs, e[1] - uy * hs];
+    return `<line x1="${f2(p[0])}" y1="${f2(p[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" stroke="#000" stroke-opacity=".55" stroke-width="${(w + 2.4) * s}" stroke-linecap="round"/><line x1="${f2(p[0])}" y1="${f2(p[1])}" x2="${f2(b[0])}" y2="${f2(b[1])}" stroke="${col}" stroke-width="${w * s}" stroke-linecap="round"/>`
+      + `<path d="M${f2(e[0])} ${f2(e[1])}L${f2(b[0] - uy * hs * 0.55)} ${f2(b[1] + ux * hs * 0.55)}L${f2(b[0] + uy * hs * 0.55)} ${f2(b[1] - ux * hs * 0.55)}Z" fill="${col}" stroke="#000" stroke-opacity=".55" stroke-width="${1.2 * s}"/>`
+      + (lab ? `<text x="${f2(e[0] + ux * 10 * s)}" y="${f2(e[1] + uy * 10 * s + 5 * s)}" font-size="${14 * s}" text-anchor="${ux > 0.35 ? 'start' : ux < -0.35 ? 'end' : 'middle'}" fill="${col}" stroke="#000" stroke-width="${3 * s}" paint-order="stroke" font-weight="700">${lab}</text>` : ''); };
+  const VC = '#3bc9db', AC = '#f783ac'; let g = '';
+  C.D.forEach(({d, ax, ay}) => d.fr.forEach((f, i) => { const now = f === VL.f; if (!now && !(VL.vecAll && i % Math.max(1, Math.ceil(d.fr.length / 14)) === 0)) return; /* every mark: about 14 per object, so they don't pile up */ const p = vlDisp(d.T.pts[f]), w = now ? 3 : 1.8;
+    if (VL.vec === 'va' && isFinite(ax[i]) && C.ka) g += arrow(p, pic(ax[i], ay[i], C.ka), AC, w, now ? `a = ${vgSig(Math.hypot(ax[i], ay[i]), 2)} ${u}/s²` : '');
+    if (isFinite(d.vx[i]) && C.kv) g += arrow(p, pic(d.vx[i], d.vy[i], C.kv), VC, w, now ? `v = ${vgSig(Math.hypot(d.vx[i], d.vy[i]), 2)} ${u}/s` : ''); }));
+  // the key, bottom left: what a round value's arrow looks like at this scale
+  const keyRow = (k, val, unit, col, row) => { if (!(k > 0 && val > 0)) return ''; const x = 12 * s, y = (VL.H || 1) - (14 + row * 22) * s, L = val * k;
+    return arrow([x, y], [L, 0], col, 2.4, '') + `<text x="${f2(x + L + 8 * s)}" y="${f2(y + 5 * s)}" font-size="${13 * s}" fill="#fff" stroke="#000" stroke-width="${3 * s}" paint-order="stroke" font-weight="600">${vgSig(val, 2)} ${unit}</text>`; };
+  const vr = vlRound(C.vb), ar = vlRound(C.ab);
+  g += keyRow(C.kv, vr, u + '/s', VC, VL.vec === 'va' ? 1 : 0) + (VL.vec === 'va' ? keyRow(C.ka, ar, u + '/s²', AC, 0) : '');
+  return `<g class="vl-vec" pointer-events="none">${g}</g>`;
 }
 function vlLenTxt(){ const s = VL.scale; if (!s) return ''; return s.uu === 0.01 ? `${vgSig(s.uv)} cm` : `${vgSig(s.uv)} m`; }
 // the guide above the video: three steps (scale, mark, graphs), one instruction and the one or two buttons that step needs.
@@ -1033,6 +1074,9 @@ async function vlAct(e){
       (v, btn, pop) => { if (v[0] === 'e'){ VL.every = +v.slice(1); vlCtl(); return false; } const r = v === 'in' ? +pop.querySelector('#vl-fpsin').value : +v; if (!(r > 0)) return true; vlSnap(); VL.fps = r; vlCtl(); vlRes(); return false; })
   else if (a === 'tool'){ VL.graphs.forEach(g => { g.tool = b.dataset.k; g.hov = null; }); vlGraphs(); }
   else if (a === 'mod-reset'){ VL.model[b.dataset.k] = vlModelStart(b.dataset.k, vlData()); vlGraphs(); }
+  else if (a === 'vec'){ const it = (k, t) => `<button type="button" role="menuitemradio" data-p="${k}" aria-checked="${(VL.vec || '') === k}">${(VL.vec || '') === k ? '✓ ' : ''}${t}</button>`;
+    vlPop(b, `<div class="vl-menu" role="menu"><p class="vl-sm">Arrows on the video</p>${it('', 'No arrows')}${it('v', 'Velocity')}${it('va', 'Velocity and acceleration')}<hr><button type="button" role="menuitemcheckbox" data-p="all" aria-checked="${!!VL.vecAll}">${VL.vecAll ? '✓ ' : ''}Along the whole path</button><p class="vl-sm">One scale for the whole video: a longer arrow means a bigger value. The key in the corner shows the scale.</p></div>`,
+      k => { if (k === 'all') VL.vecAll = !VL.vecAll; else VL.vec = k; vlPaint(); return false; }); }
   else if (a === 'strobe') vlStrobeShow();
   else if (a === 'report') vlReport();
   else if (a === 'fitt'){ VL.graphs.forEach(g => { g.fitType = b.dataset.k; }); vlGraphs(); }
@@ -1153,6 +1197,7 @@ html.dk #vl .vl-coach.vl-cwarn{background:#3a2410;color:#ffd8a8;border-color:#7a
 .vl-stage.drop{box-shadow:0 0 0 3px var(--brand,#1f4fd8) inset}
 .vl-view{position:absolute;inset:0;transform-origin:0 0}.vl-stage video,.vl-stage #vl-gl,.vl-ov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .vl-zm{position:absolute;right:10px;top:10px;transition:opacity .15s;display:flex;align-items:center;gap:4px;background:rgba(10,12,18,.72);border-radius:999px;padding:3px;color:#fff;font-size:12px;z-index:3}.vl-zm[hidden]{display:none}
+.vl-zm .vl-b.vl-vecb{width:auto;padding:0 10px;margin-right:2px}.vl-zm .vl-vecb[hidden]{display:none}.vl-zm .vl-b.vl-vecb.on{background:rgba(255,255,255,.22)}
 .vl-zm .vl-b{background:transparent;border-color:transparent;color:#fff;width:30px;min-height:30px}.vl-zm .vl-b:hover{background:rgba(255,255,255,.16)}#vl-zp{min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}
 #vl[data-tall="1"][data-view="split"] .vl-body{grid-template-columns:minmax(560px,44%) minmax(0,1fr)}.vl-ov{pointer-events:none;overflow:visible}
 .vl-loupe{position:absolute;left:0;top:0;will-change:transform;border-radius:50%;box-shadow:0 0 0 2px #fff,0 6px 20px rgba(0,0,0,.45);pointer-events:none;z-index:2}
