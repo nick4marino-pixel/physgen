@@ -914,6 +914,17 @@ html.bx-on{overflow:hidden}
 #bx-root .bx-dock .bx-edit{border-style:dashed;color:var(--muted)}
 #bx-root .bx-qf{display:flex;align-items:center;gap:10px;margin-top:16px}
 #bx-root .bx-keys{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;padding:8px 18px;border-top:1px solid var(--line);background:var(--panel);font-size:12.5px;color:var(--muted)}
+/* Short laptop screens (a MacBook browser window is often about 650 px tall): the mistakes strip stays one line that scrolls sideways,
+   and the bars around the paper get thinner, so two or three boxes show at once instead of one and a half */
+@media (max-height:760px) and (min-width:900px){
+  #bx-root .bx-top{padding:6px 18px}
+  #bx-root .bx-pick{padding:6px 18px 8px}
+  #bx-root .bx-pick #bx-name{min-height:34px}
+  #bx-root .bx-dock{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;min-height:0;padding:6px 20px 7px;margin-top:8px}
+  #bx-root .bx-dock>*{flex:0 0 auto}
+  #bx-root .bx-body{scroll-padding:8px 0 56px}
+  #bx-root .bx-keys{padding:4px 18px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;font-size:12px}
+}
 #bx-root :is(button,input,select):focus-visible{outline:3px solid color-mix(in srgb,var(--brand) 55%,transparent);outline-offset:1px}
 html.dk #bx-root .bx-top,html.dk #bx-root .bx-pick,html.dk #bx-root .bx-q,html.dk #bx-root .bx-keys,html.dk #bx-root .bx-empty,html.dk #bx-root .bx-qs button,html.dk #bx-root .bx-bb button,html.dk #bx-root .bx-dock button,html.dk #bx-root .bx-dock,html.dk #bx-root .bx-done,html.dk #bx-root .bx-qh{background:#1c1c1e}
 html.dk #bx-root .bx{background:#000}
