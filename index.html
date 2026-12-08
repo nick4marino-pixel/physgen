@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-XmJjkQan8TowVZIV/rWka01LCqF1n1tUytePX8hcjYc=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-ZQ8OXDVQE2IWyvMuOLXLIIGjQ1qI/Y3Db7mplkh/BaM=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -40350,7 +40350,8 @@ function perTweakMsg(r, all){
 }
 // Where a period falls in the day (Courses I teach lists the periods in bell order)
 function perBell(p){ const order = ppPers(S.meta && S.meta.periods), x = String(p).replace(/^Period\s+/i, ''), i = order.indexOf(x); return i >= 0 ? i : (parseFloat(x) || 99); }
-// Checks before printing: points, standards, scenarios and numbers, course by course
+// Checks before printing: points, standards, scenarios and numbers, course by course.
+// Same numbers only counts questions that have numbers: a matching or word question with none reads the same in every period by design.
 function perCheck(B){
   B = B || perBuild(); const skip = perSkipSet(); B = Object.assign({}, B, {Ps:B.Ps.filter(P => !skip.has(P.p))}); const out = [], mode = S.config.perMode || '';
   const qOf = id => S.bank.find(q => q.id === id) || {};
@@ -40368,7 +40369,7 @@ function perCheck(B){
     if (Ps.length < 2) return;
     let shared = 0, sameNums = 0; const pairs = [];
     for (let i = 0; i < Ps.length; i++) for (let j = i + 1; j < Ps.length; j++){ let n = 0, tot = 0; B.ids.forEach(sid => { const x = B.cols[Ps[i].p].get(sid), y = B.cols[Ps[j].p].get(sid); if (x || y) tot++;
-      if (x && y && x.id === y.id){ shared++; n++; if ((x.stemHtml || '') === (y.stemHtml || '') && JSON.stringify((x.parts || []).map(p => p.plain)) === JSON.stringify((y.parts || []).map(p => p.plain))) sameNums++; } }); if (n) pairs.push(`${Ps[i].p} and ${Ps[j].p} share ${n} of ${tot} question${tot === 1 ? '' : 's'}`); }
+      if (x && y && x.id === y.id){ shared++; n++; if ((qOf(x.id).vars || []).length && (x.stemHtml || '') === (y.stemHtml || '') && JSON.stringify((x.parts || []).map(p => p.plain)) === JSON.stringify((y.parts || []).map(p => p.plain))) sameNums++; } }); if (n) pairs.push(`${Ps[i].p} and ${Ps[j].p} share ${n} of ${tot} question${tot === 1 ? '' : 's'}`); }
     if (sameNums) out.push({ok:false, t:`${name}: ${sameNums} question${sameNums === 1 ? ' has' : 's have'} the same numbers in two periods. Pick Other picks or change the test’s seed.`});
     else if (!shared) out.push({ok:true, t:mode === 'tweak' ? `${name}: every period has its own tweaks and numbers` : `${name}: every period has its own scenarios and numbers`});
     else if (mode === 'nums') out.push({ok:true, t:`${name}: same questions in every period, each with its own numbers (your choice)`});

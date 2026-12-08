@@ -694,7 +694,8 @@ function perTweakMsg(r, all){
 }
 // Where a period falls in the day (Courses I teach lists the periods in bell order)
 function perBell(p){ const order = ppPers(S.meta && S.meta.periods), x = String(p).replace(/^Period\s+/i, ''), i = order.indexOf(x); return i >= 0 ? i : (parseFloat(x) || 99); }
-// Checks before printing: points, standards, scenarios and numbers, course by course
+// Checks before printing: points, standards, scenarios and numbers, course by course.
+// Same numbers only counts questions that have numbers: a matching or word question with none reads the same in every period by design.
 function perCheck(B){
   B = B || perBuild(); const skip = perSkipSet(); B = Object.assign({}, B, {Ps:B.Ps.filter(P => !skip.has(P.p))}); const out = [], mode = S.config.perMode || '';
   const qOf = id => S.bank.find(q => q.id === id) || {};
@@ -712,7 +713,7 @@ function perCheck(B){
     if (Ps.length < 2) return;
     let shared = 0, sameNums = 0; const pairs = [];
     for (let i = 0; i < Ps.length; i++) for (let j = i + 1; j < Ps.length; j++){ let n = 0, tot = 0; B.ids.forEach(sid => { const x = B.cols[Ps[i].p].get(sid), y = B.cols[Ps[j].p].get(sid); if (x || y) tot++;
-      if (x && y && x.id === y.id){ shared++; n++; if ((x.stemHtml || '') === (y.stemHtml || '') && JSON.stringify((x.parts || []).map(p => p.plain)) === JSON.stringify((y.parts || []).map(p => p.plain))) sameNums++; } }); if (n) pairs.push(`${Ps[i].p} and ${Ps[j].p} share ${n} of ${tot} question${tot === 1 ? '' : 's'}`); }
+      if (x && y && x.id === y.id){ shared++; n++; if ((qOf(x.id).vars || []).length && (x.stemHtml || '') === (y.stemHtml || '') && JSON.stringify((x.parts || []).map(p => p.plain)) === JSON.stringify((y.parts || []).map(p => p.plain))) sameNums++; } }); if (n) pairs.push(`${Ps[i].p} and ${Ps[j].p} share ${n} of ${tot} question${tot === 1 ? '' : 's'}`); }
     if (sameNums) out.push({ok:false, t:`${name}: ${sameNums} question${sameNums === 1 ? ' has' : 's have'} the same numbers in two periods. Pick Other picks or change the test’s seed.`});
     else if (!shared) out.push({ok:true, t:mode === 'tweak' ? `${name}: every period has its own tweaks and numbers` : `${name}: every period has its own scenarios and numbers`});
     else if (mode === 'nums') out.push({ok:true, t:`${name}: same questions in every period, each with its own numbers (your choice)`});
