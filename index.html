@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-LD38hS5FSlPsv+BRukEU6C6uDxAf+rSlVJhoJmWPGaA=' 'sha256-+2G9Hj12r04v1AWjTQGauW+DA5rvOGltN2lTTRFOQP4=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-LD38hS5FSlPsv+BRukEU6C6uDxAf+rSlVJhoJmWPGaA=' 'sha256-cznF0yc62hiDcBbh5Obcts5MSifmH5Y0/RbPiOvVq7Y=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -1130,7 +1130,7 @@ body.simple .adv{display:none !important}
 .menu-pop{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:35;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(15,23,42,.14);padding:4px;display:grid;gap:2px;min-width:250px}
 .menu-pop button{display:grid;gap:1px;text-align:left;border:0;background:transparent;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:14px;color:inherit}
 .menu-pop button:hover,.menu-pop button:focus-visible{background:var(--soft)}
-.cmd-list{max-height:min(60vh,520px);overflow:auto;margin-top:8px;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:4px}
+.cmd-list{max-height:min(60vh,calc(100vh - 300px),520px);overflow:auto;margin-top:8px;border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:4px}
 .cmd-h{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#64748b;padding:8px 10px 2px;font-weight:700}
 .cmd-i{display:flex;flex-direction:column;gap:1px;padding:7px 10px;border-radius:8px;cursor:pointer}
 .cmd-i[aria-selected="true"],.cmd-i:hover{background:var(--soft,#eef2ff)}
@@ -4522,7 +4522,11 @@ button.dg-pick:hover .dg-thumb{border-color:#c7cbd4}
 .mt-b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .mt-more summary{min-width:32px;justify-content:center;font-weight:700;letter-spacing:.05em}
 </style>
-<style id="page-style">@page{size:letter portrait;margin:.6in}</style>
+<style id="page-style">@page{size:letter portrait;margin:.6in}select{text-overflow:ellipsis}
+#grade-side .g-checks{border:1px solid rgba(0,0,0,.1);border-radius:10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+#grade-side .g-checks>summary{padding:6px 12px}
+.dk #grade-side .g-checks{border-color:rgba(255,255,255,.1);background:#2c2c2e}
+</style>
 <script>(function(){try{if(location.origin==="https://nick4marino-pixel.github.io"&&!location.hash&&!/[?&]stay\b/.test(location.search)&&localStorage.getItem("pg-moved-to"))location.replace("https://website.eza-physics.workers.dev/physgen/"+location.search)}catch(e){}})();</script>
 <script>(function(){var t='auto';try{t=localStorage.getItem('pg-theme')||'auto'}catch(e){}var m=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;function a(){document.documentElement.classList.toggle('dk',!/^#(practice|race|class)=/.test(location.hash)&&(t==='dark'||(t==='auto'&&!!m&&m.matches)))}a();if(m&&m.addEventListener)m.addEventListener('change',a);window.__theme=function(x){if(x){t=x;try{localStorage.setItem('pg-theme',x)}catch(e){}a()}return t};if(!window.__noGate&&!/^#(practice|race|class)=/.test(location.hash)&&!/(^|\.)(claude\.ai|claude\.site|claudeusercontent\.com)$/.test(location.hostname))document.documentElement.classList.add('gate-on')})()</script>
 </head>
@@ -4568,7 +4572,7 @@ button.dg-pick:hover .dg-thumb{border-color:#c7cbd4}
   <aside class="lg:w-[320px] lg:flex-none lg:border-r border-b lg:border-b-0 bg-white flex flex-col" style="border-color:var(--line)">
     <div class="p-3 flex flex-col gap-2 border-b" style="border-color:var(--line)">
       <div class="flex gap-2"><button class="btn primary sm flex-1" data-act="add-q">+ Add question</button>
-        <details class="menu"><summary class="btn sm" aria-haspopup="menu">More <span aria-hidden="true">▾</span></summary><div class="menu-pop" role="menu" style="right:0;left:auto">
+        <details class="menu"><summary class="btn sm" aria-haspopup="menu">More <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu" style="right:0;left:auto">
           <div class="menu-h">Add questions</div>
           <button role="menuitem" data-act="ap-new"><b>New AP-style question…</b><span class="help">Free response with a point rubric, or A to D choice</span></button>
           <button role="menuitem" data-act="add-graph-q"><b>New graphing question</b><span class="help">A lab data table, graph paper and a best-fit key</span></button>
@@ -15436,7 +15440,7 @@ function basicsInlineHTML(q, topics, partPts){
   </div></div>`;
 }
 /* Jump bar at the top of the editor: one chip per card, plus previous / next question */
-const JUMP_SHORT = {'Edit question':'Basics', 'Image or diagram':'Picture', 'Randomized variables':'Variables', 'Answer parts':'Parts', 'Worked rubric steps':'Rubric', 'Work space':'Work space', 'Items to rank':'Items', 'Lab data and graph':'Lab data'};
+const JUMP_SHORT = {'Edit question':'Basics', 'Image or diagram':'Picture', 'Randomized variables':'Variables', 'Answer parts':'Parts', 'Worked rubric steps':'Rubric', 'Work space':'Work space', 'Items to rank':'Items', 'Lab data and graph':'Lab data', 'Answer key in each box':'Key', 'Videos and concept notes':'Videos', 'Short answer':'Answer'};
 function addEditorJump(ed){
   const cards = $$(':scope > .card', ed); if (cards.length < 2) return;
   const chips = cards.map((c, i) => { const hd = $('.card-h > span', c); let t = hd ? hd.textContent.trim() : 'Section'; t = JUMP_SHORT[t] || t.replace(/\s*\(.*$/, ''); c.id = c.id || `ed-card-${i}`; return `<button type="button" data-jump="${c.id}">${esc(t)}</button>`; }).join('');
@@ -15464,7 +15468,7 @@ function renderSample(){
   if (inst.errors.length) h += `<div class="err-box"><b>Fix before generating:</b><ul class="m-0 pl-5">${inst.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
   else h += `<div class="ok-line flex items-center gap-2 flex-wrap"><span><span aria-hidden="true">✓</span> Formulas check out for this roll</span>${(q.vars || []).some(v => v && v.name) ? `<button class="btn sm ml-auto" data-act="range-test" title="Try every variable at its smallest and largest value">Test the ranges</button>` : ''}</div>`;
   if (inst.warnings.length) h += `<div class="warn-box"><ul class="m-0 pl-5">${inst.warnings.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
-  if (inst.vars.length) h += `<div class="flex flex-wrap gap-1">${inst.vars.map(v => `<span class="chip mono">${esc(v.name)} = ${v.word !== undefined ? `“${esc(v.word)}”` : fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}</span>`).join('')}</div>`;
+  if (inst.vars.length) h += `<div class="flex flex-wrap gap-1">${inst.vars.map(v => `<span class="chip mono">${esc(v.name)} = ${v.word !== undefined ? `“${esc(v.word)}”` : fmtNum(v.value, v.d)}${v.unit ? (v.unit === '°' ? '' : ' ') + esc(v.unit) : ''}</span>`).join('')}</div>`;
   const cfg = Object.assign({}, S.config, {vis:{qPoints:true, totalPoints:true, version:true}});
   const style = `--pf:${FONTS[S.config.preview.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[S.config.preview.accent] || ACCENTS.cobalt}`;
   if (S.ui.sampleView === 'steps'){ let sw = ''; try { sw = pgWorkedHTML(inst, q.topic, {print:true}); } catch {} h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'exam')}</div><div class="sx-lab mt-2">Step-by-step solution (what students see in practice)</div><div class="paper mini sx-sol" style="${style}">${sw || `<p>${keyAnswer(inst)}</p>`}</div>`; }
@@ -17903,7 +17907,7 @@ function renderLibSide(){
   $('#lib-side').innerHTML = `<button class="btn" data-act="hist-record"${S.history.length ? '' : ' hidden'}>Save the current test</button>
     <input class="inp" type="search" placeholder="Search tests" data-u="libq" value="${esc(S.ui.libq || '')}" aria-label="Search tests">
     <div class="grid grid-cols-2 gap-2"><select class="inp" data-u="libclass" aria-label="Filter by class"><option value="">All classes</option>${classes.map(c => `<option${c === cls ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><select class="inp" data-u="libSort" aria-label="Sort"><option value="date">Newest first</option><option value="title"${S.ui.libSort === 'title' ? ' selected' : ''}>By title</option></select></div>
-    <div class="help px-1">${L.length} of ${fams.length} test${fams.length === 1 ? '' : 's'}</div>
+    <div class="help px-1">${!fams.length ? "No saved tests yet" : L.length === fams.length ? `${fams.length} test${fams.length === 1 ? "" : "s"}` : `${L.length} of ${fams.length} test${fams.length === 1 ? "" : "s"}`}</div>
     ${L.map(G => { const one = G.es.length === 1, h = one ? G.es[0] : (G.es.includes(cur) ? cur : G.es[0]), vs = [...new Set(G.es.map(e => e.versions))];
       return `<button class="libitem" data-act="lib-sel" data-id="${esc(h.id)}" aria-current="${G.es.includes(cur)}"><span class="font-semibold block leading-tight">${esc(G.title)}</span><span class="flex gap-1 flex-wrap mt-1 items-center"><span class="help">${fmtDate(G.date)}</span>${one && h.className ? `<span class="chip">${esc(h.className)}</span>` : ''}${h.config ? `<span class="chip">${vs.length === 1 ? `${vs[0]} version${vs[0] === 1 ? '' : 's'}${one ? '' : ' each'}` : 'versions vary'}</span>` : '<span class="chip">question list only</span>'}${G.es.some(e => e.id === S.ui.libId) ? '<span class="chip">in generator</span>' : ''}</span>${one ? '' : `<span class="help block mt-1">${G.es.length} copies: ${esc(G.es.map(libCopyLab).join(', '))}</span>`}</button>`; }).join('') || ((S.history || []).length ? '<p class="help p-2">No tests match. Clear the search or change the class.</p>' : '')}`;
 }

@@ -772,7 +772,7 @@ function basicsInlineHTML(q, topics, partPts){
   </div></div>`;
 }
 /* Jump bar at the top of the editor: one chip per card, plus previous / next question */
-const JUMP_SHORT = {'Edit question':'Basics', 'Image or diagram':'Picture', 'Randomized variables':'Variables', 'Answer parts':'Parts', 'Worked rubric steps':'Rubric', 'Work space':'Work space', 'Items to rank':'Items', 'Lab data and graph':'Lab data'};
+const JUMP_SHORT = {'Edit question':'Basics', 'Image or diagram':'Picture', 'Randomized variables':'Variables', 'Answer parts':'Parts', 'Worked rubric steps':'Rubric', 'Work space':'Work space', 'Items to rank':'Items', 'Lab data and graph':'Lab data', 'Answer key in each box':'Key', 'Videos and concept notes':'Videos', 'Short answer':'Answer'};
 function addEditorJump(ed){
   const cards = $$(':scope > .card', ed); if (cards.length < 2) return;
   const chips = cards.map((c, i) => { const hd = $('.card-h > span', c); let t = hd ? hd.textContent.trim() : 'Section'; t = JUMP_SHORT[t] || t.replace(/\s*\(.*$/, ''); c.id = c.id || `ed-card-${i}`; return `<button type="button" data-jump="${c.id}">${esc(t)}</button>`; }).join('');
@@ -800,7 +800,7 @@ function renderSample(){
   if (inst.errors.length) h += `<div class="err-box"><b>Fix before generating:</b><ul class="m-0 pl-5">${inst.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
   else h += `<div class="ok-line flex items-center gap-2 flex-wrap"><span><span aria-hidden="true">✓</span> Formulas check out for this roll</span>${(q.vars || []).some(v => v && v.name) ? `<button class="btn sm ml-auto" data-act="range-test" title="Try every variable at its smallest and largest value">Test the ranges</button>` : ''}</div>`;
   if (inst.warnings.length) h += `<div class="warn-box"><ul class="m-0 pl-5">${inst.warnings.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
-  if (inst.vars.length) h += `<div class="flex flex-wrap gap-1">${inst.vars.map(v => `<span class="chip mono">${esc(v.name)} = ${v.word !== undefined ? `“${esc(v.word)}”` : fmtNum(v.value, v.d)}${v.unit ? ' ' + esc(v.unit) : ''}</span>`).join('')}</div>`;
+  if (inst.vars.length) h += `<div class="flex flex-wrap gap-1">${inst.vars.map(v => `<span class="chip mono">${esc(v.name)} = ${v.word !== undefined ? `“${esc(v.word)}”` : fmtNum(v.value, v.d)}${v.unit ? (v.unit === '°' ? '' : ' ') + esc(v.unit) : ''}</span>`).join('')}</div>`;
   const cfg = Object.assign({}, S.config, {vis:{qPoints:true, totalPoints:true, version:true}});
   const style = `--pf:${FONTS[S.config.preview.font] || FONTS['Crimson Pro']};--ps:1;--plh:1.45;--sf:1;--acc:${ACCENTS[S.config.preview.accent] || ACCENTS.cobalt}`;
   if (S.ui.sampleView === 'steps'){ let sw = ''; try { sw = pgWorkedHTML(inst, q.topic, {print:true}); } catch {} h += `<div class="paper mini" style="${style}">${questionHTML(inst, cfg, 'exam')}</div><div class="sx-lab mt-2">Step-by-step solution (what students see in practice)</div><div class="paper mini sx-sol" style="${style}">${sw || `<p>${keyAnswer(inst)}</p>`}</div>`; }
@@ -3239,7 +3239,7 @@ function renderLibSide(){
   $('#lib-side').innerHTML = `<button class="btn" data-act="hist-record"${S.history.length ? '' : ' hidden'}>Save the current test</button>
     <input class="inp" type="search" placeholder="Search tests" data-u="libq" value="${esc(S.ui.libq || '')}" aria-label="Search tests">
     <div class="grid grid-cols-2 gap-2"><select class="inp" data-u="libclass" aria-label="Filter by class"><option value="">All classes</option>${classes.map(c => `<option${c === cls ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><select class="inp" data-u="libSort" aria-label="Sort"><option value="date">Newest first</option><option value="title"${S.ui.libSort === 'title' ? ' selected' : ''}>By title</option></select></div>
-    <div class="help px-1">${L.length} of ${fams.length} test${fams.length === 1 ? '' : 's'}</div>
+    <div class="help px-1">${!fams.length ? "No saved tests yet" : L.length === fams.length ? `${fams.length} test${fams.length === 1 ? "" : "s"}` : `${L.length} of ${fams.length} test${fams.length === 1 ? "" : "s"}`}</div>
     ${L.map(G => { const one = G.es.length === 1, h = one ? G.es[0] : (G.es.includes(cur) ? cur : G.es[0]), vs = [...new Set(G.es.map(e => e.versions))];
       return `<button class="libitem" data-act="lib-sel" data-id="${esc(h.id)}" aria-current="${G.es.includes(cur)}"><span class="font-semibold block leading-tight">${esc(G.title)}</span><span class="flex gap-1 flex-wrap mt-1 items-center"><span class="help">${fmtDate(G.date)}</span>${one && h.className ? `<span class="chip">${esc(h.className)}</span>` : ''}${h.config ? `<span class="chip">${vs.length === 1 ? `${vs[0]} version${vs[0] === 1 ? '' : 's'}${one ? '' : ' each'}` : 'versions vary'}</span>` : '<span class="chip">question list only</span>'}${G.es.some(e => e.id === S.ui.libId) ? '<span class="chip">in generator</span>' : ''}</span>${one ? '' : `<span class="help block mt-1">${G.es.length} copies: ${esc(G.es.map(libCopyLab).join(', '))}</span>`}</button>`; }).join('') || ((S.history || []).length ? '<p class="help p-2">No tests match. Clear the search or change the class.</p>' : '')}`;
 }
