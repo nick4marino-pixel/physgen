@@ -1,9 +1,12 @@
 /* ---------- The week in a spreadsheet: Copy week for Google Sheets, and a ready-made .xlsx ----------
    Both come out ready to read with nothing to fix by hand: a wide column per day, wrapped text at the top of each cell,
    bold row labels, borders, a shaded header and days off in gray. Lesson structure goes as plain lines (the step titles,
-   with the anticipatory set first and closure last); other boxes keep bold, italics and lists. Files and practice pages
-   are links by name, which Google Sheets turns into file chips. The copy is a plain HTML table (no Sheets-only markup:
-   with it, Sheets drops line breaks and links), one line per item with <br> inside a cell. */
+   with the anticipatory set first and closure last); other boxes keep bold, italics and lists.
+   Google Sheets only makes smart chips from its own clipboard format (application/x-vnd.google-spreadsheet-compact-table+json):
+   HTML links always paste as plain blue links, and Insert → Smart chips → Convert can't handle linked names. So the copy
+   carries three formats: Sheets' own table (Drive, Docs, Slides, Sheets, Forms and YouTube links become chips, several per
+   cell, other links stay links), a plain HTML table for Docs and Word (no Sheets-only markup: with it, Sheets drops line
+   breaks and links), and tab-separated text. Custom formats can only be set in a copy event, so the copy uses execCommand. */
 const PS_W = {label:120, day:230};
 // one cell of the week for a sheet: plain lines, links found as "name, then its URL on the next line"
 function psParts(v){
@@ -40,6 +43,57 @@ function psCellHTML(c){
   h = h.replace(/<\/?(div|p|h3|h4|blockquote)[^>]*>/gi, m => /^<\//.test(m) ? '<br>' : '').replace(/(<br>\s*)+$/i, '');
   return `<td style="${PS_TD}">${h}</td>`;
 }
+/* Sheets' own clipboard table, worked out by copying cells in Sheets (Dec 2026). Per cell: "2" flags (194 empty, 195 text,
+   +4096 chip runs in "19", +3072 links: blue underline runs in "17", link runs in "18"; Sheets also writes a cell link
+   in "16" with +512, but that turns the whole cell blue), "5" format index into "4", text values in "3"."4" (row by row, empty
+   cells left out). Lists of per-cell numbers can be shortened as [-n, v] = v n times; we always list them in full.
+   Runs, like Sheets writes them: no run for plain text before the first chip or link, then {"1":start,"2":{"2":{"1":url}}}
+   for a chip or {"1":start,"2":url} for a link, and {"1":start} where plain text starts again. */
+const PS_CHIP = /^https:\/\/(?:docs\.google\.com\/(?:document|spreadsheets|presentation|forms|drawings|file)\/(?:u\/\d+\/)?d\/[\w-]{10,}|drive\.google\.com\/(?:file\/(?:u\/\d+\/)?d\/[\w-]{10,}|open\?id=[\w-]{10,})|(?:www\.|m\.)?youtube\.com\/watch\?v=[\w-]{6,}|youtu\.be\/[\w-]{6,})/;
+const psIsChip = u => PS_CHIP.test(String(u || '').trim());
+function psCompact(w, mon){
+  const B = {'1':[{'1':2, '2':0, '5':{'1':2, '2':0}}, {'1':0, '2':0, '3':3}, {'1':1, '2':0, '4':1}]};
+  const brd = {'5':B, '6':B, '7':B, '8':B}, base = {'10':0, '11':4, '15':'Arial'};
+  // 0 header (shaded, bold, centered), 1 row label (bold), 2 plain box, 3 day off (gray, bold, centered in the middle)
+  const fmts = [{'2':20990, '4':{'1':2, '2':0xf3f3f3}, ...brd, '9':1, ...base, '17':1}, {'2':20924, ...brd, ...base, '17':1},
+    {'2':4540, ...brd, ...base}, {'2':20990, '4':{'1':2, '2':0xd9d9d9}, ...brd, '9':1, ...base, '10':2, '17':1}];
+  const grid = [[{t:plUS(mon), f:0}].concat(w.t.head.map(h => ({t:h, f:0})))]
+    .concat(w.rows.map(r => [{t:r.label, f:1}].concat(r.cells.map(c => c.off ? {t:c.off, f:3} : {parts:c.parts.filter((p, i, a) => p.t.trim() || p.u || (i && i < a.length - 1)), f:2}))));
+  const flags = [], fi = [], vals = [], c17 = [], c18 = [], c19 = [];
+  grid.flat().forEach(c => {
+    fi.push(c.f);
+    if (!c.parts){ flags.push(c.t ? 195 : 194); if (c.t) vals.push(c.t); return; }
+    let txt = ''; const chips = [], links = [];
+    c.parts.forEach((p, i) => { if (i) txt += '\n'; const a = txt.length, t = p.t.trim() || p.u || '';
+      txt += t; if (p.u && t) (psIsChip(p.u) ? chips : links).push([a, txt.length, p.u.trim()]); });
+    if (!txt){ flags.push(194); return; }
+    vals.push(txt);
+    const runs = (list, run) => { const out = []; let at = 0;
+      list.forEach(([a, b, u]) => { if (a > at && out.length) out.push({'1':at}); out.push(run(a, u)); at = b; });
+      if (at < txt.length) out.push({'1':at});
+      return out; };
+    let fl = 195;
+    if (chips.length){ fl += 4096; c19.push({'1':runs(chips, (a, u) => ({'1':a, '2':{'2':{'1':u}}}))}); }
+    if (links.length){ fl += 3072;
+      c17.push({'1':runs(links, a => ({'1':a, '2':{'2':{'1':2, '2':0x1155cc}, '9':1}}))});
+      c18.push({'1':runs(links, (a, u) => ({'1':a, '2':u}))}); }
+    flags.push(fl);
+  });
+  const n = flags.length, cols = grid[0].length, o = {'1':1, '2':flags, '3':{'1':vals.map(() => 2), '4':vals}, '4':fmts, '5':fi,
+    '12':flags.map(() => 1), '13':flags.map(() => 1), '15':{'1':grid.length, '2':cols}, '20':n};
+  if (c17.length) Object.assign(o, {'17':c17, '18':c18});
+  if (c19.length) o['19'] = c19;
+  return JSON.stringify(o);
+}
+// put several formats on the clipboard at once; returns false where the browser won't
+function psClip(data){
+  let done = false;
+  const on = e => { Object.entries(data).forEach(([t, v]) => e.clipboardData.setData(t, v)); e.preventDefault(); done = true; };
+  document.addEventListener('copy', on, true);
+  try { document.execCommand('copy'); } catch {}
+  document.removeEventListener('copy', on, true);
+  return done;
+}
 async function plCopyWeek(){
   const k = plCourse(), mon = plWeek(), w = psWeek(k, mon);
   const head = [`<td width="${PS_W.label}" style="${PS_TD}width:${PS_W.label}px;background-color:#f3f3f3;font-weight:bold;">${esc(plUS(mon))}</td>`].concat(w.t.head.map(h => `<td width="${PS_W.day}" style="${PS_TD}width:${PS_W.day}px;background-color:#f3f3f3;font-weight:bold;text-align:center;">${esc(h)}</td>`));
@@ -50,6 +104,11 @@ async function plCopyWeek(){
   const plain = c => c.off || c.parts.map(p => p.t).join('\n');
   const all = [[plUS(mon)].concat(w.t.head)].concat(w.rows.map(r => [r.label].concat(r.cells.map(plain))));
   const tsv = all.map(r => r.map(v => /[\t\n"]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v).join('\t')).join('\n');
+  const chips = w.rows.some(r => r.cells.some(c => c.parts && c.parts.some(p => psIsChip(p.u))));
+  const done = chips ? 'Week copied. Paste it into your sheet: Drive files and videos come in as smart chips.' : 'Week copied. Click a cell in your sheet and paste.';
+  let sheets = '';
+  try { sheets = psCompact(w, mon); } catch {}
+  if (psClip(Object.assign({'text/html':html, 'text/plain':tsv}, sheets ? {'application/x-vnd.google-spreadsheet-compact-table+json':sheets} : {}))) return toast(done, 'success');
   try { await navigator.clipboard.write([new ClipboardItem({'text/html':new Blob([html], {type:'text/html'}), 'text/plain':new Blob([tsv], {type:'text/plain'})})]); toast('Week copied. Click a cell in your sheet and paste.', 'success'); }
   catch { const ok = await copyText(tsv); toast(ok ? 'Week copied. Paste it into your sheet.' : 'Copy failed here.', ok ? 'success' : 'error'); }
 }

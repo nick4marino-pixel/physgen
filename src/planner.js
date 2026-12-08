@@ -290,7 +290,7 @@ function renderPlan(){
       <button role="menuitem" data-act="sp-print"><b>Sub plans…</b><span class="help">Print a day for a substitute, and your notes for any sub</span></button>
       <button role="menuitem" data-act="sy-open" data-k="${esc(k)}"><b>Syllabus…</b><span class="help">A course syllabus with your units, dates and policies</span></button>
       <div class="menu-h">Export</div>
-      <button role="menuitem" data-act="pl-copyweek"><b>Copy week for Google Sheets</b><span class="help">A table you can paste into Google Sheets, Docs or Word</span></button>
+      <button role="menuitem" data-act="pl-copyweek"><b>Copy week for Google Sheets</b><span class="help">A table for Google Sheets, Docs or Word. In Sheets, Drive files and videos paste as smart chips</span></button>
       <button role="menuitem" data-act="pl-xlsx"><b>Download .xlsx…</b><span class="help">One or more weeks as a spreadsheet for Google Sheets or Excel</span></button></div></details>
     <details class="menu"><summary class="btn sm" aria-haspopup="menu">Tools <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu">
       <button role="menuitem" data-act="uv-open"><b>Unit view</b><span class="help">Every day of a unit on one screen: dates, topics covered, tests and what you hand out</span></button>
