@@ -3186,13 +3186,31 @@ function libFamMissing(G){ if (typeof perList !== 'function') return '';
   const per = G.es.filter(e => e.config && e.config.period); if (!per.length) return '';
   const ks = new Set(per.map(e => e.config.courseLevel)), have = new Set(per.map(e => e.config.period));
   const miss = perList().filter(P => ks.has(P.k) && !have.has(P.p)); if (!miss.length) return '';
-  return `<p class="help m-0">No copy for ${esc(perAnd(miss.map(P => P.tab)))}: ${miss.length === 1 ? 'that period wasn’t' : 'those periods weren’t'} in the test when it was saved.</p>`; }
+  return `<p class="help m-0">No copy saved for ${esc(perAnd(miss.map(P => P.tab)))}. If ${miss.length === 1 ? 'that period' : 'those periods'} took this test, use Which copy is this paper? with numbers from one of their papers: it finds and saves ${miss.length === 1 ? 'that period’s copy' : 'their copy'}.</p>`; }
 /* ----- Which copy is this paper? Numbers typed from a paper, matched against every copy's versions as printed ----- */
 const libNumsOf = t => (String(t || '').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/[−–]/g, '-').match(/-?\d+(?:\.\d+)?/g) || []).map(x => +x).filter(x => isFinite(x));
 const libNumKey = x => String(+Math.abs(x).toPrecision(6));
 function libPaperIndex(G){
-  return G.es.filter(e => e.config).flatMap(e => libGens(e).map(v => { let txt = ''; try { txt = new DOMParser().parseFromString(examHTML(v, e.config), 'text/html').body.textContent; } catch {}
-    return {e, v, have:new Set(libNumsOf(txt).map(libNumKey))}; }));
+  const txtOf = (v, cfg) => { try { return new DOMParser().parseFromString(examHTML(v, cfg), 'text/html').body.textContent; } catch { return ''; } };
+  const saved = G.es.filter(e => e.config).flatMap(e => libGens(e).map(v => ({e, v, have:new Set(libNumsOf(txtOf(v, e.config)).map(libNumKey))})));
+  return saved.concat(libPaperGhosts(G).flatMap(g => g.G.map(v => ({e:g.e, v, ghost:g, have:new Set(libNumsOf(txtOf(v, g.e.config)).map(libNumKey))}))));
+}
+// Periods printed but never saved (P4 and P6 of a test saved for P1, P2 and P7): their papers can be rebuilt, because a period's
+// numbers come only from the test's setup and the period's own seed. Rebuilt from a saved copy of the same course, and from the
+// test as the generator has it now, in case it changed after saving.
+function libPaperGhosts(G){
+  if (typeof perList !== 'function') return [];
+  const per = G.es.filter(e => e.config && e.config.period && !/-MU\d+$/.test(e.config.seed || '')); if (!per.length) return [];
+  const have = new Set(per.map(e => e.config.period)), out = [], seen = new Set();
+  const add = (P, cfg0, bank, from) => { const cfg = perApply(clone(cfg0), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`; delete cfg.exclude;
+    const key = JSON.stringify(cfg); if (seen.has(key)) return; seen.add(key);
+    let g = []; try { g = gensCached(bank.map(normalizeQuestion), cfg); } catch {} if (!g.length) return;
+    const ids = [...new Set(g.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))], use = new Set(ids.concat(cfg.selected || []));
+    out.push({P, from, G:g, e:{id:'ghost-' + P.p + '-' + out.length, title:perLibName(cfg), seed:cfg.seed, versions:g.length, ids, total:g[0].total, config:cfg, bank:clone(bank.filter(q => use.has(q.id)))}}); };
+  perList().filter(P => !have.has(P.p) && per.some(e => e.config.courseLevel === P.k)).forEach(P => {
+    const tpl = per.find(e => e.config.courseLevel === P.k) || per[0]; add(P, tpl.config, libBankAll(tpl), 'saved');
+    if (S.config && perBase(S.config) === perBase(tpl.config)) add(P, effectiveCfg(), S.bank, 'now'); });
+  return out;
 }
 function libPaperMatch(idx, q){
   const want = [...new Set(libNumsOf(q).map(libNumKey))]; if (!want.length) return {want, rows:[]};
@@ -3203,17 +3221,29 @@ function libPaperHTML(m){
   if (!m.want.length) return '<p class="help m-0">Type numbers from the paper’s questions, like a mass, force or speed (3 or 4 numbers is plenty).</p>';
   if (!m.rows.length) return '<p class="help m-0">No copy has those numbers. Check them against the paper.</p>';
   const top = m.rows[0].hit, best = m.rows.filter(r => r.hit === top);
-  const line = r => `<li><b>${esc(libCopyLab(r.x.e))}, Version ${esc(r.x.v.letter)}</b> <span class="help">${r.hit} of ${m.want.length} numbers match</span></li>`;
-  const verdict = top === m.want.length && best.length === 1 ? `<div class="ok-box">This paper is the <b>${esc(libCopyLab(best[0].x.e))}</b> copy, <b>Version ${esc(best[0].x.v.letter)}</b>. Grade it there.</div>`
+  const nm = x => `${esc(libCopyLab(x.e))}${x.ghost ? ' (not saved yet)' : ''}`;
+  const line = r => `<li><b>${nm(r.x)}, Version ${esc(r.x.v.letter)}</b> <span class="help">${r.hit} of ${m.want.length} numbers match</span></li>`;
+  const one = top === m.want.length && (best.length === 1 || best.every(r => r.x.ghost && r.x.e.seed === best[0].x.e.seed && r.x.v.letter === best[0].x.v.letter && JSON.stringify(r.x.e.config) === JSON.stringify(best[0].x.e.config)));
+  const verdict = one ? (best[0].x.ghost ? `<div class="ok-box">This paper is <b>${esc(libCopyLab(best[0].x.e))}, Version ${esc(best[0].x.v.letter)}</b>. It was printed but never saved to the library. <b>Save the ${esc(libCopyLab(best[0].x.e))} copy</b> to keep its versions and keys and grade it there. Your other copies don’t change.</div>` : `<div class="ok-box">This paper is the <b>${esc(libCopyLab(best[0].x.e))}</b> copy, <b>Version ${esc(best[0].x.v.letter)}</b>. Grade it there.</div>`)
     : best.length > 1 ? `<p class="help m-0">More than one copy has ${top === m.want.length ? 'all of' : 'the most of'} these numbers. Add another number from a different question.</p>` : `<p class="help m-0">No copy has all of these numbers. The closest is below; check the numbers against the paper.</p>`;
   return verdict + `<ul class="m-0 mt-2 pl-5">${m.rows.slice(0, 6).map(line).join('')}</ul>`;
 }
 async function libFindPaper(){
   const G = libFamOf(libEntry()); if (!G) return; const idx = libPaperIndex(G);
   const r = await modal({title:'Which copy is this paper?', body:`<label class="fld m-0"><span class="fld-l">Numbers from the paper</span><input class="inp" id="lfp-q" placeholder="e.g. 12 kg, 35 N, 4.2 m/s²" autocomplete="off"></label><div id="lfp-r" class="mt-3">${libPaperHTML({want:[], rows:[]})}</div>`,
-    onOpen:root => { const i = $('#lfp-q', root), out = $('#lfp-r', root); i.oninput = () => { const m = libPaperMatch(idx, i.value); out.innerHTML = libPaperHTML(m); root.dataset.go = m.rows.length && m.rows[0].hit === m.want.length && m.rows.filter(x => x.hit === m.rows[0].hit).length === 1 ? m.rows[0].x.e.id + '|' + m.rows[0].x.v.letter : ''; }; setTimeout(() => i.focus(), 30); },
-    actions:[{label:'Close', value:null}, {label:'Show that copy', kind:'primary', run:root => root.dataset.go || null}]});
-  if (!r) return; const [id, L] = r.split('|'); S.ui.libSel = id; S.ui.libVer = L; saveSoon(); renderLib();
+    onOpen:root => { const i = $('#lfp-q', root), out = $('#lfp-r', root); i.oninput = () => { const m = libPaperMatch(idx, i.value); out.innerHTML = libPaperHTML(m); const b = m.rows.length && m.rows[0].hit === m.want.length ? m.rows.filter(x => x.hit === m.rows[0].hit) : [], x = b[0] && b[0].x;
+      const ok = x && (b.length === 1 || b.every(r => r.x.ghost && JSON.stringify(r.x.e.config) === JSON.stringify(x.e.config) && r.x.v.letter === x.v.letter));
+      root.dataset.go = ok ? idx.indexOf(x) : ''; const btn = $('.mbox [data-mi="1"]', root); if (btn) btn.textContent = ok && x.ghost ? `Save the ${libCopyLab(x.e)} copy` : 'Show that copy'; }; setTimeout(() => i.focus(), 30); },
+    actions:[{label:'Close', value:null}, {label:'Show that copy', kind:'primary', run:root => root.dataset.go === undefined || root.dataset.go === '' ? null : root.dataset.go}]});
+  if (r == null || r === '') return; const x = idx[+r]; if (!x) return;
+  let id = x.e.id;
+  if (x.ghost){ // add the period's copy, exactly as it was printed; nothing else in the library changes
+    const twin = S.history.find(h => h.config && h.config.period === x.e.config.period && perBase(h.config) === perBase(x.e.config) && !/-MU\d+$/.test(h.config.seed || ''));
+    if (twin) id = twin.id;
+    else { const ro = typeof perRoster === 'function' && perRoster(x.ghost.P), src = G.es.find(e => e.config && e.config.period) || G.es[0];
+      const e = Object.assign({id:uid(), className:ro ? ro.name : '', notes:''}, clone(x.e), {id:undefined}); e.id = uid(); e.title = `${G.title} (${x.ghost.P.p})`; e.date = new Date().toISOString(); if (src && src.given) e.given = src.given;
+      S.history.unshift(e); id = e.id; S.statsDirty = true; toast(`Saved the ${libCopyLab(e)} copy to the library`, 'success'); } }
+  S.ui.libSel = id; S.ui.libVer = x.v.letter; saveSoon(); renderLib();
 }
 ACT['lib-find-paper'] = () => libFindPaper();
 function libFamHTML(G, e){
