@@ -29,7 +29,9 @@ function vlOpen(o){
   VL = Object.assign({open:true, url:'', name:'', W:0, H:0, ffps:30, fps:30, n:0, f:0, every:1, mode:'scale', tmp:[], view:'split', tab:'graph', corr:false, grid:false,
     g:['x', 'vx', 'ax', 'y'].map(vlGOpt), gn:2, gUser:false, smooth:0, link:true, focus:null, zm:{s:1, x:0, y:0}, touches:new Map(), rad:16, hist:[], redo:[], busy:false, model:{}, rep:{}, hovBack:null, auto:false, fpsGuess:null, lensMsg:''}, vlFresh());
   VL.noFollow = !!(o && o.follow === false);
-  if (!document.getElementById('vl-css')){ const st = document.createElement('style'); st.id = 'vl-css'; st.textContent = VL_CSS; document.head.appendChild(st); }
+  // o.teacher: opened from the teacher app (writes question sets); o.sets: the question sets a study hub link carries
+  VL.teacher = !!(o && o.teacher); VL.sets = (o && Array.isArray(o.sets) ? o.sets : []).slice(0, 20).map(vlqClean).filter(Boolean); VL.qs = null; VL.qa = null; VL.qe = null;
+  if (!document.getElementById('vl-css')){ const st = document.createElement('style'); st.id = 'vl-css'; st.textContent = VL_CSS + VLQ_CSS; document.head.appendChild(st); }
   const el = document.createElement('div'); el.id = 'vl'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'vl-h');
   el.innerHTML = `<header class="vl-top"><h2 id="vl-h">Video lab</h2><span class="vl-file" id="vl-file"></span><span class="vl-sp"></span>
       <div class="vl-seg" role="group" aria-label="Layout">${[['video', 'Video'], ['split', 'Both'], ['graph', 'Big graphs']].map(([k, l]) => `<button type="button" data-vl="view" data-v="${k}">${l}</button>`).join('')}</div>
@@ -44,12 +46,13 @@ function vlOpen(o){
         <div class="vl-zm" id="vl-zm" hidden><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="out" aria-label="Zoom out of the video" title="Zoom out (−)">−</button><span id="vl-zp">100%</span><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="in" aria-label="Zoom into the video" title="Zoom in (+). Pinch or Ctrl+scroll also zooms; scroll moves around.">+</button><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="fit" aria-label="Show the whole video" title="Show the whole video (0)">⤢</button></div>
         <canvas id="vl-loupe" class="vl-loupe" hidden></canvas><div class="vl-hint" id="vl-hint" hidden></div>
         <div class="vl-empty" id="vl-empty"><b>Open a video of something moving</b><span>Film with the phone held still and square to the motion, with a meter stick in the same plane as the motion. The video stays on this device.</span>
-          <div class="vl-eb"><label class="vl-b vl-pri vl-lg">Open a video…<input type="file" accept="video/*,.mov,.mp4,.m4v,.webm" class="vl-in2" hidden></label><button type="button" class="vl-b vl-lg" data-vl="sample">Try a sample video</button></div><small>Or drop a video file here.</small></div></div>
+          <div class="vl-eb"><label class="vl-b vl-pri vl-lg">Open a video…<input type="file" accept="video/*,.mov,.mp4,.m4v,.webm" class="vl-in2" hidden></label><button type="button" class="vl-b vl-lg" data-vl="sample">Try a sample video</button></div><small>Or drop a video file here.</small>${VL.sets.length ? `<div class="vlq-es"><span>Your teacher’s labs, with questions:</span><div class="vl-eb">${VL.sets.map((s, i) => `<button type="button" class="vl-b" data-vl="q-use" data-i="${i}">${esc(s.t)}</button>`).join('')}</div></div>` : ''}</div></div>
       <div class="vl-ctl" id="vl-ctl"></div></section>
-      <section class="vl-right" aria-label="Results"><div class="vl-tabs" role="tablist">${[['graph', 'Graphs'], ['table', 'Table'], ['lens', 'Lens']].map(([k, l]) => `<button type="button" role="tab" data-vl="tab" data-t="${k}" id="vl-tab-${k}">${l}</button>`).join('')}</div>
-        <div class="vl-pane" id="vl-p-graph" role="tabpanel" aria-labelledby="vl-tab-graph"><div class="vl-gbar" id="vl-gbar"></div><div class="vl-fbar" id="vl-fbar"></div><div class="vl-graphs" id="vl-graphs"></div></div>
+      <section class="vl-right" aria-label="Results"><div class="vl-tabs" role="tablist">${[['graph', 'Graphs'], ['table', 'Table'], ['lens', 'Lens'], ['qs', 'Questions']].map(([k, l]) => `<button type="button" role="tab" data-vl="tab" data-t="${k}" id="vl-tab-${k}">${l}</button>`).join('')}</div>
+        <div class="vl-panes"><div class="vl-pane" id="vl-p-graph" role="tabpanel" aria-labelledby="vl-tab-graph"><div class="vl-gbar" id="vl-gbar"></div><div class="vl-fbar" id="vl-fbar"></div><div class="vl-graphs" id="vl-graphs"></div></div>
         <div class="vl-pane" id="vl-p-table" role="tabpanel" aria-labelledby="vl-tab-table" hidden></div>
-        <div class="vl-pane" id="vl-p-lens" role="tabpanel" aria-labelledby="vl-tab-lens" hidden></div></section></div>`;
+        <div class="vl-pane" id="vl-p-lens" role="tabpanel" aria-labelledby="vl-tab-lens" hidden></div>
+        <div class="vl-pane" id="vl-p-qs" role="tabpanel" aria-labelledby="vl-tab-qs" hidden></div></div></section></div>`;
   document.body.appendChild(el); VL.el = el; VL.prev = document.activeElement;
   const v = VL.v = el.querySelector('#vl-v');
   const pick = f => { if (f) vlLoad(f); };
@@ -67,12 +70,15 @@ function vlOpen(o){
     if (e.ctrlKey || e.metaKey){ e.preventDefault(); vlZoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)), e.clientX - r.left, e.clientY - r.top); }
     else if (VL.zm.s > 1){ e.preventDefault(); VL.zm.x -= e.deltaX; VL.zm.y -= e.deltaY; vlZoom(1); } }, {passive:false});
   el.addEventListener('click', e => vlAct(e));
+  ['input', 'change'].forEach(ev => el.addEventListener(ev, e => vlqInput(e)));
   el.addEventListener('input', e => { const t = e.target.closest('[data-mod]'); if (!t) return; const [ax, k] = t.dataset.mod.split(':'), v = parseFloat(t.value); if (!isFinite(v) || !VL.model[ax]) return; VL.model[ax][k] = v; VL.graphs.forEach(g => g.draw()); vlKeep(); });
   VL.kd = e => vlKey(e); document.addEventListener('keydown', VL.kd, true);
   VL.fsc = () => vlLayout(); document.addEventListener('fullscreenchange', VL.fsc);
   VL.ro = new ResizeObserver(() => { vlPaint(); }); VL.ro.observe(stg);
+  VL.rro = new ResizeObserver(() => { if (VL.qs && !!vlqDock() !== (VL.el.dataset.qdock === '1')) vlLayout(); }); VL.rro.observe(el.querySelector('.vl-right'));
   VL.graphs = [];
-  vlLayout(); vlPaint();
+  if (VL.sets.length === 1) vlqUse(VL.sets[0]); // one lab from the teacher: its questions are ready at once
+  vlqTabs(); vlLayout(); vlPaint();
   const ob = el.querySelector('.vl-in2'); if (ob) ob.closest('label').focus();
 }
 function vlClose(force){
@@ -80,7 +86,7 @@ function vlClose(force){
     if (ok === true){ vlSaveFile(); vlKeep(true); setTimeout(() => vlClose(true), 300); } else if (ok === 'alt'){ vlForget(); vlClose(true); } }); return; }
   if (!force) vlKeep(true);
   if (VL.url && VL.url.startsWith('blob:')) URL.revokeObjectURL(VL.url);
-  (VL.graphs || []).forEach(g => g.destroy()); if (VL.ro) VL.ro.disconnect(); if (VL.gro) VL.gro.disconnect();
+  (VL.graphs || []).forEach(g => g.destroy()); if (VL.ro) VL.ro.disconnect(); if (VL.rro) VL.rro.disconnect(); if (VL.gro) VL.gro.disconnect();
   document.removeEventListener('keydown', VL.kd, true); document.removeEventListener('fullscreenchange', VL.fsc);
   if (document.fullscreenElement === VL.el) document.exitFullscreen().catch(() => {});
   VL.el.remove(); const p = VL.prev; VL = {open:false}; if (p && p.focus) p.focus();
@@ -143,7 +149,7 @@ async function vlMeta(){
 }
 /* ---------- keeping the marks on this device (never sent anywhere), so closing by accident loses nothing ---------- */
 function vlKept(){ try { return JSON.parse(localStorage.getItem('vl-kept') || '[]'); } catch (e){ return []; } }
-function vlAnalysis(){ return {kind:'eza-video-lab', v:1, video:VL.name, W:VL.W, H:VL.H, fps:VL.fps, ffps:VL.ffps, every:VL.every, tracks:VL.tracks, scale:VL.scale, axes:VL.axes, lens:VL.lens, lines:VL.lines, graphs:{g:VL.g, gn:VL.gn, smooth:VL.smooth, link:VL.link, gUser:VL.gUser}, model:VL.model, rep:VL.rep}; }
+function vlAnalysis(){ return {kind:'eza-video-lab', v:1, video:VL.name, W:VL.W, H:VL.H, fps:VL.fps, ffps:VL.ffps, every:VL.every, tracks:VL.tracks, scale:VL.scale, axes:VL.axes, lens:VL.lens, lines:VL.lines, graphs:{g:VL.g, gn:VL.gn, smooth:VL.smooth, link:VL.link, gUser:VL.gUser}, model:VL.model, rep:VL.rep, ...(VL.qs ? {qs:VL.qs, qa:VL.qa} : {})}; }
 function vlKeep(now){ clearTimeout(VL.keepT); if (!VL.vid || VL.name.startsWith('Sample')) return; const go = () => { try { const L = vlKept().filter(x => x.id !== VL.vid); if (vlCount() || VL.scale) L.push({id:VL.vid, at:Date.now(), data:vlAnalysis()}); localStorage.setItem('vl-kept', JSON.stringify(L.slice(-6))); } catch (e){} }; if (now) go(); else VL.keepT = setTimeout(go, 1200); }
 function vlForget(){ clearTimeout(VL.keepT); try { localStorage.setItem('vl-kept', JSON.stringify(vlKept().filter(x => x.id !== VL.vid))); } catch (e){} }
 function vlAgo(t){ const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'a moment ago' : m < 90 ? `${m} minutes ago` : m < 36 * 60 ? `${Math.round(m / 60)} hours ago` : `on ${new Date(t).toLocaleDateString()}`; }
@@ -397,17 +403,18 @@ function vlSteps(){
   if (stg === 1){ h = VL.scale ? `Scale set: ${vlLenTxt()}` : VL.tmp.length ? 'Now click the other end' : 'Click both ends of your meter stick';
     p = VL.scale ? 'Drag an end to adjust it, or go on to marking.' : VL.tmp.length ? 'Zoom in with + if the end is hard to see.' : 'Or anything else in the video whose length you know. Zoom in with + for exact clicks.';
     act = VL.scale ? B('go-step', 'Next: mark the object', 'vl-pri', ' data-k="2"') + B('scale-len', 'Change length…') : ''; }
-  else if (stg === 2){ const auto = VL.auto;
+  else if (stg === 2){ const auto = VL.auto, preQ = VL.qs && !tot ? VL.qs.q.filter((q, i) => q.pre && !String(vlqAns(i).v).trim()).length : 0;
     const many = n >= 5;
     h = auto ? `Following ${obj}…` : many ? `${n} marks on ${obj}` : n ? `Click ${obj} again · ${n} mark${n === 1 ? '' : 's'}` : tot ? `Click ${obj}` : `Find ${obj}, then click it`;
     const LA = !auto && VL.lastAuto && VL.lastAuto.ti === VL.cur ? VL.lastAuto.fr.filter(f => T.pts[f]) : [], un = vlUnsure(VL.cur);
     p = auto ? 'Press Stop if it loses the object, then click it yourself.' : LA.length ? `The computer marked ${LA.length} frame${LA.length === 1 ? '' : 's'}.${un.length ? ` ${un.length} look${un.length === 1 ? 's' : ''} unsure (orange ring): go to ${un.length === 1 ? 'it' : 'each'} and click the right spot.` : ' Step back with ◀ to check the dots sit on the object.'} If the motion goes on, keep going; then press Done.` : many ? 'Step back with ◀ to check the dots sit on the object; click the right spot to fix one. Keep going to the end of the motion, then press Done.' : n ? (VL.noFollow ? 'The video stepped forward a frame. Keep clicking the object in each frame.' : 'The video stepped forward a frame. Keep clicking, or let the computer follow it from here.') : tot ? `Go to the frame where it starts moving (◀ ▶), then click the middle of ${obj}.` : `Press Watch to see what moves. Then step with ◀ ▶ to the moment it starts moving, and click the middle of it. Your first click is the starting point, 0, 0.`;
-    act = (!n && !tot && !auto ? B('watch', '▶ Watch the video', 'vl-pri', ' title="Play the video (press again to pause)"') : '') + (auto ? B('auto', 'Stop', 'vl-dng') : (n && !VL.noFollow ? B('auto', 'Let the computer follow it', !many ? 'vl-pri' : '', ' title="Finds the object in each next frame by matching how it looks (no AI)"') : '')
+    if (preQ) p = `First answer the ${preQ === 1 ? 'prediction' : `${preQ} predictions`} in the Questions tab. ` + p;
+    act = (preQ && VL.tab !== 'qs' && !vlqDock() ? B('q-go', 'Make your prediction' + (preQ > 1 ? 's' : '')) : '') + (!n && !tot && !auto ? B('watch', '▶ Watch the video', 'vl-pri', ' title="Play the video (press again to pause)"') : '') + (auto ? B('auto', 'Stop', 'vl-dng') : (n && !VL.noFollow ? B('auto', 'Let the computer follow it', !many ? 'vl-pri' : '', ' title="Finds the object in each next frame by matching how it looks (no AI)"') : '')
       + (un.length ? B('unsure-go', un.length > 1 ? 'Next unsure mark' : 'Go to the unsure mark') : '') + (LA.length ? B('auto-undo', 'Undo the computer’s marks', 'vl-q') : '')
       + (T.pts[VL.f] && !LA.length ? B('del', 'Remove this mark', 'vl-q') : '') + (tot >= 2 && !auto ? B('go-step', 'Done: see the graphs', many ? 'vl-pri' : '', ' data-k="3"') : '')); }
   else if (stg === 3){ h = 'Read the graphs';
     p = 'Each dot is one moment: time goes across, the measurement goes up. Under each graph it says in words what the motion did. Point at a dot to see that moment in the video.';
-    act = (VL.view !== 'graph' ? B('view', 'Big graphs', 'vl-pri', ' data-v="graph"') : B('view', 'Show the video too', '', ' data-v="split"')) + B('report', 'Lab report…', '', ' title="A printable page with your graphs, data and a claim-evidence-reasoning section"') + B('go-step', 'Mark more', '', ' data-k="2"') + (VL.tracks.length < 4 ? B('obj-add', '+ Another object') : ''); }
+    act = (VL.view !== 'graph' ? B('view', 'Big graphs', 'vl-pri', ' data-v="graph"') : B('view', 'Show the video too', '', ' data-v="split"')) + (VL.qs && VL.tab !== 'qs' && !vlqDock() ? B('q-go', `Answer the questions (${vlqDone()}/${VL.qs.q.length})`) : '') + B('report', 'Lab report…', '', ' title="A printable page with your graphs, data and a claim-evidence-reasoning section"') + B('go-step', 'Mark more', '', ' data-k="2"') + (VL.tracks.length < 4 ? B('obj-add', '+ Another object') : ''); }
   else if (VL.mode === 'axes'){ h = 'Move the origin or tilt the axes'; p = 'Click where x = 0, y = 0 should be. For a ramp, drag the x arrow (or use the buttons) to tilt the axes along it.';
     act = `<button type="button" class="vl-b" data-vl="tilt" data-d="-1" aria-label="Tilt 1 degree clockwise">↻ 1°</button><span class="vl-num">${vgNum(VL.axes.ang * 180 / Math.PI, 1)}°</span><button type="button" class="vl-b" data-vl="tilt" data-d="1" aria-label="Tilt 1 degree counterclockwise">↺ 1°</button><button type="button" class="vl-b" data-vl="tilt0">Level</button>${VL.axes.o ? B('axes-reset', 'Origin at first mark', 'vl-q') : ''}<span class="vl-sp"></span>` + B('mode', 'Done', 'vl-pri', ' data-m="track"'); }
   else { h = 'Fix wide-lens bend'; p = 'Click points along a straight edge, as the Lens tab says. Press Done there when finished.'; }
@@ -437,7 +444,9 @@ function vlLayout(){
   el.dataset.view = VL.view; el.classList.toggle('vl-fs', fs);
   el.querySelectorAll('[data-vl="view"]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === VL.view));
   el.querySelectorAll('[data-vl="tab"]').forEach(b => { const on = b.dataset.t === VL.tab; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; });
-  ['graph', 'table', 'lens'].forEach(k => { vlQ('#vl-p-' + k).hidden = k !== VL.tab; });
+  // questions sit beside the graphs when there's room (VL.qDock), otherwise in their own tab
+  const dock = vlqDock(); if (dock && VL.tab === 'qs') VL.tab = 'graph'; el.dataset.qdock = dock ? '1' : '';
+  vlqTabs(); ['graph', 'table', 'lens', 'qs'].forEach(k => { vlQ('#vl-p-' + k).hidden = !(k === VL.tab || (dock && k === 'qs' && VL.tab === 'graph')); });
   vlCtl(); vlPaint(); vlRes();
 }
 function vlSyncGraphs(){ const d = VL.graphs; if (!d) return; d.forEach(g => { g.cursorX = vlCount() ? vlT(VL.f - vlF0()) : null; g.draw(); }); }
@@ -472,15 +481,15 @@ function vlGraphImg(i, W = 700, H = 250){ const src = VL.graphs[i]; if (!src || 
   if (!src.autoView && src.view){ g.view = Object.assign({}, src.view); g.autoView = false; } host.querySelector('.vg-plot').style.height = H + 'px'; g.draw();
   const url = g.cv.width ? g.cv.toDataURL('image/png') : null, cap = g.rd.textContent.trim(); g.destroy(); host.remove(); return url && {url, cap}; }
 async function vlReport(){
-  if (vlCount() < 2){ vlToast('Mark the object first.'); return; } const R = VL.rep = VL.rep || {}, inc = R.inc || {strobe:true, graphs:true, table:true, cer:true};
+  if (vlCount() < 2){ vlToast('Mark the object first.'); return; } const R = VL.rep = VL.rep || {}, inc = Object.assign({strobe:true, graphs:true, table:true, cer:true, qs:true}, R.inc);
   const box = (n, lab, help) => `<label class="vl-fl">${lab}<span class="vl-sm">${help}</span><textarea class="vl-inp vl-ta" name="${n}" rows="2" maxlength="600">${esc(R[n] || '')}</textarea></label>`;
   const ck = (n, lab) => `<label class="vl-tg"><input type="checkbox" name="i-${n}"${inc[n] ? ' checked' : ''}> ${lab}</label>`;
   const r = await vlAsk('Print a lab report', `<label class="vl-fl">Title<input class="vl-inp" name="title" maxlength="80" value="${esc(R.title || 'Video lab: ' + (VL.name || 'motion').replace(/\.[^.]+$/, ''))}"></label>
     <label class="vl-fl">Question<span class="vl-sm">What did you set out to find? (Optional)</span><input class="vl-inp" name="q" maxlength="200" value="${esc(R.q || '')}" placeholder="Does the ball speed up at 9.8 m/s² as it falls?"></label>
-    <div class="vl-inc"><span class="vl-gsl">On the page</span>${ck('strobe', 'Strobe picture of the motion')}${ck('graphs', `The ${VL.gn > 1 ? `${VL.gn} graphs` : 'graph'}, as they look now`)}${ck('table', 'Data table')}${ck('cer', 'Claim, evidence and reasoning')}</div>
+    <div class="vl-inc"><span class="vl-gsl">On the page</span>${ck('strobe', 'Strobe picture of the motion')}${ck('graphs', `The ${VL.gn > 1 ? `${VL.gn} graphs` : 'graph'}, as they look now`)}${ck('table', 'Data table')}${ck('cer', 'Claim, evidence and reasoning')}${VL.qs ? ck('qs', `My answers to “${esc(VL.qs.t)}”`) : ''}</div>
     <div class="vl-cer">${box('claim', 'Claim', 'One sentence that answers the question.')}${box('ev', 'Evidence', 'Numbers from your graphs: a fit, a slope, an area, with units.')}${box('reas', 'Reasoning', 'The physics idea that links your evidence to your claim.')}
     <p class="vl-sm">Leave a box empty to get lines to write on by hand. Nothing is sent anywhere. To get a file, pick Save as PDF in the print window.</p></div>`, 'Print', false,
-    {wide:true, read:f => { const o = {}; ['title', 'q', 'claim', 'ev', 'reas'].forEach(n => { o[n] = f.elements[n].value.trim(); }); o.inc = {}; ['strobe', 'graphs', 'table', 'cer'].forEach(n => { o.inc[n] = f.elements['i-' + n].checked; }); return o; },
+    {wide:true, read:f => { const o = {}; ['title', 'q', 'claim', 'ev', 'reas'].forEach(n => { o[n] = f.elements[n].value.trim(); }); o.inc = {}; ['strobe', 'graphs', 'table', 'cer', 'qs'].forEach(n => { const c = f.elements['i-' + n]; o.inc[n] = c ? c.checked : true; }); return o; },
      init:f => { const tg = () => { f.querySelector('.vl-cer').hidden = !f.elements['i-cer'].checked; }; f.elements['i-cer'].addEventListener('change', tg); tg(); }});
   if (!r) return; Object.assign(R, r); vlKeep();
   let S = null; if (R.inc.strobe){ vlToast('Making the report…'); S = await vlStrobe(); }
@@ -501,7 +510,7 @@ function vlReportHTML(R, S, G){
   const cer = R.inc.cer ? `<div class="cer"><h2>Claim, evidence, reasoning</h2>${[['claim', 'Claim', 'What did you find? Answer the question in one sentence.'], ['ev', 'Evidence', 'Which numbers from your graphs or data back it up? Give units.'], ['reas', 'Reasoning', 'Which physics idea explains why that evidence supports the claim?']].map(([k, l, h]) => `<div class="cb"><b>${l}</b> <span>${h}</span>${R[k] ? `<p>${e(R[k]).replace(/\n/g, '<br>')}</p>` : lines(k === 'claim' ? 2 : 3)}</div>`).join('')}</div>` : '';
   return `<div class="rp"><h1>${e(R.title || 'Video lab report')}</h1><div class="who"><span>Name <i></i></span><span>Period <i class="s"></i></span><span>Date <i class="s"></i></span></div>
     ${R.q ? `<p class="q"><b>Question:</b> ${e(R.q)}</p>` : ''}<p class="facts">${facts}</p>
-    ${tall ? `<div class="two">${strobe}<div>${graphs}</div></div>` : strobe + graphs}${cer}${tab}</div>`;
+    ${tall ? `<div class="two">${strobe}<div>${graphs}</div></div>` : strobe + graphs}${VL.qs && R.inc.qs !== false ? `<div class="sec"><h2>${e(VL.qs.t)}</h2><div class="qs">${vlqItemsHTML(VL.qs, VL.qa ? VL.qa.a : [])}</div></div>` : ''}${cer}${tab}</div>`;
 }
 const VL_PRINT_CSS = `.tt{display:grid;grid-template-columns:1fr 1fr;gap:8pt;align-items:start}body{margin:0;font:11pt/1.35 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:#10131a}.rp h1{font-size:17pt;margin:0 0 6pt}.who{display:flex;gap:18pt;margin-bottom:6pt}.who span{display:flex;align-items:flex-end;gap:4pt;flex:1}.who span:nth-child(n+2){flex:0 0 auto}
 .who i{display:inline-block;border-bottom:1px solid #10131a;flex:1;min-width:1.2in;height:12pt}.who i.s{min-width:.9in}.q{margin:4pt 0}.facts{color:#4a5363;font-size:9pt;margin:2pt 0 8pt}
@@ -511,12 +520,12 @@ h2{font-size:12pt;margin:8pt 0 4pt}h2 small{font-weight:400;color:#4a5363;font-s
 .cb{border:1px solid #c5ccd6;border-radius:4pt;padding:5pt 8pt;margin-bottom:6pt;break-inside:avoid}.cb span{color:#4a5363;font-size:9pt}.cb p{margin:4pt 0 0}.ln{border-bottom:1px solid #9aa3b1;height:20pt}.cer h2{break-after:avoid}`;
 // print from a hidden frame (no pop-up to allow); Chrome's print window can also save a PDF
 function vlPrint(body, title){ const f = document.createElement('iframe'); f.setAttribute('aria-hidden', 'true'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; document.body.appendChild(f);
-  const d = f.contentDocument; d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:letter;margin:0.5in}${VL_PRINT_CSS}</style></head><body>${body}</body></html>`); d.close();
+  const d = f.contentDocument; d.open(); d.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>@page{size:letter;margin:0.5in}${VL_PRINT_CSS}${VLQ_PRINT_CSS}</style></head><body>${body}</body></html>`); d.close();
   const go = () => { try { f.contentWindow.focus(); f.contentWindow.print(); } catch (e){} setTimeout(() => f.remove(), 60000); };
   const imgs = [...d.images]; Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; }))).then(() => setTimeout(go, 100)); VL.lastPrint = d; }
 
 /* ---------- results: graphs, table, lens ---------- */
-function vlRes(){ if (!VL.open) return; vlKeep(); if (VL.tab === 'graph') vlGraphs(); else if (VL.tab === 'table') vlTable(); else vlLensPane(); }
+function vlRes(){ if (!VL.open) return; vlKeep(); if (VL.tab === 'graph') vlGraphs(); else if (VL.tab === 'table') vlTable(); else if (VL.tab === 'qs') vlqPane(); else vlLensPane(); if (VL.tab === 'graph' && vlqDock()) vlqPane(); vlqTabs(); }
 function vlSeries(G, D){
   const u = vlU(), key = G.key, opt = {style:G.style, grid:G.grid, xr:G.xr, yr:G.yr, eq:G.eq, equal:key === 'path' && G.equal !== false}, nm = d => VL.tracks.length > 1 ? `Object ${d.T.name}` : '';
   if (key === 'path') return {key, opt, fitAuto:'quad', xl:'x', xu:u, yl:'y', yu:u, series:D.filter(d => d.fr.length).map(d => ({xs:d.x, ys:d.y, fr:d.fr, color:d.T.color, name:nm(d)}))};
@@ -707,7 +716,8 @@ function vlLensSaved(){ try { return JSON.parse(localStorage.getItem('vl-lenses'
 async function vlAct(e){
   const b = e.target.closest('[data-vl]'); if (!b || !VL.el.contains(b) || b.disabled) return; const a = b.dataset.vl;
   if (a === 'close') vlClose(); else if (a === 'step') vlGo(VL.f + +b.dataset.d); else if (a === 'play' || a === 'watch') vlPlay();
-  else if (a === 'sample'){ VL.v.crossOrigin = 'anonymous'; vlLoad(null, 'media/vl-sample.webm'); VL.v.addEventListener('error', () => { vlQ('#vl-empty').hidden = false; vlToast('The sample video isn’t available here.'); }, {once:true}); }
+  else if (a === 'sample') vlSample();
+  else if (a.startsWith('q-')) vlqAct(a, b);
   else if (a === 'vzoom'){ if (b.dataset.k === 'fit'){ VL.zm = {s:1, x:0, y:0}; vlZoom(1); } else vlZoom(b.dataset.k === 'in' ? 1.5 : 1 / 1.5); }
   else if (a === 'view'){ VL.view = b.dataset.v; vlLayout(); }
   else if (a === 'fs'){ if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else (VL.el.requestFullscreen ? VL.el.requestFullscreen() : Promise.reject()).catch(() => vlToast('Full screen isn’t available here.')); }
@@ -717,7 +727,7 @@ async function vlAct(e){
   else if (a === 'obj-add') vlObjAdd();
   else if (a === 'del'){ const T = VL.tracks[VL.cur]; if (T.pts[VL.f]){ vlSnap(); delete T.pts[VL.f]; vlPaint(); vlRes(); } else vlToast('No mark on this frame.'); }
   else if (a === 'auto') vlAuto();
-  else if (a === 'go-step'){ const k = +b.dataset.k; if (k === 1){ VL.mode = 'scale'; VL.doneMark = false; } else if (!VL.scale){ vlToast('Set the scale first: click both ends of the meter stick.'); return; } else if (k === 2){ VL.mode = 'track'; VL.doneMark = false; } else { if (vlCount() < 2){ vlToast('Mark the object in two or more frames first.'); return; } VL.mode = 'track'; VL.doneMark = true; VL.tab = 'graph'; if (VL.view === 'split' && window.innerWidth < 1600 && !VL.bigOnce){ VL.bigOnce = true; VL.view = 'graph'; } } /* on a laptop screen the graphs get the room (once; the guide offers the video back) */ VL.tmp = []; vlLayout(); }
+  else if (a === 'go-step'){ const k = +b.dataset.k; if (k === 1){ VL.mode = 'scale'; VL.doneMark = false; } else if (!VL.scale){ vlToast('Set the scale first: click both ends of the meter stick.'); return; } else if (k === 2){ VL.mode = 'track'; VL.doneMark = false; } else { if (vlCount() < 2){ vlToast('Mark the object in two or more frames first.'); return; } if (!VL.doneMark && await vlqPreGate()) return; VL.mode = 'track'; VL.doneMark = true; VL.tab = 'graph'; if (VL.view === 'split' && window.innerWidth < 1600 && !VL.bigOnce){ VL.bigOnce = true; VL.view = 'graph'; } } /* on a laptop screen the graphs get the room (once; the guide offers the video back) */ VL.tmp = []; vlLayout(); }
   else if (a === 'stray-del'){ const sv = vlStrays(); if (sv.length){ vlSnap(); sv.forEach(x => { delete VL.tracks[x.ti].pts[x.f]; }); vlPaint(); vlRes(); vlLayout(); vlToast(`Removed ${sv.length} stray mark${sv.length === 1 ? '' : 's'}. Ctrl+Z brings ${sv.length === 1 ? 'it' : 'them'} back.`); } }
   else if (a === 'stray-go'){ const sv = vlStrays(); if (sv.length){ VL.cur = sv[0].ti; vlGo(sv[0].f); vlLayout(); } }
   else if (a === 'unsure-go'){ const un = vlUnsure(VL.cur); if (un.length){ vlGo(un.find(f => f > VL.f) ?? un[0]); } }
@@ -769,16 +779,20 @@ async function vlAct(e){
   else if (a === 'help') vlPop(b, `<div class="vl-menu vl-help"><b>Film it well</b><ol><li>Use the 1× or 2× lens, not 0.5×. Stand back 3 m or more.</li><li>Hold the phone still and square to the motion (a tripod or a stack of books).</li><li>Put a meter stick in the same plane as the motion.</li><li>Keep the motion in the middle of the picture.</li><li>On iPhones, Settings → Camera → Formats → Most Compatible plays on every Chromebook.</li></ol>
       <b>Keys</b><ul><li>← → step a frame (Shift: 10 frames), Space plays</li><li>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes this frame’s mark</li><li>On a graph: ← → move along the points, + − zoom, 0 fits all</li><li>F full screen, Esc closes</li></ul><p class="vl-sm">Velocity is (x after − x before) ÷ (time between them), so you can check any row by hand.</p></div>`, () => false);
 }
+function vlSample(){ VL.v.crossOrigin = 'anonymous'; vlLoad(null, 'media/vl-sample.webm'); VL.v.addEventListener('error', () => { vlQ('#vl-empty').hidden = false; vlToast('The sample video isn’t available here.'); }, {once:true}); }
 function vlObjAdd(){ vlSnap(); VL.mode = 'track'; VL.doneMark = false; const i = VL.tracks.length; VL.tracks.push({name:'ABCD'[i], color:VL_COLORS[i], pts:{}}); VL.cur = i; const f0 = vlF0(); if (vlCount()) vlGo(f0); vlPaint(); vlRes(); vlLayout(); vlToast(`Now marking object ${'ABCD'[i]}. Start at the same frame as A.`); }
 function vlSizePop(b){ vlPop(b, `<div class="vl-menu" role="menu">${[8, 12, 16, 24, 32, 48].map(r => `<button type="button" role="menuitemradio" aria-checked="${VL.rad === r}" data-p="${r}">${r * 2} px${r === 16 ? ' (most balls)' : ''}</button>`).join('')}</div>`, v => { VL.rad = +v; vlPaint(); }); }
 function vlLineDone(){ VL.lines = VL.lines.filter(x => x.length); VL.mode = VL.scale ? 'track' : 'scale'; vlLensPane(); vlPaint(); }
 function vlApplyFile(o, msg){ vlSnap(); Object.assign(VL, {tracks:o.tracks || vlFresh().tracks, scale:o.scale || null, axes:o.axes || {o:null, ang:0}, lens:Object.assign({k1:0, k2:0, id:'main'}, o.lens), lines:o.lines || [], fps:+o.fps || VL.fps, every:+o.every || 1, cur:0, mode:o.scale ? 'track' : 'scale'});
   const G = o.graphs; if (G && Array.isArray(G.g)){ VL.g = [0, 1, 2, 3].map(i => Object.assign(vlGOpt(['x', 'vx', 'ax', 'y'][i]), G.g[i] || {})); VL.gn = Math.max(1, Math.min(4, +G.gn || 2)); VL.smooth = +G.smooth || 0; VL.link = G.link !== false; VL.gUser = !!G.gUser; }
   VL.model = {}; if (o.model && typeof o.model === 'object') ['x', 'y'].forEach(k => { const q = o.model[k]; if (q && typeof q === 'object') VL.model[k] = {p0:+q.p0 || 0, v0:+q.v0 || 0, a:+q.a || 0}; }); VL.rep = o.rep && typeof o.rep === 'object' ? o.rep : {};
+  // guided questions saved with the analysis (files from before them have none: the current set stays)
+  const qs = vlqClean(o.qs); if (qs){ VL.qs = qs; const A = o.qa && Array.isArray(o.qa.a) ? o.qa.a : []; VL.qa = {id:qs.id, a:A.slice(0, 30).map(x => ({v:x && typeof x.v === 'string' ? x.v.slice(0, 800) : '', r:x && /^(ok|no|sign)$/.test(x.r) ? x.r : '', n:x && +x.n || 0}))}; }
   if (o.W && (o.W !== VL.W || o.H !== VL.H)) vlToast('This video is a different size from the one the analysis was made with.'); else vlToast(msg || 'Analysis opened.'); vlRender(); vlLayout(); }
 function vlKey(e){
   if (!VL.open) return; const t = e.target, typing = t && (/^(INPUT|TEXTAREA)$/.test(t.tagName) && !/^(range|checkbox)$/.test(t.type));
   if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); if (VL.dlg) VL.dlg(); else if (VL.pop) vlPopClose(); else if (VL.auto) VL.auto = false; else if (VL.mode === 'line') vlLineDone(); else if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else vlClose(); return; }
+  if (!VL.dlg && vlqKey(e)) return;
   if (VL.dlg || typing) return;
   const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), inGraph = t && t.closest && t.closest('.vg');
   if (ctrl && k === 'z'){ e.preventDefault(); if (e.shiftKey) vlRestore(VL.redo, VL.hist); else vlRestore(VL.hist, VL.redo); return; }
@@ -793,7 +807,7 @@ function vlKey(e){
   else if (e.key === '0' && VL.W){ e.preventDefault(); VL.zm = {s:1, x:0, y:0}; vlZoom(1); }
   else if (k === 'f' && VL.W){ e.preventDefault(); vlAct({target:vlQ('[data-vl="fs"]')}); }
 }
-try { if (typeof ACT !== 'undefined') Object.assign(ACT, {'video-lab':() => vlOpen()}); } catch (e){}
+try { if (typeof ACT !== 'undefined') Object.assign(ACT, {'video-lab':() => vlOpen({teacher:true})}); } catch (e){}
 
 const VL_CSS = `
 #vl{position:fixed;inset:0;z-index:58;background:var(--bg,#eef0f4);color:var(--ink,#10131a);display:flex;flex-direction:column;font:14px/1.45 Inter,system-ui,-apple-system,sans-serif;--vlr:10px}
@@ -852,7 +866,8 @@ html.dk #vl .vl-warn{background:#3a2410;color:#ffd8a8}
 .vl-tabs{display:flex;gap:2px;padding:8px 10px 0;border-bottom:1px solid var(--line,#dde2ea)}
 .vl-tabs button{border:0;background:transparent;color:var(--muted,#5b6474);font:600 13.5px inherit;font-family:inherit;padding:8px 14px;border-bottom:2px solid transparent;cursor:pointer;margin-bottom:-1px}
 .vl-tabs button[aria-selected="true"]{color:var(--ink,#10131a);border-bottom-color:var(--brand,#1f4fd8)}
-.vl-pane{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column}.vl-pane[hidden]{display:none}
+.vl-pane{flex:1;min-height:0;min-width:0;overflow:auto;display:flex;flex-direction:column}.vl-pane[hidden]{display:none}.vl-panes{flex:1;min-height:0;display:flex}
+#vl[data-qdock="1"] #vl-p-qs{flex:0 0 min(380px,40%);border-left:1px solid var(--line,#dde2ea)}
 .vl-gbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px}
 .vl-graphs{flex:1;min-height:0;display:grid;grid-template-rows:minmax(190px,1fr);gap:8px;padding:0 10px 10px}
 .vl-graphs[data-focus] .vl-gslot:not(.vl-on){display:none}

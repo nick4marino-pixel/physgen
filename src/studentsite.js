@@ -72,8 +72,19 @@ function ssManifest(k, W, o){
   // bf: the light student page's bank files (one per unit) that hold this link's built-in problems
   let tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch {}
   // tz: the teacher's time zone, so "opens on" days start at the teacher's midnight on every student's device
-  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, tz ? {tz} : {}, lo.bank && lo.bank.size ? {bf:[...lo.bank].sort()} : {}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, asg.length ? {as:asg} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
+  return Object.assign(d, {k:'hub', u, cn:courseName(k), at:new Date().toISOString()}, tz ? {tz} : {}, lo.bank && lo.bank.size ? {bf:[...lo.bank].sort()} : {}, st, per.length ? {pp:per} : {}, Object.keys(tw).length ? {tw} : {}, asg.length ? {as:asg} : {}, ssVq(C).length ? {vq:ssVq(C)} : {}, rep ? {rep:1} : {}, o.preview ? {pv:1} : {}, lo.dropped ? {dropped:lo.dropped} : {});
 }
+/* ---------- Video lab question sets (written in the video lab, S.meta.vlSets) ----------
+   Every set goes to every course unless the teacher turns it off for a course (C.vqOff: set ids), so a new set reaches students at once. */
+let SS_VQP = 0;
+window.vlqHost = {sets:() => Array.isArray(S.meta.vlSets) ? S.meta.vlSets : [],
+  // students' hub links that the site or the ratings sheet keeps get the new questions a few seconds after the last change
+  save:L => { S.meta.vlSets = L; S.dirty = true; saveSoon(); clearTimeout(SS_VQP); SS_VQP = setTimeout(async () => { try { const W = S.meta.studentSite; if (ssOut(W)) await ssPush(W); } catch (e){} }, 4000); }};
+const ssVq = C => (typeof vlqTSets === 'function' ? vlqTSets() : []).filter(s => !(Array.isArray(C.vqOff) && C.vqOff.includes(s.id)));
+function ssVqRows(C){ const L = typeof vlqTSets === 'function' ? vlqTSets() : [];
+  if (!L.length) return `<div class="ss-opt"><span class="ss-opt-t"><b>Video lab questions</b><span class="help">None yet. Write question sets in Games → Video lab → Questions, and students get them here.</span></span></div>`;
+  const off = Array.isArray(C.vqOff) ? C.vqOff : [];
+  return L.map(s => `<label class="ss-opt"><span class="ss-opt-t"><b>Video lab questions: ${esc(s.t)}</b><span class="help">${s.q.length} question${s.q.length === 1 ? '' : 's'}${s.vid === 'sample' ? ' · uses the sample video' : ''}. Edit in Games → Video lab.</span></span><input type="checkbox" class="ss-sw" data-vq="${esc(s.id)}"${off.includes(s.id) ? '' : ' checked'}></label>`).join(''); }
 /* ---------- Assigned sets (step 4c) ----------
    C.as: [{id, key, name, qs:[question ids], goal:0 (finish every question) or N (N right on the first try), pd:{period:due}, due (no periods), made,
    from (the day it opens), seq (opens once students finish the set above it), ord (questions open one at a time, in order)}].
@@ -344,7 +355,7 @@ async function studentSiteDialog(k0){
         ${F2('Worked example', opt('example', C.opts.example === false ? 0 : C.opts.exampleAfter, [[1, 'After 1 miss'], [2, 'After 2 misses'], [3, 'After 3 misses'], [0, 'Never']]))}
         ${F2('Show the answer and solution', opt('reveal', C.opts.reveal, [['auto', 'When attempts run out'], ['button', +C.opts.attempts > 1 ? `Also a button after ${+C.opts.attempts - 1} miss${+C.opts.attempts === 2 ? '' : 'es'}` : +C.opts.attempts === 0 ? 'Also a button after 3 misses' : 'Also a button (not with 1 try)']]))}</div>
         <div class="ss-opts"><label class="ss-opt"><span class="ss-opt-t"><b>Step-by-step help on calculations</b><span class="help">Unknown, givens, big idea and equation, then a worked example.</span></span><input type="checkbox" class="ss-sw" data-ob="ladder"${C.opts.ladder === false ? '' : ' checked'}${C.opts.hints === 'off' ? ' disabled' : ''}></label>
-        <label class="ss-opt"><span class="ss-opt-t"><b>Video lab follows the object</b><span class="help">Off: students click it in every frame.</span></span><input type="checkbox" class="ss-sw" data-ob="vlFollow"${C.opts.vlFollow === false ? '' : ' checked'}></label></div>
+        <label class="ss-opt"><span class="ss-opt-t"><b>Video lab follows the object</b><span class="help">Off: students click it in every frame.</span></span><input type="checkbox" class="ss-sw" data-ob="vlFollow"${C.opts.vlFollow === false ? '' : ' checked'}></label>${ssVqRows(C)}</div>
         <p class="help m-0">Test-only questions never go to students. Units with enough open questions also get a practice test and a study guide. ${sheet ? 'After each problem, students tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names, and you see them in Data → Ratings.' : 'Connect a ratings sheet in Data → Ratings to ask students how spicy each problem was.'}</p></section>
       ${SS2(4, 'tw', 'Test windows', 'The hub closes for a period during its test.')}${per.length ? `<div class="ss-tws">${per.map(p => { const w = C.tw[p] || []; return `<div class="ss-tw" data-p="${esc(p)}"><b>Period ${esc(p)}</b><input type="datetime-local" class="inp ss-tw0" value="${esc(w[0] || '')}" aria-label="Period ${esc(p)} test starts"><span class="help">to</span><input type="datetime-local" class="inp ss-tw1" value="${esc(w[1] || '')}" aria-label="Period ${esc(p)} test ends"><button type="button" class="btn sm ghost" data-twx="${esc(p)}"${w[0] || w[1] ? '' : ' hidden'}>Clear</button><span class="ss-twbad tx-warn" role="alert">${esc(ssTwBad(w))}</span></div>`; }).join('')}</div>` : `<div class="flex flex-wrap items-center gap-3"><span class="help">Add your class periods so students can pick theirs and you can close the hub during a test.</span><button type="button" class="btn sm" data-act="courses">Courses I teach</button></div>`}</section>
       ${SS2(5, 'rp', 'Share the link', sheet ? 'One link per course. It never changes, so post it once and save your changes here.' : 'The link holds these settings, so after a change, copy a new link and post it in place of the old one.')}
@@ -436,6 +447,7 @@ async function studentSiteDialog(k0){
           redrawKeep(x); return; }
         const tw = x.closest('.ss-tw'); if (tw){ const w = C.tw[tw.dataset.p] = (C.tw[tw.dataset.p] || ['', '']).slice(0, 2); w[x.classList.contains('ss-tw0') ? 0 : 1] = x.value; if (!w[0] && !w[1]) delete C.tw[tw.dataset.p]; const bad = $('.ss-twbad', tw); if (bad) bad.textContent = ssTwBad(w); const cx = $('[data-twx]', tw); if (cx) cx.hidden = !w[0] && !w[1]; return; }
         if (x.dataset.ob){ C.opts[x.dataset.ob] = x.checked; return; }
+        if (x.dataset.vq){ const off = new Set(Array.isArray(C.vqOff) ? C.vqOff : []); if (x.checked) off.delete(x.dataset.vq); else off.add(x.dataset.vq); C.vqOff = [...off]; return; }
         if (x.dataset.o === 'hints'){ C.opts.hints = x.value; const lb = $('[data-ob=ladder]', body); if (lb) lb.disabled = x.value === 'off'; return; }
         if (x.dataset.o){ const v = x.value, o = C.opts; if (x.dataset.o === 'example'){ o.example = +v > 0; o.exampleAfter = +v || 2; } else if (x.dataset.o === 'attempts'){ o.attempts = +v; redraw(); const n = $('[data-o=attempts]', body); if (n) n.focus(); } else o[x.dataset.o] = v; return; }
         if (x.id === 'ss-rep'){ W.report = x.checked; if (x.checked) toast('Reporting is on for both courses. Move your sheet to your school account first if it isn’t there yet.'); } });

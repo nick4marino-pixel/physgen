@@ -2859,7 +2859,7 @@ function classRun(m, root){
     else if (h === 'fx') practice('fx', b.dataset.q);
     else if (h === 'ft') practice('ft', b.dataset.t);
     else if (h === 'fc') fcShow();
-    else if (h === 'vlab' && typeof vlOpen === 'function') vlOpen({follow:!(m.opts && m.opts.vlFollow === false)});
+    else if (h === 'vlab' && typeof vlOpen === 'function') vlOpen({follow:!(m.opts && m.opts.vlFollow === false), sets:Array.isArray(m.vq) ? m.vq : []});
     else if (h === 'fohide'){ if (FO){ FO.x = 1; try { localStorage.setItem(WK, JSON.stringify(FO)); } catch {} } render(); const t = $('.hb-tile'); if (t) t.focus(); }
   });
   root._hub = () => ({H, save, fresh, msHas, plState, MS, plNext, plFocus, rvCount, rvBuild, dnum, ptPick, ptGet, mkInst, ptMark, sgOf, units, heatQ, ptCan, items, AS, FO, asProg, asCode});   // for tests
