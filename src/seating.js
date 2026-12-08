@@ -356,7 +356,7 @@ function seatRender(){
     ${d.rooms.length ? `<label class="seat-pick"><span>Room</span><select class="inp" id="seat-room">${d.rooms.map(r => `<option value="${esc(r.id)}"${room && r.id === room.id ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}<option value="+">New room…</option></select></label>
       <button class="btn sm${SEAT.edit ? ' primary' : ''}" data-act="seat-edit" aria-pressed="${SEAT.edit}" title="Move, add and rotate tables">${ico('pencil', 15)} ${SEAT.edit ? 'Done with room' : 'Edit room'}</button>` : ''}
     <span class="ml-auto flex gap-1 items-center flex-wrap">
-      ${ro && room && !SEAT.edit ? `<button class="btn primary" data-act="seat-new" title="A new chart that keeps your rules and avoids past partners (N)">${ico('dice', 16)} New chart</button>
+      ${ro && room && !SEAT.edit ? `<button class="btn${sh && sh.kind !== 'draft' ? ' primary' : ''}" data-act="seat-new" title="A new chart that keeps your rules and avoids past partners (N)">${ico('dice', 16)} New chart</button>
       <button class="btn sm" data-act="seat-import" title="Add charts you made before, so new charts avoid those partners">${ico('upload', 15)} Import past charts</button>
       <details class="menu seat-menu"><summary class="btn sm">More <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop">
         <div class="menu-h">Share</div><button data-act="seat-print">Print…</button><button data-act="seat-proj">Show on the projector</button><button data-act="seat-csv"${sh ? '' : ' disabled'}>Download a spreadsheet (.csv)</button>
