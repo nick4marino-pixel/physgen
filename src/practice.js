@@ -2028,7 +2028,8 @@ function classRun(m, root){
   function hubHTML(){
     const D = doneIds(), ot = openT(), last = H.last && tByCode(H.last), cont = last && isOpen(last) ? last : null;
     // the side rail: one line per tool (a short note under it), grouped under headings, so each is easy to find
-    const tile = (h, ic, title, sub2, extra = '') => `<button type="button" class="hb-tile hb-row" data-h="${h}"${extra}><span class="hb-ic" aria-hidden="true">${ic}</span><span><b>${title}</b><small>${sub2}</small></span></button>`;
+    // a tool's line under its name only when it says something that changes (what's due, how many built); fixed names stand alone
+    const tile = (h, ic, title, sub2, extra = '') => `<button type="button" class="hb-tile hb-row" data-h="${h}"${extra}><span class="hb-ic" aria-hidden="true">${ic}</span><span><b>${title}</b>${sub2 ? `<small>${sub2}</small>` : ''}</span></button>`;
     const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
     // When the session plan is asking, the warm-up rides in the same card as one line, so open topics stay on the first screen
     let plw = plHTML();
@@ -2043,8 +2044,8 @@ function classRun(m, root){
     const top = `<header class="pr-head hb-head hb-top"><div class="hb-toprow"><div><h1>${esc(m.title || 'Physics study hub')}</h1>${m.cn ? `<div class="pr-sm">${esc(m.cn)}</div>` : ''}</div>${per}</div></header>`;
     const topics = `<section class="pr-card hb-topics" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">${groups.some(g => g.ul || g.ts.some(t => !isOpen(t))) ? 'Topics' : 'Open topics'}</h2>${groups.length ? groups.map(unitHTML).join('') + (groups.some(g => !g.ul && g.ts.some(isOpen) && ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`;
     const side = `<aside class="hb-side" aria-label="Study tools">
-      <nav class="pr-card hb-tools" aria-labelledby="hb-tph"><h2 class="hb-sh" id="hb-tph">Practice</h2>${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'All your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems, with roles') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}
-        <h2 class="hb-sh">Look back</h2>${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('myhabits', '✓', 'My habits', `${msGot()} of ${MS.length} built`)}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}<h2 class="hb-sh">Labs</h2>${typeof vlOpen === 'function' ? tile('vlab', '▷', 'Video lab', 'Measure motion in a video') : ''}</nav>
+      <nav class="pr-card hb-tools" aria-labelledby="hb-tph"><h2 class="hb-sh" id="hb-tph">Practice</h2>${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', '') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', '') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}${typeof vlOpen === 'function' ? tile('vlab', '▷', 'Video lab', '') : ''}
+        <h2 class="hb-sh">Look back</h2>${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', '')}${tile('myhabits', '✓', 'My habits', `${msGot()} of ${MS.length} built`)}${tile('howto', '★', 'How to study', '')}</nav>
       ${weekHTML()}</aside>`;
     return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + top
       + `<div class="hb-layout"><div class="hb-main">${msNewHTML() + plw + foHTML() + asCardHTML() + (plw.includes('id="hb-plh"') ? '' : warm) + topics}</div>${side}</div>` + foot();
@@ -2684,7 +2685,7 @@ function classRun(m, root){
       if (a === 'look'){ sub = null; view = 'hub'; plRf = true; render(); window.scrollTo(0, 0); plFocusTop(); } else { const t = document.querySelector('.hb-tile[data-h=fc]'); if (t) t.focus(); } }
   }
   // the hub's tile: what the timer is doing now
-  const fcTileSub = () => { const T = fcGet(); return fcRun(T) ? `${T.ph === 'focus' ? 'Focusing' : 'On a break'} · ${clock(fcLeft(T) / 1000)} left` : `${fcMin(H.pq.fm)} min focus, then a break`; };
+  const fcTileSub = () => { const T = fcGet(); return fcRun(T) ? `${T.ph === 'focus' ? 'Focusing' : 'On a break'} · ${clock(fcLeft(T) / 1000)} left` : ''; };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && fcEl && root.isConnected){ const T = fcGet(); if (fcRun(T) && !T.pz && now() >= T.e) fcEnd(T, false); } });
   window.addEventListener('storage', e => { if (e.key === FCK && root.isConnected) fcDraw(); });   // another tab started or stopped it
   function ptOpen(ui){ const u = unitAt(ui); if (!u || !ptCan(u)){ view = 'hub'; render(); return; } ptU = ui; ptPred = null; ptCur = u.name; view = ptGet() ? 'ptrun' : 'pt'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
@@ -3098,7 +3099,27 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-subtop+.hb-habits{margin-top:0}.hb-habits+.hb-myh{margin-top:14px}
 #pr-root:has(>.hb-layout){max-width:1180px}
 @container (min-width:600px) and (max-width:939px){.hb-tools{grid-template-columns:1fr 1fr;column-gap:6px}.hb-tools .hb-sh{grid-column:1/-1}}
-@container (min-width:940px){.hb-layout{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.hb-main{display:grid;gap:14px;min-width:0}.hb-topics,.hb-side{order:0}}`;
+@container (min-width:940px){.hb-layout{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.hb-main{display:grid;gap:14px;min-width:0}.hb-topics,.hb-side{order:0}}
+/* Design pass (Dec 2026): one blue per screen. A chosen chip is a quiet gray with dark text and a text action is an ink pill, so the screen's
+   one main button (Start, Check) is the only blue. The session plan's choices are iOS-style segmented controls: a gray track, the choice a raised white pill */
+.pr-chip[aria-pressed=true]{background:#e8ebf1;border-color:#c5cbd6;color:#14161b;font-weight:600}.pr-chip[aria-pressed=true] .pr-sm{color:#3b4252}
+.pr-chip.done[aria-pressed=true]{background:#2f9e5b;border-color:#2f9e5b;color:#fff}
+.hb-plan .pr-chips{display:inline-flex;width:fit-content;max-width:100%;justify-self:start;align-self:start;gap:2px;background:#eceef3;border-radius:12px;padding:3px}
+.hb-plan .pr-chips .pr-chip{border:0;background:transparent;border-radius:9px;color:#3b4252;font-weight:500;min-height:38px}
+.hb-plan .pr-chips .pr-chip:hover{background:rgba(255,255,255,.6)}
+.hb-plan .pr-chips .pr-chip[aria-pressed=true]{background:#fff;color:#14161b;font-weight:600;box-shadow:0 1px 2px rgba(20,22,27,.12),0 0 0 .5px rgba(20,22,27,.08)}
+.pr-link{color:#14161b}
+/* Headings: sentence case, not small capitals; card titles semibold */
+.hb-uh{text-transform:none;letter-spacing:0;font:600 15px Inter,system-ui,sans-serif;color:#14161b}
+.hb-sh{text-transform:none;letter-spacing:0;font:600 13px Inter,system-ui,sans-serif;color:#5b6475}
+.hb-h2{font-weight:650}.pr-head h1{font-weight:700;letter-spacing:-.01em}
+/* Topics at a glance: a grid of small cards (three across on a Chromebook, one on a phone). The badge shows once a topic is started */
+.hb-unit{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}.hb-unit>:not(.hb-topic){grid-column:1/-1}
+.hb-unit>.hb-topic{grid-template-columns:minmax(0,1fr) auto;min-height:0;padding:9px 12px;gap:6px 10px;align-content:space-between}
+.hb-unit>.hb-topic .hb-bar{grid-column:1/-1;grid-row:2;height:6px;width:auto}
+.hb-unit>.hb-topic .hb-st.st-new{display:none}.hb-unit>.hb-topic .hb-tn b{font-size:14.5px}
+/* Slow Chromebooks skip drawing topic cards far below the screen until they scroll near */
+.hb-topic{content-visibility:auto;contain-intrinsic-size:auto 64px}`;
 /*STUDENT-END*/
 
 

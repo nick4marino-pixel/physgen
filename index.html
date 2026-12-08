@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-7af56v/SUxn6xV+tgvdrAOyFFnD6rKpvazt/Lym0cMo=' 'sha256-AHjkUFBETFrGI6MrcghPL28Cp0v9uFfbCyY+4O+mUos=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-7af56v/SUxn6xV+tgvdrAOyFFnD6rKpvazt/Lym0cMo=' 'sha256-C0kpQqib0Mi08SPasNIXJcO/v0b+FYDLuJRHc1ihV1I=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -3099,7 +3099,7 @@ html.dk .gw-pop{background-color:#1c1c1e;border-color:#3a3a3c}
   .hm-body{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,420px);align-items:start;gap:22px}
   .hm-mainc,.hm-rail{display:grid;gap:18px;align-content:start;min-width:0}
   .hm-rail .hm-cols{grid-template-columns:1fr;gap:12px}
-  .hm-mainc .hm-tgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hm-mainc .hm-tgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .hm-rail .hm-site{margin-top:0}.hm-rail .hm-site .help{white-space:normal}
   .hm-rail .hm-h2{margin-top:2px}
 }
@@ -4161,6 +4161,7 @@ html.dk .st-danger b{color:#ff453a}
 }
 @media (prefers-reduced-motion:reduce){.st-sw,.st-sw span{transition:none}.st-flash{animation:none}}
 /* Home: buttons in place of the old blue links */
+.hm-cps{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:6px}.hm-cps .hm-pill{margin-left:0}
 .hm-pill{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;margin-left:4px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--brand);font:inherit;font-size:13px;font-weight:500;cursor:pointer;vertical-align:middle}
 .hm-pill:hover{border-color:var(--brand);background:var(--soft)}
 html.dk .hm-pill{background:#1c1c1e;border-color:#38383a;color:#64a8ff}
@@ -4233,12 +4234,13 @@ body[data-ws]:not([data-ws="home"]) #tour-nudge{display:none!important}
 @media (min-width:640px){#ws-nav .wsbtn .ws-l,#ws-nav .wsbtn .ws-s{display:none!important}#ws-nav .wsbtn .ws-m{display:inline!important}}
 #ws-nav{background:transparent!important;padding:0!important;gap:2px!important;align-items:center}
 #ws-nav .wsbtn{padding:5px 11px;min-height:32px;font-weight:500;color:#3a3a3c;border-radius:8px}
-#ws-nav .wsbtn:hover{background:rgba(97,64,153,.07)}
-#ws-nav .wsbtn[aria-pressed=true],#ws-nav .wsbtn[aria-current=page]{background:#f1ebfa;color:#4b2f7a;font-weight:600;box-shadow:none}
+/* the open tab is neutral gray with dark text: blue is kept for each screen's one main button */
+#ws-nav .wsbtn:hover{background:rgba(0,0,0,.05)}
+#ws-nav .wsbtn[aria-pressed=true],#ws-nav .wsbtn[aria-current=page]{background:#e8e8ed;color:#1d1d1f;font-weight:600;box-shadow:none}
 .ws-sep{flex:none;width:1px;height:18px;margin:0 7px;background:#d9d9de}
 html.dk #ws-nav .wsbtn{color:#d1d1d6}
 html.dk #ws-nav .wsbtn:hover{background:rgba(255,255,255,.06)}
-html.dk #ws-nav .wsbtn[aria-pressed=true],html.dk #ws-nav .wsbtn[aria-current=page]{background:rgba(187,163,226,.18);color:#e4d6fb;box-shadow:none}
+html.dk #ws-nav .wsbtn[aria-pressed=true],html.dk #ws-nav .wsbtn[aria-current=page]{background:rgba(255,255,255,.14);color:#f5f5f7;box-shadow:none}
 html.dk .ws-sep{background:#3a3a3c}html.dk #ws-nav{background:transparent!important}
 @media (max-width:1023px){.ws-sep{display:none}}
 #save-state[data-st=ok]{font-size:0;display:inline-grid;place-items:center;width:22px;height:22px}
@@ -25462,15 +25464,24 @@ function homeUnitOpts(units, u){ const o = t => `<option value="${esc(t)}"${t ==
   if (!MY_UNITS.size) return units.map(o).join('');
   const mine = hc ? courseUnits(hc, S.meta) : [...MY_UNITS], a = units.filter(t => mine.includes(t)), b = units.filter(t => !mine.includes(t));
   return `<optgroup label="${esc(hc ? COURSES[hc].name : 'My courses')}">${a.map(o).join('')}</optgroup>${b.length ? `<optgroup label="Other units">${b.map(o).join('')}</optgroup>` : ''}`; }
+// Waiting to be graded: copies of one test saved for different periods or courses ("Unit 3 Test (Period 2)", "Unit 3 Test (Honors)")
+// share one row. lab(e) is the short name of a copy: P2, Honors, or its date when nothing tells them apart.
+function homeWaitGroups(list){
+  const base = t => String(t || 'Untitled').replace(/\s*\((?:P|Period|Per\.?)\s*\d+\)\s*$/i, '').replace(/\s*\((?:Regular|Honors|AP[^)]*)\)\s*$/i, '').trim();
+  const tag = t => { const m = /\((?:P|Period|Per\.?)\s*(\d+)\)\s*$/i.exec(t || ''); if (m) return 'P' + m[1]; const c = /\(((?:Regular|Honors|AP[^)]*))\)\s*$/i.exec(t || ''); return c ? c[1] : ''; };
+  const out = [], by = new Map();
+  list.forEach(e => { const k = base(e.title).toLowerCase(); let G = by.get(k); if (!G){ G = {t:base(e.title), es:[]}; by.set(k, G); out.push(G); } G.es.push(e); });
+  const day = e => { const d = new Date(e.given || e.date); return isNaN(d) ? 'Copy' : d.toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
+  const ord = t => { const m = /^P(\d+)$/.exec(t); return m ? +m[1] : t ? 100 : 200; };
+  out.forEach(G => { G.lab = e => tag(e.title) || day(e); if (G.es.length > 1) G.es.sort((a, b) => ord(tag(a.title)) - ord(tag(b.title))); });
+  return out;
+}
 function homeBackup(){
   // Only a problem shows here: when work is safe, the mark beside Backup & share in the top bar says so
   if (CS.on) return CS.err ? `<span class="hm-warn">Not synced right now</span> <button class="hm-pill" data-act="cloud">See why</button>` : '';
   if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? '' : `<span class="hm-warn">Sync file paused</span> <button class="hm-pill" data-act="sync-reconnect">Turn it back on</button>`;
-  const last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : 0, days = last ? Math.floor((Date.now() - last) / 864e5) : 0;
-  const hasWork = S.history.length > 0 || (S.games || []).length > 0 || Object.values(S.grades).some(x => x && (x.students || []).length);
-  if (last && days < 14) return '';
-  if (last) return `<span class="hm-warn">Last backup ${days} days ago</span> <button class="hm-pill" data-act="backup">Back up now</button>`;
-  return hasWork ? `<span class="hm-warn">No backup yet</span> <button class="hm-pill" data-act="backup">Back up now</button>` : '';
+  // A backup that's due is said once: by the banner at the top (which can be snoozed) and the dot on Backup & share, not again here
+  return '';
 }
 function renderHome(){
   const box = $('#home-main'); if (!box) return;
@@ -25488,7 +25499,7 @@ function renderHome(){
   const T = (act, ic, label, sub, extra = '', main = false) => `<button class="hm-t${main ? ' main' : ''}" data-act="${act}"${extra}><span class="hm-t-ic">${homeIc(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
   const more = (n, ws) => n > 0 ? `<button class="hm-pill hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
   const step = (n, name, body, cls = '') => `<div class="hm-step${cls}"><h3 class="hm-sh"><span class="hm-n" aria-hidden="true">${n}</span>${name}</h3>${body}</div>`;
-  const waitIds = new Set(waiting.map(e => e.id)), recent = S.history.filter(e => e.config && e.id !== S.ui.libId && !waitIds.has(e.id)).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 2 : 3);
+  const waitIds = new Set(waiting.map(e => e.id)), recent = S.history.filter(e => e.config && e.id !== S.ui.libId && !waitIds.has(e.id)).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 1 : 2);
   // No greeting or counts: the page opens on the work. A backup or sync problem is the only thing above it.
   const bk = homeBackup();
   box.innerHTML = `<h1 class="sr-only">Home</h1>${bk ? `<p class="hm-alert">${bk}</p>` : ''}
@@ -25508,9 +25519,9 @@ function renderHome(){
     <section class="hm-tools hm-room" aria-labelledby="hm-rm"><h2 class="hm-h2" id="hm-rm">Your classroom</h2><div class="hm-tgrid">${[['seating', 'seat', 'Seating charts', 'New charts that avoid past partners'], ['class-tools', 'board', 'Board tools', 'Group leaders, random groups, timer, noise meter'], ['rosters', 'roster', 'Classes', 'Class lists for each period']].map(([a, ic, l, sub]) => `<button class="hm-tool" data-act="${a}"><span class="hm-tool-ic">${homeIc(ic)}</span><span><b>${l}</b><small>${sub}</small></span></button>`).join('')}</div></section>
     </div><aside class="hm-rail">
     ${g.count || recent.length || waiting.length || fix.length ? `<section class="hm-pick" aria-labelledby="hm-pk"><h2 class="sr-only" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">
-      ${g.count || recent.length ? `<div class="hm-card"><h3 class="hm-ch">Working on</h3>${g.count ? `<div class="hm-li hm-cur"><span class="min-w-0"><b class="block">${esc(S.config.title || 'Untitled')}</b><span class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'}${(S.config.docType || 'test') === 'test' ? ` · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}` : ''}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved' : 'not saved yet'}</span></span><span class="hm-btns"><button class="btn sm primary" data-act="ws" data-ws="gen">Open</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="give-test">Give it</button>' : ''}</span></div>` : ''}${recent.map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">saved ${esc(fmtDate(e.updated || e.date))}</span></span><button class="btn sm" data-act="home-open" data-id="${esc(e.id)}">Open</button></div>`).join('')}</div>` : ''}
-      ${waiting.length ? `<div class="hm-card"><h3 class="hm-ch">Waiting to be graded</h3>${ waiting.slice(0, 3).map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">${e.className ? esc(e.className) + ' · ' : ''}${e.given ? 'given ' + esc(fmtDate(e.given)) : 'saved ' + esc(fmtDate(e.date))}</span></span><button class="btn sm" data-act="home-grade" data-id="${esc(e.id)}">Grade</button></div>`).join('') + more(waiting.length - 3, 'grade')}</div>` : ''}
-      ${fix.length ? `<div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${ fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data')}</div>` : ''}
+      ${g.count || recent.length ? `<div class="hm-card"><h3 class="hm-ch">Working on</h3>${g.count ? `<div class="hm-li hm-cur"><span class="min-w-0"><b class="block">${esc(S.config.title || 'Untitled')}</b><span class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'}${(S.config.docType || 'test') === 'test' ? ` · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}` : ''}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved' : 'not saved yet'}</span></span><span class="hm-btns"><button class="btn sm" data-act="ws" data-ws="gen">Open</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="give-test">Give it</button>' : ''}</span></div>` : ''}${recent.map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">saved ${esc(fmtDate(e.updated || e.date))}</span></span><button class="btn sm" data-act="home-open" data-id="${esc(e.id)}">Open</button></div>`).join('')}</div>` : ''}
+      ${waiting.length ? `<div class="hm-card"><h3 class="hm-ch">Waiting to be graded</h3>${ homeWaitGroups(waiting).slice(0, 3).map(G => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(G.t)}</b><span class="help">${G.es[0].className ? esc(G.es[0].className) + ' · ' : ''}${G.es[0].given ? 'given ' + esc(fmtDate(G.es[0].given)) : 'saved ' + esc(fmtDate(G.es[0].date))}</span>${G.es.length > 1 ? `<span class="hm-cps"><span class="help">Grade</span>${G.es.map(e => `<button class="hm-pill" data-act="home-grade" data-id="${esc(e.id)}" title="Grade ${esc(e.title)}">${esc(G.lab(e))}</button>`).join('')}</span>` : ''}</span>${G.es.length > 1 ? '' : `<button class="btn sm" data-act="home-grade" data-id="${esc(G.es[0].id)}">Grade</button>`}</div>`).join('') + more(homeWaitGroups(waiting).length - 3, 'grade')}</div>` : ''}
+      ${fix.length ? `<div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${ fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0].text || r.issues[0]).split(/[:.] /)[0].slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data')}</div>` : ''}
     </div></section>` : ''}
     ${typeof nyHomeHTML === 'function' ? nyHomeHTML() : ''}
     ${typeof ssHomeHTML === 'function' ? ssHomeHTML() : ''}
@@ -31761,6 +31772,8 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Tidier Home', x:'On Home, copies of one test for different periods share one row under Waiting to be graded, with a Grade button for each period. A backup reminder shows once, at the top.'},
+  {d:'2026-12-08', t:'A calmer study hub', x:'On the study hub, open topics sit in a grid you can take in at a glance, with each one’s progress bar. Blue now marks only the button to press, like Start, and the open tab in the top bar is plain gray.'},
   {d:'2026-12-08', t:'The same points everywhere', x:'A question is worth the same points in every class period’s copy of a test: points or box points you set on one period’s tab count for all of them. In Grading’s class table, a question column shows its points when every version agrees, and each cell shows its own points when versions order the questions differently. Rubric steps print scaled to the question’s points, and the Library shows each saved test’s points from its versions.'},
   {d:'2026-12-08', t:'Click a name to grade that paper', x:'In Grading, click a student’s name in the class table to open their paper box by box at the first question not finished. If their version isn’t set yet, it asks which version they took and saves it for the table.'},
   {d:'2026-12-07', t:'Faster grading box by box', x:'Grading → Grade papers box by box: type a student’s name, press Enter, and press the letter of the version they took (their period comes from the class list). Type the points each box earned, or press Enter for all of them; what each box lost shows beside it. Shift+1, Shift+2… takes off a common mistake. When a paper is done, its score and what each question lost stay on screen while you open the next one, so you can write them on the paper, and Fix a score opens it again. The box you’re on stays in one spot on the screen.'},
@@ -33932,7 +33945,8 @@ function classRun(m, root){
   function hubHTML(){
     const D = doneIds(), ot = openT(), last = H.last && tByCode(H.last), cont = last && isOpen(last) ? last : null;
     // the side rail: one line per tool (a short note under it), grouped under headings, so each is easy to find
-    const tile = (h, ic, title, sub2, extra = '') => `<button type="button" class="hb-tile hb-row" data-h="${h}"${extra}><span class="hb-ic" aria-hidden="true">${ic}</span><span><b>${title}</b><small>${sub2}</small></span></button>`;
+    // a tool's line under its name only when it says something that changes (what's due, how many built); fixed names stand alone
+    const tile = (h, ic, title, sub2, extra = '') => `<button type="button" class="hb-tile hb-row" data-h="${h}"${extra}><span class="hb-ic" aria-hidden="true">${ic}</span><span><b>${title}</b>${sub2 ? `<small>${sub2}</small>` : ''}</span></button>`;
     const warm = warmDue() ? `<section class="pr-card hb-warm" aria-labelledby="hb-wh"><h2 class="hb-h2" id="hb-wh">What do you remember?</h2><p class="m0">3 quick questions from ${H.att.length ? 'topics you’ve studied' : 'your open topics'}. Answer from memory before you look anything up. Trying to remember is what makes it stick.</p><div class="pr-acts"><button class="pr-btn pr-go" data-h="warm">Start the warm-up</button><button class="pr-btn" data-h="skipwarm">Skip for today</button></div></section>` : '';
     // When the session plan is asking, the warm-up rides in the same card as one line, so open topics stay on the first screen
     let plw = plHTML();
@@ -33947,8 +33961,8 @@ function classRun(m, root){
     const top = `<header class="pr-head hb-head hb-top"><div class="hb-toprow"><div><h1>${esc(m.title || 'Physics study hub')}</h1>${m.cn ? `<div class="pr-sm">${esc(m.cn)}</div>` : ''}</div>${per}</div></header>`;
     const topics = `<section class="pr-card hb-topics" aria-labelledby="hb-th"><h2 class="hb-h2" id="hb-th">${groups.some(g => g.ul || g.ts.some(t => !isOpen(t))) ? 'Topics' : 'Open topics'}</h2>${groups.length ? groups.map(unitHTML).join('') + (groups.some(g => !g.ul && g.ts.some(isOpen) && ptCan(g.u)) ? '<p class="pr-sm m0 hb-why"><b>Testing yourself beats rereading.</b> A practice test a few days before the real one shows what to study.</p>' : '') : '<p class="m0">No topics are open yet. Check back after your teacher opens one.</p>'}</section>`;
     const side = `<aside class="hb-side" aria-label="Study tools">
-      <nav class="pr-card hb-tools" aria-labelledby="hb-tph"><h2 class="hb-sh" id="hb-tph">Practice</h2>${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', 'All your open topics') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '3 questions from memory') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', 'Same problems, with roles') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}
-        <h2 class="hb-sh">Look back</h2>${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', 'Every topic at a glance')}${tile('myhabits', '✓', 'My habits', `${msGot()} of ${MS.length} built`)}${tile('howto', '★', 'How to study', `${TIPS.length} tips that work`)}<h2 class="hb-sh">Labs</h2>${typeof vlOpen === 'function' ? tile('vlab', '▷', 'Video lab', 'Measure motion in a video') : ''}</nav>
+      <nav class="pr-card hb-tools" aria-labelledby="hb-tph"><h2 class="hb-sh" id="hb-tph">Practice</h2>${rvTile()}${cont ? tile('topic', '▶', 'Continue', `${esc(cont.name)} · ${tDone(cont, D)} of ${cont.qs.length} done`, ` data-t="${esc(cont.code)}"`) : ''}${ot.length > 1 ? tile('mix', '⇄', 'Mixed practice', '') : ''}${!warmDue() && ot.length ? tile('warm', '?', 'Warm-up', '') : ''}${ot.length ? tile('grp', '⚇', 'Study with a group', '') : ''}${tile('fc', '◷', 'Focus timer', fcTileSub())}${typeof vlOpen === 'function' ? tile('vlab', '▷', 'Video lab', '') : ''}
+        <h2 class="hb-sh">Look back</h2>${tile('missed', '✎', 'My missed list', missedSub())}${tile('progress', '▦', 'My progress', '')}${tile('myhabits', '✓', 'My habits', `${msGot()} of ${MS.length} built`)}${tile('howto', '★', 'How to study', '')}</nav>
       ${weekHTML()}</aside>`;
     return pvBar() + (note ? `<div class="pr-hint" role="status"><b>Note</b>${esc(note)}</div>` : '') + top
       + `<div class="hb-layout"><div class="hb-main">${msNewHTML() + plw + foHTML() + asCardHTML() + (plw.includes('id="hb-plh"') ? '' : warm) + topics}</div>${side}</div>` + foot();
@@ -34588,7 +34602,7 @@ function classRun(m, root){
       if (a === 'look'){ sub = null; view = 'hub'; plRf = true; render(); window.scrollTo(0, 0); plFocusTop(); } else { const t = document.querySelector('.hb-tile[data-h=fc]'); if (t) t.focus(); } }
   }
   // the hub's tile: what the timer is doing now
-  const fcTileSub = () => { const T = fcGet(); return fcRun(T) ? `${T.ph === 'focus' ? 'Focusing' : 'On a break'} · ${clock(fcLeft(T) / 1000)} left` : `${fcMin(H.pq.fm)} min focus, then a break`; };
+  const fcTileSub = () => { const T = fcGet(); return fcRun(T) ? `${T.ph === 'focus' ? 'Focusing' : 'On a break'} · ${clock(fcLeft(T) / 1000)} left` : ''; };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && fcEl && root.isConnected){ const T = fcGet(); if (fcRun(T) && !T.pz && now() >= T.e) fcEnd(T, false); } });
   window.addEventListener('storage', e => { if (e.key === FCK && root.isConnected) fcDraw(); });   // another tab started or stopped it
   function ptOpen(ui){ const u = unitAt(ui); if (!u || !ptCan(u)){ view = 'hub'; render(); return; } ptU = ui; ptPred = null; ptCur = u.name; view = ptGet() ? 'ptrun' : 'pt'; render(); window.scrollTo(0, 0); const t = $('.hb-h2'); if (t){ t.tabIndex = -1; t.focus({preventScroll:true}); } }
@@ -35002,7 +35016,27 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-subtop+.hb-habits{margin-top:0}.hb-habits+.hb-myh{margin-top:14px}
 #pr-root:has(>.hb-layout){max-width:1180px}
 @container (min-width:600px) and (max-width:939px){.hb-tools{grid-template-columns:1fr 1fr;column-gap:6px}.hb-tools .hb-sh{grid-column:1/-1}}
-@container (min-width:940px){.hb-layout{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.hb-main{display:grid;gap:14px;min-width:0}.hb-topics,.hb-side{order:0}}`;
+@container (min-width:940px){.hb-layout{grid-template-columns:minmax(0,1fr) 300px;align-items:start}.hb-main{display:grid;gap:14px;min-width:0}.hb-topics,.hb-side{order:0}}
+/* Design pass (Dec 2026): one blue per screen. A chosen chip is a quiet gray with dark text and a text action is an ink pill, so the screen's
+   one main button (Start, Check) is the only blue. The session plan's choices are iOS-style segmented controls: a gray track, the choice a raised white pill */
+.pr-chip[aria-pressed=true]{background:#e8ebf1;border-color:#c5cbd6;color:#14161b;font-weight:600}.pr-chip[aria-pressed=true] .pr-sm{color:#3b4252}
+.pr-chip.done[aria-pressed=true]{background:#2f9e5b;border-color:#2f9e5b;color:#fff}
+.hb-plan .pr-chips{display:inline-flex;width:fit-content;max-width:100%;justify-self:start;align-self:start;gap:2px;background:#eceef3;border-radius:12px;padding:3px}
+.hb-plan .pr-chips .pr-chip{border:0;background:transparent;border-radius:9px;color:#3b4252;font-weight:500;min-height:38px}
+.hb-plan .pr-chips .pr-chip:hover{background:rgba(255,255,255,.6)}
+.hb-plan .pr-chips .pr-chip[aria-pressed=true]{background:#fff;color:#14161b;font-weight:600;box-shadow:0 1px 2px rgba(20,22,27,.12),0 0 0 .5px rgba(20,22,27,.08)}
+.pr-link{color:#14161b}
+/* Headings: sentence case, not small capitals; card titles semibold */
+.hb-uh{text-transform:none;letter-spacing:0;font:600 15px Inter,system-ui,sans-serif;color:#14161b}
+.hb-sh{text-transform:none;letter-spacing:0;font:600 13px Inter,system-ui,sans-serif;color:#5b6475}
+.hb-h2{font-weight:650}.pr-head h1{font-weight:700;letter-spacing:-.01em}
+/* Topics at a glance: a grid of small cards (three across on a Chromebook, one on a phone). The badge shows once a topic is started */
+.hb-unit{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}.hb-unit>:not(.hb-topic){grid-column:1/-1}
+.hb-unit>.hb-topic{grid-template-columns:minmax(0,1fr) auto;min-height:0;padding:9px 12px;gap:6px 10px;align-content:space-between}
+.hb-unit>.hb-topic .hb-bar{grid-column:1/-1;grid-row:2;height:6px;width:auto}
+.hb-unit>.hb-topic .hb-st.st-new{display:none}.hb-unit>.hb-topic .hb-tn b{font-size:14.5px}
+/* Slow Chromebooks skip drawing topic cards far below the screen until they scroll near */
+.hb-topic{content-visibility:auto;contain-intrinsic-size:auto 64px}`;
 /*STUDENT-END*/
 
 
@@ -35842,7 +35876,9 @@ function ssCounts(k, W){ const C = ssOf(W, k), pool = ssPool(k); let open = 0, l
 function ssHomeHTML(){
   const W = isObj(S.meta.studentSite) ? S.meta.studentSite : null, ks = ssCourses();
   const line = k => { if (!W || !W.c || !W.c[k]) return `<span class="help">${esc(courseName(k))}: not set up</span>`; const n = ssCounts(k, W); const na = ssAsList(W.c[k]).length; return `<span class="help">${esc(courseName(k))}: ${n.open} topic${n.open === 1 ? '' : 's'} open${n.later ? ` · ${n.later} later` : ''}${n.ended ? ` · ${n.ended} ended` : ''}${na ? ` · ${na} assigned set${na === 1 ? '' : 's'}` : ''}</span>`; };
-  return `<section class="hm-card hm-site" aria-labelledby="hm-ss"><div class="hm-ssh"><h3 class="hm-ch" id="hm-ss">Student site</h3><button class="btn sm" data-act="student-site">Open</button></div><div class="grid">${ks.map(line).join('')}<span class="help">One link per course for Google Classroom. Students study the topics you open, with no sign-in.</span></div></section>`;
+  // Not set up anywhere yet: one line says what it is. Once a course has it, each course gets its own status line
+  const none = !ks.some(k => W && W.c && W.c[k]);
+  return `<section class="hm-card hm-site" aria-labelledby="hm-ss"><div class="hm-ssh"><h3 class="hm-ch" id="hm-ss">Student site</h3><button class="btn sm" data-act="student-site">Open</button></div><div class="grid">${none ? '<span class="help">Not set up yet. One link per course for Google Classroom; students study the topics you open, with no sign-in.</span>' : ks.map(line).join('')}</div></section>`;
 }
 // The unit a course's lesson plans are in today (else the unit picked on Home), if this course's students have questions in it
 function ssPlanUnit(k, pool){
@@ -38656,7 +38692,7 @@ async function conceptEditDialog(t){
 const PG_MEDIA_BASE = `.pr-dmodal .pr-card,.cx-pv{background:#fff;border:1px solid #dfe5ef;border-radius:16px;padding:18px;display:grid;gap:12px;color:#14161b;font-family:Inter,system-ui,sans-serif}
 .pr-dmodal .pr-sm,.cx-pv .pr-sm{font-size:13px;color:#4a5263}.pr-dmodal .m0,.cx-pv .m0{margin:0}
 .pr-dmodal .pr-sub,.cx-pv .pr-sub{font:700 12px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475;margin-top:4px}
-.pr-dmodal .pr-chip{border:1px solid #cdd5e3;background:#fff;border-radius:99px;padding:5px 12px;font:500 13.5px Inter,system-ui,sans-serif;cursor:pointer;color:#14161b}.pr-dmodal .pr-chip[aria-pressed=true]{background:#1f4fd8;border-color:#1f4fd8;color:#fff}
+.pr-dmodal .pr-chip{border:1px solid #cdd5e3;background:#fff;border-radius:99px;padding:5px 12px;font:500 13.5px Inter,system-ui,sans-serif;cursor:pointer;color:#14161b}.pr-dmodal .pr-chip[aria-pressed=true]{background:#e8ebf1;border-color:#c5cbd6;color:#14161b;font-weight:600}
 .pr-dmodal .pr-bclose{flex:none;border:0;background:transparent;font-size:18px;line-height:1;width:40px;height:40px;border-radius:10px;cursor:pointer;color:#3b4252}.pr-dmodal .pr-bclose:hover{background:#eef1f6}
 .cx-pv{margin-top:4px;max-height:60vh;overflow-y:auto}.cx-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#e6eaf2)}.cx-name{font-weight:600}
 .vid-row{padding:10px 0;border-bottom:1px solid var(--line,#e6eaf2)}`;

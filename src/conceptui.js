@@ -75,7 +75,7 @@ async function conceptEditDialog(t){
 const PG_MEDIA_BASE = `.pr-dmodal .pr-card,.cx-pv{background:#fff;border:1px solid #dfe5ef;border-radius:16px;padding:18px;display:grid;gap:12px;color:#14161b;font-family:Inter,system-ui,sans-serif}
 .pr-dmodal .pr-sm,.cx-pv .pr-sm{font-size:13px;color:#4a5263}.pr-dmodal .m0,.cx-pv .m0{margin:0}
 .pr-dmodal .pr-sub,.cx-pv .pr-sub{font:700 12px Inter,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#5b6475;margin-top:4px}
-.pr-dmodal .pr-chip{border:1px solid #cdd5e3;background:#fff;border-radius:99px;padding:5px 12px;font:500 13.5px Inter,system-ui,sans-serif;cursor:pointer;color:#14161b}.pr-dmodal .pr-chip[aria-pressed=true]{background:#1f4fd8;border-color:#1f4fd8;color:#fff}
+.pr-dmodal .pr-chip{border:1px solid #cdd5e3;background:#fff;border-radius:99px;padding:5px 12px;font:500 13.5px Inter,system-ui,sans-serif;cursor:pointer;color:#14161b}.pr-dmodal .pr-chip[aria-pressed=true]{background:#e8ebf1;border-color:#c5cbd6;color:#14161b;font-weight:600}
 .pr-dmodal .pr-bclose{flex:none;border:0;background:transparent;font-size:18px;line-height:1;width:40px;height:40px;border-radius:10px;cursor:pointer;color:#3b4252}.pr-dmodal .pr-bclose:hover{background:#eef1f6}
 .cx-pv{margin-top:4px;max-height:60vh;overflow-y:auto}.cx-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line,#e6eaf2)}.cx-name{font-weight:600}
 .vid-row{padding:10px 0;border-bottom:1px solid var(--line,#e6eaf2)}`;

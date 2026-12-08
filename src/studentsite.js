@@ -186,7 +186,9 @@ function ssCounts(k, W){ const C = ssOf(W, k), pool = ssPool(k); let open = 0, l
 function ssHomeHTML(){
   const W = isObj(S.meta.studentSite) ? S.meta.studentSite : null, ks = ssCourses();
   const line = k => { if (!W || !W.c || !W.c[k]) return `<span class="help">${esc(courseName(k))}: not set up</span>`; const n = ssCounts(k, W); const na = ssAsList(W.c[k]).length; return `<span class="help">${esc(courseName(k))}: ${n.open} topic${n.open === 1 ? '' : 's'} open${n.later ? ` · ${n.later} later` : ''}${n.ended ? ` · ${n.ended} ended` : ''}${na ? ` · ${na} assigned set${na === 1 ? '' : 's'}` : ''}</span>`; };
-  return `<section class="hm-card hm-site" aria-labelledby="hm-ss"><div class="hm-ssh"><h3 class="hm-ch" id="hm-ss">Student site</h3><button class="btn sm" data-act="student-site">Open</button></div><div class="grid">${ks.map(line).join('')}<span class="help">One link per course for Google Classroom. Students study the topics you open, with no sign-in.</span></div></section>`;
+  // Not set up anywhere yet: one line says what it is. Once a course has it, each course gets its own status line
+  const none = !ks.some(k => W && W.c && W.c[k]);
+  return `<section class="hm-card hm-site" aria-labelledby="hm-ss"><div class="hm-ssh"><h3 class="hm-ch" id="hm-ss">Student site</h3><button class="btn sm" data-act="student-site">Open</button></div><div class="grid">${none ? '<span class="help">Not set up yet. One link per course for Google Classroom; students study the topics you open, with no sign-in.</span>' : ks.map(line).join('')}</div></section>`;
 }
 // The unit a course's lesson plans are in today (else the unit picked on Home), if this course's students have questions in it
 function ssPlanUnit(k, pool){

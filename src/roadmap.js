@@ -166,15 +166,24 @@ function homeUnitOpts(units, u){ const o = t => `<option value="${esc(t)}"${t ==
   if (!MY_UNITS.size) return units.map(o).join('');
   const mine = hc ? courseUnits(hc, S.meta) : [...MY_UNITS], a = units.filter(t => mine.includes(t)), b = units.filter(t => !mine.includes(t));
   return `<optgroup label="${esc(hc ? COURSES[hc].name : 'My courses')}">${a.map(o).join('')}</optgroup>${b.length ? `<optgroup label="Other units">${b.map(o).join('')}</optgroup>` : ''}`; }
+// Waiting to be graded: copies of one test saved for different periods or courses ("Unit 3 Test (Period 2)", "Unit 3 Test (Honors)")
+// share one row. lab(e) is the short name of a copy: P2, Honors, or its date when nothing tells them apart.
+function homeWaitGroups(list){
+  const base = t => String(t || 'Untitled').replace(/\s*\((?:P|Period|Per\.?)\s*\d+\)\s*$/i, '').replace(/\s*\((?:Regular|Honors|AP[^)]*)\)\s*$/i, '').trim();
+  const tag = t => { const m = /\((?:P|Period|Per\.?)\s*(\d+)\)\s*$/i.exec(t || ''); if (m) return 'P' + m[1]; const c = /\(((?:Regular|Honors|AP[^)]*))\)\s*$/i.exec(t || ''); return c ? c[1] : ''; };
+  const out = [], by = new Map();
+  list.forEach(e => { const k = base(e.title).toLowerCase(); let G = by.get(k); if (!G){ G = {t:base(e.title), es:[]}; by.set(k, G); out.push(G); } G.es.push(e); });
+  const day = e => { const d = new Date(e.given || e.date); return isNaN(d) ? 'Copy' : d.toLocaleDateString(undefined, {month:'short', day:'numeric'}); };
+  const ord = t => { const m = /^P(\d+)$/.exec(t); return m ? +m[1] : t ? 100 : 200; };
+  out.forEach(G => { G.lab = e => tag(e.title) || day(e); if (G.es.length > 1) G.es.sort((a, b) => ord(tag(a.title)) - ord(tag(b.title))); });
+  return out;
+}
 function homeBackup(){
   // Only a problem shows here: when work is safe, the mark beside Backup & share in the top bar says so
   if (CS.on) return CS.err ? `<span class="hm-warn">Not synced right now</span> <button class="hm-pill" data-act="cloud">See why</button>` : '';
   if (typeof SYNC !== 'undefined' && SYNC.handle) return SYNC.ok ? '' : `<span class="hm-warn">Sync file paused</span> <button class="hm-pill" data-act="sync-reconnect">Turn it back on</button>`;
-  const last = S.meta.lastBackup ? Date.parse(S.meta.lastBackup) : 0, days = last ? Math.floor((Date.now() - last) / 864e5) : 0;
-  const hasWork = S.history.length > 0 || (S.games || []).length > 0 || Object.values(S.grades).some(x => x && (x.students || []).length);
-  if (last && days < 14) return '';
-  if (last) return `<span class="hm-warn">Last backup ${days} days ago</span> <button class="hm-pill" data-act="backup">Back up now</button>`;
-  return hasWork ? `<span class="hm-warn">No backup yet</span> <button class="hm-pill" data-act="backup">Back up now</button>` : '';
+  // A backup that's due is said once: by the banner at the top (which can be snoozed) and the dot on Backup & share, not again here
+  return '';
 }
 function renderHome(){
   const box = $('#home-main'); if (!box) return;
@@ -192,7 +201,7 @@ function renderHome(){
   const T = (act, ic, label, sub, extra = '', main = false) => `<button class="hm-t${main ? ' main' : ''}" data-act="${act}"${extra}><span class="hm-t-ic">${homeIc(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
   const more = (n, ws) => n > 0 ? `<button class="hm-pill hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
   const step = (n, name, body, cls = '') => `<div class="hm-step${cls}"><h3 class="hm-sh"><span class="hm-n" aria-hidden="true">${n}</span>${name}</h3>${body}</div>`;
-  const waitIds = new Set(waiting.map(e => e.id)), recent = S.history.filter(e => e.config && e.id !== S.ui.libId && !waitIds.has(e.id)).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 2 : 3);
+  const waitIds = new Set(waiting.map(e => e.id)), recent = S.history.filter(e => e.config && e.id !== S.ui.libId && !waitIds.has(e.id)).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 1 : 2);
   // No greeting or counts: the page opens on the work. A backup or sync problem is the only thing above it.
   const bk = homeBackup();
   box.innerHTML = `<h1 class="sr-only">Home</h1>${bk ? `<p class="hm-alert">${bk}</p>` : ''}
@@ -212,9 +221,9 @@ function renderHome(){
     <section class="hm-tools hm-room" aria-labelledby="hm-rm"><h2 class="hm-h2" id="hm-rm">Your classroom</h2><div class="hm-tgrid">${[['seating', 'seat', 'Seating charts', 'New charts that avoid past partners'], ['class-tools', 'board', 'Board tools', 'Group leaders, random groups, timer, noise meter'], ['rosters', 'roster', 'Classes', 'Class lists for each period']].map(([a, ic, l, sub]) => `<button class="hm-tool" data-act="${a}"><span class="hm-tool-ic">${homeIc(ic)}</span><span><b>${l}</b><small>${sub}</small></span></button>`).join('')}</div></section>
     </div><aside class="hm-rail">
     ${g.count || recent.length || waiting.length || fix.length ? `<section class="hm-pick" aria-labelledby="hm-pk"><h2 class="sr-only" id="hm-pk">Pick up where you left off</h2><div class="hm-cols">
-      ${g.count || recent.length ? `<div class="hm-card"><h3 class="hm-ch">Working on</h3>${g.count ? `<div class="hm-li hm-cur"><span class="min-w-0"><b class="block">${esc(S.config.title || 'Untitled')}</b><span class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'}${(S.config.docType || 'test') === 'test' ? ` · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}` : ''}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved' : 'not saved yet'}</span></span><span class="hm-btns"><button class="btn sm primary" data-act="ws" data-ws="gen">Open</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="give-test">Give it</button>' : ''}</span></div>` : ''}${recent.map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">saved ${esc(fmtDate(e.updated || e.date))}</span></span><button class="btn sm" data-act="home-open" data-id="${esc(e.id)}">Open</button></div>`).join('')}</div>` : ''}
-      ${waiting.length ? `<div class="hm-card"><h3 class="hm-ch">Waiting to be graded</h3>${ waiting.slice(0, 3).map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">${e.className ? esc(e.className) + ' · ' : ''}${e.given ? 'given ' + esc(fmtDate(e.given)) : 'saved ' + esc(fmtDate(e.date))}</span></span><button class="btn sm" data-act="home-grade" data-id="${esc(e.id)}">Grade</button></div>`).join('') + more(waiting.length - 3, 'grade')}</div>` : ''}
-      ${fix.length ? `<div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${ fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0]).slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data')}</div>` : ''}
+      ${g.count || recent.length ? `<div class="hm-card"><h3 class="hm-ch">Working on</h3>${g.count ? `<div class="hm-li hm-cur"><span class="min-w-0"><b class="block">${esc(S.config.title || 'Untitled')}</b><span class="help">${esc(docName(S.config))} · ${g.count} question${g.count === 1 ? '' : 's'}${(S.config.docType || 'test') === 'test' ? ` · ${S.gen.length} version${S.gen.length === 1 ? '' : 's'}` : ''}${S.config.courseLevel ? ' · ' + esc((levelOf(S.config) || {}).name) : ''} · ${lib ? 'saved' : 'not saved yet'}</span></span><span class="hm-btns"><button class="btn sm" data-act="ws" data-ws="gen">Open</button>${(S.config.docType || 'test') === 'test' ? '<button class="btn sm" data-act="give-test">Give it</button>' : ''}</span></div>` : ''}${recent.map(e => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(e.title)}</b><span class="help">saved ${esc(fmtDate(e.updated || e.date))}</span></span><button class="btn sm" data-act="home-open" data-id="${esc(e.id)}">Open</button></div>`).join('')}</div>` : ''}
+      ${waiting.length ? `<div class="hm-card"><h3 class="hm-ch">Waiting to be graded</h3>${ homeWaitGroups(waiting).slice(0, 3).map(G => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(G.t)}</b><span class="help">${G.es[0].className ? esc(G.es[0].className) + ' · ' : ''}${G.es[0].given ? 'given ' + esc(fmtDate(G.es[0].given)) : 'saved ' + esc(fmtDate(G.es[0].date))}</span>${G.es.length > 1 ? `<span class="hm-cps"><span class="help">Grade</span>${G.es.map(e => `<button class="hm-pill" data-act="home-grade" data-id="${esc(e.id)}" title="Grade ${esc(e.title)}">${esc(G.lab(e))}</button>`).join('')}</span>` : ''}</span>${G.es.length > 1 ? '' : `<button class="btn sm" data-act="home-grade" data-id="${esc(G.es[0].id)}">Grade</button>`}</div>`).join('') + more(homeWaitGroups(waiting).length - 3, 'grade')}</div>` : ''}
+      ${fix.length ? `<div class="hm-card"><h3 class="hm-ch">Questions to look at</h3>${ fix.slice(0, 3).map(({q, r}) => `<div class="hm-li"><span class="min-w-0"><b class="block truncate">${esc(q.title)}</b><span class="help">${r.verdict === 'replace' ? 'Replace' : 'Revise'}${r.p != null ? ` · ${Math.round(r.p * 100)}% right` : ''}${r.issues && r.issues[0] ? ' · ' + esc(String(r.issues[0].text || r.issues[0]).split(/[:.] /)[0].slice(0, 50)) : ''}</span></span><button class="btn sm" data-act="home-q" data-id="${esc(q.id)}">Open</button></div>`).join('') + more(fix.length - 3, 'data')}</div>` : ''}
     </div></section>` : ''}
     ${typeof nyHomeHTML === 'function' ? nyHomeHTML() : ''}
     ${typeof ssHomeHTML === 'function' ? ssHomeHTML() : ''}
