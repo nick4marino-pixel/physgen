@@ -47,6 +47,7 @@ async function storageInit(){
     DB.db = await Promise.race([idbOpenData(), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))]);
     (await idbAll('kv')).forEach(([k, v]) => { DB.mem[k] = v; });
     DB.mode = 'idb';
+    await journalReplay();
     const old = lsKeys();
     if (old.length && DB.mem[LS.bank] == null){
       // first run after the upgrade: copy everything over, check it, then clear the old copy
@@ -83,7 +84,8 @@ function flushStore(){
   DB.flushT = 0; const p = DB.pending; DB.pending = {};
   if (window.__pgOut) return Promise.resolve(false);
   if (!Object.keys(p).length || !DB.db) return Promise.resolve(true);
-  return idbWrite('kv', st => Object.entries(p).forEach(([k, v]) => v === undefined ? st.delete(k) : st.put(v, k)))
+  const at = Date.now(); // when this write was made: a closing-tab copy older than this is not needed (journalReplay)
+  return idbWrite('kv', st => { Object.entries(p).forEach(([k, v]) => v === undefined ? st.delete(k) : st.put(v, k)); st.put(String(at), JOURNAL_AT); })
     .then(() => { storageOk = true; return true; })
     .catch(() => { Object.entries(p).forEach(([k, v]) => { if (!(k in DB.pending)) DB.pending[k] = v; }); storeFail(); return false; });
 }
@@ -243,8 +245,30 @@ function saveNow(){
     saveMark(ok ? savedText() : 'Not saved', ok ? 'ok' : 'bad');
   }
 }
-window.addEventListener('pagehide', () => { if (saveT) saveNow(); if (DB.flushT){ clearTimeout(DB.flushT); flushStore(); } });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden'){ if (saveT) saveNow(); if (DB.flushT){ clearTimeout(DB.flushT); flushStore(); } } });
+/* Closing the tab, reloading or switching away right after typing: the browser often ends the page before IndexedDB finishes writing,
+   so the last second of typing was lost. Edits still waiting on a short timer are saved now, and what is about to be written is also
+   copied to localStorage (it writes at once). The next start puts that copy back if IndexedDB never got it (journalReplay). */
+const JOURNAL = 'physgen.journal', JOURNAL_AT = 'physgen.flushAt';
+function saveOnLeave(){
+  if (typeof plSaveT !== 'undefined' && plSaveT){ clearTimeout(plSaveT); plSaveT = 0; saveSoon(); } // a lesson plan box still waiting to save
+  if (saveT) saveNow();
+  if (!DB.flushT) return;
+  clearTimeout(DB.flushT);
+  if (DB.mode === 'idb' && !window.__pgOut && Object.keys(DB.pending).length){ try { localStorage.setItem(JOURNAL, JSON.stringify({at:Date.now(), p:DB.pending})); } catch {} }
+  flushStore();
+}
+async function journalReplay(){
+  let j = null; try { j = JSON.parse(localStorage.getItem(JOURNAL) || 'null'); } catch {}
+  if (!j || !isObj(j.p)) return;
+  const done = +DB.mem[JOURNAL_AT] || 0, keys = Object.keys(j.p).filter(k => typeof j.p[k] === 'string' || j.p[k] === undefined);
+  if (+j.at >= done && keys.length){ // IndexedDB never got the last write before the tab closed: put it back
+    keys.forEach(k => { DB.mem[k] = j.p[k]; });
+    try { await idbWrite('kv', st => { keys.forEach(k => st.put(j.p[k], k)); st.put(String(Date.now()), JOURNAL_AT); }); } catch {}
+  }
+  try { localStorage.removeItem(JOURNAL); } catch {}
+}
+window.addEventListener('pagehide', saveOnLeave);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveOnLeave(); });
 const ED = {q:null, hit:0}; // while q is set, the question editor's fields and buttons work on this draft (the editor on the test preview)
 const curQ = () => ED.q || S.bank.find(q => q.id === S.ui.selId);
 const curVer = () => S.gen.find(g => g.letter === S.ui.ver) || S.gen[0];
