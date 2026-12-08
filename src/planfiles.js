@@ -134,14 +134,16 @@ async function plFileEdit(s, f, i){
   if (r.drop) list.splice(i, 1); else if (/^https?:\/\//.test(r.u)) list[i] = {u:r.u, t:r.t}; else { toast('A link starts with http:// or https://', 'error'); return; }
   plFilesSet(b, s, f, list); renderPlan();
 }
+const PL_GD_MARK = '<svg class="pl-fa-gdi" viewBox="0 0 24 21" width="24" height="21" aria-hidden="true"><path d="M8 0h8l8 13.9h-8z" fill="#FFBA00"/><path d="M8 0L0 13.9 4 20.8l8-13.9z" fill="#0F9D58"/><path d="M4 20.8h16l4-6.9H8z" fill="#4285F4"/></svg>';
 async function plFileAddDialog(s, f){
   const label = plRowName(f), unit = f === 'res' && typeof plUnitFilesSet === 'function' ? plUnitOf(plBook(), s).u : '';
   let got = [], r;
-  r = await modal({title:`Add a file to ${label.toLowerCase()}, ${PL_DOW[(plDate(s).getDay() + 6) % 7]} ${plUS(s)}`,
-    body:`<div class="pl-fa-drive"><button class="btn primary" type="button" id="pl-fa-gd">Choose from Google Drive…</button><span class="help" data-gd-status>${esc(gdStatus())}</span></div>
-      <p class="help mt-0">Or paste a link, or a file chip copied from Google Docs, Sheets or Slides (it brings its name). Several links at once work too.</p>
-      ${F('Link', '<input class="inp" id="pl-fa-u" placeholder="https://docs.google.com/…" autofocus>')}${F('Name', '<input class="inp" id="pl-fa-n" placeholder="The file’s name">')}
-      ${unit ? `<label class="tog"><input type="checkbox" id="pl-fa-unit"${plData().fileToUnit ? ' checked' : ''}>Every day of <b>${esc(unit)}</b>, like a textbook chapter (you can hide it on one day)</label>` : ''}
+  const gdSub = !gdCfg() ? 'Connect your Google account' : gdUser() ? gdUser() : 'Sign in once, then pick files';
+  r = await modal({title:`Add to ${label} · ${PL_DOW3[(plDate(s).getDay() + 6) % 7]} ${plUS(s).replace(/\/\d{4}$/, "")}`,
+    body:`<button class="pl-fa-gd" type="button" id="pl-fa-gd">${PL_GD_MARK}<span class="pl-fa-gdt"><b>Choose from Google Drive</b><small>${esc(gdSub)}</small></span><span class="pl-fa-chev" aria-hidden="true">›</span></button>
+      <div class="pl-fa-or" aria-hidden="true"><span>or paste a link</span></div>
+      <div class="pl-fa-fields">${F('Link', '<input class="inp" id="pl-fa-u" placeholder="https://docs.google.com/…" autofocus title="A chip copied from Google Docs brings its name. Several links at once work too.">')}${F('Name', '<input class="inp" id="pl-fa-n" placeholder="Optional">')}</div>
+      ${unit ? `<label class="tog pl-fa-unit" title="Good for a textbook chapter. You can still hide it on one day."><input type="checkbox" id="pl-fa-unit"${plData().fileToUnit ? ' checked' : ''}><span>Show on every day of <b>${esc(unit)}</b></span></label>` : ''}
       <p class="pl-hint" id="pl-fa-more" role="status"></p>`,
     actions:[{label:'Cancel', value:null}, {label:'Add', kind:'primary', run:root => { const u = $('#pl-fa-u', root).value.trim(), t = $('#pl-fa-n', root).value.trim();
       if (root.dataset.pick === 'drive'){ delete root.dataset.pick; const toU = !!($('#pl-fa-unit', root) && $('#pl-fa-unit', root).checked); if (unit) plData().fileToUnit = toU; return {drive:true, toUnit:toU}; }
@@ -150,6 +152,8 @@ async function plFileAddDialog(s, f){
       const toUnit = !!($('#pl-fa-unit', root) && $('#pl-fa-unit', root).checked); if (unit) plData().fileToUnit = toUnit; return toUnit ? {unit:list} : list; }}],
     onOpen:root => { gdPreload();
       $('#pl-fa-gd', root).addEventListener('click', () => { root.dataset.pick = 'drive'; $('.mbox [data-mi="1"]', root).click(); });
+      // the name box shows what the chip will be called if left empty ("Google Slides")
+      $('#pl-fa-u', root).addEventListener('input', e => { const u = e.target.value.trim(); got = []; $('#pl-fa-more', root).textContent = ''; $('#pl-fa-n', root).placeholder = /^https?:\/\/\S/.test(u) ? plFileKind(u).label : 'Optional'; });
       // a pasted chip, or text with several links in it (a list copied from a doc or a sheet column)
       $('#pl-fa-u', root).addEventListener('paste', e => { const p = plPasteParts(e.clipboardData); if (!p.files.length) return; e.preventDefault(); got = p.files;
       $('#pl-fa-u', root).value = p.files[0].u; if (p.files[0].t) $('#pl-fa-n', root).value = p.files[0].t;

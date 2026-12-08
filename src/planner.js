@@ -351,7 +351,7 @@ async function plTips(){
     <li>A blank unit carries over from the day before. A blank Standards box uses the unit’s standards (gray text), which also print.</li>
     <li>Point at a box and choose <b>+</b> to add standards, a practice page, a file, or a bell ringer, game or test.</li>
     <li>+ File → Choose from Google Drive adds files with their names. You can also paste or drag a Drive link into any box. Right-click a chip to rename it.</li>
-    <li>For a file like a textbook chapter, tick “Every day of the unit” when you add it.</li>
+    <li>For a file like a textbook chapter, tick “Show on every day of” the unit name when you add it.</li>
     <li>Drag a day by its name onto another day to move its plan there. A day that already has a plan swaps with it. Hold Alt while you drop to copy instead, hold over ‹ or › to reach another week, and press Esc to cancel. Undo appears right after.</li>
     <li>Format text with the toolbar above the week.</li>
     <li>Before plans print, a check lists days missing a required box (<b>Set up › Plan check</b>).</li></ul>
