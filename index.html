@@ -4242,7 +4242,9 @@ html.dk body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,sum
 html.dk body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,summary.underline):hover{background:#2c2c2e;border-color:#64a8ff!important}
 .gate-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 /* Toasts sit above an open dialog, not on top of its buttons */
-body:has(#modal-root .mback) #toast-root{bottom:auto;top:16px}
+/* ...and beside it in the top-right corner, so they never cover its title (audit 12/8). Width = the space right of the dialog (560 px, or 820 px when wide). */
+body:has(#modal-root .mback) #toast-root{bottom:auto;top:16px;right:16px;transform:none;align-items:flex-end;max-width:min(380px,max(220px,calc(50vw - 300px)))}
+body:has(#modal-root .mbox.wide) #toast-root{max-width:min(380px,max(220px,calc(50vw - 430px)))}
 /* Question editor jump bar: the previous/next arrows stay put and the chips fade under them instead of being cut off */
 .ed-jump .ej-nav{position:sticky;right:0;padding-left:26px;background:linear-gradient(90deg,transparent,var(--bg,#f2f4f8) 22px)}
 html.dk .ed-jump .ej-nav{background:linear-gradient(90deg,transparent,var(--bg,#363638) 22px)}
