@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-LD38hS5FSlPsv+BRukEU6C6uDxAf+rSlVJhoJmWPGaA=' 'sha256-bO52Dbd9I+sH6WlnuPy4lBPZW9xT7QXIyNhcPS3Zm8I=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-LD38hS5FSlPsv+BRukEU6C6uDxAf+rSlVJhoJmWPGaA=' 'sha256-owhxzb6ANtqyCk+JzwmofvoqiTP4xRC1QO1PWYN8RSk=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -15222,7 +15222,7 @@ function editorCardsHTML(q, inline){
     ${q.from ? `<p class="help m-0 ed-from">${ico('users', 14)}<span>Shared by <b>${esc(fromName(q.from))}</b>${q.from.at ? ' on ' + fmtDate(q.from.at) : ''}. This is your own copy, so your changes stay yours.</span></p>` : ''}
     ${flagNoteHTML(q)}
     ${editorInsights(q)}
-    ${F('Title (for your bank and the key)', I('title', q.title, 'id="ed-title"'))}
+    ${F('Title (for your bank and the key)', I('title', q.title, `id="ed-title"${q.autoTitle ? ' title="Follows the first words of the question until you type your own"' : ''}`))}
     <div class="grid sm:grid-cols-[1.25fr_1.25fr_.6fr_.9fr] gap-3">
       ${F('Type', SEL('type', q.type, TYPES.map(t => [t, TYPE_LABEL[t]]), 'data-rerender'))}
       ${F('Unit', I('topic', q.topic, 'list="topic-list"'))}
@@ -15230,13 +15230,13 @@ function editorCardsHTML(q, inline){
       ${F('Heat level', SEL('level', q.level, [['','Not set'],['mild','Mild'],['medium','Medium'],['spicy','Spicy']]))}
     </div>
     ${heatNoteHTML(q)}
-    ${heatVerHTML(q)}
+    ${String(q.stem || '').trim() ? heatVerHTML(q) : ''}
     ${topicFieldHTML(q)}
     ${edMoreHTML(q, `<div class="grid gap-3">${F('PA STEELS standards', I('standards', q.standards, 'placeholder="e.g. 3.2.9-12.I, 3.2.9-12.J"'))}
     <div id="std-chips" class="grid gap-1 -mt-1">${stdChipsHTML(q)}</div>${apUnitLine(q)}
     ${F('Textbook chapter', I('chapters', q.chapters || '', 'placeholder="e.g. Holt Ch. 6 · Walker Ch. 9"'))}</div>`)}
     <datalist id="topic-list">${topics.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-    ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4))}
+    ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question stem', T('stem', q.stem, 4, `placeholder="${esc(stemPH(q.type))}"`))}
     ${useHTML(q)}
     ${lvlHintHTML(q)}
     ${stemHelpHTML(q)}
@@ -15304,7 +15304,7 @@ function editorCardsHTML(q, inline){
     h += `<div class="card"><div class="card-h"><span>Answer parts</span><button class="btn sm" data-act="add-part">+ Part</button></div><div class="card-b grid gap-3">`;
     h += q.parts.map((p, i) => { const kd = p.kind === 'short' || p.kind === 'choice' ? p.kind : 'calc', pl = esc(p.label || String.fromCharCode(97 + i));
       return `<div class="grid gap-2 p-3 rounded-[10px] part-ed" style="background:#f7f8fb;border:1px solid var(--line)">
-      <div class="grid grid-cols-[70px_minmax(0,1fr)_auto] gap-2 items-end">${F('Label', I(`parts.${i}.label`, p.label, 'class="inp mono"'))}${F('Prompt', I(`parts.${i}.prompt`, p.prompt))}<span class="flex pb-1 items-center gap-1"><span class="seg seg-xs" role="group" aria-label="Levels for part ${esc(p.label)}" title="Which class levels see this part">${COURSE_LEVELS.map(([k]) => `<button data-act="part-lvl" data-i="${i}" data-l="${k}" aria-pressed="${levelHas(p.levels, {key:k})}">${esc(((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k).slice(0, 3))}</button>`).join('')}</span>${moveBtns('move-part', i, q.parts.length)}${delBtn('del-part', i, 'Remove part')}</span></div>
+      <div class="grid grid-cols-[70px_minmax(0,1fr)_auto] gap-2 items-end">${F('Label', I(`parts.${i}.label`, p.label, 'class="inp mono"'))}${F('Prompt', I(`parts.${i}.prompt`, p.prompt, 'placeholder="e.g. What is the acceleration?"'))}<span class="flex pb-1 items-center gap-1"><span class="seg seg-xs" role="group" aria-label="Levels for part ${esc(p.label)}" title="Which class levels see this part">${COURSE_LEVELS.map(([k]) => `<button data-act="part-lvl" data-i="${i}" data-l="${k}" aria-pressed="${levelHas(p.levels, {key:k})}">${esc(((levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k).slice(0, 3))}</button>`).join('')}</span>${moveBtns('move-part', i, q.parts.length)}${delBtn('del-part', i, 'Remove part')}</span></div>
       <div class="flex flex-wrap gap-2 items-end">${F('Kind of answer', SEL(`parts.${i}.kind`, kd, PART_KINDS, `data-rerender aria-label="Kind of answer for part ${pl}"`))}${kd === 'short' ? F('Lines to write on', N(`parts.${i}.lines`, p.lines ?? 3, 'min="1" max="20" style="width:7em"')) : ''}${kd !== 'calc' ? F('Points', N(`parts.${i}.points`, p.points, 'min="0" placeholder="—" data-rerender style="width:7em"')) : ''}</div>
       ${kd === 'calc' ? `${F(`Answer formula (available later as <code>ans_${esc(p.label || String.fromCharCode(97 + i))}</code>)`, I(`parts.${i}.expr`, p.expr, 'class="inp mono" spellcheck="false" placeholder="e.g. v0*cosd(theta)"'))}
       <div class="grid gap-2 part-nums">${FG('Right within', `<span class="ig"><span class="ig-pm" aria-hidden="true">±</span>${N(`parts.${i}.tol`, p.tol, `min="0" aria-label="Tolerance for part ${pl}"`)}${SEL(`parts.${i}.tolType`, p.tolType || '%', [['%','%'],['abs','in units']], `aria-label="Tolerance as a percent or in the answer's units"`)}</span>`)}${FG('Round to', `<span class="ig">${N(`parts.${i}.decimals`, p.decimals, `min="0" max="8" aria-label="How many places for part ${pl}"`)}${SEL(`parts.${i}.roundMode`, p.roundMode || 'dec', [['dec','decimals'],['sig','sig figs']], `data-rerender aria-label="Decimals or sig figs"`)}</span>`)}${F('Units', I(`parts.${i}.units`, p.units))}${F('Points', N(`parts.${i}.points`, p.points, 'min="0" placeholder="—" data-rerender'))}</div>` : ''}
@@ -15410,6 +15410,10 @@ function lvlHintHTML(q){
       ${F('Hint (shown to levels with hints turned on, like Regular homework)', T('hint', q.hint || '', 2), '')}
     </div></details>`;
 }
+// Grey example text in an empty stem, by type
+function stemPH(type){
+  return {numerical:'e.g. A runner speeds up from 3 m/s to 7 m/s in 4 s.', 'multiple-choice':'e.g. Which force keeps a car moving in a circle?', 'multi-select':'e.g. Which of these are vector quantities? Choose all that apply.', 'true-false':'e.g. A heavier object always falls faster.', 'fill-blank':'e.g. The unit of force is the [[newton]].', 'short-answer':'e.g. Explain why a passenger lurches forward when a bus stops.', ranking:'e.g. Rank the carts by momentum.', matching:'e.g. Match each quantity with its unit.', 'label-diagram':'e.g. Label the forces on the block.'}[type] || '';
+}
 function stemHelpHTML(q){
   return `<p class="help m-0">Use <code>{v}</code> for a variable, <code>{=v*2}</code> for a calculated value, <code>{=v/3:2}</code> to round to 2 decimals, and <code>{ans_a}</code> for a part’s answer. <code>&lt;b&gt;</code>, <code>&lt;i&gt;</code>, <code>&lt;sub&gt;</code> and <code>&lt;sup&gt;</code> work too: select text and use the buttons that pop up above the box.${q.type === 'fill-blank' ? ' Wrap each answer in <code>[[double brackets]]</code>; it becomes a numbered blank.' : ''}</p>`;
 }
@@ -15423,7 +15427,7 @@ document.addEventListener('toggle', e => { const d = e.target; if (d && d.classL
 function basicsInlineHTML(q, topics, partPts){
   const rows = Math.min(8, Math.max(3, Math.ceil(String(q.stem || '').length / 75)));
   return `<div class="card"><div class="card-h"><span>Edit question</span></div><div class="card-b grid gap-3">
-    ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question', T('stem', q.stem, rows))}
+    ${F(q.type === 'fill-blank' ? 'Text with blanks' : q.type === 'true-false' ? 'Statement' : 'Question', T('stem', q.stem, rows, `placeholder="${esc(stemPH(q.type))}"`))}
     <div class="grid grid-cols-3 gap-2">
       ${F('Points', partPts ? `<input class="inp" value="${fmtNum(questionPoints(q))}" disabled title="The total of the parts. Change points on each part.">` : N('points', q.points, 'min="0"'))}
       ${F('Type', SEL('type', q.type, TYPES.map(t => [t, TYPE_LABEL[t]]), 'data-rerender'))}
@@ -15458,6 +15462,14 @@ function selectQ(id, focusList){ S.ui.selId = id; S.ui.qScrollSel = true; const 
     S.ui.qScrollSel = false; rows[0].scrollIntoView({block:'nearest'});
   } else renderSidebar();
   renderEditor(); saveSoon(); if (focusList){ const b = $(`#q-list .qitem[data-id="${CSS.escape(id)}"]`); if (b) b.focus(); } }
+// When every problem on the sample is only something not written yet (no formula, no choices), say what's left in plain grey, not as an error
+function smpTodo(errs){
+  if (!errs.length) return '';
+  const parts = [], rest = [];
+  for (const e of errs){ const m = /^Part (\S+): Empty expression$/.exec(e); if (m) parts.push(m[1]); else if (/^(No option is marked correct|Add at least (two|one) (options|items to rank|pairs|label|answer part)|No blanks found)/.test(e)) rest.push(e.replace(/\.$/, '').replace(/^No option is marked correct/, 'mark the correct option').replace(/^Add/, 'add')); else return ''; }
+  if (parts.length) rest.unshift(`write the answer formula for part${parts.length > 1 ? 's' : ''} ${parts.join(', ')}`);
+  return rest.join('; ') + '.';
+}
 function renderSample(){
   const q = curQ(), box = $('#sample');
   $$('[data-act=sample-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === (S.ui.sampleView || 'student')));
@@ -15465,7 +15477,10 @@ function renderSample(){
   const inst = instantiate(q, rngFor('sample', S.ui.roll || 1, q.id), S.config);
   inst.num = 1;
   let h = '';
-  if (inst.errors.length) h += `<div class="err-box"><b>Fix before generating:</b><ul class="m-0 pl-5">${inst.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
+  // A part with no formula yet is a step still to do on a new question, not a mistake
+  const todo = smpTodo(inst.errors);
+  if (todo) h += `<p class="help m-0 smp-todo">Still to do: ${esc(todo)}</p>`;
+  else if (inst.errors.length) h += `<div class="err-box"><b>Fix before generating:</b><ul class="m-0 pl-5">${inst.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
   else h += `<div class="ok-line flex items-center gap-2 flex-wrap"><span><span aria-hidden="true">✓</span> Formulas check out for this roll</span>${(q.vars || []).some(v => v && v.name) ? `<button class="btn sm ml-auto" data-act="range-test" title="Try every variable at its smallest and largest value">Test the ranges</button>` : ''}</div>`;
   if (inst.warnings.length) h += `<div class="warn-box"><ul class="m-0 pl-5">${inst.warnings.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
   if (inst.vars.length) h += `<div class="flex flex-wrap gap-1">${inst.vars.map(v => `<span class="chip mono">${esc(v.name)} = ${v.word !== undefined ? `“${esc(v.word)}”` : fmtNum(v.value, v.d)}${v.unit ? (v.unit === '°' ? '' : ' ') + esc(v.unit) : ''}</span>`).join('')}</div>`;
@@ -16043,6 +16058,20 @@ function newQuestion(type = 'numerical'){
   if (type === 'numerical') q.parts = [{label:'a', prompt:'What is its final speed?', expr:'a*t', tol:2, tolType:'%', units:'m/s', decimals:1, roundMode:'dec', points:''}];
   return q;
 }
+// "+ Add question": an empty question to write in, in the unit the teacher is looking at. The title follows the stem until it's typed (autoTitle).
+function blankQuestion(){
+  const unit = S.ui.ftopic || (S.meta && S.meta.unit) || (curQ() || {}).topic || 'General';
+  const q = normalizeQuestion({type:'numerical', title:'New question', autoTitle:true, topic:unit, points:4, stem:'', vars:[]});
+  q.parts = [{label:'a', prompt:'', expr:'', tol:2, tolType:'%', units:'', decimals:2, roundMode:'dec', points:''}];
+  return q;
+}
+// A title from the first words of the stem: "A runner speeds up from 3 m/s…"
+function stemTitle(stem){
+  const t = String(stem || '').replace(/<[^>]*>/g, ' ').replace(/\{=?([^{}]*)\}/g, '$1').replace(/\s+/g, ' ').trim();
+  if (!t) return 'New question';
+  const first = t.split(/(?<=[.?!])\s/)[0], w = first.split(' ');
+  return w.length > 7 ? w.slice(0, 7).join(' ').replace(/[,;:]$/, '') + '…' : first.replace(/[.]$/, '');
+}
 function afterBankChange(full){ if (ED.q){ ED.hit = 1; return; } S.dirty = true; saveSoon(); if (full) renderBank(); else { renderSidebar(); renderSample(); } }
 function afterCfgChange(rerenderCfg){ regen(); saveSoon(); if (rerenderCfg) renderCfg(); renderToolbar(); renderPreview(); }
 /* True/false answer: fixed, or decided by the word variables through a rule */
@@ -16113,7 +16142,7 @@ const ACT = {
   'q-group-toggle':b => { S.ui.qcol = isObj(S.ui.qcol) ? S.ui.qcol : {}; const k = b.dataset.k; if (S.ui.qcol[k]) delete S.ui.qcol[k]; else S.ui.qcol[k] = 1; renderSidebar(); saveSoon(); const nb = $(`#q-list .qgroup[data-k="${CSS.escape(k)}"]`); if (nb) nb.focus(); },
   'q-collapse-all':() => { const g = S.ui.qgroup || 'topic', ks = $$('#q-list .qgroup').map(b => b.dataset.k); const anyOpen = $$('#q-list .qgroup[aria-expanded=true]').length; S.ui.qcol = {}; if (anyOpen) ks.forEach(k => { S.ui.qcol[k] = 1; }); renderSidebar(); saveSoon(); },
   'q-clear-filters':() => { S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; S.ui.flevel = ''; S.ui.fuse = ''; renderFilters(); renderSidebar(); saveSoon(); },
-  'add-q':() => { const q = newQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; afterBankChange(true); const t = $('#ed-title'); if (t){ t.focus(); t.select(); } toast('Question added'); },
+  'add-q':() => { const q = blankQuestion(); S.bank.unshift(q); S.config.selected.push(q.id); S.ui.selId = q.id; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; afterBankChange(true); const t = $('#editor [data-q="stem"]'); if (t) t.focus(); toast('Question added'); },
   'dup-q':() => { const q = curQ(); if (!q) return; const c = clone(q); c.id = uid(); delete c.from; delete c.family; if (!qTopicsOwn(q) && qTopics(q).length) qSetTopics(c, qTopics(q)); c.title = q.title + ' (copy)'; S.bank.splice(S.bank.indexOf(q) + 1, 0, c); if (S.config.selected.includes(q.id)) S.config.selected.push(c.id); S.ui.selId = c.id; afterBankChange(true); toast('Duplicated'); },
   'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); if (q.twistOf && typeof twGoneNote === 'function') twGoneNote([q.id], true); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
   'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
@@ -16333,8 +16362,11 @@ document.addEventListener('input', e => {
     const q = curQ(); if (!q) return;
     boxKindSync(q, el.dataset.q, el.value);
     setPath(q, el.dataset.q, readVal(el));
+    if (el.dataset.q === 'title') delete q.autoTitle;
+    if (el.dataset.q === 'stem' && q.autoTitle){ q.title = stemTitle(q.stem); const ti = $('#ed-title'); if (ti && ti !== el) ti.value = q.title; }
     if (/\.inches$/.test(el.dataset.q)) blankNoteSync(el);
     if (el.dataset.q === 'type' || /^parts\.\d+\.kind$/.test(el.dataset.q)) ensureTypeFields(q);
+    if (el.dataset.q === 'type' && q.autoTitle && !(q.vars || []).length && +q.points === (q.type === 'numerical' ? 1 : 4)) q.points = q.type === 'numerical' ? 4 : 1; // a fresh question: 4 points for a calculation, 1 for the rest
     if (el.dataset.q === 'image.mode' && q.image.mode === 'template' && !DIAGRAMS[q.image.template]) q.image.template = 'inclined-plane';
     if (el.dataset.q === 'image.size' && q.image) delete q.image.w; // picking a size here replaces a size dragged on the preview
     // typing: save now, but redraw the question list and live sample once typing pauses
@@ -32888,6 +32920,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'New questions start empty', x:'Questions → + Add question now opens an empty question in the unit you are looking at, with the cursor in the question box. The title fills in from the first words of the question until you type your own, and grey examples show what to write. The live sample lists what is still to do instead of an error.'},
   {d:'2026-12-08', t:'Video lab: “Why not −9.8?” for falling objects', x:'When a fall in the video lab measures more than 4% away from −9.8 m/s², a “Why not −9.8?” button under the fit explains why. If air slowed the object, it says so and gives g with air allowed for. If not, it names what to check: the meter stick’s distance from the camera and the frame rate. Times now come from each frame’s own time in the video file when a phone filmed at an uneven rate.'},
   {d:'2026-12-08', t:'Video lab graphs split at bounces and say what they mean', x:'In the video lab, a bounce or hit now splits the data, so velocity graphs no longer jump across it and Fit gives one number for each part, such as a_y = −9.70 m/s² before the bounce. Results come first in plain words, with the equation and r² under Details, and they move off the dots. A line under the graph tools says which question each tool answers.'},
   {d:'2026-12-08', t:'Video lab: zoom in on the object', x:'In the video lab, the + button zooms in on the object you are marking (or the scale end you just clicked) and brings it toward the middle. With the pointer over the video, the + and − keys, Ctrl+scroll and pinching zoom where you point. Zooming never slides the picture into the black margin.'},
