@@ -312,6 +312,13 @@ function bankWarmSoon(){
   const go = () => { if (S.ui.ws === 'bank' || ED.q || !$('#q-list') || $('#q-list').children.length) return; try { renderFilters(); renderSidebar(); BANK_WARM = bankSig(); } catch { BANK_WARM = ''; } };
   if (window.requestIdleCallback) requestIdleCallback(go, {timeout:4000}); else setTimeout(go, 1500);
 }
+// The test's fonts (the paper font and the built-in math fonts) load the first time text uses them, and the preview lays
+// itself out again when they arrive. Loading them while the teacher is still on Home means the generator opens once, not twice.
+function pvFontsWarm(){
+  const go = () => { if (!document.fonts || !document.fonts.load) return; const f = FONTS[(S.config && S.config.preview || {}).font] || FONTS['Crimson Pro'];
+    ['1em ' + f, 'bold 1em ' + f, 'italic 1em ' + f, '1em PG_TeX_Main', 'italic 1em PG_TeX_Math'].forEach(x => document.fonts.load(x).catch(() => {})); };
+  if (window.requestIdleCallback) requestIdleCallback(go, {timeout:3000}); else setTimeout(go, 1200);
+}
 // Section tabs switch as the mouse goes down, not when it comes back up: it feels instant
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-act="ws"]'); if (!b || e.button !== 0 || e.pointerType === 'touch' || b.disabled) return; b._pd = Date.now(); setWs(b.dataset.ws); });
 function bankSig(){ try { const d = S.diagrams || []; return seedHash(JSON.stringify(S.bank)) + '|' + JSON.stringify([S.ui.selId, S.ui.search, S.ui.ftype, S.ui.ftopic, S.ui.ftpc, S.ui.flevel, S.ui.fuse, S.ui.qgroup, S.ui.qsort, S.ui.qcol, S.config.selected, S.config.levelSet, S.config.courseLevel, (S.history || []).length, S.meta.courses, S.meta.homeCourse, S.meta.courseUnits, S.meta.perCourse, d.length, d.reduce((a, x) => String(x.updated || '') > a ? String(x.updated) : a, ''), S.ui.simple, COURSE_LEVELS.length]); } catch { return String(Math.random()); } }
@@ -1059,7 +1066,7 @@ function renderPreview(){
   const nav = PV_NAV; PV_NAV = false;
   if (nav && key === PV_LAST && pw.firstElementChild && !pw.querySelector('.sk-paper')){ pageCountUI(); return; }
   pw.innerHTML = html; PV_LAST = key;
-  paginatePreview(); fitPaper(); decoratePreview(); pageCountUI(); pvFocusBack(keep);
+  paginatePreview(); decoratePreview(); pageCountUI(); pvFocusBack(keep); // decoratePreview fits the pages to the width last
 }
 let PV_LAST = '', PV_NAV = false;
 // Problems in the selected questions: a small button in the toolbar that opens a list, instead of a banner above the test
@@ -1093,10 +1100,11 @@ function skPaper(){ const ln = (w, h = 12) => `<span class="sk" style="width:${w
   return `<div class="sk-paper" aria-busy="true" aria-label="Building the test">${ln(55, 24)}${ln(30)}<span style="height:10px"></span>${ln(100, 1)}${[0, 1, 2].map(() => ln(92) + ln(78) + ln(40) + '<span style="height:12px"></span>').join('')}${ln(60, 90)}${ln(85)}${ln(70)}</div>`; }
 function fitPaper(){
   const wrap = $('#preview'); if (!wrap) return;
-  $$('.paper', wrap).forEach(paper => {
-    paper.style.transform = ''; paper.style.marginBottom = ''; paper.style.marginLeft = '';
-    const avail = wrap.clientWidth - 24, w = paper.offsetWidth;
-    if (w > avail && avail > 200){ const s = avail / w; paper.style.transform = `scale(${s})`; paper.style.transformOrigin = 'top left'; paper.style.marginLeft = '0'; paper.style.marginBottom = `${-(1 - s) * paper.offsetHeight + 20}px`; }
+  // clear every page's scale, measure them all, then scale them all: one layout instead of one per page
+  const ps = $$('.paper', wrap); ps.forEach(paper => { paper.style.transform = ''; paper.style.marginBottom = ''; paper.style.marginLeft = ''; });
+  const avail = wrap.clientWidth - 24;
+  ps.map(paper => ({paper, w:paper.offsetWidth, h:paper.offsetHeight})).forEach(({paper, w, h}) => {
+    if (w > avail && avail > 200){ const s = avail / w; paper.style.transform = `scale(${s})`; paper.style.transformOrigin = 'top left'; paper.style.marginLeft = '0'; paper.style.marginBottom = `${-(1 - s) * h + 20}px`; }
   });
 }
 function renderGen(){ if (S.dirty) regen(); renderCfg(); renderToolbar(); renderPreview(); }
@@ -4204,7 +4212,7 @@ function init(){
   saveMark(savedText(), 'ok');
   if (DB.moved) setTimeout(() => toast('EZA Physics moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
   setTimeout(() => snapTake(), 2500);
-  bankWarmSoon();
+  bankWarmSoon(); pvFontsWarm();
   if (S.meta.ai){ delete S.meta.ai; saveSoon(); } // AI features were removed (district policy): forget any saved AI key
   const upMsg = libUp ? `${libUp} EZA Physics question${libUp === 1 ? '' : 's'} in your bank with worked solutions and fixes. Questions you edited keep your changes.` : '';
   if (partFix) setTimeout(() => toast(`Fixed ${partFix} EZA Physics question${partFix === 1 ? '' : 's'} in your bank that had a part with no answer formula.`, 'success'), 1800);
@@ -4216,10 +4224,11 @@ function syncTextbook(){
   if (typeof textbookQuestions !== 'function') return 0;
   S.bank.forEach(q => { if (q.id === 's-match-units' && q.topic === 'Units') q.topic = 'Measurement & Units'; });
   const seen = new Set(S.meta.tbSeen || []), have = new Set(S.bank.map(q => q.id)); let n = 0;
-  textbookQuestions().forEach(raw => { if (seen.has(raw.id)) return; seen.add(raw.id); if (have.has(raw.id)) return; const c = Object.assign({}, raw); delete c.tbKey; const q = normalizeQuestion(clone(c)); q.draft = false; S.bank.push(q); n++; });
+  const tq = textbookQuestions(); // built once: it is the slow part of opening the app
+  tq.forEach(raw => { if (seen.has(raw.id)) return; seen.add(raw.id); if (have.has(raw.id)) return; const c = Object.assign({}, raw); delete c.tbKey; const q = normalizeQuestion(clone(c)); q.draft = false; S.bank.push(q); n++; });
   // pictures added to library questions later: give them to unedited copies once
   const imgSeen = new Set(S.meta.tbImg || []);
-  textbookQuestions().forEach(raw => { if (!raw.image || imgSeen.has(raw.id)) return; imgSeen.add(raw.id); const q = S.bank.find(x => x.id === raw.id); if (q && (!q.image || q.image.mode === 'none' || !q.image.mode)){ q.image = clone(raw.image); n++; } });
+  tq.forEach(raw => { if (!raw.image || imgSeen.has(raw.id)) return; imgSeen.add(raw.id); const q = S.bank.find(x => x.id === raw.id); if (q && (!q.image || q.image.mode === 'none' || !q.image.mode)){ q.image = clone(raw.image); n++; } });
   S.meta.tbImg = [...imgSeen];
   S.meta.tbSeen = [...seen]; if (n){ S.dirty = true; saveSoon(); }
   return n;

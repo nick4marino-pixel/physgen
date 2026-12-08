@@ -71,7 +71,8 @@ function pvEditorHTML(){
   </div>`;
 }
 function decoratePreview(){
-  const wrap = $('#preview'); if (!wrap || S.ui.view === 'sheet') return;
+  const wrap = $('#preview'); if (!wrap) return; if (S.ui.view === 'sheet'){ fitPaper(); return; }
+  PV_M = pvMeasure(wrap); // every size the editing handles need, read while the page is laid out once
   const seen = new Set();
   $$('.q[data-qid]', wrap).forEach(el => {
     const id = el.dataset.qid; if (!pvQ(id)) return;
@@ -86,7 +87,20 @@ function decoratePreview(){
   ieDecorate(wrap);
   bpDecorate(wrap);
   bkDecorate(wrap);
+  PV_M = null;
   fitPaper();
+}
+// Measures the work boxes, blank spaces and diagrams before any handle goes on the page. Adding the handles doesn't change
+// these sizes, so measuring them all at once (instead of between writes) saves the browser laying the test out again and again.
+let PV_M = null;
+function pvMeasure(wrap){
+  const M = {box:new Map(), ws:new Map(), fig:new Map()}; if (S.ui.view !== 'exam') return M;
+  $$('.q[data-qid] .wbox[data-bk]', wrap).forEach(b => { const g = b.parentElement; M.box.set(b, {h:wbIn(b), pct:g && g.clientWidth ? Math.round(b.offsetWidth / g.clientWidth * 100) : 100}); });
+  $$('.q[data-qid] .wspace[data-ws]', wrap).forEach(w => M.ws.set(w, wsInch(w)));
+  $$('.q[data-qid] figure.q-img', wrap).forEach(f => { const m = f.querySelector(FIG_MEDIA); if (!m) return;
+    const fr = f.getBoundingClientRect(), mr = m.getBoundingClientRect(), sc = f.offsetWidth ? fr.width / f.offsetWidth : 1;
+    M.fig.set(f, {pct:Math.round(mr.width / (fr.width || 1) * 100), x:(mr.right - fr.left) / sc - 8, y:(mr.bottom - fr.top) / sc - 8}); });
+  return M;
 }
 // Editor buttons (add a part, move a box, pick a layout…) run against the draft, then the editor redraws with focus kept in place
 function pvRun(fn, b){
@@ -169,6 +183,7 @@ function wbDecorate(wrap){
   });
   // Measure every box first, then add the handles: a size read between two writes makes the browser lay the page out again each time
   $$('.q[data-qid] .wbox[data-bk]', wrap).filter(live).filter(b => !b.querySelector(':scope > .wb-rs')).map(b => {
+    const k = PV_M && PV_M.box.get(b); if (k) return {b, h:k.h, pct:k.pct};
     const g = b.parentElement; return {b, h:wbIn(b), pct:g && g.clientWidth ? Math.round(b.offsetWidth / g.clientWidth * 100) : 100};
   }).forEach(({b, h, pct}) => {
     const lab = (b.querySelector('.g-lab') || {}).textContent || 'work';
@@ -189,7 +204,7 @@ function wsDecorate(wrap){
       body.insertAdjacentHTML('beforeend', `<div class="wspace ws-0 ws-new" data-ws="q"${x ? ` data-x="${x}"` : ''} style="height:0in"></div>`); }
   });
   // then measure every work space, then add the handles (all reads before the writes, so the page is laid out once)
-  $$('.q.pv-q[data-qid]', wrap).filter(el => !el.classList.contains('pv-editing')).flatMap(q => $$('.wspace[data-ws]', q).filter(w => !w.querySelector(':scope > .ws-rs')).map(w => ({q, w, h:wsInch(w)}))).forEach(({q, w, h}) => {
+  $$('.q.pv-q[data-qid]', wrap).filter(el => !el.classList.contains('pv-editing')).flatMap(q => $$('.wspace[data-ws]', q).filter(w => !w.querySelector(':scope > .ws-rs')).map(w => ({q, w, h:PV_M && PV_M.ws.has(w) ? PV_M.ws.get(w) : w.classList.contains('ws-new') ? 0 : wsInch(w)}))).forEach(({q, w, h}) => {
     const part = w.dataset.ws !== 'q' ? ($('.pl', w.closest('.qpart') || q) || {}).textContent || '' : '';
     w.insertAdjacentHTML('beforeend', `<span class="ws-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Blank work space${part ? ` for part ${esc(part.replace(/\)$/, ''))}` : ''}" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${h}" aria-valuetext="${wsTxt(h)}" title="${w.classList.contains('ws-new') ? 'Click to add blank space under this question, or drag down for more' : 'Drag for more or less blank space. Double-click to reset.'}">${w.classList.contains('ws-new') ? '+ Work space' : ''}</span>`);
   });
@@ -659,27 +674,33 @@ function figTell(what, fixed, r){
 const figSrcOf = inner => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); g.innerHTML = `<text>${inner}</text>`; const t = g.querySelector('text'); return t ? svgTextSrc(t) : ''; };
 const figTextOf = html => { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.replace(/\s+/g, ' ').trim(); };
 function figSave(id, f){ f(figMap(id)); figClean(id); saveSoon(); renderPreview(); }
-function figPlace(f){
-  const h = $('.fig-rs', f), m = f.querySelector(FIG_MEDIA); if (!h || !m) return;
-  const fr = f.getBoundingClientRect(), mr = m.getBoundingClientRect(), sc = f.offsetWidth ? fr.width / f.offsetWidth : 1;
-  h.style.left = ((mr.right - fr.left) / sc - 8) + 'px'; h.style.top = ((mr.bottom - fr.top) / sc - 8) + 'px';
+// Puts each diagram's resize handle on the corner of its drawing. Every figure is measured first, then every handle moves,
+// so the page is laid out once however many diagrams the test has.
+function figPlace(...fs){
+  const at = fs.map(f => { const h = $('.fig-rs', f), m = f.querySelector(FIG_MEDIA); if (!h || !m) return null;
+    const k = PV_M && PV_M.fig.get(f); if (k) return {h, x:k.x, y:k.y};
+    const fr = f.getBoundingClientRect(), mr = m.getBoundingClientRect(), sc = f.offsetWidth ? fr.width / f.offsetWidth : 1;
+    return {h, x:(mr.right - fr.left) / sc - 8, y:(mr.bottom - fr.top) / sc - 8}; });
+  at.forEach(a => { if (a){ a.h.style.left = a.x + 'px'; a.h.style.top = a.y + 'px'; } });
 }
 function figDecorate(wrap){
   if (S.ui.view !== 'exam') return;
-  $$('.pv-q:not(.pv-editing) figure.q-img', wrap).forEach(f => {
-    if ($('.fig-rs', f) || !f.closest('.q[data-qid]')) return;
-    const m = f.querySelector(FIG_MEDIA); if (!m) return;
+  const figs = $$('.pv-q:not(.pv-editing) figure.q-img', wrap).map(f => {
+    if ($('.fig-rs', f) || !f.closest('.q[data-qid]')) return null;
+    const m = f.querySelector(FIG_MEDIA); return m ? {f, m} : null;
+  }).filter(Boolean);
+  figs.forEach(o => { const k = PV_M && PV_M.fig.get(o.f); o.pct = k ? k.pct : Math.round(o.m.getBoundingClientRect().width / (o.f.getBoundingClientRect().width || 1) * 100); }); // all the reads first
+  figs.forEach(({f, m, pct}) => {
     f.classList.add('fig-ed');
-    const pct = Math.round(m.getBoundingClientRect().width / (f.getBoundingClientRect().width || 1) * 100);
     f.insertAdjacentHTML('beforeend', `<span class="fig-rs" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Diagram size" aria-valuemin="15" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${pct} percent of the width" title="Drag to resize the diagram. Double-click to go back to its standard size."></span>`);
     const cap = $('figcaption', f);
     if (cap){ cap.contentEditable = 'true'; cap.spellcheck = true; cap.dataset.orig = cap.textContent; cap.title = 'Click to change the caption on this test'; cap.setAttribute('role', 'textbox'); cap.setAttribute('aria-label', 'Diagram caption'); }
     else f.insertAdjacentHTML('beforeend', '<button type="button" class="fig-addcap" data-act="fig-cap" title="Add a caption under the diagram">+ Caption</button>');
     // every label can be clicked; the Tab key stops on word labels only, so a graph's tick numbers don't add dozens of stops
     $$('svg text', f).forEach(t => { const tx = t.textContent.trim(); t.setAttribute('role', 'button'); t.setAttribute('aria-label', `Label ${tx}. Press Enter to change it.`); t.setAttribute('tabindex', /^[-−+]?[\d.,]+$/.test(tx) ? '-1' : '0'); });
-    figPlace(f);
     if (m.tagName === 'IMG' && !m.complete) m.addEventListener('load', () => figPlace(f), {once:true});
   });
+  figPlace(...figs.map(o => o.f));
 }
 const FIG = {d:null, tip:null};
 const figSnap = v => { for (const t of [25, 100 / 3, 50, 200 / 3, 75, 100]) if (Math.abs(v - t) < 1.6) return Math.round(t); return Math.round(v); };

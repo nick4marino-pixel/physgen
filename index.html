@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xKvXeNX9JJJZuR5L/l2Nmb325iyscNQN722QDMVaH/A=' 'sha256-OA1ay28K2oH0rHgzdNvN/0ry0buh2hS6KLo5zg3p6N0=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-LD38hS5FSlPsv+BRukEU6C6uDxAf+rSlVJhoJmWPGaA=' 'sha256-+2G9Hj12r04v1AWjTQGauW+DA5rvOGltN2lTTRFOQP4=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -1442,6 +1442,7 @@ header .menu > summary{width:auto}
 .dgl-empty h3{margin:6px 0 0;font-size:17px;color:var(--ink)}
 .dgl-empty p{margin:0 0 10px}
 .dgc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.dgc{content-visibility:auto;contain-intrinsic-size:auto 250px} /* cards below the fold skip layout and drawing until scrolled to */
 .dgc{position:relative;background:#fff;border:1px solid #e3e7ef;border-radius:14px;display:flex;flex-direction:column;transition:box-shadow .18s,transform .18s,border-color .18s}
 .dgc:hover,.dgc:focus-within{box-shadow:0 12px 28px -14px rgba(15,23,42,.3);border-color:#d3d9e5;transform:translateY(-2px)}
 .dgc-thumb{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:400/260;padding:14px;border:0;background:#fbfcfe;border-bottom:1px solid #eef1f6;border-radius:14px 14px 0 0;cursor:pointer;width:100%;overflow:hidden}
@@ -7939,23 +7940,37 @@ function drawFlipSVG(svg){
 // center, so its rope still meets it, until there is a clear gap. Only for drawings with a pulley; the saved drawing is not changed.
 // Frame each diagram on the page around what is actually drawn, so a small picture in a big canvas shows and prints bigger.
 // Measured in the page (labels included), so nothing is cut off. Zooms at most 1.5×, and keeps the shape wider than tall.
+// Frames each diagram around what is drawn. Every drawing is measured first and changed after, so the page is laid out once
+// (a change between two measurements made the browser lay the whole test out again for each diagram), and the answer for a
+// drawing is remembered, so redrawing the same test (another version, the key) doesn't measure it again.
+const DT_MEMO = new Map();
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => DT_MEMO.clear()); // labels measure differently once a font is in
 function drawTighten(root){
-  (root ? [...root.querySelectorAll('.q-img .svgwrap > svg')] : []).forEach(svg => {
-    if (svg.dataset.tight) return; svg.dataset.tight = '1'; svg.dataset.vb0 = svg.getAttribute('viewBox') || '';
-    const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number); if (vb.length !== 4 || vb.some(v => !isFinite(v)) || !(vb[2] > 0) || !(vb[3] > 0)) return;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    [...svg.children].forEach(c => { if (/^(defs|title|desc|style)$/i.test(c.tagName)) return; let b; try { b = c.getBBox(); } catch { return; }
-      if (!(b.width || b.height)) return; if (c.tagName.toLowerCase() === 'rect' && b.width >= vb[2] - 1 && b.height >= vb[3] - 1){ if (/^(#fff(fff)?|white)$/i.test(String(c.getAttribute('fill') || '').trim())) c.setAttribute('fill', 'none'); return; } // a white background: see-through, so only the drawing shows
-      x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); });
-    if (!isFinite(x0)) return;
-    const pad = Math.max(8, 0.05 * Math.max(x1 - x0, y1 - y0)); x0 = Math.max(vb[0], x0 - pad); y0 = Math.max(vb[1], y0 - pad); x1 = Math.min(vb[0] + vb[2], x1 + pad); y1 = Math.min(vb[1] + vb[3], y1 + pad);
-    let w = Math.max(x1 - x0, vb[2] / 1.5), h = Math.max(y1 - y0, vb[3] / 1.5);
-    if (h > w * 0.8) w = h / 0.8; if (w > h * 2.6) h = w / 2.6; w = Math.min(w, vb[2]); h = Math.min(h, vb[3]);
-    if (w * h > vb[2] * vb[3] * 0.8) return; // already well framed
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, X = Math.min(Math.max(cx - w / 2, vb[0]), vb[0] + vb[2] - w), Y = Math.min(Math.max(cy - h / 2, vb[1]), vb[1] + vb[3] - h);
-    svg.setAttribute('viewBox', [X, Y, w, h].map(v => Math.round(v * 10) / 10).join(' '));
-    const sw = svg.getAttribute('width'), sh = svg.getAttribute('height'); if (sw && sh && +sw && +sh) svg.setAttribute('height', String(Math.round(+sw * h / w)));
+  const todo = (root ? [...root.querySelectorAll('.q-img .svgwrap > svg')] : []).filter(svg => !svg.dataset.tight).map(svg => {
+    svg.dataset.tight = '1'; const vb0 = svg.getAttribute('viewBox') || ''; svg.dataset.vb0 = vb0;
+    return {svg, key:vb0 + '|' + (svg.getAttribute('width') || '') + '|' + svg.innerHTML};
   });
+  const plan = todo.map(t => { let r = DT_MEMO.get(t.key); if (!r){ r = drawTightPlan(t.svg); if (DT_MEMO.size > 400) DT_MEMO.clear(); DT_MEMO.set(t.key, r); } return r; });
+  todo.forEach((t, i) => { const r = plan[i], svg = t.svg; if (!r) return;
+    const kids = [...svg.children]; r.clear.forEach(j => kids[j] && kids[j].setAttribute('fill', 'none')); // a white background: see-through, so only the drawing shows
+    if (r.vb){ svg.setAttribute('viewBox', r.vb); if (r.h) svg.setAttribute('height', r.h); } });
+}
+function drawTightPlan(svg){
+  const out = {clear:[], vb:'', h:''};
+  const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number); if (vb.length !== 4 || vb.some(v => !isFinite(v)) || !(vb[2] > 0) || !(vb[3] > 0)) return out;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  [...svg.children].forEach((c, j) => { if (/^(defs|title|desc|style)$/i.test(c.tagName)) return; let b; try { b = c.getBBox(); } catch { return; }
+    if (!(b.width || b.height)) return; if (c.tagName.toLowerCase() === 'rect' && b.width >= vb[2] - 1 && b.height >= vb[3] - 1){ if (/^(#fff(fff)?|white)$/i.test(String(c.getAttribute('fill') || '').trim())) out.clear.push(j); return; }
+    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); });
+  if (!isFinite(x0)) return out;
+  const pad = Math.max(8, 0.05 * Math.max(x1 - x0, y1 - y0)); x0 = Math.max(vb[0], x0 - pad); y0 = Math.max(vb[1], y0 - pad); x1 = Math.min(vb[0] + vb[2], x1 + pad); y1 = Math.min(vb[1] + vb[3], y1 + pad);
+  let w = Math.max(x1 - x0, vb[2] / 1.5), h = Math.max(y1 - y0, vb[3] / 1.5);
+  if (h > w * 0.8) w = h / 0.8; if (w > h * 2.6) h = w / 2.6; w = Math.min(w, vb[2]); h = Math.min(h, vb[3]);
+  if (w * h > vb[2] * vb[3] * 0.8) return out; // already well framed
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, X = Math.min(Math.max(cx - w / 2, vb[0]), vb[0] + vb[2] - w), Y = Math.min(Math.max(cy - h / 2, vb[1]), vb[1] + vb[3] - h);
+  out.vb = [X, Y, w, h].map(v => Math.round(v * 10) / 10).join(' ');
+  const sw = svg.getAttribute('width'), sh = svg.getAttribute('height'); if (sw && sh && +sw && +sh) out.h = String(Math.round(+sw * h / w));
+  return out;
 }
 function drawUnstack(els){ return drawSideBySide(drawUnstackBlocks(els)); }
 // Two forces from the same point in the same direction would be drawn on top of each other: put them side by side
@@ -14961,6 +14976,13 @@ function bankWarmSoon(){
   const go = () => { if (S.ui.ws === 'bank' || ED.q || !$('#q-list') || $('#q-list').children.length) return; try { renderFilters(); renderSidebar(); BANK_WARM = bankSig(); } catch { BANK_WARM = ''; } };
   if (window.requestIdleCallback) requestIdleCallback(go, {timeout:4000}); else setTimeout(go, 1500);
 }
+// The test's fonts (the paper font and the built-in math fonts) load the first time text uses them, and the preview lays
+// itself out again when they arrive. Loading them while the teacher is still on Home means the generator opens once, not twice.
+function pvFontsWarm(){
+  const go = () => { if (!document.fonts || !document.fonts.load) return; const f = FONTS[(S.config && S.config.preview || {}).font] || FONTS['Crimson Pro'];
+    ['1em ' + f, 'bold 1em ' + f, 'italic 1em ' + f, '1em PG_TeX_Main', 'italic 1em PG_TeX_Math'].forEach(x => document.fonts.load(x).catch(() => {})); };
+  if (window.requestIdleCallback) requestIdleCallback(go, {timeout:3000}); else setTimeout(go, 1200);
+}
 // Section tabs switch as the mouse goes down, not when it comes back up: it feels instant
 document.addEventListener('pointerdown', e => { const b = e.target.closest && e.target.closest('[data-act="ws"]'); if (!b || e.button !== 0 || e.pointerType === 'touch' || b.disabled) return; b._pd = Date.now(); setWs(b.dataset.ws); });
 function bankSig(){ try { const d = S.diagrams || []; return seedHash(JSON.stringify(S.bank)) + '|' + JSON.stringify([S.ui.selId, S.ui.search, S.ui.ftype, S.ui.ftopic, S.ui.ftpc, S.ui.flevel, S.ui.fuse, S.ui.qgroup, S.ui.qsort, S.ui.qcol, S.config.selected, S.config.levelSet, S.config.courseLevel, (S.history || []).length, S.meta.courses, S.meta.homeCourse, S.meta.courseUnits, S.meta.perCourse, d.length, d.reduce((a, x) => String(x.updated || '') > a ? String(x.updated) : a, ''), S.ui.simple, COURSE_LEVELS.length]); } catch { return String(Math.random()); } }
@@ -15708,7 +15730,7 @@ function renderPreview(){
   const nav = PV_NAV; PV_NAV = false;
   if (nav && key === PV_LAST && pw.firstElementChild && !pw.querySelector('.sk-paper')){ pageCountUI(); return; }
   pw.innerHTML = html; PV_LAST = key;
-  paginatePreview(); fitPaper(); decoratePreview(); pageCountUI(); pvFocusBack(keep);
+  paginatePreview(); decoratePreview(); pageCountUI(); pvFocusBack(keep); // decoratePreview fits the pages to the width last
 }
 let PV_LAST = '', PV_NAV = false;
 // Problems in the selected questions: a small button in the toolbar that opens a list, instead of a banner above the test
@@ -15742,10 +15764,11 @@ function skPaper(){ const ln = (w, h = 12) => `<span class="sk" style="width:${w
   return `<div class="sk-paper" aria-busy="true" aria-label="Building the test">${ln(55, 24)}${ln(30)}<span style="height:10px"></span>${ln(100, 1)}${[0, 1, 2].map(() => ln(92) + ln(78) + ln(40) + '<span style="height:12px"></span>').join('')}${ln(60, 90)}${ln(85)}${ln(70)}</div>`; }
 function fitPaper(){
   const wrap = $('#preview'); if (!wrap) return;
-  $$('.paper', wrap).forEach(paper => {
-    paper.style.transform = ''; paper.style.marginBottom = ''; paper.style.marginLeft = '';
-    const avail = wrap.clientWidth - 24, w = paper.offsetWidth;
-    if (w > avail && avail > 200){ const s = avail / w; paper.style.transform = `scale(${s})`; paper.style.transformOrigin = 'top left'; paper.style.marginLeft = '0'; paper.style.marginBottom = `${-(1 - s) * paper.offsetHeight + 20}px`; }
+  // clear every page's scale, measure them all, then scale them all: one layout instead of one per page
+  const ps = $$('.paper', wrap); ps.forEach(paper => { paper.style.transform = ''; paper.style.marginBottom = ''; paper.style.marginLeft = ''; });
+  const avail = wrap.clientWidth - 24;
+  ps.map(paper => ({paper, w:paper.offsetWidth, h:paper.offsetHeight})).forEach(({paper, w, h}) => {
+    if (w > avail && avail > 200){ const s = avail / w; paper.style.transform = `scale(${s})`; paper.style.transformOrigin = 'top left'; paper.style.marginLeft = '0'; paper.style.marginBottom = `${-(1 - s) * h + 20}px`; }
   });
 }
 function renderGen(){ if (S.dirty) regen(); renderCfg(); renderToolbar(); renderPreview(); }
@@ -18853,7 +18876,7 @@ function init(){
   saveMark(savedText(), 'ok');
   if (DB.moved) setTimeout(() => toast('EZA Physics moved your data into the browser’s larger database. The old 5 MB limit no longer applies.', 'success'), 800);
   setTimeout(() => snapTake(), 2500);
-  bankWarmSoon();
+  bankWarmSoon(); pvFontsWarm();
   if (S.meta.ai){ delete S.meta.ai; saveSoon(); } // AI features were removed (district policy): forget any saved AI key
   const upMsg = libUp ? `${libUp} EZA Physics question${libUp === 1 ? '' : 's'} in your bank with worked solutions and fixes. Questions you edited keep your changes.` : '';
   if (partFix) setTimeout(() => toast(`Fixed ${partFix} EZA Physics question${partFix === 1 ? '' : 's'} in your bank that had a part with no answer formula.`, 'success'), 1800);
@@ -18865,10 +18888,11 @@ function syncTextbook(){
   if (typeof textbookQuestions !== 'function') return 0;
   S.bank.forEach(q => { if (q.id === 's-match-units' && q.topic === 'Units') q.topic = 'Measurement & Units'; });
   const seen = new Set(S.meta.tbSeen || []), have = new Set(S.bank.map(q => q.id)); let n = 0;
-  textbookQuestions().forEach(raw => { if (seen.has(raw.id)) return; seen.add(raw.id); if (have.has(raw.id)) return; const c = Object.assign({}, raw); delete c.tbKey; const q = normalizeQuestion(clone(c)); q.draft = false; S.bank.push(q); n++; });
+  const tq = textbookQuestions(); // built once: it is the slow part of opening the app
+  tq.forEach(raw => { if (seen.has(raw.id)) return; seen.add(raw.id); if (have.has(raw.id)) return; const c = Object.assign({}, raw); delete c.tbKey; const q = normalizeQuestion(clone(c)); q.draft = false; S.bank.push(q); n++; });
   // pictures added to library questions later: give them to unedited copies once
   const imgSeen = new Set(S.meta.tbImg || []);
-  textbookQuestions().forEach(raw => { if (!raw.image || imgSeen.has(raw.id)) return; imgSeen.add(raw.id); const q = S.bank.find(x => x.id === raw.id); if (q && (!q.image || q.image.mode === 'none' || !q.image.mode)){ q.image = clone(raw.image); n++; } });
+  tq.forEach(raw => { if (!raw.image || imgSeen.has(raw.id)) return; imgSeen.add(raw.id); const q = S.bank.find(x => x.id === raw.id); if (q && (!q.image || q.image.mode === 'none' || !q.image.mode)){ q.image = clone(raw.image); n++; } });
   S.meta.tbImg = [...imgSeen];
   S.meta.tbSeen = [...seen]; if (n){ S.dirty = true; saveSoon(); }
   return n;
@@ -19708,7 +19732,8 @@ function pvEditorHTML(){
   </div>`;
 }
 function decoratePreview(){
-  const wrap = $('#preview'); if (!wrap || S.ui.view === 'sheet') return;
+  const wrap = $('#preview'); if (!wrap) return; if (S.ui.view === 'sheet'){ fitPaper(); return; }
+  PV_M = pvMeasure(wrap); // every size the editing handles need, read while the page is laid out once
   const seen = new Set();
   $$('.q[data-qid]', wrap).forEach(el => {
     const id = el.dataset.qid; if (!pvQ(id)) return;
@@ -19723,7 +19748,20 @@ function decoratePreview(){
   ieDecorate(wrap);
   bpDecorate(wrap);
   bkDecorate(wrap);
+  PV_M = null;
   fitPaper();
+}
+// Measures the work boxes, blank spaces and diagrams before any handle goes on the page. Adding the handles doesn't change
+// these sizes, so measuring them all at once (instead of between writes) saves the browser laying the test out again and again.
+let PV_M = null;
+function pvMeasure(wrap){
+  const M = {box:new Map(), ws:new Map(), fig:new Map()}; if (S.ui.view !== 'exam') return M;
+  $$('.q[data-qid] .wbox[data-bk]', wrap).forEach(b => { const g = b.parentElement; M.box.set(b, {h:wbIn(b), pct:g && g.clientWidth ? Math.round(b.offsetWidth / g.clientWidth * 100) : 100}); });
+  $$('.q[data-qid] .wspace[data-ws]', wrap).forEach(w => M.ws.set(w, wsInch(w)));
+  $$('.q[data-qid] figure.q-img', wrap).forEach(f => { const m = f.querySelector(FIG_MEDIA); if (!m) return;
+    const fr = f.getBoundingClientRect(), mr = m.getBoundingClientRect(), sc = f.offsetWidth ? fr.width / f.offsetWidth : 1;
+    M.fig.set(f, {pct:Math.round(mr.width / (fr.width || 1) * 100), x:(mr.right - fr.left) / sc - 8, y:(mr.bottom - fr.top) / sc - 8}); });
+  return M;
 }
 // Editor buttons (add a part, move a box, pick a layout…) run against the draft, then the editor redraws with focus kept in place
 function pvRun(fn, b){
@@ -19806,6 +19844,7 @@ function wbDecorate(wrap){
   });
   // Measure every box first, then add the handles: a size read between two writes makes the browser lay the page out again each time
   $$('.q[data-qid] .wbox[data-bk]', wrap).filter(live).filter(b => !b.querySelector(':scope > .wb-rs')).map(b => {
+    const k = PV_M && PV_M.box.get(b); if (k) return {b, h:k.h, pct:k.pct};
     const g = b.parentElement; return {b, h:wbIn(b), pct:g && g.clientWidth ? Math.round(b.offsetWidth / g.clientWidth * 100) : 100};
   }).forEach(({b, h, pct}) => {
     const lab = (b.querySelector('.g-lab') || {}).textContent || 'work';
@@ -19826,7 +19865,7 @@ function wsDecorate(wrap){
       body.insertAdjacentHTML('beforeend', `<div class="wspace ws-0 ws-new" data-ws="q"${x ? ` data-x="${x}"` : ''} style="height:0in"></div>`); }
   });
   // then measure every work space, then add the handles (all reads before the writes, so the page is laid out once)
-  $$('.q.pv-q[data-qid]', wrap).filter(el => !el.classList.contains('pv-editing')).flatMap(q => $$('.wspace[data-ws]', q).filter(w => !w.querySelector(':scope > .ws-rs')).map(w => ({q, w, h:wsInch(w)}))).forEach(({q, w, h}) => {
+  $$('.q.pv-q[data-qid]', wrap).filter(el => !el.classList.contains('pv-editing')).flatMap(q => $$('.wspace[data-ws]', q).filter(w => !w.querySelector(':scope > .ws-rs')).map(w => ({q, w, h:PV_M && PV_M.ws.has(w) ? PV_M.ws.get(w) : w.classList.contains('ws-new') ? 0 : wsInch(w)}))).forEach(({q, w, h}) => {
     const part = w.dataset.ws !== 'q' ? ($('.pl', w.closest('.qpart') || q) || {}).textContent || '' : '';
     w.insertAdjacentHTML('beforeend', `<span class="ws-rs" role="slider" tabindex="0" aria-orientation="vertical" aria-label="Blank work space${part ? ` for part ${esc(part.replace(/\)$/, ''))}` : ''}" aria-valuemin="0" aria-valuemax="9" aria-valuenow="${h}" aria-valuetext="${wsTxt(h)}" title="${w.classList.contains('ws-new') ? 'Click to add blank space under this question, or drag down for more' : 'Drag for more or less blank space. Double-click to reset.'}">${w.classList.contains('ws-new') ? '+ Work space' : ''}</span>`);
   });
@@ -20296,27 +20335,33 @@ function figTell(what, fixed, r){
 const figSrcOf = inner => { const g = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); g.innerHTML = `<text>${inner}</text>`; const t = g.querySelector('text'); return t ? svgTextSrc(t) : ''; };
 const figTextOf = html => { const d = document.createElement('div'); d.innerHTML = html || ''; return d.textContent.replace(/\s+/g, ' ').trim(); };
 function figSave(id, f){ f(figMap(id)); figClean(id); saveSoon(); renderPreview(); }
-function figPlace(f){
-  const h = $('.fig-rs', f), m = f.querySelector(FIG_MEDIA); if (!h || !m) return;
-  const fr = f.getBoundingClientRect(), mr = m.getBoundingClientRect(), sc = f.offsetWidth ? fr.width / f.offsetWidth : 1;
-  h.style.left = ((mr.right - fr.left) / sc - 8) + 'px'; h.style.top = ((mr.bottom - fr.top) / sc - 8) + 'px';
+// Puts each diagram's resize handle on the corner of its drawing. Every figure is measured first, then every handle moves,
+// so the page is laid out once however many diagrams the test has.
+function figPlace(...fs){
+  const at = fs.map(f => { const h = $('.fig-rs', f), m = f.querySelector(FIG_MEDIA); if (!h || !m) return null;
+    const k = PV_M && PV_M.fig.get(f); if (k) return {h, x:k.x, y:k.y};
+    const fr = f.getBoundingClientRect(), mr = m.getBoundingClientRect(), sc = f.offsetWidth ? fr.width / f.offsetWidth : 1;
+    return {h, x:(mr.right - fr.left) / sc - 8, y:(mr.bottom - fr.top) / sc - 8}; });
+  at.forEach(a => { if (a){ a.h.style.left = a.x + 'px'; a.h.style.top = a.y + 'px'; } });
 }
 function figDecorate(wrap){
   if (S.ui.view !== 'exam') return;
-  $$('.pv-q:not(.pv-editing) figure.q-img', wrap).forEach(f => {
-    if ($('.fig-rs', f) || !f.closest('.q[data-qid]')) return;
-    const m = f.querySelector(FIG_MEDIA); if (!m) return;
+  const figs = $$('.pv-q:not(.pv-editing) figure.q-img', wrap).map(f => {
+    if ($('.fig-rs', f) || !f.closest('.q[data-qid]')) return null;
+    const m = f.querySelector(FIG_MEDIA); return m ? {f, m} : null;
+  }).filter(Boolean);
+  figs.forEach(o => { const k = PV_M && PV_M.fig.get(o.f); o.pct = k ? k.pct : Math.round(o.m.getBoundingClientRect().width / (o.f.getBoundingClientRect().width || 1) * 100); }); // all the reads first
+  figs.forEach(({f, m, pct}) => {
     f.classList.add('fig-ed');
-    const pct = Math.round(m.getBoundingClientRect().width / (f.getBoundingClientRect().width || 1) * 100);
     f.insertAdjacentHTML('beforeend', `<span class="fig-rs" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="Diagram size" aria-valuemin="15" aria-valuemax="100" aria-valuenow="${pct}" aria-valuetext="${pct} percent of the width" title="Drag to resize the diagram. Double-click to go back to its standard size."></span>`);
     const cap = $('figcaption', f);
     if (cap){ cap.contentEditable = 'true'; cap.spellcheck = true; cap.dataset.orig = cap.textContent; cap.title = 'Click to change the caption on this test'; cap.setAttribute('role', 'textbox'); cap.setAttribute('aria-label', 'Diagram caption'); }
     else f.insertAdjacentHTML('beforeend', '<button type="button" class="fig-addcap" data-act="fig-cap" title="Add a caption under the diagram">+ Caption</button>');
     // every label can be clicked; the Tab key stops on word labels only, so a graph's tick numbers don't add dozens of stops
     $$('svg text', f).forEach(t => { const tx = t.textContent.trim(); t.setAttribute('role', 'button'); t.setAttribute('aria-label', `Label ${tx}. Press Enter to change it.`); t.setAttribute('tabindex', /^[-−+]?[\d.,]+$/.test(tx) ? '-1' : '0'); });
-    figPlace(f);
     if (m.tagName === 'IMG' && !m.complete) m.addEventListener('load', () => figPlace(f), {once:true});
   });
+  figPlace(...figs.map(o => o.f));
 }
 const FIG = {d:null, tip:null};
 const figSnap = v => { for (const t of [25, 100 / 3, 50, 200 / 3, 75, 100]) if (Math.abs(v - t) < 1.6) return Math.round(t); return Math.round(v); };
@@ -32698,6 +32743,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Faster test preview', x:'Switching versions, or between the test and its key, now redraws the preview about twice as fast, and the generator opens without redrawing a second time.'},
   {d:'2026-12-08', t:'One control for each job', x:'Places that had two or three controls for one job now have one. Question editor: the answer tolerance is one field (± 2 %, or ± in the answer’s units), rounding is one field (3 sig figs, 2 decimals), and + Variable and + Mistake are each one menu. Grading: one Student box (pick a name or type a new one), and the Class list ends with Add or edit classes. Library: Edit a copy and Make a retake sit under Copy. My tests: each test shows Open and a ⋯ menu. New diagram: Quick build and Import are with the other ways to start. Topics: rename a topic to another topic’s name to merge them. Study guide: Problems and Students choose are labeled once. Student study hub: one Start, with a tick for the warm-up.'},
   {d:'2026-12-08', t:'Give this test in one click', x:'Give this test now prints every version (for every period, in bell order), double-sided, and puts the test away in one step. Switches let you add the answer keys or skip a step, and it remembers your choices. Bubble sheets, a Google Classroom quiz, a review game and grading are one click under Or instead.'},
   {d:'2026-12-08', t:'Calmer generator and question bank', x:'In the test generator, the paper switch shows Exam, Key and Rubric, with the answer sheet, master key and solutions under More. With test tabs open, Share, Print and Give sit beside the tabs, so the tools fit on one line. Question rows show just the title, heat and points. In the question bank, each question has one plain line for its type and topics, and a question’s topics sit in one box: pick from the unit’s list or type a new one and press Enter.'},

@@ -278,23 +278,37 @@ function drawFlipSVG(svg){
 // center, so its rope still meets it, until there is a clear gap. Only for drawings with a pulley; the saved drawing is not changed.
 // Frame each diagram on the page around what is actually drawn, so a small picture in a big canvas shows and prints bigger.
 // Measured in the page (labels included), so nothing is cut off. Zooms at most 1.5×, and keeps the shape wider than tall.
+// Frames each diagram around what is drawn. Every drawing is measured first and changed after, so the page is laid out once
+// (a change between two measurements made the browser lay the whole test out again for each diagram), and the answer for a
+// drawing is remembered, so redrawing the same test (another version, the key) doesn't measure it again.
+const DT_MEMO = new Map();
+if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => DT_MEMO.clear()); // labels measure differently once a font is in
 function drawTighten(root){
-  (root ? [...root.querySelectorAll('.q-img .svgwrap > svg')] : []).forEach(svg => {
-    if (svg.dataset.tight) return; svg.dataset.tight = '1'; svg.dataset.vb0 = svg.getAttribute('viewBox') || '';
-    const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number); if (vb.length !== 4 || vb.some(v => !isFinite(v)) || !(vb[2] > 0) || !(vb[3] > 0)) return;
-    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-    [...svg.children].forEach(c => { if (/^(defs|title|desc|style)$/i.test(c.tagName)) return; let b; try { b = c.getBBox(); } catch { return; }
-      if (!(b.width || b.height)) return; if (c.tagName.toLowerCase() === 'rect' && b.width >= vb[2] - 1 && b.height >= vb[3] - 1){ if (/^(#fff(fff)?|white)$/i.test(String(c.getAttribute('fill') || '').trim())) c.setAttribute('fill', 'none'); return; } // a white background: see-through, so only the drawing shows
-      x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); });
-    if (!isFinite(x0)) return;
-    const pad = Math.max(8, 0.05 * Math.max(x1 - x0, y1 - y0)); x0 = Math.max(vb[0], x0 - pad); y0 = Math.max(vb[1], y0 - pad); x1 = Math.min(vb[0] + vb[2], x1 + pad); y1 = Math.min(vb[1] + vb[3], y1 + pad);
-    let w = Math.max(x1 - x0, vb[2] / 1.5), h = Math.max(y1 - y0, vb[3] / 1.5);
-    if (h > w * 0.8) w = h / 0.8; if (w > h * 2.6) h = w / 2.6; w = Math.min(w, vb[2]); h = Math.min(h, vb[3]);
-    if (w * h > vb[2] * vb[3] * 0.8) return; // already well framed
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, X = Math.min(Math.max(cx - w / 2, vb[0]), vb[0] + vb[2] - w), Y = Math.min(Math.max(cy - h / 2, vb[1]), vb[1] + vb[3] - h);
-    svg.setAttribute('viewBox', [X, Y, w, h].map(v => Math.round(v * 10) / 10).join(' '));
-    const sw = svg.getAttribute('width'), sh = svg.getAttribute('height'); if (sw && sh && +sw && +sh) svg.setAttribute('height', String(Math.round(+sw * h / w)));
+  const todo = (root ? [...root.querySelectorAll('.q-img .svgwrap > svg')] : []).filter(svg => !svg.dataset.tight).map(svg => {
+    svg.dataset.tight = '1'; const vb0 = svg.getAttribute('viewBox') || ''; svg.dataset.vb0 = vb0;
+    return {svg, key:vb0 + '|' + (svg.getAttribute('width') || '') + '|' + svg.innerHTML};
   });
+  const plan = todo.map(t => { let r = DT_MEMO.get(t.key); if (!r){ r = drawTightPlan(t.svg); if (DT_MEMO.size > 400) DT_MEMO.clear(); DT_MEMO.set(t.key, r); } return r; });
+  todo.forEach((t, i) => { const r = plan[i], svg = t.svg; if (!r) return;
+    const kids = [...svg.children]; r.clear.forEach(j => kids[j] && kids[j].setAttribute('fill', 'none')); // a white background: see-through, so only the drawing shows
+    if (r.vb){ svg.setAttribute('viewBox', r.vb); if (r.h) svg.setAttribute('height', r.h); } });
+}
+function drawTightPlan(svg){
+  const out = {clear:[], vb:'', h:''};
+  const vb = (svg.getAttribute('viewBox') || '').trim().split(/[\s,]+/).map(Number); if (vb.length !== 4 || vb.some(v => !isFinite(v)) || !(vb[2] > 0) || !(vb[3] > 0)) return out;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  [...svg.children].forEach((c, j) => { if (/^(defs|title|desc|style)$/i.test(c.tagName)) return; let b; try { b = c.getBBox(); } catch { return; }
+    if (!(b.width || b.height)) return; if (c.tagName.toLowerCase() === 'rect' && b.width >= vb[2] - 1 && b.height >= vb[3] - 1){ if (/^(#fff(fff)?|white)$/i.test(String(c.getAttribute('fill') || '').trim())) out.clear.push(j); return; }
+    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height); });
+  if (!isFinite(x0)) return out;
+  const pad = Math.max(8, 0.05 * Math.max(x1 - x0, y1 - y0)); x0 = Math.max(vb[0], x0 - pad); y0 = Math.max(vb[1], y0 - pad); x1 = Math.min(vb[0] + vb[2], x1 + pad); y1 = Math.min(vb[1] + vb[3], y1 + pad);
+  let w = Math.max(x1 - x0, vb[2] / 1.5), h = Math.max(y1 - y0, vb[3] / 1.5);
+  if (h > w * 0.8) w = h / 0.8; if (w > h * 2.6) h = w / 2.6; w = Math.min(w, vb[2]); h = Math.min(h, vb[3]);
+  if (w * h > vb[2] * vb[3] * 0.8) return out; // already well framed
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, X = Math.min(Math.max(cx - w / 2, vb[0]), vb[0] + vb[2] - w), Y = Math.min(Math.max(cy - h / 2, vb[1]), vb[1] + vb[3] - h);
+  out.vb = [X, Y, w, h].map(v => Math.round(v * 10) / 10).join(' ');
+  const sw = svg.getAttribute('width'), sh = svg.getAttribute('height'); if (sw && sh && +sw && +sh) out.h = String(Math.round(+sw * h / w));
+  return out;
 }
 function drawUnstack(els){ return drawSideBySide(drawUnstackBlocks(els)); }
 // Two forces from the same point in the same direction would be drawn on top of each other: put them side by side

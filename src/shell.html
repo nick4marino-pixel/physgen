@@ -1441,6 +1441,7 @@ header .menu > summary{width:auto}
 .dgl-empty h3{margin:6px 0 0;font-size:17px;color:var(--ink)}
 .dgl-empty p{margin:0 0 10px}
 .dgc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.dgc{content-visibility:auto;contain-intrinsic-size:auto 250px} /* cards below the fold skip layout and drawing until scrolled to */
 .dgc{position:relative;background:#fff;border:1px solid #e3e7ef;border-radius:14px;display:flex;flex-direction:column;transition:box-shadow .18s,transform .18s,border-color .18s}
 .dgc:hover,.dgc:focus-within{box-shadow:0 12px 28px -14px rgba(15,23,42,.3);border-color:#d3d9e5;transform:translateY(-2px)}
 .dgc-thumb{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:400/260;padding:14px;border:0;background:#fbfcfe;border-bottom:1px solid #eef1f6;border-radius:14px 14px 0 0;cursor:pointer;width:100%;overflow:hidden}
