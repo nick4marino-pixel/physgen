@@ -148,7 +148,7 @@ class VLGraph {
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
     const C = this.colors(), fs = this.big ? 14 : 12, S = this.s, O = (S && S.opt) || {}, F = w => this.font(w, fs); c.font = F(400);
     if (!S || !this.view){ this.rd.textContent = ''; return; }
-    if (this.emptyMsg){ c.fillStyle = C.mut; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(this.emptyMsg, W / 2, H / 2); this.rd.textContent = ''; this.lay = null; return; }
+    if (this.emptyMsg){ c.fillStyle = C.mut; c.textAlign = 'center'; c.textBaseline = 'middle'; const ln = []; let cur = ''; this.emptyMsg.split(' ').forEach(w => { const t = cur ? cur + ' ' + w : w; if (c.measureText(t).width > W - 32 && cur){ ln.push(cur); cur = w; } else cur = t; }); ln.push(cur); ln.forEach((t, k) => c.fillText(t, W / 2, H / 2 + (k - (ln.length - 1) / 2) * (fs + 6))); this.rd.textContent = ''; this.lay = null; return; }
     if (!(this.view.x1 > this.view.x0) || !(this.view.y1 > this.view.y0)) this.view = this.dataBox();
     const yTicks = V => { const n = Math.max(2, Math.round((H - 60) / (this.big ? 58 : 46))), st = vgNice(V.y1 - V.y0, n), d = Math.max(0, -Math.floor(Math.log10(st) + 1e-9)), t = [];
       for (let v = Math.ceil(V.y0 / st - 1e-9) * st; v <= V.y1 + st * 1e-6; v += st) t.push(Math.abs(v) < st * 1e-6 ? 0 : v); return {st, d, t}; };
@@ -237,6 +237,7 @@ class VLGraph {
         let yy = by + 5 + lh / 2; if (head){ c.fillStyle = s.color; c.beginPath(); c.arc(bx + 12, yy, 4.5, 0, 7); c.fill(); c.font = F(600); c.fillStyle = C.ink; c.textAlign = 'left'; c.fillText(head, bx + 22, yy); yy += lh; }
         rows.forEach(q => { c.font = F(500); c.fillStyle = C.mut; this.tx(c, q[0], bx + 10, yy, 'left'); c.font = F(650); c.fillStyle = C.ink; c.textAlign = 'right'; c.fillText(q[1], bx + w - 10, yy); c.textAlign = 'left'; yy += lh; }); }
       if (!info && this.tool === 'examine'){ const Pk = this.pick && S.series[this.pick.s] ? this.pick : Q, sp = S.series[Pk.s]; info = `<div class="vg-r1">${sp.name ? `<span class="vg-dot" style="background:${sp.color}"></span>${sp.name}: ` : ''}${vgH(S.xl)} = ${vgSig(sp.xs[Pk.i])} ${S.xu}, ${vgH(S.yl)} = ${vgSig(sp.ys[Pk.i])} ${S.yu}</div>`; } }
+    if (!info && this.about && this.tool === 'examine') info = `<div class="vg-r2"><span class="vg-about">${this.about}</span></div>`;
     if (!info && this.hint !== false) info = `<div class="vg-r2"><span class="vg-sm vg-co">${{examine:'Tap a point to read it. Drag to move the graph; scroll or pinch to zoom.', model:'This graph has no model: pick x, y, a velocity or an acceleration against t.', slope:'Point at the graph to see the slope there. Tap to keep it.', area:'Drag across the graph to pick a range.', fit:''}[this.tool] || ''}</span></div>`;
     if (this.rd.innerHTML !== info) this.rd.innerHTML = info;
     this.cv.setAttribute('aria-label', `Graph of ${S.yl.replace('_', '')} against ${S.xl}`);
