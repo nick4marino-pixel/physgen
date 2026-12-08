@@ -1,5 +1,5 @@
 /* ---------- Test builder: browse the bank, preview a problem, drag it onto the test ---------- */
-const PK = {open:new Set(), ans:new Set(), roll:{}, limit:40, flash:null, flashScroll:false, noClick:0};
+const PK = {open:new Set(), ans:new Set(), roll:{}, limit:40, glim:{}, flash:null, flashScroll:false, noClick:0};
 const PKD = {p:null, d:null};
 const pkUI = () => (S.ui.pk = isObj(S.ui.pk) ? S.ui.pk : {q:'', topic:'', type:'', level:'', hide:false, open:{}});
 const PK_IC = {
@@ -76,6 +76,7 @@ function pkFlashSoon(){
 
 /* ---------- The panel ---------- */
 function pickerHTML(){
+  pkUnitSync();
   const v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], n = v ? v.count : 0, pts = v ? v.total : 0;
   return `<div class="pk"><div class="pk-dock" id="pk-dock" aria-hidden="true"><span class="pk-dock-t"><b>Your test</b> · ${n} question${n === 1 ? '' : 's'} · ${fmtNum(pts)} pts</span><span class="pk-dock-drop">Drop here to add it</span><button class="btn sm" data-act="pk-top" tabindex="-1">Show list</button></div>${pkTrayHTML()}${pkBrowseHTML()}<div class="sr-only" aria-live="polite" id="pk-live"></div></div>`;
 }
@@ -189,8 +190,33 @@ function pkMatches(){
     return words.every(w => hay.includes(w));
   });
 }
+// The bank opens on the test's own unit (the unit most of its questions come from, else the unit on Home).
+// A unit the teacher picks counts for that test only, so the next test opens on its own unit again.
+function pkDefUnit(){
+  const by = new Map(S.bank.map(q => [q.id, q])), n = {};
+  (S.config.selected || []).forEach(id => { const q = by.get(id); if (q) n[q.topic || 'No topic'] = (n[q.topic || 'No topic'] || 0) + 1; });
+  const top = Object.keys(n).sort((a, b) => n[b] - n[a])[0];
+  const tu = typeof teachUnit === 'function' ? teachUnit() : '';
+  return top || (tu && S.bank.some(q => (q.topic || 'No topic') === tu) ? tu : '');
+}
+function pkUnitSync(){ const u = pkUI(), d = S.meta.draftId || ''; if (u.topicFor !== d){ u.topicFor = d; u.topic = pkDefUnit(); } }
+// Groups: the unit's topics in teaching order (all units: one group per unit). A question with two topics sits in both.
+function pkGroupsOf(list){
+  const u = pkUI(), out = new Map(), add = (k, q) => { if (!out.has(k)) out.set(k, []); out.get(k).push(q); };
+  if (u.topic){ const order = topicsOf(u.topic, list); list.forEach(q => { const T = qTopics(q); if (!T.length) add('', q); else T.forEach(t => add(t, q)); });
+    return [...out.keys()].sort((a, b) => (a === '' ? 1e6 : order.indexOf(a) < 0 ? 1e5 : order.indexOf(a)) - (b === '' ? 1e6 : order.indexOf(b) < 0 ? 1e5 : order.indexOf(b))).map(k => ({k, name:k || 'No topic', qs:out.get(k)})); }
+  list.forEach(q => add(q.topic || 'No topic', q));
+  return [...out.keys()].sort(unitSort).map(k => ({k, name:k, qs:out.get(k)}));
+}
 function pkResultsHTML(){
-  const list = pkMatches(), shown = list.slice(0, PK.limit), sel = new Set(S.config.selected || []);
+  const list = pkMatches(), sel = new Set(S.config.selected || []), u = pkUI();
+  if (list.length && !String(u.q || '').trim()){ // no search: folded groups with counts; open the one you want
+    const open = isObj(u.grp) ? u.grp : (u.grp = {}), gk = g => (u.topic || '*') + '|' + g.k;
+    return `<div class="pk-count">${list.length} problem${list.length === 1 ? '' : 's'}${u.topic ? ` in ${esc(u.topic)}` : ''}</div><div class="pk-groups">${pkGroupsOf(list).map(g => { const on = !!open[gk(g)], lim = PK.glim[gk(g)] || 40, nOn = g.qs.filter(q => sel.has(q.id)).length;
+      return `<section class="pk-g${on ? ' open' : ''}"><button type="button" class="pk-g-h" data-act="pk-grp" data-g="${esc(gk(g))}" aria-expanded="${on}">${PK_IC.chev}<span class="pk-g-n">${esc(g.name)}</span>${nOn ? `<span class="pk-g-on">${nOn} on test</span>` : ''}<span class="pk-g-c">${g.qs.length}</span></button>
+        ${on ? `<div class="pk-cards">${g.qs.slice(0, lim).map(q => pkCardHTML(q, sel.has(q.id))).join('')}</div>${g.qs.length > lim ? `<button class="btn sm pk-more-btn" data-act="pk-gmore" data-g="${esc(gk(g))}">Show ${Math.min(40, g.qs.length - lim)} more</button>` : ''}` : ''}</section>`; }).join('')}</div>`;
+  }
+  const shown = list.slice(0, PK.limit);
   if (!list.length) return `<div class="pk-none"><b>No problems match.</b><span>Try fewer words or clear a filter.</span>${pkUI().q || pkUI().topic || pkUI().type || pkUI().level || pkUI().hide ? `<button class="btn sm" data-act="pk-clear">Clear search and filters</button>` : ''}</div>`;
   return `<div class="pk-count">${list.length} problem${list.length === 1 ? '' : 's'}</div><div class="pk-cards">${shown.map(q => pkCardHTML(q, sel.has(q.id))).join('')}</div>${list.length > shown.length ? `<button class="btn sm pk-more-btn" data-act="pk-more">Show ${Math.min(40, list.length - shown.length)} more</button>` : ''}`;
 }
@@ -214,7 +240,7 @@ function pkPreviewHTML(q){
 }
 function pkTrayRefresh(){ const t = $('#pk-tray'); if (t) t.outerHTML = pkTrayHTML(); const d = $('#pk-dock .pk-dock-t'); if (d){ const v = S.gen.find(g => g.letter === S.ui.ver) || S.gen[0], n = v ? v.count : 0; d.innerHTML = `<b>Your test</b> · ${n} question${n === 1 ? '' : 's'} · ${fmtNum(v ? v.total : 0)} pts`; } }
 function pkRenderResults(){ const r = $('#pk-results'); if (r) r.innerHTML = pkResultsHTML(); const pl = $('#pk-pull'); if (pl) pl.innerHTML = pkPullHTML(); }
-function pkCard(id){ const el = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"]`); if (!el) return; const q = S.bank.find(x => x.id === id); if (!q) return; el.outerHTML = pkCardHTML(q, (S.config.selected || []).includes(id)); }
+function pkCard(id){ const q = S.bank.find(x => x.id === id); if (!q) return; $$(`#pk-results .pk-card[data-id="${CSS.escape(id)}"]`).forEach(el => { el.outerHTML = pkCardHTML(q, (S.config.selected || []).includes(id)); }); } // a question with two topics shows in two groups
 
 Object.assign(ACT, {
   'pk-add':b => { PK.flashScroll = true; pkPlace(b.dataset.id, null, null); },
@@ -223,6 +249,8 @@ Object.assign(ACT, {
   'pk-ans':b => { const id = b.dataset.id; if (PK.ans.has(id)) PK.ans.delete(id); else PK.ans.add(id); pkCard(id); const x = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"] [data-act=pk-ans]`); if (x) x.focus({preventScroll:true}); },
   'pk-roll':b => { const id = b.dataset.id; PK.roll[id] = (PK.roll[id] || 0) + 1; pkCard(id); const x = $(`#pk-results .pk-card[data-id="${CSS.escape(id)}"] [data-act=pk-roll]`); if (x) x.focus({preventScroll:true}); },
   'pk-more':() => { PK.limit += 40; pkRenderResults(); },
+  'pk-grp':b => { const u = pkUI(), k = b.dataset.g; u.grp = isObj(u.grp) ? u.grp : {}; if (u.grp[k]) delete u.grp[k]; else u.grp[k] = 1; pkRenderResults(); const h = $(`#pk-results .pk-g-h[data-g="${CSS.escape(k)}"]`); if (h) h.focus({preventScroll:true}); saveSoon(); },
+  'pk-gmore':b => { const k = b.dataset.g; PK.glim[k] = (PK.glim[k] || 40) + 40; pkRenderResults(); },
   'pk-pull-tog':() => { const u = pkUI(); u.pullOpen = !u.pullOpen; const pl = $('#pk-pull'); if (pl){ pl.innerHTML = pkPullHTML(); const f = u.pullOpen ? $('#pk-pull-mild') : $('.pk-pull-tog'); if (f) f.focus(); } saveSoon(); },
   'pk-pull':() => {
     const u = pkUI(), want = isObj(u.pull) ? u.pull : {}, sel = new Set(S.config.selected || []), famOn = pkFamOn();
@@ -270,7 +298,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const id = e.target.id, u = pkUI();
-  if (id === 'pk-topic') u.topic = e.target.value; else if (id === 'pk-type') u.type = e.target.value; else if (id === 'pk-level') u.level = e.target.value; else if (id === 'pk-hide') u.hide = e.target.checked; else return;
+  if (id === 'pk-topic'){ u.topic = e.target.value; u.topicFor = S.meta.draftId || ''; } else if (id === 'pk-type') u.type = e.target.value; else if (id === 'pk-level') u.level = e.target.value; else if (id === 'pk-hide') u.hide = e.target.checked; else return;
   PK.limit = 40; pkRenderResults(); saveSoon();
 });
 // Keyboard: arrow keys move a test question; Enter or Space on a card title opens it (it's a button already)

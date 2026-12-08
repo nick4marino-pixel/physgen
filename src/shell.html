@@ -2417,8 +2417,22 @@ html.dk .pk-add.on{background:rgba(48,209,88,.14);border-color:rgba(48,209,88,.4
 html.dk .pk-row:hover,html.dk .pk-card:hover{border-color:#48484a}
 html.dk .pk-empty,html.dk .pk-slot-empty{border-color:#48484a}
 html.dk .pk-card.on{background:linear-gradient(90deg,rgba(48,209,88,.08),transparent 40%),var(--panel)}
-.pk-dock{position:sticky;top:0;z-index:6;height:46px;box-sizing:border-box;margin:0 -16px -64px;padding:0 16px;display:none;align-items:center;gap:8px;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);font-size:13px}
+.pk-dock{position:sticky;top:-16px;z-index:6;height:46px;box-sizing:border-box;margin:0 -16px -64px;padding:0 16px;display:none;align-items:center;gap:8px;background:var(--panel);border-bottom:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line);font-size:13px}
 .pk-dock.show{display:flex}
+.pk-groups{display:grid;gap:6px}
+.pk-g{border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.pk-g.open{padding-bottom:8px}
+.pk-g-h{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;font:inherit;font-size:14px;font-weight:600;color:var(--ink);padding:9px 12px;cursor:pointer;text-align:left;border-radius:12px;min-height:40px}
+.pk-g-h:hover{background:rgba(0,0,0,.03)}
+.pk-g-h svg{width:14px;height:14px;flex:none;color:var(--muted);transition:transform .15s}
+.pk-g.open>.pk-g-h svg{transform:rotate(90deg)}
+.pk-g-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-g-c{font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
+.pk-g-on{font-size:12px;font-weight:600;color:#1c6b3a;background:#e8f6ec;border-radius:999px;padding:1px 8px}
+html.dk .pk-g-on{background:#22352a;color:#96d3aa}
+html.dk .pk-g-h:hover{background:rgba(255,255,255,.05)}
+.pk-g>.pk-cards{padding:0 8px}
+.pk-g>.pk-more-btn{margin:6px 8px 0}
 .pk-dock-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pk-dock-drop{display:none;flex:1;font-weight:600;color:var(--brand)}
 body.pk-dragging .pk-dock.show{border:2px dashed var(--brand);border-radius:12px;margin:0 -8px -64px;background:var(--soft)}
