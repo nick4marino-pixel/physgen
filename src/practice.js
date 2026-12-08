@@ -521,7 +521,69 @@ function practiceRun(data, root, hooks){
   const isSolved = id => /^[fr]$/.test(PS()[id] || ''), isWorked = id => !!PS()[id];
   const solvedN = () => items.filter(q => isSolved(q.id)).length, workedN = () => items.filter(q => isWorked(q.id)).length, firstN = () => items.filter(q => PS()[q.id] === 'f').length;
   const tProg = t => { const qs = items.filter(q => qTopic(q) === t); return {n:qs.length, ok:qs.filter(q => isSolved(q.id)).length, w:qs.filter(q => isWorked(q.id)).length}; };
-  function result(q, v){ const P = PS(), was = P[q.id] || ''; if (v !== 'k' && st.lc && st.lc[q.id]){ if (cur && cur.q === q) cur.ldPaid = true; st.lc = Object.assign({}, st.lc); delete st.lc[q.id]; } if (v === 'f' || v === 'r'){ if (was !== 'f') P[q.id] = v === 'f' && st.re && st.re[q.id] ? 'r' : v; } else if (!/^[fr]$/.test(was)) P[q.id] = v;
+  // Small celebrations at milestones: a set or topic finished, a run of first-try answers, a missed problem fixed, practice spread over days.
+  // Each one shows once, as a quiet note at the bottom of the screen. Everything stays on this device (localStorage), nothing is sent.
+  const CHK = 'physgen-cheer', cheerDev = () => { try { const o = JSON.parse(localStorage.getItem(CHK) || '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; } };
+  let cheerRun = 0, cheerQ = null, cheerWait = 0, cheerAt = 0;
+  const cheerDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  // q: the problem, v: its new result (f, r, s, k), was: its result before
+  function cheerNote(q, v, was){
+    if (G()) return;
+    if (v === 'f') cheerRun++; else cheerRun = 0;
+    const fix = /^[fr]$/.test(v) && /^[sk]$/.test(was), right = /^[fr]$/.test(v), t = qTopic(q);
+    // what was already done before this answer: a set or topic finished earlier never celebrates again
+    const pre = {fin:cheerFin(), top:cheerTopic(t), half:(SET ? workedN() : solvedN()) >= Math.ceil(items.length / 2)};
+    if (cheerQ) pre.fin = cheerQ.pre.fin;
+    // after this answer's page is drawn, look at what changed
+    cheerQ = {q, v, fix, right, pre}; if (!cheerWait) cheerWait = setTimeout(cheerCheck, 0);
+  }
+  const cheerFin = () => A ? !!st.completedAt : SET ? workedN() >= items.length : MAST ? topics.every(t => st.topics[t] && st.topics[t].done) : solvedN() >= items.length;
+  const cheerTopic = t => { const T = st.topics[t], P = tProg(t); return MAST ? !!(T && T.done) : P.n >= 2 && P.ok >= P.n; };
+  function cheerCheck(){
+    cheerWait = 0; const e = cheerQ; cheerQ = null; if (!e) return;
+    const ch = st.ch || (st.ch = {}), D = cheerDev(), today = cheerDay(), list = [];
+    const add = (rank, key, text, big) => list.push({rank, key, text, big});
+    // the set: all done (each kind of set has its own finish line)
+    const fin = cheerFin();
+    if (fin && e.pre.fin) ch.fin = 1;
+    if (fin && !ch.fin) add(9, 'fin', A ? 'Assignment complete!' : SET ? 'Set complete!' : MAST ? 'Every topic mastered. Great work!' : `All ${items.length} problems solved!`, true);
+    // a topic: mastered, or every problem in it solved
+    if (topics.length > 1){ const t = qTopic(e.q), tk = 't:' + t;
+      if (!ch[tk] && !e.pre.top && cheerTopic(t)) add(7, tk, MAST ? `You mastered ${t}.` : `Topic done: ${t}.`); }
+    // halfway through a longer set
+    if (items.length >= 10 && !fin && !ch.half && !e.pre.half && (SET ? workedN() : solvedN()) >= Math.ceil(items.length / 2)) add(3, 'half', 'Halfway there. Keep going!');
+    if (e.right){
+      // this device, across every set: problems solved, and different days of practice
+      const n = (D.n || 0) + 1, days = Array.isArray(D.d) ? D.d.slice(-60) : [], nd = days.includes(today) ? days : days.concat([today]);
+      const last = st.cd || '', gap = last ? Math.round((new Date(today + 'T12:00') - new Date(last + 'T12:00')) / 864e5) : 0;
+      if ([25, 50, 100, 200, 300, 500, 750, 1000].includes(n)) add(6, 'dn', `${n} problems solved on this device. Nice work!`);
+      if (nd.length !== days.length && [3, 5, 10, 15, 20, 30, 45, 60].includes(nd.length)) add(5, 'dd', `You’ve practiced on ${nd.length} different days. Short practice spread out over days sticks best.`);
+      if (gap >= 2 && st.cdw !== today) add(4, 'back', `Welcome back! Coming back after ${gap} days helps you remember more.`);
+      if (e.fix && !ch.fix) add(4, 'fix', 'You got one you missed before. That’s how mistakes turn into learning.');
+      if ([5, 10].includes(cheerRun) && e.v === 'f') add(cheerRun >= 10 ? 4 : 2, 'run' + cheerRun, `${cheerRun} in a row right on the first try!`);
+      try { localStorage.setItem(CHK, JSON.stringify(Object.assign({}, D, {n, d:nd}))); } catch {}
+      st.cd = today;
+    }
+    if (!list.length){ save(); return; }
+    list.sort((a, b) => b.rank - a.rank);
+    // small ones wait a minute after the last note, so a quick run of problems doesn't pop up again and again
+    if (list[0].rank < 7 && Date.now() - cheerAt < 60000){ save(); return; }
+    cheerAt = Date.now();
+    // only the biggest one shows; the others it covers are marked as seen too, so the student isn't flooded
+    list.forEach(x => { if (x.key === 'back') st.cdw = today; else if (!/^(dn|dd|run\d+)$/.test(x.key)) ch[x.key] = 1; });
+    save(); cheerShow(list[0].text, list[0].big);
+  }
+  function cheerShow(text, big){
+    const old = document.querySelector('.pr-cheer'); if (old) old.remove();
+    const el = document.createElement('div'); el.className = 'pr-cheer' + (big ? ' big' : ''); el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    const dots = big ? 12 : 8;
+    el.innerHTML = `<span class="pr-cheer-b" aria-hidden="true">${[...Array(dots)].map((_, i) => `<i style="--a:${Math.round(i * 360 / dots)}deg;--c:${['#1f4fd8', '#f59e0b', '#16a34a', '#e11d48'][i % 4]}"></i>`).join('')}★</span><span class="pr-cheer-t"></span><button type="button" class="pr-cheer-x" aria-label="Close">×</button>`;
+    el.querySelector('.pr-cheer-t').textContent = text;
+    const bye = () => { if (!el.isConnected) return; el.classList.add('out'); setTimeout(() => el.remove(), 220); };
+    el.querySelector('.pr-cheer-x').addEventListener('click', bye);
+    document.body.appendChild(el); setTimeout(bye, big ? 5200 : 3800);
+  }
+  function result(q, v){ const P = PS(), was = P[q.id] || ''; try { cheerNote(q, v, was); } catch {} if (v !== 'k' && st.lc && st.lc[q.id]){ if (cur && cur.q === q) cur.ldPaid = true; st.lc = Object.assign({}, st.lc); delete st.lc[q.id]; } if (v === 'f' || v === 'r'){ if (was !== 'f') P[q.id] = v === 'f' && st.re && st.re[q.id] ? 'r' : v; } else if (!/^[fr]$/.test(was)) P[q.id] = v;
     const lad = cur && cur.q === q && ldOK(cur.inst) && v !== 'k' ? (cur.ldMax || 0) : null; if (lad != null) ldRecord(q, v, lad);
     const here = !!cur && cur.q === q, guess = here && (v === 'r' || v === 's') ? mkGuess() : '';
     if (here && (v === 'r' || v === 's') && typeof HUB.mistake === 'function' && !G()) cur.mkAsk = {g:guess, k:guess, done:false};
@@ -2981,6 +3043,21 @@ html.pr-lock:has(> body.pr-body){overflow:hidden!important}
 .pr-eqs{columns:2 230px;column-gap:28px;column-rule:.5px solid #c9ced8;margin:0 0 12px;padding:10px 16px 6px;border-top:1.4px solid #222;border-bottom:1.4px solid #222;background:#fff;color:#111}.pr-eqb{break-inside:avoid;margin:0 0 10px}.pr-eqb h4{margin:0 0 3px;font:700 15px/1.3 PG_TeX_Main,'Latin Modern Roman','CMU Serif',Georgia,serif;color:#111}.pr-eqb ul{list-style:none;margin:0;padding:0 0 0 12px;font:16px/1.7 PG_TeX_Main,'Latin Modern Roman','CMU Serif',Georgia,serif}.pr-eqb li .tx{white-space:normal}
 .pr-back{display:block;margin-bottom:4px;color:#5b6475}
 
+/* Milestone celebrations (cheerShow): a quiet note at the bottom, a short burst of dots, nothing that loops */
+.pr-cheer{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:12px;width:max-content;max-width:min(440px,calc(100vw - 24px));box-sizing:border-box;padding:10px 8px 10px 14px;background:#fff;color:#14161b;border:1px solid #dfe3ec;border-radius:14px;box-shadow:0 8px 28px rgba(20,22,27,.16);font:500 15px/1.35 Inter,system-ui,sans-serif;animation:prCheerIn .22s ease-out both}
+.pr-cheer.out{animation:prCheerOut .2s ease-in both}
+.pr-cheer-b{position:relative;flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fff4d6;color:#d97706;font-size:19px;line-height:1}
+.pr-cheer.big .pr-cheer-b{background:#e7f6ec;color:#16a34a}
+.pr-cheer-b i{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:var(--c);opacity:0;transform:rotate(var(--a)) translateY(0);animation:prCheerDot .7s .08s ease-out both}
+.pr-cheer.big .pr-cheer-b i{animation-duration:.9s}
+.pr-cheer-t{flex:1;min-width:0}
+.pr-cheer-x{flex:none;width:36px;height:36px;border:0;border-radius:10px;background:transparent;color:#5b6475;font-size:22px;line-height:1;cursor:pointer}
+.pr-cheer-x:hover{background:#f1f3f8}.pr-cheer-x:focus-visible{outline:2px solid #1f4fd8;outline-offset:1px}
+@keyframes prCheerIn{from{opacity:0;transform:translate(-50%,12px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes prCheerOut{to{opacity:0;transform:translate(-50%,8px)}}
+@keyframes prCheerDot{0%{opacity:1;transform:rotate(var(--a)) translateY(0) scale(1)}100%{opacity:0;transform:rotate(var(--a)) translateY(-26px) scale(.5)}}
+@media (prefers-reduced-motion:reduce){.pr-cheer,.pr-cheer.out{animation:none}.pr-cheer.out{opacity:0}.pr-cheer-b i{display:none}}
+@media print{.pr-cheer{display:none!important}}
 .pr-pts{color:#1f4fd8}.pr-score{font:700 15px Inter,system-ui,sans-serif;color:#3b4456;margin:4px 0 12px}.pr-score b{font-size:34px;color:#1f4fd8;margin-right:4px;font-variant-numeric:tabular-nums}
 
 .pr-eqstep{margin:0 0 12px;border:1.5px dashed #cdd5e3;border-radius:10px;padding:8px 12px}.pr-eqstep summary{cursor:pointer;font:600 14px Inter,system-ui,sans-serif;color:#1f4fd8}.pr-eqstep[open]{border-style:solid;background:#fbfcfe}.pr-eqrow{display:flex;gap:8px;margin:8px 0 6px}.pr-eqin{flex:1;min-width:0;font:17px 'Latin Modern Roman','CMU Serif','Crimson Pro',Georgia,serif;padding:8px 10px;border:1.5px solid #cdd5e3;border-radius:10px}.pr-eqin:focus{outline:3px solid #b9cbff;border-color:#1f4fd8}.pr-eqsy{display:flex;flex-wrap:wrap;gap:4px}.pr-eqsy .pr-tool{font-family:'Latin Modern Roman','CMU Serif','Crimson Pro',Georgia,serif;font-size:15px;font-weight:400;min-width:34px}.pr-eqfb{margin-top:6px;font-size:15px}

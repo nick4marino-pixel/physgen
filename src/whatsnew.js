@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Small celebrations for students', x:'Practice pages and the study hub now show a short note with a star when a student hits a milestone: a topic or set finished, five right in a row on the first try, a missed problem fixed, or practice spread over several days. Each shows once, fades on its own, and stays on the student’s device. Nothing is sent anywhere.'},
   {d:'2026-12-08', t:'One library entry per test', x:'A test built for every period is saved as one copy per period (each with its own numbers, keys and grades), plus any course copies. The library now lists those copies as one test. Pick a copy with the tabs at the top, and see every copy’s grades side by side with course totals and a whole-test average. Nothing was merged or deleted.'},
   {d:'2026-12-08', t:'Lesson plans stay put on two computers', x:'When EZA Physics is open in two tabs, or on two signed-in computers, lesson plans now combine day by day, so a day planned on one never replaces days planned on the other. To get back days you lost, open Lesson plans → Tools → Bring back plans…, pick a restore point and tick the days.'},
   {d:'2026-12-08', t:'Fewest students at a table', x:'In Seating charts → Rules → Chart options, pick Fewest students at a table so no one sits alone or in a tiny group. A table may stay empty, and How this chart does says if a table falls short.'},
