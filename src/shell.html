@@ -400,6 +400,36 @@ body.board-on #toast-root{bottom:84px}
 .seat-trh.ok{color:#1a7f37}html.dk .seat-trh.ok{color:#4cc76a}.seat-trh.warn{color:#a15c00}html.dk .seat-trh.warn{color:#ffb340}
 .seat-proj .seat-vbar{opacity:0;transition:opacity .3s}.seat-proj.seat-mv .seat-vbar,.seat-proj .seat-vbar:hover,.seat-proj .seat-vbar:focus-within{opacity:1}
 html.dk .seat-s{border-color:#4a4a52;box-shadow:none}html.dk .seat-tb{border-color:#3c3c44}
+.seat-tb.round{border-radius:50%}.seat-tb.round .seat-tn{top:-9px}
+.seat-s.bk-t{border-top:3px solid #9aa6b8}.seat-s.bk-r{border-right:3px solid #9aa6b8}.seat-s.bk-b{border-bottom:3px solid #9aa6b8}.seat-s.bk-l{border-left:3px solid #9aa6b8}
+html.dk .seat-s.bk-t{border-top-color:#6b7280}html.dk .seat-s.bk-r{border-right-color:#6b7280}html.dk .seat-s.bk-b{border-bottom-color:#6b7280}html.dk .seat-s.bk-l{border-left-color:#6b7280}
+.seat-cv[data-tc=wood] .seat-tb{background:#ead9bf;border-color:#c4a77d}.seat-cv[data-tc=gray] .seat-tb{background:#dfe3e9;border-color:#a5adba}
+.seat-cv[data-tc=white] .seat-tb{background:#fff;border-color:#b9c0cc}.seat-cv[data-tc=dark] .seat-tb{background:#2f3238;border-color:#1d1f23}.seat-cv[data-tc=dark] .seat-tn{background:#2f3238;color:#fff;border-color:#1d1f23}
+html.dk .seat-cv[data-tc=wood] .seat-tb{background:#5a4630;border-color:#8a6d48}html.dk .seat-cv[data-tc=white] .seat-tb{background:#3a3d44}
+.k-walls.grid .seat-iti{background-color:var(--panel);background-image:linear-gradient(#e6e9ef 1px,transparent 1px),linear-gradient(90deg,#e6e9ef 1px,transparent 1px)}
+html.dk .k-walls.grid .seat-iti{background-image:linear-gradient(#2c2f36 1px,transparent 1px),linear-gradient(90deg,#2c2f36 1px,transparent 1px)}
+.k-hood .seat-iti{background:repeating-linear-gradient(45deg,#eef1f5 0 6px,#dde2ea 6px 8px);border-color:#7c8798}html.dk .k-hood .seat-iti{background:repeating-linear-gradient(45deg,#2a2e35 0 6px,#353a43 6px 8px)}
+.k-shower .seat-iti{border-radius:50%;background:#e3f4e6;border:2px solid #2f9e44}.k-shower .seat-itl{color:#1f7a32}
+.k-eyewash .seat-iti{border-radius:50%;background:#e3f4e6;border:2px solid #2f9e44}.k-eyewash .seat-itl{color:#1f7a32;font-size:9px!important}
+.k-extinguisher .seat-iti{border-radius:50%;background:#fde2e1;border:2px solid #d0342c}.k-extinguisher .seat-itl{color:#b3261e;font-size:8px!important;letter-spacing:0}
+html.dk .k-shower .seat-iti,html.dk .k-eyewash .seat-iti{background:#173a20}html.dk .k-extinguisher .seat-iti{background:#3d1715}
+.k-cart .seat-iti{background:#eef1f5;border-color:#7c8798;border-radius:6px}.k-computer .seat-iti{background:#e4ebf3;border-color:#5f7896}
+.k-bin .seat-iti{border-radius:50%;background:#eef1f5;border-color:#8d99ab}.k-bin .seat-itl{font-size:8px!important}
+.k-rug .seat-iti{background:rgba(0,113,227,.07);border:2px dashed #9fb3d9;border-radius:10px}.k-pillar .seat-iti{background:#9aa3b1;border-color:#6b7482;border-radius:2px}.k-pillar .seat-itl{color:#fff;font-size:8px!important}
+.k-plant .seat-iti{border-radius:50%;background:#e3f4e6;border-color:#5aa469}.k-plant .seat-itl{font-size:8px!important}
+html.dk .k-cart .seat-iti,html.dk .k-bin .seat-iti{background:#2a2e35}html.dk .k-computer .seat-iti{background:#2c3644}html.dk .k-plant .seat-iti{background:#173a20}
+.seat-it.c-gray .seat-iti{background:#e5e8ed!important;border-color:#8d99ab!important}.seat-it.c-wood .seat-iti{background:#ead9bf!important;border-color:#b79e78!important}
+.seat-it.c-blue .seat-iti{background:#dbe9fb!important;border-color:#5b8fd6!important}.seat-it.c-green .seat-iti{background:#dcf1e0!important;border-color:#4f9e5e!important}
+.seat-it.c-yellow .seat-iti{background:#fff3c4!important;border-color:#c9a400!important}.seat-it.c-red .seat-iti{background:#fde2e1!important;border-color:#d0342c!important}
+.seat-it.c-purple .seat-iti{background:#ece3fa!important;border-color:#8a63d2!important}.seat-it.c-dark .seat-iti{background:#2f3238!important;border-color:#1d1f23!important}.seat-it.c-dark .seat-itl{color:#fff!important}
+.seat-it[class*=" c-"]:not(.c-dark) .seat-itl{color:#1d1d1f}
+.seat-ibi.k-hood{background:repeating-linear-gradient(45deg,#eef1f5 0 3px,#c9d0da 3px 4px);height:14px}.seat-ibi.k-shower,.seat-ibi.k-eyewash{width:15px;height:15px;border-radius:50%;border:2px solid #2f9e44;background:#e3f4e6}
+.seat-ibi.k-extinguisher{width:13px;height:13px;border-radius:50%;border:2px solid #d0342c;background:#fde2e1}.seat-ibi.k-cart{width:22px;height:12px;border-radius:4px}.seat-ibi.k-computer{width:20px;height:13px;border-color:#5f7896;background:#e4ebf3}
+.seat-ibi.k-bin{width:13px;height:13px;border-radius:50%}.seat-ibi.k-rug{width:30px;height:16px;border:1.5px dashed #9fb3d9;border-radius:6px;background:rgba(0,113,227,.07)}.seat-ibi.k-pillar{width:12px;height:12px;background:#9aa3b1;border-color:#6b7482}.seat-ibi.k-plant{width:14px;height:14px;border-radius:50%;background:#e3f4e6;border-color:#5aa469}
+.seat-sw{display:flex;flex-wrap:wrap;gap:6px}.seat-sw button{width:24px;height:24px;border-radius:50%;border:1.5px solid #b9c0cc;padding:0;cursor:pointer;background:var(--panel)}
+.seat-sw button[aria-pressed=true]{outline:2px solid var(--brand);outline-offset:2px}.seat-sw .c-none{background:linear-gradient(135deg,var(--panel) 45%,#c3cad6 45% 55%,var(--panel) 55%)}
+.seat-sw .c-gray{background:#dfe3e9}.seat-sw .c-wood{background:#ead9bf}.seat-sw .c-blue{background:#dbe9fb}.seat-sw .c-green{background:#dcf1e0}.seat-sw .c-yellow{background:#fff3c4}.seat-sw .c-red{background:#fde2e1}.seat-sw .c-purple{background:#ece3fa}.seat-sw .c-dark{background:#2f3238}.seat-sw .c-white{background:#fff}
+.seat-ig{margin:10px 0 4px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.seat-tlab{flex:1;min-width:0;max-width:170px}
 .seat-steps{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13.5px}
 .seat-addt{display:flex;flex-wrap:wrap;gap:4px}
 .seat-gridv{padding:20px;overflow:auto;height:100%}.seat-gt,.seat-mini{border-collapse:collapse}.seat-gt td{border:1px solid var(--line);padding:6px 8px;min-width:70px;height:34px;font-size:14px}.seat-gt td.on,.seat-mini td.on{background:var(--soft);font-weight:600}

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-2F77L1SmU0TUebzmdS0XOgR73AVONvwL6fTmAtRD3F4=' 'sha256-q+YduHbYenNzDZ1b/9MBF6GLxr5Zl1lbvt6yb1cg2Bk=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-2F77L1SmU0TUebzmdS0XOgR73AVONvwL6fTmAtRD3F4=' 'sha256-5dM3kkWyn0HmBPCf+W/6czSGTSSBI6hgxfglfWvvZx8=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -401,6 +401,36 @@ body.board-on #toast-root{bottom:84px}
 .seat-trh.ok{color:#1a7f37}html.dk .seat-trh.ok{color:#4cc76a}.seat-trh.warn{color:#a15c00}html.dk .seat-trh.warn{color:#ffb340}
 .seat-proj .seat-vbar{opacity:0;transition:opacity .3s}.seat-proj.seat-mv .seat-vbar,.seat-proj .seat-vbar:hover,.seat-proj .seat-vbar:focus-within{opacity:1}
 html.dk .seat-s{border-color:#4a4a52;box-shadow:none}html.dk .seat-tb{border-color:#3c3c44}
+.seat-tb.round{border-radius:50%}.seat-tb.round .seat-tn{top:-9px}
+.seat-s.bk-t{border-top:3px solid #9aa6b8}.seat-s.bk-r{border-right:3px solid #9aa6b8}.seat-s.bk-b{border-bottom:3px solid #9aa6b8}.seat-s.bk-l{border-left:3px solid #9aa6b8}
+html.dk .seat-s.bk-t{border-top-color:#6b7280}html.dk .seat-s.bk-r{border-right-color:#6b7280}html.dk .seat-s.bk-b{border-bottom-color:#6b7280}html.dk .seat-s.bk-l{border-left-color:#6b7280}
+.seat-cv[data-tc=wood] .seat-tb{background:#ead9bf;border-color:#c4a77d}.seat-cv[data-tc=gray] .seat-tb{background:#dfe3e9;border-color:#a5adba}
+.seat-cv[data-tc=white] .seat-tb{background:#fff;border-color:#b9c0cc}.seat-cv[data-tc=dark] .seat-tb{background:#2f3238;border-color:#1d1f23}.seat-cv[data-tc=dark] .seat-tn{background:#2f3238;color:#fff;border-color:#1d1f23}
+html.dk .seat-cv[data-tc=wood] .seat-tb{background:#5a4630;border-color:#8a6d48}html.dk .seat-cv[data-tc=white] .seat-tb{background:#3a3d44}
+.k-walls.grid .seat-iti{background-color:var(--panel);background-image:linear-gradient(#e6e9ef 1px,transparent 1px),linear-gradient(90deg,#e6e9ef 1px,transparent 1px)}
+html.dk .k-walls.grid .seat-iti{background-image:linear-gradient(#2c2f36 1px,transparent 1px),linear-gradient(90deg,#2c2f36 1px,transparent 1px)}
+.k-hood .seat-iti{background:repeating-linear-gradient(45deg,#eef1f5 0 6px,#dde2ea 6px 8px);border-color:#7c8798}html.dk .k-hood .seat-iti{background:repeating-linear-gradient(45deg,#2a2e35 0 6px,#353a43 6px 8px)}
+.k-shower .seat-iti{border-radius:50%;background:#e3f4e6;border:2px solid #2f9e44}.k-shower .seat-itl{color:#1f7a32}
+.k-eyewash .seat-iti{border-radius:50%;background:#e3f4e6;border:2px solid #2f9e44}.k-eyewash .seat-itl{color:#1f7a32;font-size:9px!important}
+.k-extinguisher .seat-iti{border-radius:50%;background:#fde2e1;border:2px solid #d0342c}.k-extinguisher .seat-itl{color:#b3261e;font-size:8px!important;letter-spacing:0}
+html.dk .k-shower .seat-iti,html.dk .k-eyewash .seat-iti{background:#173a20}html.dk .k-extinguisher .seat-iti{background:#3d1715}
+.k-cart .seat-iti{background:#eef1f5;border-color:#7c8798;border-radius:6px}.k-computer .seat-iti{background:#e4ebf3;border-color:#5f7896}
+.k-bin .seat-iti{border-radius:50%;background:#eef1f5;border-color:#8d99ab}.k-bin .seat-itl{font-size:8px!important}
+.k-rug .seat-iti{background:rgba(0,113,227,.07);border:2px dashed #9fb3d9;border-radius:10px}.k-pillar .seat-iti{background:#9aa3b1;border-color:#6b7482;border-radius:2px}.k-pillar .seat-itl{color:#fff;font-size:8px!important}
+.k-plant .seat-iti{border-radius:50%;background:#e3f4e6;border-color:#5aa469}.k-plant .seat-itl{font-size:8px!important}
+html.dk .k-cart .seat-iti,html.dk .k-bin .seat-iti{background:#2a2e35}html.dk .k-computer .seat-iti{background:#2c3644}html.dk .k-plant .seat-iti{background:#173a20}
+.seat-it.c-gray .seat-iti{background:#e5e8ed!important;border-color:#8d99ab!important}.seat-it.c-wood .seat-iti{background:#ead9bf!important;border-color:#b79e78!important}
+.seat-it.c-blue .seat-iti{background:#dbe9fb!important;border-color:#5b8fd6!important}.seat-it.c-green .seat-iti{background:#dcf1e0!important;border-color:#4f9e5e!important}
+.seat-it.c-yellow .seat-iti{background:#fff3c4!important;border-color:#c9a400!important}.seat-it.c-red .seat-iti{background:#fde2e1!important;border-color:#d0342c!important}
+.seat-it.c-purple .seat-iti{background:#ece3fa!important;border-color:#8a63d2!important}.seat-it.c-dark .seat-iti{background:#2f3238!important;border-color:#1d1f23!important}.seat-it.c-dark .seat-itl{color:#fff!important}
+.seat-it[class*=" c-"]:not(.c-dark) .seat-itl{color:#1d1d1f}
+.seat-ibi.k-hood{background:repeating-linear-gradient(45deg,#eef1f5 0 3px,#c9d0da 3px 4px);height:14px}.seat-ibi.k-shower,.seat-ibi.k-eyewash{width:15px;height:15px;border-radius:50%;border:2px solid #2f9e44;background:#e3f4e6}
+.seat-ibi.k-extinguisher{width:13px;height:13px;border-radius:50%;border:2px solid #d0342c;background:#fde2e1}.seat-ibi.k-cart{width:22px;height:12px;border-radius:4px}.seat-ibi.k-computer{width:20px;height:13px;border-color:#5f7896;background:#e4ebf3}
+.seat-ibi.k-bin{width:13px;height:13px;border-radius:50%}.seat-ibi.k-rug{width:30px;height:16px;border:1.5px dashed #9fb3d9;border-radius:6px;background:rgba(0,113,227,.07)}.seat-ibi.k-pillar{width:12px;height:12px;background:#9aa3b1;border-color:#6b7482}.seat-ibi.k-plant{width:14px;height:14px;border-radius:50%;background:#e3f4e6;border-color:#5aa469}
+.seat-sw{display:flex;flex-wrap:wrap;gap:6px}.seat-sw button{width:24px;height:24px;border-radius:50%;border:1.5px solid #b9c0cc;padding:0;cursor:pointer;background:var(--panel)}
+.seat-sw button[aria-pressed=true]{outline:2px solid var(--brand);outline-offset:2px}.seat-sw .c-none{background:linear-gradient(135deg,var(--panel) 45%,#c3cad6 45% 55%,var(--panel) 55%)}
+.seat-sw .c-gray{background:#dfe3e9}.seat-sw .c-wood{background:#ead9bf}.seat-sw .c-blue{background:#dbe9fb}.seat-sw .c-green{background:#dcf1e0}.seat-sw .c-yellow{background:#fff3c4}.seat-sw .c-red{background:#fde2e1}.seat-sw .c-purple{background:#ece3fa}.seat-sw .c-dark{background:#2f3238}.seat-sw .c-white{background:#fff}
+.seat-ig{margin:10px 0 4px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.seat-tlab{flex:1;min-width:0;max-width:170px}
 .seat-steps{margin:0;padding-left:18px;display:grid;gap:6px;font-size:13.5px}
 .seat-addt{display:flex;flex-wrap:wrap;gap:4px}
 .seat-gridv{padding:20px;overflow:auto;height:100%}.seat-gt,.seat-mini{border-collapse:collapse}.seat-gt td{border:1px solid var(--line);padding:6px 8px;min-width:70px;height:34px;font-size:14px}.seat-gt td.on,.seat-mini td.on{background:var(--soft);font-weight:600}
@@ -29235,8 +29265,9 @@ const seatToday = () => typeof localDay === 'function' ? localDay() : new Date()
 const seatFmt = s => { const d = s && new Date(s + 'T12:00:00'); return d && !isNaN(d) ? d.toLocaleDateString(undefined, {month:'short', day:'numeric', year:'numeric'}) : (s || 'No date'); };
 
 /* --- room geometry: a table's seats sit one seat-width apart; x grows to the right, y grows away from the board --- */
-function seatTW(t){ const n = Math.max(1, t.n | 0); if (t.shape === 'block' && n > 1){ const c = Math.ceil(n / 2); return t.rot ? [2, c] : [c, 2]; } return t.rot ? [1, n] : [n, 1]; }
-function seatPos(t, i){ const n = Math.max(1, t.n | 0); if (t.shape === 'block' && n > 1){ const c = Math.ceil(n / 2); return t.rot ? [t.x + Math.floor(i / c), t.y + i % c] : [t.x + i % c, t.y + Math.floor(i / c)]; } return t.rot ? [t.x, t.y + i] : [t.x + i, t.y]; }
+const seatRoundD = n => Math.max(2.2, n * 1.3 / Math.PI + 1.2); // a round table's width, in seat widths
+function seatTW(t){ const n = Math.max(1, t.n | 0); if (t.shape === 'round' && n > 1){ const D = seatRoundD(n); return [D, D]; } if (t.shape === 'block' && n > 1){ const c = Math.ceil(n / 2); return t.rot ? [2, c] : [c, 2]; } return t.rot ? [1, n] : [n, 1]; }
+function seatPos(t, i){ const n = Math.max(1, t.n | 0); if (t.shape === 'round' && n > 1){ const D = seatRoundD(n), r = D / 2 - 0.5, f = -Math.PI / 2 + i * 2 * Math.PI / n; return [t.x + D / 2 + r * Math.cos(f) - 0.5, t.y + D / 2 + r * Math.sin(f) - 0.5]; } if (t.shape === 'block' && n > 1){ const c = Math.ceil(n / 2); return t.rot ? [t.x + Math.floor(i / c), t.y + i % c] : [t.x + i % c, t.y + Math.floor(i / c)]; } return t.rot ? [t.x, t.y + i] : [t.x + i, t.y]; }
 // A table's turn in degrees (clockwise, any angle); its seats turn with it about the table's centre
 const seatAng = t => (((+t.ang || 0) % 360) + 360) % 360;
 function seatCenter(t, i){ const [w, h] = seatTW(t), [sx, sy] = seatPos(t, i), cx = t.x + w / 2, cy = t.y + h / 2, a = seatAng(t) * Math.PI / 180, dx = sx + 0.5 - cx, dy = sy + 0.5 - cy;
@@ -29249,7 +29280,15 @@ function seatTBox(t){ const [w, h] = seatTW(t), cx = t.x + w / 2, cy = t.y + h /
 const SEAT_ITEMS = [
   ['board', 'Board', 8, 0.45], ['screen', 'Projector screen', 5, 0.3], ['door', 'Door', 1.8, 0.3], ['window', 'Windows', 4, 0.3],
   ['desk', 'Teacher’s desk', 3, 1.4], ['station', 'Lab station', 3, 1.3], ['sink', 'Sink', 2, 1.2], ['cabinet', 'Cabinets', 4, 1],
-  ['shelf', 'Shelves', 3, 0.6], ['outlet', 'Outlet', 0.6, 0.35], ['walls', 'Walls', 16, 12], ['label', 'Label', 2.5, 1]];
+  ['shelf', 'Shelves', 3, 0.6], ['outlet', 'Outlet', 0.6, 0.35], ['walls', 'Walls', 16, 12], ['label', 'Label', 2.5, 1],
+  ['hood', 'Fume hood', 3, 1.3], ['shower', 'Safety shower', 1.5, 1.5], ['eyewash', 'Eyewash', 1, 0.8], ['extinguisher', 'Fire extinguisher', 0.6, 0.6],
+  ['cart', 'Cart', 2, 1], ['computer', 'Computers', 3, 1.2], ['bin', 'Trash / recycling', 1.2, 0.8], ['rug', 'Rug', 6, 4], ['pillar', 'Pillar', 1, 1], ['plant', 'Plant', 0.9, 0.9]];
+const SEAT_ITEM_GROUPS = [['Walls and front', ['walls', 'board', 'screen', 'door', 'window']], ['Furniture', ['desk', 'station', 'sink', 'cabinet', 'shelf', 'cart', 'computer', 'rug']],
+  ['Safety', ['shower', 'eyewash', 'extinguisher', 'hood']], ['Other', ['outlet', 'bin', 'pillar', 'plant', 'label']]];
+const SEAT_COLORS = [['', 'Standard'], ['gray', 'Gray'], ['wood', 'Wood'], ['blue', 'Blue'], ['green', 'Green'], ['yellow', 'Yellow'], ['red', 'Red'], ['purple', 'Purple'], ['dark', 'Dark']];
+const SEAT_TCOLORS = [['', 'Standard'], ['wood', 'Wood'], ['gray', 'Gray'], ['white', 'White'], ['dark', 'Black lab top']];
+// short names on the map for small parts; round parts keep their label upright
+const SEAT_ISHORT = {shower:'Shower', eyewash:'Eyewash', extinguisher:'Fire', bin:'Bins', computer:'Computers'}, SEAT_IROUND = new Set(['shower', 'eyewash', 'extinguisher', 'bin', 'plant', 'pillar']);
 const SEAT_ITEM = Object.fromEntries(SEAT_ITEMS.map(([k, l, w, h]) => [k, {l, w, h}]));
 function seatTablesBox(tables){
   if (!tables.length) return [0, 0, 1, 1]; const bx = [Infinity, Infinity, -Infinity, -Infinity];
@@ -29540,22 +29579,83 @@ function seatNameParts(n, style, dup){
 function seatDupFirst(ro){ const c = {}; seatNames(ro).forEach(n => { const f = seatNorm(n.split(/\s+/)[0]); c[f] = (c[f] || 0) + 1; }); return new Set(Object.keys(c).filter(k => c[k] > 1)); }
 const seatNameStyle = () => ['full', 'initial', 'first'].includes(S.ui.seatNames) ? S.ui.seatNames : 'full';
 // Shrink names that don't fit their seat (never break a name in the middle)
+// Names fit their seat: measured with the font that is really showing (checked again once the site's fonts arrive),
+// inside the seat's own shape (a seat turned 45° has less room at the sides), same size on every seat where it fits
+const SEAT_MC = document.createElement('canvas').getContext('2d');
+function seatTextW(el, px){
+  const cs = getComputedStyle(el); SEAT_MC.font = `${cs.fontStyle} ${cs.fontWeight} ${px}px ${cs.fontFamily}`;
+  return SEAT_MC.measureText(el.textContent || '').width + 1;
+}
+function seatRoomW(w, h, ang, T){ // widest flat line of height T through the middle of a w × h seat turned ang degrees
+  const p = ((+ang || 0) % 90 + 90) % 90 * Math.PI / 180, c = Math.cos(p), sn = Math.sin(p), y = T / 2;
+  if (sn < 0.01) return w; if (c < 0.01) return h;
+  return Math.max(0, 2 * Math.min((w / 2 - y * sn) / c, (h / 2 - y * c) / sn));
+}
 function seatFitNames(root){
-  const L = $$('.seat-in', root).map(el => { const s = el.parentElement, cs = s.clientWidth - 8, f = parseFloat(getComputedStyle(s).fontSize) || 14; return {el, s, f, ln:[...el.children].map(x => [x, cs / Math.max(1, x.scrollWidth)])}; });
+  const L = $$('.seat-in', root).map(el => {
+    const s = el.parentElement, f = parseFloat(s.style.fontSize) || parseFloat(getComputedStyle(s).fontSize) || 14, ln = [...el.children];
+    const m = /rotate\((-?[\d.]+)deg\)/.exec(s.style.transform || ''), ang = m ? +m[1] : 0;
+    const w = s.clientWidth - 6, h = s.clientHeight - 4, sz = ln.map((x, i) => f * (i ? 0.82 : 1)), nat = ln.map((x, i) => seatTextW(x, sz[i]));
+    const T1 = sz.reduce((a, b) => a + b * 1.12, 0) + (ln.length > 1 ? 1 : 0);
+    let k = 1; for (let i = 0; i < 4; i++){ const room = seatRoomW(w, h, ang, T1 * k) - 2; k = Math.min(1, h / T1, room / Math.max(1, ...nat)); }
+    return {ln, sz, nat, w, k:Math.max(0.1, k)};
+  });
   if (!L.length) return;
-  const r1 = L.map(o => o.ln[0] ? o.ln[0][1] : 1).sort((a, b) => a - b), k = Math.min(1, Math.max(0.74, r1[Math.floor(r1.length * 0.12)] || 1));
-  L.forEach(o => o.ln.forEach(([x, r], i) => { const m = Math.min(k, r * 0.97); x.style.fontSize = Math.max(7, (i ? 0.8 : 1) * o.f * m) + 'px'; }));
-  const H = L.map(o => [o, (o.s.clientHeight - 4) / Math.max(1, o.el.scrollHeight)]);
-  H.forEach(([o, r]) => { if (r < 1) o.ln.forEach(([x]) => { x.style.fontSize = Math.max(7, parseFloat(x.style.fontSize) * r * 0.97) + 'px'; }); });
+  const ks = L.map(o => o.k).sort((a, b) => a - b), g = Math.min(1, Math.max(0.74, ks[Math.floor(ks.length * 0.12)] || 1));
+  L.forEach(o => { const k = Math.min(g, o.k); o.ln.forEach((x, i) => { x.style.fontSize = Math.max(6.5, o.sz[i] * k).toFixed(2) + 'px'; }); });
+}
+if (document.fonts && document.fonts.addEventListener){ // the site's fonts load after the page shows: fit the names again with them
+  const re = () => { if (SEAT.open){ const st = $('#seat-stage'); if (st) seatFitNames(st); } };
+  document.fonts.addEventListener('loadingdone', re); if (document.fonts.ready) document.fonts.ready.then(re);
+}
+// Which side of a seat its chair back is on (t, r, b, l on screen): away from the table's middle; a desk or a bench faces the board
+function seatBack(t, i, rot, flip){
+  const S4 = ['t', 'r', 'b', 'l']; if (!t) return 'b'; let k = 2;
+  if (t.shape === 'block' || t.shape === 'round'){ const [w, h] = seatTW(t), [sx, sy] = seatPos(t, i), dx = sx + 0.5 - (t.x + w / 2), dy = sy + 0.5 - (t.y + h / 2); k = Math.abs(dx) > Math.abs(dy) + 0.01 ? (dx > 0 ? 1 : 3) : (dy > 0 ? 2 : 0); }
+  else if (t.rot) k = 3;
+  return S4[(k + (rot ? 0 : Math.round(seatAng(t) / 90)) + (flip ? 2 : 0)) % 4];
+}
+// chair back of an upright name card: on the card's side away from its table's middle (a desk or bench faces the board)
+function seatBackCard(t, s, R, V){
+  if (!t || !(t.shape === 'block' || t.shape === 'round')) return seatBack(t, +s.k.split('.')[1], false, V.flip);
+  const [w, h] = seatTW(t), dx = V.X(s.x + 0.5) - V.X(t.x + w / 2), dy = V.Y(s.y + 0.5) - V.Y(t.y + h / 2);
+  return Math.abs(dx) > Math.abs(dy) + 1 ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'b' : 't');
 }
 function seatItemHTML(it, V, sel){
   const d = SEAT_ITEM[it.k] || SEAT_ITEM.label, R = seatRect(V, it.x + it.w / 2, it.y + it.h / 2, it.w, it.h, it.ang), a = (+it.ang || 0) + (V.flip ? 180 : 0);
   const inner = R.rot ? (V.flip ? 180 : 0) : a, tot = ((a % 360) + 360) % 360, up = tot > 90 && tot <= 270 ? 180 : 0;
-  const fs = Math.max(9, Math.min(14, Math.min(R.iw, R.ih) * 0.55 + 4, V.uy * 0.28)), lab = it.label || d.l;
-  return `<div class="seat-it k-${esc(it.k)}${sel ? ' sel' : ''}" data-i="${esc(it.id)}" data-tf="${R.tf}" style="${seatBoxCss(R)}">`
-    + `<div class="seat-iti" style="width:${R.iw}px;height:${R.ih}px;left:${(R.w - R.iw) / 2}px;top:${(R.h - R.ih) / 2}px;${inner ? `transform:rotate(${inner}deg)` : ''}">${it.k === 'door' ? '<i class="sw" aria-hidden="true"></i>' : ''}`
-    + `<span class="seat-itl" style="font-size:${fs}px;${up ? 'transform:rotate(180deg)' : ''}">${esc(lab)}</span></div>`
+  const fs = Math.max(9, Math.min(14, Math.min(R.iw, R.ih) * 0.55 + 4, V.uy * 0.28)), lab = it.label || SEAT_ISHORT[it.k] || d.l, lrot = SEAT_IROUND.has(it.k) ? -tot + (inner || 0) : up;
+  const grid = it.k === 'walls' && V.grid ? `;background-size:${R.iw / Math.max(0.5, it.w)}px ${R.ih / Math.max(0.5, it.h)}px` : '';
+  return `<div class="seat-it k-${esc(it.k)}${it.color ? ' c-' + esc(it.color) : ''}${it.k === 'walls' && V.grid ? ' grid' : ''}${sel ? ' sel' : ''}" data-i="${esc(it.id)}" data-tf="${R.tf}" style="${seatBoxCss(R)}">`
+    + `<div class="seat-iti" style="width:${R.iw}px;height:${R.ih}px;left:${(R.w - R.iw) / 2}px;top:${(R.h - R.ih) / 2}px;${inner ? `transform:rotate(${inner}deg)` : ''}${grid}">${it.k === 'door' ? '<i class="sw" aria-hidden="true"></i>' : ''}`
+    + `<span class="seat-itl" style="font-size:${fs}px;${lrot % 360 ? `transform:rotate(${lrot}deg)` : ''}">${esc(lab)}</span></div>`
     + (sel ? `<i class="seat-rh" title="Drag to turn (hold Alt for any angle)" aria-hidden="true"></i><i class="seat-rz" title="Drag to resize" aria-hidden="true"></i>` : '') + `</div>`;
+}
+// Name cards on a chart: every seat shows an upright card (a seat at a turned table too), and a card with a long name
+// grows outward from its table into free floor, as far as the next card allows, so names stay big and whole
+function seatCards(M, V, seats, style, dup, fs, st){
+  const TB = {}; M.tables.forEach(t => { TB[t.id] = t; });
+  const fam = typeof st === 'string' ? st : getComputedStyle(st).fontFamily, tw = (x, wt, px) => { SEAT_MC.font = `${wt} ${px}px ${fam}`; return SEAT_MC.measureText(x).width; }, u = Math.min(V.ux, V.uy);
+  const C = M.seats.map(s => {
+    const R = seatRect(V, s.x + 0.5, s.y + 0.5, 0.9, 0.9, s.ang), cx = R.l + R.w / 2, cy = R.t + R.h / 2, n = seats[s.k] || '';
+    let w = R.w, h = R.h;
+    if (R.rot){ const a = ((s.ang % 90) + 90) % 90 * Math.PI / 180; w = 0.9 * u; h = Math.min(0.9, 0.96 / (Math.cos(a) + Math.sin(a))) * u; }
+    const t = TB[s.t], [tw0, th0] = t ? seatTW(t) : [1, 1], dx = t && t.n > 1 ? cx - V.X(t.x + tw0 / 2) : 0;
+    const dir = dx > 0.15 * V.ux ? 'r' : dx < -0.15 * V.ux ? 'l' : 'b';
+    let need = 0; if (n){ const [a1, a2] = seatNameParts(n, style, dup); need = Math.max(tw(a1, 700, fs), a2 ? tw(a2, 500, fs * 0.82) : 0) + 12; }
+    return {k:s.k, cx, cy, w, h, dir, need, nw:Math.max(1, need - 12)};
+  });
+  C.forEach(o => {
+    let L = 1.6 * u, Rr = 1.6 * u;
+    C.forEach(j => { if (j === o || Math.abs(j.cy - o.cy) >= (j.h + o.h) / 2 - 1) return;
+      if (j.cx > o.cx){ const g = (j.cx - j.w / 2) - (o.cx + o.w / 2); Rr = Math.min(Rr, g - (j.dir !== 'r' ? Math.min(Math.max(0, j.need - j.w), g / 2) : 0) - 3); }
+      else { const g = (o.cx - o.w / 2) - (j.cx + j.w / 2); L = Math.min(L, g - (j.dir !== 'l' ? Math.min(Math.max(0, j.need - j.w), g / 2) : 0) - 3); } });
+    L = Math.max(0, L); Rr = Math.max(0, Rr); const ext = Math.max(0, o.need - o.w);
+    o.gl = o.dir === 'l' ? Math.min(ext, L) : o.dir === 'b' ? Math.min(ext / 2, L, Rr) : 0;
+    o.gr = o.dir === 'r' ? Math.min(ext, Rr) : o.dir === 'b' ? Math.min(ext / 2, L, Rr) : 0;
+  });
+  const out = {}; C.forEach(o => { out[o.k] = {l:o.cx - o.w / 2 - o.gl, t:o.cy - o.h / 2, w:o.w + o.gl + o.gr, h:o.h, tf:'', rot:false, nw:o.nw}; });
+  return out;
 }
 function seatDrawStage(){
   const st = $('#seat-stage'); if (!st || !SEAT.open) return;
@@ -29566,16 +29666,19 @@ function seatDrawStage(){
   if (SEAT.freeze) M.box = SEAT.freeze; // while something is being turned, the room keeps its size on screen
   if (!SEAT.edit && sh && sh.ch.src === 'import'){ st.innerHTML = seatGridView(sh.ch); return; }
   const rep = !SEAT.edit && sh ? seatReport(c, ro, room, sh.ch) : null, V = SEAT.view = seatViewFor(st, M);
-  const fs = Math.max(10, Math.min(V.uy * 0.34, V.ux * 0.2, SEAT.proj ? 44 : 22)), lk = c ? c.rules.lock : {}, style = seatNameStyle(), dup = seatDupFirst(ro), q = seatNorm(SEAT.find || '');
-  const lockAt = {}; Object.entries(lk).forEach(([n, k]) => { lockAt[k] = n; });
-  let h = `<div class="seat-cv" style="width:${V.cw}px;height:${V.chh}px">`;
-  M.items.filter(it => it.k === 'walls').concat(M.items.filter(it => it.k !== 'walls')).forEach(it => { h += seatItemHTML(it, V, SEAT.edit && SEAT.selI === it.id); });
+  const fs = Math.max(11, Math.min(V.uy * 0.3, V.ux * 0.26, SEAT.proj ? 44 : 22)), lk = c ? c.rules.lock : {}, style = seatNameStyle(), dup = seatDupFirst(ro), q = seatNorm(SEAT.find || '');
+  const lockAt = {}; Object.entries(lk).forEach(([n, k]) => { lockAt[k] = n; }); const TB = Object.fromEntries(M.tables.map(t => [t.id, t]));
+  const CARD = SEAT.edit ? null : seatCards(M, V, seats, style, dup, fs, st);
+  let h = '';
+  V.grid = room.grid !== false; h = `<div class="seat-cv"${room.tcolor ? ` data-tc="${esc(room.tcolor)}"` : ''} style="width:${V.cw}px;height:${V.chh}px">`;
+  const lay = it => it.k === 'walls' ? 0 : it.k === 'rug' ? 1 : 2;
+  M.items.slice().sort((a, b) => lay(a) - lay(b)).forEach(it => { h += seatItemHTML(it, V, SEAT.edit && SEAT.selI === it.id); });
   M.tables.forEach(t => { const [w, hh] = seatTW(t), a = seatAng(t), R = seatRect(V, t.x + w / 2, t.y + hh / 2, w + 0.2, hh + 0.2, a), sel = SEAT.edit && SEAT.selT === t.id;
-    h += `<div class="seat-tb${t.n > 1 ? '' : ' one'}${sel ? ' sel' : ''}" data-t="${esc(t.id)}" data-tf="${R.tf}" style="${seatBoxCss(R)}">${t.n > 1 || SEAT.edit ? `<span class="seat-tn" style="${R.rot ? `transform:rotate(${-a}deg)` : ''}"${t.extra ? ` title="${t.extra} extra seat${t.extra === 1 ? '' : 's'} for this class"` : ''}>${M.tno[t.id]}${t.extra ? `<i class="seat-tx">+${t.extra} seat${t.extra === 1 ? '' : 's'}</i>` : ''}</span>` : ''}${sel ? `<i class="seat-rh" title="Drag to turn the table (hold Alt for any angle)" aria-hidden="true"></i>` : ''}</div>`; });
+    h += `<div class="seat-tb${t.n > 1 ? '' : ' one'}${t.shape === 'round' && t.n > 1 ? ' round' : ''}${sel ? ' sel' : ''}" data-t="${esc(t.id)}" data-tf="${R.tf}" style="${seatBoxCss(R)}">${t.n > 1 || SEAT.edit ? `<span class="seat-tn" style="${R.rot ? `transform:rotate(${-a}deg)` : ''}"${t.extra ? ` title="${t.extra} extra seat${t.extra === 1 ? '' : 's'} for this class"` : ''}>${esc(t.label || String(M.tno[t.id]))}${t.extra ? `<i class="seat-tx">+${t.extra} seat${t.extra === 1 ? '' : 's'}</i>` : ''}</span>` : ''}${sel ? `<i class="seat-rh" title="Drag to turn the table (hold Alt for any angle)" aria-hidden="true"></i>` : ''}</div>`; });
   M.seats.forEach(s => { const n = seats[s.k] || '', f = rep && rep.flag[s.k], locked = !SEAT.edit && lockAt[s.k] && n && seatNorm(lockAt[s.k]) === seatNorm(n);
-    const [a1, a2] = seatNameParts(n, style, dup), nm = `<b>${esc(a1)}</b>${a2 ? `<span>${esc(a2)}</span>` : ''}`, R = seatRect(V, s.x + 0.5, s.y + 0.5, 0.9, 0.9, s.ang);
-    const hit = q && n ? (seatNorm(n).includes(q) ? ' hit' : ' dim') : '';
-    h += `<div class="seat-s${n ? '' : ' open'}${f ? ' ' + f : ''}${hit}${!SEAT.edit && SEAT.selK === s.k ? ' sel' : ''}" data-k="${esc(s.k)}"${n ? ` data-n="${esc(n)}" title="${esc(n)}${locked ? ' (locked in this seat)' : ''}"` : ''} style="${seatBoxCss(R)};font-size:${fs}px" data-tf="${R.tf}" ${SEAT.edit ? '' : 'tabindex="0"'}>${SEAT.edit || !n ? '' : `<div class="seat-in"${R.rot ? ` style="transform:rotate(${-s.ang}deg)"` : ''}>${nm}</div>`}${locked ? `<i class="seat-lk" aria-label="locked">${ico('lock', Math.max(10, fs * 0.6))}</i>` : ''}</div>`; });
+    const [a1, a2] = seatNameParts(n, style, dup), nm = `<b>${esc(a1)}</b>${a2 ? `<span>${esc(a2)}</span>` : ''}`, R = (CARD && CARD[s.k]) || seatRect(V, s.x + 0.5, s.y + 0.5, 0.9, 0.9, s.ang);
+    const hit = q && n ? (seatNorm(n).includes(q) ? ' hit' : ' dim') : '', bk = CARD ? seatBackCard(TB[s.t], s, R, V) : seatBack(TB[s.t], +s.k.split('.')[1], R.rot, V.flip);
+    h += `<div class="seat-s bk-${bk}${n ? '' : ' open'}${f ? ' ' + f : ''}${hit}${!SEAT.edit && SEAT.selK === s.k ? ' sel' : ''}" data-k="${esc(s.k)}"${n ? ` data-n="${esc(n)}" title="${esc(n)}${locked ? ' (locked in this seat)' : ''}"` : ''} style="${seatBoxCss(R)};font-size:${fs}px" data-tf="${R.tf}" ${SEAT.edit ? '' : 'tabindex="0"'}>${SEAT.edit || !n ? '' : `<div class="seat-in"${R.rot ? ` style="transform:rotate(${-s.ang}deg)"` : ''}>${nm}</div>`}${locked ? `<i class="seat-lk" aria-label="locked">${ico('lock', Math.max(10, fs * 0.6))}</i>` : ''}</div>`; });
   h += '</div>';
   if (SEAT.edit && !M.tables.length) h += `<div class="seat-empty" style="position:absolute;inset:0;pointer-events:none"><p>This room has no tables. Add some on the right.</p></div>`;
   st.innerHTML = h; seatFitNames(st);
@@ -29737,23 +29840,63 @@ function seatTurnHTML(a){
 function seatSelObj(room){ return (room.tables || []).find(x => x.id === SEAT.selT) || (SEAT.selI ? seatItems(room).find(x => x.id === SEAT.selI) : null) || null; }
 function seatEditSide(room){
   const t = (room.tables || []).find(x => x.id === SEAT.selT), it = !t && SEAT.selI ? seatItems(room).find(x => x.id === SEAT.selI) : null, M = seatModel(room);
-  const ft = v => `${Math.round(v * 2 * 10) / 10} ft`;
-  const stepper = (k, l, v) => `<div class="seat-step"><span class="seat-fl">${l}</span><button class="btn sm" data-act="seat-isz" data-k="${k}" data-d="-0.5" aria-label="${l}: smaller">−</button><b class="seat-szv">${ft(v)}</b><button class="btn sm" data-act="seat-isz" data-k="${k}" data-d="0.5" aria-label="${l}: bigger">+</button></div>`;
+  const ft = v => `${Math.round(v * 2 * 10) / 10} ft`, walls = seatItems(room).find(i => i.k === 'walls');
+  const stepper = (k, l, v, act = 'seat-isz', d = 0.5) => `<div class="seat-step"><span class="seat-fl">${l}</span><button class="btn sm" data-act="${act}" data-k="${k}" data-d="${-d}" aria-label="${l}: smaller">−</button><b class="seat-szv">${ft(v)}</b><button class="btn sm" data-act="${act}" data-k="${k}" data-d="${d}" aria-label="${l}: bigger">+</button></div>`;
+  const swatches = (act, cur, list) => `<span class="seat-sw" role="group" aria-label="Color">${list.map(([k, l]) => `<button type="button" class="c-${k || 'none'}" data-act="${act}" data-c="${k}" aria-pressed="${(cur || '') === k}" title="${l}" aria-label="${l}"></button>`).join('')}</span>`;
   let sel = '';
-  if (t) sel = `<div class="seat-sec seat-selp"><h3>Table ${M.tno[t.id]}</h3><div class="seat-step"><span class="seat-fl">Seats</span><button class="btn sm" data-act="seat-tn" data-d="-1" aria-label="One seat fewer">−</button><b>${t.n}</b><button class="btn sm" data-act="seat-tn" data-d="1" aria-label="One seat more">+</button></div>${t.n > 2 ? `<div class="seat-step mt-1"><span class="seat-fl">Layout</span><span class="seg seat-shp"><button type="button" data-act="seat-tshape" aria-pressed="${t.shape === 'block'}"${t.shape === 'block' ? ' disabled' : ''}>Facing</button><button type="button" data-act="seat-tshape" aria-pressed="${t.shape !== 'block'}"${t.shape !== 'block' ? ' disabled' : ''}>In one row</button></span></div>` : ''}
+  if (t){ const shp = t.shape === 'round' ? 'round' : t.shape === 'block' ? 'block' : 'line';
+    sel = `<div class="seat-sec seat-selp"><h3>${esc(t.label || 'Table ' + M.tno[t.id])}</h3>
+      <div class="seat-step"><span class="seat-fl">Seats</span><button class="btn sm" data-act="seat-tn" data-d="-1" aria-label="One seat fewer">−</button><b>${t.n}</b><button class="btn sm" data-act="seat-tn" data-d="1" aria-label="One seat more">+</button></div>
+      ${t.n > 1 ? `<div class="seat-step mt-1"><span class="seat-fl">Shape</span><span class="seg seat-shp">${[['block', 'Facing', t.n > 2], ['line', 'One row', true], ['round', 'Round', t.n > 2]].filter(x => x[2]).map(([k, l]) => `<button type="button" data-act="seat-tshape" data-s="${k}" aria-pressed="${shp === k}">${l}</button>`).join('')}</span></div>` : ''}
+      <label class="seat-step mt-1"><span class="seat-fl">Name</span><input class="inp seat-tlab" id="seat-tlab" value="${esc(t.label || '')}" placeholder="Table ${M.tno[t.id]}" maxlength="24"></label>
       ${seatTurnHTML(seatAng(t))}<div class="flex gap-1 flex-wrap mt-2"><button class="btn sm" data-act="seat-tdup">Duplicate</button><button class="btn sm danger" data-act="seat-tdel">Delete</button></div>
-      <p class="help m-0 mt-1">Drag to move. Drag the round handle to turn it. Arrow keys nudge it.</p></div>`;
+      <p class="help m-0 mt-1">Drag to move. Drag the round handle to turn it. Arrow keys nudge it.</p></div>`; }
   else if (it) sel = `<div class="seat-sec seat-selp"><h3>${esc(SEAT_ITEM[it.k] ? SEAT_ITEM[it.k].l : 'Part of the room')}</h3><label class="fld"><span class="fld-l">Label on the map</span><input class="inp" id="seat-ilab" value="${esc(it.label || '')}" placeholder="${esc((SEAT_ITEM[it.k] || SEAT_ITEM.label).l)}"></label>
-      <div class="grid gap-1 mt-2">${stepper('w', it.k === 'walls' ? 'Width' : 'Length', it.w)}${stepper('h', it.k === 'walls' ? 'Depth' : 'Depth', it.h)}</div>
+      <div class="grid gap-1 mt-2">${stepper('w', it.k === 'walls' ? 'Width' : 'Length', it.w)}${stepper('h', 'Depth', it.h)}</div>
+      ${it.k === 'walls' ? '' : `<div class="seat-step mt-2"><span class="seat-fl">Color</span>${swatches('seat-icol', it.color, SEAT_COLORS)}</div>`}
       ${seatTurnHTML(+it.ang || 0)}<div class="flex gap-1 flex-wrap mt-2"><button class="btn sm" data-act="seat-idup">Duplicate</button><button class="btn sm danger" data-act="seat-idel">Delete</button></div>
-      <p class="help m-0 mt-1">Drag to move. Drag the corner to resize, the round handle to turn it. ${it.k === 'board' || it.k === 'screen' ? 'Front seats are the ones nearest the board, wherever it is.' : ''}</p></div>`;
+      <p class="help m-0 mt-1">Drag to move; ${SEAT_SNAP[it.k] ? 'it snaps onto the nearest wall (hold Alt to place it freely). ' : ''}Drag the corner to resize, the round handle to turn it. ${it.k === 'board' || it.k === 'screen' ? 'Front seats are the ones nearest the board, wherever it is.' : ''}</p></div>`;
   return `<div class="seat-sec"><label class="fld"><span class="fld-l">Room name</span><input class="inp" id="seat-rname" value="${esc(room.name)}"></label><p class="help m-0 mt-1">${M.N} seats at ${M.tables.length} table${M.tables.length === 1 ? '' : 's'}.</p></div>
     ${sel}
-    <div class="seat-sec"><h3>Add tables</h3><div class="seat-addt">${[[1, 'line', 'Desk'], [2, 'line', 'Pair'], [4, 'block', 'Table of 4'], [6, 'block', 'Table of 6'], [3, 'line', 'Bench of 3'], [4, 'line', 'Bench of 4']].map(([n, s, l]) => `<button class="btn sm" data-act="seat-addt" data-n="${n}" data-s="${s}">+ ${l}</button>`).join('')}</div></div>
-    <div class="seat-sec"><h3>Add to the map</h3><p class="help m-0 mb-1">All optional. Place the board where it really is; front seats follow it.</p><div class="seat-addi">${SEAT_ITEMS.map(([k, l]) => `<button class="seat-ib" data-act="seat-addi" data-k="${k}"><i class="seat-ibi k-${k}" aria-hidden="true"></i><span>${esc(l)}</span></button>`).join('')}</div></div>
-    <div class="seat-sec"><h3>Room</h3><div class="flex gap-1 flex-wrap"><button class="btn sm" data-act="seat-tpl-over">Start over from a layout…</button><button class="btn sm" data-act="seat-room-copy">Copy room</button>${seatData().rooms.length > 1 ? '<button class="btn sm danger" data-act="seat-room-del">Delete room</button>' : ''}</div>
+    <div class="seat-sec"><h3>Room</h3>
+      ${walls ? `<div class="grid gap-1">${stepper('w', 'Width', walls.w, 'seat-rsz', 1)}${stepper('h', 'Depth', walls.h, 'seat-rsz', 1)}</div>` : `<button class="btn sm" data-act="seat-walls">${ico('plus', 14)} Draw the walls</button><p class="help m-0 mt-1">Walls give the map its real size; doors, windows and the board snap onto them.</p>`}
+      <label class="tog mt-2"><input type="checkbox" id="seat-grid"${room.grid !== false ? ' checked' : ''}><span>Floor grid (each square is 2 ft)</span></label>
+      <div class="seat-step mt-2"><span class="seat-fl">Tables</span>${swatches('seat-tcol', room.tcolor, SEAT_TCOLORS)}</div></div>
+    <div class="seat-sec"><h3>Add tables</h3><div class="seat-addt">${[[1, 'line', 'Desk'], [2, 'line', 'Pair'], [4, 'block', 'Table of 4'], [6, 'block', 'Table of 6'], [4, 'round', 'Round of 4'], [6, 'round', 'Round of 6'], [3, 'line', 'Bench of 3'], [4, 'line', 'Bench of 4']].map(([n, s, l]) => `<button class="btn sm" data-act="seat-addt" data-n="${n}" data-s="${s}">+ ${l}</button>`).join('')}</div></div>
+    <div class="seat-sec"><h3>Add to the map</h3><p class="help m-0 mb-1">All optional. Place the board where it really is; front seats follow it.</p>
+      ${SEAT_ITEM_GROUPS.map(([g, ks]) => `<p class="seat-ig">${g}</p><div class="seat-addi">${ks.map(k => `<button class="seat-ib" data-act="seat-addi" data-k="${k}"><i class="seat-ibi k-${k}" aria-hidden="true"></i><span>${esc(SEAT_ITEM[k].l)}</span></button>`).join('')}</div>`).join('')}</div>
+    <div class="seat-sec"><h3>Start over or copy</h3><div class="flex gap-1 flex-wrap"><button class="btn sm" data-act="seat-tpl-over">Start over from a layout…</button><button class="btn sm" data-act="seat-room-copy">Copy room</button>${seatData().rooms.length > 1 ? '<button class="btn sm danger" data-act="seat-room-del">Delete room</button>' : ''}</div>
       <p class="help m-0 mt-1">Students at the same table count as partners. Desks next to each other count as neighbors. A class bigger than the room gets extra seats on its own (Rules → More students than seats).</p></div>
     <button class="btn primary w-full" data-act="seat-edit">Done with room</button>`;
+}
+// Doors, windows and outlets sit on a wall line; the board, cabinets and the like stand against the inside of a wall
+const SEAT_SNAP = {door:'on', window:'on', outlet:'on', board:'in', screen:'in', shelf:'in', cabinet:'in', sink:'in', station:'in', hood:'in', shower:'in', eyewash:'in', extinguisher:'in'};
+function seatSnapWall(room, it, force){
+  const W = seatItems(room).find(i => i.k === 'walls'), mode = SEAT_SNAP[it.k]; if (!W || !mode || ((+W.ang || 0) % 180)) return;
+  const cx = it.x + it.w / 2, cy = it.y + it.h / 2, x0 = W.x, y0 = W.y, x1 = W.x + W.w, y1 = W.y + W.h;
+  const E = [['t', Math.abs(cy - y0), 0], ['r', Math.abs(cx - x1), 90], ['b', Math.abs(cy - y1), 180], ['l', Math.abs(cx - x0), 270]].filter(e => force || e[1] < 1.6).sort((a, b) => a[1] - b[1]);
+  if (!E.length) return; const [side, , ang] = E[0], off = mode === 'on' ? 0 : it.h / 2 + 0.12, half = it.w / 2;
+  const clampX = v => Math.max(x0 + half, Math.min(x1 - half, v)), clampY = v => Math.max(y0 + half, Math.min(y1 - half, v));
+  const c = side === 't' ? [clampX(cx), y0 + off] : side === 'b' ? [clampX(cx), y1 - off] : side === 'l' ? [x0 + off, clampY(cy)] : [x1 - off, clampY(cy)];
+  it.ang = ang; it.x = c[0] - it.w / 2; it.y = c[1] - it.h / 2;
+  // slide along the wall past anything already there (tables, other parts)
+  const B = room.tables.map(t => { const [tw, th] = seatTW(t); return seatRBox(t.x, t.y, tw, th, seatAng(t)); })
+    .concat(seatItems(room).filter(i => i !== it && i.id !== it.id && i.k !== 'walls' && i.k !== 'rug').map(i => seatRBox(i.x, i.y, i.w, i.h, i.ang)));
+  const hit = (px, py) => { const b = seatRBox(px - it.w / 2, py - it.h / 2, it.w, it.h, ang); return B.some(o => b[0] < o[2] - 0.05 && b[2] > o[0] + 0.05 && b[1] < o[3] - 0.05 && b[3] > o[1] + 0.05); };
+  if (!hit(c[0], c[1])){ return; }
+  const along = side === 't' || side === 'b', lo = (along ? x0 : y0) + half, hi = (along ? x1 : y1) - half, v0 = along ? c[0] : c[1];
+  for (let dd = 0.5; dd < 60; dd += 0.5) for (const v of [v0 + dd, v0 - dd]){ if (v < lo || v > hi) continue; const px = along ? v : c[0], py = along ? c[1] : v;
+    if (!hit(px, py)){ it.x = px - it.w / 2; it.y = py - it.h / 2; return; } }
+}
+
+// A free place inside the walls for a new w × h part or table (none when the room has no walls or no room is left)
+function seatFreeSpot(room, w, h){
+  const W = seatItems(room).find(i => i.k === 'walls'); if (!W || ((+W.ang || 0) % 180)) return null;
+  const B = room.tables.map(t => { const [tw, th] = seatTW(t); return seatRBox(t.x, t.y, tw, th, seatAng(t)); })
+    .concat(seatItems(room).filter(i => i.k !== 'walls' && i.k !== 'rug').map(i => seatRBox(i.x, i.y, i.w, i.h, i.ang)));
+  const free = (x, y) => !B.some(b => x < b[2] + 0.5 && x + w > b[0] - 0.5 && y < b[3] + 0.5 && y + h > b[1] - 0.5);
+  for (let y = W.y + 1; y + h <= W.y + W.h - 0.5; y += 0.5) for (let x = W.x + 1; x + w <= W.x + W.w - 0.5; x += 0.5) if (free(x, y)) return {x, y};
+  return null;
 }
 
 /* --- pointer: drag tables (room) or names (chart) --- */
@@ -29777,7 +29920,7 @@ function seatDown(e){
     if (!t && !it){ seatPan(e, () => { SEAT.selT = ''; SEAT.selI = ''; seatDrawStage(); seatDrawSide(); }); return; }
     e.preventDefault(); SEAT.selT = t ? t.id : ''; SEAT.selI = it ? it.id : ''; const obj = t || it, el0 = itEl || e.target.closest('.seat-tb') || $(`.seat-tb[data-t="${CSS.escape(t.id)}"]`, stage);
     const fin = ev => { stage.removeEventListener('pointermove', ev.mv); stage.removeEventListener('pointerup', ev.up); stage.removeEventListener('pointercancel', ev.up); };
-    const run = (mv, done) => { const h = {mv, up:null}; h.up = () => { fin(h); done(); }; stage.addEventListener('pointermove', mv); stage.addEventListener('pointerup', h.up); stage.addEventListener('pointercancel', h.up); stage.setPointerCapture(e.pointerId); };
+    const run = (mv, done) => { const h = {mv, up:null}; h.up = ev => { fin(h); done(ev); }; stage.addEventListener('pointermove', mv); stage.addEventListener('pointerup', h.up); stage.addEventListener('pointercancel', h.up); stage.setPointerCapture(e.pointerId); };
     if (e.target.closest('.seat-rh')){ // turn by dragging the handle: 5° steps, snapping to 45°; Alt turns freely
       const r = el0.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       SEAT.freeze = seatModel(room).box.slice(); const ang = (x, y) => Math.atan2(y - cy, x - cx) * 180 / Math.PI, p0 = ang(e.clientX, e.clientY), a0 = +obj.ang || 0;
@@ -29803,7 +29946,7 @@ function seatDown(e){
       // move what is drawn without a full redraw (the room's size on screen stays as it was until the drop)
       const ddx = (obj.x - ox) * V.ux * f, ddy = (obj.y - oy) * V.uy * f;
       $$(sel, stage).forEach(el => { el.style.transform = `translate(${ddx}px,${ddy}px) ${el.dataset.tf || ''}`; }); },
-      () => { if (moved) saveSoon(); seatDrawStage(); seatDrawSide(); });
+      ev => { if (moved){ if (it && !(ev && ev.altKey)) seatSnapWall(room, it); saveSoon(); } seatDrawStage(); seatDrawSide(); });
     seatDrawStage(); seatDrawSide(); stage.setPointerCapture(e.pointerId); return;
   }
   const sh = seatShown(c); if (!sh || sh.ch.src === 'import') return;
@@ -29857,6 +30000,7 @@ function seatChange(e){
   if (t.id === 'seat-cls'){ S.ui.seatCls = t.value; SEAT.viewId = ''; SEAT.selK = ''; SEAT.undo = []; saveSoon(); seatRender(); return; }
   if (t.id === 'seat-room'){ if (t.value === '+'){ seatTplDialog('pods').then(r => { if (r && c){ c.room = r.id; SEAT.edit = true; } seatRender(); }); return; }
     if (c){ c.room = t.value; } S.ui.seatRoom = t.value; SEAT.selT = ''; saveSoon(); seatRender(); return; }
+  if (t.id === 'seat-grid'){ const room = seatRoom(c); if (room){ if (t.checked) delete room.grid; else room.grid = false; saveSoon(); seatDrawStage(); } return; }
   if (!c) return;
   if (t.dataset.seatUse){ const x = c.charts.find(y => y.id === t.dataset.seatUse); if (x){ x.use = t.checked; saveSoon(); seatDrawSide(); } return; }
   if (t.name === 'seat-ex'){ c.opts.extra = t.value; if (t.value === 'fixed' && !c.opts.extraAt){ const b = seatBase(c), M = b && seatModel(b); if (M && M.tables.length) c.opts.extraAt = M.tables[M.tables.length - 1].id; } saveSoon(); seatRender(); return; }
@@ -29876,6 +30020,7 @@ function seatChange(e){
 }
 function seatInput(e){ const t = e.target;
   if (t.id === 'seat-find'){ SEAT.find = t.value; seatFindApply(); return; }
+  if (t.id === 'seat-tlab'){ const room = seatRoom(seatCls()), tb = room && room.tables.find(x => x.id === SEAT.selT); if (tb){ tb.label = t.value.trim(); if (!tb.label) delete tb.label; saveSoon(); seatDrawStage(); } return; }
   if (t.id === 'seat-ilab'){ const room = seatRoom(seatCls()); if (!room) return; seatItemsMat(room); const it = seatSelObj(room); if (it && SEAT.selI){ it.label = t.value.trim(); if (!it.label) delete it.label; saveSoon(); seatDrawStage(); } return; }
   if (t.id === 'seat-tang'){ const room = seatRoom(seatCls()); if (room && SEAT.selI) seatItemsMat(room); const tb = room && seatSelObj(room), v = parseFloat(t.value); if (tb && isFinite(v)){ tb.ang = ((v % 360) + 360) % 360; saveSoon(); seatDrawStage(); } return; }
   if (t.id === 'seat-rname'){ const room = seatRoom(seatCls()); if (room){ room.name = t.value.trim() || 'My room'; saveSoon(); const o = $(`#seat-room option[value="${CSS.escape(room.id)}"]`); if (o) o.textContent = room.name; } } }
@@ -29948,9 +30093,20 @@ Object.assign(ACT, {
   // room editing
   'seat-addt':b => { const room = seatRoom(seatCls()); if (!room) return; const M = seatModel(room), n = +b.dataset.n;
     const t = {id:'t' + Math.random().toString(36).slice(2, 8), x:M.tables.length ? M.box[0] : 0, y:M.tables.length ? M.box[3] + 1 : 0, n, shape:b.dataset.s, rot:0};
+    const [tw, th] = seatTW(t), sp = seatFreeSpot(room, tw, th); if (sp) Object.assign(t, sp);
     room.tables.push(t); SEAT.selT = t.id; saveSoon(); seatRender(); },
-  'seat-tn':b => { const room = seatRoom(seatCls()), t = room && room.tables.find(x => x.id === SEAT.selT); if (!t) return; t.n = Math.max(1, Math.min(10, t.n + +b.dataset.d)); if (t.n < 3 && t.shape === 'block' && t.n < 2) t.shape = 'line'; saveSoon(); seatRender(); },
-  'seat-tshape':() => { const room = seatRoom(seatCls()), t = room && room.tables.find(x => x.id === SEAT.selT); if (!t) return; t.shape = t.shape === 'block' ? 'line' : 'block'; saveSoon(); seatRender(); },
+  'seat-tn':b => { const room = seatRoom(seatCls()), t = room && room.tables.find(x => x.id === SEAT.selT); if (!t) return; t.n = Math.max(1, Math.min(10, t.n + +b.dataset.d)); if (t.n < 2 && t.shape !== 'line') t.shape = 'line'; saveSoon(); seatRender(); },
+  'seat-tshape':b => { const room = seatRoom(seatCls()), t = room && room.tables.find(x => x.id === SEAT.selT); if (!t) return;
+    // keep the table's middle where it was when its shape changes
+    const [w0, h0] = seatTW(t); t.shape = b.dataset.s || (t.shape === 'block' ? 'line' : 'block'); const [w1, h1] = seatTW(t); t.x += (w0 - w1) / 2; t.y += (h0 - h1) / 2; saveSoon(); seatRender(); },
+  'seat-tcol':b => { const room = seatRoom(seatCls()); if (!room) return; room.tcolor = b.dataset.c || ''; if (!room.tcolor) delete room.tcolor; saveSoon(); seatRender(); },
+  'seat-icol':b => { const room = seatRoom(seatCls()); if (!room) return; seatItemsMat(room); const it = seatSelObj(room); if (!it || SEAT.selT) return; it.color = b.dataset.c || ''; if (!it.color) delete it.color; saveSoon(); seatRender(); },
+  'seat-walls':() => { const room = seatRoom(seatCls()); if (!room) return; const L = seatItemsMat(room), M = seatModel(room), bx = seatTablesBox(M.tables);
+    L.filter(i => !SEAT_SNAP[i.k] && i.k !== 'walls').forEach(i => { const b = seatRBox(i.x, i.y, i.w, i.h, i.ang); bx[0] = Math.min(bx[0], b[0]); bx[1] = Math.min(bx[1], b[1]); bx[2] = Math.max(bx[2], b[2]); bx[3] = Math.max(bx[3], b[3]); });
+    L.push({id:'i' + Math.random().toString(36).slice(2, 8), k:'walls', x:Math.floor(bx[0] - 2), y:Math.floor(bx[1] - 2.5), w:Math.ceil(bx[2] - bx[0] + 4), h:Math.ceil(bx[3] - bx[1] + 4.5), ang:0});
+    L.filter(i => SEAT_SNAP[i.k]).forEach(i => seatSnapWall(room, i, true)); saveSoon(); seatRender(); },
+  'seat-rsz':b => { const room = seatRoom(seatCls()); if (!room) return; const W = seatItemsMat(room).find(i => i.k === 'walls'); if (!W) return; const k = b.dataset.k;
+    W[k] = Math.max(4, W[k] + +b.dataset.d); saveSoon(); seatRender(); },
   'seat-tturn':b => { const room = seatRoom(seatCls()); if (!room) return; if (SEAT.selI) seatItemsMat(room); const t = seatSelObj(room); if (!t) return; const d = +b.dataset.d, a = ((+t.ang || 0) % 360 + 360) % 360;
     t.ang = d ? ((a + d) % 360 + 360) % 360 : Math.round(a / 90) * 90 % 360; saveSoon(); seatRender(); },
   'seat-addi':b => { const room = seatRoom(seatCls()); if (!room) return; const L = seatItemsMat(room), d = SEAT_ITEM[b.dataset.k], M = seatModel(room), [x0, y0, x1, y1] = seatTablesBox(M.tables);
@@ -29959,6 +30115,7 @@ Object.assign(ACT, {
     else if (k === 'board' || k === 'screen'){ it.x = (x0 + x1) / 2 - d.w / 2; it.y = M.box[1] - 1.2; }
     else if (k === 'door' || k === 'window'){ it.x = k === 'door' ? x1 + 1.5 : (x0 + x1) / 2 - d.w / 2; it.y = k === 'door' ? y1 - d.w : y1 + 1.5; if (k === 'door') it.ang = 90; }
     else { it.x = x1 + 1.5; it.y = y0; const hit = y => L.some(o => o.k !== 'walls' && o.k !== 'board' && o.x < it.x + it.w && o.x + o.w > it.x && o.y < y + it.h && o.y + o.h > y); while (hit(it.y) && it.y < y1 + 20) it.y += 0.5; }
+    if (k !== 'walls'){ if (SEAT_SNAP[k]) seatSnapWall(room, it, true); else { const sp = seatFreeSpot(room, it.w, it.h); if (sp) Object.assign(it, sp); } }
     L.push(it); SEAT.selI = it.id; SEAT.selT = ''; saveSoon(); seatRender(); },
   'seat-isz':b => { const room = seatRoom(seatCls()); if (!room) return; seatItemsMat(room); const it = seatSelObj(room); if (!it || SEAT.selT) return; const k = b.dataset.k;
     it[k] = Math.max(k === 'w' ? 0.5 : 0.2, Math.round((it[k] + +b.dataset.d) * 4) / 4); saveSoon(); seatRender(); },
@@ -30229,7 +30386,7 @@ async function seatPrintDialog(){
 const SEAT_PRINT_CSS = `.spp{page-break-after:always;break-after:page;font-family:Inter,Arial,sans-serif;color:#000}.spp:last-child{page-break-after:auto;break-after:auto}.spp h1{font-size:18pt;margin:0}.spp .sph{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.12in}.spp .spd{font-size:11pt}
 .spr{position:relative;width:10.2in;height:6.7in}.spp.port .spr{width:7.7in;height:9.2in}.spb{position:absolute;border:1.5pt solid #000;text-align:center;font-size:10pt;font-weight:700;padding:2pt 0;letter-spacing:.06em;text-transform:uppercase}
 .spt{position:absolute;border:1pt solid #000;border-radius:5pt}.spt i{position:absolute;top:-1pt;left:3pt;font-style:normal;font-size:8pt;font-weight:700}
-.sps{position:absolute;border:1pt solid #000;border-radius:3pt;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;font-weight:600;overflow:hidden;padding:1pt}.sps.e{border-style:dashed}
+.sps{position:absolute;border:1pt solid #000;border-radius:3pt;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.1;font-weight:600;overflow:hidden;padding:1pt;background:#fff}.sps.e{border-style:dashed}
 .sps b{display:block;white-space:nowrap;font-weight:700}.sps small{display:block;white-space:nowrap;font-size:.85em;font-weight:500}
 .spi{position:absolute;border:1pt solid #000;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;letter-spacing:.04em;text-transform:uppercase;line-height:1}.spi span{white-space:nowrap}
 .spi.k-board{border-width:2pt}.spi.k-screen{border-style:dashed}.spi.k-window{border-width:.75pt;border-style:double;border-width:2.5pt}.spi.k-walls{border-width:2.5pt;align-items:flex-start;justify-content:flex-start;padding:2pt}.spi.k-walls span{opacity:.5}.spi.k-label{border-style:dotted}.spi.k-outlet{font-size:6pt}.spi.k-door{border-width:1.5pt;background:#fff}
@@ -30243,13 +30400,14 @@ function seatPrintPage(ro, c, ch, o){
   M.items.forEach(it => { const d = SEAT_ITEM[it.k] || SEAT_ITEM.label, a = (+it.ang || 0) + (o.flip ? 180 : 0), tot = ((a % 360) + 360) % 360, up = tot > 90 && tot <= 270 ? 180 : 0, cx = it.x + it.w / 2, cy = it.y + it.h / 2;
     const L = X(cx, 0) - it.w * U / 2, T = Y(cy, 0) - it.h * U / 2, f = Math.max(6, Math.min(10, Math.min(it.w, it.h) * U * 72 * 0.5));
     h += `<div class="spi k-${esc(it.k)}" style="left:${L}in;top:${T}in;width:${it.w * U}in;height:${it.h * U}in${a % 360 ? `;transform:rotate(${a}deg)` : ''}"><span style="font-size:${f}pt${up ? ';transform:rotate(180deg)' : ''}">${esc(it.label || d.l)}</span></div>`; });
-  M.tables.forEach(t => { const [w, hh] = seatTW(t), p = U * 0.08, a = seatAng(t); h += `<div class="spt" style="left:${X(t.x, w) - p}in;top:${Y(t.y, hh) - p}in;width:${w * U + 2 * p}in;height:${hh * U + 2 * p}in${a ? `;transform:rotate(${a}deg)` : ''}">${t.n > 1 ? `<i${a ? ` style="transform:rotate(${-a}deg)"` : ''}>${M.tno[t.id]}</i>` : ''}</div>`; });
-  const style = o.names || seatNameStyle(), dup = seatDupFirst(ro), room72 = U * 0.88 * 72 - 4;
-  M.seats.forEach(s => { const n = ch.seats[s.k] || '', [a1, a2] = seatNameParts(n, style, dup), len = Math.max(a1.length, a2.length * 0.85, 1);
-    // names never break mid-word: a long one gets a smaller size to fit the seat's width
-    const f = Math.max(5.5, Math.min(pt * (s.ang % 90 ? 0.9 : 1), room72 / (len * 0.58)));
-    h += `<div class="sps${n ? '' : ' e'}" style="left:${X(s.x, 1) + U * 0.06}in;top:${Y(s.y, 1) + U * 0.06}in;width:${U * 0.88}in;height:${U * 0.88}in;font-size:${f}pt${s.ang ? `;transform:rotate(${s.ang}deg)` : ''}"><span${s.ang ? ` style="transform:rotate(${-s.ang}deg)"` : ''}><b>${esc(a1)}</b>${a2 ? `<small>${esc(a2)}</small>` : ''}</span></div>`; });
-  const list = o.list ? Object.entries(ch.seats).filter(([k]) => M.idx.has(k)).map(([k, n]) => { const s = M.seats[M.idx.get(k)]; return [n, s.size > 1 ? `Table ${s.tn}` : `Desk ${s.tn}`]; }).sort((a, b) => a[0].localeCompare(b[0])) : [];
+  M.tables.forEach(t => { const [w, hh] = seatTW(t), p = U * 0.08, a = seatAng(t); h += `<div class="spt" style="left:${X(t.x, w) - p}in;top:${Y(t.y, hh) - p}in;width:${w * U + 2 * p}in;height:${hh * U + 2 * p}in${t.shape === 'round' ? ';border-radius:50%' : ''}${a ? `;transform:rotate(${a}deg)` : ''}">${t.n > 1 || t.label ? `<i${a ? ` style="transform:rotate(${-a}deg)"` : ''}>${esc(t.label || String(M.tno[t.id]))}</i>` : ''}</div>`; });
+  const style = o.names || seatNameStyle(), dup = seatDupFirst(ro);
+  // the same upright name cards as on screen, measured in points: long names grow into free floor, never break mid-word
+  const CARD = seatCards(M, {ux:U * 72, uy:U * 72, square:true, X:x => X(x, 0) * 72, Y:y => Y(y, 0) * 72}, ch.seats || {}, style, dup, pt, 'Inter, Arial, sans-serif');
+  M.seats.forEach(s => { const n = ch.seats[s.k] || '', [a1, a2] = seatNameParts(n, style, dup), C = CARD[s.k];
+    const f = Math.max(5.5, Math.min(pt, pt * (C.w - 5) / C.nw, (C.h - 3) / (a2 ? 2.15 : 1.15)));
+    h += `<div class="sps${n ? '' : ' e'}" style="left:${C.l / 72}in;top:${C.t / 72}in;width:${C.w / 72}in;height:${C.h / 72}in;font-size:${f.toFixed(2)}pt"><span><b>${esc(a1)}</b>${a2 ? `<small>${esc(a2)}</small>` : ''}</span></div>`; });
+  const list = o.list ? Object.entries(ch.seats).filter(([k]) => M.idx.has(k)).map(([k, n]) => { const s = M.seats[M.idx.get(k)]; const tl = (M.tables.find(t => t.id === s.t) || {}).label; return [n, tl || (s.size > 1 ? `Table ${s.tn}` : `Desk ${s.tn}`)]; }).sort((a, b) => a[0].localeCompare(b[0])) : [];
   return `<section class="spp${o.port ? ' port' : ''}"><div class="sph"><h1>${esc(ro.name)} seating chart</h1><span class="spd">${esc(ch.label ? ch.label + ' · ' : '')}${esc(seatFmt(ch.at))}</span></div><div class="spr">${h}</div></section>`
     + (list.length ? `<section class="spp"><div class="sph"><h1>${esc(ro.name)}: where each student sits</h1><span class="spd">${esc(seatFmt(ch.at))}</span></div><div class="spl">${list.map(([n, t]) => `<div><span>${esc(n)}</span><b>${t}</b></div>`).join('')}</div></section>` : '');
 }
@@ -31844,6 +32002,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Draw your real classroom', x:'Seating charts → Edit room: add walls and set the room’s width and depth in feet over a 2 ft floor grid. Doors, windows and the board snap onto the walls. Tables can be round, get a name and a color, and chairs show which way students face. Add a safety shower, eyewash, fume hood, extinguisher, cart, bins, rug, pillar and more, each in its own color.'},
   {d:'2026-12-08', t:'Quieter screens', x:'Question-type tags are gray, so only difficulty has color. In the question editor, the unit’s other topics sit behind a More topics button once a topic is chosen or suggested. In Plans, rows that are empty all week have lighter labels, and an empty box shows a + when you point at it.'},
   {d:'2026-12-08', t:'Tidier Home', x:'On Home, copies of one test for different periods share one row under Waiting to be graded, with a Grade button for each period. A backup reminder shows once, at the top.'},
   {d:'2026-12-08', t:'A calmer study hub', x:'On the study hub, open topics sit in a grid you can take in at a glance, with each one’s progress bar. Blue now marks only the button to press, like Start, and the open tab in the top bar is plain gray.'},
