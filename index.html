@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-DEmNc0mWsKzjGYY5PmBtADmFqE6wN9Z35MhCisuv5vE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-XG+w9M2WvBx9REJrfKiVZ/8+EcEElBe4DaWmU3k9A+c=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -4005,6 +4005,20 @@ button.gm-mode:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,
 button.gm-mode:active{transform:scale(.99)}
 button.gm-mode:focus-visible{outline:2px solid #64d2ff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){button.gm-mode{transition:none}}
+/* Laptop screens (a MacBook's Chrome window is about 650 px tall): every kind of game and the Video lab show without scrolling */
+.gm-ds{display:none}
+@media (min-width:900px) and (max-height:860px){
+.gm-hero{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);padding:30px 30px 30px 36px;gap:24px}
+.gm-hero h2{font-size:clamp(28px,2.8vw,38px)}
+.gm-lede{font-size:15px;margin-top:10px}
+.gm-hero-pick{margin-top:16px}
+.gm-hero .btn{min-height:38px;padding:7px 16px;font-size:14px}
+.gm-modes{grid-template-columns:1fr 1fr;gap:8px}
+.gm-mode{padding:10px 12px;border-radius:14px;column-gap:12px}
+.gm-mode .gm-mode-ic{width:34px;height:34px;border-radius:10px}
+.gm-mode{grid-template-columns:34px minmax(0,1fr)}
+.gm-dl{display:none}.gm-ds{display:inline}
+}
 </style>
 <style id="snappy">
 /* Snappy on Chromebooks: frosted glass behind dialogs and on scrolling bars is redrawn every frame,
@@ -22098,7 +22112,7 @@ function gmHomeHTML(){
       <div class="gm-hero-tx"><h2>Turn your question bank into a game day.</h2><p class="gm-lede">Build a board once and play it three ways on the projector with fresh numbers every time, run a Newton’s Relay for groups at whiteboards, race buses with students on their computers, or send a game to Kahoot, Blooket or Gimkit.</p>
         <p class="gm-hero-pick">Pick a kind of game to start.</p>
         <div class="gm-hero-btns"><button class="btn" data-act="gm-from-test" title="A category board with a category for each unit on the test you’re building">Make one from the current test</button><button class="btn" data-act="video-lab" title="Open a video and click the object frame by frame to get position, velocity and acceleration">Video lab</button></div></div>
-      <div class="gm-modes">${gmKinds().map(m => `<button class="gm-mode" data-act="${m.act}"${m.mode ? ` data-mode="${m.mode}"` : ''}>${m.ic}<b>${esc(m.n)}</b><span>${esc(m.d)}</span></button>`).join('')}</div>
+      <div class="gm-modes">${gmKinds().map(m => `<button class="gm-mode" data-act="${m.act}"${m.mode ? ` data-mode="${m.mode}"` : ''}>${m.ic}<b>${esc(m.n)}</b><span><span class="gm-dl">${esc(m.d)}</span><span class="gm-ds">${esc(m.s || m.d)}</span></span></button>`).join('')}</div>
     </section>
   </div>`;
 }

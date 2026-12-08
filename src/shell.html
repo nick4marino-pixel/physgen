@@ -4004,6 +4004,20 @@ button.gm-mode:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,
 button.gm-mode:active{transform:scale(.99)}
 button.gm-mode:focus-visible{outline:2px solid #64d2ff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){button.gm-mode{transition:none}}
+/* Laptop screens (a MacBook's Chrome window is about 650 px tall): every kind of game and the Video lab show without scrolling */
+.gm-ds{display:none}
+@media (min-width:900px) and (max-height:860px){
+.gm-hero{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);padding:30px 30px 30px 36px;gap:24px}
+.gm-hero h2{font-size:clamp(28px,2.8vw,38px)}
+.gm-lede{font-size:15px;margin-top:10px}
+.gm-hero-pick{margin-top:16px}
+.gm-hero .btn{min-height:38px;padding:7px 16px;font-size:14px}
+.gm-modes{grid-template-columns:1fr 1fr;gap:8px}
+.gm-mode{padding:10px 12px;border-radius:14px;column-gap:12px}
+.gm-mode .gm-mode-ic{width:34px;height:34px;border-radius:10px}
+.gm-mode{grid-template-columns:34px minmax(0,1fr)}
+.gm-dl{display:none}.gm-ds{display:inline}
+}
 </style>
 <style id="snappy">
 /* Snappy on Chromebooks: frosted glass behind dialogs and on scrolling bars is redrawn every frame,

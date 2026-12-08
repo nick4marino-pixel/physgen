@@ -126,7 +126,7 @@ function gmHomeHTML(){
       <div class="gm-hero-tx"><h2>Turn your question bank into a game day.</h2><p class="gm-lede">Build a board once and play it three ways on the projector with fresh numbers every time, run a Newton’s Relay for groups at whiteboards, race buses with students on their computers, or send a game to Kahoot, Blooket or Gimkit.</p>
         <p class="gm-hero-pick">Pick a kind of game to start.</p>
         <div class="gm-hero-btns"><button class="btn" data-act="gm-from-test" title="A category board with a category for each unit on the test you’re building">Make one from the current test</button><button class="btn" data-act="video-lab" title="Open a video and click the object frame by frame to get position, velocity and acceleration">Video lab</button></div></div>
-      <div class="gm-modes">${gmKinds().map(m => `<button class="gm-mode" data-act="${m.act}"${m.mode ? ` data-mode="${m.mode}"` : ''}>${m.ic}<b>${esc(m.n)}</b><span>${esc(m.d)}</span></button>`).join('')}</div>
+      <div class="gm-modes">${gmKinds().map(m => `<button class="gm-mode" data-act="${m.act}"${m.mode ? ` data-mode="${m.mode}"` : ''}>${m.ic}<b>${esc(m.n)}</b><span><span class="gm-dl">${esc(m.d)}</span><span class="gm-ds">${esc(m.s || m.d)}</span></span></button>`).join('')}</div>
     </section>
   </div>`;
 }
