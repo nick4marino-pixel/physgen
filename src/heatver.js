@@ -294,7 +294,7 @@ function lvcAddHTML(Ls){
   return `<div class="lvc-add"><b>Add a question for one level</b><span class="help">It goes on this test for that level only.</span>
     <div class="lvc-add-f"><select class="inp" data-lvc-add="k" aria-label="Level">${Ls.map(L => `<option value="${L.key}"${A.k === L.key ? ' selected' : ''}>${esc(L.name)} only</option>`).join('')}</select>
     <select class="inp" data-lvc-add="t" aria-label="Unit">${units.map(u => `<option${u === A.t ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select>
-    <select class="inp" data-lvc-add="id" aria-label="Question"><option value="">Choose a question…</option>${qs.map(q => `<option value="${esc(q.id)}">${esc(q.title || 'Untitled')}${heatOf(q) ? ' · ' + LEVEL_LABEL[heatOf(q)] : ''}${qTest(q) ? ' · tests only' : ''}</option>`).join('')}</select>
+    <select class="inp" data-lvc-add="id" aria-label="Question"><option value="" hidden>Choose a question…</option>${qs.map(q => `<option value="${esc(q.id)}">${esc(q.title || 'Untitled')}${heatOf(q) ? ' · ' + LEVEL_LABEL[heatOf(q)] : ''}${qTest(q) ? ' · tests only' : ''}</option>`).join('')}</select>
     <button class="btn sm primary" data-lvc="add">Add</button></div></div>`;
 }
 // ---- Grid view: every question and level on one screen; click a cell to edit it in the side panel ----

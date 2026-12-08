@@ -168,8 +168,8 @@ function plStyle(){
 .pl-tag{display:inline-flex;align-items:center;gap:2px;background:var(--soft,#eef1f6);border:0;border-radius:999px;padding:2px 3px 2px 10px;font:600 12px/1.4 Inter,system-ui,sans-serif}
 .pl-tag-x{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:var(--muted);border-radius:999px}.pl-tag-x:hover{background:rgba(118,118,128,.2);color:inherit}
 .pl-tag-add,.pl-tag-new{min-height:24px;font:12px/1.3 Inter,system-ui,sans-serif;border:1px dashed var(--line,#c9cfd9);border-radius:999px;padding:2px 8px;background:transparent;color:var(--muted);max-width:100%;width:auto;cursor:pointer}.pl-tag-new{cursor:text;border-style:solid;color:inherit}
-.pl-grid .pl-tag-add{opacity:.75;width:96px}.pl-grid>div:hover .pl-tag-add,.pl-grid .pl-tag-add:focus{opacity:1}
-select.pl-ta{cursor:pointer;appearance:auto;padding:7px 8px;font-weight:600}select.pl-ta:has(option[value=""]:checked){color:#8a93a3;font-weight:400}
+.pl-grid .pl-tag-add{opacity:.75;width:104px}select.pl-tag-add{-webkit-appearance:none;appearance:none;padding-right:20px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%236e6e73' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center}.pl-grid>div:hover .pl-tag-add,.pl-grid .pl-tag-add:focus{opacity:1}
+select.pl-ta{cursor:pointer;-webkit-appearance:none;appearance:none;padding:7px 26px 7px 8px;font-weight:600;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5' fill='none' stroke='%236e6e73' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}select.pl-ta:has(option[value=""]:checked){color:#8a93a3;font-weight:400}
 .pl-ta.rt-ed{min-height:36px;line-height:1.45}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}
 .pl-tooled .pl-ta.rt-ed{padding-right:38px}
 .pl-clip:not(:focus){max-height:calc(1.45em * 6 + 16px);-webkit-mask-image:linear-gradient(#000 60%,transparent);mask-image:linear-gradient(#000 60%,transparent);cursor:text}
@@ -425,7 +425,7 @@ function plTagsHTML(s, v, opts, grid, label){
   const have = plTopicList(v), left = opts.filter(t => !have.some(h => topicKey(h) === topicKey(t)));
   return `<div class="pl-tags" data-day="${s}"${grid ? ` data-grid="1"` : ''}>${grid ? '' : `<input type="hidden" class="dp-f" data-f="topic" value="${esc(have.join('\n'))}">`}
     ${have.map((t, i) => `<span class="pl-tag"><span>${esc(t)}</span><button type="button" class="pl-tag-x" data-i="${i}" title="Take off ${esc(t)}" aria-label="Take off ${esc(t)}">×</button></span>`).join('')}
-    <select class="pl-tag-add" aria-label="Add a topic${label ? ', ' + esc(label) : ''}"><option value="">${have.length ? '+ Topic' : 'Pick topics'}</option>${left.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}<option value="${PL_UNIT_NEW}">Type a new topic…</option><option value="__edit__">Edit topic list…</option></select></div>`;
+    <select class="pl-tag-add" aria-label="Add a topic${label ? ', ' + esc(label) : ''}"><option value="" hidden>${have.length ? '+ Topic' : 'Pick topics'}</option>${left.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('')}<option value="${PL_UNIT_NEW}">Type a new topic…</option><option value="__edit__">Edit topic list…</option></select></div>`;
 }
 // the unit a tag box's topics come from: the daily plan's Unit dropdown while it is open, else the day's unit
 function plTagsUnit(box){ const us = box.dataset.grid ? null : (box.closest('.mback, dialog, form') || document).querySelector('select.pl-usel[data-f="unit"]'), s = box.dataset.day;

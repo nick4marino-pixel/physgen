@@ -630,8 +630,8 @@ function seatSelHTML(c, ro, room, ch){
     <p class="help m-0 mt-1 mb-2">A nickname or corrected spelling for this class’s charts. The class list stays the same.</p>
     <p class="help m-0">${mine.length ? 'Partners before: ' + mine.slice(0, 10).map(([x, k]) => `${esc(real(x))}${k > 1 ? ' ×' + k : ''}`).join(', ') : 'No partners on past charts.'}</p>
     <div class="flex gap-1 flex-wrap mt-2"><button class="btn sm" data-act="seat-lock" aria-pressed="${locked}">${ico('lock', 14)} ${locked ? 'Unlock seat' : 'Lock in this seat'}</button><button class="btn sm" data-act="seat-front" aria-pressed="${front}">${front ? 'Not a front seat' : 'Needs a front seat'}</button></div>
-    <div class="grid gap-1 mt-2"><select class="inp" id="seat-apart-w" aria-label="Keep apart from"><option value="">Keep apart from…</option>${others.map(x => `<option value="${esc(x)}">${esc(seatShow(c, x))}</option>`).join('')}</select>
-    <select class="inp" id="seat-tog-w" aria-label="Seat together with"><option value="">Seat together with…</option>${others.map(x => `<option value="${esc(x)}">${esc(seatShow(c, x))}</option>`).join('')}</select></div>
+    <div class="grid gap-1 mt-2"><select class="inp" id="seat-apart-w" aria-label="Keep apart from"><option value="" hidden>Keep apart from…</option>${others.map(x => `<option value="${esc(x)}">${esc(seatShow(c, x))}</option>`).join('')}</select>
+    <select class="inp" id="seat-tog-w" aria-label="Seat together with"><option value="" hidden>Seat together with…</option>${others.map(x => `<option value="${esc(x)}">${esc(seatShow(c, x))}</option>`).join('')}</select></div>
     <button class="btn sm mt-2" data-act="seat-skipme">Not seated for now</button></div>`;
 }
 // Keep-apart or sit-together groups: each group is a card of names with its own add list
@@ -645,7 +645,7 @@ const seatWho = (L, c) => L.length ? esc(L.map(n => seatShow(c, n).split(/\s+/)[
 function seatGroupRow(c, g, all, nT, base){
   const k = g.k, big = k === 'apart' && nT && g.names.length > nT, fit = k === 'together' && base && g.names.length > Math.max(...seatModel(base).tables.map(t => t.n | 0));
   const body = `<div class="seat-chips">${g.names.map((n, i) => `<span class="seat-tag">${esc(seatShow(c, n))}<button data-act="seat-grm" data-g="${esc(g.id)}" data-i="${i}" aria-label="Remove ${esc(n)}">✕</button></span>`).join('')}</div>
-      <select class="inp seat-gadd" data-g="${esc(g.id)}" aria-label="Add a student to this group"><option value="">Add a student…</option>${all.filter(n => !g.names.some(x => seatNorm(x) === seatNorm(n))).map(n => `<option value="${esc(n)}">${esc(seatShow(c, n))}</option>`).join('')}</select>
+      <select class="inp seat-gadd" data-g="${esc(g.id)}" aria-label="Add a student to this group"><option value="" hidden>Add a student…</option>${all.filter(n => !g.names.some(x => seatNorm(x) === seatNorm(n))).map(n => `<option value="${esc(n)}">${esc(seatShow(c, n))}</option>`).join('')}</select>
       ${k === 'apart' ? `<label class="tog mt-1"><input type="checkbox" class="seat-gnear" data-g="${esc(g.id)}"${g.near !== false ? ' checked' : ''}><span>Not at tables next to each other either</span></label>` : ''}
       ${big ? `<p class="seat-warn m-0 mt-1">The room has ${nT} tables, so some of these ${g.names.length} must share one.</p>` : fit ? `<p class="seat-warn m-0 mt-1">No table seats ${g.names.length}, so they sit at tables next to each other.</p>` : ''}
       <div class="flex mt-2"><button class="btn sm danger ml-auto" data-act="seat-gdel" data-g="${esc(g.id)}">Delete rule</button></div>`;
@@ -654,7 +654,7 @@ function seatGroupRow(c, g, all, nT, base){
 function seatListRow(c, k, all){
   const L = c.rules[k], title = k === 'front' ? 'Near the board' : 'Not seated for now';
   const body = `${k === 'front' ? '<p class="help m-0">Vision, hearing, focus or a plan that calls for it.</p>' : '<p class="help m-0">Out for a while. They stay on the class list.</p>'}<div class="seat-chips">${L.map((n, i) => `<span class="seat-tag">${esc(seatShow(c, n))}<button data-act="seat-rmn" data-k="${k}" data-i="${i}" aria-label="Remove ${esc(n)}">✕</button></span>`).join('')}</div>
-    <select class="inp seat-addn" data-k="${k}" aria-label="${esc(title)}: add a student"><option value="">Add a student…</option>${all.filter(n => !L.some(x => seatNorm(x) === seatNorm(n))).map(n => `<option value="${esc(n)}">${esc(seatShow(c, n))}</option>`).join('')}</select>
+    <select class="inp seat-addn" data-k="${k}" aria-label="${esc(title)}: add a student"><option value="" hidden>Add a student…</option>${all.filter(n => !L.some(x => seatNorm(x) === seatNorm(n))).map(n => `<option value="${esc(n)}">${esc(seatShow(c, n))}</option>`).join('')}</select>
     ${L.length ? `<div class="flex mt-2"><button class="btn sm danger ml-auto" data-act="seat-rclear" data-k="${k}">Clear</button></div>` : ''}`;
   return seatRuleRow(k, k === 'front' ? '▲' : '–', title, seatWho(L, c), body);
 }
