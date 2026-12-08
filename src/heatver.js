@@ -754,8 +754,11 @@ async function perBuildDialog(opts){
   // Home's button is for the unit picked on Home: when the open test is another unit's (or the untouched sample), start that unit's test from a blueprint
   const hu = opts.testOnly && typeof teachUnit === 'function' ? teachUnit() : '', onTest = new Set((S.config.selected || []).map(id => (S.bank.find(q => q.id === id) || {}).topic || 'General'));
   if (!(S.config.selected || []).length || (opts.testOnly && (S.config.docType || 'test') !== 'test') || (hu && (untouchedSample() || !onTest.has(hu)))){ bpDialog({then:'per-build', unit:hu}); return; }
-  const c = S.config, skip = perSkipSet(c), o = perPrintOpts(), mode = c.perMode || 'scen', lv = perLv(c);
-  const nv = P => verCount(Object.assign({}, c, {period:P.p}));
+  // A test not built for periods yet starts from the teacher's last choices (S.meta.perLast): most teachers give the same number of
+  // versions and the same kind of period copies every time, so they shouldn't have to set five periods again on each new test.
+  const pbLast = isObj(S.meta.perLast) ? S.meta.perLast : {}, fresh = !S.config.perMode, lastV = isObj(pbLast.v) ? pbLast.v : {};
+  const c = S.config, mode = c.perMode || (fresh && /^(scen|tweak|nums)$/.test(pbLast.mode || '') ? pbLast.mode : '') || 'scen', skip = perSkipSet(c), o = perPrintOpts(), lv = perLv(c);
+  const nv = P => fresh && +lastV[P.p] >= 1 && +lastV[P.p] <= 6 ? +lastV[P.p] : verCount(Object.assign({}, c, {period:P.p}));
   let last = '';
   const rows = Ps.map(P => { const head = P.k !== last ? `<div class="pb-k">${esc(COURSES[P.k].name)}</div>` : ''; last = P.k;
     return `${head}<div class="pb-row"><label class="tog"><input type="checkbox" class="pb-on" data-p="${esc(P.p)}"${skip.has(P.p) ? '' : ' checked'}><span>${esc(P.p)}</span></label>
@@ -789,6 +792,7 @@ async function perBuildDialog(opts){
   c.perSkip = r.on.filter(([, on]) => !on).map(([p]) => p); if (!c.perSkip.length) delete c.perSkip;
   if (!c.period || c.perHome !== undefined || c.perSkipLv === undefined) c.perSkipLv = lv; // the ticks count for this level
   c.perVer = Object.fromEntries(r.v.filter(([, n]) => n !== +c.versions)); c.perPrint = r.o; S.ui.perLoose = r.loose; S.ui.duplex = r.duplex;
+  S.meta.perLast = {mode:r.mode, v:Object.assign({}, lastV, Object.fromEntries(r.v))}; // the next new test starts from these
   let res = {done:0, short:0};
   if (r.mode === 'nums') res = perAuto('nums');
   else if (r.mode === 'tweak') res = r.keep ? (c.perMode = 'tweak', {done:0, short:0}) : perAuto('tweak');
