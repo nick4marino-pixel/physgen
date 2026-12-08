@@ -221,6 +221,8 @@
 .bd-big{font-size:18px!important;padding:10px 22px!important}
 .board kbd{font:600 11px Inter,system-ui,sans-serif;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-left:6px;opacity:.7}
 body.board-on{overflow:hidden}
+/* the page behind the board isn't drawn or laid out, so going full screen only redraws the board (it was 3 full-page style passes) */
+body.board-on>header,body.board-on>main{content-visibility:hidden}
 @media (max-width:600px){.paper.bd-paper{font-size:calc(19px * var(--bds,1))}.bd-stage{padding:14px}}
 body.board-on #toast-root{bottom:84px}
 .bd-dd-r .bd-pop{left:auto;right:0;min-width:150px}

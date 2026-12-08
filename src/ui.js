@@ -277,7 +277,10 @@ function regen(){ heatApply(); S.gen = generateAll(S.bank, effectiveCfg()); S.di
 
 /* ---------- Workspace switching ---------- */
 // On a narrow screen the workspace tabs scroll sideways: fade the edge that has more tabs, and keep the open one in view
-function navFade(){ const n = $('#ws-nav'); if (!n) return; const over = n.scrollWidth > n.clientWidth + 2; n.classList.toggle('fade-r', over && n.scrollLeft + n.clientWidth < n.scrollWidth - 2); n.classList.toggle('fade-l', over && n.scrollLeft > 2); }
+// While a board problem covers the page, the page behind it is hidden (content-visibility in shell.html) and skips its resize work,
+// so going full screen only lays out the board. boardClose() sends one resize so the page catches up.
+const behindBoard = () => document.body.classList.contains('board-on');
+function navFade(){ const n = $('#ws-nav'); if (!n || behindBoard()) return; const over = n.scrollWidth > n.clientWidth + 2; n.classList.toggle('fade-r', over && n.scrollLeft + n.clientWidth < n.scrollWidth - 2); n.classList.toggle('fade-l', over && n.scrollLeft > 2); }
 function navShow(ws){ const n = $('#ws-nav'), b = $('#ws-btn-' + ws); if (!n || !b) return;
   if (!n.dataset.fade){ n.dataset.fade = 1; n.addEventListener('scroll', navFade, {passive:true}); addEventListener('resize', navFade); }
   if (n.scrollWidth > n.clientWidth + 2){ const nr = n.getBoundingClientRect(), br = b.getBoundingClientRect(); if (br.left < nr.left + 24) n.scrollLeft -= nr.left + 24 - br.left; else if (br.right > nr.right - 24) n.scrollLeft += br.right - (nr.right - 24); }
@@ -1888,7 +1891,7 @@ $('#img-file').addEventListener('change', async e => {
     q.image = Object.assign({caption:'', size:'medium'}, q.image, {mode:'upload', src:url}); if (toPv) pvRefresh(); else afterBankChange(true); toast(toPv ? 'Image attached. Save to keep it.' : 'Image attached', 'success');
   } catch { toast('Could not read that image', 'error'); }
 });
-window.addEventListener('resize', () => { if (S.ui.ws === 'gen') fitPaper(); });
+window.addEventListener('resize', () => { if (S.ui.ws === 'gen' && !behindBoard()) fitPaper(); });
 
 /* ---------- bank packs ---------- */
 const usedCount = id => S.history.filter(h => (h.ids || []).includes(id)).length;
@@ -4418,7 +4421,7 @@ function setupPanes(){
       applyPanes(); save();
     });
   });
-  window.addEventListener('resize', () => applyPanes());
+  window.addEventListener('resize', () => { if (!behindBoard()) applyPanes(); });
   applyPanes();
 }
 Object.assign(ACT, {'panes-reset':() => { S.ui.panes = {}; applyPanes(); saveSoon(); toast('Panels reset to their normal sizes', 'success'); }});

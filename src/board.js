@@ -212,7 +212,7 @@ function boardOpen(){
         <div id="bd-tm" class="bd-tm" hidden></div>
         <details class="bd-dd bd-dd-r"><summary class="btn sm" title="Countdown timer">⏱ Timer <span class="caret" aria-hidden="true"></span></summary><div class="bd-pop bd-tpop">${bdTimerMenuHTML()}</div></details>
         <button class="btn sm" data-act="bd-size" data-d="-1" aria-label="Smaller text" title="Smaller text (−). Text fits the screen on its own; this nudges it.">A−</button><button class="btn sm" data-act="bd-size" data-d="1" aria-label="Larger text" title="Larger text (+)">A+</button><button class="btn sm" id="bd-fit-btn" data-act="bd-size" data-d="0" title="Back to the size that fits the screen" hidden>Fit</button>
-        <button class="btn sm" data-act="bd-full" title="Full screen (F)">${ico('expand', 15)} Full screen</button>
+        <button class="btn sm" data-act="bd-full" title="Full screen (F). If your projector goes black for a moment, skip this: the board already fills the browser window.">${ico('expand', 15)} Full screen</button>
         <button class="btn sm" data-act="bd-close" title="Close (Esc)">✕ Close</button></span>
     </div>
     <div id="bd-stage" class="bd-stage" aria-live="polite" tabindex="0" aria-label="Problem"></div>
@@ -231,7 +231,7 @@ function boardOpen(){
     </div>
     <div id="bd-live" class="sr-only" aria-live="assertive"></div></div>`;
   BD.bg = ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)); BD.bg.forEach(x => x.setAttribute('inert', ''));
-  document.body.classList.add('board-on');
+  document.body.classList.add('board-on'); BD.size = innerWidth + 'x' + innerHeight;
   if (!BD.cur && bdPool().length) bdNext(); else bdRender();
   wbPrefsLoad(); wbMount();
   if (typeof ResizeObserver !== 'undefined'){ BD.ro = new ResizeObserver(es => { const r = es[0] && es[0].contentRect, k = r ? Math.round(r.width) + 'x' + Math.round(r.height) : ''; if (k === BD.roKey) return; BD.roKey = k; cancelAnimationFrame(BD.fitR); BD.fitR = requestAnimationFrame(bdFit); }); BD.ro.observe($('#bd-stage')); }
@@ -241,6 +241,7 @@ function boardClose(){
   if (!BD.open) return; BD.open = false; bdTimerStop(true); if (BD.ro){ BD.ro.disconnect(); BD.ro = null; BD.roKey = ''; }
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   $('#board-root').innerHTML = ''; BD.bg.forEach(x => x.removeAttribute('inert')); document.body.classList.remove('board-on');
+  if (BD.size !== innerWidth + 'x' + innerHeight) dispatchEvent(new Event('resize')); // the page behind skipped resizes while the board was up
   if (BD.prevFocus && BD.prevFocus.focus) BD.prevFocus.focus();
 }
 document.addEventListener('change', e => {
