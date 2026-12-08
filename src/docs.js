@@ -69,6 +69,18 @@ function docPick(pool, topics, n, mix){
   } else out = take(pool, n, picked);
   return out;
 }
+// Pick with a heat mix ({mild:2, medium:2, spicy:1}): each heat's count from its own questions, mildest first, then the rest of any heat.
+// A heat the units run short of is filled from the other heats; short lists [heat, got, wanted].
+function docPickHeat(pool, topics, n, mix, heat){
+  const want = LEVELS.filter(h => heat && heat[h] > 0);
+  if (!want.length) return {out:docPick(pool, topics, n, mix), short:[]};
+  const used = new Set(), short = []; let out = [];
+  want.forEach(h => { const k = Math.min(heat[h], n - out.length); if (k <= 0) return;
+    const got = docPick(pool.filter(q => !used.has(q.id) && heatOf(q) === h), topics, k, mix);
+    got.forEach(q => used.add(q.id)); out = out.concat(got); if (got.length < heat[h]) short.push([h, got.length, heat[h]]); });
+  if (out.length < n) out = out.concat(docPick(pool.filter(q => !used.has(q.id)), topics, n - out.length, mix));
+  return {out, short};
+}
 async function docNewDialog(type, units){
   const pool0 = S.bank.filter(q => !q.retired && (type === 'test' || qPrac(q)));
   const topics = unitsOf(pool0);
@@ -78,9 +90,11 @@ async function docNewDialog(type, units){
   const pre = new Set(units && units.length ? units : teachUnit() ? [teachUnit()] : []);
   const defV = isHw ? 1 : Math.max(1, Math.min(6, +M.versions || 2)), defMix = M.mix || 'balanced', defLv = (isHw ? courseFor(units) : homeCourse() || (hasOwn(M, 'level') ? M.level : courseFor(units))) || ''; // a test remembers the teacher's last level
   const prefix = isHw ? 'Homework: ' : 'Unit test: ';
+  const heatM = !isHw && isObj(M.heat) ? M.heat : {}; // a test remembers the teacher's last heat mix (like 2 mild, 2 medium, 1 spicy)
   const r = await modal({title:isHw ? 'New homework set' : 'New test', wide:true,
     body:`<div class="grid gap-3 dn">
       <div class="grid sm:grid-cols-[1fr_110px] gap-2">${F('Title', `<input class="inp" id="dn-title" value="${prefix}" autocomplete="off">`)}${F('Problems', `<input class="inp" type="number" id="dn-n" min="1" max="60" value="${isHw ? 10 : (+M.n || 20)}">`)}</div>
+      ${isHw ? '' : `<div class="fld"><span class="fld-l" id="dn-hl">Heat mix</span><div class="dn-heat" role="group" aria-labelledby="dn-hl">${LEVELS.map(h => `<label class="dn-hb"><span class="dn-hd dn-hd-${h}" aria-hidden="true"></span>${LEVEL_LABEL[h]}<input class="inp dn-h" type="number" min="0" max="60" data-h="${h}" value="${heatM[h] || ''}" placeholder="any" aria-label="${LEVEL_LABEL[h]} problems"></label>`).join('')}<span class="help" id="dn-hn"></span></div></div>`}
       ${isHw ? courseSelHTML('dn-lv', defLv) : `<div class="grid sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end"><div class="fld"><span class="fld-l" id="dn-vl">Versions</span><div class="seg" role="group" aria-labelledby="dn-vl" id="dn-v">${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === defV}" title="${n === 1 ? 'One version' : n + ' versions, each with its own numbers and question order'}">${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]}</button>`).join('')}</div></div>
         ${F('Class level', `<select class="inp" id="dn-lv" style="min-width:150px">${[['', 'All levels']].concat(COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k])).map(([k, l]) => `<option value="${k}"${k === defLv ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>`}
       <fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" data-allnone=".dn-t" data-allnone-ev="1">All / none</button></legend><div class="dn-units">${topics.map(t => `<div class="lsn-u"><label class="tog dn-u" title="${esc(chap(t))}"><input type="checkbox" class="dn-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span><span class="dn-un">${esc(t)}</span> <span class="help">${cnt(t)}</span>${chap(t) ? `<span class="dn-ch">${esc(chap(t))}</span>` : ''}</span></label>${lessonPickHTML(t, pool0, 'dn-t')}</div>`).join('')}</div></fieldset>
@@ -101,6 +115,12 @@ async function docNewDialog(type, units){
       autoTitle();
       const segPick = (box, attr, after) => box && box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('button', box).forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (after) after(b.dataset[attr]); });
       segPick($('#dn-v', root), 'n');
+      // Heat mix: the counts set Problems; more problems than the counts can be any heat
+      const nBox = $('#dn-n', root), hBoxes = $$('.dn-h', root), hSum = () => hBoxes.reduce((a, x) => a + Math.max(0, +x.value || 0), 0);
+      const hNote = () => { const sum = hSum(), n = +nBox.value || 0, el = $('#dn-hn', root); if (!el) return;
+        el.textContent = !sum ? 'Blank means any heat.' : n > sum ? `The other ${n - sum} can be any heat.` : ''; };
+      hBoxes.forEach(x => x.addEventListener('input', () => { const sum = hSum(); if (sum > 0) nBox.value = sum; hNote(); }));
+      nBox.addEventListener('input', hNote); hNote();
       segPick($('#dn-mix', root), 'mix', k => { $('#dn-kinds', root).hidden = k !== 'custom'; $('#dn-mixd', root).textContent = (DOC_MIXES.find(m => m[0] === k) || DOC_MIXES[0])[3]; });
     },
     actions:[{label:'Cancel', value:null}, {label:isHw ? 'Make homework' : 'Make test', kind:'primary', run:root => {
@@ -108,7 +128,9 @@ async function docNewDialog(type, units){
       const o = {title:$('#dn-title', root).value.trim(), n:Math.max(1, Math.min(60, +$('#dn-n', root).value || 10)), topics:$$('.dn-t', root).filter(c => c.checked).map(c => c.value),
         mix:mixK, types:mixK === 'custom' ? $$('.dn-ty', root).filter(c => c.checked).map(c => c.value) : DOC_TYPES_ALL.map(t => t[0]),
         levels:$$('.dn-lv', root).filter(c => c.checked).map(c => c.value), ans:isHw ? $('#dn-ans', root).value : 'none', look:$('#dn-look', root).value,
-        versions:isHw ? 1 : +(($('#dn-v [aria-pressed="true"]', root) || {dataset:{n:2}}).dataset.n) || 2, level:($('#dn-lv', root) || {}).value || ''};
+        versions:isHw ? 1 : +(($('#dn-v [aria-pressed="true"]', root) || {dataset:{n:2}}).dataset.n) || 2, level:($('#dn-lv', root) || {}).value || '',
+        heat:Object.fromEntries($$('.dn-h', root).map(x => [x.dataset.h, Math.max(0, Math.min(60, Math.round(+x.value || 0)))]).filter(([, k]) => k > 0))};
+      const hs = Object.values(o.heat).reduce((a, k) => a + k, 0); if (hs > o.n) o.n = Math.min(60, hs);
       if (!o.topics.length){ toast('Pick at least one unit', 'error'); return false; }
       o.lessons = lessonPickRead(root, 'dn-t'); if (lessonPickEmpty(o.lessons, o.topics)){ toast(`Pick at least one topic in ${lessonPickEmpty(o.lessons, o.topics)}`, 'error'); return false; }
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
@@ -117,15 +139,16 @@ async function docNewDialog(type, units){
   const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && r.levels.includes(heatOf(q)) && levelHas(q.courseLevels, LV) && lessonPass(q, r.lessons));
   if (!pool.length){ toast('No questions match those choices', 'error'); return; }
   if (!await keepCurrent()) return;
-  S.meta.newDoc = Object.assign({}, M, isHw ? {} : {versions:r.versions, level:r.level, n:r.n}, {mix:r.mix});
+  S.meta.newDoc = Object.assign({}, M, isHw ? {} : {versions:r.versions, level:r.level, n:r.n, heat:r.heat}, {mix:r.mix});
   const mix = r.mix !== 'custom' ? (DOC_MIXES.find(m => m[0] === r.mix) || DOC_MIXES[0])[2] : null;
-  const picked = docPick(pool, r.topics, r.n, mix);
+  const hp = docPickHeat(pool, r.topics, r.n, mix, r.heat), picked = hp.out;
   const title = r.title.replace(/:\s*$/, '') || (isHw ? 'Homework' : 'Unit test');
   startDoc({title, docType:type, directions:isHw ? DOC_DIRECTIONS.homework : defaultConfig(S.bank, true).directions, versions:r.versions, seed:rollSeedWord(), selected:picked.map(q => q.id), assign:{}, overrides:{}, mods:[], target:'', courseLevel:r.level,
     sections:isHw ? [newSection({id:'s1', title:'', instructions:'', types:[], count:0})] : defaultConfig(S.bank, true).sections.map(s => Object.assign({}, s, {count:0, levels:{mild:0, medium:0, spicy:0}})),
     answersAtEnd:r.ans, vis:Object.assign(defaultVis(), isHw ? {totalPoints:false, version:false} : {}), header:Object.assign({}, clone(S.config.header || {}), {fields:docFields(type)})});
   if (r.look || S.config.preview.look) ACT['apply-look']({dataset:{v:r.look}});
-  toast(`${isHw ? 'Homework' : 'Test'} ready: ${picked.length} question${picked.length === 1 ? '' : 's'}${isHw ? '' : `, ${r.versions} version${r.versions === 1 ? '' : 's'}`}${picked.length < r.n ? ` (only ${picked.length} matched)` : ''}. Print it or give it from the buttons above the preview.`, 'success');
+  const hShort = hp.short.length ? ` Not enough ${hp.short.map(([h, got, want]) => `${LEVEL_LABEL[h].toLowerCase()} (${got} of ${want})`).join(' or ')} in these units, so other heats filled in.` : '';
+  toast(`${isHw ? 'Homework' : 'Test'} ready: ${picked.length} question${picked.length === 1 ? '' : 's'}${isHw ? '' : `, ${r.versions} version${r.versions === 1 ? '' : 's'}`}${picked.length < r.n ? ` (only ${picked.length} matched)` : ''}.${hShort} Print it or give it from the buttons above the preview.`, hShort ? '' : 'success');
 }
 async function docReviewDialog(){
   if (S.dirty) regen();

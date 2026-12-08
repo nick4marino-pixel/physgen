@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'Pick the heat mix for a new test', x:'Make a test → Let EZA Physics pick now has a Heat mix row. Type how many mild, medium and spicy problems you want, like 2, 2 and 1, and the test is built with exactly that mix. It remembers your mix for next time.'},
   {d:'2026-12-08', t:'Answer units fill themselves in', x:'In a calculation part, once the numbers in the formula have SI units, the Units box fills in from the formula: (v2 − v1)/t with m/s and s gives m/s², and m·a gives N. Type your own units and they stay.'},
   {d:'2026-12-08', t:'Video lab: Wave fit for springs and pendulums', x:'In the video lab, Fit has a new choice, Wave. It fits a sine wave through the dots and gives the period (the time for one full swing) with its ± on position graphs, plus the amplitude and frequency under Details. If less than one swing is marked, it says the period is only a rough guess.'},
   {d:'2026-12-08', t:'Video lab: velocity and acceleration arrows on the video', x:'In the video lab, once an object has 3 or more marks, the → Arrows button by the zoom draws its velocity (blue-green) and acceleration (pink) as arrows on the video, with their values. Along the whole path shows arrows on marks all the way along, so a thrown ball shows the same downward acceleration everywhere. One scale for the whole video, with a key in the corner.'},
