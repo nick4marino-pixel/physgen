@@ -241,7 +241,7 @@ const bxPaperDone = (v, st) => gradeItems(v).every(it => bxDone(st, it) || (adjO
 function bxOpen(mode){
   if (!S.gen.length){ toast('Set up an exam in the Test generator first', 'error'); return; }
   bxLoad(); BX.open = true; BX.mode = mode || S.ui.bxMode || 'paper'; BX.hide = !!S.ui.bxHide; BX.cur = null; BX.num = 1; BX.box = 0; BX.qi = 0;
-  BX.ro = (bxRoster(S.config.period) || {}).id || ''; BX.pick = {per:S.config.period || '', ver:''};
+  BX.ro = (bxRoster(S.config.period) || {}).id || ''; BX.pick = {per:S.config.period || '', ver:''}; BX.ask = '';
   BX.prev = document.activeElement;
   let root = $('#bx-root'); if (!root){ root = document.createElement('div'); root.id = 'bx-root'; document.body.appendChild(root); }
   ['header', 'main:not([hidden])', '#backup-banner', '#tour-nudge', '#skip-link'].flatMap(q => $$(q)).forEach(x => x.setAttribute('inert', ''));
@@ -289,7 +289,7 @@ function bxRender(){
   h += `<div class="bx-body">`;
   if (!BX.cur){
     h += BX.mode === 'paper'
-      ? `<div class="bx-start-wrap">${bxLastHTML()}<div class="bx-empty bx-start"><h3>Open a paper</h3><p class="bx-lead">Type the student’s name and press <kbd>Enter</kbd>, then pick the version they took (or press its letter).</p>
+      ? `<div class="bx-start-wrap">${bxLastHTML()}<div class="bx-empty bx-start">${BX.ask ? `<h3>Which version did ${esc(BX.ask)} take?</h3><p class="bx-lead">Click it, or press its letter. It’s saved for the class table too.</p>` : `<h3>Open a paper</h3><p class="bx-lead">Type the student’s name and press <kbd>Enter</kbd>, then pick the version they took (or press its letter).</p>`}
         <div class="bx-form">${bxPickHTML()}</div>
         <ul class="bx-how"><li><span><kbd>Enter</kbd></span>All the points for a box</li><li><span><kbd>1</kbd> <kbd>Enter</kbd></span>Type the points earned</li><li><span><kbd>${bxSh()}</kbd>+<kbd>1</kbd></span>Take off a common mistake</li><li><span><kbd>${bxSh()}</kbd>+<kbd>Enter</kbd></span>Back a box to fix it</li></ul>
         <p class="help m-0">When a paper is done, its score and the points lost in each question stay on screen while you open the next one, so you can write them on the paper.</p></div></div>`
@@ -520,7 +520,7 @@ function bxOpenPaper(){
   if (!g && per){ setPeriod(per); bxLoad(); g = BX.groups.find(x => x.cfg.period === per); }
   const row = g && g.rows.find(r => r.v.letter === ver);
   if (!row){ toast(`${per ? perTab(per) + ' has' : 'This test has'} no version ${ver}`, 'error'); return; }
-  const hit = {g, r:row};
+  const hit = {g, r:row}; BX.ask = '';
   // the period on the paper picks the class: names match its roster, and the grades are filed under it
   const gp = hit.g.cfg.period, ro = bxRoster(gp); if (gp){ BX.ro = ro ? ro.id : ''; S.ui.groster = ro ? ro.id : ''; } // a period with no class leaves Grading on Choose a class, not the last period's class
   const key = nm.toLowerCase(), info = bxNames(ro).find(n => n.name.toLowerCase() === key) || bxNames().find(n => n.name.toLowerCase() === key) || {name:nm, cls:'', sid:''};
@@ -697,7 +697,7 @@ document.addEventListener('click', e => {
   if (a === 'why') return bxWhy(i, +b.dataset.k);
 });
 // Typing the name: the student's class picks the period, and a paper already started picks the version
-document.addEventListener('input', e => { if (BX.open && e.target.id === 'bx-name') bxPickFromName(); });
+document.addEventListener('input', e => { if (BX.open && e.target.id === 'bx-name'){ if (BX.ask && e.target.value.trim().toLowerCase() !== BX.ask.toLowerCase()){ BX.ask = ''; const h = $('#bx-root .bx-start h3'); if (h) h.textContent = 'Open a paper'; } bxPickFromName(); } });
 // Go to a paper by name (By question)
 function bxFindGo(q){
   const k = String(q || '').trim().toLowerCase(); if (!k) return false;

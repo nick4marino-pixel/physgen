@@ -94,10 +94,10 @@ function gcMainHTML(ro){
   let h = `<div class="card gc-head"><div class="gc-hl"><h2>${esc(ro.name)} <span>${esc(per)} · ${esc(S.config.title || '')}</span></h2>
       <p class="help m-0">${rows.length} student${rows.length === 1 ? '' : 's'} · ${done} fully graded${scored.length ? ` · average ${fmtNum(Math.round(avg * 10) / 10)} of ${fmtNum(tot)} (${tot ? Math.round(avg / tot * 100) : 0}%)` : ''}</p></div>
     <button class="btn primary gc-go" data-act="bx-open">Grade papers box by box</button></div>
-    <p class="help gc-how"><b>1.</b> Set each student’s <b>Version</b> from the code on their paper (${esc(perSlug(per))}-C is Version C). <b>2.</b> Click a question to grade it box by box, or use Grade papers box by box to go paper by paper.</p>
+    <p class="help gc-how"><b>1.</b> Set each student’s <b>Version</b> from the code on their paper (${esc(perSlug(per))}-C is Version C). <b>2.</b> Click a student’s name to grade their paper box by box, or a question to start at that question.</p>
     <div class="card gc-wrap" tabindex="0" role="region" aria-label="Class scores"><table class="gtab gc-tab"><thead><tr><th class="gname">Student</th><th>Version</th>${items0.map(it => `<th title="${esc(it.title)}">${it.num}<div class="help" style="font-weight:500;white-space:nowrap">${fmtNum(it.points)} pt${it.points === 1 ? '' : 's'}</div></th>`).join('')}<th>Total / ${fmtNum(tot)}</th><th>%</th></tr></thead><tbody>`;
   h += rows.map(x => { const k = gcKey(x.name), v = x.hit && x.hit.v, sc = v ? studentScore(v, x.hit.st, sd) : null;
-    return `<tr class="${v ? '' : 'gc-nover'}"><td class="gname"><span class="gc-nm">${esc(x.name)}</span>${x.extra ? ' <span class="help" title="Graded in this period but not on this class list">not on the list</span>' : ''}</td>
+    return `<tr class="${v ? '' : 'gc-nover'}"><td class="gname"><button class="gc-nm" data-act="gc-name" data-name="${esc(x.name)}" title="Grade ${esc(x.name)}’s paper box by box">${esc(x.name)}</button>${x.extra ? ' <span class="help" title="Graded in this period but not on this class list">not on the list</span>' : ''}</td>
       <td><select class="inp gc-ver" data-gc-ver="${esc(k)}" data-name="${esc(x.name)}" aria-label="${esc(x.name)}’s version">${v ? '' : '<option value="" selected>Pick…</option>'}${letters.map(L => `<option value="${L}"${v && v.letter === L ? ' selected' : ''}>${L}</option>`).join('')}</select></td>
       ${gradeItems(v || S.gen[0]).map((it, j) => { const r = sc ? sc.per[j] : null, bd = v && bxDone(x.hit.st, it), rec = v && bxGet(x.hit.st, it), has = !!(rec && rec.s.some(z => z != null)) || (v && (x.hit.st.over || {})[it.num] != null) || (v && String((x.hit.st.resp || {})[it.num] ?? '').trim() !== ''), part = has && !bd;
         return `<td><button class="gc-q${r ? ' s-' + r.state : ''}${bd ? ' is-done' : part ? ' is-part' : ''}" data-act="gc-q" data-name="${esc(x.name)}" data-n="${it.num}"${v ? '' : ' disabled'} title="${v ? `Grade question ${it.num} for ${esc(x.name)}` : 'Pick the version first'}">${r && has ? fmtNum(r.pts) : v ? 'Grade' : '–'}</button></td>`; }).join('')}
@@ -131,6 +131,16 @@ document.addEventListener('change', async e => {
     S.rosters.forEach(r => { if (r !== ro && r.period === t.value) delete r.period; }); ro.period = t.value; saveSoon(); setPeriod(t.value); renderGrade(); return; }
   if (t.dataset.gcVer){ const ro = S.rosters.find(r => r.id === S.ui.groster) || null; await gcSetVer(t.dataset.name, t.value, ro); return; }
 });
+// A student's name: open their paper in the box grader at the first question not finished, or ask which version they took
+function gcOpenName(name){
+  const ro = S.rosters.find(r => r.id === S.ui.groster) || null, hit = gcFind(name);
+  if (hit){ const L = gradeItems(hit.v), it = L.find(q => !bxDone(hit.st, q) && (hit.st.over || {})[q.num] == null) || L[0]; return gcGradeAt(name, it ? it.num : 1, ro); }
+  bxOpen('paper'); if (!BX.open) return;
+  BX.pick.per = gcPerOf(ro) || S.config.period || ''; BX.pick.ver = ''; BX.ask = name;
+  bxRender(); const n = $('#bx-name'); if (n){ n.value = name; bxPickFromName(); }
+  const v = $('#bx-root [data-bx="ver"]'); if (v) v.focus();
+}
+ACT['gc-name'] = b => gcOpenName(b.dataset.name);
 ACT['gc-q'] = b => gcGradeAt(b.dataset.name, +b.dataset.n, S.rosters.find(r => r.id === S.ui.groster) || null);
 ACT['gc-old'] = () => { S.ui.gcOld = true; saveSoon(); renderGrade(); };
 ACT['gc-new'] = () => { S.ui.gcOld = false; saveSoon(); renderGrade(); };
