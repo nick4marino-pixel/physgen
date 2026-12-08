@@ -125,9 +125,9 @@ async function nyBack(){
   delete N.ss; saveSoon(); await nyPush(W); toast('The student site is back the way it was', 'success');
 }
 async function nyPush(W){
-  if (typeof ssPush !== 'function' || !Object.values(W.c || {}).some(C => C && C.sent)) { toast('Saved', 'success'); return; }
-  toast('Saving to your sheet…'); const n = await ssPush(W); saveSoon();
-  toast(n < 0 ? 'Saved here, but your sheet didn’t take it. Open Student site and press Save to try again.' : 'Saved. Students see the change the next time they open the link.', n < 0 ? 'error' : 'success');
+  if (typeof ssPush !== 'function' || !ssOut(W)) { toast('Saved', 'success'); return; }
+  toast('Saving…'); const n = await ssPush(W); saveSoon();
+  toast(n < 0 ? 'Saved here, but the link didn’t update. Open Student site and press Save to try again.' : 'Saved. Students see the change the next time they open the link.', n < 0 ? 'error' : 'success');
 }
 /* Home, from July through September: a small card until the checklist is done or hidden */
 function nyHomeHTML(){

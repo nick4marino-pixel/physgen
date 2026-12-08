@@ -3184,7 +3184,14 @@ async function plShort(code, title, ownId, kind, at){
 }
 /*STUDENT-START*/
 // The student's side: a short link fetches the page from the teacher's sheet; a full link already holds it
+// A class link kept by the EZA Physics site itself (#class=@<id>, no sheet named): the settings come from the site's small API (api/worker.js)
+const LINK_API = 'https://website.eza-physics.workers.dev/api/l/';
 async function plOpen(h, rootEl){
+  const sm = String(h).match(/^@([a-z0-9]{10,24})$/);
+  if (sm){ if (rootEl) rootEl.innerHTML = '<main class="pr-card"><p class="m0">Loading your study hub…</p></main>';
+    for (let i = 0; i < 3; i++){ try { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000), r = await fetch(LINK_API + sm[1], {cache:'no-store', signal:ac.signal}); clearTimeout(t);
+      const j = await r.json(); if (j && j.ok && j.d) return j.d; if (r.status === 404) break; } catch {} await new Promise(r => setTimeout(r, 1200)); }
+    throw new Error('gone'); }
   const m = String(h).match(/^@([a-z0-9]{8,24})~([\w-]+)(?:~([\w.-]+))?$/); if (!m) return h;
   if (rootEl) rootEl.innerHTML = '<main class="pr-card"><p class="m0">Loading your practice page…</p></main>';
   const url = 'https://script.google.com/' + (m[3] ? 'a/macros/' + m[3] : 'macros') + '/s/' + m[2] + '/exec';

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-B5EKhSs1pNGpNA9VgO30o6ksBNahTG1K4xtGgXMN2i8=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-1gm2hrRzZNYP1GuzQ9xl/xjaEjK+d/OpwXNVa6KA7as=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-l4rhlqQCe9t2NKeKl6TWxdKZDFZiSYxpk2dT+XUuA44=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-Ugtoge+gvK1nlb7pGLwK00hwG26xIbaG5G+PtUudhDk=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Study hub</title>
 <script>
@@ -18,7 +18,7 @@ window.__pgPre = (function(){
     var m = /^#class=([\w-]+)/.exec(location.hash); if (!m || !window.DecompressionStream) return null;
     var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json().then(function(d){
-      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=b942b964d9').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
+      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=cd068ea3d4').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
       return o; }).catch(function(){ return null; });
   } catch (e){ return null; }
 })();
@@ -6815,7 +6815,14 @@ const PRACTICE_TYPES = ['numerical', 'multiple-choice', 'multi-select', 'true-fa
 
 
 // The student's side: a short link fetches the page from the teacher's sheet; a full link already holds it
+// A class link kept by the EZA Physics site itself (#class=@<id>, no sheet named): the settings come from the site's small API (api/worker.js)
+const LINK_API = 'https://website.eza-physics.workers.dev/api/l/';
 async function plOpen(h, rootEl){
+  const sm = String(h).match(/^@([a-z0-9]{10,24})$/);
+  if (sm){ if (rootEl) rootEl.innerHTML = '<main class="pr-card"><p class="m0">Loading your study hub…</p></main>';
+    for (let i = 0; i < 3; i++){ try { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000), r = await fetch(LINK_API + sm[1], {cache:'no-store', signal:ac.signal}); clearTimeout(t);
+      const j = await r.json(); if (j && j.ok && j.d) return j.d; if (r.status === 404) break; } catch {} await new Promise(r => setTimeout(r, 1200)); }
+    throw new Error('gone'); }
   const m = String(h).match(/^@([a-z0-9]{8,24})~([\w-]+)(?:~([\w.-]+))?$/); if (!m) return h;
   if (rootEl) rootEl.innerHTML = '<main class="pr-card"><p class="m0">Loading your practice page…</p></main>';
   const url = 'https://script.google.com/' + (m[3] ? 'a/macros/' + m[3] : 'macros') + '/s/' + m[2] + '/exec';
@@ -8097,7 +8104,7 @@ html.dk #vl .vl-pill.done .vl-stn{background:#1e3a26;color:#8ce99a}`;
    A short link's settings come from the teacher's sheet; the last copy is kept on this device, so the hub opens at once and offline.
    Anything this page can't open goes to the full app (index.html), which runs every link. */
 const clone = o => JSON.parse(JSON.stringify(o));
-const PG_BUILD = 'b942b964d9'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
+const PG_BUILD = 'cd068ea3d4'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
 (function(){
   const rootEl = document.getElementById('pr-root');
   const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);

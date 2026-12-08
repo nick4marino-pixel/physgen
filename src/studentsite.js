@@ -158,11 +158,31 @@ async function ssBase(){
     if (!ok && !slow) return base; SS_LIGHT = {b:base, ok}; }
   return SS_LIGHT.ok ? light : base;
 }
-// The class link: the short one through the sheet when there is one (it never changes), else the packed one
+// Short class links kept by the EZA Physics site (api/worker.js): #class=@<id>. Every teacher gets one, with or without a Google Sheet.
+// The site keeps only the hub's settings (topics, problems, dates), never anything about students. C.ek is the link's edit key: the site
+// stores only its hash, so only this teacher's app (on any computer they sign in on, since it syncs with their work) can change the link.
+// C.ss: when this course's site link was last saved (it's out, so later saves update it). C.sent is the older sheet link's.
+const ssEk = C => { if (!/^[a-f0-9]{32}$/.test(C.ek || '')) C.ek = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''); return C.ek; };
+async function ssSitePut(C, big){
+  for (let i = 0; i < 2; i++){
+    try { const ac = new AbortController(), t = setTimeout(() => ac.abort(), 20000), r = await fetch(LINK_API + C.id, {method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify({d:big, k:ssEk(C)}), signal:ac.signal}); clearTimeout(t);
+      const j = await r.json().catch(() => null); if (j && j.ok){ C.ss = new Date().toISOString(); return true; }
+      // another teacher already has this id (settings copied from a colleague): this course gets its own id and key, and a new link
+      if (j && j.why === 'taken' && !i){ C.id = ssNewId(); delete C.ek; delete C.ss; delete C.sent; continue; }
+      return false; } catch { if (i) return false; }
+  }
+  return false;
+}
+// The class link: the site's short link (it never changes), else the sheet's short link, else the packed one
 async function ssLink(k, W, o){
   o = o || {}; const base = await ssBase(); if (!base) return {err:'site'};
   const m = ssManifest(k, W, o), packed = base + '#class=' + await packPractice(m);
   if (o.preview || o.packed) return {link:packed, len:packed.length, m};
+  { const C = ssOf(W, k), big = await packPractice(ssManifest(k, W, {keepImg:true}));
+    if (await ssSitePut(C, big)){ const link = base + '#class=@' + C.id;
+      // a sheet link this course already posted keeps getting the same settings, so students using it see the change too
+      if (C.sent && heatURL()) try { await plShort(big, courseName(k) + ' study hub', C.id, 'class', base); } catch {}
+      return {link, len:link.length, short:true, packedLen:packed.length, m}; } }
   if (heatURL()){ const big = await packPractice(ssManifest(k, W, {keepImg:true})), s = await plShort(big, courseName(k) + ' study hub', ssOf(W, k).id, 'class', base);
     if (s.link){ ssOf(W, k).sent = new Date().toISOString(); return {link:s.link, len:s.link.length, short:true, packedLen:packed.length, m}; }
     return {link:packed, len:packed.length, fail:s, m}; }
@@ -176,11 +196,15 @@ async function ssRatingsOnce(){
   try { const n = await ssPush(W); if (n >= 0){ W.rt1 = 1; saveSoon(); } } catch {}
 }
 async function ssPush(W, skip){
-  if (!heatURL()) return 0; let n = 0;
-  for (const k of Object.keys(W.c || {})){ const C = W.c[k]; if (!C || !C.sent || k === skip) continue;
-    const s = await plShort(await packPractice(ssManifest(k, W, {keepImg:true})), courseName(k) + ' study hub', C.id, 'class'); if (s.link){ C.sent = new Date().toISOString(); n++; } else return -1; }
+  let n = 0;
+  for (const k of Object.keys(W.c || {})){ const C = W.c[k]; if (!C || !(C.ss || C.sent && heatURL()) || k === skip) continue;
+    const big = await packPractice(ssManifest(k, W, {keepImg:true}));
+    if (C.ss){ const id = C.id; if (!await ssSitePut(C, big) || C.id !== id) return -1; }
+    if (C.sent && heatURL()){ const s = await plShort(big, courseName(k) + ' study hub', C.id, 'class'); if (s.link) C.sent = new Date().toISOString(); else if (!C.ss) return -1; }
+    n++; }
   return n;
 }
+const ssOut = W => !!W && Object.values(W.c || {}).some(C => C && (C.ss || C.sent));
 function ssCounts(k, W){ const C = ssOf(W, k), pool = ssPool(k); let open = 0, later = 0, ended = 0; Object.keys(C.open).forEach(u => ssTopics(u, pool).forEach(t => { const s = C.open[u][t.key]; if (s && s.on){ if (ssOpenNow(s) && !(ssDayOk(ssUo(C, u).from) && ssDay() < ssUo(C, u).from)) open++; else if (ssEnded(s)) ended++; else later++; } })); return {open, later, ended}; }
 // Home: a small card that says what's open for each course
 function ssHomeHTML(){
@@ -215,7 +239,7 @@ function ssEvents(C, k, pool){
 }
 const ssDayShort = v => v === ssDay() ? 'Today' : new Date(v + 'T12:00').toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
 // Where the course's link stands, in a few words
-const ssLinkState = C => !heatURL() ? (C && (C.cp || C.sent) ? `Copied ${new Date(C.cp || C.sent).toLocaleDateString(undefined, {month:'short', day:'numeric'})}. After a change, copy a new one.` : 'Not posted yet') : C && C.sent ? `Posted ${new Date(C.sent).toLocaleDateString(undefined, {month:'short', day:'numeric'})}. Saving updates it.` : 'Not posted yet';
+const ssLinkState = C => C && C.ss ? `Posted ${new Date(C.ss).toLocaleDateString(undefined, {month:'short', day:'numeric'})}. Saving updates it.` : !heatURL() ? (C && (C.cp || C.sent) ? `Copied ${new Date(C.cp || C.sent).toLocaleDateString(undefined, {month:'short', day:'numeric'})}. After a change, copy a new one.` : 'Not posted yet') : C && C.sent ? `Posted ${new Date(C.sent).toLocaleDateString(undefined, {month:'short', day:'numeric'})}. Saving updates it.` : 'Not posted yet';
 async function studentSiteDialog(k0){
   if (S.dirty) regen();
   const W = clone(ssAll()), ks = ssCourses(); ssAll(W);
@@ -271,7 +295,7 @@ async function studentSiteDialog(k0){
   // What students see now, what's coming, quick ways to open what's been taught, and the link
   const nowHTML = (C, pool, U) => {
     const n = ssCounts(k, W), units = U.mine.concat(U.more).filter(u => ssTopics(u, pool).some(t => { const s = (C.open[u] || {})[t.key]; const uo = ssUo(C, u); return ssOpenNow(s) && !(ssDayOk(uo.from) && ssDay() < uo.from); })).length, nA = ssAsList(C).length;
-    const first = !n.open && !n.later && !nA && !C.sent;
+    const first = !n.open && !n.later && !nA && !C.sent && !C.ss;
     const taught = ssTaughtList(k, pool), tNew = taught.filter(x => !((C.open[x.unit] || {})[x.topic] || {}).on).length;
     const pu = ssPlanUnit(k, pool), puTs = pu ? ssTopics(pu, pool) : [], puOff = puTs.filter(t => !((C.open[pu] || {})[t.key] || {}).on).length;
     const qa = [tNew ? `<button type="button" class="hm-pill ss-qa" data-qa="taught" title="Turns on every topic your lesson plans for ${esc(courseName(k))} have named this school year">Open everything taught so far <span class="ss-qn">+${tNew}</span></button>` : '',
@@ -433,7 +457,7 @@ async function studentSiteDialog(k0){
           if (!ssCounts(k, W).open && !ssCounts(k, W).later && !ssAsList(ssOf(W, k)).length){ toast('Open at least one topic first', 'error'); return; }
           const bad = ssProblems(W); if (bad.length){ toast('Fix this first: ' + bad[0], 'error'); return; }
           ssAsRegister(W); S.meta.studentSite = clone(W); S.dirty = true; saveSoon();
-          b.disabled = true; b.textContent = heatURL() ? 'Saving to your sheet…' : 'Making the link…';
+          b.disabled = true; b.textContent = 'Making the link…';
           const x = await ssLink(k, W); b.disabled = false; b.textContent = 'Copy link for Classroom';
           if (x.err){ toast('Set your site address in Settings first', 'error'); return; }
           if (x.short && await ssPush(W, k) < 0) toast('Your other course’s link didn’t update. Press Save to try again.', 'error');
@@ -451,9 +475,9 @@ async function studentSiteDialog(k0){
     }});
   if (r !== 'save') return;
   ssAsRegister(W); S.meta.studentSite = W; S.dirty = true; saveSoon(); renderHomeSoon();
-  const sent = Object.values(W.c).some(C => C && C.sent);
-  if (sent && !heatURL()) toast('Saved. Your Google Sheet isn’t connected, so students won’t see the change. Connect it again, or post a new link.', 'error');
-  else if (sent){ toast('Saving to your sheet…'); const n = await ssPush(W); saveSoon(); toast(n < 0 ? 'Saved here, but your sheet didn’t take it. Open Student site and press Copy link to try again.' : 'Saved. Students see the change the next time they open the link.', n < 0 ? 'error' : 'success'); }
+  const sent = ssOut(W), site = Object.values(W.c).some(C => C && C.ss);
+  if (sent && !site && !heatURL()) toast('Saved. Your Google Sheet isn’t connected, so students won’t see the change. Connect it again, or post a new link.', 'error');
+  else if (sent){ toast('Saving…'); const n = await ssPush(W); saveSoon(); toast(n < 0 ? 'Saved here, but the link didn’t update. Check your internet connection, then open Student site and press Copy link to try again.' : 'Saved. Students see the change the next time they open the link.', n < 0 ? 'error' : 'success'); }
   else toast('Student site saved', 'success');
 }
 function renderHomeSoon(){ try { if (typeof renderHome === 'function') renderHome(); } catch {} }
@@ -507,7 +531,7 @@ async function ssStudyLinkDialog(src){
   const len = x => x.link ? (x.link.length <= GC_MAX ? `<span class="help">${x.link.length.toLocaleString()} characters</span>` : `<span class="help tx-warn">${x.link.length.toLocaleString()} characters: too long for Google Classroom</span>`) : '';
   const what = x => !x.F ? '<span class="help">Nothing in it can be practiced online (test-only or not for this course)</span>' : esc([x.F.fix.length ? `${x.F.fix.length} problem${x.F.fix.length === 1 ? '' : 's'} to redo` : '', x.F.topics.map(t => t.name).join(', ')].filter(Boolean).join(' · '));
   const long = list.some(x => x.link && x.link.length > GC_MAX), ok = list.filter(x => x.link);
-  await modal({title:'Study links', wide:true, body:`<div class="grid gap-3"><p class="m-0 help">${esc(courseName(k))} study hub. Students land on “Here’s what to work on”, which says why: fixing mistakes is how you learn the most. ${base.short ? 'These links use your sheet’s short class link.' : 'These links hold your class settings too.'}</p>
+  await modal({title:'Study links', wide:true, body:`<div class="grid gap-3"><p class="m-0 help">${esc(courseName(k))} study hub. Students land on “Here’s what to work on”, which says why: fixing mistakes is how you learn the most. ${base.short ? 'These links use your short class link.' : 'These links hold your class settings too.'}</p>
     <div class="mpl-wrap"><table class="mpl"><thead><tr><th scope="col">${r.who === 'class' ? 'For' : 'Student'}</th><th scope="col">What to work on</th><th scope="col">Link</th></tr></thead><tbody>${list.map((x, i) => `<tr><th scope="row">${esc(x.name || 'Student')}</th><td>${what(x)}</td><td>${x.link ? `<div class="flex flex-wrap items-center gap-2"><button class="btn sm" data-sl="${i}">Copy link</button><button class="btn sm ghost" data-slo="${i}">Open</button>${len(x)}</div>` : ''}</td></tr>`).join('')}</tbody></table></div>
     ${long ? `<div class="warn-box"><b>Too long for Google Classroom</b> (it takes links up to 2,024 characters). ${base.short ? 'Pick fewer problems.' : 'Open fewer topics on the Student site, or set up your Google Sheet for a short class link that always fits.'} The links still work by email or on a website.</div>` : ok.length ? gcFitNote(Math.max(...ok.map(x => x.link.length))) : ''}
     ${base.fail ? '<p class="help m-0">Your Google Sheet didn’t make a short link this time, so these links hold your class settings. Open Student site and press Save and copy link to try the sheet again.</p>' : ''}</div>`,
