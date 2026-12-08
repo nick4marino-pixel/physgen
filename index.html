@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-4kUjs3HgC/WN/5qZz+XlaS5f7Dpy8r9v1nEQr7Ikqls=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-KbdGxq6DsuRWqhzZG601oxOEWFQy7LcY8fb6tBKoT38=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -33360,6 +33360,8 @@ function practiceRun(data, root, hooks){
   if (O.skips == null) O.skips = O.skip === false ? 0 : -1;
   if (O.aiGuard == null) O.aiGuard = O.v >= 2 ? 'decoy' : 'off';
   const skipsLeft = () => +O.skips < 0 ? Infinity : Math.max(0, +O.skips - (st.skips || 0));
+  // "Try it with new numbers" only when the problem has numbers that change (audit 12/8)
+  const hasNums = () => !!(cur && cur.inst && (cur.inst.vars || []).length);
   if (A && A.noExample) O.example = false; if (A && A.noShow && !data.opts) O.reveal = 'never';
   // Help ladder for calculations. Old links keep their hints unless the teacher turned it on (opts.ladder).
   // study (the hub, or a link that isn't an assignment): steps 1–5 are free and the worked example (step 6) gives up first-try credit. assign: steps 1–4 are free, step 5 and up
@@ -34175,7 +34177,7 @@ function practiceRun(data, root, hooks){
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${done ? rateHTML() : ''}
       ${wwHTML()}
-      <div class="pr-acts pr-endacts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</div>
+      <div class="pr-acts pr-endacts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `${hasNums() ? '<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button>' : ''}<button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `${hasNums() ? '<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button>' : ''}<button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</div>
       <aside class="pr-runr" aria-label="Tools and help">${toolsHTML()}
       ${pgVideoRowHTML(vidsOf(cur.q, 'q'), done ? 'Videos' : 'Stuck? Watch')}
       ${cur.solved ? seHTML() : ''}${lad ? ldHTML() : ''}

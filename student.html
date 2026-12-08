@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-UFAH+MHxdLRBzDGhvGM9V07lstYbSBXkTd3oxZMMOyo=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-hg8NWwvROuJrnrq6IPJtvgV+Gr85onMFJIFdAjw0dh4=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-UxYnpcjDyhwf5J1dq8pPeseNHauHvQlGps0DJOC2uEs=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-4w0ckSNRYea09N6tXcKspht9E+HAOmTicHYJuZqBiHE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Study hub</title>
 <script>
@@ -18,7 +18,7 @@ window.__pgPre = (function(){
     var m = /^#class=([\w-]+)/.exec(location.hash); if (!m || !window.DecompressionStream) return null;
     var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json().then(function(d){
-      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=1bd5638946').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
+      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=7d671ffe74').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
       return o; }).catch(function(){ return null; });
   } catch (e){ return null; }
 })();
@@ -4301,6 +4301,8 @@ function practiceRun(data, root, hooks){
   if (O.skips == null) O.skips = O.skip === false ? 0 : -1;
   if (O.aiGuard == null) O.aiGuard = O.v >= 2 ? 'decoy' : 'off';
   const skipsLeft = () => +O.skips < 0 ? Infinity : Math.max(0, +O.skips - (st.skips || 0));
+  // "Try it with new numbers" only when the problem has numbers that change (audit 12/8)
+  const hasNums = () => !!(cur && cur.inst && (cur.inst.vars || []).length);
   if (A && A.noExample) O.example = false; if (A && A.noShow && !data.opts) O.reveal = 'never';
   // Help ladder for calculations. Old links keep their hints unless the teacher turned it on (opts.ladder).
   // study (the hub, or a link that isn't an assignment): steps 1–5 are free and the worked example (step 6) gives up first-try credit. assign: steps 1–4 are free, step 5 and up
@@ -5116,7 +5118,7 @@ function practiceRun(data, root, hooks){
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${done ? rateHTML() : ''}
       ${wwHTML()}
-      <div class="pr-acts pr-endacts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</div>
+      <div class="pr-acts pr-endacts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `${hasNums() ? '<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button>' : ''}<button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `${hasNums() ? '<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button>' : ''}<button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</div>
       <aside class="pr-runr" aria-label="Tools and help">${toolsHTML()}
       ${pgVideoRowHTML(vidsOf(cur.q, 'q'), done ? 'Videos' : 'Stuck? Watch')}
       ${cur.solved ? seHTML() : ''}${lad ? ldHTML() : ''}
@@ -8486,7 +8488,7 @@ html.dk #vl .vlq-q.ok{border-color:#2b8a3e}html.dk #vl .vlq-m-ok{color:#8ce99a}h
    A short link's settings come from the teacher's sheet; the last copy is kept on this device, so the hub opens at once and offline.
    Anything this page can't open goes to the full app (index.html), which runs every link. */
 const clone = o => JSON.parse(JSON.stringify(o));
-const PG_BUILD = '1bd5638946'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
+const PG_BUILD = '7d671ffe74'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
 (function(){
   const rootEl = document.getElementById('pr-root');
   const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);

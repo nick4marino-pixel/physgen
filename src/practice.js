@@ -615,6 +615,8 @@ function practiceRun(data, root, hooks){
   if (O.skips == null) O.skips = O.skip === false ? 0 : -1;
   if (O.aiGuard == null) O.aiGuard = O.v >= 2 ? 'decoy' : 'off';
   const skipsLeft = () => +O.skips < 0 ? Infinity : Math.max(0, +O.skips - (st.skips || 0));
+  // "Try it with new numbers" only when the problem has numbers that change (audit 12/8)
+  const hasNums = () => !!(cur && cur.inst && (cur.inst.vars || []).length);
   if (A && A.noExample) O.example = false; if (A && A.noShow && !data.opts) O.reveal = 'never';
   // Help ladder for calculations. Old links keep their hints unless the teacher turned it on (opts.ladder).
   // study (the hub, or a link that isn't an assignment): steps 1–5 are free and the worked example (step 6) gives up first-try credit. assign: steps 1–4 are free, step 5 and up
@@ -1430,7 +1432,7 @@ function practiceRun(data, root, hooks){
       <div class="pr-fb" role="status" aria-live="polite">${cur.feedback}</div>
       ${done ? rateHTML() : ''}
       ${wwHTML()}
-      <div class="pr-acts pr-endacts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button><button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button><button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</div>
+      <div class="pr-acts pr-endacts">${canEx ? '<button class="pr-btn" data-a="example">Show a worked example</button>' : ''}${canReveal ? '<button class="pr-btn" data-a="show">Show the answer</button>' : ''}${G() ? (done ? '<button class="pr-btn pr-go" data-a="next">Next problem →</button>' : '') : done ? `${hasNums() ? '<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ Try it with new numbers</button>' : ''}<button class="pr-btn pr-go" data-a="next">${SET && !items.some(x => x.id !== cur.q.id && !isWorked(x.id)) ? 'See how I did →' : 'Next problem →'}</button>` : +O.skips < 0 ? `${hasNums() ? '<button class="pr-btn" data-a="same" title="Same problem, new numbers">↻ New numbers</button>' : ''}<button class="pr-btn" data-a="skip">Skip this problem →</button>` : skipsLeft() > 0 ? `<button class="pr-btn" data-a="skip" title="Skipped problems don’t count. Your teacher set a limit on skips.">Skip this problem · ${skipsLeft()} left</button>` : +O.skips > 0 ? `<span class="pr-sm pr-noskip">No skips left. Finish this problem to go on.</span>` : ''}</div>${FLAG_OK ? flagRowHTML() : ''}</div>
       <aside class="pr-runr" aria-label="Tools and help">${toolsHTML()}
       ${pgVideoRowHTML(vidsOf(cur.q, 'q'), done ? 'Videos' : 'Stuck? Watch')}
       ${cur.solved ? seHTML() : ''}${lad ? ldHTML() : ''}
