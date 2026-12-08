@@ -8,8 +8,11 @@ const box = async () => (await caches.has(CN)) ? caches.open(CN) : null;
 const isBank = u => /\/bank\/[\w-]+\.json$/.test(u.pathname), ours = u => u.searchParams.get('v') === V; // a bank file of this build
 // every network request gives up after a while: on Wi-Fi that hangs, a request that never ends would keep a new version from taking over
 const get = (u, o, ms) => { const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms || 30000); return fetch(u, Object.assign({}, o, {signal:ac.signal})).finally(() => clearTimeout(t)); };
+// Cloudflare answers student.html with a redirect to /student, and fetch() follows it. Chrome refuses to open a page from a response that
+// came through a redirect ("This site can't be reached"), so a redirected response is copied into a plain one before it is kept or used.
+const plain = async r => r && r.redirected ? new Response(await r.blob(), {status:r.status, statusText:r.statusText, headers:r.headers}) : r;
 // the page at install: a copy from the HTTP cache may be an older build, so make sure it is this version
-async function getPage(){ let r = await get(PAGE); if (!r.ok || !(await r.clone().text()).includes(V)) r = await get(PAGE, {cache:'reload'}); return r; }
+async function getPage(){ let r = await get(PAGE); if (!r.ok || !(await r.clone().text()).includes(V)) r = await get(PAGE, {cache:'reload'}); return plain(r); }
 // this build's address for a unit's bank file (any version's address for it, from an older cache or an older page)
 const mine = u => { const n = new URL(u.href); n.search = '?v=' + V; n.hash = ''; return n.href; };
 // The units a student kept under an older build come along to this one, so a hub that opened offline still opens offline after an update.
@@ -32,18 +35,19 @@ self.addEventListener('fetch', e => {
   if (u.origin !== self.location.origin) return;
   // the page: this device's copy at once (fast on slow Wi-Fi, and offline), and a fresh copy is saved for next time
   if (u.href.split(/[?#]/)[0] === PAGE){
+    // If anything here fails, the browser fetches the page itself, as if this worker weren't there
     e.respondWith(box().then(async c => {
-      const hit = c && await c.match(PAGE), net = get(q.url.split('#')[0], {cache:'no-cache'}, hit ? 15000 : 60000).then(async r => { const b = r.ok && await box(); if (b) await b.put(PAGE, r.clone()); return r; });
+      const hit = await plain(c && await c.match(PAGE)), net = get(q.url.split('#')[0], {cache:'no-cache'}, hit ? 15000 : 60000).then(plain).then(async r => { const b = r.ok && await box(); if (b) await b.put(PAGE, r.clone()); return r; });
       if (hit){ e.waitUntil(net.catch(() => {})); return hit; }
       return net;
-    }));
+    }).catch(() => fetch(q)));
     return;
   }
   // a unit's bank file: the same version never changes, so a kept copy is used; offline, any kept copy of that unit
   if (isBank(u)){
     e.respondWith(box().then(async c => {
       const hit = c && await c.match(q); if (hit) return hit;
-      try { const r = await get(q); if (c && r.ok){ if (ours(u)) await c.put(q, r.clone()); else e.waitUntil(keepMine(c, u)); } return r; }
+      try { const r = await plain(await get(q)); if (c && r.ok){ if (ours(u)) await c.put(q, r.clone()); else e.waitUntil(keepMine(c, u)); } return r; }
       catch (err){ const any = await caches.match(q, {ignoreSearch:true}); if (any) return any; throw err; }
     }));
   }
