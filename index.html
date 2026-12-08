@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-82opviw3Oxk9yhDpOM7Au6++ntR3xq5UHQFPkft8xEI=' 'sha256-0MNzosGYs9ha1+8qjUrObxH6iskKYGpx2LGsUpnOf48=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-82opviw3Oxk9yhDpOM7Au6++ntR3xq5UHQFPkft8xEI=' 'sha256-5YP99n3e9y98f/RwA37H9WOvFSFnaNlIQZk713+3arA=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -26449,7 +26449,12 @@ function renderHome(){
   const T = (act, ic, label, sub, extra = '', main = false) => `<button class="hm-t${main ? ' main' : ''}" data-act="${act}"${extra}><span class="hm-t-ic">${homeIc(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
   const more = (n, ws) => n > 0 ? `<button class="hm-pill hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
   const step = (n, name, body, cls = '') => `<div class="hm-step${cls}"><h3 class="hm-sh"><span class="hm-n" aria-hidden="true">${n}</span>${name}</h3>${body}</div>`;
-  const waitIds = new Set(waiting.map(e => e.id)), recent = S.history.filter(e => e.config && e.id !== S.ui.libId && !waitIds.has(e.id)).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 1 : 2);
+  // "Working on" is work not given yet: leave out every copy of a test that any period was given or graded (a period copy
+  // re-saved after grading is still done), and the other copies of the test open in the generator
+  const famKey = e => typeof libFamKey === 'function' ? libFamKey(e) : 'id:' + e.id;
+  const doneFams = new Set(S.history.filter(e => e.config && (e.given || graded(e.config.seed))).map(famKey));
+  if (lib) doneFams.add(famKey(lib));
+  const waitIds = new Set(waiting.map(e => e.id)), recent = S.history.filter(e => e.config && !e.archived && e.id !== S.ui.libId && !waitIds.has(e.id) && !doneFams.has(famKey(e))).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).filter((e, i, l) => l.findIndex(x => famKey(x) === famKey(e)) === i).slice(0, g.count ? 1 : 2);
   // No greeting or counts: the page opens on the work. A backup or sync problem is the only thing above it.
   const bk = homeBackup();
   box.innerHTML = `<h1 class="sr-only">Home</h1>${bk ? `<p class="hm-alert">${bk}</p>` : ''}

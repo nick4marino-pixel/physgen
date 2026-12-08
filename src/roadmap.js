@@ -203,7 +203,12 @@ function renderHome(){
   const T = (act, ic, label, sub, extra = '', main = false) => `<button class="hm-t${main ? ' main' : ''}" data-act="${act}"${extra}><span class="hm-t-ic">${homeIc(ic)}</span><b>${label}</b><small>${sub}</small></button>`;
   const more = (n, ws) => n > 0 ? `<button class="hm-pill hm-all" data-act="ws" data-ws="${ws}">${n} more</button>` : '';
   const step = (n, name, body, cls = '') => `<div class="hm-step${cls}"><h3 class="hm-sh"><span class="hm-n" aria-hidden="true">${n}</span>${name}</h3>${body}</div>`;
-  const waitIds = new Set(waiting.map(e => e.id)), recent = S.history.filter(e => e.config && e.id !== S.ui.libId && !waitIds.has(e.id)).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).slice(0, g.count ? 1 : 2);
+  // "Working on" is work not given yet: leave out every copy of a test that any period was given or graded (a period copy
+  // re-saved after grading is still done), and the other copies of the test open in the generator
+  const famKey = e => typeof libFamKey === 'function' ? libFamKey(e) : 'id:' + e.id;
+  const doneFams = new Set(S.history.filter(e => e.config && (e.given || graded(e.config.seed))).map(famKey));
+  if (lib) doneFams.add(famKey(lib));
+  const waitIds = new Set(waiting.map(e => e.id)), recent = S.history.filter(e => e.config && !e.archived && e.id !== S.ui.libId && !waitIds.has(e.id) && !doneFams.has(famKey(e))).sort((a, b) => String(b.updated || b.date).localeCompare(String(a.updated || a.date))).filter((e, i, l) => l.findIndex(x => famKey(x) === famKey(e)) === i).slice(0, g.count ? 1 : 2);
   // No greeting or counts: the page opens on the work. A backup or sync problem is the only thing above it.
   const bk = homeBackup();
   box.innerHTML = `<h1 class="sr-only">Home</h1>${bk ? `<p class="hm-alert">${bk}</p>` : ''}
