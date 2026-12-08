@@ -3120,6 +3120,13 @@ html.dk .linkbtn{color:#64a8ff}
 .dn-mix button{white-space:nowrap}
 .dn-per{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-top:-4px}
 .dn-per[hidden],.dn-pm[hidden]{display:none}
+.dn-cs-row{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px;align-items:start}
+.dn-cs-k{font-size:14px;font-weight:600;padding-top:4px}
+.dn-cs-chips{display:flex;flex-wrap:wrap;gap:6px}
+.dn-cs-c{font:inherit;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:var(--card,#fff);color:var(--ink);cursor:pointer}
+.dn-cs-c:hover{border-color:var(--muted)}
+.dn-cs-c[aria-pressed="true"]{background:#f1f2f4;color:var(--muted);text-decoration:line-through;border-style:dashed}
+html.dk .dn-cs-c[aria-pressed="true"]{background:#2a2d33}
 .dn-heat{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
 .dn-hb{display:inline-flex;align-items:center;gap:6px;font-size:14px}
 .dn-hb .inp{width:64px;text-align:center}

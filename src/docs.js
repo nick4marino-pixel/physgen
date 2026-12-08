@@ -88,18 +88,21 @@ async function docNewDialog(type, units){
   const chap = t => { const q = pool0.find(x => (x.topic || 'General') === t && x.chapters); return q ? String(q.chapters).replace(/\s*·\s*Team:.*$/, '') : ''; };
   const isHw = type === 'homework', M = isObj(S.meta.newDoc) ? S.meta.newDoc : {};
   const pre = new Set(units && units.length ? units : teachUnit() ? [teachUnit()] : []);
-  const defV = isHw ? 1 : Math.max(1, Math.min(6, +M.versions || 2)), defMix = M.mix || 'balanced', defLv = (isHw ? courseFor(units) : homeCourse() || (hasOwn(M, 'level') ? M.level : courseFor(units))) || ''; // a test remembers the teacher's last level
+  const defV = isHw ? 1 : Math.max(1, Math.min(6, +M.versions || 2)), defMix = M.mix || 'balanced', defLv = (isHw ? courseFor(units) : (M.level === 'each' && myCourses().length > 1 ? 'each' : '') || homeCourse() || (hasOwn(M, 'level') ? M.level : courseFor(units))) || ''; // a test remembers the teacher's last level
   const prefix = isHw ? 'Homework: ' : 'Unit test: ';
   const perM = (isObj(S.meta.perLast) && /^(scen|tweak|nums)$/.test(S.meta.perLast.mode || '') ? S.meta.perLast.mode : '') || 'tweak'; // what each period gets, as last time
-  const heatM = !isHw && isObj(M.heat) ? M.heat : {}; // a test remembers the teacher's last heat mix (like 2 mild, 2 medium, 1 spicy)
+  const heatM = !isHw && isObj(M.heat) ? M.heat : {};
+  // Each course: one test with its own questions for each course the teacher has (Regular, Honors…), each leaving out the topics it didn't cover
+  const eachKs = isHw ? [] : myCourses().filter(k => COURSE_LEVELS.some(([x]) => x === k)), CS = isObj(S.meta.courseSkip) ? S.meta.courseSkip : {}; // a test remembers the teacher's last heat mix (like 2 mild, 2 medium, 1 spicy)
   const r = await modal({title:isHw ? 'New homework set' : 'New test', wide:true,
     body:`<div class="grid gap-3 dn">
       <div class="grid sm:grid-cols-[1fr_110px] gap-2">${F('Title', `<input class="inp" id="dn-title" value="${prefix}" autocomplete="off">`)}${F('Problems', `<input class="inp" type="number" id="dn-n" min="1" max="60" value="${isHw ? 10 : (+M.n || 20)}">`)}</div>
       ${isHw ? '' : `<div class="fld"><span class="fld-l" id="dn-hl">Heat mix</span><div class="dn-heat" role="group" aria-labelledby="dn-hl">${LEVELS.map(h => `<label class="dn-hb"><span class="dn-hd dn-hd-${h}" aria-hidden="true"></span>${LEVEL_LABEL[h]}<input class="inp dn-h" type="number" min="0" max="60" data-h="${h}" value="${heatM[h] || ''}" placeholder="any" aria-label="${LEVEL_LABEL[h]} problems"></label>`).join('')}<span class="help" id="dn-hn"></span></div></div>`}
       ${isHw ? courseSelHTML('dn-lv', defLv) : `<div class="grid sm:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end"><div class="fld"><span class="fld-l" id="dn-vl">Versions</span><div class="seg" role="group" aria-labelledby="dn-vl" id="dn-v">${[1, 2, 3, 4, 5, 6].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === defV}" title="${n === 1 ? 'One version' : n + ' versions, each with its own numbers and question order'}">${n === 1 ? 'A' : 'A–' + LETTERS[n - 1]}</button>`).join('')}</div></div>
-        ${F('Class level', `<select class="inp" id="dn-lv" style="min-width:150px">${[['', 'All levels']].concat(COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k])).map(([k, l]) => `<option value="${k}"${k === defLv ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>`}
+        ${F('Class level', `<select class="inp" id="dn-lv" style="min-width:150px">${[['', 'All levels']].concat(COURSE_LEVELS.map(([k]) => [k, (levelOf({courseLevel:k, levelSet:S.config.levelSet}) || {}).name || k])).concat(eachKs.length > 1 ? [['each', 'Each course, its own questions']] : []).map(([k, l]) => `<option value="${k}"${k === defLv ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`)}</div>`}
       ${!isHw && typeof perList === 'function' && perList().length > 1 ? `<div class="dn-per" id="dn-per"><label class="tog"><input type="checkbox" id="dn-pon"${M.perOn === false ? '' : ' checked'}><span id="dn-pl"></span></label>
         <div class="seg dn-pm" role="group" aria-label="What each period gets" id="dn-pm">${[['tweak', 'Tweaked', 'Same questions with one thing changed, like the direction, plus new numbers'], ['nums', 'New numbers', 'Same questions, new numbers'], ['scen', 'Different scenarios', 'Matching questions, so students can’t pass on what’s coming']].map(([k, l, d]) => `<button type="button" data-pm="${k}" aria-pressed="${k === perM}" title="${esc(d)}">${l}</button>`).join('')}</div></div>` : ''}
+      ${eachKs.length > 1 ? `<div class="fld" id="dn-cs" hidden><span class="fld-l">Topics each course leaves out <span class="help">Click a topic a course didn’t cover. Each course remembers its own.</span></span><div id="dn-cs-rows" class="grid gap-2"></div></div>` : ''}
       <fieldset class="fld"><legend class="fld-l">Units <button type="button" class="btn sm" style="margin-left:.5rem" data-allnone=".dn-t" data-allnone-ev="1">All / none</button></legend><div class="dn-units">${topics.map(t => `<div class="lsn-u"><label class="tog dn-u" title="${esc(chap(t))}"><input type="checkbox" class="dn-t" value="${esc(t)}"${pre.has(t) ? ' checked' : ''}><span><span class="dn-un">${esc(t)}</span> <span class="help">${cnt(t)}</span>${chap(t) ? `<span class="dn-ch">${esc(chap(t))}</span>` : ''}</span></label>${lessonPickHTML(t, pool0, 'dn-t')}</div>`).join('')}</div></fieldset>
       <div class="fld"><span class="fld-l" id="dn-ml">Kinds of questions</span><div class="seg dn-mix" role="group" aria-labelledby="dn-ml" id="dn-mix">${DOC_MIXES.map(([k, l, , d]) => `<button type="button" data-mix="${k}" aria-pressed="${k === defMix}" title="${esc(d)}">${l}</button>`).join('')}</div>
         <p class="help m-0 mt-1" id="dn-mixd">${esc((DOC_MIXES.find(m => m[0] === defMix) || DOC_MIXES[0])[3])}</p>
@@ -119,13 +122,23 @@ async function docNewDialog(type, units){
       const segPick = (box, attr, after) => box && box.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $$('button', box).forEach(x => x.setAttribute('aria-pressed', String(x === b))); if (after) after(b.dataset[attr]); });
       segPick($('#dn-v', root), 'n', () => perNote());
       // For my periods: the periods of the picked level (all periods for All levels), each with its own set of versions
-      const perOf = lv => perList().filter(P => !lv || P.k === lv);
+      const perOf = lv => perList().filter(P => !lv || lv === 'each' || P.k === lv);
       const perNote = () => { const el = $('#dn-pl', root); if (!el) return; const Ps = perOf(($('#dn-lv', root) || {}).value || ''), v = +(($('#dn-v [aria-pressed="true"]', root) || {dataset:{n:2}}).dataset.n) || 2;
         $('#dn-per', root).hidden = !Ps.length;
         el.innerHTML = `<b>Own versions for each period</b> <span class="help">${esc(perNames(Ps))}: ${v === 1 ? 'Version A' : 'A–' + LETTERS[v - 1]} each</span>`;
         const pm = $('#dn-pm', root); if (pm) pm.hidden = !$('#dn-pon', root).checked; };
       segPick($('#dn-pm', root), 'pm');
-      root.addEventListener('change', e => { if (e.target.id === 'dn-lv' || e.target.id === 'dn-pon') perNote(); });
+      root.addEventListener('change', e => { if (e.target.id === 'dn-lv' || e.target.id === 'dn-pon') perNote(); if (e.target.id === 'dn-lv' || e.target.classList.contains('dn-t') || e.target.classList.contains('dn-t-l')) csDraw(); });
+      // Topics each course leaves out: a row of topic chips per course for the ticked units (pressed = left out)
+      const csOut = {}; eachKs.forEach(k => { csOut[k] = {}; Object.keys(CS[k] || {}).forEach(u => { csOut[k][u] = new Set(CS[k][u] || []); }); });
+      const csDraw = () => { const box = $('#dn-cs', root); if (!box) return; const on = ($('#dn-lv', root) || {}).value === 'each'; box.hidden = !on; if (!on) return;
+        const us = $$('.dn-t', root).filter(x => x.checked).map(x => x.value);
+        $('#dn-cs-rows', root).innerHTML = eachKs.map(k => { const chips = us.flatMap(u => topicsOf(u, pool0.filter(q => (q.topic || 'General') === u)).filter(t => pool0.some(q => (q.topic || 'General') === u && qTopics(q).includes(t))).map(t => {
+            const off = csOut[k][u] && csOut[k][u].has(t); return `<button type="button" class="dn-cs-c" data-k="${esc(k)}" data-u="${esc(u)}" data-t="${esc(t)}" aria-pressed="${!!off}" title="${off ? `${esc(COURSES[k].short)} leaves this out. Click to include it.` : `Click if ${esc(COURSES[k].short)} didn’t cover this`}">${esc(t)}</button>`; }));
+          return `<div class="dn-cs-row"><span class="dn-cs-k">${esc(COURSES[k].name)}</span><div class="dn-cs-chips">${chips.join('') || '<span class="help">Tick a unit above.</span>'}</div></div>`; }).join(''); };
+      root.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.dn-cs-c'); if (!b) return; const {k, u, t} = b.dataset; const S0 = csOut[k][u] = csOut[k][u] || new Set();
+        if (S0.has(t)) S0.delete(t); else S0.add(t); csDraw(); });
+      root._csOut = csOut; csDraw();
       perNote();
       // Heat mix: the counts set Problems; more problems than the counts can be any heat
       const nBox = $('#dn-n', root), hBoxes = $$('.dn-h', root), hSum = () => hBoxes.reduce((a, x) => a + Math.max(0, +x.value || 0), 0);
@@ -141,7 +154,7 @@ async function docNewDialog(type, units){
         mix:mixK, types:mixK === 'custom' ? $$('.dn-ty', root).filter(c => c.checked).map(c => c.value) : DOC_TYPES_ALL.map(t => t[0]),
         levels:$$('.dn-lv', root).filter(c => c.checked).map(c => c.value), ans:isHw ? $('#dn-ans', root).value : 'none', look:$('#dn-look', root).value,
         versions:isHw ? 1 : +(($('#dn-v [aria-pressed="true"]', root) || {dataset:{n:2}}).dataset.n) || 2, level:($('#dn-lv', root) || {}).value || '',
-        perRow:!!$('#dn-pon', root) && !$('#dn-per', root).hidden, perOn:!!($('#dn-pon', root) && $('#dn-pon', root).checked && !$('#dn-per', root).hidden), perMode:($('#dn-pm [aria-pressed="true"]', root) || {dataset:{pm:'tweak'}}).dataset.pm,
+        csOut:root._csOut || {}, perRow:!!$('#dn-pon', root) && !$('#dn-per', root).hidden, perOn:!!($('#dn-pon', root) && $('#dn-pon', root).checked && !$('#dn-per', root).hidden), perMode:($('#dn-pm [aria-pressed="true"]', root) || {dataset:{pm:'tweak'}}).dataset.pm,
         heat:Object.fromEntries($$('.dn-h', root).map(x => [x.dataset.h, Math.max(0, Math.min(60, Math.round(+x.value || 0)))]).filter(([, k]) => k > 0))};
       const hs = Object.values(o.heat).reduce((a, k) => a + k, 0); if (hs > o.n) o.n = Math.min(60, hs);
       if (!o.topics.length){ toast('Pick at least one unit', 'error'); return false; }
@@ -149,6 +162,7 @@ async function docNewDialog(type, units){
       if (!o.types.length){ toast('Pick at least one kind of question', 'error'); return false; }
       return o; }}]});
   if (!r) return;
+  if (r.level === 'each') return docNewEach(r, pool0, type, M);
   const LV = r.level ? {key:r.level} : null, pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && r.levels.includes(heatOf(q)) && levelHas(q.courseLevels, LV) && lessonPass(q, r.lessons));
   if (!pool.length){ toast('No questions match those choices', 'error'); return; }
   if (!await keepCurrent()) return;
@@ -167,6 +181,36 @@ async function docNewDialog(type, units){
     perMsg = ` ${perNames(Ps)} each get ${r.versions === 1 ? 'one version' : 'Versions A–' + LETTERS[r.versions - 1]}${r.perMode === 'tweak' ? (res.done ? `, tweaked (${res.done} spot${res.done === 1 ? '' : 's'})` : ', with their own numbers (these questions have no built-in tweaks)') : r.perMode === 'scen' ? ', with their own scenarios' : ', with their own numbers'}.`; }
   const hShort = hp.short.length ? ` Not enough ${hp.short.map(([h, got, want]) => `${LEVEL_LABEL[h].toLowerCase()} (${got} of ${want})`).join(' or ')} in these units, so other heats filled in.` : '';
   toast(`${isHw ? 'Homework' : 'Test'} ready: ${picked.length} question${picked.length === 1 ? '' : 's'}${isHw || perMsg ? '' : `, ${r.versions} version${r.versions === 1 ? '' : 's'}`}${picked.length < r.n ? ` (only ${picked.length} matched)` : ''}.${perMsg}${hShort} Print it or give it from the buttons above the preview.`, hShort ? '' : 'success');
+}
+// One test with each course's own questions: every course gets the same count, heat mix and kinds of questions from the
+// questions marked for it, minus the topics it left out. lvOnly keeps each question on its own course's copies.
+async function docNewEach(r, pool0, type, M){
+  const ks = myCourses().filter(k => COURSE_LEVELS.some(([x]) => x === k)), CS = isObj(S.meta.courseSkip) ? clone(S.meta.courseSkip) : {};
+  ks.forEach(k => { CS[k] = CS[k] || {}; r.topics.forEach(u => { const L = r.csOut[k] && r.csOut[k][u] ? [...r.csOut[k][u]] : (CS[k][u] || []); if (L.length) CS[k][u] = L; else delete CS[k][u]; }); });
+  const mix = r.mix !== 'custom' ? (DOC_MIXES.find(m => m[0] === r.mix) || DOC_MIXES[0])[2] : null, picks = {}, short = [];
+  ks.forEach(k => { const LV = {key:k}, skip = CS[k] || {};
+    const pool = pool0.filter(q => r.topics.includes(q.topic || 'General') && r.types.includes(q.type) && r.levels.includes(heatOf(q)) && levelHas(q.courseLevels, LV) && lessonPass(q, r.lessons)
+      && !qTopics(q).some(t => (skip[q.topic || 'General'] || []).includes(t)));
+    const hp = docPickHeat(pool, r.topics, r.n, mix, r.heat); picks[k] = hp.out;
+    if (hp.out.length < r.n || hp.short.length) short.push(`${COURSES[k].short}: ${hp.out.length < r.n ? `only ${hp.out.length} matched` : hp.short.map(([h, got, want]) => `${got} of ${want} ${LEVEL_LABEL[h].toLowerCase()}`).join(', ')}`); });
+  if (!ks.some(k => picks[k].length)){ toast('No questions match those choices', 'error'); return; }
+  if (!await keepCurrent()) return;
+  S.meta.courseSkip = CS;
+  S.meta.newDoc = Object.assign({}, M, {versions:r.versions, level:'each', n:r.n, heat:r.heat, perOn:r.perRow ? r.perOn : M.perOn, mix:r.mix});
+  const ids = [], lv = {};
+  ks.forEach(k => picks[k].forEach(q => { if (!ids.includes(q.id)) ids.push(q.id); (lv[q.id] = lv[q.id] || []).push(k); }));
+  const heatPin = {}; ks.forEach(k => { heatPin[k] = {}; picks[k].forEach(q => { if (q.family) heatPin[k][q.id] = q.id; }); });
+  const title = r.title.replace(/:\s*$/, '') || 'Unit test';
+  startDoc({title, docType:type, directions:defaultConfig(S.bank, true).directions, versions:r.versions, seed:rollSeedWord(), selected:ids, lvOnly:lv, heatPin, assign:{}, overrides:{}, mods:[], target:'', courseLevel:'', period:'', perPin:{}, perVer:{},
+    sections:defaultConfig(S.bank, true).sections.map(s => Object.assign({}, s, {count:0, levels:{mild:0, medium:0, spicy:0}})), answersAtEnd:'none', includeUnmatched:true,
+    vis:defaultVis(), header:Object.assign({}, clone(S.config.header || {}), {fields:docFields(type)})});
+  if (r.look || S.config.preview.look) ACT['apply-look']({dataset:{v:r.look}});
+  let perMsg = '';
+  if (r.perOn && perList().length > 1){ const c = S.config, Ps = perList();
+    c.perVer = {}; S.meta.perLast = {mode:r.perMode, v:Object.assign({}, isObj(S.meta.perLast) && isObj(S.meta.perLast.v) ? S.meta.perLast.v : {}, Object.fromEntries(Ps.map(P => [P.p, r.versions])))};
+    perAuto(r.perMode, S.ui.perSalt || 0, S.ui.perLoose); afterCfgChange(true);
+    perMsg = ` Every period gets ${r.versions === 1 ? 'one version' : 'Versions A–' + LETTERS[r.versions - 1]}${r.perMode === 'tweak' ? ', tweaked where it can be' : r.perMode === 'scen' ? ', with its own scenarios' : ', with its own numbers'}.`; }
+  toast(`Test ready: ${ks.map(k => `${COURSES[k].short} ${picks[k].length} questions`).join(', ')}.${perMsg}${short.length ? ' Short: ' + short.join('; ') + '.' : ''} Pick a course in “Printing for” to see its copy.`, short.length ? '' : 'success');
 }
 async function docReviewDialog(){
   if (S.dirty) regen();

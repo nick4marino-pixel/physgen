@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'One new test for every course', x:'Make a test → Let EZA Physics pick → Class level now has “Each course, its own questions”. Each course gets the same number of problems and heat mix from its own questions. Click the topics a course didn’t cover (like Inclined planes for Regular) and it leaves them out, now and on later tests. Turn on Own versions for each period and every period of every course is ready to print.'},
   {d:'2026-12-08', t:'New tests come ready for every period', x:'Make a test → Let EZA Physics pick has an “Own versions for each period” switch when your periods are set up. Each period of the class level gets its own versions, tweaked, with new numbers or with different scenarios, so Give this test prints them all in bell order right away.'},
   {d:'2026-12-08', t:'Swap always shows choices', x:'On the test preview, ⋯ More → Swap… now shows questions of every kind when none of the same kind match the heat you pick, instead of an empty list.'},
   {d:'2026-12-08', t:'Unticked topics stay off new tests', x:'When you make a test, homework, practice page or game and untick a topic (like Inclined planes), questions that touch that topic are left out, even when they are also tagged with a topic you kept.'},
