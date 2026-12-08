@@ -395,7 +395,7 @@ async function coursesDialog(first){
       <fieldset class="fld"><legend class="fld-l">Units each course covers <span class="help">(open one to change it)</span></legend><div id="cr-units" class="grid gap-2">${unitsHTML()}</div></fieldset>
       <fieldset class="fld"><legend class="fld-l">Class periods</legend>
         <label class="fld m-0"><span class="help">Your periods, separated by commas</span><input class="inp" id="cr-per" autocomplete="off" maxlength="300" placeholder="For example: 1, 2, 4, 6, 7" value="${esc(st.periods.join(', '))}"></label>
-        <div id="cr-pers">${perHTML()}</div><span class="help">Home shows each course’s unit with its periods, and live practice progress can be read one period at a time.</span></fieldset></div>`,
+        <div id="cr-pers">${perHTML()}</div><span class="help">Home shows each course’s unit with its periods. Grading, seating charts and board tools list them in this order.</span></fieldset></div>`,
     onOpen:root => {
       const keepN = () => $$('.cr-nk', root).forEach(i => { st.names[i.dataset.k] = i.value.trim(); });
       const keep = () => { keepN(); $$('.cr-pk', root).forEach(s => { st.per[s.dataset.p] = s.value; }); };
