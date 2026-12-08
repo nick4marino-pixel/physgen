@@ -66,6 +66,7 @@ function vlOpen(o){
   v.addEventListener('seeked', () => { if (VL.pendF != null && !VL.busy){ const f = VL.pendF; VL.pendF = null; vlGo(f); return; } vlFrameShown(); });
   v.addEventListener('pause', () => vlCtl());
   ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'pointerleave'].forEach(t => stg.addEventListener(t, e => vlPtr(e)));
+  stg.addEventListener('contextmenu', e => vlMarkMenu(e));
   stg.addEventListener('wheel', e => { if (!VL.W) return; const r = stg.getBoundingClientRect();
     if (e.ctrlKey || e.metaKey){ e.preventDefault(); vlZoom(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)), e.clientX - r.left, e.clientY - r.top); }
     else if (VL.zm.s > 1){ e.preventDefault(); VL.zm.x -= e.deltaX; VL.zm.y -= e.deltaY; vlZoom(1); } }, {passive:false});
@@ -92,6 +93,7 @@ function vlClose(force){
   VL.el.remove(); const p = VL.prev; VL = {open:false}; if (p && p.focus) p.focus();
 }
 const vlQ = s => VL.el && VL.el.querySelector(s);
+const stg0 = () => vlQ('#vl-stage');
 // a track's marks split where frames were skipped (more than 3 times the usual step): a lone mark far from the rest is
 // usually a click by mistake (often on the first frame), and lines must not join across the gap
 function vlRuns(fr){ if (fr.length < 2) return [fr]; const d = fr.slice(1).map((f, i) => f - fr[i]).sort((a, b) => a - b), med = d[Math.floor(d.length / 2)], lim = Math.max(3 * med, 4 * (VL.every || 1));
@@ -248,18 +250,36 @@ function vlPtr(e){
       VL.pinch = {m, d}; VL.aim = null; vlLoupe(null); return; }
     if (VL.pinch){ if (!T.size) VL.pinch = null; return; } }
   const A = vlAt(e), p = A.d, inside = p[0] >= 0 && p[1] >= 0 && p[0] <= VL.W && p[1] <= VL.H, grab = 14 / A.s;
-  if (e.type === 'pointerleave'){ if (!VL.aim) vlLoupe(null); return; }
+  if (e.type === 'pointerleave'){ if (!VL.aim) vlLoupe(null); if (VL.hovMk != null && !VL.aim){ VL.hovMk = null; stg0().classList.remove('vl-grab'); vlPaint(); } return; }
   if (e.type === 'pointerdown'){ if (!inside || e.button > 0) return; vlPopClose(); e.preventDefault(); VL.el.querySelector('#vl-stage').setPointerCapture(e.pointerId);
-    const h = vlHandles().find(x => Math.hypot(x[1][0] - p[0], x[1][1] - p[1]) < grab); VL.aim = {id:e.pointerId, h:h && h[0], p, touch:e.pointerType !== 'mouse', moved:false}; if (h) vlSnap();
+    const h = vlHandles().find(x => Math.hypot(x[1][0] - p[0], x[1][1] - p[1]) < grab), mk = h ? null : vlMarkAt(p, e.pointerType === 'mouse' ? grab : grab * 1.6);
+    VL.aim = {id:e.pointerId, h:h && h[0], p, p0:p, mk, touch:e.pointerType !== 'mouse', moved:false}; if (h) vlSnap();
     vlLoupe(A, VL.aim.touch); return; }
   if (e.type === 'pointermove'){ const a = VL.aim;
     if (a && a.id === e.pointerId){ a.moved = a.moved || Math.hypot(p[0] - a.p[0], p[1] - a.p[1]) * A.s > 3; a.p = p;
+      // dragging a dot moves that mark (a few pixels of wobble is still a click, which marks this frame as usual)
+      if (a.mk != null && !a.drag && Math.hypot(p[0] - a.p0[0], p[1] - a.p0[1]) * A.s > (a.touch ? 10 : 6)){ a.drag = true; vlSnap(); vlQ('#vl-stage').classList.add('vl-grabbing'); if (a.mk !== VL.f) vlGo(a.mk); }
+      if (a.drag){ const T = VL.tracks[VL.cur]; if (T) T.pts[a.mk] = vlFromDisp(p); VL.hovMk = a.mk; vlPaint(); vlLoupe(inside ? A : null, a.touch); return; }
       if (a.h){ const raw = vlFromDisp(p); if (a.h === 'sa') VL.scale.a = raw; else if (a.h === 'sb') VL.scale.b = raw; else if (a.h === 'o') VL.axes.o = raw;
         else if (a.h === 'rot'){ const o = vlDisp(vlOrigin()); let ang = Math.atan2(-(p[1] - o[1]), p[0] - o[0]); if (Math.abs(ang) < 0.035) ang = 0; VL.axes.ang = ang; } vlPaint(); } }
+    if (!a && e.pointerType === 'mouse'){ const hm = inside ? vlMarkAt(p, grab) : null; if (hm !== VL.hovMk){ VL.hovMk = hm; vlQ('#vl-stage').classList.toggle('vl-grab', hm != null); vlPaint(); } }
     vlLoupe(inside ? A : null, a && a.touch); return; }
   if (e.type === 'pointerup' || e.type === 'pointercancel'){ const a = VL.aim; VL.aim = null; if (!a || a.id !== e.pointerId) return; if (e.pointerType !== 'mouse') vlLoupe(null);
+    if (a.drag){ vlQ('#vl-stage').classList.remove('vl-grabbing'); VL.lastMk = null; vlPaint(); vlRes(); return; }
     if (a.h){ vlPaint(); vlRes(); return; } if (e.type === 'pointercancel' || !inside) return; vlClick(vlFromDisp(p)); }
 }
+// the current object's mark near a point (video pixels as shown): the one on this frame wins, else the nearest
+function vlMarkAt(p, grab){ const T = VL.tracks[VL.cur]; if (!T || VL.mode !== 'track' || VL.busy || VL.auto) return null; const d = k => { const q = vlDisp(T.pts[k]); return Math.hypot(q[0] - p[0], q[1] - p[1]); };
+  if (T.pts[VL.f] && d(VL.f) < grab) return VL.f; let best = null, bd = grab; Object.keys(T.pts).forEach(k => { const x = d(k); if (x < bd){ bd = x; best = +k; } }); return best; }
+// right-click (or a long press on a touch screen) on a dot: a small menu to fix it
+function vlMarkMenu(e){ if (!VL.W) return; const A = vlAt(e), f = vlMarkAt(A.d, (e.pointerType === 'touch' ? 22 : 14) / A.s); if (f == null) return; e.preventDefault(); VL.aim = null; vlLoupe(null);
+  const T = VL.tracks[VL.cur], later = Object.keys(T.pts).filter(k => +k > f).length, x = e.clientX, y = e.clientY;
+  const at = {getBoundingClientRect:() => ({left:x, right:x, top:y, bottom:y}), contains:() => false, setAttribute(){}};
+  vlPop(at, `<div class="vl-menu" role="menu"><div class="vl-mh">Mark at frame ${f + 1}</div>${f !== VL.f ? '<button type="button" role="menuitem" data-p="go">Go to this frame</button>' : ''}<button type="button" role="menuitem" data-p="del">Remove this mark</button>${later ? `<button type="button" role="menuitem" data-p="after">Remove this mark and the ${later} after it</button>` : ''}<p class="vl-sm vl-mtip">To move a mark, drag its dot.</p></div>`, k => {
+    if (k === 'go') vlGo(f); else { vlSnap(); Object.keys(T.pts).forEach(q => { if (+q === f || (k === 'after' && +q > f)) delete T.pts[q]; }); VL.hovMk = null; vlGo(f); vlPaint(); vlRes(); vlToast(k === 'after' ? `Removed ${later + 1} marks. Undo brings them back.` : 'Removed the mark. Undo brings it back.'); } }); }
+// Delete or Backspace: the mark on this frame, or else the one just placed (the video has already stepped past it)
+function vlDelMark(){ const T = VL.tracks[VL.cur]; if (!T) return; const L = VL.lastMk, f = T.pts[VL.f] ? VL.f : (L && L.ti === VL.cur && T.pts[L.f] ? L.f : null);
+  if (f == null){ vlToast('No mark on this frame.'); return; } vlSnap(); delete T.pts[f]; VL.lastMk = null; VL.hovMk = null; if (f !== VL.f) vlGo(f); vlPaint(); vlRes(); }
 function vlLoupe(A, touch){ const c = vlQ('#vl-loupe'); if (!c) return; const mk = VL.mode === 'track' || VL.mode === 'scale' || VL.mode === 'axes' || VL.mode === 'line';
   if (!A || !mk){ c.hidden = true; VL.lp = null; return; } VL.lp = {A, touch}; c.hidden = false; vlZoomLoupe(); }
 function vlZoomLoupe(){ const c = vlQ('#vl-loupe'); if (!c || !VL.lp || c.hidden) return; const {A, touch} = VL.lp, p = A.d, Z = 3, S = 132, dpr = window.devicePixelRatio || 1;
@@ -278,7 +298,7 @@ async function vlClick(p){
   if (VL.mode === 'axes'){ vlSnap(); VL.axes.o = p; vlPaint(); vlRes(); return; }
   if (VL.mode === 'line'){ vlSnap(); if (!VL.lines.length) VL.lines.push([]); VL.lines[VL.lines.length - 1].push(p); vlSolveLines(); vlPaint(); vlLensPane(); return; }
   if (VL.mode !== 'track') return;
-  vlSnap(); VL.tracks[VL.cur].pts[VL.f] = p; vlPaint(); vlRes(); vlGo(VL.f + VL.every);
+  vlSnap(); VL.tracks[VL.cur].pts[VL.f] = p; VL.lastMk = {ti:VL.cur, f:VL.f}; vlPaint(); vlRes(); vlGo(VL.f + VL.every);
 }
 async function vlScaleLen(){
     const len = await vlAsk('How long is that?', `<label class="vl-fl">Real length between the two points<span class="vl-row"><input class="vl-inp" id="vl-len" type="number" step="any" min="0" value="${VL.scale ? VL.scale.uv : 1}" inputmode="decimal"><span class="vl-seg vl-useg" role="group" aria-label="Unit"><button type="button" data-u="1" aria-pressed="${!VL.scale || VL.scale.uu !== 0.01}">m</button><button type="button" data-u="0.01" aria-pressed="${!!VL.scale && VL.scale.uu === 0.01}">cm</button></span></span></label><p class="vl-sm">Tip: a meter stick in the same plane as the motion. Something closer to the camera than the motion makes every distance come out too small.</p>`, 'Set scale', false,
@@ -382,20 +402,21 @@ function vlPaint(){
     vlRuns(fr).forEach(run => { if (run.length > 1) g += `<polyline points="${run.map(f => P(T.pts[f])).map(q => f2(q[0]) + ',' + f2(q[1])).join(' ')}" fill="none" stroke="${T.color}" stroke-opacity=".5" stroke-width="${1.4 * s}"/>`; });
     // marks the computer wasn't sure of get an orange ring until someone checks them (clicking a mark replaces it)
     g += Q.map((q, i) => { const now = fr[i] === VL.f, un = T.pts[fr[i]][2] != null && T.pts[fr[i]][2] < VL_SURE; return `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${(now ? 6 : un ? 4.6 : 3.6) * s}" fill="${now ? 'none' : T.color}" stroke="${now ? T.color : un ? '#f76707' : '#fff'}" stroke-width="${(now ? 2.6 : un ? 2.2 : 1) * s}"/>`; }).join('');
+    if (cur && VL.hovMk != null && T.pts[VL.hovMk]){ const q = P(T.pts[VL.hovMk]); g += `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${11 * s}" fill="${T.color}" fill-opacity=".18" stroke="#fff" stroke-width="${2 * s}"/><circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${5 * s}" fill="${T.color}" stroke="#fff" stroke-width="${1.6 * s}"/>`; }
     if (cur && VL.mode === 'track' && T.pts[VL.f]){ const q = P(T.pts[VL.f]); g += `<circle cx="${f2(q[0])}" cy="${f2(q[1])}" r="${VL.rad}" fill="none" stroke="${T.color}" stroke-dasharray="${4 * s} ${3 * s}" stroke-width="${1.2 * s}" opacity=".8"/>`; } });
   o.innerHTML = g;
   // the hint over the video
   // the label over the video: only in-the-moment messages; the guide above the video carries the steps
-  const hint = vlQ('#vl-hint'), msg = !VL.W ? '' : VL.busy ? 'Following the object… press Stop or Esc to stop.' : VL.mode === 'scale' && VL.tmp.length ? 'Now click the other end.' : VL.mode === 'track' && !vlCount() && !VL.doneMark ? 'Click the object' : '';
+  const hint = vlQ('#vl-hint'), msg = !VL.W ? '' : VL.busy ? 'Following the object… press Stop or Esc to stop.' : VL.hovMk != null && VL.tracks[VL.cur].pts[VL.hovMk] ? (VL.aim && VL.aim.drag ? `Moving the mark at frame ${VL.hovMk + 1}` : `Frame ${VL.hovMk + 1} · drag to move · right-click to remove`) : VL.mode === 'scale' && VL.tmp.length ? 'Now click the other end.' : VL.mode === 'track' && !vlCount() && !VL.doneMark ? 'Click the object' : '';
   hint.hidden = !msg; hint.textContent = msg || '';
-  vlSteps();
+  vlSteps(); vlEditBar(); vlTicks();
 }
 function vlLenTxt(){ const s = VL.scale; if (!s) return ''; return s.uu === 0.01 ? `${vgSig(s.uv)} cm` : `${vgSig(s.uv)} m`; }
 // the guide above the video: three steps (scale, mark, graphs), one instruction and the one or two buttons that step needs.
 // Origin, tilt, lens fix and object size wait under Adjust, so a first-timer sees only what the next click needs.
 function vlStage(){ if (VL.mode === 'axes' || VL.mode === 'line') return 0; if (VL.mode === 'scale' || !VL.scale) return 1; return VL.doneMark && vlCount() >= 2 ? 3 : 2; }
 function vlSteps(){
-  const el = vlQ('#vl-steps'); if (!el) return; if (!VL.W){ el.innerHTML = ''; return; }
+  const el = vlQ('#vl-steps'); if (!el || (VL.aim && VL.aim.drag)) return; if (!VL.W){ el.innerHTML = ''; return; }
   const stg = vlStage(), tot = vlCount(), T = VL.tracks[VL.cur], n = Object.keys(T.pts).length, multi = VL.tracks.length > 1, obj = multi ? `object ${esc(T.name)}` : 'the object';
   const pill = (i, t, done) => `<button type="button" class="vl-pill${stg === i ? ' on' : ''}${done ? ' done' : ''}" data-vl="go-step" data-k="${i}"${stg === i ? ' aria-current="step"' : ''}><span class="vl-stn">${done && stg !== i ? '✓' : i}</span>${t}</button>`;
   const B = (a, t, cls = '', more = '') => `<button type="button" class="vl-b ${cls}" data-vl="${a}"${more}>${t}</button>`;
@@ -407,11 +428,11 @@ function vlSteps(){
     const many = n >= 5;
     h = auto ? `Following ${obj}…` : many ? `${n} marks on ${obj}` : n ? `Click ${obj} again · ${n} mark${n === 1 ? '' : 's'}` : tot ? `Click ${obj}` : `Find ${obj}, then click it`;
     const LA = !auto && VL.lastAuto && VL.lastAuto.ti === VL.cur ? VL.lastAuto.fr.filter(f => T.pts[f]) : [], un = vlUnsure(VL.cur);
-    p = auto ? 'Press Stop if it loses the object, then click it yourself.' : LA.length ? `The computer marked ${LA.length} frame${LA.length === 1 ? '' : 's'}.${un.length ? ` ${un.length} look${un.length === 1 ? 's' : ''} unsure (orange ring): go to ${un.length === 1 ? 'it' : 'each'} and click the right spot.` : ' Step back with ◀ to check the dots sit on the object.'} If the motion goes on, keep going; then press Done.` : many ? 'Step back with ◀ to check the dots sit on the object; click the right spot to fix one. Keep going to the end of the motion, then press Done.' : n ? (VL.noFollow ? 'The video stepped forward a frame. Keep clicking the object in each frame.' : 'The video stepped forward a frame. Keep clicking, or let the computer follow it from here.') : tot ? `Go to the frame where it starts moving (◀ ▶), then click the middle of ${obj}.` : `Press Watch to see what moves. Then step with ◀ ▶ to the moment it starts moving, and click the middle of it. Your first click is the starting point, 0, 0.`;
+    p = auto ? 'Press Stop if it loses the object, then click it yourself.' : LA.length ? `The computer marked ${LA.length} frame${LA.length === 1 ? '' : 's'}.${un.length ? ` ${un.length} look${un.length === 1 ? 's' : ''} unsure (orange ring): go to ${un.length === 1 ? 'it' : 'each'} and click the right spot.` : ' Step back with ◀ to check the dots sit on the object.'} If the motion goes on, keep going; then press Done.` : many ? 'Step back with ◀ to check the dots sit on the object; drag a dot to fix it. Keep going to the end of the motion, then press Done.' : n ? (VL.noFollow ? 'The video stepped forward a frame. Keep clicking the object in each frame. Wrong spot? Press Undo, or drag the dot.' : 'The video stepped forward a frame. Keep clicking, or let the computer follow it from here. Wrong spot? Press Undo, or drag the dot.') : tot ? `Go to the frame where it starts moving (◀ ▶), then click the middle of ${obj}.` : `Press Watch to see what moves. Then step with ◀ ▶ to the moment it starts moving, and click the middle of it. Your first click is the starting point, 0, 0.`;
     if (preQ) p = `First answer the ${preQ === 1 ? 'prediction' : `${preQ} predictions`} in the Questions tab. ` + p;
     act = (preQ && VL.tab !== 'qs' && !vlqDock() ? B('q-go', 'Make your prediction' + (preQ > 1 ? 's' : '')) : '') + (!n && !tot && !auto ? B('watch', '▶ Watch the video', 'vl-pri', ' title="Play the video (press again to pause)"') : '') + (auto ? B('auto', 'Stop', 'vl-dng') : (n && !VL.noFollow ? B('auto', 'Let the computer follow it', !many ? 'vl-pri' : '', ' title="Finds the object in each next frame by matching how it looks (no AI)"') : '')
       + (un.length ? B('unsure-go', un.length > 1 ? 'Next unsure mark' : 'Go to the unsure mark') : '') + (LA.length ? B('auto-undo', 'Undo the computer’s marks', 'vl-q') : '')
-      + (T.pts[VL.f] && !LA.length ? B('del', 'Remove this mark', 'vl-q') : '') + (tot >= 2 && !auto ? B('go-step', 'Done: see the graphs', many ? 'vl-pri' : '', ' data-k="3"') : '')); }
+      + (tot >= 2 && !auto ? B('go-step', 'Done: see the graphs', many ? 'vl-pri' : '', ' data-k="3"') : '')); }
   else if (stg === 3){ h = 'Read the graphs';
     p = 'Each dot is one moment: time goes across, the measurement goes up. Under each graph it says in words what the motion did. Point at a dot to see that moment in the video.';
     act = (VL.view !== 'graph' ? B('view', 'Big graphs', 'vl-pri', ' data-v="graph"') : B('view', 'Show the video too', '', ' data-v="split"')) + (VL.qs && VL.tab !== 'qs' && !vlqDock() ? B('q-go', `Answer the questions (${vlqDone()}/${VL.qs.q.length})`) : '') + B('report', 'Lab report…', '', ' title="A printable page with your graphs, data and a claim-evidence-reasoning section"') + B('go-step', 'Mark more', '', ' data-k="2"') + (VL.tracks.length < 4 ? B('obj-add', '+ Another object') : ''); }
@@ -419,11 +440,16 @@ function vlSteps(){
     act = `<button type="button" class="vl-b" data-vl="tilt" data-d="-1" aria-label="Tilt 1 degree clockwise">↻ 1°</button><span class="vl-num">${vgNum(VL.axes.ang * 180 / Math.PI, 1)}°</span><button type="button" class="vl-b" data-vl="tilt" data-d="1" aria-label="Tilt 1 degree counterclockwise">↺ 1°</button><button type="button" class="vl-b" data-vl="tilt0">Level</button>${VL.axes.o ? B('axes-reset', 'Origin at first mark', 'vl-q') : ''}<span class="vl-sp"></span>` + B('mode', 'Done', 'vl-pri', ' data-m="track"'); }
   else { h = 'Fix wide-lens bend'; p = 'Click points along a straight edge, as the Lens tab says. Press Done there when finished.'; }
   const sv = stg >= 2 ? vlStrays() : [];
-  let warn = ''; if (sv.length) warn = `<div class="vl-warn" role="status"><b>${sv.length === 1 ? `The mark at frame ${sv[0].f + 1} is far from the others.` : `${sv.length} marks sit far from the others.`}</b> It may be a stray click, and it stretches the time axis and spoils fits. <span class="vl-trow">${B('stray-del', sv.length === 1 ? 'Remove it' : 'Remove them', 'vl-pri')}${B('stray-go', 'Show me')}</span></div>`;
+  const jp = !sv.length && stg >= 2 && !VL.auto ? vlJump() : null;
+  // a warning takes the guide's place (same three lines: what's wrong, what to do, buttons) so the video doesn't jump under the pointer
+  let warn = false; if (jp){ warn = true; h = `⚠ Frames ${jp.a + 1} and ${jp.b + 1} are far apart${jp.sp ? ` (${vgNum(jp.sp, 0)} m/s in one step)` : ''}`; p = 'One is probably a misclick. Drag the wrong dot onto the object, or remove it.';
+    act = B('jump-del', `Remove frame ${jp.b + 1}’s mark`, 'vl-pri', ` data-f="${jp.b}"`) + B('jump-go', `Show frame ${jp.a + 1}`, '', ` data-f="${jp.a}"`) + B('jump-go', `Show frame ${jp.b + 1}`, '', ` data-f="${jp.b}"`); }
+  else if (sv.length){ warn = true; h = `⚠ ${sv.length === 1 ? `The mark at frame ${sv[0].f + 1} is far from the others` : `${sv.length} marks sit far from the others`}`; p = 'It may be a stray click, and it stretches the time axis and spoils fits.';
+    act = B('stray-del', sv.length === 1 ? 'Remove it' : 'Remove them', 'vl-pri') + B('stray-go', 'Show me'); }
   el.innerHTML = `<div class="vl-prog">${pill(1, 'Scale', !!VL.scale)}<i class="vl-pl" aria-hidden="true"></i>${pill(2, 'Mark', tot >= 2)}<i class="vl-pl" aria-hidden="true"></i>${pill(3, 'Graphs', stg === 3)}<span class="vl-sp"></span>`
     + (multi ? `<span class="vl-objs">${VL.tracks.map((Q, i) => `<button type="button" class="vl-chip${i === VL.cur ? ' on' : ''}" data-vl="obj" data-i="${i}" aria-pressed="${i === VL.cur}" title="Mark object ${esc(Q.name)}"><i style="background:${Q.color}"></i>${esc(Q.name)}<small>${Object.keys(Q.pts).length}</small></button>`).join('')}</span>` : '')
     + `<button type="button" class="vl-b vl-q" data-vl="adjust" aria-haspopup="true" title="Origin and tilt, wide-lens fix, object size, more objects">Adjust ▾</button></div>
-    <div class="vl-coach" aria-live="polite"><div class="vl-ch1">${h}</div>${warn || `<div class="vl-ch2">${p}</div>`}${act ? `<div class="vl-trow">${act}</div>` : ''}</div>`;
+    <div class="vl-coach${warn ? ' vl-cwarn' : ''}" aria-live="polite"><div class="vl-ch1">${h}</div><div class="vl-ch2">${p}</div>${act ? `<div class="vl-trow">${act}</div>` : ''}</div>`;
 }
 function vlCtlTime(){ const t = vlQ('#vl-ft'); if (t) t.innerHTML = `Frame <b>${VL.f + 1}</b> of ${VL.n} · <b>${vgNum(vlT(VL.f), 3)} s</b>`; const s = vlQ('#vl-seek'); if (s && +s.value !== VL.f) s.value = VL.f; const pct = VL.n > 1 ? VL.f / (VL.n - 1) * 100 : 0; if (s) s.style.setProperty('--p', pct + '%'); }
 function vlCtl(){
@@ -432,13 +458,25 @@ function vlCtl(){
   if (VL.ctlKey === key){ const b = vlQ('[data-vl="play"]'); if (b) b.textContent = pl ? 'Pause' : 'Play'; vlCtlTime(); return; }
   VL.ctlKey = key;
   el.innerHTML = `<button type="button" class="vl-b vl-ic" data-vl="step" data-d="-1" aria-label="Back one frame" title="Back one frame (←)">◀</button><button type="button" class="vl-b vl-play" data-vl="play" title="Play or pause (Space)">${pl ? 'Pause' : 'Play'}</button><button type="button" class="vl-b vl-ic" data-vl="step" data-d="1" aria-label="Forward one frame" title="Forward one frame (→)">▶</button>
-    <span class="vl-ft" id="vl-ft"></span><input type="range" id="vl-seek" min="0" max="${VL.n - 1}" step="1" value="${VL.f}" aria-label="Frame">
-    <button type="button" class="vl-b" data-vl="fps" aria-haspopup="true" title="The frame rate it was filmed at sets the time between frames">${vgNum(VL.fps, VL.fps % 1 ? 2 : 0)} fps${VL.fps !== VL.ffps ? ' · slow-mo' : ''}</button>
-    <button type="button" class="vl-b" data-vl="every" aria-haspopup="true" title="How many frames the video steps after each mark">${VL.every === 1 ? 'Every frame' : `Every ${VL.every} frames`}</button>`;
-  vlCtlTime(); const s = vlQ('#vl-seek');
+    <span class="vl-ft" id="vl-ft"></span><span class="vl-seekw"><input type="range" id="vl-seek" min="0" max="${VL.n - 1}" step="1" value="${VL.f}" aria-label="Frame"><svg class="vl-ticks" id="vl-ticks" viewBox="0 0 1000 10" preserveAspectRatio="none" aria-hidden="true"></svg></span><span class="vl-edit" id="vl-edit"></span>
+    <button type="button" class="vl-b" data-vl="fps" aria-haspopup="true" title="Frame rate it was filmed at, and how far the video steps after each mark">${vgNum(VL.fps, VL.fps % 1 ? 2 : 0)} fps${VL.fps !== VL.ffps ? ' · slow-mo' : ''}${VL.every > 1 ? ` · every ${VL.every}` : ''}</button>`;
+  vlCtlTime(); VL.editK = VL.tickK = ''; vlEditBar(); vlTicks(); const s = vlQ('#vl-seek');
   s.addEventListener('pointerdown', () => { VL.scrub = true; }); s.addEventListener('input', () => vlGo(+s.value));
   s.addEventListener('change', () => { VL.scrub = false; vlGo(+s.value); });
 }
+// Undo, Redo and Remove mark sit under the video in every step, so a misclick is easy to take back
+const vlKeyTip = t => /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? t.replace('Ctrl+Shift+', '⇧⌘').replace('Ctrl+', '⌘') : t;
+function vlEditBar(){ const e = vlQ('#vl-edit'); if (!e) return; const T = VL.tracks[VL.cur], here = !!(T && T.pts[VL.f] && VL.mode === 'track'), u = VL.hist.length > 0, r = VL.redo.length > 0, k = [u, r, here, VL.auto].join();
+  if (VL.editK === k) return; VL.editK = k; const off = VL.auto ? ' disabled' : '';
+  e.innerHTML = `<button type="button" class="vl-b" data-vl="undo"${u ? off : ' disabled'} title="${vlKeyTip('Undo (Ctrl+Z)')}">↶ Undo</button><button type="button" class="vl-b vl-ic" data-vl="redo"${r ? off : ' disabled'} aria-label="Redo" title="${vlKeyTip('Redo (Ctrl+Shift+Z)')}">↷</button>`
+    + (here ? `<button type="button" class="vl-b" data-vl="del"${off} title="Remove the mark on this frame (Delete)">✕ Remove mark</button>` : ''); }
+// the marked frames, as ticks under the time slider (the object being marked in full color)
+function vlTicks(){ const sv = vlQ('#vl-ticks'); if (!sv || !VL.n) return; const k = VL.tracks.map(T => Object.keys(T.pts).join(',')).join('|') + VL.cur + '/' + VL.n; if (VL.tickK === k) return; VL.tickK = k;
+  const w = Math.max(2.5, 1000 / VL.n * 0.7), N = Math.max(1, VL.n - 1); sv.innerHTML = VL.tracks.map((T, ti) => Object.keys(T.pts).map(Number).filter(isFinite).map(f => `<rect x="${(f / N * 1000 - w / 2).toFixed(1)}" y="${ti === VL.cur ? 0 : 5}" width="${w.toFixed(1)}" height="${ti === VL.cur ? 10 : 5}" fill="${esc(String(T.color))}"${ti === VL.cur ? '' : ' opacity=".6"'}/>`).join('')).join(''); }
+// two marks next to each other that are much too far apart for one step: almost always a misclick (a 10th grader's thrown ball is under 35 m/s)
+function vlJump(){ const T = VL.tracks[VL.cur]; if (!T) return null; const fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b); if (fr.length < 2) return null; const m = vlMPerPx(), D = Math.hypot(VL.W, VL.H); let w = null;
+  vlRuns(fr).forEach(run => { for (let i = 1; i < run.length; i++){ const a = vlUndist(T.pts[run[i - 1]]), b = vlUndist(T.pts[run[i]]), px = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = run[i] - run[i - 1], sp = m ? px * m * VL.fps / steps : null;
+    const bad = Math.max(sp != null ? sp / 35 : 0, px / steps / (0.3 * D)); if (bad > 1 && (!w || bad > w.bad)) w = {a:run[i - 1], b:run[i], sp, bad}; } }); return w; }
 function vlLayout(){
   if (!VL.el) return; const el = VL.el, fs = document.fullscreenElement === el;
   el.dataset.view = VL.view; el.classList.toggle('vl-fs', fs);
@@ -685,7 +723,7 @@ function vlTable(){
   if (!D.length){ box.innerHTML = `<p class="vl-sm vl-pad">${VL.W ? 'Marks show up here as you click.' : 'Open a video to start.'}</p>`; return; }
   const m = u === 'm', n2 = (x, d) => vlFix(x, m ? d : 1); // meters: mm for positions, 0.01 for rates
   box.innerHTML = `<div class="vl-tbar"><button type="button" class="vl-b" data-vl="copy">Copy table</button><button type="button" class="vl-b" data-vl="csv">Download CSV</button><span class="vl-sp"></span><span class="vl-sm">${VL.smooth ? `Velocity and acceleration come from a curve through ${VL.smooth * 2 + 1} points around each one (Graph options).` : 'Velocity and acceleration use the points before and after each one.'}</span></div>`
-    + D.map(d => `${D.length > 1 ? `<h4 class="vl-th"><i style="background:${d.T.color}"></i>Object ${esc(d.T.name)}</h4>` : ''}<div class="vl-tw"><table class="vl-tab"><thead><tr><th scope="col">t (s)</th><th scope="col">x (${u})</th><th scope="col">y (${u})</th><th scope="col">v<sub>x</sub> (${v})</th><th scope="col">v<sub>y</sub> (${v})</th><th scope="col">a<sub>x</sub> (${a})</th><th scope="col">a<sub>y</sub> (${a})</th></tr></thead><tbody>${d.fr.map((f, i) => `<tr data-vl="row" data-f="${f}"${f === VL.f ? ' class="on"' : ''}><td>${vgNum(d.t[i], 3)}</td><td>${n2(d.x[i], 3)}</td><td>${n2(d.y[i], 3)}</td><td>${n2(d.vx[i], 2)}</td><td>${n2(d.vy[i], 2)}</td><td>${n2(d.ax[i], 2)}</td><td>${n2(d.ay[i], 2)}</td></tr>`).join('')}</tbody></table></div>`).join('');
+    + D.map(d => `${D.length > 1 ? `<h4 class="vl-th"><i style="background:${d.T.color}"></i>Object ${esc(d.T.name)}</h4>` : ''}<div class="vl-tw"><table class="vl-tab"><thead><tr><th scope="col">t (s)</th><th scope="col">x (${u})</th><th scope="col">y (${u})</th><th scope="col">v<sub>x</sub> (${v})</th><th scope="col">v<sub>y</sub> (${v})</th><th scope="col">a<sub>x</sub> (${a})</th><th scope="col">a<sub>y</sub> (${a})</th><th scope="col"><span class="vl-vh">Remove</span></th></tr></thead><tbody>${d.fr.map((f, i) => `<tr data-vl="row" data-f="${f}"${f === VL.f ? ' class="on"' : ''}><td>${vgNum(d.t[i], 3)}</td><td>${n2(d.x[i], 3)}</td><td>${n2(d.y[i], 3)}</td><td>${n2(d.vx[i], 2)}</td><td>${n2(d.vy[i], 2)}</td><td>${n2(d.ax[i], 2)}</td><td>${n2(d.ay[i], 2)}</td><td class="vl-rd"><button type="button" class="vl-x" data-vl="row-del" data-ti="${VL.tracks.indexOf(d.T)}" data-f="${f}" aria-label="Remove the mark at ${vgNum(d.t[i], 3)} s" title="Remove this mark">✕</button></td></tr>`).join('')}</tbody></table></div>`).join('');
 }
 function vlTSV(sep){ const D = vlData().filter(d => d.fr.length), u = vlU(); const rows = [];
   D.forEach(d => { if (D.length > 1) rows.push(`Object ${d.T.name}`); rows.push(['t (s)', `x (${u})`, `y (${u})`, `vx (${u}/s)`, `vy (${u}/s)`, `ax (${u}/s^2)`, `ay (${u}/s^2)`].join(sep));
@@ -725,7 +763,11 @@ async function vlAct(e){
   else if (a === 'mode'){ const m = b.dataset.m; if (m === 'lens'){ VL.tab = 'lens'; vlLayout(); return; } if (!VL.W) return; VL.mode = m; VL.tmp = []; if (m === 'track' && VL.tab === 'lens') VL.tab = 'graph'; vlLayout(); }
   else if (a === 'obj'){ VL.cur = +b.dataset.i; vlPaint(); vlRes(); }
   else if (a === 'obj-add') vlObjAdd();
-  else if (a === 'del'){ const T = VL.tracks[VL.cur]; if (T.pts[VL.f]){ vlSnap(); delete T.pts[VL.f]; vlPaint(); vlRes(); } else vlToast('No mark on this frame.'); }
+  else if (a === 'del') vlDelMark();
+  else if (a === 'undo' || a === 'redo'){ VL.lastMk = null; VL.hovMk = null; if (a === 'undo') vlRestore(VL.hist, VL.redo); else vlRestore(VL.redo, VL.hist); }
+  else if (a === 'jump-go') vlGo(+b.dataset.f);
+  else if (a === 'jump-del'){ const f = +b.dataset.f, T = VL.tracks[VL.cur]; if (T.pts[f]){ vlSnap(); delete T.pts[f]; vlGo(f); vlPaint(); vlRes(); vlToast('Removed it. Click the object to mark this frame again.'); } }
+  else if (a === 'row-del'){ const T = VL.tracks[+b.dataset.ti], f = +b.dataset.f; if (T && T.pts[f]){ vlSnap(); delete T.pts[f]; vlPaint(); vlRes(); } }
   else if (a === 'auto') vlAuto();
   else if (a === 'go-step'){ const k = +b.dataset.k; if (k === 1){ VL.mode = 'scale'; VL.doneMark = false; } else if (!VL.scale){ vlToast('Set the scale first: click both ends of the meter stick.'); return; } else if (k === 2){ VL.mode = 'track'; VL.doneMark = false; } else { if (vlCount() < 2){ vlToast('Mark the object in two or more frames first.'); return; } if (!VL.doneMark && await vlqPreGate()) return; VL.mode = 'track'; VL.doneMark = true; VL.tab = 'graph'; if (VL.view === 'split' && window.innerWidth < 1600 && !VL.bigOnce){ VL.bigOnce = true; VL.view = 'graph'; } } /* on a laptop screen the graphs get the room (once; the guide offers the video back) */ VL.tmp = []; vlLayout(); }
   else if (a === 'stray-del'){ const sv = vlStrays(); if (sv.length){ vlSnap(); sv.forEach(x => { delete VL.tracks[x.ti].pts[x.f]; }); vlPaint(); vlRes(); vlLayout(); vlToast(`Removed ${sv.length} stray mark${sv.length === 1 ? '' : 's'}. Ctrl+Z brings ${sv.length === 1 ? 'it' : 'them'} back.`); } }
@@ -733,17 +775,17 @@ async function vlAct(e){
   else if (a === 'unsure-go'){ const un = vlUnsure(VL.cur); if (un.length){ vlGo(un.find(f => f > VL.f) ?? un[0]); } }
   else if (a === 'auto-undo'){ const L = VL.lastAuto; if (L){ vlSnap(); L.fr.forEach(f => { delete VL.tracks[L.ti].pts[f]; }); VL.lastAuto = null; const left = Object.keys(VL.tracks[L.ti].pts).map(Number).sort((x, y) => x - y); if (left.length) vlGo(left[left.length - 1]); vlPaint(); vlRes(); vlLayout(); vlToast('Removed the computer’s marks.'); } }
   else if (a === 'axes-reset'){ vlSnap(); VL.axes.o = null; vlPaint(); vlRes(); }
-  else if (a === 'adjust') vlPop(b, `<div class="vl-menu" role="menu"><button type="button" role="menuitem" data-p="axes"${VL.W ? '' : ' disabled'}>Move the origin or tilt the axes</button><button type="button" role="menuitem" data-p="lens">Fix wide-lens bend</button><button type="button" role="menuitem" data-p="scale"${VL.scale ? '' : ' disabled'}>Change the scale</button><hr><button type="button" role="menuitem" data-p="size">Object size for following: ${VL.rad * 2} px</button>${VL.tracks.length < 4 ? '<button type="button" role="menuitem" data-p="obj">Mark another object (for a collision)</button>' : ''}</div>`,
-      k => { if (k === 'axes'){ VL.mode = 'axes'; VL.tmp = []; vlLayout(); } else if (k === 'lens'){ VL.tab = 'lens'; vlLayout(); } else if (k === 'scale'){ VL.mode = 'scale'; VL.tmp = []; vlLayout(); } else if (k === 'obj') vlObjAdd(); else if (k === 'size') setTimeout(() => vlSizePop(vlQ('[data-vl="adjust"]')), 0); });
+  else if (a === 'adjust') vlPop(b, `<div class="vl-menu" role="menu"><button type="button" role="menuitem" data-p="axes"${VL.W ? '' : ' disabled'}>Move the origin or tilt the axes</button><button type="button" role="menuitem" data-p="lens">Fix wide-lens bend</button><button type="button" role="menuitem" data-p="scale"${VL.scale ? '' : ' disabled'}>Change the scale</button><hr><button type="button" role="menuitem" data-p="size">Object size for following: ${VL.rad * 2} px</button>${VL.tracks.length < 4 ? '<button type="button" role="menuitem" data-p="obj">Mark another object (for a collision)</button>' : ''}<hr><button type="button" role="menuitem" data-p="clear"${vlCount() ? '' : ' disabled'}>Clear all marks…</button></div>`,
+      k => { if (k === 'axes'){ VL.mode = 'axes'; VL.tmp = []; vlLayout(); } else if (k === 'lens'){ VL.tab = 'lens'; vlLayout(); } else if (k === 'scale'){ VL.mode = 'scale'; VL.tmp = []; vlLayout(); } else if (k === 'obj') vlObjAdd(); else if (k === 'clear') vlClearAll(); else if (k === 'size') setTimeout(() => vlSizePop(vlQ('[data-vl="adjust"]')), 0); });
   else if (a === 'size') vlSizePop(b);
   else if (a === 'tilt'){ vlSnap(); VL.axes.ang += +b.dataset.d * Math.PI / 180; vlPaint(); vlRes(); }
   else if (a === 'tilt0'){ vlSnap(); VL.axes.ang = 0; vlPaint(); vlRes(); }
   else if (a === 'scale-len'){ VL.tmp = [VL.scale.a, VL.scale.b]; vlScaleLen(); }
   else if (a === 'fps') vlPop(b, `<div class="vl-menu vl-fpsm"><p class="vl-sm">Filmed at (frames per second)</p><div class="vl-seg vl-wrap">${[24, 25, 30, 60, 120, 240].map(r => `<button type="button" data-p="${r}" aria-pressed="${VL.fps === r}">${r}</button>`).join('')}</div>
       <label class="vl-sm vl-row">Other <input class="vl-inp vl-n" type="number" min="1" max="2000" step="any" value="${VL.fps}" id="vl-fpsin"><button type="button" class="vl-b" data-p="in">Set</button></label>
-      <p class="vl-sm">${VL.fpsGuess ? `The file plays at ${vgNum(VL.fpsGuess, VL.fpsGuess % 1 ? 2 : 0)} fps.` : 'This browser couldn’t read the file’s frame rate; 30 is a guess.'} A slow-motion clip was filmed faster than it plays (often 120 or 240). Pick the rate it was filmed at, or times come out too long.</p></div>`,
-      (v, btn, pop) => { const r = v === 'in' ? +pop.querySelector('#vl-fpsin').value : +v; if (!(r > 0)) return true; vlSnap(); VL.fps = r; vlCtl(); vlRes(); return false; })
-  else if (a === 'every') vlPop(b, `<div class="vl-menu" role="menu">${[1, 2, 3, 4, 5, 10].map(r => `<button type="button" role="menuitemradio" aria-checked="${VL.every === r}" data-p="${r}">Every ${r === 1 ? 'frame' : r + ' frames'}</button>`).join('')}</div>`, v => { VL.every = +v; vlCtl(); })
+      <p class="vl-sm">${VL.fpsGuess ? `The file plays at ${vgNum(VL.fpsGuess, VL.fpsGuess % 1 ? 2 : 0)} fps.` : 'This browser couldn’t read the file’s frame rate; 30 is a guess.'} A slow-motion clip was filmed faster than it plays (often 120 or 240). Pick the rate it was filmed at, or times come out too long.</p>
+      <p class="vl-sm vl-fph">After each mark, step forward</p><div class="vl-seg vl-wrap">${[1, 2, 3, 5, 10].map(r => `<button type="button" data-p="e${r}" aria-pressed="${VL.every === r}">${r === 1 ? 'Every frame' : r}</button>`).join('')}</div></div>`,
+      (v, btn, pop) => { if (v[0] === 'e'){ VL.every = +v.slice(1); vlCtl(); return false; } const r = v === 'in' ? +pop.querySelector('#vl-fpsin').value : +v; if (!(r > 0)) return true; vlSnap(); VL.fps = r; vlCtl(); vlRes(); return false; })
   else if (a === 'tool'){ VL.graphs.forEach(g => { g.tool = b.dataset.k; g.hov = null; }); vlGraphs(); }
   else if (a === 'mod-reset'){ VL.model[b.dataset.k] = vlModelStart(b.dataset.k, vlData()); vlGraphs(); }
   else if (a === 'strobe') vlStrobeShow();
@@ -775,10 +817,11 @@ async function vlAct(e){
       else if (k === 'report') vlReport();
       else if (k === 'csv') vlSave('video-lab.csv', vlTSV(','), 'text/csv');
       else if (k === 'copy') navigator.clipboard.writeText(vlTSV('\t')).then(() => vlToast('Copied. Paste it into a spreadsheet.'), () => vlToast('Copy didn’t work here. Use Download CSV.'));
-      else if (k === 'clear'){ if (await vlAsk('Clear all marks?', '<p>Every object’s marks go. Ctrl+Z brings them back.</p>', 'Clear', true)){ vlSnap(); VL.tracks.forEach(T => { T.pts = {}; }); vlPaint(); vlRes(); } } });
+      else if (k === 'clear') vlClearAll(); });
   else if (a === 'help') vlPop(b, `<div class="vl-menu vl-help"><b>Film it well</b><ol><li>Use the 1× or 2× lens, not 0.5×. Stand back 3 m or more.</li><li>Hold the phone still and square to the motion (a tripod or a stack of books).</li><li>Put a meter stick in the same plane as the motion.</li><li>Keep the motion in the middle of the picture.</li><li>On iPhones, Settings → Camera → Formats → Most Compatible plays on every Chromebook.</li></ol>
-      <b>Keys</b><ul><li>← → step a frame (Shift: 10 frames), Space plays</li><li>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes this frame’s mark</li><li>On a graph: ← → move along the points, + − zoom, 0 fits all</li><li>F full screen, Esc closes</li></ul><p class="vl-sm">Velocity is (x after − x before) ÷ (time between them), so you can check any row by hand.</p></div>`, () => false);
+      <b>Keys</b><ul><li>← → step a frame (Shift: 10 frames), Space plays</li><li>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes this frame’s mark (or the one you just placed)</li><li>Drag a dot to move it; right-click a dot to remove it</li><li>On a graph: ← → move along the points, + − zoom, 0 fits all</li><li>F full screen, Esc closes</li></ul><p class="vl-sm">Velocity is (x after − x before) ÷ (time between them), so you can check any row by hand.</p></div>`, () => false);
 }
+async function vlClearAll(){ if (await vlAsk('Clear all marks?', '<p>Every object’s marks go, so you can start marking again. Undo brings them back.</p>', 'Clear marks', true)){ vlSnap(); VL.tracks.forEach(T => { T.pts = {}; }); VL.doneMark = false; VL.lastMk = null; VL.lastAuto = null; vlPaint(); vlRes(); vlLayout(); } }
 function vlSample(){ VL.v.crossOrigin = 'anonymous'; vlLoad(null, 'media/vl-sample.webm'); VL.v.addEventListener('error', () => { vlQ('#vl-empty').hidden = false; vlToast('The sample video isn’t available here.'); }, {once:true}); }
 function vlObjAdd(){ vlSnap(); VL.mode = 'track'; VL.doneMark = false; const i = VL.tracks.length; VL.tracks.push({name:'ABCD'[i], color:VL_COLORS[i], pts:{}}); VL.cur = i; const f0 = vlF0(); if (vlCount()) vlGo(f0); vlPaint(); vlRes(); vlLayout(); vlToast(`Now marking object ${'ABCD'[i]}. Start at the same frame as A.`); }
 function vlSizePop(b){ vlPop(b, `<div class="vl-menu" role="menu">${[8, 12, 16, 24, 32, 48].map(r => `<button type="button" role="menuitemradio" aria-checked="${VL.rad === r}" data-p="${r}">${r * 2} px${r === 16 ? ' (most balls)' : ''}</button>`).join('')}</div>`, v => { VL.rad = +v; vlPaint(); }); }
@@ -801,7 +844,7 @@ function vlKey(e){
   if (e.key === 'ArrowRight' || e.key === '.'){ e.preventDefault(); vlGo(VL.f + (e.shiftKey ? 10 : 1)); }
   else if (e.key === 'ArrowLeft' || e.key === ','){ e.preventDefault(); vlGo(VL.f - (e.shiftKey ? 10 : 1)); }
   else if (e.key === ' ' && !(t && /^(BUTTON|SUMMARY)$/.test(t.tagName))){ e.preventDefault(); vlPlay(); }
-  else if ((e.key === 'Delete' || e.key === 'Backspace') && VL.mode === 'track'){ e.preventDefault(); vlAct({target:vlQ('[data-vl="del"]') || document.body}); }
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && VL.mode === 'track' && !VL.auto){ e.preventDefault(); vlDelMark(); }
   else if ((e.key === '+' || e.key === '=') && VL.W){ e.preventDefault(); vlZoom(1.5); }
   else if ((e.key === '-' || e.key === '_') && VL.W){ e.preventDefault(); vlZoom(1 / 1.5); }
   else if (e.key === '0' && VL.W){ e.preventDefault(); VL.zm = {s:1, x:0, y:0}; vlZoom(1); }
@@ -810,6 +853,21 @@ function vlKey(e){
 try { if (typeof ACT !== 'undefined') Object.assign(ACT, {'video-lab':() => vlOpen({teacher:true})}); } catch (e){}
 
 const VL_CSS = `
+.vl-fph{margin:10px 0 4px!important;font-weight:600}
+.vl-seekw{flex:1;min-width:120px;position:relative;display:flex;align-items:center}
+.vl-seekw #vl-seek{flex:1;min-width:0}
+.vl-ticks{position:absolute;left:10px;right:10px;bottom:1px;height:6px;pointer-events:none}
+.vl-edit{display:inline-flex;gap:4px;align-items:center}
+.vl-edit:empty{display:none}
+.vl-stage.vl-grab{cursor:grab}
+.vl-stage.vl-grabbing,.vl-stage.vl-grabbing *{cursor:grabbing}
+.vl-x{border:0;background:transparent;color:var(--muted,#5b6474);width:26px;height:26px;border-radius:50%;cursor:pointer;font:inherit;line-height:1}
+.vl-x:hover,.vl-x:focus-visible{background:#ffe3e3;color:#c92a2a}
+.vl-tab td.vl-rd{padding:0 4px;text-align:center}
+.vl-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.vl-menu .vl-mh{font-size:11.5px;font-weight:650;color:var(--muted,#5b6474);padding:6px 10px 2px}
+.vl-menu .vl-mtip{padding:4px 10px 2px;margin:0}
+
 #vl{position:fixed;inset:0;z-index:58;background:var(--bg,#eef0f4);color:var(--ink,#10131a);display:flex;flex-direction:column;font:14px/1.45 Inter,system-ui,-apple-system,sans-serif;--vlr:10px}
 #vl *{box-sizing:border-box}#vl sub{font-size:.72em;line-height:0}
 .vl-top{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line,#dde2ea);background:var(--panel,#fff);min-height:52px}
@@ -834,7 +892,9 @@ const VL_CSS = `
 .vl-objs{display:inline-flex;gap:4px;margin-right:4px}
 .vl-warn{margin-top:2px;padding:7px 10px;border-radius:8px;background:#fff4e6;color:#7a3b00;font-size:13px;display:grid;gap:6px}.vl-warn .vl-trow{margin:0}
 html.dk #vl .vl-warn{background:#3a2410;color:#ffd8a8}
-.vl-coach{background:var(--panel,#fff);border:1px solid var(--line,#dde2ea);border-radius:var(--vlr);padding:8px 12px;display:grid;gap:3px}.vl-ch1{font-weight:650;font-size:15px}.vl-ch2{font-size:13px;color:var(--muted,#5b6474)}.vl-coach .vl-trow{margin-top:3px}.vl-coach .vl-b{min-height:30px;padding:4px 11px}
+html.dk #vl .vl-coach.vl-cwarn{background:#3a2410;color:#ffd8a8;border-color:#7a4a1a}
+.vl-coach.vl-cwarn{background:#fff4e6;border-color:#ffc078;color:#7a3b00}
+.vl-coach{min-height:94px;align-content:start;background:var(--panel,#fff);border:1px solid var(--line,#dde2ea);border-radius:var(--vlr);padding:8px 12px;display:grid;gap:3px}.vl-ch1{font-weight:650;font-size:15px}.vl-ch2{font-size:13px;color:var(--muted,#5b6474)}.vl-coach .vl-trow{margin-top:3px}.vl-coach .vl-b{min-height:30px;padding:4px 11px}
 @media (max-height:760px){.vl-ch2{font-size:12.5px;line-height:1.35}.vl-left{gap:6px;padding-top:8px}}.vl-strow{display:flex;gap:6px;flex-wrap:wrap}
 .vl-stn{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--bg,#eef0f4);color:var(--muted,#5b6474)}
 .vl-trow{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
@@ -843,11 +903,11 @@ html.dk #vl .vl-warn{background:#3a2410;color:#ffd8a8}
 .vl-stage{position:relative;flex:1;min-height:200px;background:#0b0d12;border-radius:12px;overflow:hidden;cursor:crosshair;touch-action:none;user-select:none}
 .vl-stage.drop{box-shadow:0 0 0 3px var(--brand,#1f4fd8) inset}
 .vl-view{position:absolute;inset:0;transform-origin:0 0}.vl-stage video,.vl-stage #vl-gl,.vl-ov{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.vl-zm{position:absolute;right:10px;bottom:10px;display:flex;align-items:center;gap:4px;background:rgba(10,12,18,.72);border-radius:999px;padding:3px;color:#fff;font-size:12px;z-index:3}.vl-zm[hidden]{display:none}
+.vl-zm{position:absolute;right:10px;top:10px;transition:opacity .15s;display:flex;align-items:center;gap:4px;background:rgba(10,12,18,.72);border-radius:999px;padding:3px;color:#fff;font-size:12px;z-index:3}.vl-zm[hidden]{display:none}
 .vl-zm .vl-b{background:transparent;border-color:transparent;color:#fff;width:30px;min-height:30px}.vl-zm .vl-b:hover{background:rgba(255,255,255,.16)}#vl-zp{min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}
 #vl[data-tall="1"][data-view="split"] .vl-body{grid-template-columns:minmax(560px,44%) minmax(0,1fr)}.vl-ov{pointer-events:none;overflow:visible}
 .vl-loupe{position:absolute;border-radius:50%;box-shadow:0 0 0 2px #fff,0 6px 20px rgba(0,0,0,.45);pointer-events:none;z-index:2}
-.vl-hint{position:absolute;left:10px;top:10px;max-width:calc(100% - 20px);background:rgba(10,12,18,.78);color:#fff;font-size:13px;padding:6px 11px;border-radius:999px;pointer-events:none}
+.vl-hint{position:absolute;left:10px;top:10px;max-width:calc(100% - 190px);background:rgba(10,12,18,.78);color:#fff;font-size:13px;padding:6px 11px;border-radius:999px;pointer-events:none}
 .vl-empty{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;color:#c9d1de;padding:30px;max-width:560px;margin:auto;cursor:default}.vl-empty b{color:#fff;font-size:18px}.vl-empty small{color:#98a2b3}
 .vl-eb{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:6px}.vl-empty .vl-b:not(.vl-pri){background:#1d222c;border-color:#343b48;color:#fff}
 .vl-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.vl-play{min-width:72px}
@@ -906,8 +966,9 @@ html.dk #vl .vl-warn{background:#3a2410;color:#ffd8a8}
 .vl-dlgw{position:absolute;inset:0;background:rgba(10,12,18,.42);display:grid;place-items:center;z-index:80}
 .vl-dlg{background:var(--panel,#fff);color:var(--ink,#10131a);border-radius:14px;padding:18px;width:min(460px,calc(100vw - 24px));box-shadow:0 20px 50px rgba(0,0,0,.3);display:grid;gap:12px}
 .vl-dlg h3{margin:0;font-size:17px}.vl-dlgb{display:grid;gap:8px}.vl-dlgb p{margin:0}.vl-dlga{display:flex;justify-content:flex-end;gap:8px}.vl-dlga [hidden]{display:none}.vl-fl{display:grid;gap:6px;font-weight:500}.vl-fl .vl-inp{flex:1}
-.vl-toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,20px);background:#1d222c;color:#fff;padding:9px 16px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:90;max-width:calc(100vw - 30px)}.vl-toast.on{opacity:1;transform:translate(-50%,0)}
+.vl-toast{position:absolute;left:50%;top:66px;transform:translate(-50%,-12px);box-shadow:0 6px 20px rgba(0,0,0,.25);background:#1d222c;color:#fff;padding:9px 16px;border-radius:999px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:90;max-width:calc(100vw - 30px)}.vl-toast.on{opacity:1;transform:translate(-50%,0)}
 @media (prefers-reduced-motion:reduce){.vl-toast{transition:none}}
+@media (hover:hover){.vl-stage:not(:hover) .vl-zm:not(:focus-within){opacity:.55}}
 @media (max-width:1100px){.vl-hide-s{display:none}.vl-file{display:none}}
-@media (max-width:900px){.vl-body{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(320px,58vh) auto;overflow:auto}#vl .vl-right{display:flex;border-left:0;border-top:1px solid var(--line,#dde2ea);min-height:420px}.vl-top .vl-seg{display:none}}
+@media (max-width:900px){.vl-body{display:block;overflow:auto}.vl-left .vl-stage{flex:none;height:clamp(260px,72vw,62vh)}#vl .vl-right{display:flex;border-left:0;border-top:1px solid var(--line,#dde2ea);min-height:420px}.vl-top .vl-seg{display:none}}
 html.dk #vl .vl-pill.done .vl-stn{background:#1e3a26;color:#8ce99a}`;

@@ -176,7 +176,7 @@ class VLGraph {
     c.globalAlpha = 0.8; c.lineWidth = 1.25; c.beginPath(); if (V.y0 < 0 && V.y1 > 0){ const y = Math.round(this.sy(0)) + 0.5; c.moveTo(L.l, y); c.lineTo(L.r, y); } if (V.x0 < 0 && V.x1 > 0 && S.xl !== 't'){ const x = Math.round(this.sx(0)) + 0.5; c.moveTo(x, L.t); c.lineTo(x, L.b); } c.stroke(); c.globalAlpha = 1;
     // numbers on the axes
     c.font = F(400); c.fillStyle = C.mut; c.textBaseline = 'middle'; c.textAlign = 'right'; Y.t.forEach(v => { const y = this.sy(v); if (y >= L.t - 1 && y <= L.b + 1) c.fillText(vgNum(v, Y.d), L.l - 8, y); });
-    c.textAlign = 'center'; c.textBaseline = 'top'; xt.forEach(v => { const x = this.sx(v); if (x > L.l - 2 && x < L.r + 2) c.fillText(vgNum(v, xd), x, L.b + 8); });
+    c.textAlign = 'center'; c.textBaseline = 'top'; xt.forEach(v => { const x = this.sx(v), t = vgNum(v, xd); if (x > L.l - 2 && x < L.r + 2 && !(tight && x + c.measureText(t).width / 2 > L.r + 6)) c.fillText(t, x, L.b + 8); }); // the last number would run into the axis name beside it
     // axis titles: the vertical one sits above its axis, reading across; the horizontal one under its numbers
     c.font = F(600); c.fillStyle = C.ink; c.textBaseline = 'middle'; const yT = `${S.yl} (${S.yu})`; this.tx(c, yT, 6, fs * 0.9 + 2, 'left');
     c.textBaseline = 'alphabetic'; if (!tight) this.tx(c, `${S.xl} (${S.xu})`, (L.l + L.r) / 2, H - 6, 'center'); else { c.font = F(600); c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText(`${S.xl} (${S.xu})`, L.r + 10, L.b + 8); }
