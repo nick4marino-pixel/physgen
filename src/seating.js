@@ -7,6 +7,7 @@
 const SEAT = {open:false, edit:false, selK:'', selT:'', viewId:'', undo:[], proj:false, bg:[], prevFocus:null, ro:null};
 Object.assign(IC, {seat:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
   lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>', upload:'<path d="M12 15V3M7 8l5-5 5 5"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>'});
+if (!IC.plus) IC.plus = '<path d="M12 5v14M5 12h14"/>';
 if (!IC.search) IC.search = '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>';
 const SEAT_NEAR = 1.6; // seats this close (centre to centre, in seat widths) at different tables count as neighbors
 const SEAT_DECAY = 0.8; // each older chart counts this much less than the one after it
@@ -45,7 +46,8 @@ function seatRoomOfChart(c, ch){ const b = seatData().rooms.find(r => r.id === (
 // The room as the screen shows it: while editing, the room itself; otherwise with the extra seats of the chart on show
 function seatRoom(c){
   const b = seatBase(c); if (SEAT.edit || !b || !c || !c.opts) return b;
-  const sh = seatShown(c); return sh && sh.ch.room === b.id && sh.ch.src !== 'import' ? seatEff(b, sh.ch.extra) : seatEff(b, seatFixedExtra(c, b));
+  const sh = seatShown(c); if (sh && sh.kind === 'view' && sh.ch.src !== 'import' && sh.ch.room !== b.id){ const r = seatData().rooms.find(x => x.id === sh.ch.room); if (r) return seatEff(r, sh.ch.extra); }
+  return sh && sh.ch.room === b.id && sh.ch.src !== 'import' ? seatEff(b, sh.ch.extra) : seatEff(b, seatFixedExtra(c, b));
 }
 // Where extra seats go when the generator picks: one table at a time, trying each and keeping the one whose chart scores best,
 // so the bigger group lands where it keeps past partners apart (and moves around from chart to chart). One extra per table first.
@@ -247,19 +249,22 @@ function seatSolve(c, ro, room, tries = 4, speed = 1){
   // locks: a student pinned to a seat that still exists stays there
   const lockSeat = new Array(P).fill(-1), lockedS = new Set();
   Object.entries(c.rules.lock).forEach(([nk, k]) => { const p = pIdx.get(nk), s = M.idx.get(k); if (p != null && s != null && !lockedS.has(s)){ lockSeat[p] = s; lockedS.add(s); } });
-  const free = []; for (let s = 0; s < N; s++) if (!lockedS.has(s)) free.push(s);
+  // more students than seats: spare places off the chart (index N and up), so the search also picks who waits under the chart.
+  // A student who needs a front seat or sits with a partner waits last.
+  const waitC = names.map(n => front.has(seatNorm(n)) ? 2000 : 0), NS = N + Math.max(0, P - N), free = []; for (let s = 0; s < NS; s++) if (!lockedS.has(s)) free.push(s);
   const cost = (A, pos) => {
     let v = 0;
     for (let s = 0; s < N; s++){ const p = A[s]; if (p >= 0) v += U[p * N + s]; }
+    for (let s = N; s < NS; s++){ const p = A[s]; if (p >= 0) v += waitC[p]; }
     for (const [i, j, k] of M.rels){ const p = A[i], q = A[j]; if (p >= 0 && q >= 0) v += k === 2 ? Wtm[p * P + q] : Wnb[p * P + q]; }
-    for (const [p, q] of together){ const a = pos[p], b = pos[q]; if (a < 0 || b < 0 || !M.rel[a * N + b]) v += 400; else if (M.rel[a * N + b] === 1) v += 40; }
+    for (const [p, q] of together){ const a = pos[p], b = pos[q]; if (a < 0 || b < 0 || a >= N || b >= N || !M.rel[a * N + b]) v += 400; else if (M.rel[a * N + b] === 1) v += 40; }
     if (minN > 1){ tCnt.fill(0); for (let s = 0; s < N; s++) if (A[s] >= 0) tCnt[tOf[s]]++; for (let i = 0; i < tCnt.length; i++) if (tCnt[i] > 0 && tCnt[i] < tMin[i]) v += (tMin[i] - tCnt[i]) * 700; }
     if (mix){ const cnt = {}; for (let s = 0; s < N; s++){ const p = A[s]; if (p < 0 || !tagOf[p]) continue; const key = tabOf[s] + '\u0001' + tagOf[p]; cnt[key] = (cnt[key] || 0) + 1; } for (const key in cnt) if (cnt[key] > 1) v += (cnt[key] - 1) * 30; }
     return v;
   };
   let best = null;
   for (let t = 0; t < tries; t++){
-    const A = new Int16Array(N).fill(-1), pos = new Int16Array(P).fill(-1);
+    const A = new Int16Array(NS).fill(-1), pos = new Int16Array(P).fill(-1);
     for (let p = 0; p < P; p++) if (lockSeat[p] >= 0){ A[lockSeat[p]] = p; pos[p] = lockSeat[p]; }
     const order = shuffle(names.map((_, p) => p).filter(p => lockSeat[p] < 0), Math.random), fs = shuffle(free.slice(), Math.random);
     order.forEach((p, i) => { if (i < fs.length){ A[fs[i]] = p; pos[p] = fs[i]; } });
@@ -277,7 +282,7 @@ function seatSolve(c, ro, room, tries = 4, speed = 1){
     if (!best || cur < best.cost) best = {cost:cur, A:Array.from(A)};
   }
   SEAT.lastCost = best ? best.cost : 0;
-  const seats = {}; if (best) best.A.forEach((p, s) => { if (p >= 0) seats[M.seats[s].k] = names[p]; });
+  const seats = {}; if (best) best.A.forEach((p, s) => { if (p >= 0 && s < N) seats[M.seats[s].k] = names[p]; });
   return seats;
 }
 
@@ -292,12 +297,13 @@ function seatReport(c, ro, room, ch){
     if (ap && (k === 2 || ap.near)){ out.apart.push([a, b, k]); flag(M.seats[i].k, 'bad'); flag(M.seats[j].k, 'bad'); }
     else if (k === 2 && h && h.n){ out.repeat.push([a, b, h.n, h.last]); flag(M.seats[i].k, 'rep'); flag(M.seats[j].k, 'rep'); }
     else if (k === 1 && h && (h.n || h.nn)) out.repNb++; });
-  GP.together.forEach(([a, b]) => { const x = at[seatNorm(a)], y = at[seatNorm(b)]; if (!x || !y || !M.rel[M.idx.get(x) * M.N + M.idx.get(y)]) out.together.push([a, b]); });
+  const inCls = new Set(seatStudents(c, ro).map(seatNorm));
+  GP.together.forEach(([a, b]) => { if (!inCls.has(seatNorm(a)) || !inCls.has(seatNorm(b))) return; const x = at[seatNorm(a)], y = at[seatNorm(b)]; if (!x || !y || !M.rel[M.idx.get(x) * M.N + M.idx.get(y)]) out.together.push([a, b]); });
   c.rules.front.forEach(n => { const k = at[seatNorm(n)]; if (k && M.front[M.idx.get(k)] > 0.5) out.front.push(n); });
   out.unseated = seatStudents(c, ro).filter(n => !at[seatNorm(n)]);
   const minN = Math.max(0, +c.opts.minN || 0); out.small = [];
   if (minN > 1) M.tables.forEach(t => { if (t.n < 2) return; const cnt = M.seats.filter(s => s.t === t.id && seats[s.k]).length; if (cnt > 0 && cnt < Math.min(minN, t.n)) out.small.push([t.label || 'Table ' + M.tno[t.id], cnt]); });
-  const last = seatLatest(c); if (last && ch && last.id !== ch.id && last.room === room.id) Object.entries(last.seats || {}).forEach(([k, n]) => { if (at[seatNorm(n)] === k) out.same++; });
+  const last = seatLatest(c); if (last && ch && last.id !== ch.id && last.room === room.id) Object.entries(last.seats || {}).forEach(([k, n]) => { if (at[seatNorm(n)] === k && c.rules.lock[seatNorm(n)] !== k) out.same++; }); // a locked student stays on purpose
   return out;
 }
 
@@ -333,7 +339,7 @@ function seatSay(m){ const el = $('#seat-live'); if (el){ el.textContent = ''; s
 // The chart on screen: one being viewed from Past charts, else the unsaved new one, else the chart in use
 function seatShown(c){
   if (!c) return null;
-  if (SEAT.viewId){ const v = c.charts.find(x => x.id === SEAT.viewId); if (v) return {ch:v, kind:'view'}; SEAT.viewId = ''; }
+  if (SEAT.viewId){ const v = c.charts.find(x => x.id === SEAT.viewId); if (v) return {ch:v, kind:'view'}; }
   if (isObj(c.draft) && isObj(c.draft.seats)) return {ch:c.draft, kind:'draft'};
   const l = seatLatest(c); return l ? {ch:l, kind:'saved'} : null;
 }
@@ -556,7 +562,7 @@ function seatDrawTray(){
   const M = seatModel(room), here = new Set(Object.entries(sh.ch.seats || {}).filter(([k]) => M.idx.has(k)).map(([, n]) => seatNorm(n)));
   const out = seatStudents(c, ro).filter(n => !here.has(seatNorm(n)));
   tr.hidden = false;
-  tr.innerHTML = `<span class="seat-trh${out.length ? ' warn' : ' ok'}">${out.length ? `${out.length} without a seat:` : '✓ Everyone has a seat'}</span>${out.map(n => `<span class="seat-chip" data-n="${esc(n)}" tabindex="0" title="Drag onto a seat">${esc(n)}</span>`).join('')}<span class="help ml-auto">Drag a name onto another seat to swap. Click a name for details.</span>`;
+  tr.innerHTML = `<span class="seat-trh${out.length ? ' warn' : ' ok'}">${out.length ? `${out.length} without a seat:` : '✓ Everyone has a seat'}</span>${out.map(n => `<span class="seat-chip" data-n="${esc(n)}" tabindex="0" title="Drag onto a seat">${esc(seatShow(c, n))}</span>`).join('')}<span class="help ml-auto">Drag a name onto another seat to swap. Click a name for details.</span>`;
 }
 
 /* --- the side panel --- */
@@ -589,9 +595,9 @@ function seatChartHTML(c, ro, room){
   if (c.rules.front.length) h += ok(!R.front.length, R.front.length ? 'Not near the board: ' + R.front.map(esc).join(', ') : 'Front-seat students are up front');
   if (sh.kind !== 'saved' && seatLatest(c) && c.opts.move !== false) h += ok(R.same === 0, R.same ? `${R.same} student${R.same === 1 ? ' keeps the same seat' : 's keep the same seat'}` : 'Everyone moves to a new seat');
   if (R.unseated.length) h += ok(false, `${R.unseated.length} without a seat${seatModel(room).N < seatStudents(c, ro).length ? ': the room has fewer seats than students' : ''}`) + (seatModel(room).N < seatStudents(c, ro).length ? `<li class="sub"><span><button class="btn sm" data-act="seat-extra-auto">Add the extra seats and make a new chart</button></span></li>` : '');
-  if (ch.extra && Object.keys(ch.extra).length){ const M0 = seatModel(room), ex = Object.entries(ch.extra).filter(([, v]) => v > 0); h += `<li class="ok">+ <span>${ex.map(([id, v]) => `Table ${M0.tno[id] || '?'} has ${v} extra seat${v === 1 ? '' : 's'}`).join('; ')} for this class</span></li>`; }
+  if (ch.extra && Object.keys(ch.extra).length){ const M0 = seatModel(room), ex = Object.entries(ch.extra).filter(([, v]) => v > 0); h += `<li class="ok">+ <span>${ex.map(([id, v]) => `${esc(((M0.tables.find(t => t.id === id) || {}).label) || 'Table ' + (M0.tno[id] || '?'))} has ${v} extra seat${v === 1 ? '' : 's'}`).join('; ')} for this class</span></li>`; }
   if ((+c.opts.minN || 0) > 1) h += ok(!R.small.length, R.small.length ? `Fewer than ${+c.opts.minN} at ${R.small.map(([l, n]) => `${esc(l)} (${n})`).join(', ')}` : `Every table in use has at least ${+c.opts.minN} students`);
-  if (R.gone.length) h += ok(false, `${R.gone.length} sat at tables no longer in this room`);
+  if (R.gone.length) h += ok(false, `${R.gone.length} sat at seats no longer in this room`);
   h += `</ul></div>`;
   h += seatSelHTML(c, ro, room, ch);
   return h;
@@ -680,7 +686,7 @@ function seatRulesHTML(c, ro){
 // More students than seats: extra seats for this class only
 function seatExtraHTML(c, ro){
   const b = seatBase(c); if (!b) return ''; const M = seatModel(b), n = seatStudents(c, ro).length, mode = c.opts.extra || 'auto', short = n - M.N;
-  const tabs = M.tables.map(t => `<option value="${esc(t.id)}"${c.opts.extraAt === t.id ? ' selected' : ''}>Table ${M.tno[t.id]} (${t.n} seat${t.n === 1 ? '' : 's'})</option>`).join('');
+  const tabs = M.tables.map(t => `<option value="${esc(t.id)}"${c.opts.extraAt === t.id ? ' selected' : ''}>${esc(t.label || 'Table ' + M.tno[t.id])} (${t.n} seat${t.n === 1 ? '' : 's'})</option>`).join('');
   return `<div class="seat-sec"><h3>More students than seats</h3><p class="m-0 ${short > 0 ? 'seat-warn' : 'help'}">${n} student${n === 1 ? '' : 's'} · ${M.N} seats in ${esc(b.name)}${short > 0 ? ` · ${short} short` : ''}</p>
     <div class="grid gap-1 mt-1"><label class="tog"><input type="radio" name="seat-ex" value="auto"${mode === 'auto' ? ' checked' : ''}><span>When the class is bigger, each new chart adds a seat where it fits best (one per table, so a table of 4 becomes 5)</span></label>
     <label class="tog"><input type="radio" name="seat-ex" value="fixed"${mode === 'fixed' ? ' checked' : ''}><span>Always add extra seats at one table</span></label>
@@ -860,7 +866,8 @@ function seatKey(e){
   if (!SEAT.open) return; const mr = $('#modal-root'); if (mr && (mr.contains(e.target) || mr.innerHTML.trim()) && e.key !== 'Escape') return;
   if (e.target !== document.body && e.target !== document.documentElement && !(e.target.closest && e.target.closest('#seat-root'))) return;
   const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
-  if (e.key === 'Escape') return; // handled by seatEsc, after menus and the name box have had it
+  if (e.key === 'Escape'){ // an open menu closes first; anything else is handled by seatEsc, after the name box has had it
+    const m = $$('#seat-root details.menu[open]'); if (m.length){ e.preventDefault(); m.forEach(d => { d.open = false; const s = $('summary', d); if (s) s.focus(); }); } return; }
   if (typing) return;
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey){ e.preventDefault(); e.stopPropagation(); if (SEAT.edit) seatRoomUndo(); else seatUndo(); return; }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1009,7 +1016,7 @@ Object.assign(ACT, {
   'seat-idel':() => { const room = seatRoom(seatCls()); if (!room) return; seatRoomSnap(room); toast('Deleted. Ctrl+Z brings it back.'); room.items = seatItemsMat(room).filter(x => x.id !== SEAT.selI); SEAT.selI = ''; saveSoon(); seatRender(); },
   'seat-tdup':() => { const room = seatRoom(seatCls()), t = room && room.tables.find(x => x.id === SEAT.selT); if (!t) return; const [w] = seatTW(t), n = Object.assign({}, t, {id:'t' + Math.random().toString(36).slice(2, 8), x:t.x + w + 1}); room.tables.push(n); SEAT.selT = n.id; saveSoon(); seatRender(); },
   'seat-tdel':() => { const room = seatRoom(seatCls()); if (!room) return; seatRoomSnap(room); toast('Table deleted. Ctrl+Z brings it back.'); room.tables = room.tables.filter(x => x.id !== SEAT.selT); SEAT.selT = ''; saveSoon(); seatRender(); },
-  'seat-room-copy':() => { const room = seatRoom(seatCls()); if (!room) return; const r = {id:uid(), name:room.name + ' (copy)', tables:clone(room.tables).map(t => Object.assign(t, {id:'t' + Math.random().toString(36).slice(2, 8)}))}; if (Array.isArray(room.items)) r.items = clone(room.items); seatData().rooms.push(r); const c = seatCls(); if (c) c.room = r.id; saveSoon(); seatRender(); toast('Room copied. Changes now go to the copy.', 'success'); },
+  'seat-room-copy':() => { const room = seatRoom(seatCls()); if (!room) return; const r = {id:uid(), name:room.name + ' (copy)', tables:clone(room.tables)}; if (Array.isArray(room.items)) r.items = clone(room.items); seatData().rooms.push(r); const c = seatCls(); if (c) c.room = r.id; saveSoon(); seatRender(); toast('Room copied. Changes now go to the copy.', 'success'); },
   'seat-room-del':async () => { const d = seatData(), room = seatRoom(seatCls()); if (!room || d.rooms.length < 2) return;
     if (!await confirmBox('Delete this room?', `“${room.name}” is removed. Classes that used it switch to another room. Past charts stay in each class’s history.`, 'Delete', true)) return;
     d.rooms = d.rooms.filter(r => r !== room); Object.values(d.cls).forEach(c => { if (c.room === room.id) c.room = d.rooms[0].id; }); SEAT.edit = false; saveSoon(); seatRender(); },
@@ -1296,5 +1303,5 @@ function seatPrintPage(ro, c, ch, o){
     h += `<div class="sps${n ? '' : ' e'}" style="left:${C.l / 72}in;top:${C.t / 72}in;width:${C.w / 72}in;height:${C.h / 72}in;font-size:${f.toFixed(2)}pt"><span><b>${esc(a1)}</b>${a2 ? `<small>${esc(a2)}</small>` : ''}</span></div>`; });
   const list = o.list ? Object.entries(ch.seats).filter(([k]) => M.idx.has(k)).map(([k, n]) => { const s = M.seats[M.idx.get(k)]; const tl = (M.tables.find(t => t.id === s.t) || {}).label; return [seatShow(c, n), tl || (s.size > 1 ? `Table ${s.tn}` : `Desk ${s.tn}`)]; }).sort((a, b) => a[0].localeCompare(b[0])) : [];
   return `<section class="spp${o.port ? ' port' : ''}"><div class="sph"><h1>${esc(ro.name)} seating chart</h1><span class="spd">${esc(ch.label ? ch.label + ' · ' : '')}${esc(seatFmt(ch.at))}</span></div><div class="spr">${h}</div></section>`
-    + (list.length ? `<section class="spp"><div class="sph"><h1>${esc(ro.name)}: where each student sits</h1><span class="spd">${esc(seatFmt(ch.at))}</span></div><div class="spl">${list.map(([n, t]) => `<div><span>${esc(n)}</span><b>${t}</b></div>`).join('')}</div></section>` : '');
+    + (list.length ? `<section class="spp"><div class="sph"><h1>${esc(ro.name)}: where each student sits</h1><span class="spd">${esc(seatFmt(ch.at))}</span></div><div class="spl">${list.map(([n, t]) => `<div><span>${esc(n)}</span><b>${esc(t)}</b></div>`).join('')}</div></section>` : '');
 }
