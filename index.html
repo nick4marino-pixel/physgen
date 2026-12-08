@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-KbdGxq6DsuRWqhzZG601oxOEWFQy7LcY8fb6tBKoT38=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-DEmNc0mWsKzjGYY5PmBtADmFqE6wN9Z35MhCisuv5vE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -28010,6 +28010,10 @@ function uvUnits(b){
 function uvBlocks(b, u){
   const k = plKeyOf(b), ds = Object.keys(b.days).filter(s => plClassDay(s, k) && uvKey(plUnitOf(b, s).u) === uvKey(u)).sort(), out = [];
   ds.forEach(s => { const last = out[out.length - 1]; if (last && (plDate(s) - plDate(last[1])) / 864e5 <= 28) last[1] = s; else out.push([s, s]); });
+  // A blank day carries the unit from the day before, so a block runs on through the rest of its last week
+  // (to Friday, or to the day before another unit starts), not only to the last day that names it (audit 12/8)
+  out.forEach(r => { const end = plAdd(r[1], 5 - plDate(r[1]).getDay());
+    for (let s = plAdd(r[1], 1); s <= end; s = plAdd(s, 1)){ if (!plClassDay(s, k)) continue; if (uvKey(plUnitOf(b, s).u) !== uvKey(u)) break; r[1] = s; } });
   return out;
 }
 function uvRange(b, u, ref){

@@ -21,6 +21,10 @@ function uvUnits(b){
 function uvBlocks(b, u){
   const k = plKeyOf(b), ds = Object.keys(b.days).filter(s => plClassDay(s, k) && uvKey(plUnitOf(b, s).u) === uvKey(u)).sort(), out = [];
   ds.forEach(s => { const last = out[out.length - 1]; if (last && (plDate(s) - plDate(last[1])) / 864e5 <= 28) last[1] = s; else out.push([s, s]); });
+  // A blank day carries the unit from the day before, so a block runs on through the rest of its last week
+  // (to Friday, or to the day before another unit starts), not only to the last day that names it (audit 12/8)
+  out.forEach(r => { const end = plAdd(r[1], 5 - plDate(r[1]).getDay());
+    for (let s = plAdd(r[1], 1); s <= end; s = plAdd(s, 1)){ if (!plClassDay(s, k)) continue; if (uvKey(plUnitOf(b, s).u) !== uvKey(u)) break; r[1] = s; } });
   return out;
 }
 function uvRange(b, u, ref){
