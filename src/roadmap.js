@@ -389,10 +389,11 @@ async function coursesDialog(first){
       return `<label class="cr-pr"><span>${esc(p)}</span><select class="inp cr-pk" data-p="${esc(p)}"><option value="">No course</option>${st.courses.map(k => `<option value="${k}"${v === k ? ' selected' : ''}>${esc(st.names[k] || COURSE_STD[k].name)}</option>`).join('')}</select></label>`; }).join('')}</div>`; };
   const r = await modal({title:first ? 'What do you teach?' : 'Courses I teach', wide:true,
     body:`<div class="grid gap-4 cr">
-      <p class="help m-0">Pick every course you teach. Level menus, unit lists, games, practice pages and the reference sheet then follow your courses. Units outside your courses still work. They just move to the bottom of every list.</p>
+      <p class="help m-0">Pick every course you teach. Menus, unit lists, games and practice pages follow them. Other units move to the bottom of lists.</p>
       <fieldset class="fld"><legend class="fld-l">My courses</legend><div class="cr-grid">${Object.keys(COURSES).map(card).join('')}</div></fieldset>
+      <details class="dn-more"><summary>More: your names for the courses, and the units each one covers</summary><div class="grid gap-4 pt-2">
       <fieldset class="fld"><legend class="fld-l">What you call each course <span class="help">(optional)</span></legend><div id="cr-names">${namesHTML()}</div></fieldset>
-      <fieldset class="fld"><legend class="fld-l">Units each course covers <span class="help">(open one to change it)</span></legend><div id="cr-units" class="grid gap-2">${unitsHTML()}</div></fieldset>
+      <fieldset class="fld"><legend class="fld-l">Units each course covers <span class="help">(open one to change it)</span></legend><div id="cr-units" class="grid gap-2">${unitsHTML()}</div></fieldset></div></details>
       <fieldset class="fld"><legend class="fld-l">Class periods</legend>
         <label class="fld m-0"><span class="help">Your periods, separated by commas</span><input class="inp" id="cr-per" autocomplete="off" maxlength="300" placeholder="For example: 1, 2, 4, 6, 7" value="${esc(st.periods.join(', '))}"></label>
         <div id="cr-pers">${perHTML()}</div><span class="help">Home shows each course’s unit with its periods. Grading, seating charts and board tools list them in this order.</span></fieldset></div>`,

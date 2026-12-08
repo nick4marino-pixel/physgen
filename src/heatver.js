@@ -984,10 +984,10 @@ async function bpDialog(opts){
     <div class="flex flex-wrap gap-3 items-end"><label class="fld m-0"><span class="fld-l">Unit</span><select class="inp" id="bp-unit" style="width:auto"><option value="">Any unit</option>${units.map(u => `<option value="${esc(u)}"${u === bp.unit ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select></label>
       <fieldset class="fld m-0"><legend class="fld-l">Courses</legend><div class="flex gap-3">${mine.map(k => `<label class="tog"><input type="checkbox" class="bp-k" value="${k}"${bp.courses.includes(k) ? ' checked' : ''}><span>${esc(COURSES[k].name)}</span></label>`).join('') || '<span class="help">Set your courses in Courses I teach</span>'}</div></fieldset>
       ${mine.length && isTest && (c.selected || []).length ? `<label class="fld m-0"><span class="fld-l">Start from this test</span><select class="inp" id="bp-from" style="width:auto"><option value="">Choose…</option>${mine.map(k => `<option value="${k}">Its ${esc(COURSES[k].short)} questions</option>`).join('')}</select></label>` : ''}</div>
-    ${tsp ? `<div class="flex flex-wrap gap-3 items-end bp-taught"><span class="fld-l w-full m-0">From my lesson plans: a quiz on the topics, or a midterm or final on the units, your plans name on these days</span>${plCourses().length > 1 ? `<label class="fld m-0"><span class="fld-l">Plans for</span><select class="inp" id="bp-tk" style="width:auto">${plCourses().map(k => `<option value="${esc(k)}"${k === tsp.k ? ' selected' : ''}>${esc(plCourseName(k))}</option>`).join('')}</select></label>` : ''}
+    ${tsp ? `<details class="dn-more bp-pl"${bp.cumul || bp.taught || BP_PL_OPEN ? ' open' : ''}><summary>Fill from my lesson plans: the topics or units they name on chosen days</summary><div class="flex flex-wrap gap-3 items-end bp-taught pt-2">${plCourses().length > 1 ? `<label class="fld m-0"><span class="fld-l">Plans for</span><select class="inp" id="bp-tk" style="width:auto">${plCourses().map(k => `<option value="${esc(k)}"${k === tsp.k ? ' selected' : ''}>${esc(plCourseName(k))}</option>`).join('')}</select></label>` : ''}
       <label class="fld m-0"><span class="fld-l">From</span><input class="inp" type="date" id="bp-tf" value="${esc(tsp.from)}"></label><label class="fld m-0"><span class="fld-l">To</span><input class="inp" type="date" id="bp-tt" value="${esc(tsp.to)}"></label>
       <button type="button" class="btn sm" id="bp-tgo" title="One row for each topic the days name">Topics on these days</button><button type="button" class="btn sm" id="bp-ugo" title="One row for each unit the days are in, 4 questions each">Units on these days</button>
-      <label class="tog w-full"><input type="checkbox" id="bp-skip"${bp.skipSince ? ' checked' : ''}><span>Leave out questions on tests saved since <span id="bp-skipd">${esc(plMD(bp.skipSince || tsp.from))}</span></span></label></div>` : ''}
+      <label class="tog w-full"><input type="checkbox" id="bp-skip"${bp.skipSince ? ' checked' : ''}><span>Leave out questions on tests saved since <span id="bp-skipd">${esc(plMD(bp.skipSince || tsp.from))}</span></span></label></div></details>` : ''}
     <div class="per-wrap"><table class="bp-tab"><thead><tr><th>${bp.unit ? 'Standard or topic' : 'Unit, standard or topic'}</th><th>Questions</th><th>Points</th>${BP_HEATS.map(h => `<th>${LEVEL_LABEL[h]}</th>`).join('')}<th></th></tr></thead><tbody>${bp.rows.map(rowHTML).join('')}</tbody></table></div>
     <div class="flex justify-between items-center"><button type="button" class="btn sm" id="bp-add">+ Add a row</button><b id="bp-sum">${sum()}</b></div></div>`;
   const r = await modal({title:bp.cumul ? 'Midterm or final from my plans' : bp.taught ? 'Quiz from what I taught' : 'Test blueprint', wide:true, body:`<div id="bp-root">${bodyHTML()}</div>`,
@@ -1228,3 +1228,7 @@ function masterKeyHTML(){
   });
   return h + `</div>`;
 }
+
+// the blueprint's "Fill from my lesson plans" fold stays the way the teacher left it while the dialog redraws
+let BP_PL_OPEN = false;
+document.addEventListener('toggle', e => { if (e.target.classList && e.target.classList.contains('bp-pl')) BP_PL_OPEN = e.target.open; }, true);
