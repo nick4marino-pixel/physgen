@@ -85,6 +85,7 @@ async function printDialog(src = 'gen'){
     const keep = S.config; S.config = cfg; doPrint(prPapersHTML(G, cfg, inc, {skip:['master']}), G); S.config = keep; return; }
   if (which === 'periods'){ perPrintCheck(); return; }
   const G = which === 'cur' ? [cur] : S.gen;
+  if (typeof libKeepPrinted === 'function') libKeepPrinted([effectiveCfg()]); // printed papers always have a library copy to grade and reprint from
   doPrint(prPapersHTML(G, S.config, inc, which === 'cur' ? {skip:['master']} : {}), G);
 }
 ACT['print-dialog'] = () => printDialog('gen');

@@ -1560,7 +1560,7 @@ const ACT = {
   view:b => { S.ui.view = b.dataset.v; saveSoon(); renderToolbar(); renderPreview(); },
   'export-csv':() => { if (S.dirty) regen(); exportModal('Export answer key (all versions)', 'physgen-answer-key.csv', csvForVersions(S.gen), 'text/csv'); },
   'print-view':() => { if (S.dirty) regen(); const v = curVer(); if (v) doPrint(viewHTML(v, S.ui.view, false), [v]); },
-  'print-all':() => { if (S.dirty) regen(); doPrint(prPapersHTML(S.gen, S.config, PR_SCOPE[S.ui.printScope] || PR_SCOPE['exams+keys']), S.gen); },
+  'print-all':() => { if (S.dirty) regen(); libKeepPrinted([effectiveCfg()]); doPrint(prPapersHTML(S.gen, S.config, PR_SCOPE[S.ui.printScope] || PR_SCOPE['exams+keys']), S.gen); },
 };
 async function importDialog(){
   const r = await modal({title:'Import questions', wide:true,
@@ -3082,6 +3082,30 @@ async function giveTestDialog(){
 }
 // What Give this test did last time: print every version, keys or not, put it away
 function giveDefaults(){ const g = S.meta.give || {}; return {print:g.print !== false, keys:!!g.keys, away:g.away !== false}; }
+/* Printing a test keeps it in the library. Papers that were printed but never saved (Period 4 printed from its tab, while the
+   library had only the periods saved earlier) can't be graded or reprinted, so every print of a test from the generator saves
+   the exact setup it printed: a new copy when there is none, or the saved copy brought up to date when it has no grades yet.
+   A saved copy that has grades is never changed; the teacher is told it no longer matches. */
+function libKeepPrinted(cfgs){
+  const made = [], upd = [], stuck = [];
+  (cfgs || []).forEach(c0 => { if (!c0 || !isTestDoc(c0)) return;
+    const cfg = clone(c0), cur = S.history.find(e => e.config && e.config.seed === cfg.seed);
+    if (cur && JSON.stringify(cur.config) === JSON.stringify(cfg)) return;
+    const G = gensCached(S.bank.map(normalizeQuestion), cfg); if (!G.length) return;
+    const sig = L => { try { return hashStr(JSON.stringify(L.map(v => [v.letter, v.sections]))); } catch { return ''; } };
+    if (cur && sig(libGens(cur)) === sig(G)) return; // same papers (a setting that changes nothing printed)
+    const ids = [...new Set(G.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))]; if (!ids.length) return;
+    const use = new Set(ids.concat(cfg.selected || [])), P = cfg.period && typeof perFind === 'function' ? perFind(cfg.period) : null;
+    const snap = {title:P ? perLibName(cfg) : libName(cfg), seed:cfg.seed, versions:G.length, ids, total:G[0].total, config:cfg, bank:clone(S.bank.filter(q => use.has(q.id)))};
+    if (cur){ const graded = Object.keys(S.grades).some(k => k.startsWith(cfg.seed + '|') && ((S.grades[k] || {}).students || []).length);
+      if (graded){ stuck.push(cur.title); return; }
+      Object.assign(cur, snap, {title:cur.title, updated:new Date().toISOString()}); upd.push(P ? P.tab : cur.title); return; }
+    const ro = P && typeof perRoster === 'function' ? perRoster(P) : null;
+    const e = Object.assign({id:uid(), className:ro ? ro.name : '', notes:'', date:new Date().toISOString()}, snap); S.history.unshift(e); made.push(P ? P.tab : e.title);
+    if (!S.ui.libId || !cfgs.some(c => c.seed === (libById(S.ui.libId) || {}).seed)) { if (!P || P.p === S.config.period) S.ui.libId = e.id; } });
+  if (made.length || upd.length){ S.statsDirty = true; saveSoon(); toast(`${made.length ? `Saved ${perAnd(made)} to the library` : `Updated ${perAnd(upd)} in the library`}${made.length && upd.length ? ` and updated ${perAnd(upd)}` : ''}, so ${made.length + upd.length === 1 ? 'these papers' : 'every period’s papers'} can be graded and reprinted.`, 'success'); }
+  if (stuck.length) toast(`${perAnd(stuck.map(t => `“${t}”`))} in the library has grades and doesn’t match what you’re printing. Print from the Library to keep them in step, or use Edit a copy for a new test.`, 'error');
+}
 // The name a test gets in your library: the teacher's own name for it, or the printed title plus the class level
 const libAutoName = c => withTag(c.title || 'Untitled exam', c.period || (levelOf(c) || {}).name);
 const libName = c => String(c.saveName || '').trim() || libAutoName(c);

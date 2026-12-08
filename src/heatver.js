@@ -620,6 +620,7 @@ function perPrintAll(opts){
   const o = Object.assign(perPrintOpts(), opts || {});
   const Ps = perOn(); if (!Ps.length){ toast('Set your periods and their courses first, in Courses I teach.', 'error'); return; }
   const legacy = !opts && !S.config.perPrint, base = clone(effectiveCfg()); let h = '', keys = '', G = [];
+  if (typeof libKeepPrinted === 'function') libKeepPrinted(Ps.map(P => { const c = perApply(clone(base), P); c.course = `${COURSES[P.k].name}, ${P.p}`; return c; })); // every printed period has a library copy
   Ps.forEach(P => { const cfg = perApply(clone(base), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`; const g = generateAll(S.bank, cfg);
     g.forEach(v => { v.code = perCode(P, v); const t = footerText(v, cfg); v.foot = verLastOn(cfg) ? t : (t ? t + ' · ' : '') + v.code; }); G = G.concat(g);
     if (legacy){ h += prPapersHTML(g, cfg, prInc(), {skip:['master']}); return; } // the Print dialog's papers
