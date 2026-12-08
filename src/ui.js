@@ -1590,7 +1590,7 @@ function parseImp(root, mode){
     const m = Array.isArray(d) ? {} : d;
     const pay = {kind:'physgen-share', title:String(m.title || m.pack || ''), by:String(m.by || ''), tid:String(m.tid || ''), questions:raws, drawings:Array.isArray(m.drawings) ? m.drawings : [], config:m.kind === 'physgen-share' && isObj(m.config) ? m.config : null};
     return {mode, qs, pay};
-  } catch (e){ toast('Could not read that file: ' + e.message, 'error'); return false; }
+  } catch (e){ toast(e instanceof SyntaxError ? 'That file isn’t a question file. Choose a .json file shared from EZA Physics, or paste what’s in one.' : 'Could not read that file: ' + e.message, 'error'); return false; } // JSON.parse's own message (Unexpected token…) means nothing to a teacher
 }
 function activeField(){
   const el = S.lastField;
@@ -3382,7 +3382,7 @@ async function backupDialog(){
       const now = $('#snap-now', root); if (now) now.onclick = async () => { now.disabled = true; const ok = await snapTake('Made by hand'); now.disabled = false; toast(ok ? 'Restore point made' : 'Could not make a restore point', ok ? 'success' : 'error'); drawSnaps(); };
     },
     actions:[{label:'Close', value:null, run:root => { const k = root.dataset.snap; delete root.dataset.snap; return k ? {snap:k} : null; }}, {label:'Restore', kind:'danger', run:root => { const t = $('#bk-text', root).value.trim(); if (!t){ toast('Choose a backup file or paste its text first', 'error'); return false; }
-      try { const d = JSON.parse(t); if (!d || d.kind !== 'physgen-backup' || !Array.isArray(d.bank)) throw new Error('This is not an EZA Physics backup file.'); return d; } catch (e){ toast(e.message, 'error'); return false; } }}]});
+      try { const d = JSON.parse(t); if (!d || d.kind !== 'physgen-backup' || !Array.isArray(d.bank)) throw new Error('This is not an EZA Physics backup file.'); return d; } catch (e){ toast(e instanceof SyntaxError ? 'This is not an EZA Physics backup file.' : e.message, 'error'); return false; } }}]});
   if (!r) return;
   if (r.snap){
     const rec = await snapGet(r.snap); if (!rec){ toast('That restore point could not be read', 'error'); return; }
