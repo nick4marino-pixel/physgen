@@ -242,6 +242,8 @@ function seatSolve(c, ro, room, tries = 4, speed = 1){
     U[p * N + s] = (front.has(seatNorm(names[p])) ? M.front[s] * 150 : 0) + (c.opts.move !== false && lastSeat[p] === s ? 14 : 0) + (c.opts.move !== false && lastTab[p] === st.t && st.size > 1 ? 5 : 0) + (empties > 0 && c.opts.empty !== 'any' ? M.depth[s] * 1.5 : 0); }
   const tagOf = names.map(n => { const t = String(c.rules.tags[seatNorm(n)] || '').trim().toLowerCase(); return t; }), mix = !!c.opts.mix && tagOf.some(Boolean);
   const tabOf = M.seats.map(s => s.t), tabIds = [...new Set(tabOf)];
+  // fewest students at a table (or at a group of desks): a table with anyone at it gets at least this many, or as many as it seats
+  const minN = Math.max(0, +c.opts.minN || 0), tIx = new Map(tabIds.map((t, i) => [t, i])), tOf = M.seats.map(s => tIx.get(s.t)), tMin = tabIds.map(id => { const t = M.tables.find(x => x.id === id); return t && t.n > 1 ? Math.min(minN, t.n) : 0; }), tCnt = new Int16Array(tabIds.length);
   // locks: a student pinned to a seat that still exists stays there
   const lockSeat = new Array(P).fill(-1), lockedS = new Set();
   Object.entries(c.rules.lock).forEach(([nk, k]) => { const p = pIdx.get(nk), s = M.idx.get(k); if (p != null && s != null && !lockedS.has(s)){ lockSeat[p] = s; lockedS.add(s); } });
@@ -251,6 +253,7 @@ function seatSolve(c, ro, room, tries = 4, speed = 1){
     for (let s = 0; s < N; s++){ const p = A[s]; if (p >= 0) v += U[p * N + s]; }
     for (const [i, j, k] of M.rels){ const p = A[i], q = A[j]; if (p >= 0 && q >= 0) v += k === 2 ? Wtm[p * P + q] : Wnb[p * P + q]; }
     for (const [p, q] of together){ const a = pos[p], b = pos[q]; if (a < 0 || b < 0 || !M.rel[a * N + b]) v += 400; else if (M.rel[a * N + b] === 1) v += 40; }
+    if (minN > 1){ tCnt.fill(0); for (let s = 0; s < N; s++) if (A[s] >= 0) tCnt[tOf[s]]++; for (let i = 0; i < tCnt.length; i++) if (tCnt[i] > 0 && tCnt[i] < tMin[i]) v += (tMin[i] - tCnt[i]) * 700; }
     if (mix){ const cnt = {}; for (let s = 0; s < N; s++){ const p = A[s]; if (p < 0 || !tagOf[p]) continue; const key = tabOf[s] + '\u0001' + tagOf[p]; cnt[key] = (cnt[key] || 0) + 1; } for (const key in cnt) if (cnt[key] > 1) v += (cnt[key] - 1) * 30; }
     return v;
   };
@@ -292,6 +295,8 @@ function seatReport(c, ro, room, ch){
   GP.together.forEach(([a, b]) => { const x = at[seatNorm(a)], y = at[seatNorm(b)]; if (!x || !y || !M.rel[M.idx.get(x) * M.N + M.idx.get(y)]) out.together.push([a, b]); });
   c.rules.front.forEach(n => { const k = at[seatNorm(n)]; if (k && M.front[M.idx.get(k)] > 0.5) out.front.push(n); });
   out.unseated = seatStudents(c, ro).filter(n => !at[seatNorm(n)]);
+  const minN = Math.max(0, +c.opts.minN || 0); out.small = [];
+  if (minN > 1) M.tables.forEach(t => { if (t.n < 2) return; const cnt = M.seats.filter(s => s.t === t.id && seats[s.k]).length; if (cnt > 0 && cnt < Math.min(minN, t.n)) out.small.push([t.label || 'Table ' + M.tno[t.id], cnt]); });
   const last = seatLatest(c); if (last && ch && last.id !== ch.id && last.room === room.id) Object.entries(last.seats || {}).forEach(([k, n]) => { if (at[seatNorm(n)] === k) out.same++; });
   return out;
 }
@@ -585,6 +590,7 @@ function seatChartHTML(c, ro, room){
   if (sh.kind !== 'saved' && seatLatest(c) && c.opts.move !== false) h += ok(R.same === 0, R.same ? `${R.same} student${R.same === 1 ? ' keeps the same seat' : 's keep the same seat'}` : 'Everyone moves to a new seat');
   if (R.unseated.length) h += ok(false, `${R.unseated.length} without a seat${seatModel(room).N < seatStudents(c, ro).length ? ': the room has fewer seats than students' : ''}`) + (seatModel(room).N < seatStudents(c, ro).length ? `<li class="sub"><span><button class="btn sm" data-act="seat-extra-auto">Add the extra seats and make a new chart</button></span></li>` : '');
   if (ch.extra && Object.keys(ch.extra).length){ const M0 = seatModel(room), ex = Object.entries(ch.extra).filter(([, v]) => v > 0); h += `<li class="ok">+ <span>${ex.map(([id, v]) => `Table ${M0.tno[id] || '?'} has ${v} extra seat${v === 1 ? '' : 's'}`).join('; ')} for this class</span></li>`; }
+  if ((+c.opts.minN || 0) > 1) h += ok(!R.small.length, R.small.length ? `Fewer than ${+c.opts.minN} at ${R.small.map(([l, n]) => `${esc(l)} (${n})`).join(', ')}` : `Every table in use has at least ${+c.opts.minN} students`);
   if (R.gone.length) h += ok(false, `${R.gone.length} sat at tables no longer in this room`);
   h += `</ul></div>`;
   h += seatSelHTML(c, ro, room, ch);
@@ -653,7 +659,7 @@ function seatRulesHTML(c, ro){
   if (nLock) rows.push(seatRuleRow('lock', '🔒︎', 'Locked seats', `${nLock} student${nLock === 1 ? '' : 's'}: ${seatWho(Object.keys(c.rules.lock).map(x => all.find(n => seatNorm(n) === x) || x), c)}`, `<p class="help m-0">They stay in the same seat on every new chart. To unlock one, click their name on the chart.</p><div class="flex mt-2"><button class="btn sm danger ml-auto" data-act="seat-unlock-all">Unlock everyone</button></div>`));
   const look = [[0, 'All past charts'], [1, 'The last chart'], [2, 'The last 2 charts'], [3, 'The last 3 charts'], [5, 'The last 5 charts'], [10, 'The last 10 charts']], lk = look.find(x => x[0] === (+c.opts.look || 0)) || look[0];
   const M = base && seatModel(base), short = M && c.opts.extra === 'off' ? seatStudents(c, ro).length - M.N : 0;
-  const optSum = [`avoids partners from ${lk[1].toLowerCase()}`, c.opts.move !== false ? 'everyone moves' : '', c.opts.mix ? 'mixes groups' : ''].filter(Boolean).join(' · ');
+  const optSum = [`avoids partners from ${lk[1].toLowerCase()}`, c.opts.move !== false ? 'everyone moves' : '', (+c.opts.minN || 0) > 1 ? `at least ${+c.opts.minN} per table` : '', c.opts.mix ? 'mixes groups' : ''].filter(Boolean).join(' · ');
   return `<div class="seat-sec seat-rtop"><div class="flex items-center gap-2"><h3 class="m-0 flex-1">Rules for this class</h3>
       <details class="menu seat-radd"><summary class="btn sm">+ Add a rule</summary><div class="menu-pop">
         <button data-act="seat-gnew" data-k="apart">↔ Keep students apart</button><button data-act="seat-gnew" data-k="together">● Seat students together</button>
@@ -664,6 +670,8 @@ function seatRulesHTML(c, ro){
     <details class="seat-sec seat-opts"${SEAT.optsOpen ? ' open' : ''}><summary><b>Chart options</b><span class="seat-rsum">${esc(optSum)}</span></summary>
       <label class="fld mt-2"><span class="fld-l">Avoid partners from</span><select class="inp" id="seat-look">${look.map(([v, l]) => `<option value="${v}"${lk[0] === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="fld mt-2"><span class="fld-l">Empty seats</span><select class="inp" id="seat-emptyo"><option value="back"${c.opts.empty !== 'any' ? ' selected' : ''}>At the back</option><option value="any"${c.opts.empty === 'any' ? ' selected' : ''}>Anywhere</option></select></label>
+      <label class="fld mt-2"><span class="fld-l">Fewest students at a table</span><select class="inp" id="seat-minn">${[[0, 'No minimum'], [2, 'At least 2'], [3, 'At least 3'], [4, 'At least 4'], [5, 'At least 5']].map(([v, l]) => `<option value="${v}"${(+c.opts.minN || 0) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+      <p class="help m-0 mt-1">No one sits alone or in a tiny group. A table may stay empty; a table with fewer seats fills up.</p>
       <label class="tog mt-2"><input type="checkbox" id="seat-move"${c.opts.move !== false ? ' checked' : ''}><span>Everyone moves to a new seat and table</span></label>
       <label class="tog mt-1"><input type="checkbox" id="seat-mix"${c.opts.mix ? ' checked' : ''}><span>Spread student groups across the tables</span></label>
       <p class="help m-0 ml-6">${nTag ? `${nTag} student${nTag === 1 ? ' has' : 's have'} a group.` : 'A group can be a level, a language, anything.'} <button class="btn sm" data-act="seat-tags">Set groups…</button></p>
@@ -880,6 +888,7 @@ function seatChange(e){
   if (t.id === 'seat-look'){ c.opts.look = +t.value; saveSoon(); return; }
   if (t.id === 'seat-emptyo'){ c.opts.empty = t.value; saveSoon(); return; }
   if (t.id === 'seat-move'){ c.opts.move = t.checked; saveSoon(); return; }
+  if (t.id === 'seat-minn'){ c.opts.minN = +t.value || 0; if (!c.opts.minN) delete c.opts.minN; saveSoon(); seatDrawSide(); return; }
   if (t.id === 'seat-mix'){ c.opts.mix = t.checked; saveSoon(); return; }
   if (t.classList.contains('seat-addn') && t.value){ const L = c.rules[t.dataset.k]; if (!L.some(x => seatNorm(x) === seatNorm(t.value))) L.push(t.value); saveSoon(); seatRender(); return; }
   if (t.classList.contains('seat-gadd') && t.value){ const g = c.rules.groups.find(x => x.id === t.dataset.g); if (g && !g.names.some(x => seatNorm(x) === seatNorm(t.value))){
