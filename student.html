@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-phs5YmvWlvJJABI9c23yBKX2XQyImpBm7/qvUvmTrvA=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-5F5X6XOIYZinKHdKP+muzj5B5Sw8iSFoKFCfMIrGgOo=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-QmVgE+FXgxb2MgcUAhhCuOUHgCpzWYSEJ5fVPXOD2to=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-8fOJuC7+E42YA6BuITRkxIJq5etARI2aHfQgEceh82Y=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Study hub</title>
 <script>
@@ -18,7 +18,7 @@ window.__pgPre = (function(){
     var m = /^#class=([\w-]+)/.exec(location.hash); if (!m || !window.DecompressionStream) return null;
     var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json().then(function(d){
-      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=5f8fd4f762').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
+      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=eb3019c336').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
       return o; }).catch(function(){ return null; });
   } catch (e){ return null; }
 })();
@@ -6222,12 +6222,12 @@ function classRun(m, root){
     const st = plState(); if (!st) return '';
     if (st.k === 'plan'){
       const F = plFocus(), R = plSaidRf(); if (plF == null || !F.some(x => x.k === plF) && plF !== 'own') plF = F.length ? F[0].k : 'own'; if (plM == null) plM = PL_MIN.includes(+H.pq.m) ? +H.pq.m : 20;
-      return `<section class="pr-card hb-plan" aria-labelledby="hb-plh"><h2 class="hb-h2" id="hb-plh">Plan this session</h2>
+      // one row: what, how long, Start (a 10-second plan; the warm-up tick goes above the row)
+      return `<section class="pr-card hb-plan" aria-labelledby="hb-plh"><div class="hb-plhd"><h2 class="hb-h2" id="hb-plh">Plan this session <span class="pr-sm">10 seconds, so you use your time well</span></h2><button type="button" class="pr-link pr-sm" data-h="ploff">Don’t ask me at the start</button></div>
         ${R ? `<p class="m0 hb-said">Last time you said: <b>“${esc(R.t || R.nl)}”</b></p>` : ''}
-        <fieldset class="hb-fs"><legend><b>What will you work on?</b></legend><div class="pr-chips" data-g="plf">${F.concat([{k:'own', l:'Something else'}]).map(x => `<button type="button" class="pr-chip" data-h="plf" data-v="${esc(x.k)}" aria-pressed="${plF === x.k}">${esc(x.l)}${x.s ? ` <span class="pr-sm">· ${esc(x.s)}</span>` : ''}</button>`).join('')}</div></fieldset>
-        <div class="hb-plrow"><fieldset class="hb-fs"><legend><b>For how long?</b></legend><div class="pr-chips" data-g="plm">${PL_MIN.map(n => `<button type="button" class="pr-chip" data-h="plm" data-v="${n}" aria-pressed="${plM === n}">${n} min</button>`).join('')}</div></fieldset>
-        <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="plgo">Start</button><button type="button" class="pr-btn" data-h="plskip">Skip</button></div></div>
-        <p class="pr-sm m0">A 10-second plan helps you use your time well. <button type="button" class="pr-link" data-h="ploff">Don’t ask me at the start</button></p></section>`;
+        <div class="hb-plrow"><fieldset class="hb-fs"><legend><b>What will you work on?</b></legend><div class="pr-chips" data-g="plf">${F.concat([{k:'own', l:'Something else'}]).map(x => `<button type="button" class="pr-chip" data-h="plf" data-v="${esc(x.k)}" aria-pressed="${plF === x.k}">${esc(x.l)}${x.s ? ` <span class="pr-sm">· ${esc(x.s)}</span>` : ''}</button>`).join('')}</div></fieldset>
+        <fieldset class="hb-fs"><legend><b>For how long?</b></legend><div class="pr-chips" data-g="plm">${PL_MIN.map(n => `<button type="button" class="pr-chip" data-h="plm" data-v="${n}" aria-pressed="${plM === n}">${n} min</button>`).join('')}</div></fieldset>
+        <div class="pr-acts"><button type="button" class="pr-btn pr-go" data-h="plgo">Start</button><button type="button" class="pr-btn" data-h="plskip">Skip</button></div></div></section>`;
     }
     const E = st.E;
     if (st.k === 'on'){ const left = Math.ceil(((E.p || E.d) + plMin(E.m) * 60e3 - now()) / 60e3);
@@ -6895,6 +6895,7 @@ const HUB_CSS = `.hb-head h1{font-size:24px}
 .hb-week{gap:8px;padding:14px}.hb-week .hb-sh{margin:0}.hb-week .hb-days{gap:5px}.hb-wkb{justify-self:start;padding:7px 12px;font-size:14px}
 @media (max-width:560px){.hb-tile.hb-row{flex-direction:row;align-items:center;gap:10px}}
 .hb-plrow{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 28px}.hb-plrow .pr-acts{margin:0}
+.hb-plhd{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px}.hb-plhd .hb-h2 .pr-sm{font-weight:400;margin-left:6px}
 .hb-subtop+.hb-habits{margin-top:0}.hb-habits+.hb-myh{margin-top:14px}
 #pr-root:has(>.hb-layout){max-width:1180px}
 @container (min-width:600px) and (max-width:939px){.hb-tools{grid-template-columns:1fr 1fr;column-gap:6px}.hb-tools .hb-sh{grid-column:1/-1}}
@@ -8888,7 +8889,7 @@ html.dk #vl .vlq-q.ok{border-color:#2b8a3e}html.dk #vl .vlq-m-ok{color:#8ce99a}h
    A short link's settings come from the teacher's sheet; the last copy is kept on this device, so the hub opens at once and offline.
    Anything this page can't open goes to the full app (index.html), which runs every link. */
 const clone = o => JSON.parse(JSON.stringify(o));
-const PG_BUILD = '5f8fd4f762'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
+const PG_BUILD = 'eb3019c336'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
 (function(){
   const rootEl = document.getElementById('pr-root');
   const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);

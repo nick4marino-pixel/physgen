@@ -4014,8 +4014,9 @@ function editorInsights(q){
 async function dupDialog(){
   const pairs = findDuplicates(S.bank, 0.55);
   const r = await modal({title:'Possible duplicate questions', wide:true,
-    body:pairs.length ? `<p class="help">Pairs whose wording overlaps the most. Numbers and variables are ignored, so two versions of the same problem show up here.</p><div class="grid gap-2">${pairs.slice(0, 40).map(p => `<div class="boxrow"><div class="flex justify-between gap-2"><b>${Math.round(p.sim * 100)}% alike</b></div><div class="flex gap-2 flex-wrap"><button class="btn sm" data-mv="${esc(p.a.id)}">${esc(p.a.title)}</button><button class="btn sm" data-mv="${esc(p.b.id)}">${esc(p.b.title)}</button></div></div>`).join('')}</div>` : '<p class="m-0">No near-duplicates found in your bank.</p>',
-    onOpen:root => root.addEventListener('click', e => { const b = e.target.closest('[data-mv]'); if (b){ S.ui.pickDup = b.dataset.mv; $('[data-mi="0"]', root).click(); } }),
+    body:pairs.length ? `<p class="help">Pairs whose wording overlaps the most. Numbers and variables are ignored, so two versions of the same problem show up here.</p><div class="grid gap-1 dup-list">${pairs.slice(0, 40).map((p, i) => `<div class="dup-row"${i >= 12 ? ' hidden' : ''}><b>${Math.round(p.sim * 100)}%</b><button class="btn sm" data-mv="${esc(p.a.id)}">${esc(p.a.title)}</button><button class="btn sm" data-mv="${esc(p.b.id)}">${esc(p.b.title)}</button></div>`).join('')}</div>${pairs.length > 12 ? `<button type="button" class="btn sm ghost mt-2" data-dup-more>Show ${Math.min(40, pairs.length) - 12} more</button>` : ''}` : '<p class="m-0">No near-duplicates found in your bank.</p>',
+    onOpen:root => root.addEventListener('click', e => { if (e.target.closest('[data-dup-more]')){ $$('.dup-row[hidden]', root).forEach(x => { x.hidden = false; }); e.target.closest('[data-dup-more]').remove(); return; }
+      const b = e.target.closest('[data-mv]'); if (b){ S.ui.pickDup = b.dataset.mv; $('[data-mi="0"]', root).click(); } }),
     actions:[{label:'Close', value:null}]});
   if (S.ui.pickDup){ S.ui.selId = S.ui.pickDup; S.ui.pickDup = ''; S.ui.search = ''; S.ui.ftype = ''; S.ui.ftopic = ''; S.ui.ftpc = ''; S.ui.flevel = ''; renderBank(); }
 }
