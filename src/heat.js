@@ -277,19 +277,10 @@ function heatTally(rows){
   return {counts, total};
 }
 const heatQuery = (url, q) => url + '?' + Object.entries(Object.assign({}, q || {a:'counts'}, {t:Date.now()})).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-function heatJsonp(url, q){
-  return new Promise((res, rej) => {
-    const cb = '__pgHeat' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sc = document.createElement('script');
-    const done = () => { clearTimeout(t); try { delete window[cb]; } catch {} sc.remove(); };
-    const t = setTimeout(() => { done(); rej(new Error('timeout')); }, 15000);
-    window[cb] = j => { done(); if (j && j.app === 'physgen-ratings') res(j); else rej(new Error('bad')); };
-    sc.onerror = () => { done(); rej(new Error('blocked')); };
-    sc.src = heatQuery(url, Object.assign({}, q || {a:'counts'}, {callback:cb})); document.head.appendChild(sc);
-  });
-}
+// Data only: the reply is parsed as JSON and never loaded as a <script>, so a sheet address can never run code on this page.
 async function heatFetch(url, q){
-  try { const r = await fetch(heatQuery(url, q), {cache:'no-store', redirect:'follow'}); const j = await r.json(); if (j && j.app === 'physgen-ratings') return j; throw new Error('bad'); }
-  catch (e){ return heatJsonp(url, q); }
+  const r = await fetch(heatQuery(url, q), {cache:'no-store', redirect:'follow'}); const j = await r.json();
+  if (j && j.app === 'physgen-ratings') return j; throw new Error('bad');
 }
 /* ---------- The teacher key ----------
    Students' pages only send to the sheet. Reading it back (names, live progress, ratings, mistake reports) needs a random key that

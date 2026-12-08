@@ -111,23 +111,13 @@ function race_(p){
 const BUS_URL_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
 const busSheet = () => { try { if (typeof heatURL === 'function' && heatURL()) return heatURL(); } catch {} try { if (typeof csSheetURL === 'function') return csSheetURL() || ''; } catch {} return ''; };
 /*STUDENT-START*/ // also in the light student page (build.py), for short class links
-function busJsonp(url){
-  return new Promise((res, rej) => {
-    const cb = '__pgBus' + Math.random().toString(36).slice(2, 10), sc = document.createElement('script');
-    const end = () => { clearTimeout(t); try { delete window[cb]; } catch {} sc.remove(); }, t = setTimeout(() => { end(); rej(new Error('timeout')); }, 12000);
-    window[cb] = j => { end(); res(j); }; sc.onerror = () => { end(); rej(new Error('blocked')); };
-    sc.src = url + '&callback=' + cb; document.head.appendChild(sc);
-  });
-}
-let BUS_JSONP = false;
+// Data only: the reply is parsed as JSON and never run as a script. The link names which Apps Script to ask, and anyone can make a
+// link, so loading the reply as a <script> (the old JSONP fallback) would let a made-up link run its own code on this page.
 async function busGet(base, q){
   const url = base + '?' + Object.entries(Object.assign({a:'r'}, q, {t:Date.now()})).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-  if (!BUS_JSONP){
-    try { const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => { if (ac) ac.abort(); }, 12000);
-      const r = await fetch(url, {cache:'no-store', signal:ac ? ac.signal : undefined}); clearTimeout(t); return await r.json(); }
-    catch (e){ if (e && e.name === 'AbortError') throw e; BUS_JSONP = true; }
-  }
-  return busJsonp(url);
+  const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => { if (ac) ac.abort(); }, 12000);
+  try { const r = await fetch(url, {cache:'no-store', signal:ac ? ac.signal : undefined}); return await r.json(); }
+  finally { clearTimeout(t); }
 }
 /*STUDENT-END*/
 function busPost(base, body){ return fetch(base, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)}); }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-ioCtRtvYiaHSEER4Lnf23C02g1SXTx6tylt5SatnURs=' 'sha256-ea7zFvpm2cqylcXfzkL9WFC8WzriyN4WlUWqhnb3qNE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-ioCtRtvYiaHSEER4Lnf23C02g1SXTx6tylt5SatnURs=' 'sha256-yR/KmY0fIuCL0e3MWLC2bjl+UKoevqUKOATrL3SMf2w=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -21050,19 +21050,10 @@ function heatTally(rows){
   return {counts, total};
 }
 const heatQuery = (url, q) => url + '?' + Object.entries(Object.assign({}, q || {a:'counts'}, {t:Date.now()})).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-function heatJsonp(url, q){
-  return new Promise((res, rej) => {
-    const cb = '__pgHeat' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sc = document.createElement('script');
-    const done = () => { clearTimeout(t); try { delete window[cb]; } catch {} sc.remove(); };
-    const t = setTimeout(() => { done(); rej(new Error('timeout')); }, 15000);
-    window[cb] = j => { done(); if (j && j.app === 'physgen-ratings') res(j); else rej(new Error('bad')); };
-    sc.onerror = () => { done(); rej(new Error('blocked')); };
-    sc.src = heatQuery(url, Object.assign({}, q || {a:'counts'}, {callback:cb})); document.head.appendChild(sc);
-  });
-}
+// Data only: the reply is parsed as JSON and never loaded as a <script>, so a sheet address can never run code on this page.
 async function heatFetch(url, q){
-  try { const r = await fetch(heatQuery(url, q), {cache:'no-store', redirect:'follow'}); const j = await r.json(); if (j && j.app === 'physgen-ratings') return j; throw new Error('bad'); }
-  catch (e){ return heatJsonp(url, q); }
+  const r = await fetch(heatQuery(url, q), {cache:'no-store', redirect:'follow'}); const j = await r.json();
+  if (j && j.app === 'physgen-ratings') return j; throw new Error('bad');
 }
 /* ---------- The teacher key ----------
    Students' pages only send to the sheet. Reading it back (names, live progress, ratings, mistake reports) needs a random key that
@@ -23148,23 +23139,13 @@ function race_(p){
 const BUS_URL_RE = /^https:\/\/script\.google\.com\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/;
 const busSheet = () => { try { if (typeof heatURL === 'function' && heatURL()) return heatURL(); } catch {} try { if (typeof csSheetURL === 'function') return csSheetURL() || ''; } catch {} return ''; };
 /*STUDENT-START*/ // also in the light student page (build.py), for short class links
-function busJsonp(url){
-  return new Promise((res, rej) => {
-    const cb = '__pgBus' + Math.random().toString(36).slice(2, 10), sc = document.createElement('script');
-    const end = () => { clearTimeout(t); try { delete window[cb]; } catch {} sc.remove(); }, t = setTimeout(() => { end(); rej(new Error('timeout')); }, 12000);
-    window[cb] = j => { end(); res(j); }; sc.onerror = () => { end(); rej(new Error('blocked')); };
-    sc.src = url + '&callback=' + cb; document.head.appendChild(sc);
-  });
-}
-let BUS_JSONP = false;
+// Data only: the reply is parsed as JSON and never run as a script. The link names which Apps Script to ask, and anyone can make a
+// link, so loading the reply as a <script> (the old JSONP fallback) would let a made-up link run its own code on this page.
 async function busGet(base, q){
   const url = base + '?' + Object.entries(Object.assign({a:'r'}, q, {t:Date.now()})).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-  if (!BUS_JSONP){
-    try { const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => { if (ac) ac.abort(); }, 12000);
-      const r = await fetch(url, {cache:'no-store', signal:ac ? ac.signal : undefined}); clearTimeout(t); return await r.json(); }
-    catch (e){ if (e && e.name === 'AbortError') throw e; BUS_JSONP = true; }
-  }
-  return busJsonp(url);
+  const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => { if (ac) ac.abort(); }, 12000);
+  try { const r = await fetch(url, {cache:'no-store', signal:ac ? ac.signal : undefined}); return await r.json(); }
+  finally { clearTimeout(t); }
 }
 /*STUDENT-END*/
 function busPost(base, body){ return fetch(base, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)}); }
@@ -32447,11 +32428,8 @@ function practiceRun(data, root, hooks){
     const ok = j => { if (!j || j.app !== 'physgen-ratings') throw new Error('bad'); return Math.max(1, Math.floor(+j.v) || 1); };
     const viaFetch = () => { const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => { if (ac) ac.abort(); }, 9000);
       return fetch(RT + '?a=v&t=' + Date.now(), {cache:'no-store', signal:ac ? ac.signal : undefined}).then(r => r.json()).then(j => { clearTimeout(t); return ok(j); }, e => { clearTimeout(t); throw e; }); };
-    const viaScript = () => new Promise((res, rej) => { const cb = '__pgV' + Math.random().toString(36).slice(2, 10), sc = document.createElement('script');
-      const end = () => { clearTimeout(t); try { delete window[cb]; } catch {} sc.remove(); }, t = setTimeout(() => { end(); rej(new Error('timeout')); }, 9000);
-      window[cb] = j => { end(); try { res(ok(j)); } catch (e){ rej(e); } }; sc.onerror = () => { end(); rej(new Error('blocked')); };
-      sc.src = RT + '?a=v&callback=' + cb + '&t=' + Date.now(); document.head.appendChild(sc); });
-    const p = viaFetch().catch(viaScript).then(v => { try { localStorage.setItem(FV, JSON.stringify({u:RT, v})); } catch {} sheetOld = v < 2 ? Date.now() : 0; return v; }, () => 0);
+    // data only: never load the sheet's reply as a <script> (the link names the sheet, and anyone can make a link)
+    const p = viaFetch().then(v => { try { localStorage.setItem(FV, JSON.stringify({u:RT, v})); } catch {} sheetOld = v < 2 ? Date.now() : 0; return v; }, () => 0);
     sheetP = p; p.then(v => { if (!v && sheetP === p) sheetP = null; }); // couldn't reach it: ask again next time
     return p;
   }

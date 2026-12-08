@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-m51YJ8oOk8cblNnBKZhCKfQzwg5I7sJbyB3LOVjxmjM=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-vTvQhSM9hr/32xqgOr7QeMjlnGs2xECQ9M+/TvsoRYg=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-lUOt4hDIgRZPlQvSDi0DhbBWnUpxGBwR1sUbnxA4uso=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-98mn0S6FpDNpuktVOEFY2qsbbMfWSyYqVylqaTdk7JU=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Study hub</title>
 <script>
@@ -18,7 +18,7 @@ window.__pgPre = (function(){
     var m = /^#class=([\w-]+)/.exec(location.hash); if (!m || !window.DecompressionStream) return null;
     var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json().then(function(d){
-      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=ca03690032').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
+      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=68d0fcb599').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
       return o; }).catch(function(){ return null; });
   } catch (e){ return null; }
 })();
@@ -3649,23 +3649,13 @@ function drawMeasSVG(el, ctx){
 }
 /*CORE-END*/
  // also in the light student page (build.py), for short class links
-function busJsonp(url){
-  return new Promise((res, rej) => {
-    const cb = '__pgBus' + Math.random().toString(36).slice(2, 10), sc = document.createElement('script');
-    const end = () => { clearTimeout(t); try { delete window[cb]; } catch {} sc.remove(); }, t = setTimeout(() => { end(); rej(new Error('timeout')); }, 12000);
-    window[cb] = j => { end(); res(j); }; sc.onerror = () => { end(); rej(new Error('blocked')); };
-    sc.src = url + '&callback=' + cb; document.head.appendChild(sc);
-  });
-}
-let BUS_JSONP = false;
+// Data only: the reply is parsed as JSON and never run as a script. The link names which Apps Script to ask, and anyone can make a
+// link, so loading the reply as a <script> (the old JSONP fallback) would let a made-up link run its own code on this page.
 async function busGet(base, q){
   const url = base + '?' + Object.entries(Object.assign({a:'r'}, q, {t:Date.now()})).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
-  if (!BUS_JSONP){
-    try { const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => { if (ac) ac.abort(); }, 12000);
-      const r = await fetch(url, {cache:'no-store', signal:ac ? ac.signal : undefined}); clearTimeout(t); return await r.json(); }
-    catch (e){ if (e && e.name === 'AbortError') throw e; BUS_JSONP = true; }
-  }
-  return busJsonp(url);
+  const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => { if (ac) ac.abort(); }, 12000);
+  try { const r = await fetch(url, {cache:'no-store', signal:ac ? ac.signal : undefined}); return await r.json(); }
+  finally { clearTimeout(t); }
 }
 
  // build.py copies each STUDENT-START..STUDENT-END piece of this file (in order) into the light student page, student.html
@@ -4280,11 +4270,8 @@ function practiceRun(data, root, hooks){
     const ok = j => { if (!j || j.app !== 'physgen-ratings') throw new Error('bad'); return Math.max(1, Math.floor(+j.v) || 1); };
     const viaFetch = () => { const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => { if (ac) ac.abort(); }, 9000);
       return fetch(RT + '?a=v&t=' + Date.now(), {cache:'no-store', signal:ac ? ac.signal : undefined}).then(r => r.json()).then(j => { clearTimeout(t); return ok(j); }, e => { clearTimeout(t); throw e; }); };
-    const viaScript = () => new Promise((res, rej) => { const cb = '__pgV' + Math.random().toString(36).slice(2, 10), sc = document.createElement('script');
-      const end = () => { clearTimeout(t); try { delete window[cb]; } catch {} sc.remove(); }, t = setTimeout(() => { end(); rej(new Error('timeout')); }, 9000);
-      window[cb] = j => { end(); try { res(ok(j)); } catch (e){ rej(e); } }; sc.onerror = () => { end(); rej(new Error('blocked')); };
-      sc.src = RT + '?a=v&callback=' + cb + '&t=' + Date.now(); document.head.appendChild(sc); });
-    const p = viaFetch().catch(viaScript).then(v => { try { localStorage.setItem(FV, JSON.stringify({u:RT, v})); } catch {} sheetOld = v < 2 ? Date.now() : 0; return v; }, () => 0);
+    // data only: never load the sheet's reply as a <script> (the link names the sheet, and anyone can make a link)
+    const p = viaFetch().then(v => { try { localStorage.setItem(FV, JSON.stringify({u:RT, v})); } catch {} sheetOld = v < 2 ? Date.now() : 0; return v; }, () => 0);
     sheetP = p; p.then(v => { if (!v && sheetP === p) sheetP = null; }); // couldn't reach it: ask again next time
     return p;
   }
@@ -8034,7 +8021,7 @@ html.dk #vl .vl-pill.done .vl-stn{background:#1e3a26;color:#8ce99a}`;
    A short link's settings come from the teacher's sheet; the last copy is kept on this device, so the hub opens at once and offline.
    Anything this page can't open goes to the full app (index.html), which runs every link. */
 const clone = o => JSON.parse(JSON.stringify(o));
-const PG_BUILD = 'ca03690032'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
+const PG_BUILD = '68d0fcb599'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
 (function(){
   const rootEl = document.getElementById('pr-root');
   const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);

@@ -611,11 +611,8 @@ function practiceRun(data, root, hooks){
     const ok = j => { if (!j || j.app !== 'physgen-ratings') throw new Error('bad'); return Math.max(1, Math.floor(+j.v) || 1); };
     const viaFetch = () => { const ac = typeof AbortController === 'function' ? new AbortController() : null, t = setTimeout(() => { if (ac) ac.abort(); }, 9000);
       return fetch(RT + '?a=v&t=' + Date.now(), {cache:'no-store', signal:ac ? ac.signal : undefined}).then(r => r.json()).then(j => { clearTimeout(t); return ok(j); }, e => { clearTimeout(t); throw e; }); };
-    const viaScript = () => new Promise((res, rej) => { const cb = '__pgV' + Math.random().toString(36).slice(2, 10), sc = document.createElement('script');
-      const end = () => { clearTimeout(t); try { delete window[cb]; } catch {} sc.remove(); }, t = setTimeout(() => { end(); rej(new Error('timeout')); }, 9000);
-      window[cb] = j => { end(); try { res(ok(j)); } catch (e){ rej(e); } }; sc.onerror = () => { end(); rej(new Error('blocked')); };
-      sc.src = RT + '?a=v&callback=' + cb + '&t=' + Date.now(); document.head.appendChild(sc); });
-    const p = viaFetch().catch(viaScript).then(v => { try { localStorage.setItem(FV, JSON.stringify({u:RT, v})); } catch {} sheetOld = v < 2 ? Date.now() : 0; return v; }, () => 0);
+    // data only: never load the sheet's reply as a <script> (the link names the sheet, and anyone can make a link)
+    const p = viaFetch().then(v => { try { localStorage.setItem(FV, JSON.stringify({u:RT, v})); } catch {} sheetOld = v < 2 ? Date.now() : 0; return v; }, () => 0);
     sheetP = p; p.then(v => { if (!v && sheetP === p) sheetP = null; }); // couldn't reach it: ask again next time
     return p;
   }
