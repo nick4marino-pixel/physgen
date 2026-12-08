@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-HNXz8M9xVjA4+ggp72MN9rLlqXnB6b4iN59weSqczww=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-Uzcl2Dmk3ljD0tbpc2vT2sfeVyLeHyCeKqzHPP90FGg=' 'sha256-CXk6aiXS+iy2g2Khd0VDSxE368faIoz9hrogsAdHYWk=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -4406,6 +4406,21 @@ html.dk .ss-aed,html.dk .ssa-u{background:#1c1c1e}
 .ss2 .ss-linkbox2{padding:0;border:0;background:none}
 html.dk .ss2 .ss-now,html.dk .ss2 .ss-now.first{background:#2c2c2e}html.dk .ss2 .pp2-sh .pp2-num{background:#3a3a3c;color:#f2f2f7}
 html.dk .ss-opt,html.dk .ss2 .ss-tw{background:#1c1c1e}html.dk .ss-opts,html.dk .ss-tws,html.dk .ss-opt+.ss-opt,html.dk .ss2 .ss-tw+.ss-tw{border-color:#38383a}
+/* Tap targets (WCAG 2.2, 2.5.8): everything you click or tap is at least 24 x 24 px. Small drag handles keep their look:
+   a transparent border widens what you can grab, and the pill is drawn inside it (background-clip, drop-shadow instead of box-shadow). */
+.wb-rs,.ws-rs:not(.ws-new .ws-rs){width:57px;height:24px;border:5.5px solid transparent;background-clip:padding-box;border-radius:12.5px;bottom:-12.5px;box-shadow:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.28))}
+.ws-rs:not(.ws-new .ws-rs){right:6.5px}
+.wb-rw{width:24px;height:51px;max-height:calc(100% + 5px);border:5.5px solid transparent;background-clip:padding-box;border-radius:12.5px;right:-12.5px;box-shadow:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.28))}
+.wb-rs:focus-visible,.ws-rs:not(.ws-new .ws-rs):focus-visible,.wb-rw:focus-visible{outline-offset:-3.5px}
+@media (pointer:coarse){.ws-rs:not(.ws-new .ws-rs){width:67px;height:35px;bottom:-17.5px}}
+.ws-new .ws-rs,.wb-add{line-height:20px}
+.ie-add{line-height:18px}
+.pv-qbar .pv-b{min-height:24px;display:inline-flex;align-items:center}
+.bp-add{position:relative}.bp-add::after{content:'';position:absolute;inset:-5px -2px}
+#preview .pv-q:not(.pv-editing) .q-pts{position:relative}#preview .pv-q:not(.pv-editing) .q-pts::after{content:'';position:absolute;inset:-4px -2px}
+.ds-x{width:24px;height:24px;right:1px}.ds-tw .ds-tab{padding-right:28px}
+.ss-sw{width:40px;height:24px;border-radius:24px}.ss-sw::before{width:20px;height:20px}.ss-sw:checked::before{transform:translateX(16px)}.ss-sw:indeterminate::before{transform:translateX(8px)}
+.ss-tn{min-height:24px}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){try{if(location.origin==="https://nick4marino-pixel.github.io"&&!location.hash&&!/[?&]stay\b/.test(location.search)&&localStorage.getItem("pg-moved-to"))location.replace("https://website.eza-physics.workers.dev/physgen/"+location.search)}catch(e){}})();</script>
@@ -26524,7 +26539,7 @@ function plStyle(){
 .pl-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 10px;min-height:36px}
 .pl-tag{display:inline-flex;align-items:center;gap:2px;background:var(--soft,#eef1f6);border:0;border-radius:999px;padding:2px 3px 2px 10px;font:600 12px/1.4 Inter,system-ui,sans-serif}
 .pl-tag-x{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:var(--muted);border-radius:999px}.pl-tag-x:hover{background:rgba(118,118,128,.2);color:inherit}
-.pl-tag-add,.pl-tag-new{font:12px/1.3 Inter,system-ui,sans-serif;border:1px dashed var(--line,#c9cfd9);border-radius:999px;padding:2px 8px;background:transparent;color:var(--muted);max-width:100%;width:auto;cursor:pointer}.pl-tag-new{cursor:text;border-style:solid;color:inherit}
+.pl-tag-add,.pl-tag-new{min-height:24px;font:12px/1.3 Inter,system-ui,sans-serif;border:1px dashed var(--line,#c9cfd9);border-radius:999px;padding:2px 8px;background:transparent;color:var(--muted);max-width:100%;width:auto;cursor:pointer}.pl-tag-new{cursor:text;border-style:solid;color:inherit}
 .pl-grid .pl-tag-add{opacity:.75;width:96px}.pl-grid>div:hover .pl-tag-add,.pl-grid .pl-tag-add:focus{opacity:1}
 select.pl-ta{cursor:pointer;appearance:auto;padding:7px 8px;font-weight:600}select.pl-ta:has(option[value=""]:checked){color:#8a93a3;font-weight:400}
 .pl-ta.rt-ed{min-height:36px;line-height:1.45}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}
@@ -27658,7 +27673,7 @@ function plDragStyle(){
   // no transitions: the grid is long and a drag repaints it often (PR 166 rules)
   st.textContent = `.pl-ch:not(.pl-offh) .pl-day{cursor:grab;touch-action:none}
 .pl-ch:not(.pl-offh) .pl-day .btn,.pl-ch:not(.pl-offh) .pl-day summary{cursor:pointer}
-.pl-dn.pl-dh{border-radius:6px;outline-offset:2px}
+.pl-dn.pl-dh{min-height:24px;border-radius:6px;outline-offset:2px}
 .pl-dn .pl-grip{flex:none;align-self:center;color:var(--muted);opacity:.45;margin-right:-1px}
 .pl-ch:hover .pl-dn .pl-grip,.pl-dn.pl-dh:focus-visible .pl-grip{opacity:1}
 body.pl-dragging,body.pl-dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}

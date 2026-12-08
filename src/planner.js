@@ -167,7 +167,7 @@ function plStyle(){
 .pl-tags{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:6px 10px;min-height:36px}
 .pl-tag{display:inline-flex;align-items:center;gap:2px;background:var(--soft,#eef1f6);border:0;border-radius:999px;padding:2px 3px 2px 10px;font:600 12px/1.4 Inter,system-ui,sans-serif}
 .pl-tag-x{border:0;background:none;cursor:pointer;font-size:14px;line-height:1;padding:0 4px;color:var(--muted);border-radius:999px}.pl-tag-x:hover{background:rgba(118,118,128,.2);color:inherit}
-.pl-tag-add,.pl-tag-new{font:12px/1.3 Inter,system-ui,sans-serif;border:1px dashed var(--line,#c9cfd9);border-radius:999px;padding:2px 8px;background:transparent;color:var(--muted);max-width:100%;width:auto;cursor:pointer}.pl-tag-new{cursor:text;border-style:solid;color:inherit}
+.pl-tag-add,.pl-tag-new{min-height:24px;font:12px/1.3 Inter,system-ui,sans-serif;border:1px dashed var(--line,#c9cfd9);border-radius:999px;padding:2px 8px;background:transparent;color:var(--muted);max-width:100%;width:auto;cursor:pointer}.pl-tag-new{cursor:text;border-style:solid;color:inherit}
 .pl-grid .pl-tag-add{opacity:.75;width:96px}.pl-grid>div:hover .pl-tag-add,.pl-grid .pl-tag-add:focus{opacity:1}
 select.pl-ta{cursor:pointer;appearance:auto;padding:7px 8px;font-weight:600}select.pl-ta:has(option[value=""]:checked){color:#8a93a3;font-weight:400}
 .pl-ta.rt-ed{min-height:36px;line-height:1.45}.pl-ta.rt-ed:focus{background:var(--panel,#fff)}

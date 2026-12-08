@@ -4405,6 +4405,21 @@ html.dk .ss-aed,html.dk .ssa-u{background:#1c1c1e}
 .ss2 .ss-linkbox2{padding:0;border:0;background:none}
 html.dk .ss2 .ss-now,html.dk .ss2 .ss-now.first{background:#2c2c2e}html.dk .ss2 .pp2-sh .pp2-num{background:#3a3a3c;color:#f2f2f7}
 html.dk .ss-opt,html.dk .ss2 .ss-tw{background:#1c1c1e}html.dk .ss-opts,html.dk .ss-tws,html.dk .ss-opt+.ss-opt,html.dk .ss2 .ss-tw+.ss-tw{border-color:#38383a}
+/* Tap targets (WCAG 2.2, 2.5.8): everything you click or tap is at least 24 x 24 px. Small drag handles keep their look:
+   a transparent border widens what you can grab, and the pill is drawn inside it (background-clip, drop-shadow instead of box-shadow). */
+.wb-rs,.ws-rs:not(.ws-new .ws-rs){width:57px;height:24px;border:5.5px solid transparent;background-clip:padding-box;border-radius:12.5px;bottom:-12.5px;box-shadow:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.28))}
+.ws-rs:not(.ws-new .ws-rs){right:6.5px}
+.wb-rw{width:24px;height:51px;max-height:calc(100% + 5px);border:5.5px solid transparent;background-clip:padding-box;border-radius:12.5px;right:-12.5px;box-shadow:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.28))}
+.wb-rs:focus-visible,.ws-rs:not(.ws-new .ws-rs):focus-visible,.wb-rw:focus-visible{outline-offset:-3.5px}
+@media (pointer:coarse){.ws-rs:not(.ws-new .ws-rs){width:67px;height:35px;bottom:-17.5px}}
+.ws-new .ws-rs,.wb-add{line-height:20px}
+.ie-add{line-height:18px}
+.pv-qbar .pv-b{min-height:24px;display:inline-flex;align-items:center}
+.bp-add{position:relative}.bp-add::after{content:'';position:absolute;inset:-5px -2px}
+#preview .pv-q:not(.pv-editing) .q-pts{position:relative}#preview .pv-q:not(.pv-editing) .q-pts::after{content:'';position:absolute;inset:-4px -2px}
+.ds-x{width:24px;height:24px;right:1px}.ds-tw .ds-tab{padding-right:28px}
+.ss-sw{width:40px;height:24px;border-radius:24px}.ss-sw::before{width:20px;height:20px}.ss-sw:checked::before{transform:translateX(16px)}.ss-sw:indeterminate::before{transform:translateX(8px)}
+.ss-tn{min-height:24px}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){try{if(location.origin==="https://nick4marino-pixel.github.io"&&!location.hash&&!/[?&]stay\b/.test(location.search)&&localStorage.getItem("pg-moved-to"))location.replace("https://website.eza-physics.workers.dev/physgen/"+location.search)}catch(e){}})();</script>

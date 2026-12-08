@@ -15,7 +15,7 @@ function plDragStyle(){
   // no transitions: the grid is long and a drag repaints it often (PR 166 rules)
   st.textContent = `.pl-ch:not(.pl-offh) .pl-day{cursor:grab;touch-action:none}
 .pl-ch:not(.pl-offh) .pl-day .btn,.pl-ch:not(.pl-offh) .pl-day summary{cursor:pointer}
-.pl-dn.pl-dh{border-radius:6px;outline-offset:2px}
+.pl-dn.pl-dh{min-height:24px;border-radius:6px;outline-offset:2px}
 .pl-dn .pl-grip{flex:none;align-self:center;color:var(--muted);opacity:.45;margin-right:-1px}
 .pl-ch:hover .pl-dn .pl-grip,.pl-dn.pl-dh:focus-visible .pl-grip{opacity:1}
 body.pl-dragging,body.pl-dragging *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
