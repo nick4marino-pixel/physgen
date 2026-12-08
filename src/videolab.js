@@ -43,7 +43,7 @@ function vlOpen(o){
     <div class="vl-body"><section class="vl-left" aria-label="Video">
       <nav class="vl-steps" id="vl-steps" aria-label="Setup steps"></nav>
       <div class="vl-stage" id="vl-stage"><div class="vl-view" id="vl-view"><video id="vl-v" playsinline muted preload="auto"></video><canvas id="vl-gl" hidden></canvas><svg id="vl-o" class="vl-ov" aria-hidden="true"></svg></div>
-        <div class="vl-zm" id="vl-zm" hidden><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="out" aria-label="Zoom out of the video" title="Zoom out (−)">−</button><span id="vl-zp">100%</span><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="in" aria-label="Zoom into the video" title="Zoom in (+). Pinch or Ctrl+scroll also zooms; scroll moves around.">+</button><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="fit" id="vl-zfit" aria-label="Fill the screen with the video" title="Fill the screen with the video">⤢</button></div>
+        <div class="vl-zm" id="vl-zm" hidden><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="out" aria-label="Zoom out of the video" title="Zoom out (−)">−</button><span id="vl-zp">100%</span><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="in" aria-label="Zoom into the video" title="Zoom in on the object (+). Pinch or Ctrl+scroll zooms where you point; scroll moves around.">+</button><button type="button" class="vl-b vl-ic" data-vl="vzoom" data-k="fit" id="vl-zfit" aria-label="Fill the screen with the video" title="Fill the screen with the video">⤢</button></div>
         <canvas id="vl-loupe" class="vl-loupe" hidden></canvas><div class="vl-hint" id="vl-hint" hidden></div>
         <div class="vl-empty" id="vl-empty"><b>Open a video of something moving</b><span>Film with the phone held still and square to the motion, with a meter stick in the same plane as the motion. The video stays on this device.</span>
           <div class="vl-eb"><label class="vl-b vl-pri vl-lg">Open a video…<input type="file" accept="video/*,.mov,.mp4,.m4v,.webm" class="vl-in2" hidden></label><button type="button" class="vl-b vl-lg" data-vl="sample">Try a sample video</button></div><small>Or drop a video file here.</small>${VL.sets.length ? `<div class="vlq-es"><span>Your teacher’s labs, with questions:</span><div class="vl-eb">${VL.sets.map((s, i) => `<button type="button" class="vl-b" data-vl="q-use" data-i="${i}">${esc(s.t)}</button>`).join('')}</div></div>` : ''}</div></div>
@@ -233,10 +233,31 @@ const VL_NEEDM = {ke:1, pe:1, e:1, px:1, py:1, ptot:1, ketot:1};
 function vlAt(e){ const r = VL.v.getBoundingClientRect(), W = VL.W || 1, H = VL.H || 1, s = Math.min(r.width / W, r.height / H), ox = r.left + (r.width - W * s) / 2, oy = r.top + (r.height - H * s) / 2;
   return {d:[(e.clientX - ox) / s, (e.clientY - oy) / s], s, ox, oy}; }
 // zoom the video around a point of the stage (in stage pixels), keeping the picture covering the stage
-function vlZoom(f, px, py){ const st = vlQ('#vl-stage'), z = VL.zm; if (!st) return; const W = st.clientWidth, H = st.clientHeight;
-  if (px == null){ px = W / 2; py = H / 2; } const s = Math.max(1, Math.min(8, z.s * f)); z.x = px - (px - z.x) * s / z.s; z.y = py - (py - z.y) * s / z.s; z.s = s;
-  z.x = Math.min(0, Math.max(W - W * s, z.x)); z.y = Math.min(0, Math.max(H - H * s, z.y)); if (s === 1){ z.x = 0; z.y = 0; }
+// zoom the video by f around a point of the stage (in stage pixels): that point stays put. center: the point also moves to the
+// middle of the stage (the + and − buttons bring the object to the middle). The picture never slides past its own edges, and a
+// picture narrower than the stage stays centered, so zooming never fills the view with the black margin.
+function vlZoom(f, px, py, center){ const st = vlQ('#vl-stage'), z = VL.zm; if (!st) return; const W = st.clientWidth, H = st.clientHeight;
+  if (px == null){ px = W / 2; py = H / 2; } const s = Math.max(1, Math.min(8, z.s * f)), ux = (px - z.x) / z.s, uy = (py - z.y) / z.s; // the point before zooming
+  z.x = center ? W / 2 - ux * s : px - ux * s; z.y = center ? H / 2 - uy * s : py - uy * s; z.s = s;
+  const s0 = VL.W && VL.H ? Math.min(W / VL.W, H / VL.H) : 1, cw = (VL.W || W) * s0, ch = (VL.H || H) * s0, cx = (W - cw) / 2, cy = (H - ch) / 2; // the picture, unzoomed
+  const fit = (t, n, c0, cn) => cn * s <= n ? n / 2 - (c0 + cn / 2) * s : Math.min(-c0 * s, Math.max(n - (c0 + cn) * s, t));
+  z.x = fit(z.x, W, cx, cw); z.y = fit(z.y, H, cy, ch); if (s === 1){ z.x = 0; z.y = 0; }
   vlQ('#vl-view').style.transform = s === 1 ? '' : `translate(${z.x}px,${z.y}px) scale(${s})`; vlQ('#vl-zp').textContent = Math.round(s * 100) + '%'; vlZmBtn(); vlPaint(); }
+// where + and − aim (video pixels): the object (its mark on this frame, or where its last marks say it is now), the scale end
+// just clicked, else nothing (the middle)
+function vlZoomAim(){ const T = VL.tracks[VL.cur];
+  if (VL.mode === 'scale' || !VL.scale){ if (VL.tmp.length) return VL.tmp[VL.tmp.length - 1]; if (VL.scale) return [(VL.scale.a[0] + VL.scale.b[0]) / 2, (VL.scale.a[1] + VL.scale.b[1]) / 2]; return null; }
+  if (VL.mode === 'axes') return vlOrigin();
+  if (!T) return null; if (T.pts[VL.f]) return T.pts[VL.f];
+  const fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b), bf = fr.filter(f => f < VL.f), af = fr.filter(f => f > VL.f);
+  const a = bf[bf.length - 1], b = bf[bf.length - 2];
+  if (a != null && b != null && VL.f - a <= 6 * (VL.every || 1)){ const k = (VL.f - a) / (a - b), P = T.pts[a], Q = T.pts[b]; return [Math.min(VL.W, Math.max(0, P[0] + (P[0] - Q[0]) * k)), Math.min(VL.H, Math.max(0, P[1] + (P[1] - Q[1]) * k))]; }
+  if (a != null) return T.pts[a]; if (af.length) return T.pts[af[0]]; return null; }
+// the + and − buttons and keys: around the pointer when it is over the video (keys only), else around the object, brought to the middle
+function vlZoomStep(f, keys){ const st = vlQ('#vl-stage'); if (!st || !VL.W) return;
+  if (keys && VL.hovP){ vlZoom(f, VL.hovP[0], VL.hovP[1]); return; }
+  const q = f > 1 ? vlZoomAim() : null; if (!q){ vlZoom(f); return; }
+  const A = vlAt({clientX:0, clientY:0}), r = st.getBoundingClientRect(), d = vlDisp(q); vlZoom(f, A.ox + d[0] * A.s - r.left, A.oy + d[1] * A.s - r.top, true); }
 // the button beside the zoom: zoomed in, it shows the whole video again; at 100 %, it fills the screen with the video (and back)
 function vlZmBtn(){ const b = vlQ('#vl-zfit'); if (!b) return; const z = VL.zm.s > 1, big = !!document.fullscreenElement;
   const [t, l] = z ? ['⤡', 'Show the whole video (0)'] : big ? ['⤡', 'Leave full screen (Esc)'] : ['⤢', 'Fill the screen with the video'];
@@ -254,6 +275,7 @@ function vlPtr(e){
       VL.pinch = {m, d}; VL.aim = null; vlLoupe(null); return; }
     if (VL.pinch){ if (!T.size) VL.pinch = null; return; } }
   const A = vlAt(e), p = A.d, inside = p[0] >= 0 && p[1] >= 0 && p[0] <= VL.W && p[1] <= VL.H, grab = 14 / A.s;
+  { const r = stg0().getBoundingClientRect(); VL.hovP = e.type !== 'pointerleave' && inside && e.pointerType === 'mouse' ? [e.clientX - r.left, e.clientY - r.top] : null; }
   if (e.type === 'pointerleave'){ if (!VL.aim) vlLoupe(null); if (VL.hovMk != null && !VL.aim){ VL.hovMk = null; stg0().classList.remove('vl-grab'); vlPaint(); } return; }
   if (e.type === 'pointerdown'){ if (!inside || e.button > 0) return; vlPopClose(); e.preventDefault(); VL.el.querySelector('#vl-stage').setPointerCapture(e.pointerId);
     const h = vlHandles().find(x => Math.hypot(x[1][0] - p[0], x[1][1] - p[1]) < grab), mk = h ? null : vlMarkAt(p, e.pointerType === 'mouse' ? grab : grab * 1.6);
@@ -850,7 +872,7 @@ async function vlAct(e){
   else if (a === 'sample') vlSample();
   else if (a.startsWith('q-')) vlqAct(a, b);
   else if (a === 'vzoom'){ if (b.dataset.k === 'fit'){ if (VL.zm.s > 1){ VL.zm = {s:1, x:0, y:0}; vlZoom(1); } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else { VL.bigPrev = VL.view; VL.view = 'video'; vlLayout(); (VL.el.requestFullscreen ? VL.el.requestFullscreen() : Promise.reject()).catch(() => vlToast('Full screen isn’t available here, so the video now has the whole window. Press Both to see the graphs again.')); } } else vlZoom(b.dataset.k === 'in' ? 1.5 : 1 / 1.5); }
+    else { VL.bigPrev = VL.view; VL.view = 'video'; vlLayout(); (VL.el.requestFullscreen ? VL.el.requestFullscreen() : Promise.reject()).catch(() => vlToast('Full screen isn’t available here, so the video now has the whole window. Press Both to see the graphs again.')); } } else vlZoomStep(b.dataset.k === 'in' ? 1.5 : 1 / 1.5); }
   else if (a === 'view'){ VL.view = b.dataset.v; vlLayout(); }
   else if (a === 'fs'){ if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else (VL.el.requestFullscreen ? VL.el.requestFullscreen() : Promise.reject()).catch(() => vlToast('Full screen isn’t available here.')); }
   else if (a === 'tab'){ VL.tab = b.dataset.t; if (VL.tab !== 'lens' && VL.mode === 'line') vlLineDone(); vlLayout(); }
@@ -942,8 +964,8 @@ function vlKey(e){
   else if (e.key === 'ArrowLeft' || e.key === ','){ e.preventDefault(); vlGo(VL.f - (e.shiftKey ? 10 : 1)); }
   else if (e.key === ' ' && !(t && /^(BUTTON|SUMMARY)$/.test(t.tagName))){ e.preventDefault(); vlPlay(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && VL.mode === 'track' && !VL.auto){ e.preventDefault(); vlDelMark(); }
-  else if ((e.key === '+' || e.key === '=') && VL.W){ e.preventDefault(); vlZoom(1.5); }
-  else if ((e.key === '-' || e.key === '_') && VL.W){ e.preventDefault(); vlZoom(1 / 1.5); }
+  else if ((e.key === '+' || e.key === '=') && VL.W){ e.preventDefault(); vlZoomStep(1.5, true); }
+  else if ((e.key === '-' || e.key === '_') && VL.W){ e.preventDefault(); vlZoomStep(1 / 1.5, true); }
   else if (e.key === '0' && VL.W){ e.preventDefault(); VL.zm = {s:1, x:0, y:0}; vlZoom(1); }
   else if (k === 'f' && VL.W){ e.preventDefault(); vlAct({target:vlQ('[data-vl="fs"]')}); }
 }
