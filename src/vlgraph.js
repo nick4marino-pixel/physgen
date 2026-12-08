@@ -47,7 +47,7 @@ class VLGraph {
     this.o = o; this.host = host; this.tool = 'examine'; this.fitType = 'auto'; this.sel = null; this.pick = null; this.view = null; this.autoView = true; this.cursorX = null; this.active = 0; this.big = false;
     host.classList.add('vg'); host.innerHTML = '<div class="vg-plot"><canvas tabindex="0" role="img"></canvas></div><div class="vg-read" aria-live="polite"></div>';
     this.cv = host.querySelector('canvas'); this.rd = host.querySelector('.vg-read'); this.ptr = new Map();
-    this.rd.addEventListener('toggle', e => { if (e.target.matches('details')) this.detOpen = e.target.open; }, true);
+    this.detOpen = {}; this.rd.addEventListener('toggle', e => { if (e.target.matches('details')) this.detOpen[e.target.dataset.k || 'det'] = e.target.open; }, true);
     this.ro = new ResizeObserver(() => this.draw()); this.ro.observe(host.querySelector('.vg-plot'));
     const cv = this.cv;
     cv.addEventListener('pointerdown', e => this.down(e)); cv.addEventListener('pointermove', e => this.move(e)); cv.addEventListener('pointerup', e => this.up(e)); cv.addEventListener('pointercancel', e => this.up(e));
@@ -282,9 +282,12 @@ class VLGraph {
     // what the sign means, and how it compares with free fall
     const note = M0 ? (ax === 'y' ? `Negative means downward.${M0.what === 'acc' && m ? ' Falling freely: −9.8 m/s².' : ''}` : 'Negative means to the left.') : '';
     const nm = q => q.name ? `${q.name}: ` : '';
+    // a fall: what its own marks say about any difference from 9.8 (the page works it out; see vlWhy)
+    const qb = fits.reduce((p, q) => q.ix.length > p.ix.length ? q : p), Mb = main(qb.F), qt = qb.ix.map(i => A.xs[i]);
+    const why = A && A.why && Mb && Mb.what === 'acc' && ax === 'y' ? A.why(this.sel ? this.sel.a : Math.min(...qt), this.sel ? this.sel.b : Math.max(...qt), Mb.v) : '';
     const lines = fits.map(q => nm(q) + lead(q.F)), cross = this.sel && A && A.hits && A.hits.some(t => t > this.sel.a && t < this.sel.b);
     const det = fits.map(q => `<div class="vg-r2">${q.name ? `<b class="vg-pn">${q.name}</b>` : ''}<span class="vg-chip">${vgH(eqOf(q.F))}</span>${co(q.F).map(t => `<span class="vg-chip vg-co">${vgH(t)}</span>`).join('')}<span class="vg-chip" title="How close the dots are to the fit: 1 means every dot is on it">r² = ${q.F.r2.toFixed(4)}</span><span class="vg-sm">${q.F.n} points${this.sel ? ' in the range' : ''}</span></div>`).join('');
-    const html = lines.map(t => `<div class="vg-r1">${vgH(t)}</div>`).join('') + `<div class="vg-r2">${cross ? `<span class="vg-warn">This range crosses a ${(A.hitW && A.hitW[0]) || 'bounce'}, so the fit mixes two motions. Drag over one side of it.</span>` : ''}${note ? `<span class="vg-sm">${note}</span>` : ''}<details class="vg-det"${this.detOpen ? ' open' : ''}><summary>Details</summary>${det}<p class="vg-sm">r² tells how close the dots are to the fit: 1 means every dot is on it.</p></details></div>`;
+    const html = lines.map(t => `<div class="vg-r1">${vgH(t)}</div>`).join('') + `<div class="vg-r2">${cross ? `<span class="vg-warn">This range crosses a ${(A.hitW && A.hitW[0]) || 'bounce'}, so the fit mixes two motions. Drag over one side of it.</span>` : ''}${note ? `<span class="vg-sm">${note}</span>` : ''}<details class="vg-det" data-k="det"><summary>Details</summary><div class="vg-dp">${det}<p class="vg-sm">r² tells how close the dots are to the fit: 1 means every dot is on it.</p></div></details>${why}</div>`.replace(/<details class="vg-det" data-k="(\w+)"/g, (m, k) => this.detOpen[k] ? m + ' open' : m);
     return {card:lines, nb:lines.length, html}; }
   alpha(col, a){ const m = /^#([0-9a-f]{6})$/i.exec(col); if (!m) return col; const n = parseInt(m[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
   // a picture of the graph, with its title on top

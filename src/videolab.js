@@ -139,7 +139,7 @@ function vlBad(){ if (!VL.v || !VL.v.getAttribute('src')) return; vlQ('#vl-empty
   vlQ('.vl-in3').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f) vlLoad(f); }); }
 async function vlMeta(){
   const v = VL.v; if (!v.videoWidth){ vlBad(); return; }
-  VL.W = v.videoWidth; VL.H = v.videoHeight; VL.el.dataset.tall = VL.H > VL.W ? '1' : ''; vlQ('#vl-zm').hidden = false; VL.zm = {s:1, x:0, y:0}; vlZoom(1);
+  VL.W = v.videoWidth; VL.H = v.videoHeight; VL.ft = {}; VL.el.dataset.tall = VL.H > VL.W ? '1' : ''; vlQ('#vl-zm').hidden = false; VL.zm = {s:1, x:0, y:0}; vlZoom(1);
   const g = await vlDetectFps(v); VL.fpsGuess = g; if (g){ VL.ffps = g; VL.fps = g; }
   VL.n = Math.max(1, Math.round(v.duration * VL.ffps)); VL.f = 0;
   vlGL(); vlGo(0); vlLayout(); vlPaint();
@@ -151,7 +151,7 @@ async function vlMeta(){
 }
 /* ---------- keeping the marks on this device (never sent anywhere), so closing by accident loses nothing ---------- */
 function vlKept(){ try { return JSON.parse(localStorage.getItem('vl-kept') || '[]'); } catch (e){ return []; } }
-function vlAnalysis(){ return {kind:'eza-video-lab', v:1, video:VL.name, W:VL.W, H:VL.H, fps:VL.fps, ffps:VL.ffps, every:VL.every, tracks:VL.tracks, scale:VL.scale, axes:VL.axes, lens:VL.lens, lines:VL.lines, graphs:{g:VL.g, gn:VL.gn, smooth:VL.smooth, link:VL.link, gUser:VL.gUser}, model:VL.model, rep:VL.rep, ...(VL.qs ? {qs:VL.qs, qa:VL.qa} : {})}; }
+function vlAnalysis(){ return {kind:'eza-video-lab', v:1, video:VL.name, W:VL.W, H:VL.H, fps:VL.fps, ffps:VL.ffps, every:VL.every, tracks:VL.tracks, scale:VL.scale, axes:VL.axes, lens:VL.lens, lines:VL.lines, graphs:{g:VL.g, gn:VL.gn, smooth:VL.smooth, link:VL.link, gUser:VL.gUser}, model:VL.model, rep:VL.rep, ...(VL.ft && Object.keys(VL.ft).length ? {ft:VL.ft} : {}), ...(VL.qs ? {qs:VL.qs, qa:VL.qa} : {})}; }
 function vlKeep(now){ clearTimeout(VL.keepT); if (!VL.vid || VL.name.startsWith('Sample')) return; const go = () => { try { const L = vlKept().filter(x => x.id !== VL.vid); if (vlCount() || VL.scale) L.push({id:VL.vid, at:Date.now(), data:vlAnalysis()}); localStorage.setItem('vl-kept', JSON.stringify(L.slice(-6))); } catch (e){} }; if (now) go(); else VL.keepT = setTimeout(go, 1200); }
 function vlForget(){ clearTimeout(VL.keepT); try { localStorage.setItem('vl-kept', JSON.stringify(vlKept().filter(x => x.id !== VL.vid))); } catch (e){} }
 function vlAgo(t){ const m = Math.round((Date.now() - t) / 60000); return m < 2 ? 'a moment ago' : m < 90 ? `${m} minutes ago` : m < 36 * 60 ? `${Math.round(m / 60)} hours ago` : `on ${new Date(t).toLocaleDateString()}`; }
@@ -173,7 +173,12 @@ const vlT = f => f / VL.fps;                                  // time of a frame
 // (dragging the slider fires many), keep only the newest frame and go there when it lands, so the picture follows the drag.
 function vlGo(f){ const v = VL.v; if (!v || !VL.n) return; f = Math.max(0, Math.min(VL.n - 1, Math.round(f))); VL.f = f; if (!v.paused) v.pause();
   vlCtl(); vlSyncGraphs(); if (v.seeking){ VL.pendF = f; return; } VL.pendF = null;
-  const t = (f + 0.5) / VL.ffps; if (Math.abs(v.currentTime - t) > 1e-4) v.currentTime = Math.min(t, Math.max(0, v.duration - 1e-3)); else vlFrameShown(); }
+  const t = (f + 0.5) / VL.ffps; if (Math.abs(v.currentTime - t) > 1e-4){ vlFtWatch(f); v.currentTime = Math.min(t, Math.max(0, v.duration - 1e-3)); } else vlFrameShown(); }
+// each frame's own time in the file, read when the browser shows it. A phone can film at an uneven rate (more often in dim
+// light), and then counting frames at the nominal rate gives the wrong times; vlData uses these when they differ.
+// The callback is asked for once the seek lands, so it can only be the frame that seek shows.
+function vlFtWatch(f){ const v = VL.v; if (!v || !v.requestVideoFrameCallback) return; const tok = VL.ftTok = (VL.ftTok || 0) + 1;
+  v.addEventListener('seeked', () => { if (VL.ftTok !== tok) return; v.requestVideoFrameCallback((now, m) => { if (VL.v === v && VL.ftTok === tok && v.paused && isFinite(m.mediaTime)) (VL.ft || (VL.ft = {}))[f] = m.mediaTime; }); }, {once:true}); }
 function vlFrameShown(){ if (!VL.v || VL.v.paused === false) return; vlRender(); vlPaint(); vlZoomLoupe(); }
 function vlPlay(){ const v = VL.v; if (!v || !VL.n) return; if (!v.paused){ v.pause(); return; }
   if (VL.f >= VL.n - 1) vlGo(0); v.play(); vlCtl();
@@ -221,7 +226,8 @@ function vlData(){
   const sg = (t, y, h) => { const v = y.map(() => NaN), a = y.map(() => NaN);
     for (let i = h; i < y.length - h; i++){ if (G[i - h] !== G[i] || G[i + h] !== G[i]) continue; const X = [], Y = []; for (let j = i - h; j <= i + h; j++) if (isFinite(y[j])){ X.push(t[j] - t[i]); Y.push(y[j]); } if (X.length < 2 * h + 1) continue; const F = vgFit(X, Y, 'quad'); if (F){ v[i] = F.c[1]; a[i] = 2 * F.c[0]; } } return [v, a]; };
   const h = VL.smooth || 0, m = vlU() === 'm';
-  return VL.tracks.map(T => { const fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b); G = []; vlRuns(fr).forEach((r, k) => r.forEach(() => G.push(k))); const t = fr.map(f => vlT(f - f0)), P = fr.map(f => vlWorld(T.pts[f])), x = P.map(p => p[0]), y = P.map(p => p[1]);
+  const tOf = vlTimes(f0);
+  return VL.tracks.map(T => { let fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b); if (tOf.dup) fr = fr.filter(f => !tOf.dup.has(f)); G = []; vlRuns(fr).forEach((r, k) => r.forEach(() => G.push(k))); const t = fr.map(tOf), P = fr.map(f => vlWorld(T.pts[f])), x = P.map(p => p[0]), y = P.map(p => p[1]);
     // split at bounces and hits too, so no velocity, acceleration or fit mixes the motion before one with the motion after it
     const hits = vlHits(t, x, y, G); if (hits.length){ let k = 0; G = G.map((g, i) => { while (k < hits.length && hits[k].i < i) k++; return g * 100 + k; }); }
     const pc = G.slice(), parts = vlParts(pc, hits, t);
@@ -229,6 +235,44 @@ function vlData(){
     const speed = vx.map((v, i) => Math.hypot(v, vy[i])), M = m && T.m > 0 ? T.m : NaN, ke = speed.map(v => 0.5 * M * v * v), pe = y.map(q => M * 9.8 * q);
     return {T, fr, t, x, y, vx, vy, ax, ay, speed, ke, pe, e:ke.map((k, i) => k + pe[i]), px:vx.map(v => M * v), py:vy.map(v => M * v), pc, hits, parts}; });
 }
+// a fall with air: y'' = −g − k·v|v| (air pushes against the motion, harder the faster it goes). Least squares for the start
+// height y0, start velocity v0, g and k, by Gauss–Newton steps with Levenberg damping, from the plain curve fit's numbers.
+// Returns {g, k, seG, seK, a0, a1, ok} or null. a0, a1: the acceleration at the first and last point. No AI: classical fitting.
+function vlAirFit(t, y){
+  const n = t.length; if (n < 10) return null; const Q = vgFit(t, y, 'quad'); if (!Q) return null; const T0 = t[0];
+  let dmin = Infinity; for (let i = 1; i < n; i++) dmin = Math.min(dmin, t[i] - t[i - 1]); if (!(dmin > 0)) return null; const h = dmin / 6;
+  const sim = p => { const [y0, v0, g, k] = p, out = new Array(n); let Y = y0, V = v0, tt = T0, j = 0; const acc = v => -g - k * v * Math.abs(v);
+    while (j < n){ while (j < n && t[j] <= tt + 1e-12){ out[j] = Y; j++; } if (j >= n) break; const s = Math.min(h, t[j] - tt);
+      const k1v = acc(V), k1y = V, k2v = acc(V + s / 2 * k1v), k2y = V + s / 2 * k1v, k3v = acc(V + s / 2 * k2v), k3y = V + s / 2 * k2v, k4v = acc(V + s * k3v), k4y = V + s * k3v;
+      Y += s / 6 * (k1y + 2 * k2y + 2 * k3y + k4y); V += s / 6 * (k1v + 2 * k2v + 2 * k3v + k4v); tt += s; } return out; };
+  const res = p => { const m = sim(p); return y.map((v, i) => v - m[i]); }, ss = r => r.reduce((a, b) => a + b * b, 0);
+  let p = [Q.f(T0), 2 * Q.c[0] * T0 + Q.c[1], -2 * Q.c[0], 0], r = res(p), S = ss(r), lam = 1e-3;
+  const solve = (A, b) => { const m = b.length, M = A.map((row, i) => [...row, b[i]]); for (let c = 0; c < m; c++){ let q = c; for (let i = c + 1; i < m; i++) if (Math.abs(M[i][c]) > Math.abs(M[q][c])) q = i; [M[c], M[q]] = [M[q], M[c]]; if (Math.abs(M[c][c]) < 1e-300) return null; for (let i = 0; i < m; i++) if (i !== c){ const f = M[i][c] / M[c][c]; for (let j = c; j <= m; j++) M[i][j] -= f * M[c][j]; } } return M.map((row, i) => row[m] / row[i]); };
+  const jac = p => { const J = Array.from({length:n}, () => new Array(4)); const m0 = sim(p); for (let c = 0; c < 4; c++){ const d = c === 3 ? 1e-4 : Math.max(1e-6, Math.abs(p[c]) * 1e-6), q = p.slice(); q[c] += d; const m = sim(q); for (let i = 0; i < n; i++) J[i][c] = (m[i] - m0[i]) / d; } return J; };
+  let J = jac(p);
+  for (let it = 0; it < 40; it++){ const A = [0, 1, 2, 3].map(a => [0, 1, 2, 3].map(b => J.reduce((s, row) => s + row[a] * row[b], 0))), g = [0, 1, 2, 3].map(a => J.reduce((s, row, i) => s + row[a] * r[i], 0));
+    const Ad = A.map((row, i) => row.map((v, j) => i === j ? v * (1 + lam) : v)), dp = solve(Ad, g); if (!dp) break; const q = p.map((v, i) => v + dp[i]); q[3] = Math.max(0, q[3]);
+    const r2 = res(q), S2 = ss(r2); if (S2 < S){ const done = S - S2 < S * 1e-10; p = q; r = r2; S = S2; lam = Math.max(1e-7, lam / 4); J = jac(p); if (done) break; } else { lam *= 8; if (lam > 1e8) break; } }
+  const A = [0, 1, 2, 3].map(a => [0, 1, 2, 3].map(b => J.reduce((s, row) => s + row[a] * row[b], 0))), s2 = S / Math.max(1, n - 4);
+  const inv = [0, 1, 2, 3].map(c => solve(A, [0, 1, 2, 3].map(i => i === c ? 1 : 0))); if (inv.some(x => !x)) return null;
+  const [, v0, g, k] = p, m = sim(p), v1 = (() => { const i = n - 1; return (m[i] - m[i - 1]) / (t[i] - t[i - 1]); })(), acc = v => -g - k * v * Math.abs(v);
+  return {g, k, seG:Math.sqrt(Math.max(0, inv[2][2] * s2)), seK:Math.sqrt(Math.max(0, inv[3][3] * s2)), a0:acc(v0), a1:acc(v1), rms:Math.sqrt(S / n), qa:2 * Q.c[0]};
+}
+// "Why not −9.8?": what a fall's own marks say about the difference. Air shows as an acceleration that weakens as the
+// object speeds up (vlAirFit); a steady acceleration that is still off points to the scale or the frame rate, which the
+// marks can't show, so the advice names them. a: the fit's acceleration; ta, tb: the times it used. Returns HTML or ''.
+function vlWhy(d, ta, tb, a){
+  if (vlU() !== 'm' || !(a < -4 && a > -16)) return ''; let ix = d.t.map((t, i) => i).filter(i => d.t[i] >= ta - 1e-9 && d.t[i] <= tb + 1e-9);
+  const cnt = {}; ix.forEach(i => { cnt[d.pc[i]] = (cnt[d.pc[i]] || 0) + 1; }); const big = +Object.keys(cnt).sort((p, q) => cnt[q] - cnt[p])[0]; ix = ix.filter(i => d.pc[i] === big);
+  const off = (Math.abs(a) - 9.8) / 9.8, n2 = v => vgSig(v, 2), n3 = v => vgSig(v, 3), R = ix.length >= 10 ? vlAirFit(ix.map(i => d.t[i]), ix.map(i => d.y[i])) : null;
+  const air = R && R.k > 3 * R.seK && Math.abs(R.a1 - R.a0) > 0.3 && R.g > 8 && R.g < 11.6;
+  if (air) return `<details class="vg-det" data-k="why"><summary>Why not −9.8? Air slowed it</summary><div class="vg-dp"><p class="vg-sm">Its acceleration got weaker as it sped up: about ${n2(R.a0)} m/s² at the start and ${n2(R.a1)} m/s² at the end. That is air pushing against the motion, harder the faster it goes. A curve that allows for air gives <b>g = ${n3(R.g)} ± ${vgSig(R.seG, 1)} m/s²</b>. A heavier ball, such as a tennis ball, feels the air less.</p></div></details>`;
+  if (Math.abs(off) < 0.04) return '';
+  const fn = v => String(+(+v).toFixed(3)), fr = VL.fps !== VL.ffps ? `${fn(VL.fps)} fps (the file plays at ${fn(VL.ffps)})` : `${fn(VL.fps)} fps`;
+  return `<details class="vg-det" data-k="why"><summary>Why not −9.8? ${Math.round(Math.abs(off) * 100)}% ${off < 0 ? 'under' : 'over'}</summary><div class="vg-dp"><p class="vg-sm">${R ? 'The acceleration stayed steady as it sped up, so air isn’t the cause. ' : ''}A steady miss like this almost always comes from the scale or the frame rate:</p><ul class="vg-sm vg-ul">
+    <li>The meter stick must be exactly as far from the camera as the ball. A stick 10 cm closer than the ball, with the camera 3 m away, makes every number about 3% too ${off < 0 ? 'small' : 'big'}${off < 0 ? '' : ' (here the stick was probably farther than the ball)'}. Stand back farther so a small gap matters less.</li>
+    <li>The frame rate must be the rate it was filmed at. This video uses ${fr}${VL.tReal ? ', with each frame’s own time from the file' : ''}. A slow-motion video needs its filmed rate, such as 240 fps (change it under the video).</li>
+    <li>Use the 1× lens, not 0.5×, and keep the ball away from the edges of the picture.</li></ul></div></details>`; }
 // bounces and hits: places where the velocity jumps from one value to another (a ball meeting the floor, a cart meeting a wall).
 // At each place, a curve through about 0.1 s of marks before it and one through the marks after it are compared with a single
 // curve through all of them. A real hit makes the two curves fit far better than one, and their velocities differ there by a lot.
@@ -276,6 +320,14 @@ function vlHitCut(t, x, y, G, i, e){ const W = 8, n = t.length, run = G[i];
 function vlParts(pc, hits, t){ const ids = [...new Set(pc)], word = h => h.up ? 'bounce' : 'hit', one = hits.length === 1;
   const o = {}; ids.forEach((id, k) => { const i0 = pc.indexOf(id), h = hits.filter(q => q.i < i0).length;
     o[id] = !hits.length ? (ids.length > 1 ? `Part ${k + 1}` : '') : h === 0 ? `Before the ${word(hits[0])}` : one ? `After the ${word(hits[0])}` : `After ${word(hits[h - 1])} ${h}`; }); return o; }
+// the time of each marked frame from the first one: the frame count at the filmed rate, unless the file's own frame times
+// (VL.ft) are known for every marked frame and differ from that by more than a third of a frame. A frame the file repeats
+// (same time as the marked frame before it) is the same picture twice, so it is left out (dup).
+function vlTimes(f0){ const nom = f => vlT(f - f0), ft = VL.ft || {}, all = [...new Set(VL.tracks.flatMap(T => Object.keys(T.pts).map(Number)))].sort((a, b) => a - b);
+  VL.tReal = false; if (!all.length || all.some(f => !isFinite(ft[f]))) return nom;
+  const k = VL.ffps / VL.fps, real = f => (ft[f] - ft[all[0]]) * k + vlT(all[0] - f0), dup = new Set(); for (let i = 1; i < all.length; i++) if (Math.abs(ft[all[i]] - ft[all[i - 1]]) < 1e-6) dup.add(all[i]);
+  const off = Math.max(...all.map(f => Math.abs(real(f) - nom(f)))); if (off < 0.34 / VL.fps && !dup.size) return nom;
+  VL.tReal = true; const r = f => real(f); if (dup.size) r.dup = dup; return r; }
 function vlUnit(kind){ const u = vlU(); return kind === 'J' ? 'J' : kind === 'mom' ? 'kg·m/s' : kind === 'pos' ? u : kind === 'vel' ? `${u}/s` : `${u}/s²`; }
 const VL_NEEDM = {ke:1, pe:1, e:1, px:1, py:1, ptot:1, ketot:1};
 
@@ -483,7 +535,7 @@ async function vlAuto(){
   const p0 = T.pts[VL.f];
   const v = VL.v, k = Math.min(1, 640 / Math.max(VL.W, VL.H)), w = Math.round(VL.W * k), h = Math.round(VL.H * k), cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d', {willReadFrequently:true});
   const grab = () => { g.drawImage(v, 0, 0, w, h); return g.getImageData(0, 0, w, h).data; };
-  const seek = f => new Promise(res => { const t = (f + 0.5) / VL.ffps; VL.f = f; const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); v.currentTime = t; setTimeout(done, 1500); });
+  const seek = f => new Promise(res => { const t = (f + 0.5) / VL.ffps; VL.f = f; const done = () => { v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); vlFtWatch(f); v.currentTime = t; setTimeout(done, 1500); });
   const r = Math.max(4, Math.round(VL.rad * k)), patch = (D, cx, cy) => vlPatch(D, w, h, cx, cy, r), norm = vlNorm, stats = vlStats;
   VL.auto = true; VL.busy = true; vlLayout();
   await seek(VL.f); let D = grab(), tpl = patch(D, Math.round(p0[0] * k), Math.round(p0[1] * k)), tn = norm(tpl); const t0 = tn, st0 = stats(tpl); // t0, st0: how it looked when clicked, so the template can't drift onto the background
@@ -659,7 +711,7 @@ const vlF0 = () => { let f0 = Infinity; VL.tracks.forEach(T => Object.keys(T.pts
 const vlFix = (x, d) => { if (!isFinite(x)) return '—'; const t = x.toFixed(d); return /^-0\.?0*$/.test(t) ? t.slice(1) : t.replace('-', VG_MINUS); };
 /* ---------- strobe picture and lab report ---------- */
 // wait for the video to show frame f (for pictures made frame by frame)
-const vlSeekWait = f => new Promise(res => { const v = VL.v, t = (f + 0.5) / VL.ffps; let ok = false; const done = () => { if (ok) return; ok = true; v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); if (Math.abs(v.currentTime - t) < 1e-4) done(); else v.currentTime = Math.min(t, Math.max(0, v.duration - 1e-3)); setTimeout(done, 1500); });
+const vlSeekWait = f => new Promise(res => { const v = VL.v, t = (f + 0.5) / VL.ffps; let ok = false; const done = () => { if (ok) return; ok = true; v.removeEventListener('seeked', done); res(); }; v.addEventListener('seeked', done); if (Math.abs(v.currentTime - t) < 1e-4) done(); else { vlFtWatch(f); } if (!ok) v.currentTime = Math.min(t, Math.max(0, v.duration - 1e-3)); setTimeout(done, 1500); });
 // a strobe picture: the object at equal time steps in one image. The first picture is the background; a circle around the mark
 // in each later frame is copied on top, so each copy of the object sits where it really was.
 async function vlStrobe(){
@@ -734,7 +786,7 @@ function vlSeries(G, D){
   if (key === 'path') return {key, opt, fitAuto:'quad', cont:true, xl:'x', xu:u, yl:'y', yu:u, series:D.filter(d => d.fr.length).map(d => ({xs:d.x, ys:d.y, fr:d.fr, pc:d.pc, parts:d.parts, color:d.T.color, name:nm(d)}))};
   const [lab, kind] = VL_KEYS[key];
   if (key === 'ptot' || key === 'ketot') return vlTotals(G, D, opt, lab, kind);
-  return {key, opt, model:vlModelFn(key, D), fitAuto:/^(x|y)$/.test(key) ? 'quad' : 'lin', xl:'t', xu:'s', yl:lab, yu:vlUnit(kind), slopeName:VL_SLOPE[key], cont:/^(x|y)$/.test(key), series:D.filter(d => d.fr.length).map(d => { const ok = d[key].map(isFinite), k = (a) => a.filter((_, i) => ok[i]); return {xs:k(d.t), ys:k(d[key]), fr:k(d.fr), pc:k(d.pc), parts:d.parts, hits:d.hits.map(h => h.t), hitW:d.hits.map(h => h.up ? 'bounce' : 'hit'), color:d.T.color, name:nm(d)}; }).filter(S => S.xs.length || !VL_NEEDM[key])};
+  return {key, opt, model:vlModelFn(key, D), fitAuto:/^(x|y)$/.test(key) ? 'quad' : 'lin', xl:'t', xu:'s', yl:lab, yu:vlUnit(kind), slopeName:VL_SLOPE[key], cont:/^(x|y)$/.test(key), series:D.filter(d => d.fr.length).map(d => { const ok = d[key].map(isFinite), k = (a) => a.filter((_, i) => ok[i]); return {xs:k(d.t), ys:k(d[key]), fr:k(d.fr), pc:k(d.pc), parts:d.parts, hits:d.hits.map(h => h.t), hitW:d.hits.map(h => h.up ? 'bounce' : 'hit'), color:d.T.color, name:nm(d), why:/^v?y$/.test(key) ? (ta, tb, a) => vlWhy(d, ta, tb, a) : null}; }).filter(S => S.xs.length || !VL_NEEDM[key])};
 }
 const vlGName = G => G.key === 'path' ? 'y against x (the path)' : `${VL_HTMLK[G.key]} against t`;
 const vlGTitle = G => G.title ? esc(G.title) : vlGName(G);
@@ -1001,7 +1053,7 @@ async function vlAct(e){
       else if (k === 'csv') vlSave('video-lab.csv', vlTSV(','), 'text/csv');
       else if (k === 'copy') navigator.clipboard.writeText(vlTSV('\t')).then(() => vlToast('Copied. Paste it into a spreadsheet.'), () => vlToast('Copy didn’t work here. Use Download CSV.'));
       else if (k === 'clear') vlClearAll(); });
-  else if (a === 'help') vlPop(b, `<div class="vl-menu vl-help"><b>Film it well</b><ol><li>Use the 1× or 2× lens, not 0.5×. Stand back 3 m or more.</li><li>Hold the phone still and square to the motion (a tripod or a stack of books).</li><li>Put a meter stick in the same plane as the motion.</li><li>Keep the motion in the middle of the picture.</li><li>On iPhones, Settings → Camera → Formats → Most Compatible plays on every Chromebook.</li></ol>
+  else if (a === 'help') vlPop(b, `<div class="vl-menu vl-help"><b>Film it well</b><ol><li>Use the 1× or 2× lens, not 0.5×. Stand back 3 m or more.</li><li>Hold the phone still and square to the motion (a tripod or a stack of books).</li><li>Put a meter stick in the same plane as the motion: right where the ball falls, as far from the camera as the ball. A stick 10 cm closer, from 3 m away, makes every number about 3% small.</li><li>Use a heavy ball, such as a tennis ball. Air slows a ping-pong ball enough to read about −8.5 m/s².</li><li>Film in bright light at 60 fps or more.</li><li>Keep the motion in the middle of the picture.</li><li>On iPhones, Settings → Camera → Formats → Most Compatible plays on every Chromebook.</li></ol>
       <b>Keys</b><ul><li>← → step a frame (Shift: 10 frames), Space plays</li><li>Ctrl+Z undo, Ctrl+Shift+Z redo, Delete removes this frame’s mark (or the one you just placed)</li><li>Drag a dot to move it; right-click a dot to remove it</li><li>On a graph: ← → move along the points, + − zoom, 0 fits all</li><li>F full screen, Esc closes</li></ul><p class="vl-sm">Velocity is (x after − x before) ÷ (time between them), so you can check any row by hand.</p></div>`, () => false);
 }
 async function vlClearAll(){ if (await vlAsk('Clear all marks?', '<p>Every object’s marks go, so you can start marking again. Undo brings them back.</p>', 'Clear marks', true)){ vlSnap(); VL.tracks.forEach(T => { T.pts = {}; }); VL.doneMark = false; VL.lastMk = null; VL.lastAuto = null; vlPaint(); vlRes(); vlLayout(); } }
@@ -1010,6 +1062,7 @@ function vlObjAdd(){ vlSnap(); VL.mode = 'track'; VL.doneMark = false; const i =
 function vlSizePop(b){ vlPop(b, `<div class="vl-menu" role="menu">${[8, 12, 16, 24, 32, 48].map(r => `<button type="button" role="menuitemradio" aria-checked="${VL.rad === r}" data-p="${r}">${r * 2} px${r === 16 ? ' (most balls)' : ''}</button>`).join('')}</div>`, v => { VL.rad = +v; vlPaint(); }); }
 function vlLineDone(){ VL.lines = VL.lines.filter(x => x.length); VL.mode = VL.scale ? 'track' : 'scale'; vlLensPane(); vlPaint(); }
 function vlApplyFile(o, msg){ vlSnap(); Object.assign(VL, {tracks:o.tracks || vlFresh().tracks, scale:o.scale || null, axes:o.axes || {o:null, ang:0}, lens:Object.assign({k1:0, k2:0, id:'main'}, o.lens), lines:o.lines || [], fps:+o.fps || VL.fps, every:+o.every || 1, cur:0, mode:o.scale ? 'track' : 'scale'});
+  VL.ft = {}; if (o.ft && typeof o.ft === 'object') Object.keys(o.ft).forEach(f => { const v = +o.ft[f]; if (/^\d+$/.test(f) && isFinite(v)) VL.ft[f] = v; });
   const G = o.graphs; if (G && Array.isArray(G.g)){ VL.g = [0, 1, 2, 3].map(i => Object.assign(vlGOpt(['x', 'vx', 'ax', 'y'][i]), G.g[i] || {})); VL.gn = Math.max(1, Math.min(4, +G.gn || 2)); VL.smooth = +G.smooth || 0; VL.link = G.link !== false; VL.gUser = !!G.gUser; }
   VL.model = {}; if (o.model && typeof o.model === 'object') ['x', 'y'].forEach(k => { const q = o.model[k]; if (q && typeof q === 'object') VL.model[k] = {p0:+q.p0 || 0, v0:+q.v0 || 0, a:+q.a || 0}; }); VL.rep = o.rep && typeof o.rep === 'object' ? o.rep : {};
   // guided questions saved with the analysis (files from before them have none: the current set stays)
@@ -1127,7 +1180,7 @@ html.dk #vl .vl-coach.vl-cwarn{background:#3a2410;color:#ffd8a8;border-color:#7a
 .vg-read{min-height:0;font-size:13px;padding:4px 4px 0;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.vg-r1{font-weight:650;font-size:14px}.vg-r2{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
 .vl-graphs[data-n="3"] .vg-co,.vl-graphs[data-n="4"] .vg-co{display:none}.vl-graphs[data-focus] .vg-co{display:inline-flex}.vl-graphs[data-n="3"] .vg-about,.vl-graphs[data-n="4"] .vg-about{display:none}.vl-graphs[data-focus] .vg-about{display:inline}
 .vg-chip{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--line,#dde2ea);border-radius:999px;font-size:12.5px;white-space:nowrap}.vg-key{background:var(--soft,#eef3ff);border-color:transparent;font-weight:650}
-.vg-about{font-size:13px;line-height:1.35;color:var(--ink,#10131a)}.vg-det{font-size:12.5px}.vg-det>summary{cursor:pointer;color:var(--muted,#5b6474);font-size:12.5px;padding:1px 8px;border:1px solid var(--line,#dde2ea);border-radius:999px;list-style:none;display:inline-block}.vg-det>summary::-webkit-details-marker{display:none}.vg-det>summary::after{content:' ▾'}.vg-det[open]>summary::after{content:' ▴'}.vg-det[open]{flex-basis:100%}.vg-det>.vg-r2{margin-top:4px}.vg-det p{margin:4px 0 0}.vg-pn{font-size:12.5px;margin-right:2px}.vg-warn{color:#b54708;font-size:12.5px;font-weight:600}
+.vg-about{font-size:13px;line-height:1.35;color:var(--ink,#10131a)}.vg-det{font-size:12.5px}.vg-det>summary{cursor:pointer;color:var(--muted,#5b6474);font-size:12.5px;padding:1px 8px;border:1px solid var(--line,#dde2ea);border-radius:999px;list-style:none;display:inline-block}.vg-det>summary::-webkit-details-marker{display:none}.vg-det>summary::after{content:' ▾'}.vg-det[open]>summary::after{content:' ▴'}.vg-read{position:relative}.vg-dp{position:absolute;left:0;bottom:calc(100% + 6px);width:min(560px,100%);max-height:min(60vh,420px);overflow:auto;z-index:5;background:var(--panel,#fff);border:1px solid var(--line,#dde2ea);border-radius:10px;box-shadow:0 8px 24px rgba(15,23,42,.16);padding:10px 12px;font-size:13px;line-height:1.4}.vg-dp .vg-r2{margin:2px 0 6px}.vg-dp p{margin:4px 0 0}.vg-dp .vg-sm{font-size:13px;color:var(--ink,#10131a)}.vg-pn{font-size:12.5px;margin-right:2px}.vg-ul{margin:4px 0 0;padding-left:18px}.vg-ul li{margin:2px 0}.vg-warn{color:#b54708;font-size:12.5px;font-weight:600}
 .vg-sm{color:var(--muted,#5b6474);font-size:12px}.vg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 .vl-gnum button{padding:6px 0;min-width:30px;font-variant-numeric:tabular-nums}.vl-gi{display:grid;width:16px;height:14px;gap:2px}.vl-gi i{background:currentColor;opacity:.55;border-radius:2px}.vl-gi1 i:nth-child(n+2),.vl-gi2 i:nth-child(n+3),.vl-gi3 i:nth-child(n+4){display:none}
 .vl-gi2{grid-template-rows:1fr 1fr}.vl-gi3{grid-template-rows:1fr 1fr 1fr;gap:1.5px}.vl-gi4{grid-template:1fr 1fr/1fr 1fr}[aria-pressed="true"]>.vl-gi i{opacity:1}
