@@ -809,7 +809,7 @@ function varyApply(q, which){
   });
   let s = String(q.stem); // replace from the end so earlier positions stay right
   made.slice().sort((a, b) => b.at - a.at).forEach(f => { s = s.slice(0, f.at) + `{${f.name}}` + (f.unit ? (/\s/.test(f.text) ? ' ' : '') + f.unit : '') + s.slice(f.at + f.len); });
-  q.stem = s;
+  q.stem = s; delete q.autoTitle; // the title keeps the numbers as typed
   return made;
 }
 function varyLineHTML(q){
@@ -824,6 +824,36 @@ function varyDo(i){
   afterBankChange(true);
   toast(made.length === 1 ? `${made[0].text} now changes in each version (${fmtNum(varyRange(made[0]).min)} to ${fmtNum(varyRange(made[0]).max)} ${made[0].unit}).` : `${made.length} numbers now change in each version. Their ranges are under Randomized variables.`, 'success');
   const st = $('#editor [data-q="stem"]'); if (st) st.focus();
+}
+/* ---------- Answer units from the formula ----------
+   With v in m/s and t in s, the formula (v2 - v1)/t gives m/s². Each variable's unit is a list of powers of m, kg, s, A, K.
+   The formula is worked out once, then again with every variable scaled by 2 to the power of its unit's exponent for one base
+   unit; how much the answer grows gives the answer's exponent. Plain unit algebra; only SI units, so km/h or g give nothing. */
+const UNIT_DIM = {'m':[1,0,0,0,0], 's':[0,0,1,0,0], 'kg':[0,1,0,0,0], 'm/s':[1,0,-1,0,0], 'm/s²':[1,0,-2,0,0], 'm/s^2':[1,0,-2,0,0], 'm/s2':[1,0,-2,0,0], 'N':[1,1,-2,0,0], 'J':[2,1,-2,0,0], 'W':[2,1,-3,0,0], 'Pa':[-1,1,-2,0,0],
+  'Hz':[0,0,-1,0,0], 'N/m':[0,1,-2,0,0], 'kg·m/s':[1,1,-1,0,0], 'kg*m/s':[1,1,-1,0,0], 'N·s':[1,1,-1,0,0], 'm²':[2,0,0,0,0], 'm³':[3,0,0,0,0], 'kg/m³':[-3,1,0,0,0], 'A':[0,0,0,1,0], 'C':[0,0,1,1,0], 'V':[2,1,-3,-1,0], 'Ω':[2,1,-3,-2,0], 'K':[0,0,0,0,1],
+  '°':[0,0,0,0,0], 'rad':[0,0,0,0,0], 'rad/s':[0,0,-1,0,0], '':[0,0,0,0,0]};
+const UNIT_NAMES = ['m/s²', 'm/s', 'N', 'J', 'W', 'Pa', 'kg·m/s', 'N/m', 'Hz', 'm', 's', 'kg', 'V', 'A', 'Ω', 'C', 'm²', 'm³', 'kg/m³', 'K'];
+function formulaUnit(q, expr){
+  if (!String(expr || '').trim()) return '';
+  let ids; try { ids = Expr.identifiers(expr); } catch { return ''; }
+  const vs = {}; for (const v of q.vars || []) if (v && v.name) vs[v.name] = v;
+  const usesG = /(^|[^A-Za-z0-9_])g([^A-Za-z0-9_(]|$)/.test(expr) && !vs.g;
+  if (!ids.length || ids.some(n => !vs[n] || vs[n].kind === 'word' || !(String(vs[n].unit || '').trim() in UNIT_DIM))) return '';
+  const base = sc => { try { const r = Expr.evaluate(expr, sc); return isFinite(r) && r ? r : NaN; } catch { return NaN; } };
+  const scope = f => { const sc = {}; ids.forEach(n => { const v = vs[n], mid = ((+v.min || 0) + (+v.max || 0)) / 2 || +v.min || 1; sc[n] = mid * Math.pow(2, f(UNIT_DIM[String(v.unit).trim()])); }); if (usesG) sc.__g = 9.8 * Math.pow(2, f([1,0,-2,0,0])); return sc; };
+  const r0 = base(scope(() => 0)); if (!isFinite(r0)) return '';
+  const dim = [];
+  for (let d = 0; d < 5; d++){ const r = base(scope(u => u[d])); if (!isFinite(r)) return ''; const e = Math.log2(Math.abs(r / r0)); if (Math.abs(e - Math.round(e)) > 1e-6) return ''; dim.push(Math.round(e)); }
+  if (dim.every(x => !x)) return '';
+  return UNIT_NAMES.find(n => UNIT_DIM[n].every((x, i) => x === dim[i])) || '';
+}
+// Fill an empty units box (or one filled this way before) as the formula is typed
+function partUnitSync(q, i){
+  const p = (q.parts || [])[i]; if (!p || p.kind) return;
+  if (String(p.units || '').trim() && !p.unitsAuto) return;
+  const u = formulaUnit(q, p.expr); if (u === (p.units || '')) return;
+  p.units = u; if (u) p.unitsAuto = true; else delete p.unitsAuto;
+  const el = $(`#editor [data-q="parts.${i}.units"]`); if (el && el !== document.activeElement) el.value = u;
 }
 // Grey example text in an empty stem, by type
 function stemPH(type){
@@ -1784,6 +1814,7 @@ document.addEventListener('input', e => {
     boxKindSync(q, el.dataset.q, el.value);
     setPath(q, el.dataset.q, readVal(el));
     if (el.dataset.q === 'title') delete q.autoTitle;
+    { const m = /^parts\.(\d+)\.(expr|units)$/.exec(el.dataset.q); if (m){ if (m[2] === 'units') delete q.parts[+m[1]].unitsAuto; else partUnitSync(q, +m[1]); } }
     if (el.dataset.q === 'stem'){ clearTimeout(S.vyT); S.vyT = setTimeout(varyRefresh, 250); }
     if (el.dataset.q === 'stem' && q.autoTitle){ q.title = stemTitle(q.stem); const ti = $('#ed-title'); if (ti && ti !== el) ti.value = q.title; }
     if (/\.inches$/.test(el.dataset.q)) blankNoteSync(el);
