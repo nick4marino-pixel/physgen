@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-GMqLSz/5MAJiQANXu7sfj1+vblDSBgKRkmAZWTvSTqA=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-dQhblSyNte/Oc0axC3zwL9bsdrLZG9arwThyuEWGuYI=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-B5EKhSs1pNGpNA9VgO30o6ksBNahTG1K4xtGgXMN2i8=' 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-1gm2hrRzZNYP1GuzQ9xl/xjaEjK+d/OpwXNVa6KA7as=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Study hub</title>
 <script>
@@ -18,7 +18,7 @@ window.__pgPre = (function(){
     var m = /^#class=([\w-]+)/.exec(location.hash); if (!m || !window.DecompressionStream) return null;
     var b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
     return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).json().then(function(d){
-      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=32799fb90b').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
+      var o = {}; (Array.isArray(d.bf) ? d.bf : []).forEach(function(f){ f = String(f); o[f] = window.__pgGet('bank/' + encodeURIComponent(f) + '.json?v=b942b964d9').then(function(r){ return r.ok ? r.json() : null; }).catch(function(e){ return e && e.name === 'AbortError' ? 'net' : null; }); });
       return o; }).catch(function(){ return null; });
   } catch (e){ return null; }
 })();
@@ -37,7 +37,7 @@ window.__pgPre = (function(){
 header.sticky{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.97)!important}html.dk header.sticky{background:rgba(24,24,26,.97)!important}#toolbar{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(255,255,255,.97)}html.dk #toolbar{background:rgba(28,28,30,.97)!important}body>main:not([hidden]){animation:ws-quick .14s ease-out}@keyframes ws-quick{from{opacity:.6}to{opacity:1}}@media (prefers-reduced-motion:reduce){body>main:not([hidden]){animation:none!important}}
 @keyframes bus-wind{from{transform:translateX(4px);opacity:.3}to{transform:translateX(-6px);opacity:1}}@keyframes bus-pulse{50%{opacity:.35}}.bl{flex:1;min-height:56px;max-height:230px;display:flex;flex-direction:column;border-radius:14px;background:#121d31;border:1px solid rgba(255,255,255,.06);padding:6px 10px 8px;transition:background .4s,box-shadow .4s}.bl.fx{background:#2a2310;box-shadow:0 0 0 2px #ffb020,0 0 30px rgba(255,176,32,.3)}.bl.fin{background:linear-gradient(90deg,#121d31 70%,#14301f)}@keyframes bus-in{from{transform:translateY(8px);opacity:0}}@keyframes st-fl{0%,40%{background:#dcebff}100%{background:transparent}}
 
-.hb-list{background:#f2f2f7;margin:-4px -4px 0;padding:2px 14px 16px;border-radius:14px}.hb-row{min-height:60px;padding:10px 14px}.hb-row+.hb-row::before{left:56px}html.dk .hb-list{background:#000}.chip[class*=" t-"]{background:#eef0f4!important;color:#3a4355!important}html.dk .chip[class*=" t-"]{background:#2c2c2e!important;color:#c7c7cc!important}@container (max-width:560px){.ssa-row{grid-template-columns:1fr}.ssa-l{padding-top:0}}</style>
+.hb-list{background:#f2f2f7;margin:-4px -4px 0;padding:2px 14px 16px;border-radius:14px}.hb-row{min-height:60px;padding:10px 14px}.hb-row+.hb-row::before{left:56px}html.dk .hb-list{background:#000}.chip[class*=" t-"]{background:#eef0f4!important;color:#3a4355!important}html.dk .chip[class*=" t-"]{background:#2c2c2e!important;color:#c7c7cc!important}@container (max-width:560px){.ssa-row{grid-template-columns:1fr}.ssa-l{padding-top:0}}@container (max-width:620px){.ss2 .ss-tw{grid-template-columns:1fr auto}.ss2 .ss-tw b{grid-column:1/-1}}</style>
 </head>
 <body class="pr-body">
 <div id="pr-root"><main class="pr-card"><p class="m0">Loading your study hub…</p></main></div>
@@ -8097,7 +8097,7 @@ html.dk #vl .vl-pill.done .vl-stn{background:#1e3a26;color:#8ce99a}`;
    A short link's settings come from the teacher's sheet; the last copy is kept on this device, so the hub opens at once and offline.
    Anything this page can't open goes to the full app (index.html), which runs every link. */
 const clone = o => JSON.parse(JSON.stringify(o));
-const PG_BUILD = '32799fb90b'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
+const PG_BUILD = 'b942b964d9'; // build.py puts the build's version here (and in student-sw.js), so a new version replaces the cached one
 (function(){
   const rootEl = document.getElementById('pr-root');
   const st = document.createElement('style'); st.textContent = PRACTICE_CSS + '\n' + HUB_CSS; document.head.appendChild(st);

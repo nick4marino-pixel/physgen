@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-2F77L1SmU0TUebzmdS0XOgR73AVONvwL6fTmAtRD3F4=' 'sha256-/kwG5gr9AOg0v4DCC4YBRjfh7H6DtphUeDdOq7nSoNo=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-2F77L1SmU0TUebzmdS0XOgR73AVONvwL6fTmAtRD3F4=' 'sha256-qWSp9FgzWqud9AokhTLni/pp/Gr0UDu0YIFKOEYGKrM=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -4380,6 +4380,29 @@ html.dk .tp-add{background:transparent!important;border-color:#48484a!important;
 #ssa-err:empty{display:none}#ssa-err{padding:10px 18px 0}
 html.dk .ss-aed,html.dk .ssa-u{background:#1c1c1e}
 .ss2 .ss-a{border-radius:12px;padding:12px 14px;flex-wrap:nowrap;align-items:flex-start;background:var(--panel,#fff)}.ss2 .ss-a>.grid{gap:2px}.ss2 .ss-a>.flex{flex:none}
+/* Student site dialog polish (Dec 2026): calm top card, sentence-case labels, soft section numbers, one-line unit headers, Settings-style switches, aligned test windows */
+.ss2 .ss-now,.ss2 .ss-now.first{background:#f5f5f7;border-color:transparent;border-radius:14px}
+.ss2 .ss-now-k{font-size:13px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+.ss2 .ss-now-h{font-size:20px}
+.ss2 .ss-now .ss-linkbox{border-left-color:#dcdce1}
+.ss2 .pp2-sh .pp2-num{background:#e8e8ed;border-color:transparent;color:var(--ink,#1d1d1f)}
+.ss2 .pp2-sh h4{font-size:17px}
+.ss2 .ss-ul{gap:6px}
+.ss2 .ss-un{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.ss2 .ss-un .help{font-size:13px}
+.ss2 .ss-uh{min-height:48px}
+.ss2 .ss-uc.has{border-color:#c7d9c9}
+.ss-opts{display:grid;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ss-opt{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:11px 14px;cursor:pointer;background:var(--panel,#fff)}.ss-opt+.ss-opt{border-top:1px solid var(--line)}
+.ss-opt-t{display:grid;gap:1px;min-width:0}.ss-opt-t b{font-weight:550;font-size:14px}.ss-opt-t .help{font-size:12.5px}
+.ss-opt:has(input:disabled){cursor:default;opacity:.55}
+.ss-tws{display:grid;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ss2 .ss-tw{display:grid;grid-template-columns:84px auto auto auto auto 1fr;align-items:center;gap:8px 10px;padding:9px 14px;background:var(--panel,#fff)}.ss2 .ss-tw+.ss-tw{border-top:1px solid var(--line)}
+.ss2 .ss-tw b{font-weight:600;font-size:14px}.ss2 .ss-tw .inp{width:auto;min-height:32px;padding:2px 8px;font-size:13px}
+.ss2 .ss-tw .ss-twbad{grid-column:2/-1}.ss2 .ss-tw .ss-twbad:empty{display:none}
+@container (max-width:620px){.ss2 .ss-tw{grid-template-columns:1fr auto}.ss2 .ss-tw b{grid-column:1/-1}}
+.ss2 .ss-linkbox2{padding:0;border:0;background:none}
+html.dk .ss2 .ss-now,html.dk .ss2 .ss-now.first{background:#2c2c2e}html.dk .ss2 .pp2-sh .pp2-num{background:#3a3a3c;color:#f2f2f7}
+html.dk .ss-opt,html.dk .ss2 .ss-tw{background:#1c1c1e}html.dk .ss-opts,html.dk .ss-tws,html.dk .ss-opt+.ss-opt,html.dk .ss2 .ss-tw+.ss-tw{border-color:#38383a}
 </style>
 <style id="page-style">@page{size:letter portrait;margin:.6in}</style>
 <script>(function(){try{if(location.origin==="https://nick4marino-pixel.github.io"&&!location.hash&&!/[?&]stay\b/.test(location.search)&&localStorage.getItem("pg-moved-to"))location.replace("https://website.eza-physics.workers.dev/physgen/"+location.search)}catch(e){}})();</script>
@@ -32097,6 +32120,7 @@ const WN_LIST = [
   {d:'2026-12-08', t:'Nicknames on seating charts', x:'In Seating charts, click a student’s name, then click it again to type the name they go by: a nickname or a corrected spelling. It shows on that class’s charts and printouts, and the class list stays the same. The same box is under the student’s name on the right.'},
   {d:'2026-12-08', t:'Draw your real classroom', x:'Seating charts → Edit room: add walls and set the room’s width and depth in feet over a 2 ft floor grid. Doors, windows and the board snap onto the walls. Tables can be round, get a name and a color, and chairs show which way students face. Add a safety shower, eyewash, fume hood, extinguisher, cart, bins, rug, pillar and more, each in its own color.'},
   {d:'2026-12-08', t:'Quieter screens', x:'Question-type tags are gray, so only difficulty has color. In the question editor, the unit’s other topics sit behind a More topics button once a topic is chosen or suggested. In Plans, rows that are empty all week have lighter labels, and an empty box shows a + when you point at it.'},
+  {d:'2026-12-08', t:'A calmer Student site setup', x:'Home → Student site has a quieter look: a gray summary card, one-line unit headers, switches for step-by-step help and the video lab, and one aligned row per period for test windows.'},
   {d:'2026-12-08', t:'Easier assigned sets', x:'In Student site → Assigned sets, each topic is one line with a Choose button for single questions, the goal is a two-way switch, and periods with the same due date share one line in the list.'},
   {d:'2026-12-08', t:'Tidier Home', x:'On Home, copies of one test for different periods share one row under Waiting to be graded, with a Grade button for each period. A backup reminder shows once, at the top.'},
   {d:'2026-12-08', t:'A calmer study hub', x:'On the study hub, open topics sit in a grid you can take in at a glance, with each one’s progress bar. Blue now marks only the button to press, like Start, and the open tab in the top bar is plain gray.'},
@@ -36337,11 +36361,10 @@ async function studentSiteDialog(k0){
         ${F2('Hints', opt('hints', C.opts.hints, [['button', 'A “Show a hint” button'], ['after1', 'Offered after the first miss'], ['off', 'No hints']]))}
         ${F2('Worked example', opt('example', C.opts.example === false ? 0 : C.opts.exampleAfter, [[1, 'After 1 miss'], [2, 'After 2 misses'], [3, 'After 3 misses'], [0, 'Never']]))}
         ${F2('Show the answer and solution', opt('reveal', C.opts.reveal, [['auto', 'When attempts run out'], ['button', +C.opts.attempts > 1 ? `Also a button after ${+C.opts.attempts - 1} miss${+C.opts.attempts === 2 ? '' : 'es'}` : +C.opts.attempts === 0 ? 'Also a button after 3 misses' : 'Also a button (not with 1 try)']]))}</div>
-        <label class="tog"><input type="checkbox" data-ob="ladder"${C.opts.ladder === false ? '' : ' checked'}${C.opts.hints === 'off' ? ' disabled' : ''}><span>Step-by-step help on calculations <span class="help">Unknown, givens, big idea and equation, then a worked example.</span></span></label>
-        <label class="tog"><input type="checkbox" data-ob="vlFollow"${C.opts.vlFollow === false ? '' : ' checked'}><span>Video lab can follow the object <span class="help">Off: students click it in every frame.</span></span></label>
-        <p class="help m-0">Test-only questions never go to students. Each unit with enough open questions also gets a practice test and a study guide.</p>
-        <p class="help m-0">${sheet ? 'After each problem, students tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names, and you see them in Data → Ratings.' : 'Connect a ratings sheet in Data → Ratings to ask students how spicy each problem was.'}</p></section>
-      ${SS2(4, 'tw', 'Test windows', 'The hub closes for a period during its test.')}${per.length ? `<div class="grid gap-2">${per.map(p => { const w = C.tw[p] || []; return `<div class="ss-tw" data-p="${esc(p)}"><b>Period ${esc(p)}</b><label>From <input type="datetime-local" class="inp ss-tw0" value="${esc(w[0] || '')}"></label><label>to <input type="datetime-local" class="inp ss-tw1" value="${esc(w[1] || '')}"></label><button type="button" class="btn sm ghost" data-twx="${esc(p)}"${w[0] || w[1] ? '' : ' hidden'}>Clear</button><span class="ss-twbad tx-warn" role="alert">${esc(ssTwBad(w))}</span></div>`; }).join('')}</div>` : `<div class="flex flex-wrap items-center gap-3"><span class="help">Add your class periods so students can pick theirs and you can close the hub during a test.</span><button type="button" class="btn sm" data-act="courses">Courses I teach</button></div>`}</section>
+        <div class="ss-opts"><label class="ss-opt"><span class="ss-opt-t"><b>Step-by-step help on calculations</b><span class="help">Unknown, givens, big idea and equation, then a worked example.</span></span><input type="checkbox" class="ss-sw" data-ob="ladder"${C.opts.ladder === false ? '' : ' checked'}${C.opts.hints === 'off' ? ' disabled' : ''}></label>
+        <label class="ss-opt"><span class="ss-opt-t"><b>Video lab follows the object</b><span class="help">Off: students click it in every frame.</span></span><input type="checkbox" class="ss-sw" data-ob="vlFollow"${C.opts.vlFollow === false ? '' : ' checked'}></label></div>
+        <p class="help m-0">Test-only questions never go to students. Units with enough open questions also get a practice test and a study guide. ${sheet ? 'After each problem, students tap Mild, Medium or Spicy. Ratings go to your ratings sheet with no names, and you see them in Data → Ratings.' : 'Connect a ratings sheet in Data → Ratings to ask students how spicy each problem was.'}</p></section>
+      ${SS2(4, 'tw', 'Test windows', 'The hub closes for a period during its test.')}${per.length ? `<div class="ss-tws">${per.map(p => { const w = C.tw[p] || []; return `<div class="ss-tw" data-p="${esc(p)}"><b>Period ${esc(p)}</b><input type="datetime-local" class="inp ss-tw0" value="${esc(w[0] || '')}" aria-label="Period ${esc(p)} test starts"><span class="help">to</span><input type="datetime-local" class="inp ss-tw1" value="${esc(w[1] || '')}" aria-label="Period ${esc(p)} test ends"><button type="button" class="btn sm ghost" data-twx="${esc(p)}"${w[0] || w[1] ? '' : ' hidden'}>Clear</button><span class="ss-twbad tx-warn" role="alert">${esc(ssTwBad(w))}</span></div>`; }).join('')}</div>` : `<div class="flex flex-wrap items-center gap-3"><span class="help">Add your class periods so students can pick theirs and you can close the hub during a test.</span><button type="button" class="btn sm" data-act="courses">Courses I teach</button></div>`}</section>
       ${SS2(5, 'rp', 'Share the link', sheet ? 'One link per course. It never changes, so post it once and save your changes here.' : 'The link holds these settings, so after a change, copy a new link and post it in place of the old one.')}
       <div class="ss-linkbox ss-linkbox2"><div class="flex flex-wrap gap-2"><button type="button" class="btn ss-copy">Copy link for Classroom</button><button type="button" class="btn ss-pv">Preview as a student</button></div><div class="ss-out" role="status"></div></div>
       <p class="help m-0">No sign-in for students. Their work stays on their device, and they type a name only on a work report they print.</p></section></div></div>`;
