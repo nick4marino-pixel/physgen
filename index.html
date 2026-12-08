@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-LD38hS5FSlPsv+BRukEU6C6uDxAf+rSlVJhoJmWPGaA=' 'sha256-YyY+t9oeDARnumS9K6ONad9oX64U4/eV3NHuA2a94HE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-LD38hS5FSlPsv+BRukEU6C6uDxAf+rSlVJhoJmWPGaA=' 'sha256-1d2cvzBtihIiDUS9L/aggDZMhOCbvUzu9uOOmtXJQOg=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -4340,6 +4340,7 @@ html.dk .hb-list{background:#000}
 .hp-card{display:grid;gap:4px;break-inside:avoid;margin:0 0 10px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .hp-card b{font-size:14.5px;font-weight:600}.hp-card .help{font-size:13.5px;line-height:1.45}
 /* help topics open one at a time: just the questions show until one is opened */
+.ed-addrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:12px 4px}
 .vary-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:-4px}.vary-line .btn.sm{font-variant-numeric:tabular-nums}
 .ed-more{border:1px solid var(--line);border-radius:10px;background:var(--panel)}.ed-more>summary{display:flex;align-items:baseline;gap:10px;padding:9px 12px;cursor:pointer;list-style:none}.ed-more>summary::-webkit-details-marker{display:none}
 .ed-more>summary::before{content:'';flex:none;width:6px;height:6px;border-right:1.8px solid var(--muted);border-bottom:1.8px solid var(--muted);transform:rotate(-45deg) translateY(-1px);transition:transform .15s}.ed-more[open]>summary::before{transform:rotate(45deg) translateY(-2px)}
@@ -15244,6 +15245,9 @@ function editorCardsHTML(q, inline){
     ${stemHelpHTML(q)}
   </div></div>`;
 
+  // Optional cards with nothing in them fold into one "Add to this question" row at the end (not on the preview's editor)
+  const folded = [], fold = (k, empty, at) => { if (inline || !empty || ED_OPEN.has(q.id + ':' + k)) return; folded.push(k); h = h.slice(0, at); };
+  let at = h.length;
   // image or live diagram
   const img = q.image || {}, mode = img.mode || 'none';
   h += `<div class="card"><div class="card-h"><span>Image or diagram</span></div><div class="card-b grid gap-3">
@@ -15281,8 +15285,10 @@ function editorCardsHTML(q, inline){
   }
   if ((mode === 'upload' || mode === 'url') && img.src) h += `<div class="paper mini" style="--pf:Georgia;--ps:1;--plh:1.4"><figure class="q-img img-${esc(img.size)}" style="margin:0 auto"><img src="${esc(img.src)}" alt="Preview"><figcaption>${esc(img.caption || '')}</figcaption></figure></div>`;
   h += `</div></div>`;
+  fold('pic', mode === 'none', at);
 
   // variables
+  at = h.length;
   const miss = missingVars(q);
   h += `<div class="card"><div class="card-h"><span>Randomized variables</span><span class="flex gap-2">${miss.length ? `<button class="btn sm" data-act="add-missing">+ Add ${miss.length} missing</button>` : ''}<details class="menu"><summary class="btn sm" aria-haspopup="menu">+ Variable <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu"><button role="menuitem" data-act="add-var" title="Each version draws a number from a range">Number</button><button role="menuitem" data-act="add-wordvar" title="A variable that picks a word, like larger or smaller">Word choice</button></div></details></span></div><div class="card-b grid gap-2">`;
   if (miss.length) h += `<div class="warn-box">Used in this question but not defined: <b class="mono">${miss.map(esc).join(', ')}</b></div>`;
@@ -15301,7 +15307,9 @@ function editorCardsHTML(q, inline){
   h += `${F('Constraint (optional): rerolls until this is true', I('constraint', q.constraint, 'class="inp mono" spellcheck="false" placeholder="e.g. m2 > m1 and v0*sind(theta) > 5"'))}</div></div>`;
 
   // type specific
-  if (q.type === 'numerical') h += labDataCardHTML(q);
+  fold('vars', q.type !== 'numerical' && !q.vars.length && !miss.length && !String(q.constraint || '').trim(), at);
+  at = h.length;
+  if (q.type === 'numerical'){ h += labDataCardHTML(q); fold('lab', !(q.data && q.data.on), at); }
   if (q.type === 'numerical'){
     h += `<div class="card"><div class="card-h"><span>Answer parts</span><button class="btn sm" data-act="add-part">+ Part</button></div><div class="card-b grid gap-3">`;
     h += q.parts.map((p, i) => { const kd = p.kind === 'short' || p.kind === 'choice' ? p.kind : 'calc', pl = esc(p.label || String.fromCharCode(97 + i));
@@ -15359,7 +15367,7 @@ function editorCardsHTML(q, inline){
   }
 
   // work boxes
-  const bm = q.boxes.mode || 'default';
+  const bm = q.boxes.mode || 'default'; at = h.length;
   h += `<div class="card" id="ws-card"><div class="card-h"><span>Work space</span></div><div class="card-b grid gap-3">
     ${F('Work space for this question', SEL('boxes.mode', bm, [['default', q.type === 'numerical' ? 'Exam default (set in the generator’s Style tab)' : 'Exam default (none unless the Style tab adds space)']].concat(q.type === 'numerical' ? [['parts', 'A different work space for each part']] : [], [['custom','Custom boxes for this question'],['blank','Blank space (no boxes)'],['none','No boxes']]), 'data-rerender'))}
     ${bm === 'custom' ? boxEditorHTML('q', q.boxes.list, 'boxes.list') : ''}
@@ -15367,7 +15375,9 @@ function editorCardsHTML(q, inline){
     ${bm === 'parts' && q.type === 'numerical' ? partSpacesHTML(q) : ''}
     ${CHK('fillPage', q.fillPage, 'Give this question the rest of the page (the next question starts on a new page)')}
   </div></div>`;
+  fold('ws', bm === 'default' && !q.fillPage, at); at = h.length;
   h += boxKeyCardHTML(q);
+  fold('bk', !Object.keys(q.boxKey || {}).some(k => Object.values(q.boxKey[k] || {}).some(e => e && (String(e.t || '').trim() || String(e.r || '').trim() || e.none))), at); at = h.length;
 
   // rubric + explanation
   h += `<div class="card"><div class="card-h"><span>Worked rubric steps</span><button class="btn sm" data-act="add-step">+ Step</button></div><div class="card-b grid gap-2">`;
@@ -15375,9 +15385,14 @@ function editorCardsHTML(q, inline){
     : `<p class="help m-0">No steps yet.${q.type === 'numerical' ? ' The rubric shows the givens, each formula with the numbers substituted, and the rounded and unrounded answers until you add steps.' : ''}</p>`;
   h += `<p class="help m-0">Steps can use <code>{var}</code>, <code>{ans_a}</code> and <code>{=expr}</code>, so they show the numbers for each version.</p>
     ${F('Teacher note or explanation (shown in the rubric)', T('explanation', q.explanation, 2))}</div></div>`;
-  if (typeof mediaCardHTML === 'function') h += mediaCardHTML(q);
+  fold('rub', !q.rubric.length && !String(q.explanation || '').trim(), at); at = h.length;
+  if (typeof mediaCardHTML === 'function'){ h += mediaCardHTML(q); let tp = []; try { tp = qTopics(q); } catch {} fold('media', !(q.videos || []).length && !tp.length, at); }
+  if (folded.length) h += `<div class="ed-addrow"><span class="help">Add to this question:</span>${folded.map(k => `<button class="btn sm" data-act="ed-add" data-k="${k}">+ ${ED_OPT[k][0]}</button>`).join('')}</div>`;
   return h;
 }
+// The cards that fold away while empty: button text, and the card's heading (to scroll to it once added)
+const ED_OPT = {pic:['Picture', 'Image or diagram'], vars:['Changing numbers', 'Randomized variables'], lab:['Lab data', 'Lab data and graph'], ws:['Work space', 'Work space'], bk:['Key in each box', 'Answer key in each box'], rub:['Rubric steps', 'Worked rubric steps'], media:['Video or concept note', 'Videos and concept notes']};
+const ED_OPEN = new Set(); // question id + card, opened this session
 // The answer key in each work box: what the key writes in it (empty: PhysGen fills it in) and what earns its points
 const bkPlain = h => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<\/(div|p|li)>/g, '\n').replace(/<br\s*\/?>/g, '\n'); return d.textContent.replace(/\s*=\s*/g, ' = ').replace(/[ \t]+/g, ' ').replace(/\n\s*/g, '\n').trim(); };
 function boxKeyInst(q){ const nq = normalizeQuestion(clone(q)); nq.id = q.id; const cfg = Object.assign({}, S.config, {boxKey:null}); delete cfg.boxKey; return instantiate(nq, rngFor('sample', S.ui.roll || 1, q.id), cfg); }
@@ -16218,6 +16233,9 @@ const ACT = {
   'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); if (q.twistOf && typeof twGoneNote === 'function') twGoneNote([q.id], true); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
   'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
   'add-wordvar':() => listOp('vars', 'add', 0, n => ({name:'w' + (n + 1), kind:'word', words:'larger | smaller', follows:'', min:'', max:'', step:'', decimals:'', unit:''})),
+  'ed-add':b => { const q = curQ(); if (!q) return; const k = b.dataset.k; ED_OPEN.add(q.id + ':' + k); renderEditor();
+    const c = $$('#editor .card').find(x => { const t = x.querySelector('.card-h > span'); return t && t.textContent.trim().startsWith(ED_OPT[k][1]); });
+    if (c){ c.scrollIntoView({block:'start', behavior:'smooth'}); const f = c.querySelector('select, input, textarea, .card-b button'); if (f) f.focus({preventScroll:true}); } },
   'vary-one':b => varyDo(+b.dataset.i),
   'vary-all':() => varyDo(null),
   'add-missing':() => { const q = curQ(); if (!q) return; const miss = missingVars(q); miss.forEach(n => q.vars.push({name:n, min:1, max:10, step:1, decimals:'', unit:''})); afterBankChange(true); toast(`Added ${miss.join(', ')}. Set their ranges.`); },
@@ -32994,6 +33012,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-08', t:'A shorter question editor', x:'The question editor now shows only what a question uses. Picture, Lab data, Work space, Key in each box, Rubric steps and Videos wait in one “Add to this question” row at the bottom until you add them, and any of them with something in it shows as before.'},
   {d:'2026-12-08', t:'Type real numbers, then make them change', x:'In the question editor, write a problem with real numbers, like “speeds up from 3 m/s to 7 m/s in 4 s”. The line under the question box lists them: click one, or All, and each becomes a number that changes in every version, with a range around what you typed, the same decimals and its unit. Adjust the ranges under Randomized variables.'},
   {d:'2026-12-08', t:'New questions start empty', x:'Questions → + Add question now opens an empty question in the unit you are looking at, with the cursor in the question box. The title fills in from the first words of the question until you type your own, and grey examples show what to write. The live sample lists what is still to do instead of an error.'},
   {d:'2026-12-08', t:'Video lab: “Why not −9.8?” for falling objects', x:'When a fall in the video lab measures more than 4% away from −9.8 m/s², a “Why not −9.8?” button under the fit explains why. If air slowed the object, it says so and gives g with air allowed for. If not, it names what to check: the meter stick’s distance from the camera and the frame rate. Times now come from each frame’s own time in the video file when a phone filmed at an uneven rate.'},

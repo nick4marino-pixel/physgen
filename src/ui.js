@@ -575,6 +575,9 @@ function editorCardsHTML(q, inline){
     ${stemHelpHTML(q)}
   </div></div>`;
 
+  // Optional cards with nothing in them fold into one "Add to this question" row at the end (not on the preview's editor)
+  const folded = [], fold = (k, empty, at) => { if (inline || !empty || ED_OPEN.has(q.id + ':' + k)) return; folded.push(k); h = h.slice(0, at); };
+  let at = h.length;
   // image or live diagram
   const img = q.image || {}, mode = img.mode || 'none';
   h += `<div class="card"><div class="card-h"><span>Image or diagram</span></div><div class="card-b grid gap-3">
@@ -612,8 +615,10 @@ function editorCardsHTML(q, inline){
   }
   if ((mode === 'upload' || mode === 'url') && img.src) h += `<div class="paper mini" style="--pf:Georgia;--ps:1;--plh:1.4"><figure class="q-img img-${esc(img.size)}" style="margin:0 auto"><img src="${esc(img.src)}" alt="Preview"><figcaption>${esc(img.caption || '')}</figcaption></figure></div>`;
   h += `</div></div>`;
+  fold('pic', mode === 'none', at);
 
   // variables
+  at = h.length;
   const miss = missingVars(q);
   h += `<div class="card"><div class="card-h"><span>Randomized variables</span><span class="flex gap-2">${miss.length ? `<button class="btn sm" data-act="add-missing">+ Add ${miss.length} missing</button>` : ''}<details class="menu"><summary class="btn sm" aria-haspopup="menu">+ Variable <span class="caret" aria-hidden="true"></span></summary><div class="menu-pop" role="menu"><button role="menuitem" data-act="add-var" title="Each version draws a number from a range">Number</button><button role="menuitem" data-act="add-wordvar" title="A variable that picks a word, like larger or smaller">Word choice</button></div></details></span></div><div class="card-b grid gap-2">`;
   if (miss.length) h += `<div class="warn-box">Used in this question but not defined: <b class="mono">${miss.map(esc).join(', ')}</b></div>`;
@@ -632,7 +637,9 @@ function editorCardsHTML(q, inline){
   h += `${F('Constraint (optional): rerolls until this is true', I('constraint', q.constraint, 'class="inp mono" spellcheck="false" placeholder="e.g. m2 > m1 and v0*sind(theta) > 5"'))}</div></div>`;
 
   // type specific
-  if (q.type === 'numerical') h += labDataCardHTML(q);
+  fold('vars', q.type !== 'numerical' && !q.vars.length && !miss.length && !String(q.constraint || '').trim(), at);
+  at = h.length;
+  if (q.type === 'numerical'){ h += labDataCardHTML(q); fold('lab', !(q.data && q.data.on), at); }
   if (q.type === 'numerical'){
     h += `<div class="card"><div class="card-h"><span>Answer parts</span><button class="btn sm" data-act="add-part">+ Part</button></div><div class="card-b grid gap-3">`;
     h += q.parts.map((p, i) => { const kd = p.kind === 'short' || p.kind === 'choice' ? p.kind : 'calc', pl = esc(p.label || String.fromCharCode(97 + i));
@@ -690,7 +697,7 @@ function editorCardsHTML(q, inline){
   }
 
   // work boxes
-  const bm = q.boxes.mode || 'default';
+  const bm = q.boxes.mode || 'default'; at = h.length;
   h += `<div class="card" id="ws-card"><div class="card-h"><span>Work space</span></div><div class="card-b grid gap-3">
     ${F('Work space for this question', SEL('boxes.mode', bm, [['default', q.type === 'numerical' ? 'Exam default (set in the generator’s Style tab)' : 'Exam default (none unless the Style tab adds space)']].concat(q.type === 'numerical' ? [['parts', 'A different work space for each part']] : [], [['custom','Custom boxes for this question'],['blank','Blank space (no boxes)'],['none','No boxes']]), 'data-rerender'))}
     ${bm === 'custom' ? boxEditorHTML('q', q.boxes.list, 'boxes.list') : ''}
@@ -698,7 +705,9 @@ function editorCardsHTML(q, inline){
     ${bm === 'parts' && q.type === 'numerical' ? partSpacesHTML(q) : ''}
     ${CHK('fillPage', q.fillPage, 'Give this question the rest of the page (the next question starts on a new page)')}
   </div></div>`;
+  fold('ws', bm === 'default' && !q.fillPage, at); at = h.length;
   h += boxKeyCardHTML(q);
+  fold('bk', !Object.keys(q.boxKey || {}).some(k => Object.values(q.boxKey[k] || {}).some(e => e && (String(e.t || '').trim() || String(e.r || '').trim() || e.none))), at); at = h.length;
 
   // rubric + explanation
   h += `<div class="card"><div class="card-h"><span>Worked rubric steps</span><button class="btn sm" data-act="add-step">+ Step</button></div><div class="card-b grid gap-2">`;
@@ -706,9 +715,14 @@ function editorCardsHTML(q, inline){
     : `<p class="help m-0">No steps yet.${q.type === 'numerical' ? ' The rubric shows the givens, each formula with the numbers substituted, and the rounded and unrounded answers until you add steps.' : ''}</p>`;
   h += `<p class="help m-0">Steps can use <code>{var}</code>, <code>{ans_a}</code> and <code>{=expr}</code>, so they show the numbers for each version.</p>
     ${F('Teacher note or explanation (shown in the rubric)', T('explanation', q.explanation, 2))}</div></div>`;
-  if (typeof mediaCardHTML === 'function') h += mediaCardHTML(q);
+  fold('rub', !q.rubric.length && !String(q.explanation || '').trim(), at); at = h.length;
+  if (typeof mediaCardHTML === 'function'){ h += mediaCardHTML(q); let tp = []; try { tp = qTopics(q); } catch {} fold('media', !(q.videos || []).length && !tp.length, at); }
+  if (folded.length) h += `<div class="ed-addrow"><span class="help">Add to this question:</span>${folded.map(k => `<button class="btn sm" data-act="ed-add" data-k="${k}">+ ${ED_OPT[k][0]}</button>`).join('')}</div>`;
   return h;
 }
+// The cards that fold away while empty: button text, and the card's heading (to scroll to it once added)
+const ED_OPT = {pic:['Picture', 'Image or diagram'], vars:['Changing numbers', 'Randomized variables'], lab:['Lab data', 'Lab data and graph'], ws:['Work space', 'Work space'], bk:['Key in each box', 'Answer key in each box'], rub:['Rubric steps', 'Worked rubric steps'], media:['Video or concept note', 'Videos and concept notes']};
+const ED_OPEN = new Set(); // question id + card, opened this session
 // The answer key in each work box: what the key writes in it (empty: PhysGen fills it in) and what earns its points
 const bkPlain = h => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<\/(div|p|li)>/g, '\n').replace(/<br\s*\/?>/g, '\n'); return d.textContent.replace(/\s*=\s*/g, ' = ').replace(/[ \t]+/g, ' ').replace(/\n\s*/g, '\n').trim(); };
 function boxKeyInst(q){ const nq = normalizeQuestion(clone(q)); nq.id = q.id; const cfg = Object.assign({}, S.config, {boxKey:null}); delete cfg.boxKey; return instantiate(nq, rngFor('sample', S.ui.roll || 1, q.id), cfg); }
@@ -1549,6 +1563,9 @@ const ACT = {
   'del-q':async () => { const q = curQ(); if (!q) return; if (!await confirmBox('Delete question?', `“${q.title}” will be removed from the bank. You can bring it back with Undo.`, 'Delete', true)) return; const i = S.bank.indexOf(q); S.bank.splice(i, 1); if (q.twistOf && typeof twGoneNote === 'function') twGoneNote([q.id], true); S.config.selected = S.config.selected.filter(id => id !== q.id); if (S.config.assign) delete S.config.assign[q.id]; S.ui.selId = (S.bank[i] || S.bank[i - 1] || {}).id; afterBankChange(true); toast('Question deleted'); },
   'add-var':() => listOp('vars', 'add', 0, n => ({name:'x' + (n + 1), min:1, max:10, step:1, decimals:'', unit:''})),
   'add-wordvar':() => listOp('vars', 'add', 0, n => ({name:'w' + (n + 1), kind:'word', words:'larger | smaller', follows:'', min:'', max:'', step:'', decimals:'', unit:''})),
+  'ed-add':b => { const q = curQ(); if (!q) return; const k = b.dataset.k; ED_OPEN.add(q.id + ':' + k); renderEditor();
+    const c = $$('#editor .card').find(x => { const t = x.querySelector('.card-h > span'); return t && t.textContent.trim().startsWith(ED_OPT[k][1]); });
+    if (c){ c.scrollIntoView({block:'start', behavior:'smooth'}); const f = c.querySelector('select, input, textarea, .card-b button'); if (f) f.focus({preventScroll:true}); } },
   'vary-one':b => varyDo(+b.dataset.i),
   'vary-all':() => varyDo(null),
   'add-missing':() => { const q = curQ(); if (!q) return; const miss = missingVars(q); miss.forEach(n => q.vars.push({name:n, min:1, max:10, step:1, decimals:'', unit:''})); afterBankChange(true); toast(`Added ${miss.join(', ')}. Set their ranges.`); },
