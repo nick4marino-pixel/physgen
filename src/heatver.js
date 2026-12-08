@@ -825,8 +825,12 @@ const bpSame = (a, b) => a !== b && ((a.family && a.family === b.family) || (!!b
 // Only an empty test, or a test still holding exactly the questions its blueprint filled, is filled in place. Anything else (a test with questions,
 // one changed by hand after the fill, homework, a review or study guide) stays as it is, and the blueprint fills a new test.
 const bpKey = ids => [...(ids || [])].sort().join('|');
-const bpInPlace = () => { const c = S.config; if ((c.docType || 'test') !== 'test' || untouchedSample()) return false;
-  return !(c.selected || []).length || !!(c.blueprint && c.blueprint.filled && c.blueprint.filled === bpKey(c.selected)); };
+// A test already saved in the library (it may be printed and given), or filled for another unit, is never refilled: a new test starts instead.
+const bpInPlace = unit => { const c = S.config; if ((c.docType || 'test') !== 'test' || untouchedSample()) return false;
+  if (!(c.selected || []).length) return true;
+  if (S.ui.libId && typeof libById === 'function' && libById(S.ui.libId)) return false;
+  if (unit && c.blueprint && c.blueprint.unit && c.blueprint.unit !== unit) return false;
+  return !!(c.blueprint && c.blueprint.filled && c.blueprint.filled === bpKey(c.selected)); };
 const bpTitle = (bp, ids) => { const t = bp.unit || [...new Set((ids || []).map(id => (S.bank.find(q => q.id === id) || {}).topic).filter(Boolean))].join(' & ');
   if (bp.cumul) return 'Cumulative Exam';
   return bp.taught ? (t && t !== 'General' && t.length <= 60 ? `${t} Quiz` : 'Quiz') : t && t !== 'General' && t.length <= 60 ? `${t} Unit Test` : 'Unit test'; };
@@ -941,7 +945,7 @@ function bpNewTest(bp){
 }
 async function bpDialog(opts){
   opts = opts || {};
-  const c = S.config, mine = myCourses().filter(k => LEVEL_SEED[k]), inPlace = bpInPlace();
+  const c = S.config, mine = myCourses().filter(k => LEVEL_SEED[k]); let inPlace = bpInPlace(opts.unit);
   const units = [...new Set(S.bank.filter(q => !q.retired).map(q => q.topic || 'General'))].sort(unitSort);
   const unit0 = (S.bank.find(q => q.id === (c.selected || [])[0]) || {}).topic || '';
   const isTest = (c.docType || 'test') === 'test';
@@ -1016,6 +1020,7 @@ async function bpDialog(opts){
   { const avoid = bpAvoid(bp), rng = mulberry32(seedHash('bp-dry'));
     if (!bp.courses.some(k => bpPick(bp.rows, k, bp.unit, rng, avoid).qs.length)){
       toast(`The bank has no ${bp.unit ? bp.unit + ' ' : ''}questions for ${[...new Set(bp.rows.map(bpName))].join(', ')} on these courses, so nothing changed. Pick standards or topics from this unit.`, 'error'); return; } }
+  if (inPlace && bp.unit && !bpInPlace(bp.unit)) inPlace = false; // the unit was changed in the dialog: that's a new test
   const kept = inPlace ? '' : bpNewTest(bp);
   const blank = /^(untitled test|unit test)?$/i.test(String(S.config.title || '').trim()) || S.config.title === bpTitle(bp);
   S.ui.bpSalt = (S.ui.bpSalt || 0) + 1;
