@@ -2531,7 +2531,7 @@ function bigWrap(){
    Each save tells the other open copies what changed. They take it in before they save anything themselves,
    so one copy never quietly writes over work done in the other. */
 const STAMP = 'physgen.v3.stamp';
-const TABS = {id:Math.random().toString(36).slice(2), ch:null, inbox:{}, out:{}, n:0, seen:0, redraw:0, t:0};
+const TABS = {id:Math.random().toString(36).slice(2), ch:null, inbox:{}, out:{}, n:0, seen:0, redraw:0, t:0, got:{}, inAt:{}, inId:{}, sentAt:0};
 const TAB_KEYS = {}; BIG_KEYS.forEach(k => { TAB_KEYS[LS[k]] = k; }); TAB_KEYS[LS.meta] = 'meta';
 function tabsOut(k, str){ if (TAB_KEYS[k]) TABS.out[k] = str; }
 // Lesson plans, practice pages, seating charts and other settings live in S.meta, so a save that changed only S.meta
@@ -2539,14 +2539,15 @@ function tabsOut(k, str){ if (TAB_KEYS[k]) TABS.out[k] = str; }
 function tabsSend(){
   const out = TABS.out; TABS.out = {};
   if (!Object.keys(out).length) return;
-  const at = Date.now(); store(STAMP, {id:TABS.id, at});
+  const at = Date.now(); TABS.sentAt = at; store(STAMP, {id:TABS.id, at});
   if (TABS.ch) try { TABS.ch.postMessage({t:'saved', id:TABS.id, at, data:out}); } catch {}
 }
 function tabsInit(){
+  Object.keys(TAB_KEYS).forEach(lk => { TABS.got[lk] = DB.mem[lk]; }); // what every open tab started from
   try { if (typeof BroadcastChannel !== 'undefined'){ TABS.ch = new BroadcastChannel('physgen-data'); TABS.ch.onmessage = e => {
     const m = e.data || {}; if (m.id === TABS.id || m.t !== 'saved' || !m.data) return;
-    Object.assign(TABS.inbox, m.data); TABS.seen = m.at;
-    if (document.visibilityState === 'visible'){ clearTimeout(TABS.t); TABS.t = setTimeout(() => tabsPull(false), 500); } }; } } catch { TABS.ch = null; }
+    Object.assign(TABS.inbox, m.data); TABS.seen = m.at; Object.keys(m.data).forEach(k => { TABS.inAt[k] = m.at; TABS.inId[k] = m.id; });
+    if (document.visibilityState === 'visible'){ clearTimeout(TABS.t); TABS.t = setTimeout(() => tabsPull(false), 100); } }; } } catch { TABS.ch = null; }
   document.addEventListener('visibilitychange', tabsFocus); window.addEventListener('focus', tabsFocus);
 }
 /* Three-way merge of S.meta: base is what this tab last saved or took in, mine is this tab now, theirs is what another tab
@@ -2566,6 +2567,31 @@ function metaMerge3(base, mine, theirs, path = []){
   }
   return mine === undefined ? theirs : mine;
 }
+/* Three-way merge of one saved part (questions, saved tests, grades, ...) for a tab that has its own unsaved changes. Lists of
+   things with ids combine item by item and objects key by key; each side's changes are kept, and when both tabs changed the
+   same item this tab's wins, as in metaMerge3. Before this, the other tab's copy replaced the part, so an edit made in the
+   half second before another tab's save arrived was lost. */
+function tabsMerge3(base, mine, theirs, sent, theirsWin){
+  const J = v => v === undefined ? '\u0000' : csJ(v);
+  // both changed it: this tab's unsaved change wins (it is saved and sent right after). If this tab's change was already sent,
+  // the later of the two saves wins, the same way in both tabs, so they end up alike. Nothing is dropped for nothing.
+  const pick = (b, m, t, w) => { const jm = J(m), jt = J(t), jb = J(b); if (jm === jt || jt === jb) return m; if (jm === jb) return t; if (jm === J(w) && theirsWin) return t; return m === undefined ? t : m; };
+  const byId = a => new Map((csKeyed(a) ? a : []).map(x => [csIdOf(x), x]));
+  if (csKeyed(mine) && csKeyed(theirs)){
+    const bm = byId(base), wm = byId(sent), mm = byId(mine), tm = byId(theirs), keep = new Map();
+    new Set([...mm.keys(), ...tm.keys(), ...bm.keys()]).forEach(id => { const v = pick(bm.get(id), mm.get(id), tm.get(id), wm.get(id)); if (v !== undefined) keep.set(id, v); });
+    // their order, with items only this tab has put back after their neighbor here
+    const order = theirs.map(csIdOf).filter(id => keep.has(id)), have = new Set(order), mo = mine.map(csIdOf);
+    mo.forEach((id, i) => { if (!keep.has(id) || have.has(id)) return; let at = -1; for (let j = i - 1; j >= 0 && at < 0; j--) at = order.indexOf(mo[j]); order.splice(at + 1, 0, id); have.add(id); });
+    return order.map(id => keep.get(id));
+  }
+  if (isObj(mine) && isObj(theirs) && !Array.isArray(mine) && !Array.isArray(theirs)){
+    const plain = x => isObj(x) && !Array.isArray(x) ? x : {}, b = plain(base), w = plain(sent), o = {};
+    new Set([...Object.keys(mine), ...Object.keys(theirs), ...Object.keys(b)]).forEach(k => { const v = pick(b[k], mine[k], theirs[k], w[k]); if (v !== undefined) o[k] = v; });
+    return o;
+  }
+  return pick(base, mine, theirs, sent);
+}
 // Take in what another tab saved. force: before this tab saves, even with a dialog open.
 function tabsPull(force){
   const ks = Object.keys(TABS.inbox).filter(k => TAB_KEYS[k]);
@@ -2582,7 +2608,14 @@ function tabsPull(force){
       if (csJ(metaQuiet(S.meta)) !== csJ(metaQuiet(mine))) got.push('meta');
       if (csJ(metaQuiet(S.meta)) !== csJ(metaQuiet(v))) setTimeout(saveSoon, 0); // this tab had changes of its own: save the combined copy
       return; }
-    BIG_SET[k](v); got.push(k); });
+    // base: the copy both tabs last had (what this tab last took in from another). If this tab changed the part since then,
+    // saved or not yet, combine instead of replacing.
+    const base = TABS.got[lk] !== undefined ? TABS.got[lk] : was; TABS.got[lk] = str;
+    if (base != null && csJ(S[k]) !== base){
+      const theirsWin = (TABS.inAt[lk] || 0) > (TABS.sentAt || 0) || ((TABS.inAt[lk] || 0) === (TABS.sentAt || 0) && String(TABS.inId[lk] || '') > TABS.id);
+      BIG_SET[k](tabsMerge3(bigParse(base), S[k], v, bigParse(was), theirsWin)); if (csJ(S[k]) !== csJ(v)) setTimeout(saveSoon, 0);
+    } else BIG_SET[k](v);
+    got.push(k); });
   if (!got.length) return false;
   TABS.n++;
   if (BIG.last && got.some(k => BIG.last.changed.includes(k))){ BIG.last = null; if (BIG.el){ BIG.el.remove(); BIG.el = null; } }

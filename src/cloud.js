@@ -277,68 +277,91 @@ function csLocalSig(){
 /* ---------- syncing while PhysGen is open ---------- */
 const csTyping = () => { const a = document.activeElement; return !!a && a !== document.body && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
 const csUiBusy = () => !!($('#modal-root').innerHTML || (typeof GM !== 'undefined' && GM && GM.play) || (typeof BD !== 'undefined' && BD.open) || document.body.classList.contains('resizing') || csTyping());
-// Called after every save
+/* Called after every save. Saves close together go up as one: the work is sent once saving has paused for CS_QUIET, and
+   at most CS_MAXWAIT after the first unsent save even if the teacher keeps typing. During a game, every 15 seconds. */
+const CS_QUIET = 1200, CS_MAXWAIT = 6000;
 function csSoon(){
   if (!CS.on || window.__pgOut) return;
-  clearTimeout(CS.t); CS.t = setTimeout(csCheck, typeof GM !== 'undefined' && GM && GM.play ? 15000 : 4000);
+  const now = Date.now(), game = typeof GM !== 'undefined' && GM && GM.play;
+  if (!CS.dueAt) CS.dueAt = now + CS_MAXWAIT;
+  clearTimeout(CS.t); CS.t = setTimeout(csCheck, game ? 15000 : Math.max(0, Math.min(CS_QUIET, CS.dueAt - now)));
 }
 function csCheck(){
+  CS.dueAt = 0;
   if (!CS.on || window.__pgOut) return;
   if (CS.busy){ CS.again = true; return; }
   const st = csState(), sig = csLocalSig();
   if (sig === st.sig) return;
   st.localAt = new Date().toISOString(); csSaveState(st);
-  csSync(false);
+  csSync(false, true);
 }
 async function csLocked(fn){
   if (navigator.locks && navigator.locks.request) return navigator.locks.request('physgen-cloud', fn);
   return fn();
 }
-async function csSync(manual){
+// push: this computer just saved something, so send it straight away; the sheet turns it down if another computer saved first
+async function csSync(manual, push){
   if (!CS.on || !CS.key || window.__pgOut) return false;
   if (CS.busy){ CS.again = true; return false; }
   CS.busy = true; clearTimeout(CS.rt); csPaint();
   let ok = false;
-  try { ok = await csLocked(() => csSyncOnce(manual)); }
+  try { ok = await csLocked(() => csSyncOnce(manual, push)); }
   catch (e){ ok = csErr('net'); }
   CS.busy = false; csPaint();
   if (CS.again){ CS.again = false; csSoon(); }
   return ok;
 }
-async function csSyncOnce(manual){
+/* One sync: bring in what other computers saved, then send this computer's changes.
+   How it talks to the sheet, fewest round trips first (each one takes the sheet a second or two):
+   - push (this computer just saved): send at once, with the version this computer last had. The sheet takes it only if no
+     other computer saved since (syncPut_ checks under its lock), so nothing is ever written over. If one did, the sheet says so,
+     and the next round gets that computer's work, combines the two and sends again.
+   - on opening: the work was already asked for before EZA Physics drew its first screen (csPre), all of it at once.
+   - otherwise ask only when and where the work was last saved, and get all of it only if that changed. */
+async function csSyncOnce(manual, push){
+  let how = push ? 'push' : '';
   for (let round = 0; round < 3; round++){
-    const st = csState(); let m;
-    try { m = await csGet(CS.url, {a:'s', k:CS.kid, m:'1'}); } catch { return csErr('net'); }
-    if ((+m.v || 0) < 3) return csErr('old');
-    if (!m.ok) return csErr('net');
-    if (!m.has) return csGone();
-    CS.last = Date.now();
-    let L = csLocalData();
-    if (m.rev !== st.rev){
-      // another computer saved since this one last synced: bring its changes in
-      let RD = null, saved = m.saved || '';
-      if (m.parts > 0){
-        let j; try { j = await csGet(CS.url, {a:'s', k:CS.kid}); } catch { return csErr('net'); }
-        if (!j.has) return csGone();
-        if (j.partial || j.rev !== m.rev) continue;
-        let R; try { R = await csOpen(j.d, CS.key, CS.kid); } catch { return csErr('open'); }
-        RD = R && R.data; saved = (R && R.saved) || saved;
-      }
-      if (RD){
-        // unsynced changes here that haven't been timed yet count as made now
-        if (csLocalSig() !== st.sig && !(String(st.localAt || '') > String(st.at || ''))){ st.localAt = new Date().toISOString(); csSaveState(st); }
-        const preferR = String(saved) > String(st.localAt || ''), mg = csMerge(L, RD, st.base || {}, preferR), differs = !csUEq(csUnits(mg.M), csUnits(L));
-        if (differs && !manual && csUiBusy()){ csRetry(12000); return false; } // wait until no dialog, game or typing is in the way
-        // both computers changed the same thing: keep the other version as a restore point
-        if (mg.conflicts.length) await csSnap(preferR ? 'This computer’s version, before syncing' : 'Your other computer’s version, before syncing', preferR ? L : RD);
-        if (differs){
-          const got = csApply(mg.M, L);
-          L = csLocalData();
-          if (got.length || mg.conflicts.length) toast(mg.conflicts.length ? `Brought in your changes from your other computer. ${mg.conflicts.length === 1 ? 'One thing was' : mg.conflicts.length + ' things were'} changed on both, so EZA Physics kept the newer one and saved a restore point first.` : 'Brought in your latest changes from your other computer', 'success');
+    const st = csState(); let m = null, L = csLocalData();
+    const sendFirst = how === 'push' && round === 0 && !!st.rev && csLocalSig() !== st.sig;
+    if (!sendFirst){
+      const pre = csTakePre(); if (pre) m = await pre;
+      if (!m) try { m = await csGet(CS.url, how === 'full' ? {a:'s', k:CS.kid} : {a:'s', k:CS.kid, m:'1'}); } catch { return csErr('net'); }
+      if ((+m.v || 0) < 3) return csErr('old');
+      if (!m.ok) return csErr('net');
+      if (!m.has) return csGone();
+      CS.last = Date.now();
+      if (m.rev !== st.rev){
+        // another computer saved since this one last synced: bring its changes in
+        let RD = null, saved = m.saved || '';
+        if (m.parts > 0){
+          const got = CS.got && CS.got.rev === m.rev ? CS.got : null;   // already brought in and opened, waiting for a dialog to close
+          if (got){ RD = got.RD; saved = got.saved || saved; }
+          else {
+            let j = typeof m.d === 'string' ? m : null;
+            if (!j) try { j = await csGet(CS.url, {a:'s', k:CS.kid}); } catch { return csErr('net'); }
+            if (!j.has) return csGone();
+            if (j.partial || j.rev !== m.rev){ how = 'full'; continue; }
+            let R; try { R = await csOpen(j.d, CS.key, CS.kid); } catch { return csErr('open'); }
+            RD = R && R.data; saved = (R && R.saved) || saved;
+            if (RD) CS.got = {rev:m.rev, RD, saved};
+          }
         }
-        st.base = csUnits(RD);
-      } else st.base = {};
-      st.rev = m.rev; csSaveState(st);
+        if (RD){
+          // unsynced changes here that haven't been timed yet count as made now
+          if (csLocalSig() !== st.sig && !(String(st.localAt || '') > String(st.at || ''))){ st.localAt = new Date().toISOString(); csSaveState(st); }
+          const preferR = String(saved) > String(st.localAt || ''), mg = csMerge(L, RD, st.base || {}, preferR), differs = !csUEq(csUnits(mg.M), csUnits(L));
+          if (differs && !manual && csUiBusy()){ csRetry(CS.got ? 3000 : 12000); return false; } // wait until no dialog, game or typing is in the way (the work is kept, so trying again is quick)
+          // both computers changed the same thing: keep the other version as a restore point
+          if (mg.conflicts.length) await csSnap(preferR ? 'This computer’s version, before syncing' : 'Your other computer’s version, before syncing', preferR ? L : RD);
+          if (differs){
+            const got = csApply(mg.M, L);
+            L = csLocalData();
+            if (got.length || mg.conflicts.length) toast(mg.conflicts.length ? `Brought in your changes from your other computer. ${mg.conflicts.length === 1 ? 'One thing was' : mg.conflicts.length + ' things were'} changed on both, so EZA Physics kept the newer one and saved a restore point first.` : 'Brought in your latest changes from your other computer', 'success');
+          }
+          st.base = csUnits(RD);
+        } else st.base = {};
+        st.rev = m.rev; csSaveState(st); CS.got = null;
+      }
     }
     // then send this computer's changes, if there are any
     if (csLocalSig() === st.sig){ st.at = new Date().toISOString(); csSaveState(st); return csOk(st.at); }
@@ -347,8 +370,8 @@ async function csSyncOnce(manual){
     const rev = csRev(), saved = new Date().toISOString(), dev = S.meta.device || '';
     let d; try { d = await csSeal({v:1, saved, dev, data:L}, CS.key, CS.kid); } catch { return csErr('seal'); }
     const w = await csWrite(CS.url, {app:'physgen', a:'sync', k:CS.kid, rev, base:st.rev || '', dev, d});
-    if (w.ok){ st.rev = rev; st.base = U; st.sig = csLocalSig(); st.at = saved; csSaveState(st); return csOk(saved); }
-    if (w.why === 'conflict') continue;
+    if (w.ok){ st.rev = rev; st.base = U; st.sig = csLocalSig(); st.at = saved; csSaveState(st); CS.last = Date.now(); return csOk(saved); }
+    if (w.why === 'conflict'){ how = 'full'; continue; } // another computer saved first: get its work, combine, send again
     if (w.why === 'gone') return csGone();
     return csErr(w.why === 'full' ? 'full' : w.why === 'bad' ? 'big' : 'net');
   }
@@ -385,7 +408,14 @@ function csGone(){
 
 /* ---------- starting up ---------- */
 // Signed in: say so before PhysGen draws its first screen
-function csPre(ses){ if (ses && !CS_PREVIEW && csCanCrypto()){ CS.kid = ses.kid; CS.url = ses.url; CS.on = true; } }
+// It also asks the sheet for the work right away, so the answer is on its way while EZA Physics starts (noFetch: just signed in, so it's here already)
+function csPre(ses, noFetch){
+  if (!(ses && !CS_PREVIEW && csCanCrypto())) return;
+  CS.kid = ses.kid; CS.url = ses.url; CS.on = true;
+  if (!noFetch && !CS.pre) CS.pre = {at:Date.now(), p:csGet(ses.url, {a:'s', k:ses.kid}).catch(() => null)};
+}
+// The early answer, used once and only while fresh
+function csTakePre(){ const p = CS.pre; CS.pre = null; return p && Date.now() - p.at < 30000 ? p.p : null; }
 function csGate(run){
   CS.run = run; csLinkSheet();
   if (!document.documentElement.classList.contains('gate-on')){ const s0 = csSession(); csPre(s0); run(); CS.started = true; csBoot(s0); return; }
@@ -403,12 +433,13 @@ async function csBoot(ses){
   if (!CS.key){ CS.err = 'key'; csPaint(); return; }
   if (!CS.wired){
     CS.wired = true;
-    setInterval(() => { if (CS.on && !CS.busy && document.visibilityState === 'visible' && Date.now() - CS.last > (Date.now() - CS.act > 600000 ? 290000 : 55000)) csSync(false); csIdleCheck(); }, 20000);
+    // look for other computers' changes every 25 seconds while the teacher is using EZA Physics, every 5 minutes when they've stepped away
+    setInterval(() => { if (CS.on && !CS.busy && document.visibilityState === 'visible' && Date.now() - CS.last > (Date.now() - CS.act > 600000 ? 290000 : 25000)) csSync(false); csIdleCheck(); }, 5000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && CS.on && Date.now() - CS.last > 15000) csSync(false); });
     window.addEventListener('online', () => { if (CS.on) csSync(false); });
     ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, csTouch, {capture:true, passive:true}));
   }
-  setTimeout(() => csSync(false), 1200);
+  setTimeout(() => csSync(false), 0);
 }
 // Signing out in another tab signs this one out too
 window.addEventListener('storage', e => { if (e.key === CS_SES && !e.newValue && CS.on){ window.__pgOut = 1; location.reload(); } });
@@ -481,7 +512,7 @@ async function csGateFoot(){
 function csEnter(){
   csUnlock();
   if (CS.started){ window.__pgOut = 1; location.reload(); return; }
-  const ses = csSession(); CS.started = true; csPre(ses); CS.run(); csBoot(ses);
+  const ses = csSession(); CS.started = true; csPre(ses, true); CS.run(); csBoot(ses);
 }
 async function csSignIn(code, keep, say){
   const asUrl = heatNormURL(code);
@@ -491,14 +522,14 @@ async function csSignIn(code, keep, say){
   const url = csSheetURL(); if (!url){ say('Sign-in isn’t set up for this copy of EZA Physics.', 'bad'); return false; }
   say('Checking your code…');
   const K = await csDerive(norm);
-  let m; try { m = await csGet(url, {a:'s', k:K.kid, m:'1'}); } catch { say('EZA Physics couldn’t reach the sign-in sheet. Check the internet connection and try again.', 'bad'); return false; }
+  let m; try { m = await csGet(url, {a:'s', k:K.kid}); } catch { say('EZA Physics couldn’t reach the sign-in sheet. Check the internet connection and try again.', 'bad'); return false; } // all of it at once: one trip to the sheet, not two
   if ((+m.v || 0) < 3){ say('Sign-in isn’t set up on this site yet. The teacher who runs EZA Physics sets it up from their computer.', 'bad'); return false; }
   if (!m.has){ if (++CS.tries >= 5){ CS.tries = 0; CS.waitUntil = Date.now() + 30000; } say(csOwnSheet() ? 'That code doesn’t match your sheet. Check the spelling and try again.' : 'That code doesn’t match. Check the spelling and try again. If you made your own sign-in, open your sign-in link first.', 'bad'); return false; }
   CS.tries = 0;
   let R = null;
   if (m.parts > 0){
     say('Bringing in your work…');
-    let j = null;
+    let j = typeof m.d === 'string' && !m.partial ? m : null;
     for (let i = 0; i < 3 && !j; i++){ try { const x = await csGet(url, {a:'s', k:K.kid}); if (x.has && !x.partial) j = x; } catch { say('EZA Physics couldn’t reach the sign-in sheet. Check the internet connection and try again.', 'bad'); return false; } }
     if (!j){ say('Your work is being saved from another computer right now. Try again in a moment.', 'bad'); return false; }
     try { R = await csOpen(j.d, K.key, K.kid); } catch { say('Your synced work couldn’t be opened. Try signing in again.', 'bad'); return false; }
