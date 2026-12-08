@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xKvXeNX9JJJZuR5L/l2Nmb325iyscNQN722QDMVaH/A=' 'sha256-++e/RQ1y5JCPD9RzqtfUWSP9BbrtBFqTTfcpZbfeS7c=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-xKvXeNX9JJJZuR5L/l2Nmb325iyscNQN722QDMVaH/A=' 'sha256-OA1ay28K2oH0rHgzdNvN/0ry0buh2hS6KLo5zg3p6N0=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -127,6 +127,8 @@
 .per-note{font-size:12px;color:#64748b;align-self:center;white-space:nowrap}
 .per-list{display:grid;gap:6px;max-height:55vh;overflow:auto}
 .per-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;cursor:pointer}.per-opt:has(input:checked){border-color:var(--brand);background:var(--soft)}
+/* Grading: the answer order line shows while you type in Quick entry, not before */
+.gq-card:not(:focus-within) #gq-prev{display:none}
 .per-ok{color:#1c6b3a;font-size:13px;font-weight:600}.per-warn{color:#9a3412;font-size:13px;font-weight:600}.per-warn-i{color:#9a3412}
 .per-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px}
 .per-grid{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}.per-grid th,.per-grid td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
@@ -16449,9 +16451,9 @@ function quickHTML(v, bk, items){
   const n = (a, one, many) => { const k = (a || []).length; return k > 1 ? `${k} ${many}` : one; };
   const short = it => it.type === 'numerical' ? (it.parts.some(p => p.kind && p.kind !== 'calc') ? it.parts.map(p => p.kind === 'choice' ? 'letter' : p.kind === 'short' ? 'points' : 'number').join('; ') : n(it.parts, 'number', 'numbers')) : it.type === 'fill-blank' ? n(it.blanks, 'word', 'words') : it.type === 'matching' ? n(it.left, 'letters', 'letters') : it.type === 'ranking' ? n(it.items, 'letters', 'letters') : it.type === 'label-diagram' ? n(it.labels, 'word', 'words')
     : ({'multiple-choice':'letter', 'true-false':'T/F', 'multi-select':'letters', 'label-diagram':'labels', 'short-answer':'points earned'})[it.type] || '';
-  return `<div class="card"><div class="card-h py-2"><span>Quick entry</span><span class="help">Type one student’s answers in order, then press Enter. <button class="linkbtn" data-act="g-howto">How to type answers</button></span></div><div class="card-b grid gap-2">
+  return `<div class="card gq-card"><div class="card-h py-2"><span>Quick entry</span><span class="help">Type one student’s answers in order, then press Enter. <button class="linkbtn" data-act="g-howto">How to type answers</button></span></div><div class="card-b grid gap-2">
     <div class="flex flex-wrap gap-2 items-center"><input class="inp" id="gq-st" list="gq-names" aria-label="Student: pick a name or type a new one" placeholder="Student’s name" autocomplete="off" style="width:220px" value="${sel < bk.students.length ? esc(bk.students[sel].name || 'Student ' + (sel + 1)) : ''}"><datalist id="gq-names">${bk.students.map((st, i) => `<option value="${esc(st.name || 'Student ' + (i + 1))}">${Object.values(st.resp).some(x => String(x).trim()) ? '✓ answers entered' : ''}</option>`).join('')}</datalist>
-    <input class="inp mono flex-1" id="gq-in" style="min-width:260px" aria-label="Answers, typed in a row" placeholder="e.g. ${esc(quickExample(items))}" autocomplete="off" spellcheck="false"></div>
+    <input class="inp mono flex-1" id="gq-in" style="min-width:260px" aria-label="Answers, typed in a row" placeholder="e.g. ${esc((x => x.length > 6 ? x.slice(0, 6).join(' ') + ' …' : x.join(' '))(quickExample(items).split(' ')))}" autocomplete="off" spellcheck="false"></div>
     <div class="help" id="gq-prev">Order: ${items.map(it => `${it.num}: ${short(it)}`).join(' · ')}.</div></div></div>`;
 }
 function wireQuick(v, bk, items){

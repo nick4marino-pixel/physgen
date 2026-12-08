@@ -126,6 +126,8 @@
 .per-note{font-size:12px;color:#64748b;align-self:center;white-space:nowrap}
 .per-list{display:grid;gap:6px;max-height:55vh;overflow:auto}
 .per-opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;cursor:pointer}.per-opt:has(input:checked){border-color:var(--brand);background:var(--soft)}
+/* Grading: the answer order line shows while you type in Quick entry, not before */
+.gq-card:not(:focus-within) #gq-prev{display:none}
 .per-ok{color:#1c6b3a;font-size:13px;font-weight:600}.per-warn{color:#9a3412;font-size:13px;font-weight:600}.per-warn-i{color:#9a3412}
 .per-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px}
 .per-grid{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}.per-grid th,.per-grid td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
