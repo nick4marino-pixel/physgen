@@ -222,10 +222,60 @@ function vlData(){
     for (let i = h; i < y.length - h; i++){ if (G[i - h] !== G[i] || G[i + h] !== G[i]) continue; const X = [], Y = []; for (let j = i - h; j <= i + h; j++) if (isFinite(y[j])){ X.push(t[j] - t[i]); Y.push(y[j]); } if (X.length < 2 * h + 1) continue; const F = vgFit(X, Y, 'quad'); if (F){ v[i] = F.c[1]; a[i] = 2 * F.c[0]; } } return [v, a]; };
   const h = VL.smooth || 0, m = vlU() === 'm';
   return VL.tracks.map(T => { const fr = Object.keys(T.pts).map(Number).sort((a, b) => a - b); G = []; vlRuns(fr).forEach((r, k) => r.forEach(() => G.push(k))); const t = fr.map(f => vlT(f - f0)), P = fr.map(f => vlWorld(T.pts[f])), x = P.map(p => p[0]), y = P.map(p => p[1]);
+    // split at bounces and hits too, so no velocity, acceleration or fit mixes the motion before one with the motion after it
+    const hits = vlHits(t, x, y, G); if (hits.length){ let k = 0; G = G.map((g, i) => { while (k < hits.length && hits[k].i < i) k++; return g * 100 + k; }); }
+    const pc = G.slice(), parts = vlParts(pc, hits, t);
     let vx, vy, ax, ay; if (h){ [vx, ax] = sg(t, x, h); [vy, ay] = sg(t, y, h); } else { vx = d1(t, x); vy = d1(t, y); ax = d1(t, vx); ay = d1(t, vy); }
     const speed = vx.map((v, i) => Math.hypot(v, vy[i])), M = m && T.m > 0 ? T.m : NaN, ke = speed.map(v => 0.5 * M * v * v), pe = y.map(q => M * 9.8 * q);
-    return {T, fr, t, x, y, vx, vy, ax, ay, speed, ke, pe, e:ke.map((k, i) => k + pe[i]), px:vx.map(v => M * v), py:vy.map(v => M * v)}; });
+    return {T, fr, t, x, y, vx, vy, ax, ay, speed, ke, pe, e:ke.map((k, i) => k + pe[i]), px:vx.map(v => M * v), py:vy.map(v => M * v), pc, hits, parts}; });
 }
+// bounces and hits: places where the velocity jumps from one value to another (a ball meeting the floor, a cart meeting a wall).
+// At each place, a curve through about 0.1 s of marks before it and one through the marks after it are compared with a single
+// curve through all of them. A real hit makes the two curves fit far better than one, and their velocities differ there by a lot.
+// A hand letting go changes the acceleration but not the velocity, so it is not split; one bad mark is found and left alone.
+// Returns [{i, t, up}]: split after point i; up: the jump was mostly up or down (a bounce).
+function vlHits(t, x, y, G){
+  const n = t.length; if (n < 10) return [];
+  const dts = []; for (let i = 1; i < n; i++) if (G[i] === G[i - 1] && t[i] > t[i - 1]) dts.push(t[i] - t[i - 1]); if (!dts.length) return []; dts.sort((a, b) => a - b);
+  const k = Math.max(5, Math.min(36, Math.round(0.12 / dts[Math.floor(dts.length / 2)])));
+  const fit = (a, b) => { const T = t.slice(a, b + 1), F = [x, y].map(P => vgFit(T, P.slice(a, b + 1), 'quad')); return F[0] && F[1] ? {F, ssr:F.reduce((s, f) => s + f.rmse * f.rmse * f.n, 0)} : null; };
+  const span = Math.max(Math.max(...x) - Math.min(...x), Math.max(...y) - Math.min(...y)) || 1, floor = (span * 2e-4) ** 2;
+  const sp = []; for (let i = 1; i < n; i++) if (G[i] === G[i - 1] && t[i] > t[i - 1]) sp.push(Math.hypot(x[i] - x[i - 1], y[i] - y[i - 1]) / (t[i] - t[i - 1])); sp.sort((a, b) => a - b);
+  const vTyp = sp[Math.floor(sp.length / 2)] || 0, C = [], cand = [];
+  // first pass: the two curves at every place, and how far the marks stray from them (their typical scatter is the noise)
+  for (let i = 3; i < n - 4; i++){
+    let a = i, b = i + 1; while (a > 0 && i - a + 1 < k && G[a - 1] === G[i]) a--; while (b < n - 1 && b - i < k && G[b + 1] === G[i + 1]) b++;
+    if (G[i] !== G[i + 1] || i - a + 1 < 4 || b - i < 4) continue;
+    const P = fit(a, i), Q = fit(i + 1, b); if (!P || !Q) continue; cand.push({i, a, b, P, Q, nz:(P.ssr + Q.ssr) / (2 * (b - a + 1 - 6))}); }
+  const nzs = cand.map(c => c.nz).sort((p, q) => p - q), noise = Math.max(floor, nzs[Math.floor(nzs.length / 2)] || 0);
+  for (const {i, a, b, P, Q} of cand){ const tb = (t[i] + t[i + 1]) / 2, d = f => 2 * f.c[0] * tb + f.c[1];
+    const dv = Math.hypot(d(Q.F[0]) - d(P.F[0]), d(Q.F[1]) - d(P.F[1])); if (!(dv > 0.35 * vTyp)) continue;
+    const J = fit(a, b); if (!J) continue; const m = b - a + 1;
+    // how much better two curves fit than one, against the scatter of the marks (an F-test); ordinary motion stays under about 10
+    const Fs = (J.ssr - P.ssr - Q.ssr) / 6 / noise; if (Fs < 20) continue;
+    // one bad mark: take out the point the single curve misses most; if one curve then fits fine, it was a bad mark, not a hit
+    let w = -1, wr = -1; for (let q = a; q <= b; q++){ const r = (x[q] - J.F[0].f(t[q])) ** 2 + (y[q] - J.F[1].f(t[q])) ** 2; if (r > wr){ wr = r; w = q; } }
+    const keep = []; for (let q = a; q <= b; q++) if (q !== w) keep.push(q); const T2 = keep.map(q => t[q]), J2 = [x, y].map(Pp => vgFit(T2, keep.map(q => Pp[q]), 'quad'));
+    if (J2[0] && J2[1] && J2.reduce((s, f) => s + f.rmse * f.rmse * f.n, 0) / Math.max(1, m - 1 - 6) < 6 * noise) continue;
+    C.push({i, dv, S:P.ssr + Q.ssr, up:Math.abs(d(Q.F[1]) - d(P.F[1])) >= Math.abs(d(Q.F[0]) - d(P.F[0]))}); }
+  // places near a hit look like hits too (their curves reach across it): in each run of them, keep the one where the two curves fit best
+  const out = []; let grp = []; const close = () => { if (grp.length) out.push(grp.reduce((p, q) => q.S < p.S ? q : p)); grp = []; };
+  C.forEach(c => { if (grp.length && c.i - grp[grp.length - 1].i >= 1.5 * k) close(); grp.push(c); }); close();
+  const res = out.map(c => { const ci = vlHitCut(t, x, y, G, c.i, c.i); return {i:ci, t:(t[ci] + t[ci + 1]) / 2, up:c.up}; }).filter((h, q, A) => !q || h.i !== A[q - 1].i);
+  return res.length * 8 > n ? [] : res; }
+// the exact place to split: the floor is often met between two frames, so the frame next to the jump can belong to either side.
+// Try each split near the jump and keep the one where a curve through the points before it and one through the points after
+// it fit best (a point on the wrong side would pull a fit, and the acceleration it gives, away from the truth).
+function vlHitCut(t, x, y, G, i, e){ const W = 8, n = t.length, run = G[i];
+  const ssr = (a, b) => { if (b - a + 1 < 4) return 0; let s = 0; for (const P of [x, y]){ const F = vgFit(t.slice(a, b + 1), P.slice(a, b + 1), 'quad'); if (!F) return Infinity; s += F.rmse * F.rmse * F.n; } return s; };
+  let best = i, bc = Infinity;
+  for (let k = Math.max(1, i - 1); k <= Math.min(n - 2, e + 1); k++){ if (G[k] !== run || G[k + 1] !== run) continue; let a = k; while (a > 0 && k - a + 1 < W && G[a - 1] === run) a--; let b = k + 1; while (b < n - 1 && b - k < W && G[b + 1] === run) b++;
+    const c = ssr(a, k) + ssr(k + 1, b); if (c < bc - 1e-12){ bc = c; best = k; } }
+  return best; }
+// a name for each piece of the data: "Before the bounce", "After the bounce", "After bounce 2", or "Part 2" after a gap in the marks
+function vlParts(pc, hits, t){ const ids = [...new Set(pc)], word = h => h.up ? 'bounce' : 'hit', one = hits.length === 1;
+  const o = {}; ids.forEach((id, k) => { const i0 = pc.indexOf(id), h = hits.filter(q => q.i < i0).length;
+    o[id] = !hits.length ? (ids.length > 1 ? `Part ${k + 1}` : '') : h === 0 ? `Before the ${word(hits[0])}` : one ? `After the ${word(hits[0])}` : `After ${word(hits[h - 1])} ${h}`; }); return o; }
 function vlUnit(kind){ const u = vlU(); return kind === 'J' ? 'J' : kind === 'mom' ? 'kg·m/s' : kind === 'pos' ? u : kind === 'vel' ? `${u}/s` : `${u}/s²`; }
 const VL_NEEDM = {ke:1, pe:1, e:1, px:1, py:1, ptot:1, ketot:1};
 
@@ -681,10 +731,10 @@ function vlPrint(body, title){ const f = document.createElement('iframe'); f.set
 function vlRes(){ if (!VL.open) return; vlKeep(); if (VL.tab === 'graph') vlGraphs(); else if (VL.tab === 'table') vlTable(); else if (VL.tab === 'qs') vlqPane(); else vlLensPane(); if (VL.tab === 'graph' && vlqDock()) vlqPane(); vlqTabs(); }
 function vlSeries(G, D){
   const u = vlU(), key = G.key, opt = {style:G.style, grid:G.grid, xr:G.xr, yr:G.yr, eq:G.eq, equal:key === 'path' && G.equal !== false}, nm = d => VL.tracks.length > 1 ? `Object ${d.T.name}` : '';
-  if (key === 'path') return {key, opt, fitAuto:'quad', xl:'x', xu:u, yl:'y', yu:u, series:D.filter(d => d.fr.length).map(d => ({xs:d.x, ys:d.y, fr:d.fr, color:d.T.color, name:nm(d)}))};
+  if (key === 'path') return {key, opt, fitAuto:'quad', cont:true, xl:'x', xu:u, yl:'y', yu:u, series:D.filter(d => d.fr.length).map(d => ({xs:d.x, ys:d.y, fr:d.fr, pc:d.pc, parts:d.parts, color:d.T.color, name:nm(d)}))};
   const [lab, kind] = VL_KEYS[key];
   if (key === 'ptot' || key === 'ketot') return vlTotals(G, D, opt, lab, kind);
-  return {key, opt, model:vlModelFn(key, D), fitAuto:/^(x|y)$/.test(key) ? 'quad' : 'lin', xl:'t', xu:'s', yl:lab, yu:vlUnit(kind), slopeName:VL_SLOPE[key], series:D.filter(d => d.fr.length).map(d => { const ok = d[key].map(isFinite), k = (a) => a.filter((_, i) => ok[i]); return {xs:k(d.t), ys:k(d[key]), fr:k(d.fr), color:d.T.color, name:nm(d)}; }).filter(S => S.xs.length || !VL_NEEDM[key])};
+  return {key, opt, model:vlModelFn(key, D), fitAuto:/^(x|y)$/.test(key) ? 'quad' : 'lin', xl:'t', xu:'s', yl:lab, yu:vlUnit(kind), slopeName:VL_SLOPE[key], cont:/^(x|y)$/.test(key), series:D.filter(d => d.fr.length).map(d => { const ok = d[key].map(isFinite), k = (a) => a.filter((_, i) => ok[i]); return {xs:k(d.t), ys:k(d[key]), fr:k(d.fr), pc:k(d.pc), parts:d.parts, hits:d.hits.map(h => h.t), hitW:d.hits.map(h => h.up ? 'bounce' : 'hit'), color:d.T.color, name:nm(d)}; }).filter(S => S.xs.length || !VL_NEEDM[key])};
 }
 const vlGName = G => G.key === 'path' ? 'y against x (the path)' : `${VL_HTMLK[G.key]} against t`;
 const vlGTitle = G => G.title ? esc(G.title) : vlGName(G);
@@ -703,6 +753,12 @@ function vlTotals(G, D, opt, lab, kind){
 }
 // the model the student types for one direction: start position x₀, start velocity v₀ and a steady acceleration a, timed from the
 // object's first mark. It gives x = x₀ + v₀t + ½at² on the position graph, v = v₀ + at on the velocity graph and a on the acceleration graph.
+// the graph tools: key, name, tooltip, and the question each one answers (shown under the tools)
+const VL_TOOLS = [['examine', 'Examine', 'Read one dot', 'Where was it, and when? Point at a dot to read it and see that moment in the video.'],
+  ['slope', 'Slope', 'How steep the graph is at one moment', 'How fast is it changing right now? Slope of position = velocity; slope of velocity = acceleration.'],
+  ['area', 'Area', 'The area under the graph over a stretch', 'How much did it change over a stretch? Drag across a graph. Area under velocity = how far it moved.'],
+  ['fit', 'Fit', 'A line or curve through the dots', 'One number for a steady velocity or acceleration.'],
+  ['model', 'Model', 'Predict the motion and compare', 'Can you predict it? Type a start and an acceleration, then match the dots.']];
 const VL_MAX = {x:['x', 0], vx:['x', 1], ax:['x', 2], y:['y', 0], vy:['y', 1], ay:['y', 2]};
 function vlModelStart(ax, D){ const d = D[Math.min(VL.cur, D.length - 1)]; if (!d || !d.fr.length) return {p0:0, v0:0, a:0, t0:0};
   // start velocity: the slope at the first mark of a curve through the first few marks (a line if there are only a few)
@@ -722,11 +778,13 @@ function vlPickKeys(D){ if (VL.gUser) return; const d = (D[VL.cur] && D[VL.cur].
 function vlGraphs(){
   const bar = vlQ('#vl-gbar'), box = vlQ('#vl-graphs'); if (!bar) return; const D = vlData(), n = vlCount(), G0 = VL.graphs[0];
   const tool = G0 ? G0.tool : 'examine', fitT = G0 ? G0.fitType : 'auto'; vlPickKeys(D);
-  bar.innerHTML = `<div class="vl-seg" role="group" aria-label="Graph tool">${[['examine', 'Examine', 'Tap a point to read its values'], ['slope', 'Slope', 'Tangent line and slope at a point'], ['area', 'Area', 'Drag across a range for the area under the curve'], ['fit', 'Fit', 'Fit a line or curve to all points, or drag a range'], ['model', 'Model', 'Type a starting position, velocity and acceleration and see if the motion matches']].map(([k, l, t]) => `<button type="button" data-vl="tool" data-k="${k}" aria-pressed="${tool === k}" title="${t}">${l}</button>`).join('')}</div>
+  bar.innerHTML = `<div class="vl-seg" role="group" aria-label="Graph tool">${VL_TOOLS.map(([k, l, t]) => `<button type="button" data-vl="tool" data-k="${k}" aria-pressed="${tool === k}" title="${t}">${l}</button>`).join('')}</div>
     <span class="vl-sp"></span><span class="vl-sm vl-hide-s">Graphs</span><div class="vl-seg vl-gnum" role="group" aria-label="How many graphs">${[1, 2, 3, 4].map(k => `<button type="button" data-vl="gn" data-k="${k}" aria-pressed="${VL.gn === k}" title="Show ${k} graph${k > 1 ? 's' : ''}" aria-label="${k} graph${k > 1 ? 's' : ''}">${k}</button>`).join('')}</div>
     <button type="button" class="vl-b vl-ic" data-vl="gopts" aria-label="Graph options" title="Graph options: smoothing, linked time axes, object colors and masses">⚙</button>`;
   bar.hidden = n < 2; // the tools wait until there is something to use them on
-  const fb = vlQ('#vl-fbar'); fb.hidden = n < 2 || (tool !== 'fit' && tool !== 'model'); fb.innerHTML = tool === 'model' ? vlModelBar(D) : tool === 'fit' ? `<span class="vl-sm">Fit a</span><div class="vl-seg" role="group" aria-label="Fit type">${[['auto', 'Best for each graph', 'A curve (quadratic) for position, a line for velocity and the rest'], ['lin', 'Line', ''], ['quad', 'Quadratic', ''], ['prop', 'Line through 0', '']].map(([k, l, t]) => `<button type="button" data-vl="fitt" data-k="${k}" aria-pressed="${fitT === k}"${t ? ` title="${t}"` : ''}>${l}</button>`).join('')}</div><span class="vl-sm">to every point, or drag across a graph to fit just a part.</span>` : '';
+  // under the tools: the question the picked tool answers, so a student knows which one to reach for
+  const fb = vlQ('#vl-fbar'), tq = VL_TOOLS.find(q => q[0] === tool) || VL_TOOLS[0], ask = `<span class="vl-tq"><b>${tq[1]}:</b> ${tq[3]}</span>`; fb.hidden = n < 2;
+  fb.innerHTML = tool === 'model' ? ask + vlModelBar(D) : tool === 'fit' ? `${ask}<div class="vl-seg" role="group" aria-label="Fit type">${[['auto', 'Best fit', 'A curve (quadratic) for position, a line for velocity and the rest'], ['lin', 'Line', 'A straight line'], ['quad', 'Curve', 'A quadratic curve, y = At² + Bt + C'], ['prop', 'Line through 0', 'A straight line through the origin']].map(([k, l, t]) => `<button type="button" data-vl="fitt" data-k="${k}" aria-pressed="${fitT === k}" title="${t}">${l}</button>`).join('')}</div><span class="vl-sm">Drag across a graph to fit part of it.</span>` : ask;
   // keep one VLGraph per slot so zoom and picks survive updates
   while (VL.graphs.length > VL.gn){ const g = VL.graphs.pop(); g.destroy(); g.slot.remove(); }
   while (VL.graphs.length < VL.gn){ const i = VL.graphs.length, slot = document.createElement('div'); slot.className = 'vl-gslot';
@@ -761,13 +819,22 @@ function vlGraphHover(g, h){ if (!VL.v || !VL.n || VL.busy || VL.auto || !VL.v.p
 // means for the motion, and one number. Worked out from straight-line and curve fits; no AI.
 function vlDescribe(key, S){
   const A = S.series && S.series[Math.min(VL.cur, S.series.length - 1)]; if (!A || S.xl !== 't') return '';
-  const ix = A.xs.map((x, i) => i).filter(i => isFinite(A.ys[i])); if (ix.length < 4) return '';
-  const t = ix.map(i => A.xs[i]), y = ix.map(i => A.ys[i]), u = S.yu, m = u === 'm' || u === 'm/s' || u === 'm/s²', n2 = v => vgSig(v, 2);
+  let ix = A.xs.map((x, i) => i).filter(i => isFinite(A.ys[i])); if (ix.length < 4) return '';
+  const u = S.yu, m = u === 'm' || u === 'm/s' || u === 'm/s²', n2 = v => vgSig(v, 2);
   const kind = /^(x|y)$/.test(key) ? 'pos' : /^(vx|vy)$/.test(key) ? 'vel' : /^(ax|ay)$/.test(key) ? 'acc' : key === 'speed' ? 'spd' : ''; if (!kind) return '';
+  // bounces split the data: say where, then describe the longest piece on its own (one curve can't describe a bounce)
+  let pre = ''; const H = A.hits || [];
+  if (H.length && A.pc){ const w = (A.hitW && A.hitW[0]) || 'bounce', cnt = {}; ix.forEach(i => { cnt[A.pc[i]] = (cnt[A.pc[i]] || 0) + 1; }); const big = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+    pre = `${H.length === 1 ? `It ${w === 'bounce' ? 'bounces' : 'hits something'} at t = ${n2(H[0])} s` : `${H.length} ${w}s, at t = ${H.map(n2).join(', ')} s`}. `;
+    if (kind !== 'acc'){ const k2 = ix.filter(i => A.pc[i] === big); if (k2.length >= 4){ ix = k2; const nm = A.parts && A.parts[big]; if (nm) pre += `${nm}: `; } } }
+  const t = ix.map(i => A.xs[i]), y = ix.map(i => A.ys[i]);
+  const said = vlDescribe1(kind, key, t, y, u, m, n2); return pre ? pre + said.charAt(0).toLowerCase() + said.slice(1) : said; }
+function vlDescribe1(kind, key, t, y, u, m, n2){
   const ax = key.slice(-1), pos = ax === 'x' ? 'right' : 'up', neg = ax === 'x' ? 'left' : 'down', way = ax === 'x' ? 'sideways' : 'up or down';
   const lo = Math.min(...y), hi = Math.max(...y), rng = hi - lo, mean = y.reduce((a, b) => a + b, 0) / y.length, T = t[t.length - 1] - t[0] || 1;
   const L = vgFit(t, y, 'lin'), Q = vgFit(t, y, 'quad'), still = kind === 'pos' ? rng < (m ? 0.02 : 6) : rng < (m ? 0.15 : 40) && Math.abs(mean) < (m ? 0.15 : 40);
-  if (kind === 'acc') return `Around ${n2(mean)} ${u}${Math.abs(mean) > 0.5 ? `: it keeps speeding up toward the ${mean > 0 ? pos : neg}` : ': hardly any acceleration'}. The dots jump because small marking errors grow here; look at the middle of them.`;
+  const dw = v => ax === 'x' ? (v > 0 ? 'to the right' : 'to the left') : (v > 0 ? 'upward' : 'downward');
+  if (kind === 'acc') return `Around ${n2(mean)} ${u}${Math.abs(mean) > (m ? 0.5 : 100) ? `: it accelerates ${dw(mean)}${ax === 'y' && m && Math.abs(mean + 9.8) < 1.5 ? ', close to free fall (−9.8 m/s²)' : ''}` : ': hardly any acceleration'}. The dots jump because small marking errors grow here; look at the middle of them.`;
   if (still) return `Flat near ${n2(mean)} ${u}: it hardly moves ${way}.`;
   const curved = Q && L && Q.r2 - L.r2 > 0.02 && L.r2 < 0.985;
   if (kind === 'pos'){
@@ -975,7 +1042,7 @@ const VL_CSS = `
 .vl-fph{margin:10px 0 4px!important;font-weight:600}
 .vl-seekw{flex:1;min-width:120px;position:relative;display:flex;align-items:center}
 .vl-seekw #vl-seek{flex:1;min-width:0}
-.vl-ticks{position:absolute;left:10px;right:10px;bottom:1px;height:6px;pointer-events:none}
+.vl-ticks{position:absolute;left:10px;right:10px;width:calc(100% - 20px);bottom:1px;height:6px;pointer-events:none}
 .vl-edit{display:inline-flex;gap:4px;align-items:center}
 .vl-edit:empty{display:none}
 .vl-stage.vl-grab{cursor:grab}
@@ -1038,7 +1105,7 @@ html.dk #vl .vl-coach.vl-cwarn{background:#3a2410;color:#ffd8a8;border-color:#7a
 #vl-seek::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid var(--brand,#1f4fd8);cursor:grab}#vl-seek:active::-webkit-slider-thumb{cursor:grabbing;transform:scale(1.1)}
 .vl-sm{font-size:12.5px;color:var(--muted,#5b6474)}.vl-num{font-variant-numeric:tabular-nums;font-size:13px;min-width:3.5em;text-align:center;white-space:nowrap}
 .vl-gbar[hidden]{display:none}@media (hover:hover){.vl-gslot:not(:hover):not(:focus-within) .vl-gh .vl-q{display:none}}
-.vl-fbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0 10px 8px}.vl-fbar[hidden]{display:none}
+.vl-fbar{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:0 10px 8px}.vl-fbar[hidden]{display:none}.vl-tq{font-size:13px;color:var(--muted,#5b6474);line-height:1.35}.vl-tq b{color:var(--ink,#10131a);font-weight:650}.vl-fbar .vl-mod{flex-basis:100%}
 .vl-mod{display:grid;gap:6px;width:100%}.vl-mrow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}.vl-mx{color:#d6336c;min-width:64px}.vl-mf{display:inline-flex;align-items:center;gap:4px;font-size:14px}.vl-mf .vl-n{width:78px}.vl-mf span{color:var(--muted,#5b6474);font-size:13px}
 .vl-dlg.vl-dlg-w{width:min(640px,calc(100vw - 24px));max-height:calc(100% - 24px);overflow:auto}.vl-strobe{display:block;max-width:100%;max-height:60vh;margin:0 auto;border-radius:8px}
 .vl-inc{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.vl-cer{display:grid;gap:8px}.vl-cer[hidden]{display:none}.vl-ta{resize:vertical;min-height:44px;font:inherit;width:100%;box-sizing:border-box}.vl-fl .vl-sm{font-weight:400}
@@ -1060,7 +1127,8 @@ html.dk #vl .vl-coach.vl-cwarn{background:#3a2410;color:#ffd8a8;border-color:#7a
 .vg-read{min-height:0;font-size:13px;padding:4px 4px 0;font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.vg-r1{font-weight:650;font-size:14px}.vg-r2{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
 .vl-graphs[data-n="3"] .vg-co,.vl-graphs[data-n="4"] .vg-co{display:none}.vl-graphs[data-focus] .vg-co{display:inline-flex}.vl-graphs[data-n="3"] .vg-about,.vl-graphs[data-n="4"] .vg-about{display:none}.vl-graphs[data-focus] .vg-about{display:inline}
 .vg-chip{display:inline-flex;align-items:center;padding:1px 8px;border:1px solid var(--line,#dde2ea);border-radius:999px;font-size:12.5px;white-space:nowrap}.vg-key{background:var(--soft,#eef3ff);border-color:transparent;font-weight:650}
-.vg-about{font-size:13px;line-height:1.35;color:var(--ink,#10131a)}.vg-sm{color:var(--muted,#5b6474);font-size:12px}.vg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+.vg-about{font-size:13px;line-height:1.35;color:var(--ink,#10131a)}.vg-det{font-size:12.5px}.vg-det>summary{cursor:pointer;color:var(--muted,#5b6474);font-size:12.5px;padding:1px 8px;border:1px solid var(--line,#dde2ea);border-radius:999px;list-style:none;display:inline-block}.vg-det>summary::-webkit-details-marker{display:none}.vg-det>summary::after{content:' ▾'}.vg-det[open]>summary::after{content:' ▴'}.vg-det[open]{flex-basis:100%}.vg-det>.vg-r2{margin-top:4px}.vg-det p{margin:4px 0 0}.vg-pn{font-size:12.5px;margin-right:2px}.vg-warn{color:#b54708;font-size:12.5px;font-weight:600}
+.vg-sm{color:var(--muted,#5b6474);font-size:12px}.vg-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
 .vl-gnum button{padding:6px 0;min-width:30px;font-variant-numeric:tabular-nums}.vl-gi{display:grid;width:16px;height:14px;gap:2px}.vl-gi i{background:currentColor;opacity:.55;border-radius:2px}.vl-gi1 i:nth-child(n+2),.vl-gi2 i:nth-child(n+3),.vl-gi3 i:nth-child(n+4){display:none}
 .vl-gi2{grid-template-rows:1fr 1fr}.vl-gi3{grid-template-rows:1fr 1fr 1fr;gap:1.5px}.vl-gi4{grid-template:1fr 1fr/1fr 1fr}[aria-pressed="true"]>.vl-gi i{opacity:1}
 .vl-gset{display:grid;gap:10px;padding:8px;width:min(360px,calc(100vw - 32px))}.vl-gsh{display:flex;align-items:center}.vl-gsr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.vl-gsl{font-size:12.5px;color:var(--muted,#5b6474);min-width:84px}

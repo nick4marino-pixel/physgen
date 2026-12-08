@@ -47,6 +47,7 @@ class VLGraph {
     this.o = o; this.host = host; this.tool = 'examine'; this.fitType = 'auto'; this.sel = null; this.pick = null; this.view = null; this.autoView = true; this.cursorX = null; this.active = 0; this.big = false;
     host.classList.add('vg'); host.innerHTML = '<div class="vg-plot"><canvas tabindex="0" role="img"></canvas></div><div class="vg-read" aria-live="polite"></div>';
     this.cv = host.querySelector('canvas'); this.rd = host.querySelector('.vg-read'); this.ptr = new Map();
+    this.rd.addEventListener('toggle', e => { if (e.target.matches('details')) this.detOpen = e.target.open; }, true);
     this.ro = new ResizeObserver(() => this.draw()); this.ro.observe(host.querySelector('.vg-plot'));
     const cv = this.cv;
     cv.addEventListener('pointerdown', e => this.down(e)); cv.addEventListener('pointermove', e => this.move(e)); cv.addEventListener('pointerup', e => this.up(e)); cv.addEventListener('pointercancel', e => this.up(e));
@@ -131,22 +132,28 @@ class VLGraph {
     segs.forEach(g => { c.font = g.sub ? fsub : f0; c.fillText(g.t, X, y + (g.sub ? z * 0.3 : 0)); X += g.w; }); c.font = f0; c.textAlign = ta; return w; }
   rr(c, x, y, w, h, r){ c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); }
   // a label card in the plot corner with the fewest points under it (the fit equation, the slope, the area)
-  card(c, C, lines, fs){
-    const L = this.lay, pad = 8, lh = fs + 7; c.textBaseline = 'middle';
-    const ws = lines.map((t, k) => { c.font = this.font(k ? 500 : 650, k ? fs - 1 : fs); return this.tx(c, t, 0, 0, 'left', true); }), w = Math.max(...ws) + pad * 2, h = lines.length * lh + pad;
-    if (w > L.r - L.l - 8) return;
-    const spots = [[L.l + 8, L.t + 6], [L.r - w - 8, L.t + 6], [L.l + 8, L.b - h - 6], [L.r - w - 8, L.b - h - 6]];
-    const under = ([x, y]) => { let n = 0; (this.s ? this.s.series : []).forEach(S => S.xs.forEach((xx, i) => { const X = this.sx(xx), Y = this.sy(S.ys[i]); if (X > x - 6 && X < x + w + 6 && Y > y - 6 && Y < y + h + 6) n++; })); return n; };
+  // nb: how many lines (from the top) are the result, in bold; the rest are notes. Returns false when it doesn't fit.
+  card(c, C, lines, fs, nb = 1){
+    const L = this.lay, pad = 8, lh = fs + 7, bold = k => k < nb; c.textBaseline = 'middle';
+    const ws = lines.map((t, k) => { c.font = this.font(bold(k) ? 650 : 500, bold(k) ? fs : fs - 1); return this.tx(c, t, 0, 0, 'left', true); }), w = Math.max(...ws) + pad * 2, h = lines.length * lh + pad;
+    if (w > L.r - L.l - 8 || h > (L.b - L.t) * 0.6) return false;
+    const mid = (L.l + L.r - w) / 2, spots = [[L.l + 8, L.t + 6], [L.r - w - 8, L.t + 6], [mid, L.t + 6], [L.l + 8, L.b - h - 6], [L.r - w - 8, L.b - h - 6], [mid, L.b - h - 6]];
+    // count the dots and the fit line under each spot, and take the clearest (ties go to the earlier spot)
+    const under = ([x, y]) => { let n = 0; const inn = (X, Y) => X > x - 6 && X < x + w + 6 && Y > y - 6 && Y < y + h + 6; (this.s ? this.s.series : []).forEach(S => S.xs.forEach((xx, i) => { if (inn(this.sx(xx), this.sy(S.ys[i]))) n++; })); (this.fitPts || []).forEach(p => { if (inn(p[0], p[1])) n += 0.5; }); (this.avoid || []).forEach(p => { if (inn(p[0], p[1])) n += 3; });
+      // keep off the hovered point and the space its value card needs beside it
+      const q = this.hov || this.pick, sq = q && this.s && this.s.series[q.s]; if (sq && this.tool !== 'slope'){ const X = this.sx(sq.xs[q.i]), Y = this.sy(sq.ys[q.i]), tw = fs * 11, th = fs * 4.5; if (x < X + tw && x + w > X - tw && y < Y + th && y + h > Y - th) n += 40; } return n; };
     let best = spots[0], bn = under(best); spots.slice(1).forEach(s => { const n = under(s); if (n < bn){ best = s; bn = n; } });
-    const [x, y] = best; c.save(); c.shadowColor = 'rgba(15,23,42,.12)'; c.shadowBlur = 10; c.shadowOffsetY = 2; c.fillStyle = C.bg; this.rr(c, x, y, w, h, 8); c.fill(); c.restore();
+    if (bn > 2) return false; // nowhere clear of the data: the results go under the graph instead
+    const [x, y] = best; this.cardBox = {x, y, w, h}; c.save(); c.shadowColor = 'rgba(15,23,42,.12)'; c.shadowBlur = 10; c.shadowOffsetY = 2; c.fillStyle = C.bg; this.rr(c, x, y, w, h, 8); c.fill(); c.restore();
     c.strokeStyle = C.line; c.lineWidth = 1; this.rr(c, x + 0.5, y + 0.5, w - 1, h - 1, 8); c.stroke();
-    lines.forEach((t, k) => { c.font = this.font(k ? 500 : 650, k ? fs - 1 : fs); c.fillStyle = k ? C.mut : C.ink; this.tx(c, t, x + pad, y + pad / 2 + lh * k + lh / 2, 'left'); });
+    lines.forEach((t, k) => { c.font = this.font(bold(k) ? 650 : 500, bold(k) ? fs : fs - 1); c.fillStyle = bold(k) ? C.ink : C.mut; this.tx(c, t, x + pad, y + pad / 2 + lh * k + lh / 2, 'left'); });
+    return true;
   }
   draw(){
     const cv = this.cv, box = cv.parentElement, W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
     const dpr = this.dpr || window.devicePixelRatio || 1; if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)){ cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    const C = this.colors(), fs = this.big ? 14 : 12, S = this.s, O = (S && S.opt) || {}, F = w => this.font(w, fs); c.font = F(400);
+    const C = this.colors(), fs = this.big ? 14 : 12, S = this.s, O = (S && S.opt) || {}, F = w => this.font(w, fs); c.font = F(400); this.cardBox = null; this.fitPts = null; this.avoid = [];
     if (!S || !this.view){ this.rd.textContent = ''; return; }
     if (this.emptyMsg){ c.fillStyle = C.mut; c.textAlign = 'center'; c.textBaseline = 'middle'; const ln = []; let cur = ''; this.emptyMsg.split(' ').forEach(w => { const t = cur ? cur + ' ' + w : w; if (c.measureText(t).width > W - 32 && cur){ ln.push(cur); cur = w; } else cur = t; }); ln.push(cur); ln.forEach((t, k) => c.fillText(t, W / 2, H / 2 + (k - (ln.length - 1) / 2) * (fs + 6))); this.rd.textContent = ''; this.lay = null; return; }
     if (!(this.view.x1 > this.view.x0) || !(this.view.y1 > this.view.y0)) this.view = this.dataBox();
@@ -195,6 +202,11 @@ class VLGraph {
         info = `<div class="vg-r1">Area = ${vgSig(r.area)} ${u}</div><div class="vg-r2"><span class="vg-chip">${vgH(S.xl)} from ${vgSig(r.a)} to ${vgSig(r.b)} ${S.xu}</span><span class="vg-chip">${A.xs.filter(x => x >= r.a && x <= r.b).length} points</span><span class="vg-sm vg-co">Below the axis counts as negative.</span></div>`; } }
     // the video's current time
     if (this.cursorX != null && S.xl === 't'){ const x = Math.round(this.sx(this.cursorX)) + 0.5; c.strokeStyle = C.acc; c.globalAlpha = 0.55; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, L.t); c.lineTo(x, L.b); c.stroke(); c.globalAlpha = 1; }
+    // where the data was split at a bounce or hit: a dotted line, named at the top
+    const hitL = [];
+    if (A && A.hits && A.hits.length && S.xl === 't'){
+      A.hits.forEach((t, k) => { const x = Math.round(this.sx(t)) + 0.5; if (x < L.l || x > L.r) return; c.strokeStyle = C.mut; c.globalAlpha = 0.6; c.lineWidth = 1; c.setLineDash([2, 3]); c.beginPath(); c.moveTo(x, L.t); c.lineTo(x, L.b); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; hitL.push([(A.hitW && A.hitW[k]) || 'bounce', x + 4]); this.avoid.push([x + 4, L.t + 6], [x + 30, L.t + 6]); });
+      c.font = F(400); }
     // hover guide (time graphs)
     if (this.hov && S.series[this.hov.s] && this.tool !== 'slope'){ const s = S.series[this.hov.s], X = Math.round(this.sx(s.xs[this.hov.i])) + 0.5, Yp = Math.round(this.sy(s.ys[this.hov.i])) + 0.5; c.strokeStyle = C.mut; c.globalAlpha = 0.45; c.lineWidth = 1; c.setLineDash([3, 3]); c.beginPath(); c.moveTo(X, L.t); c.lineTo(X, L.b); c.moveTo(L.l, Yp); c.lineTo(L.r, Yp); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; }
     // data: lines, then dots with a ring of the background so they stay apart
@@ -202,13 +214,22 @@ class VLGraph {
     S.series.forEach(s => {
       // the line breaks where points were skipped (more than 3.5 times the usual spacing), so it never joins a stray point to the rest
       const gx = S.xl === 't' && s.xs.length > 2 ? (() => { const d = s.xs.slice(1).map((x, i) => x - s.xs[i]).sort((a, b) => a - b); return d[Math.floor(d.length / 2)] * 3.5; })() : Infinity;
-      if (style !== 'dots'){ c.strokeStyle = s.color; c.globalAlpha = style === 'both' ? 0.55 : 1; c.lineWidth = style === 'both' ? 1.5 : 2.25; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); let on = false; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y) || (i && x - s.xs[i - 1] > gx)){ on = false; } if (!isFinite(y)) return; const X = this.sx(x), Yp = this.sy(y); on ? c.lineTo(X, Yp) : c.moveTo(X, Yp); on = true; }); c.stroke(); c.globalAlpha = 1; }
+      if (style !== 'dots'){ c.strokeStyle = s.color; c.globalAlpha = style === 'both' ? 0.55 : 1; c.lineWidth = style === 'both' ? 1.5 : 2.25; c.lineJoin = 'round'; c.lineCap = 'round'; c.beginPath(); let on = false; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y) || (i && (x - s.xs[i - 1] > gx || (s.pc && !S.cont && s.pc[i] !== s.pc[i - 1])))){ on = false; } if (!isFinite(y)) return; const X = this.sx(x), Yp = this.sy(y); on ? c.lineTo(X, Yp) : c.moveTo(X, Yp); on = true; }); c.stroke(); c.globalAlpha = 1; }
       if (style !== 'line'){ c.lineWidth = 1.5; c.strokeStyle = C.bg; c.fillStyle = s.color; s.xs.forEach((x, i) => { const y = s.ys[i]; if (!isFinite(y)) return; c.beginPath(); c.arc(this.sx(x), this.sy(y), r, 0, 7); c.fill(); c.stroke(); }); } });
     // fit
-    if (this.tool === 'fit' && A){ const ix = A.xs.map((x, i) => i).filter(i => isFinite(A.ys[i]) && (!this.sel || (A.xs[i] >= this.sel.a && A.xs[i] <= this.sel.b)));
-      const ft = this.fitType === 'auto' ? S.fitAuto || 'lin' : this.fitType, Fi = vgFit(ix.map(i => A.xs[i]), ix.map(i => A.ys[i]), ft); this.lastFit = Fi;
-      if (Fi){ const xs = ix.map(i => A.xs[i]), a = this.sel ? this.sel.a : Math.min(...xs), b = this.sel ? this.sel.b : Math.max(...xs); c.strokeStyle = C.ink; c.globalAlpha = 0.85; c.lineWidth = 2; c.setLineDash([7, 5]); c.beginPath(); for (let k = 0; k <= 120; k++){ const x = a + (b - a) * k / 120, X = this.sx(x), Yp = this.sy(Fi.f(x)); k ? c.lineTo(X, Yp) : c.moveTo(X, Yp); } c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
-        const T = this.fitText(Fi, S); info = T.html; card = T.card; } else info = `<div class="vg-r2"><span class="vg-sm">Pick at least ${ft === 'quad' ? 3 : 2} points for a fit.</span></div>`; }
+    // the bounce names go over the dots, with a ring of background so they stay readable
+    if (hitL.length){ c.font = this.font(500, fs - 2); c.textAlign = 'left'; c.textBaseline = 'top'; c.lineJoin = 'round'; hitL.forEach(([lb, x]) => { c.strokeStyle = C.bg; c.lineWidth = 3; c.strokeText(lb, x, L.t + 2); c.fillStyle = C.mut; c.fillText(lb, x, L.t + 2); }); c.font = F(400); }
+    // fit: to the range the student dragged across, or else to each piece of the data on its own (a bounce splits the data)
+    let nb = 1;
+    if (this.tool === 'fit' && A){ const ft = this.fitType === 'auto' ? S.fitAuto || 'lin' : this.fitType, need = (ft === 'quad' ? 3 : ft === 'lin' ? 2 : 1) + (this.sel ? 0 : 1);
+      const ok = A.xs.map((x, i) => i).filter(i => isFinite(A.ys[i]) && (!this.sel || (A.xs[i] >= this.sel.a && A.xs[i] <= this.sel.b))), groups = [];
+      if (this.sel || !A.pc) groups.push({ix:ok, name:''}); else { const m = new Map(); ok.forEach(i => { const k = A.pc[i]; if (!m.has(k)) m.set(k, []); m.get(k).push(i); }); m.forEach((ix, k) => groups.push({ix, name:(A.parts && A.parts[k]) || ''})); }
+      if (groups.length === 1) groups[0].name = '';
+      const fits = groups.filter(q => q.ix.length >= need).map(q => Object.assign(q, {F:vgFit(q.ix.map(i => A.xs[i]), q.ix.map(i => A.ys[i]), ft)})).filter(q => q.F);
+      this.lastFit = fits.length ? fits.reduce((a, q) => q.ix.length > a.ix.length ? q : a).F : null; this.fitPts = [];
+      fits.forEach(q => { const xs = q.ix.map(i => A.xs[i]), a = this.sel ? this.sel.a : Math.min(...xs), b = this.sel ? this.sel.b : Math.max(...xs); c.strokeStyle = C.ink; c.globalAlpha = 0.85; c.lineWidth = 2; c.setLineDash([7, 5]); c.beginPath();
+        for (let k = 0; k <= 120; k++){ const x = a + (b - a) * k / 120, X = this.sx(x), Yp = this.sy(q.F.f(x)); k ? c.lineTo(X, Yp) : c.moveTo(X, Yp); if (k % 6 === 0) this.fitPts.push([X, Yp]); } c.stroke(); c.setLineDash([]); c.globalAlpha = 1; });
+      if (fits.length){ const T = this.fitText(fits, S, A); info = T.html; card = T.card; nb = T.nb; } else info = `<div class="vg-r2"><span class="vg-sm">Pick at least ${need} points for a fit.</span></div>`; }
     // a model the student typed (x = x₀ + v₀t + ½at², and the v and a that go with it), drawn from the object's first mark on
     if (this.tool === 'model' && S.model && A){ const M = S.model, t0 = M.t0(), a = Math.max(t0, V.x0), b = V.x1;
       if (b > a){ c.strokeStyle = '#d6336c'; c.lineWidth = 2.5; c.beginPath(); let on = false; for (let k = 0; k <= 160; k++){ const x = a + (b - a) * k / 160, y = M.f(x); if (!isFinite(y)){ on = false; continue; } const X = this.sx(x), Yp = this.sy(y); on ? c.lineTo(X, Yp) : c.moveTo(X, Yp); on = true; } c.stroke(); }
@@ -225,14 +246,19 @@ class VLGraph {
     [this.pick, this.hov].forEach(p => { if (!p || !S.series[p.s]) return; const s = S.series[p.s], X = this.sx(s.xs[p.i]), Yp = this.sy(s.ys[p.i]); c.fillStyle = C.bg; c.beginPath(); c.arc(X, Yp, r + 4, 0, 7); c.fill(); c.strokeStyle = s.color; c.lineWidth = 2.5; c.beginPath(); c.arc(X, Yp, r + 3, 0, 7); c.stroke(); c.fillStyle = s.color; c.beginPath(); c.arc(X, Yp, r - 0.5, 0, 7); c.fill(); });
     c.restore();
     // results go on the graph when there is room for them (and so into its picture); the line under the graph then skips the repeat
-    const onG = card && card.length && O.eq !== false && L.r - L.l >= 340 && L.b - L.t >= 160; if (onG){ this.card(c, C, card, fs); info = info.replace(/<div class="vg-r1">[\s\S]*?<\/div>/, ''); }
+    const onG = card && card.length && O.eq !== false && L.r - L.l >= 340 && L.b - L.t >= 160 && this.card(c, C, card, fs, nb); if (onG) info = info.replace(/<div class="vg-r1">[\s\S]*?<\/div>/g, '');
     // the value card beside the hovered (or picked) point
     const Q = this.hov || this.pick;
     if (Q && S.series[Q.s] && this.tool !== 'slope'){ const s = S.series[Q.s], x = s.xs[Q.i], y = s.ys[Q.i], X = this.sx(x), Yp = this.sy(y);
-      if (X >= L.l && X <= L.r && Yp >= L.t && Yp <= L.b){ const rows = [[S.xl, `${vgSig(x)} ${S.xu}`], [S.yl, `${vgSig(y)} ${S.yu}`]]; c.textBaseline = 'middle';
+      // a value far smaller than the axis steps is just 0 (no "5.3 × 10⁻⁴ m" for a ball at the origin)
+      const hv = (v, d) => Math.abs(v) < Math.pow(10, -d - 2) ? '0' : vgSig(v);
+      if (X >= L.l && X <= L.r && Yp >= L.t && Yp <= L.b){ const rows = [[S.xl, `${hv(x, xd)} ${S.xu}`], [S.yl, `${hv(y, Y.d)} ${S.yu}`]]; c.textBaseline = 'middle';
         c.font = F(500); const lw = Math.max(...rows.map(q => this.tx(c, q[0], 0, 0, 'left', true))); c.font = F(650); const vw = Math.max(...rows.map(q => c.measureText(q[1]).width));
         const head = s.name || '', hw = head ? (c.font = F(600), c.measureText(head).width + 16) : 0, w = Math.max(lw + vw + 30, hw + 16), lh = fs + 7, h = (rows.length + (head ? 1 : 0)) * lh + 10;
-        let bx = X + 14, by = Yp - h - 10; if (bx + w > W - 4) bx = X - w - 14; if (by < 4) by = Yp + 14; if (by + h > H - 4) by = H - h - 4;
+        // beside the point: above right, above left, below right or below left, whichever stays on the graph and off the result card
+        const K = this.cardBox, hit = (x0, y0) => K && x0 < K.x + K.w + 4 && x0 + w > K.x - 4 && y0 < K.y + K.h + 4 && y0 + h > K.y - 4, inside = (x0, y0) => x0 >= 4 && x0 + w <= W - 4 && y0 >= 4 && y0 + h <= H - 4;
+        const cand = [[X + 14, Yp - h - 10], [X - w - 14, Yp - h - 10], [X + 14, Yp + 14], [X - w - 14, Yp + 14]], pick = cand.find(q => inside(...q) && !hit(...q)) || cand.find(q => inside(...q)) || cand[0];
+        let [bx, by] = pick; bx = Math.max(4, Math.min(W - w - 4, bx)); by = Math.max(4, Math.min(H - h - 4, by));
         c.save(); c.shadowColor = 'rgba(15,23,42,.16)'; c.shadowBlur = 12; c.shadowOffsetY = 3; c.fillStyle = C.bg; this.rr(c, bx, by, w, h, 8); c.fill(); c.restore(); c.strokeStyle = C.line; c.lineWidth = 1; this.rr(c, bx + 0.5, by + 0.5, w - 1, h - 1, 8); c.stroke();
         let yy = by + 5 + lh / 2; if (head){ c.fillStyle = s.color; c.beginPath(); c.arc(bx + 12, yy, 4.5, 0, 7); c.fill(); c.font = F(600); c.fillStyle = C.ink; c.textAlign = 'left'; c.fillText(head, bx + 22, yy); yy += lh; }
         rows.forEach(q => { c.font = F(500); c.fillStyle = C.mut; this.tx(c, q[0], bx + 10, yy, 'left'); c.font = F(650); c.fillStyle = C.ink; c.textAlign = 'right'; c.fillText(q[1], bx + w - 10, yy); c.textAlign = 'left'; yy += lh; }); }
@@ -242,15 +268,24 @@ class VLGraph {
     if (this.rd.innerHTML !== info) this.rd.innerHTML = info;
     this.cv.setAttribute('aria-label', `Graph of ${S.yl.replace('_', '')} against ${S.xl}`);
   }
-  fitText(F, S){ const xu = S.xu, yu = S.yu, x = S.xl, y = S.yl, A = F.c[0];
-    const term = (v, s) => (v < 0 ? ` ${VG_MINUS} ` : ' + ') + vgSig(Math.abs(v)) + s;
-    const eq = F.type === 'prop' ? `${y} = ${vgSig(A)}${x}` : F.type === 'lin' ? `${y} = ${vgSig(A)}${x}${term(F.c[1], '')}` : `${y} = ${vgSig(A)}${x}²${term(F.c[1], x)}${term(F.c[2], '')}`;
-    const u2 = yu === xu ? `1/${xu}` : vgUnitDiv(vgUnitDiv(yu, xu), xu), u1 = vgUnitDiv(yu, xu);
-    const co = F.type === 'quad' ? [`A = ${vgSig(A)} ${u2}`, `B = ${vgSig(F.c[1])} ${u1}`, `C = ${vgSig(F.c[2])} ${yu}`] : F.type === 'lin' ? [`slope = ${vgSig(A)} ${u1}`, `intercept = ${vgSig(F.c[1])} ${yu}`] : [`slope = ${vgSig(A)} ${u1}`];
-    const phys = S.xl === 't' && F.type === 'quad' && /^(x|y)$/.test(S.key) ? `acceleration = 2A = ${vgSig(2 * A)} ${u2}` : S.xl === 't' && F.type !== 'quad' && S.slopeName ? `${S.slopeName} = ${vgSig(A)} ${u1}` : '';
-    const r2 = `r² = ${F.r2.toFixed(4)}`;
-    return {card:[eq, [r2, phys].filter(Boolean).join('   ·   ')],
-      html:`<div class="vg-r1">${vgH(eq)}</div><div class="vg-r2">${phys ? `<span class="vg-chip vg-key">${phys}</span>` : ''}${co.map(t => `<span class="vg-chip vg-co">${t}</span>`).join('')}<span class="vg-chip">${r2}</span><span class="vg-sm vg-co">${F.n} points${this.sel ? ' in the range' : ''}</span></div>`}; }
+  // the fit results, plain words first: "a_y = −9.68 m/s²" for a curve on a position graph or a line on a velocity graph,
+  // "v_x = 1.20 m/s" for a line on a position graph. The equation, what each number in it means, and r² go under "Details".
+  fitText(fits, S, A){ const xu = S.xu, yu = S.yu, x = S.xl, y = S.yl, k = S.key || '', isT = x === 't', ax = /x$/.test(k) ? 'x' : /y$/.test(k) ? 'y' : '';
+    const u1 = vgUnitDiv(yu, xu), u2 = yu === xu ? `1/${xu}` : vgUnitDiv(u1, xu), term = (v, s) => (v < 0 ? ` ${VG_MINUS} ` : ' + ') + vgSig(Math.abs(v)) + s;
+    const main = F => isT && ax && F.type === 'quad' && /^(x|y)$/.test(k) ? {sym:`a_${ax}`, v:2 * F.c[0], u:u2, what:'acc'} : isT && ax && F.type !== 'quad' && /^v(x|y)$/.test(k) ? {sym:`a_${ax}`, v:F.c[0], u:u1, what:'acc'} : isT && ax && F.type !== 'quad' && /^(x|y)$/.test(k) ? {sym:`v_${ax}`, v:F.c[0], u:u1, what:'vel'} : null;
+    const lead = F => { const M = main(F); if (M) return `${M.sym} = ${vgSig(M.v)} ${M.u}`; if (F.type !== 'quad' && S.slopeName) return `${S.slopeName} = ${vgSig(F.c[0])} ${u1}`; return eqOf(F); };
+    const eqOf = F => F.type === 'prop' ? `${y} = ${vgSig(F.c[0])}${x}` : F.type === 'lin' ? `${y} = ${vgSig(F.c[0])}${x}${term(F.c[1], '')}` : `${y} = ${vgSig(F.c[0])}${x}²${term(F.c[1], x)}${term(F.c[2], '')}`;
+    const at0 = isT ? ' at t = 0' : ` at ${x} = 0`;
+    const co = F => F.type === 'quad' ? [`${vgSig(F.c[0])} ${u2}: the ${x}² number${isT && main(F) ? ', half the acceleration' : ''}`, `${vgSig(F.c[1])} ${u1}: the slope${at0}${isT && main(F) ? ' (the velocity then)' : ''}`, `${vgSig(F.c[2])} ${yu}: the value${at0}`]
+      : F.type === 'lin' ? [`slope ${vgSig(F.c[0])} ${u1}${S.slopeName && isT ? ` = ${S.slopeName}` : ''}`, `${vgSig(F.c[1])} ${yu}: the value${at0}`] : [`slope ${vgSig(F.c[0])} ${u1}${S.slopeName && isT ? ` = ${S.slopeName}` : ''}`];
+    const M0 = main(fits[0].F), m = /^m/.test(yu);
+    // what the sign means, and how it compares with free fall
+    const note = M0 ? (ax === 'y' ? `Negative means downward.${M0.what === 'acc' && m ? ' Falling freely: −9.8 m/s².' : ''}` : 'Negative means to the left.') : '';
+    const nm = q => q.name ? `${q.name}: ` : '';
+    const lines = fits.map(q => nm(q) + lead(q.F)), cross = this.sel && A && A.hits && A.hits.some(t => t > this.sel.a && t < this.sel.b);
+    const det = fits.map(q => `<div class="vg-r2">${q.name ? `<b class="vg-pn">${q.name}</b>` : ''}<span class="vg-chip">${vgH(eqOf(q.F))}</span>${co(q.F).map(t => `<span class="vg-chip vg-co">${vgH(t)}</span>`).join('')}<span class="vg-chip" title="How close the dots are to the fit: 1 means every dot is on it">r² = ${q.F.r2.toFixed(4)}</span><span class="vg-sm">${q.F.n} points${this.sel ? ' in the range' : ''}</span></div>`).join('');
+    const html = lines.map(t => `<div class="vg-r1">${vgH(t)}</div>`).join('') + `<div class="vg-r2">${cross ? `<span class="vg-warn">This range crosses a ${(A.hitW && A.hitW[0]) || 'bounce'}, so the fit mixes two motions. Drag over one side of it.</span>` : ''}${note ? `<span class="vg-sm">${note}</span>` : ''}<details class="vg-det"${this.detOpen ? ' open' : ''}><summary>Details</summary>${det}<p class="vg-sm">r² tells how close the dots are to the fit: 1 means every dot is on it.</p></details></div>`;
+    return {card:lines, nb:lines.length, html}; }
   alpha(col, a){ const m = /^#([0-9a-f]{6})$/i.exec(col); if (!m) return col; const n = parseInt(m[1], 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
   // a picture of the graph, with its title on top
   png(title){ return new Promise(res => { const cv = this.cv, d = cv.width / Math.max(1, cv.clientWidth), C = this.colors(), band = title ? Math.round(40 * d) : 0, c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height + band;

@@ -72,7 +72,10 @@ function vlqTabs(){ const t = vlQ('#vl-tab-qs'); if (!t) return; const on = (VL.
 function vlqMeasure(src){
   if (!vlMPerPx()) return {err:'Set the scale first, so your numbers are in meters.'};
   const D = vlData(), d = D[Math.min(VL.cur, D.length - 1)]; if (!d || d.fr.length < 3) return {err:'Mark the object in more frames first.'};
-  const t = d.t, x = d.x, y = d.y, n = t.length, kind = VLQ_SRC[src][1];
+  // a bounce splits the marks into pieces: rates come from the longest piece, so the fall and the bounce are never mixed
+  const kind = VLQ_SRC[src][1], cnt = {}; (d.pc || []).forEach(p => { cnt[p] = (cnt[p] || 0) + 1; }); const big = d.pc && d.pc.length ? +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] : null;
+  const one = /^(a|v)[xy]$/.test(src) && big != null && d.hits && d.hits.length > 0, keep = (a) => one ? a.filter((_, i) => d.pc[i] === big) : a;
+  const t = keep(d.t), x = keep(d.x), y = keep(d.y), n = t.length;
   let v = NaN;
   if (src === 'ay' || src === 'ax'){ const F = n >= 4 ? vgFit(t, src === 'ay' ? y : x, 'quad') : null; if (!F) return {err:'Mark the object in four or more frames first.'}; v = 2 * F.c[0]; }
   else if (src === 'vx' || src === 'vy'){ const F = vgFit(t, src === 'vy' ? y : x, 'lin'); if (F) v = F.c[0]; }
