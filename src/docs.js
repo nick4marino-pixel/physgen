@@ -267,11 +267,39 @@ function draftWorthKeeping(){ return draftCount(S.config) > 0 && !untouchedSampl
 // Put the open test away with the other tests in progress
 function draftStash(){
   if (!draftWorthKeeping()) return false;
-  const e = libById(S.ui.libId);
-  if (e && e.config && JSON.stringify(e.config) === JSON.stringify(clone(effectiveCfg()))){ S.meta.drafts = draftsList().filter(x => x.id !== draftCur()); return false; } // unchanged since it was saved: the library has it
-  const d = {id:draftCur(), config:clone(S.config), libId:S.ui.libId || null, at:new Date().toISOString()};
-  S.meta.drafts = [d].concat(draftsList().filter(x => x.id !== d.id)).slice(0, DRAFT_MAX);
+  if (draftSaved(S.config)){ S.meta.drafts = draftsList().filter(x => x.id !== draftCur()); return false; } // unchanged since it was saved: the library has it
+  const d = {id:draftCur(), config:clone(S.config), libId:S.ui.libId || null, at:new Date().toISOString()}, js = JSON.stringify(d.config);
+  S.meta.drafts = [d].concat(draftsList().filter(x => x.id !== d.id && JSON.stringify(x.config) !== js)).slice(0, DRAFT_MAX); // the same test parked twice is kept once
   return true;
+}
+/* Is this setup already in the library, unchanged? A test built for several periods is saved as one copy per period, so the
+   All tab (or a period tab) matches no single copy: it is saved when every period it builds has a copy with the same setup.
+   Opening a saved period copy used to park the test under In progress each time, so one exam showed up there three times.
+   Only settings that print nothing (the library name, skipped questions) and settings added since the copy was saved, at their
+   defaults, may differ. */
+const DRAFT_QUIET = new Set(['saveName', 'exclude', 'avoidUsed']);
+function draftSameAs(e, cfg){
+  if (!e || !e.config) return false;
+  const a = e.config, d = defaultConfig(S.bank, true), j = v => JSON.stringify(v === '' ? undefined : v);
+  if (Object.keys(Object.assign({}, a, cfg)).every(k => DRAFT_QUIET.has(k) || j(a[k]) === j(cfg[k]) || (a[k] === undefined && j(cfg[k]) === j(d[k])) || (cfg[k] === undefined && j(a[k]) === j(d[k])))) return true;
+  // a setting changed, but if every version prints exactly the same page, the library already has this test
+  try { const P = (G, c) => hashStr(G.map(v => examHTML(v, c)).join('\u0001')), G = gensCached(S.bank.map(normalizeQuestion), cfg), L = libGens(e);
+    return !!G.length && G.length === L.length && P(G, cfg) === P(L, a); } catch { return false; }
+}
+function draftSaved(cfg){
+  if (!cfg || !draftCount(cfg)) return false;
+  const was = S.config; S.config = cfg;
+  try {
+    if (typeof perBuilt === 'function' && perBuilt(cfg)){ const old = perSaved(cfg), snaps = perSnaps();
+      return !!snaps.length && snaps.every(({P, cfg:c}) => draftSameAs(old.find(x => x.config.period === P.p), c)); }
+    const c = clone(effectiveCfg()); return draftSameAs(S.history.find(x => x.config && x.config.seed === c.seed), c);
+  } catch { return false; } finally { S.config = was; }
+}
+// Take out tests in progress that are only a saved test again (or the same test twice). Nothing is lost: the library has them.
+function draftPrune(){
+  const seen = new Set(), L = draftsList(), keep = L.filter(d => { const js = JSON.stringify(d.config); if (seen.has(js)) return false; seen.add(js); return !draftSaved(d.config); });
+  if (keep.length !== L.length){ S.meta.drafts = keep; saveSoon(); }
+  return L.length - keep.length;
 }
 // Load a config into the generator as the open test
 function draftLoad(cfg, id, libId){
@@ -339,7 +367,9 @@ async function draftPutAway(id){
 }
 
 /* ----- The strip of tests in progress above the preview ----- */
+let draftPruned = false;
 function draftStripHTML(){
+  if (!draftPruned && S.bank.length){ draftPruned = true; draftPrune(); }
   const L = draftsList(); if (!L.length && !draftWorthKeeping()) return '';
   const x = (id, t) => `<button class="ds-x" data-act="ds-away" data-id="${esc(id)}" title="Done with “${esc(t)}”: save it to the library as given and take it off these tabs" aria-label="Put “${esc(t)}” away">×</button>`;
   const cur = `<span class="ds-tw on"><span class="ds-tab on" aria-current="true" title="${esc(draftTitle(S.config))}">${esc(draftTitle(S.config))}</span>${draftWorthKeeping() ? x(draftCur(), draftTitle(S.config)) : ''}</span>`;
@@ -381,6 +411,7 @@ let MT_ROOT = null;
 function mtRefresh(){ if (MT_ROOT && MT_ROOT.isConnected){ const b = $('#mt-body', MT_ROOT); if (b) b.innerHTML = myTestsHTML(); } }
 async function myTestsOpen(){
   if (S.dirty) regen();
+  draftPrune();
   await modal({title:'My tests', wide:true, body:`<div id="mt-body">${myTestsHTML()}</div>`,
     onOpen:root => { MT_ROOT = root; root.addEventListener('input', e => { if (e.target.classList.contains('mt-q')){ S.ui.mtq = e.target.value; const pos = e.target.selectionStart; mtRefresh(); const f = $('.mt-q', root); if (f){ f.focus(); try { f.setSelectionRange(pos, pos); } catch {} } } }); },
     actions:[{label:'Close', kind:'primary', value:true}]});
