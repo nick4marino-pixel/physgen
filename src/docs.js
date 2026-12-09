@@ -394,18 +394,89 @@ function myTestsHTML(){
   const ago = iso => fmtDate(iso);
   const B = (act, l, id, x = '') => `<button class="btn sm" data-act="${act}" data-id="${esc(id)}"${x}>${l}</button>`;
   const draftCards = [], tmOn = typeof tmSpace === 'function' && !!tmSpace() && CS.on;
-  if (draftWorthKeeping()) draftCards.push({cur:true, title:draftTitle(S.config), meta:`${draftCount(S.config)} questions · in the generator`, units:draftUnits(S.config).join(', '),
+  if (draftWorthKeepingUnsaved()) draftCards.push({cur:true, title:draftTitle(S.config), meta:`${draftCount(S.config)} questions · in the generator`, units:draftUnits(S.config).join(', '),
     btns:[B('mt-go', 'Go to it', 'cur'), B('ds-away', 'Done, put away', draftCur(), ' title="Save it to the library as given and take it off the generator’s tabs"'), B('mt-copy-cur', 'Make a copy', 'cur'), B('mt-ren-cur', 'Rename', 'cur')].concat(tmOn ? [B('tm-share', 'Share with team', 'cur')] : [])});
   draftsList().forEach(d => draftCards.push({title:draftTitle(d.config), meta:`${draftCount(d.config)} questions · edited ${ago(d.at)}`, units:draftUnits(d.config).join(', '),
     btns:[B('ds-open', 'Open', d.id), B('mt-copy-d', 'Make a copy', d.id), B('mt-ren-d', 'Rename', d.id), B('mt-del-d', 'Remove', d.id)]}));
   const dc = draftCards.filter(o => hit(o.title + ' ' + o.units));
   const libs = S.history.filter(h => h.config && !!h.archived === arch).filter(h => hit([h.title, h.className, h.notes].join(' ') + ' ' + draftUnits(h.config).join(' ')));
-  const lc = libs.map(h => ({title:h.title, meta:`${h.ids.length} questions · ${libPtsTxt(h) ? libPtsTxt(h) + ' pts · ' : ''}${typeof perSetTxt === 'function' && perSetTxt(h.config) ? perSetTxt(h.config).slice(3) + ' · ' : ''}${h.className ? h.className + ' · ' : ''}saved ${ago(h.given || h.date)}`, units:draftUnits(h.config).join(', '),
-    btns:[B('mt-open', 'Open', h.id), B('mt-copy', 'Make a copy', h.id), B('mt-fresh', 'Copy for next year', h.id, ' title="New numbers, this school year in the name, and questions your data says to replace swapped for similar ones"'), B('mt-ren', 'Rename', h.id)].concat(tmOn ? [B('tm-share', 'Share with team', 'h:' + h.id)] : [], [B('mt-arch', arch ? 'Unarchive' : 'Archive', h.id)])}));
-  const nArch = S.history.filter(h => h.config && h.archived).length;
+  // copies of one test (one per period or course) are one card; a search that matches any copy shows the test
+  const show = new Set(libs), fams = libFamilies(S.history.filter(h => h.config && !!h.archived === arch)).filter(G => G.es.some(e => show.has(e)));
+  const lc = fams.map(G => { if (G.es.length > 1) return {fam:G};
+    const h = G.es[0]; return {title:h.title, meta:`${h.ids.length} questions · ${libPtsTxt(h) ? libPtsTxt(h) + ' pts · ' : ''}${typeof perSetTxt === 'function' && perSetTxt(h.config) ? perSetTxt(h.config).slice(3) + ' · ' : ''}${h.className ? h.className + ' · ' : ''}saved ${ago(h.given || h.date)}`, units:draftUnits(h.config).join(', '),
+    btns:[B('mt-open', 'Open', h.id)].concat(h.config.period ? [B('mt-pers', 'Periods…', h.id, ' title="Pick the courses and periods this test is for"')] : [], [B('mt-copy', 'Make a copy', h.id), B('mt-fresh', 'Copy for next year', h.id, ' title="New numbers, this school year in the name, and questions your data says to replace swapped for similar ones"'), B('mt-ren', 'Rename', h.id)], tmOn ? [B('tm-share', 'Share with team', 'h:' + h.id)] : [], [B('mt-arch', arch ? 'Unarchive' : 'Archive', h.id)])}; });
+  lc.forEach(o => { if (o.fam) o.fam.units = draftUnits(o.fam.es[0].config).join(', '); });
+  const card = o => o.fam ? mtFamCardHTML(o.fam, B, arch, tmOn) : mtCardHTML(o);
+  const nArch = libFamilies(S.history.filter(h => h.config && h.archived)).length;
   return `<div class="grid gap-3"><div class="flex gap-2 items-center flex-wrap"><button class="btn primary" data-act="mt-new">+ New test</button>${qy || draftCards.length + S.history.filter(h => h.config).length > 6 ? `<input class="inp mt-q" type="search" placeholder="Search by title, unit or class" value="${esc(S.ui.mtq || '')}" aria-label="Search my tests" style="max-width:320px">` : ''}</div>
     <section><h3 class="mt-h">In progress <span class="help">(${dc.length})</span></h3>${dc.length ? `<div class="mt-grid">${dc.map(mtCardHTML).join('')}</div>` : '<p class="help m-0">Nothing in progress. Start a new test, or copy one below.</p>'}</section>
-    <section><h3 class="mt-h">${arch ? 'Archived' : 'Saved and given'} <span class="help">(${lc.length})</span>${nArch || arch ? ` <button class="linkbtn" data-act="mt-arch-tog">${arch ? 'Back to saved tests' : `Show archived (${nArch})`}</button>` : ''}</h3>${lc.length ? `<div class="mt-grid">${lc.map(mtCardHTML).join('')}</div>` : `<p class="help m-0">${arch ? 'Nothing archived.' : 'Tests you save or give show up here, with their grades.'}</p>`}</section></div>`;
+    <section><h3 class="mt-h">${arch ? 'Archived' : 'Saved and given'} <span class="help">(${lc.length})</span>${nArch || arch ? ` <button class="linkbtn" data-act="mt-arch-tog">${arch ? 'Back to saved tests' : `Show archived (${nArch})`}</button>` : ''}</h3>${lc.length ? `<div class="mt-grid">${lc.map(card).join('')}</div>` : `<p class="help m-0">${arch ? 'Nothing archived.' : 'Tests you save or give show up here, with their grades.'}</p>`}</section></div>`;
+}
+/* ----- One test, its periods inside. A test given to several periods is saved as one copy per period (own seed, numbers, keys
+   and grades, PR 239). My tests shows it as one card, and its Periods… dialog picks the courses and periods it is for: ticking a
+   period saves that period's copy (the numbers its tab prints), unticking archives the copy. Grades are never touched. ----- */
+const mtFamKey = c => c && typeof perBase === 'function' && perBase(c) ? `${c.docType || 'test'}|${perBase(c)}` : '';
+// The family of a copy, with archived copies (so a period ticked again gets its old copy, numbers and grades back)
+function mtFamAll(e){ const k = libFamKey(e); return S.history.filter(x => x.config && libFamKey(x) === k); }
+function mtFamCardHTML(G, B, arch, tmOn){
+  const es = G.es, e0 = es.find(e => e.id === S.ui.libId) || es[0], open = mtFamKey(S.config) === libFamKey(e0) && !draftWorthKeepingUnsaved();
+  const pts = [...new Set(es.map(libPtsTxt).filter(Boolean))], dates = es.map(e => String(e.given || e.date || '')).filter(Boolean).sort();
+  let lastK = null;
+  const chips = es.map(e => { const k = e.config.courseLevel || '', gap = lastK !== null && lastK !== k; lastK = k; return `<button class="mt-per${gap ? ' gap' : ''}${e.id === S.ui.libId && open ? ' on' : ''}" data-act="mt-open" data-id="${esc(e.id)}" title="Open the ${esc(libCopyLab(e))} copy: its own numbers, keys and grades">${esc(libCopyLab(e))}</button>`; }).join('');
+  return `<div class="mt-card${open ? ' cur' : ''}"><div class="mt-t">${esc(G.title)}${open ? ' <span class="chip" style="background:var(--soft);color:var(--brand)">open now</span>' : ''}</div>
+    <div class="help">${esc(`${e0.ids.length} questions · ${pts.length ? pts.join(' or ') + ' pts · ' : ''}${es.length} ${arch ? 'archived ' : ''}cop${es.length === 1 ? 'y' : 'ies'} · ${dates.length ? (es.some(e => e.given) ? 'given ' : 'saved ') + fmtDate(dates[dates.length - 1]) : ''}`)}</div>
+    <div class="mt-pers" role="group" aria-label="Copies of this test">${chips}</div>${G.units ? `<div class="mt-u">${esc(G.units)}</div>` : ''}
+    <div class="mt-b">${B('mt-open', 'Open', e0.id)}${mtBtns([B('mt-pers', 'Periods…', e0.id, ' title="Pick the courses and periods this test is for"'), B('mt-copy', 'Make a copy', e0.id), B('mt-fresh', 'Copy for next year', e0.id, ' title="New numbers, this school year in the name, and questions your data says to replace swapped for similar ones"'), B('mt-ren-f', 'Rename', e0.id)].concat(tmOn ? [B('tm-share', 'Share with team', 'h:' + e0.id)] : [], [B('mt-arch-f', arch ? 'Unarchive' : 'Archive', e0.id)]))}</div></div>`;
+}
+// The open test has changes the library doesn't have yet
+function draftWorthKeepingUnsaved(){ return draftWorthKeeping() && !draftSaved(S.config); }
+function mtRenameFam(e, n){
+  mtFamAll(e).forEach(x => { const suf = x.title.slice(libBaseTitle(x.title).length); x.title = n + (suf || ''); if (x.config) x.config.saveName = n; });
+  if (mtFamKey(S.config) === libFamKey(e)) S.config.saveName = n;
+}
+// Build one period's copy from a copy of the same test (the same course's first), the way its period tab prints it
+function mtPerCopy(src, P){
+  const cfg = perApply(clone(src.config), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`;
+  const bank = libBank(src), byId = new Map(S.bank.map(q => [q.id, q])); bank.forEach(q => { if (!byId.has(q.id)) S.bank.push(normalizeQuestion(clone(q))); });
+  const G = gensCached(S.bank.map(normalizeQuestion), cfg); if (!G.length) return null;
+  const ids = [...new Set(G.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))], use = new Set(ids.concat(cfg.selected || [])), ro = perRoster(P);
+  return {id:uid(), className:ro ? ro.name : '', notes:'', date:new Date().toISOString(), title:`${libBaseTitle(src.title)} (${P.p})`, seed:cfg.seed, versions:G.length, ids, total:G[0].total, config:cfg, bank:clone(S.bank.filter(q => use.has(q.id)))};
+}
+const mtGraded = e => Object.keys(S.grades).some(k => k.startsWith(e.config.seed + '|') && ((S.grades[k] || {}).students || []).length);
+async function mtPeriodsDialog(id){
+  const e = libById(id); if (!e || !e.config) return;
+  const Ps = typeof perList === 'function' ? perList() : [];
+  if (Ps.length < 2){ toast('Set your class periods first: Settings, Courses I teach.', 'error'); return; }
+  const all = mtFamAll(e), live = p => all.find(x => x.config.period === p && !x.archived && !/-MU\d+$/.test(x.config.seed || '')), any = p => all.find(x => x.config.period === p && !/-MU\d+$/.test(x.config.seed || ''));
+  const ks = [...new Set(Ps.map(P => P.k))], title = libBaseTitle((all.find(x => x.config.period) || e).title);
+  const row = P => { const x = any(P.p), g = x && mtGraded(x);
+    return `<label class="tog mt-pp"><input type="checkbox" data-p="${esc(P.p)}"${live(P.p) ? ' checked' : ''}>${esc(P.p)}<span class="help">${x ? (x.archived ? 'archived copy' + (g ? ', has grades' : '') : g ? 'has grades' : 'saved') : 'no copy yet'}</span></label>`; };
+  const r = await modal({title:`Periods for “${title}”`, body:`<div class="grid gap-3"><p class="help m-0">Each period gets its own copy: its own numbers, answer keys and grades. Ticking a period saves its copy with the numbers its tab prints. Unticking archives the copy; its grades stay.</p>
+    ${ks.map(k => `<fieldset class="mt-pg"><legend><label class="tog"><input type="checkbox" data-k="${esc(k)}"${Ps.filter(P => P.k === k).every(P => live(P.p)) ? ' checked' : ''}><b>${esc(COURSES[k].name)}</b></label></legend>${Ps.filter(P => P.k === k).map(row).join('')}</fieldset>`).join('')}</div>`,
+    onOpen:root => root.addEventListener('change', ev => { const t = ev.target;
+      if (t.dataset.k){ $$('input[data-p]', t.closest('fieldset')).forEach(x => { x.checked = t.checked; }); }
+      $$('fieldset.mt-pg', root).forEach(f => { const L = $$('input[data-p]', f), c = $('input[data-k]', f); c.checked = L.every(x => x.checked); c.indeterminate = !c.checked && L.some(x => x.checked); }); }),
+    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => $$('input[data-p]', root).filter(x => x.checked).map(x => x.dataset.p)}]});
+  if (!r) return;
+  if (!r.length){ toast('Pick at least one period. To put the whole test away, use Archive.', 'error'); return mtPeriodsDialog(id); }
+  const on = new Set(r), add = Ps.filter(P => on.has(P.p) && !live(P.p)), drop = Ps.filter(P => !on.has(P.p) && live(P.p));
+  const gDrop = drop.filter(P => mtGraded(live(P.p)));
+  if (gDrop.length && !await confirmBox('Archive copies that have grades?', `${perAnd(gDrop.map(P => P.tab))} ${gDrop.length === 1 ? 'has' : 'have'} grades. The copy is archived, not deleted: its grades stay, and ticking the period again brings it back.`, 'Archive')) return;
+  const back = [], made = [], failed = [];
+  add.forEach(P => { const old = any(P.p); if (old){ old.archived = false; back.push(P.tab); return; }
+    const src = all.find(x => x.config.period && x.config.courseLevel === P.k && !x.archived) || all.find(x => x.config.courseLevel === P.k && !x.archived) || all.find(x => x.config.period && !x.archived) || e;
+    const n = mtPerCopy(src, P); if (n){ S.history.unshift(n); made.push(P.tab); } else failed.push(P.tab); });
+  drop.forEach(P => { live(P.p).archived = true; });
+  // every copy remembers the periods the test is for, so Build for all periods builds just those
+  const skip = Ps.filter(P => !on.has(P.p)).map(P => P.p), mark = c => { c.perSkip = skip.slice(); c.perSkipLv = perLv(c); };
+  mtFamAll(e).forEach(x => mark(x.config));
+  if (mtFamKey(S.config) === libFamKey(e)){ mark(S.config); S.dirty = true; }
+  S.statsDirty = true; saveSoon();
+  const say = [made.length ? `Saved ${perAnd(made)}` : '', back.length ? `brought back ${perAnd(back)}` : '', drop.length ? `archived ${perAnd(drop.map(P => P.tab))}` : ''].filter(Boolean).join(', ');
+  if (say) toast(say.charAt(0).toUpperCase() + say.slice(1) + '.', 'success');
+  if (failed.length) toast(`Couldn’t build ${perAnd(failed)}: open the test and use Build for all periods.`, 'error');
+  if (S.ui.ws === 'gen') renderCfg(); else if (S.ui.ws === 'lib') renderLib();
+  if (MT_ROOT) mtRefresh(); else myTestsOpen();
 }
 let MT_ROOT = null;
 function mtRefresh(){ if (MT_ROOT && MT_ROOT.isConnected){ const b = $('#mt-body', MT_ROOT); if (b) b.innerHTML = myTestsHTML(); } }
@@ -468,4 +539,8 @@ Object.assign(ACT, {
     S.meta.drafts = draftsList().filter(d => d.id !== x.id); saveSoon(); myTestsOpen(); },
   'mt-arch':b => { const e = libById(b.dataset.id); if (!e) return; e.archived = !e.archived; saveSoon(); mtRefresh(); toast(e.archived ? `Archived “${e.title}”. Show archived brings it back.` : `“${e.title}” is back with your saved tests`, 'success'); },
   'mt-arch-tog':() => { S.ui.mtArch = !S.ui.mtArch; mtRefresh(); },
+  'mt-pers':b => { mtExit(); mtPeriodsDialog(b.dataset.id); },
+  'mt-ren-f':async b => { const e = libById(b.dataset.id); if (!e) return; mtExit(); const n = await mtRename(libBaseTitle(e.title)); if (!n) return myTestsOpen(); mtRenameFam(e, n); saveSoon(); renderToolbar(); myTestsOpen(); },
+  'mt-arch-f':b => { const e = libById(b.dataset.id); if (!e) return; const to = !e.archived, sk = new Set(e.config.perSkip || []), L = libFamOf(e).es.filter(x => to || !x.config || !x.config.period || !sk.has(x.config.period)); L.forEach(x => { x.archived = to; }); // unarchiving skips periods the test isn't for saveSoon(); mtRefresh();
+    toast(to ? `Archived “${libBaseTitle(e.title)}” (${L.length} cop${L.length === 1 ? 'y' : 'ies'}). Show archived brings it back.` : `“${libBaseTitle(e.title)}” is back with your saved tests`, 'success'); },
 });

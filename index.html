@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-82opviw3Oxk9yhDpOM7Au6++ntR3xq5UHQFPkft8xEI=' 'sha256-ZPq0gwtfXiJ32Cza1MmnRrsM/RSiC1E5RolV/KMnngU=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-82opviw3Oxk9yhDpOM7Au6++ntR3xq5UHQFPkft8xEI=' 'sha256-SEcWhWUkDv/peTpgEY0uRKuaJ3umzDk+hpndXwM4tdE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -108,6 +108,8 @@
 .mt-h{font-size:15px;font-weight:700;margin:0 0 8px}
 .mt-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .mt-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:4px;align-content:start}.mt-card.cur{border-color:var(--brand);background:var(--soft)}
+.mt-pers{display:flex;flex-wrap:wrap;gap:4px}.mt-per{font:inherit;font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:6px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer;min-height:26px}.mt-per:hover{border-color:var(--brand)}.mt-per.on{border-color:var(--brand);color:var(--brand)}.mt-per.gap{margin-left:8px}
+.mt-pg{border:1px solid var(--line);border-radius:10px;padding:6px 12px 10px;display:grid;gap:4px}.mt-pg legend{padding:0 4px}.mt-pp .help{margin-left:auto}
 .tw-ai{background:#efe9ff;color:#5b3fc4;font-size:11px;padding:0 6px}.tw-chip{background:var(--soft);color:var(--brand);font-size:11px;padding:0 6px;vertical-align:1px}.tw-k.off{opacity:.6}.tw-hr{border:0;border-top:1px solid var(--line);margin:4px 0}.tw-ans{font-size:12.5px}
 .tm-note{font-size:13.5px;line-height:1.4;padding:6px 8px;border-radius:8px;background:var(--soft);white-space:pre-wrap}
 .mt-t{font-weight:700;line-height:1.25}.mt-u{font-size:12.5px;color:var(--muted)}.mt-b{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
@@ -16611,7 +16613,7 @@ document.addEventListener('change', e => {
   if (el.dataset.assign !== undefined){ S.config.assign = S.config.assign || {}; if (el.value) S.config.assign[el.dataset.assign] = el.value; else delete S.config.assign[el.dataset.assign]; afterCfgChange(false); return; }
   if (el.id === 'g-roster' && el.value === '__rosters'){ el.value = S.ui.groster || ''; return ACT.rosters(); }
   if (el.id === 'g-roster'){ S.ui.groster = el.value; saveSoon(); renderGrade(); return; }
-  if (el.id === 'g-test'){ switchGradeTest(el.value); return; }
+  if (el.id === 'g-test' || el.id === 'g-copy'){ switchGradeTest(el.value); return; }
   if (el.id === 'lib-print-scope'){ S.ui.libScope = el.value; saveSoon(); return; }
   if (el.id === 'lib-duplex'){ S.ui.duplex = el.checked; saveSoon(); return; }
   if (el.id === 'print-scope'){ S.ui.printScope = el.value; saveSoon(); return; }
@@ -16738,13 +16740,23 @@ function wireQuick(v, bk, items){
     saveSoon(); renderGrade(); toast(`${s.name || 'Student'}: ${fmtNum(sc.pts)} / ${fmtNum(sc.total)}${r.filled < items.length ? ` (${items.length - r.filled} blank)` : ''}`, 'success');
     const ni = $('#gq-in'); if (ni) ni.focus(); };
 }
+// The test to grade: one entry per test (copies of one test for several periods or courses are one test), then which copy
+function gTestPickHTML(saved, cur){
+  const fams = typeof libFamilies === 'function' ? libFamilies(saved) : saved.map(e => ({es:[e], title:e.title})), curG = cur && fams.find(G => G.es.includes(cur));
+  const pick = G => G.es.find(e => e === cur) || G.es.find(e => e.config.period && e.config.period === S.config.period) || G.es.find(e => !e.archived) || G.es[0];
+  const opt = G => { const e = pick(G), one = G.es.length === 1, d = G.es.map(x => String(x.given || x.date || '')).sort().pop();
+    return `<option value="${esc(e.id)}"${G === curG ? ' selected' : ''}>${esc(G.title)}${one && e.className ? ' · ' + esc(e.className) : ''}${d ? ' · ' + esc(fmtDate(d)) : ''}</option>`; };
+  const t = `<label class="fld"><span class="fld-l">Test</span><select class="inp" id="g-test" aria-label="Test to grade" title="${esc(curG ? curG.title : (S.config.title || 'Untitled test'))}">${cur ? '' : `<option value="" selected>${esc(S.config.title || 'Untitled test')} (in the generator, not saved)</option>`}${fams.map(opt).join('')}</select></label>`;
+  if (!curG || curG.es.length < 2) return t;
+  return t + `<label class="fld"><span class="fld-l">Copy</span><select class="inp" id="g-copy" aria-label="Which period’s copy" title="Each period’s copy has its own numbers, keys and grades">${curG.es.map(e => `<option value="${esc(e.id)}"${e === cur ? ' selected' : ''}>${esc(libCopyLab(e))}${e.archived ? ' (archived)' : ''}${e.className ? ' · ' + esc(e.className) : ''}</option>`).join('')}</select></label>`;
+}
 function renderGrade(){
   const v = gradeVer(), side = $('#grade-side'), main = $('#grade-main');
   if (!v || !v.count){ side.innerHTML = ''; main.innerHTML = `<div class="card card-b max-w-xl"><p class="m-0"><b>No exam to grade yet.</b> Set one up in the Test generator first.</p></div>`; return; }
   const bk = gradeBook(), items = gradeItems(v), has = bk.students.length > 0; // tools for scores (curve, links, export) show once a student has answers
   const saved = S.history.filter(e => e.config), cur = libById(S.ui.libId);
   if (!S.rosters.some(r => r.id === S.ui.groster) && S.config.period){ const ro = rosterForPeriod(S.config.period); if (ro) S.ui.groster = ro.id; } // a period's test starts on that period's class
-  side.innerHTML = `<label class="fld"><span class="fld-l">Test</span><select class="inp" id="g-test" aria-label="Test to grade" title="${esc(cur ? cur.title : (S.config.title || 'Untitled test'))}">${cur ? '' : `<option value="" selected>${esc(S.config.title || 'Untitled test')} (in the generator, not saved)</option>`}${saved.map(e => `<option value="${esc(e.id)}"${cur && cur.id === e.id ? ' selected' : ''}>${esc(e.title)}${e.className ? ' · ' + esc(e.className) : ''}${e.given || e.date ? ' · ' + esc(fmtDate(e.given || e.date)) : ''}</option>`).join('')}</select></label>
+  side.innerHTML = `${gTestPickHTML(saved, cur)}
     ${typeof perList === 'function' && perList().length > 1 ? `<div class="fld"><label class="fld-l" for="g-code">Code on the paper</label><div class="flex gap-2"><input class="inp" id="g-code" placeholder="For example ${esc(perSlug(perList()[0].p))}-B" autocomplete="off" style="text-transform:uppercase" value="${S.config.period ? esc(perSlug(S.config.period) + '-' + v.letter) : ''}" data-enter-act="g-code"><button class="btn" data-act="g-code">Open</button></div></div>` : ''}
     <div class="fld"><span class="fld-l">Version</span><div class="seg" role="group" aria-label="Version">${S.gen.map(g => `<button data-act="g-ver" data-v="${g.letter}" aria-pressed="${g.letter === v.letter}">${S.gen.length > 3 ? '' : 'Version '}${g.letter}</button>`).join('')}</div></div>
     <div class="card card-b grid gap-2 bx-cta"><button class="btn primary w-full" data-act="bx-open">Grade papers box by box</button><span class="help">Type a name, pick the version, and score each work box.${has ? ' <button class="underline" data-act="bx-report">Where points were lost</button>' : ''}</span></div>
@@ -18151,7 +18163,8 @@ function libFamGrades(G){
 function libFamMissing(G){ if (typeof perList !== 'function') return '';
   const per = G.es.filter(e => e.config && e.config.period); if (!per.length) return '';
   const ks = new Set(per.map(e => e.config.courseLevel)), have = new Set(per.map(e => e.config.period));
-  const miss = perList().filter(P => ks.has(P.k) && !have.has(P.p)); if (!miss.length) return '';
+  const skip = new Set(per.flatMap(e => e.config.perSkip || [])); // periods the teacher said this test isn't for (Periods…)
+  const miss = perList().filter(P => ks.has(P.k) && !have.has(P.p) && !skip.has(P.p)); if (!miss.length) return '';
   return `<p class="help m-0">No copy saved for ${esc(perAnd(miss.map(P => P.tab)))}. If ${miss.length === 1 ? 'that period' : 'those periods'} took this test, use Which copy is this paper? with numbers from one of their papers: it finds and saves ${miss.length === 1 ? 'that period’s copy' : 'their copy'}.</p><div class="flex gap-2 flex-wrap">${miss.map(P => `<button class="btn sm" data-act="lib-save-per" data-p="${esc(P.p)}">Save the ${esc(P.tab)} copy</button>`).join('')}</div>`; }
 /* ----- Which copy is this paper? Numbers typed from a paper, matched against every copy's versions as printed ----- */
 const libNumsOf = t => (String(t || '').replace(/(\d),(?=\d{3}\b)/g, '$1').replace(/[−–]/g, '-').match(/-?\d+(?:\.\d+)?/g) || []).map(x => +x).filter(x => isFinite(x));
@@ -18226,7 +18239,7 @@ async function libFindPaper(){
 ACT['lib-find-paper'] = () => libFindPaper();
 function libFamHTML(G, e){
   const F2 = libFamGrades(G), pc = x => `${Math.round(x)}%`;
-  const tabs = `<div class="seg lib-copies" role="group" aria-label="Copy of this test">${G.es.map(x => `<button data-act="lib-sel" data-id="${esc(x.id)}" aria-pressed="${x.id === e.id}" title="${esc(x.title)} · saved ${fmtDate(x.date)}">${esc(libCopyLab(x))}</button>`).join('')}</div>`;
+  const tabs = `<div class="seg lib-copies" role="group" aria-label="Copy of this test">${G.es.map(x => `<button data-act="lib-sel" data-id="${esc(x.id)}" aria-pressed="${x.id === e.id}" title="${esc(x.title)} · saved ${fmtDate(x.date)}${x.archived ? ' · archived: this test isn’t for this period now. Periods… brings it back.' : ''}"${x.archived ? ' style="opacity:.6"' : ''}>${esc(libCopyLab(x))}${x.archived ? ' (archived)' : ''}</button>`).join('')}</div>`;
   const ks = [...new Set(F2.graded.map(r => r.k))], byK = ks.length > 1 ? ks.map(k => { const R = F2.graded.filter(r => r.k === k), n = R.reduce((a, r) => a + r.n, 0); return {lab:(levelOf({courseLevel:k}) || {name:'All levels'}).name, n, pct:R.reduce((a, r) => a + r.pct * r.n, 0) / n}; }) : [];
   const row = (lab, r, b) => `<tr${b ? ' class="font-semibold"' : ''}><td>${lab}</td><td class="text-right">${r.n}</td><td class="text-right">${r.total != null && r.n ? `${fmtNum(Math.round(r.avg * 10) / 10)} / ${fmtNum(r.total)}` : ''}</td><td class="text-right">${r.n ? pc(r.pct) : '–'}</td></tr>`;
   const table = F2.n ? `<table class="lib-fam-t"><thead><tr><th>Copy</th><th class="text-right">Students</th><th class="text-right">Average</th><th class="text-right">Percent</th></tr></thead><tbody>
@@ -18234,7 +18247,7 @@ function libFamHTML(G, e){
       ${byK.map(x => row(`${esc(x.lab)} total`, x, true)).join('')}${row('Whole test', F2, true)}</tbody></table>` : '<p class="help m-0">No grades on any copy yet.</p>';
   return `<div class="card"><div class="card-b grid gap-3">
     <div><div class="text-lg font-semibold leading-tight">${esc(G.title)}</div><p class="help m-0 mt-1">One test, saved as ${G.es.length} copies: ${esc(libFamSummary(G))}. Each period’s copy has its own numbers, answer keys and grades. Pick a copy to print, grade or open it.</p></div>
-    ${tabs}${table}${libFamMissing(G)}<div><button class="btn sm" data-act="lib-find-paper">Which copy is this paper?</button> <span class="help">Type a few numbers from a student’s paper to find its copy and version.</span></div></div></div>`;
+    ${tabs}${table}${libFamMissing(G)}<div class="flex flex-wrap gap-2 items-center">${typeof mtPeriodsDialog === 'function' && G.es.some(x => x.config && x.config.period) ? `<button class="btn sm" data-act="mt-pers" data-id="${esc(e.id)}" title="Pick the courses and periods this test is for">Periods…</button>` : ''}<button class="btn sm" data-act="lib-find-paper">Which copy is this paper?</button> <span class="help">Type a few numbers from a student’s paper to find its copy and version.</span></div></div></div>`;
 }
 function renderLibSide(){
   const qy = (S.ui.libq || '').toLowerCase(), cls = S.ui.libclass || '';
@@ -25577,18 +25590,89 @@ function myTestsHTML(){
   const ago = iso => fmtDate(iso);
   const B = (act, l, id, x = '') => `<button class="btn sm" data-act="${act}" data-id="${esc(id)}"${x}>${l}</button>`;
   const draftCards = [], tmOn = typeof tmSpace === 'function' && !!tmSpace() && CS.on;
-  if (draftWorthKeeping()) draftCards.push({cur:true, title:draftTitle(S.config), meta:`${draftCount(S.config)} questions · in the generator`, units:draftUnits(S.config).join(', '),
+  if (draftWorthKeepingUnsaved()) draftCards.push({cur:true, title:draftTitle(S.config), meta:`${draftCount(S.config)} questions · in the generator`, units:draftUnits(S.config).join(', '),
     btns:[B('mt-go', 'Go to it', 'cur'), B('ds-away', 'Done, put away', draftCur(), ' title="Save it to the library as given and take it off the generator’s tabs"'), B('mt-copy-cur', 'Make a copy', 'cur'), B('mt-ren-cur', 'Rename', 'cur')].concat(tmOn ? [B('tm-share', 'Share with team', 'cur')] : [])});
   draftsList().forEach(d => draftCards.push({title:draftTitle(d.config), meta:`${draftCount(d.config)} questions · edited ${ago(d.at)}`, units:draftUnits(d.config).join(', '),
     btns:[B('ds-open', 'Open', d.id), B('mt-copy-d', 'Make a copy', d.id), B('mt-ren-d', 'Rename', d.id), B('mt-del-d', 'Remove', d.id)]}));
   const dc = draftCards.filter(o => hit(o.title + ' ' + o.units));
   const libs = S.history.filter(h => h.config && !!h.archived === arch).filter(h => hit([h.title, h.className, h.notes].join(' ') + ' ' + draftUnits(h.config).join(' ')));
-  const lc = libs.map(h => ({title:h.title, meta:`${h.ids.length} questions · ${libPtsTxt(h) ? libPtsTxt(h) + ' pts · ' : ''}${typeof perSetTxt === 'function' && perSetTxt(h.config) ? perSetTxt(h.config).slice(3) + ' · ' : ''}${h.className ? h.className + ' · ' : ''}saved ${ago(h.given || h.date)}`, units:draftUnits(h.config).join(', '),
-    btns:[B('mt-open', 'Open', h.id), B('mt-copy', 'Make a copy', h.id), B('mt-fresh', 'Copy for next year', h.id, ' title="New numbers, this school year in the name, and questions your data says to replace swapped for similar ones"'), B('mt-ren', 'Rename', h.id)].concat(tmOn ? [B('tm-share', 'Share with team', 'h:' + h.id)] : [], [B('mt-arch', arch ? 'Unarchive' : 'Archive', h.id)])}));
-  const nArch = S.history.filter(h => h.config && h.archived).length;
+  // copies of one test (one per period or course) are one card; a search that matches any copy shows the test
+  const show = new Set(libs), fams = libFamilies(S.history.filter(h => h.config && !!h.archived === arch)).filter(G => G.es.some(e => show.has(e)));
+  const lc = fams.map(G => { if (G.es.length > 1) return {fam:G};
+    const h = G.es[0]; return {title:h.title, meta:`${h.ids.length} questions · ${libPtsTxt(h) ? libPtsTxt(h) + ' pts · ' : ''}${typeof perSetTxt === 'function' && perSetTxt(h.config) ? perSetTxt(h.config).slice(3) + ' · ' : ''}${h.className ? h.className + ' · ' : ''}saved ${ago(h.given || h.date)}`, units:draftUnits(h.config).join(', '),
+    btns:[B('mt-open', 'Open', h.id)].concat(h.config.period ? [B('mt-pers', 'Periods…', h.id, ' title="Pick the courses and periods this test is for"')] : [], [B('mt-copy', 'Make a copy', h.id), B('mt-fresh', 'Copy for next year', h.id, ' title="New numbers, this school year in the name, and questions your data says to replace swapped for similar ones"'), B('mt-ren', 'Rename', h.id)], tmOn ? [B('tm-share', 'Share with team', 'h:' + h.id)] : [], [B('mt-arch', arch ? 'Unarchive' : 'Archive', h.id)])}; });
+  lc.forEach(o => { if (o.fam) o.fam.units = draftUnits(o.fam.es[0].config).join(', '); });
+  const card = o => o.fam ? mtFamCardHTML(o.fam, B, arch, tmOn) : mtCardHTML(o);
+  const nArch = libFamilies(S.history.filter(h => h.config && h.archived)).length;
   return `<div class="grid gap-3"><div class="flex gap-2 items-center flex-wrap"><button class="btn primary" data-act="mt-new">+ New test</button>${qy || draftCards.length + S.history.filter(h => h.config).length > 6 ? `<input class="inp mt-q" type="search" placeholder="Search by title, unit or class" value="${esc(S.ui.mtq || '')}" aria-label="Search my tests" style="max-width:320px">` : ''}</div>
     <section><h3 class="mt-h">In progress <span class="help">(${dc.length})</span></h3>${dc.length ? `<div class="mt-grid">${dc.map(mtCardHTML).join('')}</div>` : '<p class="help m-0">Nothing in progress. Start a new test, or copy one below.</p>'}</section>
-    <section><h3 class="mt-h">${arch ? 'Archived' : 'Saved and given'} <span class="help">(${lc.length})</span>${nArch || arch ? ` <button class="linkbtn" data-act="mt-arch-tog">${arch ? 'Back to saved tests' : `Show archived (${nArch})`}</button>` : ''}</h3>${lc.length ? `<div class="mt-grid">${lc.map(mtCardHTML).join('')}</div>` : `<p class="help m-0">${arch ? 'Nothing archived.' : 'Tests you save or give show up here, with their grades.'}</p>`}</section></div>`;
+    <section><h3 class="mt-h">${arch ? 'Archived' : 'Saved and given'} <span class="help">(${lc.length})</span>${nArch || arch ? ` <button class="linkbtn" data-act="mt-arch-tog">${arch ? 'Back to saved tests' : `Show archived (${nArch})`}</button>` : ''}</h3>${lc.length ? `<div class="mt-grid">${lc.map(card).join('')}</div>` : `<p class="help m-0">${arch ? 'Nothing archived.' : 'Tests you save or give show up here, with their grades.'}</p>`}</section></div>`;
+}
+/* ----- One test, its periods inside. A test given to several periods is saved as one copy per period (own seed, numbers, keys
+   and grades, PR 239). My tests shows it as one card, and its Periods… dialog picks the courses and periods it is for: ticking a
+   period saves that period's copy (the numbers its tab prints), unticking archives the copy. Grades are never touched. ----- */
+const mtFamKey = c => c && typeof perBase === 'function' && perBase(c) ? `${c.docType || 'test'}|${perBase(c)}` : '';
+// The family of a copy, with archived copies (so a period ticked again gets its old copy, numbers and grades back)
+function mtFamAll(e){ const k = libFamKey(e); return S.history.filter(x => x.config && libFamKey(x) === k); }
+function mtFamCardHTML(G, B, arch, tmOn){
+  const es = G.es, e0 = es.find(e => e.id === S.ui.libId) || es[0], open = mtFamKey(S.config) === libFamKey(e0) && !draftWorthKeepingUnsaved();
+  const pts = [...new Set(es.map(libPtsTxt).filter(Boolean))], dates = es.map(e => String(e.given || e.date || '')).filter(Boolean).sort();
+  let lastK = null;
+  const chips = es.map(e => { const k = e.config.courseLevel || '', gap = lastK !== null && lastK !== k; lastK = k; return `<button class="mt-per${gap ? ' gap' : ''}${e.id === S.ui.libId && open ? ' on' : ''}" data-act="mt-open" data-id="${esc(e.id)}" title="Open the ${esc(libCopyLab(e))} copy: its own numbers, keys and grades">${esc(libCopyLab(e))}</button>`; }).join('');
+  return `<div class="mt-card${open ? ' cur' : ''}"><div class="mt-t">${esc(G.title)}${open ? ' <span class="chip" style="background:var(--soft);color:var(--brand)">open now</span>' : ''}</div>
+    <div class="help">${esc(`${e0.ids.length} questions · ${pts.length ? pts.join(' or ') + ' pts · ' : ''}${es.length} ${arch ? 'archived ' : ''}cop${es.length === 1 ? 'y' : 'ies'} · ${dates.length ? (es.some(e => e.given) ? 'given ' : 'saved ') + fmtDate(dates[dates.length - 1]) : ''}`)}</div>
+    <div class="mt-pers" role="group" aria-label="Copies of this test">${chips}</div>${G.units ? `<div class="mt-u">${esc(G.units)}</div>` : ''}
+    <div class="mt-b">${B('mt-open', 'Open', e0.id)}${mtBtns([B('mt-pers', 'Periods…', e0.id, ' title="Pick the courses and periods this test is for"'), B('mt-copy', 'Make a copy', e0.id), B('mt-fresh', 'Copy for next year', e0.id, ' title="New numbers, this school year in the name, and questions your data says to replace swapped for similar ones"'), B('mt-ren-f', 'Rename', e0.id)].concat(tmOn ? [B('tm-share', 'Share with team', 'h:' + e0.id)] : [], [B('mt-arch-f', arch ? 'Unarchive' : 'Archive', e0.id)]))}</div></div>`;
+}
+// The open test has changes the library doesn't have yet
+function draftWorthKeepingUnsaved(){ return draftWorthKeeping() && !draftSaved(S.config); }
+function mtRenameFam(e, n){
+  mtFamAll(e).forEach(x => { const suf = x.title.slice(libBaseTitle(x.title).length); x.title = n + (suf || ''); if (x.config) x.config.saveName = n; });
+  if (mtFamKey(S.config) === libFamKey(e)) S.config.saveName = n;
+}
+// Build one period's copy from a copy of the same test (the same course's first), the way its period tab prints it
+function mtPerCopy(src, P){
+  const cfg = perApply(clone(src.config), P); cfg.course = `${COURSES[P.k].name}, ${P.p}`;
+  const bank = libBank(src), byId = new Map(S.bank.map(q => [q.id, q])); bank.forEach(q => { if (!byId.has(q.id)) S.bank.push(normalizeQuestion(clone(q))); });
+  const G = gensCached(S.bank.map(normalizeQuestion), cfg); if (!G.length) return null;
+  const ids = [...new Set(G.flatMap(v => v.sections.flatMap(x => x.items.map(it => it.id))))], use = new Set(ids.concat(cfg.selected || [])), ro = perRoster(P);
+  return {id:uid(), className:ro ? ro.name : '', notes:'', date:new Date().toISOString(), title:`${libBaseTitle(src.title)} (${P.p})`, seed:cfg.seed, versions:G.length, ids, total:G[0].total, config:cfg, bank:clone(S.bank.filter(q => use.has(q.id)))};
+}
+const mtGraded = e => Object.keys(S.grades).some(k => k.startsWith(e.config.seed + '|') && ((S.grades[k] || {}).students || []).length);
+async function mtPeriodsDialog(id){
+  const e = libById(id); if (!e || !e.config) return;
+  const Ps = typeof perList === 'function' ? perList() : [];
+  if (Ps.length < 2){ toast('Set your class periods first: Settings, Courses I teach.', 'error'); return; }
+  const all = mtFamAll(e), live = p => all.find(x => x.config.period === p && !x.archived && !/-MU\d+$/.test(x.config.seed || '')), any = p => all.find(x => x.config.period === p && !/-MU\d+$/.test(x.config.seed || ''));
+  const ks = [...new Set(Ps.map(P => P.k))], title = libBaseTitle((all.find(x => x.config.period) || e).title);
+  const row = P => { const x = any(P.p), g = x && mtGraded(x);
+    return `<label class="tog mt-pp"><input type="checkbox" data-p="${esc(P.p)}"${live(P.p) ? ' checked' : ''}>${esc(P.p)}<span class="help">${x ? (x.archived ? 'archived copy' + (g ? ', has grades' : '') : g ? 'has grades' : 'saved') : 'no copy yet'}</span></label>`; };
+  const r = await modal({title:`Periods for “${title}”`, body:`<div class="grid gap-3"><p class="help m-0">Each period gets its own copy: its own numbers, answer keys and grades. Ticking a period saves its copy with the numbers its tab prints. Unticking archives the copy; its grades stay.</p>
+    ${ks.map(k => `<fieldset class="mt-pg"><legend><label class="tog"><input type="checkbox" data-k="${esc(k)}"${Ps.filter(P => P.k === k).every(P => live(P.p)) ? ' checked' : ''}><b>${esc(COURSES[k].name)}</b></label></legend>${Ps.filter(P => P.k === k).map(row).join('')}</fieldset>`).join('')}</div>`,
+    onOpen:root => root.addEventListener('change', ev => { const t = ev.target;
+      if (t.dataset.k){ $$('input[data-p]', t.closest('fieldset')).forEach(x => { x.checked = t.checked; }); }
+      $$('fieldset.mt-pg', root).forEach(f => { const L = $$('input[data-p]', f), c = $('input[data-k]', f); c.checked = L.every(x => x.checked); c.indeterminate = !c.checked && L.some(x => x.checked); }); }),
+    actions:[{label:'Cancel', value:null}, {label:'Save', kind:'primary', run:root => $$('input[data-p]', root).filter(x => x.checked).map(x => x.dataset.p)}]});
+  if (!r) return;
+  if (!r.length){ toast('Pick at least one period. To put the whole test away, use Archive.', 'error'); return mtPeriodsDialog(id); }
+  const on = new Set(r), add = Ps.filter(P => on.has(P.p) && !live(P.p)), drop = Ps.filter(P => !on.has(P.p) && live(P.p));
+  const gDrop = drop.filter(P => mtGraded(live(P.p)));
+  if (gDrop.length && !await confirmBox('Archive copies that have grades?', `${perAnd(gDrop.map(P => P.tab))} ${gDrop.length === 1 ? 'has' : 'have'} grades. The copy is archived, not deleted: its grades stay, and ticking the period again brings it back.`, 'Archive')) return;
+  const back = [], made = [], failed = [];
+  add.forEach(P => { const old = any(P.p); if (old){ old.archived = false; back.push(P.tab); return; }
+    const src = all.find(x => x.config.period && x.config.courseLevel === P.k && !x.archived) || all.find(x => x.config.courseLevel === P.k && !x.archived) || all.find(x => x.config.period && !x.archived) || e;
+    const n = mtPerCopy(src, P); if (n){ S.history.unshift(n); made.push(P.tab); } else failed.push(P.tab); });
+  drop.forEach(P => { live(P.p).archived = true; });
+  // every copy remembers the periods the test is for, so Build for all periods builds just those
+  const skip = Ps.filter(P => !on.has(P.p)).map(P => P.p), mark = c => { c.perSkip = skip.slice(); c.perSkipLv = perLv(c); };
+  mtFamAll(e).forEach(x => mark(x.config));
+  if (mtFamKey(S.config) === libFamKey(e)){ mark(S.config); S.dirty = true; }
+  S.statsDirty = true; saveSoon();
+  const say = [made.length ? `Saved ${perAnd(made)}` : '', back.length ? `brought back ${perAnd(back)}` : '', drop.length ? `archived ${perAnd(drop.map(P => P.tab))}` : ''].filter(Boolean).join(', ');
+  if (say) toast(say.charAt(0).toUpperCase() + say.slice(1) + '.', 'success');
+  if (failed.length) toast(`Couldn’t build ${perAnd(failed)}: open the test and use Build for all periods.`, 'error');
+  if (S.ui.ws === 'gen') renderCfg(); else if (S.ui.ws === 'lib') renderLib();
+  if (MT_ROOT) mtRefresh(); else myTestsOpen();
 }
 let MT_ROOT = null;
 function mtRefresh(){ if (MT_ROOT && MT_ROOT.isConnected){ const b = $('#mt-body', MT_ROOT); if (b) b.innerHTML = myTestsHTML(); } }
@@ -25651,6 +25735,10 @@ Object.assign(ACT, {
     S.meta.drafts = draftsList().filter(d => d.id !== x.id); saveSoon(); myTestsOpen(); },
   'mt-arch':b => { const e = libById(b.dataset.id); if (!e) return; e.archived = !e.archived; saveSoon(); mtRefresh(); toast(e.archived ? `Archived “${e.title}”. Show archived brings it back.` : `“${e.title}” is back with your saved tests`, 'success'); },
   'mt-arch-tog':() => { S.ui.mtArch = !S.ui.mtArch; mtRefresh(); },
+  'mt-pers':b => { mtExit(); mtPeriodsDialog(b.dataset.id); },
+  'mt-ren-f':async b => { const e = libById(b.dataset.id); if (!e) return; mtExit(); const n = await mtRename(libBaseTitle(e.title)); if (!n) return myTestsOpen(); mtRenameFam(e, n); saveSoon(); renderToolbar(); myTestsOpen(); },
+  'mt-arch-f':b => { const e = libById(b.dataset.id); if (!e) return; const to = !e.archived, sk = new Set(e.config.perSkip || []), L = libFamOf(e).es.filter(x => to || !x.config || !x.config.period || !sk.has(x.config.period)); L.forEach(x => { x.archived = to; }); // unarchiving skips periods the test isn't for saveSoon(); mtRefresh();
+    toast(to ? `Archived “${libBaseTitle(e.title)}” (${L.length} cop${L.length === 1 ? 'y' : 'ies'}). Show archived brings it back.` : `“${libBaseTitle(e.title)}” is back with your saved tests`, 'success'); },
 });
 
 /* ---------- New numbers (reroll) from the test preview ---------- */
@@ -42602,7 +42690,7 @@ function gcAfter(side, main){
   if (ro && S.ui.groster !== ro.id){ S.ui.groster = ro.id; saveSoon(); }
   const per = gcPerOf(ro);
   if (per && S.config.period !== per){ setTimeout(() => { if (S.ui.ws === 'grade' && gcOn() && S.config.period !== per){ setPeriod(per); renderGrade(); } }, 0); }
-  [$('#g-test', side) && $('#g-test', side).closest('label'), $('#g-code', side) && $('#g-code', side).closest('.fld'), $('[aria-label="Version"]', side) && $('[aria-label="Version"]', side).closest('.fld'),
+  [$('#g-test', side) && $('#g-test', side).closest('label'), $('#g-copy', side) && $('#g-copy', side).closest('label'), $('#g-code', side) && $('#g-code', side).closest('.fld'), $('[aria-label="Version"]', side) && $('[aria-label="Version"]', side).closest('.fld'),
     $('#g-roster', side) && $('#g-roster', side).closest('.card'), $('.bx-cta', side)].forEach(x => { if (x) x.remove(); });
   side.insertAdjacentHTML('afterbegin', gcSideHTML(ro));
   // "Clear this version" and "Add a student row" belong to the version tables

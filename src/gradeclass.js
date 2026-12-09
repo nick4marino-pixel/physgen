@@ -121,7 +121,7 @@ function gcAfter(side, main){
   if (ro && S.ui.groster !== ro.id){ S.ui.groster = ro.id; saveSoon(); }
   const per = gcPerOf(ro);
   if (per && S.config.period !== per){ setTimeout(() => { if (S.ui.ws === 'grade' && gcOn() && S.config.period !== per){ setPeriod(per); renderGrade(); } }, 0); }
-  [$('#g-test', side) && $('#g-test', side).closest('label'), $('#g-code', side) && $('#g-code', side).closest('.fld'), $('[aria-label="Version"]', side) && $('[aria-label="Version"]', side).closest('.fld'),
+  [$('#g-test', side) && $('#g-test', side).closest('label'), $('#g-copy', side) && $('#g-copy', side).closest('label'), $('#g-code', side) && $('#g-code', side).closest('.fld'), $('[aria-label="Version"]', side) && $('[aria-label="Version"]', side).closest('.fld'),
     $('#g-roster', side) && $('#g-roster', side).closest('.card'), $('.bx-cta', side)].forEach(x => { if (x) x.remove(); });
   side.insertAdjacentHTML('afterbegin', gcSideHTML(ro));
   // "Clear this version" and "Add a student row" belong to the version tables
