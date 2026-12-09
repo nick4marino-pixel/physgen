@@ -4326,6 +4326,12 @@ html.dk body:not(.pr-body) :is(.linkbtn,.linkish,.gate-link,button.underline,sum
 .hm-askr{display:flex;align-items:center;gap:10px;padding:16px 18px 4px}.hm-askr .hm-ask{padding:0;flex:1}
 .hm-pl-h{align-items:center}.hm-pl-btns{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}.hm-pl-next+.hm-pl-btns{margin-left:0}
 @media (max-width:640px){.hm-askr{padding:14px 12px 2px}.hm-pl-btns{margin-left:0}}
+/* Home has no "Teaching", "What do you want to do?" or "Your classroom" headings on screen (screen readers keep them):
+   the More menu sits at the end of the unit row and the unit line gives way to it */
+.hm-wmore{margin-left:auto;flex:none}.hm-setc+.hm-wmore{margin-left:0}
+.hm-uinfo{flex:1 1 140px;min-width:0;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hm-tasks{padding-top:14px}
+@media (max-width:640px){.hm-tasks{padding-top:12px}}
 /* Student site card: Open sits by the title, the lines take the full width */
 /* Grading side: the sig-figs card opens like the menus above it */
 #grade-side .g-checks>summary{font-size:14px;padding:9px 14px}#grade-side .g-checks>summary b{font-weight:500}
