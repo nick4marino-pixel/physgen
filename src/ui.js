@@ -3371,6 +3371,8 @@ function openFromLibrary(e, mode){
   if (!String(S.config.saveName || '').trim() && e.title && e.title !== libAutoName(S.config)) S.config.saveName = e.title;
   if (mode === 'copy'){ S.config.saveName = (e.title || libAutoName(S.config)) + ' (copy)'; reseed(S.config); S.ui.libId = null; }
   else { S.ui.libId = e.id; S.config.avoidUsed = false; }
+  // grading a period's copy starts on that period's class (Grading otherwise switches to the last class graded)
+  if (mode === 'grade' && S.config.period && typeof rosterForPeriod === 'function'){ const ro = rosterForPeriod(S.config.period); S.ui.groster = ro ? ro.id : ''; }
   S.dirty = true; regen(); saveSoon();
   const changed = libBank(e).filter(q => { const b = S.bank.find(x => x.id === q.id); return b && JSON.stringify(normalizeQuestion(clone(q))) !== JSON.stringify(b); }).length;
   if (added) toast(`Restored ${added} question${added === 1 ? '' : 's'} to the bank from the saved test`);
