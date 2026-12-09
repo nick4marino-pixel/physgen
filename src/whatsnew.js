@@ -7,6 +7,7 @@
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-09', t:'Class levels moved to Settings', x:'What each level gets (hints, work boxes, word banks, extra space, the reference sheet and which version of each problem) is now in Settings → Courses and classes → Class levels. The test generator’s Setup tab keeps a Settings… button that goes straight there.'},
   {d:'2026-12-09', t:'Updates without guessing', x:'When an update to EZA Physics is published while your tab is open, a note at the top right says so. Press Reload to get it. Your work is saved first.'},
   {d:'2026-12-08', t:'Classes on one screen', x:'Home → Classes shows every period side by side. Paste a class list into a period’s box and it grows to fit, with a count of students beside the name.'},
   {d:'2026-12-08', t:'A problem bank you can scan', x:'In the test generator, the problem bank opens on your test’s unit and lists its topics (Friction, Tension…) folded, with how many problems each has and how many are on your test. Click a topic to open it. Typing in the search box still shows every match right away.'},

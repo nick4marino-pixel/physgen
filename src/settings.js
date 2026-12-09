@@ -52,6 +52,7 @@ function stPages(){
     {k:'classes', name:'Courses and classes', sub:'Courses you teach, periods, rosters, student site', groups:[
       ['', [['courses', 'Courses I teach', 'Your courses, the units each covers, and which periods take it', 'open', () => stAct('courses'), 'courses periods honors regular ap units levels'],
         ['classdays', 'Class days and length', 'Which weekdays each course meets and how long a class runs, for lesson plans', 'open', () => stAct('pl-meet'), 'class days week schedule meets minutes period length duration block lesson plans']]],
+      ['Class levels', [['levels', 'What each level gets', 'Hints, work boxes, choices, word banks, extra space, the reference sheet and which version of each problem. Applies to the open test and every new one.', 'inline', null, 'class levels regular honors ap hints work boxes step by step scaffold choices distractors word bank extra space reference sheet version mild medium spicy compare']]],
       ['Students', [['rosters', 'Classes and rosters', 'Student names for grading and bubble sheets', 'open', () => stAct('rosters'), 'roster students names classes sis'],
         ['seating', 'Seating charts', 'Room layout, rules and past charts for each class', 'open', () => seatOpen(), 'seating chart seats desks tables partners room'],
         ['syllabus', 'Syllabus', 'A printed syllabus for each course, from your plans and your own writing', 'open', () => stAct('sy-open'), 'syllabus course outline policies grading print first day'],
@@ -106,6 +107,7 @@ function stInline(id){
   if (id === 'pv'){ const cur = S.meta.pvSaveTo || 'ask';
     return `<div class="st-seg" role="radiogroup" aria-label="When you edit a question on the preview">${[['ask', 'Ask me'], ['test', 'Just this test'], ['master', 'Master question']].map(([v, l]) => `<button role="radio" data-st-pv="${v}" aria-checked="${cur === v}">${l}</button>`).join('')}</div>`; }
   if (id.startsWith('hs-')) return hsCtl(id.slice(3));
+  if (id === 'levels') return `<div class="st-lvl">${levelTableHTML()}<div class="st-btns"><button class="btn sm" data-act="lvc-doc">Compare levels</button></div></div>`;
   if (id === 'sym-intro') return SYM_STY ? '<div class="st-btns"><button class="btn sm" data-st-symreset="1">Go back to the standard symbols</button></div>' : '';
   if (id.startsWith('sym-g-')){ const g = id.slice(6), cur = (SYM_STY || {}).q || {};
     return `<div class="st-symgrid">${SYM_Q.filter(q => q.g === g).map(q => { const v = cur[q.k] || '';

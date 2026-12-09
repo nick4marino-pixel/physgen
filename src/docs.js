@@ -251,7 +251,6 @@ Object.assign(ACT, {
   'doc-new':b => docNewDialog(b.dataset.t || 'homework', b.dataset.unit ? [b.dataset.unit] : null),
   'doc-review':() => docReviewDialog(),
 });
-document.addEventListener('toggle', e => { if (e.target && e.target.id === 'levels-card') S.ui.lvlOpen = e.target.open; }, true);
 
 /* ---------- My tests: several tests in progress at once, and every saved test, in one place ----------
    The test open in the generator is S.config (its draft id S.meta.draftId). Other tests in progress wait in S.meta.drafts,

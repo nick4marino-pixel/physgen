@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-82opviw3Oxk9yhDpOM7Au6++ntR3xq5UHQFPkft8xEI=' 'sha256-SEcWhWUkDv/peTpgEY0uRKuaJ3umzDk+hpndXwM4tdE=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-82opviw3Oxk9yhDpOM7Au6++ntR3xq5UHQFPkft8xEI=' 'sha256-AkrxQVc80zvIhxtPur90T98MyO8m0+cQ/++qvzqLdtQ=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -175,9 +175,9 @@
 .lvl-tab tbody th{text-align:left;font-weight:500;color:var(--ink)}
 .lvl-tab td{text-align:center;width:22%}.lvl-tab td input{width:17px;height:17px}
 .lvl-tab .on{background:#eef3ff}
-#levels-card>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}
-#levels-card>summary::-webkit-details-marker{display:none}
-#levels-card>summary::after{content:'▾';color:var(--muted);margin-left:4px}#levels-card[open]>summary::after{content:'▴'}
+.lvl-link{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px}
+.lvl-link .help{font-size:12.5px}.lvl-link .btn{flex:none}
+.st-lvl{display:grid;gap:10px}.st-lvl .lvl-tab{font-size:13.5px}
 .boxrow.lvl-on{border-color:var(--brand);box-shadow:0 0 0 2px #dbe5ff}
 .pv-q{position:relative;border-radius:6px;outline:none}
 .pv-q:hover,.pv-q:focus-within{box-shadow:0 0 0 2px #c7d6fb;background:rgba(239,244,255,.45)}
@@ -15736,11 +15736,7 @@ function renderCfg(){
           : '<p class="help m-0">None. Add one to make a version with exactly the accommodations a student needs. Each gets its own numbers, key and rubric.</p>'}
         ${(c.mods || []).length ? `<p class="help m-0">Letters A–F are taken by the regular versions; use M, M2, L and so on.</p>` : ''}
       </div></div>
-      <details class="card" id="levels-card"${c.courseLevel || S.ui.lvlOpen ? ' open' : ''}><summary class="card-h py-2 lvl-sum"><span>Class levels (${esc(lvlWords('and'))})</span><span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected' : 'What each level gets'}</span></summary><div class="card-b grid gap-3">
-        <p class="help m-0">Choose a level with the <b>All levels</b> menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately.</p><div class="flex flex-wrap gap-2"><button class="btn sm" data-act="lvc-doc">Compare levels</button><button class="btn sm" data-act="courses">Courses I teach…</button></div>
-        ${(() => { const Ls = COURSE_LEVELS.map(([k]) => [k, levelFill(k, (c.levelSet || {})[k])]);
-          return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}<tr class="lvl-heat"><th scope="row">Version of each problem</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}>${CSEL(`levelSet.${k}.heat`, L.heat || '', [['', 'As chosen'], ['mild', 'Mild'], ['medium', 'Medium'], ['spicy', 'Spicy']], `aria-label="${esc(L.name)}: version of each problem"`)}</td>`).join('')}</tr></tbody></table><p class="help m-0">When a problem has mild, medium and spicy versions, each level prints the one closest to its choice here, so every class gets the same problems. Make versions in the question editor, or from a question’s ⋯ More menu on the preview.</p>`; })()}
-      </div></details>
+      <div class="lvl-link"><span><b>Class levels</b> <span class="help">${c.courseLevel ? esc((levelOf(c) || {}).name) + ' selected · ' : ''}hints, work boxes and versions for each level</span></span><button class="btn sm" data-act="levels-settings">Settings…</button></div>
       <div class="grid grid-cols-[1fr_auto] gap-3 items-end adv">${F('Point-total target (blank = off)', CN('target', c.target, 'min="0" placeholder="e.g. 50"'))}<span class="help pb-2">${+c.target > 0 ? 'Section draw counts are ignored' : ''}</span></div>
       <p class="help -mt-2 m-0 adv">With a target, each version gets a seeded set of the selected questions that adds to exactly that many points.</p>
       <div class="fld"><span class="fld-l">Seed (same seed, same exams)</span><div class="flex gap-2">${CI('seed', c.seed, 'class="inp mono" aria-label="Seed"')}<button class="btn" data-act="roll-seed">Roll</button></div></div>
@@ -16334,6 +16330,7 @@ const ACT = {
   ws:b => { if (b._pd && Date.now() - b._pd < 1500){ b._pd = 0; return; } setWs(b.dataset.ws); },
   'q-use':b => { const q = curQ(); if (!q) return; if (b.dataset.v === 'test') q.use = 'test'; else delete q.use; afterBankChange(true); toast(q.use ? 'Tests only. Practice, homework, study guides and games will leave it out.' : 'Practice and tests', 'success'); },
   'q-twin':b => twinDialog(b.dataset.id),
+  'levels-settings':() => openSettings('classes', 'levels'),
   'lvc-doc':() => { if (S.dirty) regen(); lvcOpen({doc:true, noun:(S.config.docType || 'test') === 'test' ? 'tests' : (S.config.docType === 'homework' ? 'homework sets' : 'review sheets'), title:S.config.title || docName(S.config)}); },
   'tb-lvl':b => { const m = b.closest('details'); if (m) m.open = false; setCourseLevel(b.dataset.k); const f = $('#toolbar .tb-lvl summary'); if (f) f.focus(); },
   'q-lvc':() => { const q = curQ(); if (q) lvcOpen({ids:[q.id], noun:'tests', title:q.title || 'This question'}); },
@@ -16545,6 +16542,10 @@ document.addEventListener('focusin', e => {
   else if (t.matches && t.matches('input, textarea, select') && !t.closest('#fieldbar')){ const fb = $('#fieldbar'); if (fb) fb.hidden = true; }
   if (t.matches && t.matches('[data-varname]')) t.dataset.old = t.value;
 });
+// What each class level gets (hints, work boxes, word banks, the version of each problem). Settings → Courses and classes → Class levels.
+// The settings ride with the open test (c.levelSet) and carry to every new test (STYLE_KEYS in docs.js).
+function levelTableHTML(c = S.config){ return (() => { const Ls = COURSE_LEVELS.map(([k]) => [k, levelFill(k, (c.levelSet || {})[k])]);
+          return `<table class="lvl-tab"><thead><tr><th scope="col"><span class="sr-only">Setting</span></th>${Ls.map(([k, L]) => `<th scope="col"${c.courseLevel === k ? ' class="on"' : ''}>${CI(`levelSet.${k}.name`, L.name, `aria-label="Name of the ${esc(k)} level"`)}</th>`).join('')}</tr></thead><tbody>${Object.keys(LEVEL_FLAGS).map(f => `<tr><th scope="row">${LEVEL_FLAGS[f]}</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}><input type="checkbox" data-c="levelSet.${k}.${f}" data-kind="bool"${L[f] ? ' checked' : ''} aria-label="${esc(L.name)}: ${esc(LEVEL_FLAGS[f])}"></td>`).join('')}</tr>`).join('')}<tr class="lvl-heat"><th scope="row">Version of each problem</th>${Ls.map(([k, L]) => `<td${c.courseLevel === k ? ' class="on"' : ''}>${CSEL(`levelSet.${k}.heat`, L.heat || '', [['', 'As chosen'], ['mild', 'Mild'], ['medium', 'Medium'], ['spicy', 'Spicy']], `aria-label="${esc(L.name)}: version of each problem"`)}</td>`).join('')}</tr></tbody></table><p class="help m-0">When a problem has mild, medium and spicy versions, each level prints the one closest to its choice here, so every class gets the same problems. Make versions in the question editor, or from a question’s ⋯ More menu on the preview.</p>`; })(); }
 function readVal(el){
   const k = el.dataset.kind;
   if (k === 'bool') return el.dataset.on ? (el.checked ? el.dataset.on : '') : el.checked; // data-on: a checkbox that stores a word ('table') or nothing
@@ -18555,8 +18556,8 @@ const HELP = {
     ['Versions and seeds', 'The same seed always makes the same exams, so you can reprint them later. Roll a new seed for a new set.'],
     ['Sections', 'Group questions and draw a set number from each topic or heat level.'],
     ['Modified versions', 'Add an IEP / 504 version (M) with fewer choices, a word bank, more space, large print or one column.'],
-    ['Class levels', 'Choose Regular, Honors or AP in the menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately. What each level gets (hints, step-by-step boxes, word banks) is set under Setup, Class levels. Tests print no hints unless you turn on Hints on tests.'],
-    ['Versions for each level', 'When a problem has mild, medium and spicy versions, each level prints the one closest to its choice under Setup, Class levels (Regular mild, AP spicy to start), so every class gets the same problems. To use another version for one level, open that question’s ⋯ More menu on the preview.'],
+    ['Class levels', 'Choose Regular, Honors or AP in the menu above the preview. Each level gets its own numbers, key and grades, and is saved to the library separately. What each level gets (hints, step-by-step boxes, word banks) is set in Settings, Courses and classes, Class levels. Tests print no hints unless you turn on Hints on tests.'],
+    ['Versions for each level', 'When a problem has mild, medium and spicy versions, each level prints the one closest to its choice in Settings, Class levels (Regular mild, AP spicy to start), so every class gets the same problems. To use another version for one level, open that question’s ⋯ More menu on the preview.'],
     ['Leave out weak questions', 'In Setup, “Leave out questions the data says to replace” skips them automatically.']]],
   grade:['Grading', [
     ['Quick entry', 'Type all of a student’s answers in one line and press Enter. Letters for multiple choice and true/false can run together (BTCA). Separate other answers with spaces and use “;” inside one answer (12;5).'],
@@ -25447,7 +25448,6 @@ Object.assign(ACT, {
   'doc-new':b => docNewDialog(b.dataset.t || 'homework', b.dataset.unit ? [b.dataset.unit] : null),
   'doc-review':() => docReviewDialog(),
 });
-document.addEventListener('toggle', e => { if (e.target && e.target.id === 'levels-card') S.ui.lvlOpen = e.target.open; }, true);
 
 /* ---------- My tests: several tests in progress at once, and every saved test, in one place ----------
    The test open in the generator is S.config (its draft id S.meta.draftId). Other tests in progress wait in S.meta.drafts,
@@ -33424,6 +33424,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-09', t:'Class levels moved to Settings', x:'What each level gets (hints, work boxes, word banks, extra space, the reference sheet and which version of each problem) is now in Settings → Courses and classes → Class levels. The test generator’s Setup tab keeps a Settings… button that goes straight there.'},
   {d:'2026-12-09', t:'Updates without guessing', x:'When an update to EZA Physics is published while your tab is open, a note at the top right says so. Press Reload to get it. Your work is saved first.'},
   {d:'2026-12-08', t:'Classes on one screen', x:'Home → Classes shows every period side by side. Paste a class list into a period’s box and it grows to fit, with a count of students beside the name.'},
   {d:'2026-12-08', t:'A problem bank you can scan', x:'In the test generator, the problem bank opens on your test’s unit and lists its topics (Friction, Tension…) folded, with how many problems each has and how many are on your test. Click a topic to open it. Typing in the search box still shows every match right away.'},
@@ -39431,6 +39432,7 @@ function stPages(){
     {k:'classes', name:'Courses and classes', sub:'Courses you teach, periods, rosters, student site', groups:[
       ['', [['courses', 'Courses I teach', 'Your courses, the units each covers, and which periods take it', 'open', () => stAct('courses'), 'courses periods honors regular ap units levels'],
         ['classdays', 'Class days and length', 'Which weekdays each course meets and how long a class runs, for lesson plans', 'open', () => stAct('pl-meet'), 'class days week schedule meets minutes period length duration block lesson plans']]],
+      ['Class levels', [['levels', 'What each level gets', 'Hints, work boxes, choices, word banks, extra space, the reference sheet and which version of each problem. Applies to the open test and every new one.', 'inline', null, 'class levels regular honors ap hints work boxes step by step scaffold choices distractors word bank extra space reference sheet version mild medium spicy compare']]],
       ['Students', [['rosters', 'Classes and rosters', 'Student names for grading and bubble sheets', 'open', () => stAct('rosters'), 'roster students names classes sis'],
         ['seating', 'Seating charts', 'Room layout, rules and past charts for each class', 'open', () => seatOpen(), 'seating chart seats desks tables partners room'],
         ['syllabus', 'Syllabus', 'A printed syllabus for each course, from your plans and your own writing', 'open', () => stAct('sy-open'), 'syllabus course outline policies grading print first day'],
@@ -39485,6 +39487,7 @@ function stInline(id){
   if (id === 'pv'){ const cur = S.meta.pvSaveTo || 'ask';
     return `<div class="st-seg" role="radiogroup" aria-label="When you edit a question on the preview">${[['ask', 'Ask me'], ['test', 'Just this test'], ['master', 'Master question']].map(([v, l]) => `<button role="radio" data-st-pv="${v}" aria-checked="${cur === v}">${l}</button>`).join('')}</div>`; }
   if (id.startsWith('hs-')) return hsCtl(id.slice(3));
+  if (id === 'levels') return `<div class="st-lvl">${levelTableHTML()}<div class="st-btns"><button class="btn sm" data-act="lvc-doc">Compare levels</button></div></div>`;
   if (id === 'sym-intro') return SYM_STY ? '<div class="st-btns"><button class="btn sm" data-st-symreset="1">Go back to the standard symbols</button></div>' : '';
   if (id.startsWith('sym-g-')){ const g = id.slice(6), cur = (SYM_STY || {}).q || {};
     return `<div class="st-symgrid">${SYM_Q.filter(q => q.g === g).map(q => { const v = cur[q.k] || '';
