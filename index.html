@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-82opviw3Oxk9yhDpOM7Au6++ntR3xq5UHQFPkft8xEI=' 'sha256-PARU2oSo4PUf7UyKzKbSzeVgTuWe0V3gPHlg+z0AuQ4=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="script-src 'sha256-IeyThKrwHYlTO+Q1yO938KWh1Gnj5M1+HgwmK277cTI=' 'sha256-aOf44KX0heGmMr0jz5IaURuVrmT4gcni+EjMOhHlqnE=' 'sha256-MqReREaVOlhhZKXGyoA9oRvhEDJulXrkiuPVA17ia1o=' 'sha256-82opviw3Oxk9yhDpOM7Au6++ntR3xq5UHQFPkft8xEI=' 'sha256-39JF42a+lix4MFEMZ17PCgTde3YwVBkF0Cz6pNWQX7o=' 'strict-dynamic' 'unsafe-eval' 'unsafe-inline' https:; object-src 'none'; base-uri 'none'; worker-src 'self' blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EZA Physics</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%226%22 fill=%22%2314171c%22/%3E%3Cpath d=%22M7 6h18v5H13v3h10v4H13v3h12v5H7z%22 fill=%22%23fff%22/%3E%3C/svg%3E">
@@ -33298,6 +33298,7 @@ Object.assign(ACT, {'pt-open':() => ptDialog()});
    IDEA_TO is the address ideas go to ('' leaves the To line empty). */
 const IDEA_TO = 'nick4marino@gmail.com';
 const WN_LIST = [
+  {d:'2026-12-09', t:'Updates without guessing', x:'When an update to EZA Physics is published while your tab is open, a note at the top right says so. Press Reload to get it. Your work is saved first.'},
   {d:'2026-12-08', t:'Classes on one screen', x:'Home → Classes shows every period side by side. Paste a class list into a period’s box and it grows to fit, with a count of students beside the name.'},
   {d:'2026-12-08', t:'A problem bank you can scan', x:'In the test generator, the problem bank opens on your test’s unit and lists its topics (Friction, Tension…) folded, with how many problems each has and how many are on your test. Click a topic to open it. Typing in the search box still shows every match right away.'},
   {d:'2026-12-08', t:'A tidier problem bank', x:'In the test generator, Pull by heat is now one slim row under the bank filters. Click it to pick how many mild, medium and spicy problems to add, and × to close it. It stays the way you leave it.'},
@@ -48469,6 +48470,33 @@ function tourEnd(){
 }
 /* The tour chapter that fits the screen the teacher is on, for Help's "Tour this screen" */
 const tourHere = () => ({home:'home', bank:'bank', draw:'bank', gen:'gen', plan:'plan', games:'games', grade:'grade', lib:'data', data:'data'})[S.ui.ws] || 'start';
+
+/* ---------- A newer version is ready ----------
+   A tab left open all day keeps running the version it loaded, so fixes published since then don't show until it reloads.
+   Now and then (and when the tab comes back into view) this fetches the page again and compares its Content-Security-Policy,
+   which lists a hash of every script, with this page's own. When they differ, a note with a Reload button stays at the bottom
+   until it's used or closed. Reload saves first. Nothing is sent anywhere: it only reads the page's own address. */
+const UPD = {at:0, shown:false, off:false};
+const updPolicy = html => { const m = /<meta http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html || ''); return m ? m[1] : ''; };
+async function updCheck(){
+  if (UPD.shown || UPD.off || document.visibilityState !== 'visible' || !/^https?:$/.test(location.protocol)) return;
+  if (/^#(practice|race|class)=/.test(location.hash)) return; // student pages
+  const mine = (document.querySelector('meta[http-equiv="Content-Security-Policy"]') || {}).content || '';
+  if (!mine || Date.now() - UPD.at < 10 * 60e3) return;
+  UPD.at = Date.now();
+  let html = ''; try { const r = await fetch(location.origin + location.pathname, {cache:'no-store'}); if (r.ok) html = await r.text(); } catch { return; }
+  const now = updPolicy(html); if (!now || now === mine) return;
+  UPD.shown = true;
+  const tr = $('#toast-root'); if (!tr) return;
+  const el = document.createElement('div'); el.className = 'toast has-act'; el.setAttribute('role', 'status');
+  el.innerHTML = '<span>An update to EZA Physics is ready.</span><button type="button" class="toast-act">Reload</button><button type="button" class="toast-act" aria-label="Not now" title="Not now">×</button>';
+  const [go, no] = $$('button', el);
+  go.addEventListener('click', () => { try { saveOnLeave(); } catch {} setTimeout(() => location.reload(), 150); });
+  no.addEventListener('click', () => { el.remove(); UPD.off = true; });
+  tr.appendChild(el);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') updCheck(); });
+setTimeout(function tick(){ updCheck(); setTimeout(tick, 15 * 60e3); }, 2 * 60e3);
 
 storageInit().then(init);
 }
